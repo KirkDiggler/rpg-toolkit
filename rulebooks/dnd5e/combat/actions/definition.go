@@ -30,7 +30,8 @@ type Definition struct {
 	Cast        *CastProfile         `json:"cast,omitempty"`
 
 	// Effect is the body of an action that does something to someone without
-	// a weapon and without a spell: Second Wind's healing of its user.
+	// a weapon and without a spell: Second Wind's healing of its user, or a
+	// named status put on its user, as Rage's raging.
 	Effect *EffectProfile `json:"effect,omitempty"`
 
 	// Sequence is the script arm: several component actions the same actor
@@ -47,6 +48,17 @@ type Definition struct {
 func (d Definition) OnlyItsPrice() bool {
 	return d.Attack == nil && d.Cast == nil && d.Sequence == nil && d.Effect == nil &&
 		d.Cost != nil && len(d.Cost.GrantSlots) > 0
+}
+
+// StatusOnUser returns the status this description puts on its user, and
+// whether it puts one: its effect lands on its user and is a status. Whoever
+// asks "does she already hold it" asks here for which status, so that is
+// stated once.
+func (d Definition) StatusOnUser() (core.Ref, bool) {
+	if d.Effect == nil || d.Effect.To != EffectSelf || d.Effect.Condition == nil {
+		return core.Ref{}, false
+	}
+	return d.Effect.Condition.Ref, true
 }
 
 // Validate reports whether the definition has complete identity, a valid

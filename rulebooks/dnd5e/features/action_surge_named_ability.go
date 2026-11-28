@@ -23,6 +23,8 @@ var actionSurgeAbility = namedAbility{
 	ref:     func() core.Ref { return *refs.Features.ActionSurge() },
 	label:   "Action Surge",
 	counted: true,
+	// Its price gives one of a turn's slots, so off a turn it gives nothing.
+	needsTurn: true,
 	check: func(raw json.RawMessage) error {
 		trimmed := bytes.TrimSpace(raw)
 		if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("{}")) || bytes.Equal(trimmed, []byte("null")) {
