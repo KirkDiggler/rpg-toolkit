@@ -322,7 +322,7 @@ func (s *statusSuite) TestWordsTellAFormWhatEachTakes() {
 		"changes": status.PlaceChange, "maintenance": status.PlaceMaintenance,
 		"when_given": status.PlaceWhenGiven, "when": status.PlaceWhen,
 	}
-	var required, narrows []string
+	var required, requiredWith, narrows []string
 	for _, w := range words {
 		s.NotEmpty(w.WrittenIn, w.Word)
 		if w.Word == "again" {
@@ -338,6 +338,10 @@ func (s *statusSuite) TestWordsTellAFormWhatEachTakes() {
 		if w.Required {
 			required = append(required, w.Word)
 		}
+		if w.RequiredWith != "" {
+			s.Equal("changes", w.RequiredWith, w.Word)
+			requiredWith = append(requiredWith, w.Word)
+		}
 		if w.Narrows {
 			narrows = append(narrows, w.Word)
 		}
@@ -352,7 +356,8 @@ func (s *statusSuite) TestWordsTellAFormWhatEachTakes() {
 			s.whenWords(words, w)
 		}
 	}
-	s.ElementsMatch([]string{"name", "changes", "maintenance", "again"}, required)
+	s.ElementsMatch([]string{"name"}, required)
+	s.ElementsMatch([]string{"maintenance", "again"}, requiredWith)
 	s.Equal([]string{"when"}, narrows)
 }
 
@@ -695,4 +700,119 @@ func (s *statusSuite) TestTheTableTellsAFormTheNewWhenGivenWords() {
 	}
 	s.Equal([]string{"heal", "fade_out", "words", "rounds", "relocate", "fade_in"}, order)
 	s.Equal(status.Shape("alone"), status.ShapeAlone)
+}
+
+const (
+	// march is a status that does only what it does when given.
+	march = `{"name":"Marched to the cells","when_given":[` + guardsList + `]}`
+	// castleFeastedLibrary is the castle's Feasted library, byte for byte, as
+	// it is compiled before a status could hold nothing.
+	castleFeastedLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"feasted":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"}],"name":"Feasted"}},"parts":{"change-0":{"amount":{"fixed":2},"kind":"hit_point_maximum"},"ends-0":{"kind":"end_on","params":{"beat":"run_end","reason":"run_ended"}}}}`
+)
+
+// A STATUS MAY BE ONLY WHAT IT DOES WHEN GIVEN: the march compiles to its five
+// acts in order and no library, and says it holds nothing. Catches a
+// compiler that still wants changes, a library built from nothing, and a
+// HoldsNothing that stays false.
+func (s *statusSuite) TestAStatusWithNoChangesHoldsNothing() {
+	out, err := status.Compile(&status.CompileInput{ID: "marched-to-the-cells", Status: json.RawMessage(march)})
+	s.Require().NoError(err)
+	s.True(out.HoldsNothing)
+	s.Empty(out.Library)
+	s.Empty(out.DefinitionID)
+	s.Equal("Marched to the cells", out.Name)
+	s.Equal([]status.WhenGivenAct{
+		{Kind: status.WhenGivenFadeOut},
+		{Kind: status.WhenGivenWords, Text: "The guards march you to the cells."},
+		{Kind: status.WhenGivenRounds, Amount: 5},
+		{Kind: status.WhenGivenRelocate, Text: "region-cells"},
+		{Kind: status.WhenGivenFadeIn},
+	}, out.WhenGiven)
+}
+
+// A STATUS WITH CHANGES IS AS IT WAS: the castle's Feasted holds something, and
+// its library, definition id and acts are what they were. Catches a change to
+// what a status with changes compiles to.
+func (s *statusSuite) TestAStatusWithChangesIsAsItWas() {
+	out, err := status.Compile(&status.CompileInput{ID: "feasted", Status: json.RawMessage(castleFeasted)})
+	s.Require().NoError(err)
+	s.False(out.HoldsNothing)
+	s.Equal("feasted", out.DefinitionID)
+	s.Equal([]status.WhenGivenAct{{Kind: status.WhenGivenHeal, Amount: 2}}, out.WhenGiven)
+	s.Equal(castleFeastedLibrary, string(out.Library))
+}
+
+// THE REFUSALS OF A STATUS WITH NO CHANGES, each at the word it is about, in
+// order; and changes: [] beside a when_given is still a status with changes.
+func (s *statusSuite) TestAStatusWithNoChangesIsRefusedWhereItWritesWhatItCannotHold() {
+	for name, tc := range map[string]struct{ doc, says, path string }{
+		"nothing at all":       {`{"name":"Nothing"}`, "the status has no changes and no when_given: write one or both", "changes"},
+		"no when_given beside": {`{"name":"Nothing","maintenance":[{"ends_on":"run"}],"again":"ignored"}`, "the status has no changes and no when_given: write one or both", "changes"},
+		"maintenance written":  {`{"name":"M","when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}]}`, "maintenance: a status with no changes holds nothing, so nothing ends it: remove maintenance", "maintenance"},
+		"again written":        {`{"name":"M","when_given":[{"rounds":1}],"again":"ignored"}`, "again: a status with no changes holds nothing, so every giving does its when_given: remove again", "again"},
+		"both written":         {`{"name":"M","when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`, "maintenance: a status with no changes holds nothing", "maintenance"},
+		"no name":              {`{"when_given":[{"rounds":1}]}`, "the status has no name", "name"},
+		"changes empty":        {`{"name":"M","changes":[],"when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`, "changes: needs at least one change", "changes"},
+	} {
+		s.Run(name, func() {
+			s.refused(tc.doc, tc.says)
+			_, err := status.Compile(&status.CompileInput{ID: "m", Status: json.RawMessage(tc.doc)})
+			var refusal *status.Refusal
+			s.Require().ErrorAs(err, &refusal)
+			s.Equal(tc.path, refusal.Path)
+		})
+	}
+	s.Run("given with an until", func() {
+		_, err := status.Compile(&status.CompileInput{ID: "m", Status: json.RawMessage(march), Until: &status.Until{Rounds: 3}})
+		s.Require().ErrorIs(err, status.ErrBadStatus)
+		s.Contains(err.Error(), "until: a status with no changes holds nothing, so it has no time to last")
+		var refusal *status.Refusal
+		s.Require().ErrorAs(err, &refusal)
+		s.Equal("", refusal.Path)
+	})
+}
+
+// A FADE IS STILL CHECKED in a status that holds nothing.
+func (s *statusSuite) TestAStatusThatHoldsNothingKeepsTheFadesInOrder() {
+	doc := `{"name":"M","when_given":["fade_out",{"rounds":2}]}`
+	s.refused(doc, "when_given[0]: fade_out is never followed by fade_in, and the screen would stay black")
+	_, err := status.Compile(&status.CompileInput{ID: "m", Status: json.RawMessage(doc)})
+	var refusal *status.Refusal
+	s.Require().ErrorAs(err, &refusal)
+	s.Equal("when_given[0]", refusal.Path)
+}
+
+// THE TABLE TELLS THE TRUTH about what is required: only name is required of
+// every status; maintenance and again go with changes. Each claim is checked
+// against Compile, so the field cannot say what the compiler does not.
+func (s *statusSuite) TestTheTableSaysWhichWordsGoWithChanges() {
+	var required, with []string
+	for _, w := range status.Words(&status.WordsInput{}).Words {
+		if w.Required {
+			required = append(required, w.Word)
+		}
+		if w.RequiredWith != "" {
+			with = append(with, w.Word)
+			s.Equal("changes", w.RequiredWith, w.Word)
+		}
+	}
+	s.ElementsMatch([]string{"name"}, required)
+	s.ElementsMatch([]string{"maintenance", "again"}, with)
+
+	for _, word := range with {
+		missing := cook
+		written := march
+		switch word {
+		case "maintenance":
+			missing = strings.Replace(cook, `"maintenance":[{"ends_on":"run"}],`, ``, 1)
+			written = strings.Replace(march, `"when_given"`, `"maintenance":[{"ends_on":"run"}],"when_given"`, 1)
+		case "again":
+			missing = strings.Replace(cook, `,
+ "again":"ignored"`, ``, 1)
+			written = strings.Replace(march, `"when_given"`, `"again":"ignored","when_given"`, 1)
+		}
+		s.NotEqual(cook, missing, word)
+		s.refused(missing, "the status has no "+word)
+		s.refused(written, word+": a status with no changes holds nothing")
+	}
 }

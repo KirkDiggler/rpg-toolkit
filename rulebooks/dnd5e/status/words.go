@@ -76,8 +76,14 @@ type Word struct {
 	// Holds is, for a list or entries word, the place whose words write each
 	// entry; empty otherwise.
 	Holds Place
-	// Required is whether the status must write the word.
+	// Required is whether every status must write the word. Only name is: the
+	// rest of a status depends on whether it writes changes (see RequiredWith
+	// and [Compile]).
 	Required bool
+	// RequiredWith is the word whose presence makes this one required and whose
+	// absence refuses it: maintenance and again are written exactly when changes
+	// is. Empty for a word that does not depend on another.
+	RequiredWith string
 	// Narrows is whether the word narrows the change it sits beside rather
 	// than being a change itself.
 	Narrows bool
@@ -116,6 +122,10 @@ type WordsInput struct{}
 // WordsOutput is the table of words, in the table's order: the places in the
 // order status, again, change, when, maintenance rule, when given, and each
 // place's words in the order the table lists them.
+//
+// What a status must write: name always; then changes, when_given, or both. A
+// status that writes changes also writes maintenance and again (their
+// RequiredWith is changes); one that does not holds nothing, and writes neither.
 type WordsOutput struct {
 	Words []Word
 }
@@ -127,7 +137,7 @@ func Words(_ *WordsInput) *WordsOutput {
 	for _, entry := range table {
 		word := Word{
 			Word: entry.word, Place: entry.place, WrittenIn: entry.writtenIn(), Shape: entry.shape, Label: entry.label,
-			Holds: entry.holds, Required: entry.required, Narrows: entry.word == wordWhen && entry.place == PlaceChange,
+			Holds: entry.holds, Required: entry.required, RequiredWith: entry.requiredWith, Narrows: entry.word == wordWhen && entry.place == PlaceChange,
 		}
 		if entry.place == PlaceChange {
 			word.When = slices.Clone(changeWhen[entry.word])
@@ -187,8 +197,11 @@ type entry struct {
 	values []value
 	// holds is the place whose words write each entry of a list or entries.
 	holds Place
-	// required is whether the status must write the word.
+	// required is whether every status must write the word.
 	required bool
+	// requiredWith is the word that, when written, makes this one required, and
+	// that, when not written, refuses this one.
+	requiredWith string
 }
 
 // writtenIn is the place whose object the word is written in.
@@ -212,10 +225,10 @@ type value struct {
 
 var table = []entry{
 	{place: PlaceStatus, word: wordName, shape: ShapeText, label: "the name players see", required: true},
-	{place: PlaceStatus, word: wordChanges, shape: ShapeList, holds: PlaceChange, required: true, label: "what the status changes"},
-	{place: PlaceStatus, word: wordMaintenance, shape: ShapeList, holds: PlaceMaintenance, required: true, label: "what ends the status; any one rule ends it"},
+	{place: PlaceStatus, word: wordChanges, shape: ShapeList, holds: PlaceChange, label: "what the status changes"},
+	{place: PlaceStatus, word: wordMaintenance, shape: ShapeList, holds: PlaceMaintenance, requiredWith: wordChanges, label: "what ends the status; any one rule ends it"},
 	{place: PlaceStatus, word: wordWhenGiven, shape: ShapeList, holds: PlaceWhenGiven, label: "what happens once, when the status is first given"},
-	{place: PlaceAgain, in: PlaceStatus, required: true, word: wordAgain, shape: ShapeOneOf, label: "what a second giving does", values: []value{
+	{place: PlaceAgain, in: PlaceStatus, requiredWith: wordChanges, word: wordAgain, shape: ShapeOneOf, label: "what a second giving does", values: []value{
 		{word: "ignored", label: "a second giving is ignored"},
 	}},
 
