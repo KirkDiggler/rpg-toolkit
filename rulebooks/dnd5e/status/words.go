@@ -125,7 +125,8 @@ type WordsInput struct{}
 //
 // What a status must write: name always; then changes, when_given, or both. A
 // status that writes changes also writes maintenance and again (their
-// RequiredWith is changes); one that does not holds nothing, and writes neither.
+// RequiredWith is changes); one that does not holds nothing, writes a when_given of at least one act, and
+// writes neither.
 type WordsOutput struct {
 	Words []Word
 }

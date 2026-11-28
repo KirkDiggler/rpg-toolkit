@@ -11,7 +11,7 @@
 // four words: name, changes, maintenance and again.
 //
 // A status may instead be only what it does when given: write name and
-// when_given and no changes, and the status holds nothing. It writes no
+// a when_given of at least one act and no changes, and the status holds nothing. It writes no
 // maintenance (nothing ends it) and no again (every giving does its
 // when_given), and compiles to its acts and no library; see
 // [CompileOutput.HoldsNothing]. A status writes changes, when_given, or both.

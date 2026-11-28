@@ -152,7 +152,7 @@ type WhenGivenAct struct {
 // even as []) it is as it always was: maintenance and again are required,
 // changes needs at least one change, and when_given runs on a first giving
 // only. Without changes the status HOLDS NOTHING: it writes name and
-// when_given, and no maintenance and no again, and is not given an until. It
+// a when_given of at least one act, and no maintenance and no again, and is not given an until. It
 // compiles to its when_given and no library ([CompileOutput.HoldsNothing]).
 //
 // when_given is optional beside changes and returns as
@@ -248,6 +248,9 @@ func (c *compiler) status(top map[string]jsontext.Value) error {
 		acts, err := list(raw, wordWhenGiven)
 		if err != nil {
 			return err
+		}
+		if c.holdsNothing && len(acts) == 0 {
+			return refuse(wordWhenGiven, "when_given: a status with no changes does something when given: write at least one act")
 		}
 		for i, raw := range acts {
 			if err := c.act(raw, fmt.Sprintf("%s[%d]", wordWhenGiven, i), givenWord.holds); err != nil {

@@ -752,6 +752,7 @@ func (s *statusSuite) TestAStatusWithNoChangesIsRefusedWhereItWritesWhatItCannot
 		"again written":        {`{"name":"M","when_given":[{"rounds":1}],"again":"ignored"}`, "again: a status with no changes holds nothing, so every giving does its when_given: remove again", "again"},
 		"both written":         {`{"name":"M","when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`, "maintenance: a status with no changes holds nothing", "maintenance"},
 		"no name":              {`{"when_given":[{"rounds":1}]}`, "the status has no name", "name"},
+		"when_given empty":     {`{"name":"M","when_given":[]}`, "when_given: a status with no changes does something when given: write at least one act", "when_given"},
 		"changes empty":        {`{"name":"M","changes":[],"when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`, "changes: needs at least one change", "changes"},
 	} {
 		s.Run(name, func() {
