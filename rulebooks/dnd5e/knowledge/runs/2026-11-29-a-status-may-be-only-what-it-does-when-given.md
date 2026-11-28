@@ -13,6 +13,7 @@ Slice [rpg-project#1310](https://github.com/KirkDiggler/rpg-project/issues/1310)
 
 - The four refusals of a status with no changes, their sentences, paths and order are the issue's Design 2, taken as written; the until refusal uses path "" like the existing until.rounds refusal — [Design 2](https://github.com/KirkDiggler/rpg-project/issues/1310).
 - Invalid `until.rounds` is refused before the holds-nothing until, so a bad number is told first — [slice](https://github.com/KirkDiggler/rpg-project/issues/1310).
+- Amendment 1: a status with no changes and an empty `when_given` is refused at path `when_given` with "when_given: a status with no changes does something when given: write at least one act"; a status WITH changes and an empty `when_given` stays accepted with no acts, pinned by `behaviour_test.go` (case "empty") — [amendment](https://github.com/KirkDiggler/rpg-project/issues/1310#issuecomment-7246855684).
 
 ## Found
 
@@ -26,6 +27,7 @@ Slice [rpg-project#1310](https://github.com/KirkDiggler/rpg-project/issues/1310)
 - Proof (b) (HoldsNothing always false) failed `TestAStatusWithNoChangesHoldsNothing` and `TestSayAStatusThatHoldsNothing` — [slice](https://github.com/KirkDiggler/rpg-project/issues/1310).
 - Proof (c) (changes required again) failed `TestAStatusWithNoChangesHoldsNothing`, the refusal table, `TestTheTableSaysWhichWordsGoWithChanges`, `TestWordsTellAFormWhatEachTakes` and the say test — [slice](https://github.com/KirkDiggler/rpg-project/issues/1310).
 - The castle's Feasted library kind for max_hit_points is `hit_point_maximum`; the byte pin in the test holds it — [slice](https://github.com/KirkDiggler/rpg-project/issues/1310).
+- Amendment 1 proof: with the new check removed, case `when_given_empty` failed with "Expected error with ErrBadStatus in chain but got nil" — [amendment](https://github.com/KirkDiggler/rpg-project/issues/1310#issuecomment-7246855684).
 
 ## Mistaken
 
