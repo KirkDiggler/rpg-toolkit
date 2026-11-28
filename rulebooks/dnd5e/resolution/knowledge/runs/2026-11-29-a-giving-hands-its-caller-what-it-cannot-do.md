@@ -13,7 +13,8 @@ Slice [rpg-project#1311](https://github.com/KirkDiggler/rpg-project/issues/1311)
 
 - Refusal sentences, each wrapping `ErrBadAction` before anything is given: `status "<id>" when_given[N]: amount A is outside 1 to 1000` (heal, rounds); `status "<id>" when_given[N]: "<kind>" needs its text` (words, relocate, blank text counts as empty); `status "<id>" when_given[N]: "<kind>" is not something done when given` (unknown); `a status that holds nothing has no library`; `a status that holds nothing and does nothing when given is nothing`; an empty library without `HoldsNothing` is still `ErrBadStatusLibrary` — [rpg-project#1311](https://github.com/KirkDiggler/rpg-project/issues/1311).
 - The words-act sentence ("needs its text") is the builder's wording, the issue gave only `ErrBadAction` naming `when_given[N]` — [rpg-project#1311](https://github.com/KirkDiggler/rpg-project/issues/1311).
-- A heal of a status that holds nothing is named after the application id in its roll components, since the input carries no status name — [rpg-project#1311](https://github.com/KirkDiggler/rpg-project/issues/1311).
+- Amendment 1: a status that holds nothing is named by `GiveStatusInput.Name` (required, blank refused with `a status that holds nothing needs its name`); its heal's `SourceName` and roll component name use it; the first cut named the heal after the application id, which was the brief's miss — [Amendment 1](https://github.com/KirkDiggler/rpg-project/issues/1311#issuecomment-7246966173).
+- Refusals name a status through one helper: its `StatusID`, or its source's id when it holds nothing; sentences for a held status are byte for byte unchanged — [Amendment 1](https://github.com/KirkDiggler/rpg-project/issues/1311#issuecomment-7246966173).
 - The two `HoldsNothing` refusals are checked before the act loop, so they name the shape first — [rpg-project#1311](https://github.com/KirkDiggler/rpg-project/issues/1311).
 
 ## Found
@@ -24,6 +25,8 @@ Slice [rpg-project#1311](https://github.com/KirkDiggler/rpg-project/issues/1311)
 - Tests first failed on real assertions with the new fields stubbed: the march gave `ErrBadAction ... "fade_out" is not something done when given`, and the refusal table failed on the missing sentences — [rpg-project#1311](https://github.com/KirkDiggler/rpg-project/issues/1311).
 - Proof (a), handed-back acts dropped: Tests 1, 3 and 4 failed — [rpg-project#1311](https://github.com/KirkDiggler/rpg-project/issues/1311).
 - Proof (b), a second give of a status that holds nothing answered `AlreadyHeld`: Test 4 and Test 5 (the second heal) failed — [rpg-project#1311](https://github.com/KirkDiggler/rpg-project/issues/1311).
+- Amendment 1 tests first failed: the heal's source name read `dose:hero` for `A dose`, the blank name was accepted, the refusal read `status "" when_given[1]` — [Amendment 1](https://github.com/KirkDiggler/rpg-project/issues/1311#issuecomment-7246966173).
+- Proof (d), the application id passed as the heal's name again: PROOF_D — [Amendment 1](https://github.com/KirkDiggler/rpg-project/issues/1311#issuecomment-7246966173).
 - Proof (c), a `rounds` act healed: Tests 1 and 3 failed — [rpg-project#1311](https://github.com/KirkDiggler/rpg-project/issues/1311).
 
 ## Mistaken

@@ -81,6 +81,22 @@ type GiveStatusInput struct {
 	// EVERY giving. ApplicationID still names the giving in refusals, and is
 	// never recorded.
 	HoldsNothing bool
+
+	// Name is the name players see, as the author wrote it
+	// ([status.CompileOutput.Name]). REQUIRED for a status that holds nothing:
+	// it names the source of its heal. A status that holds something is named
+	// by its library, as it always was, and Name is not read.
+	Name string
+}
+
+// refusalName names the status in a refusal: its StatusID, or, for a status
+// that holds nothing and so has none, its source's id (the site's status id).
+func (in *GiveStatusInput) refusalName() string {
+	if in.HoldsNothing {
+		return in.Source.ID
+	}
+
+	return in.StatusID
 }
 
 // maxWhenGivenAmount is the largest amount one act may carry, the same bound
@@ -193,7 +209,7 @@ func GiveStatus(ctx context.Context, in *GiveStatusInput) (*GiveStatusOutput, er
 
 	outcome, ok := out.Outcome.(GiveStatusOutcome)
 	if !ok {
-		return nil, fmt.Errorf("%w: giving %q produced %T", ErrBadStep, in.StatusID, out.Outcome)
+		return nil, fmt.Errorf("%w: giving %q produced %T", ErrBadStep, in.refusalName(), out.Outcome)
 	}
 
 	return &GiveStatusOutput{
@@ -223,18 +239,21 @@ func newGiveStatus(in *GiveStatusInput) (Machine, error) {
 		return nil, fmt.Errorf("%w: a status is given to nobody", ErrBadAction)
 	}
 	if strings.TrimSpace(in.ApplicationID) == "" {
-		return nil, fmt.Errorf("%w: status %q has no application id", ErrBadAction, in.StatusID)
+		return nil, fmt.Errorf("%w: status %q has no application id", ErrBadAction, in.refusalName())
 	}
 	if strings.TrimSpace(in.SourceID) == "" {
-		return nil, fmt.Errorf("%w: status %q was given by nobody", ErrBadAction, in.StatusID)
+		return nil, fmt.Errorf("%w: status %q was given by nobody", ErrBadAction, in.refusalName())
 	}
 	source := in.Source
 	if err := source.IsValid(); err != nil {
-		return nil, fmt.Errorf("%w: status %q source: %w", ErrBadAction, in.StatusID, err)
+		return nil, fmt.Errorf("%w: status %q source: %w", ErrBadAction, in.refusalName(), err)
 	}
 	if in.HoldsNothing {
 		if len(in.Library) != 0 || in.StatusID != "" {
 			return nil, fmt.Errorf("%w: a status that holds nothing has no library", ErrBadAction)
+		}
+		if strings.TrimSpace(in.Name) == "" {
+			return nil, fmt.Errorf("%w: a status that holds nothing needs its name", ErrBadAction)
 		}
 		if len(in.WhenGiven) == 0 {
 			return nil, fmt.Errorf("%w: a status that holds nothing and does nothing when given is nothing", ErrBadAction)
@@ -244,15 +263,15 @@ func newGiveStatus(in *GiveStatusInput) (Machine, error) {
 		switch act.Kind {
 		case status.WhenGivenHeal, status.WhenGivenRounds:
 			if act.Amount < 1 || act.Amount > maxWhenGivenAmount {
-				return nil, fmt.Errorf("%w: status %q when_given[%d]: amount %d is outside 1 to %d", ErrBadAction, in.StatusID, i, act.Amount, maxWhenGivenAmount)
+				return nil, fmt.Errorf("%w: status %q when_given[%d]: amount %d is outside 1 to %d", ErrBadAction, in.refusalName(), i, act.Amount, maxWhenGivenAmount)
 			}
 		case status.WhenGivenWords, status.WhenGivenRelocate:
 			if strings.TrimSpace(act.Text) == "" {
-				return nil, fmt.Errorf("%w: status %q when_given[%d]: %q needs its text", ErrBadAction, in.StatusID, i, act.Kind)
+				return nil, fmt.Errorf("%w: status %q when_given[%d]: %q needs its text", ErrBadAction, in.refusalName(), i, act.Kind)
 			}
 		case status.WhenGivenFadeOut, status.WhenGivenFadeIn:
 		default:
-			return nil, fmt.Errorf("%w: status %q when_given[%d]: %q is not something done when given", ErrBadAction, in.StatusID, i, act.Kind)
+			return nil, fmt.Errorf("%w: status %q when_given[%d]: %q is not something done when given", ErrBadAction, in.refusalName(), i, act.Kind)
 		}
 	}
 	if in.HoldsNothing {
@@ -302,14 +321,14 @@ func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, 
 		UserID: member, RecipientID: member, ApplicationID: m.in.ApplicationID, Origin: origin,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("%w: bind status %q: %w", ErrBadAction, m.in.StatusID, err)
+		return nil, fmt.Errorf("%w: bind status %q: %w", ErrBadAction, m.in.refusalName(), err)
 	}
 	prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{
 		ID: m.in.ApplicationID, CoordinatorID: bound.CoordinatorID, Origin: origin,
 		Spec: bound.Spec, Existing: applicationParticipants(cast),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("%w: admit status %q: %w", ErrBadAction, m.in.StatusID, err)
+		return nil, fmt.Errorf("%w: admit status %q: %w", ErrBadAction, m.in.refusalName(), err)
 	}
 	owner, err := conditions.CreateApplication(&conditions.CreateApplicationInput{Prepared: prepared})
 	if err != nil {
@@ -325,7 +344,7 @@ func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, 
 		if err := dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
 			Target: coordinator, Source: dnd5eEvents.ConditionSourceSite, Condition: owner.Condition, ApplicationID: m.in.ApplicationID,
 		}); err != nil {
-			return nil, fmt.Errorf("give status %q to %q: %w", m.in.StatusID, member, err)
+			return nil, fmt.Errorf("give status %q to %q: %w", m.in.refusalName(), member, err)
 		}
 		effects := []ImposedEffect{statusEffect(name, bound.CoordinatorID, owner.Condition)}
 		for index := range bound.Spec.Recipients {
@@ -371,7 +390,7 @@ func (m *giveStatusMachine) refuseUnhealable(cast *Participants, member string) 
 	for _, act := range m.in.WhenGiven {
 		if act.Kind == status.WhenGivenHeal {
 			if _, err := healable(cast, member); err != nil {
-				return fmt.Errorf("give status %q to %q: %w", m.in.StatusID, member, err)
+				return fmt.Errorf("give status %q to %q: %w", m.in.refusalName(), member, err)
 			}
 			return nil
 		}
@@ -388,8 +407,8 @@ func (m *giveStatusMachine) startHoldingNothing(cast *Participants, member strin
 		return nil, err
 	}
 
-	return Gather{name: "give status " + m.in.ApplicationID, run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-		done, err := m.runWhenGiven(ctx, bus, m.in.ApplicationID)
+	return Gather{name: "give status " + m.in.Name, run: func(ctx context.Context, bus events.EventBus) (Step, error) {
+		done, err := m.runWhenGiven(ctx, bus, m.in.Name)
 		if err != nil {
 			return nil, err
 		}
@@ -411,7 +430,7 @@ func (m *giveStatusMachine) runWhenGiven(ctx context.Context, bus events.EventBu
 		}
 		healed, err := m.heal(ctx, bus, name, act.Amount)
 		if err != nil {
-			return nil, fmt.Errorf("give status %q to %q: when_given[%d]: %w", m.in.StatusID, m.in.Member, i, err)
+			return nil, fmt.Errorf("give status %q to %q: when_given[%d]: %w", m.in.refusalName(), m.in.Member, i, err)
 		}
 		healed.Kind = act.Kind
 		done = append(done, healed)

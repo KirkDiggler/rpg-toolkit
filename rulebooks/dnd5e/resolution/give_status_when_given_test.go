@@ -4,8 +4,12 @@
 package resolution
 
 import (
+	"context"
 	"encoding/json"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/events"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -25,7 +29,7 @@ func marchActs() []status.WhenGivenAct {
 // giveHoldingNothing gives a status that holds nothing: no library, no id.
 func (s *GiveStatusTestSuite) giveHoldingNothing(interaction *Input, member string, acts []status.WhenGivenAct) (*GiveStatusOutput, error) {
 	return GiveStatus(s.ctx, &GiveStatusInput{
-		Interaction: interaction, Member: member, HoldsNothing: true,
+		Interaction: interaction, Member: member, HoldsNothing: true, Name: "The march",
 		SourceID: "cook", Source: cookRef(), ApplicationID: "march:" + member,
 		WhenGiven: acts,
 	})
@@ -170,7 +174,7 @@ func (s *GiveStatusTestSuite) TestTheWhenGivenRefusalsComeBeforeAnythingIsGiven(
 		return GiveStatus(s.ctx, &in)
 	}
 	holding := func(acts ...status.WhenGivenAct) GiveStatusInput {
-		return GiveStatusInput{HoldsNothing: true, WhenGiven: acts}
+		return GiveStatusInput{HoldsNothing: true, Name: "The march", WhenGiven: acts}
 	}
 	held := func(acts ...status.WhenGivenAct) GiveStatusInput {
 		return GiveStatusInput{Library: compiled.Library, StatusID: compiled.DefinitionID, WhenGiven: acts}
@@ -204,4 +208,67 @@ func (s *GiveStatusTestSuite) TestTheWhenGivenRefusalsComeBeforeAnythingIsGiven(
 			s.Nil(out)
 		})
 	}
+}
+
+// THE HEAL OF A STATUS THAT HOLDS NOTHING IS NAMED BY WHAT THE CALLER HANDS IN:
+// the healing the sheet receives names the author's words as its source and in
+// its roll component, never the application id. Read from the published
+// HealingReceivedEvent (no existing test reads the source's name). Catches: the
+// application id standing in for the name.
+func (s *GiveStatusTestSuite) TestTheHealOfAStatusThatHoldsNothingIsNamedByItsName() {
+	fixtures := s.fixtures()
+	interaction := s.interaction(fixtures, Participant{Character: fixtures.saver(10)}, Participant{Character: fixtures.bard(1)})
+	machine, err := newGiveStatus(&GiveStatusInput{
+		Interaction: interaction, Member: heroID, HoldsNothing: true, Name: "A dose",
+		SourceID: "cook", Source: cookRef(), ApplicationID: "dose:" + heroID,
+		WhenGiven: []status.WhenGivenAct{{Kind: status.WhenGivenHeal, Amount: 2}},
+	})
+	s.Require().NoError(err)
+	bus := events.NewEventBus()
+	var heard []dnd5eEvents.HealingReceivedEvent
+	_, err = dnd5eEvents.HealingReceivedTopic.On(bus).Subscribe(s.ctx, func(_ context.Context, e dnd5eEvents.HealingReceivedEvent) error {
+		heard = append(heard, e)
+		return nil
+	})
+	s.Require().NoError(err)
+	interaction.Machine = machine
+	_, err = resolveOn(s.ctx, interaction, newSurface(bus))
+	s.Require().NoError(err)
+
+	s.Require().Len(heard, 1)
+	s.Equal("A dose", heard[0].SourceName)
+	s.Require().NotNil(heard[0].Calculation)
+	s.Require().NotEmpty(heard[0].Calculation.Components)
+	s.Equal("A dose", heard[0].Calculation.Components[0].Source.Name)
+}
+
+// A STATUS THAT HOLDS NOTHING NEEDS ITS NAME, and a blank one is none.
+func (s *GiveStatusTestSuite) TestAStatusThatHoldsNothingNeedsItsName() {
+	fixtures := s.fixtures()
+	for _, name := range []string{"", "  "} {
+		out, err := GiveStatus(s.ctx, &GiveStatusInput{
+			Interaction: s.interaction(fixtures, Participant{Character: fixtures.saver(10)}, Participant{Character: fixtures.bard(1)}),
+			Member:      heroID, HoldsNothing: true, Name: name,
+			SourceID: "cook", Source: cookRef(), ApplicationID: "march:" + heroID, WhenGiven: marchActs(),
+		})
+		s.Require().ErrorIs(err, ErrBadAction)
+		s.Contains(err.Error(), "a status that holds nothing needs its name")
+		s.Nil(out)
+	}
+}
+
+// A REFUSED ACT OF A STATUS THAT HOLDS NOTHING NAMES THE STATUS BY ITS SOURCE'S
+// ID, never `status ""`.
+func (s *GiveStatusTestSuite) TestARefusalOfAStatusThatHoldsNothingNamesItBySourceID() {
+	fixtures := s.fixtures()
+	acts := []status.WhenGivenAct{{Kind: status.WhenGivenFadeOut}, {Kind: status.WhenGivenRounds}}
+	out, err := GiveStatus(s.ctx, &GiveStatusInput{
+		Interaction: s.interaction(fixtures, Participant{Character: fixtures.saver(10)}, Participant{Character: fixtures.bard(1)}),
+		Member:      heroID, HoldsNothing: true, Name: "The march",
+		SourceID: "cook", Source: core.Ref{Module: "site", Type: "statuses", ID: "marched-to-the-cells"},
+		ApplicationID: "march:" + heroID, WhenGiven: acts,
+	})
+	s.Require().ErrorIs(err, ErrBadAction)
+	s.Contains(err.Error(), `status "marched-to-the-cells" when_given[1]: amount 0 is outside 1 to 1000`)
+	s.Nil(out)
 }
