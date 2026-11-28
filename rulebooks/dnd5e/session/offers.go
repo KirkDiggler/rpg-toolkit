@@ -282,6 +282,7 @@ func (m *Manager) compileOffersFor(
 		activations, err = m.buildActivationOffers(
 			ctx, enc, m.standingFor(ctx, data, encounterRosterKinds(roster)),
 			sessionID, member, sheet, roster, positions, holdings,
+			ClockKind(clock.Kind) == ClockTurn,
 		)
 		if err != nil {
 			return nil, err

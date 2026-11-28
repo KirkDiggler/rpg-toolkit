@@ -10,7 +10,9 @@ import (
 )
 
 // Definition identifies an action, its optional price, and the profile a
-// resolution machine interprets. Exactly one profile must be populated.
+// resolution machine interprets. Exactly one profile must be populated, with
+// one exception: a description may carry no profile when it is only its price
+// ([Definition.OnlyItsPrice]), which is how Action Surge is said.
 //
 // The profile is how content chooses a sequence without naming one. A second
 // arm is not a second kind of definition: it is a second thing content can
@@ -28,7 +30,8 @@ type Definition struct {
 	Cast        *CastProfile         `json:"cast,omitempty"`
 
 	// Effect is the body of an action that does something to someone without
-	// a weapon and without a spell: Second Wind's healing of its user.
+	// a weapon and without a spell: Second Wind's healing of its user, or a
+	// named status put on its user, as Rage's raging.
 	Effect *EffectProfile `json:"effect,omitempty"`
 
 	// Sequence is the script arm: several component actions the same actor
@@ -38,8 +41,32 @@ type Definition struct {
 	Sequence *SequenceProfile `json:"sequence,omitempty"`
 }
 
+// OnlyItsPrice reports whether this description is nothing but its price: it
+// carries no profile, and its cost gives at least one of a turn's slots. Action
+// Surge is the first: spend a use, take one more action. Whoever runs a
+// description asks here, so the rule is stated once.
+func (d Definition) OnlyItsPrice() bool {
+	return d.Attack == nil && d.Cast == nil && d.Sequence == nil && d.Effect == nil &&
+		d.Cost != nil && len(d.Cost.GrantSlots) > 0
+}
+
+// StatusOnUser returns the status this description puts on its user, and
+// whether it puts one: its effect lands on its user and is a status. Whoever
+// asks "does she already hold it" asks here for which status, so that is
+// stated once.
+func (d Definition) StatusOnUser() (core.Ref, bool) {
+	if d.Effect == nil || d.Effect.To != EffectSelf || d.Effect.Condition == nil {
+		return core.Ref{}, false
+	}
+	return d.Effect.Condition.Ref, true
+}
+
 // Validate reports whether the definition has complete identity, a valid
-// optional price, and exactly one valid profile.
+// optional price, and exactly one valid profile, or no profile when the
+// description is only its price ([Definition.OnlyItsPrice]). Two or more
+// profiles are always refused. The profile rule runs before the cost's own
+// check, and a slot gift counts toward it, so a malformed gift is refused by
+// the cost's sentence rather than as a missing profile.
 func (d Definition) Validate() error {
 	if err := d.Ref.IsValid(); err != nil {
 		return fmt.Errorf("action ref is invalid: %w", err)
@@ -60,8 +87,11 @@ func (d Definition) Validate() error {
 	if d.Effect != nil {
 		populated++
 	}
-	if populated != 1 {
+	if populated > 1 {
 		return fmt.Errorf("action must populate exactly one profile")
+	}
+	if populated == 0 && !d.OnlyItsPrice() {
+		return fmt.Errorf("action must populate exactly one profile, or give a turn slot as its price")
 	}
 	if d.Cost != nil {
 		if err := d.Cost.Validate(); err != nil {
@@ -135,8 +165,11 @@ func CloneSpendProfile(in *combat.SpendProfile) *combat.SpendProfile {
 		Slots:    cloneMap(in.Slots),
 		Capacity: cloneMap(in.Capacity),
 		Grants:   cloneMap(in.Grants),
-		Pools:    cloneMap(in.Pools),
-		Requires: cloneMap(in.Requires),
+		// GrantSlots is a map like the rest; a copy that shared it would let
+		// one definition's edit change another's price.
+		GrantSlots: cloneMap(in.GrantSlots),
+		Pools:      cloneMap(in.Pools),
+		Requires:   cloneMap(in.Requires),
 	}
 }
 
