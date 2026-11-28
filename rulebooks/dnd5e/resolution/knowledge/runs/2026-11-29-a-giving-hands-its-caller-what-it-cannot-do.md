@@ -26,7 +26,7 @@ Slice [rpg-project#1311](https://github.com/KirkDiggler/rpg-project/issues/1311)
 - Proof (a), handed-back acts dropped: Tests 1, 3 and 4 failed — [rpg-project#1311](https://github.com/KirkDiggler/rpg-project/issues/1311).
 - Proof (b), a second give of a status that holds nothing answered `AlreadyHeld`: Test 4 and Test 5 (the second heal) failed — [rpg-project#1311](https://github.com/KirkDiggler/rpg-project/issues/1311).
 - Amendment 1 tests first failed: the heal's source name read `dose:hero` for `A dose`, the blank name was accepted, the refusal read `status "" when_given[1]` — [Amendment 1](https://github.com/KirkDiggler/rpg-project/issues/1311#issuecomment-7246966173).
-- Proof (d), the application id passed as the heal's name again: PROOF_D — [Amendment 1](https://github.com/KirkDiggler/rpg-project/issues/1311#issuecomment-7246966173).
+- Proof (d), the application id passed as the heal's name again: `TestTheHealOfAStatusThatHoldsNothingIsNamedByItsName` failed twice (source name and roll component name), expected `A dose`, actual `dose:hero` — [Amendment 1](https://github.com/KirkDiggler/rpg-project/issues/1311#issuecomment-7246966173).
 - Proof (c), a `rounds` act healed: Tests 1 and 3 failed — [rpg-project#1311](https://github.com/KirkDiggler/rpg-project/issues/1311).
 
 ## Mistaken
