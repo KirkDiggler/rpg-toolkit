@@ -123,7 +123,9 @@ type RelocationCause struct {
 	Ref core.Ref
 
 	// Words is what the moved member is told ("The guards march you to the
-	// cells."). REQUIRED. Observers are told the Ref, never the words.
+	// cells."), when there are any. OPTIONAL: a caller who shows the words
+	// itself ([Encounter.Show]) leaves them empty, and the mover's entry then
+	// carries no "words" key. Observers are told the Ref, never the words.
 	Words string
 
 	// Rounds is how many world rounds pass with the move, paid after the
@@ -193,7 +195,7 @@ type RelocateOutput struct {
 // engine's own and is not reachable through this verb ([Encounter.relocate]).
 //
 // Errors: ErrNilInput; ErrClosed; ErrNoMember (no moves); ErrInvalidData (an
-// invalid cause ref, no words, negative rounds, a member twice, a negative
+// invalid cause ref, negative rounds, a member twice, a negative
 // reach); ErrNotMember; ErrBadPlacement (unplaced, its own cell, not
 // standable, occupied by someone staying, a cell taken twice, a ring);
 // ErrInBubble (in a fight);
@@ -269,20 +271,12 @@ func (e *Encounter) relocate(in *RelocateInput, custody bool) (*RelocateOutput, 
 	if err := e.sweepHolds(); err != nil {
 		return nil, fmt.Errorf("relocate: %w", err)
 	}
-	for r := 0; r < in.Cause.Rounds; r++ {
-		raised := false
-		for _, m := range moves {
-			rose, err := e.advanceWorld(m.Member, 1)
-			if err != nil {
-				return nil, fmt.Errorf("relocate: %w", err)
-			}
-			raised = raised || rose
-		}
-		if raised {
-			if err := e.wake(); err != nil {
-				return nil, fmt.Errorf("relocate: %w", err)
-			}
-		}
+	movers := make([]MemberID, len(moves))
+	for i, m := range moves {
+		movers[i] = m.Member
+	}
+	if err := e.payRounds(movers, in.Cause.Rounds); err != nil {
+		return nil, fmt.Errorf("relocate: %w", err)
 	}
 
 	deltas, formed, err := e.refreshSight(e.rosterIDs())
@@ -318,6 +312,111 @@ func (e *Encounter) relocate(in *RelocateInput, custody bool) (*RelocateOutput, 
 	return out, nil
 }
 
+// payRounds passes rounds of the world's time for members, as a relocation's
+// cause pays its rounds and [Encounter.PassRounds] pays its own: each round,
+// every one of them drives the world one round through [Encounter.advanceWorld],
+// and the creatures that fell due are woken when the clock rose.
+func (e *Encounter) payRounds(members []MemberID, rounds int) error {
+	for r := 0; r < rounds; r++ {
+		raised := false
+		for _, m := range members {
+			rose, err := e.advanceWorld(m, 1)
+			if err != nil {
+				return err
+			}
+			raised = raised || rose
+		}
+		if raised {
+			if err := e.wake(); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// PassRoundsInput is rounds of the world passing for members who do nothing.
+type PassRoundsInput struct {
+	// Members are who the rounds pass for: at least one, each once.
+	Members []MemberID
+
+	// Rounds is how many rounds pass. One or more.
+	Rounds int
+}
+
+// PassRoundsOutput is what the rounds brought.
+type PassRoundsOutput struct {
+	// IntelDeltas are the percepts the sight refresh changed.
+	IntelDeltas map[MemberID]*IntelDelta
+
+	// Formed is the fight the refresh formed, if one did.
+	Formed *FormedBubble
+}
+
+// PassRounds passes rounds of the world's time for members without moving
+// them: THE ROUNDS OF A RELOCATION'S CAUSE, WITHOUT THE MOVE. It pays them as
+// a relocation pays its cause's rounds ([Encounter.payRounds]), then settles
+// sight once for everyone and answers the deltas and the fight that formed, if
+// one did. It writes no entry of its own (the world's ticks are the record of
+// time passing) and ends no sneak: standing still in hiding is hiding, as
+// [Encounter.Wait] keeps it. A member the guards hold is not refused: time
+// passes for the held.
+//
+// Errors, in order: ErrNilInput; ErrClosed; ErrNoMember (no members, or an
+// empty one); ErrInvalidData (rounds below one, a member twice); ErrNotMember;
+// ErrInBubble (in a fight); ErrTurnPaused (a walk is held).
+func (e *Encounter) PassRounds(in *PassRoundsInput) (*PassRoundsOutput, error) {
+	switch {
+	case in == nil:
+		return nil, fmt.Errorf("pass rounds: %w", ErrNilInput)
+	case e.outcome != nil:
+		return nil, fmt.Errorf("pass rounds: %w", ErrClosed)
+	case len(in.Members) == 0:
+		return nil, fmt.Errorf("pass rounds: no member they pass for: %w", ErrNoMember)
+	}
+	for _, id := range in.Members {
+		if id == "" {
+			return nil, fmt.Errorf("pass rounds: an empty member: %w", ErrNoMember)
+		}
+	}
+	if in.Rounds < 1 {
+		return nil, fmt.Errorf("pass rounds: %d rounds: %w", in.Rounds, ErrInvalidData)
+	}
+	seen := map[MemberID]bool{}
+	for _, id := range in.Members {
+		if seen[id] {
+			return nil, fmt.Errorf("pass rounds %q: twice: %w", id, ErrInvalidData)
+		}
+		seen[id] = true
+	}
+	for _, id := range in.Members {
+		if _, ok := e.members[id]; !ok {
+			return nil, fmt.Errorf("pass rounds %q: %w", id, ErrNotMember)
+		}
+	}
+	for _, id := range in.Members {
+		bubble, err := e.bubbleFor(id)
+		if err != nil && !errors.Is(err, errNotInBubble) {
+			return nil, fmt.Errorf("pass rounds %q: %w", id, err)
+		}
+		if bubble != nil {
+			return nil, fmt.Errorf("pass rounds %q: in a fight: %w", id, ErrInBubble)
+		}
+	}
+	if e.Paused() {
+		return nil, fmt.Errorf("pass rounds: %q is already waiting on an answer: %w", e.PausedMember(), ErrTurnPaused)
+	}
+
+	if err := e.payRounds(in.Members, in.Rounds); err != nil {
+		return nil, fmt.Errorf("pass rounds: %w", err)
+	}
+	deltas, formed, err := e.refreshSight(e.rosterIDs())
+	if err != nil {
+		return nil, fmt.Errorf("pass rounds: refresh sight: %w", err)
+	}
+	return &PassRoundsOutput{IntelDeltas: deltas, Formed: formed}, nil
+}
+
 // relocationMove is one validated move and where its member stood.
 type relocationMove struct {
 	Relocation
@@ -342,8 +441,6 @@ func (e *Encounter) validateRelocation(in *RelocateInput, custody bool) ([]reloc
 		return nil, nil, fmt.Errorf("relocate: %w", ErrClosed)
 	case len(in.Moves) == 0:
 		return nil, nil, fmt.Errorf("relocate: no member moves: %w", ErrNoMember)
-	case in.Cause.Words == "":
-		return nil, nil, fmt.Errorf("relocate: the cause tells the member nothing: %w", ErrInvalidData)
 	case in.Cause.Rounds < 0:
 		return nil, nil, fmt.Errorf("relocate: %d rounds: %w", in.Cause.Rounds, ErrInvalidData)
 	case in.Reach < 0:
@@ -498,7 +595,7 @@ func (e *Encounter) tellRelocation(m relocationMove, cause RelocationCause, left
 		if v.to {
 			payload["to"] = m.To
 		}
-		if v.words {
+		if v.words && cause.Words != "" {
 			payload["words"] = cause.Words
 		}
 		beat, err := json.Marshal(payload)

@@ -277,7 +277,6 @@ func (s *RelocateSuite) TestItRefuses() {
 	}{
 		"nil":              {nil, encounter.ErrNilInput},
 		"no moves":         {&encounter.RelocateInput{Cause: relCause}, encounter.ErrNoMember},
-		"no words":         {&encounter.RelocateInput{Moves: move(relAlice, cellAt(26, 5)), Cause: encounter.RelocationCause{Ref: relCause.Ref}}, encounter.ErrInvalidData},
 		"no cause":         {&encounter.RelocateInput{Moves: move(relAlice, cellAt(26, 5)), Cause: encounter.RelocationCause{Words: "x"}}, encounter.ErrInvalidData},
 		"negative rounds":  {&encounter.RelocateInput{Moves: move(relAlice, cellAt(26, 5)), Cause: encounter.RelocationCause{Ref: relCause.Ref, Words: "x", Rounds: -1}}, encounter.ErrInvalidData},
 		"not a member":     {&encounter.RelocateInput{Moves: move("ghost", cellAt(26, 5)), Cause: relCause}, encounter.ErrNotMember},
