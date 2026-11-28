@@ -40,13 +40,39 @@ import (
 // member was given a status by a line": the line's own answer is already in
 // the record, and the sheet shows the status. Inventing a beat here would be
 // a second author of the record; the day the composition has one, this is
-// where it is written.
+// where it is written. That stays true of the GIVING: the pieces of a status
+// below write their own entries, through the encounter's verbs.
+//
+// THE PIECES OF A STATUS ARE CARRIED OUT, IN THE ORDER WRITTEN
+// (rpg-project#989, slice 6d2). A status's `when_given` is a list of pieces,
+// each doing one thing, and the status is their combination. The resolver does
+// the heals and hands back the whole list, every other piece marked for the
+// caller; this file is that caller. For each member given the status, after
+// the give is landed, each piece is one call on the verb's encounter: a fade
+// or words is [encounter.Encounter.Show] (told to that member alone, its cause
+// the status's own ref), `rounds` is [encounter.Encounter.PassRounds], and
+// `relocate` sets the member down on the first free cell of the region
+// ([encounter.Encounter.FreeCellsIn], then [encounter.Encounter.Relocate]).
+// NO ORDER IS ENFORCED AND NO ARRANGEMENT JUDGED: the pieces run as written.
+// A fight the rounds or the set down form, and the sight they change, are
+// told by the encounter's own record entries; as the social verbs do for a
+// row's own `relocate:`, nothing here reads them.
+//
+// A status that HOLDS NOTHING is given every time: there is no application
+// to remember and no timer to arm or clear.
 
 // statusSourceRef is the ref a given status names as its source: the site's
 // status, in the `site:` namespace site content already uses for its refs.
 func statusSourceRef(id string) core.Ref {
 	return core.Ref{Module: "site", Type: "statuses", ID: id}
 }
+
+// relocationCause is the ref a relocation names to those who watch it: the
+// one a row's own `relocate:` names (encounter/passage.go, `relocateCause`).
+// It is told to every observer of either end, so it never spells the
+// destination or the status: the status's own ref would tell someone who only
+// saw a member leave where they went.
+var relocationCause = core.Ref{Module: "dnd5e", Type: "consequences", ID: "relocate"}
 
 // statusApplicationID is one status's identity on one member for one run.
 func statusApplicationID(session, statusID string, member encounter.MemberID) string {
@@ -77,6 +103,122 @@ func statusApplicationID(session, statusID string, member encounter.MemberID) st
 // A status that does not compile is refused here as it is at launch
 // ([ErrUnknownContent]); launch refuses it first, so this is a site changed
 // under a running session.
+// askedStatus is one give the rules answered, not yet landed.
+type askedStatus struct {
+	grant encounter.GrantedStatus
+	out   *resolution.GiveStatusOutput
+	// holdsNothing is the status's own: it has no timer to arm or clear.
+	holdsNothing bool
+}
+
+// armOrClear is a fresh giving arming or clearing its timer, and only a fresh
+// one. The session does this, not the encounter, because only the rules know
+// whether a giving was fresh. Clearing matters: a status ended early by
+// another ending (a fight starting) leaves its timer behind, and the
+// application id is reused when it is given again, so a stale timer would end
+// the new giving early. A status that holds nothing is never asked: it has no
+// timer.
+func armOrClear(scope *writeScope, g encounter.GrantedStatus) error {
+	application := statusApplicationID(scope.session, g.Grant.ID, g.Member)
+	if g.Grant.Until != nil {
+		if err := scope.enc.ArmStatusLapse(&encounter.ArmStatusLapseInput{
+			Member: g.Member, Status: g.Grant.ID,
+			Application: application, Rounds: g.Grant.Until.Rounds,
+		}); err != nil {
+			return fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, translate(err))
+		}
+	} else if err := scope.enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{Application: application}); err != nil {
+		return fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, translate(err))
+	}
+	return nil
+}
+
+// refuseNoRoomAhead is the one ahead-check of the pieces: before the first of
+// these gives is landed, each region a `relocate` piece sets members down in
+// is asked whether it holds the members who will be set down in it, and a
+// region with too little room refuses the WHOLE line as [ErrNoRoom] (the
+// refusal a row's own relocation gets), before any sheet is written and
+// before anything is shown. A member already holding a status that holds
+// something is carried out nothing, so is not counted. Several pieces of one
+// member setting them down in one region count that member once.
+func refuseNoRoomAhead(scope *writeScope, answered []askedStatus) error {
+	holders := map[encounter.RegionID]map[encounter.MemberID]struct{}{}
+	var regions []encounter.RegionID
+	for _, a := range answered {
+		if a.out.AlreadyHeld {
+			continue
+		}
+		for _, act := range a.out.WhenGiven {
+			if !act.ForCaller || act.Kind != status.WhenGivenRelocate {
+				continue
+			}
+			region := encounter.RegionID(act.Text)
+			if holders[region] == nil {
+				holders[region] = map[encounter.MemberID]struct{}{}
+				regions = append(regions, region)
+			}
+			holders[region][a.grant.Member] = struct{}{}
+		}
+	}
+	for _, region := range regions {
+		if _, err := scope.enc.FreeCellsIn(region, len(holders[region])); err != nil {
+			return fmt.Errorf("status room in %q: %w", region, spokenRefusal(err))
+		}
+	}
+	return nil
+}
+
+// carryOut carries out one member's pieces, in the order written: each piece
+// the resolver did not do is one call on the verb's encounter (this file's
+// doc). A piece that is already done (a heal) is skipped.
+//
+// Errors: [ErrUnknownContent] for a piece this build does not know; the
+// encounter's own refusal for a piece it refuses (a member in a fight, a held
+// walk), translated as the package translates the encounter's errors.
+func carryOut(scope *writeScope, g encounter.GrantedStatus, pieces []resolution.WhenGivenDone) error {
+	shown := statusSourceRef(g.Grant.ID)
+	for _, piece := range pieces {
+		if !piece.ForCaller {
+			continue
+		}
+		var err error
+		switch piece.Kind {
+		case status.WhenGivenFadeOut:
+			_, err = scope.enc.Show(&encounter.ShowInput{Member: g.Member, Show: encounter.ShowFadeOut, Cause: shown})
+		case status.WhenGivenWords:
+			_, err = scope.enc.Show(&encounter.ShowInput{Member: g.Member, Show: encounter.ShowWords, Words: piece.Text, Cause: shown})
+		case status.WhenGivenFadeIn:
+			_, err = scope.enc.Show(&encounter.ShowInput{Member: g.Member, Show: encounter.ShowFadeIn, Cause: shown})
+		case status.WhenGivenRounds:
+			_, err = scope.enc.PassRounds(&encounter.PassRoundsInput{Members: []encounter.MemberID{g.Member}, Rounds: piece.Amount})
+		case status.WhenGivenRelocate:
+			err = relocateTo(scope, g.Member, encounter.RegionID(piece.Text))
+		default:
+			return fmt.Errorf("%w: status %q: when_given act %q is not carried out here", ErrUnknownContent, g.Grant.ID, piece.Kind)
+		}
+		if err != nil {
+			return fmt.Errorf("status %q for %q: %s: %w", g.Grant.ID, g.Member, piece.Kind, translate(err))
+		}
+	}
+	return nil
+}
+
+// relocateTo sets a member down on the first free cell of a region, asked
+// after the last member set down, with NO words and NO rounds of its own
+// (those are pieces of their own) and the fixed [relocationCause].
+func relocateTo(scope *writeScope, member encounter.MemberID, region encounter.RegionID) error {
+	cells, err := scope.enc.FreeCellsIn(region, 1)
+	if err != nil {
+		return spokenRefusal(err)
+	}
+	_, err = scope.enc.Relocate(&encounter.RelocateInput{
+		Moves: []encounter.Relocation{{Member: member, To: cells[0]}},
+		Cause: encounter.RelocationCause{Ref: relocationCause},
+		Reach: InteractionReach,
+	})
+	return err
+}
+
 // untilOf is what the author wrote on a giving, in the rules' words; nil for
 // a giving with no end of its own.
 func untilOf(u *encounter.StatusUntil) *status.Until {
@@ -96,12 +238,12 @@ func (m *Manager) giveStatuses(
 	if err != nil {
 		return translate(err)
 	}
-	type asked struct {
-		grant encounter.GrantedStatus
-		out   *resolution.GiveStatusOutput
-	}
-	var answered []asked
+	var answered []askedStatus
 	landAll := func() error {
+		// ROOM IS ASKED FIRST, before the first of these is landed.
+		if err := refuseNoRoomAhead(scope, answered); err != nil {
+			return err
+		}
 		for _, a := range answered {
 			if a.out.AlreadyHeld {
 				continue
@@ -111,29 +253,20 @@ func (m *Manager) giveStatuses(
 			if _, err := m.land(ctx, scope, a.out.Resolved, &landing{Live: scope.enc}); err != nil {
 				return fmt.Errorf("status %q for %q: %w", a.grant.Grant.ID, a.grant.Member, err)
 			}
-			// A FRESH GIVING ARMS OR CLEARS ITS TIMER, and only a fresh one.
-			// The session does this, not the encounter, because only the
-			// rules know whether a giving was fresh. Clearing matters: a
-			// status ended early by another ending (a fight starting) leaves
-			// its timer behind, and the application id is reused when it is
-			// given again, so a stale timer would end the new giving early.
-			application := statusApplicationID(scope.session, a.grant.Grant.ID, a.grant.Member)
-			if a.grant.Grant.Until != nil {
-				if err := scope.enc.ArmStatusLapse(&encounter.ArmStatusLapseInput{
-					Member: a.grant.Member, Status: a.grant.Grant.ID,
-					Application: application, Rounds: a.grant.Grant.Until.Rounds,
-				}); err != nil {
-					return fmt.Errorf("status %q for %q: %w", a.grant.Grant.ID, a.grant.Member, translate(err))
+			if !a.holdsNothing {
+				if err := armOrClear(scope, a.grant); err != nil {
+					return err
 				}
-			} else if err := scope.enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{Application: application}); err != nil {
-				return fmt.Errorf("status %q for %q: %w", a.grant.Grant.ID, a.grant.Member, translate(err))
+			}
+			if err := carryOut(scope, a.grant, a.out.WhenGiven); err != nil {
+				return err
 			}
 		}
 		answered = nil
 		return nil
 	}
 	for _, g := range granted {
-		if slices.ContainsFunc(answered, func(a asked) bool { return a.grant.Member == g.Member }) {
+		if slices.ContainsFunc(answered, func(a askedStatus) bool { return a.grant.Member == g.Member }) {
 			if err := landAll(); err != nil {
 				return err
 			}
@@ -157,6 +290,8 @@ func (m *Manager) giveStatuses(
 			Member:        string(g.Member),
 			Library:       compiled.Library,
 			StatusID:      compiled.DefinitionID,
+			HoldsNothing:  compiled.HoldsNothing,
+			Name:          compiled.Name,
 			SourceID:      source,
 			Source:        statusSourceRef(g.Grant.ID),
 			ApplicationID: statusApplicationID(scope.session, g.Grant.ID, g.Member),
@@ -168,7 +303,7 @@ func (m *Manager) giveStatuses(
 		if err != nil {
 			return fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, translateResolution(err))
 		}
-		answered = append(answered, asked{grant: g, out: out})
+		answered = append(answered, askedStatus{grant: g, out: out, holdsNothing: compiled.HoldsNothing})
 	}
 	return landAll()
 }
