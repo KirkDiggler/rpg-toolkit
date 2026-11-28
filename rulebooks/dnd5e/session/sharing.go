@@ -49,6 +49,12 @@ import (
 // stop where a deliberately private find outranks the dial is not built:
 // the entries carry no mark that tells a chosen "private" from the default.
 //
+// WHAT IS SHOWN ON A MEMBER'S OWN SCREEN IS NEVER SHARED. A `shown` entry
+// (rpg-project#989) fades one member's screen and shows them words: it is
+// their screen, not something perceived, so a friend's is never taken into a
+// recipient's story, whether or not the recipient holds that seq. Merged, it
+// would black out a screen it was not written for.
+//
 // At each their own, and for anyone outside the party, nothing is merged:
 // the stream is exactly the recipient's own story, folded as before.
 
@@ -370,6 +376,9 @@ func sharedStory(own []record.Entry, friends []encounter.MemberID, storyOf func(
 	}
 	for _, friend := range friends {
 		for _, e := range storyOf(friend) {
+			if peekBeat(e.Payload) == encounter.BeatShown {
+				continue // a member's own screen: never a friend's to be shown
+			}
 			i, held := bySeq[e.Seq]
 			if !held && !present(e.Seq) {
 				continue // written while the recipient was not in the run
