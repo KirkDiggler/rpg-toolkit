@@ -11,7 +11,8 @@
 #   3. `march-held` gives a status that also holds something; a second giving
 #      carries nothing out.
 #   4. `march-all` gives it to the party in sight; `closet-all` to a closet
-#      with room for one; `full` to a room with none.
+#      with room for one; `full` to a room with none. Both of those heal first,
+#      so a line refused half-way would leave a saved sheet behind.
 #   5. `dose` is a status that holds nothing and only heals.
 version: 5
 key: marched-to-the-cells-walk
@@ -66,12 +67,14 @@ statuses:
   marched-to-the-closet:
     name: Marched to the closet
     when_given:
+      - heal: 2
       - fade_out
       - relocate: region-closet
       - fade_in
   marched-to-the-full-room:
     name: Marched to the full room
     when_given:
+      - heal: 2
       - fade_out
       - relocate: region-full
       - fade_in

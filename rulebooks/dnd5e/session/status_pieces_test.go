@@ -320,6 +320,13 @@ func (s *StatusPiecesSuite) TestNoRoomRefusesTheWholeLine() {
 			for _, p := range tc.party {
 				baseline[p] = s.told(mgr, p)
 			}
+			// Hurt, so that a heal given before the refusal would be saved.
+			for _, p := range tc.party {
+				stored, err := s.characters.GetCharacter(context.Background(), p)
+				s.Require().NoError(err)
+				stored.HitPoints = 20
+				s.Require().NoError(s.characters.SaveCharacter(context.Background(), stored))
+			}
 			before, err := json.Marshal(s.world())
 			s.Require().NoError(err)
 			saves, clock := s.characters.saves, s.clock()
@@ -331,6 +338,11 @@ func (s *StatusPiecesSuite) TestNoRoomRefusesTheWholeLine() {
 			s.Require().NoError(merr)
 			s.JSONEq(string(before), string(after), "the world is as it was: nobody moved")
 			s.Equal(saves, s.characters.saves, "no sheet was saved")
+			for _, p := range tc.party {
+				stored, err := s.characters.GetCharacter(context.Background(), p)
+				s.Require().NoError(err)
+				s.Equal(20, stored.HitPoints, "%s was healed by nothing", p)
+			}
 			s.Equal(clock, s.clock(), "the clock is unchanged")
 			for _, p := range tc.party {
 				s.Equal(baseline[p], s.told(mgr, p), "%s was shown nothing", p)
