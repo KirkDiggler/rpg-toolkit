@@ -200,3 +200,32 @@ func TestTheTableIsWellFormed(t *testing.T) {
 		assert.NotNil(t, entry.describe, entry.word)
 	}
 }
+
+// A later ability says it needs a turn with one line, and the two questions
+// answer for it; without the line they do not; once removed neither knows it.
+func TestALaterAbilityNeedsATurnWithOneLine(t *testing.T) {
+	entry := testSurge()
+	entry.needsTurn = true
+	remove := namedAbilityTable.add(entry)
+	removed := false
+	defer func() {
+		if !removed {
+			remove()
+		}
+	}()
+
+	assert.True(t, NeedsATurn(testSurgeRef))
+	err := RefuseOffATurn(testSurgeRef)
+	require.Error(t, err)
+	assert.Equal(t, "only in a fight", err.Error())
+
+	remove()
+	removed = true
+	assert.False(t, NeedsATurn(testSurgeRef))
+	assert.NoError(t, RefuseOffATurn(testSurgeRef))
+
+	remove = namedAbilityTable.add(testSurge())
+	defer remove()
+	assert.False(t, NeedsATurn(testSurgeRef), "the same entry without the line")
+	assert.NoError(t, RefuseOffATurn(testSurgeRef))
+}

@@ -21,7 +21,8 @@ import (
 // Adding an ability is adding an entry.
 //
 // To add a named ability: write its entry beside its own description, with its
-// word, ref, label, values, check and describe, and list it in
+// word, ref, label, values, check, describe and, when it means something only
+// on a turn, needsTurn, and list it in
 // [namedAbilityTable]. [NamedAbility], [NamedAbilities], [ValidateParameters],
 // [DescribeFromRef] and [AbilityWords] find it there; none of them is edited.
 type namedAbility struct {
@@ -45,6 +46,10 @@ type namedAbility struct {
 	// a kit refuses to write or load one with no pool to pay from. Second
 	// Wind is not counted: it charges a bonus action.
 	counted bool
+	// needsTurn is true for an ability that means something only on a turn: what
+	// it does is counted in turns or is one of a turn's slots. Off a turn (on the
+	// world's round) it is not offered. Second Wind does not need one.
+	needsTurn bool
 	// describe builds the description the gate runs. The giver and the pools
 	// have already been judged by the shared checks when it is called.
 	describe func(in *describeInput) (*actions.Definition, error)
@@ -240,6 +245,13 @@ func copyPools(word string, in map[coreResources.ResourceKey]int) (map[coreResou
 func MustBeCounted(ref core.Ref) bool {
 	entry, ok := namedAbilityTable.byRef(ref)
 	return ok && entry.counted
+}
+
+// NeedsATurn reports whether the named ability means something only on a
+// turn. It is false for a ref no entry knows.
+func NeedsATurn(ref core.Ref) bool {
+	entry, ok := namedAbilityTable.byRef(ref)
+	return ok && entry.needsTurn
 }
 
 // NamedAbility returns the ref of a described ability by the plain name an

@@ -39,6 +39,8 @@ var rageAbility = namedAbility{
 	word:  "rage",
 	ref:   func() core.Ref { return *refs.Features.Rage() },
 	label: "Rage",
+	// Rage's status ends on its holder's turn end, so off a turn it never would.
+	needsTurn: true,
 	values: []AbilityValue{{
 		Word:     "damage_bonus",
 		Required: true,
