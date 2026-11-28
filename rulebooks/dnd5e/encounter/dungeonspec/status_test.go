@@ -9,6 +9,7 @@ package dungeonspec_test
 // small tomb vault.
 
 import (
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -123,7 +124,7 @@ func TestDungeonspec_AStatusIsRefusedWhereItIsWrong(t *testing.T) {
 		"a status with an empty name": {"    name: Rested\n", "    name: \"\"\n",
 			"statuses.rested.name", "a status needs a name: the words a player sees"},
 		"a status with no changes": {"    changes:\n      - advantage: saves\n", "",
-			"statuses.rested.changes", "a status needs changes as a non-empty list: what the status changes"},
+			"statuses.rested.changes", "a status needs changes, when_given, or both: what it changes while held, or what it does when given"},
 		"a status with empty changes": {"    changes:\n      - advantage: saves\n", "    changes: []\n",
 			"statuses.rested.changes", "a status needs changes as a non-empty list: what the status changes"},
 		"a status whose changes are not a list": {"    changes:\n      - advantage: saves\n", "    changes: { advantage: saves }\n",
@@ -297,4 +298,117 @@ func TestDungeonspec_UntilRoundTripsThroughYAML(t *testing.T) {
 	out, err = yaml.Marshal(bare)
 	require.NoError(t, err)
 	require.NotContains(t, string(out), "until")
+}
+
+// A STATUS THAT HOLDS NOTHING (rpg-project#989): written with `name` and
+// `when_given` only. It is judged by its shape here, and carried in the
+// author's words; what stands inside `when_given` is the rules' to judge.
+const (
+	marchApply  = "                apply_status: { status: marched-to-the-cells, to: speaker }\n"
+	marchStatus = "statuses:\n  marched-to-the-cells:\n    name: Marched to the cells\n    when_given:\n" +
+		"      - fade_out\n      - words: The guards march you to the cells.\n      - rounds: 5\n" +
+		"      - relocate: region-cells\n      - fade_in\n"
+)
+
+// vaultWithAMarch is the tomb vault whose captain gives the march, with the
+// march's status replaced by statusBlock when that is not empty.
+func vaultWithAMarch(t *testing.T, statusBlock string) string {
+	t.Helper()
+	source := vaultWithAStatus(t, vaultApply, marchApply)
+	if statusBlock == "" {
+		statusBlock = marchStatus
+	}
+	require.Equal(t, 1, strings.Count(source, vaultStatus))
+	return strings.Replace(source, vaultStatus, statusBlock, 1)
+}
+
+func TestDungeonspec_AStatusThatIsOnlyWhatItDoesWhenGivenIsAcceptedAndCarried(t *testing.T) {
+	c := loadSource(t, vaultWithAMarch(t, ""))
+	var grants []encounter.RowGrant
+	for _, o := range monsterNamed(t, c, "captain").Options {
+		grants = append(grants, o.Grants...)
+	}
+	var carried int
+	for _, g := range grants {
+		if g.Consequence.ApplyStatus == nil {
+			continue
+		}
+		carried++
+		require.Equal(t, "marched-to-the-cells", g.Consequence.ApplyStatus.ID)
+		require.JSONEq(t, `{"name":"Marched to the cells","when_given":["fade_out",{"words":"The guards march you to the cells."},`+
+			`{"rounds":5},{"relocate":"region-cells"},"fade_in"]}`, string(g.Consequence.ApplyStatus.Status), "the author's words")
+		var block struct {
+			WhenGiven []any `json:"when_given"`
+		}
+		require.NoError(t, json.Unmarshal(g.Consequence.ApplyStatus.Status, &block))
+		require.Equal(t, "fade_out", block.WhenGiven[0], "a bare word is carried as the string it is")
+		require.Equal(t, "fade_in", block.WhenGiven[len(block.WhenGiven)-1])
+	}
+	require.Equal(t, 1, carried, "the march is carried by the row that gives it")
+}
+
+func TestDungeonspec_AStatusWithNoChangesIsRefusedWhereItIsWrong(t *testing.T) {
+	const (
+		noChanges   = "a status needs changes, when_given, or both: what it changes while held, or what it does when given"
+		noMaint     = "a status with no changes holds nothing, so nothing ends it: remove maintenance"
+		noAgain     = "a status with no changes holds nothing, so every giving does its when_given: remove again"
+		whenGivenIs = "when_given, when written, is a non-empty list: what the status does once, when it is first given"
+	)
+	head := "statuses:\n  marched-to-the-cells:\n    name: Marched to the cells\n"
+	march := "    when_given:\n      - fade_out\n"
+	maint := "    maintenance:\n      - ends_on: rest\n"
+	again := "    again: ignored\n"
+	at := "statuses.marched-to-the-cells."
+	for name, tc := range map[string]struct {
+		status string
+		want   []dungeonspec.FieldError
+		never  []string
+	}{
+		"neither changes nor when_given: one refusal, nothing of maintenance or again": {
+			head + maint + again,
+			[]dungeonspec.FieldError{{Path: at + "changes", Message: noChanges}},
+			[]string{at + "maintenance", at + "again"}},
+		"neither, and nothing else written": {
+			head,
+			[]dungeonspec.FieldError{{Path: at + "changes", Message: noChanges}}, nil},
+		"when_given with maintenance": {
+			head + march + maint,
+			[]dungeonspec.FieldError{{Path: at + "maintenance", Message: noMaint}}, []string{at + "changes"}},
+		"when_given with again": {
+			head + march + again,
+			[]dungeonspec.FieldError{{Path: at + "again", Message: noAgain}}, []string{at + "changes"}},
+		"when_given with both": {
+			head + march + maint + again,
+			[]dungeonspec.FieldError{{Path: at + "maintenance", Message: noMaint}, {Path: at + "again", Message: noAgain}},
+			[]string{at + "changes"}},
+		"an empty when_given": {
+			head + "    when_given: []\n",
+			[]dungeonspec.FieldError{{Path: at + "when_given", Message: whenGivenIs}}, nil},
+		"when_given a mapping": {
+			head + "    when_given: { heal: 2 }\n",
+			[]dungeonspec.FieldError{{Path: at + "when_given", Message: whenGivenIs}}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			errs := refusals(t, vaultWithAMarch(t, tc.status))
+			for _, w := range tc.want {
+				require.Contains(t, errs, w, "the author is told this, here")
+			}
+			for _, e := range errs {
+				if strings.HasPrefix(e.Path, "statuses.") {
+					require.Contains(t, tc.want, e, "nothing else is said of the status")
+				}
+				require.NotContains(t, tc.never, e.Path)
+			}
+		})
+	}
+}
+
+func TestTheContentHashNamesWhatAStatusThatHoldsNothingDoes(t *testing.T) {
+	t.Parallel()
+	source := vaultWithAMarch(t, "")
+	h := contentHashOf(t, source)
+	require.Equal(t, h, contentHashOf(t, source), "two compiles of one file")
+	require.NotEqual(t, h, contentHashOf(t, hashEdited(t, source, "The guards march you", "The guards drag you")), "its words")
+	require.NotEqual(t, h, contentHashOf(t, hashEdited(t, source, "      - fade_out\n", "")), "a bare word removed")
+	require.NotEqual(t, h, contentHashOf(t, hashEdited(t, source, "      - fade_in\n", "")), "the other bare word removed")
 }
