@@ -5,6 +5,7 @@ package status_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -82,7 +83,7 @@ func (s *statusSuite) TestSayUsesOnlyTheTablesLabels() {
 		for _, v := range w.Values {
 			allowed[v.Label] = true
 		}
-		for _, n := range []string{"1", "2", "-1"} {
+		for _, n := range []string{"1", "2", "-1", textExamples["words"], textExamples["relocate"]} {
 			allowed[strings.ReplaceAll(w.Label, "{value}", n)] = true
 		}
 	}
@@ -128,4 +129,31 @@ func (s *statusSuite) TestSayRefusesWhatCompileRefuses() {
 			s.ErrorIs(err, status.ErrBadStatus)
 		})
 	}
+}
+
+// EACH NEW WHEN_GIVEN WORD IS SAID FROM ITS LABEL, with the author's words and
+// the place in it: five rows, in the order written. Catches a text dropped from
+// a sentence and a row said from the wrong label.
+func (s *statusSuite) TestSayTheFadeWords() {
+	doc := s.given(guardsList)
+	out, err := s.say("guards", doc)
+	s.Require().NoError(err)
+	want := []string{
+		"fades the holder's screen to black when given",
+		`shows the holder the words "The guards march you to the cells." when given`,
+		"lets 5 rounds of the world pass when given",
+		"sets the holder down in region-cells when given",
+		"fades the holder's screen back in when given",
+	}
+	var said []status.SaidPart
+	for _, p := range out.Parts {
+		if strings.HasPrefix(p.Path, "when_given[") {
+			said = append(said, p)
+		}
+	}
+	s.Require().Len(said, len(want))
+	for i, text := range want {
+		s.Equal(status.SaidPart{Path: fmt.Sprintf("when_given[%d]", i), Text: text}, said[i])
+	}
+	s.Contains(out.Sentence, "Fades the holder's screen to black when given; shows the holder the words")
 }

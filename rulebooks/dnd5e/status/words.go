@@ -54,6 +54,9 @@ const (
 	// ShapeEntries takes an object of one or more words of the word's Holds
 	// place, each once.
 	ShapeEntries Shape = "entries"
+	// ShapeAlone takes no value: the word is written alone, as the entry
+	// itself (`- fade_out`).
+	ShapeAlone Shape = "alone"
 )
 
 // Word is one word an author may write.
@@ -156,7 +159,12 @@ const (
 	wordInitiative = "initiative"
 	wordCannot     = "cannot"
 
-	wordHeal = "heal"
+	wordHeal     = "heal"
+	wordFadeOut  = "fade_out"
+	wordWords    = "words"
+	wordRounds   = "rounds"
+	wordRelocate = "relocate"
+	wordFadeIn   = "fade_in"
 
 	wordWhen = "when"
 
@@ -241,6 +249,13 @@ var table = []entry{
 	}},
 
 	{place: PlaceWhenGiven, word: wordHeal, shape: ShapePositiveWholeNumber, label: "heals the holder by {value} when given"},
+	{place: PlaceWhenGiven, word: wordFadeOut, shape: ShapeAlone, label: "fades the holder's screen to black when given"},
+	{place: PlaceWhenGiven, word: wordWords, shape: ShapeText, label: `shows the holder the words "{value}" when given`},
+	{place: PlaceWhenGiven, word: wordRounds, shape: ShapePositiveWholeNumber, label: "lets {value} rounds of the world pass when given"},
+	// relocate's value is the id of a place. This package knows no places: it
+	// takes any non-empty text, and the host checks that it names one.
+	{place: PlaceWhenGiven, word: wordRelocate, shape: ShapeText, label: "sets the holder down in {value} when given"},
+	{place: PlaceWhenGiven, word: wordFadeIn, shape: ShapeAlone, label: "fades the holder's screen back in when given"},
 }
 
 // numberBound is the range a number shape accepts. Every authored whole
