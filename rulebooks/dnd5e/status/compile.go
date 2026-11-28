@@ -96,8 +96,15 @@ type CompileOutput struct {
 	// the author wrote it; nil when the author wrote no when_given. These are
 	// not effect parts and are not in Library: the caller runs them, and runs
 	// them only on a FIRST giving — a member who already holds the status, and
-	// so is answered "already held", receives none of them again.
+	// so is answered "already held", receives none of them again. A status that
+	// HoldsNothing has no such member: its WhenGiven runs at every giving.
 	WhenGiven []WhenGivenAct
+
+	// HoldsNothing is true for a status with no changes: it is only what it does
+	// when given. Library and DefinitionID are then empty; the caller gives
+	// nothing to hold, the member is never "already holding" it, and WhenGiven
+	// runs at EVERY giving.
+	HoldsNothing bool
 }
 
 // WhenGivenKind names one thing a status does once, when it is given.
@@ -141,10 +148,15 @@ type WhenGivenAct struct {
 // giving is answered by resolution's GiveStatus, which gives nothing to a
 // member already holding the status.
 //
-// when_given is optional and returns as [CompileOutput.WhenGiven], beside the
-// library rather than in it. changes stays required even beside a when_given:
-// the engine's definitions need at least one benefit, so a status that only
-// heals once is not one this engine can hold.
+// A status writes changes, when_given, or both. With changes (the key written,
+// even as []) it is as it always was: maintenance and again are required,
+// changes needs at least one change, and when_given runs on a first giving
+// only. Without changes the status HOLDS NOTHING: it writes name and
+// a when_given of at least one act, and no maintenance and no again, and is not given an until. It
+// compiles to its when_given and no library ([CompileOutput.HoldsNothing]).
+//
+// when_given is optional beside changes and returns as
+// [CompileOutput.WhenGiven], beside the library rather than in it.
 func Compile(in *CompileInput) (*CompileOutput, error) {
 	if in == nil {
 		return nil, refuse("", "no input")
@@ -165,7 +177,13 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 		if in.Until.Rounds < 1 || in.Until.Rounds > 1000 {
 			return nil, refuse("", "until.rounds must be a whole number of one or more, at most 1000")
 		}
+		if c.holdsNothing {
+			return nil, refuse("", "until: a status with no changes holds nothing, so it has no time to last")
+		}
 		c.timed = true
+	}
+	if c.holdsNothing {
+		return &CompileOutput{Name: c.name, WhenGiven: c.whenGiven, HoldsNothing: true}, nil
 	}
 	library, err := c.library()
 	if err != nil {
@@ -187,7 +205,9 @@ type compiler struct {
 	benefits    []string
 	maintenance []string
 	whenGiven   []WhenGivenAct
-	timed       bool // given for a number of rounds: carries a lapse part
+	// holdsNothing is a status that wrote no changes: it is only its when_given.
+	holdsNothing bool
+	timed        bool // given for a number of rounds: carries a lapse part
 }
 
 func (c *compiler) status(top map[string]jsontext.Value) error {
@@ -196,8 +216,14 @@ func (c *compiler) status(top map[string]jsontext.Value) error {
 			return refuse(word, "the status: unknown word %s; one of: %s", word, topWords())
 		}
 	}
+	// The table says what is required: a word every status writes, and a word
+	// that goes with another (maintenance and again go with changes).
 	for _, e := range table {
-		if !e.required {
+		need := e.required
+		if e.requiredWith != "" {
+			_, need = top[e.requiredWith]
+		}
+		if !need {
 			continue
 		}
 		if _, ok := top[e.word]; !ok {
@@ -207,6 +233,54 @@ func (c *compiler) status(top map[string]jsontext.Value) error {
 	if err := jsonv2.Unmarshal(top[wordName], &c.name); err != nil || strings.TrimSpace(c.name) == "" {
 		return refuse(wordName, "name: must be non-empty text")
 	}
+	if _, ok := top[wordChanges]; !ok {
+		if err := c.holdsNothingRefusals(top); err != nil {
+			return err
+		}
+		c.holdsNothing = true
+	} else {
+		if err := c.holds(top); err != nil {
+			return err
+		}
+	}
+	if raw, ok := top[wordWhenGiven]; ok {
+		givenWord, _ := lookup(PlaceStatus, wordWhenGiven)
+		acts, err := list(raw, wordWhenGiven)
+		if err != nil {
+			return err
+		}
+		if c.holdsNothing && len(acts) == 0 {
+			return refuse(wordWhenGiven, "when_given: a status with no changes does something when given: write at least one act")
+		}
+		for i, raw := range acts {
+			if err := c.act(raw, fmt.Sprintf("%s[%d]", wordWhenGiven, i), givenWord.holds); err != nil {
+				return err
+			}
+		}
+		return c.fades()
+	}
+	return nil
+}
+
+// holdsNothingRefusals refuses what a status with no changes may not write.
+// Such a status holds nothing: it needs a when_given to be anything, and has no
+// maintenance to end it and no second giving to be told about.
+func (c *compiler) holdsNothingRefusals(top map[string]jsontext.Value) error {
+	if _, ok := top[wordWhenGiven]; !ok {
+		return refuse(wordChanges, "the status has no changes and no when_given: write one or both")
+	}
+	if _, ok := top[wordMaintenance]; ok {
+		return refuse(wordMaintenance, "maintenance: a status with no changes holds nothing, so nothing ends it: remove maintenance")
+	}
+	if _, ok := top[wordAgain]; ok {
+		return refuse(wordAgain, "again: a status with no changes holds nothing, so every giving does its when_given: remove again")
+	}
+	return nil
+}
+
+// holds reads the changes, maintenance and again of a status that holds
+// something.
+func (c *compiler) holds(top map[string]jsontext.Value) error {
 	again, _ := lookup(PlaceAgain, wordAgain)
 	if _, err := oneOf(again, top[wordAgain], wordAgain); err != nil {
 		return err
@@ -230,19 +304,6 @@ func (c *compiler) status(top map[string]jsontext.Value) error {
 		if err := c.rule(raw, fmt.Sprintf("%s[%d]", wordMaintenance, i), maintenanceWord.holds); err != nil {
 			return err
 		}
-	}
-	if raw, ok := top[wordWhenGiven]; ok {
-		givenWord, _ := lookup(PlaceStatus, wordWhenGiven)
-		acts, err := list(raw, wordWhenGiven)
-		if err != nil {
-			return err
-		}
-		for i, raw := range acts {
-			if err := c.act(raw, fmt.Sprintf("%s[%d]", wordWhenGiven, i), givenWord.holds); err != nil {
-				return err
-			}
-		}
-		return c.fades()
 	}
 	return nil
 }

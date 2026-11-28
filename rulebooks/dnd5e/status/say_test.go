@@ -157,3 +157,26 @@ func (s *statusSuite) TestSayTheFadeWords() {
 	}
 	s.Contains(out.Sentence, "Fades the holder's screen to black when given; shows the holder the words")
 }
+
+// A STATUS THAT HOLDS NOTHING IS SAID BY ITS WHEN_GIVEN ROWS ONLY, and says it
+// holds nothing; a status with changes is said as it was, byte for byte.
+func (s *statusSuite) TestSayAStatusThatHoldsNothing() {
+	out, err := s.say("marched-to-the-cells", march)
+	s.Require().NoError(err)
+	s.Equal("Marched to the cells", out.Name)
+	s.Equal([]status.SaidPart{
+		{Path: "when_given[0]", Text: "fades the holder's screen to black when given"},
+		{Path: "when_given[1]", Text: `shows the holder the words "The guards march you to the cells." when given`},
+		{Path: "when_given[2]", Text: "lets 5 rounds of the world pass when given"},
+		{Path: "when_given[3]", Text: "sets the holder down in region-cells when given"},
+		{Path: "when_given[4]", Text: "fades the holder's screen back in when given"},
+	}, out.Parts)
+	s.Equal("Marched to the cells: Fades the holder's screen to black when given; "+
+		`shows the holder the words "The guards march you to the cells." when given; `+
+		"lets 5 rounds of the world pass when given; sets the holder down in region-cells when given; "+
+		"fades the holder's screen back in when given. It holds nothing, so this happens every time it is given.", out.Sentence)
+
+	feasted, err := s.say("feasted", castleFeasted)
+	s.Require().NoError(err)
+	s.Equal("Feasted: raises the holder's hit point maximum by 2. Heals the holder by 2 when given. It ends when the run ends. A second giving is ignored.", feasted.Sentence)
+}

@@ -35,7 +35,8 @@ type SayOutput struct {
 	// Sentence is the whole status as one statement.
 	Sentence string
 	// Parts is one entry per row: the changes, then the when_given acts, then
-	// the maintenance rules, then again.
+	// the maintenance rules, then again. A status that holds nothing has its
+	// when_given acts only.
 	Parts []SaidPart
 }
 
@@ -86,6 +87,12 @@ func Say(in *SayInput) (*SayOutput, error) {
 				rules = append(rules, text)
 			}
 		}
+	}
+	if compiled.HoldsNothing {
+		// Only its when_given rows: there is no maintenance and no again to say.
+		out.Sentence = out.Name + ": " + upperFirst(strings.Join(given, "; ")) +
+			". It holds nothing, so this happens every time it is given."
+		return out, nil
 	}
 	again, _ := lookup(PlaceAgain, wordAgain)
 	v, err := oneOf(again, top[wordAgain], wordAgain)
