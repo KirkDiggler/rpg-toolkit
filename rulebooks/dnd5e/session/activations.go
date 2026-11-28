@@ -11,6 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -55,6 +56,7 @@ func (m *Manager) buildActivationOffers(
 	roster []encounter.Member,
 	positions map[string]spatial.Position,
 	holdings []perception.Holding,
+	onATurn bool,
 ) ([]compiledOffer, error) {
 	available := sheet.AvailableAbilities()
 	economy := sheet.GetActionEconomy()
@@ -93,6 +95,20 @@ func (m *Manager) buildActivationOffers(
 		if !ability.CanUse {
 			why := activationWhy(ability, slot, economy)
 			declaration.Why = &why
+		}
+
+		// OFF A TURN, NEEDING A TURN IS THE FIRST THING TRUE OF THE ROW. A
+		// sheet on the world clock is lent one round of economy, so to the
+		// rules it looks like a turn; only this seam knows it is not. The rules
+		// say which abilities need one (rpg-project#1131, slice 9b), and the
+		// reason outranks the ability's own (an empty count, a held status).
+		// The row keeps its name, giver and count; Manager.Activate refuses the
+		// unavailable row as stale before anything is charged.
+		if !onATurn {
+			if err := features.RefuseOffATurn(*ability.Ref); err != nil {
+				declaration.Available = false
+				declaration.Why = &Shortfall{Reason: ShortfallUnavailable, Text: err.Error()}
+			}
 		}
 
 		// THE ONES THAT TAKE SOMEBODY. A declaration that says it needs a
