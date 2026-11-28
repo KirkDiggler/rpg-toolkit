@@ -119,6 +119,15 @@ func partWord(path string) string {
 // sayRow says one entry of a list: the one word of the place it holds, with
 // the narrowing word beside it said after, when there is one.
 func sayRow(place Place, raw jsontext.Value) (string, error) {
+	var written string
+	if jsonv2.Unmarshal(raw, &written) == nil {
+		// A word written alone: its label as it is.
+		e, ok := lookup(place, written)
+		if !ok || e.shape != ShapeAlone {
+			return "", refuse("entry", "entry: %q is not a word written alone", written)
+		}
+		return e.label, nil
+	}
 	fields, err := object(raw, "entry", place)
 	if err != nil {
 		return "", err
@@ -178,6 +187,12 @@ func sayWord(e entry, raw jsontext.Value) (string, error) {
 			return "", refuse(e.word, "%s: must be a whole number", e.word)
 		}
 		return strings.ReplaceAll(e.label, "{value}", strconv.Itoa(n)), nil
+	case ShapeText:
+		var text string
+		if err := jsonv2.Unmarshal(raw, &text); err != nil {
+			return "", refuse(e.word, "%s: must be text", e.word)
+		}
+		return strings.ReplaceAll(e.label, "{value}", text), nil
 	case ShapeOneOf:
 		v, err := oneOf(e, raw, e.word)
 		if err != nil {

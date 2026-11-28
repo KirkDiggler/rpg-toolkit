@@ -103,15 +103,31 @@ type CompileOutput struct {
 // WhenGivenKind names one thing a status does once, when it is given.
 type WhenGivenKind string
 
-// WhenGivenHeal heals the holder by the act's Amount of hit points.
-const WhenGivenHeal WhenGivenKind = wordHeal
+const (
+	// WhenGivenHeal heals the holder by the act's Amount of hit points.
+	WhenGivenHeal WhenGivenKind = wordHeal
+	// WhenGivenFadeOut fades the holder's screen to black.
+	WhenGivenFadeOut WhenGivenKind = wordFadeOut
+	// WhenGivenWords shows the holder the act's Text on the faded screen.
+	WhenGivenWords WhenGivenKind = wordWords
+	// WhenGivenRounds lets the act's Amount of rounds of the world pass.
+	WhenGivenRounds WhenGivenKind = wordRounds
+	// WhenGivenRelocate sets the holder down in the place the act's Text names.
+	WhenGivenRelocate WhenGivenKind = wordRelocate
+	// WhenGivenFadeIn fades the holder's screen back in.
+	WhenGivenFadeIn WhenGivenKind = wordFadeIn
+)
 
 // WhenGivenAct is one thing a status does once, when it is given.
 type WhenGivenAct struct {
 	// Kind is what is done.
 	Kind WhenGivenKind
-	// Amount is how much: a whole number of one or more.
+	// Amount is how much: a whole number of one or more. It is heal's hit
+	// points and rounds's rounds, and zero for every other kind.
 	Amount int
+	// Text is what a words act shows and the place a relocate act names; empty
+	// for every other kind.
+	Text string
 }
 
 // Compile turns a status written in an author's words into the definition
@@ -226,13 +242,27 @@ func (c *compiler) status(top map[string]jsontext.Value) error {
 				return err
 			}
 		}
+		return c.fades()
 	}
 	return nil
 }
 
-// act reads one when_given entry: one word, done once when the status is
-// given.
+// act reads one when_given entry: a word written alone (a string, `- fade_out`)
+// or an object of exactly one word that takes a value. Either is done once when
+// the status is given.
 func (c *compiler) act(raw jsontext.Value, path string, place Place) error {
+	var written string
+	if err := jsonv2.Unmarshal(raw, &written); err == nil {
+		e, ok := lookup(place, written)
+		if !ok {
+			return refuse(path, "%s: %q is not something done when given; one of: %s", path, written, wordsAt(place))
+		}
+		if e.shape != ShapeAlone {
+			return refuse(path, "%s: %s takes a value: write %s: <value>", path, written, written)
+		}
+		c.whenGiven = append(c.whenGiven, WhenGivenAct{Kind: WhenGivenKind(e.word)})
+		return nil
+	}
 	fields, err := object(raw, path, place)
 	if err != nil {
 		return err
@@ -245,14 +275,63 @@ func (c *compiler) act(raw jsontext.Value, path string, place Place) error {
 		if !ok {
 			return refuse(path+"."+word, "%s.%s: not something done when given; one of: %s", path, word, wordsAt(place))
 		}
-		n, err := number(e, value, path+"."+word)
-		if err != nil {
-			return err
-		}
 		// The kind IS the word matched: a when_given word names its own act.
-		c.whenGiven = append(c.whenGiven, WhenGivenAct{Kind: WhenGivenKind(e.word), Amount: n})
+		act := WhenGivenAct{Kind: WhenGivenKind(e.word)}
+		switch e.shape {
+		case ShapeAlone:
+			return refuse(path+"."+word, "%s.%s: is written alone, with no value: - %s", path, word, word)
+		case ShapeText:
+			if act.Text, err = text(value, path+"."+word); err != nil {
+				return err
+			}
+		default:
+			if act.Amount, err = number(e, value, path+"."+word); err != nil {
+				return err
+			}
+		}
+		c.whenGiven = append(c.whenGiven, act)
 	}
 	return nil
+}
+
+// fades checks the order the fades keep, after the whole list is read: a
+// fade_in closes a fade_out, a fade_out is closed before the next, and words
+// are shown only on a faded screen. Each refusal is at the entry that breaks it.
+func (c *compiler) fades() error {
+	out := -1 // the entry that faded the screen out, while it is out
+	for i, act := range c.whenGiven {
+		at := fmt.Sprintf("%s[%d]", wordWhenGiven, i)
+		switch act.Kind {
+		case WhenGivenFadeIn:
+			if out < 0 {
+				return refuse(at, "%s: %s has no %s before it", at, wordFadeIn, wordFadeOut)
+			}
+			out = -1
+		case WhenGivenFadeOut:
+			if out >= 0 {
+				return refuse(at, "%s: %s is already in force from %s[%d]; write %s first", at, wordFadeOut, wordWhenGiven, out, wordFadeIn)
+			}
+			out = i
+		case WhenGivenWords:
+			if out < 0 {
+				return refuse(at, "%s: words are shown on a faded screen: write %s before it and %s after", at, wordFadeOut, wordFadeIn)
+			}
+		}
+	}
+	if out >= 0 {
+		at := fmt.Sprintf("%s[%d]", wordWhenGiven, out)
+		return refuse(at, "%s: %s is never followed by %s, and the screen would stay black", at, wordFadeOut, wordFadeIn)
+	}
+	return nil
+}
+
+// text decodes non-empty text, as an author wrote it.
+func text(raw jsontext.Value, path string) (string, error) {
+	var s string
+	if err := jsonv2.Unmarshal(raw, &s); err != nil || strings.TrimSpace(s) == "" {
+		return "", refuse(path, "%s: must be non-empty text", path)
+	}
+	return s, nil
 }
 
 func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
