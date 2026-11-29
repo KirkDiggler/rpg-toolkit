@@ -886,7 +886,14 @@ func (m *Manager) walk(
 			return nil
 		}
 
-		if (res.addressed != nil || len(res.hailed) > 0 || gave) && i < len(path)-1 {
+		// A CREATURE THAT ANSWERED THE WALKER STOPS THE WALK THE SAME WAY
+		// (rpg-project#989, slice 7q, ruled 2026-11-30: a guard reacts in the
+		// step that brings you into his sight, "and your walk stops there"):
+		// a creature's machine acted on the sighting the step made, from a row
+		// of its own, and said or did its answer inside the step. The rest of
+		// the path is dropped, never resumed. A fight the answer formed is
+		// already reported and stopped above.
+		if (res.addressed != nil || len(res.hailed) > 0 || stepped.Answered || gave) && i < len(path)-1 {
 			return nil
 		}
 

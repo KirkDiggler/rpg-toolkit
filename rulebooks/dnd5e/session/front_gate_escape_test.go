@@ -51,6 +51,12 @@ type FrontGateSeenSuite struct{ FrontGateWalkSuite }
 
 func TestFrontGateSeenAndTheAlarm(t *testing.T) { suite.Run(t, new(FrontGateSeenSuite)) }
 
+// FrontGateAnswerStopsSuite plays Test 1b of the escape (slice 7q), a top-level
+// test of its own to keep each one inside the CI budget's target.
+type FrontGateAnswerStopsSuite struct{ FrontGateWalkSuite }
+
+func TestFrontGateAnswerStops(t *testing.T) { suite.Run(t, new(FrontGateAnswerStopsSuite)) }
+
 // FrontGateGarrisonTurnsSuite plays Test 3 of the escape.
 type FrontGateGarrisonTurnsSuite struct{ FrontGateWalkSuite }
 
@@ -148,27 +154,6 @@ func (s *FrontGateWalkSuite) fights(mgr *session.Manager, who string) int {
 	return linesOf(s.told(mgr, who), "fight-formed")
 }
 
-// intoTheYard is alice's walk from the road into the yard, hails walked on.
-func (s *FrontGateWalkSuite) intoTheYard(mgr *session.Manager, who string) {
-	s.T().Helper()
-	walked := s.walkThrough(mgr, who, gateRoadToYard...)
-	s.Require().Equal(session.MovementCompleted, walked.Status, "%s walks into the yard: %s", who, walked.StopReason)
-	s.Require().Equal(gateAliceAt, s.where(mgr, who))
-}
-
-// untilShouted pays Waits (at most two) until the member has been told the
-// alarm, and says how many it took.
-func (s *FrontGateWalkSuite) untilShouted(mgr *session.Manager, who string) int {
-	s.T().Helper()
-	waits := 0
-	for len(s.alarms(mgr, who)) == 0 && waits < 2 {
-		s.wait(mgr, who)
-		waits++
-	}
-	s.T().Logf("%s was told the alarm after %d Waits (on top of the walk): %v", who, waits, s.alarms(mgr, who))
-	return waits
-}
-
 // Test 1. Catches a way out that does not exist (the cells' wall shut, the gap
 // off the cells) or that makes a noise: alice, jailed alone, walks out through
 // the gap onto the road; nothing is shouted and no guard has turned on her.
@@ -183,81 +168,138 @@ func (s *FrontGateOutOfTheCellsSuite) TestOutOfTheCells() {
 	}
 }
 
-// Test 2. Catches a guard who sees a jailed member out of the cells and says
-// nothing, or says it quietly: alice walks from the road through the gap into
-// gate-1's sight and is told gate-1 SHOUT the alarm.
+// gateWalkOn is the one Move that carries alice from the road past the first
+// cell the guards see her on: out through the gap, into the yard, and round
+// the guards towards the far wall. The walk is asked to go on past the cell she
+// is seen on, so a walk that did not stop there would be seen to go on.
+var gateWalkOn = []spatial.Position{{X: -6, Y: 11}, {X: -5, Y: 10}, {X: -5, Y: 9}, {X: -5, Y: 8}, {X: -6, Y: 8}}
+
+// gateSeenAt is the first cell of gateWalkOn: where gate-1 sees her.
+var gateSeenAt = spatial.Position{X: -6, Y: 11}
+
+// escapedToTheEdge is the ground of the escape's tests: alice is jailed, walks
+// out of the cells and along the road, behind the wall where no guard sees her,
+// and nothing has been told: no shout, no fight. It stops one Move short of
+// his sight.
+func (s *FrontGateWalkSuite) escapedToTheEdge(mgr *session.Manager) {
+	s.T().Helper()
+	s.jailed(mgr)
+	s.out(mgr)
+	along := s.walk(mgr, "alice", gateRoadToYard[:2]...)
+	s.Require().Equal(session.MovementCompleted, along.Status, "alice walks along the road: %s", along.StopReason)
+	s.Require().Equal(gateRoadToYard[1], s.where(mgr, "alice"))
+	s.Require().Equal(encounter.RegionID("road"), s.regionOf(mgr, "alice"))
+	s.Require().Empty(s.alarms(mgr, "alice"), "ground: nothing is shouted while no guard sees her")
+	s.Require().Zero(s.fights(mgr, "alice"), "ground: no fight yet")
+}
+
+// clockOf is the clock the member's own turn runs on.
+func (s *FrontGateWalkSuite) clockOf(mgr *session.Manager, who string) session.ClockKind {
+	s.T().Helper()
+	turn, err := mgr.Turn(context.Background(), &session.TurnInput{Session: "sess", Member: who})
+	s.Require().NoError(err)
+	return turn.Clock
+}
+
+// Test 1. Catches an alarm said at the next round and not in the step: alice,
+// out on the road, makes ONE Move whose path goes on past the cell gate-1 sees
+// her on. In that Move, with no other verb, she is told gate-1 SHOUT the alarm;
+// the answer has fewer steps than the path and its last step is that cell, so
+// she stands where he saw her; and the world's clock did not rise for the shout.
 func (s *FrontGateSeenSuite) TestSeenAndTheAlarmIsShouted() {
 	mgr := s.launch("alice")
-	s.jailed(mgr)
-	s.out(mgr)
-	s.intoTheYard(mgr, "alice")
-	s.untilShouted(mgr, "alice")
-	s.Contains(s.alarms(mgr, "alice"), "gate-1:shout", "gate-1 shouts the alarm, told to her")
+	s.escapedToTheEdge(mgr)
+	round := s.worldRound(mgr)
+
+	out := s.walk(mgr, "alice", gateWalkOn...)
+
+	s.Equal([]string{"gate-1:shout"}, s.alarms(mgr, "alice"), "in that Move she is told gate-1 shouted the alarm, once")
+	s.Equal(session.MovementStopped, out.Status, "her walk stopped: %s", out.StopReason)
+	s.Less(len(out.Steps), len(gateWalkOn), "fewer steps than the path asked for")
+	s.Require().NotEmpty(out.Steps)
+	s.Equal(gateSeenAt, out.Steps[len(out.Steps)-1].Position, "the last step is the cell where he saw her")
+	s.Equal(gateSeenAt, s.where(mgr, "alice"), "and she stands there, having taken no step after it")
+	s.Equal(round, s.worldRound(mgr), "the world's clock did not rise for the shout")
 }
 
-// Test 3. Catches an alarm that does not turn the garrison: as the site stands
-// (the garrison's mind is gate-1, the guard who marched her and who shouts),
-// after the shout the garrison is hostile to the party and a fight forms.
+// Test 1b. Catches a walk that goes on past a guard who answered it: with no
+// disposition that turns on the shout (the line `prisoners-escaped, then:
+// hostile` taken out), no fight can form, so what stops alice is only that a
+// creature answered her in that step. She is told the shout, her walk stops on
+// the cell where he saw her with fewer steps than the path, and no fight is
+// told her.
+func (s *FrontGateAnswerStopsSuite) TestAnAnswerStopsTheWalkWithNoFight() {
+	mgr := s.launchVariant(1, "      - { fact: prisoners-escaped, then: hostile }\n", "", "alice")
+	s.escapedToTheEdge(mgr)
+
+	out := s.walk(mgr, "alice", gateWalkOn...)
+
+	s.Equal([]string{"gate-1:shout"}, s.alarms(mgr, "alice"), "in that Move she is told gate-1 shouted the alarm")
+	s.Nil(out.Formed, "no fight formed, so the fight did not stop her")
+	s.Zero(s.fights(mgr, "alice"), "none was told her")
+	s.Equal(session.MovementStopped, out.Status, "her walk stopped: %s", out.StopReason)
+	s.Less(len(out.Steps), len(gateWalkOn), "fewer steps than the path asked for")
+	s.Equal(gateSeenAt, s.where(mgr, "alice"), "she stands where he saw her")
+}
+
+// Test 2. Catches a garrison that turns at the next round: as the site stands
+// (the garrison's mind is gate-1, who shouts), in the SAME Move the garrison is
+// hostile to the party and a fight has formed with alice in it: the Move says
+// so, her clock is a turn clock, and she has taken no step after it. No Wait.
 func (s *FrontGateGarrisonTurnsSuite) TestTheGarrisonTurnsAsTheSiteStands() {
 	mgr := s.launch("alice")
-	s.jailed(mgr)
-	s.out(mgr)
-	s.intoTheYard(mgr, "alice")
-	s.untilShouted(mgr, "alice")
-	s.Require().Contains(s.alarms(mgr, "alice"), "gate-1:shout", "ground: gate-1 shouted")
-	took := "the shouting round"
-	if s.fights(mgr, "alice") == 0 {
-		s.wait(mgr, "alice")
-		took = "one more Wait"
-	}
-	stances := s.stances(mgr, "alice")
-	s.T().Logf("after the shout, %s: stances=%v fights=%d", took, stances, s.fights(mgr, "alice"))
+	s.escapedToTheEdge(mgr)
+
+	out := s.walk(mgr, "alice", gateWalkOn...)
+
+	s.Require().NotNil(out.Formed, "the Move says a fight formed")
+	s.Equal(1, s.fights(mgr, "alice"), "she was told a fight formed, once")
+	s.Equal(session.ClockTurn, s.clockOf(mgr, "alice"), "her clock is a turn clock")
 	for _, guard := range []string{"gate-1", "gate-2"} {
-		s.Equal("hostile", stances[guard], "%s is hostile to the party", guard)
+		s.Equal("hostile", s.stances(mgr, "alice")[guard], "%s is hostile to the party", guard)
 	}
-	s.Equal(1, s.fights(mgr, "alice"), "a fight formed")
+	s.Equal(gateSeenAt, s.where(mgr, "alice"), "she took no step after the fight formed")
 }
 
-// Test 4. Catches a fact that only reaches the one who shouted: with the
+// Test 3. Catches a fact that only reaches the one who shouted: with the
 // garrison's mind gate-2, who stands beside gate-1, gate-1's shout teaches it
-// to gate-2's side; the garrison is hostile and a fight forms.
+// to gate-2's side; in the same Move the garrison is hostile and a fight has
+// formed, as in Test 2.
 func (s *FrontGateMindHearsSuite) TestTheGarrisonTurnsWhenTheMindHearsTheAlarm() {
 	mgr := s.launchVariant(1, "mind: gate-1", "mind: gate-2", "alice")
-	s.jailed(mgr)
-	s.out(mgr)
-	s.intoTheYard(mgr, "alice")
-	s.untilShouted(mgr, "alice")
-	s.Require().Contains(s.alarms(mgr, "alice"), "gate-1:shout", "ground: gate-1 shouted")
-	if s.fights(mgr, "alice") == 0 {
-		s.wait(mgr, "alice")
-	}
-	stances := s.stances(mgr, "alice")
-	s.T().Logf("mind gate-2: stances=%v fights=%d", stances, s.fights(mgr, "alice"))
+	s.escapedToTheEdge(mgr)
+
+	out := s.walk(mgr, "alice", gateWalkOn...)
+
+	s.Require().NotNil(out.Formed, "the Move says a fight formed")
+	s.Equal([]string{"gate-1:shout"}, s.alarms(mgr, "alice"), "gate-1 shouted, in that Move")
+	s.Equal(1, s.fights(mgr, "alice"), "she was told a fight formed, once")
+	s.Equal(session.ClockTurn, s.clockOf(mgr, "alice"), "her clock is a turn clock")
 	for _, guard := range []string{"gate-1", "gate-2"} {
-		s.Equal("hostile", stances[guard], "%s is hostile to the party", guard)
+		s.Equal("hostile", s.stances(mgr, "alice")[guard], "%s is hostile to the party", guard)
 	}
-	s.Equal(1, s.fights(mgr, "alice"), "a fight formed")
+	s.Equal(gateSeenAt, s.where(mgr, "alice"), "she took no step after the fight formed")
 }
 
-// Test 5. Catches the other choice not being writable: with the five seen
-// transitions sent to `seizing`, alice walking into his sight is Held, nothing
-// is shouted and the garrison is not hostile; she says come-quietly, is
-// marched back inside the line and is free in the cells.
+// Test 4. Catches the other choice not being writable: with the five seen
+// steps for the jailed written `to: seizing` in place of the shout, alice
+// walking into his sight is Held in that one Move, her walk stopped where he
+// saw her, nothing is shouted and the garrison is not hostile; she then says
+// come-quietly and is marched back inside the line and is free in the cells.
 func (s *FrontGateSeizedAgainSuite) TestHeSeizesHerAgain() {
-	mgr := s.launchVariant(5, "to: alarmed\n", "to: seizing\n", "alice")
-	s.jailed(mgr)
-	s.out(mgr)
-	walked := s.walkThrough(mgr, "alice", gateRoadToYard...)
-	s.T().Logf("her walk: status=%s reason=%q at=%v", walked.Status, walked.StopReason, s.where(mgr, "alice"))
-	took := "the walk"
-	if s.heldRows("alice", "Held") == 0 {
-		s.wait(mgr, "alice")
-		took = "one Wait"
-	}
-	s.T().Logf("held after %s", took)
-	s.Equal(1, s.heldRows("alice", "Held"), "alice is Held after %s", took)
+	mgr := s.launchVariant(5, "do:\n                - pick: alarm\n",
+		"to: seizing\n              reason: he saw someone he marched to the cells\n", "alice")
+	s.escapedToTheEdge(mgr)
+
+	out := s.walk(mgr, "alice", gateWalkOn...)
+
+	s.Equal(1, s.heldRows("alice", "Held"), "alice is Held in that Move")
+	s.Equal(session.MovementStopped, out.Status, "her walk stopped: %s", out.StopReason)
+	s.Less(len(out.Steps), len(gateWalkOn), "fewer steps than the path asked for")
+	s.Equal(gateSeenAt, s.where(mgr, "alice"), "where he saw her")
 	s.Empty(s.alarms(mgr, "alice"), "nothing is shouted")
-	s.Zero(s.fights(mgr, "alice"), "no fight formed")
+	s.Nil(out.Formed, "no fight formed")
+	s.Zero(s.fights(mgr, "alice"), "none was told her")
 	for guard, stance := range s.stances(mgr, "alice") {
 		s.NotEqual("hostile", stance, "%s is not hostile", guard)
 	}
@@ -265,21 +307,25 @@ func (s *FrontGateSeizedAgainSuite) TestHeSeizesHerAgain() {
 	s.say(mgr, "alice", "gate-1", gateQuietly)
 	s.Equal(encounter.RegionID("region-cells"), s.regionOf(mgr, "alice"), "marched back to the cells, inside the line")
 	s.Zero(s.heldRows("alice", "Held"), "free in the cells")
-	s.out(mgr)
 }
 
-// Test 6. Catches an alarm raised for someone never marched to the cells:
-// alice is jailed; bob, who no guard noted, walks into the yard past the
-// guards; nothing is shouted, even after two Waits.
+// Test 5. Catches an alarm raised for someone never marched to the cells:
+// alice is jailed; bob, whom no guard noted, walks in from the road toward the
+// guards. Nothing is shouted to either of them, no fight forms, and what stops
+// his walk is the hail, on the first cell within two of the guards, as for any
+// walker: no sighting stops it.
 func (s *FrontGateNeverJailedSuite) TestOneNeverJailedRaisesNoAlarm() {
 	mgr := s.launch("alice", "bob")
 	s.jailed(mgr)
 	s.Require().Equal(encounter.RegionID("road"), s.regionOf(mgr, "bob"), "ground: bob is on the road")
-	walked := s.walkThrough(mgr, "bob", gateRoadToYard...)
-	s.T().Logf("bob walked: status=%s reason=%q at=%v held=%d", walked.Status, walked.StopReason, s.where(mgr, "bob"), s.heldRows("bob", "Held"))
-	s.wait(mgr, "bob")
-	s.wait(mgr, "bob")
+
+	walked := s.walk(mgr, "bob", gateRoadToYard...)
+
+	s.Equal(session.MovementStopped, walked.Status, "his walk stopped: %s", walked.StopReason)
+	s.ElementsMatch([]string{"gate-1", "gate-2"}, walked.Hailed, "what stopped it was the hail, from both guards")
+	s.Nil(walked.Formed, "no fight formed")
 	s.Empty(s.alarms(mgr, "bob"), "nothing is shouted for bob")
 	s.Empty(s.alarms(mgr, "alice"), "nor told to alice")
+	s.Zero(s.fights(mgr, "bob"), "bob was told of no fight")
 	s.Equal(encounter.RegionID("region-cells"), s.regionOf(mgr, "alice"), "alice is still in the cells")
 }

@@ -33,12 +33,13 @@
 #   6. A wanted member who walks into a guard's sight is seized.
 #   7. A claim that holds: each guard who heard it steps into `admitting` and
 #      notes your party `admitted`, and their posts let you by.
-#   8. The escape: a guard who sees someone he has noted `jailed` steps into
-#      `alarmed`. He cannot see into the cells, so whoever he sees is out of
-#      them. On his next round he shouts "The prisoners are out! To arms!",
-#      everyone his words reach learns `prisoners-escaped`, and the garrison
-#      turns when its mind knows it. (An author who would rather he seized
-#      them again sends that transition to `seizing`.)
+#   8. The escape: a guard who sees someone he has noted `jailed` shouts
+#      "The prisoners are out! To arms!" THEN, in the step that brought them
+#      into his sight. He cannot see into the cells, so whoever he sees is out
+#      of them. Everyone his words reach learns `prisoners-escaped`, and the
+#      garrison turns when its mind knows it. (An author who would rather he
+#      seized them again writes `to: seizing` on that step in place of its
+#      `do`.)
 version: 5
 key: the-front-gate-walk
 play: { void: transparent, lighting: bright, standing: centre-covered }
@@ -190,8 +191,8 @@ behaviorDefinitions:
               reason: he saw someone he is looking for
             - on: seen
               when: { fact: { name: noted.as:standing, op: eq, value: jailed } }
-              to: alarmed
-              reason: he saw someone he marched to the cells
+              do:
+                - pick: alarm
             - on: topic
               when: { fact: { name: noted.as:standing, op: eq, value: going-quietly } }
               to: marching
@@ -222,8 +223,8 @@ behaviorDefinitions:
               reason: he saw someone he is looking for
             - on: seen
               when: { fact: { name: noted.as:standing, op: eq, value: jailed } }
-              to: alarmed
-              reason: he saw someone he marched to the cells
+              do:
+                - pick: alarm
             - on: topic
               when: { fact: { name: noted.as:standing, op: eq, value: going-quietly } }
               to: marching
@@ -260,8 +261,8 @@ behaviorDefinitions:
               reason: he saw someone he is looking for
             - on: seen
               when: { fact: { name: noted.as:standing, op: eq, value: jailed } }
-              to: alarmed
-              reason: he saw someone he marched to the cells
+              do:
+                - pick: alarm
             - on: topic
               when: { fact: { name: noted.as:standing, op: eq, value: going-quietly } }
               to: marching
@@ -298,8 +299,8 @@ behaviorDefinitions:
               reason: he saw someone he is looking for
             - on: seen
               when: { fact: { name: noted.as:standing, op: eq, value: jailed } }
-              to: alarmed
-              reason: he saw someone he marched to the cells
+              do:
+                - pick: alarm
             - on: topic
               when: { fact: { name: noted.as:standing, op: eq, value: going-quietly } }
               to: marching
@@ -336,8 +337,8 @@ behaviorDefinitions:
               reason: he saw someone he is looking for
             - on: seen
               when: { fact: { name: noted.as:standing, op: eq, value: jailed } }
-              to: alarmed
-              reason: he saw someone he marched to the cells
+              do:
+                - pick: alarm
             - on: topic
               when: { fact: { name: noted.as:standing, op: eq, value: going-quietly } }
               to: marching
@@ -348,13 +349,6 @@ behaviorDefinitions:
             - on: turn
               to: posted
               reason: it is done
-        alarmed:
-          transitions:
-            - on: time
-              do:
-                - pick: alarm
-              to: posted
-              reason: the alarm is raised
     outcomes:
       warning:
         - give: { topic: standing, as: warned, to: itself, about: party_in_sight }
@@ -498,7 +492,6 @@ room:
           - admitting
           - seizing
           - marching
-          - alarmed
         posts:
           posted:
             door: gate-wall-door
@@ -529,13 +522,6 @@ room:
               - q: -4
                 r: 8
           marching:
-            door: gate-wall-door
-            against: entering
-            pass: { noted: admitted }
-            at:
-              - q: -4
-                r: 8
-          alarmed:
             door: gate-wall-door
             against: entering
             pass: { noted: admitted }
@@ -556,7 +542,6 @@ room:
           - admitting
           - seizing
           - marching
-          - alarmed
         posts:
           posted:
             door: gate-wall-door
@@ -587,13 +572,6 @@ room:
               - q: -3
                 r: 8
           marching:
-            door: gate-wall-door
-            against: entering
-            pass: { noted: admitted }
-            at:
-              - q: -3
-                r: 8
-          alarmed:
             door: gate-wall-door
             against: entering
             pass: { noted: admitted }

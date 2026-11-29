@@ -585,15 +585,12 @@ func (s *FrontGateTheWantedSuite) TestTheWantedAreSeizedOnSight() {
 	s.Zero(s.heldRows("bob", "Held"), "bob, out of sight, does not")
 
 	back := s.walk(mgr, "bob", gateRoadBack...)
-	took := "the walk"
-	if s.heldRows("bob", "Held") == 0 {
-		s.wait(mgr, "bob")
-		took = "one Wait"
-	}
-	s.T().Logf("bob seized after %s: walk status=%s reason=%q hailed=%v steps=%d at=%v", took, back.Status, back.StopReason, back.Hailed, len(back.Steps), s.where(mgr, "bob"))
-	s.Equal(1, s.heldRows("bob", "Held"), "bob holds Held after %s", took)
-	s.Equal(session.MovementStopped, back.Status, "his walk stopped where it was given")
+
+	s.Equal(1, s.heldRows("bob", "Held"), "bob holds Held, given in that Move")
+	s.Equal(session.MovementStopped, back.Status, "his walk stopped where it was given: %s", back.StopReason)
 	s.Less(len(back.Steps), len(gateRoadBack), "it did not go on to the last cell")
+	s.Len(back.Steps, 3, "he took three steps: the third is where the guards see him")
+	s.Equal(gateRoadBack[2], s.where(mgr, "bob"), "and he stands there, with no Wait")
 }
 
 // Test 8. Catches a claim that holds admitting everyone, or no one: alice
