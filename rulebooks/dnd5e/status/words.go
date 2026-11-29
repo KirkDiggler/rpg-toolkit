@@ -258,6 +258,7 @@ var table = []entry{
 		{word: "rest", label: "ends at the next rest", to: "rest", reason: "rested"},
 		{word: "fight starts", label: "ends when a fight the holder is in starts", to: "combat_start", reason: "fight_started"},
 		{word: "fight ends", label: "ends when the fight ends", to: "combat_end", reason: "fight_ended"},
+		{word: "relocated", label: "ends when the holder is relocated", to: "relocated", reason: "relocated"},
 		{word: "next turn", label: "ends when the holder's next turn starts", to: "turn_start", reason: "next_turn"},
 		{word: "dropped to zero", label: "ends when the holder drops to zero hit points", to: "dropped_to_zero", reason: "dropped_to_zero"},
 	}},

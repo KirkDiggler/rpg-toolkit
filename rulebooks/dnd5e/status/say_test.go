@@ -13,9 +13,10 @@ import (
 
 // The castle's three statuses, as the-mad-king.yaml writes them.
 const (
-	castleFeasted  = `{"name":"Feasted","changes":[{"max_hit_points":2}],"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
-	castleWarmedUp = `{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
-	castleHeld     = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"ignored"}`
+	castleFeasted       = `{"name":"Feasted","changes":[{"max_hit_points":2}],"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+	castleWarmedUp      = `{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+	castleHeldRelocated = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"relocated"},{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"ignored"}`
+	castleHeld          = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"ignored"}`
 )
 
 func (s *statusSuite) say(id, doc string) (*status.SayOutput, error) {
@@ -49,6 +50,15 @@ func (s *statusSuite) TestSayTheCastlesStatuses() {
 				{Path: "changes[0]", Text: "cannot move by its own will"},
 				{Path: "maintenance[0]", Text: "ends when a fight the holder is in starts"},
 				{Path: "maintenance[1]", Text: "ends when the run ends"},
+				{Path: "again", Text: "a second giving is ignored"},
+			}},
+		{"held-relocated", castleHeldRelocated, "Held",
+			"Held: cannot move by its own will. It ends when the holder is relocated, or ends when a fight the holder is in starts, or ends when the run ends. A second giving is ignored.",
+			[]status.SaidPart{
+				{Path: "changes[0]", Text: "cannot move by its own will"},
+				{Path: "maintenance[0]", Text: "ends when the holder is relocated"},
+				{Path: "maintenance[1]", Text: "ends when a fight the holder is in starts"},
+				{Path: "maintenance[2]", Text: "ends when the run ends"},
 				{Path: "again", Text: "a second giving is ignored"},
 			}},
 	} {
