@@ -277,6 +277,50 @@ func (s *StatusPiecesSuite) TestTwoReceivers() {
 	s.Equal(encounter.RegionID("region-cells"), s.regionOf(mgr, "bob"))
 }
 
+// Catches a status given to several carried out one receiver after another
+// (rpg-project#989, slice 7h): the pieces of ONE giving are carried out
+// together, piece by piece. In alice's story and in bob's: their own fade out
+// and own words come before the first tick; exactly five ticks; their own set
+// down after the fifth tick; their own fade in after their own set down and
+// after the other's set down where they perceive it. The world's clock rose
+// by exactly five (the rounds passed once, not once per receiver).
+func (s *StatusPiecesSuite) TestAGivingToSeveralIsCarriedOutTogether() {
+	mgr := s.host("alice", "bob")
+	s.world().Sharing = encounter.SharingView
+	base := map[string][]string{"alice": s.told(mgr, "alice"), "bob": s.told(mgr, "bob")}
+	clockBefore := s.clock()
+
+	s.Require().NoError(s.say(mgr, "alice", "march-all"))
+
+	for _, who := range []string{"alice", "bob"} {
+		other := map[string]string{"alice": "bob", "bob": "alice"}[who]
+		told := since(s.told(mgr, who), base[who])
+		at := func(line string) int { return slices.Index(told, line) }
+		own := fmt.Sprintf("relocate:%s:both:%s:to=region-cells:words=\"\"", who, relocateCause)
+		firstTick, lastTick := slices.Index(told, "tick"), slices.Index(told, "tick")
+		for i, a := range told {
+			if a == "tick" {
+				lastTick = i
+			}
+		}
+		s.Require().GreaterOrEqual(at("show:fade_out:"+marchedCause), 0, "%s is shown their fade out: %v", who, told)
+		s.Require().GreaterOrEqual(at(own), 0, "%s is told their own set down: %v", who, told)
+		s.Less(at("show:fade_out:"+marchedCause), firstTick, "%s: their fade out comes before the first tick: %v", who, told)
+		s.Less(at("show:words:"+marchWords+":"+marchedCause), firstTick, "%s: their words come before the first tick: %v", who, told)
+		s.Len(startingWith(told, "tick"), 5, "%s: exactly five ticks: %v", who, told)
+		s.Greater(at(own), lastTick, "%s: their set down comes after the fifth tick: %v", who, told)
+		s.Greater(at("show:fade_in:"+marchedCause), at(own), "%s: their fade in comes after their own set down: %v", who, told)
+		for _, line := range told {
+			if strings.HasPrefix(line, "relocate:"+other+":") {
+				s.Greater(at("show:fade_in:"+marchedCause), slices.Index(told, line), "%s: their fade in comes after %s's set down: %v", who, other, told)
+			}
+		}
+	}
+	s.Equal(clockBefore+5, s.clock(), "the world's clock rose by five, once")
+	s.Equal(encounter.RegionID("region-cells"), s.regionOf(mgr, "alice"))
+	s.Equal(encounter.RegionID("region-cells"), s.regionOf(mgr, "bob"))
+}
+
 // startingWith is what was told that starts with the prefix, in order.
 func startingWith(told []string, prefix string) []string {
 	return slices.DeleteFunc(slices.Clone(told), func(a string) bool { return !strings.HasPrefix(a, prefix) })

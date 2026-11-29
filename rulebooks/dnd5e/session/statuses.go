@@ -59,7 +59,13 @@ import (
 // told by the encounter's own record entries; as the social verbs do for a
 // row's own `relocate:`, nothing here reads them.
 //
-// A PIECE THE ENCOUNTER REFUSES ENDS ITS GIVING, NOT THE VERB: see [carryOut].
+// THE RECEIVERS OF ONE GIVING ARE CARRIED OUT TOGETHER (rpg-project#989, slice
+// 7h): everyone given the same status in one batch is landed first, then each
+// piece is carried out for all of them before the next: everyone fades out,
+// everyone is shown the words, the rounds pass once, everyone is set down,
+// everyone fades in. See [carryOutTogether].
+//
+// A PIECE THE ENCOUNTER REFUSES ENDS ITS GIVING, NOT THE VERB: see [carryOutTogether].
 //
 // A status that HOLDS NOTHING is given every time: there is no application
 // to remember and no timer to arm or clear.
@@ -171,67 +177,149 @@ func refuseNoRoomAhead(scope *writeScope, answered []askedStatus) error {
 	return nil
 }
 
-// carryOut carries out one member's pieces, in the order written: each piece
-// the resolver did not do is one call on the verb's encounter (this file's
-// doc). A piece that is already done (a heal) is skipped.
+// grantedParty is the receivers of ONE giving of one status, carried out
+// together: given the same status ([encounter.GrantedStatus.Grant]'s id), next
+// to each other in the answered group, none of them already holding it.
+type grantedParty []askedStatus
+
+// carryOutTogether carries out the pieces of one status for the party that was
+// given it, TOGETHER and in the order written (rpg-project#989, slice 7h):
+// everyone fades out, everyone is shown the words, the rounds pass ONCE for
+// everyone, everyone is set down, everyone fades in. A piece that is already
+// done (a heal) is skipped. A party of one is carried out exactly as one
+// receiver alone: this is the only carrying out, there is no second path.
 //
-// A PIECE THE ENCOUNTER REFUSES ENDS THAT GIVING THERE AND DOES NOT FAIL THE
-// VERB (rpg-project#989, amendment 1 of slice 6j): the pieces before it
-// happened, the pieces after it are not carried out, and a fade out already
-// shown is closed with one fade in (itself unwritten if the encounter refuses
-// that too, a closed run). A fight is always a way out: rounds that form a
-// fight around a member leave her in it where she stood, not set down. It
-// holds for a line's status and for a state's.
+//   - fade out, words and fade in are one [encounter.Encounter.Show] per member
+//     still in, in the party's order;
+//   - rounds is one [encounter.Encounter.PassRounds] with every member still in;
+//   - relocate is one [encounter.Encounter.FreeCellsIn] for the members still
+//     in and one [encounter.Encounter.Relocate] of them, in the party's order,
+//     to those cells.
+//
+// The pieces are the same list for every member (one status, compiled once per
+// member): a party whose lists differ is an error, never carried out.
+//
+// A PIECE THE ENCOUNTER REFUSES ENDS THAT MEMBER'S GIVING THERE AND DOES NOT
+// FAIL THE VERB (rpg-project#989, amendment 1 of slice 6j): the pieces before
+// it happened, the pieces after it are not carried out for that member, and a
+// fade out already shown to them is closed with one fade in (itself unwritten
+// if the encounter refuses that too, a closed run). A fight is always a way
+// out: rounds that form a fight around a member leave her in it where she
+// stood, not set down. It holds for a line's status and for a state's.
+//
+// A refused group call (rounds, free cells, relocate) is the encounter
+// refusing for a member, and it refuses whole: it is tried again one member at
+// a time, in the party's order, for that same piece. Each member it is
+// refused for is out; each it works for stays in. The next piece is then
+// carried out for those still in, together again.
 //
 // SWALLOWED: the error of [encounter.Encounter.Show], [encounter.Encounter.PassRounds],
 // [encounter.Encounter.FreeCellsIn] and [encounter.Encounter.Relocate] when a
 // piece calls them. RETURNED: a piece this build does not know
-// ([ErrUnknownContent]); nothing else here can fail.
-func carryOut(scope *writeScope, g encounter.GrantedStatus, pieces []resolution.WhenGivenDone) error {
-	shown := statusSourceRef(g.Grant.ID)
-	faded := false
-	for _, piece := range pieces {
-		if !piece.ForCaller {
-			continue
+// ([ErrUnknownContent]), and a party whose members' pieces differ.
+func carryOutTogether(scope *writeScope, party grantedParty) error {
+	if len(party) == 0 {
+		return nil
+	}
+	pieces := callerPieces(party[0].out.WhenGiven)
+	for _, a := range party[1:] {
+		if !slices.Equal(callerPieces(a.out.WhenGiven), pieces) {
+			return fmt.Errorf("status %q: members %q and %q were given different pieces", a.grant.Grant.ID, party[0].grant.Member, a.grant.Member)
 		}
-		var err error
+	}
+	shown := statusSourceRef(party[0].grant.Grant.ID)
+	in := make([]encounter.MemberID, 0, len(party))
+	for _, a := range party {
+		in = append(in, a.grant.Member)
+	}
+	faded := map[encounter.MemberID]bool{}
+	// out ends one member's giving there, closing a fade out already shown.
+	out := func(m encounter.MemberID) {
+		if faded[m] {
+			// Closed once; if this is refused too nothing more is done.
+			_, _ = scope.enc.Show(&encounter.ShowInput{Member: m, Show: encounter.ShowFadeIn, Cause: shown})
+		}
+		in = slices.DeleteFunc(in, func(x encounter.MemberID) bool { return x == m })
+	}
+	// each runs one call for every member still in, in the party's order.
+	each := func(call func(m encounter.MemberID) error) {
+		for _, m := range slices.Clone(in) {
+			if err := call(m); err != nil {
+				out(m)
+			}
+		}
+	}
+	for _, piece := range pieces {
+		if len(in) == 0 {
+			return nil
+		}
 		switch piece.Kind {
 		case status.WhenGivenFadeOut:
-			_, err = scope.enc.Show(&encounter.ShowInput{Member: g.Member, Show: encounter.ShowFadeOut, Cause: shown})
-			faded = err == nil
+			each(func(m encounter.MemberID) error {
+				_, err := scope.enc.Show(&encounter.ShowInput{Member: m, Show: encounter.ShowFadeOut, Cause: shown})
+				faded[m] = err == nil
+				return err
+			})
 		case status.WhenGivenWords:
-			_, err = scope.enc.Show(&encounter.ShowInput{Member: g.Member, Show: encounter.ShowWords, Words: piece.Text, Cause: shown})
+			each(func(m encounter.MemberID) error {
+				_, err := scope.enc.Show(&encounter.ShowInput{Member: m, Show: encounter.ShowWords, Words: piece.Text, Cause: shown})
+				return err
+			})
 		case status.WhenGivenFadeIn:
-			_, err = scope.enc.Show(&encounter.ShowInput{Member: g.Member, Show: encounter.ShowFadeIn, Cause: shown})
-			faded = faded && err != nil
+			each(func(m encounter.MemberID) error {
+				_, err := scope.enc.Show(&encounter.ShowInput{Member: m, Show: encounter.ShowFadeIn, Cause: shown})
+				faded[m] = faded[m] && err != nil
+				return err
+			})
 		case status.WhenGivenRounds:
-			_, err = scope.enc.PassRounds(&encounter.PassRoundsInput{Members: []encounter.MemberID{g.Member}, Rounds: piece.Amount})
-		case status.WhenGivenRelocate:
-			err = relocateTo(scope, g.Member, encounter.RegionID(piece.Text))
-		default:
-			return fmt.Errorf("%w: status %q: when_given act %q is not carried out here", ErrUnknownContent, g.Grant.ID, piece.Kind)
-		}
-		if err != nil {
-			if faded {
-				// Closed once; if this is refused too nothing more is done.
-				_, _ = scope.enc.Show(&encounter.ShowInput{Member: g.Member, Show: encounter.ShowFadeIn, Cause: shown})
+			if _, err := scope.enc.PassRounds(&encounter.PassRoundsInput{Members: slices.Clone(in), Rounds: piece.Amount}); err != nil && len(in) > 1 {
+				each(func(m encounter.MemberID) error {
+					_, err := scope.enc.PassRounds(&encounter.PassRoundsInput{Members: []encounter.MemberID{m}, Rounds: piece.Amount})
+					return err
+				})
+			} else if err != nil {
+				out(in[0])
 			}
-			return nil
+		case status.WhenGivenRelocate:
+			region := encounter.RegionID(piece.Text)
+			if err := relocateAll(scope, in, region); err != nil && len(in) > 1 {
+				each(func(m encounter.MemberID) error { return relocateAll(scope, []encounter.MemberID{m}, region) })
+			} else if err != nil {
+				out(in[0])
+			}
+		default:
+			return fmt.Errorf("%w: status %q: when_given act %q is not carried out here", ErrUnknownContent, party[0].grant.Grant.ID, piece.Kind)
 		}
 	}
 	return nil
 }
 
-// relocateTo sets a member down on the first free cell of a region, asked
-// after the last member set down, with NO words and NO rounds of its own
-// (those are pieces of their own) and the fixed [relocationCause].
-func relocateTo(scope *writeScope, member encounter.MemberID, region encounter.RegionID) error {
-	cells, err := scope.enc.FreeCellsIn(region, 1)
+// callerPieces is the pieces the caller carries out, in the order written.
+func callerPieces(done []resolution.WhenGivenDone) []resolution.WhenGivenDone {
+	var pieces []resolution.WhenGivenDone
+	for _, piece := range done {
+		if piece.ForCaller {
+			pieces = append(pieces, piece)
+		}
+	}
+	return pieces
+}
+
+// relocateAll sets members down on the first free cells of a region, in the
+// order given, asked after the last member set down, with NO words and NO
+// rounds of their own (those are pieces of their own) and the fixed
+// [relocationCause].
+func relocateAll(scope *writeScope, members []encounter.MemberID, region encounter.RegionID) error {
+	cells, err := scope.enc.FreeCellsIn(region, len(members))
 	if err != nil {
 		return spokenRefusal(err)
 	}
+	moves := make([]encounter.Relocation, len(members))
+	for i, m := range members {
+		moves[i] = encounter.Relocation{Member: m, To: cells[i]}
+	}
 	_, err = scope.enc.Relocate(&encounter.RelocateInput{
-		Moves: []encounter.Relocation{{Member: member, To: cells[0]}},
+		Moves: moves,
 		Cause: encounter.RelocationCause{Ref: relocationCause},
 		Reach: InteractionReach,
 	})
@@ -292,24 +380,37 @@ func (m *Manager) giveStatusGroup(
 		} else if err := refuseNoRoomAhead(scope, answered); err != nil {
 			return err
 		}
-		for _, a := range answered {
-			if a.out.AlreadyHeld {
+		// THE RECEIVERS OF ONE STATUS ARE ONE PARTY (rpg-project#989, slice
+		// 7h): next to each other in answered, given the same status, none
+		// already holding it. Every member of a party is landed first, in
+		// order; then its pieces are carried out together.
+		for i := 0; i < len(answered); {
+			if answered[i].out.AlreadyHeld {
+				i++
 				continue
 			}
-			landedAny = true
-			// Landed on the verb's encounter, mid-verb: the sheets are saved,
-			// and the verb commits. Nothing is told and no concentration rides it.
-			if _, err := m.land(ctx, scope, a.out.Resolved, &landing{Live: scope.enc}); err != nil {
-				return fmt.Errorf("status %q for %q: %w", a.grant.Grant.ID, a.grant.Member, err)
+			end := i + 1
+			for end < len(answered) && !answered[end].out.AlreadyHeld && answered[end].grant.Grant.ID == answered[i].grant.Grant.ID {
+				end++
 			}
-			if !a.holdsNothing {
-				if err := armOrClear(scope, a.grant); err != nil {
-					return err
+			party := grantedParty(answered[i:end])
+			for _, a := range party {
+				landedAny = true
+				// Landed on the verb's encounter, mid-verb: the sheets are saved,
+				// and the verb commits. Nothing is told and no concentration rides it.
+				if _, err := m.land(ctx, scope, a.out.Resolved, &landing{Live: scope.enc}); err != nil {
+					return fmt.Errorf("status %q for %q: %w", a.grant.Grant.ID, a.grant.Member, err)
+				}
+				if !a.holdsNothing {
+					if err := armOrClear(scope, a.grant); err != nil {
+						return err
+					}
 				}
 			}
-			if err := carryOut(scope, a.grant, a.out.WhenGiven); err != nil {
+			if err := carryOutTogether(scope, party); err != nil {
 				return err
 			}
+			i = end
 		}
 		answered = nil
 		return nil

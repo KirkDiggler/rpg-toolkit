@@ -46,7 +46,7 @@ var (
 )
 
 // StateStatusSuite plays the site through session.Manager.
-type StateStatusSuite struct {
+type stateStatusBase struct {
 	suite.Suite
 	characters *fakeCharacters
 	sessions   *fakeSessions
@@ -54,7 +54,18 @@ type StateStatusSuite struct {
 	compiled   dungeonspec.Compiled
 }
 
+// StateStatusSuite holds the tests; the helpers live on stateStatusBase so a
+// second top-level suite can share them without running these tests again.
+type StateStatusSuite struct{ stateStatusBase }
+
 func TestStateStatusSuite(t *testing.T) { suite.Run(t, new(StateStatusSuite)) }
+
+// StateStatusTogetherSuite holds the tests of slice 7h (a giving to several
+// carried out together), a top-level test of its own to keep each one inside
+// the CI budget's target.
+type StateStatusTogetherSuite struct{ stateStatusBase }
+
+func TestStateStatusTogether(t *testing.T) { suite.Run(t, new(StateStatusTogetherSuite)) }
 
 // edit is one change to the site's text: the first occurrence of old becomes new.
 type edit struct{ old, new string }
@@ -71,6 +82,9 @@ var (
 	theGuardIsHostile = edit{"stance: neutral", "stance: hostile"}
 	// theGuardHolds gives the status that holds something, for a run.
 	theGuardHolds = edit{"apply_status: { status: marched-to-the-cells, to: the_one_named }", "apply_status: { status: marched-and-held, to: the_one_named, until: { rounds: 30 } }"}
+	// theLineMarchesWhoHeSees gives the march to the party the guard sees, from
+	// the line `march`.
+	theLineMarchesWhoHeSees = edit{"apply_status: { status: marched-to-the-cells, to: speaker }", "apply_status: { status: marched-to-the-cells, to: party_in_sight }"}
 	// theJailerSendsBack makes each give the other's status come due.
 	// theMarchEndsWithARound lets a round pass once she is set down, so whoever
 	// now sees her is woken inside the same giving.
@@ -109,7 +123,7 @@ var theSentryComes = []edit{
 }
 
 // load reads the site and compiles it with the edits made.
-func (s *StateStatusSuite) load(edits ...edit) (dungeonspec.Compiled, error) {
+func (s *stateStatusBase) load(edits ...edit) (dungeonspec.Compiled, error) {
 	raw, err := os.ReadFile("testdata/a-guard-marches-you-walk.yaml")
 	s.Require().NoError(err, "the site file is there")
 	text := string(raw)
@@ -121,11 +135,11 @@ func (s *StateStatusSuite) load(edits ...edit) (dungeonspec.Compiled, error) {
 }
 
 // host launches the site, with the edits, for the party given.
-func (s *StateStatusSuite) host(party []string, edits ...edit) *session.Manager {
+func (s *stateStatusBase) host(party []string, edits ...edit) *session.Manager {
 	return s.hostWith(party, edits)
 }
 
-func (s *StateStatusSuite) hostWith(party []string, edits []edit) *session.Manager {
+func (s *stateStatusBase) hostWith(party []string, edits []edit) *session.Manager {
 	var err error
 	s.compiled, err = s.load(edits...)
 	s.Require().NoError(err, "the site compiles")
@@ -145,10 +159,10 @@ func (s *StateStatusSuite) hostWith(party []string, edits []edit) *session.Manag
 	return mgr
 }
 
-func (s *StateStatusSuite) world() *encounter.EncounterData { return s.encounters.byID["sess"] }
+func (s *stateStatusBase) world() *encounter.EncounterData { return s.encounters.byID["sess"] }
 
 // stand sets a member down on a cell in the stored world, as the jail's tests do.
-func (s *StateStatusSuite) stand(member encounter.MemberID, cell spatial.Position) {
+func (s *stateStatusBase) stand(member encounter.MemberID, cell spatial.Position) {
 	for i, m := range s.world().Members {
 		if m.ID == member {
 			s.world().Members[i].Cell = &encounter.PositionData{X: cell.X, Y: cell.Y}
@@ -161,20 +175,20 @@ func (s *StateStatusSuite) stand(member encounter.MemberID, cell spatial.Positio
 // comesInto stands a member on a cell he does not see and walks her one step
 // into one he does, the way a client would: the sighting lands, and his
 // machine hears it at the next round of the world.
-func (s *StateStatusSuite) comesInto(mgr *session.Manager, member encounter.MemberID, from, to spatial.Position) {
+func (s *stateStatusBase) comesInto(mgr *session.Manager, member encounter.MemberID, from, to spatial.Position) {
 	s.T().Helper()
 	s.stand(member, from)
 	out := s.walk(mgr, string(member), to)
 	s.Require().Equal(session.MovementCompleted, out.Status)
 }
 
-func (s *StateStatusSuite) where(mgr *session.Manager, member string) spatial.Position {
+func (s *stateStatusBase) where(mgr *session.Manager, member string) spatial.Position {
 	out, err := mgr.Where(context.Background(), &session.WhereInput{Session: "sess", Member: member})
 	s.Require().NoError(err)
 	return out.Position
 }
 
-func (s *StateStatusSuite) regionOf(mgr *session.Manager, member encounter.MemberID) encounter.RegionID {
+func (s *stateStatusBase) regionOf(mgr *session.Manager, member encounter.MemberID) encounter.RegionID {
 	enc, err := mgr.LoadWorldForTest(context.Background(), "sess")
 	s.Require().NoError(err)
 	region, ok := enc.RegionAt(memberOf(s.T(), enc, member).Position)
@@ -182,14 +196,14 @@ func (s *StateStatusSuite) regionOf(mgr *session.Manager, member encounter.Membe
 	return region
 }
 
-func (s *StateStatusSuite) walk(mgr *session.Manager, member string, path ...spatial.Position) *session.MoveOutput {
+func (s *stateStatusBase) walk(mgr *session.Manager, member string, path ...spatial.Position) *session.MoveOutput {
 	s.T().Helper()
 	out, err := mgr.Move(context.Background(), &session.MoveInput{Session: "sess", Member: member, Path: path})
 	s.Require().NoError(err)
 	return out
 }
 
-func (s *StateStatusSuite) wait(mgr *session.Manager, member string) {
+func (s *stateStatusBase) wait(mgr *session.Manager, member string) {
 	s.T().Helper()
 	_, err := mgr.Wait(context.Background(), &session.WaitInput{Session: "sess", Member: member})
 	s.Require().NoError(err)
@@ -198,7 +212,7 @@ func (s *StateStatusSuite) wait(mgr *session.Manager, member string) {
 // told is one member's acts as host reads them, reduced to what this slice
 // carries: what they were shown, each relocation they perceived, and what was
 // said aloud. The world's ticks are left out (the clock is read on its own).
-func (s *StateStatusSuite) told(mgr *session.Manager, who string) []string {
+func (s *stateStatusBase) told(mgr *session.Manager, who string) []string {
 	s.T().Helper()
 	read, err := mgr.Acts(context.Background(), &session.ActsInput{Session: "sess", Member: who})
 	s.Require().NoError(err)
@@ -245,7 +259,7 @@ func shown(all []string, who string) []string {
 	return out
 }
 
-func (s *StateStatusSuite) hitPoints(who string) int {
+func (s *stateStatusBase) hitPoints(who string) int {
 	stored, err := s.characters.GetCharacter(context.Background(), who)
 	s.Require().NoError(err)
 	return stored.HitPoints
@@ -295,7 +309,7 @@ func (s *StateStatusSuite) TestAWalkIntoHisSight() {
 // entered is how many times a creature's machine entered a state, read from
 // the saved record: the proof that its machine stepped, so a status that was
 // not given was refused and not simply never due.
-func (s *StateStatusSuite) entered(member, state string) int {
+func (s *stateStatusBase) entered(member, state string) int {
 	n := 0
 	for _, e := range s.world().Log.Entries {
 		var p struct {
@@ -310,7 +324,7 @@ func (s *StateStatusSuite) entered(member, state string) int {
 	return n
 }
 
-func (s *StateStatusSuite) sheet(who string) string {
+func (s *stateStatusBase) sheet(who string) string {
 	stored, err := s.characters.GetCharacter(context.Background(), who)
 	s.Require().NoError(err)
 	return fmt.Sprintf("%+v", *stored)
@@ -388,6 +402,111 @@ func (s *StateStatusSuite) TestTwoReceivers() {
 		s.Equal(encounter.RegionID("region-cells"), s.regionOf(mgr, encounter.MemberID(who)), "%s stands in the cells", who)
 	}
 	s.NotEqual(s.where(mgr, "alice"), s.where(mgr, "bob"), "two cells")
+}
+
+// withTicks is one member's acts, as told() reads them, with the world's
+// ticks kept in their place (told() leaves them out).
+func (s *stateStatusBase) withTicks(mgr *session.Manager, who string) []string {
+	s.T().Helper()
+	read, err := mgr.Acts(context.Background(), &session.ActsInput{Session: "sess", Member: who})
+	s.Require().NoError(err)
+	rest := s.told(mgr, who)
+	var out []string
+	for _, a := range read.Acts {
+		if c, ok := a.Body.(session.ClockEntry); ok && c.Mark == session.ClockTick {
+			out = append(out, "tick")
+			continue
+		}
+		if len(rest) > 0 {
+			// told() keeps the acts it reads in order, so the next of them is
+			// this one when this one is read at all.
+			switch a.Body.(type) {
+			case session.ShowAct, session.RelocateAct, session.SpeechAct:
+				out = append(out, rest[0])
+				rest = rest[1:]
+			case session.ClockEntry:
+				if a.Body.(session.ClockEntry).Mark == session.ClockFightFormed {
+					out = append(out, rest[0])
+					rest = rest[1:]
+				}
+			}
+		}
+	}
+	return out
+}
+
+// Slice 7h, Test 2. Catches a state's status given to several carried out one
+// receiver after another: the guard gives `marched-to-the-cells` to
+// `party_in_sight`, alice seen and bob beside her. In alice's story and in
+// bob's: their own fade out and words come before the first tick; the five
+// ticks of the status; their own set down after the fifth; their own fade in
+// after their own set down and after the other's. The rounds passed once.
+func (s *StateStatusTogetherSuite) TestTwoReceiversAreCarriedOutTogether() {
+	mgr := s.host([]string{"alice", "bob"}, guardGivesAll)
+	s.comesInto(mgr, "alice", stateYardBeside, stateSeenCell)
+	s.comesInto(mgr, "bob", stateYardBeside, stateDoorway)
+	before := s.world().Clock.HighWater
+
+	s.wait(mgr, "alice")
+
+	for _, who := range []string{"alice", "bob"} {
+		other := map[string]string{"alice": "bob", "bob": "alice"}[who]
+		// The Wait's own round is told before the march begins: the march is
+		// read from its first fade out.
+		told := s.withTicks(mgr, who)
+		s.Require().GreaterOrEqual(slices.Index(told, "show:fade_out:"+marchedCause), 0, "%s: %v", who, told)
+		told = told[slices.Index(told, "show:fade_out:"+marchedCause):]
+		at := func(line string) int { return slices.Index(told, line) }
+		own := fmt.Sprintf("relocate:%s:both:%s:to=region-cells:words=\"\"", who, relocateCause)
+		first, last, n := slices.Index(told, "tick"), -1, 0
+		for i, a := range told {
+			if a == "tick" {
+				last = i
+				n++
+			}
+		}
+		s.Require().GreaterOrEqual(at("show:fade_out:"+marchedCause), 0, "%s: %v", who, told)
+		s.Require().GreaterOrEqual(at(own), 0, "%s: %v", who, told)
+		s.Less(at("show:fade_out:"+marchedCause), first, "%s: their fade out comes before the first tick: %v", who, told)
+		s.Less(at("show:words:"+marchWords+":"+marchedCause), first, "%s: their words come before the first tick: %v", who, told)
+		s.Equal(5, n, "%s: the status's five ticks, once: %v", who, told)
+		s.Greater(at(own), last, "%s: their set down comes after the last tick: %v", who, told)
+		s.Greater(at("show:fade_in:"+marchedCause), at(own), "%s: their fade in comes after their own set down: %v", who, told)
+		for i, line := range told {
+			if strings.HasPrefix(line, "relocate:"+other+":") {
+				s.Greater(at("show:fade_in:"+marchedCause), i, "%s: their fade in comes after %s's set down: %v", who, other, told)
+			}
+		}
+	}
+	s.Equal(before+1+5, s.world().Clock.HighWater, "the Wait's round, and the status's five once")
+}
+
+// Slice 7h, Test 4. Catches a refused group call that ends the giving for the
+// WHOLE party (or one that sets down the member the encounter refuses): alice
+// and bob are both marched by a line; the hostile sentry's fight forms around
+// bob alone while the five rounds pass, so the encounter refuses the set down
+// of the two together (bob is in a fight) and it is tried again one at a
+// time. Bob is not set down and his fade out is closed; alice is set down in
+// the cells and shown her fade in.
+func (s *StateStatusTogetherSuite) TestOneOfTwoCannotBeSetDownTheOtherIs() {
+	mgr := s.host([]string{"alice", "bob"}, append(slices.Clone(theSentryComes), guardHasNoSight, theLineMarchesWhoHeSees)...)
+	s.comesInto(mgr, "alice", stateYardBeside, stateSeenCell)
+	s.stand("bob", stateDoorway)
+
+	_, err := speakAsOffered(context.Background(), mgr, &session.SpeakInput{Session: "sess", Member: "alice", Target: "guard", OptionID: "march"})
+
+	s.Require().NoError(err, "the line lands")
+	alice, bob := s.withTicks(mgr, "alice"), s.withTicks(mgr, "bob")
+	enc, err := mgr.LoadWorldForTest(context.Background(), "sess")
+	s.Require().NoError(err)
+	s.Equal(encounter.RegionID("region-cells"), s.regionOf(mgr, "alice"), "alice is set down in the cells")
+	s.Equal(encounter.ClockWorld, memberClock(s.T(), enc, "alice"), "alice is not in the fight")
+	s.Contains(alice, "show:fade_in:"+marchedCause, "alice is shown her fade in")
+	s.Contains(alice, fmt.Sprintf("relocate:alice:both:%s:to=region-cells:words=\"\"", relocateCause))
+	s.Equal(encounter.ClockTurn, memberClock(s.T(), enc, "bob"), "bob is in the fight")
+	s.NotEqual(encounter.RegionID("region-cells"), s.regionOf(mgr, "bob"), "bob is not set down")
+	s.Equal([]string{"show:fade_out:" + marchedCause, "show:words:" + marchWords + ":" + marchedCause, "show:fade_in:" + marchedCause},
+		startingWith(bob, "show:"), "bob is shown the fade out and the words, and the fade out is closed")
 }
 
 // Test 5(a). Catches a creature's machine refusing a player's verb: the room

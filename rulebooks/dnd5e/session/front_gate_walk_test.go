@@ -66,7 +66,12 @@ type FrontGateArrestedSuite struct{ FrontGateWalkSuite }
 
 func TestFrontGateArrested(t *testing.T) { suite.Run(t, new(FrontGateArrestedSuite)) }
 
-// FrontGateTheMarchSuite plays TestGoingQuietlyMarchesThemToTheCells, TestNeverAliveTurnsTheGarrison, TestTheContentCheckTakesTheSite.
+// FrontGateGoingQuietlySuite plays TestGoingQuietlyMarchesThemToTheCells, on its own top-level test.
+type FrontGateGoingQuietlySuite struct{ FrontGateWalkSuite }
+
+func TestFrontGateGoingQuietly(t *testing.T) { suite.Run(t, new(FrontGateGoingQuietlySuite)) }
+
+// FrontGateTheMarchSuite plays TestNeverAliveTurnsTheGarrison, TestTheContentCheckTakesTheSite.
 type FrontGateTheMarchSuite struct{ FrontGateWalkSuite }
 
 func TestFrontGateTheMarch(t *testing.T) { suite.Run(t, new(FrontGateTheMarchSuite)) }
@@ -488,8 +493,7 @@ func fromFirst(all []string, line string) []string {
 // holds Held, and one step inside the cells moves alice. The guard's machine
 // hears the topic he noted at the next round of the world, so the march begins
 // after one Wait, not inside the verb.
-func (s *FrontGateTheMarchSuite) TestGoingQuietlyMarchesThemToTheCells() {
-	s.T().Skip("GAP https://github.com/KirkDiggler/rpg-project/issues/1339#issuecomment-7253140823: the second member marched is told no five rounds of their own")
+func (s *FrontGateGoingQuietlySuite) TestGoingQuietlyMarchesThemToTheCells() {
 	mgr := s.arrestedPair()
 	baseline := map[string][]string{"alice": s.told(mgr, "alice"), "bob": s.told(mgr, "bob")}
 
