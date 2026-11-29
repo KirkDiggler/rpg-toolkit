@@ -817,3 +817,19 @@ func (s *statusSuite) TestTheTableSaysWhichWordsGoWithChanges() {
 		s.refused(written, word+": a status with no changes holds nothing")
 	}
 }
+
+// THE TABLE LISTS THE RELOCATED ENDING with its label, so the studio offers it.
+func (s *statusSuite) TestTheTableListsEndsOnRelocated() {
+	for _, w := range status.Words(&status.WordsInput{}).Words {
+		if w.Word != "ends_on" {
+			continue
+		}
+		for _, v := range w.Values {
+			if v.Word == "relocated" {
+				s.Equal("ends when the holder is relocated", v.Label)
+				return
+			}
+		}
+	}
+	s.Fail("the ends_on word does not list relocated")
+}

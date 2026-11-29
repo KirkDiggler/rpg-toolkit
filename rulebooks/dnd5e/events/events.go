@@ -773,6 +773,23 @@ type CombatStartEvent struct {
 	SubjectID string // whoever the fight just started for
 }
 
+// RelocatedEvent is published when a member has just been set down somewhere
+// else: whoever was relocated, once the move is done.
+//
+// ONE PER MEMBER, for the same reason as [CombatStartEvent]: every attached
+// effect hears every publish on the interaction's single bus, and answers
+// "is this about me?" by comparing the subject against its own holder.
+//
+// SubjectID is whoever was relocated — a player's character or a monster.
+//
+// A status meant to last "until its holder is relocated" opts in with the
+// effects vocabulary's relocated beat (an end_on maintenance part); a status
+// that should outlive a relocation simply does not. Nothing in this module
+// publishes it: the party that relocates members does.
+type RelocatedEvent struct {
+	SubjectID string // whoever was just set down somewhere else
+}
+
 // RunEndEvent is published when a member's run has ended: the member left
 // the run, or the run was ended for everyone it held.
 //
@@ -1083,6 +1100,9 @@ var (
 
 	// CombatStartTopic provides typed pub/sub for a fight a member is in starting
 	CombatStartTopic = events.DefineTypedTopic[CombatStartEvent]("dnd5e.combat.start")
+
+	// RelocatedTopic provides typed pub/sub for a member being set down somewhere else
+	RelocatedTopic = events.DefineTypedTopic[RelocatedEvent]("dnd5e.relocated")
 
 	// RunEndTopic provides typed pub/sub for a member's run ending
 	RunEndTopic = events.DefineTypedTopic[RunEndEvent]("dnd5e.run.end")

@@ -123,6 +123,9 @@ var beats = map[string]func(bus events.EventBus, who string) error{
 	"fight ends": func(bus events.EventBus, who string) error {
 		return dndevents.CombatEndTopic.On(bus).Publish(context.Background(), dndevents.CombatEndEvent{SubjectID: who})
 	},
+	"relocated": func(bus events.EventBus, who string) error {
+		return dndevents.RelocatedTopic.On(bus).Publish(context.Background(), dndevents.RelocatedEvent{SubjectID: who})
+	},
 	"next turn": func(bus events.EventBus, who string) error {
 		return dndevents.TurnStartTopic.On(bus).Publish(context.Background(), dndevents.TurnStartEvent{SubjectID: who})
 	},
@@ -275,4 +278,19 @@ func (s *statusSuite) compile(change, rule string) *status.CompileOutput {
 	out, err := status.Compile(&status.CompileInput{ID: "probe", Status: json.RawMessage(doc)})
 	s.Require().NoError(err, doc)
 	return out
+}
+
+// A RELOCATION ABOUT SOMEONE ELSE DOES NOT END THE HOLD: a status written with
+// ends_on relocated is still held after the event about another member, and
+// gone after the one about its holder. Catches a part that ends on any
+// relocation, or on one whose subject it does not compare.
+func (s *statusSuite) TestRelocatedEndsOnlyTheHoldersStatus() {
+	const holder, other = "B", "A"
+	w := s.world()
+	s.give(w, s.compile(`{"cannot":["move"]}`, `{"ends_on":"relocated"},{"ends_on":"run"}`))
+	s.Require().NoError(beats["relocated"](w.bus, other))
+	s.True(s.cannotMove(w, 1).CannotMove, "another member relocated: still held")
+	s.Require().NoError(beats["relocated"](w.bus, holder))
+	s.False(s.cannotMove(w, 1).CannotMove, "its holder relocated: no longer held")
+	s.Empty(w.sheets[1].GetConditions())
 }
