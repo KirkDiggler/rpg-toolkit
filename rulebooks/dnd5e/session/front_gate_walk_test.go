@@ -489,7 +489,6 @@ func fromFirst(all []string, line string) []string {
 // hears the topic he noted at the next round of the world, so the march begins
 // after one Wait, not inside the verb.
 func (s *FrontGateTheMarchSuite) TestGoingQuietlyMarchesThemToTheCells() {
-	s.T().Skip("GAP https://github.com/KirkDiggler/rpg-project/issues/1339#issuecomment-7253140823: the second member marched is told no five rounds of their own")
 	mgr := s.arrestedPair()
 	baseline := map[string][]string{"alice": s.told(mgr, "alice"), "bob": s.told(mgr, "bob")}
 
