@@ -812,7 +812,10 @@ func (RefusingMover) Move(context.Context, *Encounter, MoveStep) error {
 
 // BoundaryKind names a temporal boundary a clock verb crossed.
 //
-// FOUR KINDS, because four are what anything publishes. play/clock also
+// SIX KINDS: a turn's two edges ([TurnStarted], [TurnEnded]) and a fight's two
+// edges ([CombatEnded], [CombatStarted]), which a clock verb crosses, and two
+// that are not clock boundaries at all ([StatusLapsed], [MemberRelocated]).
+// play/clock also
 // reports RoundStarted, and this composition translates it to nothing — losing nothing,
 // because clock.Turn.End increments the round BEFORE stamping the TurnStarted
 // that follows a wrap. The round advancing is therefore already visible as a
@@ -864,6 +867,22 @@ const (
 	// `lapse` part) arrives with it. Its Round is 0, because a world round is
 	// not a fight round.
 	StatusLapsed BoundaryKind = "status_lapsed"
+
+	// MemberRelocated marks Subject having been set down somewhere else
+	// (rpg-project#1336), so the host can end what ends when its holder is
+	// moved (a status that says `ends_on: relocated`, rpg-project#1335). ONE
+	// PER MEMBER MOVED, in the order the moves were asked, all in one
+	// Announce call. Announced by EVERY relocation, whoever asked for it: the
+	// exported [Encounter.Relocate], a secret passage's grant, the custody
+	// move. A relocation that is refused announces nothing.
+	//
+	// THIS IS NOT A ROUND BOUNDARY: its Round is 0. It is told before the
+	// relocation's rounds are paid.
+	//
+	// THE COST: a relocation that paid no rounds reached no host before this;
+	// now every relocation makes one Announce call. A host whose resolver does
+	// not know the kind must pin both together.
+	MemberRelocated BoundaryKind = "relocated"
 )
 
 // Boundary is one temporal boundary this composition crossed, in this
