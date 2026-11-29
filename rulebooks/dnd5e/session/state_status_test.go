@@ -174,7 +174,7 @@ func (s *stateStatusBase) stand(member encounter.MemberID, cell spatial.Position
 
 // comesInto stands a member on a cell he does not see and walks her one step
 // into one he does, the way a client would: the sighting lands, and his
-// machine hears it at the next round of the world.
+// machine hears it in that step, without raising a round for the sighting.
 func (s *stateStatusBase) comesInto(mgr *session.Manager, member encounter.MemberID, from, to spatial.Position) {
 	s.T().Helper()
 	s.stand(member, from)
@@ -278,14 +278,14 @@ func theMarch(who string) []string {
 
 // the walk into his sight, the steps in order: aside, beside the door, the
 // cell outside the doorway where he sees her (the third), and four more past
-// it. The sixth step pays the walk's first round, and that round is when his
-// machine hears what he saw: the walk stops there, with one cell still to go.
+// it. The sighting is heard in the third step: a status given then stops the
+// walk before its unwalked suffix, without waiting for the sixth-step round.
 func intoHisSight() []spatial.Position {
 	return []spatial.Position{stateYardAside, stateYardBeside, stateSeenCell, stateDoorway, stateInHall, stateFurtherIn, stateFurthestIn}
 }
 
 // Test 1, THE REGRESSION. Catches a walk that runs on to its end and gives
-// nothing: alice is told to walk five cells, and the third puts her in the
+// nothing: alice is told to walk seven cells, and the third puts her in the
 // guard's sight. The walk stops on that step (the path is shorter than asked),
 // her acts, in order, are the fade out, the words, her own set down with the
 // fixed cause and no words, and the fade in, and she stands in the cells.
@@ -296,13 +296,13 @@ func (s *StateStatusSuite) TestAWalkIntoHisSight() {
 
 	out := s.walk(mgr, "alice", intoHisSight()...)
 
-	s.Equal([]session.Step{{Position: stateYardAside}, {Position: stateYardBeside}, {Position: stateSeenCell},
-		{Position: stateDoorway}, {Position: stateInHall}, {Position: stateFurtherIn}}, out.Steps,
-		"the walk stopped on the step his machine stepped, the sixth: one cell short")
+	s.Equal([]session.Step{{Position: stateYardAside}, {Position: stateYardBeside}, {Position: stateSeenCell}}, out.Steps,
+		"the walk stops on first sight, leaving the four unwalked cells")
 	s.Equal(session.MovementStopped, out.Status)
 	s.Equal(theMarch("alice"), shown(s.told(mgr, "alice"), "alice"), "the status's pieces, in the order written")
 	s.Equal(encounter.RegionID("region-cells"), s.regionOf(mgr, "alice"), "she stands in the cells")
-	s.GreaterOrEqual(s.world().Clock.HighWater-before, 5, "the clock rose by the status's five rounds")
+	s.Equal(before+5, s.world().Clock.HighWater, "only the status's five rounds pass; the sighting raises none")
+	s.Equal(1, s.entered("guard", "seizing"), "the sighting makes the giving due once")
 	s.Equal(stateBobStart, s.where(mgr, "bob"), "bob was not named, and stands where he did")
 }
 
@@ -341,20 +341,18 @@ func aloud(all []string, speaker string) []string {
 	return out
 }
 
-// Test 2. Catches a status left due in a verb with no walk in it: alice
-// has just stepped where he sees her (one step, no round paid), and a Wait
-// (the smallest verb that wakes him: it passes one round) makes his machine
-// step. She is marched inside that verb, before it commits and saves; what is
-// due is never carried over, because a save loses it, and the world the verb
-// saved holds none.
+// Test 2. Catches a status left due until a later verb: alice walks one step
+// into sight, without paying a movement round. The giving finishes in that
+// Move, before it saves; no Wait is needed and no due work rides the save.
 func (s *StateStatusSuite) TestAVerbWithOneStep() {
 	mgr := s.host([]string{"alice"})
+	before := s.world().Clock.HighWater
+
 	s.comesInto(mgr, "alice", stateYardBeside, stateSeenCell)
-	s.Empty(shown(s.told(mgr, "alice"), "alice"), "the step showed her to him; he hears it at the next round")
 
-	s.wait(mgr, "alice")
-
-	s.Equal(theMarch("alice"), shown(s.told(mgr, "alice"), "alice"), "marched inside the Wait")
+	s.Equal(theMarch("alice"), shown(s.told(mgr, "alice"), "alice"), "marched inside the triggering Move")
+	s.Equal(before+5, s.world().Clock.HighWater, "only the status's five rounds pass")
+	s.Equal(1, s.entered("guard", "seizing"), "the giving comes due once")
 	s.Equal(encounter.RegionID("region-cells"), s.regionOf(mgr, "alice"))
 	enc, err := mgr.LoadWorldForTest(context.Background(), "sess")
 	s.Require().NoError(err)
@@ -392,10 +390,10 @@ func indexOfLine(all []string, line string) int {
 // each shown their own acts.
 func (s *StateStatusSuite) TestTwoReceivers() {
 	mgr := s.host([]string{"alice", "bob"}, guardGivesAll)
+	// Both must be in sight when the one triggering step names the group.
+	s.stand("bob", stateDoorway)
 	s.comesInto(mgr, "alice", stateYardBeside, stateSeenCell)
-	s.comesInto(mgr, "bob", stateYardBeside, stateDoorway)
-
-	s.wait(mgr, "alice")
+	s.Equal(1, s.entered("guard", "seizing"), "one giving names both receivers")
 
 	for _, who := range []string{"alice", "bob"} {
 		s.Equal(theMarch(who), shown(s.told(mgr, who), who), "%s is shown their own march", who)
@@ -443,16 +441,17 @@ func (s *stateStatusBase) withTicks(mgr *session.Manager, who string) []string {
 // after their own set down and after the other's. The rounds passed once.
 func (s *StateStatusTogetherSuite) TestTwoReceiversAreCarriedOutTogether() {
 	mgr := s.host([]string{"alice", "bob"}, guardGivesAll)
-	s.comesInto(mgr, "alice", stateYardBeside, stateSeenCell)
-	s.comesInto(mgr, "bob", stateYardBeside, stateDoorway)
+	// Sequential moves would now trigger separate givings. Put both receivers
+	// in sight before the one step that makes this group's giving due.
+	s.stand("bob", stateDoorway)
 	before := s.world().Clock.HighWater
 
-	s.wait(mgr, "alice")
+	s.comesInto(mgr, "alice", stateYardBeside, stateSeenCell)
+	s.Equal(1, s.entered("guard", "seizing"), "one giving names both receivers")
 
 	for _, who := range []string{"alice", "bob"} {
 		other := map[string]string{"alice": "bob", "bob": "alice"}[who]
-		// The Wait's own round is told before the march begins: the march is
-		// read from its first fade out.
+		// Read the march from its first fade out; no setup Wait is involved.
 		told := s.withTicks(mgr, who)
 		s.Require().GreaterOrEqual(slices.Index(told, "show:fade_out:"+marchedCause), 0, "%s: %v", who, told)
 		told = told[slices.Index(told, "show:fade_out:"+marchedCause):]
@@ -472,13 +471,11 @@ func (s *StateStatusTogetherSuite) TestTwoReceiversAreCarriedOutTogether() {
 		s.Equal(5, n, "%s: the status's five ticks, once: %v", who, told)
 		s.Greater(at(own), last, "%s: their set down comes after the last tick: %v", who, told)
 		s.Greater(at("show:fade_in:"+marchedCause), at(own), "%s: their fade in comes after their own set down: %v", who, told)
-		for i, line := range told {
-			if strings.HasPrefix(line, "relocate:"+other+":") {
-				s.Greater(at("show:fade_in:"+marchedCause), i, "%s: their fade in comes after %s's set down: %v", who, other, told)
-			}
-		}
+		otherSetDown := fmt.Sprintf("relocate:%s:both:%s:to=region-cells:words=\"\"", other, relocateCause)
+		s.Require().GreaterOrEqual(at(otherSetDown), 0, "%s observes the other receiver's set down: %v", who, told)
+		s.Greater(at("show:fade_in:"+marchedCause), at(otherSetDown), "%s: their fade in comes after %s's set down: %v", who, other, told)
 	}
-	s.Equal(before+1+5, s.world().Clock.HighWater, "the Wait's round, and the status's five once")
+	s.Equal(before+5, s.world().Clock.HighWater, "the status's five rounds pass once for the whole group")
 }
 
 // Slice 7h, Test 4. Catches a refused group call that ends the giving for the
@@ -684,10 +681,9 @@ func onlyMarchActs(all []string, who string) []string {
 // in the fight, whose forming is in her acts.
 func (s *StateStatusSuite) TestAFightFormsWhileTheRoundsPass() {
 	mgr := s.host([]string{"alice"}, theSentryComes...)
-	s.comesInto(mgr, "alice", stateYardBeside, stateSeenCell)
-	s.Require().Empty(onlyMarchActs(s.told(mgr, "alice"), "alice"), "no fight yet: the sentry cannot see the yard")
+	s.Require().Empty(onlyMarchActs(s.told(mgr, "alice"), "alice"), "before the triggering Move, no march or fight has happened")
 
-	s.wait(mgr, "alice")
+	s.comesInto(mgr, "alice", stateYardBeside, stateSeenCell)
 
 	s.Equal(theMarchInterrupted(), onlyMarchActs(s.told(mgr, "alice"), "alice"),
 		"the pieces before the fight, no set down, the fade closed, and the fight")
