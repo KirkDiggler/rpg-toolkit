@@ -41,7 +41,8 @@ import (
 // state_status_test.go's and hold_ends_on_relocation_test.go's, which are
 // methods of those suites and so cannot be called from here.
 
-// FrontGateWalkSuite plays the site through session.Manager.
+// FrontGateWalkSuite holds the helpers every front gate suite shares: it plays
+// the site through session.Manager.
 type FrontGateWalkSuite struct {
 	suite.Suite
 	compiled   dungeonspec.Compiled
@@ -50,7 +51,35 @@ type FrontGateWalkSuite struct {
 	encounters *fakeEncounters
 }
 
-func TestFrontGateWalkSuite(t *testing.T) { suite.Run(t, new(FrontGateWalkSuite)) }
+// The nine tests are split over five top-level suites by what they play, each
+// launching the site afresh per test, so that CI's test budget (which counts
+// one top-level test) sees five short ones rather than one long one. They share
+// FrontGateWalkSuite's helpers.
+
+// FrontGateAtTheGateSuite plays TestTheHail, TestAFirstFalseClaimWarns.
+type FrontGateAtTheGateSuite struct{ FrontGateWalkSuite }
+
+func TestFrontGateAtTheGate(t *testing.T) { suite.Run(t, new(FrontGateAtTheGateSuite)) }
+
+// FrontGateArrestedSuite plays TestASecondFalseClaimArrestsWhicheverGuardHearsIt, TestEveryoneOfThePartyHeSeesIsTaken.
+type FrontGateArrestedSuite struct{ FrontGateWalkSuite }
+
+func TestFrontGateArrested(t *testing.T) { suite.Run(t, new(FrontGateArrestedSuite)) }
+
+// FrontGateTheMarchSuite plays TestGoingQuietlyMarchesThemToTheCells, TestNeverAliveTurnsTheGarrison, TestTheContentCheckTakesTheSite.
+type FrontGateTheMarchSuite struct{ FrontGateWalkSuite }
+
+func TestFrontGateTheMarch(t *testing.T) { suite.Run(t, new(FrontGateTheMarchSuite)) }
+
+// FrontGateTheWantedSuite plays TestTheWantedAreSeizedOnSight.
+type FrontGateTheWantedSuite struct{ FrontGateWalkSuite }
+
+func TestFrontGateTheWanted(t *testing.T) { suite.Run(t, new(FrontGateTheWantedSuite)) }
+
+// FrontGateAdmittedSuite plays TestAClaimThatHoldsAdmitsOnlyThoseHeSaw.
+type FrontGateAdmittedSuite struct{ FrontGateWalkSuite }
+
+func TestFrontGateAdmitted(t *testing.T) { suite.Run(t, new(FrontGateAdmittedSuite)) }
 
 var (
 	gateRoadStart   = spatial.Position{X: -9, Y: 12}
@@ -337,7 +366,7 @@ func (s *FrontGateWalkSuite) failTwice(mgr *session.Manager) {
 // Test 1. Catches a hail that never lands or lands on the wrong cell, or twice:
 // alice walks from the road toward the guards; her walk stops on the first
 // cell within two of a guard, and she is told the hail once.
-func (s *FrontGateWalkSuite) TestTheHail() {
+func (s *FrontGateAtTheGateSuite) TestTheHail() {
 	mgr := s.launch("alice")
 	s.Equal(gateRoadStart, s.where(mgr, "alice"), "she starts on the road")
 	s.Equal(encounter.RegionID("road"), s.regionOf(mgr, "alice"))
@@ -347,9 +376,9 @@ func (s *FrontGateWalkSuite) TestTheHail() {
 	s.T().Logf("hail walk: status=%s reason=%q hailed=%v steps=%d at=%v", out.Status, out.StopReason, out.Hailed, len(out.Steps), s.where(mgr, "alice"))
 	at := s.where(mgr, "alice")
 	s.Equal(session.MovementStopped, out.Status, "the hail stops her walk: %s", out.StopReason)
-	s.LessOrEqual(minDistance(s, mgr, at), 2.0, "she stands within two of a guard")
+	s.LessOrEqual(minDistance(&s.FrontGateWalkSuite, mgr, at), 2.0, "she stands within two of a guard")
 	for i, step := range out.Steps[:len(out.Steps)-1] {
-		s.Greater(minDistance(s, mgr, step.Position), 2.0, "step %d (%v) is not yet within two of a guard", i, step.Position)
+		s.Greater(minDistance(&s.FrontGateWalkSuite, mgr, step.Position), 2.0, "step %d (%v) is not yet within two of a guard", i, step.Position)
 	}
 	said := since(s.told(mgr, "alice"), baseline)
 	s.ElementsMatch([]string{"gate-1", "gate-2"}, out.Hailed, "both guards are within two of the cell she stopped on")
@@ -376,7 +405,7 @@ func minDistance(s *FrontGateWalkSuite, mgr *session.Manager, cell spatial.Posit
 // what a line that requires it offers. `standing` as `warned` is required by
 // no line, so it is proven here by what follows from it (nothing yet) and by
 // Test 3, where a second false claim seizes only because the first warned.
-func (s *FrontGateWalkSuite) TestAFirstFalseClaimWarns() {
+func (s *FrontGateAtTheGateSuite) TestAFirstFalseClaimWarns() {
 	mgr := s.launch("alice")
 	s.besideTheGuards(mgr, "alice")
 	for _, guard := range []string{"gate-1", "gate-2"} {
@@ -406,7 +435,7 @@ func (s *FrontGateWalkSuite) TestAFirstFalseClaimWarns() {
 // gate-2 and fails. Held is on her saved sheet once, her walk is refused with
 // her sentence, neither guard offers her a claim, both offer the two lines of
 // the arrested.
-func (s *FrontGateWalkSuite) TestASecondFalseClaimArrestsWhicheverGuardHearsIt() {
+func (s *FrontGateArrestedSuite) TestASecondFalseClaimArrestsWhicheverGuardHearsIt() {
 	mgr := s.launch("alice")
 	s.besideTheGuards(mgr, "alice")
 	s.failTwice(mgr)
@@ -421,7 +450,7 @@ func (s *FrontGateWalkSuite) TestASecondFalseClaimArrestsWhicheverGuardHearsIt()
 // Test 4. Catches a seizure that takes only the one who spoke: alice and bob
 // stand in the guards' sight; alice fails two claims; bob holds Held too and is
 // offered `come-quietly`.
-func (s *FrontGateWalkSuite) TestEveryoneOfThePartyHeSeesIsTaken() {
+func (s *FrontGateArrestedSuite) TestEveryoneOfThePartyHeSeesIsTaken() {
 	mgr := s.launch("alice", "bob")
 	s.besideTheGuards(mgr, "alice", "bob")
 	s.failTwice(mgr)
@@ -459,7 +488,7 @@ func fromFirst(all []string, line string) []string {
 // holds Held, and one step inside the cells moves alice. The guard's machine
 // hears the topic he noted at the next round of the world, so the march begins
 // after one Wait, not inside the verb.
-func (s *FrontGateWalkSuite) TestGoingQuietlyMarchesThemToTheCells() {
+func (s *FrontGateTheMarchSuite) TestGoingQuietlyMarchesThemToTheCells() {
 	s.T().Skip("GAP https://github.com/KirkDiggler/rpg-project/issues/1339#issuecomment-7253140823: the second member marched is told no five rounds of their own")
 	mgr := s.arrestedPair()
 	baseline := map[string][]string{"alice": s.told(mgr, "alice"), "bob": s.told(mgr, "bob")}
@@ -498,7 +527,7 @@ func (s *FrontGateWalkSuite) TestGoingQuietlyMarchesThemToTheCells() {
 // Test 6. Catches a refusal that turns nobody, or turns them and leaves the
 // hold: after Test 3, alice says `never-alive` to gate-1. The garrison is
 // hostile to the party, a fight forms, and Held is not on her saved sheet.
-func (s *FrontGateWalkSuite) TestNeverAliveTurnsTheGarrison() {
+func (s *FrontGateTheMarchSuite) TestNeverAliveTurnsTheGarrison() {
 	mgr := s.launch("alice")
 	s.besideTheGuards(mgr, "alice")
 	s.failTwice(mgr)
@@ -535,7 +564,7 @@ func (s *FrontGateWalkSuite) TestNeverAliveTurnsTheGarrison() {
 // the yard in sight; bob walks back to the road behind the wall; alice fails
 // two claims, alice holds Held and bob does not; bob walks back through the gap
 // toward the guards and holds Held, his walk stopped where it was given.
-func (s *FrontGateWalkSuite) TestTheWantedAreSeizedOnSight() {
+func (s *FrontGateTheWantedSuite) TestTheWantedAreSeizedOnSight() {
 	mgr := s.launch("alice", "bob")
 	s.besideTheGuards(mgr, "alice", "bob")
 
@@ -564,7 +593,7 @@ func (s *FrontGateWalkSuite) TestTheWantedAreSeizedOnSight() {
 // stands in the yard, bob on the road unseen; alice says `sparring` to gate-1
 // and it holds. Alice's walk through the door succeeds; bob, walking up
 // afterwards, is refused at the door by the post.
-func (s *FrontGateWalkSuite) TestAClaimThatHoldsAdmitsOnlyThoseHeSaw() {
+func (s *FrontGateAdmittedSuite) TestAClaimThatHoldsAdmitsOnlyThoseHeSaw() {
 	mgr := s.launch("alice", "bob")
 	s.Equal(encounter.RegionID("road"), s.regionOf(mgr, "bob"), "bob stays on the road, out of sight")
 	walked := s.walkThrough(mgr, "alice", gateRoadToYard...)
@@ -587,7 +616,7 @@ func (s *FrontGateWalkSuite) TestAClaimThatHoldsAdmitsOnlyThoseHeSaw() {
 
 // Test 9. Catches a gate the content check refuses though it plays: the site
 // as written returns no refusal.
-func (s *FrontGateWalkSuite) TestTheContentCheckTakesTheSite() {
+func (s *FrontGateTheMarchSuite) TestTheContentCheckTakesTheSite() {
 	raw, err := os.ReadFile("testdata/the-front-gate-walk.yaml")
 	s.Require().NoError(err)
 	compiled, err := dungeonspec.Load(raw)
