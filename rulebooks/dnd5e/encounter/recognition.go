@@ -329,6 +329,15 @@ func cloneOutcomes(outcomes map[string][]Consequence) map[string][]Consequence {
 				r := *c.Recognize
 				c.Recognize = &r
 			}
+			if c.ApplyStatus != nil {
+				g := *c.ApplyStatus
+				g.Status = append(json.RawMessage(nil), g.Status...)
+				if g.Until != nil {
+					u := *g.Until
+					g.Until = &u
+				}
+				c.ApplyStatus = &g
+			}
 			if c.Arrest != nil {
 				a := cloneArrest(*c.Arrest)
 				c.Arrest = &a
@@ -684,6 +693,12 @@ type recognitionLine struct {
 	// speaker's party stood when the words were said ([ReservedScene.PartyAt]):
 	// the cells an arrest is decided on (arrest.go).
 	partyAt map[MemberID]spatial.Position
+	// atOnce is a character's line (rpg-project#1345): this note is given by
+	// a row of a line said in [Encounter.Speak], so the machine of whoever
+	// comes to hold it is stepped now ([Encounter.holdTopic]) instead of
+	// being landed for the next raise. False for every note any other way
+	// gives: a state's outcome, an interaction's outcome, an arrest, a jail.
+	atOnce bool
 	// holdersOnly is true when a record is told to its holder alone, and to no
 	// witness or hearer of the line (arrest.go): who is wanted is the guards'
 	// own memory.
@@ -918,9 +933,29 @@ func (e *Encounter) holdTopic(
 			}
 		}
 	}
+	// A NOTE A CHARACTER'S LINE GIVES IS NOTED AT ONCE (rpg-project#1345): in
+	// one Speak the line is said, the creature answers, each hearer's machine
+	// steps on the voice, then each row's note is given and its holder's
+	// machine steps on it, then a check's round is paid. Nothing is landed
+	// for that step, no round is raised, and a holder the machine cannot step
+	// now (off the world's clock, down, no behaviours) simply is not.
 	for _, s := range subjects {
-		if changed[s] {
+		if !changed[s] {
+			continue
+		}
+		if !line.atOnce {
 			e.landTopicBeat(holder, s, line.at)
+			continue
+		}
+		scope, ok := e.listensFor(holder, beatTopic)
+		if !ok {
+			continue
+		}
+		if err := e.react(holder, wakeBeat{Beat: beatTopic, Subject: s, Member: holder, At: line.at}, scope); err != nil {
+			return err
+		}
+		if e.outcome != nil {
+			break
 		}
 	}
 	return e.tellRecognition(reach, holder, subjects, topic, channel, line)

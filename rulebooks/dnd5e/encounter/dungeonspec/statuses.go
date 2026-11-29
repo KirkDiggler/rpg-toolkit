@@ -30,8 +30,16 @@ import (
 //	      - ends_on: run
 //	    again: ignored
 //
-// A status may also write `when_given:` — what it does once, when it is first
-// given (a heal, say) — as a non-empty list.
+// A status writes `name`, and `changes`, `when_given`, or both.
+//
+//   - With `changes` written, it holds something: `changes` and `maintenance`
+//     are non-empty lists, `again` is written, and `when_given`, when written,
+//     is a non-empty list (what it does once, when first given: a heal, say).
+//   - Without `changes`, it holds nothing and is only what it does when given:
+//     `when_given` is a non-empty list, and `maintenance` and `again` are
+//     refused, since nothing ends it and every giving does its `when_given`.
+//     An entry of `when_given` may be a bare word (`- fade_out`), carried as
+//     the string it is.
 //
 // THIS FILE JUDGES THE SHAPE, NOT THE WORDS INSIDE IT. The top-level words
 // are settled; what may stand inside `changes`, `maintenance` and `when_given`
@@ -40,9 +48,9 @@ import (
 // list, and carried as canonical JSON in the author's words; the session
 // compiles it with the rules when it launches and when a row gives it.
 
-// StatusSpec is one authored status, kept in the author's words: `name`,
-// `changes`, `maintenance`, `again` and the optional `when_given`. Only those
-// keys and their presence are judged here.
+// StatusSpec is one authored status, kept in the author's words: `name`, and
+// `changes`, `when_given`, or both, with `maintenance` and `again` when it
+// writes `changes`. Only those keys and their presence are judged here.
 type StatusSpec map[string]any
 
 // The words a status is written with, in the order a refusal lists them.
@@ -94,23 +102,41 @@ func statusesDeclared(statuses map[string]StatusSpec, add errSink) map[string]bo
 		if name, ok := st[statusName].(string); !ok || strings.TrimSpace(name) == "" {
 			add(at+"."+statusName, "a status needs a name: the words a player sees")
 		}
-		for _, list := range []string{statusChanges, statusMaintenance} {
-			items, ok := st[list].([]any)
-			if !ok || len(items) == 0 {
-				what := "what the status changes"
-				if list == statusMaintenance {
-					what = "what ends the status"
+		_, changesWritten := st[statusChanges]
+		_, whenGivenWritten := st[statusWhenGiven]
+		_, maintenanceWritten := st[statusMaintenance]
+		_, againWritten := st[statusAgain]
+		switch {
+		case changesWritten:
+			for _, list := range []string{statusChanges, statusMaintenance} {
+				items, ok := st[list].([]any)
+				if !ok || len(items) == 0 {
+					what := "what the status changes"
+					if list == statusMaintenance {
+						what = "what ends the status"
+					}
+					add(at+"."+list, fmt.Sprintf("a status needs %s as a non-empty list: %s", list, what))
 				}
-				add(at+"."+list, fmt.Sprintf("a status needs %s as a non-empty list: %s", list, what))
+			}
+			if !againWritten {
+				add(at+"."+statusAgain, "a status says what a second giving does: write again")
+			}
+		case !whenGivenWritten:
+			add(at+"."+statusChanges, "a status needs changes, when_given, or both: what it changes while held, or what it does when given")
+		default:
+			// It holds nothing: nothing ends it, and every giving does its
+			// when_given.
+			if maintenanceWritten {
+				add(at+"."+statusMaintenance, "a status with no changes holds nothing, so nothing ends it: remove maintenance")
+			}
+			if againWritten {
+				add(at+"."+statusAgain, "a status with no changes holds nothing, so every giving does its when_given: remove again")
 			}
 		}
-		if raw, written := st[statusWhenGiven]; written {
-			if items, ok := raw.([]any); !ok || len(items) == 0 {
+		if whenGivenWritten {
+			if items, ok := st[statusWhenGiven].([]any); !ok || len(items) == 0 {
 				add(at+"."+statusWhenGiven, "when_given, when written, is a non-empty list: what the status does once, when it is first given")
 			}
-		}
-		if _, ok := st[statusAgain]; !ok {
-			add(at+"."+statusAgain, "a status says what a second giving does: write again")
 		}
 		if where, value, bad := unwritable(map[string]any(st), ""); bad {
 			add(at, unwritableMessage(where, value))

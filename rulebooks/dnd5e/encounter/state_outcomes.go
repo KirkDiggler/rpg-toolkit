@@ -79,7 +79,10 @@ func validateStateConsequence(what, state string, c Consequence, entering []mach
 	case kinds > 1:
 		return fmt.Errorf("%s is of two kinds: one consequence is one kind", what)
 	case c.ApplyStatus != nil:
-		return fmt.Errorf("%s gives a status: a line's row gives a status; a machine's state gives nobody one yet", what)
+		if err := validateStatusGrantAt(what, *c.ApplyStatus, WhoInStateApplyStatusTo); err != nil {
+			return err
+		}
+		return namesSomeone(what, "gives a status to", c.ApplyStatus.To, state, entering)
 	case c.Tells != "":
 		return fmt.Errorf("%s tells a record: a line's row tells whoever caught its answer; a state has no answer", what)
 	case c.Relocate != nil:
@@ -89,7 +92,7 @@ func validateStateConsequence(what, state string, c Consequence, entering []mach
 	case c.Jail != nil:
 		return fmt.Errorf("%s jails: a jail follows a conversation entering a state, never a machine's", what)
 	case c.Recognize == nil:
-		return fmt.Errorf("%s is of no kind: the one kind is recognize", what)
+		return fmt.Errorf("%s is of no kind: the kinds are recognize and apply_status", what)
 	}
 	r := c.Recognize
 	switch {
@@ -104,10 +107,17 @@ func validateStateConsequence(what, state string, c Consequence, entering []mach
 	case r.HeardBy != "":
 		return fmt.Errorf("%s heard_by %q: a state's note has no line, so nobody else hears it", what, r.HeardBy)
 	}
+	return namesSomeone(what, "notes about", string(r.About), state, entering)
+}
+
+// namesSomeone refuses a state's consequence about the one the beat names
+// where a beat entering the state names nobody: what is the consequence in
+// words ("notes about", "gives a status to"), word the one it is written.
+func namesSomeone(what, does, word, state string, entering []machine.Beat) error {
 	for _, on := range entering {
 		if b, ok := BeatWordOf(string(on)); !ok || !b.Names {
-			return fmt.Errorf("%s notes about `%s`, and the recipe enters %q on `%s`, which names nobody: "+
-				"it is read on %s", what, r.About, state, on, joinWords(familyNaming.beats(), "and"))
+			return fmt.Errorf("%s %s `%s`, and the recipe enters %q on `%s`, which names nobody: "+
+				"it is read on %s", what, does, word, state, on, joinWords(familyNaming.beats(), "and"))
 		}
 	}
 	return nil
@@ -131,15 +141,25 @@ func (e *Encounter) useStateOutcomes(m *memberRecord, outcomes map[string][]Cons
 // The note is told to the creature alone, and its testimony names the state
 // entered, with no interaction and no option.
 func (e *Encounter) enteredState(m *memberRecord, to string, named MemberID, now uint64) error {
+	var batch []DueStatus
 	for _, c := range m.Outcomes[to] {
+		line := recognitionLine{state: to, spokenTo: m.ID, named: named, at: now, holdersOnly: true}
+		if c.ApplyStatus != nil {
+			// WHO IS WORKED OUT NOW, AND HELD DUE (rpg-project#989): the
+			// encounter applies nothing, and nothing here calls out of it.
+			if err := e.dueStatusFrom(m, to, *c.ApplyStatus, line, &batch); err != nil {
+				return fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
+			}
+			continue
+		}
 		if c.Recognize == nil {
 			continue
 		}
-		line := recognitionLine{state: to, spokenTo: m.ID, named: named, at: now, holdersOnly: true}
 		if err := e.grantRecognitionAt(*c.Recognize, line, WhoInStateGiveTo, WhoInStateGiveAbout); err != nil {
 			return fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
 		}
 	}
+	e.dueStatuses = append(e.dueStatuses, batch...)
 	return nil
 }
 

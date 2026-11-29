@@ -42,6 +42,8 @@ const (
 	BeatCombatEnd machine.Beat = "combat_end"
 	// BeatCombatStart observes a fight the recipient is in starting.
 	BeatCombatStart machine.Beat = "combat_start"
+	// BeatRelocated observes the recipient being set down somewhere else.
+	BeatRelocated machine.Beat = "relocated"
 	// BeatRunEnd observes a recipient's run ending.
 	BeatRunEnd machine.Beat = "run_end"
 	// BeatStatusLapsed observes the rounds a holder's status was given for running out.
@@ -192,6 +194,7 @@ func machineVocabulary() machine.Vocabulary {
 		BeatRest:         typedBeat(dndevents.RestTopic, func(e dndevents.RestEvent) (string, bool) { return e.CharacterID, e.CharacterID != "" }, nil),
 		BeatCombatEnd:    typedBeat(dndevents.CombatEndTopic, func(e dndevents.CombatEndEvent) (string, bool) { return e.SubjectID, e.SubjectID != "" }, nil),
 		BeatCombatStart:  typedBeat(dndevents.CombatStartTopic, func(e dndevents.CombatStartEvent) (string, bool) { return e.SubjectID, e.SubjectID != "" }, nil),
+		BeatRelocated:    typedBeat(dndevents.RelocatedTopic, func(e dndevents.RelocatedEvent) (string, bool) { return e.SubjectID, e.SubjectID != "" }, nil),
 		BeatRunEnd:       typedBeat(dndevents.RunEndTopic, func(e dndevents.RunEndEvent) (string, bool) { return e.SubjectID, e.SubjectID != "" }, nil),
 		BeatStatusLapsed: typedBeat(dndevents.StatusLapsedTopic, func(e dndevents.StatusLapsedEvent) (string, bool) { return e.SubjectID, e.SubjectID != "" }, nil),
 		BeatDroppedToZero: typedBeat(dndevents.DamageTakenTopic, func(e *dndevents.DamageTakenEvent) (string, bool) {

@@ -218,6 +218,10 @@ func documents(words []status.Word) map[string]string {
 			out[string(w.Place)+" "+w.Word+"=+2"] = base(`{"`+w.Word+`":2}`, rule, again)
 			out[string(w.Place)+" "+w.Word+"=-1"] = base(`{"`+w.Word+`":-1,"when":{"attack":"melee","ability":"strength"}}`, rule, again)
 		}
+		if w.Place == status.PlaceWhenGiven && w.Shape != status.ShapePositiveWholeNumber {
+			entries, _ := whenGivenExample(w)
+			out[string(w.Place)+" "+w.Word] = base(change, rule, again+`,"when_given":[`+entries+`]`)
+		}
 		if w.Shape == status.ShapePositiveWholeNumber {
 			for _, n := range []string{"1", "2"} {
 				name := string(w.Place) + " " + w.Word + "=" + n
@@ -271,6 +275,14 @@ func (s *statusSuite) TestWordsAndCompileAgree() {
 	walk = func(in status.Place, raw json.RawMessage) {
 		var fields map[string]json.RawMessage
 		if json.Unmarshal(raw, &fields) != nil {
+			// An entry written alone is a string: the word of the place the
+			// list holds.
+			var word string
+			if json.Unmarshal(raw, &word) == nil {
+				w, ok := writtenIn[string(in)+":"+word]
+				s.Require().True(ok, "Compile accepted %s written in %s, which Words does not list", word, in)
+				used[string(w.Place)+":"+word] = true
+			}
 			return
 		}
 		for key, value := range fields {
@@ -310,7 +322,7 @@ func (s *statusSuite) TestWordsTellAFormWhatEachTakes() {
 		"changes": status.PlaceChange, "maintenance": status.PlaceMaintenance,
 		"when_given": status.PlaceWhenGiven, "when": status.PlaceWhen,
 	}
-	var required, narrows []string
+	var required, requiredWith, narrows []string
 	for _, w := range words {
 		s.NotEmpty(w.WrittenIn, w.Word)
 		if w.Word == "again" {
@@ -326,6 +338,10 @@ func (s *statusSuite) TestWordsTellAFormWhatEachTakes() {
 		if w.Required {
 			required = append(required, w.Word)
 		}
+		if w.RequiredWith != "" {
+			s.Equal("changes", w.RequiredWith, w.Word)
+			requiredWith = append(requiredWith, w.Word)
+		}
 		if w.Narrows {
 			narrows = append(narrows, w.Word)
 		}
@@ -340,7 +356,8 @@ func (s *statusSuite) TestWordsTellAFormWhatEachTakes() {
 			s.whenWords(words, w)
 		}
 	}
-	s.ElementsMatch([]string{"name", "changes", "maintenance", "again"}, required)
+	s.ElementsMatch([]string{"name"}, required)
+	s.ElementsMatch([]string{"maintenance", "again"}, requiredWith)
 	s.Equal([]string{"when"}, narrows)
 }
 
@@ -423,7 +440,7 @@ func (s *statusSuite) TestRefusalsNameThePathAndTheWords() {
 		"unknown top-level word":     {strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","lasts":"forever"`, 1), "the status: unknown word lasts; one of: name, changes, maintenance, when_given, again", "lasts"},
 		"no changes":                 {strings.Replace(cook, `[{"advantage":"checks","when":{"ability":"charisma"}}]`, `[]`, 1), "changes: needs at least one change", "changes"},
 		"unknown change list":        {strings.Replace(cook, `"advantage":"checks"`, `"inspiration":"checks"`, 1), "a change is one of: advantage, resistance, damage, max_hit_points, initiative", "changes[0].inspiration"},
-		"unknown when_given word":    {strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":[{"feed":2}]`, 1), "when_given[0].feed: not something done when given; one of: heal", "when_given[0].feed"},
+		"unknown when_given word":    {strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":[{"feed":2}]`, 1), "when_given[0].feed: not something done when given; one of: heal, fade_out, words, rounds, relocate, fade_in", "when_given[0].feed"},
 		"when_given not a list":      {strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":{"heal":2}`, 1), "when_given: must be a list", "when_given"},
 		"two acts in one entry":      {strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":[{"heal":2,"feed":1}]`, 1), "when_given[0]: one act per entry", "when_given[0]"},
 		"when_given without changes": {strings.Replace(strings.Replace(cook, `[{"advantage":"checks","when":{"ability":"charisma"}}]`, `[]`, 1), `"again":"ignored"`, `"again":"ignored","when_given":[{"heal":2}]`, 1), "changes: needs at least one change", "changes"},
@@ -508,13 +525,37 @@ func (s *statusSuite) TestEachWhenGivenWordIsItsOwnKind() {
 			continue
 		}
 		found++
-		doc := strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":[{"`+w.Word+`":3}]`, 1)
+		entries, want := whenGivenExample(w)
+		doc := strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":[`+entries+`]`, 1)
 		out, err := status.Compile(&status.CompileInput{ID: "well-fed", Status: json.RawMessage(doc)})
 		s.Require().NoError(err, w.Word)
-		s.Equal([]status.WhenGivenAct{{Kind: status.WhenGivenKind(w.Word), Amount: 3}}, out.WhenGiven)
+		s.Equal(want, out.WhenGiven)
+		s.True(slices.ContainsFunc(out.WhenGiven, func(a status.WhenGivenAct) bool { return string(a.Kind) == w.Word }), "%s comes back as its own kind", w.Word)
 	}
 	s.Positive(found, "the table has a when_given word")
 	s.Equal(status.WhenGivenKind("heal"), status.WhenGivenHeal)
+}
+
+// textExamples is the text each text word is shown with.
+var textExamples = map[string]string{"words": guardsWords, "relocate": "region-cells"}
+
+const guardsWords = "The guards march you to the cells."
+
+// whenGivenExample is the when_given entries that exercise one word, written by
+// its shape, and the acts they compile to. A number is written as a number; text
+// is written inside a fade, which a words entry needs and a relocate allows; a
+// word written alone is written as the fade pair.
+func whenGivenExample(w status.Word) (string, []status.WhenGivenAct) {
+	out, in := status.WhenGivenAct{Kind: status.WhenGivenFadeOut}, status.WhenGivenAct{Kind: status.WhenGivenFadeIn}
+	switch w.Shape {
+	case status.ShapeText:
+		text := textExamples[w.Word]
+		return `"fade_out",{"` + w.Word + `":"` + text + `"},"fade_in"`,
+			[]status.WhenGivenAct{out, {Kind: status.WhenGivenKind(w.Word), Text: text}, in}
+	case status.ShapeAlone:
+		return `"fade_out","fade_in"`, []status.WhenGivenAct{out, in}
+	}
+	return `{"` + w.Word + `":3}`, []status.WhenGivenAct{{Kind: status.WhenGivenKind(w.Word), Amount: 3}}
 }
 
 // withChange is the cook's status with its one change replaced.
@@ -528,4 +569,267 @@ func (s *statusSuite) refused(doc, says string) {
 	s.Require().ErrorIs(err, status.ErrBadStatus, doc)
 	s.Nil(out)
 	s.Contains(err.Error(), says)
+}
+
+// given is the cook's status with a when_given of the entries written.
+func (s *statusSuite) given(entries string) string {
+	return strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":[`+entries+`]`, 1)
+}
+
+const guardsList = `"fade_out",{"words":"The guards march you to the cells."},{"rounds":5},{"relocate":"region-cells"},"fade_in"`
+
+// THE WHOLE LIST COMES BACK IN THE ORDER WRITTEN: five acts, each with what it
+// carries, and a library that is the same bytes as the status without them.
+// Catches acts sorted by word, a text dropped, and a when_given that leaks into
+// the library.
+func (s *statusSuite) TestWhenGivenComesBackInTheOrderWritten() {
+	with, err := status.Compile(&status.CompileInput{ID: "well-fed", Status: json.RawMessage(s.given(guardsList))})
+	s.Require().NoError(err)
+	s.Equal([]status.WhenGivenAct{
+		{Kind: status.WhenGivenFadeOut},
+		{Kind: status.WhenGivenWords, Text: "The guards march you to the cells."},
+		{Kind: status.WhenGivenRounds, Amount: 5},
+		{Kind: status.WhenGivenRelocate, Text: "region-cells"},
+		{Kind: status.WhenGivenFadeIn},
+	}, with.WhenGiven)
+	without, err := status.Compile(&status.CompileInput{ID: "well-fed", Status: json.RawMessage(cook)})
+	s.Require().NoError(err)
+	s.Equal(string(without.Library), string(with.Library), "when_given acts are not effect parts")
+}
+
+// EACH WORD STANDS WHERE IT IS ALLOWED: rounds, relocate and heal need no
+// fade, a fade pair needs nothing between, and two fades one after the other
+// are two fades.
+func (s *statusSuite) TestWhenGivenWordsStandWhereTheyAreAllowed() {
+	for name, entries := range map[string]string{
+		"rounds alone":            `{"rounds":3}`,
+		"relocate alone":          `{"relocate":"region-cells"}`,
+		"heal alone":              `{"heal":2}`,
+		"a fade pair":             `"fade_out","fade_in"`,
+		"all three inside a fade": `"fade_out",{"heal":2},{"rounds":1},{"relocate":"x"},"fade_in"`,
+		"two fades in turn":       `"fade_out","fade_in","fade_out","fade_in"`,
+		"words in each of two":    `"fade_out",{"words":"a"},"fade_in",{"rounds":1},"fade_out",{"words":"b"},"fade_in"`,
+	} {
+		s.Run(name, func() {
+			_, err := status.Compile(&status.CompileInput{ID: "well-fed", Status: json.RawMessage(s.given(entries))})
+			s.NoError(err)
+		})
+	}
+}
+
+// THE FADES KEEP THEIR ORDER: each refusal names the entry that breaks it.
+func (s *statusSuite) TestTheFadesKeepTheirOrder() {
+	for name, tc := range map[string]struct{ entries, says, path string }{
+		"fade_in with nothing out": {`"fade_in"`, "when_given[0]: fade_in has no fade_out before it", "when_given[0]"},
+		"fade_in after a fade_in":  {`"fade_out","fade_in","fade_in"`, "when_given[2]: fade_in has no fade_out before it", "when_given[2]"},
+		"fade_out twice":           {`"fade_out","fade_out","fade_in"`, "when_given[1]: fade_out is already in force from when_given[0]; write fade_in first", "when_given[1]"},
+		"fade_out never ends":      {`"fade_out",{"rounds":2}`, "when_given[0]: fade_out is never followed by fade_in, and the screen would stay black", "when_given[0]"},
+		"words with no fade":       {`{"words":"x"}`, "when_given[0]: words are shown on a faded screen: write fade_out before it and fade_in after", "when_given[0]"},
+		"words after the fade":     {`"fade_out","fade_in",{"words":"x"}`, "when_given[2]: words are shown on a faded screen: write fade_out before it and fade_in after", "when_given[2]"},
+	} {
+		s.Run(name, func() {
+			doc := s.given(tc.entries)
+			s.refused(doc, tc.says)
+			_, err := status.Compile(&status.CompileInput{ID: "well-fed", Status: json.RawMessage(doc)})
+			var refusal *status.Refusal
+			s.Require().ErrorAs(err, &refusal)
+			s.Equal(tc.path, refusal.Path)
+		})
+	}
+}
+
+// AN ENTRY IS READ STRICTLY: a word that takes a value is written with one, a
+// word that takes none is written alone, text is non-empty text, and a number
+// is bounded as heal's is.
+func (s *statusSuite) TestAWhenGivenEntryIsReadStrictly() {
+	const words = "heal, fade_out, words, rounds, relocate, fade_in"
+	for name, tc := range map[string]struct{ entries, says, path string }{
+		"a string that is no word":     {`"x"`, `when_given[0]: "x" is not something done when given; one of: ` + words, "when_given[0]"},
+		"a valued word written alone":  {`"heal"`, "when_given[0]: heal takes a value: write heal: <value>", "when_given[0]"},
+		"rounds written alone":         {`"rounds"`, "when_given[0]: rounds takes a value: write rounds: <value>", "when_given[0]"},
+		"an alone word given a value":  {`{"fade_out":true}`, "when_given[0].fade_out: is written alone, with no value: - fade_out", "when_given[0].fade_out"},
+		"fade_in given a value":        {`"fade_out",{"fade_in":1}`, "when_given[1].fade_in: is written alone, with no value: - fade_in", "when_given[1].fade_in"},
+		"empty words":                  {`"fade_out",{"words":""},"fade_in"`, "when_given[1].words: must be non-empty text", "when_given[1].words"},
+		"blank relocate":               {`{"relocate":"  "}`, "when_given[0].relocate: must be non-empty text", "when_given[0].relocate"},
+		"words that are a number":      {`"fade_out",{"words":3},"fade_in"`, "when_given[1].words: must be non-empty text", "when_given[1].words"},
+		"relocate that is null":        {`{"relocate":null}`, "when_given[0].relocate: must be non-empty text", "when_given[0].relocate"},
+		"rounds of zero":               {`{"rounds":0}`, "when_given[0].rounds: must be a whole number of one or more, at most 1000", "when_given[0].rounds"},
+		"rounds past the bound":        {`{"rounds":1001}`, "when_given[0].rounds: must be a whole number of one or more, at most 1000", "when_given[0].rounds"},
+		"rounds below zero":            {`{"rounds":-1}`, "when_given[0].rounds: must be a whole number of one or more, at most 1000", "when_given[0].rounds"},
+		"rounds that is text":          {`{"rounds":"five"}`, "when_given[0].rounds: must be a whole number of one or more, at most 1000", "when_given[0].rounds"},
+		"two words in one entry":       {`{"rounds":1,"heal":1}`, "when_given[0]: one act per entry", "when_given[0]"},
+		"an entry that is a number":    {`3`, "when_given[0]: must be an object of", "when_given[0]"},
+		"an unknown word in an object": {`{"feed":2}`, "when_given[0].feed: not something done when given; one of: " + words, "when_given[0].feed"},
+	} {
+		s.Run(name, func() {
+			doc := s.given(tc.entries)
+			s.refused(doc, tc.says)
+			_, err := status.Compile(&status.CompileInput{ID: "well-fed", Status: json.RawMessage(doc)})
+			var refusal *status.Refusal
+			s.Require().ErrorAs(err, &refusal)
+			s.Equal(tc.path, refusal.Path)
+		})
+	}
+}
+
+// THE TABLE TELLS A FORM THE FIVE WORDS: where, in what order, with what shape,
+// and bounds only where a number is taken. Catches a word at the wrong place or
+// shape, a shape Words cannot return, and bounds on a word that takes none.
+func (s *statusSuite) TestTheTableTellsAFormTheNewWhenGivenWords() {
+	var given []status.Word
+	for _, w := range status.Words(&status.WordsInput{}).Words {
+		if w.Place == status.PlaceWhenGiven {
+			given = append(given, w)
+		}
+	}
+	shapes := map[string]status.Shape{
+		"heal": status.ShapePositiveWholeNumber, "fade_out": status.ShapeAlone, "words": status.ShapeText,
+		"rounds": status.ShapePositiveWholeNumber, "relocate": status.ShapeText, "fade_in": status.ShapeAlone,
+	}
+	var order []string
+	for _, w := range given {
+		order = append(order, w.Word)
+		s.Equal(shapes[w.Word], w.Shape, w.Word)
+		s.Equal(status.PlaceWhenGiven, w.WrittenIn, w.Word)
+		if w.Shape == status.ShapePositiveWholeNumber {
+			s.Require().NotNil(w.Bounds, w.Word)
+			s.Equal(status.Bounds{Min: 1, Max: 1000}, *w.Bounds, w.Word)
+		} else {
+			s.Nil(w.Bounds, w.Word)
+		}
+	}
+	s.Equal([]string{"heal", "fade_out", "words", "rounds", "relocate", "fade_in"}, order)
+	s.Equal(status.Shape("alone"), status.ShapeAlone)
+}
+
+const (
+	// march is a status that does only what it does when given.
+	march = `{"name":"Marched to the cells","when_given":[` + guardsList + `]}`
+	// castleFeastedLibrary is the castle's Feasted library, byte for byte, as
+	// it is compiled before a status could hold nothing.
+	castleFeastedLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"feasted":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"}],"name":"Feasted"}},"parts":{"change-0":{"amount":{"fixed":2},"kind":"hit_point_maximum"},"ends-0":{"kind":"end_on","params":{"beat":"run_end","reason":"run_ended"}}}}`
+)
+
+// A STATUS MAY BE ONLY WHAT IT DOES WHEN GIVEN: the march compiles to its five
+// acts in order and no library, and says it holds nothing. Catches a
+// compiler that still wants changes, a library built from nothing, and a
+// HoldsNothing that stays false.
+func (s *statusSuite) TestAStatusWithNoChangesHoldsNothing() {
+	out, err := status.Compile(&status.CompileInput{ID: "marched-to-the-cells", Status: json.RawMessage(march)})
+	s.Require().NoError(err)
+	s.True(out.HoldsNothing)
+	s.Empty(out.Library)
+	s.Empty(out.DefinitionID)
+	s.Equal("Marched to the cells", out.Name)
+	s.Equal([]status.WhenGivenAct{
+		{Kind: status.WhenGivenFadeOut},
+		{Kind: status.WhenGivenWords, Text: "The guards march you to the cells."},
+		{Kind: status.WhenGivenRounds, Amount: 5},
+		{Kind: status.WhenGivenRelocate, Text: "region-cells"},
+		{Kind: status.WhenGivenFadeIn},
+	}, out.WhenGiven)
+}
+
+// A STATUS WITH CHANGES IS AS IT WAS: the castle's Feasted holds something, and
+// its library, definition id and acts are what they were. Catches a change to
+// what a status with changes compiles to.
+func (s *statusSuite) TestAStatusWithChangesIsAsItWas() {
+	out, err := status.Compile(&status.CompileInput{ID: "feasted", Status: json.RawMessage(castleFeasted)})
+	s.Require().NoError(err)
+	s.False(out.HoldsNothing)
+	s.Equal("feasted", out.DefinitionID)
+	s.Equal([]status.WhenGivenAct{{Kind: status.WhenGivenHeal, Amount: 2}}, out.WhenGiven)
+	s.Equal(castleFeastedLibrary, string(out.Library))
+}
+
+// THE REFUSALS OF A STATUS WITH NO CHANGES, each at the word it is about, in
+// order; and changes: [] beside a when_given is still a status with changes.
+func (s *statusSuite) TestAStatusWithNoChangesIsRefusedWhereItWritesWhatItCannotHold() {
+	for name, tc := range map[string]struct{ doc, says, path string }{
+		"nothing at all":       {`{"name":"Nothing"}`, "the status has no changes and no when_given: write one or both", "changes"},
+		"no when_given beside": {`{"name":"Nothing","maintenance":[{"ends_on":"run"}],"again":"ignored"}`, "the status has no changes and no when_given: write one or both", "changes"},
+		"maintenance written":  {`{"name":"M","when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}]}`, "maintenance: a status with no changes holds nothing, so nothing ends it: remove maintenance", "maintenance"},
+		"again written":        {`{"name":"M","when_given":[{"rounds":1}],"again":"ignored"}`, "again: a status with no changes holds nothing, so every giving does its when_given: remove again", "again"},
+		"both written":         {`{"name":"M","when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`, "maintenance: a status with no changes holds nothing", "maintenance"},
+		"no name":              {`{"when_given":[{"rounds":1}]}`, "the status has no name", "name"},
+		"when_given empty":     {`{"name":"M","when_given":[]}`, "when_given: a status with no changes does something when given: write at least one act", "when_given"},
+		"changes empty":        {`{"name":"M","changes":[],"when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`, "changes: needs at least one change", "changes"},
+	} {
+		s.Run(name, func() {
+			s.refused(tc.doc, tc.says)
+			_, err := status.Compile(&status.CompileInput{ID: "m", Status: json.RawMessage(tc.doc)})
+			var refusal *status.Refusal
+			s.Require().ErrorAs(err, &refusal)
+			s.Equal(tc.path, refusal.Path)
+		})
+	}
+	s.Run("given with an until", func() {
+		_, err := status.Compile(&status.CompileInput{ID: "m", Status: json.RawMessage(march), Until: &status.Until{Rounds: 3}})
+		s.Require().ErrorIs(err, status.ErrBadStatus)
+		s.Contains(err.Error(), "until: a status with no changes holds nothing, so it has no time to last")
+		var refusal *status.Refusal
+		s.Require().ErrorAs(err, &refusal)
+		s.Equal("", refusal.Path)
+	})
+}
+
+// A FADE IS STILL CHECKED in a status that holds nothing.
+func (s *statusSuite) TestAStatusThatHoldsNothingKeepsTheFadesInOrder() {
+	doc := `{"name":"M","when_given":["fade_out",{"rounds":2}]}`
+	s.refused(doc, "when_given[0]: fade_out is never followed by fade_in, and the screen would stay black")
+	_, err := status.Compile(&status.CompileInput{ID: "m", Status: json.RawMessage(doc)})
+	var refusal *status.Refusal
+	s.Require().ErrorAs(err, &refusal)
+	s.Equal("when_given[0]", refusal.Path)
+}
+
+// THE TABLE TELLS THE TRUTH about what is required: only name is required of
+// every status; maintenance and again go with changes. Each claim is checked
+// against Compile, so the field cannot say what the compiler does not.
+func (s *statusSuite) TestTheTableSaysWhichWordsGoWithChanges() {
+	var required, with []string
+	for _, w := range status.Words(&status.WordsInput{}).Words {
+		if w.Required {
+			required = append(required, w.Word)
+		}
+		if w.RequiredWith != "" {
+			with = append(with, w.Word)
+			s.Equal("changes", w.RequiredWith, w.Word)
+		}
+	}
+	s.ElementsMatch([]string{"name"}, required)
+	s.ElementsMatch([]string{"maintenance", "again"}, with)
+
+	for _, word := range with {
+		missing := cook
+		written := march
+		switch word {
+		case "maintenance":
+			missing = strings.Replace(cook, `"maintenance":[{"ends_on":"run"}],`, ``, 1)
+			written = strings.Replace(march, `"when_given"`, `"maintenance":[{"ends_on":"run"}],"when_given"`, 1)
+		case "again":
+			missing = strings.Replace(cook, `,
+ "again":"ignored"`, ``, 1)
+			written = strings.Replace(march, `"when_given"`, `"again":"ignored","when_given"`, 1)
+		}
+		s.NotEqual(cook, missing, word)
+		s.refused(missing, "the status has no "+word)
+		s.refused(written, word+": a status with no changes holds nothing")
+	}
+}
+
+// THE TABLE LISTS THE RELOCATED ENDING with its label, so the studio offers it.
+func (s *statusSuite) TestTheTableListsEndsOnRelocated() {
+	for _, w := range status.Words(&status.WordsInput{}).Words {
+		if w.Word != "ends_on" {
+			continue
+		}
+		for _, v := range w.Values {
+			if v.Word == "relocated" {
+				s.Equal("ends when the holder is relocated", v.Label)
+				return
+			}
+		}
+	}
+	s.Fail("the ends_on word does not list relocated")
 }

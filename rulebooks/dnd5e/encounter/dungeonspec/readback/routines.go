@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 )
 
 // routines says every behaviour definition, as compiled for the first
@@ -238,7 +239,24 @@ func (b *builder) stateOutcomes(def, state string, recipe machine.Recipe, who st
 			}
 		}
 	}
+	// whomWords says the one a beat names, or the group of them a word names:
+	// the word's own label, then who the one is.
+	whomWords := func(word string) string {
+		whom := strings.Join(subjects, " or ")
+		if word != encounter.WhoTheOneNamed {
+			label := word
+			if w, ok := encounter.WhoWordAt(encounter.WhoInStateGiveAbout, word); ok {
+				label = w.Label
+			}
+			whom = fmt.Sprintf("%s (the one the beat names is %s)", label, whom)
+		}
+		return whom
+	}
 	for i, c := range b.spec.BehaviorDefinitions[def].Outcomes[state] {
+		if a := c.ApplyStatus; a != nil && c.Give == nil {
+			out = append(out, b.stateStatusStatement(def, state, i, *a, whomWords(a.To), about))
+			continue
+		}
 		if c.Give == nil {
 			continue
 		}
@@ -246,18 +264,37 @@ func (b *builder) stateOutcomes(def, state string, recipe machine.Recipe, who st
 		conns := noteGiveEdges(noteGive{topic: topic, as: c.Give.As, about: c.Give.About,
 			takers: []noteTaker{{word: c.Give.To, creatures: runners}},
 			cause:  Connection{Kind: ConnState, ID: state, Role: "enters"}})
-		whom := strings.Join(subjects, " or ")
-		if c.Give.About != encounter.WhoTheOneNamed {
-			// A group the one named belongs to: say the word's own label, then who the one is.
-			label := c.Give.About
-			if w, ok := encounter.WhoWordAt(encounter.WhoInStateGiveAbout, c.Give.About); ok {
-				label = w.Label
-			}
-			whom = fmt.Sprintf("%s (the one the beat names is %s)", label, whom)
-		}
+		whom := whomWords(c.Give.About)
 		sentence := fmt.Sprintf("Entering %s, it notes %s about %s.", quote(state), topicWords(topic, c.Give.As), whom)
 		out = append(out, b.fstmt(KindRoutineOutcome, about, fmt.Sprintf("behaviorDefinitions.%s.outcomes.%s[%d]", def, state, i), sentence,
 			foldInfo{state: state, text: sentence, site: "the routine " + quote(def)}, conns...))
 	}
 	return out
+}
+
+// stateStatusStatement says a state's `apply_status` (rpg-project#989): who
+// receives the status when the state is entered, in the words the note's
+// sentence uses for whom, and the status by name, with its ending when it is
+// written, as a row's status sentence says them ([builder.statusGrantStatement]).
+// It is connected to the status, to the who-word that receives it and to the
+// state it is entered at.
+func (b *builder) stateStatusStatement(def, state string, i int, a dungeonspec.ApplyStatusSpec, whom string, about Subject) Statement {
+	name := b.statusName(a.Status)
+	var until, foldedFor string
+	if a.Until != nil {
+		unit, passed := "rounds", "have"
+		if a.Until.Rounds == 1 {
+			unit, passed = "round", "has"
+		}
+		until = fmt.Sprintf(" until %d %s of world time %s passed, or sooner if one of the status's own endings comes first",
+			a.Until.Rounds, unit, passed)
+		foldedFor = fmt.Sprintf(" for %d %s", a.Until.Rounds, unit)
+	}
+	sentence := fmt.Sprintf("Entering %s, %s is given the status %s (%s)%s. The rules apply it to them; a second giving does "+
+		"what the status's `again` says.", quote(state), whom, said(name), quote(a.Status), until)
+	return b.fstmt(KindRoutineOutcome, about, fmt.Sprintf("behaviorDefinitions.%s.outcomes.%s[%d]", def, state, i), sentence,
+		foldInfo{state: state, text: "gives " + whom + " the status " + said(name) + foldedFor, site: "the routine " + quote(def)},
+		Connection{Kind: ConnStatus, ID: a.Status, Role: RoleGives},
+		Connection{Kind: ConnWho, ID: a.To, Role: RoleReceives, At: a.Status},
+		Connection{Kind: ConnState, ID: state, Role: "enters"})
 }

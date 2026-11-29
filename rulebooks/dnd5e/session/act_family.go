@@ -81,7 +81,7 @@ func familyOf(beat string) (Family, bool) {
 		string(encounter.OutcomeDeathSave), encounter.BeatLooted,
 		encounter.BeatHeld, encounter.BeatDropped, encounter.BeatDoor, encounter.BeatEquipmentChanged,
 		encounter.BeatStayed, encounter.BeatSnuck, encounter.BeatRested, encounter.BeatBarred,
-		encounter.BeatRelocated, encounter.BeatInteracted:
+		encounter.BeatRelocated, encounter.BeatShown, encounter.BeatInteracted:
 		// A world NPC's `interacted` (no `view`) folds to nothing, as it
 		// always did ([interactPieces]).
 		return FamilyAct, true
@@ -193,6 +193,12 @@ func decodePieces(recipient, tag, beat string, payload []byte) ([]piece, error) 
 		return doorPiece(payload)
 	case encounter.BeatBarred:
 		return barredPiece(payload)
+	case encounter.BeatShown:
+		p, err := showPiece(payload)
+		if err != nil {
+			return nil, err
+		}
+		return one(p)
 	case encounter.BeatRelocated:
 		p, err := relocatePiece(payload)
 		if err != nil {
@@ -1463,6 +1469,45 @@ func relocatePiece(payload []byte) (piece, error) {
 		body: RelocateAct{
 			Mover: member(p.Member), From: p.From, To: p.To, Cause: p.Cause, Words: p.Words, End: end,
 		},
+	}, nil
+}
+
+// showPiece is one member's own screen shown something (shown,
+// rpg-project#989): whose screen, what it is shown, the words when it is
+// shown words, and the authored thing that shows it.
+//
+// FAIL CLOSED: an entry naming no member or no cause, a show this build does
+// not know, words missing for `words`, or words beside a fade is unreadable,
+// never a guessed half.
+func showPiece(payload []byte) (piece, error) {
+	var p struct {
+		Member string `json:"member"`
+		Show   string `json:"show"`
+		Words  string `json:"words"`
+		Cause  string `json:"cause"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return piece{}, err
+	}
+	if p.Member == "" || p.Cause == "" {
+		return piece{}, fmt.Errorf("shown: an entry names no member or no cause")
+	}
+	show := ShowKind(p.Show)
+	switch show {
+	case ShowWords:
+		if p.Words == "" {
+			return piece{}, fmt.Errorf("shown %q: show %q with no words", p.Member, p.Show)
+		}
+	case ShowFadeOut, ShowFadeIn:
+		if p.Words != "" {
+			return piece{}, fmt.Errorf("shown %q: show %q with words", p.Member, p.Show)
+		}
+	default:
+		return piece{}, fmt.Errorf("shown %q: show %q is not one this build knows", p.Member, p.Show)
+	}
+	return piece{
+		family: FamilyAct,
+		body:   ShowAct{Member: member(p.Member), Show: show, Words: p.Words, Cause: p.Cause},
 	}, nil
 }
 

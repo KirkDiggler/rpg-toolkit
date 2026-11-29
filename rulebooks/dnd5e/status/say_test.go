@@ -5,6 +5,7 @@ package status_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
@@ -12,9 +13,10 @@ import (
 
 // The castle's three statuses, as the-mad-king.yaml writes them.
 const (
-	castleFeasted  = `{"name":"Feasted","changes":[{"max_hit_points":2}],"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
-	castleWarmedUp = `{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
-	castleHeld     = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"ignored"}`
+	castleFeasted       = `{"name":"Feasted","changes":[{"max_hit_points":2}],"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+	castleWarmedUp      = `{"name":"Warmed up","changes":[{"initiative":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
+	castleHeldRelocated = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"relocated"},{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"ignored"}`
+	castleHeld          = `{"name":"Held","changes":[{"cannot":["move"]}],"maintenance":[{"ends_on":"fight starts"},{"ends_on":"run"}],"again":"ignored"}`
 )
 
 func (s *statusSuite) say(id, doc string) (*status.SayOutput, error) {
@@ -50,6 +52,15 @@ func (s *statusSuite) TestSayTheCastlesStatuses() {
 				{Path: "maintenance[1]", Text: "ends when the run ends"},
 				{Path: "again", Text: "a second giving is ignored"},
 			}},
+		{"held-relocated", castleHeldRelocated, "Held",
+			"Held: cannot move by its own will. It ends when the holder is relocated, or ends when a fight the holder is in starts, or ends when the run ends. A second giving is ignored.",
+			[]status.SaidPart{
+				{Path: "changes[0]", Text: "cannot move by its own will"},
+				{Path: "maintenance[0]", Text: "ends when the holder is relocated"},
+				{Path: "maintenance[1]", Text: "ends when a fight the holder is in starts"},
+				{Path: "maintenance[2]", Text: "ends when the run ends"},
+				{Path: "again", Text: "a second giving is ignored"},
+			}},
 	} {
 		s.Run(tc.id, func() {
 			out, err := s.say(tc.id, tc.doc)
@@ -82,7 +93,7 @@ func (s *statusSuite) TestSayUsesOnlyTheTablesLabels() {
 		for _, v := range w.Values {
 			allowed[v.Label] = true
 		}
-		for _, n := range []string{"1", "2", "-1"} {
+		for _, n := range []string{"1", "2", "-1", textExamples["words"], textExamples["relocate"]} {
 			allowed[strings.ReplaceAll(w.Label, "{value}", n)] = true
 		}
 	}
@@ -128,4 +139,54 @@ func (s *statusSuite) TestSayRefusesWhatCompileRefuses() {
 			s.ErrorIs(err, status.ErrBadStatus)
 		})
 	}
+}
+
+// EACH NEW WHEN_GIVEN WORD IS SAID FROM ITS LABEL, with the author's words and
+// the place in it: five rows, in the order written. Catches a text dropped from
+// a sentence and a row said from the wrong label.
+func (s *statusSuite) TestSayTheFadeWords() {
+	doc := s.given(guardsList)
+	out, err := s.say("guards", doc)
+	s.Require().NoError(err)
+	want := []string{
+		"fades the holder's screen to black when given",
+		`shows the holder the words "The guards march you to the cells." when given`,
+		"lets 5 rounds of the world pass when given",
+		"sets the holder down in region-cells when given",
+		"fades the holder's screen back in when given",
+	}
+	var said []status.SaidPart
+	for _, p := range out.Parts {
+		if strings.HasPrefix(p.Path, "when_given[") {
+			said = append(said, p)
+		}
+	}
+	s.Require().Len(said, len(want))
+	for i, text := range want {
+		s.Equal(status.SaidPart{Path: fmt.Sprintf("when_given[%d]", i), Text: text}, said[i])
+	}
+	s.Contains(out.Sentence, "Fades the holder's screen to black when given; shows the holder the words")
+}
+
+// A STATUS THAT HOLDS NOTHING IS SAID BY ITS WHEN_GIVEN ROWS ONLY, and says it
+// holds nothing; a status with changes is said as it was, byte for byte.
+func (s *statusSuite) TestSayAStatusThatHoldsNothing() {
+	out, err := s.say("marched-to-the-cells", march)
+	s.Require().NoError(err)
+	s.Equal("Marched to the cells", out.Name)
+	s.Equal([]status.SaidPart{
+		{Path: "when_given[0]", Text: "fades the holder's screen to black when given"},
+		{Path: "when_given[1]", Text: `shows the holder the words "The guards march you to the cells." when given`},
+		{Path: "when_given[2]", Text: "lets 5 rounds of the world pass when given"},
+		{Path: "when_given[3]", Text: "sets the holder down in region-cells when given"},
+		{Path: "when_given[4]", Text: "fades the holder's screen back in when given"},
+	}, out.Parts)
+	s.Equal("Marched to the cells: Fades the holder's screen to black when given; "+
+		`shows the holder the words "The guards march you to the cells." when given; `+
+		"lets 5 rounds of the world pass when given; sets the holder down in region-cells when given; "+
+		"fades the holder's screen back in when given. It holds nothing, so this happens every time it is given.", out.Sentence)
+
+	feasted, err := s.say("feasted", castleFeasted)
+	s.Require().NoError(err)
+	s.Equal("Feasted: raises the holder's hit point maximum by 2. Heals the holder by 2 when given. It ends when the run ends. A second giving is ignored.", feasted.Sentence)
 }
