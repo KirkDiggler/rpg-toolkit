@@ -26,6 +26,22 @@ func (m *Manager) LoadWorldForTest(ctx context.Context, sessionID string) (*enco
 	return m.loadWorld(ctx, data)
 }
 
+// OpenWorldAsAVerbForTest opens a session's world the way a write verb does
+// ([Manager.openForWrite]) and returns its encounter, so the session's own
+// announcer answers what the test does to it. It exists because a relocation
+// announces, one boundary per member moved, and the world LoadWorldForTest
+// answers is a READ world whose every actor refuses by name: a test that
+// relocates directly takes its world from here. It takes no lock and saves
+// nothing, as a test that is the only thing touching its stores needs; the
+// caller saves what it changed.
+func (m *Manager) OpenWorldAsAVerbForTest(ctx context.Context, sessionID string) (*encounter.Encounter, error) {
+	scope, err := m.openForWrite(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	return scope.enc, nil
+}
+
 // FamilyOfBeatForTest exposes the act family table (act_family.go) to
 // TestEveryBeatHasAFamily: a beat's family, whether it has one, and whether
 // it is one of R9's record-only beats.

@@ -87,7 +87,7 @@ func alicesRelocation(sharing encounter.Sharing, clericAt spatial.Position) (rel
 		return relocationRead{}, err
 	}
 	standIn(c, "cleric", clericAt)
-	enc, err := c.mgr.LoadWorldForTest(ctx, "sess")
+	enc, err := c.mgr.OpenWorldAsAVerbForTest(ctx, "sess")
 	if err != nil {
 		return relocationRead{}, err
 	}
