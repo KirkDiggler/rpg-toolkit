@@ -46,7 +46,7 @@ var (
 )
 
 // StateStatusSuite plays the site through session.Manager.
-type StateStatusSuite struct {
+type stateStatusBase struct {
 	suite.Suite
 	characters *fakeCharacters
 	sessions   *fakeSessions
@@ -54,7 +54,18 @@ type StateStatusSuite struct {
 	compiled   dungeonspec.Compiled
 }
 
+// StateStatusSuite holds the tests; the helpers live on stateStatusBase so a
+// second top-level suite can share them without running these tests again.
+type StateStatusSuite struct{ stateStatusBase }
+
 func TestStateStatusSuite(t *testing.T) { suite.Run(t, new(StateStatusSuite)) }
+
+// StateStatusTogetherSuite holds the tests of slice 7h (a giving to several
+// carried out together), a top-level test of its own to keep each one inside
+// the CI budget's target.
+type StateStatusTogetherSuite struct{ stateStatusBase }
+
+func TestStateStatusTogether(t *testing.T) { suite.Run(t, new(StateStatusTogetherSuite)) }
 
 // edit is one change to the site's text: the first occurrence of old becomes new.
 type edit struct{ old, new string }
@@ -112,7 +123,7 @@ var theSentryComes = []edit{
 }
 
 // load reads the site and compiles it with the edits made.
-func (s *StateStatusSuite) load(edits ...edit) (dungeonspec.Compiled, error) {
+func (s *stateStatusBase) load(edits ...edit) (dungeonspec.Compiled, error) {
 	raw, err := os.ReadFile("testdata/a-guard-marches-you-walk.yaml")
 	s.Require().NoError(err, "the site file is there")
 	text := string(raw)
@@ -124,11 +135,11 @@ func (s *StateStatusSuite) load(edits ...edit) (dungeonspec.Compiled, error) {
 }
 
 // host launches the site, with the edits, for the party given.
-func (s *StateStatusSuite) host(party []string, edits ...edit) *session.Manager {
+func (s *stateStatusBase) host(party []string, edits ...edit) *session.Manager {
 	return s.hostWith(party, edits)
 }
 
-func (s *StateStatusSuite) hostWith(party []string, edits []edit) *session.Manager {
+func (s *stateStatusBase) hostWith(party []string, edits []edit) *session.Manager {
 	var err error
 	s.compiled, err = s.load(edits...)
 	s.Require().NoError(err, "the site compiles")
@@ -148,10 +159,10 @@ func (s *StateStatusSuite) hostWith(party []string, edits []edit) *session.Manag
 	return mgr
 }
 
-func (s *StateStatusSuite) world() *encounter.EncounterData { return s.encounters.byID["sess"] }
+func (s *stateStatusBase) world() *encounter.EncounterData { return s.encounters.byID["sess"] }
 
 // stand sets a member down on a cell in the stored world, as the jail's tests do.
-func (s *StateStatusSuite) stand(member encounter.MemberID, cell spatial.Position) {
+func (s *stateStatusBase) stand(member encounter.MemberID, cell spatial.Position) {
 	for i, m := range s.world().Members {
 		if m.ID == member {
 			s.world().Members[i].Cell = &encounter.PositionData{X: cell.X, Y: cell.Y}
@@ -164,20 +175,20 @@ func (s *StateStatusSuite) stand(member encounter.MemberID, cell spatial.Positio
 // comesInto stands a member on a cell he does not see and walks her one step
 // into one he does, the way a client would: the sighting lands, and his
 // machine hears it at the next round of the world.
-func (s *StateStatusSuite) comesInto(mgr *session.Manager, member encounter.MemberID, from, to spatial.Position) {
+func (s *stateStatusBase) comesInto(mgr *session.Manager, member encounter.MemberID, from, to spatial.Position) {
 	s.T().Helper()
 	s.stand(member, from)
 	out := s.walk(mgr, string(member), to)
 	s.Require().Equal(session.MovementCompleted, out.Status)
 }
 
-func (s *StateStatusSuite) where(mgr *session.Manager, member string) spatial.Position {
+func (s *stateStatusBase) where(mgr *session.Manager, member string) spatial.Position {
 	out, err := mgr.Where(context.Background(), &session.WhereInput{Session: "sess", Member: member})
 	s.Require().NoError(err)
 	return out.Position
 }
 
-func (s *StateStatusSuite) regionOf(mgr *session.Manager, member encounter.MemberID) encounter.RegionID {
+func (s *stateStatusBase) regionOf(mgr *session.Manager, member encounter.MemberID) encounter.RegionID {
 	enc, err := mgr.LoadWorldForTest(context.Background(), "sess")
 	s.Require().NoError(err)
 	region, ok := enc.RegionAt(memberOf(s.T(), enc, member).Position)
@@ -185,14 +196,14 @@ func (s *StateStatusSuite) regionOf(mgr *session.Manager, member encounter.Membe
 	return region
 }
 
-func (s *StateStatusSuite) walk(mgr *session.Manager, member string, path ...spatial.Position) *session.MoveOutput {
+func (s *stateStatusBase) walk(mgr *session.Manager, member string, path ...spatial.Position) *session.MoveOutput {
 	s.T().Helper()
 	out, err := mgr.Move(context.Background(), &session.MoveInput{Session: "sess", Member: member, Path: path})
 	s.Require().NoError(err)
 	return out
 }
 
-func (s *StateStatusSuite) wait(mgr *session.Manager, member string) {
+func (s *stateStatusBase) wait(mgr *session.Manager, member string) {
 	s.T().Helper()
 	_, err := mgr.Wait(context.Background(), &session.WaitInput{Session: "sess", Member: member})
 	s.Require().NoError(err)
@@ -201,7 +212,7 @@ func (s *StateStatusSuite) wait(mgr *session.Manager, member string) {
 // told is one member's acts as host reads them, reduced to what this slice
 // carries: what they were shown, each relocation they perceived, and what was
 // said aloud. The world's ticks are left out (the clock is read on its own).
-func (s *StateStatusSuite) told(mgr *session.Manager, who string) []string {
+func (s *stateStatusBase) told(mgr *session.Manager, who string) []string {
 	s.T().Helper()
 	read, err := mgr.Acts(context.Background(), &session.ActsInput{Session: "sess", Member: who})
 	s.Require().NoError(err)
@@ -248,7 +259,7 @@ func shown(all []string, who string) []string {
 	return out
 }
 
-func (s *StateStatusSuite) hitPoints(who string) int {
+func (s *stateStatusBase) hitPoints(who string) int {
 	stored, err := s.characters.GetCharacter(context.Background(), who)
 	s.Require().NoError(err)
 	return stored.HitPoints
@@ -298,7 +309,7 @@ func (s *StateStatusSuite) TestAWalkIntoHisSight() {
 // entered is how many times a creature's machine entered a state, read from
 // the saved record: the proof that its machine stepped, so a status that was
 // not given was refused and not simply never due.
-func (s *StateStatusSuite) entered(member, state string) int {
+func (s *stateStatusBase) entered(member, state string) int {
 	n := 0
 	for _, e := range s.world().Log.Entries {
 		var p struct {
@@ -313,7 +324,7 @@ func (s *StateStatusSuite) entered(member, state string) int {
 	return n
 }
 
-func (s *StateStatusSuite) sheet(who string) string {
+func (s *stateStatusBase) sheet(who string) string {
 	stored, err := s.characters.GetCharacter(context.Background(), who)
 	s.Require().NoError(err)
 	return fmt.Sprintf("%+v", *stored)
@@ -395,7 +406,7 @@ func (s *StateStatusSuite) TestTwoReceivers() {
 
 // withTicks is one member's acts, as told() reads them, with the world's
 // ticks kept in their place (told() leaves them out).
-func (s *StateStatusSuite) withTicks(mgr *session.Manager, who string) []string {
+func (s *stateStatusBase) withTicks(mgr *session.Manager, who string) []string {
 	s.T().Helper()
 	read, err := mgr.Acts(context.Background(), &session.ActsInput{Session: "sess", Member: who})
 	s.Require().NoError(err)
@@ -430,7 +441,7 @@ func (s *StateStatusSuite) withTicks(mgr *session.Manager, who string) []string 
 // bob's: their own fade out and words come before the first tick; the five
 // ticks of the status; their own set down after the fifth; their own fade in
 // after their own set down and after the other's. The rounds passed once.
-func (s *StateStatusSuite) TestTwoReceiversAreCarriedOutTogether() {
+func (s *StateStatusTogetherSuite) TestTwoReceiversAreCarriedOutTogether() {
 	mgr := s.host([]string{"alice", "bob"}, guardGivesAll)
 	s.comesInto(mgr, "alice", stateYardBeside, stateSeenCell)
 	s.comesInto(mgr, "bob", stateYardBeside, stateDoorway)
@@ -477,7 +488,7 @@ func (s *StateStatusSuite) TestTwoReceiversAreCarriedOutTogether() {
 // of the two together (bob is in a fight) and it is tried again one at a
 // time. Bob is not set down and his fade out is closed; alice is set down in
 // the cells and shown her fade in.
-func (s *StateStatusSuite) TestOneOfTwoCannotBeSetDownTheOtherIs() {
+func (s *StateStatusTogetherSuite) TestOneOfTwoCannotBeSetDownTheOtherIs() {
 	mgr := s.host([]string{"alice", "bob"}, append(slices.Clone(theSentryComes), guardHasNoSight, theLineMarchesWhoHeSees)...)
 	s.comesInto(mgr, "alice", stateYardBeside, stateSeenCell)
 	s.stand("bob", stateDoorway)
