@@ -313,12 +313,12 @@ func (s *BoundaryTestSuite) TestAFightsEndingCarriesItsSubjectAndNothingElse() {
 // trimmed.
 func (s *BoundaryTestSuite) TestTheTableCoversEveryKindThisBuildKnows() {
 	for _, kind := range []encounter.BoundaryKind{
-		encounter.TurnStarted, encounter.TurnEnded, encounter.CombatEnded, combatStarted,
+		encounter.TurnStarted, encounter.TurnEnded, encounter.CombatEnded, combatStarted, relocated,
 	} {
 		_, ok := boundaryTopics[kind]
 		s.True(ok, "boundaryTopics has no entry for %q, so announcing one would be refused", kind)
 	}
-	s.Len(boundaryTopics, 4, "a fifth entry here needs a fifth kind above and a test with it")
+	s.Len(boundaryTopics, 5, "a sixth entry here needs a sixth kind above and a test with it")
 }
 
 func (s *BoundaryTestSuite) TestColdCombatantCanReactBeforeFirstTurnAndOnlyOwnerTurnRefreshes() {
@@ -380,4 +380,11 @@ func (s *BoundaryTestSuite) TestAFightStartingReachesEachMemberItStartedFor() {
 // either side fails that side's test instead of drifting into a refusal.
 func (s *BoundaryTestSuite) TestTheFightStartedSpellingIsPinned() {
 	s.Equal(encounter.BoundaryKind("combat_started"), combatStarted)
+}
+
+// TestTheRelocatedSpellingIsPinned: the encounter will announce this kind as
+// "relocated" and this module looks it up by the same string; each side pins
+// the literal so a rename on either fails its own test.
+func (s *BoundaryTestSuite) TestTheRelocatedSpellingIsPinned() {
+	s.Equal(encounter.BoundaryKind("relocated"), relocated)
 }
