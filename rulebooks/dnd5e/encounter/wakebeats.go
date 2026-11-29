@@ -5,6 +5,7 @@ package encounter
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 
@@ -504,28 +505,27 @@ func (e *Encounter) react(id MemberID, b wakeBeat, scope *machine.ScopeLeaf) err
 		return nil
 	}
 	now := uint64(e.clock.ToData().HighWater)
-	if b.Beat == beatBarred || b.Beat == beatApproached {
-		// A bump, and a hail (address.go), are the explicitly authorized
-		// targeted reactions. No other observation is upgraded to an action
-		// opportunity.
-		on, err := e.onWorldClock(id)
-		if err != nil || !on {
-			return err
-		}
-		down, err := e.downNow()
-		if err != nil || down[id] {
-			return err
-		}
-		if err := e.runBehaviorOpportunity(id, m, behaviorOpportunity{on: b.Beat, event: ev, now: now, subject: b.Subject}); err != nil {
-			return err
-		}
-	} else {
+	if b.Beat != beatBarred && b.Beat != beatApproached {
 		env := e.envFor(id)
 		env.event = ev
 		observed, err := m.behaviors.composer.Observe(&behavior.ObserveInput{On: b.Beat, Event: ev, Env: env, Now: now, Trace: true})
+		// A SIGHTING IS THE ONE OBSERVED BEAT THAT MAY THEN ACT (rpg-project#989,
+		// the operator's ruling of 2026-11-30). Observe refuses a firing pick
+		// with ErrSelectionRequired BEFORE it commits anything (it previews on a
+		// clone of each blob, mind/behavior/composer.go), so the beat is still
+		// whole: only then is it run as an opportunity, below. Every other
+		// observed beat returns the refusal as before, and Decide is never
+		// retried for it. A `seen` step with no pick is observed exactly as it
+		// was, whatever clock its creature is on.
+		if errors.Is(err, behavior.ErrSelectionRequired) && b.Beat == beatSeen {
+			if refused, err := e.reactAsOpportunity(id, m, b, ev, now); err != nil || refused {
+				return err
+			}
+			return e.rearmObservedBehavior(m, now)
+		}
 		if err != nil {
 			return err
-		} // ErrSelectionRequired never retries with Decide
+		}
 		if env.err != nil {
 			return env.err
 		}
@@ -538,8 +538,33 @@ func (e *Encounter) react(id MemberID, b wakeBeat, scope *machine.ScopeLeaf) err
 				return err
 			}
 		}
+	} else if refused, err := e.reactAsOpportunity(id, m, b, ev, now); err != nil || refused {
+		return err
 	}
 	return e.rearmObservedBehavior(m, now)
+}
+
+// reactAsOpportunity runs a beat as an action opportunity: a bump, a hail (address.go)
+// and a sighting (rpg-project#989, the operator's ruling of 2026-11-30) are the
+// three explicitly authorized targeted reactions. No other observation is
+// upgraded to one. A creature off the world's clock, or down, does not act and
+// its machine does not step: refused is true then, and the caller does nothing
+// more, not even a re-arm.
+func (e *Encounter) reactAsOpportunity(id MemberID, m *memberRecord, b wakeBeat, ev wakeEv, now uint64) (refused bool, err error) {
+	on, err := e.onWorldClock(id)
+	if err != nil || !on {
+		return true, err
+	}
+	down, err := e.downNow()
+	if err != nil || down[id] {
+		return true, err
+	}
+	// HIS ANSWER IS IN THE ACT THAT RAISED IT, as a bump's and a hail's are
+	// (act.go, Law 2).
+	prevAct := e.reactAct
+	e.reactAct = e.CurrentAct()
+	defer func() { e.reactAct = prevAct }()
+	return false, e.runBehaviorOpportunity(id, m, behaviorOpportunity{on: b.Beat, event: ev, now: now, subject: b.Subject})
 }
 
 // afterStep is what both a time step and a reaction do once the machine has

@@ -162,7 +162,7 @@ func TestMachineWords_PickIsAllowedOnlyOnPickingBeats(t *testing.T) {
 			refused := StepRefusals(err)
 			require.Len(t, refused, 1, on)
 			require.Equal(t, StepRefusal{State: "s", Transition: 0, Leaf: []machine.Segment{{Name: "do", Index: 0, Indexed: true}},
-				Message: "selection is only authorized on time, turn, barred or approached, not \"" + on + "\""}, *refused[0])
+				Message: "selection is only authorized on time, turn, seen, barred or approached, not \"" + on + "\""}, *refused[0])
 		}
 	}
 }
@@ -276,7 +276,7 @@ func TestMachineWords_TheTableIsACopy(t *testing.T) {
 func TestMachineWords_WhereAllowedIsPinned(t *testing.T) {
 	require.Equal(t, []string{"heard", "deed", "seen", "barred", "approached"}, beatsWhere(func(b BeatWord) bool { return b.Scoped }))
 	require.Equal(t, []string{"heard", "seen", "topic", "barred", "approached"}, beatsWhere(func(b BeatWord) bool { return b.Names }))
-	require.Equal(t, []string{"time", "turn", "barred", "approached"}, beatsWhere(func(b BeatWord) bool { return b.Picks }))
+	require.Equal(t, []string{"time", "turn", "seen", "barred", "approached"}, beatsWhere(func(b BeatWord) bool { return b.Picks }))
 	require.Equal(t, []string{"time", "turn"}, beatsWhere(func(b BeatWord) bool { return b.Timed }))
 	claim, _ := ConditionWordOf("heard.claim")
 	require.Equal(t, []string{"heard"}, claim.allowedOn())
@@ -328,10 +328,10 @@ func TestMachineWords_AboutIsTheNamesColumn(t *testing.T) {
 }
 
 // TestMachineWords_TargetedReactionsArePickingBeats pins the runtime's own
-// list of targeted reactions (wakebeats.go react: barred, approached) to the
+// list of targeted reactions (wakebeats.go react: seen, barred, approached) to the
 // table: the beats a step may pick on that the clock does not raise.
 func TestMachineWords_TargetedReactionsArePickingBeats(t *testing.T) {
-	require.Equal(t, []string{string(beatBarred), string(beatApproached)},
+	require.Equal(t, []string{string(beatSeen), string(beatBarred), string(beatApproached)},
 		beatsWhere(func(b BeatWord) bool { return b.Picks && !b.Timed }))
 }
 

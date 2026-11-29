@@ -160,7 +160,7 @@ func (s *behaviorConsumerSuite) TestWorldDutyIsNotOfferedAFightTurn() {
 }
 
 func (s *behaviorConsumerSuite) TestNotificationCannotAuthorizeSelection() {
-	for _, on := range []machine.Beat{clockBeat(worldClockName), clockBeat(clockFight), beatHeard, beatSeen, beatDeed, beatFact} {
+	for _, on := range []machine.Beat{clockBeat(worldClockName), clockBeat(clockFight), beatHeard, beatDeed, beatFact} {
 		s.Run(string(on), func() {
 			guard := listener("guard", 4, 0, recipe(s.T(), "ready", map[string]machine.State{
 				"ready": {Transitions: []machine.Transition{{On: on, To: "spent", Do: []machine.Act{{Pick: string(AnswerTime)}}}}},

@@ -216,14 +216,21 @@ func (e *Encounter) Step(in *StepInput) (*StepOutput, error) {
 	// the clock itself AFTER the refresh (it may have formed a fight around
 	// the mover: a fight's step waits for a round of the fight, as before);
 	// inside a pass the call is a no-op and the outer pass matches (wakePass).
+	answered := false
 	if len(e.landed) > 0 && e.outcome == nil {
 		onWorld, werr := e.onWorldClock(in.Member)
 		if werr != nil {
 			return nil, fmt.Errorf("step: %w", werr)
 		}
 		if onWorld {
-			if err := e.wakePass(false, false); err != nil {
+			pass, err := e.wakePassReport(false, false)
+			if err != nil {
 				return nil, fmt.Errorf("step notices sighting: %w", err)
+			}
+			answered = pass.picked
+			intelDeltas = mergeIntelDeltas(intelDeltas, pass.deltas)
+			if formed == nil {
+				formed = pass.formed
 			}
 		}
 	}
@@ -278,6 +285,7 @@ func (e *Encounter) Step(in *StepInput) (*StepOutput, error) {
 		ID:          moved.ID,
 		Outcome:     fired,
 		Formed:      formed,
+		Answered:    answered,
 	}
 	out.Stepped.Member = in.Member
 	out.Stepped.From = action.from

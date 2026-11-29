@@ -1985,6 +1985,13 @@ type StepOutput struct {
 	// address stands and nothing is swept later; the creature's answer is in
 	// IntelDeltas and Formed with the step's own. Empty when nobody hailed.
 	Hailed []MemberID
+
+	// Answered is true when a creature acted from a row of its own on a
+	// sighting this step made (rpg-project#989, #1357): a `seen` step that
+	// picks. His line, his fact and the fight that follows are in
+	// IntelDeltas and Formed. The host drops the walk's remaining legs on
+	// it, as it does for Hailed and Addressed.
+	Answered bool
 }
 
 // JoinInput names who is arriving and the cell on the map they arrive at.

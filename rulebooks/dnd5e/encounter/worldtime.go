@@ -525,6 +525,31 @@ func (e *Encounter) wake() error {
 // raised, in that raise. A pick's own beats are matched after each pick, in
 // the same pass, up to [wakeBeatBound].
 func (e *Encounter) wakePass(raised, world bool) error {
+	_, err := e.wakePassReport(raised, world)
+	return err
+}
+
+// wakePassReport is [Encounter.wakePass] for a caller that asks what its own
+// refresh did (rpg-project#989, #1357): the fight the refresh formed, the
+// intel deltas it made, and whether a reaction picked in the pass. wake and
+// the fight's round take nothing from it.
+func (e *Encounter) wakePassReport(raised, world bool) (wakeReport, error) {
+	var report wakeReport
+	err := e.wakePassInto(raised, world, &report)
+	return report, err
+}
+
+// wakeReport is what one [Encounter.wakePass] did that its caller may carry
+// on: the fight its sight refresh formed (nil when none), the intel deltas of
+// that refresh, and whether a reaction picked from a row of its own.
+type wakeReport struct {
+	formed *FormedBubble
+	deltas map[MemberID]*IntelDelta
+	picked bool
+}
+
+// wakePassInto is [Encounter.wakePass]'s body, filling report as it goes.
+func (e *Encounter) wakePassInto(raised, world bool, report *wakeReport) error {
 	if e.worldThinking || e.outcome != nil {
 		return nil
 	}
@@ -532,8 +557,20 @@ func (e *Encounter) wakePass(raised, world bool) error {
 	e.wakeMatched = 0
 	e.reactionPicked = false
 	e.blockingTurned = false
+	// THE PASS READS stanceFormed AND NEVER WRITES IT: a bump, a hail and a
+	// creature's own hail own the field (barred.go, address.go, ownhail.go).
+	stanceBefore := e.stanceFormed
 	e.wakeParticipation = nil
-	defer func() { e.worldThinking, e.wakeParticipation = false, nil }()
+	defer func() {
+		e.worldThinking, e.wakeParticipation = false, nil
+		report.picked = e.reactionPicked
+		// A FIGHT A STANCE TURN FORMED DURING THE PASS (turning.go) is the
+		// pass's to report; the refresh's own, when it formed one, replaces
+		// it (below). One already held when the pass began is its owner's.
+		if report.formed == nil && e.stanceFormed != stanceBefore {
+			report.formed = e.stanceFormed
+		}
+	}()
 
 	at := uint64(e.clock.ToData().HighWater)
 	if raised {
@@ -654,9 +691,11 @@ func (e *Encounter) wakePass(raised, world bool) error {
 	// guard across the keep saw nothing move. The refresh still RUNS when no
 	// cell changed, with nobody to rebuild: it is the round's notice pass
 	// too, and a member the rulebook now calls down is noticed by it.
-	if _, _, err := e.refreshCostingReach(nil); err != nil {
+	deltas, formed, err := e.refreshCostingReach(nil)
+	if err != nil {
 		return fmt.Errorf("world wakes refresh sight: %w", err)
 	}
+	report.deltas, report.formed = deltas, formed
 
 	return nil
 }
