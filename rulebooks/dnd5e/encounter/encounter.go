@@ -2278,7 +2278,9 @@ func (e *Encounter) refreshSightDeclaring(
 		return nil, nil, err
 	}
 	// And a sighting wakes the observer whose state listens for one
-	// (rpg-project#766 S4), at the next raise.
+	// (rpg-project#766 S4): in the same step when a walk made it and the
+	// mover is on the world's clock ([Encounter.Step], rpg-project#1356),
+	// otherwise at the next raise.
 	e.landSightings(deltas, uint64(e.clock.ToData().HighWater))
 
 	// A closed encounter has nothing to start a fight about, and form refuses
