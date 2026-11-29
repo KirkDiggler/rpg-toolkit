@@ -812,9 +812,10 @@ func (RefusingMover) Move(context.Context, *Encounter, MoveStep) error {
 
 // BoundaryKind names a temporal boundary a clock verb crossed.
 //
-// FIVE KINDS: three clock boundaries and combat's two edges are what the
-// clock publishes, and two of the five ([StatusLapsed], [MemberRelocated])
-// are not clock boundaries at all. play/clock also
+// SIX KINDS: a turn's two edges ([TurnStarted], [TurnEnded]) and a fight's two
+// edges ([CombatEnded], [CombatStarted]), which a clock verb crosses, and two
+// that are not clock boundaries at all ([StatusLapsed], [MemberRelocated]).
+// play/clock also
 // reports RoundStarted, and this composition translates it to nothing — losing nothing,
 // because clock.Turn.End increments the round BEFORE stamping the TurnStarted
 // that follows a wrap. The round advancing is therefore already visible as a
