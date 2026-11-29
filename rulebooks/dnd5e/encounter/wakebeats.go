@@ -504,8 +504,9 @@ func (e *Encounter) react(id MemberID, b wakeBeat, scope *machine.ScopeLeaf) err
 		return nil
 	}
 	now := uint64(e.clock.ToData().HighWater)
-	if b.Beat == beatBarred || b.Beat == beatApproached {
-		// A bump, and a hail (address.go), are the explicitly authorized
+	if b.Beat == beatBarred || b.Beat == beatApproached || b.Beat == beatSeen {
+		// A bump, a hail (address.go) and a sighting (rpg-project#989, the
+		// operator's ruling of 2026-11-30) are the three explicitly authorized
 		// targeted reactions. No other observation is upgraded to an action
 		// opportunity.
 		on, err := e.onWorldClock(id)
@@ -516,6 +517,11 @@ func (e *Encounter) react(id MemberID, b wakeBeat, scope *machine.ScopeLeaf) err
 		if err != nil || down[id] {
 			return err
 		}
+		// HIS ANSWER IS IN THE ACT THAT RAISED IT, as a bump's and a hail's
+		// are (act.go, Law 2): the step that brought the mover into his sight.
+		prevAct := e.reactAct
+		e.reactAct = e.CurrentAct()
+		defer func() { e.reactAct = prevAct }()
 		if err := e.runBehaviorOpportunity(id, m, behaviorOpportunity{on: b.Beat, event: ev, now: now, subject: b.Subject}); err != nil {
 			return err
 		}

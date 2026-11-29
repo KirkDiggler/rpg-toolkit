@@ -431,7 +431,7 @@ var machineBeatWords = []BeatWord{
 	{Word: "deed", Written: writtenOn, Scoped: true, Label: "a deed is done",
 		Short: "when a deed is done",
 		Long:  "when a deed is done"},
-	{Word: "seen", Written: writtenOn, Scoped: true, Names: true, Label: "sees someone",
+	{Word: "seen", Written: writtenOn, Scoped: true, Names: true, Picks: true, Label: "sees someone",
 		About: "the one {who} saw",
 		Short: "when someone comes into its sight",
 		Long:  "when someone comes into {whose} sight"},
