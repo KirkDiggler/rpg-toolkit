@@ -196,3 +196,19 @@ func TestAGuardThatTheSightingPutInAFightDoesNotAct(t *testing.T) {
 	require.Zero(t, saaSaid(t, enc), "and nothing was said")
 	require.False(t, enc.world.knowsFact(soGuard, saaFact))
 }
+
+// Test 9: the pass READS stanceFormed and never writes it. A bump's and a
+// hail's reaction own that field (barred.go, address.go, ownhail.go); a pass
+// that forms no fight, started while it holds one, leaves it as it was and
+// reports no fight.
+func TestAPassLeavesTheStanceFormedFightAlone(t *testing.T) {
+	enc, _ := saaHall(t, false)
+	held := &FormedBubble{}
+	enc.stanceFormed = held
+
+	report, err := enc.wakePassReport(false, false)
+	require.NoError(t, err)
+
+	require.Same(t, held, enc.stanceFormed, "the pass left the field as its owner set it")
+	require.Nil(t, report.formed, "a fight the pass did not form is not the pass's to report")
+}

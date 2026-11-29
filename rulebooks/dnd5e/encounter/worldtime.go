@@ -557,18 +557,19 @@ func (e *Encounter) wakePassInto(raised, world bool, report *wakeReport) error {
 	e.wakeMatched = 0
 	e.reactionPicked = false
 	e.blockingTurned = false
-	e.stanceFormed = nil
+	// THE PASS READS stanceFormed AND NEVER WRITES IT: a bump, a hail and a
+	// creature's own hail own the field (barred.go, address.go, ownhail.go).
+	stanceBefore := e.stanceFormed
 	e.wakeParticipation = nil
 	defer func() {
 		e.worldThinking, e.wakeParticipation = false, nil
 		report.picked = e.reactionPicked
-		// A FIGHT A STANCE TURN FORMED IN THE PASS (turning.go) is the pass's,
-		// as it is a bump's and a hail's; the refresh's own, when it formed
-		// one, replaces it (below).
-		if report.formed == nil {
+		// A FIGHT A STANCE TURN FORMED DURING THE PASS (turning.go) is the
+		// pass's to report; the refresh's own, when it formed one, replaces
+		// it (below). One already held when the pass began is its owner's.
+		if report.formed == nil && e.stanceFormed != stanceBefore {
 			report.formed = e.stanceFormed
 		}
-		e.stanceFormed = nil
 	}()
 
 	at := uint64(e.clock.ToData().HighWater)
