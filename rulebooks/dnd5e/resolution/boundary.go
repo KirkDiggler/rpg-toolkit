@@ -161,7 +161,22 @@ var boundaryTopics = map[encounter.BoundaryKind]func(
 			SubjectID: string(b.Subject),
 		})
 	},
+	// A member set down somewhere else (rpg-project#989): what ends when its
+	// holder is relocated — an `ends_on: relocated` status — hears it.
+	relocated: func(ctx context.Context, bus events.EventBus, b encounter.Boundary) error {
+		return dnd5eEvents.RelocatedTopic.On(bus).Publish(ctx, dnd5eEvents.RelocatedEvent{
+			SubjectID: string(b.Subject),
+		})
+	},
 }
+
+// relocated is the composition's relocation boundary kind: a member was set
+// down somewhere else, crossed once per member moved (rpg-project#989).
+//
+// Declared HERE, as the encounter's own string type, for combatStarted's
+// reason: this module pins an encounter that does not name it yet. The
+// spelling is pinned by a test on each side.
+const relocated encounter.BoundaryKind = "relocated"
 
 // combatStarted is the composition's fight-started boundary kind, spelled
 // exactly as the encounter spells its own CombatStarted ("combat_started"): a
