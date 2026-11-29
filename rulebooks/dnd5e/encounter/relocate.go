@@ -272,8 +272,15 @@ func (e *Encounter) relocate(in *RelocateInput, custody bool) (*RelocateOutput, 
 		return nil, fmt.Errorf("relocate: %w", err)
 	}
 	movers := make([]MemberID, len(moves))
+	crossed := make([]Boundary, len(moves))
 	for i, m := range moves {
 		movers[i] = m.Member
+		crossed[i] = Boundary{Kind: MemberRelocated, Subject: m.Member}
+	}
+	// THE HOST HEARS BEFORE ANY ROUND IS PAID (rpg-project#1336): one boundary
+	// per member moved, in the order the moves were asked, in one call.
+	if err := e.announceBoundaries(crossed); err != nil {
+		return nil, fmt.Errorf("relocate: announce: %w", err)
 	}
 	if err := e.payRounds(movers, in.Cause.Rounds); err != nil {
 		return nil, fmt.Errorf("relocate: %w", err)
