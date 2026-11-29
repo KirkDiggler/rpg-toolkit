@@ -150,6 +150,13 @@ func (s *FrontGateWalkSuite) where(mgr *session.Manager, member string) spatial.
 	return out.Position
 }
 
+// worldRound is the world's clock, as the engine reads it.
+func (s *FrontGateWalkSuite) worldRound(mgr *session.Manager) int {
+	enc, err := mgr.LoadWorldForTest(context.Background(), "sess")
+	s.Require().NoError(err)
+	return enc.WorldRound()
+}
+
 func (s *FrontGateWalkSuite) regionOf(mgr *session.Manager, member string) encounter.RegionID {
 	enc, err := mgr.LoadWorldForTest(context.Background(), "sess")
 	s.Require().NoError(err)
@@ -490,20 +497,16 @@ func fromFirst(all []string, line string) []string {
 // leaves the hold on: after Test 4, alice says `come-quietly` to gate-1; each
 // of them is told their own march's pieces in order (fade out, the words, five
 // rounds, their own set down, fade in), both stand in region-cells, neither
-// holds Held, and one step inside the cells moves alice. The guard's machine
-// hears the topic he noted at the next round of the world, so the march begins
-// after one Wait, not inside the verb.
+// holds Held, and one step inside the cells moves alice. All of it with the
+// line alone and no Wait: the guard's machine steps at once on the note the
+// line's row gives, so the march is inside the verb.
 func (s *FrontGateGoingQuietlySuite) TestGoingQuietlyMarchesThemToTheCells() {
 	mgr := s.arrestedPair()
 	baseline := map[string][]string{"alice": s.told(mgr, "alice"), "bob": s.told(mgr, "bob")}
 
+	roundBefore := s.worldRound(mgr)
 	s.say(mgr, "alice", "gate-1", gateQuietly)
-	took := "the verb"
-	if s.regionOf(mgr, "alice") != "region-cells" {
-		s.wait(mgr, "alice")
-		took = "one Wait"
-	}
-	s.T().Logf("the march began after %s", took)
+	s.Equal(roundBefore+5, s.worldRound(mgr), "the march's five rounds are the whole rise across the line: the line itself pays none")
 
 	for _, who := range []string{"alice", "bob"} {
 		got := fromFirst(shownAndSetDown(since(s.told(mgr, who), baseline[who]), who), "show:fade_out:"+marchedCause)
