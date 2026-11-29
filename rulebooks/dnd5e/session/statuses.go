@@ -381,7 +381,11 @@ type ItemRefusal struct {
 // site's content, asked without launching anything, so a studio's save can
 // refuse what a launch would. Today it is every status a line of the site
 // can give, compiled with the rules ([status.Compile]); a status the rules
-// refuse is one [StatusRefusal], in status id order. It also reads every
+// refuse is one [StatusRefusal], in status id order. A status that
+// compiles is then asked about the place each of its `relocate` pieces names:
+// one that is no region of the site (the compiled field's regions) is one more
+// [StatusRefusal] for that status, `when_given[N].relocate: "<text>" is not a
+// region of this site`, in the order written. It also reads every
 // custom item the site carries, on a creature's equipment or on a prop, once
 // per item id, with [magicitems.Compile]; an item the rules refuse is one
 // [ItemRefusal], in item id order. It also asks the rules ([monster.CheckLets])
@@ -398,9 +402,25 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 	}
 	out := &CheckContentOutput{}
 	grants := siteStatusGrants(in.Dungeon)
+	// The regions of the site are the ids the compiled field lists
+	// ([dungeonspec.Compiled].Field.Regions, each an [encounter.RegionInput]).
+	regions := map[string]bool{}
+	for _, r := range in.Dungeon.Field.Regions {
+		regions[r.ID] = true
+	}
 	for _, id := range sortedGrantIDs(grants) {
-		if _, err := status.Compile(&status.CompileInput{ID: id, Status: grants[id].Status, Until: untilOf(grants[id].Until)}); err != nil {
+		compiled, err := status.Compile(&status.CompileInput{ID: id, Status: grants[id].Status, Until: untilOf(grants[id].Until)})
+		if err != nil {
 			out.Refusals = append(out.Refusals, StatusRefusal{StatusID: id, Path: "statuses." + id, Message: err.Error()})
+			continue
+		}
+		// Only a status that compiles is asked about its places: the rules
+		// know none, so the site is the one that says which exist.
+		for i, act := range compiled.WhenGiven {
+			if act.Kind == status.WhenGivenRelocate && !regions[act.Text] {
+				out.Refusals = append(out.Refusals, StatusRefusal{StatusID: id, Path: "statuses." + id,
+					Message: fmt.Sprintf("when_given[%d].relocate: %q is not a region of this site", i, act.Text)})
+			}
 		}
 	}
 	items := siteItemGrants(in.Dungeon)
