@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -231,23 +232,53 @@ func untilOf(u *encounter.StatusUntil) *status.Until {
 func (m *Manager) giveStatuses(
 	ctx context.Context, scope *writeScope, source string, granted []encounter.GrantedStatus,
 ) error {
+	_, err := m.giveStatusGroup(ctx, scope, source, granted, false)
+	return err
+}
+
+// errNotGiven is a due giving the ahead-checks refused: it is never an
+// answer to a verb, only the word giveStatusGroup uses inside itself.
+var errNotGiven = errors.New("session: a due status was not given")
+
+// giveStatusGroup is [Manager.giveStatuses] told whether the givings are a
+// state's (due true) and answering whether any was landed.
+//
+// A LINE'S STATUS (due false) is all or nothing and refuses the line. A
+// STATE'S STATUS (due true) comes due inside a player's walk or a fight's
+// turn, and a creature's machine must never be able to refuse a player's verb
+// or wedge a fight: one the rules refuse, one with no room, one whose pieces
+// the encounter would refuse (rounds or a set down for a receiver in a fight
+// or while a walk is held) is NOT GIVEN, checked ahead so that nothing of it
+// is shown or landed, and the answer is false with no error. A failure after
+// a landing began is an error in both.
+func (m *Manager) giveStatusGroup(
+	ctx context.Context, scope *writeScope, source string, granted []encounter.GrantedStatus, due bool,
+) (bool, error) {
 	if len(granted) == 0 {
-		return nil
+		return false, nil
 	}
 	roster, err := scope.enc.Members()
 	if err != nil {
-		return translate(err)
+		return false, translate(err)
 	}
 	var answered []askedStatus
+	landedAny := false
 	landAll := func() error {
 		// ROOM IS ASKED FIRST, before the first of these is landed.
-		if err := refuseNoRoomAhead(scope, answered); err != nil {
+		if due {
+			if notGiven, err := refuseDueAhead(scope, answered); err != nil {
+				return err
+			} else if notGiven {
+				return errNotGiven
+			}
+		} else if err := refuseNoRoomAhead(scope, answered); err != nil {
 			return err
 		}
 		for _, a := range answered {
 			if a.out.AlreadyHeld {
 				continue
 			}
+			landedAny = true
 			// Landed on the verb's encounter, mid-verb: the sheets are saved,
 			// and the verb commits. Nothing is told and no concentration rides it.
 			if _, err := m.land(ctx, scope, a.out.Resolved, &landing{Live: scope.enc}); err != nil {
@@ -265,21 +296,32 @@ func (m *Manager) giveStatuses(
 		answered = nil
 		return nil
 	}
+	// notGiven ends the group a state's status was refused ahead for: nothing
+	// of it was shown or landed, and the verb goes on.
+	notGiven := func(err error) (bool, error) {
+		if errors.Is(err, errNotGiven) {
+			return landedAny, nil
+		}
+		return landedAny, err
+	}
 	for _, g := range granted {
 		if slices.ContainsFunc(answered, func(a askedStatus) bool { return a.grant.Member == g.Member }) {
 			if err := landAll(); err != nil {
-				return err
+				return notGiven(err)
 			}
 		}
 		compiled, err := status.Compile(&status.CompileInput{ID: g.Grant.ID, Status: g.Grant.Status, Until: untilOf(g.Grant.Until)})
 		if err != nil {
-			return fmt.Errorf("%w: status %q: %w", ErrUnknownContent, g.Grant.ID, err)
+			if due {
+				return landedAny, nil
+			}
+			return false, fmt.Errorf("%w: status %q: %w", ErrUnknownContent, g.Grant.ID, err)
 		}
 		// THE CAST NOW, per status: what was landed a moment ago is on the
 		// sheet the next one is admitted against.
 		cast, err := announcerSeam{m: m, scope: scope}.boundaryCast(ctx, roster)
 		if err != nil {
-			return err
+			return landedAny, err
 		}
 		out, err := resolution.GiveStatus(ctx, &resolution.GiveStatusInput{
 			Interaction: m.resolutionInput(ctx, scope, resolutionAsk{
@@ -301,11 +343,110 @@ func (m *Manager) giveStatuses(
 			WhenGiven: compiled.WhenGiven,
 		})
 		if err != nil {
-			return fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, translateResolution(err))
+			if due && ctx.Err() == nil {
+				// THE RULES REFUSE THIS RECEIVER: the group is not given.
+				return landedAny, nil
+			}
+			return landedAny, fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, translateResolution(err))
 		}
 		answered = append(answered, askedStatus{grant: g, out: out, holdsNothing: compiled.HoldsNothing})
 	}
-	return landAll()
+	return notGiven(landAll())
+}
+
+// maxDuePasses is how many times [Manager.giveDueStatuses] takes what is due
+// and gives it in one call. Giving can make more come due (rounds pass,
+// creatures wake, a relocation is seen), and two creatures whose states give
+// each other's status would otherwise never stop.
+const maxDuePasses = 8
+
+// refuseDueAhead is the ahead-check of a state's status, asked before the
+// first landing of a group: it answers true when the group is not given.
+// Room is asked of every region a `relocate` piece names, as a line's is
+// ([refuseNoRoomAhead]); and for a status with a `rounds` or a `relocate`
+// piece, every receiver must be outside a fight and the encounter must not be
+// paused, because the encounter refuses both there ([encounter.ErrInBubble],
+// [encounter.ErrTurnPaused]). A receiver already holding a status that holds
+// something is carried out nothing, so is not asked. Errors: only those that
+// are not a refusal of the group.
+func refuseDueAhead(scope *writeScope, answered []askedStatus) (bool, error) {
+	if e := refuseNoRoomAhead(scope, answered); e != nil {
+		return true, nil
+	}
+	for _, a := range answered {
+		if a.out.AlreadyHeld {
+			continue
+		}
+		for _, act := range a.out.WhenGiven {
+			if !act.ForCaller || (act.Kind != status.WhenGivenRounds && act.Kind != status.WhenGivenRelocate) {
+				continue
+			}
+			if scope.enc.Paused() {
+				return true, nil
+			}
+			clock, err := scope.enc.ClockOf(&encounter.ClockOfInput{Member: a.grant.Member})
+			if err != nil || ClockKind(clock.Kind) == ClockTurn {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// giveDueStatuses gives what a creature's machine made due, at once: the
+// statuses its states gave on entering them (rpg-project#989, slice 6j), taken
+// from the verb's encounter and given as a line's status is, with the
+// creature as the source. Givings from one creature entering one state are
+// one group, given together as one row's are. Giving can make more come due,
+// so it takes and gives again until nothing is due, at most [maxDuePasses]
+// times; what is still due then is taken and NOT given.
+//
+// A due giving that cannot be carried out is not given and the verb goes on
+// ([Manager.giveStatusGroup]). The answer is whether anything was given: a
+// walk that gave stops there. A failure after a landing began is an error.
+func (m *Manager) giveDueStatuses(ctx context.Context, scope *writeScope) (bool, error) {
+	gave := false
+	for pass := 0; pass < maxDuePasses; pass++ {
+		due := scope.enc.TakeDueStatuses()
+		if len(due) == 0 {
+			return gave, nil
+		}
+		for _, group := range dueGroups(due) {
+			granted := make([]encounter.GrantedStatus, len(group))
+			for i, d := range group {
+				granted[i] = d.Status
+			}
+			given, err := m.giveStatusGroup(ctx, scope, string(group[0].By), granted, true)
+			if err != nil {
+				return gave, err
+			}
+			gave = gave || given
+		}
+	}
+	// THE BOUND: what is still due is taken, so a save cannot lose it, and not given.
+	scope.enc.TakeDueStatuses()
+	return gave, nil
+}
+
+// dueGroups splits what is due into the groups it is given in: adjacent
+// givings from the same creature entering the same state, cut again where a
+// receiver would repeat, so a group is asked of the rules whole before any of
+// it is landed (the mid-group landing a line's row allows never happens here).
+func dueGroups(due []encounter.DueStatus) [][]encounter.DueStatus {
+	var groups [][]encounter.DueStatus
+	for _, d := range due {
+		last := len(groups) - 1
+		if last >= 0 {
+			cur := groups[last]
+			if cur[0].By == d.By && cur[0].State == d.State &&
+				!slices.ContainsFunc(cur, func(c encounter.DueStatus) bool { return c.Status.Member == d.Status.Member }) {
+				groups[last] = append(cur, d)
+				continue
+			}
+		}
+		groups = append(groups, []encounter.DueStatus{d})
+	}
+	return groups
 }
 
 // StatusRefusal is one status a site's line can give that the rules refuse.

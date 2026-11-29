@@ -860,6 +860,19 @@ func (m *Manager) walk(
 			}
 		}
 
+		// A STATUS A CREATURE'S MACHINE GAVE STOPS THE WALK (rpg-project#989,
+		// slice 6j): a creature whose machine stepped inside this step, on
+		// seeing her say, made a status due, and it is given at once. If
+		// anything was given the walk stops here as a hail stops it: the rest
+		// of the path is dropped, never resumed. A giving that could not be
+		// carried out was not given, and the walk goes on. The walker's cell
+		// is read from the encounter after this, never from `from`, which is
+		// not read again once the walk returns.
+		gave, giveErr := m.giveDueStatuses(ctx, scope)
+		if giveErr != nil {
+			return fmt.Errorf("step %d of %d to (%v,%v): status due: %w", i+1, len(path), cell.X, cell.Y, giveErr)
+		}
+
 		if stepped.Outcome != nil {
 			// The encounter ended underfoot. Every remaining step is abandoned:
 			// a closed encounter refuses movement anyway, and attempting them
@@ -873,7 +886,7 @@ func (m *Manager) walk(
 			return nil
 		}
 
-		if (res.addressed != nil || len(res.hailed) > 0) && i < len(path)-1 {
+		if (res.addressed != nil || len(res.hailed) > 0 || gave) && i < len(path)-1 {
 			return nil
 		}
 
