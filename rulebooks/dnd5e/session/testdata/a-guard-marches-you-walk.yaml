@@ -16,10 +16,10 @@
 #             names. So being marched to the cells is being seen by the jailer.
 #   region-full   a room of one cell with a SLEEPER standing on it, so a
 #             status that sets someone down there has no room.
-# A creature's machine hears what it saw at the NEXT round of the world, not
-# in the step that showed her to him: a walk pays a round every sixth cell, a
-# Wait pays one. So a sighting wakes him inside the first verb that pays a
-# round after it.
+# A creature's machine hears what it saw in the step of a walk that showed her
+# to him, with no time passing: the walk stops on that step. A sighting made
+# by a set down or a door is heard at the next round of the world, in the
+# first verb that pays one.
 # The guard's machine:
 #   watching -- seen / a barring note --> seizing -- time/turn --> watching
 # The statuses (each written once, a test swaps which one a state gives):
