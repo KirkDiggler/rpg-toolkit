@@ -267,15 +267,22 @@ func (c *freeRoamCastle) theHintAskedOf(t *testing.T) []found[session.SpeechAct]
 // alice, admitted at the captain, WALKS through the gate and across the
 // yard, and what she is told of gate-1 is checked against a fresh look at
 // every step ([freeRoamCastle.walkedTo]). The two tests below are its two
-// ends.
+// ends. Each sets her down in the stored world one step short of the cell it
+// is about (the way [standIn] does) and walks that last step by a real Move:
+// the walk costs about 0.8s a cell under -race, and the whole castle crossing
+// put each test at the test budget's hard line. Where she STANDS when the
+// hint is shouted is what they say, not the way there.
 
-// TestCastleAWalkedHeroAtTheEastEndHearsNoName: to the east end of the
-// yard the gatehouse's wall comes between her and the gate, and the shout
-// reaches her as words with no name, one room off.
+// TestCastleAWalkedHeroAtTheEastEndHearsNoName: past the gatehouse's east
+// wall, at the first yard cell it hides from the gate, the wall comes between
+// her and the gate, and the shout reaches her as words with no name, one room
+// off. She is set down at (1, 2), the last cell in the gate's sight, and walks
+// the one step that loses it.
 func TestCastleAWalkedHeroAtTheEastEndHearsNoName(t *testing.T) {
 	c := atTheAdmittedGate(t)
 	c.encounters.byID["sess"].Sharing = encounter.SharingOwn
-	require.False(t, c.walkedTo(t, spatial.Position{X: 6, Y: 2}), "out of gate-1's sight")
+	c.placeInTheRecord(t, "alice", spatial.Position{X: 1, Y: 2})
+	require.False(t, c.walkedTo(t, spatial.Position{X: 2, Y: 2}), "out of gate-1's sight")
 	got := c.theHintAskedOf(t)
 	require.Len(t, got, 1)
 	require.Equal(t, session.Party{}, got[0].body.Speaker, "no name")
@@ -292,6 +299,7 @@ func TestCastleAWalkedHeroAtTheEastEndHearsNoName(t *testing.T) {
 func TestCastleAWalkedHeroInLineWithTheGateHearsHisName(t *testing.T) {
 	c := atTheAdmittedGate(t)
 	c.encounters.byID["sess"].Sharing = encounter.SharingOwn
+	c.placeInTheRecord(t, "alice", spatial.Position{X: -12, Y: 3})
 	require.True(t, c.walkedTo(t, spatial.Position{X: -12, Y: 2}), "gate-1 in her sight through the open gate")
 	got := c.theHintAskedOf(t)
 	require.Len(t, got, 1)
