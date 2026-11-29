@@ -67,6 +67,11 @@ func compileEndings(endings []EndingInput, f *field) []declaredEnding {
 // intel, and record. Construct via NewEncounter or LoadEncounter; the zero
 // value is unusable.
 type Encounter struct {
+	// dueStatuses is the statuses a creature's machine state gave and the
+	// host has not taken ([Encounter.TakeDueStatuses], rpg-project#989).
+	// Live only: never saved, never loaded.
+	dueStatuses []DueStatus
+
 	// holdEndings defers every close and every standing consult while a train
 	// lands a unit's deed. The first ending asked for is parked in heldEnding
 	// and the train closes with it after the last unit; a consult only answers

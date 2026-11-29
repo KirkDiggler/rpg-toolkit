@@ -329,6 +329,15 @@ func cloneOutcomes(outcomes map[string][]Consequence) map[string][]Consequence {
 				r := *c.Recognize
 				c.Recognize = &r
 			}
+			if c.ApplyStatus != nil {
+				g := *c.ApplyStatus
+				g.Status = append(json.RawMessage(nil), g.Status...)
+				if g.Until != nil {
+					u := *g.Until
+					g.Until = &u
+				}
+				c.ApplyStatus = &g
+			}
 			if c.Arrest != nil {
 				a := cloneArrest(*c.Arrest)
 				c.Arrest = &a

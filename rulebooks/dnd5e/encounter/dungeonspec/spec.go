@@ -1351,9 +1351,10 @@ type InteractionSpec struct {
 	Outcomes map[string][]OutcomeSpec `yaml:"outcomes,omitempty" json:"outcomes,omitempty"`
 }
 
-// OutcomeSpec is one consequence of an interaction entering a state
-// ([encounter.Consequence]). Exactly one kind: `give`, `arrest` or
-// `jail`.
+// OutcomeSpec is one consequence of an interaction or a creature's machine
+// entering a state ([encounter.Consequence]). Exactly one kind: `give`,
+// `arrest` or `jail` on a conversation's state; `give` or `apply_status` on a
+// creature's own machine's.
 type OutcomeSpec struct {
 	// OldSceneMove is never set: it is here so a file still writing the
 	// retired `sceneMove:` is refused naming `relocate` and `on: fact`
@@ -1375,6 +1376,13 @@ type OutcomeSpec struct {
 	// Jail is: the taken of the interaction's own arrest are moved into its
 	// cell (rpg-project#925, [encounter.Jail]).
 	Jail *JailSpec `yaml:"jail,omitempty" json:"jail,omitempty"`
+
+	// ApplyStatus is: a status is given on entering a creature's own machine's
+	// state (rpg-project#989, [encounter.StatusGrant]). Its `to` is a word of
+	// `state.apply_status.to` (`the_one_named`, `party_in_sight`, `the_gone`),
+	// worked out when the state is entered; the encounter holds the giving due
+	// for the host. A conversation's state gives none: it is refused there.
+	ApplyStatus *ApplyStatusSpec `yaml:"apply_status,omitempty"`
 }
 
 // ApplyStatusSpec is a row's `apply_status:` ([encounter.StatusGrant],

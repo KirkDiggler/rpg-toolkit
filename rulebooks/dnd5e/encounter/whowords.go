@@ -64,7 +64,10 @@ const (
 	// WhoInApplyStatusTo is who receives a status effect: a row's
 	// `apply_status: { status, to }` (rpg-project#990).
 	WhoInApplyStatusTo = "apply_status.to"
-	WhoInEngine        = "engine"
+	// WhoInStateApplyStatusTo is who receives a status a machine's state
+	// gives (rpg-project#989): the ones the state's own note may be about.
+	WhoInStateApplyStatusTo = "state.apply_status.to"
+	WhoInEngine             = "engine"
 )
 
 // The who-words the engine's own grants name, beside the authored ones.
@@ -117,6 +120,11 @@ var whoWords = []WhoWord{
 	{Word: string(RecognitionSpeaker), Role: WhoReceiver, Label: "the speaker, seen or not", Allowed: WhoInApplyStatusTo},
 	{Word: string(RecognitionPartyInSight), Role: WhoReceiver, Label: "the speaker's party it sees", Allowed: WhoInApplyStatusTo},
 	{Word: string(RecognitionSpokenTo), Role: WhoReceiver, Label: "the one the line is said to", Allowed: WhoInApplyStatusTo},
+	// WHO RECEIVES A STATUS A MACHINE'S STATE GIVES (rpg-project#989): the
+	// words mean what they mean at `state.give.about`, said of a receiver.
+	{Word: WhoTheOneNamed, Role: WhoReceiver, Label: "the one the beat names", Allowed: WhoInStateApplyStatusTo},
+	{Word: string(RecognitionPartyInSight), Role: WhoReceiver, Label: "the party of the one the beat names that it sees", Allowed: WhoInStateApplyStatusTo},
+	{Word: WhoTheGone, Role: WhoReceiver, Label: "the party of the one the beat names that it saw and does not see now", Allowed: WhoInStateApplyStatusTo},
 }
 
 // WhoWords is every who-word, in order. The slice is a copy.
