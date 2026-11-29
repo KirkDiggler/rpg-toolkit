@@ -38,7 +38,7 @@ var saidKeys = map[string][]string{
 	"behaviorDefinition": {"recipe", "table", "outcomes"},
 	"interaction":        {"recipe", "approach", "outcomes"},
 	"approach":           {"within"},
-	"outcome":            {"give", "arrest", "jail"},
+	"outcome":            {"give", "arrest", "jail", "apply_status"},
 	"jail":               {"words", "rounds", "escaped"},
 	"arrest":             {"cell", "area"},
 	"arrestArea":         {"regions", "cells"},
@@ -185,6 +185,8 @@ func (b *builder) notYetSaid() []Unsaid {
 			each(list, op, func(c *yaml.Node, cp string) {
 				check(c, cp, "outcome")
 				give(c, cp)
+				check(at(c, "apply_status"), cp+".apply_status", "applyStatus")
+				check(at(at(c, "apply_status"), "until"), cp+".apply_status.until", "statusUntil")
 			})
 		})
 		each(at(n, "table"), p+".table", func(rows *yaml.Node, kp string) {

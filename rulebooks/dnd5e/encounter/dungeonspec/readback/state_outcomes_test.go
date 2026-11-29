@@ -155,3 +155,45 @@ func TestTheFoldedRoutineSaysWhatAStateGives(t *testing.T) {
 		}
 	}
 }
+
+// TestAStatesStatusIsSaid: a state's `apply_status` is said at its path, in
+// the routine's group, by the status's name and who it is given to, traced to
+// the status, the receiving word and the state (rpg-project#989).
+func TestAStatesStatusIsSaid(t *testing.T) {
+	raw, err := os.ReadFile("testdata/machine-site.yaml")
+	require.NoError(t, err)
+	src := string(raw)
+	const table = "    table:\n      post:\n"
+	require.Equal(t, 1, strings.Count(src, table))
+	require.Equal(t, 1, strings.Count(src, "\nbehaviorDefinitions:\n"))
+	src = strings.Replace(src, "\nbehaviorDefinitions:\n", "\nstatuses:\n  seized:\n    name: Seized\n    changes:\n"+
+		"      - advantage: saves\n    maintenance:\n      - ends_on: rest\n    again: ignored\nbehaviorDefinitions:\n", 1)
+	src = strings.Replace(src, table, "    outcomes:\n      alert:\n        - apply_status: { status: seized, to: the_one_named, until: { rounds: 3 } }\n"+
+		"        - apply_status: { status: seized, to: party_in_sight }\n"+table, 1)
+	rb, err := readback.Of([]byte(src))
+	require.NoError(t, err)
+
+	said := map[string]readback.Statement{}
+	for _, st := range rb.Statements() {
+		if st.Kind == readback.KindRoutineOutcome {
+			said[st.Path] = st
+		}
+	}
+	first := said["behaviorDefinitions.watch.outcomes.alert[0]"]
+	require.NotEmpty(t, first.Sentence, "the first status is said at the author's path")
+	require.Equal(t, readback.Subject{Kind: "routine", ID: "watch"}, first.About, "in the routine's group")
+	require.True(t, strings.HasPrefix(first.Sentence,
+		"Entering `alert`, the one who walked into "), first.Sentence)
+	require.Contains(t, first.Sentence, "is given the status “Seized” (`seized`) until 3 rounds of world time have passed")
+	require.Equal(t, []string{"seized"}, connsOf(first, "status", "gives"))
+	require.Equal(t, []string{"the_one_named"}, connsOf(first, "who", "receives"))
+	require.Equal(t, []string{"alert"}, connsOf(first, "state", "enters"))
+
+	second := said["behaviorDefinitions.watch.outcomes.alert[1]"]
+	require.Contains(t, second.Sentence, "the party of the one the beat names that it sees", "a group says its word's label")
+	require.Equal(t, []string{"party_in_sight"}, connsOf(second, "who", "receives"))
+
+	for _, un := range rb.NotYetSaid {
+		require.NotContains(t, un.Path, "outcomes", "an outcome is said, never left unsaid: %v", un)
+	}
+}
