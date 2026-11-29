@@ -1,0 +1,231 @@
+# HELD, THEN MARCHED (rpg-project#1338, slice 7d of rpg-project#989): the
+# marched-to-the-cells site with three holds and the warden's lines that give
+# them. A hold written `ends_on: relocated` ends when its holder is set down
+# somewhere else; a hold not written to end on it keeps holding in the cells.
+#   1. `hold` gives Held (ends on a relocation, a fight, or the run); alice
+#      cannot walk. `march` then sets her down in the cells and she is free.
+#   2. `hold-fast` gives Held fast (a fight or the run only); `march` leaves
+#      her held in the cells.
+#   3. `hold-all` holds the party in sight; `march` sets only the speaker
+#      down, `march-all` sets the whole party down.
+version: 5
+key: held-then-marched-walk
+play: { void: transparent, lighting: bright, standing: centre-covered }
+
+templates:
+  guard-captain:
+    base: dnd5e:monsters:human
+    name: Guard Captain
+    hitDice: 10d8
+    armor: dnd5e:armor:breastplate
+    abilities: { str: 15, dex: 14, con: 14, cha: 14 }
+    proficiency: 3
+    actions: [dnd5e:weapons:longsword, dnd5e:weapons:javelin]
+
+factions:
+  - id: garrison
+
+dispositions:
+  - { between: [garrison, party], stance: neutral }
+
+statuses:
+  marched-to-the-cells:
+    name: Marched to the cells
+    when_given:
+      - fade_out
+      - words: The guards march you to the cells.
+      - rounds: 5
+      - relocate: region-cells
+      - fade_in
+  marched-late:
+    name: Marched late
+    when_given:
+      - fade_out
+      - relocate: region-cells
+      - rounds: 2
+      - words: Hours later, you wake.
+      - fade_in
+  marched-and-held:
+    name: Marched and held
+    changes:
+      - initiative: 1
+    maintenance:
+      - ends_on: rest
+    again: ignored
+    when_given:
+      - fade_out
+      - words: The guards march you to the cells.
+      - rounds: 5
+      - relocate: region-cells
+      - fade_in
+  marched-to-the-closet:
+    name: Marched to the closet
+    when_given:
+      - heal: 2
+      - fade_out
+      - relocate: region-closet
+      - fade_in
+  marched-to-the-full-room:
+    name: Marched to the full room
+    when_given:
+      - heal: 2
+      - fade_out
+      - relocate: region-full
+      - fade_in
+  held:
+    name: Held
+    changes:
+      - cannot: [move]
+    maintenance:
+      - ends_on: relocated
+      - ends_on: fight starts
+      - ends_on: run
+    again: ignored
+  held-fast:
+    name: Held fast
+    changes:
+      - cannot: [move]
+    maintenance:
+      - ends_on: fight starts
+      - ends_on: run
+    again: ignored
+  a-dose:
+    name: A dose
+    when_given:
+      - heal: 2
+
+room:
+  version: 3
+  id: room-1
+  name: Marched To The Cells
+  coordinateFrame: { horizontalPlane: world-xz, verticalAxis: world-y-up,
+    distanceUnit: world-scene-unit, hexRadius: 1,
+    footprintFrame: owner-local-xz }
+  scene:
+    version: 1
+    id: scene-1
+    name: Marched To The Cells
+    items: []
+    groups: []
+  room:
+    implicitRegionId: hall
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line: { start: { x: -9.5, z: 9.75 }, end: { x: 9.5, z: 9.75 } }
+        appearance:
+          assetRef: dnd5e:env:dark-fortress:45_wall_01
+          height: 3
+          thickness: 0.3
+          elevation: 0
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: { width: 19, depth: 0.5, offsetX: 0, offsetZ: 0 }
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door:
+              id: gate-wall-door
+              assetRef: dnd5e:env:dark-fortress:wall_door_double_01
+    regions:
+      - id: hall
+        name: Hall
+        lighting: { intensity: 1 }
+        cells:
+          - { r: 3, q: [[-5, 2]] }
+          - { r: 4, q: [[-6, 2]] }
+          - { r: 5, q: [[-6, 1]] }
+          - { r: 6, q: [[-7, 1]] }
+      - id: region-cells
+        name: Cells
+        lighting: { intensity: 1 }
+        cells:
+          - { r: 7, q: [[-7, 0]] }
+          - { r: 8, q: [[-8, 0]] }
+          - { r: 9, q: [[-8, -1]] }
+          - { r: 10, q: [[-9, -1]] }
+      - id: region-closet
+        name: Closet
+        lighting: { intensity: 1 }
+        cells:
+          - { r: 11, q: [[-10, -10]] }
+      - id: region-full
+        name: Full room
+        lighting: { intensity: 1 }
+        cells:
+          - { r: 12, q: [[-11, -11]] }
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    partyStart: { q: -3, r: 4 }
+    monsterDeclarations:
+      - id: warden
+        ref: dnd5e:monsters:guard-captain
+        startingCell: { location: { q: -1, r: 4 }, facing: w }
+      - id: sleeper
+        ref: dnd5e:monsters:guard-captain
+        startingCell: { location: { q: -11, r: 12 }, facing: w }
+    doorBindings:
+      gate-wall-door: {}
+    monsterBindings:
+      sleeper:
+        faction: garrison
+      warden:
+        faction: garrison
+        options:
+          - id: march
+            say: Take me to the cells.
+            success:
+              - say: Off you go.
+                apply_status: { status: marched-to-the-cells, to: speaker }
+          - id: march-late
+            say: Take me to the cells, later.
+            success:
+              - say: Off you go, later.
+                apply_status: { status: marched-late, to: speaker }
+          - id: march-held
+            say: Take me to the cells, and hold me.
+            success:
+              - say: Off you go, and stay.
+                apply_status: { status: marched-and-held, to: speaker }
+          - id: march-all
+            say: Take us all to the cells.
+            success:
+              - say: Off you all go.
+                apply_status: { status: marched-to-the-cells, to: party_in_sight }
+          - id: closet
+            say: Put me in the closet.
+            success:
+              - say: In you go.
+                apply_status: { status: marched-to-the-closet, to: speaker }
+          - id: closet-all
+            say: Put us all in the closet.
+            success:
+              - say: In you all go.
+                apply_status: { status: marched-to-the-closet, to: party_in_sight }
+          - id: full
+            say: Put me in the full room.
+            success:
+              - say: In you go.
+                apply_status: { status: marched-to-the-full-room, to: speaker }
+          - id: dose
+            say: Have you a remedy?
+            success:
+              - say: Take this.
+                apply_status: { status: a-dose, to: speaker }
+          - id: hold
+            say: Hold me.
+            success:
+              - say: Held.
+                apply_status: { status: held, to: speaker }
+          - id: hold-all
+            say: Hold us all.
+            success:
+              - say: All held.
+                apply_status: { status: held, to: party_in_sight }
+          - id: hold-fast
+            say: Hold me fast.
+            success:
+              - say: Held fast.
+                apply_status: { status: held-fast, to: speaker }

@@ -1,0 +1,277 @@
+# A GUARD MARCHES YOU (rpg-project#1327, slice 6j of rpg-project#989): a small
+# walk site, cut from known-on-sight-walk.yaml and marched-to-the-cells-walk.yaml,
+# for a status a creature's OWN machine gives when it enters a state: the guard
+# sees someone (or hears a barring said to him), his machine steps into
+# `seizing`, and `seizing` gives `marched-to-the-cells` to the one it names.
+# Nothing is rolled and no line has to be said to reach the thing under test.
+#   hall      the guard stands on his door spot (-4,6) inside the hall, beside
+#             the doorway (-3,6). From it he sees the doorway and (-3,7)
+#             outside it, and does not see (-4,7) beside it.
+#   yard      the party starts here, behind the gate wall (alice at (-4,9)),
+#             where the guard does not see them. Walking (-4,8), (-4,7), (-3,7)
+#             crosses his sight on the third step.
+#   region-cells  the cells to the south, behind a second wall nobody sees
+#             through. A JAILER stands in them; his machine steps on seeing
+#             someone into `dosing`, which gives `a-dose` (a heal) to the one it
+#             names. So being marched to the cells is being seen by the jailer.
+#   region-full   a room of one cell with a SLEEPER standing on it, so a
+#             status that sets someone down there has no room.
+# A creature's machine hears what it saw at the NEXT round of the world, not
+# in the step that showed her to him: a walk pays a round every sixth cell, a
+# Wait pays one. So a sighting wakes him inside the first verb that pays a
+# round after it.
+# The guard's machine:
+#   watching -- seen / a barring note --> seizing -- time/turn --> watching
+# The statuses (each written once, a test swaps which one a state gives):
+#   marched-to-the-cells  fade out, words, five rounds, set down in the cells,
+#                         fade in; it holds nothing.
+#   marched-and-held      the same pieces, and it holds something (a change, a
+#                         maintenance, `again: ignored`).
+#   marched-to-the-full-room  heal, fade out, set down in a full room, fade in.
+#   marched-back          set down in the hall, then one round: what the jailer
+#                         gives when a test wants two creatures to keep making
+#                         each other's givings come due (the round wakes whoever
+#                         now sees her).
+#   a-dose                a heal and nothing else.
+# A SENTRY is not in this file: a test adds one by text (a hostile creature at
+# the far east of a longer hall who walks toward the doorway; it cannot see the
+# yard, and sees her once it stands there), to form a fight WHILE a status's
+# rounds pass. The guard does not step on seeing someone on his side (`allied`).
+# The guard has a line `march` (it gives the status to the speaker, as a line
+# does), and one more, `insult`: a checked one (only a checked line
+# pays the world's round), whose answer, pass or fail, gives him the note that
+# bars the speaker; the note wakes him (`on: topic`) at that round.
+version: 5
+key: a-guard-marches-you-walk
+play: { void: transparent, lighting: bright, standing: centre-covered }
+
+templates:
+  guard-captain:
+    base: dnd5e:monsters:human
+    name: Guard Captain
+    hitDice: 10d8
+    armor: dnd5e:armor:breastplate
+    abilities: { str: 15, dex: 14, con: 14, cha: 14 }
+    proficiency: 3
+    actions: [dnd5e:weapons:longsword, dnd5e:weapons:javelin]
+
+factions:
+  - id: garrison
+
+dispositions:
+  - { between: [garrison, party], stance: neutral }
+
+statuses:
+  marched-to-the-cells:
+    name: Marched to the cells
+    when_given:
+      - fade_out
+      - words: The guards march you to the cells.
+      - rounds: 5
+      - relocate: region-cells
+      - fade_in
+  marched-and-held:
+    name: Marched and held
+    changes:
+      - initiative: 1
+    maintenance:
+      - ends_on: rest
+    again: ignored
+    when_given:
+      - fade_out
+      - words: The guards march you to the cells.
+      - rounds: 5
+      - relocate: region-cells
+      - fade_in
+  marched-to-the-full-room:
+    name: Marched to the full room
+    when_given:
+      - heal: 2
+      - fade_out
+      - relocate: region-full
+      - fade_in
+  marched-back:
+    name: Marched back
+    when_given:
+      - relocate: hall
+      - rounds: 1
+  a-dose:
+    name: A dose
+    when_given:
+      - heal: 2
+
+behaviorDefinitions:
+  guard-policy:
+    recipe:
+      ref: site:behaviors:guard-policy
+      initial: watching
+      states:
+        watching:
+          transitions:
+            - on: seen
+              when: { not: { fact: { name: stance, op: eq, value: allied } } }
+              to: seizing
+              reason: he saw someone who is not on his side
+            - on: topic
+              when: { fact: { name: noted.as:standing, op: eq, value: barred } }
+              to: seizing
+              reason: he barred someone
+        seizing:
+          transitions:
+            - on: time
+              to: watching
+              reason: it is done
+            - on: turn
+              to: watching
+              reason: it is done
+    outcomes:
+      seizing:
+        - apply_status: { status: marched-to-the-cells, to: the_one_named }
+  jailer-policy:
+    recipe:
+      ref: site:behaviors:jailer-policy
+      initial: watching
+      states:
+        watching:
+          transitions:
+            - on: seen
+              when: { fact: { name: stance, op: eq, value: neutral } }
+              to: dosing
+              reason: he saw one of the party
+        dosing:
+          transitions:
+            - on: time
+              to: watching
+              reason: it is done
+            - on: turn
+              to: watching
+              reason: it is done
+    outcomes:
+      dosing:
+        - apply_status: { status: a-dose, to: the_one_named }
+
+room:
+  version: 3
+  id: room-1
+  name: A Guard Marches You
+  coordinateFrame: { horizontalPlane: world-xz, verticalAxis: world-y-up,
+    distanceUnit: world-scene-unit, hexRadius: 1,
+    footprintFrame: owner-local-xz }
+  scene:
+    version: 1
+    id: scene-1
+    name: A Guard Marches You
+    items: []
+    groups: []
+  room:
+    implicitRegionId: hall
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line: { start: { x: -9.5, z: 9.75 }, end: { x: 9.5, z: 9.75 } }
+        appearance:
+          assetRef: dnd5e:env:dark-fortress:45_wall_01
+          height: 3
+          thickness: 0.3
+          elevation: 0
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: { width: 19, depth: 0.5, offsetX: 0, offsetZ: 0 }
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door:
+              id: gate-wall-door
+              assetRef: dnd5e:env:dark-fortress:wall_door_double_01
+      - id: cells-wall
+        label: cells-wall
+        line: { start: { x: -9.5, z: 18.75 }, end: { x: 9.5, z: 18.75 } }
+        appearance:
+          assetRef: dnd5e:env:dark-fortress:45_wall_01
+          height: 3
+          thickness: 0.3
+          elevation: 0
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: { width: 19, depth: 0.5, offsetX: 0, offsetZ: 0 }
+        openings: []
+    regions:
+      - id: hall
+        name: Hall
+        lighting: { intensity: 1 }
+        cells:
+          - { r: 3, q: [[-5, 2]] }
+          - { r: 4, q: [[-6, 2]] }
+          - { r: 5, q: [[-6, 1]] }
+          - { r: 6, q: [[-7, 1]] }
+      - id: yard
+        name: Yard
+        lighting: { intensity: 1 }
+        cells:
+          - { r: 7, q: [[-7, 0]] }
+          - { r: 8, q: [[-8, 0]] }
+          - { r: 9, q: [[-8, -1]] }
+          - { r: 10, q: [[-9, -1]] }
+      - id: region-cells
+        name: Cells
+        lighting: { intensity: 1 }
+        cells:
+          - { r: 13, q: [[-10, -7]] }
+          - { r: 14, q: [[-11, -8]] }
+      - id: region-full
+        name: Full room
+        lighting: { intensity: 1 }
+        cells:
+          - { r: 15, q: [[-12, -12]] }
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    partyStart: { q: -4, r: 9 }
+    monsterDeclarations:
+      - id: guard
+        ref: dnd5e:monsters:guard-captain
+        startingCell: { location: { q: -4, r: 6 }, facing: s }
+      - id: jailer
+        ref: dnd5e:monsters:guard-captain
+        startingCell: { location: { q: -9, r: 14 }, facing: n }
+      - id: sleeper
+        ref: dnd5e:monsters:guard-captain
+        startingCell: { location: { q: -12, r: 15 }, facing: w }
+    doorBindings:
+      gate-wall-door: {}
+    monsterBindings:
+      sleeper:
+        faction: garrison
+      jailer:
+        faction: garrison
+        behaviors:
+          - id: policy
+            use: jailer-policy
+        behaviorState: policy
+      guard:
+        faction: garrison
+        options:
+          - id: march
+            say: Take me to the cells.
+            success:
+              - say: Off you go.
+                apply_status: { status: marched-to-the-cells, to: speaker }
+          - id: insult
+            say: You are the Mad King's dog, and you always were.
+            check:
+              - ability: intimidation
+                dc: 5
+            requires:
+              not: { noted: { topic: standing, as: barred } }
+            success:
+              - say: Out. Out of my hall.
+                give: { topic: standing, as: barred, to: spoken_to, about: speaker }
+            failure:
+              - say: Out. Out of my hall.
+                give: { topic: standing, as: barred, to: spoken_to, about: speaker }
+        behaviors:
+          - id: policy
+            use: guard-policy
+        behaviorState: policy

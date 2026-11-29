@@ -67,6 +67,11 @@ func compileEndings(endings []EndingInput, f *field) []declaredEnding {
 // intel, and record. Construct via NewEncounter or LoadEncounter; the zero
 // value is unusable.
 type Encounter struct {
+	// dueStatuses is the statuses a creature's machine state gave and the
+	// host has not taken ([Encounter.TakeDueStatuses], rpg-project#989).
+	// Live only: never saved, never loaded.
+	dueStatuses []DueStatus
+
 	// holdEndings defers every close and every standing consult while a train
 	// lands a unit's deed. The first ending asked for is parked in heldEnding
 	// and the train closes with it after the last unit; a consult only answers
@@ -2275,7 +2280,9 @@ func (e *Encounter) refreshSightDeclaring(
 		return nil, nil, err
 	}
 	// And a sighting wakes the observer whose state listens for one
-	// (rpg-project#766 S4), at the next raise.
+	// (rpg-project#766 S4): in the same step when a walk made it and the
+	// mover is on the world's clock ([Encounter.Step], rpg-project#1356),
+	// otherwise at the next raise.
 	e.landSightings(deltas, uint64(e.clock.ToData().HighWater))
 
 	// A closed encounter has nothing to start a fight about, and form refuses

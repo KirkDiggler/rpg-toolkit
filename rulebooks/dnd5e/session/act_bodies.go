@@ -367,6 +367,26 @@ type RelocateAct struct {
 	End RelocateEnd
 }
 
+// ShowKind is what a member's own screen is shown (shown `show`).
+type ShowKind string
+
+const (
+	ShowFadeOut ShowKind = "fade_out" // the screen fades to black
+	ShowWords   ShowKind = "words"    // the words are shown
+	ShowFadeIn  ShowKind = "fade_in"  // the screen fades back in
+)
+
+// ShowAct is something shown on one member's own screen (shown): it fades
+// out, shows words, or fades back in. It is told to that member alone and is
+// never shared: it is their screen, not something perceived, so nobody sees
+// or hears it and it gives nothing.
+type ShowAct struct {
+	Member Party    // whose screen (shown `member`)
+	Show   ShowKind // what it is shown (shown `show`)
+	Words  string   // the words, for ShowWords only (shown `words`)
+	Cause  string   // the authored thing that shows it (shown `cause`)
+}
+
 // InteractAct is a thing done to a prop, as one viewer perceived it
 // (interacted, rpg-project#959): seen, not heard. Each part is present only
 // when this viewer perceived it.
@@ -1004,6 +1024,7 @@ func (DropAct) isActBody()      {}
 func (DoorAct) isActBody()      {}
 func (BarredAct) isActBody()    {}
 func (RelocateAct) isActBody()  {}
+func (ShowAct) isActBody()      {}
 func (ArrestAct) isActBody()    {}
 func (InteractAct) isActBody()  {}
 func (EquipAct) isActBody()     {}

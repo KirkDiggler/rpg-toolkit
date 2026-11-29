@@ -208,6 +208,26 @@ func (e *Encounter) Step(in *StepInput) (*StepOutput, error) {
 		return nil, fmt.Errorf("step refresh sight: %w", err)
 	}
 
+	// A SIGHTING THIS STEP MADE IS NOTICED IN IT (rpg-project#989, #1356): what
+	// the refresh just landed for creatures' machines is matched now, by the
+	// world's own pass with nothing raised: no tick, no lapse, nobody asked the
+	// time. "Next round" means nothing in free roam, where a guard who sees
+	// you has seen you. Only for a mover still on the world's clock, asked of
+	// the clock itself AFTER the refresh (it may have formed a fight around
+	// the mover: a fight's step waits for a round of the fight, as before);
+	// inside a pass the call is a no-op and the outer pass matches (wakePass).
+	if len(e.landed) > 0 && e.outcome == nil {
+		onWorld, werr := e.onWorldClock(in.Member)
+		if werr != nil {
+			return nil, fmt.Errorf("step: %w", werr)
+		}
+		if onWorld {
+			if err := e.wakePass(false, false); err != nil {
+				return nil, fmt.Errorf("step notices sighting: %w", err)
+			}
+		}
+	}
+
 	fired, err := e.firedReachedPosition(member, action.to, at)
 	if err != nil && !errors.Is(err, errNoEnding) {
 		return nil, fmt.Errorf("step ending: %w", err)

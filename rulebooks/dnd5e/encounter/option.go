@@ -672,6 +672,11 @@ type SpeakOutput struct {
 // interaction the line advances (rpg-project#922) → the world's price for an
 // action, paid only for a checked line (rpg-project#785 R5).
 //
+// THE ORDER INSIDE ONE SPEAK (rpg-project#1000, #1345): the line is said; the
+// creature answers; each hearer's machine steps on the voice; then each row's
+// note is given and its holder's machine steps on it ([Encounter.holdTopic]),
+// no round raised; then a check's round is paid.
+//
 // THE SETTLE OF AN ABANDONED RESERVATION (rpg-project#938) asks neither the
 // witness door nor reach: the words were spoken when the roll was made. Its
 // beat, deed, answer, grants and advance are told and judged in the scene
@@ -843,6 +848,8 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 			learners: answered.learners, reach: in.Range,
 			spoken: spoken, seen: admitted.seen, perceived: admitted.perceived, partyAt: admitted.partyAt, hearers: heardLine.catchers,
 			sawTarget: sawTargetOf(line),
+			// THE ROW'S NOTE IS NOTED AT ONCE (rpg-project#1345): see [Encounter.holdTopic].
+			atOnce: true,
 		}); err != nil {
 			return nil, fmt.Errorf("speak: %w", err)
 		}

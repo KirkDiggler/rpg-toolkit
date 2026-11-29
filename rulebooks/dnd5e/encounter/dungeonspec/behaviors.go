@@ -123,6 +123,10 @@ type behaviorSourceInput struct {
 	Doors       map[string]bool
 	Vocabulary  machine.Vocabulary
 
+	// Statuses is the site's declared statuses: what a state's `apply_status`
+	// may name (rpg-project#989).
+	Statuses map[string]StatusSpec
+
 	// Topics is every topic a root interaction's outcomes grant
 	// (rpg-project#928): what a post's `pass` may ask `noted` of.
 	Topics map[string]bool
@@ -196,7 +200,7 @@ func lowerNotedAnyone(node any) bool {
 	return changed
 }
 
-func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec) error {
+func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec, statuses map[string]StatusSpec) error {
 	path := "behaviorDefinitions." + key
 	if key == "" {
 		return behaviorSourceError("behaviorDefinitions", "a definition needs a name")
@@ -213,7 +217,7 @@ func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec) erro
 			return behaviorSourceError(path+".recipe.ref", err.Error())
 		}
 		var refused []FieldError
-		stateOutcomesOf(key, definition, &recipe, func(at, message string) {
+		stateOutcomesOf(key, definition, &recipe, statuses, func(at, message string) {
 			refused = append(refused, FieldError{Path: at, Message: message})
 		})
 		if len(refused) > 0 {
@@ -258,7 +262,7 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 			if !known {
 				return behaviorLowering{}, behaviorSourceError(path+".use", fmt.Sprintf("definition %q is not declared in this document", binding.Use))
 			}
-			if err := checkBehaviorDefinition(binding.Use, definition); err != nil {
+			if err := checkBehaviorDefinition(binding.Use, definition, in.Statuses); err != nil {
 				return behaviorLowering{}, err
 			}
 			bound := encounter.BoundBehavior{}
@@ -381,7 +385,7 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 			if err := decodeBehaviorValue(definition.Recipe, &recipe); err != nil {
 				return behaviorLowering{}, behaviorSourceError(in.Path+".behaviors", err.Error())
 			}
-			lowered := stateOutcomesOf(binding.Use, definition, &recipe, func(string, string) {})
+			lowered := stateOutcomesOf(binding.Use, definition, &recipe, in.Statuses, func(string, string) {})
 			for _, name := range sortedKeys(lowered) {
 				states, err := resolveState(name)
 				if err != nil {
@@ -492,7 +496,7 @@ func roomBehaviorInput(s *SingleRoomSpec, id string) (behaviorLowering, error) {
 	return bindBehaviorSource(behaviorSourceInput{Definitions: s.BehaviorDefinitions, Bindings: uses, Body: body,
 		Blocking: blocks, Posts: posts, Path: "room.room.monsterBindings." + id, Key: s.Key,
 		Cells: roomCells(&s.Room.Gameplay), Doors: roomDoorIDs(&s.Room.Gameplay), Vocabulary: vocab,
-		Topics: grantedTopicsOf(s), Values: givenValuesOf(s)})
+		Topics: grantedTopicsOf(s), Values: givenValuesOf(s), Statuses: s.Statuses})
 }
 
 func roomBehaviorVocabulary(s *SingleRoomSpec) (machine.Vocabulary, error) {
@@ -546,7 +550,7 @@ func behaviorSourceValues(s *SingleRoomSpec, add errSink) {
 		add("behaviorDefinitions", err.Error())
 	}
 	for _, name := range sortedKeys(s.BehaviorDefinitions) {
-		report(checkBehaviorDefinition(name, s.BehaviorDefinitions[name]))
+		report(checkBehaviorDefinition(name, s.BehaviorDefinitions[name], s.Statuses))
 	}
 	vocab, err := roomBehaviorVocabulary(s)
 	if err != nil {
@@ -567,7 +571,7 @@ func behaviorSourceValues(s *SingleRoomSpec, add errSink) {
 		_, err := bindBehaviorSource(behaviorSourceInput{Definitions: s.BehaviorDefinitions, Bindings: faction.Behaviors,
 			Body: faction.BehaviorState, Blocking: faction.BlockingStates, Posts: faction.Posts,
 			Path: path, Key: s.Key, Cells: roomCells(&s.Room.Gameplay), Doors: roomDoorIDs(&s.Room.Gameplay), Vocabulary: vocab,
-			Topics: grantedTopicsOf(s), Values: givenValuesOf(s)})
+			Topics: grantedTopicsOf(s), Values: givenValuesOf(s), Statuses: s.Statuses})
 		report(err)
 	}
 	for _, actor := range s.Room.Gameplay.MonsterDeclarations {
@@ -662,13 +666,16 @@ func behaviorClockNames(node any) []string {
 // only where every beat entering the state names someone. The engine judges the
 // same again ([encounter.CheckBehaviors]). Nil for none.
 func stateOutcomesOf(
-	key string, definition BehaviorDefinitionSpec, recipe *machine.Recipe, add errSink,
+	key string, definition BehaviorDefinitionSpec, recipe *machine.Recipe, statuses map[string]StatusSpec, add errSink,
 ) map[string][]encounter.Consequence {
 	if len(definition.Outcomes) == 0 {
 		return nil
 	}
 	out := make(map[string][]encounter.Consequence, len(definition.Outcomes))
-	const gives = "a state's consequence is `give: { topic, to: itself, about: the_one_named }`"
+	const gives = "a state's consequence is `give: { topic, to: itself, about: the_one_named }` or `apply_status: { status, to, until }`"
+	// A status that cannot be written is the compile's refusal, at its own
+	// path (statuses.go); here its grant is built from what can be.
+	statusBlocks, _ := statusesOf(statuses)
 	for _, state := range sortedKeys(definition.Outcomes) {
 		at := "behaviorDefinitions." + key + ".outcomes." + state
 		if _, declared := recipe.States[state]; !declared {
@@ -702,6 +709,11 @@ func stateOutcomesOf(
 				continue
 			case c.Jail != nil:
 				add(itemAt, "a jail follows a conversation entering a state, never a machine's: "+gives)
+				continue
+			case c.ApplyStatus != nil:
+				if grant, ok := stateStatusOf(itemAt+".apply_status", *c.ApplyStatus, state, entering, statuses, add); ok {
+					out[state] = append(out[state], encounter.Consequence{ApplyStatus: statusGrantOf(grant, statusBlocks)})
+				}
 				continue
 			case c.Give == nil:
 				add(itemAt, gives)
@@ -748,6 +760,66 @@ func stateOutcomesOf(
 		}
 	}
 	return out
+}
+
+// stateStatusOf judges a state's `apply_status:` at its own path
+// (rpg-project#989) as a row's is judged ([grammar.applyStatus]), but for the
+// words a state may say: `status` a status of this site, `to` a word of
+// [encounter.WhoInStateApplyStatusTo], `until` a number of rounds in range,
+// and, as for a note, every beat entering the state naming someone. It returns
+// the spec when it is sound.
+func stateStatusOf(
+	at string, a ApplyStatusSpec, state string, entering []string, statuses map[string]StatusSpec, add errSink,
+) (ApplyStatusSpec, bool) {
+	sound := true
+	fail := func(path, message string) { sound = false; add(path, message) }
+	if a.short != "" {
+		fail(at, fmt.Sprintf("apply_status names who receives it: write apply_status: { status: %s, to: the_one_named }", a.short))
+		return a, false
+	}
+	for _, key := range a.others {
+		fail(at+"."+key, fmt.Sprintf("apply_status takes `status`, `to` and `until`, not `%s`", key))
+	}
+	if a.Until != nil {
+		(&grammar{add: fail}).until(at+".until", a.Until)
+	}
+	for _, key := range a.notWords {
+		fail(at+"."+key, fmt.Sprintf("apply_status's `%s` is one word, not a list or a mapping", key))
+	}
+	if len(a.notWords) > 0 {
+		return a, false
+	}
+	declared := make(map[string]bool, len(statuses))
+	for id := range statuses {
+		declared[id] = true
+	}
+	switch {
+	case a.Status == "":
+		fail(at+".status", fmt.Sprintf("apply_status names the status given: write `status: <id>` (%s)", declaredStatusList(declared)))
+	case !declared[a.Status]:
+		fail(at+".status", fmt.Sprintf("%q is not a status of this site: %s", a.Status, declaredStatusList(declared)))
+	}
+	if _, ok := encounter.WhoWordAt(encounter.WhoInStateApplyStatusTo, a.To); !ok {
+		said := []string{}
+		for _, w := range encounter.WhoWordsIn(encounter.WhoInStateApplyStatusTo) {
+			wd, _ := encounter.WhoWordAt(encounter.WhoInStateApplyStatusTo, w)
+			said = append(said, fmt.Sprintf("`%s`, %s", w, wd.Label))
+		}
+		lead := "apply_status names who receives it"
+		if a.To != "" {
+			lead = fmt.Sprintf("%q is not who a state's status can be given to", a.To)
+		}
+		fail(at+".to", fmt.Sprintf("%s: write `to:` as %s", lead, strings.Join(said, ", or ")))
+		return a, false
+	}
+	for _, on := range entering {
+		if b, known := encounter.BeatWordOf(on); !known || !b.Names {
+			fail(at+".to", fmt.Sprintf("%q is entered on `%s`, which names nobody, so `%s` has no one to receive it: "+
+				"it is read on %s", state, on, a.To, joinTableWords(namingBeatWords(), "and")))
+			break
+		}
+	}
+	return a, sound
 }
 
 // namingBeatWords is every beat that names the one it is about, in table

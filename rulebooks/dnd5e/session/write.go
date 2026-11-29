@@ -1488,6 +1488,19 @@ func (m *Manager) commitPace(ctx context.Context, scope *writeScope) (SaveReport
 // final closes the act and, under the fence, marks the verb's save as landed
 // (checkpointFence.saved); a pace commit does neither.
 func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (SaveReport, DeliveryReport, error) {
+	// WHAT A CREATURE'S MACHINE MADE DUE IS GIVEN FIRST (rpg-project#989, slice
+	// 6j), before the settlements and the save: the sheets it writes land in
+	// the one persist this verb makes, and what is due lives on the live
+	// encounter only, so a save with a giving still due would lose it.
+	if _, err := m.giveDueStatuses(ctx, scope); err != nil {
+		report := SaveReport{Written: append([]string(nil), scope.written...)}
+		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
+	}
+	if scope.enc.HasDueStatuses() {
+		report := SaveReport{Written: append([]string(nil), scope.written...)}
+		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "",
+			fmt.Errorf("commit: a creature's state gave a status that was not taken, and a save would lose it"))
+	}
 	// A WINDOW NEVER OUTLIVES THE LINE IT ASKS ABOUT (rpg-project#924): the
 	// verb whose step, strike or exit made the encounter release a waiting
 	// line's hold closes that line's window in the same save.

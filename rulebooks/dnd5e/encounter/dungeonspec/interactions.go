@@ -131,6 +131,9 @@ func outcomesOf(
 		for i, c := range specs[state] {
 			itemAt := fmt.Sprintf("%s[%d]", at, i)
 			switch {
+			case c.ApplyStatus != nil:
+				fail(itemAt, "a conversation's state gives no status: a line's row gives one, or a creature's own machine does on entering a state")
+				continue
 			case kinds(c) > 1:
 				fail(itemAt, "a consequence is one kind: `give`, `arrest` or `jail`, not two")
 				continue
@@ -562,7 +565,7 @@ func arrestOf(at string, a *ArrestSpec, regions map[string]bool, fail func(at, m
 // kinds is how many consequence kinds one outcome item names.
 func kinds(c OutcomeSpec) int {
 	n := 0
-	for _, set := range []bool{c.Give != nil, c.Arrest != nil, c.Jail != nil} {
+	for _, set := range []bool{c.Give != nil, c.Arrest != nil, c.Jail != nil, c.ApplyStatus != nil} {
 		if set {
 			n++
 		}

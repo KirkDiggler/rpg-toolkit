@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 )
 
 // status_grant.go is A LINE THAT GIVES A STATUS (rpg-project#1024): a line's
@@ -96,6 +97,13 @@ type GrantedStatus struct {
 // no id, or a status that is not a JSON object. What the object holds is the
 // rules' to judge, not this module's.
 func validateStatusGrant(what string, g StatusGrant) error {
+	return validateStatusGrantAt(what, g, WhoInApplyStatusTo)
+}
+
+// validateStatusGrantAt is [validateStatusGrant] told the place g.To is read
+// at: a line's row ([WhoInApplyStatusTo]) or a machine's state
+// ([WhoInStateApplyStatusTo]).
+func validateStatusGrantAt(what string, g StatusGrant, place string) error {
 	if g.ID == "" {
 		return fmt.Errorf("%s gives a status with no id", what)
 	}
@@ -109,14 +117,68 @@ func validateStatusGrant(what string, g StatusGrant) error {
 		// refused first by the compiler, at their path, with what to write.
 		return fmt.Errorf("%s gives status %q with no receiver: %w", what, g.ID, ErrSavedByOlderVersion)
 	}
-	if _, ok := WhoWordAt(WhoInApplyStatusTo, g.To); !ok {
+	if _, ok := WhoWordAt(place, g.To); !ok {
 		return fmt.Errorf("%s gives status %q to %q: who receives it is one of %q",
-			what, g.ID, g.To, WhoWordsIn(WhoInApplyStatusTo))
+			what, g.ID, g.To, WhoWordsIn(place))
 	}
 	if g.Until != nil {
 		if why := StatusUntilRefusal(g.Until.Rounds); why != "" {
 			return fmt.Errorf("%s gives status %q: %s: %w", what, g.ID, why, ErrInvalidData)
 		}
 	}
+	return nil
+}
+
+// DueStatus is a status a creature's machine state gave, waiting for the
+// host to give it (rpg-project#989). The encounter never applies a status.
+type DueStatus struct {
+	By     MemberID      // the creature whose machine entered the state
+	State  string        // the state it entered
+	Status GrantedStatus // who receives it, and the status
+}
+
+// TakeDueStatuses hands the host every status a machine's state gave since
+// the last take, in the order they came due, and forgets them. The host gives
+// each with the rules. It is empty when none is due.
+//
+// WHAT IS DUE LIVES ON THE LIVE ENCOUNTER ONLY. It is not part of the saved
+// form ([Encounter.ToData] and its load): a host takes what is due before it
+// saves, and a save with givings still due loses them. [Encounter.HasDueStatuses]
+// lets a host assert it took them. Taking changes nothing else: no clock, no
+// sight, no record entry; the pieces of a status write their own entries when
+// the host carries them out.
+func (e *Encounter) TakeDueStatuses() []DueStatus {
+	due := e.dueStatuses
+	e.dueStatuses = nil
+
+	return due
+}
+
+// HasDueStatuses is whether a machine's state has given a status the host has
+// not taken yet ([Encounter.TakeDueStatuses]).
+func (e *Encounter) HasDueStatuses() bool { return len(e.dueStatuses) > 0 }
+
+// dueStatusFrom records one status grant a machine's state gave as due: one
+// [DueStatus] for each member its word resolves to now, none twice for the
+// same status from the same creature and state in this batch. Nobody named
+// records nothing and is not an error.
+func (e *Encounter) dueStatusFrom(m *memberRecord, state string, g StatusGrant, line recognitionLine, batch *[]DueStatus) error {
+	// The words mean what they mean at `state.give.about`, said of a receiver
+	// (the table's entries at [WhoInStateApplyStatusTo] say the same).
+	receivers, err := e.landingOf(line).whoNow(WhoInStateGiveAbout, g.To)
+	if err != nil {
+		return err
+	}
+	for _, member := range receivers {
+		if slices.ContainsFunc(*batch, func(d DueStatus) bool {
+			return d.Status.Member == member && d.Status.Grant.ID == g.ID
+		}) {
+			continue
+		}
+		grant := g
+		grant.Status = append(json.RawMessage(nil), g.Status...)
+		*batch = append(*batch, DueStatus{By: m.ID, State: state, Status: GrantedStatus{Member: member, Grant: grant}})
+	}
+
 	return nil
 }
