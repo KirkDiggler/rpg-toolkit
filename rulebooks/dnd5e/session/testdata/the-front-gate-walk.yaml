@@ -1,0 +1,545 @@
+# THE FRONT GATE, written in the new pieces (rpg-project#989, step 7): no
+# conversation machine, no `arrest`, no `jail`. Each gate guard runs his own
+# machine, remembers in his own notes, and gives statuses from his own states.
+# A LINE GIVES ALMOST NOTHING HERE: each guard's own machine hears the claim
+# and acts on it, so a guard who was not there knows nothing of it, and the
+# guard beside the one spoken to needs no telling.
+#   road    you start here, behind a wall, where the gate guards cannot see
+#           you. The gap in the wall leads into the yard.
+#   yard    two gate guards stand before the door and hold it against anyone
+#           they have not noted as `admitted`.
+#   hall    behind the door.
+#   cells   where the arrested are marched. Closed: nothing here plays an
+#           escape yet.
+# Every check is fixed so nothing is left to a die:
+#   "We are guests of the king."            always fails (DC 30).
+#   "We're the troupe for tonight's feast." always fails (DC 30).
+#   "We are the king's new sparring partners. Feel that arm."
+#                                           holds for the sandbox barbarian
+#                                           and fighter (athletics, DC 1).
+# What the gate does:
+#   1. Come within two cells of a guard: he hails you.
+#   2. A first false claim: each guard who heard it steps into `warning` and
+#      notes your party `standing` as `warned`. The guard it was said to also
+#      notes that claim as tried, and does not offer it again.
+#   3. A second false claim: each guard who heard it and had warned you steps
+#      into `seizing`. Everyone of your party he sees is `held` and noted
+#      `arrested`; anyone of your party he saw who is not there is `wanted`.
+#   4. "We'll come quietly." The guard it is said to steps into `marching`: the
+#      held he sees are marched to the cells (fade, words, five rounds), and
+#      the hold ends because its holder was relocated.
+#   5. "You will never take me alive." The garrison turns; the fight that
+#      forms ends the hold.
+#   6. A wanted member who walks into a guard's sight is seized.
+#   7. A claim that holds: each guard who heard it steps into `admitting` and
+#      notes your party `admitted`, and their posts let you by.
+version: 5
+key: the-front-gate-walk
+play: { void: transparent, lighting: bright, standing: centre-covered }
+
+templates:
+  guard-captain:
+    base: dnd5e:monsters:human
+    name: Gate Guard
+    hitDice: 10d8
+    armor: dnd5e:armor:breastplate
+    abilities: { str: 15, dex: 14, con: 14, cha: 14 }
+    proficiency: 3
+    actions: [dnd5e:weapons:longsword, dnd5e:weapons:javelin]
+
+factions:
+  - id: garrison
+    mind: gate-1
+
+dispositions:
+  - between: [garrison, party]
+    stance: neutral
+    until:
+      - { fact: refused-arrest, then: hostile }
+
+statuses:
+  held:
+    name: Held
+    changes:
+      - cannot: [move]
+    maintenance:
+      - ends_on: relocated
+      - ends_on: fight starts
+      - ends_on: run
+    again: ignored
+  marched-to-the-cells:
+    name: Marched to the cells
+    when_given:
+      - fade_out
+      - words: The guards march you to the cells.
+      - rounds: 5
+      - relocate: region-cells
+      - fade_in
+
+conversations:
+  the-gate:
+    lines:
+      - id: guest
+        say: We are guests of the king.
+        check:
+          - ability: deception
+            dc: 30
+        requires:
+          - not: { noted: tried-guest }
+          - not: { noted: admitted }
+          - not: { noted: { topic: standing, as: arrested } }
+          - not: { noted: { topic: standing, as: going-quietly } }
+          - not: { noted: { topic: standing, as: jailed } }
+        success:
+          - say: Guests. Hm.
+        failure:
+          - say: Guests? Nobody told me of guests.
+            give: { topic: tried-guest, to: spoken_to, about: party_in_sight }
+      - id: troupe
+        say: We’re the troupe for tonight’s feast.
+        check:
+          - ability: performance
+            dc: 30
+        requires:
+          - not: { noted: tried-troupe }
+          - not: { noted: admitted }
+          - not: { noted: { topic: standing, as: arrested } }
+          - not: { noted: { topic: standing, as: going-quietly } }
+          - not: { noted: { topic: standing, as: jailed } }
+        success:
+          - say: A troupe. Hm.
+        failure:
+          - say: Troupe? There’s no troupe on my list.
+            give: { topic: tried-troupe, to: spoken_to, about: party_in_sight }
+      - id: sparring
+        say: We are the king’s new sparring partners. Feel that arm.
+        check:
+          - ability: athletics
+            dc: 1
+        requires:
+          - not: { noted: tried-sparring }
+          - not: { noted: admitted }
+          - not: { noted: { topic: standing, as: arrested } }
+          - not: { noted: { topic: standing, as: going-quietly } }
+          - not: { noted: { topic: standing, as: jailed } }
+        success:
+          - say: Through to the hall, then. Don’t dawdle.
+        failure:
+          - say: I have felt stronger.
+            give: { topic: tried-sparring, to: spoken_to, about: party_in_sight }
+      - id: come-quietly
+        say: We’ll come quietly.
+        requires:
+          noted: { topic: standing, as: arrested }
+        success:
+          - say: Sensible. This way, and keep your hands where I can see them.
+            give: { topic: standing, as: going-quietly, to: spoken_to, about: speaker }
+      - id: never-alive
+        say: You will never take me alive.
+        requires:
+          noted: { topic: standing, as: arrested }
+        success:
+          - say: Then we do this the hard way. To arms!
+            loudness: shout
+            fact: refused-arrest
+
+behaviorDefinitions:
+  gate-policy:
+    recipe:
+      ref: site:behaviors:gate-policy
+      initial: posted
+      states:
+        posted:
+          transitions:
+            - on: approached
+              when:
+                all:
+                  - scope: { within: 2 }
+                  - not: { fact: { name: noted:admitted, op: eq, value: true } }
+                  - not: { fact: { name: noted:standing, op: eq, value: true } }
+              do:
+                - pick: hail
+            - on: heard
+              when: { fact: { name: heard.claim, op: eq, value: held } }
+              to: admitting
+              reason: he heard a claim that held
+            - on: heard
+              when:
+                all:
+                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:standing, op: eq, value: warned }
+              to: seizing
+              reason: a second false claim from someone he warned
+            - on: heard
+              when:
+                all:
+                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - not: { fact: { name: noted:standing, op: eq, value: true } }
+              to: warning
+              reason: a first false claim
+            - on: seen
+              when: { fact: { name: noted.as:standing, op: eq, value: wanted } }
+              to: seizing
+              reason: he saw someone he is looking for
+            - on: topic
+              when: { fact: { name: noted.as:standing, op: eq, value: going-quietly } }
+              to: marching
+              reason: the arrested go quietly
+        warning:
+          transitions:
+            - on: heard
+              when: { fact: { name: heard.claim, op: eq, value: held } }
+              to: admitting
+              reason: he heard a claim that held
+            - on: heard
+              when:
+                all:
+                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:standing, op: eq, value: warned }
+              to: seizing
+              reason: a second false claim from someone he warned
+            - on: heard
+              when:
+                all:
+                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - not: { fact: { name: noted:standing, op: eq, value: true } }
+              to: warning
+              reason: a first false claim
+            - on: seen
+              when: { fact: { name: noted.as:standing, op: eq, value: wanted } }
+              to: seizing
+              reason: he saw someone he is looking for
+            - on: topic
+              when: { fact: { name: noted.as:standing, op: eq, value: going-quietly } }
+              to: marching
+              reason: the arrested go quietly
+            - on: time
+              to: posted
+              reason: it is done
+            - on: turn
+              to: posted
+              reason: it is done
+        admitting:
+          transitions:
+            - on: heard
+              when: { fact: { name: heard.claim, op: eq, value: held } }
+              to: admitting
+              reason: he heard a claim that held
+            - on: heard
+              when:
+                all:
+                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:standing, op: eq, value: warned }
+              to: seizing
+              reason: a second false claim from someone he warned
+            - on: heard
+              when:
+                all:
+                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - not: { fact: { name: noted:standing, op: eq, value: true } }
+              to: warning
+              reason: a first false claim
+            - on: seen
+              when: { fact: { name: noted.as:standing, op: eq, value: wanted } }
+              to: seizing
+              reason: he saw someone he is looking for
+            - on: topic
+              when: { fact: { name: noted.as:standing, op: eq, value: going-quietly } }
+              to: marching
+              reason: the arrested go quietly
+            - on: time
+              to: posted
+              reason: it is done
+            - on: turn
+              to: posted
+              reason: it is done
+        seizing:
+          transitions:
+            - on: heard
+              when: { fact: { name: heard.claim, op: eq, value: held } }
+              to: admitting
+              reason: he heard a claim that held
+            - on: heard
+              when:
+                all:
+                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:standing, op: eq, value: warned }
+              to: seizing
+              reason: a second false claim from someone he warned
+            - on: heard
+              when:
+                all:
+                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - not: { fact: { name: noted:standing, op: eq, value: true } }
+              to: warning
+              reason: a first false claim
+            - on: seen
+              when: { fact: { name: noted.as:standing, op: eq, value: wanted } }
+              to: seizing
+              reason: he saw someone he is looking for
+            - on: topic
+              when: { fact: { name: noted.as:standing, op: eq, value: going-quietly } }
+              to: marching
+              reason: the arrested go quietly
+            - on: time
+              to: posted
+              reason: it is done
+            - on: turn
+              to: posted
+              reason: it is done
+        marching:
+          transitions:
+            - on: heard
+              when: { fact: { name: heard.claim, op: eq, value: held } }
+              to: admitting
+              reason: he heard a claim that held
+            - on: heard
+              when:
+                all:
+                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:standing, op: eq, value: warned }
+              to: seizing
+              reason: a second false claim from someone he warned
+            - on: heard
+              when:
+                all:
+                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - not: { fact: { name: noted:standing, op: eq, value: true } }
+              to: warning
+              reason: a first false claim
+            - on: seen
+              when: { fact: { name: noted.as:standing, op: eq, value: wanted } }
+              to: seizing
+              reason: he saw someone he is looking for
+            - on: topic
+              when: { fact: { name: noted.as:standing, op: eq, value: going-quietly } }
+              to: marching
+              reason: the arrested go quietly
+            - on: time
+              to: posted
+              reason: it is done
+            - on: turn
+              to: posted
+              reason: it is done
+    outcomes:
+      warning:
+        - give: { topic: standing, as: warned, to: itself, about: party_in_sight }
+      admitting:
+        - give: { topic: admitted, to: itself, about: party_in_sight }
+      seizing:
+        - apply_status: { status: held, to: party_in_sight }
+        - give: { topic: standing, as: arrested, to: itself, about: party_in_sight }
+        - give: { topic: standing, as: wanted, to: itself, about: the_gone }
+      marching:
+        - apply_status: { status: marched-to-the-cells, to: party_in_sight }
+        - give: { topic: standing, as: jailed, to: itself, about: party_in_sight }
+    table:
+      hail:
+        - say: Halt. State your business at the king’s gate.
+
+room:
+  version: 3
+  id: room-1
+  name: The Front Gate
+  coordinateFrame: { horizontalPlane: world-xz, verticalAxis: world-y-up,
+    distanceUnit: world-scene-unit, hexRadius: 1,
+    footprintFrame: owner-local-xz }
+  scene:
+    version: 1
+    id: scene-1
+    name: The Front Gate
+    items: []
+    groups: []
+  room:
+    implicitRegionId: hall
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line: { start: { x: -9.5, z: 9.75 }, end: { x: 9.5, z: 9.75 } }
+        appearance:
+          assetRef: dnd5e:env:dark-fortress:45_wall_01
+          height: 3
+          thickness: 0.3
+          elevation: 0
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: { width: 19, depth: 0.5, offsetX: 0, offsetZ: 0 }
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door:
+              id: gate-wall-door
+              assetRef: dnd5e:env:dark-fortress:wall_door_double_01
+      - id: road-wall
+        label: road-wall
+        line: { start: { x: -9.5, z: 15.75 }, end: { x: 9.5, z: 15.75 } }
+        appearance:
+          assetRef: dnd5e:env:dark-fortress:45_wall_01
+          height: 3
+          thickness: 0.3
+          elevation: 0
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: { width: 19, depth: 0.5, offsetX: 0, offsetZ: 0 }
+        openings:
+          - id: road-wall-opening
+            position: 9.5
+            width: 2
+      - id: cells-wall
+        label: cells-wall
+        line: { start: { x: -9.5, z: 18.75 }, end: { x: 9.5, z: 18.75 } }
+        appearance:
+          assetRef: dnd5e:env:dark-fortress:45_wall_01
+          height: 3
+          thickness: 0.3
+          elevation: 0
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: { width: 19, depth: 0.5, offsetX: 0, offsetZ: 0 }
+        openings: []
+    regions:
+      - id: hall
+        name: Hall
+        lighting: { intensity: 1 }
+        cells:
+          - { r: 3, q: [[-5, 2]] }
+          - { r: 4, q: [[-6, 2]] }
+          - { r: 5, q: [[-6, 1]] }
+          - { r: 6, q: [[-7, 1]] }
+      - id: yard
+        name: Yard
+        lighting: { intensity: 1 }
+        cells:
+          - { r: 7, q: [[-7, 0]] }
+          - { r: 8, q: [[-8, 0]] }
+          - { r: 9, q: [[-8, -1]] }
+          - { r: 10, q: [[-9, -1]] }
+      - id: road
+        name: Road
+        lighting: { intensity: 1 }
+        cells:
+          - { r: 11, q: [[-9, -2]] }
+          - { r: 12, q: [[-10, -2]] }
+      - id: region-cells
+        name: Cells
+        lighting: { intensity: 1 }
+        cells:
+          - { r: 13, q: [[-10, -7]] }
+          - { r: 14, q: [[-11, -8]] }
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    partyStart: { q: -9, r: 12 }
+    monsterDeclarations:
+      - id: gate-1
+        ref: dnd5e:monsters:guard-captain
+        startingCell: { location: { q: -4, r: 8 }, facing: s }
+      - id: gate-2
+        ref: dnd5e:monsters:guard-captain
+        startingCell: { location: { q: -3, r: 8 }, facing: s }
+    doorBindings:
+      gate-wall-door: {}
+    monsterBindings:
+      gate-1:
+        faction: garrison
+        options:
+          - use: the-gate
+        behaviors:
+          - id: policy
+            use: gate-policy
+        behaviorState: policy
+        blockingStates:
+          - posted
+          - warning
+          - admitting
+          - seizing
+          - marching
+        posts:
+          posted:
+            door: gate-wall-door
+            against: entering
+            pass: { noted: admitted }
+            at:
+              - q: -4
+                r: 8
+          warning:
+            door: gate-wall-door
+            against: entering
+            pass: { noted: admitted }
+            at:
+              - q: -4
+                r: 8
+          admitting:
+            door: gate-wall-door
+            against: entering
+            pass: { noted: admitted }
+            at:
+              - q: -4
+                r: 8
+          seizing:
+            door: gate-wall-door
+            against: entering
+            pass: { noted: admitted }
+            at:
+              - q: -4
+                r: 8
+          marching:
+            door: gate-wall-door
+            against: entering
+            pass: { noted: admitted }
+            at:
+              - q: -4
+                r: 8
+      gate-2:
+        faction: garrison
+        options:
+          - use: the-gate
+        behaviors:
+          - id: policy
+            use: gate-policy
+        behaviorState: policy
+        blockingStates:
+          - posted
+          - warning
+          - admitting
+          - seizing
+          - marching
+        posts:
+          posted:
+            door: gate-wall-door
+            against: entering
+            pass: { noted: admitted }
+            at:
+              - q: -3
+                r: 8
+          warning:
+            door: gate-wall-door
+            against: entering
+            pass: { noted: admitted }
+            at:
+              - q: -3
+                r: 8
+          admitting:
+            door: gate-wall-door
+            against: entering
+            pass: { noted: admitted }
+            at:
+              - q: -3
+                r: 8
+          seizing:
+            door: gate-wall-door
+            against: entering
+            pass: { noted: admitted }
+            at:
+              - q: -3
+                r: 8
+          marching:
+            door: gate-wall-door
+            against: entering
+            pass: { noted: admitted }
+            at:
+              - q: -3
+                r: 8
