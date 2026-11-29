@@ -33,7 +33,12 @@
 #                         each other's givings come due (the round wakes whoever
 #                         now sees her).
 #   a-dose                a heal and nothing else.
-# The guard also has one line, `insult`: a checked one (only a checked line
+# A SENTRY is not in this file: a test adds one by text (a hostile creature at
+# the far east of a longer hall who walks toward the doorway; it cannot see the
+# yard, and sees her once it stands there), to form a fight WHILE a status's
+# rounds pass. The guard does not step on seeing someone on his side (`allied`).
+# The guard has a line `march` (it gives the status to the speaker, as a line
+# does), and one more, `insult`: a checked one (only a checked line
 # pays the world's round), whose answer, pass or fail, gives him the note that
 # bars the speaker; the note wakes him (`on: topic`) at that round.
 version: 5
@@ -104,8 +109,9 @@ behaviorDefinitions:
         watching:
           transitions:
             - on: seen
+              when: { not: { fact: { name: stance, op: eq, value: allied } } }
               to: seizing
-              reason: he saw someone
+              reason: he saw someone who is not on his side
             - on: topic
               when: { fact: { name: noted.as:standing, op: eq, value: barred } }
               to: seizing
@@ -247,6 +253,11 @@ room:
       guard:
         faction: garrison
         options:
+          - id: march
+            say: Take me to the cells.
+            success:
+              - say: Off you go.
+                apply_status: { status: marched-to-the-cells, to: speaker }
           - id: insult
             say: You are the Mad King's dog, and you always were.
             check:

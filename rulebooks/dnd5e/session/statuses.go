@@ -59,6 +59,8 @@ import (
 // told by the encounter's own record entries; as the social verbs do for a
 // row's own `relocate:`, nothing here reads them.
 //
+// A PIECE THE ENCOUNTER REFUSES ENDS ITS GIVING, NOT THE VERB: see [carryOut].
+//
 // A status that HOLDS NOTHING is given every time: there is no application
 // to remember and no timer to arm or clear.
 
@@ -173,11 +175,21 @@ func refuseNoRoomAhead(scope *writeScope, answered []askedStatus) error {
 // the resolver did not do is one call on the verb's encounter (this file's
 // doc). A piece that is already done (a heal) is skipped.
 //
-// Errors: [ErrUnknownContent] for a piece this build does not know; the
-// encounter's own refusal for a piece it refuses (a member in a fight, a held
-// walk), translated as the package translates the encounter's errors.
+// A PIECE THE ENCOUNTER REFUSES ENDS THAT GIVING THERE AND DOES NOT FAIL THE
+// VERB (rpg-project#989, amendment 1 of slice 6j): the pieces before it
+// happened, the pieces after it are not carried out, and a fade out already
+// shown is closed with one fade in (itself unwritten if the encounter refuses
+// that too, a closed run). A fight is always a way out: rounds that form a
+// fight around a member leave her in it where she stood, not set down. It
+// holds for a line's status and for a state's.
+//
+// SWALLOWED: the error of [encounter.Encounter.Show], [encounter.Encounter.PassRounds],
+// [encounter.Encounter.FreeCellsIn] and [encounter.Encounter.Relocate] when a
+// piece calls them. RETURNED: a piece this build does not know
+// ([ErrUnknownContent]); nothing else here can fail.
 func carryOut(scope *writeScope, g encounter.GrantedStatus, pieces []resolution.WhenGivenDone) error {
 	shown := statusSourceRef(g.Grant.ID)
+	faded := false
 	for _, piece := range pieces {
 		if !piece.ForCaller {
 			continue
@@ -186,10 +198,12 @@ func carryOut(scope *writeScope, g encounter.GrantedStatus, pieces []resolution.
 		switch piece.Kind {
 		case status.WhenGivenFadeOut:
 			_, err = scope.enc.Show(&encounter.ShowInput{Member: g.Member, Show: encounter.ShowFadeOut, Cause: shown})
+			faded = err == nil
 		case status.WhenGivenWords:
 			_, err = scope.enc.Show(&encounter.ShowInput{Member: g.Member, Show: encounter.ShowWords, Words: piece.Text, Cause: shown})
 		case status.WhenGivenFadeIn:
 			_, err = scope.enc.Show(&encounter.ShowInput{Member: g.Member, Show: encounter.ShowFadeIn, Cause: shown})
+			faded = faded && err != nil
 		case status.WhenGivenRounds:
 			_, err = scope.enc.PassRounds(&encounter.PassRoundsInput{Members: []encounter.MemberID{g.Member}, Rounds: piece.Amount})
 		case status.WhenGivenRelocate:
@@ -198,7 +212,11 @@ func carryOut(scope *writeScope, g encounter.GrantedStatus, pieces []resolution.
 			return fmt.Errorf("%w: status %q: when_given act %q is not carried out here", ErrUnknownContent, g.Grant.ID, piece.Kind)
 		}
 		if err != nil {
-			return fmt.Errorf("status %q for %q: %s: %w", g.Grant.ID, g.Member, piece.Kind, translate(err))
+			if faded {
+				// Closed once; if this is refused too nothing more is done.
+				_, _ = scope.enc.Show(&encounter.ShowInput{Member: g.Member, Show: encounter.ShowFadeIn, Cause: shown})
+			}
+			return nil
 		}
 	}
 	return nil

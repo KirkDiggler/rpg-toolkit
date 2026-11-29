@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -61,7 +62,7 @@ type edit struct{ old, new string }
 // the changes a test makes to the one site file; each old text is asserted to be there.
 var (
 	// guardHasNoSight takes away the guard's sighting, leaving only the note.
-	guardHasNoSight = edit{"            - on: seen\n              to: seizing\n              reason: he saw someone\n", ""}
+	guardHasNoSight = edit{"            - on: seen\n              when: { not: { fact: { name: stance, op: eq, value: allied } } }\n              to: seizing\n              reason: he saw someone who is not on his side\n", ""}
 	// guardGivesAll gives the status to the party the guard sees of the one seen.
 	guardGivesAll = edit{"apply_status: { status: marched-to-the-cells, to: the_one_named }", "apply_status: { status: marched-to-the-cells, to: party_in_sight }"}
 	// theCellsAreFull points the march at the room whose one cell is taken.
@@ -77,6 +78,36 @@ var (
 	theJailerSendsBack     = edit{"apply_status: { status: a-dose, to: the_one_named }", "apply_status: { status: marched-back, to: the_one_named }"}
 )
 
+// theSentryComes is a hostile creature at the far east of a longer hall who
+// walks toward the doorway, eleven cells off: it does not see the yard, and in
+// the second round it stands where it sees (-3,7). Each edit is an addition.
+var theSentryComes = []edit{
+	{"          - { r: 3, q: [[-5, 2]] }\n", "          - { r: 3, q: [[-5, 8]] }\n"},
+	{"factions:\n  - id: garrison\n", "factions:\n  - id: garrison\n  - id: wardens\n"},
+	{"  - { between: [garrison, party], stance: neutral }\n", "  - { between: [garrison, party], stance: neutral }\n  - { between: [wardens, garrison], stance: allied }\n  - { between: [wardens, party], stance: hostile }\n"},
+	{"behaviorDefinitions:\n", `behaviorDefinitions:
+  sentry-policy:
+    recipe:
+      ref: site:behaviors:sentry-policy
+      initial: at-the-door
+      states:
+        at-the-door:
+          transitions:
+            - on: time
+              do:
+                - pick: at-the-door
+            - on: turn
+              do:
+                - pick: at-the-door
+    table:
+      at-the-door:
+        - when: { enemy: none }
+          toward: { at: { q: -3, r: 6 } }
+`},
+	{"      - id: sleeper\n", "      - id: sentry\n        ref: dnd5e:monsters:guard-captain\n        startingCell: { location: { q: 8, r: 3 }, facing: w }\n      - id: sleeper\n"},
+	{"      sleeper:\n        faction: garrison\n", "      sleeper:\n        faction: garrison\n      sentry:\n        faction: wardens\n        behaviors:\n          - id: policy\n            use: sentry-policy\n        behaviorState: policy\n"},
+}
+
 // load reads the site and compiles it with the edits made.
 func (s *StateStatusSuite) load(edits ...edit) (dungeonspec.Compiled, error) {
 	raw, err := os.ReadFile("testdata/a-guard-marches-you-walk.yaml")
@@ -91,6 +122,10 @@ func (s *StateStatusSuite) load(edits ...edit) (dungeonspec.Compiled, error) {
 
 // host launches the site, with the edits, for the party given.
 func (s *StateStatusSuite) host(party []string, edits ...edit) *session.Manager {
+	return s.hostWith(party, edits)
+}
+
+func (s *StateStatusSuite) hostWith(party []string, edits []edit) *session.Manager {
 	var err error
 	s.compiled, err = s.load(edits...)
 	s.Require().NoError(err, "the site compiles")
@@ -185,6 +220,10 @@ func (s *StateStatusSuite) told(mgr *session.Manager, who string) []string {
 				to = string(region)
 			}
 			out = append(out, fmt.Sprintf("relocate:%s:%s:%s:to=%s:words=%q", b.Mover.ID, b.End, b.Cause, to, b.Words))
+		case session.ClockEntry:
+			if b.Mark == session.ClockFightFormed {
+				out = append(out, "fight-formed")
+			}
 		case session.SpeechAct:
 			if b.Words != nil {
 				out = append(out, "say:"+b.Speaker.ID+":"+*b.Words)
@@ -491,4 +530,65 @@ func (s *StateStatusSuite) TestTheContentCheckReachesAStatesStatus() {
 	s.Require().Len(checked.Refusals, 1)
 	s.Equal("statuses.marched-to-the-cells", checked.Refusals[0].Path)
 	s.Contains(checked.Refusals[0].Message, `"region-cellz" is not a region of this site`)
+}
+
+// a march that a fight interrupts: the fade out and the words, the fight
+// forming during the rounds, no set down of hers, and the fade in that closes
+// the fade out.
+func theMarchInterrupted() []string {
+	return []string{
+		"show:fade_out:" + marchedCause,
+		"show:words:" + marchWords + ":" + marchedCause,
+		"fight-formed",
+		"show:fade_in:" + marchedCause,
+	}
+}
+
+// onlyMarchActs is told() reduced to the shown acts, her own set downs and
+// the fight forming, so the order of a march and a fight can be read.
+func onlyMarchActs(all []string, who string) []string {
+	var out []string
+	for _, line := range all {
+		if strings.HasPrefix(line, "show:") || strings.HasPrefix(line, "relocate:"+who+":") || line == "fight-formed" {
+			out = append(out, line)
+		}
+	}
+	return out
+}
+
+// Amendment 1, Test 1. Catches a creature's machine failing a player's verb
+// from the middle of a status: the march comes due for alice, a hostile
+// sentry walks into sight of her while the five rounds pass, the fight forms,
+// and the set down is refused ("member is in a fight"). That ends the giving
+// there and not the verb: she is shown the fade out and the words, is not
+// set down, and the fade in closes the fade out; she stands where she stood,
+// in the fight, whose forming is in her acts.
+func (s *StateStatusSuite) TestAFightFormsWhileTheRoundsPass() {
+	mgr := s.host([]string{"alice"}, theSentryComes...)
+	s.comesInto(mgr, "alice", stateYardBeside, stateSeenCell)
+	s.Require().Empty(onlyMarchActs(s.told(mgr, "alice"), "alice"), "no fight yet: the sentry cannot see the yard")
+
+	s.wait(mgr, "alice")
+
+	s.Equal(theMarchInterrupted(), onlyMarchActs(s.told(mgr, "alice"), "alice"),
+		"the pieces before the fight, no set down, the fade closed, and the fight")
+	s.Equal(stateSeenCell, s.where(mgr, "alice"), "she stands where she stood")
+	enc, err := mgr.LoadWorldForTest(context.Background(), "sess")
+	s.Require().NoError(err)
+	s.Equal(encounter.ClockTurn, memberClock(s.T(), enc, "alice"), "in the fight")
+}
+
+// Amendment 1, Test 2. The same from a line's status: the line lands (his
+// answer is said), the same acts, the same end.
+func (s *StateStatusSuite) TestAFightFormsWhileALinesRoundsPass() {
+	mgr := s.host([]string{"alice"}, append(slices.Clone(theSentryComes), guardHasNoSight)...)
+	s.comesInto(mgr, "alice", stateYardBeside, stateSeenCell)
+
+	_, err := speakAsOffered(context.Background(), mgr, &session.SpeakInput{Session: "sess", Member: "alice", Target: "guard", OptionID: "march"})
+
+	s.Require().NoError(err, "the line lands")
+	got := s.told(mgr, "alice")
+	s.Equal([]string{"say:guard:Off you go."}, aloud(got, "guard"), "his answer is said")
+	s.Equal(theMarchInterrupted(), onlyMarchActs(got, "alice"))
+	s.Equal(stateSeenCell, s.where(mgr, "alice"), "she stands where she stood")
 }
