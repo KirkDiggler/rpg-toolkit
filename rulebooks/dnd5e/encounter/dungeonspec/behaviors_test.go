@@ -60,7 +60,7 @@ func (s *behaviorSourceSuite) TestBindingsPreserveDefinitionAndAttachmentIdentit
 }
 
 func (s *behaviorSourceSuite) TestNotificationSelectionsRefuseBeforeSourceAcceptance() {
-	for _, on := range []string{"clock:world", "clock:fight", "heard", "seen", "deed", "fact"} {
+	for _, on := range []string{"clock:world", "clock:fight", "heard", "deed", "fact"} {
 		for _, form := range []string{"sequence", "concrete"} {
 			s.Run(form+"/"+on, func() {
 				from, to := "{on: time, do: [{pick: move}]}", "{on: '"+on+"', do: [{pick: move}]}"
@@ -74,7 +74,7 @@ func (s *behaviorSourceSuite) TestNotificationSelectionsRefuseBeforeSourceAccept
 			})
 		}
 	}
-	for _, on := range []string{"time", "turn", "barred"} {
+	for _, on := range []string{"time", "turn", "seen", "barred"} {
 		s.Run("authorized/"+on, func() {
 			raw := strings.Replace(string(s.raw), "{on: time, do: [{pick: move}]}", "{on: "+on+", do: [{pick: move}]}", 1)
 			_, err := dungeonspec.Load([]byte(raw))

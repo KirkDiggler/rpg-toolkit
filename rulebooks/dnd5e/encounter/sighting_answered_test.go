@@ -164,3 +164,35 @@ func TestADownGuardDoesNotActOnASighting(t *testing.T) {
 	require.Zero(t, saaSaid(t, enc), "a creature who is down says nothing")
 	require.False(t, out.Answered)
 }
+
+// Test 7b: a guard the same refresh put in a fight does not act on the
+// sighting, and his machine does not step: the beat is not kept.
+func TestAGuardThatTheSightingPutInAFightDoesNotAct(t *testing.T) {
+	states := map[string]machine.State{
+		"calm":  {Transitions: []machine.Transition{{On: beatSeen, To: "alarm", Do: []machine.Act{{Pick: "alarm"}}}}},
+		"alarm": {},
+	}
+	g := soGuardIn(t, nil)
+	g.Behaviors.Instances[0].Instance.Recipe = *recipe(t, "calm", states)
+	table := holds()
+	table["alarm"] = []Answer{{Weight: 1, Say: saaLine, Loudness: string(LoudnessShout), Fact: string(saaFact)}}
+	g.Behaviors.Instances[0].Instance.Table = table
+	sight := &saSight{}
+	in := postedSetup(sight, g, saRaider("rex", 4))
+	in.Field.Factions = append(in.Field.Factions, FactionInput{ID: saRaiders})
+	in.Field.Dispositions = append(in.Field.Dispositions,
+		DispositionInput{Between: [2]FactionID{postedGarrison, saRaiders}, Stance: StanceHostile})
+	enc, err := NewEncounter(in)
+	require.NoError(t, err)
+	sight.guard = 1_000_000
+
+	require.Contains(t, saSees(t, enc, sight), MemberID("rex"), "he sees his enemy")
+	fighting, err := enc.inFight(soGuard)
+	require.NoError(t, err)
+	require.True(t, fighting, "precondition: the same refresh put him in a fight")
+	saWake(t, enc)
+
+	require.Equal(t, "calm", stateOf(enc, soGuard), "his machine did not step")
+	require.Zero(t, saaSaid(t, enc), "and nothing was said")
+	require.False(t, enc.world.knowsFact(soGuard, saaFact))
+}
