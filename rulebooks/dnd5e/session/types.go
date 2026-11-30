@@ -1892,10 +1892,11 @@ type SpeakOptionRow struct {
 	// (rpg-project#924).
 	Interaction string `json:"interaction,omitempty"`
 
-	// Revision is [SpeakOptionRow.Interaction]'s revision as the menu was
-	// read. The request brings it back in [SpeakInput.Revision]; a reply at
-	// any other revision is [ErrStaleOption]. Zero, and never read, for a
-	// line that touches no interaction.
+	// Revision is the line's revision as the menu was read. A line said to a
+	// creature always has one: the conversation's for a line that touches
+	// one, and otherwise the revision of what the creature has noted about
+	// the speaker. The request brings it back in [SpeakInput.Revision]; a
+	// reply at any other revision is [ErrStaleOption].
 	Revision uint64 `json:"revision,omitempty"`
 
 	// Pending is true while somebody's checked line holds this line's

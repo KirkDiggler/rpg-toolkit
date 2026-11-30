@@ -358,18 +358,23 @@ var (
 	ErrNoOption = errors.New("no such option for this speaker")
 
 	// ErrStaleOption is [Manager.Speak]'s refusal for a reply sent at an
-	// older revision of the conversation than the one the line reads now
-	// (rpg-project#924, operator 2026-11-11: "yeah we can refuse that"). The
-	// host-seam twin of encounter.ErrStaleOption. The conversation moved
-	// since the menu was read — an advance, or a reservation placed, settled
-	// or released — and the reply is NEVER re-read against the state as it
-	// is now, because the same line can carry different stakes from
-	// different states.
+	// older revision than the one the line reads now (rpg-project#924,
+	// operator 2026-11-11: "yeah we can refuse that"; rpg-project#989). The
+	// host-seam twin of encounter.ErrStaleOption. It is refused in two cases:
+	// the conversation the line touches moved since the menu was read (an
+	// advance, or a reservation placed, settled or released), or what the one
+	// spoken to has noted about the speaker changed since then. A reply is
+	// NEVER re-read against the state as it is now, because the same line can
+	// carry different stakes from different states.
+	//
+	// A reply that carries no revision is judged as things are now: a roll
+	// already made is never refused as stale (ruled 2026-11-30), and a line
+	// paused on its speaker's roll decision is answered without one.
 	//
 	// Returned BEFORE anything is charged, rolled or recorded. A client
-	// refreshes the panel and says the conversation moved on; it is not an
-	// error the player made.
-	ErrStaleOption = errors.New("the conversation moved on since this line was offered")
+	// refreshes the panel and shows the words; it is not an error the player
+	// made.
+	ErrStaleOption = errors.New("They see you differently than when you looked; look again.") //nolint:staticcheck // the player's sentence
 
 	// ErrLineReserved is [Manager.Speak]'s refusal for a line that is
 	// PENDING: it reads or advances a conversation somebody's checked line

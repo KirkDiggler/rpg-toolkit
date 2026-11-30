@@ -55,12 +55,13 @@ type SpeakInput struct {
 	OptionID string
 
 	// Revision is the line's [SpeakOptionRow.Revision], verbatim from the
-	// menu it was picked off (rpg-project#924). A line that reads or
-	// advances an interaction is refused [ErrStaleOption] at any other
-	// revision — the conversation moved since the menu was read — and
-	// [ErrLineReserved] while somebody's checked line holds it. Both are
-	// refused before anything is charged, rolled or recorded. Not read for
-	// a line that touches no interaction.
+	// menu it was picked off (rpg-project#924). A line said to a creature is
+	// refused [ErrStaleOption] at any other revision — the conversation it
+	// touches moved, or what the creature has noted about the speaker
+	// changed, since the menu was read — and a line that reads or advances
+	// an interaction is [ErrLineReserved] while somebody's checked line
+	// holds it. Both are refused before anything is charged, rolled or
+	// recorded. A reply that carries none is judged as things are now.
 	Revision uint64
 }
 
