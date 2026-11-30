@@ -763,9 +763,16 @@ func (s *SpeakSuite) TestALineWaitingOnAFactIsOfferedOnlyOnceTheSpeakerKnowsIt()
 	row := s.row(mgr)
 	s.Equal([][2]string{{"goblin", "threaten"}}, menu(row), "the line waiting on a fact is not listed")
 	s.Require().Len(row.SpeakOptions, 1)
+	// EDITED (rpg-project#1366). OLD: the row was compared whole, with no
+	// Revision ("a line that touches no interaction carries none"). NEW: a
+	// line said to a creature always has a revision (what it has noted about
+	// the speaker), so it is read nonzero and the rest of the row is compared.
+	s.NotZero(row.SpeakOptions[0].Revision, "a line said to a creature always carries a revision")
+	got := row.SpeakOptions[0]
+	got.Revision = 0
 	s.Equal(session.SpeakOptionRow{
 		Target: "goblin", OptionID: "threaten", Line: "Drop the bow or I drop you.", Available: true,
-	}, row.SpeakOptions[0], "the line, verbatim, and who offers it")
+	}, got, "the line, verbatim, and who offers it")
 
 	// THE DOOR AGREES WITH THE OFFER, and refuses before anything happens.
 	before := len(s.beats(mgr, "alice"))

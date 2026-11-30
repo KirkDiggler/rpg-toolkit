@@ -290,10 +290,18 @@ func (s *SpeakWorldSuite) TestSpeakIsOfferedFreeInFreeRoam() {
 	s.Require().Len(decl.Candidates, 1, "one witness in the room")
 	s.Equal("goblin", decl.Candidates[0].Member)
 	s.True(decl.Candidates[0].Available, "a witness within reach is an available candidate")
+	// EDITED (rpg-project#1366). OLD: the rows were compared whole, with no
+	// Revision. NEW: a line said to a creature always carries a revision, so
+	// each is read nonzero and cleared before the rest of the rows are compared.
+	speakRowsSeen := append([]session.SpeakOptionRow(nil), decl.SpeakOptions...)
+	for i := range speakRowsSeen {
+		s.NotZero(speakRowsSeen[i].Revision, "a line said to a creature always carries a revision")
+		speakRowsSeen[i].Revision = 0
+	}
 	s.Equal([]session.SpeakOptionRow{
 		{Target: "goblin", OptionID: "threaten", Line: threatLine().Say, Available: true},
 		{Target: "goblin", OptionID: "appeal", Line: appealLine().Say, Available: true},
-	}, decl.SpeakOptions, "every line, in the author's order, with the words the character says")
+	}, speakRowsSeen, "every line, in the author's order, with the words the character says")
 	s.Require().NotNil(decl.Information)
 	s.NotEmpty(decl.Information.Description)
 }
