@@ -17,6 +17,9 @@
 #   "We are the king's new sparring partners. Feel that arm."
 #                                           holds for the sandbox barbarian
 #                                           and fighter (athletics, DC 1).
+#   "I’m with the ones you just let in."    always holds (athletics, DC 1), and
+#                                           is offered only by a guard who has
+#                                           let someone ELSE through.
 # What the gate does:
 #   1. Come within two cells of a guard: he hails you.
 #   2. A first false claim: each guard who heard it steps into `warning` and
@@ -40,6 +43,9 @@
 #      garrison turns when its mind knows it. (An author who would rather he
 #      seized them again writes `to: seizing` on that step in place of its
 #      `do`.)
+#   9. The one who comes after: a guard who has noted `admitted` about anyone,
+#      and not about you, offers you "I’m with the ones you just let in."; it
+#      holds, he hears a claim that held, and admits you as he admitted them.
 version: 5
 key: the-front-gate-walk
 play: { void: transparent, lighting: bright, standing: centre-covered }
@@ -135,6 +141,23 @@ conversations:
         failure:
           - say: I have felt stronger.
             give: { topic: tried-sparring, to: spoken_to, about: party_in_sight }
+      - id: with-them
+        say: I’m with the ones you just let in.
+        check:
+          - ability: athletics
+            dc: 1
+        requires:
+          - noted: { topic: admitted, about: anyone }
+          - not: { noted: tried-with-them }
+          - not: { noted: admitted }
+          - not: { noted: { topic: standing, as: arrested } }
+          - not: { noted: { topic: standing, as: going-quietly } }
+          - not: { noted: { topic: standing, as: jailed } }
+        success:
+          - say: Go on, then. Keep up with your own next time.
+        failure:
+          - say: Then you can wait for them out here.
+            give: { topic: tried-with-them, to: spoken_to, about: party_in_sight }
       - id: come-quietly
         say: We’ll come quietly.
         requires:
