@@ -424,10 +424,10 @@ func (e *Encounter) offered(actor, other MemberID, options []Option) ([]OfferedO
 	for i, row := range inspection.Rows {
 		switch {
 		case row.Eligible:
-			out = append(out, e.offerOf(options[i], false, ""))
+			out = append(out, e.offerOf(options[i], actor, other, false, ""))
 		case !hasUnmet(row):
 			hold := e.holdOf(options[i])
-			offered := e.offerOf(options[i], true, e.pendingOnFor(actor, hold.Holder))
+			offered := e.offerOf(options[i], actor, other, true, e.pendingOnFor(actor, hold.Holder))
 			// AN ABANDONED ROLL IS TOLD TO ITS HOLDER ALONE, on the reserved
 			// line (rpg-project#938): theirs to resume declined and settle.
 			offered.Abandoned = hold.Abandoned && hold.Holder == actor && hold.Option == options[i].ID
@@ -574,7 +574,20 @@ type SpeakInput struct {
 	// refused [ErrStaleOption] unless it names that interaction's revision
 	// now — or, for the settle of a reserved line, the revision it was
 	// reserved at. Zero is never current, so it is always refused for such a
-	// line. Not read for a line that touches no interaction.
+	// line.
+	//
+	// A line that touches no interaction and is said to a creature is offered
+	// at the revision of what that creature has noted about the asker
+	// (rpg-project#1365): a reply that carries an older one is refused
+	// [ErrStaleOption] the same way, before anything is charged, rolled or
+	// reserved. A reply that carries NO revision (zero) is judged as things
+	// are now, for two reasons: a roll already made is never refused as stale
+	// (a checked line that pauses on its speaker's roll decision comes back to
+	// Speak with no revision when it touches no conversation, because it
+	// reserves nothing); and a host that never read the revision, and many
+	// tests, say a line with none. THE COST: a host that does not send the
+	// offer's revision back is not protected. Not read for a line said to a
+	// prop.
 	Revision uint64
 
 	// Skill is the approach the check was made with — one of the option's

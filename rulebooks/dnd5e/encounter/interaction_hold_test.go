@@ -83,7 +83,9 @@ func (s *InteractionSuite) TestLinesCarryTheirInteractionsRevision() {
 	s.Equal(theFrontGate, offer["guest"].Interaction)
 	s.Equal(uint64(1), offer["guest"].Revision, "a fresh gate is at revision one")
 	s.Empty(offer["greet"].Interaction)
-	s.Zero(offer["greet"].Revision, "a line touching no interaction carries no revision")
+	// Edited by rpg-project#1365. Old: s.Zero(offer["greet"].Revision, "a line touching no interaction carries no revision")
+	// New: a line touching no interaction, said to a creature, carries the revision of what he has noted.
+	s.NotZero(offer["greet"].Revision, "a line touching no interaction, said to a creature, carries what he has noted")
 
 	s.Require().NoError(s.claim(enc, alice, "guest", false))
 	s.Greater(s.offer(enc, alice)["troupe"].Revision, offer["troupe"].Revision, "the warned gate moved its revision")
