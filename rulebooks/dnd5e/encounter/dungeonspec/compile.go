@@ -693,7 +693,7 @@ func predicateOf(p *PredicateSpec) encounter.Trigger {
 	case predicateNoted:
 		// A creature's option's `requires` and a post's `pass` only
 		// (rpg-project#928); refused elsewhere.
-		return encounter.TriggerRecognized{Topic: encounter.TopicID(p.Noted), As: p.NotedAs}
+		return encounter.TriggerRecognized{Topic: encounter.TopicID(p.Noted), As: p.NotedAs, Anyone: p.NotedAbout == encounter.WhoAnyone}
 	default:
 		return nil
 	}

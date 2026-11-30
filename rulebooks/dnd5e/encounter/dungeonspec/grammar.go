@@ -721,6 +721,10 @@ func (g *grammar) optionRequires(path string, p *PredicateSpec, props map[string
 			g.fail(path+".noted", "%s", errNotedOnProp)
 		case !given:
 			g.fail(path+".noted", "%s", topicNeverGiven(p.Noted))
+		case p.NotedAbout != "" && !notedAboutAllowed(p.NotedAbout):
+			g.fail(path+".noted.about", "%s", notedAboutRefusal(p.NotedAbout))
+		case p.NotedAbout == encounter.WhoAnyone && p.NotedAs != "":
+			g.fail(path+".noted.about", "%s", errAnyoneTakesNoValue)
 		case p.NotedAs != "" && g.values != nil && !g.values.givesAs(p.Noted, p.NotedAs):
 			g.fail(path+".noted", "%s", errNothingGivesValue("this line", p.Noted, p.NotedAs))
 		}
@@ -797,6 +801,41 @@ func (g *grammar) optionAdvance(path string, a *AdvanceSpec, checked bool) {
 // optionRequiresForms is the sentence naming what an option may require.
 const optionRequiresForms = "an option requires one or a list of { fact: <id> }, { carries: <prop id> }, " +
 	"{ interaction: { id, in: [<state>] } }, { noted: <topic> }, or { not: } one of them"
+
+// errAnyoneTakesNoValue is the sentence a `noted` about anyone that also asks
+// a value is refused with (rpg-project#989): the machine's `noted.anyone:`
+// takes no value either, and no line needs one yet.
+const errAnyoneTakesNoValue = "`about: anyone` takes no `as`: a note about anyone is asked by its topic alone, " +
+	"as the machine's `noted.anyone:` is; drop the `as`, or ask about the speaker"
+
+// errPassAboutAnyone and errPassAboutSpeaker are the sentences a pass's
+// `noted` is refused with when it says `about` (rpg-project#989): a pass
+// judges the walker.
+const (
+	errPassAboutAnyone = "a pass judges the walker, so it asks what the holder has noted about the walker " +
+		"and takes no `about: anyone`: leave `about` out"
+	errPassAboutSpeaker = "a pass has no speaker, it judges the walker: leave `about` out"
+)
+
+// notedAboutAllowed is whether a line's `noted` may say this `about`: the
+// who-words the table allows in a line's `requires`
+// ([encounter.WhoInRequires]), not a second list.
+func notedAboutAllowed(word string) bool {
+	_, ok := encounter.WhoWordAt(encounter.WhoInRequires, word)
+
+	return ok
+}
+
+// notedAboutRefusal is the sentence an `about` no line's `noted` takes is
+// refused with, listing the words the table allows.
+func notedAboutRefusal(word string) string {
+	var words []string
+	for _, w := range encounter.WhoWordsIn(encounter.WhoInRequires) {
+		words = append(words, "`"+w+"`")
+	}
+
+	return fmt.Sprintf("a noted's `about` says whom the note is about: %s, not %q", strings.Join(words, " or "), word)
+}
 
 // errNotedOnProp is the sentence a `noted` requirement on a prop's line is
 // refused with: a prop is never the one spoken to that notes anything.

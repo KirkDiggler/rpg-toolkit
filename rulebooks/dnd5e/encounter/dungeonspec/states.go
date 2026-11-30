@@ -199,6 +199,17 @@ func passRefusal(at string, p *PassSpec, topics map[string]bool, values topicVal
 			if !topics[pred.Noted] {
 				return path + ".noted", topicNeverGiven(pred.Noted)
 			}
+			// A PASS JUDGES THE WALKER (rpg-project#989): it has no speaker
+			// to be the one a note is about, and no "anyone" to ask.
+			switch pred.NotedAbout {
+			case "":
+			case encounter.WhoAnyone:
+				return path + ".noted.about", errPassAboutAnyone
+			case encounter.WhoTheSpeaker:
+				return path + ".noted.about", errPassAboutSpeaker
+			default:
+				return path + ".noted.about", notedAboutRefusal(pred.NotedAbout)
+			}
 			if pred.NotedAs != "" && values != nil && !values.givesAs(pred.Noted, pred.NotedAs) {
 				return path + ".noted", errNothingGivesValue("this pass", pred.Noted, pred.NotedAs)
 			}

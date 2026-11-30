@@ -692,6 +692,11 @@ type TriggerData struct {
 	// As is a `recognized` trigger's value (rpg-project#1007); written only
 	// for that kind, and only when it asks for one.
 	As string `json:"as,omitempty"`
+
+	// Anyone is a `recognized` trigger asking about anybody, not about "me"
+	// (rpg-project#989); written only for that kind, and only when true. A
+	// blob without it is a note about "me".
+	Anyone bool `json:"anyone,omitempty"`
 }
 
 // triggerDataFrom renders a trigger for the blob — ONE switch for endings and
@@ -724,7 +729,7 @@ func triggerDataFrom(t Trigger) TriggerData {
 	case TriggerInteraction:
 		return TriggerData{Kind: "interaction", Interaction: t.Interaction, States: slices.Clone(t.In)}
 	case TriggerRecognized:
-		return TriggerData{Kind: "recognized", Topic: t.Topic, As: t.As}
+		return TriggerData{Kind: "recognized", Topic: t.Topic, As: t.As, Anyone: t.Anyone}
 	}
 	return TriggerData{}
 }
@@ -764,7 +769,7 @@ func triggerFromData(td TriggerData) (Trigger, error) {
 	case "interaction":
 		return TriggerInteraction{Interaction: td.Interaction, In: slices.Clone(td.States)}, nil
 	case "recognized":
-		return TriggerRecognized{Topic: td.Topic, As: td.As}, nil
+		return TriggerRecognized{Topic: td.Topic, As: td.As, Anyone: td.Anyone}, nil
 	case "not":
 		if td.Not == nil {
 			return nil, fmt.Errorf("not names nothing to negate: %w", ErrNoEnding)

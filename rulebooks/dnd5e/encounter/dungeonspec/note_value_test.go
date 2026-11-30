@@ -293,7 +293,9 @@ func TestDungeonspec_NoteValue_TheFileIsRefusedWhereItIsWrong(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "line 1")
 		require.Contains(t, err.Error(), "by")
-		require.Contains(t, err.Error(), "a noted takes topic, as")
+		// rpg-project#989 slice 8i EDIT: the list gains `about`.
+		// Old: "a noted takes topic, as". New: "a noted takes topic, as, about".
+		require.Contains(t, err.Error(), "a noted takes topic, as, about")
 	})
 
 	t.Run("a noted mapping with no topic", func(t *testing.T) {

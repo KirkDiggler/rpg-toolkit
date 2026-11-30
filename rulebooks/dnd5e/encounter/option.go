@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior/selection"
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
+	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/play/record"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -121,7 +122,9 @@ type Option struct {
 	// (the run's interaction is in one of the named states — judged per run,
 	// not per speaker, #916 R2), a [TriggerRecognized] (the creature spoken
 	// to holds the topic about the speaker, rpg-project#928; refused on a
-	// prop's line), or a `not` of one. Each
+	// prop's line; with [TriggerRecognized.Anyone] the creature spoken to
+	// holds it about ANYBODY, the speaker included, rpg-project#989), or a
+	// `not` of one. Each
 	// is one named requirement in the pool [Encounter.evaluateOptions]
 	// builds, and the line is offered only when all of them are Met. No
 	// other trigger is a requirement, and a nil item names nothing; the door
@@ -471,6 +474,17 @@ func (e *Encounter) requirementHolds(actor, other MemberID, requires Trigger) bo
 		// THE OTHER PARTY'S HOLDING ABOUT ME (rpg-project#928): a line said
 		// to a prop has no other party, and never holds. The arrested rule
 		// is [Encounter.hasNoted]'s, a machine's `noted:` asking alike.
+		if t.Anyone {
+			// ABOUT ANYBODY (rpg-project#989): the machine's own read, of
+			// the creature spoken to; the speaker counts as anyone. A line
+			// said to a prop has no other party and never holds.
+			if other == "" || t.Topic == "" {
+				return false
+			}
+			held, ok := e.holdsAboutAnybody(other, perception.Topic(t.Topic))
+
+			return held && ok
+		}
 		return e.hasNotedAs(other, actor, t.Topic, t.As)
 	default:
 		return false
@@ -1249,6 +1263,9 @@ func validateOptionRequirement(what string, requires Trigger) error {
 	case TriggerRecognized:
 		if t.Topic == "" {
 			return fmt.Errorf("%s is recognition and names no topic", what)
+		}
+		if t.Anyone && t.As != "" {
+			return fmt.Errorf("%s: %w", what, errAnyoneWithValue)
 		}
 	default:
 		return fmt.Errorf("%s is a %T: an option requires a fact, a holding, an interaction's state or recognition, "+

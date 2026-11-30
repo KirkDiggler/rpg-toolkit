@@ -107,6 +107,10 @@ var whoWords = []WhoWord{
 	{Word: string(RecognitionPartyInSight), Role: WhoAbout, Label: "the party of the one the beat names that it sees", Allowed: WhoInStateGiveAbout},
 	{Word: WhoTheGone, Role: WhoAbout, Label: "the party of the one the beat names that it saw and does not see now", Allowed: WhoInStateGiveAbout},
 	{Word: WhoTheSpeaker, Role: WhoRead, Label: "the speaker", Allowed: WhoInRequires},
+	// A LINE'S `noted: { topic, about: anyone }` (rpg-project#989, slice 8i):
+	// the same read a machine's `noted.anyone:` makes, asked of the creature
+	// the line is said to.
+	{Word: WhoAnyone, Role: WhoRead, Label: "anyone", Allowed: WhoInRequires},
 	{Word: WhoTheWalker, Role: WhoRead, Label: "the walker", Allowed: WhoInPass},
 	{Word: WhoTheOneNamed, Role: WhoRead, Label: "the one the beat names", Allowed: WhoInNoted},
 	{Word: WhoTheOneNamed, Role: WhoRead, Label: "the one the beat names", Allowed: WhoInNotedAs},

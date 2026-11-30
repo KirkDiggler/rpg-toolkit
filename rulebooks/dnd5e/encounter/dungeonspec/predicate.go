@@ -131,6 +131,14 @@ type PredicateSpec struct {
 	// the topic is noted at all, whatever it carries. Non-empty must be a
 	// value some give of that topic carries.
 	NotedAs string
+
+	// NotedAbout is whom the note is about (rpg-project#989, slice 8i): the
+	// `about` of `{ noted: { topic: admitted, about: anyone } }`, one of the
+	// who-words the table allows in a line's `requires` ([encounter.WhoInRequires]).
+	// Empty and `the_speaker` mean what a plain `noted:` means. `anyone` asks
+	// whether the creature spoken to has noted the topic about anybody, the
+	// speaker included; it takes no `as`, and is for a line, never a pass.
+	NotedAbout string
 }
 
 // InteractionPredicateSpec is the interaction form's own object: which
@@ -305,7 +313,7 @@ func (p *PredicateSpec) UnmarshalYAML(value *yaml.Node) error {
 	}
 	*p = PredicateSpec{
 		Round: obj.Round, Down: obj.Down, Fact: obj.Fact, Stance: obj.Stance, Carries: obj.Carries, RetiredHolds: obj.RetiredHolds, Left: obj.Left,
-		Not: obj.Not, Interaction: obj.Interaction, Noted: obj.Noted.Topic, NotedAs: obj.Noted.As,
+		Not: obj.Not, Interaction: obj.Interaction, Noted: obj.Noted.Topic, NotedAs: obj.Noted.As, NotedAbout: obj.Noted.About,
 	}
 
 	// A form that decoded to its own zero value said the key and nothing
@@ -323,10 +331,12 @@ func (p *PredicateSpec) UnmarshalYAML(value *yaml.Node) error {
 type notedForm struct {
 	Topic string
 	As    string
+	// About is whom the note is about (rpg-project#989); empty when not written.
+	About string
 }
 
 // notedKeys is every key a noted mapping takes, in the order a refusal lists them.
-var notedKeys = []string{"topic", "as"}
+var notedKeys = []string{"topic", "as", "about"}
 
 // UnmarshalYAML reads a noted as a plain word or a mapping, refusing any other
 // key by name and line, and a mapping with no topic as an author halfway
@@ -344,6 +354,7 @@ func (n *notedForm) UnmarshalYAML(value *yaml.Node) error {
 	var body struct {
 		Topic string `yaml:"topic"`
 		As    string `yaml:"as"`
+		About string `yaml:"about"`
 	}
 	if err := value.Decode(&body); err != nil {
 		return err
@@ -351,7 +362,7 @@ func (n *notedForm) UnmarshalYAML(value *yaml.Node) error {
 	if body.Topic == "" {
 		return fmt.Errorf("line %d: a noted names the topic: write `noted: { topic: <topic>, as: <value> }`", value.Line)
 	}
-	n.Topic, n.As = body.Topic, body.As
+	n.Topic, n.As, n.About = body.Topic, body.As, body.About
 
 	return nil
 }
@@ -419,6 +430,13 @@ func (p *PredicateSpec) String() string {
 	case predicateInteraction:
 		return fmt.Sprintf("{ interaction: { id: %s, in: [%s] } }", p.Interaction.ID, strings.Join(p.Interaction.In, ", "))
 	case predicateNoted:
+		if p.NotedAbout != "" {
+			as := ""
+			if p.NotedAs != "" {
+				as = ", as: " + p.NotedAs
+			}
+			return fmt.Sprintf("{ noted: { topic: %s%s, about: %s } }", p.Noted, as, p.NotedAbout)
+		}
 		if p.NotedAs != "" {
 			return fmt.Sprintf("{ noted: { topic: %s, as: %s } }", p.Noted, p.NotedAs)
 		}

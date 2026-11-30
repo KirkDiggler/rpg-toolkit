@@ -20,7 +20,13 @@ import (
 // fields, even nil. Channel intent is compiled content; it is not lighting logic.
 // This pin must be recomputed after a base merge, not taken from either side.
 // ContentHash is engine-version-local; legacy persisted SiteHash is separate.
-const castleContentHash = "4bcaf68f2ab7eaba85181e0f5ec28e793a938924f46e65c76cc38fe51791f836"
+//
+// rpg-project#989 slice 8i EDIT: the hash walks compiled fields by reflection,
+// so the new `TriggerRecognized.Anyone` field moves it though the castle's
+// YAML is byte-identical. Old: 4bcaf68f2ab7eaba85181e0f5ec28e793a938924f46e65c76cc38fe51791f836.
+// The committed compiled picture (TestEveryContentFileCompilesToItsCommittedPicture)
+// is unchanged: the field is left out when false.
+const castleContentHash = "b9cf108f4e956bc5683d0de6b3656e720fca13a896bd675abc9e2de768554f75"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()
