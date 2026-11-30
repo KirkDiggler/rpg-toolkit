@@ -1129,6 +1129,18 @@ func (e *Encounter) tellRecognition(
 	return nil
 }
 
+// errAnyoneWithValue is the refusal of a [TriggerRecognized] about anyone
+// that also asks a value (rpg-project#989): the machine's `noted.anyone:`
+// takes none, and no line needs one yet. The engine's own door says what the
+// compiler says.
+var errAnyoneWithValue = errors.New("a requirement about anyone takes no value: `Anyone` with `As` is the machine's " +
+	"`noted.anyone:`, which takes none; drop `As`, or ask about the speaker")
+
+// errAnyoneOnAPass is the refusal of a [TriggerRecognized] about anyone on a
+// post's pass (rpg-project#989): a pass judges the walker.
+var errAnyoneOnAPass = errors.New("a pass judges the walker, so it cannot ask what the holder has noted about anyone: " +
+	"drop `Anyone`")
+
 // errRecognizedOnProp is the refusal of a `recognized` requirement on a
 // prop's line: a prop holds nothing about anybody.
 var errRecognizedOnProp = errors.New("a prop notes nothing about anybody, so a line said to one cannot ask what it has noted")

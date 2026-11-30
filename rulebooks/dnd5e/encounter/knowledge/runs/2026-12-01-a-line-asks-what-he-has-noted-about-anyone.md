@@ -9,6 +9,8 @@ Slice [rpg-project#1375](https://github.com/KirkDiggler/rpg-project/issues/1375)
 - `anyone` is a who-word of `requires` beside `the_speaker`; the grammar validates `about` through `WhoWordAt` — [rpg-project#1375](https://github.com/KirkDiggler/rpg-project/issues/1375).
 - Production files changed: `recognition.go`, `option.go`, `machine.go`, `data.go`, `whowords.go`, `dungeonspec/predicate.go`, `grammar.go`, `states.go`, `compile.go`, `readback/words.go` — [rpg-project#1375](https://github.com/KirkDiggler/rpg-project/issues/1375).
 
+- Amendment 1: the engine's own door refuses `Anyone` with `As` (`validateOptionRequirement`, line or pass, plain or under a `not`) and `Anyone` on a pass (`validatePass`, `post.go`), with `errAnyoneWithValue` and `errAnyoneOnAPass` in `recognition.go` — [amendment](https://github.com/KirkDiggler/rpg-project/issues/1375#issuecomment-7290230508).
+
 ## Decided
 
 - A pass's `about` is refused in `passRefusal` at `<pass>.noted.about`: `anyone` and `the_speaker` each with their own sentence, any other word with the line's unknown-word sentence — the issue named the first two and left the third to the table check — [rpg-project#1375](https://github.com/KirkDiggler/rpg-project/issues/1375).
@@ -23,4 +25,4 @@ Slice [rpg-project#1375](https://github.com/KirkDiggler/rpg-project/issues/1375)
 
 ## Mistaken
 
-- none observed — [rpg-project#1375](https://github.com/KirkDiggler/rpg-project/issues/1375).
+- The brief put the two refusals at the compiler's door only; a hand-built or saved requirement was judged silently as something else until amendment 1 — [amendment](https://github.com/KirkDiggler/rpg-project/issues/1375#issuecomment-7290230508).

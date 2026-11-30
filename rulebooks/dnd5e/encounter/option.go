@@ -1264,6 +1264,9 @@ func validateOptionRequirement(what string, requires Trigger) error {
 		if t.Topic == "" {
 			return fmt.Errorf("%s is recognition and names no topic", what)
 		}
+		if t.Anyone && t.As != "" {
+			return fmt.Errorf("%s: %w", what, errAnyoneWithValue)
+		}
 	default:
 		return fmt.Errorf("%s is a %T: an option requires a fact, a holding, an interaction's state or recognition, "+
 			"or not one", what, requires)

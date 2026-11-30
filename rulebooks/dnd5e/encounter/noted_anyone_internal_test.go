@@ -95,3 +95,60 @@ func TestAnAnyoneRequirementIsSavedAndReadBack(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), "Anyone")
 }
+
+// TestTheEnginesDoorRefusesWhatTheCompilerRefusesAboutAnyone (amendment 1):
+// a requirement built by hand, or read back from a blob, never passes the
+// compiler, so the engine's own door refuses the two shapes the compiler
+// refuses.
+func TestTheEnginesDoorRefusesWhatTheCompilerRefusesAboutAnyone(t *testing.T) {
+	const (
+		withValue = "a requirement about anyone takes no value: `Anyone` with `As` is the machine's `noted.anyone:`, " +
+			"which takes none; drop `As`, or ask about the speaker"
+		onAPass = "a pass judges the walker, so it cannot ask what the holder has noted about anyone: drop `Anyone`"
+	)
+	byLine := func(t *testing.T, ask Trigger) error {
+		t.Helper()
+		g := recognisingGuard(t, postedGuard, holdNorthWest, true)
+		g.Options = append(g.Options, Option{ID: "hall", Say: "Which way?", Requires: []Trigger{ask}})
+		_, err := NewEncounter(recognisingSetup(t, false, g))
+
+		return err
+	}
+	byPass := func(t *testing.T, ask Trigger) error {
+		t.Helper()
+		g := recognisingGuard(t, postedGuard, holdNorthWest, false)
+		for state, p := range g.Posts {
+			p.Pass = []Trigger{ask}
+			g.Posts[state] = p
+		}
+		_, err := NewEncounter(recognisingSetup(t, false, g))
+
+		return err
+	}
+	valued := TriggerRecognized{Topic: admittedTopic, As: "x", Anyone: true}
+	anyone := TriggerRecognized{Topic: admittedTopic, Anyone: true}
+
+	t.Run("A1 a line about anyone with a value", func(t *testing.T) {
+		for name, ask := range map[string]Trigger{"plain": valued, "under a not": TriggerNot{Inner: valued}} {
+			err := byLine(t, ask)
+			require.ErrorIs(t, err, ErrBadMember, name)
+			require.ErrorContains(t, err, withValue, name)
+		}
+	})
+	t.Run("A1 a pass about anyone with a value is refused too", func(t *testing.T) {
+		err := byPass(t, valued)
+		require.ErrorIs(t, err, ErrBadMember)
+		require.ErrorContains(t, err, withValue)
+	})
+	t.Run("A2 a pass about anyone", func(t *testing.T) {
+		for name, ask := range map[string]Trigger{"plain": anyone, "under a not": TriggerNot{Inner: anyone}} {
+			err := byPass(t, ask)
+			require.ErrorIs(t, err, ErrBadMember, name)
+			require.ErrorContains(t, err, onAPass, name)
+		}
+	})
+	t.Run("A3 a line about anyone with no value is accepted", func(t *testing.T) {
+		require.NoError(t, byLine(t, anyone))
+		require.NoError(t, byLine(t, TriggerNot{Inner: anyone}))
+	})
+}
