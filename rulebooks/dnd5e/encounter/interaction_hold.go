@@ -35,8 +35,12 @@ import (
 // warning from `fresh` and an arrest from `warned-guest`, so a re-read reply
 // would change the stakes under the player's finger (operator, 2026-11-11).
 //
-// A line that touches no interaction carries no revision and is never
-// revision-checked: whatever it is sent with is not read.
+// A line that touches no interaction and is said to a creature carries the
+// revision of what that creature has noted about the asker
+// ([Encounter.noteRevision], rpg-project#1365), and a reply that carries an
+// older one is refused the same way. A reply that carries NO revision is
+// judged as things are now ([SpeakInput.Revision]); a line said to a prop
+// carries none and is never revision-checked.
 //
 // # One interaction per line
 //
@@ -213,8 +217,11 @@ type OfferedOption struct {
 	// for a line that touches none.
 	Interaction InteractionID
 
-	// Revision is [OfferedOption.Interaction]'s revision now — what a reply
-	// to this line sends back. Zero for a line that touches no interaction.
+	// Revision is what a reply to this line sends back: [OfferedOption.Interaction]'s
+	// revision now for a line that touches an interaction; for a line that
+	// touches none and is said to a creature, the revision of what that
+	// creature has noted about the asker ([Encounter.noteRevision],
+	// rpg-project#1365), never zero; zero for a line said to a prop.
 	Revision uint64
 
 	// Pending is whether the line waits on somebody's roll: shown, and
@@ -348,6 +355,16 @@ func (e *Encounter) lineDoor(
 		if revision != want {
 			return Option{}, fmt.Errorf("line %q was offered at revision %d of interaction %q, which is at %d: %w",
 				id, revision, iid, want, ErrStaleOption)
+		}
+	} else if other != "" && revision != 0 {
+		// A LINE THAT TOUCHES NO CONVERSATION, SAID TO A CREATURE, is offered
+		// at what that creature has noted about the asker
+		// ([Encounter.noteRevision]; rpg-project#1365). A reply that carries
+		// none is judged as things are now ([SpeakInput.Revision]).
+		if want := e.noteRevision(other, actor); revision != want {
+			return Option{}, fmt.Errorf(
+				"line %q was offered when what %q had noted about the speaker was at %d, which is at %d: %w",
+				id, other, revision, want, ErrStaleOption)
 		}
 	}
 	choice, err := selection.Choose(&selection.ChooseInput{Evaluation: evaluation, ID: id})
@@ -563,8 +580,8 @@ type ChooseOptionInput struct {
 	// OptionID names the line. REQUIRED.
 	OptionID string
 
-	// Revision is the [OfferedOption.Revision] the line was offered at; not
-	// read for a line that touches no interaction.
+	// Revision is the [OfferedOption.Revision] the line was offered at; see
+	// [SpeakInput.Revision] for what is read when it is zero.
 	Revision uint64
 
 	// Range is the host's reach, exactly [SpeakInput.Range]: zero means
@@ -608,7 +625,7 @@ func (e *Encounter) ChooseOption(in *ChooseOptionInput) (*ChooseOptionOutput, er
 		return nil, err
 	}
 
-	return &ChooseOptionOutput{Option: e.offerOf(admitted.option, false, "")}, nil
+	return &ChooseOptionOutput{Option: e.offerOf(admitted.option, in.Actor, in.Target, false, "")}, nil
 }
 
 // reply is the input as a [lineReply].
@@ -622,7 +639,7 @@ func (in *ChooseOptionInput) reply() lineReply {
 // offerOf is one line as offered: deep-copied, with the interaction it
 // touches and that interaction's revision now, whether it is pending, and
 // who it waits on as the asker may be told it.
-func (e *Encounter) offerOf(o Option, pending bool, pendingOn MemberID) OfferedOption {
+func (e *Encounter) offerOf(o Option, asker, other MemberID, pending bool, pendingOn MemberID) OfferedOption {
 	out := OfferedOption{Option: cloneOption(o), Pending: pending, PendingOn: pendingOn}
 
 	if id, ok := optionInteraction(o); ok {
@@ -630,6 +647,10 @@ func (e *Encounter) offerOf(o Option, pending bool, pendingOn MemberID) OfferedO
 		if r, ok := e.interactions[id]; ok {
 			out.Revision = r.revision
 		}
+	} else if other != "" {
+		// A line that touches no conversation, said to a creature, carries
+		// what that creature has noted about the asker (rpg-project#1365).
+		out.Revision = e.noteRevision(other, asker)
 	}
 	return out
 }

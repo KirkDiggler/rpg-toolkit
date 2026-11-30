@@ -625,6 +625,57 @@ func (e *Encounter) hasNotedAs(holder, subject MemberID, topic TopicID, as strin
 	return noteValueOf(held.Payload) == as
 }
 
+// noteRevision is the revision of what holder has noted about subject
+// (rpg-project#1365): one number MADE FROM THE NOTES, never counted and never
+// saved, so it is the same after a save and a load and moves exactly when a
+// note's topic or value does.
+//
+// Rests on [perception.Perception.About]: every holding the holder has about
+// the subject, one per topic, sorted by topic. A NOTE IS TOLD FROM A SIGHTING
+// BY ITS TOPIC: a sighting (what he sees of them, changing every step) lives
+// on the default topic, the empty one; a note (a give, an arrest's, a
+// state's) lives on a named topic. Only the named topics are read. Each
+// contributes its topic and its value ([noteValueOf]), never its raw payload,
+// which also names the line that gave it: the same value given again by
+// another line changes nothing. The pairs are folded in topic order by a
+// 64-bit FNV-1a over topic, a zero byte, value, a zero byte; a result of zero
+// becomes one, so a holder with no note about the subject has a revision too
+// and it is not zero (zero is "no revision", and a reply that carries none is
+// judged as things are now). A holding that cannot be read counts as no note:
+// the door then asks the same question the offer asked.
+func (e *Encounter) noteRevision(holder, subject MemberID) uint64 {
+	const (
+		offset = 14695981039346656037
+		prime  = 1099511628211
+	)
+	sum := uint64(offset)
+	mix := func(b byte) {
+		sum ^= uint64(b)
+		sum *= prime
+	}
+	held, err := e.intelLog.About(sightMember(holder), sightMember(subject))
+	if err == nil {
+		for _, h := range held {
+			if h.Topic == "" {
+				continue
+			}
+			for _, b := range []byte(h.Topic) {
+				mix(b)
+			}
+			mix(0)
+			for _, b := range []byte(noteValueOf(h.Payload)) {
+				mix(b)
+			}
+			mix(0)
+		}
+	}
+	if sum == 0 {
+		return 1
+	}
+
+	return sum
+}
+
 // notedValue is the value of the note holder holds about subject on topic, as
 // [Encounter.hasNoted] reads it now: the empty string when nothing is noted,
 // or the note carries no value (rpg-project#1007).

@@ -734,9 +734,13 @@ var (
 
 	// ErrStaleOption is returned when a line that reads or advances one of
 	// the run's interactions is sent back with a revision that is not the
-	// interaction's revision now (rpg-project#924, design #916 R5: validated
-	// and reserved before dice). The conversation moved since the menu was
-	// offered, so the reply is refused with nothing spent, rolled or
+	// interaction's revision now, or when a line that touches none, said to a
+	// creature, is sent back with a revision that is not the revision of what
+	// that creature has noted about the speaker now (rpg-project#1365; a reply
+	// with no revision is judged as things are now). For a
+	// conversation (rpg-project#924, design #916 R5: validated and reserved
+	// before dice) the conversation moved since the menu was offered, and
+	// either way the reply is refused with nothing spent, rolled or
 	// reserved, and NEVER re-read against the state as it is now: the same
 	// line can carry different stakes from different states. A zero revision
 	// on such a line is refused as stale too: every interaction is offered at
