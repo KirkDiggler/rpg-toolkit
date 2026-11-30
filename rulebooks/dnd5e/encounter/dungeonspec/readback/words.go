@@ -148,9 +148,15 @@ func (b *builder) triggerWords(t encounter.Trigger, ctx lineContext) (string, []
 			held = fmt.Sprintf(", and only while %s is still held under the arrest: not once a fight has broken the hold, "+
 				"nor once jailed", ctx.me)
 		}
+		about, aboutWho := ctx.me, ctx.about
+		if v.Anyone {
+			// ABOUT ANYBODY (rpg-project#989): no arrest hold to read, and
+			// the who-word is the one the table lists for `requires`.
+			about, aboutWho, held = "anyone", encounter.WhoAnyone, ""
+		}
 		return fmt.Sprintf("%s has noted %s about %s%s",
-				ctx.other, topicWords(string(v.Topic), v.As), ctx.me, held),
-			noteAskEdges(string(v.Topic), v.As, "asks", false, ctx.about, ctx.whose...)
+				ctx.other, topicWords(string(v.Topic), v.As), about, held),
+			noteAskEdges(string(v.Topic), v.As, "asks", false, aboutWho, ctx.whose...)
 	case encounter.TriggerInteraction:
 		in := quoteAll(v.In)
 		state := "in the state " + joinOr(in)
@@ -171,9 +177,13 @@ func (b *builder) triggerWords(t encounter.Trigger, ctx lineContext) (string, []
 			if in.Topic == encounter.TopicArrested {
 				held = fmt.Sprintf(", or does but %s is no longer held under the arrest (a fight broke the hold, or jailed)", ctx.me)
 			}
+			about, aboutWho := ctx.me, ctx.about
+			if in.Anyone {
+				about, aboutWho, held = "anyone", encounter.WhoAnyone, ""
+			}
 			return fmt.Sprintf("%s has NOT noted %s about %s%s",
-					ctx.other, topicWords(string(in.Topic), in.As), ctx.me, held),
-				noteAskEdges(string(in.Topic), in.As, "asks", true, ctx.about, ctx.whose...)
+					ctx.other, topicWords(string(in.Topic), in.As), about, held),
+				noteAskEdges(string(in.Topic), in.As, "asks", true, aboutWho, ctx.whose...)
 		case encounter.TriggerFact:
 			return fmt.Sprintf("%s does NOT know the fact %s", me, quote(string(in.Fact))),
 				[]Connection{{Kind: "fact", ID: string(in.Fact), Role: "asks"}}

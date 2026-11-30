@@ -118,6 +118,14 @@ type TriggerRecognized struct {
 	// today's question exactly. Non-empty is true only for a note that
 	// carries exactly this value, and must be one some give carries.
 	As string `json:"As,omitempty"`
+
+	// Anyone makes the question "does the creature spoken to hold this topic
+	// about ANYBODY" (rpg-project#989, slice 8i), the speaker included: the
+	// read a machine's `noted.anyone:` makes, by the same function
+	// ([Encounter.holdsAboutAnybody]). False is the question this type has
+	// always asked, about "me". Only a line's `requires` may set it, and with
+	// no [TriggerRecognized.As]: no line needs a value about anyone yet.
+	Anyone bool `json:"Anyone,omitempty"`
 }
 
 // isTrigger marks TriggerRecognized as a Trigger.
@@ -576,6 +584,22 @@ func (e *Encounter) applyGrants(o Option, beaten bool, row int, line recognition
 		}
 	}
 	return formed, statuses, nil
+}
+
+// holdsAboutAnybody reports whether holder holds topic about ANYBODY: any
+// subject he holds that named topic about, the speaker of a line included,
+// read from his OWN holdings and never the truth. THE ONE READ a machine's
+// `noted.anyone:` guard ([addGuardFacts]) and a line's `about: anyone`
+// ([TriggerRecognized.Anyone]) both make, so the two cannot come to mean
+// different things. ok is false when the read failed, so a guard leaves the
+// fact unknown and a line fails closed.
+func (e *Encounter) holdsAboutAnybody(holder MemberID, topic perception.Topic) (held, ok bool) {
+	holdings, err := e.intelLog.OnTopic(sightMember(holder), topic)
+	if err != nil {
+		return false, false
+	}
+
+	return len(holdings) > 0, true
 }
 
 // recognizes reports whether holder holds topic about subject: the one

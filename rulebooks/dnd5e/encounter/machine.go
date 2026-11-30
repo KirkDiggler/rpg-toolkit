@@ -121,11 +121,11 @@ func addGuardFacts(facts map[machine.FactName]machine.FactSpec, g *machine.Guard
 			if !ok {
 				return nil, false
 			}
-			held, err := me.e.intelLog.OnTopic(sightMember(me.id), topic)
-			if err != nil {
+			held, ok := me.e.holdsAboutAnybody(me.id, topic)
+			if !ok {
 				return nil, false
 			}
-			return len(held) > 0, true
+			return held, true
 		}}
 	}
 	// WHAT THIS CREATURE HAS NOTED ABOUT THE ONE THIS BEAT IS ABOUT
