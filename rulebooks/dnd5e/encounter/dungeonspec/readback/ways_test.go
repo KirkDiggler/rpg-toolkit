@@ -308,19 +308,25 @@ func byLine(rb *readback.ReadBack, line string) *readback.Statement {
 	return nil
 }
 
-// g2Pass is g2's post's pass, to replace.
-const g2Pass = "            pass: { noted: admitted }\n            at:\n              - { q: 1, r: 0 }"
+// g2Post is g2's whole post, to take away where a test needs the door held by
+// g1 alone.
+const g2Post = "        posts:\n          ready:\n            door: gate-door\n            against: entering\n" +
+	"            pass: { noted: admitted }\n            at:\n              - { q: 1, r: 0 }\n"
 
-// TestWays_Site_AGrantHeardByEveryHolderIsAWay: g1's `claim` makes g1 hold
-// `admitted` and g2 hold it heard (g2 carries `gate`): every holder's pass
-// is met.
-func (s *WaysSiteSuite) TestWays_Site_AGrantHeardByEveryHolderIsAWay() {
+// TestWays_Site_AHeardGiveWithNoConversationIsPartialPastTwoHolders: g1's
+// `claim` gives `admitted` heard by whoever caught its words. The read-back
+// does not know whose ears those are, so the line is a way past the guard it
+// is said to and is partial for g2, which still holds.
+func (s *WaysSiteSuite) TestWays_Site_AHeardGiveWithNoConversationIsPartialPastTwoHolders() {
 	w := byLine(s.read(), "g1/claim")
 	s.Require().NotNil(w)
-	s.Equal(readback.KindWayLine, w.Kind)
-	s.True(connected(*w, "bar", "hold", "lifts"))
-	s.Contains(w.Sentence, "a holder who did not witness it keeps holding")
+	s.Equal(readback.KindWayPartial, w.Kind)
+	s.True(connected(*w, "creature", "g2", "still-holds"))
+	s.False(connected(*w, "creature", "g1", "still-holds"), "the one it is said to is lifted")
 }
+
+// g2Pass is g2's post's pass, to replace.
+const g2Pass = "            pass: { noted: admitted }\n            at:\n              - { q: 1, r: 0 }"
 
 // TestWays_Site_ALineOnANonHolderIsNoWay (probe m1): `bribe` on a creature
 // holding no post, with no conversation and no heard_by, reaches no holder.
@@ -374,10 +380,11 @@ func (s *WaysSiteSuite) TestWays_Site_EveryHolderOnAPasswordIsAKnownWay() {
 	s.Nil(byLine(rb, "g1/claim"), "a grant meets no pass made only of a fact")
 }
 
-// TestWays_Site_AMixedPassNeedsItsFact (probe m3): g2's pass is `admitted`
-// AND the password; `claim` is a way that needs the password too.
+// TestWays_Site_AMixedPassNeedsItsFact (probe m3): g2's post is taken away, so
+// g1 alone holds the door, and its pass is `admitted` AND the password;
+// `claim`, said to g1, is a way that needs the password too.
 func (s *WaysSiteSuite) TestWays_Site_AMixedPassNeedsItsFact() {
-	rb := s.read(g2Pass, "            pass: [{ noted: admitted }, { fact: password }]\n            at:\n              - { q: 1, r: 0 }")
+	rb := s.read(g2Post, "", g1Pass, "            pass: [{ noted: admitted }, { fact: password }]\n            at:\n              - { q: 2, r: 0 }")
 	w := byLine(rb, "g1/claim")
 	s.Require().NotNil(w)
 	s.Equal(readback.KindWayLine, w.Kind)
@@ -386,9 +393,11 @@ func (s *WaysSiteSuite) TestWays_Site_AMixedPassNeedsItsFact() {
 }
 
 // TestWays_Site_ALockedAndHeldDoorHasTwoBars (probe m5): the lock's ways
-// lift the lock, the holders' ways the hold, and each says the other bar.
+// lift the lock, the holder's ways the hold, and each says the other bar. g2's
+// post is taken away, so g1 alone holds the door and `claim`, said to g1,
+// lifts the hold.
 func (s *WaysSiteSuite) TestWays_Site_ALockedAndHeldDoorHasTwoBars() {
-	rb := s.read("      gate-door: {closed: true}", "      gate-door:\n        closed: true\n        locked:\n          - ability: str\n            dc: 12")
+	rb := s.read(g2Post, "", "      gate-door: {closed: true}", "      gate-door:\n        closed: true\n        locked:\n          - ability: str\n            dc: 12")
 	bars := map[string][]readback.Kind{}
 	for _, w := range waysThrough(rb, siteGate) {
 		for _, c := range w.Connects {
@@ -415,21 +424,6 @@ func (s *WaysSiteSuite) TestWays_Site_TwoApproachesWithOneToolKeepBothParts() {
 	w := byLine(rb, "g1/claim")
 	s.Require().NotNil(w)
 	s.Equal([]string{"ability:dex=12+tool:dnd5e:item:thieves-tools", "ability:int=12+tool:dnd5e:item:thieves-tools"}, approaches(*w))
-}
-
-// TestWays_Site_AnArrestWithNoJailHasNoWay: the hail site's arrest has no
-// jail, so nobody passes and no way is said (the join says so).
-func (s *WaysSiteSuite) TestWays_Site_AnArrestWithNoJailHasNoWay() {
-	rb, err := readback.Of(arrestingHailSite(s.T(), "    approach: { within: 2 }\n"))
-	s.Require().NoError(err)
-	var passages int
-	for _, j := range joinsOf(rb) {
-		if j.Kind == readback.KindJoinPassage {
-			passages++
-			s.Empty(waysThrough(rb, j.About.ID))
-		}
-	}
-	s.Equal(1, passages)
 }
 
 // g1Pass is g1's post's pass, to replace.

@@ -338,13 +338,6 @@ type grammarInput struct {
 	// `use:` row there is refused here.
 	Bundled bool
 
-	// Interactions is every root `interactions:` entry by id, with the
-	// states and beats its recipe declares (rpg-project#922): what an
-	// option's `{ interaction }` requirement and `advance` may name. A nil
-	// entry is one declared and refused at its own path, so a line naming
-	// it is not refused a second time. A dialect with none leaves it nil.
-	Interactions map[string]*interactionShape
-
 	// LineTopics is every topic a line's success or failure row gives
 	// (rpg-project#929, #932): with the interactions' outcomes, what a
 	// `noted` requirement may name.
@@ -357,44 +350,18 @@ type grammarInput struct {
 	Values topicValues
 }
 
-// interactionShape is what an option may name of one root interaction: the
-// states its recipe declares and the beats it listens for.
-type interactionShape struct {
-	states map[string]bool
-	beats  map[string]bool
-
-	// topics is every topic the interaction's outcomes grant
-	// (rpg-project#928): what a `noted` requirement may name.
-	topics map[string]bool
-}
-
-// topics is every topic a root interaction's outcomes grant.
+// topics is every topic a line's success or failure row gives.
 func (g *grammar) topics() map[string]bool {
 	out := map[string]bool{}
 	for topic := range g.lineTopics {
 		out[topic] = true
 	}
-	for _, shape := range g.interactions {
-		if shape != nil {
-			for topic := range shape.topics {
-				out[topic] = true
-			}
-		}
-	}
 	return out
 }
 
-// grants reports whether any root interaction's outcomes grant topic.
+// grants reports whether any line's row gives topic.
 func (g *grammar) grants(topic string) bool {
-	if g.lineTopics[topic] {
-		return true
-	}
-	for _, shape := range g.interactions {
-		if shape != nil && shape.topics[topic] {
-			return true
-		}
-	}
-	return false
+	return g.lineTopics[topic]
 }
 
 // grammar judges one document's gameplay vocabulary, reporting every defect
@@ -446,9 +413,6 @@ type grammar struct {
 	// doors is [grammarInput.Doors].
 	doors map[string]bool
 
-	// interactions is [grammarInput.Interactions].
-	interactions map[string]*interactionShape
-
 	// lineTopics is [grammarInput.LineTopics].
 	lineTopics map[string]bool
 
@@ -469,7 +433,6 @@ func newGrammar(in grammarInput) *grammar {
 		bundled:              in.Bundled,
 		picked:               in.Picked,
 		doors:                in.Doors,
-		interactions:         in.Interactions,
 		lineTopics:           in.LineTopics,
 		values:               in.Values,
 	}
@@ -638,7 +601,6 @@ func (g *grammar) options(path string, options []OptionSpec, props map[string]bo
 			g.fail(p+"."+string(encounter.AnswerFailure), "%s", errOptionPlainFails)
 		}
 		g.optionRequirements(p+".requires", o.Requires, props, isProp)
-		g.optionAdvance(p+".advance", o.Advance, o.Check != nil)
 		for _, verdict := range []struct {
 			key  string
 			rows []AnswerSpec
@@ -702,8 +664,6 @@ func (g *grammar) optionRequires(path string, p *PredicateSpec, props map[string
 	}
 	switch form := p.Form(); form {
 	case "", predicateFact:
-	case predicateInteraction:
-		g.interactionRequirement(path+".interaction", p.Interaction)
 	case predicateNoted:
 		// `noted` ASKS WHAT SOMEONE HAS IN MIND, `carries` WHAT IS IN HAND
 		// (rpg-project#1005): a prop's id under `noted` is pointed at
@@ -744,63 +704,9 @@ func (g *grammar) optionRequires(path string, p *PredicateSpec, props map[string
 	}
 }
 
-// interactionRequirement judges an option's `{ interaction: { id, in } }`:
-// a root interaction this document declares, and every state one its recipe
-// declares — a requirement nobody can ever meet is a line nobody can ever be
-// offered.
-func (g *grammar) interactionRequirement(path string, p *InteractionPredicateSpec) {
-	shape, declared := g.interactions[p.ID]
-	if !declared {
-		g.fail(path+".id", "%q is not an interaction in this dungeon: declare it under root `interactions:`", p.ID)
-		return
-	}
-	if shape == nil {
-		return
-	}
-	for i, state := range p.In {
-		if !shape.states[state] {
-			g.fail(fmt.Sprintf("%s.in[%d]", path, i), "%q is not a state of interaction %q", state, p.ID)
-		}
-	}
-}
-
-// optionAdvance judges an option's `advance`: a root interaction this
-// document declares, at least one beat, no failure beat on a plain line
-// (it cannot be missed), and every beat one some state of the recipe
-// listens for — a verdict that could never land is refused.
-func (g *grammar) optionAdvance(path string, a *AdvanceSpec, checked bool) {
-	if a == nil {
-		return
-	}
-	shape, declared := g.interactions[a.Interaction]
-	switch {
-	case a.Interaction == "":
-		g.fail(path+".interaction", "an advance names the interaction it steps")
-		return
-	case !declared:
-		g.fail(path+".interaction", "%q is not an interaction in this dungeon: declare it under root `interactions:`",
-			a.Interaction)
-		return
-	}
-	if a.Success == "" && a.Failure == "" {
-		g.fail(path, "an advance steps its interaction on `success`, `failure` or both, and this names neither")
-	}
-	if !checked && a.Failure != "" {
-		g.fail(path+".failure", "%s", errOptionPlainFails)
-	}
-	if shape == nil {
-		return
-	}
-	for _, beat := range []struct{ key, beat string }{{"success", a.Success}, {"failure", a.Failure}} {
-		if beat.beat != "" && !shape.beats[beat.beat] {
-			g.fail(path+"."+beat.key, "no state of interaction %q listens for %q", a.Interaction, beat.beat)
-		}
-	}
-}
-
 // optionRequiresForms is the sentence naming what an option may require.
 const optionRequiresForms = "an option requires one or a list of { fact: <id> }, { carries: <prop id> }, " +
-	"{ interaction: { id, in: [<state>] } }, { noted: <topic> }, or { not: } one of them"
+	"{ noted: <topic> }, or { not: } one of them"
 
 // errAnyoneTakesNoValue is the sentence a `noted` about anyone that also asks
 // a value is refused with (rpg-project#989): the machine's `noted.anyone:`
@@ -878,7 +784,7 @@ func holdsRetired(id string, prop, topic bool) string {
 // topicNeverGiven is the sentence a `noted` naming a topic nothing in the
 // document gives is refused with.
 func topicNeverGiven(id string) string {
-	return fmt.Sprintf("%q is a topic no interaction's `outcomes` and no line's row gives, "+
+	return fmt.Sprintf("%q is a topic no line's row and no routine's state gives, "+
 		"so nobody could ever have noted it about anyone", id)
 }
 

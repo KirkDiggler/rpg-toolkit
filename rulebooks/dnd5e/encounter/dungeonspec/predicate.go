@@ -105,16 +105,6 @@ type PredicateSpec struct {
 	// ([grammar.not]). Never a `not` of a `not`.
 	Not *PredicateSpec
 
-	// Interaction is the `{ interaction: { id, in: [states] } }` form
-	// (rpg-project#922): true when the run's interaction `id` is in one of
-	// the states listed. JUDGED PER RUN, not per speaker (#916 R2: the
-	// entrance remembers for the run). LEGAL ONLY ON AN OPTION'S `requires`
-	// (and a `not` of it there) — an interaction's state is read when a line
-	// is offered, never waited for — and refused by name on an until, an
-	// arrival and an ending's `when`. Must name a root `interactions:` entry,
-	// and every state one its recipe declares.
-	Interaction *InteractionPredicateSpec
-
 	// Noted is the `{ noted: <topic> }` form (rpg-project#928, the word
 	// since rpg-project#1005): true when THE OTHER PARTY has noted that topic
 	// about "me" — on an option's `requires`, the creature spoken to has
@@ -139,52 +129,6 @@ type PredicateSpec struct {
 	// whether the creature spoken to has noted the topic about anybody, the
 	// speaker included; it takes no `as`, and is for a line, never a pass.
 	NotedAbout string
-}
-
-// InteractionPredicateSpec is the interaction form's own object: which
-// interaction, and the states any one of which satisfies it. ONE nested key,
-// as the stance form's, so a predicate stays "exactly one key".
-type InteractionPredicateSpec struct {
-	// ID is the root `interactions:` entry read. REQUIRED.
-	ID string `yaml:"id"`
-
-	// In is the states, at least one. REQUIRED.
-	In []string `yaml:"in"`
-}
-
-// interactionForm is the interaction form's own sentence.
-const interactionForm = "an interaction predicate is { interaction: { id: <interaction id>, in: [<state>, ...] } }"
-
-// UnmarshalYAML reads the interaction form's object, refusing an unknown key
-// and a missing or empty half by name.
-func (s *InteractionPredicateSpec) UnmarshalYAML(value *yaml.Node) error {
-	if value.Kind != yaml.MappingNode {
-		return fmt.Errorf("line %d: %s", value.Line, interactionForm)
-	}
-	for i := 0; i < len(value.Content); i += 2 {
-		switch key := value.Content[i].Value; key {
-		case "id", "in":
-		default:
-			return fmt.Errorf("line %d: field %s not found in type dungeonspec.InteractionPredicateSpec",
-				value.Content[i].Line, key)
-		}
-	}
-	var obj struct {
-		ID string   `yaml:"id"`
-		In []string `yaml:"in"`
-	}
-	if err := value.Decode(&obj); err != nil {
-		return err
-	}
-	if obj.ID == "" {
-		return fmt.Errorf("line %d: an interaction predicate does not say which interaction (`id`) — %s", value.Line, interactionForm)
-	}
-	if len(obj.In) == 0 {
-		return fmt.Errorf("line %d: an interaction predicate lists no state (`in: [...]`) — %s", value.Line, interactionForm)
-	}
-	s.ID, s.In = obj.ID, obj.In
-
-	return nil
 }
 
 // StancePredicateSpec is the stance form's own object: the pair, and the
@@ -212,14 +156,14 @@ const (
 	predicateLeft         = "left"
 	predicateNot          = "not"
 
-	predicateInteraction = "interaction"
-	predicateNoted       = "noted"
+	predicateNoted = "noted"
 )
 
 // retiredPredicateKeys is every predicate key rpg-project#1005 renamed, with
 // the sentence that names the word that replaced it. An old file is refused
 // at load, never read under the old meaning.
 var retiredPredicateKeys = map[string]string{
+	"interaction": requiredInteractionIsRetired,
 	"recognized": "`recognized` is now `noted`: write { noted: <topic> } " +
 		"(what the creature spoken to, or a post's holder, has noted about the speaker or the walker)",
 }
@@ -254,8 +198,6 @@ func (p *PredicateSpec) Form() string {
 		return predicateLeft
 	case p.Not != nil:
 		return predicateNot
-	case p.Interaction != nil:
-		return predicateInteraction
 	case p.Noted != "":
 		return predicateNoted
 	default:
@@ -280,7 +222,7 @@ func (p *PredicateSpec) UnmarshalYAML(value *yaml.Node) error {
 		}
 		switch key {
 		case predicateRound, predicateDown, predicateFact, predicateStance, predicateCarries, predicateRetiredHolds, predicateLeft, predicateNot,
-			predicateInteraction, predicateNoted:
+			predicateNoted:
 			forms = append(forms, key)
 		default:
 			return fmt.Errorf("line %d: field %s not found in type dungeonspec.PredicateSpec",
@@ -305,15 +247,14 @@ func (p *PredicateSpec) UnmarshalYAML(value *yaml.Node) error {
 		Left         string               `yaml:"left"`
 		Not          *PredicateSpec       `yaml:"not"`
 
-		Interaction *InteractionPredicateSpec `yaml:"interaction"`
-		Noted       notedForm                 `yaml:"noted"`
+		Noted notedForm `yaml:"noted"`
 	}
 	if err := value.Decode(&obj); err != nil {
 		return err
 	}
 	*p = PredicateSpec{
 		Round: obj.Round, Down: obj.Down, Fact: obj.Fact, Stance: obj.Stance, Carries: obj.Carries, RetiredHolds: obj.RetiredHolds, Left: obj.Left,
-		Not: obj.Not, Interaction: obj.Interaction, Noted: obj.Noted.Topic, NotedAs: obj.Noted.As, NotedAbout: obj.Noted.About,
+		Not: obj.Not, Noted: obj.Noted.Topic, NotedAs: obj.Noted.As, NotedAbout: obj.Noted.About,
 	}
 
 	// A form that decoded to its own zero value said the key and nothing
@@ -427,8 +368,6 @@ func (p *PredicateSpec) String() string {
 		return fmt.Sprintf("{ left: %s }", p.Left)
 	case predicateNot:
 		return fmt.Sprintf("{ not: %s }", p.Not.String())
-	case predicateInteraction:
-		return fmt.Sprintf("{ interaction: { id: %s, in: [%s] } }", p.Interaction.ID, strings.Join(p.Interaction.In, ", "))
 	case predicateNoted:
 		if p.NotedAbout != "" {
 			as := ""

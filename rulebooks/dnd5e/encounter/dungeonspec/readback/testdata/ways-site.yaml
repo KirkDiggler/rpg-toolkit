@@ -9,9 +9,8 @@
 #              leaves.
 #   idle       holds no post and carries no conversation; its `bribe`
 #              grants `admitted` to itself alone.
-#   gate       g1's `claim` steps it to `admitted`, whose outcome makes the
-#              guard spoken to and the other carriers who witness it hold
-#              `admitted`. g2 carries it by `chat`.
+#   claim      g1's line: its win gives `admitted` to the guard spoken to,
+#              heard by whoever caught the words.
 version: 5
 key: ways-site
 play: { void: transparent, lighting: bright, standing: centre-covered }
@@ -94,11 +93,13 @@ room:
             check:
               - ability: persuasion
                 dc: 12
-            requires:
-              - interaction: { id: gate, in: [fresh] }
-            advance: { interaction: gate, success: admitted }
             success:
               - say: Go on.
+                give:
+                  topic: admitted
+                  to: spoken_to
+                  about: party_in_sight
+                  heard_by: carriers_who_witnessed
           - id: scare
             say: Move.
             check:
@@ -123,8 +124,6 @@ room:
         options:
           - id: chat
             say: Nice day.
-            requires:
-              - interaction: { id: gate, in: [admitted] }
             success:
               - say: It is.
         behaviors:
@@ -149,23 +148,6 @@ room:
                   topic: admitted
                   to: spoken_to
                   about: party_in_sight
-interactions:
-  gate:
-    recipe:
-      ref: site:interactions:gate
-      initial: fresh
-      states:
-        fresh:
-          transitions:
-            - { on: admitted, to: admitted, reason: let through }
-        admitted: { terminal: true }
-    outcomes:
-      admitted:
-        - give:
-            topic: admitted
-            to: spoken_to
-            about: party_in_sight
-            heard_by: carriers_who_witnessed
 behaviorDefinitions:
   leaves-on-cowed:
     recipe:

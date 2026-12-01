@@ -34,7 +34,7 @@ func (s *ReadBackSuite) TestFoldedByDefault() {
 func (s *ReadBackSuite) TestFull() {
 	var out, errOut bytes.Buffer
 	s.Equal(0, run([]string{"--full", hail}, &out, &errOut))
-	s.Contains(out.String(), "        at room.room.monsterBindings.porter.options[0].advance\n")
+	s.Contains(out.String(), "        at room.room.monsterBindings.porter.options[0].success[0].apply_status\n")
 }
 
 func (s *ReadBackSuite) TestJSON() {
@@ -50,7 +50,7 @@ func (s *ReadBackSuite) TestRefusedAndUsage() {
 	raw, err := os.ReadFile(hail)
 	s.Require().NoError(err)
 	path := filepath.Join(s.T().TempDir(), "bad.yaml")
-	s.Require().NoError(os.WriteFile(path, []byte(strings.Replace(string(raw), "in: [fresh]", "in: [frsh]", 1)), 0o600))
+	s.Require().NoError(os.WriteFile(path, []byte(strings.Replace(string(raw), "            say: We're expected.\n", "            say: We're expected.\n            requires: { carries: lantern }\n", 1)), 0o600))
 	var out, errOut bytes.Buffer
 	s.Equal(1, run([]string{path}, &out, &errOut))
 	s.True(strings.HasPrefix(out.String(), "REFUSED: "), out.String())

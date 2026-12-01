@@ -1,7 +1,7 @@
 # THE CONVERSATION EDGES SITE (rpg-project#1025): the conversations site
 # with one conversation whose lines carry every consequence a line's row can
 # carry — a topic given to the one spoken to and heard by the other carriers,
-# a fact, a told record, an advance, a status, a relocate, an activity and a
+# a fact, a told record, a status, a relocate, an activity and a
 # loudness — and read a topic noted by the one spoken to. Three gate guards
 # carry it; sharedlines_edges_test.go writes it copied onto each and asserts
 # the shared read-back keeps every connection the copies state.
@@ -41,15 +41,8 @@ conversations:
           - ability: performance
             dc: 13
         requires:
-          - interaction:
-              id: front-gate
-              in: [fresh]
           - not:
               noted: turned-away
-        advance:
-          interaction: front-gate
-          success: admitted
-          failure: refused
         success:
           - say: Through to the hall, then.
             give:
@@ -69,9 +62,6 @@ conversations:
       - id: vouch
         say: They are with us.
         requires:
-          - interaction:
-              id: front-gate
-              in: [admitted]
           - noted: admitted
         success:
           - say: Right you are.
@@ -193,28 +183,6 @@ room:
             check:
               - ability: persuasion
                 dc: 11
-            requires:
-              - interaction:
-                  id: front-gate
-                  in: [fresh]
-            advance:
-              interaction: front-gate
-              success: admitted
-              failure: guest-failed
             success:
               - say: Then welcome. Through to the hall.
           - use: gate-lines
-interactions:
-  front-gate:
-    approach: { within: 2 }
-    recipe:
-      ref: site:interactions:front-gate
-      initial: fresh
-      states:
-        fresh:
-          transitions:
-            - { on: admitted, to: admitted, reason: let through }
-            - { on: guest-failed, to: refused, reason: the guest claim failed }
-            - { on: refused, to: refused, reason: turned away }
-        admitted: { terminal: true }
-        refused: { terminal: true }

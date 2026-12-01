@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
@@ -100,67 +99,9 @@ func (b *builder) lineStatementsAt(opts []encounter.Option, paths []string, t li
 				"%s is offered to a speaker only while %s.", capitalize(line), w),
 				foldInfo{text: fw, line: heading, site: quote(o.ID), who: t.about.ID}, conns...))
 		}
-		if o.Advance != nil {
-			out = append(out, b.advanceStatement(o, line, heading, p, t))
-		}
 		out = append(out, b.rowStatements(o, line, heading, p, t)...)
 	}
 	return out
-}
-
-// advanceStatement says which beat a line's verdict sends its conversation,
-// and where that beat moves it from each state.
-func (b *builder) advanceStatement(o encounter.Option, line, heading, p string, t lineTarget) Statement {
-	conv := string(o.Advance.Interaction)
-	var parts []string
-	f := foldInfo{line: heading}
-	if o.Advance.Success != "" {
-		parts = append(parts, fmt.Sprintf("winning it steps the conversation %s with the beat %s, %s",
-			quote(conv), quote(string(o.Advance.Success)), b.moveWords(conv, o.Advance.Success, b.offeredIn(o, conv))))
-		f.text = fmt.Sprintf("steps %s with %s: %s", quote(conv), quote(string(o.Advance.Success)), b.foldMoveWords(conv, o.Advance.Success, b.offeredIn(o, conv)))
-	}
-	if o.Advance.Failure != "" {
-		parts = append(parts, fmt.Sprintf("missing it steps the conversation %s with the beat %s, %s",
-			quote(conv), quote(string(o.Advance.Failure)), b.moveWords(conv, o.Advance.Failure, b.offeredIn(o, conv))))
-		f.miss = fmt.Sprintf("steps %s with %s: %s", quote(conv), quote(string(o.Advance.Failure)), b.foldMoveWords(conv, o.Advance.Failure, b.offeredIn(o, conv)))
-	}
-	if len(parts) == 0 {
-		parts = append(parts, fmt.Sprintf("it names the conversation %s and steps it with no beat", quote(conv)))
-	}
-	return b.fstmt(KindLineAdvance, t.about, p+".advance",
-		fmt.Sprintf("Said to %s, %s: %s%s.", t.name, line, strings.Join(parts, "; "), b.offeredWords(o, conv)), f,
-		Connection{Kind: "conversation", ID: conv, Role: "advances"})
-}
-
-// interaction is a compiled conversation by id.
-func (b *builder) interaction(id string) *encounter.InteractionInput {
-	for i := range b.c.Field.Interactions {
-		if string(b.c.Field.Interactions[i].ID) == id {
-			return &b.c.Field.Interactions[i]
-		}
-	}
-	return nil
-}
-
-// moveWords says where a beat moves a conversation, from each state that
-// listens for it.
-func (b *builder) moveWords(conv string, beat machine.Beat, offered map[string]bool) string {
-	in := b.interaction(conv)
-	if in == nil {
-		return "a conversation this file does not compile"
-	}
-	var moves []string
-	for _, s := range statesInOrder(in.Recipe) {
-		for _, tr := range in.Recipe.States[s].Transitions {
-			if tr.On == beat && tr.To != "" && offered[s] {
-				moves = append(moves, fmt.Sprintf("from %s to %s", quote(s), quote(tr.To)))
-			}
-		}
-	}
-	if len(moves) == 0 {
-		return "which no state the line is offered in listens for, so it moves nothing"
-	}
-	return "which moves it " + joinOr(moves)
 }
 
 // rowStatements says a line's answer rows and the grant each carries.
@@ -341,66 +282,30 @@ func (b *builder) grantStatement(o encounter.Option, r encounter.Recognition, le
 	holder := t.name
 	s := fmt.Sprintf("%s, %s — the creature the line is said to — is given the topic %s, and notes it about %s.",
 		lead, holder, topicWords(topic, r.As), subjectsWords(r.About, holder))
-	conv, _ := optionInteraction(o)
-	var heard []Connection
-	// A line said to one creature: every other carrier may hear it. A
-	// conversation's line said to any of several carriers: each may be the
-	// one spoken to, and each may hear it said to another.
-	var except []string
-	if t.id != "" {
-		except = []string{t.id}
-	}
-	s += " " + b.heardWords(r, conv, except, &heard)
+	s += " " + heardWords(r)
 	give := noteGive{topic: topic, as: r.As, about: string(r.About), cause: Connection{Kind: "option", ID: o.ID, Role: "on", Is: verdictOf(o, path)}}
 	if spoken := t.spokenTo(); len(spoken) > 0 {
 		give.takers = append(give.takers, noteTaker{word: string(encounter.RecognitionSpokenTo), creatures: spoken})
 	}
 	if r.HeardBy == encounter.RecognitionCarriersWhoWitnessed {
-		give.takers = append(give.takers, noteTaker{word: string(r.HeardBy), creatures: idsOf(heard)})
+		give.takers = append(give.takers, noteTaker{word: string(r.HeardBy), creatures: []string{}})
 	}
 	conns := noteGiveEdges(give)
-	f.text = fmt.Sprintf("{self} notes %s about %s", topicWords(topic, r.As), shortSubjects(r.About)) + shortHeard(r, conv)
+	f.text = fmt.Sprintf("{self} notes %s about %s", topicWords(topic, r.As), shortSubjects(r.About)) + shortHeard(r)
 	return b.fstmt(KindLineGrant, t.about, path, s, f, conns...)
 }
 
-// heardWords says who else notes a topic given, having heard it.
-func (b *builder) heardWords(r encounter.Recognition, conv string, except []string, conns *[]Connection) string {
+// heardWords says who else notes a topic given, having heard it: whoever
+// caught the line's words (rpg-project#1381), up, outside the speaker's party.
+func heardWords(r encounter.Recognition) string {
 	topic := quote(string(r.Topic))
 	if r.HeardBy != encounter.RecognitionCarriersWhoWitnessed {
 		return "Nobody else notes it."
 	}
-	// A LINE THAT NAMES NO INTERACTION HAS NO FIXED LIST OF HEARERS
-	// (rpg-project#1381): whoever caught its words, up, outside the speaker's
-	// party, notes it too.
-	if conv == "" {
-		return fmt.Sprintf("Every other creature whose ears the line's words reached when it was said, that is up and is not "+
-			"of the speaker's party, notes %s about the same members too, having heard it, whether or not it sees them "+
-			"itself; one the words did not reach notes nothing, even if it saw the line said. When the one given it notes "+
-			"it about nobody, nobody else notes anything either.", topic)
-	}
-	var others []string
-	for _, id := range b.carriers[conv] {
-		skip := false
-		for _, e := range except {
-			skip = skip || e == id
-		}
-		if !skip {
-			others = append(others, id)
-			*conns = append(*conns, Connection{Kind: "creature", ID: id, Role: RoleMayNote})
-		}
-	}
-	who := "nobody: no other creature carries it"
-	switch {
-	case except == nil && len(others) > 0:
-		who = "of " + b.creatures(others) + ", each but the one the line was said to"
-	case len(others) > 0:
-		who = b.creatures(others)
-	}
-	return fmt.Sprintf("Every other creature that carries the conversation %s (%s), was among those the line's words reached "+
-		"when it was said, and is up, notes %s about the same members too, having heard it, whether or not it sees "+
-		"them itself; one the words did not reach notes nothing, even if it saw the line said. When the one given it notes "+
-		"it about nobody, nobody else notes anything either.",
-		quote(conv), who, topic)
+	return fmt.Sprintf("Every other creature whose ears the line's words reached when it was said, that is up and is not "+
+		"of the speaker's party, notes %s about the same members too, having heard it, whether or not it sees them "+
+		"itself; one the words did not reach notes nothing, even if it saw the line said. When the one given it notes "+
+		"it about nobody, nobody else notes anything either.", topic)
 }
 
 // shortSubjects is whom a topic given is about, in the folded form.
@@ -414,118 +319,22 @@ func shortSubjects(about encounter.RecognitionSubjects) string {
 	return fmt.Sprintf("the subjects %q", about)
 }
 
-// shortHeard is who else notes a topic given, in the folded form; the
-// carriers themselves are named once, on the conversation.
-func shortHeard(r encounter.Recognition, conv string) string {
+// shortHeard is who else notes a topic given, in the folded form.
+func shortHeard(r encounter.Recognition) string {
 	if r.HeardBy != encounter.RecognitionCarriersWhoWitnessed {
 		return "; nobody else notes it"
 	}
-	if conv == "" {
-		return "; so does each other creature the line's words reached who is up and not of the speaker's party, about the same " +
-			"members, whether or not that creature sees them (heard); if {self} notes it about nobody, nobody else notes anything"
-	}
-	return fmt.Sprintf("; so does each other carrier of %s the line's words reached and who is up, about the same members, "+
-		"whether or not that carrier sees them (heard); if {self} notes it about nobody, nobody else notes anything", quote(conv))
+	return "; so does each other creature the line's words reached who is up and not of the speaker's party, about the same " +
+		"members, whether or not that creature sees them (heard); if {self} notes it about nobody, nobody else notes anything"
 }
 
 // shortClause drops a requirement's restatement for the folded form: the
-// conversation block already says its state is the run's, and "has noted T
-// about X" already says who has noted what about whom.
+// "has noted T about X" already says who has noted what about whom.
 func shortClause(w string) string {
-	w = strings.Replace(w, " (one state for the whole run, not per speaker)", "", 1)
-	w = strings.Replace(w, "the conversation ", "", 1)
-	w = strings.Replace(w, " is in the state ", " is in ", 1)
-	w = strings.Replace(w, " is in one of the states ", " is in ", 1)
 	if i := strings.Index(w, " ({self} "); i > 0 && strings.HasSuffix(w, ")") {
 		w = w[:i]
 	}
 	return w
-}
-
-// foldMoveWords is moveWords grouped by where the beat leads: "moving it to
-// `admitted` from `fresh`, `warned-guest` or `warned-troupe`".
-func (b *builder) foldMoveWords(conv string, beat machine.Beat, offered map[string]bool) string {
-	in := b.interaction(conv)
-	if in == nil {
-		return "a conversation this file does not compile"
-	}
-	var order []string
-	from := map[string][]string{}
-	for _, s := range statesInOrder(in.Recipe) {
-		for _, tr := range in.Recipe.States[s].Transitions {
-			if tr.On == beat && tr.To != "" && offered[s] {
-				if _, ok := from[tr.To]; !ok {
-					order = append(order, tr.To)
-				}
-				from[tr.To] = append(from[tr.To], quote(s))
-			}
-		}
-	}
-	if len(order) == 0 {
-		return "which moves nothing"
-	}
-	var parts []string
-	for _, to := range order {
-		parts = append(parts, fmt.Sprintf("to %s from %s", quote(to), joinOr(from[to])))
-	}
-	return strings.Join(parts, ", ")
-}
-
-// offeredIn is the states of a conversation a line is offered in: every
-// state its requirements on that conversation admit (a `not` admits the
-// rest), in the recipe's order. A line with no requirement on it is offered
-// in every state.
-func (b *builder) offeredIn(o encounter.Option, conv string) map[string]bool {
-	in := b.interaction(conv)
-	out := map[string]bool{}
-	if in == nil {
-		return out
-	}
-	for s := range in.Recipe.States {
-		out[s] = true
-	}
-	for _, t := range o.Requires {
-		negated := false
-		if n, ok := t.(encounter.TriggerNot); ok {
-			t, negated = n.Inner, true
-		}
-		ti, ok := t.(encounter.TriggerInteraction)
-		if !ok || string(ti.Interaction) != conv {
-			continue
-		}
-		named := map[string]bool{}
-		for _, s := range ti.In {
-			named[s] = true
-		}
-		for s := range out {
-			if named[s] == negated {
-				delete(out, s)
-			}
-		}
-	}
-	return out
-}
-
-// offeredWords says the states a line is offered in, when not all of them.
-func (b *builder) offeredWords(o encounter.Option, conv string) string {
-	in := b.interaction(conv)
-	if in == nil {
-		return ""
-	}
-	offered := b.offeredIn(o, conv)
-	if len(offered) == len(in.Recipe.States) {
-		return ""
-	}
-	var states []string
-	for _, s := range statesInOrder(in.Recipe) {
-		if offered[s] {
-			states = append(states, quote(s))
-		}
-	}
-	if len(states) == 0 {
-		return " (the line is offered in no state of it)"
-	}
-	return " (the line is offered only in " + joinOr(states) + ")"
 }
 
 // recordReveals is what an intel record reveals, in words.
@@ -591,11 +400,41 @@ func verdictOf(o encounter.Option, path string) string {
 	return "win"
 }
 
-// idsOf is the ids of conns, in order.
-func idsOf(conns []Connection) []string {
-	out := make([]string, 0, len(conns))
-	for _, c := range conns {
-		out = append(out, c.ID)
+// lineSite is one line of one creature, with where it is set.
+type lineSite struct {
+	member string
+	option encounter.Option
+	path   string
+}
+
+// lineSites is every creature line in declaration order, each at its own
+// path (a creature's own, else its faction's).
+func (b *builder) lineSites() []lineSite {
+	var out []lineSite
+	for _, d := range b.spec.Room.Gameplay.MonsterDeclarations {
+		m := b.monsters[d.ID]
+		if m == nil {
+			continue
+		}
+		// EACH LINE AT ITS AUTHORED PATH (rpg-project#1025): the creature's
+		// own, its faction's, or the conversation's it uses.
+		sources := b.lineSourcesOf(d.ID)
+		if len(sources) != len(m.Options) {
+			continue
+		}
+		for i, o := range m.Options {
+			out = append(out, lineSite{member: d.ID, option: o, path: sources[i].Path})
+		}
 	}
 	return out
+}
+
+// contains reports whether ids holds id.
+func contains(ids []string, id string) bool {
+	for _, x := range ids {
+		if x == id {
+			return true
+		}
+	}
+	return false
 }

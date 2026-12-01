@@ -1192,19 +1192,15 @@ type OptionSpec struct {
 	// Requires is what must hold before the line is offered, EVERY ONE OF
 	// THEM (rpg-project#922): one [PredicateSpec] written as a mapping, or a
 	// list of them ([RequiresSpec]). Each is either the SPEAKER's own read —
-	// `{ fact: <id> }` (the speaker knows it) or `{ holds: <prop id> }` (the
-	// speaker carries a placed prop somebody can pick up) — or the RUN's
-	// interaction state, `{ interaction: { id, in: [<state>] } }`, judged
-	// per run and not per speaker (#916 R2); or a `not` of one. Every item
+	// `{ fact: <id> }` (the speaker knows it) or `{ carries: <prop id> }` (the
+	// speaker carries a placed prop somebody can pick up) — or `{ noted: <topic> }`
+	// (the one spoken to has noted it); or a `not` of one. Every item
 	// must hold. Optional; absent is always offered.
 	Requires RequiresSpec `yaml:"requires,omitempty" json:"requires,omitempty"`
 
-	// Advance is the root interaction this line's verdict steps
-	// (rpg-project#922): `{ interaction: <id>, success: <beat>, failure:
-	// <beat> }`. The verdict advances it; which row answered does not.
-	// Optional; each beat must be one the interaction's recipe listens for,
-	// at least one is written, and a plain line may name no failure.
-	Advance *AdvanceSpec `yaml:"advance,omitempty" json:"advance,omitempty"`
+	// OldAdvance is never set: it is here so a file still writing the retired
+	// `advance:` is refused naming what to write ([retiredAdvance]).
+	OldAdvance *retiredAdvance `yaml:"advance,omitempty" json:"-"`
 
 	// Success is the rows answered when the check was beaten. Optional;
 	// absent answers nothing. Written but empty is refused.
@@ -1300,61 +1296,8 @@ var optionKeys = map[string]bool{
 	"failure": true, "use": true,
 }
 
-// UnmarshalYAML reads an advance, refusing an unknown key by name — it is
-// read inside [OptionSpec.UnmarshalYAML], which the decoder's KnownFields
-// does not reach.
-func (a *AdvanceSpec) UnmarshalYAML(value *yaml.Node) error {
-	if value.Kind != yaml.MappingNode {
-		return fmt.Errorf("line %d: an advance is { interaction: <id>, success: <beat>, failure: <beat> }", value.Line)
-	}
-	for i := 0; i < len(value.Content); i += 2 {
-		switch key := value.Content[i].Value; key {
-		case "interaction", "success", "failure":
-		default:
-			return fmt.Errorf("line %d: field %s not found in type dungeonspec.AdvanceSpec", value.Content[i].Line, key)
-		}
-	}
-	type plain AdvanceSpec
-	var obj plain
-	if err := value.Decode(&obj); err != nil {
-		return err
-	}
-	*a = AdvanceSpec(obj)
-
-	return nil
-}
-
-// InteractionSpec is one root `interactions:` entry (rpg-project#922): its
-// recipe, a native `machine.Recipe` read as `behaviorDefinitions`' own
-// `recipe:` is — unknown members refused, a valid `ref` required. It reads
-// no fact, picks nothing and nobody wakes it ([encounter.CheckInteraction]).
-type InteractionSpec struct {
-	// Recipe is the interaction as a machine. REQUIRED.
-	Recipe *BehaviorValue `yaml:"recipe" json:"recipe"`
-
-	// Approach is how near a carrier must see a character come to hail
-	// them (rpg-project#923): `approach: { within: N }`, N at least 1.
-	// Optional; absent, nobody is hailed.
-	Approach *InteractionApproachSpec `yaml:"approach,omitempty" json:"approach,omitempty"`
-
-	// Outcomes is what follows the interaction ENTERING a state, keyed by
-	// that state (rpg-project#928): authored once here, so every line that
-	// leads to the state, on any carrier, writes the same thing. Optional.
-	//
-	//	outcomes:
-	//	  admitted:
-	//	    - give:
-	//	        topic: admitted
-	//	        to: spoken_to
-	//	        about: party_in_sight
-	//	        heard_by: carriers_who_witnessed
-	Outcomes map[string][]OutcomeSpec `yaml:"outcomes,omitempty" json:"outcomes,omitempty"`
-}
-
-// OutcomeSpec is one consequence of an interaction or a creature's machine
-// entering a state ([encounter.Consequence]). Exactly one kind: `give`,
-// `arrest` or `jail` on a conversation's state; `give` or `apply_status` on a
-// creature's own machine's.
+// OutcomeSpec is one consequence of a creature's machine entering a state
+// ([encounter.Consequence]). Exactly one kind: `give` or `apply_status`.
 type OutcomeSpec struct {
 	// OldSceneMove is never set: it is here so a file still writing the
 	// retired `sceneMove:` is refused naming `relocate` and `on: fact`
@@ -1368,14 +1311,6 @@ type OutcomeSpec struct {
 	// OldRecognize is never set: it is here so a file still writing the
 	// retired `recognize:` is refused naming `give` ([retiredRecognize]).
 	OldRecognize *retiredRecognize `yaml:"recognize,omitempty" json:"-"`
-
-	// Arrest is: the speaker's party is arrested, to be held in a cell
-	// (rpg-project#925, [encounter.Arrest]).
-	Arrest *ArrestSpec `yaml:"arrest,omitempty" json:"arrest,omitempty"`
-
-	// Jail is: the taken of the interaction's own arrest are moved into its
-	// cell (rpg-project#925, [encounter.Jail]).
-	Jail *JailSpec `yaml:"jail,omitempty" json:"jail,omitempty"`
 
 	// ApplyStatus is: a status is given on entering a creature's own machine's
 	// state (rpg-project#989, [encounter.StatusGrant]). Its `to` is a word of
@@ -1551,52 +1486,6 @@ type RelocateSpec struct {
 	Rounds int `yaml:"rounds,omitempty"`
 }
 
-// JailSpec is `jail:` ([encounter.Jail]): what each member moved is told, how
-// many world rounds the move takes, and the fact the guards' mind learns
-// when a guard sees a jailed member outside the cell.
-//
-//	jail:
-//	  words: The guards march you to the cells.
-//	  rounds: 5
-//	  escaped: prisoners-escaped
-type JailSpec struct {
-	// Words is what each member moved is told. REQUIRED.
-	Words string `yaml:"words" json:"words"`
-
-	// Rounds is how many world rounds pass with the move; zero or more.
-	Rounds int `yaml:"rounds,omitempty" json:"rounds,omitempty"`
-
-	// Escaped is the fact taught on an escape; empty for none.
-	Escaped string `yaml:"escaped,omitempty" json:"escaped,omitempty"`
-}
-
-// ArrestSpec is `arrest:` ([encounter.Arrest]): the region the arrested are
-// to be held in, and the area a member standing in is taken from whatever
-// the guards see.
-//
-//	arrest:
-//	  cell: region-cells
-//	  area:
-//	    regions: [region-gatehouse]
-//	    cells: [{r: 13, q: [[-8, -5]]}]
-type ArrestSpec struct {
-	// Cell is a region id. REQUIRED.
-	Cell string `yaml:"cell" json:"cell"`
-
-	// Area is the arrest's explicit area. REQUIRED non-empty.
-	Area ArrestAreaSpec `yaml:"area" json:"area"`
-}
-
-// ArrestAreaSpec is an arrest's area: whole regions, and cells besides in
-// the row runs a region's cells are written in.
-type ArrestAreaSpec struct {
-	// Regions are region ids, each wholly in the area.
-	Regions []string `yaml:"regions,omitempty" json:"regions,omitempty"`
-
-	// Cells are floor cells, as row runs.
-	Cells []RoomCellRow `yaml:"cells,omitempty" json:"cells,omitempty"`
-}
-
 // GiveSpec is `give:` (rpg-project#1005; the engine's [encounter.Recognition]):
 // the topic given, to whom, about whom, and who else notes it
 // having heard. The who-words are fixed — exactly what the gate uses — and
@@ -1627,27 +1516,6 @@ type GiveSpec struct {
 	// interaction's other carriers who witnessed the line. Optional; absent,
 	// nobody else.
 	HeardBy string `yaml:"heard_by,omitempty" json:"heard_by,omitempty"`
-}
-
-// InteractionApproachSpec is an interaction's `approach` (rpg-project#923): the
-// distance in cells a carrier hails from. The upper bound is the host's
-// Speak reach, refused by the host ([encounter.ValidateApproachReach]).
-type InteractionApproachSpec struct {
-	// Within is the distance in cells. REQUIRED, at least 1.
-	Within int `yaml:"within" json:"within"`
-}
-
-// AdvanceSpec is an option's `advance` (rpg-project#922): the root
-// interaction stepped, and the beat each verdict steps it on.
-type AdvanceSpec struct {
-	// Interaction is the root `interactions:` entry stepped. REQUIRED.
-	Interaction string `yaml:"interaction" json:"interaction"`
-
-	// Success is the beat a beaten (or plain) line steps. Optional.
-	Success string `yaml:"success,omitempty" json:"success,omitempty"`
-
-	// Failure is the beat a missed line steps. Optional.
-	Failure string `yaml:"failure,omitempty" json:"failure,omitempty"`
 }
 
 // UnmarshalYAML reads one option, refusing an unknown key by name — for

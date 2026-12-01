@@ -84,7 +84,7 @@ func (s *GoldenSuite) TestAKeyNobodySaysIsListed() {
 func (s *GoldenSuite) TestARefusedFileIsTheCompilersSentence() {
 	raw, err := os.ReadFile(hailPath)
 	s.Require().NoError(err)
-	edited := strings.Replace(string(raw), "in: [fresh]", "in: [frsh]", 1)
+	edited := strings.Replace(string(raw), "            say: We're expected.\n", "            say: We're expected.\n            requires: { carries: lantern }\n", 1)
 	_, err = readback.Of([]byte(edited))
 	var refused *dungeonspec.ValidationError
 	s.Require().ErrorAs(err, &refused)

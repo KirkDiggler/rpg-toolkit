@@ -117,7 +117,7 @@ func TestNotedWords_NotedAsksAboutAPersonCarriesAThing(t *testing.T) {
 	})
 	t.Run("a topic nothing gives", func(t *testing.T) {
 		requireExactDefect(t, refusals(t, goblinLine("requires: { noted: welcome }")), goblinAt+"[0].requires.noted",
-			"\"welcome\" is a topic no interaction's `outcomes` and no line's row gives, "+
+			"\"welcome\" is a topic no line's row and no routine's state gives, "+
 				"so nobody could ever have noted it about anyone")
 	})
 	t.Run("a topic given on the goblin's own line is asked for", func(t *testing.T) {

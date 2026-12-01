@@ -371,8 +371,6 @@ func (g *grammar) predicate(path string, p *PredicateSpec, self *[2]string) {
 		g.fail(path+".holds", "%s", holdsRetiredWhereNothingSpeaks)
 	case predicateLeft:
 		g.fail(path+".left", "%s", leftOnlyEndings(p.Left))
-	case predicateInteraction:
-		g.fail(path+".interaction", "%s", interactionOnlyRequires)
 	case predicateNoted:
 		g.fail(path+".noted", "%s", notedOnlyRequires)
 	case predicateNot:
@@ -412,7 +410,7 @@ func (g *grammar) not(path string, p *PredicateSpec, self *[2]string) {
 		g.fail(path, "this predicate says nothing — %s", predicateForms)
 	case predicateNot:
 		g.fail(path, "%s", notOfNot)
-	case predicateCarries, predicateRetiredHolds, predicateLeft, predicateInteraction, predicateNoted:
+	case predicateCarries, predicateRetiredHolds, predicateLeft, predicateNoted:
 		g.predicate(path, p, self)
 	case predicateStance:
 		g.notStance(path+".stance", p.Stance, self)
@@ -503,11 +501,6 @@ const carriesOnlyRequires = "`carries` is only something an option requires: it 
 // creature's option's `requires` or a post's `pass` (rpg-project#928, #1005).
 const notedOnlyRequires = "`noted` is only something a creature's line or a post's pass requires: " +
 	"it reads what the creature spoken to, or the post's holder, has noted about someone, and nothing waits on it"
-
-// interactionOnlyRequires is the sentence `interaction` is refused with
-// anywhere but an option's `requires` (rpg-project#922).
-const interactionOnlyRequires = "`interaction` is only something an option requires: an interaction's state " +
-	"is read when a line is offered, and nothing waits for it to change"
 
 // stancePredicate checks the stance form: two factions that exist and
 // differ, a stance word, and a pair that can reach it — not one it holds

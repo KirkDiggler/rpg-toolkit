@@ -41,7 +41,7 @@ func (s *ContentCheckSuite) TestAMisspeltTopicIsRefusedInTheCompilersWords() {
 	s.Equal(1, run([]string{path}, &out, &errOut))
 	s.True(strings.HasPrefix(out.String(), "REFUSED: "), out.String())
 	s.Contains(out.String(), "room.room.monsterBindings.gate-1.posts.alert.pass.noted: "+
-		"\"admited\" is a topic no interaction's `outcomes` and no line's row gives, so nobody could ever have noted it about anyone")
+		"\"admited\" is a topic no line's row and no routine's state gives, so nobody could ever have noted it about anyone")
 }
 
 func (s *ContentCheckSuite) TestUsageAndUnreadable() {
