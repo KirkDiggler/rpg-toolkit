@@ -4,12 +4,13 @@
 package session
 
 import (
+	"sort"
+	"testing"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/table"
 	"github.com/stretchr/testify/require"
-	"sort"
-	"testing"
 )
 
 func TestLaunchDoesNotInventAnUnauthoredPolicy(t *testing.T) {

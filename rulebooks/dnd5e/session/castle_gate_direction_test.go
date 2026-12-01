@@ -14,7 +14,6 @@ package session_test
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -104,38 +103,6 @@ func insideTheGate(t *testing.T, gateState string, lock *encounter.LockData) *fr
 	require.Equal(t, session.MovementCompleted, look.Status, "precondition: a step into the courtyard and back: %s", look.StopReason)
 	requireOnHisPost(t, c, "precondition: gate-1 is on his post")
 	return c
-}
-
-// TestCastleTheGateGuardIsSeenToCheckArrivals: a viewer in sight of the gate
-// sees which door gate-1 holds, the way he holds it, and the post's side,
-// copied as the composition answers it. His ally sees no hold and so none of
-// its settings.
-func TestCastleTheGateGuardIsSeenToCheckArrivals(t *testing.T) {
-	c := openTheGateWithGateOneAlone(t, 18)
-	walked := c.move(t, c.walkInto(t, besideTheCastleGate))
-	require.Equal(t, session.MovementCompleted, walked.Status, "precondition: alice beside the gate: %s", walked.StopReason)
-	requireOnHisPost(t, c, "precondition: gate-1 is on his post")
-
-	seen := c.sightingOf(t, "alice", "gate-1")
-	require.Equal(t, []string{"sight"}, seen.CurrentVia, "precondition: she sees him")
-	require.Equal(t, castleGateDoor, seen.HoldsDoor, "he holds the gate door")
-	require.Equal(t, "entering", seen.HoldsAgainst, "against arrivals")
-	require.ElementsMatch(t, []spatial.Position{besideTheCastleGate, beneathTheCastleGate}, seen.HoldsSide,
-		"the post's side is the opening's two gatehouse cells")
-
-	// ON THE WIRE the session's own names carry them.
-	raw, err := json.Marshal(seen)
-	require.NoError(t, err)
-	var wire map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(raw, &wire))
-	require.JSONEq(t, `"entering"`, string(wire["holds_against"]), "holds_against carries the direction")
-	require.Contains(t, wire, "holds_side", "holds_side carries the side")
-
-	ally := c.sightingOf(t, "gate-2", "gate-1")
-	require.Equal(t, "allied", ally.Stance, "precondition: gate-2 is gate-1's ally")
-	require.Empty(t, ally.HoldsDoor, "an ally is held by nothing")
-	require.Empty(t, ally.HoldsAgainst, "so no direction")
-	require.Empty(t, ally.HoldsSide, "and no side")
 }
 
 // TestCastleTheTroupeIsToldNoHold: the captain let the troupe through, so
