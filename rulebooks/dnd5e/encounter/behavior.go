@@ -332,12 +332,17 @@ func (e *Encounter) behaviorStepped(m *memberRecord, steps []behavior.InstanceSt
 			if err := e.appendRoleStateBeat(m, result.ID, step); err != nil {
 				return err
 			}
+			// ITS OWN ROUTINE'S LIST, NEVER THE BODY'S (rpg-project#989, 8n):
+			// two routines may each have a state of one name.
+			if err := e.enteredState(m, step.To, m.RoleOutcomes[result.ID][step.To], named, now); err != nil {
+				return err
+			}
 			continue
 		}
 		if err := e.appendStateBeat(m.ID, step); err != nil {
 			return err
 		}
-		if err := e.enteredState(m, step.To, named, now); err != nil {
+		if err := e.enteredState(m, step.To, m.Outcomes[step.To], named, now); err != nil {
 			return err
 		}
 		from, had := m.postIn(step.From)

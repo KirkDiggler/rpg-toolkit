@@ -51,6 +51,65 @@ func validateStateOutcomes(r *machine.Recipe, outcomes map[string][]Consequence)
 	return nil
 }
 
+// validateRoleOutcomes judges, routine by routine, the outcomes of a
+// creature's other routines (rpg-project#989, slice 8n): each against THAT
+// routine's own recipe with every refusal [validateStateOutcomes] has, each
+// naming the routine. A routine the creature does not run is refused, and so
+// is the body, whose outcomes are [MemberInput.Outcomes].
+func validateRoleOutcomes(b *behaviorRuntime, roles map[string]map[string][]Consequence) error {
+	for _, id := range slices.Sorted(maps.Keys(roles)) {
+		if len(roles[id]) == 0 {
+			continue
+		}
+		i, ok := b.byIDOf(id)
+		switch {
+		case !ok:
+			return fmt.Errorf("routine %q: the creature does not run it, so its outcomes could never run", id)
+		case id == b.input.BodyInstance:
+			return fmt.Errorf("routine %q: it moves the creature, so its outcomes are Outcomes, not RoleOutcomes", id)
+		}
+		if err := validateStateOutcomes(&b.input.Instances[i].Instance.Recipe, roles[id]); err != nil {
+			return fmt.Errorf("routine %q: %w", id, err)
+		}
+	}
+	return nil
+}
+
+// byIDOf is the index of the instance with the id given.
+func (b *behaviorRuntime) byIDOf(id string) (int, bool) {
+	if b == nil {
+		return 0, false
+	}
+	i, ok := b.byID[id]
+	return i, ok
+}
+
+// cloneRoleOutcomes is a copy of a creature's other routines' outcomes; nil
+// and empty are nil, which is what the saved form omits.
+func cloneRoleOutcomes(roles map[string]map[string][]Consequence) map[string]map[string][]Consequence {
+	var out map[string]map[string][]Consequence
+	for id, outcomes := range roles {
+		if len(outcomes) == 0 {
+			continue
+		}
+		if out == nil {
+			out = make(map[string]map[string][]Consequence, len(roles))
+		}
+		out[id] = cloneOutcomes(outcomes)
+	}
+	return out
+}
+
+// notesOf is every state-outcome map of one creature, the body's then each
+// other routine's: what [grantedTopics] reads to know which topics a machine gives.
+func notesOf(outcomes map[string][]Consequence, roles map[string]map[string][]Consequence) []map[string][]Consequence {
+	out := []map[string][]Consequence{outcomes}
+	for _, id := range slices.Sorted(maps.Keys(roles)) {
+		out = append(out, roles[id])
+	}
+	return out
+}
+
 // beatsEntering is the beat of every transition of r that steps into state,
 // in state and transition order.
 func beatsEntering(r *machine.Recipe, state string) []machine.Beat {
@@ -127,22 +186,27 @@ func namesSomeone(what, does, word, state string, entering []machine.Beat) error
 // as [validateStateOutcomes] refuses them.
 //
 // Errors: the refusal, wrapped in [ErrBadMember].
-func (e *Encounter) useStateOutcomes(m *memberRecord, outcomes map[string][]Consequence) error {
+func (e *Encounter) useStateOutcomes(m *memberRecord, outcomes map[string][]Consequence, roles map[string]map[string][]Consequence) error {
 	if err := validateStateOutcomes(m.behaviors.bodyRecipe(), outcomes); err != nil {
 		return fmt.Errorf("member %s: %w: %w", m.ID, err, ErrBadMember)
 	}
+	if err := validateRoleOutcomes(m.behaviors, roles); err != nil {
+		return fmt.Errorf("member %s: %w: %w", m.ID, err, ErrBadMember)
+	}
 	m.Outcomes = cloneOutcomes(outcomes)
+	m.RoleOutcomes = cloneRoleOutcomes(roles)
 	return nil
 }
 
-// enteredState does the outcomes bound to a state the member's body machine
-// just stepped into, once, after its state beat: the creature itself notes
+// enteredState does the outcomes bound to a state one of the member's
+// routines just stepped into (the body's list, or another routine's: the
+// caller says which), once, after its state beat: the creature itself notes
 // each topic about named, the one the beat names (nobody writes nothing).
 // The note is told to the creature alone, and its testimony names the state
 // entered, with no interaction and no option.
-func (e *Encounter) enteredState(m *memberRecord, to string, named MemberID, now uint64) error {
+func (e *Encounter) enteredState(m *memberRecord, to string, outcomes []Consequence, named MemberID, now uint64) error {
 	var batch []DueStatus
-	for _, c := range m.Outcomes[to] {
+	for _, c := range outcomes {
 		line := recognitionLine{state: to, spokenTo: m.ID, named: named, at: now, holdersOnly: true}
 		if c.ApplyStatus != nil {
 			// WHO IS WORKED OUT NOW, AND HELD DUE (rpg-project#989): the

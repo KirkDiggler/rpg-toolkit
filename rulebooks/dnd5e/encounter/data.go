@@ -581,6 +581,9 @@ type ReserveData struct {
 	// Outcomes is [MemberData.Outcomes] for a member still waiting, refused
 	// at load as the member's are.
 	Outcomes map[string][]Consequence `json:"outcomes,omitempty"`
+	// RoleOutcomes is [MemberData.RoleOutcomes] for a member still waiting,
+	// refused at load as the member's are.
+	RoleOutcomes map[string]map[string][]Consequence `json:"role_outcomes,omitempty"`
 
 	BlocksMovement bool        `json:"blocks_movement,omitempty"`
 	Faction        FactionID   `json:"faction,omitempty"`
@@ -2397,6 +2400,14 @@ type MemberData struct {
 	// consequence a machine may not give is refused at load (ErrInvalidData).
 	Outcomes map[string][]Consequence `json:"outcomes,omitempty"`
 
+	// RoleOutcomes is memberRecord.RoleOutcomes (rpg-project#989, slice 8n):
+	// by the instance id of each of the creature's other routines, then by
+	// state of that routine's recipe, the consequences done once each time a
+	// step enters it. Omitted when the member has none, which is what a record
+	// from before them loads as. A routine the creature does not run, or any
+	// refusal [MemberData.Outcomes] has, is refused at load (ErrInvalidData).
+	RoleOutcomes map[string]map[string][]Consequence `json:"role_outcomes,omitempty"`
+
 	// Clock is memberRecord.Clock (R5): the clock this member is seated on,
 	// omitted for the world clock. This build knows the world clock alone,
 	// so any other name is refused at load (ErrInvalidData).
@@ -2585,6 +2596,7 @@ func (e *Encounter) snapshot(log record.LogData) EncounterData {
 			BlockingStates:     slices.Clone(m.BlockingStates),
 			Posts:              postsDataFrom(m.Posts),
 			Outcomes:           cloneOutcomes(m.Outcomes),
+			RoleOutcomes:       cloneRoleOutcomes(m.RoleOutcomes),
 			Clock:              m.Clock,
 			TableHash:          maps.Clone(m.TableHash),
 			BlocksMovement:     m.BlocksMovement,
@@ -2689,6 +2701,7 @@ func (e *Encounter) snapshot(log record.LogData) EncounterData {
 			BlockingStates:     slices.Clone(rm.record.BlockingStates),
 			Posts:              postsDataFrom(rm.record.Posts),
 			Outcomes:           cloneOutcomes(rm.record.Outcomes),
+			RoleOutcomes:       cloneRoleOutcomes(rm.record.RoleOutcomes),
 			BlocksMovement:     rm.record.BlocksMovement,
 			Faction:            rm.record.Faction,
 			Holds:              append([]IntelID(nil), rm.holds...),
@@ -3373,6 +3386,7 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 			Behaviors:          behaviorInputOf(r.Behaviors),
 			BlockingStates:     r.BlockingStates,
 			Outcomes:           r.Outcomes,
+			RoleOutcomes:       r.RoleOutcomes,
 		}); err != nil {
 			return nil, fmt.Errorf("load encounter: reserve: %w: %w", ErrInvalidData, err)
 		}
@@ -3653,10 +3667,10 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 	savedLines = append(savedLines, reserveOptions...)
 	savedNotes := make([]map[string][]Consequence, 0, len(data.Members)+len(data.Reserve))
 	for _, m := range data.Members {
-		savedNotes = append(savedNotes, m.Outcomes)
+		savedNotes = append(savedNotes, notesOf(m.Outcomes, m.RoleOutcomes)...)
 	}
 	for _, r := range data.Reserve {
-		savedNotes = append(savedNotes, r.Outcomes)
+		savedNotes = append(savedNotes, notesOf(r.Outcomes, r.RoleOutcomes)...)
 	}
 	granted := grantedTopics(interactions, savedNotes, savedLines...)
 	if err := checkTopicValues(granted); err != nil {
@@ -3838,7 +3852,7 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 		if perr := e.loadPosts(member, m.Posts); perr != nil {
 			return nil, fmt.Errorf("load encounter: %w: %w", ErrInvalidData, perr)
 		}
-		if perr := e.useStateOutcomes(member, m.Outcomes); perr != nil {
+		if perr := e.useStateOutcomes(member, m.Outcomes, m.RoleOutcomes); perr != nil {
 			return nil, fmt.Errorf("load encounter: %w: %w", ErrInvalidData, perr)
 		}
 		e.members[m.ID] = member
@@ -3899,7 +3913,7 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 		if perr := e.loadPosts(&rm.record, r.Posts); perr != nil {
 			return nil, fmt.Errorf("load encounter: reserve: %w: %w", ErrInvalidData, perr)
 		}
-		if perr := e.useStateOutcomes(&rm.record, r.Outcomes); perr != nil {
+		if perr := e.useStateOutcomes(&rm.record, r.Outcomes, r.RoleOutcomes); perr != nil {
 			return nil, fmt.Errorf("load encounter: reserve: %w: %w", ErrInvalidData, perr)
 		}
 		e.reserveMember(rm)

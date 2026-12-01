@@ -197,3 +197,28 @@ func TestAStatesStatusIsSaid(t *testing.T) {
 		require.NotContains(t, un.Path, "outcomes", "an outcome is said, never left unsaid: %v", un)
 	}
 }
+
+// TestASecondRoutinesNoteIsSaid (rpg-project#989, slice 8n): `g2` moves by an
+// idle routine and runs `watch` as its second; the read-back says what entering
+// `alert` gives for it as it does for a body, and names it as one who may note.
+func TestASecondRoutinesNoteIsSaid(t *testing.T) {
+	src := outcomeSite(t, "caught-lying", "")
+	const old = "      g2:\n        faction: watch\n        behaviors:\n          - id: policy\n            use: watch\n        behaviorState: policy\n"
+	require.Equal(t, 1, strings.Count(src, old))
+	src = strings.Replace(src, old, "      g2:\n        faction: watch\n        behaviors:\n          - id: idle\n            use: idle\n"+
+		"          - id: policy\n            use: watch\n        behaviorState: idle\n", 1)
+	src += "  idle:\n    recipe:\n      ref: site:behaviors:idle\n      initial: still\n      states:\n        still: {}\n"
+	rb, err := readback.Of([]byte(src))
+	require.NoError(t, err)
+
+	var said []readback.Statement
+	for _, st := range rb.Statements() {
+		if st.Kind == readback.KindRoutineOutcome {
+			said = append(said, st)
+		}
+	}
+	require.Len(t, said, 1, "said once, at the definition")
+	require.Equal(t, "behaviorDefinitions.watch.outcomes.alert[0]", said[0].Path)
+	require.Equal(t, "Entering `alert`, it notes `caught-lying` about the one who walked into the creature running it.", said[0].Sentence)
+	require.Equal(t, []string{"g", "g2"}, connsOf(said[0], "creature", "may-note"), "the one with it as a second routine is named too")
+}

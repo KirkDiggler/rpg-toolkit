@@ -109,6 +109,10 @@ type behaviorLowering struct {
 	BlockingStates []string
 	Posts          map[string]encounter.Post
 	Outcomes       map[string][]encounter.Consequence
+	// RoleOutcomes is what each routine that is not the body gives on entering
+	// a state (rpg-project#989, slice 8n): by the binding's id, then by the
+	// engine's state name. Nil when none gives.
+	RoleOutcomes map[string]map[string][]encounter.Consequence
 }
 
 type behaviorSourceInput struct {
@@ -376,25 +380,38 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 			if len(definition.Outcomes) == 0 {
 				continue
 			}
-			if binding.ID != body {
-				return behaviorLowering{}, behaviorSourceError(fmt.Sprintf("%s.behaviors[%d].use", in.Path, index), fmt.Sprintf(
-					"`%s` gives on entering a state, and only the machine that moves the creature does that: "+
-						"name it as `behaviorState`, or remove its outcomes", binding.Use))
-			}
 			var recipe machine.Recipe
 			if err := decodeBehaviorValue(definition.Recipe, &recipe); err != nil {
 				return behaviorLowering{}, behaviorSourceError(in.Path+".behaviors", err.Error())
 			}
 			lowered := stateOutcomesOf(binding.Use, definition, &recipe, in.Statuses, func(string, string) {})
 			for _, name := range sortedKeys(lowered) {
-				states, err := resolveState(name)
-				if err != nil {
-					return behaviorLowering{}, err
-				}
-				if out.Outcomes == nil {
-					out.Outcomes = map[string][]encounter.Consequence{}
+				// THE BODY'S STATES ARE RESOLVED AGAINST THE BODY, EVERY OTHER
+				// ROUTINE'S AGAINST ITS OWN (rpg-project#989, slice 8n).
+				states := stateNames[binding.ID][name]
+				if binding.ID == body {
+					var err error
+					if states, err = resolveState(name); err != nil {
+						return behaviorLowering{}, err
+					}
+				} else if len(states) == 0 {
+					return behaviorLowering{}, behaviorSourceError(fmt.Sprintf("%s.behaviors[%d].use", in.Path, index),
+						fmt.Sprintf("routine %q has no source state %q", binding.ID, name))
 				}
 				for _, state := range states {
+					if binding.ID != body {
+						if out.RoleOutcomes == nil {
+							out.RoleOutcomes = map[string]map[string][]encounter.Consequence{}
+						}
+						if out.RoleOutcomes[binding.ID] == nil {
+							out.RoleOutcomes[binding.ID] = map[string][]encounter.Consequence{}
+						}
+						out.RoleOutcomes[binding.ID][state] = lowered[name]
+						continue
+					}
+					if out.Outcomes == nil {
+						out.Outcomes = map[string][]encounter.Consequence{}
+					}
 					out.Outcomes[state] = lowered[name]
 				}
 			}
@@ -440,7 +457,7 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 			out.Posts[state] = lowered
 		}
 	}
-	if _, err := encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{Behaviors: *out.Input, BlockingStates: out.BlockingStates, Posts: out.Posts, Outcomes: out.Outcomes}); err != nil {
+	if _, err := encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{Behaviors: *out.Input, BlockingStates: out.BlockingStates, Posts: out.Posts, Outcomes: out.Outcomes, RoleOutcomes: out.RoleOutcomes}); err != nil {
 		return behaviorLowering{}, behaviorSourceError(in.Path+".behaviors", err.Error())
 	}
 	return out, nil
