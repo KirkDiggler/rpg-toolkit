@@ -263,7 +263,6 @@ var sessionSentinels = map[string]error{
 	"ErrNoOption":             session.ErrNoOption,
 	"ErrStaleOption":          session.ErrStaleOption,
 	"ErrCannotMove":           session.ErrCannotMove,
-	"ErrJailRefused":          session.ErrJailRefused,
 	"ErrNoRoom":               session.ErrNoRoom,
 	"ErrNotDown":              session.ErrNotDown,
 	"ErrNoProp":               session.ErrNoProp,

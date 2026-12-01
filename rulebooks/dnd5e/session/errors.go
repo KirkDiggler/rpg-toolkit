@@ -406,14 +406,6 @@ var (
 	// (rpg-toolkit#2429 item 1).
 	ErrNoRoom = errors.New("There is no room for you there now.") //nolint:staticcheck // the player's sentence
 
-	// ErrJailRefused is [ErrNoRoom] under the name the jail first gave it
-	// (rpg-project#925): the same sentinel, so errors.Is holds for either.
-	//
-	// Deprecated: use ErrNoRoom. The jail's own sentence ("The guards cannot
-	// take you to the cells now.") was wrong at a passage, and the encounter
-	// does not let this seam tell the two apart honestly.
-	ErrJailRefused = ErrNoRoom
-
 	// ErrNotDown is Loot's refusal for a body that is still standing — the
 	// host-seam twin of encounter.ErrNotDown (rpg-project#368 §4.2).
 	//

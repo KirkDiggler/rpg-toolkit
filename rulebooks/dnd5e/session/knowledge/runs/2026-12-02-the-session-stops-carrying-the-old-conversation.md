@@ -23,7 +23,7 @@ Slice [rpg-project#1396](https://github.com/KirkDiggler/rpg-project/issues/1396)
 
 - `castle_gate_roll_kept_test.go` holds only `castleStores` and `restoreInto`, used by `castle_jail_test.go` and `castle_sharing_test.go`; nothing in it is about a kept roll, and its name is stale — [rpg-project#1396](https://github.com/KirkDiggler/rpg-project/issues/1396).
 - `openForChangeBy`, `rollWaitsOn` and `anyWaitingRoll` (`write.go`) can no longer refuse anything the freeze has not already refused; they are called by many verbs and the issue does not list them — [gap comment on rpg-project#1396](https://github.com/KirkDiggler/rpg-project/issues/1396).
-- `ErrJailRefused` (`errors.go`) is a deprecated alias of `ErrNoRoom`, still exported and still read by rpg-api; it names the jail and was not in the issue — [rpg-project#1396](https://github.com/KirkDiggler/rpg-project/issues/1396).
+- `ErrJailRefused` (`errors.go`), the deprecated alias of `ErrNoRoom`, goes by the same rule as `RollKept`; `ErrNoRoom` stays — [amendment on rpg-project#1396](https://github.com/KirkDiggler/rpg-project/issues/1396#issuecomment-7325492603).
 - `encounter.ReserveOutput` is an empty struct at `v0.283.0`, so `Reserve` is only a door that refuses a line with no check — [encounter at v0.283.0](https://github.com/KirkDiggler/rpg-toolkit/blob/c46b3226/rulebooks/dnd5e/encounter/interaction_hold.go#L319).
 - Before the change the module built, linted and tested green in 2.6 s, 12.5 s and 50.9 s; none of the tests the issue expected to fail (`castle_gate_reserve_test.go`, `front_gate_walk_test.go`, `castle_jail_test.go`) asserts a removed name — [rpg-project#1396](https://github.com/KirkDiggler/rpg-project/issues/1396).
 

@@ -401,8 +401,7 @@ func TestTranslateNamesWhatHoldsTheMember(t *testing.T) {
 // room — a passage's far end, or the cells — arrives as [ErrNoRoom] with a
 // neutral sentence, never the jail's, and with no composition error, where
 // translate alone would have said ErrBadPosition (rpg-toolkit#2429 item 1).
-// [ErrJailRefused] is the same sentinel. Any other landing refusal is left
-// for translate.
+// Any other landing refusal is left for translate.
 func TestANoRoomRefusalIsNotABadCoordinate(t *testing.T) {
 	for _, refused := range []error{
 		fmt.Errorf("speak: jail: free cells in %q: 2 wanted, 1 free: %w", "region-cells", encounter.ErrBadPlacement),
@@ -411,7 +410,6 @@ func TestANoRoomRefusalIsNotABadCoordinate(t *testing.T) {
 		require.ErrorIs(t, translate(refused), ErrBadPosition, "what it read as before")
 		got := spokenRefusal(refused)
 		require.ErrorIs(t, got, ErrNoRoom)
-		require.ErrorIs(t, got, ErrJailRefused, "the deprecated name is the same sentinel")
 		require.False(t, errors.Is(got, encounter.ErrBadPlacement), "no composition error crosses")
 	}
 	require.Equal(t, "There is no room for you there now.", ErrNoRoom.Error())
