@@ -58,6 +58,11 @@ var recordOnly = map[string]bool{
 	// version — words, option, skill and the roll with its arithmetic — and
 	// nobody else is ever told it; the beat is the record's.
 	encounter.BeatSpoke: true,
+	// A roll window ending (rpg-project#989): answered, taken or declined, or
+	// withdrawn with the reason it could no longer land. The record's own
+	// statement that the question was closed; no panel reads it, because the
+	// panel reads the window off the ledger.
+	encounter.BeatRollWindowClosed: true,
 	// What a looter took off a body (rpg-project#850): told to the looter
 	// alone, as their own record of the take. A line on the screen for it
 	// needs a typed piece on the wire and waits for the take verb; it is never

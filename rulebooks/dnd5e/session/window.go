@@ -12,6 +12,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/play/interrupt"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -121,6 +122,13 @@ type windowStory struct {
 	// Revision is the revision a Speak check's line was offered at, which
 	// the settle carries.
 	Revision uint64 `json:"revision,omitempty"`
+
+	// RollWindow is the opened beat's Seq of the roll window the encounter
+	// kept a record of when this check was posed (rpg-project#989): what the
+	// roll was for and the scene it was read in. The answer and every commit
+	// find the record by it. Zero is a window posed before the record
+	// existed, which is answered as it always was and never asked again.
+	RollWindow uint64 `json:"roll_window,omitempty"`
 
 	// Caster, Spell and Caught are a cast story's: who cast what, and the
 	// footprint fixed before any save was rolled.
@@ -337,4 +345,36 @@ func reactDeclaration(session, member string, window interrupt.Window) (Declarat
 		row.Candidates = []TargetCandidate{{Member: w.Story.Target, Available: true}}
 	}
 	return row, nil
+}
+
+// freezesTable reports whether an open window freezes the whole table.
+//
+// EVERY WINDOW DOES BUT ONE KIND: a check (a line said, a thing done on a
+// prop, an Unlock) asked of a member on the world clock holds only the member
+// it asks (rpg-project#989). Cast, attack and step windows, and every window
+// asked of a member on the turn clock, freeze as they always did.
+//
+// FAIL CLOSED: a window this build cannot read, or whose member cannot be
+// placed on a clock, freezes.
+func freezesTable(enc *encounter.Encounter, window interrupt.Window) bool {
+	w, err := thawWindow(window.Payload, string(window.Audience))
+	if err != nil || w.Story.Kind != storyCheck {
+		return true
+	}
+	clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: encounter.MemberID(w.Audience)})
+	if err != nil {
+		return true
+	}
+	return ClockKind(clock.Kind) != ClockWorld
+}
+
+// tableFreezers is the open windows that freeze the table ([freezesTable]).
+func tableFreezers(enc *encounter.Encounter, open []interrupt.Window) []interrupt.Window {
+	var out []interrupt.Window
+	for _, window := range open {
+		if freezesTable(enc, window) {
+			out = append(out, window)
+		}
+	}
+	return out
 }

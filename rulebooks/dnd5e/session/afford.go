@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
@@ -626,7 +627,14 @@ func (m *Manager) Afford(ctx context.Context, in *AffordInput) (*AffordOutput, e
 	// ErrWindowOpen at its own door. A world-clock member has no such verbs to
 	// mark unavailable — the economy never applied to them — so their frozen
 	// panel is the window alone.
-	if len(open) > 0 {
+	//
+	// A WAITING CHECK IN FREE ROAM HOLDS ONLY THE MEMBER IT ASKS
+	// (rpg-project#989, [freezesTable]): everybody else gets the whole panel,
+	// and the member asked gets the frozen one, because every verb of theirs
+	// but a walk, an exit and the answer is refused while their roll waits.
+	if len(tableFreezers(enc, open)) > 0 || slices.ContainsFunc(open, func(w interrupt.Window) bool {
+		return string(w.Audience) == in.Member
+	}) {
 		return affordWhileFrozen(in.Session, in.Member, open, ClockKind(clock.Kind))
 	}
 

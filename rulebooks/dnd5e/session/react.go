@@ -198,7 +198,7 @@ func (m *Manager) answerWindow(
 	// the ledger and the session frozen behind it.
 	if w.Story.Kind == storyCheck && w.Story.Door != "" {
 		if held := refuseHeldDoor(scope.enc, w.Story.Door, w.Audience); held != nil {
-			return nil, m.declineHeldUnlock(ctx, scope, window, held)
+			return nil, m.declineHeldUnlock(ctx, scope, window, w.Story, held)
 		}
 	}
 	if err := closeWindow(scope, window, a.ledger()); err != nil {
@@ -214,7 +214,11 @@ func (m *Manager) answerWindow(
 	answer := a.resolution()
 
 	if w.Story.Kind == storyCheck {
-		return m.answerCheck(ctx, scope, w, answer)
+		end := encounter.RollWindowDeclined
+		if a.Taken() {
+			end = encounter.RollWindowTaken
+		}
+		return m.answerCheck(ctx, scope, w, answer, end)
 	}
 
 	machine, err := resolution.Resume(&resolution.ResumeInput{
@@ -420,15 +424,23 @@ func closeWindow(scope *writeScope, window interrupt.Window, choice interrupt.Op
 	return nil
 }
 
-// holdRemainingWindows declines every still-open window on its own audience's
-// behalf, resuming none: a declined window charges nothing and tells nothing.
-// See [Manager.answerWindow] on when that is honest.
+// holdRemainingWindows declines every still-open window of the step on its
+// own audience's behalf, resuming none: a declined window charges nothing and
+// tells nothing. See [Manager.answerWindow] on when that is honest.
+//
+// A CHECK WINDOW IS NOT THE STEP'S (rpg-project#989): in free roam it waits on
+// its member's roll beside whatever else the table does, and is ended only by
+// its answer or by the commit's own pass over it ([Manager.settleCheckWindows]),
+// which records how it ended.
 func holdRemainingWindows(scope *writeScope) error {
 	open, err := scope.ledger.Open()
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 	}
 	for _, window := range open {
+		if w, err := thawWindow(window.Payload, string(window.Audience)); err == nil && w.Story.Kind == storyCheck {
+			continue
+		}
 		if err := closeWindow(scope, window, ledgerDecline); err != nil {
 			return err
 		}
@@ -448,7 +460,7 @@ func reactDeclarationID(session, member string, window interrupt.WindowID) (stri
 // and answers with the held refusal: the attempt ends with no verdict and
 // the lock as it was.
 func (m *Manager) declineHeldUnlock(
-	ctx context.Context, scope *writeScope, window interrupt.Window, held error,
+	ctx context.Context, scope *writeScope, window interrupt.Window, story windowStory, held error,
 ) error {
 	var refusal *DoorHeldError
 	if !errors.As(held, &refusal) {
@@ -457,6 +469,9 @@ func (m *Manager) declineHeldUnlock(
 		return held
 	}
 	if err := closeWindow(scope, window, ledgerDecline); err != nil {
+		return err
+	}
+	if err := closeRollWindow(scope, story, encounter.RollWindowWithdrawn, heldReason(refusal)); err != nil {
 		return err
 	}
 	if _, _, err := m.commit(ctx, scope); err != nil {

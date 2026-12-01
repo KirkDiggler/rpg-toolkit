@@ -79,6 +79,12 @@ type speakLanding struct {
 	// [VerbInteract] for a thing done to a prop (rpg-project#959). Empty is
 	// a line.
 	Verb Verb
+
+	// RollWindow is the opened beat's Seq of the roll window this verdict
+	// lands for (rpg-project#989), or zero for a line landed as it is said:
+	// the encounter lands it in the scene the window recorded, and reach and
+	// sight are not asked again.
+	RollWindow uint64
 }
 
 // landSpoken hands one settled verdict to the composition: a line to its one
@@ -104,7 +110,7 @@ func (m *Manager) landSpoken(ctx context.Context, scope *writeScope, in *speakLa
 			OptionID: in.OptionID, Revision: in.Revision, Skill: in.Skill,
 			Range:  InteractionReach,
 			Beaten: in.Beaten, DC: in.DC, Total: in.Total, Calculation: in.Calculation,
-			Roller: &diceSeam{roller: m.dice},
+			Roller: &diceSeam{roller: m.dice}, RollWindow: in.RollWindow,
 		})
 		if err != nil {
 			return false, spokenRefusal(err)
@@ -121,7 +127,7 @@ func (m *Manager) landSpoken(ctx context.Context, scope *writeScope, in *speakLa
 		// means adjacent, and the menu was read within this reach.
 		Range:  InteractionReach,
 		Beaten: in.Beaten, DC: in.DC, Total: in.Total, Calculation: in.Calculation,
-		Roller: &diceSeam{roller: m.dice},
+		Roller: &diceSeam{roller: m.dice}, RollWindow: in.RollWindow,
 	})
 	if err != nil {
 		return false, spokenRefusal(err)
@@ -490,22 +496,13 @@ func (m *Manager) poseSocialWindow(
 	offer := ReactionRef{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name}
 	story := windowStory{Kind: storyCheck, Target: in.Target, Prop: in.Prop, Verb: verb, Option: in.OptionID}
 
-	// THE DOOR A CHECKED LINE IS SENT THROUGH BEFORE ITS ROLL PAUSES: Reserve
-	// refuses a line that rolls no check and writes nothing. The story keeps
-	// the revision the line was offered at, which is what the settle carries.
-	_, err := scope.enc.Reserve(&encounter.ReserveInput{
-		Actor: encounter.MemberID(member), Target: encounter.MemberID(in.Target), Prop: encounter.PropID(in.Prop),
-		OptionID: in.OptionID, Revision: in.Revision, Range: InteractionReach,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", verb, translate(err))
-	}
+	// THE ENCOUNTER KEEPS WHAT THE ROLL IS FOR (rpg-project#989): recording
+	// the roll window asks the line's own doors before anything is written,
+	// refusing a line that rolls no check, and keeps the scene the line was
+	// said in. The story keeps the revision the line was offered at, which
+	// the settle carries, and the window's seq, which finds the record.
 	story.Revision = in.Revision
-	if err := poseWindow(scope, *posed, story); err != nil {
-		return nil, fmt.Errorf("%s: %w", verb, err)
-	}
-
-	if _, err := scope.enc.RecordRollWindow(&encounter.RollWindowInput{
+	opened, err := scope.enc.RecordRollWindow(&encounter.RollWindowInput{
 		Audience: encounter.MemberID(ask.Audience),
 		Offer:    encounter.ReactionIdentity{Ref: offer.Ref, Name: offer.Name},
 		Roll:     ask.Roll,
@@ -513,8 +510,17 @@ func (m *Manager) poseSocialWindow(
 		// The beat that asks shows the whole roll, not the one face the two
 		// scalars could carry (rpg-project#462 R5).
 		Calculation: rollCalculationFor(ask.Calculation),
-	}); err != nil {
-		return nil, fmt.Errorf("%s: %w", verb, reportUnrecorded(scope, translate(err)))
+		For: &encounter.RollFor{
+			Target: encounter.MemberID(in.Target), Prop: encounter.PropID(in.Prop),
+			OptionID: in.OptionID, Revision: in.Revision, Range: InteractionReach,
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", verb, translate(err))
+	}
+	story.RollWindow = opened.Seq
+	if err := poseWindow(scope, *posed, story); err != nil {
+		return nil, fmt.Errorf("%s: %w", verb, err)
 	}
 
 	report, delivery, err := m.commit(ctx, scope)
