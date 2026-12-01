@@ -984,16 +984,20 @@ func (m *Manager) openForChange(
 const anyWaitingRoll = ""
 
 // openForChangeBy is [Manager.openForChange] for a verb one member acts in,
-// refused while THAT MEMBER'S OWN ROLL WAITS (rpg-project#924).
+// refused while THAT MEMBER'S OWN ROLL WAITS (rpg-project#924, #989).
 //
-// Every open window freezes the table ([writeScope.frozen]), so the freeze
-// has already refused the speaker by the time this asks; the actor's own
-// waiting roll is refused [ErrWindowOpen] here as well, naming their waiting
-// window: a second checked line, an Unlock, a swing or a cast could each
-// pose a second question to a member already being asked one, and an action
-// taken between the roll and its verdict is an action taken inside
-// somebody's decision. A verb that moves the table's time (a rest) passes
-// [anyWaitingRoll] and waits on every waiting roll, as do End and Dissolve.
+// A waiting check in free roam does not freeze the table
+// ([writeScope.frozen], [freezesTable]), so its member is held here instead:
+// refused [ErrWindowOpen], naming their waiting window, for every verb that
+// opens through this door. A second checked line, an Unlock, a swing or a
+// cast could each pose a second question to a member already being asked one,
+// and an action taken between the roll and its verdict is an action taken
+// inside somebody's decision. Their walk ([Manager.Move]) and exit
+// ([Manager.Exit]) open through [Manager.openForChange] and are not refused,
+// and the answer ([Manager.React]) is outside the freeze. A verb that moves
+// the table's time (a rest) passes [anyWaitingRoll] and waits on every waiting
+// roll, as do End and Dissolve. A window that does freeze the table has
+// already refused everyone by the time this asks.
 func (m *Manager) openForChangeBy(ctx context.Context, verb, sessionID, actor string) (*writeScope, error) {
 	scope, err := m.openForChange(ctx, verb, sessionID)
 	if err != nil {
@@ -1007,7 +1011,8 @@ func (m *Manager) openForChangeBy(ctx context.Context, verb, sessionID, actor st
 
 // rollWaitsOn reports the open windows asking actor — every open window for
 // [anyWaitingRoll] — as a [WindowOpenError], or nil when none is. Called
-// after [writeScope.frozen] passed, which refuses while any window is open.
+// after [writeScope.frozen] passed, so every window it can find is a waiting
+// free-roam check, held by its member alone.
 func (s *writeScope) rollWaitsOn(actor string) error {
 	open, err := s.ledger.Open()
 	if err != nil {
@@ -1042,8 +1047,9 @@ func (s *writeScope) openAct(verb, act string) error {
 	return nil
 }
 
-// frozen reports every open window as a [WindowOpenError], or nil while the
-// world is running.
+// frozen reports every open window that freezes the table as a
+// [WindowOpenError], or nil while the world is running. A waiting check asked
+// of a member on the world clock does not count ([freezesTable]).
 //
 // EVERY window rather than the oldest one, which is where this differs from
 // the value it replaces. One step can ask several players at once (ruling R3)
@@ -1054,6 +1060,10 @@ func (s *writeScope) frozen() error {
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 	}
+	// A WAITING CHECK IN FREE ROAM HOLDS ONLY THE MEMBER IT ASKS
+	// (rpg-project#989): it is not counted here, and its member is held by
+	// [Manager.openForChangeBy] and the panel instead.
+	open = tableFreezers(s.enc, open)
 	if len(open) == 0 {
 		return nil
 	}
