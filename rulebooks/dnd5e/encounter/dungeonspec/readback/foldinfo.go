@@ -12,8 +12,6 @@ type foldInfo struct {
 	// the short name of the thing the statement is about ("the guard"), so
 	// two creatures' clauses compare equal when they differ only by name.
 	text string
-	// miss is an advance's miss half; text is its win half.
-	miss string
 	// line is a line facet's heading: “say” (`id`).
 	line string
 	// done marks a line statement whose option is something done, not said

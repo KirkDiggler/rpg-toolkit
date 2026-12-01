@@ -400,15 +400,6 @@ func verdictOf(o encounter.Option, path string) string {
 	return "win"
 }
 
-// idsOf is the ids of conns, in order.
-func idsOf(conns []Connection) []string {
-	out := make([]string, 0, len(conns))
-	for _, c := range conns {
-		out = append(out, c.ID)
-	}
-	return out
-}
-
 // lineSite is one line of one creature, with where it is set.
 type lineSite struct {
 	member string

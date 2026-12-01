@@ -380,8 +380,9 @@ func (s *WaysSiteSuite) TestWays_Site_EveryHolderOnAPasswordIsAKnownWay() {
 	s.Nil(byLine(rb, "g1/claim"), "a grant meets no pass made only of a fact")
 }
 
-// TestWays_Site_AMixedPassNeedsItsFact (probe m3): g2's pass is `admitted`
-// AND the password; `claim` is a way that needs the password too.
+// TestWays_Site_AMixedPassNeedsItsFact (probe m3): g2's post is taken away, so
+// g1 alone holds the door, and its pass is `admitted` AND the password;
+// `claim`, said to g1, is a way that needs the password too.
 func (s *WaysSiteSuite) TestWays_Site_AMixedPassNeedsItsFact() {
 	rb := s.read(g2Post, "", g1Pass, "            pass: [{ noted: admitted }, { fact: password }]\n            at:\n              - { q: 2, r: 0 }")
 	w := byLine(rb, "g1/claim")
@@ -392,7 +393,9 @@ func (s *WaysSiteSuite) TestWays_Site_AMixedPassNeedsItsFact() {
 }
 
 // TestWays_Site_ALockedAndHeldDoorHasTwoBars (probe m5): the lock's ways
-// lift the lock, the holders' ways the hold, and each says the other bar.
+// lift the lock, the holder's ways the hold, and each says the other bar. g2's
+// post is taken away, so g1 alone holds the door and `claim`, said to g1,
+// lifts the hold.
 func (s *WaysSiteSuite) TestWays_Site_ALockedAndHeldDoorHasTwoBars() {
 	rb := s.read(g2Post, "", "      gate-door: {closed: true}", "      gate-door:\n        closed: true\n        locked:\n          - ability: str\n            dc: 12")
 	bars := map[string][]readback.Kind{}

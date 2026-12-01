@@ -137,9 +137,6 @@ func (b *builder) unqualify(id string) string {
 	return strings.TrimPrefix(id, b.c.Key+"/")
 }
 
-// linesOf is the lines a creature can be spoken to with, as compiled.
-func (b *builder) linesOf(m *dungeonspec.MonsterPlacement) []encounter.Option { return m.Options }
-
 // regionAt is the authored region whose rows hold the axial cell, and its
 // display words.
 func (b *builder) regionAt(q, r int) string {
