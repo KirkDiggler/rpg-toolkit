@@ -1500,8 +1500,7 @@ type GiveSpec struct {
 
 	// As is the value the note carries (rpg-project#1007): `as: warned`.
 	// Optional; absent, the topic is noted with no value, as it always was.
-	// A topic has a value everywhere it is given, or nowhere, and the
-	// engine's own `arrested`, `wanted` and `jailed` have none.
+	// A topic has a value everywhere it is given, or nowhere.
 	As string `yaml:"as,omitempty" json:"as,omitempty"`
 
 	// To is who notes it: `spoken_to`, the creature the line that

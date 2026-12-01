@@ -150,10 +150,6 @@ type SheetFacts struct {
 	// The names are carried verbatim into the refusal's sentence
 	// ([CannotMoveError]); this module does not read them (C1). A blank name
 	// is refused (ErrInvalidData): a hold nobody can name cannot be told.
-	//
-	// NOT CUSTODY. The gate's arrest ([ErrInCustody]) is this module's own
-	// hold and stays separate; a member both in custody and held is refused
-	// by custody, which is asked first.
 	CannotMove []string
 
 	// Turn is what is left of this member's OWN turn on its sheet: the actions

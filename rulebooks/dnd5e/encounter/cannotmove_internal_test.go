@@ -37,37 +37,9 @@ func (h holdingSheets) Sheets(members []MemberID) (map[MemberID]SheetFacts, erro
 	return out, nil
 }
 
-// Catches the two refusals asked in the other order, or merged: in custody
-// and held is custody's sentence; held alone is the hold's.
-func TestCustodyIsAskedBeforeAHeldEffect(t *testing.T) {
-	at := spatial.Position{X: 3, Y: 1}
-	for _, tc := range []struct {
-		custody CustodyPhase
-		want    error
-		not     error
-	}{
-		{CustodyHeld, ErrInCustody, ErrCannotMove},
-		{CustodyBroken, ErrCannotMove, ErrInCustody},
-	} {
-		t.Run(string(tc.custody), func(t *testing.T) {
-			enc := escapeSite(t, tc.custody, at)
-			enc.sheets = holdingSheets{inner: enc.sheets, held: map[MemberID][]string{escPris: {"Held"}}}
-			before := enc.members[escPris]
-			from, ok := enc.canvas.GetEntityPosition(string(before.ID))
-			require.True(t, ok)
-
-			_, err := enc.Step(&StepInput{Member: escPris, To: spatial.Position{X: from.X, Y: from.Y + 1}, EndWalk: true})
-			require.ErrorIs(t, err, tc.want)
-			require.NotErrorIs(t, err, tc.not)
-			now, _ := enc.canvas.GetEntityPosition(string(before.ID))
-			require.Equal(t, from, now, "nobody moved")
-		})
-	}
-}
-
 // Catches a hold that silences its holder: a held member still speaks.
 func TestAHeldMemberStillSpeaks(t *testing.T) {
-	enc := escapeSite(t, CustodyBroken, spatial.Position{X: 3, Y: 1})
+	enc := escapeSite(t, spatial.Position{X: 3, Y: 1})
 	enc.sheets = holdingSheets{inner: enc.sheets, held: map[MemberID][]string{escPris: {"Held"}}}
 	enc.members[escGuard].Options = []Option{{ID: "hello", Say: "Hello.", Success: []Answer{{Weight: 1}}}}
 

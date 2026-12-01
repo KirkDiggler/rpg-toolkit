@@ -43,9 +43,8 @@ var intentCauseWait = core.Ref{Module: "encounter", Type: "intent", ID: "wait"}
 // who is not a player (a creature's time is its machine's); ErrInBubble for a
 // member in a fight (waiting is done in free roam).
 //
-// A held member is NOT refused: neither refuseCannotMove nor refuseInCustody is
-// consulted, because being held or in custody is no reason to refuse standing
-// still. Sneaking is kept: standing still in hiding is hiding. Two players
+// A held member is NOT refused: refuseCannotMove is not consulted, because
+// being held is no reason to refuse standing still. Sneaking is kept: standing still in hiding is hiding. Two players
 // waiting together pass one round, because the clock accrues by driver as the
 // maximum: the second only reaches the high-water the first set. A downed
 // member is refused by the session, where the sheets are, not here.

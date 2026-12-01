@@ -978,9 +978,6 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 	if err := validatePropInteractions(interactions, granted, f); err != nil {
 		return nil, fmt.Errorf("newencounter: %w", err)
 	}
-	if err := validateArrests(interactions, f); err != nil {
-		return nil, fmt.Errorf("newencounter: %w", err)
-	}
 
 	// The two concealment capabilities, required exactly when the field
 	// declares a concealment (rpg-toolkit#1371) — the same
@@ -2301,15 +2298,6 @@ func (e *Encounter) refreshSightDeclaring(
 	if err := e.sweepConcealment(); err != nil {
 		return nil, nil, err
 	}
-	// An arresting guard who sees a jailed member out of the cell raises
-	// the escape (jail.go), before the trigger asks who now fights.
-	if err := e.sweepEscapes(); err != nil {
-		return nil, nil, err
-	}
-	// An arresting guard who sees a wanted member seizes them (wanted.go).
-	if err := e.sweepWanted(); err != nil {
-		return nil, nil, err
-	}
 
 	formed, deltas, err := e.applyTrigger(deltas)
 	if err != nil {
@@ -3278,14 +3266,6 @@ func (e *Encounter) Exit(in *ExitInput) (*ExitOutput, error) {
 	})
 	if err != nil {
 		return nil, fmt.Errorf("exit append beat: %w", err)
-	}
-
-	// LEAVING ENDS EVERY ADDRESS THAT NAMES THE LEAVER (rpg-project#942),
-	// as the addressee or as the guard, after the departure that caused it
-	// and before anything is saved: a run saved addressing a member it no
-	// longer has does not load.
-	if err := e.endAddressesOf(in.Member); err != nil {
-		return nil, fmt.Errorf("exit: %w", err)
 	}
 
 	seqNum := appendOut.Seq

@@ -53,8 +53,7 @@ import (
 //
 // # What the move settles
 //
-// The member's sneak ends (a move shows you, as casting does). The address
-// sweep runs at the host's reach ([Encounter.sweepAddresses]) and the
+// The member's sneak ends (a move shows you, as casting does). The
 // reservation sweep ([Encounter.sweepHolds]) abandons a kept line its holder
 // is now out of reach of, as after any step. The cause's rounds pass on the
 // world clock, round by round, waking whoever is due. Then one sight refresh
@@ -66,9 +65,7 @@ import (
 //
 // # What it refuses
 //
-// A member in a fight (the lead's call: no relocating in a fight), a member
-// the guards hold — unless the engine's own custody consequence asks, which
-// no request can name ([Encounter.relocate]) — a held walk, the member's own
+// A member in a fight (the lead's call: no relocating in a fight), a held walk, the member's own
 // cell, a cell nobody can stand on (not floor, or under a blocking
 // footprint), a cell somebody stands on unless they leave it in the same
 // call (a chain: the leaver goes first; a ring of members into each other's
@@ -118,7 +115,7 @@ type RelocationCause struct {
 	// Ref names the authored thing that moves them. REQUIRED, a valid ref.
 	// IT IS TOLD TO EVERY OBSERVER OF EITHER END, so an author never spells
 	// the destination into it: one who only saw the member leave is told the
-	// ref and never the place (`dnd5e:consequences:arrest`, never
+	// ref and never the place (`dnd5e:consequences:trapdoor`, never
 	// `…:to-the-crypt`).
 	Ref core.Ref
 
@@ -132,8 +129,8 @@ type RelocationCause struct {
 	// members are set down and before the sight refresh. Zero or more.
 	// A FLOOR, NOT A GUARANTEE: each round is driven by the movers, and a
 	// mover behind the world's front runner pays a round that passes for
-	// nobody else (the clock takes the furthest driver). Fine for the
-	// arrest, whose movers have just walked to the gate.
+	// nobody else (the clock takes the furthest driver). Fine for a
+	// mover who has just walked to the place it leaves.
 	Rounds int
 }
 
@@ -156,9 +153,8 @@ type RelocateInput struct {
 	// Cause is why they move.
 	Cause RelocationCause
 
-	// Reach is the host's interaction reach, as [StepInput.Reach]: the reach
-	// the address sweep measures at once the members are set down. Zero
-	// means adjacent.
+	// Reach is the host's interaction reach, as [StepInput.Reach]. It is
+	// refused when negative and read by nothing else.
 	Reach int
 }
 
@@ -191,25 +187,19 @@ type RelocateOutput struct {
 // (this file's doc). Applied whole: every move is validated before anything
 // changes.
 //
-// It never moves a member the guards hold: the custody consequence is the
-// engine's own and is not reachable through this verb ([Encounter.relocate]).
-//
 // Errors: ErrNilInput; ErrClosed; ErrNoMember (no moves); ErrInvalidData (an
 // invalid cause ref, negative rounds, a member twice, a negative
 // reach); ErrNotMember; ErrBadPlacement (unplaced, its own cell, not
 // standable, occupied by someone staying, a cell taken twice, a ring);
 // ErrInBubble (in a fight);
-// ErrTurnPaused (a walk is held); a [CustodyMoveError] (held by the guards).
+// ErrTurnPaused (a walk is held).
 func (e *Encounter) Relocate(in *RelocateInput) (*RelocateOutput, error) {
-	return e.relocate(in, false)
+	return e.relocate(in)
 }
 
-// relocate is [Encounter.Relocate]; custody true lets it move a member the
-// guards hold. ONLY THE ENGINE'S CUSTODY CONSEQUENCE PASSES TRUE: the
-// exported verb passes false, and no field of any input can set it, so no
-// host request — whatever cause it names — moves the held.
-func (e *Encounter) relocate(in *RelocateInput, custody bool) (*RelocateOutput, error) {
-	moves, order, err := e.validateRelocation(in, custody)
+// relocate is [Encounter.Relocate].
+func (e *Encounter) relocate(in *RelocateInput) (*RelocateOutput, error) {
+	moves, order, err := e.validateRelocation(in)
 	if err != nil {
 		return nil, err
 	}
@@ -263,11 +253,6 @@ func (e *Encounter) relocate(in *RelocateInput, custody bool) (*RelocateOutput, 
 		out.Seqs = append(out.Seqs, seqs...)
 	}
 
-	if e.hasApproaches() {
-		if err := e.sweepAddresses(in.Reach); err != nil {
-			return nil, fmt.Errorf("relocate: %w", err)
-		}
-	}
 	if err := e.sweepHolds(); err != nil {
 		return nil, fmt.Errorf("relocate: %w", err)
 	}
@@ -440,7 +425,7 @@ type relocationMove struct {
 // unless every body there is a member who leaves it in this same call. Such a
 // CHAIN applies its leaver first; a RING (members into each other's cells all
 // round) has no first and is refused.
-func (e *Encounter) validateRelocation(in *RelocateInput, custody bool) ([]relocationMove, []int, error) {
+func (e *Encounter) validateRelocation(in *RelocateInput) ([]relocationMove, []int, error) {
 	switch {
 	case in == nil:
 		return nil, nil, fmt.Errorf("relocate: %w", ErrNilInput)
@@ -479,9 +464,6 @@ func (e *Encounter) validateRelocation(in *RelocateInput, custody bool) ([]reloc
 		}
 		if bubble != nil {
 			return nil, nil, fmt.Errorf("relocate %q: in a fight: %w", m.Member, ErrInBubble)
-		}
-		if !custody && e.inCustody(m.Member) {
-			return nil, nil, fmt.Errorf("relocate: %w", &CustodyMoveError{Mover: m.Member})
 		}
 		switch {
 		case m.To == from:

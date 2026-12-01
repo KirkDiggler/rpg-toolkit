@@ -128,7 +128,7 @@ func beatsEntering(r *machine.Recipe, state string) []machine.Beat {
 // give, saying where it belongs.
 func validateStateConsequence(what, state string, c Consequence, entering []machine.Beat) error {
 	kinds := 0
-	for _, set := range []bool{c.Recognize != nil, c.Arrest != nil, c.Jail != nil,
+	for _, set := range []bool{c.Recognize != nil,
 		c.Tells != "", c.Relocate != nil, c.ApplyStatus != nil} {
 		if set {
 			kinds++
@@ -146,10 +146,6 @@ func validateStateConsequence(what, state string, c Consequence, entering []mach
 		return fmt.Errorf("%s tells a record: a line's row tells whoever caught its answer; a state has no answer", what)
 	case c.Relocate != nil:
 		return fmt.Errorf("%s relocates: a line's row moves the speaker; a state moves nobody yet", what)
-	case c.Arrest != nil:
-		return fmt.Errorf("%s arrests: an arrest follows a conversation entering a state, never a machine's", what)
-	case c.Jail != nil:
-		return fmt.Errorf("%s jails: a jail follows a conversation entering a state, never a machine's", what)
 	case c.Recognize == nil:
 		return fmt.Errorf("%s is of no kind: the kinds are recognize and apply_status", what)
 	}
@@ -157,8 +153,6 @@ func validateStateConsequence(what, state string, c Consequence, entering []mach
 	switch {
 	case r.Topic == "":
 		return fmt.Errorf("%s recognizes on no topic", what)
-	case r.As != "" && isEngineTopic(r.Topic):
-		return errEngineTopicValue(what, r.Topic, r.As)
 	case string(r.Holder) != WhoItself:
 		return fmt.Errorf("%s holder %q: the holder is %q", what, r.Holder, WhoItself)
 	case !slices.Contains(WhoWordsIn(WhoInStateGiveAbout), string(r.About)):

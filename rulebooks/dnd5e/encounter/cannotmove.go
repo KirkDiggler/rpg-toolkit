@@ -52,10 +52,8 @@ func listNames(names []string) string {
 	}
 }
 
-// refuseCannotMove is the hold door a member's own-will move asks, after the
-// custody door ([Encounter.refuseInCustody]): a member both in custody and
-// held is refused by custody, always. It asks the sheet now (a pull, never
-// remembered) and refuses with a [CannotMoveError] when the sheet names a
+// refuseCannotMove is the hold door a member's own-will move asks. It asks
+// the sheet now (a pull, never remembered) and refuses with a [CannotMoveError] when the sheet names a
 // hold.
 func (e *Encounter) refuseCannotMove(verb string, id MemberID) error {
 	facts, err := e.sheetOf(id)
@@ -72,7 +70,7 @@ func (e *Encounter) refuseCannotMove(verb string, id MemberID) error {
 // while the caster's sheet says it cannot move under its own power
 // (rpg-project#990), before anything of the cast lands. A push on anybody
 // else — a held member included — is not the pushed member's own move and
-// is not refused. Asked after custody ([Encounter.holdTheHeldInPlace]). A nil
+// is not refused. A nil
 // input passes through for [Encounter.prepareCast] to refuse.
 func (e *Encounter) refuseHeldCaster(in *RecordCastInput) error {
 	if in == nil {

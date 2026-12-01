@@ -3261,9 +3261,6 @@ func (e *Encounter) formWithParticipation(
 	if err != nil {
 		return nil, fmt.Errorf("form append beat: %w", err)
 	}
-	// A FIGHT IS THE WAY OUT OF CUSTODY (rpg-project#925, arrest.go).
-	e.breakCustody(in.Order)
-
 	// THE FIGHT HAS STARTED FOR EACH OF ITS MEMBERS (rpg-project#990), told
 	// before its first turn starts below: what ends when its holder's fight
 	// starts is over before anybody in it acts.
@@ -3451,8 +3448,6 @@ func (e *Encounter) transfer(in *TransferInput, driveAfterRemove bool) (*Transfe
 		e.disarm(in.Member)
 		// A straggler joining a fight is engaged by it too (sneaking R7).
 		e.endSneaking(in.Member)
-		// A FIGHT IS THE WAY OUT OF CUSTODY (rpg-project#925, arrest.go).
-		e.breakCustody([]MemberID{in.Member})
 		// The fight has started for the one who joined it (rpg-project#990),
 		// and for nobody else: everyone already in it heard theirs at form.
 		round, rerr := e.bubbles[0].Round()

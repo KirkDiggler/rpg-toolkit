@@ -294,30 +294,6 @@ func TestNoteValueRefusals(t *testing.T) {
 		require.Contains(t, err.Error(), sentence)
 	}
 
-	t.Run("a value on an engine's own topic", func(t *testing.T) {
-		for _, topic := range []TopicID{TopicArrested, TopicWanted, TopicJailed} {
-			sentence := `gives "` + string(topic) + `" as "x": "` + string(topic) + `" is the engine's own topic and has no value`
-
-			t.Run("a line's row "+string(topic), func(t *testing.T) {
-				refusesRow(t, nvGuard(t, nvLine("x", topic, "x")), sentence)
-			})
-
-			t.Run("a state's outcome "+string(topic), func(t *testing.T) {
-				err := validateStateOutcomes(soRecipe(t), nvOutcome(topic, "x"))
-				require.Error(t, err)
-				require.Contains(t, err.Error(), sentence)
-			})
-
-			t.Run("a conversation's outcome "+string(topic), func(t *testing.T) {
-				err := validateOutcomes(hailGate, map[string]bool{"wary": true}, map[string][]Consequence{"wary": {{Recognize: &Recognition{
-					Topic: topic, Holder: RecognitionSpokenTo, About: RecognitionPartyInSight, As: "x",
-				}}}})
-				require.Error(t, err)
-				require.Contains(t, err.Error(), sentence)
-			})
-		}
-	})
-
 	t.Run("a topic given with a value and without", func(t *testing.T) {
 		sentence := `the topic "standing" is given as "warned" in one place and with no value in another: ` +
 			`a topic has a value everywhere it is given, or nowhere`

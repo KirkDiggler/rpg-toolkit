@@ -120,7 +120,6 @@ func TestOwnHailHailsWhoCrossesIn(t *testing.T) {
 	require.Equal(t, 2.0, distanceTo(t, enc, "alice", ohGuard), "precondition: two cells away")
 	require.Equal(t, []MemberID{ohGuard}, out.Hailed)
 	require.Equal(t, 1, ohHails(t, enc, ohGuard), "he said his line")
-	require.Empty(t, out.Addressed, "a creature's own hail is no conversation's address")
 }
 
 func TestOwnHailHailsAndMovesOn(t *testing.T) {
@@ -270,39 +269,6 @@ func TestOwnHailNotInAFight(t *testing.T) {
 	require.Equal(t, 2.0, distanceTo(t, enc, "alice", ohGuard), "precondition: crossed in")
 	require.Empty(t, out.Hailed, "a creature in a fight hails nobody")
 	require.Zero(t, ohHails(t, enc, ohGuard))
-}
-
-func TestOwnHailACarrierKeepsTheConversationsRule(t *testing.T) {
-	g := hailingGuard(t, hailGuard, spatial.Position{X: 6, Y: 1})
-	g.Behaviors.Instances[0].Instance.Recipe = *recipe(t, "posted", map[string]machine.State{
-		"posted": {Transitions: []machine.Transition{
-			{On: beatApproached, When: &machine.Guard{All: []machine.Guard{{Scope: &machine.ScopeLeaf{Within: 2}}}}, Do: []machine.Act{{Pick: "approached"}}},
-		}},
-	})
-	in := hailSetup(t, everyoneSeesTheWholeMap{})
-	in.Members[1] = g
-	enc, err := NewEncounter(in)
-	require.NoError(t, err)
-	walk(t, enc, "alice", spatial.Position{X: 2, Y: 1}, spatial.Position{X: 3, Y: 1})
-
-	out := walk(t, enc, "alice", spatial.Position{X: 4, Y: 1})[0]
-	require.Len(t, out.Addressed, 1, "the conversation's rule hails her exactly once")
-	require.Empty(t, out.Hailed, "and the creature's own pass leaves a carrier alone")
-	require.Len(t, beatsNamed(t, enc, BeatAddressed), 1)
-}
-
-func TestOwnHailWritesNoAddress(t *testing.T) {
-	in := ohSetup(t, everyoneSeesTheWholeMap{}, ohAt(3), ohGuardIn(t, ohGuard, ohAt(6), ohStates(nil, "")))
-	in.Field.Interactions = []InteractionInput{{ID: hailGate, Recipe: hailRecipe(), Approach: &InteractionApproach{Within: 2}}}
-	enc, err := NewEncounter(in)
-	require.NoError(t, err)
-
-	out := ohStep(t, enc, "alice", ohAt(4))
-	require.Equal(t, []MemberID{ohGuard}, out.Hailed, "precondition: he hailed")
-	require.Empty(t, out.Addressed)
-	require.Nil(t, enc.interactions[hailGate].address, "no address is written")
-	require.Empty(t, beatsNamed(t, enc, BeatAddressed), "and no addressed beat is appended")
-	require.Empty(t, beatsNamed(t, enc, BeatAddressEnded))
 }
 
 func TestOwnHailNoWithinIsNeverAsked(t *testing.T) {

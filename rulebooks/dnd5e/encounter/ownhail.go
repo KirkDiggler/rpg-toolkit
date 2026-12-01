@@ -4,11 +4,14 @@
 package encounter
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
+	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
+	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -37,7 +40,7 @@ import (
 //
 // # What it writes
 //
-// No address, no [BeatAddressed], nothing swept later: the creature's answer
+// Nothing stands afterwards: the creature's answer
 // is the whole of it. The step reports each creature whose `approached` step
 // FIRED ([StepOutput.Hailed]): a pick ran, or a state changed. A creature the
 // beat woke whose guard refused it (its `when` was false for this mover) has
@@ -81,18 +84,6 @@ func ownHailWithin(m *memberRecord) (int, bool) {
 	return within, listens
 }
 
-// carriesAnApproach reports whether a member carries an interaction that
-// declares an approach: the creature the conversation's hail rule is for.
-func (e *Encounter) carriesAnApproach(m *memberRecord) bool {
-	for _, r := range e.interactions {
-		if r.input.Approach != nil && carries(m.Options, r.input.ID) {
-			return true
-		}
-	}
-
-	return false
-}
-
 // behaviorStatesOf is every attached instance's current state, as one value
 // to compare before and after a wake.
 func behaviorStatesOf(m *memberRecord) string {
@@ -134,7 +125,7 @@ func (e *Encounter) ownHailers(mover MemberID, from, to spatial.Position) ([]Mem
 	for _, l := range e.listeners.For(beatApproached) {
 		id := l.Key
 		m, ok := e.members[id]
-		if id == mover || !ok || e.carriesAnApproach(m) {
+		if id == mover || !ok {
 			continue
 		}
 		within, ok := ownHailWithin(m)
@@ -225,7 +216,7 @@ type ownHailWake struct {
 }
 
 // wakeOwnHail wakes one creature with `approached` at once, in the step:
-// [Encounter.hail]'s wake without an address. His answer is in the step's act,
+// the wake of a hail, at once. His answer is in the step's act,
 // and the sight is refreshed only when his answer did something a look can
 // see. It reports whether his step fired.
 func (e *Encounter) wakeOwnHail(mover, id MemberID) (ownHailWake, error) {
@@ -257,4 +248,29 @@ func (e *Encounter) wakeOwnHail(mover, id MemberID) (ownHailWake, error) {
 	}
 
 	return out, nil
+}
+
+// beatApproached is the wake a hailing creature hears (rpg-project#923): a
+// character came inside the creature's own hail distance in his sight and
+// he now hails them. Matched on him alone, at once, in the step that
+// triggered it, never landed — a bump's law ([beatBarred]).
+const beatApproached machine.Beat = "approached"
+
+// inFight reports whether a fight holds the member.
+func (e *Encounter) inFight(id MemberID) (bool, error) {
+	_, err := e.bubbleFor(id)
+	if errors.Is(err, errNotInBubble) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// sees reports whether observer sees subject: the witness answer
+// [Encounter.audienceOf] gives, asked of one pair.
+func (e *Encounter) sees(observer, subject MemberID) (bool, error) {
+	reach, err := e.placedSightReach()
+	if err != nil {
+		return false, err
+	}
+	return reach.Reaches(perception.Sight, observer, subject), nil
 }

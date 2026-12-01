@@ -183,11 +183,6 @@ func TestShowIsAllowedWhereAMoveIsNot(t *testing.T) {
 		require.Equal(t, ClockTurn, on.Kind, "precondition: a fight")
 		show(enc, showAlice)
 	})
-	t.Run("a member the guards hold", func(t *testing.T) {
-		enc, _ := heldIn(t, CustodyHeld)
-		require.True(t, enc.inCustody(doorwayWest), "precondition")
-		show(enc, doorwayWest)
-	})
 	t.Run("a creature", func(t *testing.T) {
 		enc := showHall(t, MemberInput{ID: showOrc, Kind: KindMonster, Position: spatial.Position{X: 7, Y: 7}})
 		_, err := enc.Show(&ShowInput{Member: showOrc, Show: ShowWords, Words: "x", Cause: showCause})
@@ -227,18 +222,6 @@ func TestShowRefuses(t *testing.T) {
 			require.Equal(t, before, showStoryLen(t, tc.enc, showAlice), "nothing written")
 		})
 	}
-}
-
-// TestPassRoundsIsNotRefusedForTheHeld: time passes for a member the guards
-// hold, as it does for one who waits.
-func TestPassRoundsIsNotRefusedForTheHeld(t *testing.T) {
-	enc, _ := heldIn(t, CustodyHeld)
-	require.True(t, enc.inCustody(doorwayWest), "precondition")
-	before := enc.ToData().Clock.HighWater
-
-	_, err := enc.PassRounds(&PassRoundsInput{Members: []MemberID{doorwayWest}, Rounds: 2})
-	require.NoError(t, err)
-	require.Equal(t, before+2, enc.ToData().Clock.HighWater)
 }
 
 // TestPassRoundsKeepsASneak: standing still in hiding is hiding, as a wait

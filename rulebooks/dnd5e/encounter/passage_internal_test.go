@@ -4,7 +4,6 @@
 package encounter
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -15,42 +14,6 @@ import (
 // passage_internal_test.go is what the passage (rpg-project#958) needs inside
 // the package: a held speaker refused the line whole, and the cheap answers a
 // field whose secrets are props alone gives.
-
-// TestAHeldSpeakerIsRefusedThePassageWhole: on the escape site, the prisoner
-// the guards hold says a line whose row would set them down in the cell, and
-// the line is refused whole — the guards' sentence, nothing written, nobody
-// moved.
-func TestAHeldSpeakerIsRefusedThePassageWhole(t *testing.T) {
-	at := spatial.Position{X: 3, Y: 1}
-	enc := escapeSite(t, CustodyHeld, at)
-	enc.members[escGuard].Options = []Option{{
-		ID: "go", Say: "Take me down.", Success: []Answer{{Weight: 1}},
-		Grants: []RowGrant{{Consequence: Consequence{Relocate: &RelocateGrant{To: escCell, Words: "Down you go."}}}},
-	}}
-	where := func() spatial.Position {
-		members, err := enc.Members()
-		require.NoError(t, err)
-		for _, m := range members {
-			if m.ID == escPris {
-				return m.Position
-			}
-		}
-		t.Fatal("no prisoner")
-		return spatial.Position{}
-	}
-	before := where()
-	story, err := enc.Story(&StoryInput{Audience: escPris})
-	require.NoError(t, err)
-
-	_, err = enc.Speak(context.Background(), &SpeakInput{
-		Actor: escPris, Target: escGuard, OptionID: "go", Range: 3, Roller: lowestDie{},
-	})
-	require.ErrorIs(t, err, ErrInCustody)
-	require.Equal(t, before, where(), "nobody moved")
-	after, err := enc.Story(&StoryInput{Audience: escPris})
-	require.NoError(t, err)
-	require.Len(t, after, len(story), "the line wrote nothing")
-}
 
 // TestAPropOnlySecretCostsNoSweep holds the two cheap answers a field whose
 // secrets are props gives (rpg-project#958): a hidden prop that blocks no

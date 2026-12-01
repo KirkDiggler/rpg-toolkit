@@ -1881,11 +1881,9 @@ type StepInput struct {
 	// EndWalk requires a standable destination for a voluntary walk endpoint.
 	EndWalk bool
 
-	// Reach is the cells the host measures Speak with ([SpeakInput.Range]):
-	// the distance a standing address is measured at when the step's sweep
-	// asks whether it still stands (address.go, rpg-project#923). Below an
-	// interaction's approach distance, zero included, that distance is
-	// measured instead.
+	// Reach is the cells the host measures Speak with ([SpeakInput.Range]).
+	// Nothing in this composition reads it any more: a step measured an
+	// address with it (rpg-project#923), and no address is left.
 	Reach int
 
 	// Member is the ID of the member stepping.
@@ -1988,20 +1986,12 @@ type StepOutput struct {
 	// and masked refusals still return a [StepObstructedError].
 	Stopped *StepStop
 
-	// Addressed is every address this step wrote (address.go,
-	// rpg-project#923): a carrier who saw the mover come inside an
-	// interaction's approach distance hails them. The step itself was taken;
-	// the HOST DROPS THE WALK'S REMAINING LEGS, so a walk reports only the
-	// steps it took. The hailing carrier's answer is in IntelDeltas, Formed
-	// and Outcome with the step's own. Empty when nobody hailed.
-	Addressed []Addressed
-
 	// Hailed is every creature that hailed the mover in this step from its
-	// OWN machine (ownhail.go, rpg-project#1139): a creature with no
-	// conversation whose `approached` step requires a `within` and whose step
+	// OWN machine (ownhail.go, rpg-project#1139): a creature whose
+	// `approached` step requires a `within` and whose step
 	// FIRED (a pick ran or its state changed) for a mover whose step crossed
-	// in to that distance in its sight. Nearest first, then by id. No
-	// address stands and nothing is swept later; the creature's answer is in
+	// in to that distance in its sight. Nearest first, then by id. Nothing
+	// stands afterwards; the creature's answer is in
 	// IntelDeltas and Formed with the step's own. Empty when nobody hailed.
 	Hailed []MemberID
 
@@ -2009,7 +1999,7 @@ type StepOutput struct {
 	// sighting this step made (rpg-project#989, #1357): a `seen` step that
 	// picks. His line, his fact and the fight that follows are in
 	// IntelDeltas and Formed. The host drops the walk's remaining legs on
-	// it, as it does for Hailed and Addressed.
+	// it, as it does for Hailed.
 	Answered bool
 }
 

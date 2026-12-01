@@ -143,7 +143,7 @@ func addGuardFacts(facts map[machine.FactName]machine.FactSpec, g *machine.Guard
 			if !ok || ev.Subject == "" {
 				return false, true
 			}
-			return me.e.hasNoted(me.id, ev.Subject, topic), true
+			return me.e.recognizes(me.id, ev.Subject, topic), true
 		}}
 	}
 	// THE VALUE OF WHAT THIS CREATURE HAS NOTED ABOUT THE ONE THIS BEAT IS

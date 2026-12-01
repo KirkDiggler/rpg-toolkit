@@ -67,11 +67,6 @@ type InteractionInput struct {
 	// no `pick` or `wake_in` act, and no guard that reads a fact or a scope.
 	Recipe machine.Recipe
 
-	// Approach is how near a carrier must see a character come to address
-	// them (address.go, rpg-project#923). Nil: nobody is ever hailed, and
-	// the definition's digest is what it was before the field existed.
-	Approach *InteractionApproach `json:",omitzero"`
-
 	// Outcomes is what follows the interaction ENTERING a state, keyed by
 	// that state (recognition.go, rpg-project#928): authored once here, so
 	// every line that leads to the state, on any carrier, writes the same
@@ -97,21 +92,13 @@ type InteractionData struct {
 	// Blob is the interaction's progress: its state and bag.
 	Blob machine.Blob `json:"blob"`
 
-	// Approach is [InteractionInput.Approach]; part of the definition the
-	// digest covers. Absent for none.
-	Approach *InteractionApproach `json:"approach,omitzero"`
-
 	// Outcomes is [InteractionInput.Outcomes]; part of the definition the
 	// digest covers. Absent for none.
 	Outcomes map[string][]Consequence `json:"outcomes,omitzero"`
 
-	// Address is who the interaction addresses now (address.go), absent for
-	// nobody. Load refuses one naming a member or guard the run lacks.
-	Address *InteractionAddress `json:"address,omitzero"`
-
 	// Revision is the conversation's revision (interaction_hold.go, rpg-project#924):
 	// one or more, bumped whenever the progress moves and whenever a
-	// reservation is placed, settled or released, and never by an address.
+	// reservation is placed, settled or released.
 	// A record saved before the field existed carries none and loads at one,
 	// the revision every instance starts at.
 	Revision uint64 `json:"revision,omitzero"`
@@ -120,11 +107,6 @@ type InteractionData struct {
 	// (interaction_hold.go), absent for none. At most one per interaction. Load refuses
 	// one naming a member the run lacks, or a revision not below [Revision].
 	Reservation *InteractionReservation `json:"reservation,omitzero"`
-
-	// Arrest is what the interaction's arrest decided (arrest.go,
-	// rpg-project#925), absent until it arrested. Load keeps it as saved and
-	// never decides it again (#916 R7).
-	Arrest *ArrestRecord `json:"arrest,omitzero"`
 }
 
 // MarshalJSON writes the record through encoding/json v2, so the recipe and
@@ -151,18 +133,11 @@ type interactionRecord struct {
 	program    *machine.Program
 	blob       machine.Blob
 
-	// address is who the interaction addresses now; nil for nobody.
-	address *InteractionAddress
-
 	// revision is the conversation's revision, one or more (interaction_hold.go).
 	revision uint64
 
 	// reservation is the checked line waiting on its roll; nil for none.
 	reservation *InteractionReservation
-
-	// arrest is what the interaction's arrest decided (arrest.go), made once
-	// when it arrested; nil until then.
-	arrest *ArrestRecord
 }
 
 // hasState reports whether the interaction's recipe declares state.
@@ -195,12 +170,9 @@ func newInteractionRecord(in InteractionInput) (*interactionRecord, error) {
 	if err != nil {
 		return nil, fmt.Errorf("interaction %q: %w", in.ID, err)
 	}
-	owned := InteractionInput{ID: in.ID, Approach: cloneApproach(in.Approach), Outcomes: cloneOutcomes(in.Outcomes)}
+	owned := InteractionInput{ID: in.ID, Outcomes: cloneOutcomes(in.Outcomes)}
 	if err := json.Unmarshal(raw, &owned.Recipe); err != nil {
 		return nil, fmt.Errorf("interaction %q: %w", in.ID, err)
-	}
-	if err := validateApproach(in.ID, owned.Approach); err != nil {
-		return nil, err
 	}
 	if err := owned.Recipe.Ref.IsValid(); err != nil {
 		return nil, fmt.Errorf("interaction %q recipe ref: %w", in.ID, err)
@@ -346,17 +318,9 @@ func interactionsDataFrom(interactions map[InteractionID]*interactionRecord) []I
 			blob.Anchor = &at
 		}
 		data := InteractionData{
-			ID: id, Definition: r.definition, Recipe: raw, Blob: blob, Approach: cloneApproach(r.input.Approach),
+			ID: id, Definition: r.definition, Recipe: raw, Blob: blob,
 			Outcomes: cloneOutcomes(r.input.Outcomes),
 			Revision: r.revision, Reservation: cloneReservation(r.reservation),
-		}
-		if r.address != nil {
-			address := *r.address
-			data.Address = &address
-		}
-		if r.arrest != nil {
-			made := cloneArrestRecord(*r.arrest)
-			data.Arrest = &made
 		}
 		out = append(out, data)
 	}
@@ -373,7 +337,7 @@ func interactionsFromData(data []InteractionData) (map[InteractionID]*interactio
 		if _, dup := out[d.ID]; dup {
 			return nil, fmt.Errorf("interaction %q is saved twice", d.ID)
 		}
-		in := InteractionInput{ID: d.ID, Approach: d.Approach, Outcomes: d.Outcomes}
+		in := InteractionInput{ID: d.ID, Outcomes: d.Outcomes}
 		if err := json.Unmarshal(d.Recipe, &in.Recipe); err != nil {
 			return nil, fmt.Errorf("interaction %q recipe: %w", d.ID, err)
 		}
@@ -388,10 +352,6 @@ func interactionsFromData(data []InteractionData) (map[InteractionID]*interactio
 			return nil, fmt.Errorf("interaction %q is saved in state %q, which its recipe does not declare", d.ID, d.Blob.State)
 		}
 		record.blob = d.Blob
-		if d.Address != nil {
-			address := *d.Address
-			record.address = &address
-		}
 		if record.blob.State == "" {
 			record.blob.State = record.input.Recipe.Initial
 		}
@@ -405,21 +365,6 @@ func interactionsFromData(data []InteractionData) (map[InteractionID]*interactio
 				return nil, err
 			}
 			record.reservation = cloneReservation(d.Reservation)
-		}
-		if d.Arrest != nil {
-			if !record.hasState(d.Arrest.State) {
-				return nil, fmt.Errorf("interaction %q is saved arrested in state %q, which its recipe does not declare", d.ID, d.Arrest.State)
-			}
-			if d.Arrest.Custody == "" {
-				// SAVED BEFORE CUSTODY EXISTED (encounter v0.207.x): the taken
-				// were never released, so they are held.
-				d.Arrest.Custody = CustodyHeld
-			}
-			if !d.Arrest.Custody.known() {
-				return nil, fmt.Errorf("interaction %q is saved arrested with custody %q, not one of held, marching, jailed, broken", d.ID, d.Arrest.Custody)
-			}
-			made := cloneArrestRecord(*d.Arrest)
-			record.arrest = &made
 		}
 		out[d.ID] = record
 	}
