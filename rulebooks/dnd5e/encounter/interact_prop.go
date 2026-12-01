@@ -91,8 +91,21 @@ func (e *Encounter) interactWithProp(ctx context.Context, in *InteractInput) (*I
 		return nil, fmt.Errorf("interact: %w", ErrClosed)
 	}
 
+	// THE VERDICT OF A ROLL WINDOW lands in the scene the window recorded
+	// (rollscene.go).
+	var landed *rollWindowRecord
+	if in.RollWindow != 0 {
+		var err error
+		if landed, err = e.landedWindow(verbInteract, in.RollWindow, in.Actor, "", in.Prop, "", in.OptionID, in.Revision); err != nil {
+			return nil, err
+		}
+	}
+	revision := in.Revision
+	if landed != nil {
+		revision = landed.revision
+	}
 	admitted, err := e.replyDoor(verbInteract, lineReply{
-		actor: in.Actor, prop: in.Prop, optionID: in.OptionID, revision: in.Revision, reach: in.Range,
+		actor: in.Actor, prop: in.Prop, optionID: in.OptionID, revision: revision, reach: in.Range, landed: landed,
 	})
 	if err != nil {
 		return nil, err

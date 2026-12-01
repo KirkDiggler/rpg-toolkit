@@ -534,6 +534,10 @@ type SpeakInput struct {
 	// rather than written down wrong.
 	Calculation *RollCalculation
 
+	// RollWindow is the opened beat's Seq of the roll window this line is the
+	// verdict of, or zero for a line said now (rollscene.go).
+	RollWindow uint64
+
 	// Roller is THE WORLD'S DIE, the one the answer rows are picked with.
 	// REQUIRED — supplied, never defaulted ([ErrNoRoller]): a silent default
 	// puts untestable randomness into a result that looks fine, and the roll
@@ -646,12 +650,24 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 		return nil, err
 	}
 
+	// THE VERDICT OF A ROLL WINDOW lands in the scene the window recorded
+	// (rollscene.go): reach and sight are not asked again.
+	var window *rollWindowRecord
+	revision := in.Revision
+	if in.RollWindow != 0 {
+		var err error
+		if window, err = e.landedWindow(verbSpeak, in.RollWindow, in.Actor, in.Target, in.Prop, "", in.OptionID, in.Revision); err != nil {
+			return refuse(err)
+		}
+		revision = window.revision
+	}
+
 	// THE ONE DOOR ([Encounter.replyDoor]), the same one ChooseOption and
 	// Reserve ask, so the door the host asked before charging and this one
 	// cannot disagree.
 	admitted, err := e.replyDoor(verbSpeak, lineReply{
 		actor: in.Actor, target: in.Target, prop: in.Prop,
-		optionID: in.OptionID, revision: in.Revision, reach: in.Range,
+		optionID: in.OptionID, revision: revision, reach: in.Range, landed: window,
 	})
 	if err != nil {
 		return refuse(err)
@@ -695,6 +711,10 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 	line := utterance{
 		speaker: in.Actor, to: in.Target, prop: in.Prop, words: option.Say, option: option.ID,
 		loudness: loudnessWord(option.Loudness), at: at, atOnce: true,
+	}
+	if window != nil {
+		scene := window.scene.live(e)
+		line.scene = &scene
 	}
 	if option.Checked() {
 		line.roll = &spokenRoll{skill: in.Skill, dc: in.DC, total: in.Total, beaten: beaten, calculation: in.Calculation}

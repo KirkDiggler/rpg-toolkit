@@ -74,6 +74,10 @@ type EncounterData struct {
 	// it is due. Omitted when none is armed, which is every run saved before
 	// this field.
 	Lapses []StatusLapseData `json:"lapses,omitempty"`
+	// RollWindows is every open roll window whose roll is a check
+	// (rollscene.go): what the roll is for and the scene read when it opened,
+	// by the opened beat's seq. Omitted when none is open.
+	RollWindows []RollWindowData `json:"roll_windows,omitempty"`
 	// Landed is every beat landed for the listeners that no raise has
 	// matched yet (wakebeats.go, rpg-project#766 S4), in landing order.
 	// Omitted when nothing waits, which is every run whose content authored
@@ -2684,6 +2688,7 @@ func (e *Encounter) snapshot(log record.LogData) EncounterData {
 		Bubbles:            bubblesData,
 		Initiative:         initiativeData,
 		Lapses:             e.lapsesData(),
+		RollWindows:        e.rollWindowsData(),
 		Landed:             wakeBeatsData(e.landed),
 		Perception:         e.intelLog.ToData(),
 		PerceptionSubjects: perceptionSubjectVersion,
@@ -3883,6 +3888,9 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 	}
 	// The status timers, armed from the saved record (status_lapse.go).
 	if err = e.restoreLapses(data.Lapses); err != nil {
+		return nil, fmt.Errorf("load encounter: %w", err)
+	}
+	if err = e.restoreRollWindows(data.RollWindows); err != nil {
 		return nil, fmt.Errorf("load encounter: %w", err)
 	}
 

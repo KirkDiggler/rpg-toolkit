@@ -741,6 +741,13 @@ var (
 	// refreshes the offer.
 	ErrStaleOption = errors.New("encounter: the conversation moved on since the line was offered")
 
+	// ErrNoRollWindow is returned when a verb is asked to land a verdict in a
+	// roll window's scene ([SpeakInput.RollWindow], [InteractInput.RollWindow],
+	// [UnlockInput.RollWindow]) and no open record of that window stands, or
+	// the record is of another line than the one the verb was handed, or
+	// when a roll window to be read or closed is not open.
+	ErrNoRollWindow = errors.New("encounter: no such open roll window for this line")
+
 	// ErrNoRoller is returned when a verb that has to roll was handed no
 	// die. Supplied, never defaulted — resolution.CheckInput.Roller's
 	// standing reason, applied to the world's own answer roll: a silent

@@ -62,7 +62,10 @@ type InteractInput struct {
 	// [SpeakInput]'s, for the thing done exactly as for a line: the revision
 	// it was offered at, the check the session rolled, and the world's die
 	// for the answer (REQUIRED with Prop). Unread for a world NPC.
-	Revision    uint64
+	Revision uint64
+	// RollWindow is the opened beat's Seq of the roll window this thing done
+	// is the verdict of, or zero for one done now (rollscene.go).
+	RollWindow  uint64
 	Skill       string
 	Beaten      bool
 	DC          int

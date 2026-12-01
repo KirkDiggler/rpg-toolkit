@@ -75,6 +75,12 @@ type utterance struct {
 	// landed for the next raise; [Encounter.Speak] has it heard at once
 	// ([Encounter.hearLine]) between the answer and the row's grants.
 	atOnce bool
+
+	// scene is the scene a roll window recorded when the line was said
+	// (rollscene.go): when set, [Encounter.perceive] and
+	// [Encounter.utterancePlace] answer from it, not from where everyone
+	// stands now.
+	scene *sceneRecord
 }
 
 // perceived is one member's facets of one utterance.
@@ -214,6 +220,9 @@ func (e *Encounter) hearLine(u utterance, s spoken) error {
 
 // utterancePlace is where an utterance was said: the speaker's cell.
 func (e *Encounter) utterancePlace(u utterance) (spatial.Position, error) {
+	if u.scene != nil {
+		return u.scene.where, nil
+	}
 	m, ok := e.members[u.speaker]
 	if !ok {
 		return spatial.Position{}, fmt.Errorf("speaker %q: %w", u.speaker, ErrNotMember)
@@ -224,6 +233,9 @@ func (e *Encounter) utterancePlace(u utterance) (spatial.Position, error) {
 // perceive is every member's facets of one utterance, in member order, the
 // members who perceived nothing included as all-false.
 func (e *Encounter) perceive(u utterance) ([]facet, error) {
+	if u.scene != nil {
+		return slices.Clone(u.scene.facets), nil
+	}
 	where, seers, err := e.audienceOf(u.speaker)
 	if err != nil {
 		return nil, err
