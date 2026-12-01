@@ -113,3 +113,28 @@ func (s *InteractionSuite) TestTheDoorsAgreeOnWitnessing() {
 	_, err = enc.Reserve(reply)
 	s.ErrorIs(err, encounter.ErrUnwitnessed)
 }
+
+// TestReserveRefusesALineThatRollsNoCheck: a plain line never waits on a
+// roll, so asking the door for it as one is refused; a checked line is
+// admitted and nothing is written.
+func (s *InteractionSuite) TestReserveRefusesALineThatRollsNoCheck() {
+	enc := s.wallGate(nil)
+	before, err := enc.NextStorySeq()
+	s.Require().NoError(err)
+
+	_, err = enc.Reserve(&encounter.ReserveInput{
+		Actor: alice, Target: goblin, OptionID: "greet",
+		Revision: offeredRevision(enc, alice, goblin, "greet"), Range: speakReach,
+	})
+	s.ErrorIs(err, encounter.ErrNoOption)
+
+	out, err := enc.Reserve(&encounter.ReserveInput{
+		Actor: alice, Target: goblin, OptionID: "stand-aside",
+		Revision: offeredRevision(enc, alice, goblin, "stand-aside"), Range: speakReach,
+	})
+	s.Require().NoError(err)
+	s.Equal(&encounter.ReserveOutput{}, out, "nothing of a reservation comes back")
+	after, err := enc.NextStorySeq()
+	s.Require().NoError(err)
+	s.Equal(before, after, "and nothing was written")
+}
