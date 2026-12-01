@@ -168,10 +168,10 @@ func outcomesOf(
 // givingOf judges one authored `give:` at its path, wherever it hangs (an
 // interaction's outcome, a line's success or failure row; rpg-project#928,
 // #929, #932, #1005), and lowers it to the engine's [encounter.Recognition].
-// carriers says whether the place names an interaction whose other carriers
-// could hear it: where none is, `heard_by` is refused, since nobody would
-// hear.
-func givingOf(at string, r *GiveSpec, carriers bool, fail func(at, message string)) encounter.Recognition {
+// `heard_by` is written on any line, with or without an interaction: it is
+// heard by whoever caught the line's words (rpg-project#1381), so whether the
+// place names an interaction (the bool) no longer changes what is refused.
+func givingOf(at string, r *GiveSpec, _ bool, fail func(at, message string)) encounter.Recognition {
 	if r.Topic == "" {
 		fail(at+".topic", "a give names the topic given: write `topic: <topic>`")
 	}
@@ -189,9 +189,6 @@ func givingOf(at string, r *GiveSpec, carriers bool, fail func(at, message strin
 	switch {
 	case r.HeardBy != "" && !slices.Contains(hearers, r.HeardBy):
 		fail(at+".heard_by", fmt.Sprintf("the hearers are `%s`, or omit it for nobody", strings.Join(hearers, "`, `")))
-	case r.HeardBy != "" && !carriers:
-		fail(at+".heard_by", "this line names no interaction, so it has no other carriers to hear it: "+
-			"omit heard_by, or give the line an interaction it requires or advances")
 	}
 	return encounter.Recognition{
 		Topic: encounter.TopicID(r.Topic), As: r.As, Holder: encounter.RecognitionHolder(r.To),

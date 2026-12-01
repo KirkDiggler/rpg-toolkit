@@ -369,6 +369,15 @@ func (b *builder) heardWords(r encounter.Recognition, conv string, except []stri
 	if r.HeardBy != encounter.RecognitionCarriersWhoWitnessed {
 		return "Nobody else notes it."
 	}
+	// A LINE THAT NAMES NO INTERACTION HAS NO FIXED LIST OF HEARERS
+	// (rpg-project#1381): whoever caught its words, up, outside the speaker's
+	// party, notes it too.
+	if conv == "" {
+		return fmt.Sprintf("Every other creature whose ears the line's words reached when it was said, that is up and is not "+
+			"of the speaker's party, notes %s about the same members too, having heard it, whether or not it sees them "+
+			"itself; one the words did not reach notes nothing, even if it saw the line said. When the one given it notes "+
+			"it about nobody, nobody else notes anything either.", topic)
+	}
 	var others []string
 	for _, id := range b.carriers[conv] {
 		skip := false
@@ -410,6 +419,10 @@ func shortSubjects(about encounter.RecognitionSubjects) string {
 func shortHeard(r encounter.Recognition, conv string) string {
 	if r.HeardBy != encounter.RecognitionCarriersWhoWitnessed {
 		return "; nobody else notes it"
+	}
+	if conv == "" {
+		return "; so does each other creature the line's words reached who is up and not of the speaker's party, about the same " +
+			"members, whether or not that creature sees them (heard); if {self} notes it about nobody, nobody else notes anything"
 	}
 	return fmt.Sprintf("; so does each other carrier of %s the line's words reached and who is up, about the same members, "+
 		"whether or not that carrier sees them (heard); if {self} notes it about nobody, nobody else notes anything", quote(conv))

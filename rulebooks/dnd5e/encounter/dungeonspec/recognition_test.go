@@ -224,12 +224,12 @@ func TestDungeonspec_ALinesGrantIsRefusedAtTheAuthorsPath(t *testing.T) {
 		require.True(t, strings.HasSuffix(errs[0].Path, ".failure"), errs[0].Path)
 	})
 
-	t.Run("heard_by on a line that names no interaction", func(t *testing.T) {
+	t.Run("heard_by on a line that names no interaction loads", func(t *testing.T) {
 		text := castleWith(t, "            requires:\n              - noted: admitted\n              - not:\n                  noted: caught-lying\n            success:\n              - say: In the great hall. You’re expected.\n",
 			"            requires:\n              - noted: admitted\n              - not:\n                  noted: caught-lying\n            success:\n              - say: In the great hall. You’re expected.\n                give: { topic: admitted, to: spoken_to, about: speaker, heard_by: carriers_who_witnessed }\n")
-		errs := refusals(t, text)
-		require.NotEmpty(t, errs)
-		require.True(t, strings.HasSuffix(errs[0].Path, ".success[0].give.heard_by"), errs[0].Path)
+		// loadSource requires the load to succeed: the line loads, as whoever
+		// catches its words notes it too (rpg-project#1381).
+		loadSource(t, text)
 	})
 
 	t.Run("an unknown subject word", func(t *testing.T) {
