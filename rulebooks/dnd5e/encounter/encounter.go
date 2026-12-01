@@ -915,7 +915,7 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 			MaterialChannels:   m.MaterialChannels,
 			Facing:             m.Facing,
 			Options:            m.Options, Table: m.Table, Machine: m.Machine, Behaviors: m.Behaviors,
-			BlockingStates: m.BlockingStates, Posts: m.Posts, Outcomes: m.Outcomes,
+			BlockingStates: m.BlockingStates, Posts: m.Posts, Outcomes: m.Outcomes, RoleOutcomes: m.RoleOutcomes,
 		}); err != nil {
 			return nil, fmt.Errorf("newencounter: %w", err)
 		}
@@ -955,7 +955,7 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 	machineNotes := make([]map[string][]Consequence, 0, len(in.Members))
 	for _, m := range in.Members {
 		memberLines = append(memberLines, m.Options)
-		machineNotes = append(machineNotes, m.Outcomes)
+		machineNotes = append(machineNotes, notesOf(m.Outcomes, m.RoleOutcomes)...)
 	}
 	granted := grantedTopics(interactions, machineNotes, memberLines...)
 	if err := checkTopicValues(granted); err != nil {
@@ -1175,7 +1175,7 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 		if err = e.usePosts(member, mi.Posts, f.cellAt(mi.Position)); err != nil {
 			return nil, fmt.Errorf("newencounter: %w", err)
 		}
-		if err = e.useStateOutcomes(member, mi.Outcomes); err != nil {
+		if err = e.useStateOutcomes(member, mi.Outcomes, mi.RoleOutcomes); err != nil {
 			return nil, fmt.Errorf("newencounter: %w", err)
 		}
 
@@ -2853,14 +2853,14 @@ func (e *Encounter) validateJoin(in *JoinInput) error {
 		MaterialChannels:   in.MaterialChannels,
 		Facing:             in.Facing,
 		Options:            in.Options, Table: in.Table, Machine: in.Machine, Behaviors: in.Behaviors,
-		BlockingStates: in.BlockingStates, Posts: in.Posts, Outcomes: in.Outcomes,
+		BlockingStates: in.BlockingStates, Posts: in.Posts, Outcomes: in.Outcomes, RoleOutcomes: in.RoleOutcomes,
 	}); err != nil {
 		return fmt.Errorf("join: %w", err)
 	}
 	if err := e.field.validateOptionHolds(in.Options); err != nil {
 		return fmt.Errorf("join: member %s: %w: %w", in.Member, err, ErrBadMember)
 	}
-	joinGranted := grantedTopics(nil, []map[string][]Consequence{in.Outcomes}, in.Options)
+	joinGranted := grantedTopics(nil, notesOf(in.Outcomes, in.RoleOutcomes), in.Options)
 	joinGranted.merge(e.granted)
 	if err := checkTopicValues(joinGranted); err != nil {
 		return fmt.Errorf("join: member %s: %w: %w", in.Member, err, ErrBadMember)
@@ -2971,13 +2971,13 @@ func (e *Encounter) admitMember(in *JoinInput) (*memberRecord, *JoinOutput, erro
 	// A JOINER'S GRANTS JOIN THE RUN'S (rpg-project#929), before its own
 	// posts are judged against them; a refused post puts them back.
 	wasGranted := e.granted
-	e.granted = grantedTopics(nil, []map[string][]Consequence{in.Outcomes}, in.Options)
+	e.granted = grantedTopics(nil, notesOf(in.Outcomes, in.RoleOutcomes), in.Options)
 	e.granted.merge(wasGranted)
 	if err := e.usePosts(member, in.Posts, in.Cell); err != nil {
 		e.granted = wasGranted
 		return nil, nil, fmt.Errorf("join: %w", err)
 	}
-	if err := e.useStateOutcomes(member, in.Outcomes); err != nil {
+	if err := e.useStateOutcomes(member, in.Outcomes, in.RoleOutcomes); err != nil {
 		e.granted = wasGranted
 		return nil, nil, fmt.Errorf("join: %w", err)
 	}

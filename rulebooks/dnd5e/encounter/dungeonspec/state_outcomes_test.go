@@ -256,14 +256,26 @@ func TestDungeonspec_AStatesOutcomesAreRefusedWhereTheyAreWrong(t *testing.T) {
 			"outcomes are written on a recipe's states; a sequence has none")
 	})
 
+	// rpg-project#989 slice 8n EDIT. Old: this case asserted the compiler's
+	// refusal at "room.room.monsterBindings.goblin-2.behaviors[1].use", "`captain-policy`
+	// gives on entering a state, and only the machine that moves the creature does that:
+	// name it as `behaviorState`, or remove its outcomes". New: the same document
+	// loads, and goblin-2's second routine's outcomes compile into RoleOutcomes by its
+	// binding id, its body's Outcomes staying nil.
 	t.Run("a definition with outcomes that is not the body", func(t *testing.T) {
 		source := strings.Replace(outcomesSite(), "      goblin-2:\n        behaviorState: policy\n        behaviors: [{ id: policy, use: "+outcomesDef+" }]\n",
 			"      goblin-2:\n        behaviorState: calm\n        behaviors: [{ id: calm, use: calm }, { id: policy, use: "+outcomesDef+" }]\n", 1)
 		source = strings.Replace(source, "behaviorDefinitions:\n", "behaviorDefinitions:\n  calm:\n    recipe:\n"+
 			"      ref: site:behaviors:calm\n      initial: still\n      states:\n        still: {}\n", 1)
-		requireRefusedAt(t, refusals(t, source), "room.room.monsterBindings.goblin-2.behaviors[1].use",
-			"`"+outcomesDef+"` gives on entering a state, and only the machine that moves the creature does that: "+
-				"name it as `behaviorState`, or remove its outcomes")
+
+		compiled := loadSource(t, source)
+
+		second := monsterNamed(t, compiled, "goblin-2")
+		require.Nil(t, second.Outcomes, "the body gives nothing")
+		require.Equal(t, map[string]map[string][]encounter.Consequence{"policy": theNote()}, second.RoleOutcomes,
+			"the second routine's outcomes travel beside it, by its binding id")
+		require.Equal(t, theNote(), monsterNamed(t, compiled, "goblin-1").Outcomes, "a creature whose body it is is as before")
+		require.Nil(t, monsterNamed(t, compiled, "goblin-1").RoleOutcomes)
 	})
 
 	t.Run("apply_status is not a key of a state's consequence", func(t *testing.T) {

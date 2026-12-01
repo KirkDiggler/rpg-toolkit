@@ -336,6 +336,13 @@ type MonsterPlacement struct {
 	// definition has none.
 	Outcomes map[string][]encounter.Consequence `json:"Outcomes,omitempty"`
 
+	// RoleOutcomes is what each of its other routines gives on entering a
+	// state (rpg-project#989, slice 8n): by the routine's binding id, then by
+	// the engine's state name, for a host to hand to
+	// [encounter.MemberInput.RoleOutcomes] beside Outcomes. Nil when none of
+	// them gives, and omitted then.
+	RoleOutcomes map[string]map[string][]encounter.Consequence `json:"RoleOutcomes,omitempty"`
+
 	// Arrives is the predicate that brings this monster into the run
 	// ([PlaceSpec.Arrives]), compiled to the composition's own trigger by
 	// [predicateOf] — for a host to hand to [encounter.MemberInput.Arrives]

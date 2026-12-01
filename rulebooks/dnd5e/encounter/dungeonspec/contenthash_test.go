@@ -26,7 +26,13 @@ import (
 // YAML is byte-identical. Old: 4bcaf68f2ab7eaba85181e0f5ec28e793a938924f46e65c76cc38fe51791f836.
 // The committed compiled picture (TestEveryContentFileCompilesToItsCommittedPicture)
 // is unchanged: the field is left out when false.
-const castleContentHash = "b9cf108f4e956bc5683d0de6b3656e720fca13a896bd675abc9e2de768554f75"
+//
+// rpg-project#989 slice 8n EDIT: the hash walks compiled fields by reflection,
+// so the new `MonsterPlacement.RoleOutcomes` field moves it though the castle's
+// YAML is byte-identical. Old: b9cf108f4e956bc5683d0de6b3656e720fca13a896bd675abc9e2de768554f75.
+// The committed compiled picture (TestEveryContentFileCompilesToItsCommittedPicture)
+// is unchanged: the field is left out when empty.
+const castleContentHash = "e91551bc6239792b170962d992cd99e33754545e1c8f2c067e03142b126d3ba4"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

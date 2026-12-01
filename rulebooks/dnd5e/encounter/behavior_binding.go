@@ -67,6 +67,8 @@ type CheckBehaviorsInput struct {
 	BlockingStates []string
 	Posts          map[string]Post
 	Outcomes       map[string][]Consequence
+	// RoleOutcomes is [MemberInput.RoleOutcomes]: by routine, then by state.
+	RoleOutcomes map[string]map[string][]Consequence
 }
 
 // CheckBehaviorsOutput identifies the resolved body instance, if any. No live
@@ -91,6 +93,9 @@ func CheckBehaviors(in *CheckBehaviorsInput) (*CheckBehaviorsOutput, error) {
 		return nil, fmt.Errorf("%w: %w", ErrBadMember, err)
 	}
 	if err := validateStateOutcomes(bound.bodyRecipe(), in.Outcomes); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrBadMember, err)
+	}
+	if err := validateRoleOutcomes(bound, in.RoleOutcomes); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrBadMember, err)
 	}
 	return &CheckBehaviorsOutput{BodyInstance: bound.input.BodyInstance}, nil

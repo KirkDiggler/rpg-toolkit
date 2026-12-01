@@ -1087,6 +1087,17 @@ type MemberInput struct {
 	// each is [ErrBadMember].
 	Outcomes map[string][]Consequence
 
+	// RoleOutcomes is what a creature's OTHER routines give on entering their
+	// states (rpg-project#989, slice 8n): by the routine's instance id, then by
+	// its state, each list done exactly as [MemberInput.Outcomes] is, beside
+	// the routine that moves the creature. The body's own outcomes stay in
+	// Outcomes. Nil gives nothing.
+	//
+	// VALIDATED AT THIS DOOR ([validateRoleOutcomes]): a routine the creature
+	// does not run, the body, or any refusal [validateStateOutcomes] has for a
+	// routine's recipe, each naming the routine; each is [ErrBadMember].
+	RoleOutcomes map[string]map[string][]Consequence
+
 	// Holds is the intel records this member carries, by record id
 	// (rpg-project#372, design §3) — the author's placement, seeded at
 	// construction as holdings nobody but the engine ever sees. Optional;
@@ -1218,6 +1229,7 @@ type memberFacts struct {
 	BlockingStates     []string
 	Posts              map[string]Post
 	Outcomes           map[string][]Consequence
+	RoleOutcomes       map[string]map[string][]Consequence
 }
 
 // validateMemberFacts refuses a defective authored check or table. Callers ask
@@ -1258,6 +1270,9 @@ func validateMemberFacts(in memberFacts) error {
 		return fmt.Errorf("member %s: %w: %w", in.ID, err, ErrBadMember)
 	}
 	if err := validateStateOutcomes(bound.bodyRecipe(), in.Outcomes); err != nil {
+		return fmt.Errorf("member %s: %w: %w", in.ID, err, ErrBadMember)
+	}
+	if err := validateRoleOutcomes(bound, in.RoleOutcomes); err != nil {
 		return fmt.Errorf("member %s: %w: %w", in.ID, err, ErrBadMember)
 	}
 
@@ -1754,6 +1769,10 @@ type memberRecord struct {
 	// door and persisted beside it.
 	Outcomes map[string][]Consequence
 
+	// RoleOutcomes is [MemberInput.RoleOutcomes], validated at every door and
+	// persisted beside Outcomes.
+	RoleOutcomes map[string]map[string][]Consequence
+
 	// Clock names the clock this member is seated on (R5); empty is the
 	// world clock. Every member is on the world clock in this slice; S7
 	// seats members on an area's own clock. Persisted when not the world.
@@ -2082,6 +2101,10 @@ type JoinInput struct {
 	// Outcomes — see [MemberInput.Outcomes]'s own doc, validated at this door
 	// the same way.
 	Outcomes map[string][]Consequence
+
+	// RoleOutcomes — see [MemberInput.RoleOutcomes]'s own doc, validated at
+	// this door the same way.
+	RoleOutcomes map[string]map[string][]Consequence
 
 	// Holds is the intel records this member carries, by record id
 	// (rpg-project#372, design §3) — [MemberInput.Holds] for a member who
