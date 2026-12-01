@@ -32,7 +32,11 @@ import (
 // YAML is byte-identical. Old: b9cf108f4e956bc5683d0de6b3656e720fca13a896bd675abc9e2de768554f75.
 // The committed compiled picture (TestEveryContentFileCompilesToItsCommittedPicture)
 // is unchanged: the field is left out when empty.
-const castleContentHash = "e91551bc6239792b170962d992cd99e33754545e1c8f2c067e03142b126d3ba4"
+//
+// rpg-project#989 slice 8r EDIT: the castle's gate is written in the new
+// pieces (no interactions, arrest or jail), so the castle's content moved.
+// Old: e91551bc6239792b170962d992cd99e33754545e1c8f2c067e03142b126d3ba4.
+const castleContentHash = "3586300dd13a15f440b0407738d2ea4e5004a6c7d9a2431330095018aeb147f3"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

@@ -565,42 +565,6 @@ func TestMadKingTroupe(t *testing.T) {
 	}
 }
 
-// TestMadKingTroupeWarned is the troupe failing its check. Before Gate S2
-// the captain's failure line wrote `party-recognized` and the garrison
-// turned on the spot; since rpg-project#922 the castle's gate remembers
-// instead: a first failed claim is the captain's warning, the front-gate
-// interaction stands `warned-troupe`, the troupe claim is gone while the
-// guest claim remains, and nobody is recognized or fighting. Recognition at
-// the gate is now a failed `stand-aside`
-// ([TestMadKingTheCaptainsWordOutranksRecognition]); a second failed claim
-// is [TestMadKingTwoFailedClaimsArrestTheEntrance].
-func TestMadKingTroupeWarned(t *testing.T) {
-	t.Parallel()
-	for _, route := range troupeRoutes {
-		t.Run(route.name, func(t *testing.T) {
-			t.Parallel()
-			s := route.toTheCaptain(t)
-			require.Equal(t, encounter.ClockWorld, clockKind(t, s.enc, kingCaptain),
-				"precondition: the hero stands in front of the captain, and nobody is fighting")
-
-			require.Equal(t, troupeWarning, s.claimed("troupe", "performance", false), "the captain warns the party")
-
-			t.Run("the entrance remembers the failed claim", func(t *testing.T) {
-				require.Equal(t, "warned-troupe", s.entrance())
-				require.Equal(t, everyGateSpeaker(false), s.gateOffers(hero, "troupe"), "the troupe claim is gone at the whole gate")
-				require.Equal(t, theCaptainAlone(true), s.gateOffers(hero, "guest"), "the guest claim remains, the captain's alone")
-			})
-
-			t.Run("nobody was recognized, and nobody is fighting", func(t *testing.T) {
-				require.Empty(t, s.learners("party-recognized"))
-				require.Equal(t, encounter.StanceNeutral, s.stance(garrison, encounter.FactionParty))
-				require.Equal(t, encounter.ClockWorld, clockKind(t, s.enc, hero))
-				require.Equal(t, encounter.ClockWorld, clockKind(t, s.enc, kingCaptain))
-			})
-		})
-	}
-}
-
 // TestMadKingScout is the scout who knows the truth and tells it to the
 // wrong guard: the hero holds `king-burned-village` from the cook, walks to
 // the gate and says the captain's line to a gate guard. A gate guard carries

@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
 
@@ -82,77 +81,4 @@ func TestEveryNoteGivenOrReadSaysWho(t *testing.T) {
 	}
 	require.Positive(t, gives)
 	require.Positive(t, reads)
-}
-
-// TestTheCastleTracesAdmitted builds the trace of `admitted` from the
-// castle's connections alone: each give (what gave it, about whom, who
-// notes it and how) and each read (about whom, whose note, negated).
-func TestTheCastleTracesAdmitted(t *testing.T) {
-	_, rb := theCastle(t)
-	var gives, reads []string
-	for _, st := range rb.Statements() {
-		if notePointer(st) {
-			continue
-		}
-		for _, c := range st.Connects {
-			if c.Kind != "topic" || c.ID != "admitted" {
-				continue
-			}
-			about := ""
-			for _, w := range edgesAt(st, readback.ConnWho, "about", "admitted") {
-				about = w.ID
-			}
-			switch c.Role {
-			case "grants":
-				var takers, cause []string
-				for _, n := range edgesAt(st, "creature", readback.RoleMayNote, "admitted") {
-					takers = append(takers, n.ID+" by "+n.Is)
-				}
-				sort.Strings(takers)
-				for _, x := range st.Connects {
-					if x.Role == "on" || x.Role == "enters" {
-						cause = append(cause, x.Kind+" "+x.ID+" "+x.Is)
-					}
-				}
-				gives = append(gives, fmt.Sprintf("%s | %s | about %s | %s", st.Path, strings.Join(cause, ", "), about, strings.Join(takers, ", ")))
-			case "asks", "wakes-on":
-				whose := "its host"
-				for _, w := range edgesAt(st, "creature", readback.RoleWhose, "admitted") {
-					whose = w.ID
-				}
-				not := ""
-				if c.Not {
-					not = " NOT"
-				}
-				reads = append(reads, fmt.Sprintf("%s | about %s | %s%s", st.Path, about, whose, not))
-			}
-		}
-	}
-	sort.Strings(gives)
-	sort.Strings(reads)
-	require.Equal(t, []string{
-		"interactions.front-gate.outcomes.admitted[0].give | conversation front-gate admitted | about party_in_sight | " +
-			"captain by heard, captain by judgement, gate-1 by heard, gate-1 by judgement, gate-2 by heard, gate-2 by judgement",
-		"room.room.monsterBindings.gate-1.options[0].success[0].give | option vouch said | about party_in_sight | captain by heard, gate-1 by judgement, gate-2 by heard",
-		"room.room.monsterBindings.gate-1.options[1].success[0].give | option straggler win | about speaker | captain by heard, gate-1 by judgement, gate-2 by heard",
-		"room.room.monsterBindings.gate-2.options[0].success[0].give | option vouch said | about party_in_sight | captain by heard, gate-1 by heard, gate-2 by judgement",
-		"room.room.monsterBindings.gate-2.options[1].success[0].give | option straggler win | about speaker | captain by heard, gate-1 by heard, gate-2 by judgement",
-	}, gives)
-	require.Equal(t, []string{
-		"behaviorDefinitions.captain-policy.recipe.states.in-hall.transitions[1] | about the_one_named | its host",
-		"behaviorDefinitions.captain-policy.recipe.states.ready.transitions[2] | about anyone | its host",
-		"room.room.monsterBindings.captain.options[8].requires[0] | about the_speaker | captain",
-		"room.room.monsterBindings.captain.posts.back-to-gate.pass | about the_walker | captain",
-		"room.room.monsterBindings.captain.posts.ready.pass | about the_walker | captain",
-		"room.room.monsterBindings.gate-1.options[0].requires[1] | about the_speaker | gate-1",
-		"room.room.monsterBindings.gate-1.options[1].requires[1] | about the_speaker | gate-1 NOT",
-		"room.room.monsterBindings.gate-1.options[2].requires[1] | about the_speaker | gate-1 NOT",
-		"room.room.monsterBindings.gate-1.posts.alert.pass | about the_walker | gate-1",
-		"room.room.monsterBindings.gate-1.posts.challenged.pass | about the_walker | gate-1",
-		"room.room.monsterBindings.gate-1.posts.posted.pass | about the_walker | gate-1",
-		"room.room.monsterBindings.gate-2.options[0].requires[1] | about the_speaker | gate-2",
-		"room.room.monsterBindings.gate-2.options[1].requires[1] | about the_speaker | gate-2 NOT",
-		"room.room.monsterBindings.gate-2.options[2].requires[1] | about the_speaker | gate-2 NOT",
-		"room.room.monsterBindings.gate-2.posts.ready.pass | about the_walker | gate-2",
-	}, reads)
 }

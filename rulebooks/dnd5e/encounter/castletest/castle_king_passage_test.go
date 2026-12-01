@@ -176,3 +176,11 @@ func TestMadKingWhoSawItKnowsIt(t *testing.T) {
 	s.doToTheGrate(bard, "to-chapel")
 	require.Equal(t, theChapel, s.regionOf(s.at(bard)), "and takes it themselves")
 }
+
+// regionOf is the authored region a cell is in.
+func (s *kingScene) regionOf(cell spatial.Position) encounter.RegionID {
+	s.t.Helper()
+	id, ok := s.enc.RegionAt(cell)
+	require.True(s.t, ok, "%v is floor", cell)
+	return id
+}

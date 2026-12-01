@@ -64,32 +64,6 @@ func walkItems(secs []readback.FoldedSection, fn func(it readback.Item)) {
 	}
 }
 
-// TestFoldedEach_TheCaptainSaysHisOwnLines: under the one-thing fold the
-// captain's entry says his `troupe` line with what it needs, and points at no
-// other creature for lines he shares.
-func (s *FoldEachSuite) TestFoldedEach_TheCaptainSaysHisOwnLines() {
-	captain := s.creatureItem(s.rb.FoldedEach(), "Guard Captain (captain)")
-	var troupe *readback.Item
-	for i, it := range captain.Items {
-		s.NotContains(it.Text, "has the same", "the captain points at nobody")
-		if strings.Contains(it.Text, "(`troupe`)") {
-			troupe = &captain.Items[i]
-		}
-	}
-	s.Require().NotNil(troupe, "the captain's `troupe` line is said under him")
-	s.Require().NotEmpty(troupe.Items)
-	s.True(strings.HasPrefix(troupe.Items[0].Text, "Offered while: "), troupe.Items[0].Text)
-	s.Contains(troupe.Items[0].Text, "`feast-tonight`")
-
-	// The whole-file fold still shares.
-	shared := s.creatureItem(s.rb.Folded(), "Guard Captain (captain)")
-	found := false
-	for _, it := range shared.Items {
-		found = found || strings.Contains(it.Text, "has the same 3 lines as Guard (gate-1)")
-	}
-	s.True(found, "the whole-file fold keeps its sharing")
-}
-
 // reachTells are the words only a loudness's explanation says.
 var reachTells = []string{
 	"(the wall partition", "a closed door on the way counts as a room", "only the one it is said to, and only from beside",

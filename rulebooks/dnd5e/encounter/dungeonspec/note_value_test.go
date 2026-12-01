@@ -121,7 +121,7 @@ func TestDungeonspec_NoteValue_TwoStrikesCompiledAndPlayed(t *testing.T) {
 	for _, m := range compiled.Monsters {
 		members = append(members, encounter.MemberInput{
 			ID: encounter.MemberID(m.MemberID), Kind: encounter.KindMonster, Position: m.At, Faction: encounter.FactionID(m.Faction),
-			Behaviors: m.Behaviors, Options: m.Options, Outcomes: m.Outcomes,
+			Behaviors: m.Behaviors, Options: m.Options, Outcomes: m.Outcomes, RoleOutcomes: m.RoleOutcomes,
 		})
 	}
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{
@@ -184,37 +184,6 @@ func TestDungeonspec_NoteValue_APostsPassAsksAValue(t *testing.T) {
 		}
 	}
 	require.True(t, found, "the captain's gate post asks not-barred")
-}
-
-func TestDungeonspec_NoteValue_WhatIsWrittenTodayMeansWhatItMeant(t *testing.T) {
-	c := loadSource(t, castleSource(t))
-	for _, m := range c.Monsters {
-		for _, cs := range m.Outcomes {
-			for _, c := range cs {
-				if c.Recognize != nil {
-					require.Empty(t, c.Recognize.As, "a give with no `as` has no value")
-				}
-			}
-		}
-		for _, o := range m.Options {
-			for _, g := range o.Grants {
-				if g.Consequence.Recognize != nil {
-					require.Empty(t, g.Consequence.Recognize.As, "a give with no `as` has no value")
-				}
-			}
-			for _, r := range o.Requires {
-				if r, ok := r.(encounter.TriggerRecognized); ok {
-					require.Empty(t, r.As, "a plain `noted` asks for no value")
-				}
-			}
-		}
-	}
-	// the plain word still decodes to its topic, and says itself back.
-	var spec dungeonspec.PredicateSpec
-	require.NoError(t, yamlInto("noted: admitted", &spec))
-	require.Equal(t, "admitted", spec.Noted)
-	require.Empty(t, spec.NotedAs)
-	require.Equal(t, "{ noted: admitted }", spec.String())
 }
 
 func TestDungeonspec_NoteValue_AValuedNotedReadsBackAsWritten(t *testing.T) {
