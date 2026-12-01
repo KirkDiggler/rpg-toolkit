@@ -123,6 +123,13 @@ type windowStory struct {
 	// the settle carries.
 	Revision uint64 `json:"revision,omitempty"`
 
+	// RollWindow is the opened beat's Seq of the roll window the encounter
+	// kept a record of when this check was posed (rpg-project#989): what the
+	// roll was for and the scene it was read in. The answer and every commit
+	// find the record by it. Zero is a window posed before the record
+	// existed, which is answered as it always was and never asked again.
+	RollWindow uint64 `json:"roll_window,omitempty"`
+
 	// Caster, Spell and Caught are a cast story's: who cast what, and the
 	// footprint fixed before any save was rolled.
 	Caster string         `json:"caster,omitempty"`

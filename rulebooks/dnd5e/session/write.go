@@ -1490,6 +1490,15 @@ func (m *Manager) commitPace(ctx context.Context, scope *writeScope) (SaveReport
 // final closes the act and, under the fence, marks the verb's save as landed
 // (checkpointFence.saved); a pace commit does neither.
 func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (SaveReport, DeliveryReport, error) {
+	// NO WAITING ROLL OUTLIVES WHAT IT ASKED ABOUT (rpg-project#989): each open
+	// check window is asked again of the encounter, and one that lost reach or
+	// sight settles now, kept, while one that can no longer land is closed with
+	// no verdict ([Manager.settleCheckWindows]). First, so what it writes is in
+	// the delta the settlements below read and the one save this verb makes.
+	if err := m.settleCheckWindows(ctx, scope); err != nil {
+		report := SaveReport{Written: append([]string(nil), scope.written...)}
+		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
+	}
 	// WHAT A CREATURE'S MACHINE MADE DUE IS GIVEN FIRST (rpg-project#989, slice
 	// 6j), before the settlements and the save: the sheets it writes land in
 	// the one persist this verb makes, and what is due lives on the live

@@ -444,11 +444,34 @@ func openWindow(
 // a target — exactly as the unpaused verb does. Nothing is re-rolled and the
 // action, spent before the question, is not charged again.
 func (m *Manager) answerCheck(
-	ctx context.Context, scope *writeScope, w pendingWindow, answer resolution.Answer,
+	ctx context.Context, scope *writeScope, w pendingWindow, answer resolution.Answer, end encounter.RollWindowEnd,
 ) (*ReactOutput, error) {
-	data, err := m.sheetsFor(nil).load(ctx, "member", w.Audience)
+	if err := m.landCheck(ctx, scope, w, answer, end); err != nil {
+		return nil, err
+	}
+	report, delivery, err := m.commit(ctx, scope)
 	if err != nil {
 		return nil, err
+	}
+	return &ReactOutput{Saved: report, Delivery: delivery}, nil
+}
+
+// landCheck is a check's resume and landing, short of the commit: the check
+// is finished through [resolution.ResumeCheck] over the checker's CURRENT
+// sheet, the verb it was for lands its beat, and the roll window the
+// encounter kept for it is closed as end says (rpg-project#989). The answer
+// path commits after it; so does the commit's own pass over a roll that lost
+// reach or sight ([Manager.settleKeptCheck]).
+//
+// A window posed with a record lands in the scene the record kept, so the
+// reach and sight the roll was made in are not asked again; the verdict is
+// landed BEFORE its window is closed, as the encounter requires.
+func (m *Manager) landCheck(
+	ctx context.Context, scope *writeScope, w pendingWindow, answer resolution.Answer, end encounter.RollWindowEnd,
+) error {
+	data, err := m.sheetsFor(nil).load(ctx, "member", w.Audience)
+	if err != nil {
+		return err
 	}
 	out, err := resolution.ResumeCheck(ctx, &resolution.CheckResumeInput{
 		Pause:     w.Pause,
@@ -457,20 +480,20 @@ func (m *Manager) answerCheck(
 		Roller:    &diceSeam{roller: m.dice},
 	})
 	if err != nil {
-		return nil, translateResolution(err)
+		return translateResolution(err)
 	}
 	if out.Posed != nil {
-		return nil, fmt.Errorf("%w: a resumed check asked again", ErrInvalidWorld)
+		return fmt.Errorf("%w: a resumed check asked again", ErrInvalidWorld)
 	}
 	if out.DirtyCharacter != nil {
 		if err := m.sheetsFor(scope).save(ctx, out.DirtyCharacter); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	// THE RESUMED HALF APPENDS THE SAME BEATS the unposed path does, so it
 	// fails closed the same way on a check that lost its arithmetic.
 	if err := requireCalculation("react", w.Audience, rollCalculationFor(out.Calculation)); err != nil {
-		return nil, err
+		return err
 	}
 	if w.Story.Door != "" {
 		if _, err := scope.enc.Unlock(&encounter.UnlockInput{
@@ -480,17 +503,30 @@ func (m *Manager) answerCheck(
 			Total:       out.Result.Total,
 			Applied:     out.Applied,
 			Calculation: rollCalculationFor(out.Calculation),
+			RollWindow:  w.Story.RollWindow,
 		}); err != nil {
-			return nil, translate(err)
+			return translate(err)
 		}
 	} else if err := m.landResumedSocial(ctx, scope, w.Story, w.Audience, out); err != nil {
-		return nil, err
+		return err
 	}
-	report, delivery, err := m.commit(ctx, scope)
-	if err != nil {
-		return nil, err
+	return closeRollWindow(scope, w.Story, end, "")
+}
+
+// closeRollWindow records a check window's close on the encounter, when the
+// encounter kept a record of it: how it ended, and why when it was withdrawn
+// (rpg-project#989). A window posed before the record existed has none, and
+// the encounter was never told it opened.
+func closeRollWindow(scope *writeScope, story windowStory, end encounter.RollWindowEnd, reason string) error {
+	if story.RollWindow == 0 {
+		return nil
 	}
-	return &ReactOutput{Saved: report, Delivery: delivery}, nil
+	if _, err := scope.enc.CloseRollWindow(&encounter.RollWindowClosedInput{
+		Window: story.RollWindow, End: end, Reason: reason,
+	}); err != nil {
+		return translate(err)
+	}
+	return nil
 }
 
 // landResumedSocial finishes the line a check-offer window paused, through
@@ -533,6 +569,7 @@ func (m *Manager) landResumedSocial(
 		// caller refused a nil one before reaching either branch.
 		Calculation: rollCalculationFor(out.Calculation),
 		Verb:        story.Verb,
+		RollWindow:  story.RollWindow,
 	}); err != nil {
 		return translate(err)
 	}

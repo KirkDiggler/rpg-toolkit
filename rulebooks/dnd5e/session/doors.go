@@ -416,11 +416,7 @@ func (m *Manager) poseUnlockWindow(
 	}
 
 	offer := ReactionRef{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name}
-	if err := poseWindow(scope, *posed, windowStory{Kind: storyCheck, Door: in.Door}); err != nil {
-		return nil, fmt.Errorf("unlock: %w", err)
-	}
-
-	if _, err := scope.enc.RecordRollWindow(&encounter.RollWindowInput{
+	opened, err := scope.enc.RecordRollWindow(&encounter.RollWindowInput{
 		Audience: encounter.MemberID(ask.Audience),
 		Offer:    encounter.ReactionIdentity{Ref: offer.Ref, Name: offer.Name},
 		Roll:     ask.Roll,
@@ -428,8 +424,15 @@ func (m *Manager) poseUnlockWindow(
 		// The beat that asks shows the whole roll, not the one face the two
 		// scalars could carry (rpg-project#462 R5).
 		Calculation: rollCalculationFor(ask.Calculation),
-	}); err != nil {
-		return nil, fmt.Errorf("unlock: %w", reportUnrecorded(scope, translate(err)))
+		// THE ENCOUNTER KEEPS WHAT THE ROLL IS FOR (rpg-project#989): the
+		// door, and the scene it was tried in.
+		For: &encounter.RollFor{Door: encounter.DoorID(in.Door)},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("unlock: %w", translate(err))
+	}
+	if err := poseWindow(scope, *posed, windowStory{Kind: storyCheck, Door: in.Door, RollWindow: opened.Seq}); err != nil {
+		return nil, fmt.Errorf("unlock: %w", err)
 	}
 
 	report, delivery, err := m.commit(ctx, scope)

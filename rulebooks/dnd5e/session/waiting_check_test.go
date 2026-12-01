@@ -10,11 +10,14 @@ package session_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
@@ -70,7 +73,7 @@ func (s *WaitingCheckSuite) hall(rolls []int) {
 
 	goblin := monsterAt("goblin", refs.Monsters.Goblin().String(), 5, 1)
 	goblin.Faction = "goblins"
-	goblin.Options = []encounter.Option{threatLine(), appealLine()}
+	goblin.Options = []encounter.Option{threatLine(), appealLine(), claimLine()}
 	launchScene(s.T(), mgr, scene{
 		Field: encounter.FieldInput{
 			Canvas:   pointyCanvas(),
@@ -118,6 +121,47 @@ func (s *WaitingCheckSuite) windowsOf(err error) []string {
 	s.Require().True(errors.As(err, &open), "refused as a window open: %v", err)
 
 	return open.Audiences
+}
+
+// claimLine is bob's false claim: it always misses, and the goblin who hears
+// it notes the party it sees, which moves what he has noted about alice.
+func claimLine() encounter.Option {
+	return encounter.Option{
+		ID: "claim", Say: "We are guests of the king.",
+		Check:   []encounter.CheckApproach{{Ability: "persuasion", DC: 30}},
+		Failure: []encounter.Answer{{Weight: 1, Say: "Nobody told me of guests."}},
+		Grants: []encounter.RowGrant{{Row: 0, Failure: true, Consequence: encounter.Consequence{
+			Recognize: &encounter.Recognition{
+				Topic: "tried-claim", Holder: encounter.RecognitionSpokenTo,
+				About: encounter.RecognitionPartyInSight, As: "tried",
+			},
+		}}},
+	}
+}
+
+// closedBeats are the roll_window_closed beats a member witnessed.
+func (s *WaitingCheckSuite) closedBeats(member string) []witnessed {
+	return beatsNamed(storyBeats(s.T(), s.mgr, "sess", member), encounter.BeatRollWindowClosed)
+}
+
+// spokeBeats are the lines a member witnessed said.
+func (s *WaitingCheckSuite) spokeBeats(member string) []witnessed {
+	return beatsNamed(storyBeats(s.T(), s.mgr, "sess", member), encounter.BeatSpoke)
+}
+
+// holdsTheDie reads whether a member's stored sheet still carries Guidance.
+func (s *WaitingCheckSuite) holdsTheDie(id string) bool {
+	stored, err := s.characters.GetCharacter(context.Background(), id)
+	s.Require().NoError(err)
+	for _, raw := range stored.Conditions {
+		var peek struct {
+			Ref *core.Ref `json:"ref"`
+		}
+		if json.Unmarshal(raw, &peek) == nil && peek.Ref != nil && peek.Ref.ID == refs.Conditions.Guided().ID {
+			return true
+		}
+	}
+	return false
 }
 
 // 1. Another member plays on.
@@ -241,4 +285,145 @@ func (s *WaitingCheckSuite) TestAnUnlockCheckInFreeRoamHoldsOnlyItsMember() {
 	s.Require().NoError(s.step("bob", 2, 2), "bob plays on")
 	_, err = mgr.Unlock(context.Background(), &session.UnlockInput{Session: "sess", Member: "alice", Door: "gate"})
 	s.Equal([]string{"alice"}, s.windowsOf(err), "alice is held")
+}
+
+// 4. Walking out of reach keeps the roll: it settles without the die, in the
+// same commit, and the close is recorded.
+func (s *WaitingCheckSuite) TestWalkingOutOfReachKeepsTheRollAndSettlesWithoutTheDie() {
+	s.hall([]int{6, 15, 15, 15})
+	s.guide("alice")
+	s.aliceWaits()
+	s.Require().Empty(s.spokeBeats("alice"), "precondition: nothing has landed")
+
+	s.Require().NoError(s.step("alice", 1, 1), "four cells from the goblin, past reach three")
+
+	s.Empty(s.rowsOf("alice")[session.VerbReact].ID, "the question is closed")
+	spoke := s.spokeBeats("alice")
+	s.Require().Len(spoke, 1, "the verdict landed")
+	s.Equal(false, spoke[0].Fields["beaten"], "the roll missed and nothing was added to it")
+	s.True(s.holdsTheDie("alice"), "the die is not spent")
+	closed := s.closedBeats("alice")
+	s.Require().Len(closed, 1)
+	s.Equal("declined", closed[0].Fields["answer"])
+}
+
+// 5. The target leaving closes the window with no verdict.
+func (s *WaitingCheckSuite) TestTheTargetLeavingClosesTheWindowWithNoVerdict() {
+	s.hall([]int{6, 15, 15, 15})
+	s.guide("alice")
+	s.aliceWaits()
+
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "goblin"})
+	s.Require().NoError(err)
+
+	s.Empty(s.rowsOf("alice")[session.VerbReact].ID, "the question is closed")
+	s.Empty(s.spokeBeats("alice"), "no verdict landed")
+	s.True(s.holdsTheDie("alice"), "the die is not spent")
+	closed := s.closedBeats("alice")
+	s.Require().Len(closed, 1)
+	s.Equal("withdrawn", closed[0].Fields["answer"])
+	s.NotEmpty(closed[0].Fields["reason"])
+}
+
+// 6. What the creature noted about the speaker moving closes the window with
+// no verdict.
+func (s *WaitingCheckSuite) TestWhatTheCreatureNotedMovingClosesTheWindowWithNoVerdict() {
+	s.hall([]int{6, 5, 1, 1, 1})
+	s.guide("alice")
+	offered, err := offeredRevision(context.Background(), s.mgr, "sess", "alice", "goblin", "", "appeal")
+	s.Require().NoError(err)
+	s.Require().NotZero(offered)
+	out, err := s.mgr.Speak(context.Background(), &session.SpeakInput{
+		Session: "sess", Member: "alice", Target: "goblin", OptionID: "appeal", Revision: offered,
+	})
+	s.Require().NoError(err)
+	s.Require().True(out.Paused)
+	s.Require().NoError(s.step("bob", 3, 2))
+
+	_, err = s.mgr.Speak(context.Background(), &session.SpeakInput{
+		Session: "sess", Member: "bob", Target: "goblin", OptionID: "claim",
+	})
+	s.Require().NoError(err, "bob's false claim")
+
+	s.Empty(s.rowsOf("alice")[session.VerbReact].ID, "the question is closed")
+	s.True(s.holdsTheDie("alice"), "the die is not spent")
+	var withdrawn []witnessed
+	for _, c := range s.closedBeats("alice") {
+		if c.Fields["answer"] == "withdrawn" {
+			withdrawn = append(withdrawn, c)
+		}
+	}
+	s.Require().Len(withdrawn, 1, "alice's line was refused as stale: no verdict")
+}
+
+// unlockScene opens the gate scene with alice and bob, alice holding
+// Guidance, and poses alice's Unlock.
+func (s *WaitingCheckSuite) unlockScene(extra ...dungeonspec.MonsterPlacement) {
+	s.characters = newFakeCharacters(deftCharacter("alice", 10), deftCharacter("bob", 10))
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{},
+		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		Dice: testDice{}, TurnDriver: session.Pass{},
+		Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
+	})
+	s.Require().NoError(err)
+	s.mgr = mgr
+	world := gatedWorld(tombLock())
+	world.Party = append(world.Party, seatAt("bob", 3, 2))
+	world.Monsters = append(world.Monsters, extra...)
+	launchScene(s.T(), mgr, world)
+	s.guide("alice")
+	out, err := mgr.Unlock(context.Background(), &session.UnlockInput{Session: "sess", Member: "alice", Door: "gate"})
+	s.Require().NoError(err)
+	s.Require().True(out.Paused)
+}
+
+// 12. A held door closes a waiting Unlock with no verdict, and records it.
+func (s *WaitingCheckSuite) TestAHeldDoorClosesAWaitingUnlockWithNoVerdict() {
+	ref, err := core.ParseString("dnd5e:machines:vault-post")
+	s.Require().NoError(err)
+	skeleton := monsterAt("skel-1", refs.Monsters.Skeleton().String(), 9, 3)
+	skeleton.Behaviors.Instances[0].Instance.Recipe = machine.Recipe{Ref: *ref, Initial: "idle", States: map[string]machine.State{"idle": {}, "posted": {}}}
+	skeleton.Posts = map[string]encounter.Post{"posted": {Door: "gate", Cells: []spatial.Position{hexCell(9, 3)}}}
+	s.unlockScene(skeleton)
+
+	data := s.encounters.byID["sess"]
+	for i := range data.Members {
+		if data.Members[i].ID == "skel-1" {
+			b := data.Members[i].Behaviors
+			for j := range b.Progress.Instances {
+				if b.Progress.Instances[j].ID == b.BodyInstance {
+					b.Progress.Instances[j].Blob.State = "posted"
+				}
+			}
+		}
+	}
+
+	s.Require().NoError(s.step("bob", 2, 2), "bob walks; the commit asks the door")
+
+	s.Empty(s.rowsOf("alice")[session.VerbReact].ID, "the question is closed")
+	s.True(s.holdsTheDie("alice"), "the die is not spent")
+	closed := s.closedBeats("alice")
+	s.Require().Len(closed, 1)
+	s.Equal("withdrawn", closed[0].Fields["answer"])
+	s.Contains(closed[0].Fields["reason"], "door")
+}
+
+// 13. A door somebody else unlocked meanwhile closes a waiting Unlock with no
+// verdict.
+func (s *WaitingCheckSuite) TestADoorUnlockedMeanwhileClosesAWaitingUnlockWithNoVerdict() {
+	s.unlockScene()
+	for i := range s.encounters.byID["sess"].Doors {
+		if s.encounters.byID["sess"].Doors[i].ID == "gate" {
+			s.encounters.byID["sess"].Doors[i].State = "closed"
+			s.encounters.byID["sess"].Doors[i].Lock = nil
+		}
+	}
+
+	s.Require().NoError(s.step("bob", 2, 2))
+
+	s.Empty(s.rowsOf("alice")[session.VerbReact].ID, "the question is closed")
+	s.True(s.holdsTheDie("alice"), "the die is not spent")
+	closed := s.closedBeats("alice")
+	s.Require().Len(closed, 1)
+	s.Equal("withdrawn", closed[0].Fields["answer"])
 }
