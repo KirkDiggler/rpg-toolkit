@@ -732,32 +732,14 @@ var (
 	// be spoken to.
 	ErrNoOption = errors.New("encounter: no such option for this speaker")
 
-	// ErrStaleOption is returned when a line that reads or advances one of
-	// the run's interactions is sent back with a revision that is not the
-	// interaction's revision now, or when a line that touches none, said to a
-	// creature, is sent back with a revision that is not the revision of what
-	// that creature has noted about the speaker now (rpg-project#1365; a reply
-	// with no revision is judged as things are now). For a
-	// conversation (rpg-project#924, design #916 R5: validated and reserved
-	// before dice) the conversation moved since the menu was offered, and
-	// either way the reply is refused with nothing spent, rolled or
-	// reserved, and NEVER re-read against the state as it is now: the same
-	// line can carry different stakes from different states. A zero revision
-	// on such a line is refused as stale too: every interaction is offered at
-	// revision one or later, so zero is a reply that names no menu at all.
-	// The caller refreshes the offer.
+	// ErrStaleOption is returned when a line said to a creature is sent back
+	// with a revision that is not the revision of what that creature has noted
+	// about the speaker now (rpg-project#1365; a reply with no revision is
+	// judged as things are now). The reply is refused with nothing spent or
+	// rolled, and NEVER re-read against what the creature has noted now: the
+	// same line can carry different stakes from different notes. The caller
+	// refreshes the offer.
 	ErrStaleOption = errors.New("encounter: the conversation moved on since the line was offered")
-
-	// ErrReserved is returned when a line reads or advances an interaction
-	// whose progress is waiting on another checked line's roll decision
-	// (rpg-project#924): the line is PENDING ([OfferedOption.Pending]), and
-	// it is refused rather than spoken over the waiting roll. It is also what
-	// [Encounter.Reserve] answers when the interaction is already reserved.
-	ErrReserved = errors.New("encounter: the interaction is waiting on another speaker's roll")
-
-	// ErrNoReservation is returned by [Encounter.ReleaseReservation] when
-	// the member holds no reservation on any of the run's interactions.
-	ErrNoReservation = errors.New("encounter: the member holds no reservation")
 
 	// ErrNoRoller is returned when a verb that has to roll was handed no
 	// die. Supplied, never defaulted — resolution.CheckInput.Roller's

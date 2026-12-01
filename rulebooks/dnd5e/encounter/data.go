@@ -107,14 +107,6 @@ type EncounterData struct {
 	// exactly what those encounters meant.
 	Doors      []DoorData      `json:"doors,omitempty"`
 	SightAreas []SightAreaData `json:"sight_areas,omitempty"`
-	// Interactions are the run's interaction instances (interaction.go,
-	// rpg-project#922): each definition, canonical, with its digest, and its
-	// progress, in id order. Top level beside Doors for the doors' reason:
-	// the definition is authored, the state is the run's. PRESENT EXACTLY
-	// WHEN THE CONTENT DECLARES ONE — a run without interactions writes no
-	// key, the exact bytes every earlier blob has. Load compiles each again
-	// and refuses a digest that does not match or a state the recipe lacks.
-	Interactions []InteractionData `json:"interactions,omitempty"`
 	// Sharing is the party's sharing dial as authored ([FieldInput.Sharing],
 	// rpg-project#935). Empty is unmarked and reads as [DefaultSharing], so
 	// a blob written before the dial existed loads as shared view and an
@@ -662,8 +654,7 @@ type UntilStepData struct {
 // TriggerData is the persistent representation of one [Trigger] — the
 // predicate grammar on the wire (rpg-project#375). Kind is one of
 // reached_position, external, member_down, exited_holding, round, fact,
-// stance, holds, left, not (its inner in Not), interaction (its id and
-// states, rpg-project#922) and recognized (its topic, rpg-project#928), and the other fields are populated per kind exactly as
+// stance, holds, left, not (its inner in Not) and recognized (its topic, rpg-project#928), and the other fields are populated per kind exactly as
 // [EndingData]'s own are; a disposition's until persists as one of these,
 // an ending is one of these plus its key, and an option's requirement is a
 // fact or a holds (rpg-project#569) — `holds` naming its prop in Item.
@@ -681,12 +672,6 @@ type TriggerData struct {
 	// Not is a `not` trigger's one inner predicate (rpg-project#719), kind
 	// "not"; written only for that kind.
 	Not *TriggerData `json:"not,omitempty"`
-
-	// Interaction and States are an `interaction` trigger's interaction and
-	// the states any one of which meets it (rpg-project#922); written only
-	// for that kind.
-	Interaction InteractionID `json:"interaction,omitempty"`
-	States      []string      `json:"states,omitempty"`
 
 	// Topic is a `recognized` trigger's topic (rpg-project#928); written
 	// only for that kind.
@@ -729,8 +714,6 @@ func triggerDataFrom(t Trigger) TriggerData {
 	case TriggerNot:
 		inner := triggerDataFrom(t.Inner)
 		return TriggerData{Kind: "not", Not: &inner}
-	case TriggerInteraction:
-		return TriggerData{Kind: "interaction", Interaction: t.Interaction, States: slices.Clone(t.In)}
 	case TriggerRecognized:
 		return TriggerData{Kind: "recognized", Topic: t.Topic, As: t.As, Anyone: t.Anyone}
 	}
@@ -769,8 +752,6 @@ func triggerFromData(td TriggerData) (Trigger, error) {
 		return TriggerHolds{Prop: td.Item}, nil
 	case "left":
 		return TriggerLeft{Exit: td.Exit}, nil
-	case "interaction":
-		return TriggerInteraction{Interaction: td.Interaction, In: slices.Clone(td.States)}, nil
 	case "recognized":
 		return TriggerRecognized{Topic: td.Topic, As: td.As, Anyone: td.Anyone}, nil
 	case "not":
@@ -1485,20 +1466,11 @@ type OptionData struct {
 	Loudness string              `json:"loudness,omitempty"`
 	Check    []CheckApproachData `json:"check,omitempty"`
 	Requires []TriggerData       `json:"requires,omitempty"`
-	Advance  *AdvanceData        `json:"advance,omitempty"`
 	Success  []AnswerData        `json:"success,omitempty"`
 	Failure  []AnswerData        `json:"failure,omitempty"`
 
 	// Grants is [Option.Grants] (rpg-project#929). Absent for none.
 	Grants []RowGrant `json:"grants,omitempty"`
-}
-
-// AdvanceData is the persistent representation of an [Advance]: the
-// interaction and the beat each verdict steps it on (rpg-project#922).
-type AdvanceData struct {
-	Interaction InteractionID `json:"interaction"`
-	Success     string        `json:"success,omitempty"`
-	Failure     string        `json:"failure,omitempty"`
 }
 
 // UnmarshalJSON reads one persisted option, REFUSING the single-object
@@ -1541,9 +1513,6 @@ func optionsDataFrom(options []Option) []OptionData {
 		for _, t := range o.Requires {
 			od.Requires = append(od.Requires, triggerDataFrom(t))
 		}
-		if a := o.Advance; a != nil {
-			od.Advance = &AdvanceData{Interaction: a.Interaction, Success: string(a.Success), Failure: string(a.Failure)}
-		}
 		out = append(out, od)
 	}
 
@@ -1584,11 +1553,6 @@ func optionsFromData(data []OptionData) ([]Option, error) {
 				return nil, fmt.Errorf("option %q requires[%d]: %w", od.ID, n, err)
 			}
 			o.Requires = append(o.Requires, t)
-		}
-		if a := od.Advance; a != nil {
-			o.Advance = &Advance{
-				Interaction: a.Interaction, Success: machine.Beat(a.Success), Failure: machine.Beat(a.Failure),
-			}
 		}
 		out = append(out, o)
 	}
@@ -2728,7 +2692,6 @@ func (e *Encounter) snapshot(log record.LogData) EncounterData {
 		Members:            membersData,
 		Doors:              doorData,
 		SightAreas:         sightAreasData,
-		Interactions:       interactionsDataFrom(e.interactions),
 		Sharing:            e.sharing,
 		Journal:            journalData,
 		Reserve:            reserveData,
@@ -3647,15 +3610,6 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 		return nil, fmt.Errorf("load encounter log: %w: %w", ErrInvalidData, err)
 	}
 
-	// THE RUN'S INTERACTIONS (interaction.go, rpg-project#922): each
-	// definition compiled again, its digest and its state checked, and every
-	// line naming one — a member's, a reserved member's, a prop's — asked
-	// whether the run has it, the SAME refusals Setup makes.
-	interactions, err := interactionsFromData(data.Interactions)
-	if err != nil {
-		return nil, fmt.Errorf("load encounter: %w: %w", ErrInvalidData, err)
-	}
-
 	// THE PARTY'S SHARING DIAL (sharing.go): the same rule Setup asks.
 	if err := validateSharing(data.Sharing); err != nil {
 		return nil, fmt.Errorf("load encounter: %w", err)
@@ -3672,12 +3626,12 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 	for _, r := range data.Reserve {
 		savedNotes = append(savedNotes, notesOf(r.Outcomes, r.RoleOutcomes)...)
 	}
-	granted := grantedTopics(interactions, savedNotes, savedLines...)
+	granted := grantedTopics(savedNotes, savedLines...)
 	if err := checkTopicValues(granted); err != nil {
 		return nil, fmt.Errorf("load encounter: %w: %w", ErrInvalidData, err)
 	}
 	for _, id := range slices.Sorted(maps.Keys(memberOptions)) {
-		if err := validateOptionInteractions(interactions, granted, memberOptions[id]); err != nil {
+		if err := validateOptionTopics(granted, memberOptions[id]); err != nil {
 			return nil, fmt.Errorf("load encounter: member %s: %w: %w", id, ErrInvalidData, err)
 		}
 		if err := f.checkGrantTargets("member "+string(id), memberOptions[id]); err != nil {
@@ -3685,14 +3639,11 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 		}
 	}
 	for i, options := range reserveOptions {
-		if err := validateOptionInteractions(interactions, granted, options); err != nil {
+		if err := validateOptionTopics(granted, options); err != nil {
 			return nil, fmt.Errorf("load encounter: reserve %d: %w: %w", i, ErrInvalidData, err)
 		}
 	}
-	if err := validatePropInteractions(interactions, granted, f); err != nil {
-		return nil, fmt.Errorf("load encounter: %w: %w", ErrInvalidData, err)
-	}
-	if err := validateInteractionReservations(interactions, memberOptions, f); err != nil {
+	if err := validatePropTopics(granted, f); err != nil {
 		return nil, fmt.Errorf("load encounter: %w: %w", ErrInvalidData, err)
 	}
 
@@ -3734,7 +3685,6 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 		site:          site,
 		world:         world,
 		holdings:      newHoldings(world.log),
-		interactions:  interactions,
 		granted:       granted,
 		sharing:       data.Sharing,
 	}

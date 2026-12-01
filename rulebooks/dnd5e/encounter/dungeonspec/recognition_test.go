@@ -95,7 +95,6 @@ func TestDungeonspec_ALinesAnswerGrantsARecord(t *testing.T) {
 		require.Contains(t, straggler.Requires, encounter.Trigger(encounter.TriggerNot{Inner: encounter.TriggerRecognized{Topic: "turned-away"}}))
 		require.NotNil(t, friends, "%s answers a stranger asking after their friends", id)
 		require.Empty(t, friends.Grants, "and grants nothing")
-		require.Nil(t, friends.Advance, "and advances nothing")
 		require.False(t, friends.Checked(), "it is plain speech")
 	}
 }

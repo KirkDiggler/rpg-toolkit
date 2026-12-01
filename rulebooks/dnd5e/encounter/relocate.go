@@ -53,9 +53,7 @@ import (
 //
 // # What the move settles
 //
-// The member's sneak ends (a move shows you, as casting does). The
-// reservation sweep ([Encounter.sweepHolds]) abandons a kept line its holder
-// is now out of reach of, as after any step. The cause's rounds pass on the
+// The member's sneak ends (a move shows you, as casting does). The cause's rounds pass on the
 // world clock, round by round, waking whoever is due. Then one sight refresh
 // for everyone settles both ends: who lost them, who gained them, the cells
 // they now learn, and a fight that forms where hostile sight meets.
@@ -253,9 +251,6 @@ func (e *Encounter) relocate(in *RelocateInput) (*RelocateOutput, error) {
 		out.Seqs = append(out.Seqs, seqs...)
 	}
 
-	if err := e.sweepHolds(); err != nil {
-		return nil, fmt.Errorf("relocate: %w", err)
-	}
 	movers := make([]MemberID, len(moves))
 	crossed := make([]Boundary, len(moves))
 	for i, m := range moves {

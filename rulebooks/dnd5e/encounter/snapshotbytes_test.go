@@ -18,7 +18,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -97,21 +96,6 @@ func TestSnapshot_ByteIdenticalWithBehaviors(t *testing.T) {
 	for i := 1; i < encodes; i++ {
 		require.True(t, bytes.Equal(data[0], data[i]), "ToData encode %d is the first one's bytes", i)
 		require.True(t, bytes.Equal(rest[0], rest[i]), "ToCheckpoint rest encode %d is the first one's bytes", i)
-	}
-}
-
-// TestInteractionData_ByteIdentical is the same promise for an interaction's
-// record, whose blob carries the machine's bag, a map: a bag of a dozen keys
-// encodes to the same bytes every time.
-func TestInteractionData_ByteIdentical(t *testing.T) {
-	bag := machine.Bag{}
-	for _, k := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"} {
-		bag[k] = len(k)
-	}
-	d := encounter.InteractionData{ID: "lever", Recipe: json.RawMessage(`{}`), Blob: machine.Blob{State: "up", Bag: bag}}
-	raws := encodeEach(t, func() any { return d })
-	for i := 1; i < encodes; i++ {
-		require.Equal(t, string(raws[0]), string(raws[i]), "encode %d is the first one's bytes", i)
 	}
 }
 

@@ -751,19 +751,11 @@ type FieldInput struct {
 	// and to `monsters`. See [DispositionInput].
 	Dispositions []DispositionInput
 
-	// Interactions are the run's authored interaction instances
-	// (interaction.go, rpg-project#922): the entrance that remembers.
-	// Optional; omitted means none, and a run with none writes no
-	// interaction key. CARRIED HERE so a host passes them with the field it
-	// already passes, and NOT SITE DATA: they are never in the site's hash —
-	// the definition and its progress are the run's ([EncounterData.Interactions]).
-	Interactions []InteractionInput
-
 	// Sharing is the party's sharing dial (sharing.go, rpg-project#935):
 	// how much of a party friend's perception a player is shown. Optional;
 	// empty is unmarked, which runs as [DefaultSharing], shared view.
-	// CARRIED HERE for the interactions' reason and NOT SITE DATA: never in
-	// the site's hash, persisted as the run's ([EncounterData.Sharing]).
+	// CARRIED HERE and NOT SITE DATA: never in the site's hash, persisted as
+	// the run's ([EncounterData.Sharing]).
 	// Any word outside [Sharings] is refused with [ErrUnknownSharing];
 	// [SharingKnowledge] is carried, and a host refuses to launch a run with
 	// it ([LaunchableSharing]). Inert: no audience is decided by it.

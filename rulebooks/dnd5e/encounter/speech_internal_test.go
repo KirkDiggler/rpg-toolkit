@@ -14,7 +14,7 @@ import (
 )
 
 // speech_internal_test.go is perceived speech (rpg-project#933) where it
-// meets recognition and a kept roll.
+// meets recognition.
 
 // vouchHall is the hold hall with two gate guards carrying the vouch at the
 // loudness given, the second guard seeing as far as given, alice admitted
@@ -78,57 +78,6 @@ func TestTheHeardChannelFollowsTheWords(t *testing.T) {
 		require.NoError(t, err, "gate-2, blind, caught the words in the room")
 		require.Equal(t, perception.Channel(ChannelHeard), held.Channel)
 	})
-}
-
-// TestAKeptRollIsPerceivedAsItWasSaid: bob's case is settled after he walked
-// out of the posted guard's sight; the guard's version still names bob and
-// carries the words, as he perceived them when they were said, though he
-// cannot see bob at the settle.
-func TestAKeptRollIsPerceivedAsItWasSaid(t *testing.T) {
-	enc, at := walkedAway(t)
-	reach, err := enc.placedSightReach()
-	require.NoError(t, err)
-	require.False(t, reach.Reaches(perception.Sight, postedGuard, "bob"), "precondition: he cannot see bob now")
-	require.NoError(t, settleTheCase(t, enc, at, false))
-
-	story, err := enc.Story(&StoryInput{Audience: postedGuard})
-	require.NoError(t, err)
-	var version map[string]any
-	for _, entry := range story {
-		var b map[string]any
-		require.NoError(t, json.Unmarshal(entry.Payload, &b))
-		if b["beat"] == BeatSpeech && b["option"] == "straggler" {
-			version = b
-		}
-	}
-	require.NotNil(t, version, "the guard was written a version of bob's line")
-	require.Equal(t, "bob", version["speaker"], "named, as he saw bob say it")
-	require.Contains(t, version, "check", "and the roll with the words")
-}
-
-// TestAKeptRollSavedBeforeHearingsReachesOnlyItsTwo pins a scene kept before
-// speech was perceived (no [ReservedScene.Heard], no SawTarget): its settle
-// is caught by the speaker and the one spoken to alone. Those it names as
-// witnesses see the speaker say it and catch nothing — the scene never
-// recorded who heard, and a guess would invent a hearer.
-func TestAKeptRollSavedBeforeHearingsReachesOnlyItsTwo(t *testing.T) {
-	enc := vouchHall(t, "", 2)
-	u := utterance{
-		speaker: "bob", to: postedGuard, words: "He's with me.",
-		scene: &ReservedScene{Where: spatial.Position{X: 3, Y: 1}, Witnesses: []MemberID{postedGuard, "gate-2", "alice"}},
-	}
-	facets := map[MemberID]facet{}
-	for _, f := range enc.perceivedAsSpoken(u) {
-		facets[f.member] = f
-	}
-	require.True(t, facets["bob"].words, "the speaker")
-	require.True(t, facets[postedGuard].words, "and the one spoken to")
-	for _, id := range []MemberID{"gate-2", "alice"} {
-		require.True(t, facets[id].sees, "%s saw it said", id)
-		require.False(t, facets[id].words, "%s caught no words the scene never said reached them", id)
-		require.False(t, facets[id].noticed, "%s noticed no voice either", id)
-		require.False(t, facets[id].seesTo, "nor whom it was said to: SawTarget was never kept")
-	}
 }
 
 // TestOneWhoOnlySawALineThatGrantsLearnsNothingOfIt holds the read-back's
@@ -284,4 +233,19 @@ func TestALiveLineGrantNamesTheHolderOnlyToWhoSeesThem(t *testing.T) {
 		named = named || b["holder"] == string(postedGuard)
 	}
 	require.True(t, named, "alice, who sees the guard, is told it is him")
+}
+
+// fewSighted gives each named member that many cells of sight, and the
+// whole map to the rest.
+type fewSighted map[MemberID]int
+
+// Sight answers each named member's few cells.
+func (f fewSighted) Sight(members []MemberID) (map[MemberID]int, error) {
+	out, _ := everyoneSeesTheWholeMap{}.Sight(members)
+	for id, cells := range f {
+		if _, ok := out[id]; ok {
+			out[id] = cells
+		}
+	}
+	return out, nil
 }

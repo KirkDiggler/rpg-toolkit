@@ -3,22 +3,20 @@
 
 package encounter
 
-// address_test.go holds the gate fixtures several tests are cut from (the
-// front gate's recipe, a gate guard who carries its claim and speaks a bump
-// line) and what a creature's own picks say to the mover (rpg-project#923).
+// address_test.go holds the gate fixtures several tests are cut from (a gate
+// guard who speaks a bump line, and the claim a recognising guard carries)
+// and what a creature's own picks say to the mover (rpg-project#923).
 
 import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 const (
-	hailGate    = InteractionID("front-gate")
 	hailLine    = "Hold up there, friend. What brings you to the gate?"
 	hailReach   = 3
 	hailGuard   = MemberID("gate-1")
@@ -26,36 +24,18 @@ const (
 	hailVisitor = MemberID("billy")
 )
 
-// hailRecipe is the front gate: fresh until a claim admits; a warning moves
-// it to warned (anchoring it), which still offers the claim.
-func hailRecipe() machine.Recipe {
-	return machine.Recipe{
-		Ref:     core.Ref{Module: "test", Type: "interactions", ID: "front-gate"},
-		Initial: "fresh",
-		States: map[string]machine.State{
-			"fresh": {Transitions: []machine.Transition{
-				{On: "admitted", To: "admitted", Reason: "let through"},
-				{On: "warned", To: "warned", Do: []machine.Act{{Anchor: true}}, Reason: "warned once"},
-			}},
-			"warned":   {Transitions: []machine.Transition{{On: "admitted", To: "admitted", Reason: "let through"}}},
-			"admitted": {Terminal: true},
-		},
-	}
-}
-
-// hailClaim is the one claim at the gate: offered while it is fresh, and
-// admitting on its verdict.
+// hailClaim is the one claim at the gate: a plain line whose answer admits
+// the party the guard sees, heard by the other carriers who catch it.
 func hailClaim() []Option {
 	return []Option{{
 		ID: "guest", Say: "We're invited.",
-		Requires: []Trigger{TriggerInteraction{Interaction: hailGate, In: []string{"fresh", "warned"}}},
-		Advance:  &Advance{Interaction: hailGate, Success: "admitted"},
-		Success:  []Answer{{Weight: 1, Say: "In you go."}},
+		Success: []Answer{{Weight: 1, Say: "In you go."}},
+		Grants:  []RowGrant{{Row: 0, Consequence: recognizeOn(RecognitionPartyInSight, true)}},
 	}}
 }
 
-// hailingGuard is a gate post carrying the claim: a bump gets his bump
-// line, an approach his hail.
+// hailingGuard is a gate post: a bump gets his bump line, an approach his
+// hail.
 func hailingGuard(t *testing.T, id MemberID, at spatial.Position) MemberInput {
 	t.Helper()
 	g := listener(id, at.X, at.Y, recipe(t, "posted", map[string]machine.State{
@@ -67,7 +47,6 @@ func hailingGuard(t *testing.T, id MemberID, at spatial.Position) MemberInput {
 	}))
 	g.Name, g.Faction = "Gate guard", postedGarrison
 	g.BlockingStates = []string{"posted"}
-	g.Options = hailClaim()
 	table := holds()
 	table["barred"] = []Answer{{Weight: 1, Say: bumpLine}}
 	table["approached"] = []Answer{{Weight: 1, Say: hailLine}}
@@ -76,12 +55,11 @@ func hailingGuard(t *testing.T, id MemberID, at spatial.Position) MemberInput {
 	return g
 }
 
-// hailSetup is the posted hall with the front gate (approach 2), one guard
-// at (6,1) and whatever else is given.
+// hailSetup is the posted hall with one guard at (6,1) and whatever else is
+// given.
 func hailSetup(t *testing.T, sight Sight, members ...MemberInput) *SetupInput {
 	t.Helper()
 	in := postedSetup(sight, append([]MemberInput{hailingGuard(t, hailGuard, spatial.Position{X: 6, Y: 1})}, members...)...)
-	in.Field.Interactions = []InteractionInput{{ID: hailGate, Recipe: hailRecipe()}}
 
 	return in
 }

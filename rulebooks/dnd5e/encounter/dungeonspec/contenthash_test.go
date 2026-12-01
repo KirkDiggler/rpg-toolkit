@@ -42,7 +42,13 @@ import (
 // so the fields that went (`Consequence.Arrest` and `Jail`, an interaction's
 // approach, the arrest's records) move it. The castle's file is byte-identical.
 // Old: 3586300dd13a15f440b0407738d2ea4e5004a6c7d9a2431330095018aeb147f3.
-const castleContentHash = "dfcf7db8052b683fc74a97b15c8f565061fc6239e1387f0e877e716bb438c052"
+//
+// rpg-project#989 slice R2b EDIT: the old conversation's code is removed from
+// the engine, and the same walk is moved again by the fields that went
+// (`FieldInput.Interactions`, `Option.Advance`, `TriggerData.Interaction`
+// and `.States`, `OptionData.Advance`). The castle's file is byte-identical.
+// Old: dfcf7db8052b683fc74a97b15c8f565061fc6239e1387f0e877e716bb438c052.
+const castleContentHash = "3113846feb6030a42dff47c18afd3b06fde1fa181a2aa15c7c04f1ee261e41f6"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

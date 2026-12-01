@@ -101,9 +101,7 @@ type Post struct {
 	// the mover as "me" and this post's holder as "the other party". Each is
 	// a [TriggerFact] (the mover knows it), a [TriggerHolds] (the mover
 	// carries it), a [TriggerRecognized] (the holder holds the topic about
-	// the mover), or a `not` of one. An interaction's state is refused here:
-	// it is the run's, not the pair's, and a pass on it would open the door
-	// to everyone (#916 R6). Nil: no pass, nobody but allies walks through.
+	// the mover), or a `not` of one. Nil: no pass, nobody but allies walks through.
 	Pass []Trigger
 }
 
@@ -495,10 +493,9 @@ func (e *Encounter) passLets(mover, holder MemberID, p Post) bool {
 }
 
 // validatePass refuses a pass this composition cannot judge (rpg-project#928):
-// an item [validateOptionRequirement] refuses, an interaction's state (the
-// run's, never the pair's: #916 R6 refused the door opened for everyone), a
-// holding of a prop nobody can pick up, and a recognition on a topic no
-// interaction of the run grants — each a pass nobody could ever meet.
+// an item [validateOptionRequirement] refuses, a
+// holding of a prop nobody can pick up, and a recognition on a topic
+// nothing grants — each a pass nobody could ever meet.
 func (e *Encounter) validatePass(pass []Trigger) error {
 	granted := e.granted
 	for i, t := range pass {
@@ -507,9 +504,6 @@ func (e *Encounter) validatePass(pass []Trigger) error {
 			return err
 		}
 		switch inner, _ := unwrapNot(t); r := inner.(type) {
-		case TriggerInteraction:
-			return fmt.Errorf("%s reads interaction %q: an interaction's state is the run's, and a pass is the holder's "+
-				"and the walker's", what, r.Interaction)
 		case TriggerHolds:
 			if !e.field.holdable[r.Prop] {
 				return fmt.Errorf("%s requires holding %q, which nobody can pick up", what, r.Prop)
@@ -519,7 +513,7 @@ func (e *Encounter) validatePass(pass []Trigger) error {
 				return fmt.Errorf("%s: %w", what, errAnyoneOnAPass)
 			}
 			if !granted.gives(r.Topic) {
-				return fmt.Errorf("%s requires recognition on topic %q, and no interaction's outcome grants it", what, r.Topic)
+				return fmt.Errorf("%s requires recognition on topic %q, and no line's row or machine state grants it", what, r.Topic)
 			}
 			if r.As != "" && !granted.givesAs(r.Topic, r.As) {
 				return errNothingGivesValue(what, r.Topic, r.As)

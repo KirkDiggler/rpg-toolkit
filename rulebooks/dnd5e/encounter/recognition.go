@@ -28,19 +28,15 @@ import (
 // named one: perception reads the default topic only, so no sight reader can
 // mistake a recognition for a sighting (mind/perception rule 12).
 //
-// # One write, authored once on the interaction
+// # One write, hung on a machine state or a line's row
 //
-// What follows an interaction ENTERING a state is authored on the
-// interaction, keyed by that state ([InteractionInput.Outcomes]), never
-// copied onto each guard's lines. So every line that leads to `admitted`, on
-// any guard, writes the same thing. It hangs BESIDE the recipe, keyed by the
-// entered state, rather than as a machine act: `mind/machine`'s acts are its
-// own closed vocabulary (pick, wake_in, …), and teaching it what a guard
-// recognises would put this module's nouns into a leaf that knows none of
-// them. A table keyed by entered state also fires the same consequence from
-// every transition into the state, whichever beat drove it — "one write,
-// usable from any outcome". A terminal state is entered once, so its
-// consequence happens once.
+// What follows a creature's machine ENTERING a state is authored on the
+// machine, keyed by that state, and what follows a line's answer is
+// authored on its row ([Option.Grants]); both write the same thing, by the
+// same path. It hangs BESIDE the recipe, keyed by the entered state, rather
+// than as a machine act: `mind/machine`'s acts are its own closed
+// vocabulary (pick, wake_in, …), and teaching it what a guard recognises
+// would put this module's nouns into a leaf that knows none of them.
 //
 // The one consequence kind is [Recognition]: holders come to hold a topic
 // about subjects, through a channel. Its words are fixed and few — exactly
@@ -53,10 +49,10 @@ import (
 //     sight testimony, the reading his testimony and every hold refusal use.
 //     A member out of his sight, or one sneaking past his notice, is not
 //     recognised; a member who was not there is not admitted;
-//   - optionally, the interaction's OTHER carriers who witnessed the answer
-//     hold the same topic about the same subjects, heard
-//     ([RecognitionCarriersWhoWitnessed], [ChannelHeard]). A carrier who did
-//     not witness it holds nothing: sharing beyond that is a means not yet
+//   - optionally, the OTHER carriers who caught the line's words hold the
+//     same topic about the same subjects, heard
+//     ([RecognitionCarriersWhoWitnessed], [ChannelHeard]). One who did not
+//     catch them holds nothing: sharing beyond that is a means not yet
 //     built (rpg-project#928, "needs seen").
 //
 // # One write, a second place to hang it (rpg-project#929)
@@ -70,9 +66,7 @@ import (
 // one too (rpg-project#932), landing only when the line is missed: a guard
 // who turns a straggler away holds that he did. A second
 // subject word, [RecognitionSpeaker], recognises the speaker alone. On a
-// line, `heard_by` means the other carriers of the interaction the line
-// reads or advances; a line that names none has nobody to hear it, and
-// `heard_by` is refused there.
+// line, `heard_by` means the others who caught the line's words.
 //
 // # A routine wakes on a topic (rpg-project#929)
 //
@@ -109,7 +103,7 @@ type TopicID string
 // one.
 type TriggerRecognized struct {
 	// Topic is the topic the other party must hold about "me". REQUIRED
-	// non-empty, and one some interaction's outcome grants.
+	// non-empty, and one a line's row or a machine state grants.
 	Topic TopicID
 
 	// As is the value the note must carry (rpg-project#1007). Empty asks
@@ -130,8 +124,8 @@ type TriggerRecognized struct {
 // isTrigger marks TriggerRecognized as a Trigger.
 func (t TriggerRecognized) isTrigger() {}
 
-// Consequence is one thing that follows an interaction entering a state
-// ([InteractionInput.Outcomes]). Exactly one kind is set: [Recognition]; on a
+// Consequence is one thing that follows a machine entering a state, or a
+// line's row landing. Exactly one kind is set: [Recognition]; on a
 // line's row only, Tells or [RelocateGrant]
 // (passage.go, rpg-project#958).
 type Consequence struct {
@@ -163,8 +157,7 @@ type RecognitionSubjects string
 type RecognitionHearers string
 
 const (
-	// RecognitionSpokenTo is the member the line that moved the interaction
-	// was said to. A line said to a prop has none, and grants nothing.
+	// RecognitionSpokenTo is the member the line was said to. A line said to a prop has none, and grants nothing.
 	RecognitionSpokenTo RecognitionHolder = "spoken_to"
 
 	// RecognitionPartyInSight is the speaker's party — the members of the
@@ -177,15 +170,15 @@ const (
 	// themselves, never whoever stands beside them.
 	RecognitionSpeaker RecognitionSubjects = "speaker"
 
-	// RecognitionCarriersWhoWitnessed is every OTHER carrier of the
-	// interaction (a member whose lines name it) who witnessed the line and
-	// is up: each holds the same topic about the same subjects, heard.
+	// RecognitionCarriersWhoWitnessed is every OTHER carrier who
+	// caught the line's words and is up: each holds the same topic about the
+	// same subjects, heard.
 	RecognitionCarriersWhoWitnessed RecognitionHearers = "carriers_who_witnessed"
 )
 
 // Recognition is the consequence "holders come to hold a topic about
 // subjects, through a channel" (rpg-project#928). Every word is one of the
-// fixed constants; any other is refused when the interaction is checked.
+// fixed constants; any other is refused when the content is checked.
 type Recognition struct {
 	// Topic is the topic held. REQUIRED non-empty; authored content.
 	Topic TopicID `json:"topic"`
@@ -220,48 +213,16 @@ const ChannelHeard = "heard"
 
 // BeatRecognized is the "beat" value of the story beat appended when a
 // holder comes to hold a topic about subjects: the holder, the subjects, the
-// topic, the channel and the interaction whose outcome it was. Audienced to
-// the line's witnesses, as [BeatInteraction] is. EXPORTED BECAUSE A DECODER
+// topic, the channel and, when a line's answer granted it, the line.
+// Audienced to the line's witnesses. EXPORTED BECAUSE A DECODER
 // READS IT.
 const BeatRecognized = "recognized"
 
-// validateOutcomes refuses an interaction's outcomes nobody could author on
-// purpose: a state its recipe does not declare, a state with no consequence,
-// a consequence of no kind, and any word of a [Recognition] that is not one
-// of its constants.
-func validateOutcomes(id InteractionID, states map[string]bool, outcomes map[string][]Consequence) error {
-	for _, state := range slices.Sorted(maps.Keys(outcomes)) {
-		if !states[state] {
-			return fmt.Errorf("interaction %q outcome %q is not a state of its recipe", id, state)
-		}
-		if len(outcomes[state]) == 0 {
-			return fmt.Errorf("interaction %q outcome %q names no consequence", id, state)
-		}
-		for i, c := range outcomes[state] {
-			what := fmt.Sprintf("interaction %q outcome %q consequence %d", id, state, i)
-			if c.Relocate != nil {
-				return fmt.Errorf("%s relocates: a relocate moves the speaker on a line's row; an interaction's outcome does not", what)
-			}
-			if c.Tells != "" {
-				return fmt.Errorf("%s tells a record: a line's row tells whoever caught its answer; an outcome tells nobody", what)
-			}
-			if c.ApplyStatus != nil {
-				return fmt.Errorf("%s gives a status: a line's row gives a status; an outcome gives nobody one", what)
-			}
-			if err := validateConsequence(what, c, true); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
 // validateConsequence refuses one consequence nobody could author on
 // purpose: no kind, no topic, and any word that is not one of its constants.
-// The bool is whether the place names an interaction. It no longer changes
-// the answer: `heard_by` is heard by whoever caught a line's words, with or
-// without a conversation to carry (rpg-project#1381), so it is written either
-// way and the argument is kept only for its callers.
+// The bool no longer changes the answer: `heard_by` is heard by whoever
+// caught a line's words (rpg-project#1381), so it is written either way, and
+// the argument is kept only for its callers.
 func validateConsequence(what string, c Consequence, _ bool) error {
 	r := c.Recognize
 	if c.Tells != "" || c.Relocate != nil || c.ApplyStatus != nil {
@@ -282,7 +243,7 @@ func validateConsequence(what string, c Consequence, _ bool) error {
 	return nil
 }
 
-// cloneOutcomes copies an interaction's outcomes so no caller's value is
+// cloneOutcomes copies a machine state's outcomes so no caller's value is
 // aliased. Nil stays nil.
 func cloneOutcomes(outcomes map[string][]Consequence) map[string][]Consequence {
 	if outcomes == nil {
@@ -364,25 +325,16 @@ func checkTopicValues(g topicGrants) error {
 	return nil
 }
 
-// grantedTopics is every topic some interaction's outcome grants, or some
+// grantedTopics is every topic some machine state's outcome grants, or some
 // line's answer among the lists given grants (rpg-project#929), with the
 // values each is given with (rpg-project#1007): the topics a
 // [TriggerRecognized] may name, and the values it may ask for.
-func grantedTopics(interactions map[InteractionID]*interactionRecord, machines []map[string][]Consequence, lines ...[]Option) topicGrants {
+func grantedTopics(machines []map[string][]Consequence, lines ...[]Option) topicGrants {
 	out := topicGrants{}
 	// A creature's machine gives the topics of its state outcomes
 	// (rpg-project#989): a line may require one only a machine gives.
 	for _, outcomes := range machines {
 		for _, cs := range outcomes {
-			for _, c := range cs {
-				if c.Recognize != nil {
-					out.add(c.Recognize.Topic, c.Recognize.As)
-				}
-			}
-		}
-	}
-	for _, r := range interactions {
-		for _, cs := range r.input.Outcomes {
 			for _, c := range cs {
 				if c.Recognize != nil {
 					out.add(c.Recognize.Topic, c.Recognize.As)
@@ -403,8 +355,8 @@ func grantedTopics(interactions map[InteractionID]*interactionRecord, machines [
 }
 
 // RowGrant is one consequence a line's row lands when that row is the one
-// answered (rpg-project#929): the same [Consequence] an interaction's
-// outcome uses, hung on a reply instead of a state. Every time the row lands
+// answered (rpg-project#929): the same [Consequence] a machine
+// state's outcome uses, hung on a reply instead of a state. Every time the row lands
 // it grants again, for whoever is in sight then; a record that is already
 // held is confirmed, never written new.
 //
@@ -639,50 +591,38 @@ func noteValueOf(payload []byte) string {
 	return why.As
 }
 
-// recognitionLine is what [Encounter.applyOutcome] needs of the line that
-// moved the interaction.
+// recognitionLine is what a recognition needs of the line, or the machine
+// state, that granted it.
 type recognitionLine struct {
 	// as is the value the note being held carries (rpg-project#1007), set by
 	// [Encounter.grantRecognitionAt] on its own copy of the line for
 	// [Encounter.holdTopic]; empty is no value.
-	as          string
-	interaction InteractionID
-	state       string
+	as string
+	// state is the machine state a creature's own note was given on entering
+	// ([Encounter.enteredState]); empty for a line.
+	state string
 	// option is the line whose answer granted, empty for an outcome.
 	option    string
 	speaker   MemberID
 	spokenTo  MemberID
 	witnesses []MemberID
 	at        uint64
-	// spoken is true for an abandoned settle (rpg-project#938): the line is
-	// judged in the scene it was spoken in, so whom the creature spoken to
-	// sees is seen, not the live reach.
-	spoken bool
 	// learners is who caught the answer that granted ([answerOutput.learners]):
 	// whom a row's told record lands on (passage.go). Nil for an outcome.
 	learners []MemberID
 	// reach is the host's interaction reach the line was said within: what a
 	// row's relocation is handed (passage.go).
 	reach int
-	seen  []MemberID
 	// hearers is who caught the words of the line that granted, when a line
 	// granted (rpg-project#933, R9): the carriers who hear a recognition are
 	// the word-catchers, not those who only saw it said. Nil for an outcome
 	// no line moved, whose carriers are the witnesses.
 	hearers []MemberID
-	// perceived is, for a line judged as spoken, which members of the
-	// speaker's party each witness saw when the words were said
-	// ([ReservedScene.Perceived]): what each reader of its beats may be told.
-	perceived map[MemberID][]MemberID
-	// sawTarget is, for a line judged as spoken, who saw the creature it was
-	// said to when the words were said ([ReservedScene.SawTarget]): who may
-	// be told that creature is the one who came to hold a recognition.
-	sawTarget []MemberID
 	// atOnce is a character's line (rpg-project#1345): this note is given by
 	// a row of a line said in [Encounter.Speak], so the machine of whoever
 	// comes to hold it is stepped now ([Encounter.holdTopic]) instead of
 	// being landed for the next raise. False for every note any other way
-	// gives: a state's outcome, an interaction's outcome.
+	// gives: a state's outcome.
 	atOnce bool
 	// holdersOnly is true when a record is told to its holder alone, and to no
 	// witness or hearer of the line: a creature's own memory
@@ -695,55 +635,21 @@ type recognitionLine struct {
 
 // knowsHolder is whether reader may be named the holder of a recognition
 // this line granted (rpg-project#933): the holder themselves, or a reader
-// who perceives them — on the live reach, or, for a line judged as spoken,
-// the creature spoken to as the reader saw them then. A hearer who saw
-// nobody hears that someone came to hold it, never who.
+// who perceives them on the live reach. A hearer who saw nobody hears that
+// someone came to hold it, never who.
 func (line recognitionLine) knowsHolder(reach sightReach, reader, holder MemberID) bool {
-	if reader == holder {
-		return true
-	}
-	if line.spoken {
-		return holder == line.spokenTo && slices.Contains(line.sawTarget, reader)
-	}
-	return reach.Reaches(perception.Sight, reader, holder)
+	return reader == holder || reach.Reaches(perception.Sight, reader, holder)
 }
 
-// perceives is whether reader perceives subject for this line's beats: on
-// the live reach, or, for a line judged as spoken, as they did when the
-// words were said ([ReservedScene.Perceived]).
+// perceives is whether reader perceives subject for this line's beats, on
+// the live reach.
 func (line recognitionLine) perceives(reach sightReach, reader, subject MemberID) bool {
-	if line.spoken {
-		return slices.Contains(line.perceived[reader], subject)
-	}
 	return reach.Reaches(perception.Sight, reader, subject)
 }
 
-// sees is whether holder sees subject for this line: on the live reach, or,
-// for a line judged as spoken ([recognitionLine.spoken]), as the creature
-// spoken to saw when the words were said.
+// sees is whether holder sees subject for this line, on the live reach.
 func (line recognitionLine) sees(reach sightReach, holder, subject MemberID) bool {
-	if line.spoken {
-		return holder == line.spokenTo && slices.Contains(line.seen, subject)
-	}
 	return reach.Reaches(perception.Sight, holder, subject)
-}
-
-// applyOutcome runs every consequence authored for the state the line's
-// interaction entered, in order: the write [Encounter.advanceInteraction]
-// hands on when a fired transition entered a new state. Inside the same
-// Speak as the step, so the next offer and the next crossing read it.
-func (e *Encounter) applyOutcome(r *interactionRecord, line recognitionLine) error {
-	for _, c := range r.input.Outcomes[line.state] {
-		var err error
-		switch {
-		case c.Recognize != nil:
-			err = e.grantRecognition(*c.Recognize, line)
-		}
-		if err != nil {
-			return fmt.Errorf("interaction %q outcome %q: %w", line.interaction, line.state, err)
-		}
-	}
-	return nil
 }
 
 // grantRecognition is one [Recognition]: the member spoken to comes to hold
@@ -801,25 +707,20 @@ func (e *Encounter) grantRecognitionAt(r Recognition, line recognitionLine, toPl
 	// carriers who hear it are those the line's words reached, not those who
 	// only saw it said.
 	//
-	// A LINE THAT NAMES NO INTERACTION NEEDS NO CONVERSATION TO BE HEARD
-	// (rpg-project#1381): the others who caught its words note it too, but
+	// THE OTHERS WHO CAUGHT ITS WORDS NOTE IT TOO (rpg-project#1381), but
 	// for the speaker's own party, which never notes about itself this way.
 	// One who was not in reach of the words holds nothing: nothing is known
-	// that was not told. A line that names an interaction keeps its carriers.
+	// that was not told.
 	carriers := line.witnesses
 	if line.hearers != nil {
 		carriers = line.hearers
 	}
-	var party []MemberID
-	if line.interaction == "" {
-		party = e.partyOf(line.speaker)
-	}
+	party := e.partyOf(line.speaker)
 	for _, carrier := range carriers {
 		if carrier == holder || carrier == line.speaker || down[carrier] || slices.Contains(party, carrier) {
 			continue
 		}
-		m, ok := e.members[carrier]
-		if !ok || (line.interaction != "" && !carries(m.Options, line.interaction)) {
+		if _, ok := e.members[carrier]; !ok {
 			continue
 		}
 		if err := e.holdTopic(reach, carrier, subjects, r.Topic, ChannelHeard, line); err != nil {
@@ -865,9 +766,8 @@ func (e *Encounter) partyOf(speaker MemberID) []MemberID {
 // from. Nothing reads it to decide anything — the holding's presence is the
 // answer — but a record of why is kept with it.
 type recognitionTestimony struct {
-	Interaction InteractionID `json:"interaction,omitempty"`
-	State       string        `json:"state,omitempty"`
-	Option      string        `json:"option,omitempty"`
+	State  string `json:"state,omitempty"`
+	Option string `json:"option,omitempty"`
 	// As is the value the note carries (rpg-project#1007), empty for none.
 	As string `json:"as,omitempty"`
 }
@@ -878,7 +778,7 @@ func (e *Encounter) holdTopic(
 	reach sightReach, holder MemberID, subjects []MemberID, topic TopicID, channel string, line recognitionLine,
 ) error {
 	payload, err := json.Marshal(recognitionTestimony{
-		Interaction: line.interaction, State: line.state, Option: line.option, As: line.as,
+		State: line.state, Option: line.option, As: line.as,
 	})
 	if err != nil {
 		return fmt.Errorf("recognition payload: %w", err)
@@ -1021,11 +921,7 @@ func (e *Encounter) tellRecognition(
 			"topic":    string(topic),
 			"channel":  channel,
 		}
-		// What granted it: an interaction's outcome names the interaction; a
-		// line's answer names the line, and its interaction when it has one.
-		if line.interaction != "" {
-			payload["interaction"] = string(line.interaction)
-		}
+		// What granted it: a line's answer names the line.
 		if t.named {
 			payload["holder"] = string(holder)
 		}
@@ -1067,7 +963,7 @@ func errNothingGivesValue(what string, topic TopicID, as string) error {
 }
 
 // validateRecognizedTopics refuses a `recognized` requirement naming a topic
-// no interaction of the run grants — a requirement nobody can ever meet —
+// no line's row and no machine state grants — a requirement nobody can ever meet —
 // on any line or post pass of the members given.
 func validateRecognizedTopics(granted topicGrants, what string, requires []Trigger) error {
 	for _, t := range requires {
@@ -1077,7 +973,7 @@ func validateRecognizedTopics(granted topicGrants, what string, requires []Trigg
 			continue
 		}
 		if !granted.gives(r.Topic) {
-			return fmt.Errorf("%s asks whether %q is noted, and no interaction's outcome gives it", what, r.Topic)
+			return fmt.Errorf("%s asks whether %q is noted, and nothing gives it", what, r.Topic)
 		}
 		if r.As != "" && !granted.givesAs(r.Topic, r.As) {
 			return errNothingGivesValue(what, r.Topic, r.As)
@@ -1086,29 +982,38 @@ func validateRecognizedTopics(granted topicGrants, what string, requires []Trigg
 	return nil
 }
 
-// sawTargetOf is who saw the creature a kept roll's line was said to, when
-// the line is judged as spoken; nil for a live line.
-func sawTargetOf(line utterance) []MemberID {
-	if line.scene == nil {
-		return nil
+// validateOptionTopics refuses a line whose `recognized` requirement names a
+// topic nothing grants ([validateRecognizedTopics]), on any of the lines
+// given.
+func validateOptionTopics(granted topicGrants, options []Option) error {
+	for _, o := range options {
+		if err := validateRecognizedTopics(granted, fmt.Sprintf("option %q", o.ID), o.Requires); err != nil {
+			return err
+		}
 	}
-	return slices.Clone(line.scene.SawTarget)
+	return nil
 }
 
-// carries reports whether a member's lines name an interaction, in a
-// `requires` (a `not` of one included) or an `advance`: what makes the
-// member one of its carriers.
-func carries(options []Option, id InteractionID) bool {
-	for _, o := range options {
-		if o.Advance != nil && o.Advance.Interaction == id {
-			return true
+// validatePropTopics asks [validateOptionTopics] and the grant targets of
+// every prop's lines on the field, refused with [ErrNoField], the door a prop
+// comes in through. Asked once the run's grants are known, at Setup and at
+// Load: a prop's lines are site data, and the site knows no run.
+func validatePropTopics(granted topicGrants, f *field) error {
+	for _, p := range f.props {
+		if err := validateOptionTopics(granted, p.Options); err != nil {
+			return fmt.Errorf("prop %q: %w: %w", p.ID, err, ErrNoField)
 		}
-		for _, requires := range o.Requires {
-			inner, _ := unwrapNot(requires)
-			if t, ok := inner.(TriggerInteraction); ok && t.Interaction == id {
-				return true
-			}
+		if err := f.checkGrantTargets("prop "+string(p.ID), p.Options); err != nil {
+			return fmt.Errorf("%w: %w", err, ErrNoField)
 		}
 	}
-	return false
+	for i := range f.placed {
+		if err := validateOptionTopics(granted, f.placed[i].options); err != nil {
+			return fmt.Errorf("prop %q: %w: %w", f.placed[i].id, err, ErrNoField)
+		}
+		if err := f.checkGrantTargets("prop "+string(f.placed[i].id), f.placed[i].options); err != nil {
+			return fmt.Errorf("%w: %w", err, ErrNoField)
+		}
+	}
+	return nil
 }
