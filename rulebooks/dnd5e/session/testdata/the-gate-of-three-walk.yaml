@@ -522,7 +522,7 @@ behaviorDefinitions:
         - say: You there. Nobody passes this gate without my say. Speak.
       in-hall:
         - when: { enemy: none }
-          toward: { at: { q: -3, r: 3 } }
+          toward: { at: { q: 2, r: 3 } }
 room:
   version: 3
   id: room-1

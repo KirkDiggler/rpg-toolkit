@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -36,9 +37,6 @@ const (
 	threeGuest       = "guest"
 	threeWayIn       = "the-way-in"
 )
-
-// threeGapCaptainHears is the gap Test 3 stops at.
-const threeGapCaptainHears = "https://github.com/KirkDiggler/rpg-project/issues/1383#issuecomment-7296832735"
 
 // gateOfThreeBase holds the helpers of the four scenes; it has no test of its
 // own, so each top-level suite below plays exactly one.
@@ -195,9 +193,8 @@ func (s *GateOfThreeLatecomerSuite) TestALatecomerIsLetThroughAndTheCaptainNever
 	s.sparringThrough(mgr)
 	s.True(s.entered(mgr, "captain", "", "in-hall"), "the captain's own routine entered in-hall")
 	captain := s.where(mgr, "captain")
-	s.Equal(spatial.Position{X: -3, Y: 3}, captain, "he left the gate for the hall in the very turn alice was admitted: no walking or waiting by alice was needed")
+	s.Equal(spatial.Position{X: 2, Y: 3}, captain, "he left the gate for the hall in the very turn alice was admitted: no walking or waiting by alice was needed")
 	s.Equal(encounter.RegionID("hall"), s.regionOf(mgr, "captain"))
-	s.offeredOnly(mgr, "alice", "captain", threeWayIn)
 
 	s.toTheYard(mgr, "bob", gateBobAt)
 	for _, guard := range []string{"gate-1", "gate-2"} {
@@ -213,11 +210,48 @@ func (s *GateOfThreeLatecomerSuite) TestALatecomerIsLetThroughAndTheCaptainNever
 	s.Equal(session.MovementCompleted, in.Status, "gate-1 and gate-2, who caught the words, let him by: %s", in.StopReason)
 	s.Equal(encounter.RegionID("hall"), s.regionOf(mgr, "bob"))
 
+}
+
+// GateOfThreeCaptainSuite plays Test 3's end.
+type GateOfThreeCaptainSuite struct{ gateOfThreeBase }
+
+func TestGateOfThreeTheCaptainNeverHeard(t *testing.T) { suite.Run(t, new(GateOfThreeCaptainSuite)) }
+
+// Test 3, the captain. Catches a captain who caught a latecomer's words from
+// the hall. The captain stands at (2,3), farther in than the voice carries
+// from the yard through the open door. alice walks to (1,3) and bob to (2,4),
+// each beside him: he offers `the-way-in` to alice, who he noted admitted,
+// and to bob not, and the record holds no `admitted` he recognized about bob.
+func (s *GateOfThreeCaptainSuite) TestTheCaptainNeverHeardTheLatecomer() {
+	mgr := s.launchThree("alice", "bob")
+	s.sparringThrough(mgr)
+	s.toTheYard(mgr, "bob", gateBobAt)
+	s.True(s.say(mgr, "bob", "gate-1", threeWithThem).Beaten)
+	toTheHall := []spatial.Position{{X: -4, Y: 9}, {X: -3, Y: 9}, {X: -2, Y: 8}, {X: -2, Y: 7}, {X: -3, Y: 7}, {X: -3, Y: 6}, {X: -3, Y: 5}, {X: -3, Y: 4}}
+	s.Require().Equal(session.MovementCompleted, s.walkThrough(mgr, "bob", toTheHall...).Status)
+	alice := s.walkThrough(mgr, "alice", []spatial.Position{{X: -2, Y: 5}, {X: -1, Y: 5}, {X: 0, Y: 4}, {X: 1, Y: 3}}...)
+	s.Require().Equal(session.MovementCompleted, alice.Status, alice.StopReason)
+	bob := s.walkThrough(mgr, "bob", []spatial.Position{{X: -2, Y: 4}, {X: -1, Y: 4}, {X: 0, Y: 4}, {X: 1, Y: 4}, {X: 2, Y: 4}}...)
+	s.Require().Equal(session.MovementCompleted, bob.Status, bob.StopReason)
+	s.Equal(spatial.Position{X: 2, Y: 3}, s.where(mgr, "captain"))
 	s.offeredOnly(mgr, "alice", "captain", threeWayIn)
-	if s.offered(mgr, "bob", "captain")[threeWayIn] {
-		s.T().Skipf("gap, not blocking: the captain stands at %v, within the voice's six cells of the yard through the open door, and caught bob's words (%s)", captain, threeGapCaptainHears)
-	}
 	s.offeredOnly(mgr, "bob", "captain")
+	read, err := mgr.Record(context.Background(), &session.RecordReadInput{Session: "sess"})
+	s.Require().NoError(err)
+	aboutBob := map[string]bool{}
+	for _, e := range recordOf(read.Events, "recognized") {
+		var f struct {
+			Holder   string   `json:"holder"`
+			Topic    string   `json:"topic"`
+			Subjects []string `json:"subjects"`
+		}
+		s.Require().NoError(json.Unmarshal(e.Fields, &f))
+		if f.Topic == "admitted" && slices.Contains(f.Subjects, "bob") {
+			aboutBob[f.Holder] = true
+		}
+	}
+	s.True(aboutBob["gate-1"] && aboutBob["gate-2"], "the guards who caught his words noted him: %v", aboutBob)
+	s.False(aboutBob["captain"], "the captain holds no admitted about bob")
 }
 
 // GateOfThreeOneTryThenAFriendSuite plays Test 4.
