@@ -306,6 +306,10 @@ type UnlockInput struct {
 	// Door is the door's identifier.
 	Door DoorID
 
+	// RollWindow is the opened beat's Seq of the roll window this attempt is
+	// the verdict of, or zero for an attempt made now (rollscene.go).
+	RollWindow uint64
+
 	// Beaten is whether the attempt beat the lock. The CALLER decides it;
 	// nothing here recomputes or second-guesses it.
 	//
@@ -439,6 +443,16 @@ func (e *Encounter) Unlock(in *UnlockInput) (*UnlockOutput, error) {
 		return nil, fmt.Errorf("unlock: %w", ErrClosed)
 	}
 
+	// THE VERDICT OF A ROLL WINDOW lands in the scene the window recorded
+	// (rollscene.go): reach to the door was asked when the window opened.
+	var landed *rollWindowRecord
+	if in.RollWindow != 0 {
+		var err error
+		if landed, err = e.landedWindow("unlock", in.RollWindow, in.Actor, "", "", in.Door, "", 0); err != nil {
+			return nil, err
+		}
+	}
+
 	door, err := e.doorOf(in.Door)
 	if err != nil {
 		return nil, fmt.Errorf("unlock: %w", err)
@@ -450,8 +464,10 @@ func (e *Encounter) Unlock(in *UnlockInput) (*UnlockOutput, error) {
 	if err := e.doorActorOf(in.Actor); err != nil {
 		return nil, fmt.Errorf("unlock %q: %w", door.id, err)
 	}
-	if err := e.refuseOutOfDoorReach("unlock", door, in.Actor); err != nil {
-		return nil, err
+	if landed == nil {
+		if err := e.refuseOutOfDoorReach("unlock", door, in.Actor); err != nil {
+			return nil, err
+		}
 	}
 	// Before the lock is read: a held door takes no attempt, and a host asks
 	// [Encounter.DoorHeldFor] before it rolls one.
@@ -498,7 +514,13 @@ func (e *Encounter) Unlock(in *UnlockInput) (*UnlockOutput, error) {
 		extra["calculation"] = in.Calculation
 	}
 
-	changed, err := e.setDoorState(door, next, in.Actor, extra)
+	var told []MemberID
+	if landed != nil {
+		// THE DOOR'S BEAT GOES TO WHO SAW THE ATTEMPT, as the window recorded
+		// them, not to whoever sees the door now.
+		told = landed.scene.live(e).witnesses
+	}
+	changed, err := e.setDoorStateTold(door, next, in.Actor, extra, told)
 	if err != nil {
 		return nil, fmt.Errorf("unlock %q: %w", door.id, err)
 	}
@@ -509,7 +531,14 @@ func (e *Encounter) Unlock(in *UnlockInput) (*UnlockOutput, error) {
 	// opening it made. A lock picked, or a shoulder that did not break it,
 	// makes no sound this build hears.
 	if in.Beaten && in.Actor != "" && forcedBy(in.Applied.Ability) {
-		if err := e.makeSound(noiseForcedDoor, in.Actor, uint64(e.clock.ToData().HighWater)); err != nil {
+		at := uint64(e.clock.ToData().HighWater)
+		var err error
+		if landed != nil {
+			err = e.makeSoundAt(noiseForcedDoor, in.Actor, landed.scene.where, at)
+		} else {
+			err = e.makeSound(noiseForcedDoor, in.Actor, at)
+		}
+		if err != nil {
 			return nil, fmt.Errorf("unlock %q: %w", door.id, err)
 		}
 	}
@@ -567,7 +596,16 @@ type doorChange struct {
 // branch would save, and a refresh over an unchanged world produces no new
 // percepts by construction.
 func (e *Encounter) setDoorState(door *doorRecord, next DoorState, actor MemberID, extra map[string]interface{}) (doorChange, error) {
-	seq, err := e.changeDoorState(door, next, actor, extra)
+	return e.setDoorStateTold(door, next, actor, extra, nil)
+}
+
+// setDoorStateTold is [Encounter.setDoorState] with the beat's audience
+// named: a verdict landed in a roll window's scene tells who saw the attempt
+// then (rollscene.go). Nil asks who sees the door now.
+func (e *Encounter) setDoorStateTold(
+	door *doorRecord, next DoorState, actor MemberID, extra map[string]interface{}, told []MemberID,
+) (doorChange, error) {
+	seq, err := e.changeDoorStateTold(door, next, actor, extra, told)
 	if err != nil {
 		return doorChange{}, err
 	}
@@ -594,6 +632,14 @@ func (e *Encounter) setDoorState(door *doorRecord, next DoorState, actor MemberI
 // same way; only who refreshes sight afterwards differs, and it is whoever
 // already refreshes it for the steps around the door.
 func (e *Encounter) changeDoorState(door *doorRecord, next DoorState, actor MemberID, extra map[string]interface{}) (uint64, error) {
+	return e.changeDoorStateTold(door, next, actor, extra, nil)
+}
+
+// changeDoorStateTold is [Encounter.changeDoorState] with the beat's audience
+// named, or nil to ask who sees the door now.
+func (e *Encounter) changeDoorStateTold(
+	door *doorRecord, next DoorState, actor MemberID, extra map[string]interface{}, told []MemberID,
+) (uint64, error) {
 	door.state = next
 	// A door changes every ray through it, so its cells are the next look's
 	// ([Encounter.pendingCells]) — a walk's own door included.
@@ -606,9 +652,12 @@ func (e *Encounter) changeDoorState(door *doorRecord, next DoorState, actor Memb
 	// A known doorway is not permission to learn an unseen state change.
 	// Capture witnesses now; replay retains this audience rather than asking
 	// who happens to know the door later.
-	audience, err := e.mutableWitnesses(sightDoor(door.id), actor)
-	if err != nil {
-		return 0, err
+	audience := told
+	if audience == nil {
+		var err error
+		if audience, err = e.mutableWitnesses(sightDoor(door.id), actor); err != nil {
+			return 0, err
+		}
 	}
 
 	seq, err := e.appendDoorBeat(door, audience, extra)

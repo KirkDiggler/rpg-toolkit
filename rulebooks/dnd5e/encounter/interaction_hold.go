@@ -150,6 +150,12 @@ type lineReply struct {
 	optionID string
 	revision uint64
 	reach    int
+
+	// landed is the roll window's record this reply is the verdict of
+	// (rollscene.go), nil for a reply made now. A landed reply is judged in
+	// the scene the record holds: reach and sight are not asked again, and
+	// the audience it returns is the recorded one.
+	landed *rollWindowRecord
 }
 
 // replied is what [Encounter.replyDoor] admitted: the line, and where the
@@ -173,6 +179,9 @@ type replied struct {
 //
 // THE CALLER HAS ALREADY SHOWN THE ACTOR (sneaking R7): the witnesses are
 // asked as Speak asks them, with the speaker's sneaking ended.
+//
+// A LANDED REPLY ([lineReply.landed]) skips the witness and reach doors, which
+// the roll window's record answered when it was written.
 func (e *Encounter) replyDoor(verb string, in lineReply) (replied, error) {
 	options, propCells, err := e.lineSite(verb, in.actor, in.target, in.prop)
 	if err != nil {
@@ -181,13 +190,23 @@ func (e *Encounter) replyDoor(verb string, in lineReply) (replied, error) {
 	if in.optionID == "" {
 		return replied{}, fmt.Errorf("%s: no line named: %w", verb, ErrNoOption)
 	}
-	where, witnesses, err := e.audienceOf(in.actor)
-	if err != nil {
+	var where spatial.Position
+	var witnesses []MemberID
+	if in.landed != nil {
+		scene := in.landed.scene.live(e)
+		where, witnesses = scene.where, scene.witnesses
+	} else if where, witnesses, err = e.audienceOf(in.actor); err != nil {
 		return replied{}, fmt.Errorf("%s: %w", verb, err)
 	}
 	option, err := e.lineDoor(in.actor, in.target, options, in.optionID, in.revision)
 	if err != nil {
 		return replied{}, fmt.Errorf("%s: %w", verb, err)
+	}
+	if in.landed != nil {
+		// THE SCENE WAS READ WHEN THE ROLL WAS MADE: reach and sight passed
+		// then, and are the record's to answer, never asked of where
+		// everyone stands now.
+		return replied{option: option, where: where, witnesses: witnesses}, nil
 	}
 	if in.target != "" && !slices.Contains(witnesses, in.target) {
 		return replied{}, fmt.Errorf("%s: target %q cannot see the actor: %w", verb, in.target, ErrUnwitnessed)

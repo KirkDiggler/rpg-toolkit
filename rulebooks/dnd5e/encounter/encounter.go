@@ -310,6 +310,12 @@ type Encounter struct {
 	lapses  machine.Due[string]
 	lapseAt map[string]StatusLapseData
 
+	// rollWindows is each open roll window whose roll is a check, by the
+	// opened beat's seq (rollscene.go): what the roll was for and the scene it
+	// was read in. Saved ([EncounterData.RollWindows]); it leaves when its
+	// window closes.
+	rollWindows map[uint64]*rollWindowRecord
+
 	// listeners is who listens for which beat, from every machine's current
 	// state ([machine.Program.Listens]). Derived like due and never
 	// persisted. The default recipe listens for nothing but time, which the

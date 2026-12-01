@@ -364,8 +364,7 @@ func (e *Encounter) hearersOf(cell spatial.Position, dc int, maker MemberID) ([]
 // STAMPED WITH THE CAUSE'S CLOCK READING, the [Encounter.landDeedAt] rule: a
 // verb reads the clock once and everything it produces carries that reading.
 func (e *Encounter) makeSound(cause string, maker MemberID, at uint64) error {
-	kind, dc, ok := soundOf(cause)
-	if !ok {
+	if _, _, ok := soundOf(cause); !ok {
 		return nil
 	}
 	record, known := e.members[maker]
@@ -375,6 +374,18 @@ func (e *Encounter) makeSound(cause string, maker MemberID, at uint64) error {
 	where, err := e.cellOf(record)
 	if err != nil {
 		return fmt.Errorf("sound: maker %q: %w", maker, err)
+	}
+
+	return e.makeSoundAt(cause, maker, where, at)
+}
+
+// makeSoundAt is [Encounter.makeSound] from a named cell: a verdict landed in
+// a roll window's scene makes its noise where the attempt was made
+// (rollscene.go).
+func (e *Encounter) makeSoundAt(cause string, maker MemberID, where spatial.Position, at uint64) error {
+	kind, dc, ok := soundOf(cause)
+	if !ok {
+		return nil
 	}
 	heard, err := e.hearersOf(where, dc, maker)
 	if err != nil {
