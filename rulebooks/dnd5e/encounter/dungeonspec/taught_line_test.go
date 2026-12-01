@@ -30,7 +30,6 @@ func TestTaughtLine_AGiveHeardByLoadsOnALineThatNamesNoInteraction(t *testing.T)
 		}
 	}
 	require.NotNil(t, line, "the goblin carries the line")
-	require.Nil(t, line.Advance, "it names no interaction")
 	require.Equal(t, []encounter.RowGrant{{Row: 0, Consequence: encounter.Consequence{Recognize: &encounter.Recognition{
 		Topic: "admitted", Holder: encounter.RecognitionSpokenTo, About: encounter.RecognitionSpeaker,
 		HeardBy: encounter.RecognitionCarriersWhoWitnessed,

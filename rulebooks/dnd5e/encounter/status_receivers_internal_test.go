@@ -28,13 +28,11 @@ func statusGrantTo(to string) Consequence {
 	return Consequence{ApplyStatus: &StatusGrant{ID: heldStatus, Status: json.RawMessage(`{"name":"Held"}`), To: to}}
 }
 
-// holdLine is a plain line, offered once the gate has admitted, whose
-// answer gives the hall's status to each word given, one grant each.
+// holdLine is a plain line whose answer gives the hall's status to each word given, one grant each.
 func holdLine(id string, to ...string) Option {
 	o := Option{
 		ID: id, Say: "Let us by.",
-		Requires: []Trigger{atTheAdmittedGate},
-		Success:  []Answer{{Weight: 1, Say: "Stay right there. All of you."}},
+		Success: []Answer{{Weight: 1, Say: "Stay right there. All of you."}},
 	}
 	for _, w := range to {
 		o.Grants = append(o.Grants, RowGrant{Row: 0, Consequence: statusGrantTo(w)})
@@ -47,17 +45,16 @@ func holdLine(id string, to ...string) Option {
 func pushLine() Option {
 	return Option{
 		ID: "push", Say: "Out of my way.",
-		Check:    []CheckApproach{{Ability: "intimidation", DC: 13}},
-		Requires: []Trigger{atTheAdmittedGate},
-		Success:  []Answer{{Weight: 1, Say: "Go on, then."}},
-		Failure:  []Answer{{Weight: 1, Say: "Not so fast."}},
-		Grants:   []RowGrant{{Row: 0, Failure: true, Consequence: statusGrantTo(string(RecognitionPartyInSight))}},
+		Check:   []CheckApproach{{Ability: "intimidation", DC: 13}},
+		Success: []Answer{{Weight: 1, Say: "Go on, then."}},
+		Failure: []Answer{{Weight: 1, Say: "Not so fast."}},
+		Grants:  []RowGrant{{Row: 0, Failure: true, Consequence: statusGrantTo(string(RecognitionPartyInSight))}},
 	}
 }
 
 // receiverHall is the hold hall with the guard carrying the claim and the
 // given lines, seeing two cells, bob and carol out of his sight and the
-// claim already admitted, so the lines are offered.
+// claim already said.
 func receiverHall(t *testing.T, sightCells int, lines []Option, members ...MemberInput) *Encounter {
 	t.Helper()
 	guard := recognisingGuard(t, postedGuard, holdNorthWest, true)
@@ -91,7 +88,7 @@ func sayTo(t *testing.T, enc *Encounter, option string) *SpeakOutput {
 	t.Helper()
 	out, err := enc.Speak(context.Background(), &SpeakInput{
 		Actor: "alice", Target: postedGuard, OptionID: option, Roller: wakeRollsOne{}, Range: 3,
-		Revision: enc.interactions[hailGate].revision,
+		Revision: enc.noteRevision(postedGuard, "alice"),
 	})
 	require.NoError(t, err)
 	return out
@@ -157,7 +154,7 @@ func TestAStatusOnAMissedRowLandsOnlyWhenMissed(t *testing.T) {
 	push := func(beaten bool) *SpeakOutput {
 		out, err := enc.Speak(context.Background(), &SpeakInput{
 			Actor: "alice", Target: postedGuard, OptionID: "push", Roller: wakeRollsOne{}, Range: 3,
-			Revision: enc.interactions[hailGate].revision,
+			Revision: enc.noteRevision(postedGuard, "alice"),
 			Skill:    "intimidation", Beaten: beaten, DC: 13, Total: map[bool]int{true: 18, false: 4}[beaten],
 		})
 		require.NoError(t, err)
@@ -167,15 +164,14 @@ func TestAStatusOnAMissedRowLandsOnlyWhenMissed(t *testing.T) {
 	require.ElementsMatch(t, []MemberID{"alice", "bob"}, receivers(t, push(false).Statuses))
 }
 
-// A STAGED CHECK IS JUDGED WHEN IT LANDS: reserved while bob is out of the
-// guard's sight, settled after he came into it, the row gives to whom the
-// guard sees at the settle — live sight when the verdict lands, the same
-// moment a direct line is judged at — because the verdict, not the reserve,
-// is the line landing. (An ABANDONED settle is the one exception, and the
-// resolver's: it is judged in the scene it was spoken in, as `give` is.)
+// A STAGED CHECK IS JUDGED WHEN IT LANDS: asked through the door while bob is
+// out of the guard's sight, settled after he came into it, the row gives to
+// whom the guard sees at the settle — live sight when the verdict lands, the
+// same moment a direct line is judged at — because the verdict, not the
+// door, is the line landing.
 func TestAStagedStatusGoesToWhomTheGuardSeesWhenItLands(t *testing.T) {
 	enc := receiverHall(t, 2, []Option{pushLine()})
-	at := enc.interactions[hailGate].revision
+	at := enc.noteRevision(postedGuard, "alice")
 	_, err := enc.Reserve(&ReserveInput{Actor: "alice", Target: postedGuard, OptionID: "push", Revision: at, Range: 3})
 	require.NoError(t, err)
 	placeAt(t, enc, "bob", holdSouthWest)
@@ -231,32 +227,6 @@ func TestAStatusGrantNamesAReceiverTheTableHas(t *testing.T) {
 func enc0(t *testing.T) *Encounter {
 	t.Helper()
 	return receiverHall(t, 2, nil)
-}
-
-// AN ABANDONED STAGED CHECK IS JUDGED AS SPOKEN (rpg-project#938): alice
-// reserves her push with bob in the guard's sight, both walk off down the
-// yard, carol comes up into his sight, and the missed settle gives the hold
-// to whom he saw when the words were said — alice and bob — not to whom he
-// sees now, the path `give` already takes.
-func TestAnAbandonedStagedStatusGoesToWhomTheGuardSawWhenSaid(t *testing.T) {
-	enc := receiverHall(t, 2, []Option{pushLine()})
-	placeAt(t, enc, "bob", holdSouthWest)
-	at := enc.interactions[hailGate].revision
-	_, err := enc.Reserve(&ReserveInput{Actor: "alice", Target: postedGuard, OptionID: "push", Revision: at, Range: 3})
-	require.NoError(t, err)
-	placeAt(t, enc, "alice", holdOffPost)
-	placeAt(t, enc, "bob", spatial.Position{X: 8, Y: 4})
-	placeAt(t, enc, "carol", holdSouthWest)
-	require.NoError(t, enc.sweepHolds())
-	require.True(t, enc.interactions[hailGate].reservation.Abandoned, "precondition: abandoned")
-
-	out, err := enc.Speak(context.Background(), &SpeakInput{
-		Actor: "alice", Target: postedGuard, OptionID: "push", Roller: wakeRollsOne{}, Range: 3, Revision: at,
-		Skill: "intimidation", Beaten: false, DC: 13, Total: 4,
-	})
-	require.NoError(t, err)
-	require.ElementsMatch(t, []MemberID{"alice", "bob"}, receivers(t, out.Statuses),
-		"the scene as said: carol, in his sight only now, receives nothing")
 }
 
 // A GRANT THAT DOES NOT SAY WHO RECEIVES IT IS REFUSED, never defaulted

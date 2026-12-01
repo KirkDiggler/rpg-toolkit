@@ -210,20 +210,3 @@ func TestTaughtLine_AHearersMachineStepsOnWhatItHeard(t *testing.T) {
 	require.Equal(t, "startled", stateOf(enc, tlB), "B's routine on `topic` stepped inside the Speak, on what it heard")
 	require.Equal(t, "startled", stateOf(enc, tlA), "control: the one it was said to does too")
 }
-
-// Test 8: a line that names an interaction is as before.
-func TestTaughtLine_AConversationsLineStillNeedsTheCarrier(t *testing.T) {
-	// gate-2 carries the front gate's claim; a bystander guard carries nothing
-	// of it. The vouch names the interaction, so the bystander, though it
-	// catches the words in the room, is not a carrier and holds nothing.
-	bystander := MemberID("bystander")
-	enc := strangerHall(t, gateGuard(t, "gate-2", spatial.Position{X: 2, Y: 0}),
-		MemberInput{ID: bystander, Kind: KindMonster, Faction: postedGarrison, Position: spatial.Position{X: 4, Y: 1}})
-	placeAt(t, enc, "bob", spatial.Position{X: 3, Y: 1})
-	_, err := say(t, enc, "alice", postedGuard, "vouch", true)
-	require.NoError(t, err)
-	_, err = enc.intelLog.AboutOn(sightMember("gate-2"), sightMember("bob"), perception.Topic(admittedTopic))
-	require.NoError(t, err, "control: the carrier who caught the words holds it")
-	_, err = enc.intelLog.AboutOn(sightMember(bystander), sightMember("bob"), perception.Topic(admittedTopic))
-	require.Error(t, err, "a creature that does not carry the interaction holds nothing, though it was in reach")
-}

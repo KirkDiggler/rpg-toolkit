@@ -106,22 +106,11 @@ func TestNoteRevisionAnOfferCarriesOne(t *testing.T) {
 		"a line with no conversation, said to a creature, carries a revision")
 	require.NotZero(t, nrOffer(t, enc, "bob")["hello"].Revision,
 		"the same line offered to a member he has noted nothing about carries one too")
-	require.Empty(t, nrOffer(t, enc, "alice")["hello"].Interaction, "and still touches no interaction")
 
 	prop, err := enc.PropOptionsFor("alice", nrSign)
 	require.NoError(t, err)
 	require.Len(t, prop, 1)
 	require.Zero(t, prop[0].Revision, "a line said to a prop has none")
-}
-
-// Test 1 (the conversation's, unchanged): a line that touches a conversation
-// carries the conversation's revision.
-func TestNoteRevisionAConversationsLineKeepsItsRevision(t *testing.T) {
-	enc := soHall(t, everyoneSeesTheWholeMap{}, soGuardIn(t, nil))
-	enc.interactions[hailGate] = &interactionRecord{revision: 7}
-	line := Option{ID: "x", Requires: []Trigger{TriggerInteraction{Interaction: hailGate, In: []string{"a"}}}}
-	require.Equal(t, uint64(7), enc.offerOf(line, "alice", soGuard, false, "").Revision,
-		"a line that reads a conversation is offered at the conversation's revision, not the notes'")
 }
 
 // Test 2: a reply at the offered revision is admitted.

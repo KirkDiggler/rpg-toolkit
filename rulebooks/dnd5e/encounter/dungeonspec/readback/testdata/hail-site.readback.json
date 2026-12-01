@@ -279,7 +279,7 @@
                 "kind": "routine",
                 "id": "porter-policy"
               },
-              "sentence": "In the state `ready`, when someone's step brings them within Guard (porter)'s distance (the step's own `within`) and Guard (porter) sees them; or, when Guard (porter) carries a conversation that declares an approach, under that conversation's hail rule, Guard (porter) acts from its own `approached` rows.",
+              "sentence": "In the state `ready`, when someone's step brings them within Guard (porter)'s distance (the step's own `within`) and Guard (porter) sees them, Guard (porter) acts from its own `approached` rows.",
               "path": "behaviorDefinitions.porter-policy.recipe.states.ready.transitions[0]",
               "connects": [
                 {

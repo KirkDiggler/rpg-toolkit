@@ -12,7 +12,7 @@ import (
 
 // A STATUS GRANT IS A LINE ROW'S, CARRIED UNREAD (status_grant.go): its shape
 // is refused only for having no id or no object; inside it nothing is read;
-// an interaction's outcome gives none; one grant is one kind.
+// one grant is one kind.
 func TestAStatusGrantIsRefusedWhereNobodyCouldMeanIt(t *testing.T) {
 	ok := &StatusGrant{ID: "warmed-up", Status: json.RawMessage(`{"name":"Warmed up","changes":["anything"]}`), To: "speaker"}
 	require.NoError(t, validateConsequence("row", Consequence{ApplyStatus: ok}, false), "the inside is the rules' to judge")
@@ -27,6 +27,4 @@ func TestAStatusGrantIsRefusedWhereNobodyCouldMeanIt(t *testing.T) {
 		})
 	}
 	require.ErrorContains(t, validateConsequence("row", Consequence{ApplyStatus: ok, Tells: "map"}, false), "one grant is one kind")
-	err := validateOutcomes("gate", map[string]bool{"in": true}, map[string][]Consequence{"in": {{ApplyStatus: ok}}})
-	require.ErrorContains(t, err, "an outcome gives nobody one")
 }

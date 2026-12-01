@@ -6,7 +6,7 @@ package readback_test
 // own_hail_words_test.go is THE READ-BACK SAYS A CREATURE'S OWN HAIL
 // (rpg-project#1139, slice rpg-project#1140): a step on `approached` that
 // requires a `within` is said as someone's step bringing them within the
-// creature's own distance, and the conversation's hail rule second.
+// creature's own distance.
 
 import (
 	"strings"
@@ -30,11 +30,10 @@ func TestOwnHailWords_AStepOnApproachedSaysTheCreaturesOwnDistanceFirst(t *testi
 	require.Condition(t, func() bool {
 		for _, s := range sentences {
 			if strings.Contains(s, "when someone's step brings them within the creature running it's distance (the step's own `within`) "+
-				"and the creature running it sees them; or, when the creature running it carries a conversation that declares an approach, "+
-				"under that conversation's hail rule") {
+				"and the creature running it sees them") {
 				return true
 			}
 		}
 		return false
-	}, "some statement says the creature's own hail first and the conversation's second: %v", sentences)
+	}, "some statement says the creature's own hail: %v", sentences)
 }

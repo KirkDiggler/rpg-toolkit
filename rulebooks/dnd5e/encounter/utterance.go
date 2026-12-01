@@ -66,11 +66,6 @@ type utterance struct {
 	// it, and their version names it — nobody else's does.
 	fact FactID
 
-	// scene is the scene a kept roll's line was spoken in ([ReservedScene]):
-	// a kept settle is perceived as it was said, not as the world stands.
-	// Nil for every live utterance.
-	scene *ReservedScene
-
 	// silent is a row that teaches a fact and says nothing: its reach is
 	// worked out for the fact, and its voice lands on whoever heard it, but
 	// no speech beat is written, there being no words.
@@ -217,12 +212,8 @@ func (e *Encounter) hearLine(u utterance, s spoken) error {
 	return nil
 }
 
-// utterancePlace is where an utterance was said: the speaker's cell, or the
-// cell a kept roll's line was spoken from.
+// utterancePlace is where an utterance was said: the speaker's cell.
 func (e *Encounter) utterancePlace(u utterance) (spatial.Position, error) {
-	if u.scene != nil {
-		return u.scene.Where, nil
-	}
 	m, ok := e.members[u.speaker]
 	if !ok {
 		return spatial.Position{}, fmt.Errorf("speaker %q: %w", u.speaker, ErrNotMember)
@@ -233,9 +224,6 @@ func (e *Encounter) utterancePlace(u utterance) (spatial.Position, error) {
 // perceive is every member's facets of one utterance, in member order, the
 // members who perceived nothing included as all-false.
 func (e *Encounter) perceive(u utterance) ([]facet, error) {
-	if u.scene != nil {
-		return e.perceivedAsSpoken(u), nil
-	}
 	where, seers, err := e.audienceOf(u.speaker)
 	if err != nil {
 		return nil, err
@@ -332,37 +320,6 @@ func (e *Encounter) addresseeCatches(u utterance, where spatial.Position) bool {
 		return false
 	}
 	return e.Distance(where, at) <= 1
-}
-
-// perceivedAsSpoken is a kept roll's line perceived as the scene it was
-// spoken in recorded it ([ReservedScene.Heard]): who saw the speaker, who saw
-// the person spoken to, and who caught the words or noticed the voice, from
-// how many rooms. A member the scene does not name perceived nothing.
-func (e *Encounter) perceivedAsSpoken(u utterance) []facet {
-	scene := u.scene
-	heard := map[MemberID]ReservedHearing{}
-	for _, h := range scene.Heard {
-		heard[h.Member] = h
-	}
-	ids := e.rosterIDs()
-	out := make([]facet, 0, len(ids))
-	for _, id := range ids {
-		p := facet{member: id}
-		if id == u.speaker {
-			p.sees, p.words, p.seesTo = true, true, u.to != ""
-		} else {
-			p.sees = slices.Contains(scene.Witnesses, id)
-			p.seesTo = id == u.to || slices.Contains(scene.SawTarget, id)
-			if h, ok := heard[id]; ok {
-				p.words, p.noticed, p.hops = h.Words, !h.Words, h.Hops
-			}
-			if id == u.to {
-				p.words, p.noticed = true, false
-			}
-		}
-		out = append(out, p)
-	}
-	return out
 }
 
 // voiceReach is every wall partition an utterance at this loudness made at

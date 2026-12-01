@@ -40,7 +40,7 @@ const (
 	// store can treat it as the checkpoint's existence sentinel.
 	PieceHead PieceKey = "head"
 	// PieceRoster is the roster's shared part: the doors, the sight areas,
-	// the interactions, the reserve, the outcome, the pause and every member
+	// the reserve, the outcome, the pause and every member
 	// who ever joined. The members themselves are [MemberPiece]s.
 	PieceRoster PieceKey = "roster"
 	// PieceKnowledge is knowledge's shared part: discovery and the sneak
@@ -165,14 +165,13 @@ type headPiece struct {
 
 // rosterPiece is [PieceRoster]'s shape.
 type rosterPiece struct {
-	Outcome      *OutcomeData      `json:"outcome,omitempty"`
-	Doors        []DoorData        `json:"doors,omitempty"`
-	SightAreas   []SightAreaData   `json:"sight_areas,omitempty"`
-	Interactions []InteractionData `json:"interactions,omitempty"`
-	Sharing      Sharing           `json:"sharing,omitempty"`
-	Reserve      []ReserveData     `json:"reserve,omitempty"`
-	EverMembers  []MemberID        `json:"ever_members"`
-	Pause        *PauseData        `json:"pause,omitempty"`
+	Outcome     *OutcomeData    `json:"outcome,omitempty"`
+	Doors       []DoorData      `json:"doors,omitempty"`
+	SightAreas  []SightAreaData `json:"sight_areas,omitempty"`
+	Sharing     Sharing         `json:"sharing,omitempty"`
+	Reserve     []ReserveData   `json:"reserve,omitempty"`
+	EverMembers []MemberID      `json:"ever_members"`
+	Pause       *PauseData      `json:"pause,omitempty"`
 }
 
 // knowledgePiece is [PieceKnowledge]'s shape.
@@ -229,7 +228,7 @@ func SplitPieces(in *SplitPiecesInput) (*SplitPiecesOutput, error) {
 		return nil, err
 	}
 	if err := add(PieceRoster, rosterPiece{
-		Outcome: d.Outcome, Doors: d.Doors, SightAreas: d.SightAreas, Interactions: d.Interactions,
+		Outcome: d.Outcome, Doors: d.Doors, SightAreas: d.SightAreas,
 		Sharing: d.Sharing, Reserve: d.Reserve, EverMembers: d.EverMembers, Pause: d.Pause,
 	}); err != nil {
 		return nil, err
@@ -320,7 +319,7 @@ func JoinPieces(in *JoinPiecesInput) (*EncounterData, error) {
 	out := &EncounterData{
 		Clock: head.Clock, Bubbles: head.Bubbles, Initiative: head.Initiative, Lapses: head.Lapses, Landed: head.Landed, PerceptionSubjects: head.PerceptionSubjects,
 		Log: head.Log, SiteHash: head.SiteHash, Endings: head.Endings, Retention: head.Retention,
-		Outcome: roster.Outcome, Doors: roster.Doors, SightAreas: roster.SightAreas, Interactions: roster.Interactions,
+		Outcome: roster.Outcome, Doors: roster.Doors, SightAreas: roster.SightAreas,
 		Sharing: roster.Sharing, Reserve: roster.Reserve, EverMembers: roster.EverMembers, Pause: roster.Pause,
 		Discovery: know.Discovery, SneakVerdicts: know.SneakVerdicts,
 		Journal: journal,

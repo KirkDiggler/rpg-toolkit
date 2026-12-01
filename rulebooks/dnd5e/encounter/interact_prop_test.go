@@ -66,11 +66,9 @@ func (s *InteractPropSuite) hall(members ...encounter.MemberInput) *encounter.En
 	setup.Field.Props = []encounter.PropInput{
 		prop(ipLever, 4, 2, encounter.Option{
 			ID: "pull", Do: ipPull, Seen: ipPulled,
-			Check:    []encounter.CheckApproach{{Ability: "athletics", DC: 10}},
-			Requires: []encounter.Trigger{encounter.TriggerInteraction{Interaction: theFrontGate, In: []string{"fresh"}}},
-			Advance:  &encounter.Advance{Interaction: theFrontGate, Success: "admitted", Failure: "guest-failed"},
-			Success:  []encounter.Answer{{Weight: 1, Say: "Something clanks below.", Fact: "lever-pulled"}},
-			Failure:  []encounter.Answer{{Weight: 1, Say: "It will not move."}},
+			Check:   []encounter.CheckApproach{{Ability: "athletics", DC: 10}},
+			Success: []encounter.Answer{{Weight: 1, Say: "Something clanks below.", Fact: "lever-pulled"}},
+			Failure: []encounter.Answer{{Weight: 1, Say: "It will not move."}},
 		}),
 		prop(ipSign, 2, 4, encounter.Option{ID: "read", Say: "What does this say?", Success: []encounter.Answer{{Weight: 1, Say: "Keep out."}}}),
 		prop(ipGrate, 5, 4,
@@ -88,7 +86,6 @@ func (s *InteractPropSuite) hall(members ...encounter.MemberInput) *encounter.En
 	setup.Field.Concealments = []encounter.ConcealmentInput{{
 		ID: ipPassage, Checks: []encounter.CheckApproach{{Ability: "investigation", DC: 30}}, Props: []encounter.PropID{ipGrate, ipHatch},
 	}}
-	setup.Field.Interactions = []encounter.InteractionInput{{ID: theFrontGate, Recipe: frontGateRecipe()}}
 	setup.Sight = &sightList{reach: map[encounter.MemberID]int{relDan: 0, ipEve: 3}, fallback: 40}
 	setup.CheckResolver = findsNothing{}
 	setup.Witness = nobodyPerceives{}
@@ -399,60 +396,6 @@ func (s *InteractPropSuite) learnedPassage(enc *encounter.Encounter, member enco
 		}
 	}
 	return out
-}
-
-// TestAStaleThingIsRefused: the lever steps the front gate, so it is
-// offered at the gate's revision; one sent at an older revision is refused
-// as a stale line is, with nothing written.
-func (s *InteractPropSuite) TestAStaleThingIsRefused() {
-	enc := s.party()
-	revision := s.revision(enc, relAlice, ipLever, "pull")
-	s.Require().NotZero(revision)
-	story := len(storyBeats(s.T(), enc, relAlice))
-	_, err := enc.Interact(&encounter.InteractInput{
-		Actor: relAlice, Prop: ipLever, OptionID: "pull", Range: speakReach, Roller: rollsLowest{},
-		Revision: revision - 1, Skill: "athletics", Beaten: true, DC: 10, Total: 14,
-	})
-	s.ErrorIs(err, encounter.ErrStaleOption)
-	s.Len(storyBeats(s.T(), enc, relAlice), story)
-}
-
-// TestACheckedThingReservesAndSettles: the lever's check pauses on Alice's
-// roll; the gate is held for everyone, Bob's pull pending; her Interact
-// settles it, steps the gate and frees it.
-func (s *InteractPropSuite) TestACheckedThingReservesAndSettles() {
-	enc := s.party()
-	offeredAt := s.revision(enc, relAlice, ipLever, "pull")
-	reserved, err := enc.Reserve(&encounter.ReserveInput{
-		Actor: relAlice, Prop: ipLever, OptionID: "pull", Range: speakReach, Revision: offeredAt,
-	})
-	s.Require().NoError(err)
-	s.Equal(theFrontGate, reserved.Interaction)
-	offered, err := enc.PropOptionsFor(relBob, ipLever)
-	s.Require().NoError(err)
-	s.Require().Len(offered, 1)
-	s.True(offered[0].Pending, "the held gate holds the lever for Bob")
-
-	_, err = enc.Interact(&encounter.InteractInput{
-		Actor: relAlice, Prop: ipLever, OptionID: "pull", Range: speakReach, Roller: rollsLowest{},
-		Revision: offeredAt, Skill: "athletics", Beaten: true, DC: 10, Total: 14,
-	})
-	s.Require().NoError(err, "her own roll settles it, at the revision it was reserved at")
-	offered, err = enc.PropOptionsFor(relBob, ipLever)
-	s.Require().NoError(err)
-	s.Empty(offered, "the gate stepped to admitted, where the lever is no longer offered")
-	s.Equal("admitted", s.gateState(enc))
-}
-
-// gateState is the front gate's state, read off the record.
-func (s *InteractPropSuite) gateState(enc *encounter.Encounter) string {
-	for _, r := range enc.ToData().Interactions {
-		if r.ID == theFrontGate {
-			return r.Blob.State
-		}
-	}
-	s.FailNow("no front gate")
-	return ""
 }
 
 // TestARelocatingThingIsRefusedWholeInAFight: an orc beside Alice opens a

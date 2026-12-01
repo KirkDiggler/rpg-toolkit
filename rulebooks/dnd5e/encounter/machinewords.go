@@ -454,10 +454,8 @@ var machineBeatWords = []BeatWord{
 		Long:  "when someone walks into {who} and its body stops them"},
 	{Word: "approached", Written: writtenOn, Scoped: true, Names: true, Picks: true, Label: "hails someone",
 		About: "the one {who} hailed",
-		Short: "when someone comes within its distance in its sight " +
-			"(or, for a conversation's carrier, under that conversation's hail rule)",
-		Long: "when someone's step brings them within {whose} distance (the step's own `within`) and {who} sees them; " +
-			"or, when {who} carries a conversation that declares an approach, under that conversation's hail rule"},
+		Short: "when someone comes within its distance in its sight",
+		Long:  "when someone's step brings them within {whose} distance (the step's own `within`) and {who} sees them"},
 	{Word: deedPrefix, Written: writtenOn, Open: SlotDeed, Scoped: true, Label: "{id} is done",
 		Args:  []Arg{argOpen(SlotDeed, WhenDeeds...)},
 		Short: "when the deed {id} is done",

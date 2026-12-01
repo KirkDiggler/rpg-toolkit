@@ -21,10 +21,9 @@ import (
 // THE LINE'S DOOR, THE LINE'S CONSEQUENCES, NONE OF ITS SPEECH. The option is
 // admitted through the door a line said to a prop goes through
 // ([Encounter.replyDoor]: shown to the actor — a hidden thing refused until
-// known — offered, its revision current, not pending, within reach), its
-// roll checked as a line's is, its relocation asked ahead, and
-// then it is answered, granted, steps its conversation, settles its
-// reservation and pays the world's price exactly as a line does. What a line
+// known — offered, its revision current, within reach), its roll checked as
+// a line's is, its relocation asked ahead, and then it is answered, granted
+// and pays the world's price exactly as a line does. What a line
 // has and this does not: hearers, a speech beat, a loudness, a creature
 // addressed. Nobody hears it; whoever sees the actor sees it.
 //
@@ -73,7 +72,7 @@ const (
 //
 // Errors: ErrNoMember, ErrNoOption, ErrNoRoller, ErrClosed, every error the
 // line door returns (ErrNotMember, ErrNoProp, ErrBadPlacement,
-// ErrStaleOption, ErrReserved, ErrOutOfRange), and a relocation's
+// ErrStaleOption, ErrOutOfRange), and a relocation's
 // refusal (ErrInBubble, ErrBadPlacement).
 func (e *Encounter) interactWithProp(ctx context.Context, in *InteractInput) (*InteractOutput, error) {
 	switch {
@@ -94,11 +93,11 @@ func (e *Encounter) interactWithProp(ctx context.Context, in *InteractInput) (*I
 
 	admitted, err := e.replyDoor(verbInteract, lineReply{
 		actor: in.Actor, prop: in.Prop, optionID: in.OptionID, revision: in.Revision, reach: in.Range,
-	}, true)
+	})
 	if err != nil {
 		return nil, err
 	}
-	option, settle, where, witnesses := admitted.option, admitted.settle, admitted.where, admitted.witnesses
+	option, where, witnesses := admitted.option, admitted.where, admitted.witnesses
 	if !option.Does() {
 		return nil, fmt.Errorf("interact: option %q is said, not done: %w", in.OptionID, ErrNoOption)
 	}
@@ -150,22 +149,13 @@ func (e *Encounter) interactWithProp(ctx context.Context, in *InteractInput) (*I
 	var formed *FormedBubble
 	var statuses []GrantedStatus
 	if answered.pick != nil && len(option.Grants) > 0 {
-		iid, _ := optionInteraction(option)
 		if formed, statuses, err = e.applyGrants(option, beaten, answered.pick.Entry, recognitionLine{
-			interaction: iid, option: option.ID, speaker: in.Actor, witnesses: witnesses, at: at,
+			option: option.ID, speaker: in.Actor, witnesses: witnesses, at: at,
 			learners: answered.learners, reach: in.Range,
-			seen: admitted.seen, perceived: admitted.perceived,
 		}); err != nil {
 			return nil, fmt.Errorf("interact: %w", err)
 		}
 	}
-	if err := e.advanceInteraction(option, beaten, recognitionLine{
-		speaker: in.Actor, witnesses: witnesses, at: at, reach: in.Range,
-		seen: admitted.seen, perceived: admitted.perceived,
-	}); err != nil {
-		return nil, fmt.Errorf("interact: %w", err)
-	}
-	e.settle(settle, option)
 
 	// THE PROP'S DEED, as a beaten line said to it is (option.go): the bell
 	// rung for whoever listens for it.

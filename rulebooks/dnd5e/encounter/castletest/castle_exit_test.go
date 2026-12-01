@@ -63,9 +63,6 @@ func (s *kingScene) survivorsAct(player encounter.MemberID) {
 			continue
 		}
 		for _, o := range offered {
-			if o.Pending {
-				continue
-			}
 			in := &encounter.SpeakInput{
 				Range: speakReach, Actor: player, Target: m.ID, OptionID: o.ID, Roller: rollsOne{}, Revision: o.Revision,
 			}

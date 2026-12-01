@@ -30,29 +30,24 @@ func recognizeOn(about RecognitionSubjects, heard bool) Consequence {
 	return Consequence{Recognize: r}
 }
 
-// atTheAdmittedGate reads the gate's state at admitted: a line that needs it
-// is offered only once the gate has let someone in.
-var atTheAdmittedGate = TriggerInteraction{Interaction: hailGate, In: []string{"admitted"}}
-
-// vouchLine is a plain line, offered to a speaker the guard recognises once
-// the gate has admitted, whose answer recognises the party he sees.
+// vouchLine is a plain line, offered to a speaker the guard recognises,
+// whose answer recognises the party he sees.
 func vouchLine() Option {
 	return Option{
 		ID: "vouch", Say: "They're with us.",
-		Requires: []Trigger{atTheAdmittedGate, TriggerRecognized{Topic: admittedTopic}},
+		Requires: []Trigger{TriggerRecognized{Topic: admittedTopic}},
 		Success:  []Answer{{Weight: 1, Say: "Go on through."}},
 		Grants:   []RowGrant{{Row: 0, Consequence: recognizeOn(RecognitionPartyInSight, true)}},
 	}
 }
 
 // stragglerLine is a checked line, offered to a speaker the guard does NOT
-// recognise once the gate has admitted, whose success recognises the speaker
-// alone and whose failure is a refusal.
+// recognise, whose success recognises the speaker alone and whose failure is a refusal.
 func stragglerLine() Option {
 	return Option{
 		ID: "straggler", Say: "I fell behind.",
 		Check:    []CheckApproach{{Ability: "persuasion", DC: 13}},
-		Requires: []Trigger{atTheAdmittedGate, TriggerNot{Inner: TriggerRecognized{Topic: admittedTopic}}},
+		Requires: []Trigger{TriggerNot{Inner: TriggerRecognized{Topic: admittedTopic}}},
 		Success:  []Answer{{Weight: 1, Say: "Catch them up."}},
 		Failure:  []Answer{{Weight: 1, Say: "Back the way you came."}},
 		Grants:   []RowGrant{{Row: 0, Consequence: recognizeOn(RecognitionSpeaker, true)}},
@@ -73,7 +68,7 @@ func say(t *testing.T, enc *Encounter, who, guard MemberID, option string, beate
 	t.Helper()
 	in := &SpeakInput{
 		Actor: who, Target: guard, OptionID: option, Roller: wakeRollsOne{}, Range: 3,
-		Revision: enc.interactions[hailGate].revision,
+		Revision: enc.noteRevision(guard, who),
 	}
 	if option == "straggler" {
 		in.Skill, in.Beaten, in.DC = "persuasion", beaten, 13
@@ -124,7 +119,6 @@ func TestAVouchRecognisesTheStragglerInTheGuardsSight(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, enc.recognizes(postedGuard, "bob", admittedTopic), "the straggler in his sight is recognised")
 	require.False(t, enc.recognizes(postedGuard, "carol", admittedTopic), "one out of it is not")
-	require.Equal(t, "admitted", enc.interactions[hailGate].blob.State, "the gate's conversation did not move")
 
 	// THE GRANT REPEATS: carol comes up later, and a second vouch admits her;
 	// alice's own record is confirmed, never written new.
@@ -156,23 +150,18 @@ func TestAStragglerMakesTheirOwnCase(t *testing.T) {
 		placeAt(t, enc, "carol", spatial.Position{X: 3, Y: 1})
 		require.True(t, offers(t, enc, "bob", postedGuard, "straggler"), "offered to whom he does not recognise")
 		require.False(t, offers(t, enc, "alice", postedGuard, "straggler"), "and not to whom he does")
-		revision := enc.interactions[hailGate].revision
 		_, err := say(t, enc, "bob", postedGuard, "straggler", true)
 		require.NoError(t, err)
 		require.True(t, enc.recognizes(postedGuard, "bob", admittedTopic), "the straggler is recognised")
 		require.False(t, enc.recognizes(postedGuard, "carol", admittedTopic), "the member beside them in his sight is not")
-		require.Equal(t, revision, enc.interactions[hailGate].revision, "a grant that moves no state moves no revision")
 	})
 
 	t.Run("failure changes nothing", func(t *testing.T) {
 		enc := strangerHall(t)
 		placeAt(t, enc, "bob", holdSouthEast)
-		revision := enc.interactions[hailGate].revision
 		_, err := say(t, enc, "bob", postedGuard, "straggler", false)
 		require.NoError(t, err)
 		require.False(t, enc.recognizes(postedGuard, "bob", admittedTopic), "a missed case is a refusal")
-		require.Equal(t, "admitted", enc.interactions[hailGate].blob.State)
-		require.Equal(t, revision, enc.interactions[hailGate].revision)
 		require.True(t, offers(t, enc, "bob", postedGuard, "straggler"), "and the case may be made again")
 	})
 }
@@ -232,9 +221,12 @@ func TestARoutineWakesOnATopicItComesToHold(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "posted", stateOf(enc, postedGuard), "precondition: posted")
 
-	admit(t, enc, postedGuard)
-	// The plain claim pays no round; the topic waits for the next one, as a
-	// learned fact does, and a save between keeps it.
+	// The topic lands the way a state's outcome gives one, not at once inside
+	// a Speak: it waits for the next round, as a learned fact does, and a
+	// save between keeps it.
+	reach, err := enc.placedSightReach()
+	require.NoError(t, err)
+	require.NoError(t, enc.holdTopic(reach, postedGuard, []MemberID{"alice"}, admittedTopic, ChannelJudgement, recognitionLine{}))
 	require.Equal(t, "posted", stateOf(enc, postedGuard), "nothing moves before time does")
 	enc = reload(t, enc, in.Capabilities)
 	require.NoError(t, enc.spendWorldAction("alice"))

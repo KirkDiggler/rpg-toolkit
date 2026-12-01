@@ -4,9 +4,9 @@
 package encounter
 
 // recognition_internal_test.go is ADMISSION IS RECOGNITION (rpg-project#928)
-// on the hold hall: a claim said to a posted guard moves the front gate to
-// `admitted`, its outcome makes him recognise the party he sees, and his
-// post's `{ recognized }` pass lets the recognised through. The castle's own
+// on the hold hall: a claim said to a posted guard makes him recognise the
+// party he sees, and his post's `{ recognized }` pass lets the recognised
+// through. The castle's own
 // routes are castletest's; these are the mechanism's.
 
 import (
@@ -26,21 +26,9 @@ const admittedTopic = TopicID("admitted")
 // recognizedPass is the pass every recognising post here carries.
 var recognizedPass = []Trigger{TriggerRecognized{Topic: admittedTopic}}
 
-// admitting is the front gate's outcome: entering `admitted`, the guard
-// spoken to recognises the party he sees, and, when heard, every other
-// carrier who witnessed it does too.
-func admitting(heard bool) map[string][]Consequence {
-	r := &Recognition{Topic: admittedTopic, Holder: RecognitionSpokenTo, About: RecognitionPartyInSight}
-	if heard {
-		r.HeardBy = RecognitionCarriersWhoWitnessed
-	}
-
-	return map[string][]Consequence{"admitted": {{Recognize: r}}}
-}
-
 // recognisingGuard is a gate guard posted on the leaf's crossing cell,
 // both ways, letting through whom he recognises; carrier says whether he
-// carries the front gate's claim.
+// carries the gate's claim.
 func recognisingGuard(t *testing.T, id MemberID, at spatial.Position, carrier bool) MemberInput {
 	t.Helper()
 	g := setHolder(t, id, at, holdLeaf, PostBothWays, "", at)
@@ -56,12 +44,18 @@ func recognisingGuard(t *testing.T, id MemberID, at spatial.Position, carrier bo
 }
 
 // recognisingSetup is the sided hall with the leaf open, alice beside the
-// guard on the yard side, the front gate admitting as heard says, and the
-// members given.
+// guard on the yard side, the gate's claim heard by the other carriers who
+// catch it as heard says, and the members given.
 func recognisingSetup(t *testing.T, heard bool, members ...MemberInput) *SetupInput {
 	t.Helper()
 	in := sidedSetup(holdLeafDoor(DoorIsOpen()), holdSouthEast, members...)
-	in.Field.Interactions = []InteractionInput{{ID: hailGate, Recipe: hailRecipe(), Outcomes: admitting(heard)}}
+	for _, m := range in.Members {
+		for _, o := range m.Options {
+			if o.ID == "guest" && !heard {
+				o.Grants[0].Consequence.Recognize.HeardBy = ""
+			}
+		}
+	}
 
 	return in
 }
@@ -80,10 +74,10 @@ func admit(t *testing.T, enc *Encounter, guard MemberID) {
 	t.Helper()
 	_, err := enc.Speak(context.Background(), &SpeakInput{
 		Actor: "alice", Target: guard, OptionID: "guest", Roller: wakeRollsOne{},
-		Revision: enc.interactions[hailGate].revision,
+		Revision: enc.noteRevision(guard, "alice"),
 	})
 	require.NoError(t, err)
-	require.Equal(t, "admitted", enc.interactions[hailGate].blob.State, "precondition: the claim admitted")
+	require.True(t, enc.recognizes(guard, "alice", admittedTopic), "precondition: the claim admitted")
 }
 
 // recognizedBeats is every [BeatRecognized] beat on the record.
@@ -214,15 +208,6 @@ func TestEveryHolderOfTheDoorMustRecogniseTheWalker(t *testing.T) {
 	second := MemberID("gate-2")
 	secondAt := spatial.Position{X: 2, Y: 0}
 
-	t.Run("a holder who holds nothing about her still bars her", func(t *testing.T) {
-		enc := recognisingHall(t, true,
-			recognisingGuard(t, postedGuard, holdNorthWest, true), recognisingGuard(t, second, secondAt, false))
-		admit(t, enc, postedGuard)
-		require.True(t, enc.recognizes(postedGuard, "alice", admittedTopic))
-		require.False(t, enc.recognizes(second, "alice", admittedTopic), "precondition: gate-2 carries no line of the gate, so heard nothing")
-		heldStop(t, enc, holdNorthEast)
-	})
-
 	t.Run("a carrier who witnessed the admission lets the recognised by", func(t *testing.T) {
 		enc := recognisingHall(t, true,
 			recognisingGuard(t, postedGuard, holdNorthWest, true), recognisingGuard(t, second, secondAt, true))
@@ -284,7 +269,7 @@ func TestARecognitionLeavesSightAlone(t *testing.T) {
 	reach, err := enc.placedSightReach()
 	require.NoError(t, err)
 	require.NoError(t, enc.holdTopic(reach, postedGuard, []MemberID{"alice"}, admittedTopic, ChannelJudgement, recognitionLine{
-		interaction: hailGate, state: "admitted", speaker: "alice", spokenTo: postedGuard,
+		speaker: "alice", spokenTo: postedGuard,
 	}))
 	require.True(t, enc.recognizes(postedGuard, "alice", admittedTopic), "precondition: the record is there")
 
@@ -311,35 +296,6 @@ func TestARecognitionIsRefusedWhereItCannotBeMet(t *testing.T) {
 		g.Options = append(g.Options, Option{ID: "hall", Say: "Which way?", Requires: []Trigger{TriggerRecognized{Topic: "nobody-grants-this"}}})
 		_, err := NewEncounter(recognisingSetup(t, false, g))
 		require.ErrorIs(t, err, ErrBadMember)
-	})
-
-	t.Run("a pass on an interaction's state", func(t *testing.T) {
-		g := recognisingGuard(t, postedGuard, holdNorthWest, true)
-		for state, p := range g.Posts {
-			p.Pass = []Trigger{TriggerInteraction{Interaction: hailGate, In: []string{"admitted"}}}
-			g.Posts[state] = p
-		}
-		_, err := NewEncounter(recognisingSetup(t, false, g))
-		require.ErrorIs(t, err, ErrBadMember)
-	})
-
-	t.Run("an outcome's words", func(t *testing.T) {
-		for name, r := range map[string]Recognition{
-			"no topic":       {Holder: RecognitionSpokenTo, About: RecognitionPartyInSight},
-			"another holder": {Topic: admittedTopic, Holder: "everyone", About: RecognitionPartyInSight},
-			"other subjects": {Topic: admittedTopic, Holder: RecognitionSpokenTo, About: "anyone"},
-			"other hearers":  {Topic: admittedTopic, Holder: RecognitionSpokenTo, About: RecognitionPartyInSight, HeardBy: "the town"},
-		} {
-			_, err := CheckInteraction(&InteractionInput{ID: hailGate, Recipe: hailRecipe(), Outcomes: map[string][]Consequence{"admitted": {{Recognize: &r}}}})
-			require.ErrorIs(t, err, ErrNoField, name)
-		}
-		_, err := CheckInteraction(&InteractionInput{ID: hailGate, Recipe: hailRecipe(), Outcomes: map[string][]Consequence{"nowhere": admitting(false)["admitted"]}})
-		require.ErrorIs(t, err, ErrNoField, "a state the recipe lacks")
-		_, err = CheckInteraction(&InteractionInput{ID: hailGate, Recipe: hailRecipe(), Outcomes: map[string][]Consequence{"admitted": {{}}}})
-		require.ErrorIs(t, err, ErrNoField, "a consequence of no kind")
-		checked, err := CheckInteraction(&InteractionInput{ID: hailGate, Recipe: hailRecipe(), Outcomes: admitting(true)})
-		require.NoError(t, err)
-		require.Equal(t, []TopicID{admittedTopic}, checked.Topics)
 	})
 
 	t.Run("a prop's line, said to something that holds nothing", func(t *testing.T) {

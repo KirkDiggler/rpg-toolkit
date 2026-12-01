@@ -197,7 +197,7 @@ func (e *Encounter) useStateOutcomes(m *memberRecord, outcomes map[string][]Cons
 // caller says which), once, after its state beat: the creature itself notes
 // each topic about named, the one the beat names (nobody writes nothing).
 // The note is told to the creature alone, and its testimony names the state
-// entered, with no interaction and no option.
+// entered, with no option.
 func (e *Encounter) enteredState(m *memberRecord, to string, outcomes []Consequence, named MemberID, now uint64) error {
 	var batch []DueStatus
 	for _, c := range outcomes {

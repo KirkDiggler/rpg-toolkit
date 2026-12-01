@@ -12,7 +12,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior/selection"
-	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/play/record"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -57,11 +56,9 @@ import (
 // (R9): a fact that speaker knows, a prop that speaker carries. It is asked at
 // the offer ([Encounter.OptionsFor]) and again at the door ([Encounter.Speak]),
 // and nowhere else — which is why [TriggerHolds] exists only here and is
-// refused as an ending, an arrival or an until. [TriggerInteraction] is the
-// one requirement that reads the RUN rather than the speaker (rpg-project#922,
-// #916 R2: the entrance remembers for the run), and is refused in the same
-// three places. [TriggerRecognized] reads the CREATURE SPOKEN TO — what he
-// holds about the speaker (rpg-project#928) — and is refused there too.
+// refused as an ending, an arrival or an until. [TriggerRecognized] reads the
+// CREATURE SPOKEN TO — what he holds about the speaker (rpg-project#928) — and
+// is refused there too.
 
 // Option is one line a character can say to a creature or a prop, or one
 // thing a character can do to a prop (rpg-project#959): what is said or done,
@@ -118,11 +115,9 @@ type Option struct {
 	// Requires is what must hold before the line is offered at all, EVERY
 	// ONE OF THEM (rpg-project#922): nil or empty for always, else a list of
 	// requirements, each a [TriggerFact] (the speaker knows the fact), a
-	// [TriggerHolds] (the speaker carries the prop), a [TriggerInteraction]
-	// (the run's interaction is in one of the named states — judged per run,
-	// not per speaker, #916 R2), a [TriggerRecognized] (the creature spoken
-	// to holds the topic about the speaker, rpg-project#928; refused on a
-	// prop's line; with [TriggerRecognized.Anyone] the creature spoken to
+	// [TriggerHolds] (the speaker carries the prop), a [TriggerRecognized]
+	// (the creature spoken to holds the topic about the speaker,
+	// rpg-project#928; refused on a prop's line; with [TriggerRecognized.Anyone] the creature spoken to
 	// holds it about ANYBODY, the speaker included, rpg-project#989), or a
 	// `not` of one. Each
 	// is one named requirement in the pool [Encounter.evaluateOptions]
@@ -130,10 +125,6 @@ type Option struct {
 	// other trigger is a requirement, and a nil item names nothing; the door
 	// refuses both ([ErrBadMember] on a member, [ErrNoField] on a prop).
 	Requires []Trigger `json:"Requires,omitempty"`
-
-	// Advance is the interaction this line's verdict steps, and on which
-	// beat for each verdict (rpg-project#922). Nil advances nothing.
-	Advance *Advance `json:"Advance,omitempty"`
 
 	// Success is the rows answered when the check was beaten, rolled under
 	// [AnswerSuccess]. Nil answers nothing.
@@ -144,7 +135,7 @@ type Option struct {
 	Failure []Answer `json:"Failure,omitempty"`
 
 	// Grants is what a row lands when it is the row answered (recognition.go,
-	// rpg-project#929): the consequence an interaction's outcome uses, on a
+	// rpg-project#929): the consequence a machine state's outcome uses, on a
 	// reply. A success row's grant lands when the line lands — a plain line
 	// always, a checked one when beaten; a failure row's (rpg-project#932)
 	// when a checked line is missed. Nil grants nothing.
@@ -173,56 +164,6 @@ type TriggerHolds struct {
 
 // isTrigger marks TriggerHolds as a Trigger.
 func (t TriggerHolds) isTrigger() {}
-
-// TriggerInteraction is a requirement that one of the run's interactions is
-// in one of the named states (`requires: { interaction: { id, in: [...] } }`,
-// rpg-project#922).
-//
-// JUDGED PER RUN, NOT PER SPEAKER — the one requirement that ignores who is
-// speaking, by design: #916 R2, "the entrance remembers for the run" —
-// changing speaker or guard, backing away or reloading does not create a
-// fresh attempt. Read, never edge-fired, as [TriggerHolds] is: an ending, an
-// arrival and an until refuse it. The interaction must be one the run has
-// and every state one its recipe declares, refused at the door otherwise.
-type TriggerInteraction struct {
-	// Interaction is the interaction read. REQUIRED non-empty.
-	Interaction InteractionID
-
-	// In is the states any one of which satisfies the requirement.
-	// REQUIRED non-empty.
-	In []string
-}
-
-// isTrigger marks TriggerInteraction as a Trigger.
-func (t TriggerInteraction) isTrigger() {}
-
-// Advance is what a line's SETTLED VERDICT lands on one of the run's
-// interactions (rpg-project#922, #916 R3): the beat stepped on a beaten
-// check, and the beat stepped on a missed one. Which flavour row answered
-// does not advance anything; the verdict does.
-//
-// Stepped synchronously inside [Encounter.Speak], after the answer has
-// landed, so the very next offer reads the new state. A beat the current
-// state does not listen for steps nothing and writes no beat.
-type Advance struct {
-	// Interaction is the interaction stepped. REQUIRED, one the run has.
-	Interaction InteractionID
-
-	// Success is the beat stepped when the check was beaten (and for a
-	// plain line, which always lands). Empty steps nothing.
-	Success machine.Beat
-
-	// Failure is the beat stepped when the check was missed. Empty steps
-	// nothing.
-	Failure machine.Beat
-}
-
-// BeatInteraction is the "beat" value of the story beat this composition
-// appends when a line's verdict moves one of the run's interactions: its id,
-// the state it left and entered, the transition's reason, the option and
-// the verdict. Audienced to the line's witnesses. EXPORTED BECAUSE A DECODER
-// READS IT, as [BeatSpoke] is.
-const BeatInteraction = "interaction"
 
 // BeatSpoke is the "beat" value of the story beat this composition appends
 // when somebody speaks an option — landed or not.
@@ -268,10 +209,8 @@ func (e *Encounter) Witnesses(of MemberID) ([]MemberID, error) {
 
 // OptionsFor is the options a target creature offers one speaker: every
 // option on the target whose [Option.Requires] holds for the SPEAKER (R9), in
-// authored order, deep-copied, each with the interaction it touches and that
-// interaction's revision now, and PENDING ([OfferedOption.Pending]) when
-// the interaction waits on a reserved roll (interaction_hold.go, rpg-project#924). A
-// target that is DOWN offers none (rpg-project#718): [Encounter.Speak]
+// authored order, deep-copied, each with the revision a reply to it sends
+// back (interaction_hold.go). A target that is DOWN offers none (rpg-project#718): [Encounter.Speak]
 // refuses a line said to it.
 //
 // A CREATURE WITH NO OPTIONS OFFERS NONE, and that is an empty list and a nil
@@ -348,18 +287,10 @@ func (e *Encounter) PropOptionsFor(actor MemberID, prop PropID) ([]OfferedOption
 // requirement's kind. A line with no requirement carries none and is
 // eligible; a line with several is eligible only when every one is Met.
 //
-// PENDING IS UNKNOWN (rpg-project#924): a line touching an interaction that
-// holds a reservation carries one more requirement, `held:<interaction>`,
-// Unknown — for every speaker, the holder included — so it is never
-// eligible while the roll waits. The one exception is settle, the
-// reservation a Speak settles: its own reserved line is judged as it is.
-//
 // Errors: a blank or duplicate option id is a construction defect the field
 // validator already refuses; one that reaches here is returned wrapping
 // [selection.ErrInvalidCandidate], never swallowed.
-func (e *Encounter) evaluateOptions(
-	actor, other MemberID, options []Option, settle *InteractionReservation,
-) (*selection.Evaluation, error) {
+func (e *Encounter) evaluateOptions(actor, other MemberID, options []Option) (*selection.Evaluation, error) {
 	candidates := make([]selection.Candidate, 0, len(options))
 	for _, o := range options {
 		var requirements []selection.Requirement
@@ -372,10 +303,6 @@ func (e *Encounter) evaluateOptions(
 			requirements = append(requirements, selection.Requirement{
 				ID: fmt.Sprintf("requires:%d:%s", n, kind), Verdict: verdict, Reason: kind,
 			})
-		}
-		if hold := e.holdOf(o); hold != nil && (hold != settle || o.ID != settle.Option) {
-			id, _ := optionInteraction(o)
-			requirements = append(requirements, heldRequirement(id))
 		}
 		candidates = append(candidates, selection.Candidate{ID: o.ID, Requirements: requirements})
 	}
@@ -399,8 +326,6 @@ func requirementKind(requires Trigger) string {
 		return "fact"
 	case TriggerHolds:
 		return "holds"
-	case TriggerInteraction:
-		return "interaction"
 	case TriggerRecognized:
 		return "recognized"
 	default:
@@ -408,14 +333,12 @@ func requirementKind(requires Trigger) string {
 	}
 }
 
-// offered is the eligible and the pending rows of
-// [Encounter.evaluateOptions]' pool — the options whose requirements hold
-// for the speaker, and those whose requirements hold but whose interaction
-// waits on a reserved roll — in authored order, deep-copied so a caller's
-// edit cannot reach the field. A gated line is absent, never greyed (the
-// probe law); a pending line names who it waits on.
+// offered is the eligible rows of [Encounter.evaluateOptions]' pool — the
+// options whose requirements hold for the speaker — in authored order,
+// deep-copied so a caller's edit cannot reach the field. A gated line is
+// absent, never greyed (the probe law).
 func (e *Encounter) offered(actor, other MemberID, options []Option) ([]OfferedOption, error) {
-	evaluation, err := e.evaluateOptions(actor, other, options, nil)
+	evaluation, err := e.evaluateOptions(actor, other, options)
 	if err != nil {
 		return nil, err
 	}
@@ -425,16 +348,8 @@ func (e *Encounter) offered(actor, other MemberID, options []Option) ([]OfferedO
 	}
 	out := make([]OfferedOption, 0, inspection.Eligible)
 	for i, row := range inspection.Rows {
-		switch {
-		case row.Eligible:
-			out = append(out, e.offerOf(options[i], actor, other, false, ""))
-		case !hasUnmet(row):
-			hold := e.holdOf(options[i])
-			offered := e.offerOf(options[i], actor, other, true, e.pendingOnFor(actor, hold.Holder))
-			// AN ABANDONED ROLL IS TOLD TO ITS HOLDER ALONE, on the reserved
-			// line (rpg-project#938): theirs to resume declined and settle.
-			offered.Abandoned = hold.Abandoned && hold.Holder == actor && hold.Option == options[i].ID
-			out = append(out, offered)
+		if row.Eligible {
+			out = append(out, e.offerOf(options[i], actor, other))
 		}
 	}
 
@@ -467,9 +382,6 @@ func (e *Encounter) requirementHolds(actor, other MemberID, requires Trigger) bo
 		return e.world.knowsFact(actor, t.Fact)
 	case TriggerHolds:
 		return slices.Contains(e.heldPropsOf(actor), t.Prop)
-	case TriggerInteraction:
-		// THE RUN'S, NOT THE SPEAKER'S (#916 R2): actor is not read.
-		return e.interactionIn(t.Interaction, t.In)
 	case TriggerRecognized:
 		// THE OTHER PARTY'S HOLDING ABOUT ME (rpg-project#928): a line said
 		// to a prop has no other party, and never holds. The question
@@ -571,7 +483,7 @@ type SpeakInput struct {
 
 	// Range is how many cells away the target may stand, measured by
 	// [Encounter.Distance] as every reach is; ZERO MEANS 1 (adjacent), as
-	// it does for Hold and Interact. The session passes its interaction
+	// it does for Hold and Interact. The session passes its speech
 	// reach (rpg-project#753, R4), the same one its offer was read within,
 	// so the offer and this door measure alike. Asked after the shown and
 	// witness checks ([ErrOutOfRange]); a prop the actor carries is always
@@ -583,25 +495,16 @@ type SpeakInput struct {
 	// the offer and the door agree.
 	OptionID string
 
-	// Revision is the [OfferedOption.Revision] the line was offered at
-	// (rpg-project#924). A line that reads or advances an interaction is
-	// refused [ErrStaleOption] unless it names that interaction's revision
-	// now — or, for the settle of a reserved line, the revision it was
-	// reserved at. Zero is never current, so it is always refused for such a
-	// line.
+	// Revision is the [OfferedOption.Revision] the line was offered at.
 	//
-	// A line that touches no interaction and is said to a creature is offered
-	// at the revision of what that creature has noted about the asker
-	// (rpg-project#1365): a reply that carries an older one is refused
-	// [ErrStaleOption] the same way, before anything is charged, rolled or
-	// reserved. A reply that carries NO revision (zero) is judged as things
-	// are now, for two reasons: a roll already made is never refused as stale
-	// (a checked line that pauses on its speaker's roll decision comes back to
-	// Speak with no revision when it touches no conversation, because it
-	// reserves nothing); and a host that never read the revision, and many
-	// tests, say a line with none. THE COST: a host that does not send the
-	// offer's revision back is not protected. Not read for a line said to a
-	// prop.
+	// A line said to a creature is offered at the revision of what that
+	// creature has noted about the asker (rpg-project#1365): a reply that
+	// carries an older one is refused [ErrStaleOption], before anything is
+	// charged or rolled. A reply that carries NO revision (zero) is judged as
+	// things are now, for two reasons: a roll already made is never refused
+	// as stale, and a host that never read the revision, and many tests, say
+	// a line with none. THE COST: a host that does not send the offer's
+	// revision back is not protected. Not read for a line said to a prop.
 	Revision uint64
 
 	// Skill is the approach the check was made with — one of the option's
@@ -691,22 +594,16 @@ type SpeakOutput struct {
 // member → target is a member, not the actor and not down; a prop is shown
 // to the actor → the actor is placed → the option is on the target and its
 // requirement holds for the actor → its revision is current
-// ([ErrStaleOption], rpg-project#924) → it is not pending on a reserved roll
-// ([ErrReserved]) → a creature target can see the actor → reach; then the
-// roll fits the line (a checked line's skill is one of its approaches; a
-// plain line reports no roll) → the beat → the deed → the answer → the
-// interaction the line advances (rpg-project#922) → the world's price for an
-// action, paid only for a checked line (rpg-project#785 R5).
+// ([ErrStaleOption], rpg-project#1365) → a creature target can see the actor
+// → reach; then the roll fits the line (a checked line's skill is one of its
+// approaches; a plain line reports no roll) → the beat → the deed → the
+// answer → the world's price for an action, paid only for a checked line
+// (rpg-project#785 R5).
 //
 // THE ORDER INSIDE ONE SPEAK (rpg-project#1000, #1345): the line is said; the
 // creature answers; each hearer's machine steps on the voice; then each row's
 // note is given and its holder's machine steps on it ([Encounter.holdTopic]),
 // no round raised; then a check's round is paid.
-//
-// THE SETTLE OF AN ABANDONED RESERVATION (rpg-project#938) asks neither the
-// witness door nor reach: the words were spoken when the roll was made. Its
-// beat, deed, answer, grants and advance are told and judged in the scene
-// kept with the reservation ([ReservedScene]).
 //
 // THE BEAT IS APPENDED BEFORE ITS CONSEQUENCES, the law
 // [Encounter.refreshSight] states: the line is the cause, and a stance beat
@@ -715,12 +612,7 @@ type SpeakOutput struct {
 //
 // Errors: ErrNilInput, ErrNoMember, ErrNoOption, ErrNoRoller, ErrClosed,
 // ErrNotMember, ErrMemberDown, ErrBadPlacement, ErrNoProp, ErrStaleOption,
-// ErrReserved, ErrUnwitnessed, ErrOutOfRange, and a refused Calculation.
-//
-// THE SETTLE (interaction_hold.go): a Speak of a reserved line, by its holder, to the
-// same creature or prop, at the reserved revision, is the verdict that line
-// waited for. It advances the interaction exactly once, then the reservation
-// clears and the revision moves.
+// ErrUnwitnessed, ErrOutOfRange, and a refused Calculation.
 func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("speak: %w", ErrNilInput)
@@ -760,14 +652,11 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 	admitted, err := e.replyDoor(verbSpeak, lineReply{
 		actor: in.Actor, target: in.Target, prop: in.Prop,
 		optionID: in.OptionID, revision: in.Revision, reach: in.Range,
-	}, true)
+	})
 	if err != nil {
 		return refuse(err)
 	}
-	option, settle, where, witnesses := admitted.option, admitted.settle, admitted.where, admitted.witnesses
-	// AN ABANDONED SETTLE IS JUDGED AS SPOKEN (rpg-project#938): its grants
-	// read whom the creature spoken to saw then.
-	spoken := settle != nil && settle.Abandoned && settle.Scene != nil
+	option, where, witnesses := admitted.option, admitted.where, admitted.witnesses
 	// SOMETHING DONE IS NOT SAID (rpg-project#959): [Encounter.Interact] does it.
 	if option.Does() {
 		return refuse(fmt.Errorf("speak: option %q is done, not said: %w", in.OptionID, ErrNoOption))
@@ -781,7 +670,7 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 
 	// A ROW THAT WOULD SET THE SPEAKER DOWN ELSEWHERE IS ASKED NOW, before
 	// anything is written (passage.go): one that would refuse refuses the line
-	// whole, so the conversation never steps and nothing is told.
+	// whole, so nothing is told.
 	if err := e.refuseRelocateAhead(option, beaten, in.Actor); err != nil {
 		return refuse(fmt.Errorf("speak: %w", err))
 	}
@@ -802,17 +691,13 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 	// THE LINE IS PERCEIVED (rpg-project#933, R1–R4, R8): each member is
 	// written the parts their senses delivered — who said it to those who
 	// see the speaker, the words and the roll to those they reach — and the
-	// voice lands on whoever heard it. A kept roll's line is perceived as it
-	// was said ([ReservedScene]).
+	// voice lands on whoever heard it.
 	line := utterance{
 		speaker: in.Actor, to: in.Target, prop: in.Prop, words: option.Say, option: option.ID,
 		loudness: loudnessWord(option.Loudness), at: at, atOnce: true,
 	}
 	if option.Checked() {
 		line.roll = &spokenRoll{skill: in.Skill, dc: in.DC, total: in.Total, beaten: beaten, calculation: in.Calculation}
-	}
-	if spoken {
-		line.scene = settle.Scene
 	}
 	heardLine, err := e.utter(line)
 	if err != nil {
@@ -859,38 +744,21 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 
 	// THE ROW'S GRANTS (rpg-project#929, #932): the row answered may grant a
 	// record, as an outcome does — a success row when the line lands, a
-	// failure row when it is missed — after the answer that says it, before
-	// the interaction moves, every time the row lands.
+	// failure row when it is missed — after the answer that says it, every
+	// time the row lands.
 	var formed *FormedBubble
 	var statuses []GrantedStatus
 	if answered.pick != nil && len(option.Grants) > 0 {
-		iid, _ := optionInteraction(option)
 		if formed, statuses, err = e.applyGrants(option, beaten, answered.pick.Entry, recognitionLine{
-			interaction: iid, option: option.ID, speaker: in.Actor, spokenTo: in.Target, witnesses: witnesses, at: at,
+			option: option.ID, speaker: in.Actor, spokenTo: in.Target, witnesses: witnesses, at: at,
 			learners: answered.learners, reach: in.Range,
-			spoken: spoken, seen: admitted.seen, perceived: admitted.perceived, hearers: heardLine.catchers,
-			sawTarget: sawTargetOf(line),
+			hearers: heardLine.catchers,
 			// THE ROW'S NOTE IS NOTED AT ONCE (rpg-project#1345): see [Encounter.holdTopic].
 			atOnce: true,
 		}); err != nil {
 			return nil, fmt.Errorf("speak: %w", err)
 		}
 	}
-
-	// THE VERDICT ADVANCES THE ENTRANCE (rpg-project#922, #916 R3): after the
-	// answer has landed and before anything else, stepped synchronously so
-	// the very next offer reads the new state — a landed beat would wait for
-	// the next raise and leave that offer stale.
-	if err := e.advanceInteraction(option, beaten, recognitionLine{
-		speaker: in.Actor, spokenTo: in.Target, witnesses: witnesses, at: at, reach: in.Range,
-		spoken: spoken, seen: admitted.seen, perceived: admitted.perceived, hearers: heardLine.catchers,
-		sawTarget: sawTargetOf(line),
-	}); err != nil {
-		return nil, fmt.Errorf("speak: %w", err)
-	}
-	// THE SETTLE CLEARS AFTER THE ADVANCE, so the verdict it waited for
-	// moved the progress exactly once (interaction_hold.go).
-	e.settle(settle, option)
 
 	// A BEATEN LINE SPOKEN TO A PROP IS THAT PROP'S DEED (rpg-project#766 S4):
 	// `clock: bell:<prop>` for whoever listens for it — the bell rung.
@@ -919,90 +787,6 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 		Beaten: beaten, Witnesses: witnesses, Hearers: heardLine.catchers, Deed: landed, Seq: seq, Answered: answered.pick,
 		Formed: formed, Statuses: statuses,
 	}, nil
-}
-
-// advanceInteraction steps the interaction a line's [Option.Advance] names
-// on the beat its verdict lands: Success for a beaten line, Failure for a
-// missed one. A fired transition that names a state appends a
-// [BeatInteraction] beat — the interaction, the state it left and entered,
-// the transition's reason, the option and the verdict — to the line's
-// witnesses. A beat the current state does not listen for, or a guard that
-// does not apply, steps nothing and writes nothing: the interaction stays
-// where it was.
-//
-// After every refusal of [Encounter.Speak]'s door, so a refused line never
-// steps it. Its own errors are construction defects the door already
-// refuses (an interaction the run lacks, a state its recipe lacks), surfaced
-// rather than swallowed.
-func (e *Encounter) advanceInteraction(option Option, beaten bool, line recognitionLine) error {
-	witnesses, at := line.witnesses, line.at
-	a := option.Advance
-	if a == nil {
-		return nil
-	}
-	beat := a.Failure
-	if beaten {
-		beat = a.Success
-	}
-	if beat == "" {
-		return nil
-	}
-	inst, ok := e.interactions[a.Interaction]
-	if !ok {
-		return fmt.Errorf("option %q advances interaction %q, and the run has no such interaction", option.ID, a.Interaction)
-	}
-	blob := inst.blob
-	blob.Bag = inst.blob.Bag.Clone()
-	stepped, err := inst.program.Step(&blob, beat, at, nil, at)
-	if err != nil {
-		return fmt.Errorf("interaction %q: %w", a.Interaction, err)
-	}
-	inst.blob = blob
-	if stepped.Fired {
-		inst.revision++ // THE PROGRESS MOVED, so the conversation did (interaction_hold.go)
-	}
-	if !stepped.Fired || stepped.To == "" {
-		return nil
-	}
-	payload, err := json.Marshal(map[string]interface{}{
-		"beat":        BeatInteraction,
-		"interaction": string(a.Interaction),
-		"from":        stepped.From,
-		"to":          stepped.To,
-		"reason":      stepped.Reason,
-		"option":      option.ID,
-		"beaten":      beaten,
-	})
-	if err != nil {
-		return fmt.Errorf("interaction %q: marshal beat: %w", a.Interaction, err)
-	}
-	// THE CONVERSATION MOVED BY A LINE IS TOLD TO WHOEVER CAUGHT IT
-	// (rpg-project#933, R9): the beat names the line and its verdict, so a
-	// member who only saw it said learns neither here; they see where the
-	// conversation stands in the next menu they are offered.
-	audience := witnesses
-	if line.hearers != nil {
-		audience = line.hearers
-	}
-	if _, err := e.appendBeat(&record.AppendInput{
-		At: at, Audience: audience, Tags: map[string]string{"tag": BeatInteraction}, Payload: payload,
-	}); err != nil {
-		return fmt.Errorf("interaction %q: %w", a.Interaction, err)
-	}
-
-	// WHAT FOLLOWS ENTERING THE STATE (recognition.go, rpg-project#928):
-	// after the interaction beat, so the story tells the move before its
-	// consequence. A FIRED SELF-TRANSITION RE-ENTERS the state
-	// (rpg-project#925): a gate that takes another member into its warning
-	// steps `warned` to `warned`, and its outcome follows again.
-	// A terminal state fires no transition, so its consequence still happens
-	// once.
-	line.interaction, line.state = a.Interaction, stepped.To
-	if err := e.applyOutcome(inst, line); err != nil {
-		return err
-	}
-
-	return nil
 }
 
 // refuseRollMismatch is the roll door of Speak and of Interact on a thing
@@ -1175,22 +959,6 @@ func validateOptions(options []Option) error {
 		if err := validateGrants(o); err != nil {
 			return err
 		}
-		// ONE CONVERSATION PER LINE (rpg-project#924, interaction_hold.go): a line is
-		// offered with one interaction's revision, so it may touch one.
-		if touched := optionInteractions(o); len(touched) > 1 {
-			return fmt.Errorf("option %q reads or advances %d interactions %q; a line touches at most one", o.ID, len(touched), touched)
-		}
-		if a := o.Advance; a != nil {
-			if a.Interaction == "" {
-				return fmt.Errorf("option %q advances no interaction", o.ID)
-			}
-			if a.Success == "" && a.Failure == "" {
-				return fmt.Errorf("option %q advances interaction %q on neither verdict", o.ID, a.Interaction)
-			}
-			if !o.Checked() && a.Failure != "" {
-				return fmt.Errorf("option %q rolls no check and cannot be missed: it advances nothing on a failure", o.ID)
-			}
-		}
 		for _, verdict := range []struct {
 			key  AnswerKey
 			rows []Answer
@@ -1248,13 +1016,6 @@ func validateOptionRequirement(what string, requires Trigger) error {
 		if t.Prop == "" {
 			return fmt.Errorf("%s is holding a prop and names none", what)
 		}
-	case TriggerInteraction:
-		if t.Interaction == "" {
-			return fmt.Errorf("%s is an interaction's state and names no interaction", what)
-		}
-		if len(t.In) == 0 {
-			return fmt.Errorf("%s is interaction %q in no state, which nothing can meet", what, t.Interaction)
-		}
 	case TriggerRecognized:
 		if t.Topic == "" {
 			return fmt.Errorf("%s is recognition and names no topic", what)
@@ -1263,7 +1024,7 @@ func validateOptionRequirement(what string, requires Trigger) error {
 			return fmt.Errorf("%s: %w", what, errAnyoneWithValue)
 		}
 	default:
-		return fmt.Errorf("%s is a %T: an option requires a fact, a holding, an interaction's state or recognition, "+
+		return fmt.Errorf("%s is a %T: an option requires a fact, a holding or recognition, "+
 			"or not one", what, requires)
 	}
 
@@ -1357,10 +1118,6 @@ func cloneOption(o Option) Option {
 	out := o
 	out.Check = copyApproaches(o.Check)
 	out.Requires = cloneRequirements(o.Requires)
-	if o.Advance != nil {
-		advance := *o.Advance
-		out.Advance = &advance
-	}
 	out.Success = cloneRows(o.Success)
 	out.Failure = cloneRows(o.Failure)
 	out.Grants = cloneGrants(o.Grants)
@@ -1381,14 +1138,12 @@ func cloneRequirements(requires []Trigger) []Trigger {
 	return out
 }
 
-// cloneRequirement deep-copies one requirement; every kind but a `not` and
-// an interaction's states is a value already.
+// cloneRequirement deep-copies one requirement; every kind but a `not` is a
+// value already.
 func cloneRequirement(t Trigger) Trigger {
 	switch r := t.(type) {
 	case TriggerNot:
 		return TriggerNot{Inner: cloneRequirement(r.Inner)}
-	case TriggerInteraction:
-		return TriggerInteraction{Interaction: r.Interaction, In: slices.Clone(r.In)}
 	}
 
 	return t

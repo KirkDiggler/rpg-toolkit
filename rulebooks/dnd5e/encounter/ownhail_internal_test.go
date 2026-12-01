@@ -286,10 +286,8 @@ func TestOwnHailTheWordsSayBothWays(t *testing.T) {
 	approached, ok := BeatWordOf("approached")
 	require.True(t, ok)
 	require.Equal(t, "hails someone", approached.Label)
-	require.Equal(t, "when someone comes within its distance in its sight "+
-		"(or, for a conversation's carrier, under that conversation's hail rule)", approached.Short)
-	require.Equal(t, "when someone's step brings them within {whose} distance (the step's own `within`) and {who} sees them; "+
-		"or, when {who} carries a conversation that declares an approach, under that conversation's hail rule", approached.Long)
+	require.Equal(t, "when someone comes within its distance in its sight", approached.Short)
+	require.Equal(t, "when someone's step brings them within {whose} distance (the step's own `within`) and {who} sees them", approached.Long)
 	require.Equal(t, "the one {who} hailed", approached.About)
 }
 

@@ -26,16 +26,13 @@ import (
 //
 // # Who hails
 //
-// At the end of a step, after the conversation's own pass ([addressAfterStep]),
-// each other member is a hailer of the mover when ALL of these hold: his
-// current state has at least one `approached` step and EVERY one requires a
-// `within` ([Encounter.ownHailWithin]: the machine's own reading, the larger
-// when two steps name different ones); he does not carry an interaction that
-// declares an approach (such a creature hails by the conversation's rule
-// only); he and the mover are on the map and in no fight, and he is up; he
-// sees the mover now; and the mover's step ENDED within his distance and
-// STARTED beyond it — crossing in, not standing near. Nearest first, then by
-// id, each is woken with `approached` at once, in the step, exactly as a
+// At the end of a step, each other member is a hailer of the mover when ALL
+// of these hold: his current state has at least one `approached` step and
+// EVERY one requires a `within` ([Encounter.ownHailWithin]: the machine's own
+// reading, the larger when two steps name different ones); he and the mover
+// are on the map and in no fight, and he is up; he sees the mover now; and the
+// mover's step ENDED within his distance and STARTED beyond it — crossing in,
+// not standing near. Nearest first, then by id, each is woken with `approached` at once, in the step, exactly as a
 // carrier is ([Encounter.hail]).
 //
 // # What it writes

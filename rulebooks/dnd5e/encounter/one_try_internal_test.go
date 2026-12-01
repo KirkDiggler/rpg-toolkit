@@ -73,7 +73,6 @@ func oneTryHall(t *testing.T) *Encounter {
 func TestAMissedLineGrantsItsFailureRow(t *testing.T) {
 	enc := oneTryHall(t)
 	require.True(t, offers(t, enc, "bob", postedGuard, "straggler"), "precondition: offered once")
-	revision := enc.interactions[hailGate].revision
 
 	_, err := say(t, enc, "bob", postedGuard, "straggler", false)
 	require.NoError(t, err)
@@ -83,7 +82,6 @@ func TestAMissedLineGrantsItsFailureRow(t *testing.T) {
 	require.Equal(t, perception.Channel(ChannelHeard), held.Channel)
 	require.False(t, enc.recognizes(postedGuard, "carol", turnedAwayTopic), "about the speaker alone, not the one beside him")
 	require.False(t, enc.recognizes(postedGuard, "bob", admittedTopic), "and the success row's grant did not land")
-	require.Equal(t, revision, enc.interactions[hailGate].revision, "a grant that moves no state moves no revision")
 
 	require.False(t, offers(t, enc, "bob", postedGuard, "straggler"), "one try: the case is gone for bob")
 	require.False(t, offers(t, enc, "bob", "gate-2", "straggler"), "on both guards")
