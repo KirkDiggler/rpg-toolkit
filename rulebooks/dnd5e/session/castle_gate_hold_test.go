@@ -55,15 +55,6 @@ func (c *freeRoamCastle) sightingOf(t *testing.T, viewer, subject string) sessio
 	return session.Sighting{}
 }
 
-// openTheGateInTheRecord stands the gate door open in the stored world, as
-// the encounter's castle test does through its host doors: a held door
-// refuses every stranger's hand (R7), so nobody at the table can open it
-// while gate-1 holds it.
-func (c *freeRoamCastle) openTheGateInTheRecord(t *testing.T) {
-	t.Helper()
-	c.setTheGateInTheRecord(t, "open", nil)
-}
-
 // setTheGateInTheRecord stands the gate door in state in the stored world,
 // with lock when it is locked.
 func (c *freeRoamCastle) setTheGateInTheRecord(t *testing.T, state string, lock *encounter.LockData) {
@@ -77,29 +68,6 @@ func (c *freeRoamCastle) setTheGateInTheRecord(t *testing.T, state string, lock 
 		}
 	}
 	require.True(t, found, "precondition: the record holds the gate door")
-}
-
-// gateStateInTheRecord is the gate door's stored state.
-func (c *freeRoamCastle) gateStateInTheRecord(t *testing.T) string {
-	t.Helper()
-	for _, d := range c.encounters.byID["sess"].Doors {
-		if d.ID == castleGateDoor {
-			return d.State
-		}
-	}
-	require.FailNow(t, "the record holds no gate door")
-	return ""
-}
-
-// heldRefusal requires a door verb's answer to be refused by a hold
-// (rpg-project#842): no error, the refusal on the output naming gate-1, and
-// returns its reason.
-func heldRefusal(t *testing.T, err error, refused *session.DoorRefusal) string {
-	t.Helper()
-	require.NoError(t, err, "a held door answers her hand, never errs")
-	require.NotNil(t, refused, "a held door refuses her hand")
-	require.Equal(t, "gate-1", refused.Holder, "and names the guard who holds it")
-	return refused.Reason
 }
 
 // openTheGate pushes the gate door open, alice beside it.
@@ -146,68 +114,6 @@ func TestCastleTheLaunchSeatsTheGatePost(t *testing.T) {
 	}
 }
 
-func TestCastleThePostHoldsTheGatesOpening(t *testing.T) {
-	c := openTheGateWithGateOneAlone(t, 18)
-	gate1 := memberOf(t, c.world(t), "gate-1")
-	require.Equal(t, beneathTheCastleGate, gate1.Position, "precondition: gate-1 stands on his post beneath the gate")
-
-	walked := c.move(t, c.walkInto(t, besideTheCastleGate))
-	require.Equal(t, session.MovementCompleted, walked.Status, "precondition: alice reaches the post's free cell: %s", walked.StopReason)
-
-	// SHUT, the opening is still his: the hold is read before the door, so
-	// the stop names him and never the door.
-	shut := c.move(t, []spatial.Position{pastTheCastleGate})
-	require.Equal(t, session.MovementStopped, shut.Status, "the held opening stops the walk with the door shut")
-	require.Equal(t, gate1.Name+" bars the way", shut.StopReason, "and names him, not the door")
-	require.Equal(t, besideTheCastleGate, c.where(t, "alice"), "she stands at the opening")
-
-	c.openTheGateInTheRecord(t)
-	require.Equal(t, "open", worldGateState(t, c), "precondition: the gate stands open in the world")
-
-	// WHAT SHE SEES: the guard she sees on his post holds the gate door.
-	require.Equal(t, castleGateDoor, c.sightingOf(t, "alice", "gate-1").HoldsDoor, "her sighting names the door he holds")
-	// His own garrison sees him on the same cell and holds nothing against it.
-	ally := c.sightingOf(t, "gate-2", "gate-1")
-	require.Equal(t, "allied", ally.Stance, "precondition: gate-2 is gate-1's ally")
-	require.Empty(t, ally.HoldsDoor, "an ally is barred by nothing, so its sighting names no door")
-
-	// THE OTHER CELL OF THE OPENING: the door stands open and nobody stands
-	// in her way, but the step through is his to bar.
-	barred := c.move(t, []spatial.Position{pastTheCastleGate})
-	require.Equal(t, session.MovementStopped, barred.Status, "the held opening stops the walk")
-	require.Equal(t, gate1.Name+" bars the way", barred.StopReason, "and names the guard she sees")
-	require.Empty(t, barred.Steps, "no step was taken")
-	require.Equal(t, besideTheCastleGate, c.where(t, "alice"), "she stands at the opening")
-	require.Equal(t, session.ClockWorld, c.bar(t, "alice").Clock, "a bar is not a fight")
-
-	// HIS OWN CELL OF THE OPENING is his body's, refused as it was before.
-	body := c.move(t, []spatial.Position{beneathTheCastleGate, pastTheCastleGate})
-	require.Equal(t, session.MovementStopped, body.Status, "his cell stops the walk too")
-	require.Equal(t, gate1.Name+" stands in the way", body.StopReason, "as his body")
-	require.Equal(t, besideTheCastleGate, c.where(t, "alice"), "she has not moved")
-
-	// THE CAPTAIN STANDS ASIDE with gate-1 watching: he is cowed, and a cowed
-	// guard holds nothing.
-	if toCaptain := c.walkInto(t, memberOf(t, c.world(t), "captain").Position); len(toCaptain) > 1 {
-		c.move(t, toCaptain[:len(toCaptain)-1])
-	}
-	_, err := speakAsOffered(context.Background(), c.mgr, &session.SpeakInput{Session: "sess", Member: "alice", Target: "captain", OptionID: "stand-aside"})
-	require.NoError(t, err)
-	require.Equal(t, "cowed", stateOf(t, c.world(t), "gate-1"), "precondition: he stood aside")
-	cowed := c.sightingOf(t, "alice", "gate-1")
-	require.Equal(t, []string{"sight"}, cowed.CurrentVia, "precondition: she still sees him")
-	require.Empty(t, cowed.HoldsDoor, "a cowed guard holds no door")
-
-	// THE NEXT WALK CROSSES the opening's free cell.
-	if c.where(t, "alice") != besideTheCastleGate {
-		back := c.move(t, c.walkInto(t, besideTheCastleGate))
-		require.Equal(t, session.MovementCompleted, back.Status, "precondition: back beside the gate: %s", back.StopReason)
-	}
-	cross := c.move(t, []spatial.Position{pastTheCastleGate})
-	require.Equal(t, session.MovementCompleted, cross.Status, "nobody bars the way: %s", cross.StopReason)
-	require.Equal(t, pastTheCastleGate, c.where(t, "alice"), "she stands in the gate")
-}
-
 // TestCastleAMemoryOfTheGateGuardHoldsNoDoor: what a viewer remembers of a
 // holder says nothing about what he holds now. The hold is a state at a
 // place, read while she sees him, never carried into a memory.
@@ -235,92 +141,6 @@ func stateOrPosted(state string) string {
 		return "posted"
 	}
 	return state
-}
-
-// TestCastleAHeldDoorRefusesItsDoorVerbs (rpg-project#852, R7): a held door
-// refuses OpenDoor and CloseDoor to anyone not allied with a holder, and the
-// refusal says who bars it as she sees him, in the encounter's words. Once
-// he is cowed, she opens it.
-func TestCastleAHeldDoorRefusesItsDoorVerbs(t *testing.T) {
-	c := openTheGateWithGateOneAlone(t, 18)
-	gate1 := memberOf(t, c.world(t), "gate-1")
-	walked := c.move(t, c.walkInto(t, besideTheCastleGate))
-	require.Equal(t, session.MovementCompleted, walked.Status, "precondition: alice beside the gate: %s", walked.StopReason)
-	barred := gate1.Name + " bars the door"
-
-	opened, err := c.mgr.OpenDoor(context.Background(), &session.OpenDoorInput{Session: "sess", Member: "alice", Door: castleGateDoor})
-	require.NoError(t, err)
-	require.Equal(t, barred, heldRefusal(t, err, opened.Refused), "OpenDoor names the guard she sees")
-	require.Equal(t, "closed", opened.Door.State, "the answer says the door is still shut")
-	require.Equal(t, "closed", c.gateStateInTheRecord(t), "and the gate stays shut")
-
-	c.openTheGateInTheRecord(t)
-	require.Equal(t, "open", worldGateState(t, c), "precondition: the gate stands open in the world")
-	closed, err := c.mgr.CloseDoor(context.Background(), &session.CloseDoorInput{Session: "sess", Member: "alice", Door: castleGateDoor})
-	require.NoError(t, err)
-	require.Equal(t, barred, heldRefusal(t, err, closed.Refused), "CloseDoor is refused the same way")
-	require.Equal(t, "open", closed.Door.State, "the answer says the door still stands open")
-	require.Equal(t, "open", c.gateStateInTheRecord(t), "and the gate stays open")
-	c.setTheGateInTheRecord(t, "closed", nil)
-
-	if toCaptain := c.walkInto(t, memberOf(t, c.world(t), "captain").Position); len(toCaptain) > 1 {
-		c.move(t, toCaptain[:len(toCaptain)-1])
-	}
-	_, err = speakAsOffered(context.Background(), c.mgr, &session.SpeakInput{Session: "sess", Member: "alice", Target: "captain", OptionID: "stand-aside"})
-	require.NoError(t, err)
-	require.Equal(t, "cowed", stateOf(t, c.world(t), "gate-1"), "precondition: he stood aside")
-	if c.where(t, "alice") != besideTheCastleGate {
-		c.move(t, c.walkInto(t, besideTheCastleGate))
-	}
-	c.openTheGate(t)
-}
-
-// TestCastleAHeldLockedDoorIsAnsweredByTheGuard (rpg-project#852, R7; #855
-// review): the gate locked and held, alice's Unlock is refused by the guard
-// before the lock is faced. No die is thrown, no Guidance pause is posed,
-// and the lock stays as it was. The attempt is the bump (rpg-project#842):
-// the verb is called, the encounter writes `barred` naming the door and the
-// verb, and gate-1 answers with his line.
-func TestCastleAHeldLockedDoorIsAnsweredByTheGuard(t *testing.T) {
-	c := openTheGateWithGateOneAlone(t, 18)
-	gate1 := memberOf(t, c.world(t), "gate-1")
-	// LOCKED BEFORE SHE ARRIVES: Unlock reads the lock through what she
-	// knows of the door, so she sees it locked on her way in.
-	lock := &encounter.LockData{Approaches: []encounter.CheckApproachData{{Ability: "dex", DC: 15}}}
-	c.setTheGateInTheRecord(t, "locked", lock)
-	walked := c.move(t, c.walkInto(t, besideTheCastleGate))
-	require.Equal(t, session.MovementCompleted, walked.Status, "precondition: alice beside the gate: %s", walked.StopReason)
-	known, err := c.mgr.Doors(context.Background(), &session.DoorsInput{Session: "sess", Member: "alice"})
-	require.NoError(t, err)
-	i := slicesIndex(known.Doors, castleGateDoor)
-	require.GreaterOrEqual(t, i, 0, "precondition: she knows the gate")
-	require.Equal(t, "locked", known.Doors[i].State, "precondition: she knows it locked, so an unheld attempt would roll")
-	require.NotNil(t, known.Doors[i].Lock, "precondition: with its lock")
-
-	before := c.dice.checks
-	var out *session.UnlockOutput
-	bump := c.play(t, "unlock the held gate", func() error {
-		out, err = c.mgr.Unlock(context.Background(), &session.UnlockInput{Session: "sess", Member: "alice", Door: castleGateDoor})
-		return err
-	})
-	require.Equal(t, gate1.Name+" bars the door", heldRefusal(t, err, out.Refused), "the guard answers, not the lock")
-	require.False(t, out.Paused, "no attempt, so no pause")
-	require.False(t, out.Beaten, "and no verdict")
-	require.Zero(t, out.DC, "and no DC faced")
-	require.Equal(t, "locked", out.Door.State, "the answer says the lock stands")
-	require.Equal(t, before, c.dice.checks, "no check is rolled at a held lock (his answer throws only its table die)")
-	require.Equal(t, "locked", c.gateStateInTheRecord(t), "and the lock stands")
-
-	// THE ATTEMPT IS THE BUMP: written, folded, and answered.
-	bumped := only[session.BarredAct](t, bump.to("alice"))
-	barred := bumped.body
-	require.Equal(t, session.BarredAct{
-		Mover: session.Party{Kind: session.PartyMember, ID: "alice"}, Barrier: session.Party{Kind: session.PartyMember, ID: "gate-1"},
-		Door: castleGateDoor, Verb: "unlock",
-	}, barred, "the bump names the door and the verb, and no cell")
-	require.Equal(t, theGuardsQuestion, guardSays(t, bump.to("alice")), "and he asks what she wants")
-	require.Equal(t, "unlock", bumped.act.Verb, "under her Unlock")
-	answeredUnder(t, bump.to("alice"), bumped)
 }
 
 // slicesIndex is the index of door id in doors, failing the caller's

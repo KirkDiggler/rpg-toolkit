@@ -404,7 +404,7 @@ func (s *HoldStatusSuite) sheetConditions() string {
 func TestCheckContentRefusesNothingForAGoodUntil(t *testing.T) {
 	raw := castleSource(t)
 	line := []byte("apply_status: { status: held, to: party_in_sight }")
-	require.Equal(t, 1, bytes.Count(raw, line), "precondition: the castle's Held line, once")
+	require.Equal(t, 2, bytes.Count(raw, line), "precondition: the castle's Held line, twice")
 	timed := bytes.Replace(raw, line, []byte("apply_status: { status: held, to: party_in_sight, until: { rounds: 3 } }"), 1)
 	compiled, err := dungeonspec.Load(timed)
 	require.NoError(t, err)
