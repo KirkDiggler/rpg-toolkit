@@ -291,10 +291,11 @@ func validateOutcomes(id InteractionID, states map[string]bool, outcomes map[str
 
 // validateConsequence refuses one consequence nobody could author on
 // purpose: no kind, no topic, and any word that is not one of its constants.
-// carriers says whether the place it hangs names an interaction whose other
-// carriers could hear it; where none is named, `heard_by` is refused, since
-// there would be nobody to hear.
-func validateConsequence(what string, c Consequence, carriers bool) error {
+// The bool is whether the place names an interaction. It no longer changes
+// the answer: `heard_by` is heard by whoever caught a line's words, with or
+// without a conversation to carry (rpg-project#1381), so it is written either
+// way and the argument is kept only for its callers.
+func validateConsequence(what string, c Consequence, _ bool) error {
 	r := c.Recognize
 	if c.Tells != "" || c.Relocate != nil || c.ApplyStatus != nil {
 		return validatePassageGrant(what, c)
@@ -316,9 +317,6 @@ func validateConsequence(what string, c Consequence, carriers bool) error {
 		return fmt.Errorf("%s about %q: the subjects are %q or %q", what, r.About, RecognitionPartyInSight, RecognitionSpeaker)
 	case r.HeardBy != "" && r.HeardBy != RecognitionCarriersWhoWitnessed:
 		return fmt.Errorf("%s heard_by %q: the hearers are %q, or none", what, r.HeardBy, RecognitionCarriersWhoWitnessed)
-	case r.HeardBy != "" && !carriers:
-		return fmt.Errorf("%s heard_by %q: the line names no interaction, so it has no other carriers to hear it",
-			what, r.HeardBy)
 	}
 	return nil
 }
@@ -497,9 +495,8 @@ type RowGrant struct {
 
 // validateGrants refuses a line's grants nobody could author on purpose: a
 // row the line does not have, and a consequence [validateConsequence]
-// refuses. `heard_by` needs the line to name an interaction ([optionInteraction]).
+// refuses.
 func validateGrants(o Option) error {
-	_, named := optionInteraction(o)
 	for i, g := range o.Grants {
 		what := fmt.Sprintf("option %q grant %d", o.ID, i)
 		verdict, rows := AnswerSuccess, o.Success
@@ -509,7 +506,7 @@ func validateGrants(o Option) error {
 		if g.Row < 0 || g.Row >= len(rows) {
 			return fmt.Errorf("%s names %s row %d, and the line has %d", what, verdict, g.Row, len(rows))
 		}
-		if err := validateConsequence(what, g.Consequence, named); err != nil {
+		if err := validateConsequence(what, g.Consequence, true); err != nil {
 			return err
 		}
 	}
@@ -894,16 +891,26 @@ func (e *Encounter) grantRecognitionAt(r Recognition, line recognitionLine, toPl
 	// A LINE TEACHES WHOEVER CATCHES ITS WORDS (rpg-project#933, R9): the
 	// carriers who hear it are those the line's words reached, not those who
 	// only saw it said.
+	//
+	// A LINE THAT NAMES NO INTERACTION NEEDS NO CONVERSATION TO BE HEARD
+	// (rpg-project#1381): the others who caught its words note it too, but
+	// for the speaker's own party, which never notes about itself this way.
+	// One who was not in reach of the words holds nothing: nothing is known
+	// that was not told. A line that names an interaction keeps its carriers.
 	carriers := line.witnesses
 	if line.hearers != nil {
 		carriers = line.hearers
 	}
+	var party []MemberID
+	if line.interaction == "" {
+		party = e.partyOf(line.speaker)
+	}
 	for _, carrier := range carriers {
-		if carrier == holder || carrier == line.speaker || down[carrier] {
+		if carrier == holder || carrier == line.speaker || down[carrier] || slices.Contains(party, carrier) {
 			continue
 		}
 		m, ok := e.members[carrier]
-		if !ok || !carries(m.Options, line.interaction) {
+		if !ok || (line.interaction != "" && !carries(m.Options, line.interaction)) {
 			continue
 		}
 		if err := e.holdTopic(reach, carrier, subjects, r.Topic, ChannelHeard, line); err != nil {

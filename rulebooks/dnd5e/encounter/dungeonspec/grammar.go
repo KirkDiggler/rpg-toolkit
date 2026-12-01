@@ -885,9 +885,9 @@ func topicNeverGiven(id string) string {
 // rowGive judges a line's row's `give:` (rpg-project#929, #1005): legal on
 // a creature's success or failure row (rpg-project#932: a failure row is a
 // checked line's, since a plain line is refused one) — a prop holds nothing
-// about anybody — in the words an outcome uses, `heard_by` only on a line
-// that names an interaction.
-func (g *grammar) rowGive(at, key string, o OptionSpec, row AnswerSpec, isProp bool) {
+// about anybody — in the words an outcome uses. `heard_by` is legal on any
+// line: whoever caught its words notes it too (rpg-project#1381).
+func (g *grammar) rowGive(at, key string, _ OptionSpec, row AnswerSpec, isProp bool) {
 	if row.Give == nil {
 		return
 	}
@@ -896,17 +896,7 @@ func (g *grammar) rowGive(at, key string, o OptionSpec, row AnswerSpec, isProp b
 		g.fail(at, "%s", errGiveOnProp)
 		return
 	}
-	named := o.Advance != nil
-	for i := range o.Requires {
-		p := &o.Requires[i]
-		if p.Form() == predicateNot {
-			p = p.Not
-		}
-		if p.Form() == predicateInteraction {
-			named = true
-		}
-	}
-	givingOf(at, row.Give, named, func(path, message string) { g.fail(path, "%s", message) })
+	givingOf(at, row.Give, true, func(path, message string) { g.fail(path, "%s", message) })
 }
 
 // applyStatus judges a row's `apply_status:` (rpg-project#990), at its own

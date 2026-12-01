@@ -280,9 +280,6 @@ func TestALineGrantIsRefusedWhereItCannotLand(t *testing.T) {
 		"a row the line does not have": func(o *Option) { o.Grants[0].Row = 3 },
 		"a consequence of no kind":     func(o *Option) { o.Grants[0].Consequence = Consequence{} },
 		"another subject word":         func(o *Option) { o.Grants[0].Consequence.Recognize.About = "anyone" },
-		"heard by on a line that names no interaction": func(o *Option) {
-			o.Requires = []Trigger{TriggerRecognized{Topic: admittedTopic}}
-		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			g := gateGuard(t, postedGuard, holdNorthWest)
@@ -293,6 +290,15 @@ func TestALineGrantIsRefusedWhereItCannotLand(t *testing.T) {
 			require.ErrorIs(t, err, ErrBadMember)
 		})
 	}
+
+	t.Run("heard by on a line that names no interaction loads", func(t *testing.T) {
+		g := gateGuard(t, postedGuard, holdNorthWest)
+		vouch := vouchLine()
+		vouch.Requires = []Trigger{TriggerRecognized{Topic: admittedTopic}}
+		g.Options = []Option{hailClaim()[0], vouch}
+		_, err := NewEncounter(recognisingSetup(t, true, g))
+		require.NoError(t, err, "whoever catches the words notes it too (rpg-project#1381)")
+	})
 
 	t.Run("on a prop's line", func(t *testing.T) {
 		line := vouchLine()
