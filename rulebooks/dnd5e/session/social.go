@@ -240,11 +240,10 @@ func (m *Manager) social(ctx context.Context, verb Verb, in *SpeakInput) (*Speak
 		return nil, fmt.Errorf("%s: %w", verb, err)
 	}
 	// THE COMPOSITION'S REPLY DOOR, LAST BEFORE THE PRICE (rpg-project#924):
-	// the one door its Speak and Reserve ask, read-only. It adds the two
-	// refusals only the composition can judge — a reply at an older
-	// revision of the conversation (ErrStaleOption) and a line pending on
-	// somebody's waiting roll (ErrLineReserved) — so either one spends
-	// nothing, rolls nothing and records nothing.
+	// the one door its Speak and Reserve ask, read-only. It adds the one
+	// refusal only the composition can judge — a reply at an older revision
+	// of what the creature has noted about the speaker (ErrStaleOption) —
+	// which spends nothing, rolls nothing and records nothing.
 	if _, err := scope.enc.ChooseOption(&encounter.ChooseOptionInput{
 		Actor: encounter.MemberID(member), Target: encounter.MemberID(in.Target), Prop: encounter.PropID(in.Prop),
 		OptionID: in.OptionID, Revision: in.Revision, Range: InteractionReach,
@@ -491,25 +490,17 @@ func (m *Manager) poseSocialWindow(
 	offer := ReactionRef{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name}
 	story := windowStory{Kind: storyCheck, Target: in.Target, Prop: in.Prop, Verb: verb, Option: in.OptionID}
 
-	// THE WAITING LINE HOLDS ITS CONVERSATION (rpg-project#924): every line
-	// reading or advancing the interaction is pending for everyone until the
-	// window is answered. The story keeps the revision the line was offered
-	// at — what the settle must carry — and the revision the reservation
-	// moved it to, which is how the answer knows the hold is still THIS one
-	// ([waitingHold]). A line that reads no interaction reserves
-	// nothing, and the story carries neither.
-	reserved, err := scope.enc.Reserve(&encounter.ReserveInput{
+	// THE DOOR A CHECKED LINE IS SENT THROUGH BEFORE ITS ROLL PAUSES: Reserve
+	// refuses a line that rolls no check and writes nothing. The story keeps
+	// the revision the line was offered at, which is what the settle carries.
+	_, err := scope.enc.Reserve(&encounter.ReserveInput{
 		Actor: encounter.MemberID(member), Target: encounter.MemberID(in.Target), Prop: encounter.PropID(in.Prop),
 		OptionID: in.OptionID, Revision: in.Revision, Range: InteractionReach,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", verb, translate(err))
 	}
-	if reserved.Interaction != "" {
-		story.Interaction = string(reserved.Interaction)
-		story.Revision = in.Revision
-		story.Held = reserved.Revision
-	}
+	story.Revision = in.Revision
 	if err := poseWindow(scope, *posed, story); err != nil {
 		return nil, fmt.Errorf("%s: %w", verb, err)
 	}

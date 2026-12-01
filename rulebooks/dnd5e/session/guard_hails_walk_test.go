@@ -162,7 +162,6 @@ func (s *GuardHailsWalkSuite) TestTheGuardHails() {
 	out, words := s.walk(mgr, "alice", hailAliceWalked[0], hailAliceWalked[1], hailAliceWalked[2], hailAliceWalked[3])
 	s.Equal(session.MovementStopped, out.Status, "the hail stops her walk: %s", out.StopReason)
 	s.Equal([]string{"captain"}, out.Hailed, "the captain hailed her")
-	s.Nil(out.Addressed, "nothing stands afterwards: it is no conversation's address")
 	s.Equal([]string{yourBusiness}, words, "his line is said inside the step")
 	s.Equal(hailAliceFirst, s.where(mgr, "alice"), "she stands on the first cell within two")
 	s.Len(out.Steps, 2, "two steps were taken, the other two never attempted")

@@ -165,12 +165,11 @@ type MoveRest struct {
 	// steps, keyed by observer.
 	Discovered map[string]Discovery `json:"discovered,omitempty"`
 
-	// Outcome, Formed, Barred, Addressed and Hailed are [MoveOutput]'s, for a walk
+	// Outcome, Formed, Barred and Hailed are [MoveOutput]'s, for a walk
 	// that ended in the rest.
-	Outcome   *Outcome `json:"outcome,omitempty"`
-	Formed    *Formed  `json:"formed,omitempty"`
-	Barred    *Barred  `json:"barred,omitempty"`
-	Addressed *Address `json:"addressed,omitempty"`
+	Outcome *Outcome `json:"outcome,omitempty"`
+	Formed  *Formed  `json:"formed,omitempty"`
+	Barred  *Barred  `json:"barred,omitempty"`
 	// Hailed is [MoveOutput.Hailed]'s, for a walk whose rest was stopped by a
 	// creature's own hail: nothing stands afterwards.
 	Hailed []string `json:"hailed,omitempty"`

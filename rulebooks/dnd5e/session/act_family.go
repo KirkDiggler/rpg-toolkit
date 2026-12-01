@@ -46,13 +46,6 @@ var recordOnly = map[string]bool{
 	string(encounter.OutcomeBought): true,
 	string(encounter.OutcomeSold):   true,
 	encounter.BeatSneaking:          true,
-	encounter.BeatInteraction:       true,
-	encounter.BeatAddressed:         true,
-	encounter.BeatAddressEnded:      true,
-	// A line held or let go while its speaker decides on their roll
-	// (rpg-project#924). The panel reads the hold off the offer
-	// ([SpeakOptionRow.Pending]); the beat is the record's.
-	encounter.BeatInteractionHeld: true,
 	// A holder coming to hold a topic about people (rpg-project#928, #932):
 	// the guard recognising whom he admitted, or whom he turned away — the
 	// beat names its topic. The panel reads what it changes off the offer (a
@@ -90,7 +83,7 @@ func familyOf(beat string) (Family, bool) {
 	case encounter.BeatAnswered, encounter.BeatTempered:
 		return FamilyTableAnswer, true // a line's answer stands as its own table answer
 	case string(encounter.OutcomeDown), encounter.BeatStance, encounter.BeatConcentrationEnded,
-		string(encounter.OutcomeExperienceGained), encounter.BeatState, encounter.BeatArrested:
+		string(encounter.OutcomeExperienceGained), encounter.BeatState:
 		return FamilyState, true
 	case encounter.BeatSpeech:
 		// One member's version of something said (rpg-project#933): a line,
@@ -205,8 +198,6 @@ func decodePieces(recipient, tag, beat string, payload []byte) ([]piece, error) 
 			return nil, err
 		}
 		return one(p)
-	case encounter.BeatArrested:
-		return arrestPiece(payload)
 	case encounter.BeatInteracted:
 		return interactPieces(payload)
 	case encounter.BeatEquipmentChanged:
@@ -1524,32 +1515,6 @@ func relocateEndOf(from, to bool) RelocateEnd {
 	default:
 		return ""
 	}
-}
-
-// arrestPiece is one recipient's version of an arrest (arrested,
-// rpg-project#925): the conversation, the members taken they perceive, and
-// the cell region. The beat's `wanted` names the guards' memory and is told
-// to the arresting guards alone; it is never read here, so no act carries it
-// whoever its reader is.
-func arrestPiece(payload []byte) ([]piece, error) {
-	var p struct {
-		Interaction string   `json:"interaction"`
-		Cell        string   `json:"cell"`
-		Taken       []string `json:"taken"`
-	}
-	if err := json.Unmarshal(payload, &p); err != nil {
-		return nil, err
-	}
-	if len(p.Taken) == 0 {
-		// The guards' own version may name only the wanted; a reader told
-		// nobody taken is shown nothing.
-		return nil, nil
-	}
-	taken := make([]Party, 0, len(p.Taken))
-	for _, id := range p.Taken {
-		taken = append(taken, member(id))
-	}
-	return one(piece{family: FamilyState, body: ArrestAct{Interaction: p.Interaction, Taken: taken, Cell: p.Cell}})
 }
 
 // interactPieces is one viewer's version of a thing done to a prop

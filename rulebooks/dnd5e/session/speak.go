@@ -56,12 +56,9 @@ type SpeakInput struct {
 
 	// Revision is the line's [SpeakOptionRow.Revision], verbatim from the
 	// menu it was picked off (rpg-project#924). A line said to a creature is
-	// refused [ErrStaleOption] at any other revision — the conversation it
-	// touches moved, or what the creature has noted about the speaker
-	// changed, since the menu was read — and a line that reads or advances
-	// an interaction is [ErrLineReserved] while somebody's checked line
-	// holds it. Both are refused before anything is charged, rolled or
-	// recorded. A reply that carries none is judged as things are now.
+	// refused [ErrStaleOption] at any other revision — what the creature
+	// has noted about the speaker changed since the menu was read — before
+	// anything is charged, rolled or recorded. A reply that carries none is judged as things are now.
 	Revision uint64
 }
 
@@ -177,17 +174,14 @@ type SpeakOutput struct {
 // ErrNotYourTurn, ErrDowned, ErrNoMember, ErrNoProp, ErrNoOption,
 // ErrCannotAfford, ErrUnwitnessed, ErrOutOfRange (a creature beyond
 // [InteractionReach]: walk up first), ErrStaleDeclaration (a prop no longer
-// on the menu: refresh Afford), ErrStaleOption (the conversation moved since
-// the line was offered: refresh Afford), ErrLineReserved (the line waits on
-// somebody's roll).
+// on the menu: refresh Afford), ErrStaleOption (what the creature has noted
+// about the speaker changed since the line was offered: refresh Afford).
 //
-// # A checked line that waits holds its conversation
+// # A checked line that waits
 //
-// When the check pauses on a held benefit, the line's interaction is
-// RESERVED for the speaker ([encounter.Encounter.Reserve], rpg-project#924):
-// every line reading or advancing it is pending for everyone until the
-// window is answered, and the answer settles the line at the revision it
-// was reserved at. A line that reads no interaction reserves nothing.
+// When the check pauses on a held benefit, the window carries the line and
+// the revision it was offered at, and the answer settles the line at that
+// revision.
 func (m *Manager) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("speak: %w", ErrNilInput)

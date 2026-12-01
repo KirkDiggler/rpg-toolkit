@@ -566,6 +566,45 @@ func (s *SpeakWorldSuite) TestAResumedAppealFinishesAsAnAppealAndRollsItsAnswer(
 	s.Equal(speechBeat{Speaker: "goblin", To: "alice", Words: "Go left at the rope.", Fact: "bandits-in-cellar"}, said)
 }
 
+// A CHECKED LINE OFFERED AT A REVISION IS SETTLED AT IT: the window carries the
+// revision the line was said at, so the line a speaker answered after taking a
+// held benefit is the line the creature still offers, and it is not refused as
+// stale.
+func (s *SpeakWorldSuite) TestAPausedCheckedLineSettlesAtTheRevisionItWasOfferedAt() {
+	s.sheet = guidedTalker("alice")
+	s.authored = func(in *dungeonspec.MonsterPlacement) {
+		in.Options = []encounter.Option{threatLine(), appealLine()}
+	}
+	mgr := s.front([]int{6, 4, 1})
+
+	offered, err := offeredRevision(context.Background(), mgr, "sess", "alice", "goblin", "", "appeal")
+	s.Require().NoError(err)
+	s.Require().NotZero(offered, "precondition: the line is offered at a revision that is not zero")
+
+	out, err := mgr.Speak(context.Background(), &session.SpeakInput{
+		Session: "sess", Member: "alice", Target: "goblin", OptionID: "appeal", Revision: offered,
+	})
+	s.Require().NoError(err)
+	s.Require().True(out.Paused, "the checker holds a die and the machine stopped")
+
+	var react session.Declaration
+	for _, row := range s.rows(mgr) {
+		if row.Verb == session.VerbReact {
+			react = row
+		}
+	}
+	s.Require().NotEmpty(react.ID, "the question is on the panel")
+	_, err = mgr.React(context.Background(), &session.ReactInput{
+		Session: "sess", Member: "alice", DeclarationID: react.ID, Answer: session.Take(""),
+	})
+	s.Require().NoError(err, "the settle at the offered revision is not refused as stale")
+
+	var body spokeBeat
+	s.Require().True(s.lastBeat(mgr, encounter.BeatSpoke, &body), "the verdict reached the log")
+	s.Equal("appeal", body.Option)
+	s.True(body.Beaten, "the taken benefit beat the check")
+}
+
 // THE RING IS PER VIEWER, and the sighting is what carries it
 // (rpg-project#458). Two viewers on different sides of ONE subject get
 // different stances for it out of the same read.
