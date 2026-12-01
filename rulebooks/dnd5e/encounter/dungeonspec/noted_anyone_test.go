@@ -72,7 +72,7 @@ func anyoneEncounter(t *testing.T, source string) *encounter.Encounter {
 	for _, m := range compiled.Monsters {
 		members = append(members, encounter.MemberInput{
 			ID: encounter.MemberID(m.MemberID), Kind: encounter.KindMonster, Position: m.At, Faction: encounter.FactionID(m.Faction),
-			Behaviors: m.Behaviors, Options: m.Options, Outcomes: m.Outcomes,
+			Behaviors: m.Behaviors, Options: m.Options, Outcomes: m.Outcomes, RoleOutcomes: m.RoleOutcomes,
 		})
 	}
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{

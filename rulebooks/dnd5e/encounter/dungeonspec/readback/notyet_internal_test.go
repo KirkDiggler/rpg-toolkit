@@ -158,9 +158,8 @@ func (s *NotYetSuite) TestAnUnknownKeyAtEveryLevelIsListed() {
 	levels := []string{
 		"", "room", "room.room", "room.room.regions[1]", "room.room.monsterDeclarations[0]",
 		"room.room.monsterBindings.gate-1", "room.room.monsterBindings.gate-1.options[0]",
-		"room.room.monsterBindings.gate-1.options[1].check[0]", "room.room.monsterBindings.gate-1.options[3].advance",
-		"room.room.monsterBindings.gate-1.options[0].success[0]",
-		"room.room.monsterBindings.gate-1.options[0].success[0].give",
+		"conversations.past-the-gate.lines[1].check[0]", "conversations.past-the-gate.lines[0].success[0]",
+		"conversations.past-the-gate.lines[0].success[0].give",
 		"room.room.monsterBindings.prisoner-1.options[0].success[0].activity",
 		"room.room.monsterBindings.gate-1.posts.alert", "factions[0]", "factions[1].options[0]", "dispositions[0]",
 		"room.room.propBindings.altar", "room.room.propBindings.altar.options[0]", "room.room.doorBindings.gate-wall-door",
@@ -168,10 +167,9 @@ func (s *NotYetSuite) TestAnUnknownKeyAtEveryLevelIsListed() {
 		"behaviorDefinitions.gate-1-policy.recipe.states.alert",
 		"behaviorDefinitions.gate-1-policy.recipe.states.alert.transitions[2]",
 		"behaviorDefinitions.gate-1-policy.recipe.states.alert.transitions[2].do[0]",
-		"behaviorDefinitions.gate-1-policy.table.time[0]", "interactions.front-gate", "interactions.front-gate.approach",
-		"interactions.front-gate.recipe", "interactions.front-gate.recipe.states.fresh",
-		"interactions.front-gate.recipe.states.fresh.transitions[0]", "interactions.front-gate.outcomes.admitted[0]",
-		"interactions.front-gate.outcomes.admitted[0].give", "templates.guard", "endings[0]", "exits[0]", "intel[0]",
+		"behaviorDefinitions.gate-1-policy.table.time[0]", "behaviorDefinitions.gate-policy",
+		"behaviorDefinitions.gate-policy.recipe", "behaviorDefinitions.gate-policy.outcomes.admitting[0]",
+		"behaviorDefinitions.gate-policy.outcomes.admitting[0].give", "templates.guard", "endings[0]", "exits[0]", "intel[0]",
 	}
 	for _, at := range levels {
 		n := doc.root

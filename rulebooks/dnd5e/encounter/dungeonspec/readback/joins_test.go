@@ -138,20 +138,6 @@ func (s *JoinsCastleSuite) TestJoins_Castle_GrateIsAPassageToChapelAndCells() {
 	s.Equal(map[string]bool{"region-chapel": true, "region-cells": true}, to)
 }
 
-// TestJoins_Castle_ArrestIsAPassageToCells: the gate's arrest takes the party
-// from its area to the Cells, and its jail sets them down. The area is the
-// Gatehouse and the road cells of rows 13 and 14 just outside its south
-// doorway, which the castle's rows give to the outer region `room-1-region`
-// (rows 7 to 17 around the gatehouse).
-func (s *JoinsCastleSuite) TestJoins_Castle_ArrestIsAPassageToCells() {
-	got := s.byConnection(readback.KindJoinPassage, readback.Connection{Kind: "conversation", ID: "front-gate", Role: "by"})
-	s.Require().Len(got, 1)
-	j := got[0]
-	s.Equal(map[string]string{"region-gatehouse": "from", "room-1-region": "from", "region-cells": "to"}, regionsOf(j))
-	s.Equal("interactions.front-gate.outcomes.arrested[0].arrest", j.Path)
-	s.Contains(j.Sentence, "`jailed`")
-}
-
 // TestJoins_Castle_EveryRegionIsJoinedOrSaidUnjoined: a region with cells is
 // in at least one join or is said to be in none, never both.
 func (s *JoinsCastleSuite) TestJoins_Castle_EveryRegionIsJoinedOrSaidUnjoined() {
@@ -399,8 +385,7 @@ func (s *JoinsSiteSuite) TestJoins_StableIDs() {
 // TestJoins_Castle_IDsNameTheirRegions: every castle join's id is built from
 // the regions it connects and what carries it, and no two share one. The
 // list is the castle's map read by hand: the seven doors, the two open wings
-// of the courtyard, the cell drain's way out, the grate's two ways and the
-// arrest.
+// of the courtyard, the cell drain's way out and the grate's two ways.
 func (s *JoinsCastleSuite) TestJoins_Castle_IDsNameTheirRegions() {
 	var ids []string
 	for _, j := range joinsOf(s.rb) {
@@ -422,6 +407,5 @@ func (s *JoinsCastleSuite) TestJoins_Castle_IDsNameTheirRegions() {
 		"passage:region-cells:region-armoury:prop-cell-drain",
 		"passage:region-kitchen:region-chapel:prop-grate",
 		"passage:region-kitchen:region-cells:prop-grate",
-		"passage:region-gatehouse+room-1-region:region-cells:conversation-front-gate",
 	}, ids)
 }

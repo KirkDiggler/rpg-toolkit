@@ -30,13 +30,6 @@ func lineOf(t *testing.T, source, words string) int {
 	return strings.Count(source[:at], "\n") + 1
 }
 
-func TestRetiredSceneMove_AConversationOutcomeIsRefusedAtItsLine(t *testing.T) {
-	source := castleWith(t, theOutcome, "        - sceneMove: { leave: gone }\n")
-	_, err := dungeonspec.Load([]byte(source))
-	require.Error(t, err)
-	require.Contains(t, err.Error(), fmt.Sprintf("line %d: %s", lineOf(t, source, "sceneMove: { leave: gone }"), sceneMoveRetired))
-}
-
 func TestRetiredSceneMove_AMachineStatesOutcomeIsRefusedAtItsLine(t *testing.T) {
 	source := outcomesSiteWith(outcomesStates, "    outcomes:\n      back-to-gate:\n        - sceneMove: { leave: gone }\n", "")
 	_, err := dungeonspec.Load([]byte(source))

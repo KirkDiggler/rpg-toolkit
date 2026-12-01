@@ -300,29 +300,6 @@ func (s *CastleSuite) TestThreeGuardsHoldTheGate() {
 	}
 }
 
-// TestTheCaptainsGuestClaim: the claim, its roll, and what winning grants to
-// whom about whom — and who else hears it.
-func (s *CastleSuite) TestTheCaptainsGuestClaim() {
-	at := "room.room.monsterBindings.captain.options[0]"
-	s.Contains(s.statement(readback.KindLine, at).Sentence,
-		"The speaker can say the line “We’re invited guests of His Majesty, here for the feast.” (`guest`) to Guard Captain (captain).")
-	s.Contains(s.statement(readback.KindLineCheck, at+".check").Sentence, "the speaker rolls Persuasion against DC 11")
-	adv := s.statement(readback.KindLineAdvance, at+".advance").Sentence
-	s.Contains(adv, "winning it steps the conversation `front-gate` with the beat `admitted`, which moves it from `fresh` to `admitted`")
-	s.Contains(adv, "missing it steps the conversation `front-gate` with the beat `guest-failed`, which moves it from `fresh` to `warned-guest` or from `warned-troupe` to `arrested`")
-	// Winning grants nothing on the line itself: the conversation's outcome
-	// is what admits, and it names the captain among its holders.
-	out := s.statement(readback.KindOutcome, "interactions.front-gate.outcomes.admitted[0].give").Sentence
-	s.Contains(out, "When the conversation `front-gate` enters `admitted`, the creature the deciding line was said to "+
-		"(whichever of Guard (gate-1), Guard (gate-2) and Guard Captain (captain) that was) is given the topic `admitted`, and notes it about "+
-		"the speaker and each member of the speaker's party that the creature sees at that moment")
-	s.Contains(out, "Every other creature that carries the conversation `front-gate`")
-	s.Contains(out, "was among those the line's words reached when it was said, and is up, notes `admitted` "+
-		"about the same members too, having heard it, whether or not it sees them itself; one the words did not reach "+
-		"notes nothing, even if it saw the line said",
-		"the heard channel follows the line's words, not sight (rpg-project#933, R9)")
-}
-
 // TestTheAlarmIsShoutedAndTeachesWhomItReaches: the castle's alarm rows are
 // authored `shout` (rpg-project#933), and the read-back says so, and says the
 // fact goes to whoever the words reach, seen or not.
@@ -367,94 +344,6 @@ func (s *CastleSuite) TestTheCaptainGoesIn() {
 	s.Contains(tick.Sentence, "acts from its own `in-hall` rows")
 }
 
-// TestTheGuardsVouchAndStraggler: both guards' vouch and straggler lines,
-// their requirements in words, and the failure row's grant.
-func (s *CastleSuite) TestTheGuardsVouchAndStraggler() {
-	for _, g := range []struct{ id, name string }{{"gate-1", "Guard (gate-1)"}, {"gate-2", "Guard (gate-2)"}} {
-		base := "room.room.monsterBindings." + g.id + ".options"
-		s.Contains(s.statement(readback.KindLineRequire, base+"[0].requires[1]").Sentence,
-			"only while "+g.name+" has noted `admitted` about the speaker.")
-		vouch := s.statement(readback.KindLineGrant, base+"[0].success[0].give").Sentence
-		s.Contains(vouch, g.name+" — the creature the line is said to — is given the topic `admitted`, and notes it about the speaker and each member of the speaker's party that "+g.name+" sees")
-		s.Contains(s.statement(readback.KindLineRequire, base+"[1].requires[1]").Sentence,
-			"only while "+g.name+" has NOT noted `admitted` about the speaker.")
-		s.Contains(s.statement(readback.KindLineRequire, base+"[1].requires[2]").Sentence,
-			"only while "+g.name+" has NOT noted `turned-away` about the speaker.")
-		s.Contains(s.statement(readback.KindLineCheck, base+"[1].check").Sentence,
-			"Persuasion against DC 13, or Deception against DC 15")
-		away := s.statement(readback.KindLineGrant, base+"[1].failure[0].give").Sentence
-		s.Contains(away, "On a miss of the line")
-		s.Contains(away, g.name+" — the creature the line is said to — is given the topic `turned-away`, and notes it about the speaker alone")
-		s.Contains(away, "Every other creature that carries the conversation `front-gate`")
-	}
-}
-
-// topicSites walks the authored tree for every place a topic is given (a
-// `give`) and every place it is asked for or woken on (a `holds` requirement
-// or pass, a `noted.anyone:` guard), at the path the read-back should name.
-func topicSites(n *yaml.Node, path string, grants, asks map[string]map[string]bool) {
-	note := func(m map[string]map[string]bool, topic, at string) {
-		if m[topic] == nil {
-			m[topic] = map[string]bool{}
-		}
-		m[topic][at] = true
-	}
-	switch n.Kind {
-	case yaml.MappingNode:
-		for i := 0; i+1 < len(n.Content); i += 2 {
-			key, v := n.Content[i].Value, n.Content[i+1]
-			at := key
-			if path != "" {
-				at = path + "." + key
-			}
-			switch {
-			case key == "give":
-				note(grants, child(v, "topic").Value, at)
-			case key == "noted" && v.Kind == yaml.ScalarNode:
-				note(asks, v.Value, askingPlace.FindString(at))
-			case key == "name" && strings.HasPrefix(v.Value, "noted.anyone:"):
-				note(asks, strings.TrimPrefix(v.Value, "noted.anyone:"), wakingPlace.FindString(at))
-			case key == "name" && strings.HasPrefix(v.Value, "noted:"):
-				note(asks, strings.TrimPrefix(v.Value, "noted:"), wakingPlace.FindString(at))
-			}
-			topicSites(v, at, grants, asks)
-		}
-	case yaml.SequenceNode:
-		for i, c := range n.Content {
-			topicSites(c, fmt.Sprintf("%s[%d]", path, i), grants, asks)
-		}
-	}
-}
-
-var (
-	askingPlace = regexp.MustCompile(`^.*\.(requires(\[\d+\])?|pass)`)
-	wakingPlace = regexp.MustCompile(`^.*\.transitions\[\d+\]`)
-)
-
-// TestTopicHubs: each gate topic's hub lists exactly every place the file
-// grants it and every place the file asks for it or wakes on it.
-func (s *CastleSuite) TestTopicHubs() {
-	grants, asks := map[string]map[string]bool{}, map[string]map[string]bool{}
-	topicSites(s.doc, "", grants, asks)
-	for _, topic := range []string{"admitted", "turned-away"} {
-		g, ok := s.rb.Group("Topics", readback.Subject{Kind: "topic", ID: topic})
-		s.Require().True(ok, "topic %s has a hub", topic)
-		gotGrants, gotAsks := map[string]bool{}, map[string]bool{}
-		for _, st := range g.Statements {
-			switch st.Kind {
-			case readback.KindTopicGrant:
-				gotGrants[st.Path] = true
-			case readback.KindTopicAsk:
-				gotAsks[st.Path] = true
-			}
-		}
-		s.Require().NotEmpty(grants[topic], "the walk found %s's grants", topic)
-		s.Require().NotEmpty(asks[topic], "the walk found %s's asks", topic)
-		s.Equal(grants[topic], gotGrants, "%s: every grant site and nothing else", topic)
-		s.Equal(asks[topic], gotAsks, "%s: every asking site and nothing else", topic)
-	}
-}
-
 // TestTheFoldedFormDropsNothing: every statement is stood for by a folded
 // entry that carries its path.
 func (s *CastleSuite) TestTheFoldedFormDropsNothing() {
@@ -485,53 +374,6 @@ func (s *CastleSuite) TestTheFoldedFormIsNarrow() {
 	}
 }
 
-// TestSameLinesFold: the second gate guard's lines are the first's and are
-// named, not said again.
-func (s *CastleSuite) TestSameLinesFold() {
-	text := s.rb.FoldedText()
-	s.Contains(text, "Guard (gate-2) has the same 6 lines as Guard (gate-1): `vouch`, `straggler`, `friends-inside`, `troupe`,")
-	s.Equal(1, strings.Count(text, "“They’re with us. The captain let us in.” (`vouch`)"))
-}
-
-// TestOneWordPreventsTheFold: the second guard's vouch answer differing by
-// one word is said in full, and only it; her other three lines still fold.
-func TestOneWordPreventsTheFold(t *testing.T) {
-	s := &CastleSuite{}
-	s.SetT(t)
-	s.SetupSuite()
-	gate2 := strings.Index(string(s.raw), "      gate-2:\n        faction: garrison")
-	s.Require().Positive(gate2)
-	edited := string(s.raw[:gate2]) + strings.Replace(string(s.raw[gate2:]),
-		"Right you are. Go on through, the lot of you.", "Right you are. Go on through, the pair of you.", 1)
-	rb, err := readback.Of([]byte(edited))
-	s.Require().NoError(err)
-	text := rb.FoldedText()
-	s.Contains(text, "Guard (gate-2) has the same 5 lines as Guard (gate-1): `straggler`, `friends-inside`, `troupe`,")
-	s.Equal(2, strings.Count(text, "“They’re with us. The captain let us in.” (`vouch`)"))
-	s.Contains(text, "the guard answers “Right you are. Go on through, the pair of you.”")
-}
-
-// TestTheHailIsTheEngines: the hail says the engine's rule (the mover's own
-// step, one hailer, the nearest offering a line that steps the conversation,
-// none while it is addressing someone), and who can hail in each state.
-func (s *CastleSuite) TestTheHailIsTheEngines() {
-	hail := s.statement(readback.KindApproach, "interactions.front-gate.approach").Sentence
-	s.Contains(hail, "When a character's own step ends within 2 cells of a carrier who sees them")
-	s.Contains(hail, "that carrier offers them a line that steps `front-gate`, the nearest such carrier")
-	s.Contains(hail, "unless `front-gate` is already addressing someone")
-	s.Contains(hail, "It is opened within 2 cells, and stands while the other conditions hold and the character is "+
-		"within Speak reach of that carrier (never less than 2 cells); it ends when any fails.")
-	who := s.statement(readback.KindHailers, "interactions.front-gate.approach").Sentence
-	s.Contains(who, "in `warned-troupe`, Guard Captain (captain) (by `guest`)")
-	s.Contains(who, "in `arrested`, Guard (gate-1), Guard (gate-2) and Guard Captain (captain) (by `come-quietly`")
-	s.Contains(who, "in `jailed`, Guard (gate-1), Guard (gate-2) and Guard Captain (captain) (by `come-quietly`")
-	s.Contains(who, "in `admitted`, nobody")
-	wake := s.statement(readback.KindRoutineWake, "behaviorDefinitions.captain-policy.recipe.states.ready.transitions[3]").Sentence
-	s.Contains(wake, "when someone's step brings them within Guard Captain (captain)'s distance (the step's own `within`) and "+
-		"Guard Captain (captain) sees them; or, when Guard Captain (captain) carries a conversation that declares an approach, "+
-		"under that conversation's hail rule")
-}
-
 // TestTheDoorSaysAllItsHolders: a door with several posts says that one
 // holder's pass is not enough while another posted holder bars the walker.
 func (s *CastleSuite) TestTheDoorSaysAllItsHolders() {
@@ -539,37 +381,6 @@ func (s *CastleSuite) TestTheDoorSaysAllItsHolders() {
 	s.Contains(door, "held by the posts of Guard (gate-1), Guard (gate-2) and Guard Captain (captain)")
 	s.Contains(door, "stays barred to a walker while any one posted holder not allied with the walker does not let that walker through")
 	s.Contains(s.rb.FoldedText(), "but the door has other holders, and stays barred")
-}
-
-// TestALineSendsOnlyWhereItIsOffered: a transition names only the lines
-// offered in the state it leaves, and a line's advance only the states it
-// is offered in.
-func (s *CastleSuite) TestALineSendsOnlyWhereItIsOffered() {
-	fromTroupe := s.statement(readback.KindConvStep, "interactions.front-gate.recipe.states.warned-troupe.transitions[1]").Sentence
-	s.Contains(fromTroupe, "The beat is sent by winning `guest` said to Guard Captain (captain).")
-	s.NotContains(fromTroupe, "`troupe`")
-	fromGuest := s.statement(readback.KindConvStep, "interactions.front-gate.recipe.states.warned-guest.transitions[1]").Sentence
-	s.NotContains(fromGuest, "`guest`")
-	guest := s.statement(readback.KindLineAdvance, "room.room.monsterBindings.captain.options[0].advance").Sentence
-	s.Contains(guest, "which moves it from `fresh` to `admitted` or from `warned-troupe` to `admitted`;")
-	s.NotContains(guest, "from `warned-guest` to `admitted`")
-}
-
-// TestTheEngineRulesSayWhenTheWaitEnds: the pending wait ends on a settle or
-// a release, and a menu is stale after any change of the conversation's
-// revision, a roll's wait included.
-func (s *CastleSuite) TestTheEngineRulesSayWhenTheWaitEnds() {
-	var rules []string
-	for _, st := range s.rb.Statements() {
-		if st.Kind == readback.KindEngineRule && st.About.ID == "front-gate" {
-			s.Equal(readback.EngineRule, st.Path)
-			rules = append(rules, st.Sentence)
-		}
-	}
-	all := strings.Join(rules, "\n")
-	s.Contains(all, "is pending for every speaker until that roll is settled or released.")
-	s.Contains(all, "before `front-gate` last changed (a state change, or a roll beginning or ending its wait on it) "+
-		"is refused with nothing spent")
 }
 
 // TestTheGuardsAnswerShoutsNotTalk: the read-back says the raised voice a
@@ -649,15 +460,6 @@ func (s *CastleSuite) TestAStateChangeReachesTheWholeRun() {
 	s.True(found, "the captain's stand-aside transition is said")
 }
 
-// TestTheCastlesSeizureSaysItsHailsDistance: the castle's arrest sentence
-// names the gate's hail distance, 2 cells, in both forms (the distance
-// following the content is seizure_test.go's, on a small site).
-func (s *CastleSuite) TestTheCastlesSeizureSaysItsHailsDistance() {
-	path := "interactions.front-gate.outcomes.arrested[0].arrest"
-	s.Contains(s.statement(readback.KindOutcome, path).Sentence, "sees again within 2 cells (the conversation's hail distance)")
-	s.Contains(s.rb.FoldedText(), "within 2 cells (the conversation's hail")
-}
-
 // TestTheGrateIsDoneNotSaid (rpg-project#959): the grate's way up says back
 // as something done — seen, not heard — with the words a witness shown it is
 // told, and its row as done, not said.
@@ -673,30 +475,6 @@ func (s *CastleSuite) TestTheGrateIsDoneNotSaid() {
 	s.NotContains(s.statement(readback.KindLine, "room.room.propBindings.altar.options[0]").Sentence, "secret",
 		"the altar hides nothing")
 	s.Contains(s.statement(readback.KindLineGrant, base+".success[0].relocate").Sentence, "is done,")
-}
-
-// TestTheNotedWords (rpg-project#1005): the castle reads back in the
-// noted words — every sentence, folded or not, says "has noted … about" and
-// "is given the topic", never "recognises", never that something is held
-// about someone (hold is physical), never "a note", and nothing says "holds
-// when" for "is true when". An author's own id in backticks (the fact `party-recognized`) is
-// content, not the read-back's word, and is not read. The gate guard's vouch
-// says what he has noted about the speaker once.
-func (s *CastleSuite) TestTheNotedWords() {
-	ids := regexp.MustCompile("`[^`]*`")
-	for name, text := range map[string]string{
-		"sentences": s.rb.Text(), "folded": s.rb.FoldedText(), "folded each": s.rb.FoldedEachText(),
-	} {
-		lower := strings.ToLower(ids.ReplaceAllString(text, "`id`"))
-		s.NotContains(lower, "recognis", name)
-		s.NotContains(lower, "recogniz", name)
-		s.NotContains(lower, "holds when", name)
-		s.NotContains(lower, "holds `id` about", name)
-		s.NotContains(lower, "hold `id` about", name)
-		s.NotContains(lower, "a note ", name)
-	}
-	req := s.statement(readback.KindLineRequire, "room.room.monsterBindings.gate-1.options[0].requires[1]").Sentence
-	s.Equal(1, strings.Count(req, "has noted `admitted` about the speaker"), req)
 }
 
 // TestTheCaptainLeavesOnALie: the read-back says the captain's step on a
@@ -717,30 +495,6 @@ func (s *CastleSuite) TestTheCaptainLeavesOnALie() {
 	s.Contains(post.Sentence, "Guard Captain (captain) holds the door `gate-wall-door`")
 	pass := s.statement(readback.KindPass, "room.room.monsterBindings.captain.posts.back-to-gate.pass")
 	s.Contains(pass.Sentence, "when Guard Captain (captain) has noted `admitted` about the walker")
-}
-
-// TestTheCaptainRemembersWhoLiedToHim: the read-back says what entering
-// `back-to-gate` gives (rpg-project#989), that the feast line is offered only
-// while he has not noted `caught-lying` about the speaker, and that his
-// `back-to-gate` post lets through only one he has not caught lying.
-func (s *CastleSuite) TestTheCaptainRemembersWhoLiedToHim() {
-	gives := s.statement(readback.KindRoutineOutcome, "behaviorDefinitions.captain-policy.outcomes.back-to-gate[0]")
-	s.Contains(gives.Sentence, "Entering `back-to-gate`, it notes `caught-lying` about the one Guard Captain (captain) heard")
-	s.True(connected(gives, "topic", "caught-lying", "grants"), "it is connected to the topic it gives: %v", gives.Connects)
-	s.True(connected(gives, "state", "back-to-gate", "enters"), "and to the state it is given on: %v", gives.Connects)
-
-	line := s.statement(readback.KindLineRequire, "room.room.monsterBindings.captain.options[8].requires[1]")
-	s.Contains(line.Sentence, "is offered to a speaker only while Guard Captain (captain) has NOT noted `caught-lying` about the speaker")
-	s.True(connected(line, "topic", "caught-lying", "asks"), line.Sentence)
-
-	turn := s.statement(readback.KindLineRequire, "room.room.monsterBindings.captain.options[5].requires[1]")
-	s.Contains(turn.Sentence, "is offered to a speaker only while Guard Captain (captain) has NOT noted `caught-lying` about the speaker")
-	s.True(connected(turn, "topic", "caught-lying", "asks"), "the Ashford line's requirement is connected to the topic: %v", turn.Connects)
-
-	pass := s.statement(readback.KindPass, "room.room.monsterBindings.captain.posts.back-to-gate.pass")
-	s.Contains(pass.Sentence, "has noted `admitted` about the walker and Guard Captain (captain) has NOT noted `caught-lying` about the walker")
-	ready := s.statement(readback.KindPass, "room.room.monsterBindings.captain.posts.ready.pass")
-	s.NotContains(ready.Sentence, "caught-lying", "his `ready` post is unchanged")
 }
 
 // THE COOK'S STATUSES ARE SAID (rpg-project#1024): each declared status

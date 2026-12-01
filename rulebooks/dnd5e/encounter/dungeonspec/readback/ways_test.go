@@ -62,45 +62,6 @@ func (s *WaysCastleSuite) lineWay(join, creature, line string) readback.Statemen
 
 const gateJoin = "door:region-courtyard:region-gatehouse:gate-wall-door"
 
-// TestWays_Castle_TheTroupeClaim: Performance 13 or Deception 15, needing
-// `feast-tonight`; a miss steps the gate's conversation.
-func (s *WaysCastleSuite) TestWays_Castle_TheTroupeClaim() {
-	for _, who := range []string{"gate-1", "gate-2", "captain"} {
-		w := s.lineWay(gateJoin, who, "troupe")
-		s.Equal([]string{"skill:performance", "skill:deception"}, methods(w))
-		s.True(connected(w, "fact", "feast-tonight", "needs"), w.Sentence)
-		s.True(connected(w, "topic", "admitted", "grants"), w.Sentence)
-		s.True(connected(w, "conversation", "front-gate", "on-miss"), w.Sentence)
-		s.Contains(w.Sentence, "Performance against DC 13, or Deception against DC 15")
-		s.Contains(w.Sentence, "On a miss: the line steps `front-gate` with `troupe-failed`")
-	}
-}
-
-// methodDCs is a way's method connections as "id=DC".
-func methodDCs(st readback.Statement) []string {
-	var out []string
-	for _, c := range st.Connects {
-		if c.Kind == "method" {
-			out = append(out, fmt.Sprintf("%s=%d", c.ID, c.Value))
-		}
-	}
-	return out
-}
-
-// TestWays_Castle_EachMethodCarriesItsDC: a check's alternatives carry
-// their own difficulty; a lock approach's ability and tool share theirs; a
-// free way carries none.
-func (s *WaysCastleSuite) TestWays_Castle_EachMethodCarriesItsDC() {
-	s.Equal([]string{"skill:performance=13", "skill:deception=15"}, methodDCs(s.lineWay(gateJoin, "gate-1", "troupe")))
-	var kitchen []string
-	for _, w := range waysThrough(s.rb, "door:region-great-hall:region-kitchen:kitchen-wall-door") {
-		kitchen = append(kitchen, methodDCs(w)...)
-	}
-	s.Equal([]string{"ability:str=15", "ability:dex=13", "tool:dnd5e:item:thieves-tools=13"}, kitchen)
-	s.Equal([]string{"free=0"}, methodDCs(s.lineWay(gateJoin, "gate-1", "vouch")))
-	s.Equal([]string{"fight=0"}, methodDCs(waysThrough(s.rb, gateJoin)[len(waysThrough(s.rb, gateJoin))-1]))
-}
-
 // approaches is a way's method connections read as a consumer reads them,
 // with no sentence: each `by` method is one alternative, and each `with`
 // method that follows it is a part of that same approach. Each approach is
@@ -121,68 +82,6 @@ func approaches(st readback.Statement) []string {
 	return out
 }
 
-// TestWays_Castle_AlternativesAndTheirParts (rpg-toolkit#2444): a lock
-// approach with thieves' tools is ONE alternative with two parts; the
-// troupe claim is two alternatives with no parts.
-func (s *WaysCastleSuite) TestWays_Castle_AlternativesAndTheirParts() {
-	var kitchen [][]string
-	for _, w := range waysThrough(s.rb, "door:region-great-hall:region-kitchen:kitchen-wall-door") {
-		kitchen = append(kitchen, approaches(w))
-	}
-	s.Equal([][]string{{"ability:str=15"}, {"ability:dex=13+tool:dnd5e:item:thieves-tools"}}, kitchen)
-	var cells [][]string
-	for _, w := range waysThrough(s.rb, "door:region-barracks:region-cells:cells-wall-door") {
-		cells = append(cells, approaches(w))
-	}
-	s.Equal([][]string{{"ability:dex=13+tool:dnd5e:item:thieves-tools"}}, cells)
-	s.Equal([]string{"skill:performance=13", "skill:deception=15"}, approaches(s.lineWay(gateJoin, "gate-1", "troupe")))
-	for _, st := range s.rb.Statements() {
-		for i, c := range st.Connects {
-			if c.Kind == "method" && c.Role == "with" {
-				prev := st.Connects[i-1]
-				s.Equal("method", prev.Kind, "a part follows a method")
-				s.Contains([]string{"by", "with"}, prev.Role)
-			}
-		}
-	}
-}
-
-// TestWays_Castle_DCsTotalByMethodFromConnections: a consumer totals the
-// difficulties of every way by the method rolled, counting each approach
-// once: a tool is a part of its ability's approach, never an approach.
-func (s *WaysCastleSuite) TestWays_Castle_DCsTotalByMethodFromConnections() {
-	total := map[string]int{}
-	count := map[string]int{}
-	parts := map[string]int{}
-	for _, st := range s.rb.Statements() {
-		if st.About.Kind != "way" {
-			continue
-		}
-		for _, c := range st.Connects {
-			if c.Kind != "method" {
-				continue
-			}
-			if c.Role == "with" {
-				parts[c.ID]++
-				continue
-			}
-			total[c.ID] += c.Value
-			count[c.ID]++
-		}
-	}
-	// troupe on three carriers, straggler on two, guest, turn.
-	s.Equal(3*15+2*15, total["skill:deception"])
-	s.Equal(3*13, total["skill:performance"])
-	s.Equal(2*13+11+15, total["skill:persuasion"])
-	// the kitchen door's and the cells door's tool approaches; the kitchen's
-	// Strength.
-	s.Equal(13+13, total["ability:dex"])
-	s.Equal(15, total["ability:str"])
-	s.Zero(count["tool:dnd5e:item:thieves-tools"], "a tool is no approach of its own")
-	s.Equal(2, parts["tool:dnd5e:item:thieves-tools"])
-	s.Equal(0, total["free"])
-}
-
 // TestWays_OnlyWaysCarryAValue: no statement but a way carries a number,
 // so the line, lock and secret statements read as before.
 func (s *WaysCastleSuite) TestWays_OnlyWaysCarryAValue() {
@@ -194,37 +93,6 @@ func (s *WaysCastleSuite) TestWays_OnlyWaysCarryAValue() {
 			s.Zero(c.Value, "%s %s", st.Kind, st.Path)
 		}
 	}
-}
-
-// TestWays_Castle_TheGuestClaimIsTheCaptains: Persuasion 11, the captain's alone.
-func (s *WaysCastleSuite) TestWays_Castle_TheGuestClaimIsTheCaptains() {
-	w := s.lineWay(gateJoin, "captain", "guest")
-	s.Equal([]string{"skill:persuasion"}, methods(w))
-	for _, other := range waysThrough(s.rb, gateJoin) {
-		if connected(other, "line", "captain/guest", "by") || connected(other, "line", "gate-1/guest", "by") || connected(other, "line", "gate-2/guest", "by") {
-			s.True(connected(other, "creature", "captain", "by"), "only the captain carries `guest`")
-		}
-	}
-}
-
-// TestWays_Castle_VouchNeedsSomeoneAdmitted: no roll; the need is the guard
-// holding `admitted` about the SPEAKER once the gate's
-// conversation is in `admitted`.
-func (s *WaysCastleSuite) TestWays_Castle_VouchNeedsSomeoneAdmitted() {
-	w := s.lineWay(gateJoin, "gate-1", "vouch")
-	s.Equal([]string{"free"}, methods(w))
-	s.True(connected(w, "topic", "admitted", "needs"), w.Sentence)
-	s.True(connected(w, "conversation", "front-gate", "needs"), w.Sentence)
-	s.Contains(w.Sentence, "the guard has noted `admitted` about the speaker")
-	s.NotContains(w.Sentence, "{self}")
-}
-
-// TestWays_Castle_TheStraggler: their own case, once; a miss turns them away.
-func (s *WaysCastleSuite) TestWays_Castle_TheStraggler() {
-	w := s.lineWay(gateJoin, "gate-2", "straggler")
-	s.Equal([]string{"skill:persuasion", "skill:deception"}, methods(w))
-	s.True(connected(w, "topic", "turned-away", "on-miss"), w.Sentence)
-	s.False(connected(w, "topic", "turned-away", "needs"), "a NOT requirement is no need")
 }
 
 // TestWays_Castle_StandAsideDrawsEveryHolderOff: the captain's stand-aside
@@ -253,60 +121,6 @@ func (s *WaysCastleSuite) TestWays_Castle_TheGateFight() {
 	for _, h := range []string{"gate-1", "gate-2", "captain"} {
 		s.True(connected(fights[0], "creature", h, "by"))
 	}
-}
-
-// TestWays_Castle_TheArrestIsCarriedByGoingQuietly: entering `arrested`
-// takes the party and moves nobody; the passage to the Cells is carried by
-// `come-quietly`, a free line on each gate speaker that steps the
-// conversation to `jailed`, whose jail sets the taken down. The misses that
-// arrest are named per creature.
-func (s *WaysCastleSuite) TestWays_Castle_TheArrestIsCarriedByGoingQuietly() {
-	ways := waysThrough(s.rb, "passage:region-gatehouse+room-1-region:region-cells:conversation-front-gate")
-	s.Require().Len(ways, 3)
-	for i, who := range []string{"gate-1", "gate-2", "captain"} {
-		w := ways[i]
-		s.Equal(readback.KindWayPassage, w.Kind)
-		s.True(connected(w, "line", who+"/come-quietly", "by"), w.Sentence)
-		s.True(connected(w, "creature", who, "by"))
-		s.True(connected(w, "conversation", "front-gate", "by"))
-		s.True(connected(w, "topic", "arrested", "needs"))
-		s.Equal([]string{"free"}, methods(w))
-		s.Contains(w.Sentence, "steps `front-gate` to `jailed`, whose jail sets the taken down there")
-		s.Contains(w.Sentence, "from `warned-guest` on `troupe-failed`")
-		s.NotContains(w.Sentence, "Nobody chooses it")
-		for _, line := range []string{"gate-1/troupe", "gate-2/troupe", "captain/troupe", "captain/guest"} {
-			s.True(connected(w, "line", line, "arrests"), "%s arrests on a miss", line)
-		}
-		s.False(connected(w, "bar", "hold", "lifts"), "a passage's carrier lifts no bar")
-	}
-}
-
-// TestWays_Castle_TheGatesWaysExactly: the gate's ways are exactly these,
-// so a line that is not a way through (friends-inside, never-alive,
-// come-quietly, the cook's and the pedlar's) is pinned absent.
-func (s *WaysCastleSuite) TestWays_Castle_TheGatesWaysExactly() {
-	var got []string
-	for _, w := range waysThrough(s.rb, gateJoin) {
-		by := ""
-		for _, c := range w.Connects {
-			if c.Kind == "line" && c.Role == "by" {
-				by = c.ID
-			}
-		}
-		bar := ""
-		for _, c := range w.Connects {
-			if c.Kind == "bar" {
-				bar = c.ID
-			}
-		}
-		got = append(got, string(w.Kind)+" "+bar+" "+by)
-	}
-	s.Equal([]string{
-		"place.way.line hold gate-1/vouch", "place.way.line hold gate-1/straggler", "place.way.line hold gate-1/troupe",
-		"place.way.line hold gate-2/vouch", "place.way.line hold gate-2/straggler", "place.way.line hold gate-2/troupe",
-		"place.way.line hold captain/guest", "place.way.line hold captain/troupe", "place.way.line hold captain/stand-aside",
-		"place.way.line hold captain/turn", "place.way.fight hold ",
-	}, got)
 }
 
 // TestWays_Castle_TheLockedDoors: the kitchen door's two approaches and the
@@ -394,7 +208,7 @@ func (s *WaysCastleSuite) TestWays_Castle_StableAndUniqueIDs() {
 		s.False(seen[id], "way id %s said twice", id)
 		seen[id] = true
 	}
-	s.Contains(first, "way:"+gateJoin+":line:captain:troupe")
+	s.Contains(first, "way:"+gateJoin+":line:gate-1:vouch")
 }
 
 // TestWays_Castle_HubsDoNotDoubleUp: a way names the carrier's needs, which

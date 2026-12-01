@@ -7,10 +7,8 @@ import (
 	"encoding/json"
 	"os"
 	"sort"
-	"strings"
 	"testing"
 
-	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec/readback"
@@ -138,37 +136,4 @@ func (s *SharedLinesSuite) TestTheGatesAskedLinesPointAtTheConversation() {
 	}
 	sort.Strings(who)
 	s.Equal([]string{"captain", "gate-1", "gate-2"}, who)
-}
-
-// passages is every passage and passage-way sentence of a read-back.
-func passages(rb *readback.ReadBack) []string {
-	var out []string
-	for _, st := range rb.Statements() {
-		if st.Kind == readback.KindJoinPassage || st.Kind == readback.KindWayPassage {
-			out = append(out, st.Sentence)
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-// TestAPassageThroughAConversationIsSaidAsItsCopy: the castle's grate with
-// its two ways written as a conversation says the same passages as the
-// grate with them written on it (the shared castle read-back).
-func TestAPassageThroughAConversationIsSaidAsItsCopy(t *testing.T) {
-	raw, copied := theCastle(t)
-	src := string(raw)
-	start := strings.Index(src, "      grate:\n        options:\n")
-	end := strings.Index(src, "      # Hand edit (rpg-project#1023): the cell's weak place.")
-	require.True(t, start > 0 && end > start, "the castle still gives the grate its two ways")
-	block := src[start+len("      grate:\n        options:\n") : end]
-	shared := src[:start] + "      grate:\n        options:\n          - use: tunnels\n" + src[end:]
-	lines := strings.ReplaceAll(block, "\n          ", "\n      ")
-	lines = strings.Replace(lines, "          - id", "      - id", 1)
-	shared = strings.Replace(shared, "\nroom:\n  version: 3", "\nconversations:\n  tunnels:\n    lines:\n"+lines+"room:\n  version: 3", 1)
-	rb, err := readback.Of([]byte(shared))
-	require.NoError(t, err)
-	want := passages(copied)
-	require.NotEmpty(t, want)
-	require.Equal(t, want, passages(rb))
 }

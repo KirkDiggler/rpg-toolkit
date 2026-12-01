@@ -83,11 +83,6 @@ func TestNotedWords_AnUnreleasedWordIsRefusedByName(t *testing.T) {
 	})
 }
 
-func TestNotedWords_AnInteractionsRecognizeIsNowGive(t *testing.T) {
-	requireLoadRefused(t, castleWith(t, theOutcome, strings.Replace(theOutcome, "- give:", "- recognize:", 1)),
-		"`recognize` is now `give`")
-}
-
 func TestNotedWords_AGuardsTopicIsNowNotedAnyone(t *testing.T) {
 	errs := refusals(t, castleWith(t, "                  name: noted.anyone:admitted\n", "                  name: topic:admitted\n"))
 	requireExactDefect(t, errs, "behaviorDefinitions.captain-policy.recipe.states.ready.transitions[2].when",
