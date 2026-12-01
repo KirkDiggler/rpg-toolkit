@@ -96,12 +96,6 @@ type ReactOutput struct {
 
 	// Delivery names what reached the event stream.
 	Delivery DeliveryReport `json:"delivery"`
-
-	// RollKept was true when the answer reached a waiting line its speaker
-	// had walked away from (rpg-project#938). No verb sets it now: the hold
-	// that made a roll kept is gone with the old conversation, and the field
-	// stays only until the wire's field is retired (rpg-project#989).
-	RollKept bool `json:"roll_kept,omitempty"`
 }
 
 // React answers an open interrupt window.
