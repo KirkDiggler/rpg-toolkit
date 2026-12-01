@@ -674,8 +674,7 @@ func behaviorClockNames(node any) []string {
 
 // stateOutcomesOf judges and lowers a behaviour definition's `outcomes`
 // (rpg-project#989) at the author's own paths,
-// `behaviorDefinitions.<key>.outcomes.<state>` and below, as [outcomesOf] does
-// for a conversation: every key a state of the recipe, every state naming at
+// `behaviorDefinitions.<key>.outcomes.<state>` and below, every key a state of the recipe, every state naming at
 // least one consequence, a state some transition steps into, every consequence
 // one `give` to `itself` about `the_one_named` (the words are the engine's
 // who-word table's, at [encounter.WhoInStateGiveTo] and
@@ -720,12 +719,6 @@ func stateOutcomesOf(
 			switch {
 			case kinds(c) > 1:
 				add(itemAt, "a consequence is one kind, not two: "+gives)
-				continue
-			case c.Arrest != nil:
-				add(itemAt, "an arrest follows a conversation entering a state, never a machine's: "+gives)
-				continue
-			case c.Jail != nil:
-				add(itemAt, "a jail follows a conversation entering a state, never a machine's: "+gives)
 				continue
 			case c.ApplyStatus != nil:
 				if grant, ok := stateStatusOf(itemAt+".apply_status", *c.ApplyStatus, state, entering, statuses, add); ok {

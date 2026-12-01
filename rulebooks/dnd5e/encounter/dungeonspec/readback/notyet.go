@@ -24,7 +24,7 @@ import (
 // saidKeys is, for each kind of authored mapping, the keys the read-back
 // says or summarises. A key absent from its list is not yet said.
 var saidKeys = map[string][]string{
-	"root":               {"version", "key", "play", "templates", "bundles", "factions", "dispositions", "intel", "exits", "endings", "room", "interactions", "behaviorDefinitions", "party", "concealments", "statuses", "customItems", "conversations"},
+	"root":               {"version", "key", "play", "templates", "bundles", "factions", "dispositions", "intel", "exits", "endings", "room", "behaviorDefinitions", "party", "concealments", "statuses", "customItems", "conversations"},
 	"concealment":        {"checks", "cells", "props"},
 	"party":              {"sharing"},
 	"room":               {"version", "id", "name", "coordinateFrame", "scene", "room"},
@@ -36,17 +36,11 @@ var saidKeys = map[string][]string{
 	"propBinding":        {"holdable", "holds", "item", "options", "arrives"},
 	"doorBinding":        {"closed", "locked", "opened"},
 	"behaviorDefinition": {"recipe", "table", "outcomes"},
-	"interaction":        {"recipe", "approach", "outcomes"},
-	"approach":           {"within"},
-	"outcome":            {"give", "arrest", "jail", "apply_status"},
-	"jail":               {"words", "rounds", "escaped"},
-	"arrest":             {"cell", "area"},
-	"arrestArea":         {"regions", "cells"},
+	"outcome":            {"give", "apply_status"},
 	"give":               {"topic", "as", "to", "about", "heard_by"},
-	"option":             {"id", "say", "do", "seen", "loudness", "check", "requires", "advance", "success", "failure", "use"},
+	"option":             {"id", "say", "do", "seen", "loudness", "check", "requires", "success", "failure", "use"},
 	"conversation":       {"lines"},
 	"checkApproach":      {"ability", "tool", "dc"},
-	"advance":            {"interaction", "success", "failure"},
 	"optionRow":          {"say", "loudness", "fact", "give", "tells", "relocate", "apply_status", "activity", "weight"},
 	"relocate":           {"to", "words", "rounds"},
 	"applyStatus":        {"status", "to", "until"},
@@ -124,7 +118,6 @@ func (b *builder) notYetSaid() []Unsaid {
 		each(n, path, func(o *yaml.Node, op string) {
 			check(o, op, "option")
 			each(at(o, "check"), op+".check", func(c *yaml.Node, cp string) { check(c, cp, "checkApproach") })
-			check(at(o, "advance"), op+".advance", "advance")
 			for _, verdict := range []string{"success", "failure"} {
 				each(at(o, verdict), op+"."+verdict, func(r *yaml.Node, rp string) {
 					check(r, rp, "optionRow")
@@ -193,20 +186,6 @@ func (b *builder) notYetSaid() []Unsaid {
 			each(rows, kp, func(r *yaml.Node, rp string) {
 				check(r, rp, "tableRow")
 				check(at(r, "activity"), rp+".activity", "activity")
-			})
-		})
-	})
-	each(at(root, "interactions"), "interactions", func(n *yaml.Node, p string) {
-		check(n, p, "interaction")
-		check(at(n, "approach"), p+".approach", "approach")
-		recipe(at(n, "recipe"), p+".recipe", "recipe")
-		each(at(n, "outcomes"), p+".outcomes", func(list *yaml.Node, op string) {
-			each(list, op, func(c *yaml.Node, cp string) {
-				check(c, cp, "outcome")
-				give(c, cp)
-				check(at(c, "arrest"), cp+".arrest", "arrest")
-				check(at(at(c, "arrest"), "area"), cp+".arrest.area", "arrestArea")
-				check(at(c, "jail"), cp+".jail", "jail")
 			})
 		})
 	})

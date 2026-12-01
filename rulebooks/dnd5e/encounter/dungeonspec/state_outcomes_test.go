@@ -187,21 +187,6 @@ func TestDungeonspec_AStatesOutcomesAreRefusedWhereTheyAreWrong(t *testing.T) {
 			sentence: "nothing steps into \"idle\", so what it gives could never happen",
 		},
 		{
-			name: "two kinds", states: outcomesStates,
-			outcomes: outcomesBlock + "          arrest: { cell: room-1-region, area: { regions: [room-1-region] } }\n", path: at,
-			sentence: "a consequence is one kind, not two",
-		},
-		{
-			name: "an arrest", states: outcomesStates,
-			outcomes: "    outcomes:\n      back-to-gate:\n        - arrest: { cell: room-1-region, area: { regions: [room-1-region] } }\n", path: at,
-			sentence: "an arrest follows a conversation entering a state, never a machine's",
-		},
-		{
-			name: "a jail", states: outcomesStates,
-			outcomes: "    outcomes:\n      back-to-gate:\n        - jail: { words: Away with him. }\n", path: at,
-			sentence: "a jail follows a conversation entering a state, never a machine's",
-		},
-		{
 			name: "no kind", states: outcomesStates,
 			outcomes: "    outcomes:\n      back-to-gate:\n        - {}\n", path: at,
 			sentence: "a state's consequence is `give: { topic, to: itself, about: the_one_named }` or `apply_status: { status, to, until }`",

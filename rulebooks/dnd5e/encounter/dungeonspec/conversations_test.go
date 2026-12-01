@@ -47,13 +47,6 @@ const welcome = `  welcome:
     lines:
       - id: guest
         say: We're expected.
-        requires:
-          - interaction:
-              id: gate
-              in: [fresh]
-        advance:
-          interaction: gate
-          success: admitted
         success:
           - say: In you go.
             apply_status: { status: welcomed, to: speaker }

@@ -157,15 +157,6 @@ func (b *builder) triggerWords(t encounter.Trigger, ctx lineContext) (string, []
 		return fmt.Sprintf("%s has noted %s about %s%s",
 				ctx.other, topicWords(string(v.Topic), v.As), about, held),
 			noteAskEdges(string(v.Topic), v.As, "asks", false, aboutWho, ctx.whose...)
-	case encounter.TriggerInteraction:
-		in := quoteAll(v.In)
-		state := "in the state " + joinOr(in)
-		if len(in) > 1 {
-			state = "in one of the states " + joinOr(in)
-		}
-		return fmt.Sprintf("the conversation %s is %s (one state for the whole run, not per speaker)",
-				quote(string(v.Interaction)), state),
-			[]Connection{{Kind: "conversation", ID: string(v.Interaction), Role: "asks"}}
 	case encounter.TriggerNot:
 		me := ctx.me
 		if me == "" {

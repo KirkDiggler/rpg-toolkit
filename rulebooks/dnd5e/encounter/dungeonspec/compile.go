@@ -692,11 +692,6 @@ func predicateOf(p *PredicateSpec) encounter.Trigger {
 		// Scoped by what it wraps ([grammar.not]); the engine judges it at
 		// the inner form's own site (rpg-project#719).
 		return encounter.TriggerNot{Inner: predicateOf(p.Not)}
-	case predicateInteraction:
-		// An option's `requires` only (rpg-project#922); refused elsewhere.
-		return encounter.TriggerInteraction{
-			Interaction: encounter.InteractionID(p.Interaction.ID), In: append([]string(nil), p.Interaction.In...),
-		}
 	case predicateNoted:
 		// A creature's option's `requires` and a post's `pass` only
 		// (rpg-project#928); refused elsewhere.
@@ -1239,12 +1234,6 @@ func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses
 			ID: opt.ID, Say: opt.Say, Do: opt.Do, Seen: opt.Seen, Loudness: opt.Loudness, Check: approachesOf(opt.Check),
 			Requires: requirementsOf(opt.Requires),
 			Success:  rowsOf(opt.Success, o), Failure: rowsOf(opt.Failure, o),
-		}
-		if a := opt.Advance; a != nil {
-			option.Advance = &encounter.Advance{
-				Interaction: encounter.InteractionID(a.Interaction),
-				Success:     machine.Beat(a.Success), Failure: machine.Beat(a.Failure),
-			}
 		}
 		// A ROW'S GRANT (rpg-project#929), keyed by the row it hangs on: a
 		// success row's, then a failure row's (rpg-project#932).

@@ -80,11 +80,7 @@ func (r *ReadBack) fold(share bool) []FoldedSection {
 			items = foldCreatures(s.Groups, share)
 		case "Conversations":
 			for _, g := range s.Groups {
-				if g.About.Kind == ConnSharedLines {
-					items = append(items, foldSharedLines(g))
-					continue
-				}
-				items = append(items, foldConversation(g))
+				items = append(items, foldSharedLines(g))
 			}
 		case "Routines":
 			items = foldRoutines(s.Groups, share)
@@ -247,7 +243,6 @@ func foldLine(facets []Statement, short string) Item {
 		paths []string
 	}
 	verdicts := map[string][]alt{}
-	adv := map[string]Item{}
 	for _, f := range facets[1:] {
 		switch f.Kind {
 		case KindLineCheck:
@@ -260,13 +255,6 @@ func foldLine(facets []Statement, short string) Item {
 				reqs.Text += " and " + f.fold.text
 			}
 			reqs.Paths = append(reqs.Paths, f.Path)
-		case KindLineAdvance:
-			if f.fold.text != "" {
-				adv["win"] = Item{Text: "the line " + f.fold.text, Paths: []string{f.Path}}
-			}
-			if f.fold.miss != "" {
-				adv["miss"] = Item{Text: "the line " + f.fold.miss, Paths: []string{f.Path}}
-			}
 		case KindLineRow:
 			verdicts[f.fold.verdict] = append(verdicts[f.fold.verdict], alt{text: f.fold.text, paths: []string{f.Path}})
 		case KindLineGrant:
@@ -283,9 +271,9 @@ func foldLine(facets []Statement, short string) Item {
 		head.Items = append(head.Items, reqs)
 	}
 	// A plain line's rows are what saying it does; a checked line has a win
-	// and a miss. An advance's win half goes with the win (or the saying).
-	for _, v := range []struct{ key, lead, adv string }{
-		{"said", "When said: ", "win"}, {"win", "On a win: ", "win"}, {"miss", "On a miss: ", "miss"},
+	// and a miss.
+	for _, v := range []struct{ key, lead string }{
+		{"said", "When said: "}, {"win", "On a win: "}, {"miss", "On a miss: "},
 	} {
 		if v.key == "said" && len(verdicts["said"]) == 0 {
 			continue
@@ -299,10 +287,6 @@ func foldLine(facets []Statement, short string) Item {
 			texts = append(texts, x.text)
 			it.Paths = append(it.Paths, x.paths...)
 		}
-		if a, ok := adv[v.adv]; ok {
-			texts = append(texts, a.Text)
-			it.Paths = append(it.Paths, a.Paths...)
-		}
 		if len(texts) == 0 {
 			continue
 		}
@@ -311,10 +295,6 @@ func foldLine(facets []Statement, short string) Item {
 			lead = "When done: "
 		}
 		it.Text = lead + strings.Join(texts, "; or ")
-		if _, ok := adv[v.adv]; ok && len(texts) > 1 {
-			// The advance is not an alternative row: it follows whichever row.
-			it.Text = lead + strings.Join(texts[:len(texts)-1], "; or ") + "; and " + texts[len(texts)-1]
-		}
 		head.Items = append(head.Items, it)
 	}
 	return withSelf(head, short)
@@ -573,125 +553,6 @@ func shortOf(display string) string {
 		display = display[:i]
 	}
 	return "the " + strings.ToLower(strings.TrimPrefix(display, "The "))
-}
-
-// foldConversation says a conversation: its carriers and hail, its moves
-// grouped by what they do across the states they leave, its final states,
-// what entering a state grants, and the lines that read it.
-func foldConversation(g Group) Item {
-	head := Item{Text: g.Title, Base: "interactions." + g.About.ID}
-	var rules []Item
-	var steps []Item
-	stepAt := map[string]int{}
-	var finals Item
-	statePath := map[string]string{}
-	stateOrder := []string{}
-	// The lines that read it, grouped by the states they need and who
-	// carries them: "`vouch`, `straggler` (gate-1, gate-2) in `admitted`".
-	var read Item
-	type readKey struct{ who, states string }
-	var readOrder []readKey
-	readLines := map[readKey][]string{}
-	lineWho := map[string][]string{}
-	lineStates := map[string]string{}
-	var lineOrder []string
-	for _, st := range g.Statements {
-		switch st.Kind {
-		case KindConversation:
-			head.Text += " — " + st.fold.text
-			head.Paths = []string{st.Path}
-		case KindApproach, KindHailers, KindOutcome:
-			head.Items = append(head.Items, Item{Text: st.fold.text, Paths: []string{st.Path}})
-		case KindEngineRule:
-			rules = append(rules, Item{Text: st.fold.text, Paths: []string{st.Path}})
-		case KindConvState:
-			if st.fold.text == "final" {
-				finals.Paths = append(finals.Paths, st.Path)
-				finals.Text += quote(st.fold.state) + " "
-				continue
-			}
-			statePath[st.fold.state] = st.Path
-			stateOrder = append(stateOrder, st.fold.state)
-		case KindConvStep:
-			i, ok := stepAt[st.fold.text]
-			if !ok {
-				i = len(steps)
-				stepAt[st.fold.text] = i
-				steps = append(steps, Item{Text: st.fold.text})
-			}
-			steps[i].Paths = append(steps[i].Paths, st.Path)
-			steps[i].Base += st.fold.state + "\n"
-		case KindConvAsked:
-			k := st.fold.text + "|" + st.fold.state
-			if _, ok := lineStates[k]; !ok {
-				lineOrder = append(lineOrder, k)
-				lineStates[k] = st.fold.state
-			}
-			if !contains(lineWho[k], st.fold.who) {
-				lineWho[k] = append(lineWho[k], st.fold.who)
-			}
-			read.Paths = append(read.Paths, st.Path)
-		}
-	}
-	placed := map[string]bool{}
-	var moves []Item
-	for _, s := range steps {
-		states := strings.Fields(s.Base)
-		var paths []string
-		for _, st := range states {
-			if p, ok := statePath[st]; ok && !placed[st] {
-				placed[st] = true
-				paths = append(paths, p)
-			}
-		}
-		moves = append(moves, Item{
-			Text:  fmt.Sprintf("From %s: %s.", joinOr(quoteAll(states)), s.Text),
-			Paths: append(paths, s.Paths...),
-		})
-	}
-	for _, st := range stateOrder {
-		if !placed[st] {
-			moves = append(moves, Item{Text: fmt.Sprintf("In %s it listens for nothing.", quote(st)), Paths: []string{statePath[st]}})
-		}
-	}
-	// The outcome reads after the moves; the hail before them.
-	var hail, outcomes []Item
-	for _, it := range head.Items {
-		if strings.HasPrefix(it.Text, "On entering") {
-			outcomes = append(outcomes, it)
-		} else {
-			hail = append(hail, it)
-		}
-	}
-	head.Items = append(hail, moves...)
-	if finals.Text != "" {
-		states := strings.Fields(finals.Text)
-		verb := "is"
-		if len(states) > 1 {
-			verb = "are"
-		}
-		head.Items = append(head.Items, Item{Text: fmt.Sprintf("%s %s final: once entered, nothing moves it again.",
-			joinAnd(states), verb), Paths: finals.Paths})
-	}
-	head.Items = append(head.Items, outcomes...)
-	for _, k := range lineOrder {
-		rk := readKey{who: strings.Join(lineWho[k], ", "), states: lineStates[k]}
-		if _, ok := readLines[rk]; !ok {
-			readOrder = append(readOrder, rk)
-		}
-		readLines[rk] = append(readLines[rk], strings.SplitN(k, "|", 2)[0])
-	}
-	if len(readOrder) > 0 {
-		var parts []string
-		for _, rk := range readOrder {
-			parts = append(parts, fmt.Sprintf("%s (%s) in %s", joinAnd(readLines[rk]), rk.who, rk.states))
-		}
-		read.Text = "Lines offered only in a state of it: " + strings.Join(parts, "; ") + "."
-		read.terse = true
-		head.Items = append(head.Items, read)
-	}
-	head.Items = append(head.Items, rules...)
-	return head
 }
 
 // foldRoutines folds every routine and, when share is set, names a routine

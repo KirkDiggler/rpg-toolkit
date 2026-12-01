@@ -5,7 +5,6 @@ package readback
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
@@ -23,16 +22,14 @@ import (
 // as {bar, <bar>, lifts}; a consumer groups a join's ways by bar and reads
 // "any way past the lock AND any way past the holders". A join with no bar
 // has one `place.way.free` with no bar; a bar nothing lifts is said as
-// `place.way.none`. A passage's carrier (the line that relocates, the line
-// that steps a conversation into its jail) is how the passage is taken once
-// its bars are lifted, not a bar's alternative, and carries no bar.
+// `place.way.none`. A passage's carrier (the line that relocates) is how the
+// passage is taken once its bars are lifted, not a bar's alternative, and carries no bar.
 //
 // THE HOLD IS THE ENGINE'S PASS, PER HOLDER (post.go `passLets`): a holder
 // lets a walker through only when EVERY requirement of its post's pass is
 // met, and the door stays held while ANY posted holder bars the walker. So a
 // line lifts the hold only when, for every holder, its grant reaches that
-// holder (said to it, or heard as a carrier of the conversation when the
-// grant spreads to carriers who witness it) and meets that holder's whole
+// holder (said to it) and meets that holder's whole
 // pass — the pass's facts and props named as needs — or it teaches a fact
 // that holder's routine leaves its posts on. A line that lifts some holders
 // and not all is `place.way.partial`, which a count of ways ignores by kind.
@@ -160,8 +157,6 @@ func (b *builder) needsOf(requires []encounter.Trigger) []Connection {
 			out = append(out, Connection{Kind: "topic", ID: string(v.Topic), Role: "needs", Is: v.As})
 		case encounter.TriggerHolds:
 			out = append(out, Connection{Kind: "prop", ID: b.unqualify(string(v.Prop)), Role: "needs"})
-		case encounter.TriggerInteraction:
-			out = append(out, Connection{Kind: "conversation", ID: string(v.Interaction), Role: "needs"})
 		}
 	}
 	return out
@@ -184,13 +179,6 @@ func (c *wayCtx) facets(path, short string) lineFacets {
 			f.check = selfIn(st.fold.text, short)
 		case st.Kind == KindLineRequire:
 			reqs = append(reqs, st.fold.text)
-		case st.Kind == KindLineAdvance && st.fold.miss != "":
-			miss = append(miss, "the line "+st.fold.miss)
-			for _, cn := range st.Connects {
-				if cn.Kind == "conversation" {
-					f.onMiss = append(f.onMiss, Connection{Kind: cn.Kind, ID: cn.ID, Role: "on-miss"})
-				}
-			}
 		case (st.Kind == KindLineRow || st.Kind == KindLineGrant) && st.fold.verdict == "miss":
 			miss = append(miss, st.fold.text)
 			for _, cn := range st.Connects {
@@ -261,10 +249,6 @@ func (b *builder) waysFor(join Statement, ctx *wayCtx, joinWords string) []State
 		out = append(out, wayStmt(KindWayFree, join, "", "free", join.Path, fmt.Sprintf(
 			"Nothing bars %s: a member walks from one to the other.", joinWords), method("free")))
 	case KindJoinPassage:
-		if conv := carrier("conversation"); conv != "" {
-			out = append(out, b.jailWays(join, joinWords, conv, ctx)...)
-			break
-		}
 		for _, kind := range []string{"prop", "creature", "faction"} {
 			if id := carrier(kind); id != "" {
 				var bars []string
@@ -518,55 +502,34 @@ func (h holder) leavesOn(fact string) bool {
 }
 
 // grant is one recognition a line's win (or saying) makes: the topic, whom
-// it is about, the conversation whose carriers may hear it, whether it
-// spreads to them, and how it is made.
+// it is about, whether it spreads to whoever hears the line, and how it is
+// made.
 type grant struct {
-	topic, as, about, conv, how string
-	heard                       bool
+	topic, as, about, how string
+	heard                 bool
 	// aboutWord is whom it is about as the who-words say it
 	// ([encounter.WhoWords]), for its note edges.
 	aboutWord string
 }
 
-// grantsOf is every recognition a line's win (or saying) makes: its own
-// rows' and its conversation's outcome on the state its advance steps to.
+// grantsOf is every recognition a line's win (or saying) makes: its own rows'.
 func (b *builder) grantsOf(o encounter.Option) []grant {
 	var out []grant
-	conv, _ := optionInteraction(o)
 	for _, g := range o.Grants {
 		if g.Failure || g.Consequence.Recognize == nil {
 			continue
 		}
 		r := g.Consequence.Recognize
-		out = append(out, grant{topic: string(r.Topic), as: r.As, about: shortSubjects(r.About), conv: conv, aboutWord: string(r.About),
+		out = append(out, grant{topic: string(r.Topic), as: r.As, about: shortSubjects(r.About), aboutWord: string(r.About),
 			heard: r.HeardBy != "", how: fmt.Sprintf("its %s", winWord(o))})
-	}
-	if o.Advance != nil && o.Advance.Success != "" {
-		c := string(o.Advance.Interaction)
-		for _, in := range b.c.Field.Interactions {
-			if string(in.ID) != c {
-				continue
-			}
-			for _, state := range targetsOf(in.Recipe, o.Advance.Success) {
-				for _, cq := range in.Outcomes[state] {
-					if cq.Recognize == nil {
-						continue
-					}
-					out = append(out, grant{topic: string(cq.Recognize.Topic), as: cq.Recognize.As, about: shortSubjects(cq.Recognize.About), conv: c,
-						heard: cq.Recognize.HeardBy != "", aboutWord: string(cq.Recognize.About),
-						how: fmt.Sprintf("its %s steps %s to %s, whose outcome", winWord(o), quote(c), quote(state))})
-				}
-			}
-		}
 	}
 	return out
 }
 
 // reaches is whether a grant made by a line said to member comes to be held
-// by the holder: the holder is the one it is said to, or the grant spreads
-// to the conversation's carriers who witness it and the holder carries it.
+// by the holder: the holder is the one it is said to.
 func (b *builder) reaches(g grant, member, h string) bool {
-	return member == h || (g.heard && g.conv != "" && contains(b.carriers[g.conv], h))
+	return member == h
 }
 
 // passJudge is the engine's pass judgment ([encounter.Encounter.passLets])
@@ -724,7 +687,7 @@ func (b *builder) lineHoldWay(join Statement, joinWords string, site lineSite, h
 	for _, g := range grants {
 		s := fmt.Sprintf("%s makes the creature it is said to note %s about %s", g.how, topicWords(g.topic, g.as), g.about)
 		if g.heard {
-			s += fmt.Sprintf(", and the conversation %s's other carriers who witness it note the same, heard", quote(g.conv))
+			s += ", and every other creature the line's words reach, up and outside the speaker's party, notes the same, heard"
 		}
 		why = append(why, s)
 		// THE ONE PLACE A GIVE'S NOTE EDGES ARE MADE (noteedges.go): the
@@ -733,18 +696,9 @@ func (b *builder) lineHoldWay(join Statement, joinWords string, site lineSite, h
 		give := noteGive{topic: g.topic, as: g.as, about: g.aboutWord, cause: Connection{Kind: "option", ID: o.ID, Role: "on", Is: verdictOf(o, "")},
 			takers: []noteTaker{{word: string(encounter.RecognitionSpokenTo), creatures: []string{site.member}}}}
 		if g.heard {
-			var others []string
-			for _, c := range b.carriers[g.conv] {
-				if c != site.member {
-					others = append(others, c)
-				}
-			}
-			give.takers = append(give.takers, noteTaker{word: string(encounter.RecognitionCarriersWhoWitnessed), creatures: others})
+			give.takers = append(give.takers, noteTaker{word: string(encounter.RecognitionCarriersWhoWitnessed)})
 		}
 		cs = append(cs, noteGiveEdges(give)...)
-		if strings.Contains(g.how, "steps") {
-			cs = append(cs, Connection{Kind: "conversation", ID: g.conv, Role: "advances"})
-		}
 	}
 	total := 0
 	for _, r := range o.Success {
@@ -915,21 +869,6 @@ func winWord(o encounter.Option) string {
 	return "saying"
 }
 
-// targetsOf is every state a beat moves a recipe to, from any state, in
-// name order.
-func targetsOf(r machine.Recipe, beat machine.Beat) []string {
-	var out []string
-	for _, s := range sortedKeys(r.States) {
-		for _, tr := range r.States[s].Transitions {
-			if tr.On == beat && tr.To != "" && !contains(out, tr.To) {
-				out = append(out, tr.To)
-			}
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
 // relocateWay is the line a passage is carried by: how the passage is
 // taken once its bars are lifted, not an alternative to lifting them.
 func (b *builder) relocateWay(join Statement, joinWords, kind, id string, ctx *wayCtx) Statement {
@@ -986,109 +925,4 @@ func (b *builder) relocateWay(join Statement, joinWords, kind, id string, ctx *w
 	s := fmt.Sprintf("The line %s of the %s %s carries %s: %s; its %s sets the speaker down at the far end.%s%s",
 		quote(o.ID), kind, quote(id), joinWords, lead, winWord(o), hidden, tail)
 	return wayStmt(KindWayPassage, join, "", "line:"+kind+"-"+id+":"+o.ID, linePath, s, cs...)
-}
-
-// jailWays are the lines that carry an arrest's passage: those that step
-// the conversation into a state whose jail sets the taken down. Entering the
-// arresting state takes and holds the party and moves nobody; with no jail,
-// nobody passes, and no way is said (the join says so).
-func (b *builder) jailWays(join Statement, joinWords, conv string, ctx *wayCtx) []Statement {
-	path := join.Path
-	state := strings.TrimPrefix(path, "interactions."+conv+".outcomes.")
-	state = state[:strings.IndexByte(state, '[')]
-	var in *encounter.InteractionInput
-	for i := range b.c.Field.Interactions {
-		if string(b.c.Field.Interactions[i].ID) == conv {
-			in = &b.c.Field.Interactions[i]
-		}
-	}
-	if in == nil {
-		return nil
-	}
-	var jails []string
-	for _, s := range sortedKeys(in.Outcomes) {
-		for _, c := range in.Outcomes[s] {
-			if c.Jail != nil && !contains(jails, s) {
-				jails = append(jails, s)
-			}
-		}
-	}
-	if len(jails) == 0 {
-		return nil
-	}
-	// What takes them: the beats into the arresting state, and the lines
-	// that send those beats.
-	var into []string
-	var beats []machine.Beat
-	for _, s := range sortedKeys(in.Recipe.States) {
-		for _, tr := range in.Recipe.States[s].Transitions {
-			if tr.To == state {
-				into = append(into, fmt.Sprintf("from %s on %s", quote(s), quote(string(tr.On))))
-				beats = append(beats, tr.On)
-			}
-		}
-	}
-	var takers []string
-	var arrests []Connection
-	for _, site := range b.lineSites() {
-		a := site.option.Advance
-		if a == nil || string(a.Interaction) != conv {
-			continue
-		}
-		for _, beat := range beats {
-			if a.Failure == beat || a.Success == beat {
-				verdict := "a miss"
-				if a.Success == beat {
-					verdict = "a win"
-				}
-				takers = append(takers, fmt.Sprintf("%s of %s (%s)", verdict, quote(site.option.ID), site.member))
-				arrests = append(arrests, Connection{Kind: "line", ID: wayLineID(site.member, site.option.ID), Role: "arrests"})
-				break
-			}
-		}
-	}
-	taken := fmt.Sprintf("The party is taken on entering %s", quote(state))
-	if len(into) > 0 {
-		taken += ", which the conversation enters " + joinOr(into)
-	}
-	if len(takers) > 0 {
-		taken += "; the lines that step it so are " + joinAnd(takers)
-	}
-	taken += "."
-	var out []Statement
-	for _, site := range b.lineSites() {
-		a := site.option.Advance
-		if a == nil || string(a.Interaction) != conv || a.Success == "" {
-			continue
-		}
-		var to []string
-		for _, t := range targetsOf(in.Recipe, a.Success) {
-			if contains(jails, t) {
-				to = append(to, t)
-			}
-		}
-		if len(to) == 0 {
-			continue
-		}
-		o := site.option
-		short := b.shortName(site.member)
-		f := ctx.facets(site.path, short)
-		lead, tail := lineHow(o, f)
-		cs := []Connection{{Kind: "line", ID: wayLineID(site.member, o.ID), Role: "by"}, {Kind: "creature", ID: site.member, Role: "by"},
-			{Kind: "conversation", ID: conv, Role: "by"}}
-		if o.Checked() {
-			cs = append(cs, methodsOf(o.Check)...)
-		} else {
-			cs = append(cs, method("free"))
-		}
-		cs = append(cs, b.needsOf(o.Requires)...)
-		cs = append(cs, arrests...)
-		cs = append(cs, f.onMiss...)
-		s := selfIn(fmt.Sprintf("The line %s of %s carries %s: %s; its %s steps %s to %s, whose jail sets the taken down "+
-			"there, without walking the way between. %s Until a taken member says it, the taken stay held where they were "+
-			"taken.%s", quote(o.ID), b.creature(site.member), joinWords, lead, winWord(o), quote(conv), joinOr(quoteAll(to)),
-			taken, tail), short)
-		out = append(out, wayStmt(KindWayPassage, join, "", "line:"+site.member+":"+o.ID, site.path, s, cs...))
-	}
-	return out
 }

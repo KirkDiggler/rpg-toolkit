@@ -124,14 +124,3 @@ func TestDungeonspec_AStatesStatusIsRefusedWhereItIsWrong(t *testing.T) {
 		})
 	}
 }
-
-// Test 2, a conversation's state: refused at its path.
-func TestDungeonspec_AConversationsStateGivesNoStatus(t *testing.T) {
-	root := stateStatusDeclared + strings.Replace(frontGateSource, "        admitted: { terminal: true }\n",
-		"        admitted: { terminal: true }\n", 1) +
-		"    outcomes:\n      admitted:\n        - apply_status: { status: " + stateStatusID + ", to: speaker }\n"
-	errs := refusals(t, gateWith(root, guestClaim))
-
-	requireRefusedAt(t, errs, "interactions.front-gate.outcomes.admitted[0]",
-		"a conversation's state gives no status: a line's row gives one, or a creature's own machine does on entering a state")
-}

@@ -417,21 +417,6 @@ func (s *WaysSiteSuite) TestWays_Site_TwoApproachesWithOneToolKeepBothParts() {
 	s.Equal([]string{"ability:dex=12+tool:dnd5e:item:thieves-tools", "ability:int=12+tool:dnd5e:item:thieves-tools"}, approaches(*w))
 }
 
-// TestWays_Site_AnArrestWithNoJailHasNoWay: the hail site's arrest has no
-// jail, so nobody passes and no way is said (the join says so).
-func (s *WaysSiteSuite) TestWays_Site_AnArrestWithNoJailHasNoWay() {
-	rb, err := readback.Of(arrestingHailSite(s.T(), "    approach: { within: 2 }\n"))
-	s.Require().NoError(err)
-	var passages int
-	for _, j := range joinsOf(rb) {
-		if j.Kind == readback.KindJoinPassage {
-			passages++
-			s.Empty(waysThrough(rb, j.About.ID))
-		}
-	}
-	s.Equal(1, passages)
-}
-
 // g1Pass is g1's post's pass, to replace.
 const g1Pass = "            pass: { noted: admitted }\n            at:\n              - { q: 2, r: 0 }"
 

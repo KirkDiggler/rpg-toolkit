@@ -270,38 +270,6 @@
               "path": "room.room.monsterBindings.captain.options[0].check"
             },
             {
-              "kind": "line.requires",
-              "about": {
-                "kind": "creature",
-                "id": "captain"
-              },
-              "sentence": "The line “We’re invited guests of His Majesty, here for the feast.” (`guest`) is offered to a speaker only while the conversation `front-gate` is in one of the states `fresh` or `warned-troupe` (one state for the whole run, not per speaker).",
-              "path": "room.room.monsterBindings.captain.options[0].requires[0]",
-              "connects": [
-                {
-                  "kind": "conversation",
-                  "id": "front-gate",
-                  "role": "asks"
-                }
-              ]
-            },
-            {
-              "kind": "line.advance",
-              "about": {
-                "kind": "creature",
-                "id": "captain"
-              },
-              "sentence": "Said to Guard (captain), the line “We’re invited guests of His Majesty, here for the feast.” (`guest`): winning it steps the conversation `front-gate` with the beat `admitted`, which moves it from `fresh` to `admitted` or from `warned-troupe` to `admitted`; missing it steps the conversation `front-gate` with the beat `guest-failed`, which moves it from `fresh` to `warned-guest` or from `warned-troupe` to `arrested` (the line is offered only in `fresh` or `warned-troupe`).",
-              "path": "room.room.monsterBindings.captain.options[0].advance",
-              "connects": [
-                {
-                  "kind": "conversation",
-                  "id": "front-gate",
-                  "role": "advances"
-                }
-              ]
-            },
-            {
               "kind": "line.row",
               "about": {
                 "kind": "creature",
@@ -408,38 +376,6 @@
               ]
             },
             {
-              "kind": "line.requires",
-              "about": {
-                "kind": "shared-lines",
-                "id": "gate-claims"
-              },
-              "sentence": "The line “We’re the troupe for tonight’s feast.” (`troupe`) is offered to a speaker only while the conversation `front-gate` is in one of the states `fresh` or `warned-guest` (one state for the whole run, not per speaker).",
-              "path": "conversations.gate-claims.lines[0].requires[1]",
-              "connects": [
-                {
-                  "kind": "conversation",
-                  "id": "front-gate",
-                  "role": "asks"
-                }
-              ]
-            },
-            {
-              "kind": "line.advance",
-              "about": {
-                "kind": "shared-lines",
-                "id": "gate-claims"
-              },
-              "sentence": "Said to the carrier, the line “We’re the troupe for tonight’s feast.” (`troupe`): winning it steps the conversation `front-gate` with the beat `admitted`, which moves it from `fresh` to `admitted` or from `warned-guest` to `admitted`; missing it steps the conversation `front-gate` with the beat `troupe-failed`, which moves it from `fresh` to `warned-troupe` or from `warned-guest` to `arrested` (the line is offered only in `fresh` or `warned-guest`).",
-              "path": "conversations.gate-claims.lines[0].advance",
-              "connects": [
-                {
-                  "kind": "conversation",
-                  "id": "front-gate",
-                  "role": "advances"
-                }
-              ]
-            },
-            {
               "kind": "line.row",
               "about": {
                 "kind": "shared-lines",
@@ -474,38 +410,6 @@
               ]
             },
             {
-              "kind": "line.requires",
-              "about": {
-                "kind": "shared-lines",
-                "id": "gate-claims"
-              },
-              "sentence": "The line “We’ll come quietly.” (`come-quietly`) is offered to a speaker only while the conversation `front-gate` is in the state `arrested` (one state for the whole run, not per speaker).",
-              "path": "conversations.gate-claims.lines[1].requires[0]",
-              "connects": [
-                {
-                  "kind": "conversation",
-                  "id": "front-gate",
-                  "role": "asks"
-                }
-              ]
-            },
-            {
-              "kind": "line.advance",
-              "about": {
-                "kind": "shared-lines",
-                "id": "gate-claims"
-              },
-              "sentence": "Said to the carrier, the line “We’ll come quietly.” (`come-quietly`): winning it steps the conversation `front-gate` with the beat `came-quietly`, which moves it from `arrested` to `admitted` (the line is offered only in `arrested`).",
-              "path": "conversations.gate-claims.lines[1].advance",
-              "connects": [
-                {
-                  "kind": "conversation",
-                  "id": "front-gate",
-                  "role": "advances"
-                }
-              ]
-            },
-            {
               "kind": "line.row",
               "about": {
                 "kind": "shared-lines",
@@ -527,22 +431,6 @@
                   "kind": "shared-lines",
                   "id": "gate-claims",
                   "role": "said-to"
-                }
-              ]
-            },
-            {
-              "kind": "line.requires",
-              "about": {
-                "kind": "shared-lines",
-                "id": "gate-claims"
-              },
-              "sentence": "The line “You will never take me alive.” (`never-alive`) is offered to a speaker only while the conversation `front-gate` is in the state `arrested` (one state for the whole run, not per speaker).",
-              "path": "conversations.gate-claims.lines[2].requires[0]",
-              "connects": [
-                {
-                  "kind": "conversation",
-                  "id": "front-gate",
-                  "role": "asks"
                 }
               ]
             },
@@ -584,24 +472,8 @@
                 "kind": "shared-lines",
                 "id": "gate-claims"
               },
-              "sentence": "The line “They’re with us. The captain let us in.” (`vouch`) is offered to a speaker only while the conversation `front-gate` is in the state `admitted` (one state for the whole run, not per speaker).",
-              "path": "conversations.gate-claims.lines[3].requires[0]",
-              "connects": [
-                {
-                  "kind": "conversation",
-                  "id": "front-gate",
-                  "role": "asks"
-                }
-              ]
-            },
-            {
-              "kind": "line.requires",
-              "about": {
-                "kind": "shared-lines",
-                "id": "gate-claims"
-              },
               "sentence": "The line “They’re with us. The captain let us in.” (`vouch`) is offered to a speaker only while the carrier has noted `admitted` about the speaker.",
-              "path": "conversations.gate-claims.lines[3].requires[1]",
+              "path": "conversations.gate-claims.lines[3].requires[0]",
               "connects": [
                 {
                   "kind": "topic",
@@ -649,7 +521,7 @@
                 "kind": "shared-lines",
                 "id": "gate-claims"
               },
-              "sentence": "When the line “They’re with us. The captain let us in.” (`vouch`) is said, the carrier — the creature the line is said to — is given the topic `admitted`, and notes it about the speaker and each member of the speaker's party that the carrier sees at that moment (the carrier notes nothing about a member out of its sight). Every other creature that carries the conversation `front-gate` (of Guard (gate-1), Guard (gate-2) and Guard (captain), each but the one the line was said to), was among those the line's words reached when it was said, and is up, notes `admitted` about the same members too, having heard it, whether or not it sees them itself; one the words did not reach notes nothing, even if it saw the line said. When the one given it notes it about nobody, nobody else notes anything either.",
+              "sentence": "When the line “They’re with us. The captain let us in.” (`vouch`) is said, the carrier — the creature the line is said to — is given the topic `admitted`, and notes it about the speaker and each member of the speaker's party that the carrier sees at that moment (the carrier notes nothing about a member out of its sight). Every other creature whose ears the line's words reached when it was said, that is up and is not of the speaker's party, notes `admitted` about the same members too, having heard it, whether or not it sees them itself; one the words did not reach notes nothing, even if it saw the line said. When the one given it notes it about nobody, nobody else notes anything either.",
               "path": "conversations.gate-claims.lines[3].success[0].give",
               "connects": [
                 {
@@ -699,539 +571,12 @@
                   "at": "admitted"
                 },
                 {
-                  "kind": "creature",
-                  "id": "gate-1",
-                  "role": "may-note",
-                  "is": "heard",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "gate-2",
-                  "role": "may-note",
-                  "is": "heard",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "captain",
-                  "role": "may-note",
-                  "is": "heard",
-                  "at": "admitted"
-                },
-                {
                   "kind": "option",
                   "id": "vouch",
                   "role": "on",
                   "is": "said"
                 }
               ]
-            }
-          ]
-        },
-        {
-          "title": "Conversation `front-gate`",
-          "about": {
-            "kind": "conversation",
-            "id": "front-gate"
-          },
-          "statements": [
-            {
-              "kind": "conversation",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "The conversation `front-gate` has one state for the whole run, shared by every speaker and every carrier; it starts in `fresh`. Its carriers, the creatures whose lines read or step it, are Guard (gate-1), Guard (gate-2) and Guard (captain). Its recipe is `site:interactions:front-gate`.",
-              "path": "interactions.front-gate",
-              "connects": [
-                {
-                  "kind": "creature",
-                  "id": "gate-1",
-                  "role": "carries"
-                },
-                {
-                  "kind": "creature",
-                  "id": "gate-2",
-                  "role": "carries"
-                },
-                {
-                  "kind": "creature",
-                  "id": "captain",
-                  "role": "carries"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.approach",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "When a character's own step ends within 2 cells of a carrier who sees them and whom they see, both up and out of a fight, and that carrier offers them a line that steps `front-gate`, the nearest such carrier (then by id) hails them and hears the beat `approached`, unless `front-gate` is already addressing someone. A line that only reads `front-gate` does not hail. It is opened within 2 cells, and stands while the other conditions hold and the character is within Speak reach of that carrier (never less than 2 cells); it ends when any fails.",
-              "path": "interactions.front-gate.approach"
-            },
-            {
-              "kind": "conversation.hailers",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "Who can hail for `front-gate`, by its state: in `fresh`, Guard (gate-1) and Guard (gate-2) (by `troupe`, if the speaker knows the fact `feast-tonight`), and Guard (captain) (by `guest`; by `troupe`, if the speaker knows the fact `feast-tonight`); in `arrested`, Guard (gate-1), Guard (gate-2) and Guard (captain) (by `come-quietly`); in `warned-guest`, Guard (gate-1), Guard (gate-2) and Guard (captain) (by `troupe`, if the speaker knows the fact `feast-tonight`); in `warned-troupe`, Guard (captain) (by `guest`); in `admitted`, nobody.",
-              "path": "interactions.front-gate.approach",
-              "connects": [
-                {
-                  "kind": "creature",
-                  "id": "gate-1",
-                  "role": "carries"
-                },
-                {
-                  "kind": "creature",
-                  "id": "gate-2",
-                  "role": "carries"
-                },
-                {
-                  "kind": "creature",
-                  "id": "captain",
-                  "role": "carries"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.state",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "In the state `fresh`, the conversation `front-gate` listens for 3 beats.",
-              "path": "interactions.front-gate.recipe.states.fresh"
-            },
-            {
-              "kind": "conversation.transition",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "In the state `fresh`, the beat `guest-failed` moves the conversation to `warned-guest` (“the guest claim failed”). The beat is sent by missing `guest` said to Guard (captain).",
-              "path": "interactions.front-gate.recipe.states.fresh.transitions[0]"
-            },
-            {
-              "kind": "conversation.transition",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "In the state `fresh`, the beat `troupe-failed` moves the conversation to `warned-troupe` (“the troupe claim failed”). The beat is sent by missing `troupe` said to Guard (gate-1), missing `troupe` said to Guard (gate-2) or missing `troupe` said to Guard (captain).",
-              "path": "interactions.front-gate.recipe.states.fresh.transitions[1]"
-            },
-            {
-              "kind": "conversation.transition",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "In the state `fresh`, the beat `admitted` moves the conversation to `admitted` (“let through”). The beat is sent by winning `troupe` said to Guard (gate-1), winning `troupe` said to Guard (gate-2), winning `guest` said to Guard (captain) or winning `troupe` said to Guard (captain).",
-              "path": "interactions.front-gate.recipe.states.fresh.transitions[2]"
-            },
-            {
-              "kind": "conversation.state",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "The state `admitted` of `front-gate` is final: once entered, nothing moves the conversation again.",
-              "path": "interactions.front-gate.recipe.states.admitted"
-            },
-            {
-              "kind": "conversation.state",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "In the state `arrested`, the conversation `front-gate` listens for 1 beat.",
-              "path": "interactions.front-gate.recipe.states.arrested"
-            },
-            {
-              "kind": "conversation.transition",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "In the state `arrested`, the beat `came-quietly` moves the conversation to `admitted` (“the arrested went quietly”). The beat is sent by saying `come-quietly` to Guard (gate-1), saying `come-quietly` to Guard (gate-2) or saying `come-quietly` to Guard (captain).",
-              "path": "interactions.front-gate.recipe.states.arrested.transitions[0]"
-            },
-            {
-              "kind": "conversation.state",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "In the state `warned-guest`, the conversation `front-gate` listens for 2 beats.",
-              "path": "interactions.front-gate.recipe.states.warned-guest"
-            },
-            {
-              "kind": "conversation.transition",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "In the state `warned-guest`, the beat `troupe-failed` moves the conversation to `arrested` (“the second claim failed”). The beat is sent by missing `troupe` said to Guard (gate-1), missing `troupe` said to Guard (gate-2) or missing `troupe` said to Guard (captain).",
-              "path": "interactions.front-gate.recipe.states.warned-guest.transitions[0]"
-            },
-            {
-              "kind": "conversation.transition",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "In the state `warned-guest`, the beat `admitted` moves the conversation to `admitted` (“let through”). The beat is sent by winning `troupe` said to Guard (gate-1), winning `troupe` said to Guard (gate-2) or winning `troupe` said to Guard (captain).",
-              "path": "interactions.front-gate.recipe.states.warned-guest.transitions[1]"
-            },
-            {
-              "kind": "conversation.state",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "In the state `warned-troupe`, the conversation `front-gate` listens for 2 beats.",
-              "path": "interactions.front-gate.recipe.states.warned-troupe"
-            },
-            {
-              "kind": "conversation.transition",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "In the state `warned-troupe`, the beat `guest-failed` moves the conversation to `arrested` (“the second claim failed”). The beat is sent by missing `guest` said to Guard (captain).",
-              "path": "interactions.front-gate.recipe.states.warned-troupe.transitions[0]"
-            },
-            {
-              "kind": "conversation.transition",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "In the state `warned-troupe`, the beat `admitted` moves the conversation to `admitted` (“let through”). The beat is sent by winning `guest` said to Guard (captain).",
-              "path": "interactions.front-gate.recipe.states.warned-troupe.transitions[1]"
-            },
-            {
-              "kind": "conversation.outcome",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "When the conversation `front-gate` enters `admitted`, the creature the deciding line was said to (whichever of Guard (gate-1), Guard (gate-2) and Guard (captain) that was) is given the topic `admitted`, and notes it about the speaker and each member of the speaker's party that the creature sees at that moment (the creature notes nothing about a member out of its sight). Every other creature that carries the conversation `front-gate` (of Guard (gate-1), Guard (gate-2) and Guard (captain), each but the one the line was said to), was among those the line's words reached when it was said, and is up, notes `admitted` about the same members too, having heard it, whether or not it sees them itself; one the words did not reach notes nothing, even if it saw the line said. When the one given it notes it about nobody, nobody else notes anything either.",
-              "path": "interactions.front-gate.outcomes.admitted[0].give",
-              "connects": [
-                {
-                  "kind": "topic",
-                  "id": "admitted",
-                  "role": "grants"
-                },
-                {
-                  "kind": "who",
-                  "id": "party_in_sight",
-                  "role": "about",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "who",
-                  "id": "spoken_to",
-                  "role": "takes",
-                  "is": "judgement",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "who",
-                  "id": "carriers_who_witnessed",
-                  "role": "takes",
-                  "is": "heard",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "gate-1",
-                  "role": "may-note",
-                  "is": "judgement",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "gate-2",
-                  "role": "may-note",
-                  "is": "judgement",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "captain",
-                  "role": "may-note",
-                  "is": "judgement",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "gate-1",
-                  "role": "may-note",
-                  "is": "heard",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "gate-2",
-                  "role": "may-note",
-                  "is": "heard",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "captain",
-                  "role": "may-note",
-                  "is": "heard",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "conversation",
-                  "id": "front-gate",
-                  "role": "enters",
-                  "is": "admitted"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.asked",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "The line `troupe` said to Guard (gate-1) is offered only while `front-gate` is in `fresh` or `warned-guest`.",
-              "path": "conversations.gate-claims.lines[0].requires[1]",
-              "connects": [
-                {
-                  "kind": "creature",
-                  "id": "gate-1",
-                  "role": "carries"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.asked",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "The line `come-quietly` said to Guard (gate-1) is offered only while `front-gate` is in `arrested`.",
-              "path": "conversations.gate-claims.lines[1].requires[0]",
-              "connects": [
-                {
-                  "kind": "creature",
-                  "id": "gate-1",
-                  "role": "carries"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.asked",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "The line `never-alive` said to Guard (gate-1) is offered only while `front-gate` is in `arrested`.",
-              "path": "conversations.gate-claims.lines[2].requires[0]",
-              "connects": [
-                {
-                  "kind": "creature",
-                  "id": "gate-1",
-                  "role": "carries"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.asked",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "The line `vouch` said to Guard (gate-1) is offered only while `front-gate` is in `admitted`.",
-              "path": "conversations.gate-claims.lines[3].requires[0]",
-              "connects": [
-                {
-                  "kind": "creature",
-                  "id": "gate-1",
-                  "role": "carries"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.asked",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "The line `troupe` said to Guard (gate-2) is offered only while `front-gate` is in `fresh` or `warned-guest`.",
-              "path": "conversations.gate-claims.lines[0].requires[1]",
-              "connects": [
-                {
-                  "kind": "creature",
-                  "id": "gate-2",
-                  "role": "carries"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.asked",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "The line `come-quietly` said to Guard (gate-2) is offered only while `front-gate` is in `arrested`.",
-              "path": "conversations.gate-claims.lines[1].requires[0]",
-              "connects": [
-                {
-                  "kind": "creature",
-                  "id": "gate-2",
-                  "role": "carries"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.asked",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "The line `never-alive` said to Guard (gate-2) is offered only while `front-gate` is in `arrested`.",
-              "path": "conversations.gate-claims.lines[2].requires[0]",
-              "connects": [
-                {
-                  "kind": "creature",
-                  "id": "gate-2",
-                  "role": "carries"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.asked",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "The line `vouch` said to Guard (gate-2) is offered only while `front-gate` is in `admitted`.",
-              "path": "conversations.gate-claims.lines[3].requires[0]",
-              "connects": [
-                {
-                  "kind": "creature",
-                  "id": "gate-2",
-                  "role": "carries"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.asked",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "The line `guest` said to Guard (captain) is offered only while `front-gate` is in `fresh` or `warned-troupe`.",
-              "path": "room.room.monsterBindings.captain.options[0].requires[0]",
-              "connects": [
-                {
-                  "kind": "creature",
-                  "id": "captain",
-                  "role": "carries"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.asked",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "The line `troupe` said to Guard (captain) is offered only while `front-gate` is in `fresh` or `warned-guest`.",
-              "path": "conversations.gate-claims.lines[0].requires[1]",
-              "connects": [
-                {
-                  "kind": "creature",
-                  "id": "captain",
-                  "role": "carries"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.asked",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "The line `come-quietly` said to Guard (captain) is offered only while `front-gate` is in `arrested`.",
-              "path": "conversations.gate-claims.lines[1].requires[0]",
-              "connects": [
-                {
-                  "kind": "creature",
-                  "id": "captain",
-                  "role": "carries"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.asked",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "The line `never-alive` said to Guard (captain) is offered only while `front-gate` is in `arrested`.",
-              "path": "conversations.gate-claims.lines[2].requires[0]",
-              "connects": [
-                {
-                  "kind": "creature",
-                  "id": "captain",
-                  "role": "carries"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.asked",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "The line `vouch` said to Guard (captain) is offered only while `front-gate` is in `admitted`.",
-              "path": "conversations.gate-claims.lines[3].requires[0]",
-              "connects": [
-                {
-                  "kind": "creature",
-                  "id": "captain",
-                  "role": "carries"
-                }
-              ]
-            },
-            {
-              "kind": "conversation.engine-rule",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "Engine rule, not authored: while a checked line that reads or steps `front-gate` waits on its speaker's decision about a held benefit, every line that reads or steps `front-gate` is pending for every speaker until that roll is settled or released.",
-              "path": "(engine rule)"
-            },
-            {
-              "kind": "conversation.engine-rule",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "Engine rule, not authored: if the speaker and the creature spoken to lose reach or sight of each other while that roll waits, the speaker keeps the roll they made: it is settled as rolled, judged where the words were spoken.",
-              "path": "(engine rule)"
-            },
-            {
-              "kind": "conversation.engine-rule",
-              "about": {
-                "kind": "conversation",
-                "id": "front-gate"
-              },
-              "sentence": "Engine rule, not authored: a reply sent from a menu offered before `front-gate` last changed (a state change, or a roll beginning or ending its wait on it) is refused with nothing spent; the speaker must be offered the menu again.",
-              "path": "(engine rule)"
             }
           ]
         }
@@ -1257,7 +602,7 @@
                 "kind": "topic",
                 "id": "admitted"
               },
-              "sentence": "The file does not say what the topic `admitted` means: topics carry no declared meaning yet. It is granted in 2 places and asked for or woken on in 1 place.",
+              "sentence": "The file does not say what the topic `admitted` means: topics carry no declared meaning yet. It is granted in 1 place and asked for or woken on in 1 place.",
               "path": "conversations.gate-claims.lines[3].success[0].give"
             },
             {
@@ -1266,7 +611,7 @@
                 "kind": "topic",
                 "id": "admitted"
               },
-              "sentence": "When the line “They’re with us. The captain let us in.” (`vouch`) is said, the carrier — the creature the line is said to — is given the topic `admitted`, and notes it about the speaker and each member of the speaker's party that the carrier sees at that moment (the carrier notes nothing about a member out of its sight). Every other creature that carries the conversation `front-gate` (of Guard (gate-1), Guard (gate-2) and Guard (captain), each but the one the line was said to), was among those the line's words reached when it was said, and is up, notes `admitted` about the same members too, having heard it, whether or not it sees them itself; one the words did not reach notes nothing, even if it saw the line said. When the one given it notes it about nobody, nobody else notes anything either.",
+              "sentence": "When the line “They’re with us. The captain let us in.” (`vouch`) is said, the carrier — the creature the line is said to — is given the topic `admitted`, and notes it about the speaker and each member of the speaker's party that the carrier sees at that moment (the carrier notes nothing about a member out of its sight). Every other creature whose ears the line's words reached when it was said, that is up and is not of the speaker's party, notes `admitted` about the same members too, having heard it, whether or not it sees them itself; one the words did not reach notes nothing, even if it saw the line said. When the one given it notes it about nobody, nobody else notes anything either.",
               "path": "conversations.gate-claims.lines[3].success[0].give",
               "connects": [
                 {
@@ -1316,115 +661,10 @@
                   "at": "admitted"
                 },
                 {
-                  "kind": "creature",
-                  "id": "gate-1",
-                  "role": "may-note",
-                  "is": "heard",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "gate-2",
-                  "role": "may-note",
-                  "is": "heard",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "captain",
-                  "role": "may-note",
-                  "is": "heard",
-                  "at": "admitted"
-                },
-                {
                   "kind": "option",
                   "id": "vouch",
                   "role": "on",
                   "is": "said"
-                }
-              ]
-            },
-            {
-              "kind": "topic.grant",
-              "about": {
-                "kind": "topic",
-                "id": "admitted"
-              },
-              "sentence": "When the conversation `front-gate` enters `admitted`, the creature the deciding line was said to (whichever of Guard (gate-1), Guard (gate-2) and Guard (captain) that was) is given the topic `admitted`, and notes it about the speaker and each member of the speaker's party that the creature sees at that moment (the creature notes nothing about a member out of its sight). Every other creature that carries the conversation `front-gate` (of Guard (gate-1), Guard (gate-2) and Guard (captain), each but the one the line was said to), was among those the line's words reached when it was said, and is up, notes `admitted` about the same members too, having heard it, whether or not it sees them itself; one the words did not reach notes nothing, even if it saw the line said. When the one given it notes it about nobody, nobody else notes anything either.",
-              "path": "interactions.front-gate.outcomes.admitted[0].give",
-              "connects": [
-                {
-                  "kind": "topic",
-                  "id": "admitted",
-                  "role": "grants"
-                },
-                {
-                  "kind": "who",
-                  "id": "party_in_sight",
-                  "role": "about",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "who",
-                  "id": "spoken_to",
-                  "role": "takes",
-                  "is": "judgement",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "who",
-                  "id": "carriers_who_witnessed",
-                  "role": "takes",
-                  "is": "heard",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "gate-1",
-                  "role": "may-note",
-                  "is": "judgement",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "gate-2",
-                  "role": "may-note",
-                  "is": "judgement",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "captain",
-                  "role": "may-note",
-                  "is": "judgement",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "gate-1",
-                  "role": "may-note",
-                  "is": "heard",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "gate-2",
-                  "role": "may-note",
-                  "is": "heard",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "creature",
-                  "id": "captain",
-                  "role": "may-note",
-                  "is": "heard",
-                  "at": "admitted"
-                },
-                {
-                  "kind": "conversation",
-                  "id": "front-gate",
-                  "role": "enters",
-                  "is": "admitted"
                 }
               ]
             },
@@ -1435,7 +675,7 @@
                 "id": "admitted"
               },
               "sentence": "The line “They’re with us. The captain let us in.” (`vouch`) is offered to a speaker only while the carrier has noted `admitted` about the speaker.",
-              "path": "conversations.gate-claims.lines[3].requires[1]",
+              "path": "conversations.gate-claims.lines[3].requires[0]",
               "connects": [
                 {
                   "kind": "topic",

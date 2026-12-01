@@ -55,6 +55,38 @@ func (*retiredSceneMove) UnmarshalYAML(node *yaml.Node) error {
 	return retiredAt(node, sceneMoveIsRelocate)
 }
 
+// interactionsAreRetired is the refusal of the retired root `interactions:`
+// (rpg-project#989, road step 8).
+const interactionsAreRetired = "`interactions` is retired: a conversation is no longer one machine for the whole run. " +
+	"Give each speaker a routine (`behaviors:`, `behaviorDefinitions:`) whose states give notes and statuses, " +
+	"write the lines once under `conversations:`, and let a line ask `noted:` and give with `heard_by`"
+
+// advanceIsRetired is the refusal of a line's retired `advance:`.
+const advanceIsRetired = "`advance` is retired: a line no longer steps a conversation. " +
+	"A speaker's own routine hears the line (`on: heard`, `heard.claim`) and steps itself, " +
+	"or the line's row gives a note (`give:`)"
+
+// requiredInteractionIsRetired is the refusal of a line's retired
+// `requires: - interaction:`, read by [PredicateSpec.UnmarshalYAML].
+const requiredInteractionIsRetired = "`interaction` is retired as a requirement: " +
+	"ask what the one spoken to has noted, `noted: <topic>` or `noted: { topic, as, about }`"
+
+// retiredInteractions is the root's retired `interactions:` ([interactionsAreRetired]).
+type retiredInteractions struct{}
+
+// UnmarshalYAML refuses the old word, naming what to write now.
+func (*retiredInteractions) UnmarshalYAML(node *yaml.Node) error {
+	return retiredAt(node, interactionsAreRetired)
+}
+
+// retiredAdvance is a line's retired `advance:` ([advanceIsRetired]).
+type retiredAdvance struct{}
+
+// UnmarshalYAML refuses the old word, naming what to write now.
+func (*retiredAdvance) UnmarshalYAML(node *yaml.Node) error {
+	return retiredAt(node, advanceIsRetired)
+}
+
 // retiredStateHolds is a state's retired `holds:` ([stateHoldsIsPost]).
 type retiredStateHolds struct{}
 

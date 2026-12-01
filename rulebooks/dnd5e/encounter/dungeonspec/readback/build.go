@@ -25,10 +25,6 @@ type builder struct {
 	declIndex map[string]int
 	factions  map[string]int // faction id → index in factions[]
 
-	// carriers is, by conversation, every creature whose lines read or step
-	// it, in declaration order.
-	carriers map[string][]string
-
 	// hubs collects every statement that grants, asks for, teaches or wakes
 	// on a topic or a fact, for the hub sections.
 	hubs []Statement
@@ -60,7 +56,7 @@ func newBuilder(spec *dungeonspec.SingleRoomSpec, c *dungeonspec.Compiled, raw [
 	b := &builder{
 		spec: spec, c: c, doc: newDocument(raw),
 		names: map[string]string{}, monsters: map[string]*dungeonspec.MonsterPlacement{},
-		declIndex: map[string]int{}, factions: map[string]int{}, carriers: map[string][]string{},
+		declIndex: map[string]int{}, factions: map[string]int{},
 		bundleSaid: map[string]string{}, doorHolders: map[string][]string{},
 		convCarriers: map[string][]Connection{}, convLines: map[string][]encounter.Option{},
 		convLinePaths: map[string][]string{}, convFrom: map[string]string{},
@@ -88,19 +84,6 @@ func newBuilder(spec *dungeonspec.SingleRoomSpec, c *dungeonspec.Compiled, raw [
 			door := b.unqualify(string(m.Posts[state].Door))
 			if !contains(b.doorHolders[door], d.ID) {
 				b.doorHolders[door] = append(b.doorHolders[door], d.ID)
-			}
-		}
-		seen := map[string]bool{}
-		for _, o := range b.linesOf(m) {
-			if id, ok := optionInteraction(o); ok && !seen[id] {
-				seen[id] = true
-				b.carriers[id] = append(b.carriers[id], d.ID)
-			}
-			for _, t := range o.Requires {
-				if ti, ok := t.(encounter.TriggerInteraction); ok && !seen[string(ti.Interaction)] {
-					seen[string(ti.Interaction)] = true
-					b.carriers[string(ti.Interaction)] = append(b.carriers[string(ti.Interaction)], d.ID)
-				}
 			}
 		}
 	}
@@ -156,20 +139,6 @@ func (b *builder) unqualify(id string) string {
 
 // linesOf is the lines a creature can be spoken to with, as compiled.
 func (b *builder) linesOf(m *dungeonspec.MonsterPlacement) []encounter.Option { return m.Options }
-
-// optionInteraction is the conversation a line reads or steps: its advance,
-// else its first interaction requirement.
-func optionInteraction(o encounter.Option) (string, bool) {
-	if o.Advance != nil {
-		return string(o.Advance.Interaction), true
-	}
-	for _, t := range o.Requires {
-		if ti, ok := t.(encounter.TriggerInteraction); ok {
-			return string(ti.Interaction), true
-		}
-	}
-	return "", false
-}
 
 // regionAt is the authored region whose rows hold the axial cell, and its
 // display words.
@@ -229,7 +198,7 @@ func (b *builder) build() *ReadBack {
 		Section{Title: "The place", Groups: b.place()},
 		Section{Title: "Sides", Groups: b.sides()},
 		Section{Title: "Creatures", Groups: b.creatureGroups()},
-		Section{Title: "Conversations", Groups: append(b.sharedLineGroups(), b.conversations()...)},
+		Section{Title: "Conversations", Groups: b.sharedLineGroups()},
 		Section{Title: "Routines", Groups: b.routines()},
 	)
 	// THE JOINS, under the place but said last of the sections above: a

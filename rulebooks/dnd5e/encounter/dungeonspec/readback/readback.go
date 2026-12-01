@@ -86,7 +86,6 @@ const (
 	KindLine        Kind = "line"
 	KindLineCheck   Kind = "line.check"
 	KindLineRequire Kind = "line.requires"
-	KindLineAdvance Kind = "line.advance"
 	KindLineRow     Kind = "line.row"
 	KindLineGrant   Kind = "line.grant"
 
@@ -96,15 +95,7 @@ const (
 	KindSharedLines Kind = "shared-lines"
 	KindUsesLines   Kind = "shared-lines.use"
 
-	KindConversation Kind = "conversation"
-	KindApproach     Kind = "conversation.approach"
-	KindHailers      Kind = "conversation.hailers"
-	KindEngineRule   Kind = "conversation.engine-rule"
-	KindDoorHold     Kind = "place.door.holders"
-	KindConvState    Kind = "conversation.state"
-	KindConvStep     Kind = "conversation.transition"
-	KindOutcome      Kind = "conversation.outcome"
-	KindConvAsked    Kind = "conversation.asked"
+	KindDoorHold Kind = "place.door.holders"
 
 	KindTopic      Kind = "topic"
 	KindTopicGrant Kind = "topic.grant"

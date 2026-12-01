@@ -39,34 +39,10 @@ CREATURES
         at room.room.monsterBindings.porter.behaviors[0]
     - The speaker can say the line “We're expected.” (`guest`) to Guard (porter). It is said at `speak` (the default): its words reach everyone in the speaker's room (the wall partition the speaker stands in), and anyone in the next room within 30 feet of the speaker by the way through an open doorway (a closed door stops them), and whoever it is said to, wherever they stand. Whoever sees the speaker is told who said it; whoever the words reach and does not see the speaker hears the words — and which line it was, the roll, whether it worked and what it taught — from someone unnamed; whoever only sees it said learns neither the words, which line it was, whether it worked, nor what it taught; whoever the words do not reach may still notice a voice by passive Perception, never a whisper; the one it is said to is named only to those who see them. It is a plain line: it rolls nothing, cannot be missed, and costs nothing on either clock.
         at room.room.monsterBindings.porter.options[0]
-    - The line “We're expected.” (`guest`) is offered to a speaker only while the conversation `gate` is in the state `fresh` (one state for the whole run, not per speaker).
-        at room.room.monsterBindings.porter.options[0].requires[0]
-    - Said to Guard (porter), the line “We're expected.” (`guest`): winning it steps the conversation `gate` with the beat `admitted`, which moves it from `fresh` to `admitted` (the line is offered only in `fresh`).
-        at room.room.monsterBindings.porter.options[0].advance
     - When the line “We're expected.” (`guest`) is said, Guard (porter) answers “In you go.”, at `speak`: its words reach everyone in Guard (porter)'s room (the wall partition Guard (porter) stands in), and anyone in the next room within 30 feet of Guard (porter) by the way through an open doorway (a closed door stops them), and whoever it is said to, wherever they stand and whoever sees Guard (porter) answer and caught none of the line is told only that Guard (porter) answered and what Guard (porter) is seen doing, and, if they see the speaker, sees the line said without its words.
         at room.room.monsterBindings.porter.options[0].success[0]
     - When the line “We're expected.” (`guest`) is said, the speaker, whether or not anyone sees them, is given the status “Welcomed” (`welcomed`). The rules apply it to them; a second giving does what the status's `again` says.
         at room.room.monsterBindings.porter.options[0].success[0].apply_status
-
-CONVERSATIONS
-
-  Conversation `gate`
-    - The conversation `gate` has one state for the whole run, shared by every speaker and every carrier; it starts in `fresh`. Its carriers, the creatures whose lines read or step it, are Guard (porter). Its recipe is `site:interactions:gate`.
-        at interactions.gate
-    - When a character's own step ends within 2 cells of a carrier who sees them and whom they see, both up and out of a fight, and that carrier offers them a line that steps `gate`, the nearest such carrier (then by id) hails them and hears the beat `approached`, unless `gate` is already addressing someone. A line that only reads `gate` does not hail. It is opened within 2 cells, and stands while the other conditions hold and the character is within Speak reach of that carrier (never less than 2 cells); it ends when any fails.
-        at interactions.gate.approach
-    - Who can hail for `gate`, by its state: in `fresh`, Guard (porter) (by `guest`); in `admitted`, nobody.
-        at interactions.gate.approach
-    - In the state `fresh`, the conversation `gate` listens for 1 beat.
-        at interactions.gate.recipe.states.fresh
-    - In the state `fresh`, the beat `admitted` moves the conversation to `admitted` (“let through”). The beat is sent by saying `guest` to Guard (porter).
-        at interactions.gate.recipe.states.fresh.transitions[0]
-    - The state `admitted` of `gate` is final: once entered, nothing moves the conversation again.
-        at interactions.gate.recipe.states.admitted
-    - The line `guest` said to Guard (porter) is offered only while `gate` is in `fresh`.
-        at room.room.monsterBindings.porter.options[0].requires[0]
-    - Engine rule, not authored: a reply sent from a menu offered before `gate` last changed (a state change, or a roll beginning or ending its wait on it) is refused with nothing spent; the speaker must be offered the menu again.
-        at (engine rule)
 
 ROUTINES
 

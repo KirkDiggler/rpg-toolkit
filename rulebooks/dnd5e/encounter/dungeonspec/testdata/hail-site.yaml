@@ -1,13 +1,13 @@
 # THE HAIL SITE (rpg-project#923, Gate S3 of #769): the cone site's one open
-# room, cut down to the gate's mechanic. Hand-written from the cone site's
-# studio export; the gate's interaction and the porter's lines are hand edits.
+# room, cut down to one civil guard and the line he says. Hand-written from
+# the cone site's studio export; the porter's line is a hand edit. The root
+# `interactions:` it once carried is retired (rpg-project#989): the read-back
+# and the lines-written-once tests build on what is left.
 #
 #   room    offset cols -8..7, rows -4..6, no wall: the party start at its
 #           south, col 0 row 6.
-#   porter  a guard at col 3 row 0, civil to the party, carrying the gate's
-#           one claim: a visitor he sees come within two cells is hailed.
-#
-# hail_site_test.go plays it.
+#   porter  a guard at col 3 row 0, civil to the party, saying one line that
+#           gives a status.
 version: 5
 key: hail-site
 play:
@@ -101,30 +101,12 @@ room:
         options:
           - id: guest
             say: We're expected.
-            requires:
-              - interaction:
-                  id: gate
-                  in: [fresh]
-            advance:
-              interaction: gate
-              success: admitted
             success:
               - say: In you go.
                 apply_status: { status: welcomed, to: speaker }
         behaviors:
           - id: policy
             use: porter-policy
-interactions:
-  gate:
-    approach: { within: 2 }
-    recipe:
-      ref: site:interactions:gate
-      initial: fresh
-      states:
-        fresh:
-          transitions:
-            - { on: admitted, to: admitted, reason: let through }
-        admitted: { terminal: true }
 behaviorDefinitions:
   porter-policy:
     recipe:

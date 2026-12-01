@@ -28,7 +28,7 @@ const (
 	advanceRetired = "`advance` is retired: a line no longer steps a conversation. " +
 		"A speaker's own routine hears the line (`on: heard`, `heard.claim`) and steps itself, " +
 		"or the line's row gives a note (`give:`)"
-	interactionRequirementRetired = "`interaction` is retired as a requirement: " +
+	requiredInteractionRetired = "`interaction` is retired as a requirement: " +
 		"ask what the one spoken to has noted, `noted: <topic>` or `noted: { topic, as, about }`"
 )
 
@@ -39,10 +39,10 @@ func anOldLine(words string) string {
 
 func TestRetiredConversationWords_ARootInteractionsIsRefusedAtItsLine(t *testing.T) {
 	source := strings.Replace(outcomesSite(), "\nroom:\n  version: 3",
-		"\ninteractions:\n  gate:\n    recipe: { ref: site:interactions:gate, initial: fresh, states: { fresh: {} } }\nroom:\n  version: 3", 1)
+		"\ninteractions: { gate: { recipe: { ref: site:interactions:gate, initial: fresh, states: { fresh: {} } } } }\nroom:\n  version: 3", 1)
 	_, err := dungeonspec.Load([]byte(source))
 	require.Error(t, err)
-	require.Contains(t, err.Error(), fmt.Sprintf("line %d: %s", lineOf(t, source, "interactions:\n  gate:"), interactionsRetired))
+	require.Contains(t, err.Error(), fmt.Sprintf("line %d: %s", lineOf(t, source, "interactions: {"), interactionsRetired))
 }
 
 func TestRetiredConversationWords_ALinesAdvanceIsRefusedAtItsLine(t *testing.T) {
@@ -63,7 +63,7 @@ func TestRetiredConversationWords_ALinesInteractionRequirementIsRefusedAtItsLine
 			_, err := dungeonspec.Load([]byte(source))
 			require.Error(t, err)
 			require.Contains(t, err.Error(),
-				fmt.Sprintf("line %d: %s", lineOf(t, source, "requires: ["), interactionRequirementRetired))
+				fmt.Sprintf("line %d: %s", lineOf(t, source, "requires: ["), requiredInteractionRetired))
 		})
 	}
 }

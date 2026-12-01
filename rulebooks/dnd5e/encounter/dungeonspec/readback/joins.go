@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -156,7 +155,6 @@ func (b *builder) joins(lines []Statement) Group {
 	}
 
 	g.Statements = append(g.Statements, b.relocatePassages(lines, topo, regionOf, hidden)...)
-	g.Statements = append(g.Statements, b.arrestPassages()...)
 
 	// THE WAYS, each right after its join (rpg-project#981).
 	ctx := newWayCtx(lines)
@@ -445,77 +443,6 @@ func linePathOf(path string) string {
 		return path
 	}
 	return path[:i+j+1]
-}
-
-// arrestPassages says one passage per arrest: from the regions of the
-// arrest's area to its cell, carried by the conversation, with the states
-// whose jail sets the taken down — or that none does.
-func (b *builder) arrestPassages() []Statement {
-	var out []Statement
-	for _, id := range sortedKeys(b.spec.Interactions) {
-		outcomes := b.spec.Interactions[id].Outcomes
-		var jails []string
-		for _, state := range sortedKeys(outcomes) {
-			for _, c := range outcomes[state] {
-				if c.Jail != nil {
-					jails = append(jails, quote(state))
-				}
-			}
-		}
-		for _, state := range sortedKeys(outcomes) {
-			for k, c := range outcomes[state] {
-				if c.Arrest == nil {
-					continue
-				}
-				path := fmt.Sprintf("interactions.%s.outcomes.%s[%d].arrest", id, state, k)
-				var from, where []string
-				for _, r := range b.arrestAreaRegions(c.Arrest, path) {
-					if r != c.Arrest.Cell {
-						from = append(from, r)
-					}
-				}
-				conns := []Connection{{Kind: "region", ID: c.Arrest.Cell, Role: "to"}}
-				for _, r := range from {
-					where = append(where, b.regionWords(r))
-					conns = append(conns, Connection{Kind: "region", ID: r, Role: "from"})
-				}
-				conns = append(conns, Connection{Kind: "conversation", ID: id, Role: "by"})
-				s := fmt.Sprintf("The conversation %s is a passage", quote(id))
-				if len(where) > 0 {
-					s += fmt.Sprintf(" from %s, the arrest's area,", joinAnd(where))
-				}
-				s += fmt.Sprintf(" to %s: entering %s takes the speaker's party", b.regionWords(c.Arrest.Cell), quote(state))
-				if len(jails) > 0 {
-					s += fmt.Sprintf(", and entering %s sets the taken down in %s, without walking the way between.",
-						joinOr(jails), b.regionWords(c.Arrest.Cell))
-				} else {
-					s += fmt.Sprintf(" and names %s as where they are held; no jail of the conversation sets them down, "+
-						"so nobody passes yet.", b.regionWords(c.Arrest.Cell))
-				}
-				out = append(out, b.stmt(KindJoinPassage,
-					Subject{Kind: "join", ID: fmt.Sprintf("passage:%s:%s:conversation-%s", strings.Join(from, "+"), c.Arrest.Cell, id)},
-					path, s, conns...))
-			}
-		}
-	}
-	return out
-}
-
-// arrestAreaRegions is the regions an arrest's area names, then the regions
-// holding its loose cells, each once, in that order.
-func (b *builder) arrestAreaRegions(a *dungeonspec.ArrestSpec, path string) []string {
-	var out []string
-	for _, r := range a.Area.Regions {
-		if !contains(out, r) {
-			out = append(out, r)
-		}
-	}
-	for _, cell := range dungeonspec.ExpandRows(a.Area.Cells, path+".area.cells", func(string, string) {}) {
-		if r := b.specRegionAt(cell.Q, cell.R); r != "" && !contains(out, r) {
-			out = append(out, r)
-		}
-	}
-	return out
 }
 
 // specRegionAt is the id of the authored region whose rows hold the axial

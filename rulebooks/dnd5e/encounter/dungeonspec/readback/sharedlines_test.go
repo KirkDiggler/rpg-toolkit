@@ -6,7 +6,6 @@ package readback_test
 import (
 	"encoding/json"
 	"os"
-	"sort"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -90,10 +89,10 @@ func (s *SharedLinesSuite) TestALineWrittenOnceGivesToEachCarrier() {
 	s.Contains(give.Connects, readback.Connection{Kind: readback.ConnWho, ID: "spoken_to", Role: "takes", Is: "judgement", At: "admitted"})
 	for _, id := range []string{"gate-1", "gate-2", "captain"} {
 		s.Contains(give.Connects, readback.Connection{Kind: "creature", ID: id, Role: readback.RoleMayNote, Is: "judgement", At: "admitted"})
-		s.Contains(give.Connects, readback.Connection{Kind: "creature", ID: id, Role: readback.RoleMayNote, Is: "heard", At: "admitted"})
 	}
-	s.Contains(give.Sentence, "each but the one the line was said to")
-	read := s.statement(readback.KindLineRequire, "conversations.gate-claims.lines[3].requires[1]")
+	s.Contains(give.Connects, readback.Connection{Kind: readback.ConnWho, ID: "carriers_who_witnessed", Role: "takes", Is: "heard", At: "admitted"})
+	s.Contains(give.Sentence, "Every other creature whose ears the line's words reached when it was said")
+	read := s.statement(readback.KindLineRequire, "conversations.gate-claims.lines[3].requires[0]")
 	for _, id := range []string{"gate-1", "gate-2", "captain"} {
 		s.Contains(read.Connects, readback.Connection{Kind: "creature", ID: id, Role: readback.RoleWhose, At: "admitted"})
 	}
@@ -120,20 +119,4 @@ func (s *SharedLinesSuite) TestACarrierSaysWhichConversationItsLinesCameFrom() {
 				"the captain's guest is the only line said under a creature")
 		}
 	}
-}
-
-// TestTheGatesAskedLinesPointAtTheConversation: the interaction's
-// statements about a line read through a conversation name the line's own
-// path, once per carrier.
-func (s *SharedLinesSuite) TestTheGatesAskedLinesPointAtTheConversation() {
-	var who []string
-	for _, st := range s.rb.Statements() {
-		if st.Kind == readback.KindConvAsked && st.Path == "conversations.gate-claims.lines[0].requires[1]" {
-			for _, c := range st.Connects {
-				who = append(who, c.ID)
-			}
-		}
-	}
-	sort.Strings(who)
-	s.Equal([]string{"captain", "gate-1", "gate-2"}, who)
 }
