@@ -119,7 +119,7 @@ func seenWantsOf(transitions []machine.Transition) (seenWants, bool) {
 func (e *Encounter) seenLeafHolds(holder, subject MemberID, l seenLeaf) bool {
 	switch l.kind {
 	case seenNotedTopic:
-		return e.hasNoted(holder, subject, l.topic)
+		return e.recognizes(holder, subject, l.topic)
 	case seenNotedAs:
 		return e.notedValue(holder, subject, l.topic) == l.value
 	case seenStanceIs:

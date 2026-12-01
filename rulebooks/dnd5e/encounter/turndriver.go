@@ -873,8 +873,7 @@ const (
 	// moved (a status that says `ends_on: relocated`, rpg-project#1335). ONE
 	// PER MEMBER MOVED, in the order the moves were asked, all in one
 	// Announce call. Announced by EVERY relocation, whoever asked for it: the
-	// exported [Encounter.Relocate], a secret passage's grant, the custody
-	// move. A relocation that is refused announces nothing.
+	// exported [Encounter.Relocate], a secret passage's grant. A relocation that is refused announces nothing.
 	//
 	// THIS IS NOT A ROUND BOUNDARY: its Round is 0. It is told before the
 	// relocation's rounds are paid.

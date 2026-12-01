@@ -558,7 +558,7 @@ func (e *Encounter) wakePassInto(raised, world bool, report *wakeReport) error {
 	e.reactionPicked = false
 	e.blockingTurned = false
 	// THE PASS READS stanceFormed AND NEVER WRITES IT: a bump, a hail and a
-	// creature's own hail own the field (barred.go, address.go, ownhail.go).
+	// creature's own hail own the field (barred.go, ownhail.go).
 	stanceBefore := e.stanceFormed
 	e.wakeParticipation = nil
 	defer func() {

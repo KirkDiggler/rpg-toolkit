@@ -186,7 +186,7 @@
 // Under the place, one statement per join between two regions
 // (rpg-project#971): at a door, on open floor (feet cross where their cells
 // touch; the sentence says whether sight does too), or by a passage that is
-// not physical (a row's `relocate`, an arrest and its jail). Feet decide a
+// not physical (a row's `relocate`). Feet decide a
 // join: a seam only sight crosses (a window) is said as a sight seam, a door
 // joining no two regions (within one, or off the floor) is said about the
 // door, and a region in no join is said to be in none. After each join, its

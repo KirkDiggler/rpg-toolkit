@@ -544,7 +544,7 @@ func (e *Encounter) react(id MemberID, b wakeBeat, scope *machine.ScopeLeaf) err
 	return e.rearmObservedBehavior(m, now)
 }
 
-// reactAsOpportunity runs a beat as an action opportunity: a bump, a hail (address.go)
+// reactAsOpportunity runs a beat as an action opportunity: a bump, a hail (ownhail.go)
 // and a sighting (rpg-project#989, the operator's ruling of 2026-11-30) are the
 // three explicitly authorized targeted reactions. No other observation is
 // upgraded to one. A creature off the world's clock, or down, does not act and

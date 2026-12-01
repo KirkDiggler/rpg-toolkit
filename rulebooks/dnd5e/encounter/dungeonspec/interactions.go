@@ -221,8 +221,7 @@ type topicValue struct{ topic, as string }
 
 // topicValues is every value each topic is given with, the document read
 // straight off (rpg-project#1007): a topic with a value everywhere it is
-// given, or nowhere. A give with none counts under the empty value, and so
-// does an arrest or a jail, which give the engine's own topics with none.
+// given, or nowhere. A give with none counts under the empty value.
 type topicValues map[string]map[string]bool
 
 // add records one give of topic as value.
@@ -238,7 +237,7 @@ func (v topicValues) add(topic, as string) {
 func (v topicValues) givesAs(topic, as string) bool { return v[topic][as] }
 
 // givenAt is one give where it is written: the path of the give, its topic and
-// its value. An arrest and a jail are gives with no path to carry a value.
+// its value.
 type givenAt struct {
 	at, topic, as string
 }
@@ -293,9 +292,8 @@ func givenValuesOf(s *SingleRoomSpec) topicValues {
 }
 
 // topicValueRefusals refuses a value where the engine would (rpg-project#1007),
-// at the `as` of the give that wrote it, in the engine's sentences: a value on
-// `arrested`, `wanted` or `jailed`, which are the engine's own and have none;
-// and a topic given with a value in one place and with none in another.
+// at the `as` of the give that wrote it, in the engine's sentences: a topic
+// given with a value in one place and with none in another.
 func topicValueRefusals(s *SingleRoomSpec, add errSink) {
 	gives := givesOf(s)
 	values := topicValues{}
@@ -305,8 +303,6 @@ func topicValueRefusals(s *SingleRoomSpec, add errSink) {
 	for _, g := range gives {
 		switch {
 		case g.as == "":
-		case slices.Contains([]string{string(encounter.TopicArrested), string(encounter.TopicWanted), string(encounter.TopicJailed)}, g.topic):
-			add(g.at+".as", fmt.Sprintf("this give gives %q as %q: %q is the engine's own topic and has no value", g.topic, g.as, g.topic))
 		case values[g.topic][""]:
 			add(g.at+".as", fmt.Sprintf("the topic %q is given as %q in one place and with no value in another: "+
 				"a topic has a value everywhere it is given, or nowhere", g.topic, g.as))

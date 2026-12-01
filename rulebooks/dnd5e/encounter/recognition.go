@@ -13,7 +13,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/play/record"
-	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 // recognition.go is ADMISSION IS RECOGNITION (rpg-project#928, the gate's
@@ -132,22 +131,12 @@ type TriggerRecognized struct {
 func (t TriggerRecognized) isTrigger() {}
 
 // Consequence is one thing that follows an interaction entering a state
-// ([InteractionInput.Outcomes]). Exactly one kind is set: [Recognition];
-// on an interaction's outcome only, [Arrest] or [Jail] (arrest.go, jail.go,
-// rpg-project#925); on a line's row only, Tells or [RelocateGrant]
+// ([InteractionInput.Outcomes]). Exactly one kind is set: [Recognition]; on a
+// line's row only, Tells or [RelocateGrant]
 // (passage.go, rpg-project#958).
 type Consequence struct {
 	// Recognize is: holders come to hold a topic about subjects.
 	Recognize *Recognition `json:"recognize,omitzero"`
-
-	// Arrest is: the speaker's party is arrested, to be held in a cell.
-	// Only on an interaction's outcome.
-	Arrest *Arrest `json:"arrest,omitzero"`
-
-	// Jail is: the taken of this interaction's arrest are moved into its
-	// cell. Only on an interaction's outcome, and only on an interaction that
-	// arrests.
-	Jail *Jail `json:"jail,omitzero"`
 
 	// Tells is: whoever caught the answer comes to hold an intel record, as
 	// a holder of it does — and so learns what it reveals (passage.go,
@@ -215,9 +204,8 @@ type Recognition struct {
 	// As is the value the note carries (rpg-project#1007): a plain string,
 	// empty meaning no value. One note is held per holder, subject and topic;
 	// a give with a different value replaces the held note, the same value
-	// confirms it. Refused on the engine's own topics ([TopicArrested],
-	// [TopicWanted], [TopicJailed]), and a topic is given with a value
-	// everywhere it is given, or nowhere.
+	// confirms it. A topic is given with a value everywhere it is given, or
+	// nowhere.
 	As string `json:"as,omitzero"`
 }
 
@@ -252,34 +240,13 @@ func validateOutcomes(id InteractionID, states map[string]bool, outcomes map[str
 		for i, c := range outcomes[state] {
 			what := fmt.Sprintf("interaction %q outcome %q consequence %d", id, state, i)
 			if c.Relocate != nil {
-				return fmt.Errorf("%s relocates: a relocate moves the speaker on a line's row; an interaction's outcome uses `jail`", what)
+				return fmt.Errorf("%s relocates: a relocate moves the speaker on a line's row; an interaction's outcome does not", what)
 			}
 			if c.Tells != "" {
 				return fmt.Errorf("%s tells a record: a line's row tells whoever caught its answer; an outcome tells nobody", what)
 			}
 			if c.ApplyStatus != nil {
 				return fmt.Errorf("%s gives a status: a line's row gives a status; an outcome gives nobody one", what)
-			}
-			if c.Jail != nil {
-				if c.Recognize != nil || c.Arrest != nil {
-					return fmt.Errorf("%s is of two kinds: one consequence is one kind", what)
-				}
-				if err := validateJailShape(what, *c.Jail); err != nil {
-					return err
-				}
-				if !arrests(outcomes) {
-					return fmt.Errorf("%s jails, and the interaction arrests nobody: a jail takes the taken of the interaction's own arrest", what)
-				}
-				continue
-			}
-			if c.Arrest != nil {
-				if c.Recognize != nil {
-					return fmt.Errorf("%s is of two kinds: one consequence is one kind", what)
-				}
-				if err := validateArrestShape(what, *c.Arrest); err != nil {
-					return err
-				}
-				continue
 			}
 			if err := validateConsequence(what, c, true); err != nil {
 				return err
@@ -301,16 +268,10 @@ func validateConsequence(what string, c Consequence, _ bool) error {
 		return validatePassageGrant(what, c)
 	}
 	switch {
-	case c.Arrest != nil:
-		return fmt.Errorf("%s arrests: an arrest follows an interaction entering a state, never a line's row", what)
-	case c.Jail != nil:
-		return fmt.Errorf("%s jails: a jail follows an interaction entering a state, never a line's row", what)
 	case r == nil:
 		return fmt.Errorf("%s is of no kind: the one kind is recognize", what)
 	case r.Topic == "":
 		return fmt.Errorf("%s recognizes on no topic", what)
-	case r.As != "" && isEngineTopic(r.Topic):
-		return errEngineTopicValue(what, r.Topic, r.As)
 	case r.Holder != RecognitionSpokenTo:
 		return fmt.Errorf("%s holder %q: the holder is %q", what, r.Holder, RecognitionSpokenTo)
 	case r.About != RecognitionPartyInSight && r.About != RecognitionSpeaker:
@@ -343,14 +304,6 @@ func cloneOutcomes(outcomes map[string][]Consequence) map[string][]Consequence {
 					g.Until = &u
 				}
 				c.ApplyStatus = &g
-			}
-			if c.Arrest != nil {
-				a := cloneArrest(*c.Arrest)
-				c.Arrest = &a
-			}
-			if c.Jail != nil {
-				j := *c.Jail
-				c.Jail = &j
 			}
 			if c.Relocate != nil {
 				g := *c.Relocate
@@ -393,20 +346,9 @@ func (g topicGrants) merge(other topicGrants) {
 	}
 }
 
-// isEngineTopic reports whether topic is one the engine gives itself.
-func isEngineTopic(topic TopicID) bool {
-	return topic == TopicArrested || topic == TopicWanted || topic == TopicJailed
-}
-
-// errEngineTopicValue is the refusal of a value on an engine topic.
-func errEngineTopicValue(what string, topic TopicID, as string) error {
-	return fmt.Errorf("%s gives %q as %q: %q is the engine's own topic and has no value", what, topic, as, topic)
-}
-
 // checkTopicValues refuses a run that gives one topic with a value in one
 // place and with none in another: a topic has a value everywhere it is
-// given, or nowhere (rpg-project#1007). An arrest and a jail give their
-// topics with none.
+// given, or nowhere (rpg-project#1007).
 func checkTopicValues(g topicGrants) error {
 	for _, topic := range slices.Sorted(maps.Keys(g)) {
 		if !g[topic][""] || len(g[topic]) < 2 {
@@ -444,15 +386,6 @@ func grantedTopics(interactions map[InteractionID]*interactionRecord, machines [
 			for _, c := range cs {
 				if c.Recognize != nil {
 					out.add(c.Recognize.Topic, c.Recognize.As)
-				}
-				// An arrest grants both its topics (arrest.go).
-				if c.Arrest != nil {
-					out.add(TopicArrested, "")
-					out.add(TopicWanted, "")
-				}
-				// A jail grants its own (jail.go).
-				if c.Jail != nil {
-					out.add(TopicJailed, "")
 				}
 			}
 		}
@@ -612,28 +545,12 @@ func (e *Encounter) recognizes(holder, subject MemberID, topic TopicID) bool {
 	return err == nil
 }
 
-// hasNoted is the one question "has holder noted topic about subject, now"
-// (rpg-project#928, #1000): a line's and a post's `noted` requirement, and a
-// machine's `noted:<topic>` guard, asked from the same holder.
-//
-// HELD AS ARRESTED IS UNDER ARREST NOW (rpg-project#925, arrest.go): the
-// guard's record stays for good, but it is true only while the member is
-// still held — not once a fight broke the hold, nor once jailed — so a line
-// that takes the arrested (`come-quietly`) is never offered to someone it
-// cannot take.
-func (e *Encounter) hasNoted(holder, subject MemberID, topic TopicID) bool {
-	if topic == TopicArrested && !e.inCustody(subject) {
-		return false
-	}
-	return e.recognizes(holder, subject, topic)
-}
-
-// hasNotedAs is [Encounter.hasNoted] with the value asked for
+// hasNotedAs is [Encounter.recognizes] with the value asked for
 // (rpg-project#1007): an empty value is that question exactly; a non-empty
 // one is true only when the note is held and carries exactly this value. A
 // payload that cannot be decoded has no value, so it fails closed.
 func (e *Encounter) hasNotedAs(holder, subject MemberID, topic TopicID, as string) bool {
-	if !e.hasNoted(holder, subject, topic) {
+	if !e.recognizes(holder, subject, topic) {
 		return false
 	}
 	if as == "" {
@@ -654,7 +571,7 @@ func (e *Encounter) hasNotedAs(holder, subject MemberID, topic TopicID, as strin
 // Rests on [perception.Perception.About]: every holding the holder has about
 // the subject, one per topic, sorted by topic. A NOTE IS TOLD FROM A SIGHTING
 // BY ITS TOPIC: a sighting (what he sees of them, changing every step) lives
-// on the default topic, the empty one; a note (a give, an arrest's, a
+// on the default topic, the empty one; a note (a give, a
 // state's) lives on a named topic. Only the named topics are read. Each
 // contributes its topic and its value ([noteValueOf]), never its raw payload,
 // which also names the line that gave it: the same value given again by
@@ -698,10 +615,10 @@ func (e *Encounter) noteRevision(holder, subject MemberID) uint64 {
 }
 
 // notedValue is the value of the note holder holds about subject on topic, as
-// [Encounter.hasNoted] reads it now: the empty string when nothing is noted,
+// [Encounter.recognizes] reads it now: the empty string when nothing is noted,
 // or the note carries no value (rpg-project#1007).
 func (e *Encounter) notedValue(holder, subject MemberID, topic TopicID) string {
-	if !e.hasNoted(holder, subject, topic) {
+	if !e.recognizes(holder, subject, topic) {
 		return ""
 	}
 	held, err := e.intelLog.AboutOn(sightMember(holder), sightMember(subject), perception.Topic(topic))
@@ -745,7 +662,7 @@ type recognitionLine struct {
 	// whom a row's told record lands on (passage.go). Nil for an outcome.
 	learners []MemberID
 	// reach is the host's interaction reach the line was said within: what a
-	// consequence that moves members sweeps addresses at (jail.go).
+	// row's relocation is handed (passage.go).
 	reach int
 	seen  []MemberID
 	// hearers is who caught the words of the line that granted, when a line
@@ -761,19 +678,15 @@ type recognitionLine struct {
 	// said to when the words were said ([ReservedScene.SawTarget]): who may
 	// be told that creature is the one who came to hold a recognition.
 	sawTarget []MemberID
-	// partyAt is, for a line judged as spoken, where each player of the
-	// speaker's party stood when the words were said ([ReservedScene.PartyAt]):
-	// the cells an arrest is decided on (arrest.go).
-	partyAt map[MemberID]spatial.Position
 	// atOnce is a character's line (rpg-project#1345): this note is given by
 	// a row of a line said in [Encounter.Speak], so the machine of whoever
 	// comes to hold it is stepped now ([Encounter.holdTopic]) instead of
 	// being landed for the next raise. False for every note any other way
-	// gives: a state's outcome, an interaction's outcome, an arrest, a jail.
+	// gives: a state's outcome, an interaction's outcome.
 	atOnce bool
 	// holdersOnly is true when a record is told to its holder alone, and to no
-	// witness or hearer of the line (arrest.go): who is wanted is the guards'
-	// own memory.
+	// witness or hearer of the line: a creature's own memory
+	// ([Encounter.enteredState]).
 	holdersOnly bool
 	// named is the one a machine's step names ([Encounter.enteredState]):
 	// what `the_one_named` means at `state.give.about`. Empty for a line.
@@ -823,10 +736,6 @@ func (e *Encounter) applyOutcome(r *interactionRecord, line recognitionLine) err
 	for _, c := range r.input.Outcomes[line.state] {
 		var err error
 		switch {
-		case c.Arrest != nil:
-			err = e.applyArrest(r, *c.Arrest, line)
-		case c.Jail != nil:
-			err = e.applyJail(r, *c.Jail, line)
 		case c.Recognize != nil:
 			err = e.grantRecognition(*c.Recognize, line)
 		}
@@ -1184,4 +1093,22 @@ func sawTargetOf(line utterance) []MemberID {
 		return nil
 	}
 	return slices.Clone(line.scene.SawTarget)
+}
+
+// carries reports whether a member's lines name an interaction, in a
+// `requires` (a `not` of one included) or an `advance`: what makes the
+// member one of its carriers.
+func carries(options []Option, id InteractionID) bool {
+	for _, o := range options {
+		if o.Advance != nil && o.Advance.Interaction == id {
+			return true
+		}
+		for _, requires := range o.Requires {
+			inner, _ := unwrapNot(requires)
+			if t, ok := inner.(TriggerInteraction); ok && t.Interaction == id {
+				return true
+			}
+		}
+	}
+	return false
 }

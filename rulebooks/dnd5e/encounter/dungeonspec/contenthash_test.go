@@ -36,7 +36,13 @@ import (
 // rpg-project#989 slice 8r EDIT: the castle's gate is written in the new
 // pieces (no interactions, arrest or jail), so the castle's content moved.
 // Old: e91551bc6239792b170962d992cd99e33754545e1c8f2c067e03142b126d3ba4.
-const castleContentHash = "3586300dd13a15f440b0407738d2ea4e5004a6c7d9a2431330095018aeb147f3"
+//
+// rpg-project#989 slice R2a EDIT: the address, the arrest and custody are
+// removed from the engine, and the hash walks compiled fields by reflection,
+// so the fields that went (`Consequence.Arrest` and `Jail`, an interaction's
+// approach, the arrest's records) move it. The castle's file is byte-identical.
+// Old: 3586300dd13a15f440b0407738d2ea4e5004a6c7d9a2431330095018aeb147f3.
+const castleContentHash = "dfcf7db8052b683fc74a97b15c8f565061fc6239e1387f0e877e716bb438c052"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

@@ -64,7 +64,7 @@ type RelocateGrant struct {
 // field's question ([Encounter.checkGrantTargets]).
 func validatePassageGrant(what string, c Consequence) error {
 	kinds := 0
-	for _, set := range []bool{c.Recognize != nil, c.Arrest != nil, c.Jail != nil, c.Tells != "", c.Relocate != nil, c.ApplyStatus != nil} {
+	for _, set := range []bool{c.Recognize != nil, c.Tells != "", c.Relocate != nil, c.ApplyStatus != nil} {
 		if set {
 			kinds++
 		}
@@ -179,7 +179,7 @@ func (e *Encounter) refuseRelocateAhead(option Option, beaten bool, speaker Memb
 		if _, _, err := e.validateRelocation(&RelocateInput{
 			Moves: []Relocation{{Member: speaker, To: cells[0]}},
 			Cause: RelocationCause{Ref: relocateCause, Words: g.Consequence.Relocate.Words, Rounds: g.Consequence.Relocate.Rounds},
-		}, false); err != nil {
+		}); err != nil {
 			return err
 		}
 	}

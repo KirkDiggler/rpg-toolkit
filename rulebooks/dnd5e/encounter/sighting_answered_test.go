@@ -198,7 +198,7 @@ func TestAGuardThatTheSightingPutInAFightDoesNotAct(t *testing.T) {
 }
 
 // Test 9: the pass READS stanceFormed and never writes it. A bump's and a
-// hail's reaction own that field (barred.go, address.go, ownhail.go); a pass
+// hail's reaction own that field (barred.go, ownhail.go); a pass
 // that forms no fight, started while it holds one, leaves it as it was and
 // reports no fight.
 func TestAPassLeavesTheStanceFormedFightAlone(t *testing.T) {

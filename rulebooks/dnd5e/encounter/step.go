@@ -120,16 +120,9 @@ func (e *Encounter) Step(in *StepInput) (*StepOutput, error) {
 		return nil, fmt.Errorf("step %q: %w", in.Member, ErrTurnPaused)
 	}
 
-	// HELD BY THE GUARDS (rpg-project#925): a member in custody does not walk
-	// away — a dash is a Step on more movement, so it is refused here too.
-	if err := e.refuseInCustody("step", in.Member); err != nil {
-		return nil, err
-	}
-
 	// HELD BY AN EFFECT (rpg-project#990): a member whose sheet says it
-	// cannot move under its own power does not step — a dash included. Asked
-	// AFTER custody, so a member both in custody and held always hears
-	// custody's sentence; nothing has been spent or moved yet.
+	// cannot move under its own power does not step — a dash included. Nothing
+	// has been spent or moved yet.
 	if err := e.refuseCannotMove("step", in.Member); err != nil {
 		return nil, err
 	}
@@ -240,27 +233,9 @@ func (e *Encounter) Step(in *StepInput) (*StepOutput, error) {
 		return nil, fmt.Errorf("step ending: %w", err)
 	}
 
-	// THE GUARD HAILS (address.go, rpg-project#923): after the step's sight
-	// and its ending, so a carrier is asked of the mover where she now
-	// stands, and nobody hails into a closed encounter.
-	var addressed addressOutput
-	if fired == nil && e.outcome == nil {
-		addressed, err = e.addressAfterStep(in.Member, in.Reach)
-		if err != nil {
-			return nil, fmt.Errorf("step address: %w", err)
-		}
-		intelDeltas = mergeIntelDeltas(intelDeltas, addressed.deltas)
-		if addressed.formed != nil {
-			formed = addressed.formed
-		}
-		if e.outcome != nil {
-			fired = e.outcome
-		}
-	}
-
 	// A CREATURE HAILS FOR ITSELF (ownhail.go, rpg-project#1139): after the
-	// conversation's hail, under the same conditions, a creature whose own
-	// machine hails at a distance the step crossed in to.
+	// step's sight and its ending, a creature whose own machine hails at a
+	// distance the step crossed in to; nobody hails into a closed encounter.
 	var hailed ownHailOutput
 	if fired == nil && e.outcome == nil {
 		hailed, err = e.ownHailAfterStep(in.Member, action.from, action.to)
@@ -277,7 +252,6 @@ func (e *Encounter) Step(in *StepInput) (*StepOutput, error) {
 	}
 
 	out := &StepOutput{
-		Addressed:   addressed.addressed,
 		Hailed:      hailed.hailed,
 		Doors:       action.doors,
 		IntelDeltas: intelDeltas,

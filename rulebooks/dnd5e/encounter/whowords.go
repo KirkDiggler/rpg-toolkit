@@ -27,8 +27,8 @@ type WhoWord struct {
 	Label string
 	// Allowed is where it is written ([WhoInGiveTo], [WhoInGiveAbout],
 	// [WhoInGiveHeardBy], [WhoInRequires], [WhoInPass], [WhoInNoted],
-	// [WhoInNotedAnyone], [WhoInApplyStatusTo]), or [WhoInEngine] for a word only the engine's
-	// own grants (an arrest, a jail, a seizure) use.
+	// [WhoInNotedAnyone], [WhoInApplyStatusTo], [WhoInStateGiveTo],
+	// [WhoInStateGiveAbout], [WhoInStateApplyStatusTo]).
 	Allowed string
 	// Way is how a taker comes by the note, in the engine's own word
 	// ([ChannelJudgement], [ChannelHeard]); empty for a word that takes
@@ -67,20 +67,10 @@ const (
 	// WhoInStateApplyStatusTo is who receives a status a machine's state
 	// gives (rpg-project#989): the ones the state's own note may be about.
 	WhoInStateApplyStatusTo = "state.apply_status.to"
-	WhoInEngine             = "engine"
 )
 
-// The who-words the engine's own grants name, beside the authored ones.
-const (
-	// WhoTheArresting is every guard who made an arrest: the
-	// conversation's carriers. They note `jailed` and, on a seizure,
-	// `arrested`, by judgement.
-	WhoTheArresting = "the_arresting"
-	// WhoTheTaken is the members an arrest took (and one seized after).
-	WhoTheTaken = "the_taken"
-	// WhoTheGone is the members an arrest made wanted: gone before it.
-	WhoTheGone = "the_gone"
-)
+// WhoTheGone is the party members a creature saw who are not there now.
+const WhoTheGone = "the_gone"
 
 // The who-words a read names.
 const (
@@ -97,11 +87,8 @@ const WhoItself = "itself"
 var whoWords = []WhoWord{
 	{Word: string(RecognitionSpokenTo), Role: WhoTaker, Label: "the one the line is said to", Allowed: WhoInGiveTo, Way: ChannelJudgement},
 	{Word: string(RecognitionCarriersWhoWitnessed), Role: WhoTaker, Label: "the other carriers who caught the words", Allowed: WhoInGiveHeardBy, Way: ChannelHeard},
-	{Word: WhoTheArresting, Role: WhoTaker, Label: "each one up now that carries the conversation", Allowed: WhoInEngine, Way: ChannelJudgement},
 	{Word: string(RecognitionPartyInSight), Role: WhoAbout, Label: "the speaker's party it sees", Allowed: WhoInGiveAbout},
 	{Word: string(RecognitionSpeaker), Role: WhoAbout, Label: "the speaker, if it sees them", Allowed: WhoInGiveAbout},
-	{Word: WhoTheTaken, Role: WhoAbout, Label: "the ones taken", Allowed: WhoInEngine},
-	{Word: WhoTheGone, Role: WhoAbout, Label: "the party members it saw who are not there now", Allowed: WhoInEngine},
 	{Word: WhoItself, Role: WhoTaker, Label: "the creature whose machine stepped", Allowed: WhoInStateGiveTo, Way: ChannelJudgement},
 	{Word: WhoTheOneNamed, Role: WhoAbout, Label: "the one the beat names", Allowed: WhoInStateGiveAbout},
 	{Word: string(RecognitionPartyInSight), Role: WhoAbout, Label: "the party of the one the beat names that it sees", Allowed: WhoInStateGiveAbout},

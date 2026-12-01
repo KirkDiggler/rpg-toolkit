@@ -126,7 +126,7 @@ func (l *landing) whoNow(place, word string) ([]MemberID, error) {
 // namedPartySeen is the party of the one the line names, that one included
 // and holder never, split in id order: those holder sees now on the reach
 // given, and those it does not see now but holds a sight record about (it saw
-// them earlier: the test an arrest uses). A line that names nobody gives
+// them earlier). A line that names nobody gives
 // nobody for both.
 func (e *Encounter) namedPartySeen(reach sightReach, holder MemberID, line recognitionLine) (seen, gone []MemberID) {
 	if line.named == "" {

@@ -22,8 +22,7 @@ import (
 //     whether sight crosses too. Two regions whose cells touch across a wall
 //     are NOT joined, and a seam sight crosses and feet do not (a window) is
 //     said as a sight seam, never a join;
-//   - a PASSAGE that is not physical: a line's `relocate`, and an arrest
-//     with the jail that sets the taken down.
+//   - a PASSAGE that is not physical: a line's `relocate`.
 //
 // The geometry is the engine's ([encounter.FloorTopology]): the same traced
 // crossings and the same partition canvas play reads, never re-derived here.

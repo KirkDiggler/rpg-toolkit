@@ -199,16 +199,7 @@ func TestDungeonspec_NoteValue_AValuedNotedReadsBackAsWritten(t *testing.T) {
 }
 
 func TestDungeonspec_NoteValue_TheFileIsRefusedWhereItIsWrong(t *testing.T) {
-	at := "behaviorDefinitions.captain-policy.outcomes.back-to-gate[0].give.as"
 	lieAt := "room.room.monsterBindings.goblin-1.options[0].failure[0].give.as"
-
-	t.Run("a value on the engine's own topic", func(t *testing.T) {
-		site := valueSiteWith(valueStates, strings.Replace(valueOutcome, "topic: standing, as: barred", "topic: wanted, as: barred", 1), valueLie+valueLieAgain)
-		requireRefusedAt(t, refusals(t, site), at, `gives "wanted" as "barred": "wanted" is the engine's own topic and has no value`)
-		line := strings.Replace(valueLie, "topic: standing, as: warned", "topic: jailed, as: warned", 1)
-		requireRefusedAt(t, refusals(t, valueSiteWith(valueStates, valueOutcome, line+valueLieAgain)), lieAt,
-			`gives "jailed" as "warned": "jailed" is the engine's own topic and has no value`)
-	})
 
 	t.Run("a topic given with a value in one place and with none in another", func(t *testing.T) {
 		plain := strings.Replace(valueLieAgain, "failure:\n              - say: Liar again.\n",

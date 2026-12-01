@@ -177,8 +177,7 @@ type RouteOutput struct {
 // (a shut door, a post that holds against them, a wall with no way round),
 // the answer is the path to the nearest cell it can reach, with StoppedBy
 // empty; StoppedBy speaks only when no step gains at all. A caller that
-// needs to arrive checks the path's last cell (rpg-project#925: the arrested
-// party's way "to the cells" ended on the road outside the held gate).
+// needs to arrive checks the path's last cell.
 //
 // Refusals: [ErrNilInput] is not reachable (the input is a value), but
 // [ErrNoMember], [ErrClosed], [ErrNotMember], [ErrBadReach] for a negative
@@ -671,13 +670,6 @@ func (e *Encounter) Direct(ctx context.Context, in DirectInput) (DirectOutput, e
 	// own is not one (DirectInput.Kind's doc).
 	if in.Kind != MoveCompelled && in.Kind != MoveDisplaced {
 		return DirectOutput{}, fmt.Errorf("direct %q: kind %q: %w", in.Mover, in.Kind, ErrBadMoveKind)
-	}
-	// HELD BY THE GUARDS (rpg-project#925): no directive moves a taken member
-	// while custody holds, whatever cause it names — a cause is the host's to
-	// supply, so none can be the key. Only the engine's own custody
-	// consequence moves the held, and it relocates rather than walks.
-	if e.inCustody(in.Mover) {
-		return DirectOutput{}, fmt.Errorf("direct: %w", &CustodyMoveError{Mover: in.Mover})
 	}
 	// A HELD TABLE TAKES NO SECOND DIRECTIVE — see this verb's own doc. It
 	// covers the paused member themself, who could never be pushed, and

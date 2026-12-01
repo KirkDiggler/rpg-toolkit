@@ -472,8 +472,8 @@ func (e *Encounter) requirementHolds(actor, other MemberID, requires Trigger) bo
 		return e.interactionIn(t.Interaction, t.In)
 	case TriggerRecognized:
 		// THE OTHER PARTY'S HOLDING ABOUT ME (rpg-project#928): a line said
-		// to a prop has no other party, and never holds. The arrested rule
-		// is [Encounter.hasNoted]'s, a machine's `noted:` asking alike.
+		// to a prop has no other party, and never holds. The question
+		// is [Encounter.recognizes]'s, a machine's `noted:` asking alike.
 		if t.Anyone {
 			// ABOUT ANYBODY (rpg-project#989): the machine's own read, of
 			// the creature spoken to; the speaker counts as anyone. A line
@@ -669,8 +669,7 @@ type SpeakOutput struct {
 
 	// Formed is the fight THIS LINE'S OWN ROW RELOCATION formed on arrival
 	// (rpg-project#958): the speaker set down by a `relocate` grant in
-	// hostile sight. Nothing else is reported here — not a fight a jail's
-	// relocation forms, not one a stance turn forms inside the same Speak —
+	// hostile sight. Nothing else is reported here — not one a stance turn forms inside the same Speak —
 	// and nil when the row relocated nobody or formed nothing. Reporting
 	// every fight a verb forms is rpg-toolkit#2428.
 	Formed *FormedBubble
@@ -780,13 +779,9 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 	// A PLAIN LINE LANDS: it rolls nothing, so there is nothing to miss.
 	beaten := in.Beaten || !option.Checked()
 
-	// A JAIL THE VERDICT WOULD FIRE IS ASKED NOW, before anything is written
-	// (jail.go): a jail that would refuse refuses the line whole, so the
-	// conversation never steps and nothing is told.
-	if err := e.refuseJailAhead(option, beaten); err != nil {
-		return refuse(fmt.Errorf("speak: %w", err))
-	}
-	// AND A ROW THAT WOULD SET THE SPEAKER DOWN ELSEWHERE (passage.go).
+	// A ROW THAT WOULD SET THE SPEAKER DOWN ELSEWHERE IS ASKED NOW, before
+	// anything is written (passage.go): one that would refuse refuses the line
+	// whole, so the conversation never steps and nothing is told.
 	if err := e.refuseRelocateAhead(option, beaten, in.Actor); err != nil {
 		return refuse(fmt.Errorf("speak: %w", err))
 	}
@@ -873,7 +868,7 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 		if formed, statuses, err = e.applyGrants(option, beaten, answered.pick.Entry, recognitionLine{
 			interaction: iid, option: option.ID, speaker: in.Actor, spokenTo: in.Target, witnesses: witnesses, at: at,
 			learners: answered.learners, reach: in.Range,
-			spoken: spoken, seen: admitted.seen, perceived: admitted.perceived, partyAt: admitted.partyAt, hearers: heardLine.catchers,
+			spoken: spoken, seen: admitted.seen, perceived: admitted.perceived, hearers: heardLine.catchers,
 			sawTarget: sawTargetOf(line),
 			// THE ROW'S NOTE IS NOTED AT ONCE (rpg-project#1345): see [Encounter.holdTopic].
 			atOnce: true,
@@ -888,7 +883,7 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 	// the next raise and leave that offer stale.
 	if err := e.advanceInteraction(option, beaten, recognitionLine{
 		speaker: in.Actor, spokenTo: in.Target, witnesses: witnesses, at: at, reach: in.Range,
-		spoken: spoken, seen: admitted.seen, perceived: admitted.perceived, partyAt: admitted.partyAt, hearers: heardLine.catchers,
+		spoken: spoken, seen: admitted.seen, perceived: admitted.perceived, hearers: heardLine.catchers,
 		sawTarget: sawTargetOf(line),
 	}); err != nil {
 		return nil, fmt.Errorf("speak: %w", err)
@@ -998,8 +993,8 @@ func (e *Encounter) advanceInteraction(option Option, beaten bool, line recognit
 	// WHAT FOLLOWS ENTERING THE STATE (recognition.go, rpg-project#928):
 	// after the interaction beat, so the story tells the move before its
 	// consequence. A FIRED SELF-TRANSITION RE-ENTERS the state
-	// (rpg-project#925): a jailed gate that takes another arrested member
-	// into the cells steps `jailed` to `jailed`, and its jail follows again.
+	// (rpg-project#925): a gate that takes another member into its warning
+	// steps `warned` to `warned`, and its outcome follows again.
 	// A terminal state fires no transition, so its consequence still happens
 	// once.
 	line.interaction, line.state = a.Interaction, stepped.To

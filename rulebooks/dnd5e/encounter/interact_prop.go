@@ -22,7 +22,7 @@ import (
 // admitted through the door a line said to a prop goes through
 // ([Encounter.replyDoor]: shown to the actor — a hidden thing refused until
 // known — offered, its revision current, not pending, within reach), its
-// roll checked as a line's is, its jail and its relocation asked ahead, and
+// roll checked as a line's is, its relocation asked ahead, and
 // then it is answered, granted, steps its conversation, settles its
 // reservation and pays the world's price exactly as a line does. What a line
 // has and this does not: hearers, a speech beat, a loudness, a creature
@@ -69,12 +69,12 @@ const (
 // Validation order: no actor, or not exactly one of target and prop, or a
 // prop with no option → no roller → closed → [Encounter.Speak]'s door
 // ([Encounter.replyDoor]) → the option is done, not said → the roll fits the
-// option → a jail or a relocation its verdict would fire would refuse.
+// option → a relocation its verdict would fire would refuse.
 //
 // Errors: ErrNoMember, ErrNoOption, ErrNoRoller, ErrClosed, every error the
 // line door returns (ErrNotMember, ErrNoProp, ErrBadPlacement,
-// ErrStaleOption, ErrReserved, ErrOutOfRange), and a relocation's or a
-// jail's refusal (ErrInBubble, ErrInCustody, ErrBadPlacement).
+// ErrStaleOption, ErrReserved, ErrOutOfRange), and a relocation's
+// refusal (ErrInBubble, ErrBadPlacement).
 func (e *Encounter) interactWithProp(ctx context.Context, in *InteractInput) (*InteractOutput, error) {
 	switch {
 	case in.Actor == "":
@@ -112,9 +112,6 @@ func (e *Encounter) interactWithProp(ctx context.Context, in *InteractInput) (*I
 		}
 	}
 	beaten := in.Beaten || !option.Checked()
-	if err := e.refuseJailAhead(option, beaten); err != nil {
-		return nil, fmt.Errorf("interact: %w", err)
-	}
 	if err := e.refuseRelocateAhead(option, beaten, in.Actor); err != nil {
 		return nil, fmt.Errorf("interact: %w", err)
 	}
@@ -157,14 +154,14 @@ func (e *Encounter) interactWithProp(ctx context.Context, in *InteractInput) (*I
 		if formed, statuses, err = e.applyGrants(option, beaten, answered.pick.Entry, recognitionLine{
 			interaction: iid, option: option.ID, speaker: in.Actor, witnesses: witnesses, at: at,
 			learners: answered.learners, reach: in.Range,
-			seen: admitted.seen, perceived: admitted.perceived, partyAt: admitted.partyAt,
+			seen: admitted.seen, perceived: admitted.perceived,
 		}); err != nil {
 			return nil, fmt.Errorf("interact: %w", err)
 		}
 	}
 	if err := e.advanceInteraction(option, beaten, recognitionLine{
 		speaker: in.Actor, witnesses: witnesses, at: at, reach: in.Range,
-		seen: admitted.seen, perceived: admitted.perceived, partyAt: admitted.partyAt,
+		seen: admitted.seen, perceived: admitted.perceived,
 	}); err != nil {
 		return nil, fmt.Errorf("interact: %w", err)
 	}
