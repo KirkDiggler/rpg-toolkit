@@ -165,13 +165,14 @@ type headPiece struct {
 
 // rosterPiece is [PieceRoster]'s shape.
 type rosterPiece struct {
-	Outcome     *OutcomeData    `json:"outcome,omitempty"`
-	Doors       []DoorData      `json:"doors,omitempty"`
-	SightAreas  []SightAreaData `json:"sight_areas,omitempty"`
-	Sharing     Sharing         `json:"sharing,omitempty"`
-	Reserve     []ReserveData   `json:"reserve,omitempty"`
-	EverMembers []MemberID      `json:"ever_members"`
-	Pause       *PauseData      `json:"pause,omitempty"`
+	Outcome     *OutcomeData     `json:"outcome,omitempty"`
+	Doors       []DoorData       `json:"doors,omitempty"`
+	SightAreas  []SightAreaData  `json:"sight_areas,omitempty"`
+	Sharing     Sharing          `json:"sharing,omitempty"`
+	Reserve     []ReserveData    `json:"reserve,omitempty"`
+	EverMembers []MemberID       `json:"ever_members"`
+	Pause       *PauseData       `json:"pause,omitempty"`
+	RollWindows []RollWindowData `json:"roll_windows,omitempty"`
 }
 
 // knowledgePiece is [PieceKnowledge]'s shape.
@@ -229,7 +230,7 @@ func SplitPieces(in *SplitPiecesInput) (*SplitPiecesOutput, error) {
 	}
 	if err := add(PieceRoster, rosterPiece{
 		Outcome: d.Outcome, Doors: d.Doors, SightAreas: d.SightAreas,
-		Sharing: d.Sharing, Reserve: d.Reserve, EverMembers: d.EverMembers, Pause: d.Pause,
+		Sharing: d.Sharing, Reserve: d.Reserve, EverMembers: d.EverMembers, Pause: d.Pause, RollWindows: d.RollWindows,
 	}); err != nil {
 		return nil, err
 	}
@@ -320,7 +321,7 @@ func JoinPieces(in *JoinPiecesInput) (*EncounterData, error) {
 		Clock: head.Clock, Bubbles: head.Bubbles, Initiative: head.Initiative, Lapses: head.Lapses, Landed: head.Landed, PerceptionSubjects: head.PerceptionSubjects,
 		Log: head.Log, SiteHash: head.SiteHash, Endings: head.Endings, Retention: head.Retention,
 		Outcome: roster.Outcome, Doors: roster.Doors, SightAreas: roster.SightAreas,
-		Sharing: roster.Sharing, Reserve: roster.Reserve, EverMembers: roster.EverMembers, Pause: roster.Pause,
+		Sharing: roster.Sharing, Reserve: roster.Reserve, EverMembers: roster.EverMembers, Pause: roster.Pause, RollWindows: roster.RollWindows,
 		Discovery: know.Discovery, SneakVerdicts: know.SneakVerdicts,
 		Journal: journal,
 		Members: []MemberData{},

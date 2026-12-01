@@ -59,6 +59,12 @@ type RollWindowInput struct {
 	// shared with the attack response, visual throw and eventual outcome.
 	// Empty remains valid for legacy callers; never derive it from Seq.
 	PresentationID string
+
+	// For names what the roll is for, when the roll is a check: a line said
+	// to a creature, a thing done on a prop, or an Unlock (rollscene.go).
+	// Nil for a window that is not a check (an attack's post-roll window),
+	// which is recorded as it always was.
+	For *RollFor
 }
 
 // RollWindowOutput reports where the beat landed.
@@ -140,6 +146,16 @@ func (e *Encounter) RecordRollWindow(in *RollWindowInput) (*RollWindowOutput, er
 		}
 	}
 
+	// A CHECK ASKS THE LINE'S OWN DOORS before anything is written, and
+	// reads the scene it is said in (rollscene.go).
+	var kept *rollWindowRecord
+	if in.For != nil {
+		var err error
+		if kept, err = e.readRollFor(in.Audience, in.For); err != nil {
+			return nil, err
+		}
+	}
+
 	payload, err := json.Marshal(rollWindowPayload{
 		Beat:           BeatRollWindowOpened,
 		Audience:       in.Audience,
@@ -161,6 +177,13 @@ func (e *Encounter) RecordRollWindow(in *RollWindowInput) (*RollWindowOutput, er
 	})
 	if err != nil {
 		return nil, fmt.Errorf("record roll window: append beat: %w", err)
+	}
+
+	if kept != nil {
+		if e.rollWindows == nil {
+			e.rollWindows = make(map[uint64]*rollWindowRecord)
+		}
+		e.rollWindows[appended.Seq] = kept
 	}
 
 	return &RollWindowOutput{Seq: appended.Seq}, nil
