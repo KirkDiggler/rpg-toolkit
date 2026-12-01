@@ -236,7 +236,7 @@ func TestDungeonspec_NoteValue_TheFileIsRefusedWhereItIsWrong(t *testing.T) {
 		states := strings.ReplaceAll(valueStates, "noted.as:standing", "noted.as:bogus")
 		errs := refusals(t, valueSiteWith(states, valueOutcome, valueLie+valueLieAgain))
 		requireRefusedAt(t, errs, "behaviorDefinitions.captain-policy.recipe.states.in-hall.transitions[0].when",
-			`"bogus" is a topic no interaction's`)
+			`"bogus" is a topic no line's`)
 	})
 
 	t.Run("a value nothing gives, on a post", func(t *testing.T) {

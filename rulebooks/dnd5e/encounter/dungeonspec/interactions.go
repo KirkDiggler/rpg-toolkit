@@ -146,7 +146,7 @@ func topicGuards(s *SingleRoomSpec, add errSink) {
 				}
 				for _, topic := range held {
 					if !granted[topic] {
-						add(at, fmt.Sprintf("%q is a topic no interaction's `outcomes` and no line's success or failure row gives, "+
+						add(at, fmt.Sprintf("%q is a topic no line's success or failure row and no routine's state gives, "+
 							"so nobody could ever note it", topic))
 					}
 				}

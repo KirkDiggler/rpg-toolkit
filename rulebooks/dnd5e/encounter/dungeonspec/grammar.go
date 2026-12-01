@@ -784,7 +784,7 @@ func holdsRetired(id string, prop, topic bool) string {
 // topicNeverGiven is the sentence a `noted` naming a topic nothing in the
 // document gives is refused with.
 func topicNeverGiven(id string) string {
-	return fmt.Sprintf("%q is a topic no interaction's `outcomes` and no line's row gives, "+
+	return fmt.Sprintf("%q is a topic no line's row and no routine's state gives, "+
 		"so nobody could ever have noted it about anyone", id)
 }
 
