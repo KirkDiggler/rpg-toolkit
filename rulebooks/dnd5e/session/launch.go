@@ -248,6 +248,12 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		// line requiring that topic would refuse the launch, the engine
 		// seeing a required topic nothing gives. Nil gives nothing.
 		join.Outcomes = monster.placement.Outcomes
+		// What a creature's OTHER routines give on entering their states
+		// (rpg-project#989, encounter v0.279.0): copied beside the body's, from
+		// the same compiled creature. Dropped here, a second routine's states
+		// would give nothing, and a line requiring what it gives would refuse
+		// the launch. Nil gives nothing.
+		join.RoleOutcomes = monster.placement.RoleOutcomes
 		// The custom items the author says it has equipped (rpg-project#850,
 		// #1169), carried unread: the encounter keeps them on the creature so
 		// that looting its body can take them. Nil carries none.
