@@ -424,25 +424,6 @@ type InteractAct struct {
 	Roll  *Roll
 }
 
-// ArrestAct is a party arrested (arrested, rpg-project#925): the members
-// taken, as THIS recipient perceived them taken, and the cell region they are
-// to be held in.
-//
-// WHO IS WANTED IS NEVER HERE. The guards' memory of a member they mean to
-// arrest on sight is theirs alone; the encounter tells it to no player, and
-// this act has no field that could carry it.
-type ArrestAct struct {
-	// Interaction is the conversation that arrested (arrested
-	// `interaction`): the front gate.
-	Interaction string
-	// Taken are the members taken that this recipient perceives (arrested
-	// `taken`), in the beat's order. Never empty: a recipient told nobody is
-	// told nothing.
-	Taken []Party
-	// Cell is the region they are to be held in (arrested `cell`).
-	Cell string
-}
-
 // EquipAct is an item drawn or stowed (equipment-changed).
 type EquipAct struct {
 	// By is whose equipment changed (equipment-changed `member`).
@@ -1025,7 +1006,6 @@ func (DoorAct) isActBody()      {}
 func (BarredAct) isActBody()    {}
 func (RelocateAct) isActBody()  {}
 func (ShowAct) isActBody()      {}
-func (ArrestAct) isActBody()    {}
 func (InteractAct) isActBody()  {}
 func (EquipAct) isActBody()     {}
 func (StayAct) isActBody()      {}

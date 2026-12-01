@@ -118,17 +118,6 @@ type MoveOutput struct {
 	// is in this output and the act stream like any other step's.
 	Barred *Barred `json:"barred,omitempty"`
 
-	// Addressed is present when a guard hailed the walker on a step
-	// (rpg-project#923, the guard opens the conversation): a carrier of an
-	// interaction saw her come inside its approach distance and now
-	// addresses her. The step was taken and is in Steps; the remaining cells
-	// were dropped, never attempted and never resumed, and Status is
-	// [MovementStopped] unless the hail landed on the walk's last cell. It is
-	// an answer, never an error: the guard's line, when his machine has one,
-	// is a table answer under this Move's act, and the same address rides the
-	// walker's Speak row ([Declaration.Address]) for as long as it stands.
-	Addressed *Address `json:"addressed,omitempty"`
-
 	// Hailed is present when a creature hailed the walker from its own
 	// machine on a step (rpg-project#1139, a creature hails for itself,
 	// without a conversation): it came inside the creature's distance in its
@@ -138,7 +127,7 @@ type MoveOutput struct {
 	// attempted and never resumed, and Status is [MovementStopped] unless the
 	// hail landed on the walk's last cell. It is an answer, never an error:
 	// the creature's line is a table answer inside this Move's own acts, and
-	// nothing stands afterwards: there is no [Declaration.Address].
+	// nothing stands afterwards.
 	Hailed []string `json:"hailed,omitempty"`
 
 	// Saved names what was persisted.
@@ -383,7 +372,6 @@ func (m *Manager) Move(ctx context.Context, in *MoveInput) (*MoveOutput, error) 
 		Outcome:      res.outcome,
 		Formed:       res.formed,
 		Barred:       res.barred,
-		Addressed:    res.addressed,
 		Hailed:       res.hailed,
 		Saved:        report,
 		Delivery:     delivery,
@@ -486,7 +474,6 @@ func (m *Manager) continueWalk(
 		Outcome:      res.outcome,
 		Formed:       res.formed,
 		Barred:       res.barred,
-		Addressed:    res.addressed,
 		Hailed:       res.hailed,
 	}
 	return landed, nil
@@ -526,7 +513,6 @@ type walkResult struct {
 	outcome      *Outcome
 	formed       *Formed
 	barred       *Barred
-	addressed    *Address
 	hailed       []string
 	joinedCombat bool
 	// through is the record id of the last moved step's beat.
@@ -556,24 +542,6 @@ type Barred struct {
 	// the way", "<name> bars the way", or "someone ..." for a body the
 	// walker does not see.
 	Reason string `json:"reason"`
-}
-
-// Address is an interaction addressing a member (rpg-project#923): the
-// guard speaking to them and the interaction he speaks for. It is the
-// composition's [encounter.Addressed], carried as written, on a Move a hail
-// stopped ([MoveOutput.Addressed]) and on the addressed member's own Speak
-// row ([Declaration.Address]).
-type Address struct {
-	// Guard is the member addressing them: the carrier who hailed.
-	Guard string `json:"guard"`
-
-	// Interaction is the interaction the guard speaks for.
-	Interaction string `json:"interaction"`
-}
-
-// projectAddress is the composition's address in the seam's shape.
-func projectAddress(a encounter.Addressed) *Address {
-	return &Address{Guard: string(a.Guard), Interaction: string(a.Interaction)}
 }
 
 // runWalk steps a member along a path, stopping at the first fight, the first
@@ -842,16 +810,7 @@ func (m *Manager) walk(
 		from = stepped.Stepped.To
 		mergeDiscoveries(res.discovered, projectDiscoveries(stepped.IntelDeltas))
 
-		// A HAIL STOPS THE WALK (rpg-project#923, ruled 2026-11-11: "I should
-		// stop walking"): the step was taken, a guard now addresses the
-		// walker, and the rest of the path is dropped, never resumed. Read
-		// before Outcome and Formed so a hail whose answer also ended the run
-		// or formed a fight is still reported.
-		if len(stepped.Addressed) > 0 {
-			res.addressed = projectAddress(stepped.Addressed[0])
-		}
-
-		// A CREATURE'S OWN HAIL STOPS THE WALK THE SAME WAY (rpg-project#1139):
+		// A CREATURE'S OWN HAIL STOPS THE WALK (rpg-project#1139):
 		// the step was taken, he spoke inside it, and nothing stands after.
 		if len(stepped.Hailed) > 0 {
 			res.hailed = make([]string, len(stepped.Hailed))
@@ -893,7 +852,7 @@ func (m *Manager) walk(
 		// of its own, and said or did its answer inside the step. The rest of
 		// the path is dropped, never resumed. A fight the answer formed is
 		// already reported and stopped above.
-		if (res.addressed != nil || len(res.hailed) > 0 || stepped.Answered || gave) && i < len(path)-1 {
+		if (len(res.hailed) > 0 || stepped.Answered || gave) && i < len(path)-1 {
 			return nil
 		}
 

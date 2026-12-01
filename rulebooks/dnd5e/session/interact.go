@@ -55,9 +55,8 @@ type InteractInput struct {
 	OptionID string
 
 	// Revision is the thing's [InteractOptionRow.Revision], verbatim; a
-	// thing done at any other revision is [ErrStaleOption], one pending on
-	// somebody's waiting roll [ErrLineReserved]. Not read for a thing that
-	// touches no conversation.
+	// thing done at any other revision is [ErrStaleOption], judged
+	// as things are now when it is zero.
 	Revision uint64
 }
 
@@ -154,8 +153,8 @@ type DoneOutput struct {
 // Interact. Its errors are Speak's for a prop: ErrNoOption (not offered, or
 // a line to say), ErrNoProp (no such thing, or one this actor is not shown),
 // ErrStaleDeclaration (a thing no longer within reach), ErrStaleOption,
-// ErrLineReserved, ErrNoRoom (a far end with no room), ErrInBubble or
-// ErrInCustody (a move it would make refused).
+// ErrNoRoom (a far end with no room) or ErrInBubble (a move it would make
+// refused).
 //
 // # A world NPC
 //
@@ -329,7 +328,6 @@ var thingSentences = []struct {
 	sentence string
 }{
 	{ErrStaleOption, "That has changed since you looked; look again."},
-	{ErrLineReserved, "That waits on somebody's roll."},
 	{ErrNoProp, "You see no such thing here."},
 	{ErrNoOption, "That is not something you can do here."},
 	{ErrStaleDeclaration, "You cannot reach that from here."},
@@ -338,7 +336,7 @@ var thingSentences = []struct {
 
 // thingRefused is a thing to do's refusal with its sentence, or err as it
 // came when it is none of [thingSentences] (a refusal that already speaks —
-// [ErrNoRoom], [ErrInCustody] — or a defect).
+// [ErrNoRoom] — or a defect).
 func thingRefused(err error) error {
 	for _, t := range thingSentences {
 		if errors.Is(err, t.err) {

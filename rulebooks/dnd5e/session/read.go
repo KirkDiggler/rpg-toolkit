@@ -727,12 +727,6 @@ func translate(err error) error {
 	// error never leaves the composition. The one held refusal this package
 	// returns, a paused Unlock answered through React, is built from
 	// DoorHeldFor's answer in refuseHeldDoor and never passes through here.
-	// HELD BY THE GUARDS (rpg-project#925), the typed refusal first: a move
-	// imposed on a held member names whom, and is also ErrInCustody.
-	var held *encounter.CustodyMoveError
-	if errors.As(err, &held) {
-		return &CustodyMoveError{Member: string(held.Mover)}
-	}
 	// HELD BY AN EFFECT (rpg-project#990): the typed refusal, naming what
 	// holds the member, is ErrCannotMove.
 	var stuck *encounter.CannotMoveError
@@ -740,8 +734,6 @@ func translate(err error) error {
 		return &CannotMoveError{Member: string(stuck.Member), HeldBy: append([]string(nil), stuck.HeldBy...)}
 	}
 	switch {
-	case errors.Is(err, encounter.ErrInCustody):
-		return fmt.Errorf("%w", ErrInCustody)
 	case errors.Is(err, encounter.ErrCannotMove):
 		return fmt.Errorf("%w", ErrCannotMove)
 	case errors.Is(err, encounter.ErrTrimmed):
@@ -855,11 +847,9 @@ func translate(err error) error {
 		// answered with the same word the seam's own read gives.
 		return fmt.Errorf("%w", ErrNoOption)
 	case errors.Is(err, encounter.ErrStaleOption):
-		// A reply from an older revision of the conversation (rpg-project#924).
+		// A reply from an older revision of what the creature has noted
+		// about the speaker (rpg-project#924).
 		return fmt.Errorf("%w", ErrStaleOption)
-	case errors.Is(err, encounter.ErrReserved):
-		// A line pending on somebody's waiting roll (rpg-project#924).
-		return fmt.Errorf("%w", ErrLineReserved)
 	case errors.Is(err, encounter.ErrTurnPaused):
 		// The composition refusing a verb because a driven turn is stopped
 		// mid-walk waiting on an answer. This seam's own word for that is

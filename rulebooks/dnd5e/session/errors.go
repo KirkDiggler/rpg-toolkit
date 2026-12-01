@@ -360,11 +360,9 @@ var (
 	// ErrStaleOption is [Manager.Speak]'s refusal for a reply sent at an
 	// older revision than the one the line reads now (rpg-project#924,
 	// operator 2026-11-11: "yeah we can refuse that"; rpg-project#989). The
-	// host-seam twin of encounter.ErrStaleOption. It is refused in two cases:
-	// the conversation the line touches moved since the menu was read (an
-	// advance, or a reservation placed, settled or released), or what the one
-	// spoken to has noted about the speaker changed since then. A reply is
-	// NEVER re-read against the state as it is now, because the same line can
+	// host-seam twin of encounter.ErrStaleOption. It is refused when what the
+	// one spoken to has noted about the speaker changed since the menu was
+	// read. A reply is NEVER re-read against the state as it is now, because the same line can
 	// carry different stakes from different states.
 	//
 	// A reply that carries no revision is judged as things are now: a roll
@@ -376,28 +374,6 @@ var (
 	// made.
 	ErrStaleOption = errors.New("They see you differently than when you looked; look again.") //nolint:staticcheck // the player's sentence
 
-	// ErrLineReserved is [Manager.Speak]'s refusal for a line that is
-	// PENDING: it reads or advances a conversation somebody's checked line
-	// is holding while they decide on their roll (rpg-project#924, operator
-	// 2026-11-11: "yeah A makes sense to me"). The host-seam twin of
-	// encounter.ErrReserved. Afford lists the line with
-	// [SpeakOptionRow.Pending] and [ShortfallLineReserved]; this is what
-	// sending it anyway earns, before anything is charged, rolled or
-	// recorded. Lines that read no conversation are never pending.
-	ErrLineReserved = errors.New("the line waits on somebody's roll")
-
-	// ErrInCustody is a member the guards hold trying to walk away
-	// (rpg-project#925): a walk or a dash, starting to sneak, a cast whose
-	// push would carry its own caster. The session's twin of
-	// encounter.ErrInCustody, and its text is the sentence the player is
-	// shown, in the second person: the refusal only ever reaches the held
-	// member's own verb. A move imposed on a held member by somebody else is
-	// the typed [CustodyMoveError], which is this to errors.Is.
-	//
-	// Speaking, looking, attacking and casting stay open: a fight with the
-	// guards is the one other way out.
-	ErrInCustody = errors.New("The guards hold you; you cannot walk away.") //nolint:staticcheck // the player's sentence
-
 	// ErrCannotMove is a member a held effect holds trying to move under
 	// their own power (rpg-project#990): a step or a dash, or a cast whose
 	// landing would carry the caster off. It arrives as a [CannotMoveError]
@@ -406,8 +382,7 @@ var (
 	//
 	// Speaking, sneaking and attacking stay open, and a fight the member is
 	// in starting ends a hold written to end then. Leaving the run is never
-	// refused. NOT custody: a member both in custody and held is refused with
-	// [ErrInCustody].
+	// refused.
 	ErrCannotMove = errors.New("you cannot move")
 
 	// ErrSavedByOlderVersion is a saved game this build can no longer load
@@ -1072,35 +1047,6 @@ func (e *DoorHeldError) Error() string {
 
 // Unwrap makes errors.Is(err, ErrDoorHeld) true for this detail type.
 func (e *DoorHeldError) Unwrap() error { return ErrDoorHeld }
-
-// CustodyMoveError is a move imposed on a member the guards hold — a
-// shove, a flee, any directed move — refused (rpg-project#925): the session's
-// twin of encounter.CustodyMoveError. It is [ErrInCustody] to errors.Is.
-//
-// TWO SENTENCES, ONE FOR WHOEVER IS SHOWN IT. [CustodyMoveError.Sentence]
-// speaks to the viewer: in the second person when the held member is the
-// viewer's own character, else naming them. Error is the third-person form.
-type CustodyMoveError struct {
-	// Member is the held member the move was imposed on.
-	Member string
-}
-
-// Error is the refusal naming the held member.
-func (e *CustodyMoveError) Error() string {
-	return fmt.Sprintf("The guards hold %s; they cannot be moved.", e.Member)
-}
-
-// Sentence is the refusal as viewer is shown it: "The guards hold you; you
-// cannot be moved." when viewer is the held member, else [CustodyMoveError.Error].
-func (e *CustodyMoveError) Sentence(viewer string) string {
-	if viewer == e.Member {
-		return "The guards hold you; you cannot be moved."
-	}
-	return e.Error()
-}
-
-// Unwrap makes errors.Is(err, ErrInCustody) true for this detail type.
-func (e *CustodyMoveError) Unwrap() error { return ErrInCustody }
 
 // CannotMoveError is [ErrCannotMove]'s detail: who tried to move and what
 // holds them, by the names their sheet gives (rpg-project#990). It is

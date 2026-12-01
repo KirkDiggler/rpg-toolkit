@@ -33,7 +33,6 @@ func TestAWorldNPCInteractedStillFoldsToNothing(t *testing.T) {
 func TestAThingRefusedSpeaksToItsDoer(t *testing.T) {
 	for sentinel, sentence := range map[error]string{
 		ErrStaleOption:      "That has changed since you looked; look again.",
-		ErrLineReserved:     "That waits on somebody's roll.",
 		ErrNoProp:           "You see no such thing here.",
 		ErrNoOption:         "That is not something you can do here.",
 		ErrStaleDeclaration: "You cannot reach that from here.",

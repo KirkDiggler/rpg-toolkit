@@ -986,18 +986,14 @@ const anyWaitingRoll = ""
 // openForChangeBy is [Manager.openForChange] for a verb one member acts in,
 // refused while THAT MEMBER'S OWN ROLL WAITS (rpg-project#924).
 //
-// A waiting Speak check in free roam does not freeze the table
-// ([holdsTheTable]), so the freeze no longer stops its speaker from acting
-// on. While their roll waits a speaker may WALK — [Manager.Move] opens
-// through openForChange, and a walk out of reach lets the line go
-// ([closeAbandonedLines]) — answer it ([Manager.React]), and leave
-// ([Manager.Exit], which drops the hold). Every other verb of theirs is
-// refused [ErrWindowOpen], naming their waiting window: a second checked
-// line, an Unlock, a swing or a cast could each pose a second question to a
-// member already being asked one, and an action taken between the roll and
-// its verdict is an action taken inside somebody's decision. A verb that
-// moves the table's time (a rest) passes [anyWaitingRoll] and waits on every
-// waiting roll, as do End and Dissolve.
+// Every open window freezes the table ([writeScope.frozen]), so the freeze
+// has already refused the speaker by the time this asks; the actor's own
+// waiting roll is refused [ErrWindowOpen] here as well, naming their waiting
+// window: a second checked line, an Unlock, a swing or a cast could each
+// pose a second question to a member already being asked one, and an action
+// taken between the roll and its verdict is an action taken inside
+// somebody's decision. A verb that moves the table's time (a rest) passes
+// [anyWaitingRoll] and waits on every waiting roll, as do End and Dissolve.
 func (m *Manager) openForChangeBy(ctx context.Context, verb, sessionID, actor string) (*writeScope, error) {
 	scope, err := m.openForChange(ctx, verb, sessionID)
 	if err != nil {
@@ -1011,8 +1007,7 @@ func (m *Manager) openForChangeBy(ctx context.Context, verb, sessionID, actor st
 
 // rollWaitsOn reports the open windows asking actor — every open window for
 // [anyWaitingRoll] — as a [WindowOpenError], or nil when none is. Called
-// after [writeScope.frozen] passed, so every window it can find is a waiting
-// line that holds no table.
+// after [writeScope.frozen] passed, which refuses while any window is open.
 func (s *writeScope) rollWaitsOn(actor string) error {
 	open, err := s.ledger.Open()
 	if err != nil {
@@ -1059,9 +1054,6 @@ func (s *writeScope) frozen() error {
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 	}
-	// A WAITING LINE IN FREE ROAM HOLDS ITS CONVERSATION, NOT THE TABLE
-	// (rpg-project#924, [holdsTheTable]).
-	open = tableHolders(s.enc, open)
 	if len(open) == 0 {
 		return nil
 	}
@@ -1500,13 +1492,6 @@ func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (
 		report := SaveReport{Written: append([]string(nil), scope.written...)}
 		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "",
 			fmt.Errorf("commit: a creature's state gave a status that was not taken, and a save would lose it"))
-	}
-	// A WINDOW NEVER OUTLIVES THE LINE IT ASKS ABOUT (rpg-project#924): the
-	// verb whose step, strike or exit made the encounter release a waiting
-	// line's hold closes that line's window in the same save.
-	if err := m.closeAbandonedLines(ctx, scope); err != nil {
-		report := SaveReport{Written: append([]string(nil), scope.written...)}
-		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
 	}
 	from := scope.deltaFrom()
 	settled, err := scope.enc.Settlement(&encounter.SettlementInput{FromSeq: from})

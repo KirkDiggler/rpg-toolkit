@@ -81,24 +81,7 @@ func TestCastleACompanionBesideHerHearsEveryWord(t *testing.T) {
 	}
 }
 
-// walkOn is a walk clicked again each time a hail stops it short
-// (rpg-project#923): the castle's gate hails a party walking up the road, and
-// a test about anything else walks on through it, as a player does. A walk
-// already addressed draws no second hail, so the walk on completes or stops
-// for its own reason. The answer is the last Move's, with every step taken.
+// walkOn is a walk. The answer is the Move's.
 func walkOn(ctx context.Context, mgr *session.Manager, in *session.MoveInput) (*session.MoveOutput, error) {
-	var steps []session.Step
-	path := in.Path
-	for {
-		out, err := mgr.Move(ctx, &session.MoveInput{Session: in.Session, Member: in.Member, DeclarationID: in.DeclarationID, Path: path})
-		if err != nil {
-			return nil, err
-		}
-		steps = append(steps, out.Steps...)
-		if out.Addressed == nil || out.Status != session.MovementStopped || len(out.Steps) == 0 {
-			out.Steps = steps
-			return out, nil
-		}
-		path = path[len(out.Steps):]
-	}
+	return mgr.Move(ctx, &session.MoveInput{Session: in.Session, Member: in.Member, DeclarationID: in.DeclarationID, Path: in.Path})
 }

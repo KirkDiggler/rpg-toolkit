@@ -388,7 +388,7 @@ func TestEveryBeatHasAFamily(t *testing.T) {
 		// `interacted` left this list with things done to props
 		// (rpg-project#959): it has a family now, and a world NPC's version
 		// (no `view`) still folds to nothing.
-		encounter.BeatTable, encounter.BeatInteraction,
+		encounter.BeatTable,
 		encounter.BeatRecognized, string(encounter.OutcomeBought), string(encounter.OutcomeSold),
 	} {
 		_, _, recordOnly := session.FamilyOfBeatForTest(kind)
