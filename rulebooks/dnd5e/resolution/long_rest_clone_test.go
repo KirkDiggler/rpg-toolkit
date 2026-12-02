@@ -53,6 +53,15 @@ func TestCloneCharacterDataOwnsEveryMutableField(t *testing.T) {
 		ToolProficiencies:   []proficiencies.Tool{proficiencies.ToolSmith},
 		Inventory: []character.InventoryItemData{
 			{Type: shared.EquipmentTypeWeapon, ID: "longsword", Quantity: 1},
+			{Authored: &magicitems.Data{
+				ID: "cloak-1",
+				Description: magicitems.Description{
+					Name:  "Cloak",
+					Slots: []string{"cloak"},
+					Pools: map[string]magicitems.Pool{"charges": {Maximum: 3}},
+				},
+				Left: map[string]int{"charges": 2},
+			}},
 		},
 		EquipmentSlots: character.EquipmentSlots{character.SlotMainHand: "longsword"},
 		Resources: map[coreResources.ResourceKey]character.RecoverableResourceData{
@@ -64,15 +73,6 @@ func TestCloneCharacterDataOwnsEveryMutableField(t *testing.T) {
 		KnownSpells:   []string{"dnd5e:spell:healing-word"},
 		Features:      []json.RawMessage{json.RawMessage(`{"feature":true}`)},
 		Conditions:    []json.RawMessage{json.RawMessage(`{"condition":true}`)},
-		Items: []magicitems.Data{{
-			ID: "cloak-1",
-			Description: magicitems.Description{
-				Name:  "Cloak",
-				Slots: []string{"cloak"},
-				Pools: map[string]magicitems.Pool{"charges": {Maximum: 3}},
-			},
-			Left: map[string]int{"charges": 2},
-		}},
 		ActionEconomy: &character.ActionEconomyData{
 			TurnNumber: 3,
 			Granted:    map[character.GrantedActionKey]int{character.GrantedAttacks: 2},
@@ -125,14 +125,16 @@ func TestCloneCharacterDataOwnsEveryMutableField(t *testing.T) {
 	require.Equal(t, 1, source.DeathSaveState.Failures,
 		"mutating the clone's death-save state must not reach the source")
 
-	// An item's charges are a map; sharing it is the fault that matters.
-	clone.Items[0].Left["charges"] = 0
-	require.Equal(t, 2, source.Items[0].Left["charges"],
+	// An authored row is a pointer to an item whose charges are a map; sharing
+	// either is the fault that matters.
+	require.NotSame(t, source.Inventory[1].Authored, clone.Inventory[1].Authored)
+	clone.Inventory[1].Authored.Left["charges"] = 0
+	require.Equal(t, 2, source.Inventory[1].Authored.Left["charges"],
 		"spending the clone's item charges must not reach the source")
-	source.Items[0].Left["charges"] = 1
-	require.Equal(t, 0, clone.Items[0].Left["charges"],
+	source.Inventory[1].Authored.Left["charges"] = 1
+	require.Equal(t, 0, clone.Inventory[1].Authored.Left["charges"],
 		"spending the source's item charges must not reach the clone")
-	source.Items[0].Left["charges"] = 2
+	source.Inventory[1].Authored.Left["charges"] = 2
 
 	require.NotSame(t, source.ActionEconomy, clone.ActionEconomy)
 	require.NotEqual(t,
@@ -171,9 +173,9 @@ func mutableCharacterDataIdentity(t *testing.T, value reflect.Value) uintptr {
 	}
 }
 
-// TestCloneCharacterDataKeepsNilItemsNil pins that a character with no items
-// copies to a character with no items, not to an empty slice.
-func TestCloneCharacterDataKeepsNilItemsNil(t *testing.T) {
+// TestCloneCharacterDataKeepsNilInventoryNil pins that a character with no
+// inventory copies to a character with none, not to an empty slice.
+func TestCloneCharacterDataKeepsNilInventoryNil(t *testing.T) {
 	clone := cloneCharacterData(&character.Data{ID: "no-items"})
-	require.Nil(t, clone.Items)
+	require.Nil(t, clone.Inventory)
 }
