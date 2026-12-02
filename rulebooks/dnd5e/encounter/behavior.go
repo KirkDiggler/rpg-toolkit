@@ -323,6 +323,7 @@ func (e *Encounter) selectDecision(m *memberRecord, view MonsterView, opportunit
 // beat that stepped it names, empty for nobody, and now the round: a step
 // into a state that has outcomes does them ([Encounter.enteredState]).
 func (e *Encounter) behaviorStepped(m *memberRecord, steps []behavior.InstanceStep, named MemberID, now uint64) error {
+	var reads []pendingRead
 	for _, result := range steps {
 		step := result.Step
 		if step.To == "" {
@@ -334,17 +335,21 @@ func (e *Encounter) behaviorStepped(m *memberRecord, steps []behavior.InstanceSt
 			}
 			// ITS OWN ROUTINE'S LIST, NEVER THE BODY'S (rpg-project#989, 8n):
 			// two routines may each have a state of one name.
-			if err := e.enteredState(m, step.To, m.RoleOutcomes[result.ID][step.To], named, now); err != nil {
+			entered, err := e.enteredState(m, step.To, m.RoleOutcomes[result.ID][step.To], named, now)
+			if err != nil {
 				return err
 			}
+			reads = append(reads, entered...)
 			continue
 		}
 		if err := e.appendStateBeat(m.ID, step); err != nil {
 			return err
 		}
-		if err := e.enteredState(m, step.To, m.Outcomes[step.To], named, now); err != nil {
+		entered, err := e.enteredState(m, step.To, m.Outcomes[step.To], named, now)
+		if err != nil {
 			return err
 		}
+		reads = append(reads, entered...)
 		from, had := m.postIn(step.From)
 		to, has := m.postIn(step.To)
 		if m.blocksIn(step.From) != m.blocksIn(step.To) || !samePost(from, had, to, has) {
@@ -355,6 +360,14 @@ func (e *Encounter) behaviorStepped(m *memberRecord, steps []behavior.InstanceSt
 		}
 	}
 	e.relistBehavior(m)
+	// THE READS, AFTER THE STEP'S OWN RELIST: what he reads is news to the
+	// state that read it, judged by the listeners just written; every other
+	// outcome was judged before, as it always was.
+	for _, read := range reads {
+		if err := e.readFromThing(read.m, read.r, read.line); err != nil {
+			return fmt.Errorf("member %s state outcome: %w", read.m.ID, err)
+		}
+	}
 	return nil
 }
 

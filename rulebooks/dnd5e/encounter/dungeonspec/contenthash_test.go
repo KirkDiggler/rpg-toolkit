@@ -54,7 +54,12 @@ import (
 // it even where the castle never writes it: `Recognition.In` is new. The
 // castle's file is byte-identical.
 // Old: 3113846feb6030a42dff47c18afd3b06fde1fa181a2aa15c7c04f1ee261e41f6.
-const castleContentHash = "ab871622b500e4346413baa6c4dbe4c0e5bbcd7fd5e3ccc6bd1d6038f2b2f56c"
+//
+// rpg-project#1409 EDIT (reading): a thing keeps notes, read where it lies.
+// The same reflection walk: `Recognition.From` is a new compiled field, so it
+// moves the hash though the castle's file is byte-identical.
+// Old: ab871622b500e4346413baa6c4dbe4c0e5bbcd7fd5e3ccc6bd1d6038f2b2f56c.
+const castleContentHash = "32bef326a7e75987e8db4fb3db28b57188e459274143f2ce02aad44dd4b8efb4"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

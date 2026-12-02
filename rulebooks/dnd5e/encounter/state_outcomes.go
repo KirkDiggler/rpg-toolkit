@@ -153,12 +153,22 @@ func validateStateConsequence(what, state string, c Consequence, entering []mach
 	switch {
 	case r.Topic == "":
 		return fmt.Errorf("%s recognizes on no topic", what)
+	case r.From != "" && r.In != "":
+		return fmt.Errorf("%s reads %q and writes in %q: a consequence is one of them", what, r.From, r.In)
+	case r.From != "" && isWhoWordText(string(r.From)):
+		return fmt.Errorf("%s reads %q, which is also a who-word: a give cannot tell which is meant", what, r.From)
+	case r.From != "" && string(r.Holder) != WhoItself:
+		return fmt.Errorf("%s reads and its holder is %q: a read is held by %q", what, r.Holder, WhoItself)
+	case r.From != "" && (r.About != "" || r.As != "" || r.HeardBy != ""):
+		return fmt.Errorf("%s reads %q and names about %q, as %q or heard_by %q: a thing's notes are taken whole", what, r.From, r.About, r.As, r.HeardBy)
 	case r.In != "" && r.Holder != "":
 		return fmt.Errorf("%s writes in %q and has a holder %q: a note written in a thing is held by the thing", what, r.In, r.Holder)
 	case r.In != "" && isWhoWordText(string(r.In)):
 		return fmt.Errorf("%s writes in %q, which is also a who-word: a give cannot tell which is meant", what, r.In)
 	case r.In == "" && string(r.Holder) != WhoItself:
 		return fmt.Errorf("%s holder %q: the holder is %q", what, r.Holder, WhoItself)
+	case r.From != "":
+		return nil
 	case !slices.Contains(WhoWordsIn(WhoInStateGiveAbout), string(r.About)):
 		return fmt.Errorf("%s about %q: the subject is %s", what, r.About, joinWords(quotedWords(WhoWordsIn(WhoInStateGiveAbout)), "or"))
 	case r.HeardBy != "":
@@ -216,11 +226,14 @@ func (e *Encounter) refuseUnknownThings(outcomes map[string][]Consequence, roles
 	for _, set := range notesOf(outcomes, roles) {
 		for _, state := range slices.Sorted(maps.Keys(set)) {
 			for _, c := range set[state] {
-				if c.Recognize == nil || c.Recognize.In == "" {
+				if c.Recognize == nil {
 					continue
 				}
-				if id := c.Recognize.In; !e.field.isThing(id) {
+				if id := c.Recognize.In; id != "" && !e.field.isThing(id) {
 					return fmt.Errorf("state outcome %q writes in %q, which is not a prop of this field", state, id)
+				}
+				if id := c.Recognize.From; id != "" && !e.field.isThing(id) {
+					return fmt.Errorf("state outcome %q reads %q, which is not a prop of this field", state, id)
 				}
 			}
 		}
@@ -234,33 +247,40 @@ func (e *Encounter) refuseUnknownThings(outcomes map[string][]Consequence, roles
 // each topic about named, the one the beat names (nobody writes nothing).
 // The note is told to the creature alone, and its testimony names the state
 // entered, with no option.
-func (e *Encounter) enteredState(m *memberRecord, to string, outcomes []Consequence, named MemberID, now uint64) error {
+func (e *Encounter) enteredState(m *memberRecord, to string, outcomes []Consequence, named MemberID, now uint64) ([]pendingRead, error) {
 	var batch []DueStatus
+	var reads []pendingRead
 	for _, c := range outcomes {
 		line := recognitionLine{state: to, spokenTo: m.ID, named: named, at: now, holdersOnly: true}
 		if c.ApplyStatus != nil {
 			// WHO IS WORKED OUT NOW, AND HELD DUE (rpg-project#989): the
 			// encounter applies nothing, and nothing here calls out of it.
 			if err := e.dueStatusFrom(m, to, *c.ApplyStatus, line, &batch); err != nil {
-				return fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
+				return nil, fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
 			}
 			continue
 		}
 		if c.Recognize == nil {
 			continue
 		}
+		if c.Recognize.From != "" {
+			// A READ IS DONE AFTER THE STEP'S OWN RELIST ([Encounter.behaviorStepped]):
+			// what he reads is news to the state that read it.
+			reads = append(reads, pendingRead{m: m, r: *c.Recognize, line: line})
+			continue
+		}
 		if c.Recognize.In != "" {
 			if err := e.writeInThing(m, *c.Recognize, line); err != nil {
-				return fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
+				return nil, fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
 			}
 			continue
 		}
 		if err := e.grantRecognitionAt(*c.Recognize, line, WhoInStateGiveTo, WhoInStateGiveAbout); err != nil {
-			return fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
+			return nil, fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
 		}
 	}
 	e.dueStatuses = append(e.dueStatuses, batch...)
-	return nil
+	return reads, nil
 }
 
 // quotedWords is each word in double quotes, in order.

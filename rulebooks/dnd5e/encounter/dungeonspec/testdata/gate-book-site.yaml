@@ -8,8 +8,10 @@
 #            west end, col 0 row 0.
 #   gate-1   at the gate (col 3 row 1), beside the book. Takes a claim; when
 #            it holds he enters `admitted` and writes that in the book.
-#   gate-2   at col 4 row 2, the second guard, who never hears the words.
-#            His routine waits on `admitted` (its read is the second half).
+#   gate-2   at col 4 row 2, the second guard, who never hears the words
+#            said at the gate. When a claim fails he goes to the book and reads
+#            what is written there; he wakes on `admitted` as on a told note, and goes
+#            back to the book when another claim fails.
 #   gate-3   out of the book's reach (col 7 row 1), runs gate-1's routine.
 #   gate-book the book, a prop that cannot be picked up, on the floor at the gate (col 4 row 1).
 version: 5
@@ -94,8 +96,21 @@ behaviorDefinitions:
       states:
         ready:
           transitions:
-            - on: topic
-              when: { fact: { name: "noted.anyone:admitted", op: eq, value: true } }
+            - on: heard
+              when: { fact: { name: heard.claim, op: eq, value: failed } }
+              to: reading
+              reason: a claim failed, so he goes to the book
+        reading:
+          transitions:
+            - on: "topic:admitted"
               to: knows
               reason: he came to hold that someone was admitted
-        knows: {}
+        knows:
+          transitions:
+            - on: heard
+              when: { fact: { name: heard.claim, op: eq, value: failed } }
+              to: reading
+              reason: a claim failed, so he goes back to the book
+    outcomes:
+      reading:
+        - { give: { topic: admitted, from: gate-book, to: itself } }
