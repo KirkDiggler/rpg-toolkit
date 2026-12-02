@@ -32,42 +32,63 @@ const singleOfferFrozenDigest = "5f95c88ecb5ebb5344e8003472970cb3cf1315f15775b38
 type offerDouble struct {
 	ref     *core.Ref
 	chainID string
+	// checker is who the die is offered to; empty is the fixture checker.
+	checker string
+}
+
+func (d offerDouble) audience() string {
+	if d.checker == "" {
+		return guidedCheckerID
+	}
+
+	return d.checker
 }
 
 func doubleA() offerDouble { return offerDouble{ref: refs.Conditions.Inspired(), chainID: "double_a"} }
 func doubleB() offerDouble { return offerDouble{ref: refs.Conditions.Helped(), chainID: "double_b"} }
 
-// attach subscribes the double on surf and records every offer taken on it.
+// attachDoubles subscribes the doubles on surf and records every offer taken.
 func (s *CheckPoseTestSuite) attachDoubles(
 	surf *surface, taken *[]dnd5eEvents.OfferTakenEvent, doubles ...offerDouble,
 ) {
+	s.Require().NoError(subscribeDoubles(s.ctx, surf, taken, doubles...))
+}
+
+// subscribeDoubles is [CheckPoseTestSuite.attachDoubles] for a test that is
+// not that suite.
+func subscribeDoubles(
+	ctx context.Context, surf *surface, taken *[]dnd5eEvents.OfferTakenEvent, doubles ...offerDouble,
+) error {
 	for _, d := range doubles {
-		_, err := dnd5eEvents.PostCheckRollOfferChain.On(surf).SubscribeWithChain(s.ctx,
+		_, err := dnd5eEvents.PostCheckRollOfferChain.On(surf).SubscribeWithChain(ctx,
 			func(
 				_ context.Context, event *dnd5eEvents.PostCheckRollOfferEvent,
 				c chain.Chain[*dnd5eEvents.PostCheckRollOfferEvent],
 			) (chain.Chain[*dnd5eEvents.PostCheckRollOfferEvent], error) {
-				if event.CheckerID != guidedCheckerID {
+				if event.CheckerID != d.audience() {
 					return c, nil
 				}
 				err := c.Add(combat.StageConditions, d.chainID, func(
 					_ context.Context, e *dnd5eEvents.PostCheckRollOfferEvent,
 				) (*dnd5eEvents.PostCheckRollOfferEvent, error) {
 					e.Offers = append(e.Offers, dnd5eEvents.Offer{
-						Ref: d.ref, Name: d.chainID, Audience: guidedCheckerID, Die: "1d4", SourceID: "source-" + d.chainID,
+						Ref: d.ref, Name: d.chainID, Audience: d.audience(), Die: "1d4", SourceID: "source-" + d.chainID,
 					})
 					return e, nil
 				})
 				return c, err
 			})
-		s.Require().NoError(err)
+		if err != nil {
+			return err
+		}
 	}
-	_, err := dnd5eEvents.OfferTakenTopic.On(surf).Subscribe(s.ctx,
+	_, err := dnd5eEvents.OfferTakenTopic.On(surf).Subscribe(ctx,
 		func(_ context.Context, e dnd5eEvents.OfferTakenEvent) error {
 			*taken = append(*taken, e)
 			return nil
 		})
-	s.Require().NoError(err)
+
+	return err
 }
 
 // faces rolls each die it is asked for from a fixed list, in order.

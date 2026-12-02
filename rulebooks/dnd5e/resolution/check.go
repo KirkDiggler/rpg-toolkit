@@ -34,6 +34,13 @@ type CheckInput struct {
 	// Character is the checker's sheet as the host stored it.
 	Character *character.Data
 
+	// Others are the other participants of the scene, every one of them (R3):
+	// whoever keeps up an effect the check can end, such as the caster whose
+	// cast holds the checker's Guidance die. Attached beside the checker so
+	// that spending the die tells the cast. Empty is a check with nobody
+	// else, which behaves as it always did.
+	Others []Participant
+
 	// Approaches are the check's authored routes, each with its own DC —
 	// [encounter.CheckApproach]'s contract, carried in that vocabulary
 	// because that is the vocabulary the authored world already speaks and a
@@ -77,12 +84,18 @@ type CheckOutput struct {
 	Applied encounter.CheckApproach
 
 	// DirtyCharacter is the checker's record after the check, when the check
-	// changed it — nil means the sheet came through untouched, which is
+	// changed it. READ [CheckOutput.DirtyCharacters] INSTEAD: this is the
+	// checker's own sheet alone, kept for callers that read only it. Nil means the sheet came through untouched, which is
 	// today's every case. Returned rather than dropped because nothing may
 	// survive this call that is not returned: the day a condition spends
 	// itself on a check (guidance is the canonical one), the write-back is
 	// already in the caller's hands instead of silently lost down here.
 	DirtyCharacter *character.Data
+
+	// DirtyCharacters is every sheet the check changed, the checker's
+	// included: read this one. [CheckOutput.DirtyCharacter] is the checker's
+	// own sheet alone and stays for the callers that read only it.
+	DirtyCharacters []*character.Data
 
 	// Calculation is the check's sourced arithmetic — the d20 pool, the
 	// modifier and any chain-granted bonuses. It is [checks.AbilityCheckResult]'s
@@ -180,8 +193,16 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 		return nil, err
 	}
 
+	// The checker and everyone handed in beside them, attached together as an
+	// attack attaches its cast: a check can end a condition that another
+	// member's cast keeps up, and that cast must hear it and be saved.
+	participants, err := castWithOthers(one, in.Others)
+	if err != nil {
+		return nil, errors.Join(err, surf.teardown(ctx))
+	}
+
 	cast, err := attachAll(ctx, surf, &attachAllInput{
-		Participants: []Participant{one},
+		Participants: participants,
 		// This entry builds its own participant and never builds a monster
 		// one, so attach's roller — reached only through the monster branch —
 		// is unreachable by construction. The CHECK's roller is in.Roller,
@@ -308,15 +329,28 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 	}
 
 	out := &CheckOutput{Result: result, Applied: applied, Calculation: calculation}
-	if ch.IsDirty() {
-		dirty, err := ch.ToData()
-		if err != nil {
-			return nil, fmt.Errorf("resolution: check for %q: %w", ch.GetID(), err)
-		}
-		out.DirtyCharacter = dirty
+	out.DirtyCharacter, out.DirtyCharacters, err = checkDirty(cast, ch)
+	if err != nil {
+		return nil, err
 	}
 
 	return out, nil
+}
+
+// checkDirty is every sheet a check changed, and the checker's own among them
+// apart: the check's one way to build both.
+func checkDirty(cast *Participants, checker *character.Character) (*character.Data, []*character.Data, error) {
+	all, err := dirtyCharacters(cast)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, sheet := range all {
+		if sheet.ID == checker.GetID() {
+			return sheet, all, nil
+		}
+	}
+
+	return nil, all, nil
 }
 
 // checkApproachSource names the route a check was rolled through — a skill
