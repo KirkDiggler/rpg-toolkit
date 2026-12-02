@@ -202,6 +202,14 @@ func (e *Encounter) replyDoor(verb string, in lineReply) (replied, error) {
 	if err != nil {
 		return replied{}, fmt.Errorf("%s: %w", verb, err)
 	}
+	if in.landed == nil {
+		// A LINE BEING WEIGHED IS REFUSED where it is not offered
+		// ([Encounter.weighedBy], the offer's own rule), after the line door
+		// so a line never offered still answers [ErrNoOption].
+		if by, weighed := e.weighedBy(in.actor, in.target, in.prop, option); weighed {
+			return replied{}, e.weighedRefusal(verb, by, in.optionID)
+		}
+	}
 	if in.landed != nil {
 		// THE SCENE WAS READ WHEN THE ROLL WAS MADE: reach and sight passed
 		// then, and are the record's to answer, never asked of where

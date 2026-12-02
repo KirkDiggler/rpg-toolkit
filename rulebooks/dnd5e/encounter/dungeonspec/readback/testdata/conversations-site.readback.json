@@ -266,7 +266,7 @@
                 "kind": "creature",
                 "id": "captain"
               },
-              "sentence": "To win the line “We’re invited guests of His Majesty, here for the feast.” (`guest`), the speaker rolls Persuasion against DC 11; beating the DC wins the line and missing it misses.",
+              "sentence": "To win the line “We’re invited guests of His Majesty, here for the feast.” (`guest`), the speaker rolls Persuasion against DC 11; beating the DC wins the line and missing it misses. While its roll waits, the line is not offered again to those who caught it, and saying it to them is refused.",
               "path": "room.room.monsterBindings.captain.options[0].check"
             },
             {
@@ -356,7 +356,7 @@
                 "kind": "shared-lines",
                 "id": "gate-claims"
               },
-              "sentence": "To win the line “We’re the troupe for tonight’s feast.” (`troupe`), the speaker rolls Performance against DC 13, or Deception against DC 15; beating the DC wins the line and missing it misses.",
+              "sentence": "To win the line “We’re the troupe for tonight’s feast.” (`troupe`), the speaker rolls Performance against DC 13, or Deception against DC 15; beating the DC wins the line and missing it misses. While its roll waits, the line is not offered again to those who caught it, and saying it to them is refused.",
               "path": "conversations.gate-claims.lines[0].check"
             },
             {

@@ -741,6 +741,13 @@ var (
 	// refreshes the offer.
 	ErrStaleOption = errors.New("encounter: the conversation moved on since the line was offered")
 
+	// ErrLineWeighed is returned when a checked line is said, or asked through
+	// any door a line is said through, while another member's roll on the
+	// same line is waiting and the line was said to the creature (or prop)
+	// asked, or to one who caught its words (rollscene.go). The sentence names
+	// who said it. The line is offered again when that window closes.
+	ErrLineWeighed = errors.New("encounter: that line is being weighed")
+
 	// ErrNoRollWindow is returned when a verb is asked to land a verdict in a
 	// roll window's scene ([SpeakInput.RollWindow], [InteractInput.RollWindow],
 	// [UnlockInput.RollWindow]) and no open record of that window stands, or
