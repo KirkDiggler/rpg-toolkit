@@ -25,7 +25,7 @@ const needsASlot = "an item that lets its holder do something needs a slot to be
 
 // A carried item: no slot, no grant, no pool.
 func TestAnItemWithNoSlotNoGrantAndNoPoolIsValidAndCompiles(t *testing.T) {
-	item, err := magicitems.New("brass-key-1", keyDescription())
+	item, err := magicitems.New("brass-key-1", keyDescription(), madKing())
 	require.NoError(t, err)
 	require.NoError(t, item.Validate())
 	assert.Empty(t, item.Left)
@@ -43,7 +43,7 @@ func TestACarriedItemKeepsItsUniqueWord(t *testing.T) {
 }
 
 func TestACarriedItemRoundTripsThroughJSON(t *testing.T) {
-	item, err := magicitems.New("brass-key-1", keyDescription())
+	item, err := magicitems.New("brass-key-1", keyDescription(), madKing())
 	require.NoError(t, err)
 	raw, err := json.Marshal(item)
 	require.NoError(t, err)

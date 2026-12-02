@@ -41,6 +41,9 @@ func AddInventoryItem(data *Data, item InventoryItemData) error {
 	if data == nil {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "character data is required")
 	}
+	if err := refuseAuthoredInput(item); err != nil {
+		return err
+	}
 	if item.ID == "" {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "item id is required")
 	}
@@ -58,7 +61,7 @@ func AddInventoryItem(data *Data, item InventoryItemData) error {
 	}
 
 	for i := range data.Inventory {
-		if data.Inventory[i].Type == item.Type && data.Inventory[i].ID == item.ID {
+		if data.Inventory[i].Authored == nil && data.Inventory[i].Type == item.Type && data.Inventory[i].ID == item.ID {
 			data.Inventory[i].Quantity += item.Quantity
 			return nil
 		}
@@ -93,6 +96,9 @@ func RemoveInventoryItem(data *Data, item InventoryItemData) error {
 	if data == nil {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "character data is required")
 	}
+	if err := refuseAuthoredInput(item); err != nil {
+		return err
+	}
 	if item.ID == "" {
 		return rpgerr.New(rpgerr.CodeInvalidArgument, "item id is required")
 	}
@@ -101,7 +107,7 @@ func RemoveInventoryItem(data *Data, item InventoryItemData) error {
 	}
 
 	for i := range data.Inventory {
-		if data.Inventory[i].Type != item.Type || data.Inventory[i].ID != item.ID {
+		if data.Inventory[i].Authored != nil || data.Inventory[i].Type != item.Type || data.Inventory[i].ID != item.ID {
 			continue
 		}
 		if data.Inventory[i].Quantity < item.Quantity {

@@ -56,7 +56,7 @@ type golden struct {
 var unchangedGolden = map[string]golden{
 	"cloak":                {refused: false, want: "{\"ref\":{\"module\":\"site\",\"type\":\"items\",\"id\":\"it\"},\"name\":\"Lieutenant's cloak\",\"slots\":[\"cloak\"],\"pools\":{\"charges\":{\"maximum\":1,\"restore_on\":[\"short_rest\",\"long_rest\"]}},\"grants\":{\"second-wind\":{\"ability\":{\"module\":\"dnd5e\",\"type\":\"features\",\"id\":\"second_wind\"},\"parameters\":{\"level\":1},\"pool\":\"charges\",\"uses\":1}}}"},
 	"ring with unique":     {refused: false, want: "{\"ref\":{\"module\":\"site\",\"type\":\"items\",\"id\":\"it\"},\"name\":\"R\",\"slots\":[\"ring_left\",\"ring_right\"],\"unique\":true,\"pools\":{\"charges\":{\"maximum\":1000}},\"grants\":{\"second-wind\":{\"ability\":{\"module\":\"dnd5e\",\"type\":\"features\",\"id\":\"second_wind\"},\"parameters\":{\"level\":3},\"pool\":\"charges\",\"uses\":1000}}}"},
-	"unknown item word":    {refused: true, want: "item \"it\": the item: unknown word `colour`; it is one of name, slot, unique, charges, lets"},
+	"unknown item word":    {refused: true, want: "item \"it\": the item: unknown word `colour`; it is one of name, slot, unique, charges, lets, value"},
 	"unknown charges word": {refused: true, want: "item \"it\": `charges`: unknown word `regain`; it is one of max, refills"},
 	"unknown refills word": {refused: true, want: "item \"it\": `refills`: unknown word `when`; it is one of on"},
 	"unknown lets word":    {refused: true, want: "item \"it\": lets[0]: unknown word `when`; it is one of use, with, cost, uses"},
@@ -421,7 +421,7 @@ func TestWordsAreInTheOrderTheRefusalsOfferThem(t *testing.T) {
 		got = append(got, string(w.Place)+"."+w.Word)
 	}
 	assert.Equal(t, []string{
-		"item.name", "item.slot", "item.unique", "item.charges", "item.lets",
+		"item.name", "item.slot", "item.unique", "item.charges", "item.lets", "item.value",
 		"charges.max", "charges.refills", "refills.on",
 		"lets entry.use", "lets entry.with", "lets entry.cost", "lets entry.uses", "cost.charges",
 		"uses.max", "uses.refills",

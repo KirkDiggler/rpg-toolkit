@@ -19,6 +19,7 @@ import (
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/kits"
 )
 
@@ -38,6 +39,23 @@ type Description struct {
 	Pools map[string]Pool `json:"pools,omitempty"`
 	// Grants are what it grants while worn, by name.
 	Grants map[string]Grant `json:"grants"`
+	// Worth is what the author stamped it as worth, in coin, when it was
+	// copied. Absent is no stamped worth.
+	Worth *currency.Money `json:"worth,omitempty"`
+}
+
+// FormatCurrent is the number of the shape of a copy built here.
+const FormatCurrent = 1
+
+// Stamp is where a copy came from. The host that lands a thing on a sheet
+// supplies it: this package knows no sites.
+type Stamp struct {
+	// Site is the site's key.
+	Site string `json:"site"`
+	// Item is the item's id in that site.
+	Item string `json:"item"`
+	// Version is the site's version when the copy was made.
+	Version string `json:"version"`
 }
 
 // Pool is one count the item keeps for itself. It is the kit's.
@@ -55,11 +73,16 @@ type Data struct {
 	Description Description `json:"description"`
 	// Left is what is left in each pool.
 	Left map[string]int `json:"left,omitempty"`
+	// From is where the copy came from.
+	From Stamp `json:"from"`
+	// Format is the number of the shape of this record, [FormatCurrent].
+	Format int `json:"format"`
 }
 
-// New returns an item with every pool full. The description is copied.
-func New(id string, description Description) (Data, error) {
-	d := Data{ID: id, Description: description.Clone()}
+// New returns an item with every pool full, stamped with where it was copied
+// from and the current format. The description is copied.
+func New(id string, description Description, from Stamp) (Data, error) {
+	d := Data{ID: id, Description: description.Clone(), From: from, Format: FormatCurrent}
 	if len(d.Description.Pools) > 0 {
 		d.Left = make(map[string]int, len(d.Description.Pools))
 		for name, pool := range d.Description.Pools {
@@ -85,6 +108,10 @@ func (d Description) Clone() Description {
 	k := d.Kit()
 	out.Pools = k.Pools
 	out.Grants = k.Grants
+	if d.Worth != nil {
+		worth := *d.Worth
+		out.Worth = &worth
+	}
 	return out
 }
 
@@ -112,6 +139,9 @@ func (d Description) Validate() error {
 	}
 	if d.Name == "" {
 		return fmt.Errorf("item %s has an empty name", d.Ref.String())
+	}
+	if d.Worth != nil && d.Worth.Copper < 0 {
+		return fmt.Errorf("item %q has a negative worth", d.Name)
 	}
 	if len(d.Slots) == 0 {
 		if d.Carried() {
@@ -142,6 +172,13 @@ func (d Data) Validate() error {
 	}
 	if err := d.Description.Validate(); err != nil {
 		return fmt.Errorf("item %q: %w", d.ID, err)
+	}
+	if d.From.Site == "" || d.From.Item == "" || d.From.Version == "" {
+		return fmt.Errorf("item %q has no record of where it was copied from: it needs the site, the item and the site's version", d.ID)
+	}
+	if d.Format != FormatCurrent {
+		return fmt.Errorf("item %q is a copy in format %d, and this rulebook reads only format %d: a copy records where it was copied from and the format it was written in",
+			d.ID, d.Format, FormatCurrent)
 	}
 	for name := range d.Left {
 		if _, ok := d.Description.Pools[name]; !ok {

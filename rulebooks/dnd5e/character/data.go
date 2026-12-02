@@ -95,7 +95,13 @@ type Data struct {
 	WeaponProficiencies []proficiencies.Weapon                        `json:"weapon_proficiencies"`
 	ToolProficiencies   []proficiencies.Tool                          `json:"tool_proficiencies"`
 
-	// Equipment and resources
+	// Equipment and resources.
+	//
+	// Inventory is everything the character owns, one list of rows of two
+	// shapes (see [InventoryItemData]): a rulebook thing, a ref and a count, and
+	// an authored thing, its own row carrying its stamped copy. An authored
+	// thing is worn only in the worn slots (see [WornSlots]); one with no slot,
+	// no grant and no pool is only carried, and is never worn.
 	Inventory []InventoryItemData `json:"inventory"`
 
 	// Wallet is the character's coin purse — a field beside Inventory, not
@@ -107,14 +113,6 @@ type Data struct {
 	Wallet currency.Money `json:"wallet"`
 
 	EquipmentSlots EquipmentSlots `json:"equipment_slots,omitempty"`
-
-	// Items are the items this character owns that keep their own record: each
-	// carries its whole description and its own counts, copied onto the
-	// character with it. They are not rows of the rulebook's catalogue, so
-	// they have an identity of their own (the item's id, never a catalogue
-	// id) and are worn only in the worn slots (see [WornSlots]). An item with
-	// no slot, no grant and no pool is only carried, and is never worn.
-	Items []magicitems.Data `json:"items,omitempty"`
 
 	// KnownCantrips and KnownSpells are what this character knows, as
 	// canonical content refs ("dnd5e:spells:vicious-mockery"), written by the
@@ -198,11 +196,20 @@ type LevelEntry struct {
 	Choices []choices.ChoiceData `json:"choices,omitempty"`
 }
 
-// InventoryItemData represents serializable inventory item
+// InventoryItemData is one row of the inventory, exactly one of two shapes.
+//
+// A rulebook row is a Type, an ID of the equipment catalogue and a Quantity of
+// one or more: the rulebook's thing, never copied, its meaning kept in the
+// catalogue. An authored row is Authored alone: one thing, no count, carrying
+// its own stamped copy. A row that is neither, or both, is refused when it is
+// added and when a sheet is loaded ([validateRow]).
 type InventoryItemData struct {
-	Type     shared.EquipmentType `json:"type"` // weapon, armor, tool, pack, item, ammunition
-	ID       string               `json:"id"`   // The specific item ID (e.g., "longsword", "leather_armor")
-	Quantity int                  `json:"quantity"`
+	Type     shared.EquipmentType `json:"type,omitempty"` // weapon, armor, tool, pack, item, ammunition
+	ID       string               `json:"id,omitempty"`   // The specific item ID (e.g., "longsword", "leather_armor")
+	Quantity int                  `json:"quantity,omitempty"`
+
+	// Authored is the authored thing, when this row is one.
+	Authored *magicitems.Data `json:"authored,omitempty"`
 }
 
 // RecoverableResourceData represents serializable recoverable resource state

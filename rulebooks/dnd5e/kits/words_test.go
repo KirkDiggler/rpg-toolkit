@@ -25,13 +25,13 @@ func TestTheKitsWordsAreTheItemsRowsThatAreNotTheItems(t *testing.T) {
 	assert.Equal(t, kitRows, kits.Words(&kits.WordsInput{}).Words)
 }
 
-func TestTheItemsWordsStartWithTheItemsOwnFiveThenTheKits(t *testing.T) {
+func TestTheItemsWordsStartWithTheItemsOwnSixThenTheKits(t *testing.T) {
 	var got []string
 	for _, w := range magicitems.Words(&magicitems.WordsInput{}).Words {
 		got = append(got, string(w.Place)+" "+w.Word)
 	}
 	assert.Equal(t, []string{
-		"item name", "item slot", "item unique", "item charges", "item lets",
+		"item name", "item slot", "item unique", "item charges", "item lets", "item value",
 		"charges max", "charges refills", "refills on",
 		"lets entry use", "lets entry with", "lets entry cost", "lets entry uses", "cost charges",
 		"uses max", "uses refills",

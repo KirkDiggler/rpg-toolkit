@@ -36,7 +36,7 @@ func cloakDescription() magicitems.Description {
 }
 
 func TestNewFillsEveryPool(t *testing.T) {
-	item, err := magicitems.New("cloak-1", cloakDescription())
+	item, err := magicitems.New("cloak-1", cloakDescription(), madKing())
 	require.NoError(t, err)
 
 	assert.Equal(t, "cloak-1", item.ID)
@@ -45,7 +45,7 @@ func TestNewFillsEveryPool(t *testing.T) {
 }
 
 func TestARoundTripThroughJSONGivesAnEqualItem(t *testing.T) {
-	item, err := magicitems.New("cloak-1", cloakDescription())
+	item, err := magicitems.New("cloak-1", cloakDescription(), madKing())
 	require.NoError(t, err)
 
 	raw, err := json.Marshal(item)
@@ -59,7 +59,7 @@ func TestARoundTripThroughJSONGivesAnEqualItem(t *testing.T) {
 
 func TestNewCopiesWhatItIsGiven(t *testing.T) {
 	d := cloakDescription()
-	item, err := magicitems.New("cloak-1", d)
+	item, err := magicitems.New("cloak-1", d, madKing())
 	require.NoError(t, err)
 
 	d.Slots[0] = "belt"
@@ -72,7 +72,7 @@ func TestNewCopiesWhatItIsGiven(t *testing.T) {
 }
 
 func TestCloneIsIndependent(t *testing.T) {
-	item, err := magicitems.New("cloak-1", cloakDescription())
+	item, err := magicitems.New("cloak-1", cloakDescription(), madKing())
 	require.NoError(t, err)
 
 	c := item.Clone()
@@ -150,7 +150,7 @@ func TestEveryRefusalNamesTheThing(t *testing.T) {
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tc.says)
 
-			_, err = magicitems.New("x", d)
+			_, err = magicitems.New("x", d, madKing())
 			require.Error(t, err, "New refuses what Validate refuses")
 		})
 	}
@@ -171,7 +171,7 @@ func TestEveryDataRefusalNamesTheThing(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			item, err := magicitems.New("cloak-1", cloakDescription())
+			item, err := magicitems.New("cloak-1", cloakDescription(), madKing())
 			require.NoError(t, err)
 			tc.change(&item)
 
@@ -183,7 +183,7 @@ func TestEveryDataRefusalNamesTheThing(t *testing.T) {
 }
 
 func TestACountOfZeroIsValid(t *testing.T) {
-	item, err := magicitems.New("cloak-1", cloakDescription())
+	item, err := magicitems.New("cloak-1", cloakDescription(), madKing())
 	require.NoError(t, err)
 	item.Left["charges"] = 0
 	require.NoError(t, item.Validate())

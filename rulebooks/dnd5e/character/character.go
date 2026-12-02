@@ -1447,10 +1447,10 @@ func (c *Character) ToData() (*Data, error) {
 	// Copy equipment slots
 	data.EquipmentSlots = c.equipmentSlots
 
-	// Items keep their own record; a sheet with none writes the field away.
-	data.Items = c.Items()
-	if len(data.Items) == 0 {
-		data.Items = nil
+	// Authored things join the one list after the rulebook rows.
+	for _, item := range c.Items() {
+		authored := item
+		data.Inventory = append(data.Inventory, InventoryItemData{Authored: &authored})
 	}
 
 	// Copy languages slice

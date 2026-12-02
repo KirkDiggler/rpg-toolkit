@@ -71,8 +71,8 @@ func TestAWornItemPaidFromItsEntrysOwnUsesGrantsPaysAndComesBack(t *testing.T) {
 
 	d, err := c.ToData()
 	require.NoError(t, err)
-	require.Len(t, d.Items, 1)
-	assert.Equal(t, map[string]int{"second-wind": 0}, d.Items[0].Left)
+	require.Len(t, authoredOf(d), 1)
+	assert.Equal(t, map[string]int{"second-wind": 0}, authoredOf(d)[0].Left)
 	raw, err := json.Marshal(d)
 	require.NoError(t, err)
 	assert.Contains(t, string(raw), `"left":{"second-wind":0}`)
