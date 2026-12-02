@@ -68,6 +68,10 @@ var recordOnly = map[string]bool{
 	// needs a typed piece on the wire and waits for the take verb; it is never
 	// an undecoded piece on the act stream.
 	encounter.BeatTaken: true,
+	// What a landed row gave (rpg-project#1448): told to the receiver alone,
+	// as their own record of the give. The words a player sees are the `shown`
+	// act the session tells beside it, never an undecoded piece.
+	encounter.BeatGiven: true,
 }
 
 // familyOf is a beat name's family, and false for a beat with none — a
