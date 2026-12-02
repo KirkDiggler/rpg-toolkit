@@ -77,7 +77,8 @@ func lineGrantedTopics(s *SingleRoomSpec) map[string]bool {
 	for _, def := range s.BehaviorDefinitions {
 		for _, consequences := range def.Outcomes {
 			for _, c := range consequences {
-				if c.Give != nil && c.Give.Topic != "" {
+				// A READ GIVES NO VALUE OF ITS OWN (rpg-project#1409): it takes the one written.
+				if c.Give != nil && c.Give.Topic != "" && c.Give.From == "" {
 					out[c.Give.Topic] = true
 				}
 			}
@@ -268,7 +269,7 @@ func givesOf(s *SingleRoomSpec) []givenAt {
 		def := s.BehaviorDefinitions[id]
 		for _, state := range sortedKeys(def.Outcomes) {
 			for i, c := range def.Outcomes[state] {
-				if c.Give != nil && c.Give.Topic != "" {
+				if c.Give != nil && c.Give.Topic != "" && c.Give.From == "" {
 					at := fmt.Sprintf("behaviorDefinitions.%s.outcomes.%s[%d].give", id, state, i)
 					out = append(out, givenAt{at: at, topic: c.Give.Topic, as: c.Give.As})
 				}

@@ -24,10 +24,13 @@ import (
 // value is kept with its first payload, a different one replaces it) and
 // nothing else.
 
-// writeNotWritten is the status the run's record carries for a write that
-// did not happen: a [BeatBehaviorWork] record, empty audience, as the
-// behaviour trace's own records are (behavior_trace.go).
-const writeNotWritten = "not_written"
+// The statuses the run's record carries for a write or a read that did not
+// happen: a [BeatBehaviorWork] record, empty audience, as the behaviour
+// trace's own records are (behavior_trace.go).
+const (
+	writeNotWritten = "not_written"
+	readNotRead     = "not_read"
+)
 
 // thingReach is the reach a routine writes and reads with: adjacent. A routine
 // has no host to say it, so it is fixed (rpg-project#1409).
@@ -46,7 +49,7 @@ func (e *Encounter) writeInThing(m *memberRecord, r Recognition, line recognitio
 	if why, err := e.whyNotWritable(m.ID, r.In); err != nil {
 		return err
 	} else if why != "" {
-		return e.recordNotWritten(m, r, subjects, why, line.at)
+		return e.recordNotDone(m, writeNotWritten, r.In, r, subjects, why, line.at)
 	}
 	payload, err := json.Marshal(recognitionTestimony{State: line.state, As: r.As, By: m.ID})
 	if err != nil {
@@ -71,7 +74,7 @@ func (e *Encounter) writeInThing(m *memberRecord, r Recognition, line recognitio
 	return nil
 }
 
-// whyNotWritable is the reason member cannot write in thing now, in words, or
+// whyNotWritable is the reason member cannot write in or read a thing now, in words, or
 // empty when it can: the writer is down, the thing is carried, or it is out of
 // reach (or not shown to the writer). A carried thing is asked BEFORE reach,
 // because the reach rule admits a thing the member carries.
@@ -98,14 +101,66 @@ func (e *Encounter) whyNotWritable(member MemberID, thing PropID) (string, error
 	}
 }
 
-// recordNotWritten says in the run's record that a write did not happen, and
-// why: a [BeatBehaviorWork] record naming the give, the thing and the reason.
-func (e *Encounter) recordNotWritten(m *memberRecord, r Recognition, subjects []MemberID, why string, at uint64) error {
+// recordNotDone says in the run's record that a write or a read did not
+// happen, and why: a [BeatBehaviorWork] record naming the give, the thing and
+// the reason, with status [writeNotWritten] or [readNotRead].
+func (e *Encounter) recordNotDone(m *memberRecord, status string, thing PropID, r Recognition, subjects []MemberID, why string, at uint64) error {
 	if err := e.describeBehavior(m); err != nil {
 		return err
 	}
 	_, err := e.appendBehaviorRecord(&behaviorRecordInput{member: m, kind: BeatBehaviorWork, fields: map[string]any{
-		"status": writeNotWritten, "reason": why, "thing": r.In, "topic": r.Topic, "as": r.As, "about": subjects, "now": at,
+		"status": status, "reason": why, "thing": thing, "topic": r.Topic, "as": r.As, "about": subjects, "now": at,
 	}})
 	return err
+}
+
+// readFromThing is a state's note read in a thing by the creature whose
+// machine stepped (rpg-project#1409): under the one door every write goes
+// through ([Encounter.whyNotWritable]: the thing on the floor, within reach 0,
+// the reader up), he comes to hold each note the thing holds on the topic,
+// about each subject it has one about, through [ChannelRead], with the value
+// and the writer it was written with. Each lands through [Encounter.holdTopic],
+// so a note he already holds keeps its first payload, a different value
+// replaces it, and he wakes as on any note a state gives: when it is new to
+// him or its value changed, never on the same value again. Reading takes
+// nothing out of the thing.
+// pendingRead is a read a state's outcomes asked for, held until the step has
+// relisted its creature, so the wake it lands is judged by the listeners of the
+// state that read ([Encounter.behaviorStepped]).
+type pendingRead struct {
+	m    *memberRecord
+	r    Recognition
+	line recognitionLine
+}
+
+func (e *Encounter) readFromThing(m *memberRecord, r Recognition, line recognitionLine) error {
+	if why, err := e.whyNotWritable(m.ID, r.From); err != nil {
+		return err
+	} else if why != "" {
+		return e.recordNotDone(m, readNotRead, r.From, r, nil, why, line.at)
+	}
+	held, err := e.intelLog.OnTopic(sightProp(r.From), perception.Topic(r.Topic))
+	if err != nil {
+		return fmt.Errorf("%s reads %q in %q: %w", m.ID, r.Topic, r.From, err)
+	}
+	reach, err := e.landingOf(line).sight()
+	if err != nil {
+		return err
+	}
+	for _, h := range held {
+		subject, ok := subjectID(h.Subject, memberSubjectKind)
+		if !ok || subject == m.ID {
+			continue
+		}
+		var written recognitionTestimony
+		if err := json.Unmarshal(h.Payload, &written); err != nil {
+			return fmt.Errorf("%q holds a note about %q that cannot be read: %w", r.From, subject, err)
+		}
+		own := line
+		own.as, own.by = written.As, written.By
+		if err := e.holdTopic(reach, m.ID, []MemberID{subject}, r.Topic, ChannelRead, own); err != nil {
+			return err
+		}
+	}
+	return nil
 }
