@@ -449,8 +449,9 @@ var machineBeatWords = []BeatWord{
 	{Word: topicBeatPrefix, Written: writtenOn, Open: SlotTopic, Names: true, Label: "is told {id} about someone",
 		Args:  []Arg{argOpen(SlotTopic)},
 		About: "the one the note is about",
-		Short: "on being told {id} about someone",
-		Long:  "when {who} is told {id} about someone, every time it is told, even a note already held"},
+		Short: "on being told {id} about someone, once for each telling",
+		Long: "when {who} is told {id} about someone, once for each telling, however many the note is about, " +
+			"even a note already held; the one named is the speaker when the note is about them, otherwise the first it is about"},
 	{Word: "clock:world", Written: writtenOn, Label: "a round of world time",
 		Short: "on each round of world time",
 		Long:  "on each round of world time (out of a fight)"},
