@@ -216,6 +216,18 @@ func (m *Manager) social(ctx context.Context, verb Verb, in *SpeakInput) (*Speak
 	}
 	idx := slices.IndexFunc(lines, func(o encounter.OfferedOption) bool { return o.ID == in.OptionID })
 	if idx < 0 {
+		// A LINE ANOTHER MEMBER HAS JUST SAID is left out of the offer while their
+		// roll waits (rpg-project#989), so it is absent here like a gated one.
+		// The encounter's door tells the two apart: it asks the line door first,
+		// so a line this speaker is not offered at all still answers ErrNoOption,
+		// and only a line being weighed answers its own refusal, with its
+		// sentence. Any other answer keeps today's refusal.
+		if _, err := scope.enc.ChooseOption(&encounter.ChooseOptionInput{
+			Actor: encounter.MemberID(member), Target: encounter.MemberID(in.Target), Prop: encounter.PropID(in.Prop),
+			OptionID: in.OptionID, Revision: in.Revision, Range: InteractionReach,
+		}); errors.Is(err, encounter.ErrLineWeighed) {
+			return nil, fmt.Errorf("%s: %w", verb, translate(err))
+		}
 		return nil, fmt.Errorf("%s: %q is not a line this speaker is offered: %w", verb, in.OptionID, ErrNoOption)
 	}
 	line := lines[idx]

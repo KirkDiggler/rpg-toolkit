@@ -33,6 +33,10 @@ type WaitingCheckSuite struct {
 	encounters *fakeEncounters
 	characters *fakeCharacters
 	mgr        *session.Manager
+
+	// dice is the sequence a scene that counts the rolls made hands the
+	// manager; nil for the scenes that do not.
+	dice *sequenceDice
 }
 
 func TestWaitingCheckSuite(t *testing.T) {
@@ -92,6 +96,14 @@ func (s *WaitingCheckSuite) hall(rolls []int) {
 func (s *WaitingCheckSuite) appeal(member string) (*session.SpeakOutput, error) {
 	return s.mgr.Speak(context.Background(), &session.SpeakInput{
 		Session: "sess", Member: member, Target: "goblin", OptionID: "appeal",
+	})
+}
+
+// threaten is the goblin's other checked line, said by a member: the line a
+// second member says while the first member's `appeal` waits.
+func (s *WaitingCheckSuite) threaten(member string) (*session.SpeakOutput, error) {
+	return s.mgr.Speak(context.Background(), &session.SpeakInput{
+		Session: "sess", Member: member, Target: "goblin", OptionID: "threaten",
 	})
 }
 
@@ -171,8 +183,8 @@ func (s *WaitingCheckSuite) TestAnotherMemberMovesAndSpeaksWhileTheAskedMembersR
 	s.aliceWaits()
 
 	s.Require().NoError(s.step("bob", 3, 2), "bob walks")
-	out, err := s.appeal("bob")
-	s.Require().NoError(err, "bob speaks to the same creature")
+	out, err := s.threaten("bob")
+	s.Require().NoError(err, "bob speaks to the same creature, another line")
 	s.False(out.Paused)
 
 	row, ok := s.rowsOf("bob")[session.VerbSpeak]
@@ -239,13 +251,13 @@ func (s *WaitingCheckSuite) TestTwoMembersEachWaitOnTheirOwnRollAndAreHeldOnlyBy
 	s.guide("bob")
 	s.aliceWaits()
 	s.Require().NoError(s.step("bob", 3, 2))
-	out, err := s.appeal("bob")
+	out, err := s.threaten("bob")
 	s.Require().NoError(err, "bob is not held by alice's window")
 	s.Require().True(out.Paused)
 
 	_, err = s.appeal("alice")
 	s.Equal([]string{"alice"}, s.windowsOf(err), "alice is held by hers alone")
-	_, err = s.appeal("bob")
+	_, err = s.threaten("bob")
 	s.Equal([]string{"bob"}, s.windowsOf(err), "bob by his alone")
 	s.Require().NoError(s.step("alice", 1, 1), "and each may still walk")
 }
