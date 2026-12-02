@@ -487,11 +487,24 @@ func (e *Encounter) CloseRollWindow(in *RollWindowClosedInput) (*RollWindowClose
 	if err != nil {
 		return nil, err
 	}
-	body := map[string]interface{}{
-		"beat": BeatRollWindowClosed, "window": in.Window, "audience": audience, "answer": string(in.End),
+	appended, err := e.appendWindowClosed(in.Window, audience, in.End, in.Reason)
+	if err != nil {
+		return nil, err
 	}
-	if in.Reason != "" {
-		body["reason"] = in.Reason
+	delete(e.rollWindows, in.Window)
+
+	return &RollWindowClosedOutput{Seq: appended.Seq}, nil
+}
+
+// appendWindowClosed writes the beat that says a roll window closed.
+func (e *Encounter) appendWindowClosed(
+	window uint64, audience MemberID, end RollWindowEnd, reason string,
+) (*record.AppendOutput, error) {
+	body := map[string]interface{}{
+		"beat": BeatRollWindowClosed, "window": window, "audience": audience, "answer": string(end),
+	}
+	if reason != "" {
+		body["reason"] = reason
 	}
 	payload, err := json.Marshal(body)
 	if err != nil {
@@ -506,9 +519,64 @@ func (e *Encounter) CloseRollWindow(in *RollWindowClosedInput) (*RollWindowClose
 	if err != nil {
 		return nil, fmt.Errorf("close roll window: append beat: %w", err)
 	}
-	delete(e.rollWindows, in.Window)
 
-	return &RollWindowClosedOutput{Seq: appended.Seq}, nil
+	return appended, nil
+}
+
+// RollWindowRunEnded is the reason a roll window is recorded withdrawn with
+// when the run ended while it was open.
+const RollWindowRunEnded = "the run ended"
+
+// closeRollWindowsForEnd closes every roll window still open in the story,
+// each withdrawn with [RollWindowRunEnded], and drops every record. It is
+// called in the step that closes the encounter, so a closed encounter holds
+// no open question and is written to no more. The die is kept by whoever
+// holds it: no verdict lands.
+func (e *Encounter) closeRollWindowsForEnd() error {
+	entries, err := e.story.All(&record.AllInput{})
+	if err != nil {
+		return fmt.Errorf("close roll windows: story: %w", err)
+	}
+	var open []uint64
+	audiences := map[uint64]MemberID{}
+	for _, entry := range entries {
+		var beat struct {
+			Beat     string   `json:"beat"`
+			Audience MemberID `json:"audience"`
+			Window   uint64   `json:"window"`
+		}
+		if json.Unmarshal(entry.Payload, &beat) != nil {
+			continue
+		}
+		switch beat.Beat {
+		case BeatRollWindowOpened:
+			open = append(open, entry.Seq)
+			audiences[entry.Seq] = beat.Audience
+		case BeatRollWindowClosed:
+			delete(audiences, beat.Window)
+		}
+	}
+	// A record is an open window even when a bounded story no longer holds its
+	// opened beat.
+	for seq, rec := range e.rollWindows {
+		if _, seen := audiences[seq]; !seen {
+			open = append(open, seq)
+			audiences[seq] = rec.audience
+		}
+	}
+	slices.Sort(open)
+	for _, seq := range open {
+		audience, still := audiences[seq]
+		if !still {
+			continue
+		}
+		if _, err := e.appendWindowClosed(seq, audience, RollWindowWithdrawn, RollWindowRunEnded); err != nil {
+			return err
+		}
+	}
+	e.rollWindows = nil
+
+	return nil
 }
 
 // openWindowAudience is who a window asked, when the window is open: a

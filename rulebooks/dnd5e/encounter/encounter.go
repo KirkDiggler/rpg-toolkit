@@ -2204,6 +2204,12 @@ func (e *Encounter) closeWithEnded(
 	}); err != nil {
 		return nil, fmt.Errorf("close append beat: %w", err)
 	}
+	// THE RUN'S OPEN QUESTIONS CLOSE WITH IT (rpg-project#1431): a closed
+	// encounter is written to no more, so a die still waiting on an answer is
+	// withdrawn here, in the step that closes.
+	if err := e.closeRollWindowsForEnd(); err != nil {
+		return nil, err
+	}
 
 	members := make([]MemberOutcome, len(e.outcome.Members))
 	copy(members, e.outcome.Members)
