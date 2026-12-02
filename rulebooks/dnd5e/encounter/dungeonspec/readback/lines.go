@@ -154,9 +154,24 @@ func (b *builder) rowStatements(o encounter.Option, line, heading, p string, t l
 			out = append(out, b.fstmt(KindLineRow, t.about, path, period(s),
 				foldInfo{text: short, line: heading, verdict: verdictWord, site: site, who: t.about.ID, loud: rowLoudness(row, t)},
 				conns...))
+			// A ROW THAT GIVES A LIST OF NOTES (rpg-project#1417) says each one,
+			// in the order written, at its own `give[n]`; a single give is read
+			// back at `give`, as it always was.
+			notes := 0
 			for _, g := range o.Grants {
 				if g.Failure == verdict.failure && g.Row == k && g.Consequence.Recognize != nil {
-					out = append(out, b.grantStatement(o, *g.Consequence.Recognize, lead, path+".give", t,
+					notes++
+				}
+			}
+			noted := 0
+			for _, g := range o.Grants {
+				if g.Failure == verdict.failure && g.Row == k && g.Consequence.Recognize != nil {
+					at := path + ".give"
+					if notes > 1 {
+						at = fmt.Sprintf("%s[%d]", at, noted)
+					}
+					noted++
+					out = append(out, b.grantStatement(o, *g.Consequence.Recognize, lead, at, t,
 						foldInfo{line: heading, verdict: verdictWord, site: site, who: t.about.ID}))
 				}
 				if g.Failure == verdict.failure && g.Row == k && g.Consequence.ApplyStatus != nil {

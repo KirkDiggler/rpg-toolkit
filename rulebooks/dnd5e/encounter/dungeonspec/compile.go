@@ -1245,8 +1245,16 @@ func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses
 				var c encounter.Consequence
 				switch {
 				case row.Give != nil:
-					rec := givingOf("", row.Give, true, func(string, string) {})
-					c.Recognize = &rec
+					// A ROW'S LIST OF NOTES (rpg-project#1417): one grant per note,
+					// keyed to this row, in the order written. A single give is
+					// the one grant it always was.
+					for _, note := range row.Give.Notes {
+						rec := givingOf("", &note, true, func(string, string) {})
+						option.Grants = append(option.Grants, encounter.RowGrant{
+							Row: i, Failure: verdict.failure, Consequence: encounter.Consequence{Recognize: &rec},
+						})
+					}
+					continue
 				case row.Tells != "":
 					c.Tells = encounter.IntelID(key + "/" + row.Tells)
 				case row.Relocate != nil:
