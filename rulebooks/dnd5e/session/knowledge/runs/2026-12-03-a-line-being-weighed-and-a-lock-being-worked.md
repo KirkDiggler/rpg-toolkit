@@ -7,7 +7,7 @@ Slice [rpg-project#1443](https://github.com/KirkDiggler/rpg-project/issues/1443)
 - The session pins encounter `v0.293.0` (was `v0.291.2`); tidy moved only that line of `go.mod` and its two lines of `go.sum` — [rpg-project#1443](https://github.com/KirkDiggler/rpg-project/issues/1443).
 - `ErrLineWeighed` and `ErrLockWorked`, each kept as a refusal with the encounter's sentence (`translate` arms; a `weighedError` detail) — [rpg-project#1443](https://github.com/KirkDiggler/rpg-project/issues/1443).
 - `Manager.Unlock` asks `LockWorkedBy` after the held door and refuses a worked lock before any roll; `Manager.Doors` sets `Door.WorkedBy` — [rpg-project#1443](https://github.com/KirkDiggler/rpg-project/issues/1443).
-- Ten new tests (`weighed_line_test.go`, `worked_lock_test.go`) and three cut down — [rpg-project#1443](https://github.com/KirkDiggler/rpg-project/issues/1443).
+- Nine new tests (`weighed_line_test.go`, `worked_lock_test.go`) and three cut down — [rpg-project#1443](https://github.com/KirkDiggler/rpg-project/issues/1443).
 
 ## Decided
 
