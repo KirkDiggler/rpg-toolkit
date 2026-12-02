@@ -624,11 +624,12 @@ conversations:
           # through. Each gate speaker who heard the claim hold notes
           # `admitted` about them (rpg-project#989), and the posts let them by.
           - say: Through to the hall, then. Don’t dawdle.
+            give: { topic: tried-troupe, as: held, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
         failure:
           # Hand edit (rpg-project#922): a first failure is a warning,
           # nothing given; the second claim's failure arrests.
           - say: Troupe? There’s no troupe on my list. What’s going on here?
-            give: { topic: tried-troupe, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+            give: { topic: tried-troupe, as: failed, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
       # Hand edit (rpg-project#925): the arrested may go quietly. Offered
       # only to a member this guard arrested; saying it moves the held he
       # sees into the cells (his gate routine's `marching`). If nobody
@@ -1982,9 +1983,10 @@ room:
               # gate speaker who heard the claim hold notes it; a fact in the
               # walker's head no longer does.
               - say: Guests, is it? In you go. Mind your manners in the hall.
+                give: { topic: tried-guest, as: held, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
             failure:
               - say: Guests? What’s going on here? Nobody told me of guests.
-                give: { topic: tried-guest, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+                give: { topic: tried-guest, as: failed, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
           - use: the-gate
           - id: stand-aside
             say: Stand aside or bleed.
@@ -2445,29 +2447,33 @@ behaviorDefinitions:
       states:
         posted:
           transitions:
-            - on: heard
+            - on: topic
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: held }
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: held }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: held }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
               to: admitting
-              reason: he heard a claim that held
-            - on: heard
+              reason: a claim he was told held
+            - on: topic
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                  - fact: { name: noted.as:tried-guest, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
-                  - fact: { name: noted.as:standing, op: eq, value: warned }
               to: seizing
-              reason: a second false claim from someone he warned
-            - on: heard
+              reason: both claims he was told failed
+            - on: topic
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
                   - not: { fact: { name: noted:standing, op: eq, value: true } }
               to: warning
-              reason: a first false claim
+              reason: a first claim he was told failed
             - on: seen
               when: { fact: { name: noted.as:standing, op: eq, value: wanted } }
               to: seizing
@@ -2482,29 +2488,33 @@ behaviorDefinitions:
               reason: the arrested go quietly
         warning:
           transitions:
-            - on: heard
+            - on: topic
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: held }
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: held }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: held }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
               to: admitting
-              reason: he heard a claim that held
-            - on: heard
+              reason: a claim he was told held
+            - on: topic
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                  - fact: { name: noted.as:tried-guest, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
-                  - fact: { name: noted.as:standing, op: eq, value: warned }
               to: seizing
-              reason: a second false claim from someone he warned
-            - on: heard
+              reason: both claims he was told failed
+            - on: topic
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
                   - not: { fact: { name: noted:standing, op: eq, value: true } }
               to: warning
-              reason: a first false claim
+              reason: a first claim he was told failed
             - on: seen
               when: { fact: { name: noted.as:standing, op: eq, value: wanted } }
               to: seizing
@@ -2525,29 +2535,33 @@ behaviorDefinitions:
               reason: it is done
         admitting:
           transitions:
-            - on: heard
+            - on: topic
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: held }
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: held }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: held }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
               to: admitting
-              reason: he heard a claim that held
-            - on: heard
+              reason: a claim he was told held
+            - on: topic
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                  - fact: { name: noted.as:tried-guest, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
-                  - fact: { name: noted.as:standing, op: eq, value: warned }
               to: seizing
-              reason: a second false claim from someone he warned
-            - on: heard
+              reason: both claims he was told failed
+            - on: topic
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
                   - not: { fact: { name: noted:standing, op: eq, value: true } }
               to: warning
-              reason: a first false claim
+              reason: a first claim he was told failed
             - on: seen
               when: { fact: { name: noted.as:standing, op: eq, value: wanted } }
               to: seizing
@@ -2568,29 +2582,33 @@ behaviorDefinitions:
               reason: it is done
         seizing:
           transitions:
-            - on: heard
+            - on: topic
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: held }
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: held }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: held }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
               to: admitting
-              reason: he heard a claim that held
-            - on: heard
+              reason: a claim he was told held
+            - on: topic
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                  - fact: { name: noted.as:tried-guest, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
-                  - fact: { name: noted.as:standing, op: eq, value: warned }
               to: seizing
-              reason: a second false claim from someone he warned
-            - on: heard
+              reason: both claims he was told failed
+            - on: topic
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
                   - not: { fact: { name: noted:standing, op: eq, value: true } }
               to: warning
-              reason: a first false claim
+              reason: a first claim he was told failed
             - on: seen
               when: { fact: { name: noted.as:standing, op: eq, value: wanted } }
               to: seizing
@@ -2611,29 +2629,33 @@ behaviorDefinitions:
               reason: it is done
         marching:
           transitions:
-            - on: heard
+            - on: topic
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: held }
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: held }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: held }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
               to: admitting
-              reason: he heard a claim that held
-            - on: heard
+              reason: a claim he was told held
+            - on: topic
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                  - fact: { name: noted.as:tried-guest, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
-                  - fact: { name: noted.as:standing, op: eq, value: warned }
               to: seizing
-              reason: a second false claim from someone he warned
-            - on: heard
+              reason: both claims he was told failed
+            - on: topic
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
                   - not: { fact: { name: noted:standing, op: eq, value: true } }
               to: warning
-              reason: a first false claim
+              reason: a first claim he was told failed
             - on: seen
               when: { fact: { name: noted.as:standing, op: eq, value: wanted } }
               to: seizing

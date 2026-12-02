@@ -1,0 +1,375 @@
+# THE CLAIMS-TELL SITE (rpg-project#1410, story #1408): the castle's gatehouse
+# cut down to what one question needs, and played through the castle's own
+# host (castletest/claims_tell_test.go): does a guard's gate routine move on
+# what a claim TELLS it, and not on the verdict of any checked line it caught?
+# The geometry is the ally walk's (castletest/testdata/ally-walk.yaml): the
+# gatehouse, its four walls, its gate wall and both doors, here SHUT, so the
+# gatehouse is one room whose speech carries nowhere.
+#
+# The cast:
+#   guard-1, guard-2  inside the gatehouse, side by side. Each carries the
+#                     gate routine (`gate-policy`, the castle's, cut down to
+#                     the claims) and the same three lines: the troupe claim,
+#                     the guest claim and the threat `stand-aside`.
+#   guard-far         north of the gate wall, a room off: out of earshot.
+#                     The same routine, the same lines.
+#
+# The hero starts inside, beside both guards.
+version: 5
+key: claims-tell-site
+play: {void: transparent, lighting: bright, standing: centre-covered}
+factions:
+  - {id: garrison}
+dispositions:
+  - between: [garrison, party]
+    stance: neutral
+room:
+  version: 3
+  id: claims-tell-room
+  name: Claims Tell Site
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene:
+    version: 3
+    id: claims-tell-scene
+    name: Claims Tell Site
+    items: []
+    groups: []
+  room:
+    implicitRegionId: claims-tell-region
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line:
+          start: {x: -9.5, z: 9.75}
+          end: {x: 9.5, z: 9.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 19, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door: {id: gate-wall-door, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+      - id: gate-corner-wall
+        label: gate-corner-wall
+        line:
+          start: {x: -3.897114317029974, z: 9.75}
+          end: {x: -3.897114317029974, z: 11.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 2.0, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-west-wall
+        label: gatehouse-west-wall
+        line:
+          start: {x: -7.794228634059947, z: 9.75}
+          end: {x: -7.794228634059947, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-east-wall
+        label: gatehouse-east-wall
+        line:
+          start: {x: 8.660254037844386, z: 9.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-south-wall
+        label: gatehouse-south-wall
+        line:
+          start: {x: -7.794228634059947, z: 18.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 16.454482671904334, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: be88f72a-91bb-4568-baea-6b3c8e99ccd8
+            position: 7.901156922328045
+            width: 1.8749944567680359
+            door: {id: 26369b41-e58f-475d-963a-95086d4cd868, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+    regions:
+      - id: claims-tell-region
+        name: Claims Tell Site
+        lighting: {intensity: 1}
+        cells:
+          - r: 5
+            q: [[-7, 2]]
+          - r: 6
+            q: [[-7, 2]]
+          - r: 7
+            q: [[-11, 5]]
+          - r: 8
+            q: [[-12, 4]]
+          - r: 9
+            q: [[-12, 4]]
+          - r: 10
+            q: [[-13, 3]]
+          - r: 11
+            q: [[-13, 3]]
+          - r: 12
+            q: [[-14, 2]]
+          - r: 13
+            q: [[-14, 2]]
+          - r: 14
+            q: [[-15, 1]]
+          - r: 15
+            q: [[-15, 1]]
+          - r: 16
+            q: [[-16, 0]]
+          - r: 17
+            q: [[-16, 0]]
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    monsterDeclarations:
+      - id: guard-1
+        ref: dnd5e:monsters:guard
+        startingCell:
+          location: {q: -5, r: 9}
+          facing: s
+      - id: guard-2
+        ref: dnd5e:monsters:guard
+        startingCell:
+          location: {q: -3, r: 9}
+          facing: s
+      - id: guard-far
+        ref: dnd5e:monsters:guard
+        startingCell:
+          location: {q: -2, r: 6}
+          facing: s
+    partyStart: {q: -4, r: 11}
+    monsterBindings:
+      guard-1:
+        faction: garrison
+        options:
+          - use: the-claims
+        behaviors:
+          - id: gate
+            use: gate-policy
+        behaviorState: gate
+      guard-2:
+        faction: garrison
+        options:
+          - use: the-claims
+        behaviors:
+          - id: gate
+            use: gate-policy
+        behaviorState: gate
+      guard-far:
+        faction: garrison
+        options:
+          - use: the-claims
+        behaviors:
+          - id: gate
+            use: gate-policy
+        behaviorState: gate
+    doorBindings:
+      gate-wall-door:
+        closed: true
+      26369b41-e58f-475d-963a-95086d4cd868:
+        closed: true
+
+conversations:
+  the-claims:
+    lines:
+      - id: troupe
+        say: We are the troupe for tonight's feast.
+        check:
+          - ability: performance
+            dc: 13
+        requires:
+          - not: { noted: tried-troupe }
+          - not: { noted: { topic: admitted, about: anyone } }
+          - not: { noted: { topic: standing, as: arrested } }
+        success:
+          - say: Through to the hall, then.
+            give: { topic: tried-troupe, as: held, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+        failure:
+          - say: Troupe? There is no troupe on my list.
+            give: { topic: tried-troupe, as: failed, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+      - id: guest
+        say: We are invited guests of His Majesty.
+        check:
+          - ability: persuasion
+            dc: 11
+        requires:
+          - not: { noted: tried-guest }
+          - not: { noted: { topic: admitted, about: anyone } }
+          - not: { noted: { topic: standing, as: arrested } }
+        success:
+          - say: Guests, is it? In you go.
+            give: { topic: tried-guest, as: held, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+        failure:
+          - say: Guests? Nobody told me of guests.
+            give: { topic: tried-guest, as: failed, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+      - id: stand-aside
+        say: Stand aside or bleed.
+        check:
+          - ability: intimidation
+            dc: 14
+        success:
+          - say: ...go on, then. I saw nothing.
+        failure:
+          - say: You will bleed first.
+behaviorDefinitions:
+  # The castle's gate routine (world-builder-v4-castle.yaml, gate-policy) cut
+  # down to the claims: the `seen` and going-quietly transitions, the march
+  # and the alarm are the castle's and play no part here.
+  gate-policy:
+    recipe:
+      ref: site:behaviors:gate-policy
+      initial: posted
+      states:
+        posted:
+          transitions:
+            - on: topic
+              when:
+                all:
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: held }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: held }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+              to: admitting
+              reason: a claim he was told held
+            - on: topic
+              when:
+                all:
+                  - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                  - fact: { name: noted.as:tried-guest, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+              to: seizing
+              reason: both claims he was told failed
+            - on: topic
+              when:
+                all:
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+                  - not: { fact: { name: noted:standing, op: eq, value: true } }
+              to: warning
+              reason: a first claim he was told failed
+        warning:
+          transitions:
+            - on: topic
+              when:
+                all:
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: held }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: held }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+              to: admitting
+              reason: a claim he was told held
+            - on: topic
+              when:
+                all:
+                  - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                  - fact: { name: noted.as:tried-guest, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+              to: seizing
+              reason: both claims he was told failed
+            - on: topic
+              when:
+                all:
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+                  - not: { fact: { name: noted:standing, op: eq, value: true } }
+              to: warning
+              reason: a first claim he was told failed
+            - on: time
+              to: posted
+              reason: it is done
+            - on: turn
+              to: posted
+              reason: it is done
+        admitting:
+          transitions:
+            - on: topic
+              when:
+                all:
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: held }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: held }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+              to: admitting
+              reason: a claim he was told held
+            - on: topic
+              when:
+                all:
+                  - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                  - fact: { name: noted.as:tried-guest, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+              to: seizing
+              reason: both claims he was told failed
+            - on: topic
+              when:
+                all:
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+                  - not: { fact: { name: noted:standing, op: eq, value: true } }
+              to: warning
+              reason: a first claim he was told failed
+            - on: time
+              to: posted
+              reason: it is done
+            - on: turn
+              to: posted
+              reason: it is done
+        seizing:
+          transitions:
+            - on: topic
+              when:
+                all:
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: held }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: held }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+              to: admitting
+              reason: a claim he was told held
+            - on: topic
+              when:
+                all:
+                  - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                  - fact: { name: noted.as:tried-guest, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+              to: seizing
+              reason: both claims he was told failed
+            - on: topic
+              when:
+                all:
+                  - any:
+                      - fact: { name: noted.as:tried-troupe, op: eq, value: failed }
+                      - fact: { name: noted.as:tried-guest, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+                  - not: { fact: { name: noted:standing, op: eq, value: true } }
+              to: warning
+              reason: a first claim he was told failed
+            - on: time
+              to: posted
+              reason: it is done
+            - on: turn
+              to: posted
+              reason: it is done
+    outcomes:
+      warning:
+        - give: { topic: standing, as: warned, to: itself, about: party_in_sight }
+      admitting:
+        - give: { topic: admitted, to: itself, about: party_in_sight }
+      seizing:
+        - give: { topic: standing, as: arrested, to: itself, about: party_in_sight }

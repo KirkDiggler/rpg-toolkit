@@ -48,7 +48,7 @@ import (
 // (`FieldInput.Interactions`, `Option.Advance`, `TriggerData.Interaction`
 // and `.States`, `OptionData.Advance`). The castle's file is byte-identical.
 // Old: dfcf7db8052b683fc74a97b15c8f565061fc6239e1387f0e877e716bb438c052.
-const castleContentHash = "3113846feb6030a42dff47c18afd3b06fde1fa181a2aa15c7c04f1ee261e41f6"
+const castleContentHash = "f3ff841e7ac8000ff139ba85da0ece5ab28a0d9c7147256ee87b90c5e135e5f4"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()
