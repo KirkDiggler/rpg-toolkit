@@ -146,7 +146,7 @@ type SceneFacetData struct {
 // Errors: every error [Encounter.Speak]'s door returns for a line, or
 // [Encounter.Unlock]'s for a door, and [ErrNoOption] for a line that rolls no
 // check, [ErrInvalidData] for a malformed [RollFor].
-func (e *Encounter) readRollFor(audience MemberID, f *RollFor) (*rollWindowRecord, error) {
+func (e *Encounter) readRollFor(audience MemberID, f *RollFor, has []HasKey) (*rollWindowRecord, error) {
 	named := 0
 	for _, set := range []bool{f.Target != "", f.Prop != "", f.Door != ""} {
 		if set {
@@ -195,7 +195,7 @@ func (e *Encounter) readRollFor(audience MemberID, f *RollFor) (*rollWindowRecor
 
 	err := e.asShown(audience, func() error {
 		admitted, err := e.replyDoor("record roll window", lineReply{
-			actor: audience, target: f.Target, prop: f.Prop, optionID: f.OptionID, revision: f.Revision, reach: f.Range,
+			actor: audience, target: f.Target, prop: f.Prop, optionID: f.OptionID, revision: f.Revision, reach: f.Range, has: has,
 		})
 		if err != nil {
 			return err
@@ -253,7 +253,7 @@ func (e *Encounter) continueRollFor(in *RollWindowInput) (*rollWindowRecord, err
 		witnesses: slices.Clone(earlier.scene.witnesses),
 		facets:    slices.Clone(earlier.scene.facets),
 	}
-	if err := e.askLanding(&rec); err != nil {
+	if err := e.askLanding(&rec, in.Has); err != nil {
 		return nil, err
 	}
 
@@ -318,6 +318,11 @@ const (
 type RollWindowCheckInput struct {
 	// Window is the opened beat's Seq. REQUIRED, open.
 	Window uint64
+
+	// Has is [SpeakInput.Has]: the keys the member meets NOW, told by the
+	// host. A line whose `has` requirement no longer holds is unlandable,
+	// as any requirement that stopped holding is.
+	Has []HasKey
 }
 
 // RollWindowCheckOutput is what a roll window's line can still do.
@@ -361,11 +366,11 @@ func (e *Encounter) CheckRollWindow(in *RollWindowCheckInput) (*RollWindowCheckO
 	if !ok {
 		return nil, fmt.Errorf("check roll window: window %d: %w", in.Window, ErrNoRollWindow)
 	}
-	if err := e.askLanding(rec); err != nil {
+	if err := e.askLanding(rec, in.Has); err != nil {
 		return &RollWindowCheckOutput{Fate: RollWindowUnlandable, Refusal: err}, nil
 	}
 	out := &RollWindowCheckOutput{Lands: true}
-	if err := e.askNow(rec); err != nil {
+	if err := e.askNow(rec, in.Has); err != nil {
 		out.Fate, out.Lost = RollWindowKept, err
 		return out, nil
 	}
@@ -375,7 +380,7 @@ func (e *Encounter) CheckRollWindow(in *RollWindowCheckInput) (*RollWindowCheckO
 }
 
 // askLanding asks the doors a verdict lands through, in the recorded scene.
-func (e *Encounter) askLanding(rec *rollWindowRecord) error {
+func (e *Encounter) askLanding(rec *rollWindowRecord, has []HasKey) error {
 	if e.outcome != nil {
 		return fmt.Errorf("check roll window: %w", ErrClosed)
 	}
@@ -400,7 +405,7 @@ func (e *Encounter) askLanding(rec *rollWindowRecord) error {
 	return e.asShown(rec.audience, func() error {
 		_, err := e.replyDoor("check roll window", lineReply{
 			actor: rec.audience, target: rec.target, prop: rec.prop, optionID: rec.option,
-			revision: rec.revision, reach: rec.reach, landed: rec,
+			revision: rec.revision, reach: rec.reach, has: has, landed: rec,
 		})
 		return err
 	})
@@ -408,7 +413,7 @@ func (e *Encounter) askLanding(rec *rollWindowRecord) error {
 
 // askNow asks the ordinary doors, as they stand now: reach and sight
 // included.
-func (e *Encounter) askNow(rec *rollWindowRecord) error {
+func (e *Encounter) askNow(rec *rollWindowRecord, has []HasKey) error {
 	if rec.door != "" {
 		door, err := e.doorOf(rec.door)
 		if err != nil {
@@ -420,7 +425,7 @@ func (e *Encounter) askNow(rec *rollWindowRecord) error {
 	return e.asShown(rec.audience, func() error {
 		_, err := e.replyDoor("check roll window", lineReply{
 			actor: rec.audience, target: rec.target, prop: rec.prop, optionID: rec.option,
-			revision: rec.revision, reach: rec.reach,
+			revision: rec.revision, reach: rec.reach, has: has,
 		})
 		return err
 	})

@@ -702,6 +702,18 @@ func (g *grammar) optionRequires(path string, p *PredicateSpec, props map[string
 	case predicateRetiredHolds:
 		_, placed := props[p.RetiredHolds]
 		g.fail(path+".holds", "%s", holdsRetired(p.RetiredHolds, placed, g.grants(p.RetiredHolds)))
+	case predicateHas:
+		// THE SAME CHECKS A GIVE MAKES (rpg-project#1451): an item is one this
+		// site declares; a sum has the shape the encounter checks, and the unit
+		// is the host's to know.
+		if p.Has.Coins != "" {
+			if refusal := encounter.CoinsRefusal(p.Has.Coins); refusal != "" {
+				g.fail(path+".has.coins", "%s", refusal)
+			}
+		} else if !g.itemIDs[p.Has.Item] {
+			g.fail(path+".has.item", "has names the item %q, and no custom item in this site has that id (%s)",
+				p.Has.Item, declaredItemList(g.itemIDs))
+		}
 	default:
 		g.fail(path, "%s, and `%s` is none of them", optionRequiresForms, form)
 	}
@@ -709,7 +721,7 @@ func (g *grammar) optionRequires(path string, p *PredicateSpec, props map[string
 
 // optionRequiresForms is the sentence naming what an option may require.
 const optionRequiresForms = "an option requires one or a list of { fact: <id> }, { carries: <prop id> }, " +
-	"{ noted: <topic> }, or { not: } one of them"
+	"{ noted: <topic> }, { has: { item: <id> } }, { has: { coins: 5 gp } }, or { not: } one of them"
 
 // errAnyoneTakesNoValue is the sentence a `noted` about anyone that also asks
 // a value is refused with (rpg-project#989): the machine's `noted.anyone:`

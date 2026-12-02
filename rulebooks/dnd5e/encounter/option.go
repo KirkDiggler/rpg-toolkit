@@ -165,6 +165,28 @@ type TriggerHolds struct {
 // isTrigger marks TriggerHolds as a Trigger.
 func (t TriggerHolds) isTrigger() {}
 
+// HasKey is one requirement a line asks of what its speaker has, as the host
+// says it: an item's id, or an amount of coins as its author wrote it. THE
+// ENCOUNTER COMPARES KEYS AND NEVER INTERPRETS ONE: it knows no sheet and no
+// coin's worth (C1), so which keys a member meets is told by the host, per
+// call ([SpeakInput.Has], [Encounter.OptionsForHaving]). Absent is not met.
+type HasKey string
+
+// TriggerHas is a requirement that the speaker HAS a thing: an item, or a
+// sum of coins (rpg-project#1448). READ AND NEVER WAITED FOR, like
+// [TriggerHolds]: only a line's requirement, refused as an ending, an arrival,
+// an until and a post's pass. The encounter does not work it out: it looks
+// Key up in what the host handed in for the call, and an absent answer is
+// not met (a `not` of it is met).
+type TriggerHas struct {
+	// Key is the requirement as the host will name it when the speaker meets
+	// it. REQUIRED non-empty.
+	Key HasKey
+}
+
+// isTrigger marks TriggerHas as a Trigger.
+func (t TriggerHas) isTrigger() {}
+
 // BeatSpoke is the "beat" value of the story beat this composition appends
 // when somebody speaks an option — landed or not.
 //
@@ -222,6 +244,16 @@ func (e *Encounter) Witnesses(of MemberID) ([]MemberID, error) {
 // Errors: ErrNotMember (no such speaker or target), and the participation
 // capability's own error when who is down cannot be asked.
 func (e *Encounter) OptionsFor(actor, target MemberID) ([]OfferedOption, error) {
+	return e.OptionsForHaving(actor, target, nil)
+}
+
+// OptionsForHaving is [Encounter.OptionsFor] told which [TriggerHas] keys the
+// speaker meets, by the host, for this call: a line that requires a thing is
+// offered when its key is among them, and a line that requires not having one
+// when it is not. [Encounter.OptionsFor] is this with none, so a `has` is not
+// met and a `not` of one is. The encounter looks the key up and never works it
+// out; nothing is stored.
+func (e *Encounter) OptionsForHaving(actor, target MemberID, has []HasKey) ([]OfferedOption, error) {
 	if _, ok := e.members[actor]; !ok {
 		return nil, fmt.Errorf("options for: actor %q: %w", actor, ErrNotMember)
 	}
@@ -239,7 +271,7 @@ func (e *Encounter) OptionsFor(actor, target MemberID) ([]OfferedOption, error) 
 		return []OfferedOption{}, nil
 	}
 
-	offered, err := e.offered(actor, target, record.Options)
+	offered, err := e.offeredAt(actor, target, "", has, record.Options)
 	if err != nil {
 		return nil, fmt.Errorf("options for: %w", err)
 	}
@@ -260,6 +292,12 @@ func (e *Encounter) OptionsFor(actor, target MemberID) ([]OfferedOption, error) 
 // Errors: ErrNotMember (no such speaker), ErrNoProp (no prop this speaker can
 // be shown).
 func (e *Encounter) PropOptionsFor(actor MemberID, prop PropID) ([]OfferedOption, error) {
+	return e.PropOptionsForHaving(actor, prop, nil)
+}
+
+// PropOptionsForHaving is [Encounter.PropOptionsFor] told which [TriggerHas]
+// keys the speaker meets, as [Encounter.OptionsForHaving] is for a creature.
+func (e *Encounter) PropOptionsForHaving(actor MemberID, prop PropID, has []HasKey) ([]OfferedOption, error) {
 	if _, ok := e.members[actor]; !ok {
 		return nil, fmt.Errorf("prop options for: actor %q: %w", actor, ErrNotMember)
 	}
@@ -268,7 +306,7 @@ func (e *Encounter) PropOptionsFor(actor MemberID, prop PropID) ([]OfferedOption
 		return nil, fmt.Errorf("prop options for: %w", err)
 	}
 
-	offered, err := e.offeredAt(actor, "", prop, options)
+	offered, err := e.offeredAt(actor, "", prop, has, options)
 	if err != nil {
 		return nil, fmt.Errorf("prop options for: %w", err)
 	}
@@ -291,12 +329,19 @@ func (e *Encounter) PropOptionsFor(actor MemberID, prop PropID) ([]OfferedOption
 // validator already refuses; one that reaches here is returned wrapping
 // [selection.ErrInvalidCandidate], never swallowed.
 func (e *Encounter) evaluateOptions(actor, other MemberID, options []Option) (*selection.Evaluation, error) {
+	return e.evaluateOptionsHaving(actor, other, options, nil)
+}
+
+// evaluateOptionsHaving is [Encounter.evaluateOptions] told which
+// [TriggerHas] keys the speaker meets: the one judgment the offer and every
+// door that weighs a line read, so the key is asked in one place.
+func (e *Encounter) evaluateOptionsHaving(actor, other MemberID, options []Option, has []HasKey) (*selection.Evaluation, error) {
 	candidates := make([]selection.Candidate, 0, len(options))
 	for _, o := range options {
 		var requirements []selection.Requirement
 		for n, requires := range o.Requires {
 			verdict := selection.Unmet
-			if e.requirementHolds(actor, other, requires) {
+			if e.requirementMet(actor, other, requires, has) {
 				verdict = selection.Met
 			}
 			kind := requirementKind(requires)
@@ -326,6 +371,8 @@ func requirementKind(requires Trigger) string {
 		return "fact"
 	case TriggerHolds:
 		return "holds"
+	case TriggerHas:
+		return "has"
 	case TriggerRecognized:
 		return "recognized"
 	default:
@@ -338,14 +385,14 @@ func requirementKind(requires Trigger) string {
 // deep-copied so a caller's edit cannot reach the field. A gated line is
 // absent, never greyed (the probe law).
 func (e *Encounter) offered(actor, other MemberID, options []Option) ([]OfferedOption, error) {
-	return e.offeredAt(actor, other, "", options)
+	return e.offeredAt(actor, other, "", nil, options)
 }
 
 // offeredAt is [Encounter.offered] for the lines of a creature (other) or of
 // a prop, which the rule that a line being weighed is not offered again
 // (rollscene.go) needs to know.
-func (e *Encounter) offeredAt(actor, other MemberID, prop PropID, options []Option) ([]OfferedOption, error) {
-	evaluation, err := e.evaluateOptions(actor, other, options)
+func (e *Encounter) offeredAt(actor, other MemberID, prop PropID, has []HasKey, options []Option) ([]OfferedOption, error) {
+	evaluation, err := e.evaluateOptionsHaving(actor, other, options, has)
 	if err != nil {
 		return nil, err
 	}
@@ -378,6 +425,13 @@ func (e *Encounter) offeredAt(actor, other MemberID, prop PropID, options []Opti
 // construction, so this arm is the fail-closed answer for a value that could
 // only arrive by hand.
 func (e *Encounter) requirementHolds(actor, other MemberID, requires Trigger) bool {
+	return e.requirementMet(actor, other, requires, nil)
+}
+
+// requirementMet is [Encounter.requirementHolds] told which [TriggerHas] keys
+// the speaker meets, by the host, for this one call. A `has` is looked up in
+// them and never worked out: absent, it is not met, and a `not` of it is.
+func (e *Encounter) requirementMet(actor, other MemberID, requires Trigger, has []HasKey) bool {
 	switch t := requires.(type) {
 	case nil:
 		return true
@@ -389,7 +443,9 @@ func (e *Encounter) requirementHolds(actor, other MemberID, requires Trigger) bo
 		if t.Inner == nil {
 			return false
 		}
-		return !e.requirementHolds(actor, other, t.Inner)
+		return !e.requirementMet(actor, other, t.Inner, has)
+	case TriggerHas:
+		return slices.Contains(has, t.Key)
 	case TriggerFact:
 		return e.world.knowsFact(actor, t.Fact)
 	case TriggerHolds:
@@ -550,6 +606,13 @@ type SpeakInput struct {
 	// verdict of, or zero for a line said now (rollscene.go).
 	RollWindow uint64
 
+	// Has is the set of [TriggerHas] keys the speaker MEETS, handed in by the
+	// host for this call, which holds the sheet and knows coins. The line's
+	// `has` requirements are looked up in it and never worked out here;
+	// absent, a `has` is not met and a `not` of one is met. Nothing about it
+	// is stored.
+	Has []HasKey
+
 	// Roller is THE WORLD'S DIE, the one the answer rows are picked with.
 	// REQUIRED — supplied, never defaulted ([ErrNoRoller]): a silent default
 	// puts untestable randomness into a result that looks fine, and the roll
@@ -682,7 +745,7 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 	// cannot disagree.
 	admitted, err := e.replyDoor(verbSpeak, lineReply{
 		actor: in.Actor, target: in.Target, prop: in.Prop,
-		optionID: in.OptionID, revision: revision, reach: in.Range, landed: window,
+		optionID: in.OptionID, revision: revision, reach: in.Range, has: in.Has, landed: window,
 	})
 	if err != nil {
 		return refuse(err)
@@ -1051,6 +1114,10 @@ func validateOptionRequirement(what string, requires Trigger) error {
 	case TriggerHolds:
 		if t.Prop == "" {
 			return fmt.Errorf("%s is holding a prop and names none", what)
+		}
+	case TriggerHas:
+		if t.Key == "" {
+			return fmt.Errorf("%s is having a thing and names none", what)
 		}
 	case TriggerRecognized:
 		if t.Topic == "" {

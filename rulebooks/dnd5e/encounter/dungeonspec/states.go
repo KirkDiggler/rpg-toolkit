@@ -195,6 +195,8 @@ func passRefusal(at string, p *PassSpec, topics map[string]bool, values topicVal
 		case predicateFact:
 		case predicateRetiredHolds:
 			return path + ".holds", holdsRetired(pred.RetiredHolds, false, topics[pred.RetiredHolds])
+		case predicateHas:
+			return path + ".has", hasOnlyLines
 		case predicateNoted:
 			if !topics[pred.Noted] {
 				return path + ".noted", topicNeverGiven(pred.Noted)

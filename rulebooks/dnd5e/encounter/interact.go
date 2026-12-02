@@ -65,7 +65,11 @@ type InteractInput struct {
 	Revision uint64
 	// RollWindow is the opened beat's Seq of the roll window this thing done
 	// is the verdict of, or zero for one done now (rollscene.go).
-	RollWindow  uint64
+	RollWindow uint64
+
+	// Has is [SpeakInput.Has], for the thing done.
+	Has []HasKey
+
 	Skill       string
 	Beaten      bool
 	DC          int

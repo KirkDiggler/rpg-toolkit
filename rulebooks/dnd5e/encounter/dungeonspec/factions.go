@@ -373,6 +373,8 @@ func (g *grammar) predicate(path string, p *PredicateSpec, self *[2]string) {
 		g.fail(path+".left", "%s", leftOnlyEndings(p.Left))
 	case predicateNoted:
 		g.fail(path+".noted", "%s", notedOnlyRequires)
+	case predicateHas:
+		g.fail(path+".has", "%s", hasOnlyLines)
 	case predicateNot:
 		g.not(path+".not", p.Not, self)
 	}
@@ -410,7 +412,7 @@ func (g *grammar) not(path string, p *PredicateSpec, self *[2]string) {
 		g.fail(path, "this predicate says nothing — %s", predicateForms)
 	case predicateNot:
 		g.fail(path, "%s", notOfNot)
-	case predicateCarries, predicateRetiredHolds, predicateLeft, predicateNoted:
+	case predicateCarries, predicateRetiredHolds, predicateLeft, predicateNoted, predicateHas:
 		g.predicate(path, p, self)
 	case predicateStance:
 		g.notStance(path+".stance", p.Stance, self)
@@ -501,6 +503,14 @@ const carriesOnlyRequires = "`carries` is only something an option requires: it 
 // creature's option's `requires` or a post's `pass` (rpg-project#928, #1005).
 const notedOnlyRequires = "`noted` is only something a creature's line or a post's pass requires: " +
 	"it reads what the creature spoken to, or the post's holder, has noted about someone, and nothing waits on it"
+
+// hasOnlyLines is the sentence `has` is refused with anywhere but a line's
+// `requires` (rpg-project#1448): the encounter looks it up in what the host
+// says the speaker meets when a line is weighed, and nothing else has a speaker
+// to ask. A post's verdict is cached and a routine has no member; they are
+// later.
+const hasOnlyLines = "`has` is only something a line requires, for now: it asks what the speaker has, which the host " +
+	"tells when a line is weighed, and nothing here has a speaker to ask"
 
 // stancePredicate checks the stance form: two factions that exist and
 // differ, a stance word, and a pair that can reach it — not one it holds

@@ -60,6 +60,10 @@ type RollWindowInput struct {
 	// Empty remains valid for legacy callers; never derive it from Seq.
 	PresentationID string
 
+	// Has is [SpeakInput.Has], for the line a check's window is for: the keys
+	// the member meets, told by the host. Unread without For.
+	Has []HasKey
+
 	// For names what the roll is for, when the roll is a check: a line said
 	// to a creature, a thing done on a prop, or an Unlock (rollscene.go).
 	// Nil for a window that is not a check (an attack's post-roll window),
@@ -167,7 +171,7 @@ func (e *Encounter) RecordRollWindow(in *RollWindowInput) (*RollWindowOutput, er
 		}
 	case in.For != nil:
 		var err error
-		if kept, err = e.readRollFor(in.Audience, in.For); err != nil {
+		if kept, err = e.readRollFor(in.Audience, in.For, in.Has); err != nil {
 			return nil, err
 		}
 	}

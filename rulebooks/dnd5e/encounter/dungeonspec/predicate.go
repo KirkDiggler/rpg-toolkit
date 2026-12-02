@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
 // predicate.go is THE PREDICATE, the designer's noun (rpg-project#375, the
@@ -129,6 +131,69 @@ type PredicateSpec struct {
 	// whether the creature spoken to has noted the topic about anybody, the
 	// speaker included; it takes no `as`, and is for a line, never a pass.
 	NotedAbout string
+
+	// Has is the `{ has: { item: <id> } }` or `{ has: { coins: 5 gp } }` form
+	// (rpg-project#1448): true when the SPEAKER has the item, or at least the
+	// sum. LEGAL ONLY AS A LINE'S `requires` (and under a `not` there): the
+	// encounter looks a key up in what its host says the speaker meets, and
+	// an until, an arrival, an ending, a post's pass or a routine's guard has
+	// no speaker and no host to ask, so each refuses it by name.
+	Has *HasSpec
+}
+
+// HasSpec is the `has` form's own object: exactly one of an item the speaker
+// carries and a sum they have. The compiler checks an item's id against the
+// site's `customItems` and a sum's SHAPE; which words are coins is the rules'
+// table, which the encounter may not import.
+type HasSpec struct {
+	// Item is `item: <id>`, an entry of this site's `customItems`.
+	Item string
+
+	// Coins is `coins: 5 gp`, one whole number above zero and its unit.
+	Coins string
+}
+
+// hasForm is the sentence a `has` is refused with when it is not one of its
+// two shapes.
+const hasForm = "a has is { item: <id> } or { coins: 5 gp }, exactly one of them"
+
+// UnmarshalYAML reads a has, refusing an unknown key by name and a has that
+// says both, or neither, as an author halfway through it.
+func (h *HasSpec) UnmarshalYAML(value *yaml.Node) error {
+	if value.Kind != yaml.MappingNode {
+		return fmt.Errorf("line %d: %s", value.Line, hasForm)
+	}
+	for i := 0; i+1 < len(value.Content); i += 2 {
+		if key := value.Content[i]; key.Value != "item" && key.Value != "coins" {
+			return fmt.Errorf("line %d: field %s not found in a has: %s", key.Line, key.Value, hasForm)
+		}
+	}
+	var body struct {
+		Item  string `yaml:"item"`
+		Coins string `yaml:"coins"`
+	}
+	if err := value.Decode(&body); err != nil {
+		return err
+	}
+	switch {
+	case body.Item != "" && body.Coins != "":
+		return fmt.Errorf("line %d: a has says both `item` and `coins`: %s", value.Line, hasForm)
+	case body.Item == "" && body.Coins == "":
+		return fmt.Errorf("line %d: a has says nothing: %s", value.Line, hasForm)
+	}
+	h.Item, h.Coins = body.Item, body.Coins
+
+	return nil
+}
+
+// Key is what the encounter compares: the item's id, or the sum as written,
+// trimmed. The encounter never interprets it.
+func (h *HasSpec) Key() encounter.HasKey {
+	if h.Item != "" {
+		return encounter.HasKey(h.Item)
+	}
+
+	return encounter.HasKey(strings.TrimSpace(h.Coins))
 }
 
 // StancePredicateSpec is the stance form's own object: the pair, and the
@@ -157,6 +222,7 @@ const (
 	predicateNot          = "not"
 
 	predicateNoted = "noted"
+	predicateHas   = "has"
 )
 
 // retiredPredicateKeys is every predicate key rpg-project#1005 renamed, with
@@ -200,6 +266,8 @@ func (p *PredicateSpec) Form() string {
 		return predicateNot
 	case p.Noted != "":
 		return predicateNoted
+	case p.Has != nil:
+		return predicateHas
 	default:
 		return ""
 	}
@@ -222,7 +290,7 @@ func (p *PredicateSpec) UnmarshalYAML(value *yaml.Node) error {
 		}
 		switch key {
 		case predicateRound, predicateDown, predicateFact, predicateStance, predicateCarries, predicateRetiredHolds, predicateLeft, predicateNot,
-			predicateNoted:
+			predicateNoted, predicateHas:
 			forms = append(forms, key)
 		default:
 			return fmt.Errorf("line %d: field %s not found in type dungeonspec.PredicateSpec",
@@ -248,13 +316,14 @@ func (p *PredicateSpec) UnmarshalYAML(value *yaml.Node) error {
 		Not          *PredicateSpec       `yaml:"not"`
 
 		Noted notedForm `yaml:"noted"`
+		Has   *HasSpec  `yaml:"has"`
 	}
 	if err := value.Decode(&obj); err != nil {
 		return err
 	}
 	*p = PredicateSpec{
 		Round: obj.Round, Down: obj.Down, Fact: obj.Fact, Stance: obj.Stance, Carries: obj.Carries, RetiredHolds: obj.RetiredHolds, Left: obj.Left,
-		Not: obj.Not, Noted: obj.Noted.Topic, NotedAs: obj.Noted.As, NotedAbout: obj.Noted.About,
+		Not: obj.Not, Noted: obj.Noted.Topic, NotedAs: obj.Noted.As, NotedAbout: obj.Noted.About, Has: obj.Has,
 	}
 
 	// A form that decoded to its own zero value said the key and nothing
@@ -380,6 +449,11 @@ func (p *PredicateSpec) String() string {
 			return fmt.Sprintf("{ noted: { topic: %s, as: %s } }", p.Noted, p.NotedAs)
 		}
 		return fmt.Sprintf("{ noted: %s }", p.Noted)
+	case predicateHas:
+		if p.Has.Item != "" {
+			return fmt.Sprintf("{ has: { item: %s } }", p.Has.Item)
+		}
+		return fmt.Sprintf("{ has: { coins: %s } }", p.Has.Coins)
 	default:
 		return "{ }"
 	}
