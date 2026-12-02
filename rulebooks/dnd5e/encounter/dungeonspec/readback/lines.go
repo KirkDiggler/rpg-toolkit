@@ -155,8 +155,11 @@ func (b *builder) rowStatements(o encounter.Option, line, heading, p string, t l
 				foldInfo{text: short, line: heading, verdict: verdictWord, site: site, who: t.about.ID, loud: rowLoudness(row, t)},
 				conns...))
 			// A ROW THAT GIVES A LIST OF NOTES (rpg-project#1417) says each one,
-			// in the order written, at its own `give[n]`; a single give is read
-			// back at `give`, as it always was.
+			// in the order written, at its own `give[n]`, named as the author
+			// wrote it: a list is `give[n]` even of one note, as the grammar
+			// names it; a give written bare is `give`, as it always was. A row
+			// of two or more notes says the order matters (rpg-project#1418):
+			// each note lands and wakes before the next lands.
 			notes := 0
 			for _, g := range o.Grants {
 				if g.Failure == verdict.failure && g.Row == k && g.Consequence.Recognize != nil {
@@ -166,13 +169,15 @@ func (b *builder) rowStatements(o encounter.Option, line, heading, p string, t l
 			noted := 0
 			for _, g := range o.Grants {
 				if g.Failure == verdict.failure && g.Row == k && g.Consequence.Recognize != nil {
-					at := path + ".give"
-					if notes > 1 {
-						at = fmt.Sprintf("%s[%d]", at, noted)
-					}
+					at := b.doc.item(path+".give", noted)
 					noted++
-					out = append(out, b.grantStatement(o, *g.Consequence.Recognize, lead, at, t,
-						foldInfo{line: heading, verdict: verdictWord, site: site, who: t.about.ID}))
+					st := b.grantStatement(o, *g.Consequence.Recognize, lead, at, t,
+						foldInfo{line: heading, verdict: verdictWord, site: site, who: t.about.ID})
+					if notes > 1 {
+						st.Sentence += fmt.Sprintf(" This row gives %d notes, told in the order written: one who is woken by an earlier "+
+							"note has not yet been told the later ones.", notes)
+					}
+					out = append(out, st)
 				}
 				if g.Failure == verdict.failure && g.Row == k && g.Consequence.ApplyStatus != nil {
 					out = append(out, b.statusGrantStatement(*g.Consequence.ApplyStatus, lead, path, t,
