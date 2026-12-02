@@ -398,24 +398,6 @@ func TestARollWindowThatIsNotACheckCloses(t *testing.T) {
 	require.Equal(t, "taken", rsCloseBeat(t, room.enc, opened.Seq)["answer"])
 }
 
-// TEST 11: nothing holds the line against anyone else.
-func TestASecondMemberSaysTheSameLineWhileTheFirstRollWaits(t *testing.T) {
-	room := rsOpen(t)
-	first := rsOpenWindow(t, room.enc, "alice")
-
-	second := rsOpened{revision: room.enc.noteRevision(soGuard, "bob")}
-	_, err := room.enc.Speak(context.Background(), rsClaim("bob", second, false))
-	require.NoError(t, err, "bob says it to the same creature")
-	_, err = room.enc.RecordRollWindow(&RollWindowInput{
-		Audience: "bob", Offer: rsInspiration, Roll: 8, Total: 8,
-		For: &RollFor{Target: soGuard, OptionID: soLine, Revision: room.enc.noteRevision(soGuard, "bob"), Range: rsReach},
-	})
-	require.NoError(t, err, "and his own roll waits beside hers")
-
-	first.revision = room.enc.noteRevision(soGuard, "alice")
-	require.Len(t, rsSaved(t, room.enc), 2)
-}
-
 // TEST 12: a saved and reloaded encounter keeps an open window's record.
 func TestASavedEncounterKeepsAnOpenRollWindowsRecord(t *testing.T) {
 	room := rsOpen(t)

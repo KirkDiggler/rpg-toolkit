@@ -268,7 +268,7 @@ func (e *Encounter) PropOptionsFor(actor MemberID, prop PropID) ([]OfferedOption
 		return nil, fmt.Errorf("prop options for: %w", err)
 	}
 
-	offered, err := e.offered(actor, "", options)
+	offered, err := e.offeredAt(actor, "", prop, options)
 	if err != nil {
 		return nil, fmt.Errorf("prop options for: %w", err)
 	}
@@ -338,6 +338,13 @@ func requirementKind(requires Trigger) string {
 // deep-copied so a caller's edit cannot reach the field. A gated line is
 // absent, never greyed (the probe law).
 func (e *Encounter) offered(actor, other MemberID, options []Option) ([]OfferedOption, error) {
+	return e.offeredAt(actor, other, "", options)
+}
+
+// offeredAt is [Encounter.offered] for the lines of a creature (other) or of
+// a prop, which the rule that a line being weighed is not offered again
+// (rollscene.go) needs to know.
+func (e *Encounter) offeredAt(actor, other MemberID, prop PropID, options []Option) ([]OfferedOption, error) {
 	evaluation, err := e.evaluateOptions(actor, other, options)
 	if err != nil {
 		return nil, err
@@ -349,6 +356,11 @@ func (e *Encounter) offered(actor, other MemberID, options []Option) ([]OfferedO
 	out := make([]OfferedOption, 0, inspection.Eligible)
 	for i, row := range inspection.Rows {
 		if row.Eligible {
+			// A LINE BEING WEIGHED IS NOT OFFERED AGAIN (rollscene.go): the
+			// same rule the door refuses by.
+			if _, weighed := e.weighedBy(actor, other, prop, options[i]); weighed {
+				continue
+			}
 			out = append(out, e.offerOf(options[i], actor, other))
 		}
 	}

@@ -22,9 +22,30 @@ import (
 // ended.
 const rsRunEnded = "the run ended"
 
+// rsPlead is a second checked line the ending hall's guard carries, so a
+// second member's roll can wait beside the first while a claim is weighed.
+const rsPlead = "plead"
+
+// rsOpenPleaWindow opens a window for a member's plea to the guard: a line
+// other than alice's claim, which is held while hers waits.
+func rsOpenPleaWindow(t *testing.T, enc *Encounter, who MemberID) rsOpened {
+	t.Helper()
+	revision := enc.noteRevision(soGuard, who)
+	out, err := enc.RecordRollWindow(&RollWindowInput{
+		Audience: who, Offer: rsInspiration, Roll: 8, Total: 8,
+		For: &RollFor{Target: soGuard, OptionID: rsPlead, Revision: revision, Range: rsReach},
+	})
+	require.NoError(t, err)
+
+	return rsOpened{seq: out.Seq, revision: revision}
+}
+
 func rsOpenEnding(t *testing.T) rsRoom {
 	t.Helper()
-	guard := soGuardIn(t, nil, nrNote("party-x", string(RecognitionPartyInSight), "x"))
+	guard := soGuardIn(t, nil, nrNote("party-x", string(RecognitionPartyInSight), "x"), Option{
+		ID: rsPlead, Say: "Please.", Check: []CheckApproach{{Ability: "persuasion", DC: soCheckDC}},
+		Success: []Answer{{Weight: 1, Say: "Hm."}}, Failure: []Answer{{Weight: 1, Say: "No."}},
+	})
 	sight := &spSight{guard: spWide}
 	standing := &rsStanding{down: map[MemberID]bool{}}
 	in := postedSetup(sight, guard, spPerson("bob", 4), spPerson("carol", 9))
@@ -81,7 +102,7 @@ func TestAnEndingClosesAnOpenRollWindowWithdrawn(t *testing.T) {
 func TestAnEndingClosesEveryOpenRollWindow(t *testing.T) {
 	room := rsOpenEnding(t)
 	first := rsOpenWindow(t, room.enc, "alice")
-	second := rsOpenWindow(t, room.enc, "bob")
+	second := rsOpenPleaWindow(t, room.enc, "bob")
 
 	rsEnd(t, room.enc)
 

@@ -86,7 +86,8 @@ func (b *builder) lineStatementsAt(opts []encounter.Option, paths []string, t li
 		out = append(out, b.fstmt(KindLine, t.about, p, head, foldInfo{text: short, line: heading, done: t.done}, saidTo))
 		if o.Checked() {
 			out = append(out, b.fstmt(KindLineCheck, t.about, p+".check", fmt.Sprintf(
-				"To win %s, the speaker rolls %s; beating the DC wins the line and missing it misses.",
+				"To win %s, the speaker rolls %s; beating the DC wins the line and missing it misses. "+
+					"While its roll waits, the line is not offered again to those who caught it, and saying it to them is refused.",
 				line, checkWords(o.Check)), foldInfo{text: "rolls " + strings.ReplaceAll(checkWords(o.Check), " against ", " vs "), line: heading}))
 		}
 		ctx := lineContext{me: "the speaker", other: t.name, about: encounter.WhoTheSpeaker, whose: t.spokenTo()}

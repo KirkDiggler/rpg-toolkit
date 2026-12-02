@@ -80,7 +80,7 @@ func TestTheLastExitWhileAskedClosesTheRunWithItsWindowClosed(t *testing.T) {
 func TestAnExitLeavesAnotherMembersWindowStanding(t *testing.T) {
 	room := rsOpenEnding(t)
 	rsOpenWindow(t, room.enc, "alice")
-	other := rsOpenWindow(t, room.enc, "bob")
+	other := rsOpenPleaWindow(t, room.enc, "bob")
 
 	rsExit(t, room.enc, "alice")
 

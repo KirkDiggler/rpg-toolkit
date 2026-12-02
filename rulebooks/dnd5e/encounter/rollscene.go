@@ -39,11 +39,14 @@ import (
 // and witnesses. A verb that names a window with no record behind it, or the
 // record of another line, is refused ([ErrNoRollWindow]).
 //
-// # Nothing is held
+// # The words are heard when they are said
 //
-// The record holds nothing against anyone: another member may say the same
-// line to the same creature while the roll waits. It is read, never a
-// reservation.
+// While a record stands, its line is being weighed by those who caught it:
+// [Encounter.weighedBy] hides it from every other member's offer at them and
+// the doors refuse it ([ErrLineWeighed]). The record is READ for that, never
+// a reservation: nothing is stored beside it, the line follows its ordinary
+// rules again when the record is gone, and the asked member's own roll is the
+// host's to hold.
 //
 // # What leaves the record
 //
@@ -707,4 +710,64 @@ func (e *Encounter) restoreRollWindows(saved []RollWindowData) error {
 	}
 
 	return nil
+}
+
+// weighedBy says whether a checked line is being weighed against this asker:
+// another member's roll on the same line waits, and the line was said to the
+// creature (or prop) asked, or to one whose recorded facets caught its words.
+// It returns who said it. THE ONE RULE, asked twice: [Encounter.offered] leaves
+// the line out of the offer, and [Encounter.replyDoor] refuses it, so what is
+// offered and what is allowed cannot disagree.
+//
+// It reads the roll windows' records and nothing else: an attack's window and
+// a door's keep none or name no line, and a record leaves with its window, so
+// a line follows its ordinary rules again once the last question on it
+// closes. A line with no check never has a roll waiting. The asked member's own
+// roll is the session's to hold, so a record of the asker's own is not read.
+// The lowest seq answers when several hold the line.
+func (e *Encounter) weighedBy(actor, target MemberID, prop PropID, option Option) (MemberID, bool) {
+	if !option.Checked() {
+		return "", false
+	}
+	var by MemberID
+	held := uint64(0)
+	for seq, rec := range e.rollWindows {
+		if rec.door != "" || rec.option != option.ID || rec.audience == actor || (held != 0 && seq > held) {
+			continue
+		}
+		if !rec.holdsAt(target, prop) {
+			continue
+		}
+		by, held = rec.audience, seq
+	}
+
+	return by, held != 0
+}
+
+// holdsAt is whether this record's line is held at a creature or a prop: the
+// one it was said to, or one that caught its words; for a prop, the prop it
+// was said to.
+func (r *rollWindowRecord) holdsAt(target MemberID, prop PropID) bool {
+	if prop != "" {
+		return r.prop == prop
+	}
+	if target == "" || r.target == "" {
+		return false
+	}
+	if r.target == target {
+		return true
+	}
+
+	return slices.ContainsFunc(r.scene.facets, func(f facet) bool { return f.member == target && f.words })
+}
+
+// weighedRefusal is the refusal a line being weighed earns, in a sentence an
+// author or a player can read.
+func (e *Encounter) weighedRefusal(verb string, by MemberID, optionID string) error {
+	name := string(by)
+	if m, ok := e.members[by]; ok && m.Name != "" {
+		name = m.Name
+	}
+
+	return fmt.Errorf("%s: %q is being weighed: %s has just said it: %w", verb, optionID, name, ErrLineWeighed)
 }
