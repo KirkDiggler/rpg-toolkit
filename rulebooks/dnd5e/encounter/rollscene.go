@@ -527,12 +527,29 @@ func (e *Encounter) appendWindowClosed(
 // when the run ended while it was open.
 const RollWindowRunEnded = "the run ended"
 
+// RollWindowMemberLeft is the reason a roll window is recorded withdrawn with
+// when the member it asked left the run.
+const RollWindowMemberLeft = "the member left"
+
 // closeRollWindowsForEnd closes every roll window still open in the story,
 // each withdrawn with [RollWindowRunEnded], and drops every record. It is
 // called in the step that closes the encounter, so a closed encounter holds
 // no open question and is written to no more. The die is kept by whoever
 // holds it: no verdict lands.
 func (e *Encounter) closeRollWindowsForEnd() error {
+	return e.closeRollWindows("", RollWindowRunEnded)
+}
+
+// closeRollWindowsOf closes the roll windows asked of one member, each
+// withdrawn with [RollWindowMemberLeft]: a question is asked of someone who is
+// there. The other members' windows stand.
+func (e *Encounter) closeRollWindowsOf(member MemberID) error {
+	return e.closeRollWindows(member, RollWindowMemberLeft)
+}
+
+// closeRollWindows closes the open windows asked of one member, or of
+// everyone when member is empty.
+func (e *Encounter) closeRollWindows(member MemberID, reason string) error {
 	entries, err := e.story.All(&record.AllInput{})
 	if err != nil {
 		return fmt.Errorf("close roll windows: story: %w", err)
@@ -567,14 +584,14 @@ func (e *Encounter) closeRollWindowsForEnd() error {
 	slices.Sort(open)
 	for _, seq := range open {
 		audience, still := audiences[seq]
-		if !still {
+		if !still || (member != "" && audience != member) {
 			continue
 		}
-		if _, err := e.appendWindowClosed(seq, audience, RollWindowWithdrawn, RollWindowRunEnded); err != nil {
+		if _, err := e.appendWindowClosed(seq, audience, RollWindowWithdrawn, reason); err != nil {
 			return err
 		}
+		delete(e.rollWindows, seq)
 	}
-	e.rollWindows = nil
 
 	return nil
 }
