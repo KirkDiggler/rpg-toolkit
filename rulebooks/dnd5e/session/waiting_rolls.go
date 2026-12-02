@@ -90,7 +90,7 @@ func (m *Manager) settleCheckWindow(
 		if err := closeWindow(scope, window, ledgerDecline); err != nil {
 			return err
 		}
-		return m.landCheck(ctx, scope, w, resolution.Decline(), encounter.RollWindowDeclined)
+		return m.landCheck(ctx, scope, w, resolution.Decline(), encounter.RollWindowDeclined, declineRest)
 	case encounter.RollWindowUnlandable:
 		reason := "the line can no longer land"
 		if checked.Refusal != nil {

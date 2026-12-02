@@ -446,7 +446,7 @@ func openWindow(
 func (m *Manager) answerCheck(
 	ctx context.Context, scope *writeScope, w pendingWindow, answer resolution.Answer, end encounter.RollWindowEnd,
 ) (*ReactOutput, error) {
-	if err := m.landCheck(ctx, scope, w, answer, end); err != nil {
+	if err := m.landCheck(ctx, scope, w, answer, end, askRest); err != nil {
 		return nil, err
 	}
 	report, delivery, err := m.commit(ctx, scope)
@@ -455,6 +455,18 @@ func (m *Manager) answerCheck(
 	}
 	return &ReactOutput{Saved: report, Delivery: delivery}, nil
 }
+
+// restOfOffers says what a check's resume does when the answer leaves another
+// offered die standing (rpg-project#989).
+type restOfOffers int
+
+const (
+	// askRest poses the next offer as a window of its own: the answer path.
+	askRest restOfOffers = iota
+	// declineRest declines every offer that remains, so the roll lands as it
+	// was rolled: a roll that was kept.
+	declineRest
+)
 
 // landCheck is a check's resume and landing, short of the commit: the check
 // is finished through [resolution.ResumeCheck] over the checker's CURRENT
@@ -466,24 +478,44 @@ func (m *Manager) answerCheck(
 // A window posed with a record lands in the scene the record kept, so the
 // reach and sight the roll was made in are not asked again; the verdict is
 // landed BEFORE its window is closed, as the encounter requires.
+//
+// WHEN ANOTHER OFFERED DIE STANDS the check asks again instead of landing:
+// with askRest the next question is posed as a window of its own and nothing
+// lands; with declineRest every remaining offer is declined at once and the
+// plain verdict lands.
 func (m *Manager) landCheck(
-	ctx context.Context, scope *writeScope, w pendingWindow, answer resolution.Answer, end encounter.RollWindowEnd,
+	ctx context.Context, scope *writeScope, w pendingWindow, answer resolution.Answer,
+	end encounter.RollWindowEnd, rest restOfOffers,
 ) error {
-	data, err := m.sheetsFor(nil).load(ctx, "member", w.Audience)
-	if err != nil {
-		return err
-	}
-	out, err := resolution.ResumeCheck(ctx, &resolution.CheckResumeInput{
-		Pause:     w.Pause,
-		Answer:    answer,
-		Character: data,
-		Roller:    &diceSeam{roller: m.dice},
-	})
-	if err != nil {
-		return translateResolution(err)
-	}
-	if out.Posed != nil {
-		return fmt.Errorf("%w: a resumed check asked again", ErrInvalidWorld)
+	var out *resolution.CheckOutput
+	for {
+		data, err := m.sheetsFor(nil).load(ctx, "member", w.Audience)
+		if err != nil {
+			return err
+		}
+		out, err = resolution.ResumeCheck(ctx, &resolution.CheckResumeInput{
+			Pause:     w.Pause,
+			Answer:    answer,
+			Character: data,
+			Roller:    &diceSeam{roller: m.dice},
+		})
+		if err != nil {
+			return translateResolution(err)
+		}
+		if out.Posed == nil {
+			break
+		}
+		// THE SHEET IS STORED BETWEEN TWO QUESTIONS: a die the answer spent
+		// must be gone from the sheet the next answer loads.
+		if out.DirtyCharacter != nil {
+			if err := m.sheetsFor(scope).save(ctx, out.DirtyCharacter); err != nil {
+				return err
+			}
+		}
+		if rest == askRest {
+			return m.askNextOffer(scope, w, out.Posed, end)
+		}
+		w.Pause, answer = *out.Posed, resolution.Decline()
 	}
 	if out.DirtyCharacter != nil {
 		if err := m.sheetsFor(scope).save(ctx, out.DirtyCharacter); err != nil {
@@ -511,6 +543,54 @@ func (m *Manager) landCheck(
 		return err
 	}
 	return closeRollWindow(scope, w.Story, end, "")
+}
+
+// askNextOffer poses the next question of a check whose answer left another
+// offered die standing, in the same commit: a window of its own, with a roll
+// window record of its own that CONTINUES the first, so it carries the first
+// record's scene and reads none again (rpg-project#989). The continuing
+// record is written BEFORE the first is closed, because the close deletes the
+// first record. Nothing is landed: the verdict lands with the last question.
+func (m *Manager) askNextOffer(
+	scope *writeScope, w pendingWindow, next *resolution.Pause, end encounter.RollWindowEnd,
+) error {
+	ask := next.Ask
+	if ask.Audience != w.Audience {
+		return fmt.Errorf("%w: the check asked %q on %q's roll", ErrInvalidWorld, ask.Audience, w.Audience)
+	}
+	if ask.Offer.Ref.ID == "" || ask.Offer.Name == "" {
+		return fmt.Errorf("%w: the machine asked about an unnamed offer", ErrInvalidWorld)
+	}
+	if err := requirePosedCalculation("react", w.Audience, ask.Calculation); err != nil {
+		return err
+	}
+	story := w.Story
+	if story.RollWindow != 0 {
+		rollFor := &encounter.RollFor{Door: encounter.DoorID(story.Door)}
+		if story.Door == "" {
+			rollFor = &encounter.RollFor{
+				Target: encounter.MemberID(story.Target), Prop: encounter.PropID(story.Prop),
+				OptionID: story.Option, Revision: story.Revision, Range: InteractionReach,
+			}
+		}
+		opened, err := scope.enc.RecordRollWindow(&encounter.RollWindowInput{
+			Audience:    encounter.MemberID(ask.Audience),
+			Offer:       encounter.ReactionIdentity{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name},
+			Roll:        ask.Roll,
+			Total:       ask.Total,
+			Calculation: rollCalculationFor(ask.Calculation),
+			For:         rollFor,
+			Continues:   story.RollWindow,
+		})
+		if err != nil {
+			return translate(err)
+		}
+		if err := closeRollWindow(scope, w.Story, end, ""); err != nil {
+			return err
+		}
+		story.RollWindow = opened.Seq
+	}
+	return poseWindow(scope, *next, story)
 }
 
 // closeRollWindow records a check window's close on the encounter, when the
