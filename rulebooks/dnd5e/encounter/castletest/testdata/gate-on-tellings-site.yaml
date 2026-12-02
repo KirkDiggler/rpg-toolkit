@@ -149,7 +149,9 @@ room:
       guard-1:
         faction: garrison
         options: [{ use: past-the-gate }, { use: the-gate }, { use: the-captains }]
-        behaviors: [{ id: gate, use: gate-policy }]
+        # `watch` is the site's own, not the castle's: what he holds of the claim
+        # in the beat the claim tells him (a test of the order a row's notes land in).
+        behaviors: [{ id: gate, use: gate-policy }, { id: watch, use: reads-tried }]
         behaviorState: gate
       guard-2:
         faction: garrison
@@ -358,6 +360,20 @@ conversations:
           - say: We’ll hold what we can.
             give: { topic: gate-claim, as: failed, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
 behaviorDefinitions:
+  # The site's own: told a claim failed, does he already hold that the claim
+  # was tried? It does only when the row gave `tried-troupe` BEFORE `gate-claim`.
+  reads-tried:
+    recipe:
+      ref: site:behaviors:reads-tried
+      initial: calm
+      states:
+        calm:
+          transitions:
+            - on: topic:gate-claim
+              when: { fact: { name: noted:tried-troupe, op: eq, value: true } }
+              to: saw-tried
+              reason: told a claim, and he holds that it was tried
+        saw-tried: {}
   gate-policy:
     recipe:
       ref: site:behaviors:gate-policy

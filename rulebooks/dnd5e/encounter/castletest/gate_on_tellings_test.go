@@ -22,6 +22,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 const gateOnTellingsFixture = "testdata/gate-on-tellings-site.yaml"
@@ -170,6 +171,111 @@ func TestTheGateOnTellingsOnlyTheHearersMove(t *testing.T) {
 
 	require.Equal(t, []string{"warning"}, s.gateMoves(rowGuard2), "he caught the words")
 	require.Empty(t, s.gateMoves(rowGuardFar), "he was out of earshot")
+}
+
+// roleStateOf is the state a creature's named routine last entered, "" when it
+// never moved.
+func (s *kingScene) roleStateOf(id encounter.MemberID, role string) string {
+	s.t.Helper()
+	story, err := s.enc.Story(&encounter.StoryInput{Audience: id})
+	require.NoError(s.t, err)
+	last := ""
+	for _, entry := range story {
+		var beat struct{ Beat, Member, Role, To string }
+		require.NoError(s.t, json.Unmarshal(entry.Payload, &beat))
+		if beat.Beat == "role_state" && beat.Role == role && beat.Member == string(id) {
+			last = beat.To
+		}
+	}
+
+	return last
+}
+
+// openWithAPilgrim is the site with a second party member in the guards'
+// sight beside the hero.
+func openWithAPilgrim(t *testing.T) *kingScene {
+	t.Helper()
+
+	return openTheCastleAs(t, castleHost{
+		at: besideTheRowGuards, fixture: gateOnTellingsFixture,
+		players: []encounter.MemberInput{{ID: "pilgrim", Kind: encounter.KindPlayer, Position: spatial.Position{X: 2, Y: 11}}},
+	})
+}
+
+// ONE TELLING, ONE WAKE (rpg-project#1419): a claim said once is one telling,
+// however many of the party the guards see, so one failed claim warns.
+func TestTheGateOnTellingsTwoInSightOneFailedClaimWarnsAndDoesNotSeize(t *testing.T) {
+	t.Parallel()
+	s := openWithAPilgrim(t)
+
+	s.said(rowGuard1, "troupe", "performance", false)
+
+	require.Equal(t, []string{"warning"}, s.gateMoves(rowGuard1))
+	require.Equal(t, []string{"warning"}, s.gateMoves(rowGuard2), "and the guard who caught the words, the same")
+}
+
+func TestTheGateOnTellingsTwoInSightASecondFailedClaimSeizes(t *testing.T) {
+	t.Parallel()
+	s := openWithAPilgrim(t)
+	s.said(rowGuard1, "troupe", "performance", false)
+
+	s.said(rowGuard1, "guest", "persuasion", false)
+
+	require.Equal(t, []string{"warning", "seizing"}, s.gateMoves(rowGuard1))
+}
+
+func TestTheGateOnTellingsTwoInSightAHeldClaimAdmits(t *testing.T) {
+	t.Parallel()
+	s := openWithAPilgrim(t)
+
+	s.said(rowGuard1, "troupe", "performance", true)
+
+	require.Equal(t, []string{"admitting"}, s.gateMoves(rowGuard1))
+}
+
+// A ROW'S NOTES LAND IN THE ORDER WRITTEN and each wakes as it lands, so
+// `gate-claim`, the note the gate waits for, is written last: a step woken by
+// it finds everything else the row told already held.
+func TestTheGateOnTellingsTheClaimIsToldAfterTheNoteBesideIt(t *testing.T) {
+	t.Parallel()
+	s := openTheGateOnTellings(t)
+
+	s.said(rowGuard1, "troupe", "performance", false)
+
+	require.Equal(t, "saw-tried", s.roleStateOf(rowGuard1, "watch"),
+		"woken by gate-claim, he already holds that the claim was tried")
+}
+
+// The same order, read off the compiled site and the castle: in every row that
+// gives `gate-claim` beside another note, `gate-claim` is the last note.
+func TestTheGateOnTellingsTheClaimIsTheLastNoteOfEveryList(t *testing.T) {
+	t.Parallel()
+	for _, path := range []string{gateOnTellingsFixture, "../dungeonspec/testdata/world-builder-v4-castle.yaml"} {
+		compiled := loadContent(t, path)
+		listed := 0
+		for _, m := range compiled.Monsters {
+			for _, o := range m.Options {
+				for _, verdict := range []bool{false, true} {
+					var notes []string
+					row := -1
+					for _, g := range o.Grants {
+						if g.Consequence.Recognize == nil || g.Failure != verdict {
+							continue
+						}
+						if g.Row != row {
+							notes, row = nil, g.Row
+						}
+						notes = append(notes, string(g.Consequence.Recognize.Topic))
+						if len(notes) > 1 && slices.Contains(notes, "gate-claim") {
+							listed++
+							require.Equal(t, "gate-claim", notes[len(notes)-1], "%s %s %s: %v", path, m.MemberID, o.ID, notes)
+						}
+					}
+				}
+			}
+		}
+		require.Positive(t, listed, "%s: the walk found rows that give gate-claim beside another note", path)
+	}
 }
 
 // The site's gate routine is the castle's: the same transitions under every
