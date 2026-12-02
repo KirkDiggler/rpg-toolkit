@@ -259,3 +259,79 @@ func TestDungeonspec_AGiveNamingAThingIsRefusedInAFactionRowABundleAndAConversat
 		}
 	}
 }
+
+// THE ORDER AN AUTHOR WRITES A STATE'S ENTRIES IN CHANGES NOTHING ABOUT WHO
+// WAKES FOR THEM (rpg-project#1409): what a creature reads is news to the
+// state that read it; what he notes for himself is not news to the state that
+// noted it, whichever entry is written first.
+const (
+	readEntry = "        - { give: { topic: admitted, from: gate-book, to: itself } }\n"
+	waryEntry = "        - { give: { topic: wary, to: itself, about: the_one_named } }\n"
+)
+
+// readerWaitingForWary is the gate-book site whose reader also waits, in the
+// state that reads, for a topic he gives himself, with the entries given.
+func readerWaitingForWary(t *testing.T, entries ...string) string {
+	t.Helper()
+	source := gateBookSource(t)
+	source = strings.Replace(source, "        knows:\n          transitions:",
+		"        noticed: {}\n        knows:\n          transitions:", 1)
+	source = strings.Replace(source, "              to: knows\n              reason: he came to hold that someone was admitted\n",
+		"              to: knows\n              reason: he came to hold that someone was admitted\n"+
+			"            - on: \"topic:wary\"\n              to: noticed\n              reason: he noted that he is wary\n", 1)
+	require.Contains(t, source, readEntry)
+	return strings.Replace(source, readEntry, strings.Join(entries, ""), 1)
+}
+
+func TestDungeonspec_WhatHeNotesForHimselfWakesNobodyWhicheverEntryIsFirst(t *testing.T) {
+	cases := []struct {
+		name    string
+		entries []string
+	}{
+		{"the give to himself only", []string{waryEntry}},
+		{"the give to himself, then the read", []string{waryEntry, readEntry}},
+		{"the read, then the give to himself", []string{readEntry, waryEntry}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			site := openTheBookSite(t, loadSource(t, readerWaitingForWary(t, tc.entries...)))
+
+			site.failedClaim(t, bookWriter)
+
+			require.Equal(t, "reading", stateOf(t, site.enc, bookReader),
+				"the book is empty, and what he noted for himself was not news to the state that noted it")
+		})
+	}
+}
+
+func TestDungeonspec_AReadWakesTheStateThatReadWhicheverEntryIsFirst(t *testing.T) {
+	for name, entries := range map[string][]string{
+		"the read first": {readEntry, waryEntry}, "the read last": {waryEntry, readEntry},
+	} {
+		t.Run(name, func(t *testing.T) {
+			site := openTheBookSite(t, loadSource(t, readerWaitingForWary(t, entries...)))
+			site.claim(t, bookWriter)
+
+			site.failedClaim(t, bookWriter)
+
+			_, read := readersNote(site.enc, bookReader)
+			require.True(t, read, "precondition: he read the note")
+			require.Equal(t, "knows", stateOf(t, site.enc, bookReader), "what he read is news to the state that read it")
+		})
+	}
+}
+
+func TestDungeonspec_TheTransitionForWhatHeNotedItselfDoesNotFireWithANoteInTheBook(t *testing.T) {
+	for name, entries := range map[string][]string{
+		"the read first": {readEntry, waryEntry}, "the read last": {waryEntry, readEntry},
+	} {
+		t.Run(name, func(t *testing.T) {
+			site := openTheBookSite(t, loadSource(t, readerWaitingForWary(t, entries...)))
+			site.claim(t, bookWriter)
+
+			site.failedClaim(t, bookWriter)
+
+			require.NotEqual(t, "noticed", stateOf(t, site.enc, bookReader), "the give to himself woke nobody, in either order")
+		})
+	}
+}

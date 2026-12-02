@@ -28,6 +28,6 @@ func TestAWriteAndAReadInAThingAreSaidAsWhatTheyAre(t *testing.T) {
 
 	require.Contains(t, said["behaviorDefinitions.gate-writer.outcomes.admitted[0]"], "writes `admitted` as `yes`")
 	require.Equal(t, "Entering `reading`, it reads `admitted` in `gate-book`, where it lies, and comes to note each note written "+
-		"there, about whomever it was written about, as read, with its writer.",
+		"there, about whomever it was written about, as read, with its writer. A read is done after the state's other outcomes.",
 		said["behaviorDefinitions.gate-reader.outcomes.reading[0]"])
 }

@@ -247,15 +247,16 @@ func (e *Encounter) refuseUnknownThings(outcomes map[string][]Consequence, roles
 // each topic about named, the one the beat names (nobody writes nothing).
 // The note is told to the creature alone, and its testimony names the state
 // entered, with no option.
-func (e *Encounter) enteredState(m *memberRecord, to string, outcomes []Consequence, named MemberID, now uint64) error {
+func (e *Encounter) enteredState(m *memberRecord, to string, outcomes []Consequence, named MemberID, now uint64) ([]pendingRead, error) {
 	var batch []DueStatus
+	var reads []pendingRead
 	for _, c := range outcomes {
 		line := recognitionLine{state: to, spokenTo: m.ID, named: named, at: now, holdersOnly: true}
 		if c.ApplyStatus != nil {
 			// WHO IS WORKED OUT NOW, AND HELD DUE (rpg-project#989): the
 			// encounter applies nothing, and nothing here calls out of it.
 			if err := e.dueStatusFrom(m, to, *c.ApplyStatus, line, &batch); err != nil {
-				return fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
+				return nil, fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
 			}
 			continue
 		}
@@ -263,23 +264,23 @@ func (e *Encounter) enteredState(m *memberRecord, to string, outcomes []Conseque
 			continue
 		}
 		if c.Recognize.From != "" {
-			if err := e.readFromThing(m, *c.Recognize, line); err != nil {
-				return fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
-			}
+			// A READ IS DONE AFTER THE STEP'S OWN RELIST ([Encounter.behaviorStepped]):
+			// what he reads is news to the state that read it.
+			reads = append(reads, pendingRead{m: m, r: *c.Recognize, line: line})
 			continue
 		}
 		if c.Recognize.In != "" {
 			if err := e.writeInThing(m, *c.Recognize, line); err != nil {
-				return fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
+				return nil, fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
 			}
 			continue
 		}
 		if err := e.grantRecognitionAt(*c.Recognize, line, WhoInStateGiveTo, WhoInStateGiveAbout); err != nil {
-			return fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
+			return nil, fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
 		}
 	}
 	e.dueStatuses = append(e.dueStatuses, batch...)
-	return nil
+	return reads, nil
 }
 
 // quotedWords is each word in double quotes, in order.

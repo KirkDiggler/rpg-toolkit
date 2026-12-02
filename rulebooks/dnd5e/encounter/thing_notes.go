@@ -124,17 +124,21 @@ func (e *Encounter) recordNotDone(m *memberRecord, status string, thing PropID, 
 // replaces it, and he wakes as on any note a state gives: when it is new to
 // him or its value changed, never on the same value again. Reading takes
 // nothing out of the thing.
+// pendingRead is a read a state's outcomes asked for, held until the step has
+// relisted its creature, so the wake it lands is judged by the listeners of the
+// state that read ([Encounter.behaviorStepped]).
+type pendingRead struct {
+	m    *memberRecord
+	r    Recognition
+	line recognitionLine
+}
+
 func (e *Encounter) readFromThing(m *memberRecord, r Recognition, line recognitionLine) error {
 	if why, err := e.whyNotWritable(m.ID, r.From); err != nil {
 		return err
 	} else if why != "" {
 		return e.recordNotDone(m, readNotRead, r.From, r, nil, why, line.at)
 	}
-	// WHAT HE LISTENS FOR IS THE STATE HE IS IN NOW: the step that entered the
-	// state relists him only after its outcomes, so a wake for a note he reads
-	// on entering would be judged by the state he left. Relisting is a pure
-	// read of his machine, so doing it here changes nothing else.
-	e.relistBehavior(m)
 	held, err := e.intelLog.OnTopic(sightProp(r.From), perception.Topic(r.Topic))
 	if err != nil {
 		return fmt.Errorf("%s reads %q in %q: %w", m.ID, r.Topic, r.From, err)
