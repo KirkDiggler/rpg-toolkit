@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/play/record"
 )
@@ -86,7 +87,10 @@ import (
 // too, while what each holds stays the first payload. That reach is the named
 // beat's alone: the bare `topic` beat fires only when a note is new or its
 // value changed, and a state's own give to itself wakes only on news, on
-// either beat.
+// either beat. ONE GIVE LANDING IS ONE NAMED WAKE (rpg-project#1419): however
+// many members the note is about, `topic:<id>` is raised once for one holder,
+// naming the speaker when the note is about them, otherwise the first it is
+// about; the bare `topic` beat stays one for each subject whose note changed.
 //
 // # One question, asked the same way everywhere
 //
@@ -881,33 +885,65 @@ func (e *Encounter) holdTopic(
 	// ONLY a transition that waits for that topic by name (`topic:<id>`). The
 	// bare `topic` beat keeps its rule, news only, and a state's own give keeps
 	// it for both. What he holds does not change: the first payload is kept.
+	//
+	// ONE GIVE LANDING IS ONE WAKE BY NAME (rpg-project#1419): the bare
+	// `topic` beat is raised for each subject whose note is new or changed,
+	// as it always was, but `topic:<id>` is raised ONCE for the whole give on
+	// this holder, however many it is about: a telling, every time, or a
+	// state's own give, when at least one note is news. It names the speaker
+	// when the note is about them, otherwise the first subject it was raised
+	// for, so `noted.as:<id>` reads the one value every subject was given.
 	telling := line.option != "" && !line.holdersOnly
 	for _, s := range subjects {
-		news := changed[s]
-		if !news && !telling {
+		if !changed[s] || e.outcome != nil {
 			continue
 		}
-		if !line.atOnce {
-			e.landTopicBeats(holder, s, topic, line.as, line.at, news)
-			continue
+		if err := e.wakeTopic(holder, beatTopic, s, topic, line); err != nil {
+			return err
 		}
-		for _, beat := range topicWakes(topic, news) {
-			scope, ok := e.listensFor(holder, beat)
-			if !ok {
-				continue
-			}
-			if err := e.react(holder, wakeBeat{Beat: beat, Subject: s, Member: holder, At: line.at, Topic: topic, As: line.as}, scope); err != nil {
-				return err
-			}
-			if e.outcome != nil {
-				break
-			}
-		}
-		if e.outcome != nil {
-			break
+	}
+	if named, ok := namedBySubjects(subjects, changed, telling, line.speaker); ok && e.outcome == nil {
+		if err := e.wakeTopic(holder, topicBeatOf(topic), named, topic, line); err != nil {
+			return err
 		}
 	}
 	return e.tellRecognition(reach, holder, subjects, topic, channel, line)
+}
+
+// namedBySubjects is the one `topic:<id>` wake of one give landing on one
+// holder, and whom it names (rpg-project#1419). A telling always wakes: the
+// speaker is named when the note is about them, otherwise the first subject.
+// Any other give wakes only when some subject's note is news, naming the
+// first of those. False when nobody is woken.
+func namedBySubjects(subjects []MemberID, changed map[MemberID]bool, telling bool, speaker MemberID) (MemberID, bool) {
+	if telling {
+		if slices.Contains(subjects, speaker) {
+			return speaker, true
+		}
+		return subjects[0], true
+	}
+	for _, s := range subjects {
+		if changed[s] {
+			return s, true
+		}
+	}
+
+	return "", false
+}
+
+// wakeTopic raises one topic wake on the holder: stepped at once for a
+// line's row ([recognitionLine.atOnce]), landed for the next raise otherwise.
+func (e *Encounter) wakeTopic(holder MemberID, beat machine.Beat, subject MemberID, topic TopicID, line recognitionLine) error {
+	if !line.atOnce {
+		e.landTopicBeat(holder, beat, subject, topic, line.as, line.at)
+		return nil
+	}
+	scope, ok := e.listensFor(holder, beat)
+	if !ok {
+		return nil
+	}
+
+	return e.react(holder, wakeBeat{Beat: beat, Subject: subject, Member: holder, At: line.at, Topic: topic, As: line.as}, scope)
 }
 
 // tellRecognition appends the [BeatRecognized] beats for one holder's

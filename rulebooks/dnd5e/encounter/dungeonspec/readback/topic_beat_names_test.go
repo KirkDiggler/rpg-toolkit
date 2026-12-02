@@ -49,3 +49,28 @@ func TestTopicBeatNames_AStepOnTopicSaysWhomItAsksAbout(t *testing.T) {
 	}
 	require.Equal(t, []string{"the_one_named"}, about, "whom it is about")
 }
+
+// A step waiting for ONE topic says it is woken once for each telling,
+// however many the note is about, and whom it names (rpg-project#1419).
+func TestTopicBeatNames_AStepOnANamedTopicSaysItIsWokenOncePerTelling(t *testing.T) {
+	step := strings.Replace(valueStep, "- on: heard", "- on: topic:standing", 1)
+	step = strings.Replace(step, "                all:\n"+
+		"                  - { fact: { name: heard.claim, op: eq, value: failed } }\n"+
+		"                  - { fact: { name: \"noted.as:standing\", op: eq, value: warned } }\n",
+		"                all:\n"+
+			"                  - { fact: { name: \"noted.as:standing\", op: eq, value: warned } }\n", 1)
+	site := strings.Replace(valueSite(), valueStep, step, 1)
+	rb, err := readback.Of([]byte(site))
+	require.NoError(t, err)
+
+	var sentences []string
+	for _, st := range rb.Statements() {
+		if strings.HasPrefix(st.Path, "behaviorDefinitions.") && strings.Contains(st.Path, "in-hall") && strings.Contains(st.Sentence, "is told") {
+			sentences = append(sentences, st.Sentence)
+		}
+	}
+	require.NotEmpty(t, sentences, "the step is read back")
+	require.Contains(t, sentences[0], "once for each telling, however many the note is about",
+		"the author reads that one telling wakes the step once")
+	require.Contains(t, sentences[0], "the one named is the speaker when the note is about them, otherwise the first it is about")
+}
