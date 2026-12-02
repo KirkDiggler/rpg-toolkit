@@ -473,9 +473,12 @@ func TestAnUnlockIsRefusedWhenItsDoorChangedMeanwhile(t *testing.T) {
 		Audience: "alice", Offer: rsInspiration, Roll: 8, Total: 8, For: &RollFor{Door: holdLeaf},
 	})
 	require.NoError(t, err)
-	// No verb can change a locked door while its Unlock waits (rpg-project#1441),
-	// so the host's own hand opens it.
-	enc.doorsByID[holdLeaf].state = DoorIsOpen()
+	// Play cannot do this today (the session always passes the member as actor);
+	// this pins what a script or the host's own hand, an Unlock with no actor
+	// that a worked lock does not hold, leaves the waiting verdict to meet.
+	_, err = enc.Unlock(&UnlockInput{Door: holdLeaf, Actor: "", Beaten: true, Total: 15, Applied: heldLock.Approaches[0]})
+	require.NoError(t, err)
+	require.Equal(t, DoorOpen, enc.doorsByID[holdLeaf].state.Kind(), "precondition: the door opened through the engine")
 
 	_, err = enc.Unlock(&UnlockInput{
 		Door: holdLeaf, Actor: "alice", Beaten: true, Total: 15, Applied: heldLock.Approaches[0], RollWindow: opened.Seq,
