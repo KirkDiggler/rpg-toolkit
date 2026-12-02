@@ -692,6 +692,11 @@ func predicateOf(p *PredicateSpec) encounter.Trigger {
 		// Scoped by what it wraps ([grammar.not]); the engine judges it at
 		// the inner form's own site (rpg-project#719).
 		return encounter.TriggerNot{Inner: predicateOf(p.Not)}
+	case predicateHas:
+		// A line's `requires` only (rpg-project#1448): refused elsewhere, so
+		// this arm is reached from [optionsOf] alone. The key is compared by
+		// the encounter and never interpreted.
+		return encounter.TriggerHas{Key: p.Has.Key()}
 	case predicateNoted:
 		// A creature's option's `requires` and a post's `pass` only
 		// (rpg-project#928); refused elsewhere.

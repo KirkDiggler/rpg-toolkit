@@ -219,6 +219,12 @@ func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec, stat
 		}
 		var recipe machine.Recipe
 		if err := decodeBehaviorValue(definition.Recipe, &recipe); err != nil {
+			// A ROUTINE'S GUARD HAS NO SPEAKER TO ASK (rpg-project#1448): `has`
+			// is a line's, and the machine's own words for an unknown key are
+			// told in ours.
+			if msg := err.Error(); strings.Contains(msg, `unknown object member name "has"`) && strings.Contains(msg, "/when") {
+				return behaviorSourceError(path+".recipe", hasOnlyLines)
+			}
 			return behaviorSourceError(path+".recipe", err.Error())
 		}
 		if err := recipe.Ref.IsValid(); err != nil {

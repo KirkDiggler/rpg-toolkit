@@ -292,3 +292,68 @@ func bindingItem(g *grammar, path, id string, b RoomPropBinding, declared map[st
 		g.fail(path+".holds", "%q is an item and holds intel: what an item teaches is not built: write item or holds", id)
 	}
 }
+
+// HasRequirement is one `has` requirement a compiled site's lines ask, for a
+// host to answer (rpg-project#1448): what the host reads off the sheet.
+type HasRequirement struct {
+	// Key is what the host hands back, among the keys it meets, to a door
+	// that weighs a line ([encounter.SpeakInput.Has]).
+	Key encounter.HasKey
+
+	// Item is the item's id, for a requirement of an item; empty for a sum.
+	Item string
+
+	// Coins is the amount as written, "5 gp", for a requirement of a sum; the
+	// host reads the unit and refuses one it does not know. Empty for an item.
+	Coins string
+}
+
+// HasRequirements is every distinct `has` requirement the site's lines ask,
+// sorted by key, once each however many lines ask it: the creatures' lines,
+// the props' and the placed props' (a `has` is a line's alone). It is what a
+// host must answer: for each, whether a member meets it, read off the sheet
+// and handed to the doors that weigh a line ([encounter.SpeakInput.Has],
+// [encounter.Encounter.OptionsForHaving]). It is read off the compiled lines
+// and is not a field, so a site that asks nothing hashes as it always did.
+func (c *Compiled) HasRequirements() []HasRequirement {
+	seen := map[encounter.HasKey]bool{}
+	var out []HasRequirement
+	var visit func(t encounter.Trigger)
+	visit = func(t encounter.Trigger) {
+		switch v := t.(type) {
+		case encounter.TriggerNot:
+			visit(v.Inner)
+		case encounter.TriggerHas:
+			if seen[v.Key] {
+				return
+			}
+			seen[v.Key] = true
+			// A sum has a space in it (`5 gp`), and an id has none: the
+			// compiler refused any other shape of either.
+			if strings.Contains(string(v.Key), " ") {
+				out = append(out, HasRequirement{Key: v.Key, Coins: string(v.Key)})
+			} else {
+				out = append(out, HasRequirement{Key: v.Key, Item: string(v.Key)})
+			}
+		}
+	}
+	lines := func(options []encounter.Option) {
+		for _, o := range options {
+			for _, r := range o.Requires {
+				visit(r)
+			}
+		}
+	}
+	for _, m := range c.Monsters {
+		lines(m.Options)
+	}
+	for _, p := range c.Field.Props {
+		lines(p.Options)
+	}
+	for _, p := range c.Field.Placed {
+		lines(p.Options)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
+
+	return out
+}

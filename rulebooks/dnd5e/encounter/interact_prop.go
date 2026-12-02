@@ -105,7 +105,7 @@ func (e *Encounter) interactWithProp(ctx context.Context, in *InteractInput) (*I
 		revision = landed.revision
 	}
 	admitted, err := e.replyDoor(verbInteract, lineReply{
-		actor: in.Actor, prop: in.Prop, optionID: in.OptionID, revision: revision, reach: in.Range, landed: landed,
+		actor: in.Actor, prop: in.Prop, optionID: in.OptionID, revision: revision, reach: in.Range, has: in.Has, landed: landed,
 	})
 	if err != nil {
 		return nil, err

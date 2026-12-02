@@ -695,6 +695,11 @@ type TriggerData struct {
 	// (rpg-project#989); written only for that kind, and only when true. A
 	// blob without it is a note about "me".
 	Anyone bool `json:"anyone,omitempty"`
+
+	// Has is a `has` trigger's key (rpg-project#1448): the item's id or the
+	// coin amount as written; written only for that kind, so a blob that
+	// requires nothing carried is byte-identical to one from before it.
+	Has HasKey `json:"has,omitempty"`
 }
 
 // triggerDataFrom renders a trigger for the blob — ONE switch for endings and
@@ -726,6 +731,8 @@ func triggerDataFrom(t Trigger) TriggerData {
 		return TriggerData{Kind: "not", Not: &inner}
 	case TriggerRecognized:
 		return TriggerData{Kind: "recognized", Topic: t.Topic, As: t.As, Anyone: t.Anyone}
+	case TriggerHas:
+		return TriggerData{Kind: "has", Has: t.Key}
 	}
 	return TriggerData{}
 }
@@ -764,6 +771,8 @@ func triggerFromData(td TriggerData) (Trigger, error) {
 		return TriggerLeft{Exit: td.Exit}, nil
 	case "recognized":
 		return TriggerRecognized{Topic: td.Topic, As: td.As, Anyone: td.Anyone}, nil
+	case "has":
+		return TriggerHas{Key: td.Has}, nil
 	case "not":
 		if td.Not == nil {
 			return nil, fmt.Errorf("not names nothing to negate: %w", ErrNoEnding)

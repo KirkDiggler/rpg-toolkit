@@ -58,8 +58,8 @@ func hasUnmet(row selection.Row) bool {
 // ([ErrNoOption] otherwise, so the door cannot confirm a gated line
 // exists); and a line said to a creature carries what that creature has
 // noted about the asker now ([ErrStaleOption]).
-func (e *Encounter) lineDoor(actor, other MemberID, options []Option, id string, revision uint64) (Option, error) {
-	evaluation, err := e.evaluateOptions(actor, other, options)
+func (e *Encounter) lineDoor(actor, other MemberID, options []Option, id string, revision uint64, has []HasKey) (Option, error) {
+	evaluation, err := e.evaluateOptionsHaving(actor, other, options, has)
 	if err != nil {
 		return Option{}, err
 	}
@@ -151,6 +151,10 @@ type lineReply struct {
 	revision uint64
 	reach    int
 
+	// has is the [TriggerHas] keys the speaker meets, told by the host for this
+	// call ([SpeakInput.Has]); a landing reads the ones told now.
+	has []HasKey
+
 	// landed is the roll window's record this reply is the verdict of
 	// (rollscene.go), nil for a reply made now. A landed reply is judged in
 	// the scene the record holds: reach and sight are not asked again, and
@@ -198,7 +202,7 @@ func (e *Encounter) replyDoor(verb string, in lineReply) (replied, error) {
 	} else if where, witnesses, err = e.audienceOf(in.actor); err != nil {
 		return replied{}, fmt.Errorf("%s: %w", verb, err)
 	}
-	option, err := e.lineDoor(in.actor, in.target, options, in.optionID, in.revision)
+	option, err := e.lineDoor(in.actor, in.target, options, in.optionID, in.revision, in.has)
 	if err != nil {
 		return replied{}, fmt.Errorf("%s: %w", verb, err)
 	}
@@ -276,6 +280,9 @@ type ChooseOptionInput struct {
 	// Range is the host's reach, exactly [SpeakInput.Range]: zero means
 	// adjacent. The door measures it as Speak does, so the two agree.
 	Range int
+
+	// Has is [SpeakInput.Has]: the keys the speaker meets, told by the host.
+	Has []HasKey
 }
 
 // ChooseOptionOutput is the line the reply chose, as offered now.
@@ -320,7 +327,7 @@ func (e *Encounter) ChooseOption(in *ChooseOptionInput) (*ChooseOptionOutput, er
 func (in *ChooseOptionInput) reply() lineReply {
 	return lineReply{
 		actor: in.Actor, target: in.Target, prop: in.Prop,
-		optionID: in.OptionID, revision: in.Revision, reach: in.Range,
+		optionID: in.OptionID, revision: in.Revision, reach: in.Range, has: in.Has,
 	}
 }
 

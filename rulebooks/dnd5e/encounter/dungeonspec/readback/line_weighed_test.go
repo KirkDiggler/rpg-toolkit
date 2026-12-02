@@ -80,3 +80,29 @@ func TestTheCastleReadBackSaysEachWaitingRuleOnce(t *testing.T) {
 	require.Equal(t, 1, doneChecks, "the altar's examine")
 	require.Positive(t, lock, "precondition: and a locked door")
 }
+
+// TestALineRequiresAThing_TheReadBackSaysEachFormInPlainWords: a line that
+// requires an item, a sum, or the lack of one says so, in doing words
+// (rpg-project#1448, #1462), over the row-gives-a-thing site rewritten.
+func TestALineRequiresAThing_TheReadBackSaysEachFormInPlainWords(t *testing.T) {
+	raw, err := os.ReadFile("../../castletest/testdata/row-gives-a-thing-site.yaml")
+	require.NoError(t, err)
+	head := "      - id: hand-key\n        say: Is there a key for the servants' door?\n"
+	source := strings.Replace(string(raw), head, head+
+		"        requires:\n          - has: { item: brass-key }\n          - has: { coins: 5 gp }\n          - not: { has: { item: brass-key } }\n          - not: { has: { coins: 5 gp } }\n", 1)
+	require.NotEqual(t, string(raw), source)
+	rb, err := readback.Of([]byte(source))
+	require.NoError(t, err)
+
+	var said []string
+	for _, st := range rb.Statements() {
+		if st.Kind == readback.KindLineRequire && strings.Contains(st.Path, "the-gifts.lines[0].requires") {
+			said = append(said, st.Sentence)
+		}
+	}
+	require.Len(t, said, 4)
+	require.Contains(t, said[0], "is offered to a speaker only while the speaker carries the item `brass-key`")
+	require.Contains(t, said[1], "is offered to a speaker only while the speaker has at least 5 gp")
+	require.Contains(t, said[2], "the speaker does NOT carry the item `brass-key`")
+	require.Contains(t, said[3], "the speaker does NOT have 5 gp")
+}

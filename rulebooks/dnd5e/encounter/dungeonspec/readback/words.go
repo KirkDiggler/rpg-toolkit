@@ -142,6 +142,12 @@ func (b *builder) triggerWords(t encounter.Trigger, ctx lineContext) (string, []
 		}
 		return fmt.Sprintf("%s carries the prop %s", me, quote(b.unqualify(string(v.Prop)))),
 			[]Connection{{Kind: "prop", ID: b.unqualify(string(v.Prop)), Role: "asks"}}
+	case encounter.TriggerHas:
+		me := ctx.me
+		if me == "" {
+			me = "someone"
+		}
+		return hasWords(me, v.Key, false), nil
 	case encounter.TriggerRecognized:
 		about, aboutWho := ctx.me, ctx.about
 		if v.Anyone {
@@ -172,6 +178,8 @@ func (b *builder) triggerWords(t encounter.Trigger, ctx lineContext) (string, []
 		case encounter.TriggerHolds:
 			return fmt.Sprintf("%s does NOT carry the prop %s", me, quote(b.unqualify(string(in.Prop)))),
 				[]Connection{{Kind: "prop", ID: b.unqualify(string(in.Prop)), Role: "asks"}}
+		case encounter.TriggerHas:
+			return hasWords(me, in.Key, true), nil
 		}
 		inner, conns := b.triggerWords(v.Inner, ctx)
 		return "NOT (" + inner + ")", conns
@@ -226,4 +234,22 @@ func count(n int, one, many string) string {
 		return "1 " + one
 	}
 	return fmt.Sprintf("%d %s", n, many)
+}
+
+// hasWords says a `has` requirement as a clause about who carries or has what:
+// an item is carried, a sum is had at least (rpg-project#1448). A sum has a
+// space in its key (`5 gp`) and an item's id has none, as the compiler held
+// both to. Negated, it says what the speaker must NOT have: any sum is a
+// sum the speaker does not have, as `not` reads it.
+func hasWords(who string, key encounter.HasKey, negated bool) string {
+	if strings.Contains(string(key), " ") {
+		if negated {
+			return fmt.Sprintf("%s does NOT have %s", who, key)
+		}
+		return fmt.Sprintf("%s has at least %s", who, key)
+	}
+	if negated {
+		return fmt.Sprintf("%s does NOT carry the item %s", who, quote(string(key)))
+	}
+	return fmt.Sprintf("%s carries the item %s", who, quote(string(key)))
 }

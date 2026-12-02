@@ -504,6 +504,10 @@ func (e *Encounter) validatePass(pass []Trigger) error {
 			return err
 		}
 		switch inner, _ := unwrapNot(t); r := inner.(type) {
+		case TriggerHas:
+			// A POST'S VERDICT IS CACHED and judges the walker with no host
+			// to say what they carry: having a thing is a line's, for now.
+			return fmt.Errorf("%s requires having %q, and a post's pass cannot ask what a walker has, only a line can", what, r.Key)
 		case TriggerHolds:
 			if !e.field.holdable[r.Prop] {
 				return fmt.Errorf("%s requires holding %q, which nobody can pick up", what, r.Prop)
