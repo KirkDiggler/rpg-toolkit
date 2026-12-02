@@ -23,6 +23,27 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
 
+// clericHallScene is the speak hall with alice and the cleric seated and a
+// neutral goblin who offers the appeal line.
+func clericHallScene() scene {
+	goblin := monsterAt("goblin", refs.Monsters.Goblin().String(), 5, 1)
+	goblin.Faction = "goblins"
+	goblin.Options = []encounter.Option{appealLine()}
+	return scene{
+		Field: encounter.FieldInput{
+			Canvas:   pointyCanvas(),
+			Regions:  []encounter.RegionInput{rectRegion("hall", 0, 0, 8, 8)},
+			Factions: []encounter.FactionInput{{ID: "goblins"}},
+			Dispositions: []encounter.DispositionInput{{
+				Between: [2]encounter.FactionID{"goblins", encounter.FactionParty},
+				Stance:  encounter.StanceNeutral,
+			}},
+		},
+		Party:    []sceneSeat{seatAt("alice", 2, 1), seatAt("cleric", 2, 2)},
+		Monsters: []dungeonspec.MonsterPlacement{goblin},
+	}
+}
+
 // clericHall opens the speak hall with alice (a fighter who can speak) and a
 // cleric who knows Guidance, a neutral goblin, free roam, over the given
 // dice, and has the cleric cast Guidance on alice through the Cast door.
@@ -36,22 +57,7 @@ func (s *WaitingCheckSuite) clericHall(rolls []int) {
 	s.Require().NoError(err)
 	s.mgr = mgr
 
-	goblin := monsterAt("goblin", refs.Monsters.Goblin().String(), 5, 1)
-	goblin.Faction = "goblins"
-	goblin.Options = []encounter.Option{appealLine()}
-	launchScene(s.T(), mgr, scene{
-		Field: encounter.FieldInput{
-			Canvas:   pointyCanvas(),
-			Regions:  []encounter.RegionInput{rectRegion("hall", 0, 0, 8, 8)},
-			Factions: []encounter.FactionInput{{ID: "goblins"}},
-			Dispositions: []encounter.DispositionInput{{
-				Between: [2]encounter.FactionID{"goblins", encounter.FactionParty},
-				Stance:  encounter.StanceNeutral,
-			}},
-		},
-		Party:    []sceneSeat{seatAt("alice", 2, 1), seatAt("cleric", 2, 2)},
-		Monsters: []dungeonspec.MonsterPlacement{goblin},
-	})
+	launchScene(s.T(), mgr, clericHallScene())
 
 	s.clericCastsGuidanceOn("alice")
 }

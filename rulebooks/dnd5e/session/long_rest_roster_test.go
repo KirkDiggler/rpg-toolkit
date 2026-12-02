@@ -1,0 +1,67 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package session_test
+
+// long_rest_roster_test.go is rpg-project#989's rule for the entries beside a
+// check: a resolution loads everyone its outcome can touch and saves every
+// sheet it changes. The cast in every test is a REAL Guidance cast through the
+// Cast door (check_roster_test.go's hall), never a condition written onto a
+// stored sheet.
+
+import (
+	"context"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
+)
+
+// relaunch is a second run over the same stored sheets, as when the first run
+// closed on its own: a run that closes that way clears its seats and departs
+// nobody, so the cast stays on the sheets.
+func (s *WaitingCheckSuite) relaunch() {
+	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{},
+		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		Dice: &sequenceDice{rolls: []int{6, 1}}, TurnDriver: session.Pass{},
+		Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: s.characters,
+	})
+	s.Require().NoError(err)
+	s.mgr = mgr
+	two := clericHallScene()
+	two.Session = "two"
+	_, err = mgr.Launch(context.Background(), sceneInput(two))
+	s.Require().NoError(err, "the party is launched again over the cast the first run left")
+}
+
+// 1. A long rest at first admission over another member's cast.
+func (s *WaitingCheckSuite) TestAFirstAdmissionRestOverAnotherMembersCastLeavesTheRunSound() {
+	s.clericHall([]int{6, 1})
+
+	s.relaunch()
+
+	s.False(s.holds("alice", refs.Conditions.Guided()), "the rest ended the die")
+	s.False(s.keepsTheCast(), "and the cast that kept it up")
+	_, err := s.mgr.Move(context.Background(), &session.MoveInput{
+		Session: "two", Member: "cleric", Path: []spatial.Position{hexCell(3, 2)},
+	})
+	s.Require().NoError(err, "the cleric acts")
+	for _, who := range []string{"alice", "cleric"} {
+		_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "two", Member: who})
+		s.Require().NoError(err, "%s leaves", who)
+	}
+}
+
+// 2. Equip by the member the cast is on.
+func (s *WaitingCheckSuite) TestEquippingUnderAnotherMembersCastLeavesBothSheetsBindable() {
+	s.clericHall([]int{6, 1})
+
+	_, err := s.mgr.Unequip(context.Background(), &session.UnequipInput{Character: "alice", Slot: string(character.SlotMainHand)})
+	s.Require().NoError(err, "alice puts her weapon away under the cleric's cast")
+
+	s.True(s.holds("alice", refs.Conditions.Guided()), "equipping ends only what equipment granted")
+	s.True(s.keepsTheCast())
+	s.theClericActs()
+	s.bothLeave()
+}

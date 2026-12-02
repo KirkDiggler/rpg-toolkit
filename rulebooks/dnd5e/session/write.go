@@ -337,22 +337,38 @@ func (m *Manager) Join(ctx context.Context, in *JoinInput) (*JoinOutput, error) 
 func (m *Manager) restOnFirstAdmission(
 	ctx context.Context, scope *writeScope, record *character.Data,
 ) (*character.Data, error) {
-	rested, err := firstAdmissionRest(ctx, record)
+	// EVERYONE THE REST CAN TOUCH IS HANDED IN (rpg-project#989): a rest ends
+	// what another member's cast keeps up on the rester and breaks the
+	// rester's own concentration, so the run's other members go down beside
+	// them and every sheet the rest changed is saved.
+	others, err := m.othersOf(ctx, scope, m.sheetsFor(scope), &pendingSheets{}, record.ID, true)
 	if err != nil {
 		return nil, err
 	}
-	if err := m.sheetsFor(scope).save(ctx, rested); err != nil {
+	resolved, err := firstAdmissionRest(ctx, record, others)
+	if err != nil {
 		return nil, err
 	}
-	return rested, nil
+	if err := m.sheetsFor(scope).save(ctx, resolved.Character); err != nil {
+		return nil, err
+	}
+	for _, peer := range resolved.DirtyCharacters {
+		if err := m.sheetsFor(scope).save(ctx, peer); err != nil {
+			return nil, err
+		}
+	}
+	return resolved.Character, nil
 }
 
 // firstAdmissionRest resolves the first-admission long rest without saving
 // it: Join saves at once ([Manager.restOnFirstAdmission]); Launch, which must
 // refuse a whole board before it writes anything, saves every party member's
-// later, still before the party is placed.
-func firstAdmissionRest(ctx context.Context, record *character.Data) (*character.Data, error) {
-	resolved, err := resolution.LongRest(ctx, &resolution.LongRestInput{Character: record})
+// later, still before the party is placed. others are every other holder the
+// rest can touch; the output's DirtyCharacters are the peers it changed.
+func firstAdmissionRest(
+	ctx context.Context, record *character.Data, others []resolution.Participant,
+) (*resolution.LongRestOutput, error) {
+	resolved, err := resolution.LongRest(ctx, &resolution.LongRestInput{Character: record, Others: others})
 	if err != nil {
 		return nil, fmt.Errorf("character %q: %w: long rest: %v", record.ID, ErrBadCharacter, err)
 	}
@@ -360,7 +376,7 @@ func firstAdmissionRest(ctx context.Context, record *character.Data) (*character
 		return nil, fmt.Errorf("character %q: %w: long rest returned no character data",
 			record.ID, ErrBadCharacter)
 	}
-	return resolved.Character, nil
+	return resolved, nil
 }
 
 // discoveryStanding batches a down-check over the WHOLE roster this scope's
