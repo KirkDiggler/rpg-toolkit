@@ -59,10 +59,12 @@ type InspiredConditionData struct {
 //
 // # Three subscriptions, and the ones that are absent are the design
 //
-// The offer chain, the taken topic, and the two ends (combat end and rest).
-// It never subscribes to AttackChain — see above — and it does not yet fold on
-// saving throws or ability checks, which is the rest of Bardic Inspiration as
-// written and the same offer on two more chains rather than a second mechanism.
+// The offer chains, the taken topic, and the two ends (combat end and rest).
+// It never subscribes to AttackChain — see above. It folds on the holder's own
+// attack roll ([dnd5eEvents.PostRollOfferChain]) and on the holder's own
+// ability check ([dnd5eEvents.PostCheckRollOfferChain]), the same offer on two
+// chains rather than a second mechanism. It does not yet fold on saving
+// throws, which is the rest of Bardic Inspiration as written.
 //
 // # It ends with the fight, not with a clock
 //
@@ -138,6 +140,14 @@ func (i *InspiredCondition) Apply(ctx context.Context, bus events.EventBus) erro
 		return rpgerr.Wrap(err, "failed to subscribe to post-roll offer chain")
 	}
 	i.subscriptionIDs = append(i.subscriptionIDs, offerSub)
+
+	checkOffers := dnd5eEvents.PostCheckRollOfferChain.On(bus)
+	checkOfferSub, err := checkOffers.SubscribeWithChain(ctx, i.onPostCheckRollOffer)
+	if err != nil {
+		_ = i.Remove(ctx, bus)
+		return rpgerr.Wrap(err, "failed to subscribe to post-check-roll offer chain")
+	}
+	i.subscriptionIDs = append(i.subscriptionIDs, checkOfferSub)
 
 	taken := dnd5eEvents.OfferTakenTopic.On(bus)
 	takenSub, err := taken.Subscribe(ctx, i.onOfferTaken)
@@ -217,7 +227,8 @@ func (i *InspiredCondition) loadJSON(data json.RawMessage) error {
 }
 
 // onPostRollOffer puts the die on the table when the rule applies to the
-// event's frame — the holder's own attack roll. It appends an offer and
+// event's frame — the holder's own attack roll. The holder's ability check is
+// [InspiredCondition.onPostCheckRollOffer], on its own chain. It appends an offer and
 // changes no number: nothing is spent here, and a roll nobody answers leaves
 // the die in hand. An invalid frame or a Depends answer fails the fold.
 func (i *InspiredCondition) onPostRollOffer(
@@ -239,6 +250,38 @@ func (i *InspiredCondition) onPostRollOffer(
 	offer := func(
 		_ context.Context, e *dnd5eEvents.PostRollOfferEvent,
 	) (*dnd5eEvents.PostRollOfferEvent, error) {
+		e.Offers = append(e.Offers, dnd5eEvents.Offer{
+			Ref:         refs.Conditions.Inspired(),
+			Name:        InspiredName,
+			Description: InspiredOfferDescription,
+			Audience:    i.MemberID,
+			Die:         i.Die,
+			SourceID:    i.SourceID,
+		})
+		return e, nil
+	}
+	if err := c.Add(combat.StageConditions, "inspired_offer", offer); err != nil {
+		return c, rpgerr.Wrapf(err, "failed to offer inspiration die for member %s", i.MemberID)
+	}
+	return c, nil
+}
+
+// onPostCheckRollOffer puts the die on the table when the holder's own
+// ability-check d20 has been rolled, exactly as Guidance does. A check event
+// carries no frame, so there is no rule to ask: the holder's id is the whole
+// condition. Nothing is spent here.
+func (i *InspiredCondition) onPostCheckRollOffer(
+	_ context.Context,
+	event *dnd5eEvents.PostCheckRollOfferEvent,
+	c chain.Chain[*dnd5eEvents.PostCheckRollOfferEvent],
+) (chain.Chain[*dnd5eEvents.PostCheckRollOfferEvent], error) {
+	if event == nil || event.CheckerID != i.MemberID {
+		return c, nil
+	}
+
+	offer := func(
+		_ context.Context, e *dnd5eEvents.PostCheckRollOfferEvent,
+	) (*dnd5eEvents.PostCheckRollOfferEvent, error) {
 		e.Offers = append(e.Offers, dnd5eEvents.Offer{
 			Ref:         refs.Conditions.Inspired(),
 			Name:        InspiredName,
