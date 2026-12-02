@@ -592,6 +592,9 @@ type CheckContentOutput struct {
 	// Items is every custom item the rules refuse, in item id order.
 	Items []ItemRefusal
 
+	// Coins is every sum a row gives whose unit is no coin the rules know.
+	Coins []CoinsRefusal
+
 	// Templates is every stat block whose `lets` the rules refuse, in template
 	// id order. A stat block that writes no `lets` is not asked about.
 	Templates []TemplateRefusal
@@ -634,6 +637,16 @@ type ItemRefusal struct {
 	// Path is where the item is set in the site file: `customItems.<id>`.
 	Path string
 	// Message is the rules' refusal, which names the item and the word.
+	Message string
+}
+
+// CoinsRefusal is one sum of coins a row gives that the rules cannot read.
+type CoinsRefusal struct {
+	// OptionID is the line or thing the row belongs to.
+	OptionID string
+	// Amount is the sum as the author wrote it.
+	Amount string
+	// Message is the refusal, naming the line and the amount.
 	Message string
 }
 
@@ -683,6 +696,7 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 			}
 		}
 	}
+	out.Coins = siteCoinRefusals(in.Dungeon)
 	items := siteItemGrants(in.Dungeon)
 	ids := make([]string, 0, len(items))
 	for id := range items {
@@ -740,6 +754,10 @@ func refuseLaunchContent(dungeon *dungeonspec.Compiled) error {
 		r := checked.Items[0]
 		return fmt.Errorf("%w: item %q at %s: %s", ErrUnknownContent, r.ItemID, r.Path, r.Message)
 	}
+	if len(checked.Coins) > 0 {
+		r := checked.Coins[0]
+		return fmt.Errorf("%w: coins %q at line %q: %s", ErrUnknownContent, r.Amount, r.OptionID, r.Message)
+	}
 	if len(checked.Activations) > 0 {
 		r := checked.Activations[0]
 		return fmt.Errorf("%w: %s", ErrUnknownContent, r.Message)
@@ -795,6 +813,12 @@ func siteItemGrants(dungeon *dungeonspec.Compiled) map[string]encounter.ItemGran
 // walkCompiled calls found for every value of type grantType in the compiled
 // site, without descending into it.
 func walkCompiled(dungeon *dungeonspec.Compiled, grantType reflect.Type, found func(reflect.Value)) {
+	walkValue(reflect.ValueOf(dungeon), grantType, found)
+}
+
+// walkValue is [walkCompiled] from any value: found is called for every value
+// of type grantType inside root, without descending into it.
+func walkValue(root reflect.Value, grantType reflect.Type, found func(reflect.Value)) {
 	seen := map[uintptr]bool{}
 	var walk func(v reflect.Value)
 	walk = func(v reflect.Value) {
@@ -830,7 +854,7 @@ func walkCompiled(dungeon *dungeonspec.Compiled, grantType reflect.Type, found f
 			}
 		}
 	}
-	walk(reflect.ValueOf(dungeon))
+	walk(root)
 }
 
 func sortedGrantIDs(grants map[string]encounter.StatusGrant) []string {
