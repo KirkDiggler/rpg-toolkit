@@ -42,7 +42,7 @@ func surgeRing(t *testing.T, id string) magicitems.Data {
 		Grants: map[string]magicitems.Grant{
 			"action-surge": {Ability: *refs.Features.ActionSurge(), Pool: "charges", Uses: 1},
 		},
-	})
+	}, magicitems.Stamp{Site: "site", Item: "cloak-of-surge", Version: "v1"})
 	require.NoError(t, err)
 	return item
 }
@@ -128,8 +128,8 @@ func TestASpentRingsRageOffATurnStillSaysOnlyInAFight(t *testing.T) {
 	alice := wear(t, armedFighter("alice"), map[character.InventorySlot]magicitems.Data{
 		character.SlotCloak: rageCloak(t, "cloak-1"),
 	})
-	for i := range alice.Items {
-		alice.Items[i].Left["charges"] = 0
+	for _, item := range heldAuthored(alice) {
+		item.Left["charges"] = 0
 	}
 	s := newSurgeScene(t, alice, false)
 	require.Zero(t, itemLeft(s.stored(), "cloak-1"), "precondition: the charge is spent")

@@ -57,7 +57,7 @@ type failingSaves struct {
 }
 
 func (f *failingSaves) SaveCharacter(ctx context.Context, data *character.Data) error {
-	if f.fail && len(data.Items) > 0 {
+	if f.fail && len(heldAuthored(data)) > 0 {
 		return os.ErrInvalid
 	}
 	return f.fakeCharacters.SaveCharacter(ctx, data)
@@ -110,7 +110,7 @@ func newCloakSceneOn(t *testing.T, siteText, sessionID string, chars *fakeCharac
 	})
 	require.NoError(t, err)
 	compiled := compileCloakSite(t, siteText)
-	_, err = s.mgr.Launch(ctx, &session.LaunchInput{Session: sessionID, Dungeon: &compiled, Party: party})
+	_, err = s.mgr.Launch(ctx, &session.LaunchInput{Session: sessionID, DungeonKey: "cloak-site", Dungeon: &compiled, Party: party})
 	require.NoError(t, err)
 	turn, err := s.mgr.Turn(ctx, &session.TurnInput{Session: sessionID, Member: "alice"})
 	require.NoError(t, err)
@@ -179,7 +179,7 @@ func names(rows []session.Declaration) []string {
 // ownedCloaks is the sheet's items whose rules name is the cloak.
 func ownedCloaks(data *character.Data) []string {
 	var out []string
-	for _, item := range data.Items {
+	for _, item := range heldAuthored(data) {
 		if item.Description.Name == cloakName {
 			out = append(out, item.ID)
 		}
@@ -193,15 +193,15 @@ func TestTheLieutenantsCloakIsLootedWornAndUsed(t *testing.T) {
 	s := newCloakScene(t, cloakSite(t), "alice")
 
 	before := s.stored("alice")
-	require.Empty(t, before.Items, "nothing owned before the loot")
+	require.Empty(t, heldAuthored(before), "nothing owned before the loot")
 	require.Equal(t, []string{"Second Wind"}, names(s.secondWindRows("alice")))
 
 	_, err := s.loot("alice")
 	require.NoError(t, err)
 
 	saved := s.stored("alice")
-	require.Len(t, saved.Items, 1, "the cloak is on the saved sheet")
-	item := saved.Items[0]
+	require.Len(t, heldAuthored(saved), 1, "the cloak is on the saved sheet")
+	item := heldAuthored(saved)[0]
 	wantDescription := wornDescription("lieutenants-cloak", cloakName, "cloak")
 	wantDescription.Unique = true // the site's cloak says `unique: true` (rpg-project#1182)
 	require.Equal(t, wantDescription, item.Description,
@@ -232,11 +232,11 @@ func TestLootingTheSameBodyTwiceAddsNothing(t *testing.T) {
 	_, err := s.loot("alice")
 	require.NoError(t, err)
 	first := s.stored("alice")
-	require.Len(t, first.Items, 1)
+	require.Len(t, heldAuthored(first), 1)
 
 	_, err = s.loot("alice")
 	require.NoError(t, err)
-	require.Equal(t, first.Items, s.stored("alice").Items, "the second loot found nothing to take")
+	require.Equal(t, heldAuthored(first), heldAuthored(s.stored("alice")), "the second loot found nothing to take")
 }
 
 // Tests 4 and 8. A second player who was standing there is told nothing of
@@ -246,7 +246,7 @@ func TestWhatTheLooterTookIsTheLootersAlone(t *testing.T) {
 	_, err := s.loot("alice")
 	require.NoError(t, err)
 
-	require.Empty(t, s.stored("bob").Items, "bob owns nothing from the body")
+	require.Empty(t, heldAuthored(s.stored("bob")), "bob owns nothing from the body")
 	require.Empty(t, ownedCloaks(s.stored("bob")))
 
 	bobs := storyBeats(t, s.mgr, "sess", "bob")
@@ -276,8 +276,8 @@ func TestLootAnswersTheSameWhateverTheBodyCarried(t *testing.T) {
 	gotWithout, err := without.loot("alice")
 	require.NoError(t, err)
 
-	require.Len(t, with.stored("alice").Items, 1)
-	require.Empty(t, without.stored("alice").Items)
+	require.Len(t, heldAuthored(with.stored("alice")), 1)
+	require.Empty(t, heldAuthored(without.stored("alice")))
 	// Both sessions are "sess" and the body is "guard" in both, so nothing
 	// in the answers names a body of its own: the two are compared whole.
 	require.Equal(t, gotWithout, gotWith, "the whole LootOutput, Saved and Delivery, is equal")
@@ -293,12 +293,12 @@ func TestADeliveryThatFailsRefusesTheLootAndTheBodyKeepsItsCloak(t *testing.T) {
 	out, err := s.loot("alice")
 	require.Error(t, err)
 	require.Nil(t, out)
-	require.Empty(t, s.stored("alice").Items, "nothing was saved")
+	require.Empty(t, heldAuthored(s.stored("alice")), "nothing was saved")
 
 	s.repo.fail = false
 	_, err = s.loot("alice")
 	require.NoError(t, err)
-	require.Len(t, s.stored("alice").Items, 1, "the body still wore the cloak, so the loot finds it")
+	require.Len(t, heldAuthored(s.stored("alice")), 1, "the body still wore the cloak, so the loot finds it")
 }
 
 // Test 7. Every custom item is judged when a run starts.
@@ -348,7 +348,7 @@ func TestCheckContentJudgesEveryCustomItem(t *testing.T) {
 		TurnDriver: session.Driver(), Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
 		Characters: newFakeCharacters(secondWindFighter(t, "alice", 10, 40))})
 	require.NoError(t, err)
-	_, err = mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = mgr.Launch(context.Background(), &session.LaunchInput{Session: "sess", DungeonKey: "cloak-site", Dungeon: &compiled, Party: []string{"alice"}})
 	require.ErrorIs(t, err, session.ErrUnknownContent)
 	require.Contains(t, err.Error(), "lieutenants-cloak")
 	require.Contains(t, err.Error(), "customItems.lieutenants-cloak")
@@ -364,7 +364,7 @@ func TestALaunchedCreatureCarriesItsEquipment(t *testing.T) {
 		TurnDriver: session.Driver(), Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
 		Characters: newFakeCharacters(secondWindFighter(t, "alice", 10, 40))})
 	require.NoError(t, err)
-	_, err = mgr.Launch(ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = mgr.Launch(ctx, &session.LaunchInput{Session: "sess", DungeonKey: "cloak-site", Dungeon: &compiled, Party: []string{"alice"}})
 	require.NoError(t, err)
 
 	enc, err := mgr.LoadWorldForTest(ctx, "sess")

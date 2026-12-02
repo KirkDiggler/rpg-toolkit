@@ -65,8 +65,8 @@ func newSurgeFight(t *testing.T) *surgeFight {
 	first := newCloakSceneOn(t, site, "sess-1", nil, "alice")
 	_, err := first.loot("alice")
 	require.NoError(t, err)
-	require.Len(t, first.stored("alice").Items, 1)
-	cloak := first.stored("alice").Items[0].ID
+	require.Len(t, heldAuthored(first.stored("alice")), 1)
+	cloak := heldAuthored(first.stored("alice"))[0].ID
 	_, err = first.mgr.Equip(ctx, &session.EquipInput{Character: "alice", Slot: string(character.SlotCloak), Item: cloak})
 	require.NoError(t, err)
 
@@ -81,7 +81,7 @@ func newSurgeFight(t *testing.T) *surgeFight {
 	})
 	require.NoError(t, err)
 	compiled := compileCloakSite(t, site)
-	_, err = s.mgr.Launch(ctx, &session.LaunchInput{Session: "sess", Dungeon: &compiled, Party: []string{"alice"}})
+	_, err = s.mgr.Launch(ctx, &session.LaunchInput{Session: "sess", DungeonKey: "cloak-site", Dungeon: &compiled, Party: []string{"alice"}})
 	require.NoError(t, err)
 	turn, err := s.mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
@@ -147,8 +147,8 @@ func TestTheWearersActionSurgeIsOfferedAsAFreeActionInAFight(t *testing.T) {
 	// Its count, 1 of 1, is on her saved sheet.
 	sheet := f.stored("alice")
 	require.Equal(t, 1, itemLeft(sheet, f.cloak), "at 1 of 1")
-	require.Equal(t, 1, sheet.Items[0].Description.Pools["charges"].Maximum)
-	require.Equal(t, 1, sheet.Items[0].Description.Grants["action-surge"].Uses)
+	require.Equal(t, 1, heldAuthored(sheet)[0].Description.Pools["charges"].Maximum)
+	require.Equal(t, 1, heldAuthored(sheet)[0].Description.Grants["action-surge"].Uses)
 
 	// Her own Second Wind row is untouched and is a bonus action: the surge is
 	// the only free one.
