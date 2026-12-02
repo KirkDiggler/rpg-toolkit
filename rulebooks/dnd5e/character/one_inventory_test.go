@@ -84,8 +84,8 @@ func TestARowThatIsNeitherShapeOrBothIsRefusedAtLoadAndAtAdd(t *testing.T) {
 	for name, tc := range map[string]struct {
 		row  InventoryItemData
 		says string
-		// ownsNothing: the lenient load drops a row that owns nothing; a row
-		// that owns something is refused, never dropped.
+		// ownsNothing: a row that owns nothing is dropped; one that owns something
+		// is passed over and makes the character unsaveable.
 		ownsNothing bool
 	}{"neither": {neither, "neither", true}, "both": {both, "both", false}} {
 		t.Run(name+" at load", func(t *testing.T) {
@@ -97,15 +97,15 @@ func TestARowThatIsNeitherShapeOrBothIsRefusedAtLoadAndAtAdd(t *testing.T) {
 			assert.Contains(t, err.Error(), tc.says)
 
 			c, err := LoadFromData(context.Background(), d, events.NewEventBus())
-			if !tc.ownsNothing {
-				require.Error(t, err, "a row that owns something is refused, never dropped")
-				assert.Len(t, d.Inventory, 2, "the data handed in still holds it")
+			require.NoError(t, err, "the lenient load passes the row over and keeps the rest")
+			saved, err := c.ToData()
+			if tc.ownsNothing {
+				require.NoError(t, err, "a row that owns nothing is dropped, and the sheet stays savable")
+				assert.Len(t, saved.Inventory, 1)
 				return
 			}
-			require.NoError(t, err, "the lenient load drops a row that owns nothing and keeps the rest")
-			saved, err := c.ToData()
-			require.NoError(t, err)
-			assert.Len(t, saved.Inventory, 1)
+			require.Error(t, err, "a row that owns something was passed over: the sheet can never be saved")
+			assert.Contains(t, err.Error(), "passed over")
 		})
 	}
 

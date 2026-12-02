@@ -15,24 +15,22 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
 
-// unreadableRows are rows of a sheet that own something this build cannot
-// read. Each is built fresh so a test may keep it.
-func unreadableRows(t *testing.T) map[string]struct {
+type unreadableRow struct {
 	row  InventoryItemData
 	says string
-} {
-	t.Helper()
-	unknownFormat := copyOf(t, "taken-1", "the-mad-king", keyDescription())
-	unknownFormat.Format = 2
-	noStamp := copyOf(t, "taken-1", "the-mad-king", keyDescription())
-	noStamp.From = magicitems.Stamp{}
-	bothAuthored := copyOf(t, "taken-1", "the-mad-king", keyDescription())
+}
 
-	type unreadable = struct {
-		row  InventoryItemData
-		says string
-	}
-	return map[string]unreadable{
+// unreadableRows are rows of a sheet that own something this build cannot read.
+// Each is built fresh so a test may keep it.
+func unreadableRows(t *testing.T) map[string]unreadableRow {
+	t.Helper()
+	unknownFormat := copyOf(t, "taken-9", "the-mad-king", keyDescription())
+	unknownFormat.Format = 2
+	noStamp := copyOf(t, "taken-9", "the-mad-king", keyDescription())
+	noStamp.From = magicitems.Stamp{}
+	bothAuthored := copyOf(t, "taken-9", "the-mad-king", keyDescription())
+
+	return map[string]unreadableRow{
 		"an authored copy in a format this build does not know": {InventoryItemData{Authored: &unknownFormat}, "format 2"},
 		"an authored copy with no stamp":                        {InventoryItemData{Authored: &noStamp}, "copied from"},
 		"a row that is both shapes": {InventoryItemData{
@@ -43,30 +41,52 @@ func unreadableRows(t *testing.T) map[string]struct {
 	}
 }
 
-// A lenient load never throws away a thing a character owns: it refuses the
-// sheet, naming the row, as the strict load does. The caller's data still holds
-// the row, and no sheet comes back for a save to write without it.
-func TestALenientLoadRefusesASheetWhoseInventoryHoldsARowItCannotRead(t *testing.T) {
+// sheetWithReadableAndOne is a sheet holding one readable authored row (the
+// key) and then the unreadable row, at inventory row 2.
+func sheetWithReadableAndOne(t *testing.T, bad InventoryItemData) *Data {
+	t.Helper()
+	d := fighterData()
+	require.NoError(t, AddItem(d, copyOf(t, "taken-1", "the-mad-king", keyDescription())))
+	d.Inventory = append(d.Inventory, bad)
+	return d
+}
+
+// Test 1 and 2: a load made for reading passes over what it cannot read, names
+// it in a warning, keeps reading the rest, and the character that did so can
+// never be written back.
+func TestALenientLoadPassesOverAnUnreadableRowButTheCharacterCanNeverBeSaved(t *testing.T) {
 	for name, tc := range unreadableRows(t) {
 		t.Run(name, func(t *testing.T) {
-			d := fighterData()
-			d.Inventory = append(d.Inventory, tc.row)
+			logs := captureWarnings(t)
+			d := sheetWithReadableAndOne(t, tc.row)
 			before := len(d.Inventory)
 
-			lenient, err := LoadFromData(context.Background(), d, events.NewEventBus())
-			require.Error(t, err)
-			assert.Nil(t, lenient)
-			assert.Contains(t, err.Error(), tc.says)
-			assert.Contains(t, err.Error(), "inventory row 1", "the refusal names the row")
+			c, err := LoadFromData(context.Background(), d, events.NewEventBus())
+			require.NoError(t, err, "a load made for reading still reads the rest")
+			assert.True(t, holdsAuthored(t, c, "the-mad-king", "brass-key"), "the readable row is usable")
+			assert.True(t, hasRulebook(t, c, shared.EquipmentTypeWeapon, "longsword", 1))
 			assert.Len(t, d.Inventory, before, "the data handed in still holds the row")
 
-			_, strictErr := Load(context.Background(), d)
-			require.Error(t, strictErr, "the strict load still refuses")
+			var named bool
+			for _, record := range logs.records {
+				if a := attrs(record); a["index"] == "2" {
+					named = true
+					assert.Contains(t, a["reason"], tc.says)
+				}
+			}
+			assert.True(t, named, "a warning names row 2")
+
+			saved, err := c.ToData()
+			require.Error(t, err, "what was passed over can never be saved")
+			assert.Nil(t, saved)
+			assert.Contains(t, err.Error(), "passed over")
+			assert.Contains(t, err.Error(), "inventory row 2")
+			assert.Contains(t, err.Error(), tc.says)
 		})
 	}
 }
 
-func TestALenientLoadRefusesASecondCopyOfOneAuthoredId(t *testing.T) {
+func TestALenientLoadPassesOverASecondCopyOfOneAuthoredIdAndCannotSaveIt(t *testing.T) {
 	d := fighterData()
 	d.Inventory = append(d.Inventory, authoredRows(
 		copyOf(t, "taken-1", "the-mad-king", keyDescription()),
@@ -74,36 +94,20 @@ func TestALenientLoadRefusesASecondCopyOfOneAuthoredId(t *testing.T) {
 	)...)
 
 	c, err := LoadFromData(context.Background(), d, events.NewEventBus())
-	require.Error(t, err)
-	assert.Nil(t, c)
-	assert.Contains(t, err.Error(), `"taken-1"`)
-	assert.Len(t, d.Inventory, 3)
-}
-
-// A readable row beside the unreadable one is unaffected: take the unreadable
-// row out and the same sheet loads, is usable, and saves what it holds.
-func TestAReadableRowBesideAnUnreadableOneLoadsOnceTheOtherIsGone(t *testing.T) {
-	d := fighterData()
-	require.NoError(t, AddItem(d, copyOf(t, "taken-1", "the-mad-king", keyDescription())))
-	bad := copyOf(t, "taken-2", "the-mad-king", keyDescription())
-	bad.Format = 2
-	d.Inventory = append(d.Inventory, InventoryItemData{Authored: &bad})
-
-	_, err := LoadFromData(context.Background(), d, events.NewEventBus())
-	require.Error(t, err)
-
-	d.Inventory = d.Inventory[:2]
-	c, err := LoadFromData(context.Background(), d, events.NewEventBus())
 	require.NoError(t, err)
+	assert.Len(t, c.Items(), 1, "the first copy is the one read")
 	assert.True(t, holdsAuthored(t, c, "the-mad-king", "brass-key"))
-	assert.True(t, hasRulebook(t, c, shared.EquipmentTypeWeapon, "longsword", 1))
-	saved, err := c.ToData()
-	require.NoError(t, err)
-	assert.Len(t, saved.Inventory, 2)
+	assert.False(t, holdsAuthored(t, c, "the-hollow", "brass-key"))
+
+	_, err = c.ToData()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "inventory row 2")
+	assert.Contains(t, err.Error(), `"taken-1"`)
 }
 
-// A row that owns nothing is still dropped, with a warning that names it.
-func TestALenientLoadStillDropsARowThatOwnsNothing(t *testing.T) {
+// Test 3: a row that owns nothing is dropped and does not make the character
+// unsaveable.
+func TestALenientLoadDropsARowThatOwnsNothingAndTheCharacterCanStillBeSaved(t *testing.T) {
 	for name, row := range map[string]InventoryItemData{
 		"a nonpositive count": {Type: shared.EquipmentTypeWeapon, ID: "handaxe", Quantity: 0},
 		"neither shape":       {},
@@ -119,4 +123,58 @@ func TestALenientLoadStillDropsARowThatOwnsNothing(t *testing.T) {
 			assert.Equal(t, fighterData().Inventory, saved.Inventory)
 		})
 	}
+}
+
+// Test 4: a clean sheet loaded leniently saves the same data back.
+func TestACleanSheetLoadedLenientlySavesTheSameInventoryBack(t *testing.T) {
+	d := fighterData()
+	require.NoError(t, AddItem(d, copyOf(t, "taken-1", "the-mad-king", keyDescription())))
+
+	c, err := LoadFromData(context.Background(), d, events.NewEventBus())
+	require.NoError(t, err)
+	saved, err := c.ToData()
+	require.NoError(t, err)
+	assert.Equal(t, d.Inventory, saved.Inventory)
+}
+
+// Test 5: the strict load still refuses each of them.
+func TestTheStrictLoadStillRefusesEachUnreadableRow(t *testing.T) {
+	for name, tc := range unreadableRows(t) {
+		t.Run(name, func(t *testing.T) {
+			_, err := Load(context.Background(), sheetWithReadableAndOne(t, tc.row))
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.says)
+		})
+	}
+}
+
+// Test 6: a passed-over row is never offered, worn, counted, or touched by a
+// rest: for the sheet it is not there.
+func TestAPassedOverRowIsNeverOfferedWornCountedOrRested(t *testing.T) {
+	ctx := context.Background()
+	cloak := copyOf(t, "cloak-9", "the-mad-king", cloakDescription())
+	cloak.Format = 2
+	d := fighterData()
+	d.Inventory = append(d.Inventory, InventoryItemData{Authored: &cloak},
+		InventoryItemData{Type: shared.EquipmentTypeItem, ID: "a-thing-from-a-newer-catalogue", Quantity: 2})
+	d.EquipmentSlots[SlotCloak] = "cloak-9"
+
+	c, err := LoadFromData(ctx, d, events.NewEventBus())
+	require.NoError(t, err)
+
+	assert.Empty(t, c.Items(), "held by nothing")
+	assert.False(t, c.isWorn("cloak-9"), "a slot that named it names nothing")
+	err = c.EquipItem(SlotCloak, "cloak-9")
+	require.Error(t, err, "it cannot be worn")
+	assert.False(t, holdsAuthored(t, c, "the-mad-king", "lieutenants-cloak"))
+	assert.False(t, hasRulebook(t, c, shared.EquipmentTypeItem, "a-thing-from-a-newer-catalogue", 1))
+	for _, a := range c.AvailableAbilities() {
+		assert.Nil(t, a.Giver, "no ability is offered from it")
+	}
+	_, err = c.ShortRest(ctx, &ShortRestInput{})
+	require.NoError(t, err)
+	_, err = c.LongRest(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, "cloak-9", d.Inventory[1].Authored.ID, "the data handed in is as it was")
+	assert.Equal(t, 1, d.Inventory[1].Authored.Left["charges"])
 }

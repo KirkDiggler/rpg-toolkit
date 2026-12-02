@@ -216,7 +216,7 @@ func TestTheRecordSurvivesSaveAndLoadAndTheItemStaysWorn(t *testing.T) {
 }
 
 // Test 8.
-func TestALoadRefusesAnItemItCannotAccept(t *testing.T) {
+func TestALoadRefusesOrDropsAnItemItCannotAccept(t *testing.T) {
 	good := newItem(t, "ring-a", ringDescription("a"))
 	wornSlot := func(id string) magicitems.Data {
 		d := cloakDescription()
@@ -227,27 +227,29 @@ func TestALoadRefusesAnItemItCannotAccept(t *testing.T) {
 		name  string
 		bad   func() []magicitems.Data
 		badID string
+		// kept: the id stays owned after a lenient load (a repeated id keeps its first).
+		kept bool
 	}{
 		{"one id twice", func() []magicitems.Data {
 			c := newItem(t, "dup", cloakDescription())
 			return []magicitems.Data{c, c}
-		}, "dup"},
+		}, "dup", true},
 		{"a catalogue id", func() []magicitems.Data {
 			return []magicitems.Data{newItem(t, "longsword", cloakDescription())}
-		}, "longsword"},
+		}, "longsword", false},
 		{"a pool the description does not declare", func() []magicitems.Data {
 			c := newItem(t, "bad", cloakDescription())
 			c.Left["mana"] = 1
 			return []magicitems.Data{c}
-		}, "bad"},
+		}, "bad", false},
 		{"a count above the maximum", func() []magicitems.Data {
 			c := newItem(t, "bad", cloakDescription())
 			c.Left["charges"] = 2
 			return []magicitems.Data{c}
-		}, "bad"},
+		}, "bad", false},
 		{"a slot outside the worn slots", func() []magicitems.Data {
 			return []magicitems.Data{wornSlot("bad")}
-		}, "bad"},
+		}, "bad", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -264,13 +266,35 @@ func TestALoadRefusesAnItemItCannotAccept(t *testing.T) {
 			for k, v := range d.EquipmentSlots {
 				slotsBefore[k] = v
 			}
-			// The lenient load never throws away a thing the character owns: it
-			// refuses too, names the item, and leaves the data as it was.
 			c, err := LoadFromData(context.Background(), d, events.NewEventBus())
-			require.Error(t, err)
-			assert.Nil(t, c)
-			assert.Contains(t, err.Error(), `"`+tc.badID+`"`, "the refusal names the item")
+			require.NoError(t, err)
+			ids := []string{}
+			for _, item := range c.Items() {
+				ids = append(ids, item.ID)
+			}
+			assert.Contains(t, ids, "ring-a", "the good item is kept")
+			assert.Equal(t, "ring-a", c.equipmentSlots.Get(SlotRingLeft))
+			assert.Equal(t, "longsword", c.equipmentSlots.Get(SlotMainHand))
 			assert.Equal(t, slotsBefore, d.EquipmentSlots, "the caller's data is not edited")
+
+			// What was passed over can never be saved: the character remembers.
+			_, err = c.ToData()
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), `"`+tc.badID+`"`, "the refusal names the row")
+			assert.Contains(t, err.Error(), "passed over")
+
+			switch {
+			case tc.kept:
+				assert.Contains(t, ids, tc.badID)
+				assert.Equal(t, tc.badID, c.equipmentSlots.Get(SlotCloak), "the kept copy is still worn")
+			case tc.badID == "longsword":
+				assert.NotContains(t, ids, tc.badID)
+				assert.Equal(t, "longsword", c.equipmentSlots.Get(SlotCloak),
+					"a slot naming a catalogue id names the catalogue row, which is not dropped")
+			default:
+				assert.NotContains(t, ids, tc.badID)
+				assert.Empty(t, c.equipmentSlots.Get(SlotCloak), "a slot that named the dropped item is cleared")
+			}
 		})
 	}
 }

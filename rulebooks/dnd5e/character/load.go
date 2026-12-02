@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 
@@ -60,10 +61,12 @@ const (
 // (negative current/maximum or current above maximum) fail before a resource is
 // constructed. LoadFromData drops that blob or malformed resource and carries on,
 // which is the behaviour its callers have today and keep, for effects and for
-// an inventory row that owns nothing. It never drops a thing the character
-// owns: a row it cannot read (an authored copy that is invalid, unstamped or in
-// a format this build does not read, a both-shape row, a rulebook thing the
-// catalogue does not know) refuses the sheet, as Load does. The divergence is
+// an inventory row that owns nothing. A row that owns something it cannot read
+// (an authored copy that is invalid, unstamped or in a format this build does
+// not read, a both-shape row, a rulebook thing the catalogue does not know) is
+// passed over with a warning so the rest can be read, and the character
+// remembers it: [Character.ToData] then refuses, so the sheet is never written
+// back without the row. The divergence is
 // deliberate. A loader that continues past what it cannot read hands back a
 // sheet that is quietly missing something, and the next save persists the
 // loss; that is the shape of rpg-toolkit#948, and refusing is the only way the
@@ -338,16 +341,41 @@ func loadSheet(d *Data, policy effectPolicy) (*Character, error) {
 		char.hitDice = classData.HitDice
 	}
 
-	rulebookRows, authoredRows, err := splitInventory(d.Inventory, char.id, policy)
+	rulebookRows, authoredRows, passed, err := splitInventory(d.Inventory, char.id, policy)
 	if err != nil {
 		return nil, err
 	}
+	char.passedOver = passed
 	inventory, err := loadInventory(rulebookRows, char.id, policy)
 	if err != nil {
 		return nil, err
 	}
 	char.inventory = inventory
 	char.items = authoredRows
+	if len(passed) > 0 {
+		// A slot that named an authored row passed over names nothing, so the
+		// passed-over thing is never worn. The caller's map is copied first.
+		gone := make(map[string]struct{}, len(passed))
+		for _, row := range passed {
+			if row.authoredID != "" {
+				gone[row.authoredID] = struct{}{}
+			}
+		}
+		for _, item := range authoredRows {
+			delete(gone, item.ID)
+		}
+		slots := maps.Clone(char.equipmentSlots)
+		for slot, id := range slots {
+			if _, ok := gone[id]; !ok {
+				continue
+			}
+			if row, _ := char.ownedEquipment(id); row != nil {
+				continue
+			}
+			delete(slots, slot)
+		}
+		char.equipmentSlots = slots
+	}
 
 	loadedFeatures, err := loadFeatures(d.Features, char.id, policy)
 	if err != nil {
@@ -452,37 +480,88 @@ func synthesizeLevelOneEntry(d *Data) ([]LevelEntry, error) {
 	}}, nil
 }
 
-// splitInventory sorts the one saved list into its two shapes and refuses a
-// row that owns something this build cannot read, under either policy: a load
-// never throws away a thing a character owns, because the next save would
-// write the sheet without it (rpg-project#1453). Refused: an authored copy that
-// is invalid, unstamped or in a format this build does not read, a repeated
-// authored id, a row that is both shapes, and a rulebook row of one or more
-// whose id the catalogue does not know. The refusal names the row.
+// passedOverRow is an inventory row that owns something this build cannot read
+// and that a lenient load passed over: where it was, what it was, and why.
+type passedOverRow struct {
+	index      int
+	id         string
+	authoredID string
+	reason     error
+}
+
+func (p passedOverRow) String() string {
+	return fmt.Sprintf("inventory row %d (%q): %v", p.index, p.id, p.reason)
+}
+
+// splitInventory sorts the one saved list into its two shapes.
 //
-// A row that owns nothing is not a thing: a count of nought or less, and a row
-// that is neither shape. The strict policy refuses the sheet for them, and the
-// lenient one drops the row with a warning that names it.
-func splitInventory(rows []InventoryItemData, characterID string, policy effectPolicy) ([]InventoryItemData, []magicitems.Data, error) {
+// A row that owns something this build cannot read (an authored copy that is
+// invalid, unstamped or in a format this build does not read; a repeated
+// authored id; a row that is both shapes; a rulebook row of one or more whose
+// id the catalogue does not know) is refused by the strict policy, naming the
+// row. The lenient policy is a load made for reading: it passes the row over
+// with a warning naming it, keeps reading the rest, and returns the row so the
+// character can remember it and refuse to be saved ([Character.ToData]):
+// passing over is for reading, and what was passed over can never be written
+// back (rpg-project#1453).
+//
+// A row that owns nothing (a count of nought or less, a row that is neither
+// shape) is not a thing: strict refuses the sheet for it, and lenient drops it
+// with a warning, which does not make the character unsaveable.
+func splitInventory(
+	rows []InventoryItemData, characterID string, policy effectPolicy,
+) ([]InventoryItemData, []magicitems.Data, []passedOverRow, error) {
 	var rulebook []InventoryItemData
 	var authored []magicitems.Data
+	var passed []passedOverRow
 	seen := make(map[string]struct{})
+
+	// pass refuses under the strict policy and remembers under the lenient one.
+	pass := func(row passedOverRow, kind string, strictErr error) error {
+		if policy == strictEffects {
+			return strictErr
+		}
+		warnDropped(characterID, kind, core.Ref{}, row.reason,
+			slog.Int("index", row.index), slog.String("item", row.id),
+			slog.String("kept", "passed over: this character can never be saved"))
+		passed = append(passed, row)
+		return nil
+	}
+
 	for i, row := range rows {
 		if err := validateRow(row); err != nil {
-			if row.Authored == nil && policy == lenientEffects {
-				warnDropped(characterID, "inventory row", core.Ref{}, err, slog.Int("index", i))
-				continue
+			if row.Authored == nil {
+				if policy == lenientEffects {
+					warnDropped(characterID, "inventory row", core.Ref{}, err, slog.Int("index", i))
+					continue
+				}
+				return nil, nil, nil, rpgerr.Wrapf(err, "inventory row %d cannot be loaded", i)
 			}
-			return nil, nil, rpgerr.Wrapf(err, "inventory row %d cannot be loaded", i)
+			id := row.ID
+			if row.Authored != nil {
+				id = row.Authored.ID
+			}
+			if perr := pass(passedOverRow{index: i, id: id, authoredID: "", reason: err}, "inventory row",
+				rpgerr.Wrapf(err, "inventory row %d cannot be loaded", i)); perr != nil {
+				return nil, nil, nil, perr
+			}
+			continue
 		}
 		if row.Authored != nil {
 			item := *row.Authored
-			if err := acceptItem(item); err != nil {
-				return nil, nil, rpgerr.Wrapf(err, "inventory row %d (%q) cannot be loaded, and is kept unread rather than dropped", i, item.ID)
+			err := acceptItem(item)
+			if err == nil {
+				if _, dup := seen[item.ID]; dup {
+					err = rpgerr.Newf(rpgerr.CodeInvalidArgument,
+						"an item id names one item, and this one is owned twice")
+				}
 			}
-			if _, dup := seen[item.ID]; dup {
-				return nil, nil, rpgerr.Newf(rpgerr.CodeInvalidArgument,
-					"inventory row %d (%q) cannot be loaded: an item id names one item, and this one is owned twice", i, item.ID)
+			if err != nil {
+				if perr := pass(passedOverRow{index: i, id: item.ID, authoredID: item.ID, reason: err}, "item",
+					rpgerr.Wrapf(err, "inventory row %d (%q) cannot be loaded", i, item.ID)); perr != nil {
+					return nil, nil, nil, perr
+				}
+				continue
 			}
 			seen[item.ID] = struct{}{}
 			authored = append(authored, item.Clone())
@@ -490,13 +569,16 @@ func splitInventory(rows []InventoryItemData, characterID string, policy effectP
 		}
 		if row.Quantity > 0 {
 			if _, err := equipment.GetByID(row.ID); err != nil {
-				return nil, nil, rpgerr.Wrapf(err,
-					"inventory row %d (%q) is not in the equipment catalog, and is kept unread rather than dropped", i, row.ID)
+				if perr := pass(passedOverRow{index: i, id: row.ID, reason: rpgerr.Wrapf(err, "%q is not in the equipment catalog", row.ID)}, "inventory row",
+					rpgerr.Wrapf(err, "inventory row %d (%q) is not in the equipment catalog", i, row.ID)); perr != nil {
+					return nil, nil, nil, perr
+				}
+				continue
 			}
 		}
 		rulebook = append(rulebook, row)
 	}
-	return rulebook, authored, nil
+	return rulebook, authored, passed, nil
 }
 
 // loadInventory validates persisted quantities and resolves item IDs against
