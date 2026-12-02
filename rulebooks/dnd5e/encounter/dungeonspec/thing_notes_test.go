@@ -13,6 +13,7 @@ package dungeonspec_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -313,4 +314,51 @@ func TestDungeonspec_ALoadRefusesAnObserverThatIsNeitherAMemberNorAThingWithNote
 	require.ErrorIs(t, load("prop|gate-nowhere", "admitted"), encounter.ErrInvalidData, "a thing the field does not have is refused")
 	require.ErrorIs(t, load("nobody", "admitted"), encounter.ErrInvalidData, "an observer that is no member and no prop is refused")
 	require.NoError(t, load("prop|"+theBook, "admitted"), "the book, holding a named topic, is admitted")
+}
+
+// A WORD THE COMPILER ACCEPTS DOES SOMETHING OR IS REFUSED WITH A SENTENCE: a
+// give is read in a creature's line row, a prop's line row, a table row and a
+// state, and `from:` and a prop `to:` are refused in every place but a state.
+func TestDungeonspec_AGiveNamingAThingIsRefusedWhereAThingCannotBeNamed(t *testing.T) {
+	const claim = `{ id: claim, say: "We're expected.", check: [{ ability: persuasion, dc: 10 }] }`
+	const row = "give: { topic: admitted, as: yes, %s, about: speaker }"
+	creatureRow := func(fields string) string {
+		return strings.Replace(gateBookSource(t), claim,
+			strings.TrimSuffix(claim, " }")+", success: [{ say: In., "+fmt.Sprintf(row, fields)+" }] }", 1)
+	}
+	propRow := func(fields string) string {
+		return strings.Replace(gateBookSource(t), "    arrangementDeclarations: {}\n",
+			"    arrangementDeclarations: {}\n    propBindings:\n      gate-book:\n        options:\n"+
+				"          - { id: look, do: You look., success: [{ say: Seen., "+fmt.Sprintf(row, fields)+" }] }\n", 1)
+	}
+	tableRow := func(fields string) string {
+		return strings.Replace(gateBookSource(t), "    outcomes:\n      admitted:\n",
+			"    table:\n      post:\n        - { say: All quiet., "+fmt.Sprintf(row, fields)+" }\n    outcomes:\n      admitted:\n", 1)
+	}
+	const rowAt = "room.room.monsterBindings.gate-1.options[0].success[0].give"
+	cases := []struct{ name, source, path, sentence string }{
+		{"a creature's row reading a thing", creatureRow("from: gate-book, to: spoken_to"), rowAt + ".from",
+			"a line's row gives a note to the creature the line was said to and cannot read a thing: omit from"},
+		{"a creature's row writing in a thing", creatureRow("to: gate-book"), rowAt + ".to", "a topic is given `to: spoken_to`"},
+		{"a prop's row reading a thing", propRow("from: gate-book, to: spoken_to"),
+			"room.room.propBindings.gate-book.options[0].success[0].give", "a prop notes nothing about anybody, so a line said to one cannot give it a topic"},
+		{"a prop's row writing in a thing", propRow("to: gate-book"),
+			"room.room.propBindings.gate-book.options[0].success[0].give", "a prop notes nothing about anybody, so a line said to one cannot give it a topic"},
+		{"a table row reading a thing", tableRow("from: gate-book, to: spoken_to"),
+			"behaviorDefinitions.gate-writer.table.post[0].give", "give is only on a line's success or failure row: a table row grants nothing"},
+		{"a table row writing in a thing", tableRow("to: gate-book"),
+			"behaviorDefinitions.gate-writer.table.post[0].give", "give is only on a line's success or failure row: a table row grants nothing"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			errs := refusals(t, tc.source)
+			require.NotEmpty(t, errs, "an authored give naming a thing never compiles and is dropped")
+			var paths []string
+			for _, e := range errs {
+				paths = append(paths, e.Path)
+			}
+			require.Contains(t, paths, tc.path)
+			requireRefusedAt(t, errs, tc.path, tc.sentence)
+		})
+	}
 }

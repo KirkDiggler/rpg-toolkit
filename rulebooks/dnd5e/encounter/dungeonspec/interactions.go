@@ -31,6 +31,11 @@ func givingOf(at string, r *GiveSpec, _ bool, fail func(at, message string)) enc
 	// THE WHO-WORDS ARE THE PUBLISHED LIST'S (encounter.WhoWords,
 	// rpg-project#1001): what `to`, `about` and `heard_by` accept is what
 	// the list allows there, so the read-back cannot name another.
+	// A ROW GIVES TO THE ONE SPOKEN TO AND READS NOTHING (rpg-project#1409):
+	// `from:` is a state's word, so a row naming it is refused, never dropped.
+	if r.From != "" {
+		fail(at+".from", "a line's row gives a note to the creature the line was said to and cannot read a thing: omit from")
+	}
 	tos, abouts, hearers := encounter.WhoWordsIn(encounter.WhoInGiveTo), encounter.WhoWordsIn(encounter.WhoInGiveAbout),
 		encounter.WhoWordsIn(encounter.WhoInGiveHeardBy)
 	if !slices.Contains(tos, r.To) {

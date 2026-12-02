@@ -17,6 +17,7 @@ One line per entry.
 - A write that did not happen is a `behavior_work` record with status `not_written`, the thing, the topic and a reason (down, carried, out of reach, not on the floor within reach), so the session's beat families are untouched — [issue item 10](https://github.com/KirkDiggler/rpg-project/issues/1409).
 - Writes are not counted as gives of a topic for guards, but the compiler's value rule still counts them, so the reference site's own give carries `as: yes` too — [the gap](https://github.com/KirkDiggler/rpg-project/issues/1409#issuecomment-7330564997).
 - A valid `from:` is refused with a sentence until the second half — [the gap](https://github.com/KirkDiggler/rpg-project/issues/1409#issuecomment-7330565559).
+- A line row's `from:` is refused at its own path, because `from` joined `giveKeys` and a row would otherwise compile and drop it — [amendment](https://github.com/KirkDiggler/rpg-project/issues/1409#issuecomment-7330805770).
 
 ## Found
 
@@ -26,5 +27,6 @@ One line per entry.
 
 ## Mistaken
 
+- A row's `from:` compiled and was dropped: adding a key to `giveKeys` made it known to every reader of a give, and only the state's reader was checked; found by the steward's review — [review](https://github.com/KirkDiggler/rpg-project/issues/1409#issuecomment-7330797798).
 - Three test files were edited before the failing-test list was posted, against the order of work; the list was written from the run printed before the edits — [failing list](https://github.com/KirkDiggler/rpg-project/issues/1409#issuecomment-7330560550).
 - The Rests-on F7 answer was wrong about the content hash pin, found by the first full run — [failing list](https://github.com/KirkDiggler/rpg-project/issues/1409#issuecomment-7330560550).
