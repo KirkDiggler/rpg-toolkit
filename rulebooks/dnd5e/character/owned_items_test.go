@@ -277,6 +277,12 @@ func TestALoadRefusesOrDropsAnItemItCannotAccept(t *testing.T) {
 			assert.Equal(t, "longsword", c.equipmentSlots.Get(SlotMainHand))
 			assert.Equal(t, slotsBefore, d.EquipmentSlots, "the caller's data is not edited")
 
+			// What was passed over can never be saved: the character remembers.
+			_, err = c.ToData()
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), `"`+tc.badID+`"`, "the refusal names the row")
+			assert.Contains(t, err.Error(), "passed over")
+
 			switch {
 			case tc.kept:
 				assert.Contains(t, ids, tc.badID)

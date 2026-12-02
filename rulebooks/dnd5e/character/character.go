@@ -128,6 +128,13 @@ type Character struct {
 	// how it was loaded, and honored again when it is attached.
 	policy effectPolicy
 
+	// passedOver are the inventory rows that own something this build could not
+	// read and a lenient load passed over. A character that holds any can never
+	// be saved: [Character.ToData] refuses, so the sheet is never written back
+	// without them. It is on the loaded character only; the saved shape has no
+	// field for it.
+	passedOver []passedOverRow
+
 	// Death saves (tracked when at 0 HP)
 	deathSaveState *saves.DeathSaveState
 
@@ -1408,6 +1415,15 @@ func (c *Character) UnequipItem(slot InventorySlot) error {
 // loader that drops what it cannot read (rpg-toolkit#948, #1965). A record
 // missing a condition is not a smaller truth; nothing may persist it.
 func (c *Character) ToData() (*Data, error) {
+	if len(c.passedOver) > 0 {
+		rows := make([]string, 0, len(c.passedOver))
+		for _, row := range c.passedOver {
+			rows = append(rows, row.String())
+		}
+		return nil, rpgerr.Newf(rpgerr.CodeInvalidState,
+			"character %q was loaded with %d inventory row(s) passed over because this build cannot read them, and can never be saved, because the sheet would be written without them: %s",
+			c.id, len(c.passedOver), strings.Join(rows, "; "))
+	}
 	data := &Data{
 		ID:       c.id,
 		PlayerID: c.playerID,
