@@ -54,7 +54,7 @@ func TestCompileTheCloak(t *testing.T) {
 	assert.Equal(t, 1, grant.Uses)
 
 	require.NoError(t, d.Validate())
-	item, err := magicitems.New("cloak-7", d)
+	item, err := magicitems.New("cloak-7", d, madKing())
 	require.NoError(t, err)
 	assert.Equal(t, map[string]int{"charges": 1}, item.Left)
 }

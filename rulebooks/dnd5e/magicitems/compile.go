@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/kits"
 )
 
@@ -33,6 +34,7 @@ const (
 	wordName    = "name"
 	wordSlot    = "slot"
 	wordUnique  = "unique"
+	wordValue   = "value"
 	wordCharges = "charges"
 	wordLets    = "lets"
 )
@@ -81,6 +83,13 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 	}
 	if d.Unique, err = c.unique(top); err != nil {
 		return nil, err
+	}
+	worth, stamped, err := c.value(top)
+	if err != nil {
+		return nil, err
+	}
+	if stamped {
+		d.Worth = &worth
 	}
 	if !hasSlot {
 		if err := d.Validate(); err != nil {
@@ -167,6 +176,25 @@ func (c *compiler) unique(top map[string]json.RawMessage) (bool, error) {
 		return false, nil
 	}
 	return false, c.refuse("`%s` is true or false", wordUnique)
+}
+
+// value reads the optional worth: text of one whole amount and one unit of
+// coin, "50 gp". A bare number or an unknown unit is refused.
+func (c *compiler) value(top map[string]json.RawMessage) (currency.Money, bool, error) {
+	raw, ok := top[wordValue]
+	if !ok {
+		return currency.Money{}, false, nil
+	}
+	var text string
+	if err := json.Unmarshal(raw, &text); err != nil {
+		return currency.Money{}, false, c.refuse("`%s` is %s; it is an amount of coin written as text, like \"50 gp\" (cp, sp, ep, gp or pp)",
+			wordValue, string(bytes.TrimSpace(raw)))
+	}
+	worth, err := currency.ParseCost(text)
+	if err != nil {
+		return currency.Money{}, false, c.refuse("`%s` is %q; it is an amount of coin like \"50 gp\" (cp, sp, ep, gp or pp)", wordValue, text)
+	}
+	return worth, true, nil
 }
 
 func (c *compiler) slot(top map[string]json.RawMessage) ([]string, error) {

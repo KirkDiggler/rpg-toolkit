@@ -174,8 +174,8 @@ func TestTheCloaksUseIsPaidInOnePaymentFromTheCloaksOwnCount(t *testing.T) {
 
 	d, err := c.ToData()
 	require.NoError(t, err)
-	require.Len(t, d.Items, 1)
-	assert.Equal(t, 0, d.Items[0].Left["charges"])
+	require.Len(t, authoredOf(d), 1)
+	assert.Equal(t, 0, authoredOf(d)[0].Left["charges"])
 	raw, err := json.Marshal(d)
 	require.NoError(t, err)
 	assert.Contains(t, string(raw), `"left":{"charges":0}`)
@@ -366,7 +366,7 @@ func TestTheCloaksCountFollowsTheSavedData(t *testing.T) {
 	assert.Equal(t, 1, chargesOf(first, "cloak-1"), "the first copy is not the one paid")
 	d, err := second.ToData()
 	require.NoError(t, err)
-	assert.Equal(t, 0, d.Items[0].Left["charges"])
+	assert.Equal(t, 0, authoredOf(d)[0].Left["charges"])
 }
 
 func TestAnItemPoolKeyNeverShadowsAClassPool(t *testing.T) {

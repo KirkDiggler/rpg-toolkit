@@ -25,20 +25,14 @@ func keyDescription() magicitems.Description {
 
 func keyItem(t *testing.T, id string) magicitems.Data { return newItem(t, id, keyDescription()) }
 
-func sheetCarries(t *testing.T, c *Character, ref core.Ref) bool {
-	t.Helper()
-	out, err := c.CarriesItem(&CarriesItemInput{Ref: ref})
-	require.NoError(t, err)
-	return out.Carries
-}
-
-// The saved bytes of a sheet that wears a cloak, captured on origin/main
-// (e4ea9781) before this change; UpdatedAt is zeroed because ToData stamps the
-// clock.
-const fighterWearingACloakJSON = `{"id":"char-1","player_id":"player-1","name":"Serialized","level":1,"proficiency_bonus":2,"levels":[{"level":1,"class_id":"fighter","hit_point_gain":12,"hit_point_method":"max"}],"experience":0,"race_id":"human","class_id":"fighter","background_id":"","ability_scores":{"cha":10,"con":14,"dex":12,"int":10,"str":14,"wis":10},"hit_points":12,"max_hit_points":12,"skills":null,"saving_throws":null,"languages":null,"armor_proficiencies":null,"weapon_proficiencies":null,"tool_proficiencies":null,"inventory":[{"type":"weapon","id":"longsword","quantity":1}],"wallet":{"copper":0},"equipment_slots":{"cloak":"cloak-1","main_hand":"longsword"},"items":[{"id":"cloak-1","description":{"ref":"site:items:lieutenants-cloak","name":"Lieutenant's cloak","slots":["cloak"],"pools":{"charges":{"maximum":1,"restore_on":["short_rest","long_rest"]}},"grants":{"second-wind":{"ability":{"module":"dnd5e","type":"features","id":"second_wind"},"parameters":{"level":1},"pool":"charges","uses":1}}},"left":{"charges":1}}],"created_at":"0001-01-01T00:00:00Z","updated_at":"0001-01-01T00:00:00Z"}`
+// The saved bytes of a sheet that wears a cloak: the cloak is an authored row
+// of the one inventory list, with its stamp and format. Captured when the
+// second list was removed (it was captured on origin/main e4ea9781 for the
+// shape before); UpdatedAt is zeroed because ToData stamps the clock.
+const fighterWearingACloakJSON = `{"id":"char-1","player_id":"player-1","name":"Serialized","level":1,"proficiency_bonus":2,"levels":[{"level":1,"class_id":"fighter","hit_point_gain":12,"hit_point_method":"max"}],"experience":0,"race_id":"human","class_id":"fighter","background_id":"","ability_scores":{"cha":10,"con":14,"dex":12,"int":10,"str":14,"wis":10},"hit_points":12,"max_hit_points":12,"skills":null,"saving_throws":null,"languages":null,"armor_proficiencies":null,"weapon_proficiencies":null,"tool_proficiencies":null,"inventory":[{"type":"weapon","id":"longsword","quantity":1},{"authored":{"id":"cloak-1","description":{"ref":"site:items:lieutenants-cloak","name":"Lieutenant's cloak","slots":["cloak"],"pools":{"charges":{"maximum":1,"restore_on":["short_rest","long_rest"]}},"grants":{"second-wind":{"ability":{"module":"dnd5e","type":"features","id":"second_wind"},"parameters":{"level":1},"pool":"charges","uses":1}}},"left":{"charges":1},"from":{"site":"the-site","item":"lieutenants-cloak","version":"v1"},"format":1}}],"wallet":{"copper":0},"equipment_slots":{"cloak":"cloak-1","main_hand":"longsword"},"created_at":"0001-01-01T00:00:00Z","updated_at":"0001-01-01T00:00:00Z"}`
 
 // Test 8 (e): a sheet with only worn items saves the bytes it always saved.
-func TestASheetWithOnlyWornItemsSavesTheBytesItSavedBefore(t *testing.T) {
+func TestASheetWearingACloakSavesTheOneListWithItsStamp(t *testing.T) {
 	d := fighterData()
 	require.NoError(t, AddItem(d, newItem(t, "cloak-1", cloakDescription())))
 	d.EquipmentSlots[SlotCloak] = "cloak-1"
@@ -57,7 +51,7 @@ func TestASheetWithOnlyWornItemsSavesTheBytesItSavedBefore(t *testing.T) {
 func TestASheetTakesACarriedItemAndKeepsItThroughSaveAndLoad(t *testing.T) {
 	d := fighterData()
 	require.NoError(t, AddItem(d, keyItem(t, "key-1")))
-	require.Len(t, d.Items, 1)
+	require.Len(t, authoredOf(d), 1)
 
 	c, err := Load(context.Background(), d)
 	require.NoError(t, err)
@@ -155,7 +149,7 @@ func TestASecondCarriedItemWithTheSameIdIsRefused(t *testing.T) {
 	err := AddItem(d, newItem(t, "key", unique))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `"key" is already owned`)
-	assert.Len(t, d.Items, 1)
+	assert.Len(t, authoredOf(d), 1)
 }
 
 // Test 6.
@@ -166,37 +160,9 @@ func TestRemoveItemTakesACarriedItemAndRefusesOneNotOwned(t *testing.T) {
 	got, err := RemoveItem(d, "key-1")
 	require.NoError(t, err)
 	assert.Equal(t, keyItem(t, "key-1"), got)
-	assert.Empty(t, d.Items)
+	assert.Empty(t, authoredOf(d))
 
 	_, err = RemoveItem(d, "key-1")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `"key-1" is not owned`)
-}
-
-// Test 7.
-func TestTheSheetIsAskedWhichItemsItCarries(t *testing.T) {
-	ref := keyDescription().Ref
-	cloakRef := cloakDescription().Ref
-	d := fighterData()
-	require.NoError(t, AddItem(d, keyItem(t, "taken-from-body-a")))
-	require.NoError(t, AddItem(d, newItem(t, "cloak-1", cloakDescription())))
-	d.EquipmentSlots[SlotCloak] = "cloak-1"
-	c, err := Load(context.Background(), d)
-	require.NoError(t, err)
-
-	assert.True(t, sheetCarries(t, c, ref), "a carried key, whatever instance id it has")
-	assert.True(t, sheetCarries(t, c, cloakRef), "a worn item by the same rule")
-	assert.False(t, sheetCarries(t, c, core.Ref{Module: "site", Type: "items", ID: "iron-key"}), "one it does not have")
-
-	saved, err := c.ToData()
-	require.NoError(t, err)
-	_, err = RemoveItem(saved, "taken-from-body-a")
-	require.NoError(t, err)
-	after, err := Load(context.Background(), saved)
-	require.NoError(t, err)
-	assert.False(t, sheetCarries(t, after, ref), "after it is removed")
-	assert.True(t, sheetCarries(t, after, cloakRef))
-
-	_, err = c.CarriesItem(nil)
-	require.Error(t, err)
 }

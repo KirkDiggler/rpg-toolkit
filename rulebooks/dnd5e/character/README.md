@@ -202,14 +202,18 @@ type Data struct {
     RaceID     races.Race
     ClassID    classes.Class
     
-    // Inventory stores IDs and quantities
+    // Inventory is everything the character owns: one list, rows of two shapes
     Inventory []InventoryItemData
 }
 
+// A row is exactly one of two shapes: a rulebook row (Type, ID, Quantity) or
+// an authored row (Authored alone: one thing, a stamped copy, no count).
 type InventoryItemData struct {
     Type     shared.EquipmentType // weapon, armor, tool, pack
     ID       string               // "longsword", "chain-mail"
     Quantity int                  // 1, 20, etc.
+
+    Authored *magicitems.Data // the authored thing, with its From stamp and Format
 }
 ```
 

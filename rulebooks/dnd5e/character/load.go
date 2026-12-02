@@ -334,13 +334,17 @@ func loadSheet(d *Data, policy effectPolicy) (*Character, error) {
 		char.hitDice = classData.HitDice
 	}
 
-	inventory, err := loadInventory(d.Inventory, char.id, policy)
+	rulebookRows, authoredRows, err := splitInventory(d.Inventory, char.id, policy)
+	if err != nil {
+		return nil, err
+	}
+	inventory, err := loadInventory(rulebookRows, char.id, policy)
 	if err != nil {
 		return nil, err
 	}
 	char.inventory = inventory
 
-	ownedItems, droppedItems, err := loadItems(d.Items, char.id, policy)
+	ownedItems, droppedItems, err := loadItems(authoredRows, char.id, policy)
 	if err != nil {
 		return nil, err
 	}
@@ -463,6 +467,29 @@ func synthesizeLevelOneEntry(d *Data) ([]LevelEntry, error) {
 		HitPointGain:   hitPointGain,
 		HitPointMethod: HitPointMethodMax,
 	}}, nil
+}
+
+// splitInventory sorts the one saved list into its two shapes. A row that is
+// neither, or both, is refused by the strict policy (the whole sheet) and
+// dropped with a warning by the lenient one.
+func splitInventory(rows []InventoryItemData, characterID string, policy effectPolicy) ([]InventoryItemData, []magicitems.Data, error) {
+	var rulebook []InventoryItemData
+	var authored []magicitems.Data
+	for i, row := range rows {
+		if err := validateRow(row); err != nil {
+			if policy == strictEffects {
+				return nil, nil, rpgerr.Wrapf(err, "inventory row %d cannot be loaded", i)
+			}
+			warnDropped(characterID, "inventory row", core.Ref{}, err, slog.Int("index", i))
+			continue
+		}
+		if row.Authored != nil {
+			authored = append(authored, *row.Authored)
+			continue
+		}
+		rulebook = append(rulebook, row)
+	}
+	return rulebook, authored, nil
 }
 
 // loadInventory validates persisted quantities and resolves item IDs against

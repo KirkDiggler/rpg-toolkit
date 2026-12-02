@@ -5,12 +5,12 @@ package character
 
 import (
 	"fmt"
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/equipment"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
 
 // WornSlots are the slots an item with its own record may name. The other
@@ -53,12 +53,13 @@ func AddItem(data *Data, item magicitems.Data) error {
 	if err := acceptItem(item); err != nil {
 		return err
 	}
-	for _, owned := range data.Items {
-		if owned.ID == item.ID {
+	for _, row := range data.Inventory {
+		if row.Authored != nil && row.Authored.ID == item.ID {
 			return rpgerr.Newf(rpgerr.CodeInvalidArgument, "item %q is already owned", item.ID)
 		}
 	}
-	data.Items = append(data.Items, item.Clone())
+	owned := item.Clone()
+	data.Inventory = append(data.Inventory, InventoryItemData{Authored: &owned})
 	return nil
 }
 
@@ -68,11 +69,12 @@ func RemoveItem(data *Data, id string) (magicitems.Data, error) {
 	if data == nil {
 		return magicitems.Data{}, rpgerr.New(rpgerr.CodeInvalidArgument, "character data is required")
 	}
-	for i, owned := range data.Items {
-		if owned.ID != id {
+	for i, row := range data.Inventory {
+		if row.Authored == nil || row.Authored.ID != id {
 			continue
 		}
-		data.Items = slices.Delete(slices.Clone(data.Items), i, i+1)
+		owned := *row.Authored
+		data.Inventory = slices.Delete(slices.Clone(data.Inventory), i, i+1)
 		for slot, held := range data.EquipmentSlots {
 			if held == id {
 				delete(data.EquipmentSlots, slot)
@@ -138,30 +140,99 @@ func (c *Character) slotsAfterWearing(slot InventorySlot, item magicitems.Data) 
 	return next, nil
 }
 
-// CarriesItemInput names the item asked about.
-type CarriesItemInput struct {
-	// Ref is the definition the item is a copy of.
-	Ref core.Ref
+// HoldsAuthoredItemInput names the authored thing asked about by where it was
+// copied from.
+type HoldsAuthoredItemInput struct {
+	// Site is the site's key.
+	Site string
+	// Item is the item's id in that site.
+	Item string
 }
 
-// CarriesItemOutput is the answer of [Character.CarriesItem].
-type CarriesItemOutput struct {
-	// Carries is true when the sheet owns an item with that definition.
-	Carries bool
+// HoldsAuthoredItemOutput is the answer of [Character.HoldsAuthoredItem].
+type HoldsAuthoredItemOutput struct {
+	// Holds is true when the sheet holds a thing copied from that site's item.
+	Holds bool
 }
 
-// CarriesItem answers whether this sheet owns an item that is a copy of the
-// definition named, worn or carried alike. It matches the definition ref, not
-// the item's id: an id is one instance (a key taken from two bodies has two
-// ids) and the ref is what every copy of the same key shares. It reads only.
-func (c *Character) CarriesItem(in *CarriesItemInput) (*CarriesItemOutput, error) {
+// HoldsAuthoredItem answers whether this sheet holds an authored thing that
+// was copied from the item (Site, Item), worn or carried alike. It reads the
+// stamp, so two sites' "brass-key" are never the same key, and it is not the
+// instance's id (a key taken from two bodies has two ids). It reads only.
+func (c *Character) HoldsAuthoredItem(in *HoldsAuthoredItemInput) (*HoldsAuthoredItemOutput, error) {
 	if in == nil {
-		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "carries item input is required")
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "holds authored item input is required")
 	}
 	for _, item := range c.items {
-		if item.Description.Ref == in.Ref {
-			return &CarriesItemOutput{Carries: true}, nil
+		if item.From.Site == in.Site && item.From.Item == in.Item {
+			return &HoldsAuthoredItemOutput{Holds: true}, nil
 		}
 	}
-	return &CarriesItemOutput{}, nil
+	return &HoldsAuthoredItemOutput{}, nil
+}
+
+// HasRulebookItemInput names a rulebook thing and how many are wanted.
+type HasRulebookItemInput struct {
+	// Type and ID name the row of the equipment catalogue.
+	Type shared.EquipmentType
+	ID   string
+	// AtLeast is the count wanted, one or more.
+	AtLeast int
+}
+
+// HasRulebookItemOutput is the answer of [Character.HasRulebookItem].
+type HasRulebookItemOutput struct {
+	// Has is true when the sheet holds at least that many.
+	Has bool
+}
+
+// HasRulebookItem answers whether this sheet holds at least AtLeast of the
+// rulebook thing (Type, ID). An authored thing never counts, whatever its id.
+// It reads only.
+func (c *Character) HasRulebookItem(in *HasRulebookItemInput) (*HasRulebookItemOutput, error) {
+	if in == nil {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "has rulebook item input is required")
+	}
+	if in.AtLeast < 1 {
+		return nil, rpgerr.Newf(rpgerr.CodeInvalidArgument, "a count of one or more is asked for, got %d", in.AtLeast)
+	}
+	held := 0
+	for _, row := range c.inventory {
+		if row.Equipment.EquipmentType() == in.Type && row.Equipment.EquipmentID() == in.ID {
+			held += row.Quantity
+		}
+	}
+	return &HasRulebookItemOutput{Has: held >= in.AtLeast}, nil
+}
+
+// refuseAuthoredInput refuses an input to a rulebook door that carries an
+// authored copy: an authored thing is added with [AddItem], and a row that is
+// both shapes is refused.
+func refuseAuthoredInput(row InventoryItemData) error {
+	if row.Authored == nil {
+		return nil
+	}
+	if row.Type != "" || row.ID != "" || row.Quantity != 0 {
+		return rpgerr.New(rpgerr.CodeInvalidArgument, errBothShapes)
+	}
+	return rpgerr.New(rpgerr.CodeInvalidArgument,
+		"an authored thing is not a rulebook row: it is added with AddItem and removed with RemoveItem")
+}
+
+const (
+	errBothShapes   = "an inventory row is both a rulebook thing and an authored one: a row is a type, an id and a count, or an authored copy, never both"
+	errNeitherShape = "an inventory row is neither a rulebook thing nor an authored one: it has no type, id or count and no authored copy"
+)
+
+// validateRow refuses a row that is neither shape or both. It is the one door
+// of the shape rule, run when a sheet is loaded.
+func validateRow(row InventoryItemData) error {
+	empty := row.Type == "" && row.ID == "" && row.Quantity == 0
+	switch {
+	case row.Authored == nil && empty:
+		return rpgerr.New(rpgerr.CodeInvalidArgument, errNeitherShape)
+	case row.Authored != nil && !empty:
+		return rpgerr.New(rpgerr.CodeInvalidArgument, errBothShapes)
+	}
+	return nil
 }

@@ -69,7 +69,7 @@ func ringDescription(id string) magicitems.Description {
 
 func newItem(t *testing.T, id string, d magicitems.Description) magicitems.Data {
 	t.Helper()
-	item, err := magicitems.New(id, d)
+	item, err := magicitems.New(id, d, magicitems.Stamp{Site: "the-site", Item: string(d.Ref.ID), Version: "v1"})
 	require.NoError(t, err)
 	return item
 }
@@ -110,8 +110,8 @@ func TestAnAddedItemLoadsWithItsDescriptionAndCount(t *testing.T) {
 
 	cloak.Left["charges"] = 0 // the caller's copy is not the saved one
 	cloak.Description.Slots[0] = "belt"
-	assert.Equal(t, 1, d.Items[0].Left["charges"])
-	assert.Equal(t, []string{"cloak"}, d.Items[0].Description.Slots)
+	assert.Equal(t, 1, authoredOf(d)[0].Left["charges"])
+	assert.Equal(t, []string{"cloak"}, authoredOf(d)[0].Description.Slots)
 
 	c, err := Load(context.Background(), d)
 	require.NoError(t, err)
@@ -127,7 +127,7 @@ func TestAnAddedItemLoadsWithItsDescriptionAndCount(t *testing.T) {
 	assert.Equal(t, 1, c.Items()[0].Left["charges"], "a returned item is a copy")
 	assert.Equal(t, "Lieutenant's cloak", c.Items()[0].Description.Name)
 
-	d.Items[0].Left["charges"] = 0
+	authoredOf(d)[0].Left["charges"] = 0
 	assert.Equal(t, 1, c.Items()[0].Left["charges"], "the sheet does not share the saved data's maps")
 }
 
@@ -254,7 +254,7 @@ func TestALoadRefusesOrDropsAnItemItCannotAccept(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			d := fighterData()
-			d.Items = append([]magicitems.Data{good}, tc.bad()...)
+			d.Inventory = append(d.Inventory, authoredRows(append([]magicitems.Data{good}, tc.bad()...)...)...)
 			d.EquipmentSlots[SlotRingLeft] = "ring-a"
 			d.EquipmentSlots[SlotCloak] = tc.badID
 
@@ -311,7 +311,7 @@ func TestAddItemRefusesWhatALoadWouldRefuse(t *testing.T) {
 			err := AddItem(d, tc.item)
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tc.says)
-			assert.Empty(t, d.Items)
+			assert.Empty(t, authoredOf(d))
 		})
 	}
 
@@ -320,7 +320,7 @@ func TestAddItemRefusesWhatALoadWouldRefuse(t *testing.T) {
 	err := AddItem(d, newItem(t, "cloak-1", cloakDescription()))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `"cloak-1"`)
-	assert.Len(t, d.Items, 1)
+	assert.Len(t, authoredOf(d), 1)
 
 	require.Error(t, AddItem(nil, newItem(t, "cloak-2", cloakDescription())))
 }
@@ -341,7 +341,7 @@ func TestRemoveItemReturnsItAsItWasAndClearsItsSlot(t *testing.T) {
 	assert.Empty(t, d.EquipmentSlots[SlotCloak])
 	assert.Equal(t, "ring-a", d.EquipmentSlots[SlotRingLeft])
 	assert.Equal(t, "longsword", d.EquipmentSlots[SlotMainHand])
-	require.Len(t, d.Items, 1)
+	require.Len(t, authoredOf(d), 1)
 
 	_, err = RemoveItem(d, "cloak-1")
 	require.Error(t, err)
@@ -421,8 +421,28 @@ func TestAUniqueItemStaysUniqueOnTheSavedSheet(t *testing.T) {
 
 			var loaded Data
 			require.NoError(t, json.Unmarshal(raw, &loaded))
-			require.Len(t, loaded.Items, 1)
-			assert.Equal(t, tc.unique, loaded.Items[0].Description.Unique)
+			require.Len(t, authoredOf(&loaded), 1)
+			assert.Equal(t, tc.unique, authoredOf(&loaded)[0].Description.Unique)
 		})
 	}
+}
+
+// authoredOf is the authored things of a saved sheet's one inventory list.
+func authoredOf(d *Data) []magicitems.Data {
+	var out []magicitems.Data
+	for _, row := range d.Inventory {
+		if row.Authored != nil {
+			out = append(out, *row.Authored)
+		}
+	}
+	return out
+}
+
+// authoredRows puts authored things on a list as rows.
+func authoredRows(items ...magicitems.Data) []InventoryItemData {
+	rows := make([]InventoryItemData, 0, len(items))
+	for i := range items {
+		rows = append(rows, InventoryItemData{Authored: &items[i]})
+	}
+	return rows
 }
