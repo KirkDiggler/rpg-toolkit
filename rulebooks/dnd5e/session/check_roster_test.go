@@ -48,6 +48,12 @@ func clericHallScene() scene {
 // cleric who knows Guidance, a neutral goblin, free roam, over the given
 // dice, and has the cleric cast Guidance on alice through the Cast door.
 func (s *WaitingCheckSuite) clericHall(rolls []int) {
+	s.clericHallOn(rolls, clericHallScene())
+}
+
+// clericHallOn is clericHall over a scene of the caller's: the same hall and
+// the same cast, with whatever the scene adds (an ending).
+func (s *WaitingCheckSuite) clericHallOn(rolls []int, hall scene) {
 	s.characters = newFakeCharacters(talkingFighter("alice"), castingCleric())
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{},
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
@@ -57,7 +63,7 @@ func (s *WaitingCheckSuite) clericHall(rolls []int) {
 	s.Require().NoError(err)
 	s.mgr = mgr
 
-	launchScene(s.T(), mgr, clericHallScene())
+	launchScene(s.T(), mgr, hall)
 
 	s.clericCastsGuidanceOn("alice")
 }

@@ -818,6 +818,7 @@ func (m *Manager) End(ctx context.Context, in *EndInput) (*EndOutput, error) {
 	if err := departed.save(ctx, m.sheetsFor(scope)); err != nil {
 		return nil, fmt.Errorf("end: %w", err)
 	}
+	scope.departedAtClose = true
 
 	report, delivery, err := m.commit(ctx, scope)
 	if err != nil {
@@ -1247,6 +1248,11 @@ type writeScope struct {
 	// from one that was already closed.
 	openAtLoad bool
 
+	// departedAtClose reports that every player of the run has been put
+	// through [Manager.depart] already (End does it before the ending), so the
+	// commit does not do it again.
+	departedAtClose bool
+
 	// worldActor is the member acting on the world clock in this verb, whose
 	// sheet was lent one round's economy to price and pay with
 	// ([readyForClock]). [Manager.saveDirty] takes the round back before the
@@ -1552,6 +1558,15 @@ func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (
 		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
 	}
 
+	// A RUN THAT CLOSES KEEPS NOTHING UP (rpg-project#989): when this verb
+	// closed the run, every member leaves it as Exit makes them leave, in
+	// this commit and before the seats clear, so no cast outlives the run on
+	// a stored sheet.
+	if err := m.departClosedRun(ctx, scope); err != nil {
+		report := SaveReport{Written: append([]string(nil), scope.written...)}
+		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
+	}
+
 	// Freshness (R19), after every settlement that can write a sheet and
 	// before numbering, so the re-look's beats are this act's own.
 	if err := m.recheckChangedConditions(scope); err != nil {
@@ -1680,6 +1695,31 @@ const (
 	// DeliveryActs is the act stream ([ActStream]).
 	DeliveryActs = "acts"
 )
+
+// departClosedRun puts every player of a run this verb closed through
+// [Manager.depart], once, and holds the changed sheets for the commit's save
+// (rpg-project#989). A run closed by End has already departed everyone, and a
+// run still open or closed before this verb departs nobody here. Resolved in
+// memory first: a refusal writes nothing. The removals are not told as beats:
+// the encounter has closed and no longer takes them.
+func (m *Manager) departClosedRun(ctx context.Context, scope *writeScope) error {
+	if scope.departedAtClose {
+		return nil
+	}
+	players, err := m.closedRunPlayers(scope)
+	if err != nil || len(players) == 0 {
+		return err
+	}
+	departed, err := m.depart(ctx, scope, players)
+	if err != nil {
+		return err
+	}
+	if err := departed.save(ctx, m.sheetsFor(scope)); err != nil {
+		return err
+	}
+	scope.departedAtClose = true
+	return nil
+}
 
 // clearSeatsOfAClosedRun clears every player's seat when this verb closed the
 // run — an ending fired, End was called, or the last member left. A run that

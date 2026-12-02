@@ -141,6 +141,14 @@ func leaverChanged(leaver string, left *resolution.DepartOutput) bool {
 		if string(broken.Caster) == leaver {
 			return true
 		}
+		// A hold that ended because the leaver was its last target takes its
+		// effects off the leaver too, and says so only here (resolution's
+		// Ended leaves out what a break accounts for).
+		for _, removed := range broken.Removed {
+			if removed.Address != nil && string(removed.Address.MemberID) == leaver {
+				return true
+			}
+		}
 	}
 	return false
 }
