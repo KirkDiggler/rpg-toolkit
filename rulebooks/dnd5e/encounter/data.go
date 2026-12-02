@@ -52,8 +52,14 @@ type EncounterData struct {
 	// journal holds that — so a blob without it loads, and every observer
 	// sweeps once and then holds. An opaque digest; nothing reads inside it.
 	SightSweeps map[MemberID]string `json:"sight_sweeps,omitempty"`
-	Outcome     *OutcomeData        `json:"outcome,omitempty"`
-	Clock       clock.TickData      `json:"clock"`
+
+	// Given is, for each member, the gives of a line's row that have landed
+	// for them (rpg-project#1451), each as the key `owner/option/verdict/row/
+	// entry`, sorted: an item or coins is given once to each character in a
+	// run. Omitted when nothing was given.
+	Given   map[MemberID][]string `json:"given,omitempty"`
+	Outcome *OutcomeData          `json:"outcome,omitempty"`
+	Clock   clock.TickData        `json:"clock"`
 	// Bubbles holds the localized initiative bubbles running in this
 	// encounter — zero or more, and zero for any encounter not currently in a
 	// fight. Absent in blobs written before this field existed, which load as
@@ -2683,6 +2689,7 @@ func (e *Encounter) snapshot(log record.LogData) EncounterData {
 		Discovery:          copyDiscoveryStates(e.discovery),
 		SneakVerdicts:      copySneakVerdicts(e.sneakVerdicts),
 		SightSweeps:        copySightSweeps(e.sightSweeps),
+		Given:              copyGiven(e.given),
 		Outcome:            outcomeData,
 		Clock:              e.clock.ToData(),
 		Bubbles:            bubblesData,
@@ -3662,6 +3669,7 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 		discovery:           copyDiscoveryStates(data.Discovery),
 		sneakVerdicts:       copySneakVerdicts(data.SneakVerdicts),
 		sightSweeps:         copySightSweeps(data.SightSweeps),
+		given:               givenFromData(data.Given),
 		// THE LAST LOOK IS THE SAVED HIGH-WATER (rpg-project#762): a verb
 		// ends with a look, so the reading a blob was saved at is the one
 		// every current sighting in it is known true at. Derived, not stored.

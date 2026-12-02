@@ -96,7 +96,7 @@ func (*retiredStateHolds) UnmarshalYAML(node *yaml.Node) error {
 }
 
 // giveKeys is every key a give takes, in the order a refusal lists them.
-var giveKeys = []string{"topic", "as", "to", "about", "heard_by", "from"}
+var giveKeys = []string{"topic", "as", "to", "about", "heard_by", "from", "item", "coins"}
 
 // UnmarshalYAML reads a give, refusing a key it does not take by name and
 // line — a give hangs under a row or an outcome whose own reader does not
@@ -106,12 +106,15 @@ func (g *GiveSpec) UnmarshalYAML(value *yaml.Node) error {
 	if value.Kind == yaml.SequenceNode {
 		return fmt.Errorf("line %d: %s", value.Line, stateGiveIsOne)
 	}
+	written := false
 	if value.Kind == yaml.MappingNode {
 		for i := 0; i+1 < len(value.Content); i += 2 {
 			key := value.Content[i]
 			switch {
 			case key.Value == "holder":
 				return retiredAt(key, holderIsTo)
+			case key.Value == "item" || key.Value == "coins":
+				written = true
 			case !slices.Contains(giveKeys, key.Value):
 				return fmt.Errorf("line %d: field %s not found in type dungeonspec.GiveSpec: a give takes %s",
 					key.Line, key.Value, strings.Join(giveKeys, ", "))
@@ -124,6 +127,7 @@ func (g *GiveSpec) UnmarshalYAML(value *yaml.Node) error {
 		return err
 	}
 	*g = GiveSpec(body)
+	g.thingWritten = written
 	return nil
 }
 

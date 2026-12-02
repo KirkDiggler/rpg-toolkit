@@ -420,6 +420,11 @@ type Encounter struct {
 	// process, for the tests that prove the skip. Never persisted.
 	sightSweepsRun map[MemberID]int
 
+	// given is, for each member, every give of a line's row that has landed
+	// for them in this run (thing_give.go, rpg-project#1451): an item or coins
+	// is given once to each character. Persisted on [EncounterData.Given].
+	given map[MemberID]map[string]bool
+
 	// visibleCache is the floor seen from a cell, by sweep key (rpg-project#879
 	// S2, R4): a bitset over the sweep disk in [field.sweepCells] order, kept
 	// across passes. THE KEY IS THE SOUNDNESS: it fingerprints the observer's

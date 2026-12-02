@@ -1521,6 +1521,22 @@ type GiveSpec struct {
 	// interaction's other carriers who witnessed the line. Optional; absent,
 	// nobody else.
 	HeardBy string `yaml:"heard_by,omitempty" json:"heard_by,omitempty"`
+
+	// Item is an item this entry gives instead of a note (rpg-project#1451):
+	// the id of an entry of the site's `customItems`, given `to: speaker`. A
+	// line's row only; a state gives notes.
+	Item string `yaml:"item,omitempty" json:"item,omitempty"`
+
+	// Coins is an amount of coins this entry gives instead of a note
+	// (rpg-project#1451), as the author writes it: `5 gp`, given `to: speaker`.
+	// Only its shape is judged here (one whole number above zero, a space, one
+	// word); the unit is the rules', read by the host. A line's row only.
+	Coins string `yaml:"coins,omitempty" json:"coins,omitempty"`
+
+	// thingWritten is whether `item` or `coins` was written at all, empty or
+	// not: an empty amount is an entry that gives a thing and says nothing
+	// about it, which is refused, never read as a note.
+	thingWritten bool
 }
 
 // RowGive is a line's row's `give:` (rpg-project#1417): one note, written as

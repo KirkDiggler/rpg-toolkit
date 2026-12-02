@@ -598,6 +598,9 @@ type SpeakOutput struct {
 	// does not apply them; the caller hands each to the rules. Nil when the
 	// row gave none.
 	Statuses []GrantedStatus
+
+	// Given is the things this line's landed row gave its speaker.
+	Given []GivenThing
 }
 
 // Speak reports a line said to a creature or a prop, lands the deed its skill
@@ -780,8 +783,9 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 	// time the row lands.
 	var formed *FormedBubble
 	var statuses []GrantedStatus
+	var given []GivenThing
 	if answered.pick != nil && len(option.Grants) > 0 {
-		if formed, statuses, err = e.applyGrants(option, beaten, answered.pick.Entry, recognitionLine{
+		if formed, statuses, given, err = e.applyGrants(option, beaten, answered.pick.Entry, givenOwner(in.Target, in.Prop), recognitionLine{
 			option: option.ID, speaker: in.Actor, spokenTo: in.Target, witnesses: witnesses, at: at,
 			learners: answered.learners, reach: in.Range,
 			hearers: heardLine.catchers,
@@ -817,7 +821,7 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 
 	return &SpeakOutput{
 		Beaten: beaten, Witnesses: witnesses, Hearers: heardLine.catchers, Deed: landed, Seq: seq, Answered: answered.pick,
-		Formed: formed, Statuses: statuses,
+		Formed: formed, Statuses: statuses, Given: given,
 	}, nil
 }
 

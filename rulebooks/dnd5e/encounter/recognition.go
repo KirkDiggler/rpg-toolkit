@@ -160,6 +160,17 @@ type Consequence struct {
 	// (status_grant.go, rpg-project#1024). The encounter does not apply it;
 	// the landed row returns it on the verb's output. Only on a line's row.
 	ApplyStatus *StatusGrant `json:"applyStatus,omitzero"`
+
+	// Item is: the speaker is given an item an author wrote (thing_give.go,
+	// rpg-project#1451), carried unread. The encounter lands nothing on a
+	// sheet; the landed row returns it on the verb's output. Only on a line's
+	// row.
+	Item *ItemGrant `json:"item,omitzero"`
+
+	// Coins is: the speaker is given an amount of coins, as the author wrote
+	// it ("5 gp"), carried unread: the unit is the rules' to read, so the host
+	// does (thing_give.go). Only on a line's row.
+	Coins string `json:"coins,omitzero"`
 }
 
 // RecognitionHolder names who comes to hold the topic.
@@ -263,7 +274,7 @@ const BeatRecognized = "recognized"
 // the argument is kept only for its callers.
 func validateConsequence(what string, c Consequence, _ bool) error {
 	r := c.Recognize
-	if c.Tells != "" || c.Relocate != nil || c.ApplyStatus != nil {
+	if c.Tells != "" || c.Relocate != nil || c.ApplyStatus != nil || c.Item != nil || c.Coins != "" {
 		return validatePassageGrant(what, c)
 	}
 	switch {
@@ -453,6 +464,10 @@ func cloneGrants(grants []RowGrant) []RowGrant {
 			r := *g.Consequence.Relocate
 			g.Consequence.Relocate = &r
 		}
+		if g.Consequence.Item != nil {
+			item := cloneItemGrant(*g.Consequence.Item)
+			g.Consequence.Item = &item
+		}
 		out = append(out, g)
 	}
 	return out
@@ -483,10 +498,12 @@ func (e *Encounter) grantStatus(g StatusGrant, line recognitionLine, given []Gra
 // (rpg-project#929, #932): the same write an outcome makes, by the same live
 // sight, inside the same Speak. It returns the fight a relocation formed on
 // arrival, if one did (rpg-project#958).
-func (e *Encounter) applyGrants(o Option, beaten bool, row int, line recognitionLine) (*FormedBubble, []GrantedStatus, error) {
+func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner string, line recognitionLine) (*FormedBubble, []GrantedStatus, []GivenThing, error) {
 	var formed *FormedBubble
 	var statuses []GrantedStatus
-	for _, g := range o.Grants {
+	var given []GivenThing
+	var landed []string
+	for i, g := range o.Grants {
 		if g.Failure == beaten || g.Row != row {
 			continue
 		}
@@ -500,12 +517,33 @@ func (e *Encounter) applyGrants(o Option, beaten bool, row int, line recognition
 			formed, err = e.grantRelocate(*c.Relocate, line)
 		case c.ApplyStatus != nil:
 			statuses, err = e.grantStatus(*c.ApplyStatus, line, statuses)
+		case c.Item != nil || c.Coins != "":
+			// ONCE TO EACH CHARACTER IN A RUN: the same member saying it again
+			// is not given it again; it is remembered below, once the whole
+			// row has landed, so a refused line remembers nothing.
+			key := givenKey(owner, o.ID, g.Failure, g.Row, i)
+			if e.hasBeenGiven(line.speaker, key) {
+				continue
+			}
+			thing := GivenThing{Member: line.speaker, Coins: c.Coins}
+			if c.Item != nil {
+				item := cloneItemGrant(*c.Item)
+				thing.Item = &item
+			}
+			given = append(given, thing)
+			landed = append(landed, key)
 		}
 		if err != nil {
-			return nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
+			return nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
 		}
 	}
-	return formed, statuses, nil
+	for i, key := range landed {
+		e.markGiven(line.speaker, key)
+		if err := e.writeGivenBeat(given[i], line.at); err != nil {
+			return nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
+		}
+	}
+	return formed, statuses, given, nil
 }
 
 // holdsAboutAnybody reports whether holder holds topic about ANYBODY: any

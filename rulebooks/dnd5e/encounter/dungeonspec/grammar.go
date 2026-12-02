@@ -397,6 +397,9 @@ type grammar struct {
 	// `apply_status:` is refused — a status the site does not carry cannot
 	// be given.
 	statusIDs map[string]bool
+	// itemIDs is what a row's `give: { item: }` may name (rpg-project#1451):
+	// the site's declared custom items. Nil is none declared.
+	itemIDs map[string]bool
 
 	factionIDs     map[string]int
 	factionMembers map[string][]int
@@ -797,10 +800,18 @@ func (g *grammar) rowGive(at, key string, _ OptionSpec, row AnswerSpec, isProp b
 	if row.Give == nil {
 		return
 	}
-	switch {
-	case isProp:
-		g.fail(at, "%s", errGiveOnProp)
-		return
+	// A PROP HOLDS NOTHING ABOUT ANYBODY, so a note is refused on its row; an
+	// item or coins is handed to the speaker, and a prop's option may give them
+	// (rpg-project#1451).
+	if isProp {
+		noted := false
+		for _, note := range row.Give.Notes {
+			noted = noted || !givesAThing(&note)
+		}
+		if noted {
+			g.fail(at, "%s", errGiveOnProp)
+			return
+		}
 	}
 	// A LIST OF NOTES (rpg-project#1417): each is judged by the rules a single
 	// give is, at the path of the note; a list that names no note, or names one
@@ -814,7 +825,12 @@ func (g *grammar) rowGive(at, key string, _ OptionSpec, row AnswerSpec, isProp b
 		if row.Give.listed {
 			noteAt = fmt.Sprintf("%s[%d]", at, n)
 		}
-		givingOf(noteAt, &note, true, func(path, message string) { g.fail(path, "%s", message) })
+		fail := func(path, message string) { g.fail(path, "%s", message) }
+		if givesAThing(&note) {
+			thingGivingOf(noteAt, &note, g.itemIDs, nil, fail)
+		} else {
+			givingOf(noteAt, &note, true, fail)
+		}
 		for earlier := range n {
 			if sameNote(row.Give.Notes[earlier], note) {
 				g.fail(noteAt, "this note is the one written at give[%d]: the second would only replace the first", earlier)
@@ -831,7 +847,7 @@ const errEmptyGiveList = "a give lists at least one note: write `give: { topic: 
 // held by the same one, about the same ones. The second would only replace
 // the first.
 func sameNote(a, b GiveSpec) bool {
-	return a.Topic == b.Topic && a.To == b.To && a.About == b.About
+	return a.Topic == b.Topic && a.Item == b.Item && a.Coins == b.Coins && a.To == b.To && a.About == b.About
 }
 
 // applyStatus judges a row's `apply_status:` (rpg-project#990), at its own

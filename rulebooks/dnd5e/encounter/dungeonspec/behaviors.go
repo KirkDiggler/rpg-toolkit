@@ -735,6 +735,15 @@ func stateOutcomesOf(
 			}
 			g, rec := c.Give, true
 			giveAt := itemAt + ".give"
+			// ONLY A LINE'S ROW GIVES A THING FOR NOW (rpg-project#1451).
+			if givesAThing(g) {
+				for _, word := range []struct{ key, value string }{{"item", g.Item}, {"coins", g.Coins}} {
+					if word.value != "" {
+						add(giveAt+"."+word.key, errStateGivesNoThing)
+					}
+				}
+				continue
+			}
 			if g.Topic == "" {
 				add(giveAt+".topic", "a give names the topic given: write `topic: <topic>`")
 				rec = false

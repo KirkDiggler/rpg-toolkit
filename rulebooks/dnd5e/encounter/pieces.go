@@ -179,6 +179,7 @@ type rosterPiece struct {
 type knowledgePiece struct {
 	Discovery     map[MemberID]DiscoveryStateData            `json:"discovery,omitempty"`
 	SneakVerdicts map[MemberID]map[MemberID]SneakVerdictData `json:"sneak_verdicts,omitempty"`
+	Given         map[MemberID][]string                      `json:"given,omitempty"`
 }
 
 // observerPiece is an [ObserverPiece]'s shape: the observer's holdings and,
@@ -234,7 +235,7 @@ func SplitPieces(in *SplitPiecesInput) (*SplitPiecesOutput, error) {
 	}); err != nil {
 		return nil, err
 	}
-	if err := add(PieceKnowledge, knowledgePiece{Discovery: d.Discovery, SneakVerdicts: d.SneakVerdicts}); err != nil {
+	if err := add(PieceKnowledge, knowledgePiece{Discovery: d.Discovery, SneakVerdicts: d.SneakVerdicts, Given: d.Given}); err != nil {
 		return nil, err
 	}
 	if err := add(PieceJournal, d.Journal); err != nil {
@@ -322,7 +323,7 @@ func JoinPieces(in *JoinPiecesInput) (*EncounterData, error) {
 		Log: head.Log, SiteHash: head.SiteHash, Endings: head.Endings, Retention: head.Retention,
 		Outcome: roster.Outcome, Doors: roster.Doors, SightAreas: roster.SightAreas,
 		Sharing: roster.Sharing, Reserve: roster.Reserve, EverMembers: roster.EverMembers, Pause: roster.Pause, RollWindows: roster.RollWindows,
-		Discovery: know.Discovery, SneakVerdicts: know.SneakVerdicts,
+		Discovery: know.Discovery, SneakVerdicts: know.SneakVerdicts, Given: know.Given,
 		Journal: journal,
 		Members: []MemberData{},
 	}

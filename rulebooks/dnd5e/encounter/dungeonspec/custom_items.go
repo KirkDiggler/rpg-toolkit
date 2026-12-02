@@ -93,6 +93,15 @@ func sortedItemIDs(items map[string]CustomItemSpec) []string {
 	return ids
 }
 
+// itemIDsOf is every declared item id, a misshapen one included.
+func itemIDsOf(items map[string]CustomItemSpec) map[string]bool {
+	out := make(map[string]bool, len(items))
+	for id := range items {
+		out[id] = true
+	}
+	return out
+}
+
 // itemIDWritable reports whether an id is non-empty and made of letters,
 // digits, `-` and `_`.
 func itemIDWritable(id string) bool {
@@ -136,11 +145,19 @@ func customItemsDeclared(items map[string]CustomItemSpec, add errSink) map[strin
 		if name, ok := it[itemName].(string); !ok || strings.TrimSpace(name) == "" {
 			add(at+"."+itemName, "a custom item needs a name: the words a player sees")
 		}
-		if slot, ok := it[itemSlot].(string); !ok || strings.TrimSpace(slot) == "" {
-			add(at+"."+itemSlot, "a custom item needs a slot: where it is worn")
-		}
-		if lets, ok := it[itemLets].([]any); !ok || len(lets) == 0 {
-			add(at+"."+itemLets, "a custom item needs lets as a non-empty list: what it lets its wearer do")
+		// A CARRIED ITEM (rpg-project#1451): a key, a toy, a letter. No `slot`, no
+		// `lets` and no `charges` is an item that is only carried; any of them
+		// makes it a worn one, which needs both `slot` and `lets`.
+		_, slotWritten := it[itemSlot]
+		_, letsWritten := it[itemLets]
+		_, chargesWritten := it[itemCharges]
+		if slotWritten || letsWritten || chargesWritten {
+			if slot, ok := it[itemSlot].(string); !ok || strings.TrimSpace(slot) == "" {
+				add(at+"."+itemSlot, "a custom item needs a slot: where it is worn")
+			}
+			if lets, ok := it[itemLets].([]any); !ok || len(lets) == 0 {
+				add(at+"."+itemLets, "a custom item needs lets as a non-empty list: what it lets its wearer do")
+			}
 		}
 		if unique, written := it[itemUnique]; written {
 			if _, ok := unique.(bool); !ok {

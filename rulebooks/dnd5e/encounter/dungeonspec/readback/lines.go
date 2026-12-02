@@ -167,22 +167,36 @@ func (b *builder) rowStatements(o encounter.Option, line, heading, p string, t l
 			// names it; a give written bare is `give`, as it always was. A row
 			// of two or more notes says the order matters (rpg-project#1418):
 			// each note lands and wakes before the next lands.
-			notes := 0
+			// The row's notes, items and coins are one list, `give`, and each is
+			// said at its own index (rpg-project#1451).
+			gives := func(c encounter.Consequence) bool { return c.Recognize != nil || c.Item != nil || c.Coins != "" }
+			notes, onlyNotes := 0, true
 			for _, g := range o.Grants {
-				if g.Failure == verdict.failure && g.Row == k && g.Consequence.Recognize != nil {
+				if g.Failure == verdict.failure && g.Row == k && gives(g.Consequence) {
 					notes++
+					onlyNotes = onlyNotes && g.Consequence.Recognize != nil
 				}
 			}
 			noted := 0
 			for _, g := range o.Grants {
-				if g.Failure == verdict.failure && g.Row == k && g.Consequence.Recognize != nil {
+				if g.Failure == verdict.failure && g.Row == k && gives(g.Consequence) {
 					at := b.doc.item(path+".give", noted)
 					noted++
-					st := b.grantStatement(o, *g.Consequence.Recognize, lead, at, t,
-						foldInfo{line: heading, verdict: verdictWord, site: site, who: t.about.ID})
+					var st Statement
+					if g.Consequence.Recognize != nil {
+						st = b.grantStatement(o, *g.Consequence.Recognize, lead, at, t,
+							foldInfo{line: heading, verdict: verdictWord, site: site, who: t.about.ID})
+					} else {
+						st = b.thingStatement(g.Consequence, lead, at, t,
+							foldInfo{line: heading, verdict: verdictWord, site: site, who: t.about.ID})
+					}
 					if notes > 1 {
-						st.Sentence += fmt.Sprintf(" This row gives %d notes, told in the order written: one who is woken by an earlier "+
-							"note has not yet been told the later ones.", notes)
+						what := "notes"
+						if !onlyNotes {
+							what = "things and notes"
+						}
+						st.Sentence += fmt.Sprintf(" This row gives %d %s, told in the order written: one who is woken by an earlier "+
+							"note has not yet been told the later ones.", notes, what)
 					}
 					out = append(out, st)
 				}
@@ -464,4 +478,22 @@ func contains(ids []string, id string) bool {
 		}
 	}
 	return false
+}
+
+// thingStatement says one item or one sum of coins a line's row gives: to the
+// speaker, once to each character in a run, handed back by the encounter for
+// its host to land (rpg-project#1451).
+func (b *builder) thingStatement(c encounter.Consequence, lead, path string, t lineTarget, f foldInfo) Statement {
+	once := "once to each character in a run: the encounter hands it back to the host that lands it, and a character who says " +
+		"the line again is not given it again."
+	if c.Item != nil {
+		name := b.itemName(c.Item.ID)
+		s := fmt.Sprintf("%s, the speaker is given the item %s (%s), %s", lead, said(name), quote(c.Item.ID), once)
+		f.text = fmt.Sprintf("the speaker is given the item %s, once to each character in a run", said(name))
+		return b.fstmt(KindLineGrant, t.about, path, s, f, Connection{Kind: ConnItem, ID: c.Item.ID, Role: RoleGives})
+	}
+	s := fmt.Sprintf("%s, the speaker is given %s, %s", lead, quote(c.Coins), once)
+	f.text = fmt.Sprintf("the speaker is given %s, once to each character in a run", quote(c.Coins))
+
+	return b.fstmt(KindLineGrant, t.about, path, s, f)
 }

@@ -103,6 +103,9 @@ type InteractOutput struct {
 	// Statuses are [SpeakOutput.Statuses], for a thing done: the status
 	// effects this option's landed row gave the actor. Nil when none.
 	Statuses []GrantedStatus
+
+	// Given is [SpeakOutput.Given], for a thing done.
+	Given []GivenThing
 }
 
 // Interact confirms a player can reach a placed world NPC: both exist, the
