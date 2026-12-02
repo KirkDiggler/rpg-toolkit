@@ -22,6 +22,12 @@ type EquipInput struct {
 	// loads and attaches it on its own transient interaction surface.
 	Character *character.Data
 
+	// Others are the other participants of the scene, every one of them (R3):
+	// whoever holds a cast the equipper keeps up, so the equipper binds with
+	// the members of its own cast present. Empty is an equip with nobody
+	// else, which behaves as it always did.
+	Others []Participant
+
 	// Slot is the slot the change names. Required.
 	Slot character.InventorySlot
 
@@ -46,6 +52,11 @@ type EquipOutput struct {
 	// Character is an independently owned snapshot of the attached sheet after
 	// the change was paid for and applied.
 	Character *character.Data
+
+	// DirtyCharacters is every sheet the equip changed, the equipper's
+	// included: read this one and save every sheet in it.
+	// [EquipOutput.Character] is the equipper's own snapshot alone.
+	DirtyCharacters []*character.Data
 
 	// Slot is the slot the change named: the one the items moved through,
 	// what the session hands encounter.RecordEquipInput.Slot.
@@ -130,8 +141,16 @@ func equipOn(
 		return nil, err
 	}
 
+	// The equipper and everyone handed in beside them, attached together as a
+	// check attaches its cast: binding the equipper alone refuses a member who
+	// keeps a cast up on somebody else.
+	participants, err := castWithOthers(one, in.Others)
+	if err != nil {
+		return nil, err
+	}
+
 	cast, err := attachAll(ctx, surf, &attachAllInput{
-		Participants: []Participant{one},
+		Participants: participants,
 		Roller:       refusingRoller{},
 		// Strict: this entry writes the sheet back, so a dropped effect would
 		// be persisted as a deletion.
@@ -173,6 +192,18 @@ func equipOn(
 		return nil, fmt.Errorf("resolution: equip %q: %w", one.ID(), err)
 	}
 	out.Character = changed
+	// The equipper's own sheet is always among them (the record just written);
+	// another sheet is there only when it came through changed.
+	dirty, err := dirtyCharacters(cast)
+	if err != nil {
+		return nil, err
+	}
+	out.DirtyCharacters = append(out.DirtyCharacters, changed)
+	for _, sheet := range dirty {
+		if sheet.ID != one.ID() {
+			out.DirtyCharacters = append(out.DirtyCharacters, sheet)
+		}
+	}
 
 	return out, nil
 }
