@@ -224,8 +224,15 @@ func (m *Manager) equipSeated(
 		return nil, err
 	}
 
+	// EVERYONE THE CHANGE CAN TOUCH IS HANDED IN (rpg-project#989): a member
+	// who keeps a cast up on someone else holds a record that binds to them,
+	// and the change is saved for every sheet it changed, not only this one.
+	others, err := m.othersOf(ctx, scope, sheets, &pendingSheets{}, id, true)
+	if err != nil {
+		return nil, err
+	}
 	changed, err := resolution.Equip(ctx, &resolution.EquipInput{
-		Character: record, Slot: slot, ItemID: item, Fight: fight,
+		Character: record, Slot: slot, ItemID: item, Fight: fight, Others: others,
 	})
 	if err != nil {
 		return nil, translateResolution(err)
@@ -236,6 +243,11 @@ func (m *Manager) equipSeated(
 	// record.
 	if err := sheets.save(ctx, changed.Character); err != nil {
 		return nil, err
+	}
+	for _, peer := range changed.DirtyCharacters {
+		if err := sheets.save(ctx, peer); err != nil {
+			return nil, err
+		}
 	}
 
 	stowed, drawn := equipmentMoves(changed.Slot, changed.Stowed), equipmentMoves(changed.Slot, changed.Drawn)
