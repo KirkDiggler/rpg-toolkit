@@ -41,8 +41,13 @@ type frozenCheck struct {
 	// disagree with its own dice (rpg-project#462 R1).
 	Calculation *dnd5eEvents.RollCalculation `json:"calculation"`
 
-	// Offer is what was put on the table.
+	// Offer is what was put on the table: the one being asked about now.
 	Offer dnd5eEvents.Offer `json:"offer"`
+
+	// Remaining is every offer still to ask after Offer, in the order they
+	// were gathered. Empty (and absent from the bytes) when Offer is the last
+	// question, which is every check that was ever posed with one offer.
+	Remaining []dnd5eEvents.Offer `json:"remaining,omitempty"`
 }
 
 // poseCheckInput is what [poseCheck] needs to freeze one posed check.
@@ -55,24 +60,20 @@ type poseCheckInput struct {
 }
 
 // poseCheck stops the check and hands its state out as bytes — the check
-// sibling of [strikeMachine.pose]. Same two refusals, for the same reasons:
-// an offer whose audience is not the checker, or more than one offer on one
-// roll, is a window this slice has not designed a freeze for.
+// sibling of [strikeMachine.pose]. It asks about the FIRST offer, in the order
+// they were gathered, and freezes the rest to be asked after it.
+//
+// Every offer is checked before any is asked: one whose audience is not the
+// checker is a window this slice has not designed a freeze for, and a ref-less
+// or die-less offer is nothing to ask about.
 func poseCheck(in poseCheckInput) (*Pause, error) {
-	if len(in.offers) > 1 {
-		return nil, fmt.Errorf("%w: %d offers on one check, and this build poses one question",
-			ErrNotOffered, len(in.offers))
-	}
-	offer := in.offers[0]
-	if offer.Audience != in.checkerID {
-		return nil, fmt.Errorf("%w: %q offered on %q's check, and only the checker is asked here",
-			ErrNotOffered, offer.Audience, in.checkerID)
-	}
-	if offer.Ref == nil || offer.Die == "" {
-		return nil, fmt.Errorf("%w: an offer with no ref or no die is nothing to ask about", ErrNotOffered)
+	for _, offer := range in.offers {
+		if err := validateCheckOffer(in.checkerID, offer); err != nil {
+			return nil, err
+		}
 	}
 
-	frozen, err := writeFrozen(machineCheck, PauseCheckRoll, frozenCheck{
+	frozen := frozenCheck{
 		CheckerID:    in.checkerID,
 		Applied:      in.applied,
 		DC:           in.result.DC,
@@ -82,8 +83,31 @@ func poseCheck(in poseCheckInput) (*Pause, error) {
 		IsNat20:      in.result.IsNat20,
 		BonusSources: in.result.BonusSources,
 		Calculation:  dnd5eEvents.CloneRollCalculation(in.calculation),
-		Offer:        offer,
-	})
+		Offer:        in.offers[0],
+		Remaining:    in.offers[1:],
+	}
+	if len(frozen.Remaining) == 0 {
+		frozen.Remaining = nil
+	}
+	return pauseCheck(&frozen)
+}
+
+// validateCheckOffer refuses an offer the check cannot ask the checker about.
+func validateCheckOffer(checkerID string, offer dnd5eEvents.Offer) error {
+	if offer.Audience != checkerID {
+		return fmt.Errorf("%w: %q offered on %q's check, and only the checker is asked here",
+			ErrNotOffered, offer.Audience, checkerID)
+	}
+	if offer.Ref == nil || offer.Die == "" {
+		return fmt.Errorf("%w: an offer with no ref or no die is nothing to ask about", ErrNotOffered)
+	}
+	return nil
+}
+
+// pauseCheck freezes one question about frozen.Offer, with the arithmetic as it
+// stands in frozen — the first question, and every later one, are posed here.
+func pauseCheck(frozen *frozenCheck) (*Pause, error) {
+	raw, err := writeFrozen(machineCheck, PauseCheckRoll, *frozen)
 	if err != nil {
 		return nil, err
 	}
@@ -91,13 +115,13 @@ func poseCheck(in poseCheckInput) (*Pause, error) {
 	return &Pause{
 		Kind: PauseCheckRoll,
 		Ask: Ask{
-			Audience:    offer.Audience,
-			Offer:       offerFromRoll(offer),
-			Roll:        in.result.Roll,
-			Total:       in.calculation.Total,
-			Calculation: dnd5eEvents.CloneRollCalculation(in.calculation),
+			Audience:    frozen.Offer.Audience,
+			Offer:       offerFromRoll(frozen.Offer),
+			Roll:        frozen.Roll,
+			Total:       frozen.Total,
+			Calculation: dnd5eEvents.CloneRollCalculation(frozen.Calculation),
 		},
-		Frozen: frozen,
+		Frozen: raw,
 	}, nil
 }
 
@@ -126,6 +150,15 @@ type CheckResumeInput struct {
 // It starts where the pause was: apply the answer, then hand back the same
 // [CheckOutput] a finished [MakeCheck] would. Nothing is re-rolled and
 // nothing is re-folded.
+//
+// A check that was posed with several offers asks about one at a time, in the
+// order they were gathered. After an answer the check may still miss with an
+// offer left: the output is then [CheckOutput.Posed] for the next offer, and
+// carries no Result. [CheckOutput.DirtyCharacter] is set on that output too
+// when the die just taken changed the sheet, and the host stores it before it
+// answers the next question. A die that makes the check pass lands the verdict
+// and the offers still left are never asked and never spent. Declining every
+// offer is [Decline] repeated until Posed is nil.
 //
 // It refuses a frozen header whose version is not [PauseVersion] with
 // [ErrStalePause], a header whose machine is not a check's with
@@ -174,9 +207,10 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 	if frozen.Calculation.Total != frozen.Total {
 		return nil, fmt.Errorf("%w: total does not match the frozen calculation", ErrBadFrozen)
 	}
-	if frozen.Offer.Audience != frozen.CheckerID {
-		return nil, fmt.Errorf("%w: the offer names %q on %q's roll",
-			ErrNotOffered, frozen.Offer.Audience, frozen.CheckerID)
+	for _, offer := range append([]dnd5eEvents.Offer{frozen.Offer}, frozen.Remaining...) {
+		if err := validateCheckOffer(frozen.CheckerID, offer); err != nil {
+			return nil, err
+		}
 	}
 
 	if in.Character == nil {
@@ -271,6 +305,22 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 			return nil, fmt.Errorf("resolution: check for %q: %w", ch.GetID(), err)
 		}
 		dirty = written
+	}
+
+	// The check still misses and an offer is left: ask about the next one, with
+	// the arithmetic so far frozen. A check that now passes lands its verdict
+	// and leaves the rest unasked and unspent.
+	if len(frozen.Remaining) > 0 && total < frozen.DC {
+		frozen.Offer, frozen.Remaining = frozen.Remaining[0], frozen.Remaining[1:]
+		if len(frozen.Remaining) == 0 {
+			frozen.Remaining = nil
+		}
+		frozen.Calculation, frozen.Total = calculation, total
+		next, err := pauseCheck(&frozen)
+		if err != nil {
+			return nil, err
+		}
+		return &CheckOutput{Posed: next, DirtyCharacter: dirty}, nil
 	}
 
 	result := &checks.AbilityCheckResult{
