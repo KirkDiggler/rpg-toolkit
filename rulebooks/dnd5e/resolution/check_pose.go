@@ -141,6 +141,11 @@ type CheckResumeInput struct {
 	// declining needs a sheet to attach.
 	Character *character.Data
 
+	// Others are handed in again at the resume, fresh, exactly as Character
+	// is: the frozen state carries none of them. Pass the same participants
+	// the check was made with, each as the host now stores them.
+	Others []Participant
+
 	// Roller rolls the offered die. REQUIRED when the answer takes.
 	Roller dice.Roller
 }
@@ -229,9 +234,13 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 		return nil, fmt.Errorf("%w: resuming %q's check with %q's sheet",
 			ErrBadParticipant, frozen.CheckerID, one.ID())
 	}
+	participants, err := castWithOthers(one, in.Others)
+	if err != nil {
+		return nil, err
+	}
 
 	cast, err := attachAll(ctx, surf, &attachAllInput{
-		Participants: []Participant{one},
+		Participants: participants,
 		Roller:       refusingRoller{},
 	})
 	if err != nil {
@@ -298,13 +307,9 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 		return nil, fmt.Errorf("resolution: teardown: %w", tearErr)
 	}
 
-	var dirty *character.Data
-	if ch.IsDirty() {
-		written, err := ch.ToData()
-		if err != nil {
-			return nil, fmt.Errorf("resolution: check for %q: %w", ch.GetID(), err)
-		}
-		dirty = written
+	dirty, dirtyAll, err := checkDirty(cast, ch)
+	if err != nil {
+		return nil, fmt.Errorf("resolution: check for %q: %w", ch.GetID(), err)
 	}
 
 	// The check still misses and an offer is left: ask about the next one, with
@@ -320,7 +325,7 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 		if err != nil {
 			return nil, err
 		}
-		return &CheckOutput{Posed: next, DirtyCharacter: dirty}, nil
+		return &CheckOutput{Posed: next, DirtyCharacter: dirty, DirtyCharacters: dirtyAll}, nil
 	}
 
 	result := &checks.AbilityCheckResult{
@@ -335,6 +340,7 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 	}
 
 	return &CheckOutput{
-		Result: result, Applied: frozen.Applied, Calculation: calculation, DirtyCharacter: dirty,
+		Result: result, Applied: frozen.Applied, Calculation: calculation,
+		DirtyCharacter: dirty, DirtyCharacters: dirtyAll,
 	}, nil
 }
