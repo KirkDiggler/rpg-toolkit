@@ -219,6 +219,41 @@ func (e *Encounter) readRollFor(audience MemberID, f *RollFor) (*rollWindowRecor
 	return rec, nil
 }
 
+// continueRollFor is the record of a second question on one roll: a copy of
+// the earlier open record's line and scene, with nothing about reach or sight
+// read again. The earlier window must be open and for the same actor and the
+// same line at the same revision. The doors a landing asks that are not about
+// reach or sight are asked now, as a landing asks them. It writes nothing.
+//
+// Errors: [ErrInvalidData] (no For), [ErrNoRollWindow] (the earlier window is
+// not open, or is for another line), and every refusal [Encounter.askLanding]
+// returns.
+func (e *Encounter) continueRollFor(in *RollWindowInput) (*rollWindowRecord, error) {
+	if in.For == nil {
+		return nil, fmt.Errorf("record roll window: a continuing window names its line: %w", ErrInvalidData)
+	}
+	earlier, ok := e.rollWindows[in.Continues]
+	if !ok {
+		return nil, fmt.Errorf("record roll window: continues window %d: %w", in.Continues, ErrNoRollWindow)
+	}
+	f := in.For
+	if earlier.audience != in.Audience || earlier.target != f.Target || earlier.prop != f.Prop || earlier.door != f.Door ||
+		earlier.option != f.OptionID || earlier.revision != f.Revision {
+		return nil, fmt.Errorf("record roll window: window %d is not for this line: %w", in.Continues, ErrNoRollWindow)
+	}
+	rec := *earlier
+	rec.scene = sceneRecord{
+		where:     earlier.scene.where,
+		witnesses: slices.Clone(earlier.scene.witnesses),
+		facets:    slices.Clone(earlier.scene.facets),
+	}
+	if err := e.askLanding(&rec); err != nil {
+		return nil, err
+	}
+
+	return &rec, nil
+}
+
 // landedWindow is the record a verb that names a roll window lands in, or
 // [ErrNoRollWindow]: there is none open under that seq, or it is the record of
 // another actor's or another line. A revision the verb carries must be the
