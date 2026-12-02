@@ -39,7 +39,7 @@ func ringSite(t *testing.T, pairs ...string) string {
 // ownedNamed is the sheet's items whose rules name is name, in sheet order.
 func ownedNamed(data *character.Data, name string) []string {
 	var out []string
-	for _, item := range data.Items {
+	for _, item := range heldAuthored(data) {
 		if item.Description.Name == name {
 			out = append(out, item.ID)
 		}
@@ -125,10 +125,10 @@ func TestASheetFromBeforeTheWordStillLeavesTheCloak(t *testing.T) {
 	_, err := first.loot("alice")
 	require.NoError(t, err)
 	old := first.stored("alice")
-	require.Len(t, old.Items, 1)
-	require.True(t, old.Items[0].Description.Unique, "saved now, with the word")
-	id := old.Items[0].ID
-	old.Items[0].Description.Unique = false // as session v0.214.0 saved it
+	require.Len(t, heldAuthored(old), 1)
+	require.True(t, heldAuthored(old)[0].Description.Unique, "saved now, with the word")
+	id := heldAuthored(old)[0].ID
+	heldAuthored(old)[0].Description.Unique = false // as session v0.214.0 saved it
 	require.NoError(t, first.chars.SaveCharacter(context.Background(), old))
 
 	second := newCloakSceneOn(t, cloakSite(t), "sess-2", first.chars, "alice")

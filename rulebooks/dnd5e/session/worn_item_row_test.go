@@ -64,14 +64,16 @@ func wornDescription(id, name string, slots ...string) magicitems.Description {
 
 func cloakItem(t *testing.T, id string) magicitems.Data {
 	t.Helper()
-	item, err := magicitems.New(id, wornDescription("lieutenants-cloak", cloakName, "cloak"))
+	item, err := magicitems.New(id, wornDescription("lieutenants-cloak", cloakName, "cloak"),
+		magicitems.Stamp{Site: "site", Item: "lieutenants-cloak", Version: "v1"})
 	require.NoError(t, err)
 	return item
 }
 
 func ringItem(t *testing.T, id string) magicitems.Data {
 	t.Helper()
-	item, err := magicitems.New(id, wornDescription("ring-"+id, "Ring "+id, "ring_left", "ring_right"))
+	item, err := magicitems.New(id, wornDescription("ring-"+id, "Ring "+id, "ring_left", "ring_right"),
+		magicitems.Stamp{Site: "site", Item: "ring-" + id, Version: "v1"})
 	require.NoError(t, err)
 	return item
 }
@@ -173,7 +175,7 @@ func (f *wornFight) nextTurn() {
 }
 
 func itemLeft(data *character.Data, id string) int {
-	for _, item := range data.Items {
+	for _, item := range heldAuthored(data) {
 		if item.ID == id {
 			return item.Left["charges"]
 		}
@@ -399,4 +401,16 @@ func TestTwoRingsAreTwoMoreRowsEachPaidOnItsOwn(t *testing.T) {
 	require.Zero(t, itemLeft(saved, "ring-a"))
 	require.Zero(t, itemLeft(saved, "ring-b"))
 	require.Equal(t, 1, saved.Resources[resources.SecondWind].Current, "the member's own was never touched")
+}
+
+// heldAuthored is the authored copies a sheet holds, as pointers into its one
+// inventory list, so a test that changes a copy changes the sheet's.
+func heldAuthored(sheet *character.Data) []*magicitems.Data {
+	var out []*magicitems.Data
+	for i := range sheet.Inventory {
+		if sheet.Inventory[i].Authored != nil {
+			out = append(out, sheet.Inventory[i].Authored)
+		}
+	}
+	return out
 }

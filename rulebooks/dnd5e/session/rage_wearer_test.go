@@ -54,7 +54,7 @@ func rageCloak(t *testing.T, id string) magicitems.Data {
 				Uses:       1,
 			},
 		},
-	})
+	}, magicitems.Stamp{Site: "site", Item: "cloak-of-fury", Version: "v1"})
 	require.NoError(t, err)
 	return item
 }
@@ -149,7 +149,7 @@ func TestTheWearersRageIsOfferedAsABonusActionForACharge(t *testing.T) {
 	require.True(t, row.Available)
 	require.Nil(t, row.Why)
 	require.Equal(t, 2, itemLeft(f.stored(), f.cloak), "the count is 2 of 2")
-	require.Equal(t, 2, f.stored().Items[0].Description.Pools["charges"].Maximum)
+	require.Equal(t, 2, heldAuthored(f.stored())[0].Description.Pools["charges"].Maximum)
 }
 
 // Test 7. She uses it through Manager.Activate.

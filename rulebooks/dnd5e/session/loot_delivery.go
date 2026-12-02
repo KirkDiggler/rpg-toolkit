@@ -59,7 +59,7 @@ func takenItemID(sessionID, body, itemID string) string {
 }
 
 // leaveFor is the ids of the site items the looter already owns, read from
-// the sheet alone: every owned item whose description names a site item
+// the sheet alone (the authored rows of its one inventory): every owned item whose description names a site item
 // ("site", "items", <x>) and whose id is [siteItemID] of this site and <x>.
 // Those are the items the looter leaves on the body, and the sheet is all it
 // takes to know them, with no knowledge of the body. A nil sheet owns nothing.
@@ -73,7 +73,11 @@ func leaveFor(siteKey string, sheet *character.Data) []string {
 		return nil
 	}
 	var leave []string
-	for _, item := range sheet.Items {
+	for _, row := range sheet.Inventory {
+		item := row.Authored
+		if item == nil {
+			continue
+		}
 		ref := item.Description.Ref
 		if ref.Module != "site" || ref.Type != "items" {
 			continue
@@ -93,7 +97,14 @@ func leaveFor(siteKey string, sheet *character.Data) []string {
 // Errors: [ErrUnknownContent] when the rules refuse the author's block (the
 // rules' sentence names the item and the word), or the rulebook's own error
 // when the item cannot be made or added.
-func deliverTaken(sessionID, siteKey, body string, sheet *character.Data, taken []encounter.TakenItem) error {
+//
+// Each copy is STAMPED with where it was copied from (rpg-project#1448): the
+// site's key, the item's id in that site, and siteVersion, the content hash
+// of the compiled site the run was launched from, so a deliberate repair is
+// possible later and an author's edit never reaches a copy by accident.
+func deliverTaken(
+	sessionID, siteKey, siteVersion, body string, sheet *character.Data, taken []encounter.TakenItem,
+) error {
 	for _, t := range taken {
 		compiled, err := magicitems.Compile(&magicitems.CompileInput{ID: t.Grant.ID, Authored: t.Grant.Item})
 		if err != nil {
@@ -103,7 +114,9 @@ func deliverTaken(sessionID, siteKey, body string, sheet *character.Data, taken 
 		if compiled.Description.Unique {
 			id = siteItemID(siteKey, t.Grant.ID)
 		}
-		item, err := magicitems.New(id, compiled.Description)
+		item, err := magicitems.New(id, compiled.Description, magicitems.Stamp{
+			Site: siteKey, Item: t.Grant.ID, Version: siteVersion,
+		})
 		if err != nil {
 			return fmt.Errorf("item %q taken from %q: %w", t.Grant.ID, body, err)
 		}

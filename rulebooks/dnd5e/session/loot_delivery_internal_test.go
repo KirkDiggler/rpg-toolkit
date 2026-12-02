@@ -17,6 +17,15 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 )
 
+// rowsOf puts authored copies on the one inventory list, as rows.
+func rowsOf(items ...magicitems.Data) []character.InventoryItemData {
+	rows := make([]character.InventoryItemData, 0, len(items))
+	for i := range items {
+		rows = append(rows, character.InventoryItemData{Authored: &items[i]})
+	}
+	return rows
+}
+
 // Test 5. An item's id on the looter's sheet is the site's item.
 func TestSiteItemID(t *testing.T) {
 	id := siteItemID("castle", "lieutenants-cloak")
@@ -40,25 +49,25 @@ func TestLeaveIsDerivedFromTheSheetAlone(t *testing.T) {
 			Ref: core.Ref{Module: "site", Type: "items", ID: id}, Name: id}}
 	}
 	cloak := siteItem("lieutenants-cloak", siteItemID("castle", "lieutenants-cloak"))
-	sheet := &character.Data{ID: "alice", Items: []magicitems.Data{cloak}}
+	sheet := &character.Data{ID: "alice", Inventory: rowsOf(cloak)}
 
 	require.Equal(t, []string{"lieutenants-cloak"}, leaveFor("castle", sheet), "the site's own cloak is left")
 	require.Empty(t, leaveFor("keep", sheet), "another site's cloak is another item")
 	require.Empty(t, leaveFor("", sheet))
 
 	old := siteItem("lieutenants-cloak", "lieutenants-cloak-1268cede")
-	require.Empty(t, leaveFor("castle", &character.Data{Items: []magicitems.Data{old}}),
+	require.Empty(t, leaveFor("castle", &character.Data{Inventory: rowsOf(old)}),
 		"an item under an old id made from a run and a body is another item")
 
 	catalogue := magicitems.Data{ID: siteItemID("castle", "lieutenants-cloak"), Description: magicitems.Description{
 		Ref: core.Ref{Module: "dnd5e", Type: "items", ID: "lieutenants-cloak"}, Name: "x"}}
-	require.Empty(t, leaveFor("castle", &character.Data{Items: []magicitems.Data{catalogue}}),
+	require.Empty(t, leaveFor("castle", &character.Data{Inventory: rowsOf(catalogue)}),
 		"a catalogue item is not a site item")
 
 	require.Empty(t, leaveFor("castle", &character.Data{}), "no items, nothing to leave")
 	require.Empty(t, leaveFor("castle", nil), "no sheet, nothing to leave")
 
-	two := &character.Data{Items: []magicitems.Data{cloak, siteItem("ring", siteItemID("castle", "ring"))}}
+	two := &character.Data{Inventory: rowsOf(cloak, siteItem("ring", siteItemID("castle", "ring")))}
 	require.Equal(t, []string{"lieutenants-cloak", "ring"}, leaveFor("castle", two), "every owned site item, in sheet order")
 }
 
@@ -68,10 +77,10 @@ func TestDeliverTakenRefusesWhatTheRulesRefuse(t *testing.T) {
 	sheet := &character.Data{ID: "alice"}
 	bad := encounter.ItemGrant{ID: "lieutenants-cloak", Name: "Lieutenant's cloak",
 		Item: json.RawMessage(`{"name":"Lieutenant's cloak","slot":"cape","lets":[{"use":"second wind","with":{"level":1}}]}`)}
-	err := deliverTaken("sess", "castle", "guard", sheet, []encounter.TakenItem{{Member: "alice", Grant: bad}})
+	err := deliverTaken("sess", "castle", "v1", "guard", sheet, []encounter.TakenItem{{Member: "alice", Grant: bad}})
 	require.ErrorIs(t, err, ErrUnknownContent)
 	require.Contains(t, err.Error(), "lieutenants-cloak")
-	require.Empty(t, sheet.Items)
+	require.Empty(t, sheet.Inventory)
 }
 
 // emptyCharacters holds no sheet and refuses every save.
@@ -139,10 +148,11 @@ func TestDeliverTakenPicksTheIDByTheWord(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sheet := &character.Data{ID: "alice"}
-			require.NoError(t, deliverTaken("sess", "castle", "guard", sheet, []encounter.TakenItem{block(tc.word)}))
-			require.Len(t, sheet.Items, 1)
-			require.Equal(t, tc.want, sheet.Items[0].ID)
-			require.Equal(t, tc.unique, sheet.Items[0].Description.Unique)
+			require.NoError(t, deliverTaken("sess", "castle", "v1", "guard", sheet, []encounter.TakenItem{block(tc.word)}))
+			require.Len(t, sheet.Inventory, 1)
+			require.NotNil(t, sheet.Inventory[0].Authored)
+			require.Equal(t, tc.want, sheet.Inventory[0].Authored.ID)
+			require.Equal(t, tc.unique, sheet.Inventory[0].Authored.Description.Unique)
 		})
 	}
 }
