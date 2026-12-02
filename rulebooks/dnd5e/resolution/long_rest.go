@@ -15,7 +15,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/customization"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 )
 
@@ -169,12 +168,11 @@ func cloneCharacterData(in *character.Data) *character.Data {
 	out.ArmorProficiencies = slices.Clone(in.ArmorProficiencies)
 	out.WeaponProficiencies = slices.Clone(in.WeaponProficiencies)
 	out.ToolProficiencies = slices.Clone(in.ToolProficiencies)
-	out.Inventory = slices.Clone(in.Inventory)
+	out.Inventory = cloneInventory(in.Inventory)
 	out.EquipmentSlots = maps.Clone(in.EquipmentSlots)
 	out.Resources = maps.Clone(in.Resources)
 	out.KnownCantrips = slices.Clone(in.KnownCantrips)
 	out.KnownSpells = slices.Clone(in.KnownSpells)
-	out.Items = cloneItems(in.Items)
 	out.Features = cloneRawMessages(in.Features)
 	out.Conditions = cloneRawMessages(in.Conditions)
 	if in.ActionEconomy != nil {
@@ -186,20 +184,6 @@ func cloneCharacterData(in *character.Data) *character.Data {
 	return &out
 }
 
-// cloneItems gives the copy its own items: a new slice whose every element
-// owns its description and its map of charges left. A nil list stays nil.
-func cloneItems(in []magicitems.Data) []magicitems.Data {
-	if in == nil {
-		return nil
-	}
-
-	out := make([]magicitems.Data, len(in))
-	for i := range in {
-		out[i] = in[i].Clone()
-	}
-	return out
-}
-
 func cloneRawMessages(in []json.RawMessage) []json.RawMessage {
 	if in == nil {
 		return nil
@@ -209,5 +193,27 @@ func cloneRawMessages(in []json.RawMessage) []json.RawMessage {
 	for i := range in {
 		out[i] = slices.Clone(in[i])
 	}
+	return out
+}
+
+// cloneInventory gives the copy its own rows: a new slice, and for every
+// authored row a new item behind a new pointer, because an authored row holds a
+// pointer to an item whose description and counts left are slices and maps.
+// A slice copy alone would hand the copy and the original the same item. A
+// rulebook row holds only values, and a nil list stays nil.
+func cloneInventory(in []character.InventoryItemData) []character.InventoryItemData {
+	if in == nil {
+		return nil
+	}
+
+	out := make([]character.InventoryItemData, len(in))
+	for i, row := range in {
+		if row.Authored != nil {
+			owned := row.Authored.Clone()
+			row.Authored = &owned
+		}
+		out[i] = row
+	}
+
 	return out
 }
