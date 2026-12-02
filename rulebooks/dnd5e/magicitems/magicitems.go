@@ -28,7 +28,8 @@ type Description struct {
 	Ref core.Ref `json:"ref"`
 	// Name is what a player sees, "Lieutenant's cloak".
 	Name string `json:"name"`
-	// Slots are where it may be worn, as sheet slot names.
+	// Slots are where it may be worn, as sheet slot names. None, with no
+	// grants and no pools, is an item that is only carried ([Description.Carried]).
 	Slots []string `json:"slots"`
 	// Unique says a character owns at most one of this item. Absent reads as
 	// false: an item owned in number.
@@ -95,7 +96,16 @@ func (d Data) Clone() Data {
 	return out
 }
 
-// Validate refuses a description the rulebook cannot run, naming the thing.
+// Carried says the item is only carried: it names no slot, grants nothing and
+// keeps no pool. Nothing says "carried" in the saved form; it is these three
+// absences together, and an item with any of grants or pools but no slot is
+// not carried, it is refused ([Description.Validate]).
+func (d Description) Carried() bool {
+	return len(d.Slots) == 0 && len(d.Grants) == 0 && len(d.Pools) == 0
+}
+
+// Validate refuses a description the rulebook cannot run, naming the thing. An
+// item that is only carried ([Description.Carried]) is valid.
 func (d Description) Validate() error {
 	if err := d.Ref.IsValid(); err != nil {
 		return fmt.Errorf("item ref %q is invalid: %w", d.Ref.String(), err)
@@ -104,7 +114,10 @@ func (d Description) Validate() error {
 		return fmt.Errorf("item %s has an empty name", d.Ref.String())
 	}
 	if len(d.Slots) == 0 {
-		return fmt.Errorf("item %q names no slot it may be worn in", d.Name)
+		if d.Carried() {
+			return nil
+		}
+		return fmt.Errorf("item %q names no slot but grants or keeps something: %s", d.Name, needsASlot)
 	}
 	seen := make(map[string]struct{}, len(d.Slots))
 	for _, slot := range d.Slots {
@@ -146,6 +159,10 @@ func (d Data) Validate() error {
 	}
 	return nil
 }
+
+// needsASlot is why an item with grants or pools and no slot is refused: this
+// rulebook has no held or wielded item, so an item is used by wearing it.
+const needsASlot = "an item that lets its holder do something needs a slot to be worn in"
 
 func validName(name string) bool {
 	if name == "" {

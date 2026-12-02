@@ -112,7 +112,8 @@ type Data struct {
 	// carries its whole description and its own counts, copied onto the
 	// character with it. They are not rows of the rulebook's catalogue, so
 	// they have an identity of their own (the item's id, never a catalogue
-	// id) and are worn only in the worn slots (see [WornSlots]).
+	// id) and are worn only in the worn slots (see [WornSlots]). An item with
+	// no slot, no grant and no pool is only carried, and is never worn.
 	Items []magicitems.Data `json:"items,omitempty"`
 
 	// KnownCantrips and KnownSpells are what this character knows, as

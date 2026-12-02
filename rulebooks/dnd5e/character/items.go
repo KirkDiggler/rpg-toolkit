@@ -4,6 +4,8 @@
 package character
 
 import (
+	"fmt"
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
@@ -114,6 +116,12 @@ func (c *Character) ownedItem(id string) (magicitems.Data, bool) {
 // slot must be one the item names, an item worn in a second slot moves (it is
 // one thing), and a slot holding something else is replaced.
 func (c *Character) slotsAfterWearing(slot InventorySlot, item magicitems.Data) (EquipmentSlots, error) {
+	if item.Description.Carried() {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument,
+			fmt.Sprintf("item %q (%s) is carried, not worn: it has no slot to be worn in", item.ID, item.Description.Name),
+			rpgerr.WithMeta("item_id", item.ID),
+			rpgerr.WithMeta("slot", slot))
+	}
 	if !slices.Contains(item.Description.Slots, string(slot)) {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "item cannot be equipped in that slot",
 			rpgerr.WithMeta("item_id", item.ID),
@@ -128,4 +136,32 @@ func (c *Character) slotsAfterWearing(slot InventorySlot, item magicitems.Data) 
 	}
 	next.Set(slot, item.ID)
 	return next, nil
+}
+
+// CarriesItemInput names the item asked about.
+type CarriesItemInput struct {
+	// Ref is the definition the item is a copy of.
+	Ref core.Ref
+}
+
+// CarriesItemOutput is the answer of [Character.CarriesItem].
+type CarriesItemOutput struct {
+	// Carries is true when the sheet owns an item with that definition.
+	Carries bool
+}
+
+// CarriesItem answers whether this sheet owns an item that is a copy of the
+// definition named, worn or carried alike. It matches the definition ref, not
+// the item's id: an id is one instance (a key taken from two bodies has two
+// ids) and the ref is what every copy of the same key shares. It reads only.
+func (c *Character) CarriesItem(in *CarriesItemInput) (*CarriesItemOutput, error) {
+	if in == nil {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "carries item input is required")
+	}
+	for _, item := range c.items {
+		if item.Description.Ref == in.Ref {
+			return &CarriesItemOutput{Carries: true}, nil
+		}
+	}
+	return &CarriesItemOutput{}, nil
 }

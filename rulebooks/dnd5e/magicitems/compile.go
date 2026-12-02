@@ -66,11 +66,27 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 	if d.Name, err = c.name(top); err != nil {
 		return nil, err
 	}
-	if d.Slots, err = c.slot(top); err != nil {
+	_, hasSlot := top[wordSlot]
+	if !hasSlot {
+		// No slot is an item that is only carried, unless it also lets its
+		// holder do something: that needs a slot to be worn in.
+		for _, word := range []string{wordLets, wordCharges} {
+			if _, ok := top[word]; ok {
+				return nil, c.refuse("the item has `%s` but no `slot`: %s; `slot` is one of %s",
+					word, needsASlot, strings.Join(valueWords(PlaceItem, wordSlot), ", "))
+			}
+		}
+	} else if d.Slots, err = c.slot(top); err != nil {
 		return nil, err
 	}
 	if d.Unique, err = c.unique(top); err != nil {
 		return nil, err
+	}
+	if !hasSlot {
+		if err := d.Validate(); err != nil {
+			return nil, c.refuse("the item is not one the rulebook can run: %v", err)
+		}
+		return &CompileOutput{Description: d}, nil
 	}
 	compiled, err := kits.Compile(&kits.CompileInput{
 		Holder:  itemHolder(in.ID),

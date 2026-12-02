@@ -62,7 +62,7 @@ var unchangedGolden = map[string]golden{
 	"unknown lets word":    {refused: true, want: "item \"it\": lets[0]: unknown word `when`; it is one of use, with, cost, uses"},
 	"unknown cost word":    {refused: true, want: "item \"it\": lets[0] `cost`: unknown word `gold`; it is one of charges"},
 	"bad slot":             {refused: true, want: "item \"it\": `slot` is \"gloves\"; it is one of cloak, amulet, ring, belt, helm, boots"},
-	"no slot":              {refused: true, want: "item \"it\": the item has no `slot`; it is one of cloak, amulet, ring, belt, helm, boots"},
+	"no slot":              {refused: true, want: "item \"it\": the item has `lets` but no `slot`: an item that lets its holder do something needs a slot to be worn in; `slot` is one of cloak, amulet, ring, belt, helm, boots"},
 	"bad rest":             {refused: true, want: "item \"it\": `refills.on` has \"dawn\"; it is one of short rest, long rest"},
 	"bad use":              {refused: true, want: "item \"it\": lets[0]: `use` is \"fireball\"; it is one of action surge, rage, second wind"},
 	"bad unique":           {refused: true, want: "item \"it\": `unique` is true or false"},
