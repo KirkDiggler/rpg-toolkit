@@ -3264,6 +3264,12 @@ func (e *Encounter) Exit(in *ExitInput) (*ExitOutput, error) {
 
 	seqNum := appendOut.Seq
 
+	// A QUESTION IS ASKED OF SOMEONE WHO IS THERE (rpg-project#1435): what
+	// was open for the leaver closes with their departure, no verdict.
+	if err := e.closeRollWindowsOf(in.Member); err != nil {
+		return nil, fmt.Errorf("exit: %w", err)
+	}
+
 	// R9 — THEY DROP IT. A departure that did not end the run leaves
 	// everything the member was carrying on the cell they stood on, as
 	// holdable props anybody can pick up again. Otherwise a carrier who
@@ -3299,6 +3305,10 @@ func (e *Encounter) Exit(in *ExitInput) (*ExitOutput, error) {
 			Ending:  "abandoned",
 			At:      clockReadingForBeat,
 			Members: []MemberOutcome{}, // No members remain
+		}
+		// The same step every other close runs: no question stays open.
+		if err := e.closeRollWindowsForEnd(); err != nil {
+			return nil, fmt.Errorf("exit: %w", err)
 		}
 		closedOutcome = &Outcome{
 			Ending:  "abandoned",
