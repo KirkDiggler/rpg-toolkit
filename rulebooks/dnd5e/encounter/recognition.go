@@ -206,6 +206,16 @@ type Recognition struct {
 	// ([Encounter.writeInThing]). Empty: the note is a creature's own.
 	In PropID `json:"in,omitzero"`
 
+	// From is the thing the note is read from (rpg-project#1409): a prop of
+	// the field that keeps notes. A state's consequence only, done by the
+	// creature whose machine stepped, where the thing lies and within its
+	// reach ([Encounter.readFromThing]): it comes to hold, through
+	// [ChannelRead], each note the thing holds on [Recognition.Topic], with
+	// the value and the writer it was written with. The holder is
+	// [WhoItself]; there is no About, As or HeardBy, because the thing's
+	// notes are taken whole. Empty: the note is not a read.
+	From PropID `json:"from,omitzero"`
+
 	// About is whom it is held about. REQUIRED: [RecognitionPartyInSight].
 	About RecognitionSubjects `json:"about"`
 
@@ -225,6 +235,11 @@ type Recognition struct {
 // through when it is his own call: the guard who heard the claim and let
 // the party in recognised them himself.
 const ChannelJudgement = "judgement"
+
+// ChannelRead is the intel channel a creature comes to hold a topic through
+// when he read it in a thing (rpg-project#1409): the note is the one written
+// there, with its writer, and not told to him by anyone.
+const ChannelRead = "read"
 
 // ChannelHeard is the intel channel a carrier comes to hold a topic through
 // when he witnessed another's judgement: he heard the guard let them in.
@@ -355,7 +370,9 @@ func grantedTopics(machines []map[string][]Consequence, lines ...[]Option) topic
 	for _, outcomes := range machines {
 		for _, cs := range outcomes {
 			for _, c := range cs {
-				if c.Recognize != nil {
+				// A READ TAKES WHATEVER VALUE WAS WRITTEN (rpg-project#1409): it
+				// gives no value of its own to count.
+				if c.Recognize != nil && c.Recognize.From == "" {
 					out.add(c.Recognize.Topic, c.Recognize.As)
 				}
 			}
@@ -650,6 +667,9 @@ type recognitionLine struct {
 	// named is the one a machine's step names ([Encounter.enteredState]):
 	// what `the_one_named` means at `state.give.about`. Empty for a line.
 	named MemberID
+	// by is who wrote the note being held, set only when it is read in a thing
+	// ([Encounter.readFromThing]); empty for every other note.
+	by MemberID
 }
 
 // knowsHolder is whether reader may be named the holder of a recognition
@@ -802,7 +822,7 @@ func (e *Encounter) holdTopic(
 	reach sightReach, holder MemberID, subjects []MemberID, topic TopicID, channel string, line recognitionLine,
 ) error {
 	payload, err := json.Marshal(recognitionTestimony{
-		State: line.state, Option: line.option, As: line.as,
+		State: line.state, Option: line.option, As: line.as, By: line.by,
 	})
 	if err != nil {
 		return fmt.Errorf("recognition payload: %w", err)

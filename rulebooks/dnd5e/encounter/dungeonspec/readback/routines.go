@@ -261,6 +261,19 @@ func (b *builder) stateOutcomes(def, state string, recipe machine.Recipe, who st
 			continue
 		}
 		topic := c.Give.Topic
+		// A NOTE READ IN A THING (rpg-project#1409): the creature comes to note
+		// whatever the thing holds on the topic, as it was written, so the
+		// statement says the read and its thing, never a taker or a subject.
+		if _, thing := b.spec.Room.Gameplay.PropDeclarations[c.Give.From]; thing && c.Give.From != "" {
+			sentence := fmt.Sprintf("Entering %s, it reads %s in %s, where it lies, and comes to note each note written there, "+
+				"about whomever it was written about, as read, with its writer.", quote(state), quote(topic), quote(c.Give.From))
+			out = append(out, b.fstmt(KindRoutineOutcome, about, fmt.Sprintf("behaviorDefinitions.%s.outcomes.%s[%d]", def, state, i), sentence,
+				foldInfo{state: state, text: sentence, site: "the routine " + quote(def)},
+				Connection{Kind: "topic", ID: topic, Role: "reads-from"},
+				Connection{Kind: "prop", ID: c.Give.From, Role: "read-in", At: topic},
+				Connection{Kind: ConnState, ID: state, Role: "enters"}))
+			continue
+		}
 		// A NOTE WRITTEN IN A THING (rpg-project#1409): the creature notes
 		// nothing, so it is said as a write, connected to the thing and the
 		// topic, never to a taker.

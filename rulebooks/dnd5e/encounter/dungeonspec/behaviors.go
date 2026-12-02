@@ -781,7 +781,7 @@ func stateOutcomesOf(
 				}
 				rec = false
 			}
-			if rec {
+			if rec && !reads {
 				for _, on := range entering {
 					if b, known := encounter.BeatWordOf(on); !known || !b.Names {
 						add(giveAt+".about", fmt.Sprintf("%q is entered on `%s`, which names nobody, so `%s` has no one to be about: "+
@@ -795,7 +795,11 @@ func stateOutcomesOf(
 				out[state] = append(out[state], encounter.Consequence{Recognize: &encounter.Recognition{
 					Topic: encounter.TopicID(g.Topic), As: g.As, In: encounter.PropID(g.To), About: encounter.RecognitionSubjects(g.About),
 				}})
-			} else if rec && !reads {
+			} else if rec && reads {
+				out[state] = append(out[state], encounter.Consequence{Recognize: &encounter.Recognition{
+					Topic: encounter.TopicID(g.Topic), Holder: encounter.RecognitionHolder(g.To), From: encounter.PropID(g.From),
+				}})
+			} else if rec {
 				out[state] = append(out[state], encounter.Consequence{Recognize: &encounter.Recognition{
 					Topic: encounter.TopicID(g.Topic), As: g.As, Holder: encounter.RecognitionHolder(g.To), About: encounter.RecognitionSubjects(g.About),
 				}})
@@ -891,8 +895,7 @@ func isWhoWord(word string) bool {
 
 // readOfAThing judges `give: { topic, from: <prop>, to: itself }` at its path
 // (rpg-project#1409) and reports whether it is fit to lower. The one place
-// the read's sentences are written. READING IS THE SECOND HALF of that story:
-// a give that reads is refused, saying so, until the engine can run it.
+// the read's sentences are written.
 func readOfAThing(giveAt string, g *GiveSpec, things map[string]bool, add errSink) bool {
 	ok := true
 	switch {
@@ -911,9 +914,6 @@ func readOfAThing(giveAt string, g *GiveSpec, things map[string]bool, add errSin
 		add(giveAt+".about", "a read takes the thing's notes about everyone it has them about: omit about")
 		ok = false
 	}
-	if ok {
-		add(giveAt+".from", "a state cannot read a thing yet: only writing in one is built")
-	}
 
-	return false
+	return ok
 }
