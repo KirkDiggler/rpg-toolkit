@@ -65,6 +65,16 @@ type RollWindowInput struct {
 	// Nil for a window that is not a check (an attack's post-roll window),
 	// which is recorded as it always was.
 	For *RollFor
+
+	// Continues is the Seq of an earlier open roll window this one carries on:
+	// a second question about the same roll, which is about the same saying.
+	// The new record copies the earlier record's scene (where, witnesses,
+	// hearers) and what the roll was for, reads no reach or sight again, and
+	// still asks every other door a landing asks. Zero reads the scene as it
+	// stands now. REQUIRES For, naming the same actor, creature, prop or
+	// door, line and revision as the earlier window. The earlier window is
+	// closed AFTER this is recorded, never before: a closed record is gone.
+	Continues uint64
 }
 
 // RollWindowOutput reports where the beat landed.
@@ -149,7 +159,13 @@ func (e *Encounter) RecordRollWindow(in *RollWindowInput) (*RollWindowOutput, er
 	// A CHECK ASKS THE LINE'S OWN DOORS before anything is written, and
 	// reads the scene it is said in (rollscene.go).
 	var kept *rollWindowRecord
-	if in.For != nil {
+	switch {
+	case in.Continues != 0:
+		var err error
+		if kept, err = e.continueRollFor(in); err != nil {
+			return nil, err
+		}
+	case in.For != nil:
 		var err error
 		if kept, err = e.readRollFor(in.Audience, in.For); err != nil {
 			return nil, err
