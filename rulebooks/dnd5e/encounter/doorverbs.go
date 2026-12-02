@@ -250,7 +250,7 @@ type CloseDoorOutput struct {
 // change itself.
 //
 // Errors: ErrNilInput, ErrClosed, ErrNoDoor, ErrNotMember, ErrBadPlacement,
-// ErrOutOfRange, ErrBadDoor. A door a post holds is not an error: the output
+// ErrOutOfRange, ErrBadDoor, ErrLockWorked. A door a post holds is not an error: the output
 // carries its Refused (rpg-project#842).
 func (e *Encounter) CloseDoor(in *CloseDoorInput) (*CloseDoorOutput, error) {
 	if in == nil {
@@ -433,7 +433,7 @@ type UnlockOutput struct {
 // route → the change itself.
 //
 // Errors: ErrNilInput, ErrClosed, ErrNoDoor, ErrNotMember, ErrBadPlacement,
-// ErrOutOfRange, ErrBadDoor. A door a post holds is not an error: the output
+// ErrOutOfRange, ErrBadDoor, ErrLockWorked. A door a post holds is not an error: the output
 // carries its Refused (rpg-project#842).
 func (e *Encounter) Unlock(in *UnlockInput) (*UnlockOutput, error) {
 	if in == nil {
@@ -479,6 +479,15 @@ func (e *Encounter) Unlock(in *UnlockInput) (*UnlockOutput, error) {
 			Door: door.id, State: door.state.Kind(), IntelDeltas: refused.out.deltas,
 			Seq: refused.out.seq, Formed: refused.out.formed, Refused: refused.refusal,
 		}, nil
+	}
+
+	// A LOCK SOMEONE IS WORKING IS BEING WORKED (rollscene.go): after the
+	// held door's own refusal, so that keeps its place first. A verdict
+	// landed in its window is its asker's own and is not held.
+	if landed == nil {
+		if by, worked := e.lockWorkedBy(in.Actor, door.id); worked {
+			return nil, e.lockWorkedRefusal("unlock", door.id, by)
+		}
 	}
 
 	lock, locked := door.state.Lock()

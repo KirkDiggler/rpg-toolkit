@@ -468,14 +468,14 @@ func TestAnUnlockLandsInItsSceneAfterTheLockpickerWalkedOutOfReach(t *testing.T)
 }
 
 func TestAnUnlockIsRefusedWhenItsDoorChangedMeanwhile(t *testing.T) {
-	enc := holdHall(t, holdLeafDoor(DoorIsLocked(heldLock)), holdSouthEast,
-		MemberInput{ID: "bob", Kind: KindPlayer, Position: holdSouthWest})
+	enc := holdHall(t, holdLeafDoor(DoorIsLocked(heldLock)), holdSouthEast)
 	opened, err := enc.RecordRollWindow(&RollWindowInput{
 		Audience: "alice", Offer: rsInspiration, Roll: 8, Total: 8, For: &RollFor{Door: holdLeaf},
 	})
 	require.NoError(t, err)
-	_, err = enc.Unlock(&UnlockInput{Door: holdLeaf, Actor: "bob", Beaten: true, Total: 15, Applied: heldLock.Approaches[0]})
-	require.NoError(t, err, "somebody else picked it first")
+	// No verb can change a locked door while its Unlock waits (rpg-project#1441),
+	// so the host's own hand opens it.
+	enc.doorsByID[holdLeaf].state = DoorIsOpen()
 
 	_, err = enc.Unlock(&UnlockInput{
 		Door: holdLeaf, Actor: "alice", Beaten: true, Total: 15, Applied: heldLock.Approaches[0], RollWindow: opened.Seq,
