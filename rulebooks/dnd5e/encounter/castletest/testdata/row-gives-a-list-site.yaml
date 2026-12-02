@@ -1,0 +1,257 @@
+# THE ROW-GIVES-A-LIST SITE (rpg-project#1417, story #1408): the ally walk's
+# gatehouse cut down to what one question needs, played through the castle's
+# host (castletest/row_gives_a_list_test.go) and compiled by the dungeonspec
+# and read-back tests: a line's row gives ONE note or a LIST of notes.
+# The gatehouse is one shut room: its speech carries nowhere else.
+#
+# The cast:
+#   guard-1, guard-2  inside the gatehouse, side by side. Both carry the
+#                     lines of `the-notes`; guard-1 also carries the routine
+#                     that reads two notes one line gave.
+#   guard-far         north of the gate wall, a room off: out of earshot.
+#
+# The hero starts inside, beside both guards.
+version: 5
+key: row-gives-a-list-site
+play: {void: transparent, lighting: bright, standing: centre-covered}
+factions:
+  - {id: garrison}
+dispositions:
+  - between: [garrison, party]
+    stance: neutral
+room:
+  version: 3
+  id: row-gives-room
+  name: Row Gives A List Site
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene:
+    version: 3
+    id: row-gives-scene
+    name: Row Gives A List Site
+    items: []
+    groups: []
+  room:
+    implicitRegionId: row-gives-region
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line:
+          start: {x: -9.5, z: 9.75}
+          end: {x: 9.5, z: 9.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 19, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door: {id: gate-wall-door, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+      - id: gate-corner-wall
+        label: gate-corner-wall
+        line:
+          start: {x: -3.897114317029974, z: 9.75}
+          end: {x: -3.897114317029974, z: 11.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 2.0, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-west-wall
+        label: gatehouse-west-wall
+        line:
+          start: {x: -7.794228634059947, z: 9.75}
+          end: {x: -7.794228634059947, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-east-wall
+        label: gatehouse-east-wall
+        line:
+          start: {x: 8.660254037844386, z: 9.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-south-wall
+        label: gatehouse-south-wall
+        line:
+          start: {x: -7.794228634059947, z: 18.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 16.454482671904334, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: be88f72a-91bb-4568-baea-6b3c8e99ccd8
+            position: 7.901156922328045
+            width: 1.8749944567680359
+            door: {id: 26369b41-e58f-475d-963a-95086d4cd868, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+    regions:
+      - id: row-gives-region
+        name: Row Gives A List Site
+        lighting: {intensity: 1}
+        cells:
+          - r: 5
+            q: [[-7, 2]]
+          - r: 6
+            q: [[-7, 2]]
+          - r: 7
+            q: [[-11, 5]]
+          - r: 8
+            q: [[-12, 4]]
+          - r: 9
+            q: [[-12, 4]]
+          - r: 10
+            q: [[-13, 3]]
+          - r: 11
+            q: [[-13, 3]]
+          - r: 12
+            q: [[-14, 2]]
+          - r: 13
+            q: [[-14, 2]]
+          - r: 14
+            q: [[-15, 1]]
+          - r: 15
+            q: [[-15, 1]]
+          - r: 16
+            q: [[-16, 0]]
+          - r: 17
+            q: [[-16, 0]]
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    monsterDeclarations:
+      - id: guard-1
+        ref: dnd5e:monsters:guard
+        startingCell:
+          location: {q: -5, r: 9}
+          facing: s
+      - id: guard-2
+        ref: dnd5e:monsters:guard
+        startingCell:
+          location: {q: -3, r: 9}
+          facing: s
+      - id: guard-far
+        ref: dnd5e:monsters:guard
+        startingCell:
+          location: {q: -2, r: 6}
+          facing: s
+    partyStart: {q: -4, r: 11}
+    monsterBindings:
+      guard-1:
+        faction: garrison
+        options:
+          - use: the-notes
+          - use: the-order
+        behaviors:
+          - id: watch
+            use: reads-both
+        behaviorState: watch
+      guard-2:
+        faction: garrison
+        options:
+          - use: the-notes
+        behaviors:
+          - id: watch
+            use: reads-both
+        behaviorState: watch
+      guard-far:
+        faction: garrison
+        options:
+          - use: the-notes
+        behaviors:
+          - id: watch
+            use: reads-both
+        behaviorState: watch
+    doorBindings:
+      gate-wall-door:
+        closed: true
+      26369b41-e58f-475d-963a-95086d4cd868:
+        closed: true
+
+conversations:
+  the-notes:
+    lines:
+      # A missed check whose failure row gives two notes.
+      - id: miss
+        say: We are the troupe for tonight's feast.
+        check:
+          - ability: performance
+            dc: 13
+        success:
+          - say: Through to the hall, then.
+        failure:
+          - say: Troupe? There is no troupe on my list.
+            give:
+              - { topic: tried, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+              - { topic: refused, as: failed, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+      # A won check whose success row gives two notes.
+      - id: land
+        say: We are invited guests of His Majesty.
+        check:
+          - ability: persuasion
+            dc: 11
+        success:
+          - say: Guests, is it? In you go.
+            give:
+              - { topic: tried, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+              - { topic: welcomed, as: held, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+        failure:
+          - say: Guests? Nobody told me of guests.
+      # A single give, written as it always was.
+      - id: single
+        say: I carry a letter.
+        check:
+          - ability: persuasion
+            dc: 11
+        success:
+          - say: A letter. Hand it here.
+            give: { topic: lettered, as: held, to: spoken_to, about: speaker }
+        failure:
+          - say: No letter, no entry.
+  # The ORDER the notes are written in is the order they land and wake.
+  the-order:
+    lines:
+      - id: ordered
+        say: Hear me out.
+        success:
+          - say: I hear you.
+            give:
+              - { topic: earlier, as: first, to: spoken_to, about: speaker }
+              - { topic: later, as: second, to: spoken_to, about: speaker }
+      - id: mirrored
+        say: Hear me out, the other way.
+        success:
+          - say: I hear you, again.
+            give:
+              - { topic: mirror-earlier, as: first, to: spoken_to, about: speaker }
+              - { topic: mirror-later, as: second, to: spoken_to, about: speaker }
+behaviorDefinitions:
+  # `ordered`: waits for the LATER-written topic and reads the EARLIER one.
+  # `mirrored`: waits for the EARLIER-written topic and reads the LATER one.
+  reads-both:
+    recipe:
+      ref: site:behaviors:reads-both
+      initial: calm
+      states:
+        calm:
+          transitions:
+            - on: topic:later
+              when: { fact: { name: noted.as:earlier, op: eq, value: first } }
+              to: read-the-earlier
+              reason: told the later note, and he holds the earlier
+            - on: topic:mirror-earlier
+              when: { fact: { name: noted.as:mirror-later, op: eq, value: second } }
+              to: read-the-later
+              reason: told the earlier note, and he holds the later
+        read-the-earlier: {}
+        read-the-later: {}

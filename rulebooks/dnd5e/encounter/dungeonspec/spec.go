@@ -1523,6 +1523,36 @@ type GiveSpec struct {
 	HeardBy string `yaml:"heard_by,omitempty" json:"heard_by,omitempty"`
 }
 
+// RowGive is a line's row's `give:` (rpg-project#1417): one note, written as
+// a mapping as it always was, or a list of notes, written as a sequence. Each
+// note is judged by the rules a single give is judged by and lands in the
+// order written. A routine state's entry is not a row: its `give:` stays one
+// [GiveSpec] ([OutcomeSpec]).
+//
+//	give: { topic: admitted, to: spoken_to, about: speaker }
+//	give:
+//	  - { topic: tried-troupe, to: spoken_to, about: party_in_sight }
+//	  - { topic: gate-claim, as: failed, to: spoken_to, about: party_in_sight }
+type RowGive struct {
+	// Notes is every note the row gives, in the order written. Empty only for
+	// a list written empty, which the grammar refuses.
+	Notes []GiveSpec
+
+	// listed is whether it was written as a list. A single mapping is one
+	// note and is written back as a mapping.
+	listed bool
+}
+
+// MarshalYAML writes the notes back in the form they were read in: a single
+// give as a mapping, a list as a list.
+func (r RowGive) MarshalYAML() (any, error) {
+	if !r.listed && len(r.Notes) == 1 {
+		return r.Notes[0], nil
+	}
+
+	return r.Notes, nil
+}
+
 // UnmarshalYAML reads one option, refusing an unknown key by name — for
 // [PredicateSpec.UnmarshalYAML]'s reason: an option is read inside
 // [PlaceSpec]'s own unmarshaler, which the decoder's KnownFields does not
@@ -1721,7 +1751,11 @@ type AnswerSpec struct {
 	//	failure:
 	//	  - say: Never seen you before.
 	//	    give: { topic: turned-away, to: spoken_to, about: speaker }
-	Give *GiveSpec `yaml:"give,omitempty"`
+	//
+	// A ROW MAY GIVE MORE THAN ONE NOTE (rpg-project#1417): `give:` is one
+	// mapping, as it always was, or a list of them, landed in the order
+	// written ([RowGive]).
+	Give *RowGive `yaml:"give,omitempty"`
 
 	// Tells is the intel record this row lands on whoever caught it when it
 	// is a line's row and is the row answered (rpg-project#958): a record of

@@ -802,7 +802,36 @@ func (g *grammar) rowGive(at, key string, _ OptionSpec, row AnswerSpec, isProp b
 		g.fail(at, "%s", errGiveOnProp)
 		return
 	}
-	givingOf(at, row.Give, true, func(path, message string) { g.fail(path, "%s", message) })
+	// A LIST OF NOTES (rpg-project#1417): each is judged by the rules a single
+	// give is, at the path of the note; a list that names no note, or names one
+	// twice, is refused, since a word the compiler accepts must do something.
+	if row.Give.listed && len(row.Give.Notes) == 0 {
+		g.fail(at, "%s", errEmptyGiveList)
+		return
+	}
+	for n, note := range row.Give.Notes {
+		noteAt := at
+		if row.Give.listed {
+			noteAt = fmt.Sprintf("%s[%d]", at, n)
+		}
+		givingOf(noteAt, &note, true, func(path, message string) { g.fail(path, "%s", message) })
+		for earlier := range n {
+			if sameNote(row.Give.Notes[earlier], note) {
+				g.fail(noteAt, "this note is the one written at give[%d]: the second would only replace the first", earlier)
+				break
+			}
+		}
+	}
+}
+
+// errEmptyGiveList is the sentence a row's `give: []` is refused with.
+const errEmptyGiveList = "a give lists at least one note: write `give: { topic: ... }` or a list of them"
+
+// sameNote is whether two gives would write the same note: the same topic,
+// held by the same one, about the same ones. The second would only replace
+// the first.
+func sameNote(a, b GiveSpec) bool {
+	return a.Topic == b.Topic && a.To == b.To && a.About == b.About
 }
 
 // applyStatus judges a row's `apply_status:` (rpg-project#990), at its own

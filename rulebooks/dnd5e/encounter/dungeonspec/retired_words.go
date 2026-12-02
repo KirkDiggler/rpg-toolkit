@@ -103,6 +103,9 @@ var giveKeys = []string{"topic", "as", "to", "about", "heard_by", "from"}
 // carry the decoder's strictness this far down — and the retired `holder`
 // naming `to` ([holderIsTo]).
 func (g *GiveSpec) UnmarshalYAML(value *yaml.Node) error {
+	if value.Kind == yaml.SequenceNode {
+		return fmt.Errorf("line %d: %s", value.Line, stateGiveIsOne)
+	}
 	if value.Kind == yaml.MappingNode {
 		for i := 0; i+1 < len(value.Content); i += 2 {
 			key := value.Content[i]
@@ -121,5 +124,43 @@ func (g *GiveSpec) UnmarshalYAML(value *yaml.Node) error {
 		return err
 	}
 	*g = GiveSpec(body)
+	return nil
+}
+
+// stateGiveIsOne is the sentence a list under a routine state's `give:` is
+// refused with (rpg-project#1417): a state already gives many, one give an
+// entry.
+const stateGiveIsOne = "a state gives one note in each entry: write each give as its own entry under the state"
+
+// rowGiveIsAMapping is the sentence an entry of a row's list of gives that is
+// not a mapping is refused with.
+const rowGiveIsAMapping = "a note in a list of gives is a mapping: { topic: ..., to: ..., about: ... }"
+
+// UnmarshalYAML reads a row's `give:`: one mapping, or a list of them, each
+// read as a [GiveSpec] is, so a key it does not take is refused by name and
+// line.
+func (r *RowGive) UnmarshalYAML(value *yaml.Node) error {
+	*r = RowGive{}
+	if value.Kind != yaml.SequenceNode {
+		var one GiveSpec
+		if err := value.Decode(&one); err != nil {
+			return err
+		}
+		r.Notes = []GiveSpec{one}
+
+		return nil
+	}
+	r.listed = true
+	for _, entry := range value.Content {
+		if entry.Kind != yaml.MappingNode {
+			return fmt.Errorf("line %d: %s", entry.Line, rowGiveIsAMapping)
+		}
+		var note GiveSpec
+		if err := entry.Decode(&note); err != nil {
+			return err
+		}
+		r.Notes = append(r.Notes, note)
+	}
+
 	return nil
 }

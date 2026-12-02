@@ -86,8 +86,12 @@ func lineGrantedTopics(s *SingleRoomSpec) map[string]bool {
 	add := func(options []OptionSpec) {
 		for _, o := range options {
 			for _, row := range slices.Concat(o.Success, o.Failure) {
-				if row.Give != nil && row.Give.Topic != "" {
-					out[row.Give.Topic] = true
+				if row.Give != nil {
+					for _, note := range row.Give.Notes {
+						if note.Topic != "" {
+							out[note.Topic] = true
+						}
+					}
 				}
 			}
 		}
@@ -278,9 +282,18 @@ func givesOf(s *SingleRoomSpec) []givenAt {
 				rows []AnswerSpec
 			}{{"success", o.Success}, {"failure", o.Failure}} {
 				for k, row := range verdict.rows {
-					if row.Give != nil && row.Give.Topic != "" {
+					if row.Give == nil {
+						continue
+					}
+					for n, note := range row.Give.Notes {
+						if note.Topic == "" {
+							continue
+						}
 						at := fmt.Sprintf("%s.options[%d].%s[%d].give", path, j, verdict.key, k)
-						out = append(out, givenAt{at: at, topic: row.Give.Topic, as: row.Give.As})
+						if row.Give.listed {
+							at += fmt.Sprintf("[%d]", n)
+						}
+						out = append(out, givenAt{at: at, topic: note.Topic, as: note.As})
 					}
 				}
 			}
