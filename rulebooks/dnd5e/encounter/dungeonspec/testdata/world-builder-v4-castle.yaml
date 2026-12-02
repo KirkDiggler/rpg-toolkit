@@ -569,17 +569,13 @@ conversations:
         success:
           - say: Fell behind, did you? Go on, catch them up.
             give:
-              topic: admitted
-              to: spoken_to
-              about: speaker
-              heard_by: carriers_who_witnessed
+              - { topic: admitted, to: spoken_to, about: speaker, heard_by: carriers_who_witnessed }
+              - { topic: gate-claim, as: held, to: spoken_to, about: speaker, heard_by: carriers_who_witnessed }
         failure:
           - say: Never seen you before. Unless one of that lot will speak for you.
             give:
-              topic: turned-away
-              to: spoken_to
-              about: speaker
-              heard_by: carriers_who_witnessed
+              - { topic: turned-away, to: spoken_to, about: speaker, heard_by: carriers_who_witnessed }
+              - { topic: gate-claim, as: failed, to: spoken_to, about: speaker, heard_by: carriers_who_witnessed }
       - id: friends-inside
         say: Our friends must have just gone in. Did you see a funny man and let them in?
         requires:
@@ -624,11 +620,14 @@ conversations:
           # through. Each gate speaker who heard the claim hold notes
           # `admitted` about them (rpg-project#989), and the posts let them by.
           - say: Through to the hall, then. Don’t dawdle.
+            give: { topic: gate-claim, as: held, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
         failure:
           # Hand edit (rpg-project#922): a first failure is a warning,
           # nothing given; the second claim's failure arrests.
           - say: Troupe? There’s no troupe on my list. What’s going on here?
-            give: { topic: tried-troupe, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+            give:
+              - { topic: tried-troupe, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+              - { topic: gate-claim, as: failed, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
       # Hand edit (rpg-project#925): the arrested may go quietly. Offered
       # only to a member this guard arrested; saying it moves the held he
       # sees into the cells (his gate routine's `marching`). If nobody
@@ -1982,9 +1981,12 @@ room:
               # gate speaker who heard the claim hold notes it; a fact in the
               # walker's head no longer does.
               - say: Guests, is it? In you go. Mind your manners in the hall.
+                give: { topic: gate-claim, as: held, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
             failure:
               - say: Guests? What’s going on here? Nobody told me of guests.
-                give: { topic: tried-guest, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+                give:
+                  - { topic: tried-guest, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+                  - { topic: gate-claim, as: failed, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
           - use: the-gate
           - id: stand-aside
             say: Stand aside or bleed.
@@ -2020,8 +2022,10 @@ room:
             success:
               - say: …Gods forgive me. The garrison is yours. We take the keep.
                 fact: guards-turned
+                give: { topic: gate-claim, as: held, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
             failure:
               - say: Lies. Get out before I change my mind.
+                give: { topic: gate-claim, as: failed, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
           - id: hold-the-castle
             say: Hold the gate. Let no one in or out until it’s done.
             check:
@@ -2032,8 +2036,10 @@ room:
             success:
               - say: Done. Go finish it.
                 fact: throne-taken
+                give: { topic: gate-claim, as: held, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
             failure:
               - say: We’ll hold what we can.
+                give: { topic: gate-claim, as: failed, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
           # A PLAIN LINE (rpg-project#785 R5): no `check`, so it rolls
           # nothing, cannot be missed, and costs nothing on either clock —
           # greeting the captain passes no round of the world.
@@ -2445,25 +2451,25 @@ behaviorDefinitions:
       states:
         posted:
           transitions:
-            - on: heard
+            - on: topic:gate-claim
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: held }
+                  - fact: { name: noted.as:gate-claim, op: eq, value: held }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
               to: admitting
               reason: he heard a claim that held
-            - on: heard
+            - on: topic:gate-claim
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
                   - fact: { name: noted.as:standing, op: eq, value: warned }
               to: seizing
               reason: a second false claim from someone he warned
-            - on: heard
+            - on: topic:gate-claim
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
                   - not: { fact: { name: noted:standing, op: eq, value: true } }
               to: warning
@@ -2482,25 +2488,25 @@ behaviorDefinitions:
               reason: the arrested go quietly
         warning:
           transitions:
-            - on: heard
+            - on: topic:gate-claim
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: held }
+                  - fact: { name: noted.as:gate-claim, op: eq, value: held }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
               to: admitting
               reason: he heard a claim that held
-            - on: heard
+            - on: topic:gate-claim
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
                   - fact: { name: noted.as:standing, op: eq, value: warned }
               to: seizing
               reason: a second false claim from someone he warned
-            - on: heard
+            - on: topic:gate-claim
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
                   - not: { fact: { name: noted:standing, op: eq, value: true } }
               to: warning
@@ -2525,25 +2531,25 @@ behaviorDefinitions:
               reason: it is done
         admitting:
           transitions:
-            - on: heard
+            - on: topic:gate-claim
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: held }
+                  - fact: { name: noted.as:gate-claim, op: eq, value: held }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
               to: admitting
               reason: he heard a claim that held
-            - on: heard
+            - on: topic:gate-claim
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
                   - fact: { name: noted.as:standing, op: eq, value: warned }
               to: seizing
               reason: a second false claim from someone he warned
-            - on: heard
+            - on: topic:gate-claim
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
                   - not: { fact: { name: noted:standing, op: eq, value: true } }
               to: warning
@@ -2568,25 +2574,25 @@ behaviorDefinitions:
               reason: it is done
         seizing:
           transitions:
-            - on: heard
+            - on: topic:gate-claim
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: held }
+                  - fact: { name: noted.as:gate-claim, op: eq, value: held }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
               to: admitting
               reason: he heard a claim that held
-            - on: heard
+            - on: topic:gate-claim
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
                   - fact: { name: noted.as:standing, op: eq, value: warned }
               to: seizing
               reason: a second false claim from someone he warned
-            - on: heard
+            - on: topic:gate-claim
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
                   - not: { fact: { name: noted:standing, op: eq, value: true } }
               to: warning
@@ -2611,25 +2617,25 @@ behaviorDefinitions:
               reason: it is done
         marching:
           transitions:
-            - on: heard
+            - on: topic:gate-claim
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: held }
+                  - fact: { name: noted.as:gate-claim, op: eq, value: held }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
               to: admitting
               reason: he heard a claim that held
-            - on: heard
+            - on: topic:gate-claim
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
                   - fact: { name: noted.as:standing, op: eq, value: warned }
               to: seizing
               reason: a second false claim from someone he warned
-            - on: heard
+            - on: topic:gate-claim
               when:
                 all:
-                  - fact: { name: heard.claim, op: eq, value: failed }
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
                   - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
                   - not: { fact: { name: noted:standing, op: eq, value: true } }
               to: warning

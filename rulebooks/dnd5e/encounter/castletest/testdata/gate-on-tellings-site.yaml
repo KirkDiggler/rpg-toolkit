@@ -1,0 +1,589 @@
+# THE GATE-ON-TELLINGS SITE (rpg-project#1416, story #1408): the castle's
+# gatehouse cut down to what one question needs, played through the castle's
+# own host (castletest/gate_on_tellings_test.go): does a guard's gate routine
+# move on what a line TOLD it (`gate-claim`), and not on the verdict of any
+# checked line it happened to catch? The routine's transitions are the
+# castle's `gate-policy` ones, byte for byte (a test pins that); its outcomes
+# are cut down (no walk to the cells: no region), and the lines carry no
+# `requires: fact:` (no cook, no gossip).
+#
+# The cast: guard-1 and guard-2 side by side in the shut gatehouse, each
+# running the gate routine and saying the same lines; guard-far a room off,
+# out of earshot.
+version: 5
+key: gate-on-tellings-site
+play: {void: transparent, lighting: bright, standing: centre-covered}
+factions:
+  - {id: garrison}
+dispositions:
+  - between: [garrison, party]
+    stance: neutral
+room:
+  version: 3
+  id: gate-on-tellings-room
+  name: Gate On Tellings Site
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene:
+    version: 3
+    id: gate-on-tellings-scene
+    name: Gate On Tellings Site
+    items: []
+    groups: []
+  room:
+    implicitRegionId: gate-on-tellings-region
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line:
+          start: {x: -9.5, z: 9.75}
+          end: {x: 9.5, z: 9.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 19, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door: {id: gate-wall-door, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+      - id: gate-corner-wall
+        label: gate-corner-wall
+        line:
+          start: {x: -3.897114317029974, z: 9.75}
+          end: {x: -3.897114317029974, z: 11.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 2.0, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-west-wall
+        label: gatehouse-west-wall
+        line:
+          start: {x: -7.794228634059947, z: 9.75}
+          end: {x: -7.794228634059947, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-east-wall
+        label: gatehouse-east-wall
+        line:
+          start: {x: 8.660254037844386, z: 9.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-south-wall
+        label: gatehouse-south-wall
+        line:
+          start: {x: -7.794228634059947, z: 18.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 16.454482671904334, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: be88f72a-91bb-4568-baea-6b3c8e99ccd8
+            position: 7.901156922328045
+            width: 1.8749944567680359
+            door: {id: 26369b41-e58f-475d-963a-95086d4cd868, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+    regions:
+      - id: gate-on-tellings-region
+        name: Gate On Tellings Site
+        lighting: {intensity: 1}
+        cells:
+          - r: 5
+            q: [[-7, 2]]
+          - r: 6
+            q: [[-7, 2]]
+          - r: 7
+            q: [[-11, 5]]
+          - r: 8
+            q: [[-12, 4]]
+          - r: 9
+            q: [[-12, 4]]
+          - r: 10
+            q: [[-13, 3]]
+          - r: 11
+            q: [[-13, 3]]
+          - r: 12
+            q: [[-14, 2]]
+          - r: 13
+            q: [[-14, 2]]
+          - r: 14
+            q: [[-15, 1]]
+          - r: 15
+            q: [[-15, 1]]
+          - r: 16
+            q: [[-16, 0]]
+          - r: 17
+            q: [[-16, 0]]
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    monsterDeclarations:
+      - id: guard-1
+        ref: dnd5e:monsters:guard
+        startingCell:
+          location: {q: -5, r: 9}
+          facing: s
+      - id: guard-2
+        ref: dnd5e:monsters:guard
+        startingCell:
+          location: {q: -3, r: 9}
+          facing: s
+      - id: guard-far
+        ref: dnd5e:monsters:guard
+        startingCell:
+          location: {q: -2, r: 6}
+          facing: s
+    partyStart: {q: -4, r: 11}
+    monsterBindings:
+      guard-1:
+        faction: garrison
+        options: [{ use: past-the-gate }, { use: the-gate }, { use: the-captains }]
+        behaviors: [{ id: gate, use: gate-policy }]
+        behaviorState: gate
+      guard-2:
+        faction: garrison
+        options: [{ use: past-the-gate }, { use: the-gate }, { use: the-captains }]
+        behaviors: [{ id: gate, use: gate-policy }]
+        behaviorState: gate
+      guard-far:
+        faction: garrison
+        options: [{ use: past-the-gate }, { use: the-gate }, { use: the-captains }]
+        behaviors: [{ id: gate, use: gate-policy }]
+        behaviorState: gate
+    doorBindings:
+      gate-wall-door:
+        closed: true
+      26369b41-e58f-475d-963a-95086d4cd868:
+        closed: true
+
+statuses:
+  held:
+    name: Held
+    changes:
+      - cannot: [move]
+    maintenance:
+      # Hand edit (rpg-project#989): the gate's seizing gives this hold too,
+      # and it ends when the one held is moved: marched to the cells.
+      - ends_on: relocated
+      - ends_on: fight starts
+      - ends_on: run
+    again: ignored
+conversations:
+  the-gate:
+    lines:
+      - id: troupe
+        say: We’re the troupe for tonight’s feast.
+        check:
+          - ability: performance
+            dc: 13
+          - ability: deception
+            dc: 15
+        requires:
+          # Hand edit (rpg-project#989): a claim that failed is gone at every
+          # gate speaker who caught the words (the failure's note, below).
+          - not: { noted: tried-troupe }
+          # Hand edit (rpg-project#989): closed once this guard has let anyone
+          # through, and to one he has seized.
+          - not: { noted: { topic: admitted, about: anyone } }
+          - not: { noted: { topic: standing, as: arrested } }
+          - not: { noted: { topic: standing, as: going-quietly } }
+          - not: { noted: { topic: standing, as: jailed } }
+        success:
+          # Hand edit (rpg-project#836, #857, #928): the troupe is let
+          # through. Each gate speaker who heard the claim hold notes
+          # `admitted` about them (rpg-project#989), and the posts let them by.
+          - say: Through to the hall, then. Don’t dawdle.
+            give: { topic: gate-claim, as: held, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+        failure:
+          # Hand edit (rpg-project#922): a first failure is a warning,
+          # nothing given; the second claim's failure arrests.
+          - say: Troupe? There’s no troupe on my list. What’s going on here?
+            give:
+              - { topic: tried-troupe, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+              - { topic: gate-claim, as: failed, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+      # Hand edit (rpg-project#925): the arrested may go quietly. Offered
+      # only to a member this guard arrested; saying it moves the held he
+      # sees into the cells (his gate routine's `marching`). If nobody
+      # says it, the taken stay held; striking a guard is the other way
+      # out.
+      - id: come-quietly
+        say: We’ll come quietly.
+        # Hand edit (rpg-project#989): he notes that you go quietly, and his
+        # own gate routine marches the held he sees.
+        requires:
+          - noted: { topic: standing, as: arrested }
+        success:
+          - say: Sensible. This way, and keep your hands where I can see them.
+            give: { topic: standing, as: going-quietly, to: spoken_to, about: speaker }
+      # Hand edit (rpg-project#925, ruled 2026-11-14): the held may also
+      # refuse. A held fighter cannot reach a guard to strike, so the way
+      # out by force is a line: it turns the garrison, and the fight that
+      # forms with the guard breaks the hold.
+      - id: never-alive
+        say: You will never take me alive.
+        requires:
+          - noted: { topic: standing, as: arrested }
+        success:
+          - say: Then we do this the hard way. To arms!
+            # Shouted, as the gate's hint is (rpg-toolkit#2409): the
+            # captain learns it whichever gate speaker it is said to.
+            loudness: shout
+            fact: refused-arrest
+  past-the-gate:
+    lines:
+      - id: vouch
+        say: They’re with us. The captain let us in.
+        # Hand edit (rpg-project#989): no conversation to ask. He has noted you
+        # `admitted`, so he has let someone through.
+        requires:
+          - noted: admitted
+        success:
+          - say: Right you are. Go on through, the lot of you.
+            give:
+              topic: admitted
+              to: spoken_to
+              about: party_in_sight
+              heard_by: carriers_who_witnessed
+      - id: straggler
+        say: I’m with the troupe. I fell behind on the road.
+        check:
+          - ability: persuasion
+            dc: 13
+          - ability: deception
+            dc: 15
+        requires:
+          # Hand edit (rpg-project#989): THIS guard has let someone through,
+          # and it was not you. It is his own knowledge, not the gate's.
+          - noted: { topic: admitted, about: anyone }
+          - not:
+              noted: admitted
+          # "Gone" is judged against the guard spoken to: it holds here
+          # because each gate guard witnesses the other's refusals; a gate
+          # whose posted guards cannot see each other would need another
+          # means.
+          - not:
+              noted: turned-away
+        success:
+          - say: Fell behind, did you? Go on, catch them up.
+            give:
+              - { topic: admitted, to: spoken_to, about: speaker, heard_by: carriers_who_witnessed }
+              - { topic: gate-claim, as: held, to: spoken_to, about: speaker, heard_by: carriers_who_witnessed }
+        failure:
+          - say: Never seen you before. Unless one of that lot will speak for you.
+            give:
+              - { topic: turned-away, to: spoken_to, about: speaker, heard_by: carriers_who_witnessed }
+              - { topic: gate-claim, as: failed, to: spoken_to, about: speaker, heard_by: carriers_who_witnessed }
+  the-captains:
+    lines:
+      - id: guest
+        say: We’re invited guests of His Majesty, here for the feast.
+        check:
+          - ability: persuasion
+            dc: 11
+        requires:
+          # Hand edit (rpg-project#989): as the troupe claim is.
+          - not: { noted: tried-guest }
+          # Hand edit (rpg-project#989): closed once this guard has let anyone
+          # through, and to one he has seized.
+          - not: { noted: { topic: admitted, about: anyone } }
+          - not: { noted: { topic: standing, as: arrested } }
+          - not: { noted: { topic: standing, as: going-quietly } }
+          - not: { noted: { topic: standing, as: jailed } }
+        success:
+          # Hand edit (rpg-project#928): admission is a topic given. Each
+          # gate speaker who heard the claim hold notes it; a fact in the
+          # walker's head no longer does.
+          - say: Guests, is it? In you go. Mind your manners in the hall.
+            give: { topic: gate-claim, as: held, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+        failure:
+          - say: Guests? What’s going on here? Nobody told me of guests.
+            give:
+              - { topic: tried-guest, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+              - { topic: gate-claim, as: failed, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+      - id: stand-aside
+        say: Stand aside or bleed.
+        # Hand edit (rpg-project#925): closed to whoever the captain is
+        # looking for; strangers keep it.
+        requires:
+          - not: { noted: { topic: standing, as: wanted } }
+          - not: { noted: { topic: standing, as: arrested } }
+        check:
+          - ability: intimidation
+            dc: 14
+        success:
+          - weight: 3
+            say: …go on, then. I saw nothing.
+            fact: gate-cowed
+          - weight: 1
+            say: Big words. GUARDS!
+            fact: party-recognized
+        failure:
+          - say: You’ll bleed first.
+            fact: party-recognized
+      - id: turn
+        say: He burned Ashford. Your own village. You know what he is.
+        check:
+          - ability: persuasion
+            dc: 15
+        # Hand edit (rpg-project#989): and not to one he caught lying,
+        # who cannot say the same claim to him again.
+        success:
+          - say: …Gods forgive me. The garrison is yours. We take the keep.
+            fact: guards-turned
+            give: { topic: gate-claim, as: held, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+        failure:
+          - say: Lies. Get out before I change my mind.
+            give: { topic: gate-claim, as: failed, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+      - id: hold-the-castle
+        say: Hold the gate. Let no one in or out until it’s done.
+        check:
+          - ability: persuasion
+            dc: 10
+        success:
+          - say: Done. Go finish it.
+            fact: throne-taken
+            give: { topic: gate-claim, as: held, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+        failure:
+          - say: We’ll hold what we can.
+            give: { topic: gate-claim, as: failed, to: spoken_to, about: party_in_sight, heard_by: carriers_who_witnessed }
+behaviorDefinitions:
+  gate-policy:
+    recipe:
+      ref: site:behaviors:gate-policy
+      initial: posted
+      states:
+        posted:
+          transitions:
+            - on: topic:gate-claim
+              when:
+                all:
+                  - fact: { name: noted.as:gate-claim, op: eq, value: held }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+              to: admitting
+              reason: he heard a claim that held
+            - on: topic:gate-claim
+              when:
+                all:
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+                  - fact: { name: noted.as:standing, op: eq, value: warned }
+              to: seizing
+              reason: a second false claim from someone he warned
+            - on: topic:gate-claim
+              when:
+                all:
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+                  - not: { fact: { name: noted:standing, op: eq, value: true } }
+              to: warning
+              reason: a first false claim
+            - on: seen
+              when: { fact: { name: noted.as:standing, op: eq, value: wanted } }
+              to: seizing
+              reason: he saw someone he is looking for
+            - on: seen
+              when: { fact: { name: noted.as:standing, op: eq, value: jailed } }
+              do:
+                - pick: alarm
+            - on: topic
+              when: { fact: { name: noted.as:standing, op: eq, value: going-quietly } }
+              to: marching
+              reason: the arrested go quietly
+        warning:
+          transitions:
+            - on: topic:gate-claim
+              when:
+                all:
+                  - fact: { name: noted.as:gate-claim, op: eq, value: held }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+              to: admitting
+              reason: he heard a claim that held
+            - on: topic:gate-claim
+              when:
+                all:
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+                  - fact: { name: noted.as:standing, op: eq, value: warned }
+              to: seizing
+              reason: a second false claim from someone he warned
+            - on: topic:gate-claim
+              when:
+                all:
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+                  - not: { fact: { name: noted:standing, op: eq, value: true } }
+              to: warning
+              reason: a first false claim
+            - on: seen
+              when: { fact: { name: noted.as:standing, op: eq, value: wanted } }
+              to: seizing
+              reason: he saw someone he is looking for
+            - on: seen
+              when: { fact: { name: noted.as:standing, op: eq, value: jailed } }
+              do:
+                - pick: alarm
+            - on: topic
+              when: { fact: { name: noted.as:standing, op: eq, value: going-quietly } }
+              to: marching
+              reason: the arrested go quietly
+            - on: time
+              to: posted
+              reason: it is done
+            - on: turn
+              to: posted
+              reason: it is done
+        admitting:
+          transitions:
+            - on: topic:gate-claim
+              when:
+                all:
+                  - fact: { name: noted.as:gate-claim, op: eq, value: held }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+              to: admitting
+              reason: he heard a claim that held
+            - on: topic:gate-claim
+              when:
+                all:
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+                  - fact: { name: noted.as:standing, op: eq, value: warned }
+              to: seizing
+              reason: a second false claim from someone he warned
+            - on: topic:gate-claim
+              when:
+                all:
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+                  - not: { fact: { name: noted:standing, op: eq, value: true } }
+              to: warning
+              reason: a first false claim
+            - on: seen
+              when: { fact: { name: noted.as:standing, op: eq, value: wanted } }
+              to: seizing
+              reason: he saw someone he is looking for
+            - on: seen
+              when: { fact: { name: noted.as:standing, op: eq, value: jailed } }
+              do:
+                - pick: alarm
+            - on: topic
+              when: { fact: { name: noted.as:standing, op: eq, value: going-quietly } }
+              to: marching
+              reason: the arrested go quietly
+            - on: time
+              to: posted
+              reason: it is done
+            - on: turn
+              to: posted
+              reason: it is done
+        seizing:
+          transitions:
+            - on: topic:gate-claim
+              when:
+                all:
+                  - fact: { name: noted.as:gate-claim, op: eq, value: held }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+              to: admitting
+              reason: he heard a claim that held
+            - on: topic:gate-claim
+              when:
+                all:
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+                  - fact: { name: noted.as:standing, op: eq, value: warned }
+              to: seizing
+              reason: a second false claim from someone he warned
+            - on: topic:gate-claim
+              when:
+                all:
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+                  - not: { fact: { name: noted:standing, op: eq, value: true } }
+              to: warning
+              reason: a first false claim
+            - on: seen
+              when: { fact: { name: noted.as:standing, op: eq, value: wanted } }
+              to: seizing
+              reason: he saw someone he is looking for
+            - on: seen
+              when: { fact: { name: noted.as:standing, op: eq, value: jailed } }
+              do:
+                - pick: alarm
+            - on: topic
+              when: { fact: { name: noted.as:standing, op: eq, value: going-quietly } }
+              to: marching
+              reason: the arrested go quietly
+            - on: time
+              to: posted
+              reason: it is done
+            - on: turn
+              to: posted
+              reason: it is done
+        marching:
+          transitions:
+            - on: topic:gate-claim
+              when:
+                all:
+                  - fact: { name: noted.as:gate-claim, op: eq, value: held }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+              to: admitting
+              reason: he heard a claim that held
+            - on: topic:gate-claim
+              when:
+                all:
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+                  - fact: { name: noted.as:standing, op: eq, value: warned }
+              to: seizing
+              reason: a second false claim from someone he warned
+            - on: topic:gate-claim
+              when:
+                all:
+                  - fact: { name: noted.as:gate-claim, op: eq, value: failed }
+                  - not: { fact: { name: noted.anyone:admitted, op: eq, value: true } }
+                  - not: { fact: { name: noted:standing, op: eq, value: true } }
+              to: warning
+              reason: a first false claim
+            - on: seen
+              when: { fact: { name: noted.as:standing, op: eq, value: wanted } }
+              to: seizing
+              reason: he saw someone he is looking for
+            - on: seen
+              when: { fact: { name: noted.as:standing, op: eq, value: jailed } }
+              do:
+                - pick: alarm
+            - on: topic
+              when: { fact: { name: noted.as:standing, op: eq, value: going-quietly } }
+              to: marching
+              reason: the arrested go quietly
+            - on: time
+              to: posted
+              reason: it is done
+            - on: turn
+              to: posted
+              reason: it is done
+    outcomes:
+      warning:
+        - give: { topic: standing, as: warned, to: itself, about: party_in_sight }
+      admitting:
+        - give: { topic: admitted, to: itself, about: party_in_sight }
+      seizing:
+        - apply_status: { status: held, to: party_in_sight }
+        - give: { topic: standing, as: arrested, to: itself, about: party_in_sight }
+        - give: { topic: standing, as: wanted, to: itself, about: the_gone }
+      marching:
+        - give: { topic: standing, as: jailed, to: itself, about: party_in_sight }
+    table:
+      alarm:
+        - say: The prisoners are out! To arms!
+          loudness: shout

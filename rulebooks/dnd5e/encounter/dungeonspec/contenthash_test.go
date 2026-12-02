@@ -59,7 +59,12 @@ import (
 // The same reflection walk: `Recognition.From` is a new compiled field, so it
 // moves the hash though the castle's file is byte-identical.
 // Old: ab871622b500e4346413baa6c4dbe4c0e5bbcd7fd5e3ccc6bd1d6038f2b2f56c.
-const castleContentHash = "32bef326a7e75987e8db4fb3db28b57188e459274143f2ce02aad44dd4b8efb4"
+//
+// rpg-project#1416 EDIT: the gate reacts to what its lines told it. The
+// castle's file changed: `gate-claim` is given by the lines that move the
+// gate, and the gate's routine waits for it.
+// Old: 32bef326a7e75987e8db4fb3db28b57188e459274143f2ce02aad44dd4b8efb4.
+const castleContentHash = "46cdde4996969cacf534954ec1b9acff087f3128a034e2aa32bb435353920c72"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()
