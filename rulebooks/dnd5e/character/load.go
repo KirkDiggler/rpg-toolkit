@@ -59,7 +59,11 @@ const (
 // names the blob. Invalid character-owned resource bounds
 // (negative current/maximum or current above maximum) fail before a resource is
 // constructed. LoadFromData drops that blob or malformed resource and carries on,
-// which is the behaviour its callers have today and keep. The divergence is
+// which is the behaviour its callers have today and keep, for effects and for
+// an inventory row that owns nothing. It never drops a thing the character
+// owns: a row it cannot read (an authored copy that is invalid, unstamped or in
+// a format this build does not read, a both-shape row, a rulebook thing the
+// catalogue does not know) refuses the sheet, as Load does. The divergence is
 // deliberate. A loader that continues past what it cannot read hands back a
 // sheet that is quietly missing something, and the next save persists the
 // loss; that is the shape of rpg-toolkit#948, and refusing is the only way the
@@ -343,28 +347,7 @@ func loadSheet(d *Data, policy effectPolicy) (*Character, error) {
 		return nil, err
 	}
 	char.inventory = inventory
-
-	ownedItems, droppedItems, err := loadItems(authoredRows, char.id, policy)
-	if err != nil {
-		return nil, err
-	}
-	char.items = ownedItems
-	if len(droppedItems) > 0 {
-		// A slot that named an item the lenient load dropped names nothing.
-		// The caller's map is copied before it is edited.
-		slots := maps.Clone(char.equipmentSlots)
-		for slot, id := range slots {
-			if _, gone := droppedItems[id]; gone {
-				// An id of the catalogue names the inventory's row, which a
-				// dropped item with that id never displaced.
-				if row, _ := char.ownedEquipment(id); row != nil {
-					continue
-				}
-				delete(slots, slot)
-			}
-		}
-		char.equipmentSlots = slots
-	}
+	char.items = authoredRows
 
 	loadedFeatures, err := loadFeatures(d.Features, char.id, policy)
 	if err != nil {
@@ -469,23 +452,47 @@ func synthesizeLevelOneEntry(d *Data) ([]LevelEntry, error) {
 	}}, nil
 }
 
-// splitInventory sorts the one saved list into its two shapes. A row that is
-// neither, or both, is refused by the strict policy (the whole sheet) and
-// dropped with a warning by the lenient one.
+// splitInventory sorts the one saved list into its two shapes and refuses a
+// row that owns something this build cannot read, under either policy: a load
+// never throws away a thing a character owns, because the next save would
+// write the sheet without it (rpg-project#1453). Refused: an authored copy that
+// is invalid, unstamped or in a format this build does not read, a repeated
+// authored id, a row that is both shapes, and a rulebook row of one or more
+// whose id the catalogue does not know. The refusal names the row.
+//
+// A row that owns nothing is not a thing: a count of nought or less, and a row
+// that is neither shape. The strict policy refuses the sheet for them, and the
+// lenient one drops the row with a warning that names it.
 func splitInventory(rows []InventoryItemData, characterID string, policy effectPolicy) ([]InventoryItemData, []magicitems.Data, error) {
 	var rulebook []InventoryItemData
 	var authored []magicitems.Data
+	seen := make(map[string]struct{})
 	for i, row := range rows {
 		if err := validateRow(row); err != nil {
-			if policy == strictEffects {
-				return nil, nil, rpgerr.Wrapf(err, "inventory row %d cannot be loaded", i)
+			if row.Authored == nil && policy == lenientEffects {
+				warnDropped(characterID, "inventory row", core.Ref{}, err, slog.Int("index", i))
+				continue
 			}
-			warnDropped(characterID, "inventory row", core.Ref{}, err, slog.Int("index", i))
-			continue
+			return nil, nil, rpgerr.Wrapf(err, "inventory row %d cannot be loaded", i)
 		}
 		if row.Authored != nil {
-			authored = append(authored, *row.Authored)
+			item := *row.Authored
+			if err := acceptItem(item); err != nil {
+				return nil, nil, rpgerr.Wrapf(err, "inventory row %d (%q) cannot be loaded, and is kept unread rather than dropped", i, item.ID)
+			}
+			if _, dup := seen[item.ID]; dup {
+				return nil, nil, rpgerr.Newf(rpgerr.CodeInvalidArgument,
+					"inventory row %d (%q) cannot be loaded: an item id names one item, and this one is owned twice", i, item.ID)
+			}
+			seen[item.ID] = struct{}{}
+			authored = append(authored, item.Clone())
 			continue
+		}
+		if row.Quantity > 0 {
+			if _, err := equipment.GetByID(row.ID); err != nil {
+				return nil, nil, rpgerr.Wrapf(err,
+					"inventory row %d (%q) is not in the equipment catalog, and is kept unread rather than dropped", i, row.ID)
+			}
 		}
 		rulebook = append(rulebook, row)
 	}
@@ -537,49 +544,6 @@ func loadInventory(items []InventoryItemData, characterID string, policy effectP
 	}
 
 	return inventory, nil
-}
-
-// loadItems validates the persisted items. The strict policy refuses the whole
-// sheet and names the item; the lenient one drops it with a warning, as
-// loadInventory does, and returns the ids it dropped so the caller can clear
-// any slot that named one. A repeated id keeps its first item: the later copy
-// is the one refused, and its id is not reported as dropped because the item
-// the slot names is still owned.
-func loadItems(items []magicitems.Data, characterID string, policy effectPolicy) ([]magicitems.Data, map[string]struct{}, error) {
-	if len(items) == 0 {
-		return nil, nil, nil
-	}
-
-	loaded := make([]magicitems.Data, 0, len(items))
-	seen := make(map[string]struct{}, len(items))
-	dropped := make(map[string]struct{})
-
-	for i, item := range items {
-		err := acceptItem(item)
-		if err == nil {
-			if _, dup := seen[item.ID]; dup {
-				err = rpgerr.Newf(rpgerr.CodeInvalidArgument, "item %q is owned twice: an item id names one item", item.ID)
-			}
-		}
-		if err != nil {
-			if policy == strictEffects {
-				return nil, nil, rpgerr.Wrapf(err, "item %d (%q) cannot be loaded", i, item.ID)
-			}
-
-			warnDropped(characterID, "item", item.Description.Ref, err,
-				slog.Int("index", i), slog.String("item", item.ID))
-			if _, kept := seen[item.ID]; !kept {
-				dropped[item.ID] = struct{}{}
-			}
-
-			continue
-		}
-
-		seen[item.ID] = struct{}{}
-		loaded = append(loaded, item.Clone())
-	}
-
-	return loaded, dropped, nil
 }
 
 // loadFeatures reconstitutes persisted features by routing each blob's ref to
