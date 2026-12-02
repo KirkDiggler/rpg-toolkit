@@ -105,7 +105,7 @@ func TestDungeonspec_AStatesStatusIsRefusedWhereItIsWrong(t *testing.T) {
 			name: "a beat that names nobody", states: timed,
 			outcomes: stateStatusGive("status: " + stateStatusID + ", to: the_one_named"), path: at + ".apply_status.to",
 			sentence: "\"back-to-gate\" is entered on `time`, which names nobody, so `the_one_named` has no one to receive it: " +
-				"it is read on heard, seen, topic, barred and approached",
+				"it is read on heard, seen, topic, topic:, barred and approached",
 		},
 		{
 			name: "two kinds", states: outcomesStates,

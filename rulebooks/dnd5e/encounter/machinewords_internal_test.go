@@ -281,7 +281,7 @@ func TestMachineWords_WhereAllowedIsPinned(t *testing.T) {
 	claim, _ := ConditionWordOf("heard.claim")
 	require.Equal(t, []string{"heard"}, claim.allowedOn())
 	noted, _ := ConditionWordOf("noted:x")
-	require.Equal(t, []string{"heard", "seen", "topic", "barred", "approached"}, noted.allowedOn())
+	require.Equal(t, []string{"heard", "seen", "topic", "topic:", "barred", "approached"}, noted.allowedOn())
 	require.Equal(t, []string{"time", "turn", "heard", "deed", "seen", "fact", "topic", "clock:world", "clock:fight", "barred", "approached"}, MachineBeats)
 }
 
@@ -363,6 +363,7 @@ func TestMachineWords_LabelsArePinned(t *testing.T) {
 		"beat seen":        {"sees someone", ""},
 		"beat fact":        {"learns a fact", "learns {id}"},
 		"beat topic":       {"notes a topic about someone", "notes {id} about someone"},
+		"beat topic:":      {"is told {id} about someone", ""},
 		"beat clock:world": {"a round of world time", ""},
 		"beat clock:fight": {"a round of its side's fight", ""},
 		"beat barred":      {"someone walks into it", ""},

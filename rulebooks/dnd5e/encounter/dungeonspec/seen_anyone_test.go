@@ -48,7 +48,7 @@ func TestDungeonspec_SeenAnyone_AStanceNoneOfTheFourIsRefused(t *testing.T) {
 func TestDungeonspec_SeenAnyone_AStanceOnTimeIsRefused(t *testing.T) {
 	errs := refusals(t, seenSite(seenStates("time", "hostile"), ""))
 	requireRefusedAt(t, errs, seenStancePath, "`stance` asks about the one this beat is about, and `time` is about nobody: "+
-		"it is read on heard, seen, topic, barred and approached")
+		"it is read on heard, seen, topic, topic:, barred and approached")
 }
 
 func TestDungeonspec_SeenAnyone_AStateEnteredOnSeenNotesTheOneNamed(t *testing.T) {

@@ -144,7 +144,7 @@ func TestTopicBeatTheWordsAreReadOnTopic(t *testing.T) {
 	require.Empty(t, GuardWordsRefusal(beatTopic, notedAs), "`noted.as:` is read on topic")
 
 	refusal := GuardWordsRefusal(beatFact, noted)
-	require.True(t, strings.HasSuffix(refusal, "it is read on heard, seen, topic, barred and approached"), refusal)
+	require.True(t, strings.HasSuffix(refusal, "it is read on heard, seen, topic, topic:, barred and approached"), refusal)
 }
 
 func TestTopicBeatSavedBetweenTheGiveAndTheWake(t *testing.T) {

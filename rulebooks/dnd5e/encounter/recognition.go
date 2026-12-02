@@ -77,6 +77,17 @@ import (
 // OWN holdings. A state not listening does not hear it; a later state that
 // listens reads the guard on the next topic beat, as `fact` works.
 //
+// # A telling wakes its hearer (rpg-project#1413)
+//
+// A step may wait for ONE topic, `on: topic:<id>`, shaped like `deed:<id>`;
+// the wake carries the topic and the value told, and the value is read with
+// `noted.as:<id>`. A line's row that tells a note wakes the one spoken to and
+// each carrier who caught the words every time it is told, a note already held
+// too, while what each holds stays the first payload. That reach is the named
+// beat's alone: the bare `topic` beat fires only when a note is new or its
+// value changed, and a state's own give to itself wakes only on news, on
+// either beat.
+//
 // # One question, asked the same way everywhere
 //
 // [TriggerRecognized] asks "does the OTHER PARTY hold this topic about me".
@@ -843,20 +854,34 @@ func (e *Encounter) holdTopic(
 	// machine steps on it, then a check's round is paid. Nothing is landed
 	// for that step, no round is raised, and a holder the machine cannot step
 	// now (off the world's clock, down, no behaviours) simply is not.
+	//
+	// A TELLING WAKES ITS HEARER (rpg-project#1413): a line's row that tells
+	// a note wakes whoever hears it, the one spoken to and each carrier who
+	// caught the words, every time it is told, even a note already held; but
+	// ONLY a transition that waits for that topic by name (`topic:<id>`). The
+	// bare `topic` beat keeps its rule, news only, and a state's own give keeps
+	// it for both. What he holds does not change: the first payload is kept.
+	telling := line.option != "" && !line.holdersOnly
 	for _, s := range subjects {
-		if !changed[s] {
+		news := changed[s]
+		if !news && !telling {
 			continue
 		}
 		if !line.atOnce {
-			e.landTopicBeat(holder, s, line.at)
+			e.landTopicBeats(holder, s, topic, line.as, line.at, news)
 			continue
 		}
-		scope, ok := e.listensFor(holder, beatTopic)
-		if !ok {
-			continue
-		}
-		if err := e.react(holder, wakeBeat{Beat: beatTopic, Subject: s, Member: holder, At: line.at}, scope); err != nil {
-			return err
+		for _, beat := range topicWakes(topic, news) {
+			scope, ok := e.listensFor(holder, beat)
+			if !ok {
+				continue
+			}
+			if err := e.react(holder, wakeBeat{Beat: beat, Subject: s, Member: holder, At: line.at, Topic: topic, As: line.as}, scope); err != nil {
+				return err
+			}
+			if e.outcome != nil {
+				break
+			}
 		}
 		if e.outcome != nil {
 			break
