@@ -313,29 +313,16 @@ func (e *Encounter) landDeedBeat(verb string, actor MemberID, where spatial.Posi
 	}
 }
 
-// landTopicBeats lands a topic on the member who was told it, naming the
-// subject the note is about (rpg-project#1123) and carrying the topic and the
-// value (rpg-project#1413), for each beat he listens for
-// (rpg-project#929), as a learned fact lands ([Encounter.landFactBeat]): a
-// state that is not listening does not hear it. The bare `topic` beat lands
-// only on news (news true); `topic:<id>` lands on news and on every telling.
-func (e *Encounter) landTopicBeats(member, subject MemberID, topic TopicID, as string, at uint64, news bool) {
-	for _, beat := range topicWakes(topic, news) {
-		if _, ok := e.listensFor(member, beat); !ok {
-			continue
-		}
-		e.land(wakeBeat{Beat: beat, Subject: subject, Member: member, At: at, Topic: topic, As: as})
+// landTopicBeat lands one topic wake on the member who was told it, when he
+// listens for that beat (rpg-project#929), as a learned fact lands
+// ([Encounter.landFactBeat]): a state that is not listening does not hear it.
+// It names the subject the note is about (rpg-project#1123) and carries the
+// topic and the value (rpg-project#1413).
+func (e *Encounter) landTopicBeat(member MemberID, beat machine.Beat, subject MemberID, topic TopicID, as string, at uint64) {
+	if _, ok := e.listensFor(member, beat); !ok {
+		return
 	}
-}
-
-// topicWakes is the beats a note wakes, in the order they are stepped: the
-// bare `topic` on news alone, then `topic:<id>`.
-func topicWakes(topic TopicID, news bool) []machine.Beat {
-	if !news {
-		return []machine.Beat{topicBeatOf(topic)}
-	}
-
-	return []machine.Beat{beatTopic, topicBeatOf(topic)}
+	e.land(wakeBeat{Beat: beat, Subject: subject, Member: member, At: at, Topic: topic, As: as})
 }
 
 // landFactBeat lands a fact on the member who learned it, when it listens.

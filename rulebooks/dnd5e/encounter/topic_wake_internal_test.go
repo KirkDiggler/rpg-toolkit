@@ -74,16 +74,22 @@ func twWaits(t *testing.T, on machine.Beat) *machine.Recipe {
 	})
 }
 
-// twHall is the posted hall with guard A (carrying the lines) beside alice and
-// guard B in the room, both running r.
-func twHall(t *testing.T, r *machine.Recipe, lines ...Option) *Encounter {
+// twHallSetup is the posted hall with guard A (carrying the lines) beside
+// alice and guard B in the room, both running r, ready to open.
+func twHallSetup(t *testing.T, r *machine.Recipe, lines ...Option) *SetupInput {
 	t.Helper()
 	a := soListener(t, tlA, 2, 1, r, nil)
 	a.Options = lines
 	b := soListener(t, tlB, 4, 2, r, nil)
-	in := postedSetup(everyoneSeesTheWholeMap{}, a, b,
+
+	return postedSetup(everyoneSeesTheWholeMap{}, a, b,
 		MemberInput{ID: tlBob, Kind: KindPlayer, Position: spatial.Position{X: 3, Y: 3}})
-	enc, err := NewEncounter(in)
+}
+
+// twHall opens [twHallSetup].
+func twHall(t *testing.T, r *machine.Recipe, lines ...Option) *Encounter {
+	t.Helper()
+	enc, err := NewEncounter(twHallSetup(t, r, lines...))
 	require.NoError(t, err)
 
 	return enc
