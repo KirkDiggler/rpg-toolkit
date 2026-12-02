@@ -119,6 +119,7 @@ module is historical only.
 | game | `game/` | Core | game.Context pattern for passing game state through event chains |
 | items | `items/` | Core | Item/EquippableItem/WeaponItem interfaces — base only, no implementation |
 | play/clock | `play/clock/` | Play primitive | Explicit clock state and advance contracts |
+| play/tablegame | `play/tablegame/` | Play primitive | A dice game in progress at a table |
 | play/intel | `play/intel/` | Play primitive | Viewer knowledge/intelligence facts and merge contracts |
 | play/interrupt | `play/interrupt/` | Play primitive | Owned interruption windows and answer custody contracts |
 | play/record | `play/record/` | Play primitive | Append-only play record contracts |
