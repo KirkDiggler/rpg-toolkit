@@ -493,34 +493,33 @@ func (m *Manager) landCheck(
 		if err != nil {
 			return err
 		}
+		others, err := m.checkOthers(ctx, scope, w.Audience)
+		if err != nil {
+			return err
+		}
 		out, err = resolution.ResumeCheck(ctx, &resolution.CheckResumeInput{
 			Pause:     w.Pause,
 			Answer:    answer,
 			Character: data,
+			Others:    others,
 			Roller:    &diceSeam{roller: m.dice},
 		})
 		if err != nil {
 			return translateResolution(err)
 		}
+		// EVERY SHEET THE ANSWER CHANGED IS STORED, between two questions as
+		// at the verdict: a die the answer spent must be gone from the sheet
+		// the next answer loads, and the cast that kept it up must be told.
+		if err := m.saveCheckDirty(ctx, scope, out); err != nil {
+			return err
+		}
 		if out.Posed == nil {
 			break
-		}
-		// THE SHEET IS STORED BETWEEN TWO QUESTIONS: a die the answer spent
-		// must be gone from the sheet the next answer loads.
-		if out.DirtyCharacter != nil {
-			if err := m.sheetsFor(scope).save(ctx, out.DirtyCharacter); err != nil {
-				return err
-			}
 		}
 		if rest == askRest {
 			return m.askNextOffer(scope, w, out.Posed, end)
 		}
 		w.Pause, answer = *out.Posed, resolution.Decline()
-	}
-	if out.DirtyCharacter != nil {
-		if err := m.sheetsFor(scope).save(ctx, out.DirtyCharacter); err != nil {
-			return err
-		}
 	}
 	// THE RESUMED HALF APPENDS THE SAME BEATS the unposed path does, so it
 	// fails closed the same way on a check that lost its arithmetic.

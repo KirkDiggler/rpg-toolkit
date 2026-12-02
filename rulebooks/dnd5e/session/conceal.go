@@ -164,10 +164,11 @@ type stagedCheckOutcome struct {
 // the error says so at the point of failure rather than rolling a check for
 // nobody.
 //
-// A DirtyCharacter on a finished verdict is written back through the same
-// save-and-report path a swing's dirty sheets use ([Manager.saveDirty]'s
-// shape). A posed outcome writes nothing back yet — nothing on the sheet
-// changed merely by asking the question.
+// EVERY SHEET THE CHECK CHANGED is written back through the same
+// save-and-report path a swing's dirty sheets use ([Manager.saveCheckDirty]),
+// on a posed outcome too, and every other member of the run is handed in
+// ([Manager.checkOthers]) so a cast on another sheet that keeps up the die
+// this check spends is told of it and saved.
 func (m *Manager) resolveStagedCheckPoseable(
 	scope *writeScope, member string, approaches []encounter.CheckApproach,
 ) (*stagedCheckOutcome, error) {
@@ -177,8 +178,13 @@ func (m *Manager) resolveStagedCheckPoseable(
 			member, ErrNoSheet)
 	}
 
+	others, err := m.checkOthers(staged.ctx, scope, member)
+	if err != nil {
+		return nil, err
+	}
 	out, err := resolution.MakeCheck(staged.ctx, &resolution.CheckInput{
 		Character:  staged.data,
+		Others:     others,
 		Approaches: approaches,
 		Roller:     &diceSeam{roller: m.dice},
 	})
@@ -197,18 +203,11 @@ func (m *Manager) resolveStagedCheckPoseable(
 		return nil, fmt.Errorf("member %q: check failed: %v", member, err)
 	}
 
+	if err := m.saveCheckDirty(staged.ctx, scope, out); err != nil {
+		return nil, err
+	}
 	if out.Posed != nil {
 		return &stagedCheckOutcome{Posed: out.Posed}, nil
-	}
-
-	if out.DirtyCharacter != nil {
-		if err := m.sheetsFor(scope).save(staged.ctx, out.DirtyCharacter); err != nil {
-			return nil, err
-		}
-		staged.data = out.DirtyCharacter
-		if scope.walker != nil && scope.walker.ID == out.DirtyCharacter.ID {
-			scope.walker = out.DirtyCharacter
-		}
 	}
 
 	// THE CALCULATION CROSSES WITH THE VERDICT. This seam used to narrow the
@@ -221,6 +220,36 @@ func (m *Manager) resolveStagedCheckPoseable(
 		Total:       out.Result.Total,
 		Calculation: rollCalculationFor(out.Calculation),
 	}}, nil
+}
+
+// checkOthers is every other member of the run, loaded fresh at this moment,
+// for a check to attach beside its checker (rpg-project#989): a resolution
+// loads everyone its outcome can touch. It is the roster a rest and a
+// departure hand in ([Manager.othersOf]), with a player whose sheet is absent
+// passed over, as a departure does.
+func (m *Manager) checkOthers(ctx context.Context, scope *writeScope, checker string) ([]resolution.Participant, error) {
+	return m.othersOf(ctx, scope, m.sheetsFor(nil), &pendingSheets{}, checker, true)
+}
+
+// saveCheckDirty writes back every sheet a check changed, the checker's and
+// any other's, through the verb's store, and keeps the staged records and the
+// walker's own sheet current with what was saved (rpg-project#989).
+func (m *Manager) saveCheckDirty(ctx context.Context, scope *writeScope, out *resolution.CheckOutput) error {
+	for _, data := range out.DirtyCharacters {
+		if data == nil {
+			continue
+		}
+		if err := m.sheetsFor(scope).save(ctx, data); err != nil {
+			return err
+		}
+		if staged, ok := scope.checks[data.ID]; ok {
+			staged.data = data
+		}
+		if scope.walker != nil && scope.walker.ID == data.ID {
+			scope.walker = data
+		}
+	}
+	return nil
 }
 
 // requireCalculation is the PRODUCER HALF of rpg-project#462's carrier rule.
@@ -293,14 +322,22 @@ func (m *Manager) declineStagedOffer(
 			member, ErrNoSheet)
 	}
 
+	others, err := m.checkOthers(staged.ctx, scope, member)
+	if err != nil {
+		return nil, err
+	}
 	out, err := resolution.ResumeCheck(staged.ctx, &resolution.CheckResumeInput{
 		Pause:     pause,
 		Answer:    resolution.Decline(),
 		Character: staged.data,
+		Others:    others,
 		Roller:    &diceSeam{roller: m.dice},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("member %q: resume check failed: %v", member, err)
+	}
+	if err := m.saveCheckDirty(staged.ctx, scope, out); err != nil {
+		return nil, err
 	}
 
 	return &encounter.ResolveCheckOutput{
