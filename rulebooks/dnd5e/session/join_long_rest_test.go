@@ -368,7 +368,7 @@ func (s *JoinLongRestTestSuite) TestBadPlacementLeavesEarlyRestDurableAndReporte
 
 func (s *JoinLongRestTestSuite) TestDiscoveryFailureLeavesEarlyRestDurableAndReported() {
 	reads := 0
-	brokenReads := failingReadCharacters{inner: s.characters, failID: "alice", err: errBroken, allow: 1, reads: &reads}
+	brokenReads := failingReadCharacters{inner: s.characters, failID: "alice", err: errBroken, allow: 2, reads: &reads}
 	mgr := s.manager(s.encounters, brokenReads)
 	beforeWorld := s.storedWorldJSON()
 	beforeEncounterSaves := s.encounters.saves

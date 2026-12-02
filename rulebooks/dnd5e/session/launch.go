@@ -10,11 +10,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/scenarios"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 )
 
 // Launch (rpg-project#542, "Launch", R7).
@@ -178,25 +178,52 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 	// 1. Refused before anything is written: every sheet resolves, nobody is
 	// seated elsewhere, and each first-admission rest resolves (in memory).
 	sheets := m.sheetsFor(scope)
-	rested := make([]*character.Data, 0, len(in.Party))
-	names := make([]string, 0, len(in.Party))
+	// EACH REST IS HANDED THE REST OF THE PARTY (rpg-project#989): a rest ends
+	// what another member's cast keeps up on the rester and breaks the
+	// rester's own concentration, so every party member goes down beside the
+	// rester, and every sheet a rest changes is held, newest record per
+	// character, until the whole board is accepted.
+	held := &pendingSheets{}
 	for _, id := range in.Party {
 		if err := m.refuseSeatedElsewhere(ctx, in.Session, id); err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
-		record, err := sheets.load(ctx, "party member", id)
+		if _, err := held.load(ctx, sheets, "party member", id); err != nil {
+			return nil, fmt.Errorf("launch: %w", err)
+		}
+	}
+	for _, id := range in.Party {
+		record, err := held.load(ctx, sheets, "party member", id)
 		if err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
-		resolved, err := firstAdmissionRest(ctx, record)
+		var others []resolution.Participant
+		for _, other := range in.Party {
+			if other == id {
+				continue
+			}
+			peer, err := held.load(ctx, sheets, "party member", other)
+			if err != nil {
+				return nil, fmt.Errorf("launch: %w", err)
+			}
+			others = append(others, resolution.Participant{Character: peer})
+		}
+		resolved, err := firstAdmissionRest(ctx, record, others)
 		if err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
-		projected, err := projectCharacter(ctx, id, resolved)
+		held.hold(resolved.Character)
+		for _, peer := range resolved.DirtyCharacters {
+			held.hold(peer)
+		}
+	}
+	rested := held.ordered()
+	names := make([]string, 0, len(in.Party))
+	for _, id := range in.Party {
+		projected, err := projectCharacter(ctx, id, held.byID[id])
 		if err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
-		rested = append(rested, resolved)
 		names = append(names, projected.Sheet.Name)
 	}
 
