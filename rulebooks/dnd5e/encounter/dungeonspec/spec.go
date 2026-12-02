@@ -1511,6 +1511,12 @@ type GiveSpec struct {
 	// the holder sees at that moment. REQUIRED.
 	About string `yaml:"about" json:"about"`
 
+	// From is a thing the topic is read from (rpg-project#1409):
+	// `give: { topic: admitted, from: gate-book, to: itself }`. A state's
+	// consequence only; the reading half of that story is built after the
+	// writing half, so a give that reads is refused until then.
+	From string `yaml:"from,omitempty" json:"from,omitempty"`
+
 	// HeardBy is who else holds it, heard: `carriers_who_witnessed`, the
 	// interaction's other carriers who witnessed the line. Optional; absent,
 	// nobody else.

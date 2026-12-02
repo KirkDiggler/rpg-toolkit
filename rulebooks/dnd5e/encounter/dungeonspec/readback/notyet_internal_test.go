@@ -72,6 +72,7 @@ var acknowledged = map[string][]string{
 	"monsterDeclaration": {"materialChannels"},
 	"faction":            {"behaviors", "behaviorState", "blockingStates", "posts", "table", "on", "states"},
 	"behaviorDefinition": {"ref", "parameters", "end", "body"},
+	"give":               {"from"},
 	"optionRow":          {"flee", "when", "hold", "attack", "toward", "dash", "activate", "away", "search", "use", "with", "as"},
 	"recipe":             {"bag"},
 	"tableRow":           {"give", "tells", "relocate", "apply_status"},

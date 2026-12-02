@@ -730,6 +730,18 @@ func roomDoorIDs(gp *RoomGameplaySource) map[string]bool {
 	return out
 }
 
+// roomPropIDs is every prop a single-room site declares, by its authored id
+// (`propDeclarations`): the things a state's `give` may write in or read
+// (rpg-project#1409).
+func roomPropIDs(s *SingleRoomSpec) map[string]bool {
+	out := make(map[string]bool, len(s.Room.Gameplay.PropDeclarations))
+	for id := range s.Room.Gameplay.PropDeclarations {
+		out[id] = true
+	}
+
+	return out
+}
+
 // specDoorIDs is every door a v2 document declares, by its authored id.
 func specDoorIDs(spec *Spec) map[string]bool {
 	out := make(map[string]bool, len(spec.Doors))

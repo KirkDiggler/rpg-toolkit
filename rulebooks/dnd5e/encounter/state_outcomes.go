@@ -153,7 +153,11 @@ func validateStateConsequence(what, state string, c Consequence, entering []mach
 	switch {
 	case r.Topic == "":
 		return fmt.Errorf("%s recognizes on no topic", what)
-	case string(r.Holder) != WhoItself:
+	case r.In != "" && r.Holder != "":
+		return fmt.Errorf("%s writes in %q and has a holder %q: a note written in a thing is held by the thing", what, r.In, r.Holder)
+	case r.In != "" && isWhoWordText(string(r.In)):
+		return fmt.Errorf("%s writes in %q, which is also a who-word: a give cannot tell which is meant", what, r.In)
+	case r.In == "" && string(r.Holder) != WhoItself:
 		return fmt.Errorf("%s holder %q: the holder is %q", what, r.Holder, WhoItself)
 	case !slices.Contains(WhoWordsIn(WhoInStateGiveAbout), string(r.About)):
 		return fmt.Errorf("%s about %q: the subject is %s", what, r.About, joinWords(quotedWords(WhoWordsIn(WhoInStateGiveAbout)), "or"))
@@ -187,8 +191,40 @@ func (e *Encounter) useStateOutcomes(m *memberRecord, outcomes map[string][]Cons
 	if err := validateRoleOutcomes(m.behaviors, roles); err != nil {
 		return fmt.Errorf("member %s: %w: %w", m.ID, err, ErrBadMember)
 	}
+	if err := e.refuseUnknownThings(outcomes, roles); err != nil {
+		return fmt.Errorf("member %s: %w: %w", m.ID, err, ErrBadMember)
+	}
 	m.Outcomes = cloneOutcomes(outcomes)
 	m.RoleOutcomes = cloneRoleOutcomes(roles)
+	return nil
+}
+
+// isWhoWordText reports whether word is a who-word anywhere the table writes
+// one.
+func isWhoWordText(word string) bool {
+	for _, w := range whoWords {
+		if w.Word == word {
+			return true
+		}
+	}
+	return false
+}
+
+// refuseUnknownThings refuses a state's note written in a thing the field does
+// not have (rpg-project#1409): a prop, of either kind, by its id.
+func (e *Encounter) refuseUnknownThings(outcomes map[string][]Consequence, roles map[string]map[string][]Consequence) error {
+	for _, set := range notesOf(outcomes, roles) {
+		for _, state := range slices.Sorted(maps.Keys(set)) {
+			for _, c := range set[state] {
+				if c.Recognize == nil || c.Recognize.In == "" {
+					continue
+				}
+				if id := c.Recognize.In; !e.field.isThing(id) {
+					return fmt.Errorf("state outcome %q writes in %q, which is not a prop of this field", state, id)
+				}
+			}
+		}
+	}
 	return nil
 }
 
@@ -211,6 +247,12 @@ func (e *Encounter) enteredState(m *memberRecord, to string, outcomes []Conseque
 			continue
 		}
 		if c.Recognize == nil {
+			continue
+		}
+		if c.Recognize.In != "" {
+			if err := e.writeInThing(m, *c.Recognize, line); err != nil {
+				return fmt.Errorf("member %s state %q outcome: %w", m.ID, to, err)
+			}
 			continue
 		}
 		if err := e.grantRecognitionAt(*c.Recognize, line, WhoInStateGiveTo, WhoInStateGiveAbout); err != nil {

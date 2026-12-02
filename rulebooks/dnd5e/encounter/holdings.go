@@ -478,6 +478,14 @@ func (e *Encounter) HeldProps(in *ViewInput) ([]PropID, error) {
 	return e.heldPropsOf(in.Member), nil
 }
 
+// carrierOf is the member who carries prop now, if anybody does: a prop on the
+// floor, dropped or never taken, has none.
+func (h *holdings) carrierOf(prop PropID) (MemberID, bool) {
+	props, _ := h.fold()
+	carrier, ok := props[prop]
+	return carrier, ok
+}
+
 // heldPropsOf is the prop ids a member is carrying, sorted — the half of
 // their holdings that is a PHYSICAL thing, and therefore the half a
 // departure can leave on the floor.

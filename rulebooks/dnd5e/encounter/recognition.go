@@ -184,8 +184,16 @@ type Recognition struct {
 	Topic TopicID `json:"topic"`
 
 	// Holder is who holds it, through [ChannelJudgement]. REQUIRED:
-	// [RecognitionSpokenTo].
-	Holder RecognitionHolder `json:"holder"`
+	// [RecognitionSpokenTo]; empty only for a note written in a thing
+	// ([Recognition.In]), whose holder is the thing.
+	Holder RecognitionHolder `json:"holder,omitzero"`
+
+	// In is the thing the note is written in (rpg-project#1409): a prop of
+	// the field that keeps notes, in the one store a creature's notes live in,
+	// under the thing's own key. A state's consequence only, written by the
+	// creature whose machine stepped, where it lies and within its reach
+	// ([Encounter.writeInThing]). Empty: the note is a creature's own.
+	In PropID `json:"in,omitzero"`
 
 	// About is whom it is held about. REQUIRED: [RecognitionPartyInSight].
 	About RecognitionSubjects `json:"about"`
@@ -770,6 +778,11 @@ type recognitionTestimony struct {
 	Option string `json:"option,omitempty"`
 	// As is the value the note carries (rpg-project#1007), empty for none.
 	As string `json:"as,omitempty"`
+	// By is who wrote the note (rpg-project#1409), set only on a note written
+	// in a thing; every note a creature holds from a line or a state has none.
+	// Nothing reads it to decide anything, and the writer need not hold the
+	// note himself.
+	By MemberID `json:"by,omitempty"`
 }
 
 // holdTopic lands one holder's record on topic about every subject, through

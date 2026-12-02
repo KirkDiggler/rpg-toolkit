@@ -48,7 +48,13 @@ import (
 // (`FieldInput.Interactions`, `Option.Advance`, `TriggerData.Interaction`
 // and `.States`, `OptionData.Advance`). The castle's file is byte-identical.
 // Old: dfcf7db8052b683fc74a97b15c8f565061fc6239e1387f0e877e716bb438c052.
-const castleContentHash = "3113846feb6030a42dff47c18afd3b06fde1fa181a2aa15c7c04f1ee261e41f6"
+//
+// rpg-project#1409 EDIT: a thing keeps notes, written where it lies. The hash
+// walks compiled fields by reflection, so a field that did not exist moves
+// it even where the castle never writes it: `Recognition.In` is new. The
+// castle's file is byte-identical.
+// Old: 3113846feb6030a42dff47c18afd3b06fde1fa181a2aa15c7c04f1ee261e41f6.
+const castleContentHash = "ab871622b500e4346413baa6c4dbe4c0e5bbcd7fd5e3ccc6bd1d6038f2b2f56c"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

@@ -261,6 +261,20 @@ func (b *builder) stateOutcomes(def, state string, recipe machine.Recipe, who st
 			continue
 		}
 		topic := c.Give.Topic
+		// A NOTE WRITTEN IN A THING (rpg-project#1409): the creature notes
+		// nothing, so it is said as a write, connected to the thing and the
+		// topic, never to a taker.
+		if _, thing := b.spec.Room.Gameplay.PropDeclarations[c.Give.To]; thing && c.Give.From == "" {
+			sentence := fmt.Sprintf("Entering %s, it writes %s about %s in %s, where it lies.",
+				quote(state), topicWords(topic, c.Give.As), whomWords(c.Give.About), quote(c.Give.To))
+			out = append(out, b.fstmt(KindRoutineOutcome, about, fmt.Sprintf("behaviorDefinitions.%s.outcomes.%s[%d]", def, state, i), sentence,
+				foldInfo{state: state, text: sentence, site: "the routine " + quote(def)},
+				Connection{Kind: "topic", ID: topic, Role: "writes", Is: c.Give.As},
+				Connection{Kind: ConnWho, ID: c.Give.About, Role: "about", At: topic},
+				Connection{Kind: "prop", ID: c.Give.To, Role: "written-in", At: topic},
+				Connection{Kind: ConnState, ID: state, Role: "enters"}))
+			continue
+		}
 		conns := noteGiveEdges(noteGive{topic: topic, as: c.Give.As, about: c.Give.About,
 			takers: []noteTaker{{word: c.Give.To, creatures: runners}},
 			cause:  Connection{Kind: ConnState, ID: state, Role: "enters"}})
