@@ -148,7 +148,13 @@ func (s *CastleSuite) authored() []string {
 			for _, verdict := range []string{"success", "failure"} {
 				entries(child(o, verdict), op+"."+verdict, func(row *yaml.Node, rp string) {
 					add(rp)
-					if child(row, "give") != nil {
+					// A row's give is one note at `.give`, or a list of them
+					// (rpg-project#1417), each said at its own `.give[n]`.
+					if give := child(row, "give"); give != nil && give.Kind == yaml.SequenceNode {
+						for n := range give.Content {
+							add(fmt.Sprintf("%s.give[%d]", rp, n))
+						}
+					} else if give != nil {
 						add(rp + ".give")
 					}
 				})

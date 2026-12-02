@@ -88,10 +88,18 @@ func TestDungeonspec_ALinesAnswerGrantsARecord(t *testing.T) {
 
 		// ONE TRY (rpg-project#932): a miss grants `turned-away` about the
 		// speaker, heard, and the case asks that the guard not hold it.
+		// The straggler's rows each give a list (rpg-project#1416): its own note
+		// first, what it told the gate (`gate-claim`) last, as the notes land in
+		// the order written.
+		require.Len(t, straggler.Grants, 4)
 		require.Equal(t, encounter.RowGrant{Row: 0, Failure: true, Consequence: encounter.Consequence{Recognize: &encounter.Recognition{
 			Topic: "turned-away", Holder: encounter.RecognitionSpokenTo, About: encounter.RecognitionSpeaker,
 			HeardBy: encounter.RecognitionCarriersWhoWitnessed,
-		}}}, straggler.Grants[1])
+		}}}, straggler.Grants[2])
+		require.Equal(t, encounter.RowGrant{Row: 0, Failure: true, Consequence: encounter.Consequence{Recognize: &encounter.Recognition{
+			Topic: "gate-claim", As: "failed", Holder: encounter.RecognitionSpokenTo, About: encounter.RecognitionSpeaker,
+			HeardBy: encounter.RecognitionCarriersWhoWitnessed,
+		}}}, straggler.Grants[3])
 		require.Contains(t, straggler.Requires, encounter.Trigger(encounter.TriggerNot{Inner: encounter.TriggerRecognized{Topic: "turned-away"}}))
 		require.NotNil(t, friends, "%s answers a stranger asking after their friends", id)
 		require.Empty(t, friends.Grants, "and grants nothing")
@@ -104,7 +112,13 @@ func TestDungeonspec_ALinesGrantIsRefusedAtTheAuthorsPath(t *testing.T) {
 		c := loadSource(t, castleSource(t))
 		for _, o := range monsterNamed(t, c, "gate-1").Options {
 			if o.ID == "straggler" {
-				require.True(t, o.Grants[1].Failure, "the failure row's grant lands on a miss")
+				var missed bool
+				for _, g := range o.Grants {
+					if g.Failure && g.Consequence.Recognize != nil && g.Consequence.Recognize.Topic == "turned-away" {
+						missed = true
+					}
+				}
+				require.True(t, missed, "the failure row's grant lands on a miss")
 			}
 		}
 	})
