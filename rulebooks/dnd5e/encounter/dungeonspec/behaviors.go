@@ -137,6 +137,10 @@ type behaviorSourceInput struct {
 
 	// Values is every value each of those topics is given with (rpg-project#1007).
 	Values topicValues
+
+	// Things is every prop the site declares, by id (rpg-project#1409): what a
+	// state's `give` may name as `to:` to write in it, or `from:` to read it.
+	Things map[string]bool
 }
 
 func behaviorSourceError(path, message string) error {
@@ -204,7 +208,7 @@ func lowerNotedAnyone(node any) bool {
 	return changed
 }
 
-func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec, statuses map[string]StatusSpec) error {
+func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec, statuses map[string]StatusSpec, things map[string]bool) error {
 	path := "behaviorDefinitions." + key
 	if key == "" {
 		return behaviorSourceError("behaviorDefinitions", "a definition needs a name")
@@ -221,7 +225,7 @@ func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec, stat
 			return behaviorSourceError(path+".recipe.ref", err.Error())
 		}
 		var refused []FieldError
-		stateOutcomesOf(key, definition, &recipe, statuses, func(at, message string) {
+		stateOutcomesOf(key, definition, &recipe, statuses, things, func(at, message string) {
 			refused = append(refused, FieldError{Path: at, Message: message})
 		})
 		if len(refused) > 0 {
@@ -266,7 +270,7 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 			if !known {
 				return behaviorLowering{}, behaviorSourceError(path+".use", fmt.Sprintf("definition %q is not declared in this document", binding.Use))
 			}
-			if err := checkBehaviorDefinition(binding.Use, definition, in.Statuses); err != nil {
+			if err := checkBehaviorDefinition(binding.Use, definition, in.Statuses, in.Things); err != nil {
 				return behaviorLowering{}, err
 			}
 			bound := encounter.BoundBehavior{}
@@ -384,7 +388,7 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 			if err := decodeBehaviorValue(definition.Recipe, &recipe); err != nil {
 				return behaviorLowering{}, behaviorSourceError(in.Path+".behaviors", err.Error())
 			}
-			lowered := stateOutcomesOf(binding.Use, definition, &recipe, in.Statuses, func(string, string) {})
+			lowered := stateOutcomesOf(binding.Use, definition, &recipe, in.Statuses, in.Things, func(string, string) {})
 			for _, name := range sortedKeys(lowered) {
 				// THE BODY'S STATES ARE RESOLVED AGAINST THE BODY, EVERY OTHER
 				// ROUTINE'S AGAINST ITS OWN (rpg-project#989, slice 8n).
@@ -513,7 +517,7 @@ func roomBehaviorInput(s *SingleRoomSpec, id string) (behaviorLowering, error) {
 	return bindBehaviorSource(behaviorSourceInput{Definitions: s.BehaviorDefinitions, Bindings: uses, Body: body,
 		Blocking: blocks, Posts: posts, Path: "room.room.monsterBindings." + id, Key: s.Key,
 		Cells: roomCells(&s.Room.Gameplay), Doors: roomDoorIDs(&s.Room.Gameplay), Vocabulary: vocab,
-		Topics: grantedTopicsOf(s), Values: givenValuesOf(s), Statuses: s.Statuses})
+		Topics: grantedTopicsOf(s), Values: givenValuesOf(s), Statuses: s.Statuses, Things: roomPropIDs(s)})
 }
 
 func roomBehaviorVocabulary(s *SingleRoomSpec) (machine.Vocabulary, error) {
@@ -567,7 +571,7 @@ func behaviorSourceValues(s *SingleRoomSpec, add errSink) {
 		add("behaviorDefinitions", err.Error())
 	}
 	for _, name := range sortedKeys(s.BehaviorDefinitions) {
-		report(checkBehaviorDefinition(name, s.BehaviorDefinitions[name], s.Statuses))
+		report(checkBehaviorDefinition(name, s.BehaviorDefinitions[name], s.Statuses, roomPropIDs(s)))
 	}
 	vocab, err := roomBehaviorVocabulary(s)
 	if err != nil {
@@ -588,7 +592,7 @@ func behaviorSourceValues(s *SingleRoomSpec, add errSink) {
 		_, err := bindBehaviorSource(behaviorSourceInput{Definitions: s.BehaviorDefinitions, Bindings: faction.Behaviors,
 			Body: faction.BehaviorState, Blocking: faction.BlockingStates, Posts: faction.Posts,
 			Path: path, Key: s.Key, Cells: roomCells(&s.Room.Gameplay), Doors: roomDoorIDs(&s.Room.Gameplay), Vocabulary: vocab,
-			Topics: grantedTopicsOf(s), Values: givenValuesOf(s), Statuses: s.Statuses})
+			Topics: grantedTopicsOf(s), Values: givenValuesOf(s), Statuses: s.Statuses, Things: roomPropIDs(s)})
 		report(err)
 	}
 	for _, actor := range s.Room.Gameplay.MonsterDeclarations {
@@ -682,7 +686,7 @@ func behaviorClockNames(node any) []string {
 // only where every beat entering the state names someone. The engine judges the
 // same again ([encounter.CheckBehaviors]). Nil for none.
 func stateOutcomesOf(
-	key string, definition BehaviorDefinitionSpec, recipe *machine.Recipe, statuses map[string]StatusSpec, add errSink,
+	key string, definition BehaviorDefinitionSpec, recipe *machine.Recipe, statuses map[string]StatusSpec, things map[string]bool, add errSink,
 ) map[string][]encounter.Consequence {
 	if len(definition.Outcomes) == 0 {
 		return nil
@@ -735,21 +739,46 @@ func stateOutcomesOf(
 				add(giveAt+".topic", "a give names the topic given: write `topic: <topic>`")
 				rec = false
 			}
-			if !slices.Contains(encounter.WhoWordsIn(encounter.WhoInStateGiveTo), g.To) {
+			// A THING A GIVE NAMES (rpg-project#1409): `to: <prop id>` writes in
+			// it, `from: <prop id>` reads it. A prop id that is also a who-word
+			// is ambiguous wherever a give names it, so it is refused rather
+			// than guessed.
+			thing, naming := g.To, "to"
+			if g.From != "" {
+				thing, naming = g.From, "from"
+			}
+			writes, reads := g.From == "" && things[g.To], g.From != ""
+			switch {
+			case things[thing] && isWhoWord(thing):
+				add(giveAt+"."+naming, fmt.Sprintf("`%s` is both a prop of this site and a who-word: a give cannot tell which is meant, so rename the prop", thing))
+				rec, writes, reads = false, false, false
+			case reads:
+				rec = readOfAThing(giveAt, g, things, add) && rec
+			case writes:
+			case !slices.Contains(encounter.WhoWordsIn(encounter.WhoInStateGiveTo), g.To):
 				said := []string{}
 				for _, w := range encounter.WhoWordsIn(encounter.WhoInStateGiveTo) {
 					wd, _ := encounter.WhoWordAt(encounter.WhoInStateGiveTo, w)
 					said = append(said, fmt.Sprintf("`to: %s`, %s", w, wd.Label))
 				}
-				add(giveAt+".to", "a state's note is given "+strings.Join(said, ", or "))
+				if !isWhoWord(g.To) {
+					add(giveAt+".to", fmt.Sprintf("`%s` is not a prop of this site: a state's note is given %s, or `to: <a prop's id>`, a prop of this site it writes in",
+						g.To, strings.Join(said, ", or ")))
+				} else {
+					add(giveAt+".to", "a state's note is given "+strings.Join(said, ", or "))
+				}
 				rec = false
 			}
-			if !slices.Contains(encounter.WhoWordsIn(encounter.WhoInStateGiveAbout), g.About) {
+			if !reads && !slices.Contains(encounter.WhoWordsIn(encounter.WhoInStateGiveAbout), g.About) {
 				add(giveAt+".about", subjectsSentence(encounter.WhoInStateGiveAbout))
 				rec = false
 			}
 			if g.HeardBy != "" {
-				add(giveAt+".heard_by", "a state's note has no line, so nobody else hears it: omit heard_by")
+				if writes || reads {
+					add(giveAt+".heard_by", "a note written in a thing is said to nobody, so nobody hears it: omit heard_by")
+				} else {
+					add(giveAt+".heard_by", "a state's note has no line, so nobody else hears it: omit heard_by")
+				}
 				rec = false
 			}
 			if rec {
@@ -762,7 +791,11 @@ func stateOutcomesOf(
 					}
 				}
 			}
-			if rec {
+			if rec && writes {
+				out[state] = append(out[state], encounter.Consequence{Recognize: &encounter.Recognition{
+					Topic: encounter.TopicID(g.Topic), As: g.As, In: encounter.PropID(g.To), About: encounter.RecognitionSubjects(g.About),
+				}})
+			} else if rec && !reads {
 				out[state] = append(out[state], encounter.Consequence{Recognize: &encounter.Recognition{
 					Topic: encounter.TopicID(g.Topic), As: g.As, Holder: encounter.RecognitionHolder(g.To), About: encounter.RecognitionSubjects(g.About),
 				}})
@@ -842,4 +875,45 @@ func namingBeatWords() []string {
 		}
 	}
 	return out
+}
+
+// isWhoWord reports whether word is a who-word anywhere the engine's table
+// writes one (rpg-project#1001).
+func isWhoWord(word string) bool {
+	for _, w := range encounter.WhoWords() {
+		if w.Word == word {
+			return true
+		}
+	}
+
+	return false
+}
+
+// readOfAThing judges `give: { topic, from: <prop>, to: itself }` at its path
+// (rpg-project#1409) and reports whether it is fit to lower. The one place
+// the read's sentences are written. READING IS THE SECOND HALF of that story:
+// a give that reads is refused, saying so, until the engine can run it.
+func readOfAThing(giveAt string, g *GiveSpec, things map[string]bool, add errSink) bool {
+	ok := true
+	switch {
+	case !things[g.From]:
+		add(giveAt+".from", fmt.Sprintf("`%s` is not a prop of this site: a state reads a thing the site declares", g.From))
+		ok = false
+	case g.To != encounter.WhoItself:
+		add(giveAt+".to", "a read is given `to: itself`: what a thing is read for, the creature whose machine stepped keeps")
+		ok = false
+	}
+	if g.As != "" {
+		add(giveAt+".as", "a read takes the thing's notes as they were written: omit as")
+		ok = false
+	}
+	if g.About != "" {
+		add(giveAt+".about", "a read takes the thing's notes about everyone it has them about: omit about")
+		ok = false
+	}
+	if ok {
+		add(giveAt+".from", "a state cannot read a thing yet: only writing in one is built")
+	}
+
+	return false
 }

@@ -3601,7 +3601,7 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 	if err = requirePerceptionSubjects(data.PerceptionSubjects); err != nil {
 		return nil, err
 	}
-	if err = refuseRoomLocalSightings(data.Perception); err != nil {
+	if err = refuseRoomLocalSightings(data.Perception, f.isThing); err != nil {
 		return nil, err
 	}
 
@@ -4037,17 +4037,32 @@ func endingIfFromData(ed EndingData) Trigger {
 // shapes (rpg-toolkit#1691), and it never NAMES one: the subject key's type
 // is inferred and the channel converts, so the admission stays an admission
 // rather than turning back into an import.
-func refuseRoomLocalSightings(data perception.Data) error {
+func refuseRoomLocalSightings(data perception.Data, isThing func(PropID) bool) error {
 	// Sorted, so a blob holding several stale sightings names the same one on
 	// every run — a rejection that moves under map iteration is a rejection
 	// nobody can write a test against.
 	observers := slices.Sorted(maps.Keys(data.Intel.Holdings))
 
 	for _, observer := range observers {
+		subjects := slices.Sorted(maps.Keys(data.Intel.Holdings[observer]))
+		// A THING THAT KEEPS NOTES (rpg-project#1409) is an observer too: a
+		// prop of this field holding named topics only. A sighting is a
+		// member's, so a thing holding one, or a thing this field does not
+		// have, is refused like any other identity nobody could have written.
+		if id, thing := subjectID(observer, propSubjectKind); thing {
+			if !isThing(PropID(id)) {
+				return fmt.Errorf("invalid observation identity %q: no such prop: %w", observer, ErrInvalidData)
+			}
+			for _, subject := range subjects {
+				if _, sighted := data.Intel.Holdings[observer][subject][""]; sighted {
+					return fmt.Errorf("invalid observation identity %q: a thing keeps notes, never sightings: %w", observer, ErrInvalidData)
+				}
+			}
+			continue
+		}
 		if _, ok := subjectID(observer, memberSubjectKind); !ok {
 			return fmt.Errorf("invalid observation identity %q: %w", observer, ErrInvalidData)
 		}
-		subjects := slices.Sorted(maps.Keys(data.Intel.Holdings[observer]))
 
 		for _, subject := range subjects {
 			// Sightings live on the default topic only (mind/perception rule

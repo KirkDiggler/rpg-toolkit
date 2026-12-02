@@ -706,6 +706,12 @@ func (f *field) compileExits(exits []FieldExit) error {
 // list of props, deliberately: the holdable index above answers the hot
 // question, and this one exists only for the probe law's "does anything at
 // all have that id", asked once per refused Hold.
+// isThing reports whether id is a prop of this field, of either kind: a thing
+// that may keep notes (rpg-project#1409).
+func (f *field) isThing(id PropID) bool {
+	return f.propIndexOf(id) >= 0 || f.placedIndexOf(id) >= 0
+}
+
 func (f *field) propIndexOf(id PropID) int {
 	if id == "" {
 		return -1
