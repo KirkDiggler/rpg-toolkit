@@ -37,7 +37,7 @@ var saidKeys = map[string][]string{
 	"doorBinding":        {"closed", "locked", "opened"},
 	"behaviorDefinition": {"recipe", "table", "outcomes"},
 	"outcome":            {"give", "apply_status"},
-	"give":               {"topic", "as", "to", "about", "heard_by", "from"},
+	"give":               {"topic", "as", "to", "about", "heard_by", "from", "item", "coins"},
 	"option":             {"id", "say", "do", "seen", "loudness", "check", "requires", "success", "failure", "use"},
 	"conversation":       {"lines"},
 	"checkApproach":      {"ability", "tool", "dc"},

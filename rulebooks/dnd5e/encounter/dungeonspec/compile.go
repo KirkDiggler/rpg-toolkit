@@ -826,7 +826,7 @@ func propsOf(spec *Spec) []encounter.PropInput {
 			// first frame.
 			Arrives: predicateOf(p.Arrives),
 			// The lines a character can say to it (rpg-project#569).
-			Options: optionsOf(spec.Key, p.Options, orientations[spec.Orientation], nil),
+			Options: optionsOf(spec.Key, p.Options, orientations[spec.Orientation], nil, nil),
 		}
 		// Validate has already confirmed len(p.Offset) is 0, 2 or 3 by the
 		// time Compile runs; anything else is unreachable here. A missing
@@ -1224,7 +1224,7 @@ func groupOf(entry AnswerSpec, weight int, o encounter.Orientation) encounter.An
 // NIL FOR NONE, an empty list included, so a creature nobody wrote a line for
 // compiles exactly as it did before options existed and the committed
 // pictures omit the key.
-func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses map[string]json.RawMessage) []encounter.Option {
+func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses, items map[string]json.RawMessage) []encounter.Option {
 	if len(specs) == 0 {
 		return nil
 	}
@@ -1249,10 +1249,20 @@ func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses
 					// keyed to this row, in the order written. A single give is
 					// the one grant it always was.
 					for _, note := range row.Give.Notes {
-						rec := givingOf("", &note, true, func(string, string) {})
-						option.Grants = append(option.Grants, encounter.RowGrant{
-							Row: i, Failure: verdict.failure, Consequence: encounter.Consequence{Recognize: &rec},
-						})
+						c = encounter.Consequence{}
+						if givesAThing(&note) {
+							// AN ITEM OR COINS (rpg-project#1451): the item's block as
+							// the site carries it, or the coins as written.
+							declared := make(map[string]bool, len(items))
+							for id := range items {
+								declared[id] = true
+							}
+							c = thingGivingOf("", &note, declared, items, func(string, string) {})
+						} else {
+							rec := givingOf("", &note, true, func(string, string) {})
+							c.Recognize = &rec
+						}
+						option.Grants = append(option.Grants, encounter.RowGrant{Row: i, Failure: verdict.failure, Consequence: c})
 					}
 					continue
 				case row.Tells != "":
@@ -1678,7 +1688,7 @@ func monstersOf(spec *Spec, o encounter.Orientation) []MonsterPlacement {
 		mp.Targeting = targeting
 		mp.Boss = p.Boss
 		mp.Holds = intelHoldingsOf(spec.Key, p.Holds)
-		mp.Options = optionsOf(spec.Key, from.optionsFor(p.Options, p.Faction), o, nil)
+		mp.Options = optionsOf(spec.Key, from.optionsFor(p.Options, p.Faction), o, nil, nil)
 		mp.Arrives = predicateOf(p.Arrives)
 		out = append(out, mp)
 	}

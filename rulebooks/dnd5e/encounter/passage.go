@@ -64,7 +64,7 @@ type RelocateGrant struct {
 // field's question ([Encounter.checkGrantTargets]).
 func validatePassageGrant(what string, c Consequence) error {
 	kinds := 0
-	for _, set := range []bool{c.Recognize != nil, c.Tells != "", c.Relocate != nil, c.ApplyStatus != nil} {
+	for _, set := range []bool{c.Recognize != nil, c.Tells != "", c.Relocate != nil, c.ApplyStatus != nil, c.Item != nil, c.Coins != ""} {
 		if set {
 			kinds++
 		}
@@ -74,6 +74,14 @@ func validatePassageGrant(what string, c Consequence) error {
 	}
 	if g := c.ApplyStatus; g != nil {
 		return validateStatusGrant(what, *g)
+	}
+	if g := c.Item; g != nil {
+		return validateItemGrant(what, *g)
+	}
+	if c.Coins != "" {
+		if refusal := CoinsRefusal(c.Coins); refusal != "" {
+			return fmt.Errorf("%s gives coins %q: %s", what, c.Coins, refusal)
+		}
 	}
 	if r := c.Relocate; r != nil {
 		switch {

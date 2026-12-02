@@ -54,6 +54,54 @@ func givingOf(at string, r *GiveSpec, _ bool, fail func(at, message string)) enc
 	}
 }
 
+// The sentences an entry that gives a thing is refused with (rpg-project#1451).
+const (
+	errThingGoesToTheSpeaker = "an item or coins is given `to: speaker`, the one who said the line"
+	errGiveNamesOneKind      = "a give names one of `topic`, `item` or `coins`, not two"
+	errStateGivesNoThing     = "only a line's row gives a thing for now: a state's give is a note"
+)
+
+// givesAThing reports whether a give entry names an item or coins.
+func givesAThing(r *GiveSpec) bool { return r.Item != "" || r.Coins != "" || r.thingWritten }
+
+// thingGivingOf judges one entry that gives an item or coins, at its path, and
+// lowers it to the engine's [encounter.Consequence]. An item names an entry of
+// the site's `customItems`; coins have the shape the encounter checks; either
+// goes `to: speaker` and takes nothing else a note takes: nothing is noted
+// about anyone, so `as`, `about`, `heard_by` and `from` are refused, never
+// dropped.
+func thingGivingOf(at string, r *GiveSpec, items map[string]bool, itemBlocks map[string]json.RawMessage,
+	fail func(at, message string)) encounter.Consequence {
+	if r.Topic != "" {
+		fail(at, errGiveNamesOneKind)
+	}
+	coins := r.Coins != "" || (r.thingWritten && r.Item == "")
+	if r.Item != "" && r.Coins != "" {
+		fail(at, errGiveNamesOneKind)
+	}
+	if r.To != "speaker" {
+		fail(at+".to", errThingGoesToTheSpeaker)
+	}
+	for _, word := range []struct{ key, value string }{{"as", r.As}, {"about", r.About}, {"heard_by", r.HeardBy}, {"from", r.From}} {
+		if word.value != "" {
+			fail(at+"."+word.key, fmt.Sprintf("an item or coins has no `%s`: it is given to the speaker and nothing is noted", word.key))
+		}
+	}
+	if coins {
+		if refusal := encounter.CoinsRefusal(r.Coins); refusal != "" {
+			fail(at+".coins", refusal)
+		}
+
+		return encounter.Consequence{Coins: strings.TrimSpace(r.Coins)}
+	}
+	if !items[r.Item] {
+		fail(at+".item", fmt.Sprintf("give names the item %q, and no custom item in this site has that id (%s)", r.Item, declaredItemList(items)))
+	}
+	grant := itemGrantOf(r.Item, itemBlocks)
+
+	return encounter.Consequence{Item: &grant}
+}
+
 // subjectsSentence says whom a note may be about where the who-word table
 // allows `about`, joined from the table whatever it holds: each word with its
 // label. THE ONE SENTENCE a conversation's give and a machine state's give

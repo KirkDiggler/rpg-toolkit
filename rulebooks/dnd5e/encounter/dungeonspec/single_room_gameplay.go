@@ -566,7 +566,7 @@ func applyPropBindings(key string, props []encounter.PlacedPropInput, bindings m
 		props[i].Holdable = b.Holdable
 		props[i].Holds = intelHoldingsOf(key, b.Holds)
 		props[i].Arrives = predicateOf(b.Arrives)
-		props[i].Options = optionsOf(key, b.Options, encounter.HexesArePointyTop(), statuses)
+		props[i].Options = optionsOf(key, b.Options, encounter.HexesArePointyTop(), statuses, items)
 		if b.Item != "" {
 			grant := itemGrantOf(b.Item, items)
 			props[i].Item = &grant
