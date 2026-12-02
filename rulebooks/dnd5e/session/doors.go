@@ -78,7 +78,20 @@ func (m *Manager) Doors(ctx context.Context, in *DoorsInput) (*DoorsOutput, erro
 	}
 	out := &DoorsOutput{Doors: make([]Door, 0, len(doors))}
 	for _, d := range doors {
-		out.Doors = append(out.Doors, projectDoor(d))
+		door := projectDoor(d)
+		if door.Lock != nil {
+			// A LOCK ANOTHER MEMBER IS AT is shown as worked, and by whom
+			// (rpg-project#989): the encounter's own question, the one
+			// Unlock refuses by.
+			by, worked, err := enc.LockWorkedBy(encounter.MemberID(in.Member), encounter.DoorID(d.ID))
+			if err != nil {
+				return nil, fmt.Errorf("doors: %w", translate(err))
+			}
+			if worked {
+				door.WorkedBy = string(by)
+			}
+		}
+		out.Doors = append(out.Doors, door)
 	}
 	return out, nil
 }
@@ -327,6 +340,21 @@ func (m *Manager) Unlock(ctx context.Context, in *UnlockInput) (*UnlockOutput, e
 		return nil, fmt.Errorf("unlock: %w", translate(err))
 	}
 
+	// A LOCK ANOTHER MEMBER IS AT is refused before any roll (rpg-project#989),
+	// after a held door's own refusal, which answers first: nothing is rolled,
+	// no question opens, and the sentence names who is at it.
+	if locked && !held {
+		by, worked, err := scope.enc.LockWorkedBy(encounter.MemberID(in.Member), encounter.DoorID(in.Door))
+		if err != nil {
+			return nil, fmt.Errorf("unlock: %w", translate(err))
+		}
+		if worked {
+			return nil, fmt.Errorf("unlock: %w", &weighedError{
+				sentence: "that lock is being worked: " + memberNameOf(scope.enc, string(by)) + " is at it", is: ErrLockWorked,
+			})
+		}
+	}
+
 	var applied encounter.CheckApproach
 	var calculation *encounter.RollCalculation
 	beaten, total := false, 0
@@ -507,4 +535,19 @@ func refuseHeldDoor(enc *encounter.Encounter, door, member string) error {
 		return &DoorHeldError{Reason: reason}
 	}
 	return nil
+}
+
+// memberNameOf is the name the table knows a member by, which the
+// encounter's own refusals use, or their id when no name was supplied.
+func memberNameOf(enc *encounter.Encounter, id string) string {
+	roster, err := enc.Members()
+	if err != nil {
+		return id
+	}
+	for _, member := range roster {
+		if string(member.ID) == id && member.Name != "" {
+			return member.Name
+		}
+	}
+	return id
 }

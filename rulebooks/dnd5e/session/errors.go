@@ -374,6 +374,24 @@ var (
 	// made.
 	ErrStaleOption = errors.New("They see you differently than when you looked; look again.") //nolint:staticcheck // the player's sentence
 
+	// ErrLineWeighed is the refusal for a checked line another member has just
+	// said while their roll still waits (rpg-project#989, operator
+	// 2026-12-02: the words are heard when they are said). The line is not
+	// offered to a second member at those who caught it, and saying it anyway is
+	// refused. The host-seam twin of encounter.ErrLineWeighed, carrying the
+	// encounter's sentence ("...is being weighed: alice has just said it"). It
+	// is a refusal, never an internal fault; the line is offered again by its
+	// ordinary rules once the first roll's question closes.
+	ErrLineWeighed = errors.New("that line is being weighed")
+
+	// ErrLockWorked is the refusal for an Unlock of a lock another member is
+	// at while their roll waits (rpg-project#989). No other member is offered
+	// that lock, and trying it is refused before any roll is made. The
+	// host-seam twin of encounter.ErrLockWorked, carrying the sentence ("that
+	// lock is being worked: alice is at it"). A refusal, never an internal
+	// fault; the lock follows its ordinary rules once the question closes.
+	ErrLockWorked = errors.New("that lock is being worked")
+
 	// ErrCannotMove is a member a held effect holds trying to move under
 	// their own power (rpg-project#990): a step or a dash, or a cast whose
 	// landing would carry the caster off. It arrives as a [CannotMoveError]

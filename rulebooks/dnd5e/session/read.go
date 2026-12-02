@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
@@ -846,6 +847,16 @@ func translate(err error) error {
 		// the composition's — a resumed line whose fact was unlearned — and
 		// answered with the same word the seam's own read gives.
 		return fmt.Errorf("%w", ErrNoOption)
+	case errors.Is(err, encounter.ErrLineWeighed):
+		// ANOTHER MEMBER HAS JUST SAID THIS LINE and their roll waits
+		// (rpg-project#989): a refusal with the encounter's own sentence, never
+		// an internal fault. The encounter's text names the speaker the way
+		// the table knows them, so it is kept; only its sentinel's own words,
+		// which end it, are dropped.
+		return &weighedError{sentence: sentenceOf(err, encounter.ErrLineWeighed), is: ErrLineWeighed}
+	case errors.Is(err, encounter.ErrLockWorked):
+		// The same for a lock another member is at (rpg-project#989).
+		return &weighedError{sentence: sentenceOf(err, encounter.ErrLockWorked), is: ErrLockWorked}
 	case errors.Is(err, encounter.ErrStaleOption):
 		// A reply from an older revision of what the creature has noted
 		// about the speaker (rpg-project#924).
@@ -909,6 +920,26 @@ func translate(err error) error {
 	default:
 		return err
 	}
+}
+
+// weighedError is [ErrLineWeighed]'s and [ErrLockWorked]'s detail: the
+// encounter's sentence, which names who is at it, kept as written. It is the
+// sentinel it stands for to errors.Is.
+type weighedError struct {
+	sentence string
+	is       error
+}
+
+// Error is the sentence a player is shown.
+func (e *weighedError) Error() string { return e.sentence }
+
+// Unwrap makes errors.Is(err, ErrLineWeighed) or ErrLockWorked true.
+func (e *weighedError) Unwrap() error { return e.is }
+
+// sentenceOf is an encounter refusal's own sentence: its text without the
+// sentinel's words the encounter appends at the end.
+func sentenceOf(err, sentinel error) string {
+	return strings.TrimSuffix(err.Error(), ": "+sentinel.Error())
 }
 
 // causeOf translates the composition's account of why a fight ended into this

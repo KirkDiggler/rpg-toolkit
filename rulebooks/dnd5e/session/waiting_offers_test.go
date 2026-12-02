@@ -173,7 +173,7 @@ func (s *WaitingCheckSuite) TestOnlyTheAskedMemberIsHeldBetweenTheTwoQuestions()
 	s.Require().Equal("Bardic Inspiration", s.asked("alice"))
 
 	s.Require().NoError(s.step("bob", 3, 2), "bob walks")
-	out, err := s.appeal("bob")
+	out, err := s.threaten("bob")
 	s.Require().NoError(err, "bob speaks")
 	s.False(out.Paused)
 	_, err = s.appeal("alice")

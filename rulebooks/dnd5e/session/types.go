@@ -1440,6 +1440,13 @@ type Door struct {
 
 	// Lock is set only while State is "locked".
 	Lock *DoorLock `json:"lock,omitempty"`
+
+	// WorkedBy is the member another member sees at this door's lock while
+	// their roll on an Unlock waits (rpg-project#989): no one else is offered
+	// the lock until the question closes. Empty when nobody is at it, and
+	// always empty in the view of the member who is. Set only by
+	// [Manager.Doors], the member's own view of the doors.
+	WorkedBy string `json:"worked_by,omitempty"`
 }
 
 // DoorLock is an authored lock, carried not interpreted — the DCs are public
