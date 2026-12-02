@@ -442,6 +442,15 @@ var machineBeatWords = []BeatWord{
 		About: "the one the note is about",
 		Short: "on noting a topic about someone (judged or heard)",
 		Long:  "when {who} notes a topic about someone, by its own judgement or by hearing it"},
+	// ONE TOPIC (rpg-project#1413): `topic:<id>` waits for that topic alone, and a
+	// line's telling wakes it every time it is told, a note already held too.
+	// The bare `topic` above wakes only on news. The guard `topic:<id>` is a
+	// different thing, written under `when`, and stays refused.
+	{Word: topicBeatPrefix, Written: writtenOn, Open: SlotTopic, Names: true, Label: "is told {id} about someone",
+		Args:  []Arg{argOpen(SlotTopic)},
+		About: "the one the note is about",
+		Short: "on being told {id} about someone",
+		Long:  "when {who} is told {id} about someone, every time it is told, even a note already held"},
 	{Word: "clock:world", Written: writtenOn, Label: "a round of world time",
 		Short: "on each round of world time",
 		Long:  "on each round of world time (out of a fight)"},

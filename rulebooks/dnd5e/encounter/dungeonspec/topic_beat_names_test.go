@@ -66,3 +66,20 @@ func TestDungeonspec_TopicBeatNames_AValueNothingGivesIsStillRefused(t *testing.
 	requireRefusedAt(t, errs, "behaviorDefinitions.captain-policy.recipe.states.in-hall.transitions[0].when",
 		`asks whether "standing" is noted as "scolded", and nothing gives it that value`)
 }
+
+// A step may wait for ONE topic by name (rpg-project#1413): `on: topic:<id>`,
+// the beat shaped like `deed:<id>`. The guard of the same text stays refused.
+
+func TestDungeonspec_TopicBeatNames_AStepMayWaitForOneTopicByName(t *testing.T) {
+	states := strings.ReplaceAll(topicStates, "- on: topic", "- on: topic:standing")
+	compiled := loadSource(t, topicSite(states))
+	guard := monsterNamed(t, compiled, "goblin-1")
+	require.NotNil(t, guard.Behaviors, "the guard compiled with its machine, waiting for `standing` alone")
+}
+
+func TestDungeonspec_TopicBeatNames_ATopicNothingGivesIsRefusedOnTheBeat(t *testing.T) {
+	states := strings.ReplaceAll(topicStates, "- on: topic", "- on: topic:nobody-tells")
+	errs := refusals(t, topicSite(states))
+	requireRefusedAt(t, errs, "behaviorDefinitions.captain-policy.recipe.states.in-hall.transitions[0].on",
+		`"nobody-tells" is a topic no line's success or failure row and no routine's state gives, so no telling could ever wake this step`)
+}

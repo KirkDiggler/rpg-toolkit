@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
@@ -86,6 +87,10 @@ const (
 	// whose note changed, naming that subject (rpg-project#1123). A guard
 	// reads which topic with `topic:<id>`.
 	beatTopic machine.Beat = "topic"
+	// topicBeatPrefix prefixes the beat that waits for ONE topic,
+	// `topic:<id>` (rpg-project#1413): landed for every telling of that topic
+	// by a line's row, and for a note new to its holder.
+	topicBeatPrefix = "topic:"
 	// beatClock prefixes a clock's round: `clock:world`, `clock:fight`,
 	// `clock:bell:<prop>`, or an area clock's name.
 	beatClock = "clock:"
@@ -131,6 +136,11 @@ type wakeBeat struct {
 	Hops     int
 	At       uint64
 
+	// Topic and As say what a `topic` wake was told: the topic and the value
+	// the note carries (rpg-project#1413), empty for every other beat.
+	Topic TopicID
+	As    string
+
 	// Claim and Named are a character's line heard at once
 	// ([Encounter.hearLine], rpg-project#1000), never landed and so never
 	// saved. Claim is the verdict of a checked line whose words the listener
@@ -163,6 +173,9 @@ type wakeEv struct {
 	Hops     int
 	Subject  MemberID
 	Claim    string
+	// Topic and As are what a `topic` wake was told (rpg-project#1413).
+	Topic TopicID
+	As    string
 }
 
 // The values `heard.claim` reads (rpg-project#1000): the checked line whose
@@ -183,11 +196,21 @@ func namesSubject(b wakeBeat) bool {
 		return true
 	case beatHeard:
 		return b.Named
-	case beatTopic:
+	}
+	if isTopicBeat(b.Beat) {
 		return b.Subject != ""
 	}
 	return false
 }
+
+// isTopicBeat reports whether a beat is a topic wake: the bare `topic` or
+// `topic:<id>` (rpg-project#1413).
+func isTopicBeat(b machine.Beat) bool {
+	return b == beatTopic || (strings.HasPrefix(string(b), topicBeatPrefix) && len(b) > len(topicBeatPrefix))
+}
+
+// topicBeatOf is the beat that waits for one topic.
+func topicBeatOf(topic TopicID) machine.Beat { return machine.Beat(topicBeatPrefix + string(topic)) }
 
 // inScope is the scoped beats' InScope: within hexes, within regions, both
 // when both are set.
@@ -290,16 +313,29 @@ func (e *Encounter) landDeedBeat(verb string, actor MemberID, where spatial.Posi
 	}
 }
 
-// landTopicBeat lands a topic on the member who came to hold it, naming the
-// subject the note is about (rpg-project#1123), when it listens
-// (rpg-project#929), as a learned fact lands ([Encounter.landFactBeat]):
-// a state that is not listening does not hear it, and a later state that
-// listens reads it through its `topic:<id>` guard on the next topic beat.
-func (e *Encounter) landTopicBeat(member, subject MemberID, at uint64) {
-	if _, ok := e.listensFor(member, beatTopic); !ok {
-		return
+// landTopicBeats lands a topic on the member who was told it, naming the
+// subject the note is about (rpg-project#1123) and carrying the topic and the
+// value (rpg-project#1413), for each beat he listens for
+// (rpg-project#929), as a learned fact lands ([Encounter.landFactBeat]): a
+// state that is not listening does not hear it. The bare `topic` beat lands
+// only on news (news true); `topic:<id>` lands on news and on every telling.
+func (e *Encounter) landTopicBeats(member, subject MemberID, topic TopicID, as string, at uint64, news bool) {
+	for _, beat := range topicWakes(topic, news) {
+		if _, ok := e.listensFor(member, beat); !ok {
+			continue
+		}
+		e.land(wakeBeat{Beat: beat, Subject: subject, Member: member, At: at, Topic: topic, As: as})
 	}
-	e.land(wakeBeat{Beat: beatTopic, Subject: subject, Member: member, At: at})
+}
+
+// topicWakes is the beats a note wakes, in the order they are stepped: the
+// bare `topic` on news alone, then `topic:<id>`.
+func topicWakes(topic TopicID, news bool) []machine.Beat {
+	if !news {
+		return []machine.Beat{topicBeatOf(topic)}
+	}
+
+	return []machine.Beat{beatTopic, topicBeatOf(topic)}
 }
 
 // landFactBeat lands a fact on the member who learned it, when it listens.
@@ -451,7 +487,7 @@ func (e *Encounter) matchOne(b wakeBeat) error {
 // evFor is a landed beat as one listener is asked it. An error only when the
 // field's partitions cannot be derived ([field.partitionsNow]).
 func (e *Encounter) evFor(id MemberID, m *memberRecord, b wakeBeat) (wakeEv, error) {
-	ev := wakeEv{Kind: b.Kind, Loudness: b.Loudness, At: b.At, Distance: -1, Hops: -1, Claim: b.Claim}
+	ev := wakeEv{Kind: b.Kind, Loudness: b.Loudness, At: b.At, Distance: -1, Hops: -1, Claim: b.Claim, Topic: b.Topic, As: b.As}
 	if namesSubject(b) {
 		ev.Subject = b.Subject
 	}
@@ -662,6 +698,10 @@ type WakeBeatData struct {
 	Faction  FactionID     `json:"faction,omitempty"`
 	Hops     int           `json:"hops,omitempty"`
 	At       uint64        `json:"at"`
+	// Topic and As say what a `topic` wake was told (rpg-project#1413),
+	// omitted for every other beat so a beat saved before loads unchanged.
+	Topic TopicID `json:"topic,omitempty"`
+	As    string  `json:"as,omitempty"`
 }
 
 // wakeBeatsData renders the landed beats, nil when none waits.
@@ -673,7 +713,7 @@ func wakeBeatsData(in []wakeBeat) []WakeBeatData {
 	for i, b := range in {
 		d := WakeBeatData{
 			Beat: string(b.Beat), Kind: b.Kind, Loudness: string(b.Loudness), Subject: b.Subject, Member: b.Member,
-			Faction: b.Faction, Hops: b.Hops, At: b.At,
+			Faction: b.Faction, Hops: b.Hops, At: b.At, Topic: b.Topic, As: b.As,
 		}
 		if b.Cell != nil {
 			d.Cell = &PositionData{X: b.Cell.X, Y: b.Cell.Y}
@@ -695,7 +735,7 @@ func wakeBeatsFrom(in []WakeBeatData) []wakeBeat {
 	for i, d := range in {
 		b := wakeBeat{
 			Beat: machine.Beat(d.Beat), Kind: d.Kind, Loudness: Loudness(d.Loudness), Subject: d.Subject, Member: d.Member,
-			Faction: d.Faction, Hops: d.Hops, At: d.At,
+			Faction: d.Faction, Hops: d.Hops, At: d.At, Topic: d.Topic, As: d.As,
 		}
 		if d.Cell != nil {
 			cell := spatial.Position{X: d.Cell.X, Y: d.Cell.Y}

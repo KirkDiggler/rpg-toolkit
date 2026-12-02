@@ -53,6 +53,7 @@ func BehaviorVocabulary(in *BehaviorVocabularyInput) (*BehaviorVocabularyOutput,
 		if id == "" {
 			return nil, fmt.Errorf("behavior vocabulary: empty topic ID")
 		}
+		v.Beats[topicBeatOf(id)] = v.Beats[beatTopic]
 		addGuardFacts(v.Facts, &machine.Guard{Fact: &machine.FactLeaf{Name: MachineTopic(string(id))}})
 		addGuardFacts(v.Facts, &machine.Guard{Fact: &machine.FactLeaf{Name: MachineNoted(string(id))}})
 		addGuardFacts(v.Facts, &machine.Guard{Fact: &machine.FactLeaf{Name: MachineNotedAs(string(id))}})

@@ -261,7 +261,7 @@ func TestSeenAnyoneNotOfStanceAppliesWhenTheBeatNamesNobody(t *testing.T) {
 func TestSeenAnyoneTheRefusals(t *testing.T) {
 	on := GuardWordsRefusal(beatTime, saFact(saStance, string(StanceHostile)))
 	require.Equal(t, "`stance` asks about the one this beat is about, and `time` is about nobody: "+
-		"it is read on heard, seen, topic, barred and approached", on)
+		"it is read on heard, seen, topic, topic:, barred and approached", on)
 
 	angry := GuardWordsRefusal(beatSeen, saFact(saStance, "angry"))
 	require.Equal(t, "`stance` is hostile, neutral, allied or none, and this names \"angry\"", angry)
@@ -289,7 +289,7 @@ func TestSeenAnyoneTheWordsTablePublishesIt(t *testing.T) {
 	require.Equal(t, "is its ally", stance.ValueLabels["allied"])
 	require.Equal(t, "is on no side", stance.ValueLabels["none"])
 	require.Equal(t, "{about} {value}", stance.Long)
-	require.Equal(t, []string{"heard", "seen", "topic", "barred", "approached"}, stance.allowedOn())
+	require.Equal(t, []string{"heard", "seen", "topic", "topic:", "barred", "approached"}, stance.allowedOn())
 	require.False(t, strings.Contains(strings.Join(stance.On, ","), "time"))
 }
 

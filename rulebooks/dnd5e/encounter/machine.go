@@ -89,6 +89,8 @@ func vocabularyFor(r *machine.Recipe) machine.Vocabulary {
 				if word := strings.TrimPrefix(name, deedPrefix); slices.Contains(WhenDeeds, word) {
 					v.Beats[t.On] = v.Beats[beatDeed]
 				}
+			case strings.HasPrefix(name, topicBeatPrefix) && len(name) > len(topicBeatPrefix):
+				v.Beats[t.On] = v.Beats[beatTopic]
 			case strings.HasPrefix(name, beatClock) && len(name) > len(beatClock):
 				v.Beats[t.On] = machine.BeatSpec{Round: wakeRound}
 			}

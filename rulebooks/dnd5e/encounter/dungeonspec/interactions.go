@@ -145,6 +145,14 @@ func topicGuards(s *SingleRoomSpec, add errSink) {
 				if refusal, leaf := encounter.GuardWordsRefusalAt(t.On, t.When); refusal != "" {
 					add(strings.TrimSuffix(at, ".when")+leafPath(leaf), refusal)
 				}
+				// A BEAT THAT WAITS FOR ONE TOPIC (rpg-project#1413): `on: topic:<id>`
+				// for a topic nothing gives could never wake, so it is refused. It is
+				// the beat, written under `on`; the guard of the same text is
+				// refused below, by where it is written.
+				if id, ok := strings.CutPrefix(string(t.On), "topic:"); ok && id != "" && !granted[id] {
+					add(strings.TrimSuffix(at, ".when")+".on", fmt.Sprintf("%q is a topic no line's success or failure row and "+
+						"no routine's state gives, so no telling could ever wake this step", id))
+				}
 				held, retired, valued := guardTopics(t.When)
 				for _, name := range retired {
 					add(at, topicGuardRetired(name))

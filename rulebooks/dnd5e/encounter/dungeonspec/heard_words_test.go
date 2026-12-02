@@ -49,7 +49,7 @@ func TestHeardWords_TheCaptainsStepIsRefusedWhereItCannotWork(t *testing.T) {
 				"              to: cowed\n              reason: stood aside\n            # Hand edit (rpg-project#929)",
 			path: "behaviorDefinitions.captain-policy.recipe.states.ready.transitions[1].when.fact",
 			sentence: "`noted:admitted` asks about the one this beat is about, and `fact` is about nobody: " +
-				"it is read on heard, seen, topic, barred and approached",
+				"it is read on heard, seen, topic, topic:, barred and approached",
 		},
 		{
 			name: "holds of a topic nothing gives", old: theLiedToStep,
