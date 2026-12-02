@@ -177,6 +177,9 @@ func (e *Encounter) readRollFor(audience MemberID, f *RollFor) (*rollWindowRecor
 		if err := e.refuseOutOfDoorReach("record roll window", door, audience); err != nil {
 			return nil, err
 		}
+		if by, worked := e.lockWorkedBy(audience, door.id); worked {
+			return nil, e.lockWorkedRefusal("record roll window", door.id, by)
+		}
 		where, ok := e.canvas.GetEntityPosition(string(audience))
 		if !ok {
 			return nil, fmt.Errorf("record roll window: member %q: %w", audience, ErrBadPlacement)
@@ -770,4 +773,69 @@ func (e *Encounter) weighedRefusal(verb string, by MemberID, optionID string) er
 	}
 
 	return fmt.Errorf("%s: %q is being weighed: %s has just said it: %w", verb, optionID, name, ErrLineWeighed)
+}
+
+// lockWorkedBy says whether another member is working a door's lock: a roll
+// on an Unlock of it waits in an open window's record. It returns who is at
+// it. THE ONE RULE for a lock, asked three times: by [Encounter.LockWorkedBy]
+// (the host's offer), by [Encounter.Unlock] (the attempt) and by
+// [Encounter.RecordRollWindow] (a second window on the lock), so what is
+// offered and what is allowed cannot disagree. It reads the open records
+// and nothing else: a line's record names no door, and a record leaves with
+// its window, so the lock follows its ordinary rules again. The asked
+// member's own roll is the host's to hold, and an unattributed hand (the
+// host's own) is never held against. The lowest seq answers.
+func (e *Encounter) lockWorkedBy(actor MemberID, door DoorID) (MemberID, bool) {
+	if actor == "" {
+		return "", false
+	}
+	var by MemberID
+	held := uint64(0)
+	for seq, rec := range e.rollWindows {
+		if rec.door != door || rec.audience == actor || (held != 0 && seq > held) {
+			continue
+		}
+		by, held = rec.audience, seq
+	}
+
+	return by, held != 0
+}
+
+// lockWorkedRefusal is the refusal a lock being worked earns, in a sentence
+// an author or a player can read.
+func (e *Encounter) lockWorkedRefusal(verb string, door DoorID, by MemberID) error {
+	name := string(by)
+	if m, ok := e.members[by]; ok && m.Name != "" {
+		name = m.Name
+	}
+
+	return fmt.Errorf("%s %q: that lock is being worked: %s is at it: %w", verb, door, name, ErrLockWorked)
+}
+
+// LockWorkedBy is the host's offer of a lock, asked before it offers an
+// Unlock of a door to a member or rolls one for them: whether ANOTHER member
+// is working the lock, a roll on its Unlock waiting, and who. [Encounter.Unlock]
+// and [Encounter.RecordRollWindow] refuse by the same function, so a lock
+// offered here is a lock they admit.
+//
+// The door and the actor are asked as [Encounter.DoorHeldFor] asks them: the
+// probe law first, so an unknown door and a secret door the actor has not found
+// both answer [ErrNoDoor], byte for byte, then the actor. Reach is not asked:
+// it is the host's other read. It writes nothing.
+//
+// Errors: [ErrNoDoor], [ErrNotMember].
+func (e *Encounter) LockWorkedBy(actor MemberID, door DoorID) (by MemberID, worked bool, err error) {
+	d, err := e.doorOf(door)
+	if err != nil {
+		return "", false, fmt.Errorf("lock worked: %w", err)
+	}
+	if err := e.probeDoor(d, actor); err != nil {
+		return "", false, fmt.Errorf("lock worked: %w", err)
+	}
+	if err := e.doorActorOf(actor); err != nil {
+		return "", false, fmt.Errorf("lock worked %q: %w", d.id, err)
+	}
+	by, worked = e.lockWorkedBy(actor, d.id)
+
+	return by, worked, nil
 }

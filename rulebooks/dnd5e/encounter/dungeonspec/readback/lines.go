@@ -85,10 +85,16 @@ func (b *builder) lineStatementsAt(opts []encounter.Option, paths []string, t li
 		}
 		out = append(out, b.fstmt(KindLine, t.about, p, head, foldInfo{text: short, line: heading, done: t.done}, saidTo))
 		if o.Checked() {
+			// WHILE ITS ROLL WAITS (rollscene.go): a line said is not said
+			// again to those who caught it; a thing done is not done again at
+			// the thing, and nobody hears it, so nobody "caught" it.
+			waits := "While its roll waits, the line is not offered again to those who caught it, and saying it to them is refused."
+			if t.done {
+				waits = "While its roll waits, it is not offered again at this thing, and doing it is refused."
+			}
 			out = append(out, b.fstmt(KindLineCheck, t.about, p+".check", fmt.Sprintf(
-				"To win %s, the speaker rolls %s; beating the DC wins the line and missing it misses. "+
-					"While its roll waits, the line is not offered again to those who caught it, and saying it to them is refused.",
-				line, checkWords(o.Check)), foldInfo{text: "rolls " + strings.ReplaceAll(checkWords(o.Check), " against ", " vs "), line: heading}))
+				"To win %s, the speaker rolls %s; beating the DC wins the line and missing it misses. %s",
+				line, checkWords(o.Check), waits), foldInfo{text: "rolls " + strings.ReplaceAll(checkWords(o.Check), " against ", " vs "), line: heading}))
 		}
 		ctx := lineContext{me: "the speaker", other: t.name, about: encounter.WhoTheSpeaker, whose: t.spokenTo()}
 		fctx := lineContext{me: "the speaker", other: "{self}"}

@@ -468,14 +468,17 @@ func TestAnUnlockLandsInItsSceneAfterTheLockpickerWalkedOutOfReach(t *testing.T)
 }
 
 func TestAnUnlockIsRefusedWhenItsDoorChangedMeanwhile(t *testing.T) {
-	enc := holdHall(t, holdLeafDoor(DoorIsLocked(heldLock)), holdSouthEast,
-		MemberInput{ID: "bob", Kind: KindPlayer, Position: holdSouthWest})
+	enc := holdHall(t, holdLeafDoor(DoorIsLocked(heldLock)), holdSouthEast)
 	opened, err := enc.RecordRollWindow(&RollWindowInput{
 		Audience: "alice", Offer: rsInspiration, Roll: 8, Total: 8, For: &RollFor{Door: holdLeaf},
 	})
 	require.NoError(t, err)
-	_, err = enc.Unlock(&UnlockInput{Door: holdLeaf, Actor: "bob", Beaten: true, Total: 15, Applied: heldLock.Approaches[0]})
-	require.NoError(t, err, "somebody else picked it first")
+	// Play cannot do this today (the session always passes the member as actor);
+	// this pins what a script or the host's own hand, an Unlock with no actor
+	// that a worked lock does not hold, leaves the waiting verdict to meet.
+	_, err = enc.Unlock(&UnlockInput{Door: holdLeaf, Actor: "", Beaten: true, Total: 15, Applied: heldLock.Approaches[0]})
+	require.NoError(t, err)
+	require.Equal(t, DoorOpen, enc.doorsByID[holdLeaf].state.Kind(), "precondition: the door opened through the engine")
 
 	_, err = enc.Unlock(&UnlockInput{
 		Door: holdLeaf, Actor: "alice", Beaten: true, Total: 15, Applied: heldLock.Approaches[0], RollWindow: opened.Seq,

@@ -748,6 +748,12 @@ var (
 	// who said it. The line is offered again when that window closes.
 	ErrLineWeighed = errors.New("encounter: that line is being weighed")
 
+	// ErrLockWorked is returned when [Encounter.Unlock], or a roll window
+	// opened for a door, is asked of a lock another member is already working:
+	// a roll on its Unlock waits. The sentence names who is at it. The lock is
+	// offered again when that window closes.
+	ErrLockWorked = errors.New("encounter: that lock is being worked")
+
 	// ErrNoRollWindow is returned when a verb is asked to land a verdict in a
 	// roll window's scene ([SpeakInput.RollWindow], [InteractInput.RollWindow],
 	// [UnlockInput.RollWindow]) and no open record of that window stands, or

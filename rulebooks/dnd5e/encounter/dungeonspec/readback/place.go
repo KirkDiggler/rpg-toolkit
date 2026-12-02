@@ -201,7 +201,13 @@ func (b *builder) doorStatement(id string) Statement {
 			quote(string(door.Opened)))
 		conns = append(conns, Connection{Kind: "fact", ID: string(door.Opened), Role: "teaches"})
 	}
-	return b.fstmt(KindDoor, about, path, s+".", foldInfo{site: "opening the door " + quote(id)}, conns...)
+	s += "."
+	if _, ok := door.State.Lock(); ok {
+		// WHILE A ROLL ON ITS LOCK WAITS (rollscene.go): the lock is being
+		// worked, and only the Unlock is held.
+		s += " While someone's roll on its lock waits, nobody else is offered the lock or may try it."
+	}
+	return b.fstmt(KindDoor, about, path, s, foldInfo{site: "opening the door " + quote(id)}, conns...)
 }
 
 // propName is a scene item's label with its id.
