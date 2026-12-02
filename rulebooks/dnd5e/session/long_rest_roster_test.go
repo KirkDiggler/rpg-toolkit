@@ -15,6 +15,8 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -63,5 +65,43 @@ func (s *WaitingCheckSuite) TestEquippingUnderAnotherMembersCastLeavesBothSheets
 	s.True(s.holds("alice", refs.Conditions.Guided()), "equipping ends only what equipment granted")
 	s.True(s.keepsTheCast())
 	s.theClericActs()
+	s.bothLeave()
+}
+
+// 3. Equip by the member who keeps the cast up: the cleric draws a mace.
+func (s *WaitingCheckSuite) TestAMemberKeepingACastUpCanEquip() {
+	s.clericHall([]int{6, 1})
+	cleric := s.characters.byID["cleric"]
+	cleric.Inventory = append(cleric.Inventory, character.InventoryItemData{
+		Type: shared.EquipmentTypeWeapon, ID: string(weapons.Mace), Quantity: 1,
+	})
+
+	_, err := s.mgr.Equip(context.Background(), &session.EquipInput{
+		Character: "cleric", Slot: string(character.SlotMainHand), Item: string(weapons.Mace),
+	})
+	s.Require().NoError(err, "the cleric draws a mace while her cast stands")
+
+	s.True(s.holds("alice", refs.Conditions.Guided()), "equipping ends nothing the cast keeps up")
+	s.True(s.keepsTheCast())
+	s.Require().NoError(s.step("alice", 3, 1), "the member the cast is on acts")
+	s.bothLeave()
+}
+
+// 4. The same door empties a slot.
+func (s *WaitingCheckSuite) TestAMemberKeepingACastUpCanUnequip() {
+	s.clericHall([]int{6, 1})
+	cleric := s.characters.byID["cleric"]
+	cleric.Inventory = append(cleric.Inventory, character.InventoryItemData{
+		Type: shared.EquipmentTypeWeapon, ID: string(weapons.Mace), Quantity: 1,
+	})
+	cleric.EquipmentSlots = character.EquipmentSlots{character.SlotMainHand: string(weapons.Mace)}
+
+	_, err := s.mgr.Unequip(context.Background(), &session.UnequipInput{
+		Character: "cleric", Slot: string(character.SlotMainHand),
+	})
+	s.Require().NoError(err, "the cleric puts her mace away while her cast stands")
+
+	s.True(s.keepsTheCast())
+	s.Require().NoError(s.step("alice", 3, 1), "the member the cast is on acts")
 	s.bothLeave()
 }
