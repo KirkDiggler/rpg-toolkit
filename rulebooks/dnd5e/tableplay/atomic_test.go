@@ -6,6 +6,7 @@ package tableplay_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/suite"
 
@@ -33,7 +34,20 @@ func (s *AtomicSuite) calls() []call {
 		Data: open, Member: "ana", Roller: newRoller(t, rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
 	})
 	s.Require().NoError(err)
+	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 
+	show := func(m string, at time.Time) func(tableplay.SittingData) error {
+		return func(d tableplay.SittingData) error {
+			_, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: d, Member: m, At: at})
+			return err
+		}
+	}
+	cupped, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+		Data: open, Member: "ana", At: rolledAt, Roller: newRoller(t, rollCall{5, 6, []int{1, 2, 3, 4, 5}, nil}),
+	})
+	s.Require().NoError(err)
+	beated := cupped
+	beated.Data.Settings.Game.RollBeatSeconds = 3
 	sit := func(m string) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
 			_, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: d, Member: m})
@@ -88,6 +102,11 @@ func (s *AtomicSuite) calls() []call {
 		{"roll ok", open, roll("ana", newRoller(t, rollCall{5, 6, []int{1, 2, 3, 4, 5}, nil}))},
 		{"roll twice", rolled.Data, roll("ana", newRoller(t))},
 		{"roll guard", open, roll("guard-a", newRoller(t))},
+		{"roll under the cup", cupped.Data, roll("ana", newRoller(t))},
+		{"keep under the cup", cupped.Data, keep("ana", []int{0, 1, 2, 3, 4})},
+		{"show ok", cupped.Data, show("ana", rolledAt)},
+		{"show with no cup", open, show("ana", rolledAt)},
+		{"show too early", beated.Data, show("ana", rolledAt.Add(time.Second))},
 		{"keep ok", rolled.Data, keep("ana", []int{0, 1, 2, 3, 4})},
 		{"keep partial", rolled.Data, keep("ana", []int{0})},
 		{"keep bad pick", rolled.Data, keep("ana", []int{9})},

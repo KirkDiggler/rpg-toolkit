@@ -212,63 +212,16 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 		return nil, fmt.Errorf("%w: check lists no approaches", ErrBadCheck)
 	}
 
-	// The same validation every participant gets, from the same function, for
-	// the same reason: a sheet with no ID cannot be read back out of the cast
-	// it was just put into.
-	one := Participant{Character: in.Character, Monster: in.Monster}
-	if err := one.validate(); err != nil {
+	checker, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others)
+	if err != nil {
 		return nil, err
 	}
-
-	// The checker and everyone handed in beside them, attached together as an
-	// attack attaches its cast: a check can end a condition that another
-	// member's cast keeps up, and that cast must hear it and be saved.
-	participants, err := castWithOthers(one, in.Others)
-	if err != nil {
-		return nil, errors.Join(err, surf.teardown(ctx))
-	}
-
-	cast, err := attachAll(ctx, surf, &attachAllInput{
-		Participants: participants,
-		// A monster checker's own traits are attached with a roller that
-		// refuses, exactly as a monster in Others is. The CHECK's roller is
-		// in.Roller, handed only to the rules entry below; conflating the two
-		// would let a trait roll with the caller's check dice.
-		Roller: refusingRoller{},
-		// DropUnreadable stays at its zero value: this entry refuses what it
-		// cannot read. See the strictness section of [MakeCheck]'s doc.
-	})
-	if err != nil {
-		// Tear down whatever did attach before giving up, exactly as every
-		// other entry does: leaving revocation to an error path's silence is
-		// how leaks become normal.
-		_ = surf.teardown(ctx)
-
-		return nil, err
-	}
+	one, cast, sheet := checker.one, checker.cast, checker.sheet
 
 	// THE SAME DOOR, with a cast of one and no world. Not a second installer
 	// and not a lighter one — there is exactly one function that may do this,
 	// and this is a caller of it.
 	ctx = installTruth(ctx, nil, cast, nil)
-
-	var sheet checkSheet
-	var found bool
-	if in.Character != nil {
-		sheet, found = castSheet(cast.Character(one.ID()))
-	} else {
-		sheet, found = castSheet(cast.Monster(one.ID()))
-	}
-	if !found {
-		// attachAll put it there one statement ago, under this exact ID, so
-		// this is unreachable rather than unlikely. It refuses anyway: the day
-		// that stops being true, a nil dereference is the worst available way
-		// to find out.
-		return nil, errors.Join(
-			fmt.Errorf("%w: %q attached but is not in the cast", ErrBadParticipant, one.ID()),
-			surf.teardown(ctx),
-		)
-	}
 
 	applied, modifier, skill, selErr := bestApproach(sheet, in.Approaches)
 	if selErr != nil {
@@ -380,6 +333,80 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 	out.DirtyMonsters = dirtyMonsters(cast)
 
 	return out, nil
+}
+
+// checker is one attached checker: the participant, the cast it sits in and
+// the sheet a check reads.
+type checker struct {
+	one   Participant
+	cast  *Participants
+	sheet checkSheet
+}
+
+// attachChecker is the step every roll of a skill or an ability shares:
+// validate the one checker, attach it beside Others with a refusing roller,
+// and pick the sheet a check reads. It does NOT install the truth: the door is
+// called by each entry itself, once and unconditionally, because the truth pin
+// holds every entry that runs attached behaviour to that (truth_test.go). On
+// every error the surface is torn down here, so the caller returns the error
+// as it is. [makeCheckOn] and [RollSkill] both call it, then the door.
+func attachChecker(
+	ctx context.Context, surf *surface, char *character.Data, mon *monster.Data, others []Participant,
+) (*checker, error) {
+	// The same validation every participant gets, from the same function, for
+	// the same reason: a sheet with no ID cannot be read back out of the cast
+	// it was just put into.
+	one := Participant{Character: char, Monster: mon}
+	if err := one.validate(); err != nil {
+		return nil, err
+	}
+
+	// The checker and everyone handed in beside them, attached together as an
+	// attack attaches its cast: a check can end a condition that another
+	// member's cast keeps up, and that cast must hear it and be saved.
+	participants, err := castWithOthers(one, others)
+	if err != nil {
+		return nil, errors.Join(err, surf.teardown(ctx))
+	}
+
+	cast, err := attachAll(ctx, surf, &attachAllInput{
+		Participants: participants,
+		// A monster checker's own traits are attached with a roller that
+		// refuses, exactly as a monster in Others is. The CHECK's roller is
+		// in.Roller, handed only to the rules entry below; conflating the two
+		// would let a trait roll with the caller's check dice.
+		Roller: refusingRoller{},
+		// DropUnreadable stays at its zero value: this entry refuses what it
+		// cannot read. See the strictness section of [MakeCheck]'s doc.
+	})
+	if err != nil {
+		// Tear down whatever did attach before giving up, exactly as every
+		// other entry does: leaving revocation to an error path's silence is
+		// how leaks become normal.
+		_ = surf.teardown(ctx)
+
+		return nil, err
+	}
+
+	var sheet checkSheet
+	var found bool
+	if char != nil {
+		sheet, found = castSheet(cast.Character(one.ID()))
+	} else {
+		sheet, found = castSheet(cast.Monster(one.ID()))
+	}
+	if !found {
+		// attachAll put it there one statement ago, under this exact ID, so
+		// this is unreachable rather than unlikely. It refuses anyway: the day
+		// that stops being true, a nil dereference is the worst available way
+		// to find out.
+		return nil, errors.Join(
+			fmt.Errorf("%w: %q attached but is not in the cast", ErrBadParticipant, one.ID()),
+			surf.teardown(ctx),
+		)
+	}
+
+	return &checker{one: one, cast: cast, sheet: sheet}, nil
 }
 
 // checkSheet is what a check reads off a checker's sheet, character or

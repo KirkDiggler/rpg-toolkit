@@ -73,6 +73,7 @@ func rollAndKeepAll(s *ConservationSuite, faces ...int) func(*ledger, tableplay.
 		})
 		r.NoError(err)
 		l.check(rolled.Data, rolled.Wallets, "roll")
+		rolled.Data = showIt(s.T(), rolled.Data, "ana")
 		kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
 			Data: rolled.Data, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T()),
 		})

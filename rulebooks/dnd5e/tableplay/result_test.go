@@ -43,6 +43,7 @@ func (s *ResultSuite) playTied(data tableplay.SittingData) (tableplay.SittingDat
 	steps = append(steps, dealt.Steps...)
 	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: dealt.Data, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
+	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 	steps = append(steps, rolled.Steps...)
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
 		Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: threes{},
@@ -58,6 +59,7 @@ func (s *ResultSuite) TestASettledHandLeavesItsResult() {
 		Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
 	})
 	s.Require().NoError(err)
+	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
 		Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: newRoller(s.T()),
 	})
@@ -209,6 +211,7 @@ func (s *ResultSuite) TestAFoldedSeatIsNotInTheResult() {
 	s.Require().NoError(err)
 	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: left.Data, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
+	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
 		Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: threes{},
 	})

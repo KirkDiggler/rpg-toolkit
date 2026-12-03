@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
@@ -35,12 +36,24 @@ type Game struct {
 	Name  string          `json:"name"`
 	Rules tablegame.Rules `json:"rules"`
 	Slots []string        `json:"slots,omitempty"`
+
+	// RollBeatSeconds is how long a roll stays under the cup before it may be
+	// shown, in seconds. Zero means the game has no beat: a Show is accepted at once and is never slow. The keep's value
+	// of 3 is the lead's placeholder (rpg-project#1523), not a ruling.
+	RollBeatSeconds int `json:"roll_beat_seconds,omitempty"`
 }
 
 // GuardSeat is a guard the table plays, and the coins the guard sits down with.
 type GuardSeat struct {
 	Member string         `json:"member"`
 	Purse  currency.Money `json:"purse"`
+}
+
+// Cup is the one roll under the cup: whose it is and when it went down. The
+// host's clock sets RolledAt, and no client value is ever read.
+type Cup struct {
+	Seat     string    `json:"seat"`
+	RolledAt time.Time `json:"rolled_at"`
 }
 
 // SittingData is one table for one run: its settings and everything that changes.
@@ -50,6 +63,7 @@ type SittingData struct {
 	Purses     map[string]int      `json:"purses,omitempty"`      // each guard seat's coins, in copper
 	SittingOut []string            `json:"sitting_out,omitempty"` // player seats not dealt in, sorted
 	Hands      int                 `json:"hands,omitempty"`       // hands settled or voided so far
+	Cup        *Cup                `json:"cup,omitempty"`         // the one roll under the cup, until its Show
 	Results    []HandResult        `json:"results,omitempty"`     // settled or voided hands, newest first, at most maxResults
 }
 
@@ -100,6 +114,9 @@ func NewSitting(_ context.Context, in *NewSittingInput) (*NewSittingOutput, erro
 func checkSettings(s Settings) error {
 	if _, err := tablegame.New(&tablegame.NewInput{Rules: s.Game.Rules}); err != nil {
 		return fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
+	}
+	if s.Game.RollBeatSeconds < 0 {
+		return fmt.Errorf("%w: roll beat must not be negative, got %d", ErrBadSettings, s.Game.RollBeatSeconds)
 	}
 	if s.Stake.Copper < 1 {
 		return fmt.Errorf("%w: stake must be at least 1 copper, got %d", ErrBadSettings, s.Stake.Copper)
@@ -160,5 +177,9 @@ func cloneData(d SittingData) SittingData {
 	}
 	d.SittingOut = slices.Clone(d.SittingOut)
 	d.Results = cloneResults(d.Results)
+	if d.Cup != nil {
+		cup := *d.Cup
+		d.Cup = &cup
+	}
 	return d
 }

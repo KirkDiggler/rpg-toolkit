@@ -33,6 +33,8 @@ func (s *NilInputSuite) TestNilInputs() {
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
 	_, err = tableplay.Roll(ctx(), nil)
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
+	_, err = tableplay.Show(ctx(), nil)
+	s.Require().ErrorIs(err, tableplay.ErrNilInput)
 	_, err = tableplay.Keep(ctx(), nil)
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
 
@@ -48,6 +50,8 @@ func (s *NilInputSuite) TestNilInputs() {
 	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Data: data})
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
 	_, err = tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Roller: r()})
+	s.Require().ErrorIs(err, tableplay.ErrNilInput)
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Data: data})
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
 	_, err = tableplay.SitOut(ctx(), &tableplay.SitOutInput{Data: data})
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)

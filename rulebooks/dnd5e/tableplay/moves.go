@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
@@ -113,6 +114,11 @@ type RollInput struct {
 	Data   SittingData
 	Member string
 	Roller Roller
+
+	// At is when the roll goes under the cup. THE HOST MUST SET IT FROM ITS
+	// OWN CLOCK; a value a client sent is never read. Show judges the beat
+	// against it.
+	At time.Time
 }
 
 // RollOutput is the result of Roll.
@@ -122,11 +128,14 @@ type RollOutput struct {
 	Wallets []WalletChange
 }
 
-// Roll rolls the active player's unkept dice. A roll never ends a turn, so no
-// guard plays on. It returns ErrNilInput (a nil Roller included), ErrNotSeated,
-// ErrGuardSeat, ErrNoHand between hands, ErrNotYourTurn unless the member is
-// the hand's active seat, and the leaf's ErrMustKeep wrapped, returned before the roller is asked when faces
-// are already showing. Steps: rolled.
+// Roll rolls the active player's unkept dice and puts them under the cup: the
+// faces are told only to the roller (step rolled), every other seated member
+// is told a roll is down (step cupped), and Show brings them up after the
+// game's beat. A roll never ends a turn, so no guard plays on. It returns
+// ErrNilInput (a nil Roller included), ErrNotSeated, ErrGuardSeat, ErrNoHand
+// between hands, ErrNotYourTurn unless the member is the hand's active seat,
+// ErrNotShown while a roll is still under the cup, and the leaf's ErrMustKeep
+// wrapped, returned before the roller is asked when faces are already showing.
 func Roll(ctx context.Context, in *RollInput) (*RollOutput, error) {
 	if in == nil || in.Member == "" || in.Roller == nil {
 		return nil, fmt.Errorf("%w: Roll", ErrNilInput)
@@ -134,6 +143,9 @@ func Roll(ctx context.Context, in *RollInput) (*RollOutput, error) {
 	w, hand, err := loadForPlay(in.Data, in.Member)
 	if err != nil {
 		return nil, err
+	}
+	if w.data.Cup != nil {
+		return nil, fmt.Errorf("%w: %s", ErrNotShown, w.data.Cup.Seat)
 	}
 	kept := 0
 	for _, hs := range hand.Seats {
@@ -154,6 +166,8 @@ func Roll(ctx context.Context, in *RollInput) (*RollOutput, error) {
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %w", err)
 	}
+	w.data.Cup = &Cup{Seat: in.Member, RolledAt: in.At}
+	w.cupper = in.Member
 	if err := w.record(rolled.Milestones, "", nil); err != nil {
 		return nil, err
 	}
@@ -175,10 +189,10 @@ type KeepOutput struct {
 	Wallets []WalletChange
 }
 
-// Keep keeps dice from the active player's roll. Steps: kept, then turn; then
+// Keep keeps dice from the active player's roll once it has been shown. Steps: kept, then turn; then
 // the guards play on; then a ready hand settles: paid per winner in play
 // order, settled, button. It returns ErrNilInput (a nil Roller included),
-// ErrNotSeated, ErrGuardSeat, ErrNoHand, ErrNotYourTurn, and the leaf's
+// ErrNotSeated, ErrGuardSeat, ErrNoHand, ErrNotYourTurn, ErrNotShown while a roll is still under the cup, and the leaf's
 // ErrMustRoll, ErrBadPick and ErrKeepTooFew wrapped.
 func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 	if in == nil || in.Member == "" || in.Roller == nil {
@@ -187,6 +201,9 @@ func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 	w, _, err := loadForPlay(in.Data, in.Member)
 	if err != nil {
 		return nil, err
+	}
+	if w.data.Cup != nil {
+		return nil, fmt.Errorf("%w: %s", ErrNotShown, w.data.Cup.Seat)
 	}
 	keep, err := w.table.Keep(&tablegame.KeepInput{Seat: core.EntityID(in.Member), Picks: in.Picks})
 	if err != nil {
@@ -222,4 +239,68 @@ func loadForPlay(data SittingData, member string) (*work, *tablegame.HandView, e
 		return nil, nil, fmt.Errorf("%w: %s", ErrNotYourTurn, member)
 	}
 	return w, hand, nil
+}
+
+// ShowInput is the input to Show.
+type ShowInput struct {
+	Data   SittingData
+	Member string
+
+	// At is when the roll is shown. THE HOST MUST SET IT FROM ITS OWN CLOCK; a
+	// value a client sent is never read.
+	At time.Time
+}
+
+// ShowOutput is the result of Show.
+type ShowOutput struct {
+	Data    SittingData
+	Steps   []Step
+	Wallets []WalletChange
+}
+
+// Show brings the member's roll up from under the cup, in front of the whole
+// table: one public shown step carrying the faces, marked Slow when it comes
+// after twice the game's beat (a game with no beat is never slow). It never takes faces from the caller: the faces
+// are the ones rolled. It returns ErrNilInput, ErrNotSeated, ErrGuardSeat,
+// ErrNoCup unless the cup is this member's, and ErrBeatNotPassed while At is
+// before the roll's time plus the beat.
+func Show(_ context.Context, in *ShowInput) (*ShowOutput, error) {
+	if in == nil || in.Member == "" {
+		return nil, fmt.Errorf("%w: Show", ErrNilInput)
+	}
+	w, err := load(in.Data)
+	if err != nil {
+		return nil, err
+	}
+	if err := w.refuseSeat(in.Member); err != nil {
+		return nil, err
+	}
+	cup := w.data.Cup
+	if cup == nil || cup.Seat != in.Member {
+		return nil, fmt.Errorf("%w: %s", ErrNoCup, in.Member)
+	}
+	beat := time.Duration(w.data.Settings.Game.RollBeatSeconds) * time.Second
+	if beat > 0 && in.At.Before(cup.RolledAt.Add(beat)) {
+		return nil, fmt.Errorf("%w: %s", ErrBeatNotPassed, in.Member)
+	}
+	hand, err := w.table.Hand()
+	if err != nil {
+		return nil, fmt.Errorf("tableplay: %w", err)
+	}
+	var faces []int
+	for _, hs := range hand.Seats {
+		if string(hs.Seat) == in.Member {
+			faces = slices.Clone(hs.Rolled)
+		}
+	}
+	// A game with no beat has nothing to be slow against.
+	slow := beat > 0 && in.At.After(cup.RolledAt.Add(2*beat))
+	w.data.Cup = nil
+	view, err := buildView(w.data, w.table, sight{})
+	if err != nil {
+		return nil, err
+	}
+	w.steps = []Step{{Kind: StepShown, Seat: in.Member, Faces: faces, Slow: slow, View: view}}
+
+	return &ShowOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
 }

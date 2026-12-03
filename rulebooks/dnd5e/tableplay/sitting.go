@@ -21,6 +21,10 @@ type work struct {
 	table   *tablegame.Table
 	steps   []Step
 	wallets []WalletChange
+
+	// cupper is the player whose roll is going under the cup in this verb, so
+	// record tells their faces to them and a cup to everyone else.
+	cupper string
 }
 
 // load copies data and loads its table; the load error is returned wrapped.
@@ -35,6 +39,10 @@ func load(data SittingData) (*work, error) {
 
 // save writes the table back into the copy and returns it.
 func (w *work) save() SittingData {
+	if _, err := w.table.Hand(); err != nil {
+		// no hand is open, so nothing can be under the cup.
+		w.data.Cup = nil
+	}
 	w.data.Table = w.table.ToData()
 	return w.data
 }
@@ -51,16 +59,45 @@ func (w *work) record(ms []tablegame.Milestone, dealer string, keep *tablegame.K
 			})
 		}
 	}
-	view, err := buildView(w.data, w.table)
+	view, err := buildView(w.data, w.table, sight{})
 	if err != nil {
 		return err
 	}
 	for _, m := range ms {
-		if st, ok := stepFor(m, dealer, keep, w.table); ok {
-			st.View = cloneView(view)
-			w.steps = append(w.steps, st)
+		st, ok := stepFor(m, dealer, keep, w.table)
+		if !ok {
+			continue
+		}
+		if m.Kind == tablegame.Rolled && w.cupper != "" && string(m.Seat) == w.cupper {
+			if err := w.recordCupped(st, view); err != nil {
+				return err
+			}
+			continue
+		}
+		st.View = cloneView(view)
+		w.steps = append(w.steps, st)
+	}
+	return nil
+}
+
+// recordCupped is a player's roll going under the cup: the rolled step is told
+// to the roller with their own view, and a cupped step to every other seated
+// member with the public one, which hides the faces.
+func (w *work) recordCupped(rolled Step, public View) error {
+	seen, err := buildView(w.data, w.table, sight{viewer: w.cupper})
+	if err != nil {
+		return err
+	}
+	rolled.Told = []string{w.cupper}
+	rolled.View = seen
+	cupped := Step{Kind: StepCupped, Seat: w.cupper, View: cloneView(public)}
+	for _, seat := range w.data.Table.Seats {
+		if string(seat) != w.cupper {
+			cupped.Told = append(cupped.Told, string(seat))
 		}
 	}
+	w.steps = append(w.steps, rolled, cupped)
+
 	return nil
 }
 
@@ -153,6 +190,9 @@ func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
 	if err := w.refuseSeat(in.Member); err != nil {
 		return nil, err
 	}
+	if w.data.Cup != nil && w.data.Cup.Seat == in.Member {
+		w.data.Cup = nil
+	}
 	if i := slices.Index(w.data.SittingOut, in.Member); i >= 0 {
 		w.data.SittingOut = slices.Delete(w.data.SittingOut, i, i+1)
 		if len(w.data.SittingOut) == 0 {
@@ -217,7 +257,7 @@ func SitOut(_ context.Context, in *SitOutInput) (*SitOutOutput, error) {
 			w.data.SittingOut = nil
 		}
 	}
-	view, err := buildView(w.data, w.table)
+	view, err := buildView(w.data, w.table, sight{})
 	if err != nil {
 		return nil, err
 	}
