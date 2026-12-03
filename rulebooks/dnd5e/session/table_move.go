@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
@@ -38,6 +39,9 @@ const (
 	TableMoveRoll TableMoveKind = "roll"
 	// TableMoveKeep keeps dice from the roll.
 	TableMoveKeep TableMoveKind = "keep"
+	// TableMoveShow shows a roll that is under the cup to the whole table,
+	// once the game's beat has passed.
+	TableMoveShow TableMoveKind = "show"
 )
 
 // TableMoveInput is the input to Manager.TableMove.
@@ -53,6 +57,12 @@ type TableMoveInput struct {
 	Kind TableMoveKind
 	// Picks are the dice kept, counted from 0 into the roll (keep only).
 	Picks []int
+	// At is the time of the move. THE HOST MUST SET IT FROM ITS OWN CLOCK, as
+	// it binds Member; a time a client sent is never read. Roll and show need
+	// it (a roll is stamped with it, and a show is judged against that
+	// stamp); a roll or a show with no time is refused, never judged by an
+	// empty clock.
+	At time.Time
 }
 
 // TableMoveOutput is the result of Manager.TableMove.
@@ -69,13 +79,14 @@ type TableMoveOutput struct {
 var _ tableplay.Roller = &diceSeam{}
 
 // TableMove is one player's move at one of the run's game tables: sit, leave,
-// sit out or in, deal, roll or keep. Coins move through the verb's one sheet
+// sit out or in, deal, roll, show or keep. Coins move through the verb's one sheet
 // store and every step the table takes is recorded as a table_step beat.
 //
 // Returns ErrNilInput, ErrNoMemberID, ErrNoTable (also for no id), ErrBadTableMove,
 // ErrNoMember (not a player of the run), ErrOutOfRange (sit, with no guard of
 // the table in reach), ErrAlreadyAtTable, ErrNotAtTable, ErrTableFull,
 // ErrHandOpen, ErrNoHand, ErrNotEnoughSeats, ErrCannotCover, ErrNotYourTurn,
+// ErrNoCup, ErrBeatNotPassed, ErrNotShown,
 // ErrInsufficientFunds (nothing saved) and ErrInvalidSession for a stored
 // table no verb could have made.
 func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMoveOutput, error) {
@@ -93,6 +104,8 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 		return nil, fmt.Errorf("table move: %w", ErrNoMemberID)
 	case in.Table == "":
 		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrNoTable, "No table was named."))
+	case (in.Kind == TableMoveRoll || in.Kind == TableMoveShow) && in.At.IsZero():
+		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, "The table has no time for this move."))
 	case !knownTableMove(in.Kind):
 		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, "That is not a move a table accepts."))
 	case len(in.Picks) > 0 && in.Kind != TableMoveKeep:
@@ -161,7 +174,7 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewFor(out.Data, in.Member)
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
 	}
@@ -172,7 +185,7 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 func knownTableMove(kind TableMoveKind) bool {
 	switch kind {
 	case TableMoveSit, TableMoveLeave, TableMoveSitOut, TableMoveSitIn,
-		TableMoveDeal, TableMoveRoll, TableMoveKeep:
+		TableMoveDeal, TableMoveRoll, TableMoveKeep, TableMoveShow:
 		return true
 	}
 	return false
@@ -231,7 +244,7 @@ func (m *Manager) playTableMove(
 		}
 	case TableMoveDeal:
 		var wallet map[string]int
-		if wallet, err = tableWallets(ctx, sheets, held, sitting); err != nil {
+		if wallet, err = tableWallets(ctx, sheets, held, sitting, in.Member); err != nil {
 			return nil, err
 		}
 		var o *tableplay.DealOutput
@@ -242,7 +255,22 @@ func (m *Manager) playTableMove(
 		}
 	case TableMoveRoll:
 		var o *tableplay.RollOutput
-		if o, err = tableplay.Roll(ctx, &tableplay.RollInput{Data: sitting, Member: in.Member, Roller: dice}); err == nil {
+		// THE TIME IS THE SERVER'S, NEVER THE CLIENT'S. rpg-project#851: "right
+		// now we run on a single server instance ... an in memory spot like we
+		// have for our cache i think would unlock that and keep it server
+		// authoritative. we will never trust the client. that means we took a
+		// shortcut and we will need to do it properly before it ever hits the
+		// released version." The roll is stamped with in.At, which the host set
+		// from its own clock, and the beat is judged by this one server's
+		// clock: that is the shortcut.
+		if o, err = tableplay.Roll(ctx, &tableplay.RollInput{
+			Data: sitting, Member: in.Member, Roller: dice, At: in.At,
+		}); err == nil {
+			data, steps, wallets = o.Data, o.Steps, o.Wallets
+		}
+	case TableMoveShow:
+		var o *tableplay.ShowOutput
+		if o, err = tableplay.Show(ctx, &tableplay.ShowInput{Data: sitting, Member: in.Member, At: in.At}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveKeep:
@@ -269,9 +297,9 @@ type tableOutput struct {
 // tableWallets is every seated player's coins in copper, read through the
 // verb's store, for a deal to judge who is covered.
 func tableWallets(
-	ctx context.Context, sheets sheetStore, held *pendingSheets, sitting tableplay.SittingData,
+	ctx context.Context, sheets sheetStore, held *pendingSheets, sitting tableplay.SittingData, viewer string,
 ) (map[string]int, error) {
-	view, err := tableplay.ViewOf(sitting)
+	view, err := tableplay.ViewFor(sitting, viewer)
 	if err != nil {
 		return nil, translateTable(err, "", sitting)
 	}
@@ -345,6 +373,12 @@ func translateTable(err error, member string, sitting tableplay.SittingData) err
 		sentinel, sentence = ErrNotEnoughSeats, "A hand needs at least two players who can be dealt in."
 	case errors.Is(err, tableplay.ErrCannotCover):
 		sentinel, sentence = ErrCannotCover, cannotCoverWords(member, sitting)
+	case errors.Is(err, tableplay.ErrNoCup):
+		sentinel, sentence = ErrNoCup, "You have no roll under the cup to show."
+	case errors.Is(err, tableplay.ErrBeatNotPassed):
+		sentinel, sentence = ErrBeatNotPassed, "The roll has not been under the cup long enough to show yet."
+	case errors.Is(err, tableplay.ErrNotShown):
+		sentinel, sentence = ErrNotShown, "Show the roll under the cup to the table first."
 	case errors.Is(err, tableplay.ErrNotYourTurn):
 		sentinel, sentence = ErrNotYourTurn, "It is not your turn at this table."
 	case errors.Is(err, tablegame.ErrMustRoll):
@@ -414,10 +448,17 @@ func tableStepUnits(table, mover string, steps []tableplay.Step) ([]encounter.Tr
 		if err != nil {
 			return nil, fmt.Errorf("table step %q: %w", step.Kind, err)
 		}
+		// The audience is the rulebook's: who a step is told to, or no one.
+		told := make([]encounter.MemberID, 0, len(step.Told))
+		for _, member := range step.Told {
+			told = append(told, encounter.MemberID(member))
+		}
 		units = append(units, encounter.TrainUnit{Outcome: &encounter.RecordInput{
 			Kind:  encounter.OutcomeTableStep,
 			Actor: encounter.MemberID(actor),
-			Table: &encounter.TableStepDetail{Table: table, Step: string(step.Kind), Data: data},
+			Table: &encounter.TableStepDetail{
+				Table: table, Step: string(step.Kind), Data: data, Told: told, RecordOnly: step.RecordOnly,
+			},
 		}})
 	}
 	return units, nil
@@ -438,7 +479,7 @@ func (m *Manager) leaveTables(
 	sheets := m.sheetsFor(scope)
 	for i := range scope.data.Tables {
 		for _, leaver := range ordered {
-			view, err := tableplay.ViewOf(scope.data.Tables[i])
+			view, err := tableplay.ViewFor(scope.data.Tables[i], leaver)
 			if err != nil {
 				return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 			}

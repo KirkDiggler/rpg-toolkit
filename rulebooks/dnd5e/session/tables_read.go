@@ -51,7 +51,7 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 	}
 	views := make([]tableplay.View, 0, len(data.Tables))
 	for _, sitting := range data.Tables {
-		view, err := tableplay.ViewOf(sitting)
+		view, err := tableplay.ViewFor(sitting, in.Member)
 		if err != nil {
 			return nil, fmt.Errorf("tables: %w: %v", ErrInvalidSession, err)
 		}

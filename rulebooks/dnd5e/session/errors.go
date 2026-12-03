@@ -981,6 +981,18 @@ var (
 	// than two.
 	ErrNotEnoughSeats = errors.New("too few seats can be dealt in")
 
+	// ErrNoCup is returned by TableMove when a member shows a roll and has
+	// none under the cup.
+	ErrNoCup = errors.New("no roll under the cup")
+
+	// ErrBeatNotPassed is returned by TableMove when a roll is shown before
+	// the game's beat has passed.
+	ErrBeatNotPassed = errors.New("the beat has not passed")
+
+	// ErrNotShown is returned by TableMove when a member rolls or keeps while
+	// their roll is still under the cup.
+	ErrNotShown = errors.New("the roll under the cup is not shown yet")
+
 	// ErrCannotCover is returned by TableMove when the dealer cannot be dealt
 	// in: their coins do not cover the stake, or they are sitting out.
 	ErrCannotCover = errors.New("the stake is not covered")

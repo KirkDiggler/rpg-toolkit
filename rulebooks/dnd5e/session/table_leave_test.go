@@ -39,7 +39,7 @@ func TestALeaveThatPaysSomeoneMovesTheCoins(t *testing.T) {
 	s.move("alice", session.TableMoveSit)
 	s.move("bob", session.TableMoveSit)
 	s.move("alice", session.TableMoveDeal)
-	s.move("alice", session.TableMoveRoll)
+	s.rollAndShow("alice")
 	s.move("alice", session.TableMoveKeep, 0, 1, 2, 3, 4)
 	before, wallets := s.sitting(), s.coinsOf()
 	require.Equal(t, map[string]int{"alice": 80, "bob": 80}, wallets)
