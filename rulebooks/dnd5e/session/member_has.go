@@ -114,16 +114,30 @@ func (r memberSheet) holdsAuthored(siteKey, item string) (bool, error) {
 	return held.Holds, nil
 }
 
+// copyOf is the instance id of the first authored row the sheet holds that was
+// copied from this site's item: THE ONE PLACE the stamp is matched on a row
+// (the name of the copy and a take both read it), beside [memberSheet.holdsAuthored]
+// which asks the rules the same question of the whole sheet.
+func (r memberSheet) copyOf(siteKey, item string) (string, bool) {
+	if r.data == nil {
+		return "", false
+	}
+	for _, row := range r.data.Inventory {
+		if row.Authored != nil && row.Authored.From.Site == siteKey && row.Authored.From.Item == item {
+			return row.Authored.ID, true
+		}
+	}
+	return "", false
+}
+
 // copyName is the name on the member's own copy of this site's item, or the
 // item's id when the sheet's row names none.
 func (r memberSheet) copyName(siteKey, item string) string {
-	if r.data == nil {
-		return item
-	}
-	for _, row := range r.data.Inventory {
-		if row.Authored != nil && row.Authored.From.Site == siteKey && row.Authored.From.Item == item &&
-			row.Authored.Description.Name != "" {
-			return row.Authored.Description.Name
+	if id, ok := r.copyOf(siteKey, item); ok {
+		for _, row := range r.data.Inventory {
+			if row.Authored != nil && row.Authored.ID == id && row.Authored.Description.Name != "" {
+				return row.Authored.Description.Name
+			}
 		}
 	}
 	return item

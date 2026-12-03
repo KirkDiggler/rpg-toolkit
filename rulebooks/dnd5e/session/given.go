@@ -44,18 +44,29 @@ func givenItemID(sessionID, receiver, source, option, itemID string) string {
 	return itemID + "-" + hex.EncodeToString(sum[:])[:8]
 }
 
-// landGiven lands what a row gave on the receivers' sheets and tells each
-// receiver, alone, what they received. source is the creature or prop whose
-// row it was and option the line's id.
+// landGiven lands what a row took and then what it gave on the members'
+// sheets and tells each member, alone, what they handed over and what they
+// received. source is the creature or prop whose row it was and option the
+// line's id.
+//
+// THE TAKE LANDS FIRST (rpg-project#1448): a trade hands the toy over, then
+// receives the key, and both are changes to one pending copy of the sheet, so
+// a row that takes from and gives to one member saves their record once. What
+// was handed over is the encounter's to say, and was asked of the door with
+// the member's keys in the same verb, so a take that cannot land is a fault:
+// the verb fails with a sentence naming the member and the thing, and nothing
+// is saved by this function (the sheets are saved only after every take and
+// give resolved).
 //
 // A one-per-character item the receiver already holds is not given again and
 // is no error. Errors: [ErrUnknownContent] when the rules refuse an item's
 // block or a sum's unit, [ErrNoCharacter] for a receiver with no sheet, or a
 // save's own error.
 func (m *Manager) landGiven(
-	ctx context.Context, scope *writeScope, source, option string, given []encounter.GivenThing,
+	ctx context.Context, scope *writeScope, source, option string,
+	handed []encounter.HandedOverThing, given []encounter.GivenThing,
 ) error {
-	if len(given) == 0 {
+	if len(handed) == 0 && len(given) == 0 {
 		return nil
 	}
 	version := ""
@@ -70,6 +81,18 @@ func (m *Manager) landGiven(
 		cause  core.Ref
 	}
 	var told []received
+	for _, thing := range handed {
+		record, err := changed.load(ctx, sheets, "member", string(thing.Member))
+		if err != nil {
+			return err
+		}
+		words, cause, err := m.takeOff(ctx, scope, record, source, thing)
+		if err != nil {
+			return err
+		}
+		told = append(told, received{member: thing.Member, words: words, cause: cause})
+		changed.hold(record)
+	}
 	for _, thing := range given {
 		record, err := changed.load(ctx, sheets, "receiver", string(thing.Member))
 		if err != nil {
@@ -124,6 +147,49 @@ func (m *Manager) landGiven(
 		}
 	}
 	return nil
+}
+
+// takeOff takes one handed-over thing off a member's pending sheet: the first
+// copy of this site's item, found by the one read a line's `has` and a lock's
+// key use ([memberSheet]), removed with the sheet's own door so a slot wearing
+// it is cleared; or the sum, parsed by the rules, off the wallet's copper. It
+// answers the words the member alone is shown. The removed copy is gone.
+func (m *Manager) takeOff(
+	ctx context.Context, scope *writeScope, record *character.Data, source string, thing encounter.HandedOverThing,
+) (string, core.Ref, error) {
+	if thing.Item != nil {
+		loaded, err := character.Load(ctx, record)
+		if err != nil {
+			return "", core.Ref{}, fmt.Errorf("what %q has cannot be read: %w: %v", thing.Member, ErrBadCharacter, err)
+		}
+		holder := memberSheet{member: string(thing.Member), data: record, sheet: loaded}
+		site := scope.data.Dungeon
+		held, err := holder.holdsAuthored(site, thing.Item.ID)
+		if err != nil {
+			return "", core.Ref{}, err
+		}
+		id, found := holder.copyOf(site, thing.Item.ID)
+		if !held || !found {
+			return "", core.Ref{}, fmt.Errorf("%q handed over by %q to %q is not on their sheet: %w",
+				thing.Item.ID, thing.Member, source, ErrInvalidWorld)
+		}
+		name := holder.copyName(site, thing.Item.ID)
+		if _, err := character.RemoveItem(record, id); err != nil {
+			return "", core.Ref{}, fmt.Errorf("%q handed over by %q to %q: %w", thing.Item.ID, thing.Member, source, err)
+		}
+		return "You hand over: " + name + ".", core.Ref{Module: "site", Type: "items", ID: thing.Item.ID}, nil
+	}
+	money, err := currency.ParseCost(thing.Coins)
+	if err != nil {
+		return "", core.Ref{}, fmt.Errorf("coins %q handed over by %q to %q: %w: %v", thing.Coins, thing.Member, source, ErrUnknownContent, err)
+	}
+	left, err := record.Wallet.Sub(money)
+	if err != nil {
+		return "", core.Ref{}, fmt.Errorf("%q has not the %q they were to hand over to %q: %w",
+			thing.Member, thing.Coins, source, ErrInvalidWorld)
+	}
+	record.Wallet = left
+	return "You hand over: " + thing.Coins + ".", core.Ref{Module: "site", Type: "coins", ID: source}, nil
 }
 
 // holdsInstance reports whether a sheet already holds an authored row with

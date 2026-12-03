@@ -72,6 +72,10 @@ var recordOnly = map[string]bool{
 	// as their own record of the give. The words a player sees are the `shown`
 	// act the session tells beside it, never an undecoded piece.
 	encounter.BeatGiven: true,
+	// What a landed row took (rpg-project#1448): told to the one who handed it
+	// over alone, as their own record of the take. The words a player sees are
+	// the `shown` act the session tells beside it, never an undecoded piece.
+	encounter.BeatHandedOver: true,
 }
 
 // familyOf is a beat name's family, and false for a beat with none — a
