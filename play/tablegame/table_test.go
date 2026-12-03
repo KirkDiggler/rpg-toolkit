@@ -143,3 +143,37 @@ func TestButton(t *testing.T) {
 		require.Equal(t, want, mustButton(t, tbl))
 	}
 }
+
+// buttonAt walks the button to seat want by settling hands where the second seat folds.
+func buttonAt(t *testing.T, tbl *tablegame.Table, want core.EntityID) {
+	t.Helper()
+	for mustButton(t, tbl) != want {
+		open(t, tbl, 1, ana, bo)
+		h, err := tbl.Hand()
+		require.NoError(t, err)
+		_, err = tbl.Fold(&tablegame.FoldInput{Seat: h.Seats[1].Seat})
+		require.NoError(t, err)
+		settle(t, tbl)
+	}
+}
+
+// TestButtonHolderLeavesMiddleAndEnd: the button passes to the next seat in
+// table order, and wraps to the first when the last seat held it.
+func TestButtonHolderLeavesMiddleAndEnd(t *testing.T) {
+	for _, tc := range []struct{ name, holder, next core.EntityID }{
+		{"middle", bo, cy},
+		{"end", cy, ana},
+	} {
+		t.Run(string(tc.name), func(t *testing.T) {
+			tbl := newTable(t, ladysFavor(), ana, bo, cy)
+			buttonAt(t, tbl, tc.holder)
+			out, err := tbl.Leave(&tablegame.LeaveInput{Seat: tc.holder})
+			require.NoError(t, err)
+			require.Equal(t, []tablegame.Milestone{
+				{Kind: tablegame.SeatLeft, Seat: tc.holder},
+				{Kind: tablegame.ButtonMoved, Seat: tc.next},
+			}, out.Milestones)
+			require.Equal(t, tc.next, mustButton(t, tbl))
+		})
+	}
+}

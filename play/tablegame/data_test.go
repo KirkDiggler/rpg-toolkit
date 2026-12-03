@@ -94,6 +94,7 @@ func TestLoadTableRejects(t *testing.T) {
 		{"zero button with seats", func() tablegame.TableData { d := mid(); d.Button = ""; return d }},
 		{"button at an empty table", func() tablegame.TableData { return tablegame.TableData{Button: ana} }},
 		{"negative carry", func() tablegame.TableData { d := mid(); d.Carry = -1; return d }},
+		{"carry while a hand is open", func() tablegame.TableData { d := mid(); d.Carry = 1; return d }},
 		{"stake 0", func() tablegame.TableData { d := mid(); d.Hand.Stake = 0; return d }},
 		{"pot below stake", func() tablegame.TableData { d := mid(); d.Hand.Pot = 1; return d }},
 		{"hand with no seats", func() tablegame.TableData { d := mid(); d.Hand.Seats = nil; d.Hand.Active = -1; return d }},

@@ -16,7 +16,7 @@ Slice [rpg-project#1459](https://github.com/KirkDiggler/rpg-project/issues/1459)
 
 ## Found
 
-- `ls play` prints a `knowledge` directory beside the four leaves, so F1's listing is not literal; the leaves are four — [rests-on comment](https://github.com/KirkDiggler/rpg-project/issues/1459#issuecomment-7361058279).
+- F1 held: `ls play` also prints the non-leaf `knowledge` directory beside the four leaves, which the rests-on comment noted — [rests-on comment](https://github.com/KirkDiggler/rpg-project/issues/1459#issuecomment-7361058279).
 - LoadTable accepts a carry above 0 under an open hand, which no verb produces — [gap comment](https://github.com/KirkDiggler/rpg-project/issues/1459#issuecomment-7361215678).
 - The contract does not say whether Fold from an already-ready hand repeats HandReady — [gap comment](https://github.com/KirkDiggler/rpg-project/issues/1459#issuecomment-7361216207).
 
