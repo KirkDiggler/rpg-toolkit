@@ -691,3 +691,26 @@ func (f *field) waitsToArrive(id PropID) bool {
 
 	return false
 }
+
+// propsInHeldOrder is the props a member carries, in the order they came to
+// hold them: by the last holding fact written for each. A loot tells them in
+// that order.
+func (h *holdings) propsInHeldOrder(member MemberID) []PropID {
+	props, _ := h.fold()
+	last := map[PropID]int{}
+	for i, f := range h.log.All() {
+		kind := string(f.Kind)
+		if strings.HasPrefix(kind, holdsPropPrefix) && MemberID(f.Actor) == member {
+			last[strings.TrimPrefix(kind, holdsPropPrefix)] = i
+		}
+	}
+	out := []PropID{}
+	for id, holder := range props {
+		if holder == member {
+			out = append(out, id)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return last[out[i]] < last[out[j]] })
+
+	return out
+}
