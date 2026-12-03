@@ -98,7 +98,10 @@ func RollSkill(ctx context.Context, in *SkillRollInput) (*SkillRollOutput, error
 	if err != nil {
 		return nil, err
 	}
-	ctx, one, cast, sheet := checker.ctx, checker.one, checker.cast, checker.sheet
+	one, cast, sheet := checker.one, checker.cast, checker.sheet
+
+	// The door, once and unconditionally, as [makeCheckOn] calls it.
+	ctx = installTruth(ctx, nil, cast, nil)
 
 	route := dnd5eEvents.RollSource{Ref: ref, Name: skills.Display(skill)}
 	result, rollErr := checks.MakeAbilityCheck(ctx, &checks.AbilityCheckInput{

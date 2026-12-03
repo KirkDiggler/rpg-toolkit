@@ -216,7 +216,12 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 	if err != nil {
 		return nil, err
 	}
-	ctx, one, cast, sheet := checker.ctx, checker.one, checker.cast, checker.sheet
+	one, cast, sheet := checker.one, checker.cast, checker.sheet
+
+	// THE SAME DOOR, with a cast of one and no world. Not a second installer
+	// and not a lighter one — there is exactly one function that may do this,
+	// and this is a caller of it.
+	ctx = installTruth(ctx, nil, cast, nil)
 
 	applied, modifier, skill, selErr := bestApproach(sheet, in.Approaches)
 	if selErr != nil {
@@ -330,10 +335,9 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 	return out, nil
 }
 
-// checker is one attached checker: the context carrying the truth, the
-// participant, the cast it sits in and the sheet a check reads.
+// checker is one attached checker: the participant, the cast it sits in and
+// the sheet a check reads.
 type checker struct {
-	ctx   context.Context
 	one   Participant
 	cast  *Participants
 	sheet checkSheet
@@ -341,9 +345,11 @@ type checker struct {
 
 // attachChecker is the step every roll of a skill or an ability shares:
 // validate the one checker, attach it beside Others with a refusing roller,
-// install the truth, and pick the sheet a check reads. On every error the
-// surface is torn down here, so the caller returns the error as it is. It is
-// the one place this is written; [makeCheckOn] and [RollSkill] both call it.
+// and pick the sheet a check reads. It does NOT install the truth: the door is
+// called by each entry itself, once and unconditionally, because the truth pin
+// holds every entry that runs attached behaviour to that (truth_test.go). On
+// every error the surface is torn down here, so the caller returns the error
+// as it is. [makeCheckOn] and [RollSkill] both call it, then the door.
 func attachChecker(
 	ctx context.Context, surf *surface, char *character.Data, mon *monster.Data, others []Participant,
 ) (*checker, error) {
@@ -382,11 +388,6 @@ func attachChecker(
 		return nil, err
 	}
 
-	// THE SAME DOOR, with a cast of one and no world. Not a second installer
-	// and not a lighter one — there is exactly one function that may do this,
-	// and this is a caller of it.
-	ctx = installTruth(ctx, nil, cast, nil)
-
 	var sheet checkSheet
 	var found bool
 	if char != nil {
@@ -405,7 +406,7 @@ func attachChecker(
 		)
 	}
 
-	return &checker{ctx: ctx, one: one, cast: cast, sheet: sheet}, nil
+	return &checker{one: one, cast: cast, sheet: sheet}, nil
 }
 
 // checkSheet is what a check reads off a checker's sheet, character or

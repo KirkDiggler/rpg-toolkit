@@ -192,6 +192,7 @@ var truthEntries = []struct{ file, fn string }{
 	{"projection.go", "projectCharacterOn"},
 	{"participation.go", "participationOn"},
 	{"check.go", "makeCheckOn"},
+	{"skill_roll.go", "RollSkill"},
 	{"check_pose.go", "resumeCheckOn"},
 	{"long_rest.go", "longRestOn"},
 	{"short_rest.go", "shortRestOn"},
