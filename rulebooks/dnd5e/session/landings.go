@@ -517,7 +517,7 @@ func (m *Manager) landCheck(
 			break
 		}
 		if rest == askRest {
-			return m.askNextOffer(scope, w, out.Posed, end)
+			return m.askNextOffer(ctx, scope, w, out.Posed, end)
 		}
 		w.Pause, answer = *out.Posed, resolution.Decline()
 	}
@@ -551,7 +551,7 @@ func (m *Manager) landCheck(
 // record is written BEFORE the first is closed, because the close deletes the
 // first record. Nothing is landed: the verdict lands with the last question.
 func (m *Manager) askNextOffer(
-	scope *writeScope, w pendingWindow, next *resolution.Pause, end encounter.RollWindowEnd,
+	ctx context.Context, scope *writeScope, w pendingWindow, next *resolution.Pause, end encounter.RollWindowEnd,
 ) error {
 	ask := next.Ask
 	if ask.Audience != w.Audience {
@@ -572,7 +572,12 @@ func (m *Manager) askNextOffer(
 				OptionID: story.Option, Revision: story.Revision, Range: InteractionReach,
 			}
 		}
+		has, err := m.scopeHasKeys(ctx, scope, ask.Audience)
+		if err != nil {
+			return err
+		}
 		opened, err := scope.enc.RecordRollWindow(&encounter.RollWindowInput{
+			Has:         has,
 			Audience:    encounter.MemberID(ask.Audience),
 			Offer:       encounter.ReactionIdentity{Ref: ask.Offer.Ref.String(), Name: ask.Offer.Name},
 			Roll:        ask.Roll,

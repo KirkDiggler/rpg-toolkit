@@ -730,7 +730,7 @@ func (m *Manager) Afford(ctx context.Context, in *AffordInput) (*AffordOutput, e
 	}
 	kind := ClockTurn
 	if world {
-		speak, err := m.speakRowOnTheWorldClock(enc, in.Session, in.Member)
+		speak, err := m.speakRowOnTheWorldClock(ctx, enc, data, in.Session, in.Member)
 		if err != nil {
 			return nil, fmt.Errorf("afford: %w", err)
 		}
@@ -972,9 +972,14 @@ func affordWhileFrozen(session, member string, open []interrupt.Window, clock Cl
 // the two would be one selector; a checked line's round of the world is the
 // composition's to charge when it lands, and a plain line's is nothing.
 func (m *Manager) speakRowOnTheWorldClock(
-	enc *encounter.Encounter, session, member string,
+	ctx context.Context, enc *encounter.Encounter, data *SessionData, session, member string,
 ) ([]Declaration, error) {
-	menu, err := readSpeakMenu(enc, member)
+	// WHAT THE SPEAKER HAS (rpg-project#1448), as the turn clock's menu reads it.
+	has, err := hasKeys(ctx, m.sheetsFor(nil), enc, data.Dungeon, member)
+	if err != nil {
+		return nil, err
+	}
+	menu, err := readSpeakMenu(enc, member, has)
 	if err != nil {
 		return nil, err
 	}
