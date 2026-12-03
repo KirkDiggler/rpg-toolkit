@@ -86,7 +86,7 @@ func (m *Manager) landGiven(
 			if compiled.Description.Unique {
 				id = siteItemID(scope.data.Dungeon, item.ID)
 			}
-			if holdsAuthored(record, id) {
+			if holdsInstance(record, id) {
 				continue // given already, in this run or by loot: nothing more
 			}
 			made, err := magicitems.New(id, compiled.Description, magicitems.Stamp{
@@ -126,9 +126,11 @@ func (m *Manager) landGiven(
 	return nil
 }
 
-// holdsAuthored reports whether a sheet already holds an authored row with
-// this id.
-func holdsAuthored(sheet *character.Data, id string) bool {
+// holdsInstance reports whether a sheet already holds an authored row with
+// this INSTANCE id (the once-per-character rule of a give). It is not the
+// stamp question, whether the sheet holds a copy of a site's item, which is
+// [memberSheet.holdsAuthored].
+func holdsInstance(sheet *character.Data, id string) bool {
 	for _, row := range sheet.Inventory {
 		if row.Authored != nil && row.Authored.ID == id {
 			return true
