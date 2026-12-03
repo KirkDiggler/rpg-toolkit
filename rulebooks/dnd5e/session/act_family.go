@@ -9,6 +9,7 @@ import (
 	"sort"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -87,7 +88,8 @@ func familyOf(beat string) (Family, bool) {
 		string(encounter.OutcomeDeathSave), encounter.BeatLooted,
 		encounter.BeatHeld, encounter.BeatDropped, encounter.BeatDoor, encounter.BeatEquipmentChanged,
 		encounter.BeatStayed, encounter.BeatSnuck, encounter.BeatRested, encounter.BeatBarred,
-		encounter.BeatRelocated, encounter.BeatShown, encounter.BeatInteracted:
+		encounter.BeatRelocated, encounter.BeatShown, encounter.BeatInteracted,
+		encounter.BeatTableStep:
 		// A world NPC's `interacted` (no `view`) folds to nothing, as it
 		// always did ([interactPieces]).
 		return FamilyAct, true
@@ -167,6 +169,20 @@ func decodePieces(recipient, tag, beat string, payload []byte) ([]piece, error) 
 		return temperedPiece(payload)
 	case string(encounter.OutcomeDeathSave):
 		return deathSavePiece(payload)
+	case encounter.BeatTableStep:
+		var p struct {
+			Actor string          `json:"actor"`
+			Table string          `json:"table"`
+			Data  json.RawMessage `json:"data"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, err
+		}
+		var step tableplay.Step
+		if err := json.Unmarshal(p.Data, &step); err != nil {
+			return nil, err
+		}
+		return one(actPiece(TableStepAct{By: member(p.Actor), Table: p.Table, Step: step}))
 	case encounter.BeatLooted:
 		var p struct {
 			Member string `json:"member"`

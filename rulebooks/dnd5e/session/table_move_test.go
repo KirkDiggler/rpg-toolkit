@@ -1,0 +1,453 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package session_test
+
+// table_move_test.go is Table games S4 (rpg-project#1471): a run holds its
+// game tables from launch and a player moves at one. Played on the small site
+// testdata/table-games-site.yaml. Each move's expectation is the same tableplay
+// verb run on the sitting before it, with the faces the session rolled
+// replayed: a session that rolled anything else, or recorded other steps,
+// fails against it.
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+)
+
+const tableSitePath = "testdata/table-games-site.yaml"
+
+const messHall = "mess-hall-table"
+
+// tableDice hands out a script and then 1 for every roll after it, and logs
+// every face it hands out since its last mark.
+type tableDice struct {
+	rolls []int
+	next  int
+	log   []int
+}
+
+func (d *tableDice) Roll(_ context.Context, size int) (int, error) {
+	face := 1
+	if d.next < len(d.rolls) {
+		face = d.rolls[d.next]
+		d.next++
+	}
+	face = onTheDie(face, size)
+	d.log = append(d.log, face)
+	return face, nil
+}
+
+func (d *tableDice) RollN(ctx context.Context, count, size int) ([]int, error) {
+	out := make([]int, 0, count)
+	for i := 0; i < count; i++ {
+		face, err := d.Roll(ctx, size)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, face)
+	}
+	return out, nil
+}
+
+func (d *tableDice) mark() { d.log = nil }
+
+// replay answers the faces the session rolled, in order.
+type replay struct{ faces []int }
+
+func (r *replay) RollN(_ context.Context, count, _ int) ([]int, error) {
+	out := r.faces[:count]
+	r.faces = r.faces[count:]
+	return out, nil
+}
+
+type tableScene struct {
+	t     *testing.T
+	mgr   *session.Manager
+	chars *fakeCharacters
+	sess  *fakeSessions
+	encs  *fakeEncounters
+	dice  *tableDice
+}
+
+func tableSiteText(t *testing.T, pairs ...string) string {
+	t.Helper()
+	raw, err := os.ReadFile(tableSitePath)
+	require.NoError(t, err)
+	text := string(raw)
+	for i := 0; i < len(pairs); i += 2 {
+		require.Contains(t, text, pairs[i])
+		text = strings.Replace(text, pairs[i], pairs[i+1], 1)
+	}
+	return text
+}
+
+// launchTableScene launches the site (with its replacements) for alice and
+// bob; bobCoins is bob's wallet in copper.
+func launchTableScene(t *testing.T, bobCoins int, pairs ...string) (*tableScene, error) {
+	t.Helper()
+	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{}}
+	alice, bob := talkingFighter("alice"), talkingFighter("bob")
+	alice.Wallet = currency.FromCopper(100)
+	bob.Wallet = currency.FromCopper(bobCoins)
+	s.chars = newFakeCharacters(alice, bob)
+	s.manager()
+	compiled, err := dungeonspec.Load([]byte(tableSiteText(t, pairs...)))
+	require.NoError(t, err)
+	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
+	})
+	return s, err
+}
+
+func newTableScene(t *testing.T) *tableScene {
+	t.Helper()
+	s, err := launchTableScene(t, 100)
+	require.NoError(t, err)
+	return s
+}
+
+// script sets the faces the next rolls hand out, after the launch.
+func (s *tableScene) script(rolls ...int) { s.dice.rolls, s.dice.next = rolls, 0 }
+
+// manager builds the host over the scene's stores: called again, it is a restart.
+func (s *tableScene) manager() {
+	var err error
+	s.mgr, err = session.NewManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
+		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
+	})
+	require.NoError(s.t, err)
+}
+
+func (s *tableScene) sitting() tableplay.SittingData { return s.sess.byID["sess"].Tables[0] }
+
+func (s *tableScene) coins(member string) int {
+	record, err := s.chars.GetCharacter(context.Background(), member)
+	require.NoError(s.t, err)
+	return record.Wallet.Copper
+}
+
+func (s *tableScene) coinsOf() map[string]int {
+	return map[string]int{"alice": s.coins("alice"), "bob": s.coins("bob")}
+}
+
+func (s *tableScene) rawMove(member string, kind session.TableMoveKind, picks ...int) (*session.TableMoveOutput, error) {
+	return s.mgr.TableMove(context.Background(), &session.TableMoveInput{
+		Session: "sess", Member: member, Table: messHall, Kind: kind, Picks: picks,
+	})
+}
+
+// expectation runs the tableplay verb a move names on the sitting before it,
+// replaying the faces the session rolled.
+func (s *tableScene) expectation(
+	before tableplay.SittingData, wallets map[string]int, faces []int, member string, kind session.TableMoveKind, picks []int,
+) (tableplay.SittingData, []tableplay.Step) {
+	ctx, roller := context.Background(), &replay{faces: faces}
+	switch kind {
+	case session.TableMoveSit:
+		o, err := tableplay.Sit(ctx, &tableplay.SitInput{Data: before, Member: member})
+		require.NoError(s.t, err)
+		return o.Data, o.Steps
+	case session.TableMoveLeave:
+		o, err := tableplay.Leave(ctx, &tableplay.LeaveInput{Data: before, Member: member, Roller: roller})
+		require.NoError(s.t, err)
+		return o.Data, o.Steps
+	case session.TableMoveDeal:
+		o, err := tableplay.Deal(ctx, &tableplay.DealInput{Data: before, Member: member, Wallets: wallets, Roller: roller})
+		require.NoError(s.t, err)
+		return o.Data, o.Steps
+	case session.TableMoveRoll:
+		o, err := tableplay.Roll(ctx, &tableplay.RollInput{Data: before, Member: member, Roller: roller})
+		require.NoError(s.t, err)
+		return o.Data, o.Steps
+	case session.TableMoveKeep:
+		o, err := tableplay.Keep(ctx, &tableplay.KeepInput{Data: before, Member: member, Picks: picks, Roller: roller})
+		require.NoError(s.t, err)
+		return o.Data, o.Steps
+	}
+	s.t.Fatalf("no expectation for %q", kind)
+	return tableplay.SittingData{}, nil
+}
+
+// move makes a move and checks the stored sitting equals its expectation. It
+// answers the steps the expectation reports.
+func (s *tableScene) move(member string, kind session.TableMoveKind, picks ...int) []tableplay.Step {
+	s.t.Helper()
+	before, wallets := s.sitting(), s.coinsOf()
+	s.dice.mark()
+	out, err := s.rawMove(member, kind, picks...)
+	require.NoError(s.t, err)
+	want, steps := s.expectation(before, wallets, s.dice.log, member, kind, picks)
+	require.Equal(s.t, asJSON(s.t, want), asJSON(s.t, s.sitting()), "the stored sitting is what tableplay made")
+	view, err := tableplay.ViewOf(s.sitting())
+	require.NoError(s.t, err)
+	require.Equal(s.t, view, out.Table)
+	return steps
+}
+
+func asJSON(t *testing.T, v any) string {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	require.NoError(t, err)
+	return string(raw)
+}
+
+// tableActs is the TableStepAct bodies a member has been told, in order.
+func tableActs(t *testing.T, mgr *session.Manager, member string) []session.TableStepAct {
+	t.Helper()
+	var out []session.TableStepAct
+	for _, act := range actsOf(t, mgr, member, "").Acts {
+		if body, ok := act.Body.(session.TableStepAct); ok {
+			out = append(out, body)
+		}
+	}
+	return out
+}
+
+func actsFor(table string, mover string, steps []tableplay.Step) []session.TableStepAct {
+	var out []session.TableStepAct
+	for _, step := range steps {
+		by := step.Seat
+		if by == "" {
+			by = mover
+		}
+		out = append(out, session.TableStepAct{
+			By: session.Party{Kind: session.PartyMember, ID: by}, Table: table, Step: step,
+		})
+	}
+	return out
+}
+
+// the hand script: guard-1, guard-2, alice, bob.
+func handScript() []int {
+	return []int{1, 1, 1, 1, 1, 3, 1, 3, 1, 3, 3, 3, 3, 3, 3, 6, 6, 6, 6, 6}
+}
+
+func TestLaunchHoldsTheTables(t *testing.T) {
+	s := newTableScene(t)
+	tables := s.sess.byID["sess"].Tables
+	require.Len(t, tables, 2)
+	require.Equal(t, "far-table", tables[1].Settings.ID)
+
+	require.Equal(t, tableplay.Settings{
+		ID: messHall, Name: "The mess hall table", Stake: currency.FromCopper(20),
+		Seats: []tableplay.GuardSeat{
+			{Member: "guard-1", Purse: currency.FromCopper(300)},
+			{Member: "guard-2", Purse: currency.FromCopper(300)},
+		},
+		Game: tableplay.Game{
+			ID: "ladys-favor", Name: "Lady's Favor", Slots: []string{"Wish", "Wager", "Leap", "Favor", "Fortune"},
+			Rules: tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true},
+		},
+	}, tables[0].Settings)
+	require.Equal(t, map[string]int{"guard-1": 300, "guard-2": 300}, tables[0].Purses)
+	require.Equal(t, "guard-1", string(tables[0].Table.Button))
+
+	out, err := s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "alice"})
+	require.NoError(t, err)
+	require.Len(t, out.Tables, 2)
+	for i := range tables {
+		view, err := tableplay.ViewOf(tables[i])
+		require.NoError(t, err)
+		require.Equal(t, view, out.Tables[i])
+	}
+}
+
+func TestLaunchRefusesCoinsItCannotRead(t *testing.T) {
+	s, err := launchTableScene(t, 100, `stake: "2 sp"`, `stake: "2 zz"`)
+	require.ErrorIs(t, err, session.ErrUnknownContent)
+	require.Contains(t, err.Error(), messHall)
+	require.Empty(t, s.sess.byID)
+}
+
+func TestSitNeedsAGuardInReach(t *testing.T) {
+	s := newTableScene(t)
+	_, err := s.mgr.TableMove(context.Background(), &session.TableMoveInput{
+		Session: "sess", Member: "alice", Table: "far-table", Kind: session.TableMoveSit,
+	})
+	require.ErrorIs(t, err, session.ErrOutOfRange)
+	require.Empty(t, s.sess.byID["sess"].Tables[1].Table.Seats[1:], "the far table is unchanged")
+
+	s.move("alice", session.TableMoveSit)
+	seats := s.sitting().Table.Seats
+	ids := make([]string, 0, len(seats))
+	for _, seat := range seats {
+		ids = append(ids, string(seat))
+	}
+	require.Equal(t, []string{"guard-1", "guard-2", "alice"}, ids)
+}
+
+func TestAHandIsPlayedForCoins(t *testing.T) {
+	s := newTableScene(t)
+	s.script(handScript()...)
+	var steps []tableplay.Step
+	steps = append(steps, s.move("alice", session.TableMoveSit)...)
+	steps = append(steps, s.move("bob", session.TableMoveSit)...)
+	require.Equal(t, map[string]int{"alice": 100, "bob": 100}, s.coinsOf())
+	steps = append(steps, s.move("alice", session.TableMoveDeal)...)
+	require.Equal(t, map[string]int{"alice": 80, "bob": 80}, s.coinsOf())
+	steps = append(steps, s.move("alice", session.TableMoveRoll)...)
+	steps = append(steps, s.move("alice", session.TableMoveKeep, 0, 1, 2, 3, 4)...)
+	steps = append(steps, s.move("bob", session.TableMoveRoll)...)
+	last := s.move("bob", session.TableMoveKeep, 0, 1, 2, 3, 4)
+	steps = append(steps, last...)
+
+	require.Equal(t, map[string]int{"alice": 160, "bob": 80}, s.coinsOf())
+	kinds := make([]tableplay.StepKind, 0, len(last))
+	for _, step := range last {
+		kinds = append(kinds, step.Kind)
+	}
+	require.Equal(t, []tableplay.StepKind{
+		tableplay.StepKept, tableplay.StepPaid, tableplay.StepSettled, tableplay.StepButton,
+	}, kinds)
+	require.Equal(t, "bob", last[0].Seat)
+	require.True(t, last[0].Done)
+	require.Equal(t, 30, last[0].Total)
+	require.Equal(t, "alice", last[1].Seat)
+	require.Equal(t, 80, last[1].Amount)
+
+	final := s.sitting()
+	require.Nil(t, final.Table.Hand)
+	require.Equal(t, 1, final.Hands)
+	require.Equal(t, map[string]int{"guard-1": 280, "guard-2": 280}, final.Purses)
+	require.Equal(t, "guard-2", string(final.Table.Button))
+
+	for _, member := range []string{"alice", "bob"} {
+		require.Equal(t, asJSON(t, actsFor(messHall, "", steps)), asJSON(t, tableActs(t, s.mgr, member)),
+			"%s is told every step, in order", member)
+	}
+}
+
+func TestAPlayerWhoCannotCoverIsNotDealtIn(t *testing.T) {
+	s, err := launchTableScene(t, 10)
+	require.NoError(t, err)
+	s.script(handScript()...)
+	s.move("alice", session.TableMoveSit)
+	s.move("bob", session.TableMoveSit)
+	s.move("alice", session.TableMoveDeal)
+
+	hand := s.sitting().Table.Hand
+	require.NotNil(t, hand)
+	seats := make([]string, 0, len(hand.Seats))
+	for _, seat := range hand.Seats {
+		seats = append(seats, string(seat.Seat))
+	}
+	require.Equal(t, []string{"guard-1", "guard-2", "alice"}, seats)
+	require.Equal(t, 10, s.coins("bob"))
+	require.Equal(t, 80, s.coins("alice"))
+}
+
+func TestNoSuchTable(t *testing.T) {
+	s := newTableScene(t)
+	for _, id := range []string{"no-such-table", ""} {
+		_, err := s.mgr.TableMove(context.Background(), &session.TableMoveInput{
+			Session: "sess", Member: "alice", Table: id, Kind: session.TableMoveSit,
+		})
+		require.ErrorIs(t, err, session.ErrNoTable)
+	}
+}
+
+func TestNotYourTurn(t *testing.T) {
+	s := newTableScene(t)
+	s.script(handScript()...)
+	s.move("alice", session.TableMoveSit)
+	s.move("bob", session.TableMoveSit)
+	s.move("alice", session.TableMoveDeal)
+	before := asJSON(t, s.sitting())
+
+	_, err := s.rawMove("bob", session.TableMoveRoll)
+	requireTableWords(t, err, session.ErrNotYourTurn)
+	require.Equal(t, before, asJSON(t, s.sitting()))
+}
+
+func TestAHandContinuesAfterARestart(t *testing.T) {
+	s := newTableScene(t)
+	s.script(handScript()...)
+	s.move("alice", session.TableMoveSit)
+	s.move("bob", session.TableMoveSit)
+	s.move("alice", session.TableMoveDeal)
+	s.manager()
+	s.move("alice", session.TableMoveRoll)
+	s.move("alice", session.TableMoveKeep, 0, 1, 2, 3, 4)
+	require.Equal(t, map[string]int{"alice": 80, "bob": 80}, s.coinsOf())
+}
+
+func TestLeavingTheRunLeavesTheTable(t *testing.T) {
+	s := newTableScene(t)
+	s.script(handScript()...)
+	s.move("alice", session.TableMoveSit)
+	s.move("bob", session.TableMoveSit)
+	s.move("alice", session.TableMoveDeal)
+
+	before, wallets := s.sitting(), s.coinsOf()
+	s.dice.mark()
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	require.NoError(t, err)
+	want, steps := s.expectation(before, wallets, s.dice.log, "alice", session.TableMoveLeave, nil)
+	require.Equal(t, asJSON(t, want), asJSON(t, s.sitting()))
+	for _, seat := range s.sitting().Table.Seats {
+		require.NotEqual(t, "alice", string(seat))
+	}
+	kinds := make([]tableplay.StepKind, 0, len(steps))
+	for _, step := range steps {
+		kinds = append(kinds, step.Kind)
+	}
+	require.Equal(t, []tableplay.StepKind{tableplay.StepFolded, tableplay.StepTurn, tableplay.StepLeft}, kinds[:3])
+
+	told := tableActs(t, s.mgr, "bob")
+	require.GreaterOrEqual(t, len(told), len(steps))
+	require.Equal(t, asJSON(t, actsFor(messHall, "alice", steps)), asJSON(t, told[len(told)-len(steps):]))
+
+	// End closes the run: nobody is left seated.
+	s2 := newTableScene(t)
+	s2.move("alice", session.TableMoveSit)
+	s2.move("bob", session.TableMoveSit)
+	_, err = s2.mgr.End(context.Background(), &session.EndInput{Session: "sess", Ending: session.EndingWithdrawn})
+	require.NoError(t, err)
+	for _, seat := range s2.sitting().Table.Seats {
+		require.NotContains(t, []string{"alice", "bob"}, string(seat))
+	}
+}
+
+// requireTableWords checks a refusal reaches the host as the session's word
+// only: no inner sentinel is reachable through it.
+func requireTableWords(t *testing.T, err error, want error) {
+	t.Helper()
+	require.ErrorIs(t, err, want)
+	for _, module := range innerSentinels {
+		for name, inner := range module {
+			require.NotErrorIs(t, err, inner, "a host can reach %s through this refusal", name)
+		}
+	}
+}
+
+func TestTableMoveIsRefusedInOurWords(t *testing.T) {
+	s := newTableScene(t)
+	s.script(handScript()...)
+	_, err := s.mgr.TableMove(context.Background(), &session.TableMoveInput{
+		Session: "sess", Member: "alice", Table: "no-such-table", Kind: session.TableMoveSit,
+	})
+	requireTableWords(t, err, session.ErrNoTable)
+
+	s.move("alice", session.TableMoveSit)
+	_, err = s.rawMove("alice", session.TableMoveSit)
+	requireTableWords(t, err, session.ErrAlreadyAtTable)
+
+	s.move("bob", session.TableMoveSit)
+	s.move("alice", session.TableMoveDeal)
+	_, err = s.rawMove("bob", session.TableMoveRoll)
+	requireTableWords(t, err, session.ErrNotYourTurn)
+}

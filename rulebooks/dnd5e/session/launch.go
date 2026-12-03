@@ -7,14 +7,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
+	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/scenarios"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
 // Launch (rpg-project#542, "Launch", R7).
@@ -156,12 +160,16 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 	if err := refuseLaunchContent(in.Dungeon); err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
+	tables, err := launchTables(ctx, in.Dungeon)
+	if err != nil {
+		return nil, fmt.Errorf("launch: %w", err)
+	}
 	world, site, err := launchWorld(in.Dungeon, in.DungeonKey, m.sites)
 	if err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
 	}
 
-	data := &SessionData{ID: in.Session, Encounter: in.Session, Dungeon: in.DungeonKey}
+	data := &SessionData{ID: in.Session, Encounter: in.Session, Dungeon: in.DungeonKey, Tables: tables}
 	scope, err := m.openScope(ctx, data, world, in.Party...)
 	if err != nil {
 		return nil, fmt.Errorf("launch: %w", err)
@@ -511,4 +519,61 @@ func launchEndings(dungeon *dungeonspec.Compiled) ([]encounter.EndingInput, erro
 		endings = append(endings, declared.Endings...)
 	}
 	return append(endings, dungeon.Endings...), nil
+}
+
+// launchTables builds every authored table's sitting, in authored order. The
+// coins the author wrote are read here, by the host that knows the unit; the
+// rules of the game are tableplay's to judge, and its refusal of the settings
+// is told in this package's word without its own sentinel.
+func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tableplay.SittingData, error) {
+	var out []tableplay.SittingData
+	placed := make(map[string]bool, len(dungeon.Monsters))
+	for _, monster := range dungeon.Monsters {
+		placed[monster.MemberID] = true
+	}
+	for _, table := range dungeon.GameTables {
+		stake, err := currency.ParseCost(table.Stake)
+		if err != nil {
+			return nil, fmt.Errorf("%w: table %q stake %q: %v", ErrUnknownContent, table.ID, table.Stake, err)
+		}
+		if table.Pay != "pot" {
+			return nil, fmt.Errorf("table %q pays %q, and only the pot is built: %w", table.ID, table.Pay, ErrInvalidWorld)
+		}
+		var low bool
+		switch table.Game.Wins {
+		case "low":
+			low = true
+		case "high":
+		default:
+			return nil, fmt.Errorf("table %q: game %q wins %q: %w", table.ID, table.Game.ID, table.Game.Wins, ErrInvalidWorld)
+		}
+		seats := make([]tableplay.GuardSeat, 0, len(table.Seats))
+		for _, seat := range table.Seats {
+			if !placed[seat.Member] {
+				return nil, fmt.Errorf("table %q seats %q, no placed creature: %w", table.ID, seat.Member, ErrInvalidWorld)
+			}
+			purse, err := currency.ParseCost(seat.Purse)
+			if err != nil {
+				return nil, fmt.Errorf("%w: table %q seat %q purse %q: %v",
+					ErrUnknownContent, table.ID, seat.Member, seat.Purse, err)
+			}
+			seats = append(seats, tableplay.GuardSeat{Member: seat.Member, Purse: purse})
+		}
+		settings := tableplay.Settings{
+			ID: table.ID, Name: table.Name, Stake: stake, Seats: seats,
+			Game: tableplay.Game{
+				ID: table.Game.ID, Name: table.Game.Name, Slots: slices.Clone(table.Game.Slots),
+				Rules: tablegame.Rules{
+					Dice: table.Game.Dice, Sides: table.Game.Sides, KeepAtLeast: table.Game.KeepAtLeast,
+					FaceScores: slices.Clone(table.Game.FaceScores), Low: low,
+				},
+			},
+		}
+		made, err := tableplay.NewSitting(ctx, &tableplay.NewSittingInput{Settings: settings})
+		if err != nil {
+			return nil, fmt.Errorf("table %q: %w: %v", table.ID, ErrInvalidWorld, err)
+		}
+		out = append(out, made.Data)
+	}
+	return out, nil
 }

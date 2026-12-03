@@ -4,6 +4,7 @@
 package session
 
 import (
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -253,6 +254,16 @@ type DeathSaveAct struct {
 	// PresentationID is the save's shared-dice token
 	// (`death_save.presentation_id`).
 	PresentationID string
+}
+
+// TableStepAct is one step at a game table (table_step).
+type TableStepAct struct {
+	// By is the seat that acted.
+	By Party
+	// Table is the table's id.
+	Table string
+	// Step is what happened, and the whole table after it.
+	Step tableplay.Step
 }
 
 // LootAct is a body looted (looted).
@@ -999,6 +1010,7 @@ type ClockEntry struct {
 }
 
 func (WalkAct) isActBody()      {}
+func (TableStepAct) isActBody() {}
 func (AttackAct) isActBody()    {}
 func (CastAct) isActBody()      {}
 func (ActivateAct) isActBody()  {}

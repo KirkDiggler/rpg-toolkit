@@ -7,6 +7,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/npc"
 	"github.com/KirkDiggler/rpg-toolkit/play/interrupt"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
 // PlacedWorldNPC pairs a placed member's ID with the NPC content it was
@@ -135,4 +136,16 @@ type SessionData struct {
 	// unmarshals to nil, which reads as "no world NPCs" — so older sessions
 	// load unchanged.
 	WorldNPCs []PlacedWorldNPC `json:"world_npcs,omitempty"`
+
+	// Tables are the run's game tables, one sitting each, in the order the
+	// site authored them: the table's settings and everything that changes at
+	// it (who sits, the hand, the guards' purses). Filled once at Launch from
+	// the compiled site's game tables, and changed only by TableMove and by a
+	// member leaving the run. It lives here and not in the encounter because
+	// the table is the session's, like NPCs and WorldNPCs: the encounter only
+	// records the steps a rulebook reports.
+	//
+	// A session written before this field has no tables key and unmarshals to
+	// nil, which reads as "no tables" — so older sessions load unchanged.
+	Tables []tableplay.SittingData `json:"tables,omitempty"`
 }
