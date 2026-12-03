@@ -40,6 +40,11 @@ const (
 	StepVoided StepKind = "voided"
 	// StepButton is the button passing to Seat.
 	StepButton StepKind = "button"
+	// StepCupped is a player's roll going under the cup: the table is told a
+	// roll is down, and the faces are told to the roller only.
+	StepCupped StepKind = "cupped"
+	// StepShown is a roll under the cup coming up in front of the whole table.
+	StepShown StepKind = "shown"
 )
 
 // WalletChange is what the host must add to or take from a player's wallet.
@@ -57,7 +62,16 @@ type Step struct {
 	Done   bool     `json:"done,omitempty"`   // kept: the seat's hand is complete
 	Total  int      `json:"total,omitempty"`  // kept: the seat's total so far
 	Amount int      `json:"amount,omitempty"` // dealt: the pot; paid: coins paid; voided: coins carried; all copper
-	View   View     `json:"view"`             // the whole table after this step
+	View   View     `json:"view"`             // the table after this step, as this step's audience sees it
+
+	// Told is who this step is told to, by member. Empty means the whole table.
+	Told []string `json:"-"`
+	// RecordOnly marks a step the record keeps and no one is told. No step of
+	// this package sets it; the host passes it on.
+	RecordOnly bool `json:"-"`
+	// Slow marks a shown step that came after twice the game's beat, so the
+	// table can notice the wait (the lead's placeholder threshold).
+	Slow bool `json:"slow,omitempty"`
 }
 
 // stepFor maps one leaf milestone to a step, without its view. SeatDone and

@@ -49,6 +49,10 @@ type HandSeatView struct {
 	Rolled []int  `json:"rolled,omitempty"`
 	Done   bool   `json:"done,omitempty"`
 	Total  int    `json:"total"`
+
+	// UnderCup is true while this seat's roll is under the cup. Its Rolled is
+	// then shown only to that seat's own viewer.
+	UnderCup bool `json:"under_cup,omitempty"`
 }
 
 // ViewOf builds the view of a sitting outside a verb, for a read. Unlike a
@@ -61,7 +65,7 @@ func ViewOf(data SittingData) (View, error) {
 	if err != nil {
 		return View{}, fmt.Errorf("tableplay: %w", err)
 	}
-	view, err := buildView(data, table)
+	view, err := buildView(data, table, sight{all: true})
 	if err != nil {
 		return View{}, err
 	}
@@ -70,9 +74,34 @@ func ViewOf(data SittingData) (View, error) {
 	return view, nil
 }
 
+// ViewFor builds the view of a sitting as one seated member sees it: a roll
+// under the cup shows as UnderCup, and its faces only to the seat that rolled
+// them. An empty viewer is anyone not at the table. ViewOf stays the whole
+// truth, for the author and the record.
+func ViewFor(data SittingData, viewer string) (View, error) {
+	table, err := tablegame.LoadTable(data.Table, data.Settings.Game.Rules)
+	if err != nil {
+		return View{}, fmt.Errorf("tableplay: %w", err)
+	}
+	view, err := buildView(data, table, sight{viewer: viewer})
+	if err != nil {
+		return View{}, err
+	}
+	view.Past = cloneResults(data.Results)
+
+	return view, nil
+}
+
+// sight is who a view is built for: everything (all), or one seat's eyes. A
+// zero sight is a public one, which hides every cup.
+type sight struct {
+	all    bool
+	viewer string
+}
+
 // buildView reads the table as it stands into a View that shares no slice
 // with data or table.
-func buildView(data SittingData, table *tablegame.Table) (View, error) {
+func buildView(data SittingData, table *tablegame.Table, who sight) (View, error) {
 	seats, err := table.Seats()
 	if err != nil {
 		return View{}, fmt.Errorf("tableplay: %w", err)
@@ -113,13 +142,20 @@ func buildView(data SittingData, table *tablegame.Table) (View, error) {
 	}
 	hv := &HandView{Pot: hand.Pot, Active: string(hand.Active), Seats: make([]HandSeatView, 0, len(hand.Seats))}
 	for _, hs := range hand.Seats {
-		hv.Seats = append(hv.Seats, HandSeatView{
+		seat := HandSeatView{
 			Member: string(hs.Seat),
 			Kept:   nilIfEmpty(hs.Kept),
 			Rolled: nilIfEmpty(hs.Rolled),
 			Done:   hs.Done,
 			Total:  hs.Total,
-		})
+		}
+		if data.Cup != nil && data.Cup.Seat == seat.Member {
+			seat.UnderCup = true
+			if !who.all && who.viewer != seat.Member {
+				seat.Rolled = nil
+			}
+		}
+		hv.Seats = append(hv.Seats, seat)
 	}
 	v.Hand = hv
 	return v, nil
