@@ -59,6 +59,19 @@ type CheckInput struct {
 	// for it here would be a rule nobody wrote.
 	Approaches []encounter.CheckApproach
 
+	// Granted are advantage sources the situation brings (a seat watched for
+	// the rest of a sitting), handed to the rules entry unchanged. The
+	// checker's own conditions and features still fold beside them, so an
+	// opposing source cancels by the usual rule. Each needs a ref, a name and
+	// the entity it belongs to. Empty is a check with no situation, which
+	// behaves as it always did.
+	Granted []dnd5eEvents.CheckModifierSource
+
+	// Imposed are disadvantage sources the situation brings (watching and
+	// cheating in the same hand), handed over and folded the same way as
+	// Granted.
+	Imposed []dnd5eEvents.CheckModifierSource
+
 	// Roller rolls the check. REQUIRED — supplied, never defaulted, for
 	// [ErrNoRoller]'s standing reason: a silent default puts untestable
 	// randomness into a result that looks fine.
@@ -281,6 +294,9 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 		// writes the CHECKER's id onto the die itself (rpg-project#462 R7).
 		D20Source:      route,
 		ModifierSource: route,
+		// The situation's own sources; checks clones them, so none is made here.
+		Granted: in.Granted,
+		Imposed: in.Imposed,
 	})
 	if checkErr != nil {
 		return nil, errors.Join(
