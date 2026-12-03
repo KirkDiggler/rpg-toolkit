@@ -1029,6 +1029,21 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 			}
 		}
 	}
+	// A MEMBER'S STARTING THINGS (rpg-project#1494): each a holdable prop of this
+	// field, one holder to a thing, refused before anything is built.
+	startedWith := map[PropID]MemberID{}
+	for _, mi := range in.Members {
+		err := f.validateHoldsProps(mi.ID, mi.Kind, mi.HoldsProps, func(id PropID) (MemberID, bool) {
+			other, held := startedWith[id]
+			return other, held
+		})
+		if err != nil {
+			return nil, fmt.Errorf("newencounter: %w", err)
+		}
+		for _, id := range mi.HoldsProps {
+			startedWith[id] = mi.ID
+		}
+	}
 	// A PROP may hold records too (R6), and a dangling one is the same
 	// mistake wherever it is written.
 	for _, prop := range f.props {
@@ -1188,6 +1203,11 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 				record: *member, at: f.cellAt(mi.Position), holds: mi.Holds,
 				arrives: mi.Arrives,
 			})
+			// THE THING IS IN ITS HANDS FROM THE FIRST MOMENT, arrived or not
+			// (rpg-project#1494): it must not lie on the floor meanwhile.
+			if err = e.holdings.seedProps(mi.ID, mi.HoldsProps); err != nil {
+				return nil, fmt.Errorf("newencounter: %w", err)
+			}
 			continue
 		}
 		memberIDs = append(memberIDs, mi.ID)
@@ -1214,6 +1234,11 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 		// (design §3). SETUP ONLY — Load replays the journal instead, so
 		// intel somebody already looted is not handed back to the body.
 		if err = e.holdings.seedIntel(mi.ID, mi.Holds); err != nil {
+			return nil, fmt.Errorf("newencounter: %w", err)
+		}
+		// AND THE THINGS IT HOLDS, in its hands, on no map, with no beat
+		// (rpg-project#1494).
+		if err = e.holdings.seedProps(mi.ID, mi.HoldsProps); err != nil {
 			return nil, fmt.Errorf("newencounter: %w", err)
 		}
 	}
@@ -2886,6 +2911,17 @@ func (e *Encounter) validateJoin(in *JoinInput) error {
 		}
 	}
 
+	// A JOINER'S STARTING THINGS are refused as construction refuses them, and
+	// a thing somebody holds now is not on the floor to be given
+	// (rpg-project#1494).
+	held, _ := e.holdings.fold()
+	if err := e.field.validateHoldsProps(in.Member, in.Kind, in.HoldsProps, func(id PropID) (MemberID, bool) {
+		holder, ok := held[id]
+		return holder, ok
+	}); err != nil {
+		return fmt.Errorf("join: %w", err)
+	}
+
 	// The faction must be one this field has, and a member arriving under a
 	// faction's mind id must arrive in that faction — the SAME refusal
 	// NewEncounter makes, before the first mutation ([JoinInput.Faction]).
@@ -2988,6 +3024,9 @@ func (e *Encounter) admitMember(in *JoinInput) (*memberRecord, *JoinOutput, erro
 		e.reserveMember(&reservedMember{
 			record: *member, at: in.Cell, holds: in.Holds, arrives: in.Arrives,
 		})
+		if err := e.holdings.seedProps(in.Member, in.HoldsProps); err != nil {
+			return nil, nil, fmt.Errorf("join: %w", err)
+		}
 		region, _ := e.RegionAt(in.Cell)
 		return member, &JoinOutput{
 			Reserved: true,
@@ -3026,6 +3065,9 @@ func (e *Encounter) admitMember(in *JoinInput) (*memberRecord, *JoinOutput, erro
 	// state the join establishes rather than something the join narrates:
 	// nothing about it is ever narrated (design P3).
 	if err := e.holdings.seedIntel(in.Member, in.Holds); err != nil {
+		return nil, nil, fmt.Errorf("join: %w", err)
+	}
+	if err := e.holdings.seedProps(in.Member, in.HoldsProps); err != nil {
 		return nil, nil, fmt.Errorf("join: %w", err)
 	}
 

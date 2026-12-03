@@ -189,6 +189,22 @@ func (h *holdings) seedIntel(member MemberID, records []IntelID) error {
 	return nil
 }
 
+// seedProps puts the props an author says a member starts the run holding into
+// its hands (rpg-project#1494): the SAME two facts a pick-up writes, [takeProp]'s
+// markHeld and holdProp, with the cause "authored" ([seedIntel]'s), and no beat,
+// because nobody saw it picked up. Setup and Join only; a load replays the journal.
+func (h *holdings) seedProps(member MemberID, props []PropID) error {
+	for _, id := range props {
+		if err := h.markHeld(member, id); err != nil {
+			return fmt.Errorf("seed prop %q for %q: %w", id, member, err)
+		}
+		if err := h.holdProp(member, id, "authored"); err != nil {
+			return fmt.Errorf("seed prop %q for %q: %w", id, member, err)
+		}
+	}
+	return nil
+}
+
 // holdProp records that member now carries the prop.
 func (h *holdings) holdProp(member MemberID, id PropID, cause string) error {
 	_, err := h.log.Append(journal.Fact{
@@ -631,4 +647,47 @@ func (e *Encounter) dropCarried(
 		}
 	}
 	return nil
+}
+
+// validateHoldsProps refuses a member's starting things nobody could author on
+// purpose (rpg-project#1494): a party member's, a prop the field does not have
+// or nobody can pick up or that says `arrives:`, one named twice, and one
+// another holds already (heldBy says who). Each is [ErrBadMember].
+func (f *field) validateHoldsProps(member MemberID, kind MemberKind, props []PropID, heldBy func(PropID) (MemberID, bool)) error {
+	if len(props) > 0 && kind == KindPlayer {
+		return fmt.Errorf("member %q is a party member: a party member's starting things are not this field's to say: %w", member, ErrBadMember)
+	}
+	seen := map[PropID]bool{}
+	for _, id := range props {
+		switch {
+		case seen[id]:
+			return fmt.Errorf("member %q holds the prop %q twice: %w", member, id, ErrBadMember)
+		case f.propIndexOf(id) < 0 && f.placedIndexOf(id) < 0:
+			return fmt.Errorf("member %q holds the prop %q, which names no prop of this field: %w", member, id, ErrBadMember)
+		case !f.holdable[id]:
+			return fmt.Errorf("member %q holds the prop %q, which nobody can pick up: %w", member, id, ErrBadMember)
+		case f.waitsToArrive(id):
+			return fmt.Errorf("member %q holds the prop %q, which says arrives: a thing in someone's hands is not waiting to arrive: %w",
+				member, id, ErrBadMember)
+		}
+		if other, held := heldBy(id); held {
+			return fmt.Errorf("member %q holds the prop %q, which %q already holds: a thing is one object and has one holder: %w",
+				member, id, other, ErrBadMember)
+		}
+		seen[id] = true
+	}
+
+	return nil
+}
+
+// waitsToArrive is whether a prop of the field says `arrives:`.
+func (f *field) waitsToArrive(id PropID) bool {
+	if i := f.propIndexOf(id); i >= 0 {
+		return f.props[i].Arrives != nil
+	}
+	if i := f.placedIndexOf(id); i >= 0 {
+		return f.placed[i].arrives != nil
+	}
+
+	return false
 }

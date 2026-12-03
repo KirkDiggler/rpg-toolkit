@@ -1116,6 +1116,15 @@ type MemberInput struct {
 	// names a record rather than a door ([IntelRecord]).
 	Holds []IntelID
 
+	// HoldsProps is the holdable props this member starts the run holding
+	// (rpg-project#1494): in its hands from the first moment and on no map, with
+	// no beat, written as the same two facts a pick-up writes. A prop of this
+	// field that is holdable, does not say `arrives:` and is held by no one
+	// else; a thing has one holder. Refused for a party member, whose starting
+	// things are not this field's to say. Setup only, as [MemberInput.Holds] is:
+	// the journal is the answer after it.
+	HoldsProps []PropID
+
 	// Equipment is the custom items this member has equipped, each as its
 	// author wrote it, carried unread ([ItemGrant], rpg-project#850).
 	// Optional; omitted means none.
@@ -2114,6 +2123,11 @@ type JoinInput struct {
 	// byte-identical whether a joiner holds every record in the dungeon or
 	// none.
 	Holds []IntelID
+
+	// HoldsProps is [MemberInput.HoldsProps], for a joiner: the holdable props it
+	// holds from the moment it joins (rpg-project#1494). Each must be on the floor
+	// now, not held by anyone.
+	HoldsProps []PropID
 
 	// Equipment is the custom items this member has equipped —
 	// [MemberInput.Equipment] for a member who arrives mid-scene, which is how

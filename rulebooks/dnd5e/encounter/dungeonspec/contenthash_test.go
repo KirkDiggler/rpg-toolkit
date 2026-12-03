@@ -80,7 +80,7 @@ import (
 // fields by reflection, so `Consequence.Take`, one new compiled field, moves it
 // though the castle's file is byte-identical.
 // Old: 6ed0f10c4e44d54bb42ed33446ae173b50b0b663958f8f5a06c1582a36ae506b.
-const castleContentHash = "2f4d5a1564c70bf90eb2198e07cd57ac4ba031906ceee807f28e099a7626076e"
+const castleContentHash = "3680057605b5d34116e1278fb0bbf8beab8e4009278dc5e29ed93dea77d665df"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()
