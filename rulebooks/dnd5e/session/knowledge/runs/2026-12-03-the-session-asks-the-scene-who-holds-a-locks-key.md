@@ -13,11 +13,11 @@ Slice [rpg-project#1493](https://github.com/KirkDiggler/rpg-project/issues/1493)
 
 - Nothing was removed: every sheet helper the key used (`readMemberSheet`, `holdsAuthored`, `copyName`) keeps a caller in `has:` or a row's take — [Rests on, F3](https://github.com/KirkDiggler/rpg-project/issues/1493#issuecomment-7369430354).
 - The test of another site's same-id copy is removed: with no sheet read for a key, such a copy cannot be a key; the ruling is test 9 — [Rests on, F5](https://github.com/KirkDiggler/rpg-project/issues/1493#issuecomment-7369430354).
-- "No sheet read" is observed by saves (none) and, for a refusal, by a read count equal to a refusal that never reaches the key step; a read count of zero is not observable (see Found) — [rpg-project#1493](https://github.com/KirkDiggler/rpg-project/issues/1493).
+- "No sheet read" is observed by saves (none) and, for a refusal, by a read count equal to a refusal that never reaches the key step; a read count of zero is not observable (see Found). One limit: a read placed only on the held branch would not be caught by either check — [rpg-project#1493](https://github.com/KirkDiggler/rpg-project/issues/1493).
 
 ## Found
 
-- An unlock reads the opener's sheet about a dozen times without any key: the commit's settlement loads every member's sheet, so the brief's "the sheet was never read" cannot be a count of zero; a refusal at the key step still reads it once, as any refusal after the verb's opening does — [rpg-project#1493](https://github.com/KirkDiggler/rpg-project/issues/1493).
+- An unlock reads the opener's sheet about a dozen times without any key: twelve reads of the opener's sheet happen in a keyed unlock, one when the verb opens (`stageCheck`) and eleven inside the encounter's own `Unlock` when the door changes, none in `commitAt`, so the brief's "the sheet was never read" cannot be a count of zero; a refusal at the key step still reads it once, as any refusal after the verb's opening does — [rpg-project#1493](https://github.com/KirkDiggler/rpg-project/issues/1493).
 - The gate is not on a member's door list from the servants' door, so a test of both doors needs two scenes — [rpg-project#1493](https://github.com/KirkDiggler/rpg-project/issues/1493).
 - A holdable prop does not appear in the atlas's props or placed props; whether it lies unheld is shown by another member being able to hold it — [rpg-project#1493](https://github.com/KirkDiggler/rpg-project/issues/1493).
 
