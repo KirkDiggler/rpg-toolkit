@@ -993,6 +993,18 @@ var (
 	// their roll is still under the cup.
 	ErrNotShown = errors.New("the roll under the cup is not shown yet")
 
+	// ErrAlreadyWatching is returned by TableMove when a member who is already
+	// watching this hand watches again.
+	ErrAlreadyWatching = errors.New("already watching this hand")
+
+	// ErrAlreadyTurned is returned by TableMove when a member who has turned a
+	// die this hand turns another.
+	ErrAlreadyTurned = errors.New("already turned a die this hand")
+
+	// ErrCheatNotAllowed is returned by TableMove when a member turns a die at
+	// a table that allows no such cheat.
+	ErrCheatNotAllowed = errors.New("this table does not allow that")
+
 	// ErrCannotCover is returned by TableMove when the dealer cannot be dealt
 	// in: their coins do not cover the stake, or they are sitting out.
 	ErrCannotCover = errors.New("the stake is not covered")

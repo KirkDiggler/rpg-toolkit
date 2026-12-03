@@ -384,6 +384,19 @@ type piece struct {
 	continues func(prior ActBody) ActBody
 }
 
+// peekShareable is whether a table step's data says the table's rules marked
+// it shareable, false when it does not or the payload is unreadable.
+func peekShareable(payload []byte) bool {
+	var peek struct {
+		Data struct {
+			Shareable bool `json:"shareable"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(payload, &peek) // an unreadable payload shares nothing
+
+	return peek.Data.Shareable
+}
+
 // peekBeat is the payload's declared beat name, "" when it names none.
 func peekBeat(payload []byte) string {
 	var peek struct {
