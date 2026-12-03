@@ -108,7 +108,7 @@ func TestRowGivesAList_RefusalsNameTheNote(t *testing.T) {
 		"from in a list entry": {missList, strings.Replace(missList, "{ topic: refused, as: failed,", "{ topic: refused, from: gate-book, as: failed,", 1),
 			verdict + ".give[1].from", "a line's row gives a note to the creature the line was said to and cannot read a thing: omit from"},
 		"a list beside tells": {missList, missList + "            tells: cellar\n",
-			verdict, "a row grants one thing: `give`, `take`, `tells`, `relocate` or `apply_status`, not two"},
+			verdict, "a row grants one thing: `give`, `tells`, `relocate` or `apply_status`, not two"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			errs := refusals(t, rowGivesWith(t, tc.old, tc.replacement))

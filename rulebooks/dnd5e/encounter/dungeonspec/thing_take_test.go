@@ -169,16 +169,14 @@ func TestARowTakes_IsRefusedWhereItCannotBeMet(t *testing.T) {
 			"an item or coins taken has no `heard_by`: it is taken from the speaker and nothing is noted"},
 		"a from that is not the speaker": {tollRow, "          - say: Pass.\n            take: { coins: 5 gp, from: spoken_to }\n", soldier(1) + ".from",
 			"a take is from the speaker and nobody else: write `from: speaker`, or leave it out"},
-		"two coins in one row's list": {allRowHead + "              - { coins: 5 gp }\n              - { item: toy-soldier }\n",
+		"two coins takes in one row": {allRowHead + "              - { coins: 5 gp }\n              - { item: toy-soldier }\n",
 			listed("              - { coins: 5 gp }\n              - { coins: 3 sp }\n"), "conversations.the-toll.lines[3].success[0].take[1]",
-			"a line's success takes coins once: write the whole sum in one entry"},
-		"two coins across two rows": {tollRow, tollRow + "          - say: Or this.\n            take: { coins: 2 sp }\n", "conversations.the-toll.lines[1].success[1].take",
-			"a line's success takes coins once: write the whole sum in one entry"},
-		"one item twice in a verdict": {allRowHead + "              - { coins: 5 gp }\n              - { item: toy-soldier }\n",
+			"a row takes coins once: write the whole sum in one entry"},
+		"the same item twice in one row": {allRowHead + "              - { coins: 5 gp }\n              - { item: toy-soldier }\n",
 			listed("              - { item: toy-soldier }\n              - { item: toy-soldier }\n"), "conversations.the-toll.lines[3].success[0].take[1]",
-			"a line's success takes the item \"toy-soldier\" once"},
-		"take and give on one row": {soldierRow, "          - say: Thanks.\n            take: { item: toy-soldier }\n            give: { coins: 1 cp, to: speaker }\n",
-			"conversations.the-toll.lines[0].success[0]", "a row grants one thing: `give`, `take`, `tells`, `relocate` or `apply_status`, not two"},
+			"a row takes the item \"toy-soldier\" once"},
+		"two grants on one row beside a take": {soldierRow, "          - say: Thanks.\n            take: { item: toy-soldier }\n            give: { coins: 1 cp, to: speaker }\n            tells: nothing\n",
+			"conversations.the-toll.lines[0].success[0]", "a row grants one thing: `give`, `tells`, `relocate` or `apply_status`, not two"},
 		"a line that takes what it requires not having": {"      - id: hand-over-soldier\n        say: Here is the toy soldier you asked for.\n",
 			"      - id: hand-over-soldier\n        say: Here is the toy soldier you asked for.\n        requires:\n          - not: { has: { item: toy-soldier } }\n",
 			soldier(0), "this line takes \"toy-soldier\" and requires not having it: nobody could ever be offered it"},
@@ -211,4 +209,26 @@ func TestACompiledSiteThatNeverTakesHasNoTakeKey(t *testing.T) {
 	raw, err := json.MarshalIndent(loadSource(t, takeSource(t)), "", "  ")
 	require.NoError(t, err)
 	require.Contains(t, string(raw), `"take"`, "a row that takes writes it")
+}
+
+// TEST 10 (amended): rows are alternatives, so each of two rows of one verdict
+// may take coins; and a row may take and also grant, the take compiled first so
+// it is handed over before the grant lands (rpg-project#1470, amendment 1).
+func TestARowTakes_RowsAreAlternativesAndATakeComesBeforeItsGrant(t *testing.T) {
+	two := takeWith(t, tollRow, tollRow+"          - say: Or this.\n            take: { coins: 2 sp }\n")
+	c, err := dungeonspec.Load([]byte(two))
+	require.NoError(t, err, "each row of a verdict may take coins: only one of them is picked")
+	toll := tollGuard(t, c, "pay-toll")
+	require.Equal(t, []encounter.Trigger{encounter.TriggerHas{Key: "5 gp"}, encounter.TriggerHas{Key: "2 sp"}}, toll.Requires,
+		"the line requires what ANY row takes: the picked row is not known when it is offered")
+
+	trade := takeWith(t, soldierRow, "          - say: A fair trade.\n            take: { item: toy-soldier }\n            give: { item: wanted-poster, to: speaker }\n")
+	c, err = dungeonspec.Load([]byte(trade))
+	require.NoError(t, err, "a row may take and grant one thing")
+	grants := tollGuard(t, c, "hand-over-soldier").Grants
+	require.Len(t, grants, 2)
+	require.NotNil(t, grants[0].Consequence.Take, "the take is first")
+	require.Nil(t, grants[0].Consequence.Item)
+	require.NotNil(t, grants[1].Consequence.Item, "and the row's own grant after it")
+	require.Nil(t, grants[1].Consequence.Take)
 }

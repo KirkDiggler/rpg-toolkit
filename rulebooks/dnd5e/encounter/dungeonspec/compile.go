@@ -1247,6 +1247,21 @@ func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses
 			failure bool
 		}{{opt.Success, false}, {opt.Failure, true}} {
 			for i, row := range verdict.rows {
+				// A ROW'S TAKE IS WHAT IT COSTS (rpg-project#1470, amendment 1): one
+				// grant per entry, in the order written, BEFORE the row's own grant,
+				// so the encounter hands it over first and the grant lands after.
+				if row.Take != nil {
+					for _, entry := range row.Take.Notes {
+						declared := make(map[string]bool, len(items))
+						for id := range items {
+							declared[id] = true
+						}
+						take := thingTakingOf("", &entry, declared, items, func(string, string) {})
+						option.Grants = append(option.Grants, encounter.RowGrant{
+							Row: i, Failure: verdict.failure, Consequence: encounter.Consequence{Take: &take},
+						})
+					}
+				}
 				var c encounter.Consequence
 				switch {
 				case row.Give != nil:
@@ -1268,20 +1283,6 @@ func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses
 							c.Recognize = &rec
 						}
 						option.Grants = append(option.Grants, encounter.RowGrant{Row: i, Failure: verdict.failure, Consequence: c})
-					}
-					continue
-				case row.Take != nil:
-					// A ROW'S TAKE (rpg-project#1470): one grant per entry, in the
-					// order written, as a give's list is.
-					for _, entry := range row.Take.Notes {
-						declared := make(map[string]bool, len(items))
-						for id := range items {
-							declared[id] = true
-						}
-						take := thingTakingOf("", &entry, declared, items, func(string, string) {})
-						option.Grants = append(option.Grants, encounter.RowGrant{
-							Row: i, Failure: verdict.failure, Consequence: encounter.Consequence{Take: &take},
-						})
 					}
 					continue
 				case row.Tells != "":

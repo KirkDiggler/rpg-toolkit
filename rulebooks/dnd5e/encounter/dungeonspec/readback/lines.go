@@ -221,8 +221,22 @@ func (b *builder) rowStatements(o encounter.Option, line, heading, p string, t l
 				if g.Failure == verdict.failure && g.Row == k && g.Consequence.Take != nil {
 					at := b.doc.item(path+".take", taken)
 					taken++
-					out = append(out, b.takeStatement(*g.Consequence.Take, lead, at, t,
-						foldInfo{line: heading, verdict: verdictWord, site: site, who: t.about.ID}))
+					// WHAT THE ROW COSTS COMES BEFORE WHAT IT GRANTS, and rows are
+					// alternatives: say both where they are true (amendment 1).
+					grantAfter := false
+					for _, other := range o.Grants {
+						grantAfter = grantAfter || (other.Failure == verdict.failure && other.Row == k && other.Consequence.Take == nil)
+					}
+					st := b.takeStatement(*g.Consequence.Take, lead, at, t,
+						foldInfo{line: heading, verdict: verdictWord, site: site, who: t.about.ID})
+					if grantAfter {
+						st.Sentence += " It is handed over first, and then the row's own grant lands."
+					}
+					if len(verdict.rows) > 1 {
+						st.Sentence += " Rows are alternatives: this is handed over only when this row is the one picked, " +
+							"and the line is offered only to one who has what ANY of its rows takes."
+					}
+					out = append(out, st)
 				}
 				if g.Failure == verdict.failure && g.Row == k && g.Consequence.ApplyStatus != nil {
 					out = append(out, b.statusGrantStatement(*g.Consequence.ApplyStatus, lead, path, t,

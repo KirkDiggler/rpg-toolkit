@@ -85,3 +85,30 @@ func TestARowTakes_TheReadBackSaysTheImpliedRequirementAsImplied(t *testing.T) {
 	require.NotContains(t, both[0], "because a row", "what the author wrote is not said as implied")
 	require.Contains(t, both[1], "because a row of this line takes it")
 }
+
+// TEST 11 (amended): a row that takes AND grants says both, the take first and
+// the grant's own sentence after it; and where a verdict has more than one row
+// and any of them takes, the read-back says rows are alternatives.
+func TestARowTakes_TheReadBackSaysATradeTakeFirstAndThatRowsAreAlternatives(t *testing.T) {
+	raw, err := os.ReadFile("../../castletest/testdata/row-takes-a-thing-site.yaml")
+	require.NoError(t, err)
+	old := "          - say: Thank you. The servants' door is open to you.\n            take: { item: toy-soldier }\n"
+	require.Equal(t, 1, strings.Count(string(raw), old))
+	source := strings.Replace(string(raw), old,
+		"          - say: A fair trade.\n            take: { item: toy-soldier }\n            give: { item: wanted-poster, to: speaker }\n"+
+			"          - say: Not today.\n", 1)
+	rb, err := readback.Of([]byte(source))
+	require.NoError(t, err)
+
+	var row []readback.Statement
+	for _, st := range rb.Statements() {
+		if st.Kind == readback.KindLineGrant && strings.Contains(st.Path, "the-toll.lines[0].success[0]") {
+			row = append(row, st)
+		}
+	}
+	require.Len(t, row, 2, "the take, then the give")
+	require.Contains(t, row[0].Sentence, "hands over the item “Toy soldier”")
+	require.Contains(t, row[0].Sentence, "then the row's own grant lands")
+	require.Contains(t, row[0].Sentence, "Rows are alternatives: this is handed over only when this row is the one picked")
+	require.Contains(t, row[1].Sentence, "is given the item “Wanted poster”")
+}

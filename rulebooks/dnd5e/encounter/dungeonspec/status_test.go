@@ -146,7 +146,7 @@ func TestDungeonspec_AStatusIsRefusedWhereItIsWrong(t *testing.T) {
 		"a status holding infinity": {"      - ends_on: rest\n", "      - ends_on: rest\n        after: .inf\n",
 			"statuses.rested", "the value +Inf at maintenance[0].after cannot be written: a status holds only text, whole numbers, yes/no, and lists and maps of those"},
 		"a status beside another grant": {vaultApply, vaultApply + "                tells: vault-map\n",
-			asked, "a row grants one thing: `give`, `take`, `tells`, `relocate` or `apply_status`, not two"},
+			asked, "a row grants one thing: `give`, `tells`, `relocate` or `apply_status`, not two"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			requireExactDefect(t, refusals(t, vaultWithAStatus(t, tc.old, tc.replacement)), tc.path, tc.message)

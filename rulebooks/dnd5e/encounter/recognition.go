@@ -537,6 +537,12 @@ func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner string, li
 				item := cloneItemGrant(*c.Take.Item)
 				thing.Item = &item
 			}
+			// HANDED OVER FIRST (rpg-project#1470, amendment 1): a take is
+			// what the row costs, so its beat is written before the row's own
+			// grant lands, and the grant lands after.
+			if err = e.writeHandedOverBeat(thing, line.at); err != nil {
+				return nil, nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
+			}
 			handed = append(handed, thing)
 		case c.Item != nil || c.Coins != "":
 			// ONCE TO EACH CHARACTER IN A RUN: the same member saying it again
@@ -561,11 +567,6 @@ func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner string, li
 	for i, key := range landed {
 		e.markGiven(line.speaker, key)
 		if err := e.writeGivenBeat(given[i], line.at); err != nil {
-			return nil, nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
-		}
-	}
-	for _, thing := range handed {
-		if err := e.writeHandedOverBeat(thing, line.at); err != nil {
 			return nil, nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
 		}
 	}

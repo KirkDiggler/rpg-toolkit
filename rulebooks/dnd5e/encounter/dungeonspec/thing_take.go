@@ -119,21 +119,13 @@ func requiredByTakes(o OptionSpec, authored []encounter.Trigger) []encounter.Tri
 	return out
 }
 
-// verdictTakes is what the rows of ONE verdict of a line have taken so far: the
-// host answers each key on its own ("has 5 gp": yes; "has 3 sp": yes), so two
-// sums taken together could exceed a purse while each key is met. A verdict
-// takes coins once, and each item once.
-type verdictTakes struct {
-	coins bool
-	items map[string]bool
-}
-
-// rowTake judges a row's `take:` (rpg-project#1470): each entry as
+// rowTake judges a row's `take:` (rpg-project#1470, amendment 1): each entry as
 // [thingTakingOf] judges it, at its own index when the row wrote a list; a list
-// that names nothing; coins taken twice, or an item twice, in one verdict; and a
-// take of what the line requires NOT having, which nobody could ever be offered.
-// A table row's take is refused where its row is judged ([grammar.answerEntry]).
-func (g *grammar) rowTake(at, verdict string, o OptionSpec, row AnswerSpec, taken *verdictTakes) {
+// that names nothing; coins taken twice, or an item twice, in ONE row (rows are
+// alternatives, so two rows of a verdict may each take coins); and a take of
+// what the line requires NOT having, which nobody could ever be offered. A table
+// row's take is refused where its row is judged ([grammar.answerEntry]).
+func (g *grammar) rowTake(at string, o OptionSpec, row AnswerSpec) {
 	if row.Take == nil {
 		return
 	}
@@ -147,6 +139,7 @@ func (g *grammar) rowTake(at, verdict string, o OptionSpec, row AnswerSpec, take
 			notHas[r.Not.Has.Key()] = true
 		}
 	}
+	coins, items := false, map[string]bool{}
 	for n, entry := range row.Take.Notes {
 		entryAt := at
 		if row.Take.listed {
@@ -157,15 +150,15 @@ func (g *grammar) rowTake(at, verdict string, o OptionSpec, row AnswerSpec, take
 		switch {
 		case key == "":
 			continue
-		case entry.Item != "" && taken.items[entry.Item]:
-			g.fail(entryAt, "a line's %s takes the item %q once", verdict, entry.Item)
-		case entry.Item == "" && taken.coins:
-			g.fail(entryAt, "a line's %s takes coins once: write the whole sum in one entry", verdict)
+		case entry.Item != "" && items[entry.Item]:
+			g.fail(entryAt, "a row takes the item %q once", entry.Item)
+		case entry.Item == "" && coins:
+			g.fail(entryAt, "a row takes coins once: write the whole sum in one entry")
 		}
 		if entry.Item != "" {
-			taken.items[entry.Item] = true
+			items[entry.Item] = true
 		} else {
-			taken.coins = true
+			coins = true
 		}
 		if notHas[key] {
 			g.fail(entryAt, "this line takes %q and requires not having it: nobody could ever be offered it", string(key))
