@@ -45,36 +45,88 @@ func hasKeys(
 	if len(required) == 0 {
 		return nil, nil
 	}
-	data, err := sheets.load(ctx, "member", member)
-	if err != nil {
-		if errors.Is(err, ErrNoCharacter) && !isPlayerMember(enc, member) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("what %q has cannot be read: %w", member, err)
-	}
-	sheet, err := character.Load(ctx, data)
-	if err != nil {
-		return nil, fmt.Errorf("what %q has cannot be read: %w: %v", member, ErrBadCharacter, err)
+	holder, err := readMemberSheet(ctx, sheets, enc, member)
+	if err != nil || holder.sheet == nil {
+		return nil, err
 	}
 	var met []encounter.HasKey
 	for _, r := range required {
 		switch {
 		case r.Item != "":
-			held, err := sheet.HoldsAuthoredItem(&character.HoldsAuthoredItemInput{Site: siteKey, Item: r.Item})
+			held, err := holder.holdsAuthored(siteKey, r.Item)
 			if err != nil {
-				return nil, fmt.Errorf("what %q has cannot be read: %w: %v", member, ErrBadCharacter, err)
+				return nil, err
 			}
-			if held.Holds {
+			if held {
 				met = append(met, r.Key)
 			}
 		case r.Coins != "":
 			cost, err := currency.ParseCost(r.Coins)
-			if err == nil && data.Wallet.Copper >= cost.Copper {
+			if err == nil && holder.data.Wallet.Copper >= cost.Copper {
 				met = append(met, r.Key)
 			}
 		}
 	}
 	return met, nil
+}
+
+// memberSheet is one member's sheet, read once for the questions the session
+// asks of it: what they hold (a line's `has`, a lock's key).
+type memberSheet struct {
+	member string
+	data   *character.Data
+	sheet  *character.Character
+}
+
+// readMemberSheet loads member's sheet through sheets, or a value with no
+// sheet in it (a member who holds nothing) when the member has none by design: the store holds no sheet for them and they are not a
+// player (a creature, a world NPC). A player whose sheet cannot be read is an
+// error naming whose, never a quiet "holds nothing". THE ONE READ every
+// question about what a member carries goes through, so a line's `has` and a
+// lock's key cannot disagree about who holds a thing.
+func readMemberSheet(
+	ctx context.Context, sheets sheetStore, enc *encounter.Encounter, member string,
+) (memberSheet, error) {
+	data, err := sheets.load(ctx, "member", member)
+	if err != nil {
+		if errors.Is(err, ErrNoCharacter) && !isPlayerMember(enc, member) {
+			return memberSheet{member: member}, nil
+		}
+		return memberSheet{}, fmt.Errorf("what %q has cannot be read: %w", member, err)
+	}
+	sheet, err := character.Load(ctx, data)
+	if err != nil {
+		return memberSheet{}, fmt.Errorf("what %q has cannot be read: %w: %v", member, ErrBadCharacter, err)
+	}
+	return memberSheet{member: member, data: data, sheet: sheet}, nil
+}
+
+// holdsAuthored is whether the sheet holds an authored thing copied from this
+// site's item: the stamp is matched, never a bare name or an id alone.
+func (r memberSheet) holdsAuthored(siteKey, item string) (bool, error) {
+	if r.sheet == nil {
+		return false, nil
+	}
+	held, err := r.sheet.HoldsAuthoredItem(&character.HoldsAuthoredItemInput{Site: siteKey, Item: item})
+	if err != nil {
+		return false, fmt.Errorf("what %q has cannot be read: %w: %v", r.member, ErrBadCharacter, err)
+	}
+	return held.Holds, nil
+}
+
+// copyName is the name on the member's own copy of this site's item, or the
+// item's id when the sheet's row names none.
+func (r memberSheet) copyName(siteKey, item string) string {
+	if r.data == nil {
+		return item
+	}
+	for _, row := range r.data.Inventory {
+		if row.Authored != nil && row.Authored.From.Site == siteKey && row.Authored.From.Item == item &&
+			row.Authored.Description.Name != "" {
+			return row.Authored.Description.Name
+		}
+	}
+	return item
 }
 
 // isPlayerMember reports whether member is a player of the run, whose sheet

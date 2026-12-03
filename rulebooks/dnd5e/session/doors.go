@@ -208,6 +208,16 @@ type UnlockInput struct {
 	Door string
 }
 
+// UnlockKey is the key that opened a lock: which item, and what the member's
+// own copy of it is called.
+type UnlockKey struct {
+	// Item is the item's id in the site, as the lock names it.
+	Item string `json:"item"`
+
+	// Name is the name on the member's own copy.
+	Name string `json:"name"`
+}
+
 // UnlockOutput is the attempt, in the open: the roll is public down to the
 // number (full data until v1.0), and the beat every member hears carries the
 // same facts.
@@ -228,6 +238,11 @@ type UnlockOutput struct {
 	// Applied is the route the attempt actually took — chosen by this seam
 	// as the member's best listed approach (conceal.go's mechanism ruling).
 	Applied DoorApproach `json:"applied"`
+
+	// Key is set only when a key opened the door (rpg-project#1448): the item's
+	// id and the name on the member's own copy. Beaten is then true and Total
+	// and DC are zero: no die was rolled.
+	Key *UnlockKey `json:"key,omitempty"`
 
 	// Door is the door as it now stands: open when beaten — a beaten lock
 	// OPENS the door, it does not merely unlock it — unchanged and
@@ -355,6 +370,35 @@ func (m *Manager) Unlock(ctx context.Context, in *UnlockInput) (*UnlockOutput, e
 		}
 	}
 
+	// A KEY IS ASKED FOR BEFORE ANY DIE IS STAGED (rpg-project#1448): a lock may
+	// list a key as a way through, and the SHEET says who carries it, by the one
+	// read a line's `has` uses ([readMemberSheet]). The first key the member
+	// holds opens the door quietly with no roll; a lock with no check refuses
+	// one without it; otherwise the rules are handed the lock's CHECKS only,
+	// never a key way.
+	if locked && !held {
+		if keys := lock.Keys(); len(keys) > 0 {
+			holder, err := readMemberSheet(ctx, m.sheetsFor(scope), scope.enc, in.Member)
+			if err != nil {
+				return nil, fmt.Errorf("unlock: %w", err)
+			}
+			for _, key := range keys {
+				carries, err := holder.holdsAuthored(scope.data.Dungeon, key)
+				if err != nil {
+					return nil, fmt.Errorf("unlock: %w", err)
+				}
+				if carries {
+					return m.openWithKey(ctx, scope, in, key, holder.copyName(scope.data.Dungeon, key))
+				}
+			}
+			if len(lock.Checks()) == 0 {
+				return nil, fmt.Errorf("unlock: %w", &weighedError{
+					sentence: fmt.Sprintf("the lock on %q opens only to its key", in.Door), is: ErrLockNeedsKey,
+				})
+			}
+		}
+	}
+
 	var applied encounter.CheckApproach
 	var calculation *encounter.RollCalculation
 	beaten, total := false, 0
@@ -362,7 +406,7 @@ func (m *Manager) Unlock(ctx context.Context, in *UnlockInput) (*UnlockOutput, e
 		if err := m.stageCheck(ctx, scope, "member", in.Member); err != nil {
 			return nil, fmt.Errorf("unlock: %w", err)
 		}
-		outcome, verr := m.resolveStagedCheckPoseable(scope, in.Member, lock.Approaches)
+		outcome, verr := m.resolveStagedCheckPoseable(scope, in.Member, lock.Checks())
 		if verr != nil {
 			return nil, fmt.Errorf("unlock %q: %w", in.Door, verr)
 		}
@@ -409,6 +453,39 @@ func (m *Manager) Unlock(ctx context.Context, in *UnlockInput) (*UnlockOutput, e
 		Total:      total,
 		DC:         unlocked.Applied.DC,
 		Applied:    projectApproach(unlocked.Applied),
+		Door:       Door{ID: unlocked.Door, State: string(unlocked.State)},
+		Discovered: projectDiscoveries(unlocked.IntelDeltas),
+		Formed:     projectFormed(unlocked.Formed),
+		Refused:    projectRefusal(unlocked.Refused),
+		Saved:      report,
+		Delivery:   delivery,
+	}, nil
+}
+
+// openWithKey opens the door with the key the member carries: the encounter is
+// told the key way and that it beat the lock, with no total and no
+// calculation, because no die was rolled and no check was staged. The sheet is
+// not written: the key is not used up.
+func (m *Manager) openWithKey(
+	ctx context.Context, scope *writeScope, in *UnlockInput, key, name string,
+) (*UnlockOutput, error) {
+	unlocked, err := scope.enc.Unlock(&encounter.UnlockInput{
+		Door:    in.Door,
+		Beaten:  true,
+		Actor:   encounter.MemberID(in.Member),
+		Applied: encounter.CheckApproach{Key: key},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("unlock: %w", translate(err))
+	}
+	report, delivery, err := m.commit(ctx, scope)
+	if err != nil {
+		return nil, fmt.Errorf("unlock: %w", err)
+	}
+	return &UnlockOutput{
+		Beaten:     unlocked.Beaten,
+		Applied:    projectApproach(unlocked.Applied),
+		Key:        &UnlockKey{Item: key, Name: name},
 		Door:       Door{ID: unlocked.Door, State: string(unlocked.State)},
 		Discovered: projectDiscoveries(unlocked.IntelDeltas),
 		Formed:     projectFormed(unlocked.Formed),
@@ -495,7 +572,7 @@ func projectDoor(d encounter.Door) Door {
 // projectApproach is the one translation of an authored check route (S2: the
 // composition's type becomes this package's).
 func projectApproach(a encounter.CheckApproach) DoorApproach {
-	return DoorApproach{Ability: a.Ability, Tool: a.Tool, DC: a.DC}
+	return DoorApproach{Ability: a.Ability, Tool: a.Tool, DC: a.DC, Key: a.Key}
 }
 
 // DoorRefusal is a door verb refused because a post holds the door against

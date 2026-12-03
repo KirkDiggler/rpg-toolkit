@@ -1475,6 +1475,11 @@ type DoorApproach struct {
 	// DC is this route's authored difficulty. No omitempty: zero would be
 	// an answer if an author wrote one (TestFalseIsAnAnswerOnTheWire's law).
 	DC int `json:"dc"`
+
+	// Key is, when set, the id of the item that opens the lock by this route:
+	// a KEY way (rpg-project#1448), which names no ability and no DC. Empty for
+	// a check.
+	Key string `json:"key,omitempty"`
 }
 
 // SaveReport names which aggregates were persisted by a verb and which were
