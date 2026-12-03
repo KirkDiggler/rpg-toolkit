@@ -266,6 +266,15 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		if err != nil {
 			return nil, fmt.Errorf("launch: %w", err)
 		}
+		// THE HOLDABLE PROPS IT STARTS HOLDING (rpg-project#1448, #1494): the
+		// binding's `holds:` ids that name a holdable prop of the site, in its
+		// hands and on no map from the first moment, converted at the boundary
+		// as `Holds` is (a []string in, the composition's own PropID out).
+		// Dropped here, a launched creature would hold nothing and its key
+		// would lie on the floor.
+		for _, prop := range monster.placement.HoldsProps {
+			join.HoldsProps = append(join.HoldsProps, encounter.PropID(prop))
+		}
 		join.AppearanceRef = monster.placement.AppearanceRef
 		join.DefaultActivityRef = monster.placement.DefaultActivityRef
 		join.MaterialChannels = monster.placement.MaterialChannels

@@ -806,7 +806,7 @@ func validateEndingTriggers(f *field, endings []EndingInput) error {
 			if err := f.validatePredicate(fmt.Sprintf("ending %q", ei.Key), ei.Trigger, ErrNoEnding); err != nil {
 				return err
 			}
-		case TriggerRound, TriggerFact, TriggerStance, TriggerHolds, TriggerRecognized, TriggerHas:
+		case TriggerRound, TriggerFact, TriggerStance, TriggerHolds, TriggerSpokenToHolds, TriggerRecognized, TriggerHas:
 			if err := f.validatePredicate(fmt.Sprintf("ending %q", ei.Key), ei.Trigger, ErrNoEnding); err != nil {
 				return err
 			}
@@ -975,7 +975,7 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 		if err := validateOptionTopics(granted, m.Options); err != nil {
 			return nil, fmt.Errorf("newencounter: member %s: %w: %w", m.ID, err, ErrBadMember)
 		}
-		if err := f.checkGrantTargets("member "+string(m.ID), m.Options); err != nil {
+		if err := f.checkGrantTargets("member "+string(m.ID), m.Options, false); err != nil {
 			return nil, fmt.Errorf("newencounter: %w: %w", err, ErrBadMember)
 		}
 	}
@@ -2890,7 +2890,7 @@ func (e *Encounter) validateJoin(in *JoinInput) error {
 	if err := validateOptionTopics(joinGranted, in.Options); err != nil {
 		return fmt.Errorf("join: member %s: %w: %w", in.Member, err, ErrBadMember)
 	}
-	if err := e.field.checkGrantTargets("member "+string(in.Member), in.Options); err != nil {
+	if err := e.field.checkGrantTargets("member "+string(in.Member), in.Options, false); err != nil {
 		return fmt.Errorf("join: %w: %w", err, ErrBadMember)
 	}
 

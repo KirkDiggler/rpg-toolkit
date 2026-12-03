@@ -36,6 +36,11 @@ type TakeGrant struct {
 
 	// Coins is the amount taken, as written: "5 gp". Empty for an item.
 	Coins string `json:"coins,omitzero"`
+
+	// Prop is a held prop the speaker hands the creature spoken to, who holds
+	// it from then on (thing_hand.go, rpg-project#1496). Empty for an item or
+	// coins.
+	Prop PropID `json:"prop,omitzero"`
 }
 
 // HandedOverThing is a thing a landed row took: who handed it over, and an item
@@ -56,6 +61,12 @@ type HandedOverThing struct {
 // item nor coins, both, an item that is no item, and a sum with the wrong shape.
 func validateTakeGrant(what string, g TakeGrant) error {
 	switch {
+	case g.Prop != "" && g.Coins != "":
+		return fmt.Errorf("%s takes a prop and coins: one take is one thing", what)
+	case g.Prop != "" && g.Item != nil:
+		return fmt.Errorf("%s takes a prop and an item: one take is one thing", what)
+	case g.Prop != "":
+		return nil
 	case g.Item != nil && g.Coins != "":
 		return fmt.Errorf("%s takes an item and coins: one take is one thing", what)
 	case g.Item == nil && g.Coins == "":

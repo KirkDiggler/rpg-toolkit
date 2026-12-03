@@ -177,6 +177,13 @@ type Consequence struct {
 	// sheet; the landed row returns it on the verb's output
 	// ([SpeakOutput.HandedOver]) for the host to land. Only on a line's row.
 	Take *TakeGrant `json:"take,omitzero"`
+
+	// Prop is: the creature the line was said to hands the speaker a prop it
+	// holds (thing_hand.go, rpg-project#1496). The prop moves by the journal
+	// fact a transfer writes and the witnesses are told by the `held` beat
+	// with `from`; no host is asked and nothing is returned on the verb's
+	// output. Only on a line's row, and only on one said to a creature.
+	Prop PropID `json:"prop,omitzero"`
 }
 
 // RecognitionHolder names who comes to hold the topic.
@@ -280,7 +287,7 @@ const BeatRecognized = "recognized"
 // the argument is kept only for its callers.
 func validateConsequence(what string, c Consequence, _ bool) error {
 	r := c.Recognize
-	if c.Tells != "" || c.Relocate != nil || c.ApplyStatus != nil || c.Item != nil || c.Coins != "" || c.Take != nil {
+	if c.Tells != "" || c.Relocate != nil || c.ApplyStatus != nil || c.Item != nil || c.Coins != "" || c.Take != nil || c.Prop != "" {
 		return validatePassageGrant(what, c)
 	}
 	switch {
@@ -528,6 +535,15 @@ func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner string, li
 			formed, err = e.grantRelocate(*c.Relocate, line)
 		case c.ApplyStatus != nil:
 			statuses, err = e.grantStatus(*c.ApplyStatus, line, statuses)
+		case c.Prop != "":
+			// THE CREATURE SPOKEN TO HANDS THE SPEAKER A THING IT HOLDS
+			// (rpg-project#1496): every time the row lands, as long as it holds it.
+			err = e.handOver(c.Prop, line.spokenTo, line.speaker, line)
+		case c.Take != nil && c.Take.Prop != "":
+			// AND A TAKE OF A PROP IS THE SPEAKER HANDING IT OVER: what a row
+			// costs lands first, and the host is told nothing, for a held thing is
+			// not on any sheet.
+			err = e.handOver(c.Take.Prop, line.speaker, line.spokenTo, line)
 		case c.Take != nil:
 			// A TAKE LANDS EVERY TIME ITS ROW LANDS (rpg-project#1470): a
 			// toll is paid each time, so nothing is remembered. The host takes
@@ -1162,7 +1178,7 @@ func validatePropTopics(granted topicGrants, f *field) error {
 		if err := validateOptionTopics(granted, p.Options); err != nil {
 			return fmt.Errorf("prop %q: %w: %w", p.ID, err, ErrNoField)
 		}
-		if err := f.checkGrantTargets("prop "+string(p.ID), p.Options); err != nil {
+		if err := f.checkGrantTargets("prop "+string(p.ID), p.Options, true); err != nil {
 			return fmt.Errorf("%w: %w", err, ErrNoField)
 		}
 	}
@@ -1170,7 +1186,7 @@ func validatePropTopics(granted topicGrants, f *field) error {
 		if err := validateOptionTopics(granted, f.placed[i].options); err != nil {
 			return fmt.Errorf("prop %q: %w: %w", f.placed[i].id, err, ErrNoField)
 		}
-		if err := f.checkGrantTargets("prop "+string(f.placed[i].id), f.placed[i].options); err != nil {
+		if err := f.checkGrantTargets("prop "+string(f.placed[i].id), f.placed[i].options, true); err != nil {
 			return fmt.Errorf("%w: %w", err, ErrNoField)
 		}
 	}

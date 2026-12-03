@@ -165,6 +165,22 @@ type TriggerHolds struct {
 // isTrigger marks TriggerHolds as a Trigger.
 func (t TriggerHolds) isTrigger() {}
 
+// TriggerSpokenToHolds is a requirement that the creature a line is said to
+// CARRIES a prop (rpg-project#1496): [TriggerHolds] asked of the other party.
+// A line that hands a thing over from the creature requires it, so the line is
+// offered only while the creature holds the thing, by whatever way it came to.
+//
+// READ, NEVER EDGE-FIRED, as [TriggerHolds] is, and read from the same fold. A
+// line said to a prop has no other party, and it never holds there.
+type TriggerSpokenToHolds struct {
+	// Prop is the prop the creature spoken to must be carrying. REQUIRED
+	// non-empty, and a holdable prop of the field.
+	Prop PropID
+}
+
+// isTrigger marks TriggerSpokenToHolds as a Trigger.
+func (t TriggerSpokenToHolds) isTrigger() {}
+
 // HasKey is one requirement a line asks of what its speaker has, as the host
 // says it: an item's id, or an amount of coins as its author wrote it. THE
 // ENCOUNTER COMPARES KEYS AND NEVER INTERPRETS ONE: it knows no sheet and no
@@ -371,6 +387,8 @@ func requirementKind(requires Trigger) string {
 		return "fact"
 	case TriggerHolds:
 		return "holds"
+	case TriggerSpokenToHolds:
+		return "spoken_to_holds"
 	case TriggerHas:
 		return "has"
 	case TriggerRecognized:
@@ -450,6 +468,10 @@ func (e *Encounter) requirementMet(actor, other MemberID, requires Trigger, has 
 		return e.world.knowsFact(actor, t.Fact)
 	case TriggerHolds:
 		return slices.Contains(e.heldPropsOf(actor), t.Prop)
+	case TriggerSpokenToHolds:
+		// THE OTHER PARTY'S HANDS (rpg-project#1496), from the same fold: a line
+		// said to a prop has no other party, and it never holds.
+		return other != "" && slices.Contains(e.heldPropsOf(other), t.Prop)
 	case TriggerRecognized:
 		// THE OTHER PARTY'S HOLDING ABOUT ME (rpg-project#928): a line said
 		// to a prop has no other party, and never holds. The question
@@ -1124,6 +1146,10 @@ func validateOptionRequirement(what string, requires Trigger) error {
 		if t.Prop == "" {
 			return fmt.Errorf("%s is holding a prop and names none", what)
 		}
+	case TriggerSpokenToHolds:
+		if t.Prop == "" {
+			return fmt.Errorf("%s is the one spoken to holding a prop and names none", what)
+		}
 	case TriggerHas:
 		if t.Key == "" {
 			return fmt.Errorf("%s is having a thing and names none", what)
@@ -1193,6 +1219,15 @@ func (f *field) validateOptionHolds(options []Option) error {
 	for _, o := range options {
 		for _, requires := range o.Requires {
 			inner, _ := unwrapNot(requires)
+			if s, spoken := inner.(TriggerSpokenToHolds); spoken {
+				if f.propIndexOf(s.Prop) < 0 && f.placedIndexOf(s.Prop) < 0 {
+					return fmt.Errorf("option %q requires the one spoken to to hold %q, and no prop has that id", o.ID, s.Prop)
+				}
+				if !f.holdable[s.Prop] {
+					return fmt.Errorf("option %q requires the one spoken to to hold %q, which nobody can pick up", o.ID, s.Prop)
+				}
+				continue
+			}
 			t, ok := inner.(TriggerHolds)
 			if !ok {
 				continue
