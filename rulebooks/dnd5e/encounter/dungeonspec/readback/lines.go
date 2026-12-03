@@ -120,6 +120,11 @@ func (b *builder) lineStatementsAt(opts []encounter.Option, paths []string, t li
 				sentence = fmt.Sprintf("%s is offered to a speaker only while %s, because a row of this line takes it: "+
 					"nobody who does not have it is offered the line.", capitalize(line), w)
 				at = takeAt(o, p, req)
+				if _, spoken := req.(encounter.TriggerSpokenToHolds); spoken {
+					sentence = fmt.Sprintf("%s is offered to a speaker only while %s, because a row of this line hands it to the speaker: "+
+						"once it is gone from their hands the line is not offered.", capitalize(line), w)
+					at = handsAt(o, p, req)
+				}
 			}
 			out = append(out, b.fstmt(KindLineRequire, t.about, at, sentence,
 				foldInfo{text: fw, line: heading, site: quote(o.ID), who: t.about.ID}, conns...))
@@ -187,7 +192,9 @@ func (b *builder) rowStatements(o encounter.Option, line, heading, p string, t l
 			// each note lands and wakes before the next lands.
 			// The row's notes, items and coins are one list, `give`, and each is
 			// said at its own index (rpg-project#1451).
-			gives := func(c encounter.Consequence) bool { return c.Recognize != nil || c.Item != nil || c.Coins != "" }
+			gives := func(c encounter.Consequence) bool {
+				return c.Recognize != nil || c.Item != nil || c.Coins != "" || c.Prop != ""
+			}
 			notes, onlyNotes := 0, true
 			for _, g := range o.Grants {
 				if g.Failure == verdict.failure && g.Row == k && gives(g.Consequence) {
@@ -522,6 +529,9 @@ func contains(ids []string, id string) bool {
 // speaker, every time the row lands (a toll is paid each time), handed back by
 // the encounter for its host to take off the sheet (rpg-project#1470).
 func (b *builder) takeStatement(t encounter.TakeGrant, lead, path string, lt lineTarget, f foldInfo) Statement {
+	if t.Prop != "" {
+		return b.handsOverStatement(t.Prop, "the speaker hands the one spoken to", false, lead, path, lt, f)
+	}
 	every := "every time the row lands: the encounter tells the host, which takes it off the speaker's sheet."
 	if t.Item != nil {
 		name := b.itemName(t.Item.ID)
@@ -539,6 +549,9 @@ func (b *builder) takeStatement(t encounter.TakeGrant, lead, path string, lt lin
 // speaker, once to each character in a run, handed back by the encounter for
 // its host to land (rpg-project#1451).
 func (b *builder) thingStatement(c encounter.Consequence, lead, path string, t lineTarget, f foldInfo) Statement {
+	if c.Prop != "" {
+		return b.handsOverStatement(c.Prop, "the one spoken to hands the speaker", true, lead, path, t, f)
+	}
 	once := "once to each character in a run: the encounter hands it back to the host that lands it, and a character who says " +
 		"the line again is not given it again."
 	if c.Item != nil {
@@ -553,10 +566,48 @@ func (b *builder) thingStatement(c encounter.Consequence, lead, path string, t l
 	return b.fstmt(KindLineGrant, t.about, path, s, f)
 }
 
+// handsOverStatement says one held thing a line's row hands over (rpg-project#1496):
+// a prop the creature hands the speaker while it holds it, or one the speaker
+// hands the creature, by its own id and the label its scene node carries. It
+// moves in the encounter's own record, and whoever sees it is told who holds
+// it now.
+func (b *builder) handsOverStatement(prop encounter.PropID, who string, given bool, lead, path string, t lineTarget, f foldInfo) Statement {
+	id := b.unqualify(string(prop))
+	named := "the thing " + quote(id)
+	if label := b.keyLabel(id); label != "" {
+		named += " (" + label + ")"
+	}
+	when, role := "every time the row lands", RoleTakes
+	short := "every time"
+	if given {
+		when, role = "every time the row lands and only while they hold it", RoleGives
+		short = "while they hold it"
+	}
+	s := fmt.Sprintf("%s, %s %s, %s: it changes hands in the encounter's own record, and whoever sees it is told who holds it now.",
+		lead, who, named, when)
+	f.text = fmt.Sprintf("%s %s, %s", who, named, short)
+
+	return b.fstmt(KindLineGrant, t.about, path, s, f, Connection{Kind: "prop", ID: id, Role: role})
+}
+
 // takeAt is where a line's implied requirement is written: the `take` of the
 // first row that takes the thing, success rows first, a path the document has.
 // An implied requirement the author wrote nothing for has no node of its own.
 func takeAt(o encounter.Option, p string, req encounter.Trigger) string {
+	if held, ok := req.(encounter.TriggerHolds); ok {
+		for _, g := range o.Grants {
+			if g.Consequence.Take != nil && g.Consequence.Take.Prop == held.Prop {
+				verdict := "success"
+				if g.Failure {
+					verdict = "failure"
+				}
+
+				return fmt.Sprintf("%s.%s[%d].take", p, verdict, g.Row)
+			}
+		}
+
+		return p
+	}
 	has, ok := req.(encounter.TriggerHas)
 	if !ok {
 		return p
@@ -578,6 +629,29 @@ func takeAt(o encounter.Option, p string, req encounter.Trigger) string {
 
 			return fmt.Sprintf("%s.%s[%d].take", p, verdict, g.Row)
 		}
+	}
+
+	return p
+}
+
+// handsAt is where a line's implied requirement that the creature holds a prop
+// is written: the `give` of the first row that hands it over, success rows
+// first, a path the document has.
+func handsAt(o encounter.Option, p string, req encounter.Trigger) string {
+	spoken, ok := req.(encounter.TriggerSpokenToHolds)
+	if !ok {
+		return p
+	}
+	for _, g := range o.Grants {
+		if g.Consequence.Prop != spoken.Prop {
+			continue
+		}
+		verdict := "success"
+		if g.Failure {
+			verdict = "failure"
+		}
+
+		return fmt.Sprintf("%s.%s[%d].give", p, verdict, g.Row)
 	}
 
 	return p

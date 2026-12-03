@@ -59,10 +59,34 @@ const (
 	errThingGoesToTheSpeaker = "an item or coins is given `to: speaker`, the one who said the line"
 	errGiveNamesOneKind      = "a give names one of `topic`, `item` or `coins`, not two"
 	errStateGivesNoThing     = "only a line's row gives a thing for now: a state's give is a note"
+
+	// The sentences a held thing handed over is refused with (rpg-project#1496).
+	errHeldThingGoesToTheSpeaker = "a held thing is given `to: speaker`, the one who said the line"
+	errGiveNamesOneKindWithProp  = "a give names one of `topic`, `item`, `coins` or `prop`, not two"
+	errPropHandsNothing          = "a thing cannot hand a thing over: a line said to a creature hands over what the creature or the speaker holds"
+	errStateHandsNothing         = "only a line's row hands a thing over: a state's give is a note"
 )
 
+// heldThingRefusal judges a prop id a row hands over, as `what` names the word
+// (give or take): a prop of this site, and one bound holdable, which is what a
+// thing a creature or a member can hold is. Empty when it is. props is every
+// prop of the site by id, with whether it is holdable.
+func heldThingRefusal(what, id string, props map[string]bool) string {
+	holdable, exists := props[id]
+	switch {
+	case !exists:
+		return fmt.Sprintf("%s %q, and this dungeon has no prop with that id", what, id)
+	case !holdable:
+		return fmt.Sprintf("%s the prop %q, which is not holdable: bind it holdable: true to have a thing handed over", what, id)
+	}
+
+	return ""
+}
+
 // givesAThing reports whether a give entry names an item or coins.
-func givesAThing(r *GiveSpec) bool { return r.Item != "" || r.Coins != "" || r.thingWritten }
+func givesAThing(r *GiveSpec) bool {
+	return r.Item != "" || r.Coins != "" || r.Prop != "" || r.thingWritten
+}
 
 // thingGivingOf judges one entry that gives an item or coins, at its path, and
 // lowers it to the engine's [encounter.Consequence]. An item names an entry of
@@ -71,7 +95,10 @@ func givesAThing(r *GiveSpec) bool { return r.Item != "" || r.Coins != "" || r.t
 // about anyone, so `as`, `about`, `heard_by` and `from` are refused, never
 // dropped.
 func thingGivingOf(at string, r *GiveSpec, items map[string]bool, itemBlocks map[string]json.RawMessage,
-	fail func(at, message string)) encounter.Consequence {
+	props map[string]bool, fail func(at, message string)) encounter.Consequence {
+	if r.Prop != "" {
+		return heldThingGivingOf(at, r, props, fail)
+	}
 	if r.Topic != "" {
 		fail(at, errGiveNamesOneKind)
 	}
@@ -100,6 +127,29 @@ func thingGivingOf(at string, r *GiveSpec, items map[string]bool, itemBlocks map
 	grant := itemGrantOf(r.Item, itemBlocks)
 
 	return encounter.Consequence{Item: &grant}
+}
+
+// heldThingGivingOf judges one entry that has the creature spoken to hand the
+// speaker a prop it holds (rpg-project#1496): exactly one of `topic`, `item`,
+// `coins` and `prop`, `to: speaker`, no note's words, and a holdable prop of
+// this site. It lowers to the encounter's [encounter.Consequence].
+func heldThingGivingOf(at string, r *GiveSpec, props map[string]bool, fail func(at, message string)) encounter.Consequence {
+	if r.Topic != "" || r.Item != "" || r.Coins != "" || r.thingWritten {
+		fail(at, errGiveNamesOneKindWithProp)
+	}
+	if r.To != "speaker" {
+		fail(at+".to", errHeldThingGoesToTheSpeaker)
+	}
+	for _, word := range []struct{ key, value string }{{"as", r.As}, {"about", r.About}, {"heard_by", r.HeardBy}, {"from", r.From}} {
+		if word.value != "" {
+			fail(at+"."+word.key, fmt.Sprintf("a held thing has no `%s`: it is handed to the speaker and nothing is noted", word.key))
+		}
+	}
+	if refusal := heldThingRefusal("give hands over", r.Prop, props); refusal != "" {
+		fail(at+".prop", refusal)
+	}
+
+	return encounter.Consequence{Prop: encounter.PropID(r.Prop)}
 }
 
 // subjectsSentence says whom a note may be about where the who-word table

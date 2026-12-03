@@ -608,6 +608,7 @@ func (g *grammar) options(path string, options []OptionSpec, props map[string]bo
 			g.fail(p+"."+string(encounter.AnswerFailure), "%s", errOptionPlainFails)
 		}
 		g.optionRequirements(p+".requires", o.Requires, props, isProp)
+		g.lineHandOvers(p, o)
 		for _, verdict := range []struct {
 			key  string
 			rows []AnswerSpec
@@ -627,9 +628,51 @@ func (g *grammar) options(path string, options []OptionSpec, props map[string]bo
 				if isProp && row.Flee != nil {
 					g.fail(rowAt+".flee", "%s", errOptionPropFlees)
 				}
-				g.rowGive(rowAt+".give", verdict.key, o, row, isProp)
-				g.rowTake(rowAt+".take", o, row)
+				g.rowGive(rowAt+".give", verdict.key, o, row, isProp, props)
+				g.rowTake(rowAt+".take", o, row, props, isProp)
 				g.rowPassage(rowAt, row, isProp)
+			}
+		}
+	}
+}
+
+// lineHandOvers refuses a line that takes a prop from the speaker and gives
+// the same prop from the creature (rpg-project#1496): it requires both to hold
+// it, and a thing has one holder, so nobody could ever be offered the line. The
+// refusal lands on the take, where the author wrote the second half.
+func (g *grammar) lineHandOvers(p string, o OptionSpec) {
+	given := map[string]bool{}
+	for _, rows := range [][]AnswerSpec{o.Success, o.Failure} {
+		for _, row := range rows {
+			if row.Give != nil {
+				for _, note := range row.Give.Notes {
+					if note.Prop != "" {
+						given[note.Prop] = true
+					}
+				}
+			}
+		}
+	}
+	if len(given) == 0 {
+		return
+	}
+	for _, verdict := range []struct {
+		key  string
+		rows []AnswerSpec
+	}{{string(encounter.AnswerSuccess), o.Success}, {string(encounter.AnswerFailure), o.Failure}} {
+		for j, row := range verdict.rows {
+			if row.Take == nil {
+				continue
+			}
+			for n, entry := range row.Take.Notes {
+				if entry.Prop == "" || !given[entry.Prop] {
+					continue
+				}
+				at := fmt.Sprintf("%s.%s[%d].take", p, verdict.key, j)
+				if row.Take.listed {
+					at = fmt.Sprintf("%s[%d]", at, n)
+				}
+				g.fail(at, "this line takes %q from the speaker and requires the creature to hold it: nobody could ever be offered it", entry.Prop)
 			}
 		}
 	}
@@ -814,7 +857,7 @@ func topicNeverGiven(id string) string {
 // checked line's, since a plain line is refused one) — a prop holds nothing
 // about anybody — in the words an outcome uses. `heard_by` is legal on any
 // line: whoever caught its words notes it too (rpg-project#1381).
-func (g *grammar) rowGive(at, key string, _ OptionSpec, row AnswerSpec, isProp bool) {
+func (g *grammar) rowGive(at, key string, _ OptionSpec, row AnswerSpec, isProp bool, props map[string]bool) {
 	if row.Give == nil {
 		return
 	}
@@ -844,8 +887,14 @@ func (g *grammar) rowGive(at, key string, _ OptionSpec, row AnswerSpec, isProp b
 			noteAt = fmt.Sprintf("%s[%d]", at, n)
 		}
 		fail := func(path, message string) { g.fail(path, "%s", message) }
+		if isProp && note.Prop != "" {
+			// A THING CANNOT HAND A THING OVER (rpg-project#1496): a prop holds
+			// nothing, so its own line gives no prop.
+			g.fail(noteAt, "%s", errPropHandsNothing)
+			continue
+		}
 		if givesAThing(&note) {
-			thingGivingOf(noteAt, &note, g.itemIDs, nil, fail)
+			thingGivingOf(noteAt, &note, g.itemIDs, nil, props, fail)
 		} else {
 			givingOf(noteAt, &note, true, fail)
 		}
