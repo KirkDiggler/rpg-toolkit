@@ -75,6 +75,10 @@ func posWords(p spatial.Position) string { return cellWords(int(p.X), int(p.Y)) 
 func checkWords(approaches []encounter.CheckApproach) string {
 	parts := make([]string, 0, len(approaches))
 	for _, a := range approaches {
+		if a.Key != "" {
+			parts = append(parts, keyWords(a.Key))
+			continue
+		}
 		p := fmt.Sprintf("%s against DC %d", abilityWords(a.Ability), a.DC)
 		if a.Tool != "" {
 			p = fmt.Sprintf("%s with %s against DC %d", abilityWords(a.Ability), quote(a.Tool), a.DC)
@@ -82,6 +86,23 @@ func checkWords(approaches []encounter.CheckApproach) string {
 		parts = append(parts, p)
 	}
 	return strings.Join(parts, ", or ")
+}
+
+// keyWords is a key way through a lock (rpg-project#1476): the item, and that
+// carrying it opens the door with no roll.
+func keyWords(item string) string {
+	return fmt.Sprintf("carrying the item %s: whoever carries it opens the door with no roll", quote(item))
+}
+
+// lockWords is what opening a lock takes, said once for a door: its checks, and
+// its keys beside them; a lock with only a key says it cannot be picked or
+// forced.
+func lockWords(lock encounter.Lock) string {
+	s := checkWords(lock.Approaches)
+	if len(lock.Checks()) == 0 {
+		s += "; it cannot be picked or forced"
+	}
+	return s
 }
 
 // abilityWords is a skill or ability word as a person reads it.

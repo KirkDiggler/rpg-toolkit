@@ -70,11 +70,17 @@ import (
 // compiled fields, move it though the castle's file is byte-identical.
 // Old: 46cdde4996969cacf534954ec1b9acff087f3128a034e2aa32bb435353920c72.
 //
+// rpg-project#1476 EDIT: a lock opens to a key. The hash walks compiled fields
+// by reflection, so `CheckApproach.Key`, a new compiled field, moves it though
+// the castle's file is byte-identical and no committed picture changes (the
+// field is left out of a lock's JSON when empty).
+// Old: 8125edff720e174a061502d5a946e69e09cc0191bbc220aa423982a26f7a48c5.
+//
 // rpg-project#1470 EDIT: a row takes an item or coins. The hash walks compiled
 // fields by reflection, so `Consequence.Take`, one new compiled field, moves it
 // though the castle's file is byte-identical.
-// Old: 8125edff720e174a061502d5a946e69e09cc0191bbc220aa423982a26f7a48c5.
-const castleContentHash = "ddea220fa02b8c8445e3ec7cbbbec7c31090bf8b163d973a8afc9c66daa9ab73"
+// Old: 6ed0f10c4e44d54bb42ed33446ae173b50b0b663958f8f5a06c1582a36ae506b.
+const castleContentHash = "2f4d5a1564c70bf90eb2198e07cd57ac4ba031906ceee807f28e099a7626076e"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

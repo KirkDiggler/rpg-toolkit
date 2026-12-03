@@ -280,6 +280,9 @@ func validateConcealmentCheck(id ConcealmentID, empty string, approaches []Check
 		return fmt.Errorf("concealment %q %s: %w", id, empty, ErrBadConcealment)
 	}
 	for _, a := range approaches {
+		if a.Key != "" {
+			return fmt.Errorf("concealment %q lists a key way: a key is a way through a door's lock only: %w", id, ErrBadConcealment)
+		}
 		if a.DC < 1 {
 			return fmt.Errorf("concealment %q lists an approach at DC %d, which nothing has to beat: %w",
 				id, a.DC, ErrBadConcealment)

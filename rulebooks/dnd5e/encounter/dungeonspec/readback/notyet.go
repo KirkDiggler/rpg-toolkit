@@ -40,7 +40,7 @@ var saidKeys = map[string][]string{
 	"give":               {"topic", "as", "to", "about", "heard_by", "from", "item", "coins"},
 	"option":             {"id", "say", "do", "seen", "loudness", "check", "requires", "success", "failure", "use"},
 	"conversation":       {"lines"},
-	"checkApproach":      {"ability", "tool", "dc"},
+	"checkApproach":      {"ability", "tool", "dc", "key"},
 	"optionRow":          {"say", "loudness", "fact", "give", "take", "tells", "relocate", "apply_status", "activity", "weight"},
 	"relocate":           {"to", "words", "rounds"},
 	"applyStatus":        {"status", "to", "until"},
