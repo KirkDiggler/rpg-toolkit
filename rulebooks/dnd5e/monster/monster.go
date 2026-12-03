@@ -20,6 +20,7 @@ import (
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/kits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 )
 
 // Monster represents a hostile creature for combat encounters.
@@ -492,6 +493,17 @@ func (m *Monster) Experience() int {
 // GetSavingThrowModifier returns the monster's modifier for a saving throw.
 func (m *Monster) GetSavingThrowModifier(ability abilities.Ability) int {
 	return m.abilityScores.Modifier(ability)
+}
+
+// GetSkillModifier is the monster's modifier for a skill check: the skill's
+// ability modifier, plus the bonus its stat block trains the skill at. A skill
+// the block does not train adds nothing: no skill just means no plus
+// (rpg-project#569). It reads the stored proficiencies, so a block assembled
+// by FromTemplate answers with its proficiency bonus and a hand-built block
+// with whatever bonus it states. It applies no rule: what a condition does to
+// the check is the check chain's, in resolution.
+func (m *Monster) GetSkillModifier(skill skills.Skill) int {
+	return m.GetAbilityModifier(skills.Ability(skill)) + m.proficiencies[string(skill)]
 }
 
 // PassivePerception returns the monster's passive Perception score, from the
