@@ -1,0 +1,158 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package tableplay
+
+import (
+	"context"
+	"fmt"
+	"slices"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
+)
+
+// maxSeats is how many seats a table has: guards and players together.
+const maxSeats = 8
+
+// Settings is one authored table, read once when the run launches.
+type Settings struct {
+	ID    string         `json:"id"`
+	Name  string         `json:"name"`
+	Game  Game           `json:"game"`
+	Stake currency.Money `json:"stake"`
+	Seats []GuardSeat    `json:"seats"`
+}
+
+// Game is the dice game a table plays: its rules and the names of its slots.
+type Game struct {
+	ID    string          `json:"id"`
+	Name  string          `json:"name"`
+	Rules tablegame.Rules `json:"rules"`
+	Slots []string        `json:"slots,omitempty"`
+}
+
+// GuardSeat is a guard the table plays, and the coins the guard sits down with.
+type GuardSeat struct {
+	Member string         `json:"member"`
+	Purse  currency.Money `json:"purse"`
+}
+
+// SittingData is one table for one run: its settings and everything that changes.
+type SittingData struct {
+	Settings   Settings            `json:"settings"`
+	Table      tablegame.TableData `json:"table"`
+	Purses     map[string]int      `json:"purses,omitempty"`      // each guard seat's coins, in copper
+	SittingOut []string            `json:"sitting_out,omitempty"` // player seats not dealt in, sorted
+	Hands      int                 `json:"hands,omitempty"`       // hands settled or voided so far
+}
+
+// NewSittingInput is the input to NewSitting.
+type NewSittingInput struct {
+	Settings Settings
+}
+
+// NewSittingOutput is the result of NewSitting. Steps and Wallets are nil.
+type NewSittingOutput struct {
+	Data    SittingData
+	Steps   []Step
+	Wallets []WalletChange
+}
+
+// NewSitting starts a table from its authored settings: every guard sits in
+// Settings.Seats order (the first takes the button) with its purse. It returns
+// ErrNilInput on a nil input and ErrBadSettings, naming the cause, for rules
+// the leaf refuses, a stake under one copper, no guard seat, an empty or
+// repeated member, a negative purse, or more than eight guard seats.
+func NewSitting(_ context.Context, in *NewSittingInput) (*NewSittingOutput, error) {
+	if in == nil {
+		return nil, fmt.Errorf("%w: NewSitting", ErrNilInput)
+	}
+	settings := cloneSettings(in.Settings)
+	if err := checkSettings(settings); err != nil {
+		return nil, err
+	}
+	table, err := tablegame.New(&tablegame.NewInput{Rules: settings.Game.Rules})
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
+	}
+	purses := make(map[string]int, len(settings.Seats))
+	for _, seat := range settings.Seats {
+		if _, err := table.Sit(&tablegame.SitInput{Seat: core.EntityID(seat.Member)}); err != nil {
+			return nil, fmt.Errorf("tableplay: %w", err)
+		}
+		purses[seat.Member] = seat.Purse.Copper
+	}
+	return &NewSittingOutput{Data: SittingData{
+		Settings: settings,
+		Table:    table.ToData(),
+		Purses:   purses,
+	}}, nil
+}
+
+// checkSettings refuses settings the table cannot be played from.
+func checkSettings(s Settings) error {
+	if _, err := tablegame.New(&tablegame.NewInput{Rules: s.Game.Rules}); err != nil {
+		return fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
+	}
+	if s.Stake.Copper < 1 {
+		return fmt.Errorf("%w: stake must be at least 1 copper, got %d", ErrBadSettings, s.Stake.Copper)
+	}
+	if len(s.Seats) == 0 {
+		return fmt.Errorf("%w: no guard seat", ErrBadSettings)
+	}
+	if len(s.Seats) > maxSeats {
+		return fmt.Errorf("%w: %d guard seats, at most %d", ErrBadSettings, len(s.Seats), maxSeats)
+	}
+	var seen []string
+	for _, seat := range s.Seats {
+		if seat.Member == "" {
+			return fmt.Errorf("%w: a guard seat has no member", ErrBadSettings)
+		}
+		if slices.Contains(seen, seat.Member) {
+			return fmt.Errorf("%w: guard %s sits twice", ErrBadSettings, seat.Member)
+		}
+		seen = append(seen, seat.Member)
+		if seat.Purse.Copper < 0 {
+			return fmt.Errorf("%w: guard %s has a negative purse", ErrBadSettings, seat.Member)
+		}
+	}
+	return nil
+}
+
+func cloneSettings(s Settings) Settings {
+	s.Seats = slices.Clone(s.Seats)
+	s.Game = cloneGame(s.Game)
+	return s
+}
+
+func cloneGame(g Game) Game {
+	g.Rules.FaceScores = slices.Clone(g.Rules.FaceScores)
+	g.Slots = slices.Clone(g.Slots)
+	return g
+}
+
+// cloneData is a deep copy of a sitting that keeps nil slices and maps nil.
+func cloneData(d SittingData) SittingData {
+	d.Settings = cloneSettings(d.Settings)
+	d.Table.Seats = slices.Clone(d.Table.Seats)
+	if d.Table.Hand != nil {
+		hand := *d.Table.Hand
+		hand.Seats = slices.Clone(hand.Seats)
+		for i := range hand.Seats {
+			hand.Seats[i].Kept = slices.Clone(hand.Seats[i].Kept)
+			hand.Seats[i].Rolled = slices.Clone(hand.Seats[i].Rolled)
+		}
+		d.Table.Hand = &hand
+	}
+	if d.Purses != nil {
+		purses := make(map[string]int, len(d.Purses))
+		for k, v := range d.Purses {
+			purses[k] = v
+		}
+		d.Purses = purses
+	}
+	d.SittingOut = slices.Clone(d.SittingOut)
+	return d
+}

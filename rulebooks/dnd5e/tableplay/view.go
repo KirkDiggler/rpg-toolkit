@@ -1,0 +1,139 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package tableplay
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+)
+
+// View is the whole table as anyone seated sees it.
+type View struct {
+	ID     string     `json:"id"`
+	Name   string     `json:"name"`
+	Game   Game       `json:"game"`
+	Stake  int        `json:"stake"` // copper
+	Seats  []SeatView `json:"seats"` // table order
+	Button string     `json:"button,omitempty"`
+	Carry  int        `json:"carry,omitempty"` // copper
+	Hand   *HandView  `json:"hand,omitempty"`  // nil between hands
+	Hands  int        `json:"hands,omitempty"`
+}
+
+// SeatView is one seat at the table.
+type SeatView struct {
+	Member     string `json:"member"`
+	Guard      bool   `json:"guard,omitempty"`
+	Purse      int    `json:"purse,omitempty"` // a guard's coins at the table, copper; 0 for a player (a player's coins are their wallet)
+	SittingOut bool   `json:"sitting_out,omitempty"`
+}
+
+// HandView is the open hand.
+type HandView struct {
+	Pot    int            `json:"pot"`
+	Active string         `json:"active,omitempty"` // empty when the hand is ready
+	Seats  []HandSeatView `json:"seats"`            // seats still in, play order
+}
+
+// HandSeatView is one seat still in the open hand.
+type HandSeatView struct {
+	Member string `json:"member"`
+	Kept   []int  `json:"kept,omitempty"`
+	Rolled []int  `json:"rolled,omitempty"`
+	Done   bool   `json:"done,omitempty"`
+	Total  int    `json:"total"`
+}
+
+// ViewOf builds the view of a sitting outside a verb, for a read. It returns
+// the load error, wrapping tablegame.ErrInvalidData, when the table state is
+// not one a verb can produce.
+func ViewOf(data SittingData) (View, error) {
+	table, err := tablegame.LoadTable(data.Table, data.Settings.Game.Rules)
+	if err != nil {
+		return View{}, fmt.Errorf("tableplay: %w", err)
+	}
+	return buildView(data, table)
+}
+
+// buildView reads the table as it stands into a View that shares no slice
+// with data or table.
+func buildView(data SittingData, table *tablegame.Table) (View, error) {
+	seats, err := table.Seats()
+	if err != nil {
+		return View{}, fmt.Errorf("tableplay: %w", err)
+	}
+	v := View{
+		ID:    data.Settings.ID,
+		Name:  data.Settings.Name,
+		Game:  cloneGame(data.Settings.Game),
+		Stake: data.Settings.Stake.Copper,
+		Seats: make([]SeatView, 0, len(seats)),
+		Hands: data.Hands,
+	}
+	for _, seat := range seats {
+		member := string(seat)
+		sv := SeatView{Member: member, SittingOut: slices.Contains(data.SittingOut, member)}
+		if isGuard(data.Settings, member) {
+			sv.Guard = true
+			sv.Purse = data.Purses[member]
+		}
+		v.Seats = append(v.Seats, sv)
+	}
+	if button, err := table.Button(); err == nil {
+		v.Button = string(button)
+	}
+	if v.Carry, err = table.Carry(); err != nil {
+		return View{}, fmt.Errorf("tableplay: %w", err)
+	}
+	hand, err := table.Hand()
+	switch {
+	case errors.Is(err, tablegame.ErrNoHand):
+		return v, nil
+	case err != nil:
+		return View{}, fmt.Errorf("tableplay: %w", err)
+	}
+	hv := &HandView{Pot: hand.Pot, Active: string(hand.Active), Seats: make([]HandSeatView, 0, len(hand.Seats))}
+	for _, hs := range hand.Seats {
+		hv.Seats = append(hv.Seats, HandSeatView{
+			Member: string(hs.Seat),
+			Kept:   nilIfEmpty(hs.Kept),
+			Rolled: nilIfEmpty(hs.Rolled),
+			Done:   hs.Done,
+			Total:  hs.Total,
+		})
+	}
+	v.Hand = hv
+	return v, nil
+}
+
+func nilIfEmpty(v []int) []int {
+	if len(v) == 0 {
+		return nil
+	}
+	return slices.Clone(v)
+}
+
+// cloneView is a deep copy of a view that keeps nil slices nil.
+func cloneView(v View) View {
+	v.Game = cloneGame(v.Game)
+	v.Seats = slices.Clone(v.Seats)
+	if v.Hand != nil {
+		hand := *v.Hand
+		hand.Seats = slices.Clone(hand.Seats)
+		for i := range hand.Seats {
+			hand.Seats[i].Kept = slices.Clone(hand.Seats[i].Kept)
+			hand.Seats[i].Rolled = slices.Clone(hand.Seats[i].Rolled)
+		}
+		v.Hand = &hand
+	}
+	return v
+}
+
+// isGuard reports whether member is one of the authored guard seats.
+func isGuard(s Settings, member string) bool {
+	return slices.ContainsFunc(s.Seats, func(g GuardSeat) bool { return g.Member == member })
+}

@@ -1,0 +1,34 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package tableplay
+
+import "errors"
+
+var (
+	// ErrNilInput is returned when a verb gets a nil input, an empty member,
+	// or a nil Roller where it takes one.
+	ErrNilInput = errors.New("dnd5e tableplay: nil input, empty member or nil roller")
+	// ErrBadSettings is returned when the authored table cannot be played.
+	ErrBadSettings = errors.New("dnd5e tableplay: bad settings")
+	// ErrAlreadySeated is returned when the member already holds a seat.
+	ErrAlreadySeated = errors.New("dnd5e tableplay: already seated")
+	// ErrNotSeated is returned when the member holds no seat.
+	ErrNotSeated = errors.New("dnd5e tableplay: not seated")
+	// ErrTableFull is returned when all eight seats are taken.
+	ErrTableFull = errors.New("dnd5e tableplay: table is full")
+	// ErrGuardSeat is returned when a verb is asked of a guard's seat; guards
+	// are played by the table.
+	ErrGuardSeat = errors.New("dnd5e tableplay: that seat is a guard's")
+	// ErrHandOpen is returned when a hand is already open.
+	ErrHandOpen = errors.New("dnd5e tableplay: a hand is open")
+	// ErrNoHand is returned when no hand is open.
+	ErrNoHand = errors.New("dnd5e tableplay: no hand is open")
+	// ErrNotEnoughSeats is returned when fewer than two seats can be dealt in.
+	ErrNotEnoughSeats = errors.New("dnd5e tableplay: fewer than two seats can be dealt in")
+	// ErrCannotCover is returned when the dealer, or a player's coins, cannot
+	// be read or cannot cover the stake.
+	ErrCannotCover = errors.New("dnd5e tableplay: cannot cover the stake")
+	// ErrNotYourTurn is returned when the member is not the hand's active seat.
+	ErrNotYourTurn = errors.New("dnd5e tableplay: not your turn")
+)
