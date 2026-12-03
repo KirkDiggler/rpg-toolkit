@@ -26,7 +26,13 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
-type WaitingCheckSuite struct {
+// waitingCheckBase is what every waiting-check suite shares: the stores, the
+// manager and the helpers that build a hall or a gate and read what a member
+// holds. It has no test of its own, so each suite that embeds it runs only
+// its own methods. THE SUITES ARE SEPARATE TOP-LEVEL TESTS ON PURPOSE: the CI
+// test budget judges one top-level test as one number, and fifty small
+// launches behind one name pass the line without any one of them being slow.
+type waitingCheckBase struct {
 	suite.Suite
 
 	sessions   *fakeSessions
@@ -39,17 +45,52 @@ type WaitingCheckSuite struct {
 	dice *sequenceDice
 }
 
+// WaitingCheckSuite is the free-roam hold: a waiting check holds only the
+// member it asks, on the speak hall and on the gate.
+type WaitingCheckSuite struct{ waitingCheckBase }
+
 func TestWaitingCheckSuite(t *testing.T) {
 	suite.Run(t, new(WaitingCheckSuite))
 }
 
-func (s *WaitingCheckSuite) SetupTest() {
+// WaitingOffersSuite is a check asking about each offered die in turn.
+type WaitingOffersSuite struct{ waitingCheckBase }
+
+func TestWaitingOffersSuite(t *testing.T) {
+	suite.Run(t, new(WaitingOffersSuite))
+}
+
+// CastKeptCheckSuite is a cast kept up on another sheet meeting a check, an
+// equip and a rest.
+type CastKeptCheckSuite struct{ waitingCheckBase }
+
+func TestCastKeptCheckSuite(t *testing.T) {
+	suite.Run(t, new(CastKeptCheckSuite))
+}
+
+// ClosedRunSuite is a run closing, or a member leaving, with a cast standing
+// or a question open.
+type ClosedRunSuite struct{ waitingCheckBase }
+
+func TestClosedRunSuite(t *testing.T) {
+	suite.Run(t, new(ClosedRunSuite))
+}
+
+// WeighedLineSuite is a line being weighed and a lock being worked, which
+// another member is refused.
+type WeighedLineSuite struct{ waitingCheckBase }
+
+func TestWeighedLineSuite(t *testing.T) {
+	suite.Run(t, new(WeighedLineSuite))
+}
+
+func (s *waitingCheckBase) SetupTest() {
 	s.sessions, s.encounters = newFakeSessions(), newFakeEncounters()
 }
 
 // guide hands a member a Guidance die on their stored sheet, so their check
 // stops after the d20 and asks.
-func (s *WaitingCheckSuite) guide(id string) {
+func (s *waitingCheckBase) guide(id string) {
 	ctx := context.Background()
 	stored, err := s.characters.GetCharacter(ctx, id)
 	s.Require().NoError(err)
@@ -65,7 +106,7 @@ func (s *WaitingCheckSuite) guide(id string) {
 
 // hall opens the speak hall with alice and bob and a neutral goblin, free
 // roam, over the given dice.
-func (s *WaitingCheckSuite) hall(rolls []int) {
+func (s *waitingCheckBase) hall(rolls []int) {
 	s.characters = newFakeCharacters(talkingFighter("alice"), talkingFighter("bob"))
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{},
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
@@ -93,7 +134,7 @@ func (s *WaitingCheckSuite) hall(rolls []int) {
 	})
 }
 
-func (s *WaitingCheckSuite) appeal(member string) (*session.SpeakOutput, error) {
+func (s *waitingCheckBase) appeal(member string) (*session.SpeakOutput, error) {
 	return s.mgr.Speak(context.Background(), &session.SpeakInput{
 		Session: "sess", Member: member, Target: "goblin", OptionID: "appeal",
 	})
@@ -101,34 +142,34 @@ func (s *WaitingCheckSuite) appeal(member string) (*session.SpeakOutput, error) 
 
 // threaten is the goblin's other checked line, said by a member: the line a
 // second member says while the first member's `appeal` waits.
-func (s *WaitingCheckSuite) threaten(member string) (*session.SpeakOutput, error) {
+func (s *waitingCheckBase) threaten(member string) (*session.SpeakOutput, error) {
 	return s.mgr.Speak(context.Background(), &session.SpeakInput{
 		Session: "sess", Member: member, Target: "goblin", OptionID: "threaten",
 	})
 }
 
-func (s *WaitingCheckSuite) step(member string, col, row int) error {
+func (s *waitingCheckBase) step(member string, col, row int) error {
 	_, err := s.mgr.Move(context.Background(), &session.MoveInput{
 		Session: "sess", Member: member, Path: []spatial.Position{hexCell(col, row)},
 	})
 	return err
 }
 
-func (s *WaitingCheckSuite) rowsOf(member string) map[session.Verb]session.Declaration {
+func (s *waitingCheckBase) rowsOf(member string) map[session.Verb]session.Declaration {
 	out, err := s.mgr.Afford(context.Background(), &session.AffordInput{Session: "sess", Member: member})
 	s.Require().NoError(err)
 	return declarationsByVerb(out.Declarations)
 }
 
 // aliceWaits poses alice's checked line and leaves her roll waiting.
-func (s *WaitingCheckSuite) aliceWaits() {
+func (s *waitingCheckBase) aliceWaits() {
 	out, err := s.appeal("alice")
 	s.Require().NoError(err)
 	s.Require().True(out.Paused, "alice holds a die and the machine stopped to ask")
 }
 
 // windowsOf is the audiences a refusal names.
-func (s *WaitingCheckSuite) windowsOf(err error) []string {
+func (s *waitingCheckBase) windowsOf(err error) []string {
 	var open *session.WindowOpenError
 	s.Require().True(errors.As(err, &open), "refused as a window open: %v", err)
 
@@ -152,17 +193,17 @@ func claimLine() encounter.Option {
 }
 
 // closedBeats are the roll_window_closed beats a member witnessed.
-func (s *WaitingCheckSuite) closedBeats(member string) []witnessed {
+func (s *waitingCheckBase) closedBeats(member string) []witnessed {
 	return beatsNamed(storyBeats(s.T(), s.mgr, "sess", member), encounter.BeatRollWindowClosed)
 }
 
 // spokeBeats are the lines a member witnessed said.
-func (s *WaitingCheckSuite) spokeBeats(member string) []witnessed {
+func (s *waitingCheckBase) spokeBeats(member string) []witnessed {
 	return beatsNamed(storyBeats(s.T(), s.mgr, "sess", member), encounter.BeatSpoke)
 }
 
 // holdsTheDie reads whether a member's stored sheet still carries Guidance.
-func (s *WaitingCheckSuite) holdsTheDie(id string) bool {
+func (s *waitingCheckBase) holdsTheDie(id string) bool {
 	stored, err := s.characters.GetCharacter(context.Background(), id)
 	s.Require().NoError(err)
 	for _, raw := range stored.Conditions {
@@ -370,7 +411,7 @@ func (s *WaitingCheckSuite) TestWhatTheCreatureNotedMovingClosesTheWindowWithNoV
 
 // unlockScene opens the gate scene with alice and bob, alice holding
 // Guidance, and poses alice's Unlock.
-func (s *WaitingCheckSuite) unlockScene(extra ...dungeonspec.MonsterPlacement) {
+func (s *waitingCheckBase) unlockScene(extra ...dungeonspec.MonsterPlacement) {
 	s.characters = newFakeCharacters(deftCharacter("alice", 10), deftCharacter("bob", 10))
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{},
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},

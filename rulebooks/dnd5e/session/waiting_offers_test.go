@@ -23,7 +23,7 @@ import (
 // holdOffers puts the named real conditions on a member's stored sheet, in the
 // order given: "guided" and "inspired". The sheet's list order is the order
 // the questions are asked in.
-func (s *WaitingCheckSuite) holdOffers(id string, which ...string) {
+func (s *waitingCheckBase) holdOffers(id string, which ...string) {
 	ctx := context.Background()
 	stored, err := s.characters.GetCharacter(ctx, id)
 	s.Require().NoError(err)
@@ -46,7 +46,7 @@ func (s *WaitingCheckSuite) holdOffers(id string, which ...string) {
 }
 
 // holds reads whether a member's stored sheet still carries one condition.
-func (s *WaitingCheckSuite) holds(id string, ref *core.Ref) bool {
+func (s *waitingCheckBase) holds(id string, ref *core.Ref) bool {
 	stored, err := s.characters.GetCharacter(context.Background(), id)
 	s.Require().NoError(err)
 	for _, raw := range stored.Conditions {
@@ -62,7 +62,7 @@ func (s *WaitingCheckSuite) holds(id string, ref *core.Ref) bool {
 
 // asked is the offer the member's open question is about, by name; empty when
 // no question stands.
-func (s *WaitingCheckSuite) asked(member string) string {
+func (s *waitingCheckBase) asked(member string) string {
 	row := s.rowsOf(member)[session.VerbReact]
 	if row.Reaction == nil {
 		return ""
@@ -71,7 +71,7 @@ func (s *WaitingCheckSuite) asked(member string) string {
 }
 
 // answerAs answers the member's open question.
-func (s *WaitingCheckSuite) answerAs(member string, choice session.Answer) {
+func (s *waitingCheckBase) answerAs(member string, choice session.Answer) {
 	row := s.rowsOf(member)[session.VerbReact]
 	s.Require().NotEmpty(row.ID, "no question stands for %s", member)
 	_, err := s.mgr.React(context.Background(), &session.ReactInput{
@@ -81,7 +81,7 @@ func (s *WaitingCheckSuite) answerAs(member string, choice session.Answer) {
 }
 
 // opened and closed are the roll-window beats a member witnessed.
-func (s *WaitingCheckSuite) openedBeats(member string) []witnessed {
+func (s *waitingCheckBase) openedBeats(member string) []witnessed {
 	return beatsNamed(storyBeats(s.T(), s.mgr, "sess", member), encounter.BeatRollWindowOpened)
 }
 
@@ -90,7 +90,7 @@ func (s *WaitingCheckSuite) openedBeats(member string) []witnessed {
 // carry it over: a face of 1 leaves it short, a face of 3 or more clears it.
 
 // 1. The second question is posed as a window of its own.
-func (s *WaitingCheckSuite) TestADeclinedFirstDieAsksTheSecondInAWindowOfItsOwn() {
+func (s *WaitingOffersSuite) TestADeclinedFirstDieAsksTheSecondInAWindowOfItsOwn() {
 	s.hall([]int{6, 1, 1})
 	s.holdOffers("alice", "guided", "inspired")
 	out, err := s.appeal("alice")
@@ -108,7 +108,7 @@ func (s *WaitingCheckSuite) TestADeclinedFirstDieAsksTheSecondInAWindowOfItsOwn(
 
 // 1b. A taken first die that leaves the check failing asks the second, and the
 // sheet is stored between the two questions: the spent die is gone from it.
-func (s *WaitingCheckSuite) TestATakenFirstDieThatStillFailsAsksTheSecondOnASheetWithoutIt() {
+func (s *WaitingOffersSuite) TestATakenFirstDieThatStillFailsAsksTheSecondOnASheetWithoutIt() {
 	s.hall([]int{6, 1, 1})
 	s.holdOffers("alice", "guided", "inspired")
 	_, err := s.appeal("alice")
@@ -122,7 +122,7 @@ func (s *WaitingCheckSuite) TestATakenFirstDieThatStillFailsAsksTheSecondOnAShee
 }
 
 // 2. Each question has its own record and its own close.
-func (s *WaitingCheckSuite) TestEachQuestionOpensAndClosesARollWindowOfItsOwn() {
+func (s *WaitingOffersSuite) TestEachQuestionOpensAndClosesARollWindowOfItsOwn() {
 	s.hall([]int{6, 1, 1})
 	s.holdOffers("alice", "guided", "inspired")
 	_, err := s.appeal("alice")
@@ -144,7 +144,7 @@ func (s *WaitingCheckSuite) TestEachQuestionOpensAndClosesARollWindowOfItsOwn() 
 // 2b. The second record carries the first scene: somebody who walked up
 // between the two questions is not a witness of the saying, though a member
 // who stood there at the first question is.
-func (s *WaitingCheckSuite) TestTheSecondRecordKeepsTheFirstScenesWitnesses() {
+func (s *WaitingOffersSuite) TestTheSecondRecordKeepsTheFirstScenesWitnesses() {
 	s.hall([]int{6, 1, 1})
 	s.characters.byID["carol"] = talkingFighter("carol")
 	s.holdOffers("alice", "guided", "inspired")
@@ -164,7 +164,7 @@ func (s *WaitingCheckSuite) TestTheSecondRecordKeepsTheFirstScenesWitnesses() {
 }
 
 // 3. Only the asked member is held between the two questions.
-func (s *WaitingCheckSuite) TestOnlyTheAskedMemberIsHeldBetweenTheTwoQuestions() {
+func (s *WaitingOffersSuite) TestOnlyTheAskedMemberIsHeldBetweenTheTwoQuestions() {
 	s.hall([]int{6, 1, 15})
 	s.holdOffers("alice", "guided", "inspired")
 	_, err := s.appeal("alice")
@@ -181,7 +181,7 @@ func (s *WaitingCheckSuite) TestOnlyTheAskedMemberIsHeldBetweenTheTwoQuestions()
 }
 
 // 4. A kept roll declines every remaining offer at once.
-func (s *WaitingCheckSuite) TestAKeptRollDeclinesTheRemainingOfferAndSpendsNoDie() {
+func (s *WaitingOffersSuite) TestAKeptRollDeclinesTheRemainingOfferAndSpendsNoDie() {
 	s.hall([]int{6, 1, 1})
 	s.holdOffers("alice", "guided", "inspired")
 	_, err := s.appeal("alice")
@@ -204,7 +204,7 @@ func (s *WaitingCheckSuite) TestAKeptRollDeclinesTheRemainingOfferAndSpendsNoDie
 }
 
 // 5. A first die that makes the check pass asks nothing more.
-func (s *WaitingCheckSuite) TestAFirstDieThatPassesTheCheckAsksNothingMore() {
+func (s *WaitingOffersSuite) TestAFirstDieThatPassesTheCheckAsksNothingMore() {
 	s.hall([]int{6, 3})
 	s.holdOffers("alice", "guided", "inspired")
 	_, err := s.appeal("alice")
@@ -221,7 +221,7 @@ func (s *WaitingCheckSuite) TestAFirstDieThatPassesTheCheckAsksNothingMore() {
 }
 
 // 5b. Both dice taken, each its own question, land one verdict.
-func (s *WaitingCheckSuite) TestTakingBothDiceLandsOneVerdictWithBothAdded() {
+func (s *WaitingOffersSuite) TestTakingBothDiceLandsOneVerdictWithBothAdded() {
 	s.hall([]int{6, 1, 1})
 	s.holdOffers("alice", "guided", "inspired")
 	_, err := s.appeal("alice")
@@ -238,7 +238,7 @@ func (s *WaitingCheckSuite) TestTakingBothDiceLandsOneVerdictWithBothAdded() {
 }
 
 // 6. A single offer is unchanged.
-func (s *WaitingCheckSuite) TestASingleOfferIsAskedOnceAndLands() {
+func (s *WaitingOffersSuite) TestASingleOfferIsAskedOnceAndLands() {
 	s.hall([]int{6, 1})
 	s.holdOffers("alice", "guided")
 	_, err := s.appeal("alice")
@@ -253,7 +253,7 @@ func (s *WaitingCheckSuite) TestASingleOfferIsAskedOnceAndLands() {
 }
 
 // 7. The order of two offers is the order of the conditions on the sheet.
-func (s *WaitingCheckSuite) TestTheConditionGrantedFirstIsAskedFirst() {
+func (s *WaitingOffersSuite) TestTheConditionGrantedFirstIsAskedFirst() {
 	for _, c := range []struct {
 		held  []string
 		first string

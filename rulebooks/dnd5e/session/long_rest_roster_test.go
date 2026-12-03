@@ -23,7 +23,7 @@ import (
 // relaunch is a second run over the same stored sheets, as when the first run
 // closed on its own: a run that closes that way clears its seats and departs
 // nobody, so the cast stays on the sheets.
-func (s *WaitingCheckSuite) relaunch() {
+func (s *waitingCheckBase) relaunch() {
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{},
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: &sequenceDice{rolls: []int{6, 1}}, TurnDriver: session.Pass{},
@@ -38,7 +38,7 @@ func (s *WaitingCheckSuite) relaunch() {
 }
 
 // 1. A long rest at first admission over another member's cast.
-func (s *WaitingCheckSuite) TestAFirstAdmissionRestOverAnotherMembersCastLeavesTheRunSound() {
+func (s *CastKeptCheckSuite) TestAFirstAdmissionRestOverAnotherMembersCastLeavesTheRunSound() {
 	s.clericHall([]int{6, 1})
 
 	s.relaunch()
@@ -56,7 +56,7 @@ func (s *WaitingCheckSuite) TestAFirstAdmissionRestOverAnotherMembersCastLeavesT
 }
 
 // 2. Equip by the member the cast is on.
-func (s *WaitingCheckSuite) TestEquippingUnderAnotherMembersCastLeavesBothSheetsBindable() {
+func (s *CastKeptCheckSuite) TestEquippingUnderAnotherMembersCastLeavesBothSheetsBindable() {
 	s.clericHall([]int{6, 1})
 
 	_, err := s.mgr.Unequip(context.Background(), &session.UnequipInput{Character: "alice", Slot: string(character.SlotMainHand)})
@@ -69,7 +69,7 @@ func (s *WaitingCheckSuite) TestEquippingUnderAnotherMembersCastLeavesBothSheets
 }
 
 // 3. Equip by the member who keeps the cast up: the cleric draws a mace.
-func (s *WaitingCheckSuite) TestAMemberKeepingACastUpCanEquip() {
+func (s *CastKeptCheckSuite) TestAMemberKeepingACastUpCanEquip() {
 	s.clericHall([]int{6, 1})
 	cleric := s.characters.byID["cleric"]
 	cleric.Inventory = append(cleric.Inventory, character.InventoryItemData{
@@ -88,7 +88,7 @@ func (s *WaitingCheckSuite) TestAMemberKeepingACastUpCanEquip() {
 }
 
 // 4. The same door empties a slot.
-func (s *WaitingCheckSuite) TestAMemberKeepingACastUpCanUnequip() {
+func (s *CastKeptCheckSuite) TestAMemberKeepingACastUpCanUnequip() {
 	s.clericHall([]int{6, 1})
 	cleric := s.characters.byID["cleric"]
 	cleric.Inventory = append(cleric.Inventory, character.InventoryItemData{

@@ -18,7 +18,7 @@ import (
 
 // 3. The last member leaves while asked: on the gate, with no creature to keep
 // the run open, the cleric leaves first, then alice while her Unlock waits.
-func (s *WaitingCheckSuite) TestTheLastMemberLeavingWhileAskedClosesTheRunWithoutAnError() {
+func (s *ClosedRunSuite) TestTheLastMemberLeavingWhileAskedClosesTheRunWithoutAnError() {
 	s.characters = newFakeCharacters(deftCharacter("alice", 10), castingCleric())
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{},
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
@@ -51,7 +51,7 @@ func (s *WaitingCheckSuite) TestTheLastMemberLeavingWhileAskedClosesTheRunWithou
 
 // A member leaving while asked leaves exactly one record of her question
 // closed, withdrawn, with the reason the member left.
-func (s *WaitingCheckSuite) TestAMemberLeavingWhileAskedLeavesOneWithdrawnRecordOfTheMemberLeft() {
+func (s *ClosedRunSuite) TestAMemberLeavingWhileAskedLeavesOneWithdrawnRecordOfTheMemberLeft() {
 	s.askedAndUnanswered(clericHallScene())
 
 	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})

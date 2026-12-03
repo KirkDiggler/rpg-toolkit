@@ -33,7 +33,7 @@ func twoGatesWorld() scene {
 
 // aliceWorksTheGate opens the two-gate scene and leaves alice's Unlock of the
 // gate waiting on her Guidance die.
-func (s *WaitingCheckSuite) aliceWorksTheGate() {
+func (s *waitingCheckBase) aliceWorksTheGate() {
 	s.characters = newFakeCharacters(deftCharacter("alice", 10), deftCharacter("bob", 10))
 	s.dice = &sequenceDice{rolls: []int{10, 10, 10, 10, 10, 10}}
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{},
@@ -51,7 +51,7 @@ func (s *WaitingCheckSuite) aliceWorksTheGate() {
 }
 
 // doorOf is a member's view of one door.
-func (s *WaitingCheckSuite) doorOf(member, door string) session.Door {
+func (s *waitingCheckBase) doorOf(member, door string) session.Door {
 	out, err := s.mgr.Doors(context.Background(), &session.DoorsInput{Session: "sess", Member: member})
 	s.Require().NoError(err)
 	for _, d := range out.Doors {
@@ -65,7 +65,7 @@ func (s *WaitingCheckSuite) doorOf(member, door string) session.Door {
 }
 
 // 3. The door view says the lock is being worked, and by whom.
-func (s *WaitingCheckSuite) TestAnotherMembersDoorViewSaysTheLockIsBeingWorked() {
+func (s *WeighedLineSuite) TestAnotherMembersDoorViewSaysTheLockIsBeingWorked() {
 	s.aliceWorksTheGate()
 
 	s.Equal("alice", s.doorOf("bob", "gate").WorkedBy, "bob is told who is at the lock")
@@ -75,7 +75,7 @@ func (s *WaitingCheckSuite) TestAnotherMembersDoorViewSaysTheLockIsBeingWorked()
 
 // 4. Trying the lock is refused with the sentence, rolls nothing and opens no
 // second question.
-func (s *WaitingCheckSuite) TestTryingALockBeingWorkedIsRefusedBeforeAnyRoll() {
+func (s *WeighedLineSuite) TestTryingALockBeingWorkedIsRefusedBeforeAnyRoll() {
 	s.aliceWorksTheGate()
 	before, rolled := lastSeq(storyBeats(s.T(), s.mgr, "sess", "bob")), s.dice.next
 
@@ -93,7 +93,7 @@ func (s *WaitingCheckSuite) TestTryingALockBeingWorkedIsRefusedBeforeAnyRoll() {
 }
 
 // 5. The first member answers: the lock is no longer shown as worked.
-func (s *WaitingCheckSuite) TestTheLockIsNoLongerWorkedOnceTheFirstMemberAnswers() {
+func (s *WeighedLineSuite) TestTheLockIsNoLongerWorkedOnceTheFirstMemberAnswers() {
 	s.aliceWorksTheGate()
 	s.Require().Equal("alice", s.doorOf("bob", "gate").WorkedBy, "precondition: it is worked")
 
