@@ -9,11 +9,16 @@ package session_test
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 // refusedWith checks the message and that nothing in it is for a programmer.
@@ -134,4 +139,112 @@ func TestTheShapeRefusalsAreToldInWords(t *testing.T) {
 		"table move: that move cannot be made at this table now: Dice can only be picked when keeping.")
 	refusedWith(t, move("far-table", session.TableMoveSit), session.ErrOutOfRange,
 		"table move: target out of range: You are too far from the table's guards to sit down.")
+}
+
+// ghostGuards seats only the named members as the table's guards, as the
+// stored sitting says; a name no placed creature has is a guard no longer placed.
+func ghostGuards(s *tableScene, members ...string) {
+	seats := make([]tableplay.GuardSeat, 0, len(members))
+	for _, member := range members {
+		seats = append(seats, tableplay.GuardSeat{Member: member, Purse: currency.FromCopper(300)})
+	}
+	s.sess.byID["sess"].Tables[0].Settings.Seats = seats
+}
+
+// TestSitWithAGuardNoLongerPlacedIsAFaultNotARefusal: the reach check's
+// non-range branch tells no id, keeps the cause after the sentence, and
+// reaches no inner sentinel.
+func TestSitWithAGuardNoLongerPlacedIsAFaultNotARefusal(t *testing.T) {
+	s := newTableScene(t)
+	ghostGuards(s, "ghost-guard")
+	_, err := s.rawMove("alice", session.TableMoveSit)
+	require.ErrorIs(t, err, session.ErrInvalidSession)
+	require.Contains(t, err.Error(), "The table's guards cannot be reached right now: ")
+	head, _, _ := strings.Cut(err.Error(), "right now: ")
+	for _, id := range []string{"alice", "ghost-guard"} {
+		require.NotContains(t, head, id, "the sentence names no one")
+	}
+	require.NotErrorIs(t, err, session.ErrBadPosition)
+	require.NotErrorIs(t, err, session.ErrOutOfRange)
+	for _, module := range innerSentinels {
+		for name, inner := range module {
+			require.NotErrorIs(t, err, inner, "a host can reach %s", name)
+		}
+	}
+}
+
+// TestTooFarIsToldEvenWhenAnotherGuardIsNotPlaced: one guard out of reach and
+// another gone, in either order, is "too far", which a player can act on.
+func TestTooFarIsToldEvenWhenAnotherGuardIsNotPlaced(t *testing.T) {
+	for _, members := range [][]string{{"guard-far", "ghost-guard"}, {"ghost-guard", "guard-far"}} {
+		s := newTableScene(t)
+		ghostGuards(s, members...)
+		_, err := s.rawMove("alice", session.TableMoveSit)
+		refusedWith(t, err, session.ErrOutOfRange,
+			"table move: target out of range: You are too far from the table's guards to sit down.")
+	}
+}
+
+// aSecondHandWithBobToPlay is the scene after a settled hand and a second
+// deal, alice having kept: bob is active, and the guard after him rolls when
+// bob's turn ends or he leaves.
+func aSecondHandWithBobToPlay(t *testing.T, s *tableScene) {
+	t.Helper()
+	s.script(handScript()...)
+	s.move("alice", session.TableMoveSit)
+	s.move("bob", session.TableMoveSit)
+	s.move("alice", session.TableMoveDeal)
+	s.move("alice", session.TableMoveRoll)
+	s.move("alice", session.TableMoveKeep, 0, 1, 2, 3, 4)
+	s.move("bob", session.TableMoveRoll)
+	s.move("bob", session.TableMoveKeep, 0, 1, 2, 3, 4)
+	s.script(6, 6, 6, 6, 6, 6, 6, 6, 6, 6)
+	s.move("bob", session.TableMoveDeal)
+	s.move("alice", session.TableMoveRoll)
+	s.move("alice", session.TableMoveKeep, 0, 1, 2, 3, 4)
+}
+
+// requireTableFault checks a fault in taking a leaver off a table: the
+// session's word, the cause, and no inner sentinel.
+func requireTableFault(t *testing.T, err error, cause string) {
+	t.Helper()
+	require.ErrorIs(t, err, session.ErrInvalidSession)
+	require.Contains(t, err.Error(), cause, "the cause is told")
+	for _, module := range innerSentinels {
+		for name, inner := range module {
+			require.NotErrorIs(t, err, inner, "a host can reach %s", name)
+		}
+	}
+}
+
+// TestALeaverWhoCannotBeTakenOffATableIsAFault: bob leaving passes the turn to
+// a guard, and the dice fail. Exit, End and a closed run each report it as the
+// session's fault with its cause, not as a refusal in a player's words.
+func TestALeaverWhoCannotBeTakenOffATableIsAFault(t *testing.T) {
+	ctx := context.Background()
+	cause := errors.New("the dice failed")
+
+	t.Run("exit", func(t *testing.T) {
+		s := newTableScene(t)
+		aSecondHandWithBobToPlay(t, s)
+		s.dice.broken = cause
+		_, err := s.mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: "bob"})
+		requireTableFault(t, err, cause.Error())
+	})
+	t.Run("end", func(t *testing.T) {
+		s := newTableScene(t)
+		aSecondHandWithBobToPlay(t, s)
+		s.dice.broken = cause
+		_, err := s.mgr.End(ctx, &session.EndInput{Session: "sess", Ending: session.EndingWithdrawn})
+		requireTableFault(t, err, cause.Error())
+	})
+	t.Run("a closed run", func(t *testing.T) {
+		s, exit := closingTableScene(t)
+		aSecondHandWithBobToPlay(t, s)
+		s.dice.broken = cause
+		_, err := s.mgr.Move(ctx, &session.MoveInput{
+			Session: "sess", Member: "alice", Path: []spatial.Position{exit},
+		})
+		requireTableFault(t, err, cause.Error())
+	})
 }

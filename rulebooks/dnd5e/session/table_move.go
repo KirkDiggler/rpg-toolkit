@@ -180,14 +180,22 @@ func knownTableMove(kind TableMoveKind) bool {
 
 // refuseOutOfReachOfTable passes a member who can reach any guard seated at
 // the table, by the session's own reach door for a creature (no beat). The
-// first guard that answers without error passes; otherwise the last error.
+// first guard that answers without error passes. Otherwise the refusal is
+// ErrOutOfRange when any guard gave it, since "too far" is what a player can
+// act on; failing that, the last error.
 func refuseOutOfReachOfTable(scope *writeScope, member string, sitting tableplay.SittingData) error {
-	var last error
+	var last, tooFar error
 	for _, seat := range sitting.Settings.Seats {
 		last = refuseSpeakOutOfReach(scope.enc, member, seat.Member, "")
 		if last == nil {
 			return nil
 		}
+		if errors.Is(last, ErrOutOfRange) {
+			tooFar = last
+		}
+	}
+	if tooFar != nil {
+		return tooFar
 	}
 	return last
 }
