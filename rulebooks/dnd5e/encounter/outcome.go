@@ -125,6 +125,14 @@ const (
 	// [Encounter.prepareRecord]'s refusal site for why that door has to be
 	// open and why it is safe.
 	OutcomeExperienceGained OutcomeKind = "experience_gained"
+
+	// OutcomeTableStep is one step at a game table: somebody sat, rolled,
+	// kept, was paid. It is RECORDED AND NEVER READ HERE: what a die face or
+	// a coin means is the rulebook's (design law C1), so the encounter keeps
+	// the step as the rulebook wrote it, in [TableStepDetail], as
+	// [OutcomeBought] keeps [TradeDetail]. It costs no round of the world, and
+	// its audience is every current member, as every outcome's is.
+	OutcomeTableStep OutcomeKind = "table_step"
 )
 
 // OutcomeValue names one number a rulebook outcome carries.
@@ -239,6 +247,11 @@ type RecordInput struct {
 	// every other kind; the encounter preserves the amounts without asking
 	// what anybody was worth or whether the shares add up.
 	Experience *ExperienceDetail
+
+	// Table carries one step at a game table for OutcomeTableStep. It is
+	// required for that kind and invalid for every other kind; the encounter
+	// preserves it without reading it.
+	Table *TableStepDetail
 
 	// PresentationID is the rulebook's opaque token for the ONE roll this
 	// beat describes, carried verbatim so the actor who declared it and
@@ -359,6 +372,14 @@ type TradeDetail struct {
 	ItemType string `json:"item_type"`
 	ItemID   string `json:"item_id"`
 	Quantity int    `json:"quantity"`
+}
+
+// TableStepDetail is one step at a game table. The encounter records it and
+// reads none of it: the step's meaning is the rulebook's.
+type TableStepDetail struct {
+	Table string          `json:"table"` // the table's id
+	Step  string          `json:"step"`  // the step's kind, opaque here
+	Data  json.RawMessage `json:"data"`  // the step's detail, opaque here
 }
 
 // ExperienceDetail is the closed, rulebook-neutral story shape for one grant
@@ -1127,7 +1148,7 @@ func (e *Encounter) prepareRecord(in *RecordInput) ([]preparedActivationBeat, er
 
 	switch in.Kind {
 	case OutcomeStruck, OutcomeMissed, OutcomeDeathSave, OutcomeBought, OutcomeSold, OutcomeWarded,
-		OutcomeExperienceGained:
+		OutcomeExperienceGained, OutcomeTableStep:
 	default:
 		return nil, fmt.Errorf("record: outcome kind %q: %w", in.Kind, ErrInvalidData)
 	}
@@ -1159,6 +1180,25 @@ func (e *Encounter) prepareRecord(in *RecordInput) ([]preparedActivationBeat, er
 		}
 	} else if in.Trade != nil {
 		return nil, fmt.Errorf("record: trade detail does not match outcome kind %q: %w", in.Kind, ErrInvalidData)
+	}
+	if in.Kind == OutcomeTableStep {
+		if in.Table == nil {
+			return nil, fmt.Errorf("record: table step detail is required: %w", ErrInvalidData)
+		}
+		if in.Table.Table == "" {
+			return nil, fmt.Errorf("record: table step table is required: %w", ErrInvalidData)
+		}
+		if in.Table.Step == "" {
+			return nil, fmt.Errorf("record: table step kind is required: %w", ErrInvalidData)
+		}
+		if !json.Valid(in.Table.Data) {
+			return nil, fmt.Errorf("record: table step data is not JSON: %w", ErrInvalidData)
+		}
+		if len(in.Targets) > 0 {
+			return nil, fmt.Errorf("record: a table step names no targets: %w", ErrInvalidData)
+		}
+	} else if in.Table != nil {
+		return nil, fmt.Errorf("record: table step detail does not match outcome kind %q: %w", in.Kind, ErrInvalidData)
 	}
 	if in.Kind == OutcomeWarded {
 		if in.Warded == nil {
@@ -1330,6 +1370,11 @@ func (e *Encounter) prepareRecord(in *RecordInput) ([]preparedActivationBeat, er
 	}
 	if in.Trade != nil {
 		payload["trade"] = in.Trade
+	}
+	if in.Table != nil {
+		payload["table"] = in.Table.Table
+		payload["step"] = in.Table.Step
+		payload["data"] = in.Table.Data
 	}
 	if in.Warded != nil {
 		payload["warded"] = in.Warded
