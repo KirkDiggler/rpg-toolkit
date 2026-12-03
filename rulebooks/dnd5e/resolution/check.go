@@ -17,6 +17,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/skills"
 )
@@ -25,14 +26,21 @@ import (
 //
 // The checker is a RECORD, not a live sheet, for [ProjectCharacterInput]'s
 // reason: the seam fetches records and only records, and truth is built down
-// here. And it is a CHARACTER record by shape — characters are the only
-// checkers in v1 (rpg-project#351). A monster checker is not refused at
-// runtime; it is inexpressible, which is the stronger statement. The
-// monster-Skills gap is rpg-toolkit#1358's own issue and is deliberately not
-// half-solved here.
+// here. The record is either a character's or a monster's, and exactly one is
+// set. A character's modifier is its sheet's; a monster's is its stat block's
+// ([monster.Monster.GetSkillModifier]): the ability modifier, plus the bonus
+// the block trains the skill at. Either checker's conditions fold on the same
+// check chain, so nothing a monster rolls is rolled unaided. A monster is
+// never posed an offer: a pause asks a player a question, and a monster has
+// no player.
 type CheckInput struct {
-	// Character is the checker's sheet as the host stored it.
+	// Character is the checker's sheet as the host stored it, when the
+	// checker is a character.
 	Character *character.Data
+
+	// Monster is the checker when it is a monster. Exactly one of Character
+	// and Monster is set; both, or neither, is refused (ErrBadParticipant).
+	Monster *monster.Data
 
 	// Others are the other participants of the scene, every one of them (R3):
 	// whoever keeps up an effect the check can end, such as the caster whose
@@ -109,6 +117,12 @@ type CheckOutput struct {
 	// included: read this one. [CheckOutput.DirtyCharacter] is the checker's
 	// own sheet alone and stays for the callers that read only it.
 	DirtyCharacters []*character.Data
+
+	// DirtyMonsters is every monster sheet the check changed, the checker's
+	// own included when the checker is a monster. DirtyCharacter stays the
+	// checker's own sheet when the checker is a character, and nil when it is
+	// a monster.
+	DirtyMonsters []*monster.Data
 
 	// Calculation is the check's sourced arithmetic — the d20 pool, the
 	// modifier and any chain-granted bonuses. It is [checks.AbilityCheckResult]'s
@@ -201,7 +215,7 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 	// The same validation every participant gets, from the same function, for
 	// the same reason: a sheet with no ID cannot be read back out of the cast
 	// it was just put into.
-	one := Participant{Character: in.Character}
+	one := Participant{Character: in.Character, Monster: in.Monster}
 	if err := one.validate(); err != nil {
 		return nil, err
 	}
@@ -216,11 +230,10 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 
 	cast, err := attachAll(ctx, surf, &attachAllInput{
 		Participants: participants,
-		// This entry builds its own participant and never builds a monster
-		// one, so attach's roller — reached only through the monster branch —
-		// is unreachable by construction. The CHECK's roller is in.Roller,
-		// handed to the rules entry below; conflating the two would let a
-		// trait roll with the caller's check dice.
+		// A monster checker's own traits are attached with a roller that
+		// refuses, exactly as a monster in Others is. The CHECK's roller is
+		// in.Roller, handed only to the rules entry below; conflating the two
+		// would let a trait roll with the caller's check dice.
 		Roller: refusingRoller{},
 		// DropUnreadable stays at its zero value: this entry refuses what it
 		// cannot read. See the strictness section of [MakeCheck]'s doc.
@@ -239,8 +252,14 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 	// and this is a caller of it.
 	ctx = installTruth(ctx, nil, cast, nil)
 
-	ch, ok := cast.Character(one.ID())
-	if !ok {
+	var sheet checkSheet
+	var found bool
+	if in.Character != nil {
+		sheet, found = castSheet(cast.Character(one.ID()))
+	} else {
+		sheet, found = castSheet(cast.Monster(one.ID()))
+	}
+	if !found {
 		// attachAll put it there one statement ago, under this exact ID, so
 		// this is unreachable rather than unlikely. It refuses anyway: the day
 		// that stops being true, a nil dereference is the worst available way
@@ -251,7 +270,7 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 		)
 	}
 
-	applied, modifier, skill, selErr := bestApproach(ch, in.Approaches)
+	applied, modifier, skill, selErr := bestApproach(sheet, in.Approaches)
 	if selErr != nil {
 		return nil, errors.Join(
 			fmt.Errorf("resolution: check for %q: %w", one.ID(), selErr),
@@ -319,6 +338,15 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 		)
 	}
 
+	if len(offers) > 0 && in.Monster != nil {
+		// A pause asks a player a question, and a monster has no player.
+		return nil, errors.Join(
+			fmt.Errorf("resolution: check for %q: %w: monster %q is offered a die, and a monster has no player to ask",
+				one.ID(), ErrNotOffered, one.ID()),
+			surf.teardown(ctx),
+		)
+	}
+
 	var posed *Pause
 	if len(offers) > 0 {
 		posed, err = poseCheck(poseCheckInput{
@@ -345,23 +373,46 @@ func makeCheckOn(ctx context.Context, in *CheckInput, surf *surface) (*CheckOutp
 	}
 
 	out := &CheckOutput{Result: result, Applied: applied, Calculation: calculation}
-	out.DirtyCharacter, out.DirtyCharacters, err = checkDirty(cast, ch)
+	out.DirtyCharacter, out.DirtyCharacters, err = checkDirty(cast, one.ID())
 	if err != nil {
 		return nil, err
 	}
+	out.DirtyMonsters = dirtyMonsters(cast)
 
 	return out, nil
 }
 
+// checkSheet is what a check reads off a checker's sheet, character or
+// monster: the modifier for a skill and for a bare ability.
+type checkSheet interface {
+	GetSkillModifier(skill skills.Skill) int
+	GetAbilityModifier(ability abilities.Ability) int
+}
+
+var (
+	_ checkSheet = (*character.Character)(nil)
+	_ checkSheet = (*monster.Monster)(nil)
+)
+
+// castSheet lifts a cast lookup to a checkSheet, so a missing entry stays a
+// missing entry instead of a typed nil.
+func castSheet[T checkSheet](sheet T, ok bool) (checkSheet, bool) {
+	if !ok {
+		return nil, false
+	}
+
+	return sheet, true
+}
+
 // checkDirty is every sheet a check changed, and the checker's own among them
 // apart: the check's one way to build both.
-func checkDirty(cast *Participants, checker *character.Character) (*character.Data, []*character.Data, error) {
+func checkDirty(cast *Participants, checkerID string) (*character.Data, []*character.Data, error) {
 	all, err := dirtyCharacters(cast)
 	if err != nil {
 		return nil, nil, err
 	}
 	for _, sheet := range all {
-		if sheet.ID == checker.GetID() {
+		if sheet.ID == checkerID {
 			return sheet, all, nil
 		}
 	}
@@ -460,7 +511,7 @@ func gatherCheckOffers(
 // today, not broken content on the day somebody's modifiers make route three
 // best.
 func bestApproach(
-	ch *character.Character, approaches []encounter.CheckApproach,
+	ch checkSheet, approaches []encounter.CheckApproach,
 ) (encounter.CheckApproach, int, skills.Skill, error) {
 	best := -1
 	bestModifier := 0
@@ -500,7 +551,7 @@ func bestApproach(
 // a subscriber whose predicate reads the skill declines an empty one on its
 // own, which is applicability staying the effect's business.
 func approachModifier(
-	ch *character.Character, a encounter.CheckApproach,
+	ch checkSheet, a encounter.CheckApproach,
 ) (int, skills.Skill, error) {
 	if skill, err := skills.GetByID(a.Ability); err == nil {
 		return ch.GetSkillModifier(skill), skill, nil

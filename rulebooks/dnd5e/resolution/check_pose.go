@@ -307,7 +307,7 @@ func resumeCheckOn(ctx context.Context, in *CheckResumeInput, surf *surface) (*C
 		return nil, fmt.Errorf("resolution: teardown: %w", tearErr)
 	}
 
-	dirty, dirtyAll, err := checkDirty(cast, ch)
+	dirty, dirtyAll, err := checkDirty(cast, ch.GetID())
 	if err != nil {
 		return nil, fmt.Errorf("resolution: check for %q: %w", ch.GetID(), err)
 	}
