@@ -28,6 +28,15 @@ type Settings struct {
 	Game  Game           `json:"game"`
 	Stake currency.Money `json:"stake"`
 	Seats []GuardSeat    `json:"seats"`
+
+	// Cheats names the game's cheats this table allows. A table that lists none
+	// allows none. An unknown name is ErrBadSettings.
+	Cheats []string `json:"cheats,omitempty"`
+
+	// Sharing is empty, or "own". It decides only whether a spotted step is
+	// marked Shareable: unwritten, it is; "own", it is not. No other step is
+	// ever marked shareable. Any other word is ErrBadSettings.
+	Sharing string `json:"sharing,omitempty"`
 }
 
 // Game is the dice game a table plays: its rules and the names of its slots.
@@ -41,6 +50,9 @@ type Game struct {
 	// shown, in seconds. Zero means the game has no beat: a Show is accepted at once and is never slow. The keep's value
 	// of 3 is the lead's placeholder (rpg-project#1523), not a ruling.
 	RollBeatSeconds int `json:"roll_beat_seconds,omitempty"`
+
+	// Cheats are the cheats the game defines. A table lists which it allows.
+	Cheats []Cheat `json:"cheats,omitempty"`
 }
 
 // GuardSeat is a guard the table plays, and the coins the guard sits down with.
@@ -64,6 +76,8 @@ type SittingData struct {
 	SittingOut []string            `json:"sitting_out,omitempty"` // player seats not dealt in, sorted
 	Hands      int                 `json:"hands,omitempty"`       // hands settled or voided so far
 	Cup        *Cup                `json:"cup,omitempty"`         // the one roll under the cup, until its Show
+	Watch      map[string]Score    `json:"watch,omitempty"`       // each watching seat's Perception roll this hand
+	Turned     []string            `json:"turned,omitempty"`      // the seats that turned a die this hand
 	Results    []HandResult        `json:"results,omitempty"`     // settled or voided hands, newest first, at most maxResults
 }
 
@@ -115,6 +129,9 @@ func checkSettings(s Settings) error {
 	if _, err := tablegame.New(&tablegame.NewInput{Rules: s.Game.Rules}); err != nil {
 		return fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
 	}
+	if err := checkCheats(s); err != nil {
+		return err
+	}
 	if s.Game.RollBeatSeconds < 0 {
 		return fmt.Errorf("%w: roll beat must not be negative, got %d", ErrBadSettings, s.Game.RollBeatSeconds)
 	}
@@ -145,6 +162,7 @@ func checkSettings(s Settings) error {
 
 func cloneSettings(s Settings) Settings {
 	s.Seats = slices.Clone(s.Seats)
+	s.Cheats = slices.Clone(s.Cheats)
 	s.Game = cloneGame(s.Game)
 	return s
 }
@@ -152,6 +170,7 @@ func cloneSettings(s Settings) Settings {
 func cloneGame(g Game) Game {
 	g.Rules.FaceScores = slices.Clone(g.Rules.FaceScores)
 	g.Slots = slices.Clone(g.Slots)
+	g.Cheats = slices.Clone(g.Cheats)
 	return g
 }
 
@@ -177,9 +196,54 @@ func cloneData(d SittingData) SittingData {
 	}
 	d.SittingOut = slices.Clone(d.SittingOut)
 	d.Results = cloneResults(d.Results)
+	d.Turned = slices.Clone(d.Turned)
+	if d.Watch != nil {
+		watch := make(map[string]Score, len(d.Watch))
+		for member, score := range d.Watch {
+			watch[member] = Score{Total: score.Total, Roll: slices.Clone(score.Roll)}
+		}
+		d.Watch = watch
+	}
 	if d.Cup != nil {
 		cup := *d.Cup
 		d.Cup = &cup
 	}
 	return d
 }
+
+// cheatKindTurn is the one cheat kind: turning a die under one's own cup.
+const cheatKindTurn = "turn"
+
+// defaultCheatSkill is the skill a cheat that names none is rolled with.
+const defaultCheatSkill = "sleight-of-hand"
+
+// checkCheats refuses a cheat the game cannot define, a table cheat the game
+// does not have, and a sharing word that is not written.
+func checkCheats(s Settings) error {
+	var names []string
+	for _, c := range s.Game.Cheats {
+		if c.Name == "" {
+			return fmt.Errorf("%w: a cheat has no name", ErrBadSettings)
+		}
+		if c.Kind != cheatKindTurn {
+			return fmt.Errorf("%w: cheat %q has kind %q, the only kind is %q", ErrBadSettings, c.Name, c.Kind, cheatKindTurn)
+		}
+		if slices.Contains(names, c.Name) {
+			return fmt.Errorf("%w: cheat %q is defined twice", ErrBadSettings, c.Name)
+		}
+		names = append(names, c.Name)
+	}
+	for _, name := range s.Cheats {
+		if !slices.Contains(names, name) {
+			return fmt.Errorf("%w: the table allows cheat %q, which the game does not define", ErrBadSettings, name)
+		}
+	}
+	if s.Sharing != "" && s.Sharing != sharingOwn {
+		return fmt.Errorf("%w: sharing is %q, the only word is %q", ErrBadSettings, s.Sharing, sharingOwn)
+	}
+
+	return nil
+}
+
+// sharingOwn is the one sharing word a table writes.
+const sharingOwn = "own"

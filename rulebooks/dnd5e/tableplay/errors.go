@@ -37,4 +37,10 @@ var (
 	ErrBeatNotPassed = errors.New("dnd5e tableplay: the beat has not passed")
 	// ErrNotShown is returned when a roll or a keep is asked while a roll is still under the cup.
 	ErrNotShown = errors.New("dnd5e tableplay: the roll under the cup is not shown yet")
+	// ErrAlreadyWatching is returned when the member has already watched this hand.
+	ErrAlreadyWatching = errors.New("dnd5e tableplay: already watching this hand")
+	// ErrAlreadyTurned is returned when the member has already turned a die this hand.
+	ErrAlreadyTurned = errors.New("dnd5e tableplay: already turned a die this hand")
+	// ErrCheatNotAllowed is returned when the table allows no cheat of the kind asked.
+	ErrCheatNotAllowed = errors.New("dnd5e tableplay: this table allows no such cheat")
 )

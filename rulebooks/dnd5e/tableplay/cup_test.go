@@ -54,6 +54,9 @@ func (s *CupSuite) show(data tableplay.SittingData, after time.Duration) (*table
 func story(steps []tableplay.Step, member string) []tableplay.Step {
 	var out []tableplay.Step
 	for _, st := range steps {
+		if st.RecordOnly {
+			continue // a record-only step is told to no one
+		}
 		if len(st.Told) == 0 || slices.Contains(st.Told, member) {
 			out = append(out, st)
 		}
