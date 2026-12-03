@@ -664,6 +664,11 @@ type SpeakOutput struct {
 
 	// Given is the things this line's landed row gave its speaker.
 	Given []GivenThing
+
+	// HandedOver is the things this line's landed row took from its speaker
+	// (rpg-project#1470), in the order landed: the encounter takes nothing off
+	// a sheet, and its host does. Every time the row lands, never once per run.
+	HandedOver []HandedOverThing
 }
 
 // Speak reports a line said to a creature or a prop, lands the deed its skill
@@ -847,8 +852,9 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 	var formed *FormedBubble
 	var statuses []GrantedStatus
 	var given []GivenThing
+	var handed []HandedOverThing
 	if answered.pick != nil && len(option.Grants) > 0 {
-		if formed, statuses, given, err = e.applyGrants(option, beaten, answered.pick.Entry, givenOwner(in.Target, in.Prop), recognitionLine{
+		if formed, statuses, given, handed, err = e.applyGrants(option, beaten, answered.pick.Entry, givenOwner(in.Target, in.Prop), recognitionLine{
 			option: option.ID, speaker: in.Actor, spokenTo: in.Target, witnesses: witnesses, at: at,
 			learners: answered.learners, reach: in.Range,
 			hearers: heardLine.catchers,
@@ -884,7 +890,7 @@ func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, er
 
 	return &SpeakOutput{
 		Beaten: beaten, Witnesses: witnesses, Hearers: heardLine.catchers, Deed: landed, Seq: seq, Answered: answered.pick,
-		Formed: formed, Statuses: statuses, Given: given,
+		Formed: formed, Statuses: statuses, Given: given, HandedOver: handed,
 	}, nil
 }
 

@@ -616,6 +616,7 @@ func (g *grammar) options(path string, options []OptionSpec, props map[string]bo
 				g.fail(at, "`%s` lists nothing — omit it, or write what is answered", verdict.key)
 				continue
 			}
+			taken := verdictTakes{items: map[string]bool{}}
 			for j, row := range verdict.rows {
 				rowAt := fmt.Sprintf("%s[%d]", at, j)
 				g.answerEntry(rowAt, verdict.key, row)
@@ -623,6 +624,7 @@ func (g *grammar) options(path string, options []OptionSpec, props map[string]bo
 					g.fail(rowAt+".flee", "%s", errOptionPropFlees)
 				}
 				g.rowGive(rowAt+".give", verdict.key, o, row, isProp)
+				g.rowTake(rowAt+".take", verdict.key, o, row, &taken)
 				g.rowPassage(rowAt, row, isProp)
 			}
 		}
@@ -941,13 +943,13 @@ func (g *grammar) until(at string, u *StatusUntilSpec) {
 // its regions and intel records ([grammar.regionIDs], [grammar.intelIDs]).
 func (g *grammar) rowPassage(at string, row AnswerSpec, isProp bool) {
 	grants := 0
-	for _, set := range []bool{row.Give != nil, row.Tells != "", row.Relocate != nil, row.ApplyStatus != nil} {
+	for _, set := range []bool{row.Give != nil, row.Take != nil, row.Tells != "", row.Relocate != nil, row.ApplyStatus != nil} {
 		if set {
 			grants++
 		}
 	}
 	if grants > 1 {
-		g.fail(at, "a row grants one thing: `give`, `tells`, `relocate` or `apply_status`, not two")
+		g.fail(at, "a row grants one thing: `give`, `take`, `tells`, `relocate` or `apply_status`, not two")
 		return
 	}
 	if row.ApplyStatus != nil {
@@ -1001,6 +1003,9 @@ func (g *grammar) answerEntry(at string, key string, entry AnswerSpec) {
 	// judged by [grammar.rowGive] on an option's verdicts.
 	if entry.Give != nil && key != string(encounter.AnswerSuccess) && key != string(encounter.AnswerFailure) {
 		g.fail(at+".give", "give is only on a line's success or failure row: a table row grants nothing")
+	}
+	if entry.Take != nil && key != string(encounter.AnswerSuccess) && key != string(encounter.AnswerFailure) {
+		g.fail(at+".take", "take is only on a line's success or failure row: a table row grants nothing")
 	}
 	if key != string(encounter.AnswerSuccess) && key != string(encounter.AnswerFailure) {
 		if entry.Tells != "" {

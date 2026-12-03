@@ -69,7 +69,12 @@ import (
 // fields by reflection, so `Consequence.Item` and `Consequence.Coins`, two new
 // compiled fields, move it though the castle's file is byte-identical.
 // Old: 46cdde4996969cacf534954ec1b9acff087f3128a034e2aa32bb435353920c72.
-const castleContentHash = "8125edff720e174a061502d5a946e69e09cc0191bbc220aa423982a26f7a48c5"
+//
+// rpg-project#1470 EDIT: a row takes an item or coins. The hash walks compiled
+// fields by reflection, so `Consequence.Take`, one new compiled field, moves it
+// though the castle's file is byte-identical.
+// Old: 8125edff720e174a061502d5a946e69e09cc0191bbc220aa423982a26f7a48c5.
+const castleContentHash = "ddea220fa02b8c8445e3ec7cbbbec7c31090bf8b163d973a8afc9c66daa9ab73"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

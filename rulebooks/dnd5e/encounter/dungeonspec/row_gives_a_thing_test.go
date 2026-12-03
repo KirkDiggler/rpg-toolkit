@@ -142,7 +142,7 @@ func TestARowGivesAThing_Refusals(t *testing.T) {
 		"an item and coins in one entry": {keyRowHead + "              - { item: brass-key, coins: 5 gp, to: speaker }\n", entry,
 			"a give names one of `topic`, `item` or `coins`, not two"},
 		"an item beside tells": {oneEntry + "            tells: cellar\n", "conversations.the-gifts.lines[0].success[0]",
-			"a row grants one thing: `give`, `tells`, `relocate` or `apply_status`, not two"},
+			"a row grants one thing: `give`, `take`, `tells`, `relocate` or `apply_status`, not two"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			requireExactDefect(t, refusals(t, rowThingWith(t, oneEntry, tc.replacement)), tc.path, tc.message)

@@ -1270,6 +1270,20 @@ func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses
 						option.Grants = append(option.Grants, encounter.RowGrant{Row: i, Failure: verdict.failure, Consequence: c})
 					}
 					continue
+				case row.Take != nil:
+					// A ROW'S TAKE (rpg-project#1470): one grant per entry, in the
+					// order written, as a give's list is.
+					for _, entry := range row.Take.Notes {
+						declared := make(map[string]bool, len(items))
+						for id := range items {
+							declared[id] = true
+						}
+						take := thingTakingOf("", &entry, declared, items, func(string, string) {})
+						option.Grants = append(option.Grants, encounter.RowGrant{
+							Row: i, Failure: verdict.failure, Consequence: encounter.Consequence{Take: &take},
+						})
+					}
+					continue
 				case row.Tells != "":
 					c.Tells = encounter.IntelID(key + "/" + row.Tells)
 				case row.Relocate != nil:
@@ -1284,6 +1298,11 @@ func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses
 				option.Grants = append(option.Grants, encounter.RowGrant{Row: i, Failure: verdict.failure, Consequence: c})
 			}
 		}
+		// A LINE THAT TAKES REQUIRES WHAT IT TAKES (rpg-project#1470): the
+		// `has` of each thing any row takes, after the ones the author wrote,
+		// so the offer and every door that weighs a line refuse it for a member
+		// the host does not say has the thing.
+		option.Requires = append(option.Requires, requiredByTakes(opt, option.Requires)...)
 		out = append(out, option)
 	}
 
