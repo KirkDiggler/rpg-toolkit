@@ -1,0 +1,107 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package tableplay
+
+import (
+	"slices"
+
+	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+)
+
+// StepKind names one thing that happened at the table.
+type StepKind string
+
+// The closed pass-1 step kinds.
+const (
+	// StepSat is a player taking a seat.
+	StepSat StepKind = "sat"
+	// StepLeft is a player leaving the table.
+	StepLeft StepKind = "left"
+	// StepSatOut is a player asking not to be dealt in.
+	StepSatOut StepKind = "sat_out"
+	// StepSatIn is a player asking to be dealt in again.
+	StepSatIn StepKind = "sat_in"
+	// StepDealt is a hand opening; Amount is the pot.
+	StepDealt StepKind = "dealt"
+	// StepTurn is a seat becoming the active seat.
+	StepTurn StepKind = "turn"
+	// StepRolled is a seat rolling; Faces are the faces rolled.
+	StepRolled StepKind = "rolled"
+	// StepKept is a seat keeping dice.
+	StepKept StepKind = "kept"
+	// StepFolded is a seat leaving the hand with its stake in the pot.
+	StepFolded StepKind = "folded"
+	// StepPaid is coins owed to a seat; Amount is the coins.
+	StepPaid StepKind = "paid"
+	// StepSettled is the hand closing with its pot paid out.
+	StepSettled StepKind = "settled"
+	// StepVoided is a hand everyone left; Amount is the coins carried.
+	StepVoided StepKind = "voided"
+	// StepButton is the button passing to Seat.
+	StepButton StepKind = "button"
+)
+
+// WalletChange is what the host must add to or take from a player's wallet.
+type WalletChange struct {
+	Member string `json:"member"`
+	Delta  int    `json:"delta"` // copper; negative takes
+}
+
+// Step is one thing that happened at the table, for the story.
+type Step struct {
+	Kind   StepKind `json:"kind"`
+	Seat   string   `json:"seat,omitempty"`   // who it is about; the actor for the record
+	Faces  []int    `json:"faces,omitempty"`  // rolled: the faces rolled; kept: the faces kept this time
+	Kept   []int    `json:"kept,omitempty"`   // kept: every face the seat has kept so far
+	Done   bool     `json:"done,omitempty"`   // kept: the seat's hand is complete
+	Total  int      `json:"total,omitempty"`  // kept: the seat's total so far
+	Amount int      `json:"amount,omitempty"` // dealt: the pot; paid: coins paid; voided: coins carried; all copper
+	View   View     `json:"view"`             // the whole table after this step
+}
+
+// stepFor maps one leaf milestone to a step, without its view. SeatDone and
+// HandReady make no step (ok is false): SeatDone is told by the kept step's
+// Done and Total, and a ready hand settles at once. dealer names the seat
+// that opened the hand; keep is the leaf's output when the milestone came
+// from Keep; table is read for the faces a seat has kept.
+func stepFor(m tablegame.Milestone, dealer string, keep *tablegame.KeepOutput, table *tablegame.Table) (Step, bool) {
+	seat := string(m.Seat)
+	switch m.Kind {
+	case tablegame.SeatTaken:
+		return Step{Kind: StepSat, Seat: seat}, true
+	case tablegame.SeatLeft:
+		return Step{Kind: StepLeft, Seat: seat}, true
+	case tablegame.SeatFolded:
+		return Step{Kind: StepFolded, Seat: seat}, true
+	case tablegame.HandOpened:
+		return Step{Kind: StepDealt, Seat: dealer, Amount: m.Amount}, true
+	case tablegame.TurnStarted:
+		return Step{Kind: StepTurn, Seat: seat}, true
+	case tablegame.Rolled:
+		return Step{Kind: StepRolled, Seat: seat, Faces: slices.Clone(m.Faces)}, true
+	case tablegame.Kept:
+		st := Step{Kind: StepKept, Seat: seat, Faces: slices.Clone(m.Faces)}
+		if keep != nil {
+			st.Done, st.Total = keep.Done, keep.Total
+		}
+		if hand, err := table.Hand(); err == nil {
+			for _, hs := range hand.Seats {
+				if hs.Seat == m.Seat {
+					st.Kept = slices.Clone(hs.Kept)
+				}
+			}
+		}
+		return st, true
+	case tablegame.Paid:
+		return Step{Kind: StepPaid, Seat: seat, Amount: m.Amount}, true
+	case tablegame.Settled:
+		return Step{Kind: StepSettled}, true
+	case tablegame.HandVoided:
+		return Step{Kind: StepVoided, Amount: m.Amount}, true
+	case tablegame.ButtonMoved:
+		return Step{Kind: StepButton, Seat: seat}, true
+	default:
+		return Step{}, false
+	}
+}
