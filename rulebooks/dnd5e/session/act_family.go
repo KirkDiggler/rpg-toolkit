@@ -196,11 +196,18 @@ func decodePieces(recipient, tag, beat string, payload []byte) ([]piece, error) 
 		var p struct {
 			Holder string `json:"holder"`
 			Prop   string `json:"prop"`
+			// From is who handed it over (rpg-project#1448): present on a
+			// hand-over, absent on a pick-up.
+			From string `json:"from"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, err
 		}
-		return one(actPiece(HoldAct{By: member(p.Holder), Prop: prop(p.Prop)}))
+		act := HoldAct{By: member(p.Holder), Prop: prop(p.Prop)}
+		if p.From != "" {
+			act.From = member(p.From)
+		}
+		return one(actPiece(act))
 	case encounter.BeatDropped:
 		var p struct {
 			Member   string           `json:"member"`

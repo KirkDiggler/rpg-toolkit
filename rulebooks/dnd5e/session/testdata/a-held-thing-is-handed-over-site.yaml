@@ -1,0 +1,236 @@
+# A HELD THING IS HANDED OVER (rpg-project#1448): the creature-holds-a-thing site
+# (a-creature-holds-a-thing-site.yaml) with lines on the guard whose rows hand a
+# held thing over (encounter v0.302.0). The guard holds the brass key from the
+# first moment; a purse lies on the floor beside the party. Lines: give-key gives
+# the key for nothing; take-purse takes the purse; buy-key takes 5 gp and gives
+# the key; give-coins gives 5 gp; earn-key is checked and its success gives the key.
+#
+version: 5
+key: a-held-thing-is-handed-over-site
+play: {void: transparent, lighting: bright, standing: centre-covered}
+factions:
+  - {id: garrison}
+dispositions:
+  - between: [garrison, party]
+    stance: neutral
+room:
+  version: 3
+  id: a-creature-starts-holding-room
+  name: A Creature Starts Holding Site
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene:
+    version: 3
+    id: a-creature-starts-holding-scene
+    name: A Creature Starts Holding Site
+    items:
+      - id: dish
+        kind: prop
+        assetRef: dnd5e:props:dark-fortress:altar_01
+        label: Dish
+        transform: {x: 4.33, y: 0, z: 16.5, rotationY: 0}
+      - id: brass-key
+        kind: prop
+        assetRef: dnd5e:props:dark-fortress:altar_01
+        label: Brass key
+        transform: {x: 1.73, y: 0, z: 14.25, rotationY: 0}
+      - id: lantern
+        kind: prop
+        assetRef: dnd5e:props:dark-fortress:altar_01
+        label: Lantern
+        transform: {x: 0.0, y: 0, z: 14.25, rotationY: 0}
+      - id: purse
+        kind: prop
+        assetRef: dnd5e:props:dark-fortress:altar_01
+        label: Purse
+        transform: {x: -1.73, y: 0, z: 14.25, rotationY: 0}
+    groups: []
+  room:
+    implicitRegionId: a-creature-starts-holding-region
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line:
+          start: {x: -9.5, z: 9.75}
+          end: {x: 9.5, z: 9.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 19, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door: {id: gate-wall-door, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+      - id: gate-corner-wall
+        label: gate-corner-wall
+        line:
+          start: {x: -3.897114317029974, z: 9.75}
+          end: {x: -3.897114317029974, z: 11.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 2.0, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-west-wall
+        label: gatehouse-west-wall
+        line:
+          start: {x: -7.794228634059947, z: 9.75}
+          end: {x: -7.794228634059947, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-east-wall
+        label: gatehouse-east-wall
+        line:
+          start: {x: 8.660254037844386, z: 9.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-south-wall
+        label: gatehouse-south-wall
+        line:
+          start: {x: -7.794228634059947, z: 18.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 16.454482671904334, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: be88f72a-91bb-4568-baea-6b3c8e99ccd8
+            position: 7.901156922328045
+            width: 1.8749944567680359
+            door: {id: 26369b41-e58f-475d-963a-95086d4cd868, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+    regions:
+      - id: a-creature-starts-holding-region
+        name: A Creature Starts Holding Site
+        lighting: {intensity: 1}
+        cells:
+          - r: 5
+            q: [[-7, 2]]
+          - r: 6
+            q: [[-7, 2]]
+          - r: 7
+            q: [[-11, 5]]
+          - r: 8
+            q: [[-12, 4]]
+          - r: 9
+            q: [[-12, 4]]
+          - r: 10
+            q: [[-13, 3]]
+          - r: 11
+            q: [[-13, 3]]
+          - r: 12
+            q: [[-14, 2]]
+          - r: 13
+            q: [[-14, 2]]
+          - r: 14
+            q: [[-15, 1]]
+          - r: 15
+            q: [[-15, 1]]
+          - r: 16
+            q: [[-16, 0]]
+          - r: 17
+            q: [[-16, 0]]
+    propDeclarations:
+      dish:
+        blocksMovement: false
+        blocksLineOfSight: false
+        footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}
+      brass-key:
+        blocksMovement: false
+        blocksLineOfSight: false
+        footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}
+      lantern:
+        blocksMovement: false
+        blocksLineOfSight: false
+        footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}
+      purse:
+        blocksMovement: false
+        blocksLineOfSight: false
+        footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}
+    arrangementDeclarations: {}
+    monsterDeclarations:
+      - id: guard-1
+        ref: dnd5e:monsters:goblin
+        startingCell:
+          location: {q: -5, r: 9}
+          facing: s
+    partyStart: {q: -4, r: 11}
+    monsterBindings:
+      guard-1:
+        faction: garrison
+        holds:
+          - gate-rumour
+          - brass-key
+        options:
+          - use: the-hand-overs
+    propBindings:
+      dish: {}
+      brass-key:
+        holdable: true
+      lantern:
+        holdable: true
+      purse:
+        holdable: true
+    doorBindings:
+      gate-wall-door:
+        locked: [{ key: brass-key }]
+      26369b41-e58f-475d-963a-95086d4cd868:
+        closed: true
+
+intel:
+  - id: gate-rumour
+    reveals:
+      fact: the-gate-is-watched
+
+customItems:
+  # A thing TAKEN into the inventory, no key: a custom item is refused as a lock's key.
+  toy-soldier:
+    name: Toy soldier
+    unique: true
+
+conversations:
+  the-hand-overs:
+    lines:
+      - id: give-key
+        say: Could I have the key?
+        success:
+          - say: Take it, and be quick.
+            give: { prop: brass-key, to: speaker }
+      - id: take-purse
+        say: Is this your purse?
+        success:
+          - say: Saw who?
+            take: { prop: purse }
+      - id: buy-key
+        say: What would the key cost me?
+        success:
+          - say: Five gold. Done.
+            take: { coins: 5 gp }
+            give: { prop: brass-key, to: speaker }
+      - id: give-coins
+        say: Is there coin in this for us?
+        success:
+          - say: Five gold, for the trouble.
+            give:
+              - { coins: 5 gp, to: speaker }
+      - id: earn-key
+        say: The servants sent me for the key.
+        check:
+          - ability: persuasion
+            dc: 11
+        success:
+          - say: Go on, then.
+            give: { prop: brass-key, to: speaker }
+        failure:
+          - say: I do not think so.
