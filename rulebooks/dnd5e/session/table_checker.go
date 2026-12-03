@@ -62,6 +62,16 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *tableplay.SkillAsk) (*
 		return nil, translateCheck(in.Member, err)
 	}
 
+	// What the roll changed on a sheet is kept, never dropped: nothing in a
+	// Perception or Sleight of Hand roll is known to change one (see the PR),
+	// but a change that did happen is the table's to save with the move.
+	for _, dirty := range out.DirtyCharacters {
+		c.held.hold(dirty)
+	}
+	for _, dirty := range out.DirtyMonsters {
+		c.scope.replaceMonsterSheet(dirty)
+	}
+
 	return scoreOf(out)
 }
 

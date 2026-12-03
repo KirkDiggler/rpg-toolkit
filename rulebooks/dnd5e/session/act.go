@@ -397,6 +397,23 @@ func peekShareable(payload []byte) bool {
 	return peek.Data.Shareable
 }
 
+// peekCaught is the seat a shareable table step names as the one who turned a
+// die, "" for any other entry. It is the one seat the step is never shown to.
+func peekCaught(payload []byte) string {
+	var peek struct {
+		Beat string `json:"beat"`
+		Data struct {
+			Seat      string `json:"seat"`
+			Shareable bool   `json:"shareable"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(payload, &peek); err != nil || peek.Beat != encounter.BeatTableStep || !peek.Data.Shareable {
+		return ""
+	}
+
+	return peek.Data.Seat
+}
+
 // peekBeat is the payload's declared beat name, "" when it names none.
 func peekBeat(payload []byte) string {
 	var peek struct {

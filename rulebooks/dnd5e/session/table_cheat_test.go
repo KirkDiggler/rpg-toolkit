@@ -235,13 +235,15 @@ func TestAtSharedViewAFriendIsShownASpottedStep(t *testing.T) {
 	friend, ok := actOf(t, s, "carol", tableplay.StepSpotted)
 	require.True(t, ok, "the table's sharing is unwritten: bob's friend is shown it")
 	require.Equal(t, "bob", friend.Step.Spotter)
+	require.NotContains(t, kindsOf(t, s, "alice"), tableplay.StepSpotted,
+		"the one caught is never told who caught them, though she is bob's friend too")
 }
 
 func TestTableSharingOwnKeepsASpottedStepFromFriends(t *testing.T) {
 	s := bobWatchesAliceTurns(t, ownTable, 10)
 	_, mine := actOf(t, s, "bob", tableplay.StepSpotted)
 	require.True(t, mine, "the spotter holds it")
-	require.NotContains(t, kindsOf(t, s, "carol"), tableplay.StepSpotted)
+	require.NotContains(t, kindsOf(t, s, "carol"), tableplay.StepSpotted, "at own, the third friend is not shown it either")
 	require.NotContains(t, kindsOf(t, s, "alice"), tableplay.StepSpotted)
 }
 
@@ -456,6 +458,44 @@ func TestNothingAnotherSeatCanSeeDiffersForATurn(t *testing.T) {
 	for _, who := range []string{"bob", "carol"} {
 		require.NotEmpty(t, straight[who], "%s receives the roll's steps", who)
 		require.Equal(t, straight[who], turned[who], "%s receives the same acts, in the same order, turn or no turn", who)
+	}
+}
+
+// TestTheTurnerCannotTellACatchAtEitherSetting: what the turner receives for
+// a turn that was caught equals what she receives for one that was not, at the
+// party's default sharing and at own. Positive first: the spotter does hold
+// the difference.
+func TestTheTurnerCannotTellACatchAtEitherSetting(t *testing.T) {
+	for name, setting := range map[string]struct {
+		table string
+		pairs []string
+	}{
+		"default": {cheatTable, nil},
+		"own":     {ownTable, []string{siteKey, ownParty}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			received := func(cheat int) ([]string, *tableScene) {
+				s := bobWatchesAliceTurns(t, setting.table, cheat, setting.pairs...)
+				_, err := s.rawMove("alice", session.TableMoveShow)
+				require.NoError(t, err)
+				var out []string
+				for _, act := range actsOf(t, s.mgr, "alice", "").Acts {
+					line := act.Verb + " " + fmt.Sprintf("%T", act.Body)
+					if step, ok := act.Body.(session.TableStepAct); ok {
+						line += " " + string(step.Step.Kind) + " " + step.Step.Seat
+					}
+					out = append(out, line)
+				}
+
+				return out, s
+			}
+			caught, caughtScene := received(10)
+			uncaught, uncaughtScene := received(20)
+			require.Contains(t, kindsOf(t, caughtScene, "bob"), tableplay.StepSpotted, "the spotter holds the catch")
+			require.NotContains(t, kindsOf(t, uncaughtScene, "bob"), tableplay.StepSpotted)
+			require.NotEmpty(t, caught)
+			require.Equal(t, uncaught, caught, "the turner receives the same acts, caught or not")
+		})
 	}
 }
 
