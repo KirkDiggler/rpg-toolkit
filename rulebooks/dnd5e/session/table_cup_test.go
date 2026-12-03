@@ -221,3 +221,36 @@ func TestTheBeatReachesTheGameAtLaunch(t *testing.T) {
 	require.Zero(t, newTableScene(t).sitting().Settings.Game.RollBeatSeconds, "a site that names no beat has none")
 	require.Equal(t, 3, newBeatScene(t).sitting().Settings.Game.RollBeatSeconds)
 }
+
+// TestTheMoversOwnViewComesBackFromAMove: the table a move returns is the view
+// of the one who moved. Positive first: the roller's own roll output carries
+// her faces; then another seat's move, while her roll is under the cup, shows
+// her cup and not what is under it.
+func TestTheMoversOwnViewComesBackFromAMove(t *testing.T) {
+	s := newTableScene(t)
+	s.script(handScript()...)
+	s.move("alice", session.TableMoveSit)
+	s.move("bob", session.TableMoveSit)
+	s.move("alice", session.TableMoveDeal)
+	seatIn := func(view tableplay.View, seat string) tableplay.HandSeatView {
+		require.NotNil(t, view.Hand)
+		for _, hs := range view.Hand.Seats {
+			if hs.Member == seat {
+				return hs
+			}
+		}
+		t.Fatalf("no seat %s", seat)
+
+		return tableplay.HandSeatView{}
+	}
+
+	rolled, err := s.rawMove("alice", session.TableMoveRoll)
+	require.NoError(t, err)
+	require.NotEmpty(t, seatIn(rolled.Table, "alice").Rolled, "the roller's own output carries her faces")
+
+	out, err := s.rawMove("bob", session.TableMoveSitOut)
+	require.NoError(t, err)
+	theirs := seatIn(out.Table, "alice")
+	require.True(t, theirs.UnderCup, "another seat's move shows her roll under the cup")
+	require.Empty(t, theirs.Rolled, "and not the faces")
+}
