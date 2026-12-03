@@ -395,3 +395,121 @@ func (s *AbilityCheckTestSuite) TestChainAddsBonus() {
 	s.Require().NoError(dnd5eEvents.ValidateRollCalculation(result.Calculation))
 	s.Equal("cleric", result.Calculation.Components[2].Source.SourceID, "the bonus names the cleric")
 }
+
+// situation is a source the CALLER brings from the situation, not from a
+// condition on the checker. Its ref is a test fixture only.
+func situation(name string) dnd5eEvents.CheckModifierSource {
+	return dnd5eEvents.CheckModifierSource{
+		Name: name, SourceType: "situation",
+		SourceRef: &core.Ref{Module: refs.Module, Type: refs.TypeRules, ID: "situation-under-test"},
+		EntityID:  "hero",
+	}
+}
+
+func (s *AbilityCheckTestSuite) TestTheSituationImposesDisadvantage() {
+	s.mockRoller.EXPECT().RollN(s.ctx, 2, 20).Return([]int{18, 5}, nil)
+	in := s.stealthInput(15, 4)
+	in.Imposed = []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once")}
+
+	result, err := MakeAbilityCheck(s.ctx, in)
+	s.Require().NoError(err)
+
+	s.Equal(5, result.Roll)
+	trace := s.d20Trace(result)
+	s.Equal("2d20", trace.Notation)
+	s.Equal([]int{1}, trace.KeptIndices)
+	s.Require().NotNil(trace.Keep)
+	s.Equal(dnd5eEvents.KeepDisadvantage, trace.Keep.Rule)
+	s.Require().Len(trace.Keep.Imposed, 1)
+	s.Equal("Watching and cheating at once", trace.Keep.Imposed[0].Name)
+	s.Equal("hero", trace.Keep.Imposed[0].SourceID)
+	s.Empty(trace.Keep.Granted)
+}
+
+func (s *AbilityCheckTestSuite) TestTheSituationGrantsAdvantage() {
+	s.mockRoller.EXPECT().RollN(s.ctx, 2, 20).Return([]int{8, 15}, nil)
+	in := s.stealthInput(15, 4)
+	in.Granted = []dnd5eEvents.CheckModifierSource{situation("Watched")}
+
+	result, err := MakeAbilityCheck(s.ctx, in)
+	s.Require().NoError(err)
+
+	s.Equal(15, result.Roll)
+	trace := s.d20Trace(result)
+	s.Require().NotNil(trace.Keep)
+	s.Equal(dnd5eEvents.KeepAdvantage, trace.Keep.Rule)
+	s.Require().Len(trace.Keep.Granted, 1)
+	s.Equal("Watched", trace.Keep.Granted[0].Name)
+}
+
+func (s *AbilityCheckTestSuite) TestASituationAndAConditionCancel() {
+	s.mockRoller.EXPECT().Roll(s.ctx, 20).Return(11, nil)
+	s.subscribeModifier(true, "Helped", refs.Conditions.Helped(), "ally")
+	in := s.stealthInput(15, 4)
+	in.Imposed = []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once")}
+
+	result, err := MakeAbilityCheck(s.ctx, in)
+	s.Require().NoError(err)
+
+	trace := s.d20Trace(result)
+	s.Equal("1d20", trace.Notation)
+	s.Require().NotNil(trace.Keep)
+	s.Equal(dnd5eEvents.KeepCancelled, trace.Keep.Rule)
+	s.Require().Len(trace.Keep.Granted, 1)
+	s.Equal("Helped", trace.Keep.Granted[0].Name)
+	s.Require().Len(trace.Keep.Imposed, 1)
+	s.Equal("Watching and cheating at once", trace.Keep.Imposed[0].Name)
+}
+
+func (s *AbilityCheckTestSuite) TestTheSituationComesFirstInTheRecord() {
+	s.mockRoller.EXPECT().RollN(s.ctx, 2, 20).Return([]int{18, 5}, nil)
+	s.subscribeModifier(false, "Untrained", refs.Rules.Untrained(), "hero")
+	in := s.stealthInput(15, 4)
+	in.Imposed = []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once")}
+	ref := in.Imposed[0].SourceRef
+
+	result, err := MakeAbilityCheck(s.ctx, in)
+	s.Require().NoError(err)
+
+	trace := s.d20Trace(result)
+	s.Require().NotNil(trace.Keep)
+	names := []string{}
+	for _, imposed := range trace.Keep.Imposed {
+		names = append(names, imposed.Name)
+	}
+	s.Equal([]string{"Watching and cheating at once", "Untrained"}, names)
+	s.Len(in.Imposed, 1, "the caller's slice is not grown by the chain")
+	s.Same(ref, in.Imposed[0].SourceRef)
+}
+
+func (s *AbilityCheckTestSuite) TestTheCallersSourcesAreNotAliasedByTheEvent() {
+	s.mockRoller.EXPECT().RollN(s.ctx, 2, 20).Return([]int{18, 5}, nil)
+	checkChain := dnd5eEvents.AbilityCheckChain.On(s.bus)
+	_, err := checkChain.SubscribeWithChain(s.ctx,
+		func(_ context.Context, e *dnd5eEvents.AbilityCheckChainEvent,
+			c chain.Chain[*dnd5eEvents.AbilityCheckChainEvent],
+		) (chain.Chain[*dnd5eEvents.AbilityCheckChainEvent], error) {
+			// a subscriber that scribbles on the refs it was handed.
+			for _, src := range e.DisadvantageSources {
+				src.SourceRef.ID = "scribbled"
+			}
+			return c, nil
+		})
+	s.Require().NoError(err)
+	in := s.stealthInput(15, 4)
+	in.Imposed = []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once")}
+
+	_, err = MakeAbilityCheck(s.ctx, in)
+	s.Require().NoError(err)
+	s.Equal("situation-under-test", in.Imposed[0].SourceRef.ID)
+}
+
+func (s *AbilityCheckTestSuite) TestASituationWithoutARefIsRefusedBeforeAnyDie() {
+	in := s.stealthInput(15, 4)
+	in.Imposed = []dnd5eEvents.CheckModifierSource{{Name: "x", SourceType: "situation", EntityID: "hero"}}
+
+	result, err := MakeAbilityCheck(s.ctx, in)
+	s.Require().Error(err)
+	s.Nil(result)
+	s.Contains(err.Error(), "source ref is required")
+}

@@ -66,6 +66,21 @@ type AbilityCheckInput struct {
 
 	// ModifierSource is the canonical source for Modifier.
 	ModifierSource dnd5eEvents.RollSource
+
+	// Granted are advantage sources the CALLER brings from the situation
+	// (a seat watched for the rest of a sitting), seeded onto the
+	// AbilityCheckChain event before it fires. They join the chain before the
+	// fold, so a condition that imposes disadvantage cancels them exactly as
+	// it cancels a condition's advantage (rolls.RollD20 holds the rule).
+	// Each needs a ref, a name and the entity it belongs to, or the check is
+	// refused before any die is rolled. Empty is a check with no situation,
+	// which behaves as it always did.
+	Granted []dnd5eEvents.CheckModifierSource
+
+	// Imposed are disadvantage sources the CALLER brings from the situation
+	// (watching and cheating in the same hand), seeded the same way and
+	// under the same rules as Granted.
+	Imposed []dnd5eEvents.CheckModifierSource
 }
 
 // AbilityCheckResult contains the outcome of an ability check.
@@ -117,6 +132,7 @@ type AbilityCheckResult struct {
 //   - Advantage + Disadvantage cancellation (single d20)
 //   - Natural 1 and natural 20 detection
 //   - Chain event modifiers (advantage, disadvantage, bonuses from conditions/features)
+//   - Situational advantage and disadvantage the caller brings (Granted, Imposed), meeting the chain's by the same rule
 //
 // EventBus and CheckerID are required — supplied, never defaulted, refused
 // loudly when absent. An ability check consults the chain, period: the day a
@@ -165,6 +181,11 @@ func MakeAbilityCheck(ctx context.Context, input *AbilityCheckInput) (*AbilityCh
 		Skill:     input.Skill,
 		Ability:   ability,
 		DC:        input.DC,
+		// The caller's situation goes in first, cloned so a subscriber that
+		// edits the event never edits the caller's slice or refs; the chain's
+		// own sources append after them.
+		AdvantageSources:    cloneCheckSources(input.Granted),
+		DisadvantageSources: cloneCheckSources(input.Imposed),
 	}
 
 	// Create chain and fire through subscribers
@@ -241,6 +262,23 @@ func MakeAbilityCheck(ctx context.Context, input *AbilityCheckInput) (*AbilityCh
 // checkRollSources maps the chain's modifier sources onto the calculation's
 // sourced-fact type. One function, so the keep record and the log cannot spell
 // the same rule two ways.
+// cloneCheckSources copies the caller's situational sources so the chain event
+// owns its own slice and refs. An empty input is nil.
+func cloneCheckSources(in []dnd5eEvents.CheckModifierSource) []dnd5eEvents.CheckModifierSource {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]dnd5eEvents.CheckModifierSource, len(in))
+	for i, s := range in {
+		out[i] = s
+		if s.SourceRef != nil {
+			ref := *s.SourceRef
+			out[i].SourceRef = &ref
+		}
+	}
+	return out
+}
+
 func checkRollSources(sources []dnd5eEvents.CheckModifierSource) []dnd5eEvents.RollSource {
 	if len(sources) == 0 {
 		return nil
