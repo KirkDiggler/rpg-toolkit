@@ -76,7 +76,14 @@ func (m *Manager) settleCheckWindow(
 			return withdrawCheck(scope, window, w, heldReason(refusal))
 		}
 	}
-	checked, err := scope.enc.CheckRollWindow(&encounter.RollWindowCheckInput{Window: w.Story.RollWindow})
+	// WHAT THE MEMBER HAS NOW (rpg-project#1448): a waiting line is weighed with
+	// what is on their sheet at this commit, not what was there when it was
+	// said. One that required a thing they no longer hold is unlandable.
+	has, err := m.scopeHasKeys(ctx, scope, w.Audience)
+	if err != nil {
+		return err
+	}
+	checked, err := scope.enc.CheckRollWindow(&encounter.RollWindowCheckInput{Window: w.Story.RollWindow, Has: has})
 	if errors.Is(err, encounter.ErrNoRollWindow) {
 		// The encounter holds no record of this window (it was closed already):
 		// nothing is left for the question to be about.

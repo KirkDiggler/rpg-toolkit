@@ -640,7 +640,8 @@ type ItemRefusal struct {
 	Message string
 }
 
-// CoinsRefusal is one sum of coins a row gives that the rules cannot read.
+// CoinsRefusal is one sum of coins a row gives, or a line requires
+// (rpg-project#1448), that the rules cannot read.
 type CoinsRefusal struct {
 	// OptionID is the line or thing the row belongs to.
 	OptionID string
