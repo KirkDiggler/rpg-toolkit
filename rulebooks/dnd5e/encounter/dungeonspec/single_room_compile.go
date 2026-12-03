@@ -386,6 +386,8 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 		// (rpg-project#555, design law C1): nil when the document declares
 		// none, so every room authored before them compiles as it did.
 		Templates: templatesOf(spec.Templates),
+		// AND THE TABLES, each seat read off the minted placement.
+		GameTables: gameTablesOf(spec.Games, spec.GameTables, monsters),
 	}, nil
 }
 
