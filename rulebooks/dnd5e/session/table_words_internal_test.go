@@ -1,0 +1,104 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package session
+
+// table_words_internal_test.go pins rpg-project#1504: a refused table move is
+// told in a sentence a player can read, after the sentinel's own words, with no
+// package name and no member id.
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+)
+
+// innerRefusal is an inner error as tableplay words it, with a character id in it.
+func innerRefusal(inner error) error { return fmt.Errorf("tableplay: %w: char_8f3a21", inner) }
+
+func sittingStake(copper int, out ...string) tableplay.SittingData {
+	return tableplay.SittingData{
+		Settings:   tableplay.Settings{Stake: currency.FromCopper(copper)},
+		SittingOut: out,
+	}
+}
+
+// refusals is every table refusal with the sentence a player reads.
+var refusals = []struct {
+	name     string
+	inner    error
+	sitting  tableplay.SittingData
+	sentinel error
+	sentence string
+}{
+	{"already seated", tableplay.ErrAlreadySeated, sittingStake(20), ErrAlreadyAtTable,
+		"You are already sitting at this table."},
+	{"not seated", tableplay.ErrNotSeated, sittingStake(20), ErrNotAtTable,
+		"You are not sitting at this table. Sit down first."},
+	{"guard seat", tableplay.ErrGuardSeat, sittingStake(20), ErrNotAtTable,
+		"That seat belongs to a guard, not to you."},
+	{"table full", tableplay.ErrTableFull, sittingStake(20), ErrTableFull,
+		"Every seat at this table is taken."},
+	{"hand open", tableplay.ErrHandOpen, sittingStake(20), ErrHandOpen,
+		"A hand is being played, so a new one cannot be dealt until it ends."},
+	{"no hand", tableplay.ErrNoHand, sittingStake(20), ErrNoHand,
+		"No hand is being played. Someone must deal first."},
+	{"not enough seats", tableplay.ErrNotEnoughSeats, sittingStake(20), ErrNotEnoughSeats,
+		"A hand needs at least two players who can be dealt in."},
+	{"cannot cover, sitting out", tableplay.ErrCannotCover, sittingStake(20, "char_8f3a21"), ErrCannotCover,
+		"You are sitting out of this hand, so you cannot deal it."},
+	{"cannot cover, short", tableplay.ErrCannotCover, sittingStake(20), ErrCannotCover,
+		"You cannot cover the stake of 2 silver, so you cannot be dealt in."},
+	{"not your turn", tableplay.ErrNotYourTurn, sittingStake(20), ErrNotYourTurn,
+		"It is not your turn at this table."},
+	{"must roll", tablegame.ErrMustRoll, sittingStake(20), ErrBadTableMove,
+		"You must roll your dice first."},
+	{"must keep", tablegame.ErrMustKeep, sittingStake(20), ErrBadTableMove,
+		"You must keep dice from your roll before you roll again."},
+	{"bad pick", tablegame.ErrBadPick, sittingStake(20), ErrBadTableMove,
+		"Those dice cannot be kept. Pick dice that are showing, each only once."},
+	{"keep too few", tablegame.ErrKeepTooFew, sittingStake(20), ErrBadTableMove,
+		"You must keep more dice than that."},
+}
+
+func TestEveryTableRefusalIsASentenceAPlayerCanRead(t *testing.T) {
+	for _, tc := range refusals {
+		t.Run(tc.name, func(t *testing.T) {
+			err := translateTable(innerRefusal(tc.inner), "char_8f3a21", tc.sitting)
+			require.ErrorIs(t, err, tc.sentinel)
+			require.Equal(t, tc.sentinel.Error()+": "+tc.sentence, err.Error())
+			for _, leak := range []string{"tableplay", "tablegame", "char_"} {
+				require.NotContains(t, err.Error(), leak)
+			}
+			require.False(t, errors.Is(err, tableplay.ErrNilInput), "no inner sentinel is reachable")
+		})
+	}
+}
+
+// TestAFailureThatIsNoPlayersRefusalKeepsItsCause: the default branch also
+// takes a failing dice seam and a cancelled context, so the cause stays after
+// the sentence and no inner sentinel is reachable through it.
+func TestAFailureThatIsNoPlayersRefusalKeepsItsCause(t *testing.T) {
+	cause := errors.New("the dice seam failed")
+	for _, inner := range []error{tableplay.ErrBadSettings, cause} {
+		err := translateTable(fmt.Errorf("tableplay: %w", inner), "char_8f3a21", sittingStake(20))
+		require.ErrorIs(t, err, ErrInvalidSession)
+		require.Contains(t, err.Error(), "This table is in a state it cannot be played from: ")
+		require.Contains(t, err.Error(), inner.Error(), "the cause is not lost")
+		require.NotErrorIs(t, err, inner, "and is not reachable")
+	}
+}
+
+func TestCoinWordsReadAsCoins(t *testing.T) {
+	require.Equal(t, "0 copper", coinWords(0))
+	require.Equal(t, "2 silver", coinWords(20))
+	require.Equal(t, "1 gold, 2 silver, 3 copper", coinWords(123))
+	require.False(t, strings.Contains(coinWords(1247), "cp"))
+}
