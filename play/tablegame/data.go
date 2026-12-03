@@ -86,6 +86,9 @@ func LoadTable(data TableData, rules Rules) (*Table, error) {
 	}
 
 	if data.Hand != nil {
+		if data.Carry > 0 {
+			return nil, invalid("carry %d while a hand is open", data.Carry)
+		}
 		h, err := t.loadHand(data.Hand)
 		if err != nil {
 			return nil, err
