@@ -132,7 +132,9 @@ const (
 	// a coin means is the rulebook's (design law C1), so the encounter keeps
 	// the step as the rulebook wrote it, in [TableStepDetail], as
 	// [OutcomeBought] keeps [TradeDetail]. It costs no round of the world, and
-	// its audience is every current member, as every outcome's is.
+	// its audience is the rulebook's when it names one
+	// ([TableStepDetail.Told], [TableStepDetail.RecordOnly]), and otherwise
+	// every current member, as every outcome's is.
 	OutcomeTableStep OutcomeKind = "table_step"
 )
 
@@ -381,6 +383,18 @@ type TableStepDetail struct {
 	Table string          `json:"table"` // the table's id
 	Step  string          `json:"step"`  // the step's kind, opaque here
 	Data  json.RawMessage `json:"data"`  // the step's detail, opaque here
+
+	// Told names the members this step is told to. Empty, with RecordOnly
+	// false, tells every current member, as every outcome is told. Each
+	// named member must be a current member, named once; the actor is not
+	// added (the rulebook decides who hears a table step). Set, it is the
+	// step's whole audience: the default policy (audienceFor) is not asked.
+	// It is where the step goes, not part of it, so it is not in the payload.
+	Told []MemberID `json:"-"`
+
+	// RecordOnly tells the step to no one: it is in the run's record
+	// (ReadRecord) and in no member's story. It cannot be set with Told.
+	RecordOnly bool `json:"-"`
 }
 
 // ExperienceDetail is the closed, rulebook-neutral story shape for one grant
@@ -965,9 +979,13 @@ func (e *Encounter) appendTrainAndNotice(
 			pays[i] = off
 		}
 		for j, beat := range unit.beats {
+			audience := e.audienceFor(subjectBeat, beat.subjects...)
+			if beat.fixedAudience {
+				audience = beat.told
+			}
 			appended, err := e.appendBeat(&record.AppendInput{
 				At:       uint64(e.clock.ToData().HighWater),
-				Audience: e.audienceFor(subjectBeat, beat.subjects...),
+				Audience: audience,
 				Tags:     map[string]string{"tag": "outcome"},
 				Payload:  beat.payload,
 			})
@@ -1197,6 +1215,23 @@ func (e *Encounter) prepareRecord(in *RecordInput) ([]preparedActivationBeat, er
 		}
 		if len(in.Targets) > 0 {
 			return nil, fmt.Errorf("record: a table step names no targets: %w", ErrInvalidData)
+		}
+		if in.Table.RecordOnly && len(in.Table.Told) > 0 {
+			return nil, fmt.Errorf("record: a table step is told to seats or to the record only, not both: %w",
+				ErrInvalidData)
+		}
+		seen := make(map[MemberID]bool, len(in.Table.Told))
+		for _, id := range in.Table.Told {
+			switch {
+			case id == "":
+				return nil, fmt.Errorf("record: a table step is told to an empty member id: %w", ErrNoMember)
+			case seen[id]:
+				return nil, fmt.Errorf("record: a table step is told to %q twice: %w", id, ErrInvalidData)
+			}
+			if _, ok := e.members[id]; !ok {
+				return nil, fmt.Errorf("record: a table step is told to %q, who is not a member: %w", id, ErrNotMember)
+			}
+			seen[id] = true
 		}
 	} else if in.Table != nil {
 		return nil, fmt.Errorf("record: table step detail does not match outcome kind %q: %w", in.Kind, ErrInvalidData)
@@ -1452,5 +1487,13 @@ func (e *Encounter) prepareRecord(in *RecordInput) ([]preparedActivationBeat, er
 		subjects = experienceSubjects(subjects, experience)
 	}
 	prepared := []preparedActivationBeat{{payload: beatBytes, subjects: subjects}}
+	if in.Kind == OutcomeTableStep && (in.Table.RecordOnly || len(in.Table.Told) > 0) {
+		// The rulebook stated who hears this step: that is its whole audience,
+		// and the default policy is not asked. A record-only step is an empty
+		// non-nil audience, which the record keeps as "no viewer".
+		told := append([]MemberID{}, in.Table.Told...)
+		sort.Slice(told, func(i, j int) bool { return told[i] < told[j] })
+		prepared[0].fixedAudience, prepared[0].told = true, told
+	}
 	return append(prepared, breakBeats...), nil
 }

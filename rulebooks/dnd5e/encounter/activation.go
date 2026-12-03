@@ -216,6 +216,13 @@ type RecordActivationOutput struct {
 type preparedActivationBeat struct {
 	payload  []byte
 	subjects []MemberID
+
+	// told is the beat's whole audience when fixedAudience is true, and empty
+	// then means no viewer. A rulebook that states who hears a beat sets
+	// both; every other construction leaves them zero and the default policy
+	// ([Encounter.audienceFor]) answers.
+	told          []MemberID
+	fixedAudience bool
 }
 
 type activatedPayload struct {
