@@ -499,6 +499,20 @@ func (e *Encounter) Unlock(in *UnlockInput) (*UnlockOutput, error) {
 			door.id, in.Applied.DC, ErrBadDoor)
 	}
 
+	// A KEY OPENS OR IT IS NOT USED (rpg-project#1476): the host read the sheet
+	// and found the item carried, and says so; nothing was rolled, so there is
+	// no miss, no total and no arithmetic to carry.
+	if in.Applied.Key != "" {
+		switch {
+		case !in.Beaten:
+			return nil, fmt.Errorf("unlock %q: a key opens or it is not used: say it opened, or do not apply it: %w", door.id, ErrBadDoor)
+		case in.Total != 0:
+			return nil, fmt.Errorf("unlock %q: nothing was rolled for a key: it carries no total: %w", door.id, ErrBadDoor)
+		case in.Calculation != nil:
+			return nil, fmt.Errorf("unlock %q: nothing was rolled for a key: it carries no calculation: %w", door.id, ErrBadDoor)
+		}
+	}
+
 	// The state to land in, and it is the same call either way: a failed
 	// attempt re-states the door as exactly what it already was, so there is
 	// one path through setDoorState rather than a beat written in two places.

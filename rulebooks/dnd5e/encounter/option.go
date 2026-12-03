@@ -1043,6 +1043,9 @@ func validateOptions(options []Option) error {
 			return fmt.Errorf("option %q rolls no check and cannot be missed: it answers no failure rows", o.ID)
 		}
 		for _, a := range o.Check {
+			if a.Key != "" {
+				return fmt.Errorf("option %q lists a key way: a key is a way through a door's lock only", o.ID)
+			}
 			if a.Ability == "" {
 				return fmt.Errorf("option %q has an approach that rolls nothing", o.ID)
 			}

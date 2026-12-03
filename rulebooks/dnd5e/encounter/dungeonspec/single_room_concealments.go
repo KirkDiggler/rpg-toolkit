@@ -149,10 +149,10 @@ func singleRoomConcealmentValues(s *SingleRoomSpec, g *grammar, add errSink) map
 		if c.Checks == nil {
 			add(p+".checks", concealmentNoChecks)
 		} else {
-			g.approaches(p+".checks", concealmentNoChecks, c.Checks)
+			g.approaches(p+".checks", concealmentNoChecks, c.Checks, false)
 		}
 		if c.Notice != nil {
-			g.approaches(p+".notice", concealmentNoNotice, c.Notice)
+			g.approaches(p+".notice", concealmentNoNotice, c.Notice, false)
 		}
 		if c.Attempts != nil {
 			if _, err := encounter.ResolveDiscoveryPolicy(discoveryPolicyInput(c.Attempts)); err != nil {
