@@ -1,9 +1,12 @@
-# A LOCK OPENS FOR THE ONE WHO CARRIES ITS KEY (rpg-project#1448, step 3): the
-# given-thing site (a-given-thing-lands-site.yaml) with its two doors locked.
+# A LOCK OPENS FOR THE ONE WHO HOLDS ITS KEY (rpg-project#1448): the given-thing
+# site (a-given-thing-lands-site.yaml) with its two doors locked and a brass key
+# lying on the floor beside the party. The key is a HOLDABLE PROP: a member picks
+# it up with the hold verb and the encounter, not the sheet, says who holds it.
 # The servants' door (the second opening of the south wall, beside the party) is
 # locked two ways, a dex check or the brass key; the gate (north, beyond the
-# guards) opens to the brass key alone. A guard
-# hands the key over by a real give (the line hand-key).
+# guards) opens to the brass key alone. A guard hands a cloak over by a real give
+# (the line give-cloak), an inventory item that is no key, so a sheet read can be
+# shown to work where a key's absence from the sheet is asserted.
 #
 version: 5
 key: a-lock-opens-for-its-key-site
@@ -28,6 +31,11 @@ room:
         assetRef: dnd5e:props:dark-fortress:altar_01
         label: Shelf
         transform: {x: 4.33, y: 0, z: 16.5, rotationY: 0}
+      - id: brass-key
+        kind: prop
+        assetRef: dnd5e:props:dark-fortress:altar_01
+        label: Brass key
+        transform: {x: 3.4641, y: 0, z: 18, rotationY: 0}
     groups: []
   room:
     implicitRegionId: row-gives-a-thing-region
@@ -131,6 +139,10 @@ room:
         blocksMovement: false
         blocksLineOfSight: false
         footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}
+      brass-key:
+        blocksMovement: false
+        blocksLineOfSight: false
+        footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}
     arrangementDeclarations: {}
     monsterDeclarations:
       - id: guard-1
@@ -163,6 +175,8 @@ room:
         options:
           - use: the-gifts
     propBindings:
+      brass-key:
+        holdable: true
       shelf:
         options:
           - id: search
@@ -172,9 +186,9 @@ room:
               - ability: investigation
                 dc: 10
             success:
-              - say: Behind the jars, a key.
+              - say: Behind the jars, a cloak.
                 give:
-                  - { item: brass-key, to: speaker }
+                  - { item: lieutenants-cloak, to: speaker }
             failure:
               - say: Only jars.
     doorBindings:
@@ -187,10 +201,6 @@ room:
           - { key: brass-key }
 
 customItems:
-  # A carried item: no slot, no lets. A key.
-  brass-key:
-    name: Brass key
-    unique: true
   # A worn one, for the refusals and the picture: a cloak with a use.
   lieutenants-cloak:
     name: Lieutenant's cloak
@@ -203,12 +213,12 @@ conversations:
   the-gifts:
     lines:
       # A success row gives an item to the speaker.
-      - id: hand-key
-        say: Is there a key for the servants' door?
+      - id: give-cloak
+        say: Is there a cloak for me?
         success:
-          - say: Take it. The servants' door, round the back.
+          - say: Take it.
             give:
-              - { item: brass-key, to: speaker }
+              - { item: lieutenants-cloak, to: speaker }
       # A row gives coins, as written.
       - id: ask-pay
         say: Is there coin in this for us?
@@ -223,7 +233,7 @@ conversations:
           - say: Here, all of it.
             give:
               - { topic: knows-the-way, to: spoken_to, about: speaker }
-              - { item: brass-key, to: speaker }
+              - { item: lieutenants-cloak, to: speaker }
               - { coins: 5 gp, to: speaker }
       # A checked line whose failure row gives coins and a note.
       - id: bargain
