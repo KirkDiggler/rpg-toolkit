@@ -185,17 +185,36 @@ func TestAShowWithNoRollUnderTheCupIsToldInWords(t *testing.T) {
 }
 
 func TestARollOrShowWithNoTimeIsRefused(t *testing.T) {
-	s := newTableScene(t)
-	s.script(handScript()...)
-	s.move("alice", session.TableMoveSit)
-	s.move("bob", session.TableMoveSit)
-	s.move("alice", session.TableMoveDeal)
+	const noTime = "table move: that move cannot be made at this table now: The table has no time for this move."
 	ctx := context.Background()
-	for _, kind := range []session.TableMoveKind{session.TableMoveRoll, session.TableMoveShow} {
+	atNothing := func(s *tableScene, kind session.TableMoveKind) error {
 		_, err := s.mgr.TableMove(ctx, &session.TableMoveInput{Session: "sess", Member: "alice", Table: messHall, Kind: kind})
-		refusedWith(t, err, session.ErrBadTableMove,
-			"table move: that move cannot be made at this table now: The table has no time for this move.")
+		return err
 	}
+	dealt := func() *tableScene {
+		s := newTableScene(t)
+		s.script(handScript()...)
+		s.move("alice", session.TableMoveSit)
+		s.move("bob", session.TableMoveSit)
+		s.move("alice", session.TableMoveDeal)
+
+		return s
+	}
+
+	// A roll that carries a time goes through; the same roll with none is refused.
+	s := dealt()
+	before := asJSON(t, s.sitting())
+	refusedWith(t, atNothing(s, session.TableMoveRoll), session.ErrBadTableMove, noTime)
+	require.Equal(t, before, asJSON(t, s.sitting()), "a roll with no time changes nothing")
+	s.move("alice", session.TableMoveRoll)
+	require.NotNil(t, s.sitting().Cup, "the stamped roll went under the cup")
+
+	// A show that carries a time goes through; the same show with none is refused.
+	cupped := asJSON(t, s.sitting())
+	refusedWith(t, atNothing(s, session.TableMoveShow), session.ErrBadTableMove, noTime)
+	require.Equal(t, cupped, asJSON(t, s.sitting()), "a show with no time changes nothing")
+	s.move("alice", session.TableMoveShow)
+	require.Nil(t, s.sitting().Cup, "the stamped show put it before the table")
 }
 
 func TestTheBeatReachesTheGameAtLaunch(t *testing.T) {
