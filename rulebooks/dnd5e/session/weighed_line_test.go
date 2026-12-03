@@ -26,7 +26,7 @@ func twoLineHall() scene {
 
 // offeredAtTheGoblin is the ids of the lines a member is offered at the goblin
 // on the panel, available or not.
-func (s *WaitingCheckSuite) offeredAtTheGoblin(member string) []string {
+func (s *waitingCheckBase) offeredAtTheGoblin(member string) []string {
 	out, err := s.mgr.Afford(context.Background(), &session.AffordInput{Session: "sess", Member: member})
 	s.Require().NoError(err)
 	var ids []string
@@ -42,7 +42,7 @@ func (s *WaitingCheckSuite) offeredAtTheGoblin(member string) []string {
 }
 
 // 1. A line being weighed is not offered to another member; the others are.
-func (s *WaitingCheckSuite) TestALineBeingWeighedIsNotOfferedToAnotherMember() {
+func (s *WeighedLineSuite) TestALineBeingWeighedIsNotOfferedToAnotherMember() {
 	s.askedAndUnanswered(twoLineHall())
 	s.theClericActs()
 
@@ -54,14 +54,14 @@ func (s *WaitingCheckSuite) TestALineBeingWeighedIsNotOfferedToAnotherMember() {
 }
 
 // say is a member saying one line to the goblin.
-func (s *WaitingCheckSuite) say(member, line string) (*session.SpeakOutput, error) {
+func (s *waitingCheckBase) say(member, line string) (*session.SpeakOutput, error) {
 	return s.mgr.Speak(context.Background(), &session.SpeakInput{
 		Session: "sess", Member: member, Target: "goblin", OptionID: line,
 	})
 }
 
 // 2. Saying it anyway is a refusal that names who said it, and writes nothing.
-func (s *WaitingCheckSuite) TestSayingALineBeingWeighedIsRefusedWithTheSentenceAndWritesNothing() {
+func (s *WeighedLineSuite) TestSayingALineBeingWeighedIsRefusedWithTheSentenceAndWritesNothing() {
 	s.askedAndUnanswered(twoLineHall())
 	s.theClericActs()
 	before := lastSeq(storyBeats(s.T(), s.mgr, "sess", "cleric"))
@@ -78,7 +78,7 @@ func (s *WaitingCheckSuite) TestSayingALineBeingWeighedIsRefusedWithTheSentenceA
 }
 
 // 5. The first member answers: the line is offered again by its ordinary rules.
-func (s *WaitingCheckSuite) TestTheLineIsOfferedAgainOnceTheFirstMemberAnswers() {
+func (s *WeighedLineSuite) TestTheLineIsOfferedAgainOnceTheFirstMemberAnswers() {
 	s.askedAndUnanswered(twoLineHall())
 	s.theClericActs()
 	s.Require().NotContains(s.offeredAtTheGoblin("cleric"), "appeal", "precondition: it is weighed")
@@ -89,7 +89,7 @@ func (s *WaitingCheckSuite) TestTheLineIsOfferedAgainOnceTheFirstMemberAnswers()
 }
 
 // 5. The first member walks away, so the roll is kept: the line is offered again.
-func (s *WaitingCheckSuite) TestTheLineIsOfferedAgainOnceTheFirstMembersRollIsKept() {
+func (s *WeighedLineSuite) TestTheLineIsOfferedAgainOnceTheFirstMembersRollIsKept() {
 	s.askedAndUnanswered(twoLineHall())
 	s.theClericActs()
 	s.Require().NotContains(s.offeredAtTheGoblin("cleric"), "appeal", "precondition: it is weighed")
@@ -100,7 +100,7 @@ func (s *WaitingCheckSuite) TestTheLineIsOfferedAgainOnceTheFirstMembersRollIsKe
 }
 
 // 5. The first member leaves while asked: the line is offered again.
-func (s *WaitingCheckSuite) TestTheLineIsOfferedAgainOnceTheFirstMemberLeaves() {
+func (s *WeighedLineSuite) TestTheLineIsOfferedAgainOnceTheFirstMemberLeaves() {
 	s.askedAndUnanswered(twoLineHall())
 	s.theClericActs()
 	s.Require().NotContains(s.offeredAtTheGoblin("cleric"), "appeal", "precondition: it is weighed")
@@ -113,7 +113,7 @@ func (s *WaitingCheckSuite) TestTheLineIsOfferedAgainOnceTheFirstMemberLeaves() 
 
 // 6. Two members asked at once about two different lines: both stand, each
 // line is held from the other, both verdicts land once.
-func (s *WaitingCheckSuite) TestTwoMembersAskedAboutTwoDifferentLinesBothLandOnce() {
+func (s *WeighedLineSuite) TestTwoMembersAskedAboutTwoDifferentLinesBothLandOnce() {
 	s.clericHallOn([]int{6, 6, 1, 1, 1}, twoLineHall())
 	s.holdOffers("cleric", "inspired")
 	s.theClericActs()

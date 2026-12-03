@@ -47,13 +47,13 @@ func clericHallScene() scene {
 // clericHall opens the speak hall with alice (a fighter who can speak) and a
 // cleric who knows Guidance, a neutral goblin, free roam, over the given
 // dice, and has the cleric cast Guidance on alice through the Cast door.
-func (s *WaitingCheckSuite) clericHall(rolls []int) {
+func (s *waitingCheckBase) clericHall(rolls []int) {
 	s.clericHallOn(rolls, clericHallScene())
 }
 
 // clericHallOn is clericHall over a scene of the caller's: the same hall and
 // the same cast, with whatever the scene adds (an ending).
-func (s *WaitingCheckSuite) clericHallOn(rolls []int, hall scene) {
+func (s *waitingCheckBase) clericHallOn(rolls []int, hall scene) {
 	s.characters = newFakeCharacters(talkingFighter("alice"), castingCleric())
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{},
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
@@ -70,7 +70,7 @@ func (s *WaitingCheckSuite) clericHallOn(rolls []int, hall scene) {
 
 // clericCastsGuidanceOn is a real cast through the Cast door: the cleric's
 // own Guidance row, aimed at one member.
-func (s *WaitingCheckSuite) clericCastsGuidanceOn(target string) {
+func (s *waitingCheckBase) clericCastsGuidanceOn(target string) {
 	var cast session.Declaration
 	for _, d := range s.castRowsOf("cleric") {
 		if d.Spell != nil && d.Spell.Ref == refs.Spells.Guidance().String() {
@@ -86,7 +86,7 @@ func (s *WaitingCheckSuite) clericCastsGuidanceOn(target string) {
 	s.Require().True(s.keepsTheCast(), "precondition: the cleric's sheet holds the cast")
 }
 
-func (s *WaitingCheckSuite) castRowsOf(member string) []session.Declaration {
+func (s *waitingCheckBase) castRowsOf(member string) []session.Declaration {
 	out, err := s.mgr.Afford(context.Background(), &session.AffordInput{Session: "sess", Member: member})
 	s.Require().NoError(err)
 	var rows []session.Declaration
@@ -101,7 +101,7 @@ func (s *WaitingCheckSuite) castRowsOf(member string) []session.Declaration {
 // keepsTheCast reads the cleric's stored sheet: whether it still holds the
 // cast's coordinating record, and whether she is concentrating on it. Both
 // must agree, so a half-ended cast fails here.
-func (s *WaitingCheckSuite) keepsTheCast() bool {
+func (s *waitingCheckBase) keepsTheCast() bool {
 	stored, err := s.characters.GetCharacter(context.Background(), "cleric")
 	s.Require().NoError(err)
 	holds := false
@@ -122,11 +122,11 @@ func (s *WaitingCheckSuite) keepsTheCast() bool {
 }
 
 // theClericActs is a command that binds the cleric's own sheet.
-func (s *WaitingCheckSuite) theClericActs() {
+func (s *waitingCheckBase) theClericActs() {
 	s.Require().NoError(s.step("cleric", 3, 2), "the cleric moves")
 }
 
-func (s *WaitingCheckSuite) bothLeave() {
+func (s *waitingCheckBase) bothLeave() {
 	for _, who := range []string{"alice", "cleric"} {
 		_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: who})
 		s.Require().NoError(err, "%s leaves", who)
@@ -134,7 +134,7 @@ func (s *WaitingCheckSuite) bothLeave() {
 }
 
 // 1. THE WALK, to its end.
-func (s *WaitingCheckSuite) TestAFighterSpendingAClericsDieLeavesTheRunSound() {
+func (s *CastKeptCheckSuite) TestAFighterSpendingAClericsDieLeavesTheRunSound() {
 	s.clericHall([]int{6, 1})
 	_, err := s.appeal("alice")
 	s.Require().NoError(err)
@@ -147,7 +147,7 @@ func (s *WaitingCheckSuite) TestAFighterSpendingAClericsDieLeavesTheRunSound() {
 }
 
 // 2. After the spend both stored sheets are right.
-func (s *WaitingCheckSuite) TestAfterTheSpendTheCastIsOverOnTheClericsStoredSheet() {
+func (s *CastKeptCheckSuite) TestAfterTheSpendTheCastIsOverOnTheClericsStoredSheet() {
 	s.clericHall([]int{6, 1})
 	_, err := s.appeal("alice")
 	s.Require().NoError(err)
@@ -159,7 +159,7 @@ func (s *WaitingCheckSuite) TestAfterTheSpendTheCastIsOverOnTheClericsStoredShee
 }
 
 // 3. Keeping the die leaves the cast and the die standing.
-func (s *WaitingCheckSuite) TestKeepingTheDieLeavesTheCastStandingAndTheDieOffered() {
+func (s *CastKeptCheckSuite) TestKeepingTheDieLeavesTheCastStandingAndTheDieOffered() {
 	s.clericHall([]int{6, 6})
 	_, err := s.appeal("alice")
 	s.Require().NoError(err)
@@ -176,7 +176,7 @@ func (s *WaitingCheckSuite) TestKeepingTheDieLeavesTheCastStandingAndTheDieOffer
 }
 
 // 4. Walking away while asked lands the roll without the die.
-func (s *WaitingCheckSuite) TestWalkingAwayWhileAskedLeavesTheCastStandingAndTheRunSound() {
+func (s *CastKeptCheckSuite) TestWalkingAwayWhileAskedLeavesTheCastStandingAndTheRunSound() {
 	s.clericHall([]int{6})
 	_, err := s.appeal("alice")
 	s.Require().NoError(err)
@@ -192,7 +192,7 @@ func (s *WaitingCheckSuite) TestWalkingAwayWhileAskedLeavesTheCastStandingAndThe
 }
 
 // 5. Two dice in turn: the cleric's Guidance, then Bardic Inspiration.
-func (s *WaitingCheckSuite) TestTwoDiceInTurnLeaveTheRunSound() {
+func (s *CastKeptCheckSuite) TestTwoDiceInTurnLeaveTheRunSound() {
 	s.clericHall([]int{6, 1, 1})
 	s.holdOffers("alice", "inspired")
 	_, err := s.appeal("alice")
@@ -213,7 +213,7 @@ func (s *WaitingCheckSuite) TestTwoDiceInTurnLeaveTheRunSound() {
 // 6. The cast ends while the question stands: the die is gone from the
 // fighter, the question still stands, and answering Spend lands the roll as it
 // was rolled, with nothing added, and the run goes on.
-func (s *WaitingCheckSuite) TestTheClericLeavingWhileTheQuestionStandsLetsTheFighterAnswer() {
+func (s *CastKeptCheckSuite) TestTheClericLeavingWhileTheQuestionStandsLetsTheFighterAnswer() {
 	s.clericHall([]int{6, 1})
 	_, err := s.appeal("alice")
 	s.Require().NoError(err)
@@ -235,7 +235,7 @@ func (s *WaitingCheckSuite) TestTheClericLeavingWhileTheQuestionStandsLetsTheFig
 // 7. A check made another way than a said line: an Unlock. It shares
 // resolveStagedCheckPoseable with a said or prop line and landCheck with
 // every answered check, so one is enough.
-func (s *WaitingCheckSuite) TestAnUnlockSpendingAClericsDieLeavesTheRunSound() {
+func (s *CastKeptCheckSuite) TestAnUnlockSpendingAClericsDieLeavesTheRunSound() {
 	s.characters = newFakeCharacters(deftCharacter("alice", 10), castingCleric())
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{},
 		Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
