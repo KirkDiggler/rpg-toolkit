@@ -40,8 +40,8 @@ var saidKeys = map[string][]string{
 	"give":               {"topic", "as", "to", "about", "heard_by", "from", "item", "coins"},
 	"option":             {"id", "say", "do", "seen", "loudness", "check", "requires", "success", "failure", "use"},
 	"conversation":       {"lines"},
-	"checkApproach":      {"ability", "tool", "dc"},
-	"optionRow":          {"say", "loudness", "fact", "give", "tells", "relocate", "apply_status", "activity", "weight"},
+	"checkApproach":      {"ability", "tool", "dc", "key"},
+	"optionRow":          {"say", "loudness", "fact", "give", "take", "tells", "relocate", "apply_status", "activity", "weight"},
 	"relocate":           {"to", "words", "rounds"},
 	"applyStatus":        {"status", "to", "until"},
 	"statusUntil":        {"rounds"},
@@ -113,6 +113,7 @@ func (b *builder) notYetSaid() []Unsaid {
 	}
 	give := func(row *yaml.Node, path string) {
 		check(at(row, "give"), path+".give", "give")
+		check(at(row, "take"), path+".take", "give")
 	}
 	options := func(n *yaml.Node, path string) {
 		each(n, path, func(o *yaml.Node, op string) {

@@ -72,6 +72,10 @@ var recordOnly = map[string]bool{
 	// as their own record of the give. The words a player sees are the `shown`
 	// act the session tells beside it, never an undecoded piece.
 	encounter.BeatGiven: true,
+	// What a landed row took (rpg-project#1448): told to the one who handed it
+	// over alone, as their own record of the take. The words a player sees are
+	// the `shown` act the session tells beside it, never an undecoded piece.
+	encounter.BeatHandedOver: true,
 }
 
 // familyOf is a beat name's family, and false for a beat with none — a
@@ -991,11 +995,21 @@ func doorPiece(payload []byte) ([]piece, error) {
 		Total       int             `json:"total"`
 		Beaten      bool            `json:"beaten"`
 		Calculation json.RawMessage `json:"calculation"`
+		Applied     *struct {
+			Key string `json:"key"`
+		} `json:"applied"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
 	}
 	act := DoorAct{By: member(p.Actor), Door: p.Door, State: p.State}
+	// A KEY'S BEAT carries `"dc": 0` beside `applied.key` (rpg-project#1448):
+	// the way was a key, not a check against zero, so it folds no roll and
+	// carries the key through.
+	if p.Applied != nil && p.Applied.Key != "" {
+		act.Key = p.Applied.Key
+		return one(actPiece(act))
+	}
 	if p.DC != nil {
 		roll, err := rollOf(p.Calculation, nil, p.Total, p.DC, boolp(p.Beaten))
 		if err != nil {

@@ -129,7 +129,7 @@ func beatsEntering(r *machine.Recipe, state string) []machine.Beat {
 func validateStateConsequence(what, state string, c Consequence, entering []machine.Beat) error {
 	kinds := 0
 	for _, set := range []bool{c.Recognize != nil,
-		c.Tells != "", c.Relocate != nil, c.ApplyStatus != nil} {
+		c.Tells != "", c.Relocate != nil, c.ApplyStatus != nil, c.Take != nil} {
 		if set {
 			kinds++
 		}
@@ -142,6 +142,8 @@ func validateStateConsequence(what, state string, c Consequence, entering []mach
 			return err
 		}
 		return namesSomeone(what, "gives a status to", c.ApplyStatus.To, state, entering)
+	case c.Take != nil:
+		return fmt.Errorf("%s takes a thing: a line's row hands over what its speaker has; a state takes nothing", what)
 	case c.Tells != "":
 		return fmt.Errorf("%s tells a record: a line's row tells whoever caught its answer; a state has no answer", what)
 	case c.Relocate != nil:

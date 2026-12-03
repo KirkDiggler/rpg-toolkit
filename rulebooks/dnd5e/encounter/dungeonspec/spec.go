@@ -1100,6 +1100,17 @@ type ApproachSpec struct {
 	// DC is what this route must beat. REQUIRED at least 1 — a check with
 	// dc 0 is what an undeclared one would look like.
 	DC int `yaml:"dc"`
+
+	// Key is the id of a custom item of the site (rpg-project#1476): THIS WAY
+	// THROUGH IS A KEY, not a roll. Whoever carries the item opens the door,
+	// with no roll. A key way names no ability, no tool and no dc, and only a
+	// door's `locked` may list one: a line's check, a concealment's checks and
+	// a door's `concealed` take rolls.
+	//
+	//	locked:
+	//	  - { ability: dex, tool: dnd5e:item:thieves-tools, dc: 13 }
+	//	  - { key: servant-key }
+	Key string `yaml:"key,omitempty"`
 }
 
 // The one key [PlaceSpec.On] accepts, spelled as the composition spells it
@@ -1772,6 +1783,23 @@ type AnswerSpec struct {
 	// mapping, as it always was, or a list of them, landed in the order
 	// written ([RowGive]).
 	Give *RowGive `yaml:"give,omitempty"`
+
+	// Take is the item or coins this row takes from the speaker when it is a
+	// line's row and is the row answered (rpg-project#1470): `take:` is one
+	// mapping, or a list of them, each naming exactly one of `item` and
+	// `coins`, as a give of a thing does, landed in the order written. A line
+	// that takes REQUIRES what it takes, so it is offered and said only for a
+	// member the host says has it. On a success or failure row of a creature's
+	// line or a prop's; a table row is refused. The encounter takes nothing off
+	// a sheet: it returns what was handed over, and its host lands it.
+	//
+	//	success:
+	//	  - say: Thank you.
+	//	    take: { item: toy-soldier }
+	//	failure:
+	//	  - say: Five gold, and no argument.
+	//	    take: { coins: 5 gp }
+	Take *RowGive `yaml:"take,omitempty"`
 
 	// Tells is the intel record this row lands on whoever caught it when it
 	// is a line's row and is the row answered (rpg-project#958): a record of
@@ -3122,7 +3150,7 @@ func (r *AnswerSpec) UnmarshalYAML(value *yaml.Node) error {
 		}
 		switch key {
 		case "weight", "say", "loudness", "activity", "when", "fact", "flee", "hold", "attack", "toward", "dash", "activate", "away",
-			"search", "use", "with", "as", "give", "tells", "relocate", "apply_status":
+			"search", "use", "with", "as", "give", "take", "tells", "relocate", "apply_status":
 		default:
 			return fmt.Errorf("line %d: field %s not found in type dungeonspec.AnswerSpec",
 				value.Content[i].Line, key)

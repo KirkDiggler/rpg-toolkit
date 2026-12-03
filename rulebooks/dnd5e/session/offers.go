@@ -296,7 +296,14 @@ func (m *Manager) compileOffersFor(
 	// going to happen to it.
 	var speaks []compiledOffer
 	if requested[VerbSpeak] {
-		menu, err := readSpeakMenu(enc, member)
+		// WHAT THE SPEAKER HAS (rpg-project#1448): a line that requires a thing
+		// is listed for who holds it. One sheet read, and none when the run's
+		// lines require nothing.
+		has, err := hasKeys(ctx, m.sheetsFor(nil), enc, data.Dungeon, member)
+		if err != nil {
+			return nil, err
+		}
+		menu, err := readSpeakMenu(enc, member, has)
 		if err != nil {
 			return nil, err
 		}
@@ -1025,7 +1032,7 @@ const InteractionReach = 3
 // A CREATURE THE COMPOSITION CANNOT ANSWER FOR FAILS THE READ rather than
 // being skipped: that would mean its sight and its roster disagree about who
 // is in the room, which is a defect to surface, not to paper over.
-func readSpeakMenu(enc *encounter.Encounter, member string) (speakMenu, error) {
+func readSpeakMenu(enc *encounter.Encounter, member string, has []encounter.HasKey) (speakMenu, error) {
 	near, props, err := speakUniverse(enc, member)
 	if err != nil {
 		return speakMenu{}, err
@@ -1054,7 +1061,7 @@ func readSpeakMenu(enc *encounter.Encounter, member string) (speakMenu, error) {
 			continue
 		}
 		menu.witnesses = append(menu.witnesses, string(id))
-		offered, err := linesOffered(enc, member, string(id), "")
+		offered, err := linesOffered(enc, member, string(id), "", has)
 		if err != nil {
 			return speakMenu{}, badCostUnlessSheet(err)
 		}
@@ -1080,7 +1087,7 @@ func readSpeakMenu(enc *encounter.Encounter, member string) (speakMenu, error) {
 	}
 
 	for _, prop := range props {
-		lines, err := linesOffered(enc, member, "", string(prop))
+		lines, err := linesOffered(enc, member, "", string(prop), has)
 		switch {
 		case errors.Is(err, ErrNoProp):
 			continue

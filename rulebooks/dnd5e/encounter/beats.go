@@ -114,6 +114,14 @@ const (
 	// `name`, or `coins` (the amount as written).
 	BeatGiven = "given"
 
+	// BeatHandedOver records one thing a landed row took from its speaker
+	// (rpg-project#1470): an item or an amount of coins they handed over.
+	// Record-only, told to the one who handed it over alone, as [BeatGiven] is;
+	// the opposite direction to [BeatTaken], which is a thing a member took off a
+	// body. Its payload: `member`, and `item` (the item's id) and `name`, or
+	// `coins` (the amount as written).
+	BeatHandedOver = "handed_over"
+
 	// BeatHeld records a member taking up a holdable prop.
 	BeatHeld = "held"
 

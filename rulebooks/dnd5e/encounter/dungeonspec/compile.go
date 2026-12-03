@@ -1247,6 +1247,21 @@ func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses
 			failure bool
 		}{{opt.Success, false}, {opt.Failure, true}} {
 			for i, row := range verdict.rows {
+				// A ROW'S TAKE IS WHAT IT COSTS (rpg-project#1470, amendment 1): one
+				// grant per entry, in the order written, BEFORE the row's own grant,
+				// so the encounter hands it over first and the grant lands after.
+				if row.Take != nil {
+					for _, entry := range row.Take.Notes {
+						declared := make(map[string]bool, len(items))
+						for id := range items {
+							declared[id] = true
+						}
+						take := thingTakingOf("", &entry, declared, items, func(string, string) {})
+						option.Grants = append(option.Grants, encounter.RowGrant{
+							Row: i, Failure: verdict.failure, Consequence: encounter.Consequence{Take: &take},
+						})
+					}
+				}
 				var c encounter.Consequence
 				switch {
 				case row.Give != nil:
@@ -1284,6 +1299,11 @@ func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses
 				option.Grants = append(option.Grants, encounter.RowGrant{Row: i, Failure: verdict.failure, Consequence: c})
 			}
 		}
+		// A LINE THAT TAKES REQUIRES WHAT IT TAKES (rpg-project#1470): the
+		// `has` of each thing any row takes, after the ones the author wrote,
+		// so the offer and every door that weighs a line refuse it for a member
+		// the host does not say has the thing.
+		option.Requires = append(option.Requires, requiredByTakes(opt, option.Requires)...)
 		out = append(out, option)
 	}
 
@@ -1558,7 +1578,7 @@ func approachesOf(check CheckSpec) []encounter.CheckApproach {
 	}
 	out := make([]encounter.CheckApproach, 0, len(check))
 	for _, a := range check {
-		out = append(out, encounter.CheckApproach{Ability: a.Ability, Tool: a.Tool, DC: a.DC})
+		out = append(out, encounter.CheckApproach{Ability: a.Ability, Tool: a.Tool, DC: a.DC, Key: a.Key})
 	}
 	return out
 }

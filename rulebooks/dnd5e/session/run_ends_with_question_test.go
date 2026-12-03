@@ -29,7 +29,7 @@ func clericEndingHall() scene {
 }
 
 // askedAndUnanswered casts Guidance on alice and leaves her asked about it.
-func (s *WaitingCheckSuite) askedAndUnanswered(hall scene) {
+func (s *waitingCheckBase) askedAndUnanswered(hall scene) {
 	s.clericHallOn([]int{6, 1}, hall)
 	_, err := s.appeal("alice")
 	s.Require().NoError(err)
@@ -37,13 +37,13 @@ func (s *WaitingCheckSuite) askedAndUnanswered(hall scene) {
 }
 
 // noSeat reports whether a character holds no seat.
-func (s *WaitingCheckSuite) noSeat(character string) bool {
+func (s *waitingCheckBase) noSeat(character string) bool {
 	_, err := s.mgr.Seat(context.Background(), &session.SeatInput{Character: character})
 	return err != nil
 }
 
 // 1. An ending while a question is open.
-func (s *WaitingCheckSuite) TestAnEndingWhileAQuestionIsOpenClosesTheRunAndTheQuestion() {
+func (s *ClosedRunSuite) TestAnEndingWhileAQuestionIsOpenClosesTheRunAndTheQuestion() {
 	s.askedAndUnanswered(clericEndingHall())
 
 	s.Require().NoError(s.step("cleric", 3, 2), "the cleric steps onto the ending")
@@ -66,7 +66,7 @@ func (s *WaitingCheckSuite) TestAnEndingWhileAQuestionIsOpenClosesTheRunAndTheQu
 }
 
 // 2. The asked member leaves while asked.
-func (s *WaitingCheckSuite) TestTheAskedMemberLeavingWhileAskedLeavesTheRunSound() {
+func (s *ClosedRunSuite) TestTheAskedMemberLeavingWhileAskedLeavesTheRunSound() {
 	s.askedAndUnanswered(clericHallScene())
 
 	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})

@@ -124,8 +124,16 @@ type CheckApproach struct {
 	// deciding. Must be at least 1 — a check with nothing to beat is not a
 	// check, and zero is what an undeclared one would look like. That check
 	// is a well-formedness rule about the DATA, not a judgement about a
-	// roll.
+	// roll. A KEY WAY (below) has none.
 	DC int
+
+	// Key is, when set, the id of a custom item: THIS WAY THROUGH IS A KEY
+	// (rpg-project#1476), not a check. Whoever carries the item opens the
+	// door with no roll. A key way names no ability, no tool and no DC. What a
+	// character carries is on the sheet, which this module never sees (C1): the
+	// host reads it and TELLS [Encounter.Unlock] the door was opened by this
+	// way, as it tells it a roll's verdict. Only a door's lock may list one.
+	Key string `json:"Key,omitzero"`
 }
 
 // Lock is what it takes to beat a locked door: facts this module carries
@@ -150,6 +158,33 @@ type Lock struct {
 	// LEAST ONE. An attempt resolves through exactly one of them, chosen by
 	// the caller; this module never learns which.
 	Approaches []CheckApproach
+}
+
+// Keys is the key ids of the lock's key ways, in the order written: what a
+// host asks the sheet about. A copy; nil when the lock lists none.
+func (l Lock) Keys() []string {
+	var keys []string
+	for _, a := range l.Approaches {
+		if a.Key != "" {
+			keys = append(keys, a.Key)
+		}
+	}
+
+	return keys
+}
+
+// Checks is the lock's ways that are checks, in the order written: what a host
+// rolls against, so it never hands a key way to the rules. A copy; nil when
+// the lock lists none.
+func (l Lock) Checks() []CheckApproach {
+	var checks []CheckApproach
+	for _, a := range l.Approaches {
+		if a.Key == "" {
+			checks = append(checks, a)
+		}
+	}
+
+	return checks
 }
 
 // DoorState is what state a door is in: a closed set, sealed the way
@@ -574,7 +609,21 @@ func validateCheck(id DoorID, empty string, approaches []CheckApproach) error {
 	if len(approaches) == 0 {
 		return fmt.Errorf("door %q %s: %w", id, empty, ErrBadDoor)
 	}
+	keys := map[string]bool{}
 	for _, a := range approaches {
+		// A KEY WAY (rpg-project#1476) is a way through with no roll: it names
+		// the item and nothing a roll needs, and an item once.
+		if a.Key != "" {
+			if a.Ability != "" || a.Tool != "" || a.DC != 0 {
+				return fmt.Errorf("door %q lists the key %q with an ability, a tool or a DC: a key way names no ability, tool or DC: %w",
+					id, a.Key, ErrBadDoor)
+			}
+			if keys[a.Key] {
+				return fmt.Errorf("door %q lists the key %q twice: a key is one way through: %w", id, a.Key, ErrBadDoor)
+			}
+			keys[a.Key] = true
+			continue
+		}
 		if a.DC < 1 {
 			return fmt.Errorf("door %q lists an approach at DC %d, which nothing has to beat: %w", id, a.DC, ErrBadDoor)
 		}
@@ -637,6 +686,10 @@ func lockedDoorPhrase(door *doorRecord) string {
 func lockLabel(lock Lock) string {
 	parts := make([]string, 0, len(lock.Approaches))
 	for _, a := range lock.Approaches {
+		if a.Key != "" {
+			parts = append(parts, fmt.Sprintf("the item %q", a.Key))
+			continue
+		}
 		label := fmt.Sprintf("DC %d", a.DC)
 		switch {
 		case a.Ability != "" && a.Tool != "":

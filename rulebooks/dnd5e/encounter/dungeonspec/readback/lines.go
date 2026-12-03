@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
@@ -98,12 +100,28 @@ func (b *builder) lineStatementsAt(opts []encounter.Option, paths []string, t li
 		}
 		ctx := lineContext{me: "the speaker", other: t.name, about: encounter.WhoTheSpeaker, whose: t.spokenTo()}
 		fctx := lineContext{me: "the speaker", other: "{self}"}
+		// THE REQUIREMENTS THE AUTHOR WROTE come first, and the ones the compiler
+		// added come after (rpg-project#1470): a line that takes requires what it
+		// takes, and is read as that and not as a `has` the author wrote.
+		authored := 0
+		if n := b.doc.node(p + ".requires"); n != nil {
+			authored = 1
+			if n.Kind == yaml.SequenceNode {
+				authored = len(n.Content)
+			}
+		}
 		for j, req := range o.Requires {
 			w, conns := b.triggerWords(req, ctx)
 			fw, _ := b.triggerWords(req, fctx)
 			fw = shortClause(fw)
-			out = append(out, b.fstmt(KindLineRequire, t.about, b.doc.item(p+".requires", j), fmt.Sprintf(
-				"%s is offered to a speaker only while %s.", capitalize(line), w),
+			sentence := fmt.Sprintf("%s is offered to a speaker only while %s.", capitalize(line), w)
+			at := b.doc.item(p+".requires", j)
+			if j >= authored {
+				sentence = fmt.Sprintf("%s is offered to a speaker only while %s, because a row of this line takes it: "+
+					"nobody who does not have it is offered the line.", capitalize(line), w)
+				at = takeAt(o, p, req)
+			}
+			out = append(out, b.fstmt(KindLineRequire, t.about, at, sentence,
 				foldInfo{text: fw, line: heading, site: quote(o.ID), who: t.about.ID}, conns...))
 		}
 		out = append(out, b.rowStatements(o, line, heading, p, t)...)
@@ -177,7 +195,7 @@ func (b *builder) rowStatements(o encounter.Option, line, heading, p string, t l
 					onlyNotes = onlyNotes && g.Consequence.Recognize != nil
 				}
 			}
-			noted := 0
+			noted, taken := 0, 0
 			for _, g := range o.Grants {
 				if g.Failure == verdict.failure && g.Row == k && gives(g.Consequence) {
 					at := b.doc.item(path+".give", noted)
@@ -197,6 +215,26 @@ func (b *builder) rowStatements(o encounter.Option, line, heading, p string, t l
 						}
 						st.Sentence += fmt.Sprintf(" This row gives %d %s, told in the order written: one who is woken by an earlier "+
 							"note has not yet been told the later ones.", notes, what)
+					}
+					out = append(out, st)
+				}
+				if g.Failure == verdict.failure && g.Row == k && g.Consequence.Take != nil {
+					at := b.doc.item(path+".take", taken)
+					taken++
+					// WHAT THE ROW COSTS COMES BEFORE WHAT IT GRANTS, and rows are
+					// alternatives: say both where they are true (amendment 1).
+					grantAfter := false
+					for _, other := range o.Grants {
+						grantAfter = grantAfter || (other.Failure == verdict.failure && other.Row == k && other.Consequence.Take == nil)
+					}
+					st := b.takeStatement(*g.Consequence.Take, lead, at, t,
+						foldInfo{line: heading, verdict: verdictWord, site: site, who: t.about.ID})
+					if grantAfter {
+						st.Sentence += " It is handed over first, and then the row's own grant lands."
+					}
+					if len(verdict.rows) > 1 {
+						st.Sentence += " Rows are alternatives: this is handed over only when this row is the one picked, " +
+							"and the line is offered only to one who has what ANY of its rows takes."
 					}
 					out = append(out, st)
 				}
@@ -480,6 +518,23 @@ func contains(ids []string, id string) bool {
 	return false
 }
 
+// takeStatement says one item or one sum of coins a line's row takes: from the
+// speaker, every time the row lands (a toll is paid each time), handed back by
+// the encounter for its host to take off the sheet (rpg-project#1470).
+func (b *builder) takeStatement(t encounter.TakeGrant, lead, path string, lt lineTarget, f foldInfo) Statement {
+	every := "every time the row lands: the encounter tells the host, which takes it off the speaker's sheet."
+	if t.Item != nil {
+		name := b.itemName(t.Item.ID)
+		s := fmt.Sprintf("%s, the speaker hands over the item %s (%s), %s", lead, said(name), quote(t.Item.ID), every)
+		f.text = fmt.Sprintf("the speaker hands over the item %s, every time", said(name))
+		return b.fstmt(KindLineGrant, lt.about, path, s, f, Connection{Kind: ConnItem, ID: t.Item.ID, Role: RoleTakes})
+	}
+	s := fmt.Sprintf("%s, the speaker hands over %s, %s", lead, quote(t.Coins), every)
+	f.text = fmt.Sprintf("the speaker hands over %s, every time", quote(t.Coins))
+
+	return b.fstmt(KindLineGrant, lt.about, path, s, f)
+}
+
 // thingStatement says one item or one sum of coins a line's row gives: to the
 // speaker, once to each character in a run, handed back by the encounter for
 // its host to land (rpg-project#1451).
@@ -496,4 +551,34 @@ func (b *builder) thingStatement(c encounter.Consequence, lead, path string, t l
 	f.text = fmt.Sprintf("the speaker is given %s, once to each character in a run", quote(c.Coins))
 
 	return b.fstmt(KindLineGrant, t.about, path, s, f)
+}
+
+// takeAt is where a line's implied requirement is written: the `take` of the
+// first row that takes the thing, success rows first, a path the document has.
+// An implied requirement the author wrote nothing for has no node of its own.
+func takeAt(o encounter.Option, p string, req encounter.Trigger) string {
+	has, ok := req.(encounter.TriggerHas)
+	if !ok {
+		return p
+	}
+	for _, g := range o.Grants {
+		if g.Consequence.Take == nil {
+			continue
+		}
+		t := g.Consequence.Take
+		key := encounter.HasKey(strings.TrimSpace(t.Coins))
+		if t.Item != nil {
+			key = encounter.HasKey(t.Item.ID)
+		}
+		if key == has.Key {
+			verdict := "success"
+			if g.Failure {
+				verdict = "failure"
+			}
+
+			return fmt.Sprintf("%s.%s[%d].take", p, verdict, g.Row)
+		}
+	}
+
+	return p
 }

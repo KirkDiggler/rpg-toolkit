@@ -32,7 +32,7 @@ func endingHall() scene {
 }
 
 // theRunCloses is alice reaching the ending, with the cleric's cast standing.
-func (s *WaitingCheckSuite) theRunCloses() {
+func (s *waitingCheckBase) theRunCloses() {
 	s.clericHallOn([]int{6, 1}, endingHall())
 	s.Require().NoError(s.step("alice", 3, 1), "alice reaches the ending")
 	status, err := s.mgr.Status(context.Background(), &session.StatusInput{Session: "sess"})
@@ -41,7 +41,7 @@ func (s *WaitingCheckSuite) theRunCloses() {
 }
 
 // 1. Both stored sheets hold nothing of the cast once the run is over.
-func (s *WaitingCheckSuite) TestARunThatClosesByAnEndingKeepsNoCastOnEitherSheet() {
+func (s *ClosedRunSuite) TestARunThatClosesByAnEndingKeepsNoCastOnEitherSheet() {
 	s.theRunCloses()
 
 	s.False(s.holds("alice", refs.Conditions.Guided()), "the fighter carries no Guided")
@@ -49,7 +49,7 @@ func (s *WaitingCheckSuite) TestARunThatClosesByAnEndingKeepsNoCastOnEitherSheet
 }
 
 // 2. Unseated, the caster can equip after the close.
-func (s *WaitingCheckSuite) TestTheCasterEquipsAfterTheRunClosed() {
+func (s *ClosedRunSuite) TestTheCasterEquipsAfterTheRunClosed() {
 	cleric := func() {
 		c := s.characters.byID["cleric"]
 		c.Inventory = append(c.Inventory, character.InventoryItemData{
@@ -67,7 +67,7 @@ func (s *WaitingCheckSuite) TestTheCasterEquipsAfterTheRunClosed() {
 }
 
 // 3. The party launches again over the closed run, and nobody carries the cast.
-func (s *WaitingCheckSuite) TestThePartyLaunchesAgainAfterTheRunClosed() {
+func (s *ClosedRunSuite) TestThePartyLaunchesAgainAfterTheRunClosed() {
 	s.theRunCloses()
 	two := clericHallScene()
 	two.Session = "two"
@@ -81,7 +81,7 @@ func (s *WaitingCheckSuite) TestThePartyLaunchesAgainAfterTheRunClosed() {
 
 // 6. A member leaving whose cast-kept die was the hold's last target takes the
 // die off their stored sheet, not only the cast off the caster's.
-func (s *WaitingCheckSuite) TestTheMemberACastIsOnLeavesWithoutTheDieOnTheirStoredSheet() {
+func (s *ClosedRunSuite) TestTheMemberACastIsOnLeavesWithoutTheDieOnTheirStoredSheet() {
 	s.clericHall([]int{6, 1})
 
 	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})

@@ -104,6 +104,13 @@ func (m *Manager) landSpoken(ctx context.Context, scope *writeScope, in *speakLa
 	if source == "" {
 		source = string(in.Prop)
 	}
+	// WHAT THE SPEAKER HAS NOW (rpg-project#1448): worked out fresh at the
+	// landing, so a waiting line lands for whoever still holds what it
+	// requires, and a thing given earlier in this verb is seen.
+	has, err := m.scopeHasKeys(ctx, scope, string(in.Actor))
+	if err != nil {
+		return false, err
+	}
 	if in.Verb == VerbInteract {
 		done, err := enc.Interact(&encounter.InteractInput{
 			Actor: in.Actor, Prop: in.Prop,
@@ -111,6 +118,7 @@ func (m *Manager) landSpoken(ctx context.Context, scope *writeScope, in *speakLa
 			Range:  InteractionReach,
 			Beaten: in.Beaten, DC: in.DC, Total: in.Total, Calculation: in.Calculation,
 			Roller: &diceSeam{roller: m.dice}, RollWindow: in.RollWindow,
+			Has: has,
 		})
 		if err != nil {
 			return false, spokenRefusal(err)
@@ -118,7 +126,7 @@ func (m *Manager) landSpoken(ctx context.Context, scope *writeScope, in *speakLa
 		if err := m.giveStatuses(ctx, scope, source, done.Statuses); err != nil {
 			return false, err
 		}
-		if err := m.landGiven(ctx, scope, source, in.OptionID, done.Given); err != nil {
+		if err := m.landGiven(ctx, scope, source, in.OptionID, done.HandedOver, done.Given); err != nil {
 			return false, err
 		}
 		return done.Beaten, nil
@@ -130,7 +138,7 @@ func (m *Manager) landSpoken(ctx context.Context, scope *writeScope, in *speakLa
 		// means adjacent, and the menu was read within this reach.
 		Range:  InteractionReach,
 		Beaten: in.Beaten, DC: in.DC, Total: in.Total, Calculation: in.Calculation,
-		Roller: &diceSeam{roller: m.dice}, RollWindow: in.RollWindow,
+		Roller: &diceSeam{roller: m.dice}, RollWindow: in.RollWindow, Has: has,
 	})
 	if err != nil {
 		return false, spokenRefusal(err)
@@ -138,7 +146,7 @@ func (m *Manager) landSpoken(ctx context.Context, scope *writeScope, in *speakLa
 	if err := m.giveStatuses(ctx, scope, source, out.Statuses); err != nil {
 		return false, err
 	}
-	if err := m.landGiven(ctx, scope, source, in.OptionID, out.Given); err != nil {
+	if err := m.landGiven(ctx, scope, source, in.OptionID, out.HandedOver, out.Given); err != nil {
 		return false, err
 	}
 	return out.Beaten, nil
@@ -216,7 +224,14 @@ func (m *Manager) social(ctx context.Context, verb Verb, in *SpeakInput) (*Speak
 	// stale client echoing a line that has since stopped being offered gets
 	// the panel's own answer rather than a check against a number nobody
 	// offered them.
-	lines, err := linesOffered(scope.enc, member, in.Target, in.Prop)
+	// WHAT THE SPEAKER HAS is read off their sheet and told to every door below
+	// (rpg-project#1448): a line that requires a thing is offered, and admitted,
+	// to who holds it.
+	has, err := m.scopeHasKeys(ctx, scope, member)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", verb, err)
+	}
+	lines, err := linesOffered(scope.enc, member, in.Target, in.Prop, has)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", verb, err)
 	}
@@ -230,7 +245,7 @@ func (m *Manager) social(ctx context.Context, verb Verb, in *SpeakInput) (*Speak
 		// sentence. Any other answer keeps today's refusal.
 		if _, err := scope.enc.ChooseOption(&encounter.ChooseOptionInput{
 			Actor: encounter.MemberID(member), Target: encounter.MemberID(in.Target), Prop: encounter.PropID(in.Prop),
-			OptionID: in.OptionID, Revision: in.Revision, Range: InteractionReach,
+			OptionID: in.OptionID, Revision: in.Revision, Range: InteractionReach, Has: has,
 		}); errors.Is(err, encounter.ErrLineWeighed) {
 			return nil, fmt.Errorf("%s: %w", verb, translate(err))
 		}
@@ -270,7 +285,7 @@ func (m *Manager) social(ctx context.Context, verb Verb, in *SpeakInput) (*Speak
 	// which spends nothing, rolls nothing and records nothing.
 	if _, err := scope.enc.ChooseOption(&encounter.ChooseOptionInput{
 		Actor: encounter.MemberID(member), Target: encounter.MemberID(in.Target), Prop: encounter.PropID(in.Prop),
-		OptionID: in.OptionID, Revision: in.Revision, Range: InteractionReach,
+		OptionID: in.OptionID, Revision: in.Revision, Range: InteractionReach, Has: has,
 	}); err != nil {
 		return nil, fmt.Errorf("%s: %w", verb, translate(err))
 	}
@@ -439,15 +454,17 @@ func refuseSpeakOutOfReach(enc *encounter.Encounter, member, target, prop string
 //
 // A prop is asked under the probe law: one this speaker cannot be shown is
 // ErrNoProp, exactly as an id that names nothing.
-func linesOffered(enc *encounter.Encounter, member, target, prop string) ([]encounter.OfferedOption, error) {
+func linesOffered(
+	enc *encounter.Encounter, member, target, prop string, has []encounter.HasKey,
+) ([]encounter.OfferedOption, error) {
 	if prop != "" {
-		lines, err := enc.PropOptionsFor(encounter.MemberID(member), encounter.PropID(prop))
+		lines, err := enc.PropOptionsForHaving(encounter.MemberID(member), encounter.PropID(prop), has)
 		if err != nil {
 			return nil, translate(err)
 		}
 		return lines, nil
 	}
-	lines, err := enc.OptionsFor(encounter.MemberID(member), encounter.MemberID(target))
+	lines, err := enc.OptionsForHaving(encounter.MemberID(member), encounter.MemberID(target), has)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -520,7 +537,12 @@ func (m *Manager) poseSocialWindow(
 	// said in. The story keeps the revision the line was offered at, which
 	// the settle carries, and the window's seq, which finds the record.
 	story.Revision = in.Revision
+	has, err := m.scopeHasKeys(ctx, scope, member)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", verb, err)
+	}
 	opened, err := scope.enc.RecordRollWindow(&encounter.RollWindowInput{
+		Has:      has,
 		Audience: encounter.MemberID(ask.Audience),
 		Offer:    encounter.ReactionIdentity{Ref: offer.Ref, Name: offer.Name},
 		Roll:     ask.Roll,

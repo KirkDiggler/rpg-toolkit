@@ -291,8 +291,13 @@ type DoorAct struct {
 	// State is what it is now (door `state`).
 	State string
 	// Roll is an unlock attempt's check (door `total`, `dc`, `beaten`,
-	// `calculation`). Nil for an open or a close.
+	// `calculation`). Nil for an open or a close, and for a door a KEY opened
+	// (rpg-project#1448): no die was rolled.
 	Roll *Roll
+	// Key is the item that opened the door's lock (door `applied.key`), empty
+	// for any other change. Left out of the JSON when empty, so every reader
+	// of a door act that has never seen a key meets none.
+	Key string `json:"Key,omitempty"`
 }
 
 // BarredAct is a player's attempt stopped by a body (barred,
