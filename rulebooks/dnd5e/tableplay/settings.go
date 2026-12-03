@@ -16,6 +16,10 @@ import (
 // maxSeats is how many seats a table has: guards and players together.
 const maxSeats = 8
 
+// maxResults is how many settled or voided hands a sitting keeps, newest
+// first — the lead's placeholder (rpg-project#1458), not an author setting.
+const maxResults = 20
+
 // Settings is one authored table, read once when the run launches.
 type Settings struct {
 	ID    string         `json:"id"`
@@ -46,6 +50,7 @@ type SittingData struct {
 	Purses     map[string]int      `json:"purses,omitempty"`      // each guard seat's coins, in copper
 	SittingOut []string            `json:"sitting_out,omitempty"` // player seats not dealt in, sorted
 	Hands      int                 `json:"hands,omitempty"`       // hands settled or voided so far
+	Results    []HandResult        `json:"results,omitempty"`     // settled or voided hands, newest first, at most maxResults
 }
 
 // NewSittingInput is the input to NewSitting.
@@ -154,5 +159,6 @@ func cloneData(d SittingData) SittingData {
 		d.Purses = purses
 	}
 	d.SittingOut = slices.Clone(d.SittingOut)
+	d.Results = cloneResults(d.Results)
 	return d
 }

@@ -157,5 +157,18 @@ func (w *work) settleIfReady() error {
 		}
 	}
 	w.data.Hands++
+	result := HandResult{Hand: w.data.Hands, Pot: hand.Pot, Carry: settled.Carry}
+	for _, r := range settled.Results {
+		result.Seats = append(result.Seats, ResultSeat{
+			Member: string(r.Seat), Kept: slices.Clone(r.Kept), Done: r.Done, Total: r.Total,
+		})
+	}
+	for _, winner := range settled.Winners {
+		result.Winners = append(result.Winners, string(winner))
+	}
+	for _, p := range settled.Payouts {
+		result.Paid = append(result.Paid, Payment{Member: string(p.Seat), Amount: p.Amount})
+	}
+	w.data.Results = keepResult(w.data.Results, result)
 	return w.record(settled.Milestones, "", nil)
 }
