@@ -1,0 +1,105 @@
+# THE LINE-GRANTS SITE (rpg-project#1466, story #1448): one guard, cut down to
+# what the line-grant refusal test needs (dungeonspec/recognition_test.go): a
+# checked line whose failure row gives, a plain line a test gives a row to, a
+# routine table a test gives a row to, and a routine waiting on a topic the
+# lines give. It lives in its own directory so the content-picture net
+# (testdata/*.yaml) does not take it: no picture is committed for it.
+version: 5
+key: line-grants-site
+play: { void: transparent, lighting: bright, standing: centre-covered }
+
+factions:
+  - { id: garrison }
+dispositions:
+  - { between: [garrison, party], stance: neutral }
+
+# THE CUSTOM-ITEMS SITE (rpg-project#850), a copy of world-builder-v4-raider-letter.yaml
+# cut down to the three words: one item, a creature wearing it, a prop that is one.
+# It lives in its own directory so the content-picture net (testdata/*.yaml) does not
+# take it: no picture is committed for it.
+#
+# THE THREE WORDS (rpg-project#850): the items, who has one equipped, which prop is one.
+room:
+  version: 3
+  id: room-1
+  name: The Line Grants Room
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up,
+    distanceUnit: world-scene-unit, hexRadius: 1,
+    footprintFrame: owner-local-xz}
+  scene:
+    version: 1
+    id: scene-1
+    name: The Line Grants Room
+    items: []
+    groups: []
+  room:
+    implicitRegionId: room-1-region
+    regions:
+      - id: room-1-region
+        name: The Line Grants Room
+        lighting: { intensity: 1 }
+        cells:
+          - r: -2
+            q: [[0, 2]]
+          - r: -1
+            q: [[-1, 2]]
+          - r: 0
+            q: [[-2, 2]]
+          - r: 1
+            q: [[-2, 1]]
+          - r: 2
+            q: [[-2, 0]]
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    partyStart: {q: -2, r: 1}
+    monsterDeclarations:
+      - {id: guard, ref: 'dnd5e:monsters:guard', startingCell: { location: { q: 2, r: -1 } }}
+    monsterBindings:
+      guard:
+        faction: garrison
+        options:
+          - id: straggler
+            say: I fell behind on the road.
+            check:
+              - ability: persuasion
+                dc: 13
+            success:
+              - say: Go on, catch them up.
+                give: { topic: admitted, to: spoken_to, about: speaker }
+            failure:
+              - say: Never seen you before.
+                give: { topic: turned-away, to: spoken_to, about: speaker }
+          - id: the-way-in
+            say: Where will the feast be?
+            requires:
+              - noted: admitted
+            success:
+              - say: In the great hall. You are expected.
+        behaviors:
+          - id: policy
+            use: guard-policy
+        behaviorState: policy
+
+behaviorDefinitions:
+  guard-policy:
+    recipe:
+      ref: site:behaviors:guard-policy
+      initial: ready
+      states:
+        ready:
+          transitions:
+            - on: topic
+              when:
+                fact:
+                  name: noted.anyone:admitted
+                  op: eq
+                  value: true
+              to: in-hall
+              reason: admitted someone; goes in
+            - on: approached
+              do:
+                - pick: approached
+        in-hall: {}
+    table:
+      approached:
+        - say: Halt there. What's your business?
