@@ -209,6 +209,21 @@ func (s *CupSuite) TestLeavingUnderTheCupClearsIt() {
 	s.Nil(out.Data.Cup)
 }
 
+func (s *CupSuite) TestLeavingUnderTheCupWhileTheHandGoesOnClearsIt() {
+	data := newTable(s.T(), messHall(), "ana", "bo")
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 100, "bo": 100}, Roller: threes{},
+	})
+	s.Require().NoError(err)
+	down := s.rolledWith(dealt.Data, threes{}).Data
+	s.Require().NotNil(down.Cup)
+
+	left, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: down, Member: "ana", Roller: threes{}})
+	s.Require().NoError(err)
+	s.NotNil(left.Data.Table.Hand, "bo is still to play: the hand goes on")
+	s.Nil(left.Data.Cup)
+}
+
 func (s *CupSuite) TestTheCupIsClearedWhenTheHandCloses() {
 	// a hand of ana and bo alone (the guards could not cover), with ana's roll
 	// under the cup: bo leaving closes it, and the cup must not outlive it.
