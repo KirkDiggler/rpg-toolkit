@@ -831,6 +831,8 @@ func (s *OutcomeTestSuite) TestATableStepReachesTheStoryAndRejectsMismatches() {
 			Table: &encounter.TableStepDetail{Table: "t", Data: json.RawMessage(`{}`)}},
 		"data not json": {Kind: encounter.OutcomeTableStep, Actor: alice,
 			Table: &encounter.TableStepDetail{Table: "t", Step: "rolled", Data: json.RawMessage("{")}},
+		"data null": {Kind: encounter.OutcomeTableStep, Actor: alice,
+			Table: &encounter.TableStepDetail{Table: "t", Step: "rolled", Data: json.RawMessage(" null ")}},
 		"data nil": {Kind: encounter.OutcomeTableStep, Actor: alice,
 			Table: &encounter.TableStepDetail{Table: "t", Step: "rolled"}},
 		"targets": {Kind: encounter.OutcomeTableStep, Actor: alice, Targets: []encounter.MemberID{goblin}, Table: good()},

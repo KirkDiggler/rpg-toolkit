@@ -365,6 +365,57 @@ func bindingHolds(g *grammar, path, id string, holds []string, declared map[stri
 	}
 }
 
+// heldThings is what the creatures of one site have started holding so far
+// (rpg-project#1494): the site's props with whether each is holdable, which of
+// them say `arrives:`, and who holds each, so a second creature naming one is
+// refused by name.
+type heldThings struct {
+	props   map[string]bool
+	arrives map[string]bool
+	by      map[string]string
+}
+
+// propsThatArrive is the site's props that say `arrives:`.
+func propsThatArrive(gp *RoomGameplaySource) map[string]bool {
+	out := map[string]bool{}
+	for id, b := range gp.PropBindings {
+		if b.Arrives != nil {
+			out[id] = true
+		}
+	}
+
+	return out
+}
+
+// creatureHolds is [bindingHolds] for a creature's `holds:` (rpg-project#1494):
+// each id is an intel record OR a holdable prop of this document. One that is
+// both is ambiguous, one that is neither is refused naming both things it could
+// have been, a prop that is not holdable is told how to become one, one that
+// says `arrives:` is not in anyone's hands yet, and a thing is one object with
+// one holder.
+func creatureHolds(g *grammar, path, id string, holds []string, declared map[string]bool, things *heldThings) {
+	for j, held := range holds {
+		at := fmt.Sprintf("%s.holds[%d]", path, j)
+		holdable, isProp := things.props[held]
+		switch {
+		case declared[held] && isProp:
+			g.fail(at, "%q holds %q, which is both an intel record and a prop of this dungeon: rename one, so what it holds is not ambiguous", id, held)
+		case declared[held]:
+			continue
+		case !isProp:
+			g.fail(at, "%q holds %q, and this dungeon has neither an intel record nor a holdable prop with that id", id, held)
+		case !holdable:
+			g.fail(at, "%q holds the prop %q, which is not holdable: bind it holdable: true to have a creature hold it", id, held)
+		case things.arrives[held]:
+			g.fail(at, "%q holds the prop %q, which says arrives: a thing in someone's hands is not waiting to arrive", id, held)
+		case things.by[held] != "":
+			g.fail(at, "%q holds the prop %q, which %q already holds: a thing is one object and has one holder", id, held, things.by[held])
+		default:
+			things.by[held] = id
+		}
+	}
+}
+
 // bindingTable refuses a binding naming a root table this document does not
 // declare — [bindingHolds]' refusal one noun over, at the same path and in
 // the same shape (rpg-toolkit#1897).

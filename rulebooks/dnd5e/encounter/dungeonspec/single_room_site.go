@@ -313,6 +313,7 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 		Values:       givenValuesOf(s),
 	})
 	g.itemIDs = itemIDsOf(s.CustomItems)
+	g.propIDs = roomProps(gp)
 	g.factions()
 	g.partySharing(s.Party)
 	behaviorSourceValues(s, add)
@@ -347,6 +348,7 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	// refusal about a concealment is about.
 	concealments := singleRoomConcealmentValues(s, g, add)
 	declared := intelRecords(s.Intel, concealments, add)
+	things := &heldThings{props: roomProps(gp), arrives: propsThatArrive(gp), by: map[string]string{}}
 	g.intelIDs, g.regionIDs = declared, regionIDsOf(s)
 	g.statusIDs = statusesDeclared(s.Statuses, add)
 	items := customItemsDeclared(s.CustomItems, add)
@@ -378,7 +380,7 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 		// judged for the LIVE cast only: a binding whose creature is gone is
 		// named once, below, and asking a second question about its contents
 		// would send an author looking for a second problem.
-		bindingHolds(g, at, m.id, b.Holds, declared)
+		creatureHolds(g, at, m.id, b.Holds, declared, things)
 		bindingEquipment(g, at, m.id, b.Equipment, items)
 		// AND THE TABLE IT NAMES, which is [bindingHolds]' shape one noun
 		// over (rpg-toolkit#1897): a name that names nothing is refused at

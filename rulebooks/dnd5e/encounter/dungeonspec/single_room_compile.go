@@ -271,7 +271,7 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 		// lines it can be spoken to with by [optionsOf], and the predicate
 		// that brings it in by [predicateOf]. Absent is nil in every one of them, which is
 		// why a document with no orders pictures exactly as it did before.
-		mp.Holds = intelHoldingsOf(spec.Key, b.Holds)
+		mp.Holds, mp.HoldsProps = holdingsOf(spec.Key, b.Holds, spec.Room.Gameplay.PropDeclarations)
 		mp.Options = optionsOf(spec.Key, from.optionsFor(b.Options, b.Faction), encounter.HexesArePointyTop(), statuses, items)
 		mp.Arrives = predicateOf(b.Arrives)
 		mp.Equipment = equipmentOf(b.Equipment, items)

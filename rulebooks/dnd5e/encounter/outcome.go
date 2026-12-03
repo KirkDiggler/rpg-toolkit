@@ -4,6 +4,7 @@
 package encounter
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -1191,8 +1192,8 @@ func (e *Encounter) prepareRecord(in *RecordInput) ([]preparedActivationBeat, er
 		if in.Table.Step == "" {
 			return nil, fmt.Errorf("record: table step kind is required: %w", ErrInvalidData)
 		}
-		if !json.Valid(in.Table.Data) {
-			return nil, fmt.Errorf("record: table step data is not JSON: %w", ErrInvalidData)
+		if !json.Valid(in.Table.Data) || bytes.Equal(bytes.TrimSpace(in.Table.Data), []byte("null")) {
+			return nil, fmt.Errorf("record: table step data is not JSON, or is null: %w", ErrInvalidData)
 		}
 		if len(in.Targets) > 0 {
 			return nil, fmt.Errorf("record: a table step names no targets: %w", ErrInvalidData)

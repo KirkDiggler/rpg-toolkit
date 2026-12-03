@@ -84,8 +84,8 @@ import (
 // rpg-project#1458 EDIT: a site declares games and tables. The hash walks
 // compiled fields by reflection, so Compiled.GameTables, a new compiled field,
 // moves it though the castle's file is byte-identical.
-// Old: 2f4d5a1564c70bf90eb2198e07cd57ac4ba031906ceee807f28e099a7626076e.
-const castleContentHash = "6d50aa43e35e3acc3f09b1fca60416f232a485910eed0df93ba9ae6afc7bf085"
+// Old: 3680057605b5d34116e1278fb0bbf8beab8e4009278dc5e29ed93dea77d665df.
+const castleContentHash = "5e6976553660dbce3619a56e82cb9e72747164fe8f884187df2997416c73ac7c"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

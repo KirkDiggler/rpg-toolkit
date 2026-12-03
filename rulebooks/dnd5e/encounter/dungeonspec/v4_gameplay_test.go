@@ -379,7 +379,7 @@ func TestAHolderNamingNoRecordIsRefused(t *testing.T) {
 	t.Run("on a creature", func(t *testing.T) {
 		errs := refusals(t, v4With("", "    monsterBindings:\n      goblin-1:\n        holds: [vault-map]"))
 		requireExactDefect(t, errs, "room.room.monsterBindings.goblin-1.holds[0]",
-			`"goblin-1" holds intel "vault-map", and no record in this dungeon has that id`)
+			`"goblin-1" holds "vault-map", and this dungeon has neither an intel record nor a holdable prop with that id`)
 	})
 
 	t.Run("on a prop", func(t *testing.T) {

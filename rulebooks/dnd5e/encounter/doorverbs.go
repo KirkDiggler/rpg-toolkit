@@ -510,6 +510,11 @@ func (e *Encounter) Unlock(in *UnlockInput) (*UnlockOutput, error) {
 			return nil, fmt.Errorf("unlock %q: nothing was rolled for a key: it carries no total: %w", door.id, ErrBadDoor)
 		case in.Calculation != nil:
 			return nil, fmt.Errorf("unlock %q: nothing was rolled for a key: it carries no calculation: %w", door.id, ErrBadDoor)
+		// THE SCENE ANSWERS FOR A KEY (rpg-project#1492): a key opens only for a
+		// member who holds that prop now, and no host's word is taken for it.
+		case !slices.Contains(e.heldPropsOf(in.Actor), PropID(in.Applied.Key)):
+			return nil, fmt.Errorf("unlock %q: %s does not hold the key %q: a key opens a lock only for the member holding it: %w",
+				door.id, in.Actor, in.Applied.Key, ErrBadDoor)
 		}
 	}
 
