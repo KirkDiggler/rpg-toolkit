@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -206,4 +207,37 @@ func (s *CheckPoseTestSuite) TestResumeRefusesTheWrongCheckersSheet() {
 
 func TestCheckPoseSuite(t *testing.T) {
 	suite.Run(t, new(CheckPoseTestSuite))
+}
+
+// TestASituationSurvivesAPause pins that a situational disadvantage on the
+// frozen d20 stays recorded through a pause and the d20 is never rolled twice.
+func (s *CheckPoseTestSuite) TestASituationSurvivesAPause() {
+	roller := &scriptedRoller{single: straightRoll, pair: []int{18, 5}}
+	posed, err := MakeCheck(s.ctx, &CheckInput{
+		Character:  s.checker(s.guided()),
+		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
+		Imposed:    []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once", guidedCheckerID)},
+		Roller:     roller,
+	})
+	s.Require().NoError(err)
+	s.Require().NotNil(posed.Posed)
+	s.Equal(5, posed.Posed.Ask.Roll, "the d20 was rolled at disadvantage")
+
+	out, err := ResumeCheck(s.ctx, &CheckResumeInput{
+		Pause:     *posed.Posed,
+		Answer:    Take(""),
+		Character: s.checker(s.guided()),
+		Roller:    &scriptedRoller{single: 2},
+	})
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Result)
+	s.Equal(5, out.Result.Roll, "the frozen d20, not a re-roll")
+
+	d20 := out.Calculation.Components[0].Dice
+	s.Require().NotNil(d20)
+	s.Equal([]int{18, 5}, d20.FinalRolls)
+	s.Require().NotNil(d20.Keep)
+	s.Equal(dnd5eEvents.KeepDisadvantage, d20.Keep.Rule)
+	s.Require().Len(d20.Keep.Imposed, 1)
+	s.Equal("Watching and cheating at once", d20.Keep.Imposed[0].Name)
 }

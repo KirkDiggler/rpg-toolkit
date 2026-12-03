@@ -3,12 +3,12 @@ module github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution
 go 1.27.0
 
 require (
-	github.com/KirkDiggler/rpg-toolkit/core v0.12.1
+	github.com/KirkDiggler/rpg-toolkit/core v0.12.2
 	github.com/KirkDiggler/rpg-toolkit/dice v0.3.2
 	github.com/KirkDiggler/rpg-toolkit/events v0.6.3
 	github.com/KirkDiggler/rpg-toolkit/mechanics/effects v0.8.0
 	github.com/KirkDiggler/rpg-toolkit/mind/perception v0.3.0
-	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.260.0
+	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.261.2-0.20261203101659-895551c55528
 	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.188.0
 	github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.16.1
 	github.com/stretchr/testify v1.11.1

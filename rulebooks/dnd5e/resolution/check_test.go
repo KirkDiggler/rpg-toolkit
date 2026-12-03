@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
@@ -356,4 +357,71 @@ func (s *CheckTestSuite) TestAPosedCheckAsksWithTheWholeRoll() {
 	keep := keepOf(s.T(), ask.Calculation)
 	s.Require().NotNil(keep, "the rule that kept a face is already visible here")
 	s.Equal(dnd5eEvents.KeepAdvantage, keep.Rule)
+}
+
+// situation is a source the CALLER brings from the situation, not from a
+// condition on the checker. Its ref is a test fixture only.
+func situation(name, entity string) dnd5eEvents.CheckModifierSource {
+	return dnd5eEvents.CheckModifierSource{
+		Name: name, SourceType: "situation",
+		SourceRef: &core.Ref{Module: refs.Module, Type: refs.TypeRules, ID: "situation-under-test"},
+		EntityID:  entity,
+	}
+}
+
+func (s *CheckTestSuite) TestMakeCheckCarriesTheSituationsDisadvantage() {
+	out, err := MakeCheck(s.ctx, &CheckInput{
+		Character:  s.seeker(),
+		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
+		Imposed:    []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once", seekerID)},
+		Roller:     s.roller,
+	})
+	s.Require().NoError(err)
+
+	// Under disadvantage the kept face equals the straight face, so the rule
+	// and the notation carry the assertion.
+	keep := keepOf(s.T(), out.Calculation)
+	s.Require().NotNil(keep)
+	s.Equal(dnd5eEvents.KeepDisadvantage, keep.Rule)
+	s.Equal("2d20", dieOf(s.T(), out.Calculation).Notation)
+	s.Require().Len(keep.Imposed, 1)
+	s.Equal("Watching and cheating at once", keep.Imposed[0].Name)
+	s.Equal(straightRoll, out.Result.Roll)
+}
+
+func (s *CheckTestSuite) TestMakeCheckCarriesTheSituationsAdvantage() {
+	out, err := MakeCheck(s.ctx, &CheckInput{
+		Character:  s.seeker(),
+		Approaches: []encounter.CheckApproach{route(skills.Perception, 10)},
+		Granted:    []dnd5eEvents.CheckModifierSource{situation("Watched", seekerID)},
+		Roller:     s.roller,
+	})
+	s.Require().NoError(err)
+
+	keep := keepOf(s.T(), out.Calculation)
+	s.Require().NotNil(keep)
+	s.Equal(dnd5eEvents.KeepAdvantage, keep.Rule)
+	s.Equal(advantageRoll, out.Result.Roll)
+	s.Require().Len(keep.Granted, 1)
+	s.Equal("Watched", keep.Granted[0].Name)
+}
+
+func (s *CheckTestSuite) TestASituationalDisadvantageCancelsRage() {
+	out, err := MakeCheck(s.ctx, &CheckInput{
+		Character:  s.seeker(s.raging()),
+		Approaches: []encounter.CheckApproach{route(skills.Athletics, 12)},
+		Imposed:    []dnd5eEvents.CheckModifierSource{situation("Watching and cheating at once", seekerID)},
+		Roller:     s.roller,
+	})
+	s.Require().NoError(err)
+
+	keep := keepOf(s.T(), out.Calculation)
+	s.Require().NotNil(keep)
+	s.Equal(dnd5eEvents.KeepCancelled, keep.Rule)
+	s.Require().Len(keep.Granted, 1)
+	s.Equal("Raging", keep.Granted[0].Name)
+	s.Require().Len(keep.Imposed, 1)
+	s.Equal("Watching and cheating at once", keep.Imposed[0].Name)
+	s.Equal("1d20", dieOf(s.T(), out.Calculation).Notation)
+	s.Equal(straightRoll, out.Result.Roll)
 }
