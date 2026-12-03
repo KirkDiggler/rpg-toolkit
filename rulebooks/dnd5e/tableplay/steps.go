@@ -83,6 +83,7 @@ type Step struct {
 	RecordOnly bool            `json:"-"`
 	From       int             `json:"from,omitempty"`      // turned: the face before
 	To         int             `json:"to,omitempty"`        // turned: the face after
+	Die        int             `json:"die,omitempty"`       // turned: which die was turned, counting from 1
 	Roll       json.RawMessage `json:"roll,omitempty"`      // watched, turned: the roll's calculation, as the checker wrote it
 	Scores     []SeatScore     `json:"scores,omitempty"`    // compared: every other seat's score and where it came from
 	Beaten     []string        `json:"beaten,omitempty"`    // compared: the seats whose score was higher than the cheat, table order

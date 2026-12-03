@@ -36,3 +36,10 @@ func TestInitiativeRefIsCanonical(t *testing.T) {
 	assert.Same(t, refs.Rules.Initiative(), refs.Rules.Initiative())
 	assert.Equal(t, "dnd5e:rules:initiative", refs.Rules.Initiative().String())
 }
+
+// The watching-and-cheating rule is the one the session minted, with the same
+// string, so a stored roll's source ref still matches and the pointer is shared.
+func TestWatchingAndCheatingIsTheRuleTheSessionMinted(t *testing.T) {
+	assert.Same(t, refs.Rules.WatchingAndCheating(), refs.Rules.WatchingAndCheating())
+	assert.Equal(t, "dnd5e:rules:watching_and_cheating", refs.Rules.WatchingAndCheating().String())
+}
