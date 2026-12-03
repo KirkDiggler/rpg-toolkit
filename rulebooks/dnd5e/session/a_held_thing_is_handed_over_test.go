@@ -20,6 +20,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -238,18 +239,27 @@ func TestAPurchaseTakesTheCoinsAndMovesTheKeyInOneSave(t *testing.T) {
 }
 
 // 6. A waiting verdict while the guard loses the key cannot land: the window is
-// closed, withdrawn, and the key stays where it went.
+// closed, withdrawn, and the key stays where it went. The member is told nothing
+// in words and receives no act about her window, what she put into the roll is
+// still hers, the line spent nothing, and she can act again.
 func TestAWaitingVerdictCannotLandOnceTheGuardLosesTheKey(t *testing.T) {
 	s := newHandScene(t, false, 1)
 	castGuidanceOnHand(t, s, "alice")
+	require.True(t, s.holdsDie("alice"), "precondition: the cast gave her the die")
+	round := s.worldRound()
 	out, err := speakAsOffered(context.Background(), s.mgr, &session.SpeakInput{
 		Session: "sess", Member: "alice", Target: "guard-1", OptionID: "earn-key",
 	})
 	require.NoError(t, err)
 	require.True(t, out.Paused, "alice misses and is asked about her die")
+	require.Equal(t, round, s.worldRound(), "nothing is spent while the line waits")
 	row := declarationsByVerb(mustAfford(t, s.mgr, "alice"))[session.VerbReact]
 	require.NotEmpty(t, row.ID, "precondition: her question stands")
 	require.Contains(t, s.heldBy("guard-1"), "brass-key", "and the guard holds the key")
+	held := actsOf(t, s.mgr, "alice", "").Acts
+	require.NotEmpty(t, held)
+	seen := held[len(held)-1].ID
+	words := s.shown("alice")
 
 	s.say("bob", "give-key")
 
@@ -267,6 +277,52 @@ func TestAWaitingVerdictCannotLandOnceTheGuardLosesTheKey(t *testing.T) {
 		}
 	}
 	require.Len(t, withdrawn, 1, "her window is closed as withdrawn, with no verdict")
+
+	// What she receives: the hold act she witnessed (the positive), and nothing
+	// about her window, no words (the absences).
+	fresh := actsOf(t, s.mgr, "alice", seen).Acts
+	require.NotEmpty(t, fresh, "she receives the acts of the other member's line")
+	var sawHold bool
+	for _, act := range fresh {
+		if hold, ok := act.Body.(session.HoldAct); ok && hold.By.ID == "bob" && hold.From.ID == "guard-1" {
+			sawHold = true
+		}
+		require.NotEqual(t, session.FamilyClock, act.Family, "no act is about her window")
+	}
+	require.True(t, sawHold, "she witnessed the hold act: bob was handed the key by the guard")
+	require.Equal(t, words, s.shown("alice"), "and she is shown no new words")
+
+	// What she put into the roll is still hers, and the line spent nothing.
+	require.True(t, s.holdsDie("alice"), "the Guidance is on her stored sheet, unspent")
+	require.Equal(t, round, s.worldRound(), "the line spent no round: it was never charged")
+
+	// She can act again.
+	require.Contains(t, s.offered("alice"), "give-coins", "her offers list a line")
+	s.say("alice", "give-coins")
+	require.Equal(t, 500, storedSheet(t, s.chars, "alice").Wallet.Copper, "and saying it lands")
+	require.Contains(t, s.shown("alice"), "You receive: 5 gp.", "and words are shown to her when there are some (so their absence above means something)")
+}
+
+// holdsDie is whether the member's stored sheet still carries Guidance.
+func (s *handScene) holdsDie(member string) bool {
+	s.t.Helper()
+	for _, raw := range storedSheet(s.t, s.chars, member).Conditions {
+		var peek struct {
+			Ref *core.Ref `json:"ref"`
+		}
+		if json.Unmarshal(raw, &peek) == nil && peek.Ref != nil && peek.Ref.ID == refs.Conditions.Guided().ID {
+			return true
+		}
+	}
+	return false
+}
+
+// worldRound is the world's own clock.
+func (s *handScene) worldRound() int {
+	s.t.Helper()
+	enc, err := s.mgr.LoadWorldForTest(context.Background(), "sess")
+	require.NoError(s.t, err)
+	return enc.WorldRound()
 }
 
 func castGuidanceOnHand(t *testing.T, s *handScene, target string) {
