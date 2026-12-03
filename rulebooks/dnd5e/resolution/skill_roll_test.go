@@ -285,3 +285,40 @@ func TestWorsenRefusesWhatItCannotRead(t *testing.T) {
 	require.ErrorIs(t, err, ErrBadCheck)
 	require.Equal(t, 1, roller.calls, "only the good call threw a die")
 }
+
+func TestWorsenOnADisadvantageRollLeavesTheStandingRollUntouched(t *testing.T) {
+	standing := rollPerception(t, &skillRoller{pair: []int{14, 6}},
+		[]dnd5eEvents.CheckModifierSource{situation("First", seekerID)}, nil)
+
+	out, err := WorsenSkillRoll(context.Background(), &SkillRollWorsenInput{
+		Roll: standing, Imposed: worsenSource(), Roller: &skillRoller{single: 1},
+	})
+	require.NoError(t, err)
+	require.Len(t, dieOf(t, out.Calculation).Keep.Imposed, 2, "the answer gained the source")
+
+	require.Len(t, dieOf(t, standing.Calculation).Keep.Imposed, 1, "the standing roll did not")
+	require.Equal(t, "First", dieOf(t, standing.Calculation).Keep.Imposed[0].Name)
+}
+
+func TestWorsenReadsNaturalsFromTheFaceThatStands(t *testing.T) {
+	worsen := func(standingFace, newFace int) (standing, worsened *SkillRollOutput) {
+		standing = rollPerception(t, &skillRoller{single: standingFace}, nil, nil)
+		worsened, err := WorsenSkillRoll(context.Background(), &SkillRollWorsenInput{
+			Roll: standing, Imposed: worsenSource(), Roller: &skillRoller{single: newFace},
+		})
+		require.NoError(t, err)
+		return standing, worsened
+	}
+
+	standing, worsened := worsen(20, 7)
+	require.True(t, standing.IsNat20, "the standing roll was a natural 20")
+	require.Equal(t, 7, worsened.Roll)
+	require.False(t, worsened.IsNat20, "the 7 that stands is not")
+	require.False(t, worsened.IsNat1)
+
+	standing, worsened = worsen(12, 1)
+	require.False(t, standing.IsNat1)
+	require.Equal(t, 1, worsened.Roll)
+	require.True(t, worsened.IsNat1, "the 1 that stands is a natural 1")
+	require.False(t, worsened.IsNat20)
+}
