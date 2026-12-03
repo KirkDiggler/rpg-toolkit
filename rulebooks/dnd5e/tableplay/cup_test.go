@@ -1,0 +1,325 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package tableplay_test
+
+import (
+	"encoding/json"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+)
+
+type CupSuite struct{ suite.Suite }
+
+func TestCupSuite(t *testing.T) { suite.Run(t, new(CupSuite)) }
+
+var rolledAt = time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
+
+// beatOf is the guards' table with a beat of the given seconds (the lead's
+// placeholder is 3), after ana has taken a seat and been dealt in.
+func (s *CupSuite) beatOf(seconds int) tableplay.SittingData {
+	settings := messHall()
+	settings.Game.RollBeatSeconds = seconds
+	data := newTable(s.T(), settings, "ana")
+	roller := newRoller(s.T(), join(guardAFour(), guardBFour())...)
+	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 100}, Roller: roller,
+	})
+	s.Require().NoError(err)
+	return out.Data
+}
+
+// rolled has ana roll under the cup at rolledAt.
+func (s *CupSuite) rolled(data tableplay.SittingData) *tableplay.RollOutput {
+	out, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+		Data: data, Member: "ana", At: rolledAt,
+		Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
+	})
+	s.Require().NoError(err)
+	return out
+}
+
+func (s *CupSuite) show(data tableplay.SittingData, after time.Duration) (*tableplay.ShowOutput, error) {
+	return tableplay.Show(ctx(), &tableplay.ShowInput{Data: data, Member: "ana", At: rolledAt.Add(after)})
+}
+
+// story is what member is told, in order: a step with no audience is told to
+// everyone.
+func story(steps []tableplay.Step, member string) []tableplay.Step {
+	var out []tableplay.Step
+	for _, st := range steps {
+		if len(st.Told) == 0 || slices.Contains(st.Told, member) {
+			out = append(out, st)
+		}
+	}
+	return out
+}
+
+func kindsOf(steps []tableplay.Step) []tableplay.StepKind {
+	out := []tableplay.StepKind{}
+	for _, st := range steps {
+		out = append(out, st.Kind)
+	}
+	return out
+}
+
+func (s *CupSuite) TestAPlayersRollIsToldOnlyToTheRoller() {
+	out := s.rolled(s.beatOf(3))
+
+	hers := story(out.Steps, "ana")
+	s.Require().Equal([]tableplay.StepKind{tableplay.StepRolled}, kindsOf(hers))
+	s.Equal([]int{3, 3, 3, 1, 1}, hers[0].Faces)
+	s.Equal([]string{"ana"}, hers[0].Told)
+
+	// then the others: no rolled step reaches them.
+	for _, other := range []string{"guard-a", "guard-b"} {
+		s.NotContains(kindsOf(story(out.Steps, other)), tableplay.StepRolled, other)
+	}
+}
+
+func (s *CupSuite) TestTheOthersAreToldACupIsDown() {
+	out := s.rolled(s.beatOf(3))
+
+	s.Require().Len(out.Steps, 2)
+	cupped := out.Steps[1]
+	s.Equal(tableplay.StepCupped, cupped.Kind)
+	s.Equal("ana", cupped.Seat)
+	s.Equal([]string{"guard-a", "guard-b"}, cupped.Told)
+	s.Nil(cupped.Faces)
+
+	seat := cupped.View.Hand.Seats[2]
+	s.Equal("ana", seat.Member)
+	s.True(seat.UnderCup, "the cup is down")
+	s.Nil(seat.Rolled, "and no face shows")
+	s.True(out.Steps[0].View.Hand.Seats[2].UnderCup)
+	s.Equal([]int{3, 3, 3, 1, 1}, out.Steps[0].View.Hand.Seats[2].Rolled, "the roller's own step shows her faces")
+}
+
+func (s *CupSuite) TestShowBeforeTheBeatIsRefusedAndChangesNothing() {
+	down := s.rolled(s.beatOf(3)).Data
+	before := marshal(s.T(), down)
+
+	shown, err := s.show(down, 3*time.Second)
+	s.Require().NoError(err, "exactly the beat is accepted")
+	s.NotNil(shown)
+
+	out, err := s.show(down, 2*time.Second)
+	s.Require().ErrorIs(err, tableplay.ErrBeatNotPassed)
+	s.Nil(out)
+	s.Equal(before, marshal(s.T(), down))
+}
+
+func (s *CupSuite) TestShowAfterTheBeatIsPublic() {
+	down := s.rolled(s.beatOf(3)).Data
+
+	out, err := s.show(down, 3*time.Second)
+	s.Require().NoError(err)
+	s.Require().Len(out.Steps, 1)
+	shown := out.Steps[0]
+	s.Equal(tableplay.StepShown, shown.Kind)
+	s.Equal("ana", shown.Seat)
+	s.Equal([]int{3, 3, 3, 1, 1}, shown.Faces)
+	s.False(shown.Slow)
+	s.Empty(shown.Told, "told to the whole table")
+	s.Nil(out.Data.Cup)
+	seat := shown.View.Hand.Seats[2]
+	s.False(seat.UnderCup)
+	s.Equal([]int{3, 3, 3, 1, 1}, seat.Rolled, "the faces are in front of the table")
+
+	// both stories hold the same step.
+	for _, m := range []string{"ana", "guard-a"} {
+		s.Equal([]tableplay.StepKind{tableplay.StepShown}, kindsOf(story(out.Steps, m)), m)
+	}
+}
+
+func (s *CupSuite) TestALateShowIsSlow() {
+	down := s.rolled(s.beatOf(3)).Data
+
+	inside, err := s.show(down, 6*time.Second)
+	s.Require().NoError(err)
+	s.False(inside.Steps[0].Slow, "twice the beat exactly is not late")
+
+	late, err := s.show(down, 6*time.Second+time.Millisecond)
+	s.Require().NoError(err)
+	s.True(late.Steps[0].Slow)
+	s.Contains(marshal(s.T(), late.Steps[0]), `"slow":true`)
+	s.NotContains(marshal(s.T(), inside.Steps[0]), `"slow"`)
+}
+
+func (s *CupSuite) TestKeepUnderTheCupIsRefused() {
+	down := s.rolled(s.beatOf(3)).Data
+	shown, err := s.show(down, 3*time.Second)
+	s.Require().NoError(err)
+	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+		Data: shown.Data, Member: "ana", Picks: keepAll(), Roller: newRoller(s.T()),
+	})
+	s.Require().NoError(err, "after the show a keep is taken")
+	s.NotNil(kept)
+
+	before := marshal(s.T(), down)
+	out, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+		Data: down, Member: "ana", Picks: keepAll(), Roller: newRoller(s.T()),
+	})
+	s.Require().ErrorIs(err, tableplay.ErrNotShown)
+	s.Nil(out)
+	s.Equal(before, marshal(s.T(), down))
+}
+
+func (s *CupSuite) TestRollUnderTheCupRollsNothing() {
+	down := s.rolled(s.beatOf(3)).Data
+
+	// the empty roller fails the test on any call.
+	out, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+		Data: down, Member: "ana", At: rolledAt.Add(time.Second), Roller: newRoller(s.T()),
+	})
+	s.Require().ErrorIs(err, tableplay.ErrNotShown)
+	s.Nil(out)
+}
+
+func (s *CupSuite) TestAGuardRollsAndShowsAtOnce() {
+	_, deal := dealtAna(s.T())
+
+	rolls := 0
+	for _, st := range deal.Steps {
+		if st.Kind == tableplay.StepRolled {
+			rolls++
+			s.Empty(st.Told, "a guard's roll is public")
+			s.NotEmpty(st.Faces)
+		}
+	}
+	s.Equal(8, rolls, "both guards rolled, four times each")
+	s.NotContains(kindsOf(deal.Steps), tableplay.StepCupped)
+	s.Nil(deal.Data.Cup)
+}
+
+func (s *CupSuite) TestLeavingUnderTheCupClearsIt() {
+	down := s.rolled(s.beatOf(3)).Data
+	s.Require().NotNil(down.Cup)
+	s.Equal("ana", down.Cup.Seat)
+	s.Equal(rolledAt, down.Cup.RolledAt)
+
+	out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: down, Member: "ana", Roller: newRoller(s.T())})
+	s.Require().NoError(err)
+	s.Nil(out.Data.Cup)
+}
+
+func (s *CupSuite) TestTheCupIsClearedWhenTheHandCloses() {
+	// a hand of ana and bo alone (the guards could not cover), with ana's roll
+	// under the cup: bo leaving closes it, and the cup must not outlive it.
+	data := newTable(s.T(), messHall(), "ana", "bo")
+	data.Table.Hand = &tablegame.HandData{
+		Stake: 20, Pot: 40, Active: 0,
+		Seats: []tablegame.HandSeatData{
+			{Seat: "ana", Rolled: []int{3, 3, 3, 3, 3}},
+			{Seat: "bo"},
+		},
+	}
+	data.Cup = &tableplay.Cup{Seat: "ana", RolledAt: rolledAt}
+
+	left, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "bo", Roller: threes{}})
+	s.Require().NoError(err)
+	s.Nil(left.Data.Table.Hand, "the hand closed")
+	s.Equal(1, left.Data.Hands)
+	s.Nil(left.Data.Cup)
+}
+
+func (s *CupSuite) rolledWith(data tableplay.SittingData, roller tableplay.Roller) *tableplay.RollOutput {
+	out, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: "ana", At: rolledAt, Roller: roller})
+	s.Require().NoError(err)
+	return out
+}
+
+func (s *CupSuite) TestViewForHidesOnlyOthersFaces() {
+	data := s.rolled(s.beatOf(3)).Data
+
+	hers, err := tableplay.ViewFor(data, "ana")
+	s.Require().NoError(err)
+	s.True(hers.Hand.Seats[2].UnderCup)
+	s.Equal([]int{3, 3, 3, 1, 1}, hers.Hand.Seats[2].Rolled)
+
+	theirs, err := tableplay.ViewFor(data, "guard-a")
+	s.Require().NoError(err)
+	s.True(theirs.Hand.Seats[2].UnderCup, "the cup is down for them too")
+	s.Nil(theirs.Hand.Seats[2].Rolled)
+	s.Equal(hers.Hand.Seats[0], theirs.Hand.Seats[0], "a guard's kept faces are public")
+
+	whole, err := tableplay.ViewOf(data)
+	s.Require().NoError(err)
+	s.Equal([]int{3, 3, 3, 1, 1}, whole.Hand.Seats[2].Rolled, "ViewOf stays the whole truth")
+	s.Equal(hers, whole)
+}
+
+func (s *CupSuite) TestACupSurvivesARoundTrip() {
+	data := s.rolled(s.beatOf(3)).Data
+	raw, err := json.Marshal(data)
+	s.Require().NoError(err)
+	var back tableplay.SittingData
+	s.Require().NoError(json.Unmarshal(raw, &back))
+	s.Require().Equal(data, back)
+
+	a, err := s.show(data, 4*time.Second)
+	s.Require().NoError(err)
+	b, err := s.show(back, 4*time.Second)
+	s.Require().NoError(err)
+	s.Equal(a, b)
+}
+
+func (s *CupSuite) TestABeatOfZeroShowsAtOnce() {
+	down := s.rolled(s.beatOf(0)).Data
+
+	out, err := s.show(down, 0)
+	s.Require().NoError(err)
+	s.Equal(tableplay.StepShown, out.Steps[0].Kind)
+	s.False(out.Steps[0].Slow)
+}
+
+func (s *CupSuite) TestAShowWithNoCupIsRefused() {
+	data := s.beatOf(3)
+	before := marshal(s.T(), data)
+
+	out, err := s.show(data, time.Hour)
+	s.Require().ErrorIs(err, tableplay.ErrNoCup)
+	s.Nil(out)
+	s.Equal(before, marshal(s.T(), data))
+
+	down := s.rolled(data).Data
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Data: down, Member: "guard-a", At: rolledAt.Add(time.Hour)})
+	s.Require().ErrorIs(err, tableplay.ErrGuardSeat)
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Data: down, Member: "zed", At: rolledAt.Add(time.Hour)})
+	s.Require().ErrorIs(err, tableplay.ErrNotSeated)
+	_, err = tableplay.Show(ctx(), nil)
+	s.Require().ErrorIs(err, tableplay.ErrNilInput)
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Data: down})
+	s.Require().ErrorIs(err, tableplay.ErrNilInput)
+}
+
+func (s *CupSuite) TestSomeoneElseCannotShowAnotherSeatsRoll() {
+	settings := messHall()
+	data := newTable(s.T(), settings, "ana", "bo")
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 100, "bo": 100}, Roller: threes{},
+	})
+	s.Require().NoError(err)
+	down := s.rolledWith(dealt.Data, threes{}).Data
+
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Data: down, Member: "bo", At: rolledAt.Add(time.Hour)})
+	s.Require().ErrorIs(err, tableplay.ErrNoCup)
+}
+
+func (s *CupSuite) TestANegativeBeatIsRefused() {
+	settings := messHall()
+	settings.Game.RollBeatSeconds = -1
+	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	s.Require().ErrorIs(err, tableplay.ErrBadSettings)
+
+	settings.Game.RollBeatSeconds = 3
+	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	s.Require().NoError(err, "a positive beat is accepted")
+	s.Contains(marshal(s.T(), out.Data.Settings.Game), `"roll_beat_seconds":3`)
+}

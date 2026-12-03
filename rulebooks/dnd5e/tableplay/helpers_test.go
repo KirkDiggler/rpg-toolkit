@@ -226,3 +226,12 @@ func sum(changes []tableplay.WalletChange) int {
 	}
 	return n
 }
+
+// showIt brings member's roll up from under the cup. The fixtures' game has no
+// beat, so a Show at the roll's own time is accepted.
+func showIt(t *testing.T, data tableplay.SittingData, member string) tableplay.SittingData {
+	t.Helper()
+	out, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: data, Member: member})
+	require.NoError(t, err)
+	return out.Data
+}

@@ -24,7 +24,11 @@ func (s *HandSuite) TestLadysFavorHand() {
 		Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
 	})
 	s.Require().NoError(err)
-	assertSteps(s.Require(), rolled.Steps, []want{{kind: tableplay.StepRolled, seat: "ana", faces: []int{3, 3, 3, 1, 1}}})
+	rolled.Data = showIt(s.T(), rolled.Data, "ana")
+	assertSteps(s.Require(), rolled.Steps, []want{
+		{kind: tableplay.StepRolled, seat: "ana", faces: []int{3, 3, 3, 1, 1}},
+		{kind: tableplay.StepCupped, seat: "ana"},
+	})
 	s.Nil(rolled.Wallets)
 
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
@@ -60,6 +64,7 @@ func (s *HandSuite) TestGuardWinsAndIsPaidIntoThePurse() {
 		Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{6, 6, 6, 6, 6}, nil}),
 	})
 	s.Require().NoError(err)
+	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
 		Data: rolled.Data, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T()),
 	})
@@ -100,6 +105,7 @@ func (s *HandSuite) TestRollAndKeepRefuse() {
 		Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
 	})
 	s.Require().NoError(err)
+	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 	// a refused second roll rolls nothing: the empty roller fails on any call.
 	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{Data: rolled.Data, Member: "ana", Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tablegame.ErrMustKeep)
@@ -115,6 +121,7 @@ func (s *HandSuite) TestPlayerKeepsSomeAndRollsAgain() {
 		Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 5, 6, 1, 4}, nil}),
 	})
 	s.Require().NoError(err)
+	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
 		Data: rolled.Data, Member: "ana", Picks: []int{0, 3}, Roller: newRoller(s.T()),
 	})

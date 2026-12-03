@@ -31,4 +31,10 @@ var (
 	ErrCannotCover = errors.New("dnd5e tableplay: cannot cover the stake")
 	// ErrNotYourTurn is returned when the member is not the hand's active seat.
 	ErrNotYourTurn = errors.New("dnd5e tableplay: not your turn")
+	// ErrNoCup is returned when the member has no roll under the cup to show.
+	ErrNoCup = errors.New("dnd5e tableplay: no roll under the cup")
+	// ErrBeatNotPassed is returned when a roll is shown before the game's beat has passed.
+	ErrBeatNotPassed = errors.New("dnd5e tableplay: the beat has not passed")
+	// ErrNotShown is returned when a roll or a keep is asked while a roll is still under the cup.
+	ErrNotShown = errors.New("dnd5e tableplay: the roll under the cup is not shown yet")
 )
