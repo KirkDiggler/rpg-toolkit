@@ -818,7 +818,7 @@ func (s *OutcomeTestSuite) TestATableStepReachesTheStoryAndRejectsMismatches() {
 		s.JSONEq(`{"actor":"alice","beat":"table_step","data":{"faces":[1,3,3,5,6]},"step":"rolled","table":"mess-hall-table"}`,
 			string(last.Payload))
 	}
-	s.Equal([]string{"Table", "Step", "Data"}, structFieldNames(encounter.TableStepDetail{}))
+	s.Equal([]string{"Table", "Step", "Data", "Told", "RecordOnly"}, structFieldNames(encounter.TableStepDetail{}))
 
 	good := func() *encounter.TableStepDetail {
 		return &encounter.TableStepDetail{Table: "t", Step: "rolled", Data: json.RawMessage(`{}`)}
@@ -845,6 +845,118 @@ func (s *OutcomeTestSuite) TestATableStepReachesTheStoryAndRejectsMismatches() {
 			s.Require().ErrorIs(err, encounter.ErrInvalidData)
 		})
 	}
+}
+
+// tableStepFor records one table step with the audience the rulebook states.
+func (s *OutcomeTestSuite) tableStepFor(enc *encounter.Encounter, actor encounter.MemberID,
+	told []encounter.MemberID, recordOnly bool,
+) (*encounter.TrainLanded, error) {
+	return recordOne(enc, &encounter.RecordInput{Kind: encounter.OutcomeTableStep, Actor: actor,
+		Table: &encounter.TableStepDetail{
+			Table: "t", Step: "rolled", Data: json.RawMessage(`{"faces":[1]}`), Told: told, RecordOnly: recordOnly,
+		}})
+}
+
+// holdsSeq is whether who's story holds the entry at seq.
+func (s *OutcomeTestSuite) holdsSeq(enc *encounter.Encounter, who encounter.MemberID, seq uint64) bool {
+	story, err := enc.Story(&encounter.StoryInput{Audience: who})
+	s.Require().NoError(err)
+	for _, entry := range story {
+		if entry.Seq == seq {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *OutcomeTestSuite) recordHolds(enc *encounter.Encounter, seq uint64) bool {
+	all, err := enc.ReadRecord(&encounter.ReadRecordInput{})
+	s.Require().NoError(err)
+	for _, entry := range all.Entries {
+		if entry.Seq == seq {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *OutcomeTestSuite) TestATableStepToldToOneSeatIsInHerStoryAlone() {
+	enc := s.scene()
+	out, err := s.tableStepFor(enc, goblin, []encounter.MemberID{alice}, false)
+	s.Require().NoError(err)
+	s.True(s.holdsSeq(enc, alice, out.Seq))
+	s.False(s.holdsSeq(enc, goblin, out.Seq), "not even its own actor, unless named")
+	s.True(s.recordHolds(enc, out.Seq))
+}
+
+func (s *OutcomeTestSuite) TestARecordOnlyTableStepIsInNoStory() {
+	enc := s.scene()
+	out, err := s.tableStepFor(enc, alice, nil, true)
+	s.Require().NoError(err)
+	s.False(s.holdsSeq(enc, alice, out.Seq))
+	s.False(s.holdsSeq(enc, goblin, out.Seq))
+	s.True(s.recordHolds(enc, out.Seq))
+}
+
+func (s *OutcomeTestSuite) TestATableStepToldToNobodyNamedIsEveryones() {
+	enc := s.scene()
+	out, err := s.tableStepFor(enc, alice, nil, false)
+	s.Require().NoError(err)
+	s.True(s.holdsSeq(enc, alice, out.Seq))
+	s.True(s.holdsSeq(enc, goblin, out.Seq))
+}
+
+func (s *OutcomeTestSuite) TestTheActorIsNotAddedToATableStepsAudience() {
+	enc := s.scene()
+	out, err := s.tableStepFor(enc, alice, []encounter.MemberID{goblin}, false)
+	s.Require().NoError(err)
+	s.True(s.holdsSeq(enc, goblin, out.Seq))
+	s.False(s.holdsSeq(enc, alice, out.Seq), "the rulebook decides who hears a table step")
+}
+
+func (s *OutcomeTestSuite) TestATableStepsAudienceIsRefusedByName() {
+	cases := map[string]struct {
+		told       []encounter.MemberID
+		recordOnly bool
+		want       error
+	}{
+		"record only and told": {[]encounter.MemberID{alice}, true, encounter.ErrInvalidData},
+		"an empty id":          {[]encounter.MemberID{""}, false, encounter.ErrNoMember},
+		"a non-member":         {[]encounter.MemberID{"nobody"}, false, encounter.ErrNotMember},
+		"the same seat twice":  {[]encounter.MemberID{alice, alice}, false, encounter.ErrInvalidData},
+	}
+	for name, tc := range cases {
+		s.Run(name, func() {
+			enc := s.scene()
+			before, err := enc.ReadRecord(&encounter.ReadRecordInput{})
+			s.Require().NoError(err)
+			_, err = s.tableStepFor(enc, alice, tc.told, tc.recordOnly)
+			s.Require().ErrorIs(err, tc.want)
+			after, err := enc.ReadRecord(&encounter.ReadRecordInput{})
+			s.Require().NoError(err)
+			s.Len(after.Entries, len(before.Entries), "nothing was appended")
+		})
+	}
+}
+
+func (s *OutcomeTestSuite) TestTheTableStepsAudienceIsNotInItsPayload() {
+	enc := s.scene()
+	out, err := s.tableStepFor(enc, alice, []encounter.MemberID{alice}, false)
+	s.Require().NoError(err)
+	story, err := enc.Story(&encounter.StoryInput{Audience: alice})
+	s.Require().NoError(err)
+	var payload map[string]json.RawMessage
+	for _, entry := range story {
+		if entry.Seq == out.Seq {
+			s.Require().NoError(json.Unmarshal(entry.Payload, &payload))
+		}
+	}
+	keys := make([]string, 0, len(payload))
+	for key := range payload {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	s.Equal([]string{"actor", "beat", "data", "step", "table"}, keys)
 }
 
 // TestTheTableStepBeatIsItsOutcomeKind pins that the beat word is the kind.
