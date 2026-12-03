@@ -185,6 +185,14 @@ func (s *tableScene) expectation(
 // move makes a move and checks the stored sitting equals its expectation. It
 // answers the steps the expectation reports.
 func (s *tableScene) move(member string, kind session.TableMoveKind, picks ...int) []tableplay.Step {
+	steps, _ := s.moveTold(member, kind, picks...)
+	return steps
+}
+
+// moveTold is move, and the acts the move must tell.
+func (s *tableScene) moveTold(
+	member string, kind session.TableMoveKind, picks ...int,
+) ([]tableplay.Step, []session.TableStepAct) {
 	s.t.Helper()
 	before, wallets := s.sitting(), s.coinsOf()
 	s.dice.mark()
@@ -195,7 +203,13 @@ func (s *tableScene) move(member string, kind session.TableMoveKind, picks ...in
 	view, err := tableplay.ViewOf(s.sitting())
 	require.NoError(s.t, err)
 	require.Equal(s.t, view, out.Table)
-	return steps
+	return steps, actsFor(messHall, member, steps)
+}
+
+// told is a move's expected acts, the move itself made and checked.
+func (s *tableScene) told(member string, kind session.TableMoveKind, picks ...int) []session.TableStepAct {
+	_, acts := s.moveTold(member, kind, picks...)
+	return acts
 }
 
 func asJSON(t *testing.T, v any) string {
@@ -293,17 +307,19 @@ func TestSitNeedsAGuardInReach(t *testing.T) {
 func TestAHandIsPlayedForCoins(t *testing.T) {
 	s := newTableScene(t)
 	s.script(handScript()...)
-	var steps []tableplay.Step
-	steps = append(steps, s.move("alice", session.TableMoveSit)...)
-	steps = append(steps, s.move("bob", session.TableMoveSit)...)
+	var told []session.TableStepAct
+	var last []tableplay.Step
+	told = append(told, s.told("alice", session.TableMoveSit)...)
+	told = append(told, s.told("bob", session.TableMoveSit)...)
 	require.Equal(t, map[string]int{"alice": 100, "bob": 100}, s.coinsOf())
-	steps = append(steps, s.move("alice", session.TableMoveDeal)...)
+	told = append(told, s.told("alice", session.TableMoveDeal)...)
 	require.Equal(t, map[string]int{"alice": 80, "bob": 80}, s.coinsOf())
-	steps = append(steps, s.move("alice", session.TableMoveRoll)...)
-	steps = append(steps, s.move("alice", session.TableMoveKeep, 0, 1, 2, 3, 4)...)
-	steps = append(steps, s.move("bob", session.TableMoveRoll)...)
-	last := s.move("bob", session.TableMoveKeep, 0, 1, 2, 3, 4)
-	steps = append(steps, last...)
+	told = append(told, s.told("alice", session.TableMoveRoll)...)
+	told = append(told, s.told("alice", session.TableMoveKeep, 0, 1, 2, 3, 4)...)
+	told = append(told, s.told("bob", session.TableMoveRoll)...)
+	var lastTold []session.TableStepAct
+	last, lastTold = s.moveTold("bob", session.TableMoveKeep, 0, 1, 2, 3, 4)
+	told = append(told, lastTold...)
 
 	require.Equal(t, map[string]int{"alice": 160, "bob": 80}, s.coinsOf())
 	kinds := make([]tableplay.StepKind, 0, len(last))
@@ -326,7 +342,7 @@ func TestAHandIsPlayedForCoins(t *testing.T) {
 	require.Equal(t, "guard-2", string(final.Table.Button))
 
 	for _, member := range []string{"alice", "bob"} {
-		require.Equal(t, asJSON(t, actsFor(messHall, "", steps)), asJSON(t, tableActs(t, s.mgr, member)),
+		require.Equal(t, asJSON(t, told), asJSON(t, tableActs(t, s.mgr, member)),
 			"%s is told every step, in order", member)
 	}
 }
