@@ -280,6 +280,11 @@ type HoldAct struct {
 	By Party
 	// Prop is what was taken (held `prop`).
 	Prop Party
+	// From is who handed it over (held `from`), the zero Party for a pick-up
+	// (rpg-project#1448): a thing taken from the floor has no giver, and a
+	// thing a creature or a member handed over does. Left out of the JSON when
+	// zero, so every reader of a hold act that has never seen it meets none.
+	From Party `json:"From,omitzero"`
 }
 
 // DropAct is a prop put down (dropped).
