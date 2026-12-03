@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"strings"
 
 	"context"
 
@@ -144,6 +145,35 @@ func siteCoinRefusals(dungeon *dungeonspec.Compiled) []CoinsRefusal {
 	var out []CoinsRefusal
 	walkCompiled(dungeon, reflect.TypeOf(encounter.Option{}), func(v reflect.Value) {
 		option := v.Interface().(encounter.Option)
+		// A SUM A LINE REQUIRES (rpg-project#1448) is read by the same rules as a
+		// sum a row gives: a unit that is no coin is refused here, naming the
+		// line and the amount. A key without a space is an item's id, which the
+		// compiler already holds to a declared item.
+		var visit func(t encounter.Trigger)
+		visit = func(t encounter.Trigger) {
+			switch r := t.(type) {
+			case encounter.TriggerNot:
+				visit(r.Inner)
+			case encounter.TriggerHas:
+				amount := string(r.Key)
+				if !strings.Contains(amount, " ") {
+					return
+				}
+				_, err := currency.ParseCost(amount)
+				key := option.ID + "\x00" + amount
+				if err == nil || seen[key] {
+					return
+				}
+				seen[key] = true
+				out = append(out, CoinsRefusal{
+					OptionID: option.ID, Amount: amount,
+					Message: fmt.Sprintf("line %q requires %q, which is not an amount of coins: %v", option.ID, amount, err),
+				})
+			}
+		}
+		for _, required := range option.Requires {
+			visit(required)
+		}
 		walkValue(v, reflect.TypeOf(encounter.Consequence{}), func(c reflect.Value) {
 			coins := c.Interface().(encounter.Consequence).Coins
 			if coins == "" {

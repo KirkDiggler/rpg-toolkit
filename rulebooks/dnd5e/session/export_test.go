@@ -54,7 +54,7 @@ func FamilyOfBeatForTest(beat string) (family Family, mapped, recordOnlyBeat boo
 // ([readSpeakMenu]), for the benchmark that prices the menu apart from the
 // load every Afford pays first. It answers the number of lines on the menu.
 func SpeakMenuForTest(enc *encounter.Encounter, member string) (int, error) {
-	menu, err := readSpeakMenu(enc, member)
+	menu, err := readSpeakMenu(enc, member, nil)
 	return len(menu.lines), err
 }
 
