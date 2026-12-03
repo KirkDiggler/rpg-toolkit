@@ -568,11 +568,16 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 			}
 			seats = append(seats, tableplay.GuardSeat{Member: seat.Member, Purse: purse})
 		}
+		cheats := make([]tableplay.Cheat, 0, len(table.Game.Cheats))
+		for _, cheat := range table.Game.Cheats {
+			cheats = append(cheats, tableplay.Cheat{Name: cheat.Name, Kind: cheat.Kind, Skill: cheat.Skill})
+		}
 		settings := tableplay.Settings{
 			ID: table.ID, Name: table.Name, Stake: stake, Seats: seats,
+			Cheats: slices.Clone(table.Cheats), Sharing: table.Sharing,
 			Game: tableplay.Game{
 				ID: table.Game.ID, Name: table.Game.Name, Slots: slices.Clone(table.Game.Slots),
-				RollBeatSeconds: table.Game.RollBeatSeconds,
+				RollBeatSeconds: table.Game.RollBeatSeconds, Cheats: nilIfNoCheats(cheats),
 				Rules: tablegame.Rules{
 					Dice: table.Game.Dice, Sides: table.Game.Sides, KeepAtLeast: table.Game.KeepAtLeast,
 					FaceScores: slices.Clone(table.Game.FaceScores), Low: low,
@@ -586,4 +591,14 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 		out = append(out, made.Data)
 	}
 	return out, nil
+}
+
+// nilIfNoCheats keeps a game that defines no cheat exactly as it was before
+// cheats existed: no empty list in the stored sitting.
+func nilIfNoCheats(cheats []tableplay.Cheat) []tableplay.Cheat {
+	if len(cheats) == 0 {
+		return nil
+	}
+
+	return cheats
 }

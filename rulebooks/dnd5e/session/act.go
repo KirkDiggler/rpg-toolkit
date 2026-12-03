@@ -384,6 +384,36 @@ type piece struct {
 	continues func(prior ActBody) ActBody
 }
 
+// peekShareable is whether a table step's data says the table's rules marked
+// it shareable, false when it does not or the payload is unreadable.
+func peekShareable(payload []byte) bool {
+	var peek struct {
+		Data struct {
+			Shareable bool `json:"shareable"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(payload, &peek) // an unreadable payload shares nothing
+
+	return peek.Data.Shareable
+}
+
+// peekCaught is the seat a shareable table step names as the one who turned a
+// die, "" for any other entry. It is the one seat the step is never shown to.
+func peekCaught(payload []byte) string {
+	var peek struct {
+		Beat string `json:"beat"`
+		Data struct {
+			Seat      string `json:"seat"`
+			Shareable bool   `json:"shareable"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(payload, &peek); err != nil || peek.Beat != encounter.BeatTableStep || !peek.Data.Shareable {
+		return ""
+	}
+
+	return peek.Data.Seat
+}
+
 // peekBeat is the payload's declared beat name, "" when it names none.
 func peekBeat(payload []byte) string {
 	var peek struct {

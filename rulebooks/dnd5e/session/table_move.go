@@ -42,6 +42,10 @@ const (
 	// TableMoveShow shows a roll that is under the cup to the whole table,
 	// once the game's beat has passed.
 	TableMoveShow TableMoveKind = "show"
+	// TableMoveWatch rolls the member's Perception once for the hand.
+	TableMoveWatch TableMoveKind = "watch"
+	// TableMoveTurn turns one die under the member's own cup.
+	TableMoveTurn TableMoveKind = "turn"
 )
 
 // TableMoveInput is the input to Manager.TableMove.
@@ -57,6 +61,9 @@ type TableMoveInput struct {
 	Kind TableMoveKind
 	// Picks are the dice kept, counted from 0 into the roll (keep only).
 	Picks []int
+	// Index and Face are the die turned and the face it is turned to (turn
+	// only): Index counts from 0 into the roll showing.
+	Index, Face int
 	// At is the time of the move. THE HOST MUST SET IT FROM ITS OWN CLOCK, as
 	// it binds Member; a time a client sent is never read. Roll and show need
 	// it (a roll is stamped with it, and a show is judged against that
@@ -146,7 +153,7 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 
 	sheets := m.sheetsFor(scope)
 	held := &pendingSheets{}
-	out, err := m.playTableMove(ctx, sheets, held, in, sitting)
+	out, err := m.playTableMove(ctx, scope, sheets, held, in, sitting)
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
@@ -185,7 +192,7 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 func knownTableMove(kind TableMoveKind) bool {
 	switch kind {
 	case TableMoveSit, TableMoveLeave, TableMoveSitOut, TableMoveSitIn,
-		TableMoveDeal, TableMoveRoll, TableMoveKeep, TableMoveShow:
+		TableMoveDeal, TableMoveRoll, TableMoveKeep, TableMoveShow, TableMoveWatch, TableMoveTurn:
 		return true
 	}
 	return false
@@ -216,7 +223,8 @@ func refuseOutOfReachOfTable(scope *writeScope, member string, sitting tableplay
 // playTableMove calls the one tableplay verb the move names and answers its
 // output in the one shape. A refusal is told in this package's words.
 func (m *Manager) playTableMove(
-	ctx context.Context, sheets sheetStore, held *pendingSheets, in *TableMoveInput, sitting tableplay.SittingData,
+	ctx context.Context, scope *writeScope, sheets sheetStore, held *pendingSheets, in *TableMoveInput,
+	sitting tableplay.SittingData,
 ) (*tableOutput, error) {
 	dice := &diceSeam{roller: m.dice}
 	var (
@@ -271,6 +279,20 @@ func (m *Manager) playTableMove(
 	case TableMoveShow:
 		var o *tableplay.ShowOutput
 		if o, err = tableplay.Show(ctx, &tableplay.ShowInput{Data: sitting, Member: in.Member, At: in.At}); err == nil {
+			data, steps, wallets = o.Data, o.Steps, o.Wallets
+		}
+	case TableMoveWatch:
+		var o *tableplay.WatchOutput
+		checker := &tableChecker{scope: scope, sheets: sheets, held: held, dice: dice}
+		if o, err = tableplay.Watch(ctx, &tableplay.WatchInput{Data: sitting, Member: in.Member, Checker: checker}); err == nil {
+			data, steps, wallets = o.Data, o.Steps, o.Wallets
+		}
+	case TableMoveTurn:
+		var o *tableplay.TurnOutput
+		checker := &tableChecker{scope: scope, sheets: sheets, held: held, dice: dice}
+		if o, err = tableplay.Turn(ctx, &tableplay.TurnInput{
+			Data: sitting, Member: in.Member, Index: in.Index, Face: in.Face, Checker: checker,
+		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveKeep:
@@ -360,7 +382,7 @@ func translateTable(err error, member string, sitting tableplay.SittingData) err
 	case errors.Is(err, tableplay.ErrAlreadySeated):
 		sentinel, sentence = ErrAlreadyAtTable, "You are already sitting at this table."
 	case errors.Is(err, tableplay.ErrNotSeated):
-		sentinel, sentence = ErrNotAtTable, "You are not sitting at this table. Sit down first."
+		sentinel, sentence = ErrNotAtTable, notSeatedWords(member, sitting)
 	case errors.Is(err, tableplay.ErrGuardSeat):
 		sentinel, sentence = ErrNotAtTable, "That seat belongs to a guard, not to you."
 	case errors.Is(err, tableplay.ErrTableFull):
@@ -379,6 +401,12 @@ func translateTable(err error, member string, sitting tableplay.SittingData) err
 		sentinel, sentence = ErrBeatNotPassed, "The roll has not been under the cup long enough to show yet."
 	case errors.Is(err, tableplay.ErrNotShown):
 		sentinel, sentence = ErrNotShown, "Show the roll under the cup to the table first."
+	case errors.Is(err, tableplay.ErrAlreadyWatching):
+		sentinel, sentence = ErrAlreadyWatching, "You are already watching this hand."
+	case errors.Is(err, tableplay.ErrAlreadyTurned):
+		sentinel, sentence = ErrAlreadyTurned, "You have already turned a die this hand."
+	case errors.Is(err, tableplay.ErrCheatNotAllowed):
+		sentinel, sentence = ErrCheatNotAllowed, "This table does not allow that."
 	case errors.Is(err, tableplay.ErrNotYourTurn):
 		sentinel, sentence = ErrNotYourTurn, "It is not your turn at this table."
 	case errors.Is(err, tablegame.ErrMustRoll):
@@ -402,6 +430,21 @@ func translateTable(err error, member string, sitting tableplay.SittingData) err
 // player can read.
 func tableRefusal(sentinel error, sentence string) error {
 	return fmt.Errorf("%w: %s", sentinel, sentence)
+}
+
+// notSeatedWords says why a member is refused as not seated: not at the table
+// at all, or seated but not dealt in to the hand being played.
+func notSeatedWords(member string, sitting tableplay.SittingData) string {
+	view, err := tableplay.ViewFor(sitting, member)
+	if err == nil && view.Hand != nil {
+		atTable := slices.ContainsFunc(view.Seats, func(s tableplay.SeatView) bool { return s.Member == member })
+		inHand := slices.ContainsFunc(view.Hand.Seats, func(s tableplay.HandSeatView) bool { return s.Member == member })
+		if atTable && !inHand {
+			return "You were not dealt in to this hand, so you cannot do that."
+		}
+	}
+
+	return "You are not sitting at this table. Sit down first."
 }
 
 // cannotCoverWords says why the dealer is not dealt in: sitting out, or short

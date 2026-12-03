@@ -58,7 +58,10 @@ import (
 // A TABLE STEP IS TOLD BY THE TABLE (rpg-project#1510). A `table_step` entry a
 // friend was told and the recipient was not is never merged: the rules that
 // wrote it chose its audience, and the dial never widens it. One both were
-// told folds as any entry does.
+// told folds as any entry does. The one exception is a step the table's rules
+// marked shareable (rpg-project#1524: a `spotted` step, when the table's
+// sharing is unwritten): it merges for friends like any entry, under the dial,
+// except for the turner it names, who is never told who caught them.
 //
 // At each their own, and for anyone outside the party, nothing is merged:
 // the stream is exactly the recipient's own story, folded as before.
@@ -255,7 +258,22 @@ func (p *sharingParty) storyFor(recipient encounter.MemberID, own []record.Entry
 		return ownStory(own)
 	}
 	slices.Sort(friends)
-	return sharedStory(own, friends, storyOf, presence(recipient, moves, p.inRoster[recipient]))
+	// THE ONE CAUGHT IS NEVER TOLD WHO CAUGHT THEM, at any sharing setting
+	// (rpg-project#1524): a shareable step that names the recipient as the
+	// turner is not taken from a friend, though it merges for everyone else.
+	storyExceptCaught := func(friend encounter.MemberID) []record.Entry {
+		entries := storyOf(friend)
+		kept := make([]record.Entry, 0, len(entries))
+		for _, e := range entries {
+			if peekCaught(e.Payload) == string(recipient) {
+				continue
+			}
+			kept = append(kept, e)
+		}
+
+		return kept
+	}
+	return sharedStory(own, friends, storyExceptCaught, presence(recipient, moves, p.inRoster[recipient]))
 }
 
 // storyEntry is one entry a recipient's acts are folded from: the record
@@ -385,9 +403,11 @@ func sharedStory(own []record.Entry, friends []encounter.MemberID, storyOf func(
 				continue // a member's own screen: never a friend's to be shown
 			}
 			i, held := bySeq[e.Seq]
-			if !held && peekBeat(e.Payload) == encounter.BeatTableStep {
+			if !held && peekBeat(e.Payload) == encounter.BeatTableStep && !peekShareable(e.Payload) {
 				// A table step is told by the table's rules: one told to a
-				// friend and not to her is not hers to be shown.
+				// friend and not to her is not hers to be shown, unless the
+				// rules marked it shareable (a spotted step, when the table's
+				// sharing is unwritten).
 				continue
 			}
 			if !held && !present(e.Seq) {

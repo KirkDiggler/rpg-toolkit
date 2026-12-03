@@ -161,7 +161,12 @@ func (s *tableScene) coins(member string) int {
 }
 
 func (s *tableScene) coinsOf() map[string]int {
-	return map[string]int{"alice": s.coins("alice"), "bob": s.coins("bob")}
+	out := map[string]int{}
+	for id := range s.chars.byID {
+		out[id] = s.coins(id)
+	}
+
+	return out
 }
 
 func (s *tableScene) rawMove(member string, kind session.TableMoveKind, picks ...int) (*session.TableMoveOutput, error) {

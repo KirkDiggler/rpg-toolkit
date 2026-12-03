@@ -240,6 +240,26 @@ func (s *ActFoldSuite) TestAFriendsTableStepIsNeverMerged() {
 	s.Empty(acts, "a step only cy was told is not shown to ana through the party")
 }
 
+// shareableStep is a table_step entry whose rules marked it shareable.
+func (s *ActFoldSuite) shareableStep(shareable bool) record.Entry {
+	return s.beat("", map[string]any{
+		"beat": encounter.BeatTableStep, "actor": "cy", "table": "mess-hall-table", "step": "spotted",
+		"data": map[string]any{"kind": "spotted", "seat": "cy", "shareable": shareable, "view": map[string]any{}},
+	})
+}
+
+// TestAFriendsShareableTableStepIsMerged: the one exception to the rule above.
+// Positive first: a shareable step reaches the recipient through her friend;
+// then the same step unmarked does not.
+func (s *ActFoldSuite) TestAFriendsShareableTableStepIsMerged() {
+	acts := sharedActs("ana", []string{"cy"}, to(s.shareableStep(true), "cy"))
+	s.Require().Len(acts, 1, "a step the rules marked shareable is shown through the friend")
+	_, isStep := acts[0].Body.(TableStepAct)
+	s.True(isStep)
+
+	s.Empty(sharedActs("ana", []string{"cy"}, to(s.shareableStep(false), "cy")), "unmarked, it is not")
+}
+
 // TestATableStepBothHoldFoldsOnceMarkedVia: a step both were told folds as any
 // held entry does, once and unmarked.
 func (s *ActFoldSuite) TestATableStepBothHoldFoldsOnceMarkedVia() {
