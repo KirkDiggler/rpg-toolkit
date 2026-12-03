@@ -97,6 +97,15 @@ func tableSiteText(t *testing.T, pairs ...string) string {
 // bob; bobCoins is bob's wallet in copper.
 func launchTableScene(t *testing.T, bobCoins int, pairs ...string) (*tableScene, error) {
 	t.Helper()
+	return launchTableSceneEdited(t, bobCoins, nil, pairs...)
+}
+
+// launchTableSceneEdited is launchTableScene with a last look at the compiled
+// site before it launches.
+func launchTableSceneEdited(
+	t *testing.T, bobCoins int, edit func(*dungeonspec.Compiled), pairs ...string,
+) (*tableScene, error) {
+	t.Helper()
 	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{}}
 	alice, bob := talkingFighter("alice"), talkingFighter("bob")
 	alice.Wallet = currency.FromCopper(100)
@@ -105,6 +114,9 @@ func launchTableScene(t *testing.T, bobCoins int, pairs ...string) (*tableScene,
 	s.manager()
 	compiled, err := dungeonspec.Load([]byte(tableSiteText(t, pairs...)))
 	require.NoError(t, err)
+	if edit != nil {
+		edit(&compiled)
+	}
 	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: []string{"alice", "bob"},
 	})
@@ -382,11 +394,15 @@ func TestNotYourTurn(t *testing.T) {
 	s.move("alice", session.TableMoveSit)
 	s.move("bob", session.TableMoveSit)
 	s.move("alice", session.TableMoveDeal)
-	before := asJSON(t, s.sitting())
+	before, told, saves := asJSON(t, s.sitting()), len(actsOf(t, s.mgr, "bob", "").Acts), s.sess.saves
+	s.dice.mark()
 
 	_, err := s.rawMove("bob", session.TableMoveRoll)
 	requireTableWords(t, err, session.ErrNotYourTurn)
 	require.Equal(t, before, asJSON(t, s.sitting()))
+	require.Empty(t, s.dice.log, "a refused move rolls nothing")
+	require.Len(t, actsOf(t, s.mgr, "bob", "").Acts, told, "a refused move records nothing")
+	require.Equal(t, saves, s.sess.saves, "a refused move saves nothing")
 }
 
 func TestAHandContinuesAfterARestart(t *testing.T) {
