@@ -42,7 +42,7 @@ Dependency direction is generally **Core → Mechanics / Play primitives → Too
 |---|---|---|
 | Core | `core`, `dice`, `events`, `game`, `items`, `rpgerr` | IDs and refs, actions, dice, event chains, shared game context, base item contracts, errors |
 | Mechanics | `mechanics/resources` | Rule-agnostic resource balances, counters and pools |
-| Play primitives | `play/clock`, `intel`, `interrupt`, `record` | Small reusable time, knowledge, interruption, and record contracts; these currently depend only on Core |
+| Play primitives | `play/clock`, `intel`, `interrupt`, `record`, `tablegame` | Small reusable time, knowledge, interruption, and record contracts; these currently depend only on Core |
 | Tools | `tools/environments`, `selectables`, `spatial`, `spawn` | Environment graphs, weighted selection, positioning, and placement |
 | Rulebooks and live D&D 5e stack | `rulebooks/dnd5e`, `rulebooks/dnd5e/encounter`, `rulebooks/dnd5e/resolution`, `rulebooks/dnd5e/session` | D&D 5e content and rules, encounter composition, interaction resolution, and the host-facing session seam |
 

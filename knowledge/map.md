@@ -6,7 +6,7 @@ is one box here; its modules are drawn only in that map.
 | Level map | What it draws |
 |---|---|
 | [`rulebooks/dnd5e/knowledge/map.md`](../rulebooks/dnd5e/knowledge/map.md) | `rulebooks/dnd5e`, `encounter`, `resolution`, `session` — the rules, the composition, the bus, the host seam |
-| [`play/knowledge/map.md`](../play/knowledge/map.md) | `play/clock`, `play/intel`, `play/interrupt`, `play/record` — the leaves |
+| [`play/knowledge/map.md`](../play/knowledge/map.md) | `play/clock`, `play/intel`, `play/interrupt`, `play/record`, `play/tablegame` — the leaves |
 
 ```mermaid
 flowchart TD

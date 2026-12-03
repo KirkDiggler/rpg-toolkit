@@ -9,9 +9,9 @@ about a game in motion and know nothing about each other. None of them know what
 D&D is. None of them can tell you what happened in your game — they hold the
 pieces that something above them assembles into an answer.
 
-What may cross between the four, and what they may import, is mapped in [`knowledge/`](knowledge/map.md).
+What may cross between the five, and what they may import, is mapped in [`knowledge/`](knowledge/map.md).
 
-## The four
+## The five
 
 | Package | Owns | Deliberately does *not* |
 |---|---|---|
@@ -19,8 +19,9 @@ What may cross between the four, and what they may import, is mapped in [`knowle
 | **`intel`** | What each observer *believes*: channel-sourced holdings that may be false, may be stale. Deciders consult their own intel and nothing else. | See the world, or verify anything. Illusions, disguises and planted lies are ordinary testimony here. |
 | **`interrupt`** | Custody of open windows — a resolution that stopped and is waiting on an outside decision, frozen as an opaque value. | Interpret an option, a choice, or a single byte of a payload. Custody, not execution. |
 | **`record`** | The retained story: append-only, sequence-ordered, audience-projected, tag-queryable entries. | Interpret an entry, or stream it. Payloads and tag vocabularies belong to the composition. |
+| **`tablegame`** | A dice game in progress at a table: seats, the button, dice kept between rolls, the pot, and who is paid when the hand settles. | Roll a die, hold a purse, or judge a changed face. Faces arrive from the caller, amounts leave as values, and whether a changed face was allowed or noticed belongs to the composition. |
 
-## What all four promise
+## What all five promise
 
 "Leaf" means the same thing in every one of them:
 
