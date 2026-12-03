@@ -56,6 +56,7 @@ func TestEntriesReturnAnswersNotSheets(t *testing.T) {
 		{"ProjectCharacter", reflect.TypeOf(ProjectCharacterOutput{})},
 		{"Preflight", reflect.TypeOf(PreflightOutput{})},
 		{"Resolve", reflect.TypeOf(Output{})},
+		{"RollSkill", reflect.TypeOf(SkillRollOutput{})},
 	}
 
 	for _, out := range outputs {
