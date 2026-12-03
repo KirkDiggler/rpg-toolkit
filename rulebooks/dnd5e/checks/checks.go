@@ -259,9 +259,6 @@ func MakeAbilityCheck(ctx context.Context, input *AbilityCheckInput) (*AbilityCh
 	}, nil
 }
 
-// checkRollSources maps the chain's modifier sources onto the calculation's
-// sourced-fact type. One function, so the keep record and the log cannot spell
-// the same rule two ways.
 // cloneCheckSources copies the caller's situational sources so the chain event
 // owns its own slice and refs. An empty input is nil.
 func cloneCheckSources(in []dnd5eEvents.CheckModifierSource) []dnd5eEvents.CheckModifierSource {
@@ -279,6 +276,9 @@ func cloneCheckSources(in []dnd5eEvents.CheckModifierSource) []dnd5eEvents.Check
 	return out
 }
 
+// checkRollSources maps the chain's modifier sources onto the calculation's
+// sourced-fact type. One function, so the keep record and the log cannot spell
+// the same rule two ways.
 func checkRollSources(sources []dnd5eEvents.CheckModifierSource) []dnd5eEvents.RollSource {
 	if len(sources) == 0 {
 		return nil
