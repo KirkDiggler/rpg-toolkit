@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
@@ -90,11 +92,11 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	case in.Member == "":
 		return nil, fmt.Errorf("table move: %w", ErrNoMemberID)
 	case in.Table == "":
-		return nil, fmt.Errorf("table move: %w", ErrNoTable)
+		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrNoTable, "No table was named."))
 	case !knownTableMove(in.Kind):
-		return nil, fmt.Errorf("table move: kind %q: %w", in.Kind, ErrBadTableMove)
+		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, "That is not a move a table accepts."))
 	case len(in.Picks) > 0 && in.Kind != TableMoveKeep:
-		return nil, fmt.Errorf("table move: picks on a %q move: %w", in.Kind, ErrBadTableMove)
+		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, "Dice can only be picked when keeping."))
 	}
 
 	scope, err := m.openForChangeBy(ctx, "table_move", in.Session, in.Member)
@@ -102,7 +104,7 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 		return nil, fmt.Errorf("table move: %w", err)
 	}
 	if scope.standing.kinds[in.Member] != encounter.KindPlayer {
-		return nil, fmt.Errorf("table move: member %q is not a player: %w", in.Member, ErrNoMember)
+		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrNoMember, "Only a player of this run can move at a table."))
 	}
 
 	at := -1
@@ -113,12 +115,15 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 		}
 	}
 	if at < 0 {
-		return nil, fmt.Errorf("table move: table %q: %w", in.Table, ErrNoTable)
+		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrNoTable, "There is no such table in this run."))
 	}
 	sitting := scope.data.Tables[at]
 
 	if in.Kind == TableMoveSit {
 		if err := refuseOutOfReachOfTable(scope, in.Member, sitting); err != nil {
+			if errors.Is(err, ErrOutOfRange) {
+				return nil, fmt.Errorf("table move: %w", tableRefusal(ErrOutOfRange, "You are too far from the table's guards to sit down."))
+			}
 			return nil, fmt.Errorf("table move: %w", err)
 		}
 	}
@@ -238,7 +243,7 @@ func (m *Manager) playTableMove(
 		}
 	}
 	if err != nil {
-		return nil, translateTable(err)
+		return nil, translateTable(err, in.Member, sitting)
 	}
 	return &tableOutput{Data: data, Steps: steps, Wallets: wallets}, nil
 }
@@ -257,7 +262,7 @@ func tableWallets(
 ) (map[string]int, error) {
 	view, err := tableplay.ViewOf(sitting)
 	if err != nil {
-		return nil, translateTable(err)
+		return nil, translateTable(err, "", sitting)
 	}
 	wallets := map[string]int{}
 	for _, seat := range view.Seats {
@@ -302,31 +307,84 @@ func applyWallets(
 }
 
 // translateTable is the one map from a table's refusals to this package's
-// words, so no inner sentinel is reachable through the host's error.
-func translateTable(err error) error {
+// words, so no inner sentinel is reachable through the host's error. The
+// message is the sentinel's own words, then a sentence a player can read: it
+// names no package and no member, and says a fact the inner error carried (who
+// is not dealt in, what the stake is) in words. member is who moved, and
+// sitting the table they moved at, so a refusal about "you" can say which.
+func translateTable(err error, member string, sitting tableplay.SittingData) error {
+	var (
+		sentinel error
+		sentence string
+	)
 	switch {
 	case errors.Is(err, tableplay.ErrAlreadySeated):
-		return fmt.Errorf("%w: %v", ErrAlreadyAtTable, err)
-	case errors.Is(err, tableplay.ErrNotSeated), errors.Is(err, tableplay.ErrGuardSeat):
-		return fmt.Errorf("%w: %v", ErrNotAtTable, err)
+		sentinel, sentence = ErrAlreadyAtTable, "You are already sitting at this table."
+	case errors.Is(err, tableplay.ErrNotSeated):
+		sentinel, sentence = ErrNotAtTable, "You are not sitting at this table. Sit down first."
+	case errors.Is(err, tableplay.ErrGuardSeat):
+		sentinel, sentence = ErrNotAtTable, "That seat belongs to a guard, not to you."
 	case errors.Is(err, tableplay.ErrTableFull):
-		return fmt.Errorf("%w: %v", ErrTableFull, err)
+		sentinel, sentence = ErrTableFull, "Every seat at this table is taken."
 	case errors.Is(err, tableplay.ErrHandOpen):
-		return fmt.Errorf("%w: %v", ErrHandOpen, err)
+		sentinel, sentence = ErrHandOpen, "A hand is being played, so a new one cannot be dealt until it ends."
 	case errors.Is(err, tableplay.ErrNoHand):
-		return fmt.Errorf("%w: %v", ErrNoHand, err)
+		sentinel, sentence = ErrNoHand, "No hand is being played. Someone must deal first."
 	case errors.Is(err, tableplay.ErrNotEnoughSeats):
-		return fmt.Errorf("%w: %v", ErrNotEnoughSeats, err)
+		sentinel, sentence = ErrNotEnoughSeats, "A hand needs at least two players who can be dealt in."
 	case errors.Is(err, tableplay.ErrCannotCover):
-		return fmt.Errorf("%w: %v", ErrCannotCover, err)
+		sentinel, sentence = ErrCannotCover, cannotCoverWords(member, sitting)
 	case errors.Is(err, tableplay.ErrNotYourTurn):
-		return fmt.Errorf("%w: %v", ErrNotYourTurn, err)
-	case errors.Is(err, tablegame.ErrMustRoll), errors.Is(err, tablegame.ErrMustKeep),
-		errors.Is(err, tablegame.ErrBadPick), errors.Is(err, tablegame.ErrKeepTooFew):
-		return fmt.Errorf("%w: %v", ErrBadTableMove, err)
+		sentinel, sentence = ErrNotYourTurn, "It is not your turn at this table."
+	case errors.Is(err, tablegame.ErrMustRoll):
+		sentinel, sentence = ErrBadTableMove, "You must roll your dice first."
+	case errors.Is(err, tablegame.ErrMustKeep):
+		sentinel, sentence = ErrBadTableMove, "You must keep dice from your roll before you roll again."
+	case errors.Is(err, tablegame.ErrBadPick):
+		sentinel, sentence = ErrBadTableMove, "Those dice cannot be kept. Pick dice that are showing, each only once."
+	case errors.Is(err, tablegame.ErrKeepTooFew):
+		sentinel, sentence = ErrBadTableMove, "You must keep more dice than that."
 	default:
-		return fmt.Errorf("%w: %v", ErrInvalidSession, err)
+		sentinel, sentence = ErrInvalidSession, "This table is in a state it cannot be played from."
 	}
+	return tableRefusal(sentinel, sentence)
+}
+
+// tableRefusal is a refusal told as the sentinel's own words, then a sentence a
+// player can read.
+func tableRefusal(sentinel error, sentence string) error {
+	return fmt.Errorf("%w: %s", sentinel, sentence)
+}
+
+// cannotCoverWords says why the dealer is not dealt in: sitting out, or short
+// of the stake, with the stake in coins.
+func cannotCoverWords(member string, sitting tableplay.SittingData) string {
+	if slices.Contains(sitting.SittingOut, member) {
+		return "You are sitting out of this hand, so you cannot deal it."
+	}
+	return "You cannot cover the stake of " + coinWords(sitting.Settings.Stake.Copper) +
+		", so you cannot be dealt in."
+}
+
+// coinWords is an amount of copper as a player reads coins, largest first.
+func coinWords(copper int) string {
+	parts := currency.FromCopper(copper).Breakdown()
+	var out []string
+	for _, coin := range []struct {
+		n    int
+		name string
+	}{
+		{parts.Platinum, "platinum"}, {parts.Gold, "gold"}, {parts.Electrum, "electrum"},
+		{parts.Silver, "silver"}, {parts.Copper, "copper"},
+	} {
+		if coin.n > 0 {
+			out = append(out, fmt.Sprintf("%d %s", coin.n, coin.name))
+		}
+	}
+	if len(out) == 0 {
+		return "0 copper"
+	}
+	return strings.Join(out, ", ")
 }
 
 // tableStepUnits is one record unit per step, in order. The actor is the
@@ -384,7 +442,7 @@ func (m *Manager) leaveTables(
 				Data: scope.data.Tables[i], Member: leaver, Roller: &diceSeam{roller: m.dice},
 			})
 			if err != nil {
-				return translateTable(err)
+				return translateTable(err, leaver, scope.data.Tables[i])
 			}
 			if err := applyWallets(ctx, sheets, held, out.Wallets); err != nil {
 				return err
