@@ -29,6 +29,42 @@ type GameSpec struct {
 	// unread, like every number here; nothing is written for the author, and
 	// left out it is zero.
 	RollBeatSeconds int `yaml:"rollBeatSeconds,omitempty" json:"rollBeatSeconds,omitempty"`
+
+	// Cheats are the ways a seat may cheat at this game, each by name. The
+	// game defines them; a table lists which of them it allows
+	// (rpg-project#1524). Carried; what a cheat does to a game is the
+	// composition's.
+	Cheats []CheatSpec `yaml:"cheats,omitempty" json:"cheats,omitempty"`
+}
+
+// CheatSpec is one cheat a game defines: its name, what it does, and the skill
+// it rolls. Left out, the skill is Sleight of Hand.
+type CheatSpec struct {
+	Name  string `yaml:"name" json:"name"`
+	Kind  string `yaml:"kind" json:"kind"`
+	Skill string `yaml:"skill,omitempty" json:"skill,omitempty"`
+}
+
+// cheatKindTurn is the one thing a cheat does in v1: turn one die after it is
+// rolled.
+const cheatKindTurn = "turn"
+
+// defaultCheatSkill is the skill a cheat rolls when the author names none.
+const defaultCheatSkill = "sleight-of-hand"
+
+// sharingOwn is the one word a table's `sharing:` takes; it is the party
+// dial's own word ([encounter.SharingOwn]).
+const sharingOwn = string(encounter.SharingOwn)
+
+// skillKeys are the rulebook's skill ids, written out rather than imported:
+// the rulebook's skills package is content, and this package does not import
+// content for a string check (as [abilityKeys]).
+var skillKeys = map[string]bool{
+	"acrobatics": true, "animal-handling": true, "arcana": true, "athletics": true,
+	"deception": true, "history": true, "insight": true, "intimidation": true,
+	"investigation": true, "medicine": true, "nature": true, "perception": true,
+	"performance": true, "persuasion": true, "religion": true, "sleight-of-hand": true,
+	"stealth": true, "survival": true,
 }
 
 // GameTableSpec is one table a site declares under root `gameTables:`.
@@ -39,6 +75,14 @@ type GameTableSpec struct {
 	Pay   string         `yaml:"pay" json:"pay"`
 	Stake string         `yaml:"stake" json:"stake"`
 	Seats []GameSeatSpec `yaml:"seats" json:"seats"`
+
+	// Cheats are the names of the game's cheats this table allows. Left out,
+	// none is allowed (rpg-project#1524).
+	Cheats []string `yaml:"cheats,omitempty" json:"cheats,omitempty"`
+
+	// Sharing is empty, or "own": a seat's own learning, which a table keeps
+	// out of the party's shared view (rpg-project#1524, ruling 14).
+	Sharing string `yaml:"sharing,omitempty" json:"sharing,omitempty"`
 }
 
 // GameSeatSpec is one creature seated at an authored table.
@@ -60,6 +104,18 @@ type CompiledGame struct {
 
 	// RollBeatSeconds is the author's beat, in seconds, left out when empty.
 	RollBeatSeconds int `json:"rollBeatSeconds,omitempty"`
+
+	// Cheats are the game's cheats, each with its skill filled in, left out
+	// when the game defines none.
+	Cheats []CompiledCheat `json:"cheats,omitempty"`
+}
+
+// CompiledCheat is one cheat a game defines: a name, what it does (`turn`),
+// and the skill it rolls, never empty.
+type CompiledCheat struct {
+	Name  string `json:"name"`
+	Kind  string `json:"kind"`
+	Skill string `json:"skill"`
 }
 
 // CompiledGameTable is one authored table: a game, a stake, and the creatures seated at it.
@@ -70,6 +126,13 @@ type CompiledGameTable struct {
 	Pay   string              `json:"pay"`   // "pot"
 	Stake string              `json:"stake"` // coins as the author wrote them ("2 sp"); the host reads the unit
 	Seats []CompiledTableSeat `json:"seats"`
+
+	// Cheats are the names of the game's cheats this table allows, left out
+	// when it allows none.
+	Cheats []string `json:"cheats,omitempty"`
+
+	// Sharing is "own" or left out.
+	Sharing string `json:"sharing,omitempty"`
 }
 
 // CompiledTableSeat is one creature seated at a compiled table.
@@ -113,6 +176,10 @@ func gameTableValues(s *SingleRoomSpec, g *grammar, add errSink) {
 		if encounter.CoinsRefusal(t.Stake) != "" {
 			add(p+".stake", `the stake is not an amount of coins: write an amount of coins, as "2 sp"`)
 		}
+		tableCheatValues(p, t, s.Games[t.Game], add)
+		if t.Sharing != "" && t.Sharing != sharingOwn {
+			add(p+".sharing", fmt.Sprintf("%q is not how a table shares what a seat learns: write `sharing: own` to keep it with its seat, or leave it out", t.Sharing))
+		}
 		if len(t.Seats) == 0 {
 			add(p+".seats", "a table seats at least one creature: write `seats:` with an `npc:` each")
 		}
@@ -129,6 +196,21 @@ func gameTableValues(s *SingleRoomSpec, g *grammar, add errSink) {
 			if encounter.CoinsRefusal(seat.Purse) != "" {
 				add(sp+".purse", `the purse is not an amount of coins: write an amount of coins, as "2 sp"`)
 			}
+		}
+	}
+}
+
+// tableCheatValues judges the cheats a table lists: each must be one its game
+// defines. A game the table does not name is the table's own defect, said
+// elsewhere, so nothing is said here for it.
+func tableCheatValues(p string, t GameTableSpec, game GameSpec, add errSink) {
+	defined := make(map[string]bool, len(game.Cheats))
+	for _, c := range game.Cheats {
+		defined[c.Name] = true
+	}
+	for i, name := range t.Cheats {
+		if !defined[name] {
+			add(fmt.Sprintf("%s.cheats[%d]", p, i), fmt.Sprintf("table %q allows %q, and game %q defines no cheat of that name", t.ID, name, t.Game))
 		}
 	}
 }
@@ -156,6 +238,24 @@ func gameValues(id string, game GameSpec, add errSink) {
 	}
 	if game.Dice >= 1 && len(game.Slots) != 0 && len(game.Slots) != game.Dice {
 		add(p+".slots", fmt.Sprintf("slots names one word for each die: %d dice, %d slots", game.Dice, len(game.Slots)))
+	}
+	seenCheat := map[string]int{}
+	for i, c := range game.Cheats {
+		cp := fmt.Sprintf("%s.cheats[%d]", p, i)
+		switch prev, dup := seenCheat[c.Name]; {
+		case c.Name == "":
+			add(cp+".name", "a cheat needs a name: the words the table lists it by")
+		case dup:
+			add(cp+".name", fmt.Sprintf("cheat %q is already defined at %s.cheats[%d]", c.Name, p, prev))
+		default:
+			seenCheat[c.Name] = i
+		}
+		if c.Kind != cheatKindTurn {
+			add(cp+".kind", fmt.Sprintf("%q is not what a cheat does: write `kind: turn`, turn one die after it is rolled", c.Kind))
+		}
+		if c.Skill != "" && !skillKeys[c.Skill] {
+			add(cp+".skill", fmt.Sprintf("%q is not a skill: a cheat rolls one of the rulebook's skills, like sleight-of-hand", c.Skill))
+		}
 	}
 	if game.RollBeatSeconds < 0 {
 		add(p+".rollBeatSeconds", "rollBeatSeconds is how many seconds a roll stays under the cup, zero or more: write `rollBeatSeconds: 3`")
@@ -193,11 +293,32 @@ func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []
 				ID: t.Game, Name: spec.Name, Dice: spec.Dice, Sides: spec.Sides,
 				KeepAtLeast: spec.KeepAtLeast, FaceScores: slices.Clone(spec.FaceScores),
 				Wins: spec.Wins, Slots: slices.Clone(spec.Slots), RollBeatSeconds: spec.RollBeatSeconds,
+				Cheats: compiledCheats(spec.Cheats),
 			},
-			Pay:   t.Pay,
-			Stake: t.Stake,
-			Seats: seats,
+			Pay:     t.Pay,
+			Stake:   t.Stake,
+			Seats:   seats,
+			Cheats:  slices.Clone(t.Cheats),
+			Sharing: t.Sharing,
 		})
+	}
+
+	return out
+}
+
+// compiledCheats copies a game's cheats, each with its skill filled in, nil
+// for none.
+func compiledCheats(cheats []CheatSpec) []CompiledCheat {
+	if len(cheats) == 0 {
+		return nil
+	}
+	out := make([]CompiledCheat, 0, len(cheats))
+	for _, c := range cheats {
+		skill := c.Skill
+		if skill == "" {
+			skill = defaultCheatSkill
+		}
+		out = append(out, CompiledCheat{Name: c.Name, Kind: c.Kind, Skill: skill})
 	}
 
 	return out

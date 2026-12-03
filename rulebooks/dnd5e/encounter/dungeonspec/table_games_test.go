@@ -140,7 +140,7 @@ func TestTableGames_Refusals(t *testing.T) {
 
 func TestTableGames_AnUnknownKeyInsideIsNamed(t *testing.T) {
 	requireExactDefect(t, refusals(t, tableGamesWith(t, "    dice: 5\n", "    dicee: 5\n")),
-		"games.ladys-favor.dicee", `"dicee" is not a key this build reads: they are dice, faceScores, keepAtLeast, name, rollBeatSeconds, sides, slots, wins`)
+		"games.ladys-favor.dicee", `"dicee" is not a key this build reads: they are cheats, dice, faceScores, keepAtLeast, name, rollBeatSeconds, sides, slots, wins`)
 	requireExactDefect(t, refusals(t, tableGamesWith(t, "        purse: \"3 gp\"\n", "        prse: \"3 gp\"\n")),
 		"gameTables[0].seats[0].prse", `"prse" is not a key this build reads: they are npc, purse`)
 }
@@ -182,4 +182,145 @@ func TestTableGames_TheBeatReadsBackFromTheCompiledPicture(t *testing.T) {
 	var back []dungeonspec.CompiledGameTable
 	require.NoError(t, json.Unmarshal(raw, &back))
 	require.Equal(t, compiled.GameTables, back)
+}
+
+// The cheat fixtures below are the lead's placeholders on test fixtures only:
+// no authored site defines a cheat, lists one on a table, or sets a sharing
+// word. The names and the skill are the author's to write.
+const (
+	aCheatOnTheGame = "    wins: low\n    cheats:\n      - name: Palm a die\n        kind: turn\n        skill: sleight-of-hand\n"
+	allowsTheCheat  = "    stake: \"2 sp\"\n    cheats: [Palm a die]\n"
+	justTheStake    = "    stake: \"2 sp\"\n"
+)
+
+// cheatingTable is the small site with gameLines in place of the game's last
+// line and tableLines in place of the table's stake.
+func cheatingTable(t *testing.T, gameLines, tableLines string) string {
+	t.Helper()
+	source := tableGamesWith(t, "    wins: low\n", gameLines)
+	return strings.Replace(source, justTheStake, tableLines, 1)
+}
+
+func TestTableGames_ACheatIsDefinedOnTheGameAndAllowedByTheTable(t *testing.T) {
+	compiled, err := dungeonspec.Load([]byte(cheatingTable(t, aCheatOnTheGame, allowsTheCheat)))
+	require.NoError(t, err)
+	table := compiled.GameTables[0]
+	require.Equal(t, []dungeonspec.CompiledCheat{{Name: "Palm a die", Kind: "turn", Skill: "sleight-of-hand"}}, table.Game.Cheats)
+	require.Equal(t, []string{"Palm a die"}, table.Cheats)
+
+	raw, err := json.Marshal(table)
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"cheats":[{"name":"Palm a die","kind":"turn","skill":"sleight-of-hand"}]`)
+	require.Contains(t, string(raw), `"cheats":["Palm a die"]`)
+	var back dungeonspec.CompiledGameTable
+	require.NoError(t, json.Unmarshal(raw, &back))
+	require.Equal(t, table, back)
+}
+
+func TestTableGames_ACheatWithNoSkillDefaultsToSleightOfHand(t *testing.T) {
+	game := "    wins: low\n    cheats:\n      - name: Palm a die\n        kind: turn\n"
+	compiled, err := dungeonspec.Load([]byte(cheatingTable(t, game, allowsTheCheat)))
+	require.NoError(t, err)
+	require.Equal(t, "sleight-of-hand", compiled.GameTables[0].Game.Cheats[0].Skill)
+
+	other := "    wins: low\n    cheats:\n      - name: Palm a die\n        kind: turn\n        skill: stealth\n"
+	compiled, err = dungeonspec.Load([]byte(cheatingTable(t, other, allowsTheCheat)))
+	require.NoError(t, err)
+	require.Equal(t, "stealth", compiled.GameTables[0].Game.Cheats[0].Skill, "a skill the author wrote is kept")
+}
+
+func TestTableGames_NoCheatsCompileAndOmitThemEverywhere(t *testing.T) {
+	// The same read-back that sees a cheat when one is written.
+	written, err := dungeonspec.Load([]byte(cheatingTable(t, aCheatOnTheGame, allowsTheCheat)))
+	require.NoError(t, err)
+	out, err := json.Marshal(written.GameTables)
+	require.NoError(t, err)
+	require.Contains(t, string(out), "cheats")
+
+	compiled, err := dungeonspec.Load([]byte(tableGamesSource(t)))
+	require.NoError(t, err)
+	require.Nil(t, compiled.GameTables[0].Game.Cheats)
+	require.Nil(t, compiled.GameTables[0].Cheats)
+	out, err = json.Marshal(compiled.GameTables)
+	require.NoError(t, err)
+	require.NotContains(t, string(out), "cheats")
+}
+
+func TestTableGames_AGameCheatNoTableListsIsDefinedAndAllowedByNone(t *testing.T) {
+	compiled, err := dungeonspec.Load([]byte(cheatingTable(t, aCheatOnTheGame, justTheStake)))
+	require.NoError(t, err)
+	require.Len(t, compiled.GameTables[0].Game.Cheats, 1, "the game defines it")
+	require.Nil(t, compiled.GameTables[0].Cheats, "the table allows none")
+}
+
+func TestTableGames_CheatRefusals(t *testing.T) {
+	cheat := func(name, kind, skill string) string {
+		out := "    wins: low\n    cheats:\n      - name: " + name + "\n"
+		if kind != "" {
+			out += "        kind: " + kind + "\n"
+		}
+		if skill != "" {
+			out += "        skill: " + skill + "\n"
+		}
+		return out
+	}
+	const kindWords = "is not what a cheat does: write `kind: turn`, turn one die after it is rolled"
+	cases := []struct {
+		name, game, table, path, message string
+	}{
+		{"unnamed cheat", cheat(`""`, "turn", ""), justTheStake, "games.ladys-favor.cheats[0].name", "a cheat needs a name: the words the table lists it by"},
+		{"no kind", cheat("Palm a die", "", ""), allowsTheCheat, "games.ladys-favor.cheats[0].kind", `"" ` + kindWords},
+		{"unknown kind", cheat("Palm a die", "swap", ""), allowsTheCheat, "games.ladys-favor.cheats[0].kind", `"swap" ` + kindWords},
+		{"unknown skill", cheat("Palm a die", "turn", "underwater-basket-weaving"), allowsTheCheat, "games.ladys-favor.cheats[0].skill",
+			`"underwater-basket-weaving" is not a skill: a cheat rolls one of the rulebook's skills, like sleight-of-hand`},
+		{"table lists a cheat its game does not define", aCheatOnTheGame, "    stake: \"2 sp\"\n    cheats: [Swap the cup]\n", "gameTables[0].cheats[0]",
+			`table "mess-hall-table" allows "Swap the cup", and game "ladys-favor" defines no cheat of that name`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			requireExactDefect(t, refusals(t, cheatingTable(t, c.game, c.table)), c.path, c.message)
+		})
+	}
+
+	t.Run("two cheats with one name", func(t *testing.T) {
+		game := aCheatOnTheGame + "      - name: Palm a die\n        kind: turn\n"
+		requireExactDefect(t, refusals(t, cheatingTable(t, game, allowsTheCheat)),
+			"games.ladys-favor.cheats[1].name", `cheat "Palm a die" is already defined at games.ladys-favor.cheats[0]`)
+	})
+	t.Run("the control: the same site with nothing wrong compiles", func(t *testing.T) {
+		_, err := dungeonspec.Load([]byte(cheatingTable(t, aCheatOnTheGame, allowsTheCheat)))
+		require.NoError(t, err)
+	})
+}
+
+func TestTableGames_AnUnknownKeyInACheatIsNamed(t *testing.T) {
+	game := aCheatOnTheGame + "        dc: 12\n"
+	requireExactDefect(t, refusals(t, cheatingTable(t, game, allowsTheCheat)),
+		"games.ladys-favor.cheats[0].dc", `"dc" is not a key this build reads: they are kind, name, skill`)
+}
+
+func TestTableGames_TableSharingCompilesAndOmitsWhenEmpty(t *testing.T) {
+	compiled, err := dungeonspec.Load([]byte(tableGamesWith(t, justTheStake, justTheStake+"    sharing: own\n")))
+	require.NoError(t, err)
+	require.Equal(t, "own", compiled.GameTables[0].Sharing)
+	raw, err := json.Marshal(compiled.GameTables[0])
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"sharing":"own"`)
+	var back dungeonspec.CompiledGameTable
+	require.NoError(t, json.Unmarshal(raw, &back))
+	require.Equal(t, compiled.GameTables[0], back)
+
+	plain, err := dungeonspec.Load([]byte(tableGamesSource(t)))
+	require.NoError(t, err)
+	require.Empty(t, plain.GameTables[0].Sharing)
+	out, err := json.Marshal(plain.GameTables)
+	require.NoError(t, err)
+	require.NotContains(t, string(out), "sharing")
+}
+
+func TestTableGames_TableSharingRefusesAnyWordButOwn(t *testing.T) {
+	for _, word := range []string{"all", "shared", "Own", "none"} {
+		requireExactDefect(t, refusals(t, tableGamesWith(t, justTheStake, justTheStake+"    sharing: "+word+"\n")),
+			"gameTables[0].sharing", `"`+word+`" is not how a table shares what a seat learns: write `+"`sharing: own`"+` to keep it with its seat, or leave it out`)
+	}
 }
