@@ -86,7 +86,7 @@ func (s *AtomicSuite) calls() []call {
 		{"deal roller fails", between, deal("ana", map[string]int{"ana": 100, "bo": 100},
 			newRoller(t, rollCall{5, 6, []int{3, 3, 5, 2, 6}, nil}, rollCall{count: 3, size: 6, err: errors.New("boom")}))},
 		{"roll ok", open, roll("ana", newRoller(t, rollCall{5, 6, []int{1, 2, 3, 4, 5}, nil}))},
-		{"roll twice", rolled.Data, roll("ana", newRoller(t, rollCall{5, 6, []int{1, 1, 1, 1, 1}, nil}))},
+		{"roll twice", rolled.Data, roll("ana", newRoller(t))},
 		{"roll guard", open, roll("guard-a", newRoller(t))},
 		{"keep ok", rolled.Data, keep("ana", []int{0, 1, 2, 3, 4})},
 		{"keep partial", rolled.Data, keep("ana", []int{0})},
