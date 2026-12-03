@@ -4,10 +4,8 @@
 package encounter
 
 import (
-	"encoding/json"
 	"fmt"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/record"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -293,21 +291,8 @@ func (e *Encounter) takeProp(member MemberID, target PropID, cells []spatial.Pos
 		return nil, fmt.Errorf("hold: %w", err)
 	}
 
-	payload, err := json.Marshal(map[string]interface{}{
-		"beat":   BeatHeld,
-		"holder": string(member),
-		"prop":   string(target),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("hold: marshal beat: %w", err)
-	}
-	if _, err := e.appendBeat(&record.AppendInput{
-		At:       at,
-		Audience: audience,
-		Tags:     map[string]string{"tag": "hold"},
-		Payload:  payload,
-	}); err != nil {
-		return nil, fmt.Errorf("hold: append beat: %w", err)
+	if err := e.writeHeldBeat(at, audience, member, target, ""); err != nil {
+		return nil, fmt.Errorf("hold: %w", err)
 	}
 
 	// WHAT THE THING SAYS, after the beat that says they picked it up (R6).

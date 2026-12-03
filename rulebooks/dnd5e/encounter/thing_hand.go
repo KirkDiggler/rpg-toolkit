@@ -106,22 +106,30 @@ func (e *Encounter) writeHeldFromBeat(prop PropID, from, to MemberID, line recog
 			audience = append(audience, m)
 		}
 	}
-	payload, err := json.Marshal(map[string]interface{}{
-		"beat":   BeatHeld,
-		"from":   string(from),
-		"holder": string(to),
-		"prop":   string(prop),
-	})
+	return e.writeHeldBeat(line.at, audience, to, prop, from)
+}
+
+// writeHeldBeat is THE ONE WRITER of the `held` beat: a pick-up, a hand-over
+// and a loot all tell it, so a host folding a member's holdings reads one
+// shape. holder is who holds the prop now; from is who it came from, written
+// only when there is one, so a pick-up off the floor is byte-for-byte what it
+// always was.
+func (e *Encounter) writeHeldBeat(at uint64, audience []MemberID, holder MemberID, prop PropID, from MemberID) error {
+	body := map[string]interface{}{"beat": BeatHeld, "holder": string(holder), "prop": string(prop)}
+	if from != "" {
+		body["from"] = string(from)
+	}
+	payload, err := json.Marshal(body)
 	if err != nil {
-		return fmt.Errorf("hand over: marshal beat: %w", err)
+		return fmt.Errorf("marshal held beat: %w", err)
 	}
 	if _, err := e.appendBeat(&record.AppendInput{
-		At:       line.at,
+		At:       at,
 		Audience: audience,
 		Tags:     map[string]string{"tag": "hold"},
 		Payload:  payload,
 	}); err != nil {
-		return fmt.Errorf("hand over: append beat: %w", err)
+		return fmt.Errorf("append held beat: %w", err)
 	}
 
 	return nil

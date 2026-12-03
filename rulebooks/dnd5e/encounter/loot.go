@@ -170,16 +170,17 @@ func (e *Encounter) Loot(in *LootInput) (*LootOutput, error) {
 	if err != nil {
 		return nil, fmt.Errorf("loot: marshal beat: %w", err)
 	}
+	audience := e.audienceFor(subjectBeat, in.Member, in.Target)
 	if _, err := e.appendBeat(&record.AppendInput{
 		At:       at,
-		Audience: e.audienceFor(subjectBeat, in.Member, in.Target),
+		Audience: audience,
 		Tags:     map[string]string{"tag": "loot"},
 		Payload:  payload,
 	}); err != nil {
 		return nil, fmt.Errorf("loot: append beat: %w", err)
 	}
 
-	if err := e.transferHoldings(in.Target, in.Member, "loot", at); err != nil {
+	if err := e.transferHoldings(in.Target, in.Member, "loot", at, audience); err != nil {
 		return nil, fmt.Errorf("loot: %w", err)
 	}
 
@@ -286,7 +287,8 @@ func (e *Encounter) takeEquipment(looter, body MemberID, leave []string, at uint
 //   - A PROP is MOVED to the receiver. Where it physically is does not
 //     change: it is already off the floor (`held`), and passing it from one
 //     pair of hands to another moves nothing anybody can see. One of it
-//     exists, so the body no longer has it.
+//     exists, so the body no longer has it. Who saw it is told by the `held`
+//     beat, with `from` (rpg-project#1516).
 //
 // A body with nothing transfers nothing and appends nothing — the empty case
 // is not a special case, it is the loop running zero times.
@@ -301,7 +303,17 @@ func (e *Encounter) takeEquipment(looter, body MemberID, leave []string, at uint
 // A record the field does not declare is unreachable here — construction and
 // Load both refuse one — so it is skipped rather than guarded, and the load
 // trust boundary is where that is enforced.
-func (e *Encounter) transferHoldings(from, to MemberID, cause string, at uint64) error {
+func (e *Encounter) transferHoldings(from, to MemberID, cause string, at uint64, audience []MemberID) error {
+	// EACH PROP MOVED IS TOLD as a hand-over is: the `held` beat naming the new
+	// holder and, in `from`, the one it was taken from, in the order the props
+	// were held, to whoever saw the loot (rpg-project#1516). A record is not an
+	// object and is told as it always was. Before anything moves, so the beat
+	// precedes what the thing teaches.
+	for _, prop := range e.holdings.propsInHeldOrder(from) {
+		if err := e.writeHeldBeat(at, audience, to, prop, from); err != nil {
+			return err
+		}
+	}
 	for _, item := range e.holdings.holdingsOf(from) {
 		switch {
 		case item.record != "":
