@@ -304,3 +304,30 @@ func TestAWaitedForPredicateRefusesAHasRequirement(t *testing.T) {
 	require.ErrorIs(t, err, ErrNoEnding)
 	require.Contains(t, err.Error(), "having a thing is only something a line requires")
 }
+
+// A joiner's lines are a running encounter's lines: the list follows the
+// roster, a join adds its keys and an exit takes them away, however often it
+// was read before (it is kept between changes).
+func TestTheListFollowsAJoinerAndAnExit(t *testing.T) {
+	room := hsOpen(t)
+	listed := func() []HasKey {
+		keys := []HasKey{}
+		for _, r := range room.enc.HasRequirements() {
+			keys = append(keys, r.Key)
+		}
+		return keys
+	}
+	require.Equal(t, []HasKey{"5 gp", "5 sp", hsKey, hsPoster}, listed(), "precondition: the hall's lines")
+	require.Equal(t, listed(), listed(), "and kept")
+
+	_, err := room.enc.Join(&JoinInput{
+		Member: "carol", Kind: KindWorld, Cell: room.enc.field.cellAt(spatial.Position{X: 3, Y: 3}),
+		Options: []Option{{ID: "dowry", Say: "A dowry.", Requires: []Trigger{TriggerHas{Key: "50 gp"}}, Success: []Answer{{Weight: 1, Say: "Ah."}}}},
+	})
+	require.NoError(t, err)
+	require.Contains(t, listed(), HasKey("50 gp"), "a line added after launch is listed")
+
+	_, err = room.enc.Exit(&ExitInput{Member: "carol"})
+	require.NoError(t, err)
+	require.NotContains(t, listed(), HasKey("50 gp"), "and a leaver's is not")
+}

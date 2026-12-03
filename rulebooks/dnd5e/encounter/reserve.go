@@ -342,6 +342,7 @@ func (e *Encounter) arriveMember(rm *reservedMember, cause string, at uint64) er
 
 	record := rm.record
 	e.members[id] = &record
+	e.forgetHasRequirements()
 	e.everMembers[id] = true
 	if cerr := e.seatOnWorldClock(id); cerr != nil {
 		return fmt.Errorf("arrival of %q world clock: %w", id, cerr)

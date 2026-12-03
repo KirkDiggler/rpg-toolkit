@@ -316,6 +316,12 @@ type Encounter struct {
 	// window closes.
 	rollWindows map[uint64]*rollWindowRecord
 
+	// hasListed is the `has` requirements of every line carried, kept once
+	// worked out (has_requirements.go): never saved, dropped where the set of
+	// lines changes. hasKept says it is current.
+	hasListed []HasRequirement
+	hasKept   bool
+
 	// listeners is who listens for which beat, from every machine's current
 	// state ([machine.Program.Listens]). Derived like due and never
 	// persisted. The default recipe listens for nothing but time, which the
@@ -3002,6 +3008,7 @@ func (e *Encounter) admitMember(in *JoinInput) (*memberRecord, *JoinOutput, erro
 
 	// Register the member
 	e.members[in.Member] = member
+	e.forgetHasRequirements()
 	e.everMembers[in.Member] = true // Track in everMembers
 
 	// A joiner lands on the world clock, never mid-fight. Being pulled into a
@@ -3172,6 +3179,7 @@ func (e *Encounter) Exit(in *ExitInput) (*ExitOutput, error) {
 	// roster changing is the graph's declaration changing too (world.go).
 	leaverKind := e.members[in.Member].Kind
 	delete(e.members, in.Member)
+	e.forgetHasRequirements()
 	// NOTHING FIRES ABOUT A MEMBER WHO IS GONE (status_lapse.go).
 	e.dropLapsesOf(in.Member)
 	if err = e.buildWorld(); err != nil {
