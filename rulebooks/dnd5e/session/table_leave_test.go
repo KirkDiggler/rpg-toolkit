@@ -63,24 +63,7 @@ func TestALeaveThatPaysSomeoneMovesTheCoins(t *testing.T) {
 // run's close puts each off the table and moves the coins, with no beats.
 func TestARunClosedWhileAPlayerIsSeatedTakesThemOffTheTable(t *testing.T) {
 	ctx := context.Background()
-	probe := newTableScene(t)
-	start := aliceAt(ctx, t, probe.mgr)
-	exit := spatial.Position{X: start.X + 1, Y: start.Y}
-	// An ending names an AUTHORED offset cell; find the one that is the exit.
-	authored := spatial.Position{}
-	for col := -30; col <= 30; col++ {
-		if cell := hexCell(col, int(exit.Y)); cell == exit {
-			authored = spatial.Position{X: float64(col), Y: exit.Y}
-		}
-	}
-	require.NotZero(t, authored.Y, "the exit has an authored cell")
-
-	s, err := launchTableSceneEdited(t, 100, func(c *dungeonspec.Compiled) {
-		c.Endings = append(c.Endings, encounter.EndingInput{
-			Key: "out", Trigger: encounter.TriggerReachedPosition{Position: authored, Member: "alice"},
-		})
-	})
-	require.NoError(t, err)
+	s, exit := closingTableScene(t)
 	s.script(handScript()...)
 	s.move("alice", session.TableMoveSit)
 	s.move("bob", session.TableMoveSit)
@@ -115,4 +98,30 @@ func TestARunClosedWhileAPlayerIsSeatedTakesThemOffTheTable(t *testing.T) {
 	require.Equal(t, wallets["alice"]+pay["alice"], s.coins("alice"))
 	require.Equal(t, wallets["bob"]+pay["bob"], s.coins("bob"))
 	require.Len(t, tableActs(t, s.mgr, "bob"), told, "a closed run tells no table step")
+}
+
+// closingTableScene is the table scene with an ending alice reaches by one
+// step, and that step's cell.
+func closingTableScene(t *testing.T) (*tableScene, spatial.Position) {
+	t.Helper()
+	ctx := context.Background()
+	probe := newTableScene(t)
+	start := aliceAt(ctx, t, probe.mgr)
+	exit := spatial.Position{X: start.X + 1, Y: start.Y}
+	// An ending names an AUTHORED offset cell; find the one that is the exit.
+	authored := spatial.Position{}
+	for col := -30; col <= 30; col++ {
+		if cell := hexCell(col, int(exit.Y)); cell == exit {
+			authored = spatial.Position{X: float64(col), Y: exit.Y}
+		}
+	}
+	require.NotZero(t, authored.Y, "the exit has an authored cell")
+
+	s, err := launchTableSceneEdited(t, 100, func(c *dungeonspec.Compiled) {
+		c.Endings = append(c.Endings, encounter.EndingInput{
+			Key: "out", Trigger: encounter.TriggerReachedPosition{Position: authored, Member: "alice"},
+		})
+	})
+	require.NoError(t, err)
+	return s, exit
 }

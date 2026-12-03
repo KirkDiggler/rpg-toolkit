@@ -33,12 +33,16 @@ const messHall = "mess-hall-table"
 // tableDice hands out a script and then 1 for every roll after it, and logs
 // every face it hands out since its last mark.
 type tableDice struct {
-	rolls []int
-	next  int
-	log   []int
+	rolls  []int
+	next   int
+	log    []int
+	broken error // when set, every roll fails with it
 }
 
 func (d *tableDice) Roll(_ context.Context, size int) (int, error) {
+	if d.broken != nil {
+		return 0, d.broken
+	}
 	face := 1
 	if d.next < len(d.rolls) {
 		face = d.rolls[d.next]
