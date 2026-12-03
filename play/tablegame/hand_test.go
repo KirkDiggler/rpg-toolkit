@@ -512,3 +512,16 @@ func TestSettle(t *testing.T) {
 		require.ErrorIs(t, err, tablegame.ErrHandNotReady)
 	})
 }
+
+// TestFoldFromReadyHandSendsNoSecondHandReady: a fold from a hand that was
+// already ready reports the fold and nothing else.
+func TestFoldFromReadyHandSendsNoSecondHandReady(t *testing.T) {
+	tbl := newTable(t, oneDie(true), ana, bo, cy)
+	open(t, tbl, 1, ana, bo, cy)
+	playOneDie(t, tbl, ana, 1)
+	playOneDie(t, tbl, bo, 2)
+	playOneDie(t, tbl, cy, 3)
+	out, err := tbl.Fold(&tablegame.FoldInput{Seat: ana})
+	require.NoError(t, err)
+	require.Equal(t, []ms{{Kind: tablegame.SeatFolded, Seat: ana}}, out.Milestones)
+}
