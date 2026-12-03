@@ -80,7 +80,18 @@ import (
 // fields by reflection, so `Consequence.Take`, one new compiled field, moves it
 // though the castle's file is byte-identical.
 // Old: 6ed0f10c4e44d54bb42ed33446ae173b50b0b663958f8f5a06c1582a36ae506b.
-const castleContentHash = "0630824359146637cf714c667e3fcd93af2fc684779b6bb3d4246679f1815a70"
+//
+// rpg-project#1458 EDIT: a site declares games and tables. The hash walks
+// compiled fields by reflection, so Compiled.GameTables, a new compiled field,
+// moves it though the castle's file is byte-identical.
+// Old: 3680057605b5d34116e1278fb0bbf8beab8e4009278dc5e29ed93dea77d665df.
+//
+// rpg-project#1496 EDIT: a row hands a held thing over. The hash walks compiled
+// fields by reflection, so Consequence.Prop, TakeGrant.Prop and the new
+// TriggerSpokenToHolds, which the castle uses none of, move it though the
+// castle's file is byte-identical.
+// Old: 5e6976553660dbce3619a56e82cb9e72747164fe8f884187df2997416c73ac7c.
+const castleContentHash = "2501f44f1e37f277a71b5c78d9ca1bfcec457f384b38f957dff0a8121797dad3"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

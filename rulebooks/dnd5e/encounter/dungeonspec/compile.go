@@ -148,6 +148,14 @@ type Compiled struct {
 	// Deep-copied, so a caller mutating what it gets cannot reach back into
 	// the spec it was compiled from.
 	Templates map[string]TemplateSpec
+
+	// GameTables are the dice tables this site authored, in authored order,
+	// each with its game folded in and each seat's creature as the member id
+	// it joins the run under (rpg-project#1458). Nil when the file declares
+	// none. Coins stay as written: the host that reads the unit parses them
+	// (design law C1). NOT ON THE FIELD, because the composition never sees a
+	// table: it records the steps a rulebook reports ([encounter.OutcomeTableStep]).
+	GameTables []CompiledGameTable `json:"GameTables,omitempty"`
 }
 
 // Seat is one cell somebody can be placed in, named the way

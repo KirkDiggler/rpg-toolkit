@@ -797,6 +797,61 @@ func (s *OutcomeTestSuite) TestTheTargetHearsItToo() {
 	}
 }
 
+// TestATableStepReachesTheStoryAndRejectsMismatches pins the record door for a
+// game table: the detail is kept unread, costs no round of the world, is told
+// to every member, and is refused wherever it does not belong.
+func (s *OutcomeTestSuite) TestATableStepReachesTheStoryAndRejectsMismatches() {
+	enc := s.scene()
+	detail := &encounter.TableStepDetail{
+		Table: "mess-hall-table", Step: "rolled", Data: json.RawMessage(`{"faces":[1,3,3,5,6]}`),
+	}
+	out, err := recordOne(enc, &encounter.RecordInput{Kind: encounter.OutcomeTableStep, Actor: alice, Table: detail})
+	s.Require().NoError(err)
+
+	for _, who := range []encounter.MemberID{alice, goblin} {
+		story, err := enc.Story(&encounter.StoryInput{Audience: who})
+		s.Require().NoError(err)
+		s.Require().NotEmpty(story)
+		last := story[len(story)-1]
+		s.Equal(out.Seq, last.Seq, "%s hears it, and no world tick follows", who)
+		s.Equal("outcome", last.Tags["tag"])
+		s.JSONEq(`{"actor":"alice","beat":"table_step","data":{"faces":[1,3,3,5,6]},"step":"rolled","table":"mess-hall-table"}`,
+			string(last.Payload))
+	}
+	s.Equal([]string{"Table", "Step", "Data"}, structFieldNames(encounter.TableStepDetail{}))
+
+	good := func() *encounter.TableStepDetail {
+		return &encounter.TableStepDetail{Table: "t", Step: "rolled", Data: json.RawMessage(`{}`)}
+	}
+	refused := map[string]*encounter.RecordInput{
+		"missing detail": {Kind: encounter.OutcomeTableStep, Actor: alice},
+		"empty table": {Kind: encounter.OutcomeTableStep, Actor: alice,
+			Table: &encounter.TableStepDetail{Step: "rolled", Data: json.RawMessage(`{}`)}},
+		"empty step": {Kind: encounter.OutcomeTableStep, Actor: alice,
+			Table: &encounter.TableStepDetail{Table: "t", Data: json.RawMessage(`{}`)}},
+		"data not json": {Kind: encounter.OutcomeTableStep, Actor: alice,
+			Table: &encounter.TableStepDetail{Table: "t", Step: "rolled", Data: json.RawMessage("{")}},
+		"data null": {Kind: encounter.OutcomeTableStep, Actor: alice,
+			Table: &encounter.TableStepDetail{Table: "t", Step: "rolled", Data: json.RawMessage(" null ")}},
+		"data nil": {Kind: encounter.OutcomeTableStep, Actor: alice,
+			Table: &encounter.TableStepDetail{Table: "t", Step: "rolled"}},
+		"targets": {Kind: encounter.OutcomeTableStep, Actor: alice, Targets: []encounter.MemberID{goblin}, Table: good()},
+		"detail on another kind": {Kind: encounter.OutcomeMissed, Actor: alice,
+			Targets: []encounter.MemberID{goblin}, Table: good()},
+	}
+	for name, in := range refused {
+		s.Run(name, func() {
+			_, err := recordOne(s.scene(), in)
+			s.Require().ErrorIs(err, encounter.ErrInvalidData)
+		})
+	}
+}
+
+// TestTheTableStepBeatIsItsOutcomeKind pins that the beat word is the kind.
+func (s *OutcomeTestSuite) TestTheTableStepBeatIsItsOutcomeKind() {
+	s.Equal(string(encounter.OutcomeTableStep), encounter.BeatTableStep)
+}
+
 // TestAnOutcomeCarriesNoProse is the shape's whole claim, asserted rather than
 // promised.
 //
@@ -805,6 +860,9 @@ func (s *OutcomeTestSuite) TestTheTargetHearsItToo() {
 // place and given that up — any caller could narrate at other players through
 // it. So RecordInput has NO PROSE field: the kind is a closed enum, members
 // are IDs checked against the roster, values are integers under closed keys.
+//
+// A TABLE STEP'S DETAIL IS STRUCTURED DATA the rulebook wrote and the
+// encounter does not read, as ItemGrant.Item is.
 //
 // This test reads the type rather than exercising it, because the guarantee is
 // structural: prose is not filtered here, it is INEXPRESSIBLE, and the day
@@ -883,7 +941,7 @@ func (s *OutcomeTestSuite) TestAnOutcomeCarriesNoProse() {
 	s.Equal([]string{
 		"Kind", "Actor", "Targets", "Values", "Critical", "Attack", "Reaction",
 		"Sequence", "DamageComponents", "AdvantageSources", "DisadvantageSources", "Calculation", "DeathSave", "Trade",
-		"Warded", "Experience", "PresentationID", "ConcentrationBreaks", "ConcentrationChecks",
+		"Warded", "Experience", "Table", "PresentationID", "ConcentrationBreaks", "ConcentrationChecks",
 	}, structFieldNames(encounter.RecordInput{}),
 		"a new field on RecordInput needs an argument: free text here is prose "+
 			"in a transcript other players read")

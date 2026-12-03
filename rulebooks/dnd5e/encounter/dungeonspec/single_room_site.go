@@ -413,6 +413,9 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	// exits as well.
 	g.endings(s.Endings, exits)
 	g.scenarios(s.Scenarios, singleRoomBindable(gp, g, exits))
+	// THE GAMES AND THEIR TABLES: a seat names a member, so the judge waits
+	// for the cast (rpg-project#1458).
+	gameTableValues(s, g, add)
 	// A binding whose creature is gone is refused the way a prop declaration
 	// with no live owner is — a declaration may not outlive the thing it
 	// declares, and the web's room draft keeps the same discipline by dropping
