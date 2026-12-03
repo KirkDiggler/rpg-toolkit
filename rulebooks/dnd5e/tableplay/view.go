@@ -22,6 +22,9 @@ type View struct {
 	Carry  int        `json:"carry,omitempty"` // copper
 	Hand   *HandView  `json:"hand,omitempty"`  // nil between hands
 	Hands  int        `json:"hands,omitempty"`
+
+	Last *HandResult  `json:"last,omitempty"` // the newest result, while no hand is open; nil once the next hand is dealt
+	Past []HandResult `json:"past,omitempty"` // every kept result, newest first: on a read (ViewOf) only, never on a step
 }
 
 // SeatView is one seat at the table.
@@ -48,15 +51,23 @@ type HandSeatView struct {
 	Total  int    `json:"total"`
 }
 
-// ViewOf builds the view of a sitting outside a verb, for a read. It returns
-// the load error, wrapping tablegame.ErrInvalidData, when the table state is
-// not one a verb can produce.
+// ViewOf builds the view of a sitting outside a verb, for a read. Unlike a
+// step's view, it also carries every kept result as Past: a step carries at
+// most the last result, so the list does not repeat in every step of a hand
+// (rpg-project#1513). It returns the load error, wrapping
+// tablegame.ErrInvalidData, when the table state is not one a verb can produce.
 func ViewOf(data SittingData) (View, error) {
 	table, err := tablegame.LoadTable(data.Table, data.Settings.Game.Rules)
 	if err != nil {
 		return View{}, fmt.Errorf("tableplay: %w", err)
 	}
-	return buildView(data, table)
+	view, err := buildView(data, table)
+	if err != nil {
+		return View{}, err
+	}
+	view.Past = cloneResults(data.Results)
+
+	return view, nil
 }
 
 // buildView reads the table as it stands into a View that shares no slice
@@ -92,6 +103,10 @@ func buildView(data SittingData, table *tablegame.Table) (View, error) {
 	hand, err := table.Hand()
 	switch {
 	case errors.Is(err, tablegame.ErrNoHand):
+		if len(data.Results) > 0 {
+			last := cloneResult(data.Results[0])
+			v.Last = &last
+		}
 		return v, nil
 	case err != nil:
 		return View{}, fmt.Errorf("tableplay: %w", err)
@@ -121,6 +136,11 @@ func nilIfEmpty(v []int) []int {
 func cloneView(v View) View {
 	v.Game = cloneGame(v.Game)
 	v.Seats = slices.Clone(v.Seats)
+	if v.Last != nil {
+		last := cloneResult(*v.Last)
+		v.Last = &last
+	}
+	v.Past = cloneResults(v.Past)
 	if v.Hand != nil {
 		hand := *v.Hand
 		hand.Seats = slices.Clone(hand.Seats)

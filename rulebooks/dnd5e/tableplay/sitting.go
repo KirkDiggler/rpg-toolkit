@@ -46,6 +46,9 @@ func (w *work) record(ms []tablegame.Milestone, dealer string, keep *tablegame.K
 	for _, m := range ms {
 		if m.Kind == tablegame.HandVoided {
 			w.data.Hands++
+			w.data.Results = keepResult(w.data.Results, HandResult{
+				Hand: w.data.Hands, Pot: m.Amount, Carry: m.Amount, Voided: true,
+			})
 		}
 	}
 	view, err := buildView(w.data, w.table)

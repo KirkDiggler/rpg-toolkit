@@ -35,6 +35,19 @@ func (s *DataSuite) TestSittingRoundTrip() {
 	}
 	s.Equal(roll(data), roll(back))
 
+	// a settled hand carries its result through the same round trip.
+	settled := roll(data)
+	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+		Data: settled.Data, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T()),
+	})
+	s.Require().NoError(err)
+	s.Require().Len(kept.Data.Results, 1)
+	rawSettled, err := json.Marshal(kept.Data)
+	s.Require().NoError(err)
+	var backSettled tableplay.SittingData
+	s.Require().NoError(json.Unmarshal(rawSettled, &backSettled))
+	s.Equal(kept.Data, backSettled)
+
 	fresh, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: messHall()})
 	s.Require().NoError(err)
 	freshJSON := marshal(s.T(), fresh.Data)
