@@ -9,17 +9,12 @@ import (
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
-
-// tableSituationRef is the ref the table's own sources of disadvantage carry
-// into a roll. tableplay names the source but cannot import the rulebook's
-// refs, so the session fills it: resolution refuses a source with no ref.
-// "Watching and cheating at once" is a rule of the table, so it is a rules ref.
-var tableSituationRef = &core.Ref{Module: refs.Module, Type: refs.TypeRules, ID: "watching_and_cheating"}
 
 // tableChecker is tableplay's check seam over resolution: a seat's skill roll
 // for a total, a standing roll re-made at disadvantage, and a passive
@@ -36,7 +31,7 @@ var _ tableplay.Checker = &tableChecker{}
 // source is a table situation as resolution reads it, with the session's ref.
 func (c *tableChecker) source(s tableplay.Situation) dnd5eEvents.CheckModifierSource {
 	return dnd5eEvents.CheckModifierSource{
-		Name: s.Name, SourceType: "rule", SourceRef: tableSituationRef, EntityID: s.Entity,
+		Name: s.Name, SourceType: "rule", SourceRef: refs.Rules.WatchingAndCheating(), EntityID: s.Entity,
 	}
 }
 
@@ -78,12 +73,16 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *tableplay.SkillAsk) (*
 // Worsen re-makes a standing roll at disadvantage, with one more die from the
 // session's dice.
 func (c *tableChecker) Worsen(ctx context.Context, in *tableplay.WorsenAsk) (*tableplay.Score, error) {
-	var calculation dnd5eEvents.RollCalculation
-	if err := json.Unmarshal(in.Score.Roll, &calculation); err != nil {
+	var recorded encounter.RollCalculation
+	if err := json.Unmarshal(in.Score.Roll, &recorded); err != nil {
+		return nil, fmt.Errorf("%w: a standing roll that cannot be read: %v", ErrInvalidSession, err)
+	}
+	calculation, err := eventsCalculationFrom(&recorded)
+	if err != nil {
 		return nil, fmt.Errorf("%w: a standing roll that cannot be read: %v", ErrInvalidSession, err)
 	}
 	out, err := resolution.WorsenSkillRoll(ctx, &resolution.SkillRollWorsenInput{
-		Roll:    &resolution.SkillRollOutput{Calculation: &calculation},
+		Roll:    &resolution.SkillRollOutput{Calculation: calculation},
 		Imposed: c.source(in.Situation),
 		Roller:  c.dice,
 	})
@@ -112,7 +111,9 @@ func (c *tableChecker) Passive(ctx context.Context, member string) (int, error) 
 // scoreOf is a skill roll as tableplay keeps it: the total, and the sourced
 // calculation as written, which tableplay never reads.
 func scoreOf(out *resolution.SkillRollOutput) (*tableplay.Score, error) {
-	raw, err := json.Marshal(out.Calculation)
+	// The roll is kept in the record's own shape (the one an act decodes), so
+	// the calculation never needs decoding anywhere but the session.
+	raw, err := json.Marshal(rollCalculationFor(out.Calculation))
 	if err != nil {
 		return nil, fmt.Errorf("%w: a roll that cannot be kept: %v", ErrInvalidSession, err)
 	}
@@ -124,4 +125,76 @@ func scoreOf(out *resolution.SkillRollOutput) (*tableplay.Score, error) {
 // sentinel reachable.
 func translateCheck(member string, err error) error {
 	return fmt.Errorf("%w: a roll for %s was refused: %v", ErrInvalidSession, member, err)
+}
+
+// eventsCalculationFrom is the inverse of rollCalculationFor: a recorded
+// calculation back to the rulebook's, for a roll that is re-made.
+func eventsCalculationFrom(recorded *encounter.RollCalculation) (*dnd5eEvents.RollCalculation, error) {
+	out := &dnd5eEvents.RollCalculation{Total: recorded.Total}
+	for _, component := range recorded.Components {
+		source, err := eventsSourceFrom(component.Source)
+		if err != nil {
+			return nil, err
+		}
+		next := dnd5eEvents.RollComponent{Source: source, SubtractDice: component.SubtractDice}
+		if component.Modifier != nil {
+			value := *component.Modifier
+			next.Modifier = &value
+		}
+		if trace := component.Dice; trace != nil {
+			dice := &dnd5eEvents.DiceTrace{
+				Notation: trace.Notation, DieSize: trace.DieSize,
+				OriginalRolls: append([]int(nil), trace.OriginalRolls...),
+				FinalRolls:    append([]int(nil), trace.FinalRolls...),
+				KeptIndices:   append([]int(nil), trace.KeptIndices...), Subtotal: trace.Subtotal,
+			}
+			if len(dice.KeptIndices) == 0 {
+				dice.KeptIndices = nil
+			}
+			for _, reroll := range trace.Rerolls {
+				rerollSource, err := eventsSourceFrom(reroll.Source)
+				if err != nil {
+					return nil, err
+				}
+				dice.Rerolls = append(dice.Rerolls, dnd5eEvents.DiceReroll{
+					DieIndex: reroll.DieIndex, Before: reroll.Before, After: reroll.After, Source: rerollSource,
+				})
+			}
+			if trace.Keep != nil {
+				keep := &dnd5eEvents.DiceKeep{Rule: dnd5eEvents.KeepRule(trace.Keep.Rule)}
+				for _, granted := range trace.Keep.Granted {
+					source, err := eventsSourceFrom(granted)
+					if err != nil {
+						return nil, err
+					}
+					keep.Granted = append(keep.Granted, source)
+				}
+				for _, imposed := range trace.Keep.Imposed {
+					source, err := eventsSourceFrom(imposed)
+					if err != nil {
+						return nil, err
+					}
+					keep.Imposed = append(keep.Imposed, source)
+				}
+				dice.Keep = keep
+			}
+			next.Dice = dice
+		}
+		out.Components = append(out.Components, next)
+	}
+
+	return out, nil
+}
+
+func eventsSourceFrom(source encounter.RollSource) (dnd5eEvents.RollSource, error) {
+	out := dnd5eEvents.RollSource{Name: source.Name, Label: source.Label, SourceID: source.SourceID}
+	if source.Ref != "" {
+		ref, err := core.ParseString(source.Ref)
+		if err != nil {
+			return out, err
+		}
+		out.Ref = ref
+	}
+
+	return out, nil
 }

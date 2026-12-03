@@ -182,7 +182,17 @@ func decodePieces(recipient, tag, beat string, payload []byte) ([]piece, error) 
 		if err := json.Unmarshal(p.Data, &step); err != nil {
 			return nil, err
 		}
-		return one(actPiece(TableStepAct{By: member(p.Actor), Table: p.Table, Step: step}))
+		body := TableStepAct{By: member(p.Actor), Table: p.Table, Step: step}
+		// The watcher's and the turner's own steps carry their roll as the one
+		// shared Roll, built here so the server never decodes a calculation.
+		if step.Kind == tableplay.StepWatched || step.Kind == tableplay.StepTurned {
+			roll, err := rollOf(step.Roll, nil, step.Total, nil, nil)
+			if err != nil {
+				return nil, err
+			}
+			body.Roll = roll
+		}
+		return one(actPiece(body))
 	case encounter.BeatLooted:
 		var p struct {
 			Member string `json:"member"`
