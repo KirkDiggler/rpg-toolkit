@@ -948,6 +948,43 @@ var (
 	// npcs.ErrOutOfStock.
 	ErrInsufficientFunds = errors.New("actor cannot afford this trade")
 
+	// ErrNoTable is returned by TableMove when the run holds no table by the
+	// id named, or none was named.
+	ErrNoTable = errors.New("no such table")
+
+	// ErrBadTableMove is returned by TableMove for a move that cannot be made
+	// now: a kind it does not know, picks on a move that takes none, or a
+	// roll, keep or pick the table's rules refuse at this point of the hand.
+	ErrBadTableMove = errors.New("that move cannot be made at this table now")
+
+	// ErrAlreadyAtTable is returned by TableMove when a member who is already
+	// seated at the table sits again.
+	ErrAlreadyAtTable = errors.New("already seated at this table")
+
+	// ErrNotAtTable is returned by TableMove when a member who is not seated
+	// at the table, or whose seat is a guard's, makes a move that needs a seat.
+	ErrNotAtTable = errors.New("not seated at this table")
+
+	// ErrTableFull is returned by TableMove when a member sits at a table
+	// that has no seat left.
+	ErrTableFull = errors.New("the table is full")
+
+	// ErrHandOpen is returned by TableMove when a member deals while a hand is
+	// still being played.
+	ErrHandOpen = errors.New("a hand is already being played")
+
+	// ErrNoHand is returned by TableMove when a member rolls or keeps and no
+	// hand is open.
+	ErrNoHand = errors.New("no hand is being played")
+
+	// ErrNotEnoughSeats is returned by TableMove when a deal would seat fewer
+	// than two.
+	ErrNotEnoughSeats = errors.New("too few seats can be dealt in")
+
+	// ErrCannotCover is returned by TableMove when the dealer cannot be dealt
+	// in: their coins do not cover the stake, or they are sitting out.
+	ErrCannotCover = errors.New("the stake is not covered")
+
 	// ErrInvalidUnpackRequest is returned when Unpack's ItemID is empty or
 	// its Quantity is nonpositive — a caller defect in the request's shape,
 	// the same convention ErrInvalidTradeOffer already applies to Trade.

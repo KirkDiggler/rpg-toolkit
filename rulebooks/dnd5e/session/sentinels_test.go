@@ -45,12 +45,14 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -180,14 +182,37 @@ var refSentinels = map[string]error{
 	"core.ErrTooFewSegments":    core.ErrTooFewSegments,
 }
 
-// innerSentinels is the three lists as one: everything a refusal is checked
+// tableplaySentinels is the game table's vocabulary (rpg-project#1458): the
+// rulebook's own refusals and the leaf's underneath them. TableMove translates
+// every one into this package's words with %v, so none is in the chain a host
+// sees.
+var tableplaySentinels = map[string]error{
+	"tableplay.ErrNilInput":       tableplay.ErrNilInput,
+	"tableplay.ErrBadSettings":    tableplay.ErrBadSettings,
+	"tableplay.ErrAlreadySeated":  tableplay.ErrAlreadySeated,
+	"tableplay.ErrNotSeated":      tableplay.ErrNotSeated,
+	"tableplay.ErrTableFull":      tableplay.ErrTableFull,
+	"tableplay.ErrGuardSeat":      tableplay.ErrGuardSeat,
+	"tableplay.ErrHandOpen":       tableplay.ErrHandOpen,
+	"tableplay.ErrNoHand":         tableplay.ErrNoHand,
+	"tableplay.ErrNotEnoughSeats": tableplay.ErrNotEnoughSeats,
+	"tableplay.ErrCannotCover":    tableplay.ErrCannotCover,
+	"tableplay.ErrNotYourTurn":    tableplay.ErrNotYourTurn,
+	"tablegame.ErrMustRoll":       tablegame.ErrMustRoll,
+	"tablegame.ErrMustKeep":       tablegame.ErrMustKeep,
+	"tablegame.ErrBadPick":        tablegame.ErrBadPick,
+	"tablegame.ErrKeepTooFew":     tablegame.ErrKeepTooFew,
+	"tablegame.ErrInvalidData":    tablegame.ErrInvalidData,
+}
+
+// innerSentinels is the lists as one: everything a refusal is checked
 // against, whichever module produced it.
 //
 // One collection rather than three call sites, so a new module underneath this
 // seam is covered by every scenario in this file the moment its list is added
 // here — which is the opposite of how the resolution and ref leaks survived
 // rpg-toolkit#1058.
-var innerSentinels = []map[string]error{compositionSentinels, resolutionSentinels, refSentinels}
+var innerSentinels = []map[string]error{compositionSentinels, resolutionSentinels, refSentinels, tableplaySentinels}
 
 // sessionSentinels is the reviewed host-facing sentinel vocabulary. The AST
 // completeness test below compares this allow-list with every exported Err*
@@ -286,6 +311,15 @@ var sessionSentinels = map[string]error{
 	"ErrNotInInventory":       session.ErrNotInInventory,
 	"ErrWrongPrice":           session.ErrWrongPrice,
 	"ErrInsufficientFunds":    session.ErrInsufficientFunds,
+	"ErrNoTable":              session.ErrNoTable,
+	"ErrBadTableMove":         session.ErrBadTableMove,
+	"ErrAlreadyAtTable":       session.ErrAlreadyAtTable,
+	"ErrNotAtTable":           session.ErrNotAtTable,
+	"ErrTableFull":            session.ErrTableFull,
+	"ErrHandOpen":             session.ErrHandOpen,
+	"ErrNoHand":               session.ErrNoHand,
+	"ErrNotEnoughSeats":       session.ErrNotEnoughSeats,
+	"ErrCannotCover":          session.ErrCannotCover,
 	"ErrInvalidUnpackRequest": session.ErrInvalidUnpackRequest,
 	"ErrNotAPack":             session.ErrNotAPack,
 	"ErrBadPackContents":      session.ErrBadPackContents,

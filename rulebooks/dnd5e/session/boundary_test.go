@@ -116,6 +116,10 @@ var contractTypes = map[string]string{
 	// and npcs.StockMode are both string aliases).
 	"npcs.StockEntryView": "contract type: reachable from WorldNPCDescriptor, read-only display data npcs resolves and hands back",
 
+	// The tables a player is shown (rpg-project#1458).
+	"tableplay.View": "contract type: the whole table a player is shown, read-only, reachable from TableMoveOutput, TablesOutput and TableStepAct",
+	"tableplay.Step": "contract type: one table step and the table after it, read-only, reachable from TableStepAct",
+
 	// Reachable from TradeItem.Type (trade.go, rpg-project#369) — the same
 	// domain noun npcs.StockEntryView.Type already carries one hop further
 	// in, now named directly on a verb input because a caller CONSTRUCTS a
@@ -244,6 +248,9 @@ var persistenceShapes = map[string]string{
 	// What is NOT admitted: monster.Monster, the runtime object. The loaded
 	// monster never crosses.
 	"monster.Data": "persistence shape: an NPC sheet the host stores but never builds",
+
+	// A run's game table, inside SessionData.Tables (rpg-project#1458).
+	"tableplay.SittingData": "persistence shape: a run's table, inside SessionData, the host stores but never builds",
 
 	// The site piece and the hash it is stored under (rpg-project#879 S5,
 	// sites.go), on [session.SiteRepository]. THE SITE IS CONTENT THE RECORD

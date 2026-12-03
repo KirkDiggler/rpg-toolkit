@@ -718,6 +718,10 @@ func (m *Manager) Exit(ctx context.Context, in *ExitInput) (*ExitOutput, error) 
 		return nil, fmt.Errorf("exit: %w", err)
 	}
 
+	if err := m.leaveTables(ctx, scope, []string{in.Member}, departed.changed, true); err != nil {
+		return nil, fmt.Errorf("exit: %w", err)
+	}
+
 	left, err := scope.enc.Exit(&encounter.ExitInput{
 		Member: encounter.MemberID(in.Member), Ended: departed.all(departed.members()),
 	})
@@ -807,6 +811,10 @@ func (m *Manager) End(ctx context.Context, in *EndInput) (*EndOutput, error) {
 			endedBy = map[encounter.MemberID][]encounter.ActivationResult{}
 		}
 		endedBy[encounter.MemberID(member)] = departed.removedFrom[member]
+	}
+
+	if err := m.leaveTables(ctx, scope, players, departed.changed, true); err != nil {
+		return nil, fmt.Errorf("end: %w", err)
 	}
 
 	// The ending is accepted (or refused, writing nothing) before any
@@ -1712,6 +1720,9 @@ func (m *Manager) departClosedRun(ctx context.Context, scope *writeScope) error 
 	}
 	departed, err := m.depart(ctx, scope, players)
 	if err != nil {
+		return err
+	}
+	if err := m.leaveTables(ctx, scope, players, departed.changed, false); err != nil {
 		return err
 	}
 	if err := departed.save(ctx, m.sheetsFor(scope)); err != nil {
