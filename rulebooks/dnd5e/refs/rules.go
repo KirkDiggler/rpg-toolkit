@@ -12,6 +12,11 @@ var ruleUntrained = &core.Ref{Module: Module, Type: TypeRules, ID: "untrained"}
 // ruleHitDieFloor is the letter that a hit die never heals less than zero.
 var ruleHitDieFloor = &core.Ref{Module: Module, Type: TypeRules, ID: "hit_die_floor"}
 
+// ruleWatchingAndCheating is the disadvantage a table seat takes when it both
+// watches and turns a die in one hand (rpg-project#851, the earlier ruling
+// that both rolls are at disadvantage).
+var ruleWatchingAndCheating = &core.Ref{Module: Module, Type: TypeRules, ID: "watching_and_cheating"}
+
 // rulesNS is the namespace for refs that name a RULE rather than a piece of
 // content — a thing that modifies a roll and is not a feature, a condition or
 // a spell anybody carries.
@@ -59,3 +64,8 @@ var ruleInitiative = &core.Ref{Module: Module, Type: TypeRules, ID: "initiative"
 // place in the order. It is here because that d20 appears in a roll's record
 // and the record has to say what rule threw it.
 func (n rulesNS) Initiative() *core.Ref { return ruleInitiative }
+
+// WatchingAndCheating is the rule that a seat which watches and turns a die in
+// one hand rolls both checks at disadvantage. It is here because that rule
+// appears in the roll's source list.
+func (n rulesNS) WatchingAndCheating() *core.Ref { return ruleWatchingAndCheating }

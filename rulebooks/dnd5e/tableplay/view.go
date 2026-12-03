@@ -23,6 +23,12 @@ type View struct {
 	Hand   *HandView  `json:"hand,omitempty"`  // nil between hands
 	Hands  int        `json:"hands,omitempty"`
 
+	// Cheats are the game's cheats this table allows, resolved by name to the
+	// game's definitions, in the order the table lists them. A table that allows
+	// none has none. It is the table's rule, not a secret: every viewer, and
+	// every step's view, carries it.
+	Cheats []Cheat `json:"cheats,omitempty"`
+
 	Last *HandResult  `json:"last,omitempty"` // the newest result, while no hand is open; nil once the next hand is dealt
 	Past []HandResult `json:"past,omitempty"` // every kept result, newest first: on a read (ViewOf) only, never on a step
 }
@@ -53,6 +59,13 @@ type HandSeatView struct {
 	// UnderCup is true while this seat's roll is under the cup. Its Rolled is
 	// then shown only to that seat's own viewer.
 	UnderCup bool `json:"under_cup,omitempty"`
+
+	// Watching is true when this seat has watched this hand, and Turned when it
+	// has turned a die. Both are set only by ViewFor, and only on the viewer's
+	// own seat: no other seat's view of it, and no step told to another seat,
+	// carries either. ViewOf, the author's whole truth, does not set them.
+	Watching bool `json:"watching,omitempty"`
+	Turned   bool `json:"turned,omitempty"`
 }
 
 // ViewOf builds the view of a sitting outside a verb, for a read. Unlike a
@@ -114,6 +127,13 @@ func buildView(data SittingData, table *tablegame.Table, who sight) (View, error
 		Seats: make([]SeatView, 0, len(seats)),
 		Hands: data.Hands,
 	}
+	for _, name := range data.Settings.Cheats {
+		for _, c := range data.Settings.Game.Cheats {
+			if c.Name == name {
+				v.Cheats = append(v.Cheats, c)
+			}
+		}
+	}
 	for _, seat := range seats {
 		member := string(seat)
 		sv := SeatView{Member: member, SittingOut: slices.Contains(data.SittingOut, member)}
@@ -155,6 +175,10 @@ func buildView(data SittingData, table *tablegame.Table, who sight) (View, error
 				seat.Rolled = nil
 			}
 		}
+		if !who.all && who.viewer == seat.Member {
+			_, seat.Watching = data.Watch[seat.Member]
+			seat.Turned = slices.Contains(data.Turned, seat.Member)
+		}
 		hv.Seats = append(hv.Seats, seat)
 	}
 	v.Hand = hv
@@ -172,6 +196,7 @@ func nilIfEmpty(v []int) []int {
 func cloneView(v View) View {
 	v.Game = cloneGame(v.Game)
 	v.Seats = slices.Clone(v.Seats)
+	v.Cheats = slices.Clone(v.Cheats)
 	if v.Last != nil {
 		last := cloneResult(*v.Last)
 		v.Last = &last
