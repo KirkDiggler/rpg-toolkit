@@ -40,8 +40,10 @@ func load(data SittingData) (*work, error) {
 // save writes the table back into the copy and returns it.
 func (w *work) save() SittingData {
 	if _, err := w.table.Hand(); err != nil {
-		// no hand is open, so nothing can be under the cup.
+		// no hand is open, so nothing is under the cup, watched or turned.
 		w.data.Cup = nil
+		w.data.Watch = nil
+		w.data.Turned = nil
 	}
 	w.data.Table = w.table.ToData()
 	return w.data

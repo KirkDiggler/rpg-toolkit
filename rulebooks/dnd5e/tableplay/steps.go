@@ -4,6 +4,7 @@
 package tableplay
 
 import (
+	"encoding/json"
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
@@ -45,6 +46,17 @@ const (
 	StepCupped StepKind = "cupped"
 	// StepShown is a roll under the cup coming up in front of the whole table.
 	StepShown StepKind = "shown"
+	// StepWatched is a seat's Perception roll for the hand; its Total is the
+	// seat's score. Told to the watcher.
+	StepWatched StepKind = "watched"
+	// StepTurned is a seat turning a die under its own cup. Told to the turner.
+	StepTurned StepKind = "turned"
+	// StepCompared is the turn set against every other seat's score. Record
+	// only: no member is told it, guards included.
+	StepCompared StepKind = "compared"
+	// StepSpotted is a player seat that beat the cheat being told who turned.
+	// Told to that seat alone.
+	StepSpotted StepKind = "spotted"
 )
 
 // WalletChange is what the host must add to or take from a player's wallet.
@@ -60,7 +72,7 @@ type Step struct {
 	Faces  []int    `json:"faces,omitempty"`  // rolled: the faces rolled; kept: the faces kept this time
 	Kept   []int    `json:"kept,omitempty"`   // kept: every face the seat has kept so far
 	Done   bool     `json:"done,omitempty"`   // kept: the seat's hand is complete
-	Total  int      `json:"total,omitempty"`  // kept: the seat's total so far
+	Total  int      `json:"total,omitempty"`  // kept: the seat's total so far; watched: the score; compared: the cheat total
 	Amount int      `json:"amount,omitempty"` // dealt: the pot; paid: coins paid; voided: coins carried; all copper
 	View   View     `json:"view"`             // the table after this step, as this step's audience sees it
 
@@ -68,7 +80,14 @@ type Step struct {
 	Told []string `json:"-"`
 	// RecordOnly marks a step the record keeps and no one is told. No step of
 	// this package sets it; the host passes it on.
-	RecordOnly bool `json:"-"`
+	RecordOnly bool            `json:"-"`
+	From       int             `json:"from,omitempty"`      // turned: the face before
+	To         int             `json:"to,omitempty"`        // turned: the face after
+	Roll       json.RawMessage `json:"roll,omitempty"`      // watched, turned: the roll's calculation, as the checker wrote it
+	Scores     []SeatScore     `json:"scores,omitempty"`    // compared: every other seat's score and where it came from
+	Beaten     []string        `json:"beaten,omitempty"`    // compared: the seats whose score was higher than the cheat, table order
+	Spotter    string          `json:"spotter,omitempty"`   // spotted: the seat that beat the cheat and is told
+	Shareable  bool            `json:"shareable,omitempty"` // spotted only, and only when the table's sharing is unwritten
 	// Slow marks a shown step that came after twice the game's beat, so the
 	// table can notice the wait (the lead's placeholder threshold).
 	Slow bool `json:"slow,omitempty"`
