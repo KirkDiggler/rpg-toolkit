@@ -572,6 +572,7 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 			ID: table.ID, Name: table.Name, Stake: stake, Seats: seats,
 			Game: tableplay.Game{
 				ID: table.Game.ID, Name: table.Game.Name, Slots: slices.Clone(table.Game.Slots),
+				RollBeatSeconds: table.Game.RollBeatSeconds,
 				Rules: tablegame.Rules{
 					Dice: table.Game.Dice, Sides: table.Game.Sides, KeepAtLeast: table.Game.KeepAtLeast,
 					FaceScores: slices.Clone(table.Game.FaceScores), Low: low,

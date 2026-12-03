@@ -108,7 +108,7 @@ func TestARollOutOfOrderIsToldInWords(t *testing.T) {
 	refusedWith(t, err, session.ErrBadTableMove,
 		"table move: that move cannot be made at this table now: You must roll your dice first.")
 
-	s.move("alice", session.TableMoveRoll)
+	s.rollAndShow("alice")
 	_, err = s.rawMove("alice", session.TableMoveRoll)
 	refusedWith(t, err, session.ErrBadTableMove,
 		"table move: that move cannot be made at this table now: You must keep dice from your roll before you roll again.")
@@ -194,13 +194,13 @@ func aSecondHandWithBobToPlay(t *testing.T, s *tableScene) {
 	s.move("alice", session.TableMoveSit)
 	s.move("bob", session.TableMoveSit)
 	s.move("alice", session.TableMoveDeal)
-	s.move("alice", session.TableMoveRoll)
+	s.rollAndShow("alice")
 	s.move("alice", session.TableMoveKeep, 0, 1, 2, 3, 4)
-	s.move("bob", session.TableMoveRoll)
+	s.rollAndShow("bob")
 	s.move("bob", session.TableMoveKeep, 0, 1, 2, 3, 4)
 	s.script(6, 6, 6, 6, 6, 6, 6, 6, 6, 6)
 	s.move("bob", session.TableMoveDeal)
-	s.move("alice", session.TableMoveRoll)
+	s.rollAndShow("alice")
 	s.move("alice", session.TableMoveKeep, 0, 1, 2, 3, 4)
 }
 

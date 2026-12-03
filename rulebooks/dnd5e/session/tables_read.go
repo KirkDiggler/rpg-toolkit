@@ -12,7 +12,9 @@ import (
 type TablesInput struct {
 	// Session is the run.
 	Session string
-	// Member is the member asking; they must be in the run.
+	// Member is the member asking; they must be in the run. THE HOST MUST BIND
+	// Member TO THE AUTHENTICATED CALLER: it decides whose cup is visible, so
+	// a Member that was not bound would show one seat another's faces.
 	Member string
 }
 
@@ -51,7 +53,7 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 	}
 	views := make([]tableplay.View, 0, len(data.Tables))
 	for _, sitting := range data.Tables {
-		view, err := tableplay.ViewOf(sitting)
+		view, err := tableplay.ViewFor(sitting, in.Member)
 		if err != nil {
 			return nil, fmt.Errorf("tables: %w: %v", ErrInvalidSession, err)
 		}

@@ -14,8 +14,10 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -83,6 +85,8 @@ type tableScene struct {
 	sess  *fakeSessions
 	encs  *fakeEncounters
 	dice  *tableDice
+	// now is the host's clock for the scene: every table move is stamped with it.
+	now time.Time
 }
 
 func tableSiteText(t *testing.T, pairs ...string) string {
@@ -110,7 +114,7 @@ func launchTableSceneEdited(
 	t *testing.T, bobCoins int, edit func(*dungeonspec.Compiled), pairs ...string,
 ) (*tableScene, error) {
 	t.Helper()
-	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{}}
+	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{}, now: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)}
 	alice, bob := talkingFighter("alice"), talkingFighter("bob")
 	alice.Wallet = currency.FromCopper(100)
 	bob.Wallet = currency.FromCopper(bobCoins)
@@ -162,8 +166,16 @@ func (s *tableScene) coinsOf() map[string]int {
 
 func (s *tableScene) rawMove(member string, kind session.TableMoveKind, picks ...int) (*session.TableMoveOutput, error) {
 	return s.mgr.TableMove(context.Background(), &session.TableMoveInput{
-		Session: "sess", Member: member, Table: messHall, Kind: kind, Picks: picks,
+		Session: "sess", Member: member, Table: messHall, Kind: kind, Picks: picks, At: s.now,
 	})
+}
+
+// rollAndShow is a roll and its show: the game of the small site has no beat,
+// so a show is accepted at once, at the same time.
+func (s *tableScene) rollAndShow(member string) {
+	s.t.Helper()
+	s.move(member, session.TableMoveRoll)
+	s.move(member, session.TableMoveShow)
 }
 
 // expectation runs the tableplay verb a move names on the sitting before it,
@@ -186,7 +198,11 @@ func (s *tableScene) expectation(
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveRoll:
-		o, err := tableplay.Roll(ctx, &tableplay.RollInput{Data: before, Member: member, Roller: roller})
+		o, err := tableplay.Roll(ctx, &tableplay.RollInput{Data: before, Member: member, Roller: roller, At: s.now})
+		require.NoError(s.t, err)
+		return o.Data, o.Steps
+	case session.TableMoveShow:
+		o, err := tableplay.Show(ctx, &tableplay.ShowInput{Data: before, Member: member, At: s.now})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveKeep:
@@ -226,6 +242,18 @@ func (s *tableScene) moveTold(
 func (s *tableScene) told(member string, kind session.TableMoveKind, picks ...int) []session.TableStepAct {
 	_, acts := s.moveTold(member, kind, picks...)
 	return acts
+}
+
+// toldTo is the acts a member hears: a step naming no one is for the whole
+// table, and one naming seats is for those seats alone.
+func toldTo(acts []session.TableStepAct, member string) []session.TableStepAct {
+	var out []session.TableStepAct
+	for _, act := range acts {
+		if len(act.Step.Told) == 0 || slices.Contains(act.Step.Told, member) {
+			out = append(out, act)
+		}
+	}
+	return out
 }
 
 func asJSON(t *testing.T, v any) string {
@@ -331,8 +359,10 @@ func TestAHandIsPlayedForCoins(t *testing.T) {
 	told = append(told, s.told("alice", session.TableMoveDeal)...)
 	require.Equal(t, map[string]int{"alice": 80, "bob": 80}, s.coinsOf())
 	told = append(told, s.told("alice", session.TableMoveRoll)...)
+	told = append(told, s.told("alice", session.TableMoveShow)...)
 	told = append(told, s.told("alice", session.TableMoveKeep, 0, 1, 2, 3, 4)...)
 	told = append(told, s.told("bob", session.TableMoveRoll)...)
+	told = append(told, s.told("bob", session.TableMoveShow)...)
 	var lastTold []session.TableStepAct
 	last, lastTold = s.moveTold("bob", session.TableMoveKeep, 0, 1, 2, 3, 4)
 	told = append(told, lastTold...)
@@ -358,8 +388,8 @@ func TestAHandIsPlayedForCoins(t *testing.T) {
 	require.Equal(t, "guard-2", string(final.Table.Button))
 
 	for _, member := range []string{"alice", "bob"} {
-		require.Equal(t, asJSON(t, told), asJSON(t, tableActs(t, s.mgr, member)),
-			"%s is told every step, in order", member)
+		require.Equal(t, asJSON(t, toldTo(told, member)), asJSON(t, tableActs(t, s.mgr, member)),
+			"%s is told the steps meant for them, in order", member)
 	}
 }
 
@@ -416,7 +446,7 @@ func TestAHandContinuesAfterARestart(t *testing.T) {
 	s.move("bob", session.TableMoveSit)
 	s.move("alice", session.TableMoveDeal)
 	s.manager()
-	s.move("alice", session.TableMoveRoll)
+	s.rollAndShow("alice")
 	s.move("alice", session.TableMoveKeep, 0, 1, 2, 3, 4)
 	require.Equal(t, map[string]int{"alice": 80, "bob": 80}, s.coinsOf())
 }
