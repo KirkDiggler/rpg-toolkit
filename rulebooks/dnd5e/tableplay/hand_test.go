@@ -100,10 +100,8 @@ func (s *HandSuite) TestRollAndKeepRefuse() {
 		Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
 	})
 	s.Require().NoError(err)
-	// the roller is asked first, then the leaf refuses the second roll.
-	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{
-		Data: rolled.Data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{1, 1, 1, 1, 1}, nil}),
-	})
+	// a refused second roll rolls nothing: the empty roller fails on any call.
+	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{Data: rolled.Data, Member: "ana", Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tablegame.ErrMustKeep)
 	_, err = tableplay.Keep(ctx(), &tableplay.KeepInput{Data: rolled.Data, Member: "ana", Picks: []int{5}, Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tablegame.ErrBadPick)

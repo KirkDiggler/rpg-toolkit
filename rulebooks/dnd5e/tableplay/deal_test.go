@@ -179,3 +179,37 @@ func (s *DealSuite) TestDealerShortIsRefusedBeforeTheCount() {
 	s.Require().ErrorIs(err, tableplay.ErrCannotCover)
 	s.NotErrorIs(err, tableplay.ErrNotEnoughSeats)
 }
+
+func (s *DealSuite) TestDealTakesAPlayerWhoseCoinsExactlyEqualTheStake() {
+	data := newTable(s.T(), messHall(), "ana")
+	roller := newRoller(s.T(), join(guardAFour(), guardBFour())...)
+	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 20}, Roller: roller,
+	})
+	s.Require().NoError(err)
+	s.Equal([]tableplay.WalletChange{{Member: "ana", Delta: -20}}, out.Wallets)
+	s.Equal([]string{"guard-a", "guard-b", "ana"}, handMembers(out.Steps[0].View))
+}
+
+func (s *DealSuite) TestDealTakesAGuardWhosePurseExactlyEqualsTheStake() {
+	settings := messHall()
+	settings.Seats[1].Purse = currency.FromCopper(20)
+	data := newTable(s.T(), settings, "ana")
+	roller := newRoller(s.T(), join(guardAFour(), guardBFour())...)
+	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 100}, Roller: roller,
+	})
+	s.Require().NoError(err)
+	s.Equal([]string{"guard-a", "guard-b", "ana"}, handMembers(out.Steps[0].View))
+	s.Equal(0, out.Data.Purses["guard-b"])
+}
+
+func (s *DealSuite) TestDealRefusesANegativeWalletOnAPlayerWhoIsNotTheDealer() {
+	data := newTable(s.T(), messHall(), "ana", "bo")
+	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 100, "bo": -1}, Roller: newRoller(s.T()),
+	})
+	s.Require().ErrorIs(err, tableplay.ErrCannotCover)
+	s.Contains(err.Error(), "bo")
+	s.Nil(out)
+}

@@ -125,7 +125,8 @@ type RollOutput struct {
 // Roll rolls the active player's unkept dice. A roll never ends a turn, so no
 // guard plays on. It returns ErrNilInput (a nil Roller included), ErrNotSeated,
 // ErrGuardSeat, ErrNoHand between hands, ErrNotYourTurn unless the member is
-// the hand's active seat, and the leaf's ErrMustKeep wrapped. Steps: rolled.
+// the hand's active seat, and the leaf's ErrMustKeep wrapped, returned before the roller is asked when faces
+// are already showing. Steps: rolled.
 func Roll(ctx context.Context, in *RollInput) (*RollOutput, error) {
 	if in == nil || in.Member == "" || in.Roller == nil {
 		return nil, fmt.Errorf("%w: Roll", ErrNilInput)
@@ -138,6 +139,10 @@ func Roll(ctx context.Context, in *RollInput) (*RollOutput, error) {
 	for _, hs := range hand.Seats {
 		if string(hs.Seat) == in.Member {
 			kept = len(hs.Kept)
+			if len(hs.Rolled) > 0 {
+				// a refused act rolls nothing: the faces are showing, so keep first.
+				return nil, fmt.Errorf("tableplay: %w", tablegame.ErrMustKeep)
+			}
 		}
 	}
 	rules := w.data.Settings.Game.Rules
