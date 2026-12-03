@@ -23,6 +23,12 @@ type GameSpec struct {
 	FaceScores  []int    `yaml:"faceScores" json:"faceScores"`
 	Wins        string   `yaml:"wins" json:"wins"`
 	Slots       []string `yaml:"slots,omitempty" json:"slots,omitempty"`
+
+	// RollBeatSeconds is how long a roll stays under the cup before it is
+	// shown, in seconds, as the author writes it (rpg-project#1523). Carried
+	// unread, like every number here; nothing is written for the author, and
+	// left out it is zero.
+	RollBeatSeconds int `yaml:"rollBeatSeconds,omitempty" json:"rollBeatSeconds,omitempty"`
 }
 
 // GameTableSpec is one table a site declares under root `gameTables:`.
@@ -51,6 +57,9 @@ type CompiledGame struct {
 	FaceScores  []int    `json:"faceScores"`
 	Wins        string   `json:"wins"` // "low" | "high"
 	Slots       []string `json:"slots,omitempty"`
+
+	// RollBeatSeconds is the author's beat, in seconds, left out when empty.
+	RollBeatSeconds int `json:"rollBeatSeconds,omitempty"`
 }
 
 // CompiledGameTable is one authored table: a game, a stake, and the creatures seated at it.
@@ -148,6 +157,9 @@ func gameValues(id string, game GameSpec, add errSink) {
 	if game.Dice >= 1 && len(game.Slots) != 0 && len(game.Slots) != game.Dice {
 		add(p+".slots", fmt.Sprintf("slots names one word for each die: %d dice, %d slots", game.Dice, len(game.Slots)))
 	}
+	if game.RollBeatSeconds < 0 {
+		add(p+".rollBeatSeconds", "rollBeatSeconds is how many seconds a roll stays under the cup, zero or more: write `rollBeatSeconds: 3`")
+	}
 }
 
 // gameTablesOf compiles the authored tables, nil for none. Each table folds
@@ -180,7 +192,7 @@ func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []
 			Game: CompiledGame{
 				ID: t.Game, Name: spec.Name, Dice: spec.Dice, Sides: spec.Sides,
 				KeepAtLeast: spec.KeepAtLeast, FaceScores: slices.Clone(spec.FaceScores),
-				Wins: spec.Wins, Slots: slices.Clone(spec.Slots),
+				Wins: spec.Wins, Slots: slices.Clone(spec.Slots), RollBeatSeconds: spec.RollBeatSeconds,
 			},
 			Pay:   t.Pay,
 			Stake: t.Stake,
