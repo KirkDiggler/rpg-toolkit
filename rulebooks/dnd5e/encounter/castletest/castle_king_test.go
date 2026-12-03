@@ -284,7 +284,10 @@ func openTheCastleAs(t testing.TB, host castleHost) *kingScene {
 			BlockingStates: m.BlockingStates, Posts: postsOf(host, m), Outcomes: m.Outcomes, RoleOutcomes: m.RoleOutcomes,
 			Temper: soldierProfiles(m.Temper),
 			Holds:  holds,
-			Facing: m.FacingDegrees,
+			// THE THINGS IT HOLDS from the first moment (rpg-project#1494), as the
+			// session's launch hands them.
+			HoldsProps: propIDsOf(m.HoldsProps),
+			Facing:     m.FacingDegrees,
 		})
 	}
 
@@ -782,3 +785,13 @@ func (s *kingScene) recognizesOn(holder, subject encounter.MemberID, topic intel
 
 // admittedTopic is the topic the castle's front gate grants on `admitted`.
 const admittedTopic = "admitted"
+
+// propIDsOf is a compiled placement's held props as the composition names them.
+func propIDsOf(ids []string) []encounter.PropID {
+	var out []encounter.PropID
+	for _, id := range ids {
+		out = append(out, encounter.PropID(id))
+	}
+
+	return out
+}

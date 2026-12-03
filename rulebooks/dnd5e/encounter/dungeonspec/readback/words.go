@@ -73,10 +73,20 @@ func posWords(p spatial.Position) string { return cellWords(int(p.X), int(p.Y)) 
 // checkWords says what a check rolls: "Persuasion against DC 13, or
 // Deception against DC 15".
 func checkWords(approaches []encounter.CheckApproach) string {
+	return checkWordsLabelled(approaches, nil)
+}
+
+// checkWordsLabelled is [checkWords] with a key's own words from its scene
+// node, when label knows them (rpg-project#1492).
+func checkWordsLabelled(approaches []encounter.CheckApproach, label func(string) string) string {
 	parts := make([]string, 0, len(approaches))
 	for _, a := range approaches {
 		if a.Key != "" {
-			parts = append(parts, keyWords(a.Key))
+			words := ""
+			if label != nil {
+				words = label(a.Key)
+			}
+			parts = append(parts, keyWords(a.Key, words))
 			continue
 		}
 		p := fmt.Sprintf("%s against DC %d", abilityWords(a.Ability), a.DC)
@@ -88,17 +98,22 @@ func checkWords(approaches []encounter.CheckApproach) string {
 	return strings.Join(parts, ", or ")
 }
 
-// keyWords is a key way through a lock (rpg-project#1476): the item, and that
-// carrying it opens the door with no roll.
-func keyWords(item string) string {
-	return fmt.Sprintf("carrying the item %s: whoever carries it opens the door with no roll", quote(item))
+// keyWords is a key way through a lock (rpg-project#1476, #1492): the prop the
+// scene holds as a key, with its own words when the scene node has some, and
+// that holding it opens the door with no roll.
+func keyWords(key, label string) string {
+	named := quote(key)
+	if label != "" {
+		named += " (" + label + ")"
+	}
+	return fmt.Sprintf("holding the key %s: whoever holds it opens the door with no roll", named)
 }
 
 // lockWords is what opening a lock takes, said once for a door: its checks, and
 // its keys beside them; a lock with only a key says it cannot be picked or
 // forced.
-func lockWords(lock encounter.Lock) string {
-	s := checkWords(lock.Approaches)
+func lockWords(lock encounter.Lock, label func(string) string) string {
+	s := checkWordsLabelled(lock.Approaches, label)
 	if len(lock.Checks()) == 0 {
 		s += "; it cannot be picked or forced"
 	}
@@ -273,4 +288,15 @@ func hasWords(who string, key encounter.HasKey, negated bool) string {
 		return fmt.Sprintf("%s does NOT carry the item %s", who, quote(string(key)))
 	}
 	return fmt.Sprintf("%s carries the item %s", who, quote(string(key)))
+}
+
+// keyLabel is a key prop's own words from its scene node ("Brass key"), or "".
+func (b *builder) keyLabel(id string) string {
+	for _, p := range b.c.Field.PropPresentations {
+		if string(p.ID) == id {
+			return p.Label
+		}
+	}
+
+	return ""
 }

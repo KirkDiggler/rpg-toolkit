@@ -1,0 +1,170 @@
+# THE LOCK'S-KEY-IS-HELD SITE (rpg-project#1492, story #1448): the gatehouse cut
+# down to what a key needs, compiled by the dungeonspec and read-back tests: a
+# lock's key way names a HOLDABLE PROP lying in the scene (the brass key, with
+# its own scene label), and whoever holds it opens the door. A custom item
+# (the toy soldier) is a thing TAKEN into the inventory, and is no key.
+#
+# The cast: guard-1 in the shut gatehouse, the hero starts inside beside it, the
+# brass key on the floor beside the hero, and a dish that is not holdable.
+#
+version: 5
+key: a-locks-key-is-held-site
+play: {void: transparent, lighting: bright, standing: centre-covered}
+factions:
+  - {id: garrison}
+dispositions:
+  - between: [garrison, party]
+    stance: neutral
+room:
+  version: 3
+  id: a-locks-key-is-held-room
+  name: A Lock's Key Is Held Site
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene:
+    version: 3
+    id: a-locks-key-is-held-scene
+    name: A Lock's Key Is Held Site
+    items:
+      - id: dish
+        kind: prop
+        assetRef: dnd5e:props:dark-fortress:altar_01
+        label: Dish
+        transform: {x: 4.33, y: 0, z: 16.5, rotationY: 0}
+      - id: brass-key
+        kind: prop
+        assetRef: dnd5e:props:dark-fortress:altar_01
+        label: Brass key
+        transform: {x: 1.73, y: 0, z: 14.25, rotationY: 0}
+    groups: []
+  room:
+    implicitRegionId: a-locks-key-is-held-region
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line:
+          start: {x: -9.5, z: 9.75}
+          end: {x: 9.5, z: 9.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 19, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door: {id: gate-wall-door, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+      - id: gate-corner-wall
+        label: gate-corner-wall
+        line:
+          start: {x: -3.897114317029974, z: 9.75}
+          end: {x: -3.897114317029974, z: 11.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 2.0, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-west-wall
+        label: gatehouse-west-wall
+        line:
+          start: {x: -7.794228634059947, z: 9.75}
+          end: {x: -7.794228634059947, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-east-wall
+        label: gatehouse-east-wall
+        line:
+          start: {x: 8.660254037844386, z: 9.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-south-wall
+        label: gatehouse-south-wall
+        line:
+          start: {x: -7.794228634059947, z: 18.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 16.454482671904334, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: be88f72a-91bb-4568-baea-6b3c8e99ccd8
+            position: 7.901156922328045
+            width: 1.8749944567680359
+            door: {id: 26369b41-e58f-475d-963a-95086d4cd868, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+    regions:
+      - id: a-locks-key-is-held-region
+        name: A Lock's Key Is Held Site
+        lighting: {intensity: 1}
+        cells:
+          - r: 5
+            q: [[-7, 2]]
+          - r: 6
+            q: [[-7, 2]]
+          - r: 7
+            q: [[-11, 5]]
+          - r: 8
+            q: [[-12, 4]]
+          - r: 9
+            q: [[-12, 4]]
+          - r: 10
+            q: [[-13, 3]]
+          - r: 11
+            q: [[-13, 3]]
+          - r: 12
+            q: [[-14, 2]]
+          - r: 13
+            q: [[-14, 2]]
+          - r: 14
+            q: [[-15, 1]]
+          - r: 15
+            q: [[-15, 1]]
+          - r: 16
+            q: [[-16, 0]]
+          - r: 17
+            q: [[-16, 0]]
+    propDeclarations:
+      dish:
+        blocksMovement: false
+        blocksLineOfSight: false
+        footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}
+      brass-key:
+        blocksMovement: false
+        blocksLineOfSight: false
+        footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}
+    arrangementDeclarations: {}
+    monsterDeclarations:
+      - id: guard-1
+        ref: dnd5e:monsters:guard
+        startingCell:
+          location: {q: -5, r: 9}
+          facing: s
+    partyStart: {q: -4, r: 11}
+    monsterBindings:
+      guard-1:
+        faction: garrison
+    propBindings:
+      dish: {}
+      brass-key:
+        holdable: true
+    doorBindings:
+      gate-wall-door:
+        closed: true
+      26369b41-e58f-475d-963a-95086d4cd868:
+        closed: true
+
+customItems:
+  # A thing TAKEN into the inventory, no key: a custom item is refused as a lock's key.
+  toy-soldier:
+    name: Toy soldier
+    unique: true

@@ -148,6 +148,14 @@ type Compiled struct {
 	// Deep-copied, so a caller mutating what it gets cannot reach back into
 	// the spec it was compiled from.
 	Templates map[string]TemplateSpec
+
+	// GameTables are the dice tables this site authored, in authored order,
+	// each with its game folded in and each seat's creature as the member id
+	// it joins the run under (rpg-project#1458). Nil when the file declares
+	// none. Coins stay as written: the host that reads the unit parses them
+	// (design law C1). NOT ON THE FIELD, because the composition never sees a
+	// table: it records the steps a rulebook reports ([encounter.OutcomeTableStep]).
+	GameTables []CompiledGameTable `json:"GameTables,omitempty"`
 }
 
 // Seat is one cell somebody can be placed in, named the way
@@ -264,6 +272,14 @@ type MonsterPlacement struct {
 	// dungeons in one process cannot collide, and a holder carrying the raw
 	// authored id would name a record the composition does not have.
 	Holds []string
+
+	// HoldsProps is the holdable props this monster holds from the first moment
+	// (rpg-project#1494): its binding's `holds:` ids that name a holdable prop
+	// of the site and not a record, by the prop's own id, for a host to hand to
+	// [encounter.MemberInput.HoldsProps] when it spawns the sheet. In its hands
+	// and on no map, with no beat. Nil, and left out of the compiled picture,
+	// when it holds none.
+	HoldsProps []string `json:",omitempty"`
 
 	// Faction is the faction this monster was placed in, AS AUTHORED
 	// ([PlaceSpec.Faction]): empty when the author wrote none, which is the
@@ -598,6 +614,25 @@ func intelHoldingsOf(key string, holds []string) []string {
 		out = append(out, key+"/"+id)
 	}
 	return out
+}
+
+// holdingsOf splits a creature's authored `holds:` into the records it holds
+// (minted as [intelHoldingsOf] mints them) and the holdable props it holds from
+// the first moment, by their own ids (rpg-project#1494): an id is a prop when
+// the site declares a prop of that id, which the grammar made unambiguous.
+// Each is nil when it holds none, so a creature that holds only records
+// pictures as it always did.
+func holdingsOf(key string, holds []string, props map[string]RoomPropDeclaration) ([]string, []string) {
+	var records, things []string
+	for _, id := range holds {
+		if _, isProp := props[id]; isProp {
+			things = append(things, id)
+			continue
+		}
+		records = append(records, id)
+	}
+
+	return intelHoldingsOf(key, records), things
 }
 
 // factionsOf carries the authored factions through (rpg-project#375): the id

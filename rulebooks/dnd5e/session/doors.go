@@ -371,25 +371,20 @@ func (m *Manager) Unlock(ctx context.Context, in *UnlockInput) (*UnlockOutput, e
 	}
 
 	// A KEY IS ASKED FOR BEFORE ANY DIE IS STAGED (rpg-project#1448): a lock may
-	// list a key as a way through, and the SHEET says who carries it, by the one
-	// read a line's `has` uses ([readMemberSheet]). The first key the member
-	// holds opens the door quietly with no roll; a lock with no check refuses
-	// one without it; otherwise the rules are handed the lock's CHECKS only,
-	// never a key way.
+	// list a key as a way through, a key is a HOLDABLE PROP, and the SCENE says
+	// who holds it, from its own journal ([encounter.Encounter.HeldKeyFor]): no
+	// sheet is read or saved here, so a key outlives neither the run nor the
+	// member's hands. The first key of the lock the member holds opens the door
+	// quietly with no roll; a lock with no check refuses one who holds none;
+	// otherwise the rules are handed the lock's CHECKS only, never a key way.
 	if locked && !held {
 		if keys := lock.Keys(); len(keys) > 0 {
-			holder, err := readMemberSheet(ctx, m.sheetsFor(scope), scope.enc, in.Member)
-			if err != nil {
-				return nil, fmt.Errorf("unlock: %w", err)
-			}
-			for _, key := range keys {
-				carries, err := holder.holdsAuthored(scope.data.Dungeon, key)
-				if err != nil {
-					return nil, fmt.Errorf("unlock: %w", err)
+			if key, holds := scope.enc.HeldKeyFor(encounter.MemberID(in.Member), encounter.DoorID(in.Door)); holds {
+				name := key.Label
+				if name == "" {
+					name = key.Key
 				}
-				if carries {
-					return m.openWithKey(ctx, scope, in, key, holder.copyName(scope.data.Dungeon, key))
-				}
+				return m.openWithKey(ctx, scope, in, key.Key, name)
 			}
 			if len(lock.Checks()) == 0 {
 				return nil, fmt.Errorf("unlock: %w", &weighedError{

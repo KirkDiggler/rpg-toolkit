@@ -401,6 +401,10 @@ type grammar struct {
 	// the site's declared custom items. Nil is none declared.
 	itemIDs map[string]bool
 
+	// propIDs is every prop the site places, by id, each with whether it is
+	// holdable (rpg-project#1492): what a lock's `key:` may name, when it is.
+	propIDs map[string]bool
+
 	factionIDs     map[string]int
 	factionMembers map[string][]int
 	mindValid      map[string]bool
@@ -1501,11 +1505,13 @@ func (g *grammar) keyWay(at string, a ApproachSpec, index int, keyAllowed bool, 
 		written bool
 	}{{"ability", a.Ability != ""}, {"tool", a.Tool != ""}, {"dc", a.DC != 0}} {
 		if word.written {
-			g.fail(at+"."+word.key, "a key way has no `%s`: carrying the item opens the door, with no roll", word.key)
+			g.fail(at+"."+word.key, "a key way has no `%s`: holding the key opens the door, with no roll", word.key)
 		}
 	}
-	if !g.itemIDs[a.Key] {
-		g.fail(at+".key", "the lock opens to the item %q, and no custom item in this site has that id (%s)", a.Key, declaredItemList(g.itemIDs))
+	// A KEY IS A THING HELD (rpg-project#1492): a holdable prop of this site,
+	// never a custom item, which is taken into the inventory.
+	if holdable, placed := g.propIDs[a.Key]; !placed || !holdable {
+		g.fail(at+".key", "%s", g.notAKey(a.Key))
 	}
 	if first, twice := seen[a.Key]; twice {
 		g.fail(at+".key", "the key %q is already a way through this lock, at [%d]", a.Key, first)
@@ -1836,4 +1842,32 @@ func (g *grammar) placeActionAugment(path, key string, actions []string) {
 				ref, moduleDND5e, typeWeapons)
 		}
 	}
+}
+
+// notAKey is the sentence a key way is refused with when it does not name a
+// holdable prop (rpg-project#1492): what it named, and what the author can do.
+func (g *grammar) notAKey(id string) string {
+	var holdable []string
+	for prop, can := range g.propIDs {
+		if can {
+			holdable = append(holdable, prop)
+		}
+	}
+	sort.Strings(holdable)
+	which := "the site binds no holdable prop"
+	if len(holdable) > 0 {
+		which = "the holdable props are " + strings.Join(holdable, ", ")
+	}
+	_, placed := g.propIDs[id]
+	switch {
+	case g.itemIDs[id]:
+		return fmt.Sprintf("a key is a thing held, and %q is a custom item, which is taken into the inventory: "+
+			"bind a placed prop holdable: true and name that (%s)", id, which)
+	case placed:
+		return fmt.Sprintf("a key is a thing held, and the prop %q is not holdable: "+
+			"bind it holdable: true, or name a holdable prop (%s)", id, which)
+	}
+
+	return fmt.Sprintf("a key is a thing held, and no prop in this site has the id %q: "+
+		"place a prop and bind it holdable: true (%s)", id, which)
 }

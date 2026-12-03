@@ -1,0 +1,75 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package tableplay_test
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+)
+
+type DataSuite struct{ suite.Suite }
+
+func TestDataSuite(t *testing.T) { suite.Run(t, new(DataSuite)) }
+
+func (s *DataSuite) TestSittingRoundTrip() {
+	data, _ := dealtAna(s.T())
+	raw, err := json.Marshal(data)
+	s.Require().NoError(err)
+	var back tableplay.SittingData
+	s.Require().NoError(json.Unmarshal(raw, &back))
+	s.Require().Equal(data, back)
+
+	roll := func(d tableplay.SittingData) *tableplay.RollOutput {
+		out, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+			Data: d, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
+		})
+		s.Require().NoError(err)
+		return out
+	}
+	s.Equal(roll(data), roll(back))
+
+	fresh, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: messHall()})
+	s.Require().NoError(err)
+	freshJSON := marshal(s.T(), fresh.Data)
+	s.NotContains(freshJSON, "sitting_out")
+	s.NotContains(freshJSON, `"hands"`)
+}
+
+func (s *DataSuite) TestSettingsRulesKeepTheLeafsKeys() {
+	fresh, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: messHall()})
+	s.Require().NoError(err)
+	s.Contains(marshal(s.T(), fresh.Data.Settings.Game.Rules), `"KeepAtLeast":1`)
+	s.Contains(marshal(s.T(), fresh.Data.Settings.Stake), `{"copper":20}`)
+}
+
+func (s *DataSuite) TestViewOf() {
+	data, out := dealtAna(s.T())
+	view, err := tableplay.ViewOf(data)
+	s.Require().NoError(err)
+	s.Equal(out.Steps[len(out.Steps)-1].View, view)
+
+	bad := data
+	bad.Table.Seats = []core.EntityID{"guard-a", "guard-a"}
+	_, err = tableplay.ViewOf(bad)
+	s.Require().ErrorIs(err, tablegame.ErrInvalidData)
+}
+
+func (s *DataSuite) TestViewOfBetweenHands() {
+	data := newTable(s.T(), messHall(), "ana")
+	view, err := tableplay.ViewOf(data)
+	s.Require().NoError(err)
+	s.Nil(view.Hand)
+	s.Equal("mess-hall-table", view.ID)
+	s.Equal("The mess hall table", view.Name)
+	s.Equal(20, view.Stake)
+	s.Equal("guard-a", view.Button)
+	s.Equal(messHall().Game, view.Game)
+	s.Len(view.Seats, 3)
+}

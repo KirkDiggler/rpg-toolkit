@@ -154,4 +154,9 @@ const (
 	// BeatRested records a member resting: the kind of rest and what it
 	// restored ([Encounter.RecordRest]).
 	BeatRested = "rested"
+
+	// BeatTableStep is the beat word an [OutcomeTableStep] is recorded under,
+	// the same string as the kind. Tagged `outcome`, told to every current
+	// member; its payload is `actor`, `table`, `step` and `data`.
+	BeatTableStep = "table_step"
 )

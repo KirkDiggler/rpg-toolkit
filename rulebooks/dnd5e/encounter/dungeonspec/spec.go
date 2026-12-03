@@ -1102,8 +1102,9 @@ type ApproachSpec struct {
 	DC int `yaml:"dc"`
 
 	// Key is the id of a custom item of the site (rpg-project#1476): THIS WAY
-	// THROUGH IS A KEY, not a roll. Whoever carries the item opens the door,
-	// with no roll. A key way names no ability, no tool and no dc, and only a
+	// THROUGH IS A KEY, not a roll. Whoever HOLDS the prop opens the door, with
+	// no roll (rpg-project#1492): the key names a holdable prop the site
+	// places, and the encounter's own holding says who has it. A key way names no ability, no tool and no dc, and only a
 	// door's `locked` may list one: a line's check, a concealment's checks and
 	// a door's `concealed` take rolls.
 	//

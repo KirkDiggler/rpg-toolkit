@@ -160,8 +160,9 @@ type Lock struct {
 	Approaches []CheckApproach
 }
 
-// Keys is the key ids of the lock's key ways, in the order written: what a
-// host asks the sheet about. A copy; nil when the lock lists none.
+// Keys is the key ids of the lock's key ways, in the order written: the ids of
+// the holdable props the scene answers for ([Encounter.HeldKeyFor]; a key is a
+// thing held, rpg-project#1492). A copy; nil when the lock lists none.
 func (l Lock) Keys() []string {
 	var keys []string
 	for _, a := range l.Approaches {
@@ -509,6 +510,19 @@ func validateDoorInputs(f *field, doors []DoorInput) error {
 			if err := validateCheck(d.ID, "is locked and lists no way through", lock.Approaches); err != nil {
 				return err
 			}
+			// A KEY IS A HELD THING (rpg-project#1492): a key way names a holdable
+			// prop of this field, or no member could ever meet it.
+			for _, key := range lock.Keys() {
+				id := PropID(key)
+				switch {
+				case f.propIndexOf(id) < 0 && f.placedIndexOf(id) < 0:
+					return fmt.Errorf("door %q lists the key %q, which names no prop of this field: a key is a prop a member holds: %w",
+						d.ID, key, ErrBadDoor)
+				case !f.holdable[id]:
+					return fmt.Errorf("door %q lists the key %q, which nobody can pick up: a key is a prop a member holds: %w",
+						d.ID, key, ErrBadDoor)
+				}
+			}
 		}
 		for _, raw := range d.Edges {
 			edge := normalizeDoorEdge(raw)
@@ -687,7 +701,7 @@ func lockLabel(lock Lock) string {
 	parts := make([]string, 0, len(lock.Approaches))
 	for _, a := range lock.Approaches {
 		if a.Key != "" {
-			parts = append(parts, fmt.Sprintf("the item %q", a.Key))
+			parts = append(parts, fmt.Sprintf("the key %q", a.Key))
 			continue
 		}
 		label := fmt.Sprintf("DC %d", a.DC)

@@ -5,9 +5,9 @@ package dungeonspec_test
 
 // lock_keys_test.go is A LOCK OPENS TO A KEY (rpg-project#1476, story #1448),
 // the compiler's half: a lock's list of ways through takes a key way,
-// `- { key: brass-key }`, naming an entry of the site's `customItems`; a key
+// `- { key: brass-key }`, naming a HOLDABLE PROP of the site (rpg-project#1492); a key
 // way names no roll; a key is a way through a door's lock and nothing else's.
-// Played on the small row-gives-a-thing site (castletest/testdata), never on
+// Played on the small a-locks-key-is-held site (castletest/testdata), never on
 // the castle.
 
 import (
@@ -28,6 +28,16 @@ const (
 )
 
 func lockSource(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile("../castletest/testdata/a-locks-key-is-held-site.yaml")
+	require.NoError(t, err)
+
+	return strings.ReplaceAll(string(raw), "\r\n", "\n")
+}
+
+// giveSource is the row-gives-a-thing site, which has a line and a prop to hang
+// a key way that is not a lock's on (the refusal comes before any id is read).
+func giveSource(t *testing.T) string {
 	t.Helper()
 	raw, err := os.ReadFile("../castletest/testdata/row-gives-a-thing-site.yaml")
 	require.NoError(t, err)
@@ -85,19 +95,23 @@ func TestALockOpensToAKey_AKeyAloneCompiles(t *testing.T) {
 func TestALockOpensToAKey_Refusals(t *testing.T) {
 	const keyOnlyLock = "a key is a way through a door's lock only: a line's check and a concealment's checks take rolls"
 	for name, tc := range map[string]struct{ source, path, message string }{
-		"an item the site does not declare": {gateLocked(t, "[{ key: gold-crown }]"), lockAt + "[0].key",
-			`the lock opens to the item "gold-crown", and no custom item in this site has that id (the custom items declared are brass-key, lieutenants-cloak)`},
+		"an id the site does not have": {gateLocked(t, "[{ key: gold-crown }]"), lockAt + "[0].key",
+			`a key is a thing held, and no prop in this site has the id "gold-crown": place a prop and bind it holdable: true (the holdable props are brass-key)`},
+		"a custom item": {gateLocked(t, "[{ key: toy-soldier }]"), lockAt + "[0].key",
+			`a key is a thing held, and "toy-soldier" is a custom item, which is taken into the inventory: bind a placed prop holdable: true and name that (the holdable props are brass-key)`},
+		"a prop nobody can pick up": {gateLocked(t, "[{ key: dish }]"), lockAt + "[0].key",
+			`a key is a thing held, and the prop "dish" is not holdable: bind it holdable: true, or name a holdable prop (the holdable props are brass-key)`},
 		"a key with an ability": {gateLocked(t, "[{ key: brass-key, ability: dex }]"), lockAt + "[0].ability",
-			"a key way has no `ability`: carrying the item opens the door, with no roll"},
+			"a key way has no `ability`: holding the key opens the door, with no roll"},
 		"a key with a tool": {gateLocked(t, "[{ key: brass-key, tool: thieves-tools }]"), lockAt + "[0].tool",
-			"a key way has no `tool`: carrying the item opens the door, with no roll"},
+			"a key way has no `tool`: holding the key opens the door, with no roll"},
 		"a key with a dc": {gateLocked(t, "[{ key: brass-key, dc: 10 }]"), lockAt + "[0].dc",
-			"a key way has no `dc`: carrying the item opens the door, with no roll"},
+			"a key way has no `dc`: holding the key opens the door, with no roll"},
 		"the same key twice": {gateLocked(t, "[{ key: brass-key }, { ability: dex, dc: 12 }, { key: brass-key }]"), lockAt + "[2].key",
 			`the key "brass-key" is already a way through this lock, at [0]`},
-		"a key on a line's check": {strings.Replace(lockSource(t), "          - ability: persuasion\n            dc: 11\n",
+		"a key on a line's check": {strings.Replace(giveSource(t), "          - ability: persuasion\n            dc: 11\n",
 			"          - key: brass-key\n", 1), "conversations.the-gifts.lines[3].check[0].key", keyOnlyLock},
-		"a key on a concealment's checks": {lockSource(t) + "concealments:\n  hidden-shelf:\n    checks: [{ key: brass-key }]\n    props: [shelf]\n",
+		"a key on a concealment's checks": {giveSource(t) + "concealments:\n  hidden-shelf:\n    checks: [{ key: brass-key }]\n    props: [shelf]\n",
 			"concealments.hidden-shelf.checks[0].key", keyOnlyLock},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -379,7 +379,7 @@ func TestAHolderNamingNoRecordIsRefused(t *testing.T) {
 	t.Run("on a creature", func(t *testing.T) {
 		errs := refusals(t, v4With("", "    monsterBindings:\n      goblin-1:\n        holds: [vault-map]"))
 		requireExactDefect(t, errs, "room.room.monsterBindings.goblin-1.holds[0]",
-			`"goblin-1" holds intel "vault-map", and no record in this dungeon has that id`)
+			`"goblin-1" holds "vault-map", and this dungeon has neither an intel record nor a holdable prop with that id`)
 	})
 
 	t.Run("on a prop", func(t *testing.T) {
@@ -581,7 +581,7 @@ func TestATypoInsideTheNewKeysIsNamedAtItsV4Path(t *testing.T) {
 // exists.
 func TestTheNewKeysAreOfferedByTheUnknownKeyRefusal(t *testing.T) {
 	requireExactDefect(t, refusals(t, v4With("heigth: 3", "")), "heigth",
-		`"heigth" is not a key this build reads: they are behaviorDefinitions, bundles, concealments, conversations, customItems, dispositions, endings, exits, factions, intel, interactions, key, party, play, room, scenarios, statuses, tables, templates, version`)
+		`"heigth" is not a key this build reads: they are behaviorDefinitions, bundles, concealments, conversations, customItems, dispositions, endings, exits, factions, gameTables, games, intel, interactions, key, party, play, room, scenarios, statuses, tables, templates, version`)
 
 	requireExactDefect(t, refusals(t, v4With("", "    monsterBindings:\n      goblin-1: { tempre: coward }")),
 		"room.room.monsterBindings.goblin-1.tempre",

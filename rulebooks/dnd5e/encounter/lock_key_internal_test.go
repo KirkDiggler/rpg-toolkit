@@ -40,8 +40,23 @@ func keyHallInput(t *testing.T, lock Lock) *SetupInput {
 	in := postedSetup(everyoneSeesTheWholeMap{}, lwGuard(t, lwG1, 2, 2), MemberInput{ID: "bob", Kind: KindPlayer, Position: spatial.Position{X: 3, Y: 3}})
 	in.Members[0].Position = spatial.Position{X: 3, Y: 2}
 	in.Field.Doors = []DoorInput{locked(lkGateA, 2, lock), locked(lkGateB, 1, heldLock)}
+	// A KEY IS A HOLDABLE PROP (rpg-project#1492): the keys the locks name lie on
+	// the floor beside the party, one beside alice and one beside bob.
+	no := false
+	for id, at := range map[PropID]spatial.Position{"servant-key": {X: 2, Y: 3}, "cellar-key": {X: 4, Y: 3}} {
+		in.Field.Props = append(in.Field.Props, PropInput{
+			ID: id, Ref: "dnd5e:props:test:" + string(id), At: at, Holdable: true, BlocksMovement: &no, BlocksLineOfSight: &no,
+		})
+	}
 
 	return in
+}
+
+// keyHold has a member pick the key up through the door a hand has.
+func keyHold(t *testing.T, enc *Encounter, who MemberID, key PropID) {
+	t.Helper()
+	_, err := enc.Hold(&HoldInput{Member: who, Target: key, Range: 3})
+	require.NoError(t, err)
 }
 
 // keyHall is that hall, built.
@@ -77,6 +92,7 @@ func TestALockWithACheckAndAKeyReadsEachApart(t *testing.T) {
 // Test 2: the key opens the door, with no roll, and whoever sees it is told.
 func TestAKeyOpensTheDoorAndTheBeatSaysSo(t *testing.T) {
 	room := keyHall(t, keyAndPick)
+	keyHold(t, room.enc, "alice", "servant-key")
 
 	out, err := keyUnlock(room.enc, keyWay, true)
 
@@ -133,6 +149,7 @@ func TestAKeyWayIsRefusedWhereNothingWasUsed(t *testing.T) {
 // Test 4: a key-only lock opens to its key and lists no check.
 func TestAKeyOnlyLockOpensToItsKeyAndLetsNoCheckThrough(t *testing.T) {
 	room := keyHall(t, keyOnly)
+	keyHold(t, room.enc, "alice", "servant-key")
 	_, err := keyUnlock(room.enc, pickWay, true)
 	require.ErrorIs(t, err, ErrBadDoor, "the lock lists no check")
 	require.Contains(t, err.Error(), "is not one the lock lists")
@@ -157,7 +174,17 @@ func TestAKeyDoesNotGetPastALockBeingWorkedOrADoorHeld(t *testing.T) {
 		require.Equal(t, DoorLocked, room.enc.doorsByID[lkGateA].state.Kind())
 	})
 	t.Run("a door a post holds", func(t *testing.T) {
-		enc := heldGateHall(t, DoorIsLocked(keyAndPick))
+		// The post's hall with the key lying beside alice (a key is a holdable prop).
+		guard := holder(t, postedGuard, holdSouthWest, holdLeaf, holdSouthWest)
+		in := holdSetup(everyoneSeesTheWholeMap{}, holdLeafDoor(DoorIsLocked(keyAndPick)), holdSouthEast, guard)
+		no := false
+		in.Field.Props = []PropInput{{
+			ID: "servant-key", Ref: "dnd5e:props:test:servant-key", At: spatial.Position{X: 5, Y: 1},
+			Holdable: true, BlocksMovement: &no, BlocksLineOfSight: &no,
+		}}
+		enc, err := NewEncounter(in)
+		require.NoError(t, err)
+		keyHold(t, enc, "alice", "servant-key")
 
 		out, err := enc.Unlock(&UnlockInput{Door: holdLeaf, Actor: "alice", Beaten: true, Applied: keyWay})
 
@@ -172,6 +199,7 @@ func TestAKeyDoesNotGetPastALockBeingWorkedOrADoorHeld(t *testing.T) {
 // refused there; a host does not pass a window for a key.
 func TestARollWindowDoesNotKnowTheWayWhenItIsRecorded(t *testing.T) {
 	room := keyHall(t, keyAndPick)
+	keyHold(t, room.enc, "alice", "servant-key")
 	window := lkOpen(t, room.enc, "alice", lkGateA)
 
 	out, err := room.enc.Unlock(&UnlockInput{Door: lkGateA, Actor: "alice", Beaten: true, Applied: keyWay, RollWindow: window})
@@ -185,6 +213,7 @@ func TestARollWindowDoesNotKnowTheWayWhenItIsRecorded(t *testing.T) {
 // saves with no `key` in its JSON.
 func TestAKeyWaySurvivesASaveAndLoad(t *testing.T) {
 	room := keyHall(t, keyAndPick)
+	keyHold(t, room.enc, "alice", "servant-key")
 
 	blob, err := json.Marshal(room.enc.ToData())
 	require.NoError(t, err)
