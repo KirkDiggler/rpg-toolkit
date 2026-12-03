@@ -313,6 +313,7 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 		Values:       givenValuesOf(s),
 	})
 	g.itemIDs = itemIDsOf(s.CustomItems)
+	g.propIDs = roomProps(gp)
 	g.factions()
 	g.partySharing(s.Party)
 	behaviorSourceValues(s, add)

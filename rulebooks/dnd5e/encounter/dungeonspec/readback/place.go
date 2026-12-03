@@ -193,7 +193,7 @@ func (b *builder) doorStatement(id string) Statement {
 	}
 	s := fmt.Sprintf("The door %s starts %s", quote(id), door.State.Kind())
 	if lock, ok := door.State.Lock(); ok {
-		s += "; opening it takes " + lockWords(lock)
+		s += "; opening it takes " + lockWords(lock, b.keyLabel)
 	}
 	var conns []Connection
 	if door.Opened != "" {
