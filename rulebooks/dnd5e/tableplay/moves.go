@@ -260,7 +260,7 @@ type ShowOutput struct {
 
 // Show brings the member's roll up from under the cup, in front of the whole
 // table: one public shown step carrying the faces, marked Slow when it comes
-// after twice the game's beat. It never takes faces from the caller: the faces
+// after twice the game's beat (a game with no beat is never slow). It never takes faces from the caller: the faces
 // are the ones rolled. It returns ErrNilInput, ErrNotSeated, ErrGuardSeat,
 // ErrNoCup unless the cup is this member's, and ErrBeatNotPassed while At is
 // before the roll's time plus the beat.
@@ -280,7 +280,7 @@ func Show(_ context.Context, in *ShowInput) (*ShowOutput, error) {
 		return nil, fmt.Errorf("%w: %s", ErrNoCup, in.Member)
 	}
 	beat := time.Duration(w.data.Settings.Game.RollBeatSeconds) * time.Second
-	if in.At.Before(cup.RolledAt.Add(beat)) {
+	if beat > 0 && in.At.Before(cup.RolledAt.Add(beat)) {
 		return nil, fmt.Errorf("%w: %s", ErrBeatNotPassed, in.Member)
 	}
 	hand, err := w.table.Hand()
@@ -293,7 +293,8 @@ func Show(_ context.Context, in *ShowInput) (*ShowOutput, error) {
 			faces = slices.Clone(hs.Rolled)
 		}
 	}
-	slow := in.At.After(cup.RolledAt.Add(2 * beat))
+	// A game with no beat has nothing to be slow against.
+	slow := beat > 0 && in.At.After(cup.RolledAt.Add(2*beat))
 	w.data.Cup = nil
 	view, err := buildView(w.data, w.table, sight{})
 	if err != nil {

@@ -9,6 +9,7 @@ Slice [rpg-project#1523](https://github.com/KirkDiggler/rpg-project/issues/1523)
 
 ## Decided
 
+- A beat of zero means the game has no beat: a Show is never refused as early and never marked slow, and slow applies only when the beat is above zero (the lead's call) — [slice issue](https://github.com/KirkDiggler/rpg-project/issues/1523).
 - Time comes from the host: `RollInput.At` and `ShowInput.At` are read from the caller and stored as `Cup.RolledAt`; no client value is read here — [slice issue](https://github.com/KirkDiggler/rpg-project/issues/1523).
 - A Show at exactly the beat is accepted, and one at exactly twice the beat is not slow; slow means strictly after — [slice issue](https://github.com/KirkDiggler/rpg-project/issues/1523).
 - The cup is also cleared whenever a verb leaves no hand open, because a hand can close with the cup still down (the other seat leaves) — [slice issue](https://github.com/KirkDiggler/rpg-project/issues/1523).
@@ -16,7 +17,6 @@ Slice [rpg-project#1523](https://github.com/KirkDiggler/rpg-project/issues/1523)
 
 ## Found
 
-- With a beat of zero, the literal rule (slow when after twice the beat) marks any Show later than the roll as slow; the issue does not say a zero beat has no slow mark, so the code follows the literal rule — [slice issue](https://github.com/KirkDiggler/rpg-project/issues/1523).
 - `RecordOnly` is added to `Step` as the issue lists it, and no tableplay step sets it — [slice issue](https://github.com/KirkDiggler/rpg-project/issues/1523).
 - The existing tests pinning the one-move roll moved to the two-move roll through one `showIt` helper; only `TestLadysFavorHand`'s step list changed in content (a `cupped` step follows `rolled`) — [slice issue](https://github.com/KirkDiggler/rpg-project/issues/1523).
 

@@ -38,7 +38,7 @@ type Game struct {
 	Slots []string        `json:"slots,omitempty"`
 
 	// RollBeatSeconds is how long a roll stays under the cup before it may be
-	// shown, in seconds. Zero means a Show is accepted at once. The keep's value
+	// shown, in seconds. Zero means the game has no beat: a Show is accepted at once and is never slow. The keep's value
 	// of 3 is the lead's placeholder (rpg-project#1523), not a ruling.
 	RollBeatSeconds int `json:"roll_beat_seconds,omitempty"`
 }

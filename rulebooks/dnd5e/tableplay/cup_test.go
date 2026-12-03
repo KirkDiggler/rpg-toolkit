@@ -152,6 +152,27 @@ func (s *CupSuite) TestALateShowIsSlow() {
 	s.NotContains(marshal(s.T(), inside.Steps[0]), `"slow"`)
 }
 
+func (s *CupSuite) TestAGameWithNoBeatIsNeverSlow() {
+	slowAt := func(beat int) bool {
+		down := s.rolled(s.beatOf(beat)).Data
+		out, err := s.show(down, 7*time.Second)
+		s.Require().NoError(err)
+		return out.Steps[0].Slow
+	}
+	s.True(slowAt(3), "with a beat of 3, seven seconds is late")
+	s.False(slowAt(0), "with no beat there is nothing to be late for")
+}
+
+func (s *CupSuite) TestAGameWithNoBeatNeverRefusesAShowAsEarly() {
+	early := func(beat int) error {
+		down := s.rolled(s.beatOf(beat)).Data
+		_, err := s.show(down, -time.Second)
+		return err
+	}
+	s.Require().ErrorIs(early(3), tableplay.ErrBeatNotPassed, "with a beat, an early show is refused")
+	s.Require().NoError(early(0), "with no beat there is no early")
+}
+
 func (s *CupSuite) TestKeepUnderTheCupIsRefused() {
 	down := s.rolled(s.beatOf(3)).Data
 	shown, err := s.show(down, 3*time.Second)
