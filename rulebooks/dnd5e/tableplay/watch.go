@@ -272,7 +272,9 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 		if err := w.stepFor(Step{
 			Kind: StepSpotted, Seat: in.Member, Spotter: member, Told: []string{member},
 			Shareable: w.data.Settings.Sharing == "",
-		}, sight{viewer: member}); err != nil {
+			// the one step that can be shared with friends, so its view is the
+			// public one: it holds no flag of the spotter's own.
+		}, sight{}); err != nil {
 			return nil, err
 		}
 	}

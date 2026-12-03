@@ -174,3 +174,28 @@ func (s *WatchSuite) TestATurnedStepNamesTheDieFromOne() {
 		s.Zero(shown.Steps[0].Die)
 	}
 }
+
+func (s *WatchSuite) TestTheSpottedViewCarriesNoFlagOfTheSpotters() {
+	// bo watched earlier in the hand and has turned a die earlier in it.
+	data, c := s.scene([]string{"ana", "bo"}, nil)
+	watched, err := s.watch(data, "bo", c)
+	s.Require().NoError(err)
+	held := watched.Data
+	held.Turned = []string{"bo"}
+
+	mine, err := tableplay.ViewFor(held, "bo")
+	s.Require().NoError(err)
+	s.True(seatOf(s, mine, "bo").Watching, "bo's own view says she watched")
+	s.True(seatOf(s, mine, "bo").Turned, "and that she turned")
+
+	out, err := s.turn(held, c)
+	s.Require().NoError(err)
+	spotted := stepOf(out.Steps, tableplay.StepSpotted)
+	s.Require().NotNil(spotted, "bo's 15 beats the cheat")
+	s.Equal("bo", spotted.Spotter)
+	seat := seatOf(s, spotted.View, "bo")
+	s.False(seat.Watching, "a step that can be shared says nothing of what the spotter did")
+	s.False(seat.Turned)
+	s.True(seatOf(s, spotted.View, "ana").UnderCup, "the turner's cup is still down")
+	s.Nil(seatOf(s, spotted.View, "ana").Rolled)
+}
