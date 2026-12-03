@@ -73,6 +73,28 @@ func (b *builder) creatureGroups() []Group {
 				"%s holds the records %s from the start.", name, joinAnd(recs)),
 				foldInfo{text: "{Self} holds the records " + joinAnd(recs) + " from the start."}, hc...))
 		}
+		// A HOLDABLE PROP IT STARTS WITH (rpg-project#1494) is a thing it carries,
+		// in its hands from the first moment and on no map: said apart from the
+		// records, with the prop's own label.
+		if len(m.HoldsProps) > 0 {
+			var things []string
+			var hc []Connection
+			for _, id := range m.HoldsProps {
+				named := quote(id)
+				if label := b.keyLabel(id); label != "" {
+					named += " (" + label + ")"
+				}
+				things = append(things, named)
+				hc = append(hc, Connection{Kind: "prop", ID: id, Role: "holds"})
+			}
+			word := "the thing"
+			if len(things) > 1 {
+				word = "the things"
+			}
+			add(b.fstmt(KindHolds, about, bindPath+".holds", fmt.Sprintf(
+				"%s holds %s %s from the start: it is in its hands and on no map.", name, word, joinAnd(things)),
+				foldInfo{text: "{Self} holds " + word + " " + joinAnd(things) + " from the start."}, hc...))
+		}
 		if st, ok := b.equipmentStatement(name, about, bindPath, bind.Equipment); ok {
 			add(st)
 		}
