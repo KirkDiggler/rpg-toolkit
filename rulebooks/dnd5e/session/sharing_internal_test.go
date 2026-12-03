@@ -225,6 +225,39 @@ func (s *ActFoldSuite) TestAFriendsStepNeverFoldsIntoHerWalk() {
 	s.Equal([]Party{member("bob")}, viaOf(acts[1]))
 }
 
+// tableStep is a table_step entry, as the session records one.
+func (s *ActFoldSuite) tableStep() record.Entry {
+	return s.beat("", map[string]any{
+		"beat": encounter.BeatTableStep, "actor": "cy", "table": "mess-hall-table", "step": "sat",
+		"data": map[string]any{"kind": "sat", "seat": "cy", "view": map[string]any{}},
+	})
+}
+
+// TestAFriendsTableStepIsNeverMerged: a table step is told by the table's
+// rules. One told to a friend and not to the recipient is no act of hers.
+func (s *ActFoldSuite) TestAFriendsTableStepIsNeverMerged() {
+	acts := sharedActs("ana", []string{"cy"}, to(s.tableStep(), "cy"))
+	s.Empty(acts, "a step only cy was told is not shown to ana through the party")
+}
+
+// TestATableStepBothHoldFoldsOnceMarkedVia: a step both were told folds as any
+// held entry does, once and unmarked.
+func (s *ActFoldSuite) TestATableStepBothHoldFoldsOnceMarkedVia() {
+	acts := sharedActs("ana", []string{"cy"}, to(s.tableStep(), "ana", "cy"))
+	s.Require().Len(acts, 1)
+	_, isStep := acts[0].Body.(TableStepAct)
+	s.True(isStep)
+	s.Nil(acts[0].Perceived, "her own: no via")
+}
+
+// TestAFriendsOtherEntriesStillMerge: only table steps are skipped.
+func (s *ActFoldSuite) TestAFriendsOtherEntriesStillMerge() {
+	clang := to(s.beat("", map[string]any{"beat": encounter.BeatHeard, "kind": "clang", "position": cell(3, 3), "hops": 1}), "cy")
+	acts := sharedActs("ana", []string{"cy"}, to(s.tableStep(), "cy"), clang)
+	s.Require().Len(acts, 1, "the heard entry arrives; the table step does not")
+	s.Equal([]Party{member("cy")}, viaOf(acts[0]))
+}
+
 // TestTheMergeNeverRepeatsOrReordersAnEntry: every merged story is in record
 // order with each record entry at most once — the precondition of record
 // order and same-id adjacency in the fold.
