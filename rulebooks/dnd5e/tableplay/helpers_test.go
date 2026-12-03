@@ -29,8 +29,8 @@ func messHall() tableplay.Settings {
 		ID:   "mess-hall-table",
 		Name: "The mess hall table",
 		Game: tableplay.Game{
-			ID:   "ladys-favor",
-			Name: "Lady's Favor",
+			ID:    "ladys-favor",
+			Name:  "Lady's Favor",
 			Rules: rulesCopy(ladysFavor),
 			Slots: []string{"Wish", "Wager", "Leap", "Favor", "Fortune"},
 		},
