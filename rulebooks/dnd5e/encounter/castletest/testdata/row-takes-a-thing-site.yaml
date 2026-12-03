@@ -1,0 +1,213 @@
+# THE ROW-TAKES-A-THING SITE (rpg-project#1470, story #1448): the gatehouse of
+# the row-gives-a-thing site cut down to one guard, played by the encounter, the
+# compiler and the read-back tests: a line's row takes an item or coins from the
+# one who said it, so the line requires what it takes. A dish the party can pay
+# into takes the same way through a thing done.
+#
+# The cast: guard-1 in the shut gatehouse, the hero starts inside beside it, and
+# the dish beside the hero.
+#
+version: 5
+key: row-takes-a-thing-site
+play: {void: transparent, lighting: bright, standing: centre-covered}
+factions:
+  - {id: garrison}
+dispositions:
+  - between: [garrison, party]
+    stance: neutral
+room:
+  version: 3
+  id: row-takes-a-thing-room
+  name: Row Takes A Thing Site
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene:
+    version: 3
+    id: row-takes-a-thing-scene
+    name: Row Takes A Thing Site
+    items:
+      - id: dish
+        kind: prop
+        assetRef: dnd5e:props:dark-fortress:altar_01
+        label: Dish
+        transform: {x: 4.33, y: 0, z: 16.5, rotationY: 0}
+    groups: []
+  room:
+    implicitRegionId: row-takes-a-thing-region
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line:
+          start: {x: -9.5, z: 9.75}
+          end: {x: 9.5, z: 9.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 19, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door: {id: gate-wall-door, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+      - id: gate-corner-wall
+        label: gate-corner-wall
+        line:
+          start: {x: -3.897114317029974, z: 9.75}
+          end: {x: -3.897114317029974, z: 11.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 2.0, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-west-wall
+        label: gatehouse-west-wall
+        line:
+          start: {x: -7.794228634059947, z: 9.75}
+          end: {x: -7.794228634059947, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-east-wall
+        label: gatehouse-east-wall
+        line:
+          start: {x: 8.660254037844386, z: 9.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-south-wall
+        label: gatehouse-south-wall
+        line:
+          start: {x: -7.794228634059947, z: 18.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 16.454482671904334, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: be88f72a-91bb-4568-baea-6b3c8e99ccd8
+            position: 7.901156922328045
+            width: 1.8749944567680359
+            door: {id: 26369b41-e58f-475d-963a-95086d4cd868, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+    regions:
+      - id: row-takes-a-thing-region
+        name: Row Takes A Thing Site
+        lighting: {intensity: 1}
+        cells:
+          - r: 5
+            q: [[-7, 2]]
+          - r: 6
+            q: [[-7, 2]]
+          - r: 7
+            q: [[-11, 5]]
+          - r: 8
+            q: [[-12, 4]]
+          - r: 9
+            q: [[-12, 4]]
+          - r: 10
+            q: [[-13, 3]]
+          - r: 11
+            q: [[-13, 3]]
+          - r: 12
+            q: [[-14, 2]]
+          - r: 13
+            q: [[-14, 2]]
+          - r: 14
+            q: [[-15, 1]]
+          - r: 15
+            q: [[-15, 1]]
+          - r: 16
+            q: [[-16, 0]]
+          - r: 17
+            q: [[-16, 0]]
+    propDeclarations:
+      dish:
+        blocksMovement: false
+        blocksLineOfSight: false
+        footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}
+    arrangementDeclarations: {}
+    monsterDeclarations:
+      - id: guard-1
+        ref: dnd5e:monsters:guard
+        startingCell:
+          location: {q: -5, r: 9}
+          facing: s
+    partyStart: {q: -4, r: 11}
+    monsterBindings:
+      guard-1:
+        faction: garrison
+        options:
+          - use: the-toll
+    propBindings:
+      dish:
+        options:
+          - id: pay-the-dish
+            do: You drop the coins in the dish.
+            seen: pays into the dish
+            success:
+              - say: The dish clinks.
+                take: { coins: 3 gp }
+    doorBindings:
+      gate-wall-door:
+        closed: true
+      26369b41-e58f-475d-963a-95086d4cd868:
+        closed: true
+
+customItems:
+  # A carried item: no slot, no lets. A toy.
+  toy-soldier:
+    name: Toy soldier
+    unique: true
+  wanted-poster:
+    name: Wanted poster
+    unique: true
+
+conversations:
+  the-toll:
+    lines:
+      # A success row takes an item: the line requires it, though no `has` is written.
+      - id: hand-over-soldier
+        say: Here is the toy soldier you asked for.
+        success:
+          - say: Thank you. The servants' door is open to you.
+            take: { item: toy-soldier }
+      # A row takes coins, as written.
+      - id: pay-toll
+        say: Here is the toll.
+        success:
+          - say: Pass.
+            take: { coins: 5 gp }
+      # A checked line whose FAILURE row takes: the line requires it too.
+      - id: haggle
+        say: Surely the toll is less?
+        check:
+          - ability: persuasion
+            dc: 11
+        success:
+          - say: Go on, then.
+        failure:
+          - say: Five gold, and no argument.
+            take: { coins: 5 gp }
+      # A list takes each in the order written; the sum is also required by the author.
+      - id: hand-over-all
+        say: Everything I have.
+        requires:
+          - has: { coins: 5 gp }
+        success:
+          - say: That will do.
+            take:
+              - { coins: 5 gp }
+              - { item: toy-soldier }
+      # A line that takes nothing is untouched.
+      - id: greet
+        say: Evening.
+        success:
+          - say: Evening.

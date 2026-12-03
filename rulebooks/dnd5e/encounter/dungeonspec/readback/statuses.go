@@ -22,6 +22,10 @@ const ConnStatus = "status"
 // RoleGives is the role of a row's connection to the status it gives.
 const RoleGives = "gives"
 
+// RoleTakes is the role of an item a line's row takes from its speaker
+// (rpg-project#1470): the item is handed over, not given.
+const RoleTakes = "takes"
+
 // statusName is a declared status's name, or its id when it has none (a
 // status the compiler refused never reaches here).
 func (b *builder) statusName(id string) string {
