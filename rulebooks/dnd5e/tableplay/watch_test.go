@@ -632,3 +632,39 @@ func (s *WatchSuite) TestTheCallersDataIsUntouchedByWatchAndTurn() {
 	turned.Data.Watch["ana"] = tableplay.Score{Total: -1}
 	s.Equal(before, marshal(s.T(), watched.Data))
 }
+
+func (s *WatchSuite) TestATurnersViewShowsHerFacesAndTheSpottersViewDoesNot() {
+	data, c := s.scene([]string{"ana", "bo"}, nil)
+	c.passive["bo"] = 13
+	out, err := s.turn(data, c)
+	s.Require().NoError(err)
+
+	turned := stepOf(out.Steps, tableplay.StepTurned)
+	s.Require().NotNil(turned)
+	hers := turned.View.Hand.Seats[2]
+	s.Equal("ana", hers.Member)
+	s.True(hers.UnderCup)
+	s.Equal([]int{3, 2, 2, 2, 2}, hers.Rolled, "the turner's own step shows her faces")
+
+	spotted := stepOf(out.Steps, tableplay.StepSpotted)
+	s.Require().NotNil(spotted)
+	theirs := spotted.View.Hand.Seats[2]
+	s.Equal("ana", theirs.Member)
+	s.True(theirs.UnderCup, "the spotter sees the cup down")
+	s.Nil(theirs.Rolled, "and no face under it")
+}
+
+func (s *WatchSuite) TestAWatchersViewHidesAnotherSeatsFaces() {
+	data, c := s.scene([]string{"ana", "bo"}, nil)
+
+	hers, err := tableplay.ViewFor(data, "ana")
+	s.Require().NoError(err)
+	s.Equal([]int{6, 2, 2, 2, 2}, hers.Hand.Seats[2].Rolled, "the roller sees her own faces")
+
+	out, err := s.watch(data, "bo", c)
+	s.Require().NoError(err)
+	watched := out.Steps[0].View.Hand.Seats[2]
+	s.Equal("ana", watched.Member)
+	s.True(watched.UnderCup, "her cup is down for the watcher")
+	s.Nil(watched.Rolled, "and her faces are not shown to bo")
+}
