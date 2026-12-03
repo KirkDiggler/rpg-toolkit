@@ -171,6 +171,12 @@ type Consequence struct {
 	// it ("5 gp"), carried unread: the unit is the rules' to read, so the host
 	// does (thing_give.go). Only on a line's row.
 	Coins string `json:"coins,omitzero"`
+
+	// Take is: the speaker hands over an item or an amount of coins
+	// (thing_take.go, rpg-project#1470). The encounter takes nothing off a
+	// sheet; the landed row returns it on the verb's output
+	// ([SpeakOutput.HandedOver]) for the host to land. Only on a line's row.
+	Take *TakeGrant `json:"take,omitzero"`
 }
 
 // RecognitionHolder names who comes to hold the topic.
@@ -274,7 +280,7 @@ const BeatRecognized = "recognized"
 // the argument is kept only for its callers.
 func validateConsequence(what string, c Consequence, _ bool) error {
 	r := c.Recognize
-	if c.Tells != "" || c.Relocate != nil || c.ApplyStatus != nil || c.Item != nil || c.Coins != "" {
+	if c.Tells != "" || c.Relocate != nil || c.ApplyStatus != nil || c.Item != nil || c.Coins != "" || c.Take != nil {
 		return validatePassageGrant(what, c)
 	}
 	switch {
@@ -468,6 +474,10 @@ func cloneGrants(grants []RowGrant) []RowGrant {
 			item := cloneItemGrant(*g.Consequence.Item)
 			g.Consequence.Item = &item
 		}
+		if g.Consequence.Take != nil {
+			take := cloneTakeGrant(*g.Consequence.Take)
+			g.Consequence.Take = &take
+		}
 		out = append(out, g)
 	}
 	return out
@@ -498,10 +508,11 @@ func (e *Encounter) grantStatus(g StatusGrant, line recognitionLine, given []Gra
 // (rpg-project#929, #932): the same write an outcome makes, by the same live
 // sight, inside the same Speak. It returns the fight a relocation formed on
 // arrival, if one did (rpg-project#958).
-func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner string, line recognitionLine) (*FormedBubble, []GrantedStatus, []GivenThing, error) {
+func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner string, line recognitionLine) (*FormedBubble, []GrantedStatus, []GivenThing, []HandedOverThing, error) {
 	var formed *FormedBubble
 	var statuses []GrantedStatus
 	var given []GivenThing
+	var handed []HandedOverThing
 	var landed []string
 	for i, g := range o.Grants {
 		if g.Failure == beaten || g.Row != row {
@@ -517,6 +528,22 @@ func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner string, li
 			formed, err = e.grantRelocate(*c.Relocate, line)
 		case c.ApplyStatus != nil:
 			statuses, err = e.grantStatus(*c.ApplyStatus, line, statuses)
+		case c.Take != nil:
+			// A TAKE LANDS EVERY TIME ITS ROW LANDS (rpg-project#1470): a
+			// toll is paid each time, so nothing is remembered. The host takes
+			// it off the sheet; the line required it, so it was there.
+			thing := HandedOverThing{Member: line.speaker, Coins: c.Take.Coins}
+			if c.Take.Item != nil {
+				item := cloneItemGrant(*c.Take.Item)
+				thing.Item = &item
+			}
+			// HANDED OVER FIRST (rpg-project#1470, amendment 1): a take is
+			// what the row costs, so its beat is written before the row's own
+			// grant lands, and the grant lands after.
+			if err = e.writeHandedOverBeat(thing, line.at); err != nil {
+				return nil, nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
+			}
+			handed = append(handed, thing)
 		case c.Item != nil || c.Coins != "":
 			// ONCE TO EACH CHARACTER IN A RUN: the same member saying it again
 			// is not given it again; it is remembered below, once the whole
@@ -534,16 +561,16 @@ func (e *Encounter) applyGrants(o Option, beaten bool, row int, owner string, li
 			landed = append(landed, key)
 		}
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
+			return nil, nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
 		}
 	}
 	for i, key := range landed {
 		e.markGiven(line.speaker, key)
 		if err := e.writeGivenBeat(given[i], line.at); err != nil {
-			return nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
+			return nil, nil, nil, nil, fmt.Errorf("option %q grant: %w", o.ID, err)
 		}
 	}
-	return formed, statuses, given, nil
+	return formed, statuses, given, handed, nil
 }
 
 // holdsAboutAnybody reports whether holder holds topic about ANYBODY: any

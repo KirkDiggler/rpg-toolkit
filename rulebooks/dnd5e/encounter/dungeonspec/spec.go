@@ -1784,6 +1784,23 @@ type AnswerSpec struct {
 	// written ([RowGive]).
 	Give *RowGive `yaml:"give,omitempty"`
 
+	// Take is the item or coins this row takes from the speaker when it is a
+	// line's row and is the row answered (rpg-project#1470): `take:` is one
+	// mapping, or a list of them, each naming exactly one of `item` and
+	// `coins`, as a give of a thing does, landed in the order written. A line
+	// that takes REQUIRES what it takes, so it is offered and said only for a
+	// member the host says has it. On a success or failure row of a creature's
+	// line or a prop's; a table row is refused. The encounter takes nothing off
+	// a sheet: it returns what was handed over, and its host lands it.
+	//
+	//	success:
+	//	  - say: Thank you.
+	//	    take: { item: toy-soldier }
+	//	failure:
+	//	  - say: Five gold, and no argument.
+	//	    take: { coins: 5 gp }
+	Take *RowGive `yaml:"take,omitempty"`
+
 	// Tells is the intel record this row lands on whoever caught it when it
 	// is a line's row and is the row answered (rpg-project#958): a record of
 	// this site's `intel`, each catcher coming to hold it as a holder of it
@@ -3133,7 +3150,7 @@ func (r *AnswerSpec) UnmarshalYAML(value *yaml.Node) error {
 		}
 		switch key {
 		case "weight", "say", "loudness", "activity", "when", "fact", "flee", "hold", "attack", "toward", "dash", "activate", "away",
-			"search", "use", "with", "as", "give", "tells", "relocate", "apply_status":
+			"search", "use", "with", "as", "give", "take", "tells", "relocate", "apply_status":
 		default:
 			return fmt.Errorf("line %d: field %s not found in type dungeonspec.AnswerSpec",
 				value.Content[i].Line, key)

@@ -616,6 +616,7 @@ func (g *grammar) options(path string, options []OptionSpec, props map[string]bo
 				g.fail(at, "`%s` lists nothing — omit it, or write what is answered", verdict.key)
 				continue
 			}
+
 			for j, row := range verdict.rows {
 				rowAt := fmt.Sprintf("%s[%d]", at, j)
 				g.answerEntry(rowAt, verdict.key, row)
@@ -623,6 +624,7 @@ func (g *grammar) options(path string, options []OptionSpec, props map[string]bo
 					g.fail(rowAt+".flee", "%s", errOptionPropFlees)
 				}
 				g.rowGive(rowAt+".give", verdict.key, o, row, isProp)
+				g.rowTake(rowAt+".take", o, row)
 				g.rowPassage(rowAt, row, isProp)
 			}
 		}
@@ -1001,6 +1003,9 @@ func (g *grammar) answerEntry(at string, key string, entry AnswerSpec) {
 	// judged by [grammar.rowGive] on an option's verdicts.
 	if entry.Give != nil && key != string(encounter.AnswerSuccess) && key != string(encounter.AnswerFailure) {
 		g.fail(at+".give", "give is only on a line's success or failure row: a table row grants nothing")
+	}
+	if entry.Take != nil && key != string(encounter.AnswerSuccess) && key != string(encounter.AnswerFailure) {
+		g.fail(at+".take", "take is only on a line's success or failure row: a table row grants nothing")
 	}
 	if key != string(encounter.AnswerSuccess) && key != string(encounter.AnswerFailure) {
 		if entry.Tells != "" {
