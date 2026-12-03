@@ -126,7 +126,7 @@ func (m *Manager) landSpoken(ctx context.Context, scope *writeScope, in *speakLa
 		if err := m.giveStatuses(ctx, scope, source, done.Statuses); err != nil {
 			return false, err
 		}
-		if err := m.landGiven(ctx, scope, source, in.OptionID, done.Given); err != nil {
+		if err := m.landGiven(ctx, scope, source, in.OptionID, done.HandedOver, done.Given); err != nil {
 			return false, err
 		}
 		return done.Beaten, nil
@@ -146,7 +146,7 @@ func (m *Manager) landSpoken(ctx context.Context, scope *writeScope, in *speakLa
 	if err := m.giveStatuses(ctx, scope, source, out.Statuses); err != nil {
 		return false, err
 	}
-	if err := m.landGiven(ctx, scope, source, in.OptionID, out.Given); err != nil {
+	if err := m.landGiven(ctx, scope, source, in.OptionID, out.HandedOver, out.Given); err != nil {
 		return false, err
 	}
 	return out.Beaten, nil
