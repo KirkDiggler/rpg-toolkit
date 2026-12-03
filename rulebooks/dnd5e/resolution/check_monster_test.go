@@ -180,13 +180,15 @@ func (s *MonsterCheckTestSuite) TestAMonsterIsNeverPosed() {
 	s.Contains(err.Error(), guardID)
 	s.Nil(out)
 
-	event := &dnd5eEvents.AbilityCheckChainEvent{CheckerID: guardID, Skill: skills.Perception, DC: 5}
-	chain := events.NewStagedChain[*dnd5eEvents.AbilityCheckChainEvent](combat.ModifierStages)
-	modified, err := dnd5eEvents.AbilityCheckChain.On(inner).PublishWithChain(s.ctx, event, chain)
+	// The guard's Guidance answered this chain while the check ran; if the
+	// refusal had not torn the bus down, it would answer again here.
+	event := &dnd5eEvents.PostCheckRollOfferEvent{CheckerID: guardID, Roll: straightRoll, Total: 7}
+	chain := events.NewStagedChain[*dnd5eEvents.PostCheckRollOfferEvent](combat.ModifierStages)
+	modified, err := dnd5eEvents.PostCheckRollOfferChain.On(inner).PublishWithChain(s.ctx, event, chain)
 	s.Require().NoError(err)
 	folded, err := modified.Execute(s.ctx, event)
 	s.Require().NoError(err)
-	s.Empty(folded.AdvantageSources, "nothing is left on the bus")
+	s.Empty(folded.Offers, "nothing is left on the bus")
 }
 
 // No fixture makes a monster checker's sheet dirty: the only condition that
