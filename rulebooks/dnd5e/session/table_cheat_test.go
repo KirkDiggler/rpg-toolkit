@@ -606,9 +606,8 @@ func ownSeat(t *testing.T, view tableplay.View, viewer string) tableplay.HandSea
 	return tableplay.HandSeatView{}
 }
 
-// shownView is a table as a member is shown it, and whose own seat it was
-// built for: the member's, except a spotted step shared through the party,
-// which is the spotter's view, built for the spotter's own seat.
+// shownView is a table as a member is shown it. Its own seat is the member's:
+// no view, a shared spotted step's included, carries another seat's flag.
 type shownView struct {
 	view  tableplay.View
 	owner string
@@ -623,11 +622,7 @@ func everyViewOf(t *testing.T, s *tableScene, member string) map[string]shownVie
 	require.NoError(t, err)
 	out["the table read"] = shownView{view: read.Tables[0], owner: member}
 	for i, act := range tableActs(t, s.mgr, member) {
-		owner := member
-		if act.Step.Kind == tableplay.StepSpotted {
-			owner = act.Step.Spotter
-		}
-		out[fmt.Sprintf("act %d (%s)", i, act.Step.Kind)] = shownView{view: act.Step.View, owner: owner}
+		out[fmt.Sprintf("act %d (%s)", i, act.Step.Kind)] = shownView{view: act.Step.View, owner: member}
 	}
 
 	return out
@@ -658,4 +653,23 @@ func TestNoFlagOfAWatchOrATurnShowsOnAnotherSeat(t *testing.T) {
 	}
 	require.True(t, ownSeat(t, everyViewOf(t, s, "bob")["the table read"].view, "bob").Watching, "bob's own read says he watches")
 	require.True(t, ownSeat(t, everyViewOf(t, s, "alice")["the table read"].view, "alice").Turned)
+}
+
+// TestASharedSpottedStepShowsNoFlagOnTheSpottersSeat: at default sharing a
+// third friend is shown the spotter's spotted step. Positive first: she does
+// receive it and it names the turner, and the spotter's own table read says
+// he is watching; then the view in her act carries no flag on his seat.
+func TestASharedSpottedStepShowsNoFlagOnTheSpottersSeat(t *testing.T) {
+	s := bobWatchesAliceTurns(t, cheatTable, 10)
+	friend, ok := actOf(t, s, "carol", tableplay.StepSpotted)
+	require.True(t, ok, "the friend receives the spotted step")
+	require.Equal(t, "alice", friend.Step.Seat, "and it names the turner")
+	require.True(t, ownSeat(t, everyViewOf(t, s, "bob")["the table read"].view, "bob").Watching,
+		"the spotter's own read says he is watching")
+
+	require.NotNil(t, friend.Step.View.Hand)
+	for _, seat := range friend.Step.View.Hand.Seats {
+		require.False(t, seat.Watching, "no flag on %s's seat in the friend's act", seat.Member)
+		require.False(t, seat.Turned, "no flag on %s's seat in the friend's act", seat.Member)
+	}
 }
