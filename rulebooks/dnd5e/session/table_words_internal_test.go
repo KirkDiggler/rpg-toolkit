@@ -66,8 +66,6 @@ var refusals = []struct {
 		"Those dice cannot be kept. Pick dice that are showing, each only once."},
 	{"keep too few", tablegame.ErrKeepTooFew, sittingStake(20), ErrBadTableMove,
 		"You must keep more dice than that."},
-	{"a table no verb made", tableplay.ErrBadSettings, sittingStake(20), ErrInvalidSession,
-		"This table is in a state it cannot be played from."},
 }
 
 func TestEveryTableRefusalIsASentenceAPlayerCanRead(t *testing.T) {
@@ -81,6 +79,20 @@ func TestEveryTableRefusalIsASentenceAPlayerCanRead(t *testing.T) {
 			}
 			require.False(t, errors.Is(err, tableplay.ErrNilInput), "no inner sentinel is reachable")
 		})
+	}
+}
+
+// TestAFailureThatIsNoPlayersRefusalKeepsItsCause: the default branch also
+// takes a failing dice seam and a cancelled context, so the cause stays after
+// the sentence and no inner sentinel is reachable through it.
+func TestAFailureThatIsNoPlayersRefusalKeepsItsCause(t *testing.T) {
+	cause := errors.New("the dice seam failed")
+	for _, inner := range []error{tableplay.ErrBadSettings, cause} {
+		err := translateTable(fmt.Errorf("tableplay: %w", inner), "char_8f3a21", sittingStake(20))
+		require.ErrorIs(t, err, ErrInvalidSession)
+		require.Contains(t, err.Error(), "This table is in a state it cannot be played from: ")
+		require.Contains(t, err.Error(), inner.Error(), "the cause is not lost")
+		require.NotErrorIs(t, err, inner, "and is not reachable")
 	}
 }
 

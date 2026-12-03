@@ -124,7 +124,10 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 			if errors.Is(err, ErrOutOfRange) {
 				return nil, fmt.Errorf("table move: %w", tableRefusal(ErrOutOfRange, "You are too far from the table's guards to sit down."))
 			}
-			return nil, fmt.Errorf("table move: %w", err)
+			// Not a player's refusal (a guard no longer placed): a sentence with
+			// no ids, and the cause after it.
+			return nil, fmt.Errorf("table move: %w: The table's guards cannot be reached right now: %v",
+				ErrInvalidSession, err)
 		}
 	}
 
@@ -345,7 +348,10 @@ func translateTable(err error, member string, sitting tableplay.SittingData) err
 	case errors.Is(err, tablegame.ErrKeepTooFew):
 		sentinel, sentence = ErrBadTableMove, "You must keep more dice than that."
 	default:
-		sentinel, sentence = ErrInvalidSession, "This table is in a state it cannot be played from."
+		// Not a player's refusal: a table no verb made, a failing dice seam, a
+		// cancelled context. The cause stays after the sentence, in the
+		// module's %v pattern, so no inner sentinel is reachable and none is lost.
+		return fmt.Errorf("%w: This table is in a state it cannot be played from: %v", ErrInvalidSession, err)
 	}
 	return tableRefusal(sentinel, sentence)
 }
@@ -442,7 +448,9 @@ func (m *Manager) leaveTables(
 				Data: scope.data.Tables[i], Member: leaver, Roller: &diceSeam{roller: m.dice},
 			})
 			if err != nil {
-				return translateTable(err, leaver, scope.data.Tables[i])
+				// A leaver's refusal here is no player's move: the caller is an
+				// Exit or End, so no "you" sentence is told, only the cause.
+				return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 			}
 			if err := applyWallets(ctx, sheets, held, out.Wallets); err != nil {
 				return err
