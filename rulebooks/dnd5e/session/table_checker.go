@@ -36,7 +36,7 @@ var _ tableplay.Checker = &tableChecker{}
 // source is a table situation as resolution reads it, with the session's ref.
 func (c *tableChecker) source(s tableplay.Situation) dnd5eEvents.CheckModifierSource {
 	return dnd5eEvents.CheckModifierSource{
-		Name: s.Name, SourceType: "table", SourceRef: tableSituationRef, EntityID: s.Entity,
+		Name: s.Name, SourceType: "rule", SourceRef: tableSituationRef, EntityID: s.Entity,
 	}
 }
 
