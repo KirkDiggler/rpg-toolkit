@@ -599,7 +599,7 @@ func (g *grammar) options(path string, options []OptionSpec, props map[string]bo
 		// must not lie about which of the two the author meant.
 		g.loudness(p, o.Loudness)
 		if o.Check != nil {
-			g.approaches(p+".check", errOptionNoCheck, o.Check)
+			g.approaches(p+".check", errOptionNoCheck, o.Check, false)
 		} else if o.Failure != nil {
 			g.fail(p+"."+string(encounter.AnswerFailure), "%s", errOptionPlainFails)
 		}
@@ -1454,14 +1454,22 @@ const (
 // — so this moved here from [validation] when the second dialect grew one
 // (rpg-project#485, R2), rather than being written a second time beside the
 // second door.
-func (g *grammar) approaches(path, none string, check CheckSpec) {
+func (g *grammar) approaches(path, none string, check CheckSpec, keyAllowed bool) {
 	if len(check) == 0 {
 		g.fail(path, "%s", none)
 
 		return
 	}
+	seenKeys := map[string]int{}
 	for j, a := range check {
 		ap := fmt.Sprintf("%s[%d]", path, j)
+		// A KEY WAY (rpg-project#1476) is a way through a lock with no roll: it
+		// names an item of the site and nothing a roll needs.
+		if a.Key != "" {
+			g.keyWay(ap, a, j, keyAllowed, seenKeys)
+
+			continue
+		}
 		if a.Ability == "" {
 			g.fail(ap+".ability", "the approach does not say which ability it rolls")
 		}
@@ -1469,6 +1477,37 @@ func (g *grammar) approaches(path, none string, check CheckSpec) {
 			g.fail(ap+".dc", "an approach with dc %d has nothing to beat", a.DC)
 		}
 	}
+}
+
+// errKeyOnALockOnly is the refusal of a key way anywhere but a door's lock.
+const errKeyOnALockOnly = "a key is a way through a door's lock only: a line's check and a concealment's checks take rolls"
+
+// keyWay judges one key way of a list at its path: only a lock lists one, it
+// names an item the site declares, it names no roll, and an item is one way
+// through a lock once.
+func (g *grammar) keyWay(at string, a ApproachSpec, index int, keyAllowed bool, seen map[string]int) {
+	if !keyAllowed {
+		g.fail(at+".key", "%s", errKeyOnALockOnly)
+
+		return
+	}
+	for _, word := range []struct {
+		key     string
+		written bool
+	}{{"ability", a.Ability != ""}, {"tool", a.Tool != ""}, {"dc", a.DC != 0}} {
+		if word.written {
+			g.fail(at+"."+word.key, "a key way has no `%s`: carrying the item opens the door, with no roll", word.key)
+		}
+	}
+	if !g.itemIDs[a.Key] {
+		g.fail(at+".key", "the lock opens to the item %q, and no custom item in this site has that id (%s)", a.Key, declaredItemList(g.itemIDs))
+	}
+	if first, twice := seen[a.Key]; twice {
+		g.fail(at+".key", "the key %q is already a way through this lock, at [%d]", a.Key, first)
+
+		return
+	}
+	seen[a.Key] = index
 }
 
 // doorState validates the state half of an authored door — the keys a v2
@@ -1481,10 +1520,10 @@ func (g *grammar) approaches(path, none string, check CheckSpec) {
 // the reason it owns no cells.
 func (g *grammar) doorState(path string, locked, concealed CheckSpec) {
 	if locked != nil {
-		g.approaches(path+".locked", errLockNoWayThrough, locked)
+		g.approaches(path+".locked", errLockNoWayThrough, locked, true)
 	}
 	if concealed != nil {
-		g.approaches(path+".concealed", errConcealedNoWayToFind, concealed)
+		g.approaches(path+".concealed", errConcealedNoWayToFind, concealed, false)
 	}
 }
 

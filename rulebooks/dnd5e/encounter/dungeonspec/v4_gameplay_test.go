@@ -544,7 +544,7 @@ func TestATypoInsideTheNewKeysIsNamedAtItsV4Path(t *testing.T) {
 			room: "    monsterBindings:\n      goblin-1:\n        options: [{ id: hi, say: \"Hi.\", " +
 				"check: [{ abilty: str, dc: 5 }] }]",
 			path:    "room.room.monsterBindings.goblin-1.options[0].check[0].abilty",
-			message: `"abilty" is not a key this build reads: they are ability, dc, tool`,
+			message: `"abilty" is not a key this build reads: they are ability, dc, key, tool`,
 		},
 		{
 			name:    "inside a prop's orders",

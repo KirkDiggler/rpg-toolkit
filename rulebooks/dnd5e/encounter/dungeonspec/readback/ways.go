@@ -410,6 +410,14 @@ func (b *builder) lockWays(join Statement, joinWords, door string, bars []string
 	}
 	var out []Statement
 	for i, a := range lock.Approaches {
+		// A KEY WAY (rpg-project#1476) is a way with no roll: carrying the item.
+		if a.Key != "" {
+			out = append(out, wayStmt(KindWayLock, join, barLock, "lock:key:"+a.Key, "room.room.doorBindings."+door, fmt.Sprintf(
+				"The door %s starts locked; %s, lifting the lock bar of %s.%s", quote(door), keyWords(a.Key), joinWords,
+				alsoBarred(bars, barLock)),
+				Connection{Kind: "door", ID: door, Role: "by"}, Connection{Kind: ConnItem, ID: a.Key, Role: "by"}))
+			continue
+		}
 		slug := "lock:" + a.Ability
 		if a.Tool != "" {
 			slug += "+" + a.Tool

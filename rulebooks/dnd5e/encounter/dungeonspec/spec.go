@@ -1100,6 +1100,17 @@ type ApproachSpec struct {
 	// DC is what this route must beat. REQUIRED at least 1 — a check with
 	// dc 0 is what an undeclared one would look like.
 	DC int `yaml:"dc"`
+
+	// Key is the id of a custom item of the site (rpg-project#1476): THIS WAY
+	// THROUGH IS A KEY, not a roll. Whoever carries the item opens the door,
+	// with no roll. A key way names no ability, no tool and no dc, and only a
+	// door's `locked` may list one: a line's check, a concealment's checks and
+	// a door's `concealed` take rolls.
+	//
+	//	locked:
+	//	  - { ability: dex, tool: dnd5e:item:thieves-tools, dc: 13 }
+	//	  - { key: servant-key }
+	Key string `yaml:"key,omitempty"`
 }
 
 // The one key [PlaceSpec.On] accepts, spelled as the composition spells it

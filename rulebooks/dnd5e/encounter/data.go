@@ -997,6 +997,7 @@ type CheckApproachData struct {
 	Ability string `json:"ability,omitempty"`
 	Tool    string `json:"tool,omitempty"`
 	DC      int    `json:"dc"`
+	Key     string `json:"key,omitempty"`
 }
 
 // JournalData is the persistent representation of the run's journal: the
