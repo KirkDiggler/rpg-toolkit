@@ -1545,6 +1545,13 @@ type GiveSpec struct {
 	// word); the unit is the rules', read by the host. A line's row only.
 	Coins string `yaml:"coins,omitempty" json:"coins,omitempty"`
 
+	// Prop is a held prop this entry hands over instead of a note
+	// (rpg-project#1496): `give: { prop: brass-key, to: speaker }` has the
+	// creature spoken to hand the speaker the key it holds, and
+	// `take: { prop: purse }` has the speaker hand it the purse they hold. A
+	// line's row only, said to a creature.
+	Prop string `yaml:"prop,omitempty" json:"prop,omitempty"`
+
 	// thingWritten is whether `item` or `coins` was written at all, empty or
 	// not: an empty amount is an entry that gives a thing and says nothing
 	// about it, which is refused, never read as a note.

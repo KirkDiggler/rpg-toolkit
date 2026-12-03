@@ -748,6 +748,9 @@ func stateOutcomesOf(
 						add(giveAt+"."+word.key, errStateGivesNoThing)
 					}
 				}
+				if g.Prop != "" {
+					add(giveAt+".prop", errStateHandsNothing)
+				}
 				continue
 			}
 			if g.Topic == "" {

@@ -1283,7 +1283,7 @@ func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses
 						for id := range items {
 							declared[id] = true
 						}
-						take := thingTakingOf("", &entry, declared, items, func(string, string) {})
+						take := thingTakingOf("", &entry, declared, items, nil, func(string, string) {})
 						option.Grants = append(option.Grants, encounter.RowGrant{
 							Row: i, Failure: verdict.failure, Consequence: encounter.Consequence{Take: &take},
 						})
@@ -1304,7 +1304,7 @@ func optionsOf(key string, specs []OptionSpec, o encounter.Orientation, statuses
 							for id := range items {
 								declared[id] = true
 							}
-							c = thingGivingOf("", &note, declared, items, func(string, string) {})
+							c = thingGivingOf("", &note, declared, items, nil, func(string, string) {})
 						} else {
 							rec := givingOf("", &note, true, func(string, string) {})
 							c.Recognize = &rec

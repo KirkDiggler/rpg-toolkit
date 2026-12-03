@@ -724,6 +724,8 @@ func triggerDataFrom(t Trigger) TriggerData {
 		return TriggerData{Kind: "stance", Between: []FactionID{t.Between[0], t.Between[1]}, Stance: string(t.Stance)}
 	case TriggerHolds:
 		return TriggerData{Kind: "holds", Item: t.Prop}
+	case TriggerSpokenToHolds:
+		return TriggerData{Kind: "spoken_to_holds", Item: t.Prop}
 	case TriggerLeft:
 		return TriggerData{Kind: "left", Exit: t.Exit}
 	case TriggerNot:
@@ -767,6 +769,8 @@ func triggerFromData(td TriggerData) (Trigger, error) {
 		return TriggerStance{Between: [2]FactionID{td.Between[0], td.Between[1]}, Stance: Stance(td.Stance)}, nil
 	case "holds":
 		return TriggerHolds{Prop: td.Item}, nil
+	case "spoken_to_holds":
+		return TriggerSpokenToHolds{Prop: td.Item}, nil
 	case "left":
 		return TriggerLeft{Exit: td.Exit}, nil
 	case "recognized":
@@ -3656,7 +3660,7 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 		if err := validateOptionTopics(granted, memberOptions[id]); err != nil {
 			return nil, fmt.Errorf("load encounter: member %s: %w: %w", id, ErrInvalidData, err)
 		}
-		if err := f.checkGrantTargets("member "+string(id), memberOptions[id]); err != nil {
+		if err := f.checkGrantTargets("member "+string(id), memberOptions[id], false); err != nil {
 			return nil, fmt.Errorf("load encounter: %w: %w", ErrInvalidData, err)
 		}
 	}

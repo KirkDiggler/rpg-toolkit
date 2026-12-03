@@ -24,6 +24,8 @@ const (
 	errTakeNamesAThing  = "a take names an item or coins: write `take: { item: <id> }` or `take: { coins: 5 gp }`"
 	errTakeHasNoTo      = "a take has no `to`: it is taken from the speaker and the encounter hands it to its host"
 	errTakeFromSpeaker  = "a take is from the speaker and nobody else: write `from: speaker`, or leave it out"
+
+	errTakeNamesOneKindWithProp = "a take names one of `item`, `coins` and `prop`, not two"
 )
 
 // takeNoteWord is the sentence an item or coins taken is refused a note's word
@@ -37,7 +39,7 @@ func takeNoteWord(word string) string {
 // taken from the speaker, with none of a note's words. fail is told each
 // defect at its path under at; a compile passes a function that discards them.
 func thingTakingOf(at string, r *GiveSpec, items map[string]bool, itemBlocks map[string]json.RawMessage,
-	fail func(at, message string)) encounter.TakeGrant {
+	props map[string]bool, fail func(at, message string)) encounter.TakeGrant {
 	if r.To != "" {
 		fail(at+".to", errTakeHasNoTo)
 	}
@@ -48,6 +50,18 @@ func thingTakingOf(at string, r *GiveSpec, items map[string]bool, itemBlocks map
 	}
 	if r.From != "" && r.From != "speaker" {
 		fail(at+".from", errTakeFromSpeaker)
+	}
+	if r.Prop != "" {
+		// A HELD THING (rpg-project#1496): one prop of the site, handed to the
+		// creature spoken to.
+		if r.Item != "" || r.Coins != "" || r.thingWritten {
+			fail(at, errTakeNamesOneKindWithProp)
+		}
+		if refusal := heldThingRefusal("take names", r.Prop, props); refusal != "" {
+			fail(at+".prop", refusal)
+		}
+
+		return encounter.TakeGrant{Prop: encounter.PropID(r.Prop)}
 	}
 	coins := r.Coins != "" || (r.thingWritten && r.Item == "")
 	switch {
@@ -88,30 +102,56 @@ func takeKeyOf(r GiveSpec) encounter.HasKey {
 	return encounter.HasKey(strings.TrimSpace(r.Coins))
 }
 
-// requiredByTakes is the `has` requirements a line's rows imply: one for each
-// distinct thing any success or failure row takes (the verdict is not known
-// when the line is offered), in the order the rows are written, success first,
-// and none for a key the author already wrote a top-level `has` of.
+// requiredByTakes is the requirements a line's rows imply: a `has` for each
+// distinct item or sum any success or failure row takes (the verdict is not
+// known when the line is offered), in the order the rows are written, success
+// first, and none for a key the author already wrote a top-level `has` of; and,
+// for a held thing (rpg-project#1496), a `holds` of the speaker for each prop a
+// row takes and a `spoken_to_holds` of the creature for each prop a row gives.
 func requiredByTakes(o OptionSpec, authored []encounter.Trigger) []encounter.Trigger {
 	have := map[encounter.HasKey]bool{}
+	holds, spokenHolds := map[encounter.PropID]bool{}, map[encounter.PropID]bool{}
 	for _, r := range authored {
-		if h, ok := r.(encounter.TriggerHas); ok {
-			have[h.Key] = true
+		switch t := r.(type) {
+		case encounter.TriggerHas:
+			have[t.Key] = true
+		case encounter.TriggerHolds:
+			holds[t.Prop] = true
+		case encounter.TriggerSpokenToHolds:
+			spokenHolds[t.Prop] = true
 		}
 	}
 	var out []encounter.Trigger
 	for _, rows := range [][]AnswerSpec{o.Success, o.Failure} {
 		for _, row := range rows {
-			if row.Take == nil {
-				continue
-			}
-			for _, entry := range row.Take.Notes {
-				key := takeKeyOf(entry)
-				if key == "" || have[key] {
-					continue
+			// WHAT A ROW COSTS COMES FIRST, as it lands first: each take, a held
+			// thing as the speaker's `holds` (rpg-project#1496) and an item or sum
+			// as a `has`; then each prop the creature hands over, as the creature's
+			// `spoken_to_holds`. One requirement for each distinct thing.
+			if row.Take != nil {
+				for _, entry := range row.Take.Notes {
+					if id := encounter.PropID(entry.Prop); id != "" {
+						if !holds[id] {
+							holds[id] = true
+							out = append(out, encounter.TriggerHolds{Prop: id})
+						}
+						continue
+					}
+					key := takeKeyOf(entry)
+					if key == "" || have[key] {
+						continue
+					}
+					have[key] = true
+					out = append(out, encounter.TriggerHas{Key: key})
 				}
-				have[key] = true
-				out = append(out, encounter.TriggerHas{Key: key})
+			}
+			if row.Give != nil {
+				for _, note := range row.Give.Notes {
+					if id := encounter.PropID(note.Prop); id != "" && !spokenHolds[id] {
+						spokenHolds[id] = true
+						out = append(out, encounter.TriggerSpokenToHolds{Prop: id})
+					}
+				}
 			}
 		}
 	}
@@ -125,7 +165,7 @@ func requiredByTakes(o OptionSpec, authored []encounter.Trigger) []encounter.Tri
 // alternatives, so two rows of a verdict may each take coins); and a take of
 // what the line requires NOT having, which nobody could ever be offered. A table
 // row's take is refused where its row is judged ([grammar.answerEntry]).
-func (g *grammar) rowTake(at string, o OptionSpec, row AnswerSpec) {
+func (g *grammar) rowTake(at string, o OptionSpec, row AnswerSpec, props map[string]bool, isProp bool) {
 	if row.Take == nil {
 		return
 	}
@@ -139,13 +179,26 @@ func (g *grammar) rowTake(at string, o OptionSpec, row AnswerSpec) {
 			notHas[r.Not.Has.Key()] = true
 		}
 	}
-	coins, items := false, map[string]bool{}
+	coins, items, props1 := false, map[string]bool{}, map[string]bool{}
 	for n, entry := range row.Take.Notes {
 		entryAt := at
 		if row.Take.listed {
 			entryAt = fmt.Sprintf("%s[%d]", at, n)
 		}
-		thingTakingOf(entryAt, &entry, g.itemIDs, nil, func(path, message string) { g.fail(path, "%s", message) })
+		if isProp && entry.Prop != "" {
+			// A PROP HOLDS NOTHING TO HAND OVER (rpg-project#1496), and is not
+			// judged a second time.
+			g.fail(entryAt, "%s", errPropHandsNothing)
+			continue
+		}
+		thingTakingOf(entryAt, &entry, g.itemIDs, nil, props, func(path, message string) { g.fail(path, "%s", message) })
+		if entry.Prop != "" {
+			if props1[entry.Prop] {
+				g.fail(entryAt, "a row takes the prop %q once", entry.Prop)
+			}
+			props1[entry.Prop] = true
+			continue
+		}
 		key := takeKeyOf(entry)
 		switch {
 		case key == "":

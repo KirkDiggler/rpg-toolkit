@@ -178,6 +178,9 @@ func (b *builder) triggerWords(t encounter.Trigger, ctx lineContext) (string, []
 		}
 		return fmt.Sprintf("%s carries the prop %s", me, quote(b.unqualify(string(v.Prop)))),
 			[]Connection{{Kind: "prop", ID: b.unqualify(string(v.Prop)), Role: "asks"}}
+	case encounter.TriggerSpokenToHolds:
+		return fmt.Sprintf("%s carries the prop %s", ctx.other, quote(b.unqualify(string(v.Prop)))),
+			[]Connection{{Kind: "prop", ID: b.unqualify(string(v.Prop)), Role: "asks"}}
 	case encounter.TriggerHas:
 		me := ctx.me
 		if me == "" {

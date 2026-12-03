@@ -64,7 +64,7 @@ type RelocateGrant struct {
 // field's question ([Encounter.checkGrantTargets]).
 func validatePassageGrant(what string, c Consequence) error {
 	kinds := 0
-	for _, set := range []bool{c.Recognize != nil, c.Tells != "", c.Relocate != nil, c.ApplyStatus != nil, c.Item != nil, c.Coins != "", c.Take != nil} {
+	for _, set := range []bool{c.Recognize != nil, c.Tells != "", c.Relocate != nil, c.ApplyStatus != nil, c.Item != nil, c.Coins != "", c.Take != nil, c.Prop != ""} {
 		if set {
 			kinds++
 		}
@@ -105,8 +105,11 @@ var errNoGrantTarget = errors.New("a line's grant names something this site does
 
 // checkGrantTargets refuses, at construction, a row grant on any line of the
 // options given that names a region or an intel record the field lacks.
-func (f *field) checkGrantTargets(owner string, options []Option) error {
+func (f *field) checkGrantTargets(owner string, options []Option, ownerIsProp bool) error {
 	for _, o := range options {
+		if err := f.checkHandOvers(owner, o, ownerIsProp); err != nil {
+			return err
+		}
 		for i, g := range o.Grants {
 			c := g.Consequence
 			if r := c.Relocate; r != nil {

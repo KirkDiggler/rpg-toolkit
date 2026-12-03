@@ -356,6 +356,10 @@ func (f *field) validatePredicate(what string, t Trigger, sentinel error) error 
 		// arrival or an until on it could never hold.
 		return fmt.Errorf("%s waits on holding %q, and a holding is only something an option requires: %w",
 			what, p.Prop, sentinel)
+	case TriggerSpokenToHolds:
+		// READ BY A LINE, NEVER WAITED FOR ([TriggerSpokenToHolds]), as a holding is.
+		return fmt.Errorf("%s waits on the one spoken to holding %q, and that is only something a line requires: %w",
+			what, p.Prop, sentinel)
 	case TriggerHas:
 		// READ BY A LINE, NEVER WAITED FOR ([TriggerHas]): nothing notices a
 		// sheet change in order to fire an ending, an arrival or an until.

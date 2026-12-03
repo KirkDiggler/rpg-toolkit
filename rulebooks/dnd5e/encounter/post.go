@@ -508,6 +508,8 @@ func (e *Encounter) validatePass(pass []Trigger) error {
 			// A POST'S VERDICT IS CACHED and judges the walker with no host
 			// to say what they carry: having a thing is a line's, for now.
 			return fmt.Errorf("%s requires having %q, and a post's pass cannot ask what a walker has, only a line can", what, r.Key)
+		case TriggerSpokenToHolds:
+			return fmt.Errorf("%s requires the one spoken to to hold %q, and a post's pass has nobody spoken to: only a line can ask", what, r.Prop)
 		case TriggerHolds:
 			if !e.field.holdable[r.Prop] {
 				return fmt.Errorf("%s requires holding %q, which nobody can pick up", what, r.Prop)
