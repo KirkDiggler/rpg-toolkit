@@ -140,7 +140,46 @@ func TestTableGames_Refusals(t *testing.T) {
 
 func TestTableGames_AnUnknownKeyInsideIsNamed(t *testing.T) {
 	requireExactDefect(t, refusals(t, tableGamesWith(t, "    dice: 5\n", "    dicee: 5\n")),
-		"games.ladys-favor.dicee", `"dicee" is not a key this build reads: they are dice, faceScores, keepAtLeast, name, sides, slots, wins`)
+		"games.ladys-favor.dicee", `"dicee" is not a key this build reads: they are dice, faceScores, keepAtLeast, name, rollBeatSeconds, sides, slots, wins`)
 	requireExactDefect(t, refusals(t, tableGamesWith(t, "        purse: \"3 gp\"\n", "        prse: \"3 gp\"\n")),
 		"gameTables[0].seats[0].prse", `"prse" is not a key this build reads: they are npc, purse`)
+}
+
+// aBeat is the lead's placeholder for a game's beat, on a test fixture only.
+// No authored site names a beat; the number is the author's to write.
+const aBeat = "    rollBeatSeconds: 3\n"
+
+func TestTableGames_TheBeatCompilesAsWritten(t *testing.T) {
+	compiled, err := dungeonspec.Load([]byte(tableGamesWith(t, "    wins: low\n", "    wins: low\n"+aBeat)))
+	require.NoError(t, err)
+	require.Len(t, compiled.GameTables, 1)
+	require.Equal(t, 3, compiled.GameTables[0].Game.RollBeatSeconds)
+}
+
+func TestTableGames_AGameWithNoBeatCompilesAsBeforeAndOmitsIt(t *testing.T) {
+	compiled, err := dungeonspec.Load([]byte(tableGamesSource(t)))
+	require.NoError(t, err)
+	require.Zero(t, compiled.GameTables[0].Game.RollBeatSeconds)
+	out, err := json.Marshal(compiled.GameTables)
+	require.NoError(t, err)
+	require.NotContains(t, string(out), "rollBeatSeconds")
+}
+
+func TestTableGames_ANegativeBeatIsRefusedAtItsPath(t *testing.T) {
+	requireExactDefect(t, refusals(t, tableGamesWith(t, "    wins: low\n", "    wins: low\n    rollBeatSeconds: -1\n")),
+		"games.ladys-favor.rollBeatSeconds",
+		"rollBeatSeconds is how many seconds a roll stays under the cup, zero or more: write `rollBeatSeconds: 3`")
+}
+
+// TestTableGames_TheBeatReadsBackFromTheCompiledPicture writes a beat, compiles,
+// and reads the compiled JSON back: the beat survives the round trip.
+func TestTableGames_TheBeatReadsBackFromTheCompiledPicture(t *testing.T) {
+	compiled, err := dungeonspec.Load([]byte(tableGamesWith(t, "    wins: low\n", "    wins: low\n"+aBeat)))
+	require.NoError(t, err)
+	raw, err := json.Marshal(compiled.GameTables)
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"rollBeatSeconds":3`)
+	var back []dungeonspec.CompiledGameTable
+	require.NoError(t, json.Unmarshal(raw, &back))
+	require.Equal(t, compiled.GameTables, back)
 }
