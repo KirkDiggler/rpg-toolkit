@@ -110,6 +110,8 @@ func Validate(spec *Spec) []FieldError {
 		Picked:       picksIn(spec.Factions, nil),
 		Doors:        specDoorIDs(spec),
 	})
+	// A lock's key names a holdable prop this document places (rpg-project#1492).
+	v.g.propIDs = placedProps(spec)
 	if v.geometryUsable() {
 		// SCENERY FIRST inside the geometry block: everything below asks
 		// what is floor, and scenery is half the answer (rpg-project#360).

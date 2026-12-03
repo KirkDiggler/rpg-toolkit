@@ -21,7 +21,7 @@ import (
 // it is locked with ways.
 func theGatesWords(t *testing.T, ways string) string {
 	t.Helper()
-	raw, err := os.ReadFile("../../castletest/testdata/row-gives-a-thing-site.yaml")
+	raw, err := os.ReadFile("../../castletest/testdata/a-locks-key-is-held-site.yaml")
 	require.NoError(t, err)
 	const closed = "      gate-wall-door:\n        closed: true\n"
 	site := strings.ReplaceAll(string(raw), "\r\n", "\n")
@@ -43,13 +43,13 @@ func TestALockOpensToAKey_TheReadBackSaysTheKeyBesideTheCheck(t *testing.T) {
 	said := theGatesWords(t, "[{ ability: dex, tool: 'dnd5e:item:thieves-tools', dc: 13 }, { key: brass-key }]")
 
 	require.Contains(t, said, "opening it takes Dexterity with `dnd5e:item:thieves-tools` against DC 13, "+
-		"or carrying the item `brass-key`: whoever carries it opens the door with no roll")
+		"or holding the key `brass-key` (Brass key): whoever holds it opens the door with no roll")
 }
 
 // A lock with only a key.
 func TestALockOpensToAKey_TheReadBackSaysAKeyOnlyLockCannotBePicked(t *testing.T) {
 	said := theGatesWords(t, "[{ key: brass-key }]")
 
-	require.Contains(t, said, "opening it takes carrying the item `brass-key`: whoever carries it opens the door with no roll")
+	require.Contains(t, said, "opening it takes holding the key `brass-key` (Brass key): whoever holds it opens the door with no roll")
 	require.Contains(t, said, "it cannot be picked or forced")
 }
