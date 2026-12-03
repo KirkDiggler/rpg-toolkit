@@ -10,6 +10,7 @@ package dungeonspec_test
 // the slice does not have.
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -108,10 +109,27 @@ func TestDungeonspec_ALinesAnswerGrantsARecord(t *testing.T) {
 }
 
 func TestDungeonspec_ALinesGrantIsRefusedAtTheAuthorsPath(t *testing.T) {
+	// THE SMALL SITE (rpg-project#1466): the four cases are about where the
+	// grammar reads a give, so they stand on a site that has each place and
+	// nothing else, not on the castle. Loaded once, unmutated, so a case that
+	// expects a refusal is refused for its own reason and one that expects a
+	// load is not helped by a base that never loaded.
+	const lineGrantsSite = "testdata/line-grants/site.yaml"
+	raw, err := os.ReadFile(lineGrantsSite)
+	require.NoError(t, err)
+	site := strings.ReplaceAll(string(raw), "\r\n", "\n")
+	c := loadSource(t, site)
+	with := func(old, replacement string) string {
+		require.Equal(t, 1, strings.Count(site, old), "the site says %q once", old)
+
+		return strings.Replace(site, old, replacement, 1)
+	}
+
 	t.Run("on a failure row it compiles as the miss's grant", func(t *testing.T) {
-		c := loadSource(t, castleSource(t))
-		for _, o := range monsterNamed(t, c, "gate-1").Options {
+		var found bool
+		for _, o := range monsterNamed(t, c, "guard").Options {
 			if o.ID == "straggler" {
+				found = true
 				var missed bool
 				for _, g := range o.Grants {
 					if g.Failure && g.Consequence.Recognize != nil && g.Consequence.Recognize.Topic == "turned-away" {
@@ -121,25 +139,26 @@ func TestDungeonspec_ALinesGrantIsRefusedAtTheAuthorsPath(t *testing.T) {
 				require.True(t, missed, "the failure row's grant lands on a miss")
 			}
 		}
+		require.True(t, found, "the guard carries the straggler's case")
 	})
 
 	t.Run("heard_by on a line that names no interaction loads", func(t *testing.T) {
-		text := castleWith(t, "            requires:\n              - noted: admitted\n              - not:\n                  noted: caught-lying\n            success:\n              - say: In the great hall. You’re expected.\n",
-			"            requires:\n              - noted: admitted\n              - not:\n                  noted: caught-lying\n            success:\n              - say: In the great hall. You’re expected.\n                give: { topic: admitted, to: spoken_to, about: speaker, heard_by: carriers_who_witnessed }\n")
+		text := with("            success:\n              - say: In the great hall. You are expected.\n",
+			"            success:\n              - say: In the great hall. You are expected.\n                give: { topic: admitted, to: spoken_to, about: speaker, heard_by: carriers_who_witnessed }\n")
 		// loadSource requires the load to succeed: the line loads, as whoever
 		// catches its words notes it too (rpg-project#1381).
 		loadSource(t, text)
 	})
 
 	t.Run("on a table row", func(t *testing.T) {
-		errs := refusals(t, castleWith(t, "        - say: Not one step further without my say.\n",
-			"        - say: Not one step further without my say.\n          give: { topic: admitted, to: spoken_to, about: speaker }\n"))
+		errs := refusals(t, with("        - say: Halt there. What's your business?\n",
+			"        - say: Halt there. What's your business?\n          give: { topic: admitted, to: spoken_to, about: speaker }\n"))
 		require.NotEmpty(t, errs)
 		require.Equal(t, "give is only on a line's success or failure row: a table row grants nothing", errs[0].Message)
 	})
 
 	t.Run("a guard asking about a topic nothing gives", func(t *testing.T) {
-		errs := refusals(t, castleWith(t, "                  name: noted.anyone:admitted\n", "                  name: noted.anyone:welcome\n"))
+		errs := refusals(t, with("                  name: noted.anyone:admitted\n", "                  name: noted.anyone:welcome\n"))
 		require.NotEmpty(t, errs, "a routine cannot wait on a topic nobody could ever hold")
 	})
 }
