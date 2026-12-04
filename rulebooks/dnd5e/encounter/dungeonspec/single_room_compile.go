@@ -233,6 +233,10 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 	if occupied[*spec.Room.Gameplay.PartyStart] {
 		return Compiled{}, singleRoomCompileError("room.room.partyStart", "is occupied")
 	}
+	site, serr := newBehaviorSite(spec)
+	if serr != nil {
+		return Compiled{}, serr
+	}
 	for i, m := range spec.Room.Gameplay.MonsterDeclarations {
 		if m.StartingCell.Location == *spec.Room.Gameplay.PartyStart || occupied[m.StartingCell.Location] {
 			return Compiled{}, singleRoomCompileError(fmt.Sprintf("room.room.monsterDeclarations[%d].startingCell.location", i), "is occupied")
@@ -246,7 +250,7 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 		// Materialize the canonical ordered attachments. Inheritance chooses
 		// a whole source binding list; no old machine/table importer or
 		// runtime lookup survives this producer boundary.
-		bound, berr := roomBehaviorInput(spec, m.ID)
+		bound, berr := roomBehaviorInput(spec, site, m.ID)
 		if berr != nil {
 			return Compiled{}, berr
 		}
