@@ -176,6 +176,12 @@ type LeaveInput struct {
 	// Decider names the way each guard keeps. Nil is the default decider:
 	// best-two for every guard.
 	Decider Decider
+
+	// Checker rolls a guard's Perception when its way watches, the same seam a
+	// player's Watch uses. Nil is fine unless a guard's way watches, which
+	// refuses the verb (ErrNilInput) before any roll: the check is the
+	// verb's first act, on any game that defines a way that watches.
+	Checker Checker
 }
 
 // LeaveOutput is the result of Leave.
@@ -199,10 +205,13 @@ func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := w.needsChecker(in.Checker); err != nil {
+		return nil, err
+	}
 	if err := w.refuseSeat(in.Member); err != nil {
 		return nil, err
 	}
-	if err := w.takeOff(ctx, in.Member, in.Roller, in.Decider); err != nil {
+	if err := w.takeOff(ctx, in.Member, in.Roller, in.Decider, in.Checker); err != nil {
 		return nil, err
 	}
 	return &LeaveOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
@@ -211,7 +220,7 @@ func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
 // takeOff takes a seat from the table: it folds first when the seat is in the
 // open hand, clears the seat's cup and sitting-out mark, then the guards play
 // on and a ready hand settles. A guard's purse stays recorded under its member.
-func (w *work) takeOff(ctx context.Context, member string, roller Roller, decider Decider) error {
+func (w *work) takeOff(ctx context.Context, member string, roller Roller, decider Decider, checker Checker) error {
 	if w.data.Cup != nil && w.data.Cup.Seat == member {
 		w.data.Cup = nil
 	}
@@ -229,7 +238,7 @@ func (w *work) takeOff(ctx context.Context, member string, roller Roller, decide
 		return err
 	}
 
-	return w.finish(ctx, roller, decider)
+	return w.finish(ctx, roller, decider, checker)
 }
 
 // SitOutInput is the input to SitOut.

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -324,4 +325,54 @@ func allowedCheat(settings Settings) (Cheat, bool) {
 	}
 
 	return Cheat{}, false
+}
+
+// needsChecker is the first act of every verb that plays guards on: when the
+// game defines any way that watches and no Checker was given, the verb is
+// refused (ErrNilInput) before anything rolls. Checking only when a watching
+// guard's turn came would refuse after the guards ahead of him had rolled,
+// and a refusal must not consume randomness.
+func (w *work) needsChecker(checker Checker) error {
+	if checker != nil {
+		return nil
+	}
+	for _, name := range slices.Sorted(maps.Keys(w.data.Settings.Game.Ways)) {
+		if w.data.Settings.Game.Ways[name].Watch != nil {
+			return fmt.Errorf("%w: way %q, which watches, and no Checker was given", ErrNilInput, name)
+		}
+	}
+
+	return nil
+}
+
+// guardWatches is a guard's watch for the hand, asked before his first roll:
+// when the way he plays watches (always, or the pot at this moment is at least
+// the way's number) his Perception is rolled through the Checker, the seam a
+// player's Watch rolls through, and that roll is his score at a compare.
+// WHO IS TOLD: no one. The watched step is record only; the guard has no
+// screen, and nobody learns from step kinds or counts which guards watch.
+func (w *work) guardWatches(ctx context.Context, guard string, way Way, pot int, checker Checker) error {
+	def, authored := w.data.Settings.Game.Ways[way]
+	if !authored || def.Watch == nil || !def.Watch.watches(pot) {
+		return nil
+	}
+	if _, watching := w.data.Watch[guard]; watching {
+		return nil
+	}
+	if checker == nil {
+		return fmt.Errorf("%w: guard %s plays way %q, which watches, and no Checker was given", ErrNilInput, guard, way)
+	}
+	score, err := checker.RollSkill(ctx, &SkillAsk{Member: guard, Skill: "perception"})
+	if err != nil {
+		return fmt.Errorf("tableplay: guard %s watches: %w", guard, err)
+	}
+	if w.data.Watch == nil {
+		w.data.Watch = map[string]Score{}
+	}
+	w.data.Watch[guard] = Score{Total: score.Total, Roll: slices.Clone(score.Roll)}
+
+	return w.stepFor(Step{
+		Kind: StepWatched, Seat: guard, RecordOnly: true,
+		Total: score.Total, Roll: slices.Clone(score.Roll),
+	}, sight{})
 }
