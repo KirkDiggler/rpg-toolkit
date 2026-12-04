@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -14,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
@@ -429,48 +431,118 @@ func (m *Manager) giveStatusGroup(
 				return notGiven(err)
 			}
 		}
-		compiled, err := status.Compile(&status.CompileInput{ID: g.Grant.ID, Status: g.Grant.Status, Until: untilOf(g.Grant.Until)})
-		if err != nil {
-			if due {
-				return landedAny, nil
-			}
-			return false, fmt.Errorf("%w: status %q: %w", ErrUnknownContent, g.Grant.ID, err)
-		}
-		// THE CAST NOW, per status: what was landed a moment ago is on the
-		// sheet the next one is admitted against.
-		cast, err := announcerSeam{m: m, scope: scope}.boundaryCast(ctx, roster)
+		asked, refusal, err := m.askStatus(ctx, scope, source, roster, g)
 		if err != nil {
 			return landedAny, err
 		}
-		out, err := resolution.GiveStatus(ctx, &resolution.GiveStatusInput{
-			Interaction: m.resolutionInput(ctx, scope, resolutionAsk{
-				// Machine is absent: giving a status is its own machine.
-				Live:         scope.enc,
-				Participants: cast,
-			}),
-			Member:        string(g.Member),
-			Library:       compiled.Library,
-			StatusID:      compiled.DefinitionID,
-			HoldsNothing:  compiled.HoldsNothing,
-			Name:          compiled.Name,
-			SourceID:      source,
-			Source:        statusSourceRef(g.Grant.ID),
-			ApplicationID: statusApplicationID(scope.session, g.Grant.ID, g.Member),
-			// What the status does once, on a first giving (a heal): resolution
-			// runs it only on a fresh give, and the sheet it changed lands
-			// with the rest of the give.
-			WhenGiven: compiled.WhenGiven,
-		})
-		if err != nil {
+		if refusal != nil {
 			if due && ctx.Err() == nil {
-				// THE RULES REFUSE THIS RECEIVER: the group is not given.
+				// THE RULES REFUSE THIS RECEIVER, or its block does not
+				// compile: the group is not given.
 				return landedAny, nil
 			}
-			return landedAny, fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, translateResolution(err))
+			return landedAny, refusal
 		}
-		answered = append(answered, askedStatus{grant: g, out: out, holdsNothing: compiled.HoldsNothing})
+		answered = append(answered, asked)
 	}
 	return notGiven(landAll())
+}
+
+// askStatus is the ask half of one giving, shared by every road a status takes:
+// the status's block is compiled with the rules ([status.Compile]), and the
+// rules are asked whether the receiver takes it ([resolution.GiveStatus]) under
+// the application [statusApplicationID] names for this session, status and
+// member. Nothing is landed, shown or armed: what it answers is held until the
+// caller lands it, or is dropped by a caller that only asked.
+//
+// Two failures are different things. REFUSAL is the status itself being
+// refused: a block that does not compile ([ErrUnknownContent]; launch refuses
+// it first, so this is a site changed under a running session) or a receiver
+// the rules refuse (one with no sheet in the cast, say), in
+// [translateResolution]'s words. ERR is the session's own read of the cast
+// failing.
+func (m *Manager) askStatus(
+	ctx context.Context, scope *writeScope, source string, roster []encounter.Member, g encounter.GrantedStatus,
+) (asked askedStatus, refusal error, err error) {
+	compiled, compileErr := status.Compile(&status.CompileInput{ID: g.Grant.ID, Status: g.Grant.Status, Until: untilOf(g.Grant.Until)})
+	if compileErr != nil {
+		return askedStatus{}, fmt.Errorf("%w: status %q: %w", ErrUnknownContent, g.Grant.ID, compileErr), nil
+	}
+	// THE CAST NOW, per status: what was landed a moment ago is on the
+	// sheet the next one is admitted against.
+	cast, castErr := announcerSeam{m: m, scope: scope}.boundaryCast(ctx, roster)
+	if castErr != nil {
+		return askedStatus{}, nil, castErr
+	}
+	out, giveErr := resolution.GiveStatus(ctx, &resolution.GiveStatusInput{
+		Interaction: m.resolutionInput(ctx, scope, resolutionAsk{
+			// Machine is absent: giving a status is its own machine.
+			Live:         scope.enc,
+			Participants: cast,
+		}),
+		Member:        string(g.Member),
+		Library:       compiled.Library,
+		StatusID:      compiled.DefinitionID,
+		HoldsNothing:  compiled.HoldsNothing,
+		Name:          compiled.Name,
+		SourceID:      source,
+		Source:        statusSourceRef(g.Grant.ID),
+		ApplicationID: statusApplicationID(scope.session, g.Grant.ID, g.Member),
+		// What the status does once, on a first giving (a heal): resolution
+		// runs it only on a fresh give, and the sheet it changed lands
+		// with the rest of the give.
+		WhenGiven: compiled.WhenGiven,
+	})
+	if giveErr != nil {
+		return askedStatus{}, fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, translateResolution(giveErr)), nil
+	}
+	return askedStatus{grant: g, out: out, holdsNothing: compiled.HoldsNothing}, nil, nil
+}
+
+// statusGivingOf is the status a definition's effect gives its user, or nil
+// for one that gives none: the only thing the session reads inside a
+// description before a use is paid, to name the application.
+func statusGivingOf(definition *combatActions.Definition) *combatActions.StatusGiving {
+	if definition == nil || definition.Effect == nil {
+		return nil
+	}
+	return definition.Effect.Status
+}
+
+// thingStatusGrant is what a thing's status giving says to give, in the words a
+// line's giving is made of: the status's id and block, and the rounds it lasts
+// (none: no count of its own), to the member who used the thing. The same
+// [encounter.GrantedStatus] a line's row lands as.
+func thingStatusGrant(member encounter.MemberID, id string, defined json.RawMessage, rounds int) encounter.GrantedStatus {
+	grant := encounter.StatusGrant{ID: id, Status: defined}
+	if rounds > 0 {
+		grant.Until = &encounter.StatusUntil{Rounds: rounds}
+	}
+	return encounter.GrantedStatus{Member: member, Grant: grant}
+}
+
+// refuseThingStatusAhead asks, BEFORE a use is paid, what a line's giving of
+// the same status to the same member would be asked after: the block compiles,
+// the rules take it for the member, and a `relocate` piece has room
+// ([refuseNoRoomAhead]). The answer is dropped; the use is paid and the status
+// is given from what the resolution says is due, never from this. A member who
+// already holds the status is not refused here: the resolution refuses a held
+// status in its own sentence, and nothing is charged.
+func (m *Manager) refuseThingStatusAhead(
+	ctx context.Context, scope *writeScope, roster []encounter.Member, member encounter.MemberID, giving *combatActions.StatusGiving,
+) error {
+	g := thingStatusGrant(member, giving.ID, giving.Defined, giving.Rounds)
+	asked, refusal, err := m.askStatus(ctx, scope, string(member), roster, g)
+	if err != nil {
+		return err
+	}
+	if refusal != nil {
+		return refusal
+	}
+	if asked.out.AlreadyHeld {
+		return nil
+	}
+	return refuseNoRoomAhead(scope, []askedStatus{asked})
 }
 
 // maxDuePasses is how many times [Manager.giveDueStatuses] takes what is due

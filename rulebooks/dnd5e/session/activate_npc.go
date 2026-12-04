@@ -77,10 +77,17 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 		return fmt.Errorf("activate npc: %w", err)
 	}
 
+	// A status a creature's ability owes is named as a line's giving of it to
+	// this member would be, and given where the output lands.
+	var statusApplication string
+	if giving := statusGivingOf(definition); giving != nil {
+		statusApplication = statusApplicationID(s.scope.session, giving.ID, member)
+	}
 	machine, err := resolution.NewAction(&resolution.ActionInput{
-		AttackerID: string(member),
-		Definition: *definition,
-		Roller:     &diceSeam{roller: s.m.dice},
+		AttackerID:          string(member),
+		Definition:          *definition,
+		Roller:              &diceSeam{roller: s.m.dice},
+		StatusApplicationID: statusApplication,
 	})
 	if err != nil {
 		return fmt.Errorf("activate npc: %w", translateResolution(err))

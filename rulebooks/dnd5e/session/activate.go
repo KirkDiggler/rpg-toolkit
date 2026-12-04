@@ -276,11 +276,26 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		if in.Target != "" {
 			targets = []string{in.Target}
 		}
+		// A STATUS THE USE OWES IS NAMED BEFORE IT IS PAID, as a line's giving
+		// of it to this member would be named (statusApplicationID), and the
+		// ask a line's giving would meet after the use is paid is made now,
+		// while nothing is spent: a status the rules refuse, or one with no
+		// room for its `relocate`, refuses the use here, in the rules' words.
+		// The status itself is given where the output lands, from what the
+		// resolution says is due.
+		var statusApplication string
+		if giving := statusGivingOf(definition); giving != nil {
+			if err := m.refuseThingStatusAhead(ctx, scope, roster, encounter.MemberID(in.Member), giving); err != nil {
+				return nil, fmt.Errorf("activate: %w", err)
+			}
+			statusApplication = statusApplicationID(scope.session, giving.ID, encounter.MemberID(in.Member))
+		}
 		machine, err = resolution.NewAction(&resolution.ActionInput{
-			AttackerID: in.Member,
-			Definition: *definition,
-			TargetIDs:  targets,
-			Roller:     roller,
+			AttackerID:          in.Member,
+			Definition:          *definition,
+			TargetIDs:           targets,
+			Roller:              roller,
+			StatusApplicationID: statusApplication,
 		})
 		if err != nil {
 			// A described ability the resolver will not build is a malformed

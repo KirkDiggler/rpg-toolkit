@@ -15,7 +15,7 @@ import (
 )
 
 // This file is the only reader of a resolution output's World,
-// DirtyCharacters, DirtyMonsters, UsedUp, OpenedAreas, ClosedAreas,
+// DirtyCharacters, DirtyMonsters, UsedUp, DueStatuses, OpenedAreas, ClosedAreas,
 // ConcentrationChecks and ConcentrationBreaks. A verb reads Outcome and Posed
 // to choose what it records and which window it poses, and hands the rest to
 // [Manager.land]. land_only_test.go holds the helpers below to this file.
@@ -126,6 +126,14 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, unrecorded(err)
 	}
 
+	// 3c. WHAT THE USE OWES IS GIVEN, after the paid sheet is saved (2) and the
+	// beat of the use is told (3): each status the resolution says is due is
+	// given down the one road a line's status takes, which loads the sheet the
+	// payment wrote, so the pre-resolution sheet is never written over.
+	if err := m.giveDueOf(ctx, scope, out); err != nil {
+		return nil, unrecorded(err)
+	}
+
 	// 4. Areas, after the beats that caused them. Every area an output
 	// changed was caused by a unit it tells or concentration it tells, so
 	// they always land now.
@@ -160,6 +168,22 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, err
 	}
 	return &landed{Saved: report, Delivery: delivery}, nil
+}
+
+// giveDueOf gives each status an output says is due, down the one road a
+// line's status takes ([Manager.giveStatusGroup]): from a grant built from what
+// the output says, to the member the output names, as given by that member.
+// One group per status, so each is asked of the rules whole before it is
+// landed. Called by [Manager.land] after the paid sheet is saved.
+func (m *Manager) giveDueOf(ctx context.Context, scope *writeScope, out *resolution.Output) error {
+	for _, due := range out.DueStatuses {
+		member := encounter.MemberID(due.CharacterID)
+		granted := []encounter.GrantedStatus{thingStatusGrant(member, due.ID, due.Defined, due.Rounds)}
+		if err := m.giveStatuses(ctx, scope, due.CharacterID, granted); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // usedUpShown is one sentence of what a spend used up, worded, to one member.
