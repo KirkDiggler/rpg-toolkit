@@ -360,3 +360,48 @@ func (s *GuardTurnSuite) TestTheTurnFieldIsOmittedWhenEmptyAndRoundTrips() {
 	s.Require().NoError(err)
 	s.True(strings.Contains(marshal(s.T(), turning.Data), `"turn":"worst"`))
 }
+
+// A guard's cup stays down until he shows: the view carried by every step of
+// his turn that the table (or a player who beat it) can read holds no rolled
+// faces of his, the turned one included. Pinned because lifting the cup before
+// the turn is told would put the turned faces into the `spotted` step's view,
+// which the player who beat it, and that player's friends where sharing is on,
+// read before `shown`.
+func (s *GuardTurnSuite) TestTheViewsOfAGuardsTurnHideHisFacesUntilHeShows() {
+	c := s.checker()
+	c.passive["bo"] = 13
+	out, err := s.deal(s.settings(nil), "sly", c, turnedRoll(), "ana", "bo")
+	s.Require().NoError(err)
+	rolledOf := func(v tableplay.View) ([]int, bool) {
+		s.Require().NotNil(v.Hand)
+		for _, seat := range v.Hand.Seats {
+			if seat.Member == "guard-a" {
+				return seat.Rolled, seat.UnderCup
+			}
+		}
+		s.FailNow("guard-a is in the hand")
+
+		return nil, false
+	}
+
+	shown := stepOf(out.Steps, tableplay.StepShown)
+	faces, under := rolledOf(shown.View)
+	s.Equal([]int{3, 3, 5, 2, 3}, faces, "positive first: after shown, the same seat's view has his faces, turned")
+	s.False(under)
+
+	for _, kind := range []tableplay.StepKind{tableplay.StepSpotted, tableplay.StepCompared} {
+		st := stepOf(out.Steps, kind)
+		s.Require().NotNil(st, string(kind))
+		faces, under := rolledOf(st.View)
+		s.Nil(faces, "the %s step's view holds none of his faces", kind)
+		s.True(under, "his cup is still down in the %s step's view", kind)
+	}
+	s.Equal([]string{"bo"}, stepOf(out.Steps, tableplay.StepSpotted).Told)
+
+	// his own turned step is told to him alone, and shows him his own faces.
+	turned := stepOf(out.Steps, tableplay.StepTurned)
+	s.Equal([]string{"guard-a"}, turned.Told)
+	faces, under = rolledOf(turned.View)
+	s.Equal([]int{3, 3, 5, 2, 3}, faces, "his own view, told to him alone")
+	s.True(under)
+}
