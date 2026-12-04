@@ -495,7 +495,33 @@ func behaviorCells(rows []behavior.Answer, frame singleRoomCells) error {
 	return nil
 }
 
-func roomBehaviorInput(s *SingleRoomSpec, id string) (behaviorLowering, error) {
+// behaviorSite is what every behaviour binding of one site reads from the
+// site itself. It is built once per compile and handed to each binding.
+type behaviorSite struct {
+	cells  singleRoomCells
+	doors  map[string]bool
+	vocab  machine.Vocabulary
+	topics map[string]bool
+	values topicValues
+	things map[string]bool
+}
+
+func newBehaviorSite(s *SingleRoomSpec) (behaviorSite, error) {
+	vocab, err := roomBehaviorVocabulary(s)
+	if err != nil {
+		return behaviorSite{}, err
+	}
+	return behaviorSite{
+		cells:  roomCells(&s.Room.Gameplay),
+		doors:  roomDoorIDs(&s.Room.Gameplay),
+		vocab:  vocab,
+		topics: grantedTopicsOf(s),
+		values: givenValuesOf(s),
+		things: roomPropIDs(s),
+	}, nil
+}
+
+func roomBehaviorInput(s *SingleRoomSpec, site behaviorSite, id string) (behaviorLowering, error) {
 	binding := s.Room.Gameplay.MonsterBindings[id]
 	uses, body, blocks, posts := binding.Behaviors, binding.BehaviorState, binding.BlockingStates, binding.Posts
 	if uses == nil {
@@ -516,14 +542,10 @@ func roomBehaviorInput(s *SingleRoomSpec, id string) (behaviorLowering, error) {
 			break
 		}
 	}
-	vocab, err := roomBehaviorVocabulary(s)
-	if err != nil {
-		return behaviorLowering{}, err
-	}
 	return bindBehaviorSource(behaviorSourceInput{Definitions: s.BehaviorDefinitions, Bindings: uses, Body: body,
 		Blocking: blocks, Posts: posts, Path: "room.room.monsterBindings." + id, Key: s.Key,
-		Cells: roomCells(&s.Room.Gameplay), Doors: roomDoorIDs(&s.Room.Gameplay), Vocabulary: vocab,
-		Topics: grantedTopicsOf(s), Values: givenValuesOf(s), Statuses: s.Statuses, Things: roomPropIDs(s)})
+		Cells: site.cells, Doors: site.doors, Vocabulary: site.vocab,
+		Topics: site.topics, Values: site.values, Statuses: s.Statuses, Things: site.things})
 }
 
 func roomBehaviorVocabulary(s *SingleRoomSpec) (machine.Vocabulary, error) {
@@ -579,7 +601,7 @@ func behaviorSourceValues(s *SingleRoomSpec, add errSink) {
 	for _, name := range sortedKeys(s.BehaviorDefinitions) {
 		report(checkBehaviorDefinition(name, s.BehaviorDefinitions[name], s.Statuses, roomPropIDs(s)))
 	}
-	vocab, err := roomBehaviorVocabulary(s)
+	site, err := newBehaviorSite(s)
 	if err != nil {
 		report(err)
 		return
@@ -597,8 +619,8 @@ func behaviorSourceValues(s *SingleRoomSpec, add errSink) {
 		}
 		_, err := bindBehaviorSource(behaviorSourceInput{Definitions: s.BehaviorDefinitions, Bindings: faction.Behaviors,
 			Body: faction.BehaviorState, Blocking: faction.BlockingStates, Posts: faction.Posts,
-			Path: path, Key: s.Key, Cells: roomCells(&s.Room.Gameplay), Doors: roomDoorIDs(&s.Room.Gameplay), Vocabulary: vocab,
-			Topics: grantedTopicsOf(s), Values: givenValuesOf(s), Statuses: s.Statuses, Things: roomPropIDs(s)})
+			Path: path, Key: s.Key, Cells: site.cells, Doors: site.doors, Vocabulary: site.vocab,
+			Topics: site.topics, Values: site.values, Statuses: s.Statuses, Things: site.things})
 		report(err)
 	}
 	for _, actor := range s.Room.Gameplay.MonsterDeclarations {
@@ -613,7 +635,7 @@ func behaviorSourceValues(s *SingleRoomSpec, add errSink) {
 		if binding.States != nil {
 			add(path+".states", "use a concrete behavior definition and behaviorState; old machines are not imported")
 		}
-		_, err := roomBehaviorInput(s, actor.ID)
+		_, err := roomBehaviorInput(s, site, actor.ID)
 		report(err)
 	}
 }

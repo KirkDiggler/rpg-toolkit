@@ -74,7 +74,12 @@ type singleRoomCells struct {
 }
 
 // roomCells is the frame of one room's walkable hexes.
+// roomCellsBuilt counts floor builds, for the test that pins that a site's
+// floor is built a fixed number of times however many creatures it places.
+var roomCellsBuilt int
+
 func roomCells(gp *RoomGameplaySource) singleRoomCells {
+	roomCellsBuilt++
 	walkable := map[spatial.Position]bool{}
 	for _, c := range gp.floorCells() {
 		walkable[hexCell(c)] = true
