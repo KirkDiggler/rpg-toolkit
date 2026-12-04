@@ -397,6 +397,10 @@ type grammar struct {
 	// `apply_status:` is refused — a status the site does not carry cannot
 	// be given.
 	statusIDs map[string]bool
+	// wayNames is every way name the site's games define (rpg-project#1562):
+	// what a `play:` may name besides the built-ins, before a creature's own
+	// game is known. Nil is none.
+	wayNames map[string]bool
 	// itemIDs is what a row's `give: { item: }` may name (rpg-project#1451):
 	// the site's declared custom items. Nil is none declared.
 	itemIDs map[string]bool
@@ -1098,9 +1102,12 @@ func (g *grammar) answerEntry(at string, key string, entry AnswerSpec) {
 
 			return
 		}
-		if !slices.Contains(BuiltInWays, way) {
+		// A TABLE IS SHARED BY CREATURES AT DIFFERENT GAMES, so here a name is
+		// legal when ANY game of the site defines it; which game a creature
+		// sits at is judged per creature ([seatedWayValues]).
+		if !slices.Contains(BuiltInWays, way) && !g.wayNames[way] {
 			g.fail(at+".play", "%q is not a way of playing: they are %s (line %d)",
-				way, strings.Join(BuiltInWays, ", "), entry.Line)
+				way, strings.Join(append(slices.Clone(BuiltInWays), sortedKeys(g.wayNames)...), ", "), entry.Line)
 
 			return
 		}
