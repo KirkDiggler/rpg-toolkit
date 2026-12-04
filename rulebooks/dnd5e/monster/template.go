@@ -331,6 +331,13 @@ func kitOf(id string, lets json.RawMessage) (kit *kits.Kit, err error) {
 	if err != nil {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, err.Error())
 	}
+	for _, grant := range compiled.Kit.Grants {
+		// An effect written in place with `give` belongs to a thing; a stat block
+		// names an ability with `use`, and the abilities it reads have a word.
+		if _, named := wordOf(grant.Ability); !named {
+			return nil, rpgerr.New(rpgerr.CodeInvalidArgument, holder.Named+": lets writes `give`, which a thing gives its holder; a stat block's `lets` name an ability with `use`")
+		}
+	}
 	if err := compiled.Kit.Validate(holder); err != nil {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, err.Error())
 	}

@@ -78,3 +78,16 @@ func TestMergeTakesLetsWholeOrTheBases(t *testing.T) {
 }
 
 func guardRef() *core.Ref { return &core.Ref{Module: "dnd5e", Type: "monsters", ID: "guard"} }
+
+// A `give` entry is written by a thing, not by a stat block: a stat block that
+// writes one is refused under its own name, and the same entry written with
+// `use` is shown to compile.
+func TestAStatBlockThatWritesGiveIsRefusedAndOneThatWritesUseIsNot(t *testing.T) {
+	require.NoError(t, monster.CheckLets(&monster.CheckLetsInput{ID: "guard",
+		Lets: json.RawMessage(`[{"use":"second wind","with":{"level":1},"uses":{"max":1}}]`)}))
+
+	err := monster.CheckLets(&monster.CheckLetsInput{ID: "guard",
+		Lets: json.RawMessage(`[{"give":{"heal":5},"uses":{"max":1}}]`)})
+	require.Error(t, err)
+	assert.Equal(t, "stat block \"guard\": lets writes `give`, which a thing gives its holder; a stat block's `lets` name an ability with `use`", err.Error())
+}

@@ -28,7 +28,9 @@ type Modifier struct {
 	Amount int
 }
 
-// Declaration is one homogeneous pool and its sourced fixed contributions.
+// Declaration is one homogeneous pool and its sourced fixed contributions. A
+// declaration with no Dice and at least one modifier is a fixed heal: it rolls
+// nothing and gives exactly what its modifiers say.
 type Declaration struct {
 	Dice      string
 	Modifiers []Modifier
@@ -37,6 +39,9 @@ type Declaration struct {
 var notation = regexp.MustCompile(`^([1-9][0-9]*)d([1-9][0-9]*)$`)
 
 func (d Declaration) pool() (int, int, error) {
+	if d.Dice == "" && len(d.Modifiers) > 0 {
+		return 0, 0, nil
+	}
 	parts := notation.FindStringSubmatch(d.Dice)
 	if parts == nil {
 		return 0, 0, fmt.Errorf("healing dice must be an unsigned homogeneous pool")
@@ -95,21 +100,25 @@ func Resolve(ctx context.Context, declaration Declaration, source events.RollSou
 		return nil, err
 	}
 	count, size, _ := declaration.pool()
-	faces, err := roller.RollN(ctx, count, size)
-	if err != nil {
-		return nil, err
+	calculation := &events.RollCalculation{}
+	if count > 0 {
+		faces, err := roller.RollN(ctx, count, size)
+		if err != nil {
+			return nil, err
+		}
+		if len(faces) != count {
+			return nil, fmt.Errorf("healing roller returned %d faces, want %d", len(faces), count)
+		}
+		total := 0
+		for _, face := range faces {
+			total += face
+		}
+		calculation.Total = total
+		calculation.Components = []events.RollComponent{{
+			Source: source, Dice: &events.DiceTrace{Notation: declaration.Dice, DieSize: size,
+				OriginalRolls: append([]int(nil), faces...), FinalRolls: append([]int(nil), faces...), Subtotal: total},
+		}}
 	}
-	if len(faces) != count {
-		return nil, fmt.Errorf("healing roller returned %d faces, want %d", len(faces), count)
-	}
-	total := 0
-	for _, face := range faces {
-		total += face
-	}
-	calculation := &events.RollCalculation{Total: total, Components: []events.RollComponent{{
-		Source: source, Dice: &events.DiceTrace{Notation: declaration.Dice, DieSize: size,
-			OriginalRolls: append([]int(nil), faces...), FinalRolls: append([]int(nil), faces...), Subtotal: total},
-	}}}
 	for _, modifier := range declaration.Modifiers {
 		value := modifier.Amount
 		calculation.Components = append(calculation.Components, events.RollComponent{Source: modifier.Source, Modifier: &value})

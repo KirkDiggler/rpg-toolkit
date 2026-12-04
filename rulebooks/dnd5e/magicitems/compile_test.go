@@ -130,7 +130,7 @@ func TestCompileRefusals(t *testing.T) {
 		{"empty lets", "c", `{` + ok + `,"lets":[]}`, []string{`"c"`, "lets"}},
 		{"entry without use", "c", `{` + ok + `,"lets":[{"with":{"level":1}}]}`, []string{`"c"`, "use"}},
 		{"third wind", "c", `{` + ok + `,"lets":[{"use":"third wind","with":{"level":1}}]}`, []string{`"c"`, "use", "third wind", "second wind"}},
-		{"same use twice", "c", `{` + ok + `,"lets":[{"use":"second wind","with":{"level":1}},{"use":"second wind","with":{"level":2}}]}`, []string{`"c"`, "use", "second wind", "more than once"}},
+		{"same use twice", "c", `{` + ok + `,"lets":[{"use":"second wind","with":{"level":1}},{"use":"second wind","with":{"level":2}}]}`, []string{`"c"`, "lets", "second wind", "more than once"}},
 		{"cost zero", "c", `{` + ok + `,"charges":{"max":1},"lets":[{"use":"second wind","with":{"level":1},"cost":{"charges":0}}]}`, []string{`"c"`, "cost", "charges"}},
 		{"cost without charges", "c", `{` + ok + `,"lets":[{"use":"second wind","with":{"level":1},"cost":{"charges":1}}]}`, []string{`"c"`, "cost", "charges"}},
 		{"cost above max", "c", `{` + ok + `,"charges":{"max":1},"lets":[{"use":"second wind","with":{"level":1},"cost":{"charges":2}}]}`, []string{`"c"`, "lets[0]", "cost.charges is 2", "at most 1"}},

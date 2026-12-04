@@ -11,6 +11,7 @@ var (
 	actionFlurryStrike  = &core.Ref{Module: Module, Type: TypeActions, ID: "flurry_strike"}
 	actionUnarmedStrike = &core.Ref{Module: Module, Type: TypeActions, ID: "unarmed_strike"}
 	actionDeathSave     = &core.Ref{Module: Module, Type: TypeActions, ID: "death_save"}
+	actionHeal          = &core.Ref{Module: Module, Type: TypeActions, ID: "heal"}
 )
 
 // Actions provides type-safe, discoverable references to D&D 5e combat actions.
@@ -39,3 +40,8 @@ func (n actionsNS) UnarmedStrike() *core.Ref { return actionUnarmedStrike }
 
 // DeathSave returns the canonical ref for the separate death-saving-throw action.
 func (n actionsNS) DeathSave() *core.Ref { return actionDeathSave }
+
+// Heal returns the ref for the Heal action: the effect a thing gives its user
+// ("give: { heal: 2d4+2 }"), written in place by whoever authored the thing. It
+// is an action a thing lets its user take, not a class feature.
+func (n actionsNS) Heal() *core.Ref { return actionHeal }

@@ -33,8 +33,8 @@ func TestTheItemsWordsStartWithTheItemsOwnSixThenTheKits(t *testing.T) {
 	assert.Equal(t, []string{
 		"item name", "item slot", "item unique", "item charges", "item lets", "item value",
 		"charges max", "charges refills", "refills on",
-		"lets entry use", "lets entry with", "lets entry cost", "lets entry uses", "cost charges",
-		"uses max", "uses refills",
+		"lets entry use", "lets entry with", "lets entry cost", "lets entry uses", "lets entry give", "cost charges", "cost action",
+		"uses max", "uses refills", "give heal",
 	}, got)
 }
 

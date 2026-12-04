@@ -60,8 +60,8 @@ var unchangedGolden = map[string]golden{
 	"unknown item word":         {refused: true, want: "item \"it\": the item: unknown word `colour`; it is one of name, slot, unique, charges, lets, value"},
 	"unknown charges word":      {refused: true, want: "item \"it\": `charges`: unknown word `regain`; it is one of max, refills"},
 	"unknown refills word":      {refused: true, want: "item \"it\": `refills`: unknown word `when`; it is one of on"},
-	"unknown lets word":         {refused: true, want: "item \"it\": lets[0]: unknown word `when`; it is one of use, with, cost, uses"},
-	"unknown cost word":         {refused: true, want: "item \"it\": lets[0] `cost`: unknown word `gold`; it is one of charges"},
+	"unknown lets word":         {refused: true, want: "item \"it\": lets[0]: unknown word `when`; it is one of use, with, cost, uses, give"},
+	"unknown cost word":         {refused: true, want: "item \"it\": lets[0] `cost`: unknown word `gold`; it is one of charges, action"},
 	"bad slot":                  {refused: true, want: "item \"it\": `slot` is \"gloves\"; it is one of cloak, amulet, ring, belt, helm, boots"},
 	"no slot, lets":             {refused: false, want: "{\"ref\":{\"module\":\"site\",\"type\":\"items\",\"id\":\"it\"},\"name\":\"N\",\"slots\":null,\"grants\":{\"second-wind\":{\"ability\":{\"module\":\"dnd5e\",\"type\":\"features\",\"id\":\"second_wind\"},\"parameters\":{\"level\":1}}}}"},
 	"no slot, charges, no lets": {refused: true, want: "item \"it\": the item is not one the rulebook can run: item \"N\" keeps charges that nothing can spend: it names no grant to spend them on"},
@@ -152,7 +152,9 @@ func objectFor(t *testing.T, place magicitems.Place) map[string]any {
 	t.Helper()
 	obj := map[string]any{}
 	for _, w := range wordsAt(place) {
-		if !w.Required {
+		// The smallest entry writes one of `use` and `give`: the one the table
+		// lists first.
+		if !w.Required && (w.OrWord == "" || w.Word != "use") {
 			continue
 		}
 		obj[w.Word] = valueFor(t, w)
@@ -364,6 +366,13 @@ func TestRequiredWordsAreTheOnesTheCompilerNeeds(t *testing.T) {
 				continue
 			}
 			t.Run(string(place)+" "+w.Word, func(t *testing.T) {
+				if w.OrWord != "" {
+					// One of a pair is written: an entry that writes neither is
+					// refused, and one that writes either compiles.
+					_, err := compile(t, "it", itemAt(t, place, func(obj map[string]any) { delete(obj, w.Word); delete(obj, w.OrWord) }))
+					require.Error(t, err, "an entry that writes neither `use` nor `give` is refused")
+					return
+				}
 				without := itemAt(t, place, func(obj map[string]any) { delete(obj, w.Word) })
 				if w.Required {
 					_, err := compile(t, "it", without)
@@ -428,8 +437,8 @@ func TestWordsAreInTheOrderTheRefusalsOfferThem(t *testing.T) {
 	assert.Equal(t, []string{
 		"item.name", "item.slot", "item.unique", "item.charges", "item.lets", "item.value",
 		"charges.max", "charges.refills", "refills.on",
-		"lets entry.use", "lets entry.with", "lets entry.cost", "lets entry.uses", "cost.charges",
-		"uses.max", "uses.refills",
+		"lets entry.use", "lets entry.with", "lets entry.cost", "lets entry.uses", "lets entry.give", "cost.charges", "cost.action",
+		"uses.max", "uses.refills", "give.heal",
 	}, got)
 	for _, v := range find(t, magicitems.PlaceLetsEntry, "use").Values {
 		if len(v.With) == 0 {

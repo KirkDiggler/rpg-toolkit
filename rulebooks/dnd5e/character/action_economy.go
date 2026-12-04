@@ -306,7 +306,8 @@ func targetKindForRef(ref *core.Ref) TargetKind {
 	// both mean "do not prompt", and only Self also says whose sheet the effect
 	// lands on — which is the half a caller other than a prompt cares about.
 	case refs.Features.Rage().ID,
-		refs.Features.SecondWind().ID:
+		refs.Features.SecondWind().ID,
+		refs.Actions.Heal().ID:
 		return TargetKindSelf
 	// A feature that lands on somebody else. Help is the combat ability with
 	// this shape; Bardic Inspiration is the first FEATURE with it.

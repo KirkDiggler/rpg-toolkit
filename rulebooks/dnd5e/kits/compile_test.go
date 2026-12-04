@@ -84,8 +84,8 @@ func TestEveryRefusalReadsUnderTheHoldersNameWithTheItemsSentence(t *testing.T) 
 	}{
 		{"unknown charges word", `{"max": 1, "regain": 1}`, ``, "`charges`: unknown word `regain`; it is one of max, refills"},
 		{"unknown refills word", `{"max": 1, "refills": {"on": ["long rest"], "when": 1}}`, ``, "`refills`: unknown word `when`; it is one of on"},
-		{"unknown lets word", ``, `[{"use": "second wind", "with": {"level": 1}, "when": 1}]`, "lets[0]: unknown word `when`; it is one of use, with, cost, uses"},
-		{"unknown cost word", `{"max": 2}`, `[{"use": "second wind", "with": {"level": 1}, "cost": {"gold": 1}}]`, "lets[0] `cost`: unknown word `gold`; it is one of charges"},
+		{"unknown lets word", ``, `[{"use": "second wind", "with": {"level": 1}, "when": 1}]`, "lets[0]: unknown word `when`; it is one of use, with, cost, uses, give"},
+		{"unknown cost word", `{"max": 2}`, `[{"use": "second wind", "with": {"level": 1}, "cost": {"gold": 1}}]`, "lets[0] `cost`: unknown word `gold`; it is one of charges, action"},
 		{"bad rest", `{"max": 1, "refills": {"on": ["dawn"]}}`, ``, "`refills.on` has \"dawn\"; it is one of short rest, long rest"},
 		{"bad use", ``, `[{"use": "fireball"}]`, "lets[0]: `use` is \"fireball\"; it is one of action surge, rage, second wind"},
 		{"max zero", `{"max": 0}`, ``, "`charges.max` is 0; it is a whole number from 1 to 1000"},
@@ -104,7 +104,7 @@ func TestEveryRefusalReadsUnderTheHoldersNameWithTheItemsSentence(t *testing.T) 
 		{"bad uses rest", ``, `[{"use": "second wind", "with": {"level": 1}, "uses": {"max": 1, "refills": {"on": ["dawn"]}}}]`, "lets[0] `uses.refills.on` has \"dawn\"; it is one of short rest, long rest"},
 		{"uses rest twice", ``, `[{"use": "second wind", "with": {"level": 1}, "uses": {"max": 1, "refills": {"on": ["long rest", "long rest"]}}}]`, "lets[0] `uses.refills.on` names \"long rest\" more than once"},
 		{"uses not an object", ``, `[{"use": "second wind", "with": {"level": 1}, "uses": 3}]`, "lets[0] `uses` must be an object of words"},
-		{"same ability twice", ``, `[{"use": "second wind", "with": {"level": 1}}, {"use": "second wind", "with": {"level": 2}}]`, "`use` names \"second wind\" more than once; each entry uses a different ability"},
+		{"same ability twice", ``, `[{"use": "second wind", "with": {"level": 1}}, {"use": "second wind", "with": {"level": 2}}]`, "lets writes \"second wind\" more than once; each entry is a different ability or effect"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
