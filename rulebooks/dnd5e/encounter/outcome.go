@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/clock"
@@ -395,6 +396,32 @@ type TableStepDetail struct {
 	// RecordOnly tells the step to no one: it is in the run's record
 	// (ReadRecord) and in no member's story. It cannot be set with Told.
 	RecordOnly bool `json:"-"`
+
+	// Note, when set, leaves a note with the members who saw what the step
+	// shows (rpg-project#1527): each holder comes to hold Topic about Subject,
+	// by sight, quietly, after the step's beat is appended. Nil leaves none.
+	// It is what the step does, not part of it, so it is not in the payload.
+	Note *TableNote `json:"-"`
+}
+
+// TableNote is the note a table step leaves.
+//
+// Each holder holds Topic about Subject through the channel of sight, in the
+// same note store a line's note lands in, so every reader of a note sees it
+// (a machine waiting on `topic:<id>`, the `noted` condition, a line's `noted`
+// requirement). It is held QUIETLY: no `recognized` beat is told to the holder
+// or to anyone, the holder's machine still wakes, and [Encounter.noteRevision]
+// leaves it out, so the subject can learn nothing of it from anything she
+// reads. Nothing is known faction-wide: no fact is written, and only the named
+// holders hold it.
+type TableNote struct {
+	// Topic is the topic held. Required.
+	Topic TopicID
+	// Subject is who the note is about: a current member.
+	Subject MemberID
+	// Holders are the members who hold it: current members, none the
+	// Subject, none named twice.
+	Holders []MemberID
 }
 
 // ExperienceDetail is the closed, rulebook-neutral story shape for one grant
@@ -881,6 +908,9 @@ func (e *Encounter) prepareUnit(index int, unit TrainUnit) (preparedUnit, error)
 	if in.Kind == OutcomeStruck || in.Kind == OutcomeMissed || in.Kind == OutcomeWarded {
 		prepared.worldActor = in.Actor
 	}
+	if in.Kind == OutcomeTableStep && in.Table.Note != nil {
+		prepared.land = func() error { return e.landTableNote(in.Table.Table, in.Table.Note) }
+	}
 	if in.Kind == OutcomeStruck || in.Kind == OutcomeMissed {
 		// subjects[1:] is the validated, sorted target list for these two
 		// kinds: only [OutcomeExperienceGained] puts anything else in there,
@@ -1137,6 +1167,49 @@ func (e *Encounter) TellConcentration(in *TellConcentrationInput) (*TellConcentr
 	return &TellConcentrationOutput{Seqs: landed[0].FollowUpSeqs, IntelDeltas: intelDeltas}, nil
 }
 
+// checkTableNote refuses a table step's note that cannot be held, with
+// [ErrInvalidData] before anything is appended; a member who is not current
+// is [ErrNotMember] as well.
+func (e *Encounter) checkTableNote(n *TableNote) error {
+	if n == nil {
+		return nil
+	}
+	if n.Topic == "" {
+		return fmt.Errorf("record: a table note names no topic: %w", ErrInvalidData)
+	}
+	if _, ok := e.members[n.Subject]; !ok {
+		return fmt.Errorf("record: a table note is about %q, who is not a member: %w: %w", n.Subject, ErrInvalidData, ErrNotMember)
+	}
+	seen := make(map[MemberID]bool, len(n.Holders))
+	for _, h := range n.Holders {
+		switch {
+		case h == n.Subject:
+			return fmt.Errorf("record: a table note is held by %q, who it is about: %w", h, ErrInvalidData)
+		case seen[h]:
+			return fmt.Errorf("record: a table note is held by %q twice: %w", h, ErrInvalidData)
+		}
+		if _, ok := e.members[h]; !ok {
+			return fmt.Errorf("record: a table note is held by %q, who is not a member: %w: %w", h, ErrInvalidData, ErrNotMember)
+		}
+		seen[h] = true
+	}
+	return nil
+}
+
+// landTableNote lands a table step's note: each holder, in sorted order, comes
+// to hold the topic about the subject by sight, quietly
+// ([recognitionLine.quiet]) and marked as a table's ([recognitionLine.table]).
+func (e *Encounter) landTableNote(table string, n *TableNote) error {
+	now := uint64(e.clock.ToData().HighWater)
+	for _, holder := range slices.Sorted(slices.Values(n.Holders)) {
+		line := recognitionLine{at: now, holdersOnly: true, quiet: true, table: table}
+		if err := e.holdTopic(sightReach{}, holder, []MemberID{n.Subject}, n.Topic, "sight", line); err != nil {
+			return fmt.Errorf("record: table note for %q: %w", holder, err)
+		}
+	}
+	return nil
+}
+
 // prepareRecord validates and marshals an outcome without mutating Story.
 // Cast transactions reuse it so an invalid later result cannot strand an attack.
 func (e *Encounter) prepareRecord(in *RecordInput) ([]preparedActivationBeat, error) {
@@ -1232,6 +1305,9 @@ func (e *Encounter) prepareRecord(in *RecordInput) ([]preparedActivationBeat, er
 				return nil, fmt.Errorf("record: a table step is told to %q, who is not a member: %w", id, ErrNotMember)
 			}
 			seen[id] = true
+		}
+		if err := e.checkTableNote(in.Table.Note); err != nil {
+			return nil, err
 		}
 	} else if in.Table != nil {
 		return nil, fmt.Errorf("record: table step detail does not match outcome kind %q: %w", in.Kind, ErrInvalidData)
