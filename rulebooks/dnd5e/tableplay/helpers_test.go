@@ -143,16 +143,26 @@ func kinds(steps []tableplay.Step) []tableplay.StepKind {
 	return out
 }
 
-// guardAWants is guard-a's eight steps, the hand after the deal's first turn.
+// guardAWants is guard-a's steps, the hand after the deal's first turn: each
+// roll is rolled, cupped, shown (a guard's roll goes under the cup, as a
+// player's does), then kept.
 func guardAWants() []want {
 	return []want{
 		{kind: tableplay.StepRolled, seat: "guard-a", faces: []int{3, 3, 5, 2, 6}},
+		{kind: tableplay.StepCupped, seat: "guard-a"},
+		{kind: tableplay.StepShown, seat: "guard-a", faces: []int{3, 3, 5, 2, 6}},
 		{kind: tableplay.StepKept, seat: "guard-a", faces: []int{3, 3}, kept: []int{3, 3}},
 		{kind: tableplay.StepRolled, seat: "guard-a", faces: []int{1, 4, 6}},
+		{kind: tableplay.StepCupped, seat: "guard-a"},
+		{kind: tableplay.StepShown, seat: "guard-a", faces: []int{1, 4, 6}},
 		{kind: tableplay.StepKept, seat: "guard-a", faces: []int{1}, kept: []int{3, 3, 1}, total: 1},
 		{kind: tableplay.StepRolled, seat: "guard-a", faces: []int{3, 2}},
+		{kind: tableplay.StepCupped, seat: "guard-a"},
+		{kind: tableplay.StepShown, seat: "guard-a", faces: []int{3, 2}},
 		{kind: tableplay.StepKept, seat: "guard-a", faces: []int{3}, kept: []int{3, 3, 1, 3}, total: 1},
 		{kind: tableplay.StepRolled, seat: "guard-a", faces: []int{2}},
+		{kind: tableplay.StepCupped, seat: "guard-a"},
+		{kind: tableplay.StepShown, seat: "guard-a", faces: []int{2}},
 		{kind: tableplay.StepKept, seat: "guard-a", faces: []int{2}, kept: []int{3, 3, 1, 3, 2}, done: true, total: 3},
 	}
 }
@@ -160,12 +170,20 @@ func guardAWants() []want {
 func guardBWants() []want {
 	return []want{
 		{kind: tableplay.StepRolled, seat: "guard-b", faces: []int{2, 2, 2, 2, 2}},
+		{kind: tableplay.StepCupped, seat: "guard-b"},
+		{kind: tableplay.StepShown, seat: "guard-b", faces: []int{2, 2, 2, 2, 2}},
 		{kind: tableplay.StepKept, seat: "guard-b", faces: []int{2}, kept: []int{2}, total: 2},
 		{kind: tableplay.StepRolled, seat: "guard-b", faces: []int{3, 1, 6, 6}},
+		{kind: tableplay.StepCupped, seat: "guard-b"},
+		{kind: tableplay.StepShown, seat: "guard-b", faces: []int{3, 1, 6, 6}},
 		{kind: tableplay.StepKept, seat: "guard-b", faces: []int{3, 1}, kept: []int{2, 3, 1}, total: 3},
 		{kind: tableplay.StepRolled, seat: "guard-b", faces: []int{6, 5}},
+		{kind: tableplay.StepCupped, seat: "guard-b"},
+		{kind: tableplay.StepShown, seat: "guard-b", faces: []int{6, 5}},
 		{kind: tableplay.StepKept, seat: "guard-b", faces: []int{5}, kept: []int{2, 3, 1, 5}, total: 8},
 		{kind: tableplay.StepRolled, seat: "guard-b", faces: []int{4}},
+		{kind: tableplay.StepCupped, seat: "guard-b"},
+		{kind: tableplay.StepShown, seat: "guard-b", faces: []int{4}},
 		{kind: tableplay.StepKept, seat: "guard-b", faces: []int{4}, kept: []int{2, 3, 1, 5, 4}, done: true, total: 12},
 	}
 }
