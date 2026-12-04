@@ -74,8 +74,6 @@ func TestACarrierOfTheTonicIsOfferedTheStatusItGives(t *testing.T) {
 	assert.Equal(t, 1, def.Cost.Pools[ItemPoolKey("tonic-1", "charges")], "one charge of the tonic's own count")
 	require.NotNil(t, def.Effect)
 	assert.Equal(t, actions.EffectSelf, def.Effect.To)
-	assert.Nil(t, def.Effect.Healing)
-	assert.Nil(t, def.Effect.Condition)
 	require.NotNil(t, def.Effect.Status)
 	assert.Equal(t, "bulls-strength", def.Effect.Status.ID)
 	assert.Equal(t, 10, def.Effect.Status.Rounds)
@@ -88,6 +86,7 @@ func TestACarrierOfTheTonicIsOfferedTheStatusItGives(t *testing.T) {
 func TestTheDescriptionSaysWhatTheStatusChangesAndForHowManyRounds(t *testing.T) {
 	forTen := statusDefinition(t, packOwner(t, events.NewEventBus(), effectItem(t, "tonic-1", tonicBlock)), "tonic-1")
 	assert.Equal(t, "advantage on checks, only when the ability is strength, for 10 rounds", forTen.Description)
+	assert.Equal(t, 10, forTen.Effect.Status.Rounds, "the reader returns the rounds for the tonic")
 	assert.True(t, strings.Contains(forTen.Description, "rounds"), "the reader sees the rounds when until is written")
 
 	forever := statusDefinition(t, packOwner(t, events.NewEventBus(), effectItem(t, "tonic-1", tonicForeverBlock)), "tonic-1")

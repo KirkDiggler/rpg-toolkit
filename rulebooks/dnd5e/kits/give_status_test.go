@@ -87,8 +87,10 @@ func TestEveryRefusalOfAStatusGiveReadsAsAnAuthorWouldRead(t *testing.T) {
 			"lets[0] `give.until`: unknown word `days`; it is one of rounds"},
 		{"until on a status that holds nothing", `{"max": 1}`, `[{"give": {"status": "glow", "until": {"rounds": 3}, "defined": ` + glow + `}` + paid + `}]`,
 			"lets[0] `give.until` for \"glow\": status: not a status this engine can run: until: a status with no changes holds nothing, so it has no time to last"},
-		{"with on a give", `{"max": 1}`, `[{"give": {` + status + `, ` + defined + `}, "with": {"level": 1}` + paid + `}]`,
-			"lets[0] `with` belongs to `use`; a `give` takes its words inside `give`"},
+		{"with on a status give", `{"max": 1}`, `[{"give": {` + status + `, ` + defined + `}, "with": {"level": 1}` + paid + `}]`,
+			"lets[0] `with` belongs to `use`; a `give` status takes its values in `give.status`, `give.until` and `give.defined`"},
+		{"with on a give of neither yet", `{"max": 1}`, `[{"give": {}, "with": {"level": 1}` + paid + `}]`,
+			"lets[0] `with` belongs to `use`; a `give` heal takes its amount in `give.heal` and a `give` status takes its values in `give.status`, `give.until` and `give.defined`"},
 		{"paid from nothing", ``, `[{"give": {` + status + `, ` + defined + `}}]`,
 			"lets[0] `give` is paid from a count; write `cost` or `uses`"},
 		{"use status", `{"max": 1}`, `[{"use": "status"` + paid + `}]`,
@@ -130,7 +132,6 @@ func TestTheGiveWordsListStatusUntilAndDefinedAndEveryLabelReadsLowerCase(t *tes
 
 	assert.Equal(t, "status", byKey["give heal"].OrWord)
 	assert.Equal(t, "heal", byKey["give status"].OrWord)
-	assert.False(t, byKey["give status"].Required)
 	assert.Equal(t, kits.ShapeText, byKey["give status"].Shape)
 	assert.Equal(t, "", byKey["give until"].OrWord)
 	assert.Equal(t, kits.ShapeEntries, byKey["give until"].Shape)
@@ -140,6 +141,7 @@ func TestTheGiveWordsListStatusUntilAndDefinedAndEveryLabelReadsLowerCase(t *tes
 	rounds := byKey["until rounds"]
 	assert.Equal(t, kits.ShapeWholeNumber, rounds.Shape)
 	assert.True(t, rounds.Required)
+	assert.False(t, byKey["give status"].Required, "read the same way as rounds.Required, which is true above")
 	assert.Equal(t, &kits.Bounds{Min: 1, Max: 1000}, rounds.Bounds)
 
 	for _, key := range []string{"give status", "give until", "give defined", "until rounds"} {

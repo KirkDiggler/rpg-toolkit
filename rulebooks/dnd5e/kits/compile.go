@@ -358,7 +358,7 @@ func giveEffects() []string {
 // use takes, which is the entry's `cost.action`.
 func (c *compiler) give(giveRaw json.RawMessage, obj, cost map[string]json.RawMessage, where string) (string, Grant, error) {
 	if _, ok := obj[wordWith]; ok {
-		return "", Grant{}, c.refuse("%s `with` belongs to `use`; a `give` takes its words inside `give`", where)
+		return "", Grant{}, c.refuse("%s `with` belongs to `use`; %s", where, withInsteadOf(giveRaw))
 	}
 	give, err := c.object(giveRaw, where+" `give`")
 	if err != nil {
@@ -389,6 +389,26 @@ func (c *compiler) give(giveRaw json.RawMessage, obj, cost map[string]json.RawMe
 		return c.giveHeal(give, action, where)
 	}
 	return c.giveStatus(give, action, where)
+}
+
+// withInsteadOf says where the values of the `give` that met a `with` go: the
+// heal's amount, a status's words, or both when the `give` is not yet either.
+func withInsteadOf(giveRaw json.RawMessage) string {
+	const (
+		heal   = "a `give` heal takes its amount in `give.heal`"
+		status = "a `give` status takes its values in `give.status`, `give.until` and `give.defined`"
+	)
+	var give map[string]json.RawMessage
+	_ = json.Unmarshal(giveRaw, &give)
+	_, hasHeal := give[wordHeal]
+	_, hasStatus := give[wordStatus]
+	switch {
+	case hasHeal && !hasStatus:
+		return heal
+	case hasStatus && !hasHeal:
+		return status
+	}
+	return heal + " and " + status
 }
 
 // giveHeal reads a `give` that heals. `until` and `defined` belong to a status.

@@ -109,7 +109,7 @@ func TestEveryRefusalOfAGiveEntryReadsAsAnAuthorWouldRead(t *testing.T) {
 		{"action on use", `{"max": 1}`, `[{"use": "second wind", "with": {"level": 1}, "cost": {"charges": 1, "action": "bonus"}}]`,
 			"lets[0] `cost.action` belongs to `give`; a named ability brings its own action"},
 		{"with on give", `{"max": 1}`, `[{` + heal + `, "with": {"level": 1}, "cost": {"charges": 1}}]`,
-			"lets[0] `with` belongs to `use`; a `give` takes its words inside `give`"},
+			"lets[0] `with` belongs to `use`; a `give` heal takes its amount in `give.heal`"},
 		{"a heal paid from nothing", ``, `[{` + heal + `}]`,
 			"lets[0] `give` is paid from a count; write `cost` or `uses`"},
 		{"two heals", `{"max": 2}`, `[{` + heal + `, "cost": {"charges": 1}}, {"give": {"heal": 5}, "cost": {"charges": 1}}]`,
@@ -166,6 +166,7 @@ func TestTheLabelsAnAuthorReadsForGiveHealAndAction(t *testing.T) {
 
 	require.Contains(t, byKey, "give heal")
 	assert.Equal(t, "regains {value} hit points", byKey["give heal"].Label)
+	assert.True(t, byKey["charges max"].Required, "the reader shows a required word first")
 	assert.False(t, byKey["give heal"].Required, "heal and status are a pair: neither is required alone")
 	assert.Equal(t, "status", byKey["give heal"].OrWord)
 
