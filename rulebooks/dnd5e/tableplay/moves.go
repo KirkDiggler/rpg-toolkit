@@ -30,6 +30,11 @@ type DealInput struct {
 	// Decider names the way each guard keeps. Nil is the default decider:
 	// best-two for every guard.
 	Decider Decider
+
+	// Checker rolls a guard's Perception when its way watches, the same seam a
+	// player's Watch uses. Nil is fine unless a guard's way watches, which
+	// refuses the verb (ErrNilInput) before any roll.
+	Checker Checker
 }
 
 // DealOutput is the result of Deal.
@@ -110,7 +115,7 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	if err := w.record(opened.Milestones, in.Member, nil); err != nil {
 		return nil, err
 	}
-	if err := w.finish(ctx, in.Roller, in.Decider); err != nil {
+	if err := w.finish(ctx, in.Roller, in.Decider, in.Checker); err != nil {
 		return nil, err
 	}
 	return &DealOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
@@ -191,6 +196,11 @@ type KeepInput struct {
 	// Decider names the way each guard keeps. Nil is the default decider:
 	// best-two for every guard.
 	Decider Decider
+
+	// Checker rolls a guard's Perception when its way watches, the same seam a
+	// player's Watch uses. Nil is fine unless a guard's way watches, which
+	// refuses the verb (ErrNilInput) before any roll.
+	Checker Checker
 }
 
 // KeepOutput is the result of Keep.
@@ -223,7 +233,7 @@ func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 	if err := w.record(keep.Milestones, "", keep); err != nil {
 		return nil, err
 	}
-	if err := w.finish(ctx, in.Roller, in.Decider); err != nil {
+	if err := w.finish(ctx, in.Roller, in.Decider, in.Checker); err != nil {
 		return nil, err
 	}
 	return &KeepOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil

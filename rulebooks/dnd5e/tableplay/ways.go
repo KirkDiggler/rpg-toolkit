@@ -118,6 +118,23 @@ func recklessPicks(rules tablegame.Rules, showing []int) []int {
 type WayDef struct {
 	Keep      Way   `json:"keep,omitempty"`
 	KeepFaces []int `json:"keep_faces,omitempty"`
+
+	// Watch is when a guard playing this way watches the hand, and nil is
+	// never (the built-in ways never watch). Omitted when nil.
+	Watch *WatchDef `json:"watch,omitempty"`
+}
+
+// WatchDef is when a way watches: always, or when the pot at the guard's
+// decision (before his first roll of the hand) is at least PotAtLeast copper.
+// Exactly one is set. The way itself has no chance in it.
+type WatchDef struct {
+	Always     bool `json:"always,omitempty"`
+	PotAtLeast int  `json:"pot_at_least,omitempty"`
+}
+
+// watches reports whether the way watches a hand whose pot is pot.
+func (d WatchDef) watches(pot int) bool {
+	return d.Always || pot >= d.PotAtLeast
 }
 
 // checkWays refuses a way the game cannot define: a name that is blank or a
@@ -144,6 +161,16 @@ func checkWays(g Game) error {
 			return fmt.Errorf("%w: way %q keeps by %q, which is not a keep rule: they are %s", ErrBadSettings, name, def.Keep, builtInList())
 		case def.KeepFaces != nil && len(def.KeepFaces) == 0:
 			return fmt.Errorf("%w: way %q has no keep faces: list at least one, or write `keep`", ErrBadSettings, name)
+		}
+		if def.Watch != nil {
+			switch w := *def.Watch; {
+			case w.Always && w.PotAtLeast != 0:
+				return fmt.Errorf("%w: way %q watches both always and by the pot: write one", ErrBadSettings, name)
+			case !w.Always && w.PotAtLeast == 0:
+				return fmt.Errorf("%w: way %q has a watch that says nothing: write `always` or a pot of at least 1 copper", ErrBadSettings, name)
+			case w.PotAtLeast < 0:
+				return fmt.Errorf("%w: way %q watches at a pot of at least %d copper, which is less than nothing: write 1 or more", ErrBadSettings, name, w.PotAtLeast)
+			}
 		}
 		for i, face := range def.KeepFaces {
 			if face < 1 || face > g.Rules.Sides {

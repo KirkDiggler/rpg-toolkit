@@ -61,6 +61,11 @@ type FoldSeatInput struct {
 	// Decider names the way each guard keeps. Nil is the default decider:
 	// best-two for every guard.
 	Decider Decider
+
+	// Checker rolls a guard's Perception when its way watches, the same seam a
+	// player's Watch uses. Nil is fine unless a guard's way watches, which
+	// refuses the verb (ErrNilInput) before any roll.
+	Checker Checker
 }
 
 // FoldSeatOutput is the result of FoldSeat.
@@ -100,7 +105,7 @@ func FoldSeat(ctx context.Context, in *FoldSeatInput) (*FoldSeatOutput, error) {
 	if err := w.record(folded.Milestones, "", nil); err != nil {
 		return nil, err
 	}
-	if err := w.finish(ctx, in.Roller, in.Decider); err != nil {
+	if err := w.finish(ctx, in.Roller, in.Decider, in.Checker); err != nil {
 		return nil, err
 	}
 
@@ -116,6 +121,11 @@ type UnseatInput struct {
 	// Decider names the way each guard keeps. Nil is the default decider:
 	// best-two for every guard.
 	Decider Decider
+
+	// Checker rolls a guard's Perception when its way watches, the same seam a
+	// player's Watch uses. Nil is fine unless a guard's way watches, which
+	// refuses the verb (ErrNilInput) before any roll.
+	Checker Checker
 }
 
 // UnseatOutput is the result of Unseat.
@@ -141,7 +151,7 @@ func Unseat(ctx context.Context, in *UnseatInput) (*UnseatOutput, error) {
 	if !w.seated(in.Member) {
 		return nil, fmt.Errorf("%w: %s", ErrNotSeated, in.Member)
 	}
-	if err := w.takeOff(ctx, in.Member, in.Roller, in.Decider); err != nil {
+	if err := w.takeOff(ctx, in.Member, in.Roller, in.Decider, in.Checker); err != nil {
 		return nil, err
 	}
 
