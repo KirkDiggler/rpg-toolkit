@@ -19,7 +19,7 @@ statuses:
     name: Bull's strength
     changes:
       - advantage: checks
-        when: { ability: str }
+        when: { ability: strength }
     maintenance: [ { ends_on: rest } ]
     again: ignored
   ox-hide:
