@@ -570,7 +570,9 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 		}
 		cheats := make([]tableplay.Cheat, 0, len(table.Game.Cheats))
 		for _, cheat := range table.Game.Cheats {
-			cheats = append(cheats, tableplay.Cheat{Name: cheat.Name, Kind: cheat.Kind, Skill: cheat.Skill})
+			cheats = append(cheats, tableplay.Cheat{
+				Name: cheat.Name, Kind: cheat.Kind, Skill: cheat.Skill, UsesPerHand: cheat.UsesPerHand,
+			})
 		}
 		settings := tableplay.Settings{
 			ID: table.ID, Name: table.Name, Stake: stake, Seats: seats,

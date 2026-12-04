@@ -30,6 +30,14 @@ func sittingStake(copper int, out ...string) tableplay.SittingData {
 	}
 }
 
+// sittingLimited is a sitting whose game writes a turn limit.
+func sittingLimited(limit int) tableplay.SittingData {
+	data := sittingStake(20)
+	data.Settings.Game.Cheats = []tableplay.Cheat{{Name: "palm", Kind: "turn", UsesPerHand: limit}}
+
+	return data
+}
+
 // refusals is every table refusal with the sentence a player reads.
 var refusals = []struct {
 	name     string
@@ -54,8 +62,10 @@ var refusals = []struct {
 		"A hand needs at least two players who can be dealt in."},
 	{"already watching", tableplay.ErrAlreadyWatching, sittingStake(20), ErrAlreadyWatching,
 		"You are already watching this hand."},
-	{"already turned", tableplay.ErrAlreadyTurned, sittingStake(20), ErrAlreadyTurned,
-		"You have already turned a die this hand."},
+	{"turn limit of two", tableplay.ErrAlreadyTurned, sittingLimited(2), ErrAlreadyTurned,
+		"You have turned 2 dice this hand, the most this table's game allows."},
+	{"turn limit of one", tableplay.ErrAlreadyTurned, sittingLimited(1), ErrAlreadyTurned,
+		"You have turned 1 die this hand, the most this table's game allows."},
 	{"cheat not allowed", tableplay.ErrCheatNotAllowed, sittingStake(20), ErrCheatNotAllowed,
 		"This table does not allow that."},
 	{"barred", tableplay.ErrBarred, sittingStake(20), ErrBarred, "You are barred from this table."},
