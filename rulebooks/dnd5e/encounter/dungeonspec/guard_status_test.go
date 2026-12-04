@@ -129,3 +129,30 @@ func TestTheStatusGuardWordIsInTheMachineWordsTable(t *testing.T) {
 	}
 	require.True(t, found)
 }
+
+// A word refused AT a guard of the `when` is told as an unknown guard word,
+// wherever the guard stands; a key refused INSIDE a word's body is told at its
+// own level, naming that word and the keys it takes (review of 2808).
+func TestAKeyInsideAGuardWordsBodyIsToldAtItsOwnLevel(t *testing.T) {
+	const words = "all, any, not, fact, flag, scope, rounds"
+	for name, c := range map[string]struct{ when, sentence string }{
+		"a word at the top":   {`{ mood: calm }`, "`mood` is not a word a routine's `when` reads: they are " + words},
+		"a word under not":    {`{ not: { mood: calm } }`, "`mood` is not a word a routine's `when` reads: they are " + words},
+		"a word under all":    {`{ all: [ { flag: x }, { mood: calm } ] }`, "`mood` is not a word a routine's `when` reads: they are " + words},
+		"a word under any":    {`{ any: [ { mood: calm } ] }`, "`mood` is not a word a routine's `when` reads: they are " + words},
+		"fact at the top":     {`{ fact: { nme: "status:drunk", op: eq, value: true } }`, "`nme` is not a key of `fact` in a routine's `when`: it takes name, op, value"},
+		"fact under not":      {`{ not: { fact: { nme: a } } }`, "`nme` is not a key of `fact` in a routine's `when`: it takes name, op, value"},
+		"fact under all":      {`{ all: [ { flag: x }, { fact: { nme: a } } ] }`, "`nme` is not a key of `fact` in a routine's `when`: it takes name, op, value"},
+		"fact under any":      {`{ any: [ { fact: { nme: a } } ] }`, "`nme` is not a key of `fact` in a routine's `when`: it takes name, op, value"},
+		"rounds at the top":   {`{ rounds: { atleast: 2 } }`, "`atleast` is not a key of `rounds` in a routine's `when`: it takes op, n"},
+		"rounds under not":    {`{ not: { rounds: { atleast: 2 } } }`, "`atleast` is not a key of `rounds` in a routine's `when`: it takes op, n"},
+		"rounds under any":    {`{ any: [ { rounds: { atleast: 2 } } ] }`, "`atleast` is not a key of `rounds` in a routine's `when`: it takes op, n"},
+		"scope at the top":    {`{ scope: { bogus: 1 } }`, "`bogus` is not a key of `scope` in a routine's `when`: it takes within, regions"},
+		"scope under not":     {`{ not: { scope: { bogus: 1 } } }`, "`bogus` is not a key of `scope` in a routine's `when`: it takes within, regions"},
+		"scope under all/any": {`{ all: [ { any: [ { scope: { bogus: 1 } } ] } ] }`, "`bogus` is not a key of `scope` in a routine's `when`: it takes within, regions"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			requireExactDefect(t, refusals(t, guardSite(drunkStatuses, c.when)), "behaviorDefinitions.moody.recipe", c.sentence)
+		})
+	}
+}

@@ -9,6 +9,8 @@ import (
 	json "encoding/json/v2"
 	"fmt"
 	"math"
+	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -226,6 +228,8 @@ func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec, stat
 				return behaviorSourceError(path+".recipe", hasOnlyLines)
 			} else if word, ok := unknownGuardWord(msg); ok {
 				return behaviorSourceError(path+".recipe", unknownGuardWordSentence(word))
+			} else if word, body, ok := unknownGuardBodyKey(msg); ok {
+				return behaviorSourceError(path+".recipe", unknownGuardBodyKeySentence(word, body))
 			}
 			return behaviorSourceError(path+".recipe", err.Error())
 		}
@@ -960,24 +964,74 @@ func readOfAThing(giveAt string, g *GiveSpec, things map[string]bool, add errSin
 	return ok
 }
 
-// guardWords are the keys a routine's `when` reads, as the machine writes them.
-var guardWords = []string{"all", "any", "not", "fact", "flag", "scope", "rounds"}
+// guardWords are the keys a routine's `when` reads, as the machine writes
+// them: the json tags of [machine.Guard], so a word the machine gains is in the
+// sentence the day it does.
+var guardWords = jsonKeysOf(reflect.TypeOf(machine.Guard{}))
 
-// unknownGuardWord is the word the machine refused in a `when`, read out of
-// its error, and whether the error was that refusal.
+// guardBodyKeys are the keys each guard word that holds a body takes, from the
+// json tags of the machine's own leaf types.
+var guardBodyKeys = map[string][]string{
+	"fact":   jsonKeysOf(reflect.TypeOf(machine.FactLeaf{})),
+	"scope":  jsonKeysOf(reflect.TypeOf(machine.ScopeLeaf{})),
+	"rounds": jsonKeysOf(reflect.TypeOf(machine.RoundsLeaf{})),
+}
+
+// jsonKeysOf is a struct's json keys in field order.
+func jsonKeysOf(t reflect.Type) []string {
+	var keys []string
+	for i := 0; i < t.NumField(); i++ {
+		if name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ","); name != "" && name != "-" {
+			keys = append(keys, name)
+		}
+	}
+
+	return keys
+}
+
+// unknownMember reads the machine's refusal of an object key: the key, and the
+// JSON pointer of the object that did not take it.
+var unknownMember = regexp.MustCompile(`unknown object member name "([^"]+)" within "([^"]*)"`)
+
+// whenLevel is a pointer that ends AT a guard: the transition's `when`, or a
+// guard nested under it by not, all or any.
+var whenLevel = regexp.MustCompile(`/when(/not|/all/[0-9]+|/any/[0-9]+)*$`)
+
+// whenBody is a pointer that ends in the body of a guard word that has one.
+var whenBody = regexp.MustCompile(`/when(?:/not|/all/[0-9]+|/any/[0-9]+)*/(fact|scope|rounds)$`)
+
+// unknownGuardWord is the word the machine refused AT a guard of a routine's
+// `when`, read out of its error, and whether the error was that refusal. A key
+// refused inside a word's body is not this: see [unknownGuardBodyKey].
 func unknownGuardWord(msg string) (string, bool) {
-	const marker = `unknown object member name "`
-	i := strings.Index(msg, marker)
-	if i < 0 || !strings.Contains(msg, "/when") {
-		return "", false
-	}
-	rest := msg[i+len(marker):]
-	j := strings.Index(rest, `"`)
-	if j <= 0 {
+	m := unknownMember.FindStringSubmatch(msg)
+	if m == nil || !whenLevel.MatchString(m[2]) {
 		return "", false
 	}
 
-	return rest[:j], true
+	return m[1], true
+}
+
+// unknownGuardBodyKey is the key the machine refused inside the body of a
+// guard word, and that word.
+func unknownGuardBodyKey(msg string) (key, body string, ok bool) {
+	m := unknownMember.FindStringSubmatch(msg)
+	if m == nil {
+		return "", "", false
+	}
+	at := whenBody.FindStringSubmatch(m[2])
+	if at == nil {
+		return "", "", false
+	}
+
+	return m[1], at[1], true
+}
+
+// unknownGuardBodyKeySentence says which word's body did not take a key, and
+// the keys that body takes.
+func unknownGuardBodyKeySentence(key, body string) string {
+	return fmt.Sprintf("`%s` is not a key of `%s` in a routine's `when`: it takes %s",
+		key, body, strings.Join(guardBodyKeys[body], ", "))
 }
 
 // unknownGuardWordSentence says, in an author's words, that a routine's `when`
