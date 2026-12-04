@@ -85,6 +85,20 @@ func (s *ActivationTestSuite) holder(items ...magicitems.Data) *character.Data {
 	return data
 }
 
+// holderWearingTheCloak is the holder with the cloak worn, through the door the
+// rulebook offers (Character.EquipItem) before the sheet is turned into data and
+// before any resolution is run. The cloak must be among the items.
+func (s *ActivationTestSuite) holderWearingTheCloak(items ...magicitems.Data) *character.Data {
+	data := s.holder(items...)
+	sheet, err := character.Load(s.ctx, data)
+	s.Require().NoError(err)
+	s.Require().NoError(sheet.EquipItem(character.SlotCloak, "cloak-1"))
+	worn, err := sheet.ToData()
+	s.Require().NoError(err)
+
+	return worn
+}
+
 // resolveGrant resolves one grant of an owned item the way the session does and
 // returns the output: the sheet describes the grant, the description becomes an
 // action, its cost is paid at the door on the given turn.
@@ -194,8 +208,7 @@ func (s *ActivationTestSuite) TestAThingWhoseChargeRefillsIsSpentButNotNamedUsed
 // USED UP TEST 4. A worn cloak with one charge, spent, stays on the sheet and is
 // not named. The same list is first shown to hold a draught used the turn before.
 func (s *ActivationTestSuite) TestAWornCloaksSpentChargeIsNotNamedUsedUp() {
-	data := s.holder(s.draught("draught-1"), s.ownedThing("cloak-1", s.wornCloakDescription()))
-	data.EquipmentSlots = character.EquipmentSlots{character.SlotCloak: "cloak-1"}
+	data := s.holderWearingTheCloak(s.draught("draught-1"), s.ownedThing("cloak-1", s.wornCloakDescription()))
 
 	first := s.resolveGrant(data, "draught-1", 1)
 	s.Require().Equal([]UsedUpItem{s.usedUpEntry("draught-1", "Healing draught")}, first.UsedUp,
@@ -220,10 +233,11 @@ func (s *ActivationTestSuite) TestAnInteractionThatPaysNothingFromAnItemNamesNot
 	first := s.resolveGrant(data, "draught-1", 1)
 	s.Require().Equal([]UsedUpItem{s.usedUpEntry("draught-1", "Healing draught")}, first.UsedUp,
 		"the list holds the draught")
-	hurt := dirty(first, activationFighterID)
-	hurt.HitPoints = 4 // hurt again between turns, as a hit would have left it
+	// The fighter was hurt in the fixture, before any door was used; the draught
+	// healed them to 11 of 12, and their own second wind heals the one point left.
+	healed := dirty(first, activationFighterID)
 
-	second := s.resolveDefinition(hurt, s.secondWindDescription(hurt), 2)
+	second := s.resolveDefinition(healed, s.secondWindDescription(healed), 2)
 
 	s.Equal(EffectHealingApplied, heal(s, second).Kind, "the fighter's own second wind was resolved")
 	s.Empty(second.UsedUp, "nothing was paid from an item")
