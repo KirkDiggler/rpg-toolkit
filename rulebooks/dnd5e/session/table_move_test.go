@@ -239,9 +239,9 @@ func (s *tableScene) moveTold(
 	require.NoError(s.t, err)
 	want, steps := s.expectation(before, wallets, s.dice.log, member, kind, picks)
 	require.Equal(s.t, asJSON(s.t, want), asJSON(s.t, s.sitting()), "the stored sitting is what tableplay made")
-	view, err := tableplay.ViewOf(s.sitting())
+	view, err := tableplay.ViewFor(s.sitting(), member)
 	require.NoError(s.t, err)
-	require.Equal(s.t, view, out.Table)
+	require.Equal(s.t, view, out.Table, "the mover gets the table as the mover sees it")
 	return steps, actsFor(messHall, member, steps)
 }
 

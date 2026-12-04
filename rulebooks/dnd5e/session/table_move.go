@@ -408,7 +408,7 @@ func translateTable(err error, member string, sitting tableplay.SittingData) err
 	case errors.Is(err, tableplay.ErrAlreadyWatching):
 		sentinel, sentence = ErrAlreadyWatching, "You are already watching this hand."
 	case errors.Is(err, tableplay.ErrAlreadyTurned):
-		sentinel, sentence = ErrAlreadyTurned, "You have already turned a die this hand."
+		sentinel, sentence = ErrAlreadyTurned, turnLimitWords(sitting)
 	case errors.Is(err, tableplay.ErrCheatNotAllowed):
 		sentinel, sentence = ErrCheatNotAllowed, "This table does not allow that."
 	case errors.Is(err, tableplay.ErrNotYourTurn):
@@ -434,6 +434,24 @@ func translateTable(err error, member string, sitting tableplay.SittingData) err
 // player can read.
 func tableRefusal(sentinel error, sentence string) error {
 	return fmt.Errorf("%w: %s", sentinel, sentence)
+}
+
+// turnLimitWords says how many dice the seat has turned and that this is the
+// most the table's game allows. The number is the limit the sitting's turn
+// cheat writes; a refusal only comes at a written limit.
+func turnLimitWords(sitting tableplay.SittingData) string {
+	for _, cheat := range sitting.Settings.Game.Cheats {
+		if cheat.Kind == "turn" && cheat.UsesPerHand > 0 {
+			noun := "dice"
+			if cheat.UsesPerHand == 1 {
+				noun = "die"
+			}
+
+			return fmt.Sprintf("You have turned %d %s this hand, the most this table's game allows.", cheat.UsesPerHand, noun)
+		}
+	}
+
+	return "You have turned as many dice this hand as this table's game allows."
 }
 
 // notSeatedWords says why a member is refused as not seated: not at the table
