@@ -231,7 +231,8 @@ var table = []entry{
 	{place: PlaceStatus, word: wordMaintenance, shape: ShapeList, holds: PlaceMaintenance, requiredWith: wordChanges, label: "what ends the status; any one rule ends it"},
 	{place: PlaceStatus, word: wordWhenGiven, shape: ShapeList, holds: PlaceWhenGiven, label: "what happens once, when the status is first given"},
 	{place: PlaceAgain, in: PlaceStatus, requiredWith: wordChanges, word: wordAgain, shape: ShapeOneOf, label: "what a second giving does", values: []value{
-		{word: "ignored", label: "a second giving is ignored"},
+		{word: string(AgainIgnored), label: "a second giving is ignored"},
+		{word: string(AgainStartsOver), label: "a second giving does what a first does, and its count of rounds starts over"},
 	}},
 
 	{place: PlaceChange, word: wordAdvantage, shape: ShapeOneOf, label: "advantage on {value}", values: rollEdgeValues([4]string{

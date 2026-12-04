@@ -16,6 +16,11 @@
 // when_given), and compiles to its acts and no library; see
 // [CompileOutput.HoldsNothing]. A status writes changes, when_given, or both.
 //
+// again says what a second giving of a status does: "ignored", or "starts
+// over", where a second giving does what a first does and its count of rounds
+// starts over. [Compile] returns it as [CompileOutput.Again] for whoever gives
+// the status; this package does not act on it.
+//
 // The engine owns the list of changes and maintenance rules. An author can
 // only pick from them, never invent one: every word an author may write, where
 // it may appear, its allowed values and its plain-English label are one table
