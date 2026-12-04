@@ -353,3 +353,96 @@ func (s *GuardWatchSuite) TestTheWatchFieldIsOmittedWhenEmptyAndRoundTrips() {
 	s.Require().NoError(json.Unmarshal([]byte(saved), &back))
 	s.Equal(saved, marshal(s.T(), back))
 }
+
+// countingRoller is the dice of the tests that prove a refusal rolled nothing:
+// the threes, counting every call.
+type countingRoller struct{ calls int }
+
+func (r *countingRoller) RollN(c context.Context, count, size int) ([]int, error) {
+	r.calls++
+
+	return threes{}.RollN(c, count, size)
+}
+
+// guardBWatches is the settings where guard-b alone plays the watching way:
+// guard-a, ahead of him, plays best-two and rolls first.
+func (s *GuardWatchSuite) guardBWatches() (tableplay.Settings, map[string]tableplay.Way) {
+	return s.settings(watchingWay(tableplay.WatchDef{Always: true}), nil), map[string]tableplay.Way{"guard-b": "eyes"}
+}
+
+func (s *GuardWatchSuite) TestAWatchingGuardBehindAnotherDealsWithAChecker() {
+	settings, per := s.guardBWatches()
+	c := s.checker()
+	out, err := s.deal(settings, per, c, "ana")
+	s.Require().NoError(err, "positive first: the same Deal plays with a Checker")
+	s.True(s.watched(c, "guard-b"))
+	s.Contains(out.Data.Watch, "guard-b")
+}
+
+func (s *GuardWatchSuite) TestADealWithNoCheckerIsRefusedWithoutRollingForTheGuardsAhead() {
+	settings, per := s.guardBWatches()
+	data := newTable(s.T(), settings, "ana")
+	before := marshal(s.T(), data)
+	roller := &countingRoller{}
+	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: roller, Decider: s.decider(per),
+	})
+	s.Require().ErrorIs(err, tableplay.ErrNilInput)
+	s.Nil(out)
+	s.Contains(err.Error(), "which watches, and no Checker was given")
+	s.Zero(roller.calls, "guard-a is ahead of the watcher: his dice were not rolled")
+	s.Equal(before, marshal(s.T(), data))
+}
+
+func (s *GuardWatchSuite) TestAKeepWithNoCheckerIsRefusedWithoutRollingForTheGuardsAhead() {
+	settings, per := s.guardBWatches()
+	settings.Seats = append(settings.Seats, tableplay.GuardSeat{Member: "guard-c", Purse: settings.Seats[0].Purse})
+	data := newTable(s.T(), settings, "ana")
+	play := func(c tableplay.Checker) (tableplay.SittingData, tableplay.SittingData) {
+		out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+			Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: threes{}, Decider: s.decider(per), Checker: c,
+		})
+		s.Require().NoError(err)
+		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: out.Data, Member: "ana", Roller: threes{}})
+		s.Require().NoError(err)
+
+		return out.Data, showIt(s.T(), rolled.Data, "ana")
+	}
+	// Two hands in, the button has moved so that guard-a and then guard-b
+	// play on after ana's keep.
+	for range 2 {
+		_, shown := play(s.checker())
+		kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+			Data: shown, Member: "ana", Picks: keepAll(), Roller: threes{}, Decider: s.decider(per), Checker: s.checker(),
+		})
+		s.Require().NoError(err)
+		data = kept.Data
+	}
+	_, shown := play(s.checker())
+	keep := func(roller tableplay.Roller, c tableplay.Checker) (*tableplay.KeepOutput, error) {
+		return tableplay.Keep(ctx(), &tableplay.KeepInput{
+			Data: shown, Member: "ana", Picks: keepAll(), Roller: roller, Decider: s.decider(per), Checker: c,
+		})
+	}
+
+	c := s.checker()
+	ok, err := keep(threes{}, c)
+	s.Require().NoError(err, "positive first: with a Checker the same Keep plays, guard-a first")
+	s.NotNil(ok)
+	s.True(s.watched(c, "guard-b"), "the watcher rolled his Perception")
+
+	before := marshal(s.T(), shown)
+	roller := &countingRoller{}
+	out, err := keep(roller, nil)
+	s.Require().ErrorIs(err, tableplay.ErrNilInput)
+	s.Nil(out)
+	s.Contains(err.Error(), "which watches, and no Checker was given")
+	s.Zero(roller.calls, "guard-a plays ahead of the watcher: his dice were not rolled")
+	s.Equal(before, marshal(s.T(), shown))
+}
+
+func (s *GuardWatchSuite) TestAGameWithNoWatchingWayNeedsNoChecker() {
+	out, err := s.deal(s.settings(nil, nil), nil, nil, "ana")
+	s.Require().NoError(err)
+	s.NotNil(out)
+}

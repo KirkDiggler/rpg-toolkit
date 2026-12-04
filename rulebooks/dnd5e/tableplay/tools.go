@@ -64,7 +64,8 @@ type FoldSeatInput struct {
 
 	// Checker rolls a guard's Perception when its way watches, the same seam a
 	// player's Watch uses. Nil is fine unless a guard's way watches, which
-	// refuses the verb (ErrNilInput) before any roll.
+	// refuses the verb (ErrNilInput) before any roll: the check is the
+	// verb's first act, on any game that defines a way that watches.
 	Checker Checker
 }
 
@@ -86,6 +87,9 @@ func FoldSeat(ctx context.Context, in *FoldSeatInput) (*FoldSeatOutput, error) {
 	}
 	w, err := load(in.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.needsChecker(in.Checker); err != nil {
 		return nil, err
 	}
 	hand, err := w.openHand()
@@ -124,7 +128,8 @@ type UnseatInput struct {
 
 	// Checker rolls a guard's Perception when its way watches, the same seam a
 	// player's Watch uses. Nil is fine unless a guard's way watches, which
-	// refuses the verb (ErrNilInput) before any roll.
+	// refuses the verb (ErrNilInput) before any roll: the check is the
+	// verb's first act, on any game that defines a way that watches.
 	Checker Checker
 }
 
@@ -146,6 +151,9 @@ func Unseat(ctx context.Context, in *UnseatInput) (*UnseatOutput, error) {
 	}
 	w, err := load(in.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.needsChecker(in.Checker); err != nil {
 		return nil, err
 	}
 	if !w.seated(in.Member) {

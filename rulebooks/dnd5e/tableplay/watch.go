@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -324,6 +325,24 @@ func allowedCheat(settings Settings) (Cheat, bool) {
 	}
 
 	return Cheat{}, false
+}
+
+// needsChecker is the first act of every verb that plays guards on: when the
+// game defines any way that watches and no Checker was given, the verb is
+// refused (ErrNilInput) before anything rolls. Checking only when a watching
+// guard's turn came would refuse after the guards ahead of him had rolled,
+// and a refusal must not consume randomness.
+func (w *work) needsChecker(checker Checker) error {
+	if checker != nil {
+		return nil
+	}
+	for _, name := range slices.Sorted(maps.Keys(w.data.Settings.Game.Ways)) {
+		if w.data.Settings.Game.Ways[name].Watch != nil {
+			return fmt.Errorf("%w: way %q, which watches, and no Checker was given", ErrNilInput, name)
+		}
+	}
+
+	return nil
 }
 
 // guardWatches is a guard's watch for the hand, asked before his first roll:
