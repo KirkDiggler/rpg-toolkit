@@ -2174,6 +2174,12 @@ type WhenSpec struct {
 	// something else.
 	HitPoints *HitPointsSpec
 
+	// Status is `status: <id>` (rpg-project#1561): the creature itself holds
+	// that status of the site's `statuses:`. Empty when this condition names
+	// something else. Judged at validation against the site's declared ids,
+	// not at decode: the dialect knows which exist only with the whole file.
+	Status string
+
 	// Line is the file line, captured at decode for [AnswerSpec.Line]'s
 	// reason.
 	Line int
@@ -2226,6 +2232,8 @@ const (
 	whenThreat = "threat"
 	// whenHitPoints is `hit_points: { at_most: N }` or `{ at_most: N% }`.
 	whenHitPoints = "hit_points"
+	// whenStatus is `status: <id>`: the creature itself holds that status.
+	whenStatus = "status"
 	// whenHitPointsAtMost is the one key a `hit_points` body takes.
 	whenHitPointsAtMost = "at_most"
 )
@@ -2347,7 +2355,7 @@ type withinSpec struct {
 func (w *WhenSpec) UnmarshalYAML(value *yaml.Node) error {
 	if value.Kind != yaml.MappingNode || len(value.Content) == 0 {
 		return fmt.Errorf("line %d: a `when` is one of { enemy: %s }, { <deed>: { within: N } }, "+
-			"{ heard: { kind, within } }, { fact: <id> }, { threat: %s }, { hit_points: { at_most: N or N%% } } or { not: { … } }",
+			"{ heard: { kind, within } }, { fact: <id> }, { threat: %s }, { hit_points: { at_most: N or N%% } }, { status: <id> } or { not: { … } }",
 			value.Line, strings.Join(enemyWords(), " | "), strings.Join(threatWords(), " | "))
 	}
 	if len(value.Content) > 2 {
@@ -2396,6 +2404,14 @@ func (w *WhenSpec) UnmarshalYAML(value *yaml.Node) error {
 		w.HitPoints = hp
 
 		return nil
+	case whenStatus:
+		if body.Kind != yaml.ScalarNode || body.Tag == "!!null" || body.Value == "" {
+			return fmt.Errorf("line %d: `status` in a `when` names the status the creature must hold, and this names none",
+				body.Line)
+		}
+		w.Status = body.Value
+
+		return nil
 	case whenNot:
 		var inner WhenSpec
 		if err := body.Decode(&inner); err != nil {
@@ -2418,7 +2434,7 @@ func (w *WhenSpec) UnmarshalYAML(value *yaml.Node) error {
 	}
 
 	if !knownWhenDeed(key) {
-		return fmt.Errorf("line %d: `%s` is not a deed this build knows: they are %s (and `enemy`, `heard`, `fact`, `threat`, `hit_points`, `not`)",
+		return fmt.Errorf("line %d: `%s` is not a deed this build knows: they are %s (and `enemy`, `heard`, `fact`, `threat`, `hit_points`, `status`, `not`)",
 			value.Content[0].Line, key, strings.Join(encounter.WhenDeeds, ", "))
 	}
 	// UNKNOWN KEYS ARE REFUSED BY HAND, because Decode's strictness does not

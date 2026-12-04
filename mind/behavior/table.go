@@ -559,6 +559,61 @@ type When struct {
 	// OMITTED WHEN EMPTY, for Scope's reason: a condition that names no status
 	// marshals exactly as it did before the word existed.
 	Status string `json:",omitempty"`
+
+	// Number is `number: { name, at_least, at_most }` (rpg-project#1569): a
+	// number the asker handed this pick ([Facts.Numbers]) is at least, at
+	// most, or between, bounds inclusive. Nil when this condition names
+	// something else.
+	//
+	// This module compares and decides nothing about what a name means: which
+	// numbers exist is the asker's, and a name nobody handed holds nothing.
+	//
+	// OMITTED WHEN NIL, for HitPoints' reason: a condition that does not ask
+	// marshals exactly as it did before the word existed.
+	Number *NumberWhen `json:",omitempty"`
+}
+
+// NumberWhen is the body of a `number` condition: the name of a number the
+// caller handed, and a bound on either side or both. Both bounds are
+// INCLUSIVE: `at_least: 200` holds at 200.
+type NumberWhen struct {
+	// Name is the handed number's name, compared whole and case-exactly.
+	Name string
+
+	// AtLeast, when set, is the smallest value that holds. Nil is no lower bound.
+	AtLeast *int `json:",omitempty"`
+
+	// AtMost, when set, is the largest value that holds. Nil is no upper bound.
+	AtMost *int `json:",omitempty"`
+}
+
+// validate refuses a blank name, no bound, and a lower bound above the upper.
+func (n *NumberWhen) validate() error {
+	switch {
+	case n.Name == "":
+		return fmt.Errorf("`number` needs a `name`, the handed number it compares: %w", ErrBadWhen)
+	case n.AtLeast == nil && n.AtMost == nil:
+		return fmt.Errorf("`number: %s` has no bound; give it `at_least`, `at_most` or both: %w", n.Name, ErrBadWhen)
+	case n.AtLeast != nil && n.AtMost != nil && *n.AtLeast > *n.AtMost:
+		return fmt.Errorf("`number: %s` at least %d is more than at most %d, so nothing can hold: %w",
+			n.Name, *n.AtLeast, *n.AtMost, ErrBadWhen)
+	}
+
+	return nil
+}
+
+// holds reports whether the number was handed and sits within the bounds.
+// A number nobody handed holds nothing: never zero, never an error.
+func (n *NumberWhen) holds(f Facts) bool {
+	value, handed := f.Numbers[n.Name]
+	if !handed {
+		return false
+	}
+	if n.AtLeast != nil && value < *n.AtLeast {
+		return false
+	}
+
+	return n.AtMost == nil || value <= *n.AtMost
 }
 
 // HitPointsWhen is `hit_points: { at_most: N }` or `{ at_most: N% }`: a number
@@ -633,6 +688,9 @@ func (w *When) conditions() []string {
 	if w.Status != "" {
 		out = append(out, "`status`")
 	}
+	if w.Number != nil {
+		out = append(out, "`number`")
+	}
 
 	return out
 }
@@ -652,12 +710,12 @@ func (w *When) Validate() error {
 	named := w.conditions()
 	switch len(named) {
 	case 0:
-		words := make([]string, 0, len(WhenDeeds)+5)
+		words := make([]string, 0, len(WhenDeeds)+6)
 		words = append(words, "`enemy`")
 		for _, d := range WhenDeeds {
 			words = append(words, "`"+d+"`")
 		}
-		words = append(words, "`heard`", "`fact`", "`threat`", "`hit_points`", "`status`")
+		words = append(words, "`heard`", "`fact`", "`threat`", "`hit_points`", "`status`", "`number`")
 
 		return fmt.Errorf("a `when` entry names no condition; give it one of %s or `not`: %w",
 			strings.Join(words, ", "), ErrBadWhen)
@@ -693,6 +751,8 @@ func (w *When) Validate() error {
 	case w.HitPoints != nil && !w.HitPoints.Percent && w.HitPoints.AtMost < 1:
 		return fmt.Errorf("`hit_points` at most %d: a number of hit points is 1 or more: %w",
 			w.HitPoints.AtMost, ErrBadWhen)
+	case w.Number != nil:
+		return w.Number.validate()
 	case w.Not != nil:
 		if err := w.Not.Validate(); err != nil {
 			return fmt.Errorf("inside `not`: %w", err)
@@ -1275,6 +1335,12 @@ type Facts struct {
 	// spells it — what a `status` condition reads ([When.Status]). Its own,
 	// never what others see on it. Empty or nil holds none.
 	Statuses []string
+
+	// Numbers is every number the asker handed this pick, by name — what a
+	// `number` condition reads ([When.Number]). This module does not know what
+	// any name means; the asker fills what it can honestly tell. A name not
+	// here was not handed, and a condition on it holds nothing. Nil is none.
+	Numbers map[string]int
 }
 
 // affords reports whether this creature can still pay for what an entry does.
@@ -1504,6 +1570,8 @@ func (w *When) holds(f Facts) bool {
 	case w.Status != "":
 		// THE CREATURE'S OWN FACTS: a status the caller did not list is not held.
 		return slices.Contains(f.Statuses, w.Status)
+	case w.Number != nil:
+		return w.Number.holds(f)
 	case w.HitPoints != nil:
 		// A MAXIMUM OF ZERO OR LESS IS "NOT TOLD" and holds nothing, for a
 		// raw number too (hit points of 0 would read as nearly dead). Whole

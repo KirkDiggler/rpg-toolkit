@@ -1154,6 +1154,7 @@ func (g *grammar) answerEntry(at string, key string, entry AnswerSpec) {
 	}
 	g.whenPatterns(at, entry.When)
 	g.whenWho(at, entry.When)
+	g.whenStatuses(at, entry.When)
 
 	words := entryWords(entry)
 	switch {
@@ -1197,6 +1198,7 @@ func (g *grammar) groupEntry(at, key string, entry AnswerSpec) {
 	}
 	g.whenPatterns(at, entry.When)
 	g.whenWho(at, entry.When)
+	g.whenStatuses(at, entry.When)
 	if entry.Rows == nil {
 		return
 	}
@@ -1229,6 +1231,23 @@ func (g *grammar) whenPatterns(at string, list WhenListSpec) {
 			if !g.factMatches(nameOf(w.Fact)) {
 				g.fail(at+".when", "`fact` %s matches no fact this file sets (line %d)", w.Fact, w.Line)
 			}
+		}
+	}
+}
+
+// whenStatuses refuses a `status: <id>`, anywhere in a row's `when` (a `not`
+// included), that names a status this site does not declare under
+// `statuses:` (rpg-project#1561): a creature can never hold it, so the row
+// could never be a candidate. The refusal lists the ids that exist. A blank
+// id was refused at decode.
+func (g *grammar) whenStatuses(at string, list WhenListSpec) {
+	for i := range list {
+		for w := &list[i]; w != nil; w = w.Not {
+			if w.Status == "" || g.statusIDs[w.Status] {
+				continue
+			}
+			g.fail(at+".when", "`status: %s` is not a status of this site: %s (line %d)",
+				w.Status, declaredStatusList(g.statusIDs), w.Line)
 		}
 	}
 }

@@ -59,6 +59,12 @@ type Game struct {
 
 	// Cheats are the cheats the game defines. A table lists which it allows.
 	Cheats []Cheat `json:"cheats,omitempty"`
+
+	// Ways are the ways of playing this game defines beside the built-in ones
+	// (rpg-project#1562): each a keep rule under the author's own name. A guard
+	// may be told to play any of them. Omitted when empty, so a game that
+	// defines none saves as it always did.
+	Ways map[Way]WayDef `json:"ways,omitempty"`
 }
 
 // GuardSeat is a guard the table plays, and the coins the guard sits down with.
@@ -144,6 +150,9 @@ func checkSettings(s Settings) error {
 	if err := checkCheats(s); err != nil {
 		return err
 	}
+	if err := checkWays(s.Game); err != nil {
+		return err
+	}
 	if s.Game.RollBeatSeconds < 0 {
 		return fmt.Errorf("%w: roll beat must not be negative, got %d", ErrBadSettings, s.Game.RollBeatSeconds)
 	}
@@ -183,6 +192,14 @@ func cloneGame(g Game) Game {
 	g.Rules.FaceScores = slices.Clone(g.Rules.FaceScores)
 	g.Slots = slices.Clone(g.Slots)
 	g.Cheats = slices.Clone(g.Cheats)
+	if g.Ways != nil {
+		ways := make(map[Way]WayDef, len(g.Ways))
+		for name, def := range g.Ways {
+			def.KeepFaces = slices.Clone(def.KeepFaces)
+			ways[name] = def
+		}
+		g.Ways = ways
+	}
 	return g
 }
 

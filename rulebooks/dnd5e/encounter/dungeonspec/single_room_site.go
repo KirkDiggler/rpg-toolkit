@@ -332,6 +332,10 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	for _, name := range gameWayNames(s.Games) {
 		g.wayNames[name] = true
 	}
+	// THE DECLARED STATUS IDS, ASKED SILENTLY HERE: a row's `status:` is judged
+	// against them in the loops just below, and the defects of the statuses
+	// themselves stay reported once, where they always were, further down.
+	g.statusIDs = statusesDeclared(s.Statuses, func(string, string) {})
 	for _, id := range sortedKeys(s.BehaviorDefinitions) {
 		for _, key := range sortedKeys(s.BehaviorDefinitions[id].table) {
 			for i, row := range s.BehaviorDefinitions[id].table[key] {
