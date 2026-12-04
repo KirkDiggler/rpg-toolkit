@@ -15,7 +15,8 @@
 // The owning condition supplies End/Changed hooks and decides how to serialize
 // its bindings and runtime snapshot. No item package or condition registry is
 // imported here, and no Raging implementation or per-source behavior is hidden
-// in the vocabulary. Save/check advantage, resistance and fixed/class damage
+// in the vocabulary. Disadvantage is the advantage kind's other direction: the kind
+// named is the direction, and one implementation serves both. Save/check advantage, resistance and fixed/class damage
 // bonuses are the closed meanings used by the first consumer. Attack advantage
 // additionally declares by_holder or against_holder bearing. Target-side execution
 // requires exact local identity and captured configuration in authoritative facts;

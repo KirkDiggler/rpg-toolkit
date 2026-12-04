@@ -35,6 +35,9 @@ type kindDefinition struct {
 }
 
 type meaning struct {
+	// imposed is the direction of an advantage or disadvantage meaning: true
+	// when the kind is KindDisadvantage.
+	imposed     bool
 	side        string
 	domain      domain
 	description string
@@ -61,7 +64,8 @@ var kindTable = map[generic.KindName]kindDefinition{
 	KindCombatActivity: {class: PartClassMaintenance, validatePart: validateActivityPart, part: bindActivityPart, inspectPart: inspectActivityPart},
 	KindDamageBonus:    {class: PartClassBenefit, payload: damagePartOutput, validatePart: validateDamagePart, part: bindDamagePart, inspectPart: inspectDamagePart, check: checkDamage, meaning: damageMeaning, attach: attachDamage},
 	KindResistance:     {class: PartClassBenefit, payload: resistancePartOutput, validatePart: validateResistancePart, part: bindResistancePart, inspectPart: inspectResistancePart, check: checkResistance, meaning: resistanceMeaning, attach: attachResistance},
-	KindAdvantage:      {class: PartClassBenefit, payload: advantagePartOutput, validatePart: validateAdvantagePart, part: bindAdvantagePart, inspectPart: inspectAdvantagePart, check: checkAdvantage, checkBinding: checkAdvantageBinding, meaning: advantageMeaning, attach: attachAdvantage},
+	KindAdvantage:      rollEdgeDefinition(KindAdvantage),
+	KindDisadvantage:   rollEdgeDefinition(KindDisadvantage),
 	KindConcentration: {class: PartClassMaintenance, describePart: describeConcentrationPart, validatePart: checkUnparameterizedMaintenance, part: bindConcentrationPart, inspectPart: inspectConcentrationPart,
 		check: checkConcentrationOutput, meaning: concentrationMeaning, attach: attachConcentration},
 	KindDuration:   {class: PartClassMaintenance, describePart: describeDurationPart, validatePart: validateDurationPart, part: bindDurationPart, inspectPart: inspectDurationPart},
@@ -116,7 +120,31 @@ func resistanceMeaning(raw jsontext.Value) (meaning, error) {
 	}
 	return meaning{domain: domainIncoming, description: "Resistance to " + strings.Join(names, ", ") + " damage.", types: p.Types}, nil
 }
-func advantageMeaning(raw jsontext.Value) (meaning, error) {
+
+// rollEdgeDefinition is the one definition of advantage and of disadvantage:
+// the same routes, params, checks and attachment, with the direction the kind
+// names. A second copy of any of these functions for the other direction is
+// the thing this exists to prevent.
+func rollEdgeDefinition(kind generic.KindName) kindDefinition {
+	return kindDefinition{class: PartClassBenefit, payload: advantagePartOutput, validatePart: validateAdvantagePart, part: bindAdvantagePart, inspectPart: inspectAdvantagePart,
+		check: checkAdvantage, checkBinding: checkAdvantageBinding, attach: attachAdvantage,
+		meaning: func(raw jsontext.Value) (meaning, error) { return rollEdgeMeaning(kind, raw) }}
+}
+
+func isRollEdge(kind generic.KindName) bool { return kind == KindAdvantage || kind == KindDisadvantage }
+
+// edgeWord is the direction's name as a row shows it.
+func edgeWord(imposed bool) string {
+	if imposed {
+		return "Disadvantage"
+	}
+	return "Advantage"
+}
+
+// rollEdgeMeaning reads the params of an advantage or a disadvantage part.
+func rollEdgeMeaning(kind generic.KindName, raw jsontext.Value) (meaning, error) {
+	imposed := kind == KindDisadvantage
+	word := edgeWord(imposed)
 	route, err := decodeParams[advantageRoute](raw)
 	if err != nil {
 		return meaning{}, err
@@ -127,9 +155,9 @@ func advantageMeaning(raw jsontext.Value) (meaning, error) {
 			return meaning{}, err
 		}
 		if p.Side != sideByHolder && p.Side != sideAgainstHolder {
-			return meaning{}, fmt.Errorf("attack advantage requires by_holder or against_holder side")
+			return meaning{}, fmt.Errorf("attack %s requires by_holder or against_holder side", strings.ToLower(word))
 		}
-		return meaning{domain: domainAttack, side: p.Side, description: "Advantage on matching attacks " + p.Side + "."}, nil
+		return meaning{domain: domainAttack, side: p.Side, imposed: imposed, description: word + " on matching attacks " + p.Side + "."}, nil
 	}
 	p, err := decodeParams[advantageParams](raw)
 	if err != nil {
@@ -137,11 +165,11 @@ func advantageMeaning(raw jsontext.Value) (meaning, error) {
 	}
 	switch p.On {
 	case domainSave:
-		return meaning{domain: domainSave, description: "Advantage on matching saving throws."}, nil
+		return meaning{domain: domainSave, imposed: imposed, description: word + " on matching saving throws."}, nil
 	case domainCheck:
-		return meaning{domain: domainCheck, description: "Advantage on matching ability checks."}, nil
+		return meaning{domain: domainCheck, imposed: imposed, description: word + " on matching ability checks."}, nil
 	default:
-		return meaning{}, fmt.Errorf("unsupported advantage domain %q", p.On)
+		return meaning{}, fmt.Errorf("unsupported %s domain %q", strings.ToLower(word), p.On)
 	}
 }
 func checkDamage(out generic.Output) error {
@@ -159,9 +187,9 @@ func checkResistance(out generic.Output) error {
 }
 func checkAdvantage(out generic.Output) error {
 	if out.Amount != nil {
-		return fmt.Errorf("advantage does not take an amount")
+		return fmt.Errorf("%s does not take an amount", out.Kind)
 	}
-	m, err := advantageMeaning(out.Params)
+	m, err := rollEdgeMeaning(out.Kind, out.Params)
 	if err != nil {
 		return err
 	}
@@ -283,8 +311,8 @@ func assessMeaning(in *AssessInput, m meaning) (assessment, error) {
 		result.effect.Benefit = fmt.Sprintf("%+d damage", result.amount)
 	case KindResistance:
 		result.effect.Benefit = "Resistance"
-	case KindAdvantage:
-		result.effect.Benefit = "Advantage"
+	case KindAdvantage, KindDisadvantage:
+		result.effect.Benefit = edgeWord(m.imposed)
 	}
 	return result, nil
 }

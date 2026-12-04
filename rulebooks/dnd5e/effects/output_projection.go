@@ -56,8 +56,8 @@ func ProjectPartOutput(in *ProjectPartOutputInput) (*ProjectPartOutputOutput, er
 			return nil, fmt.Errorf("observed output disagrees with declaration")
 		}
 	}
-	if actual.Kind == KindAdvantage {
-		m, err := advantageMeaning(actual.Params)
+	if isRollEdge(actual.Kind) {
+		m, err := rollEdgeMeaning(actual.Kind, actual.Params)
 		if err != nil {
 			return nil, err
 		}
@@ -141,10 +141,10 @@ func AssessConfiguredOutput(in *AssessConfiguredOutputInput) (*AssessOutput, err
 	if output == nil {
 		return nil, fmt.Errorf("unknown captured output %q", in.OutputID)
 	}
-	if output.Kind != KindAdvantage {
+	if !isRollEdge(output.Kind) {
 		return nil, fmt.Errorf("unsupported configured target output %q", output.Kind)
 	}
-	m, err := advantageMeaning(output.Params)
+	m, err := rollEdgeMeaning(output.Kind, output.Params)
 	if err != nil {
 		return nil, err
 	}

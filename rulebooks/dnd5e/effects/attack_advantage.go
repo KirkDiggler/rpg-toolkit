@@ -42,7 +42,7 @@ func advantageFacts(m meaning) []machine.FactName {
 	return []machine.FactName{FactAbility}
 }
 func checkAdvantageBinding(out generic.Output, in BindInput) error {
-	m, err := advantageMeaning(out.Params)
+	m, err := rollEdgeMeaning(out.Kind, out.Params)
 	if err != nil {
 		return err
 	}
@@ -124,7 +124,7 @@ func assessAttack(in *AssessInput, m meaning) (assessment, error) {
 	switch verdict {
 	case machine.Applies:
 		result.effect.State = contributions.StateApplies
-		result.effect.Benefit = "Advantage"
+		result.effect.Benefit = edgeWord(m.imposed)
 	case machine.DoesNotApply:
 		result.effect.State = contributions.StateDoesNotApply
 	case machine.Depends:
@@ -159,7 +159,12 @@ func attachAttackAdvantage(ctx context.Context, bus events.EventBus, out *generi
 			return c, err
 		}
 		return c, c.Add(combat.StageFeatures, out.ID(), func(_ context.Context, e dndevents.AttackChainEvent) (dndevents.AttackChainEvent, error) {
-			e.AdvantageSources = append(e.AdvantageSources, dndevents.AttackModifierSource{SourceRef: out.Host().Ref, SourceID: in.Origin.EntityID, Reason: in.DisplayName})
+			source := dndevents.AttackModifierSource{SourceRef: out.Host().Ref, SourceID: in.Origin.EntityID, Reason: in.DisplayName}
+			if m.imposed {
+				e.DisadvantageSources = append(e.DisadvantageSources, source)
+			} else {
+				e.AdvantageSources = append(e.AdvantageSources, source)
+			}
 			return e, nil
 		})
 	})
