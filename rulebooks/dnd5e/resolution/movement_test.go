@@ -671,7 +671,7 @@ func TestAnOwnerRemovalByAnUnknownConditionPublishesNothing(t *testing.T) {
 	bus := events.NewEventBus()
 	removals := removalsOn(t, bus)
 	called := false
-	step := publishRemoval(&ConditionRemoval{
+	step := publishRemoval(nil, &ConditionRemoval{
 		Owner:  dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: unregisteredRef},
 		Reason: "ended",
 	}, func(ImposedEffect) (Step, error) { called = true; return Done{}, nil })

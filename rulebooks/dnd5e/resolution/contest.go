@@ -508,6 +508,10 @@ func replaceSameAddress(
 	ctx context.Context, bus events.EventBus, cast *Participants, targetID string,
 	landing dnd5eEvents.ConditionAddress,
 ) ([]ImposedEffect, error) {
+	names, err := readEndedNames(cast)
+	if err != nil {
+		return nil, err
+	}
 	var replaced []ImposedEffect
 	for _, held := range heldConditions(cast, targetID) {
 		address := conditions.ConditionAddressOf(targetID, held)
@@ -516,7 +520,7 @@ func replaceSameAddress(
 		}
 		// Named before the fact goes out: an unregistered ref refuses here,
 		// with nothing published.
-		name, err := conditionName(address)
+		name, err := names.describe(address)
 		if err != nil {
 			return nil, err
 		}
@@ -1269,7 +1273,11 @@ func (m *contestMachine) atStake() (ImposedEffect, error) {
 	if len(m.in.Damage) == 0 && m.in.Removal != nil {
 		// A removal-only contest is a check to KEEP something, so what is at
 		// stake is the owner the failure would end.
-		return removalEffect(m.in.Removal.Owner, m.in.Removal.Reason)
+		names, err := readEndedNames(m.cast)
+		if err != nil {
+			return ImposedEffect{}, err
+		}
+		return removalEffect(names, m.in.Removal.Owner, m.in.Removal.Reason)
 	}
 
 	return ImposedEffect{
@@ -1375,7 +1383,7 @@ func (m *contestMachine) resolve(ability abilities.Ability, dc int, save SaveOut
 			return payTheMove()
 		}
 
-		return publishRemoval(m.in.Removal, func(stripped ImposedEffect) (Step, error) {
+		return publishRemoval(m.cast, m.in.Removal, func(stripped ImposedEffect) (Step, error) {
 			outcome.Imposed = append(outcome.Imposed, stripped)
 			return payTheMove()
 		}), nil
@@ -1427,8 +1435,8 @@ func validateRemoval(removal *ConditionRemoval) error {
 // It names the condition by its display name. An address whose ref the registry
 // does not know is refused, wrapping [conditions.ErrUnknownCondition], because
 // a record that cannot name what ended has nothing honest to print.
-func removalEffect(address dnd5eEvents.ConditionAddress, reason string) (ImposedEffect, error) {
-	name, err := conditionName(address)
+func removalEffect(names *endedNames, address dnd5eEvents.ConditionAddress, reason string) (ImposedEffect, error) {
+	name, err := names.describe(address)
 	if err != nil {
 		return ImposedEffect{}, err
 	}

@@ -414,7 +414,7 @@ func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, 
 	}}
 
 	if old, exists := prepared.Replacement(); exists {
-		return publishRemoval(&ConditionRemoval{Owner: old, Reason: conditions.ConcentrationEndedRecast}, func(ImposedEffect) (Step, error) { return deliver, nil }), nil
+		return publishRemoval(cast, &ConditionRemoval{Owner: old, Reason: conditions.ConcentrationEndedRecast}, func(ImposedEffect) (Step, error) { return deliver, nil }), nil
 	}
 	return deliver, nil
 }
