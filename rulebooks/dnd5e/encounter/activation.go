@@ -223,6 +223,11 @@ type preparedActivationBeat struct {
 	// ([Encounter.audienceFor]) answers.
 	told          []MemberID
 	fixedAudience bool
+
+	// tableSeats, when set, tells the beat to these seats and to everyone who
+	// sees one of them at the moment it is appended
+	// ([Encounter.tableAudience]). Never set with fixedAudience.
+	tableSeats []MemberID
 }
 
 type activatedPayload struct {
