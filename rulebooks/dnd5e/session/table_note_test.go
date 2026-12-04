@@ -152,10 +152,15 @@ func everythingASeatCanRead(t *testing.T, s *tableScene, member string, moveRetu
 	require.NoError(t, err)
 	afford, err := s.mgr.Afford(context.Background(), &session.AffordInput{Session: "sess", Member: member})
 	require.NoError(t, err)
+	// The revision of every line a creature offers the member, which is what
+	// reaches the client as SpeakOption.revision.
 	var revisions []string
 	for _, d := range afford.Declarations {
-		revisions = append(revisions, fmt.Sprintf("%s %v", d.Verb, d.Options))
+		for _, row := range d.SpeakOptions {
+			revisions = append(revisions, fmt.Sprintf("%s %s %s %d", row.Target, row.Prop, row.OptionID, row.Revision))
+		}
 	}
+	require.NotEmpty(t, revisions, "%s is offered lines, so a revision could move", member)
 	status, err := s.mgr.Status(context.Background(), &session.StatusInput{Session: "sess"})
 	require.NoError(t, err)
 
@@ -164,40 +169,138 @@ func everythingASeatCanRead(t *testing.T, s *tableScene, member string, moveRetu
 	})
 }
 
+// revisionsFor is the revision of each line a creature offers the member.
+func revisionsFor(t *testing.T, s *tableScene, member string) []string {
+	t.Helper()
+	afford, err := s.mgr.Afford(context.Background(), &session.AffordInput{Session: "sess", Member: member})
+	require.NoError(t, err)
+	var out []string
+	for _, d := range afford.Declarations {
+		for _, row := range d.SpeakOptions {
+			out = append(out, fmt.Sprintf("%s %s %d", row.Target, row.OptionID, row.Revision))
+		}
+	}
+
+	return out
+}
+
+// TestALineNoteMovesARevisionSoTheComparisonCanFail: positive first for the
+// revision comparison. A guard noting something about her through a normal line
+// (`give:` a topic to the one spoken to) does move the revision of that guard's
+// lines offered to her; a table note, below, must not.
+func TestALineNoteMovesARevisionSoTheComparisonCanFail(t *testing.T) {
+	s := cheatSite(t, cheatTable)
+	before := revisionsFor(t, s, "alice")
+	require.NotEmpty(t, before)
+	_, err := speakAsOffered(context.Background(), s.mgr, &session.SpeakInput{
+		Session: "sess", Member: "alice", Target: "guard-1", OptionID: "ask-all",
+	})
+	require.NoError(t, err)
+	require.NotEqual(t, before, revisionsFor(t, s, "alice"), "a guard that noted her through a line moves what it offers her")
+}
+
+// theSettings are the three ways a hand can be shared: the party's default,
+// the table keeping what a seat learns to the seat, and the whole party at own.
+// In every one alice, bob and carol are one party, so bob and carol, who beat
+// the cheat and hold the note, are alice's friends.
+var theSettings = map[string]struct {
+	unwritten, written string
+	pairs              []string
+}{
+	"default":   {cheatTable, noteTable, nil},
+	"table own": {ownTable, ownTable + "    caughtTopic: cheated\n", nil},
+	"party own": {cheatTable, noteTable, []string{siteKey, ownParty}},
+}
+
 // TestTheNoteLeavesNothingAnySeatCanRead: the turner and every other seat read
 // the same with the caught topic written (with a machine that reacts, and with
-// none) as with it unwritten. Positive first: the note is held, so the turn
-// really did leave one.
+// none) as with it unwritten, at each sharing setting, with the holders her
+// party friends. They read their acts, table read, the move's return, whether the
+// run is open, and the revision of every line a creature offers them. The
+// comparison is made before the machine's next world action; what happens after
+// it is TestAnAuthoredReactionIsSeenByTheTable. Positive first: the note was left.
 func TestTheNoteLeavesNothingAnySeatCanRead(t *testing.T) {
-	read := func(tableLines string, pairs ...string) map[string]string {
+	for name, setting := range theSettings {
+		t.Run(name, func(t *testing.T) {
+			read := func(tableLines string, withMachine bool) map[string]string {
+				pairs := append([]string{}, setting.pairs...)
+				if withMachine {
+					pairs = append(pairs, noteGuard, noteGuardMachine, noteHead, noteMachine)
+				}
+				s := aHand(t, tableLines, []int{20, everySeatBeatsIt}, pairs...)
+				_, err := s.watch("bob")
+				require.NoError(t, err)
+				turned, err := s.turn("alice", 0, 5)
+				require.NoError(t, err)
+				_, err = s.rawMove("alice", session.TableMoveShow)
+				require.NoError(t, err)
+				if tableLines == setting.written {
+					for _, holder := range []string{"bob", "carol", "guard-1"} {
+						_, ok := noteHeld(t, s, holder, "alice", "cheated")
+						require.True(t, ok, "precondition: %s holds the note", holder)
+					}
+				}
+				out := map[string]string{}
+				for _, who := range []string{"alice", "bob", "carol"} {
+					var ret *session.TableMoveOutput
+					if who == "alice" {
+						ret = turned
+					}
+					out[who] = everythingASeatCanRead(t, s, who, ret)
+				}
+
+				return out
+			}
+			unwritten := read(setting.unwritten, false)
+			withMachine := read(setting.written, true)
+			noMachine := read(setting.written, false)
+			for _, who := range []string{"alice", "bob", "carol"} {
+				require.Equal(t, unwritten[who], withMachine[who], "%s reads the same with the word written and a machine to react", who)
+				require.Equal(t, unwritten[who], noMachine[who], "%s reads the same with the word written and no machine", who)
+			}
+		})
+	}
+}
+
+// actLines is a member's acts as one line each.
+func actLines(t *testing.T, s *tableScene, member string) []string {
+	t.Helper()
+	var out []string
+	for _, act := range actsOf(t, s.mgr, member, "").Acts {
+		line := act.Verb + " " + fmt.Sprintf("%T", act.Body)
+		if step, ok := act.Body.(session.TableStepAct); ok {
+			line += " " + string(step.Step.Kind) + " " + step.Step.Seat
+		}
+		out = append(out, line)
+	}
+
+	return out
+}
+
+// TestAnAuthoredReactionIsSeenByTheTable pins a fact, not a claim of silence:
+// the note is quiet, but when the author's machine changes state on the topic
+// the engine tells every member a state beat. A reaction is not a quiet
+// reaction; nobody should mistake the quiet note for one.
+func TestAnAuthoredReactionIsSeenByTheTable(t *testing.T) {
+	react := func(withNote bool) *tableScene {
+		tableLines, pairs := cheatTable, []string{}
+		if withNote {
+			tableLines = noteTable
+			pairs = []string{noteGuard, noteGuardMachine, noteHead, noteMachine}
+		}
 		s := aHand(t, tableLines, []int{20, everySeatBeatsIt}, pairs...)
 		_, err := s.watch("bob")
 		require.NoError(t, err)
-		turned, err := s.turn("alice", 0, 5)
+		_, err = s.turn("alice", 0, 5)
 		require.NoError(t, err)
-		shown, err := s.rawMove("alice", session.TableMoveShow)
-		require.NoError(t, err)
-		_ = shown
-		out := map[string]string{}
-		for _, who := range []string{"alice", "bob", "carol"} {
-			var ret *session.TableMoveOutput
-			if who == "alice" {
-				ret = turned
-			}
-			out[who] = everythingASeatCanRead(t, s, who, ret)
-		}
-		if tableLines == noteTable {
-			_, ok := noteHeld(t, s, "guard-1", "alice", "cheated")
-			require.True(t, ok, "precondition: the note was left")
-		}
+		aStepAway(t, s)
 
-		return out
+		return s
 	}
-	unwritten := read(cheatTable)
-	withMachine := read(noteTable, noteGuard, noteGuardMachine, noteHead, noteMachine)
-	noMachine := read(noteTable)
+	quiet, reacted := react(false), react(true)
+	require.Equal(t, "alert", guardState(t, reacted, "guard-1"), "precondition: the machine changed state")
 	for _, who := range []string{"alice", "bob", "carol"} {
-		require.Equal(t, unwritten[who], withMachine[who], "%s reads the same with the word written and a machine to react", who)
-		require.Equal(t, unwritten[who], noMachine[who], "%s reads the same with the word written and no machine", who)
+		require.Greater(t, len(actLines(t, reacted, who)), len(actLines(t, quiet, who)),
+			"%s is told something when the author's machine reacts", who)
 	}
 }
