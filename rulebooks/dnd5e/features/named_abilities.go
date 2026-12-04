@@ -82,6 +82,7 @@ var namedAbilityTable = &abilityTable{entries: []*namedAbility{
 	&actionSurgeAbility,
 	&rageAbility,
 	&healAbility,
+	&statusAbility,
 }}
 
 // add appends an entry and returns the function that takes it out again, for

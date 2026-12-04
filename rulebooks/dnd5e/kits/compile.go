@@ -43,6 +43,10 @@ const (
 	wordGive    = "give"
 	wordAction  = "action"
 	wordHeal    = "heal"
+	wordStatus  = "status"
+	wordUntil   = "until"
+	wordDefined = "defined"
+	wordRounds  = "rounds"
 
 	chargesPool = "charges"
 )
@@ -235,7 +239,7 @@ func (c *compiler) entry(raw json.RawMessage, where string, held int) (string, G
 		return "", Grant{}, nil, c.refuse("%s writes both `use` and `give`; an entry writes one of them: `use` names an ability, `give` writes an effect", where)
 	case !hasUse && !hasGive:
 		return "", Grant{}, nil, c.refuse("%s has neither `use` nor `give`; `use` is one of %s and `give` is written with %s",
-			where, strings.Join(features.NamedAbilities(), ", "), strings.Join(wordsAt(PlaceGive), ", "))
+			where, strings.Join(features.NamedAbilities(), ", "), strings.Join(giveEffects(), " or "))
 	}
 	var cost map[string]json.RawMessage
 	if costRaw, ok := obj[wordCost]; ok {
@@ -318,7 +322,7 @@ func (c *compiler) use(useRaw json.RawMessage, obj, cost map[string]json.RawMess
 	var use string
 	_ = json.Unmarshal(useRaw, &use)
 	ref, ok := features.NamedAbility(use)
-	if !ok && slices.Contains(wordsAt(PlaceGive), use) {
+	if !ok && slices.Contains(giveEffects(), use) {
 		return "", Grant{}, c.refuse("%s: `use` is %q; %s is an effect, written `give: { %s: ... }`", where, use, use, use)
 	}
 	if !ok {
@@ -337,18 +341,31 @@ func (c *compiler) use(useRaw json.RawMessage, obj, cost map[string]json.RawMess
 	return strings.ReplaceAll(use, " ", "-"), grant, nil
 }
 
+// giveEffects lists the words of a `give` that are an effect, each the pair of
+// the other: exactly one is written. The rest of the words of a `give` go beside
+// one of them.
+func giveEffects() []string {
+	var out []string
+	for _, e := range table {
+		if e.place == PlaceGive && e.orWord != "" {
+			out = append(out, e.name)
+		}
+	}
+	return out
+}
+
 // give reads a `give` entry: an effect written in place, and the action its
 // use takes, which is the entry's `cost.action`.
 func (c *compiler) give(giveRaw json.RawMessage, obj, cost map[string]json.RawMessage, where string) (string, Grant, error) {
 	if _, ok := obj[wordWith]; ok {
-		return "", Grant{}, c.refuse("%s `with` belongs to `use`; a `give` heal takes its amount in `give.heal`", where)
+		return "", Grant{}, c.refuse("%s `with` belongs to `use`; a `give` takes its words inside `give`", where)
 	}
 	give, err := c.object(giveRaw, where+" `give`")
 	if err != nil {
 		return "", Grant{}, err
 	}
 	if len(give) == 0 {
-		return "", Grant{}, c.refuse("%s `give` is empty; it is written with %s", where, strings.Join(wordsAt(PlaceGive), ", "))
+		return "", Grant{}, c.refuse("%s `give` is empty; it is written with %s", where, strings.Join(giveEffects(), " or "))
 	}
 	if err := c.allowed(give, where+" `give`", wordsAt(PlaceGive)...); err != nil {
 		return "", Grant{}, err
@@ -361,9 +378,78 @@ func (c *compiler) give(giveRaw json.RawMessage, obj, cost map[string]json.RawMe
 		}
 		action = written
 	}
+	_, hasHeal := give[wordHeal]
+	_, hasStatus := give[wordStatus]
+	switch {
+	case hasHeal && hasStatus:
+		return "", Grant{}, c.refuse("%s `give` writes both `heal` and `status`; it writes one of them: `heal` regains hit points, `status` gives a status that stays", where)
+	case !hasHeal && !hasStatus:
+		return "", Grant{}, c.refuse("%s `give` writes neither `heal` nor `status`; write one of them", where)
+	case hasHeal:
+		return c.giveHeal(give, action, where)
+	}
+	return c.giveStatus(give, action, where)
+}
+
+// giveHeal reads a `give` that heals. `until` and `defined` belong to a status.
+func (c *compiler) giveHeal(give map[string]json.RawMessage, action, where string) (string, Grant, error) {
+	var stray []string
+	for _, word := range []string{wordUntil, wordDefined} {
+		if _, ok := give[word]; ok {
+			stray = append(stray, "`"+word+"`")
+		}
+	}
+	switch len(stray) {
+	case 1:
+		return "", Grant{}, c.refuse("%s `give` writes %s beside `heal`; it goes only with `status`", where, stray[0])
+	case 2:
+		return "", Grant{}, c.refuse("%s `give` writes %s beside `heal`; they go only with `status`", where, strings.Join(stray, " and "))
+	}
 	heal, err := features.GiveHeal(&features.GiveHealInput{Amount: give[wordHeal], Action: action})
 	if err != nil {
 		return "", Grant{}, c.refuse("%s `give.heal` %v", where, err)
 	}
 	return wordHeal, Grant{Ability: heal.Ability, Parameters: heal.Parameters}, nil
+}
+
+// giveStatus reads a `give` that gives a status: its id, the block the status
+// is defined by and, optionally, for how many rounds.
+func (c *compiler) giveStatus(give map[string]json.RawMessage, action, where string) (string, Grant, error) {
+	var id string
+	if err := json.Unmarshal(give[wordStatus], &id); err != nil || strings.TrimSpace(id) == "" {
+		return "", Grant{}, c.refuse("%s `give.status` is %s; it is the status's id, written as text", where, string(bytes.TrimSpace(give[wordStatus])))
+	}
+	defined, ok := give[wordDefined]
+	if !ok {
+		return "", Grant{}, c.refuse("%s `give.status` is %q and `give` has no `defined`, the status's whole block; a site's compiler writes it from the site's `statuses:`", where, id)
+	}
+	if _, err := c.object(defined, where+" `give.defined`"); err != nil {
+		return "", Grant{}, err
+	}
+	rounds := 0
+	if untilRaw, ok := give[wordUntil]; ok {
+		until, err := c.object(untilRaw, where+" `give.until`")
+		if err != nil {
+			return "", Grant{}, err
+		}
+		if err := c.allowed(until, where+" `give.until`", wordsAt(PlaceUntil)...); err != nil {
+			return "", Grant{}, err
+		}
+		roundsRaw, ok := until[wordRounds]
+		bounds := find(PlaceUntil, wordRounds).bounds
+		if !ok {
+			return "", Grant{}, c.refuse("%s `give.until` has no `rounds`; it is a whole number from %d to %d", where, bounds.Min, bounds.Max)
+		}
+		if rounds, err = strconv.Atoi(string(bytes.TrimSpace(roundsRaw))); err != nil {
+			return "", Grant{}, c.refuse("%s `give.until.rounds` is %s; it must be a whole number", where, string(bytes.TrimSpace(roundsRaw)))
+		}
+		if rounds < bounds.Min || rounds > bounds.Max {
+			return "", Grant{}, c.refuse("%s `give.until.rounds` is %d; it is a whole number from %d to %d", where, rounds, bounds.Min, bounds.Max)
+		}
+	}
+	status, err := features.GiveStatus(&features.GiveStatusInput{ID: id, Defined: defined, Rounds: rounds, Action: action})
+	if err != nil {
+		return "", Grant{}, c.refuse("%s %v", where, err)
+	}
+	return wordStatus, Grant{Ability: status.Ability, Parameters: status.Parameters}, nil
 }

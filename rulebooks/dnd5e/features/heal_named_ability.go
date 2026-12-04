@@ -12,8 +12,6 @@ import (
 	"strconv"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/core/combat"
-	dnd5eCombat "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/healing"
@@ -229,13 +227,7 @@ func describeHeal(in *describeInput) (*actions.Definition, error) {
 	if err != nil {
 		return nil, err
 	}
-	spend := &dnd5eCombat.SpendProfile{Pools: in.pools}
-	switch params.Action {
-	case HealActionBonus:
-		spend.Slots = map[combat.ActionType]int{combat.ActionBonus: 1}
-	case HealActionMain:
-		spend.Slots = map[combat.ActionType]int{combat.ActionStandard: 1}
-	}
+	spend := giveSpend(params.Action, in)
 	declaration := &healing.Declaration{Dice: params.Dice}
 	if params.Bonus != 0 {
 		declaration.Modifiers = []healing.Modifier{{Source: contributions.CloneSource(in.giver), Amount: params.Bonus}}

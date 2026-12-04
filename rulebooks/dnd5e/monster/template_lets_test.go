@@ -91,3 +91,12 @@ func TestAStatBlockThatWritesGiveIsRefusedAndOneThatWritesUseIsNot(t *testing.T)
 	require.Error(t, err)
 	assert.Equal(t, "stat block \"guard\": lets writes `give`, which a thing gives its holder; a stat block's `lets` name an ability with `use`", err.Error())
 }
+
+// A `give` of a status is a thing's too: a stat block that writes one is
+// refused with the same sentence as a heal's.
+func TestAStatBlockThatGivesAStatusIsRefusedLikeOneThatGivesAHeal(t *testing.T) {
+	const written = `[{"give":{"status":"bulls-strength","defined":{"name":"Bull's strength","changes":[{"advantage":"checks","when":{"ability":"strength"}}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}},"uses":{"max":1}}]`
+	err := monster.CheckLets(&monster.CheckLetsInput{ID: "guard", Lets: json.RawMessage(written)})
+	require.Error(t, err)
+	assert.Equal(t, "stat block \"guard\": lets writes `give`, which a thing gives its holder; a stat block's `lets` name an ability with `use`", err.Error())
+}

@@ -34,7 +34,7 @@ func TestTheItemsWordsStartWithTheItemsOwnSixThenTheKits(t *testing.T) {
 		"item name", "item slot", "item unique", "item charges", "item lets", "item value",
 		"charges max", "charges refills", "refills on",
 		"lets entry use", "lets entry with", "lets entry cost", "lets entry uses", "lets entry give", "cost charges", "cost action",
-		"uses max", "uses refills", "give heal",
+		"uses max", "uses refills", "give heal", "give status", "give until", "give defined", "until rounds",
 	}, got)
 }
 

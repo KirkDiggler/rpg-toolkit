@@ -84,7 +84,7 @@ func (s *EffectProfileSuite) TestAnEffectThatDoesNothingIsRefused() {
 	err := definition.Validate()
 
 	s.Require().Error(err)
-	s.Contains(err.Error(), "exactly one thing: a heal or a status, and it has neither")
+	s.Contains(err.Error(), "exactly one thing: a heal, a condition or a status, and it has none of them")
 }
 
 func (s *EffectProfileSuite) TestAnEffectOnSomeoneElseIsRefusedNamingSelf() {
@@ -205,7 +205,7 @@ func (s *EffectProfileSuite) TestNeitherAHealNorAStatusIsRefused() {
 	err := definition.Validate()
 
 	s.Require().Error(err)
-	s.Contains(err.Error(), "effect must do exactly one thing: a heal or a status, and it has neither")
+	s.Contains(err.Error(), "effect must do exactly one thing: a heal, a condition or a status, and it has none of them")
 }
 
 func (s *EffectProfileSuite) TestBothAHealAndAStatusAreRefused() {
@@ -215,7 +215,7 @@ func (s *EffectProfileSuite) TestBothAHealAndAStatusAreRefused() {
 	err := definition.Validate()
 
 	s.Require().Error(err)
-	s.Contains(err.Error(), "effect must do exactly one thing: it has both a heal and a status")
+	s.Contains(err.Error(), "effect must do exactly one thing: a heal, a condition or a status, and it has more than one of them")
 }
 
 func (s *EffectProfileSuite) TestAStatusOnItsUserIsNotSavedAgainst() {
@@ -295,4 +295,115 @@ func (s *EffectProfileSuite) TestAHealOnlyEffectsJSONCarriesNoCondition() {
 	s.Require().NoError(err)
 	s.Equal(`{"to":"self","healing":{"Dice":"1d10","Modifiers":[{"Source":{"Ref":"dnd5e:classes:fighter",`+
 		`"Name":"Fighter","Label":"Fighter level","SourceID":"hero"},"Amount":3}]}}`, string(data))
+}
+
+// Test 7: the third kind. A given status alone is an effect; each pair with it
+// is refused with the sentence that is true of two kinds as of three; nothing
+// at all is refused.
+
+func (s *EffectProfileSuite) bullsStrength() *actions.StatusGiving {
+	return &actions.StatusGiving{
+		ID:      "bulls-strength",
+		Defined: json.RawMessage(`{"name":"Bull's strength","changes":[{"advantage":"checks","when":{"ability":"strength"}}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`),
+		Rounds:  10,
+	}
+}
+
+func (s *EffectProfileSuite) givenStatusDefinition() actions.Definition {
+	return actions.Definition{
+		Ref: core.Ref{Module: "dnd5e", Type: "actions", ID: "status"}, Name: "Bull's strength",
+		Effect: &actions.EffectProfile{To: actions.EffectSelf, Status: s.bullsStrength()},
+	}
+}
+
+func (s *EffectProfileSuite) TestAGivenStatusAloneIsAnEffect() {
+	s.Require().NoError(s.givenStatusDefinition().Effect.Validate())
+	s.Require().NoError(s.givenStatusDefinition().Validate())
+}
+
+func (s *EffectProfileSuite) TestAGivenStatusWithAHealIsRefused() {
+	definition := s.givenStatusDefinition()
+	s.Require().NoError(definition.Validate(), "the status alone is valid, so the refusal below is the heal's")
+	definition.Effect.Healing = s.healingDeclaration()
+
+	err := definition.Validate()
+
+	s.Require().Error(err)
+	s.Contains(err.Error(), "effect must do exactly one thing: a heal, a condition or a status, and it has more than one of them")
+}
+
+func (s *EffectProfileSuite) TestAGivenStatusWithAConditionIsRefused() {
+	definition := s.givenStatusDefinition()
+	s.Require().NoError(definition.Validate(), "the status alone is valid, so the refusal below is the condition's")
+	definition.Effect.Condition = s.statusDefinition().Effect.Condition
+
+	err := definition.Validate()
+
+	s.Require().Error(err)
+	s.Contains(err.Error(), "effect must do exactly one thing: a heal, a condition or a status, and it has more than one of them")
+}
+
+func (s *EffectProfileSuite) TestAnEffectOfNothingIsRefusedWhenItsStatusIsTaken() {
+	definition := s.givenStatusDefinition()
+	s.Require().NoError(definition.Validate(), "with the status it is valid")
+	definition.Effect.Status = nil
+
+	err := definition.Validate()
+
+	s.Require().Error(err)
+	s.Contains(err.Error(), "effect must do exactly one thing: a heal, a condition or a status, and it has none of them")
+}
+
+func (s *EffectProfileSuite) TestAGivenStatusWithNoIdOrNoBlockIsRefusedBySaying() {
+	noID := s.givenStatusDefinition()
+	noID.Effect.Status.ID = ""
+	err := noID.Validate()
+	s.Require().Error(err)
+	s.Contains(err.Error(), "effect status is invalid: it names no id")
+
+	noBlock := s.givenStatusDefinition()
+	noBlock.Effect.Status.Defined = nil
+	err = noBlock.Validate()
+	s.Require().Error(err)
+	s.Contains(err.Error(), `effect status "bulls-strength" is invalid: it carries no definition`)
+
+	negative := s.givenStatusDefinition()
+	negative.Effect.Status.Rounds = -1
+	err = negative.Validate()
+	s.Require().Error(err)
+	s.Contains(err.Error(), `effect status "bulls-strength" is invalid: rounds is -1; it is left out or at least 1`)
+}
+
+func (s *EffectProfileSuite) TestACloneOfAGivenStatusIsIndependent() {
+	original := s.givenStatusDefinition()
+
+	clone := original.Clone()
+	clone.Effect.Status.Defined[2] = 'X'
+	clone.Effect.Status.ID = "changed"
+
+	s.Contains(string(original.Effect.Status.Defined), `{"name":"Bull's`)
+	s.Equal("bulls-strength", original.Effect.Status.ID)
+	s.NotSame(original.Effect.Status, clone.Effect.Status)
+}
+
+// A status given for no number of rounds leaves `rounds` out; the others'
+// bytes carry no `status`.
+func (s *EffectProfileSuite) TestAGivenStatusRoundTripsAndLeavesRoundsOutWhenNone() {
+	original := s.givenStatusDefinition()
+	data, err := json.Marshal(original.Effect)
+	s.Require().NoError(err)
+	s.Contains(string(data), `"rounds"`, "the reader shows the rounds when there are some")
+	s.Contains(string(data), `"status"`, "and shows the status, by the same reader the heal's bytes are read with below")
+	var loaded actions.EffectProfile
+	s.Require().NoError(json.Unmarshal(data, &loaded))
+	s.Equal(*original.Effect, loaded)
+
+	original.Effect.Status.Rounds = 0
+	data, err = json.Marshal(original.Effect)
+	s.Require().NoError(err)
+	s.NotContains(string(data), `"rounds"`)
+
+	heal, err := json.Marshal(s.effect().Effect)
+	s.Require().NoError(err)
+	s.NotContains(string(heal), `"status"`)
 }

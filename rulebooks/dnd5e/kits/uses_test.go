@@ -27,7 +27,7 @@ func TestTheUsesWordsAreTheLastRowOfTheirGroupsAndEveryOlderRowStaysPut(t *testi
 	assert.Equal(t, []string{
 		"charges max", "charges refills", "refills on",
 		"lets entry use", "lets entry with", "lets entry cost", "lets entry uses", "lets entry give",
-		"cost charges", "cost action", "uses max", "uses refills", "give heal",
+		"cost charges", "cost action", "uses max", "uses refills", "give heal", "give status", "give until", "give defined", "until rounds",
 	}, keys)
 
 	byKey := map[string]kits.Word{}
