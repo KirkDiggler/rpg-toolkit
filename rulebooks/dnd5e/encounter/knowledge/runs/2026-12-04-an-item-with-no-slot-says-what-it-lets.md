@@ -12,7 +12,7 @@ One line per entry.
 ## Decided
 
 - `slot` and `charges` each stand only beside `lets`, so one refusal at `.lets` covers a slot with no lets, charges with no lets and an empty `lets`, worded true of all three ("what it lets its holder do, which is what its charges are spent by and what a slot is for") — [rpg-project#1521](https://github.com/KirkDiggler/rpg-project/issues/1521).
-- The old sentence "a custom item needs a slot: where it is worn" is gone; an empty or non-text `slot` still refuses at `.slot` with "a custom item's slot, when written, names where it is worn: it is not empty text" — [rpg-project#1521](https://github.com/KirkDiggler/rpg-project/issues/1521).
+- The old sentence "a custom item needs a slot: where it is worn" is gone; an empty or non-text `slot` still refuses at `.slot` with "a custom item's slot, when written, is text that is not empty, and names where it is worn" — [rpg-project#1521](https://github.com/KirkDiggler/rpg-project/issues/1521).
 - The read-back does not describe charges for the new item; it says only carried, used and not worn — [rpg-project#1521](https://github.com/KirkDiggler/rpg-project/issues/1521).
 
 ## Found

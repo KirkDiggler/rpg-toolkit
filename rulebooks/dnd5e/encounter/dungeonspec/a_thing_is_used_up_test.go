@@ -32,7 +32,7 @@ const (
 	// usedUpLets and usedUpSlot are the sentences of the two refusals left.
 	usedUpLets = "a custom item needs lets as a non-empty list: what it lets its holder do, " +
 		"which is what its charges are spent by and what a slot is for"
-	usedUpSlot = "a custom item's slot, when written, names where it is worn: it is not empty text"
+	usedUpSlot = "a custom item's slot, when written, is text that is not empty, and names where it is worn"
 )
 
 func usedUpSource(t *testing.T) string {

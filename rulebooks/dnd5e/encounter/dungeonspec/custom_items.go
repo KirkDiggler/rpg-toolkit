@@ -156,7 +156,7 @@ func customItemsDeclared(items map[string]CustomItemSpec, add errSink) map[strin
 		_, chargesWritten := it[itemCharges]
 		if slotWritten {
 			if s, ok := slot.(string); !ok || strings.TrimSpace(s) == "" {
-				add(at+"."+itemSlot, "a custom item's slot, when written, names where it is worn: it is not empty text")
+				add(at+"."+itemSlot, "a custom item's slot, when written, is text that is not empty, and names where it is worn")
 			}
 		}
 		if slotWritten || letsWritten || chargesWritten {

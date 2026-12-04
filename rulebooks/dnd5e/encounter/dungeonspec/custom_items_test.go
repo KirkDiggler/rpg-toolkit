@@ -99,7 +99,7 @@ func TestDungeonspec_CustomItemsAreRefusedWhereTheyAreWrong(t *testing.T) {
 		"a name that is a number": {"    name: Lieutenant's cloak\n", "    name: 7\n",
 			item + ".name", "a custom item needs a name: the words a player sees"},
 		"an empty slot": {"    slot: cloak\n", "    slot: \"\"\n",
-			item + ".slot", "a custom item's slot, when written, names where it is worn: it is not empty text"},
+			item + ".slot", "a custom item's slot, when written, is text that is not empty, and names where it is worn"},
 		"no lets":                 {letsOld, "", item + ".lets", lets},
 		"empty lets":              {letsOld, "    lets: []\n", item + ".lets", lets},
 		"lets that is not a list": {letsOld, "    lets: { use: second wind }\n", item + ".lets", lets},
