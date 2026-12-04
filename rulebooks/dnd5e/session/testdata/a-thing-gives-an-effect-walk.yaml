@@ -1,0 +1,247 @@
+# A THING'S EFFECT WRITTEN IN PLACE HEALS THROUGH THE SESSION'S DOORS
+# (rpg-project#1547, story #1448). A small gatehouse: guard-1 gives the potion,
+# a second potion (a second line), the salve and the cloak by a line; a sparrer
+# (neutral until a test makes it hostile) can fight.
+#
+# The things: a potion (no slot, one charge, heals 2d4+2, no action), a salve
+# (no slot, three charges, always heals 5, a bonus action) and a cloak (a slot,
+# one charge that a short rest refills, heals 1d10+1, a bonus action).
+#
+version: 5
+key: a-thing-gives-an-effect-walk
+play: {void: transparent, lighting: bright, standing: centre-covered}
+templates:
+  sparring-guard:
+    base: dnd5e:monsters:human
+    name: Sparring Guard
+    hitDice: 2d8
+    actions: [dnd5e:weapons:dagger]
+factions:
+  - {id: garrison}
+  - {id: sparrers}
+dispositions:
+  - between: [garrison, party]
+    stance: neutral
+  - between: [sparrers, party]
+    stance: neutral # sparrers
+behaviorDefinitions:
+  sparring-policy:
+    recipe:
+      ref: site:behaviors:sparring-policy
+      initial: fighting
+      states:
+        fighting:
+          transitions:
+            - { on: time, do: [{ pick: time }] }
+            - { on: turn, do: [{ pick: time }] }
+    table:
+      time:
+        - { when: { enemy: reach }, attack: enemy }
+room:
+  version: 3
+  id: a-thing-gives-an-effect-room
+  name: A Thing Gives An Effect
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene:
+    version: 3
+    id: a-thing-gives-an-effect-scene
+    name: A Thing Gives An Effect
+    items: []
+    groups: []
+  room:
+    implicitRegionId: a-thing-gives-an-effect-region
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line:
+          start: {x: -9.5, z: 9.75}
+          end: {x: 9.5, z: 9.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 19, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door: {id: gate-wall-door, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+      - id: gate-corner-wall
+        label: gate-corner-wall
+        line:
+          start: {x: -3.897114317029974, z: 9.75}
+          end: {x: -3.897114317029974, z: 11.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 2.0, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-west-wall
+        label: gatehouse-west-wall
+        line:
+          start: {x: -7.794228634059947, z: 9.75}
+          end: {x: -7.794228634059947, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-east-wall
+        label: gatehouse-east-wall
+        line:
+          start: {x: 8.660254037844386, z: 9.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-south-wall
+        label: gatehouse-south-wall
+        line:
+          start: {x: -7.794228634059947, z: 18.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 16.454482671904334, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: be88f72a-91bb-4568-baea-6b3c8e99ccd8
+            position: 7.901156922328045
+            width: 1.8749944567680359
+            door: {id: 26369b41-e58f-475d-963a-95086d4cd868, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+    regions:
+      - id: a-thing-gives-an-effect-region
+        name: A Thing Gives An Effect
+        lighting: {intensity: 1}
+        cells:
+          - r: 5
+            q: [[-7, 2]]
+          - r: 6
+            q: [[-7, 2]]
+          - r: 7
+            q: [[-11, 5]]
+          - r: 8
+            q: [[-12, 4]]
+          - r: 9
+            q: [[-12, 4]]
+          - r: 10
+            q: [[-13, 3]]
+          - r: 11
+            q: [[-13, 3]]
+          - r: 12
+            q: [[-14, 2]]
+          - r: 13
+            q: [[-14, 2]]
+          - r: 14
+            q: [[-15, 1]]
+          - r: 15
+            q: [[-15, 1]]
+          - r: 16
+            q: [[-16, 0]]
+          - r: 17
+            q: [[-16, 0]]
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    monsterDeclarations:
+      - id: guard-1
+        ref: dnd5e:monsters:goblin
+        startingCell:
+          location: {q: -5, r: 9}
+          facing: s
+      - id: guard-2
+        ref: dnd5e:monsters:goblin
+        startingCell:
+          location: {q: -3, r: 9}
+          facing: s
+      - id: guard-far
+        ref: dnd5e:monsters:goblin
+        startingCell:
+          location: {q: -2, r: 6}
+          facing: s
+      - id: sparrer
+        ref: dnd5e:monsters:sparring-guard
+        startingCell:
+          location: {q: -3, r: 11}
+          facing: w
+    partyStart: {q: -4, r: 11}
+    monsterBindings:
+      guard-1:
+        faction: garrison
+        options:
+          - use: the-remedies
+      guard-2:
+        faction: garrison
+        options:
+          - use: the-remedies
+      guard-far:
+        faction: garrison
+        options:
+          - use: the-remedies
+      sparrer:
+        faction: sparrers
+        behaviors:
+          - id: policy
+            use: sparring-policy
+        behaviorState: policy
+    doorBindings:
+      gate-wall-door:
+        closed: true
+      26369b41-e58f-475d-963a-95086d4cd868:
+        closed: true
+
+customItems:
+  # No slot, one charge: heals 2d4+2 and costs no action; used up when spent.
+  healing-potion:
+    name: Potion of healing
+    charges: { max: 1 }
+    lets:
+      - give: { heal: 2d4+2 }
+        cost: { charges: 1 }
+  # No slot, three charges: always heals 5, no die; costs a bonus action.
+  salve:
+    name: Salve
+    charges: { max: 3 }
+    lets:
+      - give: { heal: 5 }
+        cost: { charges: 1, action: bonus }
+  # A slot: nothing is offered until it is worn; a short rest refills it.
+  menders-cloak:
+    name: Mender's cloak
+    slot: cloak
+    charges: { max: 1, refills: { on: [short rest] } }
+    lets:
+      - give: { heal: 1d10+1 }
+        cost: { charges: 1, action: bonus }
+
+conversations:
+  the-remedies:
+    lines:
+      - id: give-potion
+        say: Is there anything for a wound?
+        success:
+          - say: Here, a potion.
+            give:
+              - { item: healing-potion, to: speaker }
+      - id: give-second-potion
+        say: Might I have a second potion?
+        success:
+          - say: A second one, then.
+            give:
+              - { item: healing-potion, to: speaker }
+      - id: give-salve
+        say: Is there a salve for a scrape?
+        success:
+          - say: A pot of salve.
+            give:
+              - { item: salve, to: speaker }
+      - id: give-cloak
+        say: Is there a cloak for the cold?
+        success:
+          - say: Take the mender's.
+            give:
+              - { item: menders-cloak, to: speaker }
