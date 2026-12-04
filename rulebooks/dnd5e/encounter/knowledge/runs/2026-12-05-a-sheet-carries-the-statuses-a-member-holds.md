@@ -15,7 +15,7 @@ Slice [rpg-project#1561](https://github.com/KirkDiggler/rpg-project/issues/1561)
 
 ## Found
 
-- A saved table drops `Status`: `whenDataFrom`, `whenFromData`, `cloneWhen` and `whenShorthand` do not know the field, so a `status` row works in memory and loses its condition on save and load — [rpg-project#1561](https://github.com/KirkDiggler/rpg-project/issues/1561).
+- A `status` row is carried everywhere a `When` is copied, saved, loaded or said: `WhenData.Status`, `whenDataFrom`, `whenFromData` (`data.go`), the shorthand (`tablebeat.go`), the table door's vocabulary check (`validateWhenWords`, `answer.go`: without a case a status row was refused as an unknown deed), and the studio readback (`readback/routinewords.go`; `shortWhen` falls through to it). `cloneWhen` already copies the string through `out := w` and only gains a test. A member's own table is saved as `behavior.When` JSON by the behavior module, which carries `Status` — [rpg-project#1561](https://github.com/KirkDiggler/rpg-project/issues/1561).
 - A status a creature holds shows on its loaded sheet as a linked-effects condition whose `ConditionOrigin().Ref` is `site:statuses:<id>`; a status that holds nothing stores no condition and cannot be read from a record — [gap comment](https://github.com/KirkDiggler/rpg-project/issues/1561#issuecomment-7423672273).
 
 ## Mistaken

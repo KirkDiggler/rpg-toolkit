@@ -24,14 +24,15 @@ const (
 	ssSober = MemberID("ss-sober")
 )
 
-// ssYard is a yard with alice and two creatures, and the sheets the host
-// answers with, which a test may change between two asks.
-func ssYard(t *testing.T) (*Encounter, sheetFacts) {
-	t.Helper()
+// ssSetup is a yard with alice and two creatures, the first holding table
+// when one is given, and the sheets the host answers with, which a test may
+// change between two asks.
+func ssSetup(table Table) (*SetupInput, sheetFacts) {
 	sheets := sheetFacts{
 		"alice": {SpeedFeet: 30}, ssTipsy: {SpeedFeet: 30}, ssSober: {SpeedFeet: 30},
 	}
-	enc, err := NewEncounter(&SetupInput{
+
+	return &SetupInput{
 		Field: FieldInput{
 			Canvas:   CanvasInput{Void: VoidIsTransparent(), Orientation: HexesArePointyTop()},
 			Regions:  []RegionInput{rectRegion("yard", 0, 0, 8, 8)},
@@ -39,7 +40,7 @@ func ssYard(t *testing.T) (*Encounter, sheetFacts) {
 		},
 		Members: []MemberInput{
 			{ID: "alice", Kind: KindPlayer, Position: spatial.Position{X: 1, Y: 1}},
-			{ID: ssTipsy, Kind: KindMonster, Faction: "watch", Position: spatial.Position{X: 3, Y: 1}},
+			{ID: ssTipsy, Kind: KindMonster, Faction: "watch", Position: spatial.Position{X: 3, Y: 1}, Behaviors: ordinaryBehavior(table)},
 			{ID: ssSober, Kind: KindMonster, Faction: "watch", Position: spatial.Position{X: 4, Y: 1}},
 		},
 		Endings: []EndingInput{{Key: "called", Trigger: TriggerExternal{}}},
@@ -53,7 +54,14 @@ func ssYard(t *testing.T) (*Encounter, sheetFacts) {
 			Driver:        passDriver{},
 			Actors:        Actors{Striker: passStriker{}, Mover: quietMover{}, Announcer: quietAnnouncer{}},
 		},
-	})
+	}, sheets
+}
+
+// ssYard is [ssSetup] with no table, opened.
+func ssYard(t *testing.T) (*Encounter, sheetFacts) {
+	t.Helper()
+	in, sheets := ssSetup(nil)
+	enc, err := NewEncounter(in)
 	require.NoError(t, err)
 
 	return enc, sheets

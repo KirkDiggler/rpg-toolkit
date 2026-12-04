@@ -1746,6 +1746,12 @@ type WhenData struct {
 	// condition (rpg-project#1131). Omitted when nil, Threat's reason: a blob
 	// written before the word existed loads to the condition it always meant.
 	HitPoints *HitPointsData `json:"hit_points,omitempty"`
+
+	// Status is a `status: <id>` condition (rpg-project#1561): the creature
+	// itself holds that site status. Omitted when empty, Threat's reason: a
+	// blob written before the word existed loads to the condition it always
+	// meant, byte for byte.
+	Status string `json:"status,omitempty"`
 }
 
 // HitPointsData is the persistent representation of a [behavior.HitPointsWhen]:
@@ -1909,6 +1915,7 @@ func whenDataFrom(w When) WhenData {
 	out := WhenData{
 		Enemy: string(w.Enemy), Deed: w.Deed, Within: w.Within,
 		Scope: string(w.Scope), Who: string(w.Who), Fact: w.Fact, Threat: string(w.Threat),
+		Status: w.Status,
 	}
 	if w.Heard != nil {
 		out.Heard = &HeardData{Kind: w.Heard.Kind, Within: w.Heard.Within, Loudness: w.Heard.Loudness}
@@ -2027,6 +2034,7 @@ func whenFromData(w WhenData) When {
 	out := When{
 		Enemy: EnemyWord(w.Enemy), Deed: w.Deed, Within: w.Within,
 		Scope: DeedScope(w.Scope), Who: core.EntityID(w.Who), Fact: w.Fact, Threat: behavior.ThreatWord(w.Threat),
+		Status: w.Status,
 	}
 	if w.Heard != nil {
 		out.Heard = &HeardWhen{Kind: w.Heard.Kind, Within: w.Heard.Within, Loudness: w.Heard.Loudness}
