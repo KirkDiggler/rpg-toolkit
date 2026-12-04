@@ -160,8 +160,20 @@ func (w *work) playOn(ctx context.Context, roller Roller, decider Decider, check
 		if err := w.guardRollsUnderTheCup(rolled.Milestones, active); err != nil {
 			return err
 		}
+		if err := w.guardTurns(ctx, active, way, checker); err != nil {
+			return err
+		}
 		if err := w.guardShows(active); err != nil {
 			return err
+		}
+		// WHAT HE KEEPS IS KEPT FROM THE FACES AS THEY ARE NOW, a turned die
+		// included.
+		if hand, herr := w.table.Hand(); herr == nil {
+			for _, hs := range hand.Seats {
+				if string(hs.Seat) == active {
+					faces = slices.Clone(hs.Rolled)
+				}
+			}
 		}
 		picks, err := w.data.Settings.Game.picksFor(way, faces)
 		if err != nil {
