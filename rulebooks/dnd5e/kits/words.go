@@ -8,6 +8,7 @@ import (
 
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
 // Place is where in a holder an authored word may appear.
@@ -30,6 +31,13 @@ const (
 	// PlaceGive is the words an effect written in place is made of: what a
 	// `give` entry gives its holder.
 	PlaceGive Place = "give"
+	// PlaceUntil is how long a status a `give` writes lasts. It is written only
+	// beside `status`.
+	PlaceUntil Place = "until"
+	// PlaceDefined is the status a `give` writes, in full. Its words are the
+	// status table's own (the status package's `Words`), and the table itself has
+	// no rows of this place.
+	PlaceDefined Place = "defined"
 	// PlaceUses is an entry's own count: how many times it can be used and when
 	// they come back.
 	PlaceUses Place = "uses"
@@ -220,7 +228,12 @@ var table = []entry{
 	{place: PlaceUses, name: wordMax, shape: ShapeWholeNumber, required: true, bounds: &Bounds{Min: 1, Max: 1000}, label: "can be used {value} times"},
 	{place: PlaceUses, name: wordRefills, shape: ShapeEntries, holds: PlaceRefills, label: "when its uses come back"},
 
-	{place: PlaceGive, name: wordHeal, shape: ShapeAmount, required: true, bounds: &Bounds{Min: features.HealFixedMin, Max: features.HealFixedMax}, label: "regains {value} hit points"},
+	{place: PlaceGive, name: wordHeal, shape: ShapeAmount, orWord: wordStatus, bounds: &Bounds{Min: features.HealFixedMin, Max: features.HealFixedMax}, label: "regains {value} hit points"},
+	{place: PlaceGive, name: wordStatus, shape: ShapeText, orWord: wordHeal, label: "gives its holder the status {value}"},
+	{place: PlaceGive, name: wordUntil, shape: ShapeEntries, holds: PlaceUntil, label: "how long this giving lasts"},
+	{place: PlaceGive, name: wordDefined, shape: ShapeEntries, holds: PlaceDefined, label: "the status itself, in the words of a status"},
+
+	{place: PlaceUntil, name: wordRounds, shape: ShapeWholeNumber, required: true, bounds: &Bounds{Min: status.UntilRoundsMin, Max: status.UntilRoundsMax}, label: "lasts {value} rounds"},
 }
 
 // abilityValues is every named ability as a value of `use`, each with the

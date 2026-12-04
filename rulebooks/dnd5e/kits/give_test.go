@@ -83,13 +83,13 @@ func TestEveryRefusalOfAGiveEntryReadsAsAnAuthorWouldRead(t *testing.T) {
 		{"use and give together", `{"max": 1}`, `[{"use": "second wind", "with": {"level": 1}, ` + heal + `, "cost": {"charges": 1}}]`,
 			"lets[0] writes both `use` and `give`; an entry writes one of them: `use` names an ability, `give` writes an effect"},
 		{"neither", `{"max": 1}`, `[{"cost": {"charges": 1}}]`,
-			"lets[0] has neither `use` nor `give`; `use` is one of action surge, rage, second wind and `give` is written with heal"},
+			"lets[0] has neither `use` nor `give`; `use` is one of action surge, rage, second wind and `give` is written with heal or status"},
 		{"empty give", `{"max": 1}`, `[{"give": {}, "cost": {"charges": 1}}]`,
-			"lets[0] `give` is empty; it is written with heal"},
+			"lets[0] `give` is empty; it is written with heal or status"},
 		{"give is not a mapping", `{"max": 1}`, `[{"give": 3, "cost": {"charges": 1}}]`,
 			"lets[0] `give` must be an object of words"},
 		{"harm", `{"max": 1}`, `[{"give": {"harm": 3}, "cost": {"charges": 1}}]`,
-			"lets[0] `give`: unknown word `harm`; it is one of heal"},
+			"lets[0] `give`: unknown word `harm`; it is one of heal, status, until, defined"},
 		{"heal zero", `{"max": 1}`, `[{"give": {"heal": 0}, "cost": {"charges": 1}}]`,
 			"lets[0] `give.heal` is 0; a whole number is from 1 to 1000"},
 		{"heal over", `{"max": 1}`, `[{"give": {"heal": 1001}, "cost": {"charges": 1}}]`,
@@ -166,7 +166,9 @@ func TestTheLabelsAnAuthorReadsForGiveHealAndAction(t *testing.T) {
 
 	require.Contains(t, byKey, "give heal")
 	assert.Equal(t, "regains {value} hit points", byKey["give heal"].Label)
-	assert.True(t, byKey["give heal"].Required)
+	assert.True(t, byKey["charges max"].Required, "the reader shows a required word first")
+	assert.False(t, byKey["give heal"].Required, "heal and status are a pair: neither is required alone")
+	assert.Equal(t, "status", byKey["give heal"].OrWord)
 
 	require.Contains(t, byKey, "cost action")
 	action := byKey["cost action"]

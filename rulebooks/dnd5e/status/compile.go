@@ -58,6 +58,14 @@ func refuse(path, format string, args ...any) *Refusal {
 	return &Refusal{Path: path, Says: says, message: ErrBadStatus.Error() + ": " + text}
 }
 
+// The rounds a status may be given for, both ends included.
+const (
+	// UntilRoundsMin is the fewest rounds an `until` names.
+	UntilRoundsMin = 1
+	// UntilRoundsMax is the most rounds an `until` names.
+	UntilRoundsMax = 1000
+)
+
 // CompileInput is one authored status.
 type CompileInput struct {
 	// ID is the status's id: the definition's id inside the library, and the
@@ -174,7 +182,7 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 		return nil, err
 	}
 	if in.Until != nil {
-		if in.Until.Rounds < 1 || in.Until.Rounds > 1000 {
+		if in.Until.Rounds < UntilRoundsMin || in.Until.Rounds > UntilRoundsMax {
 			return nil, refuse("", "until.rounds must be a whole number of one or more, at most 1000")
 		}
 		if c.holdsNothing {

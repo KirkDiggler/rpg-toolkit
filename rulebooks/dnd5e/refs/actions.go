@@ -12,6 +12,7 @@ var (
 	actionUnarmedStrike = &core.Ref{Module: Module, Type: TypeActions, ID: "unarmed_strike"}
 	actionDeathSave     = &core.Ref{Module: Module, Type: TypeActions, ID: "death_save"}
 	actionHeal          = &core.Ref{Module: Module, Type: TypeActions, ID: "heal"}
+	actionStatus        = &core.Ref{Module: Module, Type: TypeActions, ID: "status"}
 )
 
 // Actions provides type-safe, discoverable references to D&D 5e combat actions.
@@ -45,3 +46,9 @@ func (n actionsNS) DeathSave() *core.Ref { return actionDeathSave }
 // ("give: { heal: 2d4+2 }"), written in place by whoever authored the thing. It
 // is an action a thing lets its user take, not a class feature.
 func (n actionsNS) Heal() *core.Ref { return actionHeal }
+
+// Status returns the ref for the Status action: the effect a thing gives its
+// user that is a named status ("give: { status: ... }"), written in place by
+// whoever authored the thing. Like Heal it is an action a thing lets its user
+// take, not a class feature.
+func (n actionsNS) Status() *core.Ref { return actionStatus }
