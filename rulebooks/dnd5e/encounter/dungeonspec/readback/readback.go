@@ -132,6 +132,10 @@ const (
 	// it is entered at.
 	KindRoutineOutcome Kind = "routine.outcome"
 	KindRoutineRow     Kind = "routine.row"
+
+	// KindGameWay is one way of playing a game defines (rpg-project#1562): its
+	// name and the keep rule it plays by. About Subject{Kind: "game"}.
+	KindGameWay Kind = "game.way"
 )
 
 // EngineRule is the path of a statement that says how the engine runs what

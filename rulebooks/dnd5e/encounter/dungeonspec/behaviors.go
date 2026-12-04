@@ -521,27 +521,47 @@ func newBehaviorSite(s *SingleRoomSpec) (behaviorSite, error) {
 	}, nil
 }
 
-func roomBehaviorInput(s *SingleRoomSpec, site behaviorSite, id string) (behaviorLowering, error) {
+// creatureBehaviorSource is the behaviors a placed creature is given: the
+// binding's own list, else its faction's, with the state words and posts that
+// ride with it. ONE RESOLUTION, shared by [roomBehaviorInput] (what the
+// compiler binds) and [playWordsOf] (what the seated pass judges), so the two
+// can never judge different behaviors for one creature.
+type creatureBehaviorSource struct {
+	Uses     *[]BehaviorBindingSpec
+	Body     string
+	Blocking *[]string
+	Posts    map[string]HoldsSpec
+}
+
+func behaviorSourceOf(s *SingleRoomSpec, id string) creatureBehaviorSource {
 	binding := s.Room.Gameplay.MonsterBindings[id]
-	uses, body, blocks, posts := binding.Behaviors, binding.BehaviorState, binding.BlockingStates, binding.Posts
-	if uses == nil {
+	source := creatureBehaviorSource{Uses: binding.Behaviors, Body: binding.BehaviorState,
+		Blocking: binding.BlockingStates, Posts: binding.Posts}
+	if source.Uses == nil {
 		for _, faction := range s.Factions {
 			if faction.ID != sideOf(binding.Faction) {
 				continue
 			}
-			uses = faction.Behaviors
-			if body == "" {
-				body = faction.BehaviorState
+			source.Uses = faction.Behaviors
+			if source.Body == "" {
+				source.Body = faction.BehaviorState
 			}
-			if blocks == nil {
-				blocks = faction.BlockingStates
+			if source.Blocking == nil {
+				source.Blocking = faction.BlockingStates
 			}
-			if posts == nil {
-				posts = faction.Posts
+			if source.Posts == nil {
+				source.Posts = faction.Posts
 			}
 			break
 		}
 	}
+
+	return source
+}
+
+func roomBehaviorInput(s *SingleRoomSpec, site behaviorSite, id string) (behaviorLowering, error) {
+	source := behaviorSourceOf(s, id)
+	uses, body, blocks, posts := source.Uses, source.Body, source.Blocking, source.Posts
 	return bindBehaviorSource(behaviorSourceInput{Definitions: s.BehaviorDefinitions, Bindings: uses, Body: body,
 		Blocking: blocks, Posts: posts, Path: "room.room.monsterBindings." + id, Key: s.Key,
 		Cells: site.cells, Doors: site.doors, Vocabulary: site.vocab,

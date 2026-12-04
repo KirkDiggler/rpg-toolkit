@@ -122,7 +122,12 @@ func (w *work) playOn(ctx context.Context, roller Roller, decider Decider, check
 				kept = len(hs.Kept)
 			}
 		}
-		way, err := decider.Way(ctx, &WayAsk{Member: active, Table: w.data.Settings.ID, Decision: decisionKeep})
+		way, err := decider.Way(ctx, &WayAsk{
+			Member: active, Table: w.data.Settings.ID, Decision: decisionKeep,
+			// A FRESH MAP at every ask, read now: a pot that grew since the last
+			// ask is seen grown.
+			Numbers: map[string]int{NumberPot: hand.Pot, NumberStake: w.data.Settings.Stake.Copper},
+		})
 		if err != nil {
 			return fmt.Errorf("tableplay: guard %s chooses a way: %w", active, err)
 		}

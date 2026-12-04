@@ -1412,6 +1412,9 @@ func oneWhenOf(when *WhenSpec) encounter.When {
 	if when.HitPoints != nil {
 		out.HitPoints = &behavior.HitPointsWhen{AtMost: when.HitPoints.AtMost, Percent: when.HitPoints.Percent}
 	}
+	if when.Number != nil {
+		out.Number = &behavior.NumberWhen{Name: when.Number.Name, AtLeast: when.Number.AtLeast, AtMost: when.Number.AtMost}
+	}
 	if when.Not != nil {
 		inner := oneWhenOf(when.Not)
 		out.Not = &inner

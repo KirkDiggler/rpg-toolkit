@@ -6,6 +6,8 @@ package dungeonspec
 import (
 	"fmt"
 	"slices"
+	"sort"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
@@ -35,6 +37,21 @@ type GameSpec struct {
 	// (rpg-project#1524). Carried; what a cheat does to a game is the
 	// composition's.
 	Cheats []CheatSpec `yaml:"cheats,omitempty" json:"cheats,omitempty"`
+
+	// Ways are the ways of playing this game defines beside the built-in ones,
+	// each under the author's own name (rpg-project#1562): a guard's `play:`
+	// may name them. Carried; what a way keeps is the rulebook's.
+	Ways map[string]WaySpec `yaml:"ways,omitempty" json:"ways,omitempty"`
+}
+
+// WaySpec is one way of playing a game defines: a keep rule, and exactly one
+// of its two spellings. `keep` names a built-in rule (best-two, careful,
+// reckless); `keepFaces` lists the author's own faces, and the guard keeps
+// every die showing one of them. The casing follows this dialect's own
+// (`keepAtLeast`, `faceScores`, `usesPerHand`).
+type WaySpec struct {
+	Keep      string `yaml:"keep,omitempty" json:"keep,omitempty"`
+	KeepFaces []int  `yaml:"keepFaces,omitempty" json:"keepFaces,omitempty"`
 }
 
 // CheatSpec is one cheat a game defines: its name, what it does, and the skill
@@ -119,6 +136,17 @@ type CompiledGame struct {
 	// Cheats are the game's cheats, each with its skill filled in, left out
 	// when the game defines none.
 	Cheats []CompiledCheat `json:"cheats,omitempty"`
+
+	// Ways are the game's authored ways of playing, by name, left out when it
+	// defines none: the shape the session maps onto the rulebook's own.
+	Ways map[string]CompiledWay `json:"ways,omitempty"`
+}
+
+// CompiledWay is one authored way: a built-in keep rule by name, or the faces
+// to keep. Exactly one is set.
+type CompiledWay struct {
+	Keep      string `json:"keep,omitempty"`
+	KeepFaces []int  `json:"keepFaces,omitempty"`
 }
 
 // CompiledCheat is one cheat a game defines: a name, what it does (`turn`),
@@ -171,6 +199,7 @@ func gameTableValues(s *SingleRoomSpec, g *grammar, add errSink) {
 	tableAt := map[string]int{}
 	type seatAt struct{ table, seat int }
 	seated := map[string]seatAt{}
+	seatedAt := map[string]string{}
 	for i, t := range s.GameTables {
 		p := fmt.Sprintf("gameTables[%d]", i)
 		switch prev, dup := tableAt[t.ID]; {
@@ -209,12 +238,14 @@ func gameTableValues(s *SingleRoomSpec, g *grammar, add errSink) {
 					seat.NPC, prev.table, prev.seat))
 			} else {
 				seated[seat.NPC] = seatAt{table: i, seat: j}
+				seatedAt[seat.NPC] = t.Game
 			}
 			if encounter.CoinsRefusal(seat.Purse) != "" {
 				add(sp+".purse", `the purse is not an amount of coins: write an amount of coins, as "2 sp"`)
 			}
 		}
 	}
+	seatedWayValues(s, g, seatedAt, add)
 }
 
 // tableCheatValues judges the cheats a table lists: each must be one its game
@@ -277,8 +308,125 @@ func gameValues(id string, game GameSpec, add errSink) {
 			add(cp+".skill", fmt.Sprintf("%q is not a skill: a cheat rolls one of the rulebook's skills, like sleight-of-hand", c.Skill))
 		}
 	}
+	wayValues(p, game, add)
 	if game.RollBeatSeconds < 0 {
 		add(p+".rollBeatSeconds", "rollBeatSeconds is how many seconds a roll stays under the cup, zero or more: write `rollBeatSeconds: 3`")
+	}
+}
+
+// wayValues judges the ways one game defines: a name that is blank or a
+// built-in's, a rule that is neither or both, a rule that is not a built-in,
+// and faces that are empty, repeated or not faces of the game's die.
+func wayValues(p string, game GameSpec, add errSink) {
+	for _, name := range sortedKeys(game.Ways) {
+		w := game.Ways[name]
+		wp := p + ".ways." + name
+		switch {
+		case name == "":
+			add(p+".ways", "a way needs a name: the word a guard's `play:` names it by")
+			continue
+		case slices.Contains(BuiltInWays, name):
+			add(wp, fmt.Sprintf("%q is a built-in way and exists without a definition: give your way a name of its own", name))
+			continue
+		case w.Keep != "" && w.KeepFaces != nil:
+			add(wp, fmt.Sprintf("way %q names both `keep` and `keepFaces`: write one", name))
+			continue
+		case w.Keep == "" && w.KeepFaces == nil:
+			add(wp, fmt.Sprintf("way %q keeps nothing: write `keep:` (one of %s) or `keepFaces:`", name, strings.Join(BuiltInWays, ", ")))
+			continue
+		case w.Keep != "" && !slices.Contains(BuiltInWays, w.Keep):
+			add(wp+".keep", fmt.Sprintf("%q is not a keep rule: they are %s", w.Keep, strings.Join(BuiltInWays, ", ")))
+			continue
+		case w.KeepFaces != nil && len(w.KeepFaces) == 0:
+			add(wp+".keepFaces", fmt.Sprintf("way %q lists no faces: list at least one, or write `keep:`", name))
+			continue
+		}
+		for i, face := range w.KeepFaces {
+			switch {
+			case game.Sides >= 2 && (face < 1 || face > game.Sides):
+				add(fmt.Sprintf("%s.keepFaces[%d]", wp, i), fmt.Sprintf("%d is not a face of the die: they are 1 to %d", face, game.Sides))
+			case slices.Contains(w.KeepFaces[:i], face):
+				add(fmt.Sprintf("%s.keepFaces[%d]", wp, i), fmt.Sprintf("face %d is listed twice", face))
+			}
+		}
+	}
+}
+
+// gameWayNames is every way name any game of the site defines, sorted: what a
+// shared table's `play:` may name before a creature's own game is known.
+func gameWayNames(games map[string]GameSpec) []string {
+	seen := map[string]bool{}
+	for _, game := range games {
+		for name := range game.Ways {
+			seen[name] = true
+		}
+	}
+
+	return sortedKeys(seen)
+}
+
+// playWordsOf is every `play:` a creature's tables name, with where it is
+// written: the rows of the `table` key of each definition its bindings use,
+// groups and bundle rows included.
+func playWordsOf(s *SingleRoomSpec, member string) []playWord {
+	// A creature with NO binding entry is judged too: its zero binding has no
+	// faction, [sideOf] reads that as monsters, and the compiler binds the
+	// monsters faction's behaviors to it.
+	// THE BEHAVIORS THE COMPILER WILL GIVE THE CREATURE, not only the ones its
+	// binding lists: a binding with none gets its faction's, resolved by the
+	// one function [roomBehaviorInput] binds from (rpg-project#1562).
+	uses := behaviorSourceOf(s, member).Uses
+	if uses == nil {
+		return nil
+	}
+	var out []playWord
+	for _, use := range *uses {
+		def, ok := s.BehaviorDefinitions[use.Use]
+		if !ok {
+			continue
+		}
+		var walk func(path string, rows []AnswerSpec)
+		walk = func(path string, rows []AnswerSpec) {
+			for i, row := range rows {
+				rp := fmt.Sprintf("%s[%d]", path, i)
+				if row.Play != nil {
+					out = append(out, playWord{path: rp + ".play", word: strings.TrimSpace(*row.Play)})
+				}
+				walk(rp+".rows", row.Rows)
+			}
+		}
+		walk("behaviorDefinitions."+use.Use+".table.table", def.table["table"])
+	}
+
+	return out
+}
+
+type playWord struct{ path, word string }
+
+// seatedWayValues judges every creature's `play:` words against the game it
+// sits at. A creature sits in at most one seat (refused above), so it has at
+// most one game: it may name a built-in or a way that game defines. A
+// creature seated nowhere may name only built-ins. A shared definition used
+// by creatures at different games is judged once per creature, each against
+// its own.
+func seatedWayValues(s *SingleRoomSpec, g *grammar, seatedAt map[string]string, add errSink) {
+	for _, m := range g.members.all {
+		words := playWordsOf(s, m.id)
+		if len(words) == 0 {
+			continue
+		}
+		allowed := slices.Clone(BuiltInWays)
+		where := fmt.Sprintf("creature %q, which sits at no table, so it may name only the built-in ways", m.id)
+		if gameID, seated := seatedAt[m.id]; seated {
+			allowed = append(allowed, sortedKeys(s.Games[gameID].Ways)...)
+			where = fmt.Sprintf("creature %q, which sits at a table of game %q", m.id, gameID)
+		}
+		sort.Strings(allowed)
+		for _, w := range words {
+			if w.word != "" && !slices.Contains(allowed, w.word) {
+				add(w.path, fmt.Sprintf("%q is not a way for %s: they are %s", w.word, where, strings.Join(allowed, ", ")))
+			}
+		}
 	}
 }
 
@@ -313,7 +461,7 @@ func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []
 				ID: t.Game, Name: spec.Name, Dice: spec.Dice, Sides: spec.Sides,
 				KeepAtLeast: spec.KeepAtLeast, FaceScores: slices.Clone(spec.FaceScores),
 				Wins: spec.Wins, Slots: slices.Clone(spec.Slots), RollBeatSeconds: spec.RollBeatSeconds,
-				Cheats: compiledCheats(spec.Cheats),
+				Cheats: compiledCheats(spec.Cheats), Ways: compiledWays(spec.Ways),
 			},
 			Pay:     t.Pay,
 			Stake:   t.Stake,
@@ -323,6 +471,19 @@ func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []
 
 			CaughtTopic: t.CaughtTopic,
 		})
+	}
+
+	return out
+}
+
+// compiledWays copies a game's ways, nil for none.
+func compiledWays(ways map[string]WaySpec) map[string]CompiledWay {
+	if len(ways) == 0 {
+		return nil
+	}
+	out := make(map[string]CompiledWay, len(ways))
+	for name, w := range ways {
+		out[name] = CompiledWay{Keep: w.Keep, KeepFaces: slices.Clone(w.KeepFaces)}
 	}
 
 	return out
