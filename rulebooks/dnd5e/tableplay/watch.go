@@ -23,6 +23,9 @@ type Cheat struct {
 	Name  string `json:"name"`
 	Kind  string `json:"kind"`
 	Skill string `json:"skill,omitempty"`
+	// UsesPerHand is the most times one seat may use this cheat in one hand.
+	// 0 is no limit. A table that does not allow the cheat forbids it.
+	UsesPerHand int `json:"uses_per_hand,omitempty"`
 }
 
 // Score is a skill roll for a total: the total, and the roll's calculation as
@@ -104,7 +107,7 @@ type WatchOutput struct {
 
 // Watch rolls the member's Perception once for the hand, and that roll is the
 // member's score at a compare. It is made at disadvantage when the member has
-// turned a die this hand. One watched step, told to the watcher alone. It
+// turned a die this hand (turned at all, however many times). One watched step, told to the watcher alone. It
 // returns ErrNilInput (a nil Checker included), ErrNotSeated (also for a seat
 // not in the open hand), ErrGuardSeat, ErrNoHand, and ErrAlreadyWatching; each
 // refusal comes before any roll.
@@ -130,7 +133,7 @@ func Watch(ctx context.Context, in *WatchInput) (*WatchOutput, error) {
 		return nil, fmt.Errorf("%w: %s", ErrAlreadyWatching, in.Member)
 	}
 	ask := &SkillAsk{Member: in.Member, Skill: "perception"}
-	if slices.Contains(w.data.Turned, in.Member) {
+	if w.data.Turns[in.Member] > 0 {
 		ask.Imposed = []Situation{both(in.Member)}
 	}
 	score, err := in.Checker.RollSkill(ctx, ask)
@@ -170,9 +173,12 @@ type TurnOutput struct {
 }
 
 // Turn turns one die under the member's own cup and has the table compare it.
-// The cheat is rolled with the cheat's skill, always at disadvantage when the
-// member is watching this hand; a standing watch score is re-made at
-// disadvantage. Every other seated member is scored by its watch roll when it
+// The cheat is rolled with the cheat's skill, at disadvantage on every turn of
+// a member who is watching this hand; a standing watch score is re-made at
+// disadvantage on the member's first turn of the hand only ("doing both"
+// applies once). A member may turn as many times as the cheat's UsesPerHand
+// allows (0 is no limit), and the same die may be turned again; each turn is
+// its own cheat roll, its own compare, its own spotted steps and its own note. Every other seated member is scored by its watch roll when it
 // has one, else its passive Perception; a seat whose score is higher than the
 // cheat total beats it, and a tie goes to the cheater.
 //
@@ -182,7 +188,8 @@ type TurnOutput struct {
 //
 // It returns ErrNilInput (a nil Checker included), ErrNotSeated, ErrGuardSeat,
 // then in this order ErrNoCup unless the member's cup is up, ErrCheatNotAllowed
-// unless the table allows a cheat, ErrAlreadyTurned, and the leaf's ErrBadPick
+// unless the table allows a cheat, ErrAlreadyTurned (the member has used the
+// cheat as many times this hand as the game allows), and the leaf's ErrBadPick
 // or ErrBadFace wrapped. Every refusal comes before any roll.
 func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 	if in == nil || in.Member == "" || in.Checker == nil {
@@ -198,11 +205,16 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 	if w.data.Cup == nil || w.data.Cup.Seat != in.Member {
 		return nil, fmt.Errorf("%w: %s", ErrNoCup, in.Member)
 	}
-	skill, allowed := w.cheatSkill()
+	cheat, allowed := allowedCheat(w.data.Settings)
 	if !allowed {
 		return nil, fmt.Errorf("%w: %s", ErrCheatNotAllowed, cheatKindTurn)
 	}
-	if slices.Contains(w.data.Turned, in.Member) {
+	skill := cheat.Skill
+	if skill == "" {
+		skill = defaultCheatSkill
+	}
+	turnsSoFar := w.data.Turns[in.Member]
+	if cheat.UsesPerHand > 0 && turnsSoFar >= cheat.UsesPerHand {
 		return nil, fmt.Errorf("%w: %s", ErrAlreadyTurned, in.Member)
 	}
 	set, err := w.table.SetFace(&tablegame.SetFaceInput{
@@ -217,51 +229,36 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 	if watching {
 		ask.Imposed = []Situation{both(in.Member)}
 	}
-	cheat, err := in.Checker.RollSkill(ctx, ask)
+	roll, err := in.Checker.RollSkill(ctx, ask)
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %s turns: %w", in.Member, err)
 	}
-	if watching {
+	if watching && turnsSoFar == 0 {
 		worse, err := in.Checker.Worsen(ctx, &WorsenAsk{Score: standing, Situation: both(in.Member)})
 		if err != nil {
 			return nil, fmt.Errorf("tableplay: %s watches and turns: %w", in.Member, err)
 		}
 		w.data.Watch[in.Member] = Score{Total: worse.Total, Roll: slices.Clone(worse.Roll)}
 	}
-	w.data.Turned = append(w.data.Turned, in.Member)
+	if w.data.Turns == nil {
+		w.data.Turns = map[string]int{}
+	}
+	w.data.Turns[in.Member] = turnsSoFar + 1
 
-	var scores []SeatScore
-	var beaten []string
-	for _, seat := range w.data.Table.Seats {
-		member := string(seat)
-		if member == in.Member {
-			continue
-		}
-		score := SeatScore{Member: member, Source: "watch"}
-		if held, ok := w.data.Watch[member]; ok {
-			score.Score = held.Total
-		} else {
-			passive, err := in.Checker.Passive(ctx, member)
-			if err != nil {
-				return nil, fmt.Errorf("tableplay: %s passive Perception: %w", member, err)
-			}
-			score.Score, score.Source = passive, "passive"
-		}
-		scores = append(scores, score)
-		if score.Score > cheat.Total {
-			beaten = append(beaten, member)
-		}
+	scores, beaten, err := w.compare(ctx, in, roll.Total)
+	if err != nil {
+		return nil, err
 	}
 
 	if err := w.stepFor(Step{
 		Kind: StepTurned, Seat: in.Member, Told: []string{in.Member},
-		From: set.From, To: in.Face, Die: in.Index + 1, Roll: slices.Clone(cheat.Roll),
+		From: set.From, To: in.Face, Die: in.Index + 1, Roll: slices.Clone(roll.Roll),
 	}, sight{viewer: in.Member}); err != nil {
 		return nil, err
 	}
 	compared := Step{
 		Kind: StepCompared, Seat: in.Member, RecordOnly: true,
-		Total: cheat.Total, Scores: scores, Beaten: beaten,
+		Total: roll.Total, Scores: scores, Beaten: beaten,
 	}
 	if topic := w.data.Settings.CaughtTopic; topic != "" && len(beaten) > 0 {
 		compared.Note = &StepNote{Topic: topic, Subject: in.Member, Holders: slices.Clone(beaten)}
@@ -286,19 +283,45 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 	return &TurnOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
 }
 
-// cheatSkill is the skill of the first cheat the table allows, and whether it
-// allows one.
-func (w *work) cheatSkill() (string, bool) {
-	for _, name := range w.data.Settings.Cheats {
-		for _, c := range w.data.Settings.Game.Cheats {
+// compare scores every other seat against a cheat total: a seat's watch roll
+// when it has one, else its passive Perception. A seat whose score is higher
+// than the total beats it; a tie goes to the cheater.
+func (w *work) compare(ctx context.Context, in *TurnInput, total int) ([]SeatScore, []string, error) {
+	var scores []SeatScore
+	var beaten []string
+	for _, seat := range w.data.Table.Seats {
+		member := string(seat)
+		if member == in.Member {
+			continue
+		}
+		score := SeatScore{Member: member, Source: "watch"}
+		if held, ok := w.data.Watch[member]; ok {
+			score.Score = held.Total
+		} else {
+			passive, err := in.Checker.Passive(ctx, member)
+			if err != nil {
+				return nil, nil, fmt.Errorf("tableplay: %s passive Perception: %w", member, err)
+			}
+			score.Score, score.Source = passive, "passive"
+		}
+		scores = append(scores, score)
+		if score.Score > total {
+			beaten = append(beaten, member)
+		}
+	}
+
+	return scores, beaten, nil
+}
+
+// allowedCheat is the first cheat the table allows, and whether it allows one.
+func allowedCheat(settings Settings) (Cheat, bool) {
+	for _, name := range settings.Cheats {
+		for _, c := range settings.Game.Cheats {
 			if c.Name == name && c.Kind == cheatKindTurn {
-				if c.Skill == "" {
-					return defaultCheatSkill, true
-				}
-				return c.Skill, true
+				return c, true
 			}
 		}
 	}
 
-	return "", false
+	return Cheat{}, false
 }
