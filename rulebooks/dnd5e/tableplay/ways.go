@@ -10,10 +10,13 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 )
 
-// Way is a named way of keeping dice: a small rule that reads the dice showing
-// and has no opinion about who plays by it. "Best" means the lowest score when
-// Rules.Low is set, otherwise the highest; ties go to the lower index; picks are
-// indexes into the faces showing, ascending.
+// Way is what a seat chooses to do for a decision: a named, small rule with no
+// opinion about who uses it. The one decision today is how a guard keeps the
+// dice it rolled, and there a way reads the dice showing: "best" means the
+// lowest score when Rules.Low is set, otherwise the highest; ties go to the
+// lower index; picks are indexes into the faces showing, ascending. A later
+// decision (whether to watch, whether to turn a die) is asked through the same
+// door and answered by a name the same way.
 type Way string
 
 const (

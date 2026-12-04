@@ -16,7 +16,7 @@ type WayAsk struct {
 	Decision string // "keep" in this slice
 }
 
-// Decider names the way a seat plays. It returns a name only: the way reads the
+// Decider names the way a seat plays a decision. It returns a name only: the way reads the
 // dice, inside tableplay. It must not roll, and it is asked before each guard
 // roll. An error ends the verb with that error wrapped and changes nothing; a
 // name no way answers to ends it with ErrUnknownWay before any die is rolled.

@@ -204,3 +204,114 @@ func (r *scriptThenThrees) RollN(c context.Context, count, size int) ([]int, err
 	}
 	return threes{}.RollN(c, count, size)
 }
+
+// everyVerbThatPlaysGuardsOn is each verb that lets the guards play on, run on
+// a hand where the guards come after ana in the play order, so the verb itself
+// is what hands them the turn. Each returns the steps the verb made. d is the
+// decider the verb is given.
+func (s *DeciderSuite) everyVerbThatPlaysGuardsOn() map[string]func(d tableplay.Decider) []tableplay.Step {
+	// ana has the button, so she acts first and the guards follow her.
+	hand := func() tableplay.SittingData {
+		data := newTable(s.T(), messHall(), "ana")
+		data.Table.Button = "ana"
+		dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+			Data: data, Member: "ana", Wallets: map[string]int{"ana": 100}, Roller: threes{},
+		})
+		s.Require().NoError(err)
+		s.Require().NotNil(dealt.Data.Table.Hand)
+		for _, st := range dealt.Steps {
+			s.Require().NotEqual(tableplay.StepRolled, st.Kind, "no guard has played yet: ana is first")
+		}
+
+		return dealt.Data
+	}
+	roller := func() tableplay.Roller { return &firstRollThenThrees{} }
+
+	return map[string]func(d tableplay.Decider) []tableplay.Step{
+		"Deal": func(d tableplay.Decider) []tableplay.Step {
+			data := newTable(s.T(), messHall(), "ana") // the button is a guard's: the guards play first
+			out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+				Data: data, Member: "ana", Wallets: map[string]int{"ana": 100}, Roller: roller(), Decider: d,
+			})
+			s.Require().NoError(err)
+			return out.Steps
+		},
+		"Keep": func(d tableplay.Decider) []tableplay.Step {
+			data := hand()
+			rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: "ana", Roller: threes{}})
+			s.Require().NoError(err)
+			shown := showIt(s.T(), rolled.Data, "ana")
+			out, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+				Data: shown, Member: "ana", Picks: keepAll(), Roller: roller(), Decider: d,
+			})
+			s.Require().NoError(err)
+			return out.Steps
+		},
+		"Leave": func(d tableplay.Decider) []tableplay.Step {
+			out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: hand(), Member: "ana", Roller: roller(), Decider: d})
+			s.Require().NoError(err)
+			return out.Steps
+		},
+		"FoldSeat": func(d tableplay.Decider) []tableplay.Step {
+			out, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: hand(), Member: "ana", Roller: roller(), Decider: d})
+			s.Require().NoError(err)
+			return out.Steps
+		},
+		"Unseat": func(d tableplay.Decider) []tableplay.Step {
+			out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Data: hand(), Member: "ana", Roller: roller(), Decider: d})
+			s.Require().NoError(err)
+			return out.Steps
+		},
+	}
+}
+
+// firstRollThenThrees rolls [3 1 2 6 6] for a full hand of five dice, so the
+// ways part on the first keep, and threes for every roll after it.
+type firstRollThenThrees struct{}
+
+func (firstRollThenThrees) RollN(c context.Context, count, size int) ([]int, error) {
+	if count == 5 {
+		return []int{3, 1, 2, 6, 6}, nil
+	}
+	return threes{}.RollN(c, count, size)
+}
+
+func firstGuardAKept(steps []tableplay.Step) []int {
+	for _, st := range steps {
+		if st.Kind == tableplay.StepKept && st.Seat == "guard-a" {
+			return st.Faces
+		}
+	}
+	return nil
+}
+
+// Every verb that lets the guards play on passes the decider to them: a
+// spying decider that names careful is asked once per guard turn, and the
+// guards keep as careful keeps. Positive first: the same hand with no decider
+// keeps as best-two, so a dropped decider shows on the dice.
+func (s *DeciderSuite) TestEveryVerbThatPlaysGuardsOnAsksTheDecider() {
+	for name, run := range s.everyVerbThatPlaysGuardsOn() {
+		s.Run(name, func() {
+			plain := run(nil)
+			s.Equal([]int{3, 1}, firstGuardAKept(plain), "with no decider, best-two keeps [3 1] of [3 1 2 6 6]")
+
+			spy := &recordingDecider{log: &log{}, answer: tableplay.WayCareful}
+			steps := run(spy)
+			s.Equal([]int{3, 1, 2}, firstGuardAKept(steps), "careful keeps [3 1 2]")
+			s.Require().NotEmpty(spy.asks, "the decider was asked")
+			guardRolls := 0
+			for _, st := range steps {
+				if st.Kind == tableplay.StepRolled {
+					guardRolls++
+				}
+			}
+			s.Len(spy.asks, guardRolls, "once per guard roll")
+			for _, ask := range spy.asks {
+				s.Equal("keep", ask.Decision)
+				s.Equal("mess-hall-table", ask.Table)
+				s.Contains([]string{"guard-a", "guard-b"}, ask.Member)
+			}
+			s.Equal("guard-a", spy.asks[0].Member)
+		})
+	}
+}
