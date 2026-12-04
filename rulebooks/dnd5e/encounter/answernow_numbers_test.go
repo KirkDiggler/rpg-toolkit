@@ -9,6 +9,7 @@ package encounter_test
 
 import (
 	"encoding/json"
+	"sort"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -134,4 +135,27 @@ func (s *AnswerTestSuite) TestANumberRowSavedAndLoadedStillPicksByTheNumber() {
 	loaded := s.reload(enc)
 	s.Equal("reckless", s.askWith(loaded, map[string]int{"pot": 300}), "loaded, a big pot")
 	s.Equal("careful", s.askWith(loaded, map[string]int{"pot": 100}), "loaded, a small pot: the row is still a number row")
+}
+
+// The `answered` beat's numbers are sorted by name. Twelve names handed out of
+// order, so an unsorted list passing by the luck of map order is negligible.
+func (s *AnswerTestSuite) TestTheAnsweredBeatSortsAManyNumbersByName() {
+	enc := s.asked(bigPot())
+	names := []string{"mid", "zed", "alpha", "kilo", "echo", "tango", "bravo", "victor", "hotel", "papa", "delta", "yankee"}
+	handed := map[string]int{"pot": 500}
+	want := []any{map[string]any{"name": "pot", "value": float64(500)}}
+	for i, name := range names {
+		handed[name] = i + 1
+	}
+	s.askWith(enc, handed)
+
+	sorted := append([]string{"pot"}, names...)
+	sort.Strings(sorted)
+	want = want[:0]
+	for _, name := range sorted {
+		want = append(want, map[string]any{"name": name, "value": float64(handed[name])})
+	}
+	recorded := s.recordedAnswers(enc)
+	s.Require().Len(recorded, 1)
+	s.Equal(want, recorded[0]["numbers"], "every name, in name order")
 }
