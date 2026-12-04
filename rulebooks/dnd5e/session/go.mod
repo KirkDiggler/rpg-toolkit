@@ -6,7 +6,7 @@ require (
 	github.com/KirkDiggler/rpg-toolkit/core v0.12.2
 	github.com/KirkDiggler/rpg-toolkit/dice v0.3.2
 	github.com/KirkDiggler/rpg-toolkit/mechanics/effects v0.8.0
-	github.com/KirkDiggler/rpg-toolkit/mind/behavior v0.28.0
+	github.com/KirkDiggler/rpg-toolkit/mind/behavior v0.30.0
 	github.com/KirkDiggler/rpg-toolkit/mind/machine v0.3.0
 	github.com/KirkDiggler/rpg-toolkit/mind/perception v0.4.0
 	github.com/KirkDiggler/rpg-toolkit/npc v0.2.0
@@ -15,9 +15,9 @@ require (
 	github.com/KirkDiggler/rpg-toolkit/play/record v0.4.0
 	github.com/KirkDiggler/rpg-toolkit/play/tablegame v0.2.0
 	github.com/KirkDiggler/rpg-toolkit/rpgerr v0.1.1
-	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.274.0
-	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.311.0
-	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.97.0
+	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.275.0
+	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.312.0
+	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.98.1
 	github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.17.0
 	github.com/cyberphone/json-canonicalization v0.0.0-20241213102144-19d51d7fe467
 	github.com/stretchr/testify v1.11.1

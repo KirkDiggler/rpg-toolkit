@@ -18,6 +18,7 @@ import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
@@ -72,10 +73,54 @@ import (
 // A status that HOLDS NOTHING is given every time: there is no application
 // to remember and no timer to arm or clear.
 
+// The two words of a given status's source ref, the one place they are spelled:
+// [statusSourceRef] builds it and [statusIDOf] reads it back.
+const (
+	statusRefModule = "site"
+	statusRefType   = "statuses"
+)
+
 // statusSourceRef is the ref a given status names as its source: the site's
 // status, in the `site:` namespace site content already uses for its refs.
 func statusSourceRef(id string) core.Ref {
-	return core.Ref{Module: "site", Type: "statuses", ID: id}
+	return core.Ref{Module: statusRefModule, Type: statusRefType, ID: id}
+}
+
+// statusIDOf is [statusSourceRef] read back: the id of a site status when ref
+// names one, false for any other ref (a spell's, an ordinary condition's, a
+// thing's) and for a site status with no id.
+func statusIDOf(ref core.Ref) (string, bool) {
+	if ref.Module != statusRefModule || ref.Type != statusRefType || ref.ID == "" {
+		return "", false
+	}
+	return ref.ID, true
+}
+
+// heldStatusIDs is the ids of the site statuses a sheet holds, each once, in
+// id order (rpg-project#1561): a held condition whose origin ref is a site
+// status's ([statusSourceRef]). A condition with no origin, or another's, is
+// not one. Read off the loaded sheet, so a status that has ended is not listed.
+//
+// A STATUS THAT HOLDS NOTHING stores no condition ([askStatus]), so it is never
+// listed: there is nothing on the sheet to read.
+func heldStatusIDs(held []dnd5eEvents.ConditionBehavior) []string {
+	seen := map[string]bool{}
+	var ids []string
+	for _, condition := range held {
+		origin, ok := condition.(dnd5eEvents.ConditionOriginProvider)
+		if !ok {
+			continue
+		}
+		id, isStatus := statusIDOf(origin.ConditionOrigin().Ref)
+		if !isStatus || seen[id] {
+			continue
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+
+	return ids
 }
 
 // relocationCause is the ref a relocation names to those who watch it: the
