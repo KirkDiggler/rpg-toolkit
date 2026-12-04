@@ -15,6 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/gamectx"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
@@ -277,10 +278,17 @@ func authoritativeStance(cast gamectx.Cast, from, to string) contributions.Fact[
 // sheet's answer ([sheetClassLevels]), asked as the frame is built and never
 // stored on an effect (rpg-project#538).
 //
+// HeldEffects carries what the TARGET holds that bears on an attack against
+// it ([targetHeldEffects]): an effect the target holds changes the attacker's
+// roll, and the rules apply it only when the frame says so with authority. The
+// strike holds the cast, so the strike says it; the information frame keeps
+// the observer's own, possibly unknown, view.
+//
 // A resumed machine builds it afresh from current truth (S3); rows a client
 // saw are never consulted.
 //
-// Errors: no installed room, cast or visibility ([ErrBadWorld]), an attacker
+// Errors: no installed room, cast or visibility ([ErrBadWorld]), a target
+// whose stored conditions do not load or project ([ErrBadWorld]), an attacker
 // with no sheet in the cast ([ErrNoCombatant]), or a frame that fails
 // [contributions.Frame.Validate]. The caller gets a detached copy.
 func (m *strikeMachine) attackRollFrame(ctx context.Context) (contributions.Frame, error) {
@@ -337,6 +345,10 @@ func (m *strikeMachine) attackRollFrame(ctx context.Context) (contributions.Fram
 	if err != nil {
 		return contributions.Frame{}, fmt.Errorf("attack frame: %w", err)
 	}
+	details, err := targetHeldEffects(m.cast, m.in.TargetID)
+	if err != nil {
+		return contributions.Frame{}, fmt.Errorf("%w: attack frame: %w", ErrBadWorld, err)
+	}
 	frame := contributions.Frame{
 		Actor:            m.in.AttackerID,
 		ActorClassLevels: levels,
@@ -345,6 +357,7 @@ func (m *strikeMachine) attackRollFrame(ctx context.Context) (contributions.Fram
 		Pairs:            pairs,
 		Complete:         true,
 		Held:             held,
+		HeldEffects:      details,
 	}
 	if err := frame.Validate(); err != nil {
 		return contributions.Frame{}, fmt.Errorf("attack frame: %w", err)
@@ -438,6 +451,47 @@ func castHeld(cast *Participants, members []string) ([]contributions.MemberHeld,
 		held = append(held, contributions.MemberHeld{Member: id, Conditions: conditions})
 	}
 	return held, nil
+}
+
+// targetHeldEffects is what the strike's target holds that bears on an attack
+// against it, as the rules' own reader projects it ([conditions.ProjectHeldEffects])
+// from the target's stored conditions. An effect the TARGET holds changes the
+// ATTACKER's roll, and the rules apply it only when the frame says, with
+// authority, what the target holds; the strike holds the cast, so the strike
+// says it. A target that holds nothing configured is the empty list (known
+// none); a target with no sheet in the cast is nil (unknown), as in [castHeld].
+//
+// Errors: a stored condition that does not load, or that the rules' reader
+// refuses (an unknown ref, a duplicate address). Authoritative state that
+// cannot be read fails the strike rather than framing the target as holding
+// less.
+func targetHeldEffects(cast *Participants, target string) ([]contributions.HeldEffectDetail, error) {
+	var stored []json.RawMessage
+	if character, ok := cast.Character(target); ok {
+		data, err := character.ToData()
+		if err != nil {
+			return nil, fmt.Errorf("frame: %q: %w", target, err)
+		}
+		stored = data.Conditions
+	} else if monster, ok := cast.Monster(target); ok {
+		stored = monster.ToData().Conditions
+	} else {
+		return nil, nil
+	}
+	loaded := make([]dnd5eEvents.ConditionBehavior, 0, len(stored))
+	for index, blob := range stored {
+		condition, err := conditions.LoadJSON(blob)
+		if err != nil {
+			return nil, fmt.Errorf("what %q holds: stored condition %d does not load: %w", target, index, err)
+		}
+		loaded = append(loaded, condition)
+	}
+	projected, err := conditions.ProjectHeldEffects(&conditions.ProjectHeldEffectsInput{HolderID: target, Conditions: loaded})
+	if err != nil {
+		return nil, fmt.Errorf("what %q holds: %w", target, err)
+	}
+
+	return projected.Details, nil
 }
 
 // sheetHeld is what a member's record says it holds, as a frame carries it:
