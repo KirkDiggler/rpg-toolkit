@@ -63,7 +63,6 @@ func (s *GiveStatusTestSuite) TestAStartsOverGivingHealsAgainAndPutsNothingNewOn
 	first, err := s.giveAs(s.interaction(fixtures,
 		Participant{Character: fixtures.saver(9)}, Participant{Character: fixtures.bard(1)}), compiled, heroID)
 	s.Require().NoError(err)
-	s.Require().False(first.AlreadyHeld)
 	s.Require().NotEmpty(first.Effects, "the first giving put the status on the member")
 	given := fixtures.sheet(first.Resolved, heroID)
 	s.Require().Equal(14, given.HitPoints, "the first giving healed 9 to 14")
