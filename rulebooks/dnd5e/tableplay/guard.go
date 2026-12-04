@@ -151,7 +151,16 @@ func (w *work) playOn(ctx context.Context, roller Roller, decider Decider, check
 		if err != nil {
 			return fmt.Errorf("tableplay: %w", err)
 		}
-		if err := w.record(rolled.Milestones, "", nil); err != nil {
+		// EVERY GUARD ROLL GOES UNDER THE CUP, as a player's does, whether or
+		// not his way would turn it: rolled (told to him alone, so in effect the
+		// record), cupped (told to the table), then shown (told to the table). If
+		// the cup appeared only for a way that can turn, the step count would
+		// tell the table which guards may cheat (rpg-project#1562, ruling 18).
+		// No beat and no wall clock: a guard decides at once.
+		if err := w.guardRollsUnderTheCup(rolled.Milestones, active); err != nil {
+			return err
+		}
+		if err := w.guardShows(active); err != nil {
 			return err
 		}
 		picks, err := w.data.Settings.Game.picksFor(way, faces)
@@ -208,4 +217,40 @@ func (w *work) settleIfReady() error {
 	}
 	w.data.Results = keepResult(w.data.Results, result)
 	return w.record(settled.Milestones, "", nil)
+}
+
+// guardRollsUnderTheCup records a guard's roll as a player's goes under the
+// cup: the faces told to him alone, a cupped step told to every other seat.
+// The cup is the table's own for the moment only: [work.guardShows] lifts it
+// inside the same move, so no saved sitting ever holds a guard's cup.
+func (w *work) guardRollsUnderTheCup(milestones []tablegame.Milestone, guard string) error {
+	w.data.Cup = &Cup{Seat: guard}
+	w.cupper = guard
+	err := w.record(milestones, "", nil)
+	w.cupper = ""
+
+	return err
+}
+
+// guardShows brings a guard's roll up in front of the whole table: one public
+// shown step carrying the faces as they are now, never slow.
+func (w *work) guardShows(guard string) error {
+	hand, err := w.table.Hand()
+	if err != nil {
+		return fmt.Errorf("tableplay: %w", err)
+	}
+	var faces []int
+	for _, hs := range hand.Seats {
+		if string(hs.Seat) == guard {
+			faces = slices.Clone(hs.Rolled)
+		}
+	}
+	w.data.Cup = nil
+	view, err := buildView(w.data, w.table, sight{})
+	if err != nil {
+		return err
+	}
+	w.steps = append(w.steps, Step{Kind: StepShown, Seat: guard, Faces: faces, View: view})
+
+	return nil
 }
