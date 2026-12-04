@@ -38,7 +38,12 @@ import (
 //
 // THE SAME ID IS THE SAME STATUS, FOR THE RUN: the application id is the
 // session, the status and the member, so a second giving of one status to one
-// member answers "already held" and the line still says its words.
+// member answers "already held". What a second giving does is the status's
+// own word, `again`: `ignored` is skipped whole (nothing landed, shown or
+// armed), and `starts over` is a giving again: its when-given pieces are
+// carried out again for the caller and its count of rounds is the second
+// giving's, armed through [armOrClear] as at a first giving; the member still
+// holds one status.
 //
 // NO RECORD ENTRY OF ITS OWN. The composition's record has no beat for "a
 // member was given a status by a line": the line's own answer is already in
@@ -144,8 +149,9 @@ func statusApplicationID(session, statusID string, member encounter.MemberID) st
 // of the rules FIRST, and nothing is landed until all of them answered: a
 // receiver the rules refuse (one with no sheet in the cast, say) refuses the
 // whole line before any sheet is written, on a plain repository as on a
-// fenced one. A receiver who already holds it answers "already held", and
-// the others are still given it. Only then is each give landed. A failure
+// fenced one. A receiver who already holds it answers "already held": for a
+// status that is ignored at a second giving it is skipped whole, for one that
+// starts over it is a giving again; the others are still given it. Only then is each give landed. A failure
 // while landing is a save failing: on a fenced repository nothing lands,
 // because the verb never commits; on a plain one the sheets already saved
 // stay saved and the [SaveError] names them, as for every verb that saves
@@ -167,10 +173,20 @@ type askedStatus struct {
 	holdsNothing bool
 }
 
-// armOrClear is a fresh giving arming or clearing its timer, and only a fresh
-// one. The session does this, not the encounter, because only the rules know
-// whether a giving was fresh. Clearing matters: a status ended early by
-// another ending (a fight starting) leaves its timer behind, and the
+// given reports whether the answer is a giving the session carries out: a
+// first giving, or a second one the status says starts over
+// ([resolution.GiveStatusOutput.StartedOver]). An answer that is held and not
+// started over is skipped whole: nothing is landed, shown or armed.
+func (a askedStatus) given() bool {
+	return !a.out.AlreadyHeld || a.out.StartedOver
+}
+
+// armOrClear is a giving arming or clearing its timer: a first giving, and a
+// second one that starts over (the count is the second giving's: a count
+// replaces the first's, no count clears it). A second giving that is ignored
+// never gets here. The session does this, not the encounter, because only the
+// rules know whether a giving counts. Clearing matters: a status ended early
+// by another ending (a fight starting) leaves its timer behind, and the
 // application id is reused when it is given again, so a stale timer would end
 // the new giving early. A status that holds nothing is never asked: it has no
 // timer.
@@ -194,14 +210,15 @@ func armOrClear(scope *writeScope, g encounter.GrantedStatus) error {
 // is asked whether it holds the members who will be set down in it, and a
 // region with too little room refuses the WHOLE line as [ErrNoRoom] (the
 // refusal a row's own relocation gets), before any sheet is written and
-// before anything is shown. A member already holding a status that holds
-// something is carried out nothing, so is not counted. Several pieces of one
+// before anything is shown. A member already holding a status that says a
+// second giving is ignored is carried out nothing, so is not counted; one
+// whose status starts over is counted as at a first giving. Several pieces of one
 // member setting them down in one region count that member once.
 func refuseNoRoomAhead(scope *writeScope, answered []askedStatus) error {
 	holders := map[encounter.RegionID]map[encounter.MemberID]struct{}{}
 	var regions []encounter.RegionID
 	for _, a := range answered {
-		if a.out.AlreadyHeld {
+		if !a.given() {
 			continue
 		}
 		for _, act := range a.out.WhenGiven {
@@ -226,7 +243,8 @@ func refuseNoRoomAhead(scope *writeScope, answered []askedStatus) error {
 
 // grantedParty is the receivers of ONE giving of one status, carried out
 // together: given the same status ([encounter.GrantedStatus.Grant]'s id), next
-// to each other in the answered group, none of them already holding it.
+// to each other in the answered group, each one a giving ([askedStatus.given]):
+// none of them already holding a status that is ignored at a second giving.
 type grantedParty []askedStatus
 
 // carryOutTogether carries out the pieces of one status for the party that was
@@ -429,15 +447,16 @@ func (m *Manager) giveStatusGroup(
 		}
 		// THE RECEIVERS OF ONE STATUS ARE ONE PARTY (rpg-project#989, slice
 		// 7h): next to each other in answered, given the same status, none
-		// already holding it. Every member of a party is landed first, in
-		// order; then its pieces are carried out together.
+		// already holding a status that is ignored at a second giving. Every
+		// member of a party is landed first, in order; then its pieces are
+		// carried out together.
 		for i := 0; i < len(answered); {
-			if answered[i].out.AlreadyHeld {
+			if !answered[i].given() {
 				i++
 				continue
 			}
 			end := i + 1
-			for end < len(answered) && !answered[end].out.AlreadyHeld && answered[end].grant.Grant.ID == answered[i].grant.Grant.ID {
+			for end < len(answered) && answered[end].given() && answered[end].grant.Grant.ID == answered[i].grant.Grant.ID {
 				end++
 			}
 			party := grantedParty(answered[i:end])
@@ -445,6 +464,8 @@ func (m *Manager) giveStatusGroup(
 				landedAny = true
 				// Landed on the verb's encounter, mid-verb: the sheets are saved,
 				// and the verb commits. Nothing is told and no concentration rides it.
+				// A second giving that starts over lands what the rules changed
+				// (a heal) and arms its count as a first giving does.
 				if _, err := m.land(ctx, scope, a.out.Resolved, &landing{Live: scope.enc}); err != nil {
 					return fmt.Errorf("status %q for %q: %w", a.grant.Grant.ID, a.grant.Member, err)
 				}
@@ -533,10 +554,14 @@ func (m *Manager) askStatus(
 		SourceID:      source,
 		Source:        statusSourceRef(g.Grant.ID),
 		ApplicationID: statusApplicationID(scope.session, g.Grant.ID, g.Member),
-		// What the status does once, on a first giving (a heal): resolution
-		// runs it only on a fresh give, and the sheet it changed lands
-		// with the rest of the give.
+		// What the status does when given (a heal): resolution runs it on a
+		// first giving, and on a second only when the status says it starts
+		// over (Again, below); the sheet it changed lands with the rest of
+		// the give.
 		WhenGiven: compiled.WhenGiven,
+		// What a second giving does, as the author wrote it: handed in
+		// unchanged, so the resolution acts on it. The one place it is handed.
+		Again: compiled.Again,
 	})
 	if giveErr != nil {
 		return askedStatus{}, fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, translateResolution(giveErr)), nil
@@ -571,8 +596,9 @@ func thingStatusGrant(member encounter.MemberID, id string, defined json.RawMess
 // the rules take it for the member, and a `relocate` piece has room
 // ([refuseNoRoomAhead]). The answer is dropped; the use is paid and the status
 // is given from what the resolution says is due, never from this. A member who
-// already holds the status is not refused here: the resolution refuses a held
-// status in its own sentence, and nothing is charged.
+// already holds a status that says a second giving is ignored is not refused
+// here: the resolution refuses a held status in its own sentence, and nothing
+// is charged. One whose status starts over is asked room as at a first giving.
 func (m *Manager) refuseThingStatusAhead(
 	ctx context.Context, scope *writeScope, roster []encounter.Member, member encounter.MemberID, giving *combatActions.StatusGiving,
 ) error {
@@ -584,7 +610,7 @@ func (m *Manager) refuseThingStatusAhead(
 	if refusal != nil {
 		return refusal
 	}
-	if asked.out.AlreadyHeld {
+	if !asked.given() {
 		return nil
 	}
 	return refuseNoRoomAhead(scope, []askedStatus{asked})
@@ -602,15 +628,15 @@ const maxDuePasses = 8
 // ([refuseNoRoomAhead]); and for a status with a `rounds` or a `relocate`
 // piece, every receiver must be outside a fight and the encounter must not be
 // paused, because the encounter refuses both there ([encounter.ErrInBubble],
-// [encounter.ErrTurnPaused]). A receiver already holding a status that holds
-// something is carried out nothing, so is not asked. Errors: only those that
+// [encounter.ErrTurnPaused]). A receiver already holding a status that is
+// ignored at a second giving is carried out nothing, so is not asked. Errors: only those that
 // are not a refusal of the group.
 func refuseDueAhead(scope *writeScope, answered []askedStatus) (bool, error) {
 	if e := refuseNoRoomAhead(scope, answered); e != nil {
 		return true, nil
 	}
 	for _, a := range answered {
-		if a.out.AlreadyHeld {
+		if !a.given() {
 			continue
 		}
 		for _, act := range a.out.WhenGiven {
