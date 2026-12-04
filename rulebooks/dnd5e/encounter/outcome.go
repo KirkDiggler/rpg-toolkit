@@ -1194,6 +1194,126 @@ func (e *Encounter) TellConcentration(in *TellConcentrationInput) (*TellConcentr
 	return &TellConcentrationOutput{Seqs: landed[0].FollowUpSeqs, IntelDeltas: intelDeltas}, nil
 }
 
+// TellEndedInput is what ended on members outside any member's own verb.
+type TellEndedInput struct {
+	// Ended are the removals to tell, in the order the rules ended them, each
+	// naming the member it ended on (its address's member). Each must be a
+	// [ResultConditionRemoved] with a name, and is validated as every removal
+	// is ([Encounter.RecordRest]'s Ended is the same shape).
+	Ended []ActivationResult
+}
+
+// EndedTold is where one told removal landed.
+type EndedTold struct {
+	// Member is who it ended on.
+	Member MemberID
+
+	// Seq is the sequence of the beat that tells it.
+	Seq uint64
+
+	// Audience is every member told it: the member and every member whose
+	// sight reaches their cell, the audience of a rest's ended entry. Sorted.
+	Audience []MemberID
+}
+
+// TellEndedOutput is where every told removal landed.
+type TellEndedOutput struct {
+	// Told is one entry per removal, in the order given.
+	Told []EndedTold
+}
+
+// TellEnded tells what ended on members outside any member's own verb: a
+// status whose rounds are up, or that a fight's start or end ended. It records
+// one condition-removed result for each entry — the same result a rest's
+// ended status becomes ([RestingMember.Ended]), as an activation-result beat —
+// and tells it to those a rest's ending is told to: the member it ended on and
+// everyone whose sight reaches them.
+//
+// THERE IS NO ACTOR AND NO PRICE. An ending is not something a member did, so
+// no activation is recorded, no "uses" beat is written and nothing is charged
+// on the world clock. The beat's actor key is the member the removal ended on,
+// as the area-membership beat writes it, because the beat's shape has no
+// empty-actor form and gains no new field here.
+//
+// IT WORKS IN OR OUT OF A FIGHT, unlike [Encounter.RecordRest]: a fight's
+// start or end and a turn starting are where statuses end. It records only
+// what the caller hands it; the encounter does not know or check what a
+// status is.
+//
+// ALL OR NOTHING: every entry is checked before any beat is appended.
+//
+// Errors: [ErrNilInput]; [ErrClosed]; [ErrInvalidData] for no entries, an
+// entry that is not a condition removal, or one with no name (or whatever
+// the shared removal validation refuses); [ErrNoMember] for an entry that
+// names nobody; [ErrNotMember] for one that names someone no longer, or not
+// yet, a member; [ErrNoField] for one not placed on the map.
+func (e *Encounter) TellEnded(in *TellEndedInput) (*TellEndedOutput, error) {
+	const verb = "tell ended"
+	if in == nil {
+		return nil, fmt.Errorf("%s: %w", verb, ErrNilInput)
+	}
+	if e.outcome != nil {
+		return nil, fmt.Errorf("%s: %w", verb, ErrClosed)
+	}
+	if len(in.Ended) == 0 {
+		return nil, fmt.Errorf("%s: nothing ended to tell: %w", verb, ErrInvalidData)
+	}
+
+	type preparedEnded struct {
+		member    MemberID
+		witnesses []MemberID
+		payload   []byte
+	}
+	prepared := make([]preparedEnded, 0, len(in.Ended))
+	for i, removed := range in.Ended {
+		if removed.Kind != ResultConditionRemoved {
+			return nil, fmt.Errorf("%s: ended[%d] is a %q, and only a %q is told here: %w",
+				verb, i, removed.Kind, ResultConditionRemoved, ErrInvalidData)
+		}
+		member := activationResultTarget(removed)
+		if member == "" {
+			return nil, fmt.Errorf("%s: ended[%d] names no member for it to have ended on: %w", verb, i, ErrNoMember)
+		}
+		if _, current := e.members[member]; !current {
+			return nil, fmt.Errorf("%s: ended[%d] names %q, who is not a member of this encounter now: %w",
+				verb, i, member, ErrNotMember)
+		}
+		if removed.Name == "" {
+			return nil, fmt.Errorf("%s: ended[%d] on %q has no name to tell: %w", verb, i, member, ErrInvalidData)
+		}
+		result, err := e.prepareActivationResult(verb, i, removed)
+		if err != nil {
+			return nil, err
+		}
+		_, witnesses, err := e.audienceOf(member)
+		if err != nil {
+			return nil, fmt.Errorf("%s: ended[%d]: %w", verb, i, err)
+		}
+		payload, err := json.Marshal(activationResultPayload{Beat: BeatActivationResult, Actor: member, Result: result})
+		if err != nil {
+			return nil, fmt.Errorf("%s: ended[%d] payload: %w", verb, i, err)
+		}
+		prepared = append(prepared, preparedEnded{member: member, witnesses: witnesses, payload: payload})
+	}
+
+	at := uint64(e.clock.ToData().HighWater)
+	told := make([]EndedTold, 0, len(prepared))
+	for _, p := range prepared {
+		appended, err := e.appendBeat(&record.AppendInput{
+			At:       at,
+			Audience: p.witnesses,
+			Tags:     map[string]string{"tag": "outcome"},
+			Payload:  p.payload,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("%s: append beat: %w", verb, err)
+		}
+		told = append(told, EndedTold{Member: p.member, Seq: appended.Seq, Audience: p.witnesses})
+	}
+
+	return &TellEndedOutput{Told: told}, nil
+}
+
 // tableAudience is who a public table step is told to, as it is appended: the
 // seats, and everyone who sees one of them now (rpg-project#1544). Sight is
 // the engine's one answer ([Encounter.Witnesses], which honours sneaking and
