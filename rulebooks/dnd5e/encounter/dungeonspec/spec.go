@@ -1913,6 +1913,17 @@ type AnswerSpec struct {
 	//	    - { activate: second wind }
 	Activate *string `yaml:"activate,omitempty"`
 
+	// Play names a WAY OF PLAYING a game (rpg-project#1560): how this creature
+	// keeps its dice when a table asks. Legal under the `table` key and no
+	// other, and the `table` key takes only `play`. The ways are
+	// [BuiltInWays]; weights and groups work as for any row:
+	//
+	//	on:
+	//	  table:
+	//	    - { weight: 3, play: best-two }
+	//	    - { weight: 1, play: careful }
+	Play *string `yaml:"play,omitempty"`
+
 	// Away walks away from the selected member for the turn's movement —
 	// the coward's run. `time` only.
 	//
@@ -3116,6 +3127,9 @@ func knownSelectorWord(word string) bool {
 }
 
 // errActivateShape is what an `activate` that is not one word is refused with.
+const errPlayShape = "`play` names one way of playing by its word: `play: careful`"
+
+// errActivateShape is what an `activate` that is not one word is refused with.
 const errActivateShape = "`activate` names one ability by its word, as a stat block's `lets` writes it: `activate: second wind`"
 
 // isPlainString is whether a node is a scalar the decoder reads as a string.
@@ -3129,7 +3143,7 @@ func isPlainString(n *yaml.Node) bool {
 func (r *AnswerSpec) UnmarshalYAML(value *yaml.Node) error {
 	if value.Kind != yaml.MappingNode {
 		return fmt.Errorf(
-			"line %d: an answer entry is { weight, say, when } plus exactly one of { fact, flee, hold, attack, toward, dash, activate, away, search }",
+			"line %d: an answer entry is { weight, say, when } plus exactly one of { fact, flee, hold, attack, toward, dash, activate, play, away, search }",
 			value.Line)
 	}
 	for i := 0; i < len(value.Content); i += 2 {
@@ -3156,8 +3170,11 @@ func (r *AnswerSpec) UnmarshalYAML(value *yaml.Node) error {
 		if key == "activate" && !isPlainString(value.Content[i+1]) {
 			return fmt.Errorf("line %d: %s", value.Content[i+1].Line, errActivateShape)
 		}
+		if key == "play" && !isPlainString(value.Content[i+1]) {
+			return fmt.Errorf("line %d: %s", value.Content[i+1].Line, errPlayShape)
+		}
 		switch key {
-		case "weight", "say", "loudness", "activity", "when", "fact", "flee", "hold", "attack", "toward", "dash", "activate", "away",
+		case "weight", "say", "loudness", "activity", "when", "fact", "flee", "hold", "attack", "toward", "dash", "activate", "play", "away",
 			"search", "use", "with", "as", "give", "take", "tells", "relocate", "apply_status":
 		default:
 			return fmt.Errorf("line %d: field %s not found in type dungeonspec.AnswerSpec",
