@@ -138,3 +138,26 @@ func (s *GiveStatusTestSuite) TestAContestRemovalOfAStatusNamesTheStatus() {
 		s.Equal("Cursed ended (broken)", effect.Description)
 	}
 }
+
+// A linked entry whose name cannot be read is never named by the catalogue: the
+// telling is refused with a sentence, and nothing is told as "Linked effects".
+// The removal here names a status's coordinator that the holder does not hold,
+// so no entry can give its name.
+func (s *GiveStatusTestSuite) TestAStatusWhoseNameCannotBeReadIsNeverToldAsTheMachinery() {
+	hero, _ := s.cursedBoth("rest")
+	unheld := dnd5eEvents.ConditionAddress{
+		MemberID: heroID, ConditionRef: refs.Conditions.LinkedEffects().String(), SourceID: "cursed:nobody",
+	}
+
+	fixtures := s.fixtures()
+	machine := NewContest(&ContestInput{
+		Gate: mockeryGate(), SaverID: heroID, Cause: mockedCause(),
+		Roller:  facedRoller{d20: straightRoll, other: psychicFace},
+		Removal: &ConditionRemoval{Owner: unheld, Reason: "broken"},
+	})
+	out, err := fixtures.resolve(hero, machine, nil, nil)
+
+	s.Require().Error(err, "a status with no readable name is not told")
+	s.Contains(err.Error(), "has no name that can be read")
+	s.Nil(out)
+}

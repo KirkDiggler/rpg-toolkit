@@ -50,23 +50,39 @@ func readEndedNames(cast *Participants) (*endedNames, error) {
 			if condition == nil || *condition.Ref() != *refs.Conditions.LinkedEffects() {
 				continue
 			}
-			raw, err := condition.ToJSON()
-			if err != nil {
-				// A coordinator already ending cannot be saved; its name was
-				// read when the entry began. It is named as the catalogue
-				// names it rather than refusing the telling.
-				continue
+			linked, ok := condition.(*conditions.LinkedCondition)
+			if !ok {
+				return nil, fmt.Errorf("resolution: a linked entry held by %q is not a linked condition", id)
 			}
-			var data conditions.LinkedConditionData
-			if err := json.Unmarshal(raw, &data); err != nil || data.Bindings == nil {
-				return nil, fmt.Errorf("resolution: read the name of a status held by %q: unreadable linked entry", id)
+			// The application and the role are read straight off the linked
+			// condition (LinkedApplicationInfo), which answers whatever phase
+			// its lifetime is in. The name is in the serialised bindings, which
+			// a coordinator that is ending cannot give: it is then taken from a
+			// sibling entry of the same application, and left empty when none
+			// is readable.
+			info := linked.LinkedApplicationInfo()
+			held := heldLinked{application: info.ID, role: info.Role}
+			if raw, err := condition.ToJSON(); err == nil {
+				var data conditions.LinkedConditionData
+				if json.Unmarshal(raw, &data) == nil && data.Bindings != nil {
+					held.name = data.Bindings.Name
+				}
 			}
-			address := dnd5eEvents.ConditionAddress{
-				MemberID: data.MemberID, ConditionRef: data.Ref.String(), SourceID: data.AddressSourceID,
-			}
-			names.linked[address] = heldLinked{
-				name: data.Bindings.Name, application: data.ApplicationID, role: data.Role,
-			}
+			address := linked.ConditionAddress()
+			names.linked[address] = held
+		}
+	}
+	// A name one entry could not give is the same status's name on its sibling.
+	byApplication := map[string]string{}
+	for _, held := range names.linked {
+		if held.name != "" {
+			byApplication[held.application] = held.name
+		}
+	}
+	for address, held := range names.linked {
+		if held.name == "" {
+			held.name = byApplication[held.application]
+			names.linked[address] = held
 		}
 	}
 
@@ -86,34 +102,37 @@ func (n *endedNames) identity(address dnd5eEvents.ConditionAddress) (string, str
 	if err != nil {
 		return "", "", err
 	}
-	if own, ok := n.statusName(address); ok {
+	if *parsed == *refs.Conditions.LinkedEffects() {
+		own, err := n.statusName(address)
+		if err != nil {
+			return "", "", err
+		}
 		name = own
 	}
 
 	return ref, name, nil
 }
 
-// statusName is the name in the holder's own linked entry at this address, and
-// whether there is one.
-func (n *endedNames) statusName(address dnd5eEvents.ConditionAddress) (string, bool) {
-	if n == nil {
-		return "", false
-	}
-	held, ok := n.linked[address]
-	if !ok || held.name == "" {
-		return "", false
+// statusName is the name in the holder's own linked entry at this address. A
+// linked condition is never named by the catalogue ("Linked effects" names the
+// machinery, not the status): an entry whose name cannot be read is an error.
+func (n *endedNames) statusName(address dnd5eEvents.ConditionAddress) (string, error) {
+	if n != nil {
+		if held, ok := n.linked[address]; ok && held.name != "" {
+			return held.name, nil
+		}
 	}
 
-	return held.name, true
+	return "", fmt.Errorf("resolution: the status ending on %q (%s) has no name that can be read, and the machinery's name is never told",
+		address.MemberID, address.SourceID)
 }
 
 // describe is the name the record prints for the condition at an address: the
-// status's own name for a linked entry this read knows, the catalogue's
-// display name for every other condition, refusing a ref the registry does
-// not know.
+// status's own name for a linked entry, the catalogue's display name for every
+// other condition, refusing a ref the registry does not know.
 func (n *endedNames) describe(address dnd5eEvents.ConditionAddress) (string, error) {
-	if own, ok := n.statusName(address); ok {
-		return own, nil
+	if address.ConditionRef == refs.Conditions.LinkedEffects().String() {
+		return n.statusName(address)
 	}
 
 	return conditionName(address)
