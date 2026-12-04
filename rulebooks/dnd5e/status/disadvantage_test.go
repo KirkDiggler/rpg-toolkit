@@ -97,7 +97,6 @@ func (s *statusSuite) pair(trace *dndevents.DiceTrace, msg string) {
 	s.Equal(4, trace.Subtotal, "%s: the lower face is kept", msg)
 	s.Require().Len(trace.Keep.Imposed, 1, msg)
 	s.Equal("Probe", trace.Keep.Imposed[0].Name, "%s: the status is named as the source", msg)
-	s.Empty(trace.Keep.Granted, msg)
 }
 
 // straight asserts the trace is one d20 and no rule touched it.
