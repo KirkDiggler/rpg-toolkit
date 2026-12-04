@@ -145,7 +145,7 @@ func TestTheWhenSentencesListStatus(t *testing.T) {
 		defects := roomDefects(t, statusSite(drunkStatuses, `{ table: [ { when: 5, play: careful } ] }`))
 		var found bool
 		for _, d := range defects {
-			found = found || strings.Contains(d, "{ status: <id> } or { not: { … } }")
+			found = found || strings.Contains(d, "{ number: { name, at_least, at_most } } or { not: { … } }")
 		}
 		require.True(t, found, "%v", defects)
 	})
@@ -153,7 +153,7 @@ func TestTheWhenSentencesListStatus(t *testing.T) {
 		defects := roomDefects(t, statusSite(drunkStatuses, `{ table: [ { when: { statuss: drunk }, play: careful } ] }`))
 		var found bool
 		for _, d := range defects {
-			found = found || strings.Contains(d, "`hit_points`, `status`, `not`)")
+			found = found || strings.Contains(d, "`hit_points`, `status`, `number`, `not`)")
 		}
 		require.True(t, found, "%v", defects)
 	})
