@@ -11,6 +11,7 @@ Slice [rpg-project#1561](https://github.com/KirkDiggler/rpg-project/issues/1561)
 ## Decided
 
 - One load serves a monster's hold and its statuses (`monsterHeldReads`), and a record with no condition is answered without a load; `monsterCannotMove` and `characterSheetReads` stay as wrappers so callers and tests do not move — [rpg-project#1561](https://github.com/KirkDiggler/rpg-project/issues/1561).
+- `actions.StatusGiving.Again` is classified mechanical in the selector projection test, omitted when empty: the other lane's decision, taken here because this is the first PR to pin dnd5e v0.275.0. No production change: the projection copies `Effect` whole, and `Again` is `omitempty` with `ignored` as its zero, so no declaration-id golden moves — [rpg-project#1561](https://github.com/KirkDiggler/rpg-project/issues/1561).
 - `encounter.MonsterView.Statuses` gets an omission line in the convert completeness test, with no host-facing field in this slice (the lead's ruling) — [rpg-project#1561](https://github.com/KirkDiggler/rpg-project/issues/1561).
 
 ## Found
