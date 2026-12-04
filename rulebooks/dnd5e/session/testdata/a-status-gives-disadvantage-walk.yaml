@@ -1,11 +1,12 @@
 # A STATUS GIVES DISADVANTAGE THROUGH THE SESSION'S DOORS (rpg-project#1553,
 # story #1448). A small gatehouse: guard-1 gives each status by a line
 # (apply_status, to the speaker); the servants' door (south wall, beside the
-# party) is locked with a strength check; a sparrer (neutral) a member can
-# swing at, which starts a fight.
+# party) is locked with a strength check; a sparrer (neutral until a test
+# makes it hostile) can fight.
 #
 # The statuses: cursed (disadvantage on strength checks and on attacks, ends at
-# a rest) and steady (advantage on strength checks, ends at a rest, for the
+# a rest), marked (attacks against the holder are at disadvantage, ends at a
+# rest) and steady (advantage on strength checks, ends at a rest, for the
 # cancel).
 #
 version: 5
@@ -24,7 +25,20 @@ dispositions:
   - between: [garrison, party]
     stance: neutral
   - between: [sparrers, party]
-    stance: neutral
+    stance: neutral # sparrers
+behaviorDefinitions:
+  sparring-policy:
+    recipe:
+      ref: site:behaviors:sparring-policy
+      initial: fighting
+      states:
+        fighting:
+          transitions:
+            - { on: time, do: [{ pick: time }] }
+            - { on: turn, do: [{ pick: time }] }
+    table:
+      time:
+        - { when: { enemy: reach }, attack: enemy }
 statuses:
   cursed:
     name: Cursed
@@ -32,6 +46,12 @@ statuses:
       - disadvantage: checks
         when: { ability: strength }
       - disadvantage: attacks
+    maintenance: [ { ends_on: rest } ]
+    again: ignored
+  marked:
+    name: Marked
+    changes:
+      - disadvantage: attacks against you
     maintenance: [ { ends_on: rest } ]
     again: ignored
   steady:
@@ -170,6 +190,10 @@ room:
           - use: the-curses
       sparrer:
         faction: sparrers
+        behaviors:
+          - id: policy
+            use: sparring-policy
+        behaviorState: policy
     doorBindings:
       gate-wall-door:
         closed: true
@@ -185,6 +209,11 @@ conversations:
         success:
           - say: So be it.
             apply_status: { status: cursed, to: speaker }
+      - id: mark-me
+        say: Mark me out.
+        success:
+          - say: Marked.
+            apply_status: { status: marked, to: speaker }
       - id: steady-me
         say: Steady my arm.
         success:

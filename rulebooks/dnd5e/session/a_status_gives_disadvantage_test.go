@@ -376,3 +376,51 @@ func TestACursedMembersAttackIsMadeAtDisadvantage(t *testing.T) {
 	require.Equal(t, []string{"Cursed"}, influences(roll, session.InfluenceDisadvantage))
 	require.Equal(t, "disadvantage", s.beatRule("alice", string(encounter.OutcomeMissed)))
 }
+
+// sparrerAttacks plays the fight out to the sparrer's turn after bob's swing
+// at it and decides the d20s of its attack on alice: it is alice's turn, then
+// bob's, then the sparrer's, who attacks whoever it can reach.
+func (s *disScene) sparrerAttacks(faces ...int) {
+	s.t.Helper()
+	ctx := context.Background()
+	s.swing("bob", "sparrer", 12)
+	for _, member := range []string{"alice", "bob"} {
+		turn, err := s.mgr.Turn(ctx, &session.TurnInput{Session: s.run, Member: member})
+		require.NoError(s.t, err)
+		require.Equal(s.t, member, turn.Active, "it is %s's turn", member)
+		if member == "bob" {
+			s.dice.next(faces...)
+		}
+		_, err = s.mgr.EndTurn(ctx, &session.EndTurnInput{
+			Session: s.run, Member: member, DeclarationID: currentEndTurnID(s.t, s.mgr, s.run, member),
+		})
+		require.NoError(s.t, err)
+	}
+	require.Zero(s.t, s.dice.left(), "every decided d20 of the sparrer's attack was drawn")
+}
+
+// Test 11 (rpg-project#1556). "attacks against you" through the session's
+// doors: a member given Marked by a line is attacked by the creature with two
+// d20s and the lower kept, naming Marked; a member who is not marked is
+// attacked with one d20.
+func TestAMarkedMemberIsAttackedAtDisadvantageAndAnUnmarkedOneIsNot(t *testing.T) {
+	marked := newDisScene(t, session.Driver())
+	marked.say("alice", "mark-me")
+	require.Equal(t, 1, marked.holds("alice", "Marked"), "the line gave Marked")
+
+	marked.sparrerAttacks(15, 3)
+
+	roll := marked.attackRoll("alice", "sparrer", "alice")
+	rolled, kept := rolledD20(t, roll)
+	require.Equal(t, []int{15, 3}, rolled, "two d20s against the marked member")
+	require.Equal(t, []int{3}, kept, "the lower counts")
+	require.Equal(t, []string{"Marked"}, influences(roll, session.InfluenceDisadvantage))
+
+	plain := newDisScene(t, session.Driver())
+	plain.sparrerAttacks(15)
+
+	unmarked := plain.attackRoll("alice", "sparrer", "alice")
+	one, _ := rolledD20(t, unmarked)
+	require.Equal(t, []int{15}, one, "one d20 against the member who is not marked, read by the reader that showed two")
+	require.Empty(t, influences(unmarked, session.InfluenceDisadvantage), "and no source of disadvantage")
+}
