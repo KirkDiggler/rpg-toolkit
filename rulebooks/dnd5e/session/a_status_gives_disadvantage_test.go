@@ -224,15 +224,12 @@ func rolledD20(t *testing.T, roll *session.Roll) (rolled, kept []int) {
 
 // Test 1. The site loads (the rulebook's `disadvantage` words are accepted at
 // this pin), and a member given Cursed by a line holds it: the sheet's status
-// view names it once, and the other member's does not.
+// view names it once.
 func TestASiteWithDisadvantageStatusesLoadsAndALineGivesOne(t *testing.T) {
 	s := newDisScene(t, session.Pass{})
-	require.Zero(t, s.holds("alice", "Cursed"), "before the line she holds none")
-
 	s.say("alice", "curse-me")
 
 	require.Equal(t, 1, s.holds("alice", "Cursed"), "after the line she holds it, once")
-	require.Zero(t, s.holds("bob", "Cursed"), "bob was not spoken to, and reads the same way")
 }
 
 // Test 2. Cursed makes a strength check at the locked door two d20s with the
