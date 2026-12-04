@@ -176,6 +176,7 @@ refused, because the list is already the `and`.
 - { when: [{ hit_points: { at_most: 8 } }], activate: second wind }    # 8 hit points or fewer
 - { when: [{ hit_points: { at_most: 30% } }], activate: second wind }  # 30% of its maximum or less
 - { when: [{ status: sick }], hold: true }   # the creature itself holds a status the caller names
+- { when: [{ number: { name: pot, at_least: 200 } }], hold: true }  # a number the asker handed this pick, bounds inclusive
 ```
 
 `Answer.Validate` and `When.Validate` refuse the shape faults this module's
