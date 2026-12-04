@@ -172,6 +172,10 @@ type LeaveInput struct {
 	Data   SittingData
 	Member string
 	Roller Roller
+
+	// Decider names the way each guard keeps. Nil is the default decider:
+	// best-two for every guard.
+	Decider Decider
 }
 
 // LeaveOutput is the result of Leave.
@@ -198,7 +202,7 @@ func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
 	if err := w.refuseSeat(in.Member); err != nil {
 		return nil, err
 	}
-	if err := w.takeOff(ctx, in.Member, in.Roller); err != nil {
+	if err := w.takeOff(ctx, in.Member, in.Roller, in.Decider); err != nil {
 		return nil, err
 	}
 	return &LeaveOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
@@ -207,7 +211,7 @@ func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
 // takeOff takes a seat from the table: it folds first when the seat is in the
 // open hand, clears the seat's cup and sitting-out mark, then the guards play
 // on and a ready hand settles. A guard's purse stays recorded under its member.
-func (w *work) takeOff(ctx context.Context, member string, roller Roller) error {
+func (w *work) takeOff(ctx context.Context, member string, roller Roller, decider Decider) error {
 	if w.data.Cup != nil && w.data.Cup.Seat == member {
 		w.data.Cup = nil
 	}
@@ -225,7 +229,7 @@ func (w *work) takeOff(ctx context.Context, member string, roller Roller) error 
 		return err
 	}
 
-	return w.finish(ctx, roller)
+	return w.finish(ctx, roller, decider)
 }
 
 // SitOutInput is the input to SitOut.

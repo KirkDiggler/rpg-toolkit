@@ -13,13 +13,23 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 )
 
-// guardPicks is how a guard keeps: of the faces showing, keep every face that
-// scores the best or the second-best distinct score any face of the die can
-// have; when there is none, keep the single best-scoring face showing; then,
-// while fewer than min(KeepAtLeast, faces showing) are kept, add the
-// best-scoring face not yet kept. Best is lowest when Rules.Low, else highest;
-// ties go to the lower index. The picks are indexes into showing, ascending.
+// guardPicks is how a guard keeps by default, the way named best-two: of the
+// faces showing, keep every face that scores the best or the second-best
+// distinct score any face of the die can have; when there is none, keep the
+// single best-scoring face showing; then, while fewer than min(KeepAtLeast,
+// faces showing) are kept, add the best-scoring face not yet kept. Best is
+// lowest when Rules.Low, else highest; ties go to the lower index. The picks are
+// indexes into showing, ascending.
 func guardPicks(rules tablegame.Rules, showing []int) []int {
+	return keepBest(rules, showing, 2)
+}
+
+// keepBest keeps every face that scores one of the best n distinct scores any
+// face of the die can have; when there is none, the single best-scoring face
+// showing; then tops up with the best-scoring face not yet kept until
+// min(KeepAtLeast, faces showing) are kept. Ties go to the lower index; the
+// picks are indexes into showing, ascending.
+func keepBest(rules tablegame.Rules, showing []int, n int) []int {
 	if len(showing) == 0 {
 		return nil
 	}
@@ -37,7 +47,7 @@ func guardPicks(rules tablegame.Rules, showing []int) []int {
 	if !rules.Low {
 		slices.Reverse(distinct)
 	}
-	top := distinct[:min(2, len(distinct))]
+	top := distinct[:min(n, len(distinct))]
 
 	picked := make([]bool, len(showing))
 	count := 0
@@ -81,16 +91,18 @@ func guardPicks(rules tablegame.Rules, showing []int) []int {
 
 // finish plays the guards on while a guard is the active seat, then settles
 // the hand when it is ready. Every verb that can pass the turn calls it.
-func (w *work) finish(ctx context.Context, roller Roller) error {
-	if err := w.playOn(ctx, roller); err != nil {
+func (w *work) finish(ctx context.Context, roller Roller, decider Decider) error {
+	if err := w.playOn(ctx, roller, deciderOr(decider)); err != nil {
 		return err
 	}
 	return w.settleIfReady()
 }
 
 // playOn rolls and keeps for the active seat while the hand is open, not
-// ready, and the active seat is a guard's. A roller error ends it.
-func (w *work) playOn(ctx context.Context, roller Roller) error {
+// ready, and the active seat is a guard's. Before each roll the decider names
+// the way the guard keeps; a name no way answers to ends the verb before the
+// roll (ErrUnknownWay). A roller or decider error ends it.
+func (w *work) playOn(ctx context.Context, roller Roller, decider Decider) error {
 	rules := w.data.Settings.Game.Rules
 	for {
 		hand, err := w.table.Hand()
@@ -110,6 +122,13 @@ func (w *work) playOn(ctx context.Context, roller Roller) error {
 				kept = len(hs.Kept)
 			}
 		}
+		way, err := decider.Way(ctx, &WayAsk{Member: active, Table: w.data.Settings.ID, Decision: decisionKeep})
+		if err != nil {
+			return fmt.Errorf("tableplay: guard %s chooses a way: %w", active, err)
+		}
+		if !slices.Contains(Ways(), way) {
+			return fmt.Errorf("%w: %q for guard %s", ErrUnknownWay, way, active)
+		}
 		faces, err := roller.RollN(ctx, rules.Dice-kept, rules.Sides)
 		if err != nil {
 			return fmt.Errorf("tableplay: guard %s rolls: %w", active, err)
@@ -121,7 +140,11 @@ func (w *work) playOn(ctx context.Context, roller Roller) error {
 		if err := w.record(rolled.Milestones, "", nil); err != nil {
 			return err
 		}
-		keep, err := w.table.Keep(&tablegame.KeepInput{Seat: hand.Active, Picks: guardPicks(rules, faces)})
+		picks, err := waysPicks(way, rules, faces)
+		if err != nil {
+			return fmt.Errorf("tableplay: guard %s keeps: %w", active, err)
+		}
+		keep, err := w.table.Keep(&tablegame.KeepInput{Seat: hand.Active, Picks: picks})
 		if err != nil {
 			return fmt.Errorf("tableplay: %w", err)
 		}

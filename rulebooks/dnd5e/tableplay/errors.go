@@ -51,6 +51,8 @@ var (
 	ErrTableClosed = errors.New("dnd5e tableplay: the table is closed")
 	// ErrBadAmount is returned for coins below one, or more than a pot holds.
 	ErrBadAmount = errors.New("dnd5e tableplay: bad amount")
+	// ErrUnknownWay is returned when a decider names a way of playing no way answers to.
+	ErrUnknownWay = errors.New("dnd5e tableplay: unknown way of playing")
 	// ErrNotInHand is returned when a seat is not in the open hand.
 	ErrNotInHand = errors.New("dnd5e tableplay: not in this hand")
 )
