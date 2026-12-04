@@ -265,6 +265,19 @@ type Output struct {
 	DirtyCharacters []*character.Data
 	DirtyMonsters   []*monster.Data
 
+	// UsedUp is every thing a character's own spend used up during this call:
+	// no slot, nothing left in any pool, and no pool that refills, so it left the
+	// character's items. Each entry names the character it was used up by, as
+	// [Output.DirtyCharacters] names a sheet, and the thing as that character
+	// reported it. It is the saying of the character that paid, passed on: nobody
+	// compares two inventories. The thing is already gone from the payer's
+	// entry in [Output.DirtyCharacters]. Empty is the ordinary case.
+	//
+	// A cost is charged at the door, before any pause, so the output in which
+	// the payment happened tells it; a [Resume] of that pause loads its
+	// characters fresh and does not repeat it.
+	UsedUp []UsedUpItem
+
 	// Outcome is every unit this call settled. With [Output.Posed] set it is
 	// what settled before the pause, or nil when nothing did.
 	//
@@ -507,6 +520,10 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	if err != nil {
 		return nil, err
 	}
+	usedUp, err := usedUpItems(cast)
+	if err != nil {
+		return nil, err
+	}
 
 	return &Output{
 		World:               stored(),
@@ -514,12 +531,26 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		ClosedAreas:         closed,
 		DirtyCharacters:     dirty,
 		DirtyMonsters:       dirtyMonsters(cast),
+		UsedUp:              usedUp,
 		Outcome:             outcome,
 		Posed:               posed,
 		Hooks:               surf.registrations(),
 		ConcentrationChecks: kept,
 		ConcentrationBreaks: ended,
 	}, nil
+}
+
+// UsedUpItem is one thing a character's spend used up: who it was used up by,
+// the item's instance id on that character's sheet, and its player-facing name,
+// exactly as the character reported them. All of it is data (R2).
+type UsedUpItem struct {
+	// CharacterID is the participant whose spend used the thing up, the id
+	// [Output.DirtyCharacters] identifies that sheet by.
+	CharacterID string
+	// ItemID is the item's id on the sheet, the one it was owned under.
+	ItemID string
+	// Name is what a player sees, "Healing draught".
+	Name string
 }
 
 // LiveWorld is the read surface of an encounter this package uses: the room
@@ -757,6 +788,31 @@ func dirtyCharacters(cast *Participants) ([]*character.Data, error) {
 			return nil, fmt.Errorf("resolution: write %q: %w", id, err)
 		}
 		out = append(out, data)
+	}
+
+	return out, nil
+}
+
+// usedUpItems asks every character this call loaded which things its own
+// spends used up, in the order the cast was attached. It is the saying of the
+// character that paid, passed on as data: nothing is worked out by comparing
+// sheets, and a character that used nothing up adds nothing.
+//
+// Errors: a character that cannot answer fails the resolution.
+func usedUpItems(cast *Participants) ([]UsedUpItem, error) {
+	var out []UsedUpItem
+	for _, id := range cast.order {
+		ch, ok := cast.characters[id]
+		if !ok {
+			continue
+		}
+		asked, err := ch.UsedUpItems(&character.UsedUpItemsInput{})
+		if err != nil {
+			return nil, fmt.Errorf("resolution: ask %q what it used up: %w", id, err)
+		}
+		for _, item := range asked.Items {
+			out = append(out, UsedUpItem{CharacterID: id, ItemID: item.ID, Name: item.Name})
+		}
 	}
 
 	return out, nil

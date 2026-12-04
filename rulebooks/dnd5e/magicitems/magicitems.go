@@ -5,7 +5,7 @@
 // own counts for: a description copied onto the character with the item, and
 // the item's own record of what is left in each pool it carries.
 //
-// An item holds a [kits.Kit], the counts and what they let its wearer use, and
+// An item holds a [kits.Kit], the counts and what they let its holder use, and
 // keeps its own fields for them so that its saved shape is what it always was.
 //
 // It is a leaf. It knows the rulebook's kit (which knows the named abilities)
@@ -30,14 +30,17 @@ type Description struct {
 	// Name is what a player sees, "Lieutenant's cloak".
 	Name string `json:"name"`
 	// Slots are where it may be worn, as sheet slot names. None, with no
-	// grants and no pools, is an item that is only carried ([Description.Carried]).
+	// grants and no pools, is an item that is only carried ([Description.Carried]);
+	// none, with grants, is a thing used from the pack: its grants are offered
+	// while the character owns it, and nothing is worn.
 	Slots []string `json:"slots"`
 	// Unique says a character owns at most one of this item. Absent reads as
 	// false: an item owned in number.
 	Unique bool `json:"unique,omitempty"`
 	// Pools are its own counts, by name.
 	Pools map[string]Pool `json:"pools,omitempty"`
-	// Grants are what it grants while worn, by name.
+	// Grants are what it grants, by name: while it is worn when it names a
+	// slot, while it is owned when it names none.
 	Grants map[string]Grant `json:"grants"`
 	// Worth is what the author stamped it as worth, in coin, when it was
 	// copied. Absent is no stamped worth.
@@ -95,7 +98,7 @@ func New(id string, description Description, from Stamp) (Data, error) {
 	return d, nil
 }
 
-// Kit returns the item's counts and what they let its wearer use, as a copy:
+// Kit returns the item's counts and what they let its holder use, as a copy:
 // changing it changes nothing in the description.
 func (d Description) Kit() kits.Kit {
 	return kits.Kit{Pools: d.Pools, Grants: d.Grants}.Clone()
@@ -125,14 +128,16 @@ func (d Data) Clone() Data {
 
 // Carried says the item is only carried: it names no slot, grants nothing and
 // keeps no pool. Nothing says "carried" in the saved form; it is these three
-// absences together, and an item with any of grants or pools but no slot is
-// not carried, it is refused ([Description.Validate]).
+// absences together. An item with no slot that has grants is not only carried:
+// it is used from the pack. A pool with no grant to spend it on is refused
+// ([Description.Validate]).
 func (d Description) Carried() bool {
 	return len(d.Slots) == 0 && len(d.Grants) == 0 && len(d.Pools) == 0
 }
 
 // Validate refuses a description the rulebook cannot run, naming the thing. An
-// item that is only carried ([Description.Carried]) is valid.
+// item that is only carried ([Description.Carried]) is valid, and so is one
+// with no slot that has grants.
 func (d Description) Validate() error {
 	if err := d.Ref.IsValid(); err != nil {
 		return fmt.Errorf("item ref %q is invalid: %w", d.Ref.String(), err)
@@ -144,10 +149,15 @@ func (d Description) Validate() error {
 		return fmt.Errorf("item %q has a negative worth", d.Name)
 	}
 	if len(d.Slots) == 0 {
+		// No slot is an item that is only carried, or one used from the pack:
+		// what it lets its carrier do is offered while it is owned.
 		if d.Carried() {
 			return nil
 		}
-		return fmt.Errorf("item %q names no slot but grants or keeps something: %s", d.Name, needsASlot)
+		if len(d.Grants) == 0 {
+			return fmt.Errorf("item %q keeps charges that nothing can spend: it names no grant to spend them on", d.Name)
+		}
+		return kits.Kit{Pools: d.Pools, Grants: d.Grants}.Validate(itemHolder(d.Name))
 	}
 	seen := make(map[string]struct{}, len(d.Slots))
 	for _, slot := range d.Slots {
@@ -196,10 +206,6 @@ func (d Data) Validate() error {
 	}
 	return nil
 }
-
-// needsASlot is why an item with grants or pools and no slot is refused: this
-// rulebook has no held or wielded item, so an item is used by wearing it.
-const needsASlot = "an item that lets its holder do something needs a slot to be worn in"
 
 func validName(name string) bool {
 	if name == "" {

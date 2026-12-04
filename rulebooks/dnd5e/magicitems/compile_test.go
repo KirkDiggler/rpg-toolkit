@@ -118,7 +118,6 @@ func TestCompileRefusals(t *testing.T) {
 		{"unknown word in a lets entry", "c", `{` + ok + `,"lets":[{"use":"second wind","with":{"level":1},"when":"now"}]}`, []string{`"c"`, "when", "lets"}},
 		{"no name", "c", `{"slot":"cloak",` + lets + `}`, []string{`"c"`, "name"}},
 		{"empty name", "c", `{"name":"","slot":"cloak",` + lets + `}`, []string{`"c"`, "name"}},
-		{"no slot", "c", `{"name":"X",` + lets + `}`, []string{`"c"`, "slot"}},
 		{"slot cape", "c", `{"name":"X","slot":"cape",` + lets + `}`, []string{`"c"`, "slot", "cape", "cloak, amulet, ring, belt, helm, boots"}},
 		{"max zero", "c", `{` + ok + `,"charges":{"max":0},` + lets + `}`, []string{`"c"`, "max"}},
 		{"max too big", "c", `{` + ok + `,"charges":{"max":1001},` + lets + `}`, []string{`"c"`, "max"}},

@@ -170,27 +170,9 @@ func decodePieces(recipient, tag, beat string, payload []byte) ([]piece, error) 
 	case string(encounter.OutcomeDeathSave):
 		return deathSavePiece(payload)
 	case encounter.BeatTableStep:
-		var p struct {
-			Actor string          `json:"actor"`
-			Table string          `json:"table"`
-			Data  json.RawMessage `json:"data"`
-		}
-		if err := json.Unmarshal(payload, &p); err != nil {
+		body, err := TableStepOfRecord(payload)
+		if err != nil {
 			return nil, err
-		}
-		var step tableplay.Step
-		if err := json.Unmarshal(p.Data, &step); err != nil {
-			return nil, err
-		}
-		body := TableStepAct{By: member(p.Actor), Table: p.Table, Step: step}
-		// The watcher's and the turner's own steps carry their roll as the one
-		// shared Roll, built here so the server never decodes a calculation.
-		if step.Kind == tableplay.StepWatched || step.Kind == tableplay.StepTurned {
-			roll, err := rollOf(step.Roll, nil, step.Total, nil, nil)
-			if err != nil {
-				return nil, err
-			}
-			body.Roll = roll
 		}
 		return one(actPiece(body))
 	case encounter.BeatLooted:
@@ -1686,4 +1668,38 @@ func joinPieces(payload []byte) ([]piece, error) {
 		joined.Roll = &InitiativeRoll{Member: member(r.Member), Roll: roll}
 	}
 	return []piece{{family: FamilyClock, body: ClockEntry{Mark: ClockFightJoined, Joined: joined}}}, nil
+}
+
+// TableStepOfRecord decodes a table_step record row into the typed step an act
+// carries: the one decode both the act stream and the record read use, so a
+// step is never read twice or two ways. The step keeps the kind string it was
+// written with, so a kind this build does not know still decodes. A watched or
+// turned step carries its roll as the one shared Roll. A row it cannot decode
+// is an error naming the step's kind, never a blank step.
+func TableStepOfRecord(fields json.RawMessage) (TableStepAct, error) {
+	var p struct {
+		Actor string          `json:"actor"`
+		Table string          `json:"table"`
+		Step  string          `json:"step"`
+		Data  json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(fields, &p); err != nil {
+		return TableStepAct{}, fmt.Errorf("table step: %w", err)
+	}
+	var step tableplay.Step
+	if err := json.Unmarshal(p.Data, &step); err != nil {
+		return TableStepAct{}, fmt.Errorf("table step %q: %w", p.Step, err)
+	}
+	body := TableStepAct{By: member(p.Actor), Table: p.Table, Step: step}
+	// The watcher's and the turner's own steps carry their roll as the one
+	// shared Roll, built here so the server never decodes a calculation.
+	if step.Kind == tableplay.StepWatched || step.Kind == tableplay.StepTurned {
+		roll, err := rollOf(step.Roll, nil, step.Total, nil, nil)
+		if err != nil {
+			return TableStepAct{}, fmt.Errorf("table step %q: %w", step.Kind, err)
+		}
+		body.Roll = roll
+	}
+
+	return body, nil
 }

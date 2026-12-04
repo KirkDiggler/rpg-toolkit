@@ -1,0 +1,77 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package session_test
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"os"
+	"regexp"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+)
+
+// goldenPlayerPaths holds the SHA-256 of the player paths of one hand, with the
+// record's ordering keys (ULIDs, which carry the clock) numbered in the order
+// they first appear.
+const goldenPlayerPaths = "testdata/player_paths_cup_watch_turn_spot.sha256"
+
+var orderingKey = regexp.MustCompile(`\b01[0-9A-Z]{24}\b`)
+
+// TestThePlayerPathsOfAHandAreByteIdentical pins what a player is returned for
+// a hand with a cup, a watch, a turn and a spot: every move's return, every
+// member's acts and every member's table read. The golden file was written
+// before the record read gained its audience and its typed step, so a change
+// to any player path shows here as a diff. Only the record read gained fields.
+func TestThePlayerPathsOfAHandAreByteIdentical(t *testing.T) {
+	s := aHand(t, cheatTable, []int{20, 10})
+	paths := map[string]json.RawMessage{}
+	capture := func(name string, v any) {
+		raw, err := json.Marshal(v)
+		require.NoError(t, err)
+		paths[name] = raw
+	}
+
+	watched, err := s.watch("bob")
+	require.NoError(t, err)
+	capture("move: bob watches", watched)
+	turned, err := s.turn("alice", 0, 5)
+	require.NoError(t, err)
+	capture("move: alice turns", turned)
+	shown, err := s.rawMove("alice", session.TableMoveShow)
+	require.NoError(t, err)
+	capture("move: alice shows", shown)
+
+	for _, who := range []string{"alice", "bob", "carol"} {
+		acts, err := s.mgr.Acts(context.Background(), &session.ActsInput{Session: "sess", Member: who})
+		require.NoError(t, err)
+		capture("acts: "+who, acts)
+		read, err := s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: who})
+		require.NoError(t, err)
+		capture("tables: "+who, read)
+	}
+	text, err := json.MarshalIndent(paths, "", "  ")
+	require.NoError(t, err)
+	seen := map[string]int{}
+	normal := orderingKey.ReplaceAllStringFunc(string(text), func(id string) string {
+		if _, ok := seen[id]; !ok {
+			seen[id] = len(seen) + 1
+		}
+		return fmt.Sprintf("ID#%d", seen[id])
+	})
+	require.NotEmpty(t, seen, "the paths carry ordering keys, so the normalising did something")
+	sum := fmt.Sprintf("%x\n", sha256.Sum256([]byte(normal)))
+
+	if os.Getenv("UPDATE_GOLDEN") != "" {
+		require.NoError(t, os.WriteFile(goldenPlayerPaths, []byte(sum), 0o644))
+	}
+	want, err := os.ReadFile(goldenPlayerPaths)
+	require.NoError(t, err, "run once with UPDATE_GOLDEN=1 on the code before the change")
+	require.Equal(t, string(want), sum, "a player path changed: %d bytes now", len(normal))
+}

@@ -163,8 +163,9 @@ func (c *Character) StatusView(_ *StatusViewInput) (*StatusViewOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	// A worn item's counts join after the character's own and outside the
-	// class's catalog: that list is for the character's own pools.
+	// The counts of a worn item or a thing used from the pack join after the
+	// character's own and outside the class's catalog: that list is for the
+	// character's own pools.
 	resourceViews = append(resourceViews, c.wornItemResources()...)
 
 	participation := c.ParticipationView()
@@ -567,13 +568,14 @@ func conditionSourceMember(condition dnd5eEvents.ConditionBehavior) *string {
 	return nil
 }
 
-// wornItemResources is one row for each pool of each worn item, in item id then
+// wornItemResources is one row for each pool of each item whose abilities are
+// in play (worn, or used from the pack), in item id then
 // pool order. The name is the ability the pool pays for and then the item when
 // exactly one grant is paid by the pool, and otherwise the item's name alone.
 func (c *Character) wornItemResources() []ResourceView {
 	var out []ResourceView
 	for _, item := range c.Items() {
-		if !c.isWorn(item.ID) {
+		if !c.abilitiesInPlay(item) {
 			continue
 		}
 		for _, pool := range slices.Sorted(maps.Keys(item.Description.Pools)) {

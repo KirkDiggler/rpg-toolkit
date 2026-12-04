@@ -37,7 +37,7 @@ const (
 	// PlaceRefills is when the charges come back.
 	PlaceRefills = kits.PlaceRefills
 	// PlaceLetsEntry is one entry of lets: one ability the item lets its
-	// wearer use.
+	// holder use.
 	PlaceLetsEntry = kits.PlaceLetsEntry
 	// PlaceWith is the values an ability is used with.
 	PlaceWith = kits.PlaceWith
@@ -114,7 +114,7 @@ func (e entry) public() Word {
 // refusal offers the words in.
 var table = []entry{
 	{place: PlaceItem, name: wordName, shape: ShapeText, required: true, label: "the name players see"},
-	{place: PlaceItem, name: wordSlot, shape: ShapeOneOf, required: true, label: "where it is worn", values: []value{
+	{place: PlaceItem, name: wordSlot, shape: ShapeOneOf, label: "where it is worn", values: []value{
 		{word: "cloak", label: "worn as a cloak", slots: []string{"cloak"}},
 		{word: "amulet", label: "worn as an amulet", slots: []string{"amulet"}},
 		{word: "ring", label: "worn as a ring, on either hand", slots: []string{"ring_left", "ring_right"}},
@@ -124,7 +124,7 @@ var table = []entry{
 	}},
 	{place: PlaceItem, name: wordUnique, shape: ShapeTrueOrFalse, label: "a character owns at most one of it"},
 	{place: PlaceItem, name: wordCharges, shape: ShapeEntries, holds: PlaceCharges, label: "the uses the item holds"},
-	{place: PlaceItem, name: wordLets, shape: ShapeList, required: true, holds: PlaceLetsEntry, label: "what the item lets its wearer use"},
+	{place: PlaceItem, name: wordLets, shape: ShapeList, required: true, holds: PlaceLetsEntry, label: "what the item lets its holder use"},
 	{place: PlaceItem, name: wordValue, shape: ShapeText, label: "what it is worth, like 50 gp"},
 }
 

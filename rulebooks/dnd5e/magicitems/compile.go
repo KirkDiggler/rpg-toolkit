@@ -45,9 +45,11 @@ const (
 //
 // The item's own words are read here; its `charges` and `lets` are the kit's
 // and are compiled by [kits.Compile] under the holder `item "<id>"`, "the item". That an
-// item must let its wearer use something is the item's rule, so it is kept
-// here: an absent or empty `lets` is refused after the kit's own blocks are
-// read, in the order the item has always refused them.
+// item with a slot must let its holder use something is the item's rule, so it
+// is kept here: an absent or empty `lets` is refused after the kit's own blocks
+// are read, in the order the item has always refused them. An item with no
+// slot and neither `lets` nor `charges` is only carried; with `lets` it is used
+// from the pack, and `charges` with no `lets` is refused by [Description.Validate].
 func Compile(in *CompileInput) (*CompileOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("compiling an item requires input")
@@ -69,17 +71,12 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 		return nil, err
 	}
 	_, hasSlot := top[wordSlot]
-	if !hasSlot {
-		// No slot is an item that is only carried, unless it also lets its
-		// holder do something: that needs a slot to be worn in.
-		for _, word := range []string{wordLets, wordCharges} {
-			if _, ok := top[word]; ok {
-				return nil, c.refuse("the item has `%s` but no `slot`: %s; `slot` is one of %s",
-					word, needsASlot, strings.Join(valueWords(PlaceItem, wordSlot), ", "))
-			}
+	_, hasLets := top[wordLets]
+	_, hasCharges := top[wordCharges]
+	if hasSlot {
+		if d.Slots, err = c.slot(top); err != nil {
+			return nil, err
 		}
-	} else if d.Slots, err = c.slot(top); err != nil {
-		return nil, err
 	}
 	if d.Unique, err = c.unique(top); err != nil {
 		return nil, err
@@ -91,7 +88,8 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 	if stamped {
 		d.Worth = &worth
 	}
-	if !hasSlot {
+	if !hasSlot && !hasLets && !hasCharges {
+		// Only carried: no kit to compile.
 		if err := d.Validate(); err != nil {
 			return nil, c.refuse("the item is not one the rulebook can run: %v", err)
 		}
@@ -105,11 +103,11 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := top[wordLets]; !ok {
-		return nil, c.refuse("the item has no `lets`; it is a non-empty list of what the item lets its wearer use")
+	if !hasLets && hasSlot {
+		return nil, c.refuse("the item has no `lets`; it is a non-empty list of what the item lets its holder use")
 	}
-	if len(compiled.Kit.Grants) == 0 {
-		return nil, c.refuse("`lets` is empty; the item must let its wearer use something")
+	if hasLets && len(compiled.Kit.Grants) == 0 {
+		return nil, c.refuse("`lets` is empty; the item must let its holder use something")
 	}
 	d.Pools, d.Grants = compiled.Kit.Pools, compiled.Kit.Grants
 	if err := d.Validate(); err != nil {
