@@ -108,7 +108,12 @@ func (s *statusSuite) TestSayUsesOnlyTheTablesLabels() {
 				for _, sep := range []string{", ", " and "} {
 					rest = strings.ReplaceAll(rest, sep, "\x00")
 				}
-				for _, piece := range strings.Split(rest, "\x00") {
+				pieces := strings.Split(rest, "\x00")
+				if allowed[part.Text] {
+					// A whole label, which may itself hold a comma.
+					pieces = []string{part.Text}
+				}
+				for _, piece := range pieces {
 					s.True(allowed[piece], "%s: %q is not a label from Words", part.Path, piece)
 				}
 				// The sentence upper-cases the first letter of a sentence.

@@ -28,8 +28,10 @@ const (
 	// PlaceAgain is again, a top-level word of the status, whose closed values
 	// say what a second giving does.
 	PlaceAgain Place = "again"
-	// PlaceWhenGiven is one entry of when_given: something done once, when the
-	// status is first given, not while it is held.
+	// PlaceWhenGiven is one entry of when_given: something done when the
+	// status is given, not while it is held: at a first giving; at a second only
+	// when the status says again: starts over; at every giving when it holds
+	// nothing.
 	PlaceWhenGiven Place = "when given"
 )
 
@@ -229,9 +231,10 @@ var table = []entry{
 	{place: PlaceStatus, word: wordName, shape: ShapeText, label: "the name players see", required: true},
 	{place: PlaceStatus, word: wordChanges, shape: ShapeList, holds: PlaceChange, label: "what the status changes"},
 	{place: PlaceStatus, word: wordMaintenance, shape: ShapeList, holds: PlaceMaintenance, requiredWith: wordChanges, label: "what ends the status; any one rule ends it"},
-	{place: PlaceStatus, word: wordWhenGiven, shape: ShapeList, holds: PlaceWhenGiven, label: "what happens once, when the status is first given"},
+	{place: PlaceStatus, word: wordWhenGiven, shape: ShapeList, holds: PlaceWhenGiven, label: "what happens when the status is given"},
 	{place: PlaceAgain, in: PlaceStatus, requiredWith: wordChanges, word: wordAgain, shape: ShapeOneOf, label: "what a second giving does", values: []value{
-		{word: "ignored", label: "a second giving is ignored"},
+		{word: string(AgainIgnored), label: "a second giving is ignored"},
+		{word: string(AgainStartsOver), label: "a second giving does what a first does, and its count of rounds starts over"},
 	}},
 
 	{place: PlaceChange, word: wordAdvantage, shape: ShapeOneOf, label: "advantage on {value}", values: rollEdgeValues([4]string{
