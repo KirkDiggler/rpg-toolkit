@@ -58,6 +58,8 @@ var refusals = []struct {
 		"You have already turned a die this hand."},
 	{"cheat not allowed", tableplay.ErrCheatNotAllowed, sittingStake(20), ErrCheatNotAllowed,
 		"This table does not allow that."},
+	{"barred", tableplay.ErrBarred, sittingStake(20), ErrBarred, "You are barred from this table."},
+	{"table closed", tableplay.ErrTableClosed, sittingStake(20), ErrTableClosed, "This table is closed."},
 	{"cannot cover, sitting out", tableplay.ErrCannotCover, sittingStake(20, "char_8f3a21"), ErrCannotCover,
 		"You are sitting out of this hand, so you cannot deal it."},
 	{"cannot cover, short", tableplay.ErrCannotCover, sittingStake(20), ErrCannotCover,
