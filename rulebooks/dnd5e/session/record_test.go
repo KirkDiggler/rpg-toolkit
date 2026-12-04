@@ -225,7 +225,9 @@ func (s *ManagerTestSuite) TestNilRecordStreamRefused() {
 
 // TestRecordEventCarriesNoSeq: the record's dense global seq never rides a
 // RecordEvent — the wire id is its only order (R27, R30). The fields are
-// exactly these; a new one must be argued for here.
+// exactly these; a new one must be argued for here. Audience is the entry's
+// own roster, carried out for the author's record read (rpg-project#1529): it
+// names members and no count, and no player path returns a RecordEvent.
 func (s *MoveTestSuite) TestRecordEventCarriesNoSeq() {
 	typ := reflect.TypeOf(session.RecordEvent{})
 	var names []string
@@ -233,7 +235,7 @@ func (s *MoveTestSuite) TestRecordEventCarriesNoSeq() {
 		names = append(names, typ.Field(i).Name)
 		s.NotContains(strings.ToLower(typ.Field(i).Name), "seq")
 	}
-	s.Equal([]string{"Session", "ID", "At", "Act", "Beat", "Fields"}, names)
+	s.Equal([]string{"Session", "ID", "At", "Act", "Beat", "Fields", "Audience"}, names)
 }
 
 // TestRecordRefusesABadAfterID: an AfterID that is not a record id is the
