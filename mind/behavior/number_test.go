@@ -183,3 +183,22 @@ func (s *NumberSuite) TestAnAnswerWithABadNumberIsRefusedWhenTheRowIsValidated()
 	s.Require().ErrorIs(err, behavior.ErrBadWhen)
 	s.Contains(err.Error(), "more than at most")
 }
+
+// TestAnAtMostOfZeroIsARealBound: zero is a bound, not "no bound" (rpg-project#1569).
+func (s *NumberSuite) TestAnAtMostOfZeroIsARealBound() {
+	table := s.onlyRow(between(pot, nil, ptr(0)))
+	s.True(s.candidate(table, handed(0)), "at the bound: inclusive")
+	s.True(s.candidate(table, handed(-1)), "below it")
+	s.False(s.candidate(table, handed(1)), "above it: a bound of zero is not read as no bound")
+}
+
+// TestTheRowsOwnNameIsMatchedWholeAndCaseExactly: the name a row writes is
+// compared as written, so `Pot`, ` pot` and `pot ` are other numbers than
+// `pot` (the mirror of the handed side's test above).
+func (s *NumberSuite) TestTheRowsOwnNameIsMatchedWholeAndCaseExactly() {
+	s.True(s.candidate(s.onlyRow(between(pot, ptr(1), nil)), handed(5)), "the control: a row naming pot holds when pot is handed")
+	for _, name := range []string{"Pot", "POT", " pot", "pot ", "po"} {
+		table := s.onlyRow(between(name, ptr(1), nil))
+		s.False(s.candidate(table, handed(5)), "a row naming %q does not hold when pot is handed", name)
+	}
+}
