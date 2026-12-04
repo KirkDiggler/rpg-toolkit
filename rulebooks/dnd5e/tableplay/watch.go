@@ -246,60 +246,73 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 	}
 	w.data.Turns[in.Member] = turnsSoFar + 1
 
-	scores, beaten, err := w.compare(ctx, in, roll.Total)
-	if err != nil {
+	if err := w.tellTurn(ctx, in.Checker, in.Member, roll.Total, Step{
+		Kind: StepTurned, Seat: in.Member, Told: []string{in.Member},
+		From: set.From, To: in.Face, Die: in.Index + 1, Roll: slices.Clone(roll.Roll),
+	}); err != nil {
 		return nil, err
 	}
 
-	if err := w.stepFor(Step{
-		Kind: StepTurned, Seat: in.Member, Told: []string{in.Member},
-		From: set.From, To: in.Face, Die: in.Index + 1, Roll: slices.Clone(roll.Roll),
-	}, sight{viewer: in.Member}); err != nil {
-		return nil, err
+	return &TurnOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+}
+
+// tellTurn is everything a turn tells, for a player's Turn and a guard's alike
+// (one path, so the two can never be told differently): the turned step, told
+// to the turner alone; compared, record only, guards included, with the note
+// for every holder; and one spotted step for each PLAYER seat that beat the
+// cheat, naming the turner. A guard who beats a cheat is recorded and told to
+// no one.
+func (w *work) tellTurn(ctx context.Context, checker Checker, turner string, total int, turned Step) error {
+	scores, beaten, err := w.compare(ctx, checker, turner, total)
+	if err != nil {
+		return err
+	}
+	if err := w.stepFor(turned, sight{viewer: turner}); err != nil {
+		return err
 	}
 	compared := Step{
-		Kind: StepCompared, Seat: in.Member, RecordOnly: true,
-		Total: roll.Total, Scores: scores, Beaten: beaten,
+		Kind: StepCompared, Seat: turner, RecordOnly: true,
+		Total: total, Scores: scores, Beaten: beaten,
 	}
 	if topic := w.data.Settings.CaughtTopic; topic != "" && len(beaten) > 0 {
-		compared.Note = &StepNote{Topic: topic, Subject: in.Member, Holders: slices.Clone(beaten)}
+		compared.Note = &StepNote{Topic: topic, Subject: turner, Holders: slices.Clone(beaten)}
 	}
 	if err := w.stepFor(compared, sight{}); err != nil {
-		return nil, err
+		return err
 	}
 	for _, member := range beaten {
 		if isGuard(w.data.Settings, member) {
 			continue
 		}
 		if err := w.stepFor(Step{
-			Kind: StepSpotted, Seat: in.Member, Spotter: member, Told: []string{member},
+			Kind: StepSpotted, Seat: turner, Spotter: member, Told: []string{member},
 			Shareable: w.data.Settings.Sharing == "",
 			// the one step that can be shared with friends, so its view is the
 			// public one: it holds no flag of the spotter's own.
 		}, sight{}); err != nil {
-			return nil, err
+			return err
 		}
 	}
 
-	return &TurnOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+	return nil
 }
 
 // compare scores every other seat against a cheat total: a seat's watch roll
 // when it has one, else its passive Perception. A seat whose score is higher
 // than the total beats it; a tie goes to the cheater.
-func (w *work) compare(ctx context.Context, in *TurnInput, total int) ([]SeatScore, []string, error) {
+func (w *work) compare(ctx context.Context, checker Checker, turner string, total int) ([]SeatScore, []string, error) {
 	var scores []SeatScore
 	var beaten []string
 	for _, seat := range w.data.Table.Seats {
 		member := string(seat)
-		if member == in.Member {
+		if member == turner {
 			continue
 		}
 		score := SeatScore{Member: member, Source: "watch"}
 		if held, ok := w.data.Watch[member]; ok {
 			score.Score = held.Total
 		} else {
-			passive, err := in.Checker.Passive(ctx, member)
+			passive, err := checker.Passive(ctx, member)
 			if err != nil {
 				return nil, nil, fmt.Errorf("tableplay: %s passive Perception: %w", member, err)
 			}
@@ -340,6 +353,9 @@ func (w *work) needsChecker(checker Checker) error {
 		if w.data.Settings.Game.Ways[name].Watch != nil {
 			return fmt.Errorf("%w: way %q, which watches, and no Checker was given", ErrNilInput, name)
 		}
+		if w.data.Settings.Game.Ways[name].Turn != "" {
+			return fmt.Errorf("%w: way %q, which turns, and no Checker was given", ErrNilInput, name)
+		}
 	}
 
 	return nil
@@ -375,4 +391,117 @@ func (w *work) guardWatches(ctx context.Context, guard string, way Way, pot int,
 		Kind: StepWatched, Seat: guard, RecordOnly: true,
 		Total: score.Total, Roll: slices.Clone(score.Roll),
 	}, sight{})
+}
+
+// guardTurns is a guard's turn of a die under his cup, before he shows it:
+// when the way he plays turns, the table allows the game's turn cheat, he has
+// a use left this hand and there is something to improve, the worst-scoring die
+// rolled is set to the best-scoring face and the turn goes through the one path
+// a player's does: his cheat skill rolled through the Checker (at disadvantage
+// while he watches, and a standing watch score re-made on his first turn), the
+// compare against every other seat, compared record only, spotted to each
+// player who beat it, the note following caughtTopic. Nothing is told to
+// anyone who did not beat it: the turned step is told to him alone, like his
+// rolled step.
+//
+// A way that turns at a table that does not allow the cheat never turns, as a
+// player may not: the table's list is what allows it. A game that defines no
+// such cheat is refused at settings.
+func (w *work) guardTurns(ctx context.Context, guard string, way Way, checker Checker) error {
+	def, authored := w.data.Settings.Game.Ways[way]
+	if !authored || def.Turn != TurnWorst {
+		return nil
+	}
+	cheat, allowed := allowedCheat(w.data.Settings)
+	if !allowed {
+		return nil
+	}
+	turnsSoFar := w.data.Turns[guard]
+	if cheat.UsesPerHand > 0 && turnsSoFar >= cheat.UsesPerHand {
+		return nil
+	}
+	hand, err := w.table.Hand()
+	if err != nil {
+		return fmt.Errorf("tableplay: %w", err)
+	}
+	var rolled []int
+	for _, hs := range hand.Seats {
+		if string(hs.Seat) == guard {
+			rolled = hs.Rolled
+		}
+	}
+	index, face, ok := worstToBest(w.data.Settings.Game.Rules, rolled)
+	if !ok {
+		return nil
+	}
+	if checker == nil {
+		return fmt.Errorf("%w: guard %s plays way %q, which turns, and no Checker was given", ErrNilInput, guard, way)
+	}
+	skill := cheat.Skill
+	if skill == "" {
+		skill = defaultCheatSkill
+	}
+	set, err := w.table.SetFace(&tablegame.SetFaceInput{
+		Seat: core.EntityID(guard), Zone: tablegame.ZoneRolled, Index: index, Face: face,
+	})
+	if err != nil {
+		return fmt.Errorf("tableplay: %w", err)
+	}
+	standing, watching := w.data.Watch[guard]
+	ask := &SkillAsk{Member: guard, Skill: skill}
+	if watching {
+		ask.Imposed = []Situation{both(guard)}
+	}
+	roll, err := checker.RollSkill(ctx, ask)
+	if err != nil {
+		return fmt.Errorf("tableplay: %s turns: %w", guard, err)
+	}
+	if watching && turnsSoFar == 0 {
+		worse, err := checker.Worsen(ctx, &WorsenAsk{Score: standing, Situation: both(guard)})
+		if err != nil {
+			return fmt.Errorf("tableplay: %s watches and turns: %w", guard, err)
+		}
+		w.data.Watch[guard] = Score{Total: worse.Total, Roll: slices.Clone(worse.Roll)}
+	}
+	if w.data.Turns == nil {
+		w.data.Turns = map[string]int{}
+	}
+	w.data.Turns[guard] = turnsSoFar + 1
+
+	return w.tellTurn(ctx, checker, guard, roll.Total, Step{
+		Kind: StepTurned, Seat: guard, Told: []string{guard},
+		From: set.From, To: face, Die: index + 1, Roll: slices.Clone(roll.Roll),
+	})
+}
+
+// worstToBest is the die to turn and the face to turn it to: the die showing
+// the worst-scoring face (ties to the lower index) to the best-scoring face of
+// the die (ties to the lower face), and false when the worst die is already as
+// good as that face, so there is nothing to improve.
+func worstToBest(rules tablegame.Rules, rolled []int) (index, face int, ok bool) {
+	if len(rolled) == 0 {
+		return 0, 0, false
+	}
+	better := func(a, b int) bool {
+		if rules.Low {
+			return a < b
+		}
+		return a > b
+	}
+	face = 1
+	for f := 2; f <= rules.Sides; f++ {
+		if better(rules.FaceScores[f-1], rules.FaceScores[face-1]) {
+			face = f
+		}
+	}
+	for i, shown := range rolled {
+		if better(rules.FaceScores[rolled[index]-1], rules.FaceScores[shown-1]) {
+			index = i
+		}
+	}
+	if !better(rules.FaceScores[face-1], rules.FaceScores[rolled[index]-1]) {
+		return 0, 0, false
+	}
+
+	return index, face, true
 }

@@ -46,8 +46,10 @@ func (s *DealSuite) TestDealGuardsPlayOn() {
 
 	// a step's view is the table after the leaf call that produced it.
 	s.Equal([]int{3, 3, 5, 2, 6}, out.Steps[2].View.Hand.Seats[0].Rolled)
-	s.Nil(out.Steps[3].View.Hand.Seats[0].Rolled)
-	s.Equal([]int{3, 3}, out.Steps[3].View.Hand.Seats[0].Kept)
+	s.Nil(out.Steps[3].View.Hand.Seats[0].Rolled, "the cupped step hides the faces from the table")
+	s.Equal([]int{3, 3, 5, 2, 6}, out.Steps[4].View.Hand.Seats[0].Rolled, "the shown step lifts the cup")
+	s.Nil(out.Steps[5].View.Hand.Seats[0].Rolled)
+	s.Equal([]int{3, 3}, out.Steps[5].View.Hand.Seats[0].Kept)
 	s.Equal(out.Steps[len(out.Steps)-2].View, out.Steps[len(out.Steps)-1].View, "kept and turn share a view")
 }
 

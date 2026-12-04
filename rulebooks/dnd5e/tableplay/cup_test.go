@@ -210,16 +210,24 @@ func (s *CupSuite) TestAGuardRollsAndShowsAtOnce() {
 	_, deal := dealtAna(s.T())
 
 	rolls := 0
-	for _, st := range deal.Steps {
-		if st.Kind == tableplay.StepRolled {
-			rolls++
-			s.Empty(st.Told, "a guard's roll is public")
-			s.NotEmpty(st.Faces)
+	for i, st := range deal.Steps {
+		if st.Kind != tableplay.StepRolled {
+			continue
 		}
+		rolls++
+		s.NotEmpty(st.Faces)
+		s.Equal([]string{st.Seat}, st.Told, "a guard's roll is told to him alone, so in effect the record")
+		// a guard's roll goes under the cup as a player's does: cupped, then shown at once.
+		s.Equal(tableplay.StepCupped, deal.Steps[i+1].Kind)
+		s.Empty(deal.Steps[i+1].Faces, "the table is not told the faces")
+		s.NotContains(deal.Steps[i+1].Told, st.Seat, "told to every other seat")
+		s.Equal(tableplay.StepShown, deal.Steps[i+2].Kind)
+		s.Equal(st.Faces, deal.Steps[i+2].Faces, "shown with the faces rolled")
+		s.Empty(deal.Steps[i+2].Told, "told to the whole table")
+		s.False(deal.Steps[i+2].Slow, "a guard has no beat: never slow")
 	}
 	s.Equal(8, rolls, "both guards rolled, four times each")
-	s.NotContains(kindsOf(deal.Steps), tableplay.StepCupped)
-	s.Nil(deal.Data.Cup)
+	s.Nil(deal.Data.Cup, "no sitting holds a guard's cup")
 }
 
 func (s *CupSuite) TestLeavingUnderTheCupClearsIt() {
