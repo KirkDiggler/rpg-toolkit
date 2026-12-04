@@ -95,7 +95,8 @@ type AvailableAbility struct {
 	Giver *AbilityGiver
 }
 
-// AbilityGiver names the worn item an ability comes from.
+// AbilityGiver names the item an ability comes from, a worn item or a thing
+// used from the pack.
 type AbilityGiver struct {
 	ItemID   string // the item, e.g. "cloak-7"
 	ItemName string // what a player sees, e.g. "Lieutenant's cloak"

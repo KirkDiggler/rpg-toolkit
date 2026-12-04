@@ -104,6 +104,40 @@ func (c *Character) Items() []magicitems.Data {
 	return out
 }
 
+// UsedUpItem is one thing the character's own spend used up: it had no slot,
+// nothing was left in any of its pools and none of them refills, so it left
+// the character's items.
+type UsedUpItem struct {
+	// ID is the item's id on the sheet, the one it was owned under.
+	ID string
+	// Name is what a player sees, "Healing draught".
+	Name string
+}
+
+// UsedUpItemsInput is the question of [Character.UsedUpItems]; it has no
+// fields.
+type UsedUpItemsInput struct{}
+
+// UsedUpItemsOutput is the answer of [Character.UsedUpItems].
+type UsedUpItemsOutput struct {
+	// Items are the things used up since this character was loaded, in the
+	// order they went, as copies. Empty when nothing was.
+	Items []UsedUpItem
+}
+
+// UsedUpItems says which owned things this character's own spends used up
+// since it was loaded, so a caller is told and never works it out by comparing
+// two inventories. A thing is used up when a spend leaves it with no slot,
+// nothing in any pool and no pool that refills; it is already gone from
+// [Character.Items] and from [Character.ToData] when this answers. A character
+// loaded from saved data starts with none. It reads only.
+func (c *Character) UsedUpItems(in *UsedUpItemsInput) (*UsedUpItemsOutput, error) {
+	if in == nil {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "used up items input is required")
+	}
+	return &UsedUpItemsOutput{Items: slices.Clone(c.usedUp)}, nil
+}
+
 // ownedItem finds an owned item by id.
 func (c *Character) ownedItem(id string) (magicitems.Data, bool) {
 	for _, item := range c.items {
@@ -118,7 +152,7 @@ func (c *Character) ownedItem(id string) (magicitems.Data, bool) {
 // slot must be one the item names, an item worn in a second slot moves (it is
 // one thing), and a slot holding something else is replaced.
 func (c *Character) slotsAfterWearing(slot InventorySlot, item magicitems.Data) (EquipmentSlots, error) {
-	if item.Description.Carried() {
+	if len(item.Description.Slots) == 0 {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument,
 			fmt.Sprintf("item %q (%s) is carried, not worn: it has no slot to be worn in", item.ID, item.Description.Name),
 			rpgerr.WithMeta("item_id", item.ID),

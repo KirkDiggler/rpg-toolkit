@@ -14,7 +14,7 @@ import (
 //
 // It is [StatusGrant]'s model for an item (rpg-project#850): the site format
 // judged the SHAPE of the author's block, and what is inside it (which slots
-// exist, which abilities an item lets its wearer use) is the rules' table,
+// exist, which abilities an item lets its holder use) is the rules' table,
 // which this module may not import.
 type ItemGrant struct {
 	// ID is the item's id in its site's `customItems:`; the same id is the
@@ -27,7 +27,7 @@ type ItemGrant struct {
 	// a host built by hand.
 	Name string `json:"name,omitempty"`
 
-	// Item is the authored block — {name, slot[, charges], lets} — as
+	// Item is the authored block — {name[, slot][, charges][, lets]} — as
 	// canonical JSON. The encounter never reads inside it.
 	Item json.RawMessage `json:"item"`
 }

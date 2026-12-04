@@ -83,10 +83,14 @@ type SittingData struct {
 	Hands      int                 `json:"hands,omitempty"`       // hands settled or voided so far
 	Cup        *Cup                `json:"cup,omitempty"`         // the one roll under the cup, until its Show
 	Watch      map[string]Score    `json:"watch,omitempty"`       // each watching seat's Perception roll this hand
-	Turned     []string            `json:"turned,omitempty"`      // the seats that turned a die this hand
-	Barred     []string            `json:"barred,omitempty"`      // members who may not sit, sorted
-	Closed     bool                `json:"closed,omitempty"`      // the table seats no one and deals no hand
-	Results    []HandResult        `json:"results,omitempty"`     // settled or voided hands, newest first, at most maxResults
+	Turns      map[string]int      `json:"turns,omitempty"`       // each seat's turns this hand
+	// Turned is the shape a sitting saved before turns were counted carries: the
+	// seats that turned a die. It is read only: every load folds it into Turns
+	// (one turn each) and empties it, so nothing writes it.
+	Turned  []string     `json:"turned,omitempty"`
+	Barred  []string     `json:"barred,omitempty"`  // members who may not sit, sorted
+	Closed  bool         `json:"closed,omitempty"`  // the table seats no one and deals no hand
+	Results []HandResult `json:"results,omitempty"` // settled or voided hands, newest first, at most maxResults
 }
 
 // NewSittingInput is the input to NewSitting.
@@ -182,6 +186,27 @@ func cloneGame(g Game) Game {
 	return g
 }
 
+// foldTurned reads a sitting saved with the old turned list as a count of one
+// turn for each seat in it, and empties the list. It never writes the caller's
+// map.
+func foldTurned(d SittingData) SittingData {
+	if len(d.Turned) == 0 {
+		d.Turned = nil
+		return d
+	}
+	turns := make(map[string]int, len(d.Turns)+len(d.Turned))
+	for member, n := range d.Turns {
+		turns[member] = n
+	}
+	for _, member := range d.Turned {
+		if turns[member] < 1 {
+			turns[member] = 1
+		}
+	}
+	d.Turns, d.Turned = turns, nil
+	return d
+}
+
 // cloneData is a deep copy of a sitting that keeps nil slices and maps nil.
 func cloneData(d SittingData) SittingData {
 	d.Settings = cloneSettings(d.Settings)
@@ -204,7 +229,14 @@ func cloneData(d SittingData) SittingData {
 	}
 	d.SittingOut = slices.Clone(d.SittingOut)
 	d.Results = cloneResults(d.Results)
-	d.Turned = slices.Clone(d.Turned)
+	d = foldTurned(d)
+	if d.Turns != nil {
+		turns := make(map[string]int, len(d.Turns))
+		for member, n := range d.Turns {
+			turns[member] = n
+		}
+		d.Turns = turns
+	}
 	d.Barred = slices.Clone(d.Barred)
 	if d.Watch != nil {
 		watch := make(map[string]Score, len(d.Watch))
@@ -233,6 +265,9 @@ func checkCheats(s Settings) error {
 	for _, c := range s.Game.Cheats {
 		if c.Name == "" {
 			return fmt.Errorf("%w: a cheat has no name", ErrBadSettings)
+		}
+		if c.UsesPerHand < 0 {
+			return fmt.Errorf("%w: cheat %q has uses per hand %d, the most it may be used is 0 (no limit) or more", ErrBadSettings, c.Name, c.UsesPerHand)
 		}
 		if c.Kind != cheatKindTurn {
 			return fmt.Errorf("%w: cheat %q has kind %q, the only kind is %q", ErrBadSettings, c.Name, c.Kind, cheatKindTurn)
