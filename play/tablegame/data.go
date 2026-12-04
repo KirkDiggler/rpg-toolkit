@@ -25,6 +25,9 @@ type HandData struct {
 	Pot    int            `json:"pot"`
 	Active int            `json:"active"` // index into Seats; -1 when the hand is ready
 	Seats  []HandSeatData `json:"seats"`  // seats still in, in play order
+	// Dealt is every seat dealt in, in play order, a folded seat included. An
+	// old saved hand without it loads with Dealt equal to its Seats.
+	Dealt []core.EntityID `json:"dealt,omitempty"`
 }
 
 // HandSeatData is the serializable state of one seat in an open hand.
@@ -41,7 +44,7 @@ func (t *Table) ToData() TableData {
 		d.Seats = slices.Clone(t.seats)
 	}
 	if h := t.hand; h != nil {
-		hd := &HandData{Stake: h.stake, Pot: h.pot, Active: h.active, Seats: make([]HandSeatData, len(h.seats))}
+		hd := &HandData{Stake: h.stake, Pot: h.pot, Active: h.active, Seats: make([]HandSeatData, len(h.seats)), Dealt: slices.Clone(h.dealt)}
 		for i, s := range h.seats {
 			hd.Seats[i] = HandSeatData{Seat: s.id, Kept: copyInts(s.kept), Rolled: copyInts(s.rolled)}
 		}
@@ -102,14 +105,19 @@ func (t *Table) loadHand(d *HandData) (*hand, error) {
 	switch {
 	case d.Stake < 1:
 		return nil, invalid("stake %d is below 1", d.Stake)
-	case d.Pot < d.Stake:
-		return nil, invalid("pot %d is below the stake %d", d.Pot, d.Stake)
+	case d.Pot < 0:
+		return nil, invalid("pot %d is below zero", d.Pot)
 	case len(d.Seats) == 0:
 		return nil, invalid("hand has no seats")
 	case d.Active < -1 || d.Active >= len(d.Seats):
 		return nil, invalid("active %d is outside -1..%d", d.Active, len(d.Seats)-1)
 	}
 	h := &hand{stake: d.Stake, pot: d.Pot, active: d.Active}
+	dealt, err := loadDealt(d)
+	if err != nil {
+		return nil, err
+	}
+	h.dealt = dealt
 	for i, s := range d.Seats {
 		if !t.seated(s.Seat) {
 			return nil, invalid("hand seat %s is not seated", s.Seat)
@@ -147,4 +155,30 @@ func (t *Table) loadHand(d *HandData) (*hand, error) {
 		return nil, invalid("active seat %s is done", h.seats[d.Active].id)
 	}
 	return h, nil
+}
+
+// loadDealt validates a hand's Dealt list and returns it, or the seats still in
+// when an old saved hand has none.
+func loadDealt(d *HandData) ([]core.EntityID, error) {
+	for i, s := range d.Dealt {
+		if s == "" {
+			return nil, invalid("dealt seat %d is the zero ID", i)
+		}
+		if slices.Contains(d.Dealt[:i], s) {
+			return nil, invalid("dealt seat %s is repeated", s)
+		}
+	}
+	for _, s := range d.Seats {
+		if len(d.Dealt) > 0 && !slices.Contains(d.Dealt, s.Seat) {
+			return nil, invalid("hand seat %s was not dealt in", s.Seat)
+		}
+	}
+	if len(d.Dealt) > 0 {
+		return slices.Clone(d.Dealt), nil
+	}
+	var dealt []core.EntityID
+	for _, s := range d.Seats {
+		dealt = append(dealt, s.Seat)
+	}
+	return dealt, nil
 }

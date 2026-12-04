@@ -33,10 +33,16 @@ once; scoring by combinations; event publication; concurrency safety.
 - **R4** — Every verb MUST return all `Milestone`s it caused, in causal order,
   in its Output. The module MUST NOT publish or call back.
 - **R5** — Verbs MUST be atomic: on a non-nil error, table state is unchanged.
-- **R6** — Coins are conserved. The pot changes only in `OpenHand` (it becomes
-  `Stake * len(In) + carry`, and carry becomes 0) and in `Settle` (the sum of
-  `Payouts` plus the new carry equals the pot). No other verb changes the pot
-  or the carry.
+- **R6** — Coins are conserved. The pot and the carry change only in
+  `OpenHand` (the pot becomes `Stake * len(In) + carry`, and carry becomes 0),
+  `Settle` (the sum of `Payouts` plus the new carry equals the pot),
+  `AddToPot`, `TakeFromPot` and `CallOff` (the sum of `Returns` plus the new
+  carry equals the pot), and a `Fold` that empties the hand (the pot becomes
+  the carry). Every one of them conserves coins: what leaves the pot or the
+  carry is returned to the caller as a value, and what enters is given by the
+  caller. The table never knows where coins come from or go, and has no
+  opinion about when any of these verbs is used. The carry is not added to
+  from outside: `AddToPot` needs an open hand.
 - **R7** — The module MUST NOT contain randomness. Every die face arrives from
   the caller (`RollInput.Faces`, `SetFaceInput.Face`).
 - **R8** — Dynamic state MUST round-trip via `ToData` and `LoadTable` (plain
@@ -102,11 +108,11 @@ is still in.
 | Index | `int` | `FaceSet` only |
 | From | `int` | `FaceSet`: the face before |
 | To | `int` | `FaceSet`: the face after |
-| Amount | `int` | `HandOpened`: the pot; `SeatDone`: the seat's total; `Paid`: coins paid; `HandVoided`: coins carried; else 0 |
+| Amount | `int` | `HandOpened`: the pot; `SeatDone`: the seat's total; `Paid`: coins paid; `HandVoided`: coins carried; `PotAdded`, `PotTaken`: the coins; `HandCalledOff`: coins returned; else 0 |
 
 Kinds (v1, closed set): `SeatTaken`, `SeatLeft`, `SeatFolded`, `HandOpened`,
 `TurnStarted`, `Rolled`, `Kept`, `FaceSet`, `SeatDone`, `HandReady`, `Paid`,
-`Settled`, `HandVoided`, `ButtonMoved`.
+`Settled`, `HandVoided`, `ButtonMoved`, `PotAdded`, `PotTaken`, `HandCalledOff`.
 
 `Zone` is `ZoneKept` or `ZoneRolled`.
 
@@ -123,6 +129,9 @@ Kinds (v1, closed set): `SeatTaken`, `SeatLeft`, `SeatFolded`, `HandOpened`,
 | `Fold` | `{Seat EntityID}` | `{Milestones}` | The seat leaves the hand and stays seated; its stake stays in the pot. `ErrNoHand`; `ErrNotInHand`. Milestones: `SeatFolded`; then, when the folded seat was active and the hand is not ready, `TurnStarted{next}`; then `HandReady` when the fold made the hand ready (a fold from a hand that was already ready sends no second `HandReady`; faces still showing on the one seat left are cleared, and no seat is active). When no seat is left in, the hand closes: the pot moves to carry, milestones `SeatFolded`, `HandVoided{Amount: pot}`, and the button moves as in `Settle` (`ButtonMoved`). |
 | `Leave` | `{Seat EntityID}` | `{Milestones}` | The seat leaves the table. `ErrNotSeated`. When the seat is in the open hand it folds first, exactly as `Fold` (same milestones). Then it is removed from the order (`SeatLeft`). When it held the button, the button passes to the next seat in table order, or to the zero value when the table is empty (`ButtonMoved`). |
 | `Settle` | `{}` | `{Milestones, Results []Result, Winners []EntityID, Payouts []Payout, Carry int}` | `ErrNoHand`; `ErrHandNotReady`. When one seat is still in, it wins the whole pot whether or not it is done. Otherwise the winners are the seats with the best total (lowest when `Rules.Low`, else highest). The pot splits evenly: each winner is paid `pot / len(winners)` and `pot % len(winners)` becomes carry. `Results` lists every seat still in, in play order, with its `Kept` faces, `Done` and `Total`. The hand closes. The button moves to the next seat in table order after the current button. Milestones: `Paid{Seat, Amount}` per winner in play order, `Settled`, `ButtonMoved{Seat: new button}`. |
+| `AddToPot` | `{Amount int}` | `{Milestones, Pot int}` | The caller's coins go into the open hand's pot. `ErrNoHand` between hands (the carry is not added to from outside); `ErrBadAmount` unless `Amount >= 1`. Milestone: `PotAdded{Amount}`. |
+| `TakeFromPot` | `{Amount int}` | `{Milestones, Pot int}` | Coins come out of the open hand's pot and are reported for the caller to move. `ErrNoHand`; `ErrBadAmount` when `Amount < 1` or more than the pot holds. The pot may be emptied. Milestone: `PotTaken{Amount}`. |
+| `CallOff` | `{}` | `{Milestones, Returns []Payout, Carry int}` | `ErrNoHand`. Closes the hand with no winner. Every seat dealt in, a folded seat included, is returned `min(Stake, pot / seats dealt in)` rounded down, in play order; what the shares leave becomes the carry, so `Returns` plus `Carry` equal the pot. The button moves as in `Settle`. Milestones: `HandCalledOff{Amount: returned}`, `ButtonMoved`. |
 
 `Result` is `{Seat core.EntityID, Kept []int, Done bool, Total int}`.
 `Payout` is `{Seat core.EntityID, Amount int}`.
@@ -164,7 +173,7 @@ one: `ErrNilInput`, `ErrBadRules`, `ErrBadSeat`, `ErrDuplicateSeat`,
 `ErrNotSeated`, `ErrNoSeats`, `ErrHandOpen`, `ErrNoHand`, `ErrHandNotReady`,
 `ErrBadStake`, `ErrBadSeats`, `ErrNotInHand`, `ErrNotActive`, `ErrMustRoll`,
 `ErrMustKeep`, `ErrBadDice`, `ErrBadFace`, `ErrBadPick`, `ErrBadZone`,
-`ErrKeepTooFew`, `ErrInvalidData`.
+`ErrKeepTooFew`, `ErrBadAmount`, `ErrInvalidData`.
 
 ## Persistence
 
@@ -181,6 +190,7 @@ type HandData struct {
 	Pot    int             `json:"pot"`
 	Active int             `json:"active"` // index into Seats; -1 when the hand is ready
 	Seats  []HandSeatData  `json:"seats"`  // seats still in, in play order
+	Dealt  []core.EntityID `json:"dealt,omitempty"` // every seat dealt in, in play order, a folded seat included
 }
 
 type HandSeatData struct {
@@ -196,7 +206,7 @@ An empty table marshals to `{}`.
 `ErrBadRules` instead); a zero or duplicate seat; a button that is not seated,
 or a zero button at a table with seats, or a non-zero button at an empty
 table; a negative carry; a positive carry while a hand is open (a hand's pot already
-holds it, and no verb leaves both); and, for a hand: `Stake < 1`; `Pot < Stake`; no
+holds it, and no verb leaves both); and, for a hand: `Stake < 1`; `Pot < 0` (a take may leave a pot below the stake); a zero or repeated `Dealt` seat, or a seat still in that is not in a present `Dealt` (an absent `Dealt` loads as the seats still in); no
 seats; a hand seat that is not seated or is repeated; `Active` outside
 `-1..len(Seats)-1`; a face outside `1..Sides`; a seat with
 `len(Kept) > Rules.Dice`; a seat with faces showing where

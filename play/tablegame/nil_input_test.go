@@ -28,6 +28,9 @@ func TestNilInputs(t *testing.T) {
 		{"SetFace", func() error { _, e := tbl.SetFace(nil); return e }},
 		{"Fold", func() error { _, e := tbl.Fold(nil); return e }},
 		{"Settle", func() error { _, e := tbl.Settle(nil); return e }},
+		{"AddToPot", func() error { _, e := tbl.AddToPot(nil); return e }},
+		{"TakeFromPot", func() error { _, e := tbl.TakeFromPot(nil); return e }},
+		{"CallOff", func() error { _, e := tbl.CallOff(nil); return e }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

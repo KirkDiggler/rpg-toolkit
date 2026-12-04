@@ -135,6 +135,26 @@ func TestVerbsAreAtomic(t *testing.T) {
 			_, e := tb.Settle(&tablegame.SettleInput{})
 			return e
 		}, tablegame.ErrHandNotReady},
+		{"AddToPot no hand", between, func(tb *tablegame.Table) error {
+			_, e := tb.AddToPot(&tablegame.AddToPotInput{Amount: 1})
+			return e
+		}, tablegame.ErrNoHand},
+		{"AddToPot amount", mid, func(tb *tablegame.Table) error {
+			_, e := tb.AddToPot(&tablegame.AddToPotInput{Amount: 0})
+			return e
+		}, tablegame.ErrBadAmount},
+		{"TakeFromPot no hand", between, func(tb *tablegame.Table) error {
+			_, e := tb.TakeFromPot(&tablegame.TakeFromPotInput{Amount: 1})
+			return e
+		}, tablegame.ErrNoHand},
+		{"TakeFromPot more than the pot", mid, func(tb *tablegame.Table) error {
+			_, e := tb.TakeFromPot(&tablegame.TakeFromPotInput{Amount: 7})
+			return e
+		}, tablegame.ErrBadAmount},
+		{"CallOff no hand", between, func(tb *tablegame.Table) error {
+			_, e := tb.CallOff(&tablegame.CallOffInput{})
+			return e
+		}, tablegame.ErrNoHand},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
