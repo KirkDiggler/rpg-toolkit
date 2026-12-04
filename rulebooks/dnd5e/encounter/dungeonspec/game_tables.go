@@ -83,6 +83,12 @@ type GameTableSpec struct {
 	// Sharing is empty, or "own": a seat's own learning, which a table keeps
 	// out of the party's shared view (rpg-project#1524, ruling 14).
 	Sharing string `yaml:"sharing,omitempty" json:"sharing,omitempty"`
+
+	// CaughtTopic is the topic every seat whose score beat a cheat comes to
+	// hold about the turner, by sight (rpg-project#1527). Left out, no note is
+	// left. It counts as a topic the site gives, so `on: topic:<word>`
+	// compiles. Carried; what anyone does with the note is the author's.
+	CaughtTopic string `yaml:"caughtTopic,omitempty" json:"caughtTopic,omitempty"`
 }
 
 // GameSeatSpec is one creature seated at an authored table.
@@ -133,6 +139,9 @@ type CompiledGameTable struct {
 
 	// Sharing is "own" or left out.
 	Sharing string `json:"sharing,omitempty"`
+
+	// CaughtTopic is the table's caught topic, left out when none is written.
+	CaughtTopic string `json:"caughtTopic,omitempty"`
 }
 
 // CompiledTableSeat is one creature seated at a compiled table.
@@ -300,6 +309,8 @@ func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []
 			Seats:   seats,
 			Cheats:  slices.Clone(t.Cheats),
 			Sharing: t.Sharing,
+
+			CaughtTopic: t.CaughtTopic,
 		})
 	}
 

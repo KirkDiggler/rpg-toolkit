@@ -201,6 +201,14 @@ func lineGrantedTopics(s *SingleRoomSpec) map[string]bool {
 	for _, f := range s.Factions {
 		add(f.Options)
 	}
+	// A TABLE'S CAUGHT TOPIC IS GIVEN (rpg-project#1527): a seat that beat a cheat
+	// comes to hold it, so a beat that waits for it and a line that asks for it
+	// can compile.
+	for _, t := range s.GameTables {
+		if t.CaughtTopic != "" {
+			out[t.CaughtTopic] = true
+		}
+	}
 	return out
 }
 

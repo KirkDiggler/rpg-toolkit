@@ -667,7 +667,7 @@ func (e *Encounter) noteRevision(holder, subject MemberID) uint64 {
 	held, err := e.intelLog.About(sightMember(holder), sightMember(subject))
 	if err == nil {
 		for _, h := range held {
-			if h.Topic == "" {
+			if h.Topic == "" || writtenByATable(h.Payload) {
 				continue
 			}
 			for _, b := range []byte(h.Topic) {
@@ -685,6 +685,13 @@ func (e *Encounter) noteRevision(holder, subject MemberID) uint64 {
 	}
 
 	return sum
+}
+
+// writtenByATable is whether a holding's testimony names a game table: a note
+// a table step left (rpg-project#1527). A payload it cannot read is not.
+func writtenByATable(payload []byte) bool {
+	var t recognitionTestimony
+	return json.Unmarshal(payload, &t) == nil && t.Table != ""
 }
 
 // notedValue is the value of the note holder holds about subject on topic, as
@@ -755,6 +762,15 @@ type recognitionLine struct {
 	// by is who wrote the note being held, set only when it is read in a thing
 	// ([Encounter.readFromThing]); empty for every other note.
 	by MemberID
+	// quiet holds the note and wakes the holder's machine but tells nothing:
+	// no beat is appended for it ([Encounter.holdTopic]). A table step's note
+	// is written this way (rpg-project#1527), so nobody can read from their
+	// story that a note was left.
+	quiet bool
+	// table is the id of the game table whose step wrote the note, set only
+	// on a note a table step leaves ([Encounter.landTableNote]); empty for
+	// every other note.
+	table string
 }
 
 // knowsHolder is whether reader may be named the holder of a recognition
@@ -899,6 +915,11 @@ type recognitionTestimony struct {
 	// Nothing reads it to decide anything, and the writer need not hold the
 	// note himself.
 	By MemberID `json:"by,omitempty"`
+	// Table is the id of the game table whose step left the note
+	// (rpg-project#1527), set only on a note a table step leaves.
+	// [Encounter.noteRevision] leaves such a note out, so the one the note is
+	// about cannot read from a revision that it was left.
+	Table string `json:"table,omitempty"`
 }
 
 // holdTopic lands one holder's record on topic about every subject, through
@@ -907,7 +928,7 @@ func (e *Encounter) holdTopic(
 	reach sightReach, holder MemberID, subjects []MemberID, topic TopicID, channel string, line recognitionLine,
 ) error {
 	payload, err := json.Marshal(recognitionTestimony{
-		State: line.state, Option: line.option, As: line.as, By: line.by,
+		State: line.state, Option: line.option, As: line.as, By: line.by, Table: line.table,
 	})
 	if err != nil {
 		return fmt.Errorf("recognition payload: %w", err)
@@ -928,9 +949,22 @@ func (e *Encounter) holdTopic(
 	for _, s := range subjects {
 		report := perception.Presence{ID: sightMember(s), Payload: payload}
 		if held, err := e.intelLog.AboutOn(sightMember(holder), sightMember(s), perception.Topic(topic)); err == nil {
-			if noteValueOf(held.Payload) == line.as {
+			switch {
+			case line.table != "":
+				// A TABLE'S NOTE NEVER REPLACES A HOLDING (rpg-project#1527): the
+				// holder already holds the topic, so its value, its testimony and
+				// the revision stay exactly as they were. The holder saw it
+				// happen again, so its machine still wakes on it.
 				report.Payload = held.Payload
-			} else {
+				changed[s] = true
+			case writtenByATable(held.Payload):
+				// A LINE LANDING ON A TABLE'S NOTE REPLACES IT and clears the
+				// table's mark, so the note counts from then on, exactly as if
+				// the table's had never been there (rpg-project#1527).
+				changed[s] = true
+			case noteValueOf(held.Payload) == line.as:
+				report.Payload = held.Payload
+			default:
 				changed[s] = true
 			}
 		}
@@ -987,6 +1021,10 @@ func (e *Encounter) holdTopic(
 		if err := e.wakeTopic(holder, topicBeatOf(topic), named, topic, line); err != nil {
 			return err
 		}
+	}
+	// A QUIET NOTE IS HELD AND WAKES, AND IS NOT TOLD (rpg-project#1527).
+	if line.quiet {
+		return nil
 	}
 	return e.tellRecognition(reach, holder, subjects, topic, channel, line)
 }

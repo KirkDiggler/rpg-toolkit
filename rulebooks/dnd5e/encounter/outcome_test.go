@@ -818,7 +818,7 @@ func (s *OutcomeTestSuite) TestATableStepReachesTheStoryAndRejectsMismatches() {
 		s.JSONEq(`{"actor":"alice","beat":"table_step","data":{"faces":[1,3,3,5,6]},"step":"rolled","table":"mess-hall-table"}`,
 			string(last.Payload))
 	}
-	s.Equal([]string{"Table", "Step", "Data", "Told", "RecordOnly"}, structFieldNames(encounter.TableStepDetail{}))
+	s.Equal([]string{"Table", "Step", "Data", "Told", "RecordOnly", "Note"}, structFieldNames(encounter.TableStepDetail{}))
 
 	good := func() *encounter.TableStepDetail {
 		return &encounter.TableStepDetail{Table: "t", Step: "rolled", Data: json.RawMessage(`{}`)}
