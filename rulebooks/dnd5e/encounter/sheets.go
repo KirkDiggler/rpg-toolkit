@@ -152,6 +152,20 @@ type SheetFacts struct {
 	// is refused (ErrInvalidData): a hold nobody can name cannot be told.
 	CannotMove []string
 
+	// Statuses are the ids of the site statuses this member holds, each as
+	// written in its site's `statuses:`, empty when it holds none
+	// (rpg-project#1561). The host fills it from the member's own record, each
+	// time it is asked: a pull, never remembered here, so a status given or
+	// ended between two picks is read at the second.
+	//
+	// What a table's `status` condition reads, through [Facts.Statuses]. This
+	// module does not read inside an id (C1): which statuses exist and what
+	// holding one means are the host's and the author's. A host that tells
+	// nothing, and a member with no sheet, hold none, and a `status` condition
+	// is then false, never an error. A blank id is refused (ErrInvalidData):
+	// a status nobody can name cannot be asked for.
+	Statuses []string
+
 	// Turn is what is left of this member's OWN turn on its sheet: the actions
 	// and bonus actions it can still pay for (rpg-project#1131). A driven
 	// creature's turn is its sheet's, as a player's is, so this module keeps
@@ -339,7 +353,7 @@ func (e *Encounter) sheetOf(id MemberID) (SheetFacts, error) {
 // validateSheetFacts refuses a negative speed, a negative passive Perception, a
 // negative watch reset distance, a watch arc outside 0–360, a negative action
 // range, a half-named [SheetFacts.BonusDisengage] and a blank
-// [SheetFacts.CannotMove] name, a negative count of what is left of a turn, and
+// [SheetFacts.CannotMove] name or [SheetFacts.Statuses] id, a negative count of what is left of a turn, and
 // an ability with no word or no name or a word listed twice.
 func validateSheetFacts(facts SheetFacts) error {
 	if t := facts.Turn; t != nil && (t.ActionsLeft < 0 || t.BonusActionsLeft < 0) {
@@ -387,6 +401,11 @@ func validateSheetFacts(facts SheetFacts) error {
 	for _, name := range facts.CannotMove {
 		if strings.TrimSpace(name) == "" {
 			return fmt.Errorf("cannot move names a hold with no name")
+		}
+	}
+	for _, id := range facts.Statuses {
+		if strings.TrimSpace(id) == "" {
+			return fmt.Errorf("statuses names a status with no id")
 		}
 	}
 	if (facts.BonusDisengage.Ref == "") != (facts.BonusDisengage.Name == "") {
