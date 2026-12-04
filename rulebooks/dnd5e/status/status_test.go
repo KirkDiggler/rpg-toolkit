@@ -72,23 +72,29 @@ func (w *world) held() []conditions.ParticipantConditions {
 // give applies a compiled status to B the way resolution's GiveStatus does:
 // user and recipient are the holder, coordinator first, then each benefit.
 func (s *statusSuite) give(w *world, compiled *status.CompileOutput) {
+	s.giveAs(w, compiled, "give")
+}
+
+// giveAs is give under an application id of its own, so a second status can
+// be given to the same holder beside the first.
+func (s *statusSuite) giveAs(w *world, compiled *status.CompileOutput, applicationID string) {
 	ctx := context.Background()
 	defs, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: compiled.Library})
 	s.Require().NoError(err)
 	origin := dndevents.ConditionOrigin{Ref: core.Ref{Module: "site", Type: "statuses", ID: compiled.DefinitionID}, EntityID: "cook"}
-	bound, err := conditions.BindDefinition(&conditions.BindDefinitionInput{Definitions: defs.Definitions, DefinitionID: compiled.DefinitionID, UserID: "B", RecipientID: "B", ApplicationID: "give", Origin: origin})
+	bound, err := conditions.BindDefinition(&conditions.BindDefinitionInput{Definitions: defs.Definitions, DefinitionID: compiled.DefinitionID, UserID: "B", RecipientID: "B", ApplicationID: applicationID, Origin: origin})
 	s.Require().NoError(err)
-	prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{ID: "give", CoordinatorID: bound.CoordinatorID, Spec: bound.Spec, Origin: origin, Existing: w.held()})
+	prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{ID: applicationID, CoordinatorID: bound.CoordinatorID, Spec: bound.Spec, Origin: origin, Existing: w.held()})
 	s.Require().NoError(err)
 	owner, err := conditions.CreateApplication(&conditions.CreateApplicationInput{Prepared: prepared})
 	s.Require().NoError(err)
 	holder := w.sheets[1]
-	s.Require().NoError(dndevents.ConditionAppliedTopic.On(w.bus).Publish(ctx, dndevents.ConditionAppliedEvent{Target: holder, Condition: owner.Condition, ApplicationID: "give"}))
+	s.Require().NoError(dndevents.ConditionAppliedTopic.On(w.bus).Publish(ctx, dndevents.ConditionAppliedEvent{Target: holder, Condition: owner.Condition, ApplicationID: applicationID}))
 	for i := range bound.Spec.Recipients {
 		made, err := conditions.CreateRecipient(&conditions.CreateRecipientInput{Prepared: prepared, SpecIndex: i})
 		s.Require().NoError(err)
-		s.Require().NoError(dndevents.ConditionAppliedTopic.On(w.bus).Publish(ctx, dndevents.ConditionAppliedEvent{Target: holder, Condition: made.Condition, ApplicationID: "give"}))
-		_, err = w.binding.FinalizeRecipient(ctx, &conditions.FinalizeRecipientInput{ApplicationID: "give", Key: made.Candidate.Key, Delivered: true})
+		s.Require().NoError(dndevents.ConditionAppliedTopic.On(w.bus).Publish(ctx, dndevents.ConditionAppliedEvent{Target: holder, Condition: made.Condition, ApplicationID: applicationID}))
+		_, err = w.binding.FinalizeRecipient(ctx, &conditions.FinalizeRecipientInput{ApplicationID: applicationID, Key: made.Candidate.Key, Delivered: true})
 		s.Require().NoError(err)
 	}
 	s.Require().NoError(w.binding.CheckComplete())
@@ -416,7 +422,7 @@ func (s *statusSuite) whenWords(words []status.Word, w status.Word) {
 // EVERY REFUSAL NAMES THE AUTHOR'S PATH and the words allowed there.
 func (s *statusSuite) TestRefusalsNameThePathAndTheWords() {
 	for name, tc := range map[string]struct{ doc, says, path string }{
-		"unknown change":             {strings.Replace(cook, `"advantage":"checks"`, `"inspiration":"checks"`, 1), "changes[0].inspiration: not a change; a change is one of: advantage, resistance, damage", "changes[0].inspiration"},
+		"unknown change":             {strings.Replace(cook, `"advantage":"checks"`, `"inspiration":"checks"`, 1), "changes[0].inspiration: not a change; a change is one of: advantage, disadvantage, resistance, damage", "changes[0].inspiration"},
 		"unknown value":              {strings.Replace(cook, `"advantage":"checks"`, `"advantage":"skills"`, 1), `changes[0].advantage: "skills" is not one of: "checks"`, "changes[0].advantage"},
 		"unknown when key":           {strings.Replace(cook, `"ability":"charisma"`, `"skill":"persuasion"`, 1), "changes[0].when.skill: not a when word; one of: ability, attack", "changes[0].when.skill"},
 		"unknown when value":         {strings.Replace(cook, `"charisma"`, `"cha"`, 1), `changes[0].when.ability: "cha" is not one of: "strength"`, "changes[0].when.ability"},
@@ -439,7 +445,7 @@ func (s *statusSuite) TestRefusalsNameThePathAndTheWords() {
 		"blank name":                 {strings.Replace(cook, `"Well fed"`, `" "`, 1), "name: must be non-empty text", "name"},
 		"unknown top-level word":     {strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","lasts":"forever"`, 1), "the status: unknown word lasts; one of: name, changes, maintenance, when_given, again", "lasts"},
 		"no changes":                 {strings.Replace(cook, `[{"advantage":"checks","when":{"ability":"charisma"}}]`, `[]`, 1), "changes: needs at least one change", "changes"},
-		"unknown change list":        {strings.Replace(cook, `"advantage":"checks"`, `"inspiration":"checks"`, 1), "a change is one of: advantage, resistance, damage, max_hit_points, initiative", "changes[0].inspiration"},
+		"unknown change list":        {strings.Replace(cook, `"advantage":"checks"`, `"inspiration":"checks"`, 1), "a change is one of: advantage, disadvantage, resistance, damage, max_hit_points, initiative", "changes[0].inspiration"},
 		"unknown when_given word":    {strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":[{"feed":2}]`, 1), "when_given[0].feed: not something done when given; one of: heal, fade_out, words, rounds, relocate, fade_in", "when_given[0].feed"},
 		"when_given not a list":      {strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":{"heal":2}`, 1), "when_given: must be a list", "when_given"},
 		"two acts in one entry":      {strings.Replace(cook, `"again":"ignored"`, `"again":"ignored","when_given":[{"heal":2,"feed":1}]`, 1), "when_given[0]: one act per entry", "when_given[0]"},
