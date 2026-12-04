@@ -98,7 +98,8 @@ import (
 // byte-identical; this lane's own spec field, AnswerSpec.Play, moves nothing
 // further.
 // Old: 2501f44f1e37f277a71b5c78d9ca1bfcec457f384b38f957dff0a8121797dad3.
-const castleContentHash = "f20dfcb03d3d352aa91baadf4b1d19aaf9d3db078bfcf0656f4b33e76d0fbc09"
+// Old: f20dfcb03d3d352aa91baadf4b1d19aaf9d3db078bfcf0656f4b33e76d0fbc09 (before the mind/behavior v0.31.0 pin added When.Number to every row's encoding).
+const castleContentHash = "ef5cb3f78315dc2061c1443fde6963096206ec2fd0d6a75fb6f90ac09587746e"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

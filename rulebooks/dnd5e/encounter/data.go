@@ -1756,6 +1756,20 @@ type WhenData struct {
 	// blob written before the word existed loads to the condition it always
 	// meant, byte for byte.
 	Status string `json:"status,omitempty"`
+
+	// Number is a `number: { name, at_least, at_most }` condition
+	// (rpg-project#1569): a number the asker hands compared to a bound.
+	// Omitted when nil, Status' reason: a blob written before the word existed
+	// loads to the condition it always meant, byte for byte.
+	Number *NumberData `json:"number,omitempty"`
+}
+
+// NumberData is the persisted body of a `number` condition. A bound is a
+// pointer so an absent bound and a bound of zero stay different.
+type NumberData struct {
+	Name    string `json:"name"`
+	AtLeast *int   `json:"at_least,omitempty"`
+	AtMost  *int   `json:"at_most,omitempty"`
 }
 
 // HitPointsData is the persistent representation of a [behavior.HitPointsWhen]:
@@ -1928,6 +1942,9 @@ func whenDataFrom(w When) WhenData {
 	if w.HitPoints != nil {
 		out.HitPoints = &HitPointsData{AtMost: w.HitPoints.AtMost, Percent: w.HitPoints.Percent}
 	}
+	if w.Number != nil {
+		out.Number = &NumberData{Name: w.Number.Name, AtLeast: copyInt(w.Number.AtLeast), AtMost: copyInt(w.Number.AtMost)}
+	}
 	if w.Not != nil {
 		inner := whenDataFrom(*w.Not)
 		out.Not = &inner
@@ -2047,6 +2064,9 @@ func whenFromData(w WhenData) When {
 	}
 	if w.HitPoints != nil {
 		out.HitPoints = &behavior.HitPointsWhen{AtMost: w.HitPoints.AtMost, Percent: w.HitPoints.Percent}
+	}
+	if w.Number != nil {
+		out.Number = &behavior.NumberWhen{Name: w.Number.Name, AtLeast: copyInt(w.Number.AtLeast), AtMost: copyInt(w.Number.AtMost)}
 	}
 	if w.Not != nil {
 		inner := whenFromData(*w.Not)
@@ -4462,4 +4482,14 @@ func fieldInputFrom(fd FieldData) (FieldInput, error) {
 	}
 
 	return in, nil
+}
+
+// copyInt is a pointer to a copy of what p points at, nil for nil.
+func copyInt(p *int) *int {
+	if p == nil {
+		return nil
+	}
+	v := *p
+
+	return &v
 }
