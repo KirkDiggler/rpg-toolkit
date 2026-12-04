@@ -259,10 +259,14 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 	}, sight{viewer: in.Member}); err != nil {
 		return nil, err
 	}
-	if err := w.stepFor(Step{
+	compared := Step{
 		Kind: StepCompared, Seat: in.Member, RecordOnly: true,
 		Total: cheat.Total, Scores: scores, Beaten: beaten,
-	}, sight{}); err != nil {
+	}
+	if topic := w.data.Settings.CaughtTopic; topic != "" && len(beaten) > 0 {
+		compared.Note = &StepNote{Topic: topic, Subject: in.Member, Holders: slices.Clone(beaten)}
+	}
+	if err := w.stepFor(compared, sight{}); err != nil {
 		return nil, err
 	}
 	for _, member := range beaten {

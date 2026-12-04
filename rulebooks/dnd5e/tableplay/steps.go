@@ -89,9 +89,23 @@ type Step struct {
 	Beaten     []string        `json:"beaten,omitempty"`    // compared: the seats whose score was higher than the cheat, table order
 	Spotter    string          `json:"spotter,omitempty"`   // spotted: the seat that beat the cheat and is told
 	Shareable  bool            `json:"shareable,omitempty"` // spotted only, and only when the table's sharing is unwritten
+	// Note is what the host may leave with those who saw a caught turn: the
+	// table's topic, the turner, and every seat that beat the cheat. It is set
+	// on the compared step only, which is record only, and it is never written
+	// to the step's data: no seat can read it.
+	Note *StepNote `json:"-"`
 	// Slow marks a shown step that came after twice the game's beat, so the
 	// table can notice the wait (the lead's placeholder threshold).
 	Slow bool `json:"slow,omitempty"`
+}
+
+// StepNote is a note for the host to leave: Holders come to hold Topic about
+// Subject, by sight. Holders are the seats whose score beat the cheat, in table
+// order, guards included; Subject is the turner.
+type StepNote struct {
+	Topic   string
+	Subject string
+	Holders []string
 }
 
 // stepFor maps one leaf milestone to a step, without its view. SeatDone and

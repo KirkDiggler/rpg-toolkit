@@ -37,6 +37,12 @@ type Settings struct {
 	// marked Shareable: unwritten, it is; "own", it is not. No other step is
 	// ever marked shareable. Any other word is ErrBadSettings.
 	Sharing string `json:"sharing,omitempty"`
+
+	// CaughtTopic is the topic word a caught turn leaves with the seats that
+	// beat the cheat, written on the table. Unwritten, no note is carried. It
+	// changes what the compared step records for the host, and nothing any seat
+	// can read.
+	CaughtTopic string `json:"caught_topic,omitempty"`
 }
 
 // Game is the dice game a table plays: its rules and the names of its slots.
