@@ -88,6 +88,18 @@ type Until struct {
 	Rounds int
 }
 
+// Again is what a second giving of a status does, in the words of the table.
+type Again string
+
+const (
+	// AgainIgnored is a second giving that does nothing: the status keeps what
+	// it was given with.
+	AgainIgnored Again = "ignored"
+	// AgainStartsOver is a second giving that is a giving: what the status does
+	// when given is done again and its count of rounds is the second giving's.
+	AgainStartsOver Again = "starts over"
+)
+
 // CompileOutput is the authored status as the engine runs it.
 type CompileOutput struct {
 	// Name is the status's display name, as the author wrote it.
@@ -100,13 +112,20 @@ type CompileOutput struct {
 	// DefinitionID is the status's definition inside Library.
 	DefinitionID string
 
-	// WhenGiven is what the status does once, when it is given, in the order
+	// WhenGiven is what the status does when it is given, in the order
 	// the author wrote it; nil when the author wrote no when_given. These are
-	// not effect parts and are not in Library: the caller runs them, and runs
-	// them only on a FIRST giving — a member who already holds the status, and
-	// so is answered "already held", receives none of them again. A status that
+	// not effect parts and are not in Library: the caller runs them on a FIRST
+	// giving, and on a second giving only when Again is [AgainStartsOver]; for
+	// [AgainIgnored] a member who already holds the status, and so is answered
+	// "already held", receives none of them again. A status that
 	// HoldsNothing has no such member: its WhenGiven runs at every giving.
 	WhenGiven []WhenGivenAct
+
+	// Again is what a second giving of the status does, as the author wrote it:
+	// [AgainIgnored] or [AgainStartsOver]. It is the zero value for a status
+	// that HoldsNothing, which has no again: every giving does its WhenGiven.
+	// Whoever gives the status reads it; nothing in this package acts on it.
+	Again Again
 
 	// HoldsNothing is true for a status with no changes: it is only what it does
 	// when given. Library and DefinitionID are then empty; the caller gives
@@ -115,7 +134,7 @@ type CompileOutput struct {
 	HoldsNothing bool
 }
 
-// WhenGivenKind names one thing a status does once, when it is given.
+// WhenGivenKind names one thing a status does when it is given.
 type WhenGivenKind string
 
 const (
@@ -133,7 +152,7 @@ const (
 	WhenGivenFadeIn WhenGivenKind = wordFadeIn
 )
 
-// WhenGivenAct is one thing a status does once, when it is given.
+// WhenGivenAct is one thing a status does when it is given.
 type WhenGivenAct struct {
 	// Kind is what is done.
 	Kind WhenGivenKind
@@ -152,14 +171,14 @@ type WhenGivenAct struct {
 // compiles with conditions.CompileDefinitions; one that would not is refused.
 //
 // The status is coordinated on its holder: it holds its own maintenance and
-// its own changes. "again": "ignored" adds nothing to the library — a second
-// giving is answered by resolution's GiveStatus, which gives nothing to a
-// member already holding the status.
+// its own changes. "again" adds nothing to the library — what a second giving
+// does is returned as [CompileOutput.Again] for whoever gives the status, which
+// reads it; this package acts on neither answer.
 //
 // A status writes changes, when_given, or both. With changes (the key written,
 // even as []) it is as it always was: maintenance and again are required,
 // changes needs at least one change, and when_given runs on a first giving
-// only. Without changes the status HOLDS NOTHING: it writes name and
+// and, only when again is "starts over", on a second. Without changes the status HOLDS NOTHING: it writes name and
 // a when_given of at least one act, and no maintenance and no again, and is not given an until. It
 // compiles to its when_given and no library ([CompileOutput.HoldsNothing]).
 //
@@ -202,11 +221,12 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 		refusal.cause = err
 		return nil, refusal
 	}
-	return &CompileOutput{Name: c.name, Library: library, DefinitionID: id, WhenGiven: c.whenGiven}, nil
+	return &CompileOutput{Name: c.name, Library: library, DefinitionID: id, WhenGiven: c.whenGiven, Again: c.again}, nil
 }
 
 // compiler gathers one status's library pieces.
 type compiler struct {
+	again       Again
 	id          string
 	name        string
 	parts       map[string]any
@@ -292,9 +312,11 @@ func (c *compiler) holdsNothingRefusals(top map[string]jsontext.Value) error {
 // something.
 func (c *compiler) holds(top map[string]jsontext.Value) error {
 	again, _ := lookup(PlaceAgain, wordAgain)
-	if _, err := oneOf(again, top[wordAgain], wordAgain); err != nil {
+	answer, err := oneOf(again, top[wordAgain], wordAgain)
+	if err != nil {
 		return err
 	}
+	c.again = Again(answer.word)
 	changesWord, _ := lookup(PlaceStatus, wordChanges)
 	changes, err := list(top[wordChanges], wordChanges)
 	if err != nil {
@@ -319,8 +341,8 @@ func (c *compiler) holds(top map[string]jsontext.Value) error {
 }
 
 // act reads one when_given entry: a word written alone (a string, `- fade_out`)
-// or an object of exactly one word that takes a value. Either is done once when
-// the status is given.
+// or an object of exactly one word that takes a value. Either is one thing done
+// when the status is given.
 func (c *compiler) act(raw jsontext.Value, path string, place Place) error {
 	var written string
 	if err := jsonv2.Unmarshal(raw, &written); err == nil {

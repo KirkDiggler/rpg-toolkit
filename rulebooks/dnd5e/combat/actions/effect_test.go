@@ -386,6 +386,19 @@ func (s *EffectProfileSuite) TestACloneOfAGivenStatusIsIndependent() {
 	s.NotSame(original.Effect.Status, clone.Effect.Status)
 }
 
+// Test 8: a clone of a given status carries what a second giving does, and
+// shares no byte with the original.
+func (s *EffectProfileSuite) TestACloneOfAGivenStatusCarriesWhatASecondGivingDoes() {
+	original := s.givenStatusDefinition()
+	original.Effect.Status.Again = actions.StatusAgainStartsOver
+
+	clone := original.Clone()
+	s.Equal(actions.StatusAgainStartsOver, clone.Effect.Status.Again)
+
+	clone.Effect.Status.Again = actions.StatusAgainIgnored
+	s.Equal(actions.StatusAgainStartsOver, original.Effect.Status.Again, "changing the clone leaves the original")
+}
+
 // A status given for no number of rounds leaves `rounds` out; the others'
 // bytes carry no `status`.
 func (s *EffectProfileSuite) TestAGivenStatusRoundTripsAndLeavesRoundsOutWhenNone() {

@@ -53,7 +53,22 @@ type StatusGiving struct {
 	// Rounds is how many rounds this giving lasts; left out when the status
 	// ends only as it states itself.
 	Rounds int `json:"rounds,omitempty"`
+	// Again is what a second giving of the status does, from the status's own
+	// answer; left out when it is [StatusAgainIgnored], the answer a thing
+	// stored before the word was written has.
+	Again StatusAgain `json:"again,omitempty"`
 }
+
+// StatusAgain is what giving a status to someone who already holds it does.
+type StatusAgain string
+
+const (
+	// StatusAgainIgnored is the zero value: the second giving does nothing.
+	StatusAgainIgnored StatusAgain = ""
+	// StatusAgainStartsOver makes the second giving a giving: what the status
+	// does when given is done again, and its count of rounds starts over.
+	StatusAgainStartsOver StatusAgain = "starts over"
+)
 
 // Clone returns a copy that shares no byte with the original.
 func (g StatusGiving) Clone() StatusGiving {

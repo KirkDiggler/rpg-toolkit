@@ -191,7 +191,7 @@ func describeStatus(in *describeInput) (*actions.Definition, error) {
 		Description: words,
 		Cost:        giveSpend(params.Action, in),
 		Effect: &actions.EffectProfile{To: actions.EffectSelf, Status: &actions.StatusGiving{
-			ID: params.ID, Defined: bytes.Clone(params.Defined), Rounds: rounds,
+			ID: params.ID, Defined: bytes.Clone(params.Defined), Rounds: rounds, Again: givingAgain(compiled.Again),
 		}},
 	}, nil
 }
@@ -207,4 +207,14 @@ func giveSpend(action string, in *describeInput) *dnd5eCombat.SpendProfile {
 		spend.Slots = map[combat.ActionType]int{combat.ActionStandard: 1}
 	}
 	return spend
+}
+
+// givingAgain is what a thing's effect says a second giving does, from what the
+// compiled status says; a status that holds nothing has no answer and says
+// ignored, which the effect leaves out.
+func givingAgain(answer status.Again) actions.StatusAgain {
+	if answer == status.AgainStartsOver {
+		return actions.StatusAgainStartsOver
+	}
+	return actions.StatusAgainIgnored
 }
