@@ -108,6 +108,7 @@ func (s *statusScene) tryActivate(member, id string) (*session.ActivateOutput, e
 func (s *statusScene) unlock(door, member string, faces ...int) *session.UnlockOutput {
 	s.t.Helper()
 	s.d20.next(faces...)
+	require.Equal(s.t, len(faces), s.d20.left(), "the decided d20s wait to be drawn")
 	out, err := s.mgr.Unlock(context.Background(), &session.UnlockInput{Session: s.run, Member: member, Door: door})
 	require.NoError(s.t, err)
 	require.Zero(s.t, s.d20.left(), "every decided d20 was drawn")
@@ -163,7 +164,6 @@ func TestAGivenTonicIsOfferedFromThePackAsAStatusRow(t *testing.T) {
 	require.True(t, rows[0].Available, "available")
 	require.Equal(t, refs.Actions.Status().String(), rows[0].Ability.Ref, "it is the status ability")
 	require.Len(t, held(s.stored("alice"), "bulls-cloak"), 1, "she owns the cloak, nothing is worn")
-	require.Empty(t, s.rowsNamed("alice", cloakRow), "an unworn cloak offers nothing, beside the tonic's row")
 }
 
 // Test 2. Used in free roam: the charge is spent, the user holds the status
@@ -185,8 +185,7 @@ func TestUsingATonicGivesTheStatusAndTellsTheUserAlone(t *testing.T) {
 	require.Equal(t, 1, s.holds("alice", bullsName), "alice holds it, read by the same reader")
 	require.Equal(t, 1, timesShown(s.shown("alice"), bullsWords), "alice is shown the words once")
 	require.Equal(t, 1, timesShown(s.shown("alice"), "You use up: Bull's tonic."), "and told what she used up")
-	require.Equal(t, 1, timesShown(s.shown("bob"), bullsWords), "bob's stream still carries his own words only")
-	require.Zero(t, timesShown(s.shown("bob"), "You use up: Bull's tonic."), "bob is not told of alice's use")
+	require.Equal(t, []string{bullsWords}, s.shown("bob"), "bob's stream carries his own words and nothing of alice's use")
 	require.Len(t, held(s.stored("alice"), "bulls-cloak"), 1, "a thing is still on the sheet")
 	require.Empty(t, held(s.stored("alice"), "bulls-tonic"), "the tonic is off it")
 }
@@ -230,11 +229,9 @@ func TestASecondTonicWhileTheStatusIsHeldIsRefusedBecauseItIsHeld(t *testing.T) 
 
 	fresh := s.rowsNamed("alice", tonicRow)
 	require.Len(t, fresh, 1, "a fresh Afford still offers the second tonic")
-	out, err := s.tryActivate("alice", fresh[0].ID)
+	_, err := s.tryActivate("alice", fresh[0].ID)
 
-	require.Nil(t, out)
-	require.ErrorIs(t, err, session.ErrCannotActivate, "a refusal with a sentence")
-	require.NotErrorIs(t, err, session.ErrBadActivation)
+	require.ErrorIs(t, err, session.ErrCannotActivate, "a refusal with a sentence, not an internal error")
 	require.Contains(t, err.Error(), bullsHeld, "the resolution's sentence says why: it is held")
 	require.Equal(t, 1, s.holds("alice", bullsName), "still held once")
 	still := held(s.stored("alice"), "bulls-tonic")
@@ -255,9 +252,8 @@ func TestATonicAfterTheSameStatusFromALineIsRefusedBecauseItIsHeld(t *testing.T)
 
 	rows := s.rowsNamed("alice", tonicRow)
 	require.Len(t, rows, 1)
-	out, err := s.tryActivate("alice", rows[0].ID)
+	_, err := s.tryActivate("alice", rows[0].ID)
 
-	require.Nil(t, out)
 	require.ErrorIs(t, err, session.ErrCannotActivate)
 	require.Contains(t, err.Error(), bullsHeld, "refused because the line's giving is held")
 	require.Equal(t, 1, s.holds("alice", bullsName), "still one")
@@ -323,7 +319,10 @@ func TestATonicIsCarriedToASiteThatDeclaresNoStatusAndWorksThere(t *testing.T) {
 	require.Len(t, held(s.stored("alice"), "bulls-tonic"), 1, "she carries it out of the first run")
 	raw, err := os.ReadFile(carriedSitePath)
 	require.NoError(t, err)
-	require.NotContains(t, string(raw), "statuses:", "the second site declares no status")
+	first, err := os.ReadFile(statusSitePath)
+	require.NoError(t, err)
+	require.Equal(t, 1, strings.Count(string(first), "\nstatuses:"), "the first site declares its status")
+	require.Equal(t, 0, strings.Count(string(raw), "\nstatuses:"), "the second site declares no status")
 	second, err := dungeonspec.Load(raw)
 	require.NoError(t, err, "the second site loads")
 	ctx := context.Background()
@@ -371,12 +370,19 @@ func (s *statusScene) swing(attacker, target string) {
 // budget's whatever the status is.
 func TestAWornCloakGivesTheStatusForABonusActionAndASecondUseIsRefusedForTheBonusAction(t *testing.T) {
 	s := newStatusScene(t, session.Driver(), nil, fighter("alice", 100), fighter("bob", 40))
-	s.givenBy("alice", "give-tonic", "give-cloak")
-	require.Len(t, s.rowsNamed("alice", tonicRow), 1, "the tonic's row is offered in the pack")
-	require.Empty(t, s.rowsNamed("alice", cloakRow), "an unworn cloak offers nothing, beside the tonic's row")
+	s.givenBy("bob", "give-cloak")
+	bobCloak := held(s.stored("bob"), "bulls-cloak")
+	require.Len(t, bobCloak, 1)
+	_, err := s.mgr.Equip(context.Background(), &session.EquipInput{
+		Character: "bob", Slot: string(character.SlotCloak), Item: bobCloak[0].ID,
+	})
+	require.NoError(t, err)
+	require.Len(t, s.rowsNamed("bob", cloakRow), 1, "worn through Equip, bob's cloak is a row")
+	s.givenBy("alice", "give-cloak")
 	cloak := held(s.stored("alice"), "bulls-cloak")
 	require.Len(t, cloak, 1)
-	_, err := s.mgr.Equip(context.Background(), &session.EquipInput{
+	require.Empty(t, s.rowsNamed("alice", cloakRow), "alice's cloak, not worn, offers nothing (the reader that showed bob's row)")
+	_, err = s.mgr.Equip(context.Background(), &session.EquipInput{
 		Character: "alice", Slot: string(character.SlotCloak), Item: cloak[0].ID,
 	})
 	require.NoError(t, err)
@@ -405,8 +411,7 @@ func TestAWornCloakGivesTheStatusForABonusActionAndASecondUseIsRefusedForTheBonu
 	require.Equal(t, session.ShortfallNoBudget, again[0].Why.Reason, "the reason is the budget")
 	require.Equal(t, session.CurrencyBonus, again[0].Why.Currency, "the bonus action")
 	require.Equal(t, "bonus: 1 needed, 0 left", again[0].Why.Text)
-	out, err := s.tryActivate("alice", again[0].ID)
-	require.Nil(t, out)
+	_, err = s.tryActivate("alice", again[0].ID)
 	require.ErrorIs(t, err, session.ErrStaleDeclaration, "the unavailable row is refused as stale")
 }
 

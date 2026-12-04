@@ -390,6 +390,7 @@ func (s *disScene) sparrerAttacks(faces ...int) {
 		require.Equal(s.t, member, turn.Active, "it is %s's turn", member)
 		if member == "bob" {
 			s.dice.next(faces...)
+			require.Equal(s.t, len(faces), s.dice.left(), "the decided d20s wait to be drawn")
 		}
 		_, err = s.mgr.EndTurn(ctx, &session.EndTurnInput{
 			Session: s.run, Member: member, DeclarationID: currentEndTurnID(s.t, s.mgr, s.run, member),
