@@ -4,11 +4,13 @@
 package resolution
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/events"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
@@ -38,10 +40,34 @@ import (
 // asked in preflight so nothing is charged. This machine is never frozen (it
 // has no pause kind), so it holds the description itself and asks again from
 // nothing but what it holds.
+//
+// # A status an author defined is DUE, never given here
+//
+// An effect whose body is a status ([combatActions.EffectProfile.Status]) is
+// refused while its user already holds the application the session handed in
+// ([ActionInput.StatusApplicationID]), is otherwise paid at the door like any
+// ability, and gives NOTHING: no condition is applied and no status is given by
+// this machine. Giving a status is the session's, down the one road a line's
+// status takes. What this machine does is SAY, once its step has run to its end
+// after the charge, that the status is due: [dueStatuses], which the runner
+// reads into [Output.DueStatuses]. A use that was refused, or failed before its
+// end, says nothing is due.
+//
+// The question "does she hold it" is [holdsApplication], the reader
+// [GiveStatus] uses, and not [features.RefuseHeldStatus]: that one keys on a
+// condition of the rules by ref, and a site's status is held as a linked
+// condition under an application. The application's name is never built or
+// parsed here.
 type effectMachine struct {
 	delivery   Machine
 	definition *combatActions.Definition
 	actorID    string
+
+	// due is what the use owes when it ends, set when the effect is a status
+	// and nil otherwise.
+	due *DueStatus
+	// ended is true once this machine's step ran to its end; reset by Start.
+	ended bool
 }
 
 // newEffect builds the machine for a definition whose body is an effect on its
@@ -52,7 +78,8 @@ type effectMachine struct {
 func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 	definition := in.Definition.Clone()
 	profile := definition.Effect
-	if profile.To != combatActions.EffectSelf || (profile.Healing == nil && profile.Condition == nil) {
+	if profile.To != combatActions.EffectSelf ||
+		(profile.Healing == nil && profile.Condition == nil && profile.Status == nil) {
 		return nil, fmt.Errorf("%w: %s effect has no supported body", ErrBadAction, definition.Ref.String())
 	}
 	actorID := in.AttackerID
@@ -66,7 +93,24 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 
 	ref := definition.Ref
 	prepared := &preparedCast{source: ref}
-	if profile.Healing != nil {
+	var due *DueStatus
+	switch {
+	case profile.Status != nil:
+		// Nothing is built and nothing is given: the status is owed, and the
+		// application it is owed under is the caller's to name.
+		if in.StatusApplicationID == "" {
+			return nil, fmt.Errorf("%w: %s gives the status %q and names no application to give it under: "+
+				"the caller sets ActionInput.StatusApplicationID", ErrBadAction, ref.String(), profile.Status.ID)
+		}
+		due = &DueStatus{
+			CharacterID:   actorID,
+			ID:            profile.Status.ID,
+			Defined:       bytes.Clone(profile.Status.Defined),
+			Rounds:        profile.Status.Rounds,
+			ApplicationID: in.StatusApplicationID,
+			Name:          definition.Name,
+		}
+	case profile.Healing != nil:
 		if in.Roller == nil {
 			return nil, fmt.Errorf("%w: healing requires a roller", ErrBadAction)
 		}
@@ -76,7 +120,7 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 			source:      dnd5eEvents.RollSource{Ref: &ref, Name: definition.Name, SourceID: actorID},
 			roller:      in.Roller,
 		}
-	} else {
+	default:
 		// The status is built HERE, before anything is charged: its ref and
 		// values as written, on its user, with the ability and its user as its
 		// origin. A status that cannot be built is refused with the catalog's
@@ -97,7 +141,7 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 		return nil, err
 	}
 
-	return &effectMachine{delivery: delivery, definition: &definition, actorID: actorID}, nil
+	return &effectMachine{delivery: delivery, definition: &definition, actorID: actorID, due: due}, nil
 }
 
 // Start is pure preflight: a user who already holds the status this
@@ -108,6 +152,10 @@ func newEffect(in *ActionInput, normalizedTargetIDs []string) (Machine, error) {
 // An actor who is not in the cast is left to the delivery's own Start, which
 // refuses in its own words.
 func (m *effectMachine) Start(ctx context.Context, cast *Participants) (Step, error) {
+	m.ended = false
+	if m.due != nil {
+		return m.startOwing(ctx, cast)
+	}
 	if _, puts := m.definition.StatusOnUser(); puts {
 		var holder core.Entity
 		if character, ok := cast.Character(m.actorID); ok {
@@ -124,4 +172,60 @@ func (m *effectMachine) Start(ctx context.Context, cast *Participants) (Step, er
 	}
 
 	return m.delivery.Start(ctx, cast)
+}
+
+// startOwing is the preflight of an effect that gives a status: the user must
+// be in the run (a status is owed to somebody), must not already hold the
+// application, and the step that lands nothing is wrapped so the machine knows
+// when its use ran to its end.
+//
+// Holding is refused as the held status of a rule is, with a sentence that
+// names the status by the definition's name, and nothing is charged.
+func (m *effectMachine) startOwing(ctx context.Context, cast *Participants) (Step, error) {
+	_, isCharacter := cast.Character(m.actorID)
+	_, isMonster := cast.Monster(m.actorID)
+	if !isCharacter && !isMonster {
+		return nil, fmt.Errorf("%w: %s was used by %q, who is not in the run",
+			ErrBadAction, m.definition.Ref.String(), m.actorID)
+	}
+	if holdsApplication(cast, m.actorID, m.due.ApplicationID) {
+		return nil, fmt.Errorf("%w: already holding %s", ErrActivationRefused, m.due.Name)
+	}
+
+	step, err := m.delivery.Start(ctx, cast)
+	if err != nil {
+		return nil, err
+	}
+	delivering, ok := step.(Gather)
+	if !ok {
+		return nil, fmt.Errorf("%w: %s delivered %T, not a step that runs to its end",
+			ErrBadStep, m.definition.Ref.String(), step)
+	}
+	run := delivering.run
+
+	return Gather{
+		name: delivering.name,
+		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
+			next, runErr := run(ctx, bus)
+			if runErr == nil {
+				m.ended = true
+			}
+
+			return next, runErr
+		},
+	}, nil
+}
+
+// dueStatuses is what this use owes, asked by the runner after the charge and
+// the run: empty until the machine's step ran to its end, and empty for every
+// effect that does not give a status. The status is a copy, so what the caller
+// holds shares no byte with the machine.
+func (m *effectMachine) dueStatuses() []DueStatus {
+	if m.due == nil || !m.ended {
+		return nil
+	}
+	owed := *m.due
+	owed.Defined = bytes.Clone(owed.Defined)
+
+	return []DueStatus{owed}
 }

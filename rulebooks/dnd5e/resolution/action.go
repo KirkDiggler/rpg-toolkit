@@ -34,6 +34,19 @@ type ActionInput struct {
 	// ApplicationID is the caller-owned stable invocation key for maintained
 	// casts. Native callers supply act identity plus an application ordinal.
 	ApplicationID string
+
+	// StatusApplicationID is the application a status effect is given under:
+	// the id the session names for "this status, on this member, for this run".
+	// REQUIRED when the definition's effect gives a status
+	// ([combatActions.EffectProfile.Status]); ignored by every other arm.
+	//
+	// The id is the session's to make. This package never builds or parses it:
+	// it asks whether the user already holds that application (a use is refused
+	// while she does), and it hands the same id back in
+	// [DueStatus.ApplicationID] so the session gives the status under it.
+	// It is not [ActionInput.ApplicationID], which keys a maintained cast.
+	StatusApplicationID string
+
 	// AreaCenter is the encounter-validated selected point of a persistent area.
 	AreaCenter *spatial.Position
 
