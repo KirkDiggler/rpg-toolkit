@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
 
@@ -30,7 +31,6 @@ const (
 	tonicRow      = "Bull's strength · Bull's tonic"
 	quickTonicRow = "Bull's strength · Quick tonic"
 	cloakRow      = "Bull's strength · Bull's cloak"
-	bullsHeld     = "already holding Bull's strength"
 )
 
 // statusScene is the site launched for the sheets given. It is the used-up
@@ -232,7 +232,8 @@ func TestASecondTonicWhileTheStatusIsHeldIsRefusedBecauseItIsHeld(t *testing.T) 
 	_, err := s.tryActivate("alice", fresh[0].ID)
 
 	require.ErrorIs(t, err, session.ErrCannotActivate, "a refusal with a sentence, not an internal error")
-	require.Contains(t, err.Error(), bullsHeld, "the resolution's sentence says why: it is held")
+	require.Equal(t, "Already holding Bull's strength.", err.Error(), "the player reads the sentence and nothing else")
+	require.ErrorIs(t, err, resolution.ErrActivationRefused, "the resolution's own refusal is still there to match")
 	require.Equal(t, 1, s.holds("alice", bullsName), "still held once")
 	still := held(s.stored("alice"), "bulls-tonic")
 	require.Len(t, still, 1, "the second tonic is still carried")
@@ -255,7 +256,7 @@ func TestATonicAfterTheSameStatusFromALineIsRefusedBecauseItIsHeld(t *testing.T)
 	_, err := s.tryActivate("alice", rows[0].ID)
 
 	require.ErrorIs(t, err, session.ErrCannotActivate)
-	require.Contains(t, err.Error(), bullsHeld, "refused because the line's giving is held")
+	require.Equal(t, "Already holding Bull's strength.", err.Error(), "refused because the line's giving is held, in one sentence")
 	require.Equal(t, 1, s.holds("alice", bullsName), "still one")
 	require.Equal(t, 1, itemLeft(s.stored("alice"), tonic[0].ID), "the charge is not spent")
 }

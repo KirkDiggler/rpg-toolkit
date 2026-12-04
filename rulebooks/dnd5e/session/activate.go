@@ -83,12 +83,16 @@ type ActivateOutput struct {
 // [ErrBadCost]'s, for the same reason — one wants a different verb, the other
 // wants a developer.
 //
-// [ErrCannotActivate] is NOT reachable through this verb today, and saying so
-// is better than implying a path. [Manager.Afford] consults the same gates the
-// sheet does, so an unavailable ability is refused as a stale selector before
-// the sheet is ever asked, and the one combat ability with a precondition
-// beyond the economy is Help — whose missing target the activation machine
-// catches first, as [ErrBadActivation].
+// [ErrCannotActivate] is reached through this verb when the offer is still
+// available and the rules say no anyway: a tonic whose status is already held
+// (Afford does not ask the resolution). It arrives as a [CannotActivateError],
+// whose text is the sentence the player reads ("Already holding Bull's
+// strength.") and which is also the resolution's own refusal to errors.Is. A
+// barbarian's second Rage never gets this far: [Manager.Afford] consults the
+// same gates the sheet does, so an unavailable ability is refused as a stale
+// selector before the sheet is ever asked, and the one combat ability with a
+// precondition beyond the economy is Help, whose missing target the activation
+// machine catches first, as [ErrBadActivation].
 //
 // The arm exists anyway, and not as a placeholder. The sheet's contract
 // genuinely answers refusals as a successful call carrying a false, so a verb
@@ -325,7 +329,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		})
 	}
 	if err != nil {
-		return nil, fmt.Errorf("activate: %w", translateResolution(err))
+		return nil, activateRefusal(err)
 	}
 
 	// The readied sheet goes into the cast rather than being fetched again:
@@ -353,7 +357,7 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 		Cost:         cost,
 	}))
 	if err != nil {
-		return nil, fmt.Errorf("activate: %w", translateResolution(err))
+		return nil, activateRefusal(err)
 	}
 
 	activated, ok := out.Outcome.(resolution.ActivationOutcome)
