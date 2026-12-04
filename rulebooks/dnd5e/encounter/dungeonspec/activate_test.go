@@ -107,7 +107,7 @@ func TestAnActivateIsRefusedOnAGroupAndAllowedInsideABundle(t *testing.T) {
 // Test 6: a row that is not a mapping is refused in a sentence that lists the word.
 func TestARowThatIsNotAMappingListsActivate(t *testing.T) {
 	requireDefect(t, decodeDefects(t, activatingCaptain(t, `[activate]`)),
-		"plus exactly one of { fact, flee, hold, attack, toward, dash, activate, away, search }")
+		"plus exactly one of { fact, flee, hold, attack, toward, dash, activate, play, away, search }")
 }
 
 // Test 8 (the compiled picture of a site that never says the word): a whole

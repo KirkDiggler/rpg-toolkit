@@ -3143,7 +3143,7 @@ func isPlainString(n *yaml.Node) bool {
 func (r *AnswerSpec) UnmarshalYAML(value *yaml.Node) error {
 	if value.Kind != yaml.MappingNode {
 		return fmt.Errorf(
-			"line %d: an answer entry is { weight, say, when } plus exactly one of { fact, flee, hold, attack, toward, dash, activate, away, search }",
+			"line %d: an answer entry is { weight, say, when } plus exactly one of { fact, flee, hold, attack, toward, dash, activate, play, away, search }",
 			value.Line)
 	}
 	for i := 0; i < len(value.Content); i += 2 {
