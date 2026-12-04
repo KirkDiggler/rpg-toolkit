@@ -84,6 +84,8 @@ type SittingData struct {
 	Cup        *Cup                `json:"cup,omitempty"`         // the one roll under the cup, until its Show
 	Watch      map[string]Score    `json:"watch,omitempty"`       // each watching seat's Perception roll this hand
 	Turned     []string            `json:"turned,omitempty"`      // the seats that turned a die this hand
+	Barred     []string            `json:"barred,omitempty"`      // members who may not sit, sorted
+	Closed     bool                `json:"closed,omitempty"`      // the table seats no one and deals no hand
 	Results    []HandResult        `json:"results,omitempty"`     // settled or voided hands, newest first, at most maxResults
 }
 
@@ -203,6 +205,7 @@ func cloneData(d SittingData) SittingData {
 	d.SittingOut = slices.Clone(d.SittingOut)
 	d.Results = cloneResults(d.Results)
 	d.Turned = slices.Clone(d.Turned)
+	d.Barred = slices.Clone(d.Barred)
 	if d.Watch != nil {
 		watch := make(map[string]Score, len(d.Watch))
 		for member, score := range d.Watch {

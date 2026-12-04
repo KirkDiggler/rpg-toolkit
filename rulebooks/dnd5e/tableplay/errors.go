@@ -43,4 +43,12 @@ var (
 	ErrAlreadyTurned = errors.New("dnd5e tableplay: already turned a die this hand")
 	// ErrCheatNotAllowed is returned when the table allows no cheat of the kind asked.
 	ErrCheatNotAllowed = errors.New("dnd5e tableplay: this table allows no such cheat")
+	// ErrBarred is returned when a barred member asks to sit.
+	ErrBarred = errors.New("dnd5e tableplay: the member is barred from this table")
+	// ErrTableClosed is returned when a closed table is asked to seat or deal.
+	ErrTableClosed = errors.New("dnd5e tableplay: the table is closed")
+	// ErrBadAmount is returned for coins below one, or more than a pot holds.
+	ErrBadAmount = errors.New("dnd5e tableplay: bad amount")
+	// ErrNotInHand is returned when a seat is not in the open hand.
+	ErrNotInHand = errors.New("dnd5e tableplay: not in this hand")
 )

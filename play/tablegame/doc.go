@@ -11,9 +11,10 @@
 // how each face scores, and whether the lowest or the highest total wins.
 //
 // The pot and the carry change only in OpenHand, Settle, AddToPot, TakeFromPot
-// and CallOff, and each conserves coins (R6): what leaves is returned as a
-// value, what enters is given by the caller, and the table has no opinion
-// about when AddToPot, TakeFromPot or CallOff is used.
+// and CallOff, and in a Fold that empties the hand (the pot becomes the carry).
+// Each conserves coins (R6): what leaves is returned as a value, what enters
+// is given by the caller, and the table has no opinion about when AddToPot,
+// TakeFromPot or CallOff is used.
 //
 // The package deliberately does not do these things:
 //   - roll a die: every face arrives from the caller (R7);
