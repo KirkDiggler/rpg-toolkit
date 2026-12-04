@@ -95,7 +95,6 @@ func TestEveryRefusalNamesTheThing(t *testing.T) {
 	}{
 		{"invalid ref", func(d *magicitems.Description) { d.Ref = core.Ref{} }, "ref"},
 		{"empty name", func(d *magicitems.Description) { d.Name = "" }, "name"},
-		{"no slots", func(d *magicitems.Description) { d.Slots = nil }, "slot"},
 		{"empty slot", func(d *magicitems.Description) { d.Slots = []string{""} }, "slot"},
 		{"repeated slot", func(d *magicitems.Description) { d.Slots = []string{"cloak", "cloak"} }, `slot "cloak"`},
 		{"no grants", func(d *magicitems.Description) { d.Grants = nil }, "grant"},

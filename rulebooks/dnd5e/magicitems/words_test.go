@@ -36,7 +36,8 @@ var unchangedCases = []unchangedCase{
 	{"unknown lets word", `{"name": "N", "slot": "cloak", "lets": [{"use": "second wind", "with": {"level": 1}, "when": 1}]}`},
 	{"unknown cost word", `{"name": "N", "slot": "cloak", "charges": {"max": 2}, "lets": [{"use": "second wind", "with": {"level": 1}, "cost": {"gold": 1}}]}`},
 	{"bad slot", `{"name": "N", "slot": "gloves", "lets": [{"use": "second wind", "with": {"level": 1}}]}`},
-	{"no slot", `{"name": "N", "lets": [{"use": "second wind", "with": {"level": 1}}]}`},
+	{"no slot, lets", `{"name": "N", "lets": [{"use": "second wind", "with": {"level": 1}}]}`},
+	{"no slot, charges, no lets", `{"name": "N", "charges": {"max": 1}}`},
 	{"bad rest", `{` + base + `, "charges": {"max": 1, "refills": {"on": ["dawn"]}}}`},
 	{"bad use", `{"name": "N", "slot": "cloak", "lets": [{"use": "fireball"}]}`},
 	{"bad unique", `{` + base + `, "unique": "yes"}`},
@@ -54,22 +55,23 @@ type golden struct {
 // unchangedGolden was captured by compiling unchangedCases on origin/main
 // (a193b5fb), before the compiler read the table.
 var unchangedGolden = map[string]golden{
-	"cloak":                {refused: false, want: "{\"ref\":{\"module\":\"site\",\"type\":\"items\",\"id\":\"it\"},\"name\":\"Lieutenant's cloak\",\"slots\":[\"cloak\"],\"pools\":{\"charges\":{\"maximum\":1,\"restore_on\":[\"short_rest\",\"long_rest\"]}},\"grants\":{\"second-wind\":{\"ability\":{\"module\":\"dnd5e\",\"type\":\"features\",\"id\":\"second_wind\"},\"parameters\":{\"level\":1},\"pool\":\"charges\",\"uses\":1}}}"},
-	"ring with unique":     {refused: false, want: "{\"ref\":{\"module\":\"site\",\"type\":\"items\",\"id\":\"it\"},\"name\":\"R\",\"slots\":[\"ring_left\",\"ring_right\"],\"unique\":true,\"pools\":{\"charges\":{\"maximum\":1000}},\"grants\":{\"second-wind\":{\"ability\":{\"module\":\"dnd5e\",\"type\":\"features\",\"id\":\"second_wind\"},\"parameters\":{\"level\":3},\"pool\":\"charges\",\"uses\":1000}}}"},
-	"unknown item word":    {refused: true, want: "item \"it\": the item: unknown word `colour`; it is one of name, slot, unique, charges, lets, value"},
-	"unknown charges word": {refused: true, want: "item \"it\": `charges`: unknown word `regain`; it is one of max, refills"},
-	"unknown refills word": {refused: true, want: "item \"it\": `refills`: unknown word `when`; it is one of on"},
-	"unknown lets word":    {refused: true, want: "item \"it\": lets[0]: unknown word `when`; it is one of use, with, cost, uses"},
-	"unknown cost word":    {refused: true, want: "item \"it\": lets[0] `cost`: unknown word `gold`; it is one of charges"},
-	"bad slot":             {refused: true, want: "item \"it\": `slot` is \"gloves\"; it is one of cloak, amulet, ring, belt, helm, boots"},
-	"no slot":              {refused: true, want: "item \"it\": the item has `lets` but no `slot`: an item that lets its holder do something needs a slot to be worn in; `slot` is one of cloak, amulet, ring, belt, helm, boots"},
-	"bad rest":             {refused: true, want: "item \"it\": `refills.on` has \"dawn\"; it is one of short rest, long rest"},
-	"bad use":              {refused: true, want: "item \"it\": lets[0]: `use` is \"fireball\"; it is one of action surge, rage, second wind"},
-	"bad unique":           {refused: true, want: "item \"it\": `unique` is true or false"},
-	"max zero":             {refused: true, want: "item \"it\": `charges.max` is 0; it is a whole number from 1 to 1000"},
-	"max over":             {refused: true, want: "item \"it\": `charges.max` is 1001; it is a whole number from 1 to 1000"},
-	"cost over max":        {refused: true, want: "item \"it\": lets[0] cost.charges is 3; the item holds at most 2"},
-	"level zero":           {refused: true, want: "item \"it\": lets[0] `with` for \"second wind\": second wind level 0 must be at least 1"},
+	"cloak":                     {refused: false, want: "{\"ref\":{\"module\":\"site\",\"type\":\"items\",\"id\":\"it\"},\"name\":\"Lieutenant's cloak\",\"slots\":[\"cloak\"],\"pools\":{\"charges\":{\"maximum\":1,\"restore_on\":[\"short_rest\",\"long_rest\"]}},\"grants\":{\"second-wind\":{\"ability\":{\"module\":\"dnd5e\",\"type\":\"features\",\"id\":\"second_wind\"},\"parameters\":{\"level\":1},\"pool\":\"charges\",\"uses\":1}}}"},
+	"ring with unique":          {refused: false, want: "{\"ref\":{\"module\":\"site\",\"type\":\"items\",\"id\":\"it\"},\"name\":\"R\",\"slots\":[\"ring_left\",\"ring_right\"],\"unique\":true,\"pools\":{\"charges\":{\"maximum\":1000}},\"grants\":{\"second-wind\":{\"ability\":{\"module\":\"dnd5e\",\"type\":\"features\",\"id\":\"second_wind\"},\"parameters\":{\"level\":3},\"pool\":\"charges\",\"uses\":1000}}}"},
+	"unknown item word":         {refused: true, want: "item \"it\": the item: unknown word `colour`; it is one of name, slot, unique, charges, lets, value"},
+	"unknown charges word":      {refused: true, want: "item \"it\": `charges`: unknown word `regain`; it is one of max, refills"},
+	"unknown refills word":      {refused: true, want: "item \"it\": `refills`: unknown word `when`; it is one of on"},
+	"unknown lets word":         {refused: true, want: "item \"it\": lets[0]: unknown word `when`; it is one of use, with, cost, uses"},
+	"unknown cost word":         {refused: true, want: "item \"it\": lets[0] `cost`: unknown word `gold`; it is one of charges"},
+	"bad slot":                  {refused: true, want: "item \"it\": `slot` is \"gloves\"; it is one of cloak, amulet, ring, belt, helm, boots"},
+	"no slot, lets":             {refused: false, want: "{\"ref\":{\"module\":\"site\",\"type\":\"items\",\"id\":\"it\"},\"name\":\"N\",\"slots\":null,\"grants\":{\"second-wind\":{\"ability\":{\"module\":\"dnd5e\",\"type\":\"features\",\"id\":\"second_wind\"},\"parameters\":{\"level\":1}}}}"},
+	"no slot, charges, no lets": {refused: true, want: "item \"it\": the item is not one the rulebook can run: item \"N\" keeps charges that nothing can spend: it names no grant to spend them on"},
+	"bad rest":                  {refused: true, want: "item \"it\": `refills.on` has \"dawn\"; it is one of short rest, long rest"},
+	"bad use":                   {refused: true, want: "item \"it\": lets[0]: `use` is \"fireball\"; it is one of action surge, rage, second wind"},
+	"bad unique":                {refused: true, want: "item \"it\": `unique` is true or false"},
+	"max zero":                  {refused: true, want: "item \"it\": `charges.max` is 0; it is a whole number from 1 to 1000"},
+	"max over":                  {refused: true, want: "item \"it\": `charges.max` is 1001; it is a whole number from 1 to 1000"},
+	"cost over max":             {refused: true, want: "item \"it\": lets[0] cost.charges is 3; the item holds at most 2"},
+	"level zero":                {refused: true, want: "item \"it\": lets[0] `with` for \"second wind\": second wind level 0 must be at least 1"},
 }
 
 // Test 5: nothing an author sees changed.
@@ -212,6 +214,9 @@ func withFor(t *testing.T, ability string) map[string]any {
 func itemAt(t *testing.T, place magicitems.Place, change func(obj map[string]any)) string {
 	t.Helper()
 	top := objectFor(t, magicitems.PlaceItem)
+	// `lets` is required of an item that is worn; an item with no slot and no
+	// `lets` is only carried, so the smallest item here is worn.
+	top["slot"] = "cloak"
 	lets := top["lets"].([]any)[0].(map[string]any)
 	var obj map[string]any
 	switch place {

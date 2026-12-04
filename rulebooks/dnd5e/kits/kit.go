@@ -5,7 +5,7 @@
 // keeps for itself and the named abilities it may use, each ability paying
 // from a pool or from none.
 //
-// A holder is an item a character wears today and a creature's stat block
+// A holder is an item a character wears or carries today and a creature's stat block
 // next. The kit does not know which: it takes the holder's name as text, to
 // put at the head of a refusal, and nothing more.
 //

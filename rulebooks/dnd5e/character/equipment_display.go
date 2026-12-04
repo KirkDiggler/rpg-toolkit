@@ -342,7 +342,7 @@ func (c *Character) ownedItemRows() []EquippedItemView {
 	return rows
 }
 
-// ownedItemStatLine is what an item lets its wearer use, then its counts:
+// ownedItemStatLine is what an item lets its holder use, then its counts:
 // "Second Wind · 1 of 1 charges". An ability the rulebook cannot describe is
 // named by the item instead.
 func ownedItemStatLine(item magicitems.Data) string {
