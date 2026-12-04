@@ -130,7 +130,7 @@ func (m *castMachine) beginApplication(next Step) (Step, error) {
 		return next, nil
 	}}
 	if old, exists := m.application.Replacement(); exists {
-		return publishRemoval(&ConditionRemoval{Owner: old, Reason: conditions.ConcentrationEndedRecast}, func(ImposedEffect) (Step, error) { return created, nil }), nil
+		return publishRemoval(m.cast, &ConditionRemoval{Owner: old, Reason: conditions.ConcentrationEndedRecast}, func(ImposedEffect) (Step, error) { return created, nil }), nil
 	}
 	return created, nil
 }

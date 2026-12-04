@@ -134,7 +134,7 @@ func departOn(
 	if err != nil {
 		return nil, err
 	}
-	removals, err := collectRemovals(ctx, surf.inner, one.ID())
+	removals, err := collectRemovals(ctx, surf.inner, cast, one.ID())
 	if err != nil {
 		return nil, errors.Join(err, ends.stop(ctx))
 	}

@@ -723,11 +723,9 @@ func deliveredEffects(spell core.Ref, effects []ActivationEffect) ([]ImposedEffe
 			continue
 		}
 		if effect.Kind == EffectConditionRemoved {
-			removed, err := removalEffect(effect.Address, effect.Reason)
-			if err != nil {
-				return nil, err
-			}
-			applied = append(applied, removed)
+			// effect.Name was read by the activation collector from the holder's
+			// own entry before anything ended.
+			applied = append(applied, removedEffect(effect.Address, fmt.Sprintf("%s ended (%s)", effect.Name, effect.Reason)))
 			continue
 		}
 		if effect.Kind == EffectHealingApplied {

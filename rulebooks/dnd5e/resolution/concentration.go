@@ -355,14 +355,18 @@ func followUpsOf(outcome Outcome) []FollowUpOutcome {
 //
 // A Gather rather than a bare publish, for the reason every other publish in
 // this package is one: the bus belongs to the driver.
-func publishRemoval(removal *ConditionRemoval, next func(ImposedEffect) (Step, error)) Gather {
+func publishRemoval(cast *Participants, removal *ConditionRemoval, next func(ImposedEffect) (Step, error)) Gather {
 	return Gather{
 		name: fmt.Sprintf("end %s on %s (%s)",
 			removal.Owner.ConditionRef, removal.Owner.MemberID, removal.Reason),
 		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
 			// Named before the fact goes out: an unregistered ref refuses
 			// here, with nothing published.
-			effect, err := removalEffect(removal.Owner, removal.Reason)
+			names, err := readEndedNames(cast)
+			if err != nil {
+				return nil, err
+			}
+			effect, err := removalEffect(names, removal.Owner, removal.Reason)
 			if err != nil {
 				return nil, err
 			}

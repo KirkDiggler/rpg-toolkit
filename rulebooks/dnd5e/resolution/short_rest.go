@@ -159,7 +159,7 @@ func shortRestOn(
 	if err != nil {
 		return nil, err
 	}
-	removals, err := collectRemovals(ctx, surf.inner, one.ID())
+	removals, err := collectRemovals(ctx, surf.inner, cast, one.ID())
 	if err != nil {
 		return nil, errors.Join(err, ends.stop(ctx))
 	}
@@ -236,13 +236,24 @@ func restAnHour(
 // entry.
 type removalCollector struct {
 	memberID string
+	names    *endedNames
 	facts    []dnd5eEvents.ConditionRemovedEvent
 	stop     func(context.Context) error
 }
 
 // collectRemovals opens the collector on the entry's own bus.
-func collectRemovals(ctx context.Context, bus events.EventBus, memberID string) (*removalCollector, error) {
-	collector := &removalCollector{memberID: memberID}
+//
+// The names of what the cast carries are read first, before anything ends: a
+// removal event carries no name, and the entry that knew it is gone by the time
+// the removal is told.
+func collectRemovals(
+	ctx context.Context, bus events.EventBus, cast *Participants, memberID string,
+) (*removalCollector, error) {
+	names, err := readEndedNames(cast)
+	if err != nil {
+		return nil, err
+	}
+	collector := &removalCollector{memberID: memberID, names: names}
 	id, err := dnd5eEvents.ConditionRemovedTopic.On(bus).Subscribe(ctx,
 		func(_ context.Context, event dnd5eEvents.ConditionRemovedEvent) error {
 			if event.MemberID == collector.memberID {
@@ -277,16 +288,28 @@ func (c *removalCollector) endedOutside(
 	}
 
 	var results []encounter.ActivationResult
+	var heard []dnd5eEvents.ConditionRemovedEvent
+	var addresses []dnd5eEvents.ConditionAddress
 	for _, fact := range c.facts {
-		address := fact.Address()
-		if owned[address] {
+		if owned[fact.Address()] {
 			continue
 		}
-		parsed, err := core.ParseString(address.ConditionRef)
-		if err != nil {
+		heard = append(heard, fact)
+		addresses = append(addresses, fact.Address())
+	}
+	told := map[dnd5eEvents.ConditionAddress]bool{}
+	for _, address := range c.names.once(addresses) {
+		told[address] = true
+	}
+	for _, fact := range heard {
+		address := fact.Address()
+		if !told[address] {
+			continue
+		}
+		if _, err := core.ParseString(address.ConditionRef); err != nil {
 			return nil, fmt.Errorf("resolution: rest removed an unusable ref %q: %w", address.ConditionRef, err)
 		}
-		ref, name, err := activationConditionIdentity(parsed)
+		ref, name, err := c.names.identity(address)
 		if err != nil {
 			return nil, fmt.Errorf("resolution: rest removed %s from %q: %w", address.ConditionRef, address.MemberID, err)
 		}

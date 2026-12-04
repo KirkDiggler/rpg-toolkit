@@ -534,14 +534,14 @@ func TestARemovalNamesTheConditionAndRefusesAnUnknownOne(t *testing.T) {
 	known := dnd5eEvents.ConditionAddress{
 		MemberID: heroID, ConditionRef: refs.Conditions.Blessed().String(), SourceID: bardID,
 	}
-	effect, err := removalEffect(known, "expired")
+	effect, err := removalEffect(nil, known, "expired")
 	require.NoError(t, err)
 	require.Equal(t, "Blessed ended (expired)", effect.Description)
 
 	unknown := dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: "dnd5e:conditions:nonsense", SourceID: bardID}
-	_, err = removalEffect(unknown, "expired")
+	_, err = removalEffect(nil, unknown, "expired")
 	require.ErrorIs(t, err, conditions.ErrUnknownCondition)
 
-	_, err = removalEffect(dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: "not a ref"}, "expired")
+	_, err = removalEffect(nil, dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: "not a ref"}, "expired")
 	require.Error(t, err)
 }
