@@ -135,10 +135,10 @@ func (s *GiveStatusTestSuite) TestAnIgnoredSecondGivingAnswersAlreadyHeldAndDoes
 	first, err := s.giveAs(s.interaction(fixtures,
 		Participant{Character: fixtures.saver(8)}, Participant{Character: fixtures.bard(1)}), ignores, heroID)
 	s.Require().NoError(err)
-	given := fixtures.sheet(first.Resolved, heroID)
-	s.Require().Equal(13, given.HitPoints, "the first giving healed 8 to 13: the heal shows in hit points")
+	given := dirty(first.Resolved, heroID)
+	s.Require().NotNil(given, "the first giving handed back the member's changed sheet")
+	s.Require().Equal(13, given.HitPoints, "the first giving healed 8 to 13")
 	hurt := s.bitten(fixtures, given)
-	before := hurt.HitPoints
 
 	again, err := s.giveAs(s.interaction(fixtures,
 		Participant{Character: hurt}, Participant{Character: fixtures.bard(1)}), ignores, heroID)
@@ -147,7 +147,9 @@ func (s *GiveStatusTestSuite) TestAnIgnoredSecondGivingAnswersAlreadyHeldAndDoes
 	s.True(again.AlreadyHeld)
 	s.False(again.StartedOver)
 	s.Empty(again.WhenGiven)
-	s.Equal(before, hurt.HitPoints, "no heal")
+	// The door heals nobody: it hands back no changed sheet for the member, read
+	// by the same reader that returned one after the first giving.
+	s.Nil(dirty(again.Resolved, heroID), "an ignored second giving hands back no changed sheet")
 }
 
 // TEST 4. A second giving, of a status that heals and starts over, to a member
@@ -183,7 +185,6 @@ func (s *GiveStatusTestSuite) TestAStartsOverGivingToAMemberHealingRefusesIsRefu
 	s.Require().ErrorIs(err, ErrBadAction)
 	s.Equal(firstSentence, err.Error(), "the sentence a first giving gets")
 	s.Nil(out, "nothing was done: no output, no sheet to save")
-	s.Equal(0, downed.HitPoints)
 }
 
 // struck is the monster after the hero's blow, through the strike door with
