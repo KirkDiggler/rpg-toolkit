@@ -13,6 +13,7 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -48,7 +49,12 @@ type sightHall struct {
 	sess *strikeSessions
 }
 
-func newSightHall(t *testing.T) *sightHall {
+func newSightHall(t *testing.T) *sightHall { return newSightHallAt(t, 1) }
+
+// newSightHallAt puts the table's guards in the given column. At column 2 the
+// table stands against the wall, so a member can be within reach of a guard
+// and behind a pillar, out of sight of it.
+func newSightHallAt(t *testing.T, guardCol int) *sightHall {
 	t.Helper()
 	sessions := &strikeSessions{byID: map[string]*SessionData{}}
 	encounters := &strikeEncounters{byID: map[string]*encounter.EncounterData{}}
@@ -88,8 +94,8 @@ func newSightHall(t *testing.T) *sightHall {
 			{At: spatial.Position{X: 0, Y: 2}}, {At: spatial.Position{X: 0, Y: 3}}, {At: spatial.Position{X: 6, Y: 0}},
 		},
 		Monsters: []dungeonspec.MonsterPlacement{
-			guardAt("guard-1", 1, 2),
-			guardAt("guard-2", 1, 3),
+			guardAt("guard-1", guardCol, 2),
+			guardAt("guard-2", guardCol, 3),
 		},
 		GameTables: []dungeonspec.CompiledGameTable{{
 			ID: "hall-table", Name: "The hall table", Pay: "pot", Stake: "2 sp",
@@ -275,4 +281,104 @@ func TestTheRecordShowsTheNarrowerAudience(t *testing.T) {
 			"the seats and those who see them, and never the member in the far corner")
 	}
 	require.True(t, found, "the record holds the step")
+}
+
+// ask is a move by a member at a table, with whatever the kind needs.
+func (h *sightHall) ask(member, table string, kind TableMoveKind) (*TableMoveOutput, error) {
+	in := &TableMoveInput{Session: "sess", Member: member, Table: table, Kind: kind, At: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)}
+	if kind == TableMoveKeep {
+		in.Picks = []int{0}
+	}
+
+	return h.mgr.TableMove(context.Background(), in)
+}
+
+// carolAtTheWall walks carol, at the table placed against the wall, to (5,0),
+// which she sees from but is too far from, or on to (4,0), which is within
+// reach of a guard and behind a pillar.
+func (h *sightHall) carolInSightOutOfReach() { h.walk("carol", [2]int{5, 0}) }
+func (h *sightHall) carolInReachOutOfSight() { h.walk("carol", [2]int{4, 0}) }
+
+// TestSitNeedsSightOfASeatAndReach: positive first. In sight and in reach, a
+// member sits; in sight and out of reach she is told she is too far; out of
+// sight and in reach she is told there is no such table, and she is handed
+// nothing of it. The lead's call under ruling 16 (rpg-project#1544): a member
+// cannot sit through a wall.
+func TestSitNeedsSightOfASeatAndReach(t *testing.T) {
+	h := newSightHallAt(t, 2)
+	_, err := h.ask("alice", "hall-table", TableMoveSit)
+	require.NoError(t, err, "in sight and in reach, she sits")
+
+	h.carolInSightOutOfReach()
+	_, err = h.ask("carol", "hall-table", TableMoveSit)
+	require.ErrorIs(t, err, ErrOutOfRange, "in sight and out of reach, she is told she is too far")
+	require.Contains(t, err.Error(), "You are too far from the table's guards to sit down.")
+
+	h.carolInReachOutOfSight()
+	before, err := json.Marshal(h.sess.byID["sess"].Tables)
+	require.NoError(t, err)
+	out, err := h.ask("carol", "hall-table", TableMoveSit)
+	require.ErrorIs(t, err, ErrNoTable, "out of sight, the table is not there for her, though a guard is in reach")
+	require.Nil(t, out, "and nothing of the table is returned")
+	after, err := json.Marshal(h.sess.byID["sess"].Tables)
+	require.NoError(t, err)
+	require.JSONEq(t, string(before), string(after), "she took no seat")
+}
+
+// TestEveryMoveAtAnUnseenTableAnswersAsAnUnknownIdDoes: the refusal at a table
+// a member cannot see is the refusal at an id that names none, byte for byte, for
+// every kind of move. Positive first: the same member's move at the table she
+// can see goes through.
+func TestEveryMoveAtAnUnseenTableAnswersAsAnUnknownIdDoes(t *testing.T) {
+	h := newSightHallAt(t, 2)
+	_, err := h.ask("alice", "hall-table", TableMoveSit)
+	require.NoError(t, err, "a member who sees the table moves at it")
+
+	h.carolInSightOutOfReach()
+	h.carolInReachOutOfSight()
+	kinds := []TableMoveKind{
+		TableMoveSit, TableMoveLeave, TableMoveSitOut, TableMoveSitIn, TableMoveDeal,
+		TableMoveRoll, TableMoveKeep, TableMoveShow, TableMoveWatch, TableMoveTurn,
+	}
+	for _, kind := range kinds {
+		_, unseen := h.ask("carol", "hall-table", kind)
+		_, unknown := h.ask("carol", "no-such-table", kind)
+		require.Error(t, unseen, kind)
+		require.Error(t, unknown, kind)
+		require.Equal(t, unknown.Error(), unseen.Error(), "%s: the unseen table answers as an unknown id does", kind)
+		require.ErrorIs(t, unseen, ErrNoTable, kind)
+	}
+}
+
+// TestALeaverIsToldHerOwnLeftStepOutOfSight: a member who sits, walks out of
+// sight of every seat and leaves is told her own left step, though the view
+// after it no longer lists her. Positive first: a member who sees the table is
+// told it too.
+func TestALeaverIsToldHerOwnLeftStepOutOfSight(t *testing.T) {
+	h := newSightHall(t)
+	h.carolToTheGap()
+	h.walk("carol", [2]int{5, 3}, [2]int{4, 3}, [2]int{3, 3}, [2]int{2, 3})
+	h.move("carol", TableMoveSit)
+	h.walk("carol", [2]int{3, 3}, [2]int{4, 3}, [2]int{5, 3}, [2]int{6, 3})
+	h.carolToTheCorner()
+	enc, err := h.mgr.LoadWorldForTest(context.Background(), "sess")
+	require.NoError(t, err)
+	seen, err := enc.Witnesses("guard-1")
+	require.NoError(t, err)
+	require.NotContains(t, seen, encounter.MemberID("carol"), "precondition: she cannot see a seat")
+
+	h.move("carol", TableMoveSitOut) // a seated member with no sight plays on
+	h.move("carol", TableMoveLeave)
+	require.Contains(t, h.kinds("bob"), tableplay.StepLeft, "a member who sees the table is told she left")
+	require.Contains(t, h.kinds("carol"), tableplay.StepLeft, "and so is she, though she sees no seat")
+}
+
+// TestAnEmptyTableTellsTheWholeRun pins TODAY'S behaviour as a known gap: a
+// public step with no seats names none, and the encounter then falls back to
+// telling every member of the run. It is reachable only through an Unseat of
+// every seat, which nothing calls yet. The gap's fix (pass no step, or tell no
+// one) is the lead's to choose; this only pins what happens.
+func TestAnEmptyTableTellsTheWholeRun(t *testing.T) {
+	require.Empty(t, seatsOf(tableplay.Step{Kind: tableplay.StepDealt}),
+		"no seats named: the encounter's default audience, the whole run, applies")
 }

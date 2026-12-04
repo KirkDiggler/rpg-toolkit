@@ -134,10 +134,22 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 			break
 		}
 	}
+	// A table the member neither sits at nor can see a seat of answers exactly
+	// as an id that names no table, for every move, before anything else is
+	// read or rolled: a guessed id must not say that a table exists. A seated
+	// member is never refused this way. (The lead's call under ruling 16
+	// rpg-project#1544; Kirk can overturn it.)
 	if at < 0 {
-		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrNoTable, "There is no such table in this run."))
+		return nil, fmt.Errorf("table move: %w", noSuchTable())
 	}
 	sitting := scope.data.Tables[at]
+	view, err := tableplay.ViewFor(sitting, in.Member)
+	if err != nil {
+		return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
+	}
+	if !seesTable(scope.enc, view, in.Member) {
+		return nil, fmt.Errorf("table move: %w", noSuchTable())
+	}
 
 	if in.Kind == TableMoveSit {
 		if err := refuseOutOfReachOfTable(scope, in.Member, sitting); err != nil {
@@ -181,11 +193,18 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
-	view, err := tableplay.ViewFor(out.Data, in.Member)
+	view, err = tableplay.ViewFor(out.Data, in.Member)
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
 	}
 	return &TableMoveOutput{Table: view, Saved: report, Delivery: delivery}, nil
+}
+
+// noSuchTable is the one refusal for a table that is not there, and for one
+// that is there and cannot be seen: the same words, so no move can tell them
+// apart.
+func noSuchTable() error {
+	return tableRefusal(ErrNoTable, "There is no such table in this run.")
 }
 
 // knownTableMove is whether kind is one of the seven moves.
@@ -610,9 +629,15 @@ func seatsOf(step tableplay.Step) []encounter.MemberID {
 	if len(step.Told) > 0 || step.RecordOnly {
 		return nil
 	}
-	seats := make([]encounter.MemberID, 0, len(step.View.Seats))
+	seats := make([]encounter.MemberID, 0, len(step.View.Seats)+1)
 	for _, seat := range step.View.Seats {
 		seats = append(seats, encounter.MemberID(seat.Member))
+	}
+	// A leaver is told her own step: the view after it no longer lists her,
+	// and the encounter tells the seats named and those who see them, so she is
+	// named. She did it, so it is hers to be told.
+	if step.Kind == tableplay.StepLeft && step.Seat != "" && !slices.Contains(seats, encounter.MemberID(step.Seat)) {
+		seats = append(seats, encounter.MemberID(step.Seat))
 	}
 
 	return seats

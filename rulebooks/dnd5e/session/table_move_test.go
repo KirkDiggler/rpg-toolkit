@@ -343,7 +343,10 @@ func TestSitNeedsAGuardInReach(t *testing.T) {
 	_, err := s.mgr.TableMove(context.Background(), &session.TableMoveInput{
 		Session: "sess", Member: "alice", Table: "far-table", Kind: session.TableMoveSit,
 	})
-	require.ErrorIs(t, err, session.ErrOutOfRange)
+	// The far table's guard stands out of alice's sight, so for her the table
+	// is not there (rpg-project#1544); "too far" is told only to a member who
+	// sees a seat (TestSitNeedsSightOfASeatAndReach).
+	require.ErrorIs(t, err, session.ErrNoTable)
 	require.Empty(t, s.sess.byID["sess"].Tables[1].Table.Seats[1:], "the far table is unchanged")
 
 	s.move("alice", session.TableMoveSit)
