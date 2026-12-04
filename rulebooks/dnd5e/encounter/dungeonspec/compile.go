@@ -1404,6 +1404,7 @@ func oneWhenOf(when *WhenSpec) encounter.When {
 		Who:    encounter.MemberID(when.Who),
 		Fact:   nameOf(when.Fact),
 		Threat: behavior.ThreatWord(when.Threat),
+		Status: when.Status,
 	}
 	if when.Heard != nil {
 		out.Heard = &encounter.HeardWhen{Kind: nameOf(when.Heard.Kind), Within: when.Heard.Within, Loudness: when.Heard.Loudness}

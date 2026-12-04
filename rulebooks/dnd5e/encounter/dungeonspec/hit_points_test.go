@@ -93,13 +93,13 @@ func TestAHitPointsEntryIsStillOneCondition(t *testing.T) {
 func TestTheWhenSentencesListHitPoints(t *testing.T) {
 	t.Run("not a mapping", func(t *testing.T) {
 		defects := decodeDefects(t, dashingCaptain(t, `{ when: 5, hold: {} }`))
-		requireDefect(t, defects, "a `when` is one of", "{ hit_points: { at_most: N or N% } } or { not: { … } }")
+		requireDefect(t, defects, "a `when` is one of", "{ hit_points: { at_most: N or N% } }, { status: <id> } or { not: { … } }")
 		t.Log(defects)
 	})
 	t.Run("an unknown key", func(t *testing.T) {
 		defects := decodeDefects(t, dashingCaptain(t, hitPointsRow(`{ hitpoints: { at_most: 30 } }`)))
 		requireDefect(t, defects, "`hitpoints` is not a deed this build knows",
-			"(and `enemy`, `heard`, `fact`, `threat`, `hit_points`, `not`)")
+			"(and `enemy`, `heard`, `fact`, `threat`, `hit_points`, `status`, `not`)")
 		t.Log(defects)
 	})
 }
