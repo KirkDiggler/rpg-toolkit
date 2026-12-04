@@ -42,7 +42,7 @@ type ActionInput struct {
 	//
 	// The id is the session's to make. This package never builds or parses it:
 	// it asks whether the user already holds that application (a use is refused
-	// while she does), and it hands the same id back in
+	// while she does, unless the status says a second giving starts over), and it hands the same id back in
 	// [DueStatus.ApplicationID] so the session gives the status under it.
 	// It is not [ActionInput.ApplicationID], which keys a maintained cast.
 	StatusApplicationID string

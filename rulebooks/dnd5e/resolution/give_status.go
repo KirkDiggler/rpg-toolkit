@@ -59,14 +59,28 @@ type GiveStatusInput struct {
 
 	// ApplicationID is the status's identity, chosen by the caller. THE SAME ID
 	// MEANS THE SAME STATUS: giving a member an application id they already hold
-	// gives nothing and answers [GiveStatusOutput.AlreadyHeld]. Pick one id per
-	// status per member; an id another member holds is refused by admission.
+	// puts nothing new on them and answers [GiveStatusOutput.AlreadyHeld]; what
+	// else it does is [GiveStatusInput.Again]'s. Pick one id per status per
+	// member; an id another member holds is refused by admission.
 	ApplicationID string
 
-	// WhenGiven is what the status does once, when it is first given, in order:
+	// Again is what giving the status to a member who already holds this
+	// application does: [status.CompileOutput.Again], passed through unchanged.
+	// The zero value and [status.AgainIgnored] do nothing, and answer
+	// [GiveStatusOutput.AlreadyHeld] alone. [status.AgainStartsOver] puts nothing
+	// new on the member either (one application, one set of conditions), but does
+	// every WhenGiven act again, by the same code a first giving uses, and
+	// answers [GiveStatusOutput.AlreadyHeld] and [GiveStatusOutput.StartedOver]
+	// with the list. It is read only for a member who already holds the
+	// application, and never for a status that holds nothing.
+	Again status.Again
+
+	// WhenGiven is what the status does when it is given, in order:
 	// [status.CompileOutput.WhenGiven], passed through unchanged. Each act runs
-	// after every condition of the status is on the member's sheet, and only on
-	// a fresh give — an [GiveStatusOutput.AlreadyHeld] give runs none of them.
+	// after every condition of the status is on the member's sheet. It runs at a
+	// first giving and, when [GiveStatusInput.Again] is [status.AgainStartsOver],
+	// at a second; an [GiveStatusOutput.AlreadyHeld] give that is not started
+	// over runs none of them.
 	// The resolver knows a sheet, so it does the heal and hands back the other
 	// five (fade_out, words, rounds, relocate, fade_in) to its caller in the
 	// same list, marked [WhenGivenDone.ForCaller]. An unknown kind, a heal or
@@ -134,17 +148,23 @@ type WhenGivenDone struct {
 
 // GiveStatusOutcome is what one give produced.
 type GiveStatusOutcome struct {
-	// AlreadyHeld is true when the member already held the application, and
-	// nothing was given.
+	// AlreadyHeld is true when the member already held the application: nothing
+	// new was put on them. It is true of a second giving that started over too.
 	AlreadyHeld bool
 
+	// StartedOver is true with AlreadyHeld when the status says a second giving
+	// starts over: its WhenGiven acts were done again, and the caller does its
+	// part again and starts the status's count of rounds over. Always false for
+	// a first giving and for a status that holds nothing.
+	StartedOver bool
+
 	// Effects is each condition the status put on the member, coordinator
-	// first. Empty when AlreadyHeld.
+	// first. Empty when AlreadyHeld: a second giving puts nothing on the member.
 	Effects []ImposedEffect
 
 	// WhenGiven is the WHOLE list of acts in the author's order: the heals done,
-	// the others marked [WhenGivenDone.ForCaller]. Empty when AlreadyHeld, and
-	// when the status has none.
+	// the others marked [WhenGivenDone.ForCaller]. Empty when AlreadyHeld unless
+	// StartedOver, and when the status has none.
 	WhenGiven []WhenGivenDone
 }
 
@@ -152,17 +172,26 @@ func (GiveStatusOutcome) isOutcome() {}
 
 // GiveStatusOutput is the give's answer and the interaction that produced it.
 type GiveStatusOutput struct {
-	// AlreadyHeld is true when the member already held this application id: the
-	// give was a no-op, not an error, and no sheet changed.
+	// AlreadyHeld is true when the member already held this application id:
+	// nothing new was put on them, and the give is an answer, not an error. A
+	// caller that reads only this does nothing for a repeated give.
 	AlreadyHeld bool
 
-	// Effects is what the status put on the member, already applied.
+	// StartedOver is true with AlreadyHeld when the status says a second giving
+	// starts over ([GiveStatusInput.Again]): the WhenGiven acts below were done
+	// again, so the caller carries out its part again and starts the status's
+	// count of rounds over. Always false for a first giving and for a status that
+	// holds nothing.
+	StartedOver bool
+
+	// Effects is what the status put on the member, already applied. Empty when
+	// AlreadyHeld.
 	Effects []ImposedEffect
 
 	// WhenGiven is the whole list of the status's acts in the author's order:
 	// the heals already applied, and every other act marked
 	// [WhenGivenDone.ForCaller] for the caller to carry out in that order.
-	// Empty when AlreadyHeld.
+	// Empty when AlreadyHeld unless StartedOver.
 	WhenGiven []WhenGivenDone
 
 	// Resolved is the interaction's own output. The caller saves its dirty
@@ -177,8 +206,8 @@ type GiveStatusOutput struct {
 // The status is a data-authored condition definition: it is compiled, bound
 // with the member as user and recipient and the source as its origin, admitted
 // against every sheet of the run, and delivered — coordinator first, then each
-// benefit, each finalized as it lands. Then, on a fresh give only, each
-// [GiveStatusInput.WhenGiven] act runs in order: a heal is published as the
+// benefit, each finalized as it lands. Then, on a fresh give or a second give
+// that starts over ([GiveStatusInput.Again]), each [GiveStatusInput.WhenGiven] act runs in order: a heal is published as the
 // same healing every other source uses, sourced to the status, so the sheet
 // caps it at its maximum — the one the status may just have raised — clears
 // death saves and marks itself changed. How long it lasts is the definition's
@@ -190,6 +219,12 @@ type GiveStatusOutput struct {
 // source, a machine already supplied, or an unknown or out-of-range when-given
 // act, [ErrBadStatusLibrary],
 // [ErrUnknownStatus], and [ErrBadParticipant] for a member not in the run.
+//
+// A member who already holds the application is answered, not refused: a status
+// that says a second giving starts over does its WhenGiven again and answers
+// [GiveStatusOutput.StartedOver], and any other answers
+// [GiveStatusOutput.AlreadyHeld] alone. A status that heals is refused whole at
+// either giving to a member ordinary healing refuses.
 //
 // A status that holds nothing ([GiveStatusInput.HoldsNothing]) skips the
 // library, the binding and the delivery: its acts run at every giving and the
@@ -213,7 +248,8 @@ func GiveStatus(ctx context.Context, in *GiveStatusInput) (*GiveStatusOutput, er
 	}
 
 	return &GiveStatusOutput{
-		AlreadyHeld: outcome.AlreadyHeld, Effects: outcome.Effects, WhenGiven: outcome.WhenGiven, Resolved: out,
+		AlreadyHeld: outcome.AlreadyHeld, StartedOver: outcome.StartedOver,
+		Effects: outcome.Effects, WhenGiven: outcome.WhenGiven, Resolved: out,
 	}, nil
 }
 
@@ -303,6 +339,9 @@ func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, 
 	// Checked BEFORE preparing: admission refuses an application id that is
 	// already held, and a repeated give is an answer, not a failure.
 	if holdsApplication(cast, member, m.in.ApplicationID) {
+		if m.in.Again == status.AgainStartsOver {
+			return m.startOver(cast, member)
+		}
 		return Done{Outcome: GiveStatusOutcome{AlreadyHeld: true}}, nil
 	}
 	if cast.applications == nil {
@@ -315,13 +354,9 @@ func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, 
 		return nil, err
 	}
 
-	origin := dnd5eEvents.ConditionOrigin{Ref: m.in.Source, EntityID: m.in.SourceID}
-	bound, err := conditions.BindDefinition(&conditions.BindDefinitionInput{
-		Definitions: m.definitions, DefinitionID: m.in.StatusID,
-		UserID: member, RecipientID: member, ApplicationID: m.in.ApplicationID, Origin: origin,
-	})
+	origin, bound, err := m.bind(member)
 	if err != nil {
-		return nil, fmt.Errorf("%w: bind status %q: %w", ErrBadAction, m.in.refusalName(), err)
+		return nil, err
 	}
 	prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{
 		ID: m.in.ApplicationID, CoordinatorID: bound.CoordinatorID, Origin: origin,
@@ -384,6 +419,48 @@ func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, 
 	return deliver, nil
 }
 
+// bind binds the status to the member as both its user and its recipient, with
+// the source as its origin. It reads only the library: nothing is admitted.
+func (m *giveStatusMachine) bind(member string) (dnd5eEvents.ConditionOrigin, *conditions.BindDefinitionOutput, error) {
+	origin := dnd5eEvents.ConditionOrigin{Ref: m.in.Source, EntityID: m.in.SourceID}
+	bound, err := conditions.BindDefinition(&conditions.BindDefinitionInput{
+		Definitions: m.definitions, DefinitionID: m.in.StatusID,
+		UserID: member, RecipientID: member, ApplicationID: m.in.ApplicationID, Origin: origin,
+	})
+	if err != nil {
+		return origin, nil, fmt.Errorf("%w: bind status %q: %w", ErrBadAction, m.in.refusalName(), err)
+	}
+
+	return origin, bound, nil
+}
+
+// startOver is a second giving of a status that says it starts over, to a
+// member who already holds the application: nothing is bound to the sheet,
+// admitted or delivered, so the member still holds the one status, and every
+// when-given act is done again by [giveStatusMachine.runWhenGiven], the code a
+// first giving uses. A status that heals is refused whole, before anything is
+// done, to a member ordinary healing refuses, by the same
+// [giveStatusMachine.refuseUnhealable].
+func (m *giveStatusMachine) startOver(cast *Participants, member string) (Step, error) {
+	if err := m.refuseUnhealable(cast, member); err != nil {
+		return nil, err
+	}
+	_, bound, err := m.bind(member)
+	if err != nil {
+		return nil, err
+	}
+	name := bound.Spec.Name
+
+	return Gather{name: "give status " + name + " again", run: func(ctx context.Context, bus events.EventBus) (Step, error) {
+		done, err := m.runWhenGiven(ctx, bus, name)
+		if err != nil {
+			return nil, err
+		}
+
+		return Done{Outcome: GiveStatusOutcome{AlreadyHeld: true, StartedOver: true, WhenGiven: done}}, nil
+	}}, nil
+}
+
 // refuseUnhealable refuses the give whole, before anything is given, when a
 // heal among its acts would be refused by ordinary healing.
 func (m *giveStatusMachine) refuseUnhealable(cast *Participants, member string) error {
@@ -419,8 +496,9 @@ func (m *giveStatusMachine) startHoldingNothing(cast *Participants, member strin
 
 // runWhenGiven runs each when-given act on the member, in order, and reports
 // what each actually did. A failure is returned as it stands: the interaction
-// then fails, hands back no sheet to save, and the status with it is not
-// recorded — so a retry is a fresh give, not a second heal.
+// then fails and hands back no sheet to save, so neither a first giving's
+// status nor a second giving's heal is recorded — a retry gives again from the
+// record it started with, never on top of a half-done one.
 func (m *giveStatusMachine) runWhenGiven(ctx context.Context, bus events.EventBus, name string) ([]WhenGivenDone, error) {
 	var done []WhenGivenDone
 	for i, act := range m.in.WhenGiven {

@@ -45,8 +45,10 @@ import (
 //
 // An effect whose body is a status ([combatActions.EffectProfile.Status]) is
 // refused while its user already holds the application the session handed in
-// ([ActionInput.StatusApplicationID]), is otherwise paid at the door like any
-// ability, and gives NOTHING: no condition is applied and no status is given by
+// ([ActionInput.StatusApplicationID]) and its status says a second giving is
+// ignored; when it says a second giving starts over
+// ([combatActions.StatusAgainStartsOver]) holding is no reason to refuse. Either
+// way it is otherwise paid at the door like any ability, and gives NOTHING: no condition is applied and no status is given by
 // this machine. Giving a status is the session's, down the one road a line's
 // status takes. What this machine does is SAY, once its step has run to its end
 // after the charge, that the status is due: [dueStatuses], which the runner
@@ -176,11 +178,14 @@ func (m *effectMachine) Start(ctx context.Context, cast *Participants) (Step, er
 
 // startOwing is the preflight of an effect that gives a status: the user must
 // be in the run (a status is owed to somebody), must not already hold the
-// application, and the step that lands nothing is wrapped so the machine knows
-// when its use ran to its end.
+// application unless the status says a second giving starts over, and the step
+// that lands nothing is wrapped so the machine knows when its use ran to its
+// end.
 //
-// Holding is refused as the held status of a rule is, with a sentence that
-// names the status by the definition's name, and nothing is charged.
+// Holding a status that ignores a second giving is refused as the held status
+// of a rule is, with a sentence that names the status by the definition's name,
+// and nothing is charged. Holding one that starts over is not refused: the use
+// is paid like any use and the status is due, as at a first use.
 func (m *effectMachine) startOwing(ctx context.Context, cast *Participants) (Step, error) {
 	_, isCharacter := cast.Character(m.actorID)
 	_, isMonster := cast.Monster(m.actorID)
@@ -188,7 +193,8 @@ func (m *effectMachine) startOwing(ctx context.Context, cast *Participants) (Ste
 		return nil, fmt.Errorf("%w: %s was used by %q, who is not in the run",
 			ErrBadAction, m.definition.Ref.String(), m.actorID)
 	}
-	if holdsApplication(cast, m.actorID, m.due.ApplicationID) {
+	startsOver := m.definition.Effect.Status.Again == combatActions.StatusAgainStartsOver
+	if !startsOver && holdsApplication(cast, m.actorID, m.due.ApplicationID) {
 		return nil, fmt.Errorf("%w: already holding %s", ErrActivationRefused, m.due.Name)
 	}
 
