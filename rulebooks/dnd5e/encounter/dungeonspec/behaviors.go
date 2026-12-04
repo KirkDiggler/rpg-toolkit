@@ -224,6 +224,8 @@ func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec, stat
 			// told in ours.
 			if msg := err.Error(); strings.Contains(msg, `unknown object member name "has"`) && strings.Contains(msg, "/when") {
 				return behaviorSourceError(path+".recipe", hasOnlyLines)
+			} else if word, ok := unknownGuardWord(msg); ok {
+				return behaviorSourceError(path+".recipe", unknownGuardWordSentence(word))
 			}
 			return behaviorSourceError(path+".recipe", err.Error())
 		}
@@ -956,4 +958,88 @@ func readOfAThing(giveAt string, g *GiveSpec, things map[string]bool, add errSin
 	}
 
 	return ok
+}
+
+// guardWords are the keys a routine's `when` reads, as the machine writes them.
+var guardWords = []string{"all", "any", "not", "fact", "flag", "scope", "rounds"}
+
+// unknownGuardWord is the word the machine refused in a `when`, read out of
+// its error, and whether the error was that refusal.
+func unknownGuardWord(msg string) (string, bool) {
+	const marker = `unknown object member name "`
+	i := strings.Index(msg, marker)
+	if i < 0 || !strings.Contains(msg, "/when") {
+		return "", false
+	}
+	rest := msg[i+len(marker):]
+	j := strings.Index(rest, `"`)
+	if j <= 0 {
+		return "", false
+	}
+
+	return rest[:j], true
+}
+
+// unknownGuardWordSentence says, in an author's words, that a routine's `when`
+// does not read a word, and the words it does.
+func unknownGuardWordSentence(word string) string {
+	out := fmt.Sprintf("`%s` is not a word a routine's `when` reads: they are %s", word, strings.Join(guardWords, ", "))
+	if word == "status" {
+		out += "; to ask whether the creature holds a status, write { fact: { name: status:<id>, value: true, op: eq } }"
+	}
+
+	return out
+}
+
+// statusGuards refuses a guard that asks about a status the site does not
+// declare (rpg-project#1561): `status:<id>` for an id missing from `statuses:`
+// could never hold. The ids that exist are listed, and a site with none says
+// so. Case-exact, as the runtime match is.
+func statusGuards(s *SingleRoomSpec, add errSink) {
+	declared := make(map[string]bool, len(s.Statuses))
+	for id := range s.Statuses {
+		declared[id] = true
+	}
+	for _, id := range sortedKeys(s.BehaviorDefinitions) {
+		def := s.BehaviorDefinitions[id]
+		if def.Recipe == nil {
+			continue
+		}
+		var recipe machine.Recipe
+		if err := json.Unmarshal(def.Recipe.raw, &recipe); err != nil {
+			continue
+		}
+		for _, state := range sortedKeys(recipe.States) {
+			for i, t := range recipe.States[state].Transitions {
+				at := fmt.Sprintf("behaviorDefinitions.%s.recipe.states.%s.transitions[%d].when", id, state, i)
+				for _, name := range guardStatuses(t.When) {
+					if !declared[name] {
+						add(at, fmt.Sprintf("`status:%s` names a status this site does not declare: %s", name, declaredStatusList(declared)))
+					}
+				}
+			}
+		}
+	}
+}
+
+// guardStatuses is every status id a guard asks about, in written order.
+func guardStatuses(g *machine.Guard) []string {
+	if g == nil {
+		return nil
+	}
+	var out []string
+	if g.Fact != nil {
+		if id, ok := strings.CutPrefix(string(g.Fact.Name), string(encounter.MachineStatus(""))); ok && id != "" {
+			out = append(out, id)
+		}
+	}
+	out = append(out, guardStatuses(g.Not)...)
+	for i := range g.All {
+		out = append(out, guardStatuses(&g.All[i])...)
+	}
+	for i := range g.Any {
+		out = append(out, guardStatuses(&g.Any[i])...)
+	}
+
+	return out
 }

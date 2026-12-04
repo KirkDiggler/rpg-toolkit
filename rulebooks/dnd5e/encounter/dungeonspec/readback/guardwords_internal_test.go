@@ -124,6 +124,7 @@ var conditionSamples = map[string]struct {
 	"noted.as:":       {leafGuard("noted.as:admitted", machine.OpEq, "warned"), "noted.as:admitted", "when"},
 	"noted.anyone:":   {leafGuard("topic:admitted", machine.OpEq, true), "noted.anyone:admitted", "when"},
 	"stance":          {leafGuard("stance", machine.OpEq, "hostile"), "stance", "when"},
+	"status:":         {leafGuard("status:drunk", machine.OpEq, true), "status:drunk", "when"},
 	"flag:":           {&machine.Guard{Flag: "lit"}, "flag:lit", "when"},
 	"within":          {&machine.Guard{Scope: &machine.ScopeLeaf{Within: 2}}, "within", "when"},
 	"regions":         {&machine.Guard{Scope: &machine.ScopeLeaf{Regions: 1}}, "regions", "when"},
@@ -163,4 +164,17 @@ func TestRoundsWithNoCountIsTheVeryRound(t *testing.T) {
 	require.Equal(t, []Connection{{Kind: ConnCondition, ID: "rounds", Role: "asks", Is: "0", At: "when"}}, conns)
 	s, _ = guardWords(&machine.Guard{Rounds: &machine.RoundsLeaf{Op: machine.OpGte}}, "X", "time")
 	require.Equal(t, "at least 0 rounds have passed since X set its anchor", s)
+}
+
+// A guard that asks whether the creature holds a status is said in words, and
+// its `not` with it (rpg-project#1561).
+func TestAStatusGuardIsSaidInWords(t *testing.T) {
+	held := leafGuard("status:drunk", machine.OpEq, true)
+	said, conns := guardWords(held, "X (x)", "time")
+	require.Equal(t, "X (x) has the status `drunk`", said)
+	require.Equal(t, []Connection{{Kind: ConnCondition, ID: "status:drunk", Role: "asks", Is: "true", At: "when"}}, conns)
+
+	notHeld, _ := guardWords(&machine.Guard{Not: held}, "X (x)", "time")
+	require.Contains(t, notHeld, "has the status `drunk`")
+	require.Equal(t, "NOT (X (x) has the status `drunk`)", notHeld)
 }
