@@ -1,0 +1,192 @@
+# A STATUS GIVES DISADVANTAGE THROUGH THE SESSION'S DOORS (rpg-project#1553,
+# story #1448). A small gatehouse: guard-1 gives each status by a line
+# (apply_status, to the speaker); the servants' door (south wall, beside the
+# party) is locked with a strength check; a sparrer (neutral) a member can
+# swing at, which starts a fight.
+#
+# The statuses: cursed (disadvantage on strength checks and on attacks, ends at
+# a rest) and steady (advantage on strength checks, ends at a rest, for the
+# cancel).
+#
+version: 5
+key: a-status-gives-disadvantage-walk
+play: {void: transparent, lighting: bright, standing: centre-covered}
+templates:
+  sparring-guard:
+    base: dnd5e:monsters:human
+    name: Sparring Guard
+    hitDice: 2d8
+    actions: [dnd5e:weapons:dagger]
+factions:
+  - {id: garrison}
+  - {id: sparrers}
+dispositions:
+  - between: [garrison, party]
+    stance: neutral
+  - between: [sparrers, party]
+    stance: neutral
+statuses:
+  cursed:
+    name: Cursed
+    changes:
+      - disadvantage: checks
+        when: { ability: strength }
+      - disadvantage: attacks
+    maintenance: [ { ends_on: rest } ]
+    again: ignored
+  steady:
+    name: Steady
+    changes:
+      - advantage: checks
+        when: { ability: strength }
+    maintenance: [ { ends_on: rest } ]
+    again: ignored
+room:
+  version: 3
+  id: a-status-gives-disadvantage-room
+  name: A Status Gives Disadvantage
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene:
+    version: 3
+    id: a-status-gives-disadvantage-scene
+    name: A Status Gives Disadvantage
+    items: []
+    groups: []
+  room:
+    implicitRegionId: a-status-gives-disadvantage-region
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line:
+          start: {x: -9.5, z: 9.75}
+          end: {x: 9.5, z: 9.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 19, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door: {id: gate-wall-door, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+      - id: gate-corner-wall
+        label: gate-corner-wall
+        line:
+          start: {x: -3.897114317029974, z: 9.75}
+          end: {x: -3.897114317029974, z: 11.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 2.0, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-west-wall
+        label: gatehouse-west-wall
+        line:
+          start: {x: -7.794228634059947, z: 9.75}
+          end: {x: -7.794228634059947, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-east-wall
+        label: gatehouse-east-wall
+        line:
+          start: {x: 8.660254037844386, z: 9.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-south-wall
+        label: gatehouse-south-wall
+        line:
+          start: {x: -7.794228634059947, z: 18.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 16.454482671904334, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: be88f72a-91bb-4568-baea-6b3c8e99ccd8
+            position: 7.901156922328045
+            width: 1.8749944567680359
+            door: {id: 26369b41-e58f-475d-963a-95086d4cd868, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+    regions:
+      - id: a-status-gives-disadvantage-region
+        name: A Status Gives Disadvantage
+        lighting: {intensity: 1}
+        cells:
+          - r: 5
+            q: [[-7, 2]]
+          - r: 6
+            q: [[-7, 2]]
+          - r: 7
+            q: [[-11, 5]]
+          - r: 8
+            q: [[-12, 4]]
+          - r: 9
+            q: [[-12, 4]]
+          - r: 10
+            q: [[-13, 3]]
+          - r: 11
+            q: [[-13, 3]]
+          - r: 12
+            q: [[-14, 2]]
+          - r: 13
+            q: [[-14, 2]]
+          - r: 14
+            q: [[-15, 1]]
+          - r: 15
+            q: [[-15, 1]]
+          - r: 16
+            q: [[-16, 0]]
+          - r: 17
+            q: [[-16, 0]]
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    monsterDeclarations:
+      - id: guard-1
+        ref: dnd5e:monsters:goblin
+        startingCell:
+          location: {q: -5, r: 9}
+          facing: s
+      - id: sparrer
+        ref: dnd5e:monsters:sparring-guard
+        startingCell:
+          location: {q: -4, r: 11}
+          facing: w
+    partyStart: {q: -5, r: 12}
+    monsterBindings:
+      guard-1:
+        faction: garrison
+        options:
+          - use: the-curses
+      sparrer:
+        faction: sparrers
+    doorBindings:
+      gate-wall-door:
+        closed: true
+      26369b41-e58f-475d-963a-95086d4cd868:
+        locked:
+          - { ability: strength, dc: 15 }
+
+conversations:
+  the-curses:
+    lines:
+      - id: curse-me
+        say: Lay a curse on me.
+        success:
+          - say: So be it.
+            apply_status: { status: cursed, to: speaker }
+      - id: steady-me
+        say: Steady my arm.
+        success:
+          - say: Steady.
+            apply_status: { status: steady, to: speaker }
