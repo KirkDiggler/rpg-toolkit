@@ -369,12 +369,18 @@ func gameWayNames(games map[string]GameSpec) []string {
 // written: the rows of the `table` key of each definition its bindings use,
 // groups and bundle rows included.
 func playWordsOf(s *SingleRoomSpec, member string) []playWord {
-	binding, ok := s.Room.Gameplay.MonsterBindings[member]
-	if !ok || binding.Behaviors == nil {
+	if _, ok := s.Room.Gameplay.MonsterBindings[member]; !ok {
+		return nil
+	}
+	// THE BEHAVIORS THE COMPILER WILL GIVE THE CREATURE, not only the ones its
+	// binding lists: a binding with none gets its faction's, resolved by the
+	// one function [roomBehaviorInput] binds from (rpg-project#1562).
+	uses := behaviorSourceOf(s, member).Uses
+	if uses == nil {
 		return nil
 	}
 	var out []playWord
-	for _, use := range *binding.Behaviors {
+	for _, use := range *uses {
 		def, ok := s.BehaviorDefinitions[use.Use]
 		if !ok {
 			continue

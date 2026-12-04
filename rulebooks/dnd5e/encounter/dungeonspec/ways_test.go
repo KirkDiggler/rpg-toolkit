@@ -172,3 +172,82 @@ func TestAnUnknownKeyInAWayIsNamed(t *testing.T) {
 	requireExactDefectPrefix(t, refusals(t, waysSite(t, "    ways:\n      x: { keep: careful, kepFaces: [3] }\n", "", "", plays("careful"), false, false, false)),
 		"games.ladys-favor.ways.x.kepFaces", `"kepFaces" is not a key this build reads: they are keep, keepFaces`)
 }
+
+// A creature with no behaviors of its own is given its FACTION's, and the
+// seated pass judges exactly those (rpg-project#1562, review of #2798).
+
+// factionRoutine is the faction `watch` carrying the routine `plays`, so a guard
+// whose binding names none runs it.
+func factionRoutine(source string) string {
+	return strings.Replace(source, "  - id: watch\ndispositions:", "  - id: watch\n    behaviors: [ { id: plays, use: plays } ]\ndispositions:", 1)
+}
+
+// twoRoutines is the routine `plays` (words) and a second, `mine` (own words).
+func twoRoutines(words, own []string) string {
+	rows := func(ws []string) string {
+		out := make([]string, len(ws))
+		for i, w := range ws {
+			out[i] = "{ play: " + w + " }"
+		}
+
+		return strings.Join(out, ", ")
+	}
+	routine := func(id string, ws []string) string {
+		return "  " + id + ":\n    recipe:\n      ref: site:behaviors:" + id + "\n      initial: ready\n" +
+			"      states:\n        ready:\n          transitions:\n            - on: time\n              do:\n                - pick: time\n" +
+			"    table:\n      time: [ { hold: {} } ]\n      table: [ " + rows(ws) + " ]\n"
+	}
+
+	return "behaviorDefinitions:\n" + routine("plays", words) + routine("mine", own)
+}
+
+const guard3 = "      guard-3:\n        faction: watch\n"
+
+func TestAFactionCreatureIsJudgedByTheFactionsPlayWords(t *testing.T) {
+	const at = "behaviorDefinitions.plays.table.table[0].play"
+	// guard-1 sits at the game that defines threes; guard-3 at the one that does not.
+	source := factionRoutine(waysSite(t, ladyWays, pokerGame, pokerTable, plays("threes"), false, false, false))
+
+	errs := refusals(t, source)
+	requireExactDefectPrefix(t, errs, at,
+		`"threes" is not a way for creature "guard-3", which sits at a table of game "dice-poker": they are best-two, careful, reckless`)
+	for _, e := range errs {
+		require.NotContains(t, e.Message, `"guard-1"`, "guard-1 sits at the game that defines it: not refused")
+	}
+
+	// The positive: with the game that defines it, the same faction guard compiles and carries it.
+	ok := factionRoutine(waysSite(t, ladyWays, "", "", plays("threes"), false, false, false))
+	ok = strings.Replace(ok, "      - npc: guard-2\n        purse: \"5 sp\"\n",
+		"      - npc: guard-2\n        purse: \"5 sp\"\n      - npc: guard-3\n        purse: \"1 sp\"\n", 1)
+	compiled, err := dungeonspec.Load([]byte(ok))
+	require.NoError(t, err)
+	require.Equal(t, "threes", tablePlay(t, compiled, "guard-1"), "a guard with no behaviors of its own carries the faction's row")
+}
+
+func TestAFactionCreatureSeatedNowhereMayNameOnlyBuiltIns(t *testing.T) {
+	require.Empty(t, refusals(t, factionRoutine(waysSite(t, ladyWays, "", "", plays("careful"), false, false, false))),
+		"the control: a built-in is fine")
+	requireExactDefectPrefix(t,
+		refusals(t, factionRoutine(waysSite(t, ladyWays, "", "", plays("threes"), false, false, false))),
+		"behaviorDefinitions.plays.table.table[0].play",
+		`"threes" is not a way for creature "guard-3", which sits at no table, so it may name only the built-in ways`)
+}
+
+func TestACreatureWithItsOwnBehaviorsIsJudgedByItsOwnNotTheFactions(t *testing.T) {
+	own := guard3 + "        behaviors: [ { id: mine, use: mine } ]\n"
+	build := func(factionWords, ownWords []string) string {
+		source := factionRoutine(waysSite(t, ladyWays, pokerGame, pokerTable, plays("careful"), false, false, false))
+		source = strings.Replace(source, "behaviorDefinitions:\n"+strings.SplitN(plays("careful"), "behaviorDefinitions:\n", 2)[1], twoRoutines(factionWords, ownWords), 1)
+
+		return strings.Replace(source, guard3, own, 1)
+	}
+
+	// The faction's routine names threes, which guard-3 (at the poker table) may not;
+	// guard-3's own routine names only careful, so it is not judged by the faction's.
+	require.Empty(t, refusals(t, build([]string{"threes"}, []string{"careful"})), "judged by its own: compiles")
+
+	// The other way: the faction's routine is fine for everyone, guard-3's own names threes.
+	requireExactDefectPrefix(t, refusals(t, build([]string{"careful"}, []string{"threes"})),
+		"behaviorDefinitions.mine.table.table[0].play",
+		`"threes" is not a way for creature "guard-3", which sits at a table of game "dice-poker"`)
+}
