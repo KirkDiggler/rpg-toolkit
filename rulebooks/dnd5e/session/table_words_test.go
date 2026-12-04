@@ -137,8 +137,11 @@ func TestTheShapeRefusalsAreToldInWords(t *testing.T) {
 		"table move: that move cannot be made at this table now: That is not a move a table accepts.")
 	refusedWith(t, move(messHall, session.TableMoveSit, 1), session.ErrBadTableMove,
 		"table move: that move cannot be made at this table now: Dice can only be picked when keeping.")
-	refusedWith(t, move("far-table", session.TableMoveSit), session.ErrOutOfRange,
-		"table move: target out of range: You are too far from the table's guards to sit down.")
+	// The far table's guard is out of alice's sight, so the table is not there
+	// for her: the refusal is an unknown id's, word for word (rpg-project#1544).
+	// "Too far" is told to a member who sees a seat (TestSitNeedsSightOfASeatAndReach).
+	refusedWith(t, move("far-table", session.TableMoveSit), session.ErrNoTable,
+		"table move: no such table: There is no such table in this run.")
 }
 
 // ghostGuards seats only the named members as the table's guards, as the
