@@ -949,9 +949,22 @@ func (e *Encounter) holdTopic(
 	for _, s := range subjects {
 		report := perception.Presence{ID: sightMember(s), Payload: payload}
 		if held, err := e.intelLog.AboutOn(sightMember(holder), sightMember(s), perception.Topic(topic)); err == nil {
-			if noteValueOf(held.Payload) == line.as {
+			switch {
+			case line.table != "":
+				// A TABLE'S NOTE NEVER REPLACES A HOLDING (rpg-project#1527): the
+				// holder already holds the topic, so its value, its testimony and
+				// the revision stay exactly as they were. The holder saw it
+				// happen again, so its machine still wakes on it.
 				report.Payload = held.Payload
-			} else {
+				changed[s] = true
+			case writtenByATable(held.Payload):
+				// A LINE LANDING ON A TABLE'S NOTE REPLACES IT and clears the
+				// table's mark, so the note counts from then on, exactly as if
+				// the table's had never been there (rpg-project#1527).
+				changed[s] = true
+			case noteValueOf(held.Payload) == line.as:
+				report.Payload = held.Payload
+			default:
 				changed[s] = true
 			}
 		}

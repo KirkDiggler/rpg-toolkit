@@ -414,6 +414,13 @@ type TableStepDetail struct {
 // leaves it out, so the subject can learn nothing of it from anything she
 // reads. Nothing is known faction-wide: no fact is written, and only the named
 // holders hold it.
+//
+// It never replaces a holding: a holder who already holds the topic about the
+// subject keeps its value, its testimony and the subject's revision exactly as
+// they were. The holder's machine is still woken for `topic:<word>`, because
+// it saw it happen again. A note a line gives the same holder afterwards
+// replaces a table's and clears its mark, so it counts from then on as if the
+// table's had never been there.
 type TableNote struct {
 	// Topic is the topic held. Required.
 	Topic TopicID

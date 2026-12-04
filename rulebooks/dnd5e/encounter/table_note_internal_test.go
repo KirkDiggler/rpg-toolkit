@@ -195,3 +195,67 @@ func TestATableNoteRefusesNoTopicAndADoubledHolder(t *testing.T) {
 	_, err = tnStep(enc, tnNote(soGuard))
 	require.NoError(t, err, "the same note, well formed, lands")
 }
+
+// tnLine has the guard hold tnCheated about alice the way a line gives it,
+// with value as ("" for none).
+func tnLine(t *testing.T, enc *Encounter, as string) {
+	t.Helper()
+	require.NoError(t, enc.holdTopic(sightReach{}, soGuard, []MemberID{"alice"}, tnCheated, ChannelJudgement,
+		recognitionLine{speaker: "alice", spokenTo: soGuard, as: as}))
+}
+
+func TestATableNoteNeverReplacesANoteALineGave(t *testing.T) {
+	enc := tnHall(t)
+	start := enc.noteRevision(soGuard, "alice")
+	tnLine(t, enc, "seen-it")
+	given := enc.noteRevision(soGuard, "alice")
+	require.NotEqual(t, start, given, "the line's note moved the revision")
+	require.Equal(t, "seen-it", enc.notedValue(soGuard, "alice", tnCheated))
+	wakes := len(enc.landed)
+	require.Equal(t, 1, wakes, "and woke the guard")
+
+	_, err := tnStep(enc, tnNote(soGuard))
+	require.NoError(t, err)
+
+	require.Equal(t, "seen-it", enc.notedValue(soGuard, "alice", tnCheated), "the value is as the line gave it")
+	require.Equal(t, given, enc.noteRevision(soGuard, "alice"), "and so is the revision")
+	require.Equal(t, wakes+1, len(enc.landed), "the holder saw it happen again: its machine is woken again")
+}
+
+func TestALineLandingOnATableNoteReplacesItAndCounts(t *testing.T) {
+	control := tnHall(t)
+	controlStart := control.noteRevision(soGuard, "alice")
+	tnLine(t, control, "")
+	require.NotEqual(t, controlStart, control.noteRevision(soGuard, "alice"), "with no table note the line moves the revision")
+
+	enc := tnHall(t)
+	start := enc.noteRevision(soGuard, "alice")
+	_, err := tnStep(enc, tnNote(soGuard))
+	require.NoError(t, err)
+	require.Equal(t, start, enc.noteRevision(soGuard, "alice"), "the table note moved nothing")
+
+	tnLine(t, enc, "")
+	held, err := enc.intelLog.AboutOn(sightMember(soGuard), sightMember("alice"), perceptionTopic(tnCheated))
+	require.NoError(t, err)
+	require.False(t, writtenByATable(held.Payload), "the line cleared the table's mark")
+	require.NotEqual(t, start, enc.noteRevision(soGuard, "alice"), "and the note counts now")
+	require.Equal(t, control.noteRevision(soGuard, "alice"), enc.noteRevision(soGuard, "alice"),
+		"exactly as if the table note had never been there")
+}
+
+func TestALineWithAValueLandingOnATableNoteSetsTheValue(t *testing.T) {
+	control := tnHall(t)
+	tnLine(t, control, "v")
+
+	enc := tnHall(t)
+	start := enc.noteRevision(soGuard, "alice")
+	_, err := tnStep(enc, tnNote(soGuard))
+	require.NoError(t, err)
+	require.Equal(t, "", enc.notedValue(soGuard, "alice", tnCheated), "the table note carries no value")
+
+	tnLine(t, enc, "v")
+	require.Equal(t, "v", enc.notedValue(soGuard, "alice", tnCheated), "the line's value is set")
+	require.NotEqual(t, start, enc.noteRevision(soGuard, "alice"), "the revision moved")
+	require.Equal(t, control.noteRevision(soGuard, "alice"), enc.noteRevision(soGuard, "alice"),
+		"exactly as if the table note had never been there")
+}

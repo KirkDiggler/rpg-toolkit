@@ -18,10 +18,10 @@ Slice [rpg-project#1527](https://github.com/KirkDiggler/rpg-project/issues/1527)
 
 ## Found
 
-- A topic a holder already held keeps its first payload, so a note a line gave first still counts in `noteRevision` after a table writes the same topic; only a table-first holding is skipped — [rpg-project#1527](https://github.com/KirkDiggler/rpg-project/issues/1527).
+- A table's note met a line's note on the same topic in both orders and was wrong in both: it replaced a line's value with none and moved the revision, and a line landing on a table's note was kept out of the revision. Now a table's note never replaces a holding (the machine still wakes) and a line replaces a table's and clears its mark — [review](https://github.com/KirkDiggler/rpg-toolkit/pull/2763#pullrequestreview-6181298903).
 - A fixture guard at a fight's hostile stance put the actor in a bubble, where `spendWorldAction` raises nothing and no wake is stepped; the fixture's second guard is a neutral listener — [rpg-project#1527](https://github.com/KirkDiggler/rpg-project/issues/1527).
 - No hash pin moved: no committed site writes a table, and the key is omitted when empty. The one pin that moved is the `TableStepDetail` field list in `outcome_test.go`, which gains `Note` — [rpg-project#1527](https://github.com/KirkDiggler/rpg-project/issues/1527).
 
 ## Mistaken
 
-- none observed
+- The first cut wrote a table note through the same keep-the-first-payload rule as a line, which was right only for a note nobody else had given; nothing tried the two orders until review — [review](https://github.com/KirkDiggler/rpg-toolkit/pull/2763#pullrequestreview-6181298903).
