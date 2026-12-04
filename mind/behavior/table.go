@@ -547,6 +547,18 @@ type When struct {
 	// OMITTED WHEN NIL, so a condition that does not ask marshals exactly as
 	// it did before the word existed and no compiled table moves.
 	HitPoints *HitPointsWhen `json:",omitempty"`
+
+	// Status is `status: <id>`: this creature itself holds that status
+	// ([Facts.Statuses]), in whatever spelling the caller puts there. It reads
+	// what the creature holds of itself and never what others see on it. Empty
+	// when this condition names something else.
+	//
+	// This module reads it and decides nothing about any creature: which
+	// statuses exist, and what holding one means, are the caller's.
+	//
+	// OMITTED WHEN EMPTY, for Scope's reason: a condition that names no status
+	// marshals exactly as it did before the word existed.
+	Status string `json:",omitempty"`
 }
 
 // HitPointsWhen is `hit_points: { at_most: N }` or `{ at_most: N% }`: a number
@@ -618,6 +630,9 @@ func (w *When) conditions() []string {
 	if w.HitPoints != nil {
 		out = append(out, "`hit_points`")
 	}
+	if w.Status != "" {
+		out = append(out, "`status`")
+	}
 
 	return out
 }
@@ -637,12 +652,12 @@ func (w *When) Validate() error {
 	named := w.conditions()
 	switch len(named) {
 	case 0:
-		words := make([]string, 0, len(WhenDeeds)+4)
+		words := make([]string, 0, len(WhenDeeds)+5)
 		words = append(words, "`enemy`")
 		for _, d := range WhenDeeds {
 			words = append(words, "`"+d+"`")
 		}
-		words = append(words, "`heard`", "`fact`", "`threat`", "`hit_points`")
+		words = append(words, "`heard`", "`fact`", "`threat`", "`hit_points`", "`status`")
 
 		return fmt.Errorf("a `when` entry names no condition; give it one of %s or `not`: %w",
 			strings.Join(words, ", "), ErrBadWhen)
@@ -1255,6 +1270,11 @@ type Facts struct {
 	// hearer's, a faction's) is the caller's audience rule; this module
 	// only asks whether an id is among them.
 	Known []string
+
+	// Statuses is every status this creature itself holds, each as the caller
+	// spells it — what a `status` condition reads ([When.Status]). Its own,
+	// never what others see on it. Empty or nil holds none.
+	Statuses []string
 }
 
 // affords reports whether this creature can still pay for what an entry does.
@@ -1481,6 +1501,9 @@ func (w *When) holds(f Facts) bool {
 		// AN UNSEALED OR UNCOMPUTED THREAT HOLDS NOTHING: the host's empty
 		// answer is "I did not judge it", never "none".
 		return w.Threat.sealed() && f.threat == w.Threat
+	case w.Status != "":
+		// THE CREATURE'S OWN FACTS: a status the caller did not list is not held.
+		return slices.Contains(f.Statuses, w.Status)
 	case w.HitPoints != nil:
 		// A MAXIMUM OF ZERO OR LESS IS "NOT TOLD" and holds nothing, for a
 		// raw number too (hit points of 0 would read as nearly dead). Whole
