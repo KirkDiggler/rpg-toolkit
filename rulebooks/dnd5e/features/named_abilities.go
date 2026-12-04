@@ -50,6 +50,11 @@ type namedAbility struct {
 	// it does is counted in turns or is one of a turn's slots. Off a turn (on the
 	// world's round) it is not offered. Second Wind does not need one.
 	needsTurn bool
+	// giveOnly is true for an ability an author does not name with `use`: it is
+	// written in place with `give`, and [NamedAbility], [NamedAbilities] and
+	// [AbilityWords] do not list it. Its ref, its values and its description are
+	// found like any other.
+	giveOnly bool
 	// describe builds the description the gate runs. The giver and the pools
 	// have already been judged by the shared checks when it is called.
 	describe func(in *describeInput) (*actions.Definition, error)
@@ -76,6 +81,7 @@ var namedAbilityTable = &abilityTable{entries: []*namedAbility{
 	&secondWindAbility,
 	&actionSurgeAbility,
 	&rageAbility,
+	&healAbility,
 }}
 
 // add appends an entry and returns the function that takes it out again, for
@@ -259,7 +265,7 @@ func NeedsATurn(ref core.Ref) bool {
 // single spaces.
 func NamedAbility(name string) (core.Ref, bool) {
 	entry, ok := namedAbilityTable.byWord(name)
-	if !ok {
+	if !ok || entry.giveOnly {
 		return core.Ref{}, false
 	}
 	return entry.ref(), true
@@ -269,6 +275,9 @@ func NamedAbility(name string) (core.Ref, bool) {
 func NamedAbilities() []string {
 	words := make([]string, 0, len(namedAbilityTable.entries))
 	for _, entry := range namedAbilityTable.entries {
+		if entry.giveOnly {
+			continue
+		}
 		words = append(words, entry.word)
 	}
 	slices.Sort(words)

@@ -27,6 +27,9 @@ const (
 	PlaceWith Place = "with"
 	// PlaceCost is what one use costs the holder.
 	PlaceCost Place = "cost"
+	// PlaceGive is the words an effect written in place is made of: what a
+	// `give` entry gives its holder.
+	PlaceGive Place = "give"
 	// PlaceUses is an entry's own count: how many times it can be used and when
 	// they come back.
 	PlaceUses Place = "uses"
@@ -51,6 +54,9 @@ const (
 	// ShapeList takes a non-empty list of entries, each written with the
 	// words of the word's Holds place.
 	ShapeList Shape = "list"
+	// ShapeAmount takes a whole number within the word's Bounds, or dice with an
+	// optional bonus ("2d4", "1d10+1").
+	ShapeAmount Shape = "number or dice"
 	// ShapeEntries takes an object of words of the word's Holds place.
 	ShapeEntries Shape = "entries"
 )
@@ -99,6 +105,10 @@ type Word struct {
 	// Label is how a studio reads it to a person, lower-case first, with
 	// {value} where its value goes.
 	Label string
+	// OrWord, when set, is the word of the same place that stands where this one
+	// would: the holder writes exactly one of the two, so neither is Required
+	// alone. Empty for a word with no such partner.
+	OrWord string
 }
 
 // WordsInput asks for the table of words. It has no fields today.
@@ -137,6 +147,7 @@ type entry struct {
 	values   []value
 	holds    Place
 	bounds   *Bounds
+	orWord   string
 }
 
 // value is one closed value and what it maps to. The mapping is never shown to
@@ -153,7 +164,7 @@ type value struct {
 func (e entry) public() Word {
 	w := Word{
 		Word: e.name, Place: e.place, Shape: e.shape, Holds: e.holds,
-		Required: e.required, Label: e.label,
+		Required: e.required, Label: e.label, OrWord: e.orWord,
 	}
 	if e.bounds != nil {
 		b := *e.bounds
@@ -193,15 +204,23 @@ var table = []entry{
 		{word: "long rest", label: "a long rest", reset: coreResources.ResetLongRest},
 	}},
 
-	{place: PlaceLetsEntry, name: wordUse, shape: ShapeOneOf, required: true, label: "lets its holder use {value}", values: abilityValues()},
+	{place: PlaceLetsEntry, name: wordUse, shape: ShapeOneOf, orWord: wordGive, label: "lets its holder use {value}", values: abilityValues()},
 	{place: PlaceLetsEntry, name: wordWith, shape: ShapeEntries, holds: PlaceWith, label: "the values the ability is used with"},
 	{place: PlaceLetsEntry, name: wordCost, shape: ShapeEntries, holds: PlaceCost, label: "what one use costs the item"},
 	{place: PlaceLetsEntry, name: wordUses, shape: ShapeEntries, holds: PlaceUses, label: "how many times it can be used before it comes back"},
 
+	{place: PlaceLetsEntry, name: wordGive, shape: ShapeEntries, holds: PlaceGive, orWord: wordUse, label: "gives its holder an effect"},
+
 	{place: PlaceCost, name: wordCharges, shape: ShapeWholeNumber, required: true, bounds: &Bounds{Min: 1, NoMax: true}, label: "costs {value} of the item's charges"},
+	{place: PlaceCost, name: wordAction, shape: ShapeOneOf, label: "the action one use takes", values: []value{
+		{word: features.HealActionBonus, label: "costs a bonus action"},
+		{word: features.HealActionMain, label: "costs the turn's action"},
+	}},
 
 	{place: PlaceUses, name: wordMax, shape: ShapeWholeNumber, required: true, bounds: &Bounds{Min: 1, Max: 1000}, label: "can be used {value} times"},
 	{place: PlaceUses, name: wordRefills, shape: ShapeEntries, holds: PlaceRefills, label: "when its uses come back"},
+
+	{place: PlaceGive, name: wordHeal, shape: ShapeAmount, required: true, bounds: &Bounds{Min: features.HealFixedMin, Max: features.HealFixedMax}, label: "regains {value} hit points"},
 }
 
 // abilityValues is every named ability as a value of `use`, each with the

@@ -40,6 +40,9 @@ const (
 	wordWith    = "with"
 	wordCost    = "cost"
 	wordUses    = "uses"
+	wordGive    = "give"
+	wordAction  = "action"
+	wordHeal    = "heal"
 
 	chargesPool = "charges"
 )
@@ -207,7 +210,7 @@ func (c *compiler) lets(raw json.RawMessage, held int) (map[string]Grant, map[st
 			return nil, nil, err
 		}
 		if _, dup := grants[name]; dup {
-			return nil, nil, c.refuse("`use` names %q more than once; each entry uses a different ability", strings.ReplaceAll(name, "-", " "))
+			return nil, nil, c.refuse("lets writes %q more than once; each entry is a different ability or effect", strings.ReplaceAll(name, "-", " "))
 		}
 		grants[name] = grant
 		if pool != nil {
@@ -225,32 +228,41 @@ func (c *compiler) entry(raw json.RawMessage, where string, held int) (string, G
 	if err := c.allowed(obj, where, wordsAt(PlaceLetsEntry)...); err != nil {
 		return "", Grant{}, nil, err
 	}
-	useRaw, ok := obj[wordUse]
-	if !ok {
-		return "", Grant{}, nil, c.refuse("%s has no `use`; it is one of %s", where, strings.Join(features.NamedAbilities(), ", "))
+	useRaw, hasUse := obj[wordUse]
+	giveRaw, hasGive := obj[wordGive]
+	switch {
+	case hasUse && hasGive:
+		return "", Grant{}, nil, c.refuse("%s writes both `use` and `give`; an entry writes one of them: `use` names an ability, `give` writes an effect", where)
+	case !hasUse && !hasGive:
+		return "", Grant{}, nil, c.refuse("%s has neither `use` nor `give`; `use` is one of %s and `give` is written with %s",
+			where, strings.Join(features.NamedAbilities(), ", "), strings.Join(wordsAt(PlaceGive), ", "))
 	}
-	var use string
-	_ = json.Unmarshal(useRaw, &use)
-	ref, ok := features.NamedAbility(use)
-	if !ok {
-		return "", Grant{}, nil, c.refuse("%s: `use` is %s; it is one of %s", where, string(bytes.TrimSpace(useRaw)), strings.Join(features.NamedAbilities(), ", "))
-	}
-	grant := Grant{Ability: ref}
-	if with, ok := obj[wordWith]; ok {
-		if _, err := c.object(with, where+" `with`"); err != nil {
+	var cost map[string]json.RawMessage
+	if costRaw, ok := obj[wordCost]; ok {
+		if cost, err = c.object(costRaw, where+" `cost`"); err != nil {
 			return "", Grant{}, nil, err
 		}
-		grant.Parameters = slices.Clone(bytes.TrimSpace(with))
+		if err := c.allowed(cost, where+" `cost`", wordsAt(PlaceCost)...); err != nil {
+			return "", Grant{}, nil, err
+		}
 	}
-	if err := features.ValidateParameters(&features.ValidateParametersInput{Ref: ref, Parameters: grant.Parameters}); err != nil {
-		return "", Grant{}, nil, c.refuse("%s `with` for %q: %v", where, use, err)
+	var (
+		name  string
+		grant Grant
+	)
+	if hasGive {
+		name, grant, err = c.give(giveRaw, obj, cost, where)
+	} else {
+		name, grant, err = c.use(useRaw, obj, cost, where)
+	}
+	if err != nil {
+		return "", Grant{}, nil, err
 	}
 	if _, ok := obj[wordUses]; ok {
 		if _, ok := obj[wordCost]; ok {
 			return "", Grant{}, nil, c.refuse("%s has both `cost` and `uses`; a use is paid from %s's charges or from the entry's own uses, not both", where, c.noun)
 		}
 	}
-	name := strings.ReplaceAll(use, " ", "-")
 	var own *Pool
 	if usesRaw, ok := obj[wordUses]; ok {
 		if name == chargesPool {
@@ -267,14 +279,7 @@ func (c *compiler) entry(raw json.RawMessage, where string, held int) (string, G
 		grant.Pool = name
 		grant.Uses = 1
 	}
-	if costRaw, ok := obj[wordCost]; ok {
-		cost, err := c.object(costRaw, where+" `cost`")
-		if err != nil {
-			return "", Grant{}, nil, err
-		}
-		if err := c.allowed(cost, where+" `cost`", wordsAt(PlaceCost)...); err != nil {
-			return "", Grant{}, nil, err
-		}
+	if cost != nil {
 		chargesRaw, ok := cost[wordCharges]
 		if !ok {
 			return "", Grant{}, nil, c.refuse("%s `cost` names no `charges`; it is `charges`, a whole number of at least 1", where)
@@ -295,8 +300,70 @@ func (c *compiler) entry(raw json.RawMessage, where string, held int) (string, G
 		grant.Pool = chargesPool
 		grant.Uses = uses
 	}
-	if grant.Pool == "" && features.MustBeCounted(ref) {
-		return "", Grant{}, nil, c.refuse("%s: `use` is %q, which gives its user something for its count alone; write `uses` or a `cost`", where, use)
+	if grant.Pool == "" && features.MustBeCounted(grant.Ability) {
+		if hasGive {
+			return "", Grant{}, nil, c.refuse("%s `give` is paid from a count; write `cost` or `uses`", where)
+		}
+		return "", Grant{}, nil, c.refuse("%s: `use` is %q, which gives its user something for its count alone; write `uses` or a `cost`", where, strings.ReplaceAll(name, "-", " "))
 	}
 	return name, grant, own, nil
+}
+
+// use reads a `use` entry: a named ability and the values it is used with. It
+// returns the grant's name and the grant, not yet paid for.
+func (c *compiler) use(useRaw json.RawMessage, obj, cost map[string]json.RawMessage, where string) (string, Grant, error) {
+	if _, ok := cost[wordAction]; ok {
+		return "", Grant{}, c.refuse("%s `cost.action` belongs to `give`; a named ability brings its own action", where)
+	}
+	var use string
+	_ = json.Unmarshal(useRaw, &use)
+	ref, ok := features.NamedAbility(use)
+	if !ok && slices.Contains(wordsAt(PlaceGive), use) {
+		return "", Grant{}, c.refuse("%s: `use` is %q; %s is an effect, written `give: { %s: ... }`", where, use, use, use)
+	}
+	if !ok {
+		return "", Grant{}, c.refuse("%s: `use` is %s; it is one of %s", where, string(bytes.TrimSpace(useRaw)), strings.Join(features.NamedAbilities(), ", "))
+	}
+	grant := Grant{Ability: ref}
+	if with, ok := obj[wordWith]; ok {
+		if _, err := c.object(with, where+" `with`"); err != nil {
+			return "", Grant{}, err
+		}
+		grant.Parameters = slices.Clone(bytes.TrimSpace(with))
+	}
+	if err := features.ValidateParameters(&features.ValidateParametersInput{Ref: ref, Parameters: grant.Parameters}); err != nil {
+		return "", Grant{}, c.refuse("%s `with` for %q: %v", where, use, err)
+	}
+	return strings.ReplaceAll(use, " ", "-"), grant, nil
+}
+
+// give reads a `give` entry: an effect written in place, and the action its
+// use takes, which is the entry's `cost.action`.
+func (c *compiler) give(giveRaw json.RawMessage, obj, cost map[string]json.RawMessage, where string) (string, Grant, error) {
+	if _, ok := obj[wordWith]; ok {
+		return "", Grant{}, c.refuse("%s `with` belongs to `use`; a `give` heal takes its amount in `give.heal`", where)
+	}
+	give, err := c.object(giveRaw, where+" `give`")
+	if err != nil {
+		return "", Grant{}, err
+	}
+	if len(give) == 0 {
+		return "", Grant{}, c.refuse("%s `give` is empty; it is written with %s", where, strings.Join(wordsAt(PlaceGive), ", "))
+	}
+	if err := c.allowed(give, where+" `give`", wordsAt(PlaceGive)...); err != nil {
+		return "", Grant{}, err
+	}
+	action := ""
+	if raw, ok := cost[wordAction]; ok {
+		var written string
+		if json.Unmarshal(raw, &written) != nil || !slices.Contains(valueWords(PlaceCost, wordAction), written) {
+			return "", Grant{}, c.refuse("%s `cost.action` is %s; it is one of %s", where, string(bytes.TrimSpace(raw)), strings.Join(valueWords(PlaceCost, wordAction), ", "))
+		}
+		action = written
+	}
+	heal, err := features.GiveHeal(&features.GiveHealInput{Amount: give[wordHeal], Action: action})
+	if err != nil {
+		return "", Grant{}, c.refuse("%s `give.heal` %v", where, err)
+	}
+	return wordHeal, Grant{Ability: heal.Ability, Parameters: heal.Parameters}, nil
 }
