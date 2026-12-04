@@ -5,10 +5,12 @@ package dungeonspec_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 )
 
@@ -64,14 +66,14 @@ func TestEachWatchRefusalSaysItsReasonAtItsPath(t *testing.T) {
 	require.Empty(t, refusals(t, waysSite(t, watchWays(`{ potAtLeast: "4 sp" }`), "", "", plays("careful"), false, false, false)), "the control: a well formed watch is accepted")
 	const p = "games.ladys-favor.ways.eyes.watch"
 	for name, tc := range map[string]struct{ watch, path, says string }{
-		"both":         {`{ always: true, potAtLeast: "4 sp" }`, p, `way "eyes" watches both always and by the pot: write one`},
+		"two words":    {`{ potAtLeast: "4 sp 2 cp" }`, p + ".potAtLeast", "the pot is not an amount of coins"},
 		"nothing":      {`{}`, p, `way "eyes" has a watch that says nothing`},
 		"another word": {"sometimes", p, `"sometimes" is not a way of watching: write ` + "`watch: always`"},
-		"zero":         {`{ potAtLeast: "0 sp" }`, p + ".potAtLeast", `"0 sp" is not coins: a whole number above zero and its unit`},
-		"negative":     {`{ potAtLeast: "-3 sp" }`, p + ".potAtLeast", `"-3 sp" is not coins`},
-		"no unit":      {`{ potAtLeast: "4" }`, p + ".potAtLeast", `"4" is not coins`},
-		"not a number": {`{ potAtLeast: "lots sp" }`, p + ".potAtLeast", `"lots sp" is not coins`},
-		"not a coin":   {`{ potAtLeast: "4 zz" }`, p + ".potAtLeast", `"zz" is not a coin: they are cp, sp, ep, gp, pp`},
+		"zero":         {`{ potAtLeast: "0 sp" }`, p + ".potAtLeast", "the pot is not an amount of coins"},
+		"negative":     {`{ potAtLeast: "-3 sp" }`, p + ".potAtLeast", "the pot is not an amount of coins"},
+		"no unit":      {`{ potAtLeast: "4" }`, p + ".potAtLeast", "the pot is not an amount of coins"},
+		"not a number": {`{ potAtLeast: "lots sp" }`, p + ".potAtLeast", "the pot is not an amount of coins"},
+		"not a coin":   {`{ potAtLeast: "4 zz" }`, p + ".potAtLeast", "the pot is not an amount of coins"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			requireExactDefectPrefix(t, refusals(t, waysSite(t, watchWays(tc.watch), "", "", plays("careful"), false, false, false)), tc.path, tc.says)
@@ -82,4 +84,31 @@ func TestEachWatchRefusalSaysItsReasonAtItsPath(t *testing.T) {
 func TestAnUnknownKeyUnderWatchIsNamed(t *testing.T) {
 	requireExactDefectPrefix(t, refusals(t, waysSite(t, watchWays(`{ potAtleast: "4 sp" }`), "", "", plays("careful"), false, false, false)),
 		"games.ladys-favor.ways.eyes.watch.potAtleast", `"potAtleast" is not a key this build reads`)
+}
+
+func TestAlwaysIsWrittenAsTheWordNotAsAKeyUnderWatch(t *testing.T) {
+	requireExactDefectPrefix(t, refusals(t, waysSite(t, watchWays(`{ always: true }`), "", "", plays("careful"), false, false, false)),
+		"games.ladys-favor.ways.eyes.watch.always", "`always` is written `watch: always`, not as a key under `watch`")
+}
+
+// The pot is read as a table's stake and a seat's purse are: the same string
+// is the same copper in all three, so a unit or format accepted in one place is
+// accepted in the others. It fails the day the readers diverge.
+func TestThePotIsReadAsAStakeAndAPurseAre(t *testing.T) {
+	for _, coins := range []string{"4 sp", "1 pp", "3 gp", "7 cp", "2 ep", "12 sp"} {
+		t.Run(coins, func(t *testing.T) {
+			source := waysSite(t, watchWays(`{ potAtLeast: "`+coins+`" }`), "", "", plays("careful"), false, false, false)
+			source = strings.Replace(source, `stake: "2 sp"`, `stake: "`+coins+`"`, 1)
+			source = strings.Replace(source, `purse: "5 sp"`, `purse: "`+coins+`"`, 1)
+			compiled, err := dungeonspec.Load([]byte(source))
+			require.NoError(t, err)
+			table := compiled.GameTables[0]
+			stake, err := currency.ParseCost(table.Stake)
+			require.NoError(t, err)
+			purse, err := currency.ParseCost(table.Seats[1].Purse)
+			require.NoError(t, err)
+			require.Equal(t, stake.Copper, table.Game.Ways["eyes"].Watch.PotAtLeast, "the stake and the pot read the same")
+			require.Equal(t, purse.Copper, table.Game.Ways["eyes"].Watch.PotAtLeast, "the purse and the pot read the same")
+		})
+	}
 }

@@ -5,14 +5,13 @@ Slice [rpg-project#1562](https://github.com/KirkDiggler/rpg-project/issues/1562)
 ## Shipped
 
 - `games.<id>.ways.<name>.watch`: the word `always`, or `{ potAtLeast: "4 sp" }`. No key, never watches. `CompiledWay.Watch *CompiledWatch{Always, PotAtLeast}`, omitted when empty, PotAtLeast in COPPER, one to one onto the rulebook's `WatchDef`.
-- Refusals at the way's path: both forms (`watch`), neither (`watch: {}`), a word other than `always` (`watch`), a pot that is not a whole number above zero with a unit, or whose unit is not a coin (`watch.potAtLeast`), an unknown key (`watch.<key>`).
+- Refusals at the way's path: an empty mapping (`watch: {}`), a word other than `always` (`watch`), a pot that is not an amount of coins (`watch.potAtLeast`), an unknown key (`watch.<key>`).
 - The read-back says it after what the way keeps: "and it watches every hand" / "and it watches when the pot is at least 4 sp".
 
 ## Decided
 
-- The mapping also takes `always: true`, so "both at once" is something an author can write and be told about; the rulebook refuses it the same way.
-- The encounter module does not import the currency package, so the coin words are read here (`cp 1, sp 10, ep 50, gp 100, pp 1000`), the same values; a stake is still carried as written.
-- A pot refusal says `potAtLeast`, not the shared coin refusal's `coins:`, which would name a key the author did not write.
+- ONE spelling: `watch: always` is the word and the mapping takes only `potAtLeast`. `always` as a key under `watch` is refused by the unknown-key rule, with a hint to write `watch: always`. So "both at once" cannot be written and has no refusal.
+- ONE coin reader: the pot goes through the dialect's own shape check for stakes and purses (`encounter.CoinsRefusal`) and then `currency.ParseCost`, the reader the host uses for a stake and a purse at launch. `rulebooks/dnd5e/currency` is now a dependency of the encounter module (`go.mod`: `rulebooks/dnd5e v0.278.0`); the root dnd5e module does not import encounter, so there is no cycle. A test pins that a string is the same copper as a stake, a purse and a pot.
 
 ## Found
 

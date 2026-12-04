@@ -3,7 +3,7 @@ module github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter
 go 1.27.0
 
 require (
-	github.com/KirkDiggler/rpg-toolkit/core v0.12.1
+	github.com/KirkDiggler/rpg-toolkit/core v0.12.2
 	github.com/KirkDiggler/rpg-toolkit/dice v0.3.2
 	github.com/KirkDiggler/rpg-toolkit/mind/behavior v0.31.0
 	github.com/KirkDiggler/rpg-toolkit/mind/machine v0.3.0
@@ -11,6 +11,7 @@ require (
 	github.com/KirkDiggler/rpg-toolkit/play/clock v0.2.0
 	github.com/KirkDiggler/rpg-toolkit/play/intel v0.5.0
 	github.com/KirkDiggler/rpg-toolkit/play/record v0.4.0
+	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.278.0
 	github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.17.0
 	github.com/KirkDiggler/rpg-toolkit/world v0.4.0
 	github.com/stretchr/testify v1.11.1
@@ -18,7 +19,7 @@ require (
 )
 
 require (
-	github.com/KirkDiggler/rpg-toolkit/events v0.6.2 // indirect
+	github.com/KirkDiggler/rpg-toolkit/events v0.6.3 // indirect
 	github.com/KirkDiggler/rpg-toolkit/game v0.1.0 // indirect
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/google/uuid v1.6.0 // indirect

@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
@@ -64,13 +64,12 @@ type WaySpec struct {
 
 // WatchSpec is when a way watches: the word `always`, or a mapping with the
 // pot, in coins written as a stake is ("4 sp"). It reads itself by hand
-// because the word and the mapping are two spellings of one key. Exactly one
-// of Always and PotAtLeast is meant; both, neither, and a word other than
-// `always` are carried to be refused at the way's own path ([wayWatchValues]).
-// The mapping also takes `always: true`, so that "both at once" is a thing an
-// author can write and be told about, as the rulebook's own check does.
+// because the word and the mapping are two spellings of one key; each is the
+// ONE way to write its thing, so the mapping takes only `potAtLeast`. An empty
+// mapping, a word other than `always` and a pot that is not coins are carried
+// to be refused at the way's own path ([wayWatchValues]).
 type WatchSpec struct {
-	Always     bool   `yaml:"always,omitempty" json:"always,omitempty"`
+	Always     bool   `yaml:"-" json:"always,omitempty"`
 	PotAtLeast string `yaml:"potAtLeast,omitempty" json:"potAtLeast,omitempty"`
 
 	// Word is a bare word that was written in place of `always`, kept only so
@@ -92,19 +91,18 @@ func (w *WatchSpec) UnmarshalYAML(value *yaml.Node) error {
 	case yaml.MappingNode:
 		for i := 0; i < len(value.Content); i += 2 {
 			switch key := value.Content[i].Value; key {
-			case "always", "potAtLeast":
+			case "potAtLeast":
 			default:
 				return fmt.Errorf("line %d: field %s not found in type dungeonspec.WatchSpec", value.Content[i].Line, key)
 			}
 		}
 		var obj struct {
-			Always     bool   `yaml:"always"`
 			PotAtLeast string `yaml:"potAtLeast"`
 		}
 		if err := value.Decode(&obj); err != nil {
 			return err
 		}
-		w.Always, w.PotAtLeast = obj.Always, obj.PotAtLeast
+		w.PotAtLeast = obj.PotAtLeast
 
 		return nil
 	}
@@ -424,23 +422,21 @@ func wayValues(p string, game GameSpec, add errSink) {
 	}
 }
 
-// coinUnits is what a coin word is worth in copper.
-var coinUnits = map[string]int{"cp": 1, "sp": 10, "ep": 50, "gp": 100, "pp": 1000}
-
-// coinsInCopper reads coins written as a stake is ("4 sp") into copper, or
-// says why it cannot.
-func coinsInCopper(coins string) (int, string) {
+// coinsInCopper reads coins written as a stake is ("4 sp") into copper, as
+// the host reads a table's stake and a seat's purse at launch: the shape the
+// dialect already checks for them ([encounter.CoinsRefusal]), then the one
+// reader of the rulebook's coins ([currency.ParseCost]). It reports false for
+// anything either refuses, and for nothing above zero.
+func coinsInCopper(coins string) (int, bool) {
 	if encounter.CoinsRefusal(coins) != "" {
-		return 0, fmt.Sprintf("%q is not coins: a whole number above zero and its unit, like `potAtLeast: \"4 sp\"`", coins)
+		return 0, false
 	}
-	fields := strings.Fields(coins)
-	unit, ok := coinUnits[fields[1]]
-	if !ok {
-		return 0, fmt.Sprintf("%q is not a coin: they are cp, sp, ep, gp, pp", fields[1])
+	money, err := currency.ParseCost(coins)
+	if err != nil || money.Copper <= 0 {
+		return 0, false
 	}
-	amount, _ := strconv.Atoi(fields[0])
 
-	return amount * unit, ""
+	return money.Copper, true
 }
 
 // wayWatchValues judges one way's watch: the way watches in one form or none.
@@ -450,13 +446,12 @@ func wayWatchValues(wp, name string, w *WatchSpec, add errSink) {
 	case w == nil:
 	case w.Word != "":
 		add(wp+".watch", fmt.Sprintf("%q is not a way of watching: write `watch: always` or `watch: { potAtLeast: \"4 sp\" }`", w.Word))
-	case w.Always && w.PotAtLeast != "":
-		add(wp+".watch", fmt.Sprintf("way %q watches both always and by the pot: write one", name))
-	case !w.Always && w.PotAtLeast == "":
+	case w.Always:
+	case w.PotAtLeast == "":
 		add(wp+".watch", fmt.Sprintf("way %q has a watch that says nothing: write `watch: always` or `watch: { potAtLeast: \"4 sp\" }`", name))
-	case w.PotAtLeast != "":
-		if _, why := coinsInCopper(w.PotAtLeast); why != "" {
-			add(wp+".watch.potAtLeast", why)
+	default:
+		if _, ok := coinsInCopper(w.PotAtLeast); !ok {
+			add(wp+".watch.potAtLeast", `the pot is not an amount of coins: write an amount of coins, as "4 sp"`)
 		}
 	}
 }
