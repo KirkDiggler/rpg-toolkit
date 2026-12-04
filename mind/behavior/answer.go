@@ -135,6 +135,19 @@ type Answer struct {
 	// it did before the word existed and no compiled table moves.
 	Activate string `json:",omitempty"`
 
+	// Play names a WAY OF PLAYING (rpg-project#1560): the word an author
+	// writes as `play: careful`. What a way is, which ones exist and where the
+	// word may be used are the caller's; this module carries the word and
+	// never reads it, as it carries [Answer.Say].
+	//
+	// IT IS NEVER GATED: a row that plays is a candidate whenever its own
+	// `when` holds, and a temperament loads it at 100, because a way of playing
+	// a game is neither moving nor striking nor standing still.
+	//
+	// OMITTED WHEN EMPTY, so a row that plays nothing marshals exactly as it
+	// did before the word existed and no compiled table moves.
+	Play string `json:",omitempty"`
+
 	// Away walks away from the selected member, this turn's movement — the
 	// coward's run. Command's and Dissonant Whispers' compelled walks keep
 	// their own engine-driven its own router path and do not pass through the
@@ -160,7 +173,7 @@ type Answer struct {
 	// lands on it, a second die rolls over its own candidates ([Pick]).
 	//
 	// A GROUP CARRIES NO WORD. Its answer is its rows, so a group row sets no
-	// Hold, Attack, Toward, Dash, Activate, Away, Flee, Search, Say or Fact, and holds at
+	// Hold, Attack, Toward, Dash, Activate, Play, Away, Flee, Search, Say or Fact, and holds at
 	// least one row ([Answer.Validate], ErrBadGroup). Groups nest, to
 	// [MaxGroupDepth] (R14).
 	//
@@ -317,7 +330,7 @@ func (a *Answer) words() []string {
 		set  bool
 	}{
 		{"`hold`", a.Hold}, {"`attack`", a.Attack != nil}, {"`toward`", a.Toward != nil},
-		{"`dash`", a.Dash != nil}, {"`activate`", a.Activate != ""}, {"`away`", a.Away != nil}, {"`flee`", a.Flee}, {"`search`", a.Search != nil},
+		{"`dash`", a.Dash != nil}, {"`activate`", a.Activate != ""}, {"`play`", a.Play != ""}, {"`away`", a.Away != nil}, {"`flee`", a.Flee}, {"`search`", a.Search != nil},
 		{"`say`", a.Say != ""}, {"`fact`", a.Fact != ""}, {"`activity`", a.Activity != nil},
 	} {
 		if w.set {
