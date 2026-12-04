@@ -110,6 +110,8 @@ func (s *HealingSuite) TestAFixedHealRollsNoDieAndHealsExactlyItsBonus() {
 	s.Require().NoError(err)
 	s.Equal(8, rolled.Total, "dice show the roller is asked when there are dice")
 	s.Equal(1, asked.calls)
+	s.Require().Len(rolled.Components, 2, "the dice resolve holds a dice component and the bonus")
+	s.Require().NotNil(rolled.Components[0].Dice, "the dice component is there to be found by the same reader")
 
 	fixed := healing.Declaration{Modifiers: []healing.Modifier{{Source: itemSource(), Amount: 5}}}
 	s.Require().NoError(fixed.Validate())

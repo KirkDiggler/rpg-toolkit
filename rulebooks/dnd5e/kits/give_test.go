@@ -131,16 +131,24 @@ func TestEveryRefusalOfAGiveEntryReadsAsAnAuthorWouldRead(t *testing.T) {
 
 }
 
-// A `use` entry is refused `use: heal`: heal is an effect a thing gives, not an
-// ability a thing names.
-func TestHealIsNotAWordOfUse(t *testing.T) {
-	_, err := kits.Compile(&kits.CompileInput{Holder: statBlockHolder, Charges: json.RawMessage(`{"max": 1}`),
-		Lets: json.RawMessage(`[{"use": "second wind", "with": {"level": 1}, "cost": {"charges": 1}}]`)})
-	require.NoError(t, err, "a word of `use` compiles in the same shape")
-	_, err = kits.Compile(&kits.CompileInput{Holder: statBlockHolder, Charges: json.RawMessage(`{"max": 1}`),
-		Lets: json.RawMessage(`[{"use": "heal", "cost": {"charges": 1}}]`)})
+// A word that `give` knows and `use` does not is refused with the way to write
+// it; a word neither knows keeps the sentence that offers the words of `use`.
+func TestAnEffectWrittenWithUseIsToldToUseGiveAndAWordNeitherKnowsIsNot(t *testing.T) {
+	compile := func(entry string) error {
+		_, err := kits.Compile(&kits.CompileInput{Holder: statBlockHolder, Charges: json.RawMessage(`{"max": 1}`),
+			Lets: json.RawMessage(`[` + entry + `]`)})
+		return err
+	}
+	require.NoError(t, compile(`{"use": "second wind", "with": {"level": 1}, "cost": {"charges": 1}}`), "a word of `use` compiles in the same shape")
+	require.NoError(t, compile(`{"give": {"heal": 5}, "cost": {"charges": 1}}`), "and so does the effect written with `give`")
+
+	err := compile(`{"use": "heal", "cost": {"charges": 1}}`)
 	require.Error(t, err)
-	assert.Equal(t, statBlock+": lets[0]: `use` is \"heal\"; it is one of action surge, rage, second wind", err.Error())
+	assert.Equal(t, statBlock+": lets[0]: `use` is \"heal\"; heal is an effect, written `give: { heal: ... }`", err.Error())
+
+	err = compile(`{"use": "fireball", "cost": {"charges": 1}}`)
+	require.Error(t, err)
+	assert.Equal(t, statBlock+": lets[0]: `use` is \"fireball\"; it is one of action surge, rage, second wind", err.Error())
 }
 
 // Test 9: the labels an author reads.

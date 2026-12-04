@@ -318,6 +318,9 @@ func (c *compiler) use(useRaw json.RawMessage, obj, cost map[string]json.RawMess
 	var use string
 	_ = json.Unmarshal(useRaw, &use)
 	ref, ok := features.NamedAbility(use)
+	if !ok && slices.Contains(wordsAt(PlaceGive), use) {
+		return "", Grant{}, c.refuse("%s: `use` is %q; %s is an effect, written `give: { %s: ... }`", where, use, use, use)
+	}
 	if !ok {
 		return "", Grant{}, c.refuse("%s: `use` is %s; it is one of %s", where, string(bytes.TrimSpace(useRaw)), strings.Join(features.NamedAbilities(), ", "))
 	}
