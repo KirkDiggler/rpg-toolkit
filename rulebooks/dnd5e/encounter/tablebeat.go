@@ -218,6 +218,8 @@ func whenShorthand(w *When) string {
 		return "threat " + string(w.Threat)
 	case w.Status != "":
 		return "status " + w.Status
+	case w.Number != nil:
+		return numberShorthand(w.Number)
 	case w.HitPoints != nil:
 		if w.HitPoints.Percent {
 			return "hit points at most " + strconv.Itoa(w.HitPoints.AtMost) + "%"
@@ -268,6 +270,23 @@ func verdictsOf(rows []behavior.RowVerdict) []map[string]interface{} {
 			verdict["roll"], verdict["of"] = r.Roll, r.Of
 		}
 		out = append(out, verdict)
+	}
+
+	return out
+}
+
+// numberShorthand is a `number` condition in the studio's compact words:
+// "pot at least 200", "pot at most 50", "pot at least 10 and at most 50".
+func numberShorthand(n *behavior.NumberWhen) string {
+	out := n.Name
+	if n.AtLeast != nil {
+		out += " at least " + strconv.Itoa(*n.AtLeast)
+	}
+	if n.AtMost != nil {
+		if n.AtLeast != nil {
+			out += " and"
+		}
+		out += " at most " + strconv.Itoa(*n.AtMost)
 	}
 
 	return out

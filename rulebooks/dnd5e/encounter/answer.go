@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
@@ -469,6 +470,11 @@ type answeredBy struct {
 	// empty for a spoken answer and for an intent that names nobody.
 	target MemberID
 
+	// numbers are the numbers the asker handed this ask ([AnswerNowInput.Numbers]),
+	// said in the record so a timeline can show why a row was chosen. Nil for
+	// every other pick.
+	numbers map[string]int
+
 	// to is the member the picked line is spoken to (rpg-project#923): the
 	// mover a `barred` or `approached` reaction answers, when the row says
 	// something. Empty everywhere else.
@@ -507,6 +513,20 @@ func answeredBeatBody(by answeredBy, chosen *Pick) map[string]interface{} {
 		"to":         string(by.to),
 		"say":        chosen.Answer.Say,
 		"fact":       string(chosen.Answer.Fact),
+	}
+	// THE NUMBERS HANDED, only when some were, sorted by name: a beat written
+	// without them is byte-identical to one written before they existed.
+	if len(by.numbers) > 0 {
+		names := make([]string, 0, len(by.numbers))
+		for name := range by.numbers {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		handed := make([]map[string]interface{}, 0, len(names))
+		for _, name := range names {
+			handed = append(handed, map[string]interface{}{"name": name, "value": by.numbers[name]})
+		}
+		body["numbers"] = handed
 	}
 	if chosen.Answer.Activity != nil {
 		body["activity"] = activityDataFrom(chosen.Answer.Activity)
@@ -864,6 +884,12 @@ func validateWhenWords(when *When) error {
 		// statuses exist is said at the dialect's door, and this module does
 		// not read inside an id, so there is nothing to refuse here.
 		return nil
+	case when.Number != nil:
+		// A NUMBER'S NAME IS THE ASKER'S, NOT THIS BUILD'S (rpg-project#1569): which
+		// numbers exist is the host's and the dialect's to say, the bounds are
+		// mind/behavior's to seal ([behavior.When.Validate], already asked), so
+		// there is nothing more to refuse here.
+		return nil
 	case when.HitPoints != nil:
 		// THE NUMBER IS mind/behavior's TO SEAL ([behavior.When.Validate],
 		// already asked of this entry): a share of the creature's own maximum
@@ -1067,6 +1093,18 @@ func cloneWhen(w When) When {
 	if w.HitPoints != nil {
 		hp := *w.HitPoints
 		out.HitPoints = &hp
+	}
+	if w.Number != nil {
+		number := *w.Number
+		if number.AtLeast != nil {
+			v := *number.AtLeast
+			number.AtLeast = &v
+		}
+		if number.AtMost != nil {
+			v := *number.AtMost
+			number.AtMost = &v
+		}
+		out.Number = &number
 	}
 	if w.Not != nil {
 		inner := cloneWhen(*w.Not)

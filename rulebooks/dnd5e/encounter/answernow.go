@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
@@ -29,6 +30,13 @@ type AnswerNowInput struct {
 	// Die is the CALLER's die. The encounter rolls nothing itself: a caller
 	// that already holds a verb's dice hands the same ones through.
 	Die dice.Roller
+
+	// Numbers are the numbers the asker hands this ask, by name: what a row's
+	// `number` condition reads (rpg-project#1569). THIS ASK'S ONLY: they are
+	// never stored, never saved and never read by another pick, so a `time`
+	// pick or a spoken answer holds none and a `number` row there is false.
+	// The encounter knows no name's meaning; a blank name is refused.
+	Numbers map[string]int
 }
 
 // AnswerNowOutput is the picked row's word and what it names.
@@ -69,6 +77,11 @@ func (e *Encounter) AnswerNow(in *AnswerNowInput) (*AnswerNowOutput, error) {
 	if !ok {
 		return nil, fmt.Errorf("answer now: %q is not a member of this encounter: %w", in.Creature, ErrNotMember)
 	}
+	for name := range in.Numbers {
+		if name == "" {
+			return nil, fmt.Errorf("answer now: a handed number has no name: %w", ErrBadAnswer)
+		}
+	}
 	rows := rowsFor(creature, in.Key)
 	if len(rows) == 0 {
 		return nil, fmt.Errorf("answer now: %w", noRowsReason(creature, in.Creature, in.Key))
@@ -77,6 +90,7 @@ func (e *Encounter) AnswerNow(in *AnswerNowInput) (*AnswerNowOutput, error) {
 	if err != nil {
 		return nil, fmt.Errorf("answer now: %w", err)
 	}
+	facts.Numbers = maps.Clone(in.Numbers)
 	chosen, err := behavior.Pick(context.Background(), &behavior.PickInput{
 		Key: in.Key, Table: Table{in.Key: rows}, Temper: creature.Temper, Facts: facts, Die: in.Die,
 	})
@@ -94,7 +108,7 @@ func (e *Encounter) AnswerNow(in *AnswerNowInput) (*AnswerNowOutput, error) {
 	if err := e.describeTable(in.Creature, "", in.Key, rows, creature.Temper, at); err != nil {
 		return nil, fmt.Errorf("answer now: %w", err)
 	}
-	body := answeredBeatBody(answeredBy{creature: in.Creature}, chosen)
+	body := answeredBeatBody(answeredBy{creature: in.Creature, numbers: in.Numbers}, chosen)
 	if err := e.appendAnsweredPayload(body, nil, at); err != nil {
 		return nil, err
 	}
