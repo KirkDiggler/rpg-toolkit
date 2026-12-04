@@ -10,7 +10,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 )
 
@@ -36,14 +35,12 @@ func TestAWayThatWatchesAlwaysCompilesAndCarriesIt(t *testing.T) {
 	require.Equal(t, dungeonspec.CompiledWay{Keep: "careful", Watch: &dungeonspec.CompiledWatch{Always: true}}, way)
 }
 
-func TestAWayThatWatchesByThePotCarriesItInCopper(t *testing.T) {
+func TestAWayThatWatchesByThePotCarriesTheCoinsAsWritten(t *testing.T) {
 	way := compileWatch(t, `{ potAtLeast: "4 sp" }`)
 	require.NotNil(t, way.Watch)
-	require.Equal(t, 40, way.Watch.PotAtLeast, "4 sp is 40 copper")
+	require.Equal(t, "4 sp", way.Watch.PotAtLeast, "carried as a stake is: the host turns it into copper at launch")
 	require.False(t, way.Watch.Always)
-	require.Equal(t, 1000, compileWatch(t, `{ potAtLeast: "1 pp" }`).Watch.PotAtLeast, "a platinum piece is 1000 copper")
-	require.Equal(t, 300, compileWatch(t, `{ potAtLeast: "3 gp" }`).Watch.PotAtLeast)
-	require.Equal(t, 7, compileWatch(t, `{ potAtLeast: "7 cp" }`).Watch.PotAtLeast)
+	require.Equal(t, "1 pp", compileWatch(t, `{ potAtLeast: "1 pp" }`).Watch.PotAtLeast)
 }
 
 func TestAWayWithNoWatchCarriesNoWatchKey(t *testing.T) {
@@ -56,7 +53,7 @@ func TestAWayWithNoWatchCarriesNoWatchKey(t *testing.T) {
 
 	watching, err := json.Marshal(compileWatch(t, `{ potAtLeast: "4 sp" }`))
 	require.NoError(t, err)
-	require.JSONEq(t, `{"keep":"careful","watch":{"potAtLeast":40}}`, string(watching))
+	require.JSONEq(t, `{"keep":"careful","watch":{"potAtLeast":"4 sp"}}`, string(watching))
 	always, err := json.Marshal(compileWatch(t, "always"))
 	require.NoError(t, err)
 	require.JSONEq(t, `{"keep":"careful","watch":{"always":true}}`, string(always))
@@ -73,7 +70,6 @@ func TestEachWatchRefusalSaysItsReasonAtItsPath(t *testing.T) {
 		"negative":     {`{ potAtLeast: "-3 sp" }`, p + ".potAtLeast", "the pot is not an amount of coins"},
 		"no unit":      {`{ potAtLeast: "4" }`, p + ".potAtLeast", "the pot is not an amount of coins"},
 		"not a number": {`{ potAtLeast: "lots sp" }`, p + ".potAtLeast", "the pot is not an amount of coins"},
-		"not a coin":   {`{ potAtLeast: "4 zz" }`, p + ".potAtLeast", "the pot is not an amount of coins"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			requireExactDefectPrefix(t, refusals(t, waysSite(t, watchWays(tc.watch), "", "", plays("careful"), false, false, false)), tc.path, tc.says)
@@ -91,24 +87,38 @@ func TestAlwaysIsWrittenAsTheWordNotAsAKeyUnderWatch(t *testing.T) {
 		"games.ladys-favor.ways.eyes.watch.always", "`always` is written `watch: always`, not as a key under `watch`")
 }
 
-// The pot is read as a table's stake and a seat's purse are: the same string
-// is the same copper in all three, so a unit or format accepted in one place is
-// accepted in the others. It fails the day the readers diverge.
-func TestThePotIsReadAsAStakeAndAPurseAre(t *testing.T) {
-	for _, coins := range []string{"4 sp", "1 pp", "3 gp", "7 cp", "2 ep", "12 sp"} {
+// The pot is judged as a table's stake and a seat's purse are: the same string
+// is accepted by all three or refused by all three, in the same words. It
+// A unit that is not a coin ("4 zz") has the shape and is accepted by all three:
+// the host refuses it at launch. It fails the day the pot skips the shape check the other two share.
+func TestThePotIsJudgedAsAStakeAndAPurseAre(t *testing.T) {
+	const refused = " is not an amount of coins: write an amount of coins, as "
+	for _, coins := range []string{"4 sp", "1 pp", "3 gp", "7 cp", "2 ep", "12 sp", "4 zz", "0 sp", "-3 sp", "4", "lots sp", "4 sp 2 cp", "4.5 sp", ""} {
 		t.Run(coins, func(t *testing.T) {
 			source := waysSite(t, watchWays(`{ potAtLeast: "`+coins+`" }`), "", "", plays("careful"), false, false, false)
 			source = strings.Replace(source, `stake: "2 sp"`, `stake: "`+coins+`"`, 1)
 			source = strings.Replace(source, `purse: "5 sp"`, `purse: "`+coins+`"`, 1)
-			compiled, err := dungeonspec.Load([]byte(source))
-			require.NoError(t, err)
-			table := compiled.GameTables[0]
-			stake, err := currency.ParseCost(table.Stake)
-			require.NoError(t, err)
-			purse, err := currency.ParseCost(table.Seats[1].Purse)
-			require.NoError(t, err)
-			require.Equal(t, stake.Copper, table.Game.Ways["eyes"].Watch.PotAtLeast, "the stake and the pot read the same")
-			require.Equal(t, purse.Copper, table.Game.Ways["eyes"].Watch.PotAtLeast, "the purse and the pot read the same")
+			said := map[string]string{}
+			for _, e := range refusals(t, source) {
+				for _, key := range []string{"stake", "purse", "potAtLeast"} {
+					if strings.HasSuffix(e.Path, "."+key) && strings.Contains(e.Message, refused) {
+						said[key] = e.Message[strings.Index(e.Message, refused) : strings.Index(e.Message, refused)+len(refused)]
+					}
+				}
+			}
+			if coins == "" {
+				// An empty pot is no pot: the watch says nothing, which is its own refusal.
+				require.NotContains(t, said, "potAtLeast")
+				return
+			}
+			if len(said) == 0 {
+				_, err := dungeonspec.Load([]byte(source))
+				require.NoError(t, err, "accepted by all three")
+				return
+			}
+			require.Len(t, said, 3, "refused by all three: %v", said)
+			require.Equal(t, said["stake"], said["potAtLeast"], "in the stake's words")
+			require.Equal(t, said["purse"], said["potAtLeast"], "in the purse's words")
 		})
 	}
 }

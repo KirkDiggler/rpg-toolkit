@@ -11,7 +11,6 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
@@ -210,10 +209,12 @@ type CompiledWay struct {
 }
 
 // CompiledWatch is when a way watches: every hand, or when the pot at the
-// guard's decision is at least PotAtLeast COPPER. Exactly one is set.
+// guard's decision is at least PotAtLeast, coins as the author wrote them
+// ("4 sp"), as a table's stake is carried; the host reads the unit and turns
+// it into copper at launch. Exactly one is set.
 type CompiledWatch struct {
-	Always     bool `json:"always,omitempty"`
-	PotAtLeast int  `json:"potAtLeast,omitempty"`
+	Always     bool   `json:"always,omitempty"`
+	PotAtLeast string `json:"potAtLeast,omitempty"`
 }
 
 // CompiledCheat is one cheat a game defines: a name, what it does (`turn`),
@@ -422,23 +423,6 @@ func wayValues(p string, game GameSpec, add errSink) {
 	}
 }
 
-// coinsInCopper reads coins written as a stake is ("4 sp") into copper, as
-// the host reads a table's stake and a seat's purse at launch: the shape the
-// dialect already checks for them ([encounter.CoinsRefusal]), then the one
-// reader of the rulebook's coins ([currency.ParseCost]). It reports false for
-// anything either refuses, and for nothing above zero.
-func coinsInCopper(coins string) (int, bool) {
-	if encounter.CoinsRefusal(coins) != "" {
-		return 0, false
-	}
-	money, err := currency.ParseCost(coins)
-	if err != nil || money.Copper <= 0 {
-		return 0, false
-	}
-
-	return money.Copper, true
-}
-
 // wayWatchValues judges one way's watch: the way watches in one form or none.
 // The reasons are the rulebook's own, in the file's words.
 func wayWatchValues(wp, name string, w *WatchSpec, add errSink) {
@@ -450,13 +434,13 @@ func wayWatchValues(wp, name string, w *WatchSpec, add errSink) {
 	case w.PotAtLeast == "":
 		add(wp+".watch", fmt.Sprintf("way %q has a watch that says nothing: write `watch: always` or `watch: { potAtLeast: \"4 sp\" }`", name))
 	default:
-		if _, ok := coinsInCopper(w.PotAtLeast); !ok {
+		if encounter.CoinsRefusal(w.PotAtLeast) != "" {
 			add(wp+".watch.potAtLeast", `the pot is not an amount of coins: write an amount of coins, as "4 sp"`)
 		}
 	}
 }
 
-// compiledWatch is the watch in copper, nil for none.
+// compiledWatch is the watch as written, nil for none.
 func compiledWatch(w *WatchSpec) *CompiledWatch {
 	if w == nil {
 		return nil
@@ -464,9 +448,8 @@ func compiledWatch(w *WatchSpec) *CompiledWatch {
 	if w.Always {
 		return &CompiledWatch{Always: true}
 	}
-	copper, _ := coinsInCopper(w.PotAtLeast)
 
-	return &CompiledWatch{PotAtLeast: copper}
+	return &CompiledWatch{PotAtLeast: strings.TrimSpace(w.PotAtLeast)}
 }
 
 // gameWayNames is every way name any game of the site defines, sorted: what a
