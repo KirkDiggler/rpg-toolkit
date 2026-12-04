@@ -112,7 +112,7 @@ type CompileOutput struct {
 	// DefinitionID is the status's definition inside Library.
 	DefinitionID string
 
-	// WhenGiven is what the status does once, when it is given, in the order
+	// WhenGiven is what the status does when it is given, in the order
 	// the author wrote it; nil when the author wrote no when_given. These are
 	// not effect parts and are not in Library: the caller runs them on a FIRST
 	// giving, and on a second giving only when Again is [AgainStartsOver]; for
@@ -134,7 +134,7 @@ type CompileOutput struct {
 	HoldsNothing bool
 }
 
-// WhenGivenKind names one thing a status does once, when it is given.
+// WhenGivenKind names one thing a status does when it is given.
 type WhenGivenKind string
 
 const (
@@ -152,7 +152,7 @@ const (
 	WhenGivenFadeIn WhenGivenKind = wordFadeIn
 )
 
-// WhenGivenAct is one thing a status does once, when it is given.
+// WhenGivenAct is one thing a status does when it is given.
 type WhenGivenAct struct {
 	// Kind is what is done.
 	Kind WhenGivenKind
@@ -178,7 +178,7 @@ type WhenGivenAct struct {
 // A status writes changes, when_given, or both. With changes (the key written,
 // even as []) it is as it always was: maintenance and again are required,
 // changes needs at least one change, and when_given runs on a first giving
-// only. Without changes the status HOLDS NOTHING: it writes name and
+// and, only when again is "starts over", on a second. Without changes the status HOLDS NOTHING: it writes name and
 // a when_given of at least one act, and no maintenance and no again, and is not given an until. It
 // compiles to its when_given and no library ([CompileOutput.HoldsNothing]).
 //
@@ -341,8 +341,8 @@ func (c *compiler) holds(top map[string]jsontext.Value) error {
 }
 
 // act reads one when_given entry: a word written alone (a string, `- fade_out`)
-// or an object of exactly one word that takes a value. Either is done once when
-// the status is given.
+// or an object of exactly one word that takes a value. Either is one thing done
+// when the status is given.
 func (c *compiler) act(raw jsontext.Value, path string, place Place) error {
 	var written string
 	if err := jsonv2.Unmarshal(raw, &written); err == nil {
