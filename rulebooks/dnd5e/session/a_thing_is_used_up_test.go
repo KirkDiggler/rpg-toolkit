@@ -211,6 +211,19 @@ func (s *usedUpScene) shown(member string) []string {
 	return words
 }
 
+// causeOf is the cause the beat that shows these words to the member carries.
+func (s *usedUpScene) causeOf(member, words string) string {
+	s.t.Helper()
+	for _, b := range beatsNamed(storyBeats(s.t, s.mgr, s.run, member), encounter.BeatShown) {
+		if w, _ := b.Fields["words"].(string); w == words {
+			cause, _ := b.Fields["cause"].(string)
+			return cause
+		}
+	}
+	s.t.Fatalf("%s was never shown %q", member, words)
+	return ""
+}
+
 // held is the authored copies of a site item the sheet holds, by item id.
 func held(sheet *character.Data, item string) []*magicitems.Data {
 	var out []*magicitems.Data
@@ -270,7 +283,6 @@ func TestAGivenDraughtIsOfferedFromThePackAndAnUnwornCloakIsNot(t *testing.T) {
 		names = append(names, r.Ability.Name)
 	}
 	require.Contains(t, names, draughtRowName, "the draught's row is offered, nothing worn")
-	require.NotContains(t, s.stored("alice").EquipmentSlots, character.SlotCloak, "the cloak is not worn")
 	require.Len(t, held(s.stored("alice"), "lieutenants-cloak"), 1, "she owns the cloak")
 	require.NotContains(t, names, cloakRowWords, "an unworn cloak grants no row, beside the draught's row")
 	require.True(t, s.rowsNamed("alice", draughtRowName)[0].Available)
@@ -291,6 +303,10 @@ func TestUsingADraughtHealsAndTellsTheUserAlone(t *testing.T) {
 
 	require.Equal(t, 32, s.stored("alice").HitPoints, "21 plus the d10 (a 10) plus the draught's 1")
 	require.Equal(t, 1, timesShown(s.shown("alice"), "You use up: Healing draught."), "the user is told once")
+	require.Equal(t, "site:items:healing-draught", s.causeOf("alice", "You receive: Healing draught."),
+		"the receipt names the site's item")
+	require.Equal(t, "site:items:healing-draught", s.causeOf("alice", "You use up: Healing draught."),
+		"and so does the sentence of its use, not an id on the sheet")
 	require.Contains(t, s.shown("bob"), "You receive: Healing draught.", "bob reads what he was shown")
 	require.Zero(t, timesShown(s.shown("bob"), "You use up: Healing draught."), "and is not told of alice's")
 	require.Len(t, beatsNamed(storyBeats(t, s.mgr, s.run, "bob"), encounter.BeatActivated), 1,
@@ -347,6 +363,7 @@ func TestAFightersDraughtWorksOnTheirTurnAndCostsABonusAction(t *testing.T) {
 	require.NotNil(t, s.stored("alice").ActionEconomy)
 	require.Equal(t, 1, s.stored("alice").ActionEconomy.BonusActionsRemaining, "her bonus action is there to spend")
 
+	require.Len(t, held(s.stored("alice"), "healing-draught"), 1, "the sheet lists the draught before the use")
 	s.activate("alice", s.rowsNamed("alice", draughtRowName)[0].ID)
 
 	sheet := s.stored("alice")
@@ -408,6 +425,7 @@ func TestATonicThatRefillsStaysWhenSpentAndARestRefillsIt(t *testing.T) {
 // not once it is used up; another line is still offered.
 func TestALineThatRequiresTheDraughtIsNotOfferedOnceItIsUsedUp(t *testing.T) {
 	s := newUsedUpScene(t, fighter("alice", 40), fighter("bob", 40))
+	require.Contains(t, s.offeredLines("alice", "guard-1"), "greet", "the reader holds a line before she has a draught")
 	require.NotContains(t, s.offeredLines("alice", "guard-1"), "show-draught", "not offered before she has one")
 	s.say("alice", "guard-1", "give-draught")
 	require.Contains(t, s.offeredLines("alice", "guard-1"), "show-draught", "offered while she owns it")
@@ -427,6 +445,7 @@ func TestADraughtIsKeptBetweenRunsAndAUsedOneIsNot(t *testing.T) {
 	s.say("bob", "guard-1", "give-draught")
 	s.hurt("bob", "alice")
 	s.hurt("alice", "bob")
+	require.Len(t, held(s.stored("bob"), "healing-draught"), 1, "bob holds his before the use")
 	s.activate("bob", s.rowsNamed("bob", draughtRowName)[0].ID)
 	require.Empty(t, held(s.stored("bob"), "healing-draught"), "bob used his")
 

@@ -94,6 +94,13 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		enc = scope.enc
 	}
 
+	// 1b. WHAT WAS USED UP is worded now, while the sheets still hold the
+	// things: step 2 writes the sheets without them.
+	used, err := m.usedUpWords(ctx, scope, out)
+	if err != nil {
+		return nil, err
+	}
+
 	// 2. Sheets, before any beat: the record consults who is standing, and
 	// standingSeam answers out of exactly these stores.
 	if err := m.saveDirty(ctx, scope, out); err != nil {
@@ -115,7 +122,7 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 
 	// 3b. WHAT WAS USED UP is told after the beat of what used it, to the
 	// member whose spend used it up, alone.
-	if err := tellUsedUp(enc, out); err != nil {
+	if err := tellUsedUp(enc, used); err != nil {
 		return nil, unrecorded(err)
 	}
 
@@ -155,27 +162,60 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	return &landed{Saved: report, Delivery: delivery}, nil
 }
 
-// tellUsedUp shows each member whose spend used a thing up "You use up:
-// <name>.", through the door "You receive:" and "You hand over:" travel (a
-// words beat shown to that one member, [Manager.landGiven]).
+// usedUpShown is one sentence of what a spend used up, worded, to one member.
+type usedUpShown struct {
+	member encounter.MemberID
+	words  string
+	cause  core.Ref
+}
+
+// usedUpWords words each [resolution.Output.UsedUp] entry: "You use up:
+// <Name>." for the member whose spend used the thing up, with the cause the
+// other sentences of a thing carry, "You receive:" and "You hand over:":
+// `site/items/<the site's item id>`.
 //
 // THE SESSION READS, IT NEVER WORKS IT OUT (rpg-project#1537): the character
-// that paid says what its spend used up, resolution passes that on in
-// [resolution.Output.UsedUp], and the thing is already gone from that
-// character's entry in the output's dirty sheets, which [Manager.saveDirty]
-// has written. An entry's CharacterID is the id of the sheet that paid, which
-// is the member's id as for every dirty sheet. The cause is the used thing's
-// id on the sheet, as a site item.
+// that paid says what its spend used up and resolution passes that on. An
+// entry names the instance, and the instance's own record says where it was
+// copied from (its stamp), so the member's sheet as the session held it BEFORE
+// this output is read by that id. No two inventories are compared. It runs
+// before [Manager.saveDirty], which writes the sheet without the thing.
 //
-// It runs once per output, and a resumed pause's output does not repeat an
-// earlier one's entries. A member the encounter does not hold is
-// [encounter.ErrNotMember] by the encounter's own words.
-func tellUsedUp(enc *encounter.Encounter, out *resolution.Output) error {
+// A thing the sheet does not hold, or one with no site stamp (nothing a door
+// reaches today: given and looted things are stamped), is still told, with the
+// cause `session/used-up/<instance id>`, which is no `site/items` ref.
+func (m *Manager) usedUpWords(ctx context.Context, scope *writeScope, out *resolution.Output) ([]usedUpShown, error) {
+	if len(out.UsedUp) == 0 {
+		return nil, nil
+	}
+	sheets := m.sheetsFor(scope)
+	told := make([]usedUpShown, 0, len(out.UsedUp))
 	for _, used := range out.UsedUp {
+		before, err := sheets.load(ctx, "used up", used.CharacterID)
+		if err != nil {
+			return nil, err
+		}
+		cause := core.Ref{Module: "session", Type: "used-up", ID: core.ID(used.ItemID)}
+		for i := range before.Inventory {
+			row := before.Inventory[i].Authored
+			if row != nil && row.ID == used.ItemID && row.From.Item != "" {
+				cause = core.Ref{Module: "site", Type: "items", ID: core.ID(row.From.Item)}
+			}
+		}
+		told = append(told, usedUpShown{
+			member: encounter.MemberID(used.CharacterID), words: "You use up: " + used.Name + ".", cause: cause,
+		})
+	}
+	return told, nil
+}
+
+// tellUsedUp shows each worded sentence to its member alone, through the door
+// "You receive:" travels ([Manager.landGiven]): a words beat for that one
+// member. It runs once per output, after the beat of what used the thing up.
+func tellUsedUp(enc *encounter.Encounter, told []usedUpShown) error {
+	for _, t := range told {
 		if _, err := enc.Show(&encounter.ShowInput{
-			Member: encounter.MemberID(used.CharacterID), Show: encounter.ShowWords,
-			Words: "You use up: " + used.Name + ".",
-			Cause: core.Ref{Module: "site", Type: "items", ID: core.ID(used.ItemID)},
+			Member: t.member, Show: encounter.ShowWords, Words: t.words, Cause: t.cause,
 		}); err != nil {
 			return err
 		}
