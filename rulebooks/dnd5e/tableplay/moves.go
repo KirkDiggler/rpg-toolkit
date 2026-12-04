@@ -26,6 +26,10 @@ type DealInput struct {
 	Member  string
 	Wallets map[string]int
 	Roller  Roller
+
+	// Decider names the way each guard keeps. Nil is the default decider:
+	// best-two for every guard.
+	Decider Decider
 }
 
 // DealOutput is the result of Deal.
@@ -106,7 +110,7 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	if err := w.record(opened.Milestones, in.Member, nil); err != nil {
 		return nil, err
 	}
-	if err := w.finish(ctx, in.Roller); err != nil {
+	if err := w.finish(ctx, in.Roller, in.Decider); err != nil {
 		return nil, err
 	}
 	return &DealOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
@@ -183,6 +187,10 @@ type KeepInput struct {
 	Member string
 	Picks  []int
 	Roller Roller
+
+	// Decider names the way each guard keeps. Nil is the default decider:
+	// best-two for every guard.
+	Decider Decider
 }
 
 // KeepOutput is the result of Keep.
@@ -215,7 +223,7 @@ func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 	if err := w.record(keep.Milestones, "", keep); err != nil {
 		return nil, err
 	}
-	if err := w.finish(ctx, in.Roller); err != nil {
+	if err := w.finish(ctx, in.Roller, in.Decider); err != nil {
 		return nil, err
 	}
 	return &KeepOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil

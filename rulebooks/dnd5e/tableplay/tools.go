@@ -57,6 +57,10 @@ type FoldSeatInput struct {
 	Data   SittingData
 	Member string
 	Roller Roller
+
+	// Decider names the way each guard keeps. Nil is the default decider:
+	// best-two for every guard.
+	Decider Decider
 }
 
 // FoldSeatOutput is the result of FoldSeat.
@@ -96,7 +100,7 @@ func FoldSeat(ctx context.Context, in *FoldSeatInput) (*FoldSeatOutput, error) {
 	if err := w.record(folded.Milestones, "", nil); err != nil {
 		return nil, err
 	}
-	if err := w.finish(ctx, in.Roller); err != nil {
+	if err := w.finish(ctx, in.Roller, in.Decider); err != nil {
 		return nil, err
 	}
 
@@ -108,6 +112,10 @@ type UnseatInput struct {
 	Data   SittingData
 	Member string
 	Roller Roller
+
+	// Decider names the way each guard keeps. Nil is the default decider:
+	// best-two for every guard.
+	Decider Decider
 }
 
 // UnseatOutput is the result of Unseat.
@@ -133,7 +141,7 @@ func Unseat(ctx context.Context, in *UnseatInput) (*UnseatOutput, error) {
 	if !w.seated(in.Member) {
 		return nil, fmt.Errorf("%w: %s", ErrNotSeated, in.Member)
 	}
-	if err := w.takeOff(ctx, in.Member, in.Roller); err != nil {
+	if err := w.takeOff(ctx, in.Member, in.Roller, in.Decider); err != nil {
 		return nil, err
 	}
 

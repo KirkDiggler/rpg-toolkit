@@ -96,7 +96,8 @@ func playTheFixedHand(t *testing.T, mod func(*tableplay.DealInput, *tableplay.Ke
 
 // TestAHandWithTheDefaultIsStepForStepAsOnMain pins a seeded hand of three
 // guards and one player, played to the settle, to a file written from the code
-// before a guard's way had a name.
+// before a guard's way had a name: with no decider, and with the default one,
+// the hand is byte for byte what it was.
 func TestAHandWithTheDefaultIsStepForStepAsOnMain(t *testing.T) {
 	got := playTheFixedHand(t, nil)
 	if os.Getenv("UPDATE_GOLDEN") != "" {
@@ -104,5 +105,15 @@ func TestAHandWithTheDefaultIsStepForStepAsOnMain(t *testing.T) {
 	}
 	want, err := os.ReadFile(goldenDefaultHand)
 	require.NoError(t, err, "run once with UPDATE_GOLDEN=1 on the code before the change")
-	require.Equal(t, string(want), string(got))
+	require.Equal(t, string(want), string(got), "a nil decider")
+
+	withDefault := playTheFixedHand(t, func(deal *tableplay.DealInput, keep *tableplay.KeepInput) {
+		if deal != nil {
+			deal.Decider = tableplay.DefaultDecider{}
+		}
+		if keep != nil {
+			keep.Decider = tableplay.DefaultDecider{}
+		}
+	})
+	require.Equal(t, string(want), string(withDefault), "the default decider")
 }
