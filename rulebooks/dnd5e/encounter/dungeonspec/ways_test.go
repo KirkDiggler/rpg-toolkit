@@ -251,3 +251,46 @@ func TestACreatureWithItsOwnBehaviorsIsJudgedByItsOwnNotTheFactions(t *testing.T
 		"behaviorDefinitions.mine.table.table[0].play",
 		`"threes" is not a way for creature "guard-3", which sits at a table of game "dice-poker"`)
 }
+
+// A creature with NO binding entry is still given the `monsters` faction's
+// behaviors by the compiler, so the seated pass judges it too (second review
+// of #2798).
+
+// unboundMonsters is the site where guard-3 has no monsterBindings entry and
+// the `monsters` faction carries the routine `plays`.
+func unboundMonsters(source string) string {
+	source = strings.Replace(source, "  - id: watch\ndispositions:",
+		"  - id: watch\n  - id: monsters\n    behaviors: [ { id: plays, use: plays } ]\ndispositions:", 1)
+
+	return strings.Replace(source, guard3, "", 1)
+}
+
+// seatGuard3AtLadysFavor puts guard-3 at the first table too.
+func seatGuard3AtLadysFavor(source string) string {
+	return strings.Replace(source, "      - npc: guard-2\n        purse: \"5 sp\"\n",
+		"      - npc: guard-2\n        purse: \"5 sp\"\n      - npc: guard-3\n        purse: \"1 sp\"\n", 1)
+}
+
+func TestAnUnboundCreatureSeatedAtAGameThatDefinesTheWayCompiles(t *testing.T) {
+	source := seatGuard3AtLadysFavor(unboundMonsters(waysSite(t, ladyWays, "", "", plays("threes"), false, false, false)))
+	require.NotContains(t, source, "guard-3:\n        faction", "the control: guard-3 has no binding entry")
+	compiled, err := dungeonspec.Load([]byte(source))
+	require.NoError(t, err)
+	require.Equal(t, "threes", tablePlay(t, compiled, "guard-3"), "the unbound creature carries the monsters faction's row")
+}
+
+func TestAnUnboundCreatureSeatedAtAGameLackingTheWayIsRefused(t *testing.T) {
+	const at = "behaviorDefinitions.plays.table.table[0].play"
+	source := unboundMonsters(waysSite(t, ladyWays, pokerGame, pokerTable, plays("threes"), false, false, false))
+	requireExactDefectPrefix(t, refusals(t, source), at,
+		`"threes" is not a way for creature "guard-3", which sits at a table of game "dice-poker": they are best-two, careful, reckless`)
+}
+
+func TestAnUnboundCreatureSeatedNowhereMayNameOnlyBuiltIns(t *testing.T) {
+	require.Empty(t, refusals(t, unboundMonsters(waysSite(t, ladyWays, "", "", plays("careful"), false, false, false))),
+		"the control: a built-in is fine")
+	requireExactDefectPrefix(t,
+		refusals(t, unboundMonsters(waysSite(t, ladyWays, "", "", plays("threes"), false, false, false))),
+		"behaviorDefinitions.plays.table.table[0].play",
+		`"threes" is not a way for creature "guard-3", which sits at no table, so it may name only the built-in ways`)
+}

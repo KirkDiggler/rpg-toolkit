@@ -369,9 +369,9 @@ func gameWayNames(games map[string]GameSpec) []string {
 // written: the rows of the `table` key of each definition its bindings use,
 // groups and bundle rows included.
 func playWordsOf(s *SingleRoomSpec, member string) []playWord {
-	if _, ok := s.Room.Gameplay.MonsterBindings[member]; !ok {
-		return nil
-	}
+	// A creature with NO binding entry is judged too: its zero binding has no
+	// faction, [sideOf] reads that as monsters, and the compiler binds the
+	// monsters faction's behaviors to it.
 	// THE BEHAVIORS THE COMPILER WILL GIVE THE CREATURE, not only the ones its
 	// binding lists: a binding with none gets its faction's, resolved by the
 	// one function [roomBehaviorInput] binds from (rpg-project#1562).
