@@ -86,7 +86,7 @@ room:
 // fixed number of times however many creatures the site places.
 func TestCompile_TheFloorIsBuiltAsOftenForTwentyCreaturesAsForTwo(t *testing.T) {
 	built := func(n int) int {
-		roomCellsBuilt = 0
+		roomCellsBuilt.Store(0)
 		compiled, err := Load([]byte(siteWithCreatures(n)))
 		if err != nil {
 			t.Fatalf("n=%d: %v", n, err)
@@ -96,7 +96,7 @@ func TestCompile_TheFloorIsBuiltAsOftenForTwentyCreaturesAsForTwo(t *testing.T) 
 		if got := len(compiled.Monsters); got != n {
 			t.Fatalf("n=%d: compiled %d creature placements", n, got)
 		}
-		return roomCellsBuilt
+		return int(roomCellsBuilt.Load())
 	}
 	two, twenty := built(2), built(20)
 	t.Logf("roomCellsBuilt: n=2 -> %d, n=20 -> %d", two, twenty)

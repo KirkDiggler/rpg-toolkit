@@ -6,6 +6,7 @@ package dungeonspec
 import (
 	"fmt"
 	"sort"
+	"sync/atomic"
 
 	"gopkg.in/yaml.v3"
 
@@ -76,10 +77,10 @@ type singleRoomCells struct {
 // roomCells is the frame of one room's walkable hexes.
 // roomCellsBuilt counts floor builds, for the test that pins that a site's
 // floor is built a fixed number of times however many creatures it places.
-var roomCellsBuilt int
+var roomCellsBuilt atomic.Int64
 
 func roomCells(gp *RoomGameplaySource) singleRoomCells {
-	roomCellsBuilt++
+	roomCellsBuilt.Add(1)
 	walkable := map[spatial.Position]bool{}
 	for _, c := range gp.floorCells() {
 		walkable[hexCell(c)] = true
