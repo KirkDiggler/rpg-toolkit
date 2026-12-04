@@ -26,14 +26,17 @@ func damagePartOutput(decl PartDeclaration) (generic.Output, error) {
 	return out, nil
 }
 func advantagePartOutput(decl PartDeclaration) (generic.Output, error) {
-	out := generic.Output{Kind: KindAdvantage, Params: jsontext.Value(decl.Params), When: decl.When, Amount: decl.Amount}
+	if !isRollEdge(decl.Kind) {
+		return generic.Output{}, fmt.Errorf("%q is not an advantage or disadvantage part", decl.Kind)
+	}
+	out := generic.Output{Kind: decl.Kind, Params: jsontext.Value(decl.Params), When: decl.When, Amount: decl.Amount}
 	if decl.OnTerminal != generic.EndPart {
-		return generic.Output{}, fmt.Errorf("advantage payload requires local part scope")
+		return generic.Output{}, fmt.Errorf("%s payload requires local part scope", decl.Kind)
 	}
 	if err := checkAdvantage(out); err != nil {
 		return generic.Output{}, err
 	}
-	m, err := advantageMeaning(out.Params)
+	m, err := rollEdgeMeaning(out.Kind, out.Params)
 	if err != nil {
 		return generic.Output{}, err
 	}

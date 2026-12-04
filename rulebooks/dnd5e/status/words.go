@@ -163,12 +163,13 @@ const (
 	wordAgain       = "again"
 	wordWhenGiven   = "when_given"
 
-	wordAdvantage  = "advantage"
-	wordResistance = "resistance"
-	wordDamage     = "damage"
-	wordMaxHP      = "max_hit_points"
-	wordInitiative = "initiative"
-	wordCannot     = "cannot"
+	wordAdvantage    = "advantage"
+	wordDisadvantage = "disadvantage"
+	wordResistance   = "resistance"
+	wordDamage       = "damage"
+	wordMaxHP        = "max_hit_points"
+	wordInitiative   = "initiative"
+	wordCannot       = "cannot"
 
 	wordHeal     = "heal"
 	wordFadeOut  = "fade_out"
@@ -233,12 +234,10 @@ var table = []entry{
 		{word: "ignored", label: "a second giving is ignored"},
 	}},
 
-	{place: PlaceChange, word: wordAdvantage, shape: ShapeOneOf, label: "advantage on {value}", values: []value{
-		{word: "checks", label: "advantage on checks", to: `{"on":"ability_check"}`, when: []string{wordAbility}},
-		{word: "saves", label: "advantage on saving throws", to: `{"on":"saving_throw"}`, when: []string{wordAbility}},
-		{word: "attacks", label: "advantage on attacks", to: `{"on":"attack","side":"by_holder"}`, when: []string{wordAbility, wordAttack}},
-		{word: "attacks against you", label: "attacks against the holder have advantage", to: `{"on":"attack","side":"against_holder"}`, when: []string{wordAbility, wordAttack}},
-	}},
+	{place: PlaceChange, word: wordAdvantage, shape: ShapeOneOf, label: "advantage on {value}", values: rollEdgeValues([4]string{
+		"advantage on checks", "advantage on saving throws", "advantage on attacks", "attacks against the holder have advantage"})},
+	{place: PlaceChange, word: wordDisadvantage, shape: ShapeOneOf, label: "disadvantage on {value}", values: rollEdgeValues([4]string{
+		"disadvantage on checks", "disadvantage on saving throws", "disadvantage on attacks", "attacks against the holder have disadvantage"})},
 	{place: PlaceChange, word: wordResistance, shape: ShapeListOf, label: "resistance to {value} damage", values: damageValues()},
 	{place: PlaceChange, word: wordDamage, shape: ShapeWholeNumber, label: "{value} to the damage the holder deals"},
 	{place: PlaceChange, word: wordMaxHP, shape: ShapePositiveWholeNumber, label: "raises the holder's hit point maximum by {value}"},
@@ -304,6 +303,19 @@ var changeKind = map[string]string{
 	wordDamage:     "damage_bonus",
 	wordMaxHP:      "hit_point_maximum",
 	wordInitiative: "initiative_bonus",
+}
+
+// rollEdgeValues is the four values of advantage and of disadvantage: the same
+// words, the same engine routes and the same when words, with the labels of the
+// direction. The two words share these values because the two kinds share one
+// implementation; only the label says which way.
+func rollEdgeValues(labels [4]string) []value {
+	return []value{
+		{word: "checks", label: labels[0], to: `{"on":"ability_check"}`, when: []string{wordAbility}},
+		{word: "saves", label: labels[1], to: `{"on":"saving_throw"}`, when: []string{wordAbility}},
+		{word: "attacks", label: labels[2], to: `{"on":"attack","side":"by_holder"}`, when: []string{wordAbility, wordAttack}},
+		{word: "attacks against you", label: labels[3], to: `{"on":"attack","side":"against_holder"}`, when: []string{wordAbility, wordAttack}},
+	}
 }
 
 func abilityValues() []value {

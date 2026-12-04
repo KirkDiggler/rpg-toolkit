@@ -87,8 +87,11 @@ func attachResistance(ctx context.Context, bus events.EventBus, out *generic.Bou
 	return detachSubscription(bus, id), nil
 }
 
+// attachAdvantage attaches an advantage part and a disadvantage part alike: the
+// kind names the direction, and the chain's own list of sources takes the
+// source the direction names. There is no second attach for disadvantage.
 func attachAdvantage(ctx context.Context, bus events.EventBus, out *generic.Bound, in BindInput) (generic.Detach, error) {
-	m, err := advantageMeaning(out.Params())
+	m, err := rollEdgeMeaning(out.Kind(), out.Params())
 	if err != nil {
 		return nil, err
 	}
@@ -96,19 +99,15 @@ func attachAdvantage(ctx context.Context, bus events.EventBus, out *generic.Boun
 		return attachAttackAdvantage(ctx, bus, out, in, m)
 	}
 	if m.domain == domainSave {
-		return attachSaveAdvantage(ctx, bus, out, in)
+		return attachSaveAdvantage(ctx, bus, out, in, m)
 	}
-	return attachCheckAdvantage(ctx, bus, out, in)
+	return attachCheckAdvantage(ctx, bus, out, in, m)
 }
 
-func attachSaveAdvantage(ctx context.Context, bus events.EventBus, out *generic.Bound, in BindInput) (generic.Detach, error) {
-	m, err := advantageMeaning(out.Params())
-	if err != nil {
-		return nil, err
-	}
+func attachSaveAdvantage(ctx context.Context, bus events.EventBus, out *generic.Bound, in BindInput, m meaning) (generic.Detach, error) {
 	id, err := dndevents.SavingThrowChain.On(bus).SubscribeWithChain(ctx, func(_ context.Context, event *dndevents.SavingThrowChainEvent, c chain.Chain[*dndevents.SavingThrowChainEvent]) (chain.Chain[*dndevents.SavingThrowChainEvent], error) {
 		if event == nil {
-			return c, fmt.Errorf("save advantage received nil event")
+			return c, fmt.Errorf("save %s received nil event", out.Kind())
 		}
 		if event.SaverID != out.Host().Holder {
 			return c, nil
@@ -118,7 +117,12 @@ func attachSaveAdvantage(ctx context.Context, bus events.EventBus, out *generic.
 			return c, err
 		}
 		return c, c.Add(combat.StageConditions, out.ID(), func(_ context.Context, e *dndevents.SavingThrowChainEvent) (*dndevents.SavingThrowChainEvent, error) {
-			e.AdvantageSources = append(e.AdvantageSources, dndevents.SaveModifierSource{Name: in.DisplayName, SourceType: conditionSourceType, SourceRef: out.Host().Ref, EntityID: in.Origin.EntityID})
+			source := dndevents.SaveModifierSource{Name: in.DisplayName, SourceType: conditionSourceType, SourceRef: out.Host().Ref, EntityID: in.Origin.EntityID}
+			if m.imposed {
+				e.DisadvantageSources = append(e.DisadvantageSources, source)
+			} else {
+				e.AdvantageSources = append(e.AdvantageSources, source)
+			}
 			return e, nil
 		})
 	})
@@ -128,14 +132,10 @@ func attachSaveAdvantage(ctx context.Context, bus events.EventBus, out *generic.
 	return detachSubscription(bus, id), nil
 }
 
-func attachCheckAdvantage(ctx context.Context, bus events.EventBus, out *generic.Bound, in BindInput) (generic.Detach, error) {
-	m, err := advantageMeaning(out.Params())
-	if err != nil {
-		return nil, err
-	}
+func attachCheckAdvantage(ctx context.Context, bus events.EventBus, out *generic.Bound, in BindInput, m meaning) (generic.Detach, error) {
 	id, err := dndevents.AbilityCheckChain.On(bus).SubscribeWithChain(ctx, func(_ context.Context, event *dndevents.AbilityCheckChainEvent, c chain.Chain[*dndevents.AbilityCheckChainEvent]) (chain.Chain[*dndevents.AbilityCheckChainEvent], error) {
 		if event == nil {
-			return c, fmt.Errorf("check advantage received nil event")
+			return c, fmt.Errorf("check %s received nil event", out.Kind())
 		}
 		if event.CheckerID != out.Host().Holder {
 			return c, nil
@@ -145,7 +145,12 @@ func attachCheckAdvantage(ctx context.Context, bus events.EventBus, out *generic
 			return c, err
 		}
 		return c, c.Add(combat.StageConditions, out.ID(), func(_ context.Context, e *dndevents.AbilityCheckChainEvent) (*dndevents.AbilityCheckChainEvent, error) {
-			e.AdvantageSources = append(e.AdvantageSources, dndevents.CheckModifierSource{Name: in.DisplayName, SourceType: conditionSourceType, SourceRef: out.Host().Ref, EntityID: in.Origin.EntityID})
+			source := dndevents.CheckModifierSource{Name: in.DisplayName, SourceType: conditionSourceType, SourceRef: out.Host().Ref, EntityID: in.Origin.EntityID}
+			if m.imposed {
+				e.DisadvantageSources = append(e.DisadvantageSources, source)
+			} else {
+				e.AdvantageSources = append(e.AdvantageSources, source)
+			}
 			return e, nil
 		})
 	})

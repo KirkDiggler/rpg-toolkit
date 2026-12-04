@@ -207,7 +207,9 @@ type compiler struct {
 	whenGiven   []WhenGivenAct
 	// holdsNothing is a status that wrote no changes: it is only its when_given.
 	holdsNothing bool
-	timed        bool // given for a number of rounds: carries a lapse part
+	// edges are the advantage and disadvantage changes read so far, by word, value and when.
+	edges map[string]*rollEdge
+	timed bool // given for a number of rounds: carries a lapse part
 }
 
 func (c *compiler) status(top map[string]jsontext.Value) error {
@@ -420,15 +422,17 @@ func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
 	at := path + "." + kind
 	part := map[string]any{}
 	var whenWords []string
+	var edge *rollEdge
 	switch kind {
-	case wordAdvantage:
+	case wordAdvantage, wordDisadvantage:
 		v, err := oneOf(e, fields[kind], at)
 		if err != nil {
 			return err
 		}
-		part["kind"] = "advantage"
+		part["kind"] = kind
 		part["params"] = json.RawMessage(v.to)
 		whenWords = v.when
+		edge = &rollEdge{word: kind, value: v.word}
 	case wordResistance:
 		types, err := listOf(e, fields[kind], at)
 		if err != nil {
@@ -464,9 +468,48 @@ func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
 		}
 		part["when"] = guard
 	}
+	if edge != nil {
+		if err := c.cancels(edge, part["when"], path); err != nil {
+			return err
+		}
+	}
 	key := fmt.Sprintf("change-%d", len(c.benefits))
 	c.parts[key] = part
 	c.benefits = append(c.benefits, key)
+	return nil
+}
+
+// rollEdge is one advantage or disadvantage change, kept to meet its opposite.
+type rollEdge struct {
+	word, value string
+	at          string
+}
+
+// cancels refuses a change whose opposite is already in this status with the
+// same value and the same when: advantage and disadvantage on one roll cancel
+// to one d20, so the pair can never do anything. Two entries of the SAME word
+// are not this: they stack as they always did. The refusal is worded to be true
+// whichever of the two was written first.
+func (c *compiler) cancels(edge *rollEdge, guard any, path string) error {
+	raw, err := jsonv2.Marshal(guard, jsonv2.Deterministic(true))
+	if err != nil {
+		return err
+	}
+	edge.at = path
+	key := edge.value + "|" + string(raw)
+	if c.edges == nil {
+		c.edges = map[string]*rollEdge{}
+	}
+	opposite := wordAdvantage
+	if edge.word == wordAdvantage {
+		opposite = wordDisadvantage
+	}
+	if other, ok := c.edges[opposite+"|"+key]; ok {
+		return refuse(path, "%s: %s: %s cancels %s: %s at %s, which has the same value and the same when: the roll is made with one d20 and neither does anything; remove one of the two entries", path, edge.word, edge.value, opposite, other.value, other.at)
+	}
+	if _, ok := c.edges[edge.word+"|"+key]; !ok {
+		c.edges[edge.word+"|"+key] = edge
+	}
 	return nil
 }
 

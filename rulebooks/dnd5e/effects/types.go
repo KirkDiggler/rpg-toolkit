@@ -17,6 +17,10 @@ const (
 	KindDamageBonus generic.KindName = "damage_bonus"
 	KindResistance  generic.KindName = "resistance"
 	KindAdvantage   generic.KindName = "advantage"
+	// KindDisadvantage is the other direction of KindAdvantage: the same four
+	// routes and params, the lower die kept. The two share one implementation;
+	// the kind named is the direction.
+	KindDisadvantage generic.KindName = "disadvantage"
 )
 
 // AttachmentIdentity identifies the exact local attachment and its generation.

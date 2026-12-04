@@ -1,0 +1,130 @@
+[
+ {
+  "ref": {
+   "module": "dnd5e",
+   "type": "conditions",
+   "id": "linked-effects"
+  },
+  "member_id": "B",
+  "address_source_id": "give",
+  "application_id": "give",
+  "role": "coordinator",
+  "origin": {
+   "ref": "site:statuses:probe",
+   "entity_id": "cook"
+  },
+  "bindings": {
+   "name": "Probe",
+   "parts": [
+    {
+     "key": "ends-0",
+     "kind": "end_on",
+     "params": {
+      "beat": "rest",
+      "reason": "rested"
+     },
+     "on_terminal": "application"
+    }
+   ],
+   "members": [
+    {
+     "key": "0:\"B\"",
+     "address": {
+      "member_id": "B",
+      "condition_ref": "dnd5e:conditions:linked-effects",
+      "source_id": "[\"recipient\",\"give\"]"
+     },
+     "mode": "composed"
+    }
+   ]
+  },
+  "runtime": {
+   "parts": {
+    "parts": {
+     "ends-0": {
+      "state": "active",
+      "bag": {}
+     }
+    }
+   },
+   "lifetime": {
+    "phase": "live",
+    "pending_members": [],
+    "live_members": [
+     "0:\"B\""
+    ]
+   }
+  }
+ },
+ {
+  "ref": {
+   "module": "dnd5e",
+   "type": "conditions",
+   "id": "linked-effects"
+  },
+  "member_id": "B",
+  "address_source_id": "[\"recipient\",\"give\"]",
+  "application_id": "give",
+  "role": "recipient",
+  "origin": {
+   "ref": "site:statuses:probe",
+   "entity_id": "cook"
+  },
+  "bindings": {
+   "name": "Probe",
+   "parts": [
+    {
+     "key": "changes/change-0",
+     "kind": "advantage",
+     "params": {
+      "on": "ability_check"
+     },
+     "when": {
+      "fact": {
+       "name": "action.ability",
+       "op": "eq",
+       "value": "str"
+      }
+     },
+     "on_terminal": "part"
+    },
+    {
+     "key": "changes/change-1",
+     "kind": "advantage",
+     "params": {
+      "on": "attack",
+      "side": "against_holder"
+     },
+     "when": {
+      "fact": {
+       "name": "action.melee",
+       "op": "eq",
+       "value": true
+      }
+     },
+     "on_terminal": "part"
+    }
+   ],
+   "owner": {
+    "member_id": "B",
+    "condition_ref": "dnd5e:conditions:linked-effects",
+    "source_id": "give"
+   },
+   "member_key": "0:\"B\""
+  },
+  "runtime": {
+   "parts": {
+    "parts": {
+     "changes/change-0": {
+      "state": "active",
+      "bag": {}
+     },
+     "changes/change-1": {
+      "state": "active",
+      "bag": {}
+     }
+    }
+   }
+  }
+ }
+]
