@@ -134,3 +134,22 @@ func (s *WaysSuite) TestWaysListsEveryWay() {
 		s.Require().NoError(err, way)
 	}
 }
+
+// TestTheTopUpBreaksATieToTheLowerIndex: an authored way keeping the face 3,
+// two dice showing 4 and 4, the game needing one kept: no die shows a 3, so
+// the guard tops up with the best die, and with two alike it keeps index 0.
+// Internal, because two equal faces tell the two dice apart only by index.
+func (s *WaysSuite) TestTheTopUpBreaksATieToTheLowerIndex() {
+	for name, low := range map[string]bool{"low wins": true, "high wins": false} {
+		rules := tablegame.Rules{Dice: 2, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 3, 4, 5, 6}, Low: low}
+		game := Game{Rules: rules, Ways: map[Way]WayDef{"threes": {KeepFaces: []int{3}}}}
+
+		got, err := game.picksFor("threes", []int{4, 3})
+		s.Require().NoError(err, name)
+		s.Equal([]int{1}, got, "%s: the control, a 3 showing is kept by face", name)
+
+		got, err = game.picksFor("threes", []int{4, 4})
+		s.Require().NoError(err, name)
+		s.Equal([]int{0}, got, "%s: two 4s and no 3, the tie goes to the lower index", name)
+	}
+}
