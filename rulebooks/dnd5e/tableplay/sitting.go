@@ -145,6 +145,12 @@ func Sit(_ context.Context, in *SitInput) (*SitOutput, error) {
 	if err != nil {
 		return nil, err
 	}
+	if w.data.Closed {
+		return nil, fmt.Errorf("%w", ErrTableClosed)
+	}
+	if slices.Contains(w.data.Barred, in.Member) {
+		return nil, fmt.Errorf("%w: %s", ErrBarred, in.Member)
+	}
 	if w.seated(in.Member) {
 		return nil, fmt.Errorf("%w: %s", ErrAlreadySeated, in.Member)
 	}
@@ -192,26 +198,34 @@ func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
 	if err := w.refuseSeat(in.Member); err != nil {
 		return nil, err
 	}
-	if w.data.Cup != nil && w.data.Cup.Seat == in.Member {
+	if err := w.takeOff(ctx, in.Member, in.Roller); err != nil {
+		return nil, err
+	}
+	return &LeaveOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+}
+
+// takeOff takes a seat from the table: it folds first when the seat is in the
+// open hand, clears the seat's cup and sitting-out mark, then the guards play
+// on and a ready hand settles. A guard's purse stays recorded under its member.
+func (w *work) takeOff(ctx context.Context, member string, roller Roller) error {
+	if w.data.Cup != nil && w.data.Cup.Seat == member {
 		w.data.Cup = nil
 	}
-	if i := slices.Index(w.data.SittingOut, in.Member); i >= 0 {
+	if i := slices.Index(w.data.SittingOut, member); i >= 0 {
 		w.data.SittingOut = slices.Delete(w.data.SittingOut, i, i+1)
 		if len(w.data.SittingOut) == 0 {
 			w.data.SittingOut = nil
 		}
 	}
-	left, err := w.table.Leave(&tablegame.LeaveInput{Seat: core.EntityID(in.Member)})
+	left, err := w.table.Leave(&tablegame.LeaveInput{Seat: core.EntityID(member)})
 	if err != nil {
-		return nil, fmt.Errorf("tableplay: %w", err)
+		return fmt.Errorf("tableplay: %w", err)
 	}
 	if err := w.record(left.Milestones, "", nil); err != nil {
-		return nil, err
+		return err
 	}
-	if err := w.finish(ctx, in.Roller); err != nil {
-		return nil, err
-	}
-	return &LeaveOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+
+	return w.finish(ctx, roller)
 }
 
 // SitOutInput is the input to SitOut.

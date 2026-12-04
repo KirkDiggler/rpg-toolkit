@@ -112,3 +112,71 @@ func (s *ConservationSuite) TestCoinsAreConserved() {
 		s.Equal(1, out.Table.Carry)
 	})
 }
+
+// Every table tool conserves coins: after each one, the wallet changes it
+// reports plus the change in purses, carry and the open pot is zero, and a
+// guard who is unseated keeps its purse on the record.
+func (s *ConservationSuite) TestCoinsAreConservedByEveryTool() {
+	r := s.Require()
+	data := newTable(s.T(), messHall(), "ana", "bo")
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 100, "bo": 100}, Roller: threes{},
+	})
+	r.NoError(err)
+	l := &ledger{r: r, last: dealt.Data}
+	d := dealt.Data
+	wallets := map[string]int{"ana": 100, "bo": 100}
+
+	fineToPot, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: d, Member: "ana", Amount: 7, To: tableplay.ToPot, Wallets: wallets})
+	r.NoError(err)
+	l.check(fineToPot.Data, fineToPot.Wallets, "fine into the pot")
+	d = fineToPot.Data
+
+	fineToGuard, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: d, Member: "bo", Amount: 9, To: "guard-b", Wallets: wallets})
+	r.NoError(err)
+	l.check(fineToGuard.Data, fineToGuard.Wallets, "fine to a guard")
+	d = fineToGuard.Data
+
+	fineFromGuard, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: d, Member: "guard-a", Amount: 11, To: "ana"})
+	r.NoError(err)
+	l.check(fineFromGuard.Data, fineFromGuard.Wallets, "fine from a guard")
+	d = fineFromGuard.Data
+
+	award, err := tableplay.Award(ctx(), &tableplay.AwardInput{Data: d, Member: "bo", Amount: 13})
+	r.NoError(err)
+	l.check(award.Data, award.Wallets, "award")
+	d = award.Data
+
+	fold, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: d, Member: "bo", Roller: threes{}})
+	r.NoError(err)
+	l.check(fold.Data, fold.Wallets, "fold")
+	d = fold.Data
+
+	unseat, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Data: d, Member: "guard-a", Roller: threes{}})
+	r.NoError(err)
+	l.check(unseat.Data, unseat.Wallets, "unseat a guard")
+	r.Contains(unseat.Data.Purses, "guard-a", "its purse stays recorded")
+	d = unseat.Data
+
+	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: d})
+	r.NoError(err)
+	l.check(called.Data, called.Wallets, "call off")
+	r.Nil(called.Data.Table.Hand)
+	d = called.Data
+
+	for name, step := range map[string]func() (tableplay.SittingData, []tableplay.WalletChange){
+		"bar": func() (tableplay.SittingData, []tableplay.WalletChange) {
+			o, err := tableplay.Bar(ctx(), &tableplay.BarInput{Data: d, Member: "cy"})
+			r.NoError(err)
+			return o.Data, o.Wallets
+		},
+		"close": func() (tableplay.SittingData, []tableplay.WalletChange) {
+			o, err := tableplay.Close(ctx(), &tableplay.CloseInput{Data: d})
+			r.NoError(err)
+			return o.Data, o.Wallets
+		},
+	} {
+		after, moved := step()
+		l.check(after, moved, name)
+	}
+}

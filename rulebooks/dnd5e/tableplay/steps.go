@@ -54,6 +54,20 @@ const (
 	// StepCompared is the turn set against every other seat's score. Record
 	// only: no member is told it, guards included.
 	StepCompared StepKind = "compared"
+	// StepBarred is a member being barred from the table.
+	StepBarred StepKind = "barred"
+	// StepUnbarred is a bar being lifted.
+	StepUnbarred StepKind = "unbarred"
+	// StepFined is coins moved from a member to another member or to the pot;
+	// Amount is the coins and Payee is who got them.
+	StepFined StepKind = "fined"
+	// StepCalledOff is a hand closed with no winner and the stakes returned;
+	// Amount is the coins returned.
+	StepCalledOff StepKind = "called_off"
+	// StepClosed is the table closing: it seats no one and deals no hand.
+	StepClosed StepKind = "closed"
+	// StepReopened is a closed table opening again.
+	StepReopened StepKind = "reopened"
 	// StepSpotted is a player seat that beat the cheat being told who turned.
 	// Told to that seat alone.
 	StepSpotted StepKind = "spotted"
@@ -83,6 +97,7 @@ type Step struct {
 	RecordOnly bool            `json:"-"`
 	From       int             `json:"from,omitempty"`      // turned: the face before
 	To         int             `json:"to,omitempty"`        // turned: the face after
+	Payee      string          `json:"payee,omitempty"`     // fined: who got the coins, a member or "pot"
 	Die        int             `json:"die,omitempty"`       // turned: which die was turned, counting from 1
 	Roll       json.RawMessage `json:"roll,omitempty"`      // watched, turned: the roll's calculation, as the checker wrote it
 	Scores     []SeatScore     `json:"scores,omitempty"`    // compared: every other seat's score and where it came from
@@ -147,6 +162,8 @@ func stepFor(m tablegame.Milestone, dealer string, keep *tablegame.KeepOutput, t
 		return Step{Kind: StepSettled}, true
 	case tablegame.HandVoided:
 		return Step{Kind: StepVoided, Amount: m.Amount}, true
+	case tablegame.HandCalledOff:
+		return Step{Kind: StepCalledOff, Amount: m.Amount}, true
 	case tablegame.ButtonMoved:
 		return Step{Kind: StepButton, Seat: seat}, true
 	default:
