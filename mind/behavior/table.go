@@ -652,12 +652,12 @@ func (w *When) Validate() error {
 	named := w.conditions()
 	switch len(named) {
 	case 0:
-		words := make([]string, 0, len(WhenDeeds)+4)
+		words := make([]string, 0, len(WhenDeeds)+5)
 		words = append(words, "`enemy`")
 		for _, d := range WhenDeeds {
 			words = append(words, "`"+d+"`")
 		}
-		words = append(words, "`heard`", "`fact`", "`threat`", "`hit_points`")
+		words = append(words, "`heard`", "`fact`", "`threat`", "`hit_points`", "`status`")
 
 		return fmt.Errorf("a `when` entry names no condition; give it one of %s or `not`: %w",
 			strings.Join(words, ", "), ErrBadWhen)

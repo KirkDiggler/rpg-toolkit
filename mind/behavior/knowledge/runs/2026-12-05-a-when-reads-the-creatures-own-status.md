@@ -10,7 +10,7 @@ Slice [rpg-project#1561](https://github.com/KirkDiggler/rpg-project/issues/1561)
 ## Decided
 
 - A `When` names exactly one condition, so `status` is one more single word, as `hit_points` is, and "and" is the list: an entry list is every entry must hold — [rpg-project#1561](https://github.com/KirkDiggler/rpg-project/issues/1561).
-- `status` is not added to the "names no condition" sentence, because `table_test.go` pins that sentence and the issue asks for no existing test to move; the dialect's own refusal lists the words it reads — [rpg-project#1561](https://github.com/KirkDiggler/rpg-project/issues/1561).
+- `status` is added to the sentence that lists the words a `When` may name, and the one pinned copy of it (`table_test.go`, "no condition") is edited with it: the list is the dialect's words and a new word rightly changes it (lead's ruling) — [rpg-project#1561](https://github.com/KirkDiggler/rpg-project/issues/1561).
 - The status is a string the caller spells (an id or a ref), compared whole: this module names no status and invents none — [rpg-project#1561](https://github.com/KirkDiggler/rpg-project/issues/1561).
 
 ## Found
