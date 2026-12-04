@@ -264,6 +264,10 @@ type TableStepAct struct {
 	Table string
 	// Step is what happened, and the whole table after it.
 	Step tableplay.Step
+	// Roll is the watch roll (a watched step) or the cheat roll (a turned
+	// step), as the shared Roll, built by rollOf from the step's calculation.
+	// Nil on every other step: a spotted step carries no roll.
+	Roll *Roll
 }
 
 // LootAct is a body looted (looted).

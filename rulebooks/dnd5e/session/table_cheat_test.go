@@ -298,7 +298,7 @@ func TestATurnAtATableThatAllowsNoCheatIsRefusedInWords(t *testing.T) {
 	s.dice.mark()
 	_, err := s.turn("alice", 0, 5)
 	refusedWith(t, err, session.ErrCheatNotAllowed,
-		"table move: this table does not allow that: This table does not allow that.")
+		"table move: cheat not allowed at this table: This table does not allow that.")
 	require.Equal(t, before, asJSON(t, s.sitting()))
 	require.Empty(t, s.dice.log)
 }
@@ -455,6 +455,16 @@ func TestNothingAnotherSeatCanSeeDiffersForATurn(t *testing.T) {
 		return out
 	}
 	straight, turned := received(false), received(true)
+	// Every view another seat is shown, with the turn made: no seat carries a flag.
+	s := aHand(t, ownTable, []int{20}, siteKey, ownParty)
+	_, err := s.turn("alice", 0, 3)
+	require.NoError(t, err)
+	require.True(t, ownSeat(t, everyViewOf(t, s, "alice")["the table read"].view, "alice").Turned, "the turner's own view says she turned")
+	for _, who := range []string{"bob", "carol"} {
+		for where, shown := range everyViewOf(t, s, who) {
+			noFlagOnAnotherSeat(t, shown.view, shown.owner, who+"'s "+where)
+		}
+	}
 	for _, who := range []string{"bob", "carol"} {
 		require.NotEmpty(t, straight[who], "%s receives the roll's steps", who)
 		require.Equal(t, straight[who], turned[who], "%s receives the same acts, in the same order, turn or no turn", who)
@@ -491,6 +501,12 @@ func TestTheTurnerCannotTellACatchAtEitherSetting(t *testing.T) {
 			}
 			caught, caughtScene := received(10)
 			uncaught, uncaughtScene := received(20)
+			for _, sc := range []*tableScene{caughtScene, uncaughtScene} {
+				require.True(t, ownSeat(t, everyViewOf(t, sc, "alice")["the table read"].view, "alice").Turned, "the turner's own view says she turned")
+				for where, shown := range everyViewOf(t, sc, "alice") {
+					noFlagOnAnotherSeat(t, shown.view, shown.owner, "alice's "+where)
+				}
+			}
 			require.Contains(t, kindsOf(t, caughtScene, "bob"), tableplay.StepSpotted, "the spotter holds the catch")
 			require.NotContains(t, kindsOf(t, uncaughtScene, "bob"), tableplay.StepSpotted)
 			require.NotEmpty(t, caught)
@@ -528,5 +544,132 @@ func TestTheTurnerAndAnotherSeatCannotTellACatch(t *testing.T) {
 	for _, who := range []string{"alice", "carol"} {
 		require.NotEmpty(t, caught[who])
 		require.Equal(t, uncaught[who], caught[who], "%s receives the same acts, caught or not", who)
+	}
+}
+
+func TestAWatchedStepCarriesItsRoll(t *testing.T) {
+	s := aHand(t, cheatTable, []int{20})
+	_, err := s.watch("bob")
+	require.NoError(t, err)
+
+	watched, ok := actOf(t, s, "bob", tableplay.StepWatched)
+	require.True(t, ok)
+	require.NotNil(t, watched.Roll, "the watcher's own step carries the roll")
+	require.Equal(t, 21, watched.Roll.Total)
+	require.Contains(t, watched.Roll.Dice, 20, "the d20 the session's dice handed out")
+	for _, act := range tableActs(t, s.mgr, "bob") {
+		if act.Step.Kind != tableplay.StepWatched {
+			require.Nil(t, act.Roll, "%s carries no roll", act.Step.Kind)
+		}
+	}
+}
+
+func TestATurnedStepCarriesTheCheatRoll(t *testing.T) {
+	s := bobWatchesAliceTurns(t, ownTable, 10, siteKey, ownParty)
+	turned, ok := actOf(t, s, "alice", tableplay.StepTurned)
+	require.True(t, ok)
+	require.NotNil(t, turned.Roll, "the turner's own step carries the cheat roll")
+	require.Equal(t, 12, turned.Roll.Total)
+	require.Contains(t, turned.Roll.Dice, 10)
+
+	spotted, ok := actOf(t, s, "bob", tableplay.StepSpotted)
+	require.True(t, ok)
+	require.Nil(t, spotted.Roll, "a spotted step carries no roll")
+}
+
+// noFlagOnAnotherSeat requires that no hand seat but the viewer's own says it
+// is watching or has turned.
+func noFlagOnAnotherSeat(t *testing.T, view tableplay.View, viewer, where string) {
+	t.Helper()
+	if view.Hand == nil {
+		return
+	}
+	for _, seat := range view.Hand.Seats {
+		if seat.Member != viewer {
+			require.False(t, seat.Watching, "%s: %s's watching shows in %s's view", where, seat.Member, viewer)
+			require.False(t, seat.Turned, "%s: %s's turn shows in %s's view", where, seat.Member, viewer)
+		}
+	}
+}
+
+// ownSeat is the viewer's own seat in a view's hand.
+func ownSeat(t *testing.T, view tableplay.View, viewer string) tableplay.HandSeatView {
+	t.Helper()
+	require.NotNil(t, view.Hand)
+	for _, seat := range view.Hand.Seats {
+		if seat.Member == viewer {
+			return seat
+		}
+	}
+	t.Fatalf("no seat %s", viewer)
+
+	return tableplay.HandSeatView{}
+}
+
+// shownView is a table as a member is shown it. Its own seat is the member's:
+// no view, a shared spotted step's included, carries another seat's flag.
+type shownView struct {
+	view  tableplay.View
+	owner string
+}
+
+// everyViewOf is each place a member is shown a table: the table read, and
+// every table act's view.
+func everyViewOf(t *testing.T, s *tableScene, member string) map[string]shownView {
+	t.Helper()
+	out := map[string]shownView{}
+	read, err := s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: member})
+	require.NoError(t, err)
+	out["the table read"] = shownView{view: read.Tables[0], owner: member}
+	for i, act := range tableActs(t, s.mgr, member) {
+		out[fmt.Sprintf("act %d (%s)", i, act.Step.Kind)] = shownView{view: act.Step.View, owner: member}
+	}
+
+	return out
+}
+
+// TestNoFlagOfAWatchOrATurnShowsOnAnotherSeat: a seat's watching and having
+// turned show only on its own seat, in a table read, a move's return and every
+// act. Positive first: the mover's own seat does say so.
+func TestNoFlagOfAWatchOrATurnShowsOnAnotherSeat(t *testing.T) {
+	s := aHand(t, cheatTable, []int{20, 10})
+	watched, err := s.watch("bob")
+	require.NoError(t, err)
+	require.True(t, ownSeat(t, watched.Table, "bob").Watching, "bob's own return says he is watching")
+	noFlagOnAnotherSeat(t, watched.Table, "bob", "bob's watch return")
+
+	turned, err := s.turn("alice", 0, 5)
+	require.NoError(t, err)
+	require.True(t, ownSeat(t, turned.Table, "alice").Turned, "alice's own return says she turned")
+	noFlagOnAnotherSeat(t, turned.Table, "alice", "alice's turn return")
+	require.False(t, ownSeat(t, turned.Table, "alice").Watching)
+
+	for _, who := range []string{"alice", "bob", "carol"} {
+		views := everyViewOf(t, s, who)
+		require.NotEmpty(t, views)
+		for where, shown := range views {
+			noFlagOnAnotherSeat(t, shown.view, shown.owner, who+"'s "+where)
+		}
+	}
+	require.True(t, ownSeat(t, everyViewOf(t, s, "bob")["the table read"].view, "bob").Watching, "bob's own read says he watches")
+	require.True(t, ownSeat(t, everyViewOf(t, s, "alice")["the table read"].view, "alice").Turned)
+}
+
+// TestASharedSpottedStepShowsNoFlagOnTheSpottersSeat: at default sharing a
+// third friend is shown the spotter's spotted step. Positive first: she does
+// receive it and it names the turner, and the spotter's own table read says
+// he is watching; then the view in her act carries no flag on his seat.
+func TestASharedSpottedStepShowsNoFlagOnTheSpottersSeat(t *testing.T) {
+	s := bobWatchesAliceTurns(t, cheatTable, 10)
+	friend, ok := actOf(t, s, "carol", tableplay.StepSpotted)
+	require.True(t, ok, "the friend receives the spotted step")
+	require.Equal(t, "alice", friend.Step.Seat, "and it names the turner")
+	require.True(t, ownSeat(t, everyViewOf(t, s, "bob")["the table read"].view, "bob").Watching,
+		"the spotter's own read says he is watching")
+
+	require.NotNil(t, friend.Step.View.Hand)
+	for _, seat := range friend.Step.View.Hand.Seats {
+		require.False(t, seat.Watching, "no flag on %s's seat in the friend's act", seat.Member)
+		require.False(t, seat.Turned, "no flag on %s's seat in the friend's act", seat.Member)
 	}
 }

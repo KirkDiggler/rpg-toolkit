@@ -1003,7 +1003,7 @@ var (
 
 	// ErrCheatNotAllowed is returned by TableMove when a member turns a die at
 	// a table that allows no such cheat.
-	ErrCheatNotAllowed = errors.New("this table does not allow that")
+	ErrCheatNotAllowed = errors.New("cheat not allowed at this table")
 
 	// ErrCannotCover is returned by TableMove when the dealer cannot be dealt
 	// in: their coins do not cover the stake, or they are sitting out.
