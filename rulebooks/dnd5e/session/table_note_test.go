@@ -14,7 +14,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
 
@@ -37,23 +36,6 @@ func noteHand(t *testing.T, tableLines string, cheat int, pairs ...string) *tabl
 	all := append([]string{noteGuard, noteGuardMachine, noteHead, noteMachine}, pairs...)
 
 	return bobWatchesAliceTurns(t, tableLines, cheat, all...)
-}
-
-// decisions is every behaviour decision the record holds, whoever was told.
-func decisions(t *testing.T, s *tableScene) []string {
-	t.Helper()
-	enc, err := s.mgr.LoadWorldForTest(context.Background(), "sess")
-	require.NoError(t, err)
-	all, err := enc.ReadRecord(&encounter.ReadRecordInput{})
-	require.NoError(t, err)
-	var out []string
-	for _, entry := range all.Entries {
-		if beatOf(entry.Payload) == encounter.BeatBehaviorDecision {
-			out = append(out, string(entry.Payload))
-		}
-	}
-
-	return out
 }
 
 // noteHeld is whether holder holds the topic about subject, and on what
@@ -218,13 +200,4 @@ func TestTheNoteLeavesNothingAnySeatCanRead(t *testing.T) {
 		require.Equal(t, unwritten[who], withMachine[who], "%s reads the same with the word written and a machine to react", who)
 		require.Equal(t, unwritten[who], noMachine[who], "%s reads the same with the word written and no machine", who)
 	}
-}
-
-func beatOf(payload []byte) string {
-	var peek struct {
-		Beat string `json:"beat"`
-	}
-	_ = json.Unmarshal(payload, &peek)
-
-	return peek.Beat
 }
