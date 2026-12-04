@@ -158,7 +158,8 @@ func (m *Manager) buildActivationOffers(
 
 // activationGiver is who gives an ability and the name its row carries.
 //
-// An entry the rulebook marks with a giver is a worn item's grant: its row
+// An entry the rulebook marks with a giver is an item's grant, a worn one's
+// or an owned thing's that has no slot: its row
 // names the item after the ability ("Second Wind · Lieutenant's cloak") so two
 // givers of one ability read as two things. An entry with none is the
 // member's own and keeps the ability's own name, as it always did.
