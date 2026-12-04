@@ -114,7 +114,7 @@ func (e entry) public() Word {
 // refusal offers the words in.
 var table = []entry{
 	{place: PlaceItem, name: wordName, shape: ShapeText, required: true, label: "the name players see"},
-	{place: PlaceItem, name: wordSlot, shape: ShapeOneOf, required: true, label: "where it is worn", values: []value{
+	{place: PlaceItem, name: wordSlot, shape: ShapeOneOf, label: "where it is worn", values: []value{
 		{word: "cloak", label: "worn as a cloak", slots: []string{"cloak"}},
 		{word: "amulet", label: "worn as an amulet", slots: []string{"amulet"}},
 		{word: "ring", label: "worn as a ring, on either hand", slots: []string{"ring_left", "ring_right"}},

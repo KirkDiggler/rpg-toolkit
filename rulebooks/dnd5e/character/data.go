@@ -101,7 +101,8 @@ type Data struct {
 	// shapes (see [InventoryItemData]): a rulebook thing, a ref and a count, and
 	// an authored thing, its own row carrying its stamped copy. An authored
 	// thing is worn only in the worn slots (see [WornSlots]); one with no slot,
-	// no grant and no pool is only carried, and is never worn.
+	// no grant and no pool is only carried, and is never worn; one with no slot
+	// that has grants is used from the pack, and is never worn either.
 	Inventory []InventoryItemData `json:"inventory"`
 
 	// Wallet is the character's coin purse — a field beside Inventory, not

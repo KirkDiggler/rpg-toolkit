@@ -103,6 +103,10 @@ type Character struct {
 	// held as copies and read through Items.
 	items []magicitems.Data
 
+	// usedUp are the items this character's own spends removed since it was
+	// loaded, in the order they went. It is never saved.
+	usedUp []UsedUpItem
+
 	// knownCantrips and knownSpells are the content refs this character knows.
 	// Parsed at load and kept as refs so a reader gets an identity rather than
 	// a string it has to parse again. See [Data.KnownCantrips].
