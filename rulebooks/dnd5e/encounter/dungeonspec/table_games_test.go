@@ -296,7 +296,7 @@ func TestTableGames_CheatRefusals(t *testing.T) {
 func TestTableGames_AnUnknownKeyInACheatIsNamed(t *testing.T) {
 	game := aCheatOnTheGame + "        dc: 12\n"
 	requireExactDefect(t, refusals(t, cheatingTable(t, game, allowsTheCheat)),
-		"games.ladys-favor.cheats[0].dc", `"dc" is not a key this build reads: they are kind, name, skill`)
+		"games.ladys-favor.cheats[0].dc", `"dc" is not a key this build reads: they are kind, name, skill, usesPerHand`)
 }
 
 func TestTableGames_TableSharingCompilesAndOmitsWhenEmpty(t *testing.T) {
@@ -323,4 +323,48 @@ func TestTableGames_TableSharingRefusesAnyWordButOwn(t *testing.T) {
 		requireExactDefect(t, refusals(t, tableGamesWith(t, justTheStake, justTheStake+"    sharing: "+word+"\n")),
 			"gameTables[0].sharing", `"`+word+`" is not how a table shares what a seat learns: write `+"`sharing: own`"+` to keep it with its seat, or leave it out`)
 	}
+}
+
+// The limit's number is the lead's placeholder on a test fixture only: no
+// authored site writes a limit; the number is the author's to write.
+const aLimitedCheat = "    wins: low\n    cheats:\n      - name: Palm a die\n        kind: turn\n        usesPerHand: 2\n"
+
+func TestTableGames_ACheatsUsesPerHandCompilesAndReadsBack(t *testing.T) {
+	compiled, err := dungeonspec.Load([]byte(cheatingTable(t, aLimitedCheat, allowsTheCheat)))
+	require.NoError(t, err)
+	require.Equal(t, 2, compiled.GameTables[0].Game.Cheats[0].UsesPerHand)
+
+	raw, err := json.Marshal(compiled.GameTables[0])
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"usesPerHand":2`)
+	var back dungeonspec.CompiledGameTable
+	require.NoError(t, json.Unmarshal(raw, &back))
+	require.Equal(t, compiled.GameTables[0], back)
+}
+
+func TestTableGames_AnUnwrittenOrZeroUsesPerHandIsOmitted(t *testing.T) {
+	written, err := dungeonspec.Load([]byte(cheatingTable(t, aLimitedCheat, allowsTheCheat)))
+	require.NoError(t, err)
+	out, err := json.Marshal(written.GameTables)
+	require.NoError(t, err)
+	require.Contains(t, string(out), "usesPerHand", "a written limit is in the compiled picture")
+
+	for name, game := range map[string]string{
+		"unwritten": aCheatOnTheGame,
+		"zero":      "    wins: low\n    cheats:\n      - name: Palm a die\n        kind: turn\n        usesPerHand: 0\n",
+	} {
+		compiled, err := dungeonspec.Load([]byte(cheatingTable(t, game, allowsTheCheat)))
+		require.NoError(t, err, name)
+		require.Zero(t, compiled.GameTables[0].Game.Cheats[0].UsesPerHand, name)
+		out, err := json.Marshal(compiled.GameTables)
+		require.NoError(t, err)
+		require.NotContains(t, string(out), "usesPerHand", name)
+	}
+}
+
+func TestTableGames_ANegativeUsesPerHandRefusesTheSiteAtItsPath(t *testing.T) {
+	game := "    wins: low\n    cheats:\n      - name: Palm a die\n        kind: turn\n        usesPerHand: -1\n"
+	requireExactDefect(t, refusals(t, cheatingTable(t, game, allowsTheCheat)),
+		"games.ladys-favor.cheats[0].usesPerHand",
+		"usesPerHand is the most times a seat may use this cheat in one hand, zero or more; zero or left out is no limit: write `usesPerHand: 2`")
 }
