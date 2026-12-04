@@ -1662,8 +1662,12 @@ type AnswerData struct {
 	// the row uses, by the word a stat block's `lets` writes. Omitted when the
 	// row activates nothing, so every blob written before the word existed
 	// reads as it did.
-	Activate string        `json:"activate,omitempty"`
-	Away     *SelectorData `json:"away,omitempty"`
+	Activate string `json:"activate,omitempty"`
+	// Play is `play: <way>` (rpg-project#1560): the way of playing a game the
+	// row names. Omitted when the row plays nothing, so every blob written
+	// before the word existed reads as it did.
+	Play string        `json:"play,omitempty"`
+	Away *SelectorData `json:"away,omitempty"`
 	// Search is `search: { distance, heading }` (rpg-project#668 R4, #679). Omitted when
 	// the row does not search, so every blob written before the word existed
 	// reads as it did.
@@ -1879,6 +1883,7 @@ func answerDataFrom(entry Answer) AnswerData {
 		Toward:   selectorDataFrom(entry.Toward),
 		Dash:     selectorDataFrom(entry.Dash),
 		Activate: entry.Activate,
+		Play:     entry.Play,
 		Away:     selectorDataFrom(entry.Away),
 	}
 	if entry.Search != nil {
@@ -1996,6 +2001,7 @@ func answerFromData(row AnswerData) Answer {
 		Toward:   selectorFromData(row.Toward),
 		Dash:     selectorFromData(row.Dash),
 		Activate: row.Activate,
+		Play:     row.Play,
 		Away:     selectorFromData(row.Away),
 	}
 	if row.Search != nil {

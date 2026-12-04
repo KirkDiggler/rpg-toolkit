@@ -10,6 +10,7 @@ Slice: the encounter PR of [rpg-project#1560](https://github.com/KirkDiggler/rpg
 
 - The prior `mind/behavior` PR carries the word, because `behavior.Answer` had no field for it (the lead's call, option a) — [gap comment](https://github.com/KirkDiggler/rpg-project/issues/1560#issuecomment-7423674177).
 - A creature's rows under a key are those of every behavior bound to it, in order, because a canonical creature has no table of its own — [gap comment](https://github.com/KirkDiggler/rpg-project/issues/1560#issuecomment-7424239711).
+- \`play\` travels through every place an \`Answer\` is copied, saved or described field by field: the data pair (\`answerDataFrom\`, \`answerFromData\`), \`cloneAnswer\` (a value copy) and the table description (\`tableRows\`), each with a test — [slice issue](https://github.com/KirkDiggler/rpg-project/issues/1560).
 - The door adds no behaviour: no rows, or none eligible, is `ErrNoAnswer` (wrapping `behavior.ErrSilent`), never a default — [slice issue](https://github.com/KirkDiggler/rpg-project/issues/1560).
 - The beat is the ordinary `answered` beat with an empty audience, written with the creature's table description, which is record-only too; the way is on it as `play` — [slice issue](https://github.com/KirkDiggler/rpg-project/issues/1560).
 
