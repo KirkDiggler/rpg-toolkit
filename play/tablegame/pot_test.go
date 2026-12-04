@@ -240,6 +240,12 @@ func TestPotVerbsConserveCoins(t *testing.T) {
 			pot := potOf(t, tbl)
 			out := callOff(t, tbl)
 			require.Equal(t, pot, returned(out)+out.Carry)
+			// The carry is derived as pot minus returned, so the sum alone
+			// cannot fail; no share and no carry may be negative.
+			require.GreaterOrEqual(t, out.Carry, 0)
+			for _, r := range out.Returns {
+				require.GreaterOrEqual(t, r.Amount, 0)
+			}
 			require.Equal(t, out.Carry, carryOf(t, tbl))
 		})
 	}
