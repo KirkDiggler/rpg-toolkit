@@ -43,6 +43,11 @@ type CheatSpec struct {
 	Name  string `yaml:"name" json:"name"`
 	Kind  string `yaml:"kind" json:"kind"`
 	Skill string `yaml:"skill,omitempty" json:"skill,omitempty"`
+
+	// UsesPerHand is the most times one seat may use this cheat in one hand
+	// (rpg-project#1530). Zero or left out is no limit; the author writes the
+	// number, and its unit is in the name. Carried; the rulebook enforces it.
+	UsesPerHand int `yaml:"usesPerHand,omitempty" json:"usesPerHand,omitempty"`
 }
 
 // cheatKindTurn is the one thing a cheat does in v1: turn one die after it is
@@ -122,6 +127,9 @@ type CompiledCheat struct {
 	Name  string `json:"name"`
 	Kind  string `json:"kind"`
 	Skill string `json:"skill"`
+
+	// UsesPerHand is the cheat's limit per hand, left out when there is none.
+	UsesPerHand int `json:"usesPerHand,omitempty"`
 }
 
 // CompiledGameTable is one authored table: a game, a stake, and the creatures seated at it.
@@ -262,6 +270,9 @@ func gameValues(id string, game GameSpec, add errSink) {
 		if c.Kind != cheatKindTurn {
 			add(cp+".kind", fmt.Sprintf("%q is not what a cheat does: write `kind: turn`, turn one die after it is rolled", c.Kind))
 		}
+		if c.UsesPerHand < 0 {
+			add(cp+".usesPerHand", "usesPerHand is the most times a seat may use this cheat in one hand, zero or more; zero or left out is no limit: write `usesPerHand: 2`")
+		}
 		if c.Skill != "" && !skillKeys[c.Skill] {
 			add(cp+".skill", fmt.Sprintf("%q is not a skill: a cheat rolls one of the rulebook's skills, like sleight-of-hand", c.Skill))
 		}
@@ -329,7 +340,7 @@ func compiledCheats(cheats []CheatSpec) []CompiledCheat {
 		if skill == "" {
 			skill = defaultCheatSkill
 		}
-		out = append(out, CompiledCheat{Name: c.Name, Kind: c.Kind, Skill: skill})
+		out = append(out, CompiledCheat{Name: c.Name, Kind: c.Kind, Skill: skill, UsesPerHand: c.UsesPerHand})
 	}
 
 	return out

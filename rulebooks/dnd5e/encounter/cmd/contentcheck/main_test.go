@@ -44,6 +44,29 @@ func (s *ContentCheckSuite) TestAMisspeltTopicIsRefusedInTheCompilersWords() {
 		"\"admited\" is a topic no line's row and no routine's state gives, so nobody could ever have noted it about anyone")
 }
 
+// TestAThingUsedFromThePackCompilesAndASlotWithNoLetsIsRefused: the small site
+// whose draught has lets and no slot compiles, and a copy of it whose cloak
+// has a slot and no lets is refused in the compiler's own sentence.
+func (s *ContentCheckSuite) TestAThingUsedFromThePackCompilesAndASlotWithNoLetsIsRefused() {
+	const used = "../../castletest/testdata/a-thing-is-used-up-site.yaml"
+	var out, errOut bytes.Buffer
+	s.Equal(0, run([]string{used}, &out, &errOut))
+	s.Equal("OK: the file compiles\n", out.String())
+
+	raw, err := os.ReadFile(used)
+	s.Require().NoError(err)
+	const draught = "    charges: { max: 1 }\n    lets:\n      - use: second wind\n        with: { level: 1 }\n        cost: { charges: 1 }\n"
+	s.Require().Equal(1, strings.Count(string(raw), draught))
+	bad := strings.Replace(string(raw), draught, "    slot: cloak\n", 1)
+	path := filepath.Join(s.T().TempDir(), "bad.yaml")
+	s.Require().NoError(os.WriteFile(path, []byte(bad), 0o600))
+
+	out.Reset()
+	s.Equal(1, run([]string{path}, &out, &errOut))
+	s.Contains(out.String(), "customItems.healing-draught.lets: a custom item needs lets as a non-empty list: "+
+		"what it lets its holder do, which is what its charges are spent by and what a slot is for")
+}
+
 func (s *ContentCheckSuite) TestUsageAndUnreadable() {
 	var out, errOut bytes.Buffer
 	s.Equal(2, run(nil, &out, &errOut))
