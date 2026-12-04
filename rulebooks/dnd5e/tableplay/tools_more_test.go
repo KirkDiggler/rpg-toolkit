@@ -75,13 +75,13 @@ func (s *WatchSuite) TestCallingOffClearsTheCupAndTheWatchAndTheTurn() {
 	s.Require().NoError(err)
 	s.Require().NotNil(turned.Data.Cup)
 	s.Require().NotEmpty(turned.Data.Watch)
-	s.Require().NotEmpty(turned.Data.Turned)
+	s.Require().NotEmpty(turned.Data.Turns)
 
 	out, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: turned.Data})
 	s.Require().NoError(err)
 	s.Nil(out.Data.Cup)
 	s.Empty(out.Data.Watch)
-	s.Empty(out.Data.Turned)
+	s.Empty(out.Data.Turns)
 	s.Zero(facesShown(out.Steps), "no step shows the faces that were under the cup")
 	for _, r := range out.Data.Results {
 		s.Empty(r.Seats, "a called-off hand names no seat's dice")

@@ -66,6 +66,13 @@ type HandSeatView struct {
 	// carries either. ViewOf, the author's whole truth, does not set them.
 	Watching bool `json:"watching,omitempty"`
 	Turned   bool `json:"turned,omitempty"`
+
+	// TurnsLeft is how many more times this seat may turn a die this hand. It
+	// is set only by ViewFor, only on the viewer's own seat, and only when the
+	// game writes a limit on the table's cheat; nil is no limit or not the
+	// viewer's seat. Zero is a limit reached. Turned stays true once one die
+	// has been turned.
+	TurnsLeft *int `json:"turns_left,omitempty"`
 }
 
 // ViewOf builds the view of a sitting outside a verb, for a read. Unlike a
@@ -115,6 +122,7 @@ type sight struct {
 // buildView reads the table as it stands into a View that shares no slice
 // with data or table.
 func buildView(data SittingData, table *tablegame.Table, who sight) (View, error) {
+	data = foldTurned(data)
 	seats, err := table.Seats()
 	if err != nil {
 		return View{}, fmt.Errorf("tableplay: %w", err)
@@ -177,7 +185,11 @@ func buildView(data SittingData, table *tablegame.Table, who sight) (View, error
 		}
 		if !who.all && who.viewer == seat.Member {
 			_, seat.Watching = data.Watch[seat.Member]
-			seat.Turned = slices.Contains(data.Turned, seat.Member)
+			seat.Turned = data.Turns[seat.Member] > 0
+			if cheat, ok := allowedCheat(data.Settings); ok && cheat.UsesPerHand > 0 {
+				left := max(cheat.UsesPerHand-data.Turns[seat.Member], 0)
+				seat.TurnsLeft = &left
+			}
 		}
 		hv.Seats = append(hv.Seats, seat)
 	}
@@ -208,6 +220,10 @@ func cloneView(v View) View {
 		for i := range hand.Seats {
 			hand.Seats[i].Kept = slices.Clone(hand.Seats[i].Kept)
 			hand.Seats[i].Rolled = slices.Clone(hand.Seats[i].Rolled)
+			if left := hand.Seats[i].TurnsLeft; left != nil {
+				copied := *left
+				hand.Seats[i].TurnsLeft = &copied
+			}
 		}
 		v.Hand = &hand
 	}
