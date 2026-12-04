@@ -172,6 +172,7 @@ var omitted = map[string]string{
 	"encounter.MonsterView.AllyDeeds": "encounter.TableDriver reads the ally-scoped testimony directly on the composition view; host drivers receive Holdings",
 	"encounter.MonsterView.OwnDeeds":  "encounter.TableDriver reads self-scoped testimony directly on the composition view; host drivers receive Holdings",
 	"encounter.MonsterView.Temper":    "Table's companion, omitted for Table's reason",
+	"encounter.MonsterView.Statuses":  "read by encounter.TableDriver on the composition's own view (Facts.Statuses); a host driver's view does not carry it yet (rpg-project#1561)",
 	// The table key a machine's state picks (rpg-project#766 S4) chooses
 	// which of the Table's rows a turn rolls, so it is omitted for Table's
 	// reason: encounter.TableDriver reads it on the composition view.

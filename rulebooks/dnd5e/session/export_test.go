@@ -226,3 +226,15 @@ func init() {
 // MonsterSheetLoadsForTest is how many monsters the sheet seam has loaded so
 // far, package-wide (rpg-toolkit#2493). A count, never a gate.
 func MonsterSheetLoadsForTest() int { return int(monsterSheetLoads.Load()) }
+
+// SheetFactsForTest is what the sheet seam tells the encounter about a member
+// of a launched session, read off the stored sheet as a verb would read it
+// (rpg-project#1561). A read: nothing is written.
+func SheetFactsForTest(ctx context.Context, m *Manager, sessionID, member string) (encounter.SheetFacts, error) {
+	scope, err := m.openForWrite(ctx, sessionID)
+	if err != nil {
+		return encounter.SheetFacts{}, err
+	}
+
+	return sheetsBeside(scope.standing).readFacts(encounter.MemberID(member))
+}
