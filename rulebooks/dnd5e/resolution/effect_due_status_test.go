@@ -323,6 +323,9 @@ func (s *ActivationTestSuite) TestAWornCloaksStatusIsDueAndTheCloakIsNotUsedUp()
 	data := s.holderWearingTheCloak(s.tonic(tonicItem, 1), s.tonicCloak("cloak-1"))
 	first := s.paidStatus(data, tonicItem, firstRun, 1)
 	s.Require().Len(first.UsedUp, 1, "the tonic that never refills is used up")
+	full, listed := chargesLeft(dirty(first, activationFighterID), "cloak-1")
+	s.Require().True(listed)
+	s.Require().Equal(1, full, "the cloak holds its charge before it is used")
 
 	second := s.paidStatus(dirty(first, activationFighterID), "cloak-1", secondRun, 2)
 
