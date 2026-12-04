@@ -122,7 +122,21 @@ type WayDef struct {
 	// Watch is when a guard playing this way watches the hand, and nil is
 	// never (the built-in ways never watch). Omitted when nil.
 	Watch *WatchDef `json:"watch,omitempty"`
+
+	// Turn is whether, and how, a guard playing this way turns a die under his
+	// cup before he shows it: empty is never (the built-in ways never turn),
+	// [TurnWorst] the one word there is. Omitted when empty.
+	Turn string `json:"turn,omitempty"`
 }
+
+// TurnWorst turns the worst-scoring die rolled to the best-scoring face, once
+// per roll, within the cheat's UsesPerHand. Ties between dice go to the lower
+// index, ties between faces to the lower face, and a die that is already as
+// good as the best face is nothing to improve: no turn, no roll, no trace.
+const TurnWorst = "worst"
+
+// turnWords are the words a way's Turn may be.
+func turnWords() []string { return []string{TurnWorst} }
 
 // WatchDef is when a way watches: always, or when the pot at the guard's
 // decision (before his first roll of the hand) is at least PotAtLeast copper.
@@ -161,6 +175,14 @@ func checkWays(g Game) error {
 			return fmt.Errorf("%w: way %q keeps by %q, which is not a keep rule: they are %s", ErrBadSettings, name, def.Keep, builtInList())
 		case def.KeepFaces != nil && len(def.KeepFaces) == 0:
 			return fmt.Errorf("%w: way %q has no keep faces: list at least one, or write `keep`", ErrBadSettings, name)
+		}
+		if def.Turn != "" {
+			switch {
+			case !slices.Contains(turnWords(), def.Turn):
+				return fmt.Errorf("%w: way %q turns %q, which is not a way to turn: they are %s", ErrBadSettings, name, def.Turn, strings.Join(turnWords(), ", "))
+			case !slices.ContainsFunc(g.Cheats, func(c Cheat) bool { return c.Kind == cheatKindTurn }):
+				return fmt.Errorf("%w: way %q turns a die, and game %q defines no cheat of kind %q to turn with", ErrBadSettings, name, g.ID, cheatKindTurn)
+			}
 		}
 		if def.Watch != nil {
 			switch w := *def.Watch; {
