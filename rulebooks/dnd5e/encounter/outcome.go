@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -402,6 +403,18 @@ type TableStepDetail struct {
 	// by sight, quietly, after the step's beat is appended. Nil leaves none.
 	// It is what the step does, not part of it, so it is not in the payload.
 	Note *TableNote `json:"-"`
+
+	// Seats are the members seated at the table, as data from the rulebook
+	// (rpg-project#1544). Set, and with neither Told nor RecordOnly, the step is
+	// told to the seats and to every member who, at the moment it is
+	// appended, sees one of them, by the encounter's one sight answer
+	// ([Encounter.Witnesses]): no new sense and no radius. The seated are told
+	// even when sight between two seats is blocked. Each must be a current
+	// member, named once; Seats with Told or RecordOnly is refused with
+	// [ErrInvalidData], because those already fix their audience. Empty keeps
+	// the default policy, so nothing changes for a caller that passes none.
+	// It is where the step goes, not part of it, so it is not in the payload.
+	Seats []MemberID `json:"-"`
 }
 
 // TableNote is the note a table step leaves.
@@ -1020,6 +1033,13 @@ func (e *Encounter) appendTrainAndNotice(
 			if beat.fixedAudience {
 				audience = beat.told
 			}
+			if len(beat.tableSeats) > 0 {
+				seen, terr := e.tableAudience(beat.tableSeats)
+				if terr != nil {
+					return nil, nil, fmt.Errorf("%s: unit %d: beat %d: %w", verb, i, j, terr)
+				}
+				audience = seen
+			}
 			appended, err := e.appendBeat(&record.AppendInput{
 				At:       uint64(e.clock.ToData().HighWater),
 				Audience: audience,
@@ -1174,6 +1194,30 @@ func (e *Encounter) TellConcentration(in *TellConcentrationInput) (*TellConcentr
 	return &TellConcentrationOutput{Seqs: landed[0].FollowUpSeqs, IntelDeltas: intelDeltas}, nil
 }
 
+// tableAudience is who a public table step is told to, as it is appended: the
+// seats, and everyone who sees one of them now (rpg-project#1544). Sight is
+// the engine's one answer ([Encounter.Witnesses], which honours sneaking and
+// sight areas); a seat that is not placed on the map sees and is seen by
+// nobody, but is told. Sorted, once each.
+func (e *Encounter) tableAudience(seats []MemberID) ([]MemberID, error) {
+	told := make(map[MemberID]bool, len(seats))
+	for _, seat := range seats {
+		told[seat] = true
+		if _, placed := e.canvas.GetEntityPosition(string(seat)); !placed {
+			continue
+		}
+		witnesses, err := e.Witnesses(seat)
+		if err != nil {
+			return nil, err
+		}
+		for _, w := range witnesses {
+			told[w] = true
+		}
+	}
+
+	return slices.Sorted(maps.Keys(told)), nil
+}
+
 // checkTableNote refuses a table step's note that cannot be held, with
 // [ErrInvalidData] before anything is appended; a member who is not current
 // is [ErrNotMember] as well.
@@ -1312,6 +1356,24 @@ func (e *Encounter) prepareRecord(in *RecordInput) ([]preparedActivationBeat, er
 				return nil, fmt.Errorf("record: a table step is told to %q, who is not a member: %w", id, ErrNotMember)
 			}
 			seen[id] = true
+		}
+		if len(in.Table.Seats) > 0 {
+			if in.Table.RecordOnly || len(in.Table.Told) > 0 {
+				return nil, fmt.Errorf("record: a table step names seats or a fixed audience, not both: %w", ErrInvalidData)
+			}
+			seen := make(map[MemberID]bool, len(in.Table.Seats))
+			for _, id := range in.Table.Seats {
+				switch {
+				case id == "":
+					return nil, fmt.Errorf("record: a table step names an empty seat: %w", ErrNoMember)
+				case seen[id]:
+					return nil, fmt.Errorf("record: a table step names seat %q twice: %w", id, ErrInvalidData)
+				}
+				if _, ok := e.members[id]; !ok {
+					return nil, fmt.Errorf("record: a table step names seat %q, who is not a member: %w", id, ErrNotMember)
+				}
+				seen[id] = true
+			}
 		}
 		if err := e.checkTableNote(in.Table.Note); err != nil {
 			return nil, err
@@ -1577,6 +1639,8 @@ func (e *Encounter) prepareRecord(in *RecordInput) ([]preparedActivationBeat, er
 		told := append([]MemberID{}, in.Table.Told...)
 		sort.Slice(told, func(i, j int) bool { return told[i] < told[j] })
 		prepared[0].fixedAudience, prepared[0].told = true, told
+	} else if in.Kind == OutcomeTableStep && len(in.Table.Seats) > 0 {
+		prepared[0].tableSeats = append([]MemberID{}, in.Table.Seats...)
 	}
 	return append(prepared, breakBeats...), nil
 }
