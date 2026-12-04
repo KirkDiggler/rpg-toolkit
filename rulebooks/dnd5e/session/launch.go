@@ -574,7 +574,7 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 		}
 		settings := tableplay.Settings{
 			ID: table.ID, Name: table.Name, Stake: stake, Seats: seats,
-			Cheats: slices.Clone(table.Cheats), Sharing: table.Sharing,
+			Cheats: slices.Clone(table.Cheats), Sharing: table.Sharing, CaughtTopic: table.CaughtTopic,
 			Game: tableplay.Game{
 				ID: table.Game.ID, Name: table.Game.Name, Slots: slices.Clone(table.Game.Slots),
 				RollBeatSeconds: table.Game.RollBeatSeconds, Cheats: nilIfNoCheats(cheats),

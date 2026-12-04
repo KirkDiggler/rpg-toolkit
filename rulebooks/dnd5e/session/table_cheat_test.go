@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,7 +40,7 @@ func cheatSite(t *testing.T, tableLines string, pairs ...string) *tableScene {
 	t.Helper()
 	all := append([]string{cheatGame, cheatGames, cheatStake, tableLines}, pairs...)
 	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{},
-		now: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)}
+		now: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC), driver: driverOf(pairs)}
 	people := []string{"alice", "bob", "carol"}
 	sheets := make([]*character.Data, 0, len(people))
 	for _, id := range people {
@@ -672,4 +673,16 @@ func TestASharedSpottedStepShowsNoFlagOnTheSpottersSeat(t *testing.T) {
 		require.False(t, seat.Watching, "no flag on %s's seat in the friend's act", seat.Member)
 		require.False(t, seat.Turned, "no flag on %s's seat in the friend's act", seat.Member)
 	}
+}
+
+// driverOf is the behaviour driver for a site that writes a machine, and none
+// otherwise: the machine only wakes under the driver that reads it.
+func driverOf(pairs []string) session.TurnDriver {
+	for _, pair := range pairs {
+		if strings.Contains(pair, "behaviorDefinitions:") {
+			return session.Driver()
+		}
+	}
+
+	return nil
 }
