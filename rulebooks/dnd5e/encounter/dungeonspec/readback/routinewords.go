@@ -362,6 +362,9 @@ func (b *builder) rowWords(a behavior.Answer, who string) (string, []Connection)
 		does = append(does, "activates "+said(a.Activate)+", when it has that ability and can pay for it")
 		conns = append(conns, Connection{Kind: ConnAbility, ID: a.Activate, Role: RoleActivates})
 	}
+	if a.Play != "" {
+		does = append(does, "plays the way "+said(a.Play)+" when a table asks how it plays")
+	}
 	if a.Away != nil {
 		does = append(does, "moves away from "+selectorWords(a.Away, who, b.actorWords(a)))
 	}
