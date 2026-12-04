@@ -8,7 +8,7 @@ Slice [rpg-project#1543](https://github.com/KirkDiggler/rpg-project/issues/1543)
 
 ## Decided
 
-- `newBehaviorSite` is built before the creature loop in the compiler, so a vocabulary error now returns even for a site with no creatures, as the issue's step e orders — [rpg-project#1543](https://github.com/KirkDiggler/rpg-project/issues/1543).
+- `newBehaviorSite` is built before the creature loop in the compiler, as the issue's step e orders; a vocabulary error for a site with no creatures already returned (validateSingleRoom runs first), so the compile path's new error branch is not reached — [rpg-project#1543](https://github.com/KirkDiggler/rpg-project/issues/1543).
 - The definitions loop in `behaviorSourceValues` keeps its per-definition `roomPropIDs`, because the site is built after that loop to keep error order, as step d allows — [rpg-project#1543](https://github.com/KirkDiggler/rpg-project/issues/1543).
 
 ## Found
