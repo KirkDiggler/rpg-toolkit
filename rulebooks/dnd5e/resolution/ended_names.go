@@ -27,8 +27,10 @@ type heldLinked struct {
 // holder knows a status by is read from the holder's own entry while it is
 // still there.
 //
-// A nil *endedNames is valid and reads nothing: every condition is then named
-// by the catalogue, exactly as before.
+// A nil *endedNames is valid and reads nothing: a condition that is not a
+// linked entry is then named by the catalogue, exactly as before, and a linked
+// entry is refused with an error (it has no name to read), never named by the
+// catalogue.
 type endedNames struct {
 	linked map[dnd5eEvents.ConditionAddress]heldLinked
 }

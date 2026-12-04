@@ -104,9 +104,8 @@ func (s *GiveStatusTestSuite) TestRageEndingAtARestIsToldAsItWas() {
 	s.Equal(refs.Conditions.Raging().String(), out.Ended[0].Address.ConditionRef)
 }
 
-// A contest that takes a held status off its holder names the status.
-func (s *GiveStatusTestSuite) TestAContestRemovalOfAStatusNamesTheStatus() {
-	hero, _ := s.cursedBoth("rest")
+// coordinatorOf is the address of the coordinator entry the hero's sheet holds.
+func (s *GiveStatusTestSuite) coordinatorOf(hero *character.Data) dnd5eEvents.ConditionAddress {
 	var owner dnd5eEvents.ConditionAddress
 	for _, raw := range hero.Conditions {
 		var held struct {
@@ -122,6 +121,14 @@ func (s *GiveStatusTestSuite) TestAContestRemovalOfAStatusNamesTheStatus() {
 		}
 	}
 	s.Require().NotEmpty(owner.SourceID, "the hero holds the status's coordinator")
+
+	return owner
+}
+
+// A contest that takes a held status off its holder names the status.
+func (s *GiveStatusTestSuite) TestAContestRemovalOfAStatusNamesTheStatus() {
+	hero, _ := s.cursedBoth("rest")
+	owner := s.coordinatorOf(hero)
 
 	fixtures := s.fixtures()
 	machine := NewContest(&ContestInput{
@@ -145,17 +152,26 @@ func (s *GiveStatusTestSuite) TestAContestRemovalOfAStatusNamesTheStatus() {
 // so no entry can give its name.
 func (s *GiveStatusTestSuite) TestAStatusWhoseNameCannotBeReadIsNeverToldAsTheMachinery() {
 	hero, _ := s.cursedBoth("rest")
+	fixtures := s.fixtures()
+	removing := func(owner dnd5eEvents.ConditionAddress) Machine {
+		return NewContest(&ContestInput{
+			Gate: mockeryGate(), SaverID: heroID, Cause: mockedCause(),
+			Roller:  facedRoller{d20: straightRoll, other: psychicFace},
+			Removal: &ConditionRemoval{Owner: owner, Reason: "broken"},
+		})
+	}
+
+	// The positive, from the same door: a status the holder does hold is told.
+	told, err := fixtures.resolve(hero, removing(s.coordinatorOf(hero)), nil, nil)
+	s.Require().NoError(err)
+	s.Require().NotNil(told, "a held status's removal hands an output back")
+	s.Require().Len(fixtures.outcome(told).Imposed, 1)
+
+	// Then the refused one: a coordinator the holder does not hold has no name.
 	unheld := dnd5eEvents.ConditionAddress{
 		MemberID: heroID, ConditionRef: refs.Conditions.LinkedEffects().String(), SourceID: "cursed:nobody",
 	}
-
-	fixtures := s.fixtures()
-	machine := NewContest(&ContestInput{
-		Gate: mockeryGate(), SaverID: heroID, Cause: mockedCause(),
-		Roller:  facedRoller{d20: straightRoll, other: psychicFace},
-		Removal: &ConditionRemoval{Owner: unheld, Reason: "broken"},
-	})
-	out, err := fixtures.resolve(hero, machine, nil, nil)
+	out, err := fixtures.resolve(hero, removing(unheld), nil, nil)
 
 	s.Require().Error(err, "a status with no readable name is not told")
 	s.Contains(err.Error(), "has no name that can be read")
