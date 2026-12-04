@@ -126,3 +126,12 @@ func (s *StatusSuite) TestTheWordIsOneConditionAndOmittedWhenEmpty() {
 	within := behavior.When{Status: sick, Within: 2}
 	s.Require().ErrorIs(within.Validate(), behavior.ErrBadWhen, "a deed's span does not belong beside a status")
 }
+
+// TestTheWordIsMatchedCaseExactly: ids are spelled one way, so `Sick` is not
+// `sick`.
+func (s *StatusSuite) TestTheWordIsMatchedCaseExactly() {
+	table := s.onlyRow(inStatus())
+	s.True(s.candidate(table, behavior.Facts{Statuses: []string{"sick"}}), "holding sick satisfies status: sick")
+	s.False(s.candidate(table, behavior.Facts{Statuses: []string{"Sick"}}), "holding Sick does not")
+	s.False(s.candidate(table, behavior.Facts{Statuses: []string{"SICK"}}), "nor SICK")
+}
