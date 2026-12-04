@@ -48,6 +48,8 @@ var (
 	ErrBadZone = errors.New("invalid zone")
 	// ErrKeepTooFew reports a keep of fewer dice than the rules require.
 	ErrKeepTooFew = errors.New("must keep more dice")
+	// ErrBadAmount reports a pot amount below 1, or a take above the pot.
+	ErrBadAmount = errors.New("invalid amount")
 	// ErrInvalidData reports persisted state rejected by LoadTable (R9).
 	ErrInvalidData = errors.New("invalid table data")
 )

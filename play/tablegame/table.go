@@ -25,6 +25,7 @@ type Table struct {
 type hand struct {
 	stake  int
 	pot    int
+	dealt  []core.EntityID // every seat dealt in, in play order; never shrinks while the hand is open
 	seats  []handSeat
 	active int // index into seats; -1 when the hand is ready
 }

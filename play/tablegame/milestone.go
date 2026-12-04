@@ -38,6 +38,13 @@ const (
 	HandVoided MilestoneKind = "hand_voided"
 	// ButtonMoved marks the button passing to Seat (zero: no one is seated).
 	ButtonMoved MilestoneKind = "button_moved"
+	// PotAdded marks coins given to the open hand's pot; Amount is the coins.
+	PotAdded MilestoneKind = "pot_added"
+	// PotTaken marks coins taken from the open hand's pot; Amount is the coins.
+	PotTaken MilestoneKind = "pot_taken"
+	// HandCalledOff marks a hand closed with no winner; Amount is the coins
+	// returned to the seats dealt in.
+	HandCalledOff MilestoneKind = "hand_called_off"
 )
 
 // Zone names where a die lies: kept by its seat, or showing from the last roll.
@@ -60,5 +67,5 @@ type Milestone struct {
 	Index  int           // FaceSet only
 	From   int           // FaceSet: the face before
 	To     int           // FaceSet: the face after
-	Amount int           // HandOpened: the pot; SeatDone: the total; Paid: coins paid; HandVoided: coins carried
+	Amount int           // HandOpened: the pot; SeatDone: the total; Paid: coins paid; HandVoided: coins carried; PotAdded, PotTaken: the coins; HandCalledOff: coins returned
 }

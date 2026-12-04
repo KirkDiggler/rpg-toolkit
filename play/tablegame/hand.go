@@ -59,6 +59,7 @@ func (t *Table) OpenHand(input *OpenHandInput) (*OpenHandOutput, error) {
 		s := t.seats[(start+k)%len(t.seats)]
 		if slices.Contains(input.In, s) {
 			h.seats = append(h.seats, handSeat{id: s})
+			h.dealt = append(h.dealt, s)
 		}
 	}
 	t.hand = h
