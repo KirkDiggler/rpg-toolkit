@@ -1005,6 +1005,14 @@ var (
 	// a table that allows no such cheat.
 	ErrCheatNotAllowed = errors.New("cheat not allowed at this table")
 
+	// ErrBarred is returned by TableMove when a member the table has barred
+	// asks to sit.
+	ErrBarred = errors.New("member barred")
+
+	// ErrTableClosed is returned by TableMove when a member sits at, or deals,
+	// a table that is closed.
+	ErrTableClosed = errors.New("table closed to play")
+
 	// ErrCannotCover is returned by TableMove when the dealer cannot be dealt
 	// in: their coins do not cover the stake, or they are sitting out.
 	ErrCannotCover = errors.New("the stake is not covered")

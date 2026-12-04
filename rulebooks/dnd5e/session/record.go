@@ -60,6 +60,14 @@ type RecordEvent struct {
 
 	// Fields is the encounter's payload, whole.
 	Fields json.RawMessage
+
+	// Audience is who the entry was told to, by member: the record's own roster
+	// for the entry, carried out instead of dropped. Empty means the entry is in
+	// the record only and was told to no one; an entry told to the whole table
+	// names every member who was at it. THE RECORD IS THE AUTHOR'S and is read in
+	// development only, so this is the one place a viewer-less reader learns who
+	// was told what; no player path returns it.
+	Audience []string
 }
 
 // RecordStream is the live channel for the record. Required on [Config].
@@ -170,6 +178,12 @@ func recordEvents(session string, entries []record.Entry) []RecordEvent {
 			Act:     e.Tags[encounter.ActTag],
 			Beat:    peek.Beat,
 			Fields:  append(json.RawMessage(nil), e.Payload...),
+		}
+		if len(e.Audience) > 0 {
+			out[i].Audience = make([]string, len(e.Audience))
+			for j, member := range e.Audience {
+				out[i].Audience[j] = string(member)
+			}
 		}
 	}
 	return out

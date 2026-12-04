@@ -7,14 +7,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/play/intel"
-	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/play/intel"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 // The note fixtures are test copies of the small site: the table writes a
@@ -163,9 +163,13 @@ func everythingASeatCanRead(t *testing.T, s *tableScene, member string, moveRetu
 	require.NotEmpty(t, revisions, "%s is offered lines, so a revision could move", member)
 	status, err := s.mgr.Status(context.Background(), &session.StatusInput{Session: "sess"})
 	require.NoError(t, err)
+	// The member's whole view of the world, and the whole of what they may do.
+	view, err := s.mgr.View(context.Background(), &session.ViewInput{Session: "sess", Member: member})
+	require.NoError(t, err)
 
 	return asJSON(t, map[string]any{
 		"acts": acts, "read": read, "return": moveReturn, "revisions": revisions, "status": status.Open,
+		"view": view, "afford": afford,
 	})
 }
 
@@ -303,4 +307,19 @@ func TestAnAuthoredReactionIsSeenByTheTable(t *testing.T) {
 		require.Greater(t, len(actLines(t, reacted, who)), len(actLines(t, quiet, who)),
 			"%s is told something when the author's machine reacts", who)
 	}
+}
+
+// TestAGuardThatDidNotBeatItStaysCalm: positive first, a player who beat the
+// cheat holds the note; then a guard that did not, with a machine waiting on
+// the topic, holds nothing and stays calm after the next world action.
+func TestAGuardThatDidNotBeatItStaysCalm(t *testing.T) {
+	s := noteHand(t, noteTable, bobAloneBeatsIt)
+	_, ok := noteHeld(t, s, "bob", "alice", "cheated")
+	require.True(t, ok, "precondition: bob beat the cheat and holds the note")
+	require.Equal(t, "calm", guardState(t, s, "guard-1"), "precondition: the machine waits")
+
+	_, held := noteHeld(t, s, "guard-1", "alice", "cheated")
+	require.False(t, held, "the guard did not beat the cheat and holds nothing")
+	aStepAway(t, s)
+	require.Equal(t, "calm", guardState(t, s, "guard-1"), "so its machine has nothing to wake on")
 }

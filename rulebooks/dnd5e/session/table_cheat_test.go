@@ -279,8 +279,14 @@ func TestAWatchAndATurnAreRefusedInWords(t *testing.T) {
 	require.Empty(t, s.dice.log, "a refused watch rolls nothing")
 }
 
-func TestASecondTurnIsRefusedInWords(t *testing.T) {
-	s := aHand(t, cheatTable, []int{10})
+// withLimit writes the most times one seat may turn in a hand on the fixture's
+// cheat: a test copy, never an authored site.
+func withLimit(n int) []string {
+	return []string{"{name: palm, kind: turn}", fmt.Sprintf("{name: palm, kind: turn, usesPerHand: %d}", n)}
+}
+
+func TestATurnPastTheWrittenLimitIsRefusedInWords(t *testing.T) {
+	s := aHand(t, cheatTable, []int{10}, withLimit(1)...)
 	_, err := s.turn("alice", 0, 5)
 	require.NoError(t, err)
 	// Her cup is still up (a turn does not show), so only a second turn is refused.
@@ -288,7 +294,7 @@ func TestASecondTurnIsRefusedInWords(t *testing.T) {
 	s.dice.mark()
 	_, err = s.turn("alice", 1, 5)
 	refusedWith(t, err, session.ErrAlreadyTurned,
-		"table move: already turned a die this hand: You have already turned a die this hand.")
+		"table move: already turned a die this hand: You have turned 1 die this hand, the most this table's game allows.")
 	require.Equal(t, before, asJSON(t, s.sitting()))
 	require.Empty(t, s.dice.log)
 }
@@ -589,6 +595,7 @@ func noFlagOnAnotherSeat(t *testing.T, view tableplay.View, viewer, where string
 		if seat.Member != viewer {
 			require.False(t, seat.Watching, "%s: %s's watching shows in %s's view", where, seat.Member, viewer)
 			require.False(t, seat.Turned, "%s: %s's turn shows in %s's view", where, seat.Member, viewer)
+			require.Nil(t, seat.TurnsLeft, "%s: %s's turns left show in %s's view", where, seat.Member, viewer)
 		}
 	}
 }
