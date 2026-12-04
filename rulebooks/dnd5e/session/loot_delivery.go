@@ -20,7 +20,8 @@ import (
 // rules ([magicitems.Compile]), makes the item with its id (the site's for a unique
 // item, the run's and the body's for any other), and puts
 // it on the looter's sheet. Nothing is put on: the item is in the inventory
-// and the player wears it with [Manager.Equip].
+// and the player wears it with [Manager.Equip]; a thing with no slot is
+// offered from the pack as it is.
 
 // siteItemID is the id a site's custom item has on a character's sheet: the
 // author's item id, a '-', and the first eight hex digits of a SHA-256 of the

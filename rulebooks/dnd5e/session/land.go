@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"reflect"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 )
 
 // This file is the only reader of a resolution output's World,
-// DirtyCharacters, DirtyMonsters, OpenedAreas, ClosedAreas,
+// DirtyCharacters, DirtyMonsters, UsedUp, OpenedAreas, ClosedAreas,
 // ConcentrationChecks and ConcentrationBreaks. A verb reads Outcome and Posed
 // to choose what it records and which window it poses, and hands the rest to
 // [Manager.land]. land_only_test.go holds the helpers below to this file.
@@ -111,6 +113,12 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 			ErrInvalidWorld, len(told.Checks), len(told.Breaks)))
 	}
 
+	// 3b. WHAT WAS USED UP is told after the beat of what used it, to the
+	// member whose spend used it up, alone.
+	if err := tellUsedUp(enc, out); err != nil {
+		return nil, unrecorded(err)
+	}
+
 	// 4. Areas, after the beats that caused them. Every area an output
 	// changed was caused by a unit it tells or concentration it tells, so
 	// they always land now.
@@ -145,6 +153,34 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, err
 	}
 	return &landed{Saved: report, Delivery: delivery}, nil
+}
+
+// tellUsedUp shows each member whose spend used a thing up "You use up:
+// <name>.", through the door "You receive:" and "You hand over:" travel (a
+// words beat shown to that one member, [Manager.landGiven]).
+//
+// THE SESSION READS, IT NEVER WORKS IT OUT (rpg-project#1537): the character
+// that paid says what its spend used up, resolution passes that on in
+// [resolution.Output.UsedUp], and the thing is already gone from that
+// character's entry in the output's dirty sheets, which [Manager.saveDirty]
+// has written. An entry's CharacterID is the id of the sheet that paid, which
+// is the member's id as for every dirty sheet. The cause is the used thing's
+// id on the sheet, as a site item.
+//
+// It runs once per output, and a resumed pause's output does not repeat an
+// earlier one's entries. A member the encounter does not hold is
+// [encounter.ErrNotMember] by the encounter's own words.
+func tellUsedUp(enc *encounter.Encounter, out *resolution.Output) error {
+	for _, used := range out.UsedUp {
+		if _, err := enc.Show(&encounter.ShowInput{
+			Member: encounter.MemberID(used.CharacterID), Show: encounter.ShowWords,
+			Words: "You use up: " + used.Name + ".",
+			Cause: core.Ref{Module: "site", Type: "items", ID: core.ID(used.ItemID)},
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // saveDirty writes back every sheet the interaction changed.

@@ -1828,7 +1828,8 @@ type AbilityRef struct {
 	// Wind". Authored by the ability, never derived from the ref by a reader.
 	Name string `json:"name"`
 
-	// Giver is the worn item that grants this ability. Nil means it is the
+	// Giver is the item that grants this ability: a worn one, or a thing with
+	// no slot that the member owns (rpg-project#1520). Nil means it is the
 	// member's own. It is part of an Activate declaration's selector material:
 	// the fighter's own Second Wind and a cloak's are two rows with two ids,
 	// because the uses a giver holds are that giver's own.
