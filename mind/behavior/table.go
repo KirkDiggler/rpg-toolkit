@@ -966,6 +966,9 @@ type Temper struct {
 // none: it has no word of its own, and a hidden rule reading its rows would
 // be a number the author never wrote.
 //
+// A `play` ROW FALLS TO THE DEFAULT, 100, for the same reason: a way of playing
+// a game is no disposition toward the five this profile carries.
+//
 // AN `activate` ROW FALLS TO THE DEFAULT, 100. A temperament is a disposition
 // toward attacking, closing, running and standing still; it says nothing
 // about using an ability, and a sixth number is not added to every profile
