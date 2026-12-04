@@ -2653,6 +2653,7 @@ func (e *Encounter) buildMonsterView(
 		Clock:      kind,
 		SpeedFeet:  sheet.SpeedFeet,
 		CannotMove: sheet.CannotMove,
+		Statuses:   sheet.Statuses,
 		Round:      round,
 		Dwelling:   e.dwelling(m),
 		Threats:    threats,
