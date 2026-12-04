@@ -158,10 +158,12 @@ func TestAUsedPotionHealsWhatItsDiceAndBonusSayAndIsGone(t *testing.T) {
 // charges are left; it is still owned and still offered.
 func TestASalveHealsExactlyFiveAndCostsABonusAction(t *testing.T) {
 	bus := events.NewEventBus()
-	c := packOwner(t, bus, effectItem(t, "salve-1", salveBlock))
-	require.Len(t, healEntries(c), 1)
-	require.Equal(t, coreCombat.ActionBonus, healEntries(c)[0].ActionType)
+	c := packOwner(t, bus, effectItem(t, "salve-1", salveBlock), effectItem(t, "potion-1", potionBlock))
+	require.Len(t, healEntries(c), 2)
 	require.Equal(t, 1, c.actionEconomy.BonusActionsRemaining, "the turn holds its bonus action before the use")
+	_, err := useHeal(t, c, "potion-1")
+	require.NoError(t, err)
+	require.Equal(t, []UsedUpItem{{ID: "potion-1", Name: "Potion of healing"}}, usedUp(t, c), "the list holds the potion that is used up")
 
 	def, err := useHeal(t, c, "salve-1")
 	require.NoError(t, err)
@@ -171,7 +173,7 @@ func TestASalveHealsExactlyFiveAndCostsABonusAction(t *testing.T) {
 	assert.Equal(t, 0, c.actionEconomy.BonusActionsRemaining, "it cost the bonus action")
 	assert.Equal(t, 2, chargesOf(c, "salve-1"))
 	assert.Equal(t, []string{"salve-1"}, ownedIDs(c))
-	assert.Empty(t, usedUp(t, c), "a salve with charges left is not used up")
+	assert.Equal(t, []UsedUpItem{{ID: "potion-1", Name: "Potion of healing"}}, usedUp(t, c), "the potion is named and the salve, with charges left, is not")
 	nextTurn(t, c, 2)
 	entries := healEntries(c)
 	require.Len(t, entries, 1)
@@ -199,6 +201,7 @@ func TestTwoPotionsAreUsedOnOneTurnBecauseTheyCostNoAction(t *testing.T) {
 // sentence, and its charge is not spent.
 func TestASecondSalveOnOneTurnIsRefusedAndSpendsNoCharge(t *testing.T) {
 	c := packOwner(t, events.NewEventBus(), effectItem(t, "salve-1", salveBlock))
+	require.True(t, healEntries(c)[0].CanUse, "the salve is usable before the first use")
 	_, err := useHeal(t, c, "salve-1")
 	require.NoError(t, err)
 	require.Equal(t, 2, chargesOf(c, "salve-1"), "the first use spent a charge")

@@ -115,6 +115,12 @@ func TestEveryRefusalOfAGiveEntryReadsAsAnAuthorWouldRead(t *testing.T) {
 		{"two heals", `{"max": 2}`, `[{` + heal + `, "cost": {"charges": 1}}, {"give": {"heal": 5}, "cost": {"charges": 1}}]`,
 			"lets writes \"heal\" more than once; each entry is a different ability or effect"},
 	}
+	// Positive before the refusals: the same words, written right, compile, so the
+	// refusals below are the words' and not the fixture's.
+	out, err := kits.Compile(&kits.CompileInput{Holder: statBlockHolder, Charges: json.RawMessage(`{"max": 1}`),
+		Lets: json.RawMessage(`[{` + heal + `, "cost": {"charges": 1, "action": "main"}}]`)})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"dice":"2d4","action":"main"}`, string(out.Kit.Grants["heal"].Parameters))
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := kits.Compile(&kits.CompileInput{Holder: statBlockHolder, Charges: json.RawMessage(tc.charges), Lets: json.RawMessage(tc.lets)})
@@ -123,18 +129,15 @@ func TestEveryRefusalOfAGiveEntryReadsAsAnAuthorWouldRead(t *testing.T) {
 		})
 	}
 
-	// Positive beside the absence: the same words with one of them corrected
-	// compile, so the refusals above are the words' and not the fixture's.
-	out, err := kits.Compile(&kits.CompileInput{Holder: statBlockHolder, Charges: json.RawMessage(`{"max": 1}`),
-		Lets: json.RawMessage(`[{` + heal + `, "cost": {"charges": 1, "action": "main"}}]`)})
-	require.NoError(t, err)
-	assert.JSONEq(t, `{"dice":"2d4","action":"main"}`, string(out.Kit.Grants["heal"].Parameters))
 }
 
 // A `use` entry is refused `use: heal`: heal is an effect a thing gives, not an
 // ability a thing names.
 func TestHealIsNotAWordOfUse(t *testing.T) {
 	_, err := kits.Compile(&kits.CompileInput{Holder: statBlockHolder, Charges: json.RawMessage(`{"max": 1}`),
+		Lets: json.RawMessage(`[{"use": "second wind", "with": {"level": 1}, "cost": {"charges": 1}}]`)})
+	require.NoError(t, err, "a word of `use` compiles in the same shape")
+	_, err = kits.Compile(&kits.CompileInput{Holder: statBlockHolder, Charges: json.RawMessage(`{"max": 1}`),
 		Lets: json.RawMessage(`[{"use": "heal", "cost": {"charges": 1}}]`)})
 	require.Error(t, err)
 	assert.Equal(t, statBlock+": lets[0]: `use` is \"heal\"; it is one of action surge, rage, second wind", err.Error())
