@@ -59,13 +59,19 @@ func (e *Encounter) AnswerNow(in *AnswerNowInput) (*AnswerNowOutput, error) {
 	if in.Die == nil {
 		return nil, fmt.Errorf("answer now: a die is required: %w", ErrNilInput)
 	}
+	// IT ANSWERS ONE KEY. Any other key would pick a row nothing acts on and
+	// write a beat saying it did, so it is refused before the pick.
+	if in.Key != AnswerTable {
+		return nil, fmt.Errorf("answer now: this door answers the %q key, and %q was asked: %w",
+			AnswerTable, in.Key, ErrBadAnswer)
+	}
 	creature, ok := e.members[in.Creature]
 	if !ok {
-		return nil, fmt.Errorf("answer now: creature %q: %w", in.Creature, ErrNotMember)
+		return nil, fmt.Errorf("answer now: %q is not a member of this encounter: %w", in.Creature, ErrNotMember)
 	}
 	rows := rowsFor(creature, in.Key)
 	if len(rows) == 0 {
-		return nil, fmt.Errorf("answer now: creature %q key %q: %w", in.Creature, in.Key, ErrNoAnswer)
+		return nil, fmt.Errorf("answer now: %w", noRowsReason(creature, in.Creature, in.Key))
 	}
 	facts, err := e.factsFor(in.Creature)
 	if err != nil {
@@ -76,7 +82,8 @@ func (e *Encounter) AnswerNow(in *AnswerNowInput) (*AnswerNowOutput, error) {
 	})
 	if err != nil {
 		if errors.Is(err, behavior.ErrSilent) {
-			return nil, fmt.Errorf("answer now: creature %q key %q: %w", in.Creature, in.Key, ErrNoAnswer)
+			return nil, fmt.Errorf("answer now: creature %q has %d %q row(s), and none is eligible now: %w",
+				in.Creature, len(rows), in.Key, ErrNoAnswer)
 		}
 		return nil, fmt.Errorf("answer now: %w", err)
 	}
@@ -119,4 +126,15 @@ func rowsFor(m *memberRecord, key AnswerKey) []Answer {
 	}
 
 	return rows
+}
+
+// noRowsReason says why a creature has no rows under a key, each cause in its
+// own words, every one an [ErrNoAnswer].
+func noRowsReason(m *memberRecord, id MemberID, key AnswerKey) error {
+	if m.behaviors == nil || len(m.behaviors.input.Instances) == 0 {
+		return fmt.Errorf("creature %q is bound to no behavior: %w", id, ErrNoAnswer)
+	}
+
+	return fmt.Errorf("creature %q is bound to %d behavior(s), and none has a %q row: %w",
+		id, len(m.behaviors.input.Instances), key, ErrNoAnswer)
 }

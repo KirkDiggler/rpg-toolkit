@@ -145,33 +145,119 @@ func (s *AnswerTestSuite) TestAnswerNowTellsNobody() {
 	s.Equal(goblinBefore, storyOf(goblin), "the goblin's own story")
 }
 
+// Each way there is no answer says its own cause, and every one is ErrNoAnswer.
 func (s *AnswerTestSuite) TestAnswerNowWithNoEligibleRowIsSilent() {
-	// no table key at all: no answer, never a default.
-	bare := s.asked(encounter.Table{encounter.AnswerTime: {{Weight: 1, Hold: true}}})
-	out, err := s.askNow(bare, 1, nil)
+	// a creature bound to no behavior.
+	input := s.setupForAsking(nil)
+	input.Members[1].Behaviors = nil
+	free, err := encounter.NewEncounter(input)
+	s.Require().NoError(err)
+	before := s.recordSize(free)
+	out, err := s.askNow(free, 1, nil)
 	s.Require().ErrorIs(err, encounter.ErrNoAnswer)
 	s.Require().ErrorIs(err, behavior.ErrSilent)
+	s.Contains(err.Error(), `creature "goblin" is bound to no behavior`)
 	s.Nil(out)
+
+	// bound, with no `table` rows: no answer, never a default.
+	bare := s.asked(encounter.Table{encounter.AnswerTime: {{Weight: 1, Hold: true}}})
+	_, err = s.askNow(bare, 1, nil)
+	s.Require().ErrorIs(err, encounter.ErrNoAnswer)
+	s.Contains(err.Error(), `is bound to 1 behavior(s), and none has a "table" row`)
 
 	// rows, none eligible: the only row waits on an enemy in reach.
 	never := s.asked(encounter.Table{encounter.AnswerTable: {
 		{Weight: 1, Play: "careful", When: []encounter.When{{Enemy: encounter.EnemyReach}}},
 	}})
-	before, err := never.ReadRecord(&encounter.ReadRecordInput{})
-	s.Require().NoError(err)
+	sizeBefore := s.recordSize(never)
 	_, err = s.askNow(never, 1, nil)
 	s.Require().ErrorIs(err, encounter.ErrNoAnswer)
-	after, err := never.ReadRecord(&encounter.ReadRecordInput{})
-	s.Require().NoError(err)
-	s.Len(after.Entries, len(before.Entries), "silence writes no beat")
+	s.Contains(err.Error(), `has 1 "table" row(s), and none is eligible now`)
+	s.Equal(sizeBefore, s.recordSize(never), "silence writes no beat")
+	s.Equal(before, s.recordSize(free))
 
-	// a creature that is not a member, and a missing die, are refused as such.
-	_, err = enc(s).AnswerNow(&encounter.AnswerNowInput{Creature: "nobody", Key: encounter.AnswerTable, Die: rollsFace{face: 1}})
+	// the reasons are three different sentences.
+	reasons := map[string]bool{}
+	for _, e := range []*encounter.Encounter{free, bare, never} {
+		_, err := s.askNow(e, 1, nil)
+		reasons[err.Error()] = true
+	}
+	s.Len(reasons, 3)
+}
+
+// An unknown creature and a missing die are refused as such, each in its own words.
+func (s *AnswerTestSuite) TestAnswerNowRefusesWhatItCannotAskAbout() {
+	_, err := enc(s).AnswerNow(&encounter.AnswerNowInput{Creature: "nobody", Key: encounter.AnswerTable, Die: rollsFace{face: 1}})
 	s.Require().ErrorIs(err, encounter.ErrNotMember)
+	s.Contains(err.Error(), `"nobody" is not a member of this encounter`)
+	s.NotErrorIs(err, encounter.ErrNoAnswer, "an unknown creature is not a silent one")
 	_, err = enc(s).AnswerNow(&encounter.AnswerNowInput{Creature: goblin, Key: encounter.AnswerTable})
 	s.Require().ErrorIs(err, encounter.ErrNilInput)
+	s.Contains(err.Error(), "a die is required")
 	_, err = enc(s).AnswerNow(nil)
 	s.Require().ErrorIs(err, encounter.ErrNilInput)
+}
+
+// The door answers the table key and no other: asking `time` would pick a hold
+// nothing acts on and write a beat saying so.
+func (s *AnswerTestSuite) TestAnswerNowAnswersOnlyTheTableKey() {
+	e := s.asked(ways())
+	_, err := s.askNow(e, 1, nil)
+	s.Require().NoError(err, "a table ask is answered")
+	after := s.recordBytes(e)
+
+	for _, key := range []encounter.AnswerKey{encounter.AnswerTime, encounter.AnswerSuccess, "anything"} {
+		out, err := e.AnswerNow(&encounter.AnswerNowInput{Creature: goblin, Key: key, Die: rollsFace{face: 1}})
+		s.Require().ErrorIs(err, encounter.ErrBadAnswer, string(key))
+		s.Contains(err.Error(), `this door answers the "table" key, and "`+string(key)+`" was asked`)
+		s.Nil(out)
+	}
+	s.Equal(after, s.recordBytes(e), "the record is byte-identical to before the refused asks")
+}
+
+// With two behaviors bound, each carrying a `table` row, the first bound is the
+// first row of the pick.
+func (s *AnswerTestSuite) TestAnswerNowReadsBoundBehaviorsInBoundOrder() {
+	pick := func(first, second string) string {
+		e := s.askedWith(first, second)
+		out, err := s.askNow(e, 1, nil)
+		s.Require().NoError(err)
+		return out.Value
+	}
+	s.Equal("best-two", pick("best-two", "careful"), "the first bound wins on the first face")
+	s.Equal("careful", pick("careful", "best-two"), "and when the order is reversed, the other does")
+}
+
+// recordSize is how many entries the record holds, and recordBytes the record.
+func (s *AnswerTestSuite) recordSize(enc *encounter.Encounter) int {
+	read, err := enc.ReadRecord(&encounter.ReadRecordInput{})
+	s.Require().NoError(err)
+	return len(read.Entries)
+}
+
+func (s *AnswerTestSuite) recordBytes(enc *encounter.Encounter) string {
+	read, err := enc.ReadRecord(&encounter.ReadRecordInput{})
+	s.Require().NoError(err)
+	var out string
+	for _, e := range read.Entries {
+		out += string(e.Payload) + "\n"
+	}
+	return out
+}
+
+// askedWith is the goblin's room with TWO behaviors bound, each with one
+// `table` row naming a way, the first-named first.
+func (s *AnswerTestSuite) askedWith(first, second string) *encounter.Encounter {
+	input := s.setupForAsking(nil)
+	one := ordinaryBehavior(withTime(encounter.Table{encounter.AnswerTable: {{Weight: 1, Play: first}}}))
+	two := ordinaryBehavior(withTime(encounter.Table{encounter.AnswerTable: {{Weight: 1, Play: second}}}))
+	two.Instances[0].Instance.ID = "second"
+	one.Instances = append(one.Instances, two.Instances...)
+	input.Members[1].Behaviors = one
+	enc, err := encounter.NewEncounter(input)
+	s.Require().NoError(err)
+
+	return enc
 }
 
 func enc(s *AnswerTestSuite) *encounter.Encounter { return s.asked(ways()) }
