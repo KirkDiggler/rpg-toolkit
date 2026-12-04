@@ -75,10 +75,13 @@ func TestARecordEventCarriesItsAudience(t *testing.T) {
 	cupped := firstOf(t, events, tableplay.StepCupped).Audience
 	require.ElementsMatch(t, []string{"bob", "carol", "guard-1", "guard-2"}, cupped)
 
-	// an entry told to the table says so: every member at it, the guards too.
-	everyone := []string{"alice", "bob", "carol", "guard-1", "guard-2", "guard-far"}
-	require.ElementsMatch(t, everyone, firstOf(t, events, tableplay.StepShown).Audience)
-	require.ElementsMatch(t, everyone, firstOf(t, events, tableplay.StepDealt).Audience)
+	// an entry told to the table says so: every member at it, the guards too,
+	// and those who can see a seat. guard-far stands out of sight of both tables'
+	// seats, so a public step is not told to him (rpg-project#1544).
+	sighted := []string{"alice", "bob", "carol", "guard-1", "guard-2"}
+	require.ElementsMatch(t, sighted, firstOf(t, events, tableplay.StepShown).Audience)
+	require.ElementsMatch(t, sighted, firstOf(t, events, tableplay.StepDealt).Audience)
+	require.NotContains(t, firstOf(t, events, tableplay.StepDealt).Audience, "guard-far", "a member out of sight is not told")
 }
 
 func TestARecordOnlyEntryHasAnEmptyAudience(t *testing.T) {

@@ -323,12 +323,12 @@ func TestLaunchHoldsTheTables(t *testing.T) {
 
 	out, err := s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
-	require.Len(t, out.Tables, 2)
-	for i := range tables {
-		view, err := tableplay.ViewOf(tables[i])
-		require.NoError(t, err)
-		require.Equal(t, view, out.Tables[i])
-	}
+	// Alice sees the mess hall's guards and not the far table's, which stands
+	// out of her sight: she reads the one table (rpg-project#1544).
+	require.Len(t, out.Tables, 1)
+	view, err := tableplay.ViewOf(tables[0])
+	require.NoError(t, err)
+	require.Equal(t, view, out.Tables[0])
 }
 
 func TestLaunchRefusesCoinsItCannotRead(t *testing.T) {
