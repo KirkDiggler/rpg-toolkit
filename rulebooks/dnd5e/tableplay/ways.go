@@ -5,7 +5,9 @@ package tableplay
 
 import (
 	"fmt"
+	"slices"
 	"sort"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 )
@@ -89,6 +91,147 @@ func recklessPicks(rules tablegame.Rules, showing []int) []int {
 		picked[best] = true
 	}
 	picks := make([]int, 0, need)
+	for i, ok := range picked {
+		if ok {
+			picks = append(picks, i)
+		}
+	}
+
+	return picks
+}
+
+// WayDef is a way of playing the author defines on a game, under a name of the
+// author's own. Today it is a keep rule and nothing else, and EXACTLY ONE of
+// its two fields is set:
+//
+//   - Keep names a built-in keep rule (best-two, careful, reckless), so an
+//     authored way can be "careful, under another name" and later gain a watch
+//     or a turn the built-in never has.
+//   - KeepFaces are the author's own faces: keep every die showing one of them.
+//     "Sometimes only the 3s, sometimes only the 1s." They are FACES of the
+//     game's die, never scores: on a die whose face 3 scores 0, `[3]` keeps the
+//     threes.
+//
+// Two fields and not one string, because a rule named by word and a rule made
+// of faces are different kinds of thing, and a single field would have to
+// parse a word out of a list. The way itself has no chance in it.
+type WayDef struct {
+	Keep      Way   `json:"keep,omitempty"`
+	KeepFaces []int `json:"keep_faces,omitempty"`
+}
+
+// checkWays refuses a way the game cannot define: a name that is blank or a
+// built-in's, a rule that is neither or both, a rule that is not a built-in,
+// and faces that are empty, repeated or not faces of the game's die.
+func checkWays(g Game) error {
+	names := make([]string, 0, len(g.Ways))
+	for name := range g.Ways {
+		names = append(names, string(name))
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		name, def := Way(n), g.Ways[Way(n)]
+		switch {
+		case name == "":
+			return fmt.Errorf("%w: a way has no name", ErrBadSettings)
+		case slices.Contains(Ways(), name):
+			return fmt.Errorf("%w: way %q is a built-in way and exists without a definition: give an authored way a name of its own", ErrBadSettings, name)
+		case def.Keep != "" && def.KeepFaces != nil:
+			return fmt.Errorf("%w: way %q names both a keep rule and keep faces: write one", ErrBadSettings, name)
+		case def.Keep == "" && def.KeepFaces == nil:
+			return fmt.Errorf("%w: way %q has no keep rule: write `keep` (one of %s) or `keep_faces`", ErrBadSettings, name, builtInList())
+		case def.Keep != "" && !slices.Contains(Ways(), def.Keep):
+			return fmt.Errorf("%w: way %q keeps by %q, which is not a keep rule: they are %s", ErrBadSettings, name, def.Keep, builtInList())
+		case def.KeepFaces != nil && len(def.KeepFaces) == 0:
+			return fmt.Errorf("%w: way %q has no keep faces: list at least one, or write `keep`", ErrBadSettings, name)
+		}
+		for i, face := range def.KeepFaces {
+			if face < 1 || face > g.Rules.Sides {
+				return fmt.Errorf("%w: way %q keeps face %d, which is not a face of the die: they are 1 to %d", ErrBadSettings, name, face, g.Rules.Sides)
+			}
+			if slices.Contains(def.KeepFaces[:i], face) {
+				return fmt.Errorf("%w: way %q lists face %d twice", ErrBadSettings, name, face)
+			}
+		}
+	}
+
+	return nil
+}
+
+func builtInList() string {
+	words := make([]string, 0, 3)
+	for _, w := range Ways() {
+		words = append(words, string(w))
+	}
+
+	return strings.Join(words, ", ")
+}
+
+// knowsWay reports whether a way is one a guard may play at this game: a
+// built-in, or one the game defines.
+func (g Game) knowsWay(way Way) bool {
+	if slices.Contains(Ways(), way) {
+		return true
+	}
+	_, ok := g.Ways[way]
+
+	return ok
+}
+
+// picksFor is the picks a way makes of the faces showing at this game: a
+// built-in by its rule, an authored way by its own. A way neither is
+// ErrUnknownWay.
+//
+// KEPT NOTHING IS NOT A MOVE THE GAME HAS: a player must keep at least
+// min(KeepAtLeast, faces showing) dice from every roll (tablegame.Keep refuses
+// fewer), so a guard cannot keep nothing either. When the author's faces
+// match fewer dice than that, the guard tops up exactly as every built-in
+// does: the best-scoring faces not yet kept, ties to the lower index.
+func (g Game) picksFor(way Way, showing []int) ([]int, error) {
+	def, authored := g.Ways[way]
+	if !authored {
+		return waysPicks(way, g.Rules, showing)
+	}
+	if def.Keep != "" {
+		return waysPicks(def.Keep, g.Rules, showing)
+	}
+
+	return keepFacesPicks(g.Rules, showing, def.KeepFaces), nil
+}
+
+// keepFacesPicks keeps every die showing one of the faces, then tops up to
+// the least the game requires with the best-scoring dice not yet kept.
+func keepFacesPicks(rules tablegame.Rules, showing []int, faces []int) []int {
+	if len(showing) == 0 {
+		return nil
+	}
+	picked := make([]bool, len(showing))
+	count := 0
+	for i, face := range showing {
+		if slices.Contains(faces, face) {
+			picked[i] = true
+			count++
+		}
+	}
+	for count < min(rules.KeepAtLeast, len(showing)) {
+		best := -1
+		for i, face := range showing {
+			if picked[i] {
+				continue
+			}
+			if best < 0 {
+				best = i
+				continue
+			}
+			a, b := rules.FaceScores[face-1], rules.FaceScores[showing[best]-1]
+			if (rules.Low && a < b) || (!rules.Low && a > b) {
+				best = i
+			}
+		}
+		picked[best] = true
+		count++
+	}
+	picks := make([]int, 0, count)
 	for i, ok := range picked {
 		if ok {
 			picks = append(picks, i)

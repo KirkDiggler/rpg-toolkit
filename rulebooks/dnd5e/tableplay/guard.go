@@ -126,7 +126,7 @@ func (w *work) playOn(ctx context.Context, roller Roller, decider Decider) error
 		if err != nil {
 			return fmt.Errorf("tableplay: guard %s chooses a way: %w", active, err)
 		}
-		if !slices.Contains(Ways(), way) {
+		if !w.data.Settings.Game.knowsWay(way) {
 			return fmt.Errorf("%w: %q for guard %s", ErrUnknownWay, way, active)
 		}
 		faces, err := roller.RollN(ctx, rules.Dice-kept, rules.Sides)
@@ -140,7 +140,7 @@ func (w *work) playOn(ctx context.Context, roller Roller, decider Decider) error
 		if err := w.record(rolled.Milestones, "", nil); err != nil {
 			return err
 		}
-		picks, err := waysPicks(way, rules, faces)
+		picks, err := w.data.Settings.Game.picksFor(way, faces)
 		if err != nil {
 			return fmt.Errorf("tableplay: guard %s keeps: %w", active, err)
 		}
