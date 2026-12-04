@@ -523,7 +523,7 @@ func tableStepUnits(table, mover string, steps []tableplay.Step) ([]encounter.Tr
 			Actor: encounter.MemberID(actor),
 			Table: &encounter.TableStepDetail{
 				Table: table, Step: string(step.Kind), Data: data, Told: told, RecordOnly: step.RecordOnly,
-				Note: noteOf(step.Note),
+				Note: noteOf(step.Note), Seats: seatsOf(step),
 			},
 		}})
 	}
@@ -600,4 +600,20 @@ func noteOf(note *tableplay.StepNote) *encounter.TableNote {
 	return &encounter.TableNote{
 		Topic: encounter.TopicID(note.Topic), Subject: encounter.MemberID(note.Subject), Holders: holders,
 	}
+}
+
+// seatsOf is the seats of a PUBLIC step: every seat at the table after it,
+// guards and players. A step told to named seats, or to the record only, names
+// no seats, so the encounter keeps that audience. What a public step does with
+// the seats is the encounter's: it tells them, and those who can see one.
+func seatsOf(step tableplay.Step) []encounter.MemberID {
+	if len(step.Told) > 0 || step.RecordOnly {
+		return nil
+	}
+	seats := make([]encounter.MemberID, 0, len(step.View.Seats))
+	for _, seat := range step.View.Seats {
+		seats = append(seats, encounter.MemberID(seat.Member))
+	}
+
+	return seats
 }

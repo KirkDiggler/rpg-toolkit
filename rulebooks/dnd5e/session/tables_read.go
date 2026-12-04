@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -24,7 +25,8 @@ type TablesOutput struct {
 	Tables []tableplay.View
 }
 
-// Tables reads every game table of the run, as anyone in the run sees them.
+// Tables reads the game tables a member sits at or can see a seat of, as they
+// see them; a table they cannot see is not listed.
 //
 // Returns ErrNilInput, ErrNoMemberID, a member refusal when the asker is not
 // in the run, and ErrInvalidSession for a stored table no verb could have made.
@@ -57,7 +59,34 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 		if err != nil {
 			return nil, fmt.Errorf("tables: %w: %v", ErrInvalidSession, err)
 		}
+		// A member reads the tables they sit at or can see a seat of, by the
+		// encounter's one sight answer; any other table is not listed.
+		if !seesTable(enc, view, in.Member) {
+			continue
+		}
 		views = append(views, view)
 	}
 	return &TablesOutput{Tables: views}, nil
+}
+
+// seesTable is whether the member sits at the table, or is among those who can
+// see one of its seats right now ([encounter.Encounter.Witnesses]). A seat that
+// is not placed is seen by no one.
+func seesTable(enc *encounter.Encounter, view tableplay.View, member string) bool {
+	for _, seat := range view.Seats {
+		if seat.Member == member {
+			return true
+		}
+	}
+	for _, seat := range view.Seats {
+		witnesses, err := enc.Witnesses(encounter.MemberID(seat.Member))
+		if err != nil {
+			continue
+		}
+		if slices.Contains(witnesses, encounter.MemberID(member)) {
+			return true
+		}
+	}
+
+	return false
 }
