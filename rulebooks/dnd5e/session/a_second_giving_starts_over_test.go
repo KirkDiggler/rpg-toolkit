@@ -194,5 +194,5 @@ func TestAStatusThatEndsAtARestIsToldOnceByItsOwnName(t *testing.T) {
 	require.NotNil(t, lifted[0].body.Condition)
 	require.Equal(t, bullsName, lifted[0].body.Condition.Name, "by its own name")
 	require.Equal(t, "alice", lifted[0].body.Party.ID, "to the one who held it")
-	t.Logf("told: %+v", *lifted[0].body.Condition)
+	require.Equal(t, "rested", lifted[0].body.Condition.Reason, "with the reason the rest gives")
 }
