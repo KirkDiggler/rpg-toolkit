@@ -181,7 +181,7 @@ func (s *WatchSuite) TestTheSpottedViewCarriesNoFlagOfTheSpotters() {
 	watched, err := s.watch(data, "bo", c)
 	s.Require().NoError(err)
 	held := watched.Data
-	held.Turned = []string{"bo"}
+	held.Turns = map[string]int{"bo": 1}
 
 	mine, err := tableplay.ViewFor(held, "bo")
 	s.Require().NoError(err)

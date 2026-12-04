@@ -181,7 +181,7 @@ func (s *WatchSuite) TestTurnSetsTheFaceUnderTheCup() {
 	whole, err := tableplay.ViewOf(out.Data)
 	s.Require().NoError(err)
 	s.Equal([]int{3, 2, 2, 2, 2}, whole.Hand.Seats[2].Rolled)
-	s.Equal([]string{"ana"}, out.Data.Turned)
+	s.Equal(map[string]int{"ana": 1}, out.Data.Turns)
 	s.NotNil(out.Data.Cup, "the roll is still under the cup")
 }
 
@@ -361,8 +361,8 @@ func (s *WatchSuite) TestAGameCheatTheTableDoesNotListIsRefused() {
 	s.Contains(err.Error(), "Ghost")
 }
 
-func (s *WatchSuite) TestASecondTurnIsRefused() {
-	data, c := s.scene([]string{"ana", "bo"}, nil)
+func (s *WatchSuite) TestATurnPastTheWrittenLimitIsRefused() {
+	data, c := s.scene([]string{"ana", "bo"}, limit(1))
 	first, err := s.turn(data, c)
 	s.Require().NoError(err)
 	calls := c.calls()
@@ -417,7 +417,7 @@ func (s *WatchSuite) TestWatchAndTurnClearWhenTheHandCloses() {
 	turned, err := s.turn(watched.Data, c)
 	s.Require().NoError(err)
 	s.Require().NotEmpty(turned.Data.Watch)
-	s.Require().Equal([]string{"ana"}, turned.Data.Turned)
+	s.Require().Equal(map[string]int{"ana": 1}, turned.Data.Turns)
 
 	shown := showIt(s.T(), turned.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
@@ -426,6 +426,7 @@ func (s *WatchSuite) TestWatchAndTurnClearWhenTheHandCloses() {
 	s.Require().NoError(err)
 	s.Nil(kept.Data.Table.Hand, "the hand settled")
 	s.Empty(kept.Data.Watch)
+	s.Empty(kept.Data.Turns)
 	s.Empty(kept.Data.Turned)
 }
 

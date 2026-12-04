@@ -1,0 +1,217 @@
+# THE A-THING-IS-USED-UP SITE (rpg-project#1521, story #1448): the smallest
+# site that shows an item with `lets` and no `slot`: a thing used from the pack.
+# Compiled by the dungeonspec, read-back and contentcheck tests: a healing
+# draught (charges that never come back), a tonic (charges that refill on a
+# short rest) and a worn cloak for contrast. A guard's line gives the draught
+# to the one who said it; the shelf's search gives the tonic.
+#
+# The cast: guard-1 and guard-2 side by side in the shut gatehouse, the hero
+# beside them.
+#
+version: 5
+key: a-thing-is-used-up-site
+play: {void: transparent, lighting: bright, standing: centre-covered}
+factions:
+  - {id: garrison}
+dispositions:
+  - between: [garrison, party]
+    stance: neutral
+room:
+  version: 3
+  id: a-thing-is-used-up-room
+  name: A Thing Is Used Up Site
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene:
+    version: 3
+    id: a-thing-is-used-up-scene
+    name: A Thing Is Used Up Site
+    items:
+      - id: shelf
+        kind: prop
+        assetRef: dnd5e:props:dark-fortress:altar_01
+        label: Shelf
+        transform: {x: 4.33, y: 0, z: 16.5, rotationY: 0}
+    groups: []
+  room:
+    implicitRegionId: a-thing-is-used-up-region
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line:
+          start: {x: -9.5, z: 9.75}
+          end: {x: 9.5, z: 9.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 19, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door: {id: gate-wall-door, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+      - id: gate-corner-wall
+        label: gate-corner-wall
+        line:
+          start: {x: -3.897114317029974, z: 9.75}
+          end: {x: -3.897114317029974, z: 11.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 2.0, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-west-wall
+        label: gatehouse-west-wall
+        line:
+          start: {x: -7.794228634059947, z: 9.75}
+          end: {x: -7.794228634059947, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-east-wall
+        label: gatehouse-east-wall
+        line:
+          start: {x: 8.660254037844386, z: 9.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-south-wall
+        label: gatehouse-south-wall
+        line:
+          start: {x: -7.794228634059947, z: 18.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 16.454482671904334, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: be88f72a-91bb-4568-baea-6b3c8e99ccd8
+            position: 7.901156922328045
+            width: 1.8749944567680359
+            door: {id: 26369b41-e58f-475d-963a-95086d4cd868, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+    regions:
+      - id: a-thing-is-used-up-region
+        name: A Thing Is Used Up Site
+        lighting: {intensity: 1}
+        cells:
+          - r: 5
+            q: [[-7, 2]]
+          - r: 6
+            q: [[-7, 2]]
+          - r: 7
+            q: [[-11, 5]]
+          - r: 8
+            q: [[-12, 4]]
+          - r: 9
+            q: [[-12, 4]]
+          - r: 10
+            q: [[-13, 3]]
+          - r: 11
+            q: [[-13, 3]]
+          - r: 12
+            q: [[-14, 2]]
+          - r: 13
+            q: [[-14, 2]]
+          - r: 14
+            q: [[-15, 1]]
+          - r: 15
+            q: [[-15, 1]]
+          - r: 16
+            q: [[-16, 0]]
+          - r: 17
+            q: [[-16, 0]]
+    propDeclarations:
+      shelf:
+        blocksMovement: false
+        blocksLineOfSight: false
+        footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}
+    arrangementDeclarations: {}
+    monsterDeclarations:
+      - id: guard-1
+        ref: dnd5e:monsters:guard
+        startingCell:
+          location: {q: -5, r: 9}
+          facing: s
+      - id: guard-2
+        ref: dnd5e:monsters:guard
+        startingCell:
+          location: {q: -3, r: 9}
+          facing: s
+    partyStart: {q: -4, r: 11}
+    monsterBindings:
+      guard-1:
+        faction: garrison
+        options:
+          - use: the-gifts
+      guard-2:
+        faction: garrison
+        options:
+          - use: the-gifts
+    propBindings:
+      shelf:
+        options:
+          - id: search
+            do: You search the shelf.
+            seen: searches the shelf
+            check:
+              - ability: investigation
+                dc: 10
+            success:
+              - say: Behind the jars, a tonic.
+                give:
+                  - { item: tonic, to: speaker }
+            failure:
+              - say: Only jars.
+    doorBindings:
+      gate-wall-door:
+        closed: true
+      26369b41-e58f-475d-963a-95086d4cd868:
+        closed: true
+
+customItems:
+  # Used from the pack: lets and charges, no slot. Its one charge never comes
+  # back, so the rules take it out of the pack when the charge is spent.
+  healing-draught:
+    name: Healing draught
+    charges: { max: 1 }
+    lets:
+      - use: second wind
+        with: { level: 1 }
+        cost: { charges: 1 }
+  # Used from the pack, and it refills on a short rest.
+  tonic:
+    name: Tonic
+    charges: { max: 1, refills: { on: [short rest] } }
+    lets:
+      - use: second wind
+        with: { level: 1 }
+        cost: { charges: 1 }
+  # Worn: a slot, with the same words as before.
+  lieutenants-cloak:
+    name: Lieutenant's cloak
+    slot: cloak
+    charges: { max: 1, refills: { on: [short rest, long rest] } }
+    lets:
+      - use: second wind
+        with: { level: 1 }
+        cost: { charges: 1 }
+
+conversations:
+  the-gifts:
+    lines:
+      # A success row gives the draught to the one who said the line.
+      - id: hand-draught
+        say: Have you anything for a wound?
+        success:
+          - say: Here, drink it when it hurts.
+            give:
+              - { item: healing-draught, to: speaker }

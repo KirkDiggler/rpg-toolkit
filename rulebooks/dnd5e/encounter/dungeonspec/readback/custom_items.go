@@ -64,6 +64,11 @@ func (b *builder) itemStatements() []Statement {
 			s = fmt.Sprintf("The custom item %s, named %s, is carried, not worn: it has no slot and lets its holder do nothing, "+
 				"and it stays in a character's inventory. %s", quote(id), said(b.itemName(id)), b.itemOwnership(id))
 		}
+		if b.itemIsUsedFromThePack(id) {
+			s = fmt.Sprintf("The custom item %s, named %s, is carried and used, not worn: it has no slot. What it lets its holder do "+
+				"is written in its own words under %s, and the rules judge them when a run starts. %s",
+				quote(id), said(b.itemName(id)), quote("customItems."+id), b.itemOwnership(id))
+		}
 		out = append(out, b.fstmt(KindItem, Subject{Kind: ConnItem, ID: id}, "customItems."+id, s,
 			foldInfo{site: "the custom item " + quote(id)}))
 	}
@@ -109,6 +114,19 @@ func (b *builder) propItemStatement(name string, about Subject, path, item strin
 		fmt.Sprintf("The prop %s is the item %s.", name, said(b.itemName(item))),
 		foldInfo{site: "the prop " + name + " as an item"},
 		Connection{Kind: ConnItem, ID: item, Role: RoleIsItem}), true
+}
+
+// itemIsUsedFromThePack is whether an item is carried and used, not worn
+// (rpg-project#1521): it writes `lets` and no `slot`.
+func (b *builder) itemIsUsedFromThePack(id string) bool {
+	it, ok := b.spec.CustomItems[id]
+	if !ok {
+		return false
+	}
+	_, slot := it["slot"]
+	_, lets := it["lets"]
+
+	return lets && !slot
 }
 
 // itemIsCarried is whether an item is only carried (rpg-project#1451): it

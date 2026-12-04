@@ -5,7 +5,7 @@ package dungeonspec_test
 
 // row_gives_a_thing_test.go is A ROW GIVES AN ITEM OR COINS (rpg-project#1451,
 // story #1448), the compiler's half: a carried item is written with no slot
-// and no lets; a line's row (or a prop's) names `item:` or `coins:` beside
+// and no lets (and one with lets and no slot is used from the pack); a line's row (or a prop's) names `item:` or `coins:` beside
 // notes, with `to: speaker`; and what an entry may not be is refused with a
 // sentence at its own path. Played on the small site
 // (castletest/testdata/row-gives-a-thing-site.yaml), never on the castle.
@@ -53,17 +53,17 @@ func TestARowGivesAThing_ACarriedItemCompiles(t *testing.T) {
 	require.NoError(t, err, "brass-key has no slot and no lets")
 }
 
-func TestARowGivesAThing_ASlotAndLetsAreWrittenTogether(t *testing.T) {
-	for name, tc := range map[string]struct{ replacement, path, message string }{
-		"a slot and no lets": {brassKey + "    slot: cloak\n", "customItems.brass-key.lets",
-			"a custom item needs lets as a non-empty list: what it lets its wearer do"},
-		"lets and no slot": {brassKey + "    lets:\n      - use: second wind\n", "customItems.brass-key.slot",
-			"a custom item needs a slot: where it is worn"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			requireExactDefect(t, refusals(t, rowThingWith(t, brassKey, tc.replacement)), tc.path, tc.message)
-		})
-	}
+func TestARowGivesAThing_ASlotNeedsLets(t *testing.T) {
+	requireExactDefect(t, refusals(t, rowThingWith(t, brassKey, brassKey+"    slot: cloak\n")), "customItems.brass-key.lets",
+		"a custom item needs lets as a non-empty list: what it lets its holder do, "+
+			"which is what its charges are spent by and what a slot is for")
+}
+
+// Lets with no slot is a thing used from the pack (rpg-project#1521): it
+// compiles, where it was refused at `.slot` before.
+func TestARowGivesAThing_LetsWithNoSlotCompiles(t *testing.T) {
+	_, err := dungeonspec.Load([]byte(rowThingWith(t, brassKey, brassKey+"    lets:\n      - use: second wind\n")))
+	require.NoError(t, err)
 }
 
 // Test 3: coins are checked for their shape only; the host knows the units.
