@@ -141,7 +141,10 @@ func TestAUsedDraughtHealsAndIsGoneFromTheSheet(t *testing.T) {
 	c := packOwner(t, bus, draught(t, "draught-1", 1), keyItem(t, "key-1"))
 	markSaved(c)
 	require.Equal(t, []string{"draught-1", "key-1"}, savedIDs(t, c), "both are listed before the use")
-	require.Empty(t, usedUp(t, c))
+	before := secondWindEntries(c)
+	require.Len(t, before, 1, "the list holds the draught's ability before the use")
+	require.NotNil(t, before[0].Giver)
+	require.Equal(t, "draught-1", before[0].Giver.ItemID)
 	require.Equal(t, 10, c.GetHitPoints())
 
 	definition, err := useFromThePack(t, c, "draught-1")
@@ -211,28 +214,38 @@ func TestAThingFromThePackWhoseChargeRefillsStaysAtZeroAndComesBack(t *testing.T
 
 // Test 7: with two charges, the first use leaves one and the second removes it.
 func TestADraughtOfTwoChargesIsGoneOnTheSecondUse(t *testing.T) {
-	c := packOwner(t, events.NewEventBus(), draught(t, "draught-1", 2))
+	c := packOwner(t, events.NewEventBus(), draught(t, "draught-0", 1), draught(t, "draught-1", 2))
 
-	_, err := useFromThePack(t, c, "draught-1")
+	_, err := useFromThePack(t, c, "draught-0")
+	require.NoError(t, err)
+	nextTurn(t, c, 2)
+	require.Equal(t, []UsedUpItem{{ID: "draught-0", Name: "Healing draught"}}, usedUp(t, c), "the list holds the one that is used up")
+
+	_, err = useFromThePack(t, c, "draught-1")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"draught-1"}, ownedIDs(c), "one charge is left")
 	assert.Equal(t, 1, chargesOf(c, "draught-1"))
-	assert.Empty(t, usedUp(t, c))
+	assert.Equal(t, []UsedUpItem{{ID: "draught-0", Name: "Healing draught"}}, usedUp(t, c), "draught-1 is not on it yet")
 
-	nextTurn(t, c, 2)
+	nextTurn(t, c, 3)
 	_, err = useFromThePack(t, c, "draught-1")
 	require.NoError(t, err)
 	assert.Empty(t, ownedIDs(c))
-	assert.Equal(t, []UsedUpItem{{ID: "draught-1", Name: "Healing draught"}}, usedUp(t, c))
+	assert.Equal(t, []UsedUpItem{{ID: "draught-0", Name: "Healing draught"}, {ID: "draught-1", Name: "Healing draught"}}, usedUp(t, c))
 }
 
 // Test 8: a worn item whose pool never refills stays, worn, at zero.
 func TestAWornItemWhoseChargeNeverRefillsStaysWornAtZero(t *testing.T) {
 	d := cloakDescription()
 	d.Pools = map[string]magicitems.Pool{"charges": {Maximum: 1}}
-	c := wearer(t, classes.Wizard, map[InventorySlot]string{SlotCloak: "cloak-1"}, newItem(t, "cloak-1", d))
-	require.NoError(t, payCloak(t, c, "cloak-1"))
+	c := wearer(t, classes.Wizard, map[InventorySlot]string{SlotCloak: "cloak-1"},
+		newItem(t, "cloak-1", d), draught(t, "draught-1", 1))
+	_, err := useFromThePack(t, c, "draught-1")
+	require.NoError(t, err)
 	nextTurn(t, c, 2)
+	require.Equal(t, []UsedUpItem{{ID: "draught-1", Name: "Healing draught"}}, usedUp(t, c), "the list holds the draught that is used up")
+	require.NoError(t, payCloak(t, c, "cloak-1"))
+	nextTurn(t, c, 3)
 
 	assert.Equal(t, []string{"cloak-1"}, ownedIDs(c))
 	assert.Equal(t, "cloak-1", c.equipmentSlots.Get(SlotCloak), "it is still worn")
@@ -242,12 +255,14 @@ func TestAWornItemWhoseChargeNeverRefillsStaysWornAtZero(t *testing.T) {
 	require.Len(t, entries, 1)
 	assert.False(t, entries[0].CanUse)
 	assert.Equal(t, "the Lieutenant's cloak has no charges left", entries[0].Reason)
-	assert.Empty(t, usedUp(t, c))
+	assert.Equal(t, []UsedUpItem{{ID: "draught-1", Name: "Healing draught"}}, usedUp(t, c), "the draught is named and the cloak is not")
 }
 
 // Test 9: a thing used from the pack is not worn, and says so as a key does.
 func TestADraughtIsRefusedWhenItIsEquipped(t *testing.T) {
-	c := packOwner(t, events.NewEventBus(), draught(t, "draught-1", 1))
+	c := packOwner(t, events.NewEventBus(), draught(t, "draught-1", 1), newItem(t, "cloak-1", cloakDescription()))
+	require.NoError(t, c.EquipItem(SlotCloak, "cloak-1"))
+	require.Equal(t, "cloak-1", c.equipmentSlots.Get(SlotCloak), "a slot reads what is worn in it")
 
 	for _, slot := range append(WornSlots(), SlotMainHand) {
 		err := c.EquipItem(slot, "draught-1")
@@ -256,15 +271,26 @@ func TestADraughtIsRefusedWhenItIsEquipped(t *testing.T) {
 		assert.Contains(t, err.Error(), `"draught-1"`)
 		assert.NotEqual(t, "draught-1", c.equipmentSlots.Get(slot))
 	}
-	assert.True(t, secondWindEntries(c)[0].CanUse, "it is still offered from the pack")
+	assert.Equal(t, "cloak-1", c.equipmentSlots.Get(SlotCloak), "the cloak is still worn")
+	var fromPack bool
+	for _, entry := range secondWindEntries(c) {
+		if entry.Giver.ItemID == "draught-1" {
+			fromPack = entry.CanUse
+		}
+	}
+	assert.True(t, fromPack, "it is still offered from the pack")
 }
 
 // Test 10: saved and loaded between the two uses, the count is kept and the
 // second use still removes the draught.
 func TestADraughtOfTwoChargesKeepsItsCountThroughSaveAndLoad(t *testing.T) {
 	ctx := context.Background()
-	c := packOwner(t, events.NewEventBus(), draught(t, "draught-1", 2))
-	_, err := useFromThePack(t, c, "draught-1")
+	c := packOwner(t, events.NewEventBus(), draught(t, "draught-0", 1), draught(t, "draught-1", 2))
+	_, err := useFromThePack(t, c, "draught-0")
+	require.NoError(t, err)
+	nextTurn(t, c, 2)
+	require.Equal(t, []UsedUpItem{{ID: "draught-0", Name: "Healing draught"}}, usedUp(t, c), "before the save the list holds draught-0")
+	_, err = useFromThePack(t, c, "draught-1")
 	require.NoError(t, err)
 
 	saved, err := c.ToData()
@@ -280,6 +306,7 @@ func TestADraughtOfTwoChargesKeepsItsCountThroughSaveAndLoad(t *testing.T) {
 	require.NoError(t, err)
 	nextTurn(t, loaded, 1)
 	require.Equal(t, []string{"draught-1"}, ownedIDs(loaded))
+	require.Equal(t, []string{"draught-1"}, savedIDs(t, loaded), "the saved list holds it before the second use")
 	assert.Equal(t, 1, chargesOf(loaded, "draught-1"), "the count is kept")
 	assert.Empty(t, usedUp(t, loaded), "what was used up before the save is not this load's")
 	require.True(t, secondWindEntries(loaded)[0].CanUse)
@@ -299,15 +326,19 @@ func TestAThingFromThePackWhoseUseCostsNoPoolStaysForGood(t *testing.T) {
 	g := d.Grants["second-wind"]
 	g.Pool, g.Uses = "", 0
 	d.Grants["second-wind"] = g
-	c := packOwner(t, events.NewEventBus(), newItem(t, "whistle-1", d))
-	require.Len(t, secondWindEntries(c), 1, "the list is shown to hold the whistle's ability")
+	c := packOwner(t, events.NewEventBus(), newItem(t, "whistle-1", d), draught(t, "draught-1", 1))
+	require.Len(t, secondWindEntries(c), 2, "the list is shown to hold the whistle's ability and the draught's")
 
-	_, err := useFromThePack(t, c, "whistle-1")
+	_, err := useFromThePack(t, c, "draught-1")
 	require.NoError(t, err)
 	nextTurn(t, c, 2)
+	require.Equal(t, []UsedUpItem{{ID: "draught-1", Name: "Healing draught"}}, usedUp(t, c), "the list holds the draught that is used up")
+	_, err = useFromThePack(t, c, "whistle-1")
+	require.NoError(t, err)
+	nextTurn(t, c, 3)
 
 	assert.Equal(t, []string{"whistle-1"}, ownedIDs(c))
-	assert.Empty(t, usedUp(t, c))
+	assert.Equal(t, []UsedUpItem{{ID: "draught-1", Name: "Healing draught"}}, usedUp(t, c), "the draught is named and the whistle is not")
 	require.Len(t, secondWindEntries(c), 1)
 	assert.True(t, secondWindEntries(c)[0].CanUse)
 }
