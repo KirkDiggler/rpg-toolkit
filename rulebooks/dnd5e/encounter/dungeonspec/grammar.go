@@ -969,23 +969,31 @@ func (g *grammar) applyStatus(at string, a ApplyStatusSpec, isProp bool) {
 // author's path with one sentence. The rounds sentence is the engine's own
 // ([encounter.StatusUntilRefusal]), so both say the same thing.
 func (g *grammar) until(at string, u *StatusUntilSpec) {
+	untilDefects(at, u, g.add)
+}
+
+// untilDefects is the ONE judge of an `until:` that ends a status given
+// (rpg-project#1080): a line's `apply_status.until` and a thing's
+// `give.until` (rpg-project#1551) are both judged here, so the same mistake
+// is told the same sentence wherever it is written.
+func untilDefects(at string, u *StatusUntilSpec, add errSink) {
 	switch {
 	case u.notMapping:
-		g.fail(at, "until is a mapping: write until: { rounds: 3 }")
+		add(at, "until is a mapping: write until: { rounds: 3 }")
 		return
 	case u.empty:
-		g.fail(at, "until says when the status ends: write until: { rounds: <n> }, or leave until out")
+		add(at, "until says when the status ends: write until: { rounds: <n> }, or leave until out")
 		return
 	}
 	for _, key := range u.others {
-		g.fail(at+"."+key, "until takes `rounds`, not `%s`: a status given for a time ends after a number of rounds of world time", key)
+		add(at+"."+key, fmt.Sprintf("until takes `rounds`, not `%s`: a status given for a time ends after a number of rounds of world time", key))
 	}
 	switch {
 	case u.notNumber:
-		g.fail(at+".rounds", "%s", encounter.StatusUntilRefusal(0))
+		add(at+".rounds", encounter.StatusUntilRefusal(0))
 	case len(u.others) == 0:
 		if why := encounter.StatusUntilRefusal(u.Rounds); why != "" {
-			g.fail(at+".rounds", "%s", why)
+			add(at+".rounds", why)
 		}
 	}
 }
