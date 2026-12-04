@@ -501,6 +501,7 @@ func tableStepUnits(table, mover string, steps []tableplay.Step) ([]encounter.Tr
 			Actor: encounter.MemberID(actor),
 			Table: &encounter.TableStepDetail{
 				Table: table, Step: string(step.Kind), Data: data, Told: told, RecordOnly: step.RecordOnly,
+				Note: noteOf(step.Note),
 			},
 		}})
 	}
@@ -561,4 +562,20 @@ func (m *Manager) leaveTables(
 		}
 	}
 	return nil
+}
+
+// noteOf is a step's note as the record door takes it: the topic, who it is
+// about, and who holds it. Nil when the step leaves none.
+func noteOf(note *tableplay.StepNote) *encounter.TableNote {
+	if note == nil {
+		return nil
+	}
+	holders := make([]encounter.MemberID, 0, len(note.Holders))
+	for _, holder := range note.Holders {
+		holders = append(holders, encounter.MemberID(holder))
+	}
+
+	return &encounter.TableNote{
+		Topic: encounter.TopicID(note.Topic), Subject: encounter.MemberID(note.Subject), Holders: holders,
+	}
 }

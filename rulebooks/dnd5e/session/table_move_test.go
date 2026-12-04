@@ -87,6 +87,8 @@ type tableScene struct {
 	dice  *tableDice
 	// now is the host's clock for the scene: every table move is stamped with it.
 	now time.Time
+	// driver is the scene's turn driver; nil is Pass, which moves no creature.
+	driver session.TurnDriver
 }
 
 func tableSiteText(t *testing.T, pairs ...string) string {
@@ -147,7 +149,7 @@ func (s *tableScene) manager() {
 	s.mgr, err = session.NewManager(&session.Config{
 		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
-		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
+		TurnDriver: s.turnDriver(), Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
 	require.NoError(s.t, err)
 }
@@ -521,4 +523,12 @@ func TestTableMoveIsRefusedInOurWords(t *testing.T) {
 	s.move("alice", session.TableMoveDeal)
 	_, err = s.rawMove("bob", session.TableMoveRoll)
 	requireTableWords(t, err, session.ErrNotYourTurn)
+}
+
+func (s *tableScene) turnDriver() session.TurnDriver {
+	if s.driver == nil {
+		return session.Pass{}
+	}
+
+	return s.driver
 }
