@@ -23,13 +23,13 @@ import (
 // site, never on the castle.
 
 const (
-	namesStatusSite  = "testdata/a-thing-names-a-status/site.yaml"
-	tonicGive        = "      - give: { status: bulls-strength, until: { rounds: 10 } }\n"
-	tonicAt          = "customItems.bulls-tonic.lets[0].give"
-	lineUntil        = "                apply_status: { status: bulls-strength, to: speaker, until: { rounds: 10 } }\n"
-	lineAt           = "room.room.monsterBindings.goblin-2.options[0].success[0].apply_status.until"
-	healGolden       = "1b678df112b9762de2f6b3e84792bbb7b483bf6d8bec0f1cae4358e4e4551377"
-	healBlock        = `{"charges":{"max":1},"lets":[{"cost":{"action":"bonus","charges":1},"give":{"heal":"2d4+2"}}],"name":"Bull's tonic"}`
+	namesStatusSite = "testdata/a-thing-names-a-status/site.yaml"
+	tonicGive       = "      - give: { status: bulls-strength, until: { rounds: 10 } }\n"
+	tonicAt         = "customItems.bulls-tonic.lets[0].give"
+	lineUntil       = "                apply_status: { status: bulls-strength, to: speaker, until: { rounds: 10 } }\n"
+	lineAt          = "room.room.monsterBindings.goblin-2.options[0].success[0].apply_status.until"
+	healGolden      = "1b678df112b9762de2f6b3e84792bbb7b483bf6d8bec0f1cae4358e4e4551377"
+	healBlock       = `{"charges":{"max":1},"lets":[{"cost":{"action":"bonus","charges":1},"give":{"heal":"2d4+2"}}],"name":"Bull's tonic"}`
 )
 
 func namesStatusSource(t *testing.T) string {
