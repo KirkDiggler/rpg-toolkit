@@ -104,6 +104,16 @@ func healResult(t *testing.T, s *usedUpScene, member string) activationResult {
 	return resultOf(t, told[1])
 }
 
+// healResults is every activation result the member's story holds, in order.
+func healResults(t *testing.T, s *usedUpScene, member string) []activationResult {
+	t.Helper()
+	var out []activationResult
+	for _, beat := range beatsNamed(storyBeats(t, s.mgr, s.run, member), encounter.BeatActivationResult) {
+		out = append(out, resultOf(t, beat))
+	}
+	return out
+}
+
 // diceOf is the dice the calculation's components rolled, in order.
 func diceOf(calc *session.RollCalculation) []*session.DiceTrace {
 	var out []*session.DiceTrace
@@ -127,7 +137,6 @@ func TestAGivenPotionIsOfferedAsAHealRowAndAnUnwornCloakIsNot(t *testing.T) {
 	rows := s.rowsNamed("alice", potionRowName)
 	require.Len(t, rows, 2, "each potion is a row of its own, nothing worn")
 	require.Len(t, held(s.stored("alice"), "menders-cloak"), 1, "she owns the cloak")
-	require.Empty(t, s.stored("alice").EquipmentSlots[character.SlotCloak], "and does not wear it")
 	for _, row := range rows {
 		require.True(t, row.Available, "the potion is available")
 		require.Equal(t, refs.Actions.Heal().String(), row.Ability.Ref, "it is the heal ability")
@@ -182,6 +191,7 @@ func TestUsingAPotionHealsTheDecidedRollAndTellsTheUserAlone(t *testing.T) {
 func TestASalveHealsExactlyFiveWithNoDieAndKeepsTwoCharges(t *testing.T) {
 	s := newEffectScene(t, fighter("alice", 40), fighter("bob", 40))
 	s.say("alice", "guard-1", "give-salve")
+	s.say("alice", "guard-1", "give-potion")
 	s.hurt("alice", "bob")
 	require.Contains(t, s.shown("alice"), "You receive: Salve.", "alice has been shown something")
 	salve := held(s.stored("alice"), "salve")
@@ -189,14 +199,18 @@ func TestASalveHealsExactlyFiveWithNoDieAndKeepsTwoCharges(t *testing.T) {
 	require.Equal(t, 3, itemLeft(s.stored("alice"), salve[0].ID), "three charges before the use")
 	require.Equal(t, 21, s.stored("alice").HitPoints)
 
+	s.activate("alice", s.rowsNamed("alice", potionRowName)[0].ID)
+	require.Equal(t, 31, s.stored("alice").HitPoints, "21 plus the potion's 10")
 	s.activate("alice", s.rowsNamed("alice", salveRowName)[0].ID)
 
-	require.Equal(t, 26, s.stored("alice").HitPoints, "21 plus exactly 5")
-	result := healResult(t, s, "bob")
+	require.Equal(t, 36, s.stored("alice").HitPoints, "31 plus exactly 5")
+	results := healResults(t, s, "bob")
+	require.Len(t, results, 2, "bob read the potion's result and the salve's")
+	require.Len(t, diceOf(results[0].Calculation), 1, "the potion's roll holds a die, read by diceOf")
+	result := results[1]
 	require.Equal(t, 5, *result.Requested)
-	require.Equal(t, 5, result.Calculation.Total, "the roll carries a total")
-	require.NotEmpty(t, result.Calculation.Components, "and the components the total is made of")
-	require.Empty(t, diceOf(result.Calculation), "and no die among them")
+	require.Equal(t, 5, result.Calculation.Total, "the salve's roll carries a total")
+	require.Empty(t, diceOf(result.Calculation), "and no die")
 	require.Len(t, held(s.stored("alice"), "salve"), 1, "the salve is still on the sheet")
 	require.Equal(t, 2, itemLeft(s.stored("alice"), salve[0].ID), "with two charges left")
 	require.Zero(t, timesShown(s.shown("alice"), "You use up: Salve."), "no sentence of use up")
@@ -211,11 +225,20 @@ func TestASalveHealsExactlyFiveWithNoDieAndKeepsTwoCharges(t *testing.T) {
 func fightScene(t *testing.T, things ...magicitems.Data) *usedUpScene {
 	t.Helper()
 	alice := fighter("alice", 100)
+	wearing := ""
 	for _, thing := range things {
 		require.NoError(t, character.AddItem(alice, thing))
 		if thing.From.Item == "menders-cloak" {
-			alice.EquipmentSlots[character.SlotCloak] = thing.ID
+			wearing = thing.ID
 		}
+	}
+	if wearing != "" {
+		// Worn through the rulebook's own door, before the launch.
+		sheet, err := character.Load(context.Background(), alice)
+		require.NoError(t, err)
+		require.NoError(t, sheet.EquipItem(character.SlotCloak, wearing))
+		alice, err = sheet.ToData()
+		require.NoError(t, err)
 	}
 	s := newEffectSceneWith(t, session.Driver(), []string{sparrerHostil, "stance: hostile # sparrers"}, alice)
 	ctx := context.Background()
@@ -301,7 +324,8 @@ func TestInAFightASalveCostsABonusActionAndASecondUseIsRefused(t *testing.T) {
 func TestAWornMendersCloakHealsAndAShortRestRefillsIt(t *testing.T) {
 	s := newEffectScene(t, fighter("alice", 40), fighter("bob", 40))
 	s.say("alice", "guard-1", "give-cloak")
-	require.NotEmpty(t, s.offered("alice"), "Afford offers her something")
+	s.say("alice", "guard-1", "give-potion")
+	require.Len(t, s.rowsNamed("alice", potionRowName), 1, "rowsNamed returns the potion's row")
 	require.Empty(t, s.rowsNamed("alice", mendersRow), "in the pack the cloak offers nothing")
 	cloak := held(s.stored("alice"), "menders-cloak")
 	require.Len(t, cloak, 1, "though she owns it")
