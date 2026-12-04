@@ -193,7 +193,7 @@ var table = []entry{
 		{word: "long rest", label: "a long rest", reset: coreResources.ResetLongRest},
 	}},
 
-	{place: PlaceLetsEntry, name: wordUse, shape: ShapeOneOf, required: true, label: "lets its wearer use {value}", values: abilityValues()},
+	{place: PlaceLetsEntry, name: wordUse, shape: ShapeOneOf, required: true, label: "lets its holder use {value}", values: abilityValues()},
 	{place: PlaceLetsEntry, name: wordWith, shape: ShapeEntries, holds: PlaceWith, label: "the values the ability is used with"},
 	{place: PlaceLetsEntry, name: wordCost, shape: ShapeEntries, holds: PlaceCost, label: "what one use costs the item"},
 	{place: PlaceLetsEntry, name: wordUses, shape: ShapeEntries, holds: PlaceUses, label: "how many times it can be used before it comes back"},

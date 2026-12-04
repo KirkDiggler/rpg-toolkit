@@ -5,7 +5,7 @@
 // own counts for: a description copied onto the character with the item, and
 // the item's own record of what is left in each pool it carries.
 //
-// An item holds a [kits.Kit], the counts and what they let its wearer use, and
+// An item holds a [kits.Kit], the counts and what they let its holder use, and
 // keeps its own fields for them so that its saved shape is what it always was.
 //
 // It is a leaf. It knows the rulebook's kit (which knows the named abilities)
@@ -98,7 +98,7 @@ func New(id string, description Description, from Stamp) (Data, error) {
 	return d, nil
 }
 
-// Kit returns the item's counts and what they let its wearer use, as a copy:
+// Kit returns the item's counts and what they let its holder use, as a copy:
 // changing it changes nothing in the description.
 func (d Description) Kit() kits.Kit {
 	return kits.Kit{Pools: d.Pools, Grants: d.Grants}.Clone()

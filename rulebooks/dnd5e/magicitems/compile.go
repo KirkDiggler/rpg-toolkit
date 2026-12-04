@@ -45,7 +45,7 @@ const (
 //
 // The item's own words are read here; its `charges` and `lets` are the kit's
 // and are compiled by [kits.Compile] under the holder `item "<id>"`, "the item". That an
-// item with a slot must let its wearer use something is the item's rule, so it
+// item with a slot must let its holder use something is the item's rule, so it
 // is kept here: an absent or empty `lets` is refused after the kit's own blocks
 // are read, in the order the item has always refused them. An item with no
 // slot and neither `lets` nor `charges` is only carried; with `lets` it is used
@@ -104,10 +104,10 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 		return nil, err
 	}
 	if !hasLets && hasSlot {
-		return nil, c.refuse("the item has no `lets`; it is a non-empty list of what the item lets its wearer use")
+		return nil, c.refuse("the item has no `lets`; it is a non-empty list of what the item lets its holder use")
 	}
 	if hasLets && len(compiled.Kit.Grants) == 0 {
-		return nil, c.refuse("`lets` is empty; the item must let its wearer use something")
+		return nil, c.refuse("`lets` is empty; the item must let its holder use something")
 	}
 	d.Pools, d.Grants = compiled.Kit.Pools, compiled.Kit.Grants
 	if err := d.Validate(); err != nil {

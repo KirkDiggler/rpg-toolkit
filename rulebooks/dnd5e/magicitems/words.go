@@ -37,7 +37,7 @@ const (
 	// PlaceRefills is when the charges come back.
 	PlaceRefills = kits.PlaceRefills
 	// PlaceLetsEntry is one entry of lets: one ability the item lets its
-	// wearer use.
+	// holder use.
 	PlaceLetsEntry = kits.PlaceLetsEntry
 	// PlaceWith is the values an ability is used with.
 	PlaceWith = kits.PlaceWith
@@ -124,7 +124,7 @@ var table = []entry{
 	}},
 	{place: PlaceItem, name: wordUnique, shape: ShapeTrueOrFalse, label: "a character owns at most one of it"},
 	{place: PlaceItem, name: wordCharges, shape: ShapeEntries, holds: PlaceCharges, label: "the uses the item holds"},
-	{place: PlaceItem, name: wordLets, shape: ShapeList, required: true, holds: PlaceLetsEntry, label: "what the item lets its wearer use"},
+	{place: PlaceItem, name: wordLets, shape: ShapeList, required: true, holds: PlaceLetsEntry, label: "what the item lets its holder use"},
 	{place: PlaceItem, name: wordValue, shape: ShapeText, label: "what it is worth, like 50 gp"},
 }
 

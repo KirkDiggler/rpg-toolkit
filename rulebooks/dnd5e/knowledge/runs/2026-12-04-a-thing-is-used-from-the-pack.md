@@ -13,11 +13,13 @@ Slice [rpg-project#1520](https://github.com/KirkDiggler/rpg-project/issues/1520)
 - `UsedUpItems` takes an input and returns an output type, as every function here does, and is not saved — [Rests-on comment](https://github.com/KirkDiggler/rpg-project/issues/1520#issuecomment-7398114477).
 - Equipping a no-slot item keeps its sentence, so the check reads "has no slot" rather than `Carried()` — [Rests-on comment](https://github.com/KirkDiggler/rpg-project/issues/1520#issuecomment-7398114477).
 - The word `slot` is published as not required, and `lets` stays required of an item that has a slot — [gap comment](https://github.com/KirkDiggler/rpg-project/issues/1520#issuecomment-7398187836).
+- The author-visible words that said "its wearer" say "its holder", because they are now true of a worn thing and a carried-and-used thing alike (amendment 1) — [amendment 1](https://github.com/KirkDiggler/rpg-project/issues/1520#issuecomment-7398140112).
 
 ## Found
 
 - The words-table test `TestRequiredWordsAreTheOnesTheCompilerNeeds` pins that a block without a required word is refused, so it failed once `slot` could be left out — [gap comment](https://github.com/KirkDiggler/rpg-project/issues/1520#issuecomment-7398187836).
 - This module has no code that applies a definition's healing to hit points; a test publishes the healing event the resolver publishes — [Rests-on comment](https://github.com/KirkDiggler/rpg-project/issues/1520#issuecomment-7398114477).
+- No test in this module pins the old phrase; the places outside it that do are listed in the pull request for the next slices — [amendment 1](https://github.com/KirkDiggler/rpg-project/issues/1520#issuecomment-7398140112).
 
 ## Mistaken
 
