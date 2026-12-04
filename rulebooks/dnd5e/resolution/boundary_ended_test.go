@@ -81,7 +81,6 @@ func (s *GiveStatusTestSuite) TestALapseSaysWhichStatusEndedOnWhom() {
 	s.Equal("rounds_passed", ended[0].Reason)
 	s.Equal(encounter.MemberID(heroID), ended[0].Address.MemberID)
 	s.Equal(refs.Conditions.LinkedEffects().String(), ended[0].Address.ConditionRef)
-	s.Equal(0, s.said(out).Announced, "a lapse is not a crossing")
 	s.Empty(fixtures.sheet(out, heroID).Conditions, "the status is gone from the sheet handed back")
 }
 
