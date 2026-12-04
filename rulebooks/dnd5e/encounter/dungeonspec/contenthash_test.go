@@ -91,7 +91,12 @@ import (
 // TriggerSpokenToHolds, which the castle uses none of, move it though the
 // castle's file is byte-identical.
 // Old: 5e6976553660dbce3619a56e82cb9e72747164fe8f884187df2997416c73ac7c.
-const castleContentHash = "2501f44f1e37f277a71b5c78d9ca1bfcec457f384b38f957dff0a8121797dad3"
+//
+// rpg-project#1560 EDIT: a row names a way of playing. The hash walks fields by
+// reflection, so AnswerSpec.Play, a new field, moves it though the castle's
+// file is byte-identical.
+// Old: 2501f44f1e37f277a71b5c78d9ca1bfcec457f384b38f957dff0a8121797dad3.
+const castleContentHash = "4ebd3c7f720ec63a553098199c36d3c6cbd40c726fb3dbdefe35f9b9ca5b9113"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

@@ -44,7 +44,7 @@ func TestTableSuite(t *testing.T) { suite.Run(t, new(TableSuite)) }
 // verb-keyed table keys are gone (R2).
 func (s *TableSuite) TestTimeIsTheOneTableKeyAndAVerdictIsAnOptions() {
 	s.Equal(behavior.KeyTime, AnswerTime, "the one key that came from the module")
-	s.Equal([]AnswerKey{AnswerTime}, TableKeys)
+	s.Equal([]AnswerKey{AnswerTime, AnswerTable}, TableKeys, "time, and the key a game table asks a seat how it plays under")
 	s.Equal([]AnswerKey{AnswerSuccess, AnswerFailure}, OptionKeys, "the beaten verdict, then the missed one")
 
 	s.True(validTableKey(AnswerTime))

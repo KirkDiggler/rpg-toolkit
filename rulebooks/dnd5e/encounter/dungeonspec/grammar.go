@@ -1088,6 +1088,23 @@ func (g *grammar) answerEntry(at string, key string, entry AnswerSpec) {
 
 		return
 	}
+	// `play` IS ONE WORD, a way this build knows (rpg-project#1560). The shape
+	// was judged at decode; a blank word, or one that is not a way, is judged
+	// here, at its own path, before a `use:` row is set aside.
+	if entry.Play != nil {
+		way := strings.TrimSpace(*entry.Play)
+		if way == "" {
+			g.fail(at+".play", "%s (line %d)", errPlayShape, entry.Line)
+
+			return
+		}
+		if !slices.Contains(BuiltInWays, way) {
+			g.fail(at+".play", "%q is not a way of playing: they are %s (line %d)",
+				way, strings.Join(BuiltInWays, ", "), entry.Line)
+
+			return
+		}
+	}
 	g.loudness(at, entry.Loudness)
 	if entry.Weight != nil && *entry.Weight < 1 {
 		g.fail(at+".weight", "a weight of %d can never be rolled: omit it for 1, or give it a share",
@@ -1295,8 +1312,24 @@ func (g *grammar) entryShape(at string, entry AnswerSpec) {
 // (rpg-project#569 R6).
 func (g *grammar) wordLegality(at, key string, words []string, entry AnswerSpec) {
 	time := !verdictKey(key)
+	asked := key == string(encounter.AnswerTable)
+	if asked && entry.Say != "" {
+		g.fail(at+".say", "the `%s` key asks how a seat plays and takes only `play`, not a line (line %d)", key, entry.Line)
+	}
 	for _, word := range words {
+		if asked && word != "play" {
+			g.fail(at+"."+word, "the `%s` key asks how a seat plays and takes only `play`, not `%s` (line %d)",
+				key, word, entry.Line)
+
+			continue
+		}
 		switch word {
+		case "play":
+			if !asked {
+				g.fail(at+".play",
+					"`play` names a way of playing a game, and only the `%s` key asks for one (line %d)",
+					encounter.AnswerTable, entry.Line)
+			}
 		case "fact":
 		case "flee":
 			if time {
@@ -1471,6 +1504,9 @@ func entryWords(entry AnswerSpec) []string {
 	}
 	if entry.Activate != nil {
 		out = append(out, "activate")
+	}
+	if entry.Play != nil {
+		out = append(out, "play")
 	}
 	if entry.Away != nil {
 		out = append(out, "away")

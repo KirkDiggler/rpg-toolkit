@@ -81,7 +81,7 @@ func TestTheThreeGradesTheWorldBuilderShows(t *testing.T) {
 				`on: { intimdate_failed: [ { say: "Big talk." } ] } }`,
 			want: dungeonspec.FieldError{
 				Path:    "factions[0].on.intimdate_failed",
-				Message: `"intimdate_failed" is not a trigger this build rolls: they are time`,
+				Message: `"intimdate_failed" is not a trigger this build rolls: they are time, table`,
 			},
 		},
 		{

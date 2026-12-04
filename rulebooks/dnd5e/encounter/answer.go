@@ -516,6 +516,11 @@ func answeredBeatBody(by answeredBy, chosen *Pick) map[string]interface{} {
 	if chosen.Answer.Activate != "" {
 		body["ability"] = chosen.Answer.Activate
 	}
+	// THE WAY A ROW PLAYS, only for a row that plays (rpg-project#1560): the
+	// `word` is already `play`, and this is which way.
+	if chosen.Answer.Play != "" {
+		body["play"] = chosen.Answer.Play
+	}
 
 	return body
 }
@@ -595,6 +600,8 @@ func answerWord(entry Answer) string {
 		return "dash"
 	case entry.Activate != "":
 		return "activate"
+	case entry.Play != "":
+		return "play"
 	case entry.Away != nil:
 		return "away"
 	case entry.Search != nil:
@@ -730,11 +737,20 @@ func validateEntry(key AnswerKey, i int, entry Answer) error {
 			return fmt.Errorf("answer %q entry %d: `%s` answers a social verdict, not time: %w",
 				key, i, word, ErrBadAnswer)
 		}
+	case "play":
+		if key != AnswerTable {
+			return fmt.Errorf("answer %q entry %d: `play` names a way of playing a game, and only the %q key asks for one: %w",
+				key, i, AnswerTable, ErrBadAnswer)
+		}
 	case "hold", "attack", "toward", "dash", "activate", "away", "search":
 		if social {
 			return fmt.Errorf("answer %q entry %d: `%s` is what a creature does with time: %w",
 				key, i, word, ErrBadAnswer)
 		}
+	}
+	if key == AnswerTable && word != "play" {
+		return fmt.Errorf("answer %q entry %d: the %q key takes only `play`, not %q: %w",
+			key, i, AnswerTable, word, ErrBadAnswer)
 	}
 	if len(entry.When) > 0 && social {
 		return fmt.Errorf("answer %q entry %d: a social verdict is already the condition: %w",
