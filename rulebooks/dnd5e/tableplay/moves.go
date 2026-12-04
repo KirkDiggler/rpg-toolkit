@@ -54,6 +54,9 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	if err != nil {
 		return nil, err
 	}
+	if w.data.Closed {
+		return nil, fmt.Errorf("%w", ErrTableClosed)
+	}
 	if _, err := w.table.Hand(); err == nil {
 		return nil, fmt.Errorf("%w", ErrHandOpen)
 	}
