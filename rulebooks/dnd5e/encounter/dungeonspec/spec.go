@@ -2180,9 +2180,83 @@ type WhenSpec struct {
 	// not at decode: the dialect knows which exist only with the whole file.
 	Status string
 
+	// Number is `number: { name, at_least, at_most }` (rpg-project#1569): a
+	// number the asker hands this ask, at least, at most, or between, bounds
+	// inclusive. Nil when this condition names something else. Which names
+	// an asker hands is not known to this dialect yet: any non-blank name is
+	// carried.
+	Number *NumberSpec
+
 	// Line is the file line, captured at decode for [AnswerSpec.Line]'s
 	// reason.
 	Line int
+}
+
+// NumberSpec is the body of a `number` condition. A bound is a pointer, so an
+// absent bound and a bound of zero are different.
+type NumberSpec struct {
+	Name    string
+	AtLeast *int
+	AtMost  *int
+}
+
+// The keys a `number` body takes.
+const (
+	numberName    = "name"
+	numberAtLeast = "at_least"
+	numberAtMost  = "at_most"
+)
+
+// decodeNumber reads a `number` body: a mapping of a `name`, and `at_least`,
+// `at_most` or both, each bound a whole number written in digits (the way
+// `hit_points` writes one). Every other key is refused BY HAND, naming it, for
+// the hit-points body's reason.
+func decodeNumber(body *yaml.Node) (*NumberSpec, error) {
+	const shape = "line %d: `number` takes { name: <the handed number>, at_least: N, at_most: N }, " +
+		"with a name and at least one bound, and "
+	if body.Kind != yaml.MappingNode || len(body.Content) == 0 {
+		return nil, fmt.Errorf(shape+"this is not that", body.Line)
+	}
+	out := &NumberSpec{}
+	seenName := false
+	for i := 0; i+1 < len(body.Content); i += 2 {
+		key, value := body.Content[i].Value, body.Content[i+1]
+		switch key {
+		case numberName:
+			seenName = true
+			if value.Kind != yaml.ScalarNode || value.Tag == "!!null" || strings.TrimSpace(value.Value) == "" {
+				return nil, fmt.Errorf("line %d: `number` needs a `name`, the handed number it compares, and this names none", value.Line)
+			}
+			out.Name = value.Value
+		case numberAtLeast, numberAtMost:
+			n, ok := 0, value.Kind == yaml.ScalarNode
+			if ok {
+				n, ok = wholeNumber(value.Value)
+			}
+			if !ok {
+				return nil, fmt.Errorf("line %d: `number: { %s: %s }`: write a whole number, in digits (`200`)",
+					value.Line, key, writtenAs(value))
+			}
+			if key == numberAtLeast {
+				out.AtLeast = &n
+			} else {
+				out.AtMost = &n
+			}
+		default:
+			return nil, fmt.Errorf(shape+"this writes `%s`", body.Content[i].Line, key)
+		}
+	}
+	switch {
+	case !seenName:
+		return nil, fmt.Errorf("line %d: `number` needs a `name`, the handed number it compares", body.Line)
+	case out.AtLeast == nil && out.AtMost == nil:
+		return nil, fmt.Errorf("line %d: `number: %s` has no bound: write `at_least`, `at_most` or both", body.Line, out.Name)
+	case out.AtLeast != nil && out.AtMost != nil && *out.AtLeast > *out.AtMost:
+		return nil, fmt.Errorf("line %d: `number: %s` at_least %d is more than at_most %d, so nothing can hold",
+			body.Line, out.Name, *out.AtLeast, *out.AtMost)
+	}
+
+	return out, nil
 }
 
 // HitPointsSpec is the body of a `hit_points` condition: a number of hit
@@ -2234,6 +2308,8 @@ const (
 	whenHitPoints = "hit_points"
 	// whenStatus is `status: <id>`: the creature itself holds that status.
 	whenStatus = "status"
+	// whenNumber is `number: { name, at_least, at_most }`: a handed number.
+	whenNumber = "number"
 	// whenHitPointsAtMost is the one key a `hit_points` body takes.
 	whenHitPointsAtMost = "at_most"
 )
@@ -2355,7 +2431,7 @@ type withinSpec struct {
 func (w *WhenSpec) UnmarshalYAML(value *yaml.Node) error {
 	if value.Kind != yaml.MappingNode || len(value.Content) == 0 {
 		return fmt.Errorf("line %d: a `when` is one of { enemy: %s }, { <deed>: { within: N } }, "+
-			"{ heard: { kind, within } }, { fact: <id> }, { threat: %s }, { hit_points: { at_most: N or N%% } }, { status: <id> } or { not: { … } }",
+			"{ heard: { kind, within } }, { fact: <id> }, { threat: %s }, { hit_points: { at_most: N or N%% } }, { status: <id> }, { number: { name, at_least, at_most } } or { not: { … } }",
 			value.Line, strings.Join(enemyWords(), " | "), strings.Join(threatWords(), " | "))
 	}
 	if len(value.Content) > 2 {
@@ -2404,6 +2480,14 @@ func (w *WhenSpec) UnmarshalYAML(value *yaml.Node) error {
 		w.HitPoints = hp
 
 		return nil
+	case whenNumber:
+		number, err := decodeNumber(body)
+		if err != nil {
+			return err
+		}
+		w.Number = number
+
+		return nil
 	case whenStatus:
 		if body.Kind != yaml.ScalarNode || body.Tag == "!!null" || body.Value == "" {
 			return fmt.Errorf("line %d: `status` in a `when` names the status the creature must hold, and this names none",
@@ -2434,7 +2518,7 @@ func (w *WhenSpec) UnmarshalYAML(value *yaml.Node) error {
 	}
 
 	if !knownWhenDeed(key) {
-		return fmt.Errorf("line %d: `%s` is not a deed this build knows: they are %s (and `enemy`, `heard`, `fact`, `threat`, `hit_points`, `status`, `not`)",
+		return fmt.Errorf("line %d: `%s` is not a deed this build knows: they are %s (and `enemy`, `heard`, `fact`, `threat`, `hit_points`, `status`, `number`, `not`)",
 			value.Content[0].Line, key, strings.Join(encounter.WhenDeeds, ", "))
 	}
 	// UNKNOWN KEYS ARE REFUSED BY HAND, because Decode's strictness does not

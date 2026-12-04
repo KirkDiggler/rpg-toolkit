@@ -85,7 +85,8 @@ type ActivateOutput struct {
 //
 // [ErrCannotActivate] is reached through this verb when the offer is still
 // available and the rules say no anyway: a tonic whose status is already held
-// (Afford does not ask the resolution). It arrives as a [CannotActivateError],
+// and says a second giving is ignored (Afford does not ask the resolution; a
+// status that starts over is not refused, it is given again). It arrives as a [CannotActivateError],
 // whose text is the sentence the player reads ("Already holding Bull's
 // strength.") and which is also the resolution's own refusal to errors.Is. A
 // barbarian's second Rage never gets this far: [Manager.Afford] consults the

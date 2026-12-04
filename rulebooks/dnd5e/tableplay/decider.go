@@ -14,7 +14,25 @@ type WayAsk struct {
 	Member   string // the guard's seat
 	Table    string // the table's id
 	Decision string // "keep" in this slice
+
+	// Numbers are the numbers in the open at the table at THIS ask, by name
+	// (the Number* constants, [HandedNumbers]), in copper: what a guard can
+	// see. A FRESH MAP PER ASK, so a decider that changes it changes nothing at
+	// the table and nothing the next ask holds. Nothing here is another seat's
+	// unshown dice or any purse.
+	Numbers map[string]int
 }
+
+const (
+	// NumberPot is the coins in the pot at the ask, in copper.
+	NumberPot = "pot"
+	// NumberStake is the table's stake per hand ([Settings.Stake]), in copper.
+	NumberStake = "stake"
+)
+
+// HandedNumbers is every name the table hands a guard's decision, sorted: what
+// a site's `number:` condition may name and have an answer.
+func HandedNumbers() []string { return []string{NumberPot, NumberStake} }
 
 // Decider names the way a seat plays a decision. It returns a name only: the way reads the
 // dice, inside tableplay. It must not roll, and it is asked before each guard

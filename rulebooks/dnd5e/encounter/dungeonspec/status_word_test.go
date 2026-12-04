@@ -145,7 +145,7 @@ func TestTheWhenSentencesListStatus(t *testing.T) {
 		defects := roomDefects(t, statusSite(drunkStatuses, `{ table: [ { when: 5, play: careful } ] }`))
 		var found bool
 		for _, d := range defects {
-			found = found || strings.Contains(d, "{ status: <id> } or { not: { … } }")
+			found = found || strings.Contains(d, "{ number: { name, at_least, at_most } } or { not: { … } }")
 		}
 		require.True(t, found, "%v", defects)
 	})
@@ -153,7 +153,7 @@ func TestTheWhenSentencesListStatus(t *testing.T) {
 		defects := roomDefects(t, statusSite(drunkStatuses, `{ table: [ { when: { statuss: drunk }, play: careful } ] }`))
 		var found bool
 		for _, d := range defects {
-			found = found || strings.Contains(d, "`hit_points`, `status`, `not`)")
+			found = found || strings.Contains(d, "`hit_points`, `status`, `number`, `not`)")
 		}
 		require.True(t, found, "%v", defects)
 	})
@@ -283,4 +283,33 @@ func TestASavedAndLoadedSiteStillPicksByTheStatus(t *testing.T) {
 	require.Equal(t, "reckless", answerOf(t, loaded), "loaded, still drunk: reckless")
 	sheets.held["goblin-1"] = nil
 	require.Equal(t, "careful", answerOf(t, loaded), "loaded, no longer drunk: careful, so the row is still a status row")
+}
+
+// Follow-ups from the review of rpg-toolkit#2795.
+
+const calmBundle = "bundles:\n  calm:\n    rows:\n      - { hold: {} }\n"
+
+// A GROUP row (`use:`) carries a `when` of its own, and its `status:` is judged
+// against the site's statuses like any row's.
+func TestAGroupRowsStatusIsJudgedAgainstTheSitesStatuses(t *testing.T) {
+	const at = "behaviorDefinitions.mood.table.time[0].when"
+	groupRow := func(id string) string {
+		return statusSite(drunkStatuses+calmBundle, `{ time: [ { use: calm, when: [{ status: `+id+` }] } ] }`)
+	}
+	require.Empty(t, refusals(t, groupRow("drunk")), "positive first: a declared id on a group row compiles")
+
+	errs := refusals(t, groupRow("tipsy"))
+	requireRefusedAt(t, errs, at, "`status: tipsy` is not a status of this site", "the statuses declared are drunk, sober-ish")
+}
+
+// The runtime match is exact, so the compile's must be: a row naming `Drunk`
+// against a declared `drunk` would be accepted by a case-folded compare and
+// then never match.
+func TestAStatusIdIsMatchedCaseExactlyAtCompile(t *testing.T) {
+	const at = "behaviorDefinitions.mood.table.table[0].when"
+	row := func(id string) string {
+		return statusSite(drunkStatuses, `{ table: [ { when: [{ status: `+id+` }], play: careful } ] }`)
+	}
+	require.Empty(t, refusals(t, row("drunk")), "positive first: the declared spelling compiles")
+	requireRefusedAt(t, refusals(t, row("Drunk")), at, "`status: Drunk` is not a status of this site", "the statuses declared are drunk, sober-ish")
 }

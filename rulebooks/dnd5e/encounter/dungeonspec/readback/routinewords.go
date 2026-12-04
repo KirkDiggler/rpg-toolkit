@@ -288,6 +288,8 @@ func (b *builder) whenWords(w behavior.When, who string) (string, []Connection) 
 		return fmt.Sprintf("the threat at the cell %s move lands on is %s", whose(who), quote(string(w.Threat))), nil
 	case w.Status != "":
 		return fmt.Sprintf("%s holds the status %s", who, quote(w.Status)), nil
+	case w.Number != nil:
+		return "the asker's " + quote(w.Number.Name) + " is " + numberBounds(w.Number), nil
 	case w.HitPoints != nil:
 		if w.HitPoints.Percent {
 			return fmt.Sprintf("%s hit points are at most %d%% of its maximum", whose(who), w.HitPoints.AtMost), nil
@@ -526,4 +528,18 @@ func (b *builder) actorWords(a behavior.Answer) string {
 		}
 	}
 	return "the one who " + v.did + " " + object
+}
+
+// numberBounds says a `number` condition's bounds: "at least 200", "at most
+// 50", "at least 10 and at most 50".
+func numberBounds(n *behavior.NumberWhen) string {
+	var parts []string
+	if n.AtLeast != nil {
+		parts = append(parts, fmt.Sprintf("at least %d", *n.AtLeast))
+	}
+	if n.AtMost != nil {
+		parts = append(parts, fmt.Sprintf("at most %d", *n.AtMost))
+	}
+
+	return strings.Join(parts, " and ")
 }

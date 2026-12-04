@@ -9,6 +9,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
@@ -176,4 +177,52 @@ func (n *endedNames) once(addresses []dnd5eEvents.ConditionAddress) []dnd5eEvent
 	}
 
 	return told
+}
+
+// statusesEnded is the authored statuses among removals heard, told as the
+// activation-result beat every removal in the stack uses: a removal of a linked
+// entry, once per holder ([endedNames.once]), by the status's own name
+// ([endedNames.identity]) and the reason it ended for. A removal of any other
+// condition is not told here.
+//
+// A linked entry whose name cannot be read is an error with
+// [endedNames.statusName]'s sentence, never the machinery's name.
+func (n *endedNames) statusesEnded(
+	facts []dnd5eEvents.ConditionRemovedEvent,
+) ([]encounter.ActivationResult, error) {
+	var heard []dnd5eEvents.ConditionRemovedEvent
+	var addresses []dnd5eEvents.ConditionAddress
+	for _, fact := range facts {
+		if fact.ConditionRef != refs.Conditions.LinkedEffects().String() {
+			continue
+		}
+		heard = append(heard, fact)
+		addresses = append(addresses, fact.Address())
+	}
+	told := map[dnd5eEvents.ConditionAddress]bool{}
+	for _, address := range n.once(addresses) {
+		told[address] = true
+	}
+
+	var results []encounter.ActivationResult
+	for _, fact := range heard {
+		address := fact.Address()
+		if !told[address] {
+			continue
+		}
+		ref, name, err := n.identity(address)
+		if err != nil {
+			return nil, fmt.Errorf("resolution: a boundary ended %s on %q: %w", address.ConditionRef, address.MemberID, err)
+		}
+		results = append(results, encounter.ActivationResult{
+			Kind: encounter.ResultConditionRemoved,
+			Address: &encounter.ConditionAddress{
+				MemberID:     encounter.MemberID(address.MemberID),
+				ConditionKey: encounter.ConditionKey{ConditionRef: ref, SourceID: address.SourceID},
+			},
+			Name: name, Reason: fact.Reason,
+		})
+	}
+
+	return results, nil
 }

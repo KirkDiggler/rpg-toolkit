@@ -91,8 +91,8 @@ func keepBest(rules tablegame.Rules, showing []int, n int) []int {
 
 // finish plays the guards on while a guard is the active seat, then settles
 // the hand when it is ready. Every verb that can pass the turn calls it.
-func (w *work) finish(ctx context.Context, roller Roller, decider Decider) error {
-	if err := w.playOn(ctx, roller, deciderOr(decider)); err != nil {
+func (w *work) finish(ctx context.Context, roller Roller, decider Decider, checker Checker) error {
+	if err := w.playOn(ctx, roller, deciderOr(decider), checker); err != nil {
 		return err
 	}
 	return w.settleIfReady()
@@ -102,7 +102,7 @@ func (w *work) finish(ctx context.Context, roller Roller, decider Decider) error
 // ready, and the active seat is a guard's. Before each roll the decider names
 // the way the guard keeps; a name no way answers to ends the verb before the
 // roll (ErrUnknownWay). A roller or decider error ends it.
-func (w *work) playOn(ctx context.Context, roller Roller, decider Decider) error {
+func (w *work) playOn(ctx context.Context, roller Roller, decider Decider, checker Checker) error {
 	rules := w.data.Settings.Game.Rules
 	for {
 		hand, err := w.table.Hand()
@@ -122,12 +122,26 @@ func (w *work) playOn(ctx context.Context, roller Roller, decider Decider) error
 				kept = len(hs.Kept)
 			}
 		}
-		way, err := decider.Way(ctx, &WayAsk{Member: active, Table: w.data.Settings.ID, Decision: decisionKeep})
+		way, err := decider.Way(ctx, &WayAsk{
+			Member: active, Table: w.data.Settings.ID, Decision: decisionKeep,
+			// A FRESH MAP at every ask, read now: a pot that grew since the last
+			// ask is seen grown.
+			Numbers: map[string]int{NumberPot: hand.Pot, NumberStake: w.data.Settings.Stake.Copper},
+		})
 		if err != nil {
 			return fmt.Errorf("tableplay: guard %s chooses a way: %w", active, err)
 		}
 		if !w.data.Settings.Game.knowsWay(way) {
 			return fmt.Errorf("%w: %q for guard %s", ErrUnknownWay, way, active)
+		}
+		// WATCHING IS DECIDED ONCE PER HAND, before the guard's first roll of it
+		// (a guard keeps at least one die from every roll, so none kept is the
+		// first roll); keeping is decided before each roll. A guard who watches
+		// does it through the same seam a player's Watch uses.
+		if kept == 0 {
+			if err := w.guardWatches(ctx, active, way, hand.Pot, checker); err != nil {
+				return err
+			}
 		}
 		faces, err := roller.RollN(ctx, rules.Dice-kept, rules.Sides)
 		if err != nil {

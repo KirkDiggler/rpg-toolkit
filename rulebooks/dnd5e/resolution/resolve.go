@@ -442,16 +442,26 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		return nil, errors.Join(err, surf.teardown(ctx))
 	}
 
+	// A boundary also hears what its machine ends, opened here for the reason
+	// the collector above is: the machine only publishes, and the interaction is
+	// the one place a bus is owned.
+	var heard *endingsHeard
+	if isBoundary(in.Machine) {
+		if heard, err = hearEndings(ctx, surf.inner, cast); err != nil {
+			return nil, errors.Join(err, breaks.stop(ctx), surf.teardown(ctx))
+		}
+	}
+
 	// Start is pure preflight and runs before payment. Invalid participant,
 	// delivery, or condition declarations therefore consume nothing.
 	first, startErr := start(ctx, in.Machine, cast)
 	if startErr != nil {
-		return nil, errors.Join(startErr, surf.teardown(ctx))
+		return nil, errors.Join(startErr, heard.close(ctx), surf.teardown(ctx))
 	}
 
 	// Costed casts also validate classification and record same-turn history.
 	if payErr := payForMachine(ctx, in.Cost, in.Budget, in.Machine, cast); payErr != nil {
-		return nil, errors.Join(payErr, surf.teardown(ctx))
+		return nil, errors.Join(payErr, heard.close(ctx), surf.teardown(ctx))
 	}
 
 	outcome, posed, runErr := driveStep(ctx, surf, first, cast)
@@ -468,7 +478,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	opened, closed := interactionAreas(enc.WorldView().SightAreas, breaks.facts, outcome)
 
 	// R5: revoke everything granted, whether or not the machine succeeded.
-	tearErr := errors.Join(breaks.stop(ctx), surf.teardown(ctx))
+	tearErr := errors.Join(breaks.stop(ctx), heard.close(ctx), surf.teardown(ctx))
 
 	if runErr != nil {
 		// The machine's error leads, but a teardown failure on this path is
@@ -481,6 +491,10 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	}
 	if tearErr != nil {
 		return nil, fmt.Errorf("resolution: teardown: %w", tearErr)
+	}
+
+	if outcome, err = heard.told(outcome, breaks.facts); err != nil {
+		return nil, err
 	}
 
 	// Everything that settled before a pause is attributed to this output:

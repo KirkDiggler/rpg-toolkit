@@ -47,15 +47,31 @@ type Lapse struct {
 
 // BoundaryOutcome is what a boundary interaction produced.
 //
-// Deliberately thin. A boundary's real output is not this value at all: it is
-// the DIRTY SHEETS that come back on [Output], because everything a boundary
-// does happens inside a condition deciding its own turn is over. Announced is
-// here so a caller can tell "the interaction ran and published four things"
-// from "the interaction ran and published nothing", which is otherwise
-// invisible on a verb that changes no hit points and spends no economy.
+// Thin, on purpose: a boundary's real output is the DIRTY SHEETS that come
+// back on [Output], because everything a boundary does happens inside a
+// condition deciding its own turn is over. Announced is here so a caller can
+// tell "the interaction ran and published four things" from "the interaction
+// ran and published nothing", which is otherwise invisible on a verb that
+// changes no hit points and spends no economy.
+//
+// What a sheet cannot say is WHAT ended, so Ended does: the statuses an author
+// declared that ended on someone during this boundary. A short rest says the
+// same of what it ended, in the same shape, through the same naming.
 type BoundaryOutcome struct {
 	// Announced is how many boundaries were published on the bus.
 	Announced int
+	// Ended are the statuses an author declared (held as a linked condition)
+	// that ended on someone during this boundary — rounds up, a fight their
+	// holder is in starting or ending, their holder's next turn starting, their
+	// holder relocated — each a removal named by the status's own name, once per
+	// holder, with the reason it ended. Empty when none did.
+	//
+	// A condition of the rules that lasts a turn by its own rule (dodging,
+	// disengaging, reckless attack, a sneak attack spent, and the like) ends at a
+	// boundary every turn and is not here: nobody gave it to its holder by name.
+	// A concentration's end is on [Output.ConcentrationBreaks], and what came
+	// off with it is not repeated here.
+	Ended []encounter.ActivationResult
 }
 
 func (BoundaryOutcome) isOutcome() {}
@@ -86,6 +102,16 @@ func (BoundaryOutcome) isOutcome() {}
 //
 // It does move the tally this package's own doc keeps, and that is recorded
 // rather than left for someone to rediscover — see "The bus-effect tally".
+//
+// # It says which authored statuses ended
+//
+// What a sheet cannot say is what came off it, so [BoundaryOutcome.Ended] does,
+// for the statuses an author declared (linked conditions): rounds up, a fight
+// starting or ending, a holder's next turn, a relocation. [Resolve] opens the
+// listening on the interaction's own bus before the machine runs, because the
+// machine only publishes; the names are read before anything ends and the
+// telling goes through [endedNames], the naming a short rest uses. The
+// conditions of the rules that end every turn are not told.
 //
 // # Refuses an empty set
 //
@@ -193,6 +219,107 @@ type boundaryMachine struct {
 	lapses      []Lapse
 	combatTurns map[string]int
 	cast        *Participants
+}
+
+// endingsHeard is what a boundary interaction hears while it runs: every
+// removal on the bus, and the names read BEFORE anything ended (a removal
+// carries no name, and the entry that knew it is gone by the time the removal
+// is heard).
+//
+// It is opened by [Resolve] on the interaction's own bus, never by the machine:
+// the machine attaches nothing and only publishes, so that every registration
+// on the bus belongs to a participant. The concentration that ended is the
+// interaction's own collector, handed in when the statuses are read.
+type endingsHeard struct {
+	names    *endedNames
+	removals []dnd5eEvents.ConditionRemovedEvent
+	owners   []dnd5eEvents.ConditionAddress
+	stop     func(context.Context) error
+}
+
+// isBoundary is whether the machine is a boundary, the one machine whose
+// endings are heard.
+func isBoundary(machine Machine) bool {
+	_, boundary := machine.(*boundaryMachine)
+
+	return boundary
+}
+
+// hearEndings opens the listening on the interaction's bus.
+func hearEndings(ctx context.Context, bus events.EventBus, cast *Participants) (*endingsHeard, error) {
+	names, err := readEndedNames(cast)
+	if err != nil {
+		return nil, err
+	}
+	heard := &endingsHeard{names: names}
+	for _, id := range cast.IDs() {
+		held, err := concentrationHeldBy(cast, id)
+		if err != nil {
+			return nil, err
+		}
+		if held.Held {
+			heard.owners = append(heard.owners, held.Info.Owner)
+		}
+	}
+	id, err := dnd5eEvents.ConditionRemovedTopic.On(bus).Subscribe(ctx,
+		func(_ context.Context, event dnd5eEvents.ConditionRemovedEvent) error {
+			heard.removals = append(heard.removals, event)
+			return nil
+		})
+	if err != nil {
+		return nil, fmt.Errorf("resolution: hear boundary endings: %w", err)
+	}
+	heard.stop = func(inner context.Context) error { return bus.Unsubscribe(inner, id) }
+
+	return heard, nil
+}
+
+// close stops the listening; a nil listening (any machine but a boundary)
+// has nothing to stop.
+func (h *endingsHeard) close(ctx context.Context) error {
+	if h == nil {
+		return nil
+	}
+
+	return h.stop(ctx)
+}
+
+// told puts what ended into the boundary's outcome. Any other outcome, and a
+// listening that was never opened, passes through untouched.
+//
+// The authored statuses are the removals of linked entries that no
+// concentration that ended accounts for — its breaks tell the hold and what
+// came off with it — named and counted by [endedNames.statusesEnded], the one
+// place a short rest names them too.
+func (h *endingsHeard) told(outcome Outcome, holds []dnd5eEvents.ConcentrationEndedEvent) (Outcome, error) {
+	boundary, ok := outcome.(BoundaryOutcome)
+	if h == nil || !ok {
+		return outcome, nil
+	}
+	owned := map[dnd5eEvents.ConditionAddress]bool{}
+	for _, hold := range holds {
+		for _, owner := range h.owners {
+			if owner.MemberID == hold.MaintainerID {
+				owned[owner] = true
+			}
+		}
+		for _, child := range hold.Removed {
+			owned[child] = true
+		}
+	}
+	var facts []dnd5eEvents.ConditionRemovedEvent
+	for _, fact := range h.removals {
+		if !owned[fact.Address()] {
+			facts = append(facts, fact)
+		}
+	}
+	ended, err := h.names.statusesEnded(facts)
+	if err != nil {
+		return nil, err
+	}
+	boundary.Ended = ended
+
+	return boundary, nil
 }
 
 // Start is pure preflight: it validates nothing further (NewBoundary already

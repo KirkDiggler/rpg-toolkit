@@ -327,6 +327,12 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	statusGuards(s, add)
 	topicValueRefusals(s, add)
 	g.factionOrders()
+	// THE WAYS THE GAMES DEFINE, known before any table is judged: a `play:`
+	// in a shared table may name any of them (rpg-project#1562).
+	g.wayNames = map[string]bool{}
+	for _, name := range gameWayNames(s.Games) {
+		g.wayNames[name] = true
+	}
 	// THE DECLARED STATUS IDS, ASKED SILENTLY HERE: a row's `status:` is judged
 	// against them in the loops just below, and the defects of the statuses
 	// themselves stay reported once, where they always were, further down.
