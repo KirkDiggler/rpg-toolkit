@@ -92,11 +92,11 @@ import (
 // castle's file is byte-identical.
 // Old: 5e6976553660dbce3619a56e82cb9e72747164fe8f884187df2997416c73ac7c.
 //
-// rpg-project#1560 EDIT: pinning mind/behavior v0.30.0 adds Answer.Play (a row
-// names a way of playing) and, from the status lane, When.Status. The hash
-// walks compiled fields by reflection, so the two new fields move it though the
-// castle's file is byte-identical; this lane's own spec field, AnswerSpec.Play,
-// moves nothing further.
+// rpg-project#1560 EDIT: pinning mind/behavior v0.30.0 adds the compiled fields
+// Answer.Play (a row names a way of playing) and When.Status. The hash walks
+// compiled fields by reflection, so they move it though the castle's file is
+// byte-identical; this lane's own spec field, AnswerSpec.Play, moves nothing
+// further.
 // Old: 2501f44f1e37f277a71b5c78d9ca1bfcec457f384b38f957dff0a8121797dad3.
 const castleContentHash = "f20dfcb03d3d352aa91baadf4b1d19aaf9d3db078bfcf0656f4b33e76d0fbc09"
 

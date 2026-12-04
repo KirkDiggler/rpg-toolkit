@@ -216,6 +216,8 @@ func whenShorthand(w *When) string {
 		return "enemy " + string(w.Enemy)
 	case w.Threat != "":
 		return "threat " + string(w.Threat)
+	case w.Status != "":
+		return "status " + w.Status
 	case w.HitPoints != nil:
 		if w.HitPoints.Percent {
 			return "hit points at most " + strconv.Itoa(w.HitPoints.AtMost) + "%"

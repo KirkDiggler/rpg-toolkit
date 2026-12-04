@@ -5,6 +5,7 @@ package encounter
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior/deed"
@@ -43,6 +44,10 @@ type factsInput struct {
 	// nothing about them needs narrowing.
 	sounds []Sound
 	known  []string
+
+	// statuses is the site statuses the creature itself holds, what a `status`
+	// condition reads: the sheet's, asked now ([SheetFacts.Statuses]).
+	statuses []string
 }
 
 // factSighting is one opposed-or-not subject a member holds sight testimony
@@ -80,6 +85,7 @@ func projectFacts(in factsInput) Facts {
 		CanMove:   in.canMove,
 		Sounds:    in.sounds,
 		Known:     in.known,
+		Statuses:  slices.Clone(in.statuses),
 		// THE ORDER A `heard` LOUDNESS IS JUDGED BY (rpg-project#933): this
 		// rulebook's words, quietest first; mind/behavior knows none of them.
 		Loudness: LoudnessOrder(),
@@ -141,7 +147,9 @@ func (e *Encounter) factsFor(id MemberID) (Facts, error) {
 	in := factsInput{
 		sounds: sounds,
 		known:  e.world.knownFacts(id),
-		deeds:  heldDeedsAgainst(holdings, id),
+		// THE MEMBER'S OWN SITE STATUSES, from the sheet asked just above.
+		statuses: sheet.Statuses,
+		deeds:    heldDeedsAgainst(holdings, id),
 		// THE TWO READINGS BESIDE THE FIRST (rpg-toolkit#1883, rpg-project#498).
 		// Every deed a witness holds is ALREADY here — deeds land on every
 		// witness, and the payload carries `Target` — so these are the same
@@ -248,6 +256,7 @@ func factsFromView(view MonsterView) Facts {
 	in := factsInput{
 		sounds:    view.Sounds,
 		known:     view.Known,
+		statuses:  view.Statuses,
 		deeds:     view.Deeds,
 		allyDeeds: view.AllyDeeds,
 		ownDeeds:  view.OwnDeeds,

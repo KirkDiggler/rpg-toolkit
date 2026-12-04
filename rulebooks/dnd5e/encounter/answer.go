@@ -859,6 +859,11 @@ func validateWhenWords(when *When) error {
 		// already asked of this entry): a threat names no vocabulary this
 		// build owns, so there is nothing more to refuse here.
 		return nil
+	case when.Status != "":
+		// A STATUS ID IS THE SITE'S, NOT THIS BUILD'S (rpg-project#1561): which
+		// statuses exist is said at the dialect's door, and this module does
+		// not read inside an id, so there is nothing to refuse here.
+		return nil
 	case when.HitPoints != nil:
 		// THE NUMBER IS mind/behavior's TO SEAL ([behavior.When.Validate],
 		// already asked of this entry): a share of the creature's own maximum

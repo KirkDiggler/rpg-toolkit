@@ -219,6 +219,11 @@ type MonsterView struct {
 	// why, and its turn ends (rpg-project#990).
 	CannotMove []string
 
+	// Statuses is the sheet's [SheetFacts.Statuses], asked when the view is
+	// built: the site statuses this member itself holds, empty when none. A
+	// table's `status` condition reads it through [Facts.Statuses].
+	Statuses []string
+
 	// Abilities is what this member can use on its turn, beyond its attacks:
 	// its sheet's [SheetFacts.Abilities], asked when the view was built, with
 	// each [AbilityView.Payable] made true only when the whole ask can be

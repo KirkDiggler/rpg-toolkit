@@ -266,9 +266,31 @@ type activationEffectCollector struct {
 	mu      sync.Mutex
 	effects []ActivationEffect
 
+	// names is what the cast's holders call the linked statuses they carry,
+	// read before anything ended. Nil names every removal by the catalogue.
+	names *endedNames
+
 	subscriptionIDs []string
 	closeOnce       sync.Once
 	closeErr        error
+}
+
+// newNamedActivationEffectCollector is the collector with the cast's linked
+// statuses already read, so a removal is named by what its holder calls it.
+func newNamedActivationEffectCollector(
+	ctx context.Context, bus events.EventBus, cast *Participants,
+) (*activationEffectCollector, error) {
+	names, err := readEndedNames(cast)
+	if err != nil {
+		return nil, err
+	}
+	collector, err := newActivationEffectCollector(ctx, bus)
+	if err != nil {
+		return nil, err
+	}
+	collector.names = names
+
+	return collector, nil
 }
 
 func newActivationEffectCollector(
@@ -382,11 +404,13 @@ func (c *activationEffectCollector) captureConditionApplied(
 func (c *activationEffectCollector) captureConditionRemoved(
 	_ context.Context, event dnd5eEvents.ConditionRemovedEvent,
 ) error {
-	ref, err := core.ParseString(event.ConditionRef)
-	if err != nil {
+	address := dnd5eEvents.ConditionAddress{
+		MemberID: event.MemberID, ConditionRef: event.ConditionRef, SourceID: event.SourceID,
+	}
+	if _, err := core.ParseString(event.ConditionRef); err != nil {
 		return fmt.Errorf("activation effect collector: removed condition ref is invalid: %w", err)
 	}
-	canonical, name, err := activationConditionIdentity(ref)
+	canonical, name, err := c.names.identity(address)
 	if err != nil {
 		return fmt.Errorf("activation effect collector: removed condition: %w", err)
 	}
@@ -432,11 +456,35 @@ func (c *activationEffectCollector) append(effect ActivationEffect) {
 func (c *activationEffectCollector) Effects() []ActivationEffect {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	effects := slices.Clone(c.effects)
+	effects := c.toldOnce(slices.Clone(c.effects))
 	for i := range effects {
 		effects[i].Calculation = dnd5eEvents.CloneRollCalculation(effects[i].Calculation)
 	}
 	return effects
+}
+
+// toldOnce drops the removals that tell a status a second time: one status
+// ending on one holder is one effect.
+func (c *activationEffectCollector) toldOnce(effects []ActivationEffect) []ActivationEffect {
+	var addresses []dnd5eEvents.ConditionAddress
+	for _, effect := range effects {
+		if effect.Kind == EffectConditionRemoved {
+			addresses = append(addresses, effect.Address)
+		}
+	}
+	told := map[dnd5eEvents.ConditionAddress]bool{}
+	for _, address := range c.names.once(addresses) {
+		told[address] = true
+	}
+	kept := effects[:0:0]
+	for _, effect := range effects {
+		if effect.Kind == EffectConditionRemoved && !told[effect.Address] {
+			continue
+		}
+		kept = append(kept, effect)
+	}
+
+	return kept
 }
 
 // Close revokes every subscription the collector recorded. It is idempotent,
@@ -574,6 +622,10 @@ type activationMachine struct {
 	// cast is set for a gateless cast and nil for every activation. It is the
 	// one branch this machine takes, and it is taken in Start.
 	cast *preparedCast
+
+	// world is the loaded cast, kept at Start so a step can read what its
+	// holders call the statuses they carry.
+	world *Participants
 }
 
 // Start is pure preflight and runs before payment: it finds the actor and the
@@ -586,6 +638,7 @@ type activationMachine struct {
 // interaction that cannot run. It is the same preflight [strikeMachine] does
 // for a combatant it was never handed.
 func (m *activationMachine) Start(_ context.Context, cast *Participants) (Step, error) {
+	m.world = cast
 	if m.cast != nil {
 		return m.startCast(cast)
 	}
@@ -686,7 +739,7 @@ func (m *activationMachine) step(actor *character.Character, target core.Entity)
 			// Subscribe after every participant is attached but before the
 			// ability publishes. This bus exists for this Resolve call alone,
 			// so the collector cannot observe another interaction's facts.
-			collector, err := newActivationEffectCollector(ctx, bus)
+			collector, err := newNamedActivationEffectCollector(ctx, bus, m.world)
 			if err != nil {
 				return nil, fmt.Errorf("activate %s for %q: collect effects: %w",
 					m.ability.String(), m.member, err)
@@ -836,7 +889,7 @@ func (m *activationMachine) drivenStep(
 	return Gather{
 		name: fmt.Sprintf("driven %s for %s", m.ability.String(), m.member),
 		run: func(ctx context.Context, bus events.EventBus) (next Step, err error) {
-			collector, err := newActivationEffectCollector(ctx, bus)
+			collector, err := newNamedActivationEffectCollector(ctx, bus, cast)
 			if err != nil {
 				return nil, fmt.Errorf("driven %s for %q: collect effects: %w",
 					m.ability.String(), m.member, err)
@@ -942,7 +995,7 @@ func (m *activationMachine) deliverCast(cast *Participants, recipients []core.En
 	return Gather{
 		name: fmt.Sprintf("cast %s for %s", m.cast.source.String(), m.member),
 		run: func(ctx context.Context, bus events.EventBus) (next Step, err error) {
-			collector, collectErr := newActivationEffectCollector(ctx, bus)
+			collector, collectErr := newNamedActivationEffectCollector(ctx, bus, cast)
 			if collectErr != nil {
 				return nil, fmt.Errorf("cast %s for %q: collect effects: %w",
 					m.cast.source.String(), m.member, collectErr)
