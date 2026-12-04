@@ -84,7 +84,7 @@ func TestDungeonspec_CustomItemsAreRefusedWhereTheyAreWrong(t *testing.T) {
 		equip   = "        equipment: [lieutenants-cloak]\n"
 		itemKey = "        item: lieutenants-cloak\n"
 		letsOld = "    lets:\n      - use: second wind\n        with: { level: 1 }\n        cost: { charges: 1 }\n"
-		lets    = "a custom item needs lets as a non-empty list: what it lets its wearer do"
+		lets    = "a custom item needs lets as a non-empty list: what it lets its holder do, which is what its charges are spent by and what a slot is for"
 		declare = "(the custom items declared are lieutenants-cloak)"
 	)
 	for name, tc := range map[string]struct {
@@ -98,10 +98,8 @@ func TestDungeonspec_CustomItemsAreRefusedWhereTheyAreWrong(t *testing.T) {
 			item + ".name", "a custom item needs a name: the words a player sees"},
 		"a name that is a number": {"    name: Lieutenant's cloak\n", "    name: 7\n",
 			item + ".name", "a custom item needs a name: the words a player sees"},
-		"no slot": {"    slot: cloak\n", "",
-			item + ".slot", "a custom item needs a slot: where it is worn"},
 		"an empty slot": {"    slot: cloak\n", "    slot: \"\"\n",
-			item + ".slot", "a custom item needs a slot: where it is worn"},
+			item + ".slot", "a custom item's slot, when written, is text that is not empty, and names where it is worn"},
 		"no lets":                 {letsOld, "", item + ".lets", lets},
 		"empty lets":              {letsOld, "    lets: []\n", item + ".lets", lets},
 		"lets that is not a list": {letsOld, "    lets: { use: second wind }\n", item + ".lets", lets},

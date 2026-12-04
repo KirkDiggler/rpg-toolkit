@@ -37,8 +37,8 @@ import (
 // taking an item prop are the next slice.
 
 // CustomItemSpec is one authored custom item, kept in the author's words:
-// `name`, `slot`, `lets` and the optional `unique` and `charges`. Only those keys and their
-// shape are judged here.
+// `name` and the optional `slot`, `lets`, `unique` and `charges`. Only those
+// keys and their shape are judged here.
 type CustomItemSpec map[string]any
 
 // The words an item is written with, in the order a refusal lists them.
@@ -145,18 +145,24 @@ func customItemsDeclared(items map[string]CustomItemSpec, add errSink) map[strin
 		if name, ok := it[itemName].(string); !ok || strings.TrimSpace(name) == "" {
 			add(at+"."+itemName, "a custom item needs a name: the words a player sees")
 		}
-		// A CARRIED ITEM (rpg-project#1451): a key, a toy, a letter. No `slot`, no
-		// `lets` and no `charges` is an item that is only carried; any of them
-		// makes it a worn one, which needs both `slot` and `lets`.
-		_, slotWritten := it[itemSlot]
+		// THREE KINDS OF ITEM (rpg-project#1451, #1521). No `slot`, no `lets` and
+		// no `charges` is an item that is only carried: a key, a toy, a letter.
+		// `lets` with no `slot` is a thing used from the pack: carried, and used
+		// without being worn. `lets` with a `slot` is a worn one. `slot` and
+		// `charges` each stand only beside `lets`: a slot is where what it lets
+		// its holder do is worn, and charges are spent by it.
+		slot, slotWritten := it[itemSlot]
 		_, letsWritten := it[itemLets]
 		_, chargesWritten := it[itemCharges]
-		if slotWritten || letsWritten || chargesWritten {
-			if slot, ok := it[itemSlot].(string); !ok || strings.TrimSpace(slot) == "" {
-				add(at+"."+itemSlot, "a custom item needs a slot: where it is worn")
+		if slotWritten {
+			if s, ok := slot.(string); !ok || strings.TrimSpace(s) == "" {
+				add(at+"."+itemSlot, "a custom item's slot, when written, is text that is not empty, and names where it is worn")
 			}
+		}
+		if slotWritten || letsWritten || chargesWritten {
 			if lets, ok := it[itemLets].([]any); !ok || len(lets) == 0 {
-				add(at+"."+itemLets, "a custom item needs lets as a non-empty list: what it lets its wearer do")
+				add(at+"."+itemLets, "a custom item needs lets as a non-empty list: what it lets its holder do, "+
+					"which is what its charges are spent by and what a slot is for")
 			}
 		}
 		if unique, written := it[itemUnique]; written {
