@@ -1,0 +1,276 @@
+# A STATUS THAT RUNS OUT IS TOLD TO ITS HOLDER (rpg-project#1574, story #1448).
+# The gatehouse of the thing-gives-a-status site with two more statuses a line
+# gives: one that ends when the fight ends, one that ends at its holder's next
+# turn, beside the tonic's (rounds). A sparrer (neutral) starts a fight when
+# swung at.
+version: 5
+key: a-status-that-runs-out-walk
+play: {void: transparent, lighting: bright, standing: centre-covered}
+templates:
+  sparring-guard:
+    base: dnd5e:monsters:human
+    name: Sparring Guard
+    hitDice: 2d8
+    actions: [dnd5e:weapons:dagger]
+factions:
+  - {id: garrison}
+  - {id: sparrers}
+dispositions:
+  - between: [garrison, party]
+    stance: neutral
+  - between: [sparrers, party]
+    stance: neutral # sparrers
+behaviorDefinitions:
+  sparring-policy:
+    recipe:
+      ref: site:behaviors:sparring-policy
+      initial: fighting
+      states:
+        fighting:
+          transitions:
+            - { on: time, do: [{ pick: time }] }
+            - { on: turn, do: [{ pick: time }] }
+    table:
+      time:
+        - { when: { enemy: reach }, attack: enemy }
+statuses:
+  bulls-strength:
+    name: Bull's strength
+    changes:
+      - advantage: checks
+        when: { ability: strength }
+    when_given:
+      - fade_out
+      - words: Your arms feel like oak.
+      - fade_in
+    maintenance: [ { ends_on: rest } ]
+    again: ignored
+  fury:
+    name: Battle fury
+    changes:
+      - advantage: checks
+        when: { ability: strength }
+    when_given:
+      - fade_out
+      - words: Your blood runs hot.
+      - fade_in
+    maintenance: [ { ends_on: fight ends } ]
+    again: ignored
+  gust:
+    name: Fleeting gust
+    changes:
+      - advantage: checks
+        when: { ability: strength }
+    when_given:
+      - fade_out
+      - words: A gust lifts you.
+      - fade_in
+    maintenance: [ { ends_on: next turn } ]
+    again: ignored
+room:
+  version: 3
+  id: a-status-that-runs-out-room
+  name: A Status That Runs Out
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene:
+    version: 3
+    id: a-status-that-runs-out-scene
+    name: A Status That Runs Out
+    items: []
+    groups: []
+  room:
+    implicitRegionId: a-status-that-runs-out-region
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line:
+          start: {x: -9.5, z: 9.75}
+          end: {x: 9.5, z: 9.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 19, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door: {id: gate-wall-door, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+      - id: gate-corner-wall
+        label: gate-corner-wall
+        line:
+          start: {x: -3.897114317029974, z: 9.75}
+          end: {x: -3.897114317029974, z: 11.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 2.0, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-west-wall
+        label: gatehouse-west-wall
+        line:
+          start: {x: -7.794228634059947, z: 9.75}
+          end: {x: -7.794228634059947, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-east-wall
+        label: gatehouse-east-wall
+        line:
+          start: {x: 8.660254037844386, z: 9.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-south-wall
+        label: gatehouse-south-wall
+        line:
+          start: {x: -7.794228634059947, z: 18.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 16.454482671904334, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: be88f72a-91bb-4568-baea-6b3c8e99ccd8
+            position: 7.901156922328045
+            width: 1.8749944567680359
+            door: {id: 26369b41-e58f-475d-963a-95086d4cd868, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+    regions:
+      - id: a-status-that-runs-out-region
+        name: A Status That Runs Out
+        lighting: {intensity: 1}
+        cells:
+          - r: 5
+            q: [[-7, 2]]
+          - r: 6
+            q: [[-7, 2]]
+          - r: 7
+            q: [[-11, 5]]
+          - r: 8
+            q: [[-12, 4]]
+          - r: 9
+            q: [[-12, 4]]
+          - r: 10
+            q: [[-13, 3]]
+          - r: 11
+            q: [[-13, 3]]
+          - r: 12
+            q: [[-14, 2]]
+          - r: 13
+            q: [[-14, 2]]
+          - r: 14
+            q: [[-15, 1]]
+          - r: 15
+            q: [[-15, 1]]
+          - r: 16
+            q: [[-16, 0]]
+          - r: 17
+            q: [[-16, 0]]
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    monsterDeclarations:
+      - id: guard-1
+        ref: dnd5e:monsters:goblin
+        startingCell:
+          location: {q: -5, r: 9}
+          facing: s
+      - id: sparrer
+        ref: dnd5e:monsters:sparring-guard
+        startingCell:
+          location: {q: -4, r: 11}
+          facing: w
+    partyStart: {q: -5, r: 12}
+    monsterBindings:
+      guard-1:
+        faction: garrison
+        options:
+          - use: the-remedies
+      sparrer:
+        faction: sparrers
+        behaviors:
+          - id: policy
+            use: sparring-policy
+        behaviorState: policy
+    doorBindings:
+      gate-wall-door:
+        closed: true
+      26369b41-e58f-475d-963a-95086d4cd868:
+        locked:
+          - { ability: strength, dc: 15 }
+
+customItems:
+  # No slot, one charge: gives Bull's strength for ten rounds; a bonus action.
+  bulls-tonic:
+    name: Bull's tonic
+    charges: { max: 1 }
+    lets:
+      - give: { status: bulls-strength, until: { rounds: 10 } }
+        cost: { charges: 1, action: bonus }
+  # The same status for two rounds only.
+  quick-tonic:
+    name: Quick tonic
+    charges: { max: 1 }
+    lets:
+      - give: { status: bulls-strength, until: { rounds: 2 } }
+        cost: { charges: 1, action: bonus }
+  # A slot: nothing is offered until it is worn; two charges, a short rest
+  # refills them.
+  bulls-cloak:
+    name: Bull's cloak
+    slot: cloak
+    charges: { max: 2, refills: { on: [short rest] } }
+    lets:
+      - give: { status: bulls-strength, until: { rounds: 10 } }
+        cost: { charges: 1, action: bonus }
+
+conversations:
+  the-remedies:
+    lines:
+      - id: give-tonic
+        say: Is there anything to make me strong?
+        success:
+          - say: Here, a tonic.
+            give:
+              - { item: bulls-tonic, to: speaker }
+      - id: give-second-tonic
+        say: Might I have a second tonic?
+        success:
+          - say: A second one, then.
+            give:
+              - { item: bulls-tonic, to: speaker }
+      - id: give-quick-tonic
+        say: Is there a quicker tonic?
+        success:
+          - say: A quick one.
+            give:
+              - { item: quick-tonic, to: speaker }
+      - id: give-cloak
+        say: Is there a cloak for the cold?
+        success:
+          - say: Take the bull's.
+            give:
+              - { item: bulls-cloak, to: speaker }
+      - id: fury-me
+        say: Make me furious.
+        success:
+          - say: Rage, then.
+            apply_status: { status: fury, to: speaker }
+      - id: gust-me
+        say: Lift me.
+        success:
+          - say: Up you go.
+            apply_status: { status: gust, to: speaker }
+      - id: bull-me
+        say: Make me strong as a bull.
+        success:
+          - say: So be it.
+            apply_status: { status: bulls-strength, to: speaker }
