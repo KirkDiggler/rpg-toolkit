@@ -15,7 +15,7 @@ require (
 	github.com/KirkDiggler/rpg-toolkit/play/record v0.4.0
 	github.com/KirkDiggler/rpg-toolkit/play/tablegame v0.2.0
 	github.com/KirkDiggler/rpg-toolkit/rpgerr v0.1.1
-	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.278.0
+	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.280.0
 	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.320.0
 	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.98.1
 	github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.17.0
