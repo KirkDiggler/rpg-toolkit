@@ -36,7 +36,7 @@ var (
 	// ErrBadBag refuses a declared bag value that is not a bool, int or
 	// string.
 	ErrBadBag = errors.New("machine: bad bag")
-	// ErrBadState refuses a terminal state that carries transitions.
+	// ErrBadState refuses a terminal state that carries transitions, and answers that name no key or no list.
 	ErrBadState = errors.New("machine: bad state")
 	// ErrNilInput refuses a TraceStep with no input.
 	ErrNilInput = errors.New("machine: nil input")
