@@ -22,8 +22,10 @@ func TestAGamesWaysAreSaid(t *testing.T) {
 
 	plain, err := readback.Of([]byte(source))
 	require.NoError(t, err, "the control: the site reads back")
-	for _, section := range plain.Sections {
-		require.NotEqual(t, "Table games", section.Title, "a site that defines no ways says nothing of them")
+	for _, st := range plain.Statements() {
+		if st.Kind == readback.KindGameWay {
+			require.Equal(t, readback.RoleIsBuiltInWay, st.Connects[0].Role, "a site that defines no ways says only the built-in ones")
+		}
 	}
 
 	const slots = "    slots: [Wish, Wager, Leap, Favor, Fortune]\n"
@@ -34,7 +36,7 @@ func TestAGamesWaysAreSaid(t *testing.T) {
 
 	var said []readback.Statement
 	for _, st := range rb.Statements() {
-		if st.Kind == readback.KindGameWay {
+		if st.Kind == readback.KindGameWay && st.Connects[0].Role == readback.RoleIsWay {
 			said = append(said, st)
 		}
 	}
