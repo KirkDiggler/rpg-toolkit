@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
@@ -52,6 +54,59 @@ type GameSpec struct {
 type WaySpec struct {
 	Keep      string `yaml:"keep,omitempty" json:"keep,omitempty"`
 	KeepFaces []int  `yaml:"keepFaces,omitempty" json:"keepFaces,omitempty"`
+
+	// Watch is when a guard playing this way watches the hand (rpg-project#1562,
+	// part 2): `always`, or `{ potAtLeast: "4 sp" }`. Left out, the way never
+	// watches.
+	Watch *WatchSpec `yaml:"watch,omitempty" json:"watch,omitempty"`
+}
+
+// WatchSpec is when a way watches: the word `always`, or a mapping with the
+// pot, in coins written as a stake is ("4 sp"). It reads itself by hand
+// because the word and the mapping are two spellings of one key; each is the
+// ONE way to write its thing, so the mapping takes only `potAtLeast`. An empty
+// mapping, a word other than `always` and a pot that is not coins are carried
+// to be refused at the way's own path ([wayWatchValues]).
+type WatchSpec struct {
+	Always     bool   `yaml:"-" json:"always,omitempty"`
+	PotAtLeast string `yaml:"potAtLeast,omitempty" json:"potAtLeast,omitempty"`
+
+	// Word is a bare word that was written in place of `always`, kept only so
+	// the refusal can quote it.
+	Word string `yaml:"-" json:"-"`
+}
+
+// UnmarshalYAML reads `watch: always` or `watch: { potAtLeast: "4 sp" }`.
+func (w *WatchSpec) UnmarshalYAML(value *yaml.Node) error {
+	switch value.Kind {
+	case yaml.ScalarNode:
+		if value.Value == "always" {
+			w.Always = true
+		} else {
+			w.Word = value.Value
+		}
+
+		return nil
+	case yaml.MappingNode:
+		for i := 0; i < len(value.Content); i += 2 {
+			switch key := value.Content[i].Value; key {
+			case "potAtLeast":
+			default:
+				return fmt.Errorf("line %d: field %s not found in type dungeonspec.WatchSpec", value.Content[i].Line, key)
+			}
+		}
+		var obj struct {
+			PotAtLeast string `yaml:"potAtLeast"`
+		}
+		if err := value.Decode(&obj); err != nil {
+			return err
+		}
+		w.PotAtLeast = obj.PotAtLeast
+
+		return nil
+	}
+
+	return fmt.Errorf("line %d: a watch is `always` or { potAtLeast: \"4 sp\" }", value.Line)
 }
 
 // CheatSpec is one cheat a game defines: its name, what it does, and the skill
@@ -147,6 +202,19 @@ type CompiledGame struct {
 type CompiledWay struct {
 	Keep      string `json:"keep,omitempty"`
 	KeepFaces []int  `json:"keepFaces,omitempty"`
+
+	// Watch is when the way watches, left out when it never does: the shape
+	// that maps one to one onto the rulebook's own.
+	Watch *CompiledWatch `json:"watch,omitempty"`
+}
+
+// CompiledWatch is when a way watches: every hand, or when the pot at the
+// guard's decision is at least PotAtLeast, coins as the author wrote them
+// ("4 sp"), as a table's stake is carried; the host reads the unit and turns
+// it into copper at launch. Exactly one is set.
+type CompiledWatch struct {
+	Always     bool   `json:"always,omitempty"`
+	PotAtLeast string `json:"potAtLeast,omitempty"`
 }
 
 // CompiledCheat is one cheat a game defines: a name, what it does (`turn`),
@@ -321,6 +389,9 @@ func wayValues(p string, game GameSpec, add errSink) {
 	for _, name := range sortedKeys(game.Ways) {
 		w := game.Ways[name]
 		wp := p + ".ways." + name
+		if name != "" {
+			wayWatchValues(wp, name, w.Watch, add)
+		}
 		switch {
 		case name == "":
 			add(p+".ways", "a way needs a name: the word a guard's `play:` names it by")
@@ -350,6 +421,35 @@ func wayValues(p string, game GameSpec, add errSink) {
 			}
 		}
 	}
+}
+
+// wayWatchValues judges one way's watch: the way watches in one form or none.
+// The reasons are the rulebook's own, in the file's words.
+func wayWatchValues(wp, name string, w *WatchSpec, add errSink) {
+	switch {
+	case w == nil:
+	case w.Word != "":
+		add(wp+".watch", fmt.Sprintf("%q is not a way of watching: write `watch: always` or `watch: { potAtLeast: \"4 sp\" }`", w.Word))
+	case w.Always:
+	case w.PotAtLeast == "":
+		add(wp+".watch", fmt.Sprintf("way %q has a watch that says nothing: write `watch: always` or `watch: { potAtLeast: \"4 sp\" }`", name))
+	default:
+		if encounter.CoinsRefusal(w.PotAtLeast) != "" {
+			add(wp+".watch.potAtLeast", `the pot is not an amount of coins: write an amount of coins, as "4 sp"`)
+		}
+	}
+}
+
+// compiledWatch is the watch as written, nil for none.
+func compiledWatch(w *WatchSpec) *CompiledWatch {
+	if w == nil {
+		return nil
+	}
+	if w.Always {
+		return &CompiledWatch{Always: true}
+	}
+
+	return &CompiledWatch{PotAtLeast: strings.TrimSpace(w.PotAtLeast)}
 }
 
 // gameWayNames is every way name any game of the site defines, sorted: what a
@@ -483,7 +583,7 @@ func compiledWays(ways map[string]WaySpec) map[string]CompiledWay {
 	}
 	out := make(map[string]CompiledWay, len(ways))
 	for name, w := range ways {
-		out[name] = CompiledWay{Keep: w.Keep, KeepFaces: slices.Clone(w.KeepFaces)}
+		out[name] = CompiledWay{Keep: w.Keep, KeepFaces: slices.Clone(w.KeepFaces), Watch: compiledWatch(w.Watch)}
 	}
 
 	return out
