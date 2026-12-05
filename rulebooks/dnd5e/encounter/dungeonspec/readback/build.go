@@ -45,7 +45,11 @@ type builder struct {
 	convCarriers  map[string][]Connection
 	convLines     map[string][]encounter.Option
 	convLinePaths map[string][]string
-	convFrom      map[string]string
+
+	// lineOf is the connections a line's grants carry while its rows are
+	// said: which line they are of, and which conversation it is written in.
+	lineOf   []Connection
+	convFrom map[string]string
 
 	// doorHolders is, by door, every creature with a post on it, in the
 	// order the file places them.
