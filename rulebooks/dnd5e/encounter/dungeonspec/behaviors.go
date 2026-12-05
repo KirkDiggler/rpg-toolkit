@@ -9,6 +9,8 @@ import (
 	json "encoding/json/v2"
 	"fmt"
 	"math"
+	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -224,6 +226,10 @@ func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec, stat
 			// told in ours.
 			if msg := err.Error(); strings.Contains(msg, `unknown object member name "has"`) && strings.Contains(msg, "/when") {
 				return behaviorSourceError(path+".recipe", hasOnlyLines)
+			} else if word, ok := unknownGuardWord(msg); ok {
+				return behaviorSourceError(path+".recipe", unknownGuardWordSentence(word))
+			} else if word, body, ok := unknownGuardBodyKey(msg); ok {
+				return behaviorSourceError(path+".recipe", unknownGuardBodyKeySentence(word, body))
 			}
 			return behaviorSourceError(path+".recipe", err.Error())
 		}
@@ -976,4 +982,138 @@ func readOfAThing(giveAt string, g *GiveSpec, things map[string]bool, add errSin
 	}
 
 	return ok
+}
+
+// guardWords are the keys a routine's `when` reads, as the machine writes
+// them: the json tags of [machine.Guard], so a word the machine gains is in the
+// sentence the day it does.
+var guardWords = jsonKeysOf(reflect.TypeOf(machine.Guard{}))
+
+// guardBodyKeys are the keys each guard word that holds a body takes, from the
+// json tags of the machine's own leaf types.
+var guardBodyKeys = map[string][]string{
+	"fact":   jsonKeysOf(reflect.TypeOf(machine.FactLeaf{})),
+	"scope":  jsonKeysOf(reflect.TypeOf(machine.ScopeLeaf{})),
+	"rounds": jsonKeysOf(reflect.TypeOf(machine.RoundsLeaf{})),
+}
+
+// jsonKeysOf is a struct's json keys in field order.
+func jsonKeysOf(t reflect.Type) []string {
+	var keys []string
+	for i := 0; i < t.NumField(); i++ {
+		if name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ","); name != "" && name != "-" {
+			keys = append(keys, name)
+		}
+	}
+
+	return keys
+}
+
+// unknownMember reads the machine's refusal of an object key: the key, and the
+// JSON pointer of the object that did not take it.
+var unknownMember = regexp.MustCompile(`unknown object member name "([^"]+)" within "([^"]*)"`)
+
+// whenLevel is a pointer that ends AT a guard: the transition's `when`, or a
+// guard nested under it by not, all or any.
+var whenLevel = regexp.MustCompile(`/when(/not|/all/[0-9]+|/any/[0-9]+)*$`)
+
+// whenBody is a pointer that ends in the body of a guard word that has one.
+var whenBody = regexp.MustCompile(`/when(?:/not|/all/[0-9]+|/any/[0-9]+)*/(fact|scope|rounds)$`)
+
+// unknownGuardWord is the word the machine refused AT a guard of a routine's
+// `when`, read out of its error, and whether the error was that refusal. A key
+// refused inside a word's body is not this: see [unknownGuardBodyKey].
+func unknownGuardWord(msg string) (string, bool) {
+	m := unknownMember.FindStringSubmatch(msg)
+	if m == nil || !whenLevel.MatchString(m[2]) {
+		return "", false
+	}
+
+	return m[1], true
+}
+
+// unknownGuardBodyKey is the key the machine refused inside the body of a
+// guard word, and that word.
+func unknownGuardBodyKey(msg string) (key, body string, ok bool) {
+	m := unknownMember.FindStringSubmatch(msg)
+	if m == nil {
+		return "", "", false
+	}
+	at := whenBody.FindStringSubmatch(m[2])
+	if at == nil {
+		return "", "", false
+	}
+
+	return m[1], at[1], true
+}
+
+// unknownGuardBodyKeySentence says which word's body did not take a key, and
+// the keys that body takes.
+func unknownGuardBodyKeySentence(key, body string) string {
+	return fmt.Sprintf("`%s` is not a key of `%s` in a routine's `when`: it takes %s",
+		key, body, strings.Join(guardBodyKeys[body], ", "))
+}
+
+// unknownGuardWordSentence says, in an author's words, that a routine's `when`
+// does not read a word, and the words it does.
+func unknownGuardWordSentence(word string) string {
+	out := fmt.Sprintf("`%s` is not a word a routine's `when` reads: they are %s", word, strings.Join(guardWords, ", "))
+	if word == "status" {
+		out += "; to ask whether the creature holds a status, write { fact: { name: status:<id>, value: true, op: eq } }"
+	}
+
+	return out
+}
+
+// statusGuards refuses a guard that asks about a status the site does not
+// declare (rpg-project#1561): `status:<id>` for an id missing from `statuses:`
+// could never hold. The ids that exist are listed, and a site with none says
+// so. Case-exact, as the runtime match is.
+func statusGuards(s *SingleRoomSpec, add errSink) {
+	declared := make(map[string]bool, len(s.Statuses))
+	for id := range s.Statuses {
+		declared[id] = true
+	}
+	for _, id := range sortedKeys(s.BehaviorDefinitions) {
+		def := s.BehaviorDefinitions[id]
+		if def.Recipe == nil {
+			continue
+		}
+		var recipe machine.Recipe
+		if err := json.Unmarshal(def.Recipe.raw, &recipe); err != nil {
+			continue
+		}
+		for _, state := range sortedKeys(recipe.States) {
+			for i, t := range recipe.States[state].Transitions {
+				at := fmt.Sprintf("behaviorDefinitions.%s.recipe.states.%s.transitions[%d].when", id, state, i)
+				for _, name := range guardStatuses(t.When) {
+					if !declared[name] {
+						add(at, fmt.Sprintf("`status:%s` names a status this site does not declare: %s", name, declaredStatusList(declared)))
+					}
+				}
+			}
+		}
+	}
+}
+
+// guardStatuses is every status id a guard asks about, in written order.
+func guardStatuses(g *machine.Guard) []string {
+	if g == nil {
+		return nil
+	}
+	var out []string
+	if g.Fact != nil {
+		if id, ok := strings.CutPrefix(string(g.Fact.Name), string(encounter.MachineStatus(""))); ok && id != "" {
+			out = append(out, id)
+		}
+	}
+	out = append(out, guardStatuses(g.Not)...)
+	for i := range g.All {
+		out = append(out, guardStatuses(&g.All[i])...)
+	}
+	for i := range g.Any {
+		out = append(out, guardStatuses(&g.Any[i])...)
+	}
+
+	return out
 }

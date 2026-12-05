@@ -55,6 +55,9 @@ const (
 	SlotFact OpenSlot = "fact"
 	// SlotTopic is a topic something in the document gives: `noted:admitted`.
 	SlotTopic OpenSlot = "topic"
+	// SlotStatus is a status the document's `statuses:` declares:
+	// `status:drunk`.
+	SlotStatus OpenSlot = "status"
 	// SlotLoudness is a loudness this rulebook names ([Loudnesses]):
 	// `heard.loudness:shout`.
 	SlotLoudness OpenSlot = "loudness"
@@ -525,6 +528,12 @@ var machineConditionWords = []ConditionWord{
 		ValueLabels: map[string]string{string(StanceHostile): "is its enemy", string(StanceNeutral): "is neutral to it",
 			string(StanceAllied): "is its ally", string(StanceNone): "is on no side"},
 		Long: "{about} {value}"},
+	// THE CREATURE'S OWN STATUS (rpg-project#1561): read from the same facts a
+	// table's `status` condition reads, never what others see on it.
+	{Word: statusPrefix, Open: SlotStatus, Fact: true, Kind: ArgKindBool,
+		Written: inFact, Args: []Arg{argOpen(SlotStatus), argFactValue(ArgKindBool), argFactEq},
+		Label: "has the status {id}", LabelNot: "does not have the status {id}",
+		Long: "{who} has the status {id}"},
 	{Word: "flag:", Open: SlotFlag, Kind: ArgKindBool, Written: inWhen("flag"), Args: []Arg{argValueFlag},
 		Label: "{id} is set",
 		Long:  "{whose} flag {id} is set"},

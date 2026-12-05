@@ -324,6 +324,7 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	g.partySharing(s.Party)
 	behaviorSourceValues(s, add)
 	topicGuards(s, add)
+	statusGuards(s, add)
 	topicValueRefusals(s, add)
 	g.factionOrders()
 	// THE WAYS THE GAMES DEFINE, known before any table is judged: a `play:`
