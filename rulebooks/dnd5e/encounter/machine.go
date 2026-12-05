@@ -114,6 +114,30 @@ func addGuardFacts(facts map[machine.FactName]machine.FactSpec, g *machine.Guard
 			return me.e.world.knowsFact(me.id, id), true
 		}}
 	}
+	// THE CREATURE'S OWN STATUS (rpg-project#1561): true while the sheet seam
+	// says it holds the id, through the same facts a table's `status`
+	// condition reads. A creature the seam says nothing of holds none.
+	if g.Fact != nil && strings.HasPrefix(string(g.Fact.Name), statusPrefix) && len(g.Fact.Name) > len(statusPrefix) {
+		id := strings.TrimPrefix(string(g.Fact.Name), statusPrefix)
+		facts[g.Fact.Name] = machine.FactSpec{Kind: machine.KindBool, Read: func(env any) (any, bool) {
+			me, ok := env.(*machineEnv)
+			if !ok {
+				return nil, false
+			}
+			if me.facts == nil && me.err == nil {
+				f, err := me.e.factsFor(me.id)
+				if err != nil {
+					me.err = err
+					return nil, false
+				}
+				me.facts = &f
+			}
+			if me.err != nil {
+				return nil, false
+			}
+			return slices.Contains(me.facts.Statuses, id), true
+		}}
+	}
 	// A TOPIC HELD (rpg-project#929): true while the member holds the topic
 	// about anybody, read from his OWN holdings — never the truth.
 	if g.Fact != nil && strings.HasPrefix(string(g.Fact.Name), topicPrefix) && len(g.Fact.Name) > len(topicPrefix) {
@@ -230,6 +254,17 @@ func readStance(env any) (any, bool) {
 // `noted.anyone:<topic>` (the engine's `topic:<id>`) is the question
 // about anybody.
 const notedPrefix = "noted:"
+
+// MachineStatus is the guard fact that asks whether the creature itself holds
+// the site status id ([statusPrefix]).
+func MachineStatus(id string) machine.FactName { return machine.FactName(statusPrefix + id) }
+
+// statusPrefix is the guard fact a machine asks with whether the creature
+// ITSELF holds a site status (rpg-project#1561): `status:<id>`, true while the
+// sheet seam ([SheetFacts.Statuses]) says it holds that id, read the way a
+// table's `status` condition reads it ([Facts.Statuses]): the one way a
+// creature's statuses are known.
+const statusPrefix = "status:"
 
 // notedAsPrefix names a guard fact that reads the VALUE of what this creature
 // has noted about the one the beat names (rpg-project#1007):

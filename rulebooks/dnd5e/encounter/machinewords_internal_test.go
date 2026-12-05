@@ -117,6 +117,7 @@ func TestMachineWords_ConditionsAreReadWhereTheTableSays(t *testing.T) {
 		"noted.as:":       leafOf("noted.as:admitted", "warned"),
 		"noted.anyone:":   leafOf("topic:admitted", true), // as the engine reads it once lowered
 		"stance":          leafOf("stance", string(StanceHostile)),
+		"status:":         leafOf("status:drunk", true),
 	}
 	for _, c := range MachineWords().Conditions {
 		if !c.Fact {
@@ -384,6 +385,7 @@ func TestMachineWords_LabelsArePinned(t *testing.T) {
 		"cond flag:":         {"{id} is set", ""},
 		"cond stance": {"is {value} to it", "is not {value} to it", "hostile=is its enemy", "neutral=is neutral to it",
 			"allied=is its ally", "none=is on no side"},
+		"cond status:": {"has the status {id}", "does not have the status {id}"},
 		"cond within":  {"within {n} cells", ""},
 		"cond regions": {"within {n} rooms", ""},
 		"cond rounds":  {"{op} {n} rounds since it marked the moment", ""},

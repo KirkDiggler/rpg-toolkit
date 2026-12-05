@@ -1155,6 +1155,7 @@ func (g *grammar) answerEntry(at string, key string, entry AnswerSpec) {
 	g.whenPatterns(at, entry.When)
 	g.whenWho(at, entry.When)
 	g.whenStatuses(at, entry.When)
+	g.whenNumbers(at, key, entry.When)
 
 	words := entryWords(entry)
 	switch {
@@ -1199,6 +1200,7 @@ func (g *grammar) groupEntry(at, key string, entry AnswerSpec) {
 	g.whenPatterns(at, entry.When)
 	g.whenWho(at, entry.When)
 	g.whenStatuses(at, entry.When)
+	g.whenNumbers(at, key, entry.When)
 	if entry.Rows == nil {
 		return
 	}
@@ -1248,6 +1250,28 @@ func (g *grammar) whenStatuses(at string, list WhenListSpec) {
 			}
 			g.fail(at+".when", "`status: %s` is not a status of this site: %s (line %d)",
 				w.Status, declaredStatusList(g.statusIDs), w.Line)
+		}
+	}
+}
+
+// whenNumbers refuses a `number: { name }`, anywhere in a row's `when` (a
+// `not` included), under the `table` key, whose name is not one the table
+// hands ([TableNumbers], rpg-project#1569): a misspelt name is never handed,
+// so the row could never be true. Case-exact; the refusal lists the names.
+// Rows under any other key are not judged: nothing hands them numbers yet, and
+// a `number:` row there compiles and is never true. A blank name was refused
+// at decode.
+func (g *grammar) whenNumbers(at, key string, list WhenListSpec) {
+	if key != string(encounter.AnswerTable) {
+		return
+	}
+	for i := range list {
+		for w := &list[i]; w != nil; w = w.Not {
+			if w.Number == nil || w.Number.Name == "" || slices.Contains(TableNumbers, w.Number.Name) {
+				continue
+			}
+			g.fail(at+".when", "`number: %s` is not a number a table hands: they are %s (line %d)",
+				w.Number.Name, strings.Join(TableNumbers, ", "), w.Line)
 		}
 	}
 }

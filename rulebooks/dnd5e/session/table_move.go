@@ -246,6 +246,10 @@ func (m *Manager) playTableMove(
 	sitting tableplay.SittingData,
 ) (*tableOutput, error) {
 	dice := &diceSeam{roller: m.dice}
+	// THE CHECKER every verb that plays guards on takes: a game whose way
+	// watches or turns needs it (refused up front otherwise), and a guard's
+	// watch or turn is rolled through it, as a player's is.
+	checker := &tableChecker{scope: scope, sheets: sheets, held: held, dice: dice}
 	var (
 		data    tableplay.SittingData
 		steps   []tableplay.Step
@@ -260,7 +264,10 @@ func (m *Manager) playTableMove(
 		}
 	case TableMoveLeave:
 		var o *tableplay.LeaveOutput
-		if o, err = tableplay.Leave(ctx, &tableplay.LeaveInput{Data: sitting, Member: in.Member, Roller: dice}); err == nil {
+		if o, err = tableplay.Leave(ctx, &tableplay.LeaveInput{
+			Data: sitting, Member: in.Member, Roller: dice, Decider: tableDecider{enc: scope.enc, dice: dice},
+			Checker: checker,
+		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveSitOut, TableMoveSitIn:
@@ -276,7 +283,8 @@ func (m *Manager) playTableMove(
 		}
 		var o *tableplay.DealOutput
 		if o, err = tableplay.Deal(ctx, &tableplay.DealInput{
-			Data: sitting, Member: in.Member, Wallets: wallet, Roller: dice,
+			Data: sitting, Member: in.Member, Wallets: wallet, Roller: dice, Decider: tableDecider{enc: scope.enc, dice: dice},
+			Checker: checker,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
@@ -302,13 +310,11 @@ func (m *Manager) playTableMove(
 		}
 	case TableMoveWatch:
 		var o *tableplay.WatchOutput
-		checker := &tableChecker{scope: scope, sheets: sheets, held: held, dice: dice}
 		if o, err = tableplay.Watch(ctx, &tableplay.WatchInput{Data: sitting, Member: in.Member, Checker: checker}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveTurn:
 		var o *tableplay.TurnOutput
-		checker := &tableChecker{scope: scope, sheets: sheets, held: held, dice: dice}
 		if o, err = tableplay.Turn(ctx, &tableplay.TurnInput{
 			Data: sitting, Member: in.Member, Index: in.Index, Face: in.Face, Checker: checker,
 		}); err == nil {
@@ -317,7 +323,8 @@ func (m *Manager) playTableMove(
 	case TableMoveKeep:
 		var o *tableplay.KeepOutput
 		if o, err = tableplay.Keep(ctx, &tableplay.KeepInput{
-			Data: sitting, Member: in.Member, Picks: in.Picks, Roller: dice,
+			Data: sitting, Member: in.Member, Picks: in.Picks, Roller: dice, Decider: tableDecider{enc: scope.enc, dice: dice},
+			Checker: checker,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
@@ -432,6 +439,8 @@ func translateTable(err error, member string, sitting tableplay.SittingData) err
 		sentinel, sentence = ErrCheatNotAllowed, "This table does not allow that."
 	case errors.Is(err, tableplay.ErrNotYourTurn):
 		sentinel, sentence = ErrNotYourTurn, "It is not your turn at this table."
+	case errors.Is(err, tableplay.ErrUnknownWay):
+		sentinel, sentence = ErrUnknownContent, "This table's guard names a way of playing the game does not have."
 	case errors.Is(err, tablegame.ErrMustRoll):
 		sentinel, sentence = ErrBadTableMove, "You must roll your dice first."
 	case errors.Is(err, tablegame.ErrMustKeep):
@@ -578,8 +587,18 @@ func (m *Manager) leaveTables(
 			if !seated {
 				continue
 			}
+			// A CLOSED RUN ASKS NO ONE: its guards finish as best-two, since a
+			// closed encounter records no beat and nobody is there to see how a
+			// guard plays. The Checker is handed all the same, because a game
+			// that defines a watching or turning way refuses a verb without one.
+			dice := &diceSeam{roller: m.dice}
+			var decider tableplay.Decider
+			if tell {
+				decider = tableDecider{enc: scope.enc, dice: dice}
+			}
 			out, err := tableplay.Leave(ctx, &tableplay.LeaveInput{
-				Data: scope.data.Tables[i], Member: leaver, Roller: &diceSeam{roller: m.dice},
+				Data: scope.data.Tables[i], Member: leaver, Roller: dice, Decider: decider,
+				Checker: &tableChecker{scope: scope, sheets: sheets, held: held, dice: dice},
 			})
 			if err != nil {
 				// A leaver's refusal here is no player's move: the caller is an

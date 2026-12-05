@@ -117,6 +117,9 @@ func unknownKeySentence(key, typeName string) string {
 		(key == "intimidate" || key == "persuade") {
 		return fmt.Sprintf("`%s` is no longer a key: author an option whose check rolls it", key)
 	}
+	if typeName == "dungeonspec.WatchSpec" && key == "always" {
+		return "`always` is written `watch: always`, not as a key under `watch`: the mapping takes only potAtLeast"
+	}
 	allowed := authoredKeysOfType(typeName)
 	if len(allowed) == 0 {
 		return fmt.Sprintf("%q is not a key this build reads", key)

@@ -281,7 +281,9 @@ func (s *GuardWatchSuite) TestAGuardsWatchIsToldToNoOne() {
 		map[string]tableplay.Way{"guard-a": tableplay.WayCareful}, idle, players...)
 	s.Require().NoError(err)
 	s.False(s.watched(idle, "guard-a"))
-	for _, m := range []string{"ana", "bo", "guard-a", "guard-b"} {
+	// (guard-a's own told steps are his roll's record; his own view carries his own
+	// flag, as a player's does: a guard has no screen, so no one reads it.)
+	for _, m := range []string{"ana", "bo", "guard-b"} {
 		told := story(with.Steps, m)
 		s.Nil(stepOf(told, tableplay.StepWatched), "%s is not told a guard watched", m)
 		s.Equal(kindsOf(story(without.Steps, m)), kindsOf(told), "%s: the same step kinds and count", m)

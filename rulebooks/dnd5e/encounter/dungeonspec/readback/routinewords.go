@@ -104,6 +104,14 @@ func guardWordsAt(g *machine.Guard, who string, on machine.Beat, at string, not 
 		switch {
 		case word.Open == encounter.SlotFact && g.Fact.Op == "eq" && val == "true":
 			say(Connection{Kind: "fact", ID: id, Role: "wakes-on"})
+		case word.Open == encounter.SlotStatus && isBoolTest(g.Fact.Op, val):
+			// THE CREATURE'S OWN STATUS (rpg-project#1561): its own, no edge to a
+			// topic or a fact; asked false, said as not having it.
+			long := word.Long
+			if !boolTestTrue(val) {
+				long = "{who} does not have the status {id}"
+			}
+			add(fill(long, "who", who, "id", quote(id)), []Connection{self})
 		case word.Word == "heard.kind" && g.Fact.Op == "eq":
 			add(fill(word.Long, "who", who, "value", quote(val)), []Connection{self})
 		case word.Open == encounter.SlotLoudness && g.Fact.Op == "eq" && val == "true":

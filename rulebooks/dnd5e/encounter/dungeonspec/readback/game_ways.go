@@ -25,7 +25,7 @@ func (b *builder) gameWayGroups() []Group {
 		for _, name := range sortedKeys(game.Ways) {
 			group.Statements = append(group.Statements, Statement{
 				Kind: KindGameWay, About: about, Path: "games." + id + ".ways." + name,
-				Sentence: fmt.Sprintf("%s has a way of playing named %s: %s", game.Name, quote(name), wayKeeps(game.Ways[name])),
+				Sentence: fmt.Sprintf("%s has a way of playing named %s: %s", game.Name, quote(name), wayKeeps(game.Ways[name])+wayWatches(game.Ways[name].Watch)+wayTurns(game.Ways[name].Turn)),
 			})
 		}
 		out = append(out, group)
@@ -46,4 +46,25 @@ func wayKeeps(w dungeonspec.WaySpec) string {
 	}
 
 	return "it keeps the way " + quote(w.Keep) + " does"
+}
+
+// wayWatches says when a way watches: nothing for a way that never does.
+func wayWatches(w *dungeonspec.WatchSpec) string {
+	switch {
+	case w == nil:
+		return ""
+	case w.Always:
+		return ", and it watches every hand"
+	}
+
+	return ", and it watches when the pot is at least " + w.PotAtLeast
+}
+
+// wayTurns says what a way does with a die: nothing for a way that never turns.
+func wayTurns(turn string) string {
+	if turn == "" {
+		return ""
+	}
+
+	return ", and it turns its worst die"
 }
