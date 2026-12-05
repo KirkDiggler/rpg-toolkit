@@ -72,12 +72,28 @@ func tableScope(option string, key AnswerKey) string {
 func (e *Encounter) describeTable(
 	creature MemberID, option string, key AnswerKey, rows []Answer, temper Temper, at uint64,
 ) error {
+	return e.describeTableFrom(creature, option, key, rows, temper, at, nil)
+}
+
+// describeTableFrom is [Encounter.describeTable] for rows joined from several
+// runs, each by a routine's state: the beat also says which run is which, but
+// only when a state named a list, so a creature whose states name none writes
+// the beat it always wrote. A change in the joined rows (the state moved to
+// another list) is a new hash and so a new beat, which the answers after it
+// index.
+func (e *Encounter) describeTableFrom(
+	creature MemberID, option string, key AnswerKey, rows []Answer, temper Temper, at uint64, sources []answerSource,
+) error {
 	m, ok := e.members[creature]
 	if !ok {
 		return fmt.Errorf("table beat: creature %q: %w", creature, ErrNotMember)
 	}
 
-	payload, err := json.Marshal(tableBeatBody(creature, option, key, rows, temper))
+	body := tableBeatBody(creature, option, key, rows, temper)
+	if lists := listsOf(sources); lists != nil {
+		body["lists"] = lists
+	}
+	payload, err := json.Marshal(body)
 	if err != nil {
 		return fmt.Errorf("table beat: marshal: %w", err)
 	}
@@ -287,6 +303,26 @@ func numberShorthand(n *behavior.NumberWhen) string {
 			out += " and"
 		}
 		out += " at most " + strconv.Itoa(*n.AtMost)
+	}
+
+	return out
+}
+
+// listsOf says which run of the joined rows came from which routine's state and
+// list, or nil when no state named a list.
+func listsOf(sources []answerSource) []map[string]interface{} {
+	named := false
+	for _, s := range sources {
+		named = named || s.Named
+	}
+	if !named {
+		return nil
+	}
+	out := make([]map[string]interface{}, 0, len(sources))
+	for _, s := range sources {
+		out = append(out, map[string]interface{}{
+			"routine": s.Routine, "state": s.State, "list": string(s.List), "from": s.From, "count": s.Count,
+		})
 	}
 
 	return out

@@ -475,6 +475,11 @@ type answeredBy struct {
 	// every other pick.
 	numbers map[string]int
 
+	// source is where the chosen row came from, for an ask answered through
+	// [Encounter.AnswerNow]: the routine, its state and the list. Nil for every
+	// other pick, whose beat is what it always was.
+	source *answerSource
+
 	// to is the member the picked line is spoken to (rpg-project#923): the
 	// mover a `barred` or `approached` reaction answers, when the row says
 	// something. Empty everywhere else.
@@ -513,6 +518,16 @@ func answeredBeatBody(by answeredBy, chosen *Pick) map[string]interface{} {
 		"to":         string(by.to),
 		"say":        chosen.Answer.Say,
 		"fact":       string(chosen.Answer.Fact),
+	}
+	// WHERE THE ROW CAME FROM, for an ask answered at a table: the routine, the
+	// state it was in, the list, and where that list starts in the joined rows
+	// `entry` and `candidates` index (the `table` beat before this one names the
+	// same runs, so the index within the list is entry less from).
+	if by.source != nil {
+		body["routine"] = by.source.Routine
+		body["state"] = by.source.State
+		body["list"] = string(by.source.List)
+		body["from"] = by.source.From
 	}
 	// THE NUMBERS HANDED, only when some were, sorted by name: a beat written
 	// without them is byte-identical to one written before they existed.

@@ -524,6 +524,11 @@ func playWordsOf(s *SingleRoomSpec, member string) []playWord {
 			}
 		}
 		walk("behaviorDefinitions."+use.Use+".table.table", def.table["table"])
+		// EVERY LIST A STATE NAMES for the table's ask is a list his `play:` rows
+		// live in, each judged against the game he sits at as the table's is.
+		for _, sp := range statePlaysOf(def) {
+			walk("behaviorDefinitions."+use.Use+".table."+sp.list, def.table[sp.list])
+		}
 	}
 
 	return out

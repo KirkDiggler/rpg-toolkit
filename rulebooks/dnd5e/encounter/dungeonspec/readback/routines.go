@@ -81,13 +81,21 @@ func (b *builder) routines() []Group {
 			st := inst.Recipe.States[state]
 			spath := base + ".recipe.states." + state
 			is := Connection{Kind: ConnState, ID: state, Role: RoleIs}
+			// A STATE THAT NAMES THE LIST A GAME'S ASK IS ANSWERED FROM says so, and
+			// connects to the list; a state that names none says what it always said.
+			playsSaid, plays := "", []Connection(nil)
+			if list := st.Answers["table"]; list != "" {
+				playsSaid = fmt.Sprintf(" When a game asks how %s plays, it rolls the list %s.", who, quote(list))
+				plays = []Connection{{Kind: ConnTable, ID: list, Role: RoleAnswersFrom}}
+			}
 			if st.Terminal {
-				add(b.fstmt(KindRoutineState, about, spath, fmt.Sprintf("The state %s is final.", quote(state)),
-					foldInfo{state: state, text: "final"}, is, Connection{Kind: ConnState, ID: state, Role: RoleFinal}))
+				add(b.fstmt(KindRoutineState, about, spath, fmt.Sprintf("The state %s is final.", quote(state))+playsSaid,
+					foldInfo{state: state, text: "final"},
+					append([]Connection{is, {Kind: ConnState, ID: state, Role: RoleFinal}}, plays...)...))
 			} else {
 				add(b.fstmt(KindRoutineState, about, spath, fmt.Sprintf(
-					"In the state %s, %s listens for %s.", quote(state), who, count(len(st.Transitions), "beat", "beats")),
-					foldInfo{state: state}, is))
+					"In the state %s, %s listens for %s.", quote(state), who, count(len(st.Transitions), "beat", "beats"))+playsSaid,
+					foldInfo{state: state}, append([]Connection{is}, plays...)...))
 			}
 			for k, tr := range st.Transitions {
 				s, conns := wakeWords(tr, who)

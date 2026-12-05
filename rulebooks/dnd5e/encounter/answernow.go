@@ -82,9 +82,12 @@ func (e *Encounter) AnswerNow(in *AnswerNowInput) (*AnswerNowOutput, error) {
 			return nil, fmt.Errorf("answer now: a handed number has no name: %w", ErrBadAnswer)
 		}
 	}
-	rows := rowsFor(creature, in.Key)
+	rows, sources, err := answerRows(creature, in.Key)
+	if err != nil {
+		return nil, fmt.Errorf("answer now: %w", err)
+	}
 	if len(rows) == 0 {
-		return nil, fmt.Errorf("answer now: %w", noRowsReason(creature, in.Creature, in.Key))
+		return nil, fmt.Errorf("answer now: %w", noRowsReason(creature, in.Creature, in.Key, sources))
 	}
 	facts, err := e.factsFor(in.Creature)
 	if err != nil {
@@ -105,10 +108,14 @@ func (e *Encounter) AnswerNow(in *AnswerNowInput) (*AnswerNowOutput, error) {
 	at := uint64(e.clock.ToData().HighWater)
 	// THE SYMBOLS FIRST, as for any answer: the rows are described before the
 	// first pick that indexes them. Both beats are record-only.
-	if err := e.describeTable(in.Creature, "", in.Key, rows, creature.Temper, at); err != nil {
+	if err := e.describeTableFrom(in.Creature, "", in.Key, rows, creature.Temper, at, sources); err != nil {
 		return nil, fmt.Errorf("answer now: %w", err)
 	}
-	body := answeredBeatBody(answeredBy{creature: in.Creature, numbers: in.Numbers}, chosen)
+	by := answeredBy{creature: in.Creature, numbers: in.Numbers}
+	if source, ok := sourceOf(sources, chosen.Entry); ok {
+		by.source = &source
+	}
+	body := answeredBeatBody(by, chosen)
 	if err := e.appendAnsweredPayload(body, nil, at); err != nil {
 		return nil, err
 	}
@@ -126,27 +133,76 @@ func valueOf(entry Answer) string {
 	return ""
 }
 
-// rowsFor is the creature's rows under a key: those of every behavior it is
-// bound to, in the order they are bound, so a creature with one policy answers
-// from its table and a creature with several answers from all of them. A
-// creature bound to none has none.
-func rowsFor(m *memberRecord, key AnswerKey) []Answer {
-	if m.behaviors == nil {
-		return nil
-	}
-	var rows []Answer
-	for _, bound := range m.behaviors.input.Instances {
-		rows = append(rows, bound.Instance.Table[key]...)
+// answerSource is where a run of the joined rows came from: the routine
+// (bound instance), the state it was in when asked, and the list it answered
+// from. From is the first joined row's index and Count how many rows it holds.
+type answerSource struct {
+	Routine string
+	State   string
+	List    AnswerKey
+	// Named says the state named this list (a play list); false is the
+	// instance's own list of the ask's key, as before states could name one.
+	Named bool
+	From  int
+	Count int
+}
+
+// sourceOf is the source holding the joined row at index.
+func sourceOf(sources []answerSource, index int) (answerSource, bool) {
+	for _, s := range sources {
+		if index >= s.From && index < s.From+s.Count {
+			return s, true
+		}
 	}
 
-	return rows
+	return answerSource{}, false
+}
+
+// answerRows is the creature's rows under a key, and where each run came from.
+// Each bound instance answers from the list its CURRENT state names for the key
+// ([machine.State.Answers]); a state that names none answers from the
+// instance's list of the key itself, as it did before a state could name one.
+// The runs are joined in bind order, so a creature with one policy answers from
+// its table and one with several answers from all of them, each by its own
+// state. A creature bound to none has none.
+func answerRows(m *memberRecord, key AnswerKey) ([]Answer, []answerSource, error) {
+	if m.behaviors == nil {
+		return nil, nil, nil
+	}
+	var rows []Answer
+	var sources []answerSource
+	for _, bound := range m.behaviors.input.Instances {
+		current, err := m.behaviors.composer.StateOf(&behavior.InstanceStateInput{ID: bound.Instance.ID})
+		if err != nil {
+			return nil, nil, fmt.Errorf("the routine %q has no state to answer from: %w", bound.Instance.ID, err)
+		}
+		list, named, state := key, false, current.State
+		if want := bound.Instance.Recipe.States[state].Answers[string(key)]; want != "" {
+			list, named = AnswerKey(want), true
+		}
+		run := bound.Instance.Table[list]
+		sources = append(sources, answerSource{
+			Routine: bound.Instance.ID, State: state, List: list, Named: named, From: len(rows), Count: len(run),
+		})
+		rows = append(rows, run...)
+	}
+
+	return rows, sources, nil
 }
 
 // noRowsReason says why a creature has no rows under a key, each cause in its
 // own words, every one an [ErrNoAnswer].
-func noRowsReason(m *memberRecord, id MemberID, key AnswerKey) error {
+func noRowsReason(m *memberRecord, id MemberID, key AnswerKey, sources []answerSource) error {
 	if m.behaviors == nil || len(m.behaviors.input.Instances) == 0 {
 		return fmt.Errorf("creature %q is bound to no behavior: %w", id, ErrNoAnswer)
+	}
+	// A STATE THAT NAMED A LIST says which: the creature has rows under the key,
+	// but not in the list its state answers from.
+	for _, source := range sources {
+		if source.Named && source.Count == 0 {
+			return fmt.Errorf("creature %q, in the state %q of %q, answers %q from the list %q, which holds no row: %w",
+				id, source.State, source.Routine, key, source.List, ErrNoAnswer)
+		}
 	}
 
 	return fmt.Errorf("creature %q is bound to %d behavior(s), and none has a %q row: %w",

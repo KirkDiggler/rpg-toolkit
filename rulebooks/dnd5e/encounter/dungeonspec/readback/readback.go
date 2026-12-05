@@ -247,6 +247,9 @@ const (
 	RolePicks = "picks"
 	// RoleRowOf is the table key a row belongs to.
 	RoleRowOf = "row-of"
+	// RoleAnswersFrom is the list a state answers a game's ask from (a ConnTable
+	// connection on the state's statement).
+	RoleAnswersFrom = "answers-from"
 	// RoleWhile is a state a post holds, or a body blocks, in.
 	RoleWhile = "while"
 )
