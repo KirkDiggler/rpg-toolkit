@@ -109,6 +109,20 @@ func actOf(t *testing.T, s *tableScene, member string, kind tableplay.StepKind) 
 	return session.TableStepAct{}, false
 }
 
+// shownBy is the shown step of one seat's roll that a member is told: the
+// guards' rolls are shown too now (every guard's roll goes under the cup), so
+// the first shown step a member holds is no longer a player's.
+func shownBy(t *testing.T, s *tableScene, member, seat string) (session.TableStepAct, bool) {
+	t.Helper()
+	for _, act := range tableActs(t, s.mgr, member) {
+		if act.Step.Kind == tableplay.StepShown && act.Step.Seat == seat {
+			return act, true
+		}
+	}
+
+	return session.TableStepAct{}, false
+}
+
 // aHand deals alice, bob and carol a hand on a site, alice's roll under the
 // cup. The dice after the guards' and alice's are the d20s the test names, in
 // the order the moves ask for them.
@@ -173,7 +187,7 @@ func TestTurnedReachesOnlyTheTurner(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, other := range []string{"bob", "carol"} {
-		shown, ok := actOf(t, s, other, tableplay.StepShown)
+		shown, ok := shownBy(t, s, other, "alice")
 		require.True(t, ok, "%s is shown the roll", other)
 		require.Equal(t, 5, shown.Step.Faces[0], "the table sees the turned face")
 		require.NotContains(t, kindsOf(t, s, other), tableplay.StepTurned)

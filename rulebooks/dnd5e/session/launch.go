@@ -580,6 +580,7 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 			Game: tableplay.Game{
 				ID: table.Game.ID, Name: table.Game.Name, Slots: slices.Clone(table.Game.Slots),
 				RollBeatSeconds: table.Game.RollBeatSeconds, Cheats: nilIfNoCheats(cheats),
+				Ways: tableWaysOf(table.Game.Ways),
 				Rules: tablegame.Rules{
 					Dice: table.Game.Dice, Sides: table.Game.Sides, KeepAtLeast: table.Game.KeepAtLeast,
 					FaceScores: slices.Clone(table.Game.FaceScores), Low: low,
@@ -593,6 +594,24 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 		out = append(out, made.Data)
 	}
 	return out, nil
+}
+
+// tableWaysOf maps a compiled game's authored ways (rpg-project#1562) onto the
+// table's own: a built-in keep rule by name, or the author's faces. nil for a
+// game that defines none, so a sitting without ways is stored as it always was.
+// EVERY FIELD OF A COMPILED WAY IS MAPPED OR JUSTIFIED in
+// TestEveryFieldOfACompiledWayIsMapped: a field a later encounter adds fails it
+// until it is carried here, so it cannot be silently dropped.
+func tableWaysOf(ways map[string]dungeonspec.CompiledWay) map[tableplay.Way]tableplay.WayDef {
+	if len(ways) == 0 {
+		return nil
+	}
+	out := make(map[tableplay.Way]tableplay.WayDef, len(ways))
+	for name, way := range ways {
+		out[tableplay.Way(name)] = tableplay.WayDef{Keep: tableplay.Way(way.Keep), KeepFaces: slices.Clone(way.KeepFaces)}
+	}
+
+	return out
 }
 
 // nilIfNoCheats keeps a game that defines no cheat exactly as it was before
