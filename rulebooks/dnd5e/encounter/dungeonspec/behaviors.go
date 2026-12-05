@@ -1181,7 +1181,7 @@ func statePlaysOf(def BehaviorDefinitionSpec) []statePlay {
 	}
 	var out []statePlay
 	for _, state := range sortedKeys(recipe.States) {
-		if list := recipe.States[state].Answers["table"]; list != "" {
+		if list, named := recipe.States[state].Answers["table"]; named {
 			out = append(out, statePlay{state: state, list: list})
 		}
 	}

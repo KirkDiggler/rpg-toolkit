@@ -281,3 +281,41 @@ func TestASavedCopyOfAStatesAnswersIsItsOwn(t *testing.T) {
 	require.True(t, changed, "precondition: the copy carries the answers")
 	require.Equal(t, "careful", slAsk(t, enc, 1), "the live routine still answers from steady")
 }
+
+// A list a state names holds `play` rows and nothing else, judged by the
+// engine itself for every host that builds an encounter (not only the site).
+func TestANamedListHoldingAWordThatIsNotPlayIsRefusedByTheEngine(t *testing.T) {
+	build := func(wild []Answer) error {
+		table := slLists()
+		table["wild"] = wild
+		a := soListener(t, tlA, 2, 1, slGambler(t, "steady", "wild"), nil)
+		a.Behaviors.Instances[0].Instance.Table = table
+		b := soListener(t, tlB, 4, 2, slGambler(t, "steady", "wild"), nil)
+		b.Behaviors.Instances[0].Instance.Table = table
+		_, err := NewEncounter(postedSetup(everyoneSeesTheWholeMap{}, a, b,
+			MemberInput{ID: tlBob, Kind: KindPlayer, Position: spatial.Position{X: 3, Y: 3}}))
+
+		return err
+	}
+	require.NoError(t, build([]Answer{{Weight: 1, Play: "reckless"}}), "positive first: a named list of play rows compiles")
+
+	err := build([]Answer{{Weight: 1, Hold: true}})
+	require.ErrorIs(t, err, ErrBadAnswer)
+	require.Contains(t, err.Error(), `the list "wild", which a state answers the table from`)
+	require.Contains(t, err.Error(), "takes only `play`", "and the table's own sentence follows")
+}
+
+// A state's list that holds no row says which list, rather than blaming the
+// table key.
+func TestAStatesEmptyListIsNamedInTheReason(t *testing.T) {
+	table := slLists()
+	table["wild"] = nil
+	enc := slHall(t, slGambler(t, "steady", "wild"), table)
+	_, err := enc.AnswerNow(&AnswerNowInput{Creature: tlA, Key: AnswerTable, Die: slDie{face: 1}})
+	require.NoError(t, err, "positive first: sober answers from steady")
+
+	twSaysPlain(t, enc, tlA, "pour")
+	_, err = enc.AnswerNow(&AnswerNowInput{Creature: tlA, Key: AnswerTable, Die: slDie{face: 1}})
+	require.ErrorIs(t, err, ErrNoAnswer)
+	require.Contains(t, err.Error(), `in the state "drunk" of "policy", answers "table" from the list "wild", which holds no row`)
+}

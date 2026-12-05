@@ -146,3 +146,10 @@ func TestAStateNamingABlankListIsRefused(t *testing.T) {
 	errs := refusals(t, source)
 	requireExactDefectPrefix(t, errs, "behaviorDefinitions.plays.recipe.states.drunk.play", `the state "drunk" answers a game's ask from the list " ", and this routine has no such list`)
 }
+
+// An empty `play:` is refused at the state's own path, not through the seating.
+func TestAStateWithAnEmptyPlayIsRefusedAtItsPath(t *testing.T) {
+	source := strings.Replace(gamblerSite(gamblerRoutine("")), "play: wild", `play: ""`, 1)
+	errs := refusals(t, source)
+	requireExactDefectPrefix(t, errs, "behaviorDefinitions.plays.recipe.states.drunk.play", `the state "drunk" answers a game's ask from the list "", and this routine has no such list`)
+}

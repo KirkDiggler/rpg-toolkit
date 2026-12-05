@@ -718,32 +718,15 @@ func validateOrders(table Table, recipe *machine.Recipe) error {
 			picked[k] = true
 		}
 	}
-	// A LIST A STATE NAMES FOR THE TABLE'S ASK is a list the table's ask rolls:
-	// a legal key, and judged as the table's own list is.
-	playLists := map[AnswerKey]bool{}
-	if recipe != nil {
-		for _, st := range recipe.States {
-			if list := st.Answers[string(AnswerTable)]; list != "" {
-				playLists[AnswerKey(list)] = true
-			}
-		}
-	}
 	for key, entries := range table {
 		if IsRetiredTableKey(key) {
 			return fmt.Errorf("`%s` is no longer a table key: author an option: %w", key, ErrBadAnswer)
 		}
-		if !validTableKey(key) && !picked[key] && !playLists[key] {
+		if !validTableKey(key) && !picked[key] {
 			return fmt.Errorf("answer %q is not a trigger this build rolls: %w", key, ErrBadAnswer)
 		}
-		judged := key
-		if playLists[key] {
-			judged = AnswerTable
-		}
 		for i, entry := range entries {
-			if err := validateEntry(judged, i, entry); err != nil {
-				if judged != key {
-					return fmt.Errorf("the list %q, which a state answers the table from: %w", key, err)
-				}
+			if err := validateEntry(key, i, entry); err != nil {
 				return err
 			}
 		}
