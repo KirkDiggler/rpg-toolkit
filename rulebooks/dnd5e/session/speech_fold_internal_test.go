@@ -75,6 +75,13 @@ func (s *ActFoldSuite) TestEveryVersionIsOneSpeechAct() {
 			senses: hearing,
 		},
 		{
+			name: "hears the unseen speaker address someone she sees", recipient: "cole",
+			version: map[string]any{"to": "goblin", "hops": 1, "words": "To arms!", "loudness": "shout"},
+			want: SpeechAct{Utterance: "u1", SpokenTo: member("goblin"), Words: words("To arms!"), Place: place,
+				Hops: hops(1), Loudness: "shout"},
+			senses: hearing,
+		},
+		{
 			name: "one room further at a shout, teaching a fact", recipient: "cole",
 			version: map[string]any{"hops": 1, "words": "To arms!", "loudness": "shout", "fact": "alarm-raised"},
 			want: SpeechAct{Utterance: "u1", Words: words("To arms!"), Place: place, Hops: hops(1), Loudness: "shout",
