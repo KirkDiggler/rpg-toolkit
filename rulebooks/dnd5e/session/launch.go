@@ -568,6 +568,10 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 			}
 			seats = append(seats, tableplay.GuardSeat{Member: seat.Member, Purse: purse})
 		}
+		ways, err := tableWaysOf(table.ID, table.Game.Ways)
+		if err != nil {
+			return nil, err
+		}
 		cheats := make([]tableplay.Cheat, 0, len(table.Game.Cheats))
 		for _, cheat := range table.Game.Cheats {
 			cheats = append(cheats, tableplay.Cheat{
@@ -580,6 +584,7 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 			Game: tableplay.Game{
 				ID: table.Game.ID, Name: table.Game.Name, Slots: slices.Clone(table.Game.Slots),
 				RollBeatSeconds: table.Game.RollBeatSeconds, Cheats: nilIfNoCheats(cheats),
+				Ways: ways,
 				Rules: tablegame.Rules{
 					Dice: table.Game.Dice, Sides: table.Game.Sides, KeepAtLeast: table.Game.KeepAtLeast,
 					FaceScores: slices.Clone(table.Game.FaceScores), Low: low,
@@ -592,6 +597,39 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 		}
 		out = append(out, made.Data)
 	}
+	return out, nil
+}
+
+// tableWaysOf maps a compiled game's authored ways (rpg-project#1562) onto the
+// table's own: a built-in keep rule by name, or the author's faces, and when the
+// way watches. nil for a game that defines none, so a sitting without ways is
+// stored as it always was. A watch's pot is the author's coins ("4 sp"), read
+// by the same call a stake is, so an unknown unit is refused at launch in the
+// stake's words.
+// EVERY FIELD OF A COMPILED WAY IS MAPPED OR JUSTIFIED in
+// TestEveryFieldOfACompiledWayIsMapped: a field a later encounter adds fails it
+// until it is carried here, so it cannot be silently dropped.
+func tableWaysOf(table string, ways map[string]dungeonspec.CompiledWay) (map[tableplay.Way]tableplay.WayDef, error) {
+	var out map[tableplay.Way]tableplay.WayDef
+	for name, way := range ways {
+		if out == nil {
+			out = make(map[tableplay.Way]tableplay.WayDef, len(ways))
+		}
+		def := tableplay.WayDef{Keep: tableplay.Way(way.Keep), KeepFaces: slices.Clone(way.KeepFaces)}
+		if way.Watch != nil {
+			def.Watch = &tableplay.WatchDef{Always: way.Watch.Always}
+			if way.Watch.PotAtLeast != "" {
+				pot, err := currency.ParseCost(way.Watch.PotAtLeast)
+				if err != nil {
+					return nil, fmt.Errorf("%w: table %q way %q watches at a pot of %q: %v",
+						ErrUnknownContent, table, name, way.Watch.PotAtLeast, err)
+				}
+				def.Watch.PotAtLeast = pot.Copper
+			}
+		}
+		out[tableplay.Way(name)] = def
+	}
+
 	return out, nil
 }
 

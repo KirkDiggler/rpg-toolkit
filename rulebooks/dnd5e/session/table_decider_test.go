@@ -66,6 +66,13 @@ const (
 // the compiled site first.
 func deciderScene(t *testing.T, routines, guard1, guard2 string, hook func(*dungeonspec.Compiled)) *tableScene {
 	t.Helper()
+
+	return deciderSceneWithGame(t, routines, guard1, guard2, "", hook)
+}
+
+// deciderSiteText is the site deciderSceneWithGame launches, as text.
+func deciderSiteText(t *testing.T, routines, guard1, guard2, gameLines string) string {
+	t.Helper()
 	bind := func(own, id string, rounds bool) string {
 		out := own
 		if rounds {
@@ -77,12 +84,20 @@ func deciderScene(t *testing.T, routines, guard1, guard2 string, hook func(*dung
 
 		return out
 	}
-	text := tableSiteText(t,
+	return tableSiteText(t,
 		"conversations:\n  the-gifts:\n", "conversations:\n"+pourLine+"  the-gifts:\n",
 		"games:\n  ladys-favor:", "behaviorDefinitions:\n"+routines+drunkStatus+"games:\n  ladys-favor:",
 		guard1Own, bind(guard1Own, guard1, true),
 		guard2Own, bind(guard2Own, guard2, false),
+		"    slots: [Wish, Wager, Leap, Favor, Fortune]\n", "    slots: [Wish, Wager, Leap, Favor, Fortune]\n"+gameLines,
 	)
+}
+
+// deciderSceneWithGame is deciderScene with the lines given added to the game
+// (after its slots): the authored ways, for instance (rpg-project#1562).
+func deciderSceneWithGame(t *testing.T, routines, guard1, guard2, gameLines string, hook func(*dungeonspec.Compiled)) *tableScene {
+	t.Helper()
+	text := deciderSiteText(t, routines, guard1, guard2, gameLines)
 	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{},
 		now: time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)}
 	people := []string{"alice", "bob", "carol"}
@@ -243,9 +258,7 @@ func TestTheAskTellsNobody(t *testing.T) {
 
 	for _, who := range []string{"alice", "bob", "carol"} {
 		acts := tableActs(t, asking.mgr, who)
-		if who != "carol" {
-			require.NotEmpty(t, acts, "the control: an ordinary table step IS told to %s", who)
-		}
+		require.NotEmpty(t, acts, "the control: an ordinary table step IS told to %s", who)
 		require.Equal(t, asJSON(t, tableActs(t, plain.mgr, who)), asJSON(t, acts), "%s is told what she is told with no ask", who)
 		require.Equal(t, asJSON(t, everyViewOf(t, plain, who)), asJSON(t, everyViewOf(t, asking, who)), "and shown the same views")
 	}
@@ -331,4 +344,10 @@ func TestTheCompilersWaysAreTheTablesWays(t *testing.T) {
 		ways = append(ways, string(way))
 	}
 	require.Equal(t, ways, dungeonspec.BuiltInWays)
+}
+
+// The compiler's numbers are the table's: what a `number:` row under `table`
+// may name is exactly what the table hands the decider.
+func TestTheCompilersNumbersAreTheTablesNumbers(t *testing.T) {
+	require.Equal(t, tableplay.HandedNumbers(), dungeonspec.TableNumbers)
 }
