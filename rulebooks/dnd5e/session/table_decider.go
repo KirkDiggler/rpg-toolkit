@@ -37,6 +37,9 @@ var _ tableplay.Decider = tableDecider{}
 func (d tableDecider) Way(_ context.Context, in *tableplay.WayAsk) (tableplay.Way, error) {
 	out, err := d.enc.AnswerNow(&encounter.AnswerNowInput{
 		Creature: encounter.MemberID(in.Member), Key: encounter.AnswerTable, Die: d.dice,
+		// THE NUMBERS IN THE OPEN AT THE TABLE, as the table handed them for THIS ask
+		// (pot, stake; tableplay.HandedNumbers), for a row's `number` condition.
+		Numbers: in.Numbers,
 	})
 	if errors.Is(err, encounter.ErrNoAnswer) {
 		return tableplay.WayBestTwo, nil
