@@ -59,6 +59,13 @@ type WaySpec struct {
 	// part 2): `always`, or `{ potAtLeast: "4 sp" }`. Left out, the way never
 	// watches.
 	Watch *WatchSpec `yaml:"watch,omitempty" json:"watch,omitempty"`
+
+	// Turn is whether a guard playing this way turns a die under his cup: the
+	// one word `worst` turns his worst-scoring die to the best-scoring face.
+	// Left out, the way never turns. It needs a game that defines a cheat of
+	// kind `turn`; a TABLE that does not allow the cheat simply never lets
+	// the guard turn, as it does not let a player.
+	Turn string `yaml:"turn,omitempty" json:"turn,omitempty"`
 }
 
 // WatchSpec is when a way watches: the word `always`, or a mapping with the
@@ -206,6 +213,9 @@ type CompiledWay struct {
 	// Watch is when the way watches, left out when it never does: the shape
 	// that maps one to one onto the rulebook's own.
 	Watch *CompiledWatch `json:"watch,omitempty"`
+
+	// Turn is the word of how the way turns a die, left out when it never does.
+	Turn string `json:"turn,omitempty"`
 }
 
 // CompiledWatch is when a way watches: every hand, or when the pot at the
@@ -391,6 +401,7 @@ func wayValues(p string, game GameSpec, add errSink) {
 		wp := p + ".ways." + name
 		if name != "" {
 			wayWatchValues(wp, name, w.Watch, add)
+			wayTurnValues(wp, name, strings.TrimPrefix(p, "games."), game, w.Turn, add)
 		}
 		switch {
 		case name == "":
@@ -420,6 +431,23 @@ func wayValues(p string, game GameSpec, add errSink) {
 				add(fmt.Sprintf("%s.keepFaces[%d]", wp, i), fmt.Sprintf("face %d is listed twice", face))
 			}
 		}
+	}
+}
+
+// WayTurnWords are the words a way's `turn` may be: the one way there is to
+// turn a die. The refusal lists them from here.
+var WayTurnWords = []string{"worst"}
+
+// wayTurnValues judges one way's turn: a word there is, on a game that defines
+// a cheat to turn with. A table that does not allow the cheat is not judged
+// here: that guard never turns, the table's choice, as it is for a player.
+func wayTurnValues(wp, name, gameID string, game GameSpec, turn string, add errSink) {
+	switch {
+	case turn == "":
+	case !slices.Contains(WayTurnWords, turn):
+		add(wp+".turn", fmt.Sprintf("way %q turns %q, which is not a way to turn: they are %s", name, turn, strings.Join(WayTurnWords, ", ")))
+	case !slices.ContainsFunc(game.Cheats, func(c CheatSpec) bool { return c.Kind == cheatKindTurn }):
+		add(wp+".turn", fmt.Sprintf("way %q turns a die, and game %q defines no cheat of kind %q to turn with: add one under the game's `cheats:`", name, gameID, cheatKindTurn))
 	}
 }
 
@@ -583,7 +611,7 @@ func compiledWays(ways map[string]WaySpec) map[string]CompiledWay {
 	}
 	out := make(map[string]CompiledWay, len(ways))
 	for name, w := range ways {
-		out[name] = CompiledWay{Keep: w.Keep, KeepFaces: slices.Clone(w.KeepFaces), Watch: compiledWatch(w.Watch)}
+		out[name] = CompiledWay{Keep: w.Keep, KeepFaces: slices.Clone(w.KeepFaces), Watch: compiledWatch(w.Watch), Turn: w.Turn}
 	}
 
 	return out
