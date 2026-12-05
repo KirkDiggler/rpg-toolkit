@@ -168,14 +168,16 @@ const notedAnyonePrefix = "noted.anyone:"
 // `noted.anyone:<topic>` lowered to the engine's [encounter.MachineTopic]
 // name. A value naming none is returned as it is, byte for byte.
 func engineGuardWords(raw jsontext.Value) jsontext.Value {
-	if !bytes.Contains(raw, []byte(notedAnyonePrefix)) {
+	if !bytes.Contains(raw, []byte(notedAnyonePrefix)) && !bytes.Contains(raw, []byte(`"`+statePlayWord+`"`)) {
 		return raw
 	}
 	var node any
 	if err := json.Unmarshal(raw, &node); err != nil {
 		return raw
 	}
-	if !lowerNotedAnyone(node) {
+	changed := lowerNotedAnyone(node)
+	changed = lowerStatePlay(node) || changed
+	if !changed {
 		return raw
 	}
 	out, err := json.Marshal(node, json.Deterministic(true))
@@ -1113,6 +1115,75 @@ func guardStatuses(g *machine.Guard) []string {
 	}
 	for i := range g.Any {
 		out = append(out, guardStatuses(&g.Any[i])...)
+	}
+
+	return out
+}
+
+// statePlayWord is the content word on a routine's state that names the list a
+// game's ask is answered from while the creature is in it: `play: wild`. The
+// machine's own word is `answers: { table: wild }` (it knows no table), so the
+// content word is lowered to it here, the way `noted.anyone:` is.
+const statePlayWord = "play"
+
+// lowerStatePlay rewrites, in place, every `play: <list>` written on a state
+// (an object under a `states` mapping) to `answers: { table: <list> }`,
+// reporting whether it rewrote any. A `play` anywhere else (a row of a table)
+// is a row's own word and is left alone.
+func lowerStatePlay(node any) bool {
+	changed := false
+	switch v := node.(type) {
+	case map[string]any:
+		if states, ok := v["states"].(map[string]any); ok {
+			for _, st := range states {
+				state, ok := st.(map[string]any)
+				if !ok {
+					continue
+				}
+				list, ok := state[statePlayWord].(string)
+				if !ok {
+					continue
+				}
+				delete(state, statePlayWord)
+				answers, _ := state["answers"].(map[string]any)
+				if answers == nil {
+					answers = map[string]any{}
+				}
+				answers["table"] = list
+				state["answers"] = answers
+				changed = true
+			}
+		}
+		for _, child := range v {
+			changed = lowerStatePlay(child) || changed
+		}
+	case []any:
+		for _, child := range v {
+			changed = lowerStatePlay(child) || changed
+		}
+	}
+
+	return changed
+}
+
+// statePlay is one state's play list: the state, and the list its `play:` names.
+type statePlay struct{ state, list string }
+
+// statePlaysOf is every state of a definition's recipe that names a play list,
+// sorted by state; nil for a definition with no recipe or none named.
+func statePlaysOf(def BehaviorDefinitionSpec) []statePlay {
+	if def.Recipe == nil {
+		return nil
+	}
+	var recipe machine.Recipe
+	if err := decodeBehaviorValue(def.Recipe, &recipe); err != nil {
+		return nil
+	}
+	var out []statePlay
+	for _, state := range sortedKeys(recipe.States) {
+		if list := recipe.States[state].Answers["table"]; list != "" {
+			out = append(out, statePlay{state: state, list: list})
+		}
 	}
 
 	return out

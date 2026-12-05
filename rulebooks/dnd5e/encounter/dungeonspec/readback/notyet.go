@@ -49,7 +49,7 @@ var saidKeys = map[string][]string{
 	"post":               {"door", "at", "against", "pass"},
 	"recipe":             {"ref", "initial", "states"},
 	"routineRecipe":      {"ref", "initial", "states", "bag"},
-	"state":              {"transitions", "terminal"},
+	"state":              {"transitions", "terminal", "answers", "play"},
 	"transition":         {"on", "when", "to", "do", "reason"},
 	"act":                {"pick", "wake_in", "set", "clear", "anchor"},
 	"tableRow": {"weight", "say", "loudness", "activity", "fact", "flee", "when", "hold", "attack", "toward", "dash", "activate", "play", "away",

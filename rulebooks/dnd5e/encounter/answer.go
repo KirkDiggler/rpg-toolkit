@@ -475,6 +475,11 @@ type answeredBy struct {
 	// every other pick.
 	numbers map[string]int
 
+	// source is where the chosen row came from, for an ask answered through
+	// [Encounter.AnswerNow]: the routine, its state and the list. Nil for every
+	// other pick, whose beat is what it always was.
+	source *answerSource
+
 	// to is the member the picked line is spoken to (rpg-project#923): the
 	// mover a `barred` or `approached` reaction answers, when the row says
 	// something. Empty everywhere else.
@@ -513,6 +518,16 @@ func answeredBeatBody(by answeredBy, chosen *Pick) map[string]interface{} {
 		"to":         string(by.to),
 		"say":        chosen.Answer.Say,
 		"fact":       string(chosen.Answer.Fact),
+	}
+	// WHERE THE ROW CAME FROM, for an ask answered at a table: the routine, the
+	// state it was in, the list, and where that list starts in the joined rows
+	// `entry` and `candidates` index (the `table` beat before this one names the
+	// same runs, so the index within the list is entry less from).
+	if by.source != nil {
+		body["routine"] = by.source.Routine
+		body["state"] = by.source.State
+		body["list"] = string(by.source.List)
+		body["from"] = by.source.From
 	}
 	// THE NUMBERS HANDED, only when some were, sorted by name: a beat written
 	// without them is byte-identical to one written before they existed.
@@ -703,15 +718,32 @@ func validateOrders(table Table, recipe *machine.Recipe) error {
 			picked[k] = true
 		}
 	}
+	// A LIST A STATE NAMES FOR THE TABLE'S ASK is a list the table's ask rolls:
+	// a legal key, and judged as the table's own list is.
+	playLists := map[AnswerKey]bool{}
+	if recipe != nil {
+		for _, st := range recipe.States {
+			if list := st.Answers[string(AnswerTable)]; list != "" {
+				playLists[AnswerKey(list)] = true
+			}
+		}
+	}
 	for key, entries := range table {
 		if IsRetiredTableKey(key) {
 			return fmt.Errorf("`%s` is no longer a table key: author an option: %w", key, ErrBadAnswer)
 		}
-		if !validTableKey(key) && !picked[key] {
+		if !validTableKey(key) && !picked[key] && !playLists[key] {
 			return fmt.Errorf("answer %q is not a trigger this build rolls: %w", key, ErrBadAnswer)
 		}
+		judged := key
+		if playLists[key] {
+			judged = AnswerTable
+		}
 		for i, entry := range entries {
-			if err := validateEntry(key, i, entry); err != nil {
+			if err := validateEntry(judged, i, entry); err != nil {
+				if judged != key {
+					return fmt.Errorf("the list %q, which a state answers the table from: %w", key, err)
+				}
 				return err
 			}
 		}

@@ -115,6 +115,17 @@ func newBehaviorRuntime(in *BehaviorInput, progress *behavior.ComposerData) (*be
 		// THE PICK RULE IS THE TABLE'S ([MachineWords]: the `pick` act's
 		// beats), and its sentence is joined from it.
 		picks := pickWord.allowedOn()
+		// A STATE THAT NAMES A LIST NAMES ONE THE ROUTINE HAS: an ask answered
+		// from a list that is not there would answer nothing, quietly.
+		for _, name := range slices.Sorted(maps.Keys(spec.Recipe.States)) {
+			for _, key := range slices.Sorted(maps.Keys(spec.Recipe.States[name].Answers)) {
+				list := spec.Recipe.States[name].Answers[key]
+				if _, ok := spec.Table[AnswerKey(list)]; !ok {
+					return nil, fmt.Errorf("behaviors %q: state %q answers %q from the list %q, and the routine has no such list: %w",
+						spec.ID, name, key, list, ErrInvalidData)
+				}
+			}
+		}
 		for _, name := range slices.Sorted(maps.Keys(spec.Recipe.States)) {
 			for index, transition := range spec.Recipe.States[name].Transitions {
 				if beatAllowed(picks, transition.On) {
@@ -135,12 +146,27 @@ func newBehaviorRuntime(in *BehaviorInput, progress *behavior.ComposerData) (*be
 		if err := guardWordsOf(&spec.Recipe); err != nil {
 			return nil, fmt.Errorf("behaviors %q %w", spec.ID, err)
 		}
+		// A LIST A STATE NAMES FOR THE TABLE'S ASK IS JUDGED AS THE TABLE'S OWN
+		// LIST IS: it holds `play` rows and nothing else.
+		playLists := map[AnswerKey]bool{}
+		for _, st := range spec.Recipe.States {
+			if list := st.Answers[string(AnswerTable)]; list != "" {
+				playLists[AnswerKey(list)] = true
+			}
+		}
 		for key, rows := range spec.Table {
 			if isOptionKey(key) || IsRetiredTableKey(key) {
 				return nil, fmt.Errorf("behaviors %q: invalid ordinary table key %q: %w", spec.ID, key, ErrBadAnswer)
 			}
+			judged := key
+			if playLists[key] {
+				judged = AnswerTable
+			}
 			for index, row := range rows {
-				if err := validateEntry(key, index, row); err != nil {
+				if err := validateEntry(judged, index, row); err != nil {
+					if judged != key {
+						return nil, fmt.Errorf("behaviors %q: the list %q, which a state answers the table from: %w", spec.ID, key, err)
+					}
 					return nil, fmt.Errorf("behaviors %q: %w", spec.ID, err)
 				}
 			}
