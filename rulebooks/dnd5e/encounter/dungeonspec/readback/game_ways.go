@@ -38,18 +38,21 @@ var builtInWayWords = map[string]func(keepAtLeast int) string{
 			"and then tops up with its best remaining die until " + fewest(least) + " are kept"
 	},
 	"reckless": func(least int) string {
-		return "it keeps only the fewest dice the game requires (" + fewest(least) + "), its best ones, and rolls the rest again"
+		return "it keeps only the fewest dice the game requires (" + diceWord(least) + "), its best ones, and rolls the rest again"
 	},
 }
 
-// fewest says the game's least dice kept.
-func fewest(least int) string {
-	if least == 1 {
-		return "the game's least, 1 die,"
+// diceWord is a number of dice: "1 die", "2 dice".
+func diceWord(n int) string {
+	if n == 1 {
+		return "1 die"
 	}
 
-	return fmt.Sprintf("the game's least, %d dice,", least)
+	return fmt.Sprintf("%d dice", n)
 }
+
+// fewest says the game's least dice kept, set off by commas in a sentence.
+func fewest(least int) string { return "the game's least, " + diceWord(least) + "," }
 
 // gameWayGroups says, for each game, the built-in ways of playing and each way
 // the game defines, each with the keep rule it plays by (rpg-project#1562). A
@@ -70,7 +73,7 @@ func (b *builder) gameWayGroups() []Group {
 			}
 			group.Statements = append(group.Statements, Statement{
 				Kind: KindGameWay, About: about, Path: "games." + id,
-				Sentence: fmt.Sprintf("%s has a built-in way of playing named %s, which needs no definition: %s", game.Name, quote(name), words(game.KeepAtLeast)),
+				Sentence: fmt.Sprintf("%s has a way of playing named %s, built into the table rules: %s", game.Name, quote(name), words(game.KeepAtLeast)),
 				Connects: []Connection{{Kind: ConnWay, ID: name, Role: RoleIsBuiltInWay}},
 			})
 		}

@@ -45,19 +45,19 @@ func TestEachBuiltInWayIsSaidForEachGame(t *testing.T) {
 		st, ok := said[name+"@ladys-favor"]
 		require.True(t, ok, "the built-in way %q is said", name)
 		require.Equal(t, readback.Connection{Kind: readback.ConnWay, ID: name, Role: readback.RoleIsBuiltInWay}, st.Connects[0])
-		require.Contains(t, st.Sentence, "Lady's Favor has a built-in way of playing named `"+name+"`, which needs no definition: ")
+		require.Contains(t, st.Sentence, "Lady's Favor has a way of playing named `"+name+"`, built into the table rules: ")
 	}
 }
 
 func TestEachBuiltInWaySaysItsOwnRule(t *testing.T) {
 	said := wayStatements(t, tableGamesSource(t))
-	const prefix = "Lady's Favor has a built-in way of playing named "
-	require.Equal(t, prefix+"`best-two`, which needs no definition: it keeps every die showing one of the two best scores the die can show, "+
+	const prefix = "Lady's Favor has a way of playing named "
+	require.Equal(t, prefix+"`best-two`, built into the table rules: it keeps every die showing one of the two best scores the die can show, "+
 		"or its one best die if none does, and then tops up with its best remaining die until the game's least, 1 die, are kept. "+
 		"It is how a guard plays when no `play:` row says otherwise", said["best-two@ladys-favor"].Sentence)
-	require.Equal(t, prefix+"`careful`, which needs no definition: it keeps every die showing one of the three best scores the die can show, "+
+	require.Equal(t, prefix+"`careful`, built into the table rules: it keeps every die showing one of the three best scores the die can show, "+
 		"or its one best die if none does, and then tops up with its best remaining die until the game's least, 1 die, are kept", said["careful@ladys-favor"].Sentence)
-	require.Equal(t, prefix+"`reckless`, which needs no definition: it keeps only the fewest dice the game requires (the game's least, 1 die,), "+
+	require.Equal(t, prefix+"`reckless`, built into the table rules: it keeps only the fewest dice the game requires (1 die), "+
 		"its best ones, and rolls the rest again", said["reckless@ladys-favor"].Sentence)
 }
 
@@ -65,7 +65,8 @@ func TestABuiltInWayUsesTheGamesOwnLeast(t *testing.T) {
 	source := strings.Replace(tableGamesSource(t), "keepAtLeast: 1", "keepAtLeast: 2", 1)
 	require.NotEqual(t, tableGamesSource(t), source, "the control: the fixture says keepAtLeast: 1")
 	said := wayStatements(t, source)
-	require.Contains(t, said["reckless@ladys-favor"].Sentence, "the game's least, 2 dice,")
+	require.Contains(t, said["reckless@ladys-favor"].Sentence, "the game requires (2 dice)")
+	require.Contains(t, said["careful@ladys-favor"].Sentence, "the game's least, 2 dice, are kept")
 }
 
 func TestAnAuthoredWayIsNamedByAConnectionToo(t *testing.T) {
