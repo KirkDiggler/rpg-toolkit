@@ -169,9 +169,10 @@ func TestAnEndedStatusIsToldToTheAudienceARestsEndingReaches(t *testing.T) {
 	s := newRunsOutScene(t, session.Pass{}, fighter("alice", 40), fighter("bob", 40))
 	s.givenBy("alice", "give-quick-tonic")
 	s.activate("alice", s.rowsNamed("alice", quickTonicRow)[0].ID)
+	require.Equal(t, 1, s.holds("alice", bullsName), "held after the use")
 	s.wait("alice")
 	s.wait("alice")
-	require.Zero(t, s.holds("alice", bullsName), "the status ran out")
+	require.Zero(t, s.holds("alice", bullsName), "the status ran out (the reader that showed it held)")
 	require.Len(t, s.lifted("alice", "alice", bullsName), 1, "the holder is told it ran out")
 	require.Len(t, s.lifted("bob", "alice", bullsName), 1, "bob, who sees alice, is told it ran out")
 
