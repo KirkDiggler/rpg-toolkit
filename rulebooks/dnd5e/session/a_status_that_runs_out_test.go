@@ -11,8 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 // A STATUS THAT RUNS OUT IS TOLD TO ITS HOLDER (rpg-project#1574, story
@@ -162,27 +164,70 @@ func (s *statusScene) everLifted(member string) []session.ConditionLifted {
 	return out
 }
 
-// Test 4. Who is told: the holder, and the member who can see them, as a
-// rest's ending tells them. Both endings are read for both members by the one
-// reader, each with its positive first.
+// toldEnded is whose ending each condition-removed beat in the member's own
+// STORY is about, in the order told: the one reader of whose endings the
+// encounter handed a member. It reads the story and not the acts, because the
+// acts a member is folded at shared view carry their party friends' stories
+// as well, so they say nothing of who the encounter told.
+func (s *statusScene) toldEnded(member string) []string {
+	s.t.Helper()
+	var out []string
+	for _, b := range beatsNamed(storyBeats(s.t, s.mgr, s.run, member), encounter.BeatActivationResult) {
+		result, _ := b.Fields["result"].(map[string]any)
+		if kind, _ := result["kind"].(string); kind != string(encounter.ResultConditionRemoved) {
+			continue
+		}
+		actor, _ := b.Fields["actor"].(string)
+		out = append(out, actor)
+	}
+	return out
+}
+
+// axial is the cell at axial (q, r), the way the site is written, as the
+// offset cell the Move door takes (odd rows shifted).
+func axial(q, r int) spatial.Position { return hexCell(q+(r-(r&1))/2, r) }
+
+// useAndRunOut has the member use a quick tonic from the pack and lets rounds
+// pass through the Wait door until it runs out (at most six: with three
+// members in the scene a later tonic's two rounds took four waits, which this
+// test does not pin).
+func (s *statusScene) useAndRunOut(member string) {
+	s.t.Helper()
+	s.activate(member, s.rowsNamed(member, quickTonicRow)[0].ID)
+	require.Equal(s.t, 1, s.holds(member, bullsName), "%s holds the status after the use", member)
+	for i := 0; i < 6 && s.holds(member, bullsName) > 0; i++ {
+		s.wait(member)
+	}
+	require.Zero(s.t, s.holds(member, bullsName), "%s's status ran out (the reader that showed it held)", member)
+}
+
+// Test 4. Who is told: the holder and the member who can see them, as a rest's
+// ending tells them, and NOT a member out of their sight. Carol is walked
+// behind the gate's corner wall, where alice cannot see her; each ending is
+// read for every member by the one reader (toldEnded), and carol's own ending
+// is told to her before alice's, alice's before carol's second, so each
+// member's list has returned an entry before it is asked to stay unchanged.
 func TestAnEndedStatusIsToldToTheAudienceARestsEndingReaches(t *testing.T) {
-	s := newRunsOutScene(t, session.Pass{}, fighter("alice", 40), fighter("bob", 40))
+	s := newRunsOutScene(t, session.Pass{}, fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
+	s.givenBy("carol", "give-quick-tonic", "give-quick-tonic-again")
 	s.givenBy("alice", "give-quick-tonic")
-	s.activate("alice", s.rowsNamed("alice", quickTonicRow)[0].ID)
-	require.Equal(t, 1, s.holds("alice", bullsName), "held after the use")
-	s.wait("alice")
-	s.wait("alice")
-	require.Zero(t, s.holds("alice", bullsName), "the status ran out (the reader that showed it held)")
-	require.Len(t, s.lifted("alice", "alice", bullsName), 1, "the holder is told it ran out")
-	require.Len(t, s.lifted("bob", "alice", bullsName), 1, "bob, who sees alice, is told it ran out")
+	_, err := s.mgr.Move(context.Background(), &session.MoveInput{Session: s.run, Member: "carol", Path: []spatial.Position{
+		axial(-6, 11), axial(-6, 10), axial(-6, 9), axial(-6, 8), axial(-7, 8), axial(-7, 7), axial(-6, 7),
+	}})
+	require.NoError(t, err, "carol walks behind the corner wall")
 
-	s.say("alice", "guard-1", "bull-me")
-	require.Equal(t, 1, s.holds("alice", bullsName), "held again, by a line")
-	s.shortRest("alice")
+	s.useAndRunOut("carol")
+	require.Equal(t, []string{"carol"}, s.toldEnded("carol"), "carol is told her own ending")
 
-	require.Zero(t, s.holds("alice", bullsName), "ended at the rest")
-	require.Len(t, s.lifted("alice", "alice", bullsName), 2, "the holder is told both endings")
-	require.Len(t, s.lifted("bob", "alice", bullsName), 2, "bob is told both endings: the audience a rest's ending reaches")
+	s.useAndRunOut("alice")
+	require.Equal(t, []string{"alice"}, s.toldEnded("alice"), "the holder is told it ran out")
+	require.Equal(t, []string{"alice"}, s.toldEnded("bob"), "bob, who sees alice, is told it ran out")
+	require.Equal(t, []string{"carol"}, s.toldEnded("carol"), "carol, out of alice's sight, is told nothing of it (the reader that showed her own)")
+
+	s.useAndRunOut("carol")
+	require.Equal(t, []string{"carol", "carol"}, s.toldEnded("carol"), "carol is told her second ending")
+	require.Equal(t, []string{"alice"}, s.toldEnded("alice"), "alice, who cannot see carol, is told nothing of it (the reader that showed her own)")
+	require.Equal(t, []string{"alice"}, s.toldEnded("bob"), "nor is bob")
 }
 
 // Test 5. A status that ended at a boundary is not told again at the next

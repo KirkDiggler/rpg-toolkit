@@ -253,6 +253,12 @@ conversations:
           - say: A quick one.
             give:
               - { item: quick-tonic, to: speaker }
+      - id: give-quick-tonic-again
+        say: Another quick one?
+        success:
+          - say: One more quick one.
+            give:
+              - { item: quick-tonic, to: speaker }
       - id: give-cloak
         say: Is there a cloak for the cold?
         success:
