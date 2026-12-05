@@ -31,6 +31,7 @@ func aFullHand(t *testing.T) *tableScene {
 type tableEvent struct {
 	event session.RecordEvent
 	kind  tableplay.StepKind
+	seat  string
 }
 
 func tableEvents(t *testing.T, s *tableScene) []tableEvent {
@@ -44,10 +45,24 @@ func tableEvents(t *testing.T, s *tableScene) []tableEvent {
 		}
 		body, err := session.TableStepOfRecord(ev.Fields)
 		require.NoError(t, err)
-		events = append(events, tableEvent{event: ev, kind: body.Step.Kind})
+		events = append(events, tableEvent{event: ev, kind: body.Step.Kind, seat: body.Step.Seat})
 	}
 
 	return events
+}
+
+// firstOfSeat is firstOf for the steps one seat made: every guard's roll goes
+// under the cup now, so the first cupped or shown step of a hand is a guard's.
+func firstOfSeat(t *testing.T, events []tableEvent, kind tableplay.StepKind, seat string) session.RecordEvent {
+	t.Helper()
+	for _, e := range events {
+		if e.kind == kind && e.seat == seat {
+			return e.event
+		}
+	}
+	require.FailNow(t, "no such step in the record", string(kind)+" of "+seat)
+
+	return session.RecordEvent{}
 }
 
 func firstOf(t *testing.T, events []tableEvent, kind tableplay.StepKind) session.RecordEvent {
@@ -72,14 +87,14 @@ func TestARecordEventCarriesItsAudience(t *testing.T) {
 	require.Equal(t, []string{"bob"}, firstOf(t, events, tableplay.StepSpotted).Audience, "bob beat the cheat")
 
 	// an entry told to the others names them, and not the roller.
-	cupped := firstOf(t, events, tableplay.StepCupped).Audience
+	cupped := firstOfSeat(t, events, tableplay.StepCupped, "alice").Audience
 	require.ElementsMatch(t, []string{"bob", "carol", "guard-1", "guard-2"}, cupped)
 
 	// an entry told to the table says so: every member at it, the guards too,
 	// and those who can see a seat. guard-far stands out of sight of both tables'
 	// seats, so a public step is not told to him (rpg-project#1544).
 	sighted := []string{"alice", "bob", "carol", "guard-1", "guard-2"}
-	require.ElementsMatch(t, sighted, firstOf(t, events, tableplay.StepShown).Audience)
+	require.ElementsMatch(t, sighted, firstOfSeat(t, events, tableplay.StepShown, "alice").Audience)
 	require.ElementsMatch(t, sighted, firstOf(t, events, tableplay.StepDealt).Audience)
 	require.NotContains(t, firstOf(t, events, tableplay.StepDealt).Audience, "guard-far", "a member out of sight is not told")
 }
