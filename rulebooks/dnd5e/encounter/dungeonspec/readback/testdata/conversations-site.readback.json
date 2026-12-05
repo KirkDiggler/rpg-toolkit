@@ -257,6 +257,11 @@
                   "kind": "creature",
                   "id": "captain",
                   "role": "said-to"
+                },
+                {
+                  "kind": "option",
+                  "id": "guest",
+                  "role": "of"
                 }
               ]
             },
@@ -347,6 +352,11 @@
                   "kind": "shared-lines",
                   "id": "gate-claims",
                   "role": "said-to"
+                },
+                {
+                  "kind": "option",
+                  "id": "troupe",
+                  "role": "of"
                 }
               ]
             },
@@ -406,6 +416,11 @@
                   "kind": "shared-lines",
                   "id": "gate-claims",
                   "role": "said-to"
+                },
+                {
+                  "kind": "option",
+                  "id": "come-quietly",
+                  "role": "of"
                 }
               ]
             },
@@ -431,6 +446,11 @@
                   "kind": "shared-lines",
                   "id": "gate-claims",
                   "role": "said-to"
+                },
+                {
+                  "kind": "option",
+                  "id": "never-alive",
+                  "role": "of"
                 }
               ]
             },
@@ -463,6 +483,11 @@
                   "kind": "shared-lines",
                   "id": "gate-claims",
                   "role": "said-to"
+                },
+                {
+                  "kind": "option",
+                  "id": "vouch",
+                  "role": "of"
                 }
               ]
             },

@@ -85,7 +85,8 @@ func (b *builder) lineStatementsAt(opts []encounter.Option, paths []string, t li
 			head += " It is a plain line: it rolls nothing, cannot be missed, and costs nothing on either clock."
 			short += "plain: rolls nothing, cannot be missed, free"
 		}
-		out = append(out, b.fstmt(KindLine, t.about, p, head, foldInfo{text: short, line: heading, done: t.done}, saidTo))
+		of := lineOfConnections(o)
+		out = append(out, b.fstmt(KindLine, t.about, p, head, foldInfo{text: short, line: heading, done: t.done}, append([]Connection{saidTo}, of...)...))
 		if o.Checked() {
 			// WHILE ITS ROLL WAITS (rollscene.go): a line said is not said
 			// again to those who caught it; a thing done is not done again at
@@ -129,9 +130,37 @@ func (b *builder) lineStatementsAt(opts []encounter.Option, paths []string, t li
 			out = append(out, b.fstmt(KindLineRequire, t.about, at, sentence,
 				foldInfo{text: fw, line: heading, site: quote(o.ID), who: t.about.ID}, conns...))
 		}
+		b.lineOf = of
 		out = append(out, b.rowStatements(o, line, heading, p, t)...)
+		b.lineOf = nil
 	}
 	return out
+}
+
+// ConnOption is the kind of a connection naming a line by its id: the `option`
+// key of the `spoke` beat a said line writes, so a reader joins the beat to the
+// line's statements without reading a sentence. A line's id is its target's
+// own: the statement's subject says whose.
+//
+// THE CONVERSATION IS NOT REPEATED. A line written once under a conversation is
+// already said to it (the `line` statement's `said-to` of kind
+// [ConnSharedLines]), and a conversation's statements are exactly its copies on
+// each carrier (sharedlines_edges_test.go), which are of no conversation; so a
+// grant carries only the line, and its path (`conversations.<id>.lines[n]…`)
+// names the conversation.
+const ConnOption = "option"
+
+// RoleOf says the statement is of that line.
+const RoleOf = "of"
+
+// lineOfConnections is the connection that says which line a statement is of,
+// none for a line with no id.
+func lineOfConnections(o encounter.Option) []Connection {
+	if o.ID == "" {
+		return nil
+	}
+
+	return []Connection{{Kind: ConnOption, ID: o.ID, Role: RoleOf}}
 }
 
 // rowStatements says a line's answer rows and the grant each carries.

@@ -184,6 +184,11 @@
                   "kind": "creature",
                   "id": "porter",
                   "role": "said-to"
+                },
+                {
+                  "kind": "option",
+                  "id": "guest",
+                  "role": "of"
                 }
               ]
             },
@@ -215,6 +220,11 @@
                   "id": "speaker",
                   "role": "receives",
                   "at": "welcomed"
+                },
+                {
+                  "kind": "option",
+                  "id": "guest",
+                  "role": "of"
                 }
               ]
             }

@@ -36,6 +36,9 @@ type foldInfo struct {
 
 // fstmt is stmt with the statement's fold.
 func (b *builder) fstmt(kind Kind, about Subject, path, sentence string, f foldInfo, conns ...Connection) Statement {
+	if kind == KindLineGrant {
+		conns = append(conns[:len(conns):len(conns)], b.lineOfNotNamed(conns)...)
+	}
 	s := Statement{Kind: kind, About: about, Sentence: sentence, Path: path, Connects: dedupe(conns), fold: f}
 	for _, c := range s.Connects {
 		if c.Kind == "topic" || c.Kind == "fact" {
@@ -44,4 +47,22 @@ func (b *builder) fstmt(kind Kind, about Subject, path, sentence string, f foldI
 		}
 	}
 	return s
+}
+
+// lineOfNotNamed is the connections saying which line a grant is of, less the
+// ones it already names: a note's give already carries the line as the `on`
+// connection of its cause, and is left as it was.
+func (b *builder) lineOfNotNamed(have []Connection) []Connection {
+	var out []Connection
+	for _, c := range b.lineOf {
+		named := false
+		for _, h := range have {
+			named = named || (h.Kind == c.Kind && h.ID == c.ID)
+		}
+		if !named {
+			out = append(out, c)
+		}
+	}
+
+	return out
 }
