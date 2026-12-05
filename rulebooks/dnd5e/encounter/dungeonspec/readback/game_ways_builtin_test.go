@@ -49,24 +49,50 @@ func TestEachBuiltInWayIsSaidForEachGame(t *testing.T) {
 	}
 }
 
+const ladysPrefix = "Lady's Favor has a way of playing named "
+
 func TestEachBuiltInWaySaysItsOwnRule(t *testing.T) {
 	said := wayStatements(t, tableGamesSource(t))
-	const prefix = "Lady's Favor has a way of playing named "
-	require.Equal(t, prefix+"`best-two`, built into the table rules: it keeps every die showing one of the two best scores the die can show, "+
-		"or its one best die if none does, and then tops up with its best remaining die until the game's least, 1 die, are kept. "+
-		"It is how a guard plays when no `play:` row says otherwise", said["best-two@ladys-favor"].Sentence)
-	require.Equal(t, prefix+"`careful`, built into the table rules: it keeps every die showing one of the three best scores the die can show, "+
-		"or its one best die if none does, and then tops up with its best remaining die until the game's least, 1 die, are kept", said["careful@ladys-favor"].Sentence)
-	require.Equal(t, prefix+"`reckless`, built into the table rules: it keeps only the fewest dice the game requires (1 die), "+
-		"its best ones, and rolls the rest again", said["reckless@ladys-favor"].Sentence)
+	require.Equal(t, ladysPrefix+"`best-two`, built into the table rules: it keeps every die showing 3 or 1, the two best faces in this game, "+
+		"or its one best die if none does. It is how a guard plays when no `play:` row says otherwise", said["best-two@ladys-favor"].Sentence)
+	require.Equal(t, ladysPrefix+"`careful`, built into the table rules: it keeps every die showing 3, 1 or 2, the three best faces in this game, "+
+		"or its one best die if none does", said["careful@ladys-favor"].Sentence)
+	require.Equal(t, ladysPrefix+"`reckless`, built into the table rules: it keeps only its best die and rolls the rest again", said["reckless@ladys-favor"].Sentence)
 }
 
-func TestABuiltInWayUsesTheGamesOwnLeast(t *testing.T) {
-	source := strings.Replace(tableGamesSource(t), "keepAtLeast: 1", "keepAtLeast: 2", 1)
-	require.NotEqual(t, tableGamesSource(t), source, "the control: the fixture says keepAtLeast: 1")
+// siteWith is the table-games site with one line of the first game rewritten.
+func siteWith(t *testing.T, old, replacement string) string {
+	t.Helper()
+	source := tableGamesSource(t)
+	require.Equal(t, 1, strings.Count(source, old), "the control: the fixture says %q once", old)
+
+	return strings.Replace(source, old, replacement, 1)
+}
+
+func TestAGameThatWinsHighListsTheOtherEndFirst(t *testing.T) {
+	said := wayStatements(t, siteWith(t, "wins: low", "wins: high"))
+	require.Contains(t, said["best-two@ladys-favor"].Sentence, "it keeps every die showing 6 or 5, the two best faces in this game")
+	require.Contains(t, said["careful@ladys-favor"].Sentence, "it keeps every die showing 6, 5 or 4, the three best faces in this game")
+}
+
+func TestFacesThatTieOnAScoreAreAllListedAndTheGlossSaysScores(t *testing.T) {
+	said := wayStatements(t, siteWith(t, "faceScores: [1, 2, 0, 4, 5, 6]", "faceScores: [1, 1, 0, 4, 5, 6]"))
+	require.Contains(t, said["best-two@ladys-favor"].Sentence, "it keeps every die showing 3, 1 or 2, the faces with the two best scores in this game")
+	require.NotContains(t, said["best-two@ladys-favor"].Sentence, "the two best faces")
+	require.Contains(t, said["careful@ladys-favor"].Sentence, "it keeps every die showing 3, 1, 2 or 4, the faces with the three best scores in this game")
+}
+
+func TestAGameKeepingMoreThanOneDieSaysTheTopUp(t *testing.T) {
+	source := siteWith(t, "keepAtLeast: 1", "keepAtLeast: 2")
 	said := wayStatements(t, source)
-	require.Contains(t, said["reckless@ladys-favor"].Sentence, "the game requires (2 dice)")
-	require.Contains(t, said["careful@ladys-favor"].Sentence, "the game's least, 2 dice, are kept")
+	for _, name := range []string{"best-two", "careful"} {
+		require.Contains(t, said[name+"@ladys-favor"].Sentence, ", and then tops up with its best remaining dice until 2 dice are kept", name)
+	}
+	require.Contains(t, said["reckless@ladys-favor"].Sentence, "it keeps only its best 2 dice and rolls the rest again")
+	for _, name := range dungeonspec.BuiltInWays {
+		plain := wayStatements(t, tableGamesSource(t))
+		require.NotContains(t, plain[name+"@ladys-favor"].Sentence, "tops up", "at one die, the one-best-die clause already covers it: "+name)
+	}
 }
 
 func TestAnAuthoredWayIsNamedByAConnectionToo(t *testing.T) {

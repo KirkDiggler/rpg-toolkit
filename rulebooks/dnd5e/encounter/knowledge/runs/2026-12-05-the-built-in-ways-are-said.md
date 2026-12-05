@@ -4,7 +4,7 @@ Slice of [rpg-project#1562](https://github.com/KirkDiggler/rpg-project/issues/15
 
 ## Shipped
 
-- For every game, one `game.way` statement per built-in way (`best-two`, `careful`, `reckless`), said from the rule in tableplay's `ways.go` and `guard.go`, with the game's own least dice kept in the words. The built-in is marked by the words "built into the table rules" in the sentence and by the connection `{way, <name>, is-built-in}`; an authored way carries `{way, <name>, is}`.
+- For every game, one `game.way` statement per built-in way (`best-two`, `careful`, `reckless`), said from the rule in tableplay's `ways.go` and `guard.go` in the game's own terms: the faces at the best scores, best first in the game's order (`wins` and `faceScores`), the gloss "the two best faces" only when the faces number the scores asked for (else "the faces with the two best scores"), and the top-up only when the game keeps more than one die (at one die `keepBest`'s "its one best die if none does" already covers it: checked in `guard.go`). The built-in is marked by the words "built into the table rules" in the sentence and by the connection `{way, <name>, is-built-in}`; an authored way carries `{way, <name>, is}`.
 - `best-two`'s sentence says it is how a guard plays when no `play:` row says otherwise (the default decider).
 - A row that `play:`s a way carries `{way, <name>, plays}`, so a reader follows the row to the way by its name; the way's statement is about the game.
 - A built-in with no words is said as unsaid, never left out; `TestEveryBuiltInWayHasItsWordsAndNoOtherDoes` fails for a new built-in with none (the list is `dungeonspec.BuiltInWays`, mirrored from tableplay and still pinned).

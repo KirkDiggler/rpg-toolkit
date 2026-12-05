@@ -5,6 +5,8 @@ package readback
 
 import (
 	"fmt"
+	"slices"
+	"sort"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
@@ -24,35 +26,82 @@ const (
 )
 
 // builtInWayWords is, for each built-in way, what it keeps, said from the
-// rulebook's own rule (tableplay/ways.go and guard.go): keepAtLeast is the
-// game's least dice kept. A built-in with no words is said as unsaid, never
-// left out (see the pin in game_ways_internal_test.go).
-var builtInWayWords = map[string]func(keepAtLeast int) string{
-	"best-two": func(least int) string {
-		return "it keeps every die showing one of the two best scores the die can show, or its one best die if none does, " +
-			"and then tops up with its best remaining die until " + fewest(least) + " are kept. " +
-			"It is how a guard plays when no `play:` row says otherwise"
+// rulebook's own rule (tableplay/ways.go and guard.go) in the game's own terms:
+// its faces, best first, and the fewest dice it keeps. A built-in with no words
+// is said as unsaid, never left out (see the pin in game_ways_internal_test.go).
+var builtInWayWords = map[string]func(g dungeonspec.GameSpec) string{
+	"best-two": func(g dungeonspec.GameSpec) string {
+		return keepsBestFaces(g, 2, "two") + ". It is how a guard plays when no `play:` row says otherwise"
 	},
-	"careful": func(least int) string {
-		return "it keeps every die showing one of the three best scores the die can show, or its one best die if none does, " +
-			"and then tops up with its best remaining die until " + fewest(least) + " are kept"
-	},
-	"reckless": func(least int) string {
-		return "it keeps only the fewest dice the game requires (" + diceWord(least) + "), its best ones, and rolls the rest again"
+	"careful": func(g dungeonspec.GameSpec) string { return keepsBestFaces(g, 3, "three") },
+	"reckless": func(g dungeonspec.GameSpec) string {
+		if g.KeepAtLeast <= 1 {
+			return "it keeps only its best die and rolls the rest again"
+		}
+
+		return fmt.Sprintf("it keeps only its best %d dice and rolls the rest again", g.KeepAtLeast)
 	},
 }
 
-// diceWord is a number of dice: "1 die", "2 dice".
-func diceWord(n int) string {
-	if n == 1 {
-		return "1 die"
+// keepsBestFaces says what a way that keeps every die at the k best scores
+// does (keepBest in tableplay): the faces of those scores, best first in the
+// game's own order, then its one best die if none shows, and the top-up when
+// the game keeps more than one die. When ties make the faces more than k, the
+// words say scores, not faces.
+func keepsBestFaces(g dungeonspec.GameSpec, k int, word string) string {
+	faces, scores := bestFaces(g.FaceScores, g.Wins == "low", k)
+	var s string
+	switch {
+	case len(faces) == 0:
+		s = "it keeps every die showing one of the " + word + " best scores the die can show, or its one best die if none does"
+	case len(faces) == k && scores == k:
+		s = fmt.Sprintf("it keeps every die showing %s, the %s best faces in this game, or its one best die if none does", orList(faces), word)
+	default:
+		s = fmt.Sprintf("it keeps every die showing %s, the faces with the %s best scores in this game, or its one best die if none does", orList(faces), word)
+	}
+	if g.KeepAtLeast > 1 {
+		s += fmt.Sprintf(", and then tops up with its best remaining dice until %d dice are kept", g.KeepAtLeast)
 	}
 
-	return fmt.Sprintf("%d dice", n)
+	return s
 }
 
-// fewest says the game's least dice kept, set off by commas in a sentence.
-func fewest(least int) string { return "the game's least, " + diceWord(least) + "," }
+// bestFaces is the faces at the k best distinct scores, best score first and
+// faces in ascending order within a score, and how many distinct scores that
+// was. A die has its faces numbered from 1; scores[i] is face i+1's.
+func bestFaces(scores []int, low bool, k int) (faces []int, used int) {
+	distinct := slices.Clone(scores)
+	sort.Ints(distinct)
+	distinct = slices.Compact(distinct)
+	if !low {
+		slices.Reverse(distinct)
+	}
+	if len(distinct) > k {
+		distinct = distinct[:k]
+	}
+	for _, score := range distinct {
+		for i, sc := range scores {
+			if sc == score {
+				faces = append(faces, i+1)
+			}
+		}
+	}
+
+	return faces, len(distinct)
+}
+
+// orList writes numbers as "3", "3 or 1", "3, 1 or 2".
+func orList(n []int) string {
+	words := make([]string, len(n))
+	for i, v := range n {
+		words[i] = fmt.Sprint(v)
+	}
+	if len(words) == 1 {
+		return words[0]
+	}
+
+	return strings.Join(words[:len(words)-1], ", ") + " or " + words[len(words)-1]
+}
 
 // gameWayGroups says, for each game, the built-in ways of playing and each way
 // the game defines, each with the keep rule it plays by (rpg-project#1562). A
@@ -73,7 +122,7 @@ func (b *builder) gameWayGroups() []Group {
 			}
 			group.Statements = append(group.Statements, Statement{
 				Kind: KindGameWay, About: about, Path: "games." + id,
-				Sentence: fmt.Sprintf("%s has a way of playing named %s, built into the table rules: %s", game.Name, quote(name), words(game.KeepAtLeast)),
+				Sentence: fmt.Sprintf("%s has a way of playing named %s, built into the table rules: %s", game.Name, quote(name), words(game)),
 				Connects: []Connection{{Kind: ConnWay, ID: name, Role: RoleIsBuiltInWay}},
 			})
 		}
