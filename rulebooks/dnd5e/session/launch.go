@@ -615,7 +615,7 @@ func tableWaysOf(table string, ways map[string]dungeonspec.CompiledWay) (map[tab
 		if out == nil {
 			out = make(map[tableplay.Way]tableplay.WayDef, len(ways))
 		}
-		def := tableplay.WayDef{Keep: tableplay.Way(way.Keep), KeepFaces: slices.Clone(way.KeepFaces)}
+		def := tableplay.WayDef{Keep: tableplay.Way(way.Keep), KeepFaces: slices.Clone(way.KeepFaces), Turn: way.Turn}
 		if way.Watch != nil {
 			def.Watch = &tableplay.WatchDef{Always: way.Watch.Always}
 			if way.Watch.PotAtLeast != "" {
