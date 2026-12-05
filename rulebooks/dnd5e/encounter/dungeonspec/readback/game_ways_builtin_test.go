@@ -82,17 +82,41 @@ func TestFacesThatTieOnAScoreAreAllListedAndTheGlossSaysScores(t *testing.T) {
 	require.Contains(t, said["careful@ladys-favor"].Sentence, "it keeps every die showing 3, 1, 2 or 4, the faces with the three best scores in this game")
 }
 
-func TestAGameKeepingMoreThanOneDieSaysTheTopUp(t *testing.T) {
-	source := siteWith(t, "keepAtLeast: 1", "keepAtLeast: 2")
-	said := wayStatements(t, source)
-	for _, name := range []string{"best-two", "careful"} {
-		require.Contains(t, said[name+"@ladys-favor"].Sentence, ", and then tops up with its best remaining dice until 2 dice are kept", name)
-	}
-	require.Contains(t, said["reckless@ladys-favor"].Sentence, "it keeps only its best 2 dice and rolls the rest again")
+func TestAGameKeepingMoreThanOneDieSaysTheTopUpAndWhatIfFewerShow(t *testing.T) {
+	said := wayStatements(t, siteWith(t, "keepAtLeast: 1", "keepAtLeast: 2"))
+	require.Equal(t, ladysPrefix+"`best-two`, built into the table rules: it keeps every die showing 3 or 1, the two best faces in this game, "+
+		"or its one best die if none does, and then tops up with its best remaining dice until 2 are kept, or all it has showing if fewer. "+
+		"It is how a guard plays when no `play:` row says otherwise", said["best-two@ladys-favor"].Sentence)
+	require.Equal(t, ladysPrefix+"`careful`, built into the table rules: it keeps every die showing 3, 1 or 2, the three best faces in this game, "+
+		"or its one best die if none does, and then tops up with its best remaining dice until 2 are kept, or all it has showing if fewer", said["careful@ladys-favor"].Sentence)
+	require.Equal(t, ladysPrefix+"`reckless`, built into the table rules: it keeps only its best 2 dice, or all it has showing if fewer, and rolls the rest again",
+		said["reckless@ladys-favor"].Sentence)
+	plain := wayStatements(t, tableGamesSource(t))
 	for _, name := range dungeonspec.BuiltInWays {
-		plain := wayStatements(t, tableGamesSource(t))
 		require.NotContains(t, plain[name+"@ladys-favor"].Sentence, "tops up", "at one die, the one-best-die clause already covers it: "+name)
+		require.NotContains(t, plain[name+"@ladys-favor"].Sentence, "if fewer", name)
 	}
+}
+
+func TestAGameWithFewerDifferentScoresThanAWayCountsSaysWhatIsTrue(t *testing.T) {
+	said := wayStatements(t, siteWith(t, "faceScores: [1, 2, 0, 4, 5, 6]", "faceScores: [1, 1, 1, 2, 2, 2]"))
+	require.Contains(t, said["careful@ladys-favor"].Sentence, "it keeps every die, as this game's faces have only two different scores")
+	require.NotContains(t, said["careful@ladys-favor"].Sentence, "three best")
+	one := wayStatements(t, siteWith(t, "faceScores: [1, 2, 0, 4, 5, 6]", "faceScores: [1, 1, 1, 1, 1, 1]"))
+	require.Contains(t, one["best-two@ladys-favor"].Sentence, "it keeps every die, as this game's faces have only one different score.")
+	require.Contains(t, said["best-two@ladys-favor"].Sentence, "the faces with the two best scores", "two scores for a way that counts two: the ordinary words")
+}
+
+func TestABuiltInWayIsAtItsGameNotAtAnAuthoredPath(t *testing.T) {
+	source := strings.Replace(tableGamesSource(t), "    slots: [Wish, Wager, Leap, Favor, Fortune]\n",
+		"    slots: [Wish, Wager, Leap, Favor, Fortune]\n    ways:\n      threes: { keepFaces: [3] }\n", 1)
+	said := wayStatements(t, source)
+	require.Equal(t, "games.ladys-favor", said["reckless@ladys-favor"].Path, "a built-in is written nowhere: it is at its game")
+	require.Equal(t, "games.ladys-favor.ways.threes", said["threes@ladys-favor"].Path, "an authored way is at its own path")
+}
+
+func TestAGamesWaysAreOfAKindOfTheirOwn(t *testing.T) {
+	require.Equal(t, "game-way", readback.ConnWay, "`way` is a passage, which a studio follows as a link")
 }
 
 func TestAnAuthoredWayIsNamedByAConnectionToo(t *testing.T) {

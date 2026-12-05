@@ -12,11 +12,13 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 )
 
-// ConnWay is the kind of a connection naming a way of playing by its name: on
+// ConnWay is the kind of a connection naming a game's way of playing by its
+// name. It is `game-way`, not `way`: `way` already means a passage between
+// places (hubs.go, ways.go), which a studio follows as a link. On
 // a way's own statement (role `is`, or `is-built-in`) and on a row that plays
 // it (role `plays`), so one name joins the row to the way. A name is a game's
 // own: the way's statement is about that game.
-const ConnWay = "way"
+const ConnWay = "game-way"
 
 // The roles of a [ConnWay] connection.
 const (
@@ -39,7 +41,8 @@ var builtInWayWords = map[string]func(g dungeonspec.GameSpec) string{
 			return "it keeps only its best die and rolls the rest again"
 		}
 
-		return fmt.Sprintf("it keeps only its best %d dice and rolls the rest again", g.KeepAtLeast)
+		// The rule keeps min(keepAtLeast, dice showing).
+		return fmt.Sprintf("it keeps only its best %d dice, or all it has showing if fewer, and rolls the rest again", g.KeepAtLeast)
 	},
 }
 
@@ -52,6 +55,10 @@ func keepsBestFaces(g dungeonspec.GameSpec, k int, word string) string {
 	faces, scores := bestFaces(g.FaceScores, g.Wins == "low", k)
 	var s string
 	switch {
+	case scores < k && len(faces) > 0:
+		// Fewer different scores than the way counts: every face is at one of
+		// them, so every die is kept and there is nothing to top up.
+		return "it keeps every die, as this game's faces have only " + numberWord(scores) + " different " + pluralWord(scores, "score", "scores")
 	case len(faces) == 0:
 		s = "it keeps every die showing one of the " + word + " best scores the die can show, or its one best die if none does"
 	case len(faces) == k && scores == k:
@@ -60,10 +67,29 @@ func keepsBestFaces(g dungeonspec.GameSpec, k int, word string) string {
 		s = fmt.Sprintf("it keeps every die showing %s, the faces with the %s best scores in this game, or its one best die if none does", orList(faces), word)
 	}
 	if g.KeepAtLeast > 1 {
-		s += fmt.Sprintf(", and then tops up with its best remaining dice until %d dice are kept", g.KeepAtLeast)
+		// The rule tops up to min(keepAtLeast, dice showing).
+		s += fmt.Sprintf(", and then tops up with its best remaining dice until %d are kept, or all it has showing if fewer", g.KeepAtLeast)
 	}
 
 	return s
+}
+
+// numberWord is a small count in words.
+func numberWord(n int) string {
+	words := []string{"no", "one", "two", "three"}
+	if n < len(words) {
+		return words[n]
+	}
+
+	return fmt.Sprint(n)
+}
+
+func pluralWord(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+
+	return many
 }
 
 // bestFaces is the faces at the k best distinct scores, best score first and
