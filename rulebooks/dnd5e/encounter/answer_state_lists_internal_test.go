@@ -256,3 +256,28 @@ func TestAGamblersStateAndListSurviveASaveAndLoad(t *testing.T) {
 	require.Equal(t, "reckless", slAsk(t, loaded, 1), "he answers from the list his saved state names")
 	require.Equal(t, "careful", slAsk(t, slHall(t, slGambler(t, "steady", "wild"), slLists()), 1), "and a fresh one is still sober")
 }
+
+// A saved copy of a routine shares no map with the live one: changing the
+// answers of the copy ToData hands back changes nothing the creature answers.
+func TestASavedCopyOfAStatesAnswersIsItsOwn(t *testing.T) {
+	enc := slHall(t, slGambler(t, "steady", "wild"), slLists())
+	require.Equal(t, "careful", slAsk(t, enc, 1), "positive first")
+
+	data := enc.ToData()
+	var changed bool
+	for i := range data.Members {
+		if MemberID(data.Members[i].ID) != tlA || data.Members[i].Behaviors == nil {
+			continue
+		}
+		for _, bound := range data.Members[i].Behaviors.Instances {
+			for _, st := range bound.Instance.Recipe.States {
+				for key := range st.Answers {
+					st.Answers[key] = "wild"
+					changed = true
+				}
+			}
+		}
+	}
+	require.True(t, changed, "precondition: the copy carries the answers")
+	require.Equal(t, "careful", slAsk(t, enc, 1), "the live routine still answers from steady")
+}

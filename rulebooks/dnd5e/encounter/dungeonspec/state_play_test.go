@@ -138,3 +138,11 @@ func refusalsText(errs []dungeonspec.FieldError) string {
 
 	return b.String()
 }
+
+// A list name that is only whitespace is no list: the routine has none such,
+// and the refusal says so (the machine itself would carry it).
+func TestAStateNamingABlankListIsRefused(t *testing.T) {
+	source := strings.Replace(gamblerSite(gamblerRoutine("")), "play: wild", `play: " "`, 1)
+	errs := refusals(t, source)
+	requireExactDefectPrefix(t, errs, "behaviorDefinitions.plays.recipe.states.drunk.play", `the state "drunk" answers a game's ask from the list " ", and this routine has no such list`)
+}
