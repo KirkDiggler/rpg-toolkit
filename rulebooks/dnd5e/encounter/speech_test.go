@@ -156,6 +156,32 @@ func (s *SpeechSuite) TestEveryObserverGetsTheirVersionOfALine() {
 	}
 }
 
+// Bea can see the goblin through the door, but Alice stands one cell beyond
+// her sight. Both shouts reach her; reversing who speaks must reverse which
+// identity is disclosed, not reveal both or suppress both.
+func (s *SpeechSuite) TestAShoutNamesSpeakerAndAddresseeIndependently() {
+	g := at(goblin, encounter.KindMonster, 6, 5)
+	g.Options = speechOptions("shout", "shout")
+	setup := noiseHallSetup(encounter.DoorIsOpen(), encounter.DoorIsOpen(),
+		sheetFacts{alice: {SpeedFeet: 30}, goblin: {SpeedFeet: 30}, speechBea: {SpeedFeet: 30, PassivePerception: 10}},
+		tableDriver(), at(alice, encounter.KindPlayer, 5, 5), g, at(speechBea, encounter.KindPlayer, 16, 5))
+	setup.Sight = sightRanges{speechBea: 10}
+	enc, err := encounter.NewEncounter(setup)
+	s.Require().NoError(err)
+	s.Require().NoError(s.say(enc, true))
+	versions := s.versions(enc, speechBea)
+	s.Require().Len(versions, 2)
+	line, reply := versions[0], versions[1]
+	s.Equal("Evening.", line["words"])
+	s.NotContains(line, "speaker")
+	s.Equal(string(goblin), line["to"])
+	s.EqualValues(1, line["hops"])
+	s.Equal("Evening yourself.", reply["words"])
+	s.Equal(string(goblin), reply["speaker"])
+	s.NotContains(reply, "to")
+	s.NotContains(reply, "hops")
+}
+
 // TestEveryObserverGetsTheirVersionOfAnAnswer is the same table for the
 // goblin's answer: it is the goblin's utterance, said to alice.
 func (s *SpeechSuite) TestEveryObserverGetsTheirVersionOfAnAnswer() {
