@@ -1,0 +1,20 @@
+# Run — 2026-12-05 — the read-back says what each built-in way does (dungeonspec/readback)
+
+Slice of [rpg-project#1562](https://github.com/KirkDiggler/rpg-project/issues/1562). Kirk: "you say it needs no definition but i dont even see what they mean."
+
+## Shipped
+
+- For every game, one `game.way` statement per built-in way (`best-two`, `careful`, `reckless`), said from the rule in tableplay's `ways.go` and `guard.go`, with the game's own least dice kept in the words. The built-in is marked by the word "built-in" in the sentence and by the connection `{way, <name>, is-built-in}`; an authored way carries `{way, <name>, is}`.
+- `best-two`'s sentence says it is how a guard plays when no `play:` row says otherwise (the default decider).
+- A row that `play:`s a way carries `{way, <name>, plays}`, so a reader follows the row to the way by its name; the way's statement is about the game.
+- A built-in with no words is said as unsaid, never left out; `TestEveryBuiltInWayHasItsWordsAndNoOtherDoes` fails for a new built-in with none (the list is `dungeonspec.BuiltInWays`, mirrored from tableplay and still pinned).
+
+## Decided
+
+- A built-in's statement has path `games.<id>` (it is written nowhere in the file); an authored way keeps `games.<id>.ways.<name>`.
+- Said for every game, not only those that define ways: `play: reckless` needs no `ways:`.
+
+## Found
+
+- No golden moved: neither the hail site nor the conversations site defines a game.
+- One existing test edited: `TestAGamesWaysAreSaid` asserted a site with no ways says nothing of ways; it now asserts it says only the built-in ones, and its authored count looks at authored ways by their connection role.
