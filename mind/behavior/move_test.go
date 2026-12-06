@@ -22,9 +22,9 @@ type MoveSuite struct {
 
 func TestMoveSuite(t *testing.T) { suite.Run(t, new(MoveSuite)) }
 
-func (s *MoveSuite) pick(table behavior.Table, facts behavior.Facts, face int, temper behavior.Temper) *behavior.PickOutput {
+func (s *MoveSuite) pick(table behavior.Table, facts behavior.Facts, temper behavior.Temper) *behavior.PickOutput {
 	out, err := behavior.Pick(context.Background(), &behavior.PickInput{
-		Key: "table", Table: table, Facts: facts, Temper: temper, Die: &facedDie{face: face}})
+		Key: "table", Table: table, Facts: facts, Temper: temper, Die: &facedDie{face: 1}})
 	s.Require().NoError(err)
 	s.Require().NotNil(out)
 
@@ -44,24 +44,24 @@ func twoRows() behavior.Table {
 // TestPickReturnsTheMoveItCarries: the positive first. A picked row carries
 // its move whole, parts and numbers as written.
 func (s *MoveSuite) TestPickReturnsTheMoveItCarries() {
-	out := s.pick(twoRows(), behavior.Facts{Numbers: map[string]int{pot: 100}}, 1, behavior.Temper{})
+	out := s.pick(twoRows(), behavior.Facts{Numbers: map[string]int{pot: 100}}, behavior.Temper{})
 	s.Require().NotNil(out.Answer.Move)
 	s.Equal(&behavior.Move{Keep: &behavior.Keep{Best: 2}}, out.Answer.Move)
 }
 
 // TestAHandedNumberDecidesWhichMove: the same table, a bigger pot handed.
 func (s *MoveSuite) TestAHandedNumberDecidesWhichMove() {
-	big := s.pick(twoRows(), behavior.Facts{Numbers: map[string]int{pot: 900}}, 1, behavior.Temper{})
+	big := s.pick(twoRows(), behavior.Facts{Numbers: map[string]int{pot: 900}}, behavior.Temper{})
 	s.Require().Len(big.Candidates, 2)
 	s.Equal(1, big.Answer.Move.Keep.Best)
-	small := s.pick(twoRows(), behavior.Facts{Numbers: map[string]int{pot: 100}}, 1, behavior.Temper{})
+	small := s.pick(twoRows(), behavior.Facts{Numbers: map[string]int{pot: 100}}, behavior.Temper{})
 	s.Require().Len(small.Candidates, 1)
 }
 
 // TestItIsNeverGated: no fact about moving or striking holds it off.
 func (s *MoveSuite) TestItIsNeverGated() {
 	table := behavior.Table{"table": {{Weight: 1, Move: keepBest(1)}}}
-	out := s.pick(table, behavior.Facts{}, 1, behavior.Temper{})
+	out := s.pick(table, behavior.Facts{}, behavior.Temper{})
 	s.Require().Len(out.Candidates, 1)
 	s.True(out.Rows[0].Affordable)
 }
@@ -70,7 +70,7 @@ func (s *MoveSuite) TestItIsNeverGated() {
 // game.
 func (s *MoveSuite) TestATemperamentLoadsItAtOneHundred() {
 	table := behavior.Table{"table": {{Weight: 3, Move: keepBest(1)}, {Weight: 1, Move: keepBest(2)}}}
-	out := s.pick(table, behavior.Facts{}, 1, behavior.Temper{Word: "coward", Profile: cowardProfile})
+	out := s.pick(table, behavior.Facts{}, behavior.Temper{Word: "coward", Profile: cowardProfile})
 	for _, c := range out.Candidates {
 		s.Equal(c.Weight*100, c.Loaded)
 	}
@@ -105,7 +105,7 @@ func (s *MoveSuite) TestAGroupCarriesNoMove() {
 // TestAMoveInsideAGroupIsPicked: weights and nesting work for a move.
 func (s *MoveSuite) TestAMoveInsideAGroupIsPicked() {
 	table := behavior.Table{"table": {{Weight: 1, Rows: []behavior.Answer{{Weight: 1, Move: keepBest(3)}}}}}
-	out := s.pick(table, behavior.Facts{}, 1, behavior.Temper{})
+	out := s.pick(table, behavior.Facts{}, behavior.Temper{})
 	s.Equal(3, out.Answer.Move.Keep.Best)
 	s.Equal([]int{0, 0}, out.Path)
 }
