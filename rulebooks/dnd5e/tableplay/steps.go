@@ -68,6 +68,11 @@ const (
 	StepClosed StepKind = "closed"
 	// StepReopened is a closed table opening again.
 	StepReopened StepKind = "reopened"
+	// StepMoved is a Mover's answer to an ask, and what the table did with it:
+	// Moment is the question, Detail says in a few words each part made, each
+	// part skipped and why, and any fall back to the default keep. RECORD ONLY:
+	// nobody is told that a guard was asked or what he answered.
+	StepMoved StepKind = "moved"
 	// StepSpotted is a player seat that beat the cheat being told who turned.
 	// Told to that seat alone.
 	StepSpotted StepKind = "spotted"
@@ -109,6 +114,11 @@ type Step struct {
 	// on the compared step only, which is record only, and it is never written
 	// to the step's data: no seat can read it.
 	Note *StepNote `json:"-"`
+	// Moment is, on a moved step, the question asked: "dealt" or "rolled".
+	Moment string `json:"moment,omitempty"`
+	// Detail is, on a moved step, what the table did with the answer, one
+	// sentence a part.
+	Detail []string `json:"detail,omitempty"`
 	// Slow marks a shown step that came after twice the game's beat, so the
 	// table can notice the wait (the lead's placeholder threshold).
 	Slow bool `json:"slow,omitempty"`
