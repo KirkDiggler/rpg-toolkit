@@ -378,6 +378,14 @@ func (w *work) guardWatches(ctx context.Context, guard string, way Way, pot int,
 	if checker == nil {
 		return fmt.Errorf("%w: guard %s plays way %q, which watches, and no Checker was given", ErrNilInput, guard, way)
 	}
+
+	return w.guardWatchRoll(ctx, guard, checker)
+}
+
+// guardWatchRoll rolls a guard's Perception through the Checker and keeps it as
+// his score at a compare, the one roll both a way that watches and a move that
+// watches make. The watched step is record only.
+func (w *work) guardWatchRoll(ctx context.Context, guard string, checker Checker) error {
 	score, err := checker.RollSkill(ctx, &SkillAsk{Member: guard, Skill: "perception"})
 	if err != nil {
 		return fmt.Errorf("tableplay: guard %s watches: %w", guard, err)
@@ -412,17 +420,29 @@ func (w *work) guardTurns(ctx context.Context, guard string, way Way, checker Ch
 	if !authored || def.Turn != TurnWorst {
 		return nil
 	}
+	_, _, err := w.turnWorst(ctx, guard, checker, fmt.Sprintf("plays way %q, which turns", way))
+
+	return err
+}
+
+// turnWorst is the turn itself, whoever decided it: the worst-scoring die
+// rolled is set to the best-scoring face and the turn goes through the one path
+// a player's does. It makes no turn, and says why in a few words, when the table
+// allows none, the guard has none left this hand, or there is nothing to
+// improve; those are no error. A turn that needs a Checker and was given none
+// is ErrNilInput, `what` saying who asked for it.
+func (w *work) turnWorst(ctx context.Context, guard string, checker Checker, what string) (turned bool, why string, err error) {
 	cheat, allowed := allowedCheat(w.data.Settings)
 	if !allowed {
-		return nil
+		return false, "the table allows no turn", nil
 	}
 	turnsSoFar := w.data.Turns[guard]
 	if cheat.UsesPerHand > 0 && turnsSoFar >= cheat.UsesPerHand {
-		return nil
+		return false, "no turn is left this hand", nil
 	}
 	hand, err := w.table.Hand()
 	if err != nil {
-		return fmt.Errorf("tableplay: %w", err)
+		return false, "", fmt.Errorf("tableplay: %w", err)
 	}
 	var rolled []int
 	for _, hs := range hand.Seats {
@@ -432,10 +452,10 @@ func (w *work) guardTurns(ctx context.Context, guard string, way Way, checker Ch
 	}
 	index, face, ok := worstToBest(w.data.Settings.Game.Rules, rolled)
 	if !ok {
-		return nil
+		return false, "no die is worth turning", nil
 	}
 	if checker == nil {
-		return fmt.Errorf("%w: guard %s plays way %q, which turns, and no Checker was given", ErrNilInput, guard, way)
+		return false, "", fmt.Errorf("%w: guard %s %s, and no Checker was given", ErrNilInput, guard, what)
 	}
 	skill := cheat.Skill
 	if skill == "" {
@@ -445,7 +465,7 @@ func (w *work) guardTurns(ctx context.Context, guard string, way Way, checker Ch
 		Seat: core.EntityID(guard), Zone: tablegame.ZoneRolled, Index: index, Face: face,
 	})
 	if err != nil {
-		return fmt.Errorf("tableplay: %w", err)
+		return false, "", fmt.Errorf("tableplay: %w", err)
 	}
 	standing, watching := w.data.Watch[guard]
 	ask := &SkillAsk{Member: guard, Skill: skill}
@@ -454,12 +474,12 @@ func (w *work) guardTurns(ctx context.Context, guard string, way Way, checker Ch
 	}
 	roll, err := checker.RollSkill(ctx, ask)
 	if err != nil {
-		return fmt.Errorf("tableplay: %s turns: %w", guard, err)
+		return false, "", fmt.Errorf("tableplay: %s turns: %w", guard, err)
 	}
 	if watching && turnsSoFar == 0 {
 		worse, err := checker.Worsen(ctx, &WorsenAsk{Score: standing, Situation: both(guard)})
 		if err != nil {
-			return fmt.Errorf("tableplay: %s watches and turns: %w", guard, err)
+			return false, "", fmt.Errorf("tableplay: %s watches and turns: %w", guard, err)
 		}
 		w.data.Watch[guard] = Score{Total: worse.Total, Roll: slices.Clone(worse.Roll)}
 	}
@@ -468,10 +488,14 @@ func (w *work) guardTurns(ctx context.Context, guard string, way Way, checker Ch
 	}
 	w.data.Turns[guard] = turnsSoFar + 1
 
-	return w.tellTurn(ctx, checker, guard, roll.Total, Step{
+	if err := w.tellTurn(ctx, checker, guard, roll.Total, Step{
 		Kind: StepTurned, Seat: guard, Told: []string{guard},
 		From: set.From, To: face, Die: index + 1, Roll: slices.Clone(roll.Roll),
-	})
+	}); err != nil {
+		return false, "", err
+	}
+
+	return true, "", nil
 }
 
 // worstToBest is the die to turn and the face to turn it to: the die showing

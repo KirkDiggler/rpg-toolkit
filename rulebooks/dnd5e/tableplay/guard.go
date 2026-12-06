@@ -104,6 +104,12 @@ func (w *work) finish(ctx context.Context, roller Roller, decider Decider, check
 // roll (ErrUnknownWay). A roller or decider error ends it.
 func (w *work) playOn(ctx context.Context, roller Roller, decider Decider, checker Checker) error {
 	rules := w.data.Settings.Game.Rules
+	// A DECIDER THAT IS ALSO A MOVER is asked what the guard does (mover.go);
+	// one that is not, or one with no answer, plays as it always has.
+	mover, _ := decider.(Mover)
+	// A GUARD'S WHOLE TURN IS ONE RUN OF THIS LOOP, so which roll of his hand a
+	// Mover's ask is on is counted here, and saved nowhere.
+	rollNo := 0
 	for {
 		hand, err := w.table.Hand()
 		if errors.Is(err, tablegame.ErrNoHand) {
@@ -139,8 +145,18 @@ func (w *work) playOn(ctx context.Context, roller Roller, decider Decider, check
 		// first roll); keeping is decided before each roll. A guard who watches
 		// does it through the same seam a player's Watch uses.
 		if kept == 0 {
-			if err := w.guardWatches(ctx, active, way, hand.Pot, checker); err != nil {
-				return err
+			rollNo = 0 // a guard keeps at least one die from every roll: none kept is his first
+			moved := false
+			if mover != nil {
+				var err error
+				if moved, err = w.guardMovesDealt(ctx, mover, active, rollNo, checker); err != nil {
+					return err
+				}
+			}
+			if !moved {
+				if err := w.guardWatches(ctx, active, way, hand.Pot, checker); err != nil {
+					return err
+				}
 			}
 		}
 		faces, err := roller.RollN(ctx, rules.Dice-kept, rules.Sides)
@@ -160,9 +176,20 @@ func (w *work) playOn(ctx context.Context, roller Roller, decider Decider, check
 		if err := w.guardRollsUnderTheCup(rolled.Milestones, active); err != nil {
 			return err
 		}
-		if err := w.guardTurns(ctx, active, way, checker); err != nil {
-			return err
+		var movePicked []int
+		moved := false
+		if mover != nil {
+			var err error
+			if movePicked, moved, err = w.guardMovesRolled(ctx, mover, active, rollNo+1, checker); err != nil {
+				return err
+			}
 		}
+		if !moved {
+			if err := w.guardTurns(ctx, active, way, checker); err != nil {
+				return err
+			}
+		}
+		rollNo++
 		if err := w.guardShows(active); err != nil {
 			return err
 		}
@@ -175,9 +202,12 @@ func (w *work) playOn(ctx context.Context, roller Roller, decider Decider, check
 				}
 			}
 		}
-		picks, err := w.data.Settings.Game.picksFor(way, faces)
-		if err != nil {
-			return fmt.Errorf("tableplay: guard %s keeps: %w", active, err)
+		picks := movePicked
+		if !moved {
+			var err error
+			if picks, err = w.data.Settings.Game.picksFor(way, faces); err != nil {
+				return fmt.Errorf("tableplay: guard %s keeps: %w", active, err)
+			}
 		}
 		keep, err := w.table.Keep(&tablegame.KeepInput{Seat: hand.Active, Picks: picks})
 		if err != nil {
