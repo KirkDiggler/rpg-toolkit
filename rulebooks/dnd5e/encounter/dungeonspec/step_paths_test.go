@@ -52,7 +52,7 @@ func TestStepPaths_ARefusedStepIsReportedAtItsOwnPath(t *testing.T) {
 			name: "a pick on a beat that cannot pick (the encounter's, at the act)", old: "{on: heard, to: ready}",
 			replacement: "{on: heard, to: ready, do: [{anchor: true}, {pick: time}]}",
 			path:        testSteps + "[1].do[1]",
-			message:     "selection is only authorized on time, turn, seen, barred or approached, not \"heard\"",
+			message:     "selection is only authorized on time, turn, seen, barred, approached, dealt or rolled, not \"heard\"",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -184,6 +184,9 @@ func tableRows(rows []Answer) []map[string]interface{} {
 		if row.Play != "" {
 			body["play"] = row.Play
 		}
+		if row.Move != nil {
+			body["move"] = moveDataFrom(row.Move)
+		}
 		if len(row.Rows) > 0 {
 			params := map[string]string{}
 			for k, v := range row.Params {

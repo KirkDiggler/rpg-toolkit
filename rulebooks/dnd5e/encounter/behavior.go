@@ -154,6 +154,13 @@ func newBehaviorRuntime(in *BehaviorInput, progress *behavior.ComposerData) (*be
 				playLists[AnswerKey(list)] = true
 			}
 		}
+		// A LIST A TABLE BEAT PICKS IS A LIST OF MOVES (rpg-project#1562): judged
+		// as such, and picked by no other beat, for a move is no deed the world
+		// can run.
+		moveLists, err := moveListsOf(&spec.Recipe)
+		if err != nil {
+			return nil, fmt.Errorf("behaviors %q: %w", spec.ID, err)
+		}
 		for key, rows := range spec.Table {
 			if isOptionKey(key) || IsRetiredTableKey(key) {
 				return nil, fmt.Errorf("behaviors %q: invalid ordinary table key %q: %w", spec.ID, key, ErrBadAnswer)
@@ -162,10 +169,16 @@ func newBehaviorRuntime(in *BehaviorInput, progress *behavior.ComposerData) (*be
 			if playLists[key] {
 				judged = AnswerTable
 			}
+			if moveLists[key] {
+				judged = AnswerMove
+			}
 			for index, row := range rows {
 				if err := validateEntry(judged, index, row); err != nil {
-					if judged != key {
+					if judged == AnswerTable && key != AnswerTable {
 						return nil, fmt.Errorf("behaviors %q: the list %q, which a state answers the table from: %w", spec.ID, key, err)
+					}
+					if judged == AnswerMove {
+						return nil, fmt.Errorf("behaviors %q: the list %q, which a table beat picks: %w", spec.ID, key, err)
 					}
 					return nil, fmt.Errorf("behaviors %q: %w", spec.ID, err)
 				}

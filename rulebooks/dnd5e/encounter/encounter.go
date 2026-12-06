@@ -220,6 +220,11 @@ type Encounter struct {
 	// Reconsults use a fresh time/turn opportunity, never replay this occurrence.
 	opportunity *behaviorOpportunity
 
+	// silentSteps is true while [Encounter.TableTurn] steps a machine: the
+	// state beat that step writes is told to nobody (rpg-project#1562, ruling
+	// 21), the record alone keeping it.
+	silentSteps bool
+
 	// wakeMatched is how many landed beats the pass in progress has matched,
 	// against [wakeBeatBound]; reset by every [Encounter.wakePass].
 	wakeMatched int

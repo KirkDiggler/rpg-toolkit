@@ -1173,6 +1173,7 @@ func (g *grammar) answerEntry(at string, key string, entry AnswerSpec) {
 	}
 
 	g.wordLegality(at, key, words, entry)
+	g.moveShape(at, entry)
 	g.entrySelector(at, key, entry)
 	g.entryShape(at, entry)
 }
@@ -1262,6 +1263,11 @@ func (g *grammar) whenStatuses(at string, list WhenListSpec) {
 // a `number:` row there compiles and is never true. A blank name was refused
 // at decode.
 func (g *grammar) whenNumbers(at, key string, list WhenListSpec) {
+	if key == string(encounter.AnswerMove) {
+		g.moveNumbers(at, list)
+
+		return
+	}
 	if key != string(encounter.AnswerTable) {
 		return
 	}
@@ -1363,10 +1369,26 @@ func (g *grammar) entryShape(at string, entry AnswerSpec) {
 func (g *grammar) wordLegality(at, key string, words []string, entry AnswerSpec) {
 	time := !verdictKey(key)
 	asked := key == string(encounter.AnswerTable)
+	moves := key == string(encounter.AnswerMove)
+	if moves && entry.Say != "" {
+		g.fail(at+".say", "a table move says no line (line %d)", entry.Line)
+	}
 	if asked && entry.Say != "" {
 		g.fail(at+".say", "the `%s` key asks how a seat plays and takes only `play`, not a line (line %d)", key, entry.Line)
 	}
 	for _, word := range words {
+		if moves && word != "move" {
+			g.fail(at+"."+word, "a list a `%s` or `%s` step picks asks what a seat does and takes only a move (`keep`, `turn`, `watch`), not `%s` (line %d)",
+				encounter.TableBeatDealt, encounter.TableBeatRolled, word, entry.Line)
+
+			continue
+		}
+		if word == "move" && !moves {
+			g.fail(at, "`keep`, `turn` and `watch` are a table move, and only a list a `%s` or `%s` step picks holds one (line %d)",
+				encounter.TableBeatDealt, encounter.TableBeatRolled, entry.Line)
+
+			continue
+		}
 		if asked && word != "play" {
 			g.fail(at+"."+word, "the `%s` key asks how a seat plays and takes only `play`, not `%s` (line %d)",
 				key, word, entry.Line)
@@ -1557,6 +1579,11 @@ func entryWords(entry AnswerSpec) []string {
 	}
 	if entry.Play != nil {
 		out = append(out, "play")
+	}
+	// KEEP, TURN AND WATCH ARE THE PARTS OF ONE WORD, `move`: a row that turns
+	// and keeps does one thing.
+	if entry.Keep != nil || entry.Turn != nil || entry.Watch != nil {
+		out = append(out, "move")
 	}
 	if entry.Away != nil {
 		out = append(out, "away")

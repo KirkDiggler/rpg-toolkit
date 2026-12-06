@@ -752,7 +752,7 @@ func (e *Encounter) appendStateBeat(id MemberID, stepped machine.Stepped) error 
 		return err
 	}
 	_, err = e.appendBeat(&record.AppendInput{At: uint64(e.clock.ToData().HighWater),
-		Audience: e.audienceFor(subjectBeat, id), Tags: map[string]string{"tag": BeatState}, Payload: payload})
+		Audience: e.stateAudience(id), Tags: map[string]string{"tag": BeatState}, Payload: payload})
 	return err
 }
 
@@ -776,7 +776,7 @@ func (e *Encounter) appendRoleStateBeat(m *memberRecord, role string, stepped ma
 		return err
 	}
 	_, err = e.appendBeat(&record.AppendInput{At: uint64(e.clock.ToData().HighWater),
-		Audience: []MemberID{m.ID}, Tags: map[string]string{"tag": BeatRoleState}, Payload: payload})
+		Audience: e.roleStateAudience(m.ID), Tags: map[string]string{"tag": BeatRoleState}, Payload: payload})
 	return err
 }
 

@@ -29,6 +29,7 @@ var answerWords = map[string]func(*behavior.Answer){
 	"Away":     func(a *behavior.Answer) { a.Away = &behavior.Selector{Word: behavior.SelectorEnemy} },
 	"Activate": func(a *behavior.Answer) { a.Activate = "second-wind" },
 	"Play":     func(a *behavior.Answer) { a.Play = "careful" },
+	"Move":     func(a *behavior.Answer) { a.Move = &behavior.Move{Keep: &behavior.Keep{Best: 2}} },
 	"Search":   func(a *behavior.Answer) { a.Search = &behavior.Search{Distance: 3, Heading: behavior.HeadingWent} },
 	"Rows":     func(a *behavior.Answer) { a.Rows = []behavior.Answer{{Weight: 1, Play: "careful"}} },
 }

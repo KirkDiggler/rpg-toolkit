@@ -1666,7 +1666,11 @@ type AnswerData struct {
 	// Play is `play: <way>` (rpg-project#1560): the way of playing a game the
 	// row names. Omitted when the row plays nothing, so every blob written
 	// before the word existed reads as it did.
-	Play string        `json:"play,omitempty"`
+	Play string `json:"play,omitempty"`
+	// Move is the table move a row answers (rpg-project#1562, ruling 21):
+	// keep, turn and watch. Omitted when the row moves nothing, so every blob
+	// written before the word existed reads as it did.
+	Move *MoveData     `json:"move,omitempty"`
 	Away *SelectorData `json:"away,omitempty"`
 	// Search is `search: { distance, heading }` (rpg-project#668 R4, #679). Omitted when
 	// the row does not search, so every blob written before the word existed
@@ -1904,6 +1908,7 @@ func answerDataFrom(entry Answer) AnswerData {
 		Dash:     selectorDataFrom(entry.Dash),
 		Activate: entry.Activate,
 		Play:     entry.Play,
+		Move:     moveDataFrom(entry.Move),
 		Away:     selectorDataFrom(entry.Away),
 	}
 	if entry.Search != nil {
@@ -2026,6 +2031,7 @@ func answerFromData(row AnswerData) Answer {
 		Dash:     selectorFromData(row.Dash),
 		Activate: row.Activate,
 		Play:     row.Play,
+		Move:     moveFromData(row.Move),
 		Away:     selectorFromData(row.Away),
 	}
 	if row.Search != nil {

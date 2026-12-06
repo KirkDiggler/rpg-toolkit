@@ -376,6 +376,9 @@ func (b *builder) rowWords(a behavior.Answer, who string) (string, []Connection)
 		does = append(does, "plays the way "+said(a.Play)+" when a table asks how it plays")
 		conns = append(conns, Connection{Kind: ConnWay, ID: a.Play, Role: RolePlays})
 	}
+	if a.Move != nil {
+		does = append(does, moveWords(a.Move, true))
+	}
 	if a.Away != nil {
 		does = append(does, "moves away from "+selectorWords(a.Away, who, b.actorWords(a)))
 	}
