@@ -52,7 +52,7 @@ var saidKeys = map[string][]string{
 	"state":              {"transitions", "terminal", "answers", "play"},
 	"transition":         {"on", "when", "to", "do", "reason"},
 	"act":                {"pick", "wake_in", "set", "clear", "anchor"},
-	"tableRow": {"weight", "say", "loudness", "activity", "fact", "flee", "when", "hold", "attack", "toward", "dash", "activate", "play", "away",
+	"tableRow": {"weight", "say", "loudness", "activity", "fact", "flee", "when", "hold", "attack", "toward", "dash", "activate", "play", "keep", "turn", "watch", "away",
 		"search", "use", "with", "as"},
 	"template": {"base", "name", "hitDice", "armor", "abilities", "proficiency", "skills", "actions", "lets"},
 	"ending":   {"id", "when", "if", "outcome"},

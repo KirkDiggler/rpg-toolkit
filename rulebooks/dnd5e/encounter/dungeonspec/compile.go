@@ -1232,6 +1232,7 @@ func answerOf(entry AnswerSpec, o encounter.Orientation) encounter.Answer {
 		Dash:     selectorOf(entry.Dash, o),
 		Activate: activate,
 		Play:     play,
+		Move:     moveOf(entry),
 		Away:     selectorOf(entry.Away, o),
 		Search:   search,
 	}

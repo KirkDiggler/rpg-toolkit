@@ -279,6 +279,14 @@ const (
 	// `play`, and `play` is legal under no other key.
 	AnswerTable AnswerKey = "table"
 
+	// AnswerMove is the key a LIST is judged under when a step on a table beat
+	// ([TableBeatDealt], [TableBeatRolled]) picks it (rpg-project#1562, ruling
+	// 21): what a creature does at a table game. It is no key an author
+	// writes (the list has the author's own name); it is the key the list's
+	// rows are judged by. It takes one word, `move`, and `move` is legal under
+	// no other key.
+	AnswerMove AnswerKey = "move"
+
 	// AnswerSuccess is the verdict an option's [Option.Success] rows are
 	// rolled under: the check was beaten. It is the `key` an answered beat
 	// reports for that pick.

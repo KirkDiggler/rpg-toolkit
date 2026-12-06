@@ -100,7 +100,12 @@ import (
 // Old: 2501f44f1e37f277a71b5c78d9ca1bfcec457f384b38f957dff0a8121797dad3.
 // Old: f20dfcb03d3d352aa91baadf4b1d19aaf9d3db078bfcf0656f4b33e76d0fbc09 (before the mind/behavior v0.31.0 pin added When.Number to every row's encoding).
 // Old: ef5cb3f78315dc2061c1443fde6963096206ec2fd0d6a75fb6f90ac09587746e (before mind/machine added State.Answers to every compiled recipe: proved on a clean main with only that pin changed).
-const castleContentHash = "7a1b977dc7c4ecaa305b88cbcd8f8c0d66d4418fa6a1fc8c7fd75b8897b564f6"
+// rpg-project#1562 EDIT (ruling 21): pinning mind/behavior with Answer.Move (a row
+// carries a table move) adds one compiled field to every row's encoding; the
+// castle's file is byte-identical and writes no move, so the table move's own
+// spec fields (AnswerSpec.Keep, Turn, Watch) move nothing further.
+// Old: 7a1b977dc7c4ecaa305b88cbcd8f8c0d66d4418fa6a1fc8c7fd75b8897b564f6.
+const castleContentHash = "9a9c49c03fa1c1320e5061e50629053fa75db1b486a1b5bfa48d0521f7e676fc"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

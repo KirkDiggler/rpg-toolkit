@@ -352,10 +352,16 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 					sp.state, sp.list, listWords(s.BehaviorDefinitions[id].table))
 			}
 		}
+		moveLists := moveListsOf(s.BehaviorDefinitions[id])
 		for _, key := range sortedKeys(s.BehaviorDefinitions[id].table) {
 			judged := key
 			if playLists[key] {
 				judged = "table"
+			}
+			// A LIST A `dealt` OR `rolled` STEP PICKS IS A LIST OF MOVES
+			// (rpg-project#1562), judged as one.
+			if moveLists[key] {
+				judged = "move"
 			}
 			for i, row := range s.BehaviorDefinitions[id].table[key] {
 				g.answerEntry(fmt.Sprintf("behaviorDefinitions.%s.table.%s[%d]", id, key, i), judged, row)

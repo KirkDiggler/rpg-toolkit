@@ -556,6 +556,11 @@ func answeredBeatBody(by answeredBy, chosen *Pick) map[string]interface{} {
 	if chosen.Answer.Play != "" {
 		body["play"] = chosen.Answer.Play
 	}
+	// THE MOVE A ROW MAKES, only for a row that moves (rpg-project#1562): the
+	// `word` is already `move`, and this is the move as written.
+	if chosen.Answer.Move != nil {
+		body["move"] = moveDataFrom(chosen.Answer.Move)
+	}
 
 	return body
 }
@@ -637,6 +642,8 @@ func answerWord(entry Answer) string {
 		return "activate"
 	case entry.Play != "":
 		return "play"
+	case entry.Move != nil:
+		return "move"
 	case entry.Away != nil:
 		return "away"
 	case entry.Search != nil:
@@ -777,6 +784,11 @@ func validateEntry(key AnswerKey, i int, entry Answer) error {
 			return fmt.Errorf("answer %q entry %d: `play` names a way of playing a game, and only the %q key asks for one: %w",
 				key, i, AnswerTable, ErrBadAnswer)
 		}
+	case "move":
+		if key != AnswerMove {
+			return fmt.Errorf("answer %q entry %d: `move` is what a creature does at a table game, and only a list a `%s` or `%s` step picks holds one: %w",
+				key, i, TableBeatDealt, TableBeatRolled, ErrBadAnswer)
+		}
 	case "hold", "attack", "toward", "dash", "activate", "away", "search":
 		if social {
 			return fmt.Errorf("answer %q entry %d: `%s` is what a creature does with time: %w",
@@ -786,6 +798,15 @@ func validateEntry(key AnswerKey, i int, entry Answer) error {
 	if key == AnswerTable && word != "play" {
 		return fmt.Errorf("answer %q entry %d: the %q key takes only `play`, not %q: %w",
 			key, i, AnswerTable, word, ErrBadAnswer)
+	}
+	if key == AnswerMove {
+		if word != "move" {
+			return fmt.Errorf("answer %q entry %d: a list a `%s` or `%s` step picks takes only `move`, not %q: %w",
+				key, i, TableBeatDealt, TableBeatRolled, word, ErrBadAnswer)
+		}
+		if entry.Say != "" {
+			return fmt.Errorf("answer %q entry %d: a table move says no line: %w", key, i, ErrBadAnswer)
+		}
 	}
 	if len(entry.When) > 0 && social {
 		return fmt.Errorf("answer %q entry %d: a social verdict is already the condition: %w",

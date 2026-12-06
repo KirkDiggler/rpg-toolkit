@@ -154,6 +154,11 @@ func TestMachineWords_PickIsAllowedOnlyOnPickingBeats(t *testing.T) {
 		}
 	}
 	for _, on := range everyBeat() {
+		// A LIST A TABLE BEAT PICKS HOLDS MOVES, never a `time` list's holds
+		// (rpg-project#1562): the two table beats are proven in tableturn_test.go.
+		if isTableBeat(machine.Beat(on)) {
+			continue
+		}
 		r := wordsRecipe(t, machine.Transition{On: machine.Beat(on), Do: []machine.Act{{Pick: string(AnswerTime)}}})
 		_, err := CheckBehaviors(&CheckBehaviorsInput{Behaviors: *fixtureBehavior(*r, holds())})
 		allowed := beatAllowed(pick.allowedOn(), machine.Beat(on))
@@ -163,7 +168,7 @@ func TestMachineWords_PickIsAllowedOnlyOnPickingBeats(t *testing.T) {
 			refused := StepRefusals(err)
 			require.Len(t, refused, 1, on)
 			require.Equal(t, StepRefusal{State: "s", Transition: 0, Leaf: []machine.Segment{{Name: "do", Index: 0, Indexed: true}},
-				Message: "selection is only authorized on time, turn, seen, barred or approached, not \"" + on + "\""}, *refused[0])
+				Message: "selection is only authorized on time, turn, seen, barred, approached, dealt or rolled, not \"" + on + "\""}, *refused[0])
 		}
 	}
 }
@@ -277,13 +282,13 @@ func TestMachineWords_TheTableIsACopy(t *testing.T) {
 func TestMachineWords_WhereAllowedIsPinned(t *testing.T) {
 	require.Equal(t, []string{"heard", "deed", "seen", "barred", "approached"}, beatsWhere(func(b BeatWord) bool { return b.Scoped }))
 	require.Equal(t, []string{"heard", "seen", "topic", "barred", "approached"}, beatsWhere(func(b BeatWord) bool { return b.Names }))
-	require.Equal(t, []string{"time", "turn", "seen", "barred", "approached"}, beatsWhere(func(b BeatWord) bool { return b.Picks }))
+	require.Equal(t, []string{"time", "turn", "seen", "barred", "approached", "dealt", "rolled"}, beatsWhere(func(b BeatWord) bool { return b.Picks }))
 	require.Equal(t, []string{"time", "turn"}, beatsWhere(func(b BeatWord) bool { return b.Timed }))
 	claim, _ := ConditionWordOf("heard.claim")
 	require.Equal(t, []string{"heard"}, claim.allowedOn())
 	noted, _ := ConditionWordOf("noted:x")
 	require.Equal(t, []string{"heard", "seen", "topic", "topic:", "barred", "approached"}, noted.allowedOn())
-	require.Equal(t, []string{"time", "turn", "heard", "deed", "seen", "fact", "topic", "clock:world", "clock:fight", "barred", "approached"}, MachineBeats)
+	require.Equal(t, []string{"time", "turn", "heard", "deed", "seen", "fact", "topic", "clock:world", "clock:fight", "barred", "approached", "dealt", "rolled"}, MachineBeats)
 }
 
 // TestMachineWords_PublishesRealBeatsOnly holds the published view to the
@@ -332,7 +337,8 @@ func TestMachineWords_AboutIsTheNamesColumn(t *testing.T) {
 // list of targeted reactions (wakebeats.go react: seen, barred, approached) to the
 // table: the beats a step may pick on that the clock does not raise.
 func TestMachineWords_TargetedReactionsArePickingBeats(t *testing.T) {
-	require.Equal(t, []string{string(beatSeen), string(beatBarred), string(beatApproached)},
+	// THE TWO TABLE BEATS PICK TOO (rpg-project#1562): stepped by TableTurn, not landed.
+	require.Equal(t, []string{string(beatSeen), string(beatBarred), string(beatApproached), string(TableBeatDealt), string(TableBeatRolled)},
 		beatsWhere(func(b BeatWord) bool { return b.Picks && !b.Timed }))
 }
 
@@ -361,6 +367,8 @@ func TestMachineWords_LabelsArePinned(t *testing.T) {
 		"beat turn":        {"its turn in a fight", ""},
 		"beat heard":       {"hears something", ""},
 		"beat deed":        {"a deed is done", ""},
+		"beat dealt":       {"a hand is dealt to it", ""},
+		"beat rolled":      {"it sees its roll", ""},
 		"beat seen":        {"sees someone", ""},
 		"beat fact":        {"learns a fact", "learns {id}"},
 		"beat topic":       {"notes a topic about someone", "notes {id} about someone"},

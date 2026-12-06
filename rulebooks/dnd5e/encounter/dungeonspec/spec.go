@@ -1924,6 +1924,22 @@ type AnswerSpec struct {
 	//	    - { weight: 1, play: careful }
 	Play *string `yaml:"play,omitempty"`
 
+	// Keep, Turn and Watch are a TABLE MOVE (rpg-project#1562, ruling 21): what
+	// a creature does at a table game. They are legal in a list a `dealt` or
+	// `rolled` step picks, and the list takes nothing else. Several on one row
+	// are the parts of one move (turn, then keep); the table turns the words
+	// into dice. `number:` in the row's `when` reads what the table hands
+	// ([MoveNumbers]).
+	//
+	//	table:
+	//	  moves:
+	//	    - { when: { number: { name: showing.3, at_least: 2 } }, keep: { faces: [3] } }
+	//	    - { turn: worst, keep: { best: 2 } }
+	//	    - { watch: true }
+	Keep  *KeepSpec `yaml:"keep,omitempty"`
+	Turn  *string   `yaml:"turn,omitempty"`
+	Watch *bool     `yaml:"watch,omitempty"`
+
 	// Away walks away from the selected member for the turn's movement —
 	// the coward's run. `time` only.
 	//
@@ -3226,11 +3242,59 @@ func knownSelectorWord(word string) bool {
 	return false
 }
 
-// errActivateShape is what an `activate` that is not one word is refused with.
+// KeepSpec is `keep: { best: N }`, `{ best_scores: K }` or `{ faces: [...] }`:
+// which dice a move keeps. EXACTLY ONE is written. The table reads them, never
+// this dialect.
+type KeepSpec struct {
+	// Best keeps the best N dice showing.
+	Best *int `yaml:"best,omitempty"`
+	// BestScores keeps every die that scores as much as the Kth best score.
+	BestScores *int `yaml:"best_scores,omitempty"`
+	// Faces keeps every die showing one of these faces of the game's die.
+	Faces []int `yaml:"faces,omitempty"`
+}
+
+// The sentences a table move's words are refused with.
+const (
+	errKeepShape  = "`keep` is one rule: `keep: { best: 2 }`, `keep: { best_scores: 2 }` or `keep: { faces: [3, 1] }`"
+	errTurnShape  = "`turn` is one word: `turn: worst`"
+	errWatchShape = "`watch` is yes or no: `watch: true` or `watch: false`"
+)
+
+// errPlayShape is what a `play` that is not one word is refused with.
 const errPlayShape = "`play` names one way of playing by its word: `play: careful`"
 
 // errActivateShape is what an `activate` that is not one word is refused with.
 const errActivateShape = "`activate` names one ability by its word, as a stat block's `lets` writes it: `activate: second wind`"
+
+// keepShape judges a `keep` node: a mapping of exactly one of `best`,
+// `best_scores` (whole numbers) or `faces` (a list of whole numbers), at the
+// node, before a decode says it in the decoder's voice.
+func keepShape(n *yaml.Node) error {
+	if n.Kind != yaml.MappingNode || len(n.Content) != 2 {
+		return fmt.Errorf("line %d: %s", n.Line, errKeepShape)
+	}
+	value := n.Content[1]
+	switch n.Content[0].Value {
+	case "best", "best_scores":
+		if value.Kind != yaml.ScalarNode || value.ShortTag() != "!!int" {
+			return fmt.Errorf("line %d: %s", value.Line, errKeepShape)
+		}
+	case "faces":
+		if value.Kind != yaml.SequenceNode {
+			return fmt.Errorf("line %d: %s", value.Line, errKeepShape)
+		}
+		for _, face := range value.Content {
+			if face.Kind != yaml.ScalarNode || face.ShortTag() != "!!int" {
+				return fmt.Errorf("line %d: %s", face.Line, errKeepShape)
+			}
+		}
+	default:
+		return fmt.Errorf("line %d: %s", n.Line, errKeepShape)
+	}
+
+	return nil
+}
 
 // isPlainString is whether a node is a scalar the decoder reads as a string.
 func isPlainString(n *yaml.Node) bool {
@@ -3273,8 +3337,19 @@ func (r *AnswerSpec) UnmarshalYAML(value *yaml.Node) error {
 		if key == "play" && !isPlainString(value.Content[i+1]) {
 			return fmt.Errorf("line %d: %s", value.Content[i+1].Line, errPlayShape)
 		}
+		if key == "turn" && !isPlainString(value.Content[i+1]) {
+			return fmt.Errorf("line %d: %s", value.Content[i+1].Line, errTurnShape)
+		}
+		if key == "watch" && (value.Content[i+1].Kind != yaml.ScalarNode || value.Content[i+1].ShortTag() != "!!bool") {
+			return fmt.Errorf("line %d: %s", value.Content[i+1].Line, errWatchShape)
+		}
+		if key == "keep" {
+			if err := keepShape(value.Content[i+1]); err != nil {
+				return err
+			}
+		}
 		switch key {
-		case "weight", "say", "loudness", "activity", "when", "fact", "flee", "hold", "attack", "toward", "dash", "activate", "play", "away",
+		case "weight", "say", "loudness", "activity", "when", "fact", "flee", "hold", "attack", "toward", "dash", "activate", "play", "keep", "turn", "watch", "away",
 			"search", "use", "with", "as", "give", "take", "tells", "relocate", "apply_status":
 		default:
 			return fmt.Errorf("line %d: field %s not found in type dungeonspec.AnswerSpec",

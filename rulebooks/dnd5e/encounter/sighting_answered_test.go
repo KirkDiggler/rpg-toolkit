@@ -146,7 +146,7 @@ func TestOnlyTheThreeReactionsMayPick(t *testing.T) {
 		require.Error(t, err, on)
 		refused := StepRefusals(err)
 		require.Len(t, refused, 1, on)
-		require.Equal(t, "selection is only authorized on time, turn, seen, barred or approached, not \""+on+"\"", refused[0].Message)
+		require.Equal(t, "selection is only authorized on time, turn, seen, barred, approached, dealt or rolled, not \""+on+"\"", refused[0].Message)
 	}
 }
 

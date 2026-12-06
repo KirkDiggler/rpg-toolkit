@@ -469,6 +469,15 @@ var machineBeatWords = []BeatWord{
 		About: "the one {who} hailed",
 		Short: "when someone comes within its distance in its sight",
 		Long:  "when someone's step brings them within {whose} distance (the step's own `within`) and {who} sees them"},
+	// THE TWO TABLE BEATS (rpg-project#1562, ruling 21): stepped on his own
+	// machine by Encounter.TableTurn, in a player's move, and never landed on
+	// the world clock. Nothing is told to anyone.
+	{Word: string(TableBeatDealt), Written: writtenOn, Picks: true, Label: "a hand is dealt to it",
+		Short: "when a hand is dealt to it at a table game",
+		Long:  "when a hand is dealt to {who} at a table game (asked once a hand, before {whose} first roll)"},
+	{Word: string(TableBeatRolled), Written: writtenOn, Picks: true, Label: "it sees its roll",
+		Short: "when it sees its roll at a table game",
+		Long:  "when {who} sees {whose} roll under the cup at a table game (asked after each roll)"},
 	{Word: deedPrefix, Written: writtenOn, Open: SlotDeed, Scoped: true, Label: "{id} is done",
 		Args:  []Arg{argOpen(SlotDeed, WhenDeeds...)},
 		Short: "when the deed {id} is done",
