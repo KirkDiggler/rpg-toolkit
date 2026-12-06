@@ -52,7 +52,7 @@ func TestAGuardKeepsByAWayTheGameDefines(t *testing.T) {
 // encounter adds fails here until the session carries it onto the table's own
 // way, so it cannot be silently dropped.
 func TestEveryFieldOfACompiledWayIsMapped(t *testing.T) {
-	mapped := map[string]string{"Keep": "Keep", "KeepFaces": "KeepFaces", "Watch": "Watch"}
+	mapped := map[string]string{"Keep": "Keep", "KeepFaces": "KeepFaces", "Watch": "Watch", "Turn": "Turn"}
 	// justified is the fields the session knows it does not carry yet, each with why.
 	justified := map[string]string{}
 	typ := reflect.TypeOf(dungeonspec.CompiledWay{})
