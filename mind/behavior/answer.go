@@ -148,6 +148,15 @@ type Answer struct {
 	// did before the word existed and no compiled table moves.
 	Play string `json:",omitempty"`
 
+	// Move is what the creature does at a table game (rpg-project#1562): the
+	// keep, turn and watch words, carried and never read here ([Move]). A row
+	// that moves is a candidate whenever its own `when` holds, loads at 100
+	// like `play`, and counts as ONE word however many parts it says.
+	//
+	// OMITTED WHEN NIL, so a row that moves nothing marshals exactly as it
+	// did before the word existed and no compiled table moves.
+	Move *Move `json:",omitempty"`
+
 	// Away walks away from the selected member, this turn's movement — the
 	// coward's run. Command's and Dissonant Whispers' compelled walks keep
 	// their own engine-driven its own router path and do not pass through the
@@ -253,6 +262,11 @@ func (a *Answer) validate(nest int) error {
 			return err
 		}
 	}
+	if a.Move != nil {
+		if err := a.Move.validate(); err != nil {
+			return err
+		}
+	}
 	if a.Search != nil && a.Search.Distance < 1 {
 		return fmt.Errorf("`search` distance %d: a search walks at least one cell: %w",
 			a.Search.Distance, ErrBadSearch)
@@ -330,7 +344,7 @@ func (a *Answer) words() []string {
 		set  bool
 	}{
 		{"`hold`", a.Hold}, {"`attack`", a.Attack != nil}, {"`toward`", a.Toward != nil},
-		{"`dash`", a.Dash != nil}, {"`activate`", a.Activate != ""}, {"`play`", a.Play != ""}, {"`away`", a.Away != nil}, {"`flee`", a.Flee}, {"`search`", a.Search != nil},
+		{"`dash`", a.Dash != nil}, {"`activate`", a.Activate != ""}, {"`play`", a.Play != ""}, {"`move`", a.Move != nil}, {"`away`", a.Away != nil}, {"`flee`", a.Flee}, {"`search`", a.Search != nil},
 		{"`say`", a.Say != ""}, {"`fact`", a.Fact != ""}, {"`activity`", a.Activity != nil},
 	} {
 		if w.set {
