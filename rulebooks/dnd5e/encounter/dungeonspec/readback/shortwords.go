@@ -128,6 +128,9 @@ func (b *builder) shortRow(a behavior.Answer) string {
 	if a.Activate != "" {
 		does = append(does, "activates "+said(a.Activate))
 	}
+	if a.Play != "" {
+		does = append(does, "plays "+quote(a.Play))
+	}
 	if a.Away != nil {
 		does = append(does, "moves away from "+shortSelector(a.Away, b.actorWords(a)))
 	}

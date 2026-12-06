@@ -1,0 +1,66 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package readback
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
+)
+
+// answerWord is one thing a table row can do, set alone on an otherwise empty
+// row: the walk below says it in full and folded and fails if either says
+// "does nothing". A field of [behavior.Answer] that is not listed here, or
+// among the modifiers, fails the walk, so a new word cannot be forgotten in
+// the fold.
+var answerWords = map[string]func(*behavior.Answer){
+	"Say":      func(a *behavior.Answer) { a.Say = "Hello" },
+	"Activity": func(a *behavior.Answer) { a.Say = "Hello"; a.Activity = &behavior.ActivityCue{Ref: "wave", Cycles: 2} },
+	"Flee":     func(a *behavior.Answer) { a.Flee = true },
+	"Hold":     func(a *behavior.Answer) { a.Hold = true },
+	"Attack":   func(a *behavior.Answer) { a.Attack = &behavior.Selector{Word: behavior.SelectorEnemy} },
+	"Toward":   func(a *behavior.Answer) { a.Toward = &behavior.Selector{Word: behavior.SelectorEnemy} },
+	"Dash":     func(a *behavior.Answer) { a.Dash = &behavior.Selector{Word: behavior.SelectorEnemy} },
+	"Away":     func(a *behavior.Answer) { a.Away = &behavior.Selector{Word: behavior.SelectorEnemy} },
+	"Activate": func(a *behavior.Answer) { a.Activate = "second-wind" },
+	"Play":     func(a *behavior.Answer) { a.Play = "careful" },
+	"Search":   func(a *behavior.Answer) { a.Search = &behavior.Search{Distance: 3, Heading: behavior.HeadingWent} },
+	"Rows":     func(a *behavior.Answer) { a.Rows = []behavior.Answer{{Weight: 1, Play: "careful"}} },
+}
+
+// answerModifiers are the fields of a row that change how its deed is said but
+// are not a deed: they say nothing alone.
+var answerModifiers = map[string]bool{
+	"Weight": true, "Loudness": true, "When": true, "Fact": true, "As": true, "From": true, "Params": true,
+}
+
+func TestEveryAnswerWordTheFullWordingSaysIsSaidInTheFoldToo(t *testing.T) {
+	b := &builder{names: map[string]string{}, bundleSaid: map[string]string{}}
+	typ := reflect.TypeOf(behavior.Answer{})
+	for i := 0; i < typ.NumField(); i++ {
+		name := typ.Field(i).Name
+		_, isWord := answerWords[name]
+		require.True(t, isWord || answerModifiers[name], "the row word %q has no words in this list: say it in the full wording and in the fold, then list it", name)
+	}
+	for name, set := range answerWords {
+		row := behavior.Answer{Weight: 1}
+		set(&row)
+		full, _ := b.rowWords(row, "the guard")
+		require.NotContains(t, full, "does nothing", "the full wording says %q", name)
+		require.NotContains(t, b.shortRow(row), "does nothing", "the folded wording says %q", name)
+	}
+}
+
+func TestAPlayRowIsFoldedWithItsWayItsWeightAndItsCondition(t *testing.T) {
+	forty := 40
+	b := &builder{names: map[string]string{}, bundleSaid: map[string]string{}}
+	require.Equal(t, "plays `careful`", b.shortRow(behavior.Answer{Weight: 1, Play: "careful"}))
+	require.Equal(t, "plays `reckless` (weight 3)", b.shortRow(behavior.Answer{Weight: 3, Play: "reckless"}))
+	got := b.shortRow(behavior.Answer{Weight: 1, Play: "watcher", When: []behavior.When{{Number: &behavior.NumberWhen{Name: "pot", AtLeast: &forty}}}})
+	require.True(t, strings.HasSuffix(got, "→ plays `watcher`"), got)
+}

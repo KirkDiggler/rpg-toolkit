@@ -19,6 +19,9 @@ type foldInfo struct {
 	done bool
 	// state is the routine state a post or a wake belongs to.
 	state string
+	// answers is the list a routine state's game ask is answered from, when the
+	// state names one (a state statement's own fold).
+	answers string
 	// verdict is a row's or a grant's: "win", "miss" or "said".
 	verdict string
 	// site names the place a hub lists this statement under ("a win of
