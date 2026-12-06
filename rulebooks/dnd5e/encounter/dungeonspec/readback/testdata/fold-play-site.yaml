@@ -1,0 +1,157 @@
+# EVERY NAME, WEIGHT AND LINE IN THIS FILE IS THE LEAD'S PLACEHOLDER (Kirk's to change).
+# gambler-1 is two states, sober and drunk, each naming the list a game's ask is
+# answered from (ruling 20 on rpg-project#851). The drink is a line that TELLS him
+# the topic `had-a-drink`, which moves him sober -> drunk inside the same line.
+# A line's row grants ONE thing, so the row tells the topic and no longer gives
+# the `drunk` status (the statuses block stays declared for the placeholders).
+# TABLE GAMES WALK (rpg-project#1458, S6): one open room, two off-duty
+# guards and their Lady's Favor table. The party starts between them, so a
+# player can sit down at once, deal and play a hand with nothing to cross.
+#   off-duty-gambler-1 (-1,0) and off-duty-gambler-2 (1,0) stand on either
+#   side of the party start (0,0); their faction is neutral to the party.
+version: 5
+key: table-games-walk
+play: {void: transparent, lighting: bright, standing: centre-covered}
+
+# The guard template is copied from content/reference-keep.yaml (name changed to the gamblers').
+templates:
+  guard:
+    base: dnd5e:monsters:human
+    name: Off-duty gambler
+    hitDice: 2d8
+    armor: dnd5e:armor:chain-shirt
+    abilities: {str: 13, con: 12, wis: 11}
+    skills: [perception]
+    actions: ['dnd5e:weapons:spear']
+
+factions:
+  - id: off-duty
+
+dispositions:
+  - {between: [off-duty, party], stance: neutral}
+
+# PLACEHOLDERS OF THE LEAD'S, so a guard's machine has something to do. Every
+# name, word, number and weight from here to `games:` is Kirk's to change.
+statuses:
+  drunk:
+    name: Drunk
+    changes:
+      - disadvantage: attacks
+    maintenance: [ { ends_on: rest } ]
+    again: ignored
+
+conversations:
+  the-rounds:
+    lines:
+      - id: pour
+        say: Have one on the house.
+        success:
+          - say: Cheers.
+            give: { topic: had-a-drink, to: spoken_to, about: speaker }
+
+behaviorDefinitions:
+  # gambler-1: careful while sober; once told he has had a drink, he rolls among three ways.
+  gambler-one:
+    recipe:
+      ref: site:behaviors:gambler-one
+      initial: sober
+      states:
+        sober:
+          play: steady
+          transitions:
+            - on: time
+              do:
+                - pick: time
+            - on: topic:had-a-drink
+              to: drunk
+              reason: he has had a drink
+        drunk:
+          play: wild
+          transitions:
+            - on: time
+              do:
+                - pick: time
+    table:
+      time: [ { hold: {} } ]
+      steady: [ { play: careful } ]
+      wild:
+        - { play: reckless, weight: 3 }
+        - { play: only-threes, weight: 2 }
+        - { play: best-two, weight: 1 }
+  # gambler-2: plays best-two, and watches for cheating once the pot is worth it.
+  gambler-two:
+    recipe:
+      ref: site:behaviors:gambler-two
+      initial: ready
+      states:
+        ready:
+          transitions:
+            - on: time
+              do:
+                - pick: time
+    table:
+      time: [ { hold: {} } ]
+      table:
+        - { when: [{ number: { name: pot, at_least: 40 } }], play: watcher }
+        - { play: best-two }
+
+games:
+  ladys-favor:
+    name: Lady's Favor
+    dice: 5
+    sides: 6
+    keepAtLeast: 1
+    rollBeatSeconds: 3
+    faceScores: [1, 2, 0, 4, 5, 6]
+    wins: low
+    cheats:
+      - {name: palm, kind: turn, usesPerHand: 3}
+    slots: [Wish, Wager, Leap, Favor, Fortune]
+    ways:
+      only-threes: { keepFaces: [3] }
+      watcher: { keep: best-two, watch: always }
+
+gameTables:
+  - id: mess-hall-table
+    name: The mess hall table
+    game: ladys-favor
+    pay: pot
+    stake: "2 sp"
+    cheats: [palm]
+    seats:
+      - {npc: off-duty-gambler-1, purse: "3 gp"}
+      - {npc: off-duty-gambler-2, purse: "3 gp"}
+
+room:
+  version: 3
+  id: table-games-walk
+  name: Table games walk
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene: {version: 1, id: table-games-walk-scene, name: Table games walk, items: [], groups: []}
+  room:
+    implicitRegionId: mess
+    regions:
+      - id: mess
+        name: Mess hall
+        lighting: {intensity: 1}
+        cells:
+          - {r: -2, q: [[-3, 3]]}
+          - {r: -1, q: [[-3, 3]]}
+          - {r: 0, q: [[-3, 3]]}
+          - {r: 1, q: [[-3, 3]]}
+          - {r: 2, q: [[-3, 3]]}
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    partyStart: {q: 0, r: 0}
+    monsterDeclarations:
+      - {id: off-duty-gambler-1, ref: 'dnd5e:monsters:guard', startingCell: {location: {q: -1, r: 0}}}
+      - {id: off-duty-gambler-2, ref: 'dnd5e:monsters:guard', startingCell: {location: {q: 1, r: 0}}}
+    monsterBindings:
+      off-duty-gambler-1:
+        faction: off-duty
+        options:
+          - use: the-rounds
+        behaviors: [ { id: gambler-one, use: gambler-one } ]
+      off-duty-gambler-2:
+        faction: off-duty
+        behaviors: [ { id: gambler-two, use: gambler-two } ]
