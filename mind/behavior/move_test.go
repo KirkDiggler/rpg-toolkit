@@ -149,3 +149,13 @@ func (s *MoveSuite) TestTheRecordReadsTheMove() {
 	s.Require().NoError(err)
 	s.NotContains(string(plain), "Move")
 }
+
+// TestAKeepSaysOnlyItsRule: a keep marshals the one rule it names, no zeros.
+func (s *MoveSuite) TestAKeepSaysOnlyItsRule() {
+	raw, err := json.Marshal(behavior.Answer{Weight: 1, Move: &behavior.Move{Keep: &behavior.Keep{Faces: []int{3}}}})
+	s.Require().NoError(err)
+	s.Contains(string(raw), `"Move":{"Keep":{"Faces":[3]}}`)
+	best, err := json.Marshal(behavior.Keep{Best: 2})
+	s.Require().NoError(err)
+	s.JSONEq(`{"Best":2}`, string(best))
+}

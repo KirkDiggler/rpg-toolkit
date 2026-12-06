@@ -41,10 +41,10 @@ type Move struct {
 // Keep is the dice a move keeps: EXACTLY ONE of its three parts is set.
 type Keep struct {
 	// Best keeps the best N dice showing.
-	Best int `json:",omitempty"`
+	Best int `json:",omitzero"`
 
 	// BestScores keeps every die that scores as much as the Kth best score.
-	BestScores int `json:",omitempty"`
+	BestScores int `json:",omitzero"`
 
 	// Faces keeps every die showing one of these faces.
 	Faces []int `json:",omitempty"`
