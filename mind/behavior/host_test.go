@@ -182,6 +182,13 @@ func (s *HostSuite) TestTheJudgeIsAskedOnlyAboutRowsWhoseWhenHolds() {
 	_, err = s.pick(table, behavior.PickInput{Judge: fails, Facts: behavior.Facts{Numbers: map[string]int{pot: 100}}})
 	s.Require().ErrorIs(err, behavior.ErrSilent)
 	s.Zero(fails.asked, "a row whose when fails never reaches the judge")
+
+	verdict, err := s.pickVerdict(table, fails)
+	s.Require().NoError(err)
+	s.Require().Len(verdict, 1)
+	s.False(verdict[0].Held)
+	s.True(verdict[0].Affordable, "out by its condition, as a typed row's verdict reads; nothing asked the sender")
+	s.Zero(fails.asked)
 }
 
 // TestTheJudgeIsAskedInsideGroups: a group whose only rows are closed host

@@ -581,3 +581,82 @@ func (s *composerSuite) TestAHostAnswerSurvivesDecideByteForByte() {
 	s.Require().NoError(err)
 	s.Equal(string(odd), string(out.Pick.Answer.Host))
 }
+
+// mutatingJudge writes into the row it is handed, as a careless sender might.
+type mutatingJudge struct{}
+
+func (mutatingJudge) Open(row *behavior.Answer, _ behavior.Facts) bool {
+	if len(row.Host) > 5 {
+		row.Host[5] = '9'
+	}
+
+	return true
+}
+func (mutatingJudge) Kind(*behavior.Answer) string { return "" }
+
+// loopSpec picks `work` on every tick, so one definition is asked again.
+func loopSpec(row behavior.Answer) behavior.InstanceSpec {
+	spec := hostSpecWith(row)
+	spec.Recipe.States["spent"] = machine.State{Transitions: []machine.Transition{{
+		On: composeTick, Do: []machine.Act{{Pick: "work"}},
+	}}}
+
+	return spec
+}
+
+func (s *composerSuite) decideHost(composer *behavior.Composer, at uint64, judge behavior.RowJudge) *behavior.PickOutput {
+	out, err := composer.Decide(context.Background(), &behavior.DecideInput{
+		On: composeTick, Event: at, Now: at, Die: &facedDie{face: 1}, Judge: judge,
+	})
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Pick)
+
+	return out.Pick
+}
+
+// TestTheStoredHostAnswerIsNotTheCallers: bytes the caller keeps writing to
+// never reach the composer's definition.
+func (s *composerSuite) TestTheStoredHostAnswerIsNotTheCallers() {
+	mine := jsonv1.RawMessage(`{"b":1,"a":[2]}`)
+	config := compositionConfig(loopSpec(behavior.Answer{Weight: 1, Host: mine}))
+	composer, err := behavior.NewComposer(&config)
+	s.Require().NoError(err)
+	mine[0] = 'X'
+	config.Instances[0].Table["work"][0].Host[1] = 'Y'
+
+	pick := s.decideHost(composer, 1, nil)
+	s.Equal(`{"b":1,"a":[2]}`, string(pick.Answer.Host))
+}
+
+// TestAJudgeWritingIntoARowChangesNothingStored: the row a judge is handed is
+// a copy; the next pick still reads the definition as it was written.
+func (s *composerSuite) TestAJudgeWritingIntoARowChangesNothingStored() {
+	config := compositionConfig(loopSpec(behavior.Answer{Weight: 1, Host: jsonv1.RawMessage(`{"b":1,"a":[2]}`)}))
+	composer, err := behavior.NewComposer(&config)
+	s.Require().NoError(err)
+	before := composer.ToData().Instances[0].Definition
+
+	first := s.decideHost(composer, 1, mutatingJudge{})
+	s.Equal(`{"b":9,"a":[2]}`, string(first.Answer.Host), "the judge wrote into its own copy")
+	second := s.decideHost(composer, 2, &openJudge{open: true})
+	s.Equal(`{"b":1,"a":[2]}`, string(second.Answer.Host), "the next pick reads the stored answer")
+	s.Equal(before, composer.ToData().Instances[0].Definition)
+}
+
+// TestAHostTwoGroupsDeepSurvivesDecideDetached: byte for byte through two
+// groups, and a caller's edit of the result never reaches the next pick.
+func (s *composerSuite) TestAHostTwoGroupsDeepSurvivesDecideDetached() {
+	odd := jsonv1.RawMessage("{ \"b\" : 1,\n \"a\":[ 2 ] }")
+	deep := behavior.Answer{Weight: 1, Rows: []behavior.Answer{{Weight: 1, Rows: []behavior.Answer{
+		{Weight: 1, Host: odd},
+	}}}}
+	config := compositionConfig(loopSpec(deep))
+	composer, err := behavior.NewComposer(&config)
+	s.Require().NoError(err)
+
+	first := s.decideHost(composer, 1, nil)
+	s.Equal(string(odd), string(first.Answer.Host))
+	first.Answer.Host[0] = 'X'
+	second := s.decideHost(composer, 2, nil)
+	s.Equal(string(odd), string(second.Answer.Host), "detached from the stored definition")
+}

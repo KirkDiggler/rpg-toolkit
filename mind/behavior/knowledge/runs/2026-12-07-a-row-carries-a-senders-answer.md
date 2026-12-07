@@ -27,3 +27,4 @@ Slice S2 of the one-door plan, part of [rpg-project#1583](https://github.com/Kir
 
 - The judge is asked only about a host row whose `when` all hold; a host answer survives `NewComposer` and `Decide` byte for byte (the copy's encoder tidied its whitespace, so the original bytes are put back); `Validate` refuses a repeated member name by `ErrBadHost`, with the strict decoder the copy uses; `NewComposer` checks rows before it copies them, so that refusal wins over a raw decoder error.
 - `Validate` does not count outcome words for any pair of words; `NewComposer` refuses a host row that also carries a typed word.
+- A host row whose `when` fails reads as a typed row's does (held false, affordable true: never asked of the sender). The stored host bytes are detached from the caller's, from a judge's writes and through nested groups.
