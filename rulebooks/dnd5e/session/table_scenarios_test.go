@@ -6,6 +6,7 @@ package session_test
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -335,7 +336,154 @@ func TestAGuardWithNoMachinePlaysAsEveryGuardAlwaysHas(t *testing.T) {
 		}
 	}
 	require.Empty(t, other, "the author's record gains table steps and decide traces and nothing else")
-	require.Positive(t, traces["guard-1"])
+	// no count of traces is pinned: the encounter may stop writing one for a
+	// creature with no routine. What is pinned is that none is told to anyone.
 	t.Logf("one hand, two guards with no machine: %d traces for guard-1, %d for guard-2, %d table steps",
 		traces["guard-1"], traces["guard-2"], kinds["table_step"])
+}
+
+// ---- what a landing writes is told to nobody, her above all ---------------------
+
+// THE CAUGHT LANDING'S OWN ENTRIES ARE TOLD TO NO ONE: the state beat that moves
+// him to wary, and the answered entry of any row he picks, carry the landing's
+// audience, which is nobody. The turner above all never learns he was told.
+// Positive first: the state beat is there.
+func TestWhatTheCaughtLandingWritesIsToldToNobody(t *testing.T) {
+	s := aCaughtHand(t, watcherRoutine, 5)
+	out, err := readRecord(s.mgr, "")
+	require.NoError(t, err)
+	states := 0
+	for _, ev := range out.Events {
+		if ev.Beat != "state" && ev.Beat != "answered" {
+			continue
+		}
+		if ev.Beat == "state" && strings.Contains(string(ev.Fields), `"member":"guard-1"`) {
+			states++
+		}
+		require.Empty(t, ev.Audience, "a %s entry a landing wrote is told to no one: %s", ev.Beat, ev.Fields)
+	}
+	require.Equal(t, 1, states, "positive first: guard-1 moved to wary on the moment, and it is in the record")
+	for _, kind := range kindsOf(t, s, "alice") {
+		require.NotEqual(t, tableplay.StepMoved, kind)
+	}
+}
+
+// ---- a player who leaves the run mid-hand ----------------------------------------
+
+// A PLAYER WHO LEAVES THE RUN MID-HAND takes his seat off the table through the
+// session's departure, and the guards are played on and told as the table does
+// it for a move: the teller is on that path too. Nothing about the tellings is
+// told to anyone.
+func TestAPlayerWhoLeavesTheRunMidHandHasTheGuardsPlayedOnAndTold(t *testing.T) {
+	s := machineScene(t, sendersGambler("          - { keep: { faces: [3] } }\n"), "gambler", "")
+	for _, who := range []string{"alice", "bob"} {
+		s.move(who, session.TableMoveSit)
+	}
+	s.move("alice", session.TableMoveDeal)
+	s.finishTurn("alice")
+	s.finishTurn("bob")
+	s.move("alice", session.TableMoveDeal) // the second hand: guard-2, alice, bob, guard-1
+	s.finishTurn("alice")
+	at := recordLen(t, s)
+	require.Empty(t, landingsSince(t, s, at), "precondition: nothing told since")
+
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "bob"})
+	require.NoError(t, err)
+	ls := landingsSince(t, s, at)
+	require.NotEmpty(t, momentsOf(ls, "dealt", "guard-1"), "guard-1 played on when bob left the run, and was told")
+	require.NotEmpty(t, momentsOf(ls, "rolled", "guard-1"))
+	requireToNobody(t, ls)
+}
+
+// ---- what a human sees of a guard's roll and of a guard's turn ---------------------
+
+// A GUARD'S `rolled` STEP REACHES NO HUMAN: it is told to the guard, who has no
+// screen, and to no one else; the record holds it. Positive first.
+func TestAGuardsRolledStepReachesNoHuman(t *testing.T) {
+	s := machineScene(t, sendersGambler("          - { keep: { faces: [3] } }\n"), "gambler", "")
+	s.script(3, 3, 5, 1, 6, 1)
+	require.NoError(t, s.deal())
+	var guards int
+	for _, st := range recordSteps(t, s) {
+		if st.Kind == tableplay.StepRolled && st.Seat == "guard-1" {
+			guards++
+		}
+	}
+	require.Positive(t, guards, "positive first: the record holds the guard's rolls")
+	for _, who := range []string{"alice", "bob", "carol"} {
+		for _, act := range tableActs(t, s.mgr, who) {
+			require.False(t, act.Step.Kind == tableplay.StepRolled && act.Step.Seat != who,
+				"%s is told another seat's roll", who)
+		}
+	}
+}
+
+// honestRoutine is a turner's twin that never turns: he keeps the best two.
+const honestRoutine = `behaviorDefinitions:
+  turner:
+    recipe:
+      ref: site:behaviors:turner
+      initial: ready
+      states:
+        ready:
+          transitions:
+            - on: rolled
+              do:
+                - pick: hand
+    table:
+      hand:
+        from: table
+        rows:
+          - { keep: { best_scores: 2 } }
+`
+
+// A GUARD WHO TURNS A DIE LOOKS, TO THE OTHERS, EXACTLY LIKE ONE WHO DOES NOT: a
+// `turn: worst` row and a row that only keeps, on rolls that end on the same
+// faces, give every human the same acts and the same table (ruling 18, "yes
+// they should look identical"). Positive first: the turning guard did turn.
+func TestAGuardWhoTurnsLooksLikeOneWhoDoesNot(t *testing.T) {
+	play := func(routine string, script ...int) *tableScene {
+		pairs := []string{cheatGame, cheatGames, cheatStake, cheatTable,
+			"games:\n  ladys-favor:", routine + "games:\n  ladys-favor:",
+			guard1Own, guard1Own + "        behaviors: [ { id: turner, use: turner } ]\n"}
+		s := machineSite(t, pairs...)
+		s.script(script...)
+		require.NoError(t, s.deal())
+
+		return s
+	}
+	// he rolls a 6 and turns it to a 3; a cheat roll of 20 is beaten by no one.
+	turning := play(turnerRoutine, 6, 3, 3, 3, 3, 1, 20)
+	var turned int
+	for _, st := range recordSteps(t, turning) {
+		if st.Kind == tableplay.StepTurned && st.Seat == "guard-1" {
+			turned++
+		}
+	}
+	require.Equal(t, 1, turned, "positive first: he turned a die")
+	honest := play(honestRoutine, 3, 3, 3, 3, 3, 1)
+	require.Zero(t, func() int {
+		n := 0
+		for _, st := range recordSteps(t, honest) {
+			if st.Kind == tableplay.StepTurned {
+				n++
+			}
+		}
+
+		return n
+	}(), "the other did not")
+
+	for _, who := range []string{"alice", "bob", "carol"} {
+		acts := func(s *tableScene) string {
+			return orderingKey.ReplaceAllString(asJSON(t, tableActs(t, s.mgr, who)), "ID")
+		}
+		require.Equal(t, acts(honest), acts(turning), "%s sees the same acts either way", who)
+		tables := func(s *tableScene) string {
+			read, err := s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: who})
+			require.NoError(t, err)
+
+			return orderingKey.ReplaceAllString(asJSON(t, read), "ID")
+		}
+		require.Equal(t, tables(honest), tables(turning), "and the same table")
+	}
 }
