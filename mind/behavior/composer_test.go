@@ -5,6 +5,7 @@ package behavior_test
 
 import (
 	"context"
+	jsonv1 "encoding/json"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -465,4 +466,64 @@ func (s *composerSuite) TestATableWithoutLoudnessKeepsItsDigest() {
 	s.Require().NoError(err)
 	s.NotEqual(composer.ToData().Instances[0].Definition, louder.ToData().Instances[0].Definition,
 		"an authored loudness is part of the definition")
+}
+
+// openJudge is a host row's judge whose answer the test flips between calls.
+type openJudge struct{ open bool }
+
+func (j *openJudge) Open(*behavior.Answer, behavior.Facts) bool { return j.open }
+func (j *openJudge) Kind(*behavior.Answer) string               { return "" }
+
+func hostSpec() behavior.InstanceSpec {
+	spec := compositionSpec("worker", "work", 1)
+	spec.Table["work"] = []behavior.Answer{{Weight: 1, Host: jsonv1.RawMessage(`{"b":1,"a":[2]}`)}}
+
+	return spec
+}
+
+func (s *composerSuite) TestDecideKeepsTheStepWithoutARowUnlessAsked() {
+	decide := func(open, commit bool) (*behavior.Composer, *behavior.DecideOutput) {
+		config := compositionConfig(hostSpec())
+		composer, err := behavior.NewComposer(&config)
+		s.Require().NoError(err)
+		out, err := composer.Decide(context.Background(), &behavior.DecideInput{
+			On: composeTick, Event: uint64(1), Now: 1, Die: &exactDie{steps: []rollStep{{sides: 100, face: 1}}},
+			Judge: &openJudge{open: open}, CommitWithoutRow: commit,
+		})
+		s.Require().NoError(err)
+
+		return composer, out
+	}
+	state := func(c *behavior.Composer) string {
+		out, err := c.StateOf(&behavior.InstanceStateInput{ID: "worker"})
+		s.Require().NoError(err)
+
+		return out.State
+	}
+
+	composer, out := decide(true, false)
+	s.Equal("spent", state(composer), "positive first: an open row moves the state")
+	s.Equal(0, out.Pick.Entry)
+	s.Equal(`{"b":1,"a":[2]}`, string(out.Pick.Answer.Host), "bytes survive Decide's copy")
+
+	composer, out = decide(false, false)
+	s.Equal("ready", state(composer), "no row open, by default: the step is kept")
+	s.Equal(-1, out.Pick.Entry)
+
+	composer, out = decide(false, true)
+	s.Equal("spent", state(composer), "no row open, asked: the step commits")
+	s.Equal(-1, out.Pick.Entry)
+}
+
+func (s *composerSuite) TestNothingRollsWhenNoRowIsOpen() {
+	config := compositionConfig(hostSpec())
+	composer, err := behavior.NewComposer(&config)
+	s.Require().NoError(err)
+	die := &exactDie{}
+	out, err := composer.Decide(context.Background(), &behavior.DecideInput{
+		On: composeTick, Event: uint64(1), Now: 1, Die: die, Judge: &openJudge{},
+	})
+	s.Require().NoError(err)
+	s.Equal(-1, out.Pick.Entry)
+	s.Zero(die.used, "no row open: the die is never asked")
 }

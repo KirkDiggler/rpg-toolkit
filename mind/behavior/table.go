@@ -1041,6 +1041,8 @@ type Temper struct {
 // none: it has no word of its own, and a hidden rule reading its rows would
 // be a number the author never wrote.
 //
+// A HOST ROW LOADS BY WHAT ITS JUDGE SAYS ([Temper.factorHost]), 100 with none.
+//
 // A `play` ROW FALLS TO THE DEFAULT, 100, for the same reason: a way of playing
 // a game is no disposition toward the five this profile carries.
 //
@@ -1072,6 +1074,16 @@ func (t Temper) factor(a Answer) int {
 	default:
 		return 100
 	}
+}
+
+// factorHost is the percent a host row loads at, given the word its judge
+// names for it: [Temper.factorAs] of it, 100 for a soldier.
+func (t Temper) factorHost(kind string) int {
+	if t.Profile == (TemperProfile{}) {
+		return 100
+	}
+
+	return t.factorAs(kind)
 }
 
 // factorAs is the percent for one of [AsWords], 100 for none.
@@ -1836,6 +1848,11 @@ type PickInput struct {
 	// Die is what the roll is made on. REQUIRED once anything is eligible;
 	// [ErrNoDie] otherwise.
 	Die Die
+
+	// Judge answers for a host row ([Answer.Host]): whether it is open and
+	// which temperament word it loads as. Nil: every host row is open when
+	// its `when` holds, and loads at 100. A typed row never asks it.
+	Judge RowJudge
 }
 
 // Pick is the domain evaluator: eligibility, the loaded die, the roll, and
@@ -1865,7 +1882,7 @@ func Pick(ctx context.Context, in *PickInput) (*PickOutput, error) {
 	}
 	key, table, temper, facts, roller := in.Key, in.Table, in.Temper, in.Facts, in.Die
 	entries := table[key]
-	top, err := judge(entries, temper, facts, 0)
+	top, err := judge(entries, temper, facts, in.Judge, 0)
 	if err != nil {
 		return nil, fmt.Errorf("pick %q: %w: %w", key, ErrBadTable, err)
 	}
@@ -1950,7 +1967,7 @@ type level struct {
 // ABSENT rather than weighted zero, so the candidate list stays the honest
 // account of what could have happened, and the verdict records both answers
 // for every row.
-func judge(entries []Answer, temper Temper, facts Facts, nest int) (*level, error) {
+func judge(entries []Answer, temper Temper, facts Facts, rj RowJudge, nest int) (*level, error) {
 	lv := &level{
 		candidates: make([]Candidate, 0, len(entries)),
 		rows:       make([]RowVerdict, 0, len(entries)),
@@ -1962,18 +1979,21 @@ func judge(entries []Answer, temper Temper, facts Facts, nest int) (*level, erro
 		held := allHold(entry.When, judged)
 		var inner *level
 		var affordable bool
-		if entry.isGroup() {
+		switch {
+		case entry.isGroup():
 			// The domain's nesting bound and child eligibility remain here;
 			// selection sees one group row, never flattened children.
 			if nest+1 <= MaxGroupDepth {
 				var err error
-				inner, err = judge(entry.Rows, temper, facts, nest+1)
+				inner, err = judge(entry.Rows, temper, facts, rj, nest+1)
 				if err != nil {
 					return nil, err
 				}
 				affordable = inner.of >= 1
 			}
-		} else {
+		case entry.isHost():
+			affordable = rj == nil || rj.Open(entry, facts)
+		default:
 			affordable = facts.affords(*entry)
 		}
 		verdict := RowVerdict{Entry: i, Held: held, Affordable: affordable, Threat: judged.threat}
@@ -1982,6 +2002,9 @@ func judge(entries []Answer, temper Temper, facts Facts, nest int) (*level, erro
 		}
 		if held && affordable {
 			verdict.Weight, verdict.Percent = entry.Weight, temper.factor(*entry)
+			if entry.isHost() && rj != nil {
+				verdict.Percent = temper.factorHost(rj.Kind(entry))
+			}
 			if inner != nil {
 				if lv.inner == nil {
 					lv.inner = map[int]*level{}

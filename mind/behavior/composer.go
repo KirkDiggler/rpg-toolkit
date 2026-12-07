@@ -153,7 +153,7 @@ func checkCompositionRows(rows []Answer) error {
 		}
 		words := 0
 		for _, present := range []bool{
-			row.Hold, row.Attack != nil, row.Toward != nil, row.Dash != nil, row.Activate != "", row.Play != "", row.Move != nil,
+			row.Hold, row.Attack != nil, row.Toward != nil, row.Dash != nil, row.Activate != "", row.Play != "", row.isHost(),
 			row.Away != nil, row.Search != nil, row.Flee, row.Fact != "",
 		} {
 			if present {
@@ -235,6 +235,14 @@ type DecideInput struct {
 	Facts  Facts
 	Temper Temper
 	Die    Die
+	// Judge answers for a host row ([PickInput.Judge]). Nil: every host row
+	// is open when its `when` holds, and loads at 100.
+	Judge RowJudge
+	// CommitWithoutRow commits the selected instance's step when its pick
+	// finds no row open. False (the default): such a step keeps his blob, as
+	// a hold does, and may be asked again. Either way [PickOutput.Entry] is
+	// -1; what that pick means is the caller's reading.
+	CommitWithoutRow bool
 	// Trace requests one-pass evaluation and commit explanations.
 	Trace bool
 }
@@ -242,8 +250,10 @@ type DecideInput struct {
 // DecideOutput carries one selected table result and committed transitions.
 // Instance and Pick are empty/nil when no instance requests a selection.
 // Deferred names lower-priority requesting instances whose progress is kept.
-// A no-candidate hold is selected but does not consume that instance's step;
-// an explicitly selected Hold row does. Nothing here executes the answer.
+// A no-candidate hold is selected but does not consume that instance's step
+// (unless [DecideInput.CommitWithoutRow]); an explicitly selected Hold row
+// does. `Pick.Entry == -1` is "no row": the `Hold` answer on it is the
+// caller's reading, not a row anyone wrote. Nothing here executes the answer.
 type DecideOutput struct {
 	Instance string
 	Pick     *PickOutput
@@ -293,7 +303,7 @@ func (c *Composer) Decide(ctx context.Context, in *DecideInput) (*DecideOutput, 
 		}
 		pick, err := Pick(ctx, &PickInput{
 			Key: KeyTime, Table: Table{KeyTime: rows},
-			Facts: in.Facts, Temper: in.Temper, Die: in.Die,
+			Facts: in.Facts, Temper: in.Temper, Die: in.Die, Judge: in.Judge,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("instance %q: %w", instance.spec.ID, err)
@@ -309,7 +319,7 @@ func (c *Composer) Decide(ctx context.Context, in *DecideInput) (*DecideOutput, 
 		proposals[selected].selected = true
 	}
 	for i := range proposals {
-		if proposals[i].pick != "" && (i != selected || out.Pick.Entry == -1) {
+		if proposals[i].pick != "" && (i != selected || (out.Pick.Entry == -1 && !in.CommitWithoutRow)) {
 			continue
 		}
 		c.commit(i, &proposals[i], &out.Steps)
