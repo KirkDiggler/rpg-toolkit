@@ -17,6 +17,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
+	"github.com/KirkDiggler/rpg-toolkit/play/clock"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
@@ -147,7 +148,12 @@ func TestTheAnswerIsNotCarriedOutByTheWorld(t *testing.T) {
 	for _, entry := range read.Entries[wasAt:] {
 		require.Empty(t, entry.Tags[ActTag], "no act was opened: the landing is not a verb of the world")
 	}
-	require.Equal(t, wasAt+3, len(read.Entries), "the table's symbols, the state change and the answer, nothing else")
+	allowed := map[string]bool{BeatTable: true, BeatState: true, BeatAnswered: true, BeatBehaviorDecision: true, BeatBehaviorConfig: true}
+	for _, entry := range read.Entries[wasAt:] {
+		var beat map[string]any
+		require.NoError(t, json.Unmarshal(entry.Payload, &beat))
+		require.True(t, allowed[beat["beat"].(string)], "a landing writes its symbols, the state change, the answer and its trace, and nothing of the world's: %v", beat["beat"])
+	}
 }
 
 func TestOneLandingYieldsOneAnswer(t *testing.T) {
@@ -310,30 +316,47 @@ func TestASleepingMachineStillStepsOnASendersMoment(t *testing.T) {
 	require.Equal(t, "wary", stateOf(enc, lGuard))
 }
 
-func TestNothingRollsWhenTheSenderClosesEveryRow(t *testing.T) {
-	enc := landHall(t, handRoutine(dealtRecipe(t, "dealt", nil), cardRow))
-	die := &countDie{}
-	in := landDealt("")
-	in.Die = die
-	out, err := enc.Land(in)
-	require.NoError(t, err)
-	require.True(t, out.Answered)
-	require.Positive(t, die.rolls, "positive first: an open row rolls")
+// potOpen is a sender whose rows are open only while the landing's `pot`
+// notice is above nothing: the sender's own "open now", seeing the notices in
+// his facts.
+func potOpen(_ *behavior.Answer, facts behavior.Facts) bool { return facts.Numbers["pot"] > 0 }
 
+func landHallWith(t *testing.T, behaviors *BehaviorInput, sender Sender) *Encounter {
+	t.Helper()
+	in := landSetup(behaviors)
+	in.Senders = []Sender{sender}
+	enc, err := NewEncounter(in)
+	require.NoError(t, err)
+
+	return enc
+}
+
+func TestNothingRollsWhenTheSenderClosesEveryRow(t *testing.T) {
+	sender := cardsSender{name: "cards", words: "plays a card", open: potOpen}
 	for name, c := range map[string]struct {
-		commit bool
-		state  string
-	}{"the world's retry rule": {false, "calm"}, "the sender's commit": {true, "wary"}} {
+		moment   machine.Beat
+		pot      int
+		answered bool
+		state    string
+	}{
+		"open":                                 {"dealt", 1, true, "wary"},
+		"closed: the world's retry rule":       {"dealt", 0, false, "calm"},
+		"closed: the moment's step stands":     {"shown", 0, false, "wary"},
+		"open on the moment whose step stands": {"shown", 1, true, "wary"},
+	} {
 		t.Run(name, func(t *testing.T) {
-			enc := landHall(t, handRoutine(dealtRecipe(t, "dealt", nil), cardRow))
+			enc := landHallWith(t, handRoutine(dealtRecipe(t, c.moment, nil), cardRow), sender)
 			die := &countDie{}
-			out, err := enc.Land(&LandInput{Creature: lGuard, Sender: "cards", Moment: "dealt", Die: die,
-				Open: func(json.RawMessage) bool { return false }, CommitWithoutRow: c.commit})
+			out, err := enc.Land(&LandInput{Creature: lGuard, Sender: "cards", Moment: c.moment, Die: die, Notices: map[string]int{"pot": c.pot}})
 			require.NoError(t, err)
-			require.False(t, out.Answered)
-			require.Nil(t, out.Answer)
-			require.Zero(t, die.rolls)
-			require.Equal(t, c.state, stateOf(enc, lGuard), "G2: his state follows the sender's meaning of no row")
+			require.Equal(t, c.answered, out.Answered)
+			if c.answered {
+				require.Positive(t, die.rolls, "an open row rolls")
+			} else {
+				require.Nil(t, out.Answer)
+				require.Zero(t, die.rolls, "nothing rolls when no row is open")
+			}
+			require.Equal(t, c.state, stateOf(enc, lGuard), "his state follows the moment's own meaning of no row")
 		})
 	}
 }
@@ -498,4 +521,203 @@ func TestTheLandedPickIsOnTheRecordWithItsArithmetic(t *testing.T) {
 	table := landRecord(t, enc, BeatTable)
 	require.Len(t, table, 1, "the table's symbols are in the record")
 	require.Contains(t, table[0]["rows"].([]any)[0], "host", "and the row's answer as authored")
+}
+
+func TestLandRefusesACreatureTheWorldWouldNotStep(t *testing.T) {
+	hall := func(mutate func(*SetupInput)) *Encounter {
+		in := landSetup(handRoutine(dealtRecipe(t, "dealt", nil), cardRow))
+		mutate(in)
+		enc, err := NewEncounter(in)
+		require.NoError(t, err)
+
+		return enc
+	}
+	standing := hall(func(in *SetupInput) { in.Participation = &oneDown{who: "nobody"} })
+	out, err := standing.Land(landDealt(""))
+	require.NoError(t, err)
+	require.True(t, out.Answered, "positive first: a standing creature on the world's clock is stepped")
+
+	fight := func(in *SetupInput) {
+		in.Field.Dispositions = []DispositionInput{{Between: [2]FactionID{postedGarrison, FactionParty}, Stance: StanceHostile}}
+		for i := range in.Members {
+			if in.Members[i].Kind == KindPlayer {
+				in.Members[i].Faction = FactionParty
+			}
+		}
+	}
+	calm := hall(func(in *SetupInput) {})
+	require.Empty(t, calm.bubbles, "precondition: no fight without hostility")
+
+	for name, c := range map[string]struct {
+		mutate func(*SetupInput)
+		reason string
+	}{
+		"down":       {func(in *SetupInput) { in.Participation = &oneDown{who: lGuard} }, `creature "guard" is down`},
+		"in a fight": {fight, `creature "guard" is in a fight, off the world's clock`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			enc := hall(c.mutate)
+			if name == "in a fight" {
+				require.NotEmpty(t, enc.bubbles, "the fight is real: first light formed a bubble")
+				on, err := enc.onWorldClock(lGuard)
+				require.NoError(t, err)
+				require.False(t, on)
+			}
+			die := &countDie{}
+			before := recordLen(t, enc)
+			in := landDealt("")
+			in.Die = die
+			_, err := enc.Land(in)
+			require.ErrorIs(t, err, ErrBadLanding)
+			require.ErrorContains(t, err, c.reason)
+			require.Zero(t, die.rolls, "nothing rolled")
+			require.Equal(t, before, recordLen(t, enc), "nothing written")
+			require.Equal(t, "calm", stateOf(enc, lGuard), "and his machine did not step")
+		})
+	}
+}
+
+func TestALandingChangesNoBudgetAndNoClock(t *testing.T) {
+	enc := landHall(t, handRoutine(dealtRecipe(t, "dealt", nil), cardRow))
+	require.NoError(t, enc.spendWorldAction("alice"))
+	owed := func() (int, int) {
+		budget, err := enc.clock.Budget(&clock.BudgetInput{ID: lGuard})
+		require.NoError(t, err)
+
+		return budget, enc.clock.ToData().HighWater
+	}
+	budget, round := owed()
+	require.Equal(t, 1, budget, "positive first: the raise left him a round owed, and the clock at 1")
+
+	out, err := enc.Land(landDealt(""))
+	require.NoError(t, err)
+	require.True(t, out.Answered)
+
+	budgetAfter, roundAfter := owed()
+	require.Equal(t, budget, budgetAfter, "a landing neither pays nor forgives what he is owed")
+	require.Equal(t, round, roundAfter, "and spends no world time")
+}
+
+// A landing writes a record-only decide trace saying which way it went.
+func TestEveryLandingSaysWhichWayItWentInTheRecord(t *testing.T) {
+	result := func(enc *Encounter) string {
+		t.Helper()
+		var found []string
+		for _, beat := range landRecord(t, enc, BeatBehaviorDecision) {
+			if landing, ok := beat["landing"].(map[string]any); ok {
+				found = append(found, landing["result"].(string))
+				require.Equal(t, "cards", landing["sender"])
+			}
+		}
+		require.Len(t, found, 1, "one trace per landing")
+
+		return found[0]
+	}
+	sender := cardsSender{name: "cards", words: "plays a card", open: potOpen}
+	hand := handRoutine(dealtRecipe(t, "dealt", nil), cardRow)
+
+	enc := landHallWith(t, hand, sender)
+	_, err := enc.Land(&LandInput{Creature: lGuard, Sender: "cards", Moment: "dealt", Die: &countDie{}, Notices: map[string]int{"pot": 1}})
+	require.NoError(t, err)
+	require.Equal(t, landAnswered, result(enc), "positive first")
+
+	enc = landHallWith(t, hand, sender)
+	_, err = enc.Land(&LandInput{Creature: lGuard, Sender: "cards", Moment: "dealt", Die: &countDie{}, Notices: map[string]int{"pot": 0}})
+	require.NoError(t, err)
+	require.Equal(t, landNoOpenRow, result(enc))
+	for _, beat := range storyBeats(t, enc, "alice", BeatBehaviorDecision) {
+		require.Nil(t, beat, "a trace is the record's, told to nobody")
+	}
+
+	deaf := recipe(t, "calm", map[string]machine.State{"calm": {Transitions: []machine.Transition{pickTime}}})
+	enc = landHallWith(t, handRoutine(deaf, cardRow), sender)
+	_, err = enc.Land(&LandInput{Creature: lGuard, Sender: "cards", Moment: "dealt", Die: &countDie{}})
+	require.NoError(t, err)
+	require.Equal(t, landNoStep, result(enc))
+
+	enc = landHallWith(t, nil, sender)
+	_, err = enc.Land(landDealt(""))
+	require.NoError(t, err)
+	require.Equal(t, landNoRoutine, result(enc))
+}
+
+// outcomeHall is the guard in his post, entering `wary` on a sender's moment
+// with the outcomes given (entering a state has the same outcomes whoever
+// landed the moment).
+func outcomeHall(t *testing.T, on machine.Beat, outcomes map[string][]Consequence, extra ...Option) *Encounter {
+	t.Helper()
+	g := soListener(t, soGuard, postedPost.X, postedPost.Y, dealtRecipe(t, on, nil), outcomes)
+	g.Options = extra
+	g.Behaviors.Instances[0].Instance.Table["hand"] = []Answer{cardRow}
+	g.Behaviors.Instances[0].Lists = map[behavior.AnswerKey]SenderName{"hand": "cards"}
+	in := postedSetup(everyoneSeesTheWholeMap{}, g, MemberInput{ID: "bob", Kind: KindPlayer, Position: spatial.Position{X: 2, Y: 1}})
+	in.Senders = []Sender{cards()}
+	enc, err := NewEncounter(in)
+	require.NoError(t, err)
+
+	return enc
+}
+
+func barred() map[string][]Consequence {
+	return map[string][]Consequence{"wary": {{Recognize: &Recognition{
+		Topic: nvTopic, Holder: RecognitionHolder(WhoItself), About: RecognitionSubjects(WhoTheOneNamed), As: "barred",
+	}}}}
+}
+
+func landOn(t *testing.T, enc *Encounter, moment machine.Beat, about MemberID, audience []MemberID) {
+	t.Helper()
+	_, err := enc.Land(&LandInput{Creature: soGuard, Sender: "cards", Moment: moment, About: about, Die: &countDie{}, Audience: audience})
+	require.NoError(t, err)
+}
+
+func TestAStateEnteredOnASendersMomentNotesTheOneNamed(t *testing.T) {
+	enc := outcomeHall(t, "dealt", barred())
+	landOn(t, enc, "dealt", "alice", nil)
+	require.Equal(t, "wary", stateOf(enc, soGuard))
+	held, ok := nsHeld(t, enc, "alice")
+	require.True(t, ok, "positive first: he holds a note about her")
+	require.Equal(t, "barred", held)
+	_, ok = nsHeld(t, enc, "bob")
+	require.False(t, ok, "and none about the one not named")
+	require.True(t, enc.recognizes(soGuard, "alice", nvTopic), "a later guard or row reads it as any note he holds")
+
+	// A moment that names nobody still cannot carry a note about the one it names.
+	_, err := NewEncounter(func() *SetupInput {
+		g := soListener(t, soGuard, postedPost.X, postedPost.Y, dealtRecipe(t, "tallied", nil), barred())
+		g.Behaviors.Instances[0].Instance.Table["hand"] = []Answer{cardRow}
+		g.Behaviors.Instances[0].Lists = map[behavior.AnswerKey]SenderName{"hand": "cards"}
+		in := postedSetup(everyoneSeesTheWholeMap{}, g)
+		in.Senders = []Sender{cards()}
+		return in
+	}())
+	require.ErrorContains(t, err, "names nobody")
+}
+
+func TestAStatusAStateGivesOnASendersMomentIsDueOnce(t *testing.T) {
+	enc := outcomeHall(t, "dealt", map[string][]Consequence{"wary": {ssGives(WhoTheOneNamed)}})
+	require.False(t, enc.HasDueStatuses(), "precondition")
+	landOn(t, enc, "dealt", "alice", nil)
+
+	due := enc.TakeDueStatuses()
+	require.Equal(t, []DueStatus{{By: soGuard, State: "wary", Status: GrantedStatus{Member: "alice", Grant: ssGrant(WhoTheOneNamed)}}}, due,
+		"due exactly as when a world beat moved him, and once")
+	require.Empty(t, enc.TakeDueStatuses())
+}
+
+func TestWhatAStateOutcomeWritesGoesToTheLandingsAudience(t *testing.T) {
+	recognized := func(audience []MemberID) *Encounter {
+		enc := outcomeHall(t, "dealt", barred())
+		landOn(t, enc, "dealt", "alice", audience)
+
+		return enc
+	}
+	enc := recognized([]MemberID{"alice"})
+	require.NotEmpty(t, storyBeats(t, enc, "alice", BeatRecognized), "positive first: the audience is told of the note")
+	require.Empty(t, storyBeats(t, enc, "bob", BeatRecognized), "bob sees the guard and is not told")
+
+	enc = recognized(nil)
+	require.NotEmpty(t, landRecord(t, enc, BeatRecognized), "no audience: the record holds it")
+	for _, who := range []MemberID{"alice", "bob"} {
+		require.Empty(t, storyBeats(t, enc, who, BeatRecognized), "and nobody is told")
+	}
 }

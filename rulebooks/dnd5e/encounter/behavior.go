@@ -108,12 +108,9 @@ func newBehaviorRuntime(in *BehaviorInput, progress *behavior.ComposerData, send
 	// still steps on it, and one that names who it is about reads `noted:` of
 	// that one.
 	moments := senders.senderMoments()
-	var naming []string
+	naming := senders.namingMoments()
 	for word, b := range moments {
 		vocab.Beats[machine.Beat(word)] = beatSpecOf(b)
-		if b.Names {
-			naming = append(naming, word)
-		}
 	}
 	completionBeats := map[machine.Beat]bool{}
 	config := behavior.ComposerConfig{Vocabulary: vocab}

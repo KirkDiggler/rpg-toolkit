@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
+	"github.com/KirkDiggler/rpg-toolkit/play/record"
 )
 
 // ErrBadLanding is returned when a sender's moment cannot be landed: an
@@ -44,15 +45,6 @@ type LandInput struct {
 	// Audience is who is told what this landing writes: the state change and
 	// the answered entry. Nil is the record only (rpg-project#1583, G3).
 	Audience []MemberID
-
-	// Open is this landing's "is this row open now", asked of a row's answer
-	// beside the sender's own [Sender.Open]. Nil: open.
-	Open func(answer json.RawMessage) bool
-
-	// CommitWithoutRow is the sender's meaning of "no row" (G2): true commits
-	// his step when the list it picks has no open row, false keeps the
-	// world's retry rule.
-	CommitWithoutRow bool
 }
 
 // LandOutput is what his machine picked, unread.
@@ -84,11 +76,23 @@ func (e *Encounter) landingAudience(world []MemberID) []MemberID {
 // one row from a list that answers to that sender; the row's answer comes
 // back unread, and the sender carries it out by its own rules.
 //
+// WHEN TWO OF HIS ROUTINES LISTEN FOR THE MOMENT, the composer's first answers
+// (the order they were bound) and the other's progress is kept; one landing
+// yields one answer. THE ANSWER IS THE SAME JSON VALUE the sender wrote, not
+// its bytes: whitespace is compacted when the row is seated, before Land.
+//
 // LAND EXECUTES NOTHING IN THE WORLD: it opens no act, spends no clock, moves
 // nobody and rolls only the die it is handed, and only when a row is
 // eligible. The creature's facts are [Encounter.factsFor] (one view of what
 // he knows, which the next slice makes the single door), with the landing's
 // notices added.
+//
+// A creature the world would not step is refused: one down, and one in a fight
+// (off the world's clock).
+//
+// Every landing writes a record-only decide trace saying which way it went
+// (answered, no open row, no step picked, no routine); the sender is told only
+// whether there was an answer.
 //
 // Errors: [ErrBadLanding] for a refusal before anything is rolled or written;
 // [ErrNoRoller] when a row is eligible and no die was handed.
@@ -98,8 +102,9 @@ func (e *Encounter) Land(in *LandInput) (*LandOutput, error) {
 		return nil, err
 	}
 	m := e.members[in.Creature]
+	now := uint64(e.clock.ToData().HighWater) //nolint:gosec // the world round is never negative
 	if m.behaviors == nil || len(m.behaviors.input.Instances) == 0 {
-		return &LandOutput{}, nil
+		return &LandOutput{}, e.traceLanding(m, in, now, landNoRoutine, nil)
 	}
 	facts, err := e.factsFor(in.Creature)
 	if err != nil {
@@ -115,20 +120,25 @@ func (e *Encounter) Land(in *LandInput) (*LandOutput, error) {
 	if in.Die != nil {
 		die = in.Die
 	}
-	now := uint64(e.clock.ToData().HighWater) //nolint:gosec // the world round is never negative
 	mo := moment{sender: in.Sender, on: in.Moment, event: wakeEv{Subject: in.About}, now: now, about: in.About,
-		picks: bm.Picks, notices: maps.Clone(in.Notices)}
+		picks: bm.Picks, stepStands: bm.StepStands, notices: maps.Clone(in.Notices)}
 	e.landing = &senderLanding{audience: slices.Clone(in.Audience)}
 	defer func() { e.landing = nil }()
 	got, err := e.landMoment(m, mo, &landWith{facts: facts, temper: m.Temper, die: die,
-		judge: landJudge{sender: sender, open: in.Open}, commitWithoutRow: in.CommitWithoutRow, answer: true})
+		judge: sender, answer: true})
 	if err != nil {
 		return nil, fmt.Errorf("land: %w", err)
 	}
-	if got.pick == nil || got.pick.Entry < 0 {
-		return &LandOutput{}, nil
+	switch {
+	case got.pick != nil && got.pick.Entry < 0:
+		return &LandOutput{}, e.traceLanding(m, in, now, landNoOpenRow, got.outcomes)
+	case got.pick == nil:
+		return &LandOutput{}, e.traceLanding(m, in, now, landNoStep, got.outcomes)
 	}
 	if err := e.writeLandedAnswer(m, in, sender, got, now); err != nil {
+		return nil, err
+	}
+	if err := e.traceLanding(m, in, now, landAnswered, got.outcomes); err != nil {
 		return nil, err
 	}
 
@@ -168,25 +178,26 @@ func (e *Encounter) checkLanding(in *LandInput) (Sender, BeatWord, error) {
 	if e.landing != nil {
 		return nil, BeatWord{}, fmt.Errorf("land: a landing is already in progress: %w", ErrBadLanding)
 	}
+	// THE WORLD'S OWN RULE for whose machine steps: one off the world's clock
+	// (in a fight) or down does not step, so a sender's moment does not step
+	// him either ([Encounter.reactAsOpportunity]).
+	on, err := e.onWorldClock(in.Creature)
+	if err != nil {
+		return nil, BeatWord{}, fmt.Errorf("land: %w", err)
+	}
+	if !on {
+		return nil, BeatWord{}, fmt.Errorf("land: creature %q is in a fight, off the world's clock, so his machine does not step: %w", in.Creature, ErrBadLanding)
+	}
+	down, err := e.downNow()
+	if err != nil {
+		return nil, BeatWord{}, fmt.Errorf("land: %w", err)
+	}
+	if down[in.Creature] {
+		return nil, BeatWord{}, fmt.Errorf("land: creature %q is down, so his machine does not step: %w", in.Creature, ErrBadLanding)
+	}
 
 	return sender, bm, nil
 }
-
-// landJudge is the sender's two answers about a candidate row, with this
-// landing's own "open now" beside the sender's.
-type landJudge struct {
-	sender Sender
-	open   func(json.RawMessage) bool
-}
-
-func (j landJudge) Open(row *behavior.Answer, facts behavior.Facts) bool {
-	if !j.sender.Open(row, facts) {
-		return false
-	}
-	return j.open == nil || j.open(slices.Clone(row.Host))
-}
-
-func (j landJudge) Kind(row *behavior.Answer) string { return j.sender.Kind(row) }
 
 // writeLandedAnswer writes the answered entry for a landing's pick: the
 // table's symbols (record only), then the pick's arithmetic with the sender,
@@ -212,5 +223,41 @@ func (e *Encounter) writeLandedAnswer(m *memberRecord, in *LandInput, sender Sen
 		return fmt.Errorf("land: %w", err)
 	}
 
+	return nil
+}
+
+// What a landing came to, said in its record-only trace. The sender never
+// learns which of the no-answer cases it was: [LandOutput] is a bool and the
+// answer.
+const (
+	landAnswered  = "answered"
+	landNoOpenRow = "no_open_row"
+	landNoStep    = "no_step_picked"
+	landNoRoutine = "no_routine"
+)
+
+// traceLanding writes the landing's record-only decide trace, as the world
+// writes one for a decision ([Encounter.appendBehaviorDecision]), saying which
+// way it went and which sender's moment it was. A creature bound to no routine
+// has no configuration to describe, so its trace carries none.
+func (e *Encounter) traceLanding(m *memberRecord, in *LandInput, now uint64, result string, outcomes []behavior.InstanceOutcome) error {
+	landing := map[string]any{"sender": string(in.Sender), "moment": string(in.Moment), "about": string(in.About), "result": result}
+	if m.behaviors == nil || len(m.behaviors.input.Instances) == 0 {
+		payload, err := json.Marshal(map[string]any{"beat": BeatBehaviorDecision, "schema": 1, "member": string(m.ID), //nolint:goconst // the record's own field names
+			"operation": behaviorTraceLand, "on": string(in.Moment), "now": now, //nolint:goconst // the record's own field names
+			"outcomes": []any{}, "landing": landing})
+		if err != nil {
+			return fmt.Errorf("land: trace: %w", err)
+		}
+		if _, err := e.appendBeat(&record.AppendInput{At: now, Tags: map[string]string{"tag": BeatBehaviorDecision}, Payload: payload}); err != nil { //nolint:goconst // the record tag, as everywhere
+			return fmt.Errorf("land: trace: %w", err)
+		}
+		return nil
+	}
+	_, err := e.appendBehaviorDecision(&behaviorDecisionRecordInput{member: m, landing: landing,
+		trace: &behaviorDecisionTrace{on: in.Moment, now: now, operation: behaviorTraceLand, outcomes: outcomes}})
+	if err != nil {
+		return fmt.Errorf("land: trace: %w", err)
+	}
 	return nil
 }

@@ -1273,10 +1273,10 @@ func validateMemberFacts(in memberFacts) error {
 	if err := validatePostStates(bound.bodyRecipe(), in.Posts); err != nil {
 		return fmt.Errorf("member %s: %w: %w", in.ID, err, ErrBadMember)
 	}
-	if err := validateStateOutcomes(bound.bodyRecipe(), in.Outcomes); err != nil {
+	if err := validateStateOutcomesWith(bound.bodyRecipe(), in.Outcomes, in.Senders.namingMoments()); err != nil {
 		return fmt.Errorf("member %s: %w: %w", in.ID, err, ErrBadMember)
 	}
-	if err := validateRoleOutcomes(bound, in.RoleOutcomes); err != nil {
+	if err := validateRoleOutcomes(bound, in.RoleOutcomes, in.Senders.namingMoments()); err != nil {
 		return fmt.Errorf("member %s: %w: %w", in.ID, err, ErrBadMember)
 	}
 

@@ -343,3 +343,18 @@ func (s SenderSet) senderMoments() map[string]BeatWord {
 
 	return out
 }
+
+// namingMoments is the words of the sender moments that name who they are
+// about: a note about the one named is as sound on a state entered by one of
+// them as on a world beat that names one.
+func (s SenderSet) namingMoments() []string {
+	var out []string
+	for word, b := range s.senderMoments() {
+		if b.Names {
+			out = append(out, word)
+		}
+	}
+	slices.Sort(out)
+
+	return out
+}

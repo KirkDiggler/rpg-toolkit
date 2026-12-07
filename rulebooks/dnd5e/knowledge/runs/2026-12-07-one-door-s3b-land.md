@@ -17,12 +17,17 @@ Slice S3b of the one-door plan, story [rpg-project#1583](https://github.com/Kirk
 - A step whose list has no open row commits for a sender when it says so (`CommitWithoutRow`) and keeps the world's retry rule otherwise (G2).
 - Land reads the creature's facts through `factsFor`; unifying the two fact doors is S4's.
 - A notice a sender does not declare is refused: the sender owns what it hands him.
+- "No row" is the moment's meaning, not the call's: `BeatWord.StepStands` (the world's moments declare false); `LandInput.CommitWithoutRow` and `LandInput.Open` are gone, the sender's `Open` sees the landing's notices in his facts.
+- The lead's reading, for the operator to overturn: entering a state has the same outcomes whoever landed the moment (they are his machine's, not the sender's answer), so a note about the one named is written and a status is made due as for a world beat, and what such an outcome writes goes to the landing's audience, none meaning the record only.
+- A creature the world would not step (down, or in a fight) is not stepped by a landing.
+- A landing writes a record-only decide trace saying answered, no open row, no step picked or no routine.
 
 ## Found
 
 - No pin moved: nothing compiled gained a field, so the castle content hash is as S3a left it.
 - `MachineWordsWith` and the sender notion in the served machine words are left for S6d; this slice adds `BeatWord.Sender` only.
-- A landing writes through the world's state-outcome path unchanged (a state's own outcomes keep the world's audiences).
+- A status a state gives is held due in memory and not saved, so a save between a landing and the host's take loses it, as it does for a world beat; the state itself survives.
+- A state's note written into a thing (`In`) and a read from a thing keep the world's own audiences under a landing; nothing in this slice exercises them.
 
 ## Mistaken
 

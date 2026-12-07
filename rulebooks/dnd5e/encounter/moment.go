@@ -35,6 +35,9 @@ type moment struct {
 	// caller wants the answer back, is [landWith.answer].
 	picks bool
 
+	// stepStands is the moment's meaning of "no row": see [BeatWord.StepStands].
+	stepStands bool
+
 	// notices is what a sender hands his machine to read, kept for the
 	// answered record; nil for the world, whose facts the encounter reads
 	// itself.
@@ -44,7 +47,7 @@ type moment struct {
 // worldMoment is the world's construction of a moment.
 func worldMoment(on machine.Beat, event any, now uint64, about MemberID) moment {
 	word, _ := BeatWordOf(string(on))
-	return moment{sender: SenderWorld, on: on, event: event, now: now, about: about, picks: word.Picks}
+	return moment{sender: SenderWorld, on: on, event: event, now: now, about: about, picks: word.Picks, stepStands: word.StepStands}
 }
 
 // landed is what his machine did with a moment: the steps it committed and,
@@ -72,12 +75,8 @@ type landWith struct {
 	die    behavior.Die
 	// judge is the sender's "is this row open now, and what kind is it for
 	// mood"; nil judges every row open and loads it at 100.
-	judge behavior.RowJudge
-	// commitWithoutRow is the sender's meaning of "no row": true commits his
-	// step when the list it picks has no open row, false keeps the world's
-	// retry rule.
-	commitWithoutRow bool
-	answer           bool
+	judge  behavior.RowJudge
+	answer bool
 }
 
 // landMoment steps his machine on the moment and, when the moment may pick
@@ -111,7 +110,7 @@ func (e *Encounter) landMoment(m *memberRecord, mo moment, with *landWith) (land
 	chosen, err := m.behaviors.composer.Decide(context.Background(), &behavior.DecideInput{
 		On: mo.on, Event: mo.event, Env: env, Now: mo.now,
 		Facts: with.facts, Temper: with.temper, Die: with.die, Trace: tracing,
-		Judge: with.judge, CommitWithoutRow: with.commitWithoutRow,
+		Judge: with.judge, CommitWithoutRow: mo.stepStands,
 	})
 	if err != nil {
 		if errors.Is(err, behavior.ErrNoDie) {
