@@ -79,6 +79,10 @@ type landWith struct {
 	// mood"; nil judges every row open and loads it at 100.
 	judge  behavior.RowJudge
 	answer bool
+	// instance, when set, steps only that instance of his machine (a
+	// completion lands on the one instance that owed it); empty steps every
+	// instance he has, as every other landing does.
+	instance string
 }
 
 // landMoment steps his machine on the moment and, when the moment may pick
@@ -96,7 +100,7 @@ func (e *Encounter) landMoment(m *memberRecord, mo moment, with *landWith) (land
 	env := e.envFor(m.ID)
 	env.event = mo.event
 	if !mo.picks || !with.answer {
-		observed, err := m.behaviors.composer.Observe(&behavior.ObserveInput{On: mo.on, Event: mo.event, Env: env, Now: mo.now, Trace: true})
+		observed, err := m.behaviors.composer.Observe(&behavior.ObserveInput{Instance: with.instance, On: mo.on, Event: mo.event, Env: env, Now: mo.now, Trace: true})
 		if err != nil {
 			return landed{}, err
 		}
