@@ -109,7 +109,12 @@ import (
 // field: it moves 3008bb96... to the value below.
 // Old: 7a1b977dc7c4ecaa305b88cbcd8f8c0d66d4418fa6a1fc8c7fd75b8897b564f6.
 // Old: 3008bb96e79b0a9fedf6f75547994e79d5ce7abbfdb7dd5ede87cb326b4e376d (after the mind/behavior v0.33.0 pin alone).
-const castleContentHash = "aca6cca12df823cab8eec081167ea859078fc59f6d27048554b3ab398921a4f5"
+//
+// rpg-project#1591 EDIT (one-door S5b): pinning mind/behavior v0.34.0 adds
+// When.Noted to every row condition's encoding. Proved on a clean main with ONLY
+// go.mod changed (the castle's file byte-identical, no encounter code touched).
+// Old: aca6cca12df823cab8eec081167ea859078fc59f6d27048554b3ab398921a4f5.
+const castleContentHash = "a4878fa58e4c7a443204e570132c61151542363fefe77bde57a6a5ee9f423a05"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()
