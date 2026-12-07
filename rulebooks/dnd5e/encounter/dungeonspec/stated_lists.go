@@ -194,6 +194,12 @@ func checkStatedUnplaced(spec *SingleRoomSpec, senders *siteSenders) error {
 		if _, err := encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{
 			Behaviors: encounter.BehaviorInput{Instances: []encounter.BoundBehavior{bound}}, Senders: senders.senderList(),
 		}); err != nil {
+			// A REFUSED STEP IS THE DEFINITION'S, AT THE AUTHOR'S OWN PATH and in
+			// the dialect's sentence, as when a placement used it.
+			if placed := recipeRefusals(err, path+".recipe"); len(placed) > 0 {
+				return &ValidationError{Errors: placed}
+			}
+
 			return behaviorSourceError(path, err.Error())
 		}
 	}

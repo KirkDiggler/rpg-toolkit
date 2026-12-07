@@ -227,3 +227,46 @@ type cardsRolled struct{ cards }
 func (cardsRolled) Moments() []encounter.BeatWord {
 	return append(cards{}.Moments(), encounter.BeatWord{Word: "rolled", Written: encounter.Written{In: encounter.WrittenInOn}, Label: "rolls"})
 }
+
+// A typo'd beat is refused AT THE AUTHOR'S PATH and in the dialect's sentence,
+// exactly, wherever the routine is: one a placement uses, a faction default no
+// placement inherits, an unused definition, and an unused definition with steps
+// and no lists; with senders or without.
+func TestATypoedBeatIsRefusedAtTheAuthorsPathInTheDialectsSentence(t *testing.T) {
+	raw, err := os.ReadFile(machineSite)
+	require.NoError(t, err)
+	const head = "bad dungeon spec\n  "
+	spare := func(on string, withTable bool) string {
+		def := "  spare:\n    recipe:\n      ref: site:behaviors:spare\n      initial: calm\n      states:\n        calm:\n          transitions:\n" +
+			"            - on: " + on + "\n              to: calm\n              reason: nothing in particular\n"
+		if withTable {
+			def += "    table:\n      time:\n        - { hold: {} }\n"
+		}
+
+		return def
+	}
+	const herd = "behaviorDefinitions.spare.recipe.states.calm.transitions[0]: beat \"herd\" is not in the vocabulary"
+	cases := map[string]struct{ site, refusal string }{
+		"a routine a placement uses": {
+			strings.Replace(string(raw), "- on: barred\n", "- on: barredd\n", 1),
+			"behaviorDefinitions.watch.recipe.states.posted.transitions[2].do[0]: selection is only authorized on time, turn, seen, barred or approached, not \"barredd\"",
+		},
+		"a faction default nobody inherits": {
+			strings.Replace(strings.Replace(string(raw), "factions:\n  - id: watch\n", "factions:\n  - id: watch\n  - id: idle\n    behaviors:\n      - { id: p, use: spare }\n", 1),
+				"behaviorDefinitions:\n", "behaviorDefinitions:\n"+spare("herd", true), 1), herd,
+		},
+		"an unused definition":                         {strings.Replace(string(raw), "behaviorDefinitions:\n", "behaviorDefinitions:\n"+spare("herd", true), 1), herd},
+		"an unused definition with steps and no lists": {strings.Replace(string(raw), "behaviorDefinitions:\n", "behaviorDefinitions:\n"+spare("herd", false), 1), herd},
+	}
+	var calls int
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := dungeonspec.Load([]byte(tc.site))
+			require.Error(t, err, "plain Load")
+			require.Equal(t, head+tc.refusal, err.Error())
+			_, err = dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(tc.site), SendersFor: cardsFor(&calls, nil)})
+			require.Error(t, err, "with a sender that declares neither word")
+			require.Equal(t, head+tc.refusal, err.Error())
+		})
+	}
+}
