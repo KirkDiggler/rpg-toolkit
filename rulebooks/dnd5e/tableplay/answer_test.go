@@ -147,7 +147,7 @@ func (s *AnswerSuite) TestTheMomentsAndTheirWords() {
 		s.NotEmpty(m.Full)
 		s.NotEmpty(m.Folded)
 	}
-	s.Equal([]string{"caught", "dealt", "rolled", "sat"}, words)
+	s.Equal([]string{"caught", "dealing", "dealt", "rolled", "sat", "turn"}, words)
 	names := map[string]tableplay.MomentWord{}
 	for _, m := range tableplay.Moments() {
 		names[m.Word] = m

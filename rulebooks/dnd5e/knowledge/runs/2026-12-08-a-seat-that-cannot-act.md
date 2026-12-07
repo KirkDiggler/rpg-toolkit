@@ -1,0 +1,21 @@
+# Run — 2026-12-08 — a seat that cannot act sits out or folds; the sender is built from its tables
+
+Slice S6a2 of the one-door plan, part of [rpg-project#1583](https://github.com/KirkDiggler/rpg-project/issues/1583), slice [rpg-project#1592](https://github.com/KirkDiggler/rpg-project/issues/1592); on top of [rpg-toolkit#2842](https://github.com/KirkDiggler/rpg-toolkit/pull/2842).
+
+## Shipped
+
+- `MomentDealing` (told to each guard before his stake is taken) and `MomentTurn` (told before every roll he makes), `Told.CannotAct`, `StepNotDealt`. A creature that cannot act sits the hand out at the deal (no stake, no dice, told to every seat) or folds through the path FoldSeat uses (nothing rolled, the turn passes, his stake stays in the pot). He keeps his seat and purse and is dealt in again at the next deal where he can act.
+- `tableplay.Words`, `NewWords(*NewWordsInput{Tables []WordsTable{ID, Game, Members}})`: `Notices()` exactly (fixed names plus `showing.1` to `showing.<most sides on any game>`), `Decode`, `CheckRow(raw, creature)` at two levels (no creature or seated nowhere: possible on some game the site has; seated: legal at every game he is seated at), `Open`, `Kind` (none: a way of playing is no disposition), `Words`.
+
+## Decided
+
+- `CannotAct` is read at `dealing`, `dealt` and `turn` only. A deal refused for too few seats tells nobody when the shortage is known before the tellings, and refuses with `ErrNotEnoughSeats` when the tellings cause it.
+- A member seated at two tables is judged at both.
+
+## Found
+
+- none observed
+
+## Mistaken
+
+- none observed

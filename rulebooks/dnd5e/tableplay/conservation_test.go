@@ -180,3 +180,39 @@ func (s *ConservationSuite) TestCoinsAreConservedByEveryTool() {
 		l.check(after, moved, name)
 	}
 }
+
+// A seat that sits a hand out, or folds at its turn, moves no coin it should
+// not: wallets, purses, carry and pot net to zero through the deal and the
+// settle that follows.
+func (s *ConservationSuite) TestCoinsAreConservedWhenASeatCannotAct() {
+	for name, at := range map[string]tableplay.Moment{
+		"sits the hand out": tableplay.MomentDealing,
+		"folds at the deal": tableplay.MomentDealt,
+		"folds at his turn": tableplay.MomentTurn,
+	} {
+		s.Run(name, func() {
+			r := s.Require()
+			l := &ledger{r: r}
+			out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: messHall()})
+			r.NoError(err)
+			l.last = out.Data
+			sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: out.Data, Member: "ana"})
+			r.NoError(err)
+			l.check(sat.Data, sat.Wallets, "sit")
+			dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+				Data: sat.Data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: threes{},
+				Teller: &cannotTeller{at: map[tableplay.Moment]bool{at: true}},
+			})
+			r.NoError(err)
+			l.check(dealt.Data, dealt.Wallets, "deal")
+			folded, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: dealt.Data, Member: "ana", Roller: threes{}})
+			r.NoError(err)
+			l.check(folded.Data, folded.Wallets, "ana folds and the hand settles")
+			next, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+				Data: folded.Data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: threes{}, Teller: &cannotTeller{},
+			})
+			r.NoError(err)
+			l.check(next.Data, next.Wallets, "the next deal, able again")
+		})
+	}
+}

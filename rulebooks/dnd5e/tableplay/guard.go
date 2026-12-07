@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 )
 
@@ -138,9 +139,28 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 		if kept == 0 {
 			rollNo = 0
 			w.rolling, w.rollNo = active, 0
-			if err := w.guardDealt(ctx, active, checker); err != nil {
+			cannot, err := w.guardDealt(ctx, active, checker)
+			if err != nil {
 				return err
 			}
+			if cannot {
+				if err := w.foldGuard(active); err != nil {
+					return err
+				}
+				continue
+			}
+		}
+		// THE TURN PASSES TO HIM before every roll he makes, as a player is
+		// told it. A creature that cannot act folds, and nothing is rolled.
+		_, cannot, err := w.tell(ctx, active, MomentTurn, "", false)
+		if err != nil {
+			return err
+		}
+		if cannot {
+			if err := w.foldGuard(active); err != nil {
+				return err
+			}
+			continue
 		}
 		faces, err := roller.RollN(ctx, rules.Dice-kept, rules.Sides)
 		if err != nil {
@@ -187,6 +207,21 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 			return err
 		}
 	}
+}
+
+// foldGuard folds a guard's seat for the hand through the path FoldSeat uses:
+// his cup cleared, the leaf's fold recorded and told as any fold is. Nothing is
+// rolled for him, the turn passes, and his stake stays in the pot.
+func (w *work) foldGuard(guard string) error {
+	if w.data.Cup != nil && w.data.Cup.Seat == guard {
+		w.data.Cup = nil
+	}
+	folded, err := w.table.Fold(&tablegame.FoldInput{Seat: core.EntityID(guard)})
+	if err != nil {
+		return fmt.Errorf("tableplay: %w", err)
+	}
+
+	return w.record(folded.Milestones, "", nil)
 }
 
 // settleIfReady settles a ready hand: a player's payout becomes a wallet

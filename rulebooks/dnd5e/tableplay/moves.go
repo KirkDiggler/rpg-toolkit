@@ -102,6 +102,32 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	if len(in2) < 2 {
 		return nil, fmt.Errorf("%w: %d dealt in", ErrNotEnoughSeats, len(in2))
 	}
+	// EACH GUARD SEAT THAT WOULD BE DEALT IN IS TOLD a hand is being dealt,
+	// before his stake is taken. A creature that cannot act sits the hand out:
+	// no stake, no dice. The refusals above come first, so a deal that cannot
+	// happen tells nobody.
+	var notDealt []string
+	if w.teller != nil {
+		in3 := in2[:0:0]
+		for _, seat := range in2 {
+			member := string(seat)
+			if isGuard(w.data.Settings, member) {
+				_, cannot, err := w.tell(ctx, member, MomentDealing, "", false)
+				if err != nil {
+					return nil, err
+				}
+				if cannot {
+					notDealt = append(notDealt, member)
+					continue
+				}
+			}
+			in3 = append(in3, seat)
+		}
+		in2 = in3
+		if len(in2) < 2 {
+			return nil, fmt.Errorf("%w: %d dealt in", ErrNotEnoughSeats, len(in2))
+		}
+	}
 	for _, seat := range in2 {
 		member := string(seat)
 		if isGuard(w.data.Settings, member) {
@@ -116,6 +142,11 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	}
 	if err := w.record(opened.Milestones, in.Member, nil); err != nil {
 		return nil, err
+	}
+	for _, member := range notDealt {
+		if err := w.stepFor(Step{Kind: StepNotDealt, Seat: member}, sight{}); err != nil {
+			return nil, err
+		}
 	}
 	if err := w.finish(ctx, in.Roller, in.Checker); err != nil {
 		return nil, err

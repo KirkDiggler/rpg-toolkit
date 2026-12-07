@@ -421,8 +421,10 @@ func (l loggedChecker) Passive(ctx context.Context, member string) (int, error) 
 	return l.inner.Passive(ctx, member)
 }
 
-// The order is fixed: he is told he is dealt in, the table rolls, he is told
-// his roll, his answer's skill rolls follow, he is told again after a turn.
+// The order is fixed: each guard is told the deal, he is told he is dealt in, he
+// is told the turn is his, the table rolls, he is told his roll, his answer's
+// skill rolls follow, he is told again after a turn, and told the turn is his
+// before his next roll.
 func (s *TableSenderSuite) TestTheOrderOfDrawsIsFixed() {
 	log := &orderLog{}
 	teller := loggedTeller{log, perAsk(`{"turn":"worst"}`, `{"keep":{"best":1}}`).and("guard-a", tableplay.MomentDealt, `{"watch":true}`)}
@@ -431,12 +433,13 @@ func (s *TableSenderSuite) TestTheOrderOfDrawsIsFixed() {
 		loggedDice{log, newRoller(s.T(), calls...)})
 	s.Require().NoError(err)
 	s.Equal([]string{
+		"tell:guard-a:dealing", "tell:guard-b:dealing",
 		"tell:guard-a:dealt", "skill:guard-a:perception",
-		"roll:5", "tell:guard-a:rolled",
+		"tell:guard-a:turn", "roll:5", "tell:guard-a:rolled",
 		"skill:guard-a:sleight-of-hand", "passive:guard-b", "passive:ana",
 		"tell:guard-a:rolled",
-		"roll:4",
-	}, log.events[:9])
+		"tell:guard-a:turn", "roll:4",
+	}, log.events[:13])
 }
 
 // An answer to a telling that does not ask is ignored: nothing is carried out
@@ -470,4 +473,11 @@ func (s *TableSenderSuite) TestAnAnswerThatOnlyTurnsEndsWhenNothingIsLeftToTurn(
 	moves := recordedMoves(out.Steps)
 	s.Equal([]string{"fell back to keeping the best two: he kept nothing and made no turn"}, moves[len(moves)-1])
 	s.Equal([]int{3, 3, 3, 3, 3}, stepsOf(out.Steps, tableplay.StepKept)[0].Faces)
+}
+
+// scene2 is scene with ana's cheat beaten by guard-a, for a test outside this suite.
+func (s *TableSenderSuite) scene2(t *testing.T) (tableplay.SittingData, *fakeChecker) {
+	s.SetT(t)
+
+	return s.scene(map[string]int{"guard-a": 13})
 }
