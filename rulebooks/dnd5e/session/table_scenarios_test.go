@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -65,7 +66,25 @@ const (
       sober-hand:
         from: table
         rows:
-          - { keep: { best_scores: 2 } }
+          - { keep: { faces: [6] } }
+      drunk-hand:
+        from: table
+        rows:
+          - use: threes-gambler
+`
+	// anotherGambler is the same style on a second creature, with no rows of his
+	// own: only the bundle, and he is drunk from the start.
+	anotherGambler = `  drunk-gambler:
+    recipe:
+      ref: site:behaviors:drunk-gambler
+      initial: drunk
+      states:
+        drunk:
+          transitions:
+            - on: rolled
+              do:
+                - pick: drunk-hand
+    table:
       drunk-hand:
         from: table
         rows:
@@ -86,7 +105,7 @@ func gamblerSite(t *testing.T) *tableScene {
 // drunkRoll is the dice guard-1 keeps on his first roll after he is bought a
 // drink: the second hand is dealt, a line is said to him, and his turn comes
 // after bob's.
-func drunkRoll(t *testing.T, roll []int) int {
+func drunkRoll(t *testing.T, roll []int) []int {
 	t.Helper()
 	s := gamblerSite(t)
 	require.NoError(t, s.deal())
@@ -110,37 +129,56 @@ func drunkRoll(t *testing.T, roll []int) int {
 	_, err = s.rawMove("bob", session.TableMoveKeep, 0, 1, 2, 3, 4)
 	require.NoError(t, err)
 
-	return firstKept(t, s, "guard-1", played)
+	return firstKeptFaces(t, s, "guard-1", played)
 }
 
 func TestAGamblerKeepsByHisRollFromABundleOnHim(t *testing.T) {
-	// precondition, positive first: the style is a bundle placed on him.
+	// precondition, positive first: the style is a bundle placed on him, and
+	// on a second creature who has no rows of his own.
 	compiled, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{
 		Raw: []byte(tableSiteText(t,
 			"conversations:\n  the-gifts:\n", "conversations:\n"+roundsLine+"  the-gifts:\n",
-			"games:\n  ladys-favor:", threesGambler+gamblerRoutine+"games:\n  ladys-favor:",
-			guard1Own, guard1Own+"          - use: the-rounds\n        behaviors: [ { id: gambler, use: gambler } ]\n")),
+			"games:\n  ladys-favor:", threesGambler+gamblerRoutine+anotherGambler+"games:\n  ladys-favor:",
+			guard1Own, guard1Own+"          - use: the-rounds\n        behaviors: [ { id: gambler, use: gambler } ]\n",
+			guard2Own, guard2Own+"        behaviors: [ { id: drunk-gambler, use: drunk-gambler } ]\n")),
 		SendersFor: session.SendersFor,
 	})
 	require.NoError(t, err)
-	for _, m := range compiled.Monsters {
-		if m.ID != "guard-1" {
-			continue
+	bundleOn := func(id string) []encounter.Answer {
+		for _, m := range compiled.Monsters {
+			if m.ID == id {
+				return m.Behaviors.Instances[0].Instance.Table["drunk-hand"]
+			}
 		}
-		rows := m.Behaviors.Instances[0].Instance.Table["drunk-hand"]
-		require.Len(t, rows, 1)
-		require.Len(t, rows[0].Rows, 2, "the bundle is a group of his rows")
+		require.FailNow(t, "no such creature in the compiled site", id)
+
+		return nil
+	}
+	for _, id := range []string{"guard-1", "guard-2"} {
+		rows := bundleOn(id)
+		require.Len(t, rows, 1, "%s's list is the bundle and nothing else: no rows of his own", id)
+		require.Equal(t, "threes-gambler", rows[0].From, "%s's list holds a use of the stated bundle", id)
+		require.Len(t, rows[0].Rows, 2, "the bundle is a group of its rows")
 	}
 
-	// sober, he keeps by one rule: the best two scores.
+	// sober, he keeps by one rule that is not the table's default (the best two
+	// scores would keep the 3s and the 1): the 6, by face.
 	sober := gamblerSite(t)
 	sober.script(3, 3, 5, 1, 6, 1)
 	require.NoError(t, sober.deal())
-	require.Equal(t, 3, firstKept(t, sober, "guard-1", 0), "sober: best two scores of 3 3 5 1 6 are the 3s and the 1")
+	require.Equal(t, []int{6}, firstKeptFaces(t, sober, "guard-1", 0), "sober: his own rule keeps the 6")
 
 	// drunk, a row tests his actual roll.
-	require.Equal(t, 2, drunkRoll(t, []int{3, 3, 5, 1, 6}), "two 3s showing: the row keeps the 3s")
-	require.Equal(t, 3, drunkRoll(t, []int{3, 1, 5, 6, 2}), "one 3 showing: the first row is not open, the second keeps his best three")
+	require.Equal(t, []int{3, 3}, drunkRoll(t, []int{3, 3, 5, 1, 6}), "two 3s showing: the row keeps the 3s")
+	require.Equal(t, []int{3, 1, 2}, drunkRoll(t, []int{3, 1, 5, 6, 2}), "one 3 showing: the first row is not open, the second keeps his best three")
+
+	// the same bundle on a second creature gives him the same style.
+	other := machineSite(t,
+		"games:\n  ladys-favor:", threesGambler+"behaviorDefinitions:\n"+anotherGambler+"games:\n  ladys-favor:",
+		guard2Own, guard2Own+"        behaviors: [ { id: drunk-gambler, use: drunk-gambler } ]\n")
+	other.script(1, 1, 1, 1, 1, 3, 3, 5, 1, 6, 1) // guard-1 has no machine: one roll; then guard-2's
+	require.NoError(t, other.deal())
+	require.Equal(t, []int{3, 3}, firstKeptFaces(t, other, "guard-2", 0), "guard-2 keeps the 3s by the bundle alone")
 }
 
 // ---- scenario 2a: the caught cheater, at the same table -------------------------
@@ -175,7 +213,10 @@ func watchedBy(t *testing.T, s *tableScene, guard string) int {
 
 func TestACaughtCheaterIsWatchedForAtTheNextDeal(t *testing.T) {
 	s := aCaughtHand(t, watcherRoutine, 5)
-	require.Equal(t, "wary", s.guardState("guard-1"), "`caught` landed naming her, and he moved on the moment itself")
+	caught := momentsOf(landingsSince(t, s, 0), "caught", "guard-1")
+	require.Len(t, caught, 1, "`caught` landed on the guard who beat the cheat")
+	require.Equal(t, "alice", caught[0].About, "naming her")
+	require.Equal(t, "wary", s.guardState("guard-1"), "and he moved on the moment itself")
 	require.Zero(t, watchedBy(t, s, "guard-1"), "he has not watched yet: nothing was dealt since")
 	s.theNextHand()
 	require.Equal(t, 1, watchedBy(t, s, "guard-1"), "at the next deal his wary state picks the row that watches")
@@ -344,23 +385,26 @@ func TestAGuardWithNoMachinePlaysAsEveryGuardAlwaysHas(t *testing.T) {
 
 // ---- what a landing writes is told to nobody, her above all ---------------------
 
-// THE CAUGHT LANDING'S OWN ENTRIES ARE TOLD TO NO ONE: the state beat that moves
-// him to wary, and the answered entry of any row he picks, carry the landing's
-// audience, which is nobody. The turner above all never learns he was told.
-// Positive first: the state beat is there.
+// THE CAUGHT LANDING'S STATE CHANGE IS TOLD TO NO ONE: the state beat that moves
+// him to wary carries the landing's audience, which is nobody, and the turner
+// above all never learns he was told. The `caught` step picks no row by design,
+// so it writes no `answered` entry; the entries a landing's pick writes are
+// pinned where a landing does answer (TestTheLandingsTellNobodyElse and
+// TestAPlayerWhoLeavesTheRunMidHandHasTheGuardsPlayedOnAndTold). Positive first:
+// the state beat is there.
 func TestWhatTheCaughtLandingWritesIsToldToNobody(t *testing.T) {
 	s := aCaughtHand(t, watcherRoutine, 5)
 	out, err := readRecord(s.mgr, "")
 	require.NoError(t, err)
 	states := 0
 	for _, ev := range out.Events {
-		if ev.Beat != "state" && ev.Beat != "answered" {
+		if ev.Beat != "state" {
 			continue
 		}
-		if ev.Beat == "state" && strings.Contains(string(ev.Fields), `"member":"guard-1"`) {
+		if strings.Contains(string(ev.Fields), `"member":"guard-1"`) {
 			states++
 		}
-		require.Empty(t, ev.Audience, "a %s entry a landing wrote is told to no one: %s", ev.Beat, ev.Fields)
+		require.Empty(t, ev.Audience, "a state entry a landing wrote is told to no one: %s", ev.Fields)
 	}
 	require.Equal(t, 1, states, "positive first: guard-1 moved to wary on the moment, and it is in the record")
 	for _, kind := range kindsOf(t, s, "alice") {
@@ -372,8 +416,8 @@ func TestWhatTheCaughtLandingWritesIsToldToNobody(t *testing.T) {
 
 // A PLAYER WHO LEAVES THE RUN MID-HAND takes his seat off the table through the
 // session's departure, and the guards are played on and told as the table does
-// it for a move: the teller is on that path too. Nothing about the tellings is
-// told to anyone.
+// it for a move: the teller is on that path too. What the landings write is told
+// to no one: the decide traces and the `answered` entries of the rows he picks.
 func TestAPlayerWhoLeavesTheRunMidHandHasTheGuardsPlayedOnAndTold(t *testing.T) {
 	s := machineScene(t, sendersGambler("          - { keep: { faces: [3] } }\n"), "gambler", "")
 	for _, who := range []string{"alice", "bob"} {
@@ -393,6 +437,17 @@ func TestAPlayerWhoLeavesTheRunMidHandHasTheGuardsPlayedOnAndTold(t *testing.T) 
 	require.NotEmpty(t, momentsOf(ls, "dealt", "guard-1"), "guard-1 played on when bob left the run, and was told")
 	require.NotEmpty(t, momentsOf(ls, "rolled", "guard-1"))
 	requireToNobody(t, ls)
+
+	events, err := readRecord(s.mgr, "")
+	require.NoError(t, err)
+	answered := 0
+	for _, ev := range events.Events[at:] {
+		if ev.Beat == "answered" {
+			answered++
+			require.Empty(t, ev.Audience, "the entry of the row he picked is told to no one: %s", ev.Fields)
+		}
+	}
+	require.Positive(t, answered, "positive first: his rolled landing picked a row")
 }
 
 // ---- what a human sees of a guard's roll and of a guard's turn ---------------------

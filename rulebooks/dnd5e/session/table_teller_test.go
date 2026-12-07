@@ -53,6 +53,20 @@ func firstKept(t *testing.T, s *tableScene, guard string, skip int) int {
 	return 0
 }
 
+// firstKeptFaces is the faces a guard kept the first time he kept, after the
+// first skip steps of the record: the dice by face, not by count.
+func firstKeptFaces(t *testing.T, s *tableScene, guard string, skip int) []int {
+	t.Helper()
+	for _, st := range recordSteps(t, s)[skip:] {
+		if st.Kind == tableplay.StepKept && st.Seat == guard {
+			return st.Faces
+		}
+	}
+	require.Fail(t, "the guard never kept", guard)
+
+	return nil
+}
+
 // sendersGambler is one behavior definition: a gambler whose step on his roll
 // picks the `hand` list, stated as the table's.
 func sendersGambler(rows string) string {
