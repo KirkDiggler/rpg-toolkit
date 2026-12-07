@@ -103,6 +103,15 @@ func newBehaviorRuntime(in *BehaviorInput, progress *behavior.ComposerData, send
 		owned.BodyInstance = owned.Instances[0].Instance.ID
 	}
 	vocab := machineVocabulary()
+	// A SENDER'S MOMENTS JOIN THE VOCABULARY a step may listen for
+	// (rpg-project#1583): each is a whole, untimed word, so a sleeping machine
+	// still steps on it, and one that names who it is about reads `noted:` of
+	// that one.
+	moments := senders.senderMoments()
+	naming := senders.namingMoments()
+	for word, b := range moments {
+		vocab.Beats[machine.Beat(word)] = beatSpecOf(b)
+	}
 	completionBeats := map[machine.Beat]bool{}
 	config := behavior.ComposerConfig{Vocabulary: vocab}
 	byID := make(map[string]int, len(owned.Instances))
@@ -118,16 +127,19 @@ func newBehaviorRuntime(in *BehaviorInput, progress *behavior.ComposerData, send
 		// THE PICK RULE IS THE TABLE'S ([MachineWords]: the `pick` act's
 		// beats), and its sentence is joined from it.
 		picks := pickWord.allowedOn()
+		if err := checkListSenders(&spec, &bound, senders); err != nil {
+			return nil, err
+		}
 		if err := checkStateLists(&spec); err != nil {
 			return nil, err
 		}
-		if err := checkPickBeats(&spec, picks); err != nil {
+		if err := checkPickBeats(&spec, bound.Lists, picks, moments); err != nil {
 			return nil, err
 		}
 		// A GUARD THAT READS THE BEAT reads one that carries it
 		// (rpg-project#1000): a claim on `heard`, a topic about someone
 		// on a beat that names them.
-		if err := guardWordsOf(&spec.Recipe); err != nil {
+		if err := guardWordsOf(&spec.Recipe, naming); err != nil {
 			return nil, fmt.Errorf("behaviors %q %w", spec.ID, err)
 		}
 		// A LIST A STATE NAMES FOR THE TABLE'S ASK IS JUDGED AS THE TABLE'S OWN
@@ -220,20 +232,62 @@ func (b *behaviorRuntime) toData() *BehaviorData {
 	return &BehaviorData{Definition: b.definition, Instances: detached.Instances, BodyInstance: detached.BodyInstance, Progress: b.composer.ToData(), SymbolsRecorded: b.symbolsRecorded}
 }
 
-// checkPickBeats refuses a `pick` on a beat that does not authorize one.
-func checkPickBeats(spec *behavior.InstanceSpec, picks []string) error {
+// checkPickBeats refuses a `pick` that its beat does not carry out. A world
+// beat may pick only where the table says so ([MachineWords]), and only from a
+// list that answers to the world; a sender's moment may pick only if its
+// sender says it carries the answer out ([BeatWord.Picks]), and only from a
+// list that answers to that sender. Refused at the site, never dropped at run
+// time (rpg-project#1583, "The sender").
+func checkPickBeats(spec *behavior.InstanceSpec, lists map[behavior.AnswerKey]SenderName, picks []string, moments map[string]BeatWord) error {
 	for _, name := range slices.Sorted(maps.Keys(spec.Recipe.States)) {
 		for index, transition := range spec.Recipe.States[name].Transitions {
-			if beatAllowed(picks, transition.On) {
-				continue
-			}
 			for j, act := range transition.Do {
-				if act.Pick != "" {
+				if act.Pick == "" {
+					continue
+				}
+				if why := pickRefusal(transition.On, behavior.AnswerKey(act.Pick), lists, picks, moments); why != "" {
 					return fmt.Errorf("behaviors %q %w", spec.ID, &StepRefusal{State: name, Transition: index,
 						Leaf:    []machine.Segment{{Name: "do", Index: j, Indexed: true}},
-						Message: fmt.Sprintf("selection is only authorized on %s, not %q", joinWords(picks, "or"), transition.On)})
+						Message: why})
 				}
 			}
+		}
+	}
+	return nil
+}
+
+// pickRefusal is why a step on beat may not pick list, or "" when it may.
+func pickRefusal(on machine.Beat, list behavior.AnswerKey, lists map[behavior.AnswerKey]SenderName, picks []string, moments map[string]BeatWord) string {
+	owner := lists[list]
+	if owner == "" {
+		owner = SenderWorld
+	}
+	if moment, ok := moments[string(on)]; ok {
+		switch {
+		case !moment.Picks:
+			return fmt.Sprintf("the moment %q is not carried out by %s: a step on it may not pick", on, moment.Sender)
+		case owner != moment.Sender:
+			return fmt.Sprintf("the moment %q is %s's and picks only from its lists, and the list %q answers to %s", on, moment.Sender, list, owner)
+		}
+		return ""
+	}
+	if !beatAllowed(picks, on) {
+		return fmt.Sprintf("selection is only authorized on %s, not %q", joinWords(picks, "or"), on)
+	}
+	if owner != SenderWorld {
+		return fmt.Sprintf("the world's moment %q picks only from the world's lists, and the list %q answers to %s", on, list, owner)
+	}
+	return ""
+}
+
+// checkListSenders refuses a list that answers to a sender nobody registered,
+// asked first so a save that names a sender loads only where the host passes
+// it, whatever else its moments would have refused.
+func checkListSenders(spec *behavior.InstanceSpec, bound *BoundBehavior, senders SenderSet) error {
+	for _, key := range slices.Sorted(maps.Keys(bound.Lists)) {
+		if _, known := senders.Of(bound.Lists[key]); !known {
+			return fmt.Errorf("behaviors %q: the list %q answers to the sender %q, and none by that name is registered: %w",
+				spec.ID, key, bound.Lists[key], ErrBadSender)
 		}
 	}
 	return nil
@@ -336,7 +390,7 @@ func (e *Encounter) selectDecision(m *memberRecord, view MonsterView, opportunit
 	if d.Pick != nil {
 		return selectedBehavior{}, fmt.Errorf("delegation with an already-selected pick: %w", ErrBadIntent)
 	}
-	chosen, err := e.landMoment(m, opportunity, factsFromView(view), view.Temper, e.roller, true)
+	chosen, err := e.landMoment(m, opportunity, &landWith{facts: factsFromView(view), temper: view.Temper, die: e.roller, answer: true})
 	if err != nil {
 		return selectedBehavior{}, err
 	}

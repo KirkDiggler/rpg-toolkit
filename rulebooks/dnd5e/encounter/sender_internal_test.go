@@ -24,13 +24,24 @@ import (
 type cardsSender struct {
 	name  SenderName
 	words string
+	// open is the sender's "is this row open now"; nil opens every row.
+	open func(*behavior.Answer, behavior.Facts) bool
 }
 
-func (c cardsSender) Name() SenderName                           { return c.name }
-func (c cardsSender) Moments() []BeatWord                        { return nil }
-func (c cardsSender) Notices() []string                          { return nil }
-func (c cardsSender) Kind(*behavior.Answer) string               { return "" }
-func (c cardsSender) Open(*behavior.Answer, behavior.Facts) bool { return true }
+func (c cardsSender) Name() SenderName { return c.name }
+func (c cardsSender) Moments() []BeatWord {
+	return []BeatWord{
+		{Word: "dealt", Written: writtenOn, Picks: true, Names: true, Label: "is dealt a hand"},
+		{Word: "peeked", Written: writtenOn, Names: true, Label: "peeks at a hand"},
+		{Word: "tallied", Written: writtenOn, Picks: true, Label: "is tallied"},
+		{Word: "shown", Written: writtenOn, Picks: true, Names: true, StepStands: true, Label: "is shown a hand"},
+	}
+}
+func (c cardsSender) Notices() []string            { return []string{"pot"} }
+func (c cardsSender) Kind(*behavior.Answer) string { return "" }
+func (c cardsSender) Open(row *behavior.Answer, facts behavior.Facts) bool {
+	return c.open == nil || c.open(row, facts)
+}
 func (c cardsSender) Decode(raw []byte) (json.RawMessage, error) { return raw, nil }
 
 func (c cardsSender) CheckRow(in *CheckRowInput) error {

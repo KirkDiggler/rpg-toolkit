@@ -46,7 +46,8 @@ func TestLandReturnsThePickWithoutExecutingIt(t *testing.T) {
 	before, err := enc.ReadRecord(&ReadRecordInput{})
 	require.NoError(t, err)
 
-	got, err := enc.landMoment(goblin, worldMoment(beatTime, tickEv{Round: 0}, 0, ""), factsFromView(view), view.Temper, enc.roller, true)
+	got, err := enc.landMoment(goblin, worldMoment(beatTime, tickEv{Round: 0}, 0, ""),
+		&landWith{facts: factsFromView(view), temper: view.Temper, die: enc.roller, answer: true})
 	require.NoError(t, err)
 
 	require.NotNil(t, got.pick, "the door hands back what he picked")
@@ -69,7 +70,7 @@ func TestLandOnAnObserveOnlyBeatPicksNothing(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "posted", stateOf(enc, "guard"))
 
-	got, err := enc.landMoment(guard, worldMoment(beatHeard, ev, 0, ""), Facts{}, behavior.Temper{}, nil, false)
+	got, err := enc.landMoment(guard, worldMoment(beatHeard, ev, 0, ""), &landWith{})
 	require.NoError(t, err)
 
 	require.Equal(t, "alert", stateOf(enc, "guard"), "positive first: the beat stepped his machine")
@@ -91,7 +92,7 @@ func TestLandOnAnObserveOnlyBeatRefusesAStepThatWouldPick(t *testing.T) {
 	enc, driver := earsHall(t, listener("guard", 4, 1, picking))
 	guard := enc.members["guard"]
 
-	_, err := enc.landMoment(guard, worldMoment(beatTime, tickEv{Round: 0}, 0, ""), Facts{}, behavior.Temper{}, nil, false)
+	_, err := enc.landMoment(guard, worldMoment(beatTime, tickEv{Round: 0}, 0, ""), &landWith{})
 
 	require.ErrorIs(t, err, behavior.ErrSelectionRequired)
 	require.Equal(t, "posted", stateOf(enc, "guard"), "nothing committed")

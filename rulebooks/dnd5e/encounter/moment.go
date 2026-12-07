@@ -28,14 +28,26 @@ type moment struct {
 	// and every other moment: nobody.
 	about MemberID
 
-	// notices is what a sender hands his machine to read; nil for the world,
-	// whose facts the encounter reads itself.
-	notices map[string]int //nolint:unused // the second sender (S3b) hands his machine what it reads
+	// picks is the first of the two questions the door asks: MAY THIS MOMENT
+	// PICK AT ALL. It is the moment's own rule, declared by whoever owns the
+	// beat ([BeatWord.Picks]): a step on a moment that may not pick is
+	// refused when the site is checked. The second question, whether the
+	// caller wants the answer back, is [landWith.answer].
+	picks bool
+
+	// stepStands is the moment's meaning of "no row": see [BeatWord.StepStands].
+	stepStands bool
+
+	// notices is what a sender hands his machine to read, kept for the
+	// answered record; nil for the world, whose facts the encounter reads
+	// itself.
+	notices map[string]int
 }
 
 // worldMoment is the world's construction of a moment.
 func worldMoment(on machine.Beat, event any, now uint64, about MemberID) moment {
-	return moment{sender: SenderWorld, on: on, event: event, now: now, about: about}
+	word, _ := BeatWordOf(string(on))
+	return moment{sender: SenderWorld, on: on, event: event, now: now, about: about, picks: word.Picks, stepStands: word.StepStands}
 }
 
 // landed is what his machine did with a moment: the steps it committed and,
@@ -52,20 +64,36 @@ type landed struct {
 	decided *behavior.DecideOutput
 }
 
-// landMoment steps his machine on the moment and, when picks is true, lets the
-// firing step pick. It executes nothing: the caller carries the pick out by
-// its own rules (the world's is [IntentForAnswer], its acts, its clock).
+// landWith is what a landing is given beside the moment: the creature's
+// facts, mood and the sender's die, the sender's two answers about a candidate
+// row, and the second question: DOES THE CALLER WANT THE ANSWER BACK. A
+// caller that does not (an observed beat, a completion) lands the moment for
+// the step alone, and a step that would pick is refused.
+type landWith struct {
+	facts  Facts
+	temper behavior.Temper
+	die    behavior.Die
+	// judge is the sender's "is this row open now, and what kind is it for
+	// mood"; nil judges every row open and loads it at 100.
+	judge  behavior.RowJudge
+	answer bool
+}
+
+// landMoment steps his machine on the moment and, when the moment may pick
+// and the caller wants the answer, lets the firing step pick. It executes
+// nothing: the caller carries the pick out by its own rules (the world's is
+// [IntentForAnswer], its acts, its clock; a sender's is its own).
 //
-// Observe-only (picks false) refuses a firing pick with
-// [behavior.ErrSelectionRequired] before committing anything; facts, temper
-// and die are not read then. With picks, a missing die is [ErrNoRoller].
+// Without an answer wanted it observes: a firing pick is refused with
+// [behavior.ErrSelectionRequired] before anything commits, and facts, temper
+// and die are not read. With one, a missing die is [ErrNoRoller].
 //
 // Errors: the machine refused the beat, a reader failed, or a landed state's
 // outcome failed.
-func (e *Encounter) landMoment(m *memberRecord, mo moment, facts Facts, temper behavior.Temper, die behavior.Die, picks bool) (landed, error) {
+func (e *Encounter) landMoment(m *memberRecord, mo moment, with *landWith) (landed, error) {
 	env := e.envFor(m.ID)
 	env.event = mo.event
-	if !picks {
+	if !mo.picks || !with.answer {
 		observed, err := m.behaviors.composer.Observe(&behavior.ObserveInput{On: mo.on, Event: mo.event, Env: env, Now: mo.now, Trace: true})
 		if err != nil {
 			return landed{}, err
@@ -81,7 +109,8 @@ func (e *Encounter) landMoment(m *memberRecord, mo moment, facts Facts, temper b
 	tracing := len(m.behaviors.input.Instances) > 0
 	chosen, err := m.behaviors.composer.Decide(context.Background(), &behavior.DecideInput{
 		On: mo.on, Event: mo.event, Env: env, Now: mo.now,
-		Facts: facts, Temper: temper, Die: die, Trace: tracing,
+		Facts: with.facts, Temper: with.temper, Die: with.die, Trace: tracing,
+		Judge: with.judge, CommitWithoutRow: mo.stepStands,
 	})
 	if err != nil {
 		if errors.Is(err, behavior.ErrNoDie) {

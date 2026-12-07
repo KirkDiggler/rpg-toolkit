@@ -93,10 +93,10 @@ func CheckBehaviors(in *CheckBehaviorsInput) (*CheckBehaviorsOutput, error) {
 	if err := validatePostStates(bound.bodyRecipe(), in.Posts); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrBadMember, err)
 	}
-	if err := validateStateOutcomes(bound.bodyRecipe(), in.Outcomes); err != nil {
+	if err := validateStateOutcomesWith(bound.bodyRecipe(), in.Outcomes, nil); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrBadMember, err)
 	}
-	if err := validateRoleOutcomes(bound, in.RoleOutcomes); err != nil {
+	if err := validateRoleOutcomes(bound, in.RoleOutcomes, nil); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrBadMember, err)
 	}
 	return &CheckBehaviorsOutput{BodyInstance: bound.input.BodyInstance}, nil

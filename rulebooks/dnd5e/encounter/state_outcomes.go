@@ -24,6 +24,13 @@ import (
 // no topic or with words this place does not allow, and a note about the one
 // the beat names where a beat entering the state names nobody.
 func validateStateOutcomes(r *machine.Recipe, outcomes map[string][]Consequence) error {
+	return validateStateOutcomesWith(r, outcomes, nil)
+}
+
+// validateStateOutcomesWith is [validateStateOutcomes] where the beats in
+// naming (a sender's moments that name who they are about) name someone too:
+// entering a state has the same outcomes whoever landed the moment.
+func validateStateOutcomesWith(r *machine.Recipe, outcomes map[string][]Consequence, naming []string) error {
 	if len(outcomes) == 0 {
 		return nil
 	}
@@ -41,6 +48,7 @@ func validateStateOutcomes(r *machine.Recipe, outcomes map[string][]Consequence)
 		if len(entering) == 0 {
 			return fmt.Errorf("state outcome %q is entered by no transition of its recipe, so its outcomes could never run", state)
 		}
+		entering = slices.DeleteFunc(slices.Clone(entering), func(on machine.Beat) bool { return slices.Contains(naming, string(on)) })
 		for i, c := range outcomes[state] {
 			what := fmt.Sprintf("state outcome %q consequence %d", state, i)
 			if err := validateStateConsequence(what, state, c, entering); err != nil {
@@ -56,7 +64,7 @@ func validateStateOutcomes(r *machine.Recipe, outcomes map[string][]Consequence)
 // routine's own recipe with every refusal [validateStateOutcomes] has, each
 // naming the routine. A routine the creature does not run is refused, and so
 // is the body, whose outcomes are [MemberInput.Outcomes].
-func validateRoleOutcomes(b *behaviorRuntime, roles map[string]map[string][]Consequence) error {
+func validateRoleOutcomes(b *behaviorRuntime, roles map[string]map[string][]Consequence, naming []string) error {
 	for _, id := range slices.Sorted(maps.Keys(roles)) {
 		if len(roles[id]) == 0 {
 			continue
@@ -68,7 +76,7 @@ func validateRoleOutcomes(b *behaviorRuntime, roles map[string]map[string][]Cons
 		case id == b.input.BodyInstance:
 			return fmt.Errorf("routine %q: it moves the creature, so its outcomes are Outcomes, not RoleOutcomes", id)
 		}
-		if err := validateStateOutcomes(&b.input.Instances[i].Instance.Recipe, roles[id]); err != nil {
+		if err := validateStateOutcomesWith(&b.input.Instances[i].Instance.Recipe, roles[id], naming); err != nil {
 			return fmt.Errorf("routine %q: %w", id, err)
 		}
 	}
@@ -199,10 +207,11 @@ func namesSomeone(what, does, word, state string, entering []machine.Beat) error
 //
 // Errors: the refusal, wrapped in [ErrBadMember].
 func (e *Encounter) useStateOutcomes(m *memberRecord, outcomes map[string][]Consequence, roles map[string]map[string][]Consequence) error {
-	if err := validateStateOutcomes(m.behaviors.bodyRecipe(), outcomes); err != nil {
+	naming := e.senders.namingMoments()
+	if err := validateStateOutcomesWith(m.behaviors.bodyRecipe(), outcomes, naming); err != nil {
 		return fmt.Errorf("member %s: %w: %w", m.ID, err, ErrBadMember)
 	}
-	if err := validateRoleOutcomes(m.behaviors, roles); err != nil {
+	if err := validateRoleOutcomes(m.behaviors, roles, naming); err != nil {
 		return fmt.Errorf("member %s: %w: %w", m.ID, err, ErrBadMember)
 	}
 	if err := e.refuseUnknownThings(outcomes, roles); err != nil {

@@ -301,11 +301,13 @@ func GuardWordsRefusal(on machine.Beat, g *machine.Guard) string {
 // leaf inside the step, as the machine names places: `when`, then `all[i]`,
 // `any[i]`, `not`, and `fact`. Nil with "" when the words are sound.
 func GuardWordsRefusalAt(on machine.Beat, g *machine.Guard) (string, []machine.Segment) {
-	return guardWordsAt(on, g, []machine.Segment{{Name: "when"}})
+	return guardWordsAt(on, g, []machine.Segment{{Name: "when"}}, nil) //nolint:goconst // the machine's own segment name
 }
 
 // guardWordsAt is [GuardWordsRefusalAt] below the leaf at.
-func guardWordsAt(on machine.Beat, g *machine.Guard, at []machine.Segment) (string, []machine.Segment) {
+// naming is the sender moments that name who they are about: a `noted:` guard
+// is read on them as on a world beat that names one.
+func guardWordsAt(on machine.Beat, g *machine.Guard, at []machine.Segment, naming []string) (string, []machine.Segment) {
 	if g == nil {
 		return "", nil
 	}
@@ -318,7 +320,11 @@ func guardWordsAt(on machine.Beat, g *machine.Guard, at []machine.Segment) (stri
 			if v, ok := g.Fact.Value.(string); !ok || !slices.Contains(word.Values, v) {
 				return fmt.Sprintf("`%s` is %s, and this names %q", word.Word, joinWords(word.Values, "or"), fmt.Sprint(g.Fact.Value)), here
 			}
-			if allowed := word.allowedOn(); !beatAllowed(allowed, on) {
+			allowed := word.allowedOn()
+			if word.Word == string(factStance) {
+				allowed = append(allowed, naming...)
+			}
+			if !beatAllowed(allowed, on) {
 				if word.Word == string(factStance) {
 					return fmt.Sprintf("`%s` asks about the one this beat is about, and `%s` is about nobody: "+
 						"it is read on %s", name, on, joinWords(allowed, "and")), here
@@ -327,7 +333,7 @@ func guardWordsAt(on machine.Beat, g *machine.Guard, at []machine.Segment) (stri
 					word.Word, on, strings.Join(allowed, "`, `")), here
 			}
 		case known && (word.Word == notedPrefix || word.Word == notedAsPrefix):
-			if !beatAllowed(word.allowedOn(), on) {
+			if !beatAllowed(append(word.allowedOn(), naming...), on) {
 				return fmt.Sprintf("`%s` asks about the one this beat is about, and `%s` is about nobody: "+
 					"it is read on %s", name, on, joinWords(word.allowedOn(), "and")), here
 			}
@@ -345,7 +351,7 @@ func guardWordsAt(on machine.Beat, g *machine.Guard, at []machine.Segment) (stri
 		children = append(children, child{&g.Any[i], machine.Segment{Name: "any", Index: i, Indexed: true}})
 	}
 	for _, c := range children {
-		if refusal, leaf := guardWordsAt(on, c.g, append(slices.Clone(at), c.seg)); refusal != "" {
+		if refusal, leaf := guardWordsAt(on, c.g, append(slices.Clone(at), c.seg), naming); refusal != "" {
 			return refusal, leaf
 		}
 	}
@@ -408,10 +414,10 @@ func StepRefusals(err error) []*StepRefusal {
 // guardWordsOf is the first refusal of a recipe's guard words
 // ([GuardWordsRefusal]), as a [*StepRefusal] naming its state, step and
 // leaf, or nil.
-func guardWordsOf(r *machine.Recipe) error {
+func guardWordsOf(r *machine.Recipe, naming []string) error {
 	for _, name := range slices.Sorted(maps.Keys(r.States)) {
 		for i, t := range r.States[name].Transitions {
-			if refusal, leaf := GuardWordsRefusalAt(t.On, t.When); refusal != "" {
+			if refusal, leaf := guardWordsAt(t.On, t.When, []machine.Segment{{Name: "when"}}, naming); refusal != "" {
 				return &StepRefusal{State: name, Transition: i, Leaf: leaf, Message: refusal}
 			}
 		}
@@ -492,7 +498,7 @@ func compileRecipe(r *machine.Recipe) (*machine.Program, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := guardWordsOf(r); err != nil {
+	if err := guardWordsOf(r, nil); err != nil {
 		return nil, err
 	}
 	for _, key := range picksOf(r) {
@@ -752,7 +758,7 @@ func (e *Encounter) appendStateBeat(id MemberID, stepped machine.Stepped) error 
 		return err
 	}
 	_, err = e.appendBeat(&record.AppendInput{At: uint64(e.clock.ToData().HighWater),
-		Audience: e.audienceFor(subjectBeat, id), Tags: map[string]string{"tag": BeatState}, Payload: payload})
+		Audience: e.landingAudience(e.audienceFor(subjectBeat, id)), Tags: map[string]string{"tag": BeatState}, Payload: payload}) //nolint:goconst // the record tag, as everywhere
 	return err
 }
 
@@ -776,7 +782,7 @@ func (e *Encounter) appendRoleStateBeat(m *memberRecord, role string, stepped ma
 		return err
 	}
 	_, err = e.appendBeat(&record.AppendInput{At: uint64(e.clock.ToData().HighWater),
-		Audience: []MemberID{m.ID}, Tags: map[string]string{"tag": BeatRoleState}, Payload: payload})
+		Audience: e.landingAudience([]MemberID{m.ID}), Tags: map[string]string{"tag": BeatRoleState}, Payload: payload})
 	return err
 }
 

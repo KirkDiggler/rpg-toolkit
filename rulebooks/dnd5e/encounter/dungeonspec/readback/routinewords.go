@@ -512,7 +512,7 @@ func (b *builder) leafWords(a behavior.Answer, who string, folded bool) string {
 	}
 	out, err := sender.Words(&encounter.RowWordsInput{Row: &a, Who: who, Actor: b.actorWords(a)})
 	if err != nil {
-		return fmt.Sprintf("something its sender %s could not say (%s)", quote(string(sender.Name())), err)
+		return fmt.Sprintf("has an answer its sender %s could not say (%s)", quote(string(sender.Name())), err)
 	}
 	words := out.Full
 	if folded {

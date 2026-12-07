@@ -26,6 +26,7 @@ const (
 	behaviorTraceObserve  = "observe"
 	behaviorTraceComplete = "complete"
 	behaviorTraceDriver   = "driver"
+	behaviorTraceLand     = "land"
 	behaviorWorkSelected  = "selected"
 	behaviorWorkPartial   = "partial"
 	behaviorWorkPaused    = "paused"
@@ -94,6 +95,10 @@ type behaviorDecisionRecordInput struct {
 	instance   string
 	pickRecord string
 	act        string
+	// landing says, for a sender's landing ([Encounter.Land]), whose moment it
+	// was and which way it went; nil for every world decision, whose record is
+	// what it always was.
+	landing map[string]any
 }
 
 type behaviorDecisionRecordOutput struct{ ID string }
@@ -115,6 +120,9 @@ func (e *Encounter) appendBehaviorDecision(in *behaviorDecisionRecordInput) (*be
 		// THE TRACE NAMES THE PICK AS THE ANSWER DOES (rpg-project#1001): its
 		// key qualified by the role it came from.
 		fields["selection"] = answeredBeatBody(answeredBy{creature: in.member.ID}, qualifiedPick(in.pick, in.instance))
+	}
+	if in.landing != nil {
+		fields["landing"] = in.landing
 	}
 	out, err := e.appendBehaviorRecord(&behaviorRecordInput{member: in.member, kind: BeatBehaviorDecision, act: in.act, fields: fields})
 	if err != nil {

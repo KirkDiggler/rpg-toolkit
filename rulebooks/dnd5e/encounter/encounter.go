@@ -67,6 +67,11 @@ func compileEndings(endings []EndingInput, f *field) []declaredEnding {
 // intel, and record. Construct via NewEncounter or LoadEncounter; the zero
 // value is unusable.
 type Encounter struct {
+	// landing is the audience of the landing in progress ([Encounter.Land]):
+	// while set, what a state change writes is told to it, not to the world's
+	// subject audience. Nil outside a landing.
+	landing *senderLanding
+
 	// senders is who a list may answer to ([SetupInput.Senders]); always has
 	// the world.
 	senders SenderSet

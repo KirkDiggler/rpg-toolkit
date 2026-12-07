@@ -1128,6 +1128,12 @@ func (e *Encounter) tellRecognition(
 		t.audience = append(t.audience, reader)
 	}
 	for _, t := range tellings {
+		// A STATE'S NOTE ENTERED ON A SENDER'S MOMENT is told to that landing's
+		// audience, not to the holder alone: who is told of anything a landing
+		// writes is the sender's (rpg-project#1583, G3). None is the record only.
+		if e.landing != nil && line.holdersOnly {
+			t.audience = slices.Clone(e.landing.audience)
+		}
 		payload := map[string]interface{}{
 			"beat":     BeatRecognized,
 			"subjects": t.subjects,
