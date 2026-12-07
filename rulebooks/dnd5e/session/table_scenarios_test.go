@@ -6,14 +6,10 @@ package session_test
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -24,32 +20,6 @@ import (
 // S6c-2): an NPC at a table plays from his own machine, in the new dialect:
 // routines with states, steps `on: rolled` and `on: dealt` that pick lists
 // stated `from: table`, a style written as a bundle.
-
-// machineSite launches the small table site with the replacements given (old,
-// new pairs), loaded WITH the table's senders as a host does, for alice, bob and
-// carol.
-func machineSite(t *testing.T, pairs ...string) *tableScene {
-	t.Helper()
-	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{},
-		now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC), driver: session.Driver()}
-	people := []string{"alice", "bob", "carol"}
-	sheets := make([]*character.Data, 0, len(people))
-	for _, id := range people {
-		sheet := talkingFighter(id)
-		sheet.Wallet = currency.FromCopper(1000)
-		sheets = append(sheets, sheet)
-	}
-	s.chars = newFakeCharacters(sheets...)
-	s.manager()
-	compiled, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(tableSiteText(t, pairs...)), SendersFor: session.SendersFor})
-	require.NoError(t, err, "the site loads with the table's senders")
-	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: people,
-	})
-	require.NoError(t, err)
-
-	return s
-}
 
 // ---- scenario 1: a gambler who reacts to his actual roll -----------------------
 
@@ -110,14 +80,6 @@ func gamblerSite(t *testing.T) *tableScene {
 		"games:\n  ladys-favor:", threesGambler+gamblerRoutine+"games:\n  ladys-favor:",
 		guard1Own, guard1Own+"          - use: the-rounds\n        behaviors: [ { id: gambler, use: gambler } ]\n",
 	)
-}
-
-// finishTurn is a player's whole turn: roll, show, keep every die.
-func (s *tableScene) finishTurn(member string) {
-	s.t.Helper()
-	s.move(member, session.TableMoveRoll)
-	s.move(member, session.TableMoveShow)
-	s.move(member, session.TableMoveKeep, 0, 1, 2, 3, 4)
 }
 
 // drunkRoll is the dice guard-1 keeps on his first roll after he is bought a
@@ -181,68 +143,6 @@ func TestAGamblerKeepsByHisRollFromABundleOnHim(t *testing.T) {
 }
 
 // ---- scenario 2a: the caught cheater, at the same table -------------------------
-
-const watcherRoutine = `behaviorDefinitions:
-  watcher:
-    recipe:
-      ref: site:behaviors:watcher
-      initial: calm
-      states:
-        calm:
-          transitions:
-            - on: caught
-              to: wary
-              reason: he caught a cheat
-        wary:
-          transitions:
-            - on: dealt
-              do:
-                - pick: watch-hand
-    table:
-      watch-hand:
-        from: table
-        rows:
-          - { watch: true }
-`
-
-// cheatSiteWith is the cheat site (a game with a turn cheat, a table that
-// allows it) with the guard-1 routine and the other replacements given.
-func cheatSiteWith(t *testing.T, routine string, pairs ...string) *tableScene {
-	t.Helper()
-	all := append([]string{
-		cheatGame, cheatGames, cheatStake, cheatTable,
-		"games:\n  ladys-favor:", routine + "games:\n  ladys-favor:",
-		guard1Own, guard1Own + "        behaviors: [ { id: policy, use: " + routineID(routine) + " } ]\n",
-	}, pairs...)
-
-	return machineSite(t, all...)
-}
-
-// routineID is the id of the one behavior definition in a routine's text.
-func routineID(routine string) string {
-	return strings.TrimSuffix(strings.TrimSpace(strings.SplitN(strings.SplitN(routine, "behaviorDefinitions:\n", 2)[1], "\n", 2)[0]), ":")
-}
-
-// aCaughtHand deals alice, bob and carol a hand, bob watches (a 20) and alice
-// turns her first die with a cheat roll of cheat; each guard stands at 9, so a
-// cheat roll of 5 is beaten by every seat and one of 20 by none.
-func aCaughtHand(t *testing.T, routine string, cheat int, pairs ...string) *tableScene {
-	t.Helper()
-	s := cheatSiteWith(t, routine, pairs...)
-	script := append(append([]int{}, handScript()[:10]...), 3, 3, 3, 3, 3)
-	s.script(append(script, 20, cheat)...)
-	for _, who := range []string{"alice", "bob", "carol"} {
-		s.move(who, session.TableMoveSit)
-	}
-	s.move("alice", session.TableMoveDeal)
-	s.move("alice", session.TableMoveRoll)
-	_, err := s.watch("bob")
-	require.NoError(t, err)
-	_, err = s.turn("alice", 0, 5)
-	require.NoError(t, err)
-
-	return s
-}
 
 // theNextHand finishes the hand and deals the next, so every guard's turn in
 // it is played.
