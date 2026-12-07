@@ -783,11 +783,6 @@ func validateRowFor(sender Sender, creature MemberID, key AnswerKey, i int, entr
 	if entry.Weight < 1 {
 		return fmt.Errorf("answer %q entry %d weighs %d: %w", key, i, entry.Weight, ErrBadAnswer)
 	}
-	// THE RETIRED WORD FIRST, IN ANY LIST, whoever owns it: a sender would
-	// refuse a `play` in its own words and leave out what to write instead.
-	if entry.Play != "" {
-		return fmt.Errorf("answer %q entry %d: `play` is retired: "+RetiredPlay+": %w", key, i, ErrBadAnswer)
-	}
 	if err := validateLoudness(fmt.Sprintf("answer %q entry %d", key, i), entry.Loudness); err != nil {
 		return fmt.Errorf("%w: %w", err, ErrBadAnswer)
 	}

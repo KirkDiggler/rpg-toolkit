@@ -7,9 +7,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
@@ -62,7 +64,34 @@ func (d BehaviorData) MarshalJSON() ([]byte, error) {
 // validates configuration and progress. Invalid JSON is refused.
 func (d *BehaviorData) UnmarshalJSON(raw []byte) error {
 	type plain BehaviorData
+	if err := refuseRetiredWords(raw); err != nil {
+		return err
+	}
 	return json.Unmarshal(raw, (*plain)(d))
+}
+
+// refuseRetiredWords refuses a persisted behavior that still carries a word
+// the table's side door used, BY NAME and with what to write instead, rather
+// than reading past it: a state's `answers` ([RetiredStateAnswers]) and a
+// row's `Play` ([RetiredPlay]). The decoder reports the first member this
+// build does not read, and where it is; only those two words are refused here,
+// any other unknown member reads as it always did.
+func refuseRetiredWords(raw []byte) error {
+	type plain BehaviorData
+	err := json.Unmarshal(raw, new(plain), json.RejectUnknownMembers(true))
+	var semantic *json.SemanticError
+	if !errors.As(err, &semantic) || !errors.Is(err, json.ErrUnknownName) {
+		return nil
+	}
+	path := semantic.JSONPointer
+	name := path[strings.LastIndex(string(path), "/")+1:]
+	switch name {
+	case "answers":
+		return fmt.Errorf("behaviors: a state at %s names a list for a sender, which is retired: "+RetiredStateAnswers+": %w", path, ErrBadAnswer)
+	case "Play":
+		return fmt.Errorf("behaviors: a row at %s names a `play`, which is retired: "+RetiredPlay+": %w", path, ErrBadAnswer)
+	}
+	return nil
 }
 
 // Delegated asks the encounter to make the ordinary behavior selection. It is
@@ -134,9 +163,6 @@ func newBehaviorRuntimeFor(in *BehaviorInput, progress *behavior.ComposerData, s
 		// beats), and its sentence is joined from it.
 		picks := pickWord.allowedOn()
 		if err := checkListSenders(&spec, &bound, senders); err != nil {
-			return nil, err
-		}
-		if err := checkStateLists(&spec); err != nil {
 			return nil, err
 		}
 		if err := checkPickBeats(&spec, bound.Lists, picks, moments); err != nil {
@@ -286,20 +312,6 @@ func checkListSenders(spec *behavior.InstanceSpec, bound *BoundBehavior, senders
 		if _, known := senders.Of(bound.Lists[key]); !known {
 			return fmt.Errorf("behaviors %q: the list %q answers to the sender %q, and none by that name is registered: %w",
 				spec.ID, key, bound.Lists[key], ErrBadSender)
-		}
-	}
-	return nil
-}
-
-// checkStateLists refuses a state that names a list for the table's ask
-// (`State.Answers`): that side door is retired, and a guard's style must not
-// vanish from a site that loads, so the state is refused by name and told what
-// to write instead.
-func checkStateLists(spec *behavior.InstanceSpec) error {
-	for _, name := range slices.Sorted(maps.Keys(spec.Recipe.States)) {
-		for _, key := range slices.Sorted(maps.Keys(spec.Recipe.States[name].Answers)) {
-			return fmt.Errorf("behaviors %q: state %q answers %q from the list %q, which is retired: "+RetiredStateAnswers+": %w",
-				spec.ID, name, key, spec.Recipe.States[name].Answers[key], ErrBadAnswer)
 		}
 	}
 	return nil

@@ -1521,6 +1521,21 @@ func (od *OptionData) UnmarshalJSON(raw []byte) error {
 	return json.Unmarshal(raw, (*plain)(od))
 }
 
+// UnmarshalJSON reads one persisted answer row, REFUSING the retired `play`
+// word by name ([RetiredPlay], [ErrBadAnswer]) wherever the row sits: a table
+// list, a group's rows, an option's success or failure rows. A row's style is
+// never dropped on a load that otherwise succeeds (rpg-project#1583).
+func (a *AnswerData) UnmarshalJSON(raw []byte) error {
+	type plain AnswerData
+	if err := json.Unmarshal(raw, (*plain)(a)); err != nil {
+		return err
+	}
+	if a.Play != "" {
+		return fmt.Errorf("answer row: `play` is retired: "+RetiredPlay+": %w", ErrBadAnswer)
+	}
+	return nil
+}
+
 // optionsDataFrom renders a list of options for the blob, nil staying nil so
 // a creature nobody wrote a line for writes no key at all.
 func optionsDataFrom(options []Option) []OptionData {
@@ -1663,9 +1678,9 @@ type AnswerData struct {
 	// row activates nothing, so every blob written before the word existed
 	// reads as it did.
 	Activate string `json:"activate,omitempty"`
-	// Play is `play: <way>` (rpg-project#1560): the way of playing a game the
-	// row names. Omitted when the row plays nothing, so every blob written
-	// before the word existed reads as it did.
+	// Play is a RETIRED word, kept only so a blob that still carries it is
+	// refused by name ([AnswerData.UnmarshalJSON], [RetiredPlay]) instead of
+	// losing it silently. Nothing writes it.
 	Play string        `json:"play,omitempty"`
 	Away *SelectorData `json:"away,omitempty"`
 	// Search is `search: { distance, heading }` (rpg-project#668 R4, #679). Omitted when
@@ -1909,7 +1924,6 @@ func answerDataFrom(entry Answer) AnswerData {
 		Toward:   selectorDataFrom(entry.Toward),
 		Dash:     selectorDataFrom(entry.Dash),
 		Activate: entry.Activate,
-		Play:     entry.Play,
 		Away:     selectorDataFrom(entry.Away),
 	}
 	if entry.Search != nil {
@@ -2031,7 +2045,6 @@ func answerFromData(row AnswerData) Answer {
 		Toward:   selectorFromData(row.Toward),
 		Dash:     selectorFromData(row.Dash),
 		Activate: row.Activate,
-		Play:     row.Play,
 		Away:     selectorFromData(row.Away),
 	}
 	if row.Search != nil {

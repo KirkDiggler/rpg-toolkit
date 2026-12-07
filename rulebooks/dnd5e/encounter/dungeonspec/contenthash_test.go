@@ -114,7 +114,13 @@ import (
 // When.Noted to every row condition's encoding. Proved on a clean main with ONLY
 // go.mod changed (the castle's file byte-identical, no encounter code touched).
 // Old: aca6cca12df823cab8eec081167ea859078fc59f6d27048554b3ab398921a4f5.
-const castleContentHash = "a4878fa58e4c7a443204e570132c61151542363fefe77bde57a6a5ee9f423a05"
+//
+// rpg-project#1596 EDIT (one-door cleanup): pinning mind/behavior v0.34.1 and
+// mind/machine v0.4.1 removes Answer.Play and State.Answers from every compiled
+// row and recipe. Proved on a clean main with ONLY go.mod changed (the castle's
+// file byte-identical, the encounter's own edits do not touch a hashed field).
+// Old: a4878fa58e4c7a443204e570132c61151542363fefe77bde57a6a5ee9f423a05.
+const castleContentHash = "292075a99b3cc519160d75c488720848ea4bc01072dc2eee8b9ba227e8072d27"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()
