@@ -159,7 +159,7 @@ func checkCompositionRows(rows []Answer) error {
 		}
 		words := 0
 		for _, present := range []bool{
-			row.Hold, row.Attack != nil, row.Toward != nil, row.Dash != nil, row.Activate != "", row.Play != "", row.isHost(),
+			row.Hold, row.Attack != nil, row.Toward != nil, row.Dash != nil, row.Activate != "", row.isHost(),
 			row.Away != nil, row.Search != nil, row.Flee, row.Fact != "",
 		} {
 			if present {

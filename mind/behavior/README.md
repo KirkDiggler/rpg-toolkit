@@ -270,7 +270,7 @@ quietly swings.
 
 One trigger is named here, `KeyTime` — a creature having time is the one thing
 every game has. Every other key is the caller's to name, seal and refuse. The
-words on an entry (`Fact`, `Flee`, `Hold`, `Attack`, `Toward`, `Dash`, `Activate`, `Play`, `Away`, `Search`) are
+words on an entry (`Fact`, `Flee`, `Hold`, `Attack`, `Toward`, `Dash`, `Activate`, `Away`, `Search`) are
 DATA: this module knows which one fired and has no idea what attacking is or
 where `toward` walks to. A `Selector` is carried and resolved by the caller.
 
