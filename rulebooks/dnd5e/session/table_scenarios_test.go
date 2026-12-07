@@ -5,6 +5,7 @@ package session_test
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 // table_scenarios_test.go is the story's observable scenarios (rpg-project#1583,
@@ -282,4 +284,158 @@ func TestACaughtCheaterIsWatchedForAtTheNextDeal(t *testing.T) {
 	require.Equal(t, "calm", quiet.guardState("guard-1"), "he did not beat it: nothing was told him")
 	quiet.theNextHand()
 	require.Zero(t, watchedBy(t, quiet, "guard-1"), "and he does not watch at the next deal")
+}
+
+// ---- a guard in a fight folds his seat ------------------------------------------
+
+// startAFightWith has alice walk beside guard-1 and strike him: a real fight,
+// begun through the session's own verbs (a declaration refreshed after the
+// walk; the one read before it is stale, the target being out of reach).
+func (s *tableScene) startAFightWith(target string) {
+	s.t.Helper()
+	_, err := s.mgr.Move(context.Background(), &session.MoveInput{
+		Session: "sess", Member: "alice",
+		Path: []spatial.Position{{X: -4, Y: 10}, {X: -5, Y: 10}},
+	})
+	require.NoError(s.t, err, "alice walks beside him")
+	attack := currentDeclaration(s.t, s.mgr, "sess", "alice", session.VerbAttack)
+	_, err = s.mgr.Attack(context.Background(), &session.AttackInput{
+		Session: "sess", Attacker: "alice", Target: target, DeclarationID: attack.ID,
+	})
+	require.NoError(s.t, err, "and strikes: the fight begins")
+}
+
+// tableCoins is every coin there is at the table's run: the players' wallets,
+// the guards' purses, the open pot and what a tie carries to the next hand.
+func (s *tableScene) tableCoins() int {
+	total := s.tablePot() + s.sitting().Table.Carry
+	for _, c := range s.coinsOf() {
+		total += c
+	}
+	for _, p := range s.sitting().Purses {
+		total += p
+	}
+
+	return total
+}
+
+// A GUARD WHO IS IN A FIGHT, off the world's clock, folds when his turn comes:
+// nothing is rolled for him, every seat is told, the player's verb succeeds, and
+// coins are conserved. Positive first: dealt in and able, he plays his first hand.
+func TestAGuardInAFightFoldsHisSeat(t *testing.T) {
+	s := gamblerSite(t)
+	for _, who := range []string{"alice", "bob"} {
+		_, err := s.rawMove(who, session.TableMoveSit)
+		require.NoError(t, err)
+	}
+	_, err := s.rawMove("alice", session.TableMoveDeal)
+	require.NoError(t, err)
+	require.Contains(t, recordKinds(t, s), tableplay.StepRolled, "positive first: guard-1 was dealt in and played")
+	for _, who := range []string{"alice", "bob"} {
+		s.finishTurn(who)
+	}
+
+	// the second hand: guard-2, alice, bob, guard-1.
+	before := s.sitting().Purses["guard-1"]
+	_, err = s.rawMove("alice", session.TableMoveDeal)
+	require.NoError(t, err)
+	dealtIn := s.sitting().Purses["guard-1"]
+	require.Equal(t, before-20, dealtIn, "guard-1 is dealt in to the second hand")
+	s.finishTurn("alice")
+	s.move("bob", session.TableMoveRoll)
+	s.move("bob", session.TableMoveShow)
+
+	s.startAFightWith("guard-1")
+	pot, coins := s.tablePot(), s.tableCoins()
+	s.dice.mark()
+	_, err = s.rawMove("bob", session.TableMoveKeep, 0, 1, 2, 3, 4)
+	require.NoError(t, err, "the player's verb succeeds")
+
+	var folds []tableplay.Step
+	for _, st := range recordSteps(t, s) {
+		if st.Kind == tableplay.StepFolded {
+			folds = append(folds, st)
+		}
+	}
+	require.Len(t, folds, 1)
+	require.Equal(t, "guard-1", folds[0].Seat)
+	require.Empty(t, s.dice.log, "no die was rolled for him")
+	require.Equal(t, dealtIn, s.sitting().Purses["guard-1"], "his stake stays in the pot")
+	require.Positive(t, pot)
+	require.Equal(t, coins, s.tableCoins(), "coins are conserved through the fold and the settle")
+	for _, who := range []string{"alice", "bob", "carol"} {
+		var told bool
+		for _, act := range tableActs(t, s.mgr, who) {
+			told = told || (act.Step.Kind == tableplay.StepFolded && act.Step.Seat == "guard-1")
+		}
+		require.True(t, told, "%s is told the guard folded", who)
+	}
+}
+
+// A GUARD IN A FIGHT FROM THE START SITS OUT THE DEAL: hostile to the party and
+// in sight of it, both guards are off the world's clock when the hand is dealt.
+// Positive first: the same site with a neutral stance deals them in.
+func TestAGuardInAFightSitsOutTheDeal(t *testing.T) {
+	neutral := machineSite(t)
+	require.NoError(t, neutral.deal())
+	require.Equal(t, 280, neutral.sitting().Purses["guard-1"], "positive first: neutral, he is dealt in")
+
+	s := machineSite(t, "    stance: neutral\n", "    stance: hostile\n")
+	require.NoError(t, s.deal())
+	require.Equal(t, 300, s.sitting().Purses["guard-1"], "in a fight, no stake is taken")
+	require.Equal(t, 2*20, s.tablePot(), "the pot is alice's and bob's")
+	require.NotContains(t, recordKinds(t, s), tableplay.StepRolled, "and no die is rolled for either guard")
+	require.Contains(t, recordKinds(t, s), tableplay.StepNotDealt)
+}
+
+// A GUARD WITH NO MACHINE, AND WHAT THE WIRING ADDS. Players' steps and every
+// die draw are what tableplay makes with no teller (the move helper replays the
+// verb without one and compares the stored sitting and the steps), and the
+// author's record differs from the record of the world alone by two kinds of
+// entry only: the table's own steps and the door's decide trace
+// (`behavior_decision`, record only, `no_routine`), one for each telling of
+// each guard. Said as a number for one hand: see the log of the test.
+func TestAGuardWithNoMachinePlaysAsEveryGuardAlwaysHas(t *testing.T) {
+	s := machineSite(t)
+	baseline, err := readRecord(s.mgr, "")
+	require.NoError(t, err)
+
+	s.script(3, 3, 5, 1, 6, 1, 3, 2)
+	for _, who := range []string{"alice", "bob"} {
+		s.move(who, session.TableMoveSit)
+	}
+	s.move("alice", session.TableMoveDeal) // `move` asserts the stored sitting and the steps are tableplay's own
+	for _, who := range []string{"alice", "bob"} {
+		s.move(who, session.TableMoveRoll)
+		s.move(who, session.TableMoveShow)
+		s.move(who, session.TableMoveKeep, 0, 1, 2, 3, 4)
+	}
+
+	after, err := readRecord(s.mgr, "")
+	require.NoError(t, err)
+	kinds := map[string]int{}
+	traces := map[string]int{}
+	for _, ev := range after.Events[len(baseline.Events):] {
+		kinds[ev.Beat]++
+		if ev.Beat == "behavior_decision" {
+			require.Empty(t, ev.Audience, "a trace is told to no one")
+			require.Contains(t, string(ev.Fields), `"result":"no_routine"`)
+			var who struct {
+				Member string `json:"member"`
+			}
+			require.NoError(t, json.Unmarshal(ev.Fields, &who))
+			traces[who.Member]++
+		}
+	}
+	require.Positive(t, kinds["table_step"], "positive first: the hand was played")
+	var other []string
+	for kind := range kinds {
+		if kind != "table_step" && kind != "behavior_decision" {
+			other = append(other, kind)
+		}
+	}
+	require.Empty(t, other, "the author's record gains table steps and decide traces and nothing else")
+	require.Positive(t, traces["guard-1"])
+	t.Logf("one hand, two guards with no machine: %d traces for guard-1, %d for guard-2, %d table steps",
+		traces["guard-1"], traces["guard-2"], kinds["table_step"])
 }
