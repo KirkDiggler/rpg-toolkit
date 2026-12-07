@@ -18,11 +18,20 @@ import (
 // meet in plain data: a [Telling] goes out, a [Told] with opaque answer bytes
 // comes back, and the table itself reads the bytes ([DecodeAnswer]).
 //
-// THE ORDER OF DRAWS IS FIXED. A verb draws, in this order and no other: the
-// table's own roll of the dice (every face arrives from the caller's Roller);
-// then, for each ask, any skill roll the answer causes through the Checker (a
-// watch, a turn). Telling and asking draw nothing here; whatever the Teller
-// rolls to pick an answer is the host's, and happens inside its Tell.
+// THE ORDER OF DRAWS IS FIXED. For each roll a guard makes, a verb draws in
+// this order and no other: first, once a hand and before his first roll, the
+// Perception roll his answer to `dealt` asks for (through the Checker); then
+// the table's own roll of the dice (every face arrives from the caller's
+// Roller); then, for each ask at `rolled`, the skill roll his answer causes
+// (a turn, through the Checker). Telling and asking draw nothing here;
+// whatever the Teller rolls to pick an answer is the host's, and happens
+// inside its Tell.
+//
+// A VERB GIVEN A TELLER AND NO CHECKER IS REFUSED before it draws anything or
+// tells anyone, because an answer may need the Checker. An answer to `rolled`
+// can only arrive after the table's roll, so one the table cannot carry out
+// ends the verb with [ErrBadAnswer] after that draw, and the caller's data is
+// untouched.
 //
 // ASKING TELLS NOBODY. A telling writes no step anyone is told. What the table
 // did with an answer is one record-only [StepMoved].

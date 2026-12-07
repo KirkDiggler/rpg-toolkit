@@ -336,19 +336,6 @@ func (s *GuardTurnSuite) TestAWatchingGuardWhoAlsoTurns() {
 	s.NotNil(stepOf(story(out.Steps, "bo"), tableplay.StepSpotted))
 }
 
-func (s *GuardTurnSuite) TestAnAnswerThatTurnsNeedsAChecker() {
-	data := newTable(s.T(), s.settings(nil), "ana")
-	before := marshal(s.T(), data)
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000},
-		Roller: newRoller(s.T(), turnedRoll()...), Teller: teller("sly"),
-	})
-	s.Require().ErrorIs(err, tableplay.ErrNilInput)
-	s.Nil(out)
-	s.Contains(err.Error(), "guard guard-a turns a die, and no Checker was given")
-	s.Equal(before, marshal(s.T(), data), "a refused verb changes nothing")
-}
-
 // A guard's cup stays down until he shows: the view carried by every step of
 // his turn that the table (or a player who beat it) can read holds no rolled
 // faces of his, the turned one included. Pinned because lifting the cup before

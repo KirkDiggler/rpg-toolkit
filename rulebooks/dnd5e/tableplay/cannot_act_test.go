@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -52,7 +53,7 @@ func (s *CannotActSuite) table() tableplay.SittingData {
 
 func (s *CannotActSuite) deal(data tableplay.SittingData, t tableplay.Teller, r tableplay.Roller) (*tableplay.DealOutput, error) {
 	return tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: r, Teller: t,
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: r, Teller: t, Checker: newChecker(s.T()),
 	})
 }
 
@@ -121,13 +122,47 @@ func dealtMembers(steps []tableplay.Step) []string {
 	return out
 }
 
-func (s *CannotActSuite) TestADealWithTooFewSeatsLeftIsRefusedAndNothingChanges() {
-	data := s.table()
+// A deal the table can see is short of seats is refused before anyone is
+// told: a telling can step a guard's machine, so a refused deal must tell
+// nobody.
+func (s *CannotActSuite) TestADealRefusedForTooFewSeatsTellsNobody() {
+	settings := messHall()
+	settings.Seats[0].Purse = currency.FromCopper(1)
+	settings.Seats[1].Purse = currency.FromCopper(1)
+	data := newTable(s.T(), settings, "ana")
 	before := marshal(s.T(), data)
-	both := &bothCannot{}
-	_, err := s.deal(data, both, failingRoller{&s.Suite})
+	t := &scriptTeller{}
+	r := &countingRoller{}
+	_, err := s.deal(data, t, r)
 	s.Require().ErrorIs(err, tableplay.ErrNotEnoughSeats)
+	s.Empty(t.tellings, "nobody was told of a deal that could not happen")
+	s.Zero(r.calls)
 	s.Equal(before, marshal(s.T(), data))
+
+	ok, err := s.deal(newTable(s.T(), messHall(), "ana"), &scriptTeller{}, threes{})
+	s.Require().NoError(err, "positive first: with the guards able to cover, the deal goes on")
+	s.NotNil(ok.Data.Table.Hand)
+}
+
+// When it is the guards' own answers that leave too few seats, the deal is not
+// refused (the guards were told, and a refusal would have changed their state
+// for nothing): no hand is opened, every seat is told who sat out, and no coin
+// moves.
+func (s *CannotActSuite) TestADealThatTheGuardsLeaveTooShortOpensNoHand() {
+	data := s.table()
+	t := &bothCannot{}
+	r := failingRoller{&s.Suite}
+	out, err := s.deal(data, t, r)
+	s.Require().NoError(err)
+	s.Nil(out.Data.Table.Hand, "no hand was opened")
+	notDealt := stepsOf(out.Steps, tableplay.StepNotDealt)
+	s.Require().Len(notDealt, 2)
+	s.Equal("guard-a", notDealt[0].Seat)
+	s.Equal("guard-b", notDealt[1].Seat)
+	s.Empty(notDealt[0].Told, "told to every seat")
+	s.Empty(out.Wallets, "no coin moved")
+	s.Equal(marshal(s.T(), data.Purses), marshal(s.T(), out.Data.Purses))
+	s.Equal(0, sum(out.Wallets)+coins(out.Data)-coins(data))
 }
 
 // bothCannot says both guards cannot act at the deal.

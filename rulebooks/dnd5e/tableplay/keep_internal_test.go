@@ -113,6 +113,13 @@ func everyRoll(dice, sides int, fn func(showing []int)) {
 	}
 }
 
+// WHAT THIS TEST PROVES, AND WHAT IT DOES NOT. `best_scores` 2 and 3 are
+// compared with [guardPicks] and [keepBest], the very functions the answers call,
+// so for those two it checks that the answer reaches them, not what they mean:
+// [TestBestScoresMeansTheBestDistinctScoresOnHandsWrittenOut] checks the
+// meaning. `best` and `faces` are compared with independent copies of the old
+// code, so for those it checks the reading itself.
+//
 // The answers say what the old ways did, on every hand of two games: `best_scores`
 // 2 is best-two, 3 is careful, `best` KeepAtLeast is reckless, and `faces` is
 // an authored way's keep faces.
@@ -143,6 +150,35 @@ func TestTheAnswersKeepAsTheOldWaysDidOnEveryHand(t *testing.T) {
 				}
 			})
 			require.Greater(t, seen, 500, "every hand was tried")
+		})
+	}
+}
+
+// TestBestScoresMeansTheBestDistinctScoresOnHandsWrittenOut checks, on hands
+// worked out by hand, that "the best K scores" means every die scoring one of
+// the K best distinct scores a face of the die can have, whether or not that
+// score is showing.
+func TestBestScoresMeansTheBestDistinctScoresOnHandsWrittenOut(t *testing.T) {
+	// Won low: face 3 scores 0, face 1 scores 1, face 2 scores 2, then 4, 5, 6.
+	low := tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}
+	// Won high: a face scores its number.
+	high := tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 3, 4, 5, 6}}
+	for name, tc := range map[string]struct {
+		rules   tablegame.Rules
+		showing []int
+		k       int
+		want    []int
+	}{
+		"low, the best two are the 0 and the 1: faces 3 and 1": {low, []int{6, 3, 1, 3, 2}, 2, []int{1, 2, 3}},
+		"low, the best three add the 2: faces 3, 1 and 2":      {low, []int{6, 3, 1, 3, 2}, 3, []int{1, 2, 3, 4}},
+		"low, the best one is only the 0: the 3s":              {low, []int{6, 3, 1, 3, 2}, 1, []int{1, 3}},
+		"low, none of the best two showing: the one best die":  {low, []int{6, 5, 4, 4, 2}, 2, []int{4}},
+		"high, the best two are the 6 and the 5: faces 6, 5":   {high, []int{2, 6, 5, 6, 1}, 2, []int{1, 2, 3}},
+		"high, the best one is only the 6: the 6s":             {high, []int{2, 6, 5, 6, 1}, 1, []int{1, 3}},
+		"high, none of the best two showing: the one best die": {high, []int{1, 2, 3, 4, 3}, 1, []int{3}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.Equal(t, tc.want, keepPicks(tc.rules, tc.showing, &KeepRule{BestScores: tc.k}))
 		})
 	}
 }

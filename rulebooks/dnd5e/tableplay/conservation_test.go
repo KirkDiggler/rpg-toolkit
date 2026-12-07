@@ -201,7 +201,7 @@ func (s *ConservationSuite) TestCoinsAreConservedWhenASeatCannotAct() {
 			l.check(sat.Data, sat.Wallets, "sit")
 			dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
 				Data: sat.Data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: threes{},
-				Teller: &cannotTeller{at: map[tableplay.Moment]bool{at: true}},
+				Teller: &cannotTeller{at: map[tableplay.Moment]bool{at: true}}, Checker: newChecker(s.T()),
 			})
 			r.NoError(err)
 			l.check(dealt.Data, dealt.Wallets, "deal")
@@ -209,7 +209,7 @@ func (s *ConservationSuite) TestCoinsAreConservedWhenASeatCannotAct() {
 			r.NoError(err)
 			l.check(folded.Data, folded.Wallets, "ana folds and the hand settles")
 			next, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-				Data: folded.Data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: threes{}, Teller: &cannotTeller{},
+				Data: folded.Data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: threes{}, Teller: &cannotTeller{}, Checker: newChecker(s.T()),
 			})
 			r.NoError(err)
 			l.check(next.Data, next.Wallets, "the next deal, able again")

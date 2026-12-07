@@ -54,11 +54,16 @@ type DealOutput struct {
 // It returns ErrNilInput (a nil Roller included), ErrHandOpen, ErrNotSeated,
 // ErrGuardSeat, ErrCannotCover when a player not sitting out has no wallet
 // entry or a negative one or when the dealer is not dealt in, and
-// ErrNotEnoughSeats when fewer than two seats are dealt in. A roller error is
-// returned wrapped.
+// ErrNotEnoughSeats when fewer than two seats are dealt in, judged before any
+// guard is told. When the guards' own answers (that their creatures cannot act)
+// leave fewer than two, no hand is opened and no error is returned: the seats
+// that sat out are told, and no coin moves. A roller error is returned wrapped.
 func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	if in == nil || in.Member == "" || in.Roller == nil {
 		return nil, fmt.Errorf("%w: Deal", ErrNilInput)
+	}
+	if err := needsChecker(in.Teller, in.Checker, "Deal"); err != nil {
+		return nil, err
 	}
 	w, err := load(in.Data)
 	if err != nil {
@@ -125,7 +130,18 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 		}
 		in2 = in3
 		if len(in2) < 2 {
-			return nil, fmt.Errorf("%w: %d dealt in", ErrNotEnoughSeats, len(in2))
+			// THE DEAL IS NOT REFUSED: the guards were told, and a telling can
+			// step a machine, so a refusal now would have changed NPC state for
+			// a hand that never started. The hand is not opened; every seat is
+			// told who sat it out, and no coin moves. A shortage the table can
+			// see without asking was refused above, before anyone was told.
+			for _, member := range notDealt {
+				if err := w.stepFor(Step{Kind: StepNotDealt, Seat: member}, sight{}); err != nil {
+					return nil, err
+				}
+			}
+
+			return &DealOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
 		}
 	}
 	for _, seat := range in2 {
@@ -252,6 +268,9 @@ type KeepOutput struct {
 func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 	if in == nil || in.Member == "" || in.Roller == nil {
 		return nil, fmt.Errorf("%w: Keep", ErrNilInput)
+	}
+	if err := needsChecker(in.Teller, in.Checker, "Keep"); err != nil {
+		return nil, err
 	}
 	w, _, err := loadForPlay(in.Data, in.Member)
 	if err != nil {

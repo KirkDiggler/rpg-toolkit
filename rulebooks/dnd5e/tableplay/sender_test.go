@@ -170,17 +170,16 @@ func (s *TableSenderSuite) TestATurnIsClosedWithNoUsesLeft() {
 
 func (s *TableSenderSuite) TestAnAnswerTheTableCannotReadEndsTheVerbBeforeAnyRoll() {
 	for name, answer := range map[string]string{
-		"not JSON":                `{`,
-		"says nothing":            `{}`,
-		"an unknown key":          `{"hold":true}`,
-		"a bad turn word":         `{"turn":"best"}`,
-		"two keep rules":          `{"keep":{"best":1,"faces":[3]}}`,
-		"a face off die":          `{"keep":{"faces":[9]}}`,
-		"a turn none is left for": `{"turn":"worst"}`,
+		"not JSON":        `{`,
+		"says nothing":    `{}`,
+		"an unknown key":  `{"hold":true}`,
+		"a bad turn word": `{"turn":"best"}`,
+		"two keep rules":  `{"keep":{"best":1,"faces":[3]}}`,
+		"a face off die":  `{"keep":{"faces":[9]}}`,
 	} {
 		s.Run(name, func() {
 			r := &countingRoller{}
-			data := newTable(s.T(), s.settings(func(x *tableplay.Settings) { x.Cheats = nil }), "ana")
+			data := newTable(s.T(), s.settings(nil), "ana")
 			before := marshal(s.T(), data)
 			out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
 				Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: r,
@@ -197,7 +196,7 @@ func (s *TableSenderSuite) TestAnAnswerTheTableCannotReadEndsTheVerbBeforeAnyRol
 	// the answer's reason, not the table's.
 	r := &countingRoller{}
 	_, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: newTable(s.T(), s.settings(func(x *tableplay.Settings) { x.Cheats = nil }), "ana"), Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: r,
+		Data: newTable(s.T(), s.settings(nil), "ana"), Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: r,
 		Teller: answering("guard-a", tableplay.MomentDealt, `{"watch":true}`), Checker: s.checker(),
 	})
 	s.Require().NoError(err)
@@ -480,4 +479,107 @@ func (s *TableSenderSuite) scene2(t *testing.T) (tableplay.SittingData, *fakeChe
 	s.SetT(t)
 
 	return s.scene(map[string]int{"guard-a": 13})
+}
+
+// A turn, a keep or a watch in an answer to a moment that takes none is skipped
+// and written in the `moved` detail, whether or not a turn is left: a guard's
+// row never fails the verb of the player whose move it is.
+func (s *TableSenderSuite) TestAPartThatDoesNotBelongToTheMomentIsSkippedAndRecorded() {
+	const atTheDeal = "skipped the turn and the keep: nothing is rolled yet"
+	noTurn := func(x *tableplay.Settings) { x.Cheats = nil }
+	for name, tc := range map[string]struct {
+		settings func(*tableplay.Settings)
+		moment   tableplay.Moment
+		answer   string
+		detail   string
+	}{
+		"a turn at the deal, one left":  {nil, tableplay.MomentDealt, `{"turn":"worst"}`, atTheDeal},
+		"a turn at the deal, none left": {noTurn, tableplay.MomentDealt, `{"turn":"worst"}`, atTheDeal},
+		"a keep at the deal":            {nil, tableplay.MomentDealt, `{"keep":{"best":1}}`, atTheDeal},
+		"a watch at the roll":           {nil, tableplay.MomentRolled, `{"watch":true,"keep":{"best_scores":2}}`, "skipped the watch: it is decided before the first roll"},
+	} {
+		s.Run(name, func() {
+			c := s.checker()
+			out, err := s.deal(s.settings(tc.settings), answering("guard-a", tc.moment, tc.answer), c, bestTwoRoll(), nil)
+			s.Require().NoError(err)
+			s.Empty(stepsOf(out.Steps, tableplay.StepTurned))
+			s.Empty(stepsOf(out.Steps, tableplay.StepWatched))
+			s.Empty(c.asks, "nothing was rolled through the checker")
+			var all []string
+			for _, d := range recordedMoves(out.Steps) {
+				all = append(all, d...)
+			}
+			s.Contains(all, tc.detail)
+			s.Equal([]int{3, 3, 1}, stepsOf(out.Steps, tableplay.StepKept)[0].Faces, "and he keeps the best two, as before")
+		})
+	}
+}
+
+// A Teller that fails ends the verb with its error, whichever moment asked,
+// and the caller's data is as it was.
+func (s *TableSenderSuite) TestATellerErrorEndsTheVerbAtEveryMomentThatAsks() {
+	boom := fmt.Errorf("the machine is gone")
+	for _, moment := range []tableplay.Moment{tableplay.MomentDealt, tableplay.MomentRolled} {
+		s.Run(string(moment), func() {
+			data := newTable(s.T(), s.settings(nil), "ana")
+			before := marshal(s.T(), data)
+			_, err := s.deal(s.settings(nil), &scriptTeller{}, s.checker(), bestTwoRoll(), nil)
+			s.Require().NoError(err, "positive first: the same deal with a Teller that does not fail")
+
+			out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+				Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000},
+				Roller: newRoller(s.T(), bestTwoRoll()...), Teller: &scriptTeller{failAt: moment, err: boom}, Checker: s.checker(),
+			})
+			s.Require().ErrorIs(err, boom)
+			s.Contains(err.Error(), "guard guard-a is told "+string(moment))
+			s.Nil(out)
+			s.Equal(before, marshal(s.T(), data), "the caller's data is untouched")
+		})
+	}
+}
+
+// A verb given a Teller and no Checker is refused before anything is rolled or
+// anyone is told, whichever verb.
+func (s *TableSenderSuite) TestAVerbGivenATellerAndNoCheckerRollsNothing() {
+	data, _ := dealtAna(s.T())
+	fresh := newTable(s.T(), messHall(), "ana")
+	for name, run := range map[string]func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error{
+		"Deal": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
+			_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: fresh, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: r, Teller: t, Checker: c})
+			return err
+		},
+		"Keep": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
+			_, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Data: data, Member: "ana", Picks: keepAll(), Roller: r, Teller: t, Checker: c})
+			return err
+		},
+		"Leave": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
+			_, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "ana", Roller: r, Teller: t, Checker: c})
+			return err
+		},
+		"FoldSeat": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
+			_, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: data, Member: "ana", Roller: r, Teller: t, Checker: c})
+			return err
+		},
+		"Unseat": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
+			_, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Data: data, Member: "ana", Roller: r, Teller: t, Checker: c})
+			return err
+		},
+	} {
+		s.Run(name, func() {
+			before, beforeFresh := marshal(s.T(), data), marshal(s.T(), fresh)
+			teller := &scriptTeller{}
+			r := &countingRoller{}
+			err := run(teller, nil, r)
+			s.Require().ErrorIs(err, tableplay.ErrNilInput)
+			s.Contains(err.Error(), "a Teller may answer with a watch or a turn, and no Checker was given")
+			s.Zero(r.calls, "no die was rolled")
+			s.Empty(teller.tellings, "nobody was told")
+			s.Equal(before, marshal(s.T(), data))
+			s.Equal(beforeFresh, marshal(s.T(), fresh))
+
+			s.NotErrorIs(run(&scriptTeller{}, newChecker(s.T()), &countingRoller{}), tableplay.ErrNilInput,
+				"positive first: with a Checker the verb is not refused for want of one")
+			s.NotErrorIs(run(nil, nil, &countingRoller{}), tableplay.ErrNilInput, "and with no Teller no Checker is needed")
+		})
+	}
 }

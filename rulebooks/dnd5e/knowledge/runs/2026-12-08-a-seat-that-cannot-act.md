@@ -9,7 +9,7 @@ Slice S6a2 of the one-door plan, part of [rpg-project#1583](https://github.com/K
 
 ## Decided
 
-- `CannotAct` is read at `dealing`, `dealt` and `turn` only. A deal refused for too few seats tells nobody when the shortage is known before the tellings, and refuses with `ErrNotEnoughSeats` when the tellings cause it.
+- `CannotAct` is read at `dealing`, `dealt` and `turn` only. A deal the table can see is short of seats is refused with `ErrNotEnoughSeats` before anyone is told. When the guards' own answers leave too few seats the deal is NOT refused (the guards were told, and a telling can step a machine, so a refusal would change NPC state for a hand that never started): no hand opens, each seat that sat out gets a `not_dealt` step, no coin moves.
 - A member seated at two tables is judged at both.
 
 ## Found

@@ -23,6 +23,8 @@ type scriptTeller struct {
 	// not open now (as a host that reads Telling.Open does); empty answers
 	// the scripted one anyway.
 	whenClosed string
+	// failAt makes the teller return err at that moment.
+	failAt tableplay.Moment
 
 	tellings []tableplay.Telling
 	asked    map[string]map[tableplay.Moment]int
@@ -59,7 +61,7 @@ func (t *scriptTeller) Tell(_ context.Context, in *tableplay.Telling) (*tablepla
 	copied := *in
 	copied.Numbers = maps.Clone(in.Numbers)
 	t.tellings = append(t.tellings, copied)
-	if t.err != nil {
+	if t.err != nil && (t.failAt == "" || t.failAt == in.Moment) {
 		return nil, t.err
 	}
 	if t.asked == nil {
