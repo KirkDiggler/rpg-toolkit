@@ -10,7 +10,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior/deed"
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
-	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 // facts.go is EXPERIENCE, THE FOURTH THING THAT LOADS THE DIE (design §4).
@@ -163,29 +162,6 @@ func (e *Encounter) viewFacts(m *memberRecord, budgeted bool) (Facts, error) {
 	}
 
 	return factsFromView(view), nil
-}
-
-// withinReach reports whether a cell is inside any of this member's own
-// actions' reach — the SAME test [SeenMember.InReach] makes, so a table that
-// says `attack` under `enemy: reach` can always land it.
-//
-// ANY ACTION, not the longest: InReach is per action and [attackIntent] takes
-// the first one whose target is in reach, so "in reach" means "in reach of
-// something I can do". The actions are the member's sheet answer of this
-// moment ([Sheets]); nothing on the member record holds a reach.
-func (e *Encounter) withinReach(m *memberRecord, actions []ActionView, cell spatial.Position) bool {
-	own, placed := e.canvas.GetEntityPosition(string(m.ID))
-	if !placed {
-		return false
-	}
-	distance := e.Distance(own, cell)
-	for _, a := range actions {
-		if distance <= float64(CellsFromFeet(a.RangeFeet)) {
-			return true
-		}
-	}
-
-	return false
 }
 
 // narrowToOneBand keeps the enemy bands EXCLUSIVE: the nearest one that holds
