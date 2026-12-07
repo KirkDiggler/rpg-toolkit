@@ -721,3 +721,50 @@ func TestWhatAStateOutcomeWritesGoesToTheLandingsAudience(t *testing.T) {
 		require.Empty(t, storyBeats(t, enc, who, BeatRecognized), "and nobody is told")
 	}
 }
+
+// A host tells "he cannot act" from a landing that was malformed.
+func TestLandSaysWhenTheCreatureCannotStep(t *testing.T) {
+	hall := func(mutate func(*SetupInput)) *Encounter {
+		in := landSetup(handRoutine(dealtRecipe(t, "dealt", nil), cardRow))
+		mutate(in)
+		enc, err := NewEncounter(in)
+		require.NoError(t, err)
+
+		return enc
+	}
+	out, err := hall(func(*SetupInput) {}).Land(landDealt(""))
+	require.NoError(t, err)
+	require.True(t, out.Answered, "positive first: an able guard lands")
+
+	down := hall(func(in *SetupInput) { in.Participation = &oneDown{who: lGuard} })
+	_, err = down.Land(landDealt(""))
+	require.ErrorIs(t, err, ErrCannotStep)
+	require.ErrorIs(t, err, ErrBadLanding)
+	require.ErrorContains(t, err, "is down")
+
+	fight := hall(func(in *SetupInput) {
+		in.Field.Dispositions = []DispositionInput{{Between: [2]FactionID{postedGarrison, FactionParty}, Stance: StanceHostile}}
+		for i := range in.Members {
+			if in.Members[i].Kind == KindPlayer {
+				in.Members[i].Faction = FactionParty
+			}
+		}
+	})
+	_, err = fight.Land(landDealt(""))
+	require.ErrorIs(t, err, ErrCannotStep)
+	require.ErrorIs(t, err, ErrBadLanding)
+	require.ErrorContains(t, err, "in a fight")
+
+	able := hall(func(*SetupInput) {})
+	for name, mutate := range map[string]func(*LandInput){
+		"an undeclared moment": func(in *LandInput) { in.Moment = "time" },
+		"an unknown creature":  func(in *LandInput) { in.Creature = "nobody" },
+		"an unknown sender":    func(in *LandInput) { in.Sender = "shop" },
+	} {
+		in := landDealt("")
+		mutate(in)
+		_, err := able.Land(in)
+		require.ErrorIs(t, err, ErrBadLanding, name)
+		require.NotErrorIs(t, err, ErrCannotStep, "%s is a bad landing, not a creature that cannot act", name)
+	}
+}
