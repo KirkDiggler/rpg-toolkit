@@ -1992,7 +1992,7 @@ func judge(entries []Answer, temper Temper, facts Facts, rj RowJudge, nest int) 
 				affordable = inner.of >= 1
 			}
 		case entry.isHost():
-			affordable = rj == nil || rj.Open(entry, facts)
+			affordable = held && (rj == nil || rj.Open(entry, facts))
 		default:
 			affordable = facts.affords(*entry)
 		}

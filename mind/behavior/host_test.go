@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -148,4 +149,110 @@ func (s *HostSuite) TestAHostRowMarshalsOnlyWhenItCarriesOne() {
 	carried, err := json.Marshal(behavior.Answer{Weight: 1, Host: hostBytes})
 	s.Require().NoError(err)
 	s.Contains(string(carried), `"Host":{"b":1,"a":[2]}`)
+}
+
+// byBytes is a judge that closes the host rows named by their bytes, and
+// counts every question it is asked.
+type byBytes struct {
+	closed map[string]bool
+	kinds  map[string]string
+	asked  int
+}
+
+func (j *byBytes) Open(row *behavior.Answer, _ behavior.Facts) bool {
+	j.asked++
+	return !j.closed[string(row.Host)]
+}
+
+func (j *byBytes) Kind(row *behavior.Answer) string { return j.kinds[string(row.Host)] }
+
+// TestTheJudgeIsAskedOnlyAboutRowsWhoseWhenHolds: a sender is never shown a
+// row it could not have been picked.
+func (s *HostSuite) TestTheJudgeIsAskedOnlyAboutRowsWhoseWhenHolds() {
+	row := behavior.Answer{Weight: 1, Host: hostBytes, When: []behavior.When{between(pot, ptr(500), nil)}}
+	table := behavior.Table{"table": {row}}
+
+	holds := &byBytes{}
+	out, err := s.pick(table, behavior.PickInput{Judge: holds, Facts: behavior.Facts{Numbers: map[string]int{pot: 900}}})
+	s.Require().NoError(err)
+	s.Require().Len(out.Candidates, 1, "positive first: its when holds")
+	s.Equal(1, holds.asked)
+
+	fails := &byBytes{}
+	_, err = s.pick(table, behavior.PickInput{Judge: fails, Facts: behavior.Facts{Numbers: map[string]int{pot: 100}}})
+	s.Require().ErrorIs(err, behavior.ErrSilent)
+	s.Zero(fails.asked, "a row whose when fails never reaches the judge")
+}
+
+// TestTheJudgeIsAskedInsideGroups: a group whose only rows are closed host
+// rows is closed, and is left out of the loaded total.
+func (s *HostSuite) TestTheJudgeIsAskedInsideGroups() {
+	inner, outer := json.RawMessage(`{"n":1}`), json.RawMessage(`{"n":2}`)
+	table := behavior.Table{"table": {
+		{Weight: 1, Rows: []behavior.Answer{{Weight: 1, Host: inner}}},
+		{Weight: 1, Host: outer},
+	}}
+
+	open := &byBytes{}
+	out, err := s.pick(table, behavior.PickInput{Judge: open})
+	s.Require().NoError(err)
+	s.Require().Len(out.Candidates, 2, "positive first: the group is a candidate")
+	s.Equal(200, out.Of)
+
+	shut := &byBytes{closed: map[string]bool{string(inner): true}}
+	out, err = s.pick(table, behavior.PickInput{Judge: shut})
+	s.Require().NoError(err)
+	s.Require().Len(out.Candidates, 1)
+	s.Equal(100, out.Of, "the closed group is not counted")
+	s.Equal(1, out.Entry)
+}
+
+// TestAKindOutsideTheWordsLoadsAtOneHundred: a word the module does not know
+// is no disposition, so it loads as nothing does.
+func (s *HostSuite) TestAKindOutsideTheWordsLoadsAtOneHundred() {
+	temper := behavior.Temper{Word: "t", Profile: behavior.TemperProfile{
+		Attack: 200, Toward: 300, Away: 400, Flee: 500, Hold: 600,
+	}}
+	table := behavior.Table{"table": {{Weight: 1, Host: hostBytes}}}
+	judge := &byBytes{kinds: map[string]string{string(hostBytes): "no-such-word"}}
+	out, err := s.pick(table, behavior.PickInput{Temper: temper, Judge: judge})
+	s.Require().NoError(err)
+	s.Equal(100, out.Of)
+}
+
+func (s *HostSuite) TestHostMustBeOneStrictJSONValue() {
+	row := behavior.Answer{Weight: 1, Host: json.RawMessage(`{"a":1,"a":2}`)}
+	err := row.Validate()
+	s.Require().ErrorIs(err, behavior.ErrBadHost, "a repeated member name")
+	s.Contains(err.Error(), "not one valid JSON value")
+
+	config := compositionConfig(hostSpecWith(row))
+	_, err = behavior.NewComposer(&config)
+	s.Require().ErrorIs(err, behavior.ErrBadComposition)
+	s.Require().ErrorIs(err, behavior.ErrBadHost, "refused by Validate's sentence, not a raw decoder error")
+}
+
+// TestAHostRowWithATypedWordIsTwoWords: Validate leaves the one-word rule to
+// the composition (as it does for every pair of words); NewComposer refuses.
+func (s *HostSuite) TestAHostRowWithATypedWordIsTwoWords() {
+	row := behavior.Answer{Weight: 1, Host: hostBytes, Hold: true}
+	s.Require().NoError(row.Validate(), "Validate does not count outcome words")
+
+	config := compositionConfig(hostSpecWith(row))
+	_, err := behavior.NewComposer(&config)
+	s.Require().ErrorIs(err, behavior.ErrBadComposition)
+	s.Contains(err.Error(), "needs one outcome word or a line, not 2 words")
+
+	plain := behavior.Answer{Weight: 1, Host: hostBytes}
+	config = compositionConfig(hostSpecWith(plain))
+	_, err = behavior.NewComposer(&config)
+	s.Require().NoError(err, "positive first: a host row alone composes")
+}
+
+// countingDie counts every roll asked, refused or not.
+type countingDie struct{ asked int }
+
+func (d *countingDie) Roll(context.Context, int) (int, error) {
+	d.asked++
+	return 0, errors.New("no roll expected")
 }

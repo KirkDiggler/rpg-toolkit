@@ -93,6 +93,14 @@ func NewComposer(in *ComposerConfig) (*Composer, error) {
 }
 
 func compileInstance(spec InstanceSpec, vocabulary machine.Vocabulary) (composedInstance, error) {
+	// Rows are checked before the copy, so a row the copy's encoder would
+	// refuse (a host answer with a repeated member name) is refused by the
+	// row's own sentence.
+	for _, key := range slices.Sorted(maps.Keys(spec.Table)) {
+		if err := checkCompositionRows(spec.Table[key]); err != nil {
+			return composedInstance{}, fmt.Errorf("table %q: %w", key, err)
+		}
+	}
 	// Copy before traversing: JSON rejects cyclic producer data. Validate the
 	// original typed recipe as well, so numeric decoding cannot coerce a bad
 	// Go scalar into a valid machine value.
@@ -104,14 +112,12 @@ func compileInstance(spec InstanceSpec, vocabulary machine.Vocabulary) (composed
 	if err := json.Unmarshal(raw, &owned); err != nil {
 		return composedInstance{}, err
 	}
+	for key, rows := range spec.Table {
+		restoreHost(owned.Table[key], rows)
+	}
 	program, err := spec.Recipe.Compile(vocabulary)
 	if err != nil {
 		return composedInstance{}, err
-	}
-	for _, key := range slices.Sorted(maps.Keys(spec.Table)) {
-		if err := checkCompositionRows(spec.Table[key]); err != nil {
-			return composedInstance{}, fmt.Errorf("table %q: %w", key, err)
-		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(spec.Recipe.States)) {
 		for i, transition := range spec.Recipe.States[name].Transitions {
@@ -301,6 +307,7 @@ func (c *Composer) Decide(ctx context.Context, in *DecideInput) (*DecideOutput, 
 		if err != nil {
 			return nil, fmt.Errorf("instance %q table: %w", instance.spec.ID, err)
 		}
+		restoreHost(rows, instance.spec.Table[key])
 		pick, err := Pick(ctx, &PickInput{
 			Key: KeyTime, Table: Table{KeyTime: rows},
 			Facts: in.Facts, Temper: in.Temper, Die: in.Die, Judge: in.Judge,
@@ -315,6 +322,7 @@ func (c *Composer) Decide(ctx context.Context, in *DecideInput) (*DecideOutput, 
 		if err != nil {
 			return nil, fmt.Errorf("instance %q result: %w", instance.spec.ID, err)
 		}
+		owned.Answer.Host = slices.Clone(pick.Answer.Host)
 		out.Instance, out.Pick = instance.spec.ID, &owned
 		proposals[selected].selected = true
 	}
@@ -403,6 +411,20 @@ func (c *Composer) commit(i int, proposal *compositionProposal, steps *[]Instanc
 	proposal.committed = true
 	if proposal.step.Fired {
 		*steps = append(*steps, InstanceStep{ID: c.instances[i].spec.ID, Step: proposal.step})
+	}
+}
+
+// restoreHost puts the original [Answer.Host] bytes back on a re-encoded copy
+// of the same rows: a host answer is carried whole and never read, and the
+// copy's encoder would otherwise tidy its whitespace. The two trees have the
+// same shape; the bytes are cloned, never aliased.
+func restoreHost(copied, original []Answer) {
+	for i := range copied {
+		if i >= len(original) {
+			return
+		}
+		copied[i].Host = slices.Clone(original[i].Host)
+		restoreHost(copied[i].Rows, original[i].Rows)
 	}
 }
 

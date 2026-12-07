@@ -475,8 +475,12 @@ func (j *openJudge) Open(*behavior.Answer, behavior.Facts) bool { return j.open 
 func (j *openJudge) Kind(*behavior.Answer) string               { return "" }
 
 func hostSpec() behavior.InstanceSpec {
+	return hostSpecWith(behavior.Answer{Weight: 1, Host: jsonv1.RawMessage(`{"b":1,"a":[2]}`)})
+}
+
+func hostSpecWith(row behavior.Answer) behavior.InstanceSpec {
 	spec := compositionSpec("worker", "work", 1)
-	spec.Table["work"] = []behavior.Answer{{Weight: 1, Host: jsonv1.RawMessage(`{"b":1,"a":[2]}`)}}
+	spec.Table["work"] = []behavior.Answer{row}
 
 	return spec
 }
@@ -519,11 +523,61 @@ func (s *composerSuite) TestNothingRollsWhenNoRowIsOpen() {
 	config := compositionConfig(hostSpec())
 	composer, err := behavior.NewComposer(&config)
 	s.Require().NoError(err)
-	die := &exactDie{}
+	die := &countingDie{}
 	out, err := composer.Decide(context.Background(), &behavior.DecideInput{
 		On: composeTick, Event: uint64(1), Now: 1, Die: die, Judge: &openJudge{},
 	})
 	s.Require().NoError(err)
 	s.Equal(-1, out.Pick.Entry)
-	s.Zero(die.used, "no row open: the die is never asked")
+	s.Zero(die.asked, "no row open: the die is never asked, refused rolls included")
+}
+
+// TestCommitWithoutRowCommitsOnlyTheSelectedInstance: two instances would
+// both step; only the selected one moves, and it stays moved across a save.
+func (s *composerSuite) TestCommitWithoutRowCommitsOnlyTheSelectedInstance() {
+	first, second := hostSpec(), hostSpec()
+	first.ID, second.ID = "first", "second"
+	config := compositionConfig(first, second)
+	composer, err := behavior.NewComposer(&config)
+	s.Require().NoError(err)
+	out, err := composer.Decide(context.Background(), &behavior.DecideInput{
+		On: composeTick, Event: uint64(1), Now: 1, Die: &countingDie{},
+		Judge: &openJudge{}, CommitWithoutRow: true,
+	})
+	s.Require().NoError(err)
+	s.Equal("first", out.Instance)
+	s.Equal([]string{"second"}, out.Deferred)
+	s.Equal(-1, out.Pick.Entry)
+
+	state := func(c *behavior.Composer, id string) string {
+		got, err := c.StateOf(&behavior.InstanceStateInput{ID: id})
+		s.Require().NoError(err)
+
+		return got.State
+	}
+	s.Equal("spent", state(composer, "first"))
+	s.Equal("ready", state(composer, "second"), "the other instance's step is not committed")
+
+	raw, err := json.Marshal(composer.ToData())
+	s.Require().NoError(err)
+	var data behavior.ComposerData
+	s.Require().NoError(json.Unmarshal(raw, &data))
+	loaded, err := behavior.LoadComposer(&behavior.LoadComposerInput{Config: config, Data: data})
+	s.Require().NoError(err)
+	s.Equal("spent", state(loaded, "first"), "the committed state survives a save and load")
+	s.Equal("ready", state(loaded, "second"))
+}
+
+// TestAHostAnswerSurvivesDecideByteForByte: odd whitespace and key order are
+// the sender's, and come back exactly.
+func (s *composerSuite) TestAHostAnswerSurvivesDecideByteForByte() {
+	odd := jsonv1.RawMessage("{ \"b\" : 1,\n \"a\":[ 2 ] }")
+	config := compositionConfig(hostSpecWith(behavior.Answer{Weight: 1, Host: odd}))
+	composer, err := behavior.NewComposer(&config)
+	s.Require().NoError(err)
+	out, err := composer.Decide(context.Background(), &behavior.DecideInput{
+		On: composeTick, Event: uint64(1), Now: 1, Die: &exactDie{steps: []rollStep{{sides: 100, face: 1}}},
+	})
+	s.Require().NoError(err)
+	s.Equal(string(odd), string(out.Pick.Answer.Host))
 }

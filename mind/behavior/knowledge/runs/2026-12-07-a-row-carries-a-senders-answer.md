@@ -22,3 +22,8 @@ Slice S2 of the one-door plan, part of [rpg-project#1583](https://github.com/Kir
 ## Mistaken
 
 - The table-move record of 2026-12-06 put a use-specific word in a generic module; it stays as history.
+
+## Review round
+
+- The judge is asked only about a host row whose `when` all hold; a host answer survives `NewComposer` and `Decide` byte for byte (the copy's encoder tidied its whitespace, so the original bytes are put back); `Validate` refuses a repeated member name by `ErrBadHost`, with the strict decoder the copy uses; `NewComposer` checks rows before it copies them, so that refusal wins over a raw decoder error.
+- `Validate` does not count outcome words for any pair of words; `NewComposer` refuses a host row that also carries a typed word.

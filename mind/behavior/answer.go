@@ -354,9 +354,11 @@ func (a *Answer) validateHost() error {
 	if len(a.Host) == 0 {
 		return nil
 	}
-	if !json.Valid(a.Host) {
-		return fmt.Errorf("`host` is not valid JSON; a sender's answer is carried whole, so it must be "+
-			"one JSON value: %w", ErrBadHost)
+	// THE SAME STRICT DECODER THE COMPOSER'S COPY USES: a value it would
+	// refuse (a repeated member name, say) is refused here, by this sentence.
+	if !a.Host.IsValid() {
+		return fmt.Errorf("`host` is not one valid JSON value (a repeated member name is refused too); "+
+			"a sender's answer is carried whole, so it must be exactly one: %w", ErrBadHost)
 	}
 	if string(a.Host) == "null" {
 		return fmt.Errorf("`host` is `null`; leave it out to carry no sender's answer: %w", ErrBadHost)
