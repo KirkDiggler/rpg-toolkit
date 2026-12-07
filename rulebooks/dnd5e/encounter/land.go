@@ -14,7 +14,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
-	"github.com/KirkDiggler/rpg-toolkit/play/record"
 )
 
 // ErrBadLanding is returned when a sender's moment cannot be landed: an
@@ -97,9 +96,12 @@ func (e *Encounter) landingAudience(world []MemberID) []MemberID {
 // A creature the world would not step is refused: one down, and one in a fight
 // (off the world's clock).
 //
-// Every landing writes a record-only decide trace saying which way it went
-// (answered, no open row, no step picked, no routine); the sender is told only
-// whether there was an answer.
+// A landing writes a record-only decide trace only where it has something to
+// say to an author: a moment that can pick, landed on a creature with a
+// routine, says which way it went (answered, no open row, no step picked). A
+// creature with no routine has no machine to explain, and a moment that cannot
+// pick only steps him, whose state change writes its own state beat; neither
+// leaves a trace. The sender is told only whether there was an answer.
 //
 // Errors: [ErrBadLanding] for a refusal before anything is rolled or written
 // ([ErrCannotStep] too, when the creature is down or in a fight);
@@ -112,7 +114,7 @@ func (e *Encounter) Land(in *LandInput) (*LandOutput, error) {
 	m := e.members[in.Creature]
 	now := uint64(e.clock.ToData().HighWater) //nolint:gosec // the world round is never negative
 	if m.behaviors == nil || len(m.behaviors.input.Instances) == 0 {
-		return &LandOutput{}, e.traceLanding(m, in, now, landNoRoutine, nil)
+		return &LandOutput{}, nil
 	}
 	facts, err := e.viewFacts(m)
 	if err != nil {
@@ -138,6 +140,8 @@ func (e *Encounter) Land(in *LandInput) (*LandOutput, error) {
 		return nil, fmt.Errorf("land: %w", err)
 	}
 	switch {
+	case !bm.Picks:
+		return &LandOutput{}, nil
 	case got.pick != nil && got.pick.Entry < 0:
 		return &LandOutput{}, e.traceLanding(m, in, now, landNoOpenRow, got.outcomes)
 	case got.pick == nil:
@@ -241,27 +245,14 @@ const (
 	landAnswered  = "answered"
 	landNoOpenRow = "no_open_row"
 	landNoStep    = "no_step_picked"
-	landNoRoutine = "no_routine"
 )
 
 // traceLanding writes the landing's record-only decide trace, as the world
 // writes one for a decision ([Encounter.appendBehaviorDecision]), saying which
-// way it went and which sender's moment it was. A creature bound to no routine
-// has no configuration to describe, so its trace carries none.
+// way it went and which sender's moment it was. It is written only for a creature
+// with a routine, on a moment that can pick ([Encounter.Land]).
 func (e *Encounter) traceLanding(m *memberRecord, in *LandInput, now uint64, result string, outcomes []behavior.InstanceOutcome) error {
 	landing := map[string]any{"sender": string(in.Sender), "moment": string(in.Moment), "about": string(in.About), "result": result}
-	if m.behaviors == nil || len(m.behaviors.input.Instances) == 0 {
-		payload, err := json.Marshal(map[string]any{"beat": BeatBehaviorDecision, "schema": 1, "member": string(m.ID), //nolint:goconst // the record's own field names
-			"operation": behaviorTraceLand, "on": string(in.Moment), "now": now, //nolint:goconst // the record's own field names
-			"outcomes": []any{}, "landing": landing})
-		if err != nil {
-			return fmt.Errorf("land: trace: %w", err)
-		}
-		if _, err := e.appendBeat(&record.AppendInput{At: now, Tags: map[string]string{"tag": BeatBehaviorDecision}, Payload: payload}); err != nil { //nolint:goconst // the record tag, as everywhere
-			return fmt.Errorf("land: trace: %w", err)
-		}
-		return nil
-	}
 	_, err := e.appendBehaviorDecision(&behaviorDecisionRecordInput{member: m, landing: landing,
 		trace: &behaviorDecisionTrace{on: in.Moment, now: now, operation: behaviorTraceLand, outcomes: outcomes}})
 	if err != nil {
