@@ -110,6 +110,9 @@ func TestANumberRowIsJudgedAgainstItsListsSender(t *testing.T) {
 		})
 	}
 
+	_, err = newBehaviorRuntime(handRoutine(r, card(asking("Pot"))), nil, set)
+	require.ErrorContains(t, err, "`number: Pot`", "a name is matched exactly: a capital is another name")
+
 	world := Answer{Weight: 1, Hold: true, When: asking("pot")}
 	plain := recipe(t, "calm", map[string]machine.State{"calm": {Transitions: []machine.Transition{pickTime}}})
 	_, err = newBehaviorRuntime(fixtureBehavior(*plain, Table{AnswerTime: {world}}), nil, nil)

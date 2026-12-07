@@ -51,7 +51,7 @@ func validateStateOutcomesWith(r *machine.Recipe, outcomes map[string][]Conseque
 		entering = slices.DeleteFunc(slices.Clone(entering), func(on machine.Beat) bool { return slices.Contains(naming, string(on)) })
 		for i, c := range outcomes[state] {
 			what := fmt.Sprintf("state outcome %q consequence %d", state, i)
-			if err := validateStateConsequence(what, state, c, entering); err != nil {
+			if err := validateStateConsequence(what, state, c, entering, naming); err != nil {
 				return err
 			}
 		}
@@ -134,7 +134,7 @@ func beatsEntering(r *machine.Recipe, state string) []machine.Beat {
 
 // validateStateConsequence refuses one consequence a machine's state may not
 // give, saying where it belongs.
-func validateStateConsequence(what, state string, c Consequence, entering []machine.Beat) error {
+func validateStateConsequence(what, state string, c Consequence, entering []machine.Beat, naming []string) error {
 	kinds := 0
 	for _, set := range []bool{c.Recognize != nil,
 		c.Tells != "", c.Relocate != nil, c.ApplyStatus != nil, c.Take != nil, c.Prop != ""} {
@@ -149,7 +149,7 @@ func validateStateConsequence(what, state string, c Consequence, entering []mach
 		if err := validateStatusGrantAt(what, *c.ApplyStatus, WhoInStateApplyStatusTo); err != nil {
 			return err
 		}
-		return namesSomeone(what, "gives a status to", c.ApplyStatus.To, state, entering)
+		return namesSomeone(what, "gives a status to", c.ApplyStatus.To, state, entering, naming)
 	case c.Prop != "":
 		return fmt.Errorf("%s hands a prop over: a line's row hands over what the creature or its speaker holds; a state hands over nothing", what)
 	case c.Take != nil:
@@ -186,17 +186,17 @@ func validateStateConsequence(what, state string, c Consequence, entering []mach
 	case r.HeardBy != "":
 		return fmt.Errorf("%s heard_by %q: a state's note has no line, so nobody else hears it", what, r.HeardBy)
 	}
-	return namesSomeone(what, "notes about", string(r.About), state, entering)
+	return namesSomeone(what, "notes about", string(r.About), state, entering, naming)
 }
 
 // namesSomeone refuses a state's consequence about the one the beat names
 // where a beat entering the state names nobody: what is the consequence in
 // words ("notes about", "gives a status to"), word the one it is written.
-func namesSomeone(what, does, word, state string, entering []machine.Beat) error {
+func namesSomeone(what, does, word, state string, entering []machine.Beat, naming []string) error {
 	for _, on := range entering {
 		if b, ok := BeatWordOf(string(on)); !ok || !b.Names {
 			return fmt.Errorf("%s %s `%s`, and the recipe enters %q on `%s`, which names nobody: "+
-				"it is read on %s", what, does, word, state, on, joinWords(familyNaming.beats(), "and"))
+				"it is read on %s", what, does, word, state, on, joinWords(append(familyNaming.beats(), naming...), "and"))
 		}
 	}
 	return nil

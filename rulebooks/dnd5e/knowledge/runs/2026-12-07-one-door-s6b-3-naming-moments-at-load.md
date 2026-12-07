@@ -8,6 +8,11 @@ Slice S6b part 3 of the one-door plan, story [rpg-project#1583](https://github.c
 - `CheckBehaviors` judged state and role outcomes with no naming set; it now passes the senders'.
 - A landing writes its record-only trace only where it explains something: no routine, none; a moment that cannot pick, none (a state change it causes writes its own state beat); a picking moment on a creature with a routine, `answered`, `no_open_row` or `no_step_picked` as before. `LandOutput` is unchanged.
 
+- The same hole in the dialect's own outcome checks (`stateOutcomesOf`, `stateStatusOf`): a state entered on a sender's naming moment may give a note about, or a status to, the one named in an authored file. Decode leaves a beat that is no world beat alone; `outcomesWithSenders` judges every definition's outcomes (used or not) once the senders are built, and the lowering keeps the outcome with the senders' naming set. The sentence lists the senders' naming moments.
+- A routine that reads a sender's moment but states no list of its own is deferred at decode and judged whole at the compile (`readsSenderBeat`); a typo is still refused there.
+- The read-back says a `noted:` guard on a sender's naming moment about the one the moment names (the sender's `About`, or "the one `<moment>` is about"), not "nobody".
+- Follow-ups: a number name is matched exactly (`Pot` is not `pot`); `play` in an authored stated list or bundle is refused in the dialect's sentence before the sender sees it; an unused WORLD bundle is judged by the world's rules like an unused stated one (a `number` row refused; a `noted` row is judged where the bundle is used, since naming depends on the moment that picks the list).
+
 ## Decided
 
 - At decode the senders are not known, so the guard check there judges only the world's beats; every other beat is judged at the compile with the senders. The result is the same refusal at the same path.

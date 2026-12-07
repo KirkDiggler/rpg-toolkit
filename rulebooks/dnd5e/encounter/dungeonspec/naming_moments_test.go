@@ -20,14 +20,26 @@ import (
 const guardedOn = "            - on: %s\n              when:\n                fact:\n                  name: noted:cheat\n                  op: eq\n                  value: true\n" +
 	"              to: posted\n              reason: caught cheating\n"
 
-// guardedStep adds a step on moment guarded by `noted:cheat`, and the outcome
-// that gives the topic (so nothing but the guard's beat is in question).
+// guardedStep adds a step on moment guarded by `noted:cheat` that enters
+// `alert`, and `alert` gives the topic about the one named: the guard and the
+// state outcome both ask what the moment names.
 func guardedStep(moment string) func(string) string {
 	return func(s string) string {
 		s = strings.Replace(s, dealtOnHand, dealtOnHand+strings.Replace(guardedOn, "%s", moment, 1), 1)
 
-		return strings.Replace(s, "    recipe:\n      ref: site:behaviors:watch\n",
-			"    outcomes:\n      alert:\n        - give: { topic: cheat, to: itself, about: the_one_named }\n    recipe:\n      ref: site:behaviors:watch\n", 1)
+		return strings.Replace(s, "    recipe:\n      ref: site:behaviors:watch\n", outcomeOnAlert+"    recipe:\n      ref: site:behaviors:watch\n", 1)
+	}
+}
+
+const outcomeOnAlert = "    outcomes:\n      alert:\n        - give: { topic: cheat, to: itself, about: the_one_named }\n"
+
+// outcomeOnly is a state entered on moment, with its outcome and no guard.
+func outcomeOnly(moment string) func(string) string {
+	return func(s string) string {
+		step := "            - on: " + moment + "\n              to: alert\n              reason: seen at cards\n"
+		s = strings.Replace(s, dealtOnHand, dealtOnHand+step, 1)
+
+		return strings.Replace(s, "    recipe:\n      ref: site:behaviors:watch\n", outcomeOnAlert+"    recipe:\n      ref: site:behaviors:watch\n", 1)
 	}
 }
 
@@ -49,6 +61,83 @@ func TestAGuardOnASendersNamingMomentLoadsWithTheSendersAndIsRefusedWithout(t *t
 	require.Equal(t, 1, strings.Count(err.Error(), "`tallied` is about nobody"), "told once")
 }
 
+// THE SAME ROUTINE, one verdict, at authored-file load: a guard on the sender's
+// moment and an outcome about the one named, on its naming moment and on its
+// non-naming one; and with plain `Load` the old refusal stands for each.
+func TestTheSameRoutineGetsTheSameVerdictAtAuthoredFileLoad(t *testing.T) {
+	var calls int
+	for name, tc := range map[string]struct {
+		edit    func(string) string
+		refused string
+	}{
+		"a guard and an outcome on the naming moment":     {guardedStep("dealt"), ""},
+		"an outcome on the naming moment":                 {outcomeOnly("dealt"), ""},
+		"a guard and an outcome on the non-naming moment": {guardedStep("tallied"), "`tallied` is about nobody"},
+		"an outcome on the non-naming moment":             {outcomeOnly("tallied"), "`tallied`, which names nobody"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(statedSite(t, tc.edit)), SendersFor: cardsFor(&calls, nil)})
+			if tc.refused == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			require.Contains(t, err.Error(), tc.refused)
+			require.Contains(t, err.Error(), "barred, approached and dealt", "the sentence lists the sender's naming moments")
+		})
+	}
+
+	raw, err := os.ReadFile(machineSite)
+	require.NoError(t, err)
+	plain := strings.Replace(string(raw), barredStep, barredStep+"            - on: dealt\n              to: alert\n              reason: seen at cards\n", 1)
+	for name, edit := range map[string]func(string) string{
+		"a guard": func(s string) string {
+			return strings.Replace(s, "            - on: dealt\n", strings.Replace(guardedOn, "%s", "dealt", 1), 1)
+		},
+		"an outcome": func(s string) string {
+			return strings.Replace(s, "    recipe:\n      ref: site:behaviors:watch\n", outcomeOnAlert+"    recipe:\n      ref: site:behaviors:watch\n", 1)
+		},
+	} {
+		_, err := dungeonspec.Load([]byte(edit(plain)))
+		require.Error(t, err, "%s: plain Load, `dealt` is nobody's word", name)
+		require.NotContains(t, err.Error(), "and dealt", "%s: the old sentence", name)
+	}
+}
+
+// A state entered on a sender's naming moment carries an outcome about the one
+// named in an authored file, and a status to them; one entered on a moment that
+// names nobody is refused, naming the sender's naming moments.
+func TestAStateEnteredOnASendersMomentMayGiveAboutTheOneNamed(t *testing.T) {
+	var calls int
+	load := func(edit func(string) string) error {
+		_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(statedSite(t, edit)), SendersFor: cardsFor(&calls, nil)})
+
+		return err
+	}
+	require.NoError(t, load(outcomeOnly("dealt")), "positive first: a note about the one named, on a naming moment")
+	err := load(outcomeOnly("tallied"))
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "behaviorDefinitions.watch.outcomes.alert[0].give.about")
+	require.Contains(t, err.Error(), `"alert" is entered on `+"`tallied`"+`, which names nobody`)
+	require.Contains(t, err.Error(), "barred, approached and dealt", "the sender's naming moments are listed")
+
+	status := func(moment string) func(string) string {
+		return func(s string) string {
+			step := "            - on: " + moment + "\n              to: alert\n              reason: seen at cards\n"
+			s = strings.Replace(s, dealtOnHand, dealtOnHand+step, 1)
+			s = strings.Replace(s, "\nroom:\n", "\nstatuses:\n  rattled:\n    name: Rattled\n    changes:\n      - advantage: checks\n        when: { ability: charisma }\n    maintenance:\n      - ends_on: rest\n    again: ignored\nroom:\n", 1)
+
+			return strings.Replace(s, "    recipe:\n      ref: site:behaviors:watch\n",
+				"    outcomes:\n      alert:\n        - apply_status: { status: rattled, to: the_one_named, until: { rounds: 2 } }\n    recipe:\n      ref: site:behaviors:watch\n", 1)
+		}
+	}
+	require.NoError(t, load(status("dealt")), "positive first: a status to the one named, on a naming moment")
+	err = load(status("tallied"))
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "behaviorDefinitions.watch.outcomes.alert[0].apply_status.to")
+	require.Contains(t, err.Error(), "barred, approached and dealt")
+}
+
 func TestAGuardOnASendersMomentKeepsItsOldRefusalWithPlainLoad(t *testing.T) {
 	raw, err := os.ReadFile(machineSite)
 	require.NoError(t, err)
@@ -56,8 +145,35 @@ func TestAGuardOnASendersMomentKeepsItsOldRefusalWithPlainLoad(t *testing.T) {
 	require.NoError(t, err, "positive first: the site without the step")
 
 	site := strings.Replace(string(raw), barredStep, barredStep+strings.Replace(guardedOn, "%s", "dealt", 1), 1)
+	site = strings.Replace(site, "    recipe:\n      ref: site:behaviors:watch\n", outcomeOnAlert+"    recipe:\n      ref: site:behaviors:watch\n", 1)
 	_, err = dungeonspec.Load([]byte(site))
 	require.Error(t, err, "no senders: `dealt` is nobody's word")
 	require.Contains(t, err.Error(), "`noted:cheat` asks about the one this beat is about, and `dealt` is about nobody: it is read on heard, seen, topic, topic:, barred and approached")
 	require.NotContains(t, err.Error(), "and dealt")
+}
+
+// A routine that reads a sender's naming moment and states no list of its own
+// (a step that only moves him, guarded by what he has noted) is judged with
+// the senders too: decode cannot tell a sender's moment from a typo, so the
+// compile judges it, and a typo is still refused there.
+func TestAStepOnASendersMomentWithNoListOfItsOwnIsJudgedWithTheSenders(t *testing.T) {
+	var calls int
+	raw, err := os.ReadFile(machineSite)
+	require.NoError(t, err)
+	noList := func(moment string) string {
+		s := strings.Replace(string(raw), barredStep, barredStep+strings.Replace(guardedOn, "%s", moment, 1), 1)
+
+		return strings.Replace(s, "    recipe:\n      ref: site:behaviors:watch\n", outcomeOnAlert+"    recipe:\n      ref: site:behaviors:watch\n", 1)
+	}
+	_, err = dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(noList("dealt")), SendersFor: cardsFor(&calls, nil)})
+	require.NoError(t, err, "positive first: his own routine, on the sender's naming moment, with the senders given")
+
+	_, err = dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(noList("tallied")), SendersFor: cardsFor(&calls, nil)})
+	require.ErrorContains(t, err, "`tallied` is about nobody", "its non-naming moment")
+
+	_, err = dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(noList("dealtt")), SendersFor: cardsFor(&calls, nil)})
+	require.Error(t, err, "a typo is no sender's moment")
+
+	_, err = dungeonspec.Load([]byte(noList("dealt")))
+	require.Error(t, err, "plain Load: `dealt` is nobody's word")
 }

@@ -46,6 +46,17 @@ func newSiteSenders(list []encounter.Sender) (*siteSenders, error) {
 	return &siteSenders{set: set, list: list}, nil
 }
 
+// naming is how a state's entering beats are judged to name someone: at decode
+// (nil) the senders are not built and a beat that is no world beat is left to
+// the compile; after the compile builds them, a sender's naming moment names.
+func (s *siteSenders) naming() beatNaming {
+	if s == nil {
+		return beatNaming{}
+	}
+
+	return beatNaming{known: true, senders: s.list}
+}
+
 // senderList is the senders to hand the encounter's behaviour check; nil for
 // the decode-time check.
 func (s *siteSenders) senderList() []encounter.Sender {
@@ -202,12 +213,17 @@ func hasStatedList(table TableSpec) bool {
 	return false
 }
 
-// checkStatedBundle judges one stated bundle as a list of its own sender, with
-// the parameters' defaults. A bundle with a parameter that has none cannot be
+// checkStatedBundle judges one bundle as a list of its own sender, with the
+// parameters' defaults; a bundle that states none is the world's, judged by the
+// world's rules the same way. A bundle with a parameter that has none cannot be
 // read before a use gives it, and is judged where it is used.
+//
+// A `noted` row of a bundle is NOT judged here, stated or world: whether it may
+// be read depends on the moment that picks the list, and an unplaced bundle has
+// no picker. It is judged where the bundle is used.
 func checkStatedBundle(spec *SingleRoomSpec, id string, senders *siteSenders) error {
 	bundle := spec.Bundles[id]
-	if bundle.From == "" || !nonEmptySequence(&bundle.Rows) {
+	if !nonEmptySequence(&bundle.Rows) {
 		return nil
 	}
 	values := make(map[string]*yaml.Node, len(bundle.Params))
@@ -219,9 +235,12 @@ func checkStatedBundle(spec *SingleRoomSpec, id string, senders *siteSenders) er
 		values[name] = &def
 	}
 	path := "bundles." + id
-	wrapped := yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
-		{Kind: yaml.ScalarNode, Value: listFrom}, {Kind: yaml.ScalarNode, Value: bundle.From}, {Kind: yaml.ScalarNode, Value: listRows}, substitute(&bundle.Rows, values),
-	}}
+	wrapped := *substitute(&bundle.Rows, values)
+	if bundle.From != "" {
+		wrapped = yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
+			{Kind: yaml.ScalarNode, Value: listFrom}, {Kind: yaml.ScalarNode, Value: bundle.From}, {Kind: yaml.ScalarNode, Value: listRows}, substitute(&bundle.Rows, values),
+		}}
+	}
 	var rows RowList
 	if err := wrapped.Decode(&rows); err != nil {
 		return behaviorSourceError(path+".rows", err.Error())

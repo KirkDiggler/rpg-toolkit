@@ -249,6 +249,9 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 	if err := guardWordsWithSenders(spec, senders.list); err != nil {
 		return Compiled{}, err
 	}
+	if err := outcomesWithSenders(spec, senders); err != nil {
+		return Compiled{}, err
+	}
 	if serr := checkStatedUnplaced(spec, senders); serr != nil {
 		return Compiled{}, serr
 	}

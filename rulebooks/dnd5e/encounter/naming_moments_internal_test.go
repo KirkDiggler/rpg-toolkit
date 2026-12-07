@@ -43,6 +43,20 @@ func TestTheThreeChecksAgreeOnAGuardReadOnASendersMoment(t *testing.T) {
 			in.Senders = tc.senders
 			_, err = NewEncounter(in)
 			require.Equal(t, tc.refused, err != nil, "bind: %v", err)
+
+			// THE SAME ROUTINE with a state outcome about the one named: the
+			// state it enters is `wary`, entered on that moment only.
+			_, err = CheckBehaviors(&CheckBehaviorsInput{Behaviors: *handRoutine(recipe, cardRow), Outcomes: barred(), Senders: tc.senders})
+			require.Equal(t, tc.refused, err != nil, "public check, with an outcome: %v", err)
+			in = landSetup(handRoutine(recipe, cardRow))
+			in.Senders = tc.senders
+			for i := range in.Members {
+				if in.Members[i].ID == lGuard {
+					in.Members[i].Outcomes = barred()
+				}
+			}
+			_, err = NewEncounter(in)
+			require.Equal(t, tc.refused, err != nil, "bind, with an outcome: %v", err)
 		})
 	}
 }
