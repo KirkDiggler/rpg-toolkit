@@ -195,17 +195,14 @@ func (e *Encounter) completeBehaviorWork(m *memberRecord, work *BehaviorWork, ex
 		}
 	}
 	now := uint64(e.clock.ToData().HighWater)
-	out, err := m.behaviors.composer.Observe(&behavior.ObserveInput{
-		Instance: work.Instance, On: work.On, Env: e.envFor(m.ID), Now: now, Trace: true,
-	})
+	// THE COMPLETION BEAT LANDS THROUGH THE DOOR, observed only, on the one
+	// instance that owed it: completion never retries with Decide.
+	out, err := e.landMoment(m, worldMoment(work.On, nil, now, ""), &landWith{instance: work.Instance})
 	if err != nil {
-		return err // completion never retries with Decide
-	}
-	if err := e.behaviorStepped(m, out.Steps, "", now); err != nil {
 		return err
 	}
 	if _, err := e.appendBehaviorDecision(&behaviorDecisionRecordInput{member: m, act: executionAct,
-		trace: &behaviorDecisionTrace{on: work.On, now: now, operation: behaviorTraceComplete, outcomes: out.Outcomes}}); err != nil {
+		trace: &behaviorDecisionTrace{on: work.On, now: now, operation: behaviorTraceComplete, outcomes: out.outcomes}}); err != nil {
 		return err
 	}
 	return e.appendBehaviorWork(&behaviorWorkRecordInput{member: m, work: work, status: behaviorWorkCompleted, act: executionAct})
