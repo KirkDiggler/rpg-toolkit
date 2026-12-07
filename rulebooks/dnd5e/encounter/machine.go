@@ -715,7 +715,7 @@ func (e *Encounter) stepMachine(id MemberID, m *memberRecord, round uint64) erro
 	}
 	pay := budget - int(uint64(e.clock.ToData().HighWater)-round) //nolint:gosec // bounded world rounds
 	pay = max(1, min(pay, budget))
-	if err := e.runBehaviorOpportunity(id, m, behaviorOpportunity{on: beatTime, event: tickEv{Round: round}, now: round}); err != nil {
+	if err := e.runBehaviorOpportunity(id, m, worldMoment(beatTime, tickEv{Round: round}, round, "")); err != nil {
 		return err
 	}
 	on, err := e.onWorldClock(id)
@@ -731,7 +731,7 @@ func (e *Encounter) stepMachine(id MemberID, m *memberRecord, round uint64) erro
 	return nil
 }
 
-func (e *Encounter) runBehaviorOpportunity(id MemberID, m *memberRecord, opportunity behaviorOpportunity) error {
+func (e *Encounter) runBehaviorOpportunity(id MemberID, m *memberRecord, opportunity moment) error {
 	sheet, err := e.sheetOf(id)
 	if err != nil {
 		return err

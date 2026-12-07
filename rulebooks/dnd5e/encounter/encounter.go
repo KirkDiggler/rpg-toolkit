@@ -218,7 +218,7 @@ type Encounter struct {
 
 	// opportunity identifies the first delivery in a world/reaction budget.
 	// Reconsults use a fresh time/turn opportunity, never replay this occurrence.
-	opportunity *behaviorOpportunity
+	opportunity *moment
 
 	// wakeMatched is how many landed beats the pass in progress has matched,
 	// against [wakeBeatBound]; reset by every [Encounter.wakePass].
