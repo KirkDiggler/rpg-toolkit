@@ -8,7 +8,9 @@ package encounter
 // what to write instead, never dropped.
 
 import (
+	json "encoding/json/v2"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -17,30 +19,46 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 )
 
-func TestAStateNamingAListForTheTablesAskIsRefusedByName(t *testing.T) {
-	plain := recipe(t, "calm", map[string]machine.State{"calm": {Transitions: []machine.Transition{pickTime}}})
-	table := Table{AnswerTime: {{Weight: 1, Hold: true}}, "style": {{Weight: 1, Hold: true}}}
-	_, err := newBehaviorRuntime(fixtureBehavior(*plain, table), nil, nil)
-	require.NoError(t, err, "positive first: a state naming no list binds")
+// A retired word is a word the build no longer reads, so the Go types no
+// longer carry it: a persisted blob (or an edited one) that still does is
+// refused by name when it is read, never dropped. The authoring dialect
+// refuses the same words by their raw keys (dungeonspec).
 
-	named := recipe(t, "calm", map[string]machine.State{"calm": {
-		Answers: map[string]string{"table": "style"}, Transitions: []machine.Transition{pickTime}}})
-	_, err = newBehaviorRuntime(fixtureBehavior(*named, table), nil, nil)
+// retiredBlob is a clean persisted behavior: a state whose step picks the
+// world's `time` list, one `Hold` row.
+func retiredBlob(t *testing.T) string {
+	t.Helper()
+	plain := recipe(t, "calm", map[string]machine.State{"calm": {Transitions: []machine.Transition{pickTime}}})
+	in := fixtureBehavior(*plain, Table{AnswerTime: {{Weight: 1, Hold: true}}})
+	raw, err := json.Marshal(BehaviorData{Definition: "d", Instances: in.Instances})
+	require.NoError(t, err)
+
+	return string(raw)
+}
+
+func TestAPersistedStateNamingAListIsRefusedByName(t *testing.T) {
+	clean := retiredBlob(t)
+	var data BehaviorData
+	require.NoError(t, json.Unmarshal([]byte(clean), &data), "positive first: a clean blob loads")
+	require.Len(t, data.Instances, 1)
+
+	edited := strings.Replace(clean, `"calm":{`, `"calm":{"answers":{"table":"style"},`, 1)
+	require.NotEqual(t, clean, edited, "the edit landed")
+	err := json.Unmarshal([]byte(edited), &BehaviorData{})
 	require.ErrorIs(t, err, ErrBadAnswer)
-	require.ErrorContains(t, err, `state "calm" answers "table" from the list "style", which is retired`)
+	require.ErrorContains(t, err, "names a list for a sender, which is retired")
 	require.ErrorContains(t, err, "a step picks the list on the table's moment")
 	require.ErrorContains(t, err, "`from: <sender>`")
 }
 
-func TestAPlayRowIsRefusedByName(t *testing.T) {
-	require.NoError(t, validateEntry(AnswerTime, 0, Answer{Weight: 1, Hold: true}), "positive first: a world word")
-
-	for _, key := range []AnswerKey{AnswerTime, "style"} {
-		err := validateEntry(key, 0, Answer{Weight: 1, Play: "careful"})
-		require.ErrorIs(t, err, ErrBadAnswer)
-		require.ErrorContains(t, err, "`play` is retired")
-		require.ErrorContains(t, err, "`<list>: { from: <sender>, rows: [ … ] }`")
-	}
+func TestAPersistedBehaviorRowNamingAPlayIsRefusedByName(t *testing.T) {
+	clean := retiredBlob(t)
+	edited := strings.Replace(clean, `"Hold":true`, `"Hold":true,"Play":"careful"`, 1)
+	require.NotEqual(t, clean, edited, "the edit landed")
+	err := json.Unmarshal([]byte(edited), &BehaviorData{})
+	require.ErrorIs(t, err, ErrBadAnswer)
+	require.ErrorContains(t, err, "names a `play`, which is retired")
+	require.ErrorContains(t, err, "`<list>: { from: <sender>, rows: [ … ] }`")
 }
 
 // The table's side door is gone: nothing answers a table's ask without a step.
@@ -53,28 +71,37 @@ func TestTheSideDoorIsGone(t *testing.T) {
 	require.NotContains(t, TableKeys, AnswerKey("table"), "and so is the key it asked")
 }
 
-// A `play` row inside a group is the retired word too, and a stated list says
-// the encounter's sentence, never its sender's.
-func TestAPlayRowInsideAGroupAndInAStatedListIsRefusedByTheEncountersSentence(t *testing.T) {
-	group := Answer{Weight: 1, Rows: []Answer{{Weight: 1, Hold: true}}}
-	require.NoError(t, validateEntry(AnswerTime, 0, group), "positive first: a group of a world word")
+// A `play` row in a persisted table is the retired word wherever it sits: at
+// the top of a list, inside a group, and in an option's success or failure
+// rows. The reason is the encounter's sentence, never a sender's.
+func TestAPersistedRowNamingAPlayIsRefusedByNameWhereverItSits(t *testing.T) {
+	var table map[string][]AnswerData
+	require.NoError(t, json.Unmarshal([]byte(`{"time":[{"weight":1,"hold":true}]}`), &table), "positive first: a world word")
+	var option OptionData
+	require.NoError(t, json.Unmarshal([]byte(`{"id":"o","success":[{"weight":1,"hold":true}]}`), &option), "positive first: an option's rows")
 
-	group.Rows = []Answer{{Weight: 1, Hold: true}, {Weight: 1, Play: "careful"}}
-	err := validateEntry(AnswerTime, 0, group)
-	require.ErrorIs(t, err, ErrBadAnswer)
-	require.ErrorContains(t, err, "inside its group")
-	require.ErrorContains(t, err, "`play` is retired")
-
-	set := withCards(t)
-	r := dealtRecipe(t, "dealt", nil)
-	_, err = newBehaviorRuntime(handRoutine(r, cardRow), nil, set)
-	require.NoError(t, err, "positive first: a card binds")
-	played := hostRow(`{"card":3}`)
-	played.Play = "careful"
-	_, err = newBehaviorRuntime(handRoutine(r, played), nil, set)
-	require.ErrorIs(t, err, ErrBadAnswer)
-	require.ErrorContains(t, err, "`play` is retired")
-	require.ErrorContains(t, err, "`<list>: { from: <sender>, rows: [ … ] }`")
+	for name, load := range map[string]func() error{
+		"a list's row": func() error {
+			return json.Unmarshal([]byte(`{"time":[{"weight":1,"play":"careful"}]}`), &map[string][]AnswerData{})
+		},
+		"a group's row": func() error {
+			return json.Unmarshal([]byte(`{"time":[{"weight":1,"rows":[{"weight":1,"hold":true},{"weight":1,"play":"careful"}]}]}`),
+				&map[string][]AnswerData{})
+		},
+		"an option's success row": func() error {
+			return json.Unmarshal([]byte(`{"id":"o","success":[{"weight":1,"play":"careful"}]}`), &OptionData{})
+		},
+		"an option's failure row": func() error {
+			return json.Unmarshal([]byte(`{"id":"o","failure":[{"weight":1,"play":"careful"}]}`), &OptionData{})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := load()
+			require.ErrorIs(t, err, ErrBadAnswer)
+			require.ErrorContains(t, err, "`play` is retired")
+			require.ErrorContains(t, err, "`<list>: { from: <sender>, rows: [ … ] }`")
+		})
+	}
 }
 
 // A condition is refused in a list where nothing could ever make it true: a
@@ -119,4 +146,34 @@ func TestANumberRowIsJudgedAgainstItsListsSender(t *testing.T) {
 	require.ErrorIs(t, err, ErrBadAnswer)
 	require.ErrorContains(t, err, "the world hands no numbers")
 	require.ErrorContains(t, err, "a number is handed by a sender, in a list that states one")
+}
+
+// A retired word is found wherever it sits among other members: an unknown
+// member before it hides nothing, and a junk `answers` outside a state is not
+// a state's.
+func TestARetiredWordBehindAnUnknownMemberIsStillRefusedByReason(t *testing.T) {
+	clean := retiredBlob(t)
+
+	junk := strings.Replace(clean, `{"definition"`, `{"answers":1,"definition"`, 1)
+	require.NotEqual(t, clean, junk, "the edit landed")
+	require.NoError(t, json.Unmarshal([]byte(junk), &BehaviorData{}), "positive first: a junk top-level `answers` is no state's")
+
+	before := strings.Replace(clean, `"calm":{`, `"calm":{"aaa":1,"answers":{"table":"style"},`, 1)
+	require.NotEqual(t, clean, before, "the edit landed")
+	err := json.Unmarshal([]byte(before), &BehaviorData{})
+	require.ErrorIs(t, err, ErrBadAnswer)
+	require.ErrorContains(t, err, `state "calm" names a list for a sender, which is retired`)
+	require.ErrorContains(t, err, "`from: <sender>`")
+
+	row := strings.Replace(clean, `"Hold":true`, `"Zzz":1,"Hold":true,"Play":"careful"`, 1)
+	require.NotEqual(t, clean, row, "the edit landed")
+	err = json.Unmarshal([]byte(row), &BehaviorData{})
+	require.ErrorIs(t, err, ErrBadAnswer)
+	require.ErrorContains(t, err, "names a `play`, which is retired")
+	require.ErrorContains(t, err, "`<list>: { from: <sender>, rows: [ … ] }`")
+
+	group := strings.Replace(clean, `"Hold":true`, `"Rows":[{"Weight":1,"Hold":true},{"Weight":1,"Play":"careful"}]`, 1)
+	require.NotEqual(t, clean, group, "the edit landed")
+	err = json.Unmarshal([]byte(group), &BehaviorData{})
+	require.ErrorContains(t, err, "row 0.1 names a `play`", "a group's row is found too")
 }

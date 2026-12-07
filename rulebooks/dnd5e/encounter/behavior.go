@@ -6,10 +6,12 @@ package encounter
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
@@ -62,7 +64,75 @@ func (d BehaviorData) MarshalJSON() ([]byte, error) {
 // validates configuration and progress. Invalid JSON is refused.
 func (d *BehaviorData) UnmarshalJSON(raw []byte) error {
 	type plain BehaviorData
+	if err := refuseRetiredWords(raw); err != nil {
+		return err
+	}
 	return json.Unmarshal(raw, (*plain)(d))
+}
+
+// refuseRetiredWords refuses a persisted behavior that still carries a word
+// the table's side door used, BY NAME and with what to write instead, rather
+// than reading past it: a state's `answers` ([RetiredStateAnswers]) and a
+// row's `Play` ([RetiredPlay]). It reads the blob leniently into
+// [retiredLocations] and checks every occurrence, so nothing before or beside
+// a retired word hides it; any other member reads as it always did, and a
+// shape the real decode refuses is left for it to refuse.
+func refuseRetiredWords(raw []byte) error {
+	var shadow retiredLocations
+	if err := json.Unmarshal(raw, &shadow); err != nil {
+		return nil
+	}
+	for i, bound := range shadow.Instances {
+		for _, name := range slices.Sorted(maps.Keys(bound.Instance.Recipe.States)) {
+			if answers := bound.Instance.Recipe.States[name].Answers; len(answers) > 0 && string(answers) != "null" {
+				return fmt.Errorf("behaviors: instance %d, state %q names a list for a sender, which is retired: "+RetiredStateAnswers+": %w",
+					i, name, ErrBadAnswer)
+			}
+		}
+		for _, key := range slices.Sorted(maps.Keys(bound.Instance.Table)) {
+			if where, found := playIn(bound.Instance.Table[key]); found {
+				return fmt.Errorf("behaviors: instance %d, list %q, row %s names a `play`, which is retired: "+RetiredPlay+": %w",
+					i, key, where, ErrBadAnswer)
+			}
+		}
+	}
+	return nil
+}
+
+// retiredLocations is the retired locations only; delete with the retired
+// words. It names just the two places a retired word could still sit in a
+// persisted behavior, so the refusal can check every occurrence; it is not the
+// encounter owning the recipe's or the table's shape.
+type retiredLocations struct {
+	Instances []struct {
+		Instance struct {
+			Recipe struct {
+				States map[string]struct {
+					Answers jsontext.Value `json:"answers"`
+				} `json:"states"`
+			} `json:"recipe"`
+			Table map[string][]retiredRow `json:"table"`
+		}
+	} `json:"instances"`
+}
+
+// retiredRow is a table row as far as a retired `Play` and its group's rows.
+type retiredRow struct {
+	Play string
+	Rows []retiredRow
+}
+
+// playIn says where in rows a `Play` sits, as "3" or "3.1" down through groups.
+func playIn(rows []retiredRow) (string, bool) {
+	for i, row := range rows {
+		if row.Play != "" {
+			return strconv.Itoa(i), true
+		}
+		if where, found := playIn(row.Rows); found {
+			return strconv.Itoa(i) + "." + where, true
+		}
+	}
+	return "", false
 }
 
 // Delegated asks the encounter to make the ordinary behavior selection. It is
@@ -134,9 +204,6 @@ func newBehaviorRuntimeFor(in *BehaviorInput, progress *behavior.ComposerData, s
 		// beats), and its sentence is joined from it.
 		picks := pickWord.allowedOn()
 		if err := checkListSenders(&spec, &bound, senders); err != nil {
-			return nil, err
-		}
-		if err := checkStateLists(&spec); err != nil {
 			return nil, err
 		}
 		if err := checkPickBeats(&spec, bound.Lists, picks, moments); err != nil {
@@ -286,20 +353,6 @@ func checkListSenders(spec *behavior.InstanceSpec, bound *BoundBehavior, senders
 		if _, known := senders.Of(bound.Lists[key]); !known {
 			return fmt.Errorf("behaviors %q: the list %q answers to the sender %q, and none by that name is registered: %w",
 				spec.ID, key, bound.Lists[key], ErrBadSender)
-		}
-	}
-	return nil
-}
-
-// checkStateLists refuses a state that names a list for the table's ask
-// (`State.Answers`): that side door is retired, and a guard's style must not
-// vanish from a site that loads, so the state is refused by name and told what
-// to write instead.
-func checkStateLists(spec *behavior.InstanceSpec) error {
-	for _, name := range slices.Sorted(maps.Keys(spec.Recipe.States)) {
-		for _, key := range slices.Sorted(maps.Keys(spec.Recipe.States[name].Answers)) {
-			return fmt.Errorf("behaviors %q: state %q answers %q from the list %q, which is retired: "+RetiredStateAnswers+": %w",
-				spec.ID, name, key, spec.Recipe.States[name].Answers[key], ErrBadAnswer)
 		}
 	}
 	return nil
