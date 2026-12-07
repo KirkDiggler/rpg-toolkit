@@ -323,6 +323,9 @@ func judgeLists(spec *behavior.InstanceSpec, bound *BoundBehavior, senders Sende
 		if isOptionKey(key) || IsRetiredTableKey(key) {
 			return fmt.Errorf("behaviors %q: invalid ordinary table key %q: %w", spec.ID, key, ErrBadAnswer)
 		}
+		if err := checkNumberRows(spec, key, rows, sender); err != nil {
+			return err
+		}
 		if err := checkNotedRows(spec, key, rows, moments); err != nil {
 			return err
 		}
@@ -580,4 +583,46 @@ func rowsAskNoted(rows []Answer) bool {
 	}
 
 	return false
+}
+
+// checkNumberRows refuses a row that asks a `number` its list's sender does not
+// hand: a condition is refused in a list where nothing could ever make it true.
+// The world hands no numbers (a number is a sender's notice, handed to a
+// landing), so a `number` row in a world list could never hold; another sender
+// declares the numbers it hands ([Sender.Notices]). A group's rows, a group's
+// own `when` and a `not` are asked as the row is.
+func checkNumberRows(spec *behavior.InstanceSpec, key AnswerKey, rows []Answer, sender Sender) error {
+	handed := sender.Notices()
+	var asked func(w *When) error
+	asked = func(w *When) error {
+		if w == nil {
+			return nil
+		}
+		if w.Number != nil && !slices.Contains(handed, w.Number.Name) {
+			if sender.Name() == SenderWorld {
+				return fmt.Errorf("behaviors %q: the list %q has a row that asks `number: %s`, and the world hands no numbers, so it could never be true: "+
+					"a number is handed by a sender, in a list that states one (`from: <sender>`): %w", spec.ID, key, w.Number.Name, ErrBadAnswer)
+			}
+			hands := "none"
+			if len(handed) > 0 {
+				hands = joinWords(handed, "and")
+			}
+			return fmt.Errorf("behaviors %q: the list %q has a row that asks `number: %s`, which the sender %q does not hand (it hands %s): %w",
+				spec.ID, key, w.Number.Name, sender.Name(), hands, ErrBadAnswer)
+		}
+
+		return asked(w.Not)
+	}
+	for _, row := range rows {
+		for i := range row.When {
+			if err := asked(&row.When[i]); err != nil {
+				return err
+			}
+		}
+		if err := checkNumberRows(spec, key, row.Rows, sender); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

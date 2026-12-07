@@ -26,7 +26,7 @@ func (statedCards) Name() encounter.SenderName { return "cards" }
 func (statedCards) Moments() []encounter.BeatWord {
 	return []encounter.BeatWord{{Word: "dealt", Written: encounter.Written{In: encounter.WrittenInOn}, Picks: true, Names: true, Label: "is dealt a hand"}}
 }
-func (statedCards) Notices() []string                          { return nil }
+func (statedCards) Notices() []string                          { return []string{"pot", "stake"} }
 func (statedCards) Kind(*behavior.Answer) string               { return "" }
 func (statedCards) Open(*behavior.Answer, behavior.Facts) bool { return true }
 func (statedCards) CheckRow(*encounter.CheckRowInput) error    { return nil }
@@ -44,7 +44,7 @@ func TestReadBackSaysAStatedRowInItsSendersWords(t *testing.T) {
 	source := string(raw)
 	source = strings.Replace(source, "            - on: barred\n              to: alert\n              do:\n                - pick: barred\n",
 		"            - on: barred\n              to: alert\n              do:\n                - pick: barred\n            - on: dealt\n              do:\n                - pick: hand\n", 1)
-	source = strings.Replace(source, "    table:\n      post:\n", "    table:\n      hand:\n        from: cards\n        rows:\n          - { card: 3, weight: 2 }\n          - { card: 4, when: [{ number: { name: pot, at_least: 40 } }] }\n      post:\n", 1)
+	source = strings.Replace(source, "    table:\n      post:\n", "    table:\n      hand:\n        from: cards\n        rows:\n          - { card: 3, weight: 2 }\n          - { card: 4, when: [{ number: { name: pot, at_least: 40 } }] }\n          - { card: 5, when: { not: { number: { name: pot, at_least: 10, at_most: 50 } } } }\n      post:\n", 1)
 
 	plain, err := readback.Of(raw)
 	require.NoError(t, err)
@@ -60,6 +60,7 @@ func TestReadBackSaysAStatedRowInItsSendersWords(t *testing.T) {
 	require.Contains(t, rb.FoldedText(), "Card 3 (weight 2)", "and the folded")
 	require.Contains(t, rb.Text(), "the asker's `pot` is at least 40", "a condition on a handed number is said beside the sender's words")
 	require.Contains(t, rb.FoldedText(), "If the asker's `pot` is at least 40 → card 4", "and folded")
+	require.Contains(t, rb.Text(), "NOT (the asker's `pot` is at least 10 and at most 50)", "a `not` of it too")
 
 	var calls int
 	rb, err = readback.OfWith(&readback.OfInput{Raw: []byte(source), SendersFor: func([]dungeonspec.CompiledGameTable) ([]encounter.Sender, error) {

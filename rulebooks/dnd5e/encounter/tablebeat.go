@@ -163,12 +163,6 @@ func tableRows(rows []Answer) []map[string]interface{} {
 			"fact":     string(row.Fact),
 			"search":   search,
 		}
-		// A PLAY ROW NAMES ITS WAY (rpg-project#1560), so a reader of the
-		// record matches the way an `answered` beat picked to the row; any
-		// other row's body is byte-identical to the one before the word.
-		if row.Play != "" {
-			body["play"] = row.Play
-		}
 		// A SENDER'S ANSWER rides in the record as it was authored, so the row
 		// an `answered` entry indexes can be read; absent for a typed row.
 		if len(row.Host) > 0 {

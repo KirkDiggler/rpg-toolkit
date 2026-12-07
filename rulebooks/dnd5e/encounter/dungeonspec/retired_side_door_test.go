@@ -64,24 +64,42 @@ func TestAStateNamingAListIsRefusedByName(t *testing.T) {
 	require.Contains(t, err.Error(), "a state's `play: <list>` is retired")
 }
 
-func TestAStateWritingAnswersNativelyIsRefusedByName(t *testing.T) {
-	err := loadWorld(machineSiteWith(t, func(s string) string {
-		return strings.Replace(s, "        posted:\n          transitions:\n", "        posted:\n          answers: { table: post }\n          transitions:\n", 1)
-	}))
-	require.Error(t, err)
-	require.Contains(t, err.Error(), `state "posted" answers "table" from the list "post", which is retired`)
-	require.Contains(t, err.Error(), "a step picks the list on the table's moment")
+func TestAStateWritingAnswersNativelyIsRefusedByNameEmptyOrNot(t *testing.T) {
+	require.NoError(t, loadWorld(machineSiteWith(t, func(s string) string { return s })), "positive first: the site as it is")
+	for name, written := range map[string]string{
+		"a list named": "answers: { table: post }",
+		"an empty map": "answers: {}",
+		"no value":     "answers:",
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := loadWorld(machineSiteWith(t, func(s string) string {
+				return strings.Replace(s, "        posted:\n          transitions:\n", "        posted:\n          "+written+"\n          transitions:\n", 1)
+			}))
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "a state's `answers` is retired")
+			require.Contains(t, err.Error(), "a step picks the list on the table's moment")
+			require.Contains(t, err.Error(), "recipe.states.posted.answers")
+		})
+	}
 }
 
-func TestWaysOnAGameAreRefusedByName(t *testing.T) {
+func TestWaysOnAGameAreRefusedByNameEmptyOrNot(t *testing.T) {
 	raw, err := os.ReadFile("testdata/table-games/site.yaml")
 	require.NoError(t, err)
 	require.NoError(t, loadWorld(string(raw)), "positive first: the site as it is")
 	require.Contains(t, string(raw), "    dice: 5\n", "the fixture still has a game with dice")
-	err = loadWorld(strings.Replace(string(raw), "    dice: 5\n", "    ways: { gambler: { keep: careful } }\n    dice: 5\n", 1))
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "`ways` on a game is retired")
-	require.Contains(t, err.Error(), "the game holds rules only and carries no ways of playing")
+	for name, written := range map[string]string{
+		"a mapping":    "    ways: { gambler: { keep: careful } }\n",
+		"empty braces": "    ways: {}\n",
+		"no value":     "    ways:\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := loadWorld(strings.Replace(string(raw), "    dice: 5\n", written+"    dice: 5\n", 1))
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "`ways` on a game is retired")
+			require.Contains(t, err.Error(), "the game holds rules only and carries no ways of playing")
+		})
+	}
 }
 
 // picky decodes anything and refuses a `taboo` row in its own CheckRow, so a

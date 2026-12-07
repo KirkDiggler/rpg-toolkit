@@ -36,9 +36,10 @@ const (
 // not vanish from a site that loads, so each is refused by name, with where it
 // went. The sentences that are the encounter's are said once, there.
 const (
-	playIsRetired      = "`play` is retired: " + encounter.RetiredPlay
-	statePlayIsRetired = "a state's `play: <list>` is retired: " + encounter.RetiredStateAnswers
-	waysAreRetired     = "`ways` on a game is retired: a way of playing is a bundle of the table's rows placed on the creature " +
+	playIsRetired          = "`play` is retired: " + encounter.RetiredPlay
+	stateAnswersAreRetired = "a state's `answers` is retired: " + encounter.RetiredStateAnswers
+	statePlayIsRetired     = "a state's `play: <list>` is retired: " + encounter.RetiredStateAnswers
+	waysAreRetired         = "`ways` on a game is retired: a way of playing is a bundle of the table's rows placed on the creature " +
 		"(`bundles:` with `from: <sender>`, used by `use:` in a stated list of the creature's behavior definition); " +
 		"the game holds rules only and carries no ways of playing"
 )
@@ -180,12 +181,4 @@ func (r *RowGive) UnmarshalYAML(value *yaml.Node) error {
 	}
 
 	return nil
-}
-
-// retiredWays is a game's retired `ways:` ([waysAreRetired]).
-type retiredWays struct{}
-
-// UnmarshalYAML refuses the old word, naming what to write now.
-func (*retiredWays) UnmarshalYAML(node *yaml.Node) error {
-	return retiredAt(node, waysAreRetired)
 }

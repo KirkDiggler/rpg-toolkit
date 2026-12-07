@@ -220,8 +220,6 @@ func (worldSender) CheckRow(in *CheckRowInput) error {
 				return fmt.Errorf("answer %q entry %d: `%s` answers a social verdict, not time: %w",
 					key, i, word, ErrBadAnswer)
 			}
-		case wordPlay:
-			return fmt.Errorf("answer %q entry %d: `play` is retired: "+RetiredPlay+": %w", key, i, ErrBadAnswer)
 		case wordHold, wordAttack, wordToward, wordDash, wordActivate, wordAway, wordSearch:
 			if social {
 				return fmt.Errorf("answer %q entry %d: `%s` is what a creature does with time: %w",

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
@@ -36,9 +38,10 @@ type GameSpec struct {
 	// composition's.
 	Cheats []CheatSpec `yaml:"cheats,omitempty" json:"cheats,omitempty"`
 
-	// Ways is the retired `ways:` of a game: written, it is refused by name
-	// ([waysAreRetired]).
-	Ways *retiredWays `yaml:"ways,omitempty" json:"-"`
+	// Ways is the retired `ways:` of a game: the KEY'S PRESENCE is refused by
+	// name, empty or not ([waysAreRetired]), so a file never carries it. A node
+	// is the one field that still knows a key written with no value.
+	Ways yaml.Node `yaml:"ways,omitempty" json:"-"`
 }
 
 // CheatSpec is one cheat a game defines: its name, what it does, and the skill
@@ -241,6 +244,9 @@ func tableCheatValues(p string, t GameTableSpec, game GameSpec, add errSink) {
 // gameValues judges one authored game's numbers.
 func gameValues(id string, game GameSpec, add errSink) {
 	p := "games." + id
+	if game.Ways.Kind != 0 {
+		add(p+".ways", waysAreRetired)
+	}
 	if game.Name == "" {
 		add(p+".name", "a game needs a name: the words a player sees")
 	}

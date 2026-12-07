@@ -3,13 +3,10 @@
 
 package encounter
 
-// answerSource is where a run of the joined rows came from: the routine
-// (bound instance), the state it was in when asked, and the list it answered
-// from. From is the first joined row's index and Count how many rows it holds.
+// answerSource is where a landing's picked row came from: the routine (bound
+// instance), the state it was in when it picked, and the list it picked from.
 type answerSource struct {
 	Routine string
 	State   string
 	List    AnswerKey
-	From    int
-	Count   int
 }

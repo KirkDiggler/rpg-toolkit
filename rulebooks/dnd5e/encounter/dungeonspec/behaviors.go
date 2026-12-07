@@ -234,6 +234,10 @@ func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec, stat
 		if states := statesWritingPlay(definition.Recipe.raw); len(states) > 0 {
 			return behaviorSourceError(path+".recipe.states."+states[0]+".play", statePlayIsRetired)
 		}
+		// THE KEY ITSELF IS RETIRED, empty or not: a file never carries `answers`.
+		if states := statesWritingAnswers(definition.Recipe.raw); len(states) > 0 {
+			return behaviorSourceError(path+".recipe.states."+states[0]+".answers", stateAnswersAreRetired)
+		}
 		var recipe machine.Recipe
 		if err := decodeBehaviorValue(definition.Recipe, &recipe); err != nil {
 			// A ROUTINE'S GUARD HAS NO SPEAKER TO ASK (rpg-project#1448): `has`
@@ -1169,6 +1173,29 @@ func guardStatuses(g *machine.Guard) []string {
 // statePlayWord is the retired content word on a routine's state that named the
 // list a game's ask was answered from: `play: wild`.
 const statePlayWord = "play"
+
+// stateAnswersWord is the retired machine word on a state that named the list a
+// host's ask was answered from.
+const stateAnswersWord = "answers"
+
+// statesWritingAnswers is the states of a native recipe that write the retired
+// `answers:` key, with any value (an empty one too), sorted.
+func statesWritingAnswers(recipe []byte) []string {
+	var node struct {
+		States map[string]map[string]jsontext.Value `json:"states"`
+	}
+	if err := json.Unmarshal(recipe, &node); err != nil {
+		return nil
+	}
+	var out []string
+	for _, name := range sortedKeys(node.States) {
+		if _, written := node.States[name][stateAnswersWord]; written {
+			out = append(out, name)
+		}
+	}
+
+	return out
+}
 
 // statesWritingPlay is the states of a native recipe that write the retired
 // `play:` word, sorted.
