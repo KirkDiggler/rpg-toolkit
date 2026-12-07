@@ -108,6 +108,7 @@ func TestAGuardAtAnotherTableWhoWasToldWatchesForHerWhenSheSitsDown(t *testing.T
 	// the guard who was not told: she sits at his table, and nothing moves him.
 	s.sitAt(messHall, "alice")
 	require.Equal(t, "calm", s.guardState("guard-1"), "`sat` landed on him naming her, and he knows nothing of her")
+	require.Equal(t, "calm", s.guardState("guard-2"), "`sat` lands on the guards of HER table only: his is another table's, and he waits")
 
 	s.sitAt("far-table", "alice")
 	require.Equal(t, "wary", s.guardState("guard-2"), "`sat` landed naming her, and his noted: guard moved him")
@@ -150,9 +151,16 @@ func TestAStateEnteredOnCaughtNotesHerForTheCatcherHimself(t *testing.T) {
 	require.Equal(t, "wary", s.guardState("guard-1"))
 	_, held = noteHeld(t, s, "guard-1", "alice", "cheater")
 	require.True(t, held, "the state he entered noted her as a cheater, for him")
-	for _, who := range []string{"alice", "bob", "carol"} {
-		for _, act := range tableActs(t, s.mgr, who) {
-			require.NotContains(t, asJSON(t, act), "cheater", "%s is told nothing of what he noted", who)
+	// what he noted is in the record, as a `recognized` beat, and told to no one.
+	events, err := readRecord(s.mgr, "")
+	require.NoError(t, err)
+	recognized := 0
+	for _, ev := range events.Events {
+		if ev.Beat == "recognized" && strings.Contains(string(ev.Fields), `"topic":"cheater"`) {
+			recognized++
+			require.Contains(t, string(ev.Fields), `"holder":"guard-1"`)
+			require.Empty(t, ev.Audience, "the note he gave himself is told to no one: %s", ev.Fields)
 		}
 	}
+	require.Equal(t, 1, recognized, "positive first: the note is in the record")
 }

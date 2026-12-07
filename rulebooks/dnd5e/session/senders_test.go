@@ -228,6 +228,18 @@ func TestTheVocabularySenderServesTheTablesMomentsWithNoSite(t *testing.T) {
 	require.Equal(t, string(wantWorld), string(haveWorld), "the world's words are byte-identical to MachineWords()")
 }
 
+// THE VOCABULARY SENDER HANDS THE NUMBERS THAT DEPEND ON NO SITE, exactly: the
+// fixed names, and none of a die's faces.
+func TestTheVocabularySenderDeclaresTheSiteIndependentNumbers(t *testing.T) {
+	senders, err := session.VocabularySenders()
+	require.NoError(t, err)
+	require.ElementsMatch(t,
+		[]string{"best_showing", "dice_left", "kept", "pot", "roll", "stake", "turns_left"}, senders[0].Notices())
+	for _, n := range senders[0].Notices() {
+		require.False(t, strings.HasPrefix(n, "showing."), "%s is a die's face, a site's", n)
+	}
+}
+
 // A VOCABULARY SENDER JUDGES NOTHING, and so can never be passed to a site's
 // load by mistake and have rows accepted unchecked.
 func TestTheVocabularySenderRefusesToJudgeARow(t *testing.T) {
