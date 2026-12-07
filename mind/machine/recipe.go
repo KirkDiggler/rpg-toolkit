@@ -39,16 +39,6 @@ type Recipe struct {
 type State struct {
 	Transitions []Transition `json:"transitions,omitzero"`
 	Terminal    bool         `json:"terminal,omitzero"`
-
-	// Answers say, for a key a host asks while the machine is in this state,
-	// which list answers it: `{ "table": "wild" }` is "asked the key table
-	// while here, roll the list wild". The machine decides nothing with it and
-	// knows no key or list: both are the host's words, carried and kept apart
-	// from Do's picks (which name what a TRANSITION acts on). A key the state
-	// does not name is answered from the list of the same name, as it was
-	// before this field existed. Omitted when empty, so every recipe written
-	// without one marshals byte for byte as it did.
-	Answers map[string]string `json:"answers,omitzero,omitempty"`
 }
 
 // Transition fires on the beat On when its guard When applies (a nil When

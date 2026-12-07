@@ -111,14 +111,6 @@ func (c *checker) state(name string, s State, all map[string]State) *program {
 	if s.Terminal && len(s.Transitions) > 0 {
 		c.failf(ErrBadState, atState(name), "a terminal state carries no transitions")
 	}
-	for _, key := range sortedKeys(s.Answers) {
-		switch {
-		case key == "":
-			c.failf(ErrBadState, atState(name), "answers name a key to answer and this names none")
-		case s.Answers[key] == "":
-			c.failf(ErrBadState, atState(name), "answers name the list that answers %q and this names none", key)
-		}
-	}
 	for i, t := range s.Transitions {
 		where := atStep(name, i)
 		spec, ok := c.v.Beats[t.On]
