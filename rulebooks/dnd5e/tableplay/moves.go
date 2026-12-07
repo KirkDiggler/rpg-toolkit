@@ -27,14 +27,14 @@ type DealInput struct {
 	Wallets map[string]int
 	Roller  Roller
 
-	// Decider names the way each guard keeps. Nil is the default decider:
-	// best-two for every guard.
-	Decider Decider
+	// Teller tells each guard what a player in his seat would be told and
+	// carries out his answer. Nil: no seat answers, and every guard keeps the
+	// best two.
+	Teller Teller
 
-	// Checker rolls a guard's Perception when its way watches, the same seam a
-	// player's Watch uses. Nil is fine unless a guard's way watches, which
-	// refuses the verb (ErrNilInput) before any roll: the check is the
-	// verb's first act, on any game that defines a way that watches.
+	// Checker rolls a guard's Perception and a guard's turn, the same seam a
+	// player's Watch and Turn use. Nil is fine until an answer needs it; the
+	// verb is then refused (ErrNilInput) and changes nothing.
 	Checker Checker
 }
 
@@ -64,9 +64,7 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := w.needsChecker(in.Checker); err != nil {
-		return nil, err
-	}
+	w.teller = in.Teller
 	if w.data.Closed {
 		return nil, fmt.Errorf("%w", ErrTableClosed)
 	}
@@ -119,7 +117,7 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	if err := w.record(opened.Milestones, in.Member, nil); err != nil {
 		return nil, err
 	}
-	if err := w.finish(ctx, in.Roller, in.Decider, in.Checker); err != nil {
+	if err := w.finish(ctx, in.Roller, in.Checker); err != nil {
 		return nil, err
 	}
 	return &DealOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
@@ -197,14 +195,14 @@ type KeepInput struct {
 	Picks  []int
 	Roller Roller
 
-	// Decider names the way each guard keeps. Nil is the default decider:
-	// best-two for every guard.
-	Decider Decider
+	// Teller tells each guard what a player in his seat would be told and
+	// carries out his answer. Nil: no seat answers, and every guard keeps the
+	// best two.
+	Teller Teller
 
-	// Checker rolls a guard's Perception when its way watches, the same seam a
-	// player's Watch uses. Nil is fine unless a guard's way watches, which
-	// refuses the verb (ErrNilInput) before any roll: the check is the
-	// verb's first act, on any game that defines a way that watches.
+	// Checker rolls a guard's Perception and a guard's turn, the same seam a
+	// player's Watch and Turn use. Nil is fine until an answer needs it; the
+	// verb is then refused (ErrNilInput) and changes nothing.
 	Checker Checker
 }
 
@@ -228,9 +226,7 @@ func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := w.needsChecker(in.Checker); err != nil {
-		return nil, err
-	}
+	w.teller = in.Teller
 	if w.data.Cup != nil {
 		return nil, fmt.Errorf("%w: %s", ErrNotShown, w.data.Cup.Seat)
 	}
@@ -241,7 +237,7 @@ func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 	if err := w.record(keep.Milestones, "", keep); err != nil {
 		return nil, err
 	}
-	if err := w.finish(ctx, in.Roller, in.Decider, in.Checker); err != nil {
+	if err := w.finish(ctx, in.Roller, in.Checker); err != nil {
 		return nil, err
 	}
 	return &KeepOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil

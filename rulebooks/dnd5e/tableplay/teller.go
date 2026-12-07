@@ -1,0 +1,85 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package tableplay
+
+import (
+	"context"
+	"encoding/json"
+)
+
+// teller.go is THE TABLE AS A SENDER (rpg-project#1583, rpg-project#851
+// rulings 21 and 23-25).
+//
+// The table referees and rolls for every seat. A guard in a seat is told what
+// a player in that seat would be told, and each telling is a moment: his own
+// machine steps on it and may answer. This package knows dice and knows no
+// machine; the host that owns the machines knows machines and no dice. They
+// meet in plain data: a [Telling] goes out, a [Told] with opaque answer bytes
+// comes back, and the table itself reads the bytes ([DecodeAnswer]).
+//
+// THE ORDER OF DRAWS IS FIXED. A verb draws, in this order and no other: the
+// table's own roll of the dice (every face arrives from the caller's Roller);
+// then, for each ask, any skill roll the answer causes through the Checker (a
+// watch, a turn). Telling and asking draw nothing here; whatever the Teller
+// rolls to pick an answer is the host's, and happens inside its Tell.
+//
+// ASKING TELLS NOBODY. A telling writes no step anyone is told. What the table
+// did with an answer is one record-only [StepMoved].
+
+// Moment is what a guard is told. The words are this table's; the host that
+// owns his machine receives them as plain strings.
+type Moment string
+
+const (
+	// MomentDealt is a hand dealt to him: he decides whether to watch, once a
+	// hand, before his first roll of it. It asks.
+	MomentDealt Moment = "dealt"
+	// MomentRolled is his roll under his cup, told to him alone: "what do you
+	// do now?". It asks, and again after a turn that keeps nothing.
+	MomentRolled Moment = "rolled"
+	// MomentCaught is a turned die he saw: the telling names the turner. A
+	// guard hears it only when his own score beat the cheat. It does not ask.
+	MomentCaught Moment = "caught"
+	// MomentSat is someone sitting down: the telling names the sitter. It
+	// does not ask.
+	MomentSat Moment = "sat"
+)
+
+// Telling is one thing a guard is told, as plain data.
+type Telling struct {
+	// Member is the guard seat told.
+	Member string
+	// Table is the table's id.
+	Table string
+	// Moment is what he is told.
+	Moment Moment
+	// About is who the telling is about: the turner for caught, the sitter for
+	// sat, empty for nobody (dealt, rolled).
+	About string
+	// Numbers are the numbers in the open for him at THIS telling, by name
+	// ([HandedNumbers]), built from the view a player in his seat would have:
+	// never another seat's cupped dice, never a purse. A FRESH MAP PER TELLING,
+	// so a Teller that changes it changes nothing at the table.
+	Numbers map[string]int
+	// Asks is true when the table will carry out an answer to this telling.
+	Asks bool
+}
+
+// Told is a guard's answer to a telling: opaque bytes the table itself
+// decodes, or none.
+type Told struct {
+	// Answer is the answer in the table's own words ([DecodeAnswer]); nil or
+	// empty is no answer, which is not an error.
+	Answer json.RawMessage
+}
+
+// Teller carries a telling to a guard's machine and returns his answer. It
+// must not change the Telling. An error ends the verb with that error wrapped
+// and changes nothing. A nil Teller means no seat answers: every guard keeps
+// the best two, as every guard has since the table began.
+//
+// An answer to a telling that does not ask is ignored.
+type Teller interface {
+	Tell(ctx context.Context, in *Telling) (*Told, error)
+}

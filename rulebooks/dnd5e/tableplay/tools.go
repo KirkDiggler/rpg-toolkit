@@ -58,14 +58,14 @@ type FoldSeatInput struct {
 	Member string
 	Roller Roller
 
-	// Decider names the way each guard keeps. Nil is the default decider:
-	// best-two for every guard.
-	Decider Decider
+	// Teller tells each guard what a player in his seat would be told and
+	// carries out his answer. Nil: no seat answers, and every guard keeps the
+	// best two.
+	Teller Teller
 
-	// Checker rolls a guard's Perception when its way watches, the same seam a
-	// player's Watch uses. Nil is fine unless a guard's way watches, which
-	// refuses the verb (ErrNilInput) before any roll: the check is the
-	// verb's first act, on any game that defines a way that watches.
+	// Checker rolls a guard's Perception and a guard's turn, the same seam a
+	// player's Watch and Turn use. Nil is fine until an answer needs it; the
+	// verb is then refused (ErrNilInput) and changes nothing.
 	Checker Checker
 }
 
@@ -89,9 +89,7 @@ func FoldSeat(ctx context.Context, in *FoldSeatInput) (*FoldSeatOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := w.needsChecker(in.Checker); err != nil {
-		return nil, err
-	}
+	w.teller = in.Teller
 	hand, err := w.openHand()
 	if err != nil {
 		return nil, err
@@ -109,7 +107,7 @@ func FoldSeat(ctx context.Context, in *FoldSeatInput) (*FoldSeatOutput, error) {
 	if err := w.record(folded.Milestones, "", nil); err != nil {
 		return nil, err
 	}
-	if err := w.finish(ctx, in.Roller, in.Decider, in.Checker); err != nil {
+	if err := w.finish(ctx, in.Roller, in.Checker); err != nil {
 		return nil, err
 	}
 
@@ -122,14 +120,14 @@ type UnseatInput struct {
 	Member string
 	Roller Roller
 
-	// Decider names the way each guard keeps. Nil is the default decider:
-	// best-two for every guard.
-	Decider Decider
+	// Teller tells each guard what a player in his seat would be told and
+	// carries out his answer. Nil: no seat answers, and every guard keeps the
+	// best two.
+	Teller Teller
 
-	// Checker rolls a guard's Perception when its way watches, the same seam a
-	// player's Watch uses. Nil is fine unless a guard's way watches, which
-	// refuses the verb (ErrNilInput) before any roll: the check is the
-	// verb's first act, on any game that defines a way that watches.
+	// Checker rolls a guard's Perception and a guard's turn, the same seam a
+	// player's Watch and Turn use. Nil is fine until an answer needs it; the
+	// verb is then refused (ErrNilInput) and changes nothing.
 	Checker Checker
 }
 
@@ -153,13 +151,11 @@ func Unseat(ctx context.Context, in *UnseatInput) (*UnseatOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := w.needsChecker(in.Checker); err != nil {
-		return nil, err
-	}
+	w.teller = in.Teller
 	if !w.seated(in.Member) {
 		return nil, fmt.Errorf("%w: %s", ErrNotSeated, in.Member)
 	}
-	if err := w.takeOff(ctx, in.Member, in.Roller, in.Decider, in.Checker); err != nil {
+	if err := w.takeOff(ctx, in.Member, in.Roller, in.Checker); err != nil {
 		return nil, err
 	}
 

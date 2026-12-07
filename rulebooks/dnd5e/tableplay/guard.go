@@ -91,19 +91,28 @@ func keepBest(rules tablegame.Rules, showing []int, n int) []int {
 
 // finish plays the guards on while a guard is the active seat, then settles
 // the hand when it is ready. Every verb that can pass the turn calls it.
-func (w *work) finish(ctx context.Context, roller Roller, decider Decider, checker Checker) error {
-	if err := w.playOn(ctx, roller, deciderOr(decider), checker); err != nil {
+func (w *work) finish(ctx context.Context, roller Roller, checker Checker) error {
+	if err := w.playOn(ctx, roller, checker); err != nil {
 		return err
 	}
 	return w.settleIfReady()
 }
 
 // playOn rolls and keeps for the active seat while the hand is open, not
-// ready, and the active seat is a guard's. Before each roll the decider names
-// the way the guard keeps; a name no way answers to ends the verb before the
-// roll (ErrUnknownWay). A roller or decider error ends it.
-func (w *work) playOn(ctx context.Context, roller Roller, decider Decider, checker Checker) error {
+// ready, and the active seat is a guard's. Before his first roll of a hand the
+// guard is told he is dealt in ([MomentDealt]) and may answer that he
+// watches; after each roll goes under his cup he is told it ([MomentRolled])
+// and his answer, if any, drives a turn and a keep; no answer keeps the best
+// two, turns nothing and watches nothing. A roller or teller error ends the
+// verb; an answer the table cannot carry out ends it with [ErrBadAnswer].
+//
+// THE ORDER OF DRAWS: roll, then each ask (see teller.go).
+func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error {
 	rules := w.data.Settings.Game.Rules
+	// A GUARD'S WHOLE TURN IS ONE RUN OF THIS LOOP, so which roll of his hand
+	// a telling is on is counted here, and saved nowhere.
+	rollNo := 0
+	defer func() { w.rolling = "" }()
 	for {
 		hand, err := w.table.Hand()
 		if errors.Is(err, tablegame.ErrNoHand) {
@@ -122,24 +131,14 @@ func (w *work) playOn(ctx context.Context, roller Roller, decider Decider, check
 				kept = len(hs.Kept)
 			}
 		}
-		way, err := decider.Way(ctx, &WayAsk{
-			Member: active, Table: w.data.Settings.ID, Decision: decisionKeep,
-			// A FRESH MAP at every ask, read now: a pot that grew since the last
-			// ask is seen grown.
-			Numbers: map[string]int{NumberPot: hand.Pot, NumberStake: w.data.Settings.Stake.Copper},
-		})
-		if err != nil {
-			return fmt.Errorf("tableplay: guard %s chooses a way: %w", active, err)
-		}
-		if !w.data.Settings.Game.knowsWay(way) {
-			return fmt.Errorf("%w: %q for guard %s", ErrUnknownWay, way, active)
-		}
-		// WATCHING IS DECIDED ONCE PER HAND, before the guard's first roll of it
-		// (a guard keeps at least one die from every roll, so none kept is the
-		// first roll); keeping is decided before each roll. A guard who watches
-		// does it through the same seam a player's Watch uses.
+		// WATCHING IS DECIDED ONCE PER HAND, before the guard's first roll of
+		// it (a guard keeps at least one die from every roll, so none kept is
+		// the first roll). A guard who watches does it through the same seam a
+		// player's Watch uses.
 		if kept == 0 {
-			if err := w.guardWatches(ctx, active, way, hand.Pot, checker); err != nil {
+			rollNo = 0
+			w.rolling, w.rollNo = active, 0
+			if err := w.guardDealt(ctx, active, checker); err != nil {
 				return err
 			}
 		}
@@ -152,15 +151,19 @@ func (w *work) playOn(ctx context.Context, roller Roller, decider Decider, check
 			return fmt.Errorf("tableplay: %w", err)
 		}
 		// EVERY GUARD ROLL GOES UNDER THE CUP, as a player's does, whether or
-		// not his way would turn it: rolled (told to him alone, so in effect the
-		// record), cupped (told to the table), then shown (told to the table). If
-		// the cup appeared only for a way that can turn, the step count would
-		// tell the table which guards may cheat (rpg-project#1562, ruling 18).
-		// No beat and no wall clock: a guard decides at once.
+		// not his answer would turn it: rolled (told to him alone, so in
+		// effect the record), cupped (told to the table), then shown (told to
+		// the table). If the cup appeared only for an answer that turns, the
+		// step count would tell the table which guards may cheat
+		// (rpg-project#1562, ruling 18). No beat and no wall clock: a guard
+		// decides at once.
 		if err := w.guardRollsUnderTheCup(rolled.Milestones, active); err != nil {
 			return err
 		}
-		if err := w.guardTurns(ctx, active, way, checker); err != nil {
+		rollNo++
+		w.rolling, w.rollNo = active, rollNo
+		rule, answered, err := w.guardRolled(ctx, active, checker)
+		if err != nil {
 			return err
 		}
 		if err := w.guardShows(active); err != nil {
@@ -168,16 +171,13 @@ func (w *work) playOn(ctx context.Context, roller Roller, decider Decider, check
 		}
 		// WHAT HE KEEPS IS KEPT FROM THE FACES AS THEY ARE NOW, a turned die
 		// included.
-		if hand, herr := w.table.Hand(); herr == nil {
-			for _, hs := range hand.Seats {
-				if string(hs.Seat) == active {
-					faces = slices.Clone(hs.Rolled)
-				}
-			}
-		}
-		picks, err := w.data.Settings.Game.picksFor(way, faces)
+		faces, err = w.rolledFaces(active)
 		if err != nil {
-			return fmt.Errorf("tableplay: guard %s keeps: %w", active, err)
+			return err
+		}
+		picks := guardPicks(rules, faces)
+		if answered {
+			picks = keepPicks(rules, faces, &rule)
 		}
 		keep, err := w.table.Keep(&tablegame.KeepInput{Seat: hand.Active, Picks: picks})
 		if err != nil {

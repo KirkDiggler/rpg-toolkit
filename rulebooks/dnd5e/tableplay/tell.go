@@ -1,0 +1,267 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package tableplay
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strconv"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+)
+
+// tell.go is the table telling its guards and carrying out what they answer.
+//
+// A TELLING IS BUILT FROM THE VIEW A PLAYER IN THAT SEAT WOULD HAVE
+// ([buildView] with the guard as the viewer), never from the table's whole
+// truth, so what a guard is handed can only ever be what that seat sees: his
+// own dice and the open pot, never another seat's cupped dice.
+
+// numbersFor is the numbers handed to a seat, by name, from the view that seat
+// would have: a fresh map, every key present at every telling (zero when there
+// is nothing to count).
+func (w *work) numbersFor(member string, roll int) (map[string]int, error) {
+	view, err := buildView(w.data, w.table, sight{viewer: member})
+	if err != nil {
+		return nil, err
+	}
+	rules := w.data.Settings.Game.Rules
+	out := map[string]int{
+		NumberPot: 0, NumberStake: view.Stake, NumberKept: 0, NumberDiceLeft: 0,
+		NumberTurnsLeft: 0, NumberRoll: roll, NumberBestShowing: 0,
+	}
+	for face := 1; face <= rules.Sides; face++ {
+		out[NumberShowingPrefix+strconv.Itoa(face)] = 0
+	}
+	if view.Hand == nil {
+		return out, nil
+	}
+	out[NumberPot] = view.Hand.Pot
+	for _, seat := range view.Hand.Seats {
+		if seat.Member != member {
+			continue
+		}
+		out[NumberKept] = len(seat.Kept)
+		out[NumberDiceLeft] = rules.Dice - len(seat.Kept)
+		out[NumberTurnsLeft] = w.turnsLeft(member)
+		best := 0
+		for i, face := range seat.Rolled {
+			out[NumberShowingPrefix+strconv.Itoa(face)]++
+			score := rules.FaceScores[face-1]
+			if i == 0 || (rules.Low && score < best) || (!rules.Low && score > best) {
+				best = score
+			}
+		}
+		out[NumberBestShowing] = best
+	}
+
+	return out, nil
+}
+
+// turnsLeft is how many turns a guard may still make this hand: none when the
+// table allows none, the cheat's own count less those made, and with no limit
+// written the number of dice (a turn improves one die, so no more are worth
+// making).
+func (w *work) turnsLeft(guard string) int {
+	cheat, allowed := allowedCheat(w.data.Settings)
+	if !allowed {
+		return 0
+	}
+	if cheat.UsesPerHand == 0 {
+		return w.data.Settings.Game.Rules.Dice
+	}
+
+	return max(cheat.UsesPerHand-w.data.Turns[guard], 0)
+}
+
+// tell tells a guard something and returns the bytes of his answer, nil for
+// none. A nil Teller tells nobody. An answer to a telling that does not ask is
+// dropped. Asking writes no step.
+func (w *work) tell(ctx context.Context, guard string, moment Moment, about string, asks bool) (json.RawMessage, error) {
+	if w.teller == nil {
+		return nil, nil
+	}
+	roll := 0
+	if w.rolling == guard {
+		roll = w.rollNo
+	}
+	numbers, err := w.numbersFor(guard, roll)
+	if err != nil {
+		return nil, err
+	}
+	in := &Telling{
+		Member: guard, Table: w.data.Settings.ID, Moment: moment, About: about,
+		Numbers: numbers, Asks: asks,
+	}
+	told, err := w.teller.Tell(ctx, in)
+	if err != nil {
+		return nil, fmt.Errorf("tableplay: guard %s is told %s: %w", guard, moment, err)
+	}
+	if !asks || told == nil || len(told.Answer) == 0 {
+		return nil, nil
+	}
+
+	return slices.Clone(told.Answer), nil
+}
+
+// answerFor reads a guard's answer and refuses it with ErrBadAnswer when the
+// table cannot carry it out: it cannot be read, asks for what the game cannot
+// do, or is closed now (a turn with none left).
+func (w *work) answerFor(guard string, moment Moment, raw json.RawMessage) (Answer, error) {
+	a, err := readAnswer(raw)
+	if err == nil {
+		err = CheckAnswer(w.data.Settings.Game, raw)
+	}
+	if err != nil {
+		return Answer{}, fmt.Errorf("tableplay: guard %s answers %s: %w", guard, moment, err)
+	}
+	numbers, err := w.numbersFor(guard, w.rollNo)
+	if err != nil {
+		return Answer{}, err
+	}
+	if !AnswerOpen(raw, numbers) {
+		return Answer{}, fmt.Errorf("%w: guard %s answers %s with a turn, and none is left this hand",
+			ErrBadAnswer, guard, moment)
+	}
+
+	return a, nil
+}
+
+// tellSat tells every guard seated that someone sat down.
+func (w *work) tellSat(ctx context.Context, sitter string) error {
+	for _, seat := range w.data.Table.Seats {
+		guard := string(seat)
+		if guard == sitter || !isGuard(w.data.Settings, guard) {
+			continue
+		}
+		if _, err := w.tell(ctx, guard, MomentSat, sitter, false); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// noteMoved writes the record-only step that says what the table did with an
+// answer.
+func (w *work) noteMoved(guard string, moment Moment, detail []string) error {
+	return w.stepFor(Step{Kind: StepMoved, Seat: guard, RecordOnly: true, Moment: string(moment), Detail: detail}, sight{})
+}
+
+// guardDealt tells a guard he is dealt in, once a hand before his first roll.
+// A watch he answers is made through the Checker unless he already holds one;
+// a keep or a turn is skipped, there being nothing rolled yet. No answer does
+// nothing and records nothing.
+func (w *work) guardDealt(ctx context.Context, guard string, checker Checker) error {
+	raw, err := w.tell(ctx, guard, MomentDealt, "", true)
+	if err != nil || raw == nil {
+		return err
+	}
+	a, err := w.answerFor(guard, MomentDealt, raw)
+	if err != nil {
+		return err
+	}
+	var detail []string
+	if a.Watch {
+		if _, held := w.data.Watch[guard]; held {
+			detail = append(detail, "already watching")
+		} else {
+			if checker == nil {
+				return fmt.Errorf("%w: guard %s watches, and no Checker was given", ErrNilInput, guard)
+			}
+			if err := w.guardWatchRoll(ctx, guard, checker); err != nil {
+				return err
+			}
+			detail = append(detail, "watches")
+		}
+	}
+	if a.Turn != "" || a.Keep != nil {
+		detail = append(detail, "skipped the turn and the keep: nothing is rolled yet")
+	}
+
+	return w.noteMoved(guard, MomentDealt, detail)
+}
+
+// guardRolled tells a guard what is under his cup and carries out his answer,
+// asking again after a turn that keeps nothing. THE ASKS ARE BOUNDED BY THE
+// TURNS: an ask that goes on has just made a turn, a turn improves a die and
+// is closed ([OpenFor]) when none is left, and one that makes no turn ends the
+// asking, so no answer can keep him asking. It
+// returns the keep rule he answered, and whether he answered one: without, the
+// default (best two) is kept.
+//
+// A turn the table cannot make (none left, nothing to improve) is skipped,
+// the reason recorded, and a keep on the same answer is still made. An answer
+// that only turned is asked again, with fresh numbers; when the turn could not
+// be made, or when he answers nothing after the first,
+// the default keep is made and the fall back is recorded. No answer to the
+// first ask is today's default and records nothing.
+func (w *work) guardRolled(ctx context.Context, guard string, checker Checker) (rule KeepRule, kept bool, err error) {
+	for ask := 1; ; ask++ {
+		raw, err := w.tell(ctx, guard, MomentRolled, "", true)
+		if err != nil {
+			return KeepRule{}, false, err
+		}
+		if raw == nil {
+			if ask == 1 {
+				return KeepRule{}, false, nil
+			}
+
+			return KeepRule{}, false, w.fallBack(guard, "no answer after a turn")
+		}
+		a, err := w.answerFor(guard, MomentRolled, raw)
+		if err != nil {
+			return KeepRule{}, false, err
+		}
+		var detail []string
+		if a.Watch {
+			detail = append(detail, "skipped the watch: it is decided before the first roll")
+		}
+		turned := false
+		if a.Turn != "" {
+			made, why, err := w.turnWorst(ctx, guard, checker)
+			if err != nil {
+				return KeepRule{}, false, err
+			}
+			turned = made
+			if made {
+				detail = append(detail, "turned his "+a.Turn+" die")
+			} else {
+				detail = append(detail, "skipped the turn: "+why)
+			}
+		}
+		if a.Keep != nil {
+			detail = append(detail, "kept")
+			return *a.Keep, true, w.noteMoved(guard, MomentRolled, detail)
+		}
+		if err := w.noteMoved(guard, MomentRolled, detail); err != nil {
+			return KeepRule{}, false, err
+		}
+		if !turned {
+			return KeepRule{}, false, w.fallBack(guard, "he kept nothing and made no turn")
+		}
+	}
+}
+
+// fallBack records that the default keep is made, and why.
+func (w *work) fallBack(guard, why string) error {
+	return w.noteMoved(guard, MomentRolled, []string{"fell back to keeping the best two: " + why})
+}
+
+// rolledFaces is the faces a guard has rolled and not kept, as they are now.
+func (w *work) rolledFaces(guard string) ([]int, error) {
+	hand, err := w.table.Hand()
+	if err != nil {
+		return nil, fmt.Errorf("tableplay: %w", err)
+	}
+	for _, hs := range hand.Seats {
+		if hs.Seat == core.EntityID(guard) {
+			return slices.Clone(hs.Rolled), nil
+		}
+	}
+
+	return nil, nil
+}

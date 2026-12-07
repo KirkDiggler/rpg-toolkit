@@ -22,6 +22,14 @@ type work struct {
 	steps   []Step
 	wallets []WalletChange
 
+	// teller tells the guards what they are told; nil tells nobody.
+	teller Teller
+
+	// rolling is the guard whose turn is being played now, and rollNo the
+	// roll of his hand it is on: what a telling's `roll` number reads.
+	rolling string
+	rollNo  int
+
 	// cupper is the player whose roll is going under the cup in this verb, so
 	// record tells their faces to them and a cup to everyone else.
 	cupper string
@@ -124,6 +132,10 @@ func (w *work) refuseSeat(member string) error {
 type SitInput struct {
 	Data   SittingData
 	Member string
+
+	// Teller tells each guard seated that someone sat down. Nil tells
+	// nobody.
+	Teller Teller
 }
 
 // SitOutput is the result of Sit.
@@ -137,7 +149,7 @@ type SitOutput struct {
 // new seat is not in that hand. It returns ErrNilInput, ErrAlreadySeated when
 // the member holds a seat (a guard's included), and ErrTableFull when eight
 // seats are taken. Steps: sat.
-func Sit(_ context.Context, in *SitInput) (*SitOutput, error) {
+func Sit(ctx context.Context, in *SitInput) (*SitOutput, error) {
 	if in == nil || in.Member == "" {
 		return nil, fmt.Errorf("%w: Sit", ErrNilInput)
 	}
@@ -164,6 +176,10 @@ func Sit(_ context.Context, in *SitInput) (*SitOutput, error) {
 	if err := w.record(sat.Milestones, "", nil); err != nil {
 		return nil, err
 	}
+	w.teller = in.Teller
+	if err := w.tellSat(ctx, in.Member); err != nil {
+		return nil, err
+	}
 	return &SitOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
 }
 
@@ -173,14 +189,14 @@ type LeaveInput struct {
 	Member string
 	Roller Roller
 
-	// Decider names the way each guard keeps. Nil is the default decider:
-	// best-two for every guard.
-	Decider Decider
+	// Teller tells each guard what a player in his seat would be told and
+	// carries out his answer. Nil: no seat answers, and every guard keeps the
+	// best two.
+	Teller Teller
 
-	// Checker rolls a guard's Perception when its way watches, the same seam a
-	// player's Watch uses. Nil is fine unless a guard's way watches, which
-	// refuses the verb (ErrNilInput) before any roll: the check is the
-	// verb's first act, on any game that defines a way that watches.
+	// Checker rolls a guard's Perception and a guard's turn, the same seam a
+	// player's Watch and Turn use. Nil is fine until an answer needs it; the
+	// verb is then refused (ErrNilInput) and changes nothing.
 	Checker Checker
 }
 
@@ -205,13 +221,11 @@ func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := w.needsChecker(in.Checker); err != nil {
-		return nil, err
-	}
+	w.teller = in.Teller
 	if err := w.refuseSeat(in.Member); err != nil {
 		return nil, err
 	}
-	if err := w.takeOff(ctx, in.Member, in.Roller, in.Decider, in.Checker); err != nil {
+	if err := w.takeOff(ctx, in.Member, in.Roller, in.Checker); err != nil {
 		return nil, err
 	}
 	return &LeaveOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
@@ -220,7 +234,7 @@ func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
 // takeOff takes a seat from the table: it folds first when the seat is in the
 // open hand, clears the seat's cup and sitting-out mark, then the guards play
 // on and a ready hand settles. A guard's purse stays recorded under its member.
-func (w *work) takeOff(ctx context.Context, member string, roller Roller, decider Decider, checker Checker) error {
+func (w *work) takeOff(ctx context.Context, member string, roller Roller, checker Checker) error {
 	if w.data.Cup != nil && w.data.Cup.Seat == member {
 		w.data.Cup = nil
 	}
@@ -238,7 +252,7 @@ func (w *work) takeOff(ctx context.Context, member string, roller Roller, decide
 		return err
 	}
 
-	return w.finish(ctx, roller, decider, checker)
+	return w.finish(ctx, roller, checker)
 }
 
 // SitOutInput is the input to SitOut.

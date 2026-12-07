@@ -4,7 +4,6 @@
 package tableplay_test
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -21,24 +20,35 @@ type GuardTurnSuite struct{ suite.Suite }
 
 func TestGuardTurnSuite(t *testing.T) { suite.Run(t, new(GuardTurnSuite)) }
 
-var (
-	// turningWay turns, keeps as careful does; honestWay is the same way that does not.
-	turningWay = map[tableplay.Way]tableplay.WayDef{
-		"sly":    {Keep: tableplay.WayCareful, Turn: tableplay.TurnWorst},
-		"honest": {Keep: tableplay.WayCareful},
-		"eyes":   {Keep: tableplay.WayCareful, Turn: tableplay.TurnWorst, Watch: &tableplay.WatchDef{Always: true}},
-	}
+// What the old ways said, as the answers a guard gives: sly turns the worst die
+// and keeps the best three scores; honest only keeps them; eyes watches too.
+const (
+	slyAnswer    = `{"turn":"worst","keep":{"best_scores":3}}`
+	honestAnswer = `{"keep":{"best_scores":3}}`
 )
 
 func (s *GuardTurnSuite) settings(mut func(*tableplay.Settings)) tableplay.Settings {
-	g := &GuardWatchSuite{}
-	g.SetT(s.T())
+	settings := messHall()
+	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn"}}
+	settings.Cheats = []string{"Palm"}
+	if mut != nil {
+		mut(&settings)
+	}
 
-	return g.settings(turningWay, func(x *tableplay.Settings) {
-		if mut != nil {
-			mut(x)
-		}
-	})
+	return settings
+}
+
+// teller is guard-a's answers by the way's old name.
+func teller(way string) *scriptTeller {
+	switch way {
+	case "sly":
+		return answering("guard-a", tableplay.MomentRolled, slyAnswer).reading(honestAnswer)
+	case "honest":
+		return answering("guard-a", tableplay.MomentRolled, honestAnswer)
+	default: // eyes
+		return answering("guard-a", tableplay.MomentRolled, slyAnswer).reading(honestAnswer).
+			and("guard-a", tableplay.MomentDealt, `{"watch":true}`)
+	}
 }
 
 func (s *GuardTurnSuite) checker() *fakeChecker {
@@ -55,19 +65,17 @@ func (s *GuardTurnSuite) checker() *fakeChecker {
 
 // deal plays the hand's guards: guard-a rolls first in the script given, then
 // guard-b rolls all threes. per says which way guard-a plays.
-func (s *GuardTurnSuite) deal(settings tableplay.Settings, way tableplay.Way, c *fakeChecker, aRolls []rollCall, players ...string) (*tableplay.DealOutput, error) {
+func (s *GuardTurnSuite) deal(settings tableplay.Settings, way string, c *fakeChecker, aRolls []rollCall, players ...string) (*tableplay.DealOutput, error) {
 	calls := append(append([]rollCall{}, aRolls...), rollCall{5, 6, []int{3, 3, 3, 3, 3}, nil})
 	data := newTable(s.T(), settings, players...)
 	wallets := map[string]int{}
 	for _, p := range players {
 		wallets[p] = 1000
 	}
-	w := &GuardWatchSuite{}
-	w.SetT(s.T())
 
 	return tableplay.Deal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Wallets: wallets, Roller: newRoller(s.T(), calls...),
-		Decider: w.decider(map[string]tableplay.Way{"guard-a": way}), Checker: c,
+		Teller: teller(way), Checker: c,
 	})
 }
 
@@ -272,11 +280,16 @@ func (s *GuardTurnSuite) TestATableThatForbidsTheCheatNeverLetsAGuardTurn() {
 	s.Empty(stepsOf(out.Steps, tableplay.StepTurned))
 	s.Zero(countSkill(c, "guard-a", "sleight-of-hand"))
 
-	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: s.settings(func(x *tableplay.Settings) {
-		x.Cheats, x.Game.Cheats = nil, nil
-	})})
-	s.Require().ErrorIs(err, tableplay.ErrBadSettings)
-	s.Contains(err.Error(), `turns a die, and game "ladys-favor" defines no cheat of kind "turn" to turn with`)
+	// a game that defines no turn cheat at all cannot carry out a turn: the
+	// answer is refused by its reason, not played as if it were not asked.
+	bare := s.settings(func(x *tableplay.Settings) { x.Cheats, x.Game.Cheats = nil, nil })
+	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: newTable(s.T(), bare, "ana", "bo"), Member: "ana", Wallets: map[string]int{"ana": 1000, "bo": 1000},
+		Roller: newRoller(s.T(), turnedRoll()...), Checker: s.checker(),
+		Teller: answering("guard-a", tableplay.MomentRolled, slyAnswer),
+	})
+	s.Require().ErrorIs(err, tableplay.ErrBadAnswer)
+	s.Contains(err.Error(), `it turns a die, and game "ladys-favor" defines no cheat of kind "turn" to turn with`)
 }
 
 // The readings: the worst die is the highest score (low game), ties go to the
@@ -323,42 +336,17 @@ func (s *GuardTurnSuite) TestAWatchingGuardWhoAlsoTurns() {
 	s.NotNil(stepOf(story(out.Steps, "bo"), tableplay.StepSpotted))
 }
 
-func (s *GuardTurnSuite) TestAGameWithATurningWayNeedsAChecker() {
-	settings := s.settings(nil)
-	settings.Game.Ways = map[tableplay.Way]tableplay.WayDef{"sly": turningWay["sly"]}
-	data := newTable(s.T(), settings, "ana")
+func (s *GuardTurnSuite) TestAnAnswerThatTurnsNeedsAChecker() {
+	data := newTable(s.T(), s.settings(nil), "ana")
 	before := marshal(s.T(), data)
-	w := &GuardWatchSuite{}
-	w.SetT(s.T())
-	r := &countingRoller{}
 	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: r,
-		Decider: w.decider(map[string]tableplay.Way{"guard-a": "sly"}),
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000},
+		Roller: newRoller(s.T(), turnedRoll()...), Teller: teller("sly"),
 	})
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
 	s.Nil(out)
-	s.Contains(err.Error(), "which turns, and no Checker was given")
-	s.Zero(r.calls)
-	s.Equal(before, marshal(s.T(), data))
-}
-
-func (s *GuardTurnSuite) TestEachTurnRefusalSaysItsReason() {
-	settings := s.settings(nil)
-	settings.Game.Ways = map[tableplay.Way]tableplay.WayDef{"x": {Keep: tableplay.WayCareful, Turn: "best"}}
-	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
-	s.Require().ErrorIs(err, tableplay.ErrBadSettings)
-	s.Contains(err.Error(), `way "x" turns "best", which is not a way to turn: they are worst`)
-}
-
-func (s *GuardTurnSuite) TestTheTurnFieldIsOmittedWhenEmptyAndRoundTrips() {
-	plain, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: s.settings(func(x *tableplay.Settings) {
-		x.Game.Ways = map[tableplay.Way]tableplay.WayDef{"x": {Keep: tableplay.WayCareful}}
-	})})
-	s.Require().NoError(err)
-	s.NotContains(marshal(s.T(), plain.Data), `"turn":"`, "a way that does not turn writes no turn key")
-	turning, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: s.settings(nil)})
-	s.Require().NoError(err)
-	s.True(strings.Contains(marshal(s.T(), turning.Data), `"turn":"worst"`))
+	s.Contains(err.Error(), "guard guard-a turns a die, and no Checker was given")
+	s.Equal(before, marshal(s.T(), data), "a refused verb changes nothing")
 }
 
 // A guard's cup stays down until he shows: the view carried by every step of
