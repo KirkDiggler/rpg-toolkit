@@ -49,6 +49,12 @@ import (
 // A PARAMETER WITH NO DEFAULT is written with a null (`path: ~`): a use must
 // then give it, and one that does not is refused naming it.
 type BundleSpec struct {
+	// From states whose words the bundle's rows are (`from: <sender>`): the
+	// rows are that sender's, decoded and judged by it where they are used. A
+	// bundle that states none is the world's. A bundle is used only in a list
+	// of its own sender (rpg-project#851, ruling 25).
+	From string `yaml:"from,omitempty" json:"from,omitempty"`
+
 	// Params is every parameter this bundle declares, to its default, or
 	// to a null node when it has none.
 	Params map[string]yaml.Node `yaml:"params,omitempty" json:"params,omitempty"`
@@ -97,7 +103,9 @@ func resolveBundles(s *SingleRoomSpec, add errSink) {
 		if definition.Table != nil {
 			decoder := yaml.NewDecoder(bytes.NewReader(definition.Table.raw))
 			decoder.KnownFields(true)
+			definition.tableRead = true
 			if err := decoder.Decode(&definition.table); err != nil {
+				definition.tableRead = false
 				for _, defect := range decodeErrorsIn(err, definition.Table.raw, singleRoomCells{}.forms()) {
 					path := "behaviorDefinitions." + id + ".table"
 					if defect.Path != "" {
@@ -129,8 +137,16 @@ func resolveBundles(s *SingleRoomSpec, add errSink) {
 }
 
 // on resolves every list of one `on:`-shaped mapping, by key.
-func (r bundleResolver) on(path string, on map[string][]AnswerSpec) {
+func (r bundleResolver) on(path string, on map[string]RowList) {
 	for _, key := range sortedKeys(on) {
+		if len(on[key]) > 0 && on[key][0].Stated != nil {
+			// A STATED LIST LIVES WHERE A SENDER'S ROUTINE IS WRITTEN: a behavior
+			// definition's `table:`, picked by a step on that sender's moment.
+			r.add(path+".on."+key, fmt.Sprintf("this form holds the world's lists, keyed by the world's own triggers, and no step of a sender's moment picks one; "+
+				"a list that states its sender (`from: %s`) is written in a behavior definition's `table:`, where a step picks it on that sender's moment", on[key][0].Stated.Sender))
+
+			continue
+		}
 		r.rows(path+".on."+key, on[key], nil)
 	}
 }
@@ -151,13 +167,31 @@ func (r bundleResolver) rows(path string, rows []AnswerSpec, stack []string) {
 		if rows[j].Use == nil {
 			continue
 		}
-		r.use(fmt.Sprintf("%s[%d]", path, j), &rows[j], stack)
+		r.use(fmt.Sprintf("%s[%d]", path, j), &rows[j], stack, listSenderOf(rows))
 	}
+}
+
+// listSenderOf is the sender a list of rows states, "" for the world's.
+func listSenderOf(rows []AnswerSpec) string {
+	if len(rows) > 0 && rows[0].Stated != nil {
+		return rows[0].Stated.Sender
+	}
+
+	return ""
+}
+
+// senderWords says whose words a sender name stands for.
+func senderWords(name string) string {
+	if name == "" {
+		return "the world's"
+	}
+
+	return name + "'s"
 }
 
 // use resolves one `use:` row: the bundle it names, the parameters it gives,
 // the rows those make, and the uses inside them.
-func (r bundleResolver) use(at string, entry *AnswerSpec, stack []string) {
+func (r bundleResolver) use(at string, entry *AnswerSpec, stack []string, listSender string) {
 	entry.Rows, entry.From, entry.Params = nil, "", nil
 	name := *entry.Use
 	bundle, declared := r.bundles[name]
@@ -182,6 +216,12 @@ func (r bundleResolver) use(at string, entry *AnswerSpec, stack []string) {
 		return
 	}
 
+	if bundle.From != listSender {
+		r.add(at+".use", fmt.Sprintf("bundle %q holds %s words, and this list is %s: a bundle is used only in a list of its own sender",
+			name, senderWords(bundle.From), senderWords(listSender)))
+
+		return
+	}
 	values, ok := r.params(at, name, bundle, entry.With)
 	if !ok {
 		return
@@ -191,7 +231,21 @@ func (r bundleResolver) use(at string, entry *AnswerSpec, stack []string) {
 	}
 	node := substitute(&bundle.Rows, values)
 	var rows []AnswerSpec
-	if err := node.Decode(&rows); err != nil {
+	if bundle.From != "" {
+		// A STATED BUNDLE'S ROWS ARE READ AS A STATED LIST'S: its sender's keys
+		// kept for the compile to hand to that sender.
+		word := func(value string) *yaml.Node { return &yaml.Node{Kind: yaml.ScalarNode, Value: value, Line: node.Line} }
+		wrapped := yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
+			word(listFrom), word(bundle.From), word(listRows), node,
+		}, Line: node.Line}
+		var list RowList
+		if err := wrapped.Decode(&list); err != nil {
+			r.add(at+".use", fmt.Sprintf("bundle %q does not read with these parameters: %s", name, err.Error()))
+
+			return
+		}
+		rows = list
+	} else if err := node.Decode(&rows); err != nil {
 		r.add(at+".use", fmt.Sprintf("bundle %q does not read with these parameters: %s", name, err.Error()))
 
 		return
@@ -411,7 +465,7 @@ func factsIn(lists [][]AnswerSpec, revealed ...string) map[string]bool {
 }
 
 // onLists is every row list of an `on:`-shaped mapping.
-func onLists(on map[string][]AnswerSpec) [][]AnswerSpec {
+func onLists(on map[string]RowList) [][]AnswerSpec {
 	out := make([][]AnswerSpec, 0, len(on))
 	for _, key := range sortedKeys(on) {
 		out = append(out, on[key])

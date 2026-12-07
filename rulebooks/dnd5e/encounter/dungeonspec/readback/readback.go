@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
@@ -323,6 +325,11 @@ type OfInput struct {
 	// only, and a row that carries another sender's answer says plainly that
 	// this read-back was not given its sender.
 	Senders encounter.SenderSet
+
+	// SendersFor builds the senders from the site's compiled game tables, as
+	// [dungeonspec.LoadInput.SendersFor] does: the compile asks once, and the
+	// read-back says the words of the senders it built beside Senders.
+	SendersFor dungeonspec.SendersFor
 }
 
 // OfWith is [Of] with the senders a host knows.
@@ -341,7 +348,35 @@ func OfWith(in *OfInput) (*ReadBack, error) {
 	if err != nil {
 		return nil, err
 	}
-	compiled, err := dungeonspec.CompileSingleRoom(dungeonspec.CompileSingleRoomInput{Spec: decoded.Spec})
+	// THE SENDERS THE COMPILE IS GIVEN are the fixed set and what the factory
+	// builds from the site's own tables; the read-back keeps both to say words.
+	senders := in.Senders
+	var factory dungeonspec.SendersFor
+	if in.SendersFor != nil || len(in.Senders) > 0 {
+		factory = func(tables []dungeonspec.CompiledGameTable) ([]encounter.Sender, error) {
+			var list []encounter.Sender
+			for _, name := range slices.Sorted(maps.Keys(in.Senders)) {
+				if name != encounter.SenderWorld {
+					list = append(list, in.Senders[name])
+				}
+			}
+			if in.SendersFor != nil {
+				built, err := in.SendersFor(tables)
+				if err != nil {
+					return nil, err
+				}
+				list = append(list, built...)
+			}
+			set, err := encounter.NewSenderSet(&encounter.NewSenderSetInput{Senders: list})
+			if err != nil {
+				return nil, err
+			}
+			senders = set
+
+			return list, nil
+		}
+	}
+	compiled, err := dungeonspec.CompileSingleRoom(dungeonspec.CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: factory})
 	if err != nil {
 		return nil, err
 	}
@@ -352,6 +387,6 @@ func OfWith(in *OfInput) (*ReadBack, error) {
 		return nil, fmt.Errorf("readback: second decode: %w", err)
 	}
 	b := newBuilder(fresh.Spec, &compiled, raw)
-	b.senders = in.Senders
+	b.senders = senders
 	return b.build(), nil
 }

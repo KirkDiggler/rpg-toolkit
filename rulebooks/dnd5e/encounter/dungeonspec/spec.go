@@ -463,7 +463,7 @@ type FactionSpec struct {
 	// `time` key replaces this one's entirely — there is no merging of entry
 	// lists, so an author never has to reason about what was added to what,
 	// and the cost of overriding a key is visible in the file.
-	On map[string][]AnswerSpec `yaml:"on,omitempty"`
+	On map[string]RowList `yaml:"on,omitempty"`
 
 	// States is the recipe every member of this faction runs (rpg-project#766
 	// S4, states.go) unless its own binding writes one, nearest winning
@@ -1977,6 +1977,12 @@ type AnswerSpec struct {
 	// value, defaults included, as written. NOT AUTHORED: filled by
 	// [resolveBundles] before the grammar or the compiler reads the row, and
 	// never marshalled back, so a re-encoded file still says `use:`.
+	// Stated is set on a row of a list that states its sender
+	// (`<name>: { from: <sender>, rows: [...] }`): who owns the list's words,
+	// and the row's keys that are not shared row keys, handed to that sender's
+	// Decode at compile. Nil for every row of a bare list, the world's.
+	Stated *StatedRow `yaml:"-" json:"-"`
+
 	Rows   []AnswerSpec      `yaml:"-" json:"-"`
 	From   string            `yaml:"-" json:"-"`
 	Params map[string]string `yaml:"-" json:"-"`
@@ -3538,7 +3544,7 @@ type PlaceSpec struct {
 	// refused naming options, where they went (rpg-project#569 R2).
 	//
 	// Absent means the creature answers nothing, which is the common case.
-	On map[string][]AnswerSpec `yaml:"on,omitempty"`
+	On map[string]RowList `yaml:"on,omitempty"`
 
 	// Temper is this placement's temperament, one of the sealed words
 	// ([TemperSpec], design §3) — `temper: coward`. MONSTERS ONLY, refused

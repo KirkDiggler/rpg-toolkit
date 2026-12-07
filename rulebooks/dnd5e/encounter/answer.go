@@ -782,10 +782,15 @@ func validateEntry(key AnswerKey, i int, entry Answer) error {
 	return validateRow(worldSender{}, key, i, entry)
 }
 
+// validateRow is [validateRowFor] for rows judged unplaced.
+func validateRow(sender Sender, key AnswerKey, i int, entry Answer) error {
+	return validateRowFor(sender, "", key, i, entry)
+}
+
 // validateRow is [validateEntry] for a list owned by sender: the shared
 // checks are the encounter's, a word's legality is the sender's
 // ([Sender.CheckRow]).
-func validateRow(sender Sender, key AnswerKey, i int, entry Answer) error {
+func validateRowFor(sender Sender, creature MemberID, key AnswerKey, i int, entry Answer) error {
 	if entry.Weight < 1 {
 		return fmt.Errorf("answer %q entry %d weighs %d: %w", key, i, entry.Weight, ErrBadAnswer)
 	}
@@ -793,10 +798,10 @@ func validateRow(sender Sender, key AnswerKey, i int, entry Answer) error {
 		return fmt.Errorf("%w: %w", err, ErrBadAnswer)
 	}
 	if len(entry.Rows) > 0 || entry.As != "" || entry.From != "" || entry.Params != nil {
-		return validateGroupEntry(sender, key, i, entry)
+		return validateGroupEntry(sender, creature, key, i, entry)
 	}
 
-	if err := sender.CheckRow(&CheckRowInput{Key: key, Index: i, Row: &entry}); err != nil {
+	if err := sender.CheckRow(&CheckRowInput{Key: key, Index: i, Row: &entry, Creature: creature}); err != nil {
 		return err
 	}
 	word := answerWord(entry)
@@ -831,7 +836,7 @@ func validateRow(sender Sender, key AnswerKey, i int, entry Answer) error {
 // judged by this build's vocabulary, and every row inside is judged as a row
 // of the same key, so a word illegal under the key is as illegal one group
 // down. A refusal inside names the path to the row ("entry 2 → 1").
-func validateGroupEntry(sender Sender, key AnswerKey, i int, entry Answer) error {
+func validateGroupEntry(sender Sender, creature MemberID, key AnswerKey, i int, entry Answer) error {
 	if err := entry.Validate(); err != nil {
 		return fmt.Errorf("answer %q entry %d: %w: %w", key, i, err, ErrBadAnswer)
 	}
@@ -846,7 +851,7 @@ func validateGroupEntry(sender Sender, key AnswerKey, i int, entry Answer) error
 		}
 	}
 	for j, row := range entry.Rows {
-		if err := validateRow(sender, key, j, row); err != nil {
+		if err := validateRowFor(sender, creature, key, j, row); err != nil {
 			return fmt.Errorf("answer %q entry %d, inside its group: %w", key, i, err)
 		}
 	}

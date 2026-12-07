@@ -23,6 +23,13 @@ import (
 // landing already in progress. Nothing was rolled and nothing was written.
 var ErrBadLanding = errors.New("encounter: moment cannot be landed")
 
+// ErrCannotStep is returned, beside [ErrBadLanding], when the creature a moment
+// lands on cannot step: he is down, or in a fight and off the world's clock.
+// It tells a host "he cannot act" from a landing that was malformed (an unknown
+// sender, a moment the sender does not declare, a creature that is no member),
+// which are [ErrBadLanding] alone. Nothing was rolled or written.
+var ErrCannotStep = errors.New("encounter: the creature cannot step")
+
 // LandInput is one moment a sender lands on one creature.
 type LandInput struct {
 	// Creature is who the moment lands on; Sender and Moment say whose it is.
@@ -94,7 +101,8 @@ func (e *Encounter) landingAudience(world []MemberID) []MemberID {
 // (answered, no open row, no step picked, no routine); the sender is told only
 // whether there was an answer.
 //
-// Errors: [ErrBadLanding] for a refusal before anything is rolled or written;
+// Errors: [ErrBadLanding] for a refusal before anything is rolled or written
+// ([ErrCannotStep] too, when the creature is down or in a fight);
 // [ErrNoRoller] when a row is eligible and no die was handed.
 func (e *Encounter) Land(in *LandInput) (*LandOutput, error) {
 	sender, bm, err := e.checkLanding(in)
@@ -186,14 +194,14 @@ func (e *Encounter) checkLanding(in *LandInput) (Sender, BeatWord, error) {
 		return nil, BeatWord{}, fmt.Errorf("land: %w", err)
 	}
 	if !on {
-		return nil, BeatWord{}, fmt.Errorf("land: creature %q is in a fight, off the world's clock, so his machine does not step: %w", in.Creature, ErrBadLanding)
+		return nil, BeatWord{}, fmt.Errorf("land: creature %q is in a fight, off the world's clock, so his machine does not step: %w: %w", in.Creature, ErrCannotStep, ErrBadLanding)
 	}
 	down, err := e.downNow()
 	if err != nil {
 		return nil, BeatWord{}, fmt.Errorf("land: %w", err)
 	}
 	if down[in.Creature] {
-		return nil, BeatWord{}, fmt.Errorf("land: creature %q is down, so his machine does not step: %w", in.Creature, ErrBadLanding)
+		return nil, BeatWord{}, fmt.Errorf("land: creature %q is down, so his machine does not step: %w: %w", in.Creature, ErrCannotStep, ErrBadLanding)
 	}
 
 	return sender, bm, nil

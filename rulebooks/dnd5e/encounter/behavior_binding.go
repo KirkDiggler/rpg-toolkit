@@ -70,6 +70,16 @@ type CheckBehaviorsInput struct {
 	Outcomes       map[string][]Consequence
 	// RoleOutcomes is [MemberInput.RoleOutcomes]: by routine, then by state.
 	RoleOutcomes map[string]map[string][]Consequence
+
+	// Senders are the senders the behaviours' lists may answer to besides the
+	// world ([BoundBehavior.Lists]); none is the world only. A list that
+	// states a sender not given is refused.
+	Senders []Sender
+
+	// Creature is the member whose behaviours these are, where the check
+	// knows it ([CheckRowInput.Creature]); empty for a definition judged
+	// unplaced.
+	Creature MemberID
 }
 
 // CheckBehaviorsOutput identifies the resolved body instance, if any. No live
@@ -83,7 +93,11 @@ func CheckBehaviors(in *CheckBehaviorsInput) (*CheckBehaviorsOutput, error) {
 	if in == nil {
 		return nil, ErrNilInput
 	}
-	bound, err := newBehaviorRuntime(&in.Behaviors, nil, nil)
+	senders, err := newSenderSet(in.Senders)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrBadMember, err)
+	}
+	bound, err := newBehaviorRuntimeFor(&in.Behaviors, nil, senders, in.Creature)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrBadMember, err)
 	}

@@ -1263,7 +1263,7 @@ func validateMemberFacts(in memberFacts) error {
 	if len(in.Table) != 0 || in.Machine != nil {
 		return fmt.Errorf("member %s: use canonical behaviors, not Table/Machine: %w", in.ID, ErrBadMember)
 	}
-	bound, err := newBehaviorRuntime(in.Behaviors, nil, in.Senders)
+	bound, err := newBehaviorRuntimeFor(in.Behaviors, nil, in.Senders, in.ID)
 	if err != nil {
 		return fmt.Errorf("member %s: %w: %w", in.ID, err, ErrBadMember)
 	}

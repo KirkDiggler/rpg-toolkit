@@ -158,7 +158,7 @@ type SingleRoomSpec struct {
 	// ONE COPY OF A SHARED TABLE, WHICH IS THE POINT. Before this key a table
 	// written for six goblins was written six times; here it is written once
 	// and six bindings name it. The grammar INSIDE a table is
-	// [RoomMonsterBinding.On]'s — the same map[string][]AnswerSpec, the same
+	// [RoomMonsterBinding.On]'s — the same map[string]RowList, the same
 	// triggers, words, bands and refusals — because a second spelling of
 	// "what this creature does" is the drift a shared dialect exists to
 	// prevent.
@@ -335,7 +335,7 @@ type TemplateSpec struct {
 // A named type rather than a bare map so the field has somewhere to live and
 // so a refusal can name it; the underlying shape is
 // [RoomMonsterBinding.On]'s exactly.
-type TableSpec map[string][]AnswerSpec
+type TableSpec map[string]RowList
 
 // RoomExit is one authored way out: an id, and the cell a member stands on to
 // leave through it (rpg-project#488 R2).
@@ -521,7 +521,7 @@ type RoomMonsterBinding struct {
 	// resolved through a document `orientation` this dialect does not have,
 	// so it is refused with a sentence naming `{ q, r }` — the same bytes
 	// never mean two cells in the two dialects.
-	On map[string][]AnswerSpec `yaml:"on,omitempty" json:"on,omitempty"`
+	On map[string]RowList `yaml:"on,omitempty" json:"on,omitempty"`
 
 	// States is this creature's recipe (rpg-project#766 S4, states.go): the
 	// states its machine can be in, what each listens for and which key of

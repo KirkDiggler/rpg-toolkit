@@ -494,7 +494,7 @@ func (g *grammar) fail(path, format string, args ...any) {
 // nothing else mentions (R8, pre-release: show the cost) — a `fact` that no
 // disposition waits for is a cost, not a defect, and it joins the run's
 // mintable facts so a world blob may name it.
-func (g *grammar) placeOn(path string, on map[string][]AnswerSpec) {
+func (g *grammar) placeOn(path string, on map[string]RowList) {
 	for _, key := range sortedKeys(on) {
 		at := fmt.Sprintf("%s.on.%s", path, key)
 		if encounter.IsRetiredTableKey(encounter.AnswerKey(key)) {
@@ -1166,7 +1166,9 @@ func (g *grammar) answerEntry(at string, key string, entry AnswerSpec) {
 		return
 	// A line's row that reveals or relocates does something
 	// (rpg-project#958), with or without words.
-	case len(words) == 0 && entry.Say == "" && entry.Tells == "" && entry.Relocate == nil && entry.ApplyStatus == nil:
+	case len(words) == 0 && entry.Say == "" && entry.Tells == "" && entry.Relocate == nil && entry.ApplyStatus == nil && entry.Stated == nil:
+		// A STATED ROW'S ANSWER IS ITS SENDER'S: whether it does anything is the
+		// sender's to say, at the compile.
 		g.fail(at, "this entry does nothing and says nothing (line %d)", entry.Line)
 
 		return
