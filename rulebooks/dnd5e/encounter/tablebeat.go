@@ -184,6 +184,11 @@ func tableRows(rows []Answer) []map[string]interface{} {
 		if row.Play != "" {
 			body["play"] = row.Play
 		}
+		// A SENDER'S ANSWER rides in the record as it was authored, so the row
+		// an `answered` entry indexes can be read; absent for a typed row.
+		if len(row.Host) > 0 {
+			body["host"] = row.Host
+		}
 		if len(row.Rows) > 0 {
 			params := map[string]string{}
 			for k, v := range row.Params {

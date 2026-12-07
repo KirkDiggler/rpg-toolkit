@@ -5,6 +5,7 @@ package readback
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -80,4 +81,24 @@ func TestAFoldedHostRowIsSaidBySenderToo(t *testing.T) {
 	require.Equal(t, "plays a card (folded)", b.shortRow(host))
 	b.listSender = ""
 	require.Equal(t, "attacks the enemy", b.shortRow(behavior.Answer{Weight: 1, Attack: &behavior.Selector{Word: behavior.SelectorEnemy}}), "the world's, folded, as before")
+}
+
+// mute is a sender whose words fail.
+type mute struct{ cardsWords }
+
+func (mute) Words(*encounter.RowWordsInput) (*encounter.RowWords, error) {
+	return nil, errors.New("no words for this")
+}
+
+func TestARowItsSenderCannotSayStillReadsWithAVerb(t *testing.T) {
+	host := behavior.Answer{Weight: 1, Host: json.RawMessage(`{"card":3}`)}
+	lists := map[behavior.AnswerKey]encounter.SenderName{"hand": "cards"}
+	good := routineWith(host, lists)
+	good.senders = encounter.SenderSet{"cards": cardsWords{}}
+	require.Contains(t, strings.Join(rowTexts(good), "\n"), "Guard plays a card.", "positive first: a sender that words the row")
+
+	bad := routineWith(host, lists)
+	bad.senders = encounter.SenderSet{"cards": mute{}}
+	rows := strings.Join(rowTexts(bad), "\n")
+	require.Contains(t, rows, "`hand` row 1 of `gambler`: Guard has an answer its sender `cards` could not say (no words for this).")
 }

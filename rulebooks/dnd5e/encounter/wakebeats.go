@@ -529,7 +529,7 @@ func (e *Encounter) react(id MemberID, b wakeBeat, scope *machine.ScopeLeaf) err
 	}
 	now := uint64(e.clock.ToData().HighWater)
 	if b.Beat != beatBarred && b.Beat != beatApproached {
-		observed, err := e.landMoment(m, worldMoment(b.Beat, ev, now, ev.Subject), Facts{}, behavior.Temper{}, nil, false)
+		observed, err := e.landMoment(m, worldMoment(b.Beat, ev, now, ev.Subject), &landWith{})
 		// A SIGHTING IS THE ONE OBSERVED BEAT THAT MAY THEN ACT (rpg-project#989,
 		// the operator's ruling of 2026-11-30). Observe refuses a firing pick
 		// with ErrSelectionRequired BEFORE it commits anything (it previews on a

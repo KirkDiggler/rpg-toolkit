@@ -484,6 +484,15 @@ type answeredBy struct {
 	// mover a `barred` or `approached` reaction answers, when the row says
 	// something. Empty everywhere else.
 	to MemberID
+
+	// sender, moment and words say, for a landing a sender made through
+	// [Encounter.Land], who landed it, which of its moments, and the sender's
+	// folded words for the picked row. Empty for every world pick, whose beat is
+	// what it always was. about is the one the moment named.
+	sender SenderName
+	moment string
+	words  string
+	about  MemberID
 }
 
 // answeredBeatBody is the beat's payload for one pick — ONE BODY for a spoken
@@ -531,6 +540,9 @@ func answeredBeatBody(by answeredBy, chosen *Pick) map[string]interface{} {
 	}
 	// THE NUMBERS HANDED, only when some were, sorted by name: a beat written
 	// without them is byte-identical to one written before they existed.
+	if by.sender != "" {
+		body["sender"], body["moment"], body["words"], body["about"] = string(by.sender), by.moment, by.words, string(by.about)
+	}
 	if len(by.numbers) > 0 {
 		names := make([]string, 0, len(by.numbers))
 		for name := range by.numbers {
@@ -823,8 +835,8 @@ func validateGroupEntry(sender Sender, key AnswerKey, i int, entry Answer) error
 	if err := entry.Validate(); err != nil {
 		return fmt.Errorf("answer %q entry %d: %w: %w", key, i, err, ErrBadAnswer)
 	}
-	if gc, ok := sender.(GroupChecker); ok {
-		if err := gc.CheckGroup(&CheckRowInput{Key: key, Index: i, Row: &entry}); err != nil {
+	if world, ok := sender.(worldSender); ok {
+		if err := world.checkGroup(&CheckRowInput{Key: key, Index: i, Row: &entry}); err != nil {
 			return err
 		}
 	}

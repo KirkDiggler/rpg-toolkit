@@ -212,6 +212,9 @@ type BeatWord struct {
 	About string
 	// Picks is a beat a step may act on with `pick`.
 	Picks bool
+	// Sender is who lands this moment: empty for the world's, a sender's name
+	// for one of its moments (rpg-project#1583).
+	Sender SenderName
 	// Label is a few plain words for an arrow or a dropdown.
 	Label string
 	// LabelWith is Label with the thing the beat is about filled in, for a

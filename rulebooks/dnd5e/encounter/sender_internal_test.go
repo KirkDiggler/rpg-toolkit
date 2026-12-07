@@ -26,9 +26,14 @@ type cardsSender struct {
 	words string
 }
 
-func (c cardsSender) Name() SenderName                           { return c.name }
-func (c cardsSender) Moments() []BeatWord                        { return nil }
-func (c cardsSender) Notices() []string                          { return nil }
+func (c cardsSender) Name() SenderName { return c.name }
+func (c cardsSender) Moments() []BeatWord {
+	return []BeatWord{
+		{Word: "dealt", Written: writtenOn, Picks: true, Names: true, Label: "is dealt a hand"},
+		{Word: "peeked", Written: writtenOn, Names: true, Label: "peeks at a hand"},
+	}
+}
+func (c cardsSender) Notices() []string                          { return []string{"pot"} }
 func (c cardsSender) Kind(*behavior.Answer) string               { return "" }
 func (c cardsSender) Open(*behavior.Answer, behavior.Facts) bool { return true }
 func (c cardsSender) Decode(raw []byte) (json.RawMessage, error) { return raw, nil }

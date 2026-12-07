@@ -66,19 +66,11 @@ type Sender interface {
 	//
 	// A sender other than the world owes a clause for every row its
 	// [Sender.CheckRow] accepts: a row it cannot say, or says empty, or says
-	// in a different shape, is refused at bind by that reason. (The world is
-	// exempt from the empty rule: a typed row that only teaches a fact does
-	// nothing, and the reader says so.)
+	// in a different shape, is refused at bind by that reason. The world is
+	// exempt from every one of these checks, not only the empty rule: its
+	// typed rows are said by the reader's own composition, and a row that only
+	// teaches a fact does nothing, which the reader says.
 	Words(in *RowWordsInput) (*RowWords, error)
-}
-
-// GroupChecker is the one place a sender may judge a group row's own header
-// (its `when`), because a rule about the header belongs to the owner of the
-// list: the world's is "a verdict is already the condition". A sender that
-// has no such rule does not implement it, and the encounter's group checks
-// are all it is asked.
-type GroupChecker interface {
-	CheckGroup(in *CheckRowInput) error
 }
 
 // CheckRowInput is one row to judge and where it sits. Key is the list the
@@ -135,6 +127,11 @@ func WorldSender() Sender { return worldSender{} }
 // no name, the world's name or a repeated name is refused, each by its reason.
 func newSenderSet(extra []Sender) (SenderSet, error) {
 	set := SenderSet{SenderWorld: worldSender{}}
+	// owners is who declared each moment word: the world's first.
+	owners := map[string]SenderName{}
+	for _, b := range machineBeatWords {
+		owners[b.Word] = SenderWorld
+	}
 	for i, s := range extra {
 		if s == nil {
 			return nil, fmt.Errorf("sender %d is nil: %w", i, ErrBadSender)
@@ -148,6 +145,9 @@ func newSenderSet(extra []Sender) (SenderSet, error) {
 		}
 		if _, dup := set[name]; dup {
 			return nil, fmt.Errorf("sender %q is registered twice: %w", name, ErrBadSender)
+		}
+		if err := checkSenderDeclarations(s, owners); err != nil {
+			return nil, err
 		}
 		set[name] = s
 	}
@@ -231,9 +231,11 @@ func (worldSender) CheckRow(in *CheckRowInput) error {
 	return nil
 }
 
-// CheckGroup is the world's rule about a group's own header: under a verdict
-// the verdict is already the condition, so the group names no `when` either.
-func (worldSender) CheckGroup(in *CheckRowInput) error {
+// checkGroup is the world's rule about a group's own header, the world's
+// private call (a group is the encounter's to check, and no other sender has a
+// rule about it): under a verdict the verdict is already the condition, so the
+// group names no `when` either.
+func (worldSender) checkGroup(in *CheckRowInput) error {
 	if len(in.Row.When) > 0 && isOptionKey(in.Key) {
 		return fmt.Errorf("answer %q entry %d: a social verdict is already the condition: %w",
 			in.Key, in.Index, ErrBadAnswer)
@@ -241,8 +243,6 @@ func (worldSender) CheckGroup(in *CheckRowInput) error {
 
 	return nil
 }
-
-var _ GroupChecker = worldSender{}
 
 // clauseProblem says what is wrong with a clause a sender gave, or "" when it
 // is the lower-case verb phrase the reader composes into a sentence.
@@ -283,4 +283,63 @@ func checkSenderWords(sender Sender, key AnswerKey, i int, entry Answer) error {
 	}
 
 	return nil
+}
+
+// checkSenderDeclarations refuses what a sender declares that the machine
+// cannot carry: a moment with no word, a word that is an open family or reads
+// as one, one the world or another sender already owns, a timed moment (a
+// sleeping machine must still step on a sender's moment, so only the world's
+// clock raises timed ones), and a notice with no name.
+func checkSenderDeclarations(s Sender, owners map[string]SenderName) error {
+	name := s.Name()
+	for _, b := range s.Moments() {
+		switch {
+		case b.Word == "":
+			return fmt.Errorf("sender %q declares a moment with no word: %w", name, ErrBadSender)
+		case b.Open != SlotNone || strings.Contains(b.Word, ":"):
+			return fmt.Errorf("sender %q declares the moment %q, which reads as one of a family: a sender's moments are whole words: %w", name, b.Word, ErrBadSender)
+		case b.Timed:
+			return fmt.Errorf("sender %q declares the moment %q as timed: only the world's clock raises a timed moment, so a sleeping machine would not step on it: %w", name, b.Word, ErrBadSender)
+		}
+		if owner, taken := owners[b.Word]; taken {
+			return fmt.Errorf("the moment %q is declared by both %q and %q: %w", b.Word, owner, name, ErrBadSender)
+		}
+		owners[b.Word] = name
+	}
+	for _, n := range s.Notices() {
+		if strings.TrimSpace(n) == "" {
+			return fmt.Errorf("sender %q declares a notice with no name: %w", name, ErrBadSender)
+		}
+	}
+
+	return nil
+}
+
+// momentOf is the moment a sender declares by word.
+func momentOf(s Sender, word string) (BeatWord, bool) {
+	for _, b := range s.Moments() {
+		if b.Word == word {
+			b.Sender = s.Name()
+			return b, true
+		}
+	}
+
+	return BeatWord{}, false
+}
+
+// senderMoments is every moment of every sender but the world's, stamped with
+// its sender, by word: the beats the machine's vocabulary gains.
+func (s SenderSet) senderMoments() map[string]BeatWord {
+	out := map[string]BeatWord{}
+	for name, sender := range s {
+		if name == SenderWorld {
+			continue
+		}
+		for _, b := range sender.Moments() {
+			b.Sender = name
+			out[b.Word] = b
+		}
+	}
+
+	return out
 }
