@@ -106,7 +106,7 @@ func (e *Encounter) Land(in *LandInput) (*LandOutput, error) {
 	if m.behaviors == nil || len(m.behaviors.input.Instances) == 0 {
 		return &LandOutput{}, e.traceLanding(m, in, now, landNoRoutine, nil)
 	}
-	facts, err := e.viewFacts(m, bm.Budgeted)
+	facts, err := e.viewFacts(m)
 	if err != nil {
 		return nil, fmt.Errorf("land: %w", err)
 	}

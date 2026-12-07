@@ -9,6 +9,7 @@ import (
 	"sort"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior/deed"
+	"github.com/KirkDiggler/rpg-toolkit/mind/behavior/sound"
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 )
 
@@ -111,55 +112,73 @@ func projectFacts(in factsInput) Facts {
 	return facts
 }
 
-// factsFor is a member's facts as every door reads them: [Encounter.viewFacts]
-// with no budget gating, which is what a spoken verdict, an ask at a table and
-// a guard's own fact read use.
+// factsFor is a member's facts as every door reads them: [Encounter.viewFacts],
+// which is what a spoken verdict, an ask at a table, a guard's own fact read
+// and a sender's landing use.
 func (e *Encounter) factsFor(id MemberID) (Facts, error) {
 	m, ok := e.members[id]
 	if !ok {
 		return Facts{}, fmt.Errorf("facts: %q: %w", id, ErrNotMember)
 	}
 
-	return e.viewFacts(m, false)
+	return e.viewFacts(m)
 }
 
 // viewFacts is THE ONE VIEW of what a creature knows and notices
 // (rpg-project#1583, "The creature's view"): every door that reads a row
 // against him asks it, whichever sender asks, and a driven turn reaches the
 // same projection through the [MonsterView] it is handed ([factsFromView]).
-// It is built by [Encounter.buildMonsterView], so it carries what a driven
-// turn sees: his hit points, the threat at a cell, the abilities he can pay
-// for, how far a move buys, and the enemy bands.
+// It is built by [Encounter.buildMonsterView] on his REAL clock, so it carries
+// what a driven turn sees: his hit points, the threat at a cell, how far a
+// move buys, the enemy bands, and the abilities he can pay for ON THAT CLOCK
+// (none on the world's, which pays for no ability).
 //
-// BUDGET GATING IS THE ASKER'S, NOT THE VIEW'S. A world turn is paid out of
+// BUDGET GATING IS THE WORLD'S, NOT THE VIEW'S. A world turn is paid out of
 // his budget, so a row that acts is on the table only while he can afford it
-// (rpg-project#465); that door builds its own view with his budget and does not
-// come here. A spoken verdict, an ask at a table and a sender's moment are
-// answered with words nothing runs out of: `fact`, `flee`, a bare line, a
-// sender's answer. Saying "cannot attack" there would read as a creature with
-// nothing left, which is not what the projection knows (the reason the social
-// door has always forced both true: rpg-project#569 R11, [factsInput]). So
-// unless budgeted, he is read as one with something to spend: a swing and a
-// step, which gates nothing. budgeted reads his own current budget on the
-// world's clock, as a world opportunity does.
-func (e *Encounter) viewFacts(m *memberRecord, budgeted bool) (Facts, error) {
+// (rpg-project#465); that door builds its own view and does not come here. A
+// spoken verdict, an ask at a table and a sender's moment are answered with
+// words nothing runs out of: `fact`, `flee`, a bare line, a sender's answer.
+// Saying "cannot attack" there would read as a creature with nothing left,
+// which is not what the projection knows (the reason the social door has
+// always forced both true: rpg-project#569 R11). So the view is built as is
+// and only its BUDGET is raised, to a swing and a step: whatever turn the host
+// reports for him (which is not read on the world's clock at all) cannot
+// gate a verdict. `dash` is true by the same reason: it is not paid either.
+//
+// A CREATURE NOT PLACED ON THE MAP has no sightings: his view is built from
+// what he holds and nothing seen, so a guard's own read of him cannot fail for
+// want of a cell, as it never could.
+func (e *Encounter) viewFacts(m *memberRecord) (Facts, error) {
 	sheet, err := e.sheetOf(m.ID)
 	if err != nil {
 		return Facts{}, fmt.Errorf("facts: %q: %w", m.ID, err)
 	}
-	kind, budget := ClockWorld, TurnBudget{MovementFeet: sheet.SpeedFeet}
+	kind := ClockWorld
 	if !onDefaultClock(m) {
 		kind = ClockTurn
 	}
-	if !budgeted {
-		// A full turn's economy: the world's clock pays for no swing, so its view
-		// carries no action that reaches anybody.
-		kind, budget = ClockTurn, TurnBudget{AttacksLeft: 1, MovementFeet: max(sheet.SpeedFeet, FeetPerCell)}
+	round := e.clock.ToData().HighWater
+	var view MonsterView
+	if _, placed := e.canvas.GetEntityPosition(string(m.ID)); placed {
+		view, err = e.buildMonsterView(m, TurnBudget{MovementFeet: sheet.SpeedFeet}, round, kind)
+		if err != nil {
+			return Facts{}, fmt.Errorf("facts: %q: %w", m.ID, err)
+		}
+	} else {
+		holdings, herr := e.memberIntel(m.ID)
+		if herr != nil {
+			return Facts{}, fmt.Errorf("facts: held by %q: %w", m.ID, herr)
+		}
+		sounds, herr := sound.Held(holdings)
+		if herr != nil {
+			return Facts{}, fmt.Errorf("facts: heard by %q: %w", m.ID, herr)
+		}
+		view = MonsterView{Self: m.ID, At: uint64(round), Clock: kind, Round: round, Sounds: sounds, Known: e.world.knownFacts(m.ID), //nolint:gosec // never negative
+			Deeds: heldDeedsAgainst(holdings, m.ID), AllyDeeds: heldDeedsAgainstSide(e, holdings, m.ID), OwnDeeds: heldDeedsBy(holdings, m.ID),
+			Statuses: sheet.Statuses, HitPoints: sheet.HitPoints, MaxHitPoints: sheet.MaxHitPoints}
 	}
-	view, err := e.buildMonsterView(m, budget, e.clock.ToData().HighWater, kind)
-	if err != nil {
-		return Facts{}, fmt.Errorf("facts: %q: %w", m.ID, err)
-	}
+	view.Budget.AttacksLeft = max(view.Budget.AttacksLeft, 1)
+	view.Budget.MovementFeet = max(view.Budget.MovementFeet, FeetPerCell)
 
 	return factsFromView(view), nil
 }
