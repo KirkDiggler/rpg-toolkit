@@ -38,9 +38,17 @@ type Sender interface {
 	// hands none.
 	Notices() []string
 
-	// Decode takes the keys an author wrote on a row, as JSON, and returns the
-	// canonical answer bytes or a refusal sentence. The world's words are
-	// typed, so it refuses.
+	// Decode takes the keys an author wrote on a row of a list that states this
+	// sender, as a JSON object, and returns the canonical answer bytes or a
+	// refusal sentence. The keys are the row's own, and everything but the keys
+	// every sender shares comes here: the dialect keeps for itself exactly
+	// `weight`, `when`, `use`, `with` and `as` (a weight, a condition, the bundle
+	// a row uses), each meaning the same whoever the sender is. A line (`say`,
+	// `loudness`) or an `activity` is the sender's to own or to refuse: a landing
+	// returns only the sender's answer, so the encounter never speaks a line for
+	// it. The keys come in the order a bundle's file wrote them; a definition's
+	// table is read through its native form, whose keys are canonical (sorted).
+	// The world's words are typed, so it refuses.
 	Decode(raw []byte) (json.RawMessage, error)
 
 	// CheckRow says whether a LEAF row is legal in the list. It is asked in
@@ -79,6 +87,11 @@ type CheckRowInput struct {
 	Key   AnswerKey
 	Index int
 	Row   *behavior.Answer
+	// Creature is the member these rows belong to, where the check knows it:
+	// a creature's own behaviours, at the site check and at his seating. Empty
+	// when a list or a bundle is judged unplaced. A sender that judges a row
+	// against where its creature sits reads it; one that does not ignores it.
+	Creature MemberID
 }
 
 // RowWordsInput is one answer to say. Who is how the reader names the

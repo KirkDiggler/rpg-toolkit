@@ -692,9 +692,9 @@ func machineOf(own, faction *StatesSpec, owner, side string) *machine.Recipe {
 //
 // A key no state anywhere picks is [grammar.placeOn]'s refusal at the
 // table's own path, and is not reported a second time here.
-func (g *grammar) placeCreatureKeys(path, faction string, own map[string][]AnswerSpec, ownStates *StatesSpec) {
+func (g *grammar) placeCreatureKeys(path, faction string, own map[string]RowList, ownStates *StatesSpec) {
 	side := sideOf(faction)
-	var sideOn map[string][]AnswerSpec
+	var sideOn map[string]RowList
 	var sideStates *StatesSpec
 	for _, fa := range g.declaredFactions {
 		if fa.ID == side {
