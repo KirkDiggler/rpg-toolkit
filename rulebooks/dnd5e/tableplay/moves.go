@@ -141,6 +141,12 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 				}
 			}
 
+			why := fmt.Sprintf("only %d %s could play the hand, and a hand needs two; no stake was taken",
+				len(in2), plural(len(in2), "seat", "seats"))
+			if err := w.stepFor(Step{Kind: StepNoHand, Detail: []string{why}}, sight{}); err != nil {
+				return nil, err
+			}
+
 			return &DealOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
 		}
 	}
