@@ -1,0 +1,112 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package session
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+)
+
+// status_given.go is A STATUS THAT IS GIVEN IS TOLD (rpg-project#1448): "something
+// has to be told, there is no magic". Where the session gives a status and the
+// sheet holds it, it hands the encounter what was given, once, and the
+// encounter decides who is told ([encounter.Encounter.TellGiven]): one of the
+// party with those who see them, anyone else in the run's record only. The
+// session reads what the resolution answered and decides nothing about who.
+
+// startsOverDetail is the detail of a second giving that started the count
+// over; a first giving carries none.
+const startsOverDetail = "starts over"
+
+// givingToTell is the condition-applied result for one giving the rules
+// carried out. It is asked only of a status that holds something: one that
+// holds nothing puts nothing on the sheet, so there is no condition to name
+// and no ending to follow (its when_given words are what it shows).
+//
+// THE NAME is the status's own, as its author wrote it ([status.Compile]); the
+// machinery's name is never told, and a giving with no name fails with a
+// sentence instead of telling an id.
+//
+// THE ADDRESS is what the sheet holds, the holder's entry whose source is the
+// application: for a first giving the effect the rules say landed on the
+// holder; for a second that starts over (which lands nothing new) the entry
+// the holder already carries for this application, read off the holder's own
+// sheet in the cast.
+func givingToTell(
+	name string, g encounter.GrantedStatus, application string,
+	out *resolution.GiveStatusOutput, cast []resolution.Participant,
+) (*encounter.ActivationResult, error) {
+	if name == "" {
+		return nil, fmt.Errorf("status %q for %q has no name to tell, and its id is never told", g.Grant.ID, g.Member)
+	}
+	result := encounter.ActivationResult{Kind: encounter.ResultConditionApplied, Name: name}
+	if out.StartedOver {
+		address, err := heldAddress(cast, g.Member, application)
+		if err != nil {
+			return nil, fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, err)
+		}
+		result.Address = address
+		result.Detail = startsOverDetail
+		return &result, nil
+	}
+	for _, effect := range out.Effects {
+		if effect.Kind == resolution.ImposedCondition && effect.RecipientID == string(g.Member) &&
+			effect.Address.SourceID == application {
+			result.Address = &encounter.ConditionAddress{
+				MemberID:     g.Member,
+				ConditionKey: encounter.ConditionKey{ConditionRef: effect.Address.ConditionRef, SourceID: effect.Address.SourceID},
+			}
+			return &result, nil
+		}
+	}
+	return nil, fmt.Errorf("status %q for %q: the rules gave it but say nothing landed on them to tell", g.Grant.ID, g.Member)
+}
+
+// heldAddress is the address of the member's entry of one application, read off
+// their sheet in the cast: the entry whose source is the application itself,
+// which is the one the first giving's own result names.
+func heldAddress(cast []resolution.Participant, member encounter.MemberID, application string) (*encounter.ConditionAddress, error) {
+	var stored []json.RawMessage
+	for _, p := range cast {
+		switch {
+		case p.Character != nil && p.Character.ID == string(member):
+			stored = p.Character.Conditions
+		case p.Monster != nil && p.Monster.ID == string(member):
+			stored = p.Monster.Conditions
+		}
+	}
+	held, err := conditions.HeldAddresses(string(member), stored)
+	if err != nil {
+		return nil, err
+	}
+	for _, address := range held {
+		if address.SourceID == application {
+			return &encounter.ConditionAddress{
+				MemberID:     member,
+				ConditionKey: encounter.ConditionKey{ConditionRef: address.ConditionRef, SourceID: address.SourceID},
+			}, nil
+		}
+	}
+	return nil, errors.New("it started over, but the holder's sheet carries no entry of it to tell")
+}
+
+// tellGivenRecord is a landing's record step for one giving: it tells it
+// through the encounter's own verb after the sheets are saved. A telling the
+// encounter refuses fails the giving's verb: it would mean the session handed
+// in something untrue.
+func tellGivenRecord(given encounter.ActivationResult) func(*encounter.Encounter, concentration) error {
+	return func(enc *encounter.Encounter, told concentration) error {
+		if !told.empty() {
+			return fmt.Errorf("%w: %d concentration checks and %d breaks with nothing to tell them",
+				ErrInvalidWorld, len(told.Checks), len(told.Breaks))
+		}
+		_, err := enc.TellGiven(&encounter.TellGivenInput{Given: []encounter.ActivationResult{given}})
+		return err
+	}
+}

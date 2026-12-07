@@ -171,6 +171,9 @@ type askedStatus struct {
 	out   *resolution.GiveStatusOutput
 	// holdsNothing is the status's own: it has no timer to arm or clear.
 	holdsNothing bool
+	// told is the giving as the encounter is told it: nil for a status that
+	// holds nothing, and for an answer that is not a giving ([askedStatus.given]).
+	told *encounter.ActivationResult
 }
 
 // given reports whether the answer is a giving the session carries out: a
@@ -463,10 +466,16 @@ func (m *Manager) giveStatusGroup(
 			for _, a := range party {
 				landedAny = true
 				// Landed on the verb's encounter, mid-verb: the sheets are saved,
-				// and the verb commits. Nothing is told and no concentration rides it.
+				// and the verb commits. No concentration rides it. The giving is
+				// told in the landing's record step, after the sheets are saved,
+				// once, whichever road gave it (a line, a state, a used thing).
 				// A second giving that starts over lands what the rules changed
-				// (a heal) and arms its count as a first giving does.
-				if _, err := m.land(ctx, scope, a.out.Resolved, &landing{Live: scope.enc}); err != nil {
+				// (a heal), arms its count as a first giving does, and is told.
+				l := &landing{Live: scope.enc}
+				if a.told != nil {
+					l.Record = tellGivenRecord(*a.told)
+				}
+				if _, err := m.land(ctx, scope, a.out.Resolved, l); err != nil {
 					return fmt.Errorf("status %q for %q: %w", a.grant.Grant.ID, a.grant.Member, err)
 				}
 				if !a.holdsNothing {
@@ -566,7 +575,19 @@ func (m *Manager) askStatus(
 	if giveErr != nil {
 		return askedStatus{}, fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, translateResolution(giveErr)), nil
 	}
-	return askedStatus{grant: g, out: out, holdsNothing: compiled.HoldsNothing}, nil, nil
+	asked = askedStatus{grant: g, out: out, holdsNothing: compiled.HoldsNothing}
+	if asked.given() && !compiled.HoldsNothing {
+		// ASKED NOW, with the sheets as the rules answered, and told when it lands.
+		// A failure here is the session's own and is never a refusal: a state's
+		// giving must not be quietly skipped for want of a name.
+		told, tellErr := givingToTell(compiled.Name, g,
+			statusApplicationID(scope.session, g.Grant.ID, g.Member), out, cast)
+		if tellErr != nil {
+			return askedStatus{}, nil, tellErr
+		}
+		asked.told = told
+	}
+	return asked, nil, nil
 }
 
 // statusGivingOf is the status a definition's effect gives its user, or nil
