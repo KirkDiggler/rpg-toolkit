@@ -42,31 +42,39 @@ func (s *SessionVerbsSuite) recordResults(enc *encounter.Encounter) []map[string
 
 // Out of a fight: one given entry lands as exactly one condition-applied entry
 // in the member's own story, with the name; with a detail handed in, it
-// carries it.
+// carries it, and without one it writes no detail key.
 func (s *SessionVerbsSuite) TestTellGivenTellsOneGivingOutOfAFight() {
 	enc := s.freeRoam()
+	detailOf := func(beat map[string]any) (string, bool) {
+		detail, has := beat["result"].(map[string]any)["detail"].(string)
+		return detail, has
+	}
 
 	_, err := enc.TellGiven(&encounter.TellGivenInput{Given: []encounter.ActivationResult{
+		givenTo(bob, "dnd5e:conditions:drunk", "Drunk", "three cups deep"),
+	}})
+	s.Require().NoError(err)
+	withDetail := s.resultBeats(enc, bob)
+	s.Require().Len(withDetail, 1, "bob's story holds exactly one result")
+	detail, has := detailOf(withDetail[0])
+	s.True(has, "a detail handed in is carried")
+	s.Equal("three cups deep", detail)
+
+	_, err = enc.TellGiven(&encounter.TellGivenInput{Given: []encounter.ActivationResult{
 		givenTo(alice, "dnd5e:conditions:cursed", "Cursed", ""),
 	}})
 	s.Require().NoError(err)
 	beats := s.resultBeats(enc, alice)
-	s.Require().Len(beats, 1, "alice's story holds exactly one result")
-	result := beats[0]["result"].(map[string]any)
+	s.Require().Len(beats, 2, "alice sees bob's and has her own")
+	_, has = detailOf(beats[0])
+	s.True(has, "the same reader returns bob's detail in alice's story")
+	result := beats[1]["result"].(map[string]any)
 	s.Equal(string(encounter.ResultConditionApplied), result["kind"])
 	s.Equal("Cursed", result["name"])
 	s.Equal(string(alice), result["target"])
 	s.Equal("dnd5e:conditions:cursed", result["ref"])
-	_, hasDetail := result["detail"]
-	s.False(hasDetail, "no detail handed in writes no key")
-
-	_, err = enc.TellGiven(&encounter.TellGivenInput{Given: []encounter.ActivationResult{
-		givenTo(bob, "dnd5e:conditions:drunk", "Drunk", "three cups deep"),
-	}})
-	s.Require().NoError(err)
-	detailed := s.resultBeats(enc, bob)
-	s.Require().Len(detailed, 2, "bob sees alice's and his own")
-	s.Equal("three cups deep", detailed[1]["result"].(map[string]any)["detail"])
+	_, has = detailOf(beats[1])
+	s.False(has, "no detail handed in writes no key")
 }
 
 // In a fight: the same, and nothing is refused.
