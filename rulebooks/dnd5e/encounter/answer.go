@@ -914,6 +914,11 @@ func validateWhenWords(when *When) error {
 		// statuses exist is said at the dialect's door, and this module does
 		// not read inside an id, so there is nothing to refuse here.
 		return nil
+	case !when.Noted.IsZero():
+		// A TOPIC IS THE SITE'S, NOT THIS BUILD'S; which moments may be asked
+		// about the one they name is judged where the list's pickers are known
+		// ([judgeLists]), and the name's own shape by [behavior.When.Validate].
+		return nil
 	case when.Number != nil:
 		// A NUMBER'S NAME IS THE ASKER'S, NOT THIS BUILD'S (rpg-project#1569): which
 		// numbers exist is the host's and the dialect's to say, the bounds are

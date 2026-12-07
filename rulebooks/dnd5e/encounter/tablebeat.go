@@ -239,6 +239,8 @@ func whenShorthand(w *When) string {
 		return "threat " + string(w.Threat)
 	case w.Status != "":
 		return "status " + w.Status
+	case !w.Noted.IsZero():
+		return "noted " + w.Noted.String()
 	case w.Number != nil:
 		return numberShorthand(w.Number)
 	case w.HitPoints != nil:

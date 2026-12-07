@@ -29,7 +29,10 @@ type cards struct{}
 
 func (cards) Name() encounter.SenderName { return "cards" }
 func (cards) Moments() []encounter.BeatWord {
-	return []encounter.BeatWord{{Word: "dealt", Written: encounter.Written{In: encounter.WrittenInOn}, Picks: true, Names: true, Label: "is dealt a hand"}}
+	return []encounter.BeatWord{
+		{Word: "dealt", Written: encounter.Written{In: encounter.WrittenInOn}, Picks: true, Names: true, Label: "is dealt a hand"},
+		{Word: "tallied", Written: encounter.Written{In: encounter.WrittenInOn}, Picks: true, Label: "is tallied"},
+	}
 }
 func (cards) Notices() []string                          { return nil }
 func (cards) Kind(*behavior.Answer) string               { return "" }

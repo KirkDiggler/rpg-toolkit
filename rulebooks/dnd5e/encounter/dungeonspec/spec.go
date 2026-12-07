@@ -2193,6 +2193,11 @@ type WhenSpec struct {
 	// carried.
 	Number *NumberSpec
 
+	// Noted is `noted: <topic>` (rpg-project#1591): this creature has noted
+	// the topic about the one the moment is about; `/…/` is a pattern over
+	// topics, as a `fact` is. Empty when this condition names something else.
+	Noted string
+
 	// Line is the file line, captured at decode for [AnswerSpec.Line]'s
 	// reason.
 	Line int
@@ -2316,6 +2321,9 @@ const (
 	whenStatus = "status"
 	// whenNumber is `number: { name, at_least, at_most }`: a handed number.
 	whenNumber = "number"
+
+	// whenNoted is `noted: <topic>`: what he noted about the one the moment names.
+	whenNoted = "noted"
 	// whenHitPointsAtMost is the one key a `hit_points` body takes.
 	whenHitPointsAtMost = "at_most"
 )
@@ -2437,7 +2445,8 @@ type withinSpec struct {
 func (w *WhenSpec) UnmarshalYAML(value *yaml.Node) error {
 	if value.Kind != yaml.MappingNode || len(value.Content) == 0 {
 		return fmt.Errorf("line %d: a `when` is one of { enemy: %s }, { <deed>: { within: N } }, "+
-			"{ heard: { kind, within } }, { fact: <id> }, { threat: %s }, { hit_points: { at_most: N or N%% } }, { status: <id> }, { number: { name, at_least, at_most } } or { not: { … } }",
+			"{ heard: { kind, within } }, { fact: <id> }, { threat: %s }, { noted: <topic> }, "+
+			"{ hit_points: { at_most: N or N%% } }, { status: <id> }, { number: { name, at_least, at_most } } or { not: { … } }",
 			value.Line, strings.Join(enemyWords(), " | "), strings.Join(threatWords(), " | "))
 	}
 	if len(value.Content) > 2 {
@@ -2494,6 +2503,14 @@ func (w *WhenSpec) UnmarshalYAML(value *yaml.Node) error {
 		w.Number = number
 
 		return nil
+	case whenNoted:
+		if body.Kind != yaml.ScalarNode || body.Tag == "!!null" || body.Value == "" {
+			return fmt.Errorf("line %d: `noted` in a `when` names the topic the creature must have noted about the one the moment is about, and this names none",
+				body.Line)
+		}
+		w.Noted = body.Value
+
+		return nil
 	case whenStatus:
 		if body.Kind != yaml.ScalarNode || body.Tag == "!!null" || body.Value == "" {
 			return fmt.Errorf("line %d: `status` in a `when` names the status the creature must hold, and this names none",
@@ -2524,7 +2541,7 @@ func (w *WhenSpec) UnmarshalYAML(value *yaml.Node) error {
 	}
 
 	if !knownWhenDeed(key) {
-		return fmt.Errorf("line %d: `%s` is not a deed this build knows: they are %s (and `enemy`, `heard`, `fact`, `threat`, `hit_points`, `status`, `number`, `not`)",
+		return fmt.Errorf("line %d: `%s` is not a deed this build knows: they are %s (and `enemy`, `heard`, `fact`, `threat`, `hit_points`, `status`, `number`, `noted`, `not`)",
 			value.Content[0].Line, key, strings.Join(encounter.WhenDeeds, ", "))
 	}
 	// UNKNOWN KEYS ARE REFUSED BY HAND, because Decode's strictness does not

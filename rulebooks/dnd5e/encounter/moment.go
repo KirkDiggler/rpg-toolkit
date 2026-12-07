@@ -22,10 +22,12 @@ type moment struct {
 	event any
 	now   uint64
 
-	// about is the member a targeted reaction answers (rpg-project#923): the
-	// mover who bumped ([beatBarred]) or was hailed ([beatApproached]). A line
-	// picked on it is spoken TO them ([answeredBy.to]). Empty for time, turn
-	// and every other moment: nobody.
+	// about is the member the moment is about: the mover who bumped
+	// ([beatBarred]) or was hailed ([beatApproached]), who a `seen` sighting
+	// saw, or a sender's [LandInput.About]. A line picked on it is spoken TO
+	// them ([answeredBy.to]), and a row's `noted` and a guard's `noted:` read
+	// what he has noted about them. Empty for time, turn and every other moment:
+	// nobody.
 	about MemberID
 
 	// picks is the first of the two questions the door asks: MAY THIS MOMENT
@@ -107,9 +109,16 @@ func (e *Encounter) landMoment(m *memberRecord, mo moment, with *landWith) (land
 		return landed{steps: observed.Steps, outcomes: observed.Outcomes}, nil
 	}
 	tracing := len(m.behaviors.input.Instances) > 0
+	// WHAT HE HAS NOTED ABOUT THE ONE THE MOMENT NAMES, from the same holdings a
+	// guard's `noted:` reads ([Encounter.recognizes]); nobody named, nothing
+	// handed, and a row's `noted` then holds nothing (rpg-project#1591).
+	facts := with.facts
+	if mo.about != "" {
+		facts.NotedAbout = e.notedAbout(m.ID, mo.about)
+	}
 	chosen, err := m.behaviors.composer.Decide(context.Background(), &behavior.DecideInput{
 		On: mo.on, Event: mo.event, Env: env, Now: mo.now,
-		Facts: with.facts, Temper: with.temper, Die: with.die, Trace: tracing,
+		Facts: facts, Temper: with.temper, Die: with.die, Trace: tracing,
 		Judge: with.judge, CommitWithoutRow: mo.stepStands,
 	})
 	if err != nil {
