@@ -143,6 +143,14 @@ type behaviorSourceInput struct {
 	// Things is every prop the site declares, by id (rpg-project#1409): what a
 	// state's `give` may name as `to:` to write in it, or `from:` to read it.
 	Things map[string]bool
+
+	// Senders are the senders a list may state; nil is the decode-time check,
+	// which judges a stated list's shape and leaves its sender to the compile.
+	Senders *siteSenders
+
+	// Creature is the placement these behaviours are for; empty for a faction's
+	// or a definition's, judged unplaced ([encounter.CheckRowInput.Creature]).
+	Creature string
 }
 
 func behaviorSourceError(path, message string) error {
@@ -297,7 +305,11 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 				if err := decodeBehaviorValue(definition.Recipe, &bound.Instance.Recipe); err != nil {
 					return behaviorLowering{}, behaviorSourceError(path+".use", err.Error())
 				}
-				bound.Instance.Table = tableOf(definition.table, encounter.HexesArePointyTop())
+				table, lists, terr := loweredTable(definition.table, in.Senders, encounter.HexesArePointyTop())
+				if terr != nil {
+					return behaviorLowering{}, behaviorSourceError(path+".use", fmt.Sprintf("definition %q: %v", binding.Use, terr))
+				}
+				bound.Instance.Table, bound.Lists = table, lists
 				for state := range bound.Instance.Recipe.States {
 					names[state] = []string{state}
 				}
@@ -355,7 +367,14 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 					return behaviorLowering{}, behaviorSourceError(path+".use", fmt.Sprintf("definition %q table %q: %v", binding.Use, key, err))
 				}
 			}
-			if _, err := encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{Behaviors: encounter.BehaviorInput{Instances: []encounter.BoundBehavior{bound}}}); err != nil {
+			if in.Senders == nil && len(bound.Lists) > 0 {
+				// A STATED LIST'S SENDER IS NOT KNOWN AT DECODE (it is built from the
+				// compiled tables): the behaviours are judged whole at the compile.
+				stateNames[binding.ID] = names
+				out.Input.Instances = append(out.Input.Instances, bound)
+				continue
+			}
+			if _, err := encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{Behaviors: encounter.BehaviorInput{Instances: []encounter.BoundBehavior{bound}}, Senders: in.Senders.senderList()}); err != nil {
 				// A REFUSED STEP IS THE DEFINITION'S, AT ITS OWN PATH
 				// (rpg-project#997): a native recipe's steps are the
 				// author's, so each placed refusal is reported where the
@@ -475,7 +494,11 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 			out.Posts[state] = lowered
 		}
 	}
-	if _, err := encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{Behaviors: *out.Input, BlockingStates: out.BlockingStates, Posts: out.Posts, Outcomes: out.Outcomes, RoleOutcomes: out.RoleOutcomes}); err != nil {
+	if in.Senders == nil && behaviorsState(out.Input) {
+		return out, nil
+	}
+	if _, err := encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{Behaviors: *out.Input, BlockingStates: out.BlockingStates, Posts: out.Posts, Outcomes: out.Outcomes, RoleOutcomes: out.RoleOutcomes,
+		Senders: in.Senders.senderList(), Creature: encounter.MemberID(in.Creature)}); err != nil {
 		return behaviorLowering{}, behaviorSourceError(in.Path+".behaviors", err.Error())
 	}
 	return out, nil
@@ -512,6 +535,9 @@ type behaviorSite struct {
 	topics map[string]bool
 	values topicValues
 	things map[string]bool
+
+	// senders is nil at decode and set by the compile ([stated_lists.go]).
+	senders *siteSenders
 }
 
 func newBehaviorSite(s *SingleRoomSpec) (behaviorSite, error) {
@@ -573,7 +599,7 @@ func roomBehaviorInput(s *SingleRoomSpec, site behaviorSite, id string) (behavio
 	return bindBehaviorSource(behaviorSourceInput{Definitions: s.BehaviorDefinitions, Bindings: uses, Body: body,
 		Blocking: blocks, Posts: posts, Path: "room.room.monsterBindings." + id, Key: s.Key,
 		Cells: site.cells, Doors: site.doors, Vocabulary: site.vocab,
-		Topics: site.topics, Values: site.values, Statuses: s.Statuses, Things: site.things})
+		Topics: site.topics, Values: site.values, Statuses: s.Statuses, Things: site.things, Senders: site.senders, Creature: id})
 }
 
 func roomBehaviorVocabulary(s *SingleRoomSpec) (machine.Vocabulary, error) {
@@ -1187,4 +1213,10 @@ func statePlaysOf(def BehaviorDefinitionSpec) []statePlay {
 	}
 
 	return out
+}
+
+// behaviorsState is whether any routine of the input has a list that states
+// its sender.
+func behaviorsState(in *encounter.BehaviorInput) bool {
+	return slices.ContainsFunc(in.Instances, func(b encounter.BoundBehavior) bool { return len(b.Lists) > 0 })
 }

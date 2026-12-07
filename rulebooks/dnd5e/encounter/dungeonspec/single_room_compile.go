@@ -237,6 +237,15 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 	if serr != nil {
 		return Compiled{}, serr
 	}
+	// THE SENDERS A LIST MAY STATE are built from the site's own tables, which
+	// are compiled FIRST and handed to the factory once: a seat names a
+	// placement by its authored id, and an authored id is the member id
+	// ([mintMemberIDs]), so the tables need none of the lowering below.
+	senders, serr := sendersOfSite(in.SendersFor, spec)
+	if serr != nil {
+		return Compiled{}, serr
+	}
+	site.senders = senders
 	for i, m := range spec.Room.Gameplay.MonsterDeclarations {
 		if m.StartingCell.Location == *spec.Room.Gameplay.PartyStart || occupied[m.StartingCell.Location] {
 			return Compiled{}, singleRoomCompileError(fmt.Sprintf("room.room.monsterDeclarations[%d].startingCell.location", i), "is occupied")
@@ -417,7 +426,14 @@ func templatesOf(templates map[string]TemplateSpec) map[string]TemplateSpec {
 }
 
 // CompileSingleRoomInput supplies a decoded single-room specification.
-type CompileSingleRoomInput struct{ Spec *SingleRoomSpec }
+type CompileSingleRoomInput struct {
+	Spec *SingleRoomSpec
+
+	// SendersFor builds the senders a list may state (`from: <sender>`) from the
+	// site's compiled game tables. Called once per compile; nil is the world
+	// only, and a site with a stated list then does not compile.
+	SendersFor SendersFor
+}
 
 func singleRoomCompileError(path, message string) error {
 	return &ValidationError{Errors: []FieldError{{Path: path, Message: message}}}
@@ -486,4 +502,26 @@ func letsCopy(lets []map[string]any) []map[string]any {
 		out[i], _ = plainValue(entry).(map[string]any)
 	}
 	return out
+}
+
+// sendersOfSite compiles the site's game tables from its declarations and asks
+// the factory, once, for the senders. A nil factory is the world only.
+func sendersOfSite(build SendersFor, spec *SingleRoomSpec) (*siteSenders, error) {
+	var list []encounter.Sender
+	if build != nil {
+		declared := make([]MonsterPlacement, 0, len(spec.Room.Gameplay.MonsterDeclarations))
+		for _, m := range spec.Room.Gameplay.MonsterDeclarations {
+			declared = append(declared, MonsterPlacement{ID: m.ID, MemberID: m.ID})
+		}
+		var err error
+		if list, err = build(gameTablesOf(spec.Games, spec.GameTables, declared)); err != nil {
+			return nil, singleRoomCompileError("games", fmt.Sprintf("the senders could not be built: %v", err))
+		}
+	}
+	senders, err := newSiteSenders(list)
+	if err != nil {
+		return nil, singleRoomCompileError("senders", err.Error())
+	}
+
+	return senders, nil
 }

@@ -410,6 +410,25 @@ type MonsterPlacement struct {
 //     and fails in v2's words. The dispatch buys nothing for a file that
 //     never said which dialect it is written in.
 func Load(raw []byte) (Compiled, error) {
+	return LoadWith(&LoadInput{Raw: raw})
+}
+
+// LoadInput is a document and the senders its lists may state.
+type LoadInput struct {
+	Raw []byte
+
+	// SendersFor builds the senders from the compiled game tables ([SendersFor]).
+	// nil is the world only, which is [Load].
+	SendersFor SendersFor
+}
+
+// LoadWith is [Load] with the senders a host knows: a list that states a sender
+// (`from: <sender>`) compiles only where that sender is given.
+func LoadWith(in *LoadInput) (Compiled, error) {
+	if in == nil {
+		return Compiled{}, encounter.ErrNilInput
+	}
+	raw := in.Raw
 	var version struct {
 		Version int `yaml:"version"`
 	}
@@ -418,7 +437,7 @@ func Load(raw []byte) (Compiled, error) {
 		if err != nil {
 			return Compiled{}, err
 		}
-		return CompileSingleRoom(CompileSingleRoomInput{Spec: decoded.Spec})
+		return CompileSingleRoom(CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: in.SendersFor})
 	}
 	spec, err := Decode(raw)
 	if err != nil {
