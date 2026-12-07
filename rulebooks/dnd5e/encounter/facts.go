@@ -9,7 +9,6 @@ import (
 	"sort"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior/deed"
-	"github.com/KirkDiggler/rpg-toolkit/mind/behavior/sound"
 	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -22,14 +21,15 @@ import (
 // suffered is the holdings perception already keeps per observer, and this
 // file is the projection a [When] condition reads them through.
 //
-// TWO DOORS, ONE PROJECTION. A social verdict is answered inside the verb,
-// where the encounter has the creature in hand ([Encounter.factsFor]); a
-// `time` pick is made by a [Driver], which is handed a [MonsterView] and
-// nothing else ([factsFromView]). Each door gathers what it has into the same
-// [factsInput], and [projectFacts] alone turns that into [Facts] — so the two
-// cannot come to disagree about which enemy is in reach, how old a deed is, or
-// whether a body counts (rpg-project#539: a downed subject is never an enemy
-// in reach).
+// ONE VIEW, ONE PROJECTION. Every door a row is read through builds the same
+// [MonsterView] ([Encounter.buildMonsterView]) and turns it into [Facts] with
+// [factsFromView]: a driven turn and a reaction, a spoken verdict, an ask at a
+// table and a sender's landing alike ([Encounter.viewFacts]). [projectFacts]
+// alone turns what the view holds into facts, so the doors cannot come to
+// disagree about which enemy is in reach, how old a deed is, or whether a body
+// counts (rpg-project#539: a downed subject is never an enemy in reach), nor
+// about his hit points or the threat on him. Only the budget gate is the
+// asker's ([Encounter.viewFacts]).
 
 // factsInput is what either door gathers before the one projection runs.
 type factsInput struct {
@@ -112,88 +112,57 @@ func projectFacts(in factsInput) Facts {
 	return facts
 }
 
-// factsFor projects one member's own holdings into the facts its table reads.
-//
-// THE MEMBER'S OWN HOLDINGS AND NOTHING ELSE (C2), the same call
-// [Encounter.buildMonsterView] makes. Opposition is asked of the stance graph
-// per subject, so a creature in no faction — a world NPC — reads `enemy:
-// none` however crowded the room is, which is what keeps the neutral goblin
-// from advancing on the party the first time it has time. Standing is the
-// same down set [Encounter.buildMonsterView]'s route search reads.
+// factsFor is a member's facts as every door reads them: [Encounter.viewFacts]
+// with no budget gating, which is what a spoken verdict, an ask at a table and
+// a guard's own fact read use.
 func (e *Encounter) factsFor(id MemberID) (Facts, error) {
-	self, ok := e.members[id]
+	m, ok := e.members[id]
 	if !ok {
 		return Facts{}, fmt.Errorf("facts: %q: %w", id, ErrNotMember)
 	}
-	holdings, err := e.memberIntel(id)
+
+	return e.viewFacts(m, false)
+}
+
+// viewFacts is THE ONE VIEW of what a creature knows and notices
+// (rpg-project#1583, "The creature's view"): every door that reads a row
+// against him asks it, whichever sender asks, and a driven turn reaches the
+// same projection through the [MonsterView] it is handed ([factsFromView]).
+// It is built by [Encounter.buildMonsterView], so it carries what a driven
+// turn sees: his hit points, the threat at a cell, the abilities he can pay
+// for, how far a move buys, and the enemy bands.
+//
+// BUDGET GATING IS THE ASKER'S, NOT THE VIEW'S. A world turn is paid out of
+// his budget, so a row that acts is on the table only while he can afford it
+// (rpg-project#465); that door builds its own view with his budget and does not
+// come here. A spoken verdict, an ask at a table and a sender's moment are
+// answered with words nothing runs out of: `fact`, `flee`, a bare line, a
+// sender's answer. Saying "cannot attack" there would read as a creature with
+// nothing left, which is not what the projection knows (the reason the social
+// door has always forced both true: rpg-project#569 R11, [factsInput]). So
+// unless budgeted, he is read as one with something to spend: a swing and a
+// step, which gates nothing. budgeted reads his own current budget on the
+// world's clock, as a world opportunity does.
+func (e *Encounter) viewFacts(m *memberRecord, budgeted bool) (Facts, error) {
+	sheet, err := e.sheetOf(m.ID)
 	if err != nil {
-		return Facts{}, fmt.Errorf("facts: held by %q: %w", id, err)
+		return Facts{}, fmt.Errorf("facts: %q: %w", m.ID, err)
 	}
-	// Reach is the sheet's, asked now (rpg-project#538): a weapon swapped
-	// since the last question is the weapon this band is tested with.
-	sheet, err := e.sheetOf(id)
-	if err != nil {
-		return Facts{}, fmt.Errorf("facts: %q: %w", id, err)
+	kind, budget := ClockWorld, TurnBudget{MovementFeet: sheet.SpeedFeet}
+	if !onDefaultClock(m) {
+		kind = ClockTurn
 	}
-	down, err := e.downNow()
-	if err != nil {
-		return Facts{}, fmt.Errorf("facts: %q: %w", id, err)
+	if !budgeted {
+		// A full turn's economy: the world's clock pays for no swing, so its view
+		// carries no action that reaches anybody.
+		kind, budget = ClockTurn, TurnBudget{AttacksLeft: 1, MovementFeet: max(sheet.SpeedFeet, FeetPerCell)}
 	}
-	sounds, err := sound.Held(holdings)
+	view, err := e.buildMonsterView(m, budget, e.clock.ToData().HighWater, kind)
 	if err != nil {
-		return Facts{}, fmt.Errorf("facts: heard by %q: %w", id, err)
+		return Facts{}, fmt.Errorf("facts: %q: %w", m.ID, err)
 	}
 
-	in := factsInput{
-		sounds: sounds,
-		known:  e.world.knownFacts(id),
-		// THE MEMBER'S OWN SITE STATUSES, from the sheet asked just above.
-		statuses: sheet.Statuses,
-		deeds:    heldDeedsAgainst(holdings, id),
-		// THE TWO READINGS BESIDE THE FIRST (rpg-toolkit#1883, rpg-project#498).
-		// Every deed a witness holds is ALREADY here — deeds land on every
-		// witness, and the payload carries `Target` — so these are the same
-		// holdings read two more ways, not a second fact source.
-		//
-		// ALLY IS THE STANCE GRAPH'S ANSWER, asked per deed at the moment it
-		// is read: a disposition that changes changes this reading, and the
-		// document never names a faction.
-		allyDeeds: heldDeedsAgainstSide(e, holdings, id),
-		ownDeeds:  heldDeedsBy(holdings, id),
-		now:       uint64(e.clock.ToData().HighWater),
-		// NOTHING A SOCIAL VERDICT CAN ANSWER WITH IS PAID OUT OF A TURN.
-		// `fact`, `flee` and a bare line cost nothing a budget runs out of,
-		// and the three budgeted words are refused under a social key at
-		// every door a table comes in through ([validateTable]). Saying
-		// "cannot" here would read as a creature with nothing left, which is
-		// not what this projection knows or means.
-		canAttack: true,
-		canMove:   true,
-	}
-
-	for _, h := range holdings {
-		if h.Channel != perception.Sight {
-			continue
-		}
-		subject := MemberID(h.Subject)
-		if _, ok := e.members[subject]; !ok {
-			continue
-		}
-		location, ok := DecodeSightTestimony(h.Payload)
-		if !ok || location.State == LocationUnknown {
-			continue
-		}
-		current := h.CurrentOn(perception.Sight)
-		in.sightings = append(in.sightings, factSighting{
-			opposed:  e.opposed(id, subject),
-			current:  current,
-			lost:     location.State == LocationLost,
-			standing: !down[subject],
-			inReach:  current && e.withinReach(self, sheet.Actions, location.Position),
-		})
-	}
-
-	return projectFacts(in), nil
+	return factsFromView(view), nil
 }
 
 // withinReach reports whether a cell is inside any of this member's own

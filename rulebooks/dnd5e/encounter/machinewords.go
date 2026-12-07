@@ -212,6 +212,12 @@ type BeatWord struct {
 	About string
 	// Picks is a beat a step may act on with `pick`.
 	Picks bool
+	// Budgeted says whether a row is read against his own budget on the
+	// world's clock, as a world opportunity reads one: a row that acts is on the
+	// table only while he can afford it. False (every sender's default) reads
+	// him as one with something to spend, because a sender's answer is not paid
+	// out of his turn. Every world moment is read by the door that raises it.
+	Budgeted bool
 	// StepStands is what "no answer" means for this moment: true commits his
 	// step even when the list it picks has no open row (his state follows the
 	// moment, and the sender reads no answer); false keeps the world's retry
