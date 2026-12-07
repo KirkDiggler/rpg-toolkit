@@ -1314,6 +1314,135 @@ func (e *Encounter) TellEnded(in *TellEndedInput) (*TellEndedOutput, error) {
 	return &TellEndedOutput{Told: told}, nil
 }
 
+// TellGivenInput is what was given to someone outside any member's own verb.
+type TellGivenInput struct {
+	// Given are the givings to tell, in the order the rules gave them, each
+	// naming who now holds it (its address's member). Each must be a
+	// [ResultConditionApplied] with a name, and is validated as every applied
+	// condition is; its Detail, when handed in, is carried unread.
+	Given []ActivationResult
+}
+
+// GivenTold is where one told giving landed.
+type GivenTold struct {
+	// Member is who now holds it.
+	Member MemberID
+
+	// Seq is the sequence of the beat that records it.
+	Seq uint64
+
+	// Audience is every member told it, sorted: for a party member (a
+	// [KindPlayer]) the member and every member whose sight reaches their
+	// cell, as an ending is told; empty for anyone else, whose giving is in
+	// the run's record and told to no one.
+	Audience []MemberID
+}
+
+// TellGivenOutput is where every told giving landed.
+type TellGivenOutput struct {
+	// Told is one entry per giving, in the order given.
+	Told []GivenTold
+}
+
+// TellGiven tells what was given to someone outside any member's own verb: a
+// status a line gave, or that a used thing gave. It records one
+// condition-applied result for each entry — the same result an activation's
+// applied condition becomes, as an activation-result beat.
+//
+// WHO IS TOLD DEPENDS ON WHO HOLDS IT. A party member's ([KindPlayer])
+// giving is told as [Encounter.TellEnded] tells an ending: the holder and
+// everyone whose sight reaches them. Anyone else's is RECORD ONLY — written to
+// the run's record and told to no member: a creature's status may be
+// something no one can see, so a player is not told what a creature holds.
+//
+// THERE IS NO ACTOR AND NO PRICE. A giving by a line is not something the
+// holder did, so no activation is recorded, no "uses" beat is written and
+// nothing is charged on the world clock. The beat's actor key is the member
+// who holds it, as [Encounter.TellEnded] writes it, because the beat's shape
+// has no empty-actor form and gains no new field here.
+//
+// IT WORKS IN OR OUT OF A FIGHT. It records only what the caller hands it,
+// after the sheet holds it; the encounter does not know or check what a
+// status is.
+//
+// ALL OR NOTHING: every entry is checked before any beat is appended.
+//
+// Errors: [ErrNilInput]; [ErrClosed]; [ErrInvalidData] for no entries, an
+// entry that is not an applied condition, or one with no name (or whatever
+// the shared applied-condition validation refuses); [ErrNoMember] for an
+// entry that names no one; [ErrNotMember] for one that names someone not in
+// the encounter now; [ErrNoField] for a party member not placed on the map.
+func (e *Encounter) TellGiven(in *TellGivenInput) (*TellGivenOutput, error) {
+	const verb = "tell given"
+	if in == nil {
+		return nil, fmt.Errorf("%s: %w", verb, ErrNilInput)
+	}
+	if e.outcome != nil {
+		return nil, fmt.Errorf("%s: %w", verb, ErrClosed)
+	}
+	if len(in.Given) == 0 {
+		return nil, fmt.Errorf("%s: nothing given to tell: %w", verb, ErrInvalidData)
+	}
+
+	type preparedGiven struct {
+		member    MemberID
+		witnesses []MemberID
+		payload   []byte
+	}
+	prepared := make([]preparedGiven, 0, len(in.Given))
+	for i, given := range in.Given {
+		if given.Kind != ResultConditionApplied {
+			return nil, fmt.Errorf("%s: given[%d] is a %q, and only a %q is told here: %w",
+				verb, i, given.Kind, ResultConditionApplied, ErrInvalidData)
+		}
+		member := activationResultTarget(given)
+		if member == "" {
+			return nil, fmt.Errorf("%s: given[%d] names no one for it to have been given to: %w", verb, i, ErrNoMember)
+		}
+		holder, current := e.members[member]
+		if !current {
+			return nil, fmt.Errorf("%s: given[%d] names %q, who is not in this encounter now: %w",
+				verb, i, member, ErrNotMember)
+		}
+		if given.Name == "" {
+			return nil, fmt.Errorf("%s: given[%d] on %q has no name to tell: %w", verb, i, member, ErrInvalidData)
+		}
+		result, err := e.prepareActivationResult(verb, i, given)
+		if err != nil {
+			return nil, err
+		}
+		var witnesses []MemberID
+		if holder.Kind == KindPlayer {
+			_, witnesses, err = e.audienceOf(member)
+			if err != nil {
+				return nil, fmt.Errorf("%s: given[%d]: %w", verb, i, err)
+			}
+		}
+		payload, err := json.Marshal(activationResultPayload{Beat: BeatActivationResult, Actor: member, Result: result})
+		if err != nil {
+			return nil, fmt.Errorf("%s: given[%d] payload: %w", verb, i, err)
+		}
+		prepared = append(prepared, preparedGiven{member: member, witnesses: witnesses, payload: payload})
+	}
+
+	at := uint64(e.clock.ToData().HighWater)
+	told := make([]GivenTold, 0, len(prepared))
+	for _, p := range prepared {
+		appended, err := e.appendBeat(&record.AppendInput{
+			At:       at,
+			Audience: p.witnesses,
+			Tags:     map[string]string{"tag": "outcome"},
+			Payload:  p.payload,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("%s: append beat: %w", verb, err)
+		}
+		told = append(told, GivenTold{Member: p.member, Seq: appended.Seq, Audience: p.witnesses})
+	}
+
+	return &TellGivenOutput{Told: told}, nil
+}
+
 // tableAudience is who a public table step is told to, as it is appended: the
 // seats, and everyone who sees one of them now (rpg-project#1544). Sight is
 // the engine's one answer ([Encounter.Witnesses], which honours sneaking and
