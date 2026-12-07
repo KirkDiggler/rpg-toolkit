@@ -283,3 +283,36 @@ func TestABundleStatesWhoseWordsItHolds(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), `bundle "fancy" holds the world's words, and this list is cards's`)
 }
+
+// A sequence's native body holds the world's lists as arrays; a stated list
+// has no word there, and the refusal says where it is written. A root `tables:`
+// and an `on:` hold the world's lists too, and say so.
+func TestAFormThatHoldsTheWorldsListsRefusesFromByWhereASendersListIsWritten(t *testing.T) {
+	var calls int
+	load := func(edit string) error {
+		source := statedSite(t, func(s string) string {
+			return strings.Replace(s, "behaviorDefinitions:\n", edit+"behaviorDefinitions:\n", 1)
+		})
+		_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(source), SendersFor: cardsFor(&calls, nil)})
+		return err
+	}
+	err := load("tables:\n  drill:\n    time:\n      from: cards\n      rows:\n        - { card: 3 }\n")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "this form holds the world's lists, keyed by the world's own triggers")
+	require.Contains(t, err.Error(), "written in a behavior definition's `table:`")
+}
+
+func TestASequencesNativeBodyRefusesAStatedListByWhereItIsWritten(t *testing.T) {
+	raw, err := os.ReadFile("testdata/behavior-patrol-consumer.yaml")
+	require.NoError(t, err)
+	_, err = dungeonspec.Load(raw)
+	require.NoError(t, err, "positive first: the sequence loads as it is")
+
+	stated := strings.Replace(string(raw), "        move:\n          - {Weight: {$param: weight}, Toward: {At: {$item: true}}}\n",
+		"        move:\n          from: cards\n          rows: [{card: 3}]\n", 1)
+	require.NotEqual(t, string(raw), stated, "the fixture still has the table this scene edits")
+	_, err = dungeonspec.Load([]byte(stated))
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "a sequence's native body holds the world's lists, each an array of rows")
+	require.Contains(t, err.Error(), "written in a recipe definition's `table:`")
+}

@@ -140,8 +140,8 @@ func (r bundleResolver) on(path string, on map[string]RowList) {
 		if len(on[key]) > 0 && on[key][0].Stated != nil {
 			// A STATED LIST LIVES WHERE A SENDER'S ROUTINE IS WRITTEN: a behavior
 			// definition's `table:`, picked by a step on that sender's moment.
-			r.add(path+".on."+key, fmt.Sprintf("a list that states its sender (`from: %s`) is written in a behavior definition's `table:`, "+
-				"where a step picks it on that sender's moment", on[key][0].Stated.Sender))
+			r.add(path+".on."+key, fmt.Sprintf("this form holds the world's lists, keyed by the world's own triggers, and no step of a sender's moment picks one; "+
+				"a list that states its sender (`from: %s`) is written in a behavior definition's `table:`, where a step picks it on that sender's moment", on[key][0].Stated.Sender))
 
 			continue
 		}

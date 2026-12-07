@@ -38,9 +38,13 @@ type Sender interface {
 	// hands none.
 	Notices() []string
 
-	// Decode takes the keys an author wrote on a row, as JSON, and returns the
-	// canonical answer bytes or a refusal sentence. The world's words are
-	// typed, so it refuses.
+	// Decode takes the keys an author wrote on a row of a list that states this
+	// sender, as a JSON object, and returns the canonical answer bytes or a
+	// refusal sentence. The keys are the row's own: the dialect keeps for
+	// itself exactly the shared row keys (`weight`, `when`, `say`, `loudness`,
+	// `activity`, `use`, `with`, `as`), each meaning the same whoever the sender
+	// is, and hands over every other key. The world's words are typed, so it
+	// refuses.
 	Decode(raw []byte) (json.RawMessage, error)
 
 	// CheckRow says whether a LEAF row is legal in the list. It is asked in

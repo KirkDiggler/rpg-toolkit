@@ -270,6 +270,10 @@ func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec, stat
 	if definition.Body == nil {
 		return behaviorSourceError(path+".body", "a sequence needs its native recipe/table body")
 	}
+	if list, stated := statedNativeList(definition.Body.raw); stated {
+		return behaviorSourceError(path+".body.table."+list, "a sequence's native body holds the world's lists, each an array of rows; "+
+			"a list that states its sender (`from: <sender>`) is written in a recipe definition's `table:`, where a step picks it on that sender's moment")
+	}
 	return nil
 }
 
@@ -1224,4 +1228,23 @@ func statePlaysOf(def BehaviorDefinitionSpec) []statePlay {
 // its sender.
 func behaviorsState(in *encounter.BehaviorInput) bool {
 	return slices.ContainsFunc(in.Instances, func(b encounter.BoundBehavior) bool { return len(b.Lists) > 0 })
+}
+
+// statedNativeList is the first list of a sequence's native body that is an
+// object, not an array of rows: the shape a stated list is written in, which
+// the native form has no word for.
+func statedNativeList(body []byte) (string, bool) {
+	var parsed struct {
+		Table map[string]jsontext.Value `json:"table"`
+	}
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return "", false
+	}
+	for _, key := range sortedKeys(parsed.Table) {
+		if bytes.HasPrefix(bytes.TrimSpace(parsed.Table[key]), []byte("{")) {
+			return key, true
+		}
+	}
+
+	return "", false
 }
