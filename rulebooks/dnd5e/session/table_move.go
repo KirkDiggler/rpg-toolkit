@@ -246,10 +246,13 @@ func (m *Manager) playTableMove(
 	sitting tableplay.SittingData,
 ) (*tableOutput, error) {
 	dice := &diceSeam{roller: m.dice}
-	// THE CHECKER every verb that plays guards on takes: a game whose way
+	// THE CHECKER every verb that plays guards on takes: a guard's answer
 	// watches or turns needs it (refused up front otherwise), and a guard's
 	// watch or turn is rolled through it, as a player's is.
 	checker := &tableChecker{scope: scope, sheets: sheets, held: held, dice: dice}
+	// THE TELLER: each guard seat is told what a player in his seat would be
+	// told, through his own machine (table_teller.go).
+	teller := tableTeller{enc: scope.enc, dice: dice}
 	var (
 		data    tableplay.SittingData
 		steps   []tableplay.Step
@@ -259,13 +262,13 @@ func (m *Manager) playTableMove(
 	switch in.Kind {
 	case TableMoveSit:
 		var o *tableplay.SitOutput
-		if o, err = tableplay.Sit(ctx, &tableplay.SitInput{Data: sitting, Member: in.Member}); err == nil {
+		if o, err = tableplay.Sit(ctx, &tableplay.SitInput{Data: sitting, Member: in.Member, Teller: teller}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveLeave:
 		var o *tableplay.LeaveOutput
 		if o, err = tableplay.Leave(ctx, &tableplay.LeaveInput{
-			Data: sitting, Member: in.Member, Roller: dice, Decider: tableDecider{enc: scope.enc, dice: dice},
+			Data: sitting, Member: in.Member, Roller: dice, Teller: teller,
 			Checker: checker,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
@@ -283,7 +286,7 @@ func (m *Manager) playTableMove(
 		}
 		var o *tableplay.DealOutput
 		if o, err = tableplay.Deal(ctx, &tableplay.DealInput{
-			Data: sitting, Member: in.Member, Wallets: wallet, Roller: dice, Decider: tableDecider{enc: scope.enc, dice: dice},
+			Data: sitting, Member: in.Member, Wallets: wallet, Roller: dice, Teller: teller,
 			Checker: checker,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
@@ -316,14 +319,14 @@ func (m *Manager) playTableMove(
 	case TableMoveTurn:
 		var o *tableplay.TurnOutput
 		if o, err = tableplay.Turn(ctx, &tableplay.TurnInput{
-			Data: sitting, Member: in.Member, Index: in.Index, Face: in.Face, Checker: checker,
+			Data: sitting, Member: in.Member, Index: in.Index, Face: in.Face, Checker: checker, Teller: teller,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveKeep:
 		var o *tableplay.KeepOutput
 		if o, err = tableplay.Keep(ctx, &tableplay.KeepInput{
-			Data: sitting, Member: in.Member, Picks: in.Picks, Roller: dice, Decider: tableDecider{enc: scope.enc, dice: dice},
+			Data: sitting, Member: in.Member, Picks: in.Picks, Roller: dice, Teller: teller,
 			Checker: checker,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
@@ -439,8 +442,8 @@ func translateTable(err error, member string, sitting tableplay.SittingData) err
 		sentinel, sentence = ErrCheatNotAllowed, "This table does not allow that."
 	case errors.Is(err, tableplay.ErrNotYourTurn):
 		sentinel, sentence = ErrNotYourTurn, "It is not your turn at this table."
-	case errors.Is(err, tableplay.ErrUnknownWay):
-		sentinel, sentence = ErrUnknownContent, "This table's guard names a way of playing the game does not have."
+	case errors.Is(err, tableplay.ErrBadAnswer):
+		sentinel, sentence = ErrUnknownContent, "This table's guard gave an answer the game cannot carry out."
 	case errors.Is(err, tablegame.ErrMustRoll):
 		sentinel, sentence = ErrBadTableMove, "You must roll your dice first."
 	case errors.Is(err, tablegame.ErrMustKeep):
@@ -589,15 +592,14 @@ func (m *Manager) leaveTables(
 			}
 			// A CLOSED RUN ASKS NO ONE: its guards finish as best-two, since a
 			// closed encounter records no beat and nobody is there to see how a
-			// guard plays. The Checker is handed all the same, because a game
-			// that defines a watching or turning way refuses a verb without one.
+			// guard plays.
 			dice := &diceSeam{roller: m.dice}
-			var decider tableplay.Decider
+			var teller tableplay.Teller
 			if tell {
-				decider = tableDecider{enc: scope.enc, dice: dice}
+				teller = tableTeller{enc: scope.enc, dice: dice}
 			}
 			out, err := tableplay.Leave(ctx, &tableplay.LeaveInput{
-				Data: scope.data.Tables[i], Member: leaver, Roller: dice, Decider: decider,
+				Data: scope.data.Tables[i], Member: leaver, Roller: dice, Teller: teller,
 				Checker: &tableChecker{scope: scope, sheets: sheets, held: held, dice: dice},
 			})
 			if err != nil {

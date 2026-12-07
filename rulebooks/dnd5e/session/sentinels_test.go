@@ -208,7 +208,7 @@ var tableplaySentinels = map[string]error{
 	"tableplay.ErrCheatNotAllowed": tableplay.ErrCheatNotAllowed,
 	"tableplay.ErrBeatNotPassed":   tableplay.ErrBeatNotPassed,
 	"tableplay.ErrNotShown":        tableplay.ErrNotShown,
-	"tableplay.ErrUnknownWay":      tableplay.ErrUnknownWay,
+	"tableplay.ErrBadAnswer":       tableplay.ErrBadAnswer,
 	"tablegame.ErrMustRoll":        tablegame.ErrMustRoll,
 	"tablegame.ErrMustKeep":        tablegame.ErrMustKeep,
 	"tablegame.ErrBadPick":         tablegame.ErrBadPick,

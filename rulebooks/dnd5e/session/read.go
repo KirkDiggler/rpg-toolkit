@@ -310,9 +310,14 @@ func (m *Manager) AtlasOf(ctx context.Context, in *AtlasOfInput) (*Atlas, error)
 	if err != nil {
 		return nil, fmt.Errorf("atlasof: %w", err)
 	}
+	senders, err := SendersFor(in.Dungeon.GameTables)
+	if err != nil {
+		return nil, fmt.Errorf("atlasof: %w", err)
+	}
 	enc, err := m.loadOnSite(ctx, &encounter.LoadEncounterInput{
 		Data:         *world,
 		Capabilities: encounter.RefusingCapabilities(),
+		Senders:      senders,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("atlasof: %w", err)
@@ -684,10 +689,18 @@ func (m *Manager) loadGivenWorld(
 	} else {
 		capabilities = m.readCapabilities(standing, driver)
 	}
+	// THE TABLE'S WORDS, from the run's own sittings: a stored run carries its
+	// games, and a list that states the table as its sender loads only where
+	// the table is given.
+	senders, err := sendersOfSittings(data.Tables)
+	if err != nil {
+		return nil, 0, standingSeam{}, fmt.Errorf("%q: %w", encID, err)
+	}
 	// THE SITE, BY HASH, and the error already ours ([Manager.loadOnSite]).
 	enc, err := m.loadOnSite(ctx, &encounter.LoadEncounterInput{
 		Data:         *world,
 		Capabilities: capabilities,
+		Senders:      senders,
 	})
 	if err != nil {
 		return nil, 0, standingSeam{}, fmt.Errorf("%q: %w", encID, err)

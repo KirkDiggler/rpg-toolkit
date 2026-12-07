@@ -29,6 +29,14 @@ var orderingKey = regexp.MustCompile(`\b01[0-9A-Z]{24}\b`)
 // member's acts and every member's table read. The golden file was written
 // before the record read gained its audience and its typed step, so a change
 // to any player path shows here as a diff. Only the record read gained fields.
+//
+// THE GOLDEN MOVED ONCE, WITH THE BUMP TO rulebooks/dnd5e v0.283 (S6c), and for
+// that reason alone: from the first hand on, every guard's roll goes under the
+// cup and is shown (a cupped and a shown step a player's paths hold), which the
+// pinned tag before it did not do. The table's telling of its guards adds
+// nothing to a player's paths: the same sum comes out with the teller taken
+// away (checked when it was rewritten), and TestTheLandingsTellNobodyElse pins
+// that no landing is told to anyone.
 func TestThePlayerPathsOfAHandAreByteIdentical(t *testing.T) {
 	s := aHand(t, cheatTable, []int{20, 10})
 	paths := map[string]json.RawMessage{}

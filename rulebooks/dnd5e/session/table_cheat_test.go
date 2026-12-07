@@ -173,7 +173,15 @@ func TestTurnedReachesOnlyTheTurner(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, other := range []string{"bob", "carol"} {
-		shown, ok := actOf(t, s, other, tableplay.StepShown)
+		// the guards' rolls go under the cup and are shown too (rulebooks/dnd5e
+		// v0.283): alice's is the one shown by alice.
+		var shown session.TableStepAct
+		var ok bool
+		for _, act := range tableActs(t, s.mgr, other) {
+			if act.Step.Kind == tableplay.StepShown && act.Step.Seat == "alice" {
+				shown, ok = act, true
+			}
+		}
 		require.True(t, ok, "%s is shown the roll", other)
 		require.Equal(t, 5, shown.Step.Faces[0], "the table sees the turned face")
 		require.NotContains(t, kindsOf(t, s, other), tableplay.StepTurned)
