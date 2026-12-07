@@ -15,19 +15,20 @@ import (
 )
 
 // NumbersSuite is rpg-project#1569, the table's half (ruling 19): every ask of
-// the Decider carries the numbers in the open at the table, in copper, fresh
+// the Telling carries the numbers in the open at the table, in copper, fresh
 // for that ask.
 type NumbersSuite struct{ suite.Suite }
 
 func TestNumbersSuite(t *testing.T) { suite.Run(t, new(NumbersSuite)) }
 
-// mutatingDecider records each ask's numbers as handed, then scribbles on them.
-type mutatingDecider struct {
+// mutatingTeller records each telling's numbers as handed, then scribbles on
+// them.
+type mutatingTeller struct {
 	seen    []map[string]int
 	handles []map[string]int // the very maps handed, to check none is shared
 }
 
-func (d *mutatingDecider) Way(_ context.Context, in *tableplay.WayAsk) (tableplay.Way, error) {
+func (d *mutatingTeller) Tell(_ context.Context, in *tableplay.Telling) (*tableplay.Told, error) {
 	copyOf := map[string]int{}
 	for k, v := range in.Numbers {
 		copyOf[k] = v
@@ -38,7 +39,7 @@ func (d *mutatingDecider) Way(_ context.Context, in *tableplay.WayAsk) (tablepla
 	in.Numbers[tableplay.NumberStake] = -1
 	in.Numbers["extra"] = 99
 
-	return tableplay.WayBestTwo, nil
+	return &tableplay.Told{}, nil
 }
 
 // settings is the mess hall with a stake that is no round number of silver.
@@ -50,43 +51,48 @@ func (s *NumbersSuite) settings() tableplay.Settings {
 }
 
 func (s *NumbersSuite) TestTheNamesAreExactlyTheExportedList() {
-	s.Equal([]string{"pot", "stake"}, tableplay.HandedNumbers())
+	fixed := []string{"best_showing", "dice_left", "kept", "pot", "roll", "stake", "turns_left"}
+	s.Equal(fixed, tableplay.HandedNumbers())
 	s.True(sort.StringsAreSorted(tableplay.HandedNumbers()))
-	d := recordingDecider{log: &log{}, answer: tableplay.WayBestTwo}
+	s.Equal([]string{"showing.1", "showing.2", "showing.3", "showing.4", "showing.5", "showing.6"}, tableplay.ShowingNumbers(6))
+
+	t := &scriptTeller{}
 	data := newTable(s.T(), s.settings(), "ana")
 	_, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: threes{}, Decider: &d,
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: threes{}, Teller: t, Checker: newChecker(s.T()),
 	})
 	s.Require().NoError(err)
-	s.Require().NotEmpty(d.asks)
-	for _, ask := range d.asks {
-		names := make([]string, 0, len(ask.Numbers))
-		for name := range ask.Numbers {
+	s.Require().NotEmpty(t.tellings)
+	want := tableplay.NoticesFor(data.Settings.Game)
+	for _, in := range t.tellings {
+		names := make([]string, 0, len(in.Numbers))
+		for name := range in.Numbers {
 			names = append(names, name)
 		}
 		sort.Strings(names)
-		s.Equal(tableplay.HandedNumbers(), names, "an ask hands exactly the exported names")
+		s.Equal(want, names, "a telling at %s hands exactly the exported names, no more", in.Moment)
 	}
 }
 
-func (s *NumbersSuite) TestTheDeciderSeesThePotAndTheStakeInCopper() {
-	d := recordingDecider{log: &log{}, answer: tableplay.WayBestTwo}
+func (s *NumbersSuite) TestTheTellerSeesThePotAndTheStakeInCopper() {
+	t := &scriptTeller{}
 	data := newTable(s.T(), s.settings(), "ana", "bo")
 	_, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000, "bo": 1000}, Roller: threes{}, Decider: &d,
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000, "bo": 1000}, Roller: threes{}, Teller: t, Checker: newChecker(s.T()),
 	})
 	s.Require().NoError(err)
+	s.Require().NotEmpty(t.tellings)
 	// four seats ante 23 copper each.
-	for _, ask := range d.asks {
-		s.Equal(92, ask.Numbers[tableplay.NumberPot], "the pot in copper")
-		s.Equal(23, ask.Numbers[tableplay.NumberStake], "the stake in copper, a number that is no round count of silver")
+	for _, in := range t.tellings {
+		s.Equal(92, in.Numbers[tableplay.NumberPot], "the pot in copper")
+		s.Equal(23, in.Numbers[tableplay.NumberStake], "the stake in copper, a number that is no round count of silver")
 	}
 }
 
-// A pot that grew since the last ask is seen grown: the second hand's guard
-// asks before ana plays, then a fine raises the pot, and the guard who plays
-// after her sees the new pot.
-func (s *NumbersSuite) TestEachAskSeesThePotAsItIsThen() {
+// A pot that grew since the last telling is seen grown: the second hand's
+// guard is told before ana plays, then a fine raises the pot, and the guard who
+// plays after her sees the new pot.
+func (s *NumbersSuite) TestEachTellingSeesThePotAsItIsThen() {
 	settings := s.settings()
 	wallets := map[string]int{"ana": 1000}
 	data := newTable(s.T(), settings, "ana")
@@ -95,11 +101,17 @@ func (s *NumbersSuite) TestEachAskSeesThePotAsItIsThen() {
 	folded, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: first.Data, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
 
-	d := recordingDecider{log: &log{}, answer: tableplay.WayBestTwo}
-	second, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: folded.Data, Member: "ana", Wallets: wallets, Roller: threes{}, Decider: &d})
+	t := &scriptTeller{}
+	second, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: folded.Data, Member: "ana", Wallets: wallets, Roller: threes{}, Teller: t, Checker: newChecker(s.T())})
 	s.Require().NoError(err)
-	s.Require().Len(d.asks, 1, "one guard plays before ana in the second hand")
-	before := d.asks[0].Numbers[tableplay.NumberPot]
+	var dealt []tableplay.Telling
+	for _, in := range t.tellings {
+		if in.Moment == tableplay.MomentDealt {
+			dealt = append(dealt, in)
+		}
+	}
+	s.Require().NotEmpty(dealt, "a guard plays before ana in the second hand")
+	before := dealt[0].Numbers[tableplay.NumberPot]
 	s.Positive(before)
 
 	fined, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: second.Data, Member: "ana", Amount: 50, To: tableplay.ToPot, Wallets: wallets})
@@ -108,42 +120,39 @@ func (s *NumbersSuite) TestEachAskSeesThePotAsItIsThen() {
 	s.Require().NoError(err)
 	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: rolled.Data, Member: "ana", At: rolledAt})
 	s.Require().NoError(err)
-	_, err = tableplay.Keep(ctx(), &tableplay.KeepInput{Data: shown.Data, Member: "ana", Picks: keepAll(), Roller: threes{}, Decider: &d})
+	_, err = tableplay.Keep(ctx(), &tableplay.KeepInput{Data: shown.Data, Member: "ana", Picks: keepAll(), Roller: threes{}, Teller: t, Checker: newChecker(s.T())})
 	s.Require().NoError(err)
-	s.Require().Len(d.asks, 2, "the guard after her asked")
-	s.Equal(before+50, d.asks[1].Numbers[tableplay.NumberPot], "the pot grew by the fine, and the ask sees it grown")
-	s.Equal(before, d.asks[0].Numbers[tableplay.NumberPot], "the first ask's numbers are as they were")
+	var after []tableplay.Telling
+	for _, in := range t.tellings {
+		if in.Moment == tableplay.MomentDealt {
+			after = append(after, in)
+		}
+	}
+	s.Require().Greater(len(after), len(dealt), "the guard after her was told")
+	s.Equal(before+50, after[len(after)-1].Numbers[tableplay.NumberPot], "the pot grew by the fine, and the telling sees it grown")
+	s.Equal(before, dealt[0].Numbers[tableplay.NumberPot], "the first telling's numbers are as they were")
 }
 
-// What the Decider does to the numbers changes nothing at the table, and the
-// next ask holds its own map.
+// What the Teller does to the numbers changes nothing at the table, and the
+// next telling holds its own map.
 func (s *NumbersSuite) TestTheHandedNumbersAreFreshAndHarmless() {
-	d := &mutatingDecider{}
+	d := &mutatingTeller{}
 	data := newTable(s.T(), s.settings(), "ana")
 	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: threes{}, Decider: d,
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: threes{}, Teller: d, Checker: newChecker(s.T()),
 	})
 	s.Require().NoError(err)
-	s.Require().GreaterOrEqual(len(d.seen), 2, "two guards asked")
+	s.Require().GreaterOrEqual(len(d.seen), 2, "two guards were told")
 	for i, seen := range d.seen {
-		s.Equal(69, seen[tableplay.NumberPot], "ask %d saw the real pot, not the last ask's scribble", i)
-		s.Equal(23, seen[tableplay.NumberStake], "ask %d", i)
-		s.NotContains(seen, "extra", "ask %d", i)
+		s.Equal(69, seen[tableplay.NumberPot], "telling %d saw the real pot, not the last one's scribble", i)
+		s.Equal(23, seen[tableplay.NumberStake], "telling %d", i)
+		s.NotContains(seen, "extra", "telling %d", i)
 	}
-	// each ask had its own map.
+	// each telling had its own map.
 	d.handles[0]["probe"] = 1
-	s.NotContains(d.handles[1], "probe", "one ask's map is not shared with the next")
+	s.NotContains(d.handles[1], "probe", "one telling's map is not shared with the next")
 	view, err := tableplay.ViewOf(out.Data)
 	s.Require().NoError(err)
 	s.Equal(69, view.Hand.Pot, "the table's pot is untouched")
 	s.Equal(23, out.Data.Settings.Stake.Copper, "and so is the stake")
-}
-
-func (s *NumbersSuite) TestTheDefaultDeciderIgnoresThem() {
-	way, err := tableplay.DefaultDecider{}.Way(ctx(), &tableplay.WayAsk{Member: "guard-a", Numbers: map[string]int{"pot": 1 << 30}})
-	s.Require().NoError(err)
-	s.Equal(tableplay.WayBestTwo, way)
-	way, err = tableplay.DefaultDecider{}.Way(ctx(), &tableplay.WayAsk{Member: "guard-a"})
-	s.Require().NoError(err)
-	s.Equal(tableplay.WayBestTwo, way)
 }

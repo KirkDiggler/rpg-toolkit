@@ -96,8 +96,8 @@ func playTheFixedHand(t *testing.T, mod func(*tableplay.DealInput, *tableplay.Ke
 
 // TestAHandWithTheDefaultIsStepForStepAsOnMain pins a seeded hand of three
 // guards and one player, played to the settle, to a file written from the code
-// before a guard's way had a name: with no decider, and with the default one,
-// the hand is byte for byte what it was.
+// before a guard's way had a name: with no Teller the hand is byte for byte
+// what it was.
 func TestAHandWithTheDefaultIsStepForStepAsOnMain(t *testing.T) {
 	got := playTheFixedHand(t, nil)
 	if os.Getenv("UPDATE_GOLDEN") != "" {
@@ -105,15 +105,79 @@ func TestAHandWithTheDefaultIsStepForStepAsOnMain(t *testing.T) {
 	}
 	want, err := os.ReadFile(goldenDefaultHand)
 	require.NoError(t, err, "run once with UPDATE_GOLDEN=1 on the code before the change")
-	require.Equal(t, string(want), string(got), "a nil decider")
+	require.Equal(t, string(want), string(got), "a nil teller")
+}
 
-	withDefault := playTheFixedHand(t, func(deal *tableplay.DealInput, keep *tableplay.KeepInput) {
+// everyGuard answers every roll the same way, for any guard.
+type everyGuard struct{ answer string }
+
+func (e everyGuard) Tell(_ context.Context, in *tableplay.Telling) (*tableplay.Told, error) {
+	if in.Moment != tableplay.MomentRolled {
+		return &tableplay.Told{}, nil
+	}
+
+	return &tableplay.Told{Answer: json.RawMessage(e.answer)}, nil
+}
+
+// withoutMoved drops the record-only `moved` steps from a played hand's JSON:
+// what the table says it did with an answer is the one addition an answer
+// makes to the story.
+func withoutMoved(t *testing.T, raw []byte) []byte {
+	t.Helper()
+	var doc struct {
+		Story []json.RawMessage `json:"story"`
+		Data  json.RawMessage   `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	kept := doc.Story[:0:0]
+	for _, one := range doc.Story {
+		var probe struct {
+			Step struct {
+				Kind string `json:"kind"`
+			} `json:"step"`
+		}
+		require.NoError(t, json.Unmarshal(one, &probe))
+		if probe.Step.Kind != string(tableplay.StepMoved) {
+			kept = append(kept, one)
+		}
+	}
+	out, err := json.MarshalIndent(map[string]any{"story": kept, "data": doc.Data}, "", "  ")
+	require.NoError(t, err)
+
+	return append(out, '\n')
+}
+
+// TestTheDefaultKeepIsTheAnswerBestScoresTwo: a table whose every guard
+// answers `best_scores: 2` plays the very hand the table played before it had
+// answers, step for step, but for the record of what it did with each answer.
+func TestTheDefaultKeepIsTheAnswerBestScoresTwo(t *testing.T) {
+	want, err := os.ReadFile(goldenDefaultHand)
+	require.NoError(t, err)
+	answered := playTheFixedHand(t, func(deal *tableplay.DealInput, keep *tableplay.KeepInput) {
+		teller := everyGuard{`{"keep":{"best_scores":2}}`}
 		if deal != nil {
-			deal.Decider = tableplay.DefaultDecider{}
+			deal.Teller, deal.Checker = teller, newChecker(t)
 		}
 		if keep != nil {
-			keep.Decider = tableplay.DefaultDecider{}
+			keep.Teller, keep.Checker = teller, newChecker(t)
 		}
 	})
-	require.Equal(t, string(want), string(withDefault), "the default decider")
+	require.Contains(t, string(answered), `"moved"`, "positive first: the answers were carried out and recorded")
+	require.Equal(t, string(want), string(withoutMoved(t, answered)))
+}
+
+// Asking tells nobody: a Teller that answers nothing leaves the very story, and
+// the very sitting, a nil Teller does.
+func TestAskingTellsNobody(t *testing.T) {
+	want, err := os.ReadFile(goldenDefaultHand)
+	require.NoError(t, err)
+	asked := playTheFixedHand(t, func(deal *tableplay.DealInput, keep *tableplay.KeepInput) {
+		if deal != nil {
+			deal.Teller, deal.Checker = &scriptTeller{}, newChecker(t)
+		}
+		if keep != nil {
+			keep.Teller, keep.Checker = &scriptTeller{}, newChecker(t)
+		}
+	})
+	require.Equal(t, string(want), string(asked))
 }

@@ -51,8 +51,11 @@ var (
 	ErrTableClosed = errors.New("dnd5e tableplay: the table is closed")
 	// ErrBadAmount is returned for coins below one, or more than a pot holds.
 	ErrBadAmount = errors.New("dnd5e tableplay: bad amount")
-	// ErrUnknownWay is returned when a decider names a way of playing no way answers to.
-	ErrUnknownWay = errors.New("dnd5e tableplay: unknown way of playing")
+	// ErrBadAnswer is returned when an answer a guard gave cannot be read, says
+	// nothing, asks for what the game cannot do (a face the die does not have,
+	// a turn with none left), or arrives where it cannot be carried out. The
+	// verb ends with it and nothing has changed.
+	ErrBadAnswer = errors.New("dnd5e tableplay: bad answer")
 	// ErrNotInHand is returned when a seat is not in the open hand.
 	ErrNotInHand = errors.New("dnd5e tableplay: not in this hand")
 )
