@@ -620,7 +620,6 @@ func foldRoutine(g Group) Item {
 	var keys []string
 	memory := Item{Text: "Memory (it is the runner):", Base: base + ".recipe.bag."}
 	gives := Item{Text: "What entering a state gives:", Base: base + ".outcomes."}
-	var answered []Item
 	for _, st := range g.Statements {
 		switch st.Kind {
 		case KindRoutineFlag:
@@ -629,10 +628,6 @@ func foldRoutine(g Group) Item {
 			head.Text += " — " + st.fold.text
 			head.Paths = []string{st.Path}
 		case KindRoutineState:
-			if st.fold.answers != "" {
-				answered = append(answered, Item{Text: fmt.Sprintf("In %s, when a game asks how it plays, it rolls the list %s.",
-					quote(st.fold.state), quote(st.fold.answers)), Paths: []string{st.Path}})
-			}
 			if st.fold.text == "final" {
 				finals = append(finals, quote(st.fold.state))
 				finalPaths = append(finalPaths, st.Path)
@@ -672,7 +667,6 @@ func foldRoutine(g Group) Item {
 	for _, st := range sortedKeys(statePath) {
 		states.Items = append(states.Items, Item{Text: fmt.Sprintf("In %s it listens for nothing.", quote(st)), Paths: []string{statePath[st]}})
 	}
-	states.Items = append(states.Items, answered...)
 	if len(finals) > 0 {
 		states.Items = append(states.Items, Item{Text: joinAnd(finals) + " final.", Paths: finalPaths})
 	}

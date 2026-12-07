@@ -148,15 +148,7 @@ func newBehaviorRuntimeFor(in *BehaviorInput, progress *behavior.ComposerData, s
 		if err := guardWordsOf(&spec.Recipe, naming); err != nil {
 			return nil, fmt.Errorf("behaviors %q %w", spec.ID, err)
 		}
-		// A LIST A STATE NAMES FOR THE TABLE'S ASK IS JUDGED AS THE TABLE'S OWN
-		// LIST IS: it holds `play` rows and nothing else.
-		playLists := map[AnswerKey]bool{}
-		for _, st := range spec.Recipe.States {
-			if list := st.Answers[string(AnswerTable)]; list != "" {
-				playLists[AnswerKey(list)] = true
-			}
-		}
-		if err := judgeLists(&spec, &bound, senders, playLists, moments, creature); err != nil {
+		if err := judgeLists(&spec, &bound, senders, moments, creature); err != nil {
 			return nil, err
 		}
 		for beat, definition := range vocabularyFor(&spec.Recipe).Beats {
@@ -299,17 +291,15 @@ func checkListSenders(spec *behavior.InstanceSpec, bound *BoundBehavior, senders
 	return nil
 }
 
-// checkStateLists refuses a state that names a list the routine lacks.
+// checkStateLists refuses a state that names a list for the table's ask
+// (`State.Answers`): that side door is retired, and a guard's style must not
+// vanish from a site that loads, so the state is refused by name and told what
+// to write instead.
 func checkStateLists(spec *behavior.InstanceSpec) error {
-	// A STATE THAT NAMES A LIST NAMES ONE THE ROUTINE HAS: an ask answered
-	// from a list that is not there would answer nothing, quietly.
 	for _, name := range slices.Sorted(maps.Keys(spec.Recipe.States)) {
 		for _, key := range slices.Sorted(maps.Keys(spec.Recipe.States[name].Answers)) {
-			list := spec.Recipe.States[name].Answers[key]
-			if _, ok := spec.Table[AnswerKey(list)]; !ok {
-				return fmt.Errorf("behaviors %q: state %q answers %q from the list %q, and the routine has no such list: %w",
-					spec.ID, name, key, list, ErrInvalidData)
-			}
+			return fmt.Errorf("behaviors %q: state %q answers %q from the list %q, which is retired: "+RetiredStateAnswers+": %w",
+				spec.ID, name, key, spec.Recipe.States[name].Answers[key], ErrBadAnswer)
 		}
 	}
 	return nil
@@ -317,7 +307,7 @@ func checkStateLists(spec *behavior.InstanceSpec) error {
 
 // judgeLists asks each list of a routine's table its sender's rules: the
 // world's unless [BoundBehavior.Lists] names another.
-func judgeLists(spec *behavior.InstanceSpec, bound *BoundBehavior, senders SenderSet, playLists map[AnswerKey]bool, moments map[string]BeatWord, creature MemberID) error {
+func judgeLists(spec *behavior.InstanceSpec, bound *BoundBehavior, senders SenderSet, moments map[string]BeatWord, creature MemberID) error {
 	for key := range bound.Lists {
 		if _, has := spec.Table[key]; !has {
 			return fmt.Errorf("behaviors %q: %q names a sender for the list %q, and the routine has no such list: %w",
@@ -333,18 +323,14 @@ func judgeLists(spec *behavior.InstanceSpec, bound *BoundBehavior, senders Sende
 		if isOptionKey(key) || IsRetiredTableKey(key) {
 			return fmt.Errorf("behaviors %q: invalid ordinary table key %q: %w", spec.ID, key, ErrBadAnswer)
 		}
-		judged := key
-		if playLists[key] {
-			judged = AnswerTable
+		if err := checkNumberRows(spec, key, rows, sender); err != nil {
+			return err
 		}
-		if err := checkNotedRows(spec, key, rows, moments, key == AnswerTable || playLists[key]); err != nil {
+		if err := checkNotedRows(spec, key, rows, moments); err != nil {
 			return err
 		}
 		for index, row := range rows {
-			if err := validateRowFor(sender, creature, judged, index, row); err != nil {
-				if judged != key {
-					return fmt.Errorf("behaviors %q: the list %q, which a state answers the table from: %w", spec.ID, key, err)
-				}
+			if err := validateRowFor(sender, creature, key, index, row); err != nil {
 				return fmt.Errorf("behaviors %q: %w", spec.ID, err)
 			}
 		}
@@ -518,21 +504,13 @@ func (m *memberRecord) behaviorNamesThreat() bool {
 // ([GuardWordsRefusalAt]) and says its sentence. The pickers are the beats of
 // the routine's steps that `pick` the list, and `time` and `turn` for the
 // world's own `time` list, which the clock picks.
-func checkNotedRows(spec *behavior.InstanceSpec, key AnswerKey, rows []Answer, moments map[string]BeatWord, tableAsk bool) error {
+func checkNotedRows(spec *behavior.InstanceSpec, key AnswerKey, rows []Answer, moments map[string]BeatWord) error {
 	if !rowsAskNoted(rows) {
 		return nil
 	}
 	pickers := pickersOf(&spec.Recipe, key)
 	if key == AnswerTime {
 		pickers = append(pickers, beatTime, beatTurn)
-	}
-	// THE TABLE'S ASK PICKS A LIST TOO, AND NAMES NOBODY: the `table` list, and a
-	// list a state names for the table's ask, are read by an ask that carries
-	// no one the moment is about. This branch goes with the table's side door
-	// (S6b-2), which is its only reader.
-	if tableAsk {
-		return fmt.Errorf("behaviors %q: the list %q has a row that asks what he has `noted` about the one the moment is about, and the table's ask picks it and is about nobody: "+
-			"a `noted` row is read on a list picked only on %s: %w", spec.ID, key, joinWords(namingPickers(moments), "and"), ErrBadAnswer)
 	}
 	for _, on := range pickers {
 		named := false
@@ -605,4 +583,46 @@ func rowsAskNoted(rows []Answer) bool {
 	}
 
 	return false
+}
+
+// checkNumberRows refuses a row that asks a `number` its list's sender does not
+// hand: a condition is refused in a list where nothing could ever make it true.
+// The world hands no numbers (a number is a sender's notice, handed to a
+// landing), so a `number` row in a world list could never hold; another sender
+// declares the numbers it hands ([Sender.Notices]). A group's rows, a group's
+// own `when` and a `not` are asked as the row is.
+func checkNumberRows(spec *behavior.InstanceSpec, key AnswerKey, rows []Answer, sender Sender) error {
+	handed := sender.Notices()
+	var asked func(w *When) error
+	asked = func(w *When) error {
+		if w == nil {
+			return nil
+		}
+		if w.Number != nil && !slices.Contains(handed, w.Number.Name) {
+			if sender.Name() == SenderWorld {
+				return fmt.Errorf("behaviors %q: the list %q has a row that asks `number: %s`, and the world hands no numbers, so it could never be true: "+
+					"a number is handed by a sender, in a list that states one (`from: <sender>`): %w", spec.ID, key, w.Number.Name, ErrBadAnswer)
+			}
+			hands := "none"
+			if len(handed) > 0 {
+				hands = joinWords(handed, "and")
+			}
+			return fmt.Errorf("behaviors %q: the list %q has a row that asks `number: %s`, which the sender %q does not hand (it hands %s): %w",
+				spec.ID, key, w.Number.Name, sender.Name(), hands, ErrBadAnswer)
+		}
+
+		return asked(w.Not)
+	}
+	for _, row := range rows {
+		for i := range row.When {
+			if err := asked(&row.When[i]); err != nil {
+				return err
+			}
+		}
+		if err := checkNumberRows(spec, key, row.Rows, sender); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

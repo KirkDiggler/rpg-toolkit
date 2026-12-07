@@ -281,8 +281,8 @@ The words are `hold`, `attack`, `toward`, `dash`, `activate`, `away`, `search`, 
 `flee` (a `dash` is a run at `toward`'s selectors: twice the movement, no swing
 that turn; `activate: <word>` names an ability as a stat block's `lets` writes it,
 and is on a creature's table only when the host says it can pay for it, which
-nothing does yet; `play: <way>` names a way of playing a game and is legal under the
-`table` key alone, which `Encounter.AnswerNow` asks, telling nobody), and a selector names a creature, an authored cell, an authored route, or where a
+nothing does yet; a style of play is a bundle of a sender's rows in a list that states
+its sender, `from: <sender>`: the old `play: <way>` is refused by name), and a selector names a creature, an authored cell, an authored route, or where a
 sound was heard. A creature that walks to where it last saw somebody, or to
 where a clang rang, and finds nobody there holds. `alarm`, `lure` and
 `pretend` are designed and refused by name; `patrol` is refused with what to

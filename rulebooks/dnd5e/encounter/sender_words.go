@@ -53,10 +53,6 @@ func (worldSender) Words(in *RowWordsInput) (*RowWords, error) {
 		full = append(full, "activates "+saidWords(a.Activate)+", when it has that ability and can pay for it")
 		folded = append(folded, "activates "+saidWords(a.Activate))
 	}
-	if a.Play != "" {
-		full = append(full, "plays the way "+saidWords(a.Play)+" when a table asks how it plays")
-		folded = append(folded, "plays "+quoteWord(a.Play))
-	}
 	if a.Away != nil {
 		full = append(full, "moves away from "+selectorWords(a.Away, in.Who, in.Actor))
 		folded = append(folded, "moves away from "+shortSelectorWords(a.Away, in.Actor))

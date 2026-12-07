@@ -6,8 +6,6 @@ package dungeonspec
 import (
 	"fmt"
 	"slices"
-	"sort"
-	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -40,80 +38,10 @@ type GameSpec struct {
 	// composition's.
 	Cheats []CheatSpec `yaml:"cheats,omitempty" json:"cheats,omitempty"`
 
-	// Ways are the ways of playing this game defines beside the built-in ones,
-	// each under the author's own name (rpg-project#1562): a guard's `play:`
-	// may name them. Carried; what a way keeps is the rulebook's.
-	Ways map[string]WaySpec `yaml:"ways,omitempty" json:"ways,omitempty"`
-}
-
-// WaySpec is one way of playing a game defines: a keep rule, and exactly one
-// of its two spellings. `keep` names a built-in rule (best-two, careful,
-// reckless); `keepFaces` lists the author's own faces, and the guard keeps
-// every die showing one of them. The casing follows this dialect's own
-// (`keepAtLeast`, `faceScores`, `usesPerHand`).
-type WaySpec struct {
-	Keep      string `yaml:"keep,omitempty" json:"keep,omitempty"`
-	KeepFaces []int  `yaml:"keepFaces,omitempty" json:"keepFaces,omitempty"`
-
-	// Watch is when a guard playing this way watches the hand (rpg-project#1562,
-	// part 2): `always`, or `{ potAtLeast: "4 sp" }`. Left out, the way never
-	// watches.
-	Watch *WatchSpec `yaml:"watch,omitempty" json:"watch,omitempty"`
-
-	// Turn is whether a guard playing this way turns a die under his cup: the
-	// one word `worst` turns his worst-scoring die to the best-scoring face.
-	// Left out, the way never turns. It needs a game that defines a cheat of
-	// kind `turn`; a TABLE that does not allow the cheat simply never lets
-	// the guard turn, as it does not let a player.
-	Turn string `yaml:"turn,omitempty" json:"turn,omitempty"`
-}
-
-// WatchSpec is when a way watches: the word `always`, or a mapping with the
-// pot, in coins written as a stake is ("4 sp"). It reads itself by hand
-// because the word and the mapping are two spellings of one key; each is the
-// ONE way to write its thing, so the mapping takes only `potAtLeast`. An empty
-// mapping, a word other than `always` and a pot that is not coins are carried
-// to be refused at the way's own path ([wayWatchValues]).
-type WatchSpec struct {
-	Always     bool   `yaml:"-" json:"always,omitempty"`
-	PotAtLeast string `yaml:"potAtLeast,omitempty" json:"potAtLeast,omitempty"`
-
-	// Word is a bare word that was written in place of `always`, kept only so
-	// the refusal can quote it.
-	Word string `yaml:"-" json:"-"`
-}
-
-// UnmarshalYAML reads `watch: always` or `watch: { potAtLeast: "4 sp" }`.
-func (w *WatchSpec) UnmarshalYAML(value *yaml.Node) error {
-	switch value.Kind {
-	case yaml.ScalarNode:
-		if value.Value == "always" {
-			w.Always = true
-		} else {
-			w.Word = value.Value
-		}
-
-		return nil
-	case yaml.MappingNode:
-		for i := 0; i < len(value.Content); i += 2 {
-			switch key := value.Content[i].Value; key {
-			case "potAtLeast":
-			default:
-				return fmt.Errorf("line %d: field %s not found in type dungeonspec.WatchSpec", value.Content[i].Line, key)
-			}
-		}
-		var obj struct {
-			PotAtLeast string `yaml:"potAtLeast"`
-		}
-		if err := value.Decode(&obj); err != nil {
-			return err
-		}
-		w.PotAtLeast = obj.PotAtLeast
-
-		return nil
-	}
-
-	return fmt.Errorf("line %d: a watch is `always` or { potAtLeast: \"4 sp\" }", value.Line)
+	// Ways is the retired `ways:` of a game: the KEY'S PRESENCE is refused by
+	// name, empty or not ([waysAreRetired]), so a file never carries it. A node
+	// is the one field that still knows a key written with no value.
+	Ways yaml.Node `yaml:"ways,omitempty" json:"-"`
 }
 
 // CheatSpec is one cheat a game defines: its name, what it does, and the skill
@@ -198,33 +126,6 @@ type CompiledGame struct {
 	// Cheats are the game's cheats, each with its skill filled in, left out
 	// when the game defines none.
 	Cheats []CompiledCheat `json:"cheats,omitempty"`
-
-	// Ways are the game's authored ways of playing, by name, left out when it
-	// defines none: the shape the session maps onto the rulebook's own.
-	Ways map[string]CompiledWay `json:"ways,omitempty"`
-}
-
-// CompiledWay is one authored way: a built-in keep rule by name, or the faces
-// to keep. Exactly one is set.
-type CompiledWay struct {
-	Keep      string `json:"keep,omitempty"`
-	KeepFaces []int  `json:"keepFaces,omitempty"`
-
-	// Watch is when the way watches, left out when it never does: the shape
-	// that maps one to one onto the rulebook's own.
-	Watch *CompiledWatch `json:"watch,omitempty"`
-
-	// Turn is the word of how the way turns a die, left out when it never does.
-	Turn string `json:"turn,omitempty"`
-}
-
-// CompiledWatch is when a way watches: every hand, or when the pot at the
-// guard's decision is at least PotAtLeast, coins as the author wrote them
-// ("4 sp"), as a table's stake is carried; the host reads the unit and turns
-// it into copper at launch. Exactly one is set.
-type CompiledWatch struct {
-	Always     bool   `json:"always,omitempty"`
-	PotAtLeast string `json:"potAtLeast,omitempty"`
 }
 
 // CompiledCheat is one cheat a game defines: a name, what it does (`turn`),
@@ -323,7 +224,6 @@ func gameTableValues(s *SingleRoomSpec, g *grammar, add errSink) {
 			}
 		}
 	}
-	seatedWayValues(s, g, seatedAt, add)
 }
 
 // tableCheatValues judges the cheats a table lists: each must be one its game
@@ -344,6 +244,9 @@ func tableCheatValues(p string, t GameTableSpec, game GameSpec, add errSink) {
 // gameValues judges one authored game's numbers.
 func gameValues(id string, game GameSpec, add errSink) {
 	p := "games." + id
+	if game.Ways.Kind != 0 {
+		add(p+".ways", waysAreRetired)
+	}
 	if game.Name == "" {
 		add(p+".name", "a game needs a name: the words a player sees")
 	}
@@ -386,180 +289,8 @@ func gameValues(id string, game GameSpec, add errSink) {
 			add(cp+".skill", fmt.Sprintf("%q is not a skill: a cheat rolls one of the rulebook's skills, like sleight-of-hand", c.Skill))
 		}
 	}
-	wayValues(p, game, add)
 	if game.RollBeatSeconds < 0 {
 		add(p+".rollBeatSeconds", "rollBeatSeconds is how many seconds a roll stays under the cup, zero or more: write `rollBeatSeconds: 3`")
-	}
-}
-
-// wayValues judges the ways one game defines: a name that is blank or a
-// built-in's, a rule that is neither or both, a rule that is not a built-in,
-// and faces that are empty, repeated or not faces of the game's die.
-func wayValues(p string, game GameSpec, add errSink) {
-	for _, name := range sortedKeys(game.Ways) {
-		w := game.Ways[name]
-		wp := p + ".ways." + name
-		if name != "" {
-			wayWatchValues(wp, name, w.Watch, add)
-			wayTurnValues(wp, name, strings.TrimPrefix(p, "games."), game, w.Turn, add)
-		}
-		switch {
-		case name == "":
-			add(p+".ways", "a way needs a name: the word a guard's `play:` names it by")
-			continue
-		case slices.Contains(BuiltInWays, name):
-			add(wp, fmt.Sprintf("%q is a built-in way and exists without a definition: give your way a name of its own", name))
-			continue
-		case w.Keep != "" && w.KeepFaces != nil:
-			add(wp, fmt.Sprintf("way %q names both `keep` and `keepFaces`: write one", name))
-			continue
-		case w.Keep == "" && w.KeepFaces == nil:
-			add(wp, fmt.Sprintf("way %q keeps nothing: write `keep:` (one of %s) or `keepFaces:`", name, strings.Join(BuiltInWays, ", ")))
-			continue
-		case w.Keep != "" && !slices.Contains(BuiltInWays, w.Keep):
-			add(wp+".keep", fmt.Sprintf("%q is not a keep rule: they are %s", w.Keep, strings.Join(BuiltInWays, ", ")))
-			continue
-		case w.KeepFaces != nil && len(w.KeepFaces) == 0:
-			add(wp+".keepFaces", fmt.Sprintf("way %q lists no faces: list at least one, or write `keep:`", name))
-			continue
-		}
-		for i, face := range w.KeepFaces {
-			switch {
-			case game.Sides >= 2 && (face < 1 || face > game.Sides):
-				add(fmt.Sprintf("%s.keepFaces[%d]", wp, i), fmt.Sprintf("%d is not a face of the die: they are 1 to %d", face, game.Sides))
-			case slices.Contains(w.KeepFaces[:i], face):
-				add(fmt.Sprintf("%s.keepFaces[%d]", wp, i), fmt.Sprintf("face %d is listed twice", face))
-			}
-		}
-	}
-}
-
-// WayTurnWords are the words a way's `turn` may be: the one way there is to
-// turn a die. The refusal lists them from here.
-var WayTurnWords = []string{"worst"}
-
-// wayTurnValues judges one way's turn: a word there is, on a game that defines
-// a cheat to turn with. A table that does not allow the cheat is not judged
-// here: that guard never turns, the table's choice, as it is for a player.
-func wayTurnValues(wp, name, gameID string, game GameSpec, turn string, add errSink) {
-	switch {
-	case turn == "":
-	case !slices.Contains(WayTurnWords, turn):
-		add(wp+".turn", fmt.Sprintf("way %q turns %q, which is not a way to turn: they are %s", name, turn, strings.Join(WayTurnWords, ", ")))
-	case !slices.ContainsFunc(game.Cheats, func(c CheatSpec) bool { return c.Kind == cheatKindTurn }):
-		add(wp+".turn", fmt.Sprintf("way %q turns a die, and game %q defines no cheat of kind %q to turn with: add one under the game's `cheats:`", name, gameID, cheatKindTurn))
-	}
-}
-
-// wayWatchValues judges one way's watch: the way watches in one form or none.
-// The reasons are the rulebook's own, in the file's words.
-func wayWatchValues(wp, name string, w *WatchSpec, add errSink) {
-	switch {
-	case w == nil:
-	case w.Word != "":
-		add(wp+".watch", fmt.Sprintf("%q is not a way of watching: write `watch: always` or `watch: { potAtLeast: \"4 sp\" }`", w.Word))
-	case w.Always:
-	case w.PotAtLeast == "":
-		add(wp+".watch", fmt.Sprintf("way %q has a watch that says nothing: write `watch: always` or `watch: { potAtLeast: \"4 sp\" }`", name))
-	default:
-		if encounter.CoinsRefusal(w.PotAtLeast) != "" {
-			add(wp+".watch.potAtLeast", `the pot is not an amount of coins: write an amount of coins, as "4 sp"`)
-		}
-	}
-}
-
-// compiledWatch is the watch as written, nil for none.
-func compiledWatch(w *WatchSpec) *CompiledWatch {
-	if w == nil {
-		return nil
-	}
-	if w.Always {
-		return &CompiledWatch{Always: true}
-	}
-
-	return &CompiledWatch{PotAtLeast: strings.TrimSpace(w.PotAtLeast)}
-}
-
-// gameWayNames is every way name any game of the site defines, sorted: what a
-// shared table's `play:` may name before a creature's own game is known.
-func gameWayNames(games map[string]GameSpec) []string {
-	seen := map[string]bool{}
-	for _, game := range games {
-		for name := range game.Ways {
-			seen[name] = true
-		}
-	}
-
-	return sortedKeys(seen)
-}
-
-// playWordsOf is every `play:` a creature's tables name, with where it is
-// written: the rows of the `table` key of each definition its bindings use,
-// groups and bundle rows included.
-func playWordsOf(s *SingleRoomSpec, member string) []playWord {
-	// A creature with NO binding entry is judged too: its zero binding has no
-	// faction, [sideOf] reads that as monsters, and the compiler binds the
-	// monsters faction's behaviors to it.
-	// THE BEHAVIORS THE COMPILER WILL GIVE THE CREATURE, not only the ones its
-	// binding lists: a binding with none gets its faction's, resolved by the
-	// one function [roomBehaviorInput] binds from (rpg-project#1562).
-	uses := behaviorSourceOf(s, member).Uses
-	if uses == nil {
-		return nil
-	}
-	var out []playWord
-	for _, use := range *uses {
-		def, ok := s.BehaviorDefinitions[use.Use]
-		if !ok {
-			continue
-		}
-		var walk func(path string, rows []AnswerSpec)
-		walk = func(path string, rows []AnswerSpec) {
-			for i, row := range rows {
-				rp := fmt.Sprintf("%s[%d]", path, i)
-				if row.Play != nil {
-					out = append(out, playWord{path: rp + ".play", word: strings.TrimSpace(*row.Play)})
-				}
-				walk(rp+".rows", row.Rows)
-			}
-		}
-		walk("behaviorDefinitions."+use.Use+".table.table", def.table["table"])
-		// EVERY LIST A STATE NAMES for the table's ask is a list his `play:` rows
-		// live in, each judged against the game he sits at as the table's is.
-		for _, sp := range statePlaysOf(def) {
-			walk("behaviorDefinitions."+use.Use+".table."+sp.list, def.table[sp.list])
-		}
-	}
-
-	return out
-}
-
-type playWord struct{ path, word string }
-
-// seatedWayValues judges every creature's `play:` words against the game it
-// sits at. A creature sits in at most one seat (refused above), so it has at
-// most one game: it may name a built-in or a way that game defines. A
-// creature seated nowhere may name only built-ins. A shared definition used
-// by creatures at different games is judged once per creature, each against
-// its own.
-func seatedWayValues(s *SingleRoomSpec, g *grammar, seatedAt map[string]string, add errSink) {
-	for _, m := range g.members.all {
-		words := playWordsOf(s, m.id)
-		if len(words) == 0 {
-			continue
-		}
-		allowed := slices.Clone(BuiltInWays)
-		where := fmt.Sprintf("creature %q, which sits at no table, so it may name only the built-in ways", m.id)
-		if gameID, seated := seatedAt[m.id]; seated {
-			allowed = append(allowed, sortedKeys(s.Games[gameID].Ways)...)
-			where = fmt.Sprintf("creature %q, which sits at a table of game %q", m.id, gameID)
-		}
-		sort.Strings(allowed)
-		for _, w := range words {
-			if w.word != "" && !slices.Contains(allowed, w.word) {
-				add(w.path, fmt.Sprintf("%q is not a way for %s: they are %s", w.word, where, strings.Join(allowed, ", ")))
-			}
-		}
 	}
 }
 
@@ -594,7 +325,7 @@ func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []
 				ID: t.Game, Name: spec.Name, Dice: spec.Dice, Sides: spec.Sides,
 				KeepAtLeast: spec.KeepAtLeast, FaceScores: slices.Clone(spec.FaceScores),
 				Wins: spec.Wins, Slots: slices.Clone(spec.Slots), RollBeatSeconds: spec.RollBeatSeconds,
-				Cheats: compiledCheats(spec.Cheats), Ways: compiledWays(spec.Ways),
+				Cheats: compiledCheats(spec.Cheats),
 			},
 			Pay:     t.Pay,
 			Stake:   t.Stake,
@@ -604,19 +335,6 @@ func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []
 
 			CaughtTopic: t.CaughtTopic,
 		})
-	}
-
-	return out
-}
-
-// compiledWays copies a game's ways, nil for none.
-func compiledWays(ways map[string]WaySpec) map[string]CompiledWay {
-	if len(ways) == 0 {
-		return nil
-	}
-	out := make(map[string]CompiledWay, len(ways))
-	for name, w := range ways {
-		out[name] = CompiledWay{Keep: w.Keep, KeepFaces: slices.Clone(w.KeepFaces), Watch: compiledWatch(w.Watch), Turn: w.Turn}
 	}
 
 	return out

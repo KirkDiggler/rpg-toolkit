@@ -1232,10 +1232,6 @@ func answerOf(entry AnswerSpec, o encounter.Orientation) encounter.Answer {
 	if entry.Activate != nil {
 		activate = strings.TrimSpace(*entry.Activate)
 	}
-	play := ""
-	if entry.Play != nil {
-		play = strings.TrimSpace(*entry.Play)
-	}
 
 	return encounter.Answer{
 		Activity: activity,
@@ -1250,7 +1246,6 @@ func answerOf(entry AnswerSpec, o encounter.Orientation) encounter.Answer {
 		Toward:   selectorOf(entry.Toward, o),
 		Dash:     selectorOf(entry.Dash, o),
 		Activate: activate,
-		Play:     play,
 		Away:     selectorOf(entry.Away, o),
 		Search:   search,
 	}

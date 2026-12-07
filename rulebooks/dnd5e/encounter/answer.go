@@ -470,13 +470,13 @@ type answeredBy struct {
 	// empty for a spoken answer and for an intent that names nobody.
 	target MemberID
 
-	// numbers are the numbers the asker handed this ask ([AnswerNowInput.Numbers]),
+	// numbers are the numbers a sender handed a landing ([LandInput.Notices]),
 	// said in the record so a timeline can show why a row was chosen. Nil for
 	// every other pick.
 	numbers map[string]int
 
 	// source is where the chosen row came from, for an ask answered through
-	// [Encounter.AnswerNow]: the routine, its state and the list. Nil for every
+	// [Encounter.Land]: the routine, its state and the list. Nil for every
 	// other pick, whose beat is what it always was.
 	source *answerSource
 
@@ -528,15 +528,12 @@ func answeredBeatBody(by answeredBy, chosen *Pick) map[string]interface{} {
 		"say":        chosen.Answer.Say,
 		"fact":       string(chosen.Answer.Fact),
 	}
-	// WHERE THE ROW CAME FROM, for an ask answered at a table: the routine, the
-	// state it was in, the list, and where that list starts in the joined rows
-	// `entry` and `candidates` index (the `table` beat before this one names the
-	// same runs, so the index within the list is entry less from).
+	// WHERE THE ROW CAME FROM, for a landing: the routine, the state it was in
+	// and the list (`entry` and `candidates` index that list's rows).
 	if by.source != nil {
 		body["routine"] = by.source.Routine
 		body["state"] = by.source.State
 		body["list"] = string(by.source.List)
-		body["from"] = by.source.From
 	}
 	// THE NUMBERS HANDED, only when some were, sorted by name: a beat written
 	// without them is byte-identical to one written before they existed.
@@ -562,11 +559,6 @@ func answeredBeatBody(by answeredBy, chosen *Pick) map[string]interface{} {
 	// `word` is already `activate`, and this is which ability.
 	if chosen.Answer.Activate != "" {
 		body["ability"] = chosen.Answer.Activate
-	}
-	// THE WAY A ROW PLAYS, only for a row that plays (rpg-project#1560): the
-	// `word` is already `play`, and this is which way.
-	if chosen.Answer.Play != "" {
-		body["play"] = chosen.Answer.Play
 	}
 
 	return body
@@ -631,7 +623,6 @@ func (e *Encounter) appendTemperedBeat(
 // The words of a typed row a sender's legality rule names.
 const (
 	wordFlee     = "flee"
-	wordPlay     = "play"
 	wordActivate = "activate"
 	wordAttack   = "attack"
 	wordHold     = "hold"
@@ -660,8 +651,6 @@ func answerWord(entry Answer) string {
 		return wordDash
 	case entry.Activate != "":
 		return wordActivate
-	case entry.Play != "":
-		return wordPlay
 	case entry.Away != nil:
 		return wordAway
 	case entry.Search != nil:
@@ -793,6 +782,11 @@ func validateRow(sender Sender, key AnswerKey, i int, entry Answer) error {
 func validateRowFor(sender Sender, creature MemberID, key AnswerKey, i int, entry Answer) error {
 	if entry.Weight < 1 {
 		return fmt.Errorf("answer %q entry %d weighs %d: %w", key, i, entry.Weight, ErrBadAnswer)
+	}
+	// THE RETIRED WORD FIRST, IN ANY LIST, whoever owns it: a sender would
+	// refuse a `play` in its own words and leave out what to write instead.
+	if entry.Play != "" {
+		return fmt.Errorf("answer %q entry %d: `play` is retired: "+RetiredPlay+": %w", key, i, ErrBadAnswer)
 	}
 	if err := validateLoudness(fmt.Sprintf("answer %q entry %d", key, i), entry.Loudness); err != nil {
 		return fmt.Errorf("%w: %w", err, ErrBadAnswer)
