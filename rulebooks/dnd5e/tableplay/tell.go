@@ -137,19 +137,12 @@ func (w *work) answerFor(guard string, moment Moment, raw json.RawMessage) (Answ
 	if err != nil {
 		return Answer{}, fmt.Errorf("tableplay: guard %s answers %s: %w", guard, moment, err)
 	}
-	// A TURN IS CLOSED WHEN NONE IS LEFT at the one moment that takes a turn,
-	// the roll; at a moment that takes none, a turn in an answer is skipped and
-	// recorded whether or not one is left, so a guard's row never fails the
-	// verb of the player whose move it is.
-	numbers, err := w.numbersFor(guard, w.rollNo)
-	if err != nil {
-		return Answer{}, err
-	}
-	if moment == MomentRolled && !AnswerOpen(raw, numbers) {
-		return Answer{}, fmt.Errorf("%w: guard %s answers %s with a turn, and none is left this hand",
-			ErrBadAnswer, guard, moment)
-	}
-
+	// HAVING NO TURN LEFT IS AN ORDINARY STATE OF A HAND, not an illegal answer:
+	// an answer that asks for a turn he cannot make is carried out without it,
+	// the skip and its reason recorded, so a guard's row never fails the verb
+	// of the player whose move it is. What is refused here is an answer illegal
+	// for the game itself (it cannot be read, a face the die lacks, a count out
+	// of range): that can only arrive if the site check was bypassed.
 	return a, nil
 }
 
