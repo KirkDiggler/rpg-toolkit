@@ -1166,7 +1166,9 @@ func (g *grammar) answerEntry(at string, key string, entry AnswerSpec) {
 		return
 	// A line's row that reveals or relocates does something
 	// (rpg-project#958), with or without words.
-	case len(words) == 0 && entry.Say == "" && entry.Tells == "" && entry.Relocate == nil && entry.ApplyStatus == nil:
+	case len(words) == 0 && entry.Say == "" && entry.Tells == "" && entry.Relocate == nil && entry.ApplyStatus == nil && entry.Stated == nil:
+		// A STATED ROW'S ANSWER IS ITS SENDER'S: whether it does anything is the
+		// sender's to say, at the compile.
 		g.fail(at, "this entry does nothing and says nothing (line %d)", entry.Line)
 
 		return

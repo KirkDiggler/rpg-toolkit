@@ -79,22 +79,44 @@ func loweredTable(on map[string]RowList, senders *siteSenders, o encounter.Orien
 		}
 		sender, known := senders.set.Of(name)
 		if !known {
-			return nil, nil, fmt.Errorf("the list %q states the sender %q, which this check was not given: a site with a list from a sender loads only where the host passes that sender (LoadWith)", key, name)
+			return nil, nil, fmt.Errorf("the list %q states the sender %q, which this check was not given: "+
+				"a site with a list from a sender loads only where the host passes that sender (LoadWith)", key, name)
 		}
-		for i, row := range rows {
-			raw, err := statedKeysJSON(row.Stated)
-			if err != nil {
-				return nil, nil, fmt.Errorf("the list %q row %d (line %d): %w", key, i+1, row.Line, err)
-			}
-			host, err := sender.Decode(raw)
-			if err != nil {
-				return nil, nil, fmt.Errorf("the list %q row %d (line %d) is not a word of %s: %w", key, i+1, row.Line, name, err)
-			}
-			table[encounter.AnswerKey(key)][i].Host = slices.Clone(host)
+		if err := decodeStatedRows(key, rows, table[encounter.AnswerKey(key)], sender, name); err != nil {
+			return nil, nil, err
 		}
 	}
 
 	return table, lists, nil
+}
+
+// decodeStatedRows hands each stated row's own keys to its sender, a bundle's
+// rows inside a group included, and writes the canonical answer onto the
+// compiled row beside it.
+func decodeStatedRows(list string, rows []AnswerSpec, compiled []encounter.Answer, sender encounter.Sender, name encounter.SenderName) error {
+	for i, row := range rows {
+		if row.Use != nil {
+			if err := decodeStatedRows(list, row.Rows, compiled[i].Rows, sender, name); err != nil {
+				return err
+			}
+
+			continue
+		}
+		if row.Stated == nil {
+			continue
+		}
+		raw, err := statedKeysJSON(row.Stated)
+		if err != nil {
+			return fmt.Errorf("the list %q row %d (line %d): %w", list, i+1, row.Line, err)
+		}
+		host, err := sender.Decode(raw)
+		if err != nil {
+			return fmt.Errorf("the list %q row %d (line %d) is not a word of %s: %w", list, i+1, row.Line, name, err)
+		}
+		compiled[i].Host = slices.Clone(host)
+	}
+
+	return nil
 }
 
 // statedKeysJSON is a stated row's own keys as the JSON the sender decodes:

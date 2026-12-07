@@ -53,7 +53,7 @@ const (
 // sharedRowKeys are the keys of a row that every sender shares: the machine's
 // own (a weight, a condition) and what a row says. Everything else in a stated
 // row is the sender's word.
-var sharedRowKeys = []string{"weight", "when", "say", "loudness", "activity", "use", "with", "as"}
+var sharedRowKeys = []string{"weight", "when", "say", "loudness", "activity", "use", "with", "as"} //nolint:goconst // the row keys, as the dialect writes them
 
 // UnmarshalYAML reads a bare list (a sequence) as it always was, or a list
 // that states its sender (a mapping of `from` and `rows`).

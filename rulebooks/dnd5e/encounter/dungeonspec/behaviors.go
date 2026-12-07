@@ -374,7 +374,9 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 				out.Input.Instances = append(out.Input.Instances, bound)
 				continue
 			}
-			if _, err := encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{Behaviors: encounter.BehaviorInput{Instances: []encounter.BoundBehavior{bound}}, Senders: in.Senders.senderList()}); err != nil {
+			if _, err := encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{
+				Behaviors: encounter.BehaviorInput{Instances: []encounter.BoundBehavior{bound}}, Senders: in.Senders.senderList(),
+			}); err != nil {
 				// A REFUSED STEP IS THE DEFINITION'S, AT ITS OWN PATH
 				// (rpg-project#997): a native recipe's steps are the
 				// author's, so each placed refusal is reported where the
@@ -497,8 +499,11 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 	if in.Senders == nil && behaviorsState(out.Input) {
 		return out, nil
 	}
-	if _, err := encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{Behaviors: *out.Input, BlockingStates: out.BlockingStates, Posts: out.Posts, Outcomes: out.Outcomes, RoleOutcomes: out.RoleOutcomes,
-		Senders: in.Senders.senderList(), Creature: encounter.MemberID(in.Creature)}); err != nil {
+	if _, err := encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{
+		Behaviors: *out.Input, BlockingStates: out.BlockingStates, Posts: out.Posts,
+		Outcomes: out.Outcomes, RoleOutcomes: out.RoleOutcomes,
+		Senders: in.Senders.senderList(), Creature: encounter.MemberID(in.Creature),
+	}); err != nil {
 		return behaviorLowering{}, behaviorSourceError(in.Path+".behaviors", err.Error())
 	}
 	return out, nil
