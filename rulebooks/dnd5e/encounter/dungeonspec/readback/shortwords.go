@@ -93,15 +93,6 @@ func (b *builder) shortWhen(w behavior.When) string {
 	return s
 }
 
-// shortSelector says where a move goes, tersely. actor is who `actor`
-// names for the row's deed.
-func shortSelector(s *behavior.Selector, actor string) string {
-	if s.At != nil {
-		return posWords(*s.At)
-	}
-	return selectorWords(s, "it", actor)
-}
-
 // shortRow says one table row tersely: "if it knows of no enemy → walks to
 // q 3, r -9".
 func (b *builder) shortRow(a behavior.Answer) string {
@@ -110,38 +101,10 @@ func (b *builder) shortRow(a behavior.Answer) string {
 		conds = append(conds, b.shortWhen(w))
 	}
 	var does []string
-	if a.Say != "" {
-		does = append(does, speechVerb(a.Loudness)+" "+said(a.Say))
-	}
-	if a.Activity != nil {
-		does = append(does, fmt.Sprintf("plays %s %d times", quote(a.Activity.Ref), a.Activity.Cycles))
-	}
-	if a.Attack != nil {
-		does = append(does, "attacks "+shortSelector(a.Attack, b.actorWords(a)))
-	}
-	if a.Toward != nil {
-		does = append(does, "walks to "+shortSelector(a.Toward, b.actorWords(a)))
-	}
-	if a.Dash != nil {
-		does = append(does, "runs to "+shortSelector(a.Dash, b.actorWords(a)))
-	}
-	if a.Activate != "" {
-		does = append(does, "activates "+said(a.Activate))
-	}
-	if a.Play != "" {
-		does = append(does, "plays "+quote(a.Play))
-	}
-	if a.Away != nil {
-		does = append(does, "moves away from "+shortSelector(a.Away, b.actorWords(a)))
-	}
-	if a.Flee {
-		does = append(does, "flees")
-	}
-	if a.Hold {
-		does = append(does, "holds where it stands")
-	}
-	if a.Search != nil {
-		does = append(does, fmt.Sprintf("searches %d cells on, heading %s", a.Search.Distance, quote(string(a.Search.Heading))))
+	if len(a.Rows) == 0 {
+		if w := b.leafWords(a, "it", true); w != "" {
+			does = append(does, w)
+		}
 	}
 	if len(a.Rows) > 0 {
 		var inner []string

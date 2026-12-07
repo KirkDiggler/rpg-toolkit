@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"gopkg.in/yaml.v3"
 )
@@ -310,6 +311,26 @@ func (r *ReadBack) Statements() []Statement {
 // Errors: [ErrNotASite] for a document below version 3; the compiler's own
 // refusal (a [*dungeonspec.ValidationError]) for one that does not compile.
 func Of(raw []byte) (*ReadBack, error) {
+	return OfWith(&OfInput{Raw: raw})
+}
+
+// OfInput is a document to say back and the senders its lists may answer to
+// besides the world.
+type OfInput struct {
+	Raw []byte
+
+	// Senders say the words of the lists that answer to them. Nil is the world
+	// only, and a row that carries another sender's answer says plainly that
+	// this read-back was not given its sender.
+	Senders encounter.SenderSet
+}
+
+// OfWith is [Of] with the senders a host knows.
+func OfWith(in *OfInput) (*ReadBack, error) {
+	if in == nil {
+		return nil, encounter.ErrNilInput
+	}
+	raw := in.Raw
 	var version struct {
 		Version int `yaml:"version"`
 	}
@@ -331,5 +352,6 @@ func Of(raw []byte) (*ReadBack, error) {
 		return nil, fmt.Errorf("readback: second decode: %w", err)
 	}
 	b := newBuilder(fresh.Spec, &compiled, raw)
+	b.senders = in.Senders
 	return b.build(), nil
 }

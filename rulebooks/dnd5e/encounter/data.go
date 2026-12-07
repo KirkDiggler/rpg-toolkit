@@ -3027,6 +3027,10 @@ type LoadEncounterInput struct {
 	// hash yet: compiled on a miss and refused unless it hashes to
 	// [EncounterData.SiteHash]. Optional; nil asks the provider by hash alone.
 	Site *SiteData
+
+	// Senders are the senders a list may answer to besides the world, exactly
+	// as on [SetupInput].
+	Senders []Sender
 }
 
 // Validate reports whether the input is usable. It checks only the input's own
@@ -3105,6 +3109,10 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 		return nil, fmt.Errorf("load encounter: %w", err)
 	}
 	data := input.Data
+	senders, err := newSenderSet(input.Senders)
+	if err != nil {
+		return nil, fmt.Errorf("load encounter: %w: %w", ErrInvalidData, err)
+	}
 
 	// R5: Validate everything before constructing
 	// No endings
@@ -3410,6 +3418,7 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 			BlockingStates:     r.BlockingStates,
 			Outcomes:           r.Outcomes,
 			RoleOutcomes:       r.RoleOutcomes,
+			Senders:            senders,
 		}); err != nil {
 			return nil, fmt.Errorf("load encounter: reserve: %w: %w", ErrInvalidData, err)
 		}
@@ -3713,6 +3722,7 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 	// panic on the load path rather than an empty answer.
 	world := newEncounterWorld()
 	e := &Encounter{
+		senders:             senders,
 		visibleCacheEntries: visibleCacheBound,
 		discovery:           copyDiscoveryStates(data.Discovery),
 		sneakVerdicts:       copySneakVerdicts(data.SneakVerdicts),

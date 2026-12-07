@@ -14,42 +14,11 @@ import (
 // who spoke, and who learns a fact a spoken row teaches.
 
 // loudnessOf is an authored loudness word, empty read as speak.
-func loudnessOf(word string) string {
-	if word == "" {
-		return "speak"
-	}
-	return word
-}
+func loudnessOf(word string) string { return encounter.LoudnessWord(word) }
 
-// speechVerb is the verb a creature says a row's line with, by loudness.
-func speechVerb(word string) string {
-	switch loudnessOf(word) {
-	case "whisper":
-		return "whispers"
-	case "shout":
-		return "shouts"
-	case "scream":
-		return "screams"
-	}
-	return "says"
-}
-
-// reachWords is where a line's words reach at this loudness, in rooms, said
-// about who speaks it: a room is a wall partition, joined to the next by
-// doors, and a closed door on the way counts as one room more.
-func reachWords(word, who string) string {
-	const addressed = ", and whoever it is said to, wherever they stand"
-	switch loudnessOf(word) {
-	case "whisper":
-		return "only the one it is said to, and only from beside them"
-	case "shout":
-		return "everyone in " + who + "'s room and the next room over (a closed door on the way counts as a room)" + addressed
-	case "scream":
-		return "everyone up to two rooms beyond " + who + "'s (a closed door on the way counts as a room)" + addressed
-	}
-	return fmt.Sprintf("everyone in %s's room (the wall partition %s stands in), and anyone in the next room within %d feet"+
-		" of %s by the way through an open doorway (a closed door stops them)", who, who, encounter.SpeechCarryFeet, who) + addressed
-}
+// reachWords is where a line's words reach at this loudness, said about who
+// speaks it: the world's own wording.
+func reachWords(word, who string) string { return encounter.ReachWords(word, who) }
 
 // loudnessSentence is a line's loudness and what it means, as one sentence.
 func loudnessSentence(word string) string {

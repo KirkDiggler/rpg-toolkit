@@ -302,45 +302,6 @@ func (b *builder) whenWords(w behavior.When, who string) (string, []Connection) 
 	return "a condition this build cannot say", nil
 }
 
-// selectorWords says where a move goes. actor is who `actor` names for the
-// row's deed ([builder.actorWords]).
-func selectorWords(s *behavior.Selector, who, actor string) string {
-	switch {
-	case s.At != nil:
-		return "the cell " + posWords(*s.At)
-	case len(s.Path) > 0:
-		stops := make([]string, len(s.Path))
-		for i, p := range s.Path {
-			stop := posWords(p)
-			var extra []string
-			if i < len(s.Waits) && s.Waits[i] > 0 {
-				extra = append(extra, fmt.Sprintf("waits %d round", s.Waits[i]))
-			}
-			if i < len(s.Facings) && s.Facings[i] != nil {
-				extra = append(extra, fmt.Sprintf("facing %g°", *s.Facings[i]))
-			}
-			if len(extra) > 0 {
-				stop += " (" + strings.Join(extra, ", ") + ")"
-			}
-			stops[i] = stop
-		}
-		return "the route " + strings.Join(stops, " → ") + ", then round again"
-	}
-	switch s.Word {
-	case behavior.SelectorEnemy:
-		return "the enemy"
-	case behavior.SelectorAttacker:
-		return "whoever attacked " + who
-	case behavior.SelectorActor:
-		return actor
-	case behavior.SelectorSound:
-		return "the sound " + who + " heard"
-	case behavior.SelectorAlly:
-		return "the nearest ally of " + who
-	}
-	return quote(string(s.Word))
-}
-
 // rowWords says one table row about who, recursing into a group's rows,
 // with the facts it teaches and asks. teach says who learns a row's fact.
 func (b *builder) rowWords(a behavior.Answer, who string) (string, []Connection) {
@@ -352,41 +313,19 @@ func (b *builder) rowWords(a behavior.Answer, who string) (string, []Connection)
 		conns = append(conns, c...)
 	}
 	var does []string
-	if a.Say != "" {
-		does = append(does, fmt.Sprintf("%s %s (at %s: its words reach %s)", speechVerb(a.Loudness), said(a.Say),
-			quote(loudnessOf(a.Loudness)), reachWords(a.Loudness, who)))
-	}
-	if a.Activity != nil {
-		does = append(does, fmt.Sprintf("plays the activity %s %d times", quote(a.Activity.Ref), a.Activity.Cycles))
-	}
-	if a.Attack != nil {
-		does = append(does, "attacks "+selectorWords(a.Attack, who, b.actorWords(a)))
-	}
-	if a.Toward != nil {
-		does = append(does, "walks toward "+selectorWords(a.Toward, who, b.actorWords(a)))
-	}
-	if a.Dash != nil {
-		does = append(does, "runs (dashes) toward "+selectorWords(a.Dash, who, b.actorWords(a)))
-	}
-	if a.Activate != "" {
-		does = append(does, "activates "+said(a.Activate)+", when it has that ability and can pay for it")
-		conns = append(conns, Connection{Kind: ConnAbility, ID: a.Activate, Role: RoleActivates})
-	}
-	if a.Play != "" {
-		does = append(does, "plays the way "+said(a.Play)+" when a table asks how it plays")
-		conns = append(conns, Connection{Kind: ConnWay, ID: a.Play, Role: RolePlays})
-	}
-	if a.Away != nil {
-		does = append(does, "moves away from "+selectorWords(a.Away, who, b.actorWords(a)))
-	}
-	if a.Flee {
-		does = append(does, "flees")
-	}
-	if a.Hold {
-		does = append(does, "holds where it stands")
-	}
-	if a.Search != nil {
-		does = append(does, fmt.Sprintf("searches %d cells on, heading %s", a.Search.Distance, quote(string(a.Search.Heading))))
+	if len(a.Rows) == 0 {
+		// A LEAF IS SAID BY ITS LIST'S SENDER (rpg-project#1583): the reader
+		// composes what the row is conditioned on, taught and weighed; what
+		// the answer DOES is the sender's to say.
+		if w := b.leafWords(a, who, false); w != "" {
+			does = append(does, w)
+		}
+		if a.Activate != "" {
+			conns = append(conns, Connection{Kind: ConnAbility, ID: a.Activate, Role: RoleActivates})
+		}
+		if a.Play != "" {
+			conns = append(conns, Connection{Kind: ConnWay, ID: a.Play, Role: RolePlays})
+		}
 	}
 	if len(a.Rows) > 0 {
 		var inner []string
@@ -543,4 +482,40 @@ func numberBounds(n *behavior.NumberWhen) string {
 	}
 
 	return strings.Join(parts, " and ")
+}
+
+// senderNow is the sender of the list being said, nil when the read-back was
+// not given it.
+func (b *builder) senderNow() encounter.Sender {
+	if b.listSender == "" || b.listSender == encounter.SenderWorld {
+		return encounter.WorldSender()
+	}
+	sender, ok := b.senders.Of(b.listSender)
+	if !ok {
+		return nil
+	}
+	return sender
+}
+
+// leafWords is what a row that is not a group does, said by the sender of the
+// list it is in: in full about who, or folded. Empty when it does nothing. A
+// row that carries a sender's answer, read where that sender was not given,
+// says so plainly.
+func (b *builder) leafWords(a behavior.Answer, who string, folded bool) string {
+	sender := b.senderNow()
+	if sender == nil {
+		if len(a.Host) > 0 {
+			return fmt.Sprintf("carries an answer from the sender %s, which this read-back was not given, so it cannot say what the answer does",
+				quote(string(b.listSender)))
+		}
+		sender = encounter.WorldSender()
+	}
+	out, err := sender.Words(&encounter.RowWordsInput{Row: &a, Who: who, Actor: b.actorWords(a)})
+	if err != nil {
+		return fmt.Sprintf("something its sender %s could not say (%s)", quote(string(sender.Name())), err)
+	}
+	if folded {
+		return out.Folded
+	}
+	return out.Full
 }

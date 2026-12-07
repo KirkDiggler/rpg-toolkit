@@ -1231,6 +1231,9 @@ type memberFacts struct {
 	Posts              map[string]Post
 	Outcomes           map[string][]Consequence
 	RoleOutcomes       map[string]map[string][]Consequence
+
+	// Senders is who the build knows ([newSenderSet]); nil is the world only.
+	Senders SenderSet
 }
 
 // validateMemberFacts refuses a defective authored check or table. Callers ask
@@ -1260,7 +1263,7 @@ func validateMemberFacts(in memberFacts) error {
 	if len(in.Table) != 0 || in.Machine != nil {
 		return fmt.Errorf("member %s: use canonical behaviors, not Table/Machine: %w", in.ID, ErrBadMember)
 	}
-	bound, err := newBehaviorRuntime(in.Behaviors, nil)
+	bound, err := newBehaviorRuntime(in.Behaviors, nil, in.Senders)
 	if err != nil {
 		return fmt.Errorf("member %s: %w: %w", in.ID, err, ErrBadMember)
 	}
@@ -1510,6 +1513,12 @@ type EndingInput struct {
 
 // SetupInput contains all information needed to construct an encounter.
 type SetupInput struct {
+	// Senders are the senders a list may answer to besides the world
+	// ([BoundBehavior.Lists]). Optional: none is the world only. Each is
+	// refused unless it names itself, is not the world, is not repeated and
+	// has wording for its rows ([ErrBadSender]).
+	Senders []Sender
+
 	// Key is the content's own key as the host names it (a dungeon's key),
 	// written on [BeatSceneContent] so a run's record says what it is a run
 	// of. Optional: empty writes none.

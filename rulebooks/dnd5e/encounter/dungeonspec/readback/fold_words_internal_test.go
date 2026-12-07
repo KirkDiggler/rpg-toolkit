@@ -4,6 +4,7 @@
 package readback
 
 import (
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
@@ -31,6 +32,9 @@ var answerWords = map[string]func(*behavior.Answer){
 	"Play":     func(a *behavior.Answer) { a.Play = "careful" },
 	"Search":   func(a *behavior.Answer) { a.Search = &behavior.Search{Distance: 3, Heading: behavior.HeadingWent} },
 	"Rows":     func(a *behavior.Answer) { a.Rows = []behavior.Answer{{Weight: 1, Play: "careful"}} },
+	// A host row's words are its sender's. Said where no sender was given, the
+	// read-back says that plainly rather than "does nothing".
+	"Host": func(a *behavior.Answer) { a.Host = json.RawMessage(`{"keep":1}`) },
 }
 
 // answerModifiers are the fields of a row that change how its deed is said but

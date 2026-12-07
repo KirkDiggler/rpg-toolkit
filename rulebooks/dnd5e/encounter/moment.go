@@ -12,13 +12,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 )
 
-// SenderName names who lands a moment on a creature's machine.
-type SenderName string
-
-// SenderWorld is the world: time, a turn, a bump, a hail, a sound, a sighting.
-// Every moment the encounter lands today has this sender.
-const SenderWorld SenderName = "world"
-
 // moment is one thing landed on a creature's machine: the beat, what it
 // carries, when, and whom it is about. It is the world's construction today
 // ([worldMoment]); a second sender builds its own.
