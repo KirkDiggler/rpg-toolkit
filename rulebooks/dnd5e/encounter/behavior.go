@@ -4,11 +4,9 @@
 package encounter
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	json "encoding/json/v2"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -274,18 +272,6 @@ func (e *Encounter) useBehaviors(m *memberRecord, in *BehaviorInput, data *Behav
 	return nil
 }
 
-type behaviorOpportunity struct {
-	on    machine.Beat
-	event any
-	now   uint64
-
-	// subject is the member a targeted reaction answers (rpg-project#923):
-	// the mover who bumped ([beatBarred]) or was hailed ([beatApproached]).
-	// A line picked on it is spoken TO them ([answeredBy.to]). Empty for
-	// time, turn and every other opportunity.
-	subject MemberID
-}
-
 type selectedBehavior struct {
 	decision Decision
 	instance string
@@ -293,7 +279,7 @@ type selectedBehavior struct {
 	trace    *behaviorDecisionTrace
 }
 
-func (e *Encounter) selectDecision(m *memberRecord, view MonsterView, opportunity behaviorOpportunity) (selectedBehavior, error) {
+func (e *Encounter) selectDecision(m *memberRecord, view MonsterView, opportunity moment) (selectedBehavior, error) {
 	d, err := e.driver.Act(view)
 	if err != nil {
 		return selectedBehavior{}, err
@@ -309,40 +295,26 @@ func (e *Encounter) selectDecision(m *memberRecord, view MonsterView, opportunit
 	if d.Pick != nil {
 		return selectedBehavior{}, fmt.Errorf("delegation with an already-selected pick: %w", ErrBadIntent)
 	}
-	env := e.envFor(m.ID)
-	env.event = opportunity.event
-	chosen, err := m.behaviors.composer.Decide(context.Background(), &behavior.DecideInput{
-		On: opportunity.on, Event: opportunity.event, Env: env, Now: opportunity.now,
-		Facts: factsFromView(view), Temper: view.Temper, Die: e.roller, Trace: tracing,
-	})
+	chosen, err := e.landMoment(m, opportunity, factsFromView(view), view.Temper, e.roller, true)
 	if err != nil {
-		if errors.Is(err, behavior.ErrNoDie) {
-			return selectedBehavior{}, fmt.Errorf("behavior choice: %w", ErrNoRoller)
-		}
-		return selectedBehavior{}, err
-	}
-	if env.err != nil {
-		return selectedBehavior{}, env.err
-	}
-	if err := e.behaviorStepped(m, chosen.Steps, opportunity.subject, opportunity.now); err != nil {
 		return selectedBehavior{}, err
 	}
 	var trace *behaviorDecisionTrace
 	if tracing {
-		trace = &behaviorDecisionTrace{on: opportunity.on, now: opportunity.now, operation: behaviorTraceDecide, outcomes: chosen.Outcomes}
+		trace = &behaviorDecisionTrace{on: opportunity.on, now: opportunity.now, operation: behaviorTraceDecide, outcomes: chosen.outcomes}
 	}
-	if chosen.Pick == nil {
+	if chosen.pick == nil {
 		return selectedBehavior{decision: Decision{Intent: Pass{}}, trace: trace}, nil
 	}
-	translated, err := IntentForAnswer(&IntentForAnswerInput{View: view, Answer: chosen.Pick.Answer})
+	translated, err := IntentForAnswer(&IntentForAnswerInput{View: view, Answer: chosen.pick.Answer})
 	if err != nil {
 		return selectedBehavior{}, err
 	}
-	work, err := m.behaviors.workFor(chosen)
+	work, err := m.behaviors.workFor(chosen.decided)
 	if err != nil {
 		return selectedBehavior{}, err
 	}
-	return selectedBehavior{decision: Decision{Intent: translated.Intent, Pick: chosen.Pick}, instance: chosen.Instance, work: work.Work, trace: trace}, nil
+	return selectedBehavior{decision: Decision{Intent: translated.Intent, Pick: chosen.pick}, instance: chosen.instance, work: work.Work, trace: trace}, nil
 }
 
 // behaviorStepped lands what a machine's steps change. named is the one the

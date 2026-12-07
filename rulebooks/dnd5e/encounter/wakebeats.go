@@ -529,9 +529,7 @@ func (e *Encounter) react(id MemberID, b wakeBeat, scope *machine.ScopeLeaf) err
 	}
 	now := uint64(e.clock.ToData().HighWater)
 	if b.Beat != beatBarred && b.Beat != beatApproached {
-		env := e.envFor(id)
-		env.event = ev
-		observed, err := m.behaviors.composer.Observe(&behavior.ObserveInput{On: b.Beat, Event: ev, Env: env, Now: now, Trace: true})
+		observed, err := e.landMoment(m, worldMoment(b.Beat, ev, now, ev.Subject), Facts{}, behavior.Temper{}, nil, false)
 		// A SIGHTING IS THE ONE OBSERVED BEAT THAT MAY THEN ACT (rpg-project#989,
 		// the operator's ruling of 2026-11-30). Observe refuses a firing pick
 		// with ErrSelectionRequired BEFORE it commits anything (it previews on a
@@ -549,15 +547,9 @@ func (e *Encounter) react(id MemberID, b wakeBeat, scope *machine.ScopeLeaf) err
 		if err != nil {
 			return err
 		}
-		if env.err != nil {
-			return env.err
-		}
-		if err := e.behaviorStepped(m, observed.Steps, ev.Subject, now); err != nil {
-			return err
-		}
-		if len(observed.Outcomes) > 0 {
+		if len(observed.outcomes) > 0 {
 			if _, err := e.appendBehaviorDecision(&behaviorDecisionRecordInput{member: m,
-				trace: &behaviorDecisionTrace{on: b.Beat, now: now, operation: behaviorTraceObserve, outcomes: observed.Outcomes}}); err != nil {
+				trace: &behaviorDecisionTrace{on: b.Beat, now: now, operation: behaviorTraceObserve, outcomes: observed.outcomes}}); err != nil {
 				return err
 			}
 		}
@@ -587,7 +579,7 @@ func (e *Encounter) reactAsOpportunity(id MemberID, m *memberRecord, b wakeBeat,
 	prevAct := e.reactAct
 	e.reactAct = e.CurrentAct()
 	defer func() { e.reactAct = prevAct }()
-	return false, e.runBehaviorOpportunity(id, m, behaviorOpportunity{on: b.Beat, event: ev, now: now, subject: b.Subject})
+	return false, e.runBehaviorOpportunity(id, m, worldMoment(b.Beat, ev, now, b.Subject))
 }
 
 // afterStep is what both a time step and a reaction do once the machine has

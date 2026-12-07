@@ -637,7 +637,7 @@ func (e *Encounter) runIntents(
 		}
 
 		now := uint64(e.clock.ToData().HighWater)
-		opportunity := behaviorOpportunity{on: beatTurn, event: tickEv{Round: now}, now: now}
+		opportunity := worldMoment(beatTurn, tickEv{Round: now}, now, "")
 		if kind == ClockWorld {
 			opportunity.on = beatTime
 			if j == startJ && e.opportunity != nil {
@@ -696,7 +696,7 @@ func (e *Encounter) runIntents(
 					// is said to anyone.
 					var to MemberID
 					if decision.Pick.Answer.Say != "" {
-						to = opportunity.subject
+						to = opportunity.about
 					}
 					pickRecord, err = e.appendPickBeat(activeID, decision.Pick, pickedFor{target: intentTarget(decision.Intent), to: to}, selected.instance)
 					if err != nil {
@@ -715,7 +715,7 @@ func (e *Encounter) runIntents(
 				if writePick {
 					var to MemberID
 					if decision.Pick.Answer.Say != "" {
-						to = opportunity.subject
+						to = opportunity.about
 					}
 					return e.answerTime(activeID, decision.Pick.Answer, to)
 				}
