@@ -1762,6 +1762,12 @@ type WhenData struct {
 	// Omitted when nil, Status' reason: a blob written before the word existed
 	// loads to the condition it always meant, byte for byte.
 	Number *NumberData `json:"number,omitempty"`
+
+	// Noted is a `noted: <topic>` condition (rpg-project#1591): the creature
+	// has noted that topic about the one the moment is about. Omitted when
+	// zero, Number's reason: a blob written before the word existed loads to
+	// the condition it always meant, byte for byte.
+	Noted behavior.Name `json:"noted,omitzero"`
 }
 
 // NumberData is the persisted body of a `number` condition. A bound is a
@@ -1934,7 +1940,7 @@ func whenDataFrom(w When) WhenData {
 	out := WhenData{
 		Enemy: string(w.Enemy), Deed: w.Deed, Within: w.Within,
 		Scope: string(w.Scope), Who: string(w.Who), Fact: w.Fact, Threat: string(w.Threat),
-		Status: w.Status,
+		Status: w.Status, Noted: w.Noted,
 	}
 	if w.Heard != nil {
 		out.Heard = &HeardData{Kind: w.Heard.Kind, Within: w.Heard.Within, Loudness: w.Heard.Loudness}
@@ -2057,7 +2063,7 @@ func whenFromData(w WhenData) When {
 	out := When{
 		Enemy: EnemyWord(w.Enemy), Deed: w.Deed, Within: w.Within,
 		Scope: DeedScope(w.Scope), Who: core.EntityID(w.Who), Fact: w.Fact, Threat: behavior.ThreatWord(w.Threat),
-		Status: w.Status,
+		Status: w.Status, Noted: w.Noted,
 	}
 	if w.Heard != nil {
 		out.Heard = &HeardWhen{Kind: w.Heard.Kind, Within: w.Heard.Within, Loudness: w.Heard.Loudness}

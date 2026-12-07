@@ -150,7 +150,7 @@ func newBehaviorRuntime(in *BehaviorInput, progress *behavior.ComposerData, send
 				playLists[AnswerKey(list)] = true
 			}
 		}
-		if err := judgeLists(&spec, &bound, senders, playLists); err != nil {
+		if err := judgeLists(&spec, &bound, senders, playLists, moments); err != nil {
 			return nil, err
 		}
 		for beat, definition := range vocabularyFor(&spec.Recipe).Beats {
@@ -311,7 +311,7 @@ func checkStateLists(spec *behavior.InstanceSpec) error {
 
 // judgeLists asks each list of a routine's table its sender's rules: the
 // world's unless [BoundBehavior.Lists] names another.
-func judgeLists(spec *behavior.InstanceSpec, bound *BoundBehavior, senders SenderSet, playLists map[AnswerKey]bool) error {
+func judgeLists(spec *behavior.InstanceSpec, bound *BoundBehavior, senders SenderSet, playLists map[AnswerKey]bool, moments map[string]BeatWord) error {
 	for key := range bound.Lists {
 		if _, has := spec.Table[key]; !has {
 			return fmt.Errorf("behaviors %q: %q names a sender for the list %q, and the routine has no such list: %w",
@@ -330,6 +330,9 @@ func judgeLists(spec *behavior.InstanceSpec, bound *BoundBehavior, senders Sende
 		judged := key
 		if playLists[key] {
 			judged = AnswerTable
+		}
+		if err := checkNotedRows(spec, key, rows, moments); err != nil {
+			return err
 		}
 		for index, row := range rows {
 			if err := validateRow(sender, judged, index, row); err != nil {
@@ -500,5 +503,92 @@ func (m *memberRecord) behaviorNamesThreat() bool {
 			}
 		}
 	}
+	return false
+}
+
+// checkNotedRows refuses a `noted` row in a list that a moment naming nobody
+// picks: a row asks what he has noted about the one the moment is about, so
+// every moment that picks the list must name one. It is the guard side's rule
+// ([GuardWordsRefusalAt]) and says its sentence. The pickers are the beats of
+// the routine's steps that `pick` the list, and `time` and `turn` for the
+// world's own `time` list, which the clock picks.
+func checkNotedRows(spec *behavior.InstanceSpec, key AnswerKey, rows []Answer, moments map[string]BeatWord) error {
+	if !rowsAskNoted(rows) {
+		return nil
+	}
+	pickers := pickersOf(&spec.Recipe, key)
+	if key == AnswerTime {
+		pickers = append(pickers, beatTime, beatTurn)
+	}
+	for _, on := range pickers {
+		named := false
+		if m, ok := moments[string(on)]; ok {
+			named = m.Names
+		} else if b, ok := BeatWordOf(string(on)); ok {
+			named = b.Names
+		}
+		if !named {
+			return fmt.Errorf("behaviors %q: the list %q has a row that asks what he has `noted` about the one the moment is about, and `%s` picks it and is about nobody: "+
+				"a `noted` row is read on a list picked only on %s: %w", spec.ID, key, on, joinWords(namingPickers(moments), "and"), ErrBadAnswer)
+		}
+	}
+
+	return nil
+}
+
+// pickersOf is the beats of a recipe's steps that pick the list.
+func pickersOf(r *machine.Recipe, key AnswerKey) []machine.Beat {
+	var out []machine.Beat
+	for _, name := range slices.Sorted(maps.Keys(r.States)) {
+		for _, t := range r.States[name].Transitions {
+			for _, act := range t.Do {
+				if act.Pick == string(key) && !slices.Contains(out, t.On) {
+					out = append(out, t.On)
+				}
+			}
+		}
+	}
+
+	return out
+}
+
+// namingPickers is the beats a `noted` row may be picked on: those that may
+// pick and name who they are about, the world's then each sender's.
+func namingPickers(moments map[string]BeatWord) []string {
+	var out []string
+	for _, b := range machineBeatWords {
+		if b.Picks && b.Names {
+			out = append(out, b.Word)
+		}
+	}
+	var senderBeats []string
+	for word, b := range moments {
+		if b.Picks && b.Names {
+			senderBeats = append(senderBeats, word)
+		}
+	}
+	slices.Sort(senderBeats)
+
+	return append(out, senderBeats...)
+}
+
+// rowsAskNoted is whether any row, a group's rows and a `not` included, asks a
+// `noted` condition.
+func rowsAskNoted(rows []Answer) bool {
+	var asks func(w *When) bool
+	asks = func(w *When) bool {
+		return w != nil && (!w.Noted.IsZero() || asks(w.Not))
+	}
+	for _, row := range rows {
+		for i := range row.When {
+			if asks(&row.When[i]) {
+				return true
+			}
+		}
+		if rowsAskNoted(row.Rows) {
+			return true
+		}
+	}
+
 	return false
 }

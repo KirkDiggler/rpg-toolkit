@@ -107,9 +107,16 @@ func (e *Encounter) landMoment(m *memberRecord, mo moment, with *landWith) (land
 		return landed{steps: observed.Steps, outcomes: observed.Outcomes}, nil
 	}
 	tracing := len(m.behaviors.input.Instances) > 0
+	// WHAT HE HAS NOTED ABOUT THE ONE THE MOMENT NAMES, from the same holdings a
+	// guard's `noted:` reads ([Encounter.recognizes]); nobody named, nothing
+	// handed, and a row's `noted` then holds nothing (rpg-project#1591).
+	facts := with.facts
+	if mo.about != "" {
+		facts.NotedAbout = e.notedAbout(m.ID, mo.about)
+	}
 	chosen, err := m.behaviors.composer.Decide(context.Background(), &behavior.DecideInput{
 		On: mo.on, Event: mo.event, Env: env, Now: mo.now,
-		Facts: with.facts, Temper: with.temper, Die: with.die, Trace: tracing,
+		Facts: facts, Temper: with.temper, Die: with.die, Trace: tracing,
 		Judge: with.judge, CommitWithoutRow: mo.stepStands,
 	})
 	if err != nil {

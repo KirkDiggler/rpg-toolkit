@@ -288,6 +288,10 @@ func (b *builder) whenWords(w behavior.When, who string) (string, []Connection) 
 		return fmt.Sprintf("the threat at the cell %s move lands on is %s", whose(who), quote(string(w.Threat))), nil
 	case w.Status != "":
 		return fmt.Sprintf("%s holds the status %s", who, quote(w.Status)), nil
+	case !w.Noted.IsZero():
+		id := w.Noted.String()
+		return fmt.Sprintf("%s has noted %s about the one the moment is about", who, quote(id)),
+			[]Connection{{Kind: "topic", ID: id, Role: "asks"}} //nolint:goconst // the connection kind, as the guard words write it
 	case w.Number != nil:
 		return "the asker's " + quote(w.Number.Name) + " is " + numberBounds(w.Number), nil
 	case w.HitPoints != nil:

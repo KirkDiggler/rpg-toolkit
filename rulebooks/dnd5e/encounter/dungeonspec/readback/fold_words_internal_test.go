@@ -68,3 +68,47 @@ func TestAPlayRowIsFoldedWithItsWayItsWeightAndItsCondition(t *testing.T) {
 	got := b.shortRow(behavior.Answer{Weight: 1, Play: "watcher", When: []behavior.When{{Number: &behavior.NumberWhen{Name: "pot", AtLeast: &forty}}}})
 	require.True(t, strings.HasSuffix(got, "→ plays `watcher`"), got)
 }
+
+// whenWords is one row condition, one field of [behavior.When] set alone: the
+// walk below says it in full and folded and fails if either falls back to the
+// builder's "cannot say" sentence. A field of [behavior.When] not listed here,
+// or among the modifiers, fails the walk by name, so a new condition cannot be
+// forgotten by the read-back (rpg-toolkit#2840).
+var whenWords = map[string]func(*behavior.When){
+	"Enemy": func(w *behavior.When) { w.Enemy = behavior.EnemyReach },
+	"Deed":  func(w *behavior.When) { w.Deed, w.Within = "attacked", 2 },
+	"Heard": func(w *behavior.When) {
+		w.Heard = &behavior.HeardWhen{Kind: behavior.Name{Literal: "clang"}, Within: 2}
+	},
+	"Fact":      func(w *behavior.When) { w.Fact = behavior.Name{Literal: "alarm"} },
+	"Not":       func(w *behavior.When) { w.Not = &behavior.When{Enemy: behavior.EnemyReach} },
+	"Threat":    func(w *behavior.When) { w.Threat = behavior.ThreatNone },
+	"HitPoints": func(w *behavior.When) { w.HitPoints = &behavior.HitPointsWhen{AtMost: 5} },
+	"Status":    func(w *behavior.When) { w.Status = "drunk" },
+	"Number":    func(w *behavior.When) { n := 1; w.Number = &behavior.NumberWhen{Name: "pot", AtLeast: &n} },
+	"Noted":     func(w *behavior.When) { w.Noted = behavior.Name{Literal: "cheat"} },
+}
+
+// whenModifiers are the fields that change how a deed is said but are not a
+// condition: they say nothing alone.
+var whenModifiers = map[string]bool{"Scope": true, "Who": true, "Within": true}
+
+func TestEveryWhenWordTheFullWordingSaysIsSaidInTheFoldToo(t *testing.T) {
+	b := &builder{names: map[string]string{}, bundleSaid: map[string]string{}}
+	typ := reflect.TypeOf(behavior.When{})
+	for i := 0; i < typ.NumField(); i++ {
+		name := typ.Field(i).Name
+		_, isWord := whenWords[name]
+		require.True(t, isWord || whenModifiers[name], "the row condition %q has no words in this list: say it in the full wording and in the fold, then list it", name)
+	}
+	for name, set := range whenWords {
+		w := behavior.When{}
+		set(&w)
+		full, _ := b.whenWords(w, "the guard")
+		require.NotContains(t, full, "cannot say", "the full wording says %q", name)
+		require.NotEmpty(t, full, "the full wording says %q", name)
+		short := b.shortWhen(w)
+		require.NotContains(t, short, "cannot say", "the folded wording says %q", name)
+		require.NotEmpty(t, short, "the folded wording says %q", name)
+	}
+}

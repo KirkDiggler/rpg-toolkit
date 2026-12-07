@@ -618,6 +618,28 @@ func (e *Encounter) recognizes(holder, subject MemberID, topic TopicID) bool {
 	return err == nil
 }
 
+// notedAbout is every topic holder has noted about subject: the holdings
+// [Encounter.recognizes] asks one topic of, read whole, so a row's `noted` and a
+// guard's `noted:` read the same record. The sighting (the default, empty
+// topic) is not a note. Nobody named, or a read that failed, is nothing noted.
+func (e *Encounter) notedAbout(holder, subject MemberID) []string {
+	if holder == "" || subject == "" {
+		return nil
+	}
+	held, err := e.intelLog.About(sightMember(holder), sightMember(subject))
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, h := range held {
+		if h.Topic != "" {
+			out = append(out, string(h.Topic))
+		}
+	}
+
+	return out
+}
+
 // hasNotedAs is [Encounter.recognizes] with the value asked for
 // (rpg-project#1007): an empty value is that question exactly; a non-empty
 // one is true only when the note is held and carries exactly this value. A
