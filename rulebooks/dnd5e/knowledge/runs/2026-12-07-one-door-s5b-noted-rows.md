@@ -17,7 +17,7 @@ Slice S5b of the one-door plan, story [rpg-project#1583](https://github.com/Kirk
 
 ## Found
 
-- The two sentences that list the words of a `when` were pinned by substring in three existing tests, so `noted` is in the first and not in the "is not a deed this build knows" hint, whose tail those tests pin whole: an unedited-tests rule left that hint incomplete.
+- The two hand-written sentences that list a `when`'s words (`dungeonspec/spec.go`: "a `when` is one of …" and "is not a deed this build knows (and …)") both gain `noted`; the three tests that pin the second by substring follow (`hit_points_test.go`, `status_word_test.go`, `number_word_test.go`). mind/behavior's own list (`table.go`) already says `noted`. They are written by hand in three places and could be derived from one list of the dialect's condition words; noted, not done.
 
 ## Mistaken
 

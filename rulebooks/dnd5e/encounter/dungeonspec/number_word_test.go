@@ -121,7 +121,7 @@ func TestTheWhenSentencesListNumber(t *testing.T) {
 		defects := roomDefects(t, statusSite("", `{ table: [ { when: { numbr: { name: pot, at_least: 1 } }, play: careful } ] }`))
 		var found bool
 		for _, d := range defects {
-			found = found || strings.Contains(d, "`hit_points`, `status`, `number`, `not`)")
+			found = found || strings.Contains(d, "`hit_points`, `status`, `number`, `noted`, `not`)")
 		}
 		require.True(t, found, "%v", defects)
 	})
