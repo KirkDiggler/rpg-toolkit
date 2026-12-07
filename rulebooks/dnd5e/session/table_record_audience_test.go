@@ -72,7 +72,20 @@ func TestARecordEventCarriesItsAudience(t *testing.T) {
 	require.Equal(t, []string{"bob"}, firstOf(t, events, tableplay.StepSpotted).Audience, "bob beat the cheat")
 
 	// an entry told to the others names them, and not the roller.
-	cupped := firstOf(t, events, tableplay.StepCupped).Audience
+	// (every guard's roll goes under the cup too, so it is alice's cupped step
+	// that is asked for: the one whose seat is alice.)
+	var cupped []string
+	for _, e := range events {
+		if e.kind != tableplay.StepCupped {
+			continue
+		}
+		body, err := session.TableStepOfRecord(e.event.Fields)
+		require.NoError(t, err)
+		if body.Step.Seat == "alice" {
+			cupped = e.event.Audience
+			break
+		}
+	}
 	require.ElementsMatch(t, []string{"bob", "carol", "guard-1", "guard-2"}, cupped)
 
 	// an entry told to the table says so: every member at it, the guards too,

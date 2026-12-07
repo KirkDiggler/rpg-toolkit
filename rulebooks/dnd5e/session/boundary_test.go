@@ -145,7 +145,12 @@ var contractTypes = map[string]string{
 	// a field of dungeonspec.Compiled.Templates above, and hands it back to
 	// be derived for the authoring echo. What comes back is this package's
 	// own DerivedBlock, never the rulebook's monster.
-	"dungeonspec.TemplateSpec": "contract type: an authored template's strings, already reachable through dungeonspec.Compiled",
+	// The table's senders (rpg-project#1583, S6c): the host loads the site with
+	// dungeonspec.LoadWith, which takes a factory from the tables a site compiled
+	// to the senders its lists may state, and session.SendersFor is that factory.
+	"dungeonspec.CompiledGameTable": "contract type: the site's compiled game table, which the host's loader hands to SendersFor",
+	"encounter.Sender":              "contract type: what a list's answers are owned by, which SendersFor returns for the host's loader to register",
+	"dungeonspec.TemplateSpec":      "contract type: an authored template's strings, already reachable through dungeonspec.Compiled",
 
 	// Reachable from LaunchInput.Dungeon's MonsterPlacement.Table and .Temper
 	// (launch.go, rpg-project#465, #542) — the creature's authored policy and the temperament
