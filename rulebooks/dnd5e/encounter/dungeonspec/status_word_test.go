@@ -4,7 +4,6 @@
 package dungeonspec_test
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 
@@ -74,11 +73,10 @@ func goblinTable(t *testing.T, source string, key encounter.AnswerKey) []encount
 }
 
 func TestAStatusConditionCompilesInEveryKeyThatTakesAWhen(t *testing.T) {
-	t.Run("the table key", func(t *testing.T) {
+	t.Run("a list of rows beside the time list", func(t *testing.T) {
 		rows := goblinTable(t, statusSite(drunkStatuses,
-			`{ table: [ { when: [{ status: drunk }], play: reckless }, { play: careful } ] }`), encounter.AnswerTable)
+			`{ time: [ { when: [{ status: drunk }], hold: {} }, { hold: {} } ] }`), encounter.AnswerTime)
 		require.Equal(t, []encounter.When{{Status: "drunk"}}, rows[0].When)
-		require.Equal(t, "reckless", rows[0].Play)
 		require.Empty(t, rows[1].When)
 	})
 	t.Run("the time key", func(t *testing.T) {
@@ -98,15 +96,15 @@ func TestAStatusConditionCompilesInEveryKeyThatTakesAWhen(t *testing.T) {
 }
 
 func TestAStatusTheSiteDoesNotDeclareIsRefusedAtItsPath(t *testing.T) {
-	const at = "behaviorDefinitions.mood.table.table[0].when"
+	const at = "behaviorDefinitions.mood.table.time[0].when"
 	// The positive first: the same row naming a declared id is legal.
-	require.Empty(t, refusals(t, statusSite(drunkStatuses, `{ table: [ { when: [{ status: drunk }], play: careful } ] }`)))
+	require.Empty(t, refusals(t, statusSite(drunkStatuses, `{ time: [ { when: [{ status: drunk }], hold: {} } ] }`)))
 
-	errs := refusals(t, statusSite(drunkStatuses, `{ table: [ { when: [{ status: tipsy }], play: careful } ] }`))
+	errs := refusals(t, statusSite(drunkStatuses, `{ time: [ { when: [{ status: tipsy }], hold: {} } ] }`))
 	requireRefusedAt(t, errs, at, "`status: tipsy` is not a status of this site", "the statuses declared are drunk, sober-ish")
 
 	t.Run("inside a not", func(t *testing.T) {
-		errs := refusals(t, statusSite(drunkStatuses, `{ table: [ { when: { not: { status: tipsy } }, play: careful } ] }`))
+		errs := refusals(t, statusSite(drunkStatuses, `{ time: [ { when: { not: { status: tipsy } }, hold: {} } ] }`))
 		requireRefusedAt(t, errs, at, "`status: tipsy` is not a status of this site")
 	})
 	t.Run("under time", func(t *testing.T) {
@@ -114,14 +112,14 @@ func TestAStatusTheSiteDoesNotDeclareIsRefusedAtItsPath(t *testing.T) {
 		requireRefusedAt(t, errs, "behaviorDefinitions.mood.table.time[0].when", "`status: tipsy` is not a status of this site")
 	})
 	t.Run("a site with none says so", func(t *testing.T) {
-		errs := refusals(t, statusSite("", `{ table: [ { when: [{ status: drunk }], play: careful } ] }`))
+		errs := refusals(t, statusSite("", `{ time: [ { when: [{ status: drunk }], hold: {} } ] }`))
 		requireRefusedAt(t, errs, at, "`status: drunk` is not a status of this site", "this site declares no statuses")
 	})
 }
 
 func TestAStatusWithoutAnIdIsRefused(t *testing.T) {
 	for _, blank := range []string{`{ status: "" }`, `{ status: }`, `{ status: [drunk] }`} {
-		defects := roomDefects(t, statusSite(drunkStatuses, `{ table: [ { when: [`+blank+`], play: careful } ] }`))
+		defects := roomDefects(t, statusSite(drunkStatuses, `{ time: [ { when: [`+blank+`], hold: {} } ] }`))
 		var found bool
 		for _, d := range defects {
 			found = found || strings.Contains(d, "`status` in a `when` names the status the creature must hold, and this names none")
@@ -132,7 +130,7 @@ func TestAStatusWithoutAnIdIsRefused(t *testing.T) {
 
 func TestAStatusBesideAnotherWordInOneEntryIsRefused(t *testing.T) {
 	defects := roomDefects(t, statusSite(drunkStatuses,
-		`{ table: [ { when: { status: drunk, enemy: reach }, play: careful } ] }`))
+		`{ time: [ { when: { status: drunk, enemy: reach }, hold: {} } ] }`))
 	var found bool
 	for _, d := range defects {
 		found = found || strings.Contains(d, "a `when` entry is one condition, and this names 2")
@@ -142,7 +140,7 @@ func TestAStatusBesideAnotherWordInOneEntryIsRefused(t *testing.T) {
 
 func TestTheWhenSentencesListStatus(t *testing.T) {
 	t.Run("not a mapping", func(t *testing.T) {
-		defects := roomDefects(t, statusSite(drunkStatuses, `{ table: [ { when: 5, play: careful } ] }`))
+		defects := roomDefects(t, statusSite(drunkStatuses, `{ time: [ { when: 5, hold: {} } ] }`))
 		var found bool
 		for _, d := range defects {
 			found = found || strings.Contains(d, "{ number: { name, at_least, at_most } } or { not: { … } }")
@@ -150,7 +148,7 @@ func TestTheWhenSentencesListStatus(t *testing.T) {
 		require.True(t, found, "%v", defects)
 	})
 	t.Run("an unknown key", func(t *testing.T) {
-		defects := roomDefects(t, statusSite(drunkStatuses, `{ table: [ { when: { statuss: drunk }, play: careful } ] }`))
+		defects := roomDefects(t, statusSite(drunkStatuses, `{ time: [ { when: { statuss: drunk }, hold: {} } ] }`))
 		var found bool
 		for _, d := range defects {
 			found = found || strings.Contains(d, "`hit_points`, `status`, `number`, `noted`, `not`)")
@@ -213,35 +211,6 @@ func statusPlayHolding(t *testing.T, source string, held map[encounter.MemberID]
 	return enc, sheets, caps
 }
 
-func answerOf(t *testing.T, enc *encounter.Encounter) string {
-	t.Helper()
-	out, err := enc.AnswerNow(&encounter.AnswerNowInput{Creature: "goblin-1", Key: encounter.AnswerTable, Die: rollsOne{}})
-	require.NoError(t, err)
-
-	return out.Value
-}
-
-const recklessWhenDrunk = `{ table: [ { when: [{ status: drunk }], play: reckless }, { when: [{ not: { status: drunk } }], play: careful } ] }`
-
-// The probe the reviewer wrote by hand on 2791: a creature plays reckless
-// while ITS OWN sheet says drunk, careful when it says none, and another
-// member's drunkenness is not its own.
-func TestACreatureAnswersByTheStatusItsSheetReports(t *testing.T) {
-	enc, sheets, _ := statusPlay(t, statusSite(drunkStatuses, recklessWhenDrunk))
-
-	require.Equal(t, "careful", answerOf(t, enc), "holding none: the careful row")
-
-	sheets.held["goblin-1"] = []string{"drunk"}
-	require.Equal(t, "reckless", answerOf(t, enc), "positive first: while it reports drunk, the reckless row")
-
-	sheets.held["goblin-1"] = nil
-	sheets.held["goblin-2"] = []string{"drunk"}
-	require.Equal(t, "careful", answerOf(t, enc), "another member holding drunk is not this creature holding it")
-
-	sheets.held["goblin-1"] = []string{"drunk"}
-	require.Equal(t, "reckless", answerOf(t, enc), "and both holding it, it still reads its own")
-}
-
 // The same word on a `time` row changes what the creature picks. A creature
 // picks its `time` row as it is seated, so the sheet says who holds what
 // before the run opens: a drunk goblin walks to the cell its row names, and a
@@ -267,24 +236,6 @@ func TestTheSameWordOnATimeRowChangesWhatItPicks(t *testing.T) {
 	require.Equal(t, start, positionOf(t, other, "goblin-1"), "another member's drunkenness did not move this one")
 }
 
-// A launched site with a status row, saved and loaded, still picks by it.
-func TestASavedAndLoadedSiteStillPicksByTheStatus(t *testing.T) {
-	enc, sheets, caps := statusPlay(t, statusSite(drunkStatuses, recklessWhenDrunk))
-	sheets.held["goblin-1"] = []string{"drunk"}
-	require.Equal(t, "reckless", answerOf(t, enc), "precondition: it picks by the status before the save")
-
-	raw, err := json.Marshal(enc.ToData())
-	require.NoError(t, err)
-	var data encounter.EncounterData
-	require.NoError(t, json.Unmarshal(raw, &data))
-	loaded, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: data, Capabilities: caps})
-	require.NoError(t, err)
-
-	require.Equal(t, "reckless", answerOf(t, loaded), "loaded, still drunk: reckless")
-	sheets.held["goblin-1"] = nil
-	require.Equal(t, "careful", answerOf(t, loaded), "loaded, no longer drunk: careful, so the row is still a status row")
-}
-
 // Follow-ups from the review of rpg-toolkit#2795.
 
 const calmBundle = "bundles:\n  calm:\n    rows:\n      - { hold: {} }\n"
@@ -306,9 +257,9 @@ func TestAGroupRowsStatusIsJudgedAgainstTheSitesStatuses(t *testing.T) {
 // against a declared `drunk` would be accepted by a case-folded compare and
 // then never match.
 func TestAStatusIdIsMatchedCaseExactlyAtCompile(t *testing.T) {
-	const at = "behaviorDefinitions.mood.table.table[0].when"
+	const at = "behaviorDefinitions.mood.table.time[0].when"
 	row := func(id string) string {
-		return statusSite(drunkStatuses, `{ table: [ { when: [{ status: `+id+` }], play: careful } ] }`)
+		return statusSite(drunkStatuses, `{ time: [ { when: [{ status: `+id+` }], hold: {} } ] }`)
 	}
 	require.Empty(t, refusals(t, row("drunk")), "positive first: the declared spelling compiles")
 	requireRefusedAt(t, refusals(t, row("Drunk")), at, "`status: Drunk` is not a status of this site", "the statuses declared are drunk, sober-ish")

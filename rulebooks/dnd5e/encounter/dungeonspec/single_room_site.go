@@ -6,7 +6,6 @@ package dungeonspec
 import (
 	"fmt"
 	"sort"
-	"strings"
 	"sync/atomic"
 
 	"gopkg.in/yaml.v3"
@@ -328,37 +327,14 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	statusGuards(s, add)
 	topicValueRefusals(s, add)
 	g.factionOrders()
-	// THE WAYS THE GAMES DEFINE, known before any table is judged: a `play:`
-	// in a shared table may name any of them (rpg-project#1562).
-	g.wayNames = map[string]bool{}
-	for _, name := range gameWayNames(s.Games) {
-		g.wayNames[name] = true
-	}
 	// THE DECLARED STATUS IDS, ASKED SILENTLY HERE: a row's `status:` is judged
 	// against them in the loops just below, and the defects of the statuses
 	// themselves stay reported once, where they always were, further down.
 	g.statusIDs = statusesDeclared(s.Statuses, func(string, string) {})
 	for _, id := range sortedKeys(s.BehaviorDefinitions) {
-		// A LIST A STATE'S `play:` NAMES is the list a game's ask rolls while he is
-		// in that state: its rows are judged as the `table` key's are (only
-		// `play`), and a state naming a list the routine lacks is refused at its
-		// own path (ruling 20, rpg-project#851).
-		playLists := map[string]bool{}
-		for _, sp := range statePlaysOf(s.BehaviorDefinitions[id]) {
-			playLists[sp.list] = true
-			if _, ok := s.BehaviorDefinitions[id].table[sp.list]; !ok {
-				g.fail(fmt.Sprintf("behaviorDefinitions.%s.recipe.states.%s.play", id, sp.state),
-					"the state %q answers a game's ask from the list %q, and this routine has no such list: its lists are %s",
-					sp.state, sp.list, listWords(s.BehaviorDefinitions[id].table))
-			}
-		}
 		for _, key := range sortedKeys(s.BehaviorDefinitions[id].table) {
-			judged := key
-			if playLists[key] {
-				judged = "table"
-			}
 			for i, row := range s.BehaviorDefinitions[id].table[key] {
-				g.answerEntry(fmt.Sprintf("behaviorDefinitions.%s.table.%s[%d]", id, key, i), judged, row)
+				g.answerEntry(fmt.Sprintf("behaviorDefinitions.%s.table.%s[%d]", id, key, i), key, row)
 			}
 		}
 	}
@@ -489,13 +465,4 @@ func sortedTableIDs(tables map[string]TableSpec) []string {
 	sort.Strings(out)
 
 	return out
-}
-
-// listWords says a routine's lists, sorted, or that it has none.
-func listWords(table TableSpec) string {
-	if len(table) == 0 {
-		return "none (it has no table)"
-	}
-
-	return strings.Join(sortedKeys(table), ", ")
 }

@@ -222,11 +222,6 @@ func (b *builder) build() *ReadBack {
 		Section{Title: "Records", Groups: b.threadGroups("record", said)},
 		Section{Title: "Secrets", Groups: b.threadGroups("concealment", said)},
 	)
-	// THE GAMES' WAYS, only when a site defines some, so a site without them
-	// reads back exactly as it did.
-	if groups := b.gameWayGroups(); len(groups) > 0 {
-		rb.Sections = append(rb.Sections, Section{Title: "Table games", Groups: groups})
-	}
 	rb.NotYetSaid = b.notYetSaid()
 	return rb
 }

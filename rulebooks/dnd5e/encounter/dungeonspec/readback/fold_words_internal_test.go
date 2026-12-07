@@ -6,7 +6,6 @@ package readback
 import (
 	"encoding/json"
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -29,9 +28,8 @@ var answerWords = map[string]func(*behavior.Answer){
 	"Dash":     func(a *behavior.Answer) { a.Dash = &behavior.Selector{Word: behavior.SelectorEnemy} },
 	"Away":     func(a *behavior.Answer) { a.Away = &behavior.Selector{Word: behavior.SelectorEnemy} },
 	"Activate": func(a *behavior.Answer) { a.Activate = "second-wind" },
-	"Play":     func(a *behavior.Answer) { a.Play = "careful" },
 	"Search":   func(a *behavior.Answer) { a.Search = &behavior.Search{Distance: 3, Heading: behavior.HeadingWent} },
-	"Rows":     func(a *behavior.Answer) { a.Rows = []behavior.Answer{{Weight: 1, Play: "careful"}} },
+	"Rows":     func(a *behavior.Answer) { a.Rows = []behavior.Answer{{Weight: 1, Hold: true}} },
 	// A host row's words are its sender's. Said where no sender was given, the
 	// read-back says that plainly rather than "does nothing".
 	"Host": func(a *behavior.Answer) { a.Host = json.RawMessage(`{"keep":1}`) },
@@ -41,6 +39,8 @@ var answerWords = map[string]func(*behavior.Answer){
 // are not a deed: they say nothing alone.
 var answerModifiers = map[string]bool{
 	"Weight": true, "Loudness": true, "When": true, "Fact": true, "As": true, "From": true, "Params": true,
+	// Play is retired: the encounter refuses a row that carries it, so nothing says it.
+	"Play": true,
 }
 
 func TestEveryAnswerWordTheFullWordingSaysIsSaidInTheFoldToo(t *testing.T) {
@@ -58,15 +58,6 @@ func TestEveryAnswerWordTheFullWordingSaysIsSaidInTheFoldToo(t *testing.T) {
 		require.NotContains(t, full, "does nothing", "the full wording says %q", name)
 		require.NotContains(t, b.shortRow(row), "does nothing", "the folded wording says %q", name)
 	}
-}
-
-func TestAPlayRowIsFoldedWithItsWayItsWeightAndItsCondition(t *testing.T) {
-	forty := 40
-	b := &builder{names: map[string]string{}, bundleSaid: map[string]string{}}
-	require.Equal(t, "plays `careful`", b.shortRow(behavior.Answer{Weight: 1, Play: "careful"}))
-	require.Equal(t, "plays `reckless` (weight 3)", b.shortRow(behavior.Answer{Weight: 3, Play: "reckless"}))
-	got := b.shortRow(behavior.Answer{Weight: 1, Play: "watcher", When: []behavior.When{{Number: &behavior.NumberWhen{Name: "pot", AtLeast: &forty}}}})
-	require.True(t, strings.HasSuffix(got, "→ plays `watcher`"), got)
 }
 
 // whenWords is one row condition, one field of [behavior.When] set alone: the
