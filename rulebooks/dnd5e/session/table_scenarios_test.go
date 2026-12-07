@@ -377,10 +377,9 @@ func TestAGuardWithNoMachinePlaysAsEveryGuardAlwaysHas(t *testing.T) {
 		}
 	}
 	require.Empty(t, other, "the author's record gains table steps and decide traces and nothing else")
-	// no count of traces is pinned: the encounter may stop writing one for a
-	// creature with no routine. What is pinned is that none is told to anyone.
-	t.Logf("one hand, two guards with no machine: %d traces for guard-1, %d for guard-2, %d table steps",
-		traces["guard-1"], traces["guard-2"], kinds["table_step"])
+	// a creature with no routine gets no trace at all.
+	require.Zero(t, traces["guard-1"])
+	require.Zero(t, traces["guard-2"])
 }
 
 // ---- what a landing writes is told to nobody, her above all ---------------------

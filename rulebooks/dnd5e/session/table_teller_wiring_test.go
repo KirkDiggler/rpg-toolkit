@@ -85,9 +85,11 @@ func requireToNobody(t *testing.T, ls []landing) {
 	}
 }
 
-// SITTING DOWN LANDS `sat` ON EACH NPC SEAT, naming the sitter, and tells no one.
+// SITTING DOWN LANDS `sat` ON EACH NPC SEAT THAT HAS A ROUTINE, naming the sitter,
+// and tells no one. A guard with no routine at all gets no trace: there is
+// nothing for the moment to land on.
 func TestSittingDownLandsSatOnEachGuardNamingTheSitter(t *testing.T) {
-	s := machineScene(t, sendersGambler("          - { keep: { faces: [3] } }\n"), "", "")
+	s := machineScene(t, sendersGambler("          - { keep: { faces: [3] } }\n"), "gambler", "gambler")
 	at := recordLen(t, s)
 	s.move("alice", session.TableMoveSit)
 	ls := landingsSince(t, s, at)
@@ -95,12 +97,21 @@ func TestSittingDownLandsSatOnEachGuardNamingTheSitter(t *testing.T) {
 		sat := momentsOf(ls, "sat", guard)
 		require.Len(t, sat, 1, "%s is told someone sat down", guard)
 		require.Equal(t, "alice", sat[0].About, "naming the sitter")
+		require.Equal(t, "no_step", sat[0].Result, "his routine has no step on the moment: it was told, and stepped nothing")
 	}
 	require.Len(t, ls, 2, "and only the two seated guards were told")
 	requireToNobody(t, ls)
 	for _, kind := range kindsOf(t, s, "alice") {
 		require.NotEqual(t, "behavior_decision", string(kind))
 	}
+
+	// a guard with NO routine gets no trace at all.
+	half := machineScene(t, sendersGambler("          - { keep: { faces: [3] } }\n"), "gambler", "")
+	at = recordLen(t, half)
+	half.move("alice", session.TableMoveSit)
+	ls = landingsSince(t, half, at)
+	require.Len(t, momentsOf(ls, "sat", "guard-1"), 1, "positive first: the guard with a routine is traced")
+	require.Empty(t, momentsOf(ls, "sat", "guard-2"), "the guard with none is not")
 }
 
 // A CAUGHT TURN LANDS `caught` ON THE GUARD WHO CAUGHT IT, naming the turner and
