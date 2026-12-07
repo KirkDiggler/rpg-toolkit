@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 )
 
@@ -176,4 +177,53 @@ func TestAStepOnASendersMomentWithNoListOfItsOwnIsJudgedWithTheSenders(t *testin
 
 	_, err = dungeonspec.Load([]byte(noList("dealt")))
 	require.Error(t, err, "plain Load: `dealt` is nobody's word")
+}
+
+// EVERYTHING DECODE DEFERS IS JUDGED AT THE COMPILE, whether or not anything
+// uses it: a faction default no placement inherits, and an unused definition,
+// are judged with the senders (none given: the world's beats only).
+func TestADefinitionNothingUsesIsJudgedAtTheCompile(t *testing.T) {
+	raw, err := os.ReadFile(machineSite)
+	require.NoError(t, err)
+	spare := func(on string) string {
+		return "  spare:\n    recipe:\n      ref: site:behaviors:spare\n      initial: calm\n      states:\n        calm:\n          transitions:\n" +
+			"            - on: " + on + "\n              to: calm\n              reason: nothing in particular\n" +
+			"    table:\n      time:\n        - { hold: {} }\n"
+	}
+	asFactionDefault := func(on string) string {
+		s := strings.Replace(string(raw), "factions:\n  - id: watch\n", "factions:\n  - id: watch\n  - id: idle\n    behaviors:\n      - { id: p, use: spare }\n", 1)
+
+		return strings.Replace(s, "behaviorDefinitions:\n", "behaviorDefinitions:\n"+spare(on), 1)
+	}
+	asUnusedDefinition := func(on string) string {
+		return strings.Replace(string(raw), "behaviorDefinitions:\n", "behaviorDefinitions:\n"+spare(on), 1)
+	}
+	var calls int
+	rolled := cardsRolled{}
+	for name, site := range map[string]func(string) string{"a faction default no placement inherits": asFactionDefault, "a definition nothing uses": asUnusedDefinition} {
+		t.Run(name, func(t *testing.T) {
+			_, err := dungeonspec.Load([]byte(site("time")))
+			require.NoError(t, err, "positive first: a world beat")
+
+			for _, word := range []string{"herd", "rolled"} {
+				_, err = dungeonspec.Load([]byte(site(word)))
+				require.Error(t, err, "plain Load: `%s` is no beat", word)
+				require.Contains(t, err.Error(), `beat "`+word+`" is not in the vocabulary`)
+				_, err = dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(site(word)), SendersFor: cardsFor(&calls, nil)})
+				require.Error(t, err, "with a sender that declares neither: `%s`", word)
+			}
+
+			_, err = dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(site("rolled")), SendersFor: func([]dungeonspec.CompiledGameTable) ([]encounter.Sender, error) {
+				return []encounter.Sender{rolled}, nil
+			}})
+			require.NoError(t, err, "a sender that declares `rolled` makes it a beat")
+		})
+	}
+}
+
+// cardsRolled is the `cards` sender with one more moment, `rolled`.
+type cardsRolled struct{ cards }
+
+func (cardsRolled) Moments() []encounter.BeatWord {
+	return append(cards{}.Moments(), encounter.BeatWord{Word: "rolled", Written: encounter.Written{In: encounter.WrittenInOn}, Label: "rolls"})
 }

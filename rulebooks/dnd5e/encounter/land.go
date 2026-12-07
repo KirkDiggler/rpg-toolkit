@@ -96,12 +96,14 @@ func (e *Encounter) landingAudience(world []MemberID) []MemberID {
 // A creature the world would not step is refused: one down, and one in a fight
 // (off the world's clock).
 //
-// A landing writes a record-only decide trace only where it has something to
-// say to an author: a moment that can pick, landed on a creature with a
-// routine, says which way it went (answered, no open row, no step picked). A
-// creature with no routine has no machine to explain, and a moment that cannot
-// pick only steps him, whose state change writes its own state beat; neither
-// leaves a trace. The sender is told only whether there was an answer.
+// A landing writes a record-only decide trace for a creature that has a
+// routine, and for none that has not: a creature with no machine has nothing to
+// explain (measured: eight entries a hand per such guard, each saying only that
+// he had no routine). With a routine, EVERY landing is traced, so an author
+// can read what he was told: a moment that can pick says which way it went
+// (answered, no open row, no step picked); one that cannot only steps him, and
+// says that he was told it and whether a step fired (stepped, no step). The
+// sender is told only whether there was an answer.
 //
 // Errors: [ErrBadLanding] for a refusal before anything is rolled or written
 // ([ErrCannotStep] too, when the creature is down or in a fight);
@@ -140,8 +142,10 @@ func (e *Encounter) Land(in *LandInput) (*LandOutput, error) {
 		return nil, fmt.Errorf("land: %w", err)
 	}
 	switch {
+	case !bm.Picks && len(got.steps) > 0:
+		return &LandOutput{}, e.traceLanding(m, in, now, landStepped, got.outcomes)
 	case !bm.Picks:
-		return &LandOutput{}, nil
+		return &LandOutput{}, e.traceLanding(m, in, now, landNoStepFired, got.outcomes)
 	case got.pick != nil && got.pick.Entry < 0:
 		return &LandOutput{}, e.traceLanding(m, in, now, landNoOpenRow, got.outcomes)
 	case got.pick == nil:
@@ -245,12 +249,16 @@ const (
 	landAnswered  = "answered"
 	landNoOpenRow = "no_open_row"
 	landNoStep    = "no_step_picked"
+	// A moment that cannot pick only steps him: he was told it, and a step
+	// fired or none did.
+	landStepped     = "stepped"
+	landNoStepFired = "no_step"
 )
 
 // traceLanding writes the landing's record-only decide trace, as the world
 // writes one for a decision ([Encounter.appendBehaviorDecision]), saying which
 // way it went and which sender's moment it was. It is written only for a creature
-// with a routine, on a moment that can pick ([Encounter.Land]).
+// with a routine ([Encounter.Land]).
 func (e *Encounter) traceLanding(m *memberRecord, in *LandInput, now uint64, result string, outcomes []behavior.InstanceOutcome) error {
 	landing := map[string]any{"sender": string(in.Sender), "moment": string(in.Moment), "about": string(in.About), "result": result}
 	_, err := e.appendBehaviorDecision(&behaviorDecisionRecordInput{member: m, landing: landing,

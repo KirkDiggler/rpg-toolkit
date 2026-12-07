@@ -94,4 +94,10 @@ func TestAStateOutcomeOnASendersNamingMomentIsAcceptedByThePublicCheckAsBySeatin
 	plain := handRoutine(dealtRecipe(t, "tallied", nil), cardRow)
 	_, err = CheckBehaviors(&CheckBehaviorsInput{Behaviors: *plain, Outcomes: barred(), Senders: []Sender{cards()}})
 	require.Error(t, err, "a moment that names nobody")
+	require.ErrorContains(t, err, "which names nobody: it is read on ")
+	require.ErrorContains(t, err, "approached, dealt, peeked and shown", "the sentence lists the sender's naming moments after the world's")
+
+	_, err = CheckBehaviors(&CheckBehaviorsInput{Behaviors: *plain, Outcomes: barred()})
+	require.Error(t, err)
+	require.NotContains(t, err.Error(), "dealt", "no senders: the world's beats only")
 }

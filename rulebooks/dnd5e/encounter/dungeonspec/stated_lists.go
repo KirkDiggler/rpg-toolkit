@@ -166,14 +166,18 @@ func statedKeysJSON(row *StatedRow) ([]byte, error) {
 }
 
 // checkStatedUnplaced judges, once and with no creature, every definition that
-// has a list stating its sender and every bundle that states one, whether or
-// not anything uses it: a style is checked before anyone places it, so a
-// mistake in a bundle nobody has used yet is refused where it is written.
+// has a recipe and every bundle, whether or not anything uses it: a style is
+// checked before anyone places it, so a mistake in a definition or a bundle
+// nobody has used yet is refused where it is written. It is also what judges a
+// routine decode could not: one that reads a beat that is no beat of the
+// world's (a sender's moment, or a typo) is left to here, with the senders the
+// site was given (none: the world's alone). A sequence's body is placed with
+// its items and parameters, so an unused one is judged where it is used.
 // Refusals name the definition or the bundle, the list, the row and the sender.
 func checkStatedUnplaced(spec *SingleRoomSpec, senders *siteSenders) error {
 	for _, id := range sortedKeys(spec.BehaviorDefinitions) {
 		definition := spec.BehaviorDefinitions[id]
-		if definition.Recipe == nil || !hasStatedList(definition.table) {
+		if definition.Recipe == nil {
 			continue
 		}
 		path := "behaviorDefinitions." + id
@@ -200,17 +204,6 @@ func checkStatedUnplaced(spec *SingleRoomSpec, senders *siteSenders) error {
 	}
 
 	return nil
-}
-
-// hasStatedList is whether any list of the table states its sender.
-func hasStatedList(table TableSpec) bool {
-	for _, rows := range table {
-		if len(rows) > 0 && rows[0].Stated != nil {
-			return true
-		}
-	}
-
-	return false
 }
 
 // checkStatedBundle judges one bundle as a list of its own sender, with the
