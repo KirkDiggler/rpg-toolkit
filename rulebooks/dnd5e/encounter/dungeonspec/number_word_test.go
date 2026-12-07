@@ -176,3 +176,34 @@ func TestTheWhenSentencesListNumber(t *testing.T) {
 		require.True(t, found, "%v", defects)
 	})
 }
+
+// An unused WORLD bundle is judged by the world's rules, as an unused stated
+// bundle is by its sender's: a `number` row in it could never hold wherever it
+// is placed in a world list, so it is refused where it is written. A `noted`
+// row is NOT judged there: whether it may be read depends on the moment that
+// picks the list, and an unplaced bundle has none; it is judged where used.
+func TestAnUnusedWorldBundleIsJudgedByTheWorldsRules(t *testing.T) {
+	var calls int
+	load := func(row string) error {
+		source := statedSite(t, func(s string) string {
+			return strings.Replace(s, "behaviorDefinitions:\n", "bundles:\n  calm:\n    rows:\n      - "+row+"\nbehaviorDefinitions:\n", 1)
+		})
+		_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(source), SendersFor: cardsFor(&calls, nil)})
+
+		return err
+	}
+	require.NoError(t, load("{ hold: {} }"), "positive first: an unused world bundle with a world row")
+	require.NoError(t, load("{ hold: {}, when: [{ noted: cheat }] }"), "a `noted` row is judged where the bundle is used")
+
+	err := load("{ hold: {}, when: [{ number: { name: pot, at_least: 1 } }] }")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "bundles.calm")
+	require.Contains(t, err.Error(), "the world hands no numbers")
+}
+
+func TestANumberNameIsMatchedExactlyToWhatTheSenderHands(t *testing.T) {
+	require.NoError(t, loadHand(t, "          - { card: 3, when: { number: { name: pot, at_least: 1 } } }\n"), "positive first")
+	err := loadHand(t, "          - { card: 3, when: { number: { name: Pot, at_least: 1 } } }\n")
+	require.Error(t, err, "a capital is another name")
+	require.Contains(t, err.Error(), "`number: Pot`")
+}

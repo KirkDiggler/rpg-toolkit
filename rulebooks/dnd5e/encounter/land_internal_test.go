@@ -599,8 +599,13 @@ func TestALandingChangesNoBudgetAndNoClock(t *testing.T) {
 }
 
 // A landing writes a record-only decide trace saying which way it went.
-func TestEveryLandingSaysWhichWayItWentInTheRecord(t *testing.T) {
-	result := func(enc *Encounter) string {
+// A landing is traced for a creature with a routine and for none without: a
+// creature with no machine has nothing to explain (measured: eight entries a
+// hand per such guard), while a creature's traces are an author's evidence of
+// what he was told. A moment that picks says which way it went; one that does
+// not says he was told it and whether a step fired.
+func TestALandingWritesItsTraceOnlyWhereItExplainsSomething(t *testing.T) {
+	results := func(enc *Encounter) []string {
 		t.Helper()
 		var found []string
 		for _, beat := range landRecord(t, enc, BeatBehaviorDecision) {
@@ -609,36 +614,69 @@ func TestEveryLandingSaysWhichWayItWentInTheRecord(t *testing.T) {
 				require.Equal(t, "cards", landing["sender"])
 			}
 		}
-		require.Len(t, found, 1, "one trace per landing")
 
-		return found[0]
+		return found
+	}
+	land := func(enc *Encounter, moment machine.Beat, notices map[string]int) {
+		t.Helper()
+		_, err := enc.Land(&LandInput{Creature: lGuard, Sender: "cards", Moment: moment, Die: &countDie{}, Notices: notices})
+		require.NoError(t, err)
 	}
 	sender := cardsSender{name: "cards", words: "plays a card", open: potOpen}
 	hand := handRoutine(dealtRecipe(t, "dealt", nil), cardRow)
 
-	enc := landHallWith(t, hand, sender)
-	_, err := enc.Land(&LandInput{Creature: lGuard, Sender: "cards", Moment: "dealt", Die: &countDie{}, Notices: map[string]int{"pot": 1}})
-	require.NoError(t, err)
-	require.Equal(t, landAnswered, result(enc), "positive first")
+	t.Run("a moment that picks, on a creature with a routine: each result is traced once", func(t *testing.T) {
+		enc := landHallWith(t, hand, sender)
+		land(enc, "dealt", map[string]int{"pot": 1})
+		require.Equal(t, []string{landAnswered}, results(enc), "positive first")
 
-	enc = landHallWith(t, hand, sender)
-	_, err = enc.Land(&LandInput{Creature: lGuard, Sender: "cards", Moment: "dealt", Die: &countDie{}, Notices: map[string]int{"pot": 0}})
-	require.NoError(t, err)
-	require.Equal(t, landNoOpenRow, result(enc))
-	for _, beat := range storyBeats(t, enc, "alice", BeatBehaviorDecision) {
-		require.Nil(t, beat, "a trace is the record's, told to nobody")
-	}
+		enc = landHallWith(t, hand, sender)
+		land(enc, "dealt", map[string]int{"pot": 0})
+		require.Equal(t, []string{landNoOpenRow}, results(enc))
+		for _, beat := range storyBeats(t, enc, "alice", BeatBehaviorDecision) {
+			require.Nil(t, beat, "a trace is the record's, told to nobody")
+		}
 
-	deaf := recipe(t, "calm", map[string]machine.State{"calm": {Transitions: []machine.Transition{pickTime}}})
-	enc = landHallWith(t, handRoutine(deaf, cardRow), sender)
-	_, err = enc.Land(&LandInput{Creature: lGuard, Sender: "cards", Moment: "dealt", Die: &countDie{}})
-	require.NoError(t, err)
-	require.Equal(t, landNoStep, result(enc))
+		deaf := recipe(t, "calm", map[string]machine.State{"calm": {Transitions: []machine.Transition{pickTime}}})
+		enc = landHallWith(t, handRoutine(deaf, cardRow), sender)
+		land(enc, "dealt", nil)
+		require.Equal(t, []string{landNoStep}, results(enc))
+	})
 
-	enc = landHallWith(t, nil, sender)
-	_, err = enc.Land(landDealt(""))
-	require.NoError(t, err)
-	require.Equal(t, landNoRoutine, result(enc))
+	t.Run("a creature with no routine: the record gains nothing", func(t *testing.T) {
+		enc := landHallWith(t, nil, sender)
+		before := recordLen(t, enc)
+		out, err := enc.Land(landDealt(""))
+		require.NoError(t, err)
+		require.False(t, out.Answered)
+		require.Equal(t, before, recordLen(t, enc))
+	})
+
+	// `peeked` names someone and picks nothing: it only steps him.
+	peeks := recipe(t, "calm", map[string]machine.State{
+		"calm": {Transitions: []machine.Transition{{On: "peeked", To: "wary", Reason: "peeked at a hand"}}},
+		"wary": {Transitions: []machine.Transition{{On: "peeked", To: "calm", Reason: "peeked again"}}},
+	})
+	t.Run("a moment that cannot pick, and moves his state: the state beat and a stepped trace", func(t *testing.T) {
+		enc := landHallWith(t, handRoutine(peeks, cardRow), sender)
+		before := len(landRecord(t, enc, BeatState))
+		land(enc, "peeked", nil)
+		require.Equal(t, "wary", stateOf(enc, lGuard), "positive first: he moved")
+		require.Len(t, landRecord(t, enc, BeatState), before+1, "his state change is written by its own beat")
+		require.Equal(t, []string{landStepped}, results(enc), "and the landing says he was told it and a step fired")
+		for _, beat := range landRecord(t, enc, BeatBehaviorDecision) {
+			landing := beat["landing"].(map[string]any)
+			require.Equal(t, "peeked", landing["moment"], "the trace names the moment")
+			require.Contains(t, landing, "about", "and who it is about")
+		}
+	})
+
+	t.Run("a moment that cannot pick, and moves nothing: he was told it and no step fired", func(t *testing.T) {
+		still := recipe(t, "calm", map[string]machine.State{"calm": {Transitions: []machine.Transition{pickTime}}})
+		enc := landHallWith(t, handRoutine(still, cardRow), sender)
+		land(enc, "peeked", nil)
+		require.Equal(t, []string{landNoStepFired}, results(enc))
+	})
 }
 
 // outcomeHall is the guard in his post, entering `wary` on a sender's moment

@@ -256,7 +256,7 @@ func checkBehaviorDefinition(key string, definition BehaviorDefinitionSpec, stat
 			return behaviorSourceError(path+".recipe.ref", err.Error())
 		}
 		var refused []FieldError
-		stateOutcomesOf(key, definition, &recipe, statuses, things, func(at, message string) {
+		stateOutcomesOf(key, definition, &recipe, statuses, things, beatNaming{}, func(at, message string) {
 			refused = append(refused, FieldError{Path: at, Message: message})
 		})
 		if len(refused) > 0 {
@@ -385,7 +385,7 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 			// step that picks a list of it would only be refused again for want of
 			// the list, so the one mistake is told once.
 			tableRefused := definition.Recipe != nil && definition.Table != nil && !definition.tableRead && writesAStatedList(definition.Table.raw)
-			if in.Senders == nil && (len(bound.Lists) > 0 || tableRefused) {
+			if in.Senders == nil && (len(bound.Lists) > 0 || tableRefused || readsSenderBeat(&bound.Instance.Recipe)) {
 				deferred = true
 				// A STATED LIST'S SENDER IS NOT KNOWN AT DECODE (it is built from the
 				// compiled tables): the behaviours are judged whole at the compile.
@@ -442,7 +442,7 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 			if err := decodeBehaviorValue(definition.Recipe, &recipe); err != nil {
 				return behaviorLowering{}, behaviorSourceError(in.Path+".behaviors", err.Error())
 			}
-			lowered := stateOutcomesOf(binding.Use, definition, &recipe, in.Statuses, in.Things, func(string, string) {})
+			lowered := stateOutcomesOf(binding.Use, definition, &recipe, in.Statuses, in.Things, in.Senders.naming(), func(string, string) {})
 			for _, name := range sortedKeys(lowered) {
 				// THE BODY'S STATES ARE RESOLVED AGAINST THE BODY, EVERY OTHER
 				// ROUTINE'S AGAINST ITS OWN (rpg-project#989, slice 8n).
@@ -782,6 +782,22 @@ func behaviorClockNames(node any) []string {
 	return names
 }
 
+// readsSenderBeat is whether a step of the recipe is written on a beat that is
+// no beat of the world's: a sender's moment, which only the senders the compile
+// builds can name. Decode cannot judge such a routine (it would take a sender's
+// moment for a typo), so it is judged whole at the compile.
+func readsSenderBeat(r *machine.Recipe) bool {
+	for _, state := range r.States {
+		for _, t := range state.Transitions {
+			if !encounter.ValidMachineBeat(string(t.On)) {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
 // stateOutcomesOf judges and lowers a behaviour definition's `outcomes`
 // (rpg-project#989) at the author's own paths,
 // `behaviorDefinitions.<key>.outcomes.<state>` and below, every key a state of the recipe, every state naming at
@@ -792,7 +808,8 @@ func behaviorClockNames(node any) []string {
 // only where every beat entering the state names someone. The engine judges the
 // same again ([encounter.CheckBehaviors]). Nil for none.
 func stateOutcomesOf(
-	key string, definition BehaviorDefinitionSpec, recipe *machine.Recipe, statuses map[string]StatusSpec, things map[string]bool, add errSink,
+	key string, definition BehaviorDefinitionSpec, recipe *machine.Recipe, statuses map[string]StatusSpec, things map[string]bool,
+	naming beatNaming, add errSink,
 ) map[string][]encounter.Consequence {
 	if len(definition.Outcomes) == 0 {
 		return nil
@@ -831,7 +848,7 @@ func stateOutcomesOf(
 				add(itemAt, "a consequence is one kind, not two: "+gives)
 				continue
 			case c.ApplyStatus != nil:
-				if grant, ok := stateStatusOf(itemAt+".apply_status", *c.ApplyStatus, state, entering, statuses, add); ok {
+				if grant, ok := stateStatusOf(itemAt+".apply_status", *c.ApplyStatus, state, entering, statuses, naming, add); ok {
 					out[state] = append(out[state], encounter.Consequence{ApplyStatus: statusGrantOf(grant, statusBlocks)})
 				}
 				continue
@@ -861,14 +878,14 @@ func stateOutcomesOf(
 			// it, `from: <prop id>` reads it. A prop id that is also a who-word
 			// is ambiguous wherever a give names it, so it is refused rather
 			// than guessed.
-			thing, naming := g.To, "to"
+			thing, key := g.To, "to"
 			if g.From != "" {
-				thing, naming = g.From, "from"
+				thing, key = g.From, "from"
 			}
 			writes, reads := g.From == "" && things[g.To], g.From != ""
 			switch {
 			case things[thing] && isWhoWord(thing):
-				add(giveAt+"."+naming, fmt.Sprintf("`%s` is both a prop of this site and a who-word: a give cannot tell which is meant, so rename the prop", thing))
+				add(giveAt+"."+key, fmt.Sprintf("`%s` is both a prop of this site and a who-word: a give cannot tell which is meant, so rename the prop", thing))
 				rec, writes, reads = false, false, false
 			case reads:
 				rec = readOfAThing(giveAt, g, things, add) && rec
@@ -901,9 +918,9 @@ func stateOutcomesOf(
 			}
 			if rec && !reads {
 				for _, on := range entering {
-					if b, known := encounter.BeatWordOf(on); !known || !b.Names {
+					if names, judged := naming.names(on); judged && !names {
 						add(giveAt+".about", fmt.Sprintf("%q is entered on `%s`, which names nobody, so `%s` has no one to be about: "+
-							"it is read on %s", state, on, g.About, joinTableWords(namingBeatWords(), "and")))
+							"it is read on %s", state, on, g.About, joinTableWords(naming.words(), "and")))
 						rec = false
 						break
 					}
@@ -934,7 +951,7 @@ func stateOutcomesOf(
 // and, as for a note, every beat entering the state naming someone. It returns
 // the spec when it is sound.
 func stateStatusOf(
-	at string, a ApplyStatusSpec, state string, entering []string, statuses map[string]StatusSpec, add errSink,
+	at string, a ApplyStatusSpec, state string, entering []string, statuses map[string]StatusSpec, naming beatNaming, add errSink,
 ) (ApplyStatusSpec, bool) {
 	sound := true
 	fail := func(path, message string) { sound = false; add(path, message) }
@@ -978,25 +995,75 @@ func stateStatusOf(
 		return a, false
 	}
 	for _, on := range entering {
-		if b, known := encounter.BeatWordOf(on); !known || !b.Names {
+		if names, judged := naming.names(on); judged && !names {
 			fail(at+".to", fmt.Sprintf("%q is entered on `%s`, which names nobody, so `%s` has no one to receive it: "+
-				"it is read on %s", state, on, a.To, joinTableWords(namingBeatWords(), "and")))
+				"it is read on %s", state, on, a.To, joinTableWords(naming.words(), "and")))
 			break
 		}
 	}
 	return a, sound
 }
 
-// namingBeatWords is every beat that names the one it is about, in table
-// order: where a note about `the_one_named` may be read.
-func namingBeatWords() []string {
-	var out []string
-	for _, b := range encounter.MachineWords().Beats {
-		if b.Names {
-			out = append(out, b.Word)
+// outcomesWithSenders judges every definition's state outcomes once the senders
+// are built, so a state entered on a sender's naming moment may carry a note or a
+// status about the one named, and one entered on a moment that names nobody is
+// refused (decode left such beats alone). A definition no creature uses is
+// judged too. The first refusal is the compile's, at the path decode would
+// have said.
+func outcomesWithSenders(spec *SingleRoomSpec, senders *siteSenders) error {
+	things := roomPropIDs(spec)
+	for _, id := range sortedKeys(spec.BehaviorDefinitions) {
+		def := spec.BehaviorDefinitions[id]
+		if def.Recipe == nil || len(def.Outcomes) == 0 {
+			continue
+		}
+		var recipe machine.Recipe
+		if err := decodeBehaviorValue(def.Recipe, &recipe); err != nil {
+			continue
+		}
+		var first *FieldError
+		stateOutcomesOf(id, def, &recipe, spec.Statuses, things, senders.naming(), func(at, message string) {
+			if first == nil {
+				first = &FieldError{Path: at, Message: message}
+			}
+		})
+		if first != nil {
+			return singleRoomCompileError(first.Path, first.Message)
 		}
 	}
-	return out
+
+	return nil
+}
+
+// beatNaming judges whether the beat a state is entered on names someone, the
+// world's beats by the table and a sender's moment by the sender: the senders
+// the site was given are the one source of the second
+// ([encounter.NamingBeats]). At decode they are not known (they are built from
+// the compiled tables), so a beat that is not the world's is not judged there
+// and is judged at the compile ([outcomesWithSenders]).
+type beatNaming struct {
+	// known is whether the senders are built: false at decode.
+	known   bool
+	senders []encounter.Sender
+}
+
+// names is whether on names someone, and judged whether the answer is final:
+// false only at decode, for a word that is no beat of the world's.
+func (n beatNaming) names(on string) (names, judged bool) {
+	if b, ok := encounter.BeatWordOf(on); ok {
+		return b.Names, true
+	}
+	if !n.known {
+		return false, false
+	}
+
+	return slices.Contains(encounter.NamingBeats(n.senders), on), true
+}
+
+// words is where a note about the one named is read, in the sentences that say
+// so: the world's naming beats, then the senders' naming moments.
+func (n beatNaming) words() []string {
+	return encounter.NamingBeats(n.senders)
 }
 
 // isWhoWord reports whether word is a who-word anywhere the engine's table

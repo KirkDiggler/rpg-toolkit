@@ -86,3 +86,24 @@ func TestReadBackSaysAStatedBundleInItsSendersWords(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, rb.Text(), "plays card 5", "the bundle's row, said in its sender's words where it is used")
 }
+
+// A step guarded by `noted:` on a sender's naming moment is said with the one
+// the moment names, in the moment's own words (the sender's `About`), not as
+// "nobody".
+func TestReadBackSaysAGuardOnASendersNamingMomentAboutTheOneItNames(t *testing.T) {
+	raw, err := os.ReadFile("testdata/machine-site.yaml")
+	require.NoError(t, err)
+	source := strings.Replace(string(raw), "            - on: barred\n              to: alert\n              do:\n                - pick: barred\n",
+		"            - on: barred\n              to: alert\n              do:\n                - pick: barred\n"+
+			"            - on: dealt\n              do:\n                - pick: hand\n"+
+			"            - on: dealt\n              when:\n                fact:\n                  name: noted:cheat\n                  op: eq\n                  value: true\n"+
+			"              to: posted\n              reason: caught cheating\n", 1)
+	source = strings.Replace(source, "    table:\n      post:\n", "    table:\n      hand:\n        from: cards\n        rows:\n          - { card: 3 }\n      post:\n", 1)
+	source = strings.Replace(source, "    recipe:\n      ref: site:behaviors:watch\n",
+		"    outcomes:\n      alert:\n        - give: { topic: cheat, to: itself, about: the_one_named }\n    recipe:\n      ref: site:behaviors:watch\n", 1)
+
+	rb, err := readback.OfWith(&readback.OfInput{Raw: []byte(source), Senders: encounter.SenderSet{"cards": statedCards{}}})
+	require.NoError(t, err)
+	require.Contains(t, rb.Text(), "the one `dealt` is about", "the sender's naming moment names someone")
+	require.NotContains(t, rb.Text(), "`dealt` is about nobody")
+}

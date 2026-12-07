@@ -392,5 +392,5 @@ func TestAGrantThatTakesAndGivesIsOfTwoKinds(t *testing.T) {
 	require.ErrorContains(t, err, "one grant is one kind")
 	require.ErrorContains(t, validatePassageGrant("grant", Consequence{Take: &TakeGrant{}}), "takes nothing")
 	require.ErrorContains(t, validatePassageGrant("grant", Consequence{Take: &TakeGrant{Coins: "5"}}), "coins says its unit")
-	require.ErrorContains(t, validateStateConsequence("outcome", "wary", Consequence{Take: &TakeGrant{Coins: "5 gp"}}, nil), "a state takes nothing")
+	require.ErrorContains(t, validateStateConsequence("outcome", "wary", Consequence{Take: &TakeGrant{Coins: "5 gp"}}, nil, nil), "a state takes nothing")
 }

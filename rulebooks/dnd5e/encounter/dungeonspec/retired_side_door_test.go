@@ -137,3 +137,32 @@ func TestAnUnusedStatedBundleIsHeldToItsSendersCheckRow(t *testing.T) {
 	require.Contains(t, err.Error(), "bundles.spare")
 	require.Contains(t, err.Error(), "a row of picky never says taboo")
 }
+
+// An authored stated list and stated bundle refuse the retired `play` in the
+// dialect's sentence, with what to write instead: the sender never gets to say
+// "`play` is not a word of cards" alone.
+func TestPlayInAStatedListOrBundleIsRefusedByTheDialectsSentence(t *testing.T) {
+	var calls int
+	load := func(edit func(string) string) error {
+		_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(statedSite(t, edit)), SendersFor: cardsFor(&calls, nil)})
+
+		return err
+	}
+	require.NoError(t, load(func(s string) string { return s }), "positive first: the stated site as it is")
+	for name, edit := range map[string]func(string) string{
+		"a stated list": func(s string) string {
+			return strings.Replace(s, "          - { card: 7 }\n", "          - { card: 7, play: careful }\n", 1)
+		},
+		"a stated bundle": func(s string) string {
+			return strings.Replace(s, "behaviorDefinitions:\n", "bundles:\n  fancy:\n    from: cards\n    rows:\n      - { card: 5, play: careful }\nbehaviorDefinitions:\n", 1)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := load(edit)
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "`play` is retired: a style of play is a bundle of the table's rows placed on the creature")
+			require.Contains(t, err.Error(), "`<list>: { from: <sender>, rows: [ … ] }`")
+			require.NotContains(t, err.Error(), "is not a word of cards")
+		})
+	}
+}

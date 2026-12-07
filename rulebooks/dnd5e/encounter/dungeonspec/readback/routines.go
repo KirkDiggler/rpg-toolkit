@@ -93,11 +93,11 @@ func (b *builder) routines() []Group {
 					foldInfo{state: state}, is))
 			}
 			for k, tr := range st.Transitions {
-				s, conns := wakeWords(tr, who)
+				s, conns := b.wakeWords(tr, who)
 				conns = append(conns, stepShape(state, tr)...)
 				add(b.fstmt(KindRoutineWake, about, fmt.Sprintf("%s.transitions[%d]", spath, k),
 					fmt.Sprintf("In the state %s, %s.", quote(state), s),
-					foldInfo{state: state, text: shortWake(tr) + ".", site: "the routine " + quote(def)}, conns...))
+					foldInfo{state: state, text: b.shortWake(tr) + ".", site: "the routine " + quote(def)}, conns...))
 			}
 			for _, st := range b.stateOutcomes(def, state, inst.Recipe, who, about, runners) {
 				add(st)
@@ -178,9 +178,9 @@ func actConnections(tr machine.Transition) []Connection {
 }
 
 // wakeWords says one routine transition about who, without its state.
-func wakeWords(tr machine.Transition, who string) (string, []Connection) {
+func (b *builder) wakeWords(tr machine.Transition, who string) (string, []Connection) {
 	s := beatWords(tr.On, who)
-	cond, conns := guardWords(tr.When, who, tr.On)
+	cond, conns := b.guardWords(tr.When, who, tr.On)
 	if cond != "" {
 		s += ", if " + cond
 	}
@@ -238,7 +238,7 @@ func (b *builder) stateOutcomes(def, state string, recipe machine.Recipe, who st
 			if tr.To != state {
 				continue
 			}
-			words := aboutWords(tr.On, who)
+			words := b.aboutWords(tr.On, who)
 			if !slices.Contains(subjects, words) {
 				subjects = append(subjects, words)
 			}

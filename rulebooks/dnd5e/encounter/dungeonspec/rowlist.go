@@ -100,6 +100,11 @@ func (l *RowList) UnmarshalYAML(value *yaml.Node) error {
 		stated := &StatedRow{Sender: sender.Value, Line: sender.Line}
 		for i := 0; i+1 < len(rowNode.Content); i += 2 {
 			key := rowNode.Content[i].Value
+			// THE RETIRED WORD FIRST, whoever owns the list: a sender would
+			// refuse `play` in its own words and say nothing of what to write.
+			if key == "play" {
+				return retiredAt(rowNode.Content[i], playIsRetired)
+			}
 			if slices.Contains(sharedRowKeys, key) {
 				shared.Content = append(shared.Content, rowNode.Content[i], rowNode.Content[i+1])
 

@@ -219,6 +219,39 @@ func grantedTopicsOf(s *SingleRoomSpec) map[string]bool {
 	return lineGrantedTopics(s)
 }
 
+// guardWordsWithSenders is the guard words of every definition's recipe judged
+// with the senders the site was given: a `noted:` guard is read on a sender's
+// naming moment as on a world beat that names one, the same set bind and the
+// public check read. The first refusal is the compile's, at the path decode
+// would have said; no senders is the world's beats only.
+func guardWordsWithSenders(spec *SingleRoomSpec, senders []encounter.Sender) error {
+	for _, id := range sortedKeys(spec.BehaviorDefinitions) {
+		def := spec.BehaviorDefinitions[id]
+		if def.Recipe == nil {
+			continue
+		}
+		var recipe machine.Recipe
+		if err := json.Unmarshal(def.Recipe.raw, &recipe); err != nil {
+			continue
+		}
+		for _, state := range sortedKeys(recipe.States) {
+			for i, t := range recipe.States[state].Transitions {
+				if encounter.IsWorldBeat(t.On) {
+					continue // judged at decode, once
+				}
+				refusal, leaf := encounter.GuardWordsRefusalWith(&encounter.GuardWordsInput{On: t.On, Guard: t.When, Senders: senders})
+				if refusal != "" {
+					at := fmt.Sprintf("behaviorDefinitions.%s.recipe.states.%s.transitions[%d]", id, state, i)
+
+					return singleRoomCompileError(at+leafPath(leaf), refusal)
+				}
+			}
+		}
+	}
+
+	return nil
+}
+
 // topicGuards refuses a routine waiting on a topic nothing in the document
 // gives (rpg-project#929): a `noted.anyone:<topic>` guard in a behavior
 // definition's recipe whose topic no outcome and no line's row gives could
@@ -253,8 +286,15 @@ func topicGuards(s *SingleRoomSpec, add errSink) {
 				at := fmt.Sprintf("behaviorDefinitions.%s.recipe.states.%s.transitions[%d].when", id, state, i)
 				// A GUARD THAT READS THE BEAT reads one that carries it
 				// (rpg-project#1000), in the engine's own sentence.
-				if refusal, leaf := encounter.GuardWordsRefusalAt(t.On, t.When); refusal != "" {
-					add(strings.TrimSuffix(at, ".when")+leafPath(leaf), refusal)
+				//
+				// AT DECODE THE SENDERS ARE NOT KNOWN (they are built from the
+				// compiled tables), so a beat that is not the world's may be a
+				// sender's moment: it is judged at the compile, with the senders
+				// ([guardWordsWithSenders]).
+				if encounter.IsWorldBeat(t.On) {
+					if refusal, leaf := encounter.GuardWordsRefusalAt(t.On, t.When); refusal != "" {
+						add(strings.TrimSuffix(at, ".when")+leafPath(leaf), refusal)
+					}
 				}
 				// A BEAT THAT WAITS FOR ONE TOPIC (rpg-project#1413): `on: topic:<id>`
 				// for a topic nothing gives could never wake, so it is refused. It is
