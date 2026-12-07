@@ -67,6 +67,10 @@ func compileEndings(endings []EndingInput, f *field) []declaredEnding {
 // intel, and record. Construct via NewEncounter or LoadEncounter; the zero
 // value is unusable.
 type Encounter struct {
+	// senders is who a list may answer to ([SetupInput.Senders]); always has
+	// the world.
+	senders SenderSet
+
 	// dueStatuses is the statuses a creature's machine state gave and the
 	// host has not taken ([Encounter.TakeDueStatuses], rpg-project#989).
 	// Live only: never saved, never loaded.
@@ -891,6 +895,11 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 		return nil, fmt.Errorf("newencounter: %w", err)
 	}
 
+	senders, err := newSenderSet(in.Senders)
+	if err != nil {
+		return nil, fmt.Errorf("newencounter: %w", err)
+	}
+
 	// Check ending keys: empty/reserved, and duplicate (#929 hardening
 	// round E — two endings sharing a key both used to load; End scans
 	// in declaration order, so a reached_position twin declared FIRST
@@ -928,6 +937,7 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 			Facing:             m.Facing,
 			Options:            m.Options, Table: m.Table, Machine: m.Machine, Behaviors: m.Behaviors,
 			BlockingStates: m.BlockingStates, Posts: m.Posts, Outcomes: m.Outcomes, RoleOutcomes: m.RoleOutcomes,
+			Senders: senders,
 		}); err != nil {
 			return nil, fmt.Errorf("newencounter: %w", err)
 		}
@@ -1098,6 +1108,7 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 		initiative:          in.Initiative,
 		participation:       in.Participation,
 		sight:               in.Sight,
+		senders:             senders,
 		equipment:           in.Equipment,
 		conditions:          in.Conditions,
 		sheets:              in.Sheets,
@@ -2876,6 +2887,7 @@ func (e *Encounter) validateJoin(in *JoinInput) error {
 		Facing:             in.Facing,
 		Options:            in.Options, Table: in.Table, Machine: in.Machine, Behaviors: in.Behaviors,
 		BlockingStates: in.BlockingStates, Posts: in.Posts, Outcomes: in.Outcomes, RoleOutcomes: in.RoleOutcomes,
+		Senders: e.senders,
 	}); err != nil {
 		return fmt.Errorf("join: %w", err)
 	}

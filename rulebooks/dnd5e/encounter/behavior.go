@@ -20,6 +20,11 @@ import (
 type BoundBehavior struct {
 	Instance    behavior.InstanceSpec
 	Completions map[behavior.AnswerKey]machine.Beat
+
+	// Lists says which sender each list of the routine's table answers to.
+	// A list it does not name is the world's, so a routine saved before
+	// senders existed loads as it was.
+	Lists map[behavior.AnswerKey]SenderName `json:"lists,omitempty"`
 }
 
 // BehaviorInput is an actor's ordered canonical composition. No instances means
@@ -83,7 +88,7 @@ type behaviorRuntime struct {
 	symbolsRecorded bool
 }
 
-func newBehaviorRuntime(in *BehaviorInput, progress *behavior.ComposerData) (*behaviorRuntime, error) {
+func newBehaviorRuntime(in *BehaviorInput, progress *behavior.ComposerData, senders SenderSet) (*behaviorRuntime, error) {
 	owned := BehaviorInput{}
 	if in != nil {
 		raw, err := json.Marshal(in)
@@ -113,30 +118,11 @@ func newBehaviorRuntime(in *BehaviorInput, progress *behavior.ComposerData) (*be
 		// THE PICK RULE IS THE TABLE'S ([MachineWords]: the `pick` act's
 		// beats), and its sentence is joined from it.
 		picks := pickWord.allowedOn()
-		// A STATE THAT NAMES A LIST NAMES ONE THE ROUTINE HAS: an ask answered
-		// from a list that is not there would answer nothing, quietly.
-		for _, name := range slices.Sorted(maps.Keys(spec.Recipe.States)) {
-			for _, key := range slices.Sorted(maps.Keys(spec.Recipe.States[name].Answers)) {
-				list := spec.Recipe.States[name].Answers[key]
-				if _, ok := spec.Table[AnswerKey(list)]; !ok {
-					return nil, fmt.Errorf("behaviors %q: state %q answers %q from the list %q, and the routine has no such list: %w",
-						spec.ID, name, key, list, ErrInvalidData)
-				}
-			}
+		if err := checkStateLists(&spec); err != nil {
+			return nil, err
 		}
-		for _, name := range slices.Sorted(maps.Keys(spec.Recipe.States)) {
-			for index, transition := range spec.Recipe.States[name].Transitions {
-				if beatAllowed(picks, transition.On) {
-					continue
-				}
-				for j, act := range transition.Do {
-					if act.Pick != "" {
-						return nil, fmt.Errorf("behaviors %q %w", spec.ID, &StepRefusal{State: name, Transition: index,
-							Leaf:    []machine.Segment{{Name: "do", Index: j, Indexed: true}},
-							Message: fmt.Sprintf("selection is only authorized on %s, not %q", joinWords(picks, "or"), transition.On)})
-					}
-				}
-			}
+		if err := checkPickBeats(&spec, picks); err != nil {
+			return nil, err
 		}
 		// A GUARD THAT READS THE BEAT reads one that carries it
 		// (rpg-project#1000): a claim on `heard`, a topic about someone
@@ -152,22 +138,8 @@ func newBehaviorRuntime(in *BehaviorInput, progress *behavior.ComposerData) (*be
 				playLists[AnswerKey(list)] = true
 			}
 		}
-		for key, rows := range spec.Table {
-			if isOptionKey(key) || IsRetiredTableKey(key) {
-				return nil, fmt.Errorf("behaviors %q: invalid ordinary table key %q: %w", spec.ID, key, ErrBadAnswer)
-			}
-			judged := key
-			if playLists[key] {
-				judged = AnswerTable
-			}
-			for index, row := range rows {
-				if err := validateEntry(judged, index, row); err != nil {
-					if judged != key {
-						return nil, fmt.Errorf("behaviors %q: the list %q, which a state answers the table from: %w", spec.ID, key, err)
-					}
-					return nil, fmt.Errorf("behaviors %q: %w", spec.ID, err)
-				}
-			}
+		if err := judgeLists(&spec, &bound, senders, playLists); err != nil {
+			return nil, err
 		}
 		for beat, definition := range vocabularyFor(&spec.Recipe).Beats {
 			vocab.Beats[beat] = definition
@@ -248,13 +220,82 @@ func (b *behaviorRuntime) toData() *BehaviorData {
 	return &BehaviorData{Definition: b.definition, Instances: detached.Instances, BodyInstance: detached.BodyInstance, Progress: b.composer.ToData(), SymbolsRecorded: b.symbolsRecorded}
 }
 
+// checkPickBeats refuses a `pick` on a beat that does not authorize one.
+func checkPickBeats(spec *behavior.InstanceSpec, picks []string) error {
+	for _, name := range slices.Sorted(maps.Keys(spec.Recipe.States)) {
+		for index, transition := range spec.Recipe.States[name].Transitions {
+			if beatAllowed(picks, transition.On) {
+				continue
+			}
+			for j, act := range transition.Do {
+				if act.Pick != "" {
+					return fmt.Errorf("behaviors %q %w", spec.ID, &StepRefusal{State: name, Transition: index,
+						Leaf:    []machine.Segment{{Name: "do", Index: j, Indexed: true}},
+						Message: fmt.Sprintf("selection is only authorized on %s, not %q", joinWords(picks, "or"), transition.On)})
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// checkStateLists refuses a state that names a list the routine lacks.
+func checkStateLists(spec *behavior.InstanceSpec) error {
+	// A STATE THAT NAMES A LIST NAMES ONE THE ROUTINE HAS: an ask answered
+	// from a list that is not there would answer nothing, quietly.
+	for _, name := range slices.Sorted(maps.Keys(spec.Recipe.States)) {
+		for _, key := range slices.Sorted(maps.Keys(spec.Recipe.States[name].Answers)) {
+			list := spec.Recipe.States[name].Answers[key]
+			if _, ok := spec.Table[AnswerKey(list)]; !ok {
+				return fmt.Errorf("behaviors %q: state %q answers %q from the list %q, and the routine has no such list: %w",
+					spec.ID, name, key, list, ErrInvalidData)
+			}
+		}
+	}
+	return nil
+}
+
+// judgeLists asks each list of a routine's table its sender's rules: the
+// world's unless [BoundBehavior.Lists] names another.
+func judgeLists(spec *behavior.InstanceSpec, bound *BoundBehavior, senders SenderSet, playLists map[AnswerKey]bool) error {
+	for key := range bound.Lists {
+		if _, has := spec.Table[key]; !has {
+			return fmt.Errorf("behaviors %q: %q names a sender for the list %q, and the routine has no such list: %w",
+				spec.ID, bound.Lists[key], key, ErrInvalidData)
+		}
+	}
+	for key, rows := range spec.Table {
+		sender, known := senders.Of(bound.Lists[key])
+		if !known {
+			return fmt.Errorf("behaviors %q: the list %q answers to the sender %q, and none by that name is registered: %w",
+				spec.ID, key, bound.Lists[key], ErrBadSender)
+		}
+		if isOptionKey(key) || IsRetiredTableKey(key) {
+			return fmt.Errorf("behaviors %q: invalid ordinary table key %q: %w", spec.ID, key, ErrBadAnswer)
+		}
+		judged := key
+		if playLists[key] {
+			judged = AnswerTable
+		}
+		for index, row := range rows {
+			if err := validateRow(sender, judged, index, row); err != nil {
+				if judged != key {
+					return fmt.Errorf("behaviors %q: the list %q, which a state answers the table from: %w", spec.ID, key, err)
+				}
+				return fmt.Errorf("behaviors %q: %w", spec.ID, err)
+			}
+		}
+	}
+	return nil
+}
+
 func (e *Encounter) useBehaviors(m *memberRecord, in *BehaviorInput, data *BehaviorData, blocking []string) error {
 	var progress *behavior.ComposerData
 	if data != nil {
 		in = &BehaviorInput{Instances: data.Instances, BodyInstance: data.BodyInstance}
 		progress = &data.Progress
 	}
-	b, err := newBehaviorRuntime(in, progress)
+	b, err := newBehaviorRuntime(in, progress, e.senders)
 	if err != nil {
 		return fmt.Errorf("member %q: %w: %w", m.ID, ErrBadMember, err)
 	}

@@ -616,6 +616,19 @@ func (e *Encounter) appendTemperedBeat(
 	return nil
 }
 
+// The words of a typed row a sender's legality rule names.
+const (
+	wordFlee     = "flee"
+	wordPlay     = "play"
+	wordActivate = "activate"
+	wordAttack   = "attack"
+	wordHold     = "hold"
+	wordToward   = "toward"
+	wordDash     = "dash"
+	wordAway     = "away"
+	wordSearch   = "search"
+)
+
 // answerWord is the entry's outcome word as the author wrote it, or empty
 // for an entry that only speaks. One place, so the beat and the validator
 // cannot disagree about what a word is called.
@@ -624,23 +637,23 @@ func answerWord(entry Answer) string {
 	case entry.Fact != "":
 		return "fact"
 	case entry.Flee:
-		return "flee"
+		return wordFlee
 	case entry.Hold:
-		return "hold"
+		return wordHold
 	case entry.Attack != nil:
-		return "attack"
+		return wordAttack
 	case entry.Toward != nil:
-		return "toward"
+		return wordToward
 	case entry.Dash != nil:
-		return "dash"
+		return wordDash
 	case entry.Activate != "":
-		return "activate"
+		return wordActivate
 	case entry.Play != "":
-		return "play"
+		return wordPlay
 	case entry.Away != nil:
-		return "away"
+		return wordAway
 	case entry.Search != nil:
-		return "search"
+		return wordSearch
 	default:
 		return ""
 	}
@@ -754,6 +767,13 @@ func validateOrders(table Table, recipe *machine.Recipe) error {
 // and sound words this build reads, which key a word is legal under, and
 // whether `actor` has a deed to name.
 func validateEntry(key AnswerKey, i int, entry Answer) error {
+	return validateRow(worldSender{}, key, i, entry)
+}
+
+// validateRow is [validateEntry] for a list owned by sender: the shared
+// checks are the encounter's, a word's legality is the sender's
+// ([Sender.CheckRow]).
+func validateRow(sender Sender, key AnswerKey, i int, entry Answer) error {
 	if entry.Weight < 1 {
 		return fmt.Errorf("answer %q entry %d weighs %d: %w", key, i, entry.Weight, ErrBadAnswer)
 	}
@@ -761,36 +781,13 @@ func validateEntry(key AnswerKey, i int, entry Answer) error {
 		return fmt.Errorf("%w: %w", err, ErrBadAnswer)
 	}
 	if len(entry.Rows) > 0 || entry.As != "" || entry.From != "" || entry.Params != nil {
-		return validateGroupEntry(key, i, entry)
+		return validateGroupEntry(sender, key, i, entry)
 	}
 
-	social := isOptionKey(key)
+	if err := sender.CheckRow(&CheckRowInput{Key: key, Index: i, Row: &entry}); err != nil {
+		return err
+	}
 	word := answerWord(entry)
-	switch word {
-	case "flee":
-		if !social {
-			return fmt.Errorf("answer %q entry %d: `%s` answers a social verdict, not time: %w",
-				key, i, word, ErrBadAnswer)
-		}
-	case "play":
-		if key != AnswerTable {
-			return fmt.Errorf("answer %q entry %d: `play` names a way of playing a game, and only the %q key asks for one: %w",
-				key, i, AnswerTable, ErrBadAnswer)
-		}
-	case "hold", "attack", "toward", "dash", "activate", "away", "search":
-		if social {
-			return fmt.Errorf("answer %q entry %d: `%s` is what a creature does with time: %w",
-				key, i, word, ErrBadAnswer)
-		}
-	}
-	if key == AnswerTable && word != "play" {
-		return fmt.Errorf("answer %q entry %d: the %q key takes only `play`, not %q: %w",
-			key, i, AnswerTable, word, ErrBadAnswer)
-	}
-	if len(entry.When) > 0 && social {
-		return fmt.Errorf("answer %q entry %d: a social verdict is already the condition: %w",
-			key, i, ErrBadAnswer)
-	}
 	if err := entry.Validate(); err != nil {
 		return fmt.Errorf("answer %q entry %d: %w: %w", key, i, err, ErrBadAnswer)
 	}
@@ -813,7 +810,7 @@ func validateEntry(key AnswerKey, i int, entry Answer) error {
 		}
 	}
 
-	return nil
+	return checkSenderWords(sender, key, i, entry)
 }
 
 // validateGroupEntry refuses a group row (rpg-project#670): its shape is
@@ -822,13 +819,14 @@ func validateEntry(key AnswerKey, i int, entry Answer) error {
 // judged by this build's vocabulary, and every row inside is judged as a row
 // of the same key, so a word illegal under the key is as illegal one group
 // down. A refusal inside names the path to the row ("entry 2 → 1").
-func validateGroupEntry(key AnswerKey, i int, entry Answer) error {
+func validateGroupEntry(sender Sender, key AnswerKey, i int, entry Answer) error {
 	if err := entry.Validate(); err != nil {
 		return fmt.Errorf("answer %q entry %d: %w: %w", key, i, err, ErrBadAnswer)
 	}
-	if len(entry.When) > 0 && isOptionKey(key) {
-		return fmt.Errorf("answer %q entry %d: a social verdict is already the condition: %w",
-			key, i, ErrBadAnswer)
+	if gc, ok := sender.(GroupChecker); ok {
+		if err := gc.CheckGroup(&CheckRowInput{Key: key, Index: i, Row: &entry}); err != nil {
+			return err
+		}
 	}
 	for j := range entry.When {
 		if err := validateWhenWords(&entry.When[j]); err != nil {
@@ -836,7 +834,7 @@ func validateGroupEntry(key AnswerKey, i int, entry Answer) error {
 		}
 	}
 	for j, row := range entry.Rows {
-		if err := validateEntry(key, j, row); err != nil {
+		if err := validateRow(sender, key, j, row); err != nil {
 			return fmt.Errorf("answer %q entry %d, inside its group: %w", key, i, err)
 		}
 	}

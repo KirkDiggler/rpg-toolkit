@@ -100,7 +100,16 @@ import (
 // Old: 2501f44f1e37f277a71b5c78d9ca1bfcec457f384b38f957dff0a8121797dad3.
 // Old: f20dfcb03d3d352aa91baadf4b1d19aaf9d3db078bfcf0656f4b33e76d0fbc09 (before the mind/behavior v0.31.0 pin added When.Number to every row's encoding).
 // Old: ef5cb3f78315dc2061c1443fde6963096206ec2fd0d6a75fb6f90ac09587746e (before mind/machine added State.Answers to every compiled recipe: proved on a clean main with only that pin changed).
-const castleContentHash = "7a1b977dc7c4ecaa305b88cbcd8f8c0d66d4418fa6a1fc8c7fd75b8897b564f6"
+//
+// rpg-project#1587 EDIT (one-door S3a): two moves, each proved on its own with
+// the castle's file byte-identical. (1) Pinning mind/behavior v0.33.0 adds
+// Answer.Host to every row's encoding: on a clean main with ONLY go.mod
+// changed the hash is 3008bb96e79b0a9fedf6f75547994e79d5ce7abbfdb7dd5ede87cb326b4e376d.
+// (2) BoundBehavior.Lists, the sender each list answers to, is a new compiled
+// field: it moves 3008bb96... to the value below.
+// Old: 7a1b977dc7c4ecaa305b88cbcd8f8c0d66d4418fa6a1fc8c7fd75b8897b564f6.
+// Old: 3008bb96e79b0a9fedf6f75547994e79d5ce7abbfdb7dd5ede87cb326b4e376d (after the mind/behavior v0.33.0 pin alone).
+const castleContentHash = "aca6cca12df823cab8eec081167ea859078fc59f6d27048554b3ab398921a4f5"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

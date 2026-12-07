@@ -38,6 +38,12 @@ type builder struct {
 	bundleSaid map[string]string
 	routineNow string
 
+	// senders is who a list may answer to besides the world; nil is the world
+	// only. listSender is the sender of the list being said ("" is the world's):
+	// a row's words are asked of it ([builder.leafWords]).
+	senders    encounter.SenderSet
+	listSender encounter.SenderName
+
 	// convCarriers is, by conversation, every carrier that uses it
 	// (rpg-project#1025); convLines and convLinePaths are its compiled lines
 	// and their authored paths, read off convFrom, the first carrier that

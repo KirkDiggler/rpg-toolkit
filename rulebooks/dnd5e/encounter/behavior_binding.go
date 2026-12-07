@@ -83,7 +83,7 @@ func CheckBehaviors(in *CheckBehaviorsInput) (*CheckBehaviorsOutput, error) {
 	if in == nil {
 		return nil, ErrNilInput
 	}
-	bound, err := newBehaviorRuntime(&in.Behaviors, nil)
+	bound, err := newBehaviorRuntime(&in.Behaviors, nil, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrBadMember, err)
 	}

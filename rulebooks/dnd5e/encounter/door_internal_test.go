@@ -4,7 +4,7 @@
 package encounter
 
 // door_internal_test.go holds the one door a world moment reaches a creature's
-// machine through ([Encounter.land], rpg-project#1583 S1): the machine steps
+// machine through ([Encounter.landMoment], rpg-project#1583 S1): the machine steps
 // and may pick, and the pick comes back unexecuted. White-box because the door
 // is internal; nothing a host can observe moves.
 

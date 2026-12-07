@@ -30,6 +30,7 @@ func (b *builder) routines() []Group {
 
 		var runners []string
 		var inst *behavior.InstanceSpec
+		var lists map[behavior.AnswerKey]encounter.SenderName
 		for _, d := range b.spec.Room.Gameplay.MonsterDeclarations {
 			bind := b.spec.Room.Gameplay.MonsterBindings[d.ID]
 			m := b.monsters[d.ID]
@@ -43,6 +44,7 @@ func (b *builder) routines() []Group {
 				runners = append(runners, d.ID)
 				if inst == nil {
 					inst = &m.Behaviors.Instances[k].Instance
+					lists = m.Behaviors.Instances[k].Lists
 				}
 			}
 		}
@@ -115,6 +117,7 @@ func (b *builder) routines() []Group {
 		}
 		sort.Strings(keys)
 		for _, key := range keys {
+			b.listSender = lists[behavior.AnswerKey(key)]
 			for i, row := range inst.Table[behavior.AnswerKey(key)] {
 				words, conns := b.rowWords(row, who)
 				conns = append(conns, Connection{Kind: ConnTable, ID: key, Role: RoleRowOf})
@@ -124,6 +127,7 @@ func (b *builder) routines() []Group {
 					foldInfo{state: key, text: period(short), site: "the routine " + quote(def)}, conns...))
 			}
 		}
+		b.listSender = ""
 		groups = append(groups, g)
 	}
 	return groups
