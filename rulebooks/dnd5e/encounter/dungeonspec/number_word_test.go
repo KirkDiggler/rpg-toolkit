@@ -4,78 +4,128 @@
 package dungeonspec_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 )
 
 // number_word_test.go is the dialect's half of `number: { name, at_least,
 // at_most }` in a row's `when` (rpg-project#1569), mirroring status_word_test.go.
-// Which NAMES an asker hands is not known to the dialect yet (the table decides
-// in a later slice): any non-blank name is carried. Played on the smallest site.
+// A `number` row holds only in a list whose sender hands that number (its
+// `Notices`); a list where nothing could make a condition true refuses it.
 
-const numberBundle = "bundles:\n  calm:\n    rows:\n      - { hold: {} }\n"
-
-const potRows = `{ table: [ { when: [{ number: { name: pot, at_least: 200 } }], play: reckless }, ` +
-	`{ when: [{ not: { number: { name: pot, at_least: 200 } } }], play: careful } ] }`
-
-func numberRows(t *testing.T, keys string, key encounter.AnswerKey) []encounter.Answer {
+// statedHand is the machine site whose `hand` list states `cards` (which hands
+// `pot` and `stake`) with the rows given: the one place a `number` row can hold.
+func statedHand(t *testing.T, rows string) string {
 	t.Helper()
 
-	return goblinTable(t, statusSite("", keys), key)
-}
-
-func TestANumberConditionCompilesInEveryKeyThatTakesAWhen(t *testing.T) {
-	t.Run("the table key", func(t *testing.T) {
-		rows := numberRows(t, potRows, encounter.AnswerTable)
-		require.NotNil(t, rows[0].When[0].Number)
-		require.Equal(t, "pot", rows[0].When[0].Number.Name)
-		require.Equal(t, 200, *rows[0].When[0].Number.AtLeast)
-		require.Nil(t, rows[0].When[0].Number.AtMost, "an absent bound stays absent")
-		require.Equal(t, "pot", rows[1].When[0].Not.Number.Name, "and inside a not")
-	})
-	t.Run("the time key, between", func(t *testing.T) {
-		rows := numberRows(t, `{ time: [ { when: { number: { name: pot, at_least: 10, at_most: 50 } }, hold: {} } ] }`, encounter.AnswerTime)
-		require.Equal(t, 10, *rows[0].When[0].Number.AtLeast)
-		require.Equal(t, 50, *rows[0].When[0].Number.AtMost)
-	})
-	t.Run("a zero bound is a bound", func(t *testing.T) {
-		rows := numberRows(t, `{ time: [ { when: { number: { name: pot, at_most: 0 } }, hold: {} } ] }`, encounter.AnswerTime)
-		require.NotNil(t, rows[0].When[0].Number.AtMost)
-		require.Equal(t, 0, *rows[0].When[0].Number.AtMost)
+	return statedSite(t, func(s string) string {
+		return strings.Replace(s, "          - { card: 3, weight: 2 }\n          - { card: 7 }\n", rows, 1)
 	})
 }
 
-func TestAGroupRowsNumberCompiles(t *testing.T) {
-	source := statusSite(numberBundle, `{ time: [ { use: calm, when: [{ number: { name: pot, at_most: 9 } }] } ] }`)
-	require.Empty(t, refusals(t, source))
+func loadHand(t *testing.T, rows string) error {
+	t.Helper()
+	var calls int
+	_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(statedHand(t, rows)), SendersFor: cardsFor(&calls, nil)})
+
+	return err
 }
 
-// The whole way: compiled, launched, asked through the table door with a
-// number handed.
-func TestAGuardWhoseRowsReadThePotAnswersByIt(t *testing.T) {
-	enc, _, _ := statusPlay(t, statusSite("", potRows))
-	ask := func(numbers map[string]int) string {
-		out, err := enc.AnswerNow(&encounter.AnswerNowInput{
-			Creature: "goblin-1", Key: encounter.AnswerTable, Die: rollsOne{}, Numbers: numbers,
-		})
-		require.NoError(t, err)
-
-		return out.Value
+func TestANumberConditionCompilesWhereTheSenderHandsIt(t *testing.T) {
+	var calls int
+	compiled, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(statedHand(t,
+		"          - { card: 3, when: [{ number: { name: pot, at_least: 200 } }] }\n"+
+			"          - { card: 4, when: [{ not: { number: { name: pot, at_least: 200 } } }] }\n"+
+			"          - { card: 5, when: { number: { name: stake, at_least: 10, at_most: 50 } } }\n"+
+			"          - { card: 6, when: { number: { name: pot, at_most: 0 } } }\n")), SendersFor: cardsFor(&calls, nil)})
+	require.NoError(t, err, "positive first: a stated list binds the numbers its sender hands")
+	var rows []encounter.Answer
+	for i := range compiled.Monsters {
+		if compiled.Monsters[i].ID == "g" {
+			rows = compiled.Monsters[i].Behaviors.Instances[0].Instance.Table["hand"]
+		}
 	}
-	require.Equal(t, "reckless", ask(map[string]int{"pot": 200}), "at the bound")
-	require.Equal(t, "reckless", ask(map[string]int{"pot": 500}))
-	require.Equal(t, "careful", ask(map[string]int{"pot": 199}))
-	require.Equal(t, "careful", ask(map[string]int{"stake": 900}), "another number handed, not the pot")
-	require.Equal(t, "careful", ask(nil), "none handed")
+	require.Len(t, rows, 4)
+	require.Equal(t, "pot", rows[0].When[0].Number.Name)
+	require.Equal(t, 200, *rows[0].When[0].Number.AtLeast)
+	require.Nil(t, rows[0].When[0].Number.AtMost, "an absent bound stays absent")
+	require.Equal(t, "pot", rows[1].When[0].Not.Number.Name, "and inside a not")
+	require.Equal(t, 50, *rows[2].When[0].Number.AtMost)
+	require.Equal(t, 0, *rows[3].When[0].Number.AtMost, "a zero bound is a bound")
+}
+
+func TestANumberTheSenderDoesNotHandIsRefusedByName(t *testing.T) {
+	require.NoError(t, loadHand(t, "          - { card: 3, when: { number: { name: pot, at_least: 1 } } }\n"), "positive first")
+	for name, row := range map[string]string{
+		"a misspelt name":  "          - { card: 3, when: { number: { name: pott, at_least: 1 } } }\n",
+		"under a not":      "          - { card: 3, when: { not: { number: { name: pott, at_least: 1 } } } }\n",
+		"a second entry":   "          - { card: 3, when: [{ number: { name: pot, at_least: 1 } }, { number: { name: pott, at_least: 1 } }] }\n",
+		"a not inside not": "          - { card: 3, when: { not: { not: { number: { name: pott, at_least: 1 } } } } }\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := loadHand(t, row)
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "`number: pott`")
+			require.Contains(t, err.Error(), `the sender "cards" does not hand (it hands pot and stake)`)
+		})
+	}
+}
+
+func TestANumberRowInAWorldListIsRefusedBecauseTheWorldHandsNone(t *testing.T) {
+	for name, keys := range map[string]string{
+		"a row":       `{ time: [ { when: [{ number: { name: pot, at_least: 200 } }], hold: {} } ] }`,
+		"under a not": `{ time: [ { when: { not: { number: { name: pot, at_least: 200 } } }, hold: {} } ] }`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.Empty(t, refusals(t, statusSite("", `{ time: [ { hold: {} } ] }`)), "positive first: the same site without the row")
+			defects := refusals(t, statusSite("", keys))
+			var found bool
+			for _, d := range defects {
+				found = found || (strings.Contains(d.Error(), "the world hands no numbers") &&
+					strings.Contains(d.Error(), "a number is handed by a sender, in a list that states one"))
+			}
+			require.True(t, found, "%v", defects)
+		})
+	}
+}
+
+func TestANumberInAGroupOrABundleIsJudgedAgainstItsOwnSender(t *testing.T) {
+	var calls int
+	load := func(edit func(string) string) error {
+		_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(statedSite(t, edit)), SendersFor: cardsFor(&calls, nil)})
+
+		return err
+	}
+	withBundle := func(row string) func(string) string {
+		return func(s string) string {
+			return strings.Replace(s, "behaviorDefinitions:\n", "bundles:\n  spare:\n    from: cards\n    rows:\n      - "+row+"\nbehaviorDefinitions:\n", 1)
+		}
+	}
+	require.NoError(t, load(withBundle("{ card: 4, when: { number: { name: pot, at_least: 3 } } }")), "positive first: an unused bundle that asks a number its sender hands")
+	err := load(withBundle("{ card: 4, when: { number: { name: pott, at_least: 3 } } }"))
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "bundles.spare")
+	require.Contains(t, err.Error(), "`number: pott`")
+
+	withDefinition := func(row string) func(string) string {
+		return func(s string) string {
+			return strings.Replace(s, "behaviorDefinitions:\n", "behaviorDefinitions:\n"+fmt.Sprintf(unusedDefinition, row), 1)
+		}
+	}
+	require.NoError(t, load(withDefinition("{ card: 4, when: { number: { name: pot, at_least: 3 } } }")), "positive first: an unused definition")
+	err = load(withDefinition("{ card: 4, when: { number: { name: pott, at_least: 3 } } }"))
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "`number: pott`")
 }
 
 func TestEachNumberRefusalSaysItsReason(t *testing.T) {
-	good := `{ table: [ { when: [{ number: { name: pot, at_least: 1 } }], play: careful } ] }`
-	require.Empty(t, refusals(t, statusSite("", good)), "positive first: the well formed word is accepted")
+	require.NoError(t, loadHand(t, "          - { card: 3, when: [{ number: { name: pot, at_least: 1 } }] }\n"), "positive first: the well formed word is accepted")
 	for name, tc := range map[string]struct{ body, says string }{
 		"blank name":       {`{ name: "", at_least: 1 }`, "`number` needs a `name`, the handed number it compares, and this names none"},
 		"no name":          {`{ at_least: 1 }`, "`number` needs a `name`"},
@@ -89,7 +139,7 @@ func TestEachNumberRefusalSaysItsReason(t *testing.T) {
 		"an empty mapping": {`{}`, "`number` takes { name"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			defects := roomDefects(t, statusSite("", `{ table: [ { when: [{ number: `+tc.body+` }], play: careful } ] }`))
+			defects := roomDefects(t, statusSite("", `{ time: [ { when: [{ number: `+tc.body+` }], hold: {} } ] }`))
 			var found bool
 			for _, d := range defects {
 				found = found || strings.Contains(d, tc.says)
@@ -100,7 +150,7 @@ func TestEachNumberRefusalSaysItsReason(t *testing.T) {
 }
 
 func TestANumberBesideAnotherWordInOneEntryIsRefused(t *testing.T) {
-	defects := roomDefects(t, statusSite("", `{ table: [ { when: { number: { name: pot, at_least: 1 }, enemy: reach }, play: careful } ] }`))
+	defects := roomDefects(t, statusSite("", `{ time: [ { when: { number: { name: pot, at_least: 1 }, enemy: reach }, hold: {} } ] }`))
 	var found bool
 	for _, d := range defects {
 		found = found || strings.Contains(d, "a `when` entry is one condition, and this names 2")
@@ -110,7 +160,7 @@ func TestANumberBesideAnotherWordInOneEntryIsRefused(t *testing.T) {
 
 func TestTheWhenSentencesListNumber(t *testing.T) {
 	t.Run("not a mapping", func(t *testing.T) {
-		defects := roomDefects(t, statusSite("", `{ table: [ { when: 5, play: careful } ] }`))
+		defects := roomDefects(t, statusSite("", `{ time: [ { when: 5, hold: {} } ] }`))
 		var found bool
 		for _, d := range defects {
 			found = found || strings.Contains(d, "{ number: { name, at_least, at_most } } or { not: { … } }")
@@ -118,7 +168,7 @@ func TestTheWhenSentencesListNumber(t *testing.T) {
 		require.True(t, found, "%v", defects)
 	})
 	t.Run("an unknown key", func(t *testing.T) {
-		defects := roomDefects(t, statusSite("", `{ table: [ { when: { numbr: { name: pot, at_least: 1 } }, play: careful } ] }`))
+		defects := roomDefects(t, statusSite("", `{ time: [ { when: { numbr: { name: pot, at_least: 1 } }, hold: {} } ] }`))
 		var found bool
 		for _, d := range defects {
 			found = found || strings.Contains(d, "`hit_points`, `status`, `number`, `noted`, `not`)")

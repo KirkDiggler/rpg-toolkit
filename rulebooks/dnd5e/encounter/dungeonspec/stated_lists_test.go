@@ -34,7 +34,7 @@ func (cards) Moments() []encounter.BeatWord {
 		{Word: "tallied", Written: encounter.Written{In: encounter.WrittenInOn}, Picks: true, Label: "is tallied"},
 	}
 }
-func (cards) Notices() []string                          { return nil }
+func (cards) Notices() []string                          { return []string{"pot", "stake"} }
 func (cards) Kind(*behavior.Answer) string               { return "" }
 func (cards) Open(*behavior.Answer, behavior.Facts) bool { return true }
 

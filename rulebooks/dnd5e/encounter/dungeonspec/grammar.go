@@ -397,10 +397,6 @@ type grammar struct {
 	// `apply_status:` is refused — a status the site does not carry cannot
 	// be given.
 	statusIDs map[string]bool
-	// wayNames is every way name the site's games define (rpg-project#1562):
-	// what a `play:` may name besides the built-ins, before a creature's own
-	// game is known. Nil is none.
-	wayNames map[string]bool
 	// itemIDs is what a row's `give: { item: }` may name (rpg-project#1451):
 	// the site's declared custom items. Nil is none declared.
 	itemIDs map[string]bool
@@ -1092,26 +1088,6 @@ func (g *grammar) answerEntry(at string, key string, entry AnswerSpec) {
 
 		return
 	}
-	// `play` IS ONE WORD, a way this build knows (rpg-project#1560). The shape
-	// was judged at decode; a blank word, or one that is not a way, is judged
-	// here, at its own path, before a `use:` row is set aside.
-	if entry.Play != nil {
-		way := strings.TrimSpace(*entry.Play)
-		if way == "" {
-			g.fail(at+".play", "%s (line %d)", errPlayShape, entry.Line)
-
-			return
-		}
-		// A TABLE IS SHARED BY CREATURES AT DIFFERENT GAMES, so here a name is
-		// legal when ANY game of the site defines it; which game a creature
-		// sits at is judged per creature ([seatedWayValues]).
-		if !slices.Contains(BuiltInWays, way) && !g.wayNames[way] {
-			g.fail(at+".play", "%q is not a way of playing: they are %s (line %d)",
-				way, strings.Join(append(slices.Clone(BuiltInWays), sortedKeys(g.wayNames)...), ", "), entry.Line)
-
-			return
-		}
-	}
 	g.loudness(at, entry.Loudness)
 	if entry.Weight != nil && *entry.Weight < 1 {
 		g.fail(at+".weight", "a weight of %d can never be rolled: omit it for 1, or give it a share",
@@ -1155,7 +1131,6 @@ func (g *grammar) answerEntry(at string, key string, entry AnswerSpec) {
 	g.whenPatterns(at, entry.When)
 	g.whenWho(at, entry.When)
 	g.whenStatuses(at, entry.When)
-	g.whenNumbers(at, key, entry.When)
 
 	words := entryWords(entry)
 	switch {
@@ -1202,7 +1177,6 @@ func (g *grammar) groupEntry(at, key string, entry AnswerSpec) {
 	g.whenPatterns(at, entry.When)
 	g.whenWho(at, entry.When)
 	g.whenStatuses(at, entry.When)
-	g.whenNumbers(at, key, entry.When)
 	if entry.Rows == nil {
 		return
 	}
@@ -1252,28 +1226,6 @@ func (g *grammar) whenStatuses(at string, list WhenListSpec) {
 			}
 			g.fail(at+".when", "`status: %s` is not a status of this site: %s (line %d)",
 				w.Status, declaredStatusList(g.statusIDs), w.Line)
-		}
-	}
-}
-
-// whenNumbers refuses a `number: { name }`, anywhere in a row's `when` (a
-// `not` included), under the `table` key, whose name is not one the table
-// hands ([TableNumbers], rpg-project#1569): a misspelt name is never handed,
-// so the row could never be true. Case-exact; the refusal lists the names.
-// Rows under any other key are not judged: nothing hands them numbers yet, and
-// a `number:` row there compiles and is never true. A blank name was refused
-// at decode.
-func (g *grammar) whenNumbers(at, key string, list WhenListSpec) {
-	if key != string(encounter.AnswerTable) {
-		return
-	}
-	for i := range list {
-		for w := &list[i]; w != nil; w = w.Not {
-			if w.Number == nil || w.Number.Name == "" || slices.Contains(TableNumbers, w.Number.Name) {
-				continue
-			}
-			g.fail(at+".when", "`number: %s` is not a number a table hands: they are %s (line %d)",
-				w.Number.Name, strings.Join(TableNumbers, ", "), w.Line)
 		}
 	}
 }
@@ -1364,24 +1316,8 @@ func (g *grammar) entryShape(at string, entry AnswerSpec) {
 // (rpg-project#569 R6).
 func (g *grammar) wordLegality(at, key string, words []string, entry AnswerSpec) {
 	time := !verdictKey(key)
-	asked := key == string(encounter.AnswerTable)
-	if asked && entry.Say != "" {
-		g.fail(at+".say", "the `%s` key asks how a seat plays and takes only `play`, not a line (line %d)", key, entry.Line)
-	}
 	for _, word := range words {
-		if asked && word != "play" {
-			g.fail(at+"."+word, "the `%s` key asks how a seat plays and takes only `play`, not `%s` (line %d)",
-				key, word, entry.Line)
-
-			continue
-		}
 		switch word {
-		case "play":
-			if !asked {
-				g.fail(at+".play",
-					"`play` names a way of playing a game, and only the `%s` key asks for one (line %d)",
-					encounter.AnswerTable, entry.Line)
-			}
 		case "fact":
 		case "flee":
 			if time {
@@ -1556,9 +1492,6 @@ func entryWords(entry AnswerSpec) []string {
 	}
 	if entry.Activate != nil {
 		out = append(out, "activate")
-	}
-	if entry.Play != nil {
-		out = append(out, "play")
 	}
 	if entry.Away != nil {
 		out = append(out, "away")

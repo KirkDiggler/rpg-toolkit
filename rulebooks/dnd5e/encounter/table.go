@@ -272,13 +272,6 @@ const (
 	// retaliator preset's grudge did in Go, moved into the author's sight.
 	AnswerTime = behavior.KeyTime
 
-	// AnswerTable is what a creature answers when a game table asks how it
-	// plays (rpg-project#1560): a seat being asked is a new trigger, so it
-	// gets a key. It is asked for with [Encounter.AnswerNow], which rolls the
-	// creature's rows with the CALLER's die and tells nobody. It takes one word,
-	// `play`, and `play` is legal under no other key.
-	AnswerTable AnswerKey = "table"
-
 	// AnswerSuccess is the verdict an option's [Option.Success] rows are
 	// rolled under: the check was beaten. It is the `key` an answered beat
 	// reports for that pick.
@@ -289,11 +282,11 @@ const (
 	AnswerFailure AnswerKey = "failure"
 )
 
-// TableKeys is every key a table may name — [AnswerTime] and [AnswerTable]. EXPORTED
+// TableKeys is every key a table may name — [AnswerTime]. EXPORTED
 // because the authoring dialect refuses every other key by name and must list
 // the ones it takes, and a second copy of the list there is the drift this
 // variable exists to prevent.
-var TableKeys = []AnswerKey{AnswerTime, AnswerTable}
+var TableKeys = []AnswerKey{AnswerTime}
 
 // OptionKeys is the two verdicts an option is answered under, in authored
 // order: the beaten one, then the missed one. Exported for [TableKeys]'

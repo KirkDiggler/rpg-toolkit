@@ -158,3 +158,24 @@ func TestARowIsJudgedAgainstTheDieOfTheTableItsCreatureSitsAt(t *testing.T) {
 	require.Contains(t, err.Error(), "face 5 is not a face of the die: they are 1 to 4")
 	require.Contains(t, err.Error(), "far-table", "naming the table")
 }
+
+// A NUMBER A ROW TESTS MUST BE ONE THE SENDER DECLARES, EXACTLY: the encounter
+// checks a `number` row against its list's sender's notices at the site's load,
+// so a face the site's die does not have is refused by name.
+func TestARowTestingANumberTheTableDoesNotHandIsRefusedByName(t *testing.T) {
+	load := func(name string) error {
+		rows := "          - { when: [{ number: { name: " + name + ", at_least: 1 } }], keep: { best: 1 } }\n"
+		text := tableSiteText(t,
+			"games:\n  ladys-favor:", "behaviorDefinitions:\n"+sendersGambler(rows)+"games:\n  ladys-favor:",
+			guard1Own, guard1Own+"        behaviors: [ { id: gambler, use: gambler } ]\n")
+		_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(text), SendersFor: session.SendersFor})
+
+		return err
+	}
+	require.NoError(t, load("showing.6"), "positive first: the last face of the site's die is handed")
+	require.NoError(t, load("pot"))
+	err := load("showing.7")
+	require.Error(t, err, "a seventh face is not handed on a six-sided die")
+	require.Contains(t, err.Error(), "showing.7")
+	require.Error(t, load("purse"), "a purse is never handed")
+}
