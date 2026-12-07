@@ -135,10 +135,6 @@ const (
 	// it is entered at.
 	KindRoutineOutcome Kind = "routine.outcome"
 	KindRoutineRow     Kind = "routine.row"
-
-	// KindGameWay is one way of playing a game defines (rpg-project#1562): its
-	// name and the keep rule it plays by. About Subject{Kind: "game"}.
-	KindGameWay Kind = "game.way"
 )
 
 // EngineRule is the path of a statement that says how the engine runs what
@@ -250,9 +246,6 @@ const (
 	RolePicks = "picks"
 	// RoleRowOf is the table key a row belongs to.
 	RoleRowOf = "row-of"
-	// RoleAnswersFrom is the list a state answers a game's ask from (a ConnTable
-	// connection on the state's statement).
-	RoleAnswersFrom = "answers-from"
 	// RoleWhile is a state a post holds, or a body blocks, in.
 	RoleWhile = "while"
 )

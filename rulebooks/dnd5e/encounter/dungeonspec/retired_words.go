@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
 // retired_words.go is THE NOTED WORDS' OLD SPELLINGS (rpg-project#1005,
@@ -28,6 +30,17 @@ const (
 		"about: party_in_sight|speaker, heard_by: carriers_who_witnessed }"
 	holderIsTo       = "`holder` is now `to`: write give: { topic, to: spoken_to, about }"
 	stateHoldsIsPost = "a state's `holds` is now `post`: write post: { door: <door id>, at, against, pass }"
+)
+
+// The table's side door's words (rpg-project#1583, S6b-2): a guard's style must
+// not vanish from a site that loads, so each is refused by name, with where it
+// went. The sentences that are the encounter's are said once, there.
+const (
+	playIsRetired      = "`play` is retired: " + encounter.RetiredPlay
+	statePlayIsRetired = "a state's `play: <list>` is retired: " + encounter.RetiredStateAnswers
+	waysAreRetired     = "`ways` on a game is retired: a way of playing is a bundle of the table's rows placed on the creature " +
+		"(`bundles:` with `from: <sender>`, used by `use:` in a stated list of the creature's behavior definition); " +
+		"the game holds rules only and carries no ways of playing"
 )
 
 // retiredAt is the refusal of an old word whose value starts at node.
@@ -167,4 +180,12 @@ func (r *RowGive) UnmarshalYAML(value *yaml.Node) error {
 	}
 
 	return nil
+}
+
+// retiredWays is a game's retired `ways:` ([waysAreRetired]).
+type retiredWays struct{}
+
+// UnmarshalYAML refuses the old word, naming what to write now.
+func (*retiredWays) UnmarshalYAML(node *yaml.Node) error {
+	return retiredAt(node, waysAreRetired)
 }

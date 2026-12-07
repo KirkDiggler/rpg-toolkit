@@ -84,7 +84,7 @@ func TestADefinitionDeclaredAndNeverNamedIsLegal(t *testing.T) {
 
 func TestADefectiveTableIsRefusedEvenWhenNobodyNamesIt(t *testing.T) {
 	errs := refusals(t, v4With("tables:\n  goblin-mind:\n    taunted:\n      - {hold: {}}\n", ""))
-	requireExactDefect(t, errs, "tables.goblin-mind.on.taunted", `"taunted" is not a trigger this build rolls: they are time, table`)
+	requireExactDefect(t, errs, "tables.goblin-mind.on.taunted", `"taunted" is not a trigger this build rolls: they are time`)
 }
 
 func TestANullTableIsRefusedRatherThanReadAsTheZeroValue(t *testing.T) {

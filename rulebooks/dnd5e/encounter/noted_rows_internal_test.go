@@ -210,25 +210,6 @@ func pickingNothingRecipe(t *testing.T) *machine.Recipe {
 	return recipe(t, "calm", map[string]machine.State{"calm": {Transitions: []machine.Transition{{On: beatSeen}}}})
 }
 
-// The table's ask picks a list too, and it names nobody: a `noted` row on the
-// `table` list, or on a list a state names for the table's ask, is refused.
-func TestANotedRowOnTheTablesAskIsRefused(t *testing.T) {
-	play := notedRow(Answer{Weight: 1, Play: "careful"})
-	seen := recipe(t, "calm", map[string]machine.State{"calm": {Transitions: []machine.Transition{{On: beatSeen, Do: []machine.Act{{Pick: "alarm"}}}}}})
-	ok := fixtureBehavior(*seen, Table{AnswerTime: {{Weight: 1, Hold: true}}, "alarm": {notedRow(Answer{Weight: 1, Say: "Halt."})}})
-	_, err := newBehaviorRuntime(ok, nil, nil)
-	require.NoError(t, err, "positive first: a list picked on `seen` binds")
-
-	_, err = newBehaviorRuntime(fixtureBehavior(*pickingNothingRecipe(t), Table{AnswerTime: {{Weight: 1, Hold: true}}, AnswerTable: {play}}), nil, nil)
-	require.ErrorIs(t, err, ErrBadAnswer)
-	require.ErrorContains(t, err, "the table's ask picks it and is about nobody")
-
-	named := recipe(t, "calm", map[string]machine.State{"calm": {
-		Answers: map[string]string{string(AnswerTable): "style"}, Transitions: []machine.Transition{{On: beatSeen}}}})
-	_, err = newBehaviorRuntime(fixtureBehavior(*named, Table{AnswerTime: {{Weight: 1, Hold: true}}, "style": {play}}), nil, nil)
-	require.ErrorContains(t, err, "the table's ask picks it and is about nobody", "a list a state names for the ask is the ask's too")
-}
-
 // Three pickers the check must see, each alone.
 func TestTheSiteCheckSeesTheClockASendersMomentsAndTurn(t *testing.T) {
 	row := notedRow(Answer{Weight: 1, Hold: true})

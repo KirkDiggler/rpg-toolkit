@@ -331,9 +331,6 @@ func (b *builder) rowWords(a behavior.Answer, who string) (string, []Connection)
 		if a.Activate != "" {
 			conns = append(conns, Connection{Kind: ConnAbility, ID: a.Activate, Role: RoleActivates})
 		}
-		if a.Play != "" {
-			conns = append(conns, Connection{Kind: ConnWay, ID: a.Play, Role: RolePlays})
-		}
 	}
 	if len(a.Rows) > 0 {
 		var inner []string

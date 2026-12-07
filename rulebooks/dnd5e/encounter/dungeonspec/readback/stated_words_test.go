@@ -44,7 +44,7 @@ func TestReadBackSaysAStatedRowInItsSendersWords(t *testing.T) {
 	source := string(raw)
 	source = strings.Replace(source, "            - on: barred\n              to: alert\n              do:\n                - pick: barred\n",
 		"            - on: barred\n              to: alert\n              do:\n                - pick: barred\n            - on: dealt\n              do:\n                - pick: hand\n", 1)
-	source = strings.Replace(source, "    table:\n      post:\n", "    table:\n      hand:\n        from: cards\n        rows:\n          - { card: 3, weight: 2 }\n      post:\n", 1)
+	source = strings.Replace(source, "    table:\n      post:\n", "    table:\n      hand:\n        from: cards\n        rows:\n          - { card: 3, weight: 2 }\n          - { card: 4, when: [{ number: { name: pot, at_least: 40 } }] }\n      post:\n", 1)
 
 	plain, err := readback.Of(raw)
 	require.NoError(t, err)
@@ -57,7 +57,9 @@ func TestReadBackSaysAStatedRowInItsSendersWords(t *testing.T) {
 	rb, err := readback.OfWith(&readback.OfInput{Raw: []byte(source), Senders: given})
 	require.NoError(t, err)
 	require.Contains(t, rb.Text(), "plays card 3 (weight 2)", "the full wording is the sender's")
-	require.Contains(t, rb.FoldedText(), "card 3 (weight 2)", "and the folded")
+	require.Contains(t, rb.FoldedText(), "Card 3 (weight 2)", "and the folded")
+	require.Contains(t, rb.Text(), "the asker's `pot` is at least 40", "a condition on a handed number is said beside the sender's words")
+	require.Contains(t, rb.FoldedText(), "If the asker's `pot` is at least 40 → card 4", "and folded")
 
 	var calls int
 	rb, err = readback.OfWith(&readback.OfInput{Raw: []byte(source), SendersFor: func([]dungeonspec.CompiledGameTable) ([]encounter.Sender, error) {

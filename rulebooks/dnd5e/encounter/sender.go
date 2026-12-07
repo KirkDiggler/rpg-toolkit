@@ -221,19 +221,12 @@ func (worldSender) CheckRow(in *CheckRowInput) error {
 					key, i, word, ErrBadAnswer)
 			}
 		case wordPlay:
-			if key != AnswerTable {
-				return fmt.Errorf("answer %q entry %d: `play` names a way of playing a game, and only the %q key asks for one: %w",
-					key, i, AnswerTable, ErrBadAnswer)
-			}
+			return fmt.Errorf("answer %q entry %d: `play` is retired: "+RetiredPlay+": %w", key, i, ErrBadAnswer)
 		case wordHold, wordAttack, wordToward, wordDash, wordActivate, wordAway, wordSearch:
 			if social {
 				return fmt.Errorf("answer %q entry %d: `%s` is what a creature does with time: %w",
 					key, i, word, ErrBadAnswer)
 			}
-		}
-		if key == AnswerTable && word != wordPlay {
-			return fmt.Errorf("answer %q entry %d: the %q key takes only `play`, not %q: %w",
-				key, i, AnswerTable, word, ErrBadAnswer)
 		}
 	}
 	if len(entry.When) > 0 && social {

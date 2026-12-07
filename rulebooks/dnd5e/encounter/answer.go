@@ -470,13 +470,13 @@ type answeredBy struct {
 	// empty for a spoken answer and for an intent that names nobody.
 	target MemberID
 
-	// numbers are the numbers the asker handed this ask ([AnswerNowInput.Numbers]),
+	// numbers are the numbers a sender handed a landing ([LandInput.Notices]),
 	// said in the record so a timeline can show why a row was chosen. Nil for
 	// every other pick.
 	numbers map[string]int
 
 	// source is where the chosen row came from, for an ask answered through
-	// [Encounter.AnswerNow]: the routine, its state and the list. Nil for every
+	// [Encounter.Land]: the routine, its state and the list. Nil for every
 	// other pick, whose beat is what it always was.
 	source *answerSource
 
