@@ -79,6 +79,11 @@ type CheckRowInput struct {
 	Key   AnswerKey
 	Index int
 	Row   *behavior.Answer
+	// Creature is the member these rows belong to, where the check knows it:
+	// a creature's own behaviours, at the site check and at his seating. Empty
+	// when a list or a bundle is judged unplaced. A sender that judges a row
+	// against where its creature sits reads it; one that does not ignores it.
+	Creature MemberID
 }
 
 // RowWordsInput is one answer to say. Who is how the reader names the

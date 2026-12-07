@@ -614,6 +614,33 @@ func MachineWords() MachineWordsTable {
 	return out
 }
 
+// MachineWordsWithInput is the senders whose moments a reader of the words
+// table sees beside the world's.
+type MachineWordsWithInput struct{ Senders SenderSet }
+
+// MachineWordsWith is [MachineWords] with every given sender's moments added to
+// its beats, each stamped with its sender ([BeatWord.Sender]), in sender order
+// then declaration order. Moments do not depend on the games a sender is built
+// from, so a host may pass senders built from no tables.
+func MachineWordsWith(in *MachineWordsWithInput) MachineWordsTable {
+	out := MachineWords()
+	if in == nil {
+		return out
+	}
+	for _, name := range slices.Sorted(maps.Keys(in.Senders)) {
+		if name == SenderWorld {
+			continue
+		}
+		for _, b := range in.Senders[name].Moments() {
+			b.Sender = name
+			b.Args = cloneArgs(b.Args)
+			out.Beats = append(out.Beats, b)
+		}
+	}
+
+	return out
+}
+
 // BeatWordOf is the table's entry for a beat as authored: its whole word,
 // else its prefix family; false for a beat the table does not have.
 func BeatWordOf(on string) (BeatWord, bool) {

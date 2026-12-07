@@ -89,6 +89,12 @@ type behaviorRuntime struct {
 }
 
 func newBehaviorRuntime(in *BehaviorInput, progress *behavior.ComposerData, senders SenderSet) (*behaviorRuntime, error) {
+	return newBehaviorRuntimeFor(in, progress, senders, "")
+}
+
+// newBehaviorRuntimeFor is [newBehaviorRuntime] for the behaviours of one
+// creature: a sender's rows are judged against him ([CheckRowInput.Creature]).
+func newBehaviorRuntimeFor(in *BehaviorInput, progress *behavior.ComposerData, senders SenderSet, creature MemberID) (*behaviorRuntime, error) {
 	owned := BehaviorInput{}
 	if in != nil {
 		raw, err := json.Marshal(in)
@@ -150,7 +156,7 @@ func newBehaviorRuntime(in *BehaviorInput, progress *behavior.ComposerData, send
 				playLists[AnswerKey(list)] = true
 			}
 		}
-		if err := judgeLists(&spec, &bound, senders, playLists); err != nil {
+		if err := judgeLists(&spec, &bound, senders, playLists, creature); err != nil {
 			return nil, err
 		}
 		for beat, definition := range vocabularyFor(&spec.Recipe).Beats {
@@ -311,7 +317,7 @@ func checkStateLists(spec *behavior.InstanceSpec) error {
 
 // judgeLists asks each list of a routine's table its sender's rules: the
 // world's unless [BoundBehavior.Lists] names another.
-func judgeLists(spec *behavior.InstanceSpec, bound *BoundBehavior, senders SenderSet, playLists map[AnswerKey]bool) error {
+func judgeLists(spec *behavior.InstanceSpec, bound *BoundBehavior, senders SenderSet, playLists map[AnswerKey]bool, creature MemberID) error {
 	for key := range bound.Lists {
 		if _, has := spec.Table[key]; !has {
 			return fmt.Errorf("behaviors %q: %q names a sender for the list %q, and the routine has no such list: %w",
@@ -332,7 +338,7 @@ func judgeLists(spec *behavior.InstanceSpec, bound *BoundBehavior, senders Sende
 			judged = AnswerTable
 		}
 		for index, row := range rows {
-			if err := validateRow(sender, judged, index, row); err != nil {
+			if err := validateRowFor(sender, creature, judged, index, row); err != nil {
 				if judged != key {
 					return fmt.Errorf("behaviors %q: the list %q, which a state answers the table from: %w", spec.ID, key, err)
 				}
@@ -349,7 +355,7 @@ func (e *Encounter) useBehaviors(m *memberRecord, in *BehaviorInput, data *Behav
 		in = &BehaviorInput{Instances: data.Instances, BodyInstance: data.BodyInstance}
 		progress = &data.Progress
 	}
-	b, err := newBehaviorRuntime(in, progress, e.senders)
+	b, err := newBehaviorRuntimeFor(in, progress, e.senders, m.ID)
 	if err != nil {
 		return fmt.Errorf("member %q: %w: %w", m.ID, ErrBadMember, err)
 	}
