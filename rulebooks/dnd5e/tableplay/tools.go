@@ -85,6 +85,9 @@ func FoldSeat(ctx context.Context, in *FoldSeatInput) (*FoldSeatOutput, error) {
 	if in == nil || in.Member == "" || in.Roller == nil {
 		return nil, fmt.Errorf("%w: FoldSeat", ErrNilInput)
 	}
+	if err := needsChecker(in.Teller, in.Checker, "FoldSeat"); err != nil {
+		return nil, err
+	}
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
@@ -146,6 +149,9 @@ type UnseatOutput struct {
 func Unseat(ctx context.Context, in *UnseatInput) (*UnseatOutput, error) {
 	if in == nil || in.Member == "" || in.Roller == nil {
 		return nil, fmt.Errorf("%w: Unseat", ErrNilInput)
+	}
+	if err := needsChecker(in.Teller, in.Checker, "Unseat"); err != nil {
+		return nil, err
 	}
 	w, err := load(in.Data)
 	if err != nil {

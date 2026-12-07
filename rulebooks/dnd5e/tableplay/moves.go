@@ -60,6 +60,9 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	if in == nil || in.Member == "" || in.Roller == nil {
 		return nil, fmt.Errorf("%w: Deal", ErrNilInput)
 	}
+	if err := needsChecker(in.Teller, in.Checker, "Deal"); err != nil {
+		return nil, err
+	}
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
@@ -221,6 +224,9 @@ type KeepOutput struct {
 func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 	if in == nil || in.Member == "" || in.Roller == nil {
 		return nil, fmt.Errorf("%w: Keep", ErrNilInput)
+	}
+	if err := needsChecker(in.Teller, in.Checker, "Keep"); err != nil {
+		return nil, err
 	}
 	w, _, err := loadForPlay(in.Data, in.Member)
 	if err != nil {

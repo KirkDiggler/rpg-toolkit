@@ -156,10 +156,10 @@ func TestTheDefaultKeepIsTheAnswerBestScoresTwo(t *testing.T) {
 	answered := playTheFixedHand(t, func(deal *tableplay.DealInput, keep *tableplay.KeepInput) {
 		teller := everyGuard{`{"keep":{"best_scores":2}}`}
 		if deal != nil {
-			deal.Teller = teller
+			deal.Teller, deal.Checker = teller, newChecker(t)
 		}
 		if keep != nil {
-			keep.Teller = teller
+			keep.Teller, keep.Checker = teller, newChecker(t)
 		}
 	})
 	require.Contains(t, string(answered), `"moved"`, "positive first: the answers were carried out and recorded")
@@ -173,10 +173,10 @@ func TestAskingTellsNobody(t *testing.T) {
 	require.NoError(t, err)
 	asked := playTheFixedHand(t, func(deal *tableplay.DealInput, keep *tableplay.KeepInput) {
 		if deal != nil {
-			deal.Teller = &scriptTeller{}
+			deal.Teller, deal.Checker = &scriptTeller{}, newChecker(t)
 		}
 		if keep != nil {
-			keep.Teller = &scriptTeller{}
+			keep.Teller, keep.Checker = &scriptTeller{}, newChecker(t)
 		}
 	})
 	require.Equal(t, string(want), string(asked))

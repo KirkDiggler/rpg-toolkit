@@ -24,3 +24,10 @@ Slice S6a of the one-door plan, part of [rpg-project#1583](https://github.com/Ki
 
 - none observed
 - Left for the next slice (the plan grew while this was built): the `dealing` and `turn` moments, `Told.CannotAct`, `StepNotDealt` and the per-game `Words` (D1, D2).
+
+## Review round
+
+- A verb given a Teller and no Checker is refused as its first act (`needsChecker`), before any die is rolled or anyone told, for Deal, Keep, Leave, FoldSeat and Unseat; the zero-roll assertions are back, by reason.
+- `turns_left` is read from the view the seat has (its own `TurnsLeft`), so a telling's numbers all come from that seat's own view, and a test fails if the whole table's sight is used.
+- A turn, a keep or a watch in an answer to a moment that takes none is skipped and recorded, whether or not a turn is left; only a turn at `rolled` with none left ends the verb with `ErrBadAnswer`, and that is after the roll, because an answer to the roll can only arrive after it.
+- The order of draws comment now says what the order test pins.

@@ -217,6 +217,9 @@ func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
 	if in == nil || in.Member == "" || in.Roller == nil {
 		return nil, fmt.Errorf("%w: Leave", ErrNilInput)
 	}
+	if err := needsChecker(in.Teller, in.Checker, "Leave"); err != nil {
+		return nil, err
+	}
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err

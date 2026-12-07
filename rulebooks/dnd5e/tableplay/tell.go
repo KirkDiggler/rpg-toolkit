@@ -46,7 +46,7 @@ func (w *work) numbersFor(member string, roll int) (map[string]int, error) {
 		}
 		out[NumberKept] = len(seat.Kept)
 		out[NumberDiceLeft] = rules.Dice - len(seat.Kept)
-		out[NumberTurnsLeft] = w.turnsLeft(member)
+		out[NumberTurnsLeft] = turnsLeftIn(view, seat, rules.Dice)
 		best := 0
 		for i, face := range seat.Rolled {
 			out[NumberShowingPrefix+strconv.Itoa(face)]++
@@ -61,20 +61,33 @@ func (w *work) numbersFor(member string, roll int) (map[string]int, error) {
 	return out, nil
 }
 
-// turnsLeft is how many turns a guard may still make this hand: none when the
-// table allows none, the cheat's own count less those made, and with no limit
-// written the number of dice (a turn improves one die, so no more are worth
-// making).
-func (w *work) turnsLeft(guard string) int {
-	cheat, allowed := allowedCheat(w.data.Settings)
-	if !allowed {
+// turnsLeftIn is how many turns this seat may still make this hand, read from
+// the view that seat has: none when the table allows no turn cheat, the
+// seat's own TurnsLeft when the cheat writes a limit (the view sets it on the
+// viewer's own seat only), and with no limit written the number of dice (a
+// turn improves one die, so no more are worth making).
+func turnsLeftIn(view View, seat HandSeatView, dice int) int {
+	if !slices.ContainsFunc(view.Cheats, func(c Cheat) bool { return c.Kind == cheatKindTurn }) {
 		return 0
 	}
-	if cheat.UsesPerHand == 0 {
-		return w.data.Settings.Game.Rules.Dice
+	if seat.TurnsLeft != nil {
+		return *seat.TurnsLeft
 	}
 
-	return max(cheat.UsesPerHand-w.data.Turns[guard], 0)
+	return dice
+}
+
+// needsChecker is the first act of every verb that takes a Teller and plays
+// guards on: a Teller may answer with a watch or a turn, and both roll through
+// the Checker, so a verb given one and no Checker is refused (ErrNilInput)
+// before any die is rolled or any guard is told. A refusal must not consume
+// randomness.
+func needsChecker(teller Teller, checker Checker, verb string) error {
+	if teller != nil && checker == nil {
+		return fmt.Errorf("%w: %s: a Teller may answer with a watch or a turn, and no Checker was given", ErrNilInput, verb)
+	}
+
+	return nil
 }
 
 // tell tells a guard something and returns the bytes of his answer, nil for
@@ -118,11 +131,15 @@ func (w *work) answerFor(guard string, moment Moment, raw json.RawMessage) (Answ
 	if err != nil {
 		return Answer{}, fmt.Errorf("tableplay: guard %s answers %s: %w", guard, moment, err)
 	}
+	// A TURN IS CLOSED WHEN NONE IS LEFT at the one moment that takes a turn,
+	// the roll; at a moment that takes none, a turn in an answer is skipped and
+	// recorded whether or not one is left, so a guard's row never fails the
+	// verb of the player whose move it is.
 	numbers, err := w.numbersFor(guard, w.rollNo)
 	if err != nil {
 		return Answer{}, err
 	}
-	if !AnswerOpen(raw, numbers) {
+	if moment == MomentRolled && !AnswerOpen(raw, numbers) {
 		return Answer{}, fmt.Errorf("%w: guard %s answers %s with a turn, and none is left this hand",
 			ErrBadAnswer, guard, moment)
 	}
