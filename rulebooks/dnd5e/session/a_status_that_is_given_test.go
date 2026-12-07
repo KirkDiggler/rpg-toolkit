@@ -180,7 +180,15 @@ func TestAStatusGivenToTheCreatureSpokenToIsInTheRecordAndToldToNoMember(t *test
 	require.Len(t, creature, 1, "exactly one entry names the creature")
 	require.Equal(t, given{Holder: "guard-1", Name: drunkName}, creature[0].given)
 	require.Len(t, recorded, 2, "the record holds alice's and the creature's, in all")
-	require.Empty(t, creature[0].Audience, "told to no one (the reader that returned the entry)")
+	var party []recordedGiven
+	for _, r := range recorded {
+		if r.Holder == "alice" {
+			party = append(party, r)
+		}
+	}
+	require.Len(t, party, 1, "exactly one entry names alice")
+	require.Equal(t, []string{"alice", "bob", "guard-1", "sparrer"}, party[0].Audience, "alice's giving is told to her and to everyone who sees her (the reader's positive)")
+	require.Empty(t, creature[0].Audience, "the creature's is told to no one")
 	require.Equal(t, []given{{Holder: "alice", Name: drunkName}}, s.toldGiven("alice"),
 		"alice's story is her own entry and not the creature's")
 	require.Equal(t, []given{{Holder: "alice", Name: drunkName}}, s.toldGiven("bob"),
@@ -236,10 +244,11 @@ func TestAGivenStatusThatRunsOutIsToldGivenOnceAndEndedOnce(t *testing.T) {
 	s.givenBy("alice", "give-quick-tonic")
 	s.activate("alice", s.rowsNamed("alice", quickTonicRow)[0].ID)
 	require.Len(t, s.toldGiven("alice"), 1, "told given (the reader that will be asked again)")
+	require.Equal(t, 1, s.holds("alice", bullsName), "held after the use (the reader that will be asked for Zero)")
 	s.wait("alice")
 	s.wait("alice")
 
-	require.Zero(t, s.holds("alice", bullsName), "it ran out (the reader that showed it held)")
+	require.Zero(t, s.holds("alice", bullsName), "it ran out")
 	require.Equal(t, []given{{Holder: "alice", Name: bullsName}}, s.toldGiven("alice"), "given once")
 	told := s.lifted("alice", "alice", bullsName)
 	require.Len(t, told, 1, "ended once")
