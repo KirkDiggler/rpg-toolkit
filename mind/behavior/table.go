@@ -1062,9 +1062,6 @@ type Temper struct {
 //
 // A HOST ROW LOADS BY WHAT ITS JUDGE SAYS ([Temper.factorHost]), 100 with none.
 //
-// A `play` ROW FALLS TO THE DEFAULT, 100, for the same reason: a way of playing
-// a game is no disposition toward the five this profile carries.
-//
 // AN `activate` ROW FALLS TO THE DEFAULT, 100. A temperament is a disposition
 // toward attacking, closing, running and standing still; it says nothing
 // about using an ability, and a sixth number is not added to every profile
