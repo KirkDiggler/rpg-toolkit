@@ -8,13 +8,16 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
 )
 
-// ErrBadSender is returned when a set of senders cannot be registered: one
-// with no name, the world's name, a repeated name, or no wording for its
-// rows. A sender every reader must ask for words is incomplete without them.
+// ErrBadSender is returned when a set of senders cannot be registered (one
+// with no name, the world's name or a repeated name), or when a list names a
+// sender nobody registered.
 var ErrBadSender = errors.New("encounter: sender cannot be registered")
 
 // Sender is everything a reader or the site check asks of the owner of a
@@ -40,9 +43,13 @@ type Sender interface {
 	// typed, so it refuses.
 	Decode(raw []byte) (json.RawMessage, error)
 
-	// CheckRow says whether the row is legal in the list. The shared checks
-	// (weight, loudness, group shape, `when` words, selector rules) are the
-	// encounter's and were asked first.
+	// CheckRow says whether a LEAF row is legal in the list. It is asked in
+	// this order: the row's weight and loudness (the encounter's), then this
+	// method, then the row's own shape ([behavior.Answer.Validate]), its `when`
+	// words and selector rules (the encounter's), and last, for a sender other
+	// than the world, [Sender.Words] (see [Sender.Words]). A group of rows is
+	// the encounter's to check (weight, nesting, shape): the sender is asked
+	// about each leaf row inside it, never about the group.
 	CheckRow(in *CheckRowInput) error
 
 	// Open says whether a host row may be picked now ([behavior.RowJudge]).
@@ -51,19 +58,35 @@ type Sender interface {
 	// Kind is the mood kind a host row loads under ([behavior.RowJudge]).
 	Kind(row *behavior.Answer) string
 
-	// Words says one answer, in full and folded. A group row is not asked:
-	// the reader says the group and asks for each row inside.
+	// Words says one LEAF answer as a clause that follows the creature, in
+	// full and folded: a lower-case verb phrase with no subject and no
+	// trailing stop ("plays a card"), because the reader supplies the subject
+	// and the stop ("Guard plays a card."). A group is not asked: the reader
+	// says the group and asks for each row inside.
+	//
+	// A sender other than the world owes a clause for every row its
+	// [Sender.CheckRow] accepts: a row it cannot say, or says empty, or says
+	// in a different shape, is refused at bind by that reason. (The world is
+	// exempt from the empty rule: a typed row that only teaches a fact does
+	// nothing, and the reader says so.)
 	Words(in *RowWordsInput) (*RowWords, error)
 }
 
-// CheckRowInput is one row to judge and where it sits.
+// GroupChecker is the one place a sender may judge a group row's own header
+// (its `when`), because a rule about the header belongs to the owner of the
+// list: the world's is "a verdict is already the condition". A sender that
+// has no such rule does not implement it, and the encounter's group checks
+// are all it is asked.
+type GroupChecker interface {
+	CheckGroup(in *CheckRowInput) error
+}
+
+// CheckRowInput is one row to judge and where it sits. Key is the list the
+// row is in; Index is its place in it (inside a group, its place in the group).
 type CheckRowInput struct {
-	// Key is the list the row is in; Index is its place in it.
 	Key   AnswerKey
 	Index int
 	Row   *behavior.Answer
-	// Group is true when the row is a group of rows, judged after its shape.
-	Group bool
 }
 
 // RowWordsInput is one answer to say. Who is how the reader names the
@@ -95,8 +118,9 @@ type NewSenderSetInput struct{ Senders []Sender }
 // NewSenderSet registers the world and every sender in the input; readers
 // that say a row's words ask the set for the list's sender.
 //
-// Errors: [ErrBadSender] for a sender with no name, the world's name, a
-// repeated name, or no wording for its rows.
+// Errors: [ErrBadSender] for a sender with no name, the world's name or a
+// repeated name. A sender's wording is proven on its real rows, at bind
+// ([Sender.Words]).
 func NewSenderSet(in *NewSenderSetInput) (SenderSet, error) {
 	if in == nil {
 		return nil, ErrNilInput
@@ -108,8 +132,7 @@ func NewSenderSet(in *NewSenderSetInput) (SenderSet, error) {
 func WorldSender() Sender { return worldSender{} }
 
 // newSenderSet registers the world and every sender in extra. A sender with
-// no name, the world's name, a repeated name, or no wording for a probe host
-// row is refused, each by its reason.
+// no name, the world's name or a repeated name is refused, each by its reason.
 func newSenderSet(extra []Sender) (SenderSet, error) {
 	set := SenderSet{SenderWorld: worldSender{}}
 	for i, s := range extra {
@@ -125,10 +148,6 @@ func newSenderSet(extra []Sender) (SenderSet, error) {
 		}
 		if _, dup := set[name]; dup {
 			return nil, fmt.Errorf("sender %q is registered twice: %w", name, ErrBadSender)
-		}
-		probe, err := s.Words(&RowWordsInput{Row: &behavior.Answer{Weight: 1, Host: json.RawMessage(`{}`)}, Who: "the creature", Actor: "the one who acted"})
-		if err != nil || probe == nil || probe.Full == "" || probe.Folded == "" {
-			return nil, fmt.Errorf("sender %q has no wording for its rows (a reader would have nothing to say): %w", name, ErrBadSender)
 		}
 		set[name] = s
 	}
@@ -180,7 +199,7 @@ func (worldSender) CheckRow(in *CheckRowInput) error {
 		return fmt.Errorf("answer %q entry %d: a row that carries a sender's answer is not one of the world's words: %w",
 			key, i, ErrBadAnswer)
 	}
-	if !in.Group {
+	{
 		word := answerWord(*entry)
 		switch word {
 		case wordFlee:
@@ -207,6 +226,60 @@ func (worldSender) CheckRow(in *CheckRowInput) error {
 	if len(entry.When) > 0 && social {
 		return fmt.Errorf("answer %q entry %d: a social verdict is already the condition: %w",
 			key, i, ErrBadAnswer)
+	}
+
+	return nil
+}
+
+// CheckGroup is the world's rule about a group's own header: under a verdict
+// the verdict is already the condition, so the group names no `when` either.
+func (worldSender) CheckGroup(in *CheckRowInput) error {
+	if len(in.Row.When) > 0 && isOptionKey(in.Key) {
+		return fmt.Errorf("answer %q entry %d: a social verdict is already the condition: %w",
+			in.Key, in.Index, ErrBadAnswer)
+	}
+
+	return nil
+}
+
+var _ GroupChecker = worldSender{}
+
+// clauseProblem says what is wrong with a clause a sender gave, or "" when it
+// is the lower-case verb phrase the reader composes into a sentence.
+func clauseProblem(clause string) string {
+	switch {
+	case clause == "":
+		return "is empty"
+	case clause != strings.TrimSpace(clause) || strings.ContainsAny(clause, "\n\r"):
+		return "has spaces around it or runs over a line"
+	case strings.HasSuffix(clause, ".") || strings.HasSuffix(clause, "!") || strings.HasSuffix(clause, "?"):
+		return "ends in a stop, which the reader adds"
+	}
+	if r, _ := utf8.DecodeRuneInString(clause); unicode.IsUpper(r) {
+		return "starts with a capital, but it follows the creature"
+	}
+
+	return ""
+}
+
+// checkSenderWords asks a non-world sender to say a leaf row the way the
+// reader will, and refuses the row by reason when it cannot, says nothing, or
+// says it in a shape the reader cannot compose.
+func checkSenderWords(sender Sender, key AnswerKey, i int, entry Answer) error {
+	if sender.Name() == SenderWorld {
+		return nil
+	}
+	got, err := sender.Words(&RowWordsInput{Row: &entry, Who: "the creature", Actor: "the one who acted"})
+	if err != nil {
+		return fmt.Errorf("answer %q entry %d: the sender %q cannot say this row: %w: %w", key, i, sender.Name(), err, ErrBadAnswer)
+	}
+	if got == nil {
+		return fmt.Errorf("answer %q entry %d: the sender %q gave no words for this row: %w", key, i, sender.Name(), ErrBadAnswer)
+	}
+	for _, c := range []struct{ form, clause string }{{"full", got.Full}, {"folded", got.Folded}} {
+		if why := clauseProblem(c.clause); why != "" {
+			return fmt.Errorf("answer %q entry %d: the sender %q's %s wording %q %s: %w", key, i, sender.Name(), c.form, c.clause, why, ErrBadAnswer)
+		}
 	}
 
 	return nil

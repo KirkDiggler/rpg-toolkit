@@ -13,13 +13,16 @@ Slice S3a of the one-door plan, story [rpg-project#1583](https://github.com/Kirk
 
 - `CheckRow` takes the list's key and the row's index (`CheckRowInput`), because the world's rule is "a verdict list or a time list" and its refusals name the entry — [rpg-project#1587](https://github.com/KirkDiggler/rpg-project/issues/1587).
 - `Words` returns what a leaf row does, not the whole sentence: the reader keeps the row's `when`, its fact, its weight and a group's rows, which are not a sender's — [rpg-project#1587](https://github.com/KirkDiggler/rpg-project/issues/1587).
-- A sender is refused at registration unless it says something for a probe host row, so a reader never meets a sender with nothing to say — [rpg-project#1587](https://github.com/KirkDiggler/rpg-project/issues/1587).
+- A non-world sender's wording is proven on its real rows at bind, not at registration: a row its sender cannot say, says empty, or says as anything but a lower-case verb phrase with no stop is refused by that reason — [rpg-project#1587](https://github.com/KirkDiggler/rpg-project/issues/1587).
+- A group row is the encounter's to check; the sender's `CheckRow` and `Words` are asked about each leaf inside it, and only the world's `CheckGroup` judges a group's own header — [rpg-project#1587](https://github.com/KirkDiggler/rpg-project/issues/1587).
 - A host row read where its sender was not given says so plainly instead of "does nothing" — [rpg-project#1587](https://github.com/KirkDiggler/rpg-project/issues/1587).
 
 ## Found
 
 - The content hash moves twice, each proved alone: the mind/behavior v0.33.0 pin on a clean main moves `7a1b977d` to `3008bb96`; `BoundBehavior.Lists` moves that to `aca6cca1`.
 - `CheckBehaviors` and the field-level member check have no encounter to hold senders, so they take none yet; S3b and S6b decide how a host hands senders to the compile.
+
+- A group's own `when` under a verdict list had no test of its own on main either; it has one now.
 
 ## Mistaken
 

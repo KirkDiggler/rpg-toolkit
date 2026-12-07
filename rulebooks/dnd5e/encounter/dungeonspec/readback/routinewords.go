@@ -514,8 +514,12 @@ func (b *builder) leafWords(a behavior.Answer, who string, folded bool) string {
 	if err != nil {
 		return fmt.Sprintf("something its sender %s could not say (%s)", quote(string(sender.Name())), err)
 	}
+	words := out.Full
 	if folded {
-		return out.Folded
+		words = out.Folded
 	}
-	return out.Full
+	if words == "" && sender.Name() != encounter.SenderWorld {
+		return fmt.Sprintf("is said by its sender %s with no words", quote(string(sender.Name())))
+	}
+	return words
 }

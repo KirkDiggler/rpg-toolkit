@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 // cardsSender is a test sender: its rows carry `{"card": n}` and say "plays a
@@ -150,7 +151,6 @@ func TestASenderIsRegisteredOnlyWhole(t *testing.T) {
 		"no name":      {[]Sender{cardsSender{words: "x"}}, "has no name"},
 		"the world":    {[]Sender{cardsSender{name: SenderWorld, words: "x"}}, "which is the world's"},
 		"twice":        {[]Sender{cards(), cards()}, `"cards" is registered twice`},
-		"no wording":   {[]Sender{cardsSender{name: "mute"}}, `sender "mute" has no wording for its rows`},
 		"a nil sender": {[]Sender{nil}, "is nil"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -192,10 +192,13 @@ func TestSendersReachMembersThroughSetupAndLoad(t *testing.T) {
 	enc, err := mk([]Sender{cards()})
 	require.NoError(t, err, "positive first")
 
+	const unregistered = `the list "hand" answers to the sender "cards", and none by that name is registered`
 	_, err = mk(nil)
 	require.ErrorIs(t, err, ErrBadSender)
-	_, err = mk([]Sender{cardsSender{name: "mute"}})
+	require.ErrorContains(t, err, unregistered)
+	_, err = mk([]Sender{cardsSender{name: SenderWorld, words: "x"}})
 	require.ErrorIs(t, err, ErrBadSender)
+	require.ErrorContains(t, err, "which is the world's")
 
 	data := enc.ToData()
 	raw, err := json.Marshal(data)
@@ -207,4 +210,137 @@ func TestSendersReachMembersThroughSetupAndLoad(t *testing.T) {
 	require.NoError(t, err)
 	_, err = LoadEncounter(&LoadEncounterInput{Data: decoded, Capabilities: caps})
 	require.ErrorIs(t, err, ErrBadSender, "a save that names a sender loads only where the host passes it")
+	require.ErrorContains(t, err, unregistered)
+}
+
+// A member who joins later is judged by the encounter's senders, as a member
+// of Setup is.
+func TestAMemberWhoJoinsIsJudgedByTheEncountersSenders(t *testing.T) {
+	enc, err := NewEncounter(func() *SetupInput {
+		in := wakeSetup(&askedDriver{inner: BehaviorDriver{}})
+		in.Senders = []Sender{cards()}
+		return in
+	}())
+	require.NoError(t, err)
+	_, err = enc.Join(&JoinInput{Member: "late", Kind: KindMonster, Cell: spatial.Position{X: 3, Y: 1},
+		Behaviors: cardsRoutine(t, hostRow(`{"card":3}`))})
+	require.NoError(t, err, "positive first: a list that answers to a registered sender joins")
+
+	bare, err := NewEncounter(wakeSetup(&askedDriver{inner: BehaviorDriver{}}))
+	require.NoError(t, err)
+	_, err = bare.Join(&JoinInput{Member: "late", Kind: KindMonster, Cell: spatial.Position{X: 3, Y: 1},
+		Behaviors: cardsRoutine(t, hostRow(`{"card":3}`))})
+	require.ErrorIs(t, err, ErrBadSender)
+	require.ErrorContains(t, err, "none by that name is registered")
+}
+
+// wordsSender is a sender that accepts every row and words each by a function.
+type wordsSender struct {
+	cardsSender
+	say func(row *behavior.Answer) (*RowWords, error)
+}
+
+func (w wordsSender) CheckRow(*CheckRowInput) error              { return nil }
+func (w wordsSender) Words(in *RowWordsInput) (*RowWords, error) { return w.say(in.Row) }
+
+func bindWith(t *testing.T, say func(row *behavior.Answer) (*RowWords, error), rows ...Answer) error {
+	t.Helper()
+	set, err := NewSenderSet(&NewSenderSetInput{Senders: []Sender{wordsSender{cardsSender: cards(), say: say}}})
+	require.NoError(t, err, "a sender registers on its name alone; its wording is proven on its rows")
+	_, err = newBehaviorRuntime(cardsRoutine(t, rows...), nil, set)
+	return err
+}
+
+func cardOf(row *behavior.Answer) int {
+	var c struct{ Card int }
+	_ = json.Unmarshal(row.Host, &c)
+	return c.Card
+}
+
+func TestASenderMustWordTheRowsItAccepts(t *testing.T) {
+	ok := func(*behavior.Answer) (*RowWords, error) {
+		return &RowWords{Full: "plays a card", Folded: "plays a card"}, nil
+	}
+	require.NoError(t, bindWith(t, ok, hostRow(`{"card":1}`), hostRow(`{"card":2}`)), "positive first: a sender that words every row binds")
+
+	// Words fails only for card 7: the sender registers (bindWith asserts it)
+	// and the one row is refused, naming its place, its list and the sender.
+	picky := func(row *behavior.Answer) (*RowWords, error) {
+		if cardOf(row) == 7 {
+			return nil, errors.New("no words for a seven")
+		}
+		return ok(row)
+	}
+	err := bindWith(t, picky, hostRow(`{"card":1}`), hostRow(`{"card":7}`))
+	require.ErrorIs(t, err, ErrBadAnswer)
+	require.ErrorContains(t, err, `answer "hand" entry 1: the sender "cards" cannot say this row: no words for a seven`)
+
+	for name, c := range map[string]struct {
+		words  RowWords
+		reason string
+	}{
+		"empty full":   {RowWords{Full: "", Folded: "plays"}, `full wording "" is empty`},
+		"empty folded": {RowWords{Full: "plays a card", Folded: ""}, `folded wording "" is empty`},
+		"a capital":    {RowWords{Full: "Plays a card", Folded: "plays"}, "starts with a capital"},
+		"a stop":       {RowWords{Full: "plays a card", Folded: "plays."}, "ends in a stop"},
+		"a line break": {RowWords{Full: "plays\na card", Folded: "plays"}, "runs over a line"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := bindWith(t, func(*behavior.Answer) (*RowWords, error) { w := c.words; return &w, nil }, hostRow(`{"card":1}`))
+			require.ErrorIs(t, err, ErrBadAnswer)
+			require.ErrorContains(t, err, `answer "hand" entry 0: the sender "cards"`)
+			require.ErrorContains(t, err, c.reason)
+		})
+	}
+	err = bindWith(t, func(*behavior.Answer) (*RowWords, error) { return nil, nil }, hostRow(`{"card":1}`))
+	require.ErrorContains(t, err, "gave no words for this row")
+}
+
+// recordingSender needs a payload on every row and records what it was asked.
+type recordingSender struct {
+	cardsSender
+	checked, worded *[]int
+}
+
+func (r recordingSender) CheckRow(in *CheckRowInput) error {
+	if len(in.Row.Host) == 0 {
+		return fmt.Errorf("answer %q entry %d: this row carries no payload: %w", in.Key, in.Index, ErrBadAnswer)
+	}
+	*r.checked = append(*r.checked, cardOf(in.Row))
+	return r.cardsSender.CheckRow(in)
+}
+
+func (r recordingSender) Words(in *RowWordsInput) (*RowWords, error) {
+	*r.worded = append(*r.worded, cardOf(in.Row))
+	return r.cardsSender.Words(in)
+}
+
+func TestAGroupInASendersListIsTheEncountersAndItsLeavesAreTheSenders(t *testing.T) {
+	var checked, worded []int
+	set, err := NewSenderSet(&NewSenderSetInput{Senders: []Sender{recordingSender{cardsSender: cards(), checked: &checked, worded: &worded}}})
+	require.NoError(t, err)
+	group := func(rows ...Answer) Answer { return Answer{Weight: 2, Rows: rows} }
+
+	_, err = newBehaviorRuntime(cardsRoutine(t, group(hostRow(`{"card":4}`), hostRow(`{"card":5}`))), nil, set)
+	require.NoError(t, err, "a group of payload rows binds: the sender is never asked about the group itself")
+	require.ElementsMatch(t, []int{4, 5}, checked, "each leaf is checked by the sender")
+	require.ElementsMatch(t, []int{4, 5}, worded, "and worded by it")
+
+	_, err = newBehaviorRuntime(cardsRoutine(t, group(hostRow(`{"card":4}`), hostRow(`{"card":12}`))), nil, set)
+	require.ErrorIs(t, err, ErrBadAnswer)
+	require.ErrorContains(t, err, "inside its group")
+	require.ErrorContains(t, err, "no card is above nine", "the sender's reason for a leaf inside a group")
+}
+
+// A verdict is already the condition, for a group's own header too: the one
+// world rule about a group (it was unpinned before this slice).
+func TestAGroupUnderAVerdictTakesNoWhenOfItsOwn(t *testing.T) {
+	leaf := Answer{Weight: 1, Flee: true}
+	require.NoError(t, validateEntry(AnswerSuccess, 0, Answer{Weight: 1, Rows: []Answer{leaf}}), "positive first: a group with no `when`")
+	require.NoError(t, validateEntry(AnswerTime, 0, Answer{Weight: 1, When: []When{{Enemy: EnemyReach}}, Rows: []Answer{{Weight: 1, Hold: true}}}),
+		"and the same `when` is fine under time")
+
+	err := validateEntry(AnswerSuccess, 3, Answer{Weight: 1, When: []When{{Enemy: EnemyReach}}, Rows: []Answer{leaf}})
+	require.ErrorIs(t, err, ErrBadAnswer)
+	require.ErrorContains(t, err, `answer "success" entry 3: a social verdict is already the condition`)
 }

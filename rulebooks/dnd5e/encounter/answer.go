@@ -616,9 +616,6 @@ func (e *Encounter) appendTemperedBeat(
 	return nil
 }
 
-// answerWord is the entry's outcome word as the author wrote it, or empty
-// for an entry that only speaks. One place, so the beat and the validator
-// cannot disagree about what a word is called.
 // The words of a typed row a sender's legality rule names.
 const (
 	wordFlee     = "flee"
@@ -632,6 +629,9 @@ const (
 	wordSearch   = "search"
 )
 
+// answerWord is the entry's outcome word as the author wrote it, or empty
+// for an entry that only speaks. One place, so the beat and the validator
+// cannot disagree about what a word is called.
 func answerWord(entry Answer) string {
 	switch {
 	case entry.Fact != "":
@@ -810,7 +810,7 @@ func validateRow(sender Sender, key AnswerKey, i int, entry Answer) error {
 		}
 	}
 
-	return nil
+	return checkSenderWords(sender, key, i, entry)
 }
 
 // validateGroupEntry refuses a group row (rpg-project#670): its shape is
@@ -823,8 +823,10 @@ func validateGroupEntry(sender Sender, key AnswerKey, i int, entry Answer) error
 	if err := entry.Validate(); err != nil {
 		return fmt.Errorf("answer %q entry %d: %w: %w", key, i, err, ErrBadAnswer)
 	}
-	if err := sender.CheckRow(&CheckRowInput{Key: key, Index: i, Row: &entry, Group: true}); err != nil {
-		return err
+	if gc, ok := sender.(GroupChecker); ok {
+		if err := gc.CheckGroup(&CheckRowInput{Key: key, Index: i, Row: &entry}); err != nil {
+			return err
+		}
 	}
 	for j := range entry.When {
 		if err := validateWhenWords(&entry.When[j]); err != nil {
