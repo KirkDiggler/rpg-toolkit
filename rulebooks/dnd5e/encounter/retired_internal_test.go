@@ -147,3 +147,33 @@ func TestANumberRowIsJudgedAgainstItsListsSender(t *testing.T) {
 	require.ErrorContains(t, err, "the world hands no numbers")
 	require.ErrorContains(t, err, "a number is handed by a sender, in a list that states one")
 }
+
+// A retired word is found wherever it sits among other members: an unknown
+// member before it hides nothing, and a junk `answers` outside a state is not
+// a state's.
+func TestARetiredWordBehindAnUnknownMemberIsStillRefusedByReason(t *testing.T) {
+	clean := retiredBlob(t)
+
+	junk := strings.Replace(clean, `{"definition"`, `{"answers":1,"definition"`, 1)
+	require.NotEqual(t, clean, junk, "the edit landed")
+	require.NoError(t, json.Unmarshal([]byte(junk), &BehaviorData{}), "positive first: a junk top-level `answers` is no state's")
+
+	before := strings.Replace(clean, `"calm":{`, `"calm":{"aaa":1,"answers":{"table":"style"},`, 1)
+	require.NotEqual(t, clean, before, "the edit landed")
+	err := json.Unmarshal([]byte(before), &BehaviorData{})
+	require.ErrorIs(t, err, ErrBadAnswer)
+	require.ErrorContains(t, err, `state "calm" names a list for a sender, which is retired`)
+	require.ErrorContains(t, err, "`from: <sender>`")
+
+	row := strings.Replace(clean, `"Hold":true`, `"Zzz":1,"Hold":true,"Play":"careful"`, 1)
+	require.NotEqual(t, clean, row, "the edit landed")
+	err = json.Unmarshal([]byte(row), &BehaviorData{})
+	require.ErrorIs(t, err, ErrBadAnswer)
+	require.ErrorContains(t, err, "names a `play`, which is retired")
+	require.ErrorContains(t, err, "`<list>: { from: <sender>, rows: [ … ] }`")
+
+	group := strings.Replace(clean, `"Hold":true`, `"Rows":[{"Weight":1,"Hold":true},{"Weight":1,"Play":"careful"}]`, 1)
+	require.NotEqual(t, clean, group, "the edit landed")
+	err = json.Unmarshal([]byte(group), &BehaviorData{})
+	require.ErrorContains(t, err, "row 0.1 names a `play`", "a group's row is found too")
+}

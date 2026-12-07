@@ -6,12 +6,12 @@ package encounter
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
+	"strconv"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
@@ -73,25 +73,66 @@ func (d *BehaviorData) UnmarshalJSON(raw []byte) error {
 // refuseRetiredWords refuses a persisted behavior that still carries a word
 // the table's side door used, BY NAME and with what to write instead, rather
 // than reading past it: a state's `answers` ([RetiredStateAnswers]) and a
-// row's `Play` ([RetiredPlay]). The decoder reports the first member this
-// build does not read, and where it is; only those two words are refused here,
-// any other unknown member reads as it always did.
+// row's `Play` ([RetiredPlay]). It reads the blob leniently into
+// [retiredLocations] and checks every occurrence, so nothing before or beside
+// a retired word hides it; any other member reads as it always did, and a
+// shape the real decode refuses is left for it to refuse.
 func refuseRetiredWords(raw []byte) error {
-	type plain BehaviorData
-	err := json.Unmarshal(raw, new(plain), json.RejectUnknownMembers(true))
-	var semantic *json.SemanticError
-	if !errors.As(err, &semantic) || !errors.Is(err, json.ErrUnknownName) {
+	var shadow retiredLocations
+	if err := json.Unmarshal(raw, &shadow); err != nil {
 		return nil
 	}
-	path := semantic.JSONPointer
-	name := path[strings.LastIndex(string(path), "/")+1:]
-	switch name {
-	case "answers":
-		return fmt.Errorf("behaviors: a state at %s names a list for a sender, which is retired: "+RetiredStateAnswers+": %w", path, ErrBadAnswer)
-	case "Play":
-		return fmt.Errorf("behaviors: a row at %s names a `play`, which is retired: "+RetiredPlay+": %w", path, ErrBadAnswer)
+	for i, bound := range shadow.Instances {
+		for _, name := range slices.Sorted(maps.Keys(bound.Instance.Recipe.States)) {
+			if answers := bound.Instance.Recipe.States[name].Answers; len(answers) > 0 && string(answers) != "null" {
+				return fmt.Errorf("behaviors: instance %d, state %q names a list for a sender, which is retired: "+RetiredStateAnswers+": %w",
+					i, name, ErrBadAnswer)
+			}
+		}
+		for _, key := range slices.Sorted(maps.Keys(bound.Instance.Table)) {
+			if where, found := playIn(bound.Instance.Table[key]); found {
+				return fmt.Errorf("behaviors: instance %d, list %q, row %s names a `play`, which is retired: "+RetiredPlay+": %w",
+					i, key, where, ErrBadAnswer)
+			}
+		}
 	}
 	return nil
+}
+
+// retiredLocations is the retired locations only; delete with the retired
+// words. It names just the two places a retired word could still sit in a
+// persisted behavior, so the refusal can check every occurrence; it is not the
+// encounter owning the recipe's or the table's shape.
+type retiredLocations struct {
+	Instances []struct {
+		Instance struct {
+			Recipe struct {
+				States map[string]struct {
+					Answers jsontext.Value `json:"answers"`
+				} `json:"states"`
+			} `json:"recipe"`
+			Table map[string][]retiredRow `json:"table"`
+		}
+	} `json:"instances"`
+}
+
+// retiredRow is a table row as far as a retired `Play` and its group's rows.
+type retiredRow struct {
+	Play string
+	Rows []retiredRow
+}
+
+// playIn says where in rows a `Play` sits, as "3" or "3.1" down through groups.
+func playIn(rows []retiredRow) (string, bool) {
+	for i, row := range rows {
+		if row.Play != "" {
+			return strconv.Itoa(i), true
+		}
+		if where, found := playIn(row.Rows); found {
+			return strconv.Itoa(i) + "." + where, true
+		}
+	}
+	return "", false
 }
 
 // Delegated asks the encounter to make the ordinary behavior selection. It is
