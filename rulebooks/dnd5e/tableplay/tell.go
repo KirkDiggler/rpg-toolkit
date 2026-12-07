@@ -203,9 +203,9 @@ func (w *work) guardDealt(ctx context.Context, guard string, checker Checker) (c
 
 // guardRolled tells a guard what is under his cup and carries out his answer,
 // asking again after a turn that keeps nothing. THE ASKS ARE BOUNDED BY THE
-// TURNS: an ask that goes on has just made a turn, a turn improves a die and
-// is closed ([OpenFor]) when none is left, and one that makes no turn ends the
-// asking, so no answer can keep him asking. It
+// TURNS: an ask that goes on has just made a turn, a turn improves a die, and a
+// turn that cannot be made (none left, nothing to improve) is skipped, which
+// ends the asking, so no answer can keep him asking. It
 // returns the keep rule he answered, and whether he answered one: without, the
 // default (best two) is kept.
 //
