@@ -331,7 +331,7 @@ func judgeLists(spec *behavior.InstanceSpec, bound *BoundBehavior, senders Sende
 		if playLists[key] {
 			judged = AnswerTable
 		}
-		if err := checkNotedRows(spec, key, rows, moments); err != nil {
+		if err := checkNotedRows(spec, key, rows, moments, key == AnswerTable || playLists[key]); err != nil {
 			return err
 		}
 		for index, row := range rows {
@@ -512,13 +512,21 @@ func (m *memberRecord) behaviorNamesThreat() bool {
 // ([GuardWordsRefusalAt]) and says its sentence. The pickers are the beats of
 // the routine's steps that `pick` the list, and `time` and `turn` for the
 // world's own `time` list, which the clock picks.
-func checkNotedRows(spec *behavior.InstanceSpec, key AnswerKey, rows []Answer, moments map[string]BeatWord) error {
+func checkNotedRows(spec *behavior.InstanceSpec, key AnswerKey, rows []Answer, moments map[string]BeatWord, tableAsk bool) error {
 	if !rowsAskNoted(rows) {
 		return nil
 	}
 	pickers := pickersOf(&spec.Recipe, key)
 	if key == AnswerTime {
 		pickers = append(pickers, beatTime, beatTurn)
+	}
+	// THE TABLE'S ASK PICKS A LIST TOO, AND NAMES NOBODY: the `table` list, and a
+	// list a state names for the table's ask, are read by an ask that carries
+	// no one the moment is about. This branch goes with the table's side door
+	// (S6b-2), which is its only reader.
+	if tableAsk {
+		return fmt.Errorf("behaviors %q: the list %q has a row that asks what he has `noted` about the one the moment is about, and the table's ask picks it and is about nobody: "+
+			"a `noted` row is read on a list picked only on %s: %w", spec.ID, key, joinWords(namingPickers(moments), "and"), ErrBadAnswer)
 	}
 	for _, on := range pickers {
 		named := false

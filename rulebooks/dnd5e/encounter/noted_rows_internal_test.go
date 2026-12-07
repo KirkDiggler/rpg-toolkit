@@ -202,3 +202,77 @@ func TestAGuardWhoNotedHerThroughALineHoldsTheRowOnTheMomentNamingHer(t *testing
 	require.True(t, land(build(), "alice"), "positive first: he noted it about her, and she is named")
 	require.False(t, land(build(), "bob"), "naming someone else, it does not hold")
 }
+
+// pickingNothingRecipe is a routine that steps on `seen` and picks no list.
+func pickingNothingRecipe(t *testing.T) *machine.Recipe {
+	t.Helper()
+
+	return recipe(t, "calm", map[string]machine.State{"calm": {Transitions: []machine.Transition{{On: beatSeen}}}})
+}
+
+// The table's ask picks a list too, and it names nobody: a `noted` row on the
+// `table` list, or on a list a state names for the table's ask, is refused.
+func TestANotedRowOnTheTablesAskIsRefused(t *testing.T) {
+	play := notedRow(Answer{Weight: 1, Play: "careful"})
+	seen := recipe(t, "calm", map[string]machine.State{"calm": {Transitions: []machine.Transition{{On: beatSeen, Do: []machine.Act{{Pick: "alarm"}}}}}})
+	ok := fixtureBehavior(*seen, Table{AnswerTime: {{Weight: 1, Hold: true}}, "alarm": {notedRow(Answer{Weight: 1, Say: "Halt."})}})
+	_, err := newBehaviorRuntime(ok, nil, nil)
+	require.NoError(t, err, "positive first: a list picked on `seen` binds")
+
+	_, err = newBehaviorRuntime(fixtureBehavior(*pickingNothingRecipe(t), Table{AnswerTime: {{Weight: 1, Hold: true}}, AnswerTable: {play}}), nil, nil)
+	require.ErrorIs(t, err, ErrBadAnswer)
+	require.ErrorContains(t, err, "the table's ask picks it and is about nobody")
+
+	named := recipe(t, "calm", map[string]machine.State{"calm": {
+		Answers: map[string]string{string(AnswerTable): "style"}, Transitions: []machine.Transition{{On: beatSeen}}}})
+	_, err = newBehaviorRuntime(fixtureBehavior(*named, Table{AnswerTime: {{Weight: 1, Hold: true}}, "style": {play}}), nil, nil)
+	require.ErrorContains(t, err, "the table's ask picks it and is about nobody", "a list a state names for the ask is the ask's too")
+}
+
+// Three pickers the check must see, each alone.
+func TestTheSiteCheckSeesTheClockASendersMomentsAndTurn(t *testing.T) {
+	row := notedRow(Answer{Weight: 1, Hold: true})
+	bind := func(r *machine.Recipe, table Table) error {
+		_, err := newBehaviorRuntime(fixtureBehavior(*r, table), nil, nil)
+
+		return err
+	}
+	// The clock picks the world's `time` list though no step does.
+	require.NoError(t, bind(pickingNothingRecipe(t), Table{AnswerTime: {{Weight: 1, Hold: true}}}), "positive first")
+	err := bind(pickingNothingRecipe(t), Table{AnswerTime: {row}})
+	require.ErrorContains(t, err, "`time` picks it and is about nobody", "a `time` list with a `noted` row and no time step")
+
+	// `turn` names nobody.
+	turn := recipe(t, "calm", map[string]machine.State{"calm": {Transitions: []machine.Transition{{On: beatTurn, Do: []machine.Act{{Pick: "alarm"}}}}}})
+	err = bind(turn, Table{AnswerTime: {{Weight: 1, Hold: true}}, "alarm": {row}})
+	require.ErrorContains(t, err, "`turn` picks it and is about nobody")
+
+	// A sender's moment names whom it says it names.
+	set := withCards(t)
+	cardsBind := func(on machine.Beat) error {
+		r := recipe(t, "calm", map[string]machine.State{"calm": {Transitions: []machine.Transition{{On: on, Do: []machine.Act{{Pick: "hand"}}}}}})
+		_, err := newBehaviorRuntime(handRoutine(r, notedRow(cardRow)), nil, set)
+
+		return err
+	}
+	require.NoError(t, cardsBind("dealt"), "positive first: cards' `dealt` names the one it is about")
+	require.ErrorContains(t, cardsBind("tallied"), "`tallied` picks it and is about nobody", "and its `tallied` does not")
+}
+
+// The saved form carries `noted`: a literal and a pattern survive a save.
+func TestNotedSurvivesTheSavedForm(t *testing.T) {
+	for _, name := range []behavior.Name{{Literal: "cheat"}, {Pattern: "war.*"}} {
+		w := behavior.When{Noted: name}
+		require.Equal(t, w, whenFromData(whenDataFrom(w)), "the condition round-trips: %v", name)
+		row := Answer{Weight: 1, Hold: true, When: []behavior.When{w}}
+		require.Equal(t, row.When, answerFromData(answerDataFrom(row)).When, "and so does the row that carries it")
+	}
+	require.NotEmpty(t, whenDataFrom(behavior.When{Noted: behavior.Name{Literal: "cheat"}}).Noted, "positive: the saved form holds the topic")
+}
+
+// The table beat's shorthand says it.
+func TestTheTableBeatShorthandSaysNoted(t *testing.T) {
+	w := behavior.When{Noted: behavior.Name{Literal: "cheat"}}
+	require.Equal(t, "noted cheat", whenShorthand(&w))
+	require.Equal(t, "enemy reach", whenShorthand(&behavior.When{Enemy: behavior.EnemyReach}), "positive first: a word beside it reads as it did")
+}

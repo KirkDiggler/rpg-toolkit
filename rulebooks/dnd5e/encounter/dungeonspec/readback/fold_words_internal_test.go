@@ -112,3 +112,20 @@ func TestEveryWhenWordTheFullWordingSaysIsSaidInTheFoldToo(t *testing.T) {
 		require.NotEmpty(t, short, "the folded wording says %q", name)
 	}
 }
+
+// A pattern is not a topic: it is said as the pattern it is, and connected to no
+// topic, in full and folded; a literal is a topic and is connected.
+func TestANotedPatternIsSaidAsAPatternAndConnectedToNoTopic(t *testing.T) {
+	b := &builder{names: map[string]string{}, bundleSaid: map[string]string{}}
+	literal := behavior.When{Noted: behavior.Name{Literal: "cheat"}}
+	full, conns := b.whenWords(literal, "the guard")
+	require.Contains(t, full, "has noted `cheat` about the one the moment is about")
+	require.Equal(t, []Connection{{Kind: "topic", ID: "cheat", Role: "asks"}}, conns, "positive first: a literal topic is connected")
+
+	pattern := behavior.When{Noted: behavior.Name{Pattern: "war.*"}}
+	full, conns = b.whenWords(pattern, "the guard")
+	require.Contains(t, full, "has noted a topic matching `/war.*/` about the one the moment is about")
+	require.Empty(t, conns, "a pattern is no topic")
+	require.Equal(t, "noted a topic matching `/war.*/` about them", b.shortWhen(pattern))
+	require.Equal(t, "noted `cheat` about them", b.shortWhen(literal))
+}

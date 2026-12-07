@@ -83,6 +83,9 @@ func (b *builder) shortWhen(w behavior.When) string {
 	case !w.Fact.IsZero():
 		return "it knows " + quote(w.Fact.String())
 	case !w.Noted.IsZero():
+		if w.Noted.Pattern != "" {
+			return "noted a topic matching " + quote(w.Noted.String()) + " about them"
+		}
 		return "noted " + quote(w.Noted.String()) + " about them"
 	case w.HitPoints != nil:
 		if w.HitPoints.Percent {

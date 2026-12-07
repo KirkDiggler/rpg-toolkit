@@ -22,10 +22,12 @@ type moment struct {
 	event any
 	now   uint64
 
-	// about is the member a targeted reaction answers (rpg-project#923): the
-	// mover who bumped ([beatBarred]) or was hailed ([beatApproached]). A line
-	// picked on it is spoken TO them ([answeredBy.to]). Empty for time, turn
-	// and every other moment: nobody.
+	// about is the member the moment is about: the mover who bumped
+	// ([beatBarred]) or was hailed ([beatApproached]), who a `seen` sighting
+	// saw, or a sender's [LandInput.About]. A line picked on it is spoken TO
+	// them ([answeredBy.to]), and a row's `noted` and a guard's `noted:` read
+	// what he has noted about them. Empty for time, turn and every other moment:
+	// nobody.
 	about MemberID
 
 	// picks is the first of the two questions the door asks: MAY THIS MOMENT
