@@ -494,7 +494,7 @@ func (g *grammar) fail(path, format string, args ...any) {
 // nothing else mentions (R8, pre-release: show the cost) — a `fact` that no
 // disposition waits for is a cost, not a defect, and it joins the run's
 // mintable facts so a world blob may name it.
-func (g *grammar) placeOn(path string, on map[string][]AnswerSpec) {
+func (g *grammar) placeOn(path string, on map[string]RowList) {
 	for _, key := range sortedKeys(on) {
 		at := fmt.Sprintf("%s.on.%s", path, key)
 		if encounter.IsRetiredTableKey(encounter.AnswerKey(key)) {

@@ -129,7 +129,7 @@ func resolveBundles(s *SingleRoomSpec, add errSink) {
 }
 
 // on resolves every list of one `on:`-shaped mapping, by key.
-func (r bundleResolver) on(path string, on map[string][]AnswerSpec) {
+func (r bundleResolver) on(path string, on map[string]RowList) {
 	for _, key := range sortedKeys(on) {
 		r.rows(path+".on."+key, on[key], nil)
 	}
@@ -411,7 +411,7 @@ func factsIn(lists [][]AnswerSpec, revealed ...string) map[string]bool {
 }
 
 // onLists is every row list of an `on:`-shaped mapping.
-func onLists(on map[string][]AnswerSpec) [][]AnswerSpec {
+func onLists(on map[string]RowList) [][]AnswerSpec {
 	out := make([][]AnswerSpec, 0, len(on))
 	for _, key := range sortedKeys(on) {
 		out = append(out, on[key])

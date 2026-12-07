@@ -1113,7 +1113,7 @@ func doorStateOf(locked CheckSpec, closed bool) encounter.DoorState {
 // number — so the default is resolved once, here, and nothing downstream has
 // to know what "omitted" meant. That is the same move every other compiled
 // default in this file makes.
-func tableOf(on map[string][]AnswerSpec, o encounter.Orientation) encounter.Table {
+func tableOf(on map[string]RowList, o encounter.Orientation) encounter.Table {
 	if on == nil {
 		return nil
 	}
@@ -1138,7 +1138,7 @@ func tableOf(on map[string][]AnswerSpec, o encounter.Orientation) encounter.Tabl
 // nothing" case rather than a swallowed error: a binding with no `table:`
 // and a binding whose table the validator already refused both order from
 // their own `on:` alone.
-func rootTableOn(tables map[string]TableSpec, id string) map[string][]AnswerSpec {
+func rootTableOn(tables map[string]TableSpec, id string) map[string]RowList {
 	if id == "" {
 		return nil
 	}
@@ -1161,14 +1161,14 @@ func rootTableOn(tables map[string]TableSpec, id string) map[string][]AnswerSpec
 // that names no table and writes no `on:` carries nil — the same value it
 // carried before this key existed, and the reason every document authored
 // earlier pictures byte-identically.
-func layerSpecs(base, over map[string][]AnswerSpec) map[string][]AnswerSpec {
+func layerSpecs(base, over map[string]RowList) map[string]RowList {
 	if len(base) == 0 {
 		return over
 	}
 	if len(over) == 0 {
 		return base
 	}
-	out := make(map[string][]AnswerSpec, len(base)+len(over))
+	out := make(map[string]RowList, len(base)+len(over))
 	for key, entries := range base {
 		out[key] = entries
 	}
@@ -1572,7 +1572,7 @@ func temperOf(word string, faction TemperSpec) encounter.Temper {
 // there is no floor to check it against, and `toward: { at: … }` and
 // `toward: { path: … }` are an authored dungeon's words.
 func CompileTable(source string) (encounter.Table, error) {
-	var on map[string][]AnswerSpec
+	var on map[string]RowList
 	if err := yaml.Unmarshal([]byte(source), &on); err != nil {
 		return nil, fmt.Errorf("compile table: %w: %w", ErrBadSpec, err)
 	}
@@ -1632,7 +1632,7 @@ func approachesOf(check CheckSpec) []encounter.CheckApproach {
 // back to. Indexed once per compile, by [inheritedOrders], and read by
 // [ordersOf] per creature.
 type inherited struct {
-	on      map[string]map[string][]AnswerSpec
+	on      map[string]map[string]RowList
 	temper  map[string]TemperSpec
 	options map[string][]OptionSpec
 	states  map[string]*StatesSpec
@@ -1644,7 +1644,7 @@ type inherited struct {
 // reserved `monsters` side is a side whether or not a block declares it.
 func inheritedOrders(factions []FactionSpec, tables map[string]TableSpec) inherited {
 	out := inherited{
-		on:      make(map[string]map[string][]AnswerSpec, len(factions)),
+		on:      make(map[string]map[string]RowList, len(factions)),
 		temper:  make(map[string]TemperSpec, len(factions)),
 		options: make(map[string][]OptionSpec, len(factions)),
 		states:  make(map[string]*StatesSpec, len(factions)),
@@ -1693,7 +1693,7 @@ type creatureOrders struct {
 	ID      string
 	Ref     string
 	Faction string
-	On      map[string][]AnswerSpec
+	On      map[string]RowList
 	Temper  string
 	Actions []string
 	States  *StatesSpec
