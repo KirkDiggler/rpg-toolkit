@@ -50,6 +50,14 @@ import (
 type Moment string
 
 const (
+	// MomentDealing is a hand being dealt, told to each guard seat before his
+	// stake is taken. It asks nothing; the one thing he can answer is that his
+	// creature cannot act ([Told.CannotAct]).
+	MomentDealing Moment = "dealing"
+	// MomentTurn is the turn passing to him, told before every roll he makes,
+	// as a player is told the turn passing to him. It asks nothing; he can
+	// answer that his creature cannot act.
+	MomentTurn Moment = "turn"
 	// MomentDealt is a hand dealt to him: he decides whether to watch, once a
 	// hand, before his first roll of it. It asks.
 	MomentDealt Moment = "dealt"
@@ -90,6 +98,15 @@ type Told struct {
 	// Answer is the answer in the table's own words ([DecodeAnswer]); nil or
 	// empty is no answer, which is not an error.
 	Answer json.RawMessage
+
+	// CannotAct says the seat's creature cannot act now (down, or in a fight).
+	// At [MomentDealing] he sits the hand out: no stake, no dice, told to every
+	// seat. At [MomentDealt] or [MomentTurn] his seat folds for the hand
+	// through the path FoldSeat uses, nothing is rolled for him, and the turn
+	// passes. He keeps his seat and his purse, and is dealt in again at the
+	// next deal where he can act. It is read at those three moments and
+	// ignored at the rest.
+	CannotAct bool
 }
 
 // Teller carries a telling to a guard's machine and returns his answer. It

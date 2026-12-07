@@ -92,10 +92,12 @@ func needsChecker(teller Teller, checker Checker, verb string) error {
 
 // tell tells a guard something and returns the bytes of his answer, nil for
 // none. A nil Teller tells nobody. An answer to a telling that does not ask is
-// dropped. Asking writes no step.
-func (w *work) tell(ctx context.Context, guard string, moment Moment, about string, asks bool) (json.RawMessage, error) {
+// dropped. It also reports whether he answered that his creature cannot act,
+// read at [MomentDealing], [MomentDealt] and [MomentTurn] only. Asking writes
+// no step.
+func (w *work) tell(ctx context.Context, guard string, moment Moment, about string, asks bool) (json.RawMessage, bool, error) {
 	if w.teller == nil {
-		return nil, nil
+		return nil, false, nil
 	}
 	roll := 0
 	if w.rolling == guard {
@@ -103,7 +105,7 @@ func (w *work) tell(ctx context.Context, guard string, moment Moment, about stri
 	}
 	numbers, err := w.numbersFor(guard, roll)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	in := &Telling{
 		Member: guard, Table: w.data.Settings.ID, Moment: moment, About: about,
@@ -111,13 +113,17 @@ func (w *work) tell(ctx context.Context, guard string, moment Moment, about stri
 	}
 	told, err := w.teller.Tell(ctx, in)
 	if err != nil {
-		return nil, fmt.Errorf("tableplay: guard %s is told %s: %w", guard, moment, err)
+		return nil, false, fmt.Errorf("tableplay: guard %s is told %s: %w", guard, moment, err)
 	}
-	if !asks || told == nil || len(told.Answer) == 0 {
-		return nil, nil
+	if told == nil {
+		return nil, false, nil
+	}
+	cannot := told.CannotAct && (moment == MomentDealing || moment == MomentDealt || moment == MomentTurn)
+	if cannot || !asks || len(told.Answer) == 0 {
+		return nil, cannot, nil
 	}
 
-	return slices.Clone(told.Answer), nil
+	return slices.Clone(told.Answer), false, nil
 }
 
 // answerFor reads a guard's answer and refuses it with ErrBadAnswer when the
@@ -147,7 +153,7 @@ func (w *work) tellSat(ctx context.Context, sitter string) error {
 		if guard == sitter || !isGuard(w.data.Settings, guard) {
 			continue
 		}
-		if _, err := w.tell(ctx, guard, MomentSat, sitter, false); err != nil {
+		if _, _, err := w.tell(ctx, guard, MomentSat, sitter, false); err != nil {
 			return err
 		}
 	}
@@ -165,14 +171,14 @@ func (w *work) noteMoved(guard string, moment Moment, detail []string) error {
 // A watch he answers is made through the Checker unless he already holds one;
 // a keep or a turn is skipped, there being nothing rolled yet. No answer does
 // nothing and records nothing.
-func (w *work) guardDealt(ctx context.Context, guard string, checker Checker) error {
-	raw, err := w.tell(ctx, guard, MomentDealt, "", true)
-	if err != nil || raw == nil {
-		return err
+func (w *work) guardDealt(ctx context.Context, guard string, checker Checker) (cannotAct bool, err error) {
+	raw, cannot, err := w.tell(ctx, guard, MomentDealt, "", true)
+	if err != nil || cannot || raw == nil {
+		return cannot, err
 	}
 	a, err := w.answerFor(guard, MomentDealt, raw)
 	if err != nil {
-		return err
+		return false, err
 	}
 	var detail []string
 	if a.Watch {
@@ -180,10 +186,10 @@ func (w *work) guardDealt(ctx context.Context, guard string, checker Checker) er
 			detail = append(detail, "already watching")
 		} else {
 			if checker == nil {
-				return fmt.Errorf("%w: guard %s watches, and no Checker was given", ErrNilInput, guard)
+				return false, fmt.Errorf("%w: guard %s watches, and no Checker was given", ErrNilInput, guard)
 			}
 			if err := w.guardWatchRoll(ctx, guard, checker); err != nil {
-				return err
+				return false, err
 			}
 			detail = append(detail, "watches")
 		}
@@ -192,14 +198,14 @@ func (w *work) guardDealt(ctx context.Context, guard string, checker Checker) er
 		detail = append(detail, "skipped the turn and the keep: nothing is rolled yet")
 	}
 
-	return w.noteMoved(guard, MomentDealt, detail)
+	return false, w.noteMoved(guard, MomentDealt, detail)
 }
 
 // guardRolled tells a guard what is under his cup and carries out his answer,
 // asking again after a turn that keeps nothing. THE ASKS ARE BOUNDED BY THE
-// TURNS: an ask that goes on has just made a turn, a turn improves a die and
-// is closed ([OpenFor]) when none is left, and one that makes no turn ends the
-// asking, so no answer can keep him asking. It
+// TURNS: an ask that goes on has just made a turn, a turn improves a die, and a
+// turn that cannot be made (none left, nothing to improve) is skipped, which
+// ends the asking, so no answer can keep him asking. It
 // returns the keep rule he answered, and whether he answered one: without, the
 // default (best two) is kept.
 //
@@ -211,7 +217,7 @@ func (w *work) guardDealt(ctx context.Context, guard string, checker Checker) er
 // first ask is today's default and records nothing.
 func (w *work) guardRolled(ctx context.Context, guard string, checker Checker) (rule KeepRule, kept bool, err error) {
 	for ask := 1; ; ask++ {
-		raw, err := w.tell(ctx, guard, MomentRolled, "", true)
+		raw, _, err := w.tell(ctx, guard, MomentRolled, "", true)
 		if err != nil {
 			return KeepRule{}, false, err
 		}

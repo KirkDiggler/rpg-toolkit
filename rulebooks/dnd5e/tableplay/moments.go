@@ -28,12 +28,17 @@ type MomentWord struct {
 	Folded string
 }
 
-// Moments is every moment the table tells, sorted by word.
+// Moments is every moment the table tells, sorted by word. `dealing` and
+// `turn` pick nothing: the one thing a guard answers to them is that he cannot
+// act ([Told.CannotAct]).
 func Moments() []MomentWord {
 	return []MomentWord{
 		{Word: string(MomentCaught), Names: true,
 			Full:   "sees someone turn a die and is told who it was",
 			Folded: "caught someone turning"},
+		{Word: string(MomentDealing),
+			Full:   "is told a hand is being dealt, before his stake is taken",
+			Folded: "a hand is dealt"},
 		{Word: string(MomentDealt), Asks: true,
 			Full:   "is dealt a hand and decides whether to watch it before the first roll",
 			Folded: "dealt a hand"},
@@ -43,6 +48,9 @@ func Moments() []MomentWord {
 		{Word: string(MomentSat), Names: true,
 			Full:   "is told that someone sat down",
 			Folded: "someone sat"},
+		{Word: string(MomentTurn),
+			Full:   "is told the turn has come to him, before each roll he makes",
+			Folded: "his turn"},
 	}
 }
 

@@ -305,7 +305,7 @@ func (w *work) tellTurn(ctx context.Context, checker Checker, turner string, tot
 		if !isGuard(w.data.Settings, member) {
 			continue
 		}
-		if _, err := w.tell(ctx, member, MomentCaught, turner, false); err != nil {
+		if _, _, err := w.tell(ctx, member, MomentCaught, turner, false); err != nil {
 			return err
 		}
 	}

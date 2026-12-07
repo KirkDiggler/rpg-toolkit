@@ -68,6 +68,16 @@ const (
 	StepClosed StepKind = "closed"
 	// StepReopened is a closed table opening again.
 	StepReopened StepKind = "reopened"
+	// StepNotDealt is a seat whose creature cannot act sitting a hand out: no
+	// stake is taken and no dice are rolled for him. Told to every seat; Seat
+	// is who. He keeps his seat and purse.
+	StepNotDealt StepKind = "not_dealt"
+	// StepNoHand is a deal that opened no hand, because the guards' own
+	// answers (that their creatures cannot act) left fewer than two seats.
+	// Told to every seat, after a [StepNotDealt] for each seat that sat out;
+	// Detail says why in plain words. A caller that sees it knows the deal did
+	// not silently do nothing: no hand is open, no coin moved.
+	StepNoHand StepKind = "no_hand"
 	// StepMoved is what the table did with a guard's answer: Moment is the
 	// telling it answered, Detail says in a few words each part made, each
 	// part skipped and why, and any fall back to the default keep. RECORD

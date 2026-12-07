@@ -26,6 +26,7 @@ func TestNumbersSuite(t *testing.T) { suite.Run(t, new(NumbersSuite)) }
 type mutatingTeller struct {
 	seen    []map[string]int
 	handles []map[string]int // the very maps handed, to check none is shared
+	moments []tableplay.Moment
 }
 
 func (d *mutatingTeller) Tell(_ context.Context, in *tableplay.Telling) (*tableplay.Told, error) {
@@ -35,6 +36,7 @@ func (d *mutatingTeller) Tell(_ context.Context, in *tableplay.Telling) (*tablep
 	}
 	d.seen = append(d.seen, copyOf)
 	d.handles = append(d.handles, in.Numbers)
+	d.moments = append(d.moments, in.Moment)
 	in.Numbers[tableplay.NumberPot] = -1
 	in.Numbers[tableplay.NumberStake] = -1
 	in.Numbers["extra"] = 99
@@ -84,6 +86,11 @@ func (s *NumbersSuite) TestTheTellerSeesThePotAndTheStakeInCopper() {
 	s.Require().NotEmpty(t.tellings)
 	// four seats ante 23 copper each.
 	for _, in := range t.tellings {
+		if in.Moment == tableplay.MomentDealing {
+			s.Equal(0, in.Numbers[tableplay.NumberPot], "no pot yet: the stakes are not taken")
+			s.Equal(23, in.Numbers[tableplay.NumberStake])
+			continue
+		}
 		s.Equal(92, in.Numbers[tableplay.NumberPot], "the pot in copper")
 		s.Equal(23, in.Numbers[tableplay.NumberStake], "the stake in copper, a number that is no round count of silver")
 	}
@@ -144,6 +151,9 @@ func (s *NumbersSuite) TestTheHandedNumbersAreFreshAndHarmless() {
 	s.Require().NoError(err)
 	s.Require().GreaterOrEqual(len(d.seen), 2, "two guards were told")
 	for i, seen := range d.seen {
+		if d.moments[i] == tableplay.MomentDealing {
+			continue
+		}
 		s.Equal(69, seen[tableplay.NumberPot], "telling %d saw the real pot, not the last one's scribble", i)
 		s.Equal(23, seen[tableplay.NumberStake], "telling %d", i)
 		s.NotContains(seen, "extra", "telling %d", i)
