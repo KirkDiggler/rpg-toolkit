@@ -5,6 +5,7 @@ package session
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
@@ -85,9 +86,15 @@ func (tableSender) Name() encounter.SenderName { return TableSender }
 // Moments are the table's moments. A moment that asks may pick; every one
 // declares that his step stands when no row is open, because his state follows
 // what he was told (D/G2): the table reads "no answer" and plays its default.
-func (s tableSender) Moments() []encounter.BeatWord {
-	out := make([]encounter.BeatWord, 0, len(s.words.Moments()))
-	for _, m := range s.words.Moments() {
+func (s tableSender) Moments() []encounter.BeatWord { return tableMoments() }
+
+// tableMoments is the table's moments as the encounter names them. They depend
+// on no game, so the real sender and the vocabulary sender share this one place,
+// the `turn` to `table-turn` rename included.
+func tableMoments() []encounter.BeatWord {
+	words := tableplay.Moments()
+	out := make([]encounter.BeatWord, 0, len(words))
+	for _, m := range words {
 		bw := encounter.BeatWord{
 			Word: momentWord(tableplay.Moment(m.Word)), Written: encounter.Written{In: encounter.WrittenInOn},
 			Picks: m.Asks, Names: m.Names, StepStands: true,
@@ -153,4 +160,49 @@ func momentWord(m tableplay.Moment) string {
 	}
 
 	return string(m)
+}
+
+// VocabularySenders is the table as a sender for SERVING WORDS ONLY: the studio
+// is handed the machine's words with no site in hand, and the table's moments
+// depend on no game. The one sender it returns carries the table's name, its
+// moments (with Picks, Names and StepStands as the real sender declares them) and
+// the site-independent numbers; it judges nothing. Its Decode, CheckRow and Words
+// refuse by reason, so a host that passes it to [dungeonspec.LoadWith] by mistake
+// gets every list that states the table refused, never accepted unchecked.
+//
+// [SendersFor] is the one for a site, and returns no sender at all for a site
+// with no game table: a `from: table` list must not load where there is no table.
+func VocabularySenders() ([]encounter.Sender, error) {
+	return []encounter.Sender{vocabularySender{}}, nil
+}
+
+// errVocabularySender is what a vocabulary sender says when asked to judge a row.
+var errVocabularySender = errors.New("a vocabulary sender does not judge rows: it only names the table's moments and numbers")
+
+type vocabularySender struct{}
+
+var _ encounter.Sender = vocabularySender{}
+
+func (vocabularySender) Name() encounter.SenderName { return TableSender }
+
+func (vocabularySender) Moments() []encounter.BeatWord { return tableMoments() }
+
+// Notices are the names that do not depend on the die: the faces of a game's
+// die are a site's.
+func (vocabularySender) Notices() []string { return tableplay.HandedNumbers() }
+
+func (vocabularySender) Decode([]byte) (json.RawMessage, error) {
+	return nil, fmt.Errorf("%w: %w", encounter.ErrBadAnswer, errVocabularySender)
+}
+
+func (vocabularySender) CheckRow(*encounter.CheckRowInput) error {
+	return fmt.Errorf("%w: %w", encounter.ErrBadAnswer, errVocabularySender)
+}
+
+func (vocabularySender) Open(*behavior.Answer, behavior.Facts) bool { return false }
+
+func (vocabularySender) Kind(*behavior.Answer) string { return "" }
+
+func (vocabularySender) Words(*encounter.RowWordsInput) (*encounter.RowWords, error) {
+	return nil, fmt.Errorf("%w: %w", encounter.ErrBadAnswer, errVocabularySender)
 }
