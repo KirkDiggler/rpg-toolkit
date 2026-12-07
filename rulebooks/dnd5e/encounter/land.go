@@ -83,9 +83,9 @@ func (e *Encounter) landingAudience(world []MemberID) []MemberID {
 //
 // LAND EXECUTES NOTHING IN THE WORLD: it opens no act, spends no clock, moves
 // nobody and rolls only the die it is handed, and only when a row is
-// eligible. The creature's facts are [Encounter.factsFor] (one view of what
-// he knows, which the next slice makes the single door), with the landing's
-// notices added.
+// eligible. The creature's facts are [Encounter.viewFacts], the one view of
+// what he knows every door reads, with the landing's notices added to it and
+// never in place of it.
 //
 // A creature the world would not step is refused: one down, and one in a fight
 // (off the world's clock).
@@ -106,7 +106,7 @@ func (e *Encounter) Land(in *LandInput) (*LandOutput, error) {
 	if m.behaviors == nil || len(m.behaviors.input.Instances) == 0 {
 		return &LandOutput{}, e.traceLanding(m, in, now, landNoRoutine, nil)
 	}
-	facts, err := e.factsFor(in.Creature)
+	facts, err := e.viewFacts(m)
 	if err != nil {
 		return nil, fmt.Errorf("land: %w", err)
 	}
