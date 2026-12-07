@@ -571,6 +571,20 @@ type When struct {
 	// OMITTED WHEN NIL, for HitPoints' reason: a condition that does not ask
 	// marshals exactly as it did before the word existed.
 	Number *NumberWhen `json:",omitempty"`
+
+	// Noted is `noted: <topic>`: this creature has noted that topic about the
+	// one the moment is about, or one the pattern matches
+	// ([Facts.NotedAbout], [Name]). Zero when this condition names something
+	// else.
+	//
+	// THIS MODULE CARRIES A NAME AND ASKS THE FACTS IT WAS HANDED. What a
+	// topic is, what noting one means and who "the one the moment is about"
+	// is are the host's: it fills [Facts.NotedAbout] for that one. A moment
+	// that names nobody, or a host that handed nothing, holds nothing.
+	//
+	// OMITTED WHEN ZERO, as Fact is: a condition that does not ask marshals
+	// exactly as it did before the word existed and no compiled table moves.
+	Noted Name `json:",omitzero"`
 }
 
 // NumberWhen is the body of a `number` condition: the name of a number the
@@ -691,6 +705,9 @@ func (w *When) conditions() []string {
 	if w.Number != nil {
 		out = append(out, "`number`")
 	}
+	if !w.Noted.IsZero() {
+		out = append(out, "`noted`")
+	}
 
 	return out
 }
@@ -710,12 +727,12 @@ func (w *When) Validate() error {
 	named := w.conditions()
 	switch len(named) {
 	case 0:
-		words := make([]string, 0, len(WhenDeeds)+6)
+		words := make([]string, 0, len(WhenDeeds)+7)
 		words = append(words, "`enemy`")
 		for _, d := range WhenDeeds {
 			words = append(words, "`"+d+"`")
 		}
-		words = append(words, "`heard`", "`fact`", "`threat`", "`hit_points`", "`status`", "`number`")
+		words = append(words, "`heard`", "`fact`", "`threat`", "`hit_points`", "`status`", "`number`", "`noted`")
 
 		return fmt.Errorf("a `when` entry names no condition; give it one of %s or `not`: %w",
 			strings.Join(words, ", "), ErrBadWhen)
@@ -753,6 +770,8 @@ func (w *When) Validate() error {
 			w.HitPoints.AtMost, ErrBadWhen)
 	case w.Number != nil:
 		return w.Number.validate()
+	case !w.Noted.IsZero():
+		return w.Noted.validate("`noted`")
 	case w.Not != nil:
 		if err := w.Not.Validate(); err != nil {
 			return fmt.Errorf("inside `not`: %w", err)
@@ -1353,6 +1372,14 @@ type Facts struct {
 	// any name means; the asker fills what it can honestly tell. A name not
 	// here was not handed, and a condition on it holds nothing. Nil is none.
 	Numbers map[string]int
+
+	// NotedAbout is every topic this creature has noted about the one the
+	// moment is about, each as the caller spells it — what a `noted` condition
+	// reads ([When.Noted]). The host decides who that one is and fills this
+	// for them; nil when the moment names nobody or nothing was handed, and a
+	// condition on it then holds nothing. This module does not know what any
+	// topic means.
+	NotedAbout []string
 }
 
 // affords reports whether this creature can still pay for what an entry does.
@@ -1562,6 +1589,17 @@ func allHold(when []When, f Facts) bool {
 	return true
 }
 
+// holdsHanded reads the two conditions that ask what the host handed over by
+// name: a `number` and a `noted`. UNHANDED IS FALSE: with nobody named, or
+// nothing handed, nothing is held, and under a `not` that is plain negation.
+func (w *When) holdsHanded(f Facts) bool {
+	if w.Number != nil {
+		return w.Number.holds(f)
+	}
+
+	return slices.ContainsFunc(f.NotedAbout, w.Noted.Matches)
+}
+
 // holds reports whether one condition is true of these facts.
 //
 // The conditions added beside the first two are read first and each answers
@@ -1582,8 +1620,8 @@ func (w *When) holds(f Facts) bool {
 	case w.Status != "":
 		// THE CREATURE'S OWN FACTS: a status the caller did not list is not held.
 		return slices.Contains(f.Statuses, w.Status)
-	case w.Number != nil:
-		return w.Number.holds(f)
+	case w.Number != nil, !w.Noted.IsZero():
+		return w.holdsHanded(f)
 	case w.HitPoints != nil:
 		// A MAXIMUM OF ZERO OR LESS IS "NOT TOLD" and holds nothing, for a
 		// raw number too (hit points of 0 would read as nearly dead). Whole
