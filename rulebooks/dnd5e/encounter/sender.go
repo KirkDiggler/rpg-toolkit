@@ -348,6 +348,27 @@ func (s SenderSet) senderMoments() map[string]BeatWord {
 	return out
 }
 
+// MomentOf is the moment a sender declares by its word (not the world's).
+func (s SenderSet) MomentOf(word string) (BeatWord, bool) {
+	b, ok := s.senderMoments()[word]
+
+	return b, ok
+}
+
+// NamingBeats is every beat that names the one it is about: the world's, in
+// table order, then the senders' naming moments. It is the one list every
+// sentence that says where a note about the one named is read takes, and
+// [SenderSet.namingMoments] is the one rule behind it. No senders is the
+// world's alone.
+func NamingBeats(senders []Sender) []string {
+	out := familyNaming.beats()
+	if set, err := newSenderSet(senders); err == nil {
+		out = append(out, set.namingMoments()...)
+	}
+
+	return out
+}
+
 // namingMoments is the words of the sender moments that name who they are
 // about: a note about the one named is as sound on a state entered by one of
 // them as on a world beat that names one.

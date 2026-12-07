@@ -64,13 +64,13 @@ func act(word string) encounter.ActWord {
 // topics and facts it reads and one [ConnCondition] per condition. on is the
 // transition's beat: who a `noted:<topic>` asks about is the one that beat
 // names.
-func guardWords(g *machine.Guard, who string, on machine.Beat) (string, []Connection) {
-	return guardWordsAt(g, who, on, "when", false)
+func (b *builder) guardWords(g *machine.Guard, who string, on machine.Beat) (string, []Connection) {
+	return b.guardWordsAt(g, who, on, "when", false)
 }
 
 // guardWordsAt is [guardWords] for the node at at, under an odd number of
 // `not`s when not is true.
-func guardWordsAt(g *machine.Guard, who string, on machine.Beat, at string, not bool) (string, []Connection) {
+func (b *builder) guardWordsAt(g *machine.Guard, who string, on machine.Beat, at string, not bool) (string, []Connection) {
 	if g == nil {
 		return "", nil
 	}
@@ -99,7 +99,7 @@ func guardWordsAt(g *machine.Guard, who string, on machine.Beat, at string, not 
 		self := asks(condID, val, g.Fact.Op)
 		say := func(c ...Connection) {
 			add(fill(word.Long, "who", who, "whose", whose(who), "id", quote(id), "verb", verb,
-				"about", aboutWords(on, who), "raised", raisedWords(id)), append([]Connection{self}, c...))
+				"about", b.aboutWords(on, who), "raised", raisedWords(id)), append([]Connection{self}, c...))
 		}
 		switch {
 		case word.Open == encounter.SlotFact && g.Fact.Op == "eq" && val == "true":
@@ -126,7 +126,7 @@ func guardWordsAt(g *machine.Guard, who string, on machine.Beat, at string, not 
 			if !ok {
 				label = val
 			}
-			add(fill(word.Long, "about", aboutWords(on, who), "value", label), []Connection{self})
+			add(fill(word.Long, "about", b.aboutWords(on, who), "value", label), []Connection{self})
 		case word.Word == "noted:" && isBoolTest(g.Fact.Op, val):
 			// WHOM IT ASKS ABOUT AND ITS POLARITY (rpg-project#1001): a note
 			// asked false, or under an odd number of nots, is negated.
@@ -135,7 +135,7 @@ func guardWordsAt(g *machine.Guard, who string, on machine.Beat, at string, not 
 			// A NOTE ASKED BY ITS VALUE (rpg-project#1007): the topic and the
 			// value it must carry, about the one the beat names, said as
 			// `noted:` is and connected as an ask of that topic.
-			add(fill(word.Long, "who", who, "verb", "has noted", "id", quote(id), "value", quote(val), "about", aboutWords(on, who)),
+			add(fill(word.Long, "who", who, "verb", "has noted", "id", quote(id), "value", quote(val), "about", b.aboutWords(on, who)),
 				append([]Connection{self}, noteAskEdges(id, val, "asks", not, encounter.WhoTheOneNamed)...))
 		case word.Word == "noted.anyone:" && isBoolTest(g.Fact.Op, val):
 			// `noted.anyone:<topic>` as authored, the engine's `topic:<id>`
@@ -170,20 +170,20 @@ func guardWordsAt(g *machine.Guard, who string, on machine.Beat, at string, not 
 		add(said, []Connection{asks("rounds", fmt.Sprint(g.Rounds.N), g.Rounds.Op)})
 	}
 	for i := range g.All {
-		s, c := guardWordsAt(&g.All[i], who, on, fmt.Sprintf("%s.all[%d]", at, i), not)
+		s, c := b.guardWordsAt(&g.All[i], who, on, fmt.Sprintf("%s.all[%d]", at, i), not)
 		add(s, c)
 	}
 	if len(g.Any) > 0 {
 		var any []string
 		for i := range g.Any {
-			s, c := guardWordsAt(&g.Any[i], who, on, fmt.Sprintf("%s.any[%d]", at, i), not)
+			s, c := b.guardWordsAt(&g.Any[i], who, on, fmt.Sprintf("%s.any[%d]", at, i), not)
 			any = append(any, s)
 			conns = append(conns, c...)
 		}
 		parts = append(parts, fill(cond("any").Long, "parts", strings.Join(any, cond("any").Join)))
 	}
 	if g.Not != nil {
-		s, c := guardWordsAt(g.Not, who, on, at+".not", !not)
+		s, c := b.guardWordsAt(g.Not, who, on, at+".not", !not)
 		add(fill(cond("not").Long, "inner", s), c)
 	}
 	return fill(cond("all").Long, "parts", strings.Join(parts, cond("all").Join)), conns
@@ -191,9 +191,18 @@ func guardWordsAt(g *machine.Guard, who string, on machine.Beat, at string, not 
 
 // aboutWords is the one a beat names, as a `noted:<topic>` asks about them
 // (rpg-project#1000).
-func aboutWords(on machine.Beat, who string) string {
-	if b, ok := encounter.BeatWordOf(string(on)); ok && b.Names {
-		return fill(b.About, "who", who)
+func (b *builder) aboutWords(on machine.Beat, who string) string {
+	if word, ok := encounter.BeatWordOf(string(on)); ok && word.Names {
+		return fill(word.About, "who", who)
+	}
+	// A SENDER'S NAMING MOMENT names the one it is about as the world's do,
+	// said in the moment's own words.
+	if word, ok := b.senders.MomentOf(string(on)); ok && word.Names {
+		if word.About == "" {
+			return "the one `" + string(on) + "` is about"
+		}
+
+		return fill(word.About, "who", who)
 	}
 	return "nobody (`" + string(on) + "` is about nobody)"
 }

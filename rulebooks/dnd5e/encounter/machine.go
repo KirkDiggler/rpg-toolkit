@@ -304,6 +304,37 @@ func GuardWordsRefusalAt(on machine.Beat, g *machine.Guard) (string, []machine.S
 	return guardWordsAt(on, g, []machine.Segment{{Name: "when"}}, nil) //nolint:goconst // the machine's own segment name
 }
 
+// GuardWordsInput is one transition's guard read with the senders a site was
+// given: their naming moments are beats that name someone too.
+type GuardWordsInput struct {
+	On      machine.Beat
+	Guard   *machine.Guard
+	Senders []Sender
+}
+
+// GuardWordsRefusalWith is [GuardWordsRefusalAt] where the senders' naming
+// moments are read as beats that name who they are about, as bind
+// ([NewEncounter]), the public [CheckBehaviors] and the site's load all read
+// them: one set, [SenderSet.namingMoments]. No senders is the world's beats
+// only. A sender set that cannot be built reads as none (the load refuses it
+// where it builds it).
+func GuardWordsRefusalWith(in *GuardWordsInput) (string, []machine.Segment) {
+	var naming []string
+	if set, err := newSenderSet(in.Senders); err == nil {
+		naming = set.namingMoments()
+	}
+
+	return guardWordsAt(in.On, in.Guard, []machine.Segment{{Name: "when"}}, naming) //nolint:goconst // the machine's own segment name
+}
+
+// IsWorldBeat is whether on is a beat the world itself carries: any other word
+// is a sender's moment, which only the senders a site was given can name.
+func IsWorldBeat(on machine.Beat) bool {
+	_, ok := machineVocabulary().Beats[on]
+
+	return ok
+}
+
 // guardWordsAt is [GuardWordsRefusalAt] below the leaf at.
 // naming is the sender moments that name who they are about: a `noted:` guard
 // is read on them as on a world beat that names one.
@@ -335,7 +366,7 @@ func guardWordsAt(on machine.Beat, g *machine.Guard, at []machine.Segment, namin
 		case known && (word.Word == notedPrefix || word.Word == notedAsPrefix):
 			if !beatAllowed(append(word.allowedOn(), naming...), on) {
 				return fmt.Sprintf("`%s` asks about the one this beat is about, and `%s` is about nobody: "+
-					"it is read on %s", name, on, joinWords(word.allowedOn(), "and")), here
+					"it is read on %s", name, on, joinWords(append(word.allowedOn(), naming...), "and")), here
 			}
 		}
 	}

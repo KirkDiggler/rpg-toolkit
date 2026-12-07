@@ -46,6 +46,17 @@ func newSiteSenders(list []encounter.Sender) (*siteSenders, error) {
 	return &siteSenders{set: set, list: list}, nil
 }
 
+// naming is how a state's entering beats are judged to name someone: at decode
+// (nil) the senders are not built and a beat that is no world beat is left to
+// the compile; after the compile builds them, a sender's naming moment names.
+func (s *siteSenders) naming() beatNaming {
+	if s == nil {
+		return beatNaming{}
+	}
+
+	return beatNaming{known: true, senders: s.list}
+}
+
 // senderList is the senders to hand the encounter's behaviour check; nil for
 // the decode-time check.
 func (s *siteSenders) senderList() []encounter.Sender {
@@ -155,14 +166,18 @@ func statedKeysJSON(row *StatedRow) ([]byte, error) {
 }
 
 // checkStatedUnplaced judges, once and with no creature, every definition that
-// has a list stating its sender and every bundle that states one, whether or
-// not anything uses it: a style is checked before anyone places it, so a
-// mistake in a bundle nobody has used yet is refused where it is written.
+// has a recipe and every bundle, whether or not anything uses it: a style is
+// checked before anyone places it, so a mistake in a definition or a bundle
+// nobody has used yet is refused where it is written. It is also what judges a
+// routine decode could not: one that reads a beat that is no beat of the
+// world's (a sender's moment, or a typo) is left to here, with the senders the
+// site was given (none: the world's alone). A sequence's body is placed with
+// its items and parameters, so an unused one is judged where it is used.
 // Refusals name the definition or the bundle, the list, the row and the sender.
 func checkStatedUnplaced(spec *SingleRoomSpec, senders *siteSenders) error {
 	for _, id := range sortedKeys(spec.BehaviorDefinitions) {
 		definition := spec.BehaviorDefinitions[id]
-		if definition.Recipe == nil || !hasStatedList(definition.table) {
+		if definition.Recipe == nil {
 			continue
 		}
 		path := "behaviorDefinitions." + id
@@ -179,6 +194,12 @@ func checkStatedUnplaced(spec *SingleRoomSpec, senders *siteSenders) error {
 		if _, err := encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{
 			Behaviors: encounter.BehaviorInput{Instances: []encounter.BoundBehavior{bound}}, Senders: senders.senderList(),
 		}); err != nil {
+			// A REFUSED STEP IS THE DEFINITION'S, AT THE AUTHOR'S OWN PATH and in
+			// the dialect's sentence, as when a placement used it.
+			if placed := recipeRefusals(err, path+".recipe"); len(placed) > 0 {
+				return &ValidationError{Errors: placed}
+			}
+
 			return behaviorSourceError(path, err.Error())
 		}
 	}
@@ -191,23 +212,17 @@ func checkStatedUnplaced(spec *SingleRoomSpec, senders *siteSenders) error {
 	return nil
 }
 
-// hasStatedList is whether any list of the table states its sender.
-func hasStatedList(table TableSpec) bool {
-	for _, rows := range table {
-		if len(rows) > 0 && rows[0].Stated != nil {
-			return true
-		}
-	}
-
-	return false
-}
-
-// checkStatedBundle judges one stated bundle as a list of its own sender, with
-// the parameters' defaults. A bundle with a parameter that has none cannot be
+// checkStatedBundle judges one bundle as a list of its own sender, with the
+// parameters' defaults; a bundle that states none is the world's, judged by the
+// world's rules the same way. A bundle with a parameter that has none cannot be
 // read before a use gives it, and is judged where it is used.
+//
+// A `noted` row of a bundle is NOT judged here, stated or world: whether it may
+// be read depends on the moment that picks the list, and an unplaced bundle has
+// no picker. It is judged where the bundle is used.
 func checkStatedBundle(spec *SingleRoomSpec, id string, senders *siteSenders) error {
 	bundle := spec.Bundles[id]
-	if bundle.From == "" || !nonEmptySequence(&bundle.Rows) {
+	if !nonEmptySequence(&bundle.Rows) {
 		return nil
 	}
 	values := make(map[string]*yaml.Node, len(bundle.Params))
@@ -219,9 +234,12 @@ func checkStatedBundle(spec *SingleRoomSpec, id string, senders *siteSenders) er
 		values[name] = &def
 	}
 	path := "bundles." + id
-	wrapped := yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
-		{Kind: yaml.ScalarNode, Value: listFrom}, {Kind: yaml.ScalarNode, Value: bundle.From}, {Kind: yaml.ScalarNode, Value: listRows}, substitute(&bundle.Rows, values),
-	}}
+	wrapped := *substitute(&bundle.Rows, values)
+	if bundle.From != "" {
+		wrapped = yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
+			{Kind: yaml.ScalarNode, Value: listFrom}, {Kind: yaml.ScalarNode, Value: bundle.From}, {Kind: yaml.ScalarNode, Value: listRows}, substitute(&bundle.Rows, values),
+		}}
+	}
 	var rows RowList
 	if err := wrapped.Decode(&rows); err != nil {
 		return behaviorSourceError(path+".rows", err.Error())

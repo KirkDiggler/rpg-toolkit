@@ -19,9 +19,9 @@ import (
 
 // shortWake says one transition: "on a fact, if it knows `x` → `turned`
 // (“the garrison turned”)".
-func shortWake(tr machine.Transition) string {
+func (b *builder) shortWake(tr machine.Transition) string {
 	s := shortBeat(tr.On)
-	if cond, _ := guardWords(tr.When, "it", tr.On); cond != "" {
+	if cond, _ := b.guardWords(tr.When, "it", tr.On); cond != "" {
 		s += ", if " + cond
 	}
 	var does []string

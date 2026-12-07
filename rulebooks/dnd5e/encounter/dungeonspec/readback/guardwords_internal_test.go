@@ -63,7 +63,7 @@ func TestAStepsGuardWordsAreDrawn(t *testing.T) {
 			[]Connection{cond("fact:gate-cowed", "true"), {Kind: "fact", ID: "gate-cowed", Role: "wakes-on"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s, conns := guardWords(tc.guard, "X", "heard")
+			s, conns := (&builder{}).guardWords(tc.guard, "X", "heard")
 			require.Equal(t, tc.sentence, s)
 			require.Equal(t, tc.conns, conns)
 		})
@@ -74,34 +74,34 @@ func TestAStepsGuardWordsAreDrawn(t *testing.T) {
 // condition, an odd count of them only; `all` and `any` differ in At.
 func TestAConditionKeepsItsPolarityAndPlace(t *testing.T) {
 	held := leafGuard("heard.claim", machine.OpEq, "held")
-	_, conns := guardWords(&machine.Guard{Not: held}, "X", "heard")
+	_, conns := (&builder{}).guardWords(&machine.Guard{Not: held}, "X", "heard")
 	require.Equal(t, []Connection{{Kind: ConnCondition, ID: "heard.claim", Role: "asks", Is: "held", Not: true, At: "when.not"}}, conns)
 
-	_, conns = guardWords(&machine.Guard{Not: &machine.Guard{Not: held}}, "X", "heard")
+	_, conns = (&builder{}).guardWords(&machine.Guard{Not: &machine.Guard{Not: held}}, "X", "heard")
 	require.Equal(t, []Connection{{Kind: ConnCondition, ID: "heard.claim", Role: "asks", Is: "held", At: "when.not.not"}}, conns,
 		"two nots cancel")
 
 	other := leafGuard("noted:admitted", machine.OpEq, true)
-	_, all := guardWords(&machine.Guard{All: []machine.Guard{*other, *held}}, "X", "heard")
-	_, any := guardWords(&machine.Guard{Any: []machine.Guard{*other, *held}}, "X", "heard")
+	_, all := (&builder{}).guardWords(&machine.Guard{All: []machine.Guard{*other, *held}}, "X", "heard")
+	_, any := (&builder{}).guardWords(&machine.Guard{Any: []machine.Guard{*other, *held}}, "X", "heard")
 	require.Equal(t, "when.all[1]", conditionsOf(all)[1].At)
 	require.Equal(t, "when.any[1]", conditionsOf(any)[1].At)
 
-	_, conns = guardWords(&machine.Guard{Rounds: &machine.RoundsLeaf{Op: machine.OpGte, N: 3}}, "X", "time")
+	_, conns = (&builder{}).guardWords(&machine.Guard{Rounds: &machine.RoundsLeaf{Op: machine.OpGte, N: 3}}, "X", "time")
 	require.Equal(t, []Connection{{Kind: ConnCondition, ID: "rounds", Role: "asks", Is: "3", Op: "gte", At: "when"}}, conns)
 
-	_, conns = guardWords(&machine.Guard{Scope: &machine.ScopeLeaf{Within: 2, Regions: 1}}, "X", "heard")
+	_, conns = (&builder{}).guardWords(&machine.Guard{Scope: &machine.ScopeLeaf{Within: 2, Regions: 1}}, "X", "heard")
 	require.Equal(t, []Connection{
 		{Kind: ConnCondition, ID: "within", Role: "asks", Is: "2", Op: "lte", At: "when"},
 		{Kind: ConnCondition, ID: "regions", Role: "asks", Is: "1", Op: "lte", At: "when"},
 	}, conns, "within and regions are at most")
 
-	_, conns = guardWords(&machine.Guard{Flag: "lit"}, "X", "time")
+	_, conns = (&builder{}).guardWords(&machine.Guard{Flag: "lit"}, "X", "time")
 	require.Equal(t, []Connection{{Kind: ConnCondition, ID: "flag:lit", Role: "asks", At: "when"}, {Kind: ConnFlag, ID: "lit", Role: "asks"}}, conns,
 		"a flag's name is in its id, as every word's open part is")
 
 	two := leafGuard("noted:admitted", machine.OpEq, true)
-	_, conns = guardWords(&machine.Guard{Not: &machine.Guard{All: []machine.Guard{*held, *two}}}, "X", "heard")
+	_, conns = (&builder{}).guardWords(&machine.Guard{Not: &machine.Guard{All: []machine.Guard{*held, *two}}}, "X", "heard")
 	require.Equal(t, "when.not.all[0]", conns[0].At)
 	require.True(t, conns[0].Not, "each leaf under one not carries it; At says the not wraps the all")
 }
@@ -142,7 +142,7 @@ func TestEveryConditionWordIsAConnection(t *testing.T) {
 	for _, w := range encounter.MachineWords().Conditions {
 		tc, ok := sample[w.Word]
 		require.True(t, ok, "a sample for the condition word %q: a new word needs its connection", w.Word)
-		_, conns := guardWords(tc.g, "X", "heard")
+		_, conns := (&builder{}).guardWords(tc.g, "X", "heard")
 		got := conditionsOf(conns)
 		require.Len(t, got, 1, w.Word)
 		require.Equal(t, tc.id, got[0].ID, w.Word)
@@ -159,10 +159,10 @@ func TestEveryConditionWordIsAConnection(t *testing.T) {
 // the table's default) is said as the very round the anchor was set, not
 // "exactly 0 rounds"; `gte` with no n keeps the template.
 func TestRoundsWithNoCountIsTheVeryRound(t *testing.T) {
-	s, conns := guardWords(&machine.Guard{Rounds: &machine.RoundsLeaf{Op: machine.OpEq}}, "X", "time")
+	s, conns := (&builder{}).guardWords(&machine.Guard{Rounds: &machine.RoundsLeaf{Op: machine.OpEq}}, "X", "time")
 	require.Equal(t, "it is the very round X set its anchor", s)
 	require.Equal(t, []Connection{{Kind: ConnCondition, ID: "rounds", Role: "asks", Is: "0", At: "when"}}, conns)
-	s, _ = guardWords(&machine.Guard{Rounds: &machine.RoundsLeaf{Op: machine.OpGte}}, "X", "time")
+	s, _ = (&builder{}).guardWords(&machine.Guard{Rounds: &machine.RoundsLeaf{Op: machine.OpGte}}, "X", "time")
 	require.Equal(t, "at least 0 rounds have passed since X set its anchor", s)
 }
 
@@ -170,11 +170,11 @@ func TestRoundsWithNoCountIsTheVeryRound(t *testing.T) {
 // its `not` with it (rpg-project#1561).
 func TestAStatusGuardIsSaidInWords(t *testing.T) {
 	held := leafGuard("status:drunk", machine.OpEq, true)
-	said, conns := guardWords(held, "X (x)", "time")
+	said, conns := (&builder{}).guardWords(held, "X (x)", "time")
 	require.Equal(t, "X (x) has the status `drunk`", said)
 	require.Equal(t, []Connection{{Kind: ConnCondition, ID: "status:drunk", Role: "asks", Is: "true", At: "when"}}, conns)
 
-	notHeld, _ := guardWords(&machine.Guard{Not: held}, "X (x)", "time")
+	notHeld, _ := (&builder{}).guardWords(&machine.Guard{Not: held}, "X (x)", "time")
 	require.Contains(t, notHeld, "has the status `drunk`")
 	require.Equal(t, "NOT (X (x) has the status `drunk`)", notHeld)
 }

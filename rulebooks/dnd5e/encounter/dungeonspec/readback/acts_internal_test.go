@@ -60,7 +60,7 @@ func TestEveryActIsAConnection(t *testing.T) {
 // and the steps that set and clear it carry one edge kind and id, so a
 // reader joins them.
 func TestAFlagIsNamedAlikeByItsReadersAndWriters(t *testing.T) {
-	_, reads := guardWords(&machine.Guard{Flag: "warned"}, "X", "time")
+	_, reads := (&builder{}).guardWords(&machine.Guard{Flag: "warned"}, "X", "time")
 	sets := actConnections(machine.Transition{Do: []machine.Act{{Set: &machine.SetAct{Key: "warned", Value: true}}}})
 	clears := actConnections(machine.Transition{Do: []machine.Act{{Clear: []string{"warned"}}}})
 	edge := func(conns []Connection) Connection {

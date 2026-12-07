@@ -85,7 +85,7 @@ func TestEveryConditionIDResolves(t *testing.T) {
 	for _, w := range encounter.MachineWords().Conditions {
 		sample, ok := conditionSamples[w.Word]
 		require.True(t, ok, "a sample for %s", w.Word)
-		_, conns := guardWords(sample.g, "X", "heard")
+		_, conns := (&builder{}).guardWords(sample.g, "X", "heard")
 		for _, c := range conditionsOf(conns) {
 			requireAccepted(t, "sample "+w.Word, c)
 		}
