@@ -213,7 +213,7 @@ func checkStatedBundle(spec *SingleRoomSpec, id string, senders *siteSenders) er
 	values := make(map[string]*yaml.Node, len(bundle.Params))
 	for _, name := range sortedNodeKeys(bundle.Params) {
 		def := bundle.Params[name]
-		if def.Kind == 0 || def.Tag == "!!null" {
+		if def.Kind == 0 || def.Tag == "!!null" { //nolint:goconst // the YAML tag
 			return nil
 		}
 		values[name] = &def
