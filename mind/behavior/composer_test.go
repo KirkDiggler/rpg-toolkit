@@ -5,6 +5,7 @@ package behavior_test
 
 import (
 	"context"
+	jsonv1 "encoding/json"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -465,4 +466,197 @@ func (s *composerSuite) TestATableWithoutLoudnessKeepsItsDigest() {
 	s.Require().NoError(err)
 	s.NotEqual(composer.ToData().Instances[0].Definition, louder.ToData().Instances[0].Definition,
 		"an authored loudness is part of the definition")
+}
+
+// openJudge is a host row's judge whose answer the test flips between calls.
+type openJudge struct{ open bool }
+
+func (j *openJudge) Open(*behavior.Answer, behavior.Facts) bool { return j.open }
+func (j *openJudge) Kind(*behavior.Answer) string               { return "" }
+
+func hostSpec() behavior.InstanceSpec {
+	return hostSpecWith(behavior.Answer{Weight: 1, Host: jsonv1.RawMessage(`{"b":1,"a":[2]}`)})
+}
+
+func hostSpecWith(row behavior.Answer) behavior.InstanceSpec {
+	spec := compositionSpec("worker", "work", 1)
+	spec.Table["work"] = []behavior.Answer{row}
+
+	return spec
+}
+
+func (s *composerSuite) TestDecideKeepsTheStepWithoutARowUnlessAsked() {
+	decide := func(open, commit bool) (*behavior.Composer, *behavior.DecideOutput) {
+		config := compositionConfig(hostSpec())
+		composer, err := behavior.NewComposer(&config)
+		s.Require().NoError(err)
+		out, err := composer.Decide(context.Background(), &behavior.DecideInput{
+			On: composeTick, Event: uint64(1), Now: 1, Die: &exactDie{steps: []rollStep{{sides: 100, face: 1}}},
+			Judge: &openJudge{open: open}, CommitWithoutRow: commit,
+		})
+		s.Require().NoError(err)
+
+		return composer, out
+	}
+	state := func(c *behavior.Composer) string {
+		out, err := c.StateOf(&behavior.InstanceStateInput{ID: "worker"})
+		s.Require().NoError(err)
+
+		return out.State
+	}
+
+	composer, out := decide(true, false)
+	s.Equal("spent", state(composer), "positive first: an open row moves the state")
+	s.Equal(0, out.Pick.Entry)
+	s.Equal(`{"b":1,"a":[2]}`, string(out.Pick.Answer.Host), "bytes survive Decide's copy")
+
+	composer, out = decide(false, false)
+	s.Equal("ready", state(composer), "no row open, by default: the step is kept")
+	s.Equal(-1, out.Pick.Entry)
+
+	composer, out = decide(false, true)
+	s.Equal("spent", state(composer), "no row open, asked: the step commits")
+	s.Equal(-1, out.Pick.Entry)
+}
+
+func (s *composerSuite) TestNothingRollsWhenNoRowIsOpen() {
+	config := compositionConfig(hostSpec())
+	composer, err := behavior.NewComposer(&config)
+	s.Require().NoError(err)
+	die := &countingDie{}
+	out, err := composer.Decide(context.Background(), &behavior.DecideInput{
+		On: composeTick, Event: uint64(1), Now: 1, Die: die, Judge: &openJudge{},
+	})
+	s.Require().NoError(err)
+	s.Equal(-1, out.Pick.Entry)
+	s.Zero(die.asked, "no row open: the die is never asked, refused rolls included")
+}
+
+// TestCommitWithoutRowCommitsOnlyTheSelectedInstance: two instances would
+// both step; only the selected one moves, and it stays moved across a save.
+func (s *composerSuite) TestCommitWithoutRowCommitsOnlyTheSelectedInstance() {
+	first, second := hostSpec(), hostSpec()
+	first.ID, second.ID = "first", "second"
+	config := compositionConfig(first, second)
+	composer, err := behavior.NewComposer(&config)
+	s.Require().NoError(err)
+	out, err := composer.Decide(context.Background(), &behavior.DecideInput{
+		On: composeTick, Event: uint64(1), Now: 1, Die: &countingDie{},
+		Judge: &openJudge{}, CommitWithoutRow: true,
+	})
+	s.Require().NoError(err)
+	s.Equal("first", out.Instance)
+	s.Equal([]string{"second"}, out.Deferred)
+	s.Equal(-1, out.Pick.Entry)
+
+	state := func(c *behavior.Composer, id string) string {
+		got, err := c.StateOf(&behavior.InstanceStateInput{ID: id})
+		s.Require().NoError(err)
+
+		return got.State
+	}
+	s.Equal("spent", state(composer, "first"))
+	s.Equal("ready", state(composer, "second"), "the other instance's step is not committed")
+
+	raw, err := json.Marshal(composer.ToData())
+	s.Require().NoError(err)
+	var data behavior.ComposerData
+	s.Require().NoError(json.Unmarshal(raw, &data))
+	loaded, err := behavior.LoadComposer(&behavior.LoadComposerInput{Config: config, Data: data})
+	s.Require().NoError(err)
+	s.Equal("spent", state(loaded, "first"), "the committed state survives a save and load")
+	s.Equal("ready", state(loaded, "second"))
+}
+
+// TestAHostAnswerSurvivesDecideByteForByte: odd whitespace and key order are
+// the sender's, and come back exactly.
+func (s *composerSuite) TestAHostAnswerSurvivesDecideByteForByte() {
+	odd := jsonv1.RawMessage("{ \"b\" : 1,\n \"a\":[ 2 ] }")
+	config := compositionConfig(hostSpecWith(behavior.Answer{Weight: 1, Host: odd}))
+	composer, err := behavior.NewComposer(&config)
+	s.Require().NoError(err)
+	out, err := composer.Decide(context.Background(), &behavior.DecideInput{
+		On: composeTick, Event: uint64(1), Now: 1, Die: &exactDie{steps: []rollStep{{sides: 100, face: 1}}},
+	})
+	s.Require().NoError(err)
+	s.Equal(string(odd), string(out.Pick.Answer.Host))
+}
+
+// mutatingJudge writes into the row it is handed, as a careless sender might.
+type mutatingJudge struct{}
+
+func (mutatingJudge) Open(row *behavior.Answer, _ behavior.Facts) bool {
+	if len(row.Host) > 5 {
+		row.Host[5] = '9'
+	}
+
+	return true
+}
+func (mutatingJudge) Kind(*behavior.Answer) string { return "" }
+
+// loopSpec picks `work` on every tick, so one definition is asked again.
+func loopSpec(row behavior.Answer) behavior.InstanceSpec {
+	spec := hostSpecWith(row)
+	spec.Recipe.States["spent"] = machine.State{Transitions: []machine.Transition{{
+		On: composeTick, Do: []machine.Act{{Pick: "work"}},
+	}}}
+
+	return spec
+}
+
+func (s *composerSuite) decideHost(composer *behavior.Composer, at uint64, judge behavior.RowJudge) *behavior.PickOutput {
+	out, err := composer.Decide(context.Background(), &behavior.DecideInput{
+		On: composeTick, Event: at, Now: at, Die: &facedDie{face: 1}, Judge: judge,
+	})
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Pick)
+
+	return out.Pick
+}
+
+// TestTheStoredHostAnswerIsNotTheCallers: bytes the caller keeps writing to
+// never reach the composer's definition.
+func (s *composerSuite) TestTheStoredHostAnswerIsNotTheCallers() {
+	mine := jsonv1.RawMessage(`{"b":1,"a":[2]}`)
+	config := compositionConfig(loopSpec(behavior.Answer{Weight: 1, Host: mine}))
+	composer, err := behavior.NewComposer(&config)
+	s.Require().NoError(err)
+	mine[0] = 'X'
+	config.Instances[0].Table["work"][0].Host[1] = 'Y'
+
+	pick := s.decideHost(composer, 1, nil)
+	s.Equal(`{"b":1,"a":[2]}`, string(pick.Answer.Host))
+}
+
+// TestAJudgeWritingIntoARowChangesNothingStored: the row a judge is handed is
+// a copy; the next pick still reads the definition as it was written.
+func (s *composerSuite) TestAJudgeWritingIntoARowChangesNothingStored() {
+	config := compositionConfig(loopSpec(behavior.Answer{Weight: 1, Host: jsonv1.RawMessage(`{"b":1,"a":[2]}`)}))
+	composer, err := behavior.NewComposer(&config)
+	s.Require().NoError(err)
+	before := composer.ToData().Instances[0].Definition
+
+	first := s.decideHost(composer, 1, mutatingJudge{})
+	s.Equal(`{"b":9,"a":[2]}`, string(first.Answer.Host), "the judge wrote into its own copy")
+	second := s.decideHost(composer, 2, &openJudge{open: true})
+	s.Equal(`{"b":1,"a":[2]}`, string(second.Answer.Host), "the next pick reads the stored answer")
+	s.Equal(before, composer.ToData().Instances[0].Definition)
+}
+
+// TestAHostTwoGroupsDeepSurvivesDecideDetached: byte for byte through two
+// groups, and a caller's edit of the result never reaches the next pick.
+func (s *composerSuite) TestAHostTwoGroupsDeepSurvivesDecideDetached() {
+	odd := jsonv1.RawMessage("{ \"b\" : 1,\n \"a\":[ 2 ] }")
+	deep := behavior.Answer{Weight: 1, Rows: []behavior.Answer{{Weight: 1, Rows: []behavior.Answer{
+		{Weight: 1, Host: odd},
+	}}}}
+	config := compositionConfig(loopSpec(deep))
+	composer, err := behavior.NewComposer(&config)
+	s.Require().NoError(err)
+
+	first := s.decideHost(composer, 1, nil)
+	s.Equal(string(odd), string(first.Answer.Host))
+	first.Answer.Host[0] = 'X'
+	second := s.decideHost(composer, 2, nil)
+	s.Equal(string(odd), string(second.Answer.Host), "detached from the stored definition")
 }

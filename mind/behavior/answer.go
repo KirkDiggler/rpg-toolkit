@@ -4,6 +4,8 @@
 package behavior
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 )
@@ -148,14 +150,19 @@ type Answer struct {
 	// did before the word existed and no compiled table moves.
 	Play string `json:",omitempty"`
 
-	// Move is what the creature does at a table game (rpg-project#1562): the
-	// keep, turn and watch words, carried and never read here ([Move]). A row
-	// that moves is a candidate whenever its own `when` holds, loads at 100
-	// like `play`, and counts as ONE word however many parts it says.
+	// Host is a sender's answer, carried whole and never read here: its
+	// schema, words and meaning belong to the module that wrote it. It is
+	// ONE OUTCOME WORD, like any other, and a row that carries it carries no
+	// other. It must be valid JSON and not `null`, and a group carries none
+	// ([ErrBadHost]).
 	//
-	// OMITTED WHEN NIL, so a row that moves nothing marshals exactly as it
-	// did before the word existed and no compiled table moves.
-	Move *Move `json:",omitempty"`
+	// WHETHER IT IS OPEN AND WHAT KIND IT IS are asked of the pick's
+	// [RowJudge]; with none, a host row is a candidate whenever its own `when`
+	// holds and loads at 100.
+	//
+	// OMITTED WHEN EMPTY, so a row that carries none marshals exactly as it
+	// did before the field existed and no compiled table moves.
+	Host json.RawMessage `json:",omitempty"`
 
 	// Away walks away from the selected member, this turn's movement — the
 	// coward's run. Command's and Dissonant Whispers' compelled walks keep
@@ -262,10 +269,8 @@ func (a *Answer) validate(nest int) error {
 			return err
 		}
 	}
-	if a.Move != nil {
-		if err := a.Move.validate(); err != nil {
-			return err
-		}
+	if err := a.validateHost(); err != nil {
+		return err
 	}
 	if a.Search != nil && a.Search.Distance < 1 {
 		return fmt.Errorf("`search` distance %d: a search walks at least one cell: %w",
@@ -305,6 +310,10 @@ func (a *Answer) isGroup() bool {
 // row, `as` a temperament word or nothing, no deeper than [MaxGroupDepth],
 // its own When, and every row inside, each refusal naming the row it is in.
 func (a *Answer) validateGroup(nest int) error {
+	if len(a.Host) > 0 {
+		return fmt.Errorf("a group carries `host`; a group's answer is its rows, so the sender's answer "+
+			"goes on a row inside it: %w", ErrBadHost)
+	}
 	if nest+1 > MaxGroupDepth {
 		return fmt.Errorf("a group nested %d deep; groups nest at most %d deep: %w",
 			nest+1, MaxGroupDepth, ErrBadGroup)
@@ -335,6 +344,29 @@ func (a *Answer) validateGroup(nest int) error {
 	return nil
 }
 
+// ErrBadHost is returned for a [Answer.Host] that is not one JSON value, is
+// `null`, or sits on a group.
+var ErrBadHost = errors.New("behavior: bad host answer")
+
+// validateHost refuses a host answer that is not valid JSON or is `null`.
+// Its content is never read.
+func (a *Answer) validateHost() error {
+	if len(a.Host) == 0 {
+		return nil
+	}
+	// THE SAME STRICT DECODER THE COMPOSER'S COPY USES: a value it would
+	// refuse (a repeated member name, say) is refused here, by this sentence.
+	if !a.Host.IsValid() {
+		return fmt.Errorf("`host` is not one valid JSON value (a repeated member name is refused too); "+
+			"a sender's answer is carried whole, so it must be exactly one: %w", ErrBadHost)
+	}
+	if string(a.Host) == "null" {
+		return fmt.Errorf("`host` is `null`; leave it out to carry no sender's answer: %w", ErrBadHost)
+	}
+
+	return nil
+}
+
 // words names every word, search, line and fact this row carries, as an
 // author writes each.
 func (a *Answer) words() []string {
@@ -344,7 +376,7 @@ func (a *Answer) words() []string {
 		set  bool
 	}{
 		{"`hold`", a.Hold}, {"`attack`", a.Attack != nil}, {"`toward`", a.Toward != nil},
-		{"`dash`", a.Dash != nil}, {"`activate`", a.Activate != ""}, {"`play`", a.Play != ""}, {"`move`", a.Move != nil}, {"`away`", a.Away != nil}, {"`flee`", a.Flee}, {"`search`", a.Search != nil},
+		{"`dash`", a.Dash != nil}, {"`activate`", a.Activate != ""}, {"`play`", a.Play != ""}, {"`host`", a.isHost()}, {"`away`", a.Away != nil}, {"`flee`", a.Flee}, {"`search`", a.Search != nil},
 		{"`say`", a.Say != ""}, {"`fact`", a.Fact != ""}, {"`activity`", a.Activity != nil},
 	} {
 		if w.set {
