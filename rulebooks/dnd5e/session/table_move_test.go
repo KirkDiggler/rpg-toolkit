@@ -13,6 +13,7 @@ package session_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"slices"
 	"strings"
@@ -38,12 +39,23 @@ type tableDice struct {
 	rolls  []int
 	next   int
 	log    []int
+	sizes  []int // the size of the die each logged face was rolled on
 	broken error // when set, every roll fails with it
+	// failAt is the roll, counted from 1 since the last mark, that fails with
+	// errDiceFailed; 0 never fails.
+	failAt int
+	count  int
 }
+
+var errDiceFailed = errors.New("the dice failed")
 
 func (d *tableDice) Roll(_ context.Context, size int) (int, error) {
 	if d.broken != nil {
 		return 0, d.broken
+	}
+	d.count++
+	if d.failAt != 0 && d.count == d.failAt {
+		return 0, errDiceFailed
 	}
 	face := 1
 	if d.next < len(d.rolls) {
@@ -52,6 +64,7 @@ func (d *tableDice) Roll(_ context.Context, size int) (int, error) {
 	}
 	face = onTheDie(face, size)
 	d.log = append(d.log, face)
+	d.sizes = append(d.sizes, size)
 	return face, nil
 }
 
@@ -67,7 +80,7 @@ func (d *tableDice) RollN(ctx context.Context, count, size int) ([]int, error) {
 	return out, nil
 }
 
-func (d *tableDice) mark() { d.log = nil }
+func (d *tableDice) mark() { d.log, d.sizes, d.count = nil, nil, 0 }
 
 // replay answers the faces the session rolled, in order.
 type replay struct{ faces []int }

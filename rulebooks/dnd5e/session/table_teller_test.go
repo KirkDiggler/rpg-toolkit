@@ -5,6 +5,7 @@ package session_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -329,33 +330,99 @@ func recordKinds(t *testing.T, s *tableScene) []tableplay.StepKind {
 	return out
 }
 
-// HIS STATE IS SAVED WITH THE HAND, IN ONE SAVE: a state entered on the deal
-// is there when the next verb loads the run, and the row he then picks reads
-// it (he picks only once he is `wary`). One verb is one save: a guard's whole
-// turn is one run inside a player's verb (tableplay playOn), so there is no
-// save between his roll and his keep; the save is after both, with the table's
-// sitting and the encounter's data written together (write.go commitAt).
-func TestAHandSavedMidwayResumesWithHisState(t *testing.T) {
-	s := machineScene(t, warySender("          - { keep: { faces: [3] } }\n"), "wary-gambler", "")
-	require.Equal(t, "calm", s.guardState("guard-1"), "precondition: he starts calm")
-	s.script(3, 3, 5, 1, 6, 1)
-	require.NoError(t, s.deal())
-	require.Equal(t, "wary", s.guardState("guard-1"), "the deal moved him, and that was saved")
-	require.Equal(t, 2, firstKept(t, s, "guard-1", 0), "and his roll in the same verb read the new state")
+// handOutcome is everything a hand left: what each seat was told, the coins, his
+// state, and how often his machine moved and each moment was told him.
+type handOutcome struct {
+	acts       map[string]string
+	coins      map[string]int
+	purses     map[string]int
+	state      string
+	stateBeats int
+	told       map[string]int
+}
 
-	// a restart: the host's manager is built again over the same stores, and the
-	// next hand's pick reads `wary` from what was saved.
-	s.manager()
-	for _, who := range []string{"alice", "bob"} {
-		s.move(who, session.TableMoveRoll)
-		s.move(who, session.TableMoveShow)
-		s.move(who, session.TableMoveKeep, 0, 1, 2, 3, 4)
+// playTwoHands plays two hands at the table with a wary gambler. Between every
+// two verbs, when restart is set, the host's manager is built again over the
+// same stores: a restart at every point the verbs' boundaries allow, among them
+// the one between his seat's roll and bob's keep (a guard's own roll and keep are
+// one run inside a player's verb, so there is no boundary between them; the one
+// before the verb that plays him is the nearest there is).
+func playTwoHands(t *testing.T, restart bool) handOutcome {
+	t.Helper()
+	s := machineScene(t, warySender("          - { keep: { faces: [3] } }\n"), "wary-gambler", "")
+	step := func() {
+		if restart {
+			s.manager()
+		}
 	}
-	require.Equal(t, "wary", s.guardState("guard-1"))
+	for _, who := range []string{"alice", "bob"} {
+		s.move(who, session.TableMoveSit)
+		step()
+	}
+	s.script(3, 3, 5, 1, 6, 1)
+	_, err := s.rawMove("alice", session.TableMoveDeal)
+	require.NoError(t, err)
+	step()
+	for _, who := range []string{"alice", "bob"} {
+		for _, kind := range []session.TableMoveKind{session.TableMoveRoll, session.TableMoveShow} {
+			s.move(who, kind)
+			step()
+		}
+		s.move(who, session.TableMoveKeep, 0, 1, 2, 3, 4)
+		step()
+	}
 	s.script(3, 3, 5, 1, 6, 1, 3, 3, 3, 3, 3, 3)
-	s.dice.mark()
-	s.move("alice", session.TableMoveDeal)
-	require.Equal(t, 2, firstKept(t, s, "guard-1", 0), "after the restart he is still wary: his row answers")
+	_, err = s.rawMove("alice", session.TableMoveDeal)
+	require.NoError(t, err)
+	step()
+	s.finishTurn("alice")
+	step()
+	s.move("bob", session.TableMoveRoll)
+	step()
+	s.move("bob", session.TableMoveShow)
+	step() // saved here: his turn comes with the verb that follows
+	_, err = s.rawMove("bob", session.TableMoveKeep, 0, 1, 2, 3, 4)
+	require.NoError(t, err)
+
+	out := handOutcome{acts: map[string]string{}, coins: s.coinsOf(), purses: s.sitting().Purses,
+		state: s.guardState("guard-1"), told: map[string]int{}}
+	for _, who := range []string{"alice", "bob", "carol"} {
+		out.acts[who] = orderingKey.ReplaceAllString(asJSON(t, tableActs(t, s.mgr, who)), "ID")
+	}
+	events, err := readRecord(s.mgr, "")
+	require.NoError(t, err)
+	for _, ev := range events.Events {
+		if ev.Beat == "state" {
+			out.stateBeats++
+		}
+	}
+	for _, l := range landingsSince(t, s, 0) {
+		if l.Member == "guard-1" {
+			out.told[l.Moment]++
+		}
+	}
+
+	return out
+}
+
+// A HAND SAVED AT EVERY BOUNDARY RESUMES AS THE UNINTERRUPTED HAND ENDS: his state
+// is the state he had, each seat was told the same, the coins are the same, his
+// machine moved once (calm to wary, on the first deal) and each moment was
+// told him once for each time it happened, never twice.
+func TestAHandSavedMidwayResumesWithHisState(t *testing.T) {
+	straight := playTwoHands(t, false)
+	require.Equal(t, "wary", straight.state, "precondition: the deal of the first hand moved him")
+	require.Equal(t, 1, straight.stateBeats, "his machine moved once")
+	require.Equal(t, 2, straight.told["dealt"], "told he was dealt in once a hand, twice in all")
+	require.Equal(t, 2, straight.told["dealing"])
+
+	resumed := playTwoHands(t, true)
+	require.Equal(t, straight.state, resumed.state, "after every restart he is the state he had")
+	require.Equal(t, 1, resumed.stateBeats, "no step of his machine fired twice")
+	require.Equal(t, straight.told, resumed.told, "no moment was told him twice, none missed")
+	require.Equal(t, straight.acts, resumed.acts, "every seat was told the same")
+	require.Equal(t, straight.coins, resumed.coins, "the coins of the players are the same")
+	require.Equal(t, straight.purses, resumed.purses, "and the purses")
 }
 
 // A VERB THAT FAILS AFTER A LANDING SAVES NOTHING: his machine stepped in memory
@@ -460,4 +527,102 @@ func TestARetiredWordInASiteLoadsAndItsGuardPlaysTheDefault(t *testing.T) {
 	require.NoError(t, s.deal())
 	require.Equal(t, 2, firstKept(t, s, "guard-1", 0),
 		"and the guard plays the default best two (the 3 and the 1), not careful (which keeps three): his style has vanished from a site that loads")
+}
+
+// ---- helpers shared with the scenarios ----
+
+// machineSite launches the small table site with the replacements given (old,
+// new pairs), loaded WITH the table's senders as a host does, for alice, bob and
+// carol.
+func machineSite(t *testing.T, pairs ...string) *tableScene {
+	t.Helper()
+	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{},
+		now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC), driver: session.Driver()}
+	people := []string{"alice", "bob", "carol"}
+	sheets := make([]*character.Data, 0, len(people))
+	for _, id := range people {
+		sheet := talkingFighter(id)
+		sheet.Wallet = currency.FromCopper(1000)
+		sheets = append(sheets, sheet)
+	}
+	s.chars = newFakeCharacters(sheets...)
+	s.manager()
+	compiled, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(tableSiteText(t, pairs...)), SendersFor: session.SendersFor})
+	require.NoError(t, err, "the site loads with the table's senders")
+	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: people,
+	})
+	require.NoError(t, err)
+
+	return s
+}
+
+// finishTurn is a player's whole turn: roll, show, keep every die.
+func (s *tableScene) finishTurn(member string) {
+	s.t.Helper()
+	s.move(member, session.TableMoveRoll)
+	s.move(member, session.TableMoveShow)
+	s.move(member, session.TableMoveKeep, 0, 1, 2, 3, 4)
+}
+
+const watcherRoutine = `behaviorDefinitions:
+  watcher:
+    recipe:
+      ref: site:behaviors:watcher
+      initial: calm
+      states:
+        calm:
+          transitions:
+            - on: caught
+              to: wary
+              reason: he caught a cheat
+        wary:
+          transitions:
+            - on: dealt
+              do:
+                - pick: watch-hand
+    table:
+      watch-hand:
+        from: table
+        rows:
+          - { watch: true }
+`
+
+// cheatSiteWith is the cheat site (a game with a turn cheat, a table that
+// allows it) with the guard-1 routine and the other replacements given.
+func cheatSiteWith(t *testing.T, routine string, pairs ...string) *tableScene {
+	t.Helper()
+	all := append([]string{
+		cheatGame, cheatGames, cheatStake, cheatTable,
+		"games:\n  ladys-favor:", routine + "games:\n  ladys-favor:",
+		guard1Own, guard1Own + "        behaviors: [ { id: policy, use: " + routineID(routine) + " } ]\n",
+	}, pairs...)
+
+	return machineSite(t, all...)
+}
+
+// routineID is the id of the one behavior definition in a routine's text.
+func routineID(routine string) string {
+	return strings.TrimSuffix(strings.TrimSpace(strings.SplitN(strings.SplitN(routine, "behaviorDefinitions:\n", 2)[1], "\n", 2)[0]), ":")
+}
+
+// aCaughtHand deals alice, bob and carol a hand, bob watches (a 20) and alice
+// turns her first die with a cheat roll of cheat; each guard stands at 9, so a
+// cheat roll of 5 is beaten by every seat and one of 20 by none.
+func aCaughtHand(t *testing.T, routine string, cheat int, pairs ...string) *tableScene {
+	t.Helper()
+	s := cheatSiteWith(t, routine, pairs...)
+	script := append(append([]int{}, handScript()[:10]...), 3, 3, 3, 3, 3)
+	s.script(append(script, 20, cheat)...)
+	for _, who := range []string{"alice", "bob", "carol"} {
+		s.move(who, session.TableMoveSit)
+	}
+	s.move("alice", session.TableMoveDeal)
+	s.move("alice", session.TableMoveRoll)
+	_, err := s.watch("bob")
+	require.NoError(t, err)
+	_, err = s.turn("alice", 0, 5)
+	require.NoError(t, err)
+
+	return s
 }

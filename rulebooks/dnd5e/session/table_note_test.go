@@ -226,6 +226,9 @@ var theSettings = map[string]struct {
 func TestTheNoteLeavesNothingAnySeatCanRead(t *testing.T) {
 	for name, setting := range theSettings {
 		t.Run(name, func(t *testing.T) {
+			// each setting builds its own launches (its own fake stores and dice),
+			// so the settings share nothing and run side by side.
+			t.Parallel()
 			read := func(tableLines string, withMachine bool) map[string]string {
 				pairs := append([]string{}, setting.pairs...)
 				if withMachine {
