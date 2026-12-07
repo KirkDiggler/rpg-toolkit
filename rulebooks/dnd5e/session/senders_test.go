@@ -122,3 +122,39 @@ func TestTheTableSenderSaysEveryRowAsAClauseThatFollowsTheCreature(t *testing.T)
 	_, err = sender.Decode([]byte(`{"keep":{}}`))
 	require.ErrorIs(t, err, encounter.ErrBadAnswer)
 }
+
+// TWO TABLES, TWO DICE: a row is judged against the die of the table its
+// creature sits at. guard-1 sits at a six-sided table and guard-2 at a
+// four-sided one; a row that keeps the 5s is legal for the one and refused for
+// the other, naming the die and the table, at the site's load.
+func TestARowIsJudgedAgainstTheDieOfTheTableItsCreatureSitsAt(t *testing.T) {
+	site := func(creature string) error {
+		routine := "  fives:\n    recipe:\n      ref: site:behaviors:fives\n      initial: ready\n      states:\n        ready:\n          transitions:\n            - on: rolled\n              do:\n                - pick: hand\n" +
+			"    table:\n      hand:\n        from: table\n        rows:\n          - { keep: { faces: [5] } }\n"
+		bind := map[string]string{
+			"guard-1": guard1Own + "        behaviors: [ { id: fives, use: fives } ]\n",
+			"guard-2": guard2Own + "        behaviors: [ { id: fives, use: fives } ]\n",
+		}
+		pairs := []string{
+			"games:\n  ladys-favor:", "behaviorDefinitions:\n" + routine + "games:\n  ladys-favor:",
+			"    slots: [Wish, Wager, Leap, Favor, Fortune]\n", "    slots: [Wish, Wager, Leap, Favor, Fortune]\n" +
+				"  knucklebones:\n    name: Knucklebones\n    dice: 3\n    sides: 4\n    keepAtLeast: 1\n    faceScores: [1, 2, 3, 4]\n    wins: high\n",
+			"      - npc: guard-2\n        purse: \"3 gp\"\n  - id: far-table\n    name: The far table\n    game: ladys-favor\n",
+			"  - id: far-table\n    name: The far table\n    game: knucklebones\n",
+			"npc: guard-far", "npc: guard-2",
+		}
+		if creature == "guard-1" {
+			pairs = append(pairs, guard1Own, bind["guard-1"])
+		} else {
+			pairs = append(pairs, guard2Own, bind["guard-2"])
+		}
+		_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(tableSiteText(t, pairs...)), SendersFor: session.SendersFor})
+
+		return err
+	}
+	require.NoError(t, site("guard-1"), "positive first: a 5 is a face of the six-sided die guard-1 sits at")
+	err := site("guard-2")
+	require.Error(t, err, "and not of the four-sided die guard-2 sits at")
+	require.Contains(t, err.Error(), "face 5 is not a face of the die: they are 1 to 4")
+	require.Contains(t, err.Error(), "far-table", "naming the table")
+}

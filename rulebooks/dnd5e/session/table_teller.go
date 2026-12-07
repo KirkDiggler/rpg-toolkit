@@ -6,7 +6,6 @@ package session
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -49,7 +48,7 @@ func (t tableTeller) Tell(_ context.Context, in *tableplay.Telling) (*tableplay.
 		return &tableplay.Told{CannotAct: true}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("guard %s is told %s: %w", in.Member, in.Moment, err)
+		return nil, err
 	}
 	if !out.Answered {
 		return &tableplay.Told{}, nil

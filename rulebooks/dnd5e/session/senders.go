@@ -88,12 +88,8 @@ func (tableSender) Name() encounter.SenderName { return TableSender }
 func (s tableSender) Moments() []encounter.BeatWord {
 	out := make([]encounter.BeatWord, 0, len(s.words.Moments()))
 	for _, m := range s.words.Moments() {
-		word := m.Word
-		if tableplay.Moment(word) == tableplay.MomentTurn {
-			word = turnMoment
-		}
 		bw := encounter.BeatWord{
-			Word: word, Written: encounter.Written{In: encounter.WrittenInOn},
+			Word: momentWord(tableplay.Moment(m.Word)), Written: encounter.Written{In: encounter.WrittenInOn},
 			Picks: m.Asks, Names: m.Names, StepStands: true,
 			Label: m.Folded, Short: "when " + m.Folded, Long: "when {who} " + m.Full,
 		}

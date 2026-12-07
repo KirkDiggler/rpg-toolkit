@@ -15,7 +15,7 @@ Slice S6c-1 of the one-door plan, part of [rpg-project#1583](https://github.com/
 - Every moment the table declares has `StepStands` true: his state follows what he was told even when no row is open.
 - A landing's audience is nobody, so the state change and the answered entry are record only; a player's paths do not move.
 - `giveDueStatuses` already runs at every commit, so a state entered on a table moment that gives a status is given by the session's own path with no new call.
-- One verb is one save: the encounter's data and the table's sitting are written by the same `commit` (`write.go` `commitAt`), after the guard's whole turn, which is one run inside the player's verb.
+- A guard's whole turn is one run inside the player's verb, so a verb's save comes after his roll and his keep. On a fenced host (the production one, rpg-api's Redis repository) the verb goes through `persistFenced` (`write.go:1441-1447`, `checkpoint.go:454-474`): sheets, the encounter and the session record in one save, all or none, a stale save landing nothing. On an unfenced host (the test fakes) it is three writes in order (`write.go:1455`, `1465`), which is not new: a table verb already wrote its table steps to the encounter on main. What the wiring adds on a half-write is the guard's machine state: on a retry he is told again from his new state, so a transition he already took does not fire again, a step may pick a different row, and the landing traces are written twice. That is a known property of an unfenced host.
 
 ## Found
 
