@@ -421,3 +421,43 @@ func TestTheSameSaveReplaysTheSameHand(t *testing.T) {
 	}
 	require.Equal(t, norm(first), norm(second), "the same save and the same dice replay the same hand")
 }
+
+// THE HAZARD OF THE OLD WORDS, STATED PLAINLY (rpg-project#1583, S6c). The
+// session no longer asks the side door (`AnswerNow`, the `table` key), so a site
+// that still writes the old words, a row `play: careful` under `table`, or a
+// game's `ways`, loads, launches, and its guards quietly play the default (the
+// best two). The encounter slice that REFUSES those words by name (S6b-2) is
+// what turns this into a refusal at launch; until the session pins its tag this
+// test says what happens, and it is the one to flip then: the site must be
+// refused at launch by the encounter's sentence, so the session never runs it.
+func TestARetiredWordInASiteLoadsAndItsGuardPlaysTheDefault(t *testing.T) {
+	careful := "  plays:\n    recipe:\n      ref: site:behaviors:plays\n      initial: ready\n      states:\n        ready:\n          transitions:\n            - on: time\n              do:\n                - pick: time\n" +
+		"    table:\n      time: [ { hold: {} } ]\n      table: [ { play: careful } ]\n"
+	text := tableSiteText(t,
+		"games:\n  ladys-favor:", "behaviorDefinitions:\n"+careful+"games:\n  ladys-favor:",
+		guard1Own, guard1Own+"        behaviors: [ { id: plays, use: plays } ]\n",
+		"    slots: [Wish, Wager, Leap, Favor, Fortune]\n", "    slots: [Wish, Wager, Leap, Favor, Fortune]\n    ways:\n      only-threes: { keepFaces: [3] }\n")
+	compiled, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(text), SendersFor: session.SendersFor})
+	require.NoError(t, err, "TODAY the old words load (on the encounter this branch pins): the hazard")
+
+	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{}, driver: session.Driver(),
+		now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)}
+	people := []string{"alice", "bob"}
+	sheets := make([]*character.Data, 0, len(people))
+	for _, id := range people {
+		sheet := talkingFighter(id)
+		sheet.Wallet = currency.FromCopper(1000)
+		sheets = append(sheets, sheet)
+	}
+	s.chars = newFakeCharacters(sheets...)
+	s.manager()
+	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: people,
+	})
+	require.NoError(t, err, "and they launch")
+
+	s.script(3, 1, 2, 5, 6)
+	require.NoError(t, s.deal())
+	require.Equal(t, 2, firstKept(t, s, "guard-1", 0),
+		"and the guard plays the default best two (the 3 and the 1), not careful (which keeps three): his style has vanished from a site that loads")
+}
