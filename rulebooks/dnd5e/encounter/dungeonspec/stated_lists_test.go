@@ -316,3 +316,186 @@ func TestASequencesNativeBodyRefusesAStatedListByWhereItIsWritten(t *testing.T) 
 	require.Contains(t, err.Error(), "a sequence's native body holds the world's lists, each an array of rows")
 	require.Contains(t, err.Error(), "written in a recipe definition's `table:`")
 }
+
+// talkative owns a `say` key: its row is `{ card: N, say: "…" }`.
+type talkative struct{ cards }
+
+func (talkative) Name() encounter.SenderName { return "chatty" }
+func (talkative) Decode(raw []byte) (json.RawMessage, error) {
+	var in map[string]any
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return nil, err
+	}
+	for key := range in {
+		if key != "card" && key != "say" {
+			return nil, fmt.Errorf("`%s` is not a word of chatty", key)
+		}
+	}
+	return json.Marshal(in)
+}
+
+// A line, how loudly and an activity are not shared row keys: a landing returns
+// only the sender's answer, so they go to the sender, which owns or refuses them.
+func TestSayIsTheSendersToOwnOrRefuse(t *testing.T) {
+	withSay := func(sender string) string {
+		return statedSite(t, func(s string) string {
+			s = strings.Replace(s, "from: cards", "from: "+sender, 1)
+
+			return strings.Replace(s, "          - { card: 7 }\n", "          - { card: 7, say: Psst. }\n", 1)
+		})
+	}
+	var calls int
+	_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(withSay("cards")), SendersFor: cardsFor(&calls, nil)})
+	require.Error(t, err, "cards owns no `say`")
+	require.Contains(t, err.Error(), "`say` is not a word of cards")
+
+	compiled, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(withSay("chatty")), SendersFor: func([]dungeonspec.CompiledGameTable) ([]encounter.Sender, error) {
+		return []encounter.Sender{talkative{}}, nil
+	}})
+	require.NoError(t, err, "positive: a sender that owns `say` takes it")
+	for _, m := range compiled.Monsters {
+		if m.ID == "g" {
+			require.JSONEq(t, `{"card":7,"say":"Psst."}`, string(m.Behaviors.Instances[0].Instance.Table["hand"][1].Host))
+			require.Empty(t, m.Behaviors.Instances[0].Instance.Table["hand"][1].Say, "the world's line field stays empty: the sender's answer is the sender's")
+		}
+	}
+}
+
+// recorder notes what the encounter hands a sender.
+type recorder struct {
+	cards
+	decoded   *[]string
+	creatures *[]string
+}
+
+func (r recorder) Decode(raw []byte) (json.RawMessage, error) {
+	*r.decoded = append(*r.decoded, string(raw))
+
+	return json.RawMessage(`{"card":1}`), nil
+}
+
+func (r recorder) CheckRow(in *encounter.CheckRowInput) error {
+	*r.creatures = append(*r.creatures, string(in.Creature))
+
+	return nil
+}
+
+func recordingFactory(decoded, creatures *[]string) dungeonspec.SendersFor {
+	return func([]dungeonspec.CompiledGameTable) ([]encounter.Sender, error) {
+		return []encounter.Sender{recorder{decoded: decoded, creatures: creatures}}, nil
+	}
+}
+
+func TestTheKeysAreHandedToTheSenderInTheOrderTheFileWroteThem(t *testing.T) {
+	var decoded, creatures []string
+	source := statedSite(t, func(s string) string {
+		s = strings.Replace(s, "          - { card: 7 }\n", "          - { card: 7 }\n          - use: fancy\n", 1)
+
+		return strings.Replace(s, "behaviorDefinitions:\n", "bundles:\n  fancy:\n    from: cards\n    rows:\n      - { zeta: 1, card: 5, alpha: 2, weight: 3 }\nbehaviorDefinitions:\n", 1)
+	})
+	_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(source), SendersFor: recordingFactory(&decoded, &creatures)})
+	require.NoError(t, err)
+	require.Contains(t, decoded, `{"zeta":1,"card":5,"alpha":2}`, "a bundle's keys arrive in the order the file wrote them, the shared `weight` kept back")
+	require.Contains(t, decoded, `{"card":3}`, "positive first: a definition's own rows arrive too (through the native table, whose keys are canonical)")
+}
+
+func TestOnlyACreatureWhoUsesTheDefinitionIsNamedToTheSender(t *testing.T) {
+	var decoded, creatures []string
+	_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(statedSite(t)), SendersFor: recordingFactory(&decoded, &creatures)})
+	require.NoError(t, err)
+	unplaced, placed := 0, 0
+	for _, c := range creatures {
+		switch c {
+		case "":
+			unplaced++
+		case "g":
+			placed++
+		}
+	}
+	require.Equal(t, 2, placed, "the two rows are judged once against g, who uses the definition")
+	require.Equal(t, 4, unplaced, "and twice unplaced: the binding's own check and the check of every definition")
+}
+
+const (
+	unusedDefinition = "  idle-style:\n    recipe:\n      ref: site:behaviors:idle-style\n      initial: calm\n      states:\n        calm:\n          transitions:\n" +
+		"            - on: dealt\n              do:\n                - pick: hand\n    table:\n      hand:\n        from: cards\n        rows:\n          - %s\n"
+)
+
+// A definition no creature uses, and a bundle nothing uses, are judged where
+// they are written.
+func TestAnUnusedStatedDefinitionAndAnUnusedStatedBundleAreJudgedToo(t *testing.T) {
+	var calls int
+	load := func(edit func(string) string) error {
+		_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(statedSite(t, edit)), SendersFor: cardsFor(&calls, nil)})
+		return err
+	}
+	withDefinition := func(row string) func(string) string {
+		return func(s string) string {
+			return strings.Replace(s, "behaviorDefinitions:\n", "behaviorDefinitions:\n"+fmt.Sprintf(unusedDefinition, row), 1)
+		}
+	}
+	withBundle := func(row string) func(string) string {
+		return func(s string) string {
+			return strings.Replace(s, "behaviorDefinitions:\n", "bundles:\n  spare:\n    from: cards\n    rows:\n      - "+row+"\nbehaviorDefinitions:\n", 1)
+		}
+	}
+	require.NoError(t, load(withDefinition("{ card: 4 }")), "positive first: an unused definition with a good row")
+	err := load(withDefinition("{ card: 99, bogus: 1 }"))
+	require.Error(t, err, "the same mistake that a world list is refused for")
+	require.Contains(t, err.Error(), "behaviorDefinitions.idle-style")
+	require.Contains(t, err.Error(), "the list \"hand\" row 1 is not a word of cards")
+
+	require.NoError(t, load(withBundle("{ card: 4 }")), "positive first: an unused bundle with a good row")
+	err = load(withBundle("{ card: 99 }"))
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "bundles.spare")
+	require.Contains(t, err.Error(), "is not a word of cards")
+}
+
+// from: is refused by where a sender's list is written, in each form that holds
+// the world's lists: a root `tables:`, a faction's `on:` and a binding's `on:`.
+func TestFromIsRefusedInEveryFormThatHoldsTheWorldsLists(t *testing.T) {
+	var calls int
+	stated := func(indent string) string {
+		return indent + "time:\n" + indent + "  from: cards\n" + indent + "  rows:\n" + indent + "    - { card: 3 }\n"
+	}
+	cases := map[string]func(string) string{
+		"a faction's on": func(s string) string {
+			return strings.Replace(s, "factions:\n  - id: watch\n", "factions:\n  - id: watch\n    on:\n"+stated("      "), 1)
+		},
+		"a binding's on": func(s string) string {
+			return strings.Replace(s, "      g:\n        faction: watch\n", "      g:\n        faction: watch\n        on:\n"+stated("          "), 1)
+		},
+	}
+	for name, edit := range cases {
+		t.Run(name, func(t *testing.T) {
+			source := statedSite(t, edit)
+			require.NotEqual(t, statedSite(t), source, "the fixture still has the line this scene edits")
+			_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(source), SendersFor: cardsFor(&calls, nil)})
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "this form holds the world's lists, keyed by the world's own triggers")
+			require.Contains(t, err.Error(), "written in a behavior definition's `table:`")
+		})
+	}
+}
+
+// One mistake, one refusal: a row that does not read is told once, not again on
+// the step that picks its list.
+func TestABadRowIsRefusedOnceNotAgainOnTheStepThatPicksIt(t *testing.T) {
+	var calls int
+	load := func(row string) error {
+		source := statedSite(t, func(s string) string {
+			return strings.Replace(s, "          - { card: 7 }\n", "          - "+row+"\n", 1)
+		})
+		_, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(source), SendersFor: cardsFor(&calls, nil)})
+		return err
+	}
+	require.NoError(t, load("{ card: 7 }"), "positive first")
+	err := load("{ card: 3, weight: nope }")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "cannot unmarshal")
+	require.NotContains(t, err.Error(), "selection is only authorized", "the step is not refused for the row's mistake")
+	var verr *dungeonspec.ValidationError
+	require.ErrorAs(t, err, &verr)
+	require.Len(t, verr.Errors, 1)
+}

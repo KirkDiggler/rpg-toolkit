@@ -4,10 +4,15 @@
 package dungeonspec
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"slices"
 
+	"gopkg.in/yaml.v3"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
@@ -107,11 +112,11 @@ func decodeStatedRows(list string, rows []AnswerSpec, compiled []encounter.Answe
 		}
 		raw, err := statedKeysJSON(row.Stated)
 		if err != nil {
-			return fmt.Errorf("the list %q row %d (line %d): %w", list, i+1, row.Line, err)
+			return fmt.Errorf("the list %q row %d: %w", list, i+1, err)
 		}
 		host, err := sender.Decode(raw)
 		if err != nil {
-			return fmt.Errorf("the list %q row %d (line %d) is not a word of %s: %w", list, i+1, row.Line, name, err)
+			return fmt.Errorf("the list %q row %d is not a word of %s: %w", list, i+1, name, err)
 		}
 		compiled[i].Host = slices.Clone(host)
 	}
@@ -120,16 +125,126 @@ func decodeStatedRows(list string, rows []AnswerSpec, compiled []encounter.Answe
 }
 
 // statedKeysJSON is a stated row's own keys as the JSON the sender decodes:
-// an object of the keys, values as written, in sorted key order.
+// an object of the keys, values as written, in the order the file wrote them.
 func statedKeysJSON(row *StatedRow) ([]byte, error) {
-	obj := make(map[string]any, len(row.Keys))
+	var out bytes.Buffer
+	out.WriteByte('{')
 	for i := range row.Keys {
 		var value any
 		if err := row.Keys[i].Value.Decode(&value); err != nil {
 			return nil, fmt.Errorf("`%s`: %w", row.Keys[i].Name, err)
 		}
-		obj[row.Keys[i].Name] = value
+		name, err := json.Marshal(row.Keys[i].Name)
+		if err != nil {
+			return nil, err
+		}
+		body, err := json.Marshal(value)
+		if err != nil {
+			return nil, fmt.Errorf("`%s`: %w", row.Keys[i].Name, err)
+		}
+		if i > 0 {
+			out.WriteByte(',')
+		}
+		out.Write(name)
+		out.WriteByte(':')
+		out.Write(body)
+	}
+	out.WriteByte('}')
+
+	return out.Bytes(), nil
+}
+
+// checkStatedUnplaced judges, once and with no creature, every definition that
+// has a list stating its sender and every bundle that states one, whether or
+// not anything uses it: a style is checked before anyone places it, so a
+// mistake in a bundle nobody has used yet is refused where it is written.
+// Refusals name the definition or the bundle, the list, the row and the sender.
+func checkStatedUnplaced(spec *SingleRoomSpec, senders *siteSenders) error {
+	for _, id := range sortedKeys(spec.BehaviorDefinitions) {
+		definition := spec.BehaviorDefinitions[id]
+		if definition.Recipe == nil || !hasStatedList(definition.table) {
+			continue
+		}
+		path := "behaviorDefinitions." + id
+		table, lists, err := loweredTable(definition.table, senders, encounter.HexesArePointyTop())
+		if err != nil {
+			return behaviorSourceError(path+".table", err.Error())
+		}
+		bound := encounter.BoundBehavior{Lists: lists}
+		bound.Instance.ID = id
+		if err := decodeBehaviorValue(definition.Recipe, &bound.Instance.Recipe); err != nil {
+			return behaviorSourceError(path+".recipe", err.Error())
+		}
+		bound.Instance.Table = table
+		if _, err := encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{
+			Behaviors: encounter.BehaviorInput{Instances: []encounter.BoundBehavior{bound}}, Senders: senders.senderList(),
+		}); err != nil {
+			return behaviorSourceError(path, err.Error())
+		}
+	}
+	for _, id := range sortedKeys(spec.Bundles) {
+		if err := checkStatedBundle(spec, id, senders); err != nil {
+			return err
+		}
 	}
 
-	return json.Marshal(obj)
+	return nil
+}
+
+// hasStatedList is whether any list of the table states its sender.
+func hasStatedList(table TableSpec) bool {
+	for _, rows := range table {
+		if len(rows) > 0 && rows[0].Stated != nil {
+			return true
+		}
+	}
+
+	return false
+}
+
+// checkStatedBundle judges one stated bundle as a list of its own sender, with
+// the parameters' defaults. A bundle with a parameter that has none cannot be
+// read before a use gives it, and is judged where it is used.
+func checkStatedBundle(spec *SingleRoomSpec, id string, senders *siteSenders) error {
+	bundle := spec.Bundles[id]
+	if bundle.From == "" || !nonEmptySequence(&bundle.Rows) {
+		return nil
+	}
+	values := make(map[string]*yaml.Node, len(bundle.Params))
+	for _, name := range sortedNodeKeys(bundle.Params) {
+		def := bundle.Params[name]
+		if def.Kind == 0 || def.Tag == "!!null" {
+			return nil
+		}
+		values[name] = &def
+	}
+	path := "bundles." + id
+	wrapped := yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
+		{Kind: yaml.ScalarNode, Value: listFrom}, {Kind: yaml.ScalarNode, Value: bundle.From}, {Kind: yaml.ScalarNode, Value: listRows}, substitute(&bundle.Rows, values),
+	}}
+	var rows RowList
+	if err := wrapped.Decode(&rows); err != nil {
+		return behaviorSourceError(path+".rows", err.Error())
+	}
+	var refused []FieldError
+	bundleResolver{bundles: spec.Bundles, add: func(at, message string) { refused = append(refused, FieldError{Path: at, Message: message}) }}.
+		rows(path+".rows", rows, []string{id})
+	if len(refused) > 0 {
+		return &ValidationError{Errors: refused}
+	}
+	table, lists, err := loweredTable(map[string]RowList{id: rows}, senders, encounter.HexesArePointyTop())
+	if err != nil {
+		return behaviorSourceError(path+".rows", err.Error())
+	}
+	bound := encounter.BoundBehavior{Lists: lists}
+	bound.Instance.ID = id
+	bound.Instance.Recipe = machine.Recipe{Ref: core.Ref{Module: "site", Type: "bundles", ID: id}, Initial: "unplaced", States: map[string]machine.State{"unplaced": {}}}
+	bound.Instance.Table = table
+	if _, err := encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{
+		Behaviors: encounter.BehaviorInput{Instances: []encounter.BoundBehavior{bound}}, Senders: senders.senderList(),
+	}); err != nil {
+		return behaviorSourceError(path, err.Error())
+	}
+
+	return nil
 }

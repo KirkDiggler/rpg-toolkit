@@ -18,8 +18,10 @@ import (
 // which holds that sender's answers. In a row of a stated list every key that
 // is not a shared row key is handed to the sender's own Decode at compile
 // (this dialect knows no sender's words); the shared keys are the row's
-// own: its weight, its `when`, a line it says, how loudly, an activity, and
-// the bundle it uses.
+// own: its weight, its `when` and the bundle it uses (`use`, `with`, `as`).
+// A line a row says, how loudly and an activity are NOT shared: a landing
+// returns only the sender's answer, so a line would never be spoken. They go to
+// the sender with the rest, which owns them or refuses them by reason.
 
 // RowList is one authored list of rows: the sequence of a bare list, or the
 // rows of a list that states its sender. A bare list decodes exactly as a
@@ -51,9 +53,9 @@ const (
 )
 
 // sharedRowKeys are the keys of a row that every sender shares: the machine's
-// own (a weight, a condition) and what a row says. Everything else in a stated
-// row is the sender's word.
-var sharedRowKeys = []string{"weight", "when", "say", "loudness", "activity", "use", "with", "as"} //nolint:goconst // the row keys, as the dialect writes them
+// own (a weight, a condition) and the bundle a row uses. Everything else in a
+// stated row is the sender's word, a line included.
+var sharedRowKeys = []string{"weight", "when", "use", "with", "as"}
 
 // UnmarshalYAML reads a bare list (a sequence) as it always was, or a list
 // that states its sender (a mapping of `from` and `rows`).

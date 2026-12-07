@@ -246,6 +246,9 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 		return Compiled{}, serr
 	}
 	site.senders = senders
+	if serr := checkStatedUnplaced(spec, senders); serr != nil {
+		return Compiled{}, serr
+	}
 	for i, m := range spec.Room.Gameplay.MonsterDeclarations {
 		if m.StartingCell.Location == *spec.Room.Gameplay.PartyStart || occupied[m.StartingCell.Location] {
 			return Compiled{}, singleRoomCompileError(fmt.Sprintf("room.room.monsterDeclarations[%d].startingCell.location", i), "is occupied")

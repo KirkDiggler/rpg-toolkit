@@ -103,7 +103,9 @@ func resolveBundles(s *SingleRoomSpec, add errSink) {
 		if definition.Table != nil {
 			decoder := yaml.NewDecoder(bytes.NewReader(definition.Table.raw))
 			decoder.KnownFields(true)
+			definition.tableRead = true
 			if err := decoder.Decode(&definition.table); err != nil {
+				definition.tableRead = false
 				for _, defect := range decodeErrorsIn(err, definition.Table.raw, singleRoomCells{}.forms()) {
 					path := "behaviorDefinitions." + id + ".table"
 					if defect.Path != "" {

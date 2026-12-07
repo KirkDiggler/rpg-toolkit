@@ -79,6 +79,7 @@ type BehaviorDefinitionSpec struct {
 	Recipe     *BehaviorValue       `yaml:"recipe,omitempty" json:"recipe,omitempty"`
 	Table      *BehaviorValue       `yaml:"table,omitempty" json:"table,omitempty"`
 	table      TableSpec            // derived source grammar; never serialized
+	tableRead  bool                 // false when the table was written and did not read: refused once, at its row
 	Ref        string               `yaml:"ref,omitempty" json:"ref,omitempty"`
 	Parameters *BehaviorValue       `yaml:"parameters,omitempty" json:"parameters,omitempty"`
 	End        behavior.SequenceEnd `yaml:"end,omitempty" json:"end,omitempty"`
@@ -283,6 +284,7 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 	}
 	out := behaviorLowering{Input: &encounter.BehaviorInput{BodyInstance: in.Body}}
 	stateNames := map[string]map[string][]string{}
+	deferred := false
 	if in.Bindings != nil {
 		for index, binding := range *in.Bindings {
 			path := fmt.Sprintf("%s.behaviors[%d]", in.Path, index)
@@ -371,7 +373,12 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 					return behaviorLowering{}, behaviorSourceError(path+".use", fmt.Sprintf("definition %q table %q: %v", binding.Use, key, err))
 				}
 			}
-			if in.Senders == nil && len(bound.Lists) > 0 {
+			// A TABLE THAT DID NOT READ HAS BEEN REFUSED ALREADY, at its own row: the
+			// step that picks a list of it would only be refused again for want of
+			// the list, so the one mistake is told once.
+			tableRefused := definition.Recipe != nil && definition.Table != nil && !definition.tableRead && writesAStatedList(definition.Table.raw)
+			if in.Senders == nil && (len(bound.Lists) > 0 || tableRefused) {
+				deferred = true
 				// A STATED LIST'S SENDER IS NOT KNOWN AT DECODE (it is built from the
 				// compiled tables): the behaviours are judged whole at the compile.
 				stateNames[binding.ID] = names
@@ -500,7 +507,7 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 			out.Posts[state] = lowered
 		}
 	}
-	if in.Senders == nil && behaviorsState(out.Input) {
+	if in.Senders == nil && (deferred || behaviorsState(out.Input)) {
 		return out, nil
 	}
 	if _, err := encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{
@@ -1247,4 +1254,20 @@ func statedNativeList(body []byte) (string, bool) {
 	}
 
 	return "", false
+}
+
+// writesAStatedList is whether a definition's written table has a list written
+// as an object (`{ from, rows }`) rather than an array of rows.
+func writesAStatedList(table []byte) bool {
+	var lists map[string]jsontext.Value
+	if err := json.Unmarshal(table, &lists); err != nil {
+		return false
+	}
+	for _, list := range lists {
+		if bytes.HasPrefix(bytes.TrimSpace(list), []byte("{")) {
+			return true
+		}
+	}
+
+	return false
 }
