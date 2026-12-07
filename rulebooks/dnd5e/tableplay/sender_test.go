@@ -154,18 +154,55 @@ func (s *TableSenderSuite) TestATurnIsClosedWithNoUsesLeft() {
 	s.True(open(told[1], json.RawMessage(`{"keep":{"best":1}}`)))
 	s.False(open(told[1], json.RawMessage(`{`)), "bytes it cannot read are closed")
 
-	// a teller that answers a turn anyway is refused, by its reason, and the
-	// sitting is as it was.
-	data := newTable(s.T(), s.settings(limit(1)), "ana")
+}
+
+// Having no turn left is an ordinary state of a hand, not an illegal answer: a
+// row that asks for a turn he cannot make is carried out without it.
+func (s *TableSenderSuite) TestATurnWithNoneLeftIsSkippedAtTheRollAndTheVerbSucceeds() {
+	noTurnAllowed := func(x *tableplay.Settings) { x.Cheats = nil }
+
+	// turn and keep: the keep is applied, the skip recorded.
+	out, err := s.deal(s.settings(noTurnAllowed), answering("guard-a", tableplay.MomentRolled, slyAnswer), s.checker(),
+		[]rollCall{{5, 6, []int{3, 3, 5, 2, 6}, nil}, {2, 6, []int{3, 3}, nil}}, nil)
+	s.Require().NoError(err)
+	moves := recordedMoves(out.Steps)
+	s.Equal([]string{"skipped the turn: the table allows no turn", "kept"}, moves[0])
+	s.Empty(stepsOf(out.Steps, tableplay.StepTurned))
+	s.Equal([]int{3, 3, 2}, stepsOf(out.Steps, tableplay.StepKept)[0].Faces, "the careful keep of the faces as rolled")
+
+	// a turn used up in the hand: the second ask's turn is skipped, then the default keep.
+	limit := func(x *tableplay.Settings) { x.Game.Cheats[0].UsesPerHand = 1 }
+	out, err = s.deal(s.settings(limit), answering("guard-a", tableplay.MomentRolled, `{"turn":"worst"}`), s.checker(),
+		[]rollCall{{5, 6, []int{3, 3, 5, 2, 6}, nil}, {2, 6, []int{3, 3}, nil}}, nil)
+	s.Require().NoError(err, "a guard's row never fails the player's verb for what happens in ordinary play")
+	moves = recordedMoves(out.Steps)
+	s.Equal([]string{"turned his worst die"}, moves[0])
+	s.Equal([]string{"skipped the turn: no turn is left this hand"}, moves[1])
+	s.Equal([]string{"fell back to keeping the best two: he kept nothing and made no turn"}, moves[2])
+	s.Len(stepsOf(out.Steps, tableplay.StepTurned), 1)
+}
+
+// An answer illegal for the game itself still fails the verb, loudly, with the
+// caller's data untouched: it can only arrive if the site check was bypassed.
+func (s *TableSenderSuite) TestAnAnswerIllegalForTheGameFailsTheVerbAtTheRoll() {
+	data := newTable(s.T(), s.settings(nil), "ana")
 	before := marshal(s.T(), data)
-	both := answering("guard-a", tableplay.MomentRolled, `{"turn":"worst"}`)
-	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000},
-		Roller: newRoller(s.T(), turnedRoll()...), Teller: both, Checker: s.checker(),
-	})
-	s.Require().ErrorIs(err, tableplay.ErrBadAnswer, "his second ask answers a turn with none left")
-	s.Contains(err.Error(), "with a turn, and none is left this hand")
-	s.Equal(before, marshal(s.T(), data))
+	for name, answer := range map[string]string{
+		"a face the die lacks": `{"keep":{"faces":[7]}}`,
+		"a count out of range": `{"keep":{"best":9}}`,
+		"bytes it cannot read": `{"keep"`,
+	} {
+		s.Run(name, func() {
+			out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+				Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000},
+				Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 5, 2, 6}, nil}),
+				Teller: answering("guard-a", tableplay.MomentRolled, answer), Checker: s.checker(),
+			})
+			s.Require().ErrorIs(err, tableplay.ErrBadAnswer)
+			s.Nil(out)
+			s.Equal(before, marshal(s.T(), data))
+		})
+	}
 }
 
 func (s *TableSenderSuite) TestAnAnswerTheTableCannotReadEndsTheVerbBeforeAnyRoll() {

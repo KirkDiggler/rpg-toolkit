@@ -33,6 +33,15 @@ import (
 // ends the verb with [ErrBadAnswer] after that draw, and the caller's data is
 // untouched.
 //
+// WHAT FAILS A VERB AND WHAT DOES NOT. Having no turn left is an ordinary
+// state of a hand, so an answer that asks for a turn he cannot make is carried
+// out without the turn, the skip and its reason recorded in the `moved` step
+// (a keep on the same answer is still made; an answer that only turned falls
+// back to the best two, recorded). [ErrBadAnswer] is only for an answer that is
+// illegal for the game itself: bytes that cannot be read, a face the die lacks,
+// a count out of range. Those can arrive only if the host's site check was
+// bypassed, so failing loudly, with the caller's data untouched, is right.
+//
 // ASKING TELLS NOBODY. A telling writes no step anyone is told. What the table
 // did with an answer is one record-only [StepMoved].
 
