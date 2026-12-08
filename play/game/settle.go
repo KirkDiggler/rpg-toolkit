@@ -52,6 +52,8 @@ func (g *Game) Settle(input *SettleInput) (*SettleOutput, error) {
 	out := &SettleOutput{}
 
 	switch len(in) {
+	case 0:
+		return nil, fmt.Errorf("%w: nobody is in the game, which the runner never leaves at a settle", ErrInvalidData)
 	case 1:
 		out.Winners = []core.EntityID{in[0]}
 		out.Shares = []Share{{Player: in[0], Amount: pot}}

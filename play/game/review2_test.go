@@ -276,3 +276,61 @@ func TestEndHandTellsTheCallerAnOpenAskIsMoot(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, kinds(out.Milestones), game.AskCancelled)
 }
+
+// cupTurns is a turns step that ends on `cup empty`.
+func cupTurns() game.Step {
+	return game.Step{
+		Word:  game.StepTurns,
+		Moves: []string{"roll"},
+		Done:  []game.Test{{Kind: game.TestHolds, Count: "kept", N: 5}},
+		Until: []game.Test{{Kind: game.TestEmpty, Count: "cup"}},
+	}
+}
+
+func rollAndReport(t *testing.T, g *game.Game) *game.AdvanceOutput {
+	t.Helper()
+	_, err := g.Apply(&game.ApplyInput{Player: ana, Active: ana, Move: "roll"})
+	require.NoError(t, err)
+	out, err := g.Advance(&game.AdvanceInput{Player: ana, Counts: map[string]int{"kept": 1, "cup": 0}})
+	require.NoError(t, err)
+	return out
+}
+
+func TestCountsHandedInApplyOnlyToTheStepTheyWereHandedInFor(t *testing.T) {
+	moves := []game.Move{{Name: "roll", OnTurn: true}}
+
+	// (a) two consecutive steps that each end on cup empty: the second is entered.
+	two := game.Definition{Steps: []game.Step{cupTurns(), cupTurns()}, Moves: moves}
+	g := newGame(t, two, ana, bo, cy)
+	out := rollAndReport(t, g)
+	require.Equal(t, []game.MilestoneKind{game.StepEnded, game.StepStarted}, kinds(out.Milestones), "the first ends, the second starts and waits")
+	require.Equal(t, game.WaitMoves, out.Next.Kind)
+	require.Equal(t, []int{1}, out.Next.At)
+	require.Equal(t, []core.EntityID{ana, bo, cy}, out.Next.Players)
+
+	// (b) a repeat of such a step goes round again, and is not called stuck.
+	rep := game.Definition{
+		Steps: []game.Step{{Word: game.StepRepeat, Until: []game.Test{{Kind: game.TestPlayersLeft, N: 1}}, Steps: []game.Step{cupTurns()}}},
+		Moves: moves,
+	}
+	h := newGame(t, rep, ana, bo, cy)
+	out = rollAndReport(t, h)
+	require.NotContains(t, kinds(out.Milestones), game.RepeatCouldNotGoOn)
+	require.Equal(t, game.WaitMoves, out.Next.Kind)
+	require.Equal(t, []int{0, 0}, out.Next.At)
+	out = rollAndReport(t, h)
+	require.NotContains(t, kinds(out.Milestones), game.RepeatCouldNotGoOn, "and again")
+	require.Equal(t, game.WaitMoves, out.Next.Kind)
+
+	// (c) a repeat that really cannot go on still says so.
+	var stuck *game.Game
+	var err error
+	within(t, func() { stuck, err = game.New(&game.NewInput{Definition: neverEnds(), Players: []core.EntityID{ana}}) })
+	require.NoError(t, err)
+	require.Equal(t, game.WaitHand, next(t, stuck).Kind)
+	s2, err := game.New(&game.NewInput{Definition: neverEnds(), Players: []core.EntityID{ana, bo}})
+	require.NoError(t, err)
+	fo, err := s2.Fold(&game.FoldInput{Player: bo})
+	require.NoError(t, err)
+	require.Contains(t, kinds(fo.Milestones), game.RepeatCouldNotGoOn)
+}

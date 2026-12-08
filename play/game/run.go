@@ -215,6 +215,7 @@ func (g *Game) progress(counts map[string]int, ms *[]Milestone) {
 			return
 		}
 		g.leave(counts, ms)
+		counts = nil // the counts were for the step that has just ended
 	}
 }
 
