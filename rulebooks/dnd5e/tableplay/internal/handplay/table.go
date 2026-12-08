@@ -313,3 +313,35 @@ func (t *Table) Score(name string, player core.EntityID) (int, error) {
 	}
 	return n, nil
 }
+
+// ToDataBetweenHands is ToData with what only a hand holds put back as the next
+// hand will find it, while no hand is open: the moves made once a hand are
+// gone and every per-hand score is at its Start. While a hand is open it is
+// ToData. The table itself is not changed.
+//
+// IT EXISTS BECAUSE play/game RESETS PER-HAND STATE ONLY WHEN THE NEXT HAND
+// STARTS: until then a closed hand's watch rolls and uses linger in the game's
+// data, so a saved sitting would depend on who watched or turned in the hand
+// that closed. The reset rule is the game's (its NextHand); this is the one
+// copy of it outside the game, to be removed when the game resets at the end
+// of a hand.
+func (t *Table) ToDataBetweenHands() Data {
+	d := t.ToData()
+	if d.Game == nil || d.Board != nil {
+		return d
+	}
+	d.Game.Made = nil
+	for _, def := range t.rules.Play.Scores {
+		if !def.PerHand {
+			continue
+		}
+		if !def.PerPlayer {
+			d.Game.Shared[def.Name] = def.Start
+			continue
+		}
+		for player := range d.Game.PerPlayer[def.Name] {
+			d.Game.PerPlayer[def.Name][player] = def.Start
+		}
+	}
+	return d
+}

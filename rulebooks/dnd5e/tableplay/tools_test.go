@@ -53,7 +53,7 @@ func (s *WatchSuite) TestFoldSeatFoldsAGuardFromOutside() {
 	s.Equal([]tableplay.StepKind{tableplay.StepFolded}, kindsOf(out.Steps))
 	s.Equal("guard-a", out.Steps[0].Seat)
 	s.NotContains(handMembersOf(s, out.Data), "guard-a")
-	s.Contains(out.Data.Table.Seats, core.EntityID("guard-a"), "it stays seated")
+	s.Contains(out.Data.Seats, core.EntityID("guard-a"), "it stays seated")
 	view, err := tableplay.ViewOf(out.Data)
 	s.Require().NoError(err)
 	s.Equal(80, view.Hand.Pot, "its stake stays in the pot")
@@ -66,7 +66,7 @@ func (s *WatchSuite) TestUnseatTakesAPlayerOffMidHand() {
 	s.Require().NoError(err)
 
 	s.Equal([]tableplay.StepKind{tableplay.StepFolded, tableplay.StepLeft}, kindsOf(out.Steps))
-	for _, seat := range out.Data.Table.Seats {
+	for _, seat := range out.Data.Seats {
 		s.NotEqual("bo", string(seat))
 	}
 	view, err := tableplay.ViewOf(out.Data)
@@ -83,7 +83,7 @@ func (s *WatchSuite) TestUnseatAGuardKeepsItsPurseRecorded() {
 	s.Require().NoError(err)
 	s.Equal([]tableplay.StepKind{tableplay.StepFolded, tableplay.StepLeft, tableplay.StepButton}, kindsOf(out.Steps))
 	s.Equal(280, out.Data.Purses["guard-a"], "the purse stays recorded under the guard")
-	for _, seat := range out.Data.Table.Seats {
+	for _, seat := range out.Data.Seats {
 		s.NotEqual("guard-a", string(seat))
 	}
 }
@@ -142,8 +142,10 @@ func (s *WatchSuite) TestBarDoesNotUnseat() {
 	data := newTable(s.T(), messHall(), "ana", "bo")
 	out, err := tableplay.Bar(ctx(), &tableplay.BarInput{Data: data, Member: "bo"})
 	s.Require().NoError(err)
-	s.Contains(out.Data.Table.Seats, core.EntityID("bo"), "bo is still seated")
-	s.Equal(data.Table, out.Data.Table, "the table is untouched")
+	s.Contains(out.Data.Seats, core.EntityID("bo"), "bo is still seated")
+	s.Equal(data.Seats, out.Data.Seats, "the table is untouched")
+	s.Equal(data.Button, out.Data.Button, "the table is untouched")
+	s.Equal(data.Play, out.Data.Play, "the table is untouched")
 }
 
 func (s *WatchSuite) TestAwardPaysFromThePot() {
@@ -229,8 +231,8 @@ func (s *WatchSuite) TestCallOffReturnsTheStakesAndKeepsAVoidedResult() {
 	s.Equal([]tableplay.WalletChange{{Member: "ana", Delta: 20}, {Member: "bo", Delta: 20}}, out.Wallets,
 		"every dealt-in player, a folded seat included, is returned its stake")
 	s.Equal(map[string]int{"guard-a": 300, "guard-b": 300}, out.Data.Purses)
-	s.Nil(out.Data.Table.Hand)
-	s.Equal(0, out.Data.Table.Carry)
+	s.Nil(mustView(out.Data).Hand)
+	s.Equal(0, mustView(out.Data).Carry)
 	s.Equal(1, out.Data.Hands)
 	s.Equal([]tableplay.HandResult{{Hand: 1, Pot: 80, Voided: true}}, out.Data.Results)
 	s.Equal([]tableplay.StepKind{tableplay.StepCalledOff, tableplay.StepButton}, kindsOf(out.Steps))

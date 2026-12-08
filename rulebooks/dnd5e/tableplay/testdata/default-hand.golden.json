@@ -52,14 +52,40 @@
         }
       ]
     },
-    "table": {
-      "seats": [
-        "guard-a",
-        "guard-b",
-        "guard-c",
-        "ana"
-      ],
-      "button": "guard-b"
+    "seats": [
+      "guard-a",
+      "guard-b",
+      "guard-c",
+      "ana"
+    ],
+    "button": "guard-b",
+    "play": {
+      "game": {
+        "players": [
+          "guard-a",
+          "guard-b",
+          "guard-c",
+          "ana"
+        ],
+        "seated": [
+          "guard-a",
+          "guard-b",
+          "guard-c",
+          "ana"
+        ],
+        "shared": {
+          "pot": 0
+        },
+        "per_player": {
+          "watch": {
+            "ana": 0,
+            "guard-a": 0,
+            "guard-b": 0,
+            "guard-c": 0
+          }
+        },
+        "hand": 1
+      }
     },
     "purses": {
       "guard-a": 280,

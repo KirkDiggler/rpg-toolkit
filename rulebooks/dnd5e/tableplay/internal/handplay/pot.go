@@ -160,3 +160,45 @@ func (t *Table) CallOff(in *CallOffInput) (*CallOffOutput, error) {
 	}
 	return out, nil
 }
+
+// AddToScoreInput is the input to AddToScore.
+type AddToScoreInput struct {
+	Player core.EntityID
+	Score  string
+	Amount int
+}
+
+// AddToScore changes a per-player score of the game in progress by Amount,
+// which may be negative, through the game's own Add: how a caller records a
+// number the game cannot be told by an answer (a roll made again). It returns
+// ErrNilInput, ErrNotNow unless a hand is open, and ErrBadScore, naming the
+// reason, for a score the game does not define, a shared score, or a player not
+// in the hand; a refusal changes nothing.
+func (t *Table) AddToScore(in *AddToScoreInput) (*Output, error) {
+	if in == nil {
+		return nil, fmt.Errorf("%w: AddToScore", ErrNilInput)
+	}
+	if err := t.needHand("AddToScore"); err != nil {
+		return nil, err
+	}
+	var def *game.Score
+	for i := range t.rules.Play.Scores {
+		if t.rules.Play.Scores[i].Name == in.Score {
+			def = &t.rules.Play.Scores[i]
+		}
+	}
+	switch {
+	case def == nil:
+		return nil, fmt.Errorf("%w: the game has no score %q", ErrBadScore, in.Score)
+	case !def.PerPlayer:
+		return nil, fmt.Errorf("%w: %q is a shared score, and this changes a player's", ErrBadScore, in.Score)
+	case !slices.Contains(t.game.ToData().Players, in.Player):
+		return nil, fmt.Errorf("%w: %q is not in this hand", ErrBadScore, in.Player)
+	}
+	return t.run("AddToScore", false, func(*[]Event) error {
+		if _, err := t.game.Add(&game.AddInput{Score: in.Score, Player: in.Player, Amount: in.Amount}); err != nil {
+			return leave("AddToScore", err)
+		}
+		return nil
+	})
+}

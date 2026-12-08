@@ -1,0 +1,134 @@
+{
+  "settings": {
+    "id": "mess-hall-table",
+    "name": "The mess hall table",
+    "game": {
+      "id": "ladys-favor",
+      "name": "Lady's Favor",
+      "rules": {
+        "Dice": 5,
+        "Sides": 6,
+        "KeepAtLeast": 1,
+        "FaceScores": [
+          1,
+          2,
+          0,
+          4,
+          5,
+          6
+        ],
+        "Low": true
+      },
+      "slots": [
+        "Wish",
+        "Wager",
+        "Leap",
+        "Favor",
+        "Fortune"
+      ]
+    },
+    "stake": {
+      "copper": 20
+    },
+    "seats": [
+      {
+        "member": "guard-a",
+        "purse": {
+          "copper": 300
+        }
+      },
+      {
+        "member": "guard-b",
+        "purse": {
+          "copper": 300
+        }
+      },
+      {
+        "member": "guard-c",
+        "purse": {
+          "copper": 300
+        }
+      }
+    ]
+  },
+  "table": {
+    "seats": [
+      "guard-a",
+      "guard-b",
+      "guard-c",
+      "ana"
+    ],
+    "button": "guard-b"
+  },
+  "purses": {
+    "guard-a": 280,
+    "guard-b": 360,
+    "guard-c": 280
+  },
+  "hands": 1,
+  "results": [
+    {
+      "hand": 1,
+      "pot": 80,
+      "seats": [
+        {
+          "member": "guard-a",
+          "kept": [
+            3,
+            1,
+            1,
+            3,
+            5
+          ],
+          "done": true,
+          "total": 7
+        },
+        {
+          "member": "guard-b",
+          "kept": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "done": true,
+          "total": 5
+        },
+        {
+          "member": "guard-c",
+          "kept": [
+            1,
+            3,
+            3,
+            4,
+            5
+          ],
+          "done": true,
+          "total": 10
+        },
+        {
+          "member": "ana",
+          "kept": [
+            1,
+            4,
+            2,
+            3,
+            5
+          ],
+          "done": true,
+          "total": 12
+        }
+      ],
+      "winners": [
+        "guard-b"
+      ],
+      "paid": [
+        {
+          "member": "guard-b",
+          "amount": 80
+        }
+      ]
+    }
+  ]
+}

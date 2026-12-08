@@ -5,13 +5,16 @@ package tableplay
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
 // maxSeats is how many seats a table has: guards and players together.
@@ -76,14 +79,22 @@ type Cup struct {
 
 // SittingData is one table for one run: its settings and everything that changes.
 type SittingData struct {
-	Settings   Settings            `json:"settings"`
-	Table      tablegame.TableData `json:"table"`
-	Purses     map[string]int      `json:"purses,omitempty"`      // each guard seat's coins, in copper
-	SittingOut []string            `json:"sitting_out,omitempty"` // player seats not dealt in, sorted
-	Hands      int                 `json:"hands,omitempty"`       // hands settled or voided so far
-	Cup        *Cup                `json:"cup,omitempty"`         // the one roll under the cup, until its Show
-	Watch      map[string]Score    `json:"watch,omitempty"`       // each watching seat's Perception roll this hand
-	Turns      map[string]int      `json:"turns,omitempty"`       // each seat's turns this hand
+	Settings Settings        `json:"settings"`
+	Seats    []core.EntityID `json:"seats,omitempty"`  // table order
+	Button   core.EntityID   `json:"button,omitempty"` // the seat that acts first in the next hand
+	// Play is the game in progress: the steps, the dice and whose go it is. A
+	// hand is open when Play.Board is set.
+	Play handplay.Data `json:"play,omitzero"`
+	// Table is the key a sitting saved before the table ran on the game's
+	// steps carries. It is read only to refuse that shape by name (it is never
+	// migrated): nothing writes it.
+	Table      json.RawMessage  `json:"table,omitempty"`
+	Purses     map[string]int   `json:"purses,omitempty"`      // each guard seat's coins, in copper
+	SittingOut []string         `json:"sitting_out,omitempty"` // player seats not dealt in, sorted
+	Hands      int              `json:"hands,omitempty"`       // hands settled or voided so far
+	Cup        *Cup             `json:"cup,omitempty"`         // the one roll under the cup, until its Show
+	Watch      map[string]Score `json:"watch,omitempty"`       // each watching seat's Perception roll this hand
+	Turns      map[string]int   `json:"turns,omitempty"`       // each seat's turns this hand
 	// Turned is the shape a sitting saved before turns were counted carries: the
 	// seats that turned a die. It is read only: every load folds it into Turns
 	// (one turn each) and empties it, so nothing writes it.
@@ -118,20 +129,16 @@ func NewSitting(_ context.Context, in *NewSittingInput) (*NewSittingOutput, erro
 	if err := checkSettings(settings); err != nil {
 		return nil, err
 	}
-	table, err := tablegame.New(&tablegame.NewInput{Rules: settings.Game.Rules})
-	if err != nil {
-		return nil, fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
-	}
 	purses := make(map[string]int, len(settings.Seats))
+	seats := make([]core.EntityID, 0, len(settings.Seats))
 	for _, seat := range settings.Seats {
-		if _, err := table.Sit(&tablegame.SitInput{Seat: core.EntityID(seat.Member)}); err != nil {
-			return nil, fmt.Errorf("tableplay: %w", err)
-		}
+		seats = append(seats, core.EntityID(seat.Member))
 		purses[seat.Member] = seat.Purse.Copper
 	}
 	return &NewSittingOutput{Data: SittingData{
 		Settings: settings,
-		Table:    table.ToData(),
+		Seats:    seats,
+		Button:   seats[0],
 		Purses:   purses,
 	}}, nil
 }
@@ -143,6 +150,13 @@ func checkSettings(s Settings) error {
 	}
 	if err := checkCheats(s); err != nil {
 		return err
+	}
+	rules, err := rulesOf(s)
+	if err != nil {
+		return err
+	}
+	if _, err := handplay.New(&handplay.NewInput{Rules: rules}); err != nil {
+		return fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
 	}
 	if s.Game.RollBeatSeconds < 0 {
 		return fmt.Errorf("%w: roll beat must not be negative, got %d", ErrBadSettings, s.Game.RollBeatSeconds)
@@ -210,16 +224,9 @@ func foldTurned(d SittingData) SittingData {
 // cloneData is a deep copy of a sitting that keeps nil slices and maps nil.
 func cloneData(d SittingData) SittingData {
 	d.Settings = cloneSettings(d.Settings)
-	d.Table.Seats = slices.Clone(d.Table.Seats)
-	if d.Table.Hand != nil {
-		hand := *d.Table.Hand
-		hand.Seats = slices.Clone(hand.Seats)
-		for i := range hand.Seats {
-			hand.Seats[i].Kept = slices.Clone(hand.Seats[i].Kept)
-			hand.Seats[i].Rolled = slices.Clone(hand.Seats[i].Rolled)
-		}
-		d.Table.Hand = &hand
-	}
+	d.Seats = slices.Clone(d.Seats)
+	d.Play = clonePlay(d.Play)
+	d.Table = slices.Clone(d.Table)
 	if d.Purses != nil {
 		purses := make(map[string]int, len(d.Purses))
 		for k, v := range d.Purses {
@@ -291,3 +298,48 @@ func checkCheats(s Settings) error {
 
 // sharingOwn is the one sharing word a table writes.
 const sharingOwn = "own"
+
+// clonePlay is a deep copy of the game in progress that keeps nil slices and
+// maps nil.
+func clonePlay(p handplay.Data) handplay.Data {
+	if p.Game != nil {
+		g := *p.Game
+		g.Players = slices.Clone(g.Players)
+		g.Seated = slices.Clone(g.Seated)
+		g.Folded = slices.Clone(g.Folded)
+		g.Shared = maps.Clone(g.Shared)
+		if g.PerPlayer != nil {
+			per := make(map[string]map[core.EntityID]int, len(g.PerPlayer))
+			for name, m := range g.PerPlayer {
+				per[name] = maps.Clone(m)
+			}
+			g.PerPlayer = per
+		}
+		g.Made = slices.Clone(g.Made)
+		if g.Ask != nil {
+			ask := *g.Ask
+			g.Ask = &ask
+		}
+		g.At = slices.Clone(g.At)
+		g.Over = slices.Clone(g.Over)
+		p.Game = &g
+	}
+	if p.Board != nil {
+		b := *p.Board
+		b.Players = slices.Clone(b.Players)
+		for i := range b.Players {
+			b.Players[i].Places = slices.Clone(b.Players[i].Places)
+			for j := range b.Players[i].Places {
+				b.Players[i].Places[j].Pieces = slices.Clone(b.Players[i].Places[j].Pieces)
+			}
+		}
+		p.Board = &b
+	}
+	if p.Clock != nil {
+		c := *p.Clock
+		c.Order = slices.Clone(c.Order)
+		c.NextRound = slices.Clone(c.NextRound)
+		p.Clock = &c
+	}
+	return p
+}

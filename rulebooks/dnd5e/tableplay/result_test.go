@@ -10,8 +10,9 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
 type ResultSuite struct{ suite.Suite }
@@ -93,8 +94,10 @@ func (s *ResultSuite) TestASettledHandLeavesItsResult() {
 }
 
 func (s *ResultSuite) TestATieListsEveryWinnerAndTheCarry() {
+	// a pot of 3 stakes and a coin left from before: 61. The coin is left by an
+	// earlier hand: a fine of one coin into its pot makes 61 for three winners.
 	data := newTable(s.T(), messHall(), "ana")
-	data.Table.Carry = 1 // a pot of 3 stakes and a coin left from before: 61
+	data = s.leaveACoin(data)
 	data, _ = s.playTied(data)
 
 	s.Require().Len(data.Results, 1)
@@ -103,7 +106,7 @@ func (s *ResultSuite) TestATieListsEveryWinnerAndTheCarry() {
 	s.Equal([]string{"guard-a", "guard-b", "ana"}, r.Winners)
 	s.Equal([]tableplay.Payment{{"guard-a", 20}, {"guard-b", 20}, {"ana", 20}}, r.Paid)
 	s.Equal(1, r.Carry)
-	s.Equal(1, data.Table.Carry)
+	s.Equal(1, mustView(data).Carry)
 }
 
 func (s *ResultSuite) TestTheResultStaysUntilTheNextDeal() {
@@ -126,19 +129,40 @@ func (s *ResultSuite) TestTheResultStaysUntilTheNextDeal() {
 }
 
 func (s *ResultSuite) TestAVoidedHandIsKept() {
-	data, _ := dealtAna(s.T())
 	// a hand with only ana left in it, which is the one shape that can void.
-	data.Table.Hand = &tablegame.HandData{
-		Stake: 20, Pot: 40, Active: -1,
-		Seats: []tablegame.HandSeatData{{Seat: "ana", Kept: []int{3, 3, 3, 1, 1}}},
+	// No verb of the table leaves a sitting there (a ready hand settles in the
+	// verb that made it ready), so bo is folded on the game itself.
+	settings := messHall()
+	for i := range settings.Seats {
+		settings.Seats[i].Purse = currency.FromCopper(0) // the guards cannot cover the stake
 	}
+	data := newTable(s.T(), settings, "ana", "bo")
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 100, "bo": 100}, Roller: threes{},
+	})
+	s.Require().NoError(err)
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: dealt.Data, Member: "ana", Roller: threes{}})
+	s.Require().NoError(err)
+	rolled.Data = showIt(s.T(), rolled.Data, "ana")
+	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+		Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: threes{},
+	})
+	s.Require().NoError(err)
+	data = kept.Data
+	rules, err := tableplay.RulesOf(data.Settings)
+	s.Require().NoError(err)
+	engine, err := handplay.Load(data.Play, rules)
+	s.Require().NoError(err)
+	_, err = engine.Fold(&handplay.FoldInput{Player: "bo"})
+	s.Require().NoError(err)
+	data.Play = engine.ToData()
 
 	out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "ana", Roller: newRoller(s.T())})
 	s.Require().NoError(err)
 
 	s.Equal([]tableplay.HandResult{{Hand: 1, Pot: 40, Carry: 40, Voided: true}}, out.Data.Results)
 	s.Equal(1, out.Data.Hands)
-	s.Equal(40, out.Data.Table.Carry)
+	s.Equal(40, mustView(out.Data).Carry)
 	voided := 0
 	for _, st := range out.Steps {
 		if st.Kind == tableplay.StepVoided {
@@ -241,4 +265,30 @@ func (s *ResultSuite) TestTheCallersDataIsUntouched() {
 	next.Results[1].Seats[0].Kept[0] = 99
 	next.Results[1].Winners[0] = "mutated"
 	s.Equal(before, marshal(s.T(), data), "the new data shares no slice with the old")
+}
+
+// leaveACoin plays a hand of ties on which a fine of one coin was paid into the
+// pot, so the three winners split 61 and one coin is carried; the hand's own
+// result is dropped, so the sitting is as a table is with a coin left over.
+func (s *ResultSuite) leaveACoin(data tableplay.SittingData) tableplay.SittingData {
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 100}, Roller: threes{},
+	})
+	s.Require().NoError(err)
+	fined, err := tableplay.Fine(ctx(), &tableplay.FineInput{
+		Data: dealt.Data, Member: "ana", Amount: 1, To: tableplay.ToPot, Wallets: map[string]int{"ana": 100},
+	})
+	s.Require().NoError(err)
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: fined.Data, Member: "ana", Roller: threes{}})
+	s.Require().NoError(err)
+	rolled.Data = showIt(s.T(), rolled.Data, "ana")
+	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+		Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: threes{},
+	})
+	s.Require().NoError(err)
+	s.Equal(1, mustView(kept.Data).Carry)
+	left := kept.Data
+	left.Results, left.Hands = nil, 0
+	left.Button = "guard-a" // the button is where it was
+	return left
 }

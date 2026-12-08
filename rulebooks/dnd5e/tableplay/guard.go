@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
 // guardPicks is how a guard keeps by default, the way named best-two: of the
@@ -116,7 +118,7 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 	defer func() { w.rolling = "" }()
 	for {
 		hand, err := w.table.Hand()
-		if errors.Is(err, tablegame.ErrNoHand) {
+		if errors.Is(err, handplay.ErrNotNow) {
 			return nil
 		}
 		if err != nil {
@@ -166,9 +168,9 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 		if err != nil {
 			return fmt.Errorf("tableplay: guard %s rolls: %w", active, err)
 		}
-		rolled, err := w.table.Roll(&tablegame.RollInput{Seat: hand.Active, Faces: faces})
+		rolled, err := w.move(&handplay.MoveInput{Player: hand.Active, Move: moveRoll, Faces: faces, At: engineAt(time.Time{})})
 		if err != nil {
-			return fmt.Errorf("tableplay: %w", err)
+			return err
 		}
 		// EVERY GUARD ROLL GOES UNDER THE CUP, as a player's does, whether or
 		// not his answer would turn it: rolled (told to him alone, so in
@@ -177,7 +179,7 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 		// step count would tell the table which guards may cheat
 		// (rpg-project#1562, ruling 18). No beat and no wall clock: a guard
 		// decides at once.
-		if err := w.guardRollsUnderTheCup(rolled.Milestones, active); err != nil {
+		if err := w.guardRollsUnderTheCup(rolled.Events, active); err != nil {
 			return err
 		}
 		rollNo++
@@ -199,11 +201,11 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 		if answered {
 			picks = keepPicks(rules, faces, &rule)
 		}
-		keep, err := w.table.Keep(&tablegame.KeepInput{Seat: hand.Active, Picks: picks})
+		keep, err := w.move(&handplay.MoveInput{Player: hand.Active, Move: moveKeep, Picks: picks, At: engineAt(time.Time{})})
 		if err != nil {
-			return fmt.Errorf("tableplay: %w", err)
+			return err
 		}
-		if err := w.record(keep.Milestones, "", keep); err != nil {
+		if err := w.record(keep.Events, ""); err != nil {
 			return err
 		}
 	}
@@ -216,19 +218,19 @@ func (w *work) foldGuard(guard string) error {
 	if w.data.Cup != nil && w.data.Cup.Seat == guard {
 		w.data.Cup = nil
 	}
-	folded, err := w.table.Fold(&tablegame.FoldInput{Seat: core.EntityID(guard)})
+	folded, err := w.fold(guard)
 	if err != nil {
-		return fmt.Errorf("tableplay: %w", err)
+		return err
 	}
 
-	return w.record(folded.Milestones, "", nil)
+	return w.record(folded, "")
 }
 
 // settleIfReady settles a ready hand: a player's payout becomes a wallet
 // change, a guard's goes into its purse, and the hand is counted.
 func (w *work) settleIfReady() error {
 	hand, err := w.table.Hand()
-	if errors.Is(err, tablegame.ErrNoHand) {
+	if errors.Is(err, handplay.ErrNotNow) {
 		return nil
 	}
 	if err != nil {
@@ -237,12 +239,12 @@ func (w *work) settleIfReady() error {
 	if !hand.Ready {
 		return nil
 	}
-	settled, err := w.table.Settle(&tablegame.SettleInput{})
+	settled, err := w.table.Settle(&handplay.SettleInput{})
 	if err != nil {
 		return fmt.Errorf("tableplay: %w", err)
 	}
-	for _, p := range settled.Payouts {
-		member := string(p.Seat)
+	for _, p := range settled.Shares {
+		member := string(p.Player)
 		if isGuard(w.data.Settings, member) {
 			w.data.Purses[member] += p.Amount
 		} else {
@@ -251,7 +253,7 @@ func (w *work) settleIfReady() error {
 	}
 	w.data.Hands++
 	result := HandResult{Hand: w.data.Hands, Pot: hand.Pot, Carry: settled.Carry}
-	for _, r := range settled.Results {
+	for _, r := range hand.Seats {
 		result.Seats = append(result.Seats, ResultSeat{
 			Member: string(r.Seat), Kept: slices.Clone(r.Kept), Done: r.Done, Total: r.Total,
 		})
@@ -259,21 +261,21 @@ func (w *work) settleIfReady() error {
 	for _, winner := range settled.Winners {
 		result.Winners = append(result.Winners, string(winner))
 	}
-	for _, p := range settled.Payouts {
-		result.Paid = append(result.Paid, Payment{Member: string(p.Seat), Amount: p.Amount})
+	for _, p := range settled.Shares {
+		result.Paid = append(result.Paid, Payment{Member: string(p.Player), Amount: p.Amount})
 	}
 	w.data.Results = keepResult(w.data.Results, result)
-	return w.record(settled.Milestones, "", nil)
+	return w.record(append(settled.Events, w.passButton()), "")
 }
 
 // guardRollsUnderTheCup records a guard's roll as a player's goes under the
 // cup: the faces told to him alone, a cupped step told to every other seat.
 // The cup is the table's own for the moment only: [work.guardShows] lifts it
 // inside the same move, so no saved sitting ever holds a guard's cup.
-func (w *work) guardRollsUnderTheCup(milestones []tablegame.Milestone, guard string) error {
+func (w *work) guardRollsUnderTheCup(events []handplay.Event, guard string) error {
 	w.data.Cup = &Cup{Seat: guard}
 	w.cupper = guard
-	err := w.record(milestones, "", nil)
+	err := w.record(events, "")
 	w.cupper = ""
 
 	return err
@@ -282,6 +284,9 @@ func (w *work) guardRollsUnderTheCup(milestones []tablegame.Milestone, guard str
 // guardShows brings a guard's roll up in front of the whole table: one public
 // shown step carrying the faces as they are now, never slow.
 func (w *work) guardShows(guard string) error {
+	if _, err := w.move(&handplay.MoveInput{Player: core.EntityID(guard), Move: moveShow, At: engineAt(time.Time{})}); err != nil {
+		return err
+	}
 	hand, err := w.table.Hand()
 	if err != nil {
 		return fmt.Errorf("tableplay: %w", err)

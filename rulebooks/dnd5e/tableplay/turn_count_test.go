@@ -192,9 +192,14 @@ func (s *WatchSuite) TestTurnsLeftIsOnMyOwnSeatOnly() {
 func (s *WatchSuite) TestAnOldTurnedListLoadsAsOneTurnEach() {
 	data, c := s.scene([]string{"ana", "bo"}, limit(2))
 	// The old shape: a sitting saved with the list of the seats that turned.
+	// ana turns once for real, so the game's own count agrees; her count is
+	// then written as the old list.
+	turned, err := s.turn(data, c)
+	s.Require().NoError(err)
 	var old map[string]json.RawMessage
-	s.Require().NoError(json.Unmarshal([]byte(marshal(s.T(), data)), &old))
+	s.Require().NoError(json.Unmarshal([]byte(marshal(s.T(), turned.Data)), &old))
 	s.Require().NotContains(old, "turned")
+	delete(old, "turns")
 	old["turned"] = json.RawMessage(`["ana"]`)
 	raw, err := json.Marshal(old)
 	s.Require().NoError(err)
@@ -216,8 +221,11 @@ func (s *WatchSuite) TestAnOldTurnedListLoadsAsOneTurnEach() {
 
 	// And at a limit of one, the old list is already at it.
 	limited, c2 := s.scene([]string{"ana", "bo"}, limit(1))
+	usedOne, err := s.turn(limited, c2)
+	s.Require().NoError(err)
 	var again map[string]json.RawMessage
-	s.Require().NoError(json.Unmarshal([]byte(marshal(s.T(), limited)), &again))
+	s.Require().NoError(json.Unmarshal([]byte(marshal(s.T(), usedOne.Data)), &again))
+	delete(again, "turns")
 	again["turned"] = json.RawMessage(`["ana"]`)
 	raw, err = json.Marshal(again)
 	s.Require().NoError(err)
@@ -238,7 +246,7 @@ func (s *WatchSuite) TestTurnsClearWhenTheHandCloses() {
 	shown := showIt(s.T(), second.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Data: shown, Member: "ana", Picks: keepAll(), Roller: threes{}})
 	s.Require().NoError(err)
-	s.Nil(kept.Data.Table.Hand, "the hand settled")
+	s.Nil(mustView(kept.Data).Hand, "the hand settled")
 	s.Empty(kept.Data.Turns, "the counts are gone with the hand")
 }
 

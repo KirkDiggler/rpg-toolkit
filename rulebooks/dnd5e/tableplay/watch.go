@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
 // bothName names the source that puts both rolls of a seat that watches and
@@ -122,11 +124,11 @@ func Watch(ctx context.Context, in *WatchInput) (*WatchOutput, error) {
 	if err := w.refuseSeat(in.Member); err != nil {
 		return nil, err
 	}
-	hand, err := w.table.Hand()
+	hand, err := w.hand()
 	if err != nil {
-		return nil, fmt.Errorf("%w", ErrNoHand)
+		return nil, err
 	}
-	if !slices.ContainsFunc(hand.Seats, func(s tablegame.SeatView) bool { return string(s.Seat) == in.Member }) {
+	if !slices.ContainsFunc(hand.Seats, func(s handplay.SeatView) bool { return string(s.Seat) == in.Member }) {
 		return nil, fmt.Errorf("%w: %s is not in this hand", ErrNotSeated, in.Member)
 	}
 	if _, watching := w.data.Watch[in.Member]; watching {
@@ -136,9 +138,15 @@ func Watch(ctx context.Context, in *WatchInput) (*WatchOutput, error) {
 	if w.data.Turns[in.Member] > 0 {
 		ask.Imposed = []Situation{both(in.Member)}
 	}
+	if _, err := w.openAsk(&handplay.MoveInput{Player: core.EntityID(in.Member), Move: moveWatch, At: engineAt(time.Time{})}); err != nil {
+		return nil, err
+	}
 	score, err := in.Checker.RollSkill(ctx, ask)
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %s watches: %w", in.Member, err)
+	}
+	if err := w.answerAsk(core.EntityID(in.Member), askWatch, score.Total); err != nil {
+		return nil, err
 	}
 	if w.data.Watch == nil {
 		w.data.Watch = map[string]Score{}
@@ -221,11 +229,14 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 	if cheat.UsesPerHand > 0 && turnsSoFar >= cheat.UsesPerHand {
 		return nil, fmt.Errorf("%w: %s", ErrAlreadyTurned, in.Member)
 	}
-	set, err := w.table.SetFace(&tablegame.SetFaceInput{
-		Seat: core.EntityID(in.Member), Zone: tablegame.ZoneRolled, Index: in.Index, Face: in.Face,
+	if err := w.checkTurn(in.Member, in.Index, in.Face); err != nil {
+		return nil, err
+	}
+	set, err := w.openAsk(&handplay.MoveInput{
+		Player: core.EntityID(in.Member), Move: cheat.Name, Index: in.Index, Face: in.Face, At: engineAt(time.Time{}),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("tableplay: %w", err)
+		return nil, err
 	}
 
 	standing, watching := w.data.Watch[in.Member]
@@ -237,12 +248,18 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %s turns: %w", in.Member, err)
 	}
+	if err := w.answerAsk(core.EntityID(in.Member), skill, roll.Total); err != nil {
+		return nil, err
+	}
 	if watching && turnsSoFar == 0 {
 		worse, err := in.Checker.Worsen(ctx, &WorsenAsk{Score: standing, Situation: both(in.Member)})
 		if err != nil {
 			return nil, fmt.Errorf("tableplay: %s watches and turns: %w", in.Member, err)
 		}
 		w.data.Watch[in.Member] = Score{Total: worse.Total, Roll: slices.Clone(worse.Roll)}
+		if err := w.setWatchScore(core.EntityID(in.Member), worse.Total); err != nil {
+			return nil, err
+		}
 	}
 	if w.data.Turns == nil {
 		w.data.Turns = map[string]int{}
@@ -252,7 +269,7 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 	w.teller = in.Teller
 	if err := w.tellTurn(ctx, in.Checker, in.Member, roll.Total, Step{
 		Kind: StepTurned, Seat: in.Member, Told: []string{in.Member},
-		From: set.From, To: in.Face, Die: in.Index + 1, Roll: slices.Clone(roll.Roll),
+		From: set, To: in.Face, Die: in.Index + 1, Roll: slices.Clone(roll.Roll),
 	}); err != nil {
 		return nil, err
 	}
@@ -319,7 +336,7 @@ func (w *work) tellTurn(ctx context.Context, checker Checker, turner string, tot
 func (w *work) compare(ctx context.Context, checker Checker, turner string, total int) ([]SeatScore, []string, error) {
 	var scores []SeatScore
 	var beaten []string
-	for _, seat := range w.data.Table.Seats {
+	for _, seat := range w.data.Seats {
 		member := string(seat)
 		if member == turner {
 			continue
@@ -362,9 +379,15 @@ func allowedCheat(settings Settings) (Cheat, bool) {
 // WHO IS TOLD: no one. The watched step is record only; the guard has no
 // screen, and nobody learns from step kinds or counts which guards watch.
 func (w *work) guardWatchRoll(ctx context.Context, guard string, checker Checker) error {
+	if _, err := w.openAsk(&handplay.MoveInput{Player: core.EntityID(guard), Move: moveWatch, At: engineAt(time.Time{})}); err != nil {
+		return err
+	}
 	score, err := checker.RollSkill(ctx, &SkillAsk{Member: guard, Skill: "perception"})
 	if err != nil {
 		return fmt.Errorf("tableplay: guard %s watches: %w", guard, err)
+	}
+	if err := w.answerAsk(core.EntityID(guard), askWatch, score.Total); err != nil {
+		return err
 	}
 	if w.data.Watch == nil {
 		w.data.Watch = map[string]Score{}
@@ -412,11 +435,11 @@ func (w *work) turnWorst(ctx context.Context, guard string, checker Checker) (tu
 	if skill == "" {
 		skill = defaultCheatSkill
 	}
-	set, err := w.table.SetFace(&tablegame.SetFaceInput{
-		Seat: core.EntityID(guard), Zone: tablegame.ZoneRolled, Index: index, Face: face,
+	set, err := w.openAsk(&handplay.MoveInput{
+		Player: core.EntityID(guard), Move: cheat.Name, Index: index, Face: face, At: engineAt(time.Time{}),
 	})
 	if err != nil {
-		return false, "", fmt.Errorf("tableplay: %w", err)
+		return false, "", err
 	}
 	standing, watching := w.data.Watch[guard]
 	ask := &SkillAsk{Member: guard, Skill: skill}
@@ -427,12 +450,18 @@ func (w *work) turnWorst(ctx context.Context, guard string, checker Checker) (tu
 	if err != nil {
 		return false, "", fmt.Errorf("tableplay: %s turns: %w", guard, err)
 	}
+	if err := w.answerAsk(core.EntityID(guard), skill, roll.Total); err != nil {
+		return false, "", err
+	}
 	if watching && turnsSoFar == 0 {
 		worse, err := checker.Worsen(ctx, &WorsenAsk{Score: standing, Situation: both(guard)})
 		if err != nil {
 			return false, "", fmt.Errorf("tableplay: %s watches and turns: %w", guard, err)
 		}
 		w.data.Watch[guard] = Score{Total: worse.Total, Roll: slices.Clone(worse.Roll)}
+		if err := w.setWatchScore(core.EntityID(guard), worse.Total); err != nil {
+			return false, "", err
+		}
 	}
 	if w.data.Turns == nil {
 		w.data.Turns = map[string]int{}
@@ -441,7 +470,7 @@ func (w *work) turnWorst(ctx context.Context, guard string, checker Checker) (tu
 
 	if err := w.tellTurn(ctx, checker, guard, roll.Total, Step{
 		Kind: StepTurned, Seat: guard, Told: []string{guard},
-		From: set.From, To: face, Die: index + 1, Roll: slices.Clone(roll.Roll),
+		From: set, To: face, Die: index + 1, Roll: slices.Clone(roll.Roll),
 	}); err != nil {
 		return false, "", err
 	}
@@ -479,4 +508,68 @@ func worstToBest(rules tablegame.Rules, rolled []int) (index, face int, ok bool)
 	}
 
 	return index, face, true
+}
+
+// openAsk makes the move of the game that opens an ask: a watch, or a cheat's
+// turn of a die, which the game carries out on the dice before it asks. It
+// returns the face the die showed before, for a turn (0 for a watch).
+func (w *work) openAsk(in *handplay.MoveInput) (from int, err error) {
+	out, err := w.move(in)
+	if err != nil {
+		return 0, err
+	}
+	for _, e := range out.Events {
+		if e.Kind == handplay.FaceSet {
+			from = e.From
+		}
+	}
+
+	return from, w.record(out.Events, "")
+}
+
+// answerAsk gives the game the number the checker rolled for the ask it opened.
+func (w *work) answerAsk(player core.EntityID, key string, total int) error {
+	out, err := w.table.Answer(&handplay.AnswerInput{Player: player, Key: key, Total: total})
+	if err != nil {
+		return fmt.Errorf("tableplay: %w", err)
+	}
+
+	return w.record(out.Events, "")
+}
+
+// setWatchScore makes the game's `watch` score of a seat the total given: the
+// roll made again at disadvantage replaces the one the answer stored, so the
+// game's score is always the table's record.
+func (w *work) setWatchScore(player core.EntityID, total int) error {
+	held, err := w.table.Score(scoreWatch, player)
+	if err != nil {
+		return fmt.Errorf("tableplay: %w", err)
+	}
+	if _, err := w.table.AddToScore(&handplay.AddToScoreInput{Player: player, Score: scoreWatch, Amount: total - held}); err != nil {
+		return fmt.Errorf("tableplay: %w", err)
+	}
+
+	return nil
+}
+
+// checkTurn refuses a turn of a die that is not under the cup, or to a face the
+// die does not have, in the table's own words.
+func (w *work) checkTurn(member string, index, face int) error {
+	hand, err := w.hand()
+	if err != nil {
+		return err
+	}
+	for _, hs := range hand.Seats {
+		if string(hs.Seat) != member {
+			continue
+		}
+		if index < 0 || index >= len(hs.Rolled) {
+			return fmt.Errorf("tableplay: %w: index %d of %d in rolled", tablegame.ErrBadPick, index, len(hs.Rolled))
+		}
+	}
+	if sides := w.data.Settings.Game.Rules.Sides; face < 1 || face > sides {
+		return fmt.Errorf("tableplay: %w: %d is outside 1..%d", tablegame.ErrBadFace, face, sides)
+	}
+
+	return nil
 }

@@ -19,12 +19,12 @@ func TestConservationSuite(t *testing.T) { suite.Run(t, new(ConservationSuite)) 
 
 // coins is every coin the table holds: purses, carry and the open pot.
 func coins(d tableplay.SittingData) int {
-	n := d.Table.Carry
+	n := mustView(d).Carry
 	for _, p := range d.Purses {
 		n += p
 	}
-	if d.Table.Hand != nil {
-		n += d.Table.Hand.Pot
+	if h := mustView(d).Hand; h != nil {
+		n += h.Pot
 	}
 	return n
 }
@@ -79,7 +79,7 @@ func rollAndKeepAll(s *ConservationSuite, faces ...int) func(*ledger, tableplay.
 		})
 		r.NoError(err)
 		l.check(kept.Data, kept.Wallets, "keep")
-		r.Nil(kept.Data.Table.Hand)
+		r.Nil(mustView(kept.Data).Hand)
 		return kept.Data
 	}
 }
@@ -109,7 +109,7 @@ func (s *ConservationSuite) TestCoinsAreConserved() {
 			[]rollCall{{5, 6, []int{3, 3, 3, 3, 3}, nil}},
 			[]rollCall{sixes(5), sixes(4), sixes(3), sixes(2), sixes(1)},
 		))
-		s.Equal(1, out.Table.Carry)
+		s.Equal(1, mustView(out).Carry)
 	})
 }
 
@@ -161,7 +161,7 @@ func (s *ConservationSuite) TestCoinsAreConservedByEveryTool() {
 	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: d})
 	r.NoError(err)
 	l.check(called.Data, called.Wallets, "call off")
-	r.Nil(called.Data.Table.Hand)
+	r.Nil(mustView(called.Data).Hand)
 	d = called.Data
 
 	for name, step := range map[string]func() (tableplay.SittingData, []tableplay.WalletChange){

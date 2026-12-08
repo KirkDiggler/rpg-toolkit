@@ -5,13 +5,11 @@ package tableplay
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"sort"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
 // The table tools act on a table from outside a seat. They hold no opinion
@@ -25,19 +23,6 @@ const ToPot = "pot"
 
 // publicStep puts a step on the story with the public view: every cup hidden.
 func (w *work) publicStep(st Step) error { return w.stepFor(st, sight{}) }
-
-// openHand is the open hand's view, or ErrNoHand.
-func (w *work) openHand() (*tablegame.HandView, error) {
-	hand, err := w.table.Hand()
-	if errors.Is(err, tablegame.ErrNoHand) {
-		return nil, fmt.Errorf("%w", ErrNoHand)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("tableplay: %w", err)
-	}
-
-	return hand, nil
-}
 
 // pay moves coins to a member: a wallet change for a player, the purse for a
 // guard, recorded under the guard's member whether or not it is still seated.
@@ -93,21 +78,21 @@ func FoldSeat(ctx context.Context, in *FoldSeatInput) (*FoldSeatOutput, error) {
 		return nil, err
 	}
 	w.teller = in.Teller
-	hand, err := w.openHand()
+	hand, err := w.hand()
 	if err != nil {
 		return nil, err
 	}
-	if !slices.ContainsFunc(hand.Seats, func(s tablegame.SeatView) bool { return string(s.Seat) == in.Member }) {
+	if !slices.ContainsFunc(hand.Seats, func(s handplay.SeatView) bool { return string(s.Seat) == in.Member }) {
 		return nil, fmt.Errorf("%w: %s", ErrNotInHand, in.Member)
 	}
 	if w.data.Cup != nil && w.data.Cup.Seat == in.Member {
 		w.data.Cup = nil
 	}
-	folded, err := w.table.Fold(&tablegame.FoldInput{Seat: core.EntityID(in.Member)})
+	folded, err := w.fold(in.Member)
 	if err != nil {
-		return nil, fmt.Errorf("tableplay: %w", err)
+		return nil, err
 	}
-	if err := w.record(folded.Milestones, "", nil); err != nil {
+	if err := w.record(folded, ""); err != nil {
 		return nil, err
 	}
 	if err := w.finish(ctx, in.Roller, in.Checker); err != nil {
@@ -261,7 +246,7 @@ func Award(_ context.Context, in *AwardInput) (*AwardOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	hand, err := w.openHand()
+	hand, err := w.hand()
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +256,7 @@ func Award(_ context.Context, in *AwardInput) (*AwardOutput, error) {
 	if !w.seated(in.Member) {
 		return nil, fmt.Errorf("%w: %s", ErrNotSeated, in.Member)
 	}
-	if _, err := w.table.TakeFromPot(&tablegame.TakeFromPotInput{Amount: in.Amount}); err != nil {
+	if _, err := w.table.TakeFromPot(&handplay.TakeFromPotInput{Amount: in.Amount}); err != nil {
 		return nil, fmt.Errorf("tableplay: %w", err)
 	}
 	w.pay(in.Member, in.Amount)
@@ -321,7 +306,7 @@ func Fine(_ context.Context, in *FineInput) (*FineOutput, error) {
 		return nil, fmt.Errorf("%w: %d is below 1", ErrBadAmount, in.Amount)
 	}
 	if in.To == ToPot {
-		if _, err := w.openHand(); err != nil {
+		if _, err := w.hand(); err != nil {
 			return nil, err
 		}
 	} else if !w.seated(in.To) {
@@ -341,7 +326,7 @@ func Fine(_ context.Context, in *FineInput) (*FineOutput, error) {
 		w.wallets = append(w.wallets, WalletChange{Member: in.Member, Delta: -in.Amount})
 	}
 	if in.To == ToPot {
-		if _, err := w.table.AddToPot(&tablegame.AddToPotInput{Amount: in.Amount}); err != nil {
+		if _, err := w.table.AddToPot(&handplay.AddToPotInput{Amount: in.Amount}); err != nil {
 			return nil, fmt.Errorf("tableplay: %w", err)
 		}
 	} else {
@@ -380,11 +365,11 @@ func CallOff(_ context.Context, in *CallOffInput) (*CallOffOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	hand, err := w.openHand()
+	hand, err := w.hand()
 	if err != nil {
 		return nil, err
 	}
-	called, err := w.table.CallOff(&tablegame.CallOffInput{})
+	called, err := w.table.CallOff(&handplay.CallOffInput{Stake: w.data.Settings.Stake.Copper})
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %w", err)
 	}
@@ -395,7 +380,7 @@ func CallOff(_ context.Context, in *CallOffInput) (*CallOffOutput, error) {
 	w.data.Results = keepResult(w.data.Results, HandResult{
 		Hand: w.data.Hands, Pot: hand.Pot, Carry: called.Carry, Voided: true,
 	})
-	if err := w.record(called.Milestones, "", nil); err != nil {
+	if err := w.record(append(called.Events, w.passButton()), ""); err != nil {
 		return nil, err
 	}
 
@@ -426,7 +411,7 @@ func Close(_ context.Context, in *CloseInput) (*CloseOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := w.table.Hand(); err == nil {
+	if w.handOpen() {
 		return nil, fmt.Errorf("%w", ErrHandOpen)
 	}
 	if w.data.Closed {

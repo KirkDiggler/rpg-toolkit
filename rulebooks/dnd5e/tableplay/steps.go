@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"slices"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
 // StepKind names one thing that happened at the table.
@@ -143,48 +143,47 @@ type StepNote struct {
 	Holders []string
 }
 
-// stepFor maps one leaf milestone to a step, without its view. SeatDone and
-// HandReady make no step (ok is false): SeatDone is told by the kept step's
-// Done and Total, and a ready hand settles at once. dealer names the seat
-// that opened the hand; keep is the leaf's output when the milestone came
-// from Keep; table is read for the faces a seat has kept.
-func stepFor(m tablegame.Milestone, dealer string, keep *tablegame.KeepOutput, table *tablegame.Table) (Step, bool) {
-	seat := string(m.Seat)
-	switch m.Kind {
-	case tablegame.SeatTaken:
+// stepFor maps one event of the game, or of the table itself, to a step,
+// without its view. The game's own bookkeeping (a face set, a seat done, the
+// hand ready, coins added to or taken from the pot) makes no step: a kept step
+// tells a seat done by its Done and Total, and a ready hand settles at once.
+// dealer names the seat that opened the hand; table is read for what a seat
+// has kept.
+func stepFor(e handplay.Event, dealer string, table *handplay.Table) (Step, bool) {
+	seat := string(e.Seat)
+	switch e.Kind {
+	case eventSeatTaken:
 		return Step{Kind: StepSat, Seat: seat}, true
-	case tablegame.SeatLeft:
+	case eventSeatLeft:
 		return Step{Kind: StepLeft, Seat: seat}, true
-	case tablegame.SeatFolded:
+	case handplay.SeatFolded:
 		return Step{Kind: StepFolded, Seat: seat}, true
-	case tablegame.HandOpened:
-		return Step{Kind: StepDealt, Seat: dealer, Amount: m.Amount}, true
-	case tablegame.TurnStarted:
+	case handplay.HandOpened:
+		return Step{Kind: StepDealt, Seat: dealer, Amount: e.Amount}, true
+	case handplay.TurnStarted:
 		return Step{Kind: StepTurn, Seat: seat}, true
-	case tablegame.Rolled:
-		return Step{Kind: StepRolled, Seat: seat, Faces: slices.Clone(m.Faces)}, true
-	case tablegame.Kept:
-		st := Step{Kind: StepKept, Seat: seat, Faces: slices.Clone(m.Faces)}
-		if keep != nil {
-			st.Done, st.Total = keep.Done, keep.Total
-		}
+	case handplay.Rolled:
+		return Step{Kind: StepRolled, Seat: seat, Faces: slices.Clone(e.Faces)}, true
+	case handplay.Kept:
+		st := Step{Kind: StepKept, Seat: seat, Faces: slices.Clone(e.Faces)}
 		if hand, err := table.Hand(); err == nil {
 			for _, hs := range hand.Seats {
-				if hs.Seat == m.Seat {
+				if hs.Seat == e.Seat {
 					st.Kept = slices.Clone(hs.Kept)
+					st.Done, st.Total = hs.Done, hs.Total
 				}
 			}
 		}
 		return st, true
-	case tablegame.Paid:
-		return Step{Kind: StepPaid, Seat: seat, Amount: m.Amount}, true
-	case tablegame.Settled:
+	case handplay.Paid:
+		return Step{Kind: StepPaid, Seat: seat, Amount: e.Amount}, true
+	case handplay.Settled:
 		return Step{Kind: StepSettled}, true
-	case tablegame.HandVoided:
-		return Step{Kind: StepVoided, Amount: m.Amount}, true
-	case tablegame.HandCalledOff:
-		return Step{Kind: StepCalledOff, Amount: m.Amount}, true
-	case tablegame.ButtonMoved:
+	case handplay.HandVoided:
+		return Step{Kind: StepVoided, Amount: e.Amount}, true
+	case handplay.HandCalledOff:
+		return Step{Kind: StepCalledOff, Amount: e.Amount}, true
+	case eventButtonMoved:
 		return Step{Kind: StepButton, Seat: seat}, true
 	default:
 		return Step{}, false

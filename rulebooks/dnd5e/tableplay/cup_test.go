@@ -11,7 +11,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -252,26 +252,28 @@ func (s *CupSuite) TestLeavingUnderTheCupWhileTheHandGoesOnClearsIt() {
 
 	left, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: down, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
-	s.NotNil(left.Data.Table.Hand, "bo is still to play: the hand goes on")
+	s.NotNil(mustView(left.Data).Hand, "bo is still to play: the hand goes on")
 	s.Nil(left.Data.Cup)
 }
 
 func (s *CupSuite) TestTheCupIsClearedWhenTheHandCloses() {
 	// a hand of ana and bo alone (the guards could not cover), with ana's roll
 	// under the cup: bo leaving closes it, and the cup must not outlive it.
-	data := newTable(s.T(), messHall(), "ana", "bo")
-	data.Table.Hand = &tablegame.HandData{
-		Stake: 20, Pot: 40, Active: 0,
-		Seats: []tablegame.HandSeatData{
-			{Seat: "ana", Rolled: []int{3, 3, 3, 3, 3}},
-			{Seat: "bo"},
-		},
+	settings := messHall()
+	for i := range settings.Seats {
+		settings.Seats[i].Purse = currency.FromCopper(0) // the guards cannot cover the stake
 	}
-	data.Cup = &tableplay.Cup{Seat: "ana", RolledAt: rolledAt}
+	data := newTable(s.T(), settings, "ana", "bo")
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", Wallets: map[string]int{"ana": 100, "bo": 100}, Roller: threes{},
+	})
+	s.Require().NoError(err)
+	data = s.rolledWith(dealt.Data, threes{}).Data
+	s.Require().NotNil(data.Cup)
 
 	left, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "bo", Roller: threes{}})
 	s.Require().NoError(err)
-	s.Nil(left.Data.Table.Hand, "the hand closed")
+	s.Nil(mustView(left.Data).Hand, "the hand closed")
 	s.Equal(1, left.Data.Hands)
 	s.Nil(left.Data.Cup)
 }

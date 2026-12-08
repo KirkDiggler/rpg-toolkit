@@ -148,7 +148,7 @@ func (w *work) answerFor(guard string, moment Moment, raw json.RawMessage) (Answ
 
 // tellSat tells every guard seated that someone sat down.
 func (w *work) tellSat(ctx context.Context, sitter string) error {
-	for _, seat := range w.data.Table.Seats {
+	for _, seat := range w.data.Seats {
 		guard := string(seat)
 		if guard == sitter || !isGuard(w.data.Settings, guard) {
 			continue

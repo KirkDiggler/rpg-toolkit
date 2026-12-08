@@ -21,8 +21,8 @@ func (s *SettingsSuite) TestNewSitting() {
 	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: messHall()})
 	s.Require().NoError(err)
 
-	s.Equal([]core.EntityID{"guard-a", "guard-b"}, out.Data.Table.Seats)
-	s.Equal(core.EntityID("guard-a"), out.Data.Table.Button)
+	s.Equal([]core.EntityID{"guard-a", "guard-b"}, out.Data.Seats)
+	s.Equal(core.EntityID("guard-a"), out.Data.Button)
 	s.Equal(map[string]int{"guard-a": 300, "guard-b": 300}, out.Data.Purses)
 	s.Equal(0, out.Data.Hands)
 	s.Nil(out.Steps)
