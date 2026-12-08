@@ -84,6 +84,22 @@ func (s *GuardCupSuite) TestASittingSavedMidHandLoadsAndContinues() {
 	var top map[string]json.RawMessage
 	s.Require().NoError(json.Unmarshal(raw, &top))
 	s.NotContains(top, "cup", "the saved sitting holds no cup of the table's")
+	// and, as strongly as "no cup anywhere" was: no player's cup place on the
+	// board holds a piece, and no seat of the hand is under the cup.
+	s.Require().NotNil(data.Play.Board)
+	places := 0
+	for _, player := range data.Play.Board.Players {
+		for _, place := range player.Places {
+			if place.Place == "cup" {
+				places++
+				s.Empty(place.Pieces, "%s's cup place holds nothing", player.Player)
+			}
+		}
+	}
+	s.Positive(places, "the board has cup places to look in")
+	for _, seat := range mustView(data).Hand.Seats {
+		s.False(seat.UnderCup, seat.Member)
+	}
 	var loaded tableplay.SittingData
 	s.Require().NoError(json.Unmarshal(raw, &loaded))
 	s.Equal(string(raw), marshal(s.T(), loaded), "load and save: byte-identical")

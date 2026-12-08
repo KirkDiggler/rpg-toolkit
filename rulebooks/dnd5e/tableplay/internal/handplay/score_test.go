@@ -61,3 +61,33 @@ func TestAScoreVerbRefusesWithItsReasonAndChangesNothing(t *testing.T) {
 	_, err = idle.AddToScore(&handplay.AddToScoreInput{Player: alice, Score: "watch", Amount: 1})
 	assert.ErrorIs(t, err, handplay.ErrNotNow)
 }
+
+func TestTheSavedGameBetweenHandsHoldsNoPerHandState(t *testing.T) {
+	tb := newTable(t)
+	opened(t, tb, 5, alice, bram)
+	_, err := tb.Move(&handplay.MoveInput{Player: bram, Move: "watch", At: t0})
+	require.NoError(t, err)
+	_, err = tb.Answer(&handplay.AnswerInput{Player: bram, Key: "perception", Total: 14})
+	require.NoError(t, err)
+	// positive first: a hand open is saved as it stands, watch and all.
+	open := tb.ToDataBetweenHands()
+	assert.Equal(t, tb.ToData(), open)
+	assert.Equal(t, 14, open.Game.PerPlayer["watch"][bram])
+
+	s := sit(t, tb)
+	s.all(alice, 1, 1, 1, 1, 1)
+	s.all(bram, 2, 2, 2, 2, 2)
+	s.settle()
+	live := tb.ToData()
+	require.NotEmpty(t, live.Game.Made, "the game itself keeps the marks until the next hand")
+	assert.Equal(t, 14, live.Game.PerPlayer["watch"][bram])
+
+	saved := tb.ToDataBetweenHands()
+	assert.Empty(t, saved.Game.Made)
+	assert.Equal(t, 0, saved.Game.PerPlayer["watch"][bram], "a per-hand score is back at its start")
+	assert.Equal(t, 3, saved.Game.PerPlayer["palm-uses"][alice])
+	assert.Equal(t, live.Game.Shared, saved.Game.Shared, "the pot is not per hand")
+	assert.Equal(t, live, tb.ToData(), "saving changes nothing in the table")
+	_, err = handplay.Load(saved, ladysFavor())
+	assert.NoError(t, err, "and what is saved loads")
+}

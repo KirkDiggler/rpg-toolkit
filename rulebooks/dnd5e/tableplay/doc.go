@@ -3,8 +3,11 @@
 
 // Package tableplay is what a D&D table adds to a dice game: coins as money, guards' purses, how a guard plays, and who is dealt in.
 //
-// The game in progress, its seats, button, kept dice and pot, belongs to
-// play/tablegame. This package seats guards and players at an authored table,
+// The game in progress, its dice and its pot, is a play/game run on
+// play/pieces and a play/clock Turn, driven here through the internal
+// handplay engine; the authored game is built from the table's settings in
+// definition.go. This package keeps the seats and the button, and seats guards
+// and players at an authored table,
 // takes stakes in coins, plays the guards' seats by one keep rule, and settles
 // each hand into wallet changes for players and purse changes for guards.
 //

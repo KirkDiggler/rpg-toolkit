@@ -229,6 +229,9 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 	if cheat.UsesPerHand > 0 && turnsSoFar >= cheat.UsesPerHand {
 		return nil, fmt.Errorf("%w: %s", ErrAlreadyTurned, in.Member)
 	}
+	if err := w.checkTurn(in.Member, in.Index, in.Face); err != nil {
+		return nil, err
+	}
 	set, err := w.openAsk(&handplay.MoveInput{
 		Player: core.EntityID(in.Member), Move: cheat.Name, Index: in.Index, Face: in.Face, At: engineAt(time.Time{}),
 	})
@@ -544,6 +547,28 @@ func (w *work) setWatchScore(player core.EntityID, total int) error {
 	}
 	if _, err := w.table.AddToScore(&handplay.AddToScoreInput{Player: player, Score: scoreWatch, Amount: total - held}); err != nil {
 		return fmt.Errorf("tableplay: %w", err)
+	}
+
+	return nil
+}
+
+// checkTurn refuses a turn of a die that is not under the cup, or to a face the
+// die does not have, in the table's own words.
+func (w *work) checkTurn(member string, index, face int) error {
+	hand, err := w.hand()
+	if err != nil {
+		return err
+	}
+	for _, hs := range hand.Seats {
+		if string(hs.Seat) != member {
+			continue
+		}
+		if index < 0 || index >= len(hs.Rolled) {
+			return fmt.Errorf("tableplay: %w: index %d of %d in rolled", tablegame.ErrBadPick, index, len(hs.Rolled))
+		}
+	}
+	if sides := w.data.Settings.Game.Rules.Sides; face < 1 || face > sides {
+		return fmt.Errorf("tableplay: %w: %d is outside 1..%d", tablegame.ErrBadFace, face, sides)
 	}
 
 	return nil

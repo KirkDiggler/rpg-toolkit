@@ -144,6 +144,7 @@ func (s *WatchSuite) TestBarDoesNotUnseat() {
 	s.Require().NoError(err)
 	s.Contains(out.Data.Seats, core.EntityID("bo"), "bo is still seated")
 	s.Equal(data.Seats, out.Data.Seats, "the table is untouched")
+	s.Equal(data.Button, out.Data.Button, "the table is untouched")
 	s.Equal(data.Play, out.Data.Play, "the table is untouched")
 }
 

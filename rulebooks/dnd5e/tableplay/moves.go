@@ -288,7 +288,7 @@ func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 	if w.data.Cup != nil {
 		return nil, fmt.Errorf("%w: %s", ErrNotShown, w.data.Cup.Seat)
 	}
-	if err := w.mustHaveRolled(hand, in.Member); err != nil {
+	if err := w.checkKeep(hand, in.Member, in.Picks); err != nil {
 		return nil, err
 	}
 	keep, err := w.move(&handplay.MoveInput{Player: core.EntityID(in.Member), Move: moveKeep, Picks: in.Picks, At: engineAt(time.Time{})})
@@ -452,11 +452,29 @@ func oldName(err error) error {
 	return fmt.Errorf("tableplay: %w: %w", old, err)
 }
 
-// mustHaveRolled refuses a keep when the seat has nothing showing.
-func (w *work) mustHaveRolled(hand *handplay.HandView, member string) error {
+// checkKeep refuses a keep the table has always refused, in the table's own
+// words and in the order it did: nothing showing, a pick out of range or
+// repeated, too few kept. The engine refuses the same keeps (with its own
+// words), so this is only the sentences.
+func (w *work) checkKeep(hand *handplay.HandView, member string, picks []int) error {
 	for _, hs := range hand.Seats {
-		if string(hs.Seat) == member && len(hs.Rolled) == 0 {
+		if string(hs.Seat) != member {
+			continue
+		}
+		showing := len(hs.Rolled)
+		if showing == 0 {
 			return fmt.Errorf("tableplay: %w: %s", tablegame.ErrMustRoll, member)
+		}
+		for i, p := range picks {
+			if p < 0 || p >= showing {
+				return fmt.Errorf("tableplay: %w: index %d of %d faces showing", tablegame.ErrBadPick, p, showing)
+			}
+			if slices.Contains(picks[:i], p) {
+				return fmt.Errorf("tableplay: %w: index %d picked twice", tablegame.ErrBadPick, p)
+			}
+		}
+		if need := min(w.data.Settings.Game.Rules.KeepAtLeast, showing); len(picks) < need {
+			return fmt.Errorf("tableplay: %w: kept %d, need at least %d", tablegame.ErrKeepTooFew, len(picks), need)
 		}
 	}
 
