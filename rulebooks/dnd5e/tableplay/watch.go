@@ -254,6 +254,9 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 			return nil, fmt.Errorf("tableplay: %s watches and turns: %w", in.Member, err)
 		}
 		w.data.Watch[in.Member] = Score{Total: worse.Total, Roll: slices.Clone(worse.Roll)}
+		if err := w.setWatchScore(core.EntityID(in.Member), worse.Total); err != nil {
+			return nil, err
+		}
 	}
 	if w.data.Turns == nil {
 		w.data.Turns = map[string]int{}
@@ -453,6 +456,9 @@ func (w *work) turnWorst(ctx context.Context, guard string, checker Checker) (tu
 			return false, "", fmt.Errorf("tableplay: %s watches and turns: %w", guard, err)
 		}
 		w.data.Watch[guard] = Score{Total: worse.Total, Roll: slices.Clone(worse.Roll)}
+		if err := w.setWatchScore(core.EntityID(guard), worse.Total); err != nil {
+			return false, "", err
+		}
 	}
 	if w.data.Turns == nil {
 		w.data.Turns = map[string]int{}
@@ -526,4 +532,19 @@ func (w *work) answerAsk(player core.EntityID, key string, total int) error {
 	}
 
 	return w.record(out.Events, "")
+}
+
+// setWatchScore makes the game's `watch` score of a seat the total given: the
+// roll made again at disadvantage replaces the one the answer stored, so the
+// game's score is always the table's record.
+func (w *work) setWatchScore(player core.EntityID, total int) error {
+	held, err := w.table.Score(scoreWatch, player)
+	if err != nil {
+		return fmt.Errorf("tableplay: %w", err)
+	}
+	if _, err := w.table.AddToScore(&handplay.AddToScoreInput{Player: player, Score: scoreWatch, Amount: total - held}); err != nil {
+		return fmt.Errorf("tableplay: %w", err)
+	}
+
+	return nil
 }

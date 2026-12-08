@@ -92,10 +92,9 @@ func openTable(d SittingData) (*handplay.Table, error) {
 }
 
 // checkRecord requires the record of the open hand to agree with the game: a
-// seat's watch roll with the game's `watch` score, and a seat's turns with the
-// cheat's uses counted down. A seat that has turned while watching has had its
-// watch roll made again at disadvantage, which the game cannot hold, so its
-// total is not compared (rpg-project#1625, gap on the re-made watch roll).
+// seat's watch roll with the game's `watch` score (a roll made again at
+// disadvantage is the score too), and a seat's turns with the cheat's uses
+// counted down.
 func checkRecord(d SittingData, table *handplay.Table) error {
 	if d.Play.Board == nil || d.Play.Game == nil {
 		return nil
@@ -103,22 +102,19 @@ func checkRecord(d SittingData, table *handplay.Table) error {
 	cheat, allowed := allowedCheat(d.Settings)
 	for _, player := range d.Play.Game.Players {
 		member := string(player)
-		turns := d.Turns[member]
-		if turns == 0 {
-			score, err := table.Score(scoreWatch, player)
-			if err != nil {
-				return fmt.Errorf("tableplay: %w", err)
-			}
-			if score != d.Watch[member].Total {
-				return invalidData("%s's watch roll is %d, and the game scores %d", member, d.Watch[member].Total, score)
-			}
+		score, err := table.Score(scoreWatch, player)
+		if err != nil {
+			return fmt.Errorf("tableplay: %w", err)
+		}
+		if score != d.Watch[member].Total {
+			return invalidData("%s's watch roll is %d, and the game scores %d", member, d.Watch[member].Total, score)
 		}
 		if allowed && cheat.UsesPerHand > 0 {
 			left, err := table.Score(usesScore(cheat.Name), player)
 			if err != nil {
 				return fmt.Errorf("tableplay: %w", err)
 			}
-			if turns != cheat.UsesPerHand-left {
+			if turns := d.Turns[member]; turns != cheat.UsesPerHand-left {
 				return invalidData("%s has turned %d times, and the game has %d of %d uses left", member, turns, left, cheat.UsesPerHand)
 			}
 		}

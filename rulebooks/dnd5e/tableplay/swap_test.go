@@ -242,3 +242,28 @@ func TestNoStepCarriesAnotherSeatsCupFaces(t *testing.T) {
 	require.Positive(t, cupped, "positive first: the check saw cups that were not the viewer's")
 	require.Equal(t, cupped, hidden)
 }
+
+// TestAWatchRemadeByATurnIsTheGamesScoreToo: a seat watches (14), then turns,
+// which makes the watch again at disadvantage (9). The game's own score is 9,
+// the saved sitting loads, and a record that differs is refused by name.
+func (s *WatchSuite) TestAWatchRemadeByATurnIsTheGamesScoreToo() {
+	data, c := s.scene([]string{"ana", "bo"}, limit(2))
+	watched, err := s.watch(data, "ana", c)
+	s.Require().NoError(err)
+	turned, err := s.turn(watched.Data, c)
+	s.Require().NoError(err)
+	s.Equal(9, turned.Data.Watch["ana"].Total)
+
+	score, err := engineOf(s.T(), turned.Data).Score("watch", "ana")
+	s.Require().NoError(err)
+	s.Equal(9, score, "the game holds the re-made total")
+
+	saved := cloneSitting(s.T(), turned.Data)
+	_, err = tableplay.ViewOf(saved)
+	s.Require().NoError(err, "saved and loaded, it is accepted")
+
+	saved.Watch["ana"] = tableplay.Score{Total: 14, Roll: saved.Watch["ana"].Roll}
+	_, err = tableplay.ViewOf(saved)
+	s.Require().ErrorIs(err, tablegame.ErrInvalidData)
+	s.Require().ErrorContains(err, "ana's watch roll is 14, and the game scores 9")
+}

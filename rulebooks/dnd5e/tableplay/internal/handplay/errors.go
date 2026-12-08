@@ -23,6 +23,10 @@ var (
 	// ErrBadAmount reports coins that cannot be moved: below 1, or more than the
 	// pot holds; the message names the numbers.
 	ErrBadAmount = errors.New("bad amount")
+	// ErrBadScore reports a score that cannot be changed for the player: one the
+	// game does not define, a shared one, or a player not in the hand; the
+	// message says which.
+	ErrBadScore = errors.New("bad score")
 	// ErrNotNow reports a verb the table is not ready for: no hand open, a hand
 	// open where none may be, or a wait the game is not on.
 	ErrNotNow = errors.New("not now")
