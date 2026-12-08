@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -290,4 +291,43 @@ func TestABudgetWithNoCostIsRefusedByPayAndCanPayAsResolveRefusesIt(t *testing.T
 	// The one check Resolve's validation also calls.
 	require.ErrorContains(t, checkBudgetHasCost(nil, &palmBudget{left: 1}), "budget was named with no cost")
 	require.NoError(t, checkBudgetHasCost(coinCost(seekerID, 1), &palmBudget{left: 1}), "positive first: with a cost it is fine")
+}
+
+func TestACharacterOutOfAFightPaysCoin(t *testing.T) {
+	// Out of a fight: no action economy on the sheet at all.
+	outOfAFight := func(copper int) *character.Data {
+		data := scoreSeeker(t)
+		data.Wallet = currency.FromCopper(copper)
+		require.Nil(t, data.ActionEconomy, "this character is not in a fight")
+		return data
+	}
+	mixed := &Cost{PayerID: seekerID, Profile: &combat.SpendProfile{
+		Pools: map[coreResources.ResourceKey]int{combat.CoinPool: 10},
+		Slots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1},
+	}}
+	ctx := context.Background()
+
+	// Positive first: a cost that names only coin is paid with no turn.
+	paid, err := Pay(ctx, &PayInput{Character: outOfAFight(20), Cost: coinCost(seekerID, 20)})
+	require.NoError(t, err)
+	require.Len(t, paid.DirtyCharacters, 1)
+	require.Zero(t, paid.DirtyCharacters[0].Wallet.Copper, "all of it was charged")
+
+	// Then a cost that mixes coin with an action is refused whole.
+	sheet := outOfAFight(20)
+	before := asJSON(t, sheet)
+	out, err := Pay(ctx, &PayInput{Character: sheet, Cost: mixed})
+	require.ErrorIs(t, err, ErrCannotPay)
+	require.ErrorContains(t, err, "not in combat", "the reason is that an action needs a turn")
+	require.Nil(t, out, "a refused payment returns no output, and no dirty sheet")
+	require.Equal(t, before, asJSON(t, sheet), "the coin is unspent and nothing is dirty")
+
+	// CanPay agrees with Pay for both, and changes nothing.
+	can, err := CanPay(ctx, &PayInput{Character: sheet, Cost: coinCost(seekerID, 20)})
+	require.NoError(t, err)
+	require.True(t, can)
+	can, err = CanPay(ctx, &PayInput{Character: sheet, Cost: mixed})
+	require.NoError(t, err, "cannot pay is an answer, not an error")
+	require.False(t, can)
+	require.Equal(t, before, asJSON(t, sheet), "asking spent nothing")
 }
