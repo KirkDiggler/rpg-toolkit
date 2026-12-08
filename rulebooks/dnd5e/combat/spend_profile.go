@@ -4,6 +4,8 @@
 package combat
 
 import (
+	"reflect"
+
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
@@ -210,13 +212,40 @@ func (p *SpendProfile) movesNothing() bool {
 // or not a fight is going on. An action, a bonus action, a reaction, a counted
 // capacity, a grant of either and a requirement are all read against a turn,
 // and with no turn there is nothing to count them against.
+//
+// It is a closed rule rather than a list of the turn's fields: pools are the
+// ONE field allowed to be set, and every other field, including one added
+// after this was written, counts as touching the turn. A profile that grows a
+// currency nobody taught this function is refused out of a fight, not paid.
 func (p *SpendProfile) namesOnlyPools() bool {
-	return len(p.Pools) > 0 &&
-		len(p.Slots) == 0 &&
-		len(p.Capacity) == 0 &&
-		len(p.Grants) == 0 &&
-		len(p.GrantSlots) == 0 &&
-		len(p.Requires) == 0
+	if p == nil {
+		return false
+	}
+	return onlyFieldSet(reflect.ValueOf(p).Elem(), "Pools")
+}
+
+// onlyFieldSet reports whether the named field of a struct is non-empty and
+// every other field is empty. Empty is the zero value, or a map or slice with
+// nothing in it: a profile whose Slots is an empty map has no slot cost.
+func onlyFieldSet(v reflect.Value, name string) bool {
+	typ := v.Type()
+	named := false
+	for i := 0; i < typ.NumField(); i++ {
+		f := v.Field(i)
+		empty := f.IsZero()
+		if f.Kind() == reflect.Map || f.Kind() == reflect.Slice {
+			empty = f.Len() == 0
+		}
+		if typ.Field(i).Name == name {
+			named = !empty
+			continue
+		}
+		if !empty {
+			return false
+		}
+	}
+
+	return named
 }
 
 // isTurnSlot reports whether an action type is one of the three per-turn slots
