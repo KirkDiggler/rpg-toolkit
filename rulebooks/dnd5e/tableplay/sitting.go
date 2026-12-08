@@ -5,6 +5,7 @@ package tableplay
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -71,6 +72,11 @@ func openTable(d SittingData) (*handplay.Table, error) {
 	if len(d.Purses) > 0 {
 		return nil, invalidData("the sitting is in the old shape, with its guards' coin under the key %q; it is not migrated", "purses")
 	}
+	for key, held := range map[string]json.RawMessage{"watch": d.OldWatch, "turns": d.OldTurns, "turned": d.OldTurned} {
+		if len(held) > 0 {
+			return nil, invalidData("the sitting is in the old shape, with %s under the key %q; the game's scores are the one record of it now, and it is not migrated", oldRecordWords[key], key)
+		}
+	}
 	for i, seat := range d.Seats {
 		if seat == "" {
 			return nil, invalidData("seat %d is the zero ID", i)
@@ -102,49 +108,32 @@ func openTable(d SittingData) (*handplay.Table, error) {
 	return table, nil
 }
 
-// checkRecord requires the record of the open hand to agree with the game: a
-// seat's watch roll with the game's `watch` score (a roll made again at
-// disadvantage is the score too), and a seat's turns with the cheat's uses
-// counted down.
+// oldRecordWords says what each old key held, for the refusal that names it.
+var oldRecordWords = map[string]string{
+	"watch":  "its watch rolls",
+	"turns":  "its count of turns",
+	"turned": "its list of the seats that turned",
+}
+
+// checkRecord requires the hand's own record to be the hand's: a cup is the
+// table's only while a hand is open. Who watched and who cheated is the game's
+// scores and nothing else, so nothing here compares them.
 func checkRecord(d SittingData, table *handplay.Table) error {
-	if d.Play.Board == nil || d.Play.Game == nil {
-		switch {
-		case len(d.Watch) > 0:
-			return invalidData("a watch roll is recorded, and no hand is open")
-		case len(d.Turns) > 0:
-			return invalidData("turns are recorded, and no hand is open")
-		case d.Cup != nil:
-			return invalidData("a cup is recorded, and no hand is open")
-		}
-		return nil
+	if (d.Play.Board == nil || d.Play.Game == nil) && d.Cup != nil {
+		return invalidData("a cup is recorded, and no hand is open")
 	}
-	for member := range d.Watch {
-		if !slices.Contains(d.Play.Game.Players, core.EntityID(member)) {
-			return invalidData("%s has a watch roll, and is not in the game", member)
+	// WatchRolls is the working of a roll and nothing more: the game says who
+	// watched. A working for a seat that has not, and (where a cheat's Worsen
+	// would need one) a watch with no working, are refused.
+	for member := range d.WatchRolls {
+		if !watching(table, member) {
+			return invalidData("%s has a watch working in watch_rolls, and the game has not made their watch", member)
 		}
 	}
-	for member := range d.Turns {
-		if !slices.Contains(d.Play.Game.Players, core.EntityID(member)) {
-			return invalidData("%s has turned, and is not in the game", member)
-		}
-	}
-	cheat, allowed := allowedCheat(d.Settings)
-	for _, player := range d.Play.Game.Players {
-		member := string(player)
-		score, err := table.Score(scoreWatch, player)
-		if err != nil {
-			return fmt.Errorf("tableplay: %w", err)
-		}
-		if score != d.Watch[member].Total {
-			return invalidData("%s's watch roll is %d, and the game scores %d", member, d.Watch[member].Total, score)
-		}
-		if allowed && cheat.UsesPerHand > 0 {
-			left, err := table.Score(usesScore(cheat.Name), player)
-			if err != nil {
-				return fmt.Errorf("tableplay: %w", err)
-			}
-			if turns := d.Turns[member]; turns != cheat.UsesPerHand-left {
-				return invalidData("%s has turned %d times, and the game has %d of %d uses left", member, turns, left, cheat.UsesPerHand)
+	if _, allowed := allowedCheat(d.Settings); allowed && d.Play.Game != nil {
+		for _, player := range d.Play.Game.Players {
+			if _, held := d.WatchRolls[string(player)]; !held && watching(table, string(player)) {
+				return invalidData("the game made %s's watch, and watch_rolls holds no working for a Worsen", player)
 			}
 		}
 	}
@@ -167,8 +156,7 @@ func (w *work) save() SittingData {
 	if !w.handOpen() {
 		// no hand is open, so nothing is under the cup, watched or turned.
 		w.data.Cup = nil
-		w.data.Watch = nil
-		w.data.Turns = nil
+		w.data.WatchRolls = nil
 	}
 	w.data.Play = w.table.ToDataBetweenHands()
 	return w.data

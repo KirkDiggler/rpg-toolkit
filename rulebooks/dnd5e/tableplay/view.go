@@ -250,8 +250,8 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 			}
 		}
 		if name == moveShow && data.Cup != nil && data.Cup.Seat == string(member) {
-			if beat := time.Duration(data.Settings.Game.RollBeatSeconds) * time.Second; beat > 0 {
-				move.NotBefore = data.Cup.RolledAt.Add(beat)
+			if beat := beatOf(data.Settings); beat > 0 {
+				move.NotBefore = data.Cup.notBefore(beat)
 			}
 		}
 		if name == moveKeep {
@@ -287,7 +287,6 @@ const publicViewer core.EntityID = "\x00public"
 // buildView reads the table as it stands into a View that shares no slice
 // with data or table.
 func buildView(data SittingData, table *handplay.Table, purses map[string]int, who sight) (View, error) {
-	data = foldTurned(data)
 	v := View{
 		ID:    data.Settings.ID,
 		Name:  data.Settings.Name,
@@ -341,11 +340,20 @@ func buildView(data SittingData, table *handplay.Table, purses map[string]int, w
 			seat.UnderCup = true
 		}
 		if !who.all && who.viewer == seat.Member {
-			_, seat.Watching = data.Watch[seat.Member]
-			seat.Turned = data.Turns[seat.Member] > 0
-			if cheat, ok := allowedCheat(data.Settings); ok && cheat.UsesPerHand > 0 {
-				left := max(cheat.UsesPerHand-data.Turns[seat.Member], 0)
-				seat.TurnsLeft = &left
+			seat.Watching = watching(table, seat.Member)
+			if cheat, ok := allowedCheat(data.Settings); ok {
+				made, err := table.Score(madeScore(cheat.Name), core.EntityID(seat.Member))
+				if err != nil {
+					return View{}, fmt.Errorf("tableplay: %w", err)
+				}
+				seat.Turned = made > 0
+				if cheat.UsesPerHand > 0 {
+					left, err := table.Score(usesScore(cheat.Name), core.EntityID(seat.Member))
+					if err != nil {
+						return View{}, fmt.Errorf("tableplay: %w", err)
+					}
+					seat.TurnsLeft = &left
+				}
 			}
 		}
 		hv.Seats = append(hv.Seats, seat)

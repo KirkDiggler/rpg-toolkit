@@ -314,6 +314,22 @@ func (t *Table) Score(name string, player core.EntityID) (int, error) {
 	return n, nil
 }
 
+// Made says whether the player has made the once-a-hand move in the open hand:
+// the game's own mark, which is the one record of it. It is false with no hand
+// open.
+func (t *Table) Made(player core.EntityID, move string) bool {
+	if t.game == nil || t.board == nil {
+		return false
+	}
+	for _, m := range t.game.ToData().Made {
+		if m.Player == player && m.Move == move {
+			return true
+		}
+	}
+
+	return false
+}
+
 // ToDataBetweenHands is ToData with what only a hand holds put back as the next
 // hand will find it, while no hand is open: the moves made once a hand are
 // gone and every per-hand score is at its Start. While a hand is open it is

@@ -80,7 +80,7 @@ func (s *TableSenderSuite) TestAGuardWatchesWhenHisAnswerToTheDealSaysSo() {
 	s.Require().Len(watched, 1, "positive first: his answer says so")
 	s.Equal("guard-a", watched[0].Seat)
 	s.True(watched[0].RecordOnly, "the table is told nothing of which guards watch")
-	s.Equal(14, out.Data.Watch["guard-a"].Total)
+	s.Equal(14, watchOf(s.T(), out.Data, "guard-a"))
 
 	c = s.checker()
 	out, err = s.deal(s.settings(nil), &scriptTeller{}, c, bestTwoRoll(), nil)
@@ -495,7 +495,7 @@ func (s *TableSenderSuite) TestAnAnswerToATellingThatDoesNotAskIsIgnored() {
 	s.Require().NoError(err)
 	s.Require().Len(t.tellingsOf("guard-a", tableplay.MomentSat), 1)
 	s.Len(sat.Steps, 1, "a sat step and nothing the answer made")
-	s.Empty(sat.Data.Watch)
+	s.Empty(sat.Data.WatchRolls)
 }
 
 // With no limit on turns, an answer that only ever turns still ends: each turn

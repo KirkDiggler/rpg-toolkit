@@ -342,7 +342,7 @@ func (s *GuardTurnSuite) TestAWatchingGuardWhoAlsoTurns() {
 	}
 	s.Len(cheat.Imposed, 1, "watching and cheating at once: disadvantage")
 	s.Len(c.worsens, 1, "his standing watch re-made once")
-	s.Equal(4, out.Data.Watch["guard-a"].Total, "9 less the checker's 5")
+	s.Equal(4, watchOf(s.T(), out.Data, "guard-a"), "9 less the checker's 5")
 	s.NotNil(stepOf(story(out.Steps, "bo"), tableplay.StepSpotted))
 }
 

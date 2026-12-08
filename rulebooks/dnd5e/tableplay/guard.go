@@ -11,7 +11,6 @@ import (
 	"sort"
 	"time"
 
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
@@ -78,7 +77,7 @@ func keepBest(rules tablegame.Rules, showing []int, n int) []int {
 		picked[bestUnpicked()] = true
 		count++
 	}
-	for count < min(rules.KeepAtLeast, len(showing)) {
+	for count < keepFloor(rules.KeepAtLeast, len(showing)) {
 		picked[bestUnpicked()] = true
 		count++
 	}
@@ -168,18 +167,16 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 		if err != nil {
 			return fmt.Errorf("tableplay: guard %s rolls: %w", active, err)
 		}
-		rolled, err := w.move(&handplay.MoveInput{Player: hand.Active, Move: moveRoll, Faces: faces, At: engineAt(time.Time{})})
-		if err != nil {
-			return err
-		}
 		// EVERY GUARD ROLL GOES UNDER THE CUP, as a player's does, whether or
 		// not his answer would turn it: rolled (told to him alone, so in
 		// effect the record), cupped (told to the table), then shown (told to
 		// the table). If the cup appeared only for an answer that turns, the
 		// step count would tell the table which guards may cheat
 		// (rpg-project#1562, ruling 18). No beat and no wall clock: a guard
-		// decides at once.
-		if err := w.guardRollsUnderTheCup(rolled.Events, active); err != nil {
+		// decides at once, and the cup is the table's own for the moment only:
+		// the show below lifts it inside the same verb, so no saved sitting
+		// ever holds a guard's cup.
+		if err := w.rollUnderCup(active, faces, time.Time{}); err != nil {
 			return err
 		}
 		rollNo++
@@ -188,7 +185,7 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 		if err != nil {
 			return err
 		}
-		if err := w.guardShows(active); err != nil {
+		if err := w.lift(active, engineAt(time.Time{}), false); err != nil {
 			return err
 		}
 		// WHAT HE KEEPS IS KEPT FROM THE FACES AS THEY ARE NOW, a turned die
@@ -262,43 +259,4 @@ func (w *work) settleIfReady() error {
 	}
 	w.data.Results = keepResult(w.data.Results, result)
 	return w.record(append(settled.Events, w.passButton()), "")
-}
-
-// guardRollsUnderTheCup records a guard's roll as a player's goes under the
-// cup: the faces told to him alone, a cupped step told to every other seat.
-// The cup is the table's own for the moment only: [work.guardShows] lifts it
-// inside the same move, so no saved sitting ever holds a guard's cup.
-func (w *work) guardRollsUnderTheCup(events []handplay.Event, guard string) error {
-	w.data.Cup = &Cup{Seat: guard}
-	w.cupper = guard
-	err := w.record(events, "")
-	w.cupper = ""
-
-	return err
-}
-
-// guardShows brings a guard's roll up in front of the whole table: one public
-// shown step carrying the faces as they are now, never slow.
-func (w *work) guardShows(guard string) error {
-	if _, err := w.move(&handplay.MoveInput{Player: core.EntityID(guard), Move: moveShow, At: engineAt(time.Time{})}); err != nil {
-		return err
-	}
-	hand, err := w.table.Hand()
-	if err != nil {
-		return fmt.Errorf("tableplay: %w", err)
-	}
-	var faces []int
-	for _, hs := range hand.Seats {
-		if string(hs.Seat) == guard {
-			faces = slices.Clone(hs.Rolled)
-		}
-	}
-	w.data.Cup = nil
-	view, err := buildView(w.data, w.table, w.purses, sight{})
-	if err != nil {
-		return err
-	}
-	w.steps = append(w.steps, Step{Kind: StepShown, Seat: guard, Faces: faces, View: view})
-
-	return nil
 }

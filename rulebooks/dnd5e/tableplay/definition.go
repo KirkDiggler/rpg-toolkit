@@ -39,6 +39,10 @@ const (
 // usesScore is the name of the score that counts a cheat's uses down.
 func usesScore(cheat string) string { return cheat + "-uses" }
 
+// madeScore is the name of the score that counts a cheat's made this hand,
+// whatever its limit: the game's own record of who has cheated.
+func madeScore(cheat string) string { return cheat + "-made" }
+
 // engineEpoch is the time the engine is handed when a verb is handed none: the
 // engine's clock never refuses anything here, because the cup's wait is 0 and
 // the beat is the table's own rule (rpg-project#1625, ruling A).
@@ -127,6 +131,7 @@ func rulesOf(s Settings) (handplay.Rules, error) {
 			move.When = append(move.When, game.Test{Kind: game.TestReaches, Count: uses, N: 1})
 			scores = append(scores, game.Score{Name: uses, PerPlayer: true, PerHand: true, Start: cheat.UsesPerHand})
 		}
+		scores = append(scores, game.Score{Name: madeScore(cheat.Name), PerPlayer: true, PerHand: true})
 		moves = append(moves, cheat.Name)
 		defs = append(defs, move)
 		verbs = append(verbs, handplay.MoveVerbs{Move: cheat.Name, Verb: handplay.VerbTurn, From: []string{placeCup}})

@@ -128,8 +128,8 @@ func (s *WatchSuite) TestWatchRollsPerceptionOnceAndKeepsIt() {
 	out, err := s.watch(data, "bo", c)
 	s.Require().NoError(err)
 
-	s.Equal(15, out.Data.Watch["bo"].Total)
-	s.NotEmpty(out.Data.Watch["bo"].Roll)
+	s.Equal(15, watchOf(s.T(), out.Data, "bo"))
+	s.NotEmpty(out.Data.WatchRolls["bo"])
 	s.Require().Len(c.asks, 1)
 	s.Equal("bo", c.asks[0].Member)
 	s.Equal("perception", c.asks[0].Skill)
@@ -186,7 +186,7 @@ func (s *WatchSuite) TestTurnSetsTheFaceUnderTheCup() {
 	whole, err := tableplay.ViewOf(out.Data)
 	s.Require().NoError(err)
 	s.Equal([]int{3, 2, 2, 2, 2}, whole.Hand.Seats[2].Rolled)
-	s.Equal(map[string]int{"ana": 1}, out.Data.Turns)
+	s.Equal(1, madeOf(s.T(), out.Data, "ana"))
 	s.NotNil(out.Data.Cup, "the roll is still under the cup")
 }
 
@@ -316,7 +316,7 @@ func (s *WatchSuite) TestWatchThenTurnRemakesTheWatchScore() {
 	data, c := s.scene([]string{"ana", "bo"}, nil)
 	watched, err := s.watch(data, "ana", c)
 	s.Require().NoError(err)
-	s.Equal(14, watched.Data.Watch["ana"].Total)
+	s.Equal(14, watchOf(s.T(), watched.Data, "ana"))
 	s.Empty(c.worsens)
 
 	out, err := s.turn(watched.Data, c)
@@ -324,8 +324,8 @@ func (s *WatchSuite) TestWatchThenTurnRemakesTheWatchScore() {
 	s.Require().Len(c.worsens, 1)
 	s.Equal(14, c.worsens[0].Score.Total)
 	s.Equal("Watching and cheating at once", c.worsens[0].Situation.Name)
-	s.Equal(9, out.Data.Watch["ana"].Total, "the standing score is replaced by the worse one")
-	s.Contains(string(out.Data.Watch["ana"].Roll), "worsened")
+	s.Equal(9, watchOf(s.T(), out.Data, "ana"), "the standing score is replaced by the worse one")
+	s.Contains(string(out.Data.WatchRolls["ana"]), "worsened")
 }
 
 func (s *WatchSuite) TestTurnWithoutTheCheatAllowedIsRefused() {
@@ -421,8 +421,8 @@ func (s *WatchSuite) TestWatchAndTurnClearWhenTheHandCloses() {
 	s.Require().NoError(err)
 	turned, err := s.turn(watched.Data, c)
 	s.Require().NoError(err)
-	s.Require().NotEmpty(turned.Data.Watch)
-	s.Require().Equal(map[string]int{"ana": 1}, turned.Data.Turns)
+	s.Require().NotEmpty(turned.Data.WatchRolls)
+	s.Require().Equal(1, madeOf(s.T(), turned.Data, "ana"))
 
 	shown := showIt(s.T(), turned.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
@@ -431,9 +431,8 @@ func (s *WatchSuite) TestWatchAndTurnClearWhenTheHandCloses() {
 	})
 	s.Require().NoError(err)
 	s.Nil(mustView(kept.Data).Hand, "the hand settled")
-	s.Empty(kept.Data.Watch)
-	s.Empty(kept.Data.Turns)
-	s.Empty(kept.Data.Turned)
+	s.Empty(kept.Data.WatchRolls)
+	s.Zero(madeOf(s.T(), kept.Data, "ana"), "the count is gone with the hand")
 }
 
 func (s *WatchSuite) TestTheCheatRollUsesTheCheatsSkill() {
@@ -637,7 +636,7 @@ func (s *WatchSuite) TestTheCallersDataIsUntouchedByWatchAndTurn() {
 	turned, err := s.turn(watched.Data, c)
 	s.Require().NoError(err)
 	s.Equal(before, marshal(s.T(), watched.Data))
-	turned.Data.Watch["ana"] = tableplay.Score{Total: -1}
+	turned.Data.WatchRolls["ana"] = json.RawMessage(`{"changed":true}`)
 	s.Equal(before, marshal(s.T(), watched.Data))
 }
 

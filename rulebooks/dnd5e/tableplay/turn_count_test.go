@@ -25,7 +25,7 @@ func (s *WatchSuite) TestUnwrittenUsesMeansNoLimit() {
 	for i := 1; i <= 3; i++ {
 		out, err := s.turn(at, c)
 		s.Require().NoError(err, "turn %d", i)
-		s.Equal(i, out.Data.Turns["ana"])
+		s.Equal(i, madeOf(s.T(), out.Data, "ana"))
 		at = out.Data
 		view, err := tableplay.ViewFor(at, "ana")
 		s.Require().NoError(err)
@@ -39,7 +39,7 @@ func (s *WatchSuite) TestALimitOfTwoAllowsTwoTurnsAndRefusesTheThird() {
 	s.Require().NoError(err)
 	second, err := s.turn(first.Data, c)
 	s.Require().NoError(err, "the second is within the limit")
-	s.Equal(2, second.Data.Turns["ana"])
+	s.Equal(2, madeOf(s.T(), second.Data, "ana"))
 
 	calls := c.calls()
 	before := marshal(s.T(), second.Data)
@@ -99,12 +99,12 @@ func (s *WatchSuite) TestTheWatchScoreIsRemadeOnlyOnTheFirstTurn() {
 	first, err := s.turn(watched.Data, c)
 	s.Require().NoError(err)
 	s.Require().Len(c.worsens, 1, "the first turn re-makes it")
-	s.Equal(9, first.Data.Watch["ana"].Total)
+	s.Equal(9, watchOf(s.T(), first.Data, "ana"))
 
 	second, err := s.turnAt(first.Data, c, 1, 4)
 	s.Require().NoError(err)
 	s.Len(c.worsens, 1, "doing both applies once: a second turn does not re-make it again")
-	s.Equal(9, second.Data.Watch["ana"].Total)
+	s.Equal(9, watchOf(s.T(), second.Data, "ana"))
 }
 
 func (s *WatchSuite) TestEveryCheatRollWhileWatchingIsAtDisadvantage() {
@@ -189,65 +189,19 @@ func (s *WatchSuite) TestTurnsLeftIsOnMyOwnSeatOnly() {
 	s.NotContains(top, "turns_left", "an absent count is not written")
 }
 
-func (s *WatchSuite) TestAnOldTurnedListLoadsAsOneTurnEach() {
-	data, c := s.scene([]string{"ana", "bo"}, limit(2))
-	// The old shape: a sitting saved with the list of the seats that turned.
-	// ana turns once for real, so the game's own count agrees; her count is
-	// then written as the old list.
-	turned, err := s.turn(data, c)
-	s.Require().NoError(err)
-	var old map[string]json.RawMessage
-	s.Require().NoError(json.Unmarshal([]byte(marshal(s.T(), turned.Data)), &old))
-	s.Require().NotContains(old, "turned")
-	delete(old, "turns")
-	old["turned"] = json.RawMessage(`["ana"]`)
-	raw, err := json.Marshal(old)
-	s.Require().NoError(err)
-	var back tableplay.SittingData
-	s.Require().NoError(json.Unmarshal(raw, &back))
-
-	mine, err := tableplay.ViewFor(back, "ana")
-	s.Require().NoError(err)
-	s.True(seatOf(s, mine, "ana").Turned, "she turned once")
-	s.Require().NotNil(seatOf(s, mine, "ana").TurnsLeft)
-	s.Equal(1, *seatOf(s, mine, "ana").TurnsLeft, "as a count of one")
-
-	out, err := s.turn(back, c)
-	s.Require().NoError(err, "one more is within a limit of two")
-	s.Equal(map[string]int{"ana": 2}, out.Data.Turns)
-	s.Empty(out.Data.Turned, "the old list is emptied")
-	_, err = s.turn(out.Data, c)
-	s.Require().ErrorIs(err, tableplay.ErrAlreadyTurned)
-
-	// And at a limit of one, the old list is already at it.
-	limited, c2 := s.scene([]string{"ana", "bo"}, limit(1))
-	usedOne, err := s.turn(limited, c2)
-	s.Require().NoError(err)
-	var again map[string]json.RawMessage
-	s.Require().NoError(json.Unmarshal([]byte(marshal(s.T(), usedOne.Data)), &again))
-	delete(again, "turns")
-	again["turned"] = json.RawMessage(`["ana"]`)
-	raw, err = json.Marshal(again)
-	s.Require().NoError(err)
-	var backOne tableplay.SittingData
-	s.Require().NoError(json.Unmarshal(raw, &backOne))
-	_, err = s.turn(backOne, c2)
-	s.Require().ErrorIs(err, tableplay.ErrAlreadyTurned)
-}
-
 func (s *WatchSuite) TestTurnsClearWhenTheHandCloses() {
 	data, c := s.scene([]string{"ana"}, limit(2))
 	first, err := s.turn(data, c)
 	s.Require().NoError(err)
 	second, err := s.turnAt(first.Data, c, 1, 4)
 	s.Require().NoError(err)
-	s.Require().Equal(2, second.Data.Turns["ana"])
+	s.Require().Equal(2, madeOf(s.T(), second.Data, "ana"))
 
 	shown := showIt(s.T(), second.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: shown, Member: "ana", Picks: keepAll(), Roller: threes{}})
 	s.Require().NoError(err)
 	s.Nil(mustView(kept.Data).Hand, "the hand settled")
-	s.Empty(kept.Data.Turns, "the counts are gone with the hand")
+	s.Zero(madeOf(s.T(), kept.Data, "ana"), "the counts are gone with the hand")
 }
 
 // TestASecondTurnIsAsInvisibleAsTheFirst: nothing another seat can read

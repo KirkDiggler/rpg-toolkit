@@ -77,6 +77,20 @@ type Cup struct {
 	RolledAt time.Time `json:"rolled_at"`
 }
 
+// beatOf is the game's beat: how long a roll stays under the cup before its
+// player may show it. Zero is no beat.
+func beatOf(s Settings) time.Duration {
+	return time.Duration(s.Game.RollBeatSeconds) * time.Second
+}
+
+// notBefore is the first instant the roll under the cup may be shown. Show
+// judges it and the offer carries it, so the two read the one instant.
+func (c Cup) notBefore(beat time.Duration) time.Time { return c.RolledAt.Add(beat) }
+
+// slowAfter is the instant after which a shown roll is marked slow: twice the
+// beat.
+func (c Cup) slowAfter(beat time.Duration) time.Time { return c.RolledAt.Add(2 * beat) }
+
 // SittingData is one table for one run: its settings and everything that changes.
 type SittingData struct {
 	Settings Settings        `json:"settings"`
@@ -92,19 +106,24 @@ type SittingData struct {
 	// Purses is the key a sitting saved before the host held the coin carries.
 	// It is read only to refuse that shape by name (it is never migrated):
 	// nothing writes it, and a guard's coin is the host's.
-	Purses     json.RawMessage  `json:"purses,omitempty"`
-	SittingOut []string         `json:"sitting_out,omitempty"` // player seats not dealt in, sorted
-	Hands      int              `json:"hands,omitempty"`       // hands settled or voided so far
-	Cup        *Cup             `json:"cup,omitempty"`         // the one roll under the cup, until its Show
-	Watch      map[string]Score `json:"watch,omitempty"`       // each watching seat's Perception roll this hand
-	Turns      map[string]int   `json:"turns,omitempty"`       // each seat's turns this hand
-	// Turned is the shape a sitting saved before turns were counted carries: the
-	// seats that turned a die. It is read only: every load folds it into Turns
-	// (one turn each) and empties it, so nothing writes it.
-	Turned  []string     `json:"turned,omitempty"`
-	Barred  []string     `json:"barred,omitempty"`  // members who may not sit, sorted
-	Closed  bool         `json:"closed,omitempty"`  // the table seats no one and deals no hand
-	Results []HandResult `json:"results,omitempty"` // settled or voided hands, newest first, at most maxResults
+	Purses     json.RawMessage `json:"purses,omitempty"`
+	SittingOut []string        `json:"sitting_out,omitempty"` // player seats not dealt in, sorted
+	Hands      int             `json:"hands,omitempty"`       // hands settled or voided so far
+	Cup        *Cup            `json:"cup,omitempty"`         // the one roll under the cup, until its Show
+	// WatchRolls is the working of each watching seat's roll this hand, which
+	// Worsen needs to re-make it: never a total, the game's `watch` score is
+	// that. Its keys are the seats that watch, cleared with the hand.
+	WatchRolls map[string]json.RawMessage `json:"watch_rolls,omitempty"`
+	// OldWatch, OldTurns and OldTurned are the keys a sitting saved before the
+	// game's scores became the one record carries (`watch`, `turns`, `turned`).
+	// They are read only to refuse that shape by name (never migrated):
+	// nothing writes them.
+	OldWatch  json.RawMessage `json:"watch,omitempty"`
+	OldTurns  json.RawMessage `json:"turns,omitempty"`
+	OldTurned json.RawMessage `json:"turned,omitempty"`
+	Barred    []string        `json:"barred,omitempty"`  // members who may not sit, sorted
+	Closed    bool            `json:"closed,omitempty"`  // the table seats no one and deals no hand
+	Results   []HandResult    `json:"results,omitempty"` // settled or voided hands, newest first, at most maxResults
 }
 
 // NewSittingInput is the input to NewSitting.
@@ -200,27 +219,6 @@ func cloneGame(g Game) Game {
 	return g
 }
 
-// foldTurned reads a sitting saved with the old turned list as a count of one
-// turn for each seat in it, and empties the list. It never writes the caller's
-// map.
-func foldTurned(d SittingData) SittingData {
-	if len(d.Turned) == 0 {
-		d.Turned = nil
-		return d
-	}
-	turns := make(map[string]int, len(d.Turns)+len(d.Turned))
-	for member, n := range d.Turns {
-		turns[member] = n
-	}
-	for _, member := range d.Turned {
-		if turns[member] < 1 {
-			turns[member] = 1
-		}
-	}
-	d.Turns, d.Turned = turns, nil
-	return d
-}
-
 // cloneData is a deep copy of a sitting that keeps nil slices and maps nil.
 func cloneData(d SittingData) SittingData {
 	d.Settings = cloneSettings(d.Settings)
@@ -230,21 +228,16 @@ func cloneData(d SittingData) SittingData {
 	d.Purses = slices.Clone(d.Purses)
 	d.SittingOut = slices.Clone(d.SittingOut)
 	d.Results = cloneResults(d.Results)
-	d = foldTurned(d)
-	if d.Turns != nil {
-		turns := make(map[string]int, len(d.Turns))
-		for member, n := range d.Turns {
-			turns[member] = n
-		}
-		d.Turns = turns
-	}
+	d.OldWatch = slices.Clone(d.OldWatch)
+	d.OldTurns = slices.Clone(d.OldTurns)
+	d.OldTurned = slices.Clone(d.OldTurned)
 	d.Barred = slices.Clone(d.Barred)
-	if d.Watch != nil {
-		watch := make(map[string]Score, len(d.Watch))
-		for member, score := range d.Watch {
-			watch[member] = Score{Total: score.Total, Roll: slices.Clone(score.Roll)}
+	if d.WatchRolls != nil {
+		rolls := make(map[string]json.RawMessage, len(d.WatchRolls))
+		for member, roll := range d.WatchRolls {
+			rolls[member] = slices.Clone(roll)
 		}
-		d.Watch = watch
+		d.WatchRolls = rolls
 	}
 	if d.Cup != nil {
 		cup := *d.Cup

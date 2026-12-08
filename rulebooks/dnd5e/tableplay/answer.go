@@ -291,7 +291,7 @@ func bestDicePicks(rules tablegame.Rules, showing []int, n int) []int {
 	if len(showing) == 0 {
 		return nil
 	}
-	need := min(max(n, min(rules.KeepAtLeast, len(showing))), len(showing))
+	need := min(max(n, keepFloor(rules.KeepAtLeast, len(showing))), len(showing))
 	picked := make([]bool, len(showing))
 	for count := 0; count < need; count++ {
 		picked[bestUnkept(rules, showing, picked)] = true
@@ -318,7 +318,7 @@ func keepFacesPicks(rules tablegame.Rules, showing []int, faces []int) []int {
 			count++
 		}
 	}
-	for count < min(rules.KeepAtLeast, len(showing)) {
+	for count < keepFloor(rules.KeepAtLeast, len(showing)) {
 		picked[bestUnkept(rules, showing, picked)] = true
 		count++
 	}
