@@ -66,7 +66,7 @@ func TestARefusedPaymentIsToldAsTheAmountShort(t *testing.T) {
 		"the table cannot be paid: You are 1 gp 2 sp short of the 2 gp stake.")
 	// A refusal of bob's is never read out as alice's, and never names bob.
 	refusedWith(t, door.Translate(asked, "alice", "", s.sitting()), session.ErrCannotPayAtTable,
-		"the table cannot be paid: Another player at the table cannot pay the 2 gp stake.")
+		"the table cannot be paid: Someone at the table cannot cover the stake, so no hand is dealt.")
 }
 
 // noneLeft is a game's own pool with nothing left in it.
