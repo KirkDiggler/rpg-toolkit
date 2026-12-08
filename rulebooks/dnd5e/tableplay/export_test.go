@@ -3,9 +3,31 @@
 
 package tableplay
 
-import "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
+import (
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
+)
 
 // RulesOf is the authored game of a table's settings, for the tests that play
 // the game on the engine itself to reach a state no verb of the table can
 // leave a sitting in (a ready hand with one seat in it).
 func RulesOf(s Settings) (handplay.Rules, error) { return rulesOf(s) }
+
+// WithMade is a sitting whose game counts n of the cheat made by member this
+// hand, for a test that must show a seat's flags without playing out the hand
+// that made them. It panics on a sitting that cannot be loaded.
+func WithMade(data SittingData, member string, n int) SittingData {
+	w, err := load(data)
+	if err != nil {
+		panic(err)
+	}
+	cheat, ok := allowedCheat(w.data.Settings)
+	if !ok {
+		panic("tableplay: WithMade needs a table that allows a cheat")
+	}
+	if _, err := w.table.AddToScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: madeScore(cheat.Name), Amount: n}); err != nil {
+		panic(err)
+	}
+
+	return w.save()
+}

@@ -257,6 +257,13 @@ func cloneData(d SittingData) SittingData {
 		d.Turns = turns
 	}
 	d.Barred = slices.Clone(d.Barred)
+	if d.WatchRolls != nil {
+		rolls := make(map[string]json.RawMessage, len(d.WatchRolls))
+		for member, roll := range d.WatchRolls {
+			rolls[member] = slices.Clone(roll)
+		}
+		d.WatchRolls = rolls
+	}
 	if d.Watch != nil {
 		watch := make(map[string]Score, len(d.Watch))
 		for member, score := range d.Watch {

@@ -168,6 +168,7 @@ func (w *work) save() SittingData {
 		// no hand is open, so nothing is under the cup, watched or turned.
 		w.data.Cup = nil
 		w.data.Watch = nil
+		w.data.WatchRolls = nil
 		w.data.Turns = nil
 	}
 	w.data.Play = w.table.ToDataBetweenHands()

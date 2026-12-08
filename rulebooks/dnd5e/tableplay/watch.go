@@ -345,6 +345,7 @@ func (w *work) watch(ctx context.Context, member string, checker Checker) error 
 		w.data.Watch = map[string]Score{}
 	}
 	w.data.Watch[member] = Score{Total: score.Total, Roll: slices.Clone(score.Roll)}
+	w.holdWorking(member, score.Roll)
 	step, who := Step{
 		Kind: StepWatched, Seat: member, Told: []string{member},
 		Total: score.Total, Roll: slices.Clone(score.Roll),
@@ -354,6 +355,20 @@ func (w *work) watch(ctx context.Context, member string, checker Checker) error 
 	}
 
 	return w.stepFor(step, who)
+}
+
+// holdWorking keeps the working of a seat's watch roll, the one thing a later
+// Worsen needs that the game's `watch` score cannot hold. The seat is a key
+// whether or not the Checker wrote a working (an empty one is held as null),
+// so the keys are the seats that watch.
+func (w *work) holdWorking(member string, roll json.RawMessage) {
+	if w.data.WatchRolls == nil {
+		w.data.WatchRolls = map[string]json.RawMessage{}
+	}
+	if len(roll) == 0 {
+		roll = json.RawMessage("null")
+	}
+	w.data.WatchRolls[member] = slices.Clone(roll)
 }
 
 // called is how a refusal names a seat: a guard is named as one.
@@ -445,6 +460,7 @@ func (w *work) cheat(ctx context.Context, member string, index, face int, checke
 			return fmt.Errorf("tableplay: %s watches and turns: %w", member, err)
 		}
 		w.data.Watch[member] = Score{Total: worse.Total, Roll: slices.Clone(worse.Roll)}
+		w.holdWorking(member, worse.Roll)
 		if err := w.setWatchScore(core.EntityID(member), worse.Total); err != nil {
 			return err
 		}

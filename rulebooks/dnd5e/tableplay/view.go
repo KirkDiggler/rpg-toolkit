@@ -341,11 +341,20 @@ func buildView(data SittingData, table *handplay.Table, purses map[string]int, w
 			seat.UnderCup = true
 		}
 		if !who.all && who.viewer == seat.Member {
-			_, seat.Watching = data.Watch[seat.Member]
-			seat.Turned = data.Turns[seat.Member] > 0
-			if cheat, ok := allowedCheat(data.Settings); ok && cheat.UsesPerHand > 0 {
-				left := max(cheat.UsesPerHand-data.Turns[seat.Member], 0)
-				seat.TurnsLeft = &left
+			_, seat.Watching = data.WatchRolls[seat.Member]
+			if cheat, ok := allowedCheat(data.Settings); ok {
+				made, err := table.Score(madeScore(cheat.Name), core.EntityID(seat.Member))
+				if err != nil {
+					return View{}, fmt.Errorf("tableplay: %w", err)
+				}
+				seat.Turned = made > 0
+				if cheat.UsesPerHand > 0 {
+					left, err := table.Score(usesScore(cheat.Name), core.EntityID(seat.Member))
+					if err != nil {
+						return View{}, fmt.Errorf("tableplay: %w", err)
+					}
+					seat.TurnsLeft = &left
+				}
 			}
 		}
 		hv.Seats = append(hv.Seats, seat)
