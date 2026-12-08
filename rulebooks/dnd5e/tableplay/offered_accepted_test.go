@@ -33,6 +33,9 @@ type send struct {
 	seed         uint32
 	at           time.Time
 	picks        []int
+	// aimed makes a turn of die index to face, instead of the default die 0 to face 1.
+	aimed       bool
+	index, face int
 }
 
 // tryVerb sends one verb on a copy of data, through the public verb, with a Door
@@ -106,7 +109,7 @@ func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.Sittin
 		}
 	case "turn":
 		var out *tableplay.TurnOutput
-		if out, err = tableplay.Turn(ctx(), &tableplay.TurnInput{Door: door, Data: data, Member: v.member, Index: 0, Face: 1, Checker: chk}); err == nil {
+		if out, err = tableplay.Turn(ctx(), &tableplay.TurnInput{Door: door, Data: data, Member: v.member, Index: v.turnIndex(), Face: v.turnFace(), Checker: chk}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	default:
@@ -118,6 +121,86 @@ func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.Sittin
 
 	return next, len(steps) > 0, nil
 }
+
+func (v send) turnIndex() int {
+	if v.aimed {
+		return v.index
+	}
+
+	return 0
+}
+
+func (v send) turnFace() int {
+	if v.aimed {
+		return v.face
+	}
+
+	return 1
+}
+
+// agreeOnTurns walks, at a point where a cheat is offered to a member, every
+// die index (one before the first to one past the last of their own cup)
+// against every face (one before 1 to one past the sides, the face the die
+// shows included). What the table must take is read from the table's own
+// facts, never from the offer: a die of the member's own cup (the Rolled they
+// see) and a face of the game (1..Rules.Sides). The offer must list exactly
+// those, and a pair is taken exactly when it is one of them, so an offer and a
+// Turn that drift together (the shared rule dropping a face) fail too. It
+// sweeps once per member, cup size and game of a seed's walk.
+func agreeOnTurns(t *testing.T, data tableplay.SittingData, offer tableplay.OfferedMove, member, label string, seed uint32) {
+	t.Helper()
+	cup := 0
+	view, err := tableplay.ViewFor(data, member)
+	require.NoError(t, err)
+	if view.Hand != nil {
+		for _, s := range view.Hand.Seats {
+			if s.Member == member {
+				cup = len(s.Rolled)
+			}
+		}
+	}
+	sides := data.Settings.Game.Rules.Sides
+	key := fmt.Sprintf("%d/%s/%d/%d", seed/1000, member, cup, sides)
+	if sweptTurns[key] {
+		return
+	}
+	sweptTurns[key] = true
+	sweptCups[cup] = true
+	var dice, faces []int
+	for i := 0; i < cup; i++ {
+		dice = append(dice, i)
+	}
+	for f := 1; f <= sides; f++ {
+		faces = append(faces, f)
+	}
+	require.Equal(t, dice, offer.Pieces, "%s: %q's offer names the dice of their own cup", label, member)
+	require.Equal(t, faces, offer.Faces, "%s: %q's offer names the faces of the game", label, member)
+	for index := -1; index <= cup; index++ {
+		for face := 0; face <= sides+1; face++ {
+			_, took, err := tryVerb(t, data, send{member: member, verb: "turn", seed: seed, aimed: true, index: index, face: face})
+			turnPairsTried++
+			if took {
+				turnPairsTaken++
+			}
+			ought := slices.Contains(dice, index) && slices.Contains(faces, face)
+			switch {
+			case ought && !took:
+				t.Errorf("%s: %q's turn of die %d to face %d is one the table must take and it refuses it (%v)", label, member, index, face, err)
+			case !ought && took:
+				t.Errorf("%s: %q's turn of die %d to face %d is outside the cup or the faces and the table accepts it", label, member, index, face)
+			}
+		}
+	}
+}
+
+// turnPairsTried counts the (die, face) pairs the walk sent, so the test can
+// say it reached a cheat's offer and tried it; sweptTurns remembers which cup
+// sizes the sweep has covered.
+var (
+	turnPairsTried, turnPairsTaken int
+	sweptTurns                     = map[string]bool{}
+	sweptCups                      = map[int]bool{}
+)
 
 // asOffered is the send an offer describes, made the way the offer says: a show
 // at its NotBefore (or at the roll's own time when it names none), a keep of
@@ -251,6 +334,9 @@ func agree(t *testing.T, data tableplay.SittingData, label string, seed uint32) 
 			if !accepted {
 				t.Errorf("%s: %q is offered %q and the table refuses it (%v)", label, member, verb, err)
 			}
+			if verb == "turn" {
+				agreeOnTurns(t, data, *offer, member, label, seed)
+			}
 			switch {
 			case verb == "show" && !offer.NotBefore.IsZero():
 				v := asOffered(*offer, member, seed)
@@ -273,9 +359,18 @@ func isSeatedIn(data tableplay.SittingData, member string) bool {
 	return slices.Contains(data.Seats, core.EntityID(member))
 }
 
+// walkSeeds are the seeds of the walk: the fewest of the first 24 that between
+// them reach every kind of point listed in the test (a real beat, an unseat, a
+// lone seat, others sitting out, a keep floor above the dice showing, ...), so
+// the test is small and still looks at each.
+var walkSeeds = []uint32{1, 2, 3, 5, 6, 13, 16, 21}
+
 func TestWhatTheTableOffersItAccepts(t *testing.T) {
 	seen := reached{}
-	for seed := uint32(1); seed <= 24; seed++ {
+	turnPairsTried, turnPairsTaken = 0, 0
+	sweptTurns = map[string]bool{}
+	sweptCups = map[int]bool{}
+	for _, seed := range walkSeeds {
 		w := newSeatsWalker(t, seed)
 		for op := 0; op < 12; op++ {
 			label := fmt.Sprintf("seed %d op %d", seed, op)
@@ -294,6 +389,10 @@ func TestWhatTheTableOffersItAccepts(t *testing.T) {
 	} {
 		require.Positive(t, seen[kind], "the walks reached %s", kind)
 	}
+	require.Positive(t, turnPairsTaken, "the walks took some listed turn of a die to a face, so the turn walk looked at something")
+	require.Greater(t, turnPairsTried, turnPairsTaken, "the walks also tried turns the table refuses")
+	require.GreaterOrEqual(t, len(sweptCups), 3, "the turn sweep covered a cheat offered with at least three cup sizes: %v", sweptCups)
+	t.Logf("turns tried: %d, taken: %d", turnPairsTried, turnPairsTaken)
 	t.Logf("points looked at: %v", map[string]int(seen))
 }
 

@@ -632,6 +632,29 @@ func (w *work) setWatchScore(player core.EntityID, total int) error {
 	return nil
 }
 
+// turnTargets is the one rule for a turn: the dice a seat may turn (every index
+// of the roll under its cup, counting from 0) and the faces it may turn one to
+// (every face of the die, 1..sides, the face a die already shows included: the
+// table takes a turn to the face shown). seated is whether the seat is in the
+// hand at all. checkTurn judges a Turn by it and the offer lists it, so what is
+// offered and what is accepted are read from this one place.
+func turnTargets(hand *handplay.HandView, member string, sides int) (pieces, faces []int, seated bool) {
+	for _, hs := range hand.Seats {
+		if string(hs.Seat) != member {
+			continue
+		}
+		seated = true
+		for i := range hs.Rolled {
+			pieces = append(pieces, i)
+		}
+	}
+	for f := 1; f <= sides; f++ {
+		faces = append(faces, f)
+	}
+
+	return pieces, faces, seated
+}
+
 // checkTurn refuses a turn of a die that is not under the cup, or to a face the
 // die does not have, in the table's own words.
 func (w *work) checkTurn(member string, index, face int) error {
@@ -639,15 +662,12 @@ func (w *work) checkTurn(member string, index, face int) error {
 	if err != nil {
 		return err
 	}
-	for _, hs := range hand.Seats {
-		if string(hs.Seat) != member {
-			continue
-		}
-		if index < 0 || index >= len(hs.Rolled) {
-			return fmt.Errorf("tableplay: %w: index %d of %d in rolled", tablegame.ErrBadPick, index, len(hs.Rolled))
-		}
+	sides := w.data.Settings.Game.Rules.Sides
+	pieces, faces, seated := turnTargets(hand, member, sides)
+	if seated && !slices.Contains(pieces, index) {
+		return fmt.Errorf("tableplay: %w: index %d of %d in rolled", tablegame.ErrBadPick, index, len(pieces))
 	}
-	if sides := w.data.Settings.Game.Rules.Sides; face < 1 || face > sides {
+	if !slices.Contains(faces, face) {
 		return fmt.Errorf("tableplay: %w: %d is outside 1..%d", tablegame.ErrBadFace, face, sides)
 	}
 

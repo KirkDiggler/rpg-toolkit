@@ -76,6 +76,18 @@ type OfferedMove struct {
 	// "now", so an offer is never stale: the viewer draws the wait from this
 	// instant and the host's clock still judges the Show.
 	NotBefore time.Time `json:"not_before,omitzero"`
+
+	// Pieces and Faces are, on a cheat, what Turn will take now: the indexes
+	// (counting from 0) of the dice under the viewer's own cup it may turn, and
+	// the faces it may turn one to, each as its position among the die's faces
+	// counting from 1: the number Turn takes and Rolled shows. What a face is
+	// worth is the game's own FaceScores at that position; nothing is to be read
+	// from the number as a value. THE CONTRACT: any listed die to any listed
+	// face, the face it already shows included, is accepted; any other index or
+	// face is refused. Nil on every other move. A cheat is offered only while the
+	// cup is up, and a cup that is up holds dice, so Pieces is never empty here.
+	Pieces []int `json:"pieces,omitempty"`
+	Faces  []int `json:"faces,omitempty"`
 }
 
 // HandView is the open hand.
@@ -237,6 +249,7 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 				continue
 			}
 			move.Sends = cheatKindTurn
+			move.Pieces, move.Faces, _ = turnTargets(hand, string(member), data.Settings.Game.Rules.Sides)
 			move.Skill = cheat.Skill
 			if move.Skill == "" {
 				move.Skill = defaultCheatSkill
