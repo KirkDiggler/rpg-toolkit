@@ -69,3 +69,52 @@ func mustJSON(t *testing.T, v any) []byte {
 
 	return b
 }
+
+// TestAWatchRollTheGameDoesNotAgreeWithIsRefusedByName: WatchRolls holds only
+// the working of a roll, and the game says who watched. A working for a seat
+// whose watch the game has not made, and a watch the game made with no working
+// where a cheat's Worsen would need one, are refused on load, by the seat's
+// name and with the reason.
+func TestAWatchRollTheGameDoesNotAgreeWithIsRefusedByName(t *testing.T) {
+	settings := messHall()
+	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn"}}
+	settings.Cheats = []string{"Palm"}
+	table := newTable(t, settings, "ana")
+	roller := newRoller(t, join(guardAFour(), guardBFour())...)
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: table, Member: "ana", Door: doorFor(table, map[string]int{"ana": 100}), Roller: roller,
+	})
+	require.NoError(t, err)
+	checker := newChecker(t)
+	checker.totals["ana|perception"] = []int{12}
+	watched, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Door: openDoor(), Data: dealt.Data, Member: "ana", Checker: checker})
+	require.NoError(t, err)
+	_, err = tableplay.ViewOf(watched.Data)
+	require.NoError(t, err, "positive first: a working that agrees with the game loads")
+
+	var raw map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal([]byte(marshal(t, watched.Data)), &raw))
+	for name, tc := range map[string]struct {
+		rolls string
+		says  string
+	}{
+		"a working for a seat that did not watch": {`{"ana":{"a":1},"guard-b":null}`, "guard-b"},
+		"a watch with no working":                 {`{}`, "ana"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bad := map[string]json.RawMessage{}
+			for k, v := range raw {
+				bad[k] = v
+			}
+			bad["watch_rolls"] = json.RawMessage(tc.rolls)
+			var d tableplay.SittingData
+			require.NoError(t, json.Unmarshal(mustJSON(t, bad), &d))
+			_, err := tableplay.ViewOf(d)
+			require.ErrorIs(t, err, tablegame.ErrInvalidData)
+			require.ErrorContains(t, err, tc.says)
+			require.ErrorContains(t, err, "watch")
+			_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: d, Member: "zed"})
+			require.Error(t, err, "a verb refuses it too")
+		})
+	}
+}

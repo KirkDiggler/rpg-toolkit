@@ -5,6 +5,7 @@ package tableplay
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -84,5 +85,39 @@ func TestAWatchRemadeByACheatIsTheGamesScoreOnly(t *testing.T) {
 			require.NoError(t, w.cheat(context.Background(), member, 4, 3, chk))
 			require.Len(t, chk.worsen, 1, "only the first cheat of a hand re-makes the watch")
 		})
+	}
+}
+
+// TestWhoWatchedIsTheGamesAndNotTheKeys: "is this seat watching" is read from
+// the game's own mark of the once-a-hand `watch` move, by the view, by the
+// compare and by the standing roll. WatchRolls' keys decide none of them: a
+// seat that watched is watching with no key, and a key for a seat that did
+// not is no watch. (Built on the work directly, past the load that refuses
+// such a sitting, so each reader is asked on its own.)
+func TestWhoWatchedIsTheGamesAndNotTheKeys(t *testing.T) {
+	w, _ := cheatInside(t, "ana", 2)
+	chk := &insideChecker{}
+	require.NoError(t, w.watch(context.Background(), "ana", chk))
+	delete(w.data.WatchRolls, "ana")                               // the game still has her watch
+	w.data.WatchRolls = map[string]json.RawMessage{"guard-b": nil} // and a key for a seat that never watched
+
+	viewOfSeat := func(viewer string) HandSeatView {
+		v, err := buildView(w.data, w.table, w.purses, sight{viewer: viewer})
+		require.NoError(t, err)
+		return seatOf(t, v, viewer)
+	}
+	require.True(t, viewOfSeat("ana").Watching, "the game made her watch")
+	require.False(t, viewOfSeat("guard-b").Watching, "a key does not make a watch")
+
+	scores, _, err := w.compare(context.Background(), chk, "guard-a", 1)
+	require.NoError(t, err)
+	for _, s := range scores {
+		switch s.Member {
+		case "ana":
+			require.Equal(t, "watch", s.Source)
+			require.Equal(t, 10, s.Score)
+		case "guard-b":
+			require.Equal(t, "passive", s.Source, "no watch, so the passive Perception")
+		}
 	}
 }
