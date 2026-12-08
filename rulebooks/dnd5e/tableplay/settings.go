@@ -77,6 +77,20 @@ type Cup struct {
 	RolledAt time.Time `json:"rolled_at"`
 }
 
+// beatOf is the game's beat: how long a roll stays under the cup before its
+// player may show it. Zero is no beat.
+func beatOf(s Settings) time.Duration {
+	return time.Duration(s.Game.RollBeatSeconds) * time.Second
+}
+
+// notBefore is the first instant the roll under the cup may be shown. Show
+// judges it and the offer carries it, so the two read the one instant.
+func (c Cup) notBefore(beat time.Duration) time.Time { return c.RolledAt.Add(beat) }
+
+// slowAfter is the instant after which a shown roll is marked slow: twice the
+// beat.
+func (c Cup) slowAfter(beat time.Duration) time.Time { return c.RolledAt.Add(2 * beat) }
+
 // SittingData is one table for one run: its settings and everything that changes.
 type SittingData struct {
 	Settings Settings        `json:"settings"`

@@ -244,13 +244,7 @@ func Roll(ctx context.Context, in *RollInput) (*RollOutput, error) {
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %s rolls: %w", in.Member, err)
 	}
-	rolled, err := w.move(&handplay.MoveInput{Player: core.EntityID(in.Member), Move: moveRoll, Faces: faces, At: engineAt(in.At)})
-	if err != nil {
-		return nil, err
-	}
-	w.data.Cup = &Cup{Seat: in.Member, RolledAt: in.At}
-	w.cupper = in.Member
-	if err := w.record(rolled.Events, ""); err != nil {
+	if err := w.rollUnderCup(in.Member, faces, in.At); err != nil {
 		return nil, err
 	}
 	return &RollOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
@@ -388,35 +382,65 @@ func Show(ctx context.Context, in *ShowInput) (*ShowOutput, error) {
 	if cup == nil || cup.Seat != in.Member {
 		return nil, fmt.Errorf("%w: %s", ErrNoCup, in.Member)
 	}
-	beat := time.Duration(w.data.Settings.Game.RollBeatSeconds) * time.Second
-	if beat > 0 && in.At.Before(cup.RolledAt.Add(beat)) {
+	beat := beatOf(w.data.Settings)
+	if beat > 0 && in.At.Before(cup.notBefore(beat)) {
 		return nil, fmt.Errorf("%w: %s", ErrBeatNotPassed, in.Member)
 	}
 	// A game with no beat has nothing to be slow against.
-	slow := beat > 0 && in.At.After(cup.RolledAt.Add(2*beat))
+	slow := beat > 0 && in.At.After(cup.slowAfter(beat))
 	// THE ENGINE'S CUP WAITS 0, so it is handed a time no earlier than the roll.
 	at := max(engineAt(in.At).UnixNano(), engineAt(cup.RolledAt).UnixNano())
-	if _, err := w.move(&handplay.MoveInput{Player: core.EntityID(in.Member), Move: moveShow, At: time.Unix(0, at).UTC()}); err != nil {
+	if err := w.lift(in.Member, time.Unix(0, at).UTC(), slow); err != nil {
 		return nil, err
+	}
+
+	return &ShowOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+}
+
+// rollUnderCup puts a roll under the member's cup, a player's Roll and a guard's
+// roll alike: the faces go to the game's roll, the cup is the member's from `at`
+// (the host's clock for a player; a guard has none, so the zero time), and the
+// roll is recorded as told to the roller with a cupped step for everyone else.
+func (w *work) rollUnderCup(member string, faces []int, at time.Time) error {
+	rolled, err := w.move(&handplay.MoveInput{Player: core.EntityID(member), Move: moveRoll, Faces: faces, At: engineAt(at)})
+	if err != nil {
+		return err
+	}
+	w.data.Cup = &Cup{Seat: member, RolledAt: at}
+	w.cupper = member
+	err = w.record(rolled.Events, "")
+	w.cupper = ""
+
+	return err
+}
+
+// lift brings the member's roll up from under the cup in front of the whole
+// table, a player's Show and a guard's alike: one public shown step carrying
+// the faces as they are now. THE BEAT IS NOT ASKED HERE: it is the table's rule
+// on a player's own Show (ruling A), judged before this is called, and a guard
+// shows at once. `at` is the time the engine is handed.
+func (w *work) lift(member string, at time.Time, slow bool) error {
+	if _, err := w.move(&handplay.MoveInput{Player: core.EntityID(member), Move: moveShow, At: at}); err != nil {
+		return err
 	}
 	hand, err := w.hand()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var faces []int
 	for _, hs := range hand.Seats {
-		if string(hs.Seat) == in.Member {
+		if string(hs.Seat) == member {
 			faces = slices.Clone(hs.Rolled)
 		}
 	}
 	w.data.Cup = nil
 	view, err := buildView(w.data, w.table, w.purses, sight{})
 	if err != nil {
-		return nil, err
+		return err
 	}
-	w.steps = []Step{{Kind: StepShown, Seat: in.Member, Faces: faces, Slow: slow, View: view}}
+	w.steps = append(w.steps, Step{Kind: StepShown, Seat: member, Faces: faces, Slow: slow, View: view})
 
-	return &ShowOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+	return nil
 }
 
 // openHand deals the seats in, in play order from the button, and has each pay
@@ -524,6 +548,6 @@ func (w *work) checkKeep(hand *handplay.HandView, member string, picks []int) er
 }
 
 // keepFloor is the fewest dice a keep takes: the rule's minimum, or every die
-// showing when fewer show. Keep enforces it and the offer carries it, so the
-// two read the one number.
+// showing when fewer show. Keep enforces it, the offer carries it, and a
+// guard's keeps top up to it, so all read the one number.
 func keepFloor(atLeast, showing int) int { return min(atLeast, showing) }

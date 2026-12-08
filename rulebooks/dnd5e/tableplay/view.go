@@ -250,8 +250,8 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 			}
 		}
 		if name == moveShow && data.Cup != nil && data.Cup.Seat == string(member) {
-			if beat := time.Duration(data.Settings.Game.RollBeatSeconds) * time.Second; beat > 0 {
-				move.NotBefore = data.Cup.RolledAt.Add(beat)
+			if beat := beatOf(data.Settings); beat > 0 {
+				move.NotBefore = data.Cup.notBefore(beat)
 			}
 		}
 		if name == moveKeep {
