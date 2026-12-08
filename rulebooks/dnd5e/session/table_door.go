@@ -9,6 +9,7 @@ import (
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -52,15 +53,10 @@ type doorRefusal struct {
 	needed, held int
 }
 
-// doorRefusals is the refusals one verb's door gave, by member, newest last
-// kept. A verb that ends in a refusal reads its reason here, never from the
+// doorRefusals is the refusals one verb's door gave, by member, the newest of
+// each. A verb that ends in a refusal reads its reason here, never from the
 // words a refusal carries.
 type doorRefusals map[string]doorRefusal
-
-// translateTableAt is translateTable with what the door refused during the verb.
-func translateTableAt(err error, member string, sitting tableplay.SittingData, _ doorRefusals) error {
-	return translateTable(err, member, sitting)
-}
 
 // payer is the sheet a member pays from: a guard's monster sheet from the
 // session record, or a character's from the verb's holder.
@@ -100,7 +96,38 @@ func (d *tableDoor) CanPay(ctx context.Context, in *tableplay.PayAsk) (bool, err
 		return false, err
 	}
 
-	return resolution.CanPay(ctx, pay)
+	can, err := resolution.CanPay(ctx, pay)
+	if err != nil {
+		return false, err
+	}
+	if !can {
+		d.refuse(pay, in)
+	}
+
+	return can, nil
+}
+
+// refuse keeps what a member could not pay, in the figures a sentence needs,
+// and returns the sentence the door answers with.
+func (d *tableDoor) refuse(pay *resolution.PayInput, in *tableplay.PayAsk) string {
+	refusal := doorRefusal{member: in.Member, key: in.Key}
+	if in.Profile != nil {
+		if needed, coin := in.Profile.Pools[combat.CoinPool]; coin {
+			refusal.coin, refusal.needed = true, needed
+		}
+	}
+	switch {
+	case pay.Character != nil:
+		refusal.held = pay.Character.Wallet.Copper
+	case pay.Monster != nil:
+		refusal.held = pay.Monster.Wallet.Copper
+	}
+	if d.refused == nil {
+		d.refused = doorRefusals{}
+	}
+	d.refused[in.Member] = refusal
+
+	return refusalWords(refusal)
 }
 
 // Pay takes the cost through resolution. What it changed is held, not saved:
@@ -114,7 +141,7 @@ func (d *tableDoor) Pay(ctx context.Context, in *tableplay.PayAsk) (*tableplay.P
 	out, err := resolution.Pay(ctx, pay)
 	if err != nil {
 		if errors.Is(err, resolution.ErrCannotPay) {
-			return &tableplay.Paid{Refused: err.Error()}, nil
+			return &tableplay.Paid{Refused: d.refuse(pay, in)}, nil
 		}
 
 		return nil, err

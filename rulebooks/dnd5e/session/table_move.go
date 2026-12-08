@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
@@ -373,7 +372,7 @@ func (m *Manager) playTableMove(
 		}
 	}
 	if err != nil {
-		return nil, translateTable(err, in.Member, sitting)
+		return nil, translateTableAt(err, in.Member, sitting, door.refused)
 	}
 	return &tableOutput{Data: data, Steps: steps, Wallets: wallets}, nil
 }
@@ -434,13 +433,18 @@ func withCoin(wallet currency.Money, delta int) (currency.Money, error) {
 	return wallet.Add(currency.FromCopper(delta)), nil
 }
 
-// translateTable is the one map from a table's refusals to this package's
+// translateTable is [translateTableAt] for a verb whose door refused nothing.
+func translateTable(err error, member string, sitting tableplay.SittingData) error {
+	return translateTableAt(err, member, sitting, nil)
+}
+
+// translateTableAt is the one map from a table's refusals to this package's
 // words, so no inner sentinel is reachable through the host's error. The
 // message is the sentinel's own words, then a sentence a player can read: it
 // names no package and no member, and says a fact the inner error carried (who
 // is not dealt in, what the stake is) in words. member is who moved, and
 // sitting the table they moved at, so a refusal about "you" can say which.
-func translateTable(err error, member string, sitting tableplay.SittingData) error {
+func translateTableAt(err error, member string, sitting tableplay.SittingData, refused doorRefusals) error {
 	var (
 		sentinel error
 		sentence string
@@ -461,7 +465,9 @@ func translateTable(err error, member string, sitting tableplay.SittingData) err
 	case errors.Is(err, tableplay.ErrNotEnoughSeats):
 		sentinel, sentence = ErrNotEnoughSeats, "A hand needs at least two players who can be dealt in."
 	case errors.Is(err, tableplay.ErrCannotCover):
-		sentinel, sentence = ErrCannotCover, cannotCoverWords(member, sitting)
+		sentinel, sentence = ErrCannotCover, cannotCoverWords(member, sitting, refused)
+	case errors.Is(err, tableplay.ErrCannotPay):
+		sentinel, sentence = ErrCannotPayAtTable, cannotPayWords(member, refused)
 	case errors.Is(err, tableplay.ErrNoCup):
 		sentinel, sentence = ErrNoCup, "You have no roll under the cup to show."
 	case errors.Is(err, tableplay.ErrBeatNotPassed):
@@ -536,37 +542,6 @@ func notSeatedWords(member string, sitting tableplay.SittingData) string {
 	}
 
 	return "You are not sitting at this table. Sit down first."
-}
-
-// cannotCoverWords says why the dealer is not dealt in: sitting out, or short
-// of the stake, with the stake in coins.
-func cannotCoverWords(member string, sitting tableplay.SittingData) string {
-	if slices.Contains(sitting.SittingOut, member) {
-		return "You are sitting out of this hand, so you cannot deal it."
-	}
-	return "You cannot cover the stake of " + coinWords(sitting.Settings.Stake.Copper) +
-		", so you cannot be dealt in."
-}
-
-// coinWords is an amount of copper as a player reads coins, largest first.
-func coinWords(copper int) string {
-	parts := currency.FromCopper(copper).Breakdown()
-	var out []string
-	for _, coin := range []struct {
-		n    int
-		name string
-	}{
-		{parts.Platinum, "platinum"}, {parts.Gold, "gold"}, {parts.Electrum, "electrum"},
-		{parts.Silver, "silver"}, {parts.Copper, "copper"},
-	} {
-		if coin.n > 0 {
-			out = append(out, fmt.Sprintf("%d %s", coin.n, coin.name))
-		}
-	}
-	if len(out) == 0 {
-		return "0 copper"
-	}
-	return strings.Join(out, ", ")
 }
 
 // tableStepUnits is one record unit per step, in order. The actor is the

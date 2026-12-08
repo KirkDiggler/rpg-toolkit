@@ -118,7 +118,7 @@ func TestCoinWordsReadAsCoins(t *testing.T) {
 	require.Equal(t, "0 cp", coinWords(0))
 	require.Equal(t, "2 sp", coinWords(20))
 	require.Equal(t, "1 gp 2 sp 3 cp", coinWords(123))
-	require.Equal(t, "1 pp 2 gp 4 sp 7 cp", coinWords(1247))
+	require.Equal(t, "12 gp 4 sp 7 cp", coinWords(1247), "platinum is folded into gold, as the wallet shows it")
 	require.Equal(t, "1 ep", coinWords(50), "the wallet's own breakdown: five silver is one electrum")
 	require.False(t, strings.Contains(coinWords(1247), "copper"), "a unit is never spelled out")
 }

@@ -42,7 +42,7 @@ func TestTheDoorRefusesInCoinWords(t *testing.T) {
 	require.False(t, ok)
 	paid, err = door.Pay(ctx, stakeOf("bob", 81))
 	require.NoError(t, err)
-	require.Equal(t, "You are 1 cp short of the 8 sp 1 cp stake.", paid.Refused)
+	require.Equal(t, "You are 1 cp short of the 1 ep 3 sp 1 cp stake.", paid.Refused)
 }
 
 func TestARefusedPaymentIsToldAsTheAmountShort(t *testing.T) {
