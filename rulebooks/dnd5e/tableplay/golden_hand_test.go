@@ -54,6 +54,9 @@ func playTheFixedHand(t *testing.T, mod func(*tableplay.DealInput, *tableplay.Ke
 	t.Helper()
 	data := newTable(t, threeGuards(), "ana")
 	roller := &seeded{state: 20261205}
+	// one Door for the whole hand: it holds the guards' purses, which the table
+	// reads at the start of each verb and follows through it.
+	door := doorFor(data, map[string]int{"ana": 100})
 	var story []storyStep
 	add := func(steps []tableplay.Step) {
 		for _, st := range steps {
@@ -61,7 +64,7 @@ func playTheFixedHand(t *testing.T, mod func(*tableplay.DealInput, *tableplay.Ke
 		}
 	}
 
-	deal := &tableplay.DealInput{Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: roller}
+	deal := &tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: roller}
 	if mod != nil {
 		mod(deal, nil)
 	}
@@ -69,15 +72,16 @@ func playTheFixedHand(t *testing.T, mod func(*tableplay.DealInput, *tableplay.Ke
 	require.NoError(t, err)
 	add(dealt.Steps)
 	data = dealt.Data
+	door.apply(dealt.Wallets)
 
 	for i := 0; i < 5; i++ {
-		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: "ana", Roller: roller})
+		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: "ana", Door: door, Roller: roller})
 		require.NoError(t, err)
 		add(rolled.Steps)
-		shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: rolled.Data, Member: "ana"})
+		shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: rolled.Data, Member: "ana", Door: door})
 		require.NoError(t, err)
 		add(shown.Steps)
-		keep := &tableplay.KeepInput{Door: openDoor(), Data: shown.Data, Member: "ana", Picks: []int{0}, Roller: roller}
+		keep := &tableplay.KeepInput{Door: door, Data: shown.Data, Member: "ana", Picks: []int{0}, Roller: roller}
 		if mod != nil {
 			mod(nil, keep)
 		}
@@ -85,6 +89,7 @@ func playTheFixedHand(t *testing.T, mod func(*tableplay.DealInput, *tableplay.Ke
 		require.NoError(t, err)
 		add(kept.Steps)
 		data = kept.Data
+		door.apply(kept.Wallets)
 	}
 	require.Equal(t, 1, data.Hands, "the hand settled")
 

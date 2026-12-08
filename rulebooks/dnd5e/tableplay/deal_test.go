@@ -36,8 +36,8 @@ func (s *DealSuite) TestDealGuardsPlayOn() {
 	s.Require().NotNil(dealt.Hand)
 	s.Equal(60, dealt.Hand.Pot)
 	s.Equal("guard-a", dealt.Hand.Active)
-	s.Zero(dealt.Seats[0].Purse, "a purse is the host's: the table leaves the view's Purse for it to fill")
-	s.Zero(dealt.Seats[1].Purse)
+	s.Equal(280, dealt.Seats[0].Purse)
+	s.Equal(280, dealt.Seats[1].Purse)
 	s.Equal("guard-a", out.Steps[1].View.Hand.Active)
 
 	last := out.Steps[len(out.Steps)-1].View

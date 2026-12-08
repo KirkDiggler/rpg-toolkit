@@ -411,3 +411,41 @@ func (s *DoorSuite) TestADoorThatDoesNotSpendTheUseExactlyOnceIsAnError() {
 	_, err := s.turn(data, &spendingDoor{testDoor: door, times: 1}, c)
 	s.Require().NoError(err, "positive first: once is the contract")
 }
+
+// The table reads each guard's coin from the Door once at the start of a verb,
+// follows it through the verb to fill every step's view, and saves none.
+func (s *DoorSuite) TestAStepViewCarriesEachSeatsPurseAtThatStepAndASaveHoldsNone() {
+	data := newTable(s.T(), messHall(), "ana")
+	door := doorFor(data, map[string]int{"ana": 100})
+	out, err := s.deal(data, door, "ana")
+	s.Require().NoError(err)
+	dealt := out.Steps[0].View
+	s.Equal(280, dealt.Seats[0].Purse, "the stake is out of the purse by the dealt step")
+	s.Equal(280, dealt.Seats[1].Purse)
+	s.Zero(dealt.Seats[2].Purse, "a player's coin is their wallet, not a purse")
+
+	raw := marshal(s.T(), out.Data)
+	s.NotContains(raw, `"purses"`)
+	s.Equal(300, out.Data.Settings.Seats[0].Purse.Copper, "the launch purse in the settings is never written over")
+	again, err := tableplay.ViewOf(out.Data)
+	s.Require().NoError(err)
+	s.Zero(again.Seats[0].Purse, "the table saved none: ViewOf leaves it for the host")
+}
+
+func (s *DoorSuite) TestADoorThatCannotSayWhatItHoldsFailsTheVerbAndChangesNothing() {
+	data := newTable(s.T(), messHall(), "ana")
+	before := marshal(s.T(), data)
+	_, err := s.deal(data, doorFor(data, map[string]int{"ana": 100}), "ana")
+	s.Require().NoError(err, "positive first")
+
+	boom := errors.New("the till cannot be read")
+	door := doorFor(data, map[string]int{"ana": 100})
+	door.holdsErr = boom
+	out, err := s.deal(data, door, "ana")
+	s.Require().ErrorIs(err, boom)
+	s.Nil(out)
+	s.Equal(before, marshal(s.T(), data))
+	for _, call := range door.log {
+		s.NotEqual("pay", call.Op, "nothing was paid")
+	}
+}

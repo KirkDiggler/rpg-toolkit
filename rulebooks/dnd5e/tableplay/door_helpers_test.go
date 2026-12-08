@@ -47,6 +47,8 @@ type testDoor struct {
 	cannot map[string]bool   // member -> CanPay answers false
 	refuse map[string]string // member -> Pay is refused with this reason
 	err    error             // every CanPay and Pay fails with it
+	// holdsErr makes Holds fail.
+	holdsErr error
 	// refuseKey refuses a Pay whose Key is this one, whoever asks.
 	refuseKey string
 	// cannotKey makes CanPay false for a Key, whoever asks.
@@ -234,4 +236,19 @@ func (d *testDoor) world(data tableplay.SittingData) int {
 		n += h.Pot
 	}
 	return n
+}
+
+// Holds is the Door's coin for the members asked of: a guard's purse, a
+// player's wallet when it has one.
+func (d *testDoor) Holds(_ context.Context, in *tableplay.HoldsAsk) (*tableplay.Holdings, error) {
+	if d.holdsErr != nil {
+		return nil, d.holdsErr
+	}
+	out := &tableplay.Holdings{Coin: map[string]int{}}
+	for _, member := range in.Members {
+		if coins, ok := d.coin(member); ok && !d.open {
+			out.Coin[member] = coins
+		}
+	}
+	return out, nil
 }
