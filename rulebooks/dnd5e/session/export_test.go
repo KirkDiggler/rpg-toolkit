@@ -245,6 +245,7 @@ func SheetFactsForTest(ctx context.Context, m *Manager, sessionID, member string
 // nothing, as the verb that owns it would not until it returned nil.
 type TableDoorForTest struct {
 	tableplay.Door
+	raw   *tableDoor
 	scope *writeScope
 	held  *pendingSheets
 }
@@ -258,9 +259,15 @@ func (m *Manager) NewTableDoorForTest(ctx context.Context, sessionID string) (*T
 	}
 	held := &pendingSheets{}
 
-	return &TableDoorForTest{
-		Door: &tableDoor{scope: scope, sheets: m.sheetsFor(scope), held: held}, scope: scope, held: held,
-	}, nil
+	raw := &tableDoor{scope: scope, sheets: m.sheetsFor(scope), held: held}
+
+	return &TableDoorForTest{Door: raw, raw: raw, scope: scope, held: held}, nil
+}
+
+// Translate is a table verb's error told as a player reads it, with what this
+// door refused so far, as a verb that ended on that error would tell it.
+func (d *TableDoorForTest) Translate(err error, member string, kind TableMoveKind, sitting tableplay.SittingData) error {
+	return translateTableAt(err, member, kind, sitting, d.raw.refused)
 }
 
 // GuardCoin is a guard's coin, in copper, on his sheet in the scope.

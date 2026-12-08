@@ -841,6 +841,15 @@ func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, _
 	for _, key := range poolKeys {
 		amount := profile.Pools[key]
 		if left := sheet.PoolLeft(key); left < amount {
+			if key == combat.CoinPool {
+				// COIN IS THE WALLET, NOT A CHARGE: the figures are copper, the
+				// words are the wallet's own.
+				return Shortfall{
+					Reason: ShortfallNoBudget, Currency: CurrencyCoin,
+					Needed: amount, Left: left,
+					Text: fmt.Sprintf("coin: %s needed, %s left", coinWords(amount), coinWords(left)),
+				}
+			}
 			label, ok := resources.DisplayName(key)
 			if !ok {
 				label = "charges"

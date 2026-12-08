@@ -2138,6 +2138,11 @@ const (
 	// rulebook's actions: the catalog grows without this contract changing,
 	// and a client that branched on a specific pool would be deriving rules.
 	CurrencyCharges Currency = "charges"
+
+	// CurrencyCoin is the wallet: coin a price names and the wallet cannot
+	// cover. Needed and Left are COPPER, the wallet's one stored unit; Text
+	// writes them as coin ("2 sp", "1 gp 2 sp").
+	CurrencyCoin Currency = "coin"
 )
 
 // Shortfall is the structured reason a declaration cannot be paid for.

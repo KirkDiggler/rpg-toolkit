@@ -21,8 +21,14 @@ type TablesInput struct {
 
 // TablesOutput is the result of Manager.Tables.
 type TablesOutput struct {
-	// Tables is every table of the run, in the order the site authored them.
+	// Tables is every table of the run the member sees, in the order the site
+	// authored them, each as the member sees it.
 	Tables []tableplay.View
+	// Offers is the member's own moves at each table listed, by the table's id
+	// (the View's ID): see [TableOffers] for what a missing key, nil and empty
+	// each say. A table listed in Tables has a key here. Not in the JSON form,
+	// for the reason [TableMoveOutput.Offers] is not.
+	Offers map[string]*TableOffers `json:"-"`
 }
 
 // Tables reads the game tables a member sits at or can see a seat of, as they
@@ -56,6 +62,7 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 		return nil, translate(err)
 	}
 	views := make([]tableplay.View, 0, len(data.Tables))
+	offers := make(map[string]*TableOffers, len(data.Tables))
 	for _, sitting := range data.Tables {
 		// A member reads the tables they sit at or can see a seat of, by the
 		// encounter's one sight answer; any other table is not listed, old or not.
@@ -70,8 +77,9 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 			return nil, fmt.Errorf("tables: %w: %v", ErrInvalidSession, err)
 		}
 		views = append(views, view)
+		offers[view.ID] = offersOf(view)
 	}
-	return &TablesOutput{Tables: views}, nil
+	return &TablesOutput{Tables: views, Offers: offers}, nil
 }
 
 // seesTable is whether the member sits at the table, or is among those who can
