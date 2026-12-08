@@ -45,11 +45,18 @@ type tableDice struct {
 	// errDiceFailed; 0 never fails.
 	failAt int
 	count  int
+	// onRoll is called once, at the next roll, before it is made.
+	onRoll func()
 }
 
 var errDiceFailed = errors.New("the dice failed")
 
 func (d *tableDice) Roll(_ context.Context, size int) (int, error) {
+	if d.onRoll != nil {
+		call := d.onRoll
+		d.onRoll = nil
+		call()
+	}
 	if d.broken != nil {
 		return 0, d.broken
 	}
