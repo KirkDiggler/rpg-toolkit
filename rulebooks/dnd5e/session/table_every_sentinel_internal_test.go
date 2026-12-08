@@ -58,6 +58,26 @@ var notAPlayersRefusal = map[string]bool{
 	"ErrBadDice": true, "ErrInvalidData": true,
 }
 
+// tablegameNotReturned is the leaf's sentinels a table verb never returns under
+// their own names: tableplay checks a keep and a turn itself and wraps only the
+// four of gameErrors above, so these are the leaf's own, never a player's. A
+// sentinel added to the leaf is named in gameErrors (and worded) or here, or
+// the test below fails.
+var tablegameNotReturned = []string{
+	"ErrNilInput", "ErrBadRules", "ErrBadSeat", "ErrDuplicateSeat", "ErrNotSeated", "ErrNoSeats", "ErrHandOpen",
+	"ErrNoHand", "ErrHandNotReady", "ErrBadStake", "ErrBadSeats", "ErrNotInHand", "ErrNotActive", "ErrBadZone",
+	"ErrBadAmount",
+}
+
+// engineFaults is the engine's sentinels (tableplay/internal/handplay) that
+// reach a verb's caller through oldName's default arm, wrapped as "tableplay:
+// %w". None is a player's refusal: tableplay's own checks refuse first. A new
+// one is decided here (worded in tableSentences, or named as a fault), or the
+// test below fails.
+var engineFaults = []string{
+	"ErrNilInput", "ErrBadRules", "ErrInvalidData", "ErrKeepTooFew", "ErrBadAmount", "ErrBadScore", "ErrNotNow",
+}
+
 const invalidSessionWords = "This table is in a state it cannot be played from"
 
 // declaredErrors is the Err names a source file declares at package level.
@@ -119,4 +139,21 @@ func TestEverySentinelATableVerbReturnsHasASentenceOfItsOwn(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestNoLeafOrEngineSentinelIsLeftUndecided closes the scope of the guard
+// above: the sentinels of tablegame and of the engine that oldName passes
+// through are read from their source too.
+func TestNoLeafOrEngineSentinelIsLeftUndecided(t *testing.T) {
+	game := declaredErrors(t, "../../../play/tablegame/errors.go")
+	require.NotEmpty(t, game, "positive first: the leaf's source was read")
+	known := append([]string{}, tablegameNotReturned...)
+	for name := range gameErrors {
+		known = append(known, strings.TrimPrefix(name, "tablegame."))
+	}
+	require.ElementsMatch(t, game, known, "a sentinel tablegame declares is worded (gameErrors) or named as never returned")
+
+	engine := declaredErrors(t, "../tableplay/internal/handplay/errors.go")
+	require.NotEmpty(t, engine)
+	require.ElementsMatch(t, engine, engineFaults, "a sentinel the engine declares is decided here")
 }
