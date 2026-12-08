@@ -32,7 +32,7 @@ type insideDoor struct {
 
 func (d *insideDoor) CanPay(_ context.Context, in *PayAsk) (bool, error) {
 	d.log = append(d.log, fmt.Sprintf("can %s %s", in.Member, in.Key))
-	return !(d.refuseUse && in.Budget != nil), nil
+	return !d.refuseUse || in.Budget == nil, nil
 }
 
 func (d *insideDoor) Pay(_ context.Context, in *PayAsk) (*Paid, error) {
