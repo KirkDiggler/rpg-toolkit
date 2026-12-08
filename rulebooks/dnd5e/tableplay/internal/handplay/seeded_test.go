@@ -10,8 +10,9 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 )
 
-// seededHands is how many seeds the random play runs.
-const seededHands = 250
+// seededHands is how many seeds the random play runs (110, down from 250: it
+// took 7.38s on CI against a 5s target; the divergences below still fail it).
+const seededHands = 110
 
 // TestSeededHandsMatchTablegame plays random hands through both engines, hand
 // after hand: random faces and picks in random order, palms, watches, folds of
