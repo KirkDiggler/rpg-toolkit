@@ -300,7 +300,7 @@ func TestAFoldTakesTheSeatOffTheClock(t *testing.T) {
 	assert.Equal(t, []handplay.Event{{Kind: handplay.SeatFolded, Seat: cora}}, events)
 	assert.Equal(t, []core.EntityID{alice, bram}, tb.ToData().Clock.Order)
 
-	// the one to act folds: the turn starts for the next seat.
+	// the one to act folds: one seat is left, so the hand is ready.
 	events = s.fold(alice)
 	assert.Equal(t, []handplay.Event{{Kind: handplay.SeatFolded, Seat: alice}, {Kind: handplay.HandReady}}, events,
 		"one seat is left, so the hand is ready at once")
@@ -499,4 +499,69 @@ func TestAFoldWhileStakesAreDueCanOpenTheHand(t *testing.T) {
 		{Kind: handplay.TurnStarted, Seat: alice},
 	}, out.Events)
 	assert.Equal(t, []core.EntityID{alice, bram}, tb.ToData().Clock.Order)
+}
+
+func TestASeatThatHasPaidIsNotDone(t *testing.T) {
+	tb := newTable(t)
+	_, err := tb.Deal(&handplay.DealInput{Players: []core.EntityID{alice, bram, cora}})
+	require.NoError(t, err)
+	_, err = tb.Paid(&handplay.PaidInput{Player: alice, Amount: 5})
+	require.NoError(t, err)
+	hand, err := tb.Hand()
+	require.NoError(t, err)
+	assert.False(t, hand.Seats[0].Done, "a stake paid is not a go over")
+
+	// positive first, on the same table once the hand is on: a seat whose kept
+	// holds all five is done, and a seat that has paid and not played is not.
+	for _, p := range []core.EntityID{bram, cora} {
+		_, err = tb.Paid(&handplay.PaidInput{Player: p, Amount: 5})
+		require.NoError(t, err)
+	}
+	s := sit(t, tb)
+	s.all(alice, 1, 1, 1, 1, 1)
+	hand, err = tb.Hand()
+	require.NoError(t, err)
+	assert.True(t, hand.Seats[0].Done)
+	assert.False(t, hand.Seats[1].Done)
+	assert.False(t, hand.Seats[2].Done)
+}
+
+func TestARulesWithASetupStepIsRefusedByName(t *testing.T) {
+	r := ladysFavor()
+	require.NoError(t, r.Check(), "positive first")
+
+	r.Play.Steps = append([]game.Step{{Word: game.StepSetup, Do: []string{"shuffle"}}}, r.Play.Steps...)
+	err := r.Check()
+	require.Error(t, err)
+	assert.ErrorIs(t, err, handplay.ErrBadRules)
+	assert.Contains(t, err.Error(), "setup")
+	assert.Contains(t, err.Error(), "no verb", "it says why")
+
+	// and inside a repeat, at any depth.
+	n := ladysFavor()
+	n.Play.Steps = []game.Step{{Word: game.StepRepeat, Steps: []game.Step{
+		{Word: game.StepSetup, Do: []string{"shuffle"}},
+		n.Play.Steps[0], n.Play.Steps[1], n.Play.Steps[2],
+	}, Until: []game.Test{{Kind: game.TestPlayersLeft, N: 1}}}}
+	err = n.Check()
+	require.Error(t, err)
+	assert.ErrorIs(t, err, handplay.ErrBadRules)
+	assert.Contains(t, err.Error(), "setup")
+}
+
+func TestAReadyHandShowsNothingRolled(t *testing.T) {
+	tb := newTable(t)
+	opened(t, tb, 5, alice, bram, cora)
+	s := sit(t, tb)
+	s.roll(alice, 1, 4, 4, 5, 1)
+	hand, err := tb.Hand()
+	require.NoError(t, err)
+	require.Equal(t, []int{1, 4, 4, 5, 1}, hand.Seats[0].Rolled, "positive first: the cup shows before the hand is ready")
+
+	s.fold(bram)
+	s.fold(cora)
+	hand, err = tb.Hand()
+	require.NoError(t, err)
+	require.True(t, hand.Ready)
+	assert.Empty(t, hand.Seats[0].Rolled, "a ready hand shows no faces, as tablegame's does")
 }

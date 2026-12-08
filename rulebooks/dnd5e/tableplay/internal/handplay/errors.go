@@ -20,6 +20,9 @@ var (
 	ErrInvalidData = errors.New("invalid data")
 	// ErrKeepTooFew reports a move that took fewer pieces than its rule needs.
 	ErrKeepTooFew = errors.New("kept too few")
+	// ErrBadAmount reports coins that cannot be moved: below 1, or more than the
+	// pot holds; the message names the numbers.
+	ErrBadAmount = errors.New("bad amount")
 	// ErrNotNow reports a verb the table is not ready for: no hand open, a hand
 	// open where none may be, or a wait the game is not on.
 	ErrNotNow = errors.New("not now")

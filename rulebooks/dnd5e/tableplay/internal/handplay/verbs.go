@@ -354,9 +354,9 @@ func (t *Table) Settle(in *SettleInput) (*SettleOutput, error) {
 // EndHandInput is the input to EndHand.
 type EndHandInput struct{}
 
-// EndHand calls the hand off with no winner: the game ends its steps, and the
-// board and the clock go. The pot stays in the game and joins the next hand;
-// returning the stakes is the caller's. It returns ErrNilInput and ErrNotNow
+// EndHand closes the hand with no winner and no payment: the game ends its
+// steps, and the board and the clock go. The whole pot stays in the game and
+// joins the next hand. To return the stakes as a table does, use CallOff. It returns ErrNilInput and ErrNotNow
 // unless a hand is open.
 func (t *Table) EndHand(in *EndHandInput) (*Output, error) {
 	if in == nil {

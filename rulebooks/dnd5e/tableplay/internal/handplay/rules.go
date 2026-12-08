@@ -63,6 +63,9 @@ func (r Rules) Check() error {
 	if _, err := pieces.New(&pieces.NewInput{Rules: r.Pieces, Players: []core.EntityID{"placeholder"}}); err != nil {
 		return fmt.Errorf("%w: Pieces: %w", ErrBadRules, err)
 	}
+	if err := refuseSetup(r.Play.Steps); err != nil {
+		return err
+	}
 	places := map[string]bool{}
 	for _, pl := range r.Pieces.Places {
 		places[pl.ID] = true
@@ -139,6 +142,20 @@ func (r Rules) checkVerbs(i int, v MoveVerbs, places map[string]bool, moves map[
 	}
 	if v.Rest != "" && !places[v.Rest] {
 		return badRules("%s.Rest %q is no place of Pieces", at, v.Rest)
+	}
+	return nil
+}
+
+// refuseSetup refuses a setup step at any depth: it waits on the caller to carry
+// out its keys, and this package has no verb that does.
+func refuseSetup(steps []game.Step) error {
+	for _, s := range steps {
+		if s.Word == game.StepSetup {
+			return badRules("Play has a setup step %v, and the table has no verb to carry one out, so the game would wait for ever", s.Do)
+		}
+		if err := refuseSetup(s.Steps); err != nil {
+			return err
+		}
 	}
 	return nil
 }

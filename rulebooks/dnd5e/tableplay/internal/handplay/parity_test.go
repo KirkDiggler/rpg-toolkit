@@ -4,6 +4,7 @@
 package handplay_test
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 	"time"
@@ -138,8 +139,9 @@ func (p *pair) palm(seat core.EntityID, index, face int) {
 	require.NoError(p.t, err)
 	out, err := p.hp.Move(&handplay.MoveInput{Player: seat, Move: "palm", Index: index, Face: face, At: p.now})
 	require.NoError(p.t, err)
-	_, err = p.hp.Answer(&handplay.AnswerInput{Player: seat, Key: "sleight-of-hand", Total: 12})
+	ans, err := p.hp.Answer(&handplay.AnswerInput{Player: seat, Key: "sleight-of-hand", Total: 12})
 	require.NoError(p.t, err)
+	require.Empty(p.t, ans.Events, "an answer is not an event of the dice game")
 	p.same(want.Milestones, out.Events)
 }
 
@@ -152,12 +154,23 @@ func (p *pair) fold(seat core.EntityID) {
 	p.same(want.Milestones, out.Events)
 }
 
-// settle settles both and requires the same winners, the same shares and the
-// same carry.
+// settle settles both and requires the same winners, the same shares, the same
+// carry and the same result for each seat: what it kept, whether it was done and
+// its total.
 func (p *pair) settle() {
 	p.t.Helper()
+	hand, err := p.hp.Hand()
+	require.NoError(p.t, err)
 	want, err := p.tg.Settle(&tablegame.SettleInput{})
 	require.NoError(p.t, err)
+	require.Len(p.t, hand.Seats, len(want.Results))
+	for i, r := range want.Results {
+		got := hand.Seats[i]
+		require.Equal(p.t, r.Seat, got.Seat)
+		require.Equal(p.t, r.Kept, got.Kept)
+		require.Equal(p.t, r.Done, got.Done)
+		require.Equal(p.t, r.Total, got.Total)
+	}
 	out, err := p.hp.Settle(&handplay.SettleInput{})
 	require.NoError(p.t, err)
 	p.same(want.Milestones, out.Events)
@@ -168,6 +181,81 @@ func (p *pair) settle() {
 		require.Equal(p.t, pay.Seat, out.Shares[i].Player)
 		require.Equal(p.t, pay.Amount, out.Shares[i].Amount)
 	}
+}
+
+// callOff calls the hand off in both: the same events, the same stakes returned
+// to the same seats and the same carry.
+func (p *pair) callOff() {
+	p.t.Helper()
+	want, err := p.tg.CallOff(&tablegame.CallOffInput{})
+	require.NoError(p.t, err)
+	out, err := p.hp.CallOff(&handplay.CallOffInput{Stake: p.stake})
+	require.NoError(p.t, err)
+	p.same(want.Milestones, out.Events)
+	require.Equal(p.t, want.Carry, out.Carry)
+	require.Len(p.t, out.Returns, len(want.Returns))
+	for i, r := range want.Returns {
+		require.Equal(p.t, r.Seat, out.Returns[i].Seat)
+		require.Equal(p.t, r.Amount, out.Returns[i].Amount)
+	}
+}
+
+// award takes coins out of the pot in both.
+func (p *pair) award(amount int) {
+	p.t.Helper()
+	want, err := p.tg.TakeFromPot(&tablegame.TakeFromPotInput{Amount: amount})
+	require.NoError(p.t, err)
+	out, err := p.hp.TakeFromPot(&handplay.TakeFromPotInput{Amount: amount})
+	require.NoError(p.t, err)
+	p.same(want.Milestones, out.Events)
+}
+
+// fine puts coins into the pot in both.
+func (p *pair) fine(amount int) {
+	p.t.Helper()
+	want, err := p.tg.AddToPot(&tablegame.AddToPotInput{Amount: amount})
+	require.NoError(p.t, err)
+	out, err := p.hp.AddToPot(&handplay.AddToPotInput{Amount: amount})
+	require.NoError(p.t, err)
+	p.same(want.Milestones, out.Events)
+}
+
+// tooMuch asks both for more than the pot holds: both refuse, and handplay
+// changes nothing.
+func (p *pair) tooMuch() {
+	p.t.Helper()
+	held, err := p.tg.Hand()
+	require.NoError(p.t, err)
+	before := p.hp.ToData()
+	_, err = p.tg.TakeFromPot(&tablegame.TakeFromPotInput{Amount: held.Pot + 1})
+	require.ErrorIs(p.t, err, tablegame.ErrBadAmount)
+	_, err = p.hp.TakeFromPot(&handplay.TakeFromPotInput{Amount: held.Pot + 1})
+	require.ErrorIs(p.t, err, handplay.ErrBadAmount)
+	require.Equal(p.t, before, p.hp.ToData())
+}
+
+// watch has a seat watch in handplay; the dice game has no such event.
+func (p *pair) watch(seat core.EntityID) {
+	p.t.Helper()
+	out, err := p.hp.Move(&handplay.MoveInput{Player: seat, Move: "watch", At: p.now})
+	require.NoError(p.t, err)
+	require.Empty(p.t, out.Events)
+	ans, err := p.hp.Answer(&handplay.AnswerInput{Player: seat, Key: "perception", Total: 9})
+	require.NoError(p.t, err)
+	require.Empty(p.t, ans.Events)
+}
+
+// reload saves handplay to JSON and loads it again, so the next verb runs on a
+// table that has been through its data.
+func (p *pair) reload() {
+	p.t.Helper()
+	raw, err := json.Marshal(p.hp.ToData())
+	require.NoError(p.t, err)
+	var d handplay.Data
+	require.NoError(p.t, json.Unmarshal(raw, &d))
+	hp, err := handplay.Load(d, ladysFavor())
+	require.NoError(p.t, err)
+	p.hp = hp
 }
 
 // view requires the two to show the same hand.
@@ -322,6 +410,53 @@ func TestAFoldWhenTheHandIsReadyMakesNoSecondReady(t *testing.T) {
 	}
 	p.view()
 	p.fold(bram) // the hand is ready: the fold is only a fold, and a tie is left
+	p.view()
+	p.settle()
+}
+
+func TestACalledOffHandMatchesTablegame(t *testing.T) {
+	p := newPair(t, 5)
+	p.open()
+	p.roll(alice, 1, 2, 3, 4, 5)
+	p.keep(alice, 0, 1)
+	p.fold(cora) // a folded seat is returned its stake
+	p.fine(4)    // 19: three stakes returned, four carried
+	p.view()
+	p.callOff()
+
+	// the carry joins the next hand, which settles as any other.
+	order := p.open()
+	require.Equal(t, bram, order[0])
+	p.award(6)
+	p.fine(1)
+	p.tooMuch()
+	p.roll(bram, 3, 3, 3, 3, 3)
+	p.keep(bram, 0, 1, 2, 3, 4)
+	p.roll(cora, 3, 3, 3, 3, 3)
+	p.keep(cora, 0, 1, 2, 3, 4)
+	p.roll(alice, 6, 6, 6, 6, 6)
+	p.keep(alice, 0, 1, 2, 3, 4)
+	p.settle()
+
+	// a pot too short for the stakes, and a hand called off when it is ready.
+	p.open()
+	p.award(12)
+	p.view()
+	p.callOff()
+	for _, seat := range p.open() {
+		p.roll(seat, 3, 3, 3, 3, 3)
+		p.keep(seat, 0, 1, 2, 3, 4)
+	}
+	p.callOff()
+}
+
+func TestFoldsWhileDiceAreDownMatchTablegameUntilTheHandIsReady(t *testing.T) {
+	p := newPair(t, 5)
+	p.open()
+	p.roll(alice, 1, 4, 4, 5, 1)
+	p.view()
+	p.fold(bram)
+	p.fold(cora) // one seat is left holding a cup: a ready hand shows nothing rolled
 	p.view()
 	p.settle()
 }

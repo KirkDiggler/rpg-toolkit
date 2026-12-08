@@ -129,6 +129,13 @@ func (s *sitting) roll(p core.EntityID, faces ...int) []handplay.Event {
 	return append(out.Events, shown.Events...)
 }
 
+// down rolls the seat's unrolled dice and leaves them in the cup.
+func (s *sitting) down(p core.EntityID, faces ...int) {
+	s.t.Helper()
+	_, err := s.tb.Move(&handplay.MoveInput{Player: p, Move: "roll", Faces: faces, At: s.now})
+	require.NoError(s.t, err)
+}
+
 // keep keeps the picked dice of the faces showing.
 func (s *sitting) keep(p core.EntityID, picks ...int) []handplay.Event {
 	s.t.Helper()
