@@ -12,6 +12,7 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"testing"
 
@@ -104,4 +105,51 @@ func TestAFightElsewhereIsNotSeen(t *testing.T) {
 	seen, err := seatedInAFight(h.world(), h.sitting())
 	require.NoError(t, err)
 	require.Empty(t, seen, "nobody seated at the table is in it")
+}
+
+// A FIGHT ELSEWHERE LEAVES THE HAND ALONE: positive first, the same strike by
+// a seat's neighbour is shown to call a hand off in the tests beside this one;
+// here the fight forms in the far corner among creatures who sit at no table,
+// and the hand goes on exactly as it was.
+func TestAFightElsewhereLeavesTheHandAlone(t *testing.T) {
+	h := newFightHall(t)
+	h.move("alice", TableMoveSit)
+	h.move("bob", TableMoveSit)
+	_, err := h.ask("alice", "hall-table", TableMoveDeal)
+	require.NoError(t, err, "a hand is dealt")
+	before := h.sitting()
+	view, err := tableplay.ViewOf(before)
+	require.NoError(t, err)
+	require.NotNil(t, view.Hand, "precondition: a hand is open")
+	stepsBefore := len(h.steps("alice"))
+	walletsBefore := h.wallets()
+
+	require.NoError(t, h.strike("carol", "drifter"))
+	require.True(t, h.inAFight("carol"), "precondition, positive first: a fight really formed")
+
+	after := h.sitting()
+	require.Equal(t, jsonOf(t, before), jsonOf(t, after), "the table is exactly as it was")
+	require.Len(t, h.steps("alice"), stepsBefore, "nobody was told anything of the table")
+	require.Equal(t, walletsBefore, h.wallets(), "and no coin moved")
+	require.NotContains(t, h.kinds("alice"), tableplay.StepCalledOff)
+}
+
+// jsonOf is a value's JSON, for comparing whole stored tables.
+func jsonOf(t *testing.T, v any) string {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	require.NoError(t, err)
+
+	return string(raw)
+}
+
+// wallets is every player's coin, as the character store holds it.
+func (h *sightHall) wallets() map[string]int {
+	h.t.Helper()
+	out := map[string]int{}
+	for id, sheet := range h.chars.byID {
+		out[id] = sheet.Wallet.Copper
+	}
+
+	return out
 }

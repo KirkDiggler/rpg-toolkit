@@ -47,6 +47,8 @@ type sightHall struct {
 	mgr  *Manager
 	encs *strikeEncounters
 	sess *strikeSessions
+	// chars is the players' sheets as the store holds them.
+	chars *strikeCharacters
 }
 
 func newSightHall(t *testing.T) *sightHall { return newSightHallAt(t, 1) }
@@ -68,10 +70,11 @@ func newSightHallWith(t *testing.T, guardCol int, extra ...dungeonspec.MonsterPl
 		sheet.Wallet = currency.FromCopper(100)
 		sheets[id] = sheet
 	}
+	chars := &strikeCharacters{byID: sheets}
 	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: &stabilizationStream{}, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: flatDice{face: 3}, TurnDriver: Pass{},
-		Sessions: sessions, Encounters: encounters, Characters: &strikeCharacters{byID: sheets},
+		Sessions: sessions, Encounters: encounters, Characters: chars,
 	})
 	require.NoError(t, err)
 
@@ -118,7 +121,7 @@ func newSightHallWith(t *testing.T, guardCol int, extra ...dungeonspec.MonsterPl
 	})
 	require.NoError(t, err)
 
-	return &sightHall{t: t, mgr: mgr, encs: encounters, sess: sessions}
+	return &sightHall{t: t, mgr: mgr, encs: encounters, sess: sessions, chars: chars}
 }
 
 func (h *sightHall) move(member string, kind TableMoveKind) {

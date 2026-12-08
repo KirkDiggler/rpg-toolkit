@@ -1,0 +1,217 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package session_test
+
+// table_fight_test.go is BASE GAME S17 (rpg-project#1617, ruling 32 on
+// rpg-project#851): when a fight breaks out at a table, everyone is kicked
+// and refunded. A fight that includes ANY creature seated at a table calls
+// the hand in progress off for the whole table, in the commit of the verb that
+// formed it. Played on the small site (testdata/table-games-site.yaml) with
+// alice, bob and carol: alice and bob sit, guard-1 and guard-2 are the table's
+// guards, carol sits nowhere.
+
+import (
+	"context"
+	"slices"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
+)
+
+// wordsCalledOffByAFight is what every seat reads when a fight calls the hand
+// off: a placeholder of the operator's, written out here so a change of the
+// words is a change of this test.
+const wordsCalledOffByAFight = "The hand was called off: a fight broke out at the table."
+
+// aHandWithACup seats alice and bob (bob sitting out the hand when bobSitsOut),
+// deals, and has alice roll: her dice are under her cup. Every seat that paid
+// has paid 20 cp.
+func aHandWithACup(t *testing.T, bobSitsOut bool) *tableScene {
+	t.Helper()
+	s := newGamblerlessSite(t)
+	for _, who := range []string{"alice", "bob"} {
+		_, err := s.rawMove(who, session.TableMoveSit)
+		require.NoError(t, err)
+	}
+	if bobSitsOut {
+		_, err := s.rawMove("bob", session.TableMoveSitOut)
+		require.NoError(t, err)
+	}
+	_, err := s.rawMove("alice", session.TableMoveDeal)
+	require.NoError(t, err)
+	s.dice.mark()
+	_, err = s.rawMove("alice", session.TableMoveRoll)
+	require.NoError(t, err)
+	require.NotEmpty(t, s.dice.log, "precondition: her dice are rolled, under her cup")
+	require.NotNil(t, mustView(t, s.sitting()).Hand, "precondition: a hand is open")
+
+	return s
+}
+
+// newGamblerlessSite is the machine site with no routines on its guards: they
+// play as every guard always has.
+func newGamblerlessSite(t *testing.T) *tableScene { return machineSite(t) }
+
+// strikeBy has the striker, who stands beside nobody yet, walk next to guard-1
+// and strike the target: a real fight, through the session's own verbs.
+func (s *tableScene) strikeBy(striker, target string) {
+	s.t.Helper()
+	_, err := s.mgr.Move(context.Background(), &session.MoveInput{
+		Session: "sess", Member: striker, Path: []spatial.Position{{X: -5, Y: 10}},
+	})
+	require.NoError(s.t, err, "%s walks beside the guards", striker)
+	attack := currentDeclaration(s.t, s.mgr, "sess", striker, session.VerbAttack)
+	_, err = s.mgr.Attack(context.Background(), &session.AttackInput{
+		Session: "sess", Attacker: striker, Target: target, DeclarationID: attack.ID,
+	})
+	require.NoError(s.t, err, "%s strikes %s: the fight begins", striker, target)
+}
+
+// calledOff is what tableplay makes of the sitting before the fight, called
+// off: the whole expectation of the session's call-off.
+type calledOff struct {
+	data    tableplay.SittingData
+	wallets map[string]int
+	steps   []tableplay.Step
+}
+
+// expectCalledOff runs tableplay.CallOff on the scene's sitting as it stands.
+func (s *tableScene) expectCalledOff() calledOff {
+	s.t.Helper()
+	out, err := tableplay.CallOff(context.Background(), &tableplay.CallOffInput{Data: s.sitting(), Door: s.expectDoor()})
+	require.NoError(s.t, err)
+	wallets := map[string]int{}
+	for _, change := range out.Wallets {
+		wallets[change.Member] += change.Delta
+	}
+
+	return calledOff{data: out.Data, wallets: wallets, steps: out.Steps}
+}
+
+// holdings is every coin holder the scene has: players and guards.
+func (s *tableScene) holdings() map[string]int {
+	out := s.coinsOf()
+	for id, copper := range s.purses() {
+		out[id] = copper
+	}
+
+	return out
+}
+
+// requireCalledOff says the hand was called off exactly as tableplay calls a
+// hand off, with every coin where it says, and nobody unseated.
+func (s *tableScene) requireCalledOff(before map[string]int, want calledOff, seatsBefore []string) {
+	s.t.Helper()
+	require.Equal(s.t, asJSON(s.t, want.data), asJSON(s.t, s.sitting()),
+		"the stored table is what tableplay makes of a called-off hand: counted, voided, the carry as it leaves it")
+	require.Nil(s.t, mustView(s.t, s.sitting()).Hand, "no hand is open")
+	for member, copper := range s.holdings() {
+		require.Equal(s.t, before[member]+want.wallets[member], copper, "%s holds what the call-off gives back", member)
+	}
+	require.Equal(s.t, seatsBefore, seatMembers(s.t, s.sitting()), "nobody is unseated")
+}
+
+func TestAFightStruckOnASeatedPlayerCallsTheHandOff(t *testing.T) {
+	s := aHandWithACup(t, false)
+	before, want, total := s.holdings(), s.expectCalledOff(), s.tableCoins()
+	seats := seatMembers(t, s.sitting())
+	require.Equal(t, 1000-20, before["alice"], "precondition, positive first: she paid her stake")
+	require.Equal(t, 300-20, before["guard-1"], "and so did a guard, from his sheet")
+	require.Positive(t, want.wallets["alice"], "precondition: the call-off has a refund to give")
+
+	s.startAFightWith("guard-1")
+	s.requireCalledOff(before, want, seats)
+	require.Equal(t, 1000, s.coins("alice"), "alice has her stake back, in her wallet")
+	require.Equal(t, 1000, s.coins("bob"), "so has bob")
+	require.Equal(t, 300, s.purse("guard-1"), "and the guard, on his sheet")
+	require.Equal(t, 300, s.purse("guard-2"))
+	require.Equal(t, total, s.tableCoins(), "coin is conserved")
+	for _, who := range []string{"alice", "bob", "carol"} {
+		var told []tableplay.Step
+		for _, act := range tableActs(t, s.mgr, who) {
+			if act.Step.Kind == tableplay.StepCalledOff {
+				told = append(told, act.Step)
+			}
+		}
+		require.Len(t, told, 1, "%s is told the hand was called off", who)
+		require.Equal(t, []string{wordsCalledOffByAFight}, told[0].Detail, "and why")
+	}
+}
+
+func TestAFightStruckOnASeatedGuardCallsTheHandOff(t *testing.T) {
+	s := aHandWithACup(t, false)
+	before, want, total := s.holdings(), s.expectCalledOff(), s.tableCoins()
+	seats := seatMembers(t, s.sitting())
+	require.Positive(t, want.wallets["guard-1"], "precondition, positive first: the guard paid, so he is owed")
+
+	s.strikeBy("carol", "guard-1")
+	s.requireCalledOff(before, want, seats)
+	require.Equal(t, 300, s.purse("guard-1"), "the guard struck has his stake back on his sheet")
+	require.Equal(t, 1000, s.coins("alice"))
+	require.Equal(t, 1000, s.coins("bob"))
+	require.Equal(t, 1000, s.coins("carol"), "carol sat nowhere, paid nothing and is paid nothing")
+	require.Equal(t, total, s.tableCoins(), "coin is conserved")
+}
+
+func TestEveryStakeComesBackAndCoinIsConserved(t *testing.T) {
+	// Bob sits out the hand: he paid nothing, so he is given nothing back.
+	s := aHandWithACup(t, true)
+	before, want, total := s.holdings(), s.expectCalledOff(), s.tableCoins()
+	require.Equal(t, 1000, before["bob"], "precondition: bob paid no stake")
+	require.Zero(t, want.wallets["bob"], "so the call-off owes him none")
+	refunded := 0
+	for _, copper := range want.wallets {
+		refunded += copper
+	}
+	require.Equal(t, 3*20, refunded, "precondition, positive first: three seats paid, and are owed")
+
+	s.startAFightWith("guard-1")
+	s.requireCalledOff(before, want, seatMembers(t, s.sitting()))
+	require.Equal(t, 1000, s.coins("bob"), "the seat that paid nothing got nothing")
+	require.Equal(t, 1000, s.coins("alice"))
+	require.Equal(t, total, s.tableCoins(), "returns plus what stays in the pot equal the pot")
+}
+
+// seatMembers is every member seated at the sitting, as the table shows them.
+func seatMembers(t *testing.T, sitting tableplay.SittingData) []string {
+	t.Helper()
+	var out []string
+	for _, seat := range mustView(t, sitting).Seats {
+		out = append(out, seat.Member)
+	}
+
+	return out
+}
+
+func TestTheCupIsNeverShownWhenAFightCallsOffTheHand(t *testing.T) {
+	s := aHandWithACup(t, false)
+	faces := slices.Clone(s.dice.log)
+	stepsBefore := len(recordSteps(t, s))
+	actsBefore := map[string]int{}
+	for _, who := range []string{"alice", "bob", "carol"} {
+		actsBefore[who] = len(tableActs(t, s.mgr, who))
+	}
+	require.NotEmpty(t, faces)
+
+	s.startAFightWith("guard-1")
+	var kinds []tableplay.StepKind
+	for _, step := range recordSteps(t, s)[stepsBefore:] {
+		kinds = append(kinds, step.Kind)
+		require.Empty(t, step.Faces, "no step of the call-off carries a face")
+		require.Empty(t, step.Kept)
+		require.Nil(t, step.View.Hand, "and the table after it holds no hand to show")
+	}
+	require.Equal(t, []tableplay.StepKind{tableplay.StepCalledOff, tableplay.StepButton}, kinds,
+		"the record gained exactly the call-off and the button: no roll was shown, kept or compared")
+	for _, who := range []string{"alice", "bob", "carol"} {
+		for _, act := range tableActs(t, s.mgr, who)[actsBefore[who]:] {
+			require.Empty(t, act.Step.Faces, "%s is shown no face", who)
+			require.Nil(t, act.Step.View.Hand, "%s", who)
+		}
+	}
+}
