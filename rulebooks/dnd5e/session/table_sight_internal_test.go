@@ -54,7 +54,11 @@ func newSightHall(t *testing.T) *sightHall { return newSightHallAt(t, 1) }
 // newSightHallAt puts the table's guards in the given column. At column 2 the
 // table stands against the wall, so a member can be within reach of a guard
 // and behind a pillar, out of sight of it.
-func newSightHallAt(t *testing.T, guardCol int) *sightHall {
+func newSightHallAt(t *testing.T, guardCol int) *sightHall { return newSightHallWith(t, guardCol) }
+
+// newSightHallWith is newSightHallAt with more creatures placed in the hall,
+// beside the table's two guards.
+func newSightHallWith(t *testing.T, guardCol int, extra ...dungeonspec.MonsterPlacement) *sightHall {
 	t.Helper()
 	sessions := &strikeSessions{byID: map[string]*SessionData{}}
 	encounters := &strikeEncounters{byID: map[string]*encounter.EncounterData{}}
@@ -106,6 +110,7 @@ func newSightHallAt(t *testing.T, guardCol int) *sightHall {
 			Seats: []dungeonspec.CompiledTableSeat{{Member: "guard-1", Purse: "3 gp"}, {Member: "guard-2", Purse: "3 gp"}},
 		}},
 	}
+	compiled.Monsters = append(compiled.Monsters, extra...)
 	_, err = mgr.Launch(context.Background(), &LaunchInput{
 		Session: "sess", Dungeon: compiled, Party: []string{"alice", "bob", "carol"},
 	})

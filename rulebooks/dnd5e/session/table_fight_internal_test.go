@@ -1,0 +1,103 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package session
+
+// table_fight_internal_test.go is BASE GAME S17 (rpg-project#1617, ruling 32
+// on rpg-project#851): a fight that includes a creature seated at a table
+// calls the hand off, and no hand is dealt while one is in a fight. The run is
+// the sight hall: the table's two guards and alice and bob on the left, behind
+// a wall of pillars; carol in the far corner, with a goblin of the garrison
+// beside her who sits at no table.
+
+import (
+	"context"
+	"slices"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+)
+
+// fightHall is the sight hall with a goblin beside carol, in the far corner.
+func newFightHall(t *testing.T) *sightHall {
+	t.Helper()
+
+	return newSightHallWith(t, 1, guardAt("guard-3", 7, 0))
+}
+
+// strike has the attacker strike the target through the session's own verbs.
+func (h *sightHall) strike(attacker, target string) error {
+	h.t.Helper()
+	out, err := h.mgr.Afford(context.Background(), &AffordInput{Session: "sess", Member: attacker})
+	require.NoError(h.t, err)
+	for _, declaration := range out.Declarations {
+		if declaration.Verb == VerbAttack {
+			_, err = h.mgr.Attack(context.Background(), &AttackInput{
+				Session: "sess", Attacker: attacker, Target: target, DeclarationID: declaration.ID,
+			})
+
+			return err
+		}
+	}
+	require.FailNow(h.t, "no attack was offered", attacker)
+
+	return nil
+}
+
+// world is the run's encounter, as a read loads it.
+func (h *sightHall) world() *encounter.Encounter {
+	h.t.Helper()
+	enc, err := h.mgr.LoadWorldForTest(context.Background(), "sess")
+	require.NoError(h.t, err)
+
+	return enc
+}
+
+// sitting is the stored hall table.
+func (h *sightHall) sitting() tableplay.SittingData { return h.sess.byID["sess"].Tables[0] }
+
+// inAFight is whether the encounter has the member on a turn clock.
+func (h *sightHall) inAFight(member string) bool {
+	h.t.Helper()
+	got, err := h.world().ClockOf(&encounter.ClockOfInput{Member: encounter.MemberID(member)})
+	require.NoError(h.t, err)
+
+	return got.Kind == encounter.ClockTurn
+}
+
+func TestASeatedCreatureInAFightIsSeen(t *testing.T) {
+	h := newFightHall(t)
+	h.move("alice", TableMoveSit)
+	h.move("bob", TableMoveSit)
+	require.NoError(t, h.strike("alice", "guard-1"), "alice strikes a guard of the table: a fight forms")
+	require.True(t, h.inAFight("alice"), "precondition: she is in a fight")
+	require.True(t, h.inAFight("guard-1"), "precondition: so is he")
+
+	seen, err := seatedInAFight(h.world(), h.sitting())
+	require.NoError(t, err)
+	require.Contains(t, seen, "alice", "a seated player in a fight is seen")
+	require.Contains(t, seen, "guard-1", "a seated guard in a fight is seen")
+	for _, member := range []string{"alice", "bob", "guard-1", "guard-2"} {
+		require.Equal(t, h.inAFight(member), slices.Contains(seen, member),
+			"%s is seen exactly when the encounter has him on a turn clock", member)
+	}
+	require.NotContains(t, seen, "carol", "carol sits nowhere")
+	require.NotContains(t, seen, "guard-3", "and neither does the goblin beside her")
+}
+
+func TestAFightElsewhereIsNotSeen(t *testing.T) {
+	h := newFightHall(t)
+	h.move("alice", TableMoveSit)
+	h.move("bob", TableMoveSit)
+	require.NoError(t, h.strike("carol", "guard-3"), "carol strikes the goblin beside her: a fight forms in the corner")
+	require.True(t, h.inAFight("carol"), "precondition, positive first: the fight is real")
+	require.True(t, h.inAFight("guard-3"))
+	require.False(t, h.inAFight("alice"), "precondition: she cannot see it")
+
+	seen, err := seatedInAFight(h.world(), h.sitting())
+	require.NoError(t, err)
+	require.Empty(t, seen, "nobody seated at the table is in it")
+}
