@@ -13,6 +13,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -215,9 +216,10 @@ func (s *SheetLedgerTestSuite) TestARefusedPaymentChangesNothingWhateverIsShort(
 	s.False(char.IsDirty())
 }
 
-// A sheet that is not in combat has no economy, so it cannot pay — not even a
-// profile that only grants, which would otherwise land nowhere and report
-// success.
+// A sheet that is not in combat has no economy, so it cannot pay a price that
+// touches the turn — not even a profile that only grants, which would otherwise
+// land nowhere and report success. A price in pools only is the exception, and
+// has its own test below.
 func (s *SheetLedgerTestSuite) TestASheetOutOfCombatCannotPay() {
 	char, err := LoadFromData(s.ctx, s.monk(), s.bus)
 	s.Require().NoError(err)
@@ -227,7 +229,6 @@ func (s *SheetLedgerTestSuite) TestASheetOutOfCombatCannotPay() {
 	profiles := []*combat.SpendProfile{
 		{Slots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1}},
 		{Grants: map[combat.CapacityType]int{combat.CapacityAttack: 2}},
-		{Pools: map[coreResources.ResourceKey]int{resources.Ki: 1}},
 	}
 
 	for _, profile := range profiles {
@@ -559,4 +560,150 @@ func (s *SheetLedgerTestSuite) TestSpendingCoinPastTheWalletChangesNothing() {
 
 	s.Equal(6, char.PoolLeft(combat.CoinPool), "a spend past the wallet leaves the wallet as it was")
 	s.False(char.IsDirty())
+}
+
+// budgetOfItem is a second budget, an item's charges, owned by something other
+// than the payer.
+type budgetOfItem struct {
+	left   map[coreResources.ResourceKey]int
+	writes int
+}
+
+func (b *budgetOfItem) HasPool(key coreResources.ResourceKey) bool {
+	_, ok := b.left[key]
+	return ok
+}
+func (b *budgetOfItem) PoolLeft(key coreResources.ResourceKey) int { return b.left[key] }
+func (b *budgetOfItem) SpendPool(key coreResources.ResourceKey, n int) {
+	b.writes++
+	b.left[key] -= n
+}
+
+// outOfFight is the monk loaded and never put in a turn: no action economy.
+func (s *SheetLedgerTestSuite) outOfFight(copper int) *Character {
+	data := s.monk()
+	data.Wallet = currency.FromCopper(copper)
+	char, err := LoadFromData(s.ctx, data, s.bus)
+	s.Require().NoError(err)
+	markSaved(char)
+	s.Require().False(char.InCombat())
+
+	return char
+}
+
+// A sheet outside a fight pays a cost that names only pools: the ki a monk
+// keeps is the sheet's, not the turn's.
+func (s *SheetLedgerTestSuite) TestASheetOutOfCombatPaysAPoolOnlyCost() {
+	char := s.outOfFight(0)
+	profile := &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{resources.Ki: 1}}
+
+	s.True(combat.CanPay(char, profile))
+	s.False(char.IsDirty(), "asking marks nothing")
+	s.Require().NoError(combat.Pay(char, profile))
+
+	s.Equal(2, char.GetResource(resources.Ki).Current())
+	s.True(char.IsDirty())
+	s.Nil(char.GetActionEconomy(), "paying a pool does not start a turn")
+}
+
+// Coin is paid at the door by a character who is not in a fight.
+func (s *SheetLedgerTestSuite) TestASheetOutOfCombatPaysCoin() {
+	char := s.outOfFight(20)
+	profile := &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{combat.CoinPool: 20}}
+
+	s.Require().NoError(combat.Pay(char, profile))
+
+	s.Equal(0, char.PoolLeft(combat.CoinPool))
+	s.True(char.IsDirty())
+}
+
+// Short of coin, the refusal is the amount.
+func (s *SheetLedgerTestSuite) TestASheetOutOfCombatShortOfCoinIsRefusedForTheAmount() {
+	char := s.outOfFight(10)
+	profile := &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{combat.CoinPool: 20}}
+
+	err := combat.Pay(char, profile)
+	s.Require().Error(err)
+	s.True(rpgerr.IsResourceExhausted(err), "%v", err)
+	s.Contains(err.Error(), "20 needed")
+	s.Contains(err.Error(), "10 left")
+	s.NotContains(err.Error(), "not in combat")
+	s.Equal(10, char.PoolLeft(combat.CoinPool))
+	s.False(char.IsDirty())
+}
+
+// An item's charge, held by a second budget, is paid with no turn and the
+// sheet's own pool is not touched.
+func (s *SheetLedgerTestSuite) TestASheetOutOfCombatPaysABudgetsPool() {
+	char := s.outOfFight(0)
+	budget := &budgetOfItem{left: map[coreResources.ResourceKey]int{"wand-charges": 3}}
+	profile := &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{"wand-charges": 1}}
+
+	s.Require().NoError(combat.Pay(combat.WithPools(char, budget), profile))
+
+	s.Equal(2, budget.left["wand-charges"])
+	s.Equal(3, char.GetResource(resources.Ki).Current(), "the sheet's pool is untouched")
+	s.False(char.IsDirty(), "nothing on the sheet moved")
+}
+
+// Everything that touches the turn is refused out of a fight, on a fresh
+// sheet, with the turn as the reason, and a pool in the same cost is not spent.
+func (s *SheetLedgerTestSuite) TestASheetOutOfCombatRefusesEveryCostThatTouchesTheTurn() {
+	ki := map[coreResources.ResourceKey]int{resources.Ki: 1}
+	costs := map[string]*combat.SpendProfile{
+		"an action":        {Slots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1}},
+		"a bonus action":   {Slots: map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1}},
+		"a reaction":       {Slots: map[coreCombat.ActionType]int{coreCombat.ActionReaction: 1}},
+		"an attack":        {Capacity: map[combat.CapacityType]int{combat.CapacityAttack: 1}},
+		"movement":         {Capacity: map[combat.CapacityType]int{combat.CapacityMovement: 5}},
+		"a capacity grant": {Grants: map[combat.CapacityType]int{combat.CapacityAttack: 1}},
+		"a slot grant":     {GrantSlots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1}},
+		"a requirement":    {Requires: map[combat.CapacityType]int{combat.CapacityAttack: 1}},
+		"ki with an action": {
+			Slots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1},
+			Pools: ki,
+		},
+		"ki with a bonus action": {
+			Slots: map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1},
+			Pools: ki,
+		},
+		"ki with a reaction": {
+			Slots: map[coreCombat.ActionType]int{coreCombat.ActionReaction: 1},
+			Pools: ki,
+		},
+		"ki with an attack": {
+			Capacity: map[combat.CapacityType]int{combat.CapacityAttack: 1},
+			Pools:    ki,
+		},
+		"ki with a slot grant": {
+			GrantSlots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1},
+			Pools:      ki,
+		},
+		"ki with a capacity grant": {
+			Grants: map[combat.CapacityType]int{combat.CapacityAttack: 1},
+			Pools:  ki,
+		},
+	}
+
+	for name, profile := range costs {
+		char := s.outOfFight(0)
+
+		s.Falsef(combat.CanPay(char, profile), "%s", name)
+		err := combat.Pay(char, profile)
+		s.Require().Errorf(err, "%s", name)
+		s.Containsf(err.Error(), "not in combat", "%s", name)
+		s.Falsef(char.IsDirty(), "%s", name)
+		s.Equalf(3, char.GetResource(resources.Ki).Current(), "%s: ki is not spent", name)
+		s.Nilf(char.GetActionEconomy(), "%s", name)
+	}
+}
+
+// In a fight the same pool-only cost is paid as it always was.
+func (s *SheetLedgerTestSuite) TestASheetInCombatStillPaysAPoolOnlyCost() {
+	char := s.loaded()
+
+	s.Require().NoError(combat.Pay(char,
+		&combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{resources.Ki: 1}}))
+	s.Equal(2, char.GetResource(resources.Ki).Current())
+	s.True(char.IsDirty())
 }
