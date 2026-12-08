@@ -258,3 +258,36 @@ func TestATableSavedBeforeTheChangeIsRefusedWithASentence(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, stored, asJSON(t, s.sess.byID["sess"].Tables), "still the old table, untouched")
 }
+
+// TestAnOldTableOutOfSightIsNoSuchTable: in a run saved before the change, a
+// member who cannot see a table gets what a new run gives for it ("no such
+// table"), not the old-table sentence, which would say a table exists that
+// they may not know of. A member who can see it gets the sentence.
+func TestAnOldTableOutOfSightIsNoSuchTable(t *testing.T) {
+	const farWords = "table move: no such table: There is no such table in this run."
+	s := newTableScene(t)
+	_, err := s.mgr.TableMove(context.Background(), &session.TableMoveInput{
+		Session: "sess", Member: "alice", Table: "far-table", Kind: session.TableMoveSit, At: s.now,
+	})
+	refusedWith(t, err, session.ErrNoTable, farWords)
+	read, err := s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "alice"})
+	require.NoError(t, err)
+	require.Len(t, read.Tables, 1, "positive first: in a new run alice reads the one table she can see")
+
+	stored := s.sess.byID["sess"].Tables
+	old := oldSitting(t)
+	far := old
+	far.Settings.ID, far.Settings.Seats = stored[1].Settings.ID, stored[1].Settings.Seats
+	s.sess.byID["sess"].Tables[1] = far
+	_, err = s.mgr.TableMove(context.Background(), &session.TableMoveInput{
+		Session: "sess", Member: "alice", Table: "far-table", Kind: session.TableMoveSit, At: s.now,
+	})
+	refusedWith(t, err, session.ErrNoTable, farWords)
+	read, err = s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "alice"})
+	require.NoError(t, err, "an old table she cannot see is not told of")
+	require.Len(t, read.Tables, 1)
+
+	s.sess.byID["sess"].Tables[0] = old
+	_, err = s.rawMove("alice", session.TableMoveSit)
+	require.ErrorIs(t, err, session.ErrTableFromBeforeTheChange, "and the table she can see says it is old")
+}
