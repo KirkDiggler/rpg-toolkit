@@ -515,10 +515,15 @@ func (w *work) checkKeep(hand *handplay.HandView, member string, picks []int) er
 				return fmt.Errorf("tableplay: %w: index %d picked twice", tablegame.ErrBadPick, p)
 			}
 		}
-		if need := min(w.data.Settings.Game.Rules.KeepAtLeast, showing); len(picks) < need {
+		if need := keepFloor(w.data.Settings.Game.Rules.KeepAtLeast, showing); len(picks) < need {
 			return fmt.Errorf("tableplay: %w: kept %d, need at least %d", tablegame.ErrKeepTooFew, len(picks), need)
 		}
 	}
 
 	return nil
 }
+
+// keepFloor is the fewest dice a keep takes: the rule's minimum, or every die
+// showing when fewer show. Keep enforces it and the offer carries it, so the
+// two read the one number.
+func keepFloor(atLeast, showing int) int { return min(atLeast, showing) }

@@ -56,8 +56,8 @@ type OfferedMove struct {
 	Name  string `json:"name"`
 	Sends string `json:"sends"`
 
-	// AtLeast is a keep's fewest picks, the game's own number; 0 on every other
-	// move.
+	// AtLeast is a keep's fewest picks as Keep will take them now: the rule's
+	// minimum, or every die showing when fewer show. 0 on every other move.
 	AtLeast int `json:"at_least,omitempty"`
 
 	// Skill is the skill a cheat is rolled with, when it names one.
@@ -240,9 +240,15 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 			}
 		}
 		if name == moveKeep {
+			showing := 0
+			for _, hs := range hand.Seats {
+				if hs.Seat == member {
+					showing = len(hs.Rolled)
+				}
+			}
 			for _, verb := range rules.Verbs {
 				if verb.Move == moveKeep {
-					move.AtLeast = verb.AtLeast
+					move.AtLeast = keepFloor(verb.AtLeast, showing)
 				}
 			}
 		}
