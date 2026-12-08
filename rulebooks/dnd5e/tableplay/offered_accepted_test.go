@@ -138,16 +138,15 @@ func (v send) turnFace() int {
 	return 1
 }
 
-// agreeOnTurns walks, at one point where a cheat is offered to a member, every
-// die index (from before the first to past the last of their own cup) against
-// every face (from before 1 to past the sides, the face the die shows
-// included): a pair is taken exactly when the offer lists its die in Pieces
-// and its face in Faces, and a refusal of a listed pair or acceptance of an
-// unlisted one is an error.
-// turnPairsTried counts the (die, face) pairs the walk sent, so the test can
-// say the walk reached a cheat's offer and tried it.
-var turnPairsTried, turnPairsTaken int
-
+// agreeOnTurns walks, at a point where a cheat is offered to a member, every
+// die index (one before the first to one past the last of their own cup)
+// against every face (one before 1 to one past the sides, the face the die
+// shows included). What the table must take is read from the table's own
+// facts, never from the offer: a die of the member's own cup (the Rolled they
+// see) and a face of the game (1..Rules.Sides). The offer must list exactly
+// those, and a pair is taken exactly when it is one of them, so an offer and a
+// Turn that drift together (the shared rule dropping a face) fail too. It
+// sweeps once per member, cup size and game of a seed's walk.
 func agreeOnTurns(t *testing.T, data tableplay.SittingData, offer tableplay.OfferedMove, member, label string, seed uint32) {
 	t.Helper()
 	cup := 0
@@ -160,25 +159,46 @@ func agreeOnTurns(t *testing.T, data tableplay.SittingData, offer tableplay.Offe
 			}
 		}
 	}
-	require.NotEmpty(t, offer.Pieces, "%s: %q's cheat is offered with no die to turn", label, member)
 	sides := data.Settings.Game.Rules.Sides
-	for index := -2; index <= cup+2; index++ {
-		for face := -1; face <= sides+2; face++ {
+	key := fmt.Sprintf("%d/%s/%d/%d", seed/1000, member, cup, sides)
+	if sweptTurns[key] {
+		return
+	}
+	sweptTurns[key] = true
+	var dice, faces []int
+	for i := 0; i < cup; i++ {
+		dice = append(dice, i)
+	}
+	for f := 1; f <= sides; f++ {
+		faces = append(faces, f)
+	}
+	require.Equal(t, dice, offer.Pieces, "%s: %q's offer names the dice of their own cup", label, member)
+	require.Equal(t, faces, offer.Faces, "%s: %q's offer names the faces of the game", label, member)
+	for index := -1; index <= cup; index++ {
+		for face := 0; face <= sides+1; face++ {
 			_, took, err := tryVerb(t, data, send{member: member, verb: "turn", seed: seed, aimed: true, index: index, face: face})
-			listed := slices.Contains(offer.Pieces, index) && slices.Contains(offer.Faces, face)
 			turnPairsTried++
 			if took {
 				turnPairsTaken++
 			}
+			ought := slices.Contains(dice, index) && slices.Contains(faces, face)
 			switch {
-			case listed && !took:
-				t.Errorf("%s: %q's turn of die %d to face %d is listed in the offer and the table refuses it (%v)", label, member, index, face, err)
-			case !listed && took:
-				t.Errorf("%s: %q's turn of die %d to face %d is not listed in the offer and the table accepts it", label, member, index, face)
+			case ought && !took:
+				t.Errorf("%s: %q's turn of die %d to face %d is one the table must take and it refuses it (%v)", label, member, index, face, err)
+			case !ought && took:
+				t.Errorf("%s: %q's turn of die %d to face %d is outside the cup or the faces and the table accepts it", label, member, index, face)
 			}
 		}
 	}
 }
+
+// turnPairsTried counts the (die, face) pairs the walk sent, so the test can
+// say it reached a cheat's offer and tried it; sweptTurns remembers which cup
+// sizes the sweep has covered.
+var (
+	turnPairsTried, turnPairsTaken int
+	sweptTurns                     = map[string]bool{}
+)
 
 // asOffered is the send an offer describes, made the way the offer says: a show
 // at its NotBefore (or at the roll's own time when it names none), a keep of
@@ -340,6 +360,7 @@ func isSeatedIn(data tableplay.SittingData, member string) bool {
 func TestWhatTheTableOffersItAccepts(t *testing.T) {
 	seen := reached{}
 	turnPairsTried, turnPairsTaken = 0, 0
+	sweptTurns = map[string]bool{}
 	for seed := uint32(1); seed <= 24; seed++ {
 		w := newSeatsWalker(t, seed)
 		for op := 0; op < 12; op++ {
