@@ -29,7 +29,7 @@ func populate(t *testing.T, f reflect.Value) {
 		f.SetInt(1)
 	case reflect.String:
 		f.SetString("x")
-	case reflect.Ptr:
+	case reflect.Pointer:
 		f.Set(reflect.New(f.Type().Elem()))
 	default:
 		t.Fatalf("populate does not know how to fill a %s; teach it", f.Kind())
