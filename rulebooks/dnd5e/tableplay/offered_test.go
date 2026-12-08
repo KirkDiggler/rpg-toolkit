@@ -289,11 +289,13 @@ func ownOnly(t *testing.T, data tableplay.SittingData, label string) (offeredSom
 				assert.True(t, inHand[viewer], "%s: %q is offered watch and is not in the hand", label, viewer)
 			case "deal", "sit_out", "sit_in", "leave":
 				assert.Contains(t, []string{"ana", "bo"}, viewer, "%s: %q is offered the table's move %q and is no seated player", label, viewer, m.Name)
+			case "sit":
+				assert.Equal(t, "stranger", viewer, "%s: %q is offered sit and is not a member who is not seated", label, viewer)
 			default:
 				t.Errorf("%s: %q is offered %q, a move the table does not have", label, viewer, m.Name)
 			}
 		}
-		if viewer != "ana" && viewer != "bo" {
+		if viewer != "ana" && viewer != "bo" && viewer != "stranger" {
 			assert.Empty(t, moves, "%s: %q is not a seated player", label, viewer)
 		}
 	}
