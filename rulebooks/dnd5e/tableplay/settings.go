@@ -120,7 +120,7 @@ type NewSittingOutput struct {
 }
 
 // NewSitting starts a table from its authored settings: every guard sits in
-// Settings.Seats order (the first takes the button) with its purse. It returns
+// Settings.Seats order (the first takes the button) and the purse its settings name, which the host's Door holds from then on. It returns
 // ErrNilInput on a nil input and ErrBadSettings, naming the cause, for rules
 // the leaf refuses, a stake under one copper, no guard seat, an empty or
 // repeated member, a negative purse, or more than eight guard seats.

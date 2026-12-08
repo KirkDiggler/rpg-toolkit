@@ -38,7 +38,7 @@ type View struct {
 type SeatView struct {
 	Member     string `json:"member"`
 	Guard      bool   `json:"guard,omitempty"`
-	Purse      int    `json:"purse,omitempty"` // a guard's coins at the table, copper; 0 for a player (a player's coins are their wallet)
+	Purse      int    `json:"purse,omitempty"` // a guard's coins, copper: the host's to fill, and 0 as the table leaves it
 	SittingOut bool   `json:"sitting_out,omitempty"`
 }
 
