@@ -340,7 +340,7 @@ func buildView(data SittingData, table *handplay.Table, purses map[string]int, w
 			seat.UnderCup = true
 		}
 		if !who.all && who.viewer == seat.Member {
-			_, seat.Watching = data.WatchRolls[seat.Member]
+			seat.Watching = watching(table, seat.Member)
 			if cheat, ok := allowedCheat(data.Settings); ok {
 				made, err := table.Score(madeScore(cheat.Name), core.EntityID(seat.Member))
 				if err != nil {

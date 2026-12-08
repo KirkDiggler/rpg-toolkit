@@ -279,7 +279,7 @@ func (w *work) compare(ctx context.Context, checker Checker, turner string, tota
 			continue
 		}
 		score := SeatScore{Member: member, Source: "watch"}
-		if _, watching := w.data.WatchRolls[member]; watching {
+		if watching(w.table, member) {
 			held, err := w.table.Score(scoreWatch, seat)
 			if err != nil {
 				return nil, nil, fmt.Errorf("tableplay: %w", err)
@@ -324,11 +324,7 @@ func allowedCheat(settings Settings) (Cheat, bool) {
 // no screen, so his is record only and nobody learns from step kinds or counts
 // which guards watch.
 func (w *work) watch(ctx context.Context, member string, checker Checker) error {
-	offered, err := w.offers(member, moveWatch)
-	if err != nil {
-		return err
-	}
-	if !offered {
+	if watching(w.table, member) {
 		return fmt.Errorf("%w: %s", ErrAlreadyWatching, member)
 	}
 	ask := &SkillAsk{Member: member, Skill: "perception"}
@@ -384,14 +380,12 @@ func (w *work) called(member string) string {
 	return member
 }
 
-// offers says whether the game offers the seat this move now.
-func (w *work) offers(member, move string) (bool, error) {
-	listed, err := w.table.Offered(&handplay.OfferedInput{Player: core.EntityID(member)})
-	if err != nil {
-		return false, fmt.Errorf("tableplay: %w", err)
-	}
-
-	return slices.Contains(listed, move), nil
+// watching says whether the seat has watched this hand. It is the game's own
+// mark of the once-a-hand `watch` move and nothing else: the view, the compare,
+// the standing roll and the watch itself all ask it, and WatchRolls' keys decide
+// none of them.
+func watching(table *handplay.Table, member string) bool {
+	return table.Made(core.EntityID(member), moveWatch)
 }
 
 // mayCheat is the table's refusal of a cheat before any piece moves, in the
@@ -433,10 +427,10 @@ func (w *work) made(member string) (int, error) {
 // it: the game's `watch` score as its total and the held working, and false
 // when the seat does not watch.
 func (w *work) standing(member string) (Score, bool, error) {
-	working, watching := w.data.WatchRolls[member]
-	if !watching {
+	if !watching(w.table, member) {
 		return Score{}, false, nil
 	}
+	working := w.data.WatchRolls[member]
 	total, err := w.table.Score(scoreWatch, core.EntityID(member))
 	if err != nil {
 		return Score{}, false, fmt.Errorf("tableplay: %w", err)

@@ -168,7 +168,8 @@ func (w *work) noteMoved(guard string, moment Moment, detail []string) error {
 }
 
 // guardDealt tells a guard he is dealt in, once a hand before his first roll.
-// A watch he answers is made through the Checker unless he already holds one;
+// A watch he answers is made through the Checker (he is told this once a hand,
+// before anything else he does, so he cannot be watching already);
 // a keep or a turn is skipped, there being nothing rolled yet. No answer does
 // nothing and records nothing.
 func (w *work) guardDealt(ctx context.Context, guard string, checker Checker) (cannotAct bool, err error) {
@@ -182,21 +183,13 @@ func (w *work) guardDealt(ctx context.Context, guard string, checker Checker) (c
 	}
 	var detail []string
 	if a.Watch {
-		offered, err := w.offers(guard, moveWatch)
-		if err != nil {
+		if checker == nil {
+			return false, fmt.Errorf("%w: guard %s watches, and no Checker was given", ErrNilInput, guard)
+		}
+		if err := w.watch(ctx, guard, checker); err != nil {
 			return false, err
 		}
-		if !offered {
-			detail = append(detail, "already watching")
-		} else {
-			if checker == nil {
-				return false, fmt.Errorf("%w: guard %s watches, and no Checker was given", ErrNilInput, guard)
-			}
-			if err := w.watch(ctx, guard, checker); err != nil {
-				return false, err
-			}
-			detail = append(detail, "watches")
-		}
+		detail = append(detail, "watches")
 	}
 	if a.Turn != "" || a.Keep != nil {
 		detail = append(detail, "skipped the turn and the keep: nothing is rolled yet")

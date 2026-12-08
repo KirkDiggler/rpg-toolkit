@@ -101,7 +101,7 @@ func openTable(d SittingData) (*handplay.Table, error) {
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %w: %w", tablegame.ErrInvalidData, err)
 	}
-	if err := checkRecord(d); err != nil {
+	if err := checkRecord(d, table); err != nil {
 		return nil, err
 	}
 
@@ -118,9 +118,24 @@ var oldRecordWords = map[string]string{
 // checkRecord requires the hand's own record to be the hand's: a cup is the
 // table's only while a hand is open. Who watched and who cheated is the game's
 // scores and nothing else, so nothing here compares them.
-func checkRecord(d SittingData) error {
+func checkRecord(d SittingData, table *handplay.Table) error {
 	if (d.Play.Board == nil || d.Play.Game == nil) && d.Cup != nil {
 		return invalidData("a cup is recorded, and no hand is open")
+	}
+	// WatchRolls is the working of a roll and nothing more: the game says who
+	// watched. A working for a seat that has not, and (where a cheat's Worsen
+	// would need one) a watch with no working, are refused.
+	for member := range d.WatchRolls {
+		if !watching(table, member) {
+			return invalidData("%s has a watch working in watch_rolls, and the game has not made their watch", member)
+		}
+	}
+	if _, allowed := allowedCheat(d.Settings); allowed && d.Play.Game != nil {
+		for _, player := range d.Play.Game.Players {
+			if _, held := d.WatchRolls[string(player)]; !held && watching(table, string(player)) {
+				return invalidData("the game made %s's watch, and watch_rolls holds no working for a Worsen", player)
+			}
+		}
 	}
 
 	return nil
