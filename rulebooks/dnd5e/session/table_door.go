@@ -32,6 +32,9 @@ type tableDoor struct {
 	scope  *writeScope
 	sheets sheetStore
 	held   *pendingSheets
+	// refused is what this door refused, by member, so the verb that ends in
+	// that refusal can tell it in figures (see [doorRefusals]).
+	refused doorRefusals
 }
 
 var _ tableplay.Door = &tableDoor{}
