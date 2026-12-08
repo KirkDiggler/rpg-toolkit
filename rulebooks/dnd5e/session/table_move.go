@@ -70,10 +70,39 @@ type TableMoveInput struct {
 	At time.Time
 }
 
+// TableOffers is what one viewer may do at one table now, built for that
+// viewer alone from the table's per-viewer view. It is a type of its own
+// because the wire tells "this viewer may make no move" from "the server did
+// not say", and a slice cannot: tableplay.View.Offered is nil in both.
+//
+// A *TableOffers is therefore the answer, and its PRESENCE is the fact:
+//
+//   - nil: NOT BUILT. The session did not say which moves the viewer may make.
+//     No answer of this package leaves it nil today; a zero value of an output
+//     is the only place it is seen. A host never reads nil as "no move".
+//   - non-nil, Moves empty: the viewer MAY MAKE NO MOVE now (not seated and the
+//     table closed, full or barring them).
+//   - non-nil, Moves listed: the whole list, in the order the game lists them,
+//     then the table's own. What is offered the table accepts, bar the
+//     refusals the wire names.
+//
+// Offers ride on the two per-viewer answers ([TableMoveOutput.Offers],
+// [TablesOutput.Offers]) and on nothing else: never on a step, an act, an
+// event or the record, which one viewer's list would hand to a whole audience.
+type TableOffers struct {
+	// Moves is the viewer's own moves, never another seat's.
+	Moves []tableplay.OfferedMove
+}
+
 // TableMoveOutput is the result of Manager.TableMove.
 type TableMoveOutput struct {
-	// Table is the whole table after the move.
+	// Table is the whole table after the move, as the mover sees it. Its
+	// Offered is the mover's own moves; use Offers to tell "no move" from "not
+	// built".
 	Table tableplay.View
+	// Offers is the mover's own moves at this table after the move: see
+	// [TableOffers] for what nil and empty each say.
+	Offers *TableOffers
 	// Saved is what the commit wrote.
 	Saved SaveReport
 	// Delivery is what the commit told the run.
