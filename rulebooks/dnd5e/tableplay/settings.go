@@ -111,7 +111,11 @@ type SittingData struct {
 	Hands      int              `json:"hands,omitempty"`       // hands settled or voided so far
 	Cup        *Cup             `json:"cup,omitempty"`         // the one roll under the cup, until its Show
 	Watch      map[string]Score `json:"watch,omitempty"`       // each watching seat's Perception roll this hand
-	Turns      map[string]int   `json:"turns,omitempty"`       // each seat's turns this hand
+	// WatchRolls is the working of each watching seat's roll this hand, which
+	// Worsen needs to re-make it: never a total, the game's `watch` score is
+	// that. Its keys are the seats that watch.
+	WatchRolls map[string]json.RawMessage `json:"watch_rolls,omitempty"`
+	Turns      map[string]int             `json:"turns,omitempty"` // each seat's turns this hand
 	// Turned is the shape a sitting saved before turns were counted carries: the
 	// seats that turned a die. It is read only: every load folds it into Turns
 	// (one turn each) and empties it, so nothing writes it.
