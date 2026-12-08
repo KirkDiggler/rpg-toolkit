@@ -145,15 +145,57 @@ func ViewFor(data SittingData, viewer string) (View, error) {
 	return view, nil
 }
 
-// offeredTo is the moves the viewer's own seat may make now, from the game's
-// own list for that seat: nothing for a viewer who is not at the table, a
-// guard's seat, or a seat not in the open hand. A cheat is sent as "turn". Only
-// ViewFor asks, so no other view carries it.
+// The words of the moves the table itself offers, which are the verbs' own.
+const (
+	moveSit    = "sit"
+	moveLeave  = "leave"
+	moveSitOut = "sit_out"
+	moveSitIn  = "sit_in"
+	moveDeal   = "deal"
+)
+
+// offeredTo is the moves the viewer's own seat may make now: the game's own
+// list while the seat is in the open hand (a cheat is sent as "turn"), then the
+// table's own. WHAT IS OFFERED IS WHAT THE VERB ACCEPTS, judged from the
+// sitting alone: nothing the Door alone can answer (a wallet or a purse that
+// cannot cover a stake) is read, so a move is offered when the table itself
+// would take it and the Door's answer comes when it is made. Only ViewFor
+// asks, so no other view carries it.
 func offeredTo(data SittingData, table *handplay.Table, viewer string) ([]OfferedMove, error) {
 	member := core.EntityID(viewer)
-	if viewer == "" || !slices.Contains(data.Seats, member) || isGuard(data.Settings, viewer) {
+	if viewer == "" || isGuard(data.Settings, viewer) {
 		return nil, nil
 	}
+	if !slices.Contains(data.Seats, member) {
+		// Sit refuses a closed table, a barred member and a full table.
+		if data.Closed || slices.Contains(data.Barred, viewer) || len(data.Seats) >= maxSeats {
+			return nil, nil
+		}
+
+		return []OfferedMove{{Name: moveSit, Sends: moveSit}}, nil
+	}
+	out, err := handMovesOf(data, table, member)
+	if err != nil {
+		return nil, err
+	}
+	handOpen := table != nil && func() bool { _, err := table.Hand(); return err == nil }()
+	sittingOut := slices.Contains(data.SittingOut, viewer)
+	// Deal refuses a closed table, an open hand and a dealer sitting out.
+	if !data.Closed && !handOpen && !sittingOut {
+		out = append(out, OfferedMove{Name: moveDeal, Sends: moveDeal})
+	}
+	if sittingOut {
+		out = append(out, OfferedMove{Name: moveSitIn, Sends: moveSitIn})
+	} else {
+		out = append(out, OfferedMove{Name: moveSitOut, Sends: moveSitOut})
+	}
+	out = append(out, OfferedMove{Name: moveLeave, Sends: moveLeave})
+
+	return out, nil
+}
+
+// handMovesOf is the game's own list for a seat in the open hand.
+func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) ([]OfferedMove, error) {
 	hand, err := table.Hand()
 	switch {
 	case errors.Is(err, handplay.ErrNotNow):
@@ -172,7 +214,7 @@ func offeredTo(data SittingData, table *handplay.Table, viewer string) ([]Offere
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %w", err)
 	}
-	out := make([]OfferedMove, 0, len(listed))
+	var out []OfferedMove
 	for _, name := range listed {
 		move := OfferedMove{Name: name, Sends: name}
 		if cheat, ok := cheatNamed(data.Settings.Game, name); ok && cheat.Kind == cheatKindTurn {
@@ -197,9 +239,6 @@ func offeredTo(data SittingData, table *handplay.Table, viewer string) ([]Offere
 			}
 		}
 		out = append(out, move)
-	}
-	if len(out) == 0 {
-		return nil, nil
 	}
 
 	return out, nil
