@@ -75,12 +75,14 @@ func TestTurnsLeftIsOnMyOwnSeatOnly(t *testing.T) {
 // mid-hand with the list of seats that had turned counts each as one turn.
 func TestASittingSavedWithTheOldTurnedListLoadsAndPlaysOn(t *testing.T) {
 	s := aHand(t, cheatTable, []int{20, 20}, withLimit(2)...)
+	_, err := s.turn("alice", 0, 5) // a real turn, so the game counts one
+	require.NoError(t, err)
 	saved := s.sitting()
 	saved.Turned = []string{"alice"} // the old shape: no count
 	saved.Turns = nil
 	s.sess.byID["sess"].Tables[0] = saved
 
-	_, err := s.turn("alice", 0, 5)
+	_, err = s.turn("alice", 0, 5)
 	require.NoError(t, err, "one turn already counted, so a limit of two allows one more")
 	s.dice.mark()
 	_, err = s.turn("alice", 1, 5)
