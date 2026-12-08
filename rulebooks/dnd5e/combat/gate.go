@@ -165,7 +165,7 @@ func check(l Ledger, p *SpendProfile) error {
 	// A turn is asked for only when the price touches the turn. Coin, ki, an
 	// item's charge are kept by the payer or a second budget and are paid with
 	// no economy at all; the amounts below are still checked.
-	if !p.namesOnlyPools() && !l.InCombat() {
+	if !l.InCombat() && !p.namesOnlyPools() {
 		return rpgerr.New(rpgerr.CodeInvalidState,
 			"no action economy to pay from: not in combat")
 	}
