@@ -382,3 +382,41 @@ func (s *CupSuite) TestANegativeBeatIsRefused() {
 	s.Require().NoError(err, "a positive beat is accepted")
 	s.Contains(marshal(s.T(), out.Data.Settings.Game), `"roll_beat_seconds":3`)
 }
+
+// TestAGuardShowsAtOnceWhateverTheBeat: the beat is the table's rule on a
+// PLAYER's own Show (ruling A, rpg-project#1625); a guard rolls, shows and keeps
+// in one verb whatever the game's beat is. TestAGuardRollsAndShowsAtOnce plays
+// a game with no beat, where asking the guard to wait would pass unseen; this
+// one writes a beat of three seconds.
+func (s *CupSuite) TestAGuardShowsAtOnceWhateverTheBeat() {
+	settings := messHall()
+	settings.Game.RollBeatSeconds = 3
+	data := newTable(s.T(), settings, "ana")
+	roller := newRoller(s.T(), join(guardAFour(), guardBFour())...)
+
+	deal, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: roller,
+	})
+
+	s.Require().NoError(err, "no guard waits for a beat")
+	roller.assertDone()
+	shown := 0
+	for i, st := range deal.Steps {
+		if st.Kind != tableplay.StepShown {
+			continue
+		}
+		shown++
+		s.Equal(tableplay.StepCupped, deal.Steps[i-1].Kind, "rolled, cupped, then shown")
+		s.False(st.Slow, "a guard's show is never slow")
+	}
+	s.Equal(8, shown, "both guards showed each of four rolls")
+	s.Nil(deal.Data.Cup, "no sitting holds a guard's cup")
+
+	// positive first: a PLAYER's show in the same game still waits for its beat.
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+		Door: openDoor(), Data: deal.Data, Member: "ana", At: rolledAt, Roller: newRoller(s.T(), rollCall{5, 6, []int{1, 2, 3, 4, 5}, nil}),
+	})
+	s.Require().NoError(err)
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: rolled.Data, Member: "ana", At: rolledAt})
+	s.Require().ErrorIs(err, tableplay.ErrBeatNotPassed, "a player is asked the beat")
+}
