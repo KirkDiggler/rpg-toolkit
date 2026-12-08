@@ -278,6 +278,7 @@ func TestAnOldTableOutOfSightIsNoSuchTable(t *testing.T) {
 	old := oldSitting(t)
 	far := old
 	far.Settings.ID, far.Settings.Seats = stored[1].Settings.ID, stored[1].Settings.Seats
+	far.Seats = nil // nobody sits at it
 	s.sess.byID["sess"].Tables[1] = far
 	_, err = s.mgr.TableMove(context.Background(), &session.TableMoveInput{
 		Session: "sess", Member: "alice", Table: "far-table", Kind: session.TableMoveSit, At: s.now,

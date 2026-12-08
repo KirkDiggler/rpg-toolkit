@@ -590,14 +590,14 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 	return out, nil
 }
 
-// seatPurses is each guard's purse across the tables, in copper, by member. A
-// guard who sits at two tables carries the larger of his purses: he has one
-// wallet.
+// seatPurses is each guard's purse across the tables, in copper, by member. The
+// site compiler refuses one creature in two seats, so each member appears once
+// and nothing is chosen between purses.
 func seatPurses(tables []tableplay.SittingData) map[string]int {
 	out := map[string]int{}
 	for _, table := range tables {
 		for _, seat := range table.Settings.Seats {
-			out[seat.Member] = max(out[seat.Member], seat.Purse.Copper)
+			out[seat.Member] = seat.Purse.Copper
 		}
 	}
 

@@ -93,7 +93,8 @@ var _ tableplay.Roller = &diceSeam{}
 // ErrNoMember (not a player of the run), ErrOutOfRange (sit, with no guard of
 // the table in reach), ErrAlreadyAtTable, ErrNotAtTable, ErrTableFull,
 // ErrHandOpen, ErrNoHand, ErrNotEnoughSeats, ErrCannotCover, ErrNotYourTurn,
-// ErrNoCup, ErrBeatNotPassed, ErrNotShown,
+// ErrNoCup, ErrBeatNotPassed, ErrNotShown, ErrTableFromBeforeTheChange (a
+// table the member sees, saved before the table changed; sight is judged first),
 // ErrInsufficientFunds (nothing saved) and ErrInvalidSession for a stored
 // table no verb could have made.
 func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMoveOutput, error) {
@@ -143,15 +144,16 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 		return nil, fmt.Errorf("table move: %w", noSuchTable())
 	}
 	sitting := scope.data.Tables[at]
+	// SIGHT FIRST: a table the member cannot see is no such table, in an old run
+	// as in a new one, so the old-table sentence never says a table exists.
+	if !seesTable(scope.enc, sittingMembers(sitting), in.Member) {
+		return nil, fmt.Errorf("table move: %w", noSuchTable())
+	}
 	if fromBeforeTheChange(sitting) {
 		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrTableFromBeforeTheChange, tableFromBeforeWords))
 	}
-	view, err := tableplay.ViewFor(sitting, in.Member)
-	if err != nil {
+	if _, err := tableplay.ViewFor(sitting, in.Member); err != nil {
 		return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
-	}
-	if !seesTable(scope.enc, view, in.Member) {
-		return nil, fmt.Errorf("table move: %w", noSuchTable())
 	}
 
 	if in.Kind == TableMoveSit {
@@ -196,7 +198,7 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
-	view, err = viewWithPurses(scope.data, out.Data, in.Member)
+	view, err := viewWithPurses(scope.data, out.Data, in.Member)
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
 	}
