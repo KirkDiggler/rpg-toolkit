@@ -17,6 +17,9 @@ const (
 	// AskAnswered marks the ask Key answered; Amount is the result and Score
 	// the score it was stored in, if any.
 	AskAnswered MilestoneKind = "ask_answered"
+	// AskCancelled marks the ask Key dropped because the player it waited on
+	// folded.
+	AskCancelled MilestoneKind = "ask_cancelled"
 	// ScoreChanged marks Score changing by Amount for Player (zero for a
 	// shared score).
 	ScoreChanged MilestoneKind = "score_changed"

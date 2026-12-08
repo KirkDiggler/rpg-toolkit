@@ -5,7 +5,10 @@ package game_test
 
 import (
 	"encoding/json"
+	"go/parser"
+	"go/token"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -79,6 +82,7 @@ func TestLoadRefusesStateNoVerbCanProduce(t *testing.T) {
 		"ask wrong key":    func(d *game.GameData) { d.Ask.Key = "other" },
 		"ask stranger":     func(d *game.GameData) { d.Ask.Player = cy },
 		"ask not made":     func(d *game.GameData) { d.Made = nil },
+		"ask folded":       func(d *game.GameData) { d.Folded = []core.EntityID{ana} },
 	}
 	for name, mutate := range asks {
 		t.Run(name, func(t *testing.T) {
@@ -172,23 +176,56 @@ func TestNilInputs(t *testing.T) {
 }
 
 func TestTheModuleRequiresOnlyCore(t *testing.T) {
+	// go.mod: core, the test library and its indirects, and nothing else.
+	allowed := map[string]bool{
+		"github.com/KirkDiggler/rpg-toolkit/core": true,
+		"github.com/stretchr/testify":             true,
+		"github.com/davecgh/go-spew":              true,
+		"github.com/pmezard/go-difflib":           true,
+		"gopkg.in/yaml.v3":                        true,
+	}
 	raw, err := os.ReadFile("go.mod")
 	require.NoError(t, err)
-	found := false
+	required := map[string]bool{}
+	inBlock := false
 	for _, line := range strings.Split(string(raw), "\n") {
-		line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "require "))
-		if !strings.HasPrefix(line, "github.com/KirkDiggler/") {
+		line = strings.TrimSpace(line)
+		switch {
+		case line == "require (":
+			inBlock = true
+			continue
+		case line == ")":
+			inBlock = false
+			continue
+		case strings.HasPrefix(line, "require "):
+			line = strings.TrimPrefix(line, "require ")
+		case !inBlock:
 			continue
 		}
-		if strings.HasPrefix(line, "github.com/KirkDiggler/rpg-toolkit/core ") {
-			found = true
-			continue
+		if f := strings.Fields(line); len(f) >= 2 {
+			required[f[0]] = true
+			require.True(t, allowed[f[0]], "play/game may require only core and the test library, go.mod has %q", f[0])
 		}
-		if strings.HasPrefix(line, "github.com/KirkDiggler/rpg-toolkit/play/game") {
-			continue // the module's own line
-		}
-		t.Errorf("play/game may depend only on core, go.mod has %q", line)
 	}
-	require.True(t, found, "core is required")
+	require.True(t, required["github.com/KirkDiggler/rpg-toolkit/core"], "core is required")
 	require.NotContains(t, string(raw), "replace")
+
+	// non-test files: the standard library and core only.
+	files, err := filepath.Glob("*.go")
+	require.NoError(t, err)
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		parsed, err := parser.ParseFile(token.NewFileSet(), f, nil, parser.ImportsOnly)
+		require.NoError(t, err)
+		for _, imp := range parsed.Imports {
+			path := strings.Trim(imp.Path.Value, `"`)
+			first, _, _ := strings.Cut(path, "/")
+			if !strings.Contains(first, ".") {
+				continue // standard library
+			}
+			require.Equal(t, "github.com/KirkDiggler/rpg-toolkit/core", path, "%s imports %s", f, path)
+		}
+	}
 }

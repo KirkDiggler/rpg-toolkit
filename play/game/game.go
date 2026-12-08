@@ -186,7 +186,8 @@ type OfferedInput struct {
 // Offered lists, in definition order, the moves Player may make now. A move is
 // offered when each When test holds against Counts and the scores, its Uses
 // score is above zero, a OncePerHand move has not been made, and an OnTurn
-// move's player is Active. It returns ErrNilInput; ErrNotInGame unless Player
+// move's player is Active. While an ask is open it lists nothing, so what is
+// offered and what Apply accepts never disagree. It returns ErrNilInput; ErrNotInGame unless Player
 // is playing and has not folded; and ErrInvalidData when a test reads a count
 // that Counts lacks.
 func (g *Game) Offered(input *OfferedInput) ([]string, error) {
@@ -195,6 +196,9 @@ func (g *Game) Offered(input *OfferedInput) ([]string, error) {
 	}
 	if !g.isIn(input.Player) {
 		return nil, fmt.Errorf("%w: %s", ErrNotInGame, input.Player)
+	}
+	if g.ask != nil {
+		return nil, nil // Apply refuses every move while an ask is open, so none is offered.
 	}
 	var out []string
 	for _, m := range g.def.Moves {
@@ -387,7 +391,9 @@ type FoldOutput struct {
 	Milestones []Milestone
 }
 
-// Fold takes a player out of the game; their scores can still be read. It
+// Fold takes a player out of the game; their scores can still be read. It is
+// allowed while an ask is open, and folding the player who was asked cancels
+// the ask (AskCancelled), so Answer then returns ErrNoAsk. It
 // returns ErrNilInput and ErrNotInGame unless the player is playing and has not
 // folded.
 func (g *Game) Fold(input *FoldInput) (*FoldOutput, error) {
@@ -398,7 +404,12 @@ func (g *Game) Fold(input *FoldInput) (*FoldOutput, error) {
 		return nil, fmt.Errorf("%w: %s", ErrNotInGame, input.Player)
 	}
 	g.folded = append(g.folded, input.Player)
-	return &FoldOutput{Milestones: []Milestone{{Kind: PlayerFolded, Player: input.Player}}}, nil
+	out := &FoldOutput{Milestones: []Milestone{{Kind: PlayerFolded, Player: input.Player}}}
+	if g.ask != nil && g.ask.Player == input.Player {
+		out.Milestones = append(out.Milestones, Milestone{Kind: AskCancelled, Player: input.Player, Move: g.ask.Move, Key: g.ask.Key})
+		g.ask = nil
+	}
+	return out, nil
 }
 
 // ScoreInput is the input to Score.

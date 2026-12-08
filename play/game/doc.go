@@ -21,6 +21,12 @@
 //   - evaluate expressions or compare players beyond the winner rule;
 //   - publish, roll, read a clock, or take a context.
 //
+// While an ask is open, Apply and Settle return ErrWaiting and Offered lists
+// nothing, so the list and Apply never disagree. Fold and Add stay allowed: a
+// player pulled away must be able to fold, and a payment that landed must be
+// countable. Folding the player who was asked cancels the ask, and Answer then
+// returns ErrNoAsk.
+//
 // Every verb returns the milestones it caused as values, never publishes, and is
 // atomic: a refused verb leaves the game unchanged. State round-trips through
 // ToData and Load, and Load refuses state no verb can produce.

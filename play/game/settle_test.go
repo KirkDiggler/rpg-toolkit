@@ -125,10 +125,6 @@ func TestSettleRefusesWhatItCannotSettle(t *testing.T) {
 	_, err = g.Settle(&game.SettleInput{Totals: map[core.EntityID]int{ana: 1, bo: 2}})
 	require.ErrorIs(t, err, game.ErrWaiting)
 
-	noRule := ladys()
-	noRule.Winner = ""
-	_, err = newGame(t, noRule, ana, bo).Settle(&game.SettleInput{Totals: map[core.EntityID]int{ana: 1, bo: 2}})
-	require.ErrorIs(t, err, game.ErrBadDefinition)
 	noPot := ladys()
 	noPot.Pot = ""
 	_, err = newGame(t, noPot, ana, bo).Settle(&game.SettleInput{Totals: map[core.EntityID]int{ana: 1, bo: 2}})

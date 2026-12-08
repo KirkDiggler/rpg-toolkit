@@ -17,15 +17,18 @@ type CheckInput struct {
 // itself. It returns ErrNilInput; ErrUnknownWord for a step word, test kind,
 // winner rule or tie rule outside the lists, the message naming the word and
 // listing what may be written; and ErrBadDefinition for a move or score named
-// twice, a test that reads no count, or a Uses, Sets, Into, Pot, Carry or
-// reaches test that names no score. An empty winner or tie rule is accepted: a
-// game with no settle writes neither.
+// twice, a test that reads no count, a Uses, Sets, Into, Pot, Carry or reaches test
+// that names no score, and a Pot, Carry or Into that names a per-player score;
+// and for a game with a settle step or a Pot, an empty winner or tie rule,
+// naming the missing rule and what may be written. A game with neither may
+// leave both empty: it does not settle.
 func Check(input *CheckInput) error {
 	if input == nil {
 		return fmt.Errorf("%w: Check", ErrNilInput)
 	}
 	d := input.Definition
 	scores := map[string]bool{}
+	shared := map[string]bool{}
 	for _, s := range d.Scores {
 		if s.Name == "" {
 			return fmt.Errorf("%w: a score has no name", ErrBadDefinition)
@@ -34,6 +37,7 @@ func Check(input *CheckInput) error {
 			return fmt.Errorf("%w: score %q is named twice", ErrBadDefinition, s.Name)
 		}
 		scores[s.Name] = true
+		shared[s.Name] = !s.PerPlayer
 	}
 	names := map[string]bool{}
 	for _, m := range d.Moves {
@@ -57,8 +61,11 @@ func Check(input *CheckInput) error {
 		if ref.name != "" && !scores[ref.name] {
 			return fmt.Errorf("%w: the %s is %q, which is no score", ErrBadDefinition, ref.what, ref.name)
 		}
+		if ref.name != "" && !shared[ref.name] {
+			return fmt.Errorf("%w: the %s is %q, which is per player; name a shared score", ErrBadDefinition, ref.what, ref.name)
+		}
 	}
-	if err := checkSteps(d.Steps, scores); err != nil {
+	if err := checkSteps(d.Steps, scores, shared); err != nil {
 		return err
 	}
 	switch d.Winner {
@@ -71,10 +78,27 @@ func Check(input *CheckInput) error {
 	default:
 		return fmt.Errorf("%w: tie rule %q: write %s", ErrUnknownWord, d.Tie, join(TieSplit))
 	}
+	if hasSettle(d.Steps) || d.Pot != "" {
+		if d.Winner == "" {
+			return fmt.Errorf("%w: the game settles but has no winner rule: write %s", ErrBadDefinition, join(WinLowest, WinHighest))
+		}
+		if d.Tie == "" {
+			return fmt.Errorf("%w: the game settles but has no tie rule: write %s", ErrBadDefinition, join(TieSplit))
+		}
+	}
 	return nil
 }
 
-func checkSteps(steps []Step, scores map[string]bool) error {
+func hasSettle(steps []Step) bool {
+	for _, s := range steps {
+		if s.Word == StepSettle || hasSettle(s.Steps) {
+			return true
+		}
+	}
+	return false
+}
+
+func checkSteps(steps []Step, scores, shared map[string]bool) error {
 	for _, s := range steps {
 		known := false
 		for _, w := range StepWords() {
@@ -86,13 +110,16 @@ func checkSteps(steps []Step, scores map[string]bool) error {
 		if s.Into != "" && !scores[s.Into] {
 			return fmt.Errorf("%w: step %q pays into %q, which is no score", ErrBadDefinition, s.Word, s.Into)
 		}
+		if s.Into != "" && !shared[s.Into] {
+			return fmt.Errorf("%w: step %q pays into %q, which is per player; name a shared score", ErrBadDefinition, s.Word, s.Into)
+		}
 		if err := checkTests(s.Done, scores); err != nil {
 			return err
 		}
 		if err := checkTests(s.Until, scores); err != nil {
 			return err
 		}
-		if err := checkSteps(s.Steps, scores); err != nil {
+		if err := checkSteps(s.Steps, scores, shared); err != nil {
 			return err
 		}
 	}

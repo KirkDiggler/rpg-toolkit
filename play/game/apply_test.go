@@ -144,6 +144,7 @@ func TestTheGameKeepsItsOwnCopyOfTheDefinition(t *testing.T) {
 	g := newGame(t, def, ana, bo)
 	def.Moves[0].Name = "changed"
 	def.Steps[1].Done[0].N = 99
+	def.Moves[0].When[0].Kind = game.TestNotEmpty // a shared When slice would change what is offered
 	require.Contains(t, offered(t, g, ana, empty), "roll")
 	_, err := g.Done(&game.DoneInput{Player: ana, Counts: map[string]int{"kept": 5}})
 	require.NoError(t, err)
@@ -183,7 +184,7 @@ func TestDoneReadsTheHandedInCounts(t *testing.T) {
 	_, err = g.Done(&game.DoneInput{Player: cy, Counts: map[string]int{"kept": 5}})
 	require.ErrorIs(t, err, game.ErrNotInGame)
 
-	noTurns := game.Definition{Steps: []game.Step{{Word: game.StepSettle}}}
+	noTurns := game.Definition{Steps: []game.Step{{Word: game.StepSettle}}, Winner: game.WinLowest, Tie: game.TieSplit}
 	_, err = newGame(t, noTurns, ana).Done(&game.DoneInput{Player: ana})
 	require.ErrorIs(t, err, game.ErrBadDefinition, "no turns step to read")
 }
@@ -231,4 +232,36 @@ func TestNewRefusesWhatCannotPlay(t *testing.T) {
 	bad.Steps[0].Word = "loop"
 	_, err = game.New(&game.NewInput{Definition: bad, Players: []core.EntityID{ana}})
 	require.ErrorIs(t, err, game.ErrUnknownWord, "New runs Check")
+}
+
+func TestFoldingTheAskedPlayerCancelsTheAsk(t *testing.T) {
+	g := newGame(t, ladys(), ana, bo)
+	_, err := apply(g, ana, "watch")
+	require.NoError(t, err)
+
+	// folding someone not asked leaves the ask open (and is allowed).
+	_, err = g.Fold(&game.FoldInput{Player: bo})
+	require.NoError(t, err)
+	_, err = apply(g, ana, "palm")
+	require.ErrorIs(t, err, game.ErrWaiting)
+
+	out, err := g.Fold(&game.FoldInput{Player: ana})
+	require.NoError(t, err)
+	require.Equal(t, []game.Milestone{
+		{Kind: game.PlayerFolded, Player: ana},
+		{Kind: game.AskCancelled, Player: ana, Move: "watch", Key: "perception"},
+	}, out.Milestones)
+	_, err = g.Answer(&game.AnswerInput{Key: "perception", Player: ana, Result: 9})
+	require.ErrorIs(t, err, game.ErrNoAsk)
+	require.Equal(t, 0, score(t, g, "watch", ana), "nothing is stored for a folded player")
+	require.Nil(t, g.ToData().Ask)
+}
+
+func TestAddIsAllowedWhileAnAskIsOpen(t *testing.T) {
+	g := newGame(t, ladys(), ana, bo)
+	_, err := apply(g, ana, "watch")
+	require.NoError(t, err)
+	_, err = g.Add(&game.AddInput{Score: "pot", Amount: 5})
+	require.NoError(t, err)
+	require.Equal(t, 5, score(t, g, "pot", ana))
 }

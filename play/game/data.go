@@ -171,6 +171,8 @@ func (g *Game) loadAsk(data GameData) error {
 			return invalid("ask key %q is not move %q's key", a.Key, a.Move)
 		case !slices.Contains(g.players, a.Player):
 			return invalid("ask is for %s, who is not playing", a.Player)
+		case slices.Contains(g.folded, a.Player):
+			return invalid("ask is for %s, who folded, and folding cancels the ask", a.Player)
 		case m.OncePerHand && !slices.Contains(g.made, madeKey{a.Player, m.Name}):
 			return invalid("ask for %q is open but the move was never made", m.Name)
 		}
