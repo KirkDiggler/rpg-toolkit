@@ -14,13 +14,12 @@ flowchart TD
   INTR["play/interrupt<br/>custody of open windows"]
   RECORD["play/record<br/>the retained story"]
   TABLE["play/tablegame<br/>a dice game in progress at a table"]
+  PIECES["play/pieces<br/>pieces with a face and a value, and where they sit"]
   GAME["play/game<br/>a game's definition and a game in progress"]
   CORE(["core"])
 
-  COMP --> CLOCK & INTEL & INTR & RECORD & TABLE
-  CLOCK & INTEL & INTR & RECORD & TABLE --> CORE
-  COMP --> GAME
-  GAME --> CORE
+  COMP --> CLOCK & INTEL & INTR & RECORD & TABLE & PIECES & GAME
+  CLOCK & INTEL & INTR & RECORD & TABLE & PIECES & GAME --> CORE
 ```
 
 No arrow joins two leaves, and none may. The composition calls each leaf and
@@ -37,7 +36,7 @@ play is layered").
 
 The same two lines hold for every pair of leaves (clock and intel, clock and
 interrupt, clock and record, intel and interrupt, intel and record, interrupt
-and record, and tablegame with each of the four) and in both directions:
+and record, and tablegame and pieces with each of the others) and in both directions:
 
 - Flows: nothing directly. A leaf reaches a sibling only through the
   composition, as a value the first leaf returned and the composition passed
@@ -53,6 +52,7 @@ What each leaf is most often asked to take from a neighbour, and refuses:
 - **interrupt** never interprets an option, a choice or a payload; it holds custody, not execution, and has no timeout of its own.
 - **record** never interprets or streams an entry; payloads and tag vocabularies belong to the composition.
 - **tablegame** never rolls a die, holds a purse or judges a changed face; faces arrive from the caller and amounts leave as values.
+- **pieces** never rolls a die, reads a clock or decides whose go it is; faces and times arrive from the caller, and each place's seeing rule decides what a viewer is handed.
 
 ## The seam above
 
