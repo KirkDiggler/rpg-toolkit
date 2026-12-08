@@ -68,6 +68,13 @@ type OfferedMove struct {
 	// is no limit, or not a cheat.
 	UsesLeft *int `json:"uses_left,omitempty"`
 
+	// NotBefore is the instant a show is taken from, on the server's clock: the
+	// roll's own stamp plus the game's beat. THE CONTRACT: show is offered from
+	// the moment of the roll; the table accepts it at or after NotBefore and
+	// refuses it before, with ErrBeatNotPassed. A zero NotBefore means now (the
+	// game has no beat), and it is zero on every other move. The view takes no
+	// "now", so an offer is never stale: the viewer draws the wait from this
+	// instant and the host's clock still judges the Show.
 	NotBefore time.Time `json:"not_before,omitzero"`
 }
 
@@ -240,6 +247,11 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 					return nil, fmt.Errorf("tableplay: %w", err)
 				}
 				move.UsesLeft = &left
+			}
+		}
+		if name == moveShow && data.Cup != nil && data.Cup.Seat == string(member) {
+			if beat := time.Duration(data.Settings.Game.RollBeatSeconds) * time.Second; beat > 0 {
+				move.NotBefore = data.Cup.RolledAt.Add(beat)
 			}
 		}
 		if name == moveKeep {
