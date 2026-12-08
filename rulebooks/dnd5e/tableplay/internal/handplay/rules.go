@@ -1,0 +1,199 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package handplay
+
+import (
+	"fmt"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/play/game"
+	"github.com/KirkDiggler/rpg-toolkit/play/pieces"
+)
+
+// Verb is the piece verb a move of the game is.
+type Verb string
+
+// The piece verbs a move may be.
+const (
+	// VerbRoll rolls every piece of the From places into To, with faces handed in.
+	VerbRoll Verb = "roll"
+	// VerbReveal moves every piece of From into To, no sooner than From's wait.
+	VerbReveal Verb = "reveal"
+	// VerbMove moves the picked pieces of From into To and the rest into Rest.
+	VerbMove Verb = "move"
+	// VerbTurn turns one piece of From to a face handed in.
+	VerbTurn Verb = "turn"
+)
+
+// MoveVerbs says what a move of the game does to the pieces. A move with no
+// MoveVerbs does nothing to them; Check refuses that unless the move is an ask.
+// From is one place for reveal, move and turn, and one or more for roll. AtLeast
+// is read by move only: the fewest pieces to pick, or all of them when From
+// holds fewer.
+type MoveVerbs struct {
+	Move    string
+	Verb    Verb
+	From    []string
+	To      string
+	Rest    string
+	AtLeast int
+}
+
+// Rules is a dice table's game: the pieces' rules, the game's definition, what
+// each move does to the pieces, and the place summed at a settle.
+type Rules struct {
+	Pieces pieces.Rules
+	Play   game.Definition
+	Verbs  []MoveVerbs
+	Kept   string
+}
+
+// Check refuses rules that cannot be played, wrapping ErrBadRules and naming the
+// field. The game's own refusal and the pieces' own refusal stay reachable with
+// errors.Is. It refuses: a definition game.Check refuses; pieces rules that
+// cannot build a board; a MoveVerbs naming no move of Play, a place the pieces
+// lack or a verb the table does not know; a move written twice; a move of a
+// turns or round step with no MoveVerbs and no Ask, which would do nothing; and
+// an empty Kept, or one the pieces lack.
+func (r Rules) Check() error {
+	if err := game.Check(&game.CheckInput{Definition: r.Play}); err != nil {
+		return fmt.Errorf("%w: Play: %w", ErrBadRules, err)
+	}
+	if _, err := pieces.New(&pieces.NewInput{Rules: r.Pieces, Players: []core.EntityID{"placeholder"}}); err != nil {
+		return fmt.Errorf("%w: Pieces: %w", ErrBadRules, err)
+	}
+	places := map[string]bool{}
+	for _, pl := range r.Pieces.Places {
+		places[pl.ID] = true
+	}
+	moves := map[string]game.Move{}
+	for _, m := range r.Play.Moves {
+		moves[m.Name] = m
+	}
+	verbs := map[string]bool{}
+	for i, v := range r.Verbs {
+		if err := r.checkVerbs(i, v, places, moves, verbs); err != nil {
+			return err
+		}
+		verbs[v.Move] = true
+	}
+	if err := checkSteps(r.Play.Steps, moves, verbs); err != nil {
+		return err
+	}
+	switch {
+	case r.Kept == "":
+		return badRules("Kept is empty")
+	case !places[r.Kept]:
+		return badRules("Kept %q is no place of Pieces", r.Kept)
+	}
+	return nil
+}
+
+func (r Rules) checkVerbs(i int, v MoveVerbs, places map[string]bool, moves map[string]game.Move, seen map[string]bool) error {
+	at := fmt.Sprintf("Verbs[%d]", i)
+	if _, ok := moves[v.Move]; !ok {
+		return badRules("%s.Move %q is no move of Play", at, v.Move)
+	}
+	if seen[v.Move] {
+		return badRules("%s.Move %q is written twice", at, v.Move)
+	}
+	switch v.Verb {
+	case VerbRoll:
+		if len(v.From) == 0 {
+			return badRules("%s.From: a roll needs a place to roll from", at)
+		}
+		if v.To == "" {
+			return badRules("%s.To: a roll needs a place to roll into", at)
+		}
+	case VerbReveal, VerbMove:
+		if len(v.From) != 1 {
+			return badRules("%s.From: a %s needs one place, and has %d", at, v.Verb, len(v.From))
+		}
+		if v.To == "" {
+			return badRules("%s.To: a %s needs a place to move into", at, v.Verb)
+		}
+	case VerbTurn:
+		if len(v.From) != 1 {
+			return badRules("%s.From: a turn needs one place, and has %d", at, len(v.From))
+		}
+		if v.To != "" {
+			return badRules("%s.To: a turn moves nothing and takes no To place", at)
+		}
+	default:
+		return badRules("%s.Verb %q is not one of %s, %s, %s, %s", at, v.Verb, VerbRoll, VerbReveal, VerbMove, VerbTurn)
+	}
+	if v.Verb != VerbMove && (v.Rest != "" || v.AtLeast != 0) {
+		return badRules("%s: Rest and AtLeast belong to a move, and this is a %s", at, v.Verb)
+	}
+	if v.AtLeast < 0 {
+		return badRules("%s.AtLeast %d is negative", at, v.AtLeast)
+	}
+	for j, f := range v.From {
+		if !places[f] {
+			return badRules("%s.From[%d] %q is no place of Pieces", at, j, f)
+		}
+	}
+	if v.To != "" && !places[v.To] {
+		return badRules("%s.To %q is no place of Pieces", at, v.To)
+	}
+	if v.Rest != "" && !places[v.Rest] {
+		return badRules("%s.Rest %q is no place of Pieces", at, v.Rest)
+	}
+	return nil
+}
+
+// checkSteps refuses a move offered by a turns or round step that does nothing.
+func checkSteps(steps []game.Step, moves map[string]game.Move, verbs map[string]bool) error {
+	for _, s := range steps {
+		if s.Word == game.StepTurns || s.Word == game.StepRound {
+			for _, name := range s.Moves {
+				if !verbs[name] && moves[name].Ask == "" {
+					return badRules("move %q of a %s step has no Verbs entry and no Ask, so it would do nothing", name, s.Word)
+				}
+			}
+		}
+		if err := checkSteps(s.Steps, moves, verbs); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// potName is the shared score the stakes land in and the settle splits: the
+// first open step's Into, else the first settle step's From.
+func potName(steps []game.Step) string {
+	var from string
+	var walk func([]game.Step) string
+	walk = func(ss []game.Step) string {
+		for _, s := range ss {
+			if s.Word == game.StepOpen && s.Into != "" {
+				return s.Into
+			}
+			if s.Word == game.StepSettle && from == "" {
+				from = s.From
+			}
+			if got := walk(s.Steps); got != "" {
+				return got
+			}
+		}
+		return ""
+	}
+	if got := walk(steps); got != "" {
+		return got
+	}
+	return from
+}
+
+// doneTests are the Done tests of the first turns step, which say when a go is over.
+func doneTests(steps []game.Step) []game.Test {
+	for _, s := range steps {
+		if s.Word == game.StepTurns {
+			return s.Done
+		}
+		if got := doneTests(s.Steps); got != nil {
+			return got
+		}
+	}
+	return nil
+}
