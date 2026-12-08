@@ -74,6 +74,12 @@
 // the dirty sheets. They are not a second way to price. [CanPay] asks the same
 // code on a throwaway load and changes nothing.
 //
+// A cost that names only pools (coin, ki, a feature's charges) is paid in a
+// fight or out of one: a character with no turn pays coin. A cost that names
+// anything of a turn (an action, a bonus action, a reaction, movement or a
+// banked attack) needs a turn, and a character out of a fight is refused it
+// whole, with every pool unspent.
+//
 // The runner spends and machines yield. That is the same move R6 makes about
 // the bus — a machine names what it wants and this package acts — so no machine
 // here reads or writes an economy, and a machine cannot tell a swing that cost
