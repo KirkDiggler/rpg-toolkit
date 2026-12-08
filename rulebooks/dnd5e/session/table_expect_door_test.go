@@ -7,6 +7,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
@@ -83,4 +85,20 @@ func (s *tableScene) purse(guard string) int {
 	s.t.Fatalf("no monster sheet for %q", guard)
 
 	return 0
+}
+
+// viewFor is the table as tableplay shows it to a member, with each guard's
+// purse as his sheet holds it: what a player is returned.
+func (s *tableScene) viewFor(member string) tableplay.View {
+	s.t.Helper()
+	view, err := tableplay.ViewFor(s.sitting(), member)
+	require.NoError(s.t, err)
+	purses := s.purses()
+	for i := range view.Seats {
+		if view.Seats[i].Guard {
+			view.Seats[i].Purse = purses[view.Seats[i].Member]
+		}
+	}
+
+	return view
 }

@@ -252,9 +252,7 @@ func (s *tableScene) moveTold(
 	require.NoError(s.t, err)
 	want, steps := s.expectation(before, doors, s.dice.log, member, kind, picks)
 	require.Equal(s.t, asJSON(s.t, want), asJSON(s.t, s.sitting()), "the stored sitting is what tableplay made")
-	view, err := tableplay.ViewFor(s.sitting(), member)
-	require.NoError(s.t, err)
-	require.Equal(s.t, view, out.Table, "the mover gets the table as the mover sees it")
+	require.Equal(s.t, s.viewFor(member), out.Table, "the mover gets the table as the mover sees it")
 	return steps, actsFor(messHall, member, steps)
 }
 
@@ -339,9 +337,7 @@ func TestLaunchHoldsTheTables(t *testing.T) {
 	// Alice sees the mess hall's guards and not the far table's, which stands
 	// out of her sight: she reads the one table (rpg-project#1544).
 	require.Len(t, out.Tables, 1)
-	view, err := tableplay.ViewOf(tables[0])
-	require.NoError(t, err)
-	require.Equal(t, view, out.Tables[0])
+	require.Equal(t, s.viewFor("alice"), out.Tables[0])
 }
 
 func TestLaunchRefusesCoinsItCannotRead(t *testing.T) {
