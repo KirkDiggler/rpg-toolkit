@@ -453,6 +453,9 @@ func (w *work) cheat(ctx context.Context, member string, index, face int, checke
 		w.data.Turns = map[string]int{}
 	}
 	w.data.Turns[member] = turnsSoFar + 1
+	if _, err := w.table.AddToScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: madeScore(cheat.Name), Amount: 1}); err != nil {
+		return fmt.Errorf("tableplay: %w", err)
+	}
 
 	return w.tellTurn(ctx, checker, member, roll.Total, Step{
 		Kind: StepTurned, Seat: member, Told: []string{member},
