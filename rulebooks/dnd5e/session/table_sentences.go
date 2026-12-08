@@ -83,7 +83,13 @@ var tableSentences = []tableSentence{
 		return cannotCoverWords(w.member, w.sitting, w.refused)
 	}},
 	{tableplay.ErrCannotPay, ErrCannotPayAtTable, func(w tableWords) string { return cannotPayWords(w.member, w.refused) }},
-	{tableplay.ErrNoCup, ErrNoCup, plain("You have no roll under the cup to show.")},
+	{tableplay.ErrNoCup, ErrNoCup, func(w tableWords) string {
+		if w.kind == TableMoveTurn {
+			return "You have no roll under your cup to turn."
+		}
+
+		return "You have no roll under the cup to show."
+	}},
 	{tableplay.ErrBeatNotPassed, ErrBeatNotPassed, plain("The roll has not been under the cup long enough to show yet.")},
 	{tableplay.ErrNotShown, ErrNotShown, plain("Show the roll under the cup to the table first.")},
 	{tableplay.ErrBarred, ErrBarred, plain("You are barred from this table.")},
@@ -95,7 +101,13 @@ var tableSentences = []tableSentence{
 	{tableplay.ErrBadAnswer, ErrUnknownContent, plain("This table's guard gave an answer the game cannot carry out.")},
 	{tablegame.ErrMustRoll, ErrBadTableMove, plain("You must roll your dice first.")},
 	{tablegame.ErrMustKeep, ErrBadTableMove, plain("You must keep dice from your roll before you roll again.")},
-	{tablegame.ErrBadPick, ErrBadTableMove, plain("Those dice cannot be kept. Pick dice that are showing, each only once.")},
+	{tablegame.ErrBadPick, ErrBadTableMove, func(w tableWords) string {
+		if w.kind == TableMoveTurn {
+			return "There is no such die under your cup."
+		}
+
+		return "Those dice cannot be kept. Pick dice that are showing, each only once."
+	}},
 	{tablegame.ErrKeepTooFew, ErrBadTableMove, plain("You must keep more dice than that.")},
 	{tablegame.ErrBadFace, ErrBadTableMove, func(w tableWords) string { return badFaceWords(w.sitting) }},
 }
