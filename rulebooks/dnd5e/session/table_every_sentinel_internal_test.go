@@ -1,0 +1,122 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package session
+
+// table_every_sentinel_internal_test.go is rpg-project#1631 (S8b): EVERY
+// refusal a table verb can return reaches a player as a sentence of its own.
+// The list of sentinels is read from tableplay's own source, so a sentinel
+// added later and given no sentence fails here until it is named and worded.
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+)
+
+// tableplayErrors is every sentinel tableplay exports, by name: the values the
+// source file below declares, written out because Go cannot list a package's
+// variables. THE TEST BELOW FAILS when this list and the file disagree.
+var tableplayErrors = map[string]error{
+	"ErrNilInput": tableplay.ErrNilInput, "ErrBadSettings": tableplay.ErrBadSettings,
+	"ErrAlreadySeated": tableplay.ErrAlreadySeated, "ErrNotSeated": tableplay.ErrNotSeated,
+	"ErrTableFull": tableplay.ErrTableFull, "ErrGuardSeat": tableplay.ErrGuardSeat,
+	"ErrHandOpen": tableplay.ErrHandOpen, "ErrNoHand": tableplay.ErrNoHand,
+	"ErrNotEnoughSeats": tableplay.ErrNotEnoughSeats, "ErrCannotCover": tableplay.ErrCannotCover,
+	"ErrNotYourTurn": tableplay.ErrNotYourTurn, "ErrNoCup": tableplay.ErrNoCup,
+	"ErrBeatNotPassed": tableplay.ErrBeatNotPassed, "ErrNotShown": tableplay.ErrNotShown,
+	"ErrAlreadyWatching": tableplay.ErrAlreadyWatching, "ErrAlreadyTurned": tableplay.ErrAlreadyTurned,
+	"ErrCheatNotAllowed": tableplay.ErrCheatNotAllowed, "ErrBarred": tableplay.ErrBarred,
+	"ErrTableClosed": tableplay.ErrTableClosed, "ErrBadAmount": tableplay.ErrBadAmount,
+	"ErrBadAnswer": tableplay.ErrBadAnswer, "ErrCannotPay": tableplay.ErrCannotPay,
+	"ErrNotInHand": tableplay.ErrNotInHand,
+}
+
+// gameErrors is the leaf's refusals a table verb returns under its own names
+// (tableplay's oldName and checkKeep), by name.
+var gameErrors = map[string]error{
+	"ErrMustRoll": tablegame.ErrMustRoll, "ErrMustKeep": tablegame.ErrMustKeep,
+	"ErrBadPick": tablegame.ErrBadPick, "ErrKeepTooFew": tablegame.ErrKeepTooFew,
+	"ErrBadFace": tablegame.ErrBadFace, "ErrBadDice": tablegame.ErrBadDice,
+	"ErrInvalidData": tablegame.ErrInvalidData,
+}
+
+// notAPlayersRefusal is the sentinels that are a fault of the table or the host,
+// never a player's refusal: a nil input, a table whose authored settings cannot
+// be played, a pot amount the host got wrong, a roll of the wrong number of
+// dice, a stored table no verb made. They stay the invalid-session sentence,
+// with the cause after it, on purpose.
+var notAPlayersRefusal = map[string]bool{
+	"ErrNilInput": true, "ErrBadSettings": true, "ErrBadAmount": true,
+	"ErrBadDice": true, "ErrInvalidData": true,
+}
+
+const invalidSessionWords = "This table is in a state it cannot be played from"
+
+// declaredErrors is the Err names a source file declares at package level.
+func declaredErrors(t *testing.T, path string) []string {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+	require.NoError(t, err)
+	var names []string
+	for _, decl := range file.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.VAR {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			for _, name := range spec.(*ast.ValueSpec).Names {
+				if strings.HasPrefix(name.Name, "Err") && name.IsExported() {
+					names = append(names, name.Name)
+				}
+			}
+		}
+	}
+
+	return names
+}
+
+func TestEverySentinelATableVerbReturnsHasASentenceOfItsOwn(t *testing.T) {
+	declared := declaredErrors(t, "../tableplay/errors.go")
+	require.NotEmpty(t, declared, "positive first: the source was read and holds sentinels")
+	listed := make([]string, 0, len(tableplayErrors))
+	for name := range tableplayErrors {
+		listed = append(listed, name)
+	}
+	require.ElementsMatch(t, declared, listed,
+		"a sentinel tableplay declares must be listed here, and so given a sentence")
+
+	all := map[string]error{}
+	for name, inner := range tableplayErrors {
+		all["tableplay."+name] = inner
+	}
+	for name, inner := range gameErrors {
+		all["tablegame."+name] = inner
+	}
+	sitting := sittingSides(6)
+	for name, inner := range all {
+		t.Run(name, func(t *testing.T) {
+			err := translateTable(innerRefusal(inner), "char_8f3a21", sitting)
+			require.Error(t, err)
+			short := name[strings.Index(name, ".")+1:]
+			if notAPlayersRefusal[short] {
+				require.ErrorIs(t, err, ErrInvalidSession)
+				require.Contains(t, err.Error(), invalidSessionWords)
+
+				return
+			}
+			require.NotErrorIs(t, err, ErrInvalidSession, "a player's refusal is not the host's fault")
+			require.NotContains(t, err.Error(), invalidSessionWords)
+			for _, leak := range []string{"tableplay", "tablegame", "char_"} {
+				require.NotContains(t, err.Error(), leak)
+			}
+		})
+	}
+}

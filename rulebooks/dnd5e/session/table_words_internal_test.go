@@ -38,6 +38,14 @@ func sittingLimited(limit int) tableplay.SittingData {
 	return data
 }
 
+// sittingSides is a sitting whose dice have the sides given.
+func sittingSides(sides int) tableplay.SittingData {
+	data := sittingStake(20)
+	data.Settings.Game.Rules.Sides = sides
+
+	return data
+}
+
 // refusals is every table refusal with the sentence a player reads.
 var refusals = []struct {
 	name     string
@@ -76,6 +84,14 @@ var refusals = []struct {
 		"You are short of the 2 sp stake, so you cannot be dealt in."},
 	{"not your turn", tableplay.ErrNotYourTurn, sittingStake(20), ErrNotYourTurn,
 		"It is not your turn at this table."},
+	{"not in the hand", tableplay.ErrNotInHand, sittingStake(20), ErrNotAtTable,
+		"You were not dealt in to this hand, so you cannot do that."},
+	{"the door refused a payment", tableplay.ErrCannotPay, sittingStake(20), ErrCannotPayAtTable,
+		"You cannot pay for that."},
+	{"a turn to a face no die has", tablegame.ErrBadFace, sittingSides(6), ErrBadTableMove,
+		"No die has that face. Turn a die to a face from 1 to 6."},
+	{"a turn to a face, the dice not known", tablegame.ErrBadFace, sittingStake(20), ErrBadTableMove,
+		"No die has that face."},
 	{"must roll", tablegame.ErrMustRoll, sittingStake(20), ErrBadTableMove,
 		"You must roll your dice first."},
 	{"must keep", tablegame.ErrMustKeep, sittingStake(20), ErrBadTableMove,
