@@ -169,7 +169,7 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
-	if err := applyWallets(ctx, sheets, held, out.Wallets); err != nil {
+	if err := applyWallets(ctx, scope, sheets, held, out.Wallets); err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
 	scope.data.Tables[at] = out.Data
@@ -344,32 +344,53 @@ type tableOutput struct {
 	Wallets []tableplay.WalletChange
 }
 
-// applyWallets applies each change to the member's sheet, in order, through
-// the verb's one holder. Nothing is saved here: a refusal returns before the
-// caller saves, so a short wallet saves nothing.
+// applyWallets applies each change to the member's coin, in order: a guard's
+// to his monster sheet in the verb's scope (a guard has no character sheet, and
+// none is ever loaded or made for him), a player's to the sheet the verb's one
+// holder keeps. Nothing is saved here: a refusal returns before the caller
+// saves, so a short wallet saves nothing.
 func applyWallets(
-	ctx context.Context, sheets sheetStore, held *pendingSheets, changes []tableplay.WalletChange,
+	ctx context.Context, scope *writeScope, sheets sheetStore, held *pendingSheets, changes []tableplay.WalletChange,
 ) error {
 	for _, change := range changes {
 		if change.Delta == 0 {
+			continue
+		}
+		if sheet, ok := npcSheet(scope.data, change.Member); ok {
+			wallet, err := withCoin(sheet.Wallet, change.Delta)
+			if err != nil {
+				return err
+			}
+			dirty := *sheet
+			dirty.Wallet = wallet
+			scope.replaceMonsterSheet(&dirty)
 			continue
 		}
 		record, err := held.load(ctx, sheets, "table seat", change.Member)
 		if err != nil {
 			return err
 		}
-		if change.Delta < 0 {
-			next, err := record.Wallet.Sub(currency.FromCopper(-change.Delta))
-			if err != nil {
-				return fmt.Errorf("%w: %w", ErrInsufficientFunds, err)
-			}
-			record.Wallet = next
-		} else {
-			record.Wallet = record.Wallet.Add(currency.FromCopper(change.Delta))
+		wallet, err := withCoin(record.Wallet, change.Delta)
+		if err != nil {
+			return err
 		}
+		record.Wallet = wallet
 		held.hold(record)
 	}
 	return nil
+}
+
+// withCoin is a wallet moved by delta copper; a delta the wallet cannot cover
+// is ErrInsufficientFunds.
+func withCoin(wallet currency.Money, delta int) (currency.Money, error) {
+	if delta < 0 {
+		next, err := wallet.Sub(currency.FromCopper(-delta))
+		if err != nil {
+			return wallet, fmt.Errorf("%w: %w", ErrInsufficientFunds, err)
+		}
+		return next, nil
+	}
+	return wallet.Add(currency.FromCopper(delta)), nil
 }
 
 // translateTable is the one map from a table's refusals to this package's
@@ -584,7 +605,7 @@ func (m *Manager) leaveTables(
 				// Exit or End, so no "you" sentence is told, only the cause.
 				return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 			}
-			if err := applyWallets(ctx, sheets, held, out.Wallets); err != nil {
+			if err := applyWallets(ctx, scope, sheets, held, out.Wallets); err != nil {
 				return err
 			}
 			scope.data.Tables[i] = out.Data
