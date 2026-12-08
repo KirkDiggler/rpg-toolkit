@@ -128,3 +128,26 @@ func TestAGuardsPurseIsOnHisSheetAtLaunch(t *testing.T) {
 	}
 
 }
+
+// TestAGuardsWinningsLandOnHisSheetNotACharacters: a hand the guards win pays
+// into his monster sheet. No character is loaded for him (the store would
+// answer "no such character" for his id, and the fake counts every ask).
+func TestAGuardsWinningsLandOnHisSheetNotACharacters(t *testing.T) {
+	s := newTableScene(t)
+	s.script(3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6)
+	s.move("alice", session.TableMoveSit)
+	s.move("bob", session.TableMoveSit)
+	s.move("alice", session.TableMoveDeal)
+	require.Equal(t, 280, s.purse("guard-1"), "positive first: his stake left his sheet at the deal")
+	before := s.purses()
+
+	s.rollAndShow("alice")
+	s.move("alice", session.TableMoveKeep, 0, 1, 2, 3, 4)
+	s.rollAndShow("bob")
+	s.move("bob", session.TableMoveKeep, 0, 1, 2, 3, 4)
+
+	after := s.purses()
+	require.Greater(t, after["guard-1"]+after["guard-2"], before["guard-1"]+before["guard-2"], "a guard won the pot")
+	require.Zero(t, s.chars.asked["guard-1"]+s.chars.asked["guard-2"], "no character sheet was asked for a guard")
+	require.NotContains(t, s.chars.byID, "guard-1", "and none was made")
+}
