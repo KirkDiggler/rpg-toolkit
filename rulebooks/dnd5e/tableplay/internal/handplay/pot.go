@@ -5,6 +5,7 @@ package handplay
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
@@ -71,8 +72,11 @@ func (t *Table) TakeFromPot(in *TakeFromPotInput) (*Output, error) {
 	})
 }
 
-// CallOffInput is the input to CallOff. Stake is what each seat paid in; the
-// game keeps a pot, not each payment, so the caller says it.
+// CallOffInput is the input to CallOff. Stake is the caller's word for what each
+// seat paid in: the game keeps a pot, not each payment, so the caller passes the
+// table's one stake. A wrong stake cannot create or lose coins, because the
+// returns plus the carry always equal the pot and neither is ever negative, but
+// it moves coins between the refunds and the carry.
 type CallOffInput struct {
 	Stake int
 }
@@ -95,7 +99,8 @@ type CallOffOutput struct {
 // seat included, is returned an equal share of the pot, capped at the stake:
 // min(Stake, pot / seats dealt in), rounded down. Whatever the shares leave stays
 // in the pot as the carry, so Returns plus Carry equal the pot. The game's
-// steps end, and the board and the clock go. It returns ErrNilInput, ErrNotNow
+// steps end, and the board and the clock go. While the stakes are still due only
+// the seats that have paid are returned one, and the rest of the pot is the carry. It returns ErrNilInput, ErrNotNow
 // unless a hand is open, and ErrBadAmount unless Stake is at least 1; a refusal
 // changes nothing.
 func (t *Table) CallOff(in *CallOffInput) (*CallOffOutput, error) {
@@ -114,8 +119,21 @@ func (t *Table) CallOff(in *CallOffInput) (*CallOffOutput, error) {
 		if err != nil {
 			return err
 		}
-		dealt := t.game.ToData().Players
-		share := min(in.Stake, held/len(dealt))
+		gd := t.game.ToData()
+		dealt := gd.Players
+		if waitOf(t.game).Kind == game.WaitPay {
+			// the stakes are still due: only a seat that has paid is returned one.
+			dealt = nil
+			for _, p := range gd.Players {
+				if slices.Contains(gd.Over, p) {
+					dealt = append(dealt, p)
+				}
+			}
+		}
+		share := 0
+		if len(dealt) > 0 {
+			share = min(in.Stake, held/len(dealt))
+		}
 		res := &CallOffOutput{}
 		for _, p := range dealt {
 			res.Returns = append(res.Returns, Payout{Seat: p, Amount: share})

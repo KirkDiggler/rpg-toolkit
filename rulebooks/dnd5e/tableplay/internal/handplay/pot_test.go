@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
@@ -115,4 +116,30 @@ func TestACalledOffHandReturnsTheStakesAndCarriesTheRest(t *testing.T) {
 	assert.ErrorIs(t, err, handplay.ErrBadAmount)
 	_, err = bad.Hand()
 	assert.NoError(t, err, "a refused call-off leaves the hand open")
+}
+
+// This case has no parity: play/tablegame has no stakes to pay, so a hand is
+// never open with a stake still due. It is pinned here on its own.
+func TestACallOffWhileStakesAreDueReturnsOnlyWhatWasPaid(t *testing.T) {
+	tb := newTable(t)
+	opened(t, tb, 5, alice, bram, cora)
+	_, err := tb.EndHand(&handplay.EndHandInput{}) // the pot of 15 stays in the game, as a carry
+	require.NoError(t, err)
+
+	_, err = tb.Deal(&handplay.DealInput{Players: []core.EntityID{alice, bram, cora}})
+	require.NoError(t, err)
+	for _, p := range []core.EntityID{alice, bram} {
+		_, err = tb.Paid(&handplay.PaidInput{Player: p, Amount: 5})
+		require.NoError(t, err)
+	}
+	require.Equal(t, game.WaitPay, wait(t, tb).Kind)
+
+	out, err := tb.CallOff(&handplay.CallOffInput{Stake: 5})
+	require.NoError(t, err)
+	assert.Equal(t, []handplay.Payout{{Seat: alice, Amount: 5}, {Seat: bram, Amount: 5}}, out.Returns,
+		"cora never paid and is returned nothing")
+	assert.Equal(t, 15, out.Carry, "what was in the pot before the hand stays")
+	assert.Equal(t, []handplay.Event{{Kind: handplay.HandCalledOff, Amount: 10}}, out.Events)
+	events := opened(t, tb, 5, alice, bram, cora)
+	assert.Equal(t, handplay.Event{Kind: handplay.HandOpened, Amount: 30}, events[0])
 }
