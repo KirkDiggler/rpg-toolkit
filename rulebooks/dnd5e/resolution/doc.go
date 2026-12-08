@@ -68,6 +68,12 @@
 // no step and writes nothing; a nil cost is a free action, which is what every
 // Resolve was before the door existed.
 //
+// [Pay] and [CanPay] are that same charge with no machine to run after it: one
+// character or monster pays a [Cost], with an optional second budget, through
+// the very function [Resolve] pays with, and what was used up comes back beside
+// the dirty sheets. They are not a second way to price. [CanPay] asks the same
+// code on a throwaway load and changes nothing.
+//
 // The runner spends and machines yield. That is the same move R6 makes about
 // the bus — a machine names what it wants and this package acts — so no machine
 // here reads or writes an economy, and a machine cannot tell a swing that cost

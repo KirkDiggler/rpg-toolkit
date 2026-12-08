@@ -189,9 +189,8 @@ func (in *Input) Validate() error {
 		return fmt.Errorf("%w: a lent world and a site piece to load it with", ErrBadWorld)
 	}
 
-	// A budget pays part of a cost; with no cost it would be silently ignored.
-	if in.Budget != nil && in.Cost == nil {
-		return fmt.Errorf("%w: a budget was named with no cost to pay", ErrBadCost)
+	if err := checkBudgetHasCost(in.Cost, in.Budget); err != nil {
+		return err
 	}
 
 	if err := in.validateDrivenDash(); err != nil {
