@@ -151,3 +151,35 @@ func TestAGuardsWinningsLandOnHisSheetNotACharacters(t *testing.T) {
 	require.Zero(t, s.chars.asked["guard-1"]+s.chars.asked["guard-2"], "no character sheet was asked for a guard")
 	require.NotContains(t, s.chars.byID, "guard-1", "and none was made")
 }
+
+// TestTheViewShowsAGuardsPurseFromHisSheet: ViewFor leaves a guard's purse 0
+// for the host to fill, and the host fills it from his monster sheet, in a
+// read of the tables and in what a move answers.
+func TestTheViewShowsAGuardsPurseFromHisSheet(t *testing.T) {
+	s := newTableScene(t)
+	for i := range s.sess.byID["sess"].NPCs {
+		if s.sess.byID["sess"].NPCs[i].ID == "guard-1" {
+			s.sess.byID["sess"].NPCs[i].Wallet = currency.FromCopper(250)
+		}
+	}
+	purses := func(seats []tableplay.SeatView) map[string]int {
+		out := map[string]int{}
+		for _, seat := range seats {
+			if seat.Guard {
+				out[seat.Member] = seat.Purse
+			}
+		}
+
+		return out
+	}
+
+	read, err := s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "alice"})
+	require.NoError(t, err)
+	require.Len(t, read.Tables, 1)
+	require.Len(t, read.Tables[0].Seats, 2, "positive first: both guards are at the table")
+	require.Equal(t, map[string]int{"guard-1": 250, "guard-2": 300}, purses(read.Tables[0].Seats), "a read shows each purse from his sheet")
+
+	moved, err := s.rawMove("alice", session.TableMoveSit)
+	require.NoError(t, err)
+	require.Equal(t, map[string]int{"guard-1": 250, "guard-2": 300}, purses(moved.Table.Seats), "so does a move's answer")
+}
