@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
@@ -66,6 +67,8 @@ type OfferedMove struct {
 	// UsesLeft is how many more times a limited cheat may be made this hand. Nil
 	// is no limit, or not a cheat.
 	UsesLeft *int `json:"uses_left,omitempty"`
+
+	NotBefore time.Time `json:"not_before,omitzero"`
 }
 
 // HandView is the open hand.

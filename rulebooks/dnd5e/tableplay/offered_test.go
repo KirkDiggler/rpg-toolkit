@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -353,4 +354,65 @@ func TestAKeepOffersTheFewestTheTableWillTakeNow(t *testing.T) {
 		Door: openDoor(), Data: one, Member: "ana", Picks: []int{0}, Roller: &seeded{state: 9},
 	})
 	require.NoError(t, err, "keeping the one die is accepted")
+}
+
+func TestShowIsOfferedFromTheRollAndCarriesWhenTheBeatPasses(t *testing.T) {
+	settings := palmTable(3, "")
+	settings.Game.RollBeatSeconds = 3
+	data := dealtPalm(t, settings)
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+		Door: openDoor(), Data: data, Member: "ana", At: rolledAt,
+		Roller: newRoller(t, rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}),
+	})
+	require.NoError(t, err)
+
+	var show tableplay.OfferedMove
+	for _, m := range offeredOf(t, rolled.Data, "ana") {
+		if m.Name == "show" {
+			show = m
+		}
+	}
+	require.Equal(t, "show", show.Name, "positive first: show is offered from the roll")
+	assert.Equal(t, rolledAt.Add(3*time.Second), show.NotBefore, "and says when the table takes it")
+
+	early, err := tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: rolled.Data, Member: "ana", At: show.NotBefore.Add(-time.Nanosecond)})
+	require.ErrorIs(t, err, tableplay.ErrBeatNotPassed, "before NotBefore the table refuses")
+	assert.Nil(t, early)
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: rolled.Data, Member: "ana", At: show.NotBefore})
+	require.NoError(t, err, "at NotBefore it accepts")
+
+	other := offeredOf(t, rolled.Data, "bo")
+	for _, m := range other {
+		assert.True(t, m.NotBefore.IsZero(), "no one else's offer carries the instant: %s", m.Name)
+	}
+}
+
+func TestShowWithNoBeatCarriesNoInstantAndSurvivesASave(t *testing.T) {
+	data := dealtPalm(t, palmTable(3, ""))
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+		Door: openDoor(), Data: data, Member: "ana", At: rolledAt,
+		Roller: newRoller(t, rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}),
+	})
+	require.NoError(t, err)
+	var show tableplay.OfferedMove
+	for _, m := range offeredOf(t, rolled.Data, "ana") {
+		if m.Name == "show" {
+			show = m
+		}
+	}
+	require.Equal(t, "show", show.Name)
+	assert.True(t, show.NotBefore.IsZero(), "a zero NotBefore means now")
+	assert.NotContains(t, marshal(t, show), "not_before", "and is not written")
+
+	settings := palmTable(3, "")
+	settings.Game.RollBeatSeconds = 3
+	beat := dealtPalm(t, settings)
+	down, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+		Door: openDoor(), Data: beat, Member: "ana", At: rolledAt,
+		Roller: newRoller(t, rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}),
+	})
+	require.NoError(t, err)
+	var back tableplay.SittingData
+	require.NoError(t, json.Unmarshal([]byte(marshal(t, down.Data)), &back))
+	assert.Equal(t, offeredOf(t, down.Data, "ana"), offeredOf(t, back, "ana"), "offers are the same after a save and load")
 }
