@@ -15,10 +15,11 @@ flowchart TD
   RECORD["play/record<br/>the retained story"]
   TABLE["play/tablegame<br/>a dice game in progress at a table"]
   PIECES["play/pieces<br/>pieces with a face and a value, and where they sit"]
+  GAME["play/game<br/>a game's definition and a game in progress"]
   CORE(["core"])
 
-  COMP --> CLOCK & INTEL & INTR & RECORD & TABLE & PIECES
-  CLOCK & INTEL & INTR & RECORD & TABLE & PIECES --> CORE
+  COMP --> CLOCK & INTEL & INTR & RECORD & TABLE & PIECES & GAME
+  CLOCK & INTEL & INTR & RECORD & TABLE & PIECES & GAME --> CORE
 ```
 
 No arrow joins two leaves, and none may. The composition calls each leaf and

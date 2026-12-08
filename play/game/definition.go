@@ -1,0 +1,197 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package game
+
+import "slices"
+
+// StepWord is one of the six words a game's steps are written in (R20).
+type StepWord string
+
+// The closed list of step words (R20).
+const (
+	// StepSetup waits on the caller to carry out its Do keys, once each time the
+	// step is entered.
+	StepSetup StepWord = "setup"
+	// StepOpen waits on every player still in paying the same cost into a shared
+	// score.
+	StepOpen StepWord = "open"
+	// StepTurns gives each player a go that lasts until its Done tests hold.
+	StepTurns StepWord = "turns"
+	// StepRound gives every player still in one go.
+	StepRound StepWord = "round"
+	// StepRepeat runs its Steps again until its Until tests hold.
+	StepRepeat StepWord = "repeat"
+	// StepSettle waits on each player's total, ranks by the winner rule and
+	// splits a shared score.
+	StepSettle StepWord = "settle"
+)
+
+// StepWords returns the closed list of step words, in the order the design
+// names them. The caller may keep the slice.
+func StepWords() []StepWord {
+	return []StepWord{StepSetup, StepOpen, StepTurns, StepRound, StepRepeat, StepSettle}
+}
+
+// TestKind is one of the closed list of tests a step or a move reads (R20).
+// There are no expressions: a test reads one count or one score.
+type TestKind string
+
+// The closed list of test kinds (R20).
+const (
+	// TestHolds holds when the named count is exactly N.
+	TestHolds TestKind = "holds"
+	// TestEmpty holds when the named count is 0.
+	TestEmpty TestKind = "empty"
+	// TestNotEmpty holds when the named count is above 0.
+	TestNotEmpty TestKind = "not-empty"
+	// TestPlayersLeft holds when exactly N players are still in.
+	TestPlayersLeft TestKind = "players-left"
+	// TestReaches holds when the named score is N or more; a per-player score
+	// is read for the player the test is asked about.
+	TestReaches TestKind = "reaches"
+)
+
+// TestKinds returns the closed list of test kinds, for the site check's
+// messages. The caller may keep the slice.
+func TestKinds() []TestKind {
+	return []TestKind{TestHolds, TestEmpty, TestNotEmpty, TestPlayersLeft, TestReaches}
+}
+
+// Test is one test. Count names a count the caller hands in (for holds, empty
+// and not-empty) or a score (for reaches); N is the number it is read against.
+type Test struct {
+	Kind  TestKind `json:"kind"`
+	Count string   `json:"count,omitempty"`
+	N     int      `json:"n,omitempty"`
+}
+
+// Step is one step of a game, written in a step word. Which fields a word
+// may carry is checked by Check:
+//
+//	setup   Do      piece verbs the caller carries out, by opaque key
+//	open    Cost    what every player pays, an opaque key the caller prices
+//	        Into    the shared score a payment lands in
+//	turns   Moves   the moves offered while the step runs
+//	        Done    when a player's go is over
+//	        Until   when the whole step ends early (optional)
+//	round   Moves   the moves offered while the step runs
+//	        Until   when the whole step ends early (optional)
+//	repeat  Steps   the steps run again and again
+//	        Until   when the repeat ends, read each time its last step ends
+//	settle  From    the shared score split among the winners; what does not
+//	                divide stays in it
+type Step struct {
+	Word  StepWord `json:"word"`
+	Moves []string `json:"moves,omitempty"`
+	Done  []Test   `json:"done,omitempty"`
+	Until []Test   `json:"until,omitempty"`
+	Steps []Step   `json:"steps,omitempty"`
+	Cost  string   `json:"cost,omitempty"`
+	Into  string   `json:"into,omitempty"`
+	Do    []string `json:"do,omitempty"`
+	From  string   `json:"from,omitempty"`
+}
+
+// Move is a move a player may be offered. When lists the tests that must hold,
+// Uses names the score that counts its uses down (no Uses is no limit),
+// OnTurn limits it to the player whose go it is, OncePerHand limits it to one
+// make per player, Ask names the rulebook's ask by an opaque key (R24), and
+// Sets names the score the ask's answer is stored in.
+type Move struct {
+	Name        string `json:"name"`
+	OnTurn      bool   `json:"on_turn,omitempty"`
+	When        []Test `json:"when,omitempty"`
+	Uses        string `json:"uses,omitempty"`
+	OncePerHand bool   `json:"once_per_hand,omitempty"`
+	Ask         string `json:"ask,omitempty"`
+	Sets        string `json:"sets,omitempty"`
+}
+
+// Score is a named count of a game in progress. PerPlayer scores are kept for
+// each player, others are shared. PerHand is carried for the composition and
+// read by nothing here. Start is the count a game begins with.
+type Score struct {
+	Name      string `json:"name"`
+	PerPlayer bool   `json:"per_player,omitempty"`
+	PerHand   bool   `json:"per_hand,omitempty"`
+	Start     int    `json:"start,omitempty"`
+}
+
+// WinnerRule says which total wins.
+type WinnerRule string
+
+// The closed list of winner rules.
+const (
+	// WinLowest makes the lowest total win.
+	WinLowest WinnerRule = "lowest"
+	// WinHighest makes the highest total win.
+	WinHighest WinnerRule = "highest"
+)
+
+// TieRule says what a tie does.
+type TieRule string
+
+// The closed list of tie rules.
+const (
+	// TieSplit splits the pot evenly among the winners; what does not divide
+	// is carried.
+	TieSplit TieRule = "split"
+)
+
+// Definition is a game as its author wrote it. It is data: play never changes
+// it, and what a game in progress counts belongs to the Game (R6, R12). The
+// pot is the shared score a settle step splits; its carry is what the split
+// leaves in it.
+type Definition struct {
+	ID     string     `json:"id"`
+	Name   string     `json:"name"`
+	Steps  []Step     `json:"steps,omitempty"`
+	Moves  []Move     `json:"moves,omitempty"`
+	Scores []Score    `json:"scores,omitempty"`
+	Winner WinnerRule `json:"winner,omitempty"`
+	Tie    TieRule    `json:"tie,omitempty"`
+}
+
+func (d Definition) clone() Definition {
+	d.Steps = cloneSteps(d.Steps)
+	d.Moves = slices.Clone(d.Moves)
+	for i := range d.Moves {
+		d.Moves[i].When = slices.Clone(d.Moves[i].When)
+	}
+	d.Scores = slices.Clone(d.Scores)
+	return d
+}
+
+func cloneSteps(in []Step) []Step {
+	if in == nil {
+		return nil
+	}
+	out := slices.Clone(in)
+	for i := range out {
+		out[i].Moves = slices.Clone(out[i].Moves)
+		out[i].Do = slices.Clone(out[i].Do)
+		out[i].Done = slices.Clone(out[i].Done)
+		out[i].Until = slices.Clone(out[i].Until)
+		out[i].Steps = cloneSteps(out[i].Steps)
+	}
+	return out
+}
+
+func (d Definition) score(name string) (Score, bool) {
+	for _, s := range d.Scores {
+		if s.Name == name {
+			return s, true
+		}
+	}
+	return Score{}, false
+}
+
+func (d Definition) move(name string) (Move, bool) {
+	for _, m := range d.Moves {
+		if m.Name == name {
+			return m, true
+		}
+	}
+	return Move{}, false
+}
