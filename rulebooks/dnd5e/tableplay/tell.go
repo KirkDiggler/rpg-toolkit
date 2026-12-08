@@ -182,13 +182,17 @@ func (w *work) guardDealt(ctx context.Context, guard string, checker Checker) (c
 	}
 	var detail []string
 	if a.Watch {
-		if _, held := w.data.Watch[guard]; held {
+		offered, err := w.offers(guard, moveWatch)
+		if err != nil {
+			return false, err
+		}
+		if !offered {
 			detail = append(detail, "already watching")
 		} else {
 			if checker == nil {
 				return false, fmt.Errorf("%w: guard %s watches, and no Checker was given", ErrNilInput, guard)
 			}
-			if err := w.guardWatchRoll(ctx, guard, checker); err != nil {
+			if err := w.watch(ctx, guard, checker); err != nil {
 				return false, err
 			}
 			detail = append(detail, "watches")
