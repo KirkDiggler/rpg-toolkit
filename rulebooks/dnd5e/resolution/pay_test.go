@@ -52,11 +52,6 @@ func seekerWithCopper(t *testing.T, copper int) *character.Data {
 	t.Helper()
 	data := scoreSeeker(t)
 	data.Wallet = currency.FromCopper(copper)
-	// In combat: the gate refuses any payment from a sheet with no economy,
-	// pools and coin included (see the gap reported on rpg-project#1612).
-	data.ActionEconomy = &character.ActionEconomyData{
-		TurnNumber: 1, ActionsRemaining: 1, BonusActionsRemaining: 1, ReactionsRemaining: 1, MovementRemaining: 30,
-	}
 	return data
 }
 
