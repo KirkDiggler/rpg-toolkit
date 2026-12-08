@@ -18,6 +18,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -214,4 +215,185 @@ func TestTheCupIsNeverShownWhenAFightCallsOffTheHand(t *testing.T) {
 			require.Nil(t, act.Step.View.Hand, "%s", who)
 		}
 	}
+}
+
+// inAFight is whether the encounter has the member on a turn clock.
+func (s *tableScene) inAFight(member string) bool {
+	s.t.Helper()
+	enc, err := s.mgr.LoadWorldForTest(context.Background(), "sess")
+	require.NoError(s.t, err)
+	got, err := enc.ClockOf(&encounter.ClockOfInput{Member: encounter.MemberID(member)})
+	require.NoError(s.t, err)
+
+	return got.Kind == encounter.ClockTurn
+}
+
+// seatedAndInAFight seats alice and bob, opens no hand, and has alice strike
+// guard-1: seated creatures are in a fight with no hand to call off.
+func seatedAndInAFight(t *testing.T) *tableScene {
+	t.Helper()
+	s := newGamblerlessSite(t)
+	for _, who := range []string{"alice", "bob"} {
+		_, err := s.rawMove(who, session.TableMoveSit)
+		require.NoError(t, err)
+	}
+	s.startAFightWith("guard-1")
+	require.True(t, s.inAFight("alice"), "precondition: a seated player is in the fight")
+	require.True(t, s.inAFight("guard-1"), "precondition: so is a seated guard")
+
+	return s
+}
+
+// endTheFight has alice's fight dissolve by decision, as a verb does.
+func (s *tableScene) endTheFight() {
+	s.t.Helper()
+	_, err := s.mgr.Dissolve(context.Background(), &session.DissolveInput{
+		Session: "sess", Member: "alice", Cause: session.ByDecision(),
+	})
+	require.NoError(s.t, err)
+	require.False(s.t, s.inAFight("alice"), "precondition: the fight is over")
+	require.False(s.t, s.inAFight("guard-1"))
+}
+
+const wordsNoDealInAFight = "No hand can be dealt while someone at the table is in a fight."
+
+func TestNoDealWhileASeatedCreatureIsInAFight(t *testing.T) {
+	// POSITIVE FIRST: the same table, the same dealer, no fight: the deal goes through.
+	calm := newGamblerlessSite(t)
+	for _, who := range []string{"alice", "bob"} {
+		_, err := calm.rawMove(who, session.TableMoveSit)
+		require.NoError(t, err)
+	}
+	_, err := calm.rawMove("bob", session.TableMoveDeal)
+	require.NoError(t, err, "positive first: with no fight, bob deals")
+
+	s := seatedAndInAFight(t)
+	before := s.frozen()
+	for _, dealer := range []string{"bob", "alice"} {
+		_, err := s.rawMove(dealer, session.TableMoveDeal)
+		require.ErrorIs(t, err, session.ErrFightAtTable, "%s's deal is refused for the fight, asked fresh each time", dealer)
+		require.ErrorContains(t, err, wordsNoDealInAFight)
+		s.requireHeld(before, "a deal refused for a fight")
+	}
+}
+
+func TestDealIsNotOfferedDuringAFight(t *testing.T) {
+	// POSITIVE FIRST: between hands, with no fight, deal is offered to both seats.
+	calm := newGamblerlessSite(t)
+	for _, who := range []string{"alice", "bob"} {
+		_, err := calm.rawMove(who, session.TableMoveSit)
+		require.NoError(t, err)
+	}
+	require.Contains(t, movesOf(calm.tables("bob").Offers[messHall]), "deal", "positive first")
+
+	s := seatedAndInAFight(t)
+	for _, who := range []string{"alice", "bob"} {
+		read := s.tables(who)
+		require.NotEmpty(t, read.Offers[messHall].Moves, "%s still has moves", who)
+		require.NotContains(t, movesOf(read.Offers[messHall]), "deal", "%s is not offered a deal in a fight", who)
+		require.Equal(t, read.Tables[0].Offered, read.Offers[messHall].Moves, "the view and the offers agree")
+	}
+	require.Equal(t, []string{"sit"}, movesOf(s.tables("carol").Offers[messHall]), "carol, unseated, is offered what she was")
+	out, err := s.rawMove("bob", session.TableMoveSitOut)
+	require.NoError(t, err)
+	require.NotContains(t, movesOf(out.Offers), "deal", "a move's own answer drops it too")
+}
+
+// OFFERED IS ACCEPTED, DURING A FIGHT TOO: for every seat and every move the
+// table could be asked for, a move the seat was offered is accepted, and a deal
+// or a sit it was not offered is refused (a sit_in by a seat that is not
+// sitting out is accepted as a no change, as it is between hands, so it is
+// not held to the second half). Each ask is made on a fresh table in the same
+// state.
+func TestOfferedIsAcceptedDuringAFight(t *testing.T) {
+	kinds := []session.TableMoveKind{
+		session.TableMoveSit, session.TableMoveLeave, session.TableMoveSitOut, session.TableMoveSitIn, session.TableMoveDeal,
+	}
+	offeredSomething := false
+	for _, who := range []string{"alice", "bob", "carol"} {
+		for _, kind := range kinds {
+			s := seatedAndInAFight(t)
+			offered := movesOf(s.tables(who).Offers[messHall])
+			_, err := s.rawMove(who, kind)
+			isOffered := slices.Contains(offered, string(kind))
+			offeredSomething = offeredSomething || isOffered
+			if isOffered {
+				require.NoError(t, err, "%s was offered %s, so it is accepted", who, kind)
+			} else if kind == session.TableMoveDeal || kind == session.TableMoveSit {
+				require.Error(t, err, "%s was not offered %s, so it is refused", who, kind)
+			}
+		}
+	}
+	require.True(t, offeredSomething, "positive first: some moves were offered, so the property looked at some")
+}
+
+func TestTheNextDealWorksWhenTheFightIsOver(t *testing.T) {
+	s := seatedAndInAFight(t)
+	_, err := s.rawMove("bob", session.TableMoveDeal)
+	require.ErrorIs(t, err, session.ErrFightAtTable, "positive first: the fight refuses the deal")
+	s.manager() // a save and a load in the middle of the fight: nothing about it is stored
+	before := s.frozen()
+	_, err = s.rawMove("bob", session.TableMoveDeal)
+	require.ErrorIs(t, err, session.ErrFightAtTable, "the rule is asked fresh after a restart")
+	s.requireHeld(before, "the refused deal")
+	require.NotContains(t, asJSON(t, s.sitting()), "fight", "the table holds nothing about the fight")
+
+	s.endTheFight()
+	s.script(handScript()...)
+	_, err = s.rawMove("bob", session.TableMoveDeal)
+	require.NoError(t, err, "the first deal after the fight just works")
+	require.NotNil(t, mustView(t, s.sitting()).Hand, "a hand is open")
+	require.Equal(t, 980, s.coins("alice"), "stakes are taken again")
+}
+
+func TestASeatThatSatOutStaysSatOut(t *testing.T) {
+	s := newGamblerlessSite(t)
+	for _, who := range []string{"alice", "bob"} {
+		_, err := s.rawMove(who, session.TableMoveSit)
+		require.NoError(t, err)
+	}
+	_, err := s.rawMove("bob", session.TableMoveSitOut)
+	require.NoError(t, err)
+	s.startAFightWith("guard-1")
+	require.True(t, s.inAFight("alice"), "precondition: the fight is on")
+	_, err = s.rawMove("alice", session.TableMoveDeal)
+	require.ErrorIs(t, err, session.ErrFightAtTable)
+	s.endTheFight()
+	require.Contains(t, s.sitting().SittingOut, "bob", "he is still sitting out when the fight is over")
+
+	_, err = s.rawMove("alice", session.TableMoveDeal)
+	require.NoError(t, err)
+	require.Equal(t, 1000, s.coins("bob"), "bob was not dealt in: no stake was taken from him")
+	require.Equal(t, 980, s.coins("alice"), "positive first: she was")
+}
+
+// A FIGHT THAT INCLUDES ONLY SOME SEATED CREATURES STILL CALLS OFF THE WHOLE
+// TABLE. Striking one garrison creature turns the whole garrison hostile, so a
+// fight at a table of one faction takes every guard; here guard-2 is of another
+// faction, neutral to the party, and is not in the fight. The hand is called
+// off for him too, and no hand is dealt while guard-1 and the players fight.
+func TestAWholeTableIsCalledOffWhenOnlySomeSeatsFight(t *testing.T) {
+	s := machineSite(t,
+		"  - {id: garrison}\ndispositions:\n",
+		"  - {id: garrison}\n  - {id: wanderers}\ndispositions:\n  - between: [wanderers, party]\n    stance: neutral\n",
+		guard2Own, "      guard-2:\n        faction: wanderers\n        options:\n          - use: the-gifts\n",
+	)
+	for _, who := range []string{"alice", "bob"} {
+		_, err := s.rawMove(who, session.TableMoveSit)
+		require.NoError(t, err)
+	}
+	_, err := s.rawMove("alice", session.TableMoveDeal)
+	require.NoError(t, err)
+	require.Equal(t, 280, s.purse("guard-2"), "precondition: guard-2 paid his stake into the hand")
+	total := s.tableCoins()
+
+	s.strikeBy("carol", "guard-1")
+	require.True(t, s.inAFight("guard-1"), "precondition: the struck guard is in the fight")
+	require.False(t, s.inAFight("guard-2"), "precondition, positive first: the other seated creature is not")
+	require.Nil(t, mustView(t, s.sitting()).Hand, "the hand is called off for the whole table")
+	require.Equal(t, 300, s.purse("guard-2"), "including the guard who is not fighting: his stake is back")
+	require.Equal(t, 300, s.purse("guard-1"))
+	require.Equal(t, total, s.tableCoins())
+	_, err = s.rawMove("bob", session.TableMoveDeal)
+	require.ErrorIs(t, err, session.ErrFightAtTable, "and no hand is dealt while one seated creature fights")
 }

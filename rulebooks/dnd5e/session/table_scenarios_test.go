@@ -307,20 +307,31 @@ func TestAGuardInAFightCallsTheHandOffInsteadOfFolding(t *testing.T) {
 	}
 }
 
-// A GUARD IN A FIGHT FROM THE START SITS OUT THE DEAL: hostile to the party and
-// in sight of it, both guards are off the world's clock when the hand is dealt.
-// Positive first: the same site with a neutral stance deals them in.
-func TestAGuardInAFightSitsOutTheDeal(t *testing.T) {
+// NO HAND IS DEALT WHILE A SEATED GUARD IS IN A FIGHT (ruling 32,
+// rpg-project#1617), where both guards once sat the deal out and the others
+// played: hostile to the party and in sight of it, both guards are in a fight
+// when the deal is asked for, and it is refused with its sentence, taking no
+// stake. A guard who is DOWN and not in a fight still sits the deal out
+// (TestAGuardWhoCannotActSitsOutTheDeal). Positive first: the same site with
+// a neutral stance deals them in.
+func TestAGuardInAFightRefusesTheDeal(t *testing.T) {
 	neutral := machineSite(t)
 	require.NoError(t, neutral.deal())
 	require.Equal(t, 280, neutral.purse("guard-1"), "positive first: neutral, he is dealt in")
 
 	s := machineSite(t, "    stance: neutral\n", "    stance: hostile\n")
-	require.NoError(t, s.deal())
-	require.Equal(t, 300, s.purse("guard-1"), "in a fight, no stake is taken")
-	require.Equal(t, 2*20, s.tablePot(), "the pot is alice's and bob's")
-	require.NotContains(t, recordKinds(t, s), tableplay.StepRolled, "and no die is rolled for either guard")
-	require.Contains(t, recordKinds(t, s), tableplay.StepNotDealt)
+	for _, who := range []string{"alice", "bob"} {
+		_, err := s.rawMove(who, session.TableMoveSit)
+		require.NoError(t, err)
+	}
+	coins := s.tableCoins()
+	_, err := s.rawMove("alice", session.TableMoveDeal)
+	require.ErrorIs(t, err, session.ErrFightAtTable)
+	require.ErrorContains(t, err, "No hand can be dealt while someone at the table is in a fight.")
+	require.Equal(t, 300, s.purse("guard-1"), "no stake was taken")
+	require.Equal(t, coins, s.tableCoins())
+	require.Zero(t, s.tablePot(), "no hand was opened")
+	require.NotContains(t, recordKinds(t, s), tableplay.StepRolled, "and no die was rolled for anyone")
 }
 
 // A GUARD WITH NO MACHINE, AND WHAT THE WIRING ADDS. Players' steps and every
