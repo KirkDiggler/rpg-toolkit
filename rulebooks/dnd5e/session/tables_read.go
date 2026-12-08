@@ -26,8 +26,9 @@ type TablesOutput struct {
 	Tables []tableplay.View
 	// Offers is the member's own moves at each table listed, by the table's id
 	// (the View's ID): see [TableOffers] for what a missing key, nil and empty
-	// each say. A table listed in Tables has a key here.
-	Offers map[string]*TableOffers
+	// each say. A table listed in Tables has a key here. Not in the JSON form,
+	// for the reason [TableMoveOutput.Offers] is not.
+	Offers map[string]*TableOffers `json:"-"`
 }
 
 // Tables reads the game tables a member sits at or can see a seat of, as they

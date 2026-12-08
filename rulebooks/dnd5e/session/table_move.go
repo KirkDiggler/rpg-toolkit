@@ -101,8 +101,10 @@ type TableMoveOutput struct {
 	// built".
 	Table tableplay.View
 	// Offers is the mover's own moves at this table after the move: see
-	// [TableOffers] for what nil and empty each say.
-	Offers *TableOffers
+	// [TableOffers] for what nil and empty each say. Not in the JSON form: it
+	// restates Table.Offered and adds only presence, which JSON (omitempty)
+	// cannot carry, and the player paths' golden is a byte-for-byte pin.
+	Offers *TableOffers `json:"-"`
 	// Saved is what the commit wrote.
 	Saved SaveReport
 	// Delivery is what the commit told the run.
