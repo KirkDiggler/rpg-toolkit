@@ -76,6 +76,13 @@ func dealtPalm(t *testing.T, settings tableplay.Settings) tableplay.SittingData 
 	return out.Data
 }
 
+// fiveDice and sixFaces are the targets of a cheat after a five-dice roll of a
+// six-sided game: the dice under the cup and the faces of the die.
+var (
+	fiveDice = []int{0, 1, 2, 3, 4}
+	sixFaces = []int{1, 2, 3, 4, 5, 6}
+)
+
 func TestTheViewOffersTheSeatItsMoves(t *testing.T) {
 	three := 3
 	two := 2
@@ -100,7 +107,7 @@ func TestTheViewOffersTheSeatItsMoves(t *testing.T) {
 	assert.ElementsMatch(t, []tableplay.OfferedMove{
 		{Name: "show", Sends: "show"},
 		{Name: "watch", Sends: "watch"},
-		{Name: "Palm", Sends: "turn", Skill: "sleight-of-hand", UsesLeft: &three},
+		{Name: "Palm", Sends: "turn", Skill: "sleight-of-hand", UsesLeft: &three, Pieces: fiveDice, Faces: sixFaces},
 	}, handMoves(offeredOf(t, rolled.Data, "ana")), "under the cup ana may show, watch, or palm with three uses left")
 
 	c := newChecker(t)
@@ -113,7 +120,7 @@ func TestTheViewOffersTheSeatItsMoves(t *testing.T) {
 	assert.ElementsMatch(t, []tableplay.OfferedMove{
 		{Name: "show", Sends: "show"},
 		{Name: "watch", Sends: "watch"},
-		{Name: "Palm", Sends: "turn", Skill: "sleight-of-hand", UsesLeft: &two},
+		{Name: "Palm", Sends: "turn", Skill: "sleight-of-hand", UsesLeft: &two, Pieces: fiveDice, Faces: sixFaces},
 	}, handMoves(offeredOf(t, palmed.Data, "ana")), "one palm later, two uses are left")
 
 	shown := showIt(t, palmed.Data, "ana")
@@ -132,7 +139,7 @@ func TestACheatWithNoSkillOrNoLimitIsOfferedAsTheTableRunsIt(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Contains(t, handMoves(offeredOf(t, rolled.Data, "ana")),
-		tableplay.OfferedMove{Name: "Palm", Sends: "turn", Skill: "sleight-of-hand"},
+		tableplay.OfferedMove{Name: "Palm", Sends: "turn", Skill: "sleight-of-hand", Pieces: fiveDice, Faces: sixFaces},
 		"no limit is no count, and no skill is the one the table rolls")
 }
 

@@ -77,7 +77,12 @@ type OfferedMove struct {
 	// instant and the host's clock still judges the Show.
 	NotBefore time.Time `json:"not_before,omitzero"`
 
-	// STUB (red commit): Pieces and Faces exist so the test compiles; nothing fills them yet.
+	// Pieces and Faces are, on a cheat, what Turn will take now: the indexes
+	// (counting from 0) of the dice under the viewer's own cup it may turn, and
+	// the face numbers (counting from 1; the game's own FaceScores say what each
+	// is worth) it may turn one to. THE CONTRACT: any listed die to any listed
+	// face, the face it already shows included, is accepted; any other index or
+	// face is refused. Nil on every other move, and when no die is under the cup.
 	Pieces []int `json:"pieces,omitempty"`
 	Faces  []int `json:"faces,omitempty"`
 }
@@ -241,6 +246,7 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 				continue
 			}
 			move.Sends = cheatKindTurn
+			move.Pieces, move.Faces = ownTurnTargets(hand, member, data.Settings.Game.Rules.Sides)
 			move.Skill = cheat.Skill
 			if move.Skill == "" {
 				move.Skill = defaultCheatSkill
@@ -478,4 +484,15 @@ func cloneOffered(moves []OfferedMove) []OfferedMove {
 	}
 
 	return out
+}
+
+// ownTurnTargets is the dice and faces a cheat offers: turnTargets, the one rule
+// Turn is judged by, and nothing at all when no die is under the cup.
+func ownTurnTargets(hand *handplay.HandView, member core.EntityID, sides int) (pieces, faces []int) {
+	pieces, faces, _ = turnTargets(hand, string(member), sides)
+	if len(pieces) == 0 {
+		return nil, nil
+	}
+
+	return pieces, faces
 }
