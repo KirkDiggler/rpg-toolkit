@@ -84,3 +84,36 @@ func TestAFieldNobodyClassifiedIsTreatedAsTouchingTheTurn(t *testing.T) {
 	require.False(t, named(grown{Pools: map[string]int{"coin": 1}, Flag: true}), "a field of another kind")
 	require.False(t, named(grown{Pools: map[string]int{"coin": 1}, Names: []string{"a"}}))
 }
+
+// A field nobody classified, set ALONE, is not a free cost: free is every field
+// empty, not "every field I know about is empty". noFieldSet is the rule.
+func TestAFieldNobodyClassifiedSetAloneIsNotFree(t *testing.T) {
+	type grown struct {
+		Pools   map[string]int
+		Slots   map[string]int
+		Mystery map[string]int
+		Flag    bool
+	}
+
+	require.True(t, noFieldSet(reflect.ValueOf(grown{})), "nothing set is free")
+	require.True(t, noFieldSet(reflect.ValueOf(grown{Slots: map[string]int{}})), "an empty map is nothing")
+	require.False(t, noFieldSet(reflect.ValueOf(grown{Mystery: map[string]int{"a": 1}})))
+	require.False(t, noFieldSet(reflect.ValueOf(grown{Flag: true})))
+	require.False(t, noFieldSet(reflect.ValueOf(grown{Pools: map[string]int{"coin": 1}})))
+}
+
+// Every field of SpendProfile set alone is a cost: never free, and only Pools
+// names pools only.
+func TestEveryFieldOfASpendProfileSetAloneIsNotFree(t *testing.T) {
+	typ := reflect.TypeOf(SpendProfile{})
+	require.True(t, (&SpendProfile{}).movesNothing())
+
+	for i := 0; i < typ.NumField(); i++ {
+		p := &SpendProfile{}
+		populate(t, reflect.ValueOf(p).Elem().Field(i))
+
+		name := typ.Field(i).Name
+		require.Falsef(t, p.movesNothing(), "%s alone is a cost, not a free action", name)
+		require.Equalf(t, name == "Pools", p.namesOnlyPools(), "%s alone", name)
+	}
+}
