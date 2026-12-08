@@ -110,3 +110,16 @@ func TestTheDoorRefusesWhatTheWalletCannotCover(t *testing.T) {
 	require.NotEmpty(t, paid.Refused, "a guard's sheet is held to his wallet too")
 	require.Equal(t, 300, door.GuardCoin("guard-1"))
 }
+
+func TestAGuardsPurseIsOnHisSheetAtLaunch(t *testing.T) {
+	s := newTableScene(t)
+
+	require.Equal(t, 300, s.sitting().Settings.Seats[0].Purse.Copper, "positive first: the site's purse is 3 gp, 300 copper")
+	require.Equal(t, map[string]int{"guard-1": 300, "guard-2": 300}, s.purses(), "each seat's purse is on his sheet")
+
+	for _, npc := range s.sess.byID["sess"].NPCs {
+		if npc.ID != "guard-1" && npc.ID != "guard-2" {
+			require.Zero(t, npc.Wallet.Copper, "%s sits at no table and carries no coin", npc.ID)
+		}
+	}
+}
