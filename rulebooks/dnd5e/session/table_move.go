@@ -143,6 +143,9 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 		return nil, fmt.Errorf("table move: %w", noSuchTable())
 	}
 	sitting := scope.data.Tables[at]
+	if fromBeforeTheChange(sitting) {
+		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrTableFromBeforeTheChange, tableFromBeforeWords))
+	}
 	view, err := tableplay.ViewFor(sitting, in.Member)
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
@@ -218,6 +221,22 @@ func viewWithPurses(data *SessionData, sitting tableplay.SittingData, member str
 	}
 
 	return view, nil
+}
+
+// tableFromBeforeWords is what a player reads about a table saved before the
+// table held its guards' coin on their sheets. THE ONE PLACE these words are
+// written: they are the operator's to change.
+const tableFromBeforeWords = "This table was saved before the table changed; start a new run to play at it."
+
+// fromBeforeTheChange is whether a stored sitting is in a shape this table no
+// longer reads: it carries a key only an older table wrote (its guards' coin
+// under `purses`, its table, the old record of watches and turns). Such a
+// sitting is refused by name, never migrated (a hand in progress could not be
+// carried over) and never reset (that would hide lost coin); every other part
+// of the run works.
+func fromBeforeTheChange(sitting tableplay.SittingData) bool {
+	return len(sitting.Purses) > 0 || len(sitting.Table) > 0 ||
+		len(sitting.OldWatch) > 0 || len(sitting.OldTurns) > 0 || len(sitting.OldTurned) > 0
 }
 
 // noSuchTable is the one refusal for a table that is not there, and for one
@@ -592,6 +611,12 @@ func (m *Manager) leaveTables(
 	sort.Strings(ordered)
 	sheets := m.sheetsFor(scope)
 	for i := range scope.data.Tables {
+		// A table saved before the table changed cannot be left (its verbs refuse
+		// it by name), and the run's exit must not wait on it: it is skipped,
+		// untouched.
+		if fromBeforeTheChange(scope.data.Tables[i]) {
+			continue
+		}
 		for _, leaver := range ordered {
 			view, err := tableplay.ViewFor(scope.data.Tables[i], leaver)
 			if err != nil {

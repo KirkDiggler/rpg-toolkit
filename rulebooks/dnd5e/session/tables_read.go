@@ -29,7 +29,9 @@ type TablesOutput struct {
 // see them; a table they cannot see is not listed.
 //
 // Returns ErrNilInput, ErrNoMemberID, a member refusal when the asker is not
-// in the run, and ErrInvalidSession for a stored table no verb could have made.
+// in the run, ErrTableFromBeforeTheChange for a table saved before the table
+// changed (never migrated; the rest of the run works), and ErrInvalidSession for
+// a stored table no verb could have made.
 func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("tables: %w", ErrNilInput)
@@ -55,6 +57,9 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 	}
 	views := make([]tableplay.View, 0, len(data.Tables))
 	for _, sitting := range data.Tables {
+		if fromBeforeTheChange(sitting) {
+			return nil, fmt.Errorf("tables: %w", tableRefusal(ErrTableFromBeforeTheChange, tableFromBeforeWords))
+		}
 		view, err := viewWithPurses(data, sitting, in.Member)
 		if err != nil {
 			return nil, fmt.Errorf("tables: %w: %v", ErrInvalidSession, err)
