@@ -142,7 +142,39 @@ func (w *work) save() SittingData {
 		w.data.Turns = nil
 	}
 	w.data.Play = w.table.ToData()
+	if !w.handOpen() {
+		w.clearHandState()
+	}
 	return w.data
+}
+
+// clearHandState puts what only a hand holds back as the next hand will find
+// it, in the saved game: the moves made once a hand, and every per-hand score
+// at its start. The game does the same at its next hand, so nothing is lost; a
+// sitting saved between hands then does not depend on who watched or turned in
+// the hand that closed.
+func (w *work) clearHandState() {
+	g := w.data.Play.Game
+	if g == nil {
+		return
+	}
+	g.Made = nil
+	rules, err := rulesOf(w.data.Settings)
+	if err != nil {
+		return
+	}
+	for _, def := range rules.Play.Scores {
+		if !def.PerHand {
+			continue
+		}
+		if !def.PerPlayer {
+			g.Shared[def.Name] = def.Start
+			continue
+		}
+		for player := range g.PerPlayer[def.Name] {
+			g.PerPlayer[def.Name][player] = def.Start
+		}
+	}
 }
 
 // handOpen reports whether a hand is open.
