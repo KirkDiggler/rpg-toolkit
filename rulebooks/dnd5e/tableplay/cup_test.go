@@ -305,6 +305,9 @@ func (s *CupSuite) TestViewForHidesOnlyOthersFaces() {
 	whole, err := tableplay.ViewOf(data)
 	s.Require().NoError(err)
 	s.Equal([]int{3, 3, 3, 1, 1}, whole.Hand.Seats[2].Rolled, "ViewOf stays the whole truth")
+	// her view is the whole truth plus exactly her own offers.
+	s.Equal([]tableplay.OfferedMove{{Name: "show", Sends: "show"}, {Name: "watch", Sends: "watch"}}, hers.Offered)
+	hers.Offered = nil
 	s.Equal(hers, whole)
 }
 
