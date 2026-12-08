@@ -355,3 +355,59 @@ func (s *DoorSuite) TestAVerbThatPaysOrPaysOutNeedsADoor() {
 		s.Run(name, func() { s.ErrorIs(run(), tableplay.ErrNilInput) })
 	}
 }
+
+// The pay wait's order is play order from the button, not seat order: with the
+// button moved by a call-off, the stakes are paid in the order the game waits.
+func (s *DoorSuite) TestStakesArePaidInThePayWaitsOrderFromTheButton() {
+	data := newTable(s.T(), messHall(), "ana")
+	door := doorFor(data, map[string]int{"ana": 100})
+	first, err := s.deal(data, door, "ana")
+	s.Require().NoError(err)
+	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: first.Data, Door: door})
+	s.Require().NoError(err)
+	s.Equal("guard-b", string(called.Data.Button), "the button moved on")
+
+	door.log = nil
+	_, err = s.deal(called.Data, door, "ana")
+	s.Require().NoError(err)
+	s.Equal([]string{
+		"can guard-a stake coin=20", "can guard-b stake coin=20", "can ana stake coin=20",
+		"pay guard-b stake coin=20", "pay ana stake coin=20", "pay guard-a stake coin=20",
+	}, door.asks(), "asked in seat order, paid from the button")
+}
+
+// spendingDoor is a Door whose payment of a use spends the budget a number of
+// times: the table must find that it was not exactly once.
+type spendingDoor struct {
+	*testDoor
+	times int
+}
+
+func (d *spendingDoor) Pay(ctx context.Context, in *tableplay.PayAsk) (*tableplay.Paid, error) {
+	if in.Budget == nil {
+		return d.testDoor.Pay(ctx, in)
+	}
+	for key := range in.Profile.Pools {
+		for i := 0; i < d.times; i++ {
+			in.Budget.SpendPool(key, 1)
+		}
+	}
+	return &tableplay.Paid{}, nil
+}
+
+func (s *DoorSuite) TestADoorThatDoesNotSpendTheUseExactlyOnceIsAnError() {
+	for name, times := range map[string]int{"never": 0, "twice": 2} {
+		s.Run(name, func() {
+			data, door, c := s.palmScene(2)
+			before := marshal(s.T(), data)
+			out, err := s.turn(data, &spendingDoor{testDoor: door, times: times}, c)
+			s.Require().Error(err)
+			s.Contains(err.Error(), "not one")
+			s.Nil(out)
+			s.Equal(before, marshal(s.T(), data))
+		})
+	}
+	data, door, c := s.palmScene(2)
+	_, err := s.turn(data, &spendingDoor{testDoor: door, times: 1}, c)
+	s.Require().NoError(err, "positive first: once is the contract")
+}
