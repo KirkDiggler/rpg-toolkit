@@ -88,6 +88,9 @@ func LoadBoard(data BoardData, rules Rules) (*Board, error) {
 				return nil, invalid("player %q place %q is unknown or repeated", pd.Player, pl.Place)
 			}
 			seen[pl.Place] = true
+			if pl.Filled && pl.FilledAt.IsZero() {
+				return nil, invalid("player %q place %q is marked filled with a zero fill time", pd.Player, pl.Place)
+			}
 			if !pl.Filled && !pl.FilledAt.IsZero() {
 				return nil, invalid("player %q place %q has a fill time but was never filled", pd.Player, pl.Place)
 			}

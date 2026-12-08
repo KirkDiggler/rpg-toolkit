@@ -23,6 +23,10 @@
 //     whether that was allowed or noticed belongs to the composition;
 //   - know any rulebook word, or publish an event.
 //
+// Milestones carry the whole truth, hidden faces included (a rolled cup, a
+// turned face): like Pieces they are for the host, never for a viewer. What a
+// viewer may see comes only from ViewFor.
+//
 // Every verb takes one Input and returns the milestones it caused in its
 // Output (R3, R4); a refused verb leaves the board unchanged (R5). State
 // round-trips through ToData and LoadBoard (R8), and LoadBoard refuses state

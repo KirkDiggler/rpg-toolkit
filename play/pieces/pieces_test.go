@@ -4,7 +4,10 @@
 package pieces_test
 
 import (
+	"go/parser"
+	"go/token"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +24,10 @@ const (
 	eve core.EntityID = "eve"
 )
 
-var t0 = time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+var (
+	t0    = time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	after = t0.Add(3 * time.Second) // the cup's wait is over
+)
 
 // d6 is a die whose face 3 is worth 0 (a real value), as in a stated game.
 func d6() pieces.Source {
@@ -167,7 +173,7 @@ func (s *PiecesSuite) TestRevealAtShownAfterIsAllowed() {
 
 func (s *PiecesSuite) TestMoveKeepsPickOrderAndSendsTheRestBack() {
 	b := s.rolled()
-	out, err := b.Move(&pieces.MoveInput{Player: ana, From: "cup", To: "kept", Picks: []int{3, 0}, Rest: "unrolled"})
+	out, err := b.Move(&pieces.MoveInput{At: after, Player: ana, From: "cup", To: "kept", Picks: []int{3, 0}, Rest: "unrolled"})
 	s.Require().NoError(err)
 	s.Equal([]int{1, 0}, s.faces(b, ana, "kept"))
 	s.Equal([]int{2, 4, 5}, s.faces(b, ana, "unrolled"))
@@ -178,7 +184,7 @@ func (s *PiecesSuite) TestMoveKeepsPickOrderAndSendsTheRestBack() {
 
 func (s *PiecesSuite) TestMoveWithNoRestLeavesTheUnpicked() {
 	b := s.rolled()
-	_, err := b.Move(&pieces.MoveInput{Player: ana, From: "cup", To: "kept", Picks: []int{1}})
+	_, err := b.Move(&pieces.MoveInput{At: after, Player: ana, From: "cup", To: "kept", Picks: []int{1}})
 	s.Require().NoError(err)
 	s.Equal([]int{2}, s.faces(b, ana, "kept"))
 	s.Equal([]int{0, 4, 1, 5}, s.faces(b, ana, "cup"))
@@ -188,7 +194,7 @@ func (s *PiecesSuite) TestMoveRefusesBadPicks() {
 	for _, picks := range [][]int{{5}, {-1}, {1, 1}} {
 		b := s.rolled()
 		before := b.ToData()
-		_, err := b.Move(&pieces.MoveInput{Player: ana, From: "cup", To: "kept", Picks: picks, Rest: "unrolled"})
+		_, err := b.Move(&pieces.MoveInput{At: after, Player: ana, From: "cup", To: "kept", Picks: picks, Rest: "unrolled"})
 		s.ErrorIs(err, pieces.ErrBadPick)
 		s.Equal(before, b.ToData())
 	}
@@ -280,8 +286,9 @@ func (s *PiecesSuite) TestSeenEveryoneShowsEveryone() {
 
 func (s *PiecesSuite) TestCountOnlyShowsACountToEveryone() {
 	b := s.rolled()
-	_, err := b.Move(&pieces.MoveInput{Player: ana, From: "cup", To: "hand", Picks: []int{0, 1}, Rest: "cup"})
+	_, err := b.Move(&pieces.MoveInput{At: after, Player: ana, From: "cup", To: "hand", Picks: []int{0, 1}, Rest: "kept"})
 	s.Require().NoError(err)
+	s.Len(s.faces(b, ana, "kept"), 3, "the unpicked went to Rest, none lost")
 	for _, viewer := range []core.EntityID{ana, bo} {
 		v, err := b.ViewFor(&pieces.ViewForInput{Viewer: viewer})
 		s.Require().NoError(err)
@@ -291,9 +298,135 @@ func (s *PiecesSuite) TestCountOnlyShowsACountToEveryone() {
 	}
 }
 
+func (s *PiecesSuite) TestMoveRefusesToOrRestEqualFrom() {
+	for _, in := range []pieces.MoveInput{
+		{From: "cup", To: "kept", Picks: []int{0}, Rest: "cup"},
+		{From: "cup", To: "cup", Picks: []int{0}},
+	} {
+		b := s.rolled()
+		before := b.ToData()
+		in.At, in.Player = after, ana
+		_, err := b.Move(&in)
+		s.Require().ErrorIs(err, pieces.ErrBadPlace)
+		s.Contains(err.Error(), "is From")
+		s.Equal(before, b.ToData())
+		s.Len(s.faces(b, ana, "cup"), 5)
+	}
+	b := s.rolled()
+	_, err := b.Move(&pieces.MoveInput{At: after, Player: ana, From: "cup", To: "kept", Picks: []int{0}, Rest: "unrolled"})
+	s.NoError(err, "the same call with Rest elsewhere works")
+}
+
+func (s *PiecesSuite) TestMoveOutOfAPlaceInsideItsWaitIsRefused() {
+	b := s.rolled()
+	// positive first: after the wait the move works
+	_, err := b.Move(&pieces.MoveInput{At: after, Player: ana, From: "cup", To: "kept", Picks: []int{0}})
+	s.Require().NoError(err)
+	b = s.rolled()
+	before := b.ToData()
+	for _, in := range []pieces.MoveInput{
+		{From: "cup", To: "kept", Picks: []int{0}},
+		{From: "cup", To: "kept", Rest: "unrolled"},
+	} {
+		in.At, in.Player = t0.Add(2*time.Second), ana
+		_, err = b.Move(&in)
+		s.Require().ErrorIs(err, pieces.ErrTooSoon)
+		s.Equal(before, b.ToData())
+	}
+	// a turn moves nothing out, so it is allowed inside the wait
+	_, err = b.Turn(&pieces.TurnInput{Player: ana, Place: "cup", Index: 0, Face: 3})
+	s.NoError(err)
+}
+
+// TestNoRollThenMoveShowsAFaceEarly tries every Move out of the cup, before
+// the wait, to every place, then checks what other viewers can see.
+func (s *PiecesSuite) TestNoRollThenMoveShowsAFaceEarly() {
+	b := s.rolled()
+	for _, p := range cupRules().Places {
+		for _, picks := range [][]int{{0}, {0, 1, 2, 3, 4}} {
+			for _, rest := range []string{"", "kept", "hand"} {
+				for _, at := range []time.Time{t0, t0.Add(2 * time.Second)} {
+					_, err := b.Move(&pieces.MoveInput{At: at, Player: ana, From: "cup", To: p.ID, Picks: picks, Rest: rest})
+					s.Error(err)
+				}
+			}
+		}
+	}
+	s.Len(s.faces(b, ana, "cup"), 5)
+	for _, viewer := range []core.EntityID{bo, eve} {
+		v, err := b.ViewFor(&pieces.ViewForInput{Viewer: viewer})
+		s.Require().NoError(err)
+		for _, pl := range cupRules().Places {
+			got := s.placeView(v, ana, pl.ID)
+			switch pl.ID {
+			case "cup":
+				s.Equal(5, got.Count)
+				s.Nil(got.Pieces, "%s sees the cup", viewer)
+			case "unrolled", "pocket", "hand", "kept":
+				s.Equal(0, got.Count, "%s: %s holds nothing, so nothing moved out early", viewer, pl.ID)
+				s.Empty(got.Pieces)
+			}
+		}
+	}
+}
+
+func (s *PiecesSuite) TestAZeroTimeIsRefusedNamingTheField() {
+	b := s.rolled()
+	before := b.ToData()
+	cases := map[string]error{}
+	_, cases["RollInput.At"] = b.Roll(&pieces.RollInput{Player: bo, From: []string{"unrolled"}, To: "cup", Faces: []int{0, 0, 0, 0, 0}})
+	_, cases["RevealInput.At"] = b.Reveal(&pieces.RevealInput{Player: ana, From: "cup", To: "kept"})
+	_, cases["MoveInput.At"] = b.Move(&pieces.MoveInput{Player: ana, From: "cup", To: "kept", Picks: []int{0}})
+	for field, err := range cases {
+		s.Require().ErrorIs(err, pieces.ErrBadTime, field)
+		s.Contains(err.Error(), field)
+	}
+	s.Equal(before, b.ToData())
+}
+
+func (s *PiecesSuite) TestMilestonesCarryTheFaces() {
+	b := s.newBoard()
+	out, err := b.Roll(&pieces.RollInput{Player: ana, From: []string{"unrolled"}, To: "cup", Faces: []int{0, 2, 4, 1, 5}, At: t0})
+	s.Require().NoError(err)
+	s.Equal([]pieces.Milestone{{Kind: pieces.Rolled, Player: ana, Place: "cup", Faces: []int{0, 2, 4, 1, 5}}}, out.Milestones)
+	turn, err := b.Turn(&pieces.TurnInput{Player: ana, Place: "cup", Index: 2, Face: 5})
+	s.Require().NoError(err)
+	s.Equal([]pieces.Milestone{{Kind: pieces.Turned, Player: ana, Place: "cup", Faces: []int{4, 5}}}, turn.Milestones)
+}
+
+func (s *PiecesSuite) TestEmptyAndRepeatedIDsAreRefused() {
+	cases := map[string]func(r *pieces.Rules){
+		"Sources[0].ID": func(r *pieces.Rules) { r.Sources[0].ID = "" },
+		"Sources[1].ID": func(r *pieces.Rules) { r.Sources = append(r.Sources, d6()) },
+		"Places[0].ID":  func(r *pieces.Rules) { r.Places[0].ID = "" },
+		"Places[1].ID":  func(r *pieces.Rules) { r.Places[1].ID = "unrolled" },
+	}
+	for field, mutate := range cases {
+		r := cupRules()
+		mutate(&r)
+		_, err := pieces.New(&pieces.NewInput{Rules: r, Players: []core.EntityID{ana}})
+		s.Require().ErrorIs(err, pieces.ErrBadRules, field)
+		s.Contains(err.Error(), field)
+	}
+}
+
+func (s *PiecesSuite) TestLoadRefusesASourceNoPlayerStartedWith() {
+	rules := cupRules()
+	rules.Sources = append(rules.Sources, pieces.Source{ID: "coin", Kind: pieces.KindDie, Faces: []pieces.Face{{Name: "h"}, {Name: "t"}}})
+	b, err := pieces.New(&pieces.NewInput{Rules: rules, Players: []core.EntityID{ana}})
+	s.Require().NoError(err)
+	d := b.ToData()
+	_, err = pieces.LoadBoard(d, rules)
+	s.Require().NoError(err)
+	d.Players[0].Places[3].Pieces = []pieces.Piece{{Source: "coin", Face: 0}}
+	_, err = pieces.LoadBoard(d, rules)
+	s.ErrorIs(err, pieces.ErrInvalidData)
+	s.Contains(err.Error(), "never started")
+}
+
 func (s *PiecesSuite) TestSumAddsTheStatedValues() {
 	b := s.rolled() // faces 0,2,4,1,5 are names "1","3","5","2","6"
-	_, err := b.Move(&pieces.MoveInput{Player: ana, From: "cup", To: "kept", Picks: []int{0, 3, 4}})
+	_, err := b.Move(&pieces.MoveInput{At: after, Player: ana, From: "cup", To: "kept", Picks: []int{0, 3, 4}})
 	s.Require().NoError(err)                                                          // names "1","2","6"
 	_, err = b.Turn(&pieces.TurnInput{Player: ana, Place: "kept", Index: 2, Face: 4}) // "6" becomes "5"
 	s.Require().NoError(err)
@@ -327,17 +460,18 @@ func (s *PiecesSuite) TestVerbsAreAtomic() {
 	before := b.ToData()
 	_, e1 := b.Roll(&pieces.RollInput{Player: ana, From: []string{"cup"}, To: "nowhere", Faces: []int{0, 0, 0, 0, 0}, At: t0})
 	_, e2 := b.Reveal(&pieces.RevealInput{Player: ana, From: "cup", To: "nowhere", At: t0.Add(time.Hour)})
-	_, e3 := b.Move(&pieces.MoveInput{Player: ana, From: "cup", To: "kept", Picks: []int{0}, Rest: "nowhere"})
+	_, e3 := b.Move(&pieces.MoveInput{At: after, Player: ana, From: "cup", To: "kept", Picks: []int{0}, Rest: "nowhere"})
 	_, e4 := b.Turn(&pieces.TurnInput{Player: ana, Place: "cup", Index: 0, Face: 99})
-	for _, e := range []error{e1, e2, e3, e4} {
-		s.Error(e)
-	}
+	s.ErrorIs(e1, pieces.ErrBadPlace)
+	s.ErrorIs(e2, pieces.ErrBadPlace)
+	s.ErrorIs(e3, pieces.ErrBadPlace)
+	s.ErrorIs(e4, pieces.ErrBadFace)
 	s.Equal(before, b.ToData())
 }
 
 func (s *PiecesSuite) TestRoundTrip() {
 	b := s.rolled()
-	_, err := b.Move(&pieces.MoveInput{Player: ana, From: "cup", To: "kept", Picks: []int{2, 1}})
+	_, err := b.Move(&pieces.MoveInput{At: after, Player: ana, From: "cup", To: "kept", Picks: []int{2, 1}})
 	s.Require().NoError(err)
 	data := b.ToData()
 	loaded, err := pieces.LoadBoard(data, cupRules())
@@ -363,6 +497,7 @@ func (s *PiecesSuite) TestLoadBoardRefusesUnreachableState() {
 		"repeated player":     func(d *pieces.BoardData) { d.Players[1].Player = d.Players[0].Player },
 		"no players":          func(d *pieces.BoardData) { d.Players = nil },
 		"time without a fill": func(d *pieces.BoardData) { d.Players[0].Places[0].FilledAt = t0 },
+		"filled, zero time":   func(d *pieces.BoardData) { d.Players[0].Places[0].Filled = true },
 	}
 	// the untouched data loads: the refusals below are about the mutation
 	good := s.newBoard().ToData()
@@ -395,6 +530,30 @@ func (s *PiecesSuite) TestNilInputs() {
 	for name, call := range calls {
 		s.ErrorIs(call(), pieces.ErrNilInput, name)
 	}
+}
+
+func (s *PiecesSuite) TestNoProductionFileImportsBeyondCoreAndTheStandardLibrary() {
+	files, err := filepath.Glob("*.go")
+	s.Require().NoError(err)
+	checked := 0
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		parsed, err := parser.ParseFile(token.NewFileSet(), f, nil, parser.ImportsOnly)
+		s.Require().NoError(err)
+		checked++
+		for _, imp := range parsed.Imports {
+			path := strings.Trim(imp.Path.Value, `"`)
+			first, _, _ := strings.Cut(path, "/")
+			std := !strings.Contains(first, ".")
+			s.True(std || path == "github.com/KirkDiggler/rpg-toolkit/core", "%s imports %s", f, path)
+			s.NotEqual("math/rand", path, "%s: no randomness (R7)", f)
+			s.NotEqual("math/rand/v2", path, "%s: no randomness (R7)", f)
+			s.NotEqual("context", path, "%s: no context (R2)", f)
+		}
+	}
+	s.Positive(checked)
 }
 
 func (s *PiecesSuite) TestTheModuleRequiresOnlyCore() {

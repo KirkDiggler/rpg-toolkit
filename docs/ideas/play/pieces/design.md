@@ -43,7 +43,7 @@ brings it (base-game design R16).
 - **R9** — `LoadBoard` MUST reject state no verb can produce, wrapping
   `ErrInvalidData`: no players, a zero or repeated player, a place the rules do
   not name or that is missing or repeated, a piece of an unknown source, a face
-  outside its source and not `NoFace`, a fill time on a place never filled, or
+  outside its source and not `NoFace`, a fill time on a place never filled, a place marked filled with a zero fill time, or
   pieces that do not add up to what each player started with.
 - **R10** — Instances are not safe for concurrent use (family convention).
 
@@ -74,10 +74,21 @@ place. New players hold the `Start` holdings, faceless.
   `ShownAfterSeconds`. A place never filled by a roll has no wait.
   Milestone `revealed`.
 - `Move` sends the picked indexes of `From` to `To` in pick order, and the
-  unpicked to `Rest` when set; `ErrBadPick` on range or repeat. Milestone `moved`.
+  unpicked to `Rest` when set; `ErrBadPick` on range or repeat, `ErrBadPlace`
+  when `To` or `Rest` is `From`. It takes `At`: pieces may not leave a place
+  still inside its shown-after wait, refused with `ErrTooSoon`, because the
+  wait is a rule of the place and no verb carries pieces out of it early.
+  Milestone `moved`.
 - `Turn` changes one piece's face and returns the old one in `TurnOutput.From`.
   Milestone `turned`, `Faces` the old face then the new. Whether a turn was
-  allowed or noticed is the composition's.
+  allowed or noticed is the composition's. A turn inside a wait is allowed: it
+  moves nothing out.
+- `Roll`, `Reveal` and `Move` refuse a zero `At` with `ErrBadTime`, naming the
+  field: a zero time would silently void the wait.
+
+Milestones carry the whole truth, hidden faces included (a rolled cup, a
+turned face). Like `Pieces` they are for the host, never for a viewer; what a
+viewer may see comes only from `ViewFor`.
 
 ## View
 
@@ -91,5 +102,5 @@ refuses a piece with no face with `ErrBadFace`.
 ## Errors
 
 `ErrNilInput`, `ErrBadRules`, `ErrBadPlayer`, `ErrBadPlace`, `ErrBadFaces`,
-`ErrBadFace`, `ErrBadPick`, `ErrTooSoon`, `ErrInvalidData`. Every returned
+`ErrBadFace`, `ErrBadPick`, `ErrBadTime`, `ErrTooSoon`, `ErrInvalidData`. Every returned
 error wraps exactly one.

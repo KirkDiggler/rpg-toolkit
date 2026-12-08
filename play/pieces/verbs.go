@@ -32,6 +32,9 @@ func (b *Board) Roll(in *RollInput) (*RollOutput, error) {
 	if err != nil {
 		return nil, err
 	}
+	if in.At.IsZero() {
+		return nil, fmt.Errorf("%w: RollInput.At is zero", ErrBadTime)
+	}
 	ps := cur.clone()
 	to, err := b.place(ps, in.To)
 	if err != nil {
@@ -61,6 +64,19 @@ func (b *Board) Roll(in *RollInput) (*RollOutput, error) {
 	return &RollOutput{Milestones: []Milestone{{Kind: Rolled, Player: in.Player, Place: in.To, Faces: append([]int(nil), in.Faces...)}}}, nil
 }
 
+// waitOver refuses with ErrTooSoon while the place is inside the wait its
+// ShownAfterSeconds states after a roll filled it (R17 of the base-game design).
+func (b *Board) waitOver(pl *placeState, id string, at time.Time) error {
+	if !pl.filled {
+		return nil
+	}
+	ready := pl.filledAt.Add(time.Duration(b.places[id].ShownAfterSeconds) * time.Second)
+	if at.Before(ready) {
+		return fmt.Errorf("%w: %q is shown at %s", ErrTooSoon, id, ready.Format(time.RFC3339))
+	}
+	return nil
+}
+
 // RevealInput moves every piece in From to To, no sooner than From's
 // ShownAfterSeconds after a roll filled it.
 type RevealInput struct {
@@ -81,6 +97,9 @@ func (b *Board) Reveal(in *RevealInput) (*RevealOutput, error) {
 	if err != nil {
 		return nil, err
 	}
+	if in.At.IsZero() {
+		return nil, fmt.Errorf("%w: RevealInput.At is zero", ErrBadTime)
+	}
 	ps := cur.clone()
 	from, err := b.place(ps, in.From)
 	if err != nil {
@@ -90,11 +109,8 @@ func (b *Board) Reveal(in *RevealInput) (*RevealOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	if from.filled {
-		ready := from.filledAt.Add(time.Duration(b.places[in.From].ShownAfterSeconds) * time.Second)
-		if in.At.Before(ready) {
-			return nil, fmt.Errorf("%w: %q is shown at %s", ErrTooSoon, in.From, ready.Format(time.RFC3339))
-		}
+	if err := b.waitOver(from, in.From, in.At); err != nil {
+		return nil, err
 	}
 	moving := from.pieces
 	from.pieces = nil
@@ -104,18 +120,21 @@ func (b *Board) Reveal(in *RevealInput) (*RevealOutput, error) {
 }
 
 // MoveInput sends the picked pieces of From to To in pick order, and the
-// unpicked to Rest when it is set.
+// unpicked to Rest when it is set. At is the time of the move: pieces may not
+// leave a place still inside its shown-after wait. From, To and Rest differ
+// where they would otherwise lose or duplicate pieces: To and Rest may not be From.
 type MoveInput struct {
 	Player   core.EntityID
 	From, To string
 	Picks    []int
 	Rest     string
+	At       time.Time
 }
 
 // MoveOutput is what a move caused.
 type MoveOutput struct{ Milestones []Milestone }
 
-// Move is atomic (R5).
+// Move is atomic (R5) and reads no clock: At is handed in (R6).
 func (b *Board) Move(in *MoveInput) (*MoveOutput, error) {
 	if in == nil {
 		return nil, ErrNilInput
@@ -123,6 +142,15 @@ func (b *Board) Move(in *MoveInput) (*MoveOutput, error) {
 	cur, err := b.player(in.Player)
 	if err != nil {
 		return nil, err
+	}
+	if in.At.IsZero() {
+		return nil, fmt.Errorf("%w: MoveInput.At is zero", ErrBadTime)
+	}
+	if in.To == in.From {
+		return nil, fmt.Errorf("%w: To %q is From", ErrBadPlace, in.To)
+	}
+	if in.Rest == in.From {
+		return nil, fmt.Errorf("%w: Rest %q is From", ErrBadPlace, in.Rest)
 	}
 	ps := cur.clone()
 	from, err := b.place(ps, in.From)
@@ -147,6 +175,11 @@ func (b *Board) Move(in *MoveInput) (*MoveOutput, error) {
 		}
 		picked[i] = true
 		moving = append(moving, from.pieces[i])
+	}
+	if len(moving) > 0 || (rest != nil && len(from.pieces) > 0) {
+		if err := b.waitOver(from, in.From, in.At); err != nil {
+			return nil, err
+		}
 	}
 	var left []Piece
 	for i, p := range from.pieces {

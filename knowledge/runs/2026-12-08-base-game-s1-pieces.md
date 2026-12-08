@@ -15,6 +15,10 @@ Slice [rpg-project#1609](https://github.com/KirkDiggler/rpg-project/issues/1609)
 - Rules also refuse an empty or repeated source or place `ID` with `ErrBadRules`, because verbs address both by ID — [design: Rules](https://github.com/KirkDiggler/rpg-toolkit/blob/feat/base-game-s1-pieces/docs/ideas/play/pieces/design.md).
 - `Sum` refuses a faceless piece with `ErrBadFace`, because the issue forbids a default face value — [issue: Leave alone](https://github.com/KirkDiggler/rpg-project/issues/1609).
 - `ViewFor` accepts a viewer who is not a player (a spectator sees only `SeenEveryone` places) and refuses the zero viewer — [design: View](https://github.com/KirkDiggler/rpg-toolkit/blob/feat/base-game-s1-pieces/docs/ideas/play/pieces/design.md).
+- `MoveInput` gains `At time.Time`: a `Move` taking pieces out of a place inside its shown-after wait is refused `ErrTooSoon`, because the wait is a rule of the place and no verb may carry pieces out early; `Turn` inside the wait stays allowed — lead's decision on the review of [rpg-toolkit#2864](https://github.com/KirkDiggler/rpg-toolkit/pull/2864), base-game design R17.
+- `Move` with `To` or `Rest` equal to `From` is refused `ErrBadPlace`, because `Rest == From` destroyed the unpicked pieces — lead's decision on the review of [rpg-toolkit#2864](https://github.com/KirkDiggler/rpg-toolkit/pull/2864).
+- A zero `At` on `Roll`, `Reveal` and `Move` is refused with the new sentinel `ErrBadTime` naming the field, and `LoadBoard` refuses a filled place with a zero fill time, because a zero time silently voids the wait; the sentinel is my choice, the list in the issue had none for it — [rpg-toolkit#2864](https://github.com/KirkDiggler/rpg-toolkit/pull/2864).
+- Milestones carry hidden faces and are for the host only, never a viewer — [design: Verbs](https://github.com/KirkDiggler/rpg-toolkit/blob/feat/base-game-s1-pieces/docs/ideas/play/pieces/design.md).
 
 ## Found
 
@@ -38,6 +42,10 @@ $ golangci-lint run ./...   (play/pieces)
 ```
 
 Tag `play/pieces/v0.1.0` is after merge, by the lead.
+
+## Review fixes
+
+A test of mine (`TestCountOnlyShowsACountToEveryone`) called `Move` with `Rest == From` and silently lost three dice; the review found it, and the verb now refuses and the test asserts what it means — [rpg-toolkit#2864](https://github.com/KirkDiggler/rpg-toolkit/pull/2864).
 
 ## Gaps reported
 

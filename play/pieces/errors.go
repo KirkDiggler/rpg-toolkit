@@ -22,6 +22,8 @@ var (
 	ErrBadFace = errors.New("invalid face")
 	// ErrBadPick reports an index out of range or picked twice.
 	ErrBadPick = errors.New("invalid pick")
+	// ErrBadTime reports a zero time handed to a verb that needs one; the message names the field.
+	ErrBadTime = errors.New("invalid time")
 	// ErrTooSoon reports a reveal before the place's shown-after time.
 	ErrTooSoon = errors.New("too soon to reveal")
 	// ErrInvalidData reports persisted state rejected by LoadBoard (R9).
