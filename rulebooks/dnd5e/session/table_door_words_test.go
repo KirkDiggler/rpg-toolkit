@@ -97,3 +97,30 @@ func TestACheatWithNoUseLeftIsToldByItsName(t *testing.T) {
 	refusedWith(t, door.Translate(fmt.Errorf("tableplay: %w", tableplay.ErrCannotPay), "bob", "", s.sitting()),
 		session.ErrCannotPayAtTable, "the table cannot be paid: You have no palm left this hand.")
 }
+
+// TestAShortDealerSentenceFollowsTheKeyOfTheRefusal is the review of #2882: the
+// sentence for a dealer who cannot be dealt in names what the door refused, not
+// the sitting's stake, so a fine wired through later reads true.
+func TestAShortDealerSentenceFollowsTheKeyOfTheRefusal(t *testing.T) {
+	s := newTableScene(t)
+	door := aDoor(t, s)
+	ctx := context.Background()
+	asked := fmt.Errorf("tableplay: %w: bob", tableplay.ErrCannotCover)
+
+	// POSITIVE FIRST: a refused stake reads as a dealer's short stake, with the
+	// amount the door was asked (2 gp), not the sitting's 2 sp.
+	paid, err := door.Pay(ctx, stakeOf("bob", 200))
+	require.NoError(t, err)
+	require.NotEmpty(t, paid.Refused)
+	refusedWith(t, door.Translate(asked, "bob", "", s.sitting()), session.ErrCannotCover,
+		"the stake is not covered: You are 1 gp short of the 2 gp stake, so you cannot be dealt in.")
+
+	// A refusal of a fine is a fine, never "so you cannot be dealt in".
+	fine := stakeOf("bob", 300)
+	fine.Key = "fine"
+	paid, err = door.Pay(ctx, fine)
+	require.NoError(t, err)
+	require.NotEmpty(t, paid.Refused)
+	refusedWith(t, door.Translate(asked, "bob", "", s.sitting()), session.ErrCannotCover,
+		"the stake is not covered: You are 2 gp short of the 3 gp fine.")
+}
