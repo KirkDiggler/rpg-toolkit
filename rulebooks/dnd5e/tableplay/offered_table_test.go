@@ -19,8 +19,7 @@ func tableMoves(moves []tableplay.OfferedMove) []string {
 	for _, m := range moves {
 		switch m.Name {
 		case "deal", "sit", "sit_out", "sit_in", "leave":
-			assert := m.Name == m.Sends
-			if !assert {
+			if m.Name != m.Sends {
 				out = append(out, "BAD:"+m.Name)
 				continue
 			}

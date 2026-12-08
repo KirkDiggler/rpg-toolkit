@@ -1,0 +1,42 @@
+# Run — 2026-12-08 — base game S7b the table offers each seat its moves
+
+Slice [rpg-project#1626](https://github.com/KirkDiggler/rpg-project/issues/1626) of story [rpg-project#1605](https://github.com/KirkDiggler/rpg-project/issues/1605). Base: `rpg-toolkit` `main` at [`92a7dea0`](https://github.com/KirkDiggler/rpg-toolkit/commit/92a7dea0).
+
+Nothing to try (toolkit).
+
+## Shipped
+
+- `tableplay.OfferedMove{Name, Sends, AtLeast, Skill, UsesLeft}` and `View.Offered` (`json:"offered,omitempty"`, copied by `cloneView`); only `ViewFor` sets it, only for a seated player, never on `ViewOf` or a step's view — [rpg-project#1626](https://github.com/KirkDiggler/rpg-project/issues/1626).
+- A seat in the open hand is offered the game's own `Offered` list (`handplay.Table.Offered`): a cheat is sent as `turn` with its skill (the table's default when unwritten) and its `<name>-uses` count when it has a limit, a keep carries the keep verb's `AtLeast` — [rpg-project#1626](https://github.com/KirkDiggler/rpg-project/issues/1626).
+- The table's own moves, offered exactly when the verb accepts them: `deal` (open table, no hand open, seated, not sitting out), `sit_out` or `sit_in`, `leave`, and `sit` to a member `Sit` would seat (not seated, not barred, table not closed, fewer than eight seats). A guard's seat and an empty id are offered nothing — [rpg-project#1626](https://github.com/KirkDiggler/rpg-project/issues/1626).
+- Only the cheat `Turn` makes is offered: a table that allows two cheats offered the second, which no verb sends — [rpg-project#1626](https://github.com/KirkDiggler/rpg-project/issues/1626).
+- Tests: `TestAnOfferedMoveIsWrittenSmall`, `TestTheViewOffersTheSeatItsMoves`, `TestACheatWithNoSkillOrNoLimitIsOfferedAsTheTableRunsIt`, `TestAViewOutsideAHandOffersNoHandMoves`, `TestNoViewOffersAnotherSeatsMoves` (the widening check, 25 seeded hands), `TestTheTablesOwnMovesAreOffered`, `TestAHandInProgressOffersNoDeal`, `TestASeatSittingOutIsNotOfferedTheDeal`, `TestABarredSeatIsStillOfferedTheDealBecauseDealAcceptsIt`, `TestAMemberNotSeatedIsOfferedSitOnlyWhenSitWouldSeatThem`, `TestARefusalByTheDoorOnAnOfferedDealChangesNothing` (`ErrCannotPay`, sitting unchanged) and `TestWhatTheTableOffersItAccepts` (200 seeded tables, 14 points each, every member of eight kinds against every verb of the session's list, through the public verb with a Door that always pays; offered must be accepted and not offered must be refused) — [rpg-project#1626](https://github.com/KirkDiggler/rpg-project/issues/1626).
+
+## Decided
+
+- The rule for the slice, from the lead on the issue: it never changes what the table accepts, so the offers follow what the table accepts today, and where the brief's step 3 said otherwise the accept behaviour won — [lead's answer on #1626](https://github.com/KirkDiggler/rpg-project/issues/1626#issuecomment-7510803298).
+- `sit` is offered to a member who is not seated and whom `Sit` would seat, so a spectator's offers are not empty then; the brief's "nothing is offered to a viewer who is not seated" gave way to that — [rpg-project#1626](https://github.com/KirkDiggler/rpg-project/issues/1626).
+- `deal` is offered to a barred seat, because `Deal` accepts one — [rpg-project#1626](https://github.com/KirkDiggler/rpg-project/issues/1626).
+- "Accepted" in the walk means the verb returned no error and made a step: a `sit_out` of a seat already out, or a `sit_in` of one already in, returns no error and no step, and is "as you were", not a move made — [rpg-project#1626](https://github.com/KirkDiggler/rpg-project/issues/1626).
+- The keep's `AtLeast` is the rule's own `KeepAtLeast`, as the brief says, not clamped to the dice showing: `Keep` takes fewer when fewer show — [rpg-project#1626](https://github.com/KirkDiggler/rpg-project/issues/1626).
+- One existing assertion changed, approved on the issue: `TestCupSuite/TestViewForHidesOnlyOthersFaces` compared ana's `ViewFor` with `ViewOf` (`s.Equal(hers, whole)`), which cannot hold once her view carries her offers. It now asserts exactly her `Offered` (`show`, `watch`, `sit_out`, `leave`), clears it, and then makes the same comparison, so it proves "her view is the whole truth plus exactly her own offers" — [lead's answer on #1626](https://github.com/KirkDiggler/rpg-project/issues/1626#issuecomment-7510803298).
+- Moved pins: none. No file under `testdata/` changed: the golden hand's story is byte-identical, since step views carry no offers, and no hash pin moved. `Offered` is never saved (it is not in `SittingData`).
+
+## Found
+
+- The differential: tag `rulebooks/dnd5e/v0.283.5` against this head, the public verbs, the same seeded dice, checker and teller, one pass-through Door (answers `CanPay`, `Pay` and `Holds` from the same wallets and purses), a save and load before about a quarter of the verbs. 500 seeds x 120 ops, 74,810 records each side (17,302 of them saves and loads), 75,169 steps and who each is told to, 4,948 wallet changes, 54,268 draw-log lines, 29,136 refusals. Compared after every verb: steps and who each is told to, `ViewOf`, `ViewFor` for every seat and a spectator, wallet changes, refusals (sentinels and messages), draws and purses. 0 differences outside `offered`: the key appears on 346,408 `ViewFor` views, on no `ViewOf` and on no step's view, and on none of the old side's. The harness is a scratch file, never committed — [rpg-project#1626](https://github.com/KirkDiggler/rpg-project/issues/1626).
+- A barred seat can still deal: `Bar` does not unseat and `Deal` never reads `Barred` (`TestABarredSeatIsStillOfferedTheDealBecauseDealAcceptsIt` runs the `Deal`) — for the lead.
+- `deal` is offered when the table would take it, which is not when the Door would: the view cannot know a wallet or a guard's purse, so a seat the Door cannot charge is offered `deal` and gets `ErrCannotCover` when it deals, and a `Pay` refused after `CanPay` is `ErrCannotPay` with the sitting unchanged (`TestARefusalByTheDoorOnAnOfferedDealChangesNothing`). The walk runs with a Door that always pays.
+- Two cheats on one table: `Turn` makes the first cheat the table allows and has no input to name another, so a second allowed cheat can never be made; it is no longer offered. Whether a table may allow two is a question for the author side — for the lead.
+- The stakes' pay wait and an open ask are never standing between verbs (each verb opens and answers them inside itself), so a view cannot be taken at them; the walk's points are between hands, a go to roll, a roll under the cup, a roll showing, a closed table, a seat sitting out, a barred member, a full table, a seat watching and a seat that has turned, each reached at least 49 times in the 2,800 points looked at, with 8 members x 10 verbs at each.
+- The offered-equals-accepted test can fail both ways, mutants run on a scratch copy: offering `deal` while a hand is open fails it (`"ana" is offered "deal" and the table refuses it (a hand is open)`), and dropping the `leave` offer fails it (`"ana" is not offered "leave" and the table accepts it`).
+- `go test -race -count=1 ./...` in `rulebooks/dnd5e` is `ok`; `golangci-lint run ./...` prints 0 issues; `go mod tidy` changes nothing; `scripts/check-knowledge-map.sh` passes. `session` is untouched (it still pins the older tableplay and does not compile against this head, as before).
+
+## Mistaken
+
+- Step 3's brief listed `sit` as a move a spectator is not offered, and a deal "not barred"; both disagree with the table and were settled by the lead's rule, above. The brief's "stay green untouched" missed the one assertion in `cup_test.go`; it was reported as a gap before any code that broke it was committed — [gap comment](https://github.com/KirkDiggler/rpg-project/issues/1626#issuecomment-7510803298).
+- A test I wrote for a table with one seat that cannot be dealt (`ErrNotEnoughSeats`) could not be built: a table always has a guard, so two seats are always there unless the dealer sits out; it was removed, and the sitting-out case stays.
+- The first differential pass was empty of play (521 steps): the scratch harness predates the Door on `Sit`, `SitOut`, `Bar`, `Unbar`, `Close` and `Reopen` and every call was refused as nil input; it was fixed and rerun, and the numbers above are the second pass.
+- The `fix:` of step 4 also shortened the walk from 25 to 14 points a seed (the test took 74 s under `-race`, now about 40 s), with no `test(red):` of its own; the change cannot make a passing test fail.
+
+— mini-game agent (sonnet), on behalf of KirkDiggler

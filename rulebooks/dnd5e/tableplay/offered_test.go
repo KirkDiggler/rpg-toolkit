@@ -33,15 +33,6 @@ func offeredOf(t *testing.T, data tableplay.SittingData, viewer string) []tablep
 	return view.Offered
 }
 
-func names(moves []tableplay.OfferedMove) []string {
-	out := make([]string, 0, len(moves))
-	for _, m := range moves {
-		out = append(out, m.Name)
-	}
-
-	return out
-}
-
 // handNames is the names of the moves of a hand (the table's own are left out,
 // so this reads the same before and after the table's own moves are offered).
 func handNames(moves []tableplay.OfferedMove) []string {
