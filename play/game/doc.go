@@ -36,6 +36,9 @@
 // shared score, since it is read after verbs that carry no counts. A player who
 // sits a hand out keeps their scores (R28) and finds them when dealt back in.
 //
+// The counts a verb carries apply only to the step that was running when it was
+// called; later steps it reaches in the same verb are read with none.
+//
 // While an ask is open, Apply and Settle return ErrNotNow (wrapping ErrWaiting)
 // and Offered lists nothing, so the list and Apply never disagree. Fold and Add
 // stay allowed: a player pulled away must be able to fold, and a payment that

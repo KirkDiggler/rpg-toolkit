@@ -187,7 +187,10 @@ func (g *Game) endSteps(ms *[]Milestone) {
 // progress ends every step that is over by itself: a payment step when all
 // still in have paid; a turns or round step when all still in have ended their
 // go, or its Until holds. It waits while an ask or counts are due. Counts are
-// those of the call that caused it, and may be nil.
+// those of the call that caused it, and may be nil. They apply only to the step
+// that was running when the verb was called: once a step has ended in this verb,
+// every later end test is read with no counts (a count test then does not hold;
+// players-left and a reaches on a shared score still read normally).
 //
 // When nobody is still in the hand is over at once, from any step; and a repeat
 // that ends a whole pass without waiting while its Until does not hold cannot
