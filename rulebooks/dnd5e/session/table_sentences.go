@@ -237,31 +237,36 @@ func cannotCoverWords(member string, sitting tableplay.SittingData, refused door
 	if slices.Contains(sitting.SittingOut, member) {
 		return "You are sitting out of this hand, so you cannot deal it."
 	}
-	stake := coinWords(sitting.Settings.Stake.Copper)
-	if r, ok := refused[member]; ok && r.coin && r.needed > r.held {
-		return fmt.Sprintf("You are %s short of the %s %s, so you cannot be dealt in.", coinWords(r.needed-r.held), stake, r.key)
+	if r, ok := refused[member]; ok && r.coin {
+		if r.key != costStake {
+			// A refusal of something else (a fine) is told for what it was.
+			return refusalWords(r)
+		}
+		if r.needed > r.held {
+			return fmt.Sprintf("You are %s short of the %s %s, so you cannot be dealt in.",
+				coinWords(r.needed-r.held), coinWords(r.needed), r.key)
+		}
 	}
 
-	return fmt.Sprintf("You are short of the %s stake, so you cannot be dealt in.", stake)
+	return fmt.Sprintf("You are short of the %s stake, so you cannot be dealt in.", coinWords(sitting.Settings.Stake.Copper))
 }
 
 // cannotPayWords says why a payment the table asked for was refused, for the
 // member who moved: their own shortfall in coin, or the cheat they have no use
-// of. A refusal that was another seat's names no one and no amount.
+// of. A refusal that was another seat's (a guard's, or one who only sat out)
+// names no one and no amount of theirs: only that the stake was not covered.
 func cannotPayWords(member string, refused doorRefusals) string {
 	if r, ok := refused[member]; ok {
 		return refusalWords(r)
 	}
-	others := make([]string, 0, len(refused))
-	for other := range refused {
-		others = append(others, other)
-	}
-	slices.Sort(others)
-	for _, other := range others {
-		if r := refused[other]; r.coin {
-			return fmt.Sprintf("Another player at the table cannot pay the %s %s.", coinWords(r.needed), r.key)
+	for _, r := range refused {
+		if r.coin && r.key == costStake {
+			return "Someone at the table cannot cover the stake, so no hand is dealt."
 		}
 	}
 
 	return "You cannot pay for that."
 }
+
+// costStake is the key the table asks a stake's payment by (tableplay's own).
+const costStake = "stake"
