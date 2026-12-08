@@ -180,8 +180,10 @@ func offeredTo(data SittingData, table *handplay.Table, viewer string) ([]Offere
 	}
 	handOpen := table != nil && func() bool { _, err := table.Hand(); return err == nil }()
 	sittingOut := slices.Contains(data.SittingOut, viewer)
-	// Deal refuses a closed table, an open hand and a dealer sitting out.
-	if !data.Closed && !handOpen && !sittingOut {
+	// Deal refuses a closed table, an open hand, a dealer sitting out and fewer
+	// than two seats to deal in (judged from the sitting, as Deal judges it; the
+	// Door's answer on the coin is left to the moment it deals).
+	if !data.Closed && !handOpen && !sittingOut && len(dealCandidates(data)) >= 2 {
 		out = append(out, OfferedMove{Name: moveDeal, Sends: moveDeal})
 	}
 	if sittingOut {
