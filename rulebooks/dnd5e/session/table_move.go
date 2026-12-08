@@ -253,6 +253,9 @@ func (m *Manager) playTableMove(
 	// THE TELLER: each guard seat is told what a player in his seat would be
 	// told, through his own machine (table_teller.go).
 	teller := tableTeller{enc: scope.enc, dice: dice}
+	// THE DOOR every verb takes: coin is paid at it, from the sheets this verb
+	// holds, and lands only when the verb returns nil (table_door.go).
+	door := &tableDoor{scope: scope, sheets: sheets, held: held}
 	var (
 		data    tableplay.SittingData
 		steps   []tableplay.Step
@@ -262,32 +265,28 @@ func (m *Manager) playTableMove(
 	switch in.Kind {
 	case TableMoveSit:
 		var o *tableplay.SitOutput
-		if o, err = tableplay.Sit(ctx, &tableplay.SitInput{Data: sitting, Member: in.Member, Teller: teller}); err == nil {
+		if o, err = tableplay.Sit(ctx, &tableplay.SitInput{Data: sitting, Member: in.Member, Teller: teller, Door: door}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveLeave:
 		var o *tableplay.LeaveOutput
 		if o, err = tableplay.Leave(ctx, &tableplay.LeaveInput{
 			Data: sitting, Member: in.Member, Roller: dice, Teller: teller,
-			Checker: checker,
+			Checker: checker, Door: door,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveSitOut, TableMoveSitIn:
 		var o *tableplay.SitOutOutput
 		out := in.Kind == TableMoveSitOut
-		if o, err = tableplay.SitOut(ctx, &tableplay.SitOutInput{Data: sitting, Member: in.Member, Out: out}); err == nil {
+		if o, err = tableplay.SitOut(ctx, &tableplay.SitOutInput{Data: sitting, Member: in.Member, Out: out, Door: door}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveDeal:
-		var wallet map[string]int
-		if wallet, err = tableWallets(ctx, sheets, held, sitting, in.Member); err != nil {
-			return nil, err
-		}
 		var o *tableplay.DealOutput
 		if o, err = tableplay.Deal(ctx, &tableplay.DealInput{
-			Data: sitting, Member: in.Member, Wallets: wallet, Roller: dice, Teller: teller,
-			Checker: checker,
+			Data: sitting, Member: in.Member, Roller: dice, Teller: teller,
+			Checker: checker, Door: door,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
@@ -302,24 +301,24 @@ func (m *Manager) playTableMove(
 		// from its own clock, and the beat is judged by this one server's
 		// clock: that is the shortcut.
 		if o, err = tableplay.Roll(ctx, &tableplay.RollInput{
-			Data: sitting, Member: in.Member, Roller: dice, At: in.At,
+			Data: sitting, Member: in.Member, Roller: dice, At: in.At, Door: door,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveShow:
 		var o *tableplay.ShowOutput
-		if o, err = tableplay.Show(ctx, &tableplay.ShowInput{Data: sitting, Member: in.Member, At: in.At}); err == nil {
+		if o, err = tableplay.Show(ctx, &tableplay.ShowInput{Data: sitting, Member: in.Member, At: in.At, Door: door}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveWatch:
 		var o *tableplay.WatchOutput
-		if o, err = tableplay.Watch(ctx, &tableplay.WatchInput{Data: sitting, Member: in.Member, Checker: checker}); err == nil {
+		if o, err = tableplay.Watch(ctx, &tableplay.WatchInput{Data: sitting, Member: in.Member, Checker: checker, Door: door}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveTurn:
 		var o *tableplay.TurnOutput
 		if o, err = tableplay.Turn(ctx, &tableplay.TurnInput{
-			Data: sitting, Member: in.Member, Index: in.Index, Face: in.Face, Checker: checker, Teller: teller,
+			Data: sitting, Member: in.Member, Index: in.Index, Face: in.Face, Checker: checker, Teller: teller, Door: door,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
@@ -327,7 +326,7 @@ func (m *Manager) playTableMove(
 		var o *tableplay.KeepOutput
 		if o, err = tableplay.Keep(ctx, &tableplay.KeepInput{
 			Data: sitting, Member: in.Member, Picks: in.Picks, Roller: dice, Teller: teller,
-			Checker: checker,
+			Checker: checker, Door: door,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
@@ -343,29 +342,6 @@ type tableOutput struct {
 	Data    tableplay.SittingData
 	Steps   []tableplay.Step
 	Wallets []tableplay.WalletChange
-}
-
-// tableWallets is every seated player's coins in copper, read through the
-// verb's store, for a deal to judge who is covered.
-func tableWallets(
-	ctx context.Context, sheets sheetStore, held *pendingSheets, sitting tableplay.SittingData, viewer string,
-) (map[string]int, error) {
-	view, err := tableplay.ViewFor(sitting, viewer)
-	if err != nil {
-		return nil, translateTable(err, "", sitting)
-	}
-	wallets := map[string]int{}
-	for _, seat := range view.Seats {
-		if seat.Guard {
-			continue
-		}
-		record, err := held.load(ctx, sheets, "table seat", seat.Member)
-		if err != nil {
-			return nil, err
-		}
-		wallets[seat.Member] = record.Wallet.Copper
-	}
-	return wallets, nil
 }
 
 // applyWallets applies each change to the member's sheet, in order, through
@@ -601,6 +577,7 @@ func (m *Manager) leaveTables(
 			out, err := tableplay.Leave(ctx, &tableplay.LeaveInput{
 				Data: scope.data.Tables[i], Member: leaver, Roller: dice, Teller: teller,
 				Checker: &tableChecker{scope: scope, sheets: sheets, held: held, dice: dice},
+				Door:    &tableDoor{scope: scope, sheets: sheets, held: held},
 			})
 			if err != nil {
 				// A leaver's refusal here is no player's move: the caller is an

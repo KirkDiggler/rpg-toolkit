@@ -41,7 +41,7 @@ func TestALeaveThatPaysSomeoneMovesTheCoins(t *testing.T) {
 	s.move("alice", session.TableMoveDeal)
 	s.rollAndShow("alice")
 	s.move("alice", session.TableMoveKeep, 0, 1, 2, 3, 4)
-	before, wallets := s.sitting(), s.coinsOf()
+	before, wallets, doors := s.sitting(), s.coinsOf(), s.expectDoor()
 	require.Equal(t, map[string]int{"alice": 80, "bob": 80}, wallets)
 
 	s.dice.mark()
@@ -49,7 +49,7 @@ func TestALeaveThatPaysSomeoneMovesTheCoins(t *testing.T) {
 	require.NoError(t, err)
 
 	ctx := context.Background()
-	want, err := tableplay.Leave(ctx, &tableplay.LeaveInput{Data: before, Member: "bob", Roller: &replay{faces: s.dice.log}})
+	want, err := tableplay.Leave(ctx, &tableplay.LeaveInput{Data: before, Member: "bob", Roller: &replay{faces: s.dice.log}, Door: doors})
 	require.NoError(t, err)
 	pay := owed(want.Wallets)
 	require.Positive(t, pay["alice"], "precondition: bob's leaving pays alice")
@@ -68,7 +68,7 @@ func TestARunClosedWhileAPlayerIsSeatedTakesThemOffTheTable(t *testing.T) {
 	s.move("alice", session.TableMoveSit)
 	s.move("bob", session.TableMoveSit)
 	s.move("alice", session.TableMoveDeal)
-	before, wallets := s.sitting(), s.coinsOf()
+	before, wallets, doors := s.sitting(), s.coinsOf(), s.expectDoor()
 	require.Equal(t, map[string]int{"alice": 80, "bob": 80}, wallets)
 	told := len(tableActs(t, s.mgr, "bob"))
 
@@ -84,7 +84,7 @@ func TestARunClosedWhileAPlayerIsSeatedTakesThemOffTheTable(t *testing.T) {
 	replaying := &replay{faces: s.dice.log}
 	data, pay := before, map[string]int{}
 	for _, member := range []string{"alice", "bob"} {
-		out, err := tableplay.Leave(ctx, &tableplay.LeaveInput{Data: data, Member: member, Roller: replaying})
+		out, err := tableplay.Leave(ctx, &tableplay.LeaveInput{Data: data, Member: member, Roller: replaying, Door: doors})
 		require.NoError(t, err)
 		data = out.Data
 		for who, delta := range owed(out.Wallets) {

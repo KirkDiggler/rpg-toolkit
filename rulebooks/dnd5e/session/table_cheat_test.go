@@ -414,11 +414,11 @@ func TestWatchingAndCheatingAtOnceIsAtDisadvantageInEitherOrder(t *testing.T) {
 	s := aHand(t, cheatTable, []int{15, 15, 4, 2})
 	_, err := s.watch("alice")
 	require.NoError(t, err)
-	require.NotContains(t, string(s.sitting().Watch["alice"].Roll), source, "before the turn the watch is a single die")
+	require.NotContains(t, string(s.sitting().WatchRolls["alice"]), source, "before the turn the watch is a single die")
 	_, err = s.turn("alice", 0, 5)
 	require.NoError(t, err)
-	require.Contains(t, string(s.sitting().Watch["alice"].Roll), source, "the standing score is re-made at disadvantage")
-	require.Contains(t, string(s.sitting().Watch["alice"].Roll), ref, "with a real ref")
+	require.Contains(t, string(s.sitting().WatchRolls["alice"]), source, "the standing score is re-made at disadvantage")
+	require.Contains(t, string(s.sitting().WatchRolls["alice"]), ref, "with a real ref")
 	turned, ok := actOf(t, s, "alice", tableplay.StepTurned)
 	require.True(t, ok)
 	require.Contains(t, string(turned.Step.Roll), source, "and the cheat roll names it")
@@ -430,7 +430,7 @@ func TestWatchingAndCheatingAtOnceIsAtDisadvantageInEitherOrder(t *testing.T) {
 	require.NoError(t, err)
 	_, err = s.watch("alice")
 	require.NoError(t, err)
-	require.Contains(t, string(s.sitting().Watch["alice"].Roll), source)
+	require.Contains(t, string(s.sitting().WatchRolls["alice"]), source)
 }
 
 // TestNothingAnotherSeatCanSeeDiffersForATurn: a turn that nobody beats leaves
