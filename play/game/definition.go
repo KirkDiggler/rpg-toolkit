@@ -10,17 +10,20 @@ type StepWord string
 
 // The closed list of step words (R20).
 const (
-	// StepSetup runs piece verbs once when the game starts.
+	// StepSetup waits on the caller to carry out its Do keys, once each time the
+	// step is entered.
 	StepSetup StepWord = "setup"
-	// StepOpen has every player still in pay the same cost into a shared score.
+	// StepOpen waits on every player still in paying the same cost into a shared
+	// score.
 	StepOpen StepWord = "open"
-	// StepTurns gives each player a turn that lasts until its Done tests hold.
+	// StepTurns gives each player a go that lasts until its Done tests hold.
 	StepTurns StepWord = "turns"
 	// StepRound gives every player still in one go.
 	StepRound StepWord = "round"
 	// StepRepeat runs its Steps again until its Until tests hold.
 	StepRepeat StepWord = "repeat"
-	// StepSettle ranks by the winner rule and splits the pot.
+	// StepSettle waits on each player's total, ranks by the winner rule and
+	// splits a shared score.
 	StepSettle StepWord = "settle"
 )
 
@@ -63,15 +66,31 @@ type Test struct {
 	N     int      `json:"n,omitempty"`
 }
 
-// Step is one step of a game, written in a step word. Done is read by turns,
-// Until by repeat, Steps is what a repeat runs, and Into names the score an
-// open step pays into.
+// Step is one step of a game, written in a step word. Which fields a word
+// may carry is checked by Check:
+//
+//	setup   Do      piece verbs the caller carries out, by opaque key
+//	open    Cost    what every player pays, an opaque key the caller prices
+//	        Into    the shared score a payment lands in
+//	turns   Moves   the moves offered while the step runs
+//	        Done    when a player's go is over
+//	        Until   when the whole step ends early (optional)
+//	round   Moves   the moves offered while the step runs
+//	        Until   when the whole step ends early (optional)
+//	repeat  Steps   the steps run again and again
+//	        Until   when the repeat ends, read each time its last step ends
+//	settle  From    the shared score split among the winners; what does not
+//	                divide stays in it
 type Step struct {
 	Word  StepWord `json:"word"`
+	Moves []string `json:"moves,omitempty"`
 	Done  []Test   `json:"done,omitempty"`
 	Until []Test   `json:"until,omitempty"`
 	Steps []Step   `json:"steps,omitempty"`
+	Cost  string   `json:"cost,omitempty"`
 	Into  string   `json:"into,omitempty"`
+	Do    []string `json:"do,omitempty"`
+	From  string   `json:"from,omitempty"`
 }
 
 // Move is a move a player may be offered. When lists the tests that must hold,
@@ -121,8 +140,9 @@ const (
 )
 
 // Definition is a game as its author wrote it. It is data: play never changes
-// it, and what a game in progress counts belongs to the Game (R6, R12). Pot and
-// Carry name shared scores.
+// it, and what a game in progress counts belongs to the Game (R6, R12). The
+// pot is the shared score a settle step splits; its carry is what the split
+// leaves in it.
 type Definition struct {
 	ID     string     `json:"id"`
 	Name   string     `json:"name"`
@@ -131,8 +151,6 @@ type Definition struct {
 	Scores []Score    `json:"scores,omitempty"`
 	Winner WinnerRule `json:"winner,omitempty"`
 	Tie    TieRule    `json:"tie,omitempty"`
-	Pot    string     `json:"pot,omitempty"`
-	Carry  string     `json:"carry,omitempty"`
 }
 
 func (d Definition) clone() Definition {
@@ -151,6 +169,8 @@ func cloneSteps(in []Step) []Step {
 	}
 	out := slices.Clone(in)
 	for i := range out {
+		out[i].Moves = slices.Clone(out[i].Moves)
+		out[i].Do = slices.Clone(out[i].Do)
 		out[i].Done = slices.Clone(out[i].Done)
 		out[i].Until = slices.Clone(out[i].Until)
 		out[i].Steps = cloneSteps(out[i].Steps)

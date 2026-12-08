@@ -8,15 +8,38 @@
 // A Definition is authored data. Its steps are written in six words (setup,
 // open, turns, round, repeat, settle), its tests in a closed list, with no
 // expressions; Check refuses a word outside the lists by name and says what may
-// be written. A Game is the definition in play: moves are offered by when-tests
-// over counts the caller hands in, a move with uses counts them down, and a
-// move with an ask waits on it by an opaque key until Answer hands back a plain
-// result. Scores belong to the Game, never the Definition.
+// be written. A Game is the definition in play, and it runs its own steps (R27):
+// it keeps where it is (which step, nested inside a repeat), offers only the
+// current step's moves, moves on when a step's own test holds, and hands back
+// what it waits on as a Wait value: a payment (WaitPay, ended by Paid), a setup
+// (WaitSetUp, SetUp), the players' moves (WaitMoves, Apply then Advance), an ask
+// by opaque key (WaitAsk, Answer), the counts after a move (WaitCounts,
+// Advance), the totals at a settle (WaitSettle, Settle) or the next hand
+// (WaitHand, NextHand). Every wait is ended only by the verb named for it, so no
+// step can be skipped, and every mutating verb returns Next.
+//
+// A game plays hand after hand (R28): NextHand resets every PerHand score, the
+// once-per-hand marks and the folds, and keeps every other score, so what a
+// settle leaves in its From score joins the next hand. EndHand ends a hand
+// without a settle.
+//
+// Scores belong to the Game, never the Definition. Moves are offered by
+// when-tests over counts the caller hands in; a move with uses counts them
+// down; a move with an ask waits until Answer hands back a plain result.
+//
+// While an ask is open, Apply and Settle return ErrNotNow (wrapping ErrWaiting)
+// and Offered lists nothing, so the list and Apply never disagree. Fold and Add
+// stay allowed: a player pulled away must be able to fold, and a payment that
+// landed must be countable. Folding the player who was asked cancels the ask,
+// and Answer then returns ErrNoAsk.
 //
 // The package deliberately does not do these things:
 //   - know a rulebook, a die, a coin or how an NPC decides: it imports only
 //     core, and a roll is an ask named by a key;
-//   - keep a turn order: whose go it is arrives as an input;
+//   - keep a turn order or read a clock: whose go it is (Active) arrives as an
+//     input;
+//   - make a payment, a roll or a piece verb: a cost, a setup and an ask are
+//     opaque keys the caller carries out;
 //   - hold pieces or places: their counts are handed in by name;
 //   - evaluate expressions or compare players beyond the winner rule;
 //   - publish, roll, read a clock, or take a context.
@@ -27,8 +50,8 @@
 // countable. Folding the player who was asked cancels the ask, and Answer then
 // returns ErrNoAsk.
 //
-// Every verb returns the milestones it caused as values, never publishes, and is
-// atomic: a refused verb leaves the game unchanged. State round-trips through
+// Every mutating verb returns the milestones it caused as values, never
+// publishes, and is atomic: a refused verb leaves the game unchanged. State round-trips through
 // ToData and Load, and Load refuses state no verb can produce.
 //
 // The numbered contract is docs/ideas/play/game/design.md.

@@ -12,6 +12,12 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
 )
 
+var empty = map[string]int{"cup": 0}
+
+func apply(g *game.Game, player core.EntityID, move string) (*game.ApplyOutput, error) {
+	return g.Apply(&game.ApplyInput{Player: player, Active: ana, Move: move, Counts: empty})
+}
+
 func TestOfferedListsAMoveWhoseWhenHolds(t *testing.T) {
 	g := newGame(t, ladys(), ana, bo)
 	require.Contains(t, offered(t, g, ana, map[string]int{"cup": 0}), "roll")
@@ -31,22 +37,30 @@ func TestOfferedRefusesACountNotHandedIn(t *testing.T) {
 	require.Contains(t, err.Error(), "cup")
 }
 
-func TestEveryTestKindReadsWhatItNames(t *testing.T) {
-	def := game.Definition{
-		Moves: []game.Move{
-			{Name: "holds", When: []game.Test{{Kind: game.TestHolds, Count: "kept", N: 2}}},
-			{Name: "notempty", When: []game.Test{{Kind: game.TestNotEmpty, Count: "kept"}}},
-			{Name: "left", When: []game.Test{{Kind: game.TestPlayersLeft, N: 2}}},
-			{Name: "reaches", When: []game.Test{{Kind: game.TestReaches, Count: "luck", N: 4}}},
-		},
+func turnsOf(moves ...game.Move) game.Definition {
+	names := make([]string, len(moves))
+	for i, m := range moves {
+		names[i] = m.Name
+	}
+	return game.Definition{
+		Steps:  []game.Step{{Word: game.StepTurns, Moves: names, Done: []game.Test{{Kind: game.TestHolds, Count: "kept", N: 1}}}},
+		Moves:  moves,
 		Scores: []game.Score{{Name: "luck", PerPlayer: true, Start: 3}},
 	}
-	g := newGame(t, def, ana, bo)
+}
+
+func TestEveryTestKindReadsWhatItNames(t *testing.T) {
+	g := newGame(t, turnsOf(
+		game.Move{Name: "holds", When: []game.Test{{Kind: game.TestHolds, Count: "kept", N: 2}}},
+		game.Move{Name: "notempty", When: []game.Test{{Kind: game.TestNotEmpty, Count: "kept"}}},
+		game.Move{Name: "left", When: []game.Test{{Kind: game.TestPlayersLeft, N: 2}}},
+		game.Move{Name: "reaches", When: []game.Test{{Kind: game.TestReaches, Count: "luck", N: 4}}},
+	), ana, bo)
 	hold := func(kept int) []string { return offered(t, g, ana, map[string]int{"kept": kept}) }
 
 	require.ElementsMatch(t, []string{"notempty", "left"}, hold(1))
-	require.ElementsMatch(t, []string{"notempty", "left"}, hold(3), "holds is exactly N, three is not two")
 	require.ElementsMatch(t, []string{"holds", "notempty", "left"}, hold(2))
+	require.ElementsMatch(t, []string{"notempty", "left"}, hold(3), "holds is exactly N, three is not two")
 	require.ElementsMatch(t, []string{"left"}, hold(0))
 
 	_, err := g.Add(&game.AddInput{Score: "luck", Player: ana, Amount: 1})
@@ -59,59 +73,65 @@ func TestEveryTestKindReadsWhatItNames(t *testing.T) {
 	require.NotContains(t, hold(0), "left", "one player is left, not two")
 }
 
-func TestAnOnTurnMoveIsOfferedOnlyToTheActivePlayer(t *testing.T) {
-	g := newGame(t, ladys(), ana, bo)
-	counts := map[string]int{"cup": 0}
-	require.ElementsMatch(t, []string{"roll", "watch", "palm"}, offered(t, g, ana, counts))
-	other := offered(t, g, bo, counts)
-	require.NotContains(t, other, "roll")
-	require.Contains(t, other, "watch")
-}
-
-func TestOfferedRefusesAPlayerNotInTheGame(t *testing.T) {
-	g := newGame(t, ladys(), ana, bo)
-	_, err := g.Offered(&game.OfferedInput{Player: cy, Active: ana, Counts: map[string]int{"cup": 0}})
-	require.ErrorIs(t, err, game.ErrNotInGame)
-
-	_, err = g.Fold(&game.FoldInput{Player: bo})
-	require.NoError(t, err)
-	_, err = g.Offered(&game.OfferedInput{Player: bo, Active: ana, Counts: map[string]int{"cup": 0}})
-	require.ErrorIs(t, err, game.ErrNotInGame)
-}
-
-func TestAMoveMadeOncePerHandIsOfferedOnce(t *testing.T) {
-	g := newGame(t, ladys(), ana, bo)
-	counts := map[string]int{"cup": 0}
-	require.Contains(t, offered(t, g, ana, counts), "watch")
-	_, err := g.Apply(&game.ApplyInput{Player: ana, Active: ana, Move: "watch", Counts: counts})
-	require.NoError(t, err)
-	_, err = g.Answer(&game.AnswerInput{Key: "perception", Player: ana, Result: 9})
-	require.NoError(t, err)
-	require.NotContains(t, offered(t, g, ana, counts), "watch")
-	require.Contains(t, offered(t, g, bo, counts), "watch", "the other player has not made it")
-}
-
 func TestPlayersLeftIsExactlyN(t *testing.T) {
-	def := game.Definition{Moves: []game.Move{{Name: "last", When: []game.Test{{Kind: game.TestPlayersLeft, N: 1}}}}}
-	g := newGame(t, def, ana, bo)
-	require.Empty(t, offered(t, g, ana, nil), "two are in, not one")
-	_, err := g.Fold(&game.FoldInput{Player: bo})
+	def := turnsOf(game.Move{Name: "last", When: []game.Test{{Kind: game.TestPlayersLeft, N: 1}}})
+	two := newGame(t, def, ana, bo)
+	require.Empty(t, offered(t, two, ana, nil), "two are in, not one")
+	_, err := two.Fold(&game.FoldInput{Player: bo})
 	require.NoError(t, err)
-	require.Equal(t, []string{"last"}, offered(t, g, ana, nil), "positive: one is left")
+	require.Equal(t, []string{"last"}, offered(t, two, ana, nil), "positive: one is left")
 
 	three := newGame(t, def, ana, bo, cy)
 	require.Empty(t, offered(t, three, ana, nil))
 }
 
+func TestAnOnTurnMoveIsOfferedOnlyToTheActivePlayer(t *testing.T) {
+	g := newGame(t, ladys(), ana, bo)
+	require.ElementsMatch(t, []string{"roll", "keep", "watch", "palm"}, offered(t, g, ana, empty))
+	other := offered(t, g, bo, empty)
+	require.NotContains(t, other, "roll")
+	require.NotContains(t, other, "keep")
+	require.ElementsMatch(t, []string{"watch", "palm"}, other)
+}
+
+func TestOfferedRefusesAPlayerNotInTheGame(t *testing.T) {
+	g := newGame(t, ladys(), ana, bo)
+	_, err := g.Offered(&game.OfferedInput{Player: cy, Active: ana, Counts: empty})
+	require.ErrorIs(t, err, game.ErrNotInGame)
+
+	_, err = g.Fold(&game.FoldInput{Player: bo})
+	require.NoError(t, err)
+	_, err = g.Offered(&game.OfferedInput{Player: bo, Active: ana, Counts: empty})
+	require.ErrorIs(t, err, game.ErrNotInGame)
+}
+
+func TestAMoveMadeOncePerHandIsOfferedOnce(t *testing.T) {
+	g := newGame(t, ladys(), ana, bo)
+	require.Contains(t, offered(t, g, ana, empty), "watch")
+	_, err := apply(g, ana, "watch")
+	require.NoError(t, err)
+	_, err = g.Answer(&game.AnswerInput{Key: "perception", Player: ana, Result: 9})
+	require.NoError(t, err)
+	_, err = g.Advance(&game.AdvanceInput{Player: ana, Counts: map[string]int{"kept": 0}})
+	require.NoError(t, err)
+	require.NotContains(t, offered(t, g, ana, empty), "watch")
+	require.Contains(t, offered(t, g, bo, empty), "watch", "the other player has not made it")
+}
+
 func TestAHoldsTestBeyondNDoesNotHold(t *testing.T) {
 	g := newGame(t, ladys(), ana, bo)
-	done := func(kept int) bool {
-		d, err := g.Done(&game.DoneInput{Player: ana, Counts: map[string]int{"kept": kept}})
-		require.NoError(t, err)
-		return d
-	}
-	require.True(t, done(5))
-	require.False(t, done(6))
+	_, err := apply(g, ana, "palm")
+	require.NoError(t, err)
+	_, err = g.Advance(&game.AdvanceInput{Player: ana, Counts: map[string]int{"kept": 6}})
+	require.NoError(t, err)
+	require.Equal(t, game.WaitMoves, next(t, g).Kind)
+	require.Contains(t, next(t, g).Players, ana, "six kept is not five: the go is not over")
+
+	_, err = apply(g, ana, "palm")
+	require.NoError(t, err)
+	_, err = g.Advance(&game.AdvanceInput{Player: ana, Counts: map[string]int{"kept": 5}})
+	require.NoError(t, err)
+	require.NotContains(t, next(t, g).Players, ana, "five kept ends the go")
 }
 
 func TestOfferedListsNothingWhileAnAskIsOpen(t *testing.T) {
@@ -123,11 +143,26 @@ func TestOfferedListsNothingWhileAnAskIsOpen(t *testing.T) {
 	require.Empty(t, offered(t, g, ana, empty))
 	_, err = g.Answer(&game.AnswerInput{Key: "perception", Player: ana, Result: 3})
 	require.NoError(t, err)
+	require.Empty(t, offered(t, g, bo, empty), "the game now waits on ana's counts")
+	_, err = g.Advance(&game.AdvanceInput{Player: ana, Counts: map[string]int{"kept": 0}})
+	require.NoError(t, err)
 	require.Contains(t, offered(t, g, bo, empty), "watch")
 }
 
+func TestOfferedIsEmptyWhileWaitingOnAPayment(t *testing.T) {
+	g := newUnpaid(t, ladys(), ana, bo)
+	require.Equal(t, game.WaitPay, next(t, g).Kind)
+	require.Empty(t, offered(t, g, ana, empty))
+	_, err := apply(g, ana, "roll")
+	require.ErrorIs(t, err, game.ErrNotNow)
+	require.Contains(t, err.Error(), "pay")
+
+	payAll(t, g) // positive control: paid, the move is offered
+	require.Contains(t, offered(t, g, ana, empty), "roll")
+}
+
 // TestOfferedAndApplyAgree: whatever Offered lists, Apply does not refuse as
-// not offered or waiting, in every state the verbs can reach.
+// not offered, not now or waiting, in every state the verbs can reach.
 func TestOfferedAndApplyAgree(t *testing.T) {
 	states := map[string]func(*game.Game){
 		"fresh": func(*game.Game) {},
@@ -135,39 +170,48 @@ func TestOfferedAndApplyAgree(t *testing.T) {
 			for range 3 {
 				_, err := apply(g, ana, "palm")
 				require.NoError(t, err)
+				_, err = g.Advance(&game.AdvanceInput{Player: ana, Counts: map[string]int{"kept": 0}})
+				require.NoError(t, err)
 			}
 		},
-		"ask open": func(g *game.Game) { _, err := apply(g, ana, "watch"); require.NoError(t, err) },
-		"watch made": func(g *game.Game) {
-			_, err := apply(g, ana, "watch")
-			require.NoError(t, err)
-			_, err = g.Answer(&game.AnswerInput{Key: "perception", Player: ana, Result: 2})
-			require.NoError(t, err)
-		},
+		"ask open":   func(g *game.Game) { _, err := apply(g, ana, "watch"); require.NoError(t, err) },
+		"counts due": func(g *game.Game) { _, err := apply(g, ana, "palm"); require.NoError(t, err) },
 		"asker folded": func(g *game.Game) {
 			_, err := apply(g, ana, "watch")
 			require.NoError(t, err)
 			_, err = g.Fold(&game.FoldInput{Player: ana})
 			require.NoError(t, err)
 		},
+		"go over": func(g *game.Game) {
+			_, err := apply(g, ana, "keep")
+			require.NoError(t, err)
+			_, err = g.Advance(&game.AdvanceInput{Player: ana, Counts: map[string]int{"kept": 5}})
+			require.NoError(t, err)
+		},
+		"unpaid": func(*game.Game) {},
 	}
 	for name, setup := range states {
 		for _, cup := range []int{0, 5} {
 			t.Run(name, func(t *testing.T) {
 				for _, p := range []core.EntityID{ana, bo} {
-					g := newGame(t, ladys(), ana, bo)
-					setup(g)
+					build := func() *game.Game {
+						g := newGame(t, ladys(), ana, bo)
+						setup(g)
+						return g
+					}
+					if name == "unpaid" {
+						build = func() *game.Game { return newUnpaid(t, ladys(), ana, bo) }
+					}
 					counts := map[string]int{"cup": cup}
-					list, err := g.Offered(&game.OfferedInput{Player: p, Active: ana, Counts: counts})
+					list, err := build().Offered(&game.OfferedInput{Player: p, Active: ana, Counts: counts})
 					if err != nil {
 						require.ErrorIs(t, err, game.ErrNotInGame)
 						continue
 					}
 					for _, move := range list {
-						fresh := newGame(t, ladys(), ana, bo)
-						setup(fresh)
-						_, err := fresh.Apply(&game.ApplyInput{Player: p, Active: ana, Move: move, Counts: counts})
+						_, err := build().Apply(&game.ApplyInput{Player: p, Active: ana, Move: move, Counts: counts})
 						require.NotErrorIs(t, err, game.ErrNotOffered, "%s offered %s", p, move)
+						require.NotErrorIs(t, err, game.ErrNotNow, "%s offered %s", p, move)
 						require.NotErrorIs(t, err, game.ErrWaiting, "%s offered %s", p, move)
 					}
 				}

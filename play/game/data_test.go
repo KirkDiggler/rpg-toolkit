@@ -19,9 +19,10 @@ import (
 )
 
 func TestRoundTrip(t *testing.T) {
-	g := withPot(t, ladys(), 25, ana, bo, cy)
+	g := newGame(t, ladys(), ana, bo, cy)
 	_, err := apply(g, ana, "palm")
 	require.NoError(t, err)
+	advance(t, g)
 	_, err = apply(g, ana, "watch")
 	require.NoError(t, err) // an ask is open, and ana has made watch
 	_, err = g.Fold(&game.FoldInput{Player: cy})
@@ -34,11 +35,13 @@ func TestRoundTrip(t *testing.T) {
 	back, err := game.Load(data, ladys())
 	require.NoError(t, err)
 	require.Equal(t, g.ToData(), back.ToData())
+	require.Equal(t, next(t, g), next(t, back))
 
 	_, err = apply(back, bo, "watch")
 	require.ErrorIs(t, err, game.ErrWaiting, "the open ask survives")
 	_, err = back.Answer(&game.AnswerInput{Key: "perception", Player: ana, Result: 6})
 	require.NoError(t, err)
+	advance(t, back)
 	require.NotContains(t, offered(t, back, ana, empty), "watch", "made-once survives")
 	require.Equal(t, 2, score(t, back, "palm-uses", ana))
 	_, err = back.Fold(&game.FoldInput{Player: cy})
@@ -65,9 +68,10 @@ func TestLoadRefusesStateNoVerbCanProduce(t *testing.T) {
 		"missing player":    func(d *game.GameData) { delete(d.PerPlayer["watch"], bo) },
 		"stranger's score":  func(d *game.GameData) { d.PerPlayer["watch"][cy] = 1 },
 		"per-player shared": func(d *game.GameData) { d.PerPlayer["pot"] = map[core.EntityID]int{ana: 1, bo: 1} },
-		"made unknown":      func(d *game.GameData) { d.Made = []MadeData{{Player: ana, Move: "nope"}} },
-		"made not once":     func(d *game.GameData) { d.Made = []MadeData{{Player: ana, Move: "roll"}} },
-		"made stranger":     func(d *game.GameData) { d.Made = []MadeData{{Player: cy, Move: "watch"}} },
+		"made unknown":      func(d *game.GameData) { d.Made = []game.MadeData{{Player: ana, Move: "nope"}} },
+		"made not once":     func(d *game.GameData) { d.Made = []game.MadeData{{Player: ana, Move: "roll"}} },
+		"made stranger":     func(d *game.GameData) { d.Made = []game.MadeData{{Player: cy, Move: "watch"}} },
+		"hand zero":         func(d *game.GameData) { d.Hand = 0 },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -83,6 +87,7 @@ func TestLoadRefusesStateNoVerbCanProduce(t *testing.T) {
 		"ask stranger":     func(d *game.GameData) { d.Ask.Player = cy },
 		"ask not made":     func(d *game.GameData) { d.Made = nil },
 		"ask folded":       func(d *game.GameData) { d.Folded = []core.EntityID{ana} },
+		"ask and counts":   func(d *game.GameData) { d.Reporting, d.ReportingMove = bo, "palm" },
 	}
 	for name, mutate := range asks {
 		t.Run(name, func(t *testing.T) {
@@ -103,16 +108,16 @@ func TestLoadRefusesStateNoVerbCanProduce(t *testing.T) {
 func TestToDataIsACopy(t *testing.T) {
 	g := newGame(t, ladys(), ana, bo)
 	d := g.ToData()
+	before := score(t, g, "pot", ana)
 	d.Players[0] = "zed"
 	d.PerPlayer["palm-uses"][ana] = 99
 	d.Shared["pot"] = 99
+	d.At[0] = 7
 	require.Equal(t, 3, score(t, g, "palm-uses", ana))
-	require.Equal(t, 0, score(t, g, "pot", ana))
+	require.Equal(t, before, score(t, g, "pot", ana))
 	require.Equal(t, []core.EntityID{ana, bo}, g.ToData().Players)
+	require.Equal(t, []int{1}, g.ToData().At)
 }
-
-// MadeData is spelled out here so the cases above read as data.
-type MadeData = game.MadeData
 
 func TestVerbsAreAtomic(t *testing.T) {
 	cases := []struct {
@@ -120,12 +125,7 @@ func TestVerbsAreAtomic(t *testing.T) {
 		call func(*game.Game) error
 		want error
 	}{
-		{"Apply not offered", func(g *game.Game) error { _, e := apply(g, bo, "roll"); return e }, game.ErrNotOffered},
-		{"Apply short of a count", func(g *game.Game) error {
-			_, e := g.Apply(&game.ApplyInput{Player: ana, Active: ana, Move: "roll"})
-			return e
-		}, game.ErrInvalidData},
-		{"Apply stranger", func(g *game.Game) error { _, e := apply(g, cy, "palm"); return e }, game.ErrNotInGame},
+		{"Apply not now", func(g *game.Game) error { _, e := apply(g, ana, "palm"); return e }, game.ErrNotNow},
 		{"Answer nothing open", func(g *game.Game) error {
 			_, e := g.Answer(&game.AnswerInput{Key: "perception", Player: ana})
 			return e
@@ -135,19 +135,35 @@ func TestVerbsAreAtomic(t *testing.T) {
 			return e
 		}, game.ErrBadDefinition},
 		{"Fold stranger", func(g *game.Game) error { _, e := g.Fold(&game.FoldInput{Player: cy}); return e }, game.ErrNotInGame},
-		{"Settle short of a total", func(g *game.Game) error {
-			_, e := g.Settle(&game.SettleInput{Totals: map[core.EntityID]int{ana: 1}})
+		{"Advance wrong player", func(g *game.Game) error {
+			_, e := g.Advance(&game.AdvanceInput{Player: bo, Counts: map[string]int{"kept": 0}})
+			return e
+		}, game.ErrNotNow},
+		{"Advance short of a count", func(g *game.Game) error {
+			_, e := g.Advance(&game.AdvanceInput{Player: ana})
 			return e
 		}, game.ErrInvalidData},
+		{"Paid", func(g *game.Game) error { _, e := g.Paid(&game.PaidInput{Player: ana, Amount: 5}); return e }, game.ErrNotNow},
+		{"SetUp", func(g *game.Game) error { _, e := g.SetUp(&game.SetUpInput{Keys: []string{"x"}}); return e }, game.ErrNotNow},
+		{"Settle", func(g *game.Game) error {
+			_, e := g.Settle(&game.SettleInput{Totals: map[core.EntityID]int{ana: 1, bo: 2}})
+			return e
+		}, game.ErrNotNow},
+		{"NextHand", func(g *game.Game) error {
+			_, e := g.NextHand(&game.NextHandInput{Players: []core.EntityID{ana, bo}})
+			return e
+		}, game.ErrNotNow},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			g := withPot(t, ladys(), 25, ana, bo)
-			_, err := apply(g, ana, "palm") // something to lose if a refusal edits it
+			g := newGame(t, ladys(), ana, bo)
+			_, err := apply(g, ana, "palm") // the game now waits on ana's counts
 			require.NoError(t, err)
 			before := g.ToData()
+			wait := next(t, g)
 			require.ErrorIs(t, tc.call(g), tc.want)
 			require.Equal(t, before, g.ToData())
+			require.Equal(t, wait, next(t, g))
 		})
 	}
 }
@@ -156,16 +172,20 @@ func TestNilInputs(t *testing.T) {
 	g := newGame(t, ladys(), ana, bo)
 	before := g.ToData()
 	cases := map[string]func() error{
-		"Check":   func() error { return game.Check(nil) },
-		"New":     func() error { _, e := game.New(nil); return e },
-		"Offered": func() error { _, e := g.Offered(nil); return e },
-		"Apply":   func() error { _, e := g.Apply(nil); return e },
-		"Answer":  func() error { _, e := g.Answer(nil); return e },
-		"Add":     func() error { _, e := g.Add(nil); return e },
-		"Done":    func() error { _, e := g.Done(nil); return e },
-		"Fold":    func() error { _, e := g.Fold(nil); return e },
-		"Score":   func() error { _, e := g.Score(nil); return e },
-		"Settle":  func() error { _, e := g.Settle(nil); return e },
+		"Check":    func() error { return game.Check(nil) },
+		"New":      func() error { _, e := game.New(nil); return e },
+		"Offered":  func() error { _, e := g.Offered(nil); return e },
+		"Apply":    func() error { _, e := g.Apply(nil); return e },
+		"Answer":   func() error { _, e := g.Answer(nil); return e },
+		"Add":      func() error { _, e := g.Add(nil); return e },
+		"Advance":  func() error { _, e := g.Advance(nil); return e },
+		"Paid":     func() error { _, e := g.Paid(nil); return e },
+		"SetUp":    func() error { _, e := g.SetUp(nil); return e },
+		"NextHand": func() error { _, e := g.NextHand(nil); return e },
+		"EndHand":  func() error { _, e := g.EndHand(nil); return e },
+		"Fold":     func() error { _, e := g.Fold(nil); return e },
+		"Score":    func() error { _, e := g.Score(nil); return e },
+		"Settle":   func() error { _, e := g.Settle(nil); return e },
 	}
 	for name, call := range cases {
 		t.Run(name, func(t *testing.T) {

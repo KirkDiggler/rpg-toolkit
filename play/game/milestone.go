@@ -17,6 +17,20 @@ const (
 	// AskAnswered marks the ask Key answered; Amount is the result and Score
 	// the score it was stored in, if any.
 	AskAnswered MilestoneKind = "ask_answered"
+	// StepStarted marks the step at At, written in Word, starting.
+	StepStarted MilestoneKind = "step_started"
+	// StepEnded marks the step at At, written in Word, ending.
+	StepEnded MilestoneKind = "step_ended"
+	// GoEnded marks Player's go over in a turns or round step.
+	GoEnded MilestoneKind = "go_ended"
+	// PaymentLanded marks Amount paid by Player into the score Score.
+	PaymentLanded MilestoneKind = "payment_landed"
+	// SetUpDone marks a setup step's keys carried out; Key lists them.
+	SetUpDone MilestoneKind = "set_up_done"
+	// HandStarted marks a hand starting; Amount is its number.
+	HandStarted MilestoneKind = "hand_started"
+	// HandEnded marks a hand ended; Amount is its number.
+	HandEnded MilestoneKind = "hand_ended"
 	// AskCancelled marks the ask Key dropped because the player it waited on
 	// folded.
 	AskCancelled MilestoneKind = "ask_cancelled"
@@ -39,5 +53,7 @@ type Milestone struct {
 	Move   string        `json:"move,omitempty"`
 	Key    string        `json:"key,omitempty"`
 	Score  string        `json:"score,omitempty"`
+	At     []int         `json:"at,omitempty"`
+	Word   StepWord      `json:"word,omitempty"`
 	Amount int           `json:"amount,omitempty"`
 }

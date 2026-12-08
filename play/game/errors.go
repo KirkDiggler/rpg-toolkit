@@ -27,6 +27,9 @@ var (
 	ErrWaiting = errors.New("waiting on an ask")
 	// ErrNoAsk reports an answer to an ask that is not open.
 	ErrNoAsk = errors.New("no such ask is open")
+	// ErrNotNow reports a verb that is not what the game is waiting on; the
+	// message names the wait's kind. An ask that is open also wraps ErrWaiting.
+	ErrNotNow = errors.New("not what the game is waiting on")
 	// ErrNoUses reports a move whose uses score is spent. It is wrapped
 	// together with ErrNotOffered, so the reason stays readable.
 	ErrNoUses = errors.New("no uses left")

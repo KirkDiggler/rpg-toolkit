@@ -24,17 +24,23 @@ type madeKey struct {
 	move   string
 }
 
-// Game is a game in progress: the players, who has folded, the scores, the
-// once-per-hand moves made and the ask that waits. It holds no turn order; whose
-// go it is arrives as an input. It is not safe for concurrent use.
+// Game is a game in progress: the hand it is in, where in the steps it is, the
+// players, who has folded, the scores, the once-per-hand moves made and what it
+// waits on. It holds no turn order; whose go it is arrives as an input. It is
+// not safe for concurrent use.
 type Game struct {
-	def     Definition
-	players []core.EntityID
-	folded  []core.EntityID
-	shared  map[string]int
-	per     map[string]map[core.EntityID]int
-	made    []madeKey
-	ask     *Ask
+	def        Definition
+	players    []core.EntityID
+	folded     []core.EntityID
+	shared     map[string]int
+	per        map[string]map[core.EntityID]int
+	made       []madeKey
+	ask        *Ask
+	hand       int
+	at         []int           // the step the game is in; empty when the hand is over
+	over       []core.EntityID // players whose go is over, or who have paid
+	reporting  core.EntityID   // the player whose counts the game waits on
+	reportMove string          // the move that player made
 }
 
 // NewInput is the input to New.
@@ -43,10 +49,11 @@ type NewInput struct {
 	Players    []core.EntityID
 }
 
-// New starts a game. It runs Check on the definition and copies it. It returns
-// ErrNilInput, whatever Check returns, and ErrBadPlayer unless Players has at
-// least one player, none zero and none repeated. Every score starts at its
-// Start, a per-player score for each player.
+// New starts a game at hand 1 and enters its first step. It runs Check on the
+// definition and copies it. It returns ErrNilInput, whatever Check returns, and
+// ErrBadPlayer unless Players has at least one player, none zero and none
+// repeated. Every score starts at its Start, a per-player score for each
+// player.
 func New(input *NewInput) (*Game, error) {
 	if input == nil {
 		return nil, fmt.Errorf("%w: New", ErrNilInput)
@@ -54,22 +61,15 @@ func New(input *NewInput) (*Game, error) {
 	if err := Check(&CheckInput{Definition: input.Definition}); err != nil {
 		return nil, err
 	}
-	if len(input.Players) == 0 {
-		return nil, fmt.Errorf("%w: nobody is playing", ErrBadPlayer)
-	}
-	for i, p := range input.Players {
-		if p == "" {
-			return nil, fmt.Errorf("%w: player %d is the zero ID", ErrBadPlayer, i)
-		}
-		if slices.Contains(input.Players[:i], p) {
-			return nil, fmt.Errorf("%w: %s is listed twice", ErrBadPlayer, p)
-		}
+	if err := vetPlayers(input.Players); err != nil {
+		return nil, err
 	}
 	g := &Game{
 		def:     input.Definition.clone(),
 		players: slices.Clone(input.Players),
 		shared:  map[string]int{},
 		per:     map[string]map[core.EntityID]int{},
+		hand:    1,
 	}
 	for _, s := range g.def.Scores {
 		if !s.PerPlayer {
@@ -81,7 +81,26 @@ func New(input *NewInput) (*Game, error) {
 			g.per[s.Name][p] = s.Start
 		}
 	}
+	g.at = []int{0}
+	var ms []Milestone
+	g.enter(&ms)
+	g.progress(nil, &ms)
 	return g, nil
+}
+
+func vetPlayers(players []core.EntityID) error {
+	if len(players) == 0 {
+		return fmt.Errorf("%w: nobody is playing", ErrBadPlayer)
+	}
+	for i, p := range players {
+		if p == "" {
+			return fmt.Errorf("%w: player %d is the zero ID", ErrBadPlayer, i)
+		}
+		if slices.Contains(players[:i], p) {
+			return fmt.Errorf("%w: %s is listed twice", ErrBadPlayer, p)
+		}
+	}
+	return nil
 }
 
 func (g *Game) isIn(p core.EntityID) bool {
@@ -154,11 +173,25 @@ func (g *Game) all(tests []Test, p core.EntityID, counts map[string]int) (bool, 
 	return true, nil
 }
 
+// untilHolds reads a step's Until tests. They read the game, not a player, and
+// a count that was not handed in makes a test not hold: an Until is read after
+// verbs that carry no counts.
+func (g *Game) untilHolds(tests []Test, counts map[string]int) bool {
+	if len(tests) == 0 {
+		return false
+	}
+	ok, err := g.all(tests, "", counts)
+	return err == nil && ok
+}
+
 // refusal returns nil when m is offered to p, an error wrapping ErrNotOffered
 // when it is not, and ErrInvalidData when a count is missing.
 func (g *Game) refusal(m Move, p, active core.EntityID, counts map[string]int) error {
 	if m.OnTurn && p != active {
 		return fmt.Errorf("%w: %q is for the player whose go it is", ErrNotOffered, m.Name)
+	}
+	if m.OnTurn && slices.Contains(g.over, p) {
+		return fmt.Errorf("%w: %q is not offered, %s's go is over", ErrNotOffered, m.Name, p)
 	}
 	if m.OncePerHand && slices.Contains(g.made, madeKey{p, m.Name}) {
 		return fmt.Errorf("%w: %q was already made", ErrNotOffered, m.Name)
@@ -183,13 +216,15 @@ type OfferedInput struct {
 	Counts         map[string]int
 }
 
-// Offered lists, in definition order, the moves Player may make now. A move is
-// offered when each When test holds against Counts and the scores, its Uses
-// score is above zero, a OncePerHand move has not been made, and an OnTurn
-// move's player is Active. While an ask is open it lists nothing, so what is
-// offered and what Apply accepts never disagree. It returns ErrNilInput; ErrNotInGame unless Player
-// is playing and has not folded; and ErrInvalidData when a test reads a count
-// that Counts lacks.
+// Offered lists, in the order the step names them, the moves Player may make
+// now. Only the current step's Moves are offered, and only while the game waits
+// on moves; at any other wait it lists nothing, so what is offered and what
+// Apply accepts never disagree. A move is offered when each When test holds
+// against Counts and the scores, its Uses score is above zero, a OncePerHand
+// move has not been made, and an OnTurn move's player is Active and has not
+// ended their go. It returns ErrNilInput; ErrNotInGame unless Player is playing
+// and has not folded; and ErrInvalidData when a test reads a count that Counts
+// lacks.
 func (g *Game) Offered(input *OfferedInput) ([]string, error) {
 	if input == nil {
 		return nil, fmt.Errorf("%w: Offered", ErrNilInput)
@@ -197,23 +232,22 @@ func (g *Game) Offered(input *OfferedInput) ([]string, error) {
 	if !g.isIn(input.Player) {
 		return nil, fmt.Errorf("%w: %s", ErrNotInGame, input.Player)
 	}
-	if g.ask != nil {
-		return nil, nil // Apply refuses every move while an ask is open, so none is offered.
+	if g.wait().Kind != WaitMoves {
+		return nil, nil
 	}
 	var out []string
-	for _, m := range g.def.Moves {
+	for _, name := range g.step().Moves {
+		m, _ := g.def.move(name)
 		err := g.refusal(m, input.Player, input.Active, input.Counts)
 		switch {
 		case err == nil:
 			out = append(out, m.Name)
-		case !isNotOffered(err):
+		case !errors.Is(err, ErrNotOffered):
 			return nil, err
 		}
 	}
 	return out, nil
 }
-
-func isNotOffered(err error) bool { return errors.Is(err, ErrNotOffered) }
 
 // ApplyInput is the input to Apply.
 type ApplyInput struct {
@@ -222,24 +256,27 @@ type ApplyInput struct {
 	Counts         map[string]int
 }
 
-// ApplyOutput is the result of Apply. Waits is set when the move names an ask:
-// the game then refuses every Apply until Answer.
+// ApplyOutput is the result of Apply. Waits is set when the move names an ask.
+// Next is what the game now waits on: the ask, or the counts after the move.
 type ApplyOutput struct {
 	Milestones []Milestone
 	Waits      *Ask
+	Next       Wait
 }
 
-// Apply makes a move that is offered. It returns ErrNilInput; ErrWaiting while
-// an ask is open; ErrNotInGame; ErrNotOffered for a move that is unknown or not
-// offered, wrapping ErrNoUses when its uses are spent; and ErrInvalidData for a
-// missing count. A move with Uses counts it down by one, a OncePerHand move is
-// marked made, and a move with an Ask opens it.
+// Apply makes a move that is offered. It returns ErrNilInput; ErrNotNow unless
+// the game waits on moves (also wrapping ErrWaiting while an ask is open);
+// ErrNotInGame; ErrNotOffered for a move that is unknown, not in the current
+// step or not offered, wrapping ErrNoUses when its uses are spent; and
+// ErrInvalidData for a missing count. A move with Uses counts it down by one, a
+// OncePerHand move is marked made, a move with an Ask opens it, and any other
+// move leaves the game waiting on the mover's counts (Advance).
 func (g *Game) Apply(input *ApplyInput) (*ApplyOutput, error) {
 	if input == nil {
 		return nil, fmt.Errorf("%w: Apply", ErrNilInput)
 	}
-	if g.ask != nil {
-		return nil, fmt.Errorf("%w: %q is open", ErrWaiting, g.ask.Key)
+	if err := g.mustWaitOn("Apply", WaitMoves); err != nil {
+		return nil, err
 	}
 	if !g.isIn(input.Player) {
 		return nil, fmt.Errorf("%w: %s", ErrNotInGame, input.Player)
@@ -247,6 +284,9 @@ func (g *Game) Apply(input *ApplyInput) (*ApplyOutput, error) {
 	m, ok := g.def.move(input.Move)
 	if !ok {
 		return nil, fmt.Errorf("%w: there is no move %q", ErrNotOffered, input.Move)
+	}
+	if !slices.Contains(g.step().Moves, m.Name) {
+		return nil, fmt.Errorf("%w: %q is not offered by the %s step the game is in", ErrNotOffered, m.Name, g.step().Word)
 	}
 	if err := g.refusal(m, input.Player, input.Active, input.Counts); err != nil {
 		return nil, err
@@ -263,7 +303,10 @@ func (g *Game) Apply(input *ApplyInput) (*ApplyOutput, error) {
 		w := *g.ask
 		out.Waits = &w
 		out.Milestones = append(out.Milestones, Milestone{Kind: AskOpened, Player: input.Player, Move: m.Name, Key: m.Ask})
+	} else {
+		g.reporting, g.reportMove = input.Player, m.Name
 	}
+	out.Next = g.wait()
 	return out, nil
 }
 
@@ -274,14 +317,16 @@ type AnswerInput struct {
 	Result int
 }
 
-// AnswerOutput is the result of Answer.
+// AnswerOutput is the result of Answer. Next is the wait on the asker's counts.
 type AnswerOutput struct {
 	Milestones []Milestone
+	Next       Wait
 }
 
 // Answer closes the open ask with the rulebook's result and stores it in the
-// move's Sets score for the asking player. It returns ErrNilInput and ErrNoAsk
-// unless an ask with that key is open for that player.
+// move's Sets score for the asking player. The game then waits on that player's
+// counts. It returns ErrNilInput and ErrNoAsk unless an ask with that key is
+// open for that player.
 func (g *Game) Answer(input *AnswerInput) (*AnswerOutput, error) {
 	if input == nil {
 		return nil, fmt.Errorf("%w: Answer", ErrNilInput)
@@ -296,7 +341,8 @@ func (g *Game) Answer(input *AnswerInput) (*AnswerOutput, error) {
 		g.write(m.Sets, a.Player, input.Result)
 	}
 	g.ask = nil
-	return &AnswerOutput{Milestones: []Milestone{ms}}, nil
+	g.reporting, g.reportMove = a.Player, a.Move
+	return &AnswerOutput{Milestones: []Milestone{ms}, Next: g.wait()}, nil
 }
 
 // AddInput is the input to Add. Player is read only for a per-player score.
@@ -309,12 +355,14 @@ type AddInput struct {
 // AddOutput is the result of Add.
 type AddOutput struct {
 	Milestones []Milestone
+	Next       Wait
 }
 
-// Add changes a score by Amount, which may be negative. It returns ErrNilInput,
+// Add changes a score by Amount, which may be negative. It is allowed at any
+// wait: a payment that landed must be countable. It returns ErrNilInput,
 // ErrBadDefinition for a score the definition lacks, ErrBadPlayer for a
 // per-player score with no player, and ErrNotInGame for a player who is not
-// playing.
+// playing. A step whose Until reads the score may end.
 func (g *Game) Add(input *AddInput) (*AddOutput, error) {
 	if input == nil {
 		return nil, fmt.Errorf("%w: Add", ErrNilInput)
@@ -324,7 +372,9 @@ func (g *Game) Add(input *AddInput) (*AddOutput, error) {
 		return nil, err
 	}
 	g.write(input.Score, p, g.read(input.Score, p)+input.Amount)
-	return &AddOutput{Milestones: []Milestone{{Kind: ScoreChanged, Player: p, Score: input.Score, Amount: input.Amount}}}, nil
+	ms := []Milestone{{Kind: ScoreChanged, Player: p, Score: input.Score, Amount: input.Amount}}
+	g.progress(nil, &ms)
+	return &AddOutput{Milestones: ms, Next: g.wait()}, nil
 }
 
 // scoreOwner vets a score name and player; a shared score has no owner.
@@ -345,42 +395,6 @@ func (g *Game) scoreOwner(name string, p core.EntityID) (core.EntityID, error) {
 	return p, nil
 }
 
-// DoneInput is the input to Done.
-type DoneInput struct {
-	Player core.EntityID
-	Counts map[string]int
-}
-
-// Done reports whether Player's turn is done: every Done test of the first
-// turns step holds against Counts. It returns ErrNilInput; ErrNotInGame unless
-// Player is playing and has not folded; ErrBadDefinition when the game has no
-// turns step or its Done is empty; and ErrInvalidData for a missing count.
-func (g *Game) Done(input *DoneInput) (bool, error) {
-	if input == nil {
-		return false, fmt.Errorf("%w: Done", ErrNilInput)
-	}
-	if !g.isIn(input.Player) {
-		return false, fmt.Errorf("%w: %s", ErrNotInGame, input.Player)
-	}
-	turns, ok := findTurns(g.def.Steps)
-	if !ok || len(turns.Done) == 0 {
-		return false, fmt.Errorf("%w: no turns step with Done tests to read", ErrBadDefinition)
-	}
-	return g.all(turns.Done, input.Player, input.Counts)
-}
-
-func findTurns(steps []Step) (Step, bool) {
-	for _, s := range steps {
-		if s.Word == StepTurns {
-			return s, true
-		}
-		if t, ok := findTurns(s.Steps); ok {
-			return t, true
-		}
-	}
-	return Step{}, false
-}
-
 // FoldInput is the input to Fold.
 type FoldInput struct {
 	Player core.EntityID
@@ -389,13 +403,16 @@ type FoldInput struct {
 // FoldOutput is the result of Fold.
 type FoldOutput struct {
 	Milestones []Milestone
+	Next       Wait
 }
 
 // Fold takes a player out of the game; their scores can still be read. It is
-// allowed while an ask is open, and folding the player who was asked cancels
-// the ask (AskCancelled), so Answer then returns ErrNoAsk. It
-// returns ErrNilInput and ErrNotInGame unless the player is playing and has not
-// folded.
+// allowed at any wait. Folding the player whose ask is open cancels the ask
+// (AskCancelled), and folding the player whose counts are due drops that wait,
+// so Answer then returns ErrNoAsk. A fold can end a step: a payment step when
+// the rest have paid, a turns or round step when the rest have ended their go
+// or its Until holds. It returns ErrNilInput and ErrNotInGame unless the player
+// is playing and has not folded.
 func (g *Game) Fold(input *FoldInput) (*FoldOutput, error) {
 	if input == nil {
 		return nil, fmt.Errorf("%w: Fold", ErrNilInput)
@@ -404,12 +421,16 @@ func (g *Game) Fold(input *FoldInput) (*FoldOutput, error) {
 		return nil, fmt.Errorf("%w: %s", ErrNotInGame, input.Player)
 	}
 	g.folded = append(g.folded, input.Player)
-	out := &FoldOutput{Milestones: []Milestone{{Kind: PlayerFolded, Player: input.Player}}}
+	ms := []Milestone{{Kind: PlayerFolded, Player: input.Player}}
 	if g.ask != nil && g.ask.Player == input.Player {
-		out.Milestones = append(out.Milestones, Milestone{Kind: AskCancelled, Player: input.Player, Move: g.ask.Move, Key: g.ask.Key})
+		ms = append(ms, Milestone{Kind: AskCancelled, Player: input.Player, Move: g.ask.Move, Key: g.ask.Key})
 		g.ask = nil
 	}
-	return out, nil
+	if g.reporting == input.Player {
+		g.reporting, g.reportMove = "", ""
+	}
+	g.progress(nil, &ms)
+	return &FoldOutput{Milestones: ms, Next: g.wait()}, nil
 }
 
 // ScoreInput is the input to Score.

@@ -18,7 +18,7 @@ turn order (a clock's); a roll, a coin, a die; expressions; publishing.
 
 - **R1** — The module MUST depend only on `core` and the standard library. It MUST NOT import a rulebook, `play/pieces`, `play/clock` or any `play/` sibling.
 - **R2** — No function takes `context.Context`.
-- **R3** — Every function that takes parameters takes one `*XxxInput`, guards nil first and returns `ErrNilInput`; mutating verbs return `(*XxxOutput, error)`. Exemptions: `Done` and `Score`, which return their value, and the persistence pair `ToData` and `Load`.
+- **R3** — Every function that takes parameters takes one `*XxxInput`, guards nil first and returns `ErrNilInput`; mutating verbs return `(*XxxOutput, error)`. Exemptions: `Score` and `Next`, which return their value, and the persistence pair `ToData` and `Load`.
 - **R4** — Every mutating verb returns the milestones it caused, in causal order. The module never publishes or calls back.
 - **R5** — Verbs are atomic: on a non-nil error the game is unchanged.
 - **R6** — Scores belong to the game in progress. A `Definition` is copied by `New` and `Load` and never changed by play.
@@ -35,16 +35,26 @@ Step words: `setup`, `open`, `turns`, `round`, `repeat`, `settle`. Test kinds:
 about). Winner rules: `lowest`, `highest`. Tie rule: `split`. `Check` refuses
 any other word with `ErrUnknownWord`, naming it and listing what may be written.
 
+## Running the steps (design R27, R28)
+
+- **R11** — The game keeps where it is: `at`, one step index per nesting level, empty when the hand is over. Entering a `repeat` enters its first inner step.
+- **R12** — The game waits on exactly one thing (`Next`): `pay`, `set_up`, `moves`, `ask`, `counts`, `settle` or `hand`. Each is ended only by its verb (`Paid`, `SetUp`, `Apply` then `Advance`, `Answer`, `Advance`, `Settle`, `NextHand`); a verb at any other wait is `ErrNotNow`, naming both waits.
+- **R13** — `Offered` lists only the current step's `Moves`, and only at `moves`. `Apply` refuses a move of another step as `ErrNotOffered`, naming the step.
+- **R14** — A `turns` step ends a player's go when its `Done` tests hold after `Advance`; a `round` step ends it after an `OnTurn` move. A step ends when every player still in has ended their go or paid, or when its own `Until` holds (read after every verb that can change who is in or a score, with the counts of the call that caused it; a count not handed in makes the test not hold). A `repeat` reads its `Until` each time its last inner step ends.
+- **R15** — `Fold` and `Add` are allowed at every wait. Folding the asked player cancels the ask; folding the player whose counts are due drops that wait; either may end a step.
+- **R16** — `Settle` splits the step's `From` score; the remainder stays in it. `NextHand` resets `PerHand` scores and keeps the rest (a per-player score stays for a player who stays, starts at `Start` for a new one, is dropped for one who left).
+- **R17** — `GameData` saves `Hand`, `At`, `Over`, `Reporting` and `ReportingMove`; `Next` is derived on load. `Load` refuses a position no verb can produce.
+
 ## Verbs
 
 - `Offered` lists the moves a player may make: each `When` holds against `Counts` and the scores, `Uses` is above zero, a once-per-hand move is not yet made, an `OnTurn` move is for the `Active` player.
 - `Apply` makes an offered move: counts `Uses` down, marks a once-per-hand move made, and for a move with an `Ask` returns `Waits`. Until `Answer`, `Apply` and `Settle` return `ErrWaiting` and `Offered` lists nothing, so the list and `Apply` never disagree. `Fold` and `Add` stay allowed; folding the asked player cancels the ask (`AskCancelled`) and `Answer` then returns `ErrNoAsk`.
 - `Answer` stores the plain result in the move's `Sets` score for the asker.
-- `Done` reads the first `turns` step's `Done` tests. `Fold` takes a player out. `Add` changes a score. `Score` reads one.
-- `Settle` pays the pot: one player left wins it all, none left carries it, otherwise the best total wins and each winner gets `pot / winners`, the remainder the carry (the rule of `play/tablegame` `Settle`).
+- `Advance` takes the counts after a move and ends a go or a step. `Paid`, `SetUp` and `Settle` end their waits. `NextHand` and `EndHand` move between hands. `Fold` takes a player out, `Add` changes a score, `Score` reads one.
+- `Settle` pays out the settle step's `From` score: one player left wins it all, none left leaves it whole, otherwise the best total wins and each winner gets `pot / winners`, the remainder the carry (the rule of `play/tablegame` `Settle`).
 
 A count a test reads that `Counts` lacks is `ErrInvalidData`, never zero.
 
 ## What Check refuses (beyond the closed lists)
 
-A `Pot`, `Carry` or `open` step's `Into` that names a per-player score, so a settle can never lose the pot. A definition with a `settle` step or a `Pot` and no winner rule or no tie rule; a game with neither may leave both empty.
+No steps. A step field on a word that does not carry it (`cost` on `turns`, `moves` on `settle`), naming both. An `open` with no `cost` or shared `into`; a `setup` with no `do`; a `turns` with no `done`; a `repeat` with no `steps` or `until`; a `settle` with no shared `from`. A step offering a move the game lacks, and a move no step offers. A reaches test in an `until` that reads a per-player score. A game with a `settle` step and no winner or tie rule; a game with no settle step may leave both empty.

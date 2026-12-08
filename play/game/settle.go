@@ -28,28 +28,26 @@ type SettleOutput struct {
 	Winners    []core.EntityID
 	Shares     []Share
 	Carry      int
+	Next       Wait
 }
 
-// Settle pays out the pot. One player left wins the whole pot; no player left
-// carries it; otherwise the winners are the players with the best total by the
-// winner rule, each paid pot / winners, and the remainder is the carry, so
-// shares plus carry equal the pot. Winners come in the order players were
-// given. The pot score becomes 0 and the carry score, if the definition names
-// one, becomes the carry. It returns ErrNilInput; ErrWaiting while an ask is
-// open; ErrBadDefinition when no pot is named, or, with two or more left, no
-// winner or tie rule; ErrNotInGame for a total of a player who is not in; and
-// ErrInvalidData for a player in without a total.
+// Settle splits the settle step's From score. One player left wins all of it;
+// none left leaves it whole; otherwise the winners are the players with the best
+// total by the winner rule, each paid pot / winners, and the remainder stays in
+// From as the carry, so shares plus carry equal the pot and the next hand's
+// stakes join it. Winners come in the order players were given. It returns
+// ErrNilInput; ErrNotNow unless the game waits on the settle (wrapping
+// ErrWaiting while an ask is open); ErrNotInGame for a total of a player who is
+// not in; and ErrInvalidData for a player in without a total.
 func (g *Game) Settle(input *SettleInput) (*SettleOutput, error) {
 	if input == nil {
 		return nil, fmt.Errorf("%w: Settle", ErrNilInput)
 	}
-	if g.ask != nil {
-		return nil, fmt.Errorf("%w: %q is open", ErrWaiting, g.ask.Key)
+	if err := g.mustWaitOn("Settle", WaitSettle); err != nil {
+		return nil, err
 	}
-	if g.def.Pot == "" {
-		return nil, fmt.Errorf("%w: the game names no pot", ErrBadDefinition)
-	}
-	pot := g.shared[g.def.Pot]
+	from := g.step().From
+	pot := g.shared[from]
 	in := g.left()
 	out := &SettleOutput{}
 
@@ -60,9 +58,6 @@ func (g *Game) Settle(input *SettleInput) (*SettleOutput, error) {
 		out.Winners = []core.EntityID{in[0]}
 		out.Shares = []Share{{Player: in[0], Amount: pot}}
 	default:
-		if g.def.Winner == "" || g.def.Tie == "" {
-			return nil, fmt.Errorf("%w: the game names no winner or tie rule", ErrBadDefinition)
-		}
 		for p := range input.Totals {
 			if !g.isIn(p) {
 				return nil, fmt.Errorf("%w: %s has no total to settle", ErrNotInGame, p)
@@ -96,9 +91,9 @@ func (g *Game) Settle(input *SettleInput) (*SettleOutput, error) {
 		out.Milestones = append(out.Milestones, Milestone{Kind: Paid, Player: s.Player, Amount: s.Amount})
 	}
 	out.Milestones = append(out.Milestones, Milestone{Kind: Settled, Amount: out.Carry})
-	g.shared[g.def.Pot] = 0
-	if g.def.Carry != "" {
-		g.shared[g.def.Carry] = out.Carry
-	}
+	g.shared[from] = out.Carry
+	g.leave(nil, &out.Milestones)
+	g.progress(nil, &out.Milestones)
+	out.Next = g.wait()
 	return out, nil
 }

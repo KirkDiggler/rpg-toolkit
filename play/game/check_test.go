@@ -12,14 +12,17 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
 )
 
+func check(def game.Definition) error { return game.Check(&game.CheckInput{Definition: def}) }
+
 func TestCheckAcceptsTheLadysDefinition(t *testing.T) {
-	require.NoError(t, game.Check(&game.CheckInput{Definition: ladys()}))
+	require.NoError(t, check(ladys()))
+	require.NoError(t, check(settleDef()))
 }
 
 func TestCheckRefusesAWordOutsideTheListByName(t *testing.T) {
 	def := ladys()
 	def.Steps = append(def.Steps, game.Step{Word: "loop"})
-	err := game.Check(&game.CheckInput{Definition: def})
+	err := check(def)
 	require.ErrorIs(t, err, game.ErrUnknownWord)
 	require.Contains(t, err.Error(), "loop")
 	for _, w := range []string{"setup", "open", "turns", "round", "repeat", "settle"} {
@@ -30,14 +33,14 @@ func TestCheckRefusesAWordOutsideTheListByName(t *testing.T) {
 
 func TestCheckRefusesAWordNestedInsideAStep(t *testing.T) {
 	def := ladys()
-	def.Steps = []game.Step{{Word: game.StepRepeat, Steps: []game.Step{{Word: "loop"}}}}
-	require.ErrorIs(t, game.Check(&game.CheckInput{Definition: def}), game.ErrUnknownWord)
+	def.Steps = []game.Step{{Word: game.StepRepeat, Until: []game.Test{{Kind: game.TestPlayersLeft, N: 1}}, Steps: []game.Step{{Word: "loop"}}}}
+	require.ErrorIs(t, check(def), game.ErrUnknownWord)
 }
 
 func TestCheckRefusesATestKindOutsideTheList(t *testing.T) {
 	def := ladys()
 	def.Moves[0].When = []game.Test{{Kind: "greater", Count: "cup", N: 1}}
-	err := game.Check(&game.CheckInput{Definition: def})
+	err := check(def)
 	require.ErrorIs(t, err, game.ErrUnknownWord)
 	require.Contains(t, err.Error(), "greater")
 	for _, k := range game.TestKinds() {
@@ -46,48 +49,49 @@ func TestCheckRefusesATestKindOutsideTheList(t *testing.T) {
 
 	def = ladys()
 	def.Steps[1].Done = []game.Test{{Kind: "greater"}}
-	require.ErrorIs(t, game.Check(&game.CheckInput{Definition: def}), game.ErrUnknownWord)
+	require.ErrorIs(t, check(def), game.ErrUnknownWord)
 }
 
 func TestCheckRefusesAWinnerOrTieRuleOutsideTheList(t *testing.T) {
 	def := ladys()
 	def.Winner = "median"
-	err := game.Check(&game.CheckInput{Definition: def})
+	err := check(def)
 	require.ErrorIs(t, err, game.ErrUnknownWord)
 	require.Contains(t, err.Error(), "median")
 
 	def = ladys()
 	def.Tie = "coin-flip"
-	require.ErrorIs(t, game.Check(&game.CheckInput{Definition: def}), game.ErrUnknownWord)
+	require.ErrorIs(t, check(def), game.ErrUnknownWord)
 }
 
 func TestCheckRefusesANameUsedTwiceOrANoScore(t *testing.T) {
 	cases := map[string]func(*game.Definition){
-		"move twice":       func(d *game.Definition) { d.Moves = append(d.Moves, d.Moves[0]) },
-		"score twice":      func(d *game.Definition) { d.Scores = append(d.Scores, d.Scores[0]) },
-		"uses":             func(d *game.Definition) { d.Moves[2].Uses = "nope" },
-		"sets":             func(d *game.Definition) { d.Moves[1].Sets = "nope" },
-		"pot":              func(d *game.Definition) { d.Pot = "nope" },
-		"carry":            func(d *game.Definition) { d.Carry = "nope" },
-		"into":             func(d *game.Definition) { d.Steps[0].Into = "nope" },
-		"pot per player":   func(d *game.Definition) { d.Pot = "palm-uses" },
-		"carry per player": func(d *game.Definition) { d.Carry = "palm-uses" },
-		"into per player":  func(d *game.Definition) { d.Steps[0].Into = "palm-uses" },
-		"reaches":          func(d *game.Definition) { d.Moves[0].When = []game.Test{{Kind: game.TestReaches, Count: "nope", N: 1}} },
+		"move twice":      func(d *game.Definition) { d.Moves = append(d.Moves, d.Moves[0]) },
+		"score twice":     func(d *game.Definition) { d.Scores = append(d.Scores, d.Scores[0]) },
+		"uses":            func(d *game.Definition) { d.Moves[3].Uses = "nope" },
+		"sets":            func(d *game.Definition) { d.Moves[2].Sets = "nope" },
+		"into":            func(d *game.Definition) { d.Steps[0].Into = "nope" },
+		"from":            func(d *game.Definition) { d.Steps[2].From = "nope" },
+		"into per player": func(d *game.Definition) { d.Steps[0].Into = "palm-uses" },
+		"from per player": func(d *game.Definition) { d.Steps[2].From = "palm-uses" },
+		"reaches":         func(d *game.Definition) { d.Moves[0].When = []game.Test{{Kind: game.TestReaches, Count: "nope", N: 1}} },
+		"until per player": func(d *game.Definition) {
+			d.Steps[1].Until = []game.Test{{Kind: game.TestReaches, Count: "palm-uses", N: 1}}
+		},
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
 			def := ladys()
 			mutate(&def)
-			require.ErrorIs(t, game.Check(&game.CheckInput{Definition: def}), game.ErrBadDefinition)
+			require.ErrorIs(t, check(def), game.ErrBadDefinition)
 		})
 	}
 }
 
 func TestCheckRefusesAPerPlayerPotByName(t *testing.T) {
 	def := ladys()
-	def.Scores[0].PerPlayer = true // the pot, as the reviewer's probe wrote it
-	err := game.Check(&game.CheckInput{Definition: def})
+	def.Scores[0].PerPlayer = true // the pot, as the review's probe wrote it
+	err := check(def)
 	require.ErrorIs(t, err, game.ErrBadDefinition)
 	require.Contains(t, err.Error(), `"pot"`)
 	require.Contains(t, err.Error(), "shared")
@@ -95,11 +99,13 @@ func TestCheckRefusesAPerPlayerPotByName(t *testing.T) {
 	require.ErrorIs(t, err, game.ErrBadDefinition, "the game never starts, so Settle cannot lose a pot")
 }
 
-func TestCheckRefusesAGameThatSettlesWithoutItsRules(t *testing.T) {
-	// positive first: a game with no settle step and no pot leaves both empty.
-	quiet := game.Definition{Moves: []game.Move{{Name: "wave"}}}
-	require.NoError(t, game.Check(&game.CheckInput{Definition: quiet}))
-	require.NoError(t, game.Check(&game.CheckInput{Definition: ladys()}))
+func TestCheckRefusesASettleWithNoFromOrNoRules(t *testing.T) {
+	// positive first: a game with no settle step leaves both rules empty.
+	quiet := game.Definition{
+		Steps: []game.Step{{Word: game.StepTurns, Moves: []string{"wave"}, Done: []game.Test{{Kind: game.TestEmpty, Count: "x"}}}},
+		Moves: []game.Move{{Name: "wave"}},
+	}
+	require.NoError(t, check(quiet))
 
 	cases := map[string]struct {
 		mutate func(*game.Definition)
@@ -108,17 +114,18 @@ func TestCheckRefusesAGameThatSettlesWithoutItsRules(t *testing.T) {
 	}{
 		"no winner": {func(d *game.Definition) { d.Winner = "" }, "winner", []string{"lowest", "highest"}},
 		"no tie":    {func(d *game.Definition) { d.Tie = "" }, "tie", []string{"split"}},
+		"no from":   {func(d *game.Definition) { d.Steps[2].From = "" }, "from", nil},
 		"nested settle": {func(d *game.Definition) {
-			d.Steps = []game.Step{{Word: game.StepRepeat, Steps: []game.Step{{Word: game.StepSettle}}}}
-			d.Pot, d.Carry, d.Winner = "", "", ""
+			d.Steps = []game.Step{{Word: game.StepRepeat, Until: []game.Test{{Kind: game.TestPlayersLeft, N: 1}},
+				Steps: []game.Step{{Word: game.StepSettle, From: "pot"}}}}
+			d.Moves, d.Winner = nil, ""
 		}, "winner", []string{"lowest", "highest"}},
-		"pot only": {func(d *game.Definition) { d.Steps, d.Winner, d.Tie = nil, "", "" }, "winner", []string{"lowest", "highest"}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			def := ladys()
 			tc.mutate(&def)
-			err := game.Check(&game.CheckInput{Definition: def})
+			err := check(def)
 			require.ErrorIs(t, err, game.ErrBadDefinition)
 			require.Contains(t, err.Error(), tc.names)
 			for _, w := range tc.lists {
@@ -126,4 +133,74 @@ func TestCheckRefusesAGameThatSettlesWithoutItsRules(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCheckRefusesAnOpenWithNoCost(t *testing.T) {
+	def := ladys()
+	def.Steps[0].Cost = ""
+	err := check(def)
+	require.ErrorIs(t, err, game.ErrBadDefinition)
+	require.Contains(t, err.Error(), "cost")
+	require.NoError(t, check(ladys()), "positive first")
+}
+
+func TestCheckRefusesAStepFieldOnTheWrongWord(t *testing.T) {
+	cases := map[string]struct {
+		mutate func(*game.Definition)
+		names  []string
+	}{
+		"cost on turns":   {func(d *game.Definition) { d.Steps[1].Cost = "x" }, []string{"cost", "turns"}},
+		"moves on settle": {func(d *game.Definition) { d.Steps[2].Moves = []string{"roll"} }, []string{"moves", "settle"}},
+		"do on open":      {func(d *game.Definition) { d.Steps[0].Do = []string{"x"} }, []string{"do", "open"}},
+		"from on open":    {func(d *game.Definition) { d.Steps[0].From = "pot" }, []string{"from", "open"}},
+		"into on settle":  {func(d *game.Definition) { d.Steps[2].Into = "pot" }, []string{"into", "settle"}},
+		"done on settle":  {func(d *game.Definition) { d.Steps[2].Done = []game.Test{{Kind: game.TestEmpty, Count: "x"}} }, []string{"done", "settle"}},
+		"until on open":   {func(d *game.Definition) { d.Steps[0].Until = []game.Test{{Kind: game.TestPlayersLeft, N: 1}} }, []string{"until", "open"}},
+		"steps on turns":  {func(d *game.Definition) { d.Steps[1].Steps = []game.Step{{Word: game.StepSettle, From: "pot"}} }, []string{"steps", "turns"}},
+		"done on round": {func(d *game.Definition) {
+			d.Steps[1] = game.Step{Word: game.StepRound, Moves: []string{"roll"}, Done: []game.Test{{Kind: game.TestEmpty, Count: "x"}}}
+		}, []string{"done", "round"}},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			def := ladys()
+			tc.mutate(&def)
+			err := check(def)
+			require.ErrorIs(t, err, game.ErrBadDefinition)
+			for _, n := range tc.names {
+				require.Contains(t, err.Error(), n)
+			}
+		})
+	}
+}
+
+func TestCheckRefusesAStepThatLacksWhatItNeeds(t *testing.T) {
+	until := []game.Test{{Kind: game.TestPlayersLeft, N: 1}}
+	cases := map[string]game.Definition{
+		"no steps":         {},
+		"setup without do": {Steps: []game.Step{{Word: game.StepSetup}}},
+		"turns no done":    {Steps: []game.Step{{Word: game.StepTurns}}},
+		"repeat no steps":  {Steps: []game.Step{{Word: game.StepRepeat, Until: until}}},
+		"repeat no until":  {Steps: []game.Step{{Word: game.StepRepeat, Steps: []game.Step{{Word: game.StepSetup, Do: []string{"x"}}}}}},
+	}
+	for name, def := range cases {
+		t.Run(name, func(t *testing.T) {
+			require.ErrorIs(t, check(def), game.ErrBadDefinition)
+		})
+	}
+}
+
+func TestCheckRefusesAMoveNoStepOffers(t *testing.T) {
+	def := ladys()
+	def.Moves = append(def.Moves, game.Move{Name: "cheat"})
+	err := check(def)
+	require.ErrorIs(t, err, game.ErrBadDefinition)
+	require.Contains(t, err.Error(), `"cheat"`)
+	require.Contains(t, err.Error(), "no step")
+
+	def = ladys()
+	def.Steps[1].Moves = append(def.Steps[1].Moves, "ghost")
+	err = check(def)
+	require.ErrorIs(t, err, game.ErrBadDefinition)
+	require.Contains(t, err.Error(), `"ghost"`)
 }

@@ -26,6 +26,18 @@ type GameData struct {
 	PerPlayer map[string]map[core.EntityID]int `json:"per_player"`
 	Made      []MadeData                       `json:"made,omitempty"`
 	Ask       *Ask                             `json:"ask,omitempty"`
+	// Hand is the number of the hand in progress, from 1.
+	Hand int `json:"hand"`
+	// At is the step the game is in, one index per nesting level; empty when
+	// the hand is over.
+	At []int `json:"at,omitempty"`
+	// Over lists the players whose go is over in the current turns or round
+	// step, or who have paid in the current open step.
+	Over []core.EntityID `json:"over,omitempty"`
+	// Reporting is the player whose counts the game waits on, and
+	// ReportingMove the move they made; both empty unless it waits on counts.
+	Reporting     core.EntityID `json:"reporting,omitempty"`
+	ReportingMove string        `json:"reporting_move,omitempty"`
 }
 
 // ToData returns a deep copy of the game's state.
@@ -35,6 +47,10 @@ func (g *Game) ToData() GameData {
 		Folded:    slices.Clone(g.folded),
 		Shared:    maps.Clone(g.shared),
 		PerPlayer: map[string]map[core.EntityID]int{},
+		Hand:      g.hand,
+		At:        slices.Clone(g.at),
+		Over:      slices.Clone(g.over),
+		Reporting: g.reporting, ReportingMove: g.reportMove,
 	}
 	for name, m := range g.per {
 		d.PerPlayer[name] = maps.Clone(m)
@@ -58,13 +74,20 @@ func invalid(format string, args ...any) error {
 // ErrInvalidData, any state no verb can produce: no players, a zero or
 // repeated player, a folded stranger, a score the definition lacks or lacks a
 // value for, a per-player score not held for exactly the players, a move made
-// that is unknown, not once-per-hand or by a stranger, and an ask that names no
-// ask move, the wrong key, a stranger, or a once-per-hand move not marked made.
+// that is unknown, not once-per-hand or by a stranger, an ask that names no
+// ask move, the wrong key, a stranger, a folded player or a once-per-hand move
+// not marked made, a hand below 1, an At that names no step (or a repeat), Over
+// naming a stranger or set outside an open, turns or round step, Reporting
+// outside a turns or round step, beside an ask, for a player not in or with a
+// move the step does not offer, and an ask outside a turns or round step.
 func Load(data GameData, def Definition) (*Game, error) {
 	if err := Check(&CheckInput{Definition: def}); err != nil {
 		return nil, err
 	}
-	g := &Game{def: def.clone(), shared: map[string]int{}, per: map[string]map[core.EntityID]int{}}
+	g := &Game{def: def.clone(), hand: data.Hand, shared: map[string]int{}, per: map[string]map[core.EntityID]int{}}
+	if data.Hand < 1 {
+		return nil, invalid("hand %d is below 1", data.Hand)
+	}
 	if len(data.Players) == 0 {
 		return nil, invalid("no players")
 	}
@@ -94,6 +117,9 @@ func Load(data GameData, def Definition) (*Game, error) {
 		return nil, err
 	}
 	if err := g.loadAsk(data); err != nil {
+		return nil, err
+	}
+	if err := g.loadPosition(data); err != nil {
 		return nil, err
 	}
 	return g, nil
@@ -178,6 +204,66 @@ func (g *Game) loadAsk(data GameData) error {
 		}
 		c := *a
 		g.ask = &c
+	}
+	return nil
+}
+
+// loadPosition checks where the game is: the step named, who is over, whose
+// counts are due. The ask was loaded first and is checked here against the step.
+func (g *Game) loadPosition(data GameData) error {
+	steps := g.def.Steps
+	for i, at := range data.At {
+		if at < 0 || at >= len(steps) {
+			return invalid("at %v names no step", data.At)
+		}
+		if i < len(data.At)-1 {
+			if steps[at].Word != StepRepeat {
+				return invalid("at %v goes inside a %q step", data.At, steps[at].Word)
+			}
+			steps = steps[at].Steps
+			continue
+		}
+		if steps[at].Word == StepRepeat {
+			return invalid("at %v is a repeat, and the game is always inside its steps", data.At)
+		}
+	}
+	g.at = slices.Clone(data.At)
+	word := StepWord("")
+	if len(g.at) > 0 {
+		word = g.step().Word
+	}
+	live := word == StepTurns || word == StepRound
+	for i, p := range data.Over {
+		switch {
+		case !slices.Contains(g.players, p):
+			return invalid("%s is over and is not playing", p)
+		case slices.Contains(data.Over[:i], p):
+			return invalid("%s is over twice", p)
+		case !live && word != StepOpen:
+			return invalid("players are over, and the game is not in an open, turns or round step")
+		}
+	}
+	g.over = slices.Clone(data.Over)
+	if data.Reporting == "" {
+		if data.ReportingMove != "" {
+			return invalid("a reporting move %q with no reporting player", data.ReportingMove)
+		}
+	} else {
+		m, ok := g.def.move(data.ReportingMove)
+		switch {
+		case !live:
+			return invalid("counts are due and the game is not in a turns or round step")
+		case !slices.Contains(g.players, data.Reporting) || slices.Contains(g.folded, data.Reporting):
+			return invalid("counts are due from %s, who is not in the game", data.Reporting)
+		case g.ask != nil:
+			return invalid("counts are due and an ask is open")
+		case !ok || !slices.Contains(g.step().Moves, m.Name):
+			return invalid("the reporting move %q is not offered by this step", data.ReportingMove)
+		}
+		g.reporting, g.reportMove = data.Reporting, data.ReportingMove
+	}
+	if g.ask != nil && !live {
+		return invalid("an ask is open and the game is not in a turns or round step")
 	}
 	return nil
 }

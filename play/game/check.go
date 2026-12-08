@@ -13,60 +13,84 @@ type CheckInput struct {
 	Definition Definition
 }
 
+// stepFields says which optional fields each step word may carry. A field on
+// any other word is refused, naming the field and the word.
+const (
+	fieldDo    = "do"
+	fieldCost  = "cost"
+	fieldInto  = "into"
+	fieldMoves = "moves"
+	fieldDone  = "done"
+	fieldUntil = "until"
+	fieldSteps = "steps"
+	fieldFrom  = "from"
+)
+
+// stepFields says which optional fields each step word may carry. A field on
+// any other word is refused, naming the field and the word.
+var stepFields = map[StepWord]map[string]bool{
+	StepSetup:  {fieldDo: true},
+	StepOpen:   {fieldCost: true, fieldInto: true},
+	StepTurns:  {fieldMoves: true, fieldDone: true, fieldUntil: true},
+	StepRound:  {fieldMoves: true, fieldUntil: true},
+	StepRepeat: {fieldSteps: true, fieldUntil: true},
+	StepSettle: {fieldFrom: true},
+}
+
 // Check validates a definition against the closed lists (R20) and against
 // itself. It returns ErrNilInput; ErrUnknownWord for a step word, test kind,
 // winner rule or tie rule outside the lists, the message naming the word and
-// listing what may be written; and ErrBadDefinition for a move or score named
-// twice, a test that reads no count, a Uses, Sets, Into, Pot, Carry or reaches test
-// that names no score, and a Pot, Carry or Into that names a per-player score;
-// and for a game with a settle step or a Pot, an empty winner or tie rule,
-// naming the missing rule and what may be written. A game with neither may
-// leave both empty: it does not settle.
+// listing what may be written; and ErrBadDefinition for: no steps; a move or
+// score named twice; a test that reads no count; a Uses, Sets, Into, From or
+// reaches test that names no score; an Into, From or Until-reaches that names a
+// per-player score; a step field on a word that does not carry it (named with
+// the word); an open with no Cost or Into, a setup with no Do, a turns with no
+// Done, a repeat with no Steps or Until, a settle with no From; a step naming a
+// move the definition lacks; a move no step offers; and, when the game has a
+// settle step, an empty winner or tie rule, naming it and listing what may be
+// written. A game with no settle step may leave both empty.
 func Check(input *CheckInput) error {
 	if input == nil {
 		return fmt.Errorf("%w: Check", ErrNilInput)
 	}
 	d := input.Definition
-	scores := map[string]bool{}
-	shared := map[string]bool{}
+	c := &checker{shared: map[string]bool{}, moves: map[string]bool{}, offered: map[string]bool{}}
 	for _, s := range d.Scores {
 		if s.Name == "" {
 			return fmt.Errorf("%w: a score has no name", ErrBadDefinition)
 		}
-		if scores[s.Name] {
+		if _, dup := c.shared[s.Name]; dup {
 			return fmt.Errorf("%w: score %q is named twice", ErrBadDefinition, s.Name)
 		}
-		scores[s.Name] = true
-		shared[s.Name] = !s.PerPlayer
+		c.shared[s.Name] = !s.PerPlayer
 	}
-	names := map[string]bool{}
 	for _, m := range d.Moves {
 		if m.Name == "" {
 			return fmt.Errorf("%w: a move has no name", ErrBadDefinition)
 		}
-		if names[m.Name] {
+		if c.moves[m.Name] {
 			return fmt.Errorf("%w: move %q is named twice", ErrBadDefinition, m.Name)
 		}
-		names[m.Name] = true
+		c.moves[m.Name] = true
 		for _, ref := range []struct{ what, name string }{{"uses", m.Uses}, {"sets", m.Sets}} {
-			if ref.name != "" && !scores[ref.name] {
+			if _, ok := c.shared[ref.name]; ref.name != "" && !ok {
 				return fmt.Errorf("%w: move %q %s %q, which is no score", ErrBadDefinition, m.Name, ref.what, ref.name)
 			}
 		}
-		if err := checkTests(m.When, scores); err != nil {
+		if err := c.tests(m.When, false); err != nil {
 			return err
 		}
 	}
-	for _, ref := range []struct{ what, name string }{{"pot", d.Pot}, {"carry", d.Carry}} {
-		if ref.name != "" && !scores[ref.name] {
-			return fmt.Errorf("%w: the %s is %q, which is no score", ErrBadDefinition, ref.what, ref.name)
-		}
-		if ref.name != "" && !shared[ref.name] {
-			return fmt.Errorf("%w: the %s is %q, which is per player; name a shared score", ErrBadDefinition, ref.what, ref.name)
-		}
+	if len(d.Steps) == 0 {
+		return fmt.Errorf("%w: the game has no steps", ErrBadDefinition)
 	}
-	if err := checkSteps(d.Steps, scores, shared); err != nil {
+	if err := c.steps(d.Steps); err != nil {
 		return err
+	}
+	for _, m := range d.Moves {
+		if !c.offered[m.Name] {
+			return fmt.Errorf("%w: move %q is offered by no step", ErrBadDefinition, m.Name)
+		}
 	}
 	switch d.Winner {
 	case "", WinLowest, WinHighest:
@@ -78,12 +102,131 @@ func Check(input *CheckInput) error {
 	default:
 		return fmt.Errorf("%w: tie rule %q: write %s", ErrUnknownWord, d.Tie, join(TieSplit))
 	}
-	if hasSettle(d.Steps) || d.Pot != "" {
+	if hasSettle(d.Steps) {
 		if d.Winner == "" {
 			return fmt.Errorf("%w: the game settles but has no winner rule: write %s", ErrBadDefinition, join(WinLowest, WinHighest))
 		}
 		if d.Tie == "" {
 			return fmt.Errorf("%w: the game settles but has no tie rule: write %s", ErrBadDefinition, join(TieSplit))
+		}
+	}
+	return nil
+}
+
+type checker struct {
+	shared  map[string]bool // score name -> shared
+	moves   map[string]bool
+	offered map[string]bool
+}
+
+func (c *checker) steps(steps []Step) error {
+	for _, s := range steps {
+		allowed, known := stepFields[s.Word]
+		if !known {
+			return fmt.Errorf("%w: step word %q: write %s", ErrUnknownWord, s.Word, join(StepWords()...))
+		}
+		present := map[string]bool{
+			fieldDo: len(s.Do) > 0, fieldCost: s.Cost != "", fieldInto: s.Into != "", fieldMoves: len(s.Moves) > 0,
+			fieldDone: len(s.Done) > 0, fieldUntil: len(s.Until) > 0, fieldSteps: len(s.Steps) > 0, fieldFrom: s.From != "",
+		}
+		for _, field := range []string{fieldCost, fieldInto, fieldDo, fieldMoves, fieldDone, fieldUntil, fieldSteps, fieldFrom} {
+			if present[field] && !allowed[field] {
+				return fmt.Errorf("%w: field %q is written on a %q step, which does not carry it", ErrBadDefinition, field, s.Word)
+			}
+		}
+		if err := c.step(s); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *checker) step(s Step) error {
+	need := func(ok bool, what string) error {
+		if ok {
+			return nil
+		}
+		return fmt.Errorf("%w: a %q step needs %s", ErrBadDefinition, s.Word, what)
+	}
+	sharedScore := func(field, name string) error {
+		shared, ok := c.shared[name]
+		switch {
+		case !ok:
+			return fmt.Errorf("%w: step %q %s %q, which is no score", ErrBadDefinition, s.Word, field, name)
+		case !shared:
+			return fmt.Errorf("%w: step %q %s %q, which is per player; name a shared score", ErrBadDefinition, s.Word, field, name)
+		}
+		return nil
+	}
+	switch s.Word {
+	case StepSetup:
+		if err := need(len(s.Do) > 0, "a do key"); err != nil {
+			return err
+		}
+	case StepOpen:
+		if err := need(s.Cost != "", "a cost"); err != nil {
+			return err
+		}
+		if err := need(s.Into != "", "an into score"); err != nil {
+			return err
+		}
+		if err := sharedScore("pays into", s.Into); err != nil {
+			return err
+		}
+	case StepTurns:
+		if err := need(len(s.Done) > 0, "done tests"); err != nil {
+			return err
+		}
+	case StepRepeat:
+		if err := need(len(s.Steps) > 0, "steps"); err != nil {
+			return err
+		}
+		if err := need(len(s.Until) > 0, "until tests"); err != nil {
+			return err
+		}
+	case StepSettle:
+		if err := need(s.From != "", "a from score"); err != nil {
+			return err
+		}
+		if err := sharedScore("splits", s.From); err != nil {
+			return err
+		}
+	}
+	for _, name := range s.Moves {
+		if !c.moves[name] {
+			return fmt.Errorf("%w: step %q offers move %q, which the game does not define", ErrBadDefinition, s.Word, name)
+		}
+		c.offered[name] = true
+	}
+	if err := c.tests(s.Done, false); err != nil {
+		return err
+	}
+	if err := c.tests(s.Until, true); err != nil {
+		return err
+	}
+	return c.steps(s.Steps)
+}
+
+// tests checks a list of tests. A step's Until reads the game, not a player, so
+// a reaches there must name a shared score.
+func (c *checker) tests(tests []Test, shared bool) error {
+	for _, t := range tests {
+		switch t.Kind {
+		case TestHolds, TestEmpty, TestNotEmpty:
+			if t.Count == "" {
+				return fmt.Errorf("%w: test %q names no count", ErrBadDefinition, t.Kind)
+			}
+		case TestPlayersLeft:
+		case TestReaches:
+			s, ok := c.shared[t.Count]
+			if !ok {
+				return fmt.Errorf("%w: test %q reads %q, which is no score", ErrBadDefinition, t.Kind, t.Count)
+			}
+			if shared && !s {
+				return fmt.Errorf("%w: an until test %q reads %q, which is per player; name a shared score", ErrBadDefinition, t.Kind, t.Count)
+			}
+		default:
+			return fmt.Errorf("%w: test kind %q: write %s", ErrUnknownWord, t.Kind, join(TestKinds()...))
 		}
 	}
 	return nil
@@ -96,53 +239,6 @@ func hasSettle(steps []Step) bool {
 		}
 	}
 	return false
-}
-
-func checkSteps(steps []Step, scores, shared map[string]bool) error {
-	for _, s := range steps {
-		known := false
-		for _, w := range StepWords() {
-			known = known || w == s.Word
-		}
-		if !known {
-			return fmt.Errorf("%w: step word %q: write %s", ErrUnknownWord, s.Word, join(StepWords()...))
-		}
-		if s.Into != "" && !scores[s.Into] {
-			return fmt.Errorf("%w: step %q pays into %q, which is no score", ErrBadDefinition, s.Word, s.Into)
-		}
-		if s.Into != "" && !shared[s.Into] {
-			return fmt.Errorf("%w: step %q pays into %q, which is per player; name a shared score", ErrBadDefinition, s.Word, s.Into)
-		}
-		if err := checkTests(s.Done, scores); err != nil {
-			return err
-		}
-		if err := checkTests(s.Until, scores); err != nil {
-			return err
-		}
-		if err := checkSteps(s.Steps, scores, shared); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func checkTests(tests []Test, scores map[string]bool) error {
-	for _, t := range tests {
-		switch t.Kind {
-		case TestHolds, TestEmpty, TestNotEmpty:
-			if t.Count == "" {
-				return fmt.Errorf("%w: test %q names no count", ErrBadDefinition, t.Kind)
-			}
-		case TestPlayersLeft:
-		case TestReaches:
-			if !scores[t.Count] {
-				return fmt.Errorf("%w: test %q reads %q, which is no score", ErrBadDefinition, t.Kind, t.Count)
-			}
-		default:
-			return fmt.Errorf("%w: test kind %q: write %s", ErrUnknownWord, t.Kind, join(TestKinds()...))
-		}
-	}
-	return nil
 }
 
 func join[T ~string](words ...T) string {
