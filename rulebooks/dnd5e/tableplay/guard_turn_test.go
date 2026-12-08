@@ -16,7 +16,11 @@ import (
 // identical") nobody learns it who did not beat it. Played on Lady's Favor
 // (low wins; the face 3 scores 0, so the worst die is the highest score),
 // guards of the mess hall, the scripted checker of the watch tests.
-type GuardTurnSuite struct{ suite.Suite }
+type GuardTurnSuite struct {
+	suite.Suite
+	// door, when a test sets it, is the Door deal hands the table.
+	door *testDoor
+}
 
 func TestGuardTurnSuite(t *testing.T) { suite.Run(t, new(GuardTurnSuite)) }
 
@@ -73,8 +77,12 @@ func (s *GuardTurnSuite) deal(settings tableplay.Settings, way string, c *fakeCh
 		wallets[p] = 1000
 	}
 
+	if s.door == nil {
+		s.door = doorFor(data, wallets)
+	}
+
 	return tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: doorFor(data, wallets), Roller: newRoller(s.T(), calls...),
+		Data: data, Member: "ana", Door: s.door, Roller: newRoller(s.T(), calls...),
 		Teller: teller(way), Checker: c,
 	})
 }

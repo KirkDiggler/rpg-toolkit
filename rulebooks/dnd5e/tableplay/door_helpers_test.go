@@ -49,6 +49,8 @@ type testDoor struct {
 	err    error             // every CanPay and Pay fails with it
 	// refuseKey refuses a Pay whose Key is this one, whoever asks.
 	refuseKey string
+	// cannotKey makes CanPay false for a Key, whoever asks.
+	cannotKey map[string]bool
 }
 
 // openDoor is a Door that pays anything and spends any budget asked of it.
@@ -88,7 +90,7 @@ func (d *testDoor) CanPay(_ context.Context, in *tableplay.PayAsk) (bool, error)
 	if d.err != nil {
 		return false, d.err
 	}
-	if d.cannot[in.Member] {
+	if d.cannot[in.Member] || d.cannotKey[in.Key] {
 		return false, nil
 	}
 	if want := in.Profile.Pools[combat.CoinPool]; want > 0 {
