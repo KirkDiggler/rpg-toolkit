@@ -117,9 +117,14 @@ func TestAGuardsPurseIsOnHisSheetAtLaunch(t *testing.T) {
 	require.Equal(t, 300, s.sitting().Settings.Seats[0].Purse.Copper, "positive first: the site's purse is 3 gp, 300 copper")
 	require.Equal(t, map[string]int{"guard-1": 300, "guard-2": 300}, s.purses(), "each seat's purse is on his sheet")
 
-	for _, npc := range s.sess.byID["sess"].NPCs {
-		if npc.ID != "guard-1" && npc.ID != "guard-2" {
-			require.Zero(t, npc.Wallet.Copper, "%s sits at no table and carries no coin", npc.ID)
+	seated := map[string]int{}
+	for _, table := range s.sess.byID["sess"].Tables {
+		for _, seat := range table.Settings.Seats {
+			seated[seat.Member] = seat.Purse.Copper
 		}
 	}
+	for _, npc := range s.sess.byID["sess"].NPCs {
+		require.Equal(t, seated[npc.ID], npc.Wallet.Copper, "%s carries what his seat's purse was, or nothing", npc.ID)
+	}
+
 }
