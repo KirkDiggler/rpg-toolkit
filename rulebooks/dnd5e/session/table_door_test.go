@@ -1,0 +1,112 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package session_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+)
+
+// table_door_test.go is the session's Door (rpg-project#1616, S8a): coin is
+// paid at it, from a guard's monster sheet or a player's character sheet, and
+// a seat that is not in a fight pays because the cost names only coin.
+
+// stakeOf is the ask a deal makes of one seat: the open step's cost, in coin.
+func stakeOf(member string, copper int) *tableplay.PayAsk {
+	return &tableplay.PayAsk{
+		Member: member, Key: "stake",
+		Profile: &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{combat.CoinPool: copper}},
+	}
+}
+
+// aDoor is the table's door over a scene whose guard-1 holds 300 copper on
+// his sheet (set here, so these tests do not wait on what launch sets).
+func aDoor(t *testing.T, s *tableScene) *session.TableDoorForTest {
+	t.Helper()
+	for i := range s.sess.byID["sess"].NPCs {
+		if s.sess.byID["sess"].NPCs[i].ID == "guard-1" {
+			s.sess.byID["sess"].NPCs[i].Wallet = currency.FromCopper(300)
+		}
+	}
+	door, err := s.mgr.NewTableDoorForTest(context.Background(), "sess")
+	require.NoError(t, err)
+
+	return door
+}
+
+func TestTheDoorPaysAGuardFromHisSheet(t *testing.T) {
+	s := newTableScene(t)
+	door := aDoor(t, s)
+	ctx := context.Background()
+
+	ok, err := door.CanPay(ctx, stakeOf("guard-1", 20))
+	require.NoError(t, err)
+	require.True(t, ok, "positive first: a guard with 300 copper can pay 20")
+	require.Equal(t, 300, door.GuardCoin("guard-1"), "asking changes nothing")
+
+	paid, err := door.Pay(ctx, stakeOf("guard-1", 20))
+	require.NoError(t, err)
+	require.Empty(t, paid.Refused)
+	require.Equal(t, 280, door.GuardCoin("guard-1"), "the coin left his sheet")
+
+	paid, err = door.Pay(ctx, stakeOf("guard-1", 20))
+	require.NoError(t, err)
+	require.Empty(t, paid.Refused)
+	require.Equal(t, 260, door.GuardCoin("guard-1"), "a second pay in the verb reads what the first took")
+
+	held, err := door.Holds(ctx, &tableplay.HoldsAsk{Members: []string{"guard-1", "guard-2", "alice"}})
+	require.NoError(t, err)
+	require.Equal(t, 260, held.Coin["guard-1"], "Holds answers from his sheet")
+	require.NotContains(t, held.Coin, "alice", "a player has no purse to hold")
+	require.Equal(t, 100, s.coins("alice"), "no character sheet was touched")
+}
+
+func TestTheDoorPaysAPlayerOutOfAFight(t *testing.T) {
+	s := newTableScene(t)
+	door := aDoor(t, s)
+
+	ok, err := door.CanPay(context.Background(), stakeOf("alice", 20))
+	require.NoError(t, err)
+	require.True(t, ok, "alice is in no fight and holds no round, and the stake names only coin")
+
+	paid, err := door.Pay(context.Background(), stakeOf("alice", 20))
+	require.NoError(t, err)
+	require.Empty(t, paid.Refused)
+	coin, held := door.HeldCoin("alice")
+	require.True(t, held, "the sheet is held by the verb, to be saved when it returns nil")
+	require.Equal(t, 80, coin)
+	require.Equal(t, 100, s.coins("alice"), "and not yet saved")
+}
+
+func TestTheDoorRefusesWhatTheWalletCannotCover(t *testing.T) {
+	s := newTableScene(t)
+	door := aDoor(t, s)
+	ctx := context.Background()
+
+	paid, err := door.Pay(ctx, stakeOf("bob", 20))
+	require.NoError(t, err)
+	require.Empty(t, paid.Refused, "positive first: bob's 100 copper covers 20")
+
+	ok, err := door.CanPay(ctx, stakeOf("bob", 200))
+	require.NoError(t, err)
+	require.False(t, ok, "80 copper does not cover 200")
+	paid, err = door.Pay(ctx, stakeOf("bob", 200))
+	require.NoError(t, err, "a refusal is an answer, not an error")
+	require.NotEmpty(t, paid.Refused)
+	coin, _ := door.HeldCoin("bob")
+	require.Equal(t, 80, coin, "a refused pay takes nothing")
+
+	paid, err = door.Pay(ctx, stakeOf("guard-1", 301))
+	require.NoError(t, err)
+	require.NotEmpty(t, paid.Refused, "a guard's sheet is held to his wallet too")
+	require.Equal(t, 300, door.GuardCoin("guard-1"))
+}
