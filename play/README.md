@@ -20,6 +20,7 @@ What may cross between the five, and what they may import, is mapped in [`knowle
 | **`interrupt`** | Custody of open windows — a resolution that stopped and is waiting on an outside decision, frozen as an opaque value. | Interpret an option, a choice, or a single byte of a payload. Custody, not execution. |
 | **`record`** | The retained story: append-only, sequence-ordered, audience-projected, tag-queryable entries. | Interpret an entry, or stream it. Payloads and tag vocabularies belong to the composition. |
 | **`tablegame`** | A dice game in progress at a table: seats, the button, dice kept between rolls, the pot, and who is paid when the hand settles. | Roll a die, hold a purse, or judge a changed face. Faces arrive from the caller, amounts leave as values, and whether a changed face was allowed or noticed belongs to the composition. |
+| **`game`** | A game's definition in the closed step words, and a game in progress: moves offered by tests over counts handed in, uses, an ask named by an opaque key, scores, and a settle that splits the pot. | Know a rulebook, a die or a coin, keep a turn order, or hold pieces. A roll is an ask the rulebook answers; whose go it is and each place's count arrive from the caller. |
 
 ## What all five promise
 
