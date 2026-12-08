@@ -33,8 +33,9 @@ PLACEHOLDERS: every sentence below is the operator's to change, in `table_senten
 | the dealer is short of the stake (REWORDED) | ErrCannotCover | You are 1 sp short of the 2 sp stake, so you cannot be dealt in. (door's figures missing: "You are short of the 2 sp stake, so you cannot be dealt in.") |
 | the dealer sits out | ErrCannotCover | You are sitting out of this hand, so you cannot deal it. |
 | the door refuses a stake or a fine it said yes to, the mover's (NEW) | ErrCannotPayAtTable | You are 1 gp 2 sp short of the 2 gp stake. |
-| the same, another seat's (NEW) | ErrCannotPayAtTable | Another player at the table cannot pay the 2 gp stake. |
+| the same, another seat's (NEW, REWORDED in review: names nobody, no amount) | ErrCannotPayAtTable | Someone at the table cannot cover the stake, so no hand is dealt. |
 | a cheat's use is refused (NEW) | ErrCannotPayAtTable | You have no palm left this hand. |
+| a dealer's refusal of something that is not a stake, e.g. a fine (NEW) | ErrCannotCover | You are 2 gp short of the 3 gp fine. |
 | a refusal with no figures (NEW) | ErrCannotPayAtTable | You cannot pay for that. |
 | a seat not in the hand (NEW) | ErrNotAtTable | You were not dealt in to this hand, so you cannot do that. |
 | a turn to a face no die has (NEW) | ErrBadTableMove | No die has that face. Turn a die to a face from 1 to 6. (sides unknown: "No die has that face.") |
@@ -47,7 +48,8 @@ PLACEHOLDERS: every sentence below is the operator's to change, in `table_senten
 | a hand is open | ErrHandOpen | A hand is being played, so a new one cannot be dealt until it ends. |
 | no hand | ErrNoHand | No hand is being played. Someone must deal first. |
 | fewer than two can be dealt in | ErrNotEnoughSeats | A hand needs at least two players who can be dealt in. |
-| no roll under the cup | ErrNoCup | You have no roll under the cup to show. |
+| no roll under the cup, a show | ErrNoCup | You have no roll under the cup to show. |
+| no roll under the cup, a TURN (NEW, review) | ErrNoCup | You have no roll under your cup to turn. |
 | the beat has not passed | ErrBeatNotPassed | The roll has not been under the cup long enough to show yet. |
 | a roll not shown | ErrNotShown | Show the roll under the cup to the table first. |
 | barred | ErrBarred | You are barred from this table. |
@@ -59,7 +61,8 @@ PLACEHOLDERS: every sentence below is the operator's to change, in `table_senten
 | a guard's answer the game cannot carry out | ErrUnknownContent | This table's guard gave an answer the game cannot carry out. |
 | a keep before a roll | ErrBadTableMove | You must roll your dice first. |
 | a roll before a keep | ErrBadTableMove | You must keep dice from your roll before you roll again. |
-| a bad pick (also a turn's bad die) | ErrBadTableMove | Those dice cannot be kept. Pick dice that are showing, each only once. |
+| a bad pick, a KEEP | ErrBadTableMove | Those dice cannot be kept. Pick dice that are showing, each only once. |
+| a bad pick, a TURN: no such die (NEW, review) | ErrBadTableMove | There is no such die under your cup. |
 | a keep of too few | ErrBadTableMove | You must keep more dice than that. |
 | no table named | ErrNoTable | No table was named. |
 | no time given for a roll or show | ErrBadTableMove | The table has no time for this move. |
@@ -77,7 +80,8 @@ PLACEHOLDERS: every sentence below is the operator's to change, in `table_senten
 - No verb of the real session reaches `tableplay.ErrCannotPay` or `ErrNotInHand`: every `payCoin` and `payUse` is preceded by a `CanPay` that reads the same wallet or pool, and only `Fold` returns `ErrNotInHand`; their sentences are proven at the door and the translator — [gap](https://github.com/KirkDiggler/rpg-project/issues/1631#issuecomment-7532196133).
 - The differential, session at `a303b55c` (the tag's head) against this head, `Manager.TableMove` and `Manager.Tables` on the cheat table site (alice, bob, carol, wallets 0 to 159 copper and guard purses 1 cp to 3 gp by seed, half the seeds with a turner and a watcher guard), seeded dice, 240 seeds x 80 calls = 19,200 calls, 4,829 accepted and 14,371 refused: the returned table, every viewer's tables, wallets, guards' coin, pots, the total, the dice, the record's events with audiences, each member's acts, sheets and NPCs are equal in all 19,200 (0 differences, 0 conservation violations). 208 refusals differ in their sentence, and in nothing else: 113 are a short dealer ("You cannot cover the stake of 2 silver, so you cannot be dealt in." became "You are N short of the 2 sp stake, so you cannot be dealt in."), 95 are a turn to a face past the die (`ErrInvalidSession`, "invalid session data: ... face out of range: 7 is outside 1..6" became `ErrBadTableMove`, "No die has that face. Turn a die to a face from 1 to 6."). On the new side every answer carried present offers equal to its view's list. The harness is the S8a reviewer's, adapted and never committed — [rpg-project#1631](https://github.com/KirkDiggler/rpg-project/issues/1631).
 - Mutants tried and reverted: a step view handed a list fails `TestNoStepCarriesOffers`; the tables read built from alice's view for every viewer fails `TestEachViewersOffersAreTheirOwnAtEveryTable` and `TestAViewerWhoMayMakeNoMoveIsToldSoApartFromNotBuilt`; an added tableplay sentinel fails `TestEverySentinelATableVerbReturnsHasASentenceOfItsOwn` — [f97c6993](https://github.com/KirkDiggler/rpg-toolkit/commit/f97c6993).
-- A turn to a die index that does not exist is `tablegame.ErrBadPick`, whose existing sentence talks about keeping dice; it is not changed here — [table_sentences.go](https://github.com/KirkDiggler/rpg-toolkit/blob/feat/base-game-s8b-words-and-offers/rulebooks/dnd5e/session/table_sentences.go).
+- A turn to a die index that does not exist is `tablegame.ErrBadPick`, and a turn with no cup is `ErrNoCup`, both shared with keep and show; the review asked for sentences true for a turn, and the sentence is now chosen by the move tried (`tableWords.kind`) — [table_sentences.go](https://github.com/KirkDiggler/rpg-toolkit/blob/feat/base-game-s8b-words-and-offers/rulebooks/dnd5e/session/table_sentences.go).
+- The sentinel guard also reads `play/tablegame/errors.go` and `tableplay/internal/handplay/errors.go`; a new sentinel in either must be worded or named never-returned / a fault — [table_every_sentinel_internal_test.go](https://github.com/KirkDiggler/rpg-toolkit/blob/feat/base-game-s8b-words-and-offers/rulebooks/dnd5e/session/table_every_sentinel_internal_test.go).
 - `session` compiles against `rulebooks/dnd5e` at its pinned version, while the sentinel test reads `../tableplay/errors.go` of the checkout: a pin older than the checkout's sentinels would fail it until the pin moves — [table_every_sentinel_internal_test.go](https://github.com/KirkDiggler/rpg-toolkit/blob/feat/base-game-s8b-words-and-offers/rulebooks/dnd5e/session/table_every_sentinel_internal_test.go).
 
 ## Mistaken
