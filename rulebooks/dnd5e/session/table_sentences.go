@@ -32,6 +32,11 @@ const (
 	wordsTooFarToSit       = "You are too far from the table's guards to sit down."
 	wordsGuardsOutOfReach  = "The table's guards cannot be reached right now"
 	wordsTableCannotBeUsed = "This table is in a state it cannot be played from"
+	// wordsHandCalledOffByAFight is what every seat is told when a fight that
+	// includes a seated creature calls the hand in progress off. It names no
+	// one: a seat may not be in sight of who is fighting. A PLACEHOLDER for the
+	// operator (rpg-project#1617).
+	wordsHandCalledOffByAFight = "The hand was called off: a fight broke out at the table."
 	// tableFromBeforeWords is what a player reads about a table saved before
 	// the table held its guards' coin on their sheets.
 	tableFromBeforeWords = "This table was saved before the table changed; start a new run to play at it."

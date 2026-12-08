@@ -4,6 +4,7 @@
 package session
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -38,4 +39,85 @@ func seatedInAFight(enc *encounter.Encounter, sitting tableplay.SittingData) ([]
 	}
 
 	return fighting, nil
+}
+
+// callOffTablesInFights IS THE ONE HOOK of ruling 32 (rpg-project#851), run in
+// every commit beside the other settlements: for every table whose open hand
+// has a seated creature in a fight, the hand is called off for the WHOLE table
+// ([tableplay.CallOff]) and every seat that paid has its stake back (players'
+// wallets, guards' monster sheets). The pot's carry from earlier hands stays
+// as a call-off leaves it, every seat is told why, and nobody is unseated.
+//
+// DOORS LEFT OPEN ON PURPOSE, each a later rule that changes THIS one place:
+// a steal in the confusion (a seat taking from the carry as the table breaks
+// up), another way of refunding (an amount other than the stake, a seat that
+// does not get it back), and a player choosing to leave rather than being
+// pulled out of the hand. The carry is not touched here, and nobody is
+// unseated here.
+//
+// It runs inside the verb that formed the fight, so nothing is half done: the
+// changes are made in memory and the sheets are saved last, and a verb that
+// fails never reaches this commit's save (a payment is provisional). A run
+// that has closed is skipped: its players are put through [Manager.leaveTables]
+// by the commit's departure, which settles every table.
+func (m *Manager) callOffTablesInFights(ctx context.Context, scope *writeScope) error {
+	status, err := scope.enc.Status()
+	if err != nil {
+		return translate(err)
+	}
+	if !status.Open {
+		return nil
+	}
+	sheets, held := m.sheetsFor(scope), &pendingSheets{}
+	for i := range scope.data.Tables {
+		sitting := scope.data.Tables[i]
+		if fromBeforeTheChange(sitting) {
+			continue
+		}
+		view, err := tableplay.ViewFor(sitting, "")
+		if err != nil {
+			return fmt.Errorf("%w: %v", ErrInvalidSession, err)
+		}
+		if view.Hand == nil {
+			continue
+		}
+		fighting, err := seatedInAFight(scope.enc, sitting)
+		if err != nil {
+			return err
+		}
+		if len(fighting) == 0 {
+			continue
+		}
+		door := &tableDoor{scope: scope, sheets: sheets, held: held}
+		out, err := tableplay.CallOff(ctx, &tableplay.CallOffInput{Data: sitting, Door: door})
+		if err != nil {
+			return fmt.Errorf("%w: %v", ErrInvalidSession, err)
+		}
+		for s := range out.Steps {
+			if out.Steps[s].Kind == tableplay.StepCalledOff {
+				out.Steps[s].Detail = []string{wordsHandCalledOffByAFight}
+			}
+		}
+		if err := applyWallets(ctx, scope, sheets, held, out.Wallets); err != nil {
+			return fmt.Errorf("call off the hand at table %q: %w", sitting.Settings.ID, err)
+		}
+		scope.data.Tables[i] = out.Data
+		scope.touched = true
+		// The record names a member as the actor of a step: the first seat in a
+		// fight, who did nothing at the table.
+		units, err := tableStepUnits(sitting.Settings.ID, fighting[0], out.Steps)
+		if err != nil {
+			return err
+		}
+		if _, err := scope.enc.RecordTrain(&encounter.RecordTrainInput{Units: units}); err != nil {
+			return reportUnrecorded(scope, translate(err))
+		}
+	}
+	for _, record := range held.ordered() {
+		if err := sheets.save(ctx, record); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

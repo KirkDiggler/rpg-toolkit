@@ -1529,6 +1529,13 @@ func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (
 		report := SaveReport{Written: append([]string(nil), scope.written...)}
 		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
 	}
+	// A FIGHT AT A TABLE CALLS ITS HAND OFF (rpg-project#1617), here, with the
+	// verb that formed it: its refunds and its told steps ride this commit's
+	// one save.
+	if err := m.callOffTablesInFights(ctx, scope); err != nil {
+		report := SaveReport{Written: append([]string(nil), scope.written...)}
+		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
+	}
 	// WHAT A CREATURE'S MACHINE MADE DUE IS GIVEN FIRST (rpg-project#989, slice
 	// 6j), before the settlements and the save: the sheets it writes land in
 	// the one persist this verb makes, and what is due lives on the live

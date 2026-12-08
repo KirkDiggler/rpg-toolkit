@@ -14,6 +14,7 @@ package session_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -429,18 +430,36 @@ func TestAFailedVerbCallsNothingOff(t *testing.T) {
 	require.Nil(t, mustView(t, dry.sitting()).Hand, "positive first: with the store up, the hand is called off")
 	require.Positive(t, asks, "and the strike asked for bob's sheet, to refund him")
 
-	s := aHandWithACup(t, false)
-	_, merr := s.mgr.Move(context.Background(), &session.MoveInput{
-		Session: "sess", Member: "alice", Path: []spatial.Position{{X: -4, Y: 10}, {X: -5, Y: 10}},
-	})
-	require.NoError(t, merr)
-	attack := currentDeclaration(t, s.mgr, "sess", "alice", session.VerbAttack)
-	before := s.frozen()
-	s.chars.failFrom = map[string]int{"bob": s.chars.asked["bob"] + asks}
-	_, err = s.mgr.Attack(context.Background(), &session.AttackInput{
-		Session: "sess", Attacker: "alice", Target: "guard-1", DeclarationID: attack.ID,
-	})
-	require.ErrorContains(t, err, "the character store is down")
-	s.requireHeld(before, "the strike failed at its commit, after the fight formed")
-	require.NotNil(t, mustView(t, s.sitting()).Hand, "the hand is still open")
+	// The store goes down on bob's sheet at each ask of the strike in turn. The
+	// ask that is the call-off's own is the one whose failure the verb names
+	// ("call off the hand"): its failure must leave everything as it was.
+	reached := false
+	for k := asks; k >= 1 && !reached; k-- {
+		s := aHandWithACup(t, false)
+		_, merr := s.mgr.Move(context.Background(), &session.MoveInput{
+			Session: "sess", Member: "alice", Path: []spatial.Position{{X: -4, Y: 10}, {X: -5, Y: 10}},
+		})
+		require.NoError(t, merr)
+		attack := currentDeclaration(t, s.mgr, "sess", "alice", session.VerbAttack)
+		before := s.frozen()
+		s.chars.failFrom = map[string]int{"bob": s.chars.asked["bob"] + k}
+		_, err = s.mgr.Attack(context.Background(), &session.AttackInput{
+			Session: "sess", Attacker: "alice", Target: "guard-1", DeclarationID: attack.ID,
+		})
+		if err == nil || !strings.Contains(err.Error(), "call off the hand") {
+			continue
+		}
+		reached = true
+		require.ErrorContains(t, err, "the character store is down")
+		// (The strike saves the attacker's own sheet before its commit, as every
+		// attack does, so the count of character saves is not held to: coin is.)
+		after := s.frozen()
+		require.Equal(t, before.wallets, after.wallets, "nobody's coin changed")
+		require.Equal(t, before.purses, after.purses, "no guard's purse changed")
+		require.Equal(t, before.sheets, after.sheets, "no guard's sheet changed")
+		require.Equal(t, before.sitting, after.sitting, "the stored table is as it was")
+		require.Equal(t, before.saves, after.saves, "the run saved nothing")
+		require.NotNil(t, mustView(t, s.sitting()).Hand, "the hand is still open")
+	}
+	require.True(t, reached, "the failure was injected inside the call-off at some ask of the strike")
 }
