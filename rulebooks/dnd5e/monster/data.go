@@ -13,6 +13,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/kits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
@@ -86,6 +87,12 @@ type Data struct {
 	// Left is what is left in each of the kit's pools. It names every pool the
 	// kit declares and no other, each from 0 to the pool's maximum.
 	Left map[string]int `json:"left,omitempty"`
+
+	// Wallet is the coin this creature carries, in copper (see
+	// [combat.CoinPool]). The zero value is a creature with no coin, and such a
+	// creature saves nothing here. The tag is omitzero because omitempty does
+	// not omit a struct.
+	Wallet currency.Money `json:"wallet,omitzero"`
 }
 
 // SpeedData represents monster movement speeds in feet

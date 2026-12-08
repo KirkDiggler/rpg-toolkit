@@ -16,6 +16,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -481,4 +482,81 @@ func (s *SheetLedgerTestSuite) TestAMergedPriceKeepsTheSlotsEitherGives() {
 		coreCombat.ActionStandard: 2, coreCombat.ActionBonus: 1,
 	}, merged.GrantSlots)
 	s.Nil(asOnePayment(&combat.SpendProfile{}, &combat.SpendProfile{}).GrantSlots)
+}
+
+// coinPayer is the monk with a wallet of the given copper, loaded and in a
+// turn, marked clean so the only thing that can dirty it is the payment.
+func (s *SheetLedgerTestSuite) coinPayer(copper int) *Character {
+	data := s.monk()
+	data.Wallet = currency.FromCopper(copper)
+	char, err := LoadFromData(s.ctx, data, s.bus)
+	s.Require().NoError(err)
+
+	_, err = char.StartTurn(s.ctx, &StartTurnInput{TurnNumber: 1, Speed: 30})
+	s.Require().NoError(err)
+	markSaved(char)
+
+	return char
+}
+
+// Coin is a pool the wallet answers, in copper.
+func (s *SheetLedgerTestSuite) TestCoinIsAPoolTheWalletAnswers() {
+	rich := s.coinPayer(currency.FromSilver(2).Copper)
+	s.Equal(20, rich.PoolLeft(combat.CoinPool))
+
+	// The absence is only worth something beside a sheet that has coin.
+	broke := s.coinPayer(0)
+	s.Equal(0, broke.PoolLeft(combat.CoinPool))
+}
+
+// Paying coin lowers the wallet and reports the change.
+func (s *SheetLedgerTestSuite) TestSpendingCoinLowersTheWallet() {
+	char := s.coinPayer(20)
+	s.Require().False(char.IsDirty())
+
+	s.Require().NoError(combat.Pay(char, &combat.SpendProfile{
+		Pools: map[coreResources.ResourceKey]int{combat.CoinPool: 15},
+	}))
+
+	s.Equal(5, char.PoolLeft(combat.CoinPool))
+	s.Equal(5, mustToData(s.T(), char).Wallet.Copper)
+	s.True(char.IsDirty(), "a spend the sheet does not report is a spend that is lost")
+}
+
+// A payer who cannot cover the cost is refused with the pool named, and
+// nothing on the sheet moved.
+func (s *SheetLedgerTestSuite) TestACharacterWhoCannotCoverCoinPaysNothing() {
+	char := s.coinPayer(10)
+	profile := &combat.SpendProfile{
+		Slots: map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1},
+		Pools: map[coreResources.ResourceKey]int{combat.CoinPool: 15},
+	}
+
+	s.False(combat.CanPay(char, profile))
+	err := combat.Pay(char, profile)
+	s.Require().Error(err)
+	s.Contains(err.Error(), "coin")
+	s.Contains(err.Error(), "15 needed, 10 left")
+
+	s.Equal(10, char.PoolLeft(combat.CoinPool))
+	s.Equal(1, char.GetActionEconomy().BonusActionsRemaining, "the slot is not spent either")
+	s.False(char.IsDirty())
+}
+
+// SpendPool is public and reachable outside the gate (combat.WithPools falls
+// through to it): a coin spend the wallet cannot cover is refused here too, and
+// the wallet and the sheet are left as they were.
+func (s *SheetLedgerTestSuite) TestSpendingCoinPastTheWalletChangesNothing() {
+	char := s.coinPayer(10)
+
+	// Positive first: a spend the wallet covers does move it and report it.
+	char.SpendPool(combat.CoinPool, 4)
+	s.Equal(6, char.PoolLeft(combat.CoinPool))
+	s.True(char.IsDirty())
+	markSaved(char)
+
+	char.SpendPool(combat.CoinPool, 7)
+
+	s.Equal(6, char.PoolLeft(combat.CoinPool), "a spend past the wallet leaves the wallet as it was")
+	s.False(char.IsDirty())
 }

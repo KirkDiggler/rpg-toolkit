@@ -17,6 +17,7 @@ import (
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/kits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -58,6 +59,9 @@ type Monster struct {
 	// experience is what this monster is worth on its fall. See
 	// [Data.Experience]; zero means worth nothing, and nothing defaults it.
 	experience int
+
+	// wallet is the coin this monster carries, in copper. See [Data.Wallet].
+	wallet currency.Money
 
 	// AI behavior
 	targeting TargetingStrategy
@@ -927,6 +931,7 @@ func (m *Monster) ToData() *Data {
 		AbilityScores:    m.abilityScores,
 		ProficiencyBonus: m.proficiencyBonus,
 		Experience:       m.experience,
+		Wallet:           m.wallet,
 		Speed:            m.speed,
 		Senses:           m.senses,
 		Targeting:        m.targeting,

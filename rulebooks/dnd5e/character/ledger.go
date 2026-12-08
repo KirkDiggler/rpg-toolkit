@@ -7,6 +7,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 )
 
 // A sheet is a [combat.Ledger].
@@ -182,12 +183,18 @@ func (c *Character) BankCapacity(key combat.CapacityType, n int) {
 // zero is the answer that REFUSES a cost in it. A character with no ki must not
 // be able to pay for Flurry of Blows by not paying.
 //
+// [combat.CoinPool] is the wallet, in copper, and is answered before any other
+// lookup: coin is never a resource or an item's pool.
+//
 // A key that is the [ItemPoolKey] of a pool of an item the character owns is
 // answered from the item's live record while its abilities are in play (it is
 // worn, or it has no slot and has grants), and reads zero when they are not. The character's own pools are looked up first.
 //
 // Implements [combat.Ledger].
 func (c *Character) PoolLeft(key coreResources.ResourceKey) int {
+	if key == combat.CoinPool {
+		return c.wallet.Copper
+	}
 	if _, own := c.resources[key]; !own {
 		if i, name, ok := c.itemPool(key); ok {
 			return c.items[i].Left[name]
@@ -208,6 +215,15 @@ func (c *Character) PoolLeft(key coreResources.ResourceKey) int {
 //
 // Implements [combat.Ledger].
 func (c *Character) SpendPool(key coreResources.ResourceKey, n int) {
+	if key == combat.CoinPool {
+		// The gate checked PoolLeft first, so the wallet covers n; a Sub that
+		// refuses leaves the wallet as it was rather than going negative.
+		if left, err := c.wallet.Sub(currency.FromCopper(n)); err == nil && n > 0 {
+			c.wallet = left
+			c.poolChanged()
+		}
+		return
+	}
 	if _, own := c.resources[key]; !own {
 		if i, name, ok := c.itemPool(key); ok {
 			if n > 0 {

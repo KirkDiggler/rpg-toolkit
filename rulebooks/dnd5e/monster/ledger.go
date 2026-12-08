@@ -7,6 +7,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/kits"
 )
 
@@ -141,19 +142,30 @@ func poolNamedIn(kit *kits.Kit, key coreResources.ResourceKey) (name string, ok 
 	return "", false
 }
 
-// PoolLeft answers what is left in the creature's own pool that key names, and
-// zero for any other key: a cost that names a pool this creature does not keep
-// is refused whole rather than charged to nothing. It creates nothing and marks
-// nothing.
+// PoolLeft answers what is left of what key names: the creature's own pool, or
+// for [combat.CoinPool] the copper in its wallet, and zero for any other key. A
+// cost that names a pool this creature does not keep is refused whole rather
+// than charged to nothing. It creates nothing and marks nothing.
 //
 // Implements [combat.Ledger].
 func (m *Monster) PoolLeft(key coreResources.ResourceKey) int {
-	name, ok := m.poolNamed(key)
+	return poolLeftIn(m.kit, m.left, m.wallet, key)
+}
+
+// poolLeftIn is the one place a read learns what a creature holds under a key:
+// its coin, or what is left in a pool its kit declares. The loaded creature and
+// a stored sheet's read-only ledger both answer from it, so a sheet cannot list
+// as unpayable a cost its creature could pay.
+func poolLeftIn(kit *kits.Kit, left map[string]int, wallet currency.Money, key coreResources.ResourceKey) int {
+	if key == combat.CoinPool {
+		return wallet.Copper
+	}
+	name, ok := poolNamedIn(kit, key)
 	if !ok {
 		return 0
 	}
 
-	return m.left[name]
+	return left[name]
 }
 
 // SpendPool debits the creature's own pool that key names, floored at zero, and
@@ -162,6 +174,15 @@ func (m *Monster) PoolLeft(key coreResources.ResourceKey) int {
 //
 // Implements [combat.Ledger].
 func (m *Monster) SpendPool(key coreResources.ResourceKey, n int) {
+	if key == combat.CoinPool {
+		// The gate checked PoolLeft first; a Sub that refuses leaves the wallet
+		// as it was rather than going negative.
+		if left, err := m.wallet.Sub(currency.FromCopper(n)); err == nil && n > 0 {
+			m.wallet = left
+			m.dirty = true
+		}
+		return
+	}
 	name, ok := m.poolNamed(key)
 	if !ok {
 		return
