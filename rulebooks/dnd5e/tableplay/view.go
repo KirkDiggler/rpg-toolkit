@@ -138,8 +138,71 @@ func ViewFor(data SittingData, viewer string) (View, error) {
 		return View{}, err
 	}
 	view.Past = cloneResults(data.Results)
+	if view.Offered, err = offeredTo(data, table, viewer); err != nil {
+		return View{}, err
+	}
 
 	return view, nil
+}
+
+// offeredTo is the moves the viewer's own seat may make now, from the game's
+// own list for that seat: nothing for a viewer who is not at the table, a
+// guard's seat, or a seat not in the open hand. A cheat is sent as "turn". Only
+// ViewFor asks, so no other view carries it.
+func offeredTo(data SittingData, table *handplay.Table, viewer string) ([]OfferedMove, error) {
+	member := core.EntityID(viewer)
+	if viewer == "" || !slices.Contains(data.Seats, member) || isGuard(data.Settings, viewer) {
+		return nil, nil
+	}
+	hand, err := table.Hand()
+	switch {
+	case errors.Is(err, handplay.ErrNotNow):
+		return nil, nil
+	case err != nil:
+		return nil, fmt.Errorf("tableplay: %w", err)
+	}
+	if !slices.ContainsFunc(hand.Seats, func(s handplay.SeatView) bool { return s.Seat == member }) {
+		return nil, nil
+	}
+	listed, err := table.Offered(&handplay.OfferedInput{Player: member})
+	if err != nil {
+		return nil, fmt.Errorf("tableplay: %w", err)
+	}
+	rules, err := rulesOf(data.Settings)
+	if err != nil {
+		return nil, fmt.Errorf("tableplay: %w", err)
+	}
+	out := make([]OfferedMove, 0, len(listed))
+	for _, name := range listed {
+		move := OfferedMove{Name: name, Sends: name}
+		if cheat, ok := cheatNamed(data.Settings.Game, name); ok && cheat.Kind == cheatKindTurn {
+			move.Sends = cheatKindTurn
+			move.Skill = cheat.Skill
+			if move.Skill == "" {
+				move.Skill = defaultCheatSkill
+			}
+			if cheat.UsesPerHand > 0 {
+				left, err := table.Score(usesScore(name), member)
+				if err != nil {
+					return nil, fmt.Errorf("tableplay: %w", err)
+				}
+				move.UsesLeft = &left
+			}
+		}
+		if name == moveKeep {
+			for _, verb := range rules.Verbs {
+				if verb.Move == moveKeep {
+					move.AtLeast = verb.AtLeast
+				}
+			}
+		}
+		out = append(out, move)
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+
+	return out, nil
 }
 
 // sight is who a view is built for: everything (all), or one seat's eyes. A
