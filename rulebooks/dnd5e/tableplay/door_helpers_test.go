@@ -47,6 +47,11 @@ type testDoor struct {
 	cannot map[string]bool   // member -> CanPay answers false
 	refuse map[string]string // member -> Pay is refused with this reason
 	err    error             // every CanPay and Pay fails with it
+	// provisional is the Door's contract: a Pay is held until the host says the
+	// verb returned without error (commit), and dropped when it did not (discard).
+	provisional bool
+	pending     []func()
+
 	// holdsErr makes Holds fail.
 	holdsErr error
 	// refuseKey refuses a Pay whose Key is this one, whoever asks.
@@ -124,16 +129,23 @@ func (d *testDoor) Pay(_ context.Context, in *tableplay.PayAsk) (*tableplay.Paid
 		if !ok || have < want {
 			return &tableplay.Paid{Refused: fmt.Sprintf("%s holds %d, and %d is asked", in.Member, have, want)}, nil
 		}
-		switch {
-		case d.guards[in.Member]:
-			if !d.open {
-				d.purses[in.Member] -= want
+		take := func() {
+			switch {
+			case d.guards[in.Member]:
+				if !d.open {
+					d.purses[in.Member] -= want
+				}
+			default:
+				if !d.open {
+					d.wallets[in.Member] -= want
+				}
+				d.charges = append(d.charges, tableplay.WalletChange{Member: in.Member, Delta: -want})
 			}
-		default:
-			if !d.open {
-				d.wallets[in.Member] -= want
-			}
-			d.charges = append(d.charges, tableplay.WalletChange{Member: in.Member, Delta: -want})
+		}
+		if d.provisional {
+			d.pending = append(d.pending, take)
+		} else {
+			take()
 		}
 		return &tableplay.Paid{}, nil
 	}
@@ -252,3 +264,15 @@ func (d *testDoor) Holds(_ context.Context, in *tableplay.HoldsAsk) (*tableplay.
 	}
 	return out, nil
 }
+
+// commit is the host applying what the Door took, after a verb that returned
+// without error.
+func (d *testDoor) commit() {
+	for _, take := range d.pending {
+		take()
+	}
+	d.pending = nil
+}
+
+// discard is the host dropping what the Door took, after a verb that failed.
+func (d *testDoor) discard() { d.pending = nil }

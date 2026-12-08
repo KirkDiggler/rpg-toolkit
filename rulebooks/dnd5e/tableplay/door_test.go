@@ -102,6 +102,7 @@ func (s *DoorSuite) TestARefusedPayAfterCanPayChangesNothing() {
 
 	// CanPay yes, Pay refused for guard-b, the second in the pay wait.
 	door := doorFor(data, map[string]int{"ana": 100})
+	door.provisional = true
 	door.refuse = map[string]string{"guard-b": "the till is shut"}
 	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: door, Roller: newRoller(s.T()), // no die is rolled
@@ -111,10 +112,8 @@ func (s *DoorSuite) TestARefusedPayAfterCanPayChangesNothing() {
 	s.Nil(out)
 	s.Equal(before, marshal(s.T(), data), "the sitting is byte-identical")
 
-	// WHAT HAPPENS TO THE SEATS THAT COULD PAY: the Pays made before the
-	// refusal were the Door's own, and the table cannot take them back. guard-a
-	// (first in the pay wait) was charged; guard-b was refused; ana (after it)
-	// was never asked to pay. The Door's host makes the verb one transaction.
+	// the Pays before the refusal were asked (guard-a was first in the pay wait),
+	// ana never was; and a Pay is provisional, so the host drops them with the verb.
 	var pays []string
 	for _, c := range door.log {
 		if c.Op == "pay" {
@@ -122,9 +121,119 @@ func (s *DoorSuite) TestARefusedPayAfterCanPayChangesNothing() {
 		}
 	}
 	s.Equal([]string{"guard-a", "guard-b"}, pays)
-	s.Equal(280, door.purses["guard-a"], "guard-a was charged by the Door before the refusal")
+	door.discard()
+	s.Equal(300, door.purses["guard-a"], "nobody's coin changed")
 	s.Equal(300, door.purses["guard-b"])
-	s.Equal(100, door.wallets["ana"], "ana was never asked to pay")
+	s.Equal(100, door.wallets["ana"])
+}
+
+type failingTeller struct {
+	at  tableplay.Moment
+	err error
+}
+
+func (f failingTeller) Tell(_ context.Context, in *tableplay.Telling) (*tableplay.Told, error) {
+	if in.Moment == f.at {
+		return nil, f.err
+	}
+	return &tableplay.Told{}, nil
+}
+
+type failingChecker struct{ err error }
+
+func (f failingChecker) RollSkill(context.Context, *tableplay.SkillAsk) (*tableplay.Score, error) {
+	return nil, f.err
+}
+
+func (f failingChecker) Worsen(context.Context, *tableplay.WorsenAsk) (*tableplay.Score, error) {
+	return nil, f.err
+}
+
+func (f failingChecker) Passive(context.Context, string) (int, error) { return 5, nil }
+
+// A verb that fails for ANY reason once the stakes were taken leaves nobody's
+// coin changed and the table unchanged: a Pay is provisional until the verb
+// returns, and the host drops it with the error.
+func (s *DoorSuite) TestAVerbThatFailsAfterItsStakesWerePaidChangesNobodysCoin() {
+	boom := errors.New("boom")
+	wantBad := tableplay.ErrBadAnswer
+	cases := []struct {
+		name  string
+		input func(data tableplay.SittingData, door *testDoor, fail bool) *tableplay.DealInput
+		is    error
+	}{
+		{"the teller breaks", func(data tableplay.SittingData, door *testDoor, fail bool) *tableplay.DealInput {
+			in := &tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: threes{}, Checker: newChecker(s.T()), Teller: &cannotTeller{}}
+			if fail {
+				in.Teller = failingTeller{at: tableplay.MomentRolled, err: boom}
+			}
+			return in
+		}, boom},
+		{"the dice fall off the table", func(data tableplay.SittingData, door *testDoor, fail bool) *tableplay.DealInput {
+			in := &tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: threes{}}
+			if fail {
+				in.Roller = newRoller(s.T(), rollCall{err: boom, count: 5, size: 6})
+			}
+			return in
+		}, boom},
+		{"the checker breaks", func(data tableplay.SittingData, door *testDoor, fail bool) *tableplay.DealInput {
+			in := &tableplay.DealInput{
+				Data: data, Member: "ana", Door: door, Roller: threes{}, Checker: newChecker(s.T()),
+				Teller: answering("guard-a", tableplay.MomentDealt, `{"watch":true}`),
+			}
+			c := newChecker(s.T())
+			c.totals["guard-a|perception"] = []int{9}
+			in.Checker = c
+			if fail {
+				in.Checker = failingChecker{err: boom}
+			}
+			return in
+		}, boom},
+		{"a guard answers with a face the die does not have", func(data tableplay.SittingData, door *testDoor, fail bool) *tableplay.DealInput {
+			answer := `{"keep":{"best_scores":1}}`
+			if fail {
+				answer = `{"keep":{"faces":[9]}}`
+			}
+			return &tableplay.DealInput{
+				Data: data, Member: "ana", Door: door, Roller: threes{}, Checker: newChecker(s.T()),
+				Teller: answering("guard-a", tableplay.MomentRolled, answer),
+			}
+		}, wantBad},
+	}
+	for _, c := range cases {
+		s.Run(c.name, func() {
+			data := newTable(s.T(), messHall(), "ana")
+			before := marshal(s.T(), data)
+
+			// positive first: with no fault the stakes are taken and kept.
+			good := doorFor(data, map[string]int{"ana": 100})
+			good.provisional = true
+			_, err := tableplay.Deal(ctx(), c.input(data, good, false))
+			s.Require().NoError(err)
+			good.commit()
+			s.Equal(280, good.purses["guard-a"])
+			s.Equal(80, good.wallets["ana"])
+
+			// the fault comes after every stake was paid.
+			door := doorFor(data, map[string]int{"ana": 100})
+			door.provisional = true
+			out, err := tableplay.Deal(ctx(), c.input(data, door, true))
+			s.Require().ErrorIs(err, c.is)
+			s.Nil(out)
+			paid := 0
+			for _, call := range door.log {
+				if call.Op == "pay" {
+					paid++
+				}
+			}
+			s.Equal(3, paid, "every stake had been paid when the verb failed")
+			door.discard()
+			s.Equal(300, door.purses["guard-a"], "nobody's coin changed")
+			s.Equal(300, door.purses["guard-b"])
+			s.Equal(100, door.wallets["ana"])
+			s.Equal(before, marshal(s.T(), data), "and the table is unchanged")
+		})
+	}
 }
 
 func (s *DoorSuite) TestADoorErrorEndsTheVerbAndChangesNothing() {
