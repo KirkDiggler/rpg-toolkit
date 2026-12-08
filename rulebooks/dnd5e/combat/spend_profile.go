@@ -194,15 +194,11 @@ func validateCapacities(name string, costs map[CapacityType]int) error {
 }
 
 // movesNothing reports whether paying this profile would touch the ledger at
-// all. A free action is payable by anyone, in combat or out of it, because
+// all: EVERY field is empty, found by walking the struct, so a field added
+// later and set alone is a cost, never a free action. A free action is payable by anyone, in combat or out of it, because
 // there is nothing to take and nowhere for it to fail to land.
 func (p *SpendProfile) movesNothing() bool {
-	return len(p.Slots) == 0 &&
-		len(p.Capacity) == 0 &&
-		len(p.Grants) == 0 &&
-		len(p.GrantSlots) == 0 &&
-		len(p.Pools) == 0 &&
-		len(p.Requires) == 0
+	return p == nil || noFieldSet(reflect.ValueOf(p).Elem())
 }
 
 // namesOnlyPools reports whether this profile's whole price is pools: something
@@ -216,7 +212,9 @@ func (p *SpendProfile) movesNothing() bool {
 // It is a closed rule rather than a list of the turn's fields: pools are the
 // ONE field allowed to be set, and every other field, including one added
 // after this was written, counts as touching the turn. A profile that grows a
-// currency nobody taught this function is refused out of a fight, not paid.
+// currency nobody taught this function is refused out of a fight, not paid,
+// whether it is set beside a pool or alone ([SpendProfile.movesNothing] walks
+// the struct the same way, so it is never read as free).
 func (p *SpendProfile) namesOnlyPools() bool {
 	if p == nil {
 		return false
@@ -231,11 +229,7 @@ func onlyFieldSet(v reflect.Value, name string) bool {
 	typ := v.Type()
 	named := false
 	for i := 0; i < typ.NumField(); i++ {
-		f := v.Field(i)
-		empty := f.IsZero()
-		if f.Kind() == reflect.Map || f.Kind() == reflect.Slice {
-			empty = f.Len() == 0
-		}
+		empty := fieldEmpty(v.Field(i))
 		if typ.Field(i).Name == name {
 			named = !empty
 			continue
@@ -246,6 +240,26 @@ func onlyFieldSet(v reflect.Value, name string) bool {
 	}
 
 	return named
+}
+
+// noFieldSet reports whether every field of a struct is empty.
+func noFieldSet(v reflect.Value) bool {
+	for i := 0; i < v.NumField(); i++ {
+		if !fieldEmpty(v.Field(i)) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// fieldEmpty is the zero value, or a map or slice with nothing in it.
+func fieldEmpty(f reflect.Value) bool {
+	if f.Kind() == reflect.Map || f.Kind() == reflect.Slice {
+		return f.Len() == 0
+	}
+
+	return f.IsZero()
 }
 
 // isTurnSlot reports whether an action type is one of the three per-turn slots
