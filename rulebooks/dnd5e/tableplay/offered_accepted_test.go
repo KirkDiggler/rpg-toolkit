@@ -165,6 +165,7 @@ func agreeOnTurns(t *testing.T, data tableplay.SittingData, offer tableplay.Offe
 		return
 	}
 	sweptTurns[key] = true
+	sweptCups[cup] = true
 	var dice, faces []int
 	for i := 0; i < cup; i++ {
 		dice = append(dice, i)
@@ -198,6 +199,7 @@ func agreeOnTurns(t *testing.T, data tableplay.SittingData, offer tableplay.Offe
 var (
 	turnPairsTried, turnPairsTaken int
 	sweptTurns                     = map[string]bool{}
+	sweptCups                      = map[int]bool{}
 )
 
 // asOffered is the send an offer describes, made the way the offer says: a show
@@ -357,11 +359,18 @@ func isSeatedIn(data tableplay.SittingData, member string) bool {
 	return slices.Contains(data.Seats, core.EntityID(member))
 }
 
+// walkSeeds are the seeds of the walk: the fewest of the first 24 that between
+// them reach every kind of point listed in the test (a real beat, an unseat, a
+// lone seat, others sitting out, a keep floor above the dice showing, ...), so
+// the test is small and still looks at each.
+var walkSeeds = []uint32{1, 2, 3, 5, 6, 13, 16, 21}
+
 func TestWhatTheTableOffersItAccepts(t *testing.T) {
 	seen := reached{}
 	turnPairsTried, turnPairsTaken = 0, 0
 	sweptTurns = map[string]bool{}
-	for seed := uint32(1); seed <= 24; seed++ {
+	sweptCups = map[int]bool{}
+	for _, seed := range walkSeeds {
 		w := newSeatsWalker(t, seed)
 		for op := 0; op < 12; op++ {
 			label := fmt.Sprintf("seed %d op %d", seed, op)
@@ -382,6 +391,7 @@ func TestWhatTheTableOffersItAccepts(t *testing.T) {
 	}
 	require.Positive(t, turnPairsTaken, "the walks took some listed turn of a die to a face, so the turn walk looked at something")
 	require.Greater(t, turnPairsTried, turnPairsTaken, "the walks also tried turns the table refuses")
+	require.GreaterOrEqual(t, len(sweptCups), 3, "the turn sweep covered a cheat offered with at least three cup sizes: %v", sweptCups)
 	t.Logf("turns tried: %d, taken: %d", turnPairsTried, turnPairsTaken)
 	t.Logf("points looked at: %v", map[string]int(seen))
 }
