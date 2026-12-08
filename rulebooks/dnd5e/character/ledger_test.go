@@ -542,3 +542,21 @@ func (s *SheetLedgerTestSuite) TestACharacterWhoCannotCoverCoinPaysNothing() {
 	s.Equal(1, char.GetActionEconomy().BonusActionsRemaining, "the slot is not spent either")
 	s.False(char.IsDirty())
 }
+
+// SpendPool is public and reachable outside the gate (combat.WithPools falls
+// through to it): a coin spend the wallet cannot cover is refused here too, and
+// the wallet and the sheet are left as they were.
+func (s *SheetLedgerTestSuite) TestSpendingCoinPastTheWalletChangesNothing() {
+	char := s.coinPayer(10)
+
+	// Positive first: a spend the wallet covers does move it and report it.
+	char.SpendPool(combat.CoinPool, 4)
+	s.Equal(6, char.PoolLeft(combat.CoinPool))
+	s.True(char.IsDirty())
+	markSaved(char)
+
+	char.SpendPool(combat.CoinPool, 7)
+
+	s.Equal(6, char.PoolLeft(combat.CoinPool), "a spend past the wallet leaves the wallet as it was")
+	s.False(char.IsDirty())
+}
