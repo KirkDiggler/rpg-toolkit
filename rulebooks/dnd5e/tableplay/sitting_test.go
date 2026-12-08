@@ -21,7 +21,7 @@ func (s *SittingSuite) TestSit() {
 	data := newTable(s.T(), messHall())
 	out, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: data, Member: "ana"})
 	s.Require().NoError(err)
-	s.Equal([]core.EntityID{"guard-a", "guard-b", "ana"}, out.Data.Table.Seats)
+	s.Equal([]core.EntityID{"guard-a", "guard-b", "ana"}, out.Data.Seats)
 	assertSteps(s.Require(), out.Steps, []want{{kind: tableplay.StepSat, seat: "ana"}})
 	s.Nil(out.Wallets)
 	seats := out.Steps[0].View.Seats
@@ -40,7 +40,7 @@ func (s *SittingSuite) TestSit() {
 func (s *SittingSuite) TestSitFillsEightSeats() {
 	players := []string{"p1", "p2", "p3", "p4", "p5", "p6"}
 	data := newTable(s.T(), messHall(), players...)
-	s.Len(data.Table.Seats, 8)
+	s.Len(data.Seats, 8)
 	out, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: data, Member: "p7"})
 	s.Require().ErrorIs(err, tableplay.ErrTableFull)
 	s.Nil(out)
@@ -67,7 +67,7 @@ func (s *SittingSuite) TestLeave() {
 	s.Require().NoError(err)
 	assertSteps(s.Require(), out.Steps, []want{{kind: tableplay.StepLeft, seat: "ana"}})
 	s.Nil(out.Wallets)
-	s.Equal([]core.EntityID{"guard-a", "guard-b"}, out.Data.Table.Seats)
+	s.Equal([]core.EntityID{"guard-a", "guard-b"}, out.Data.Seats)
 
 	_, err = tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "guard-a", Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrGuardSeat)

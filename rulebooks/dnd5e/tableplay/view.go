@@ -8,7 +8,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
 // View is the whole table as anyone seated sees it.
@@ -79,11 +80,13 @@ type HandSeatView struct {
 // step's view, it also carries every kept result as Past: a step carries at
 // most the last result, so the list does not repeat in every step of a hand
 // (rpg-project#1513). It returns the load error, wrapping
-// tablegame.ErrInvalidData, when the table state is not one a verb can produce.
+// tablegame.ErrInvalidData and handplay's, when the table state is not one a
+// verb can produce.
 func ViewOf(data SittingData) (View, error) {
-	table, err := tablegame.LoadTable(data.Table, data.Settings.Game.Rules)
+	data = cloneData(data)
+	table, err := openTable(data)
 	if err != nil {
-		return View{}, fmt.Errorf("tableplay: %w", err)
+		return View{}, err
 	}
 	view, err := buildView(data, table, sight{all: true})
 	if err != nil {
@@ -99,9 +102,10 @@ func ViewOf(data SittingData) (View, error) {
 // them. An empty viewer is anyone not at the table. ViewOf stays the whole
 // truth, for the author and the record.
 func ViewFor(data SittingData, viewer string) (View, error) {
-	table, err := tablegame.LoadTable(data.Table, data.Settings.Game.Rules)
+	data = cloneData(data)
+	table, err := openTable(data)
 	if err != nil {
-		return View{}, fmt.Errorf("tableplay: %w", err)
+		return View{}, err
 	}
 	view, err := buildView(data, table, sight{viewer: viewer})
 	if err != nil {
@@ -119,20 +123,20 @@ type sight struct {
 	viewer string
 }
 
+// publicViewer is the id a view for no one in particular is built for: the
+// pieces refuse a zero viewer, and no member holds this id.
+const publicViewer core.EntityID = "\x00public"
+
 // buildView reads the table as it stands into a View that shares no slice
 // with data or table.
-func buildView(data SittingData, table *tablegame.Table, who sight) (View, error) {
+func buildView(data SittingData, table *handplay.Table, who sight) (View, error) {
 	data = foldTurned(data)
-	seats, err := table.Seats()
-	if err != nil {
-		return View{}, fmt.Errorf("tableplay: %w", err)
-	}
 	v := View{
 		ID:    data.Settings.ID,
 		Name:  data.Settings.Name,
 		Game:  cloneGame(data.Settings.Game),
 		Stake: data.Settings.Stake.Copper,
-		Seats: make([]SeatView, 0, len(seats)),
+		Seats: make([]SeatView, 0, len(data.Seats)),
 		Hands: data.Hands,
 	}
 	for _, name := range data.Settings.Cheats {
@@ -142,7 +146,7 @@ func buildView(data SittingData, table *tablegame.Table, who sight) (View, error
 			}
 		}
 	}
-	for _, seat := range seats {
+	for _, seat := range data.Seats {
 		member := string(seat)
 		sv := SeatView{Member: member, SittingOut: slices.Contains(data.SittingOut, member)}
 		if isGuard(data.Settings, member) {
@@ -151,15 +155,14 @@ func buildView(data SittingData, table *tablegame.Table, who sight) (View, error
 		}
 		v.Seats = append(v.Seats, sv)
 	}
-	if button, err := table.Button(); err == nil {
-		v.Button = string(button)
-	}
-	if v.Carry, err = table.Carry(); err != nil {
-		return View{}, fmt.Errorf("tableplay: %w", err)
-	}
-	hand, err := table.Hand()
+	v.Button = string(data.Button)
+	hand, err := seatsOf(table, who)
 	switch {
-	case errors.Is(err, tablegame.ErrNoHand):
+	case errors.Is(err, handplay.ErrNotNow):
+		// between hands the carry is what the game's pot still holds.
+		if v.Carry, err = carryOf(table); err != nil {
+			return View{}, err
+		}
 		if len(data.Results) > 0 {
 			last := cloneResult(data.Results[0])
 			v.Last = &last
@@ -168,20 +171,17 @@ func buildView(data SittingData, table *tablegame.Table, who sight) (View, error
 	case err != nil:
 		return View{}, fmt.Errorf("tableplay: %w", err)
 	}
-	hv := &HandView{Pot: hand.Pot, Active: string(hand.Active), Seats: make([]HandSeatView, 0, len(hand.Seats))}
-	for _, hs := range hand.Seats {
+	hv := &HandView{Pot: hand.pot, Active: string(hand.active), Seats: make([]HandSeatView, 0, len(hand.seats))}
+	for _, hs := range hand.seats {
 		seat := HandSeatView{
-			Member: string(hs.Seat),
-			Kept:   nilIfEmpty(hs.Kept),
-			Rolled: nilIfEmpty(hs.Rolled),
-			Done:   hs.Done,
-			Total:  hs.Total,
+			Member: string(hs.seat),
+			Kept:   nilIfEmpty(hs.kept),
+			Rolled: nilIfEmpty(hs.rolled),
+			Done:   hs.done,
+			Total:  hs.total,
 		}
 		if data.Cup != nil && data.Cup.Seat == seat.Member {
 			seat.UnderCup = true
-			if !who.all && who.viewer != seat.Member {
-				seat.Rolled = nil
-			}
 		}
 		if !who.all && who.viewer == seat.Member {
 			_, seat.Watching = data.Watch[seat.Member]
@@ -195,6 +195,65 @@ func buildView(data SittingData, table *tablegame.Table, who sight) (View, error
 	}
 	v.Hand = hv
 	return v, nil
+}
+
+// carryOf is the coins the game's pot holds while no hand is open: what a split
+// did not divide, or a hand everyone left. Before the first deal it is none.
+func carryOf(table *handplay.Table) (int, error) {
+	n, err := table.Score(scorePot, "")
+	if errors.Is(err, handplay.ErrNotNow) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("tableplay: %w", err)
+	}
+
+	return n, nil
+}
+
+// sightedHand is the open hand as one audience sees it.
+type sightedHand struct {
+	pot    int
+	active core.EntityID
+	seats  []sightedSeat
+}
+
+type sightedSeat struct {
+	seat   core.EntityID
+	kept   []int
+	rolled []int
+	done   bool
+	total  int
+}
+
+// seatsOf reads the open hand as who sees it: the whole truth for the author
+// (all), and otherwise the game's view for one viewer, which shows another
+// seat's cup as a count and never as faces. It wraps ErrNotNow between hands.
+func seatsOf(table *handplay.Table, who sight) (sightedHand, error) {
+	if who.all {
+		hand, err := table.Hand()
+		if err != nil {
+			return sightedHand{}, err
+		}
+		out := sightedHand{pot: hand.Pot, active: hand.Active}
+		for _, hs := range hand.Seats {
+			out.seats = append(out.seats, sightedSeat{seat: hs.Seat, kept: hs.Kept, rolled: hs.Rolled, done: hs.Done, total: hs.Total})
+		}
+		return out, nil
+	}
+	viewer := core.EntityID(who.viewer)
+	if viewer == "" {
+		viewer = publicViewer
+	}
+	hand, err := table.ViewFor(&handplay.ViewForInput{Viewer: viewer})
+	if err != nil {
+		return sightedHand{}, err
+	}
+	out := sightedHand{pot: hand.Pot, active: hand.Active}
+	for _, hs := range hand.Seats {
+		out.seats = append(out.seats, sightedSeat{seat: hs.Seat, kept: hs.Kept, rolled: hs.Rolled, done: hs.Done, total: hs.Total})
+	}
+	return out, nil
 }
 
 func nilIfEmpty(v []int) []int {

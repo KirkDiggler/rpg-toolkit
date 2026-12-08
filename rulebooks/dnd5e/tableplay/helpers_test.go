@@ -253,3 +253,13 @@ func showIt(t *testing.T, data tableplay.SittingData, member string) tableplay.S
 	require.NoError(t, err)
 	return out.Data
 }
+
+// mustView is the whole truth of a sitting, read through ViewOf, for a test
+// that used to read the saved table: the hand, the pot and the carry.
+func mustView(d tableplay.SittingData) tableplay.View {
+	v, err := tableplay.ViewOf(d)
+	if err != nil {
+		panic(err)
+	}
+	return v
+}

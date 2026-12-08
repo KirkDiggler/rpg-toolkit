@@ -81,7 +81,9 @@ func (s *GuardCupSuite) TestASittingSavedMidHandLoadsAndContinues() {
 	s.Nil(data.Cup)
 	raw, err := json.Marshal(data)
 	s.Require().NoError(err)
-	s.NotContains(string(raw), `"cup"`)
+	var top map[string]json.RawMessage
+	s.Require().NoError(json.Unmarshal(raw, &top))
+	s.NotContains(top, "cup", "the saved sitting holds no cup of the table's")
 	var loaded tableplay.SittingData
 	s.Require().NoError(json.Unmarshal(raw, &loaded))
 	s.Equal(string(raw), marshal(s.T(), loaded), "load and save: byte-identical")

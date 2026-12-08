@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/play/pieces"
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
 // Roller is the one die source a verb rolls with.
@@ -73,7 +75,7 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	if w.data.Closed {
 		return nil, fmt.Errorf("%w", ErrTableClosed)
 	}
-	if _, err := w.table.Hand(); err == nil {
+	if w.handOpen() {
 		return nil, fmt.Errorf("%w", ErrHandOpen)
 	}
 	if err := w.refuseSeat(in.Member); err != nil {
@@ -82,7 +84,7 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	stake := w.data.Settings.Stake.Copper
 	var in2 []core.EntityID
 	dealerIn := false
-	for _, seat := range w.data.Table.Seats {
+	for _, seat := range w.data.Seats {
 		member := string(seat)
 		dealt := false
 		switch {
@@ -158,11 +160,11 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 			w.wallets = append(w.wallets, WalletChange{Member: member, Delta: -stake})
 		}
 	}
-	opened, err := w.table.OpenHand(&tablegame.OpenHandInput{Stake: stake, In: in2})
+	opened, err := w.openHand(in2, stake)
 	if err != nil {
-		return nil, fmt.Errorf("tableplay: %w", err)
+		return nil, err
 	}
-	if err := w.record(opened.Milestones, in.Member, nil); err != nil {
+	if err := w.record(opened, in.Member); err != nil {
 		return nil, err
 	}
 	for _, member := range notDealt {
@@ -229,13 +231,13 @@ func Roll(ctx context.Context, in *RollInput) (*RollOutput, error) {
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %s rolls: %w", in.Member, err)
 	}
-	rolled, err := w.table.Roll(&tablegame.RollInput{Seat: core.EntityID(in.Member), Faces: faces})
+	rolled, err := w.move(&handplay.MoveInput{Player: core.EntityID(in.Member), Move: moveRoll, Faces: faces, At: engineAt(in.At)})
 	if err != nil {
-		return nil, fmt.Errorf("tableplay: %w", err)
+		return nil, err
 	}
 	w.data.Cup = &Cup{Seat: in.Member, RolledAt: in.At}
 	w.cupper = in.Member
-	if err := w.record(rolled.Milestones, "", nil); err != nil {
+	if err := w.record(rolled.Events, ""); err != nil {
 		return nil, err
 	}
 	return &RollOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
@@ -278,7 +280,7 @@ func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 	if err := needsChecker(in.Teller, in.Checker, "Keep"); err != nil {
 		return nil, err
 	}
-	w, _, err := loadForPlay(in.Data, in.Member)
+	w, hand, err := loadForPlay(in.Data, in.Member)
 	if err != nil {
 		return nil, err
 	}
@@ -286,11 +288,14 @@ func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 	if w.data.Cup != nil {
 		return nil, fmt.Errorf("%w: %s", ErrNotShown, w.data.Cup.Seat)
 	}
-	keep, err := w.table.Keep(&tablegame.KeepInput{Seat: core.EntityID(in.Member), Picks: in.Picks})
-	if err != nil {
-		return nil, fmt.Errorf("tableplay: %w", err)
+	if err := w.mustHaveRolled(hand, in.Member); err != nil {
+		return nil, err
 	}
-	if err := w.record(keep.Milestones, "", keep); err != nil {
+	keep, err := w.move(&handplay.MoveInput{Player: core.EntityID(in.Member), Move: moveKeep, Picks: in.Picks, At: engineAt(time.Time{})})
+	if err != nil {
+		return nil, err
+	}
+	if err := w.record(keep.Events, ""); err != nil {
 		return nil, err
 	}
 	if err := w.finish(ctx, in.Roller, in.Checker); err != nil {
@@ -301,7 +306,7 @@ func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 
 // loadForPlay is the start of Roll and Keep: load, the seat checks, an open
 // hand, and the member being the active seat.
-func loadForPlay(data SittingData, member string) (*work, *tablegame.HandView, error) {
+func loadForPlay(data SittingData, member string) (*work, *handplay.HandView, error) {
 	w, err := load(data)
 	if err != nil {
 		return nil, nil, err
@@ -309,12 +314,9 @@ func loadForPlay(data SittingData, member string) (*work, *tablegame.HandView, e
 	if err := w.refuseSeat(member); err != nil {
 		return nil, nil, err
 	}
-	hand, err := w.table.Hand()
-	if errors.Is(err, tablegame.ErrNoHand) {
-		return nil, nil, fmt.Errorf("%w", ErrNoHand)
-	}
+	hand, err := w.hand()
 	if err != nil {
-		return nil, nil, fmt.Errorf("tableplay: %w", err)
+		return nil, nil, err
 	}
 	if string(hand.Active) != member {
 		return nil, nil, fmt.Errorf("%w: %s", ErrNotYourTurn, member)
@@ -364,9 +366,16 @@ func Show(_ context.Context, in *ShowInput) (*ShowOutput, error) {
 	if beat > 0 && in.At.Before(cup.RolledAt.Add(beat)) {
 		return nil, fmt.Errorf("%w: %s", ErrBeatNotPassed, in.Member)
 	}
-	hand, err := w.table.Hand()
+	// A game with no beat has nothing to be slow against.
+	slow := beat > 0 && in.At.After(cup.RolledAt.Add(2*beat))
+	// THE ENGINE'S CUP WAITS 0, so it is handed a time no earlier than the roll.
+	at := max(engineAt(in.At).UnixNano(), engineAt(cup.RolledAt).UnixNano())
+	if _, err := w.move(&handplay.MoveInput{Player: core.EntityID(in.Member), Move: moveShow, At: time.Unix(0, at).UTC()}); err != nil {
+		return nil, err
+	}
+	hand, err := w.hand()
 	if err != nil {
-		return nil, fmt.Errorf("tableplay: %w", err)
+		return nil, err
 	}
 	var faces []int
 	for _, hs := range hand.Seats {
@@ -374,8 +383,6 @@ func Show(_ context.Context, in *ShowInput) (*ShowOutput, error) {
 			faces = slices.Clone(hs.Rolled)
 		}
 	}
-	// A game with no beat has nothing to be slow against.
-	slow := beat > 0 && in.At.After(cup.RolledAt.Add(2*beat))
 	w.data.Cup = nil
 	view, err := buildView(w.data, w.table, sight{})
 	if err != nil {
@@ -384,4 +391,74 @@ func Show(_ context.Context, in *ShowInput) (*ShowOutput, error) {
 	w.steps = []Step{{Kind: StepShown, Seat: in.Member, Faces: faces, Slow: slow, View: view}}
 
 	return &ShowOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+}
+
+// openHand deals the seats in, in play order from the button, and has each pay
+// the stake, all in the one verb: the hand opens with the last stake. It returns
+// the events in the order the table has always told them.
+func (w *work) openHand(in []core.EntityID, stake int) ([]handplay.Event, error) {
+	var order []core.EntityID
+	start := slices.Index(w.data.Seats, w.data.Button)
+	for k := range w.data.Seats {
+		seat := w.data.Seats[(start+k)%len(w.data.Seats)]
+		if slices.Contains(in, seat) {
+			order = append(order, seat)
+		}
+	}
+	dealt, err := w.table.Deal(&handplay.DealInput{Players: order})
+	if err != nil {
+		return nil, fmt.Errorf("tableplay: %w", err)
+	}
+	events := dealt.Events
+	for _, seat := range order {
+		paid, err := w.table.Paid(&handplay.PaidInput{Player: seat, Amount: stake})
+		if err != nil {
+			return nil, fmt.Errorf("tableplay: %w", err)
+		}
+		events = append(events, paid.Events...)
+	}
+
+	return events, nil
+}
+
+// move makes one move of the game. A refusal the table has always given by a
+// name keeps that name (tablegame's), and the game's own stays reachable.
+func (w *work) move(in *handplay.MoveInput) (*handplay.Output, error) {
+	out, err := w.table.Move(in)
+	if err != nil {
+		return nil, oldName(err)
+	}
+
+	return out, nil
+}
+
+// oldName wraps a refusal of the game or the pieces with the sentinel the table
+// has always refused with, so errors.Is holds for both (until S15 moves them).
+func oldName(err error) error {
+	var old error
+	switch {
+	case errors.Is(err, handplay.ErrKeepTooFew):
+		old = tablegame.ErrKeepTooFew
+	case errors.Is(err, pieces.ErrBadPick):
+		return fmt.Errorf("tableplay: %w: an index of the dice is out of range or repeated (%w)", tablegame.ErrBadPick, err)
+	case errors.Is(err, pieces.ErrBadFaces):
+		old = tablegame.ErrBadDice
+	case errors.Is(err, pieces.ErrBadFace):
+		old = tablegame.ErrBadFace
+	default:
+		return fmt.Errorf("tableplay: %w", err)
+	}
+
+	return fmt.Errorf("tableplay: %w: %w", old, err)
+}
+
+// mustHaveRolled refuses a keep when the seat has nothing showing.
+func (w *work) mustHaveRolled(hand *handplay.HandView, member string) error {
+	for _, hs := range hand.Seats {
+		if string(hs.Seat) == member && len(hs.Rolled) == 0 {
+			return fmt.Errorf("tableplay: %w: %s", tablegame.ErrMustRoll, member)
+		}
+	}
+
+	return nil
 }

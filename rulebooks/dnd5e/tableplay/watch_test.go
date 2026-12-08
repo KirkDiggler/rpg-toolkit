@@ -424,7 +424,7 @@ func (s *WatchSuite) TestWatchAndTurnClearWhenTheHandCloses() {
 		Data: shown, Member: "ana", Picks: keepAll(), Roller: threes{},
 	})
 	s.Require().NoError(err)
-	s.Nil(kept.Data.Table.Hand, "the hand settled")
+	s.Nil(mustView(kept.Data).Hand, "the hand settled")
 	s.Empty(kept.Data.Watch)
 	s.Empty(kept.Data.Turns)
 	s.Empty(kept.Data.Turned)

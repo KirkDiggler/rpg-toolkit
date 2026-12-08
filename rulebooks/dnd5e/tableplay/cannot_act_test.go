@@ -81,8 +81,8 @@ func (s *CannotActSuite) TestASeatThatCannotActIsNotDealtIn() {
 	s.Empty(notDealt[0].Told, "told to every seat")
 	s.False(notDealt[0].RecordOnly)
 	s.NotContains(dataMembers(out.Data), "guard-a")
-	s.Equal(2*stake, out.Data.Table.Hand.Pot, "the pot is the stakes of those dealt in")
-	s.Contains(out.Data.Table.Seats, core.EntityID("guard-a"), "he keeps his seat")
+	s.Equal(2*stake, mustView(out.Data).Hand.Pot, "the pot is the stakes of those dealt in")
+	s.Contains(out.Data.Seats, core.EntityID("guard-a"), "he keeps his seat")
 	s.Equal(-stake, sum(out.Wallets), "only ana's stake left a wallet")
 	s.Equal(0, sum(out.Wallets)+coins(out.Data)-coins(data), "coins are conserved")
 	for _, st := range out.Steps {
@@ -100,11 +100,11 @@ func (s *CannotActSuite) TestASeatThatCannotActIsNotDealtIn() {
 // dataMembers is who is in the open hand.
 func dataMembers(d tableplay.SittingData) []string {
 	var out []string
-	if d.Table.Hand == nil {
+	if mustView(d).Hand == nil {
 		return out
 	}
-	for _, seat := range d.Table.Hand.Seats {
-		out = append(out, string(seat.Seat))
+	for _, seat := range mustView(d).Hand.Seats {
+		out = append(out, seat.Member)
 	}
 
 	return out
@@ -141,7 +141,7 @@ func (s *CannotActSuite) TestADealRefusedForTooFewSeatsTellsNobody() {
 
 	ok, err := s.deal(newTable(s.T(), messHall(), "ana"), &scriptTeller{}, threes{})
 	s.Require().NoError(err, "positive first: with the guards able to cover, the deal goes on")
-	s.NotNil(ok.Data.Table.Hand)
+	s.NotNil(mustView(ok.Data).Hand)
 }
 
 // When it is the guards' own answers that leave too few seats, the deal is not
@@ -154,7 +154,7 @@ func (s *CannotActSuite) TestADealThatTheGuardsLeaveTooShortOpensNoHand() {
 	r := failingRoller{&s.Suite}
 	out, err := s.deal(data, t, r)
 	s.Require().NoError(err)
-	s.Nil(out.Data.Table.Hand, "no hand was opened")
+	s.Nil(mustView(out.Data).Hand, "no hand was opened")
 	notDealt := stepsOf(out.Steps, tableplay.StepNotDealt)
 	s.Require().Len(notDealt, 2)
 	s.Equal("guard-a", notDealt[0].Seat)
@@ -205,7 +205,7 @@ func (s *CannotActSuite) TestASeatThatCannotActFoldsAndNothingRolls() {
 				s.False(st.Kind == tableplay.StepRolled && st.Seat == "guard-a", "nothing was rolled for him")
 			}
 			s.Equal(0, sum(out.Wallets)+coins(out.Data)-coins(data), "coins are conserved")
-			s.Contains(out.Data.Table.Seats, core.EntityID("guard-a"), "he keeps his seat")
+			s.Contains(out.Data.Seats, core.EntityID("guard-a"), "he keeps his seat")
 			s.NotContains(dataMembers(out.Data), "guard-a")
 		})
 	}

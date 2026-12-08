@@ -70,7 +70,7 @@ func (s *DataSuite) TestViewOf() {
 	s.Equal(out.Steps[len(out.Steps)-1].View, view)
 
 	bad := data
-	bad.Table.Seats = []core.EntityID{"guard-a", "guard-a"}
+	bad.Seats = []core.EntityID{"guard-a", "guard-a"}
 	_, err = tableplay.ViewOf(bad)
 	s.Require().ErrorIs(err, tablegame.ErrInvalidData)
 }

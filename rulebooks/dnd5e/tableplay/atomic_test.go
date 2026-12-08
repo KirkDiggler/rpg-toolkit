@@ -146,7 +146,7 @@ func nilStrings(v []string) []string { return append([]string(nil), v...) }
 
 func seatNames(d tableplay.SittingData) []string {
 	var out []string
-	for _, s := range d.Table.Seats {
+	for _, s := range d.Seats {
 		out = append(out, string(s))
 	}
 	return out

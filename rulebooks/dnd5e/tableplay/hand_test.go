@@ -45,9 +45,9 @@ func (s *HandSuite) TestLadysFavorHand() {
 
 	d := kept.Data
 	s.Equal(1, d.Hands)
-	s.Nil(d.Table.Hand)
-	s.Equal(0, d.Table.Carry)
-	s.Equal(core.EntityID("guard-b"), d.Table.Button)
+	s.Nil(mustView(d).Hand)
+	s.Equal(0, mustView(d).Carry)
+	s.Equal(core.EntityID("guard-b"), d.Button)
 	s.Equal(map[string]int{"guard-a": 280, "guard-b": 280}, d.Purses)
 
 	s.NotNil(kept.Steps[0].View.Hand, "kept is still inside the hand")
@@ -150,7 +150,7 @@ func (s *HandSuite) TestPlayerLeavesMidHand() {
 	s.Nil(out.Wallets)
 	s.Equal(map[string]int{"guard-a": 340, "guard-b": 280}, out.Data.Purses)
 	s.Equal(1, out.Data.Hands)
-	s.Equal([]core.EntityID{"guard-a", "guard-b"}, out.Data.Table.Seats)
+	s.Equal([]core.EntityID{"guard-a", "guard-b"}, out.Data.Seats)
 }
 
 func (s *HandSuite) TestLeaverOffTheTurnLeavesTheHandOn() {
@@ -160,7 +160,7 @@ func (s *HandSuite) TestLeaverOffTheTurnLeavesTheHandOn() {
 	out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: late.Data, Member: "bo", Roller: newRoller(s.T())})
 	s.Require().NoError(err)
 	assertSteps(s.Require(), out.Steps, []want{{kind: tableplay.StepLeft, seat: "bo"}})
-	s.NotNil(out.Data.Table.Hand)
+	s.NotNil(mustView(out.Data).Hand)
 	s.Equal(0, out.Data.Hands)
 }
 
