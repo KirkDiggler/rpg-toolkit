@@ -203,6 +203,22 @@ func (p *SpendProfile) movesNothing() bool {
 		len(p.Requires) == 0
 }
 
+// namesOnlyPools reports whether this profile's whole price is pools: something
+// is spent from a pool, and nothing else is slotted, counted, granted or
+// required. A pool is kept by a sheet, an item or a game, not by a turn, so
+// paying one needs no turn to be in — a character at a door pays coin whether
+// or not a fight is going on. An action, a bonus action, a reaction, a counted
+// capacity, a grant of either and a requirement are all read against a turn,
+// and with no turn there is nothing to count them against.
+func (p *SpendProfile) namesOnlyPools() bool {
+	return len(p.Pools) > 0 &&
+		len(p.Slots) == 0 &&
+		len(p.Capacity) == 0 &&
+		len(p.Grants) == 0 &&
+		len(p.GrantSlots) == 0 &&
+		len(p.Requires) == 0
+}
+
 // isTurnSlot reports whether an action type is one of the three per-turn slots
 // a ledger keeps. Free is the absence of a slot cost rather than a slot that
 // costs nothing, and movement is keyed capacity rather than a slot.
