@@ -14,6 +14,7 @@ import (
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster/monsters"
@@ -271,4 +272,75 @@ func TestAGivenSlotCreatesTheAccountAndEndsWithTheTurn(t *testing.T) {
 	require.NoError(t, dnd5eEvents.TurnStartTopic.On(bus).Publish(ctx,
 		dnd5eEvents.TurnStartEvent{SubjectID: m.GetID(), Round: 2}))
 	require.Equal(t, 1, m.SlotsLeft(coreCombat.ActionStandard))
+}
+
+// A monster's wallet is saved and loaded, and a monster with no coin saves no
+// wallet at all.
+func TestAMonsterWalletRoundTrips(t *testing.T) {
+	data := &monster.Data{
+		ID: "bandit-1", Name: "Bandit", HitPoints: 11, MaxHitPoints: 11, ArmorClass: 12,
+		Wallet: currency.FromGold(3),
+	}
+	m, err := monster.Load(context.Background(), data)
+	require.NoError(t, err)
+	require.Equal(t, 300, m.PoolLeft(combat.CoinPool))
+
+	raw, err := json.Marshal(m.ToData())
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"wallet":{"copper":300}`)
+
+	var back monster.Data
+	require.NoError(t, json.Unmarshal(raw, &back))
+	require.Equal(t, 300, back.Wallet.Copper)
+	reloaded, err := monster.Load(context.Background(), &back)
+	require.NoError(t, err)
+	require.Equal(t, 300, reloaded.PoolLeft(combat.CoinPool))
+
+	// A zero wallet is omitted; the wolf has no coin and its sheet says nothing.
+	empty, err := json.Marshal(freshWolf(t).ToData())
+	require.NoError(t, err)
+	require.NotContains(t, string(empty), "wallet")
+}
+
+// Paying a monster's coin lowers its wallet and marks the sheet.
+func TestAMonsterPaysCoinFromItsWallet(t *testing.T) {
+	m, err := monster.Load(context.Background(), &monster.Data{
+		ID: "bandit-1", Name: "Bandit", HitPoints: 11, MaxHitPoints: 11, ArmorClass: 12,
+		Wallet: currency.FromCopper(20),
+	})
+	require.NoError(t, err)
+	require.False(t, m.IsDirty())
+
+	require.NoError(t, combat.Pay(m, coinProfile(15)))
+
+	require.Equal(t, 5, m.PoolLeft(combat.CoinPool))
+	require.True(t, m.IsDirty())
+	require.Equal(t, 5, m.ToData().Wallet.Copper)
+}
+
+// A monster with no wallet cannot pay coin: the refusal names the pool, and
+// nothing was spent.
+func TestAMonsterWithNoWalletCannotPayCoin(t *testing.T) {
+	// The refusal is only meaningful beside a sheet that can pay the same cost.
+	rich, err := monster.Load(context.Background(), &monster.Data{
+		ID: "bandit-1", Name: "Bandit", HitPoints: 11, MaxHitPoints: 11, ArmorClass: 12,
+		Wallet: currency.FromCopper(15),
+	})
+	require.NoError(t, err)
+	require.True(t, combat.CanPay(rich, coinProfile(15)))
+
+	broke := freshWolf(t)
+	require.False(t, combat.CanPay(broke, coinProfile(15)))
+
+	err = combat.Pay(broke, coinProfile(15))
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "coin")
+	require.Contains(t, err.Error(), "15 needed, 0 left")
+	require.Equal(t, 0, broke.PoolLeft(combat.CoinPool))
+	require.False(t, broke.IsDirty())
+	require.Equal(t, 0, broke.ToData().Wallet.Copper)
+}
+
+func coinProfile(copper int) *combat.SpendProfile {
+	return &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{combat.CoinPool: copper}}
 }

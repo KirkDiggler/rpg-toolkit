@@ -100,6 +100,7 @@ func loadMonster(d *Data, policy conditionPolicy) (*Monster, error) {
 		abilityScores:    d.AbilityScores,
 		proficiencyBonus: profBonus,
 		experience:       d.Experience,
+		wallet:           d.Wallet,
 		speed:            d.Speed,
 		senses:           d.Senses,
 		targeting:        d.Targeting,

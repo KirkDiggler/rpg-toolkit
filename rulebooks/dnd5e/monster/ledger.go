@@ -7,6 +7,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/kits"
 )
 
@@ -142,12 +143,15 @@ func poolNamedIn(kit *kits.Kit, key coreResources.ResourceKey) (name string, ok 
 }
 
 // PoolLeft answers what is left in the creature's own pool that key names, and
-// zero for any other key: a cost that names a pool this creature does not keep
+// for [combat.CoinPool] the copper in its wallet, and zero for any other key: a cost that names a pool this creature does not keep
 // is refused whole rather than charged to nothing. It creates nothing and marks
 // nothing.
 //
 // Implements [combat.Ledger].
 func (m *Monster) PoolLeft(key coreResources.ResourceKey) int {
+	if key == combat.CoinPool {
+		return m.wallet.Copper
+	}
 	name, ok := m.poolNamed(key)
 	if !ok {
 		return 0
@@ -162,6 +166,15 @@ func (m *Monster) PoolLeft(key coreResources.ResourceKey) int {
 //
 // Implements [combat.Ledger].
 func (m *Monster) SpendPool(key coreResources.ResourceKey, n int) {
+	if key == combat.CoinPool {
+		// The gate checked PoolLeft first; a Sub that refuses leaves the wallet
+		// as it was rather than going negative.
+		if left, err := m.wallet.Sub(currency.FromCopper(n)); err == nil && n > 0 {
+			m.wallet = left
+			m.dirty = true
+		}
+		return
+	}
 	name, ok := m.poolNamed(key)
 	if !ok {
 		return
