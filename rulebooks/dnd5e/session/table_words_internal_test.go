@@ -73,7 +73,7 @@ var refusals = []struct {
 	{"cannot cover, sitting out", tableplay.ErrCannotCover, sittingStake(20, "char_8f3a21"), ErrCannotCover,
 		"You are sitting out of this hand, so you cannot deal it."},
 	{"cannot cover, short", tableplay.ErrCannotCover, sittingStake(20), ErrCannotCover,
-		"You cannot cover the stake of 2 silver, so you cannot be dealt in."},
+		"You are short of the 2 sp stake, so you cannot be dealt in."},
 	{"not your turn", tableplay.ErrNotYourTurn, sittingStake(20), ErrNotYourTurn,
 		"It is not your turn at this table."},
 	{"must roll", tablegame.ErrMustRoll, sittingStake(20), ErrBadTableMove,
@@ -115,8 +115,10 @@ func TestAFailureThatIsNoPlayersRefusalKeepsItsCause(t *testing.T) {
 }
 
 func TestCoinWordsReadAsCoins(t *testing.T) {
-	require.Equal(t, "0 copper", coinWords(0))
-	require.Equal(t, "2 silver", coinWords(20))
-	require.Equal(t, "1 gold, 2 silver, 3 copper", coinWords(123))
-	require.False(t, strings.Contains(coinWords(1247), "cp"))
+	require.Equal(t, "0 cp", coinWords(0))
+	require.Equal(t, "2 sp", coinWords(20))
+	require.Equal(t, "1 gp 2 sp 3 cp", coinWords(123))
+	require.Equal(t, "1 pp 2 gp 4 sp 7 cp", coinWords(1247))
+	require.Equal(t, "1 ep", coinWords(50), "the wallet's own breakdown: five silver is one electrum")
+	require.False(t, strings.Contains(coinWords(1247), "copper"), "a unit is never spelled out")
 }

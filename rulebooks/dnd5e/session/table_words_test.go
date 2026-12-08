@@ -95,7 +95,7 @@ func TestAShortDealerIsToldTheStake(t *testing.T) {
 	short.Wallet.Copper = 5
 	_, err = s.rawMove("alice", session.TableMoveDeal)
 	refusedWith(t, err, session.ErrCannotCover,
-		"table move: the stake is not covered: You cannot cover the stake of 2 silver, so you cannot be dealt in.")
+		"table move: the stake is not covered: You are 1 sp 5 cp short of the 2 sp stake, so you cannot be dealt in.")
 }
 
 func TestARollOutOfOrderIsToldInWords(t *testing.T) {
