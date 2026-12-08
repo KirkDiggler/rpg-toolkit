@@ -20,7 +20,10 @@ type MadeData struct {
 // GameData is the serializable state of a Game. The definition is
 // configuration, re-supplied to Load, and is not part of it.
 type GameData struct {
-	Players   []core.EntityID                  `json:"players"`
+	Players []core.EntityID `json:"players"`
+	// Seated is everyone who has played any hand of this game, in the order
+	// they first sat; per-player scores are held for all of them.
+	Seated    []core.EntityID                  `json:"seated"`
 	Folded    []core.EntityID                  `json:"folded,omitempty"`
 	Shared    map[string]int                   `json:"shared"`
 	PerPlayer map[string]map[core.EntityID]int `json:"per_player"`
@@ -44,6 +47,7 @@ type GameData struct {
 func (g *Game) ToData() GameData {
 	d := GameData{
 		Players:   slices.Clone(g.players),
+		Seated:    slices.Clone(g.seated),
 		Folded:    slices.Clone(g.folded),
 		Shared:    maps.Clone(g.shared),
 		PerPlayer: map[string]map[core.EntityID]int{},
@@ -79,7 +83,9 @@ func invalid(format string, args ...any) error {
 // not marked made, a hand below 1, an At that names no step (or a repeat), Over
 // naming a stranger or set outside an open, turns or round step, Reporting
 // outside a turns or round step, beside an ask, for a player not in or with a
-// move the step does not offer, and an ask outside a turns or round step.
+// move the step does not offer, an ask outside a turns or round step, and a step
+// that is over by itself with no ask open and no counts due: everyone paid,
+// every go over, its Until holding, or nobody in.
 func Load(data GameData, def Definition) (*Game, error) {
 	if err := Check(&CheckInput{Definition: def}); err != nil {
 		return nil, err
@@ -100,6 +106,17 @@ func Load(data GameData, def Definition) (*Game, error) {
 		}
 	}
 	g.players = slices.Clone(data.Players)
+	for i, p := range data.Seated {
+		if p == "" || slices.Contains(data.Seated[:i], p) {
+			return nil, invalid("seated %d is the zero ID or repeated", i)
+		}
+	}
+	for _, p := range g.players {
+		if !slices.Contains(data.Seated, p) {
+			return nil, invalid("player %s is not among those seated", p)
+		}
+	}
+	g.seated = slices.Clone(data.Seated)
 	for i, p := range data.Folded {
 		if !slices.Contains(g.players, p) {
 			return nil, invalid("folded %s is not playing", p)
@@ -145,12 +162,12 @@ func (g *Game) loadScores(data GameData) error {
 		if _, bad := data.Shared[s.Name]; bad {
 			return invalid("score %q is per player, not shared", s.Name)
 		}
-		if len(m) != len(g.players) {
-			return invalid("score %q is held for %d players of %d", s.Name, len(m), len(g.players))
+		if len(m) != len(g.seated) {
+			return invalid("score %q is held for %d players of the %d seated", s.Name, len(m), len(g.seated))
 		}
 		for p := range m {
-			if !slices.Contains(g.players, p) {
-				return invalid("score %q is held for %s, who is not playing", s.Name, p)
+			if !slices.Contains(g.seated, p) {
+				return invalid("score %q is held for %s, who never sat", s.Name, p)
 			}
 		}
 		g.per[s.Name] = maps.Clone(m)
@@ -264,6 +281,26 @@ func (g *Game) loadPosition(data GameData) error {
 	}
 	if g.ask != nil && !live {
 		return invalid("an ask is open and the game is not in a turns or round step")
+	}
+	return g.loadSettled(word)
+}
+
+// loadSettled refuses a position the runner would already have left: with no
+// ask open and no counts due, a step that is over by itself is never where a
+// saved game stands.
+func (g *Game) loadSettled(word StepWord) error {
+	if len(g.at) == 0 || g.ask != nil || g.reporting != "" {
+		return nil
+	}
+	switch {
+	case len(g.left()) == 0:
+		return invalid("nobody is in the game, and the hand would already be over")
+	case word == StepOpen && len(g.pending()) == 0:
+		return invalid("everyone still in has paid, and the open step would already have ended")
+	case (word == StepTurns || word == StepRound) && len(g.pending()) == 0:
+		return invalid("every go is over, and the step would already have ended")
+	case (word == StepTurns || word == StepRound) && g.untilHolds(g.step().Until, nil):
+		return invalid("the step's until already holds, and the step would already have ended")
 	}
 	return nil
 }

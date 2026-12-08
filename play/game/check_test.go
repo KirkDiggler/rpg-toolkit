@@ -103,7 +103,7 @@ func TestCheckRefusesASettleWithNoFromOrNoRules(t *testing.T) {
 	// positive first: a game with no settle step leaves both rules empty.
 	quiet := game.Definition{
 		Steps: []game.Step{{Word: game.StepTurns, Moves: []string{"wave"}, Done: []game.Test{{Kind: game.TestEmpty, Count: "x"}}}},
-		Moves: []game.Move{{Name: "wave"}},
+		Moves: []game.Move{{Name: "wave", OnTurn: true}},
 	}
 	require.NoError(t, check(quiet))
 
@@ -203,4 +203,57 @@ func TestCheckRefusesAMoveNoStepOffers(t *testing.T) {
 	err = check(def)
 	require.ErrorIs(t, err, game.ErrBadDefinition)
 	require.Contains(t, err.Error(), `"ghost"`)
+}
+
+func TestCheckRefusesAStepWhoseGoesCanNeverEnd(t *testing.T) {
+	chat := game.Move{Name: "chat"}
+	bet := game.Move{Name: "bet", OnTurn: true}
+	cases := map[string]struct {
+		step  game.Step
+		moves []game.Move
+		word  string
+	}{
+		"round with no moves":            {game.Step{Word: game.StepRound}, nil, "round"},
+		"round with a chat only":         {game.Step{Word: game.StepRound, Moves: []string{"chat"}}, []game.Move{chat}, "round"},
+		"turns with no moves":            {game.Step{Word: game.StepTurns, Done: []game.Test{{Kind: game.TestEmpty, Count: "x"}}}, nil, "turns"},
+		"turns with a chat only":         {game.Step{Word: game.StepTurns, Moves: []string{"chat"}, Done: []game.Test{{Kind: game.TestEmpty, Count: "x"}}}, []game.Move{chat}, "turns"},
+		"turns inside a repeat likewise": {game.Step{Word: game.StepRepeat, Until: []game.Test{{Kind: game.TestPlayersLeft, N: 1}}, Steps: []game.Step{{Word: game.StepRound, Moves: []string{"chat"}}}}, []game.Move{chat}, "round"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			err := check(game.Definition{Steps: []game.Step{tc.step}, Moves: tc.moves})
+			require.ErrorIs(t, err, game.ErrBadDefinition)
+			require.Contains(t, err.Error(), tc.word)
+			require.Contains(t, err.Error(), "OnTurn")
+		})
+	}
+	// positive first: the same round with an OnTurn move beside the chat is fine.
+	require.NoError(t, check(game.Definition{
+		Steps: []game.Step{{Word: game.StepRound, Moves: []string{"chat", "bet"}}},
+		Moves: []game.Move{chat, bet},
+	}))
+}
+
+func TestCheckLimitsARepeatsUntilToTestsThatNeedNoCounts(t *testing.T) {
+	repeat := func(until game.Test) game.Definition {
+		return game.Definition{
+			Steps:  []game.Step{{Word: game.StepRepeat, Until: []game.Test{until}, Steps: []game.Step{{Word: game.StepRound, Moves: []string{"drink"}}}}},
+			Moves:  []game.Move{{Name: "drink", OnTurn: true}},
+			Scores: []game.Score{{Name: "pot"}},
+		}
+	}
+	// positive first: the two that need no counts.
+	require.NoError(t, check(repeat(game.Test{Kind: game.TestPlayersLeft, N: 1})))
+	require.NoError(t, check(repeat(game.Test{Kind: game.TestReaches, Count: "pot", N: 10})))
+
+	for _, kind := range []game.TestKind{game.TestHolds, game.TestEmpty, game.TestNotEmpty} {
+		t.Run(string(kind), func(t *testing.T) {
+			err := check(repeat(game.Test{Kind: kind, Count: "x", N: 1}))
+			require.ErrorIs(t, err, game.ErrBadDefinition)
+			require.Contains(t, err.Error(), string(kind))
+			require.Contains(t, err.Error(), "repeat")
+			require.Contains(t, err.Error(), "players-left")
+			require.Contains(t, err.Error(), "reaches")
+		})
+	}
 }

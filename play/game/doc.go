@@ -27,6 +27,15 @@
 // when-tests over counts the caller hands in; a move with uses counts them
 // down; a move with an ask waits until Answer hands back a plain result.
 //
+// The runner always hands back a wait. When nobody is still in, the hand is over
+// at once from any step (so Fold always returns); and a repeat whose steps end a
+// whole pass without waiting on anyone while its Until does not hold cannot go
+// on: the hand is over and a RepeatCouldNotGoOn milestone names the repeat. A go
+// in a turns or round step ends only after an OnTurn move, so Check refuses a
+// step that offers none, and a repeat's Until reads only players-left or a
+// shared score, since it is read after verbs that carry no counts. A player who
+// sits a hand out keeps their scores (R28) and finds them when dealt back in.
+//
 // While an ask is open, Apply and Settle return ErrNotNow (wrapping ErrWaiting)
 // and Offered lists nothing, so the list and Apply never disagree. Fold and Add
 // stay allowed: a player pulled away must be able to fold, and a payment that

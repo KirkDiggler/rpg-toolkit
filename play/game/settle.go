@@ -32,7 +32,7 @@ type SettleOutput struct {
 }
 
 // Settle splits the settle step's From score. One player left wins all of it;
-// none left leaves it whole; otherwise the winners are the players with the best
+// otherwise (nobody left is a hand over at once, never a settle); the winners are the players with the best
 // total by the winner rule, each paid pot / winners, and the remainder stays in
 // From as the carry, so shares plus carry equal the pot and the next hand's
 // stakes join it. Winners come in the order players were given. It returns
@@ -52,8 +52,6 @@ func (g *Game) Settle(input *SettleInput) (*SettleOutput, error) {
 	out := &SettleOutput{}
 
 	switch len(in) {
-	case 0:
-		out.Carry = pot
 	case 1:
 		out.Winners = []core.EntityID{in[0]}
 		out.Shares = []Share{{Player: in[0], Amount: pot}}

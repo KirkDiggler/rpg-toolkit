@@ -42,11 +42,13 @@ var stepFields = map[StepWord]map[string]bool{
 // winner rule or tie rule outside the lists, the message naming the word and
 // listing what may be written; and ErrBadDefinition for: no steps; a move or
 // score named twice; a test that reads no count; a Uses, Sets, Into, From or
-// reaches test that names no score; an Into, From or Until-reaches that names a
+// reaches test that names no score; a repeat whose Until reads a count handed in
+// (only players-left and reaches on a shared score are allowed there); an Into, From or Until-reaches that names a
 // per-player score; a step field on a word that does not carry it (named with
 // the word); an open with no Cost or Into, a setup with no Do, a turns with no
 // Done, a repeat with no Steps or Until, a settle with no From; a step naming a
-// move the definition lacks; a move no step offers; and, when the game has a
+// move the definition lacks; a turns or round step that offers no OnTurn move
+// (its goes could never end); a move no step offers; and, when the game has a
 // settle step, an empty winner or tie rule, naming it and listing what may be
 // written. A game with no settle step may leave both empty.
 func Check(input *CheckInput) error {
@@ -54,7 +56,7 @@ func Check(input *CheckInput) error {
 		return fmt.Errorf("%w: Check", ErrNilInput)
 	}
 	d := input.Definition
-	c := &checker{shared: map[string]bool{}, moves: map[string]bool{}, offered: map[string]bool{}}
+	c := &checker{shared: map[string]bool{}, moves: map[string]bool{}, onTurn: map[string]bool{}, offered: map[string]bool{}}
 	for _, s := range d.Scores {
 		if s.Name == "" {
 			return fmt.Errorf("%w: a score has no name", ErrBadDefinition)
@@ -72,6 +74,7 @@ func Check(input *CheckInput) error {
 			return fmt.Errorf("%w: move %q is named twice", ErrBadDefinition, m.Name)
 		}
 		c.moves[m.Name] = true
+		c.onTurn[m.Name] = m.OnTurn
 		for _, ref := range []struct{ what, name string }{{"uses", m.Uses}, {"sets", m.Sets}} {
 			if _, ok := c.shared[ref.name]; ref.name != "" && !ok {
 				return fmt.Errorf("%w: move %q %s %q, which is no score", ErrBadDefinition, m.Name, ref.what, ref.name)
@@ -116,6 +119,7 @@ func Check(input *CheckInput) error {
 type checker struct {
 	shared  map[string]bool // score name -> shared
 	moves   map[string]bool
+	onTurn  map[string]bool
 	offered map[string]bool
 }
 
@@ -192,17 +196,30 @@ func (c *checker) step(s Step) error {
 			return err
 		}
 	}
+	goesEnd := false
 	for _, name := range s.Moves {
+		goesEnd = goesEnd || c.onTurn[name]
 		if !c.moves[name] {
 			return fmt.Errorf("%w: step %q offers move %q, which the game does not define", ErrBadDefinition, s.Word, name)
 		}
 		c.offered[name] = true
+	}
+	if (s.Word == StepTurns || s.Word == StepRound) && !goesEnd {
+		return fmt.Errorf("%w: a %q step offers no OnTurn move, so no go can end", ErrBadDefinition, s.Word)
 	}
 	if err := c.tests(s.Done, false); err != nil {
 		return err
 	}
 	if err := c.tests(s.Until, true); err != nil {
 		return err
+	}
+	if s.Word == StepRepeat {
+		for _, t := range s.Until {
+			if t.Kind != TestPlayersLeft && t.Kind != TestReaches {
+				return fmt.Errorf("%w: a repeat's until reads %q, which needs a count handed in; a repeat is ended by verbs that carry none: write %s (on a shared score)",
+					ErrBadDefinition, t.Kind, join(TestPlayersLeft, TestReaches))
+			}
+		}
 	}
 	return c.steps(s.Steps)
 }

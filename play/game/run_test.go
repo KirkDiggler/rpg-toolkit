@@ -298,8 +298,48 @@ func TestNextHandResetsPerHandAndKeepsTheRest(t *testing.T) {
 	require.Contains(t, offered(t, g, bo, empty), "watch", "a folded player is back in")
 	require.Equal(t, 2, score(t, g, "wins", ana), "a per-player score that is not per hand stays for a player who stays")
 	require.Equal(t, 0, score(t, g, "wins", bo), "and starts at Start for a new player")
-	_, err = g.Score(&game.ScoreInput{Name: "wins", Player: cy})
-	require.ErrorIs(t, err, game.ErrNotInGame, "cy left the game and her score is dropped")
+}
+
+func TestAPlayerWhoSitsOutAHandKeepsTheirScoresAndFindsThemWhenDealtBackIn(t *testing.T) {
+	def := ladys()
+	def.Scores = append(def.Scores, game.Score{Name: "wins", PerPlayer: true})
+	g := newGame(t, def, ana, bo, cy)
+	_, err := g.Add(&game.AddInput{Score: "wins", Player: cy, Amount: 5})
+	require.NoError(t, err)
+	_, err = g.EndHand(&game.EndHandInput{})
+	require.NoError(t, err)
+
+	_, err = g.NextHand(&game.NextHandInput{Players: []core.EntityID{ana, bo}})
+	require.NoError(t, err)
+	require.Equal(t, 5, score(t, g, "wins", cy), "a player sitting out keeps what they have")
+	require.Equal(t, 3, score(t, g, "palm-uses", cy), "and a per-hand score is at its start for them too")
+	_, err = g.Offered(&game.OfferedInput{Player: cy, Active: ana, Counts: empty})
+	require.ErrorIs(t, err, game.ErrNotInGame, "but they are not playing this hand")
+
+	_, err = g.EndHand(&game.EndHandInput{})
+	require.NoError(t, err)
+	_, err = g.NextHand(&game.NextHandInput{Players: []core.EntityID{ana, bo, cy}})
+	require.NoError(t, err)
+	require.Equal(t, 5, score(t, g, "wins", cy), "dealt back in, cy finds them")
+
+	// the save carries them, and Load refuses a save that loses them.
+	raw, err := json.Marshal(g.ToData())
+	require.NoError(t, err)
+	var data game.GameData
+	require.NoError(t, json.Unmarshal(raw, &data))
+	back, err := game.Load(data, def)
+	require.NoError(t, err)
+	require.Equal(t, g.ToData(), back.ToData())
+
+	_, err = g.EndHand(&game.EndHandInput{})
+	require.NoError(t, err)
+	_, err = g.NextHand(&game.NextHandInput{Players: []core.EntityID{ana, bo}})
+	require.NoError(t, err)
+	out := g.ToData()
+	require.Contains(t, out.Seated, cy)
+	delete(out.PerPlayer["wins"], cy)
+	_, err = game.Load(out, def)
+	require.ErrorIs(t, err, game.ErrInvalidData, "a score held for someone seated must not be lost")
 }
 
 func TestNextHandRefusesPlayersAsNewDoes(t *testing.T) {

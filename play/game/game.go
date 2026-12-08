@@ -31,6 +31,7 @@ type madeKey struct {
 type Game struct {
 	def        Definition
 	players    []core.EntityID
+	seated     []core.EntityID // everyone who has played any hand, in the order they first sat
 	folded     []core.EntityID
 	shared     map[string]int
 	per        map[string]map[core.EntityID]int
@@ -41,6 +42,7 @@ type Game struct {
 	over       []core.EntityID // players whose go is over, or who have paid
 	reporting  core.EntityID   // the player whose counts the game waits on
 	reportMove string          // the move that player made
+	reent      map[string]int  // repeat re-entries in the verb being run
 }
 
 // NewInput is the input to New.
@@ -67,6 +69,7 @@ func New(input *NewInput) (*Game, error) {
 	g := &Game{
 		def:     input.Definition.clone(),
 		players: slices.Clone(input.Players),
+		seated:  slices.Clone(input.Players),
 		shared:  map[string]int{},
 		per:     map[string]map[core.EntityID]int{},
 		hand:    1,
@@ -161,6 +164,20 @@ func (g *Game) holds(t Test, p core.EntityID, counts map[string]int) (bool, erro
 	default: // TestNotEmpty
 		return v > 0, nil
 	}
+}
+
+// needCounts returns ErrInvalidData when a test reads a count that counts lacks,
+// whether or not an earlier test already fails.
+func needCounts(tests []Test, counts map[string]int) error {
+	for _, t := range tests {
+		switch t.Kind {
+		case TestHolds, TestEmpty, TestNotEmpty:
+			if _, err := count(counts, t.Count); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (g *Game) all(tests []Test, p core.EntityID, counts map[string]int) (bool, error) {
@@ -361,8 +378,8 @@ type AddOutput struct {
 // Add changes a score by Amount, which may be negative. It is allowed at any
 // wait: a payment that landed must be countable. It returns ErrNilInput,
 // ErrBadDefinition for a score the definition lacks, ErrBadPlayer for a
-// per-player score with no player, and ErrNotInGame for a player who is not
-// playing. A step whose Until reads the score may end.
+// per-player score with no player, and ErrNotInGame for a player who never sat
+// at the game. A step whose Until reads the score may end.
 func (g *Game) Add(input *AddInput) (*AddOutput, error) {
 	if input == nil {
 		return nil, fmt.Errorf("%w: Add", ErrNilInput)
@@ -389,7 +406,7 @@ func (g *Game) scoreOwner(name string, p core.EntityID) (core.EntityID, error) {
 	if p == "" {
 		return "", fmt.Errorf("%w: score %q is per player", ErrBadPlayer, name)
 	}
-	if !slices.Contains(g.players, p) {
+	if !slices.Contains(g.seated, p) {
 		return "", fmt.Errorf("%w: %s", ErrNotInGame, p)
 	}
 	return p, nil
@@ -441,7 +458,8 @@ type ScoreInput struct {
 
 // Score reads a score. Player is read only for a per-player score. It returns
 // ErrNilInput, ErrBadDefinition for a score the definition lacks, ErrBadPlayer
-// for a per-player score with no player, and ErrNotInGame for a stranger.
+// for a per-player score with no player, and ErrNotInGame for someone who never
+// sat at the game; a player sitting out a hand can still be read.
 func (g *Game) Score(input *ScoreInput) (int, error) {
 	if input == nil {
 		return 0, fmt.Errorf("%w: Score", ErrNilInput)

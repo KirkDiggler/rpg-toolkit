@@ -31,6 +31,10 @@ const (
 	HandStarted MilestoneKind = "hand_started"
 	// HandEnded marks a hand ended; Amount is its number.
 	HandEnded MilestoneKind = "hand_ended"
+	// RepeatCouldNotGoOn marks a repeat at At whose steps ended a whole pass
+	// without waiting on anyone while its Until did not hold: the game goes to
+	// the hand wait rather than loop.
+	RepeatCouldNotGoOn MilestoneKind = "repeat_could_not_go_on"
 	// AskCancelled marks the ask Key dropped because the player it waited on
 	// folded.
 	AskCancelled MilestoneKind = "ask_cancelled"

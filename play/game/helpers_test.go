@@ -102,7 +102,13 @@ func offered(t *testing.T, g *game.Game, player core.EntityID, counts map[string
 	t.Helper()
 	out, err := g.Offered(&game.OfferedInput{Player: player, Active: ana, Counts: counts})
 	require.NoError(t, err)
-	return out
+	var kept []string
+	for _, m := range out {
+		if m != "pass" { // the OnTurn move turnsOf adds so a step's goes can end
+			kept = append(kept, m)
+		}
+	}
+	return kept
 }
 
 func score(t *testing.T, g *game.Game, name string, player core.EntityID) int {

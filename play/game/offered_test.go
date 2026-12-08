@@ -37,7 +37,10 @@ func TestOfferedRefusesACountNotHandedIn(t *testing.T) {
 	require.Contains(t, err.Error(), "cup")
 }
 
+// turnsOf is a turns step offering moves, and a "pass" that is OnTurn so the
+// step's goes can end; offered leaves "pass" out of what it returns.
 func turnsOf(moves ...game.Move) game.Definition {
+	moves = append(moves, game.Move{Name: "pass", OnTurn: true})
 	names := make([]string, len(moves))
 	for i, m := range moves {
 		names[i] = m.Name
@@ -120,14 +123,14 @@ func TestAMoveMadeOncePerHandIsOfferedOnce(t *testing.T) {
 
 func TestAHoldsTestBeyondNDoesNotHold(t *testing.T) {
 	g := newGame(t, ladys(), ana, bo)
-	_, err := apply(g, ana, "palm")
+	_, err := apply(g, ana, "keep")
 	require.NoError(t, err)
 	_, err = g.Advance(&game.AdvanceInput{Player: ana, Counts: map[string]int{"kept": 6}})
 	require.NoError(t, err)
 	require.Equal(t, game.WaitMoves, next(t, g).Kind)
 	require.Contains(t, next(t, g).Players, ana, "six kept is not five: the go is not over")
 
-	_, err = apply(g, ana, "palm")
+	_, err = apply(g, ana, "keep")
 	require.NoError(t, err)
 	_, err = g.Advance(&game.AdvanceInput{Player: ana, Counts: map[string]int{"kept": 5}})
 	require.NoError(t, err)

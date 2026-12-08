@@ -156,18 +156,53 @@ func (g *Game) leave(counts map[string]int, ms *[]Milestone) {
 		if g.untilHolds(g.step().Until, counts) {
 			continue // the repeat itself ends
 		}
+		key := fmt.Sprint(g.at)
+		if g.reent == nil {
+			g.reent = map[string]int{}
+		}
+		g.reent[key]++
+		if g.reent[key] > 1 {
+			// a whole pass ended without waiting on anyone, and nothing a caller
+			// can do changes what the next pass will find.
+			*ms = append(*ms, Milestone{Kind: RepeatCouldNotGoOn, At: slices.Clone(g.at), Word: StepRepeat})
+			g.endSteps(ms)
+			return
+		}
 		g.at = append(g.at, 0)
 		g.enter(ms)
 		return
 	}
 }
 
+// endSteps ends every step in progress, innermost first, drops any wait and
+// leaves the game at the hand wait.
+func (g *Game) endSteps(ms *[]Milestone) {
+	for n := len(g.at); n > 0; n-- {
+		*ms = append(*ms, Milestone{Kind: StepEnded, At: slices.Clone(g.at[:n]), Word: g.stepAt(g.at[:n]).Word})
+	}
+	g.at, g.over, g.ask = nil, nil, nil
+	g.reporting, g.reportMove = "", ""
+}
+
 // progress ends every step that is over by itself: a payment step when all
 // still in have paid; a turns or round step when all still in have ended their
 // go, or its Until holds. It waits while an ask or counts are due. Counts are
 // those of the call that caused it, and may be nil.
+//
+// When nobody is still in the hand is over at once, from any step; and a repeat
+// that ends a whole pass without waiting while its Until does not hold cannot
+// go on, so the hand is over too, with RepeatCouldNotGoOn. The runner therefore
+// always hands back a wait.
 func (g *Game) progress(counts map[string]int, ms *[]Milestone) {
-	for len(g.at) > 0 && g.ask == nil && g.reporting == "" {
+	defer func() { g.reent = nil }()
+	for len(g.at) > 0 {
+		if len(g.left()) == 0 {
+			g.endSteps(ms)
+			return
+		}
+		if g.ask != nil || g.reporting != "" {
+			return
+		}
 		s := g.step()
 		ended := false
 		switch s.Word {
@@ -201,7 +236,9 @@ type AdvanceOutput struct {
 // it ends their go after an OnTurn move (GoEnded). It ends the step when every
 // player still in has ended their go, or its Until holds. It returns
 // ErrNilInput; ErrNotNow unless the game waits on this player's counts; and
-// ErrInvalidData when a Done test reads a count that Counts lacks.
+// ErrInvalidData when a Done or Until test of the step reads a count that
+// Counts lacks, before anything changes. Verbs that carry no counts skip an
+// Until count test.
 func (g *Game) Advance(input *AdvanceInput) (*AdvanceOutput, error) {
 	if input == nil {
 		return nil, fmt.Errorf("%w: Advance", ErrNilInput)
@@ -213,16 +250,23 @@ func (g *Game) Advance(input *AdvanceInput) (*AdvanceOutput, error) {
 		return nil, fmt.Errorf("%w: Advance for %s, and the game waits on the counts of %s", ErrNotNow, input.Player, g.reporting)
 	}
 	ends := false
-	switch s := g.step(); s.Word {
+	m, _ := g.def.move(g.reportMove)
+	s := g.step()
+	if err := needCounts(s.Until, input.Counts); err != nil {
+		return nil, err
+	}
+	switch s.Word {
 	case StepTurns:
+		if err := needCounts(s.Done, input.Counts); err != nil {
+			return nil, err
+		}
 		ok, err := g.all(s.Done, input.Player, input.Counts)
 		if err != nil {
 			return nil, err
 		}
-		ends = ok
+		ends = ok && m.OnTurn && !slices.Contains(g.over, input.Player)
 	case StepRound:
-		m, _ := g.def.move(g.reportMove)
-		ends = m.OnTurn
+		ends = m.OnTurn && !slices.Contains(g.over, input.Player)
 	}
 	var ms []Milestone
 	g.reporting, g.reportMove = "", ""

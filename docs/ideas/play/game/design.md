@@ -45,6 +45,10 @@ any other word with `ErrUnknownWord`, naming it and listing what may be written.
 - **R16** — `Settle` splits the step's `From` score; the remainder stays in it. `NextHand` resets `PerHand` scores and keeps the rest (a per-player score stays for a player who stays, starts at `Start` for a new one, is dropped for one who left).
 - **R17** — `GameData` saves `Hand`, `At`, `Over`, `Reporting` and `ReportingMove`; `Next` is derived on load. `Load` refuses a position no verb can produce.
 
+- **R18** — The runner always hands back a wait. Nobody still in ends the hand at once, from any step. A `repeat` that ends a whole pass without waiting while its `Until` does not hold ends the hand with `RepeatCouldNotGoOn` (its position), no error. `New` obeys the same two rules.
+- **R19** — A go ends only after an `OnTurn` move (and only once); `Check` refuses a `turns` or `round` that offers none. In `Advance`, a count a `Done` or `Until` test reads that was not handed in is `ErrInvalidData`; verbs without counts skip an `Until` count test. A `repeat`'s `Until` is limited to `players-left` and `reaches` on a shared score.
+- **R20** — `NextHand` keeps every score that is not per hand for everyone who ever sat (`GameData.Seated`); a player out of a hand is not playing but keeps their scores. `Load` refuses a position the runner would already have left.
+
 ## Verbs
 
 - `Offered` lists the moves a player may make: each `When` holds against `Counts` and the scores, `Uses` is above zero, a once-per-hand move is not yet made, an `OnTurn` move is for the `Active` player.

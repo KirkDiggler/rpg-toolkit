@@ -22,6 +22,12 @@ Slice [rpg-project#1610](https://github.com/KirkDiggler/rpg-project/issues/1610)
 - Amendment: `Apply`, `Advance`, `Paid`, `SetUp`, `Settle` and `NextHand` at the wrong wait return `ErrNotNow` naming both waits; an open ask also wraps `ErrWaiting`, so the review's `ErrWaiting` tests stand — [amendment](https://github.com/KirkDiggler/rpg-project/issues/1610).
 - Amendment: a non-`OnTurn` move is offered to any player still in, and an `OnTurn` move is not offered to a player whose go is over — [amendment](https://github.com/KirkDiggler/rpg-project/issues/1610).
 - Amendment: `Check` requires winner and tie rules only when the game has a `settle` step (it replaces the rule keyed on `Pot`) — [amendment](https://github.com/KirkDiggler/rpg-project/issues/1610).
+- Second review: when nobody is still in the hand is over at once from any step, and a repeat that ends a whole pass without waiting while its `Until` does not hold ends the hand with a `RepeatCouldNotGoOn` milestone naming it, no error; a repeat re-entered twice in one verb counts as such a pass, because nothing a caller can do changes what the next pass finds. `New` returns no milestones, so the caller learns of it from `Next` being the hand wait — [review of PR 2865](https://github.com/KirkDiggler/rpg-toolkit/pull/2865).
+- Second review: a go ends only after an `OnTurn` move, once; `Check` refuses a turns or round step that offers no `OnTurn` move — [review of PR 2865](https://github.com/KirkDiggler/rpg-toolkit/pull/2865).
+- Second review: `NextHand` keeps a per-player score that is not per hand for a player sitting out, as design R28 says; the save gains `Seated`, and `Score` reads for anyone who ever sat — [design R28](https://github.com/KirkDiggler/rpg-project/blob/design/base-game/ideas/base-game/design.md#rulings).
+- Second review: in `Advance` a count a `Done` or `Until` test reads that was not handed in is `ErrInvalidData`, before anything changes — [review of PR 2865](https://github.com/KirkDiggler/rpg-toolkit/pull/2865).
+- Second review: a repeat's `Until` is limited to `players-left` and `reaches` on a shared score, because it is read after verbs that carry no counts — [review of PR 2865](https://github.com/KirkDiggler/rpg-toolkit/pull/2865).
+- Second review: `Load` refuses a step that is over by itself with no ask open and no counts due; `EndHand` emits `AskCancelled` for an open ask — [review of PR 2865](https://github.com/KirkDiggler/rpg-toolkit/pull/2865).
 
 ## Found
 
@@ -33,6 +39,7 @@ Slice [rpg-project#1610](https://github.com/KirkDiggler/rpg-project/issues/1610)
 
 ## Mistaken
 
+- The runner could loop forever (all players folded; a repeat that never ends) and a non-OnTurn move could end a go twice and make the save unloadable; the second review found both, and each now has a test that fails under a short deadline instead of hanging — [review of PR 2865](https://github.com/KirkDiggler/rpg-toolkit/pull/2865).
 - The first version accepted a per-player pot and a settle-step game with no winner rule, and listed moves `Apply` refused; the review caught all three and three surviving mutants, now killed by tests — [review of PR 2865](https://github.com/KirkDiggler/rpg-toolkit/pull/2865).
 - A first shell command with a failed `cd` wrote five test files into the workspace root; moved into the module before any commit, nothing was committed from there — [rpg-project#1610](https://github.com/KirkDiggler/rpg-project/issues/1610).
 
@@ -40,7 +47,7 @@ Slice [rpg-project#1610](https://github.com/KirkDiggler/rpg-project/issues/1610)
 
 ```
 $ env -C play/game go test -race -count=1 ./...
-ok  	github.com/KirkDiggler/rpg-toolkit/play/game	1.066s
+ok  	github.com/KirkDiggler/rpg-toolkit/play/game	1.073s
 $ env -C play/game go vet ./...
 (no output)
 $ env -C play/game golangci-lint run ./...
@@ -49,7 +56,7 @@ $ scripts/check-knowledge-map.sh
 ✓ all 32 modules appear exactly once, in the nearest of 3 knowledge maps (. play rulebooks/dnd5e)
 ```
 
-Mutants re-run against the review's three survivors (holds as `>=`, players-left as `>=`, `When` not cloned) and the amendment's: a repeat that always ends, a turns `Until` ignored, per-hand scores not reset (per-player and shared), once-per-hand marks not cleared, every move offered, Apply of another step's move, a round go that never ends, the remainder lost at settle. Each fails a test.
+Mutants re-run against the review's three survivors (holds as `>=`, players-left as `>=`, `When` not cloned) and the amendment's: a repeat that always ends, a turns `Until` ignored, per-hand scores not reset (per-player and shared), once-per-hand marks not cleared, every move offered, Apply of another step's move, a round go that never ends, the remainder lost at settle. Each fails a test. The second review's two survivors (a round ending a go on any move; `EndHand` keeping the player whose counts are due) now fail `TestInARoundOnlyAnOnTurnMoveEndsAGo` and `TestEndHandWhileCountsAreDueLeavesNothingWaiting`.
 
 Gaps reported: [map file gap](https://github.com/KirkDiggler/rpg-project/issues/1610) (not blocking; resolved by the lead's instruction). Tag `play/game/v0.1.0` is cut by the merge, not by this PR.
 

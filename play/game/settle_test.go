@@ -102,18 +102,6 @@ func TestSettleLeavesAFoldedPlayerOutOfTheCount(t *testing.T) {
 	require.ErrorIs(t, err, game.ErrNotInGame, "a folded player has no total")
 }
 
-func TestSettleWithEveryoneFoldedKeepsThePotWhole(t *testing.T) {
-	g := withPot(t, settleDef(), 20, ana, bo)
-	for _, p := range []core.EntityID{ana, bo} {
-		_, err := g.Fold(&game.FoldInput{Player: p})
-		require.NoError(t, err)
-	}
-	out := settle(t, g, nil)
-	require.Empty(t, out.Winners)
-	require.Equal(t, 20, out.Carry)
-	require.Equal(t, 20, score(t, g, "pot", ana))
-}
-
 func TestSettleRefusesWhatItCannotSettle(t *testing.T) {
 	g := withPot(t, settleDef(), 25, ana, bo)
 	before := g.ToData()
