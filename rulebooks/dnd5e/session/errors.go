@@ -1013,6 +1013,12 @@ var (
 	// a table that is closed.
 	ErrTableClosed = errors.New("table closed to play")
 
+	// ErrTableFromBeforeTheChange is returned by TableMove and Tables for a
+	// table whose sitting was saved before the table held its guards' coin on
+	// their sheets (the old shape, which is never migrated and never reset).
+	// The rest of the run works.
+	ErrTableFromBeforeTheChange = errors.New("table saved before the table changed")
+
 	// ErrCannotCover is returned by TableMove when the dealer cannot be dealt
 	// in: their coins do not cover the stake, or they are sitting out.
 	ErrCannotCover = errors.New("the stake is not covered")

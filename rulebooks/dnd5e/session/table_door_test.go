@@ -5,6 +5,8 @@ package session_test
 
 import (
 	"context"
+	"encoding/json"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -211,4 +213,48 @@ func TestASeatedPlayerPaysCoinWithNoTurnAndNothingOfATurn(t *testing.T) {
 	_, held := door.HeldCoin("bob")
 	require.False(t, held, "and bob's coin was never touched")
 	require.Equal(t, 100, s.coins("bob"))
+}
+
+// oldSitting is a table saved by this module at rulebooks/dnd5e/session
+// v0.275.2, mid-hand: the stored form of the sitting before the table held its
+// guards' coin on their sheets (it carries `purses`).
+func oldSitting(t *testing.T) tableplay.SittingData {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/table_sitting_v0.275.2.json")
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"purses"`, "precondition: the fixture is the old shape")
+	var sitting tableplay.SittingData
+	require.NoError(t, json.Unmarshal(raw, &sitting))
+
+	return sitting
+}
+
+func TestATableSavedBeforeTheChangeIsRefusedWithASentence(t *testing.T) {
+	const words = "This table was saved before the table changed; start a new run to play at it."
+	s := newTableScene(t)
+	read, err := s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "alice"})
+	require.NoError(t, err)
+	require.Len(t, read.Tables, 1, "positive first: a fresh run's table answers")
+	s.move("alice", session.TableMoveSit)
+
+	s.sess.byID["sess"].Tables[0] = oldSitting(t)
+	stored := asJSON(t, s.sess.byID["sess"].Tables)
+	saves := s.sess.saves
+
+	for _, kind := range []session.TableMoveKind{
+		session.TableMoveSit, session.TableMoveDeal, session.TableMoveRoll, session.TableMoveLeave,
+	} {
+		_, err = s.rawMove("alice", kind)
+		refusedWith(t, err, session.ErrTableFromBeforeTheChange, "table move: table saved before the table changed: "+words)
+	}
+	_, err = s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "alice"})
+	refusedWith(t, err, session.ErrTableFromBeforeTheChange, "tables: table saved before the table changed: "+words)
+
+	require.Equal(t, stored, asJSON(t, s.sess.byID["sess"].Tables), "it is not migrated and not reset")
+	require.Equal(t, saves, s.sess.saves, "and nothing was saved")
+
+	// THE REST OF THE RUN WORKS: a member leaves the run past the old table.
+	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	require.NoError(t, err)
+	require.Equal(t, stored, asJSON(t, s.sess.byID["sess"].Tables), "still the old table, untouched")
 }

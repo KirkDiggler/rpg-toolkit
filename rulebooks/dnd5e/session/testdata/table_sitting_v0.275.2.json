@@ -1,0 +1,308 @@
+{
+  "settings": {
+    "id": "mess-hall-table",
+    "name": "The mess hall table",
+    "game": {
+      "id": "ladys-favor",
+      "name": "Lady's Favor",
+      "rules": {
+        "Dice": 5,
+        "Sides": 6,
+        "KeepAtLeast": 1,
+        "FaceScores": [
+          1,
+          2,
+          0,
+          4,
+          5,
+          6
+        ],
+        "Low": true
+      },
+      "slots": [
+        "Wish",
+        "Wager",
+        "Leap",
+        "Favor",
+        "Fortune"
+      ]
+    },
+    "stake": {
+      "copper": 20
+    },
+    "seats": [
+      {
+        "member": "guard-1",
+        "purse": {
+          "copper": 300
+        }
+      },
+      {
+        "member": "guard-2",
+        "purse": {
+          "copper": 300
+        }
+      }
+    ]
+  },
+  "seats": [
+    "guard-1",
+    "guard-2",
+    "alice",
+    "bob"
+  ],
+  "button": "guard-1",
+  "play": {
+    "game": {
+      "players": [
+        "guard-1",
+        "guard-2",
+        "alice",
+        "bob"
+      ],
+      "seated": [
+        "guard-1",
+        "guard-2",
+        "alice",
+        "bob"
+      ],
+      "shared": {
+        "pot": 80
+      },
+      "per_player": {
+        "watch": {
+          "alice": 0,
+          "bob": 0,
+          "guard-1": 0,
+          "guard-2": 0
+        }
+      },
+      "hand": 1,
+      "at": [
+        1
+      ],
+      "over": [
+        "guard-1",
+        "guard-2"
+      ]
+    },
+    "board": {
+      "Players": [
+        {
+          "Player": "guard-1",
+          "Places": [
+            {
+              "Place": "unrolled",
+              "Pieces": null,
+              "Filled": false,
+              "FilledAt": "0001-01-01T00:00:00Z"
+            },
+            {
+              "Place": "cup",
+              "Pieces": null,
+              "Filled": true,
+              "FilledAt": "1970-01-01T00:00:00Z"
+            },
+            {
+              "Place": "showing",
+              "Pieces": null,
+              "Filled": false,
+              "FilledAt": "0001-01-01T00:00:00Z"
+            },
+            {
+              "Place": "kept",
+              "Pieces": [
+                {
+                  "Source": "d6",
+                  "Face": 0
+                },
+                {
+                  "Source": "d6",
+                  "Face": 0
+                },
+                {
+                  "Source": "d6",
+                  "Face": 0
+                },
+                {
+                  "Source": "d6",
+                  "Face": 0
+                },
+                {
+                  "Source": "d6",
+                  "Face": 0
+                }
+              ],
+              "Filled": false,
+              "FilledAt": "0001-01-01T00:00:00Z"
+            }
+          ]
+        },
+        {
+          "Player": "guard-2",
+          "Places": [
+            {
+              "Place": "unrolled",
+              "Pieces": null,
+              "Filled": false,
+              "FilledAt": "0001-01-01T00:00:00Z"
+            },
+            {
+              "Place": "cup",
+              "Pieces": null,
+              "Filled": true,
+              "FilledAt": "1970-01-01T00:00:00Z"
+            },
+            {
+              "Place": "showing",
+              "Pieces": null,
+              "Filled": false,
+              "FilledAt": "0001-01-01T00:00:00Z"
+            },
+            {
+              "Place": "kept",
+              "Pieces": [
+                {
+                  "Source": "d6",
+                  "Face": 2
+                },
+                {
+                  "Source": "d6",
+                  "Face": 0
+                },
+                {
+                  "Source": "d6",
+                  "Face": 2
+                },
+                {
+                  "Source": "d6",
+                  "Face": 0
+                },
+                {
+                  "Source": "d6",
+                  "Face": 2
+                }
+              ],
+              "Filled": false,
+              "FilledAt": "0001-01-01T00:00:00Z"
+            }
+          ]
+        },
+        {
+          "Player": "alice",
+          "Places": [
+            {
+              "Place": "unrolled",
+              "Pieces": [
+                {
+                  "Source": "d6",
+                  "Face": -1
+                },
+                {
+                  "Source": "d6",
+                  "Face": -1
+                },
+                {
+                  "Source": "d6",
+                  "Face": -1
+                },
+                {
+                  "Source": "d6",
+                  "Face": -1
+                },
+                {
+                  "Source": "d6",
+                  "Face": -1
+                }
+              ],
+              "Filled": false,
+              "FilledAt": "0001-01-01T00:00:00Z"
+            },
+            {
+              "Place": "cup",
+              "Pieces": null,
+              "Filled": false,
+              "FilledAt": "0001-01-01T00:00:00Z"
+            },
+            {
+              "Place": "showing",
+              "Pieces": null,
+              "Filled": false,
+              "FilledAt": "0001-01-01T00:00:00Z"
+            },
+            {
+              "Place": "kept",
+              "Pieces": null,
+              "Filled": false,
+              "FilledAt": "0001-01-01T00:00:00Z"
+            }
+          ]
+        },
+        {
+          "Player": "bob",
+          "Places": [
+            {
+              "Place": "unrolled",
+              "Pieces": [
+                {
+                  "Source": "d6",
+                  "Face": -1
+                },
+                {
+                  "Source": "d6",
+                  "Face": -1
+                },
+                {
+                  "Source": "d6",
+                  "Face": -1
+                },
+                {
+                  "Source": "d6",
+                  "Face": -1
+                },
+                {
+                  "Source": "d6",
+                  "Face": -1
+                }
+              ],
+              "Filled": false,
+              "FilledAt": "0001-01-01T00:00:00Z"
+            },
+            {
+              "Place": "cup",
+              "Pieces": null,
+              "Filled": false,
+              "FilledAt": "0001-01-01T00:00:00Z"
+            },
+            {
+              "Place": "showing",
+              "Pieces": null,
+              "Filled": false,
+              "FilledAt": "0001-01-01T00:00:00Z"
+            },
+            {
+              "Place": "kept",
+              "Pieces": null,
+              "Filled": false,
+              "FilledAt": "0001-01-01T00:00:00Z"
+            }
+          ]
+        }
+      ]
+    },
+    "clock": {
+      "order": [
+        "guard-1",
+        "guard-2",
+        "alice",
+        "bob"
+      ],
+      "active_idx": 2,
+      "round": 1
+    }
+  },
+  "purses": {
+    "guard-1": 280,
+    "guard-2": 280
+  }
+}
