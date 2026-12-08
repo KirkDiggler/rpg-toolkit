@@ -62,6 +62,7 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 		return nil, translate(err)
 	}
 	views := make([]tableplay.View, 0, len(data.Tables))
+	offers := make(map[string]*TableOffers, len(data.Tables))
 	for _, sitting := range data.Tables {
 		// A member reads the tables they sit at or can see a seat of, by the
 		// encounter's one sight answer; any other table is not listed, old or not.
@@ -76,8 +77,9 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 			return nil, fmt.Errorf("tables: %w: %v", ErrInvalidSession, err)
 		}
 		views = append(views, view)
+		offers[view.ID] = offersOf(view)
 	}
-	return &TablesOutput{Tables: views}, nil
+	return &TablesOutput{Tables: views, Offers: offers}, nil
 }
 
 // seesTable is whether the member sits at the table, or is among those who can

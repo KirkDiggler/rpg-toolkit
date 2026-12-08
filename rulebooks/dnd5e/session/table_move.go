@@ -231,7 +231,20 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
 	}
-	return &TableMoveOutput{Table: view, Saved: report, Delivery: delivery}, nil
+	return &TableMoveOutput{Table: view, Offers: offersOf(view), Saved: report, Delivery: delivery}, nil
+}
+
+// offersOf is the viewer's own moves from the view built for them: built
+// (non-nil) even when the viewer may make no move, so the answer can say so.
+func offersOf(view tableplay.View) *TableOffers {
+	moves := make([]tableplay.OfferedMove, 0, len(view.Offered))
+	for _, move := range view.Offered {
+		move.UsesLeft = cloneInt(move.UsesLeft)
+		move.Pieces, move.Faces = slices.Clone(move.Pieces), slices.Clone(move.Faces)
+		moves = append(moves, move)
+	}
+
+	return &TableOffers{Moves: moves}
 }
 
 // viewWithPurses is the table as a member sees it, with each guard's purse
