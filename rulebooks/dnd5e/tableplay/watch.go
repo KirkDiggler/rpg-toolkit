@@ -396,6 +396,11 @@ func allowedCheat(settings Settings) (Cheat, bool) {
 	return Cheat{}, false
 }
 
+// watch is NOT BUILT YET: the stub the red test of step 1 compiles against.
+func (w *work) watch(_ context.Context, member string, _ Checker) error {
+	return fmt.Errorf("tableplay: %s: watch is not built", member)
+}
+
 // guardWatchRoll rolls a guard's Perception through the Checker and keeps it
 // as his score at a compare, the one roll a guard's watch makes, through the
 // same seam a player's Watch uses.
