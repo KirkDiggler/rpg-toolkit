@@ -397,3 +397,50 @@ func TestAWholeTableIsCalledOffWhenOnlySomeSeatsFight(t *testing.T) {
 	_, err = s.rawMove("bob", session.TableMoveDeal)
 	require.ErrorIs(t, err, session.ErrFightAtTable, "and no hand is dealt while one seated creature fights")
 }
+
+// strikeAndAsk is alice's strike on guard-1 after her walk, and how many times
+// bob's sheet was asked for during the strike alone.
+func (s *tableScene) strikeAndAsk() (asks int, err error) {
+	s.t.Helper()
+	_, merr := s.mgr.Move(context.Background(), &session.MoveInput{
+		Session: "sess", Member: "alice", Path: []spatial.Position{{X: -4, Y: 10}, {X: -5, Y: 10}},
+	})
+	require.NoError(s.t, merr, "alice walks beside him")
+	attack := currentDeclaration(s.t, s.mgr, "sess", "alice", session.VerbAttack)
+	base := s.chars.asked["bob"]
+	_, err = s.mgr.Attack(context.Background(), &session.AttackInput{
+		Session: "sess", Attacker: "alice", Target: "guard-1", DeclarationID: attack.ID,
+	})
+
+	return s.chars.asked["bob"] - base, err
+}
+
+// A FAILED VERB CALLS NOTHING OFF: the call-off is part of the commit of the
+// verb that formed the fight, so when that verb fails nothing is called off,
+// nobody is refunded and nothing is saved (a payment is provisional). The
+// failure is the character store going down on bob's sheet at the last ask of
+// the strike, which is the call-off's refund to him.
+func TestAFailedVerbCallsNothingOff(t *testing.T) {
+	// POSITIVE FIRST: the same strike, the store up, calls the hand off, and the
+	// dry run says how many times the strike asks for bob's sheet.
+	dry := aHandWithACup(t, false)
+	asks, err := dry.strikeAndAsk()
+	require.NoError(t, err)
+	require.Nil(t, mustView(t, dry.sitting()).Hand, "positive first: with the store up, the hand is called off")
+	require.Positive(t, asks, "and the strike asked for bob's sheet, to refund him")
+
+	s := aHandWithACup(t, false)
+	_, merr := s.mgr.Move(context.Background(), &session.MoveInput{
+		Session: "sess", Member: "alice", Path: []spatial.Position{{X: -4, Y: 10}, {X: -5, Y: 10}},
+	})
+	require.NoError(t, merr)
+	attack := currentDeclaration(t, s.mgr, "sess", "alice", session.VerbAttack)
+	before := s.frozen()
+	s.chars.failFrom = map[string]int{"bob": s.chars.asked["bob"] + asks}
+	_, err = s.mgr.Attack(context.Background(), &session.AttackInput{
+		Session: "sess", Attacker: "alice", Target: "guard-1", DeclarationID: attack.ID,
+	})
+	require.ErrorContains(t, err, "the character store is down")
+	s.requireHeld(before, "the strike failed at its commit, after the fight formed")
+	require.NotNil(t, mustView(t, s.sitting()).Hand, "the hand is still open")
+}
