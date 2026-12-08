@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
@@ -182,4 +183,32 @@ func TestTheViewShowsAGuardsPurseFromHisSheet(t *testing.T) {
 	moved, err := s.rawMove("alice", session.TableMoveSit)
 	require.NoError(t, err)
 	require.Equal(t, map[string]int{"guard-1": 250, "guard-2": 300}, purses(moved.Table.Seats), "so does a move's answer")
+}
+
+// TestASeatedPlayerPaysCoinWithNoTurnAndNothingOfATurn: a seated player is not
+// in a fight and holds no round at the table. The stake is paid because it names
+// only coin; a table cost that names an action is refused whole, coin unspent.
+func TestASeatedPlayerPaysCoinWithNoTurnAndNothingOfATurn(t *testing.T) {
+	s := newTableScene(t)
+	require.Nil(t, s.chars.byID["alice"].ActionEconomy, "precondition: alice holds no action economy")
+	door := aDoor(t, s)
+	ctx := context.Background()
+
+	paid, err := door.Pay(ctx, stakeOf("alice", 20))
+	require.NoError(t, err)
+	require.Empty(t, paid.Refused, "positive first: the coin-only stake is paid with no round")
+	coin, _ := door.HeldCoin("alice")
+	require.Equal(t, 80, coin)
+
+	both := stakeOf("bob", 20)
+	both.Profile.Slots = map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1}
+	ok, err := door.CanPay(ctx, both)
+	require.NoError(t, err)
+	require.False(t, ok, "a cost that names an action is not paid out of a fight")
+	paid, err = door.Pay(ctx, both)
+	require.NoError(t, err)
+	require.NotEmpty(t, paid.Refused, "it is refused whole")
+	_, held := door.HeldCoin("bob")
+	require.False(t, held, "and bob's coin was never touched")
+	require.Equal(t, 100, s.coins("bob"))
 }
