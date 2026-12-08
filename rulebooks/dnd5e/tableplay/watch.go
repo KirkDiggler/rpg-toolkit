@@ -436,6 +436,11 @@ func (w *work) offers(member, move string) (bool, error) {
 	return slices.Contains(listed, move), nil
 }
 
+// cheat is NOT BUILT YET: the stub the red test of step 2 compiles against.
+func (w *work) cheat(_ context.Context, member string, _, _ int, _ Checker) error {
+	return fmt.Errorf("tableplay: %s: cheat is not built", member)
+}
+
 // turnWorst is a guard's turn of a die under his cup, before he shows it: the
 // worst-scoring die rolled is set to the best-scoring face and the turn goes
 // through the one path a player's does: his cheat skill rolled through the
