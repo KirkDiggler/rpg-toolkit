@@ -10,6 +10,7 @@ import (
 
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 )
 
@@ -348,4 +349,174 @@ func (s *GateTestSuite) TestCanPayAndPayAgree() {
 		err := combat.Pay(ledger, profile)
 		s.Equal(can, err == nil, "available=%d", available)
 	}
+}
+
+// A cost that names only pools is kept by the sheet, an item or a game, not by
+// a turn, so it is paid whether or not the payer is in a fight.
+func (s *GateTestSuite) TestAPoolOnlyCostIsPaidOutOfCombat() {
+	ledger := newSpyLedger()
+	ledger.inCombat = false
+	ledger.pools[combat.CoinPool] = 20
+	profile := &combat.SpendProfile{
+		Pools: map[coreResources.ResourceKey]int{combat.CoinPool: 20},
+	}
+
+	s.True(combat.CanPay(ledger, profile))
+	s.Zero(ledger.writes, "asking spends nothing")
+
+	s.Require().NoError(combat.Pay(ledger, profile))
+	s.Equal(0, ledger.pools[combat.CoinPool])
+	s.Equal(1, ledger.writes)
+}
+
+// Out of a fight the pool amounts are still checked: short of coin is refused
+// for the amount, not for the turn.
+func (s *GateTestSuite) TestAPoolOnlyCostOutOfCombatIsRefusedForTheAmount() {
+	ledger := newSpyLedger()
+	ledger.inCombat = false
+	ledger.pools[combat.CoinPool] = 10
+	profile := &combat.SpendProfile{
+		Pools: map[coreResources.ResourceKey]int{combat.CoinPool: 20},
+	}
+
+	s.False(combat.CanPay(ledger, profile))
+	err := combat.Pay(ledger, profile)
+	s.Require().Error(err)
+	s.True(rpgerr.IsResourceExhausted(err), "the reason is the amount: %v", err)
+	s.Contains(err.Error(), "coin")
+	s.Contains(err.Error(), "20 needed")
+	s.Contains(err.Error(), "10 left")
+	s.NotContains(err.Error(), "not in combat")
+	s.Equal(10, ledger.pools[combat.CoinPool])
+	s.Zero(ledger.writes)
+}
+
+// A pool-only cost against a second budget is paid out of combat too, and the
+// budget is what is debited.
+func (s *GateTestSuite) TestABudgetOnlyCostIsPaidOutOfCombat() {
+	base := newSpyLedger()
+	base.inCombat = false
+	source := newSpySource()
+	source.pools["palm-uses"] = 2
+	profile := &combat.SpendProfile{
+		Pools: map[coreResources.ResourceKey]int{"palm-uses": 1},
+	}
+
+	s.True(combat.CanPay(combat.WithPools(base, source), profile))
+	s.Require().NoError(combat.Pay(combat.WithPools(base, source), profile))
+
+	s.Equal(1, source.pools["palm-uses"])
+	s.Equal(1, source.writes)
+	s.Zero(base.writes, "the payer's own sheet is untouched")
+}
+
+// turnTouchingCosts is every way a cost can touch the turn. A pool in the same
+// cost does not make it payable out of a fight: the whole cost is refused and
+// the pool is not spent.
+func turnTouchingCosts() map[string]*combat.SpendProfile {
+	coin := map[coreResources.ResourceKey]int{combat.CoinPool: 1}
+	return map[string]*combat.SpendProfile{
+		"an action": {
+			Slots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1},
+		},
+		"a bonus action": {
+			Slots: map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1},
+		},
+		"a reaction": {
+			Slots: map[coreCombat.ActionType]int{coreCombat.ActionReaction: 1},
+		},
+		"an attack": {
+			Capacity: map[combat.CapacityType]int{combat.CapacityAttack: 1},
+		},
+		"movement": {
+			Capacity: map[combat.CapacityType]int{combat.CapacityMovement: 5},
+		},
+		"a capacity grant": {
+			Grants: map[combat.CapacityType]int{combat.CapacityAttack: 1},
+		},
+		"a slot grant": {
+			GrantSlots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1},
+		},
+		"a requirement": {
+			Requires: map[combat.CapacityType]int{combat.CapacityAttack: 1},
+		},
+		"a pool with an action": {
+			Slots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1},
+			Pools: coin,
+		},
+		"a pool with a bonus action": {
+			Slots: map[coreCombat.ActionType]int{coreCombat.ActionBonus: 1},
+			Pools: coin,
+		},
+		"a pool with a reaction": {
+			Slots: map[coreCombat.ActionType]int{coreCombat.ActionReaction: 1},
+			Pools: coin,
+		},
+		"a pool with an attack": {
+			Capacity: map[combat.CapacityType]int{combat.CapacityAttack: 1},
+			Pools:    coin,
+		},
+		"a pool with a capacity grant": {
+			Grants: map[combat.CapacityType]int{combat.CapacityAttack: 1},
+			Pools:  coin,
+		},
+		"a pool with a slot grant": {
+			GrantSlots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1},
+			Pools:      coin,
+		},
+		"a pool with a requirement": {
+			Requires: map[combat.CapacityType]int{combat.CapacityAttack: 1},
+			Pools:    coin,
+		},
+	}
+}
+
+// richLedger can afford every one of turnTouchingCosts, so a refusal is about
+// the turn and nothing else.
+func richLedger(inCombat bool) *spyLedger {
+	l := newSpyLedger()
+	l.inCombat = inCombat
+	l.slots[coreCombat.ActionStandard] = 2
+	l.slots[coreCombat.ActionBonus] = 2
+	l.slots[coreCombat.ActionReaction] = 2
+	l.capacity[combat.CapacityAttack] = 2
+	l.capacity[combat.CapacityMovement] = 30
+	l.pools[combat.CoinPool] = 5
+	return l
+}
+
+func (s *GateTestSuite) TestACostThatTouchesTheTurnIsRefusedOutOfCombatAndNothingIsSpent() {
+	for name, profile := range turnTouchingCosts() {
+		ledger := richLedger(false)
+
+		s.Falsef(combat.CanPay(ledger, profile), "%s", name)
+		err := combat.Pay(ledger, profile)
+		s.Require().Errorf(err, "%s", name)
+		s.Truef(rpgerr.GetCode(err) == rpgerr.CodeInvalidState, "%s: %v", name, err)
+		s.Containsf(err.Error(), "not in combat", "%s", name)
+		s.Zerof(ledger.writes, "%s", name)
+		s.Equalf(5, ledger.pools[combat.CoinPool], "%s: the pool is not spent", name)
+	}
+}
+
+// The same costs, in a fight, are paid as they always were.
+func (s *GateTestSuite) TestACostThatTouchesTheTurnIsPaidInCombat() {
+	for name, profile := range turnTouchingCosts() {
+		ledger := richLedger(true)
+
+		s.Truef(combat.CanPay(ledger, profile), "%s", name)
+		s.Require().NoErrorf(combat.Pay(ledger, profile), "%s", name)
+	}
+}
+
+// A pool-only cost is paid in a fight too: the rule widens who may pay, it
+// does not move the payment.
+func (s *GateTestSuite) TestAPoolOnlyCostIsPaidInCombat() {
+	ledger := richLedger(true)
+	profile := &combat.SpendProfile{
+		Pools: map[coreResources.ResourceKey]int{combat.CoinPool: 2},
+	}
+
+	s.Require().NoError(combat.Pay(ledger, profile))
+	s.Equal(3, ledger.pools[combat.CoinPool])
 }
