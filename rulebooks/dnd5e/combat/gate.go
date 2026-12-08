@@ -27,9 +27,12 @@ import (
 type Ledger interface {
 	// InCombat reports whether there is an economy to spend from at all.
 	//
-	// A holder that is not in combat refuses every payment, including one that
-	// only grants. A grant with nowhere to land is worse than a refusal: the
-	// caller is told the action was paid for and the capacity is simply gone.
+	// A holder that is not in combat refuses every payment that needs a turn:
+	// a slot, a counted capacity, a grant of either, a requirement. A grant
+	// with nowhere to land is worse than a refusal: the caller is told the
+	// action was paid for and the capacity is simply gone. A cost that names
+	// only pools needs no turn and is paid in a fight or out of one (see
+	// [SpendProfile]); the pools are the holder's, not the turn's.
 	InCombat() bool
 
 	// SlotsLeft reports how many of a per-turn slot remain. Only the three
@@ -159,7 +162,10 @@ func check(l Ledger, p *SpendProfile) error {
 	if p.movesNothing() {
 		return nil
 	}
-	if !l.InCombat() {
+	// A turn is asked for only when the price touches the turn. Coin, ki, an
+	// item's charge are kept by the payer or a second budget and are paid with
+	// no economy at all; the amounts below are still checked.
+	if !l.InCombat() && !p.namesOnlyPools() {
 		return rpgerr.New(rpgerr.CodeInvalidState,
 			"no action economy to pay from: not in combat")
 	}

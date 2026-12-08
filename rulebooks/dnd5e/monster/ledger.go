@@ -28,8 +28,8 @@ var _ combat.Ledger = (*Monster)(nil)
 
 // InCombat is always true: a monster's account is always there, and an absent
 // one is a full one. Unlike a character, whose sheet outside a fight carries no
-// economy and refuses every payment, a monster has no state in which it is not
-// holding a turn.
+// economy and refuses every payment that needs a turn, a monster has no state
+// in which it is not holding a turn.
 //
 // Implements [combat.Ledger].
 func (m *Monster) InCombat() bool {

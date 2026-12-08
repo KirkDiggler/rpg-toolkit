@@ -344,3 +344,24 @@ func TestAMonsterWithNoWalletCannotPayCoin(t *testing.T) {
 func coinProfile(copper int) *combat.SpendProfile {
 	return &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{combat.CoinPool: copper}}
 }
+
+// A creature with coin pays a cost that names only coin, as it did before the
+// gate stopped asking pool-only costs for a turn, and is refused for the
+// amount when short. Its turn is untouched either way.
+func TestAMonsterPaysACoinOnlyCostAsBefore(t *testing.T) {
+	m, err := monster.Load(context.Background(), &monster.Data{
+		ID: "wolf-1", Name: "Wolf", HitPoints: 11, MaxHitPoints: 11, ArmorClass: 13,
+		Wallet: currency.FromCopper(10),
+	})
+	require.NoError(t, err)
+	require.True(t, m.InCombat())
+
+	dear := &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{combat.CoinPool: 20}}
+	require.Error(t, combat.Pay(m, dear))
+	require.Equal(t, 10, m.PoolLeft(combat.CoinPool))
+
+	cheap := &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{combat.CoinPool: 4}}
+	require.NoError(t, combat.Pay(m, cheap))
+	require.Equal(t, 6, m.PoolLeft(combat.CoinPool))
+	require.Equal(t, 1, m.SlotsLeft(coreCombat.ActionStandard))
+}
