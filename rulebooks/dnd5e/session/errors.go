@@ -1023,6 +1023,12 @@ var (
 	// in: their coins do not cover the stake, or they are sitting out.
 	ErrCannotCover = errors.New("the stake is not covered")
 
+	// ErrCannotPayAtTable is returned by TableMove when the table's Door
+	// refuses a payment the table could not go on without: a stake or a fine
+	// the wallet cannot cover after the deal asked and was told yes, or a
+	// cheat's use the player has none left of. Nothing is saved.
+	ErrCannotPayAtTable = errors.New("the table cannot be paid")
+
 	// ErrInvalidUnpackRequest is returned when Unpack's ItemID is empty or
 	// its Quantity is nonpositive — a caller defect in the request's shape,
 	// the same convention ErrInvalidTradeOffer already applies to Trade.

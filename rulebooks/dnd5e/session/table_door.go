@@ -36,6 +36,29 @@ type tableDoor struct {
 
 var _ tableplay.Door = &tableDoor{}
 
+// doorRefusal is what the door could not pay, in the figures a sentence needs:
+// who, what the game called the cost (the key of the ask), and for a coin cost
+// the copper asked and the copper held.
+type doorRefusal struct {
+	member string
+	// key is the ask's own key: "stake", "fine", or a cheat's name.
+	key string
+	// coin is whether the cost named coin; otherwise it was a cheat's use.
+	coin bool
+	// needed and held are copper, for a coin cost.
+	needed, held int
+}
+
+// doorRefusals is the refusals one verb's door gave, by member, newest last
+// kept. A verb that ends in a refusal reads its reason here, never from the
+// words a refusal carries.
+type doorRefusals map[string]doorRefusal
+
+// translateTableAt is translateTable with what the door refused during the verb.
+func translateTableAt(err error, member string, sitting tableplay.SittingData, _ doorRefusals) error {
+	return translateTable(err, member, sitting)
+}
+
 // payer is the sheet a member pays from: a guard's monster sheet from the
 // session record, or a character's from the verb's holder.
 func (d *tableDoor) payer(ctx context.Context, member string) (*character.Data, *monster.Data, error) {
