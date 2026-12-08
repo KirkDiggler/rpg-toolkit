@@ -13,6 +13,9 @@ require (
 	github.com/KirkDiggler/rpg-toolkit/mechanics/effects v0.8.0
 	github.com/KirkDiggler/rpg-toolkit/mechanics/resources v0.3.1
 	github.com/KirkDiggler/rpg-toolkit/npc v0.2.0
+	github.com/KirkDiggler/rpg-toolkit/play/clock v0.2.0
+	github.com/KirkDiggler/rpg-toolkit/play/game v0.1.0
+	github.com/KirkDiggler/rpg-toolkit/play/pieces v0.1.0
 	github.com/KirkDiggler/rpg-toolkit/play/tablegame v0.2.0
 	github.com/KirkDiggler/rpg-toolkit/rpgerr v0.1.1
 	github.com/KirkDiggler/rpg-toolkit/tools/environments v0.4.0

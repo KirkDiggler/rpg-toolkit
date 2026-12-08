@@ -1,0 +1,375 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package handplay
+
+import (
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/play/clock"
+	"github.com/KirkDiggler/rpg-toolkit/play/game"
+	"github.com/KirkDiggler/rpg-toolkit/play/pieces"
+)
+
+// DealInput is the input to Deal. Players are in play order.
+type DealInput struct {
+	Players []core.EntityID
+}
+
+// Deal starts a hand for the players, in play order: the first deal starts the
+// game, every later one is its next hand. It builds the players' pieces and a
+// clock in the order given. It returns ErrNilInput; ErrNotNow while a hand is
+// open or unless the game waits on the next hand; and the leaves' refusal of
+// players that are none, zero or repeated.
+func (t *Table) Deal(in *DealInput) (*Output, error) {
+	if in == nil {
+		return nil, fmt.Errorf("%w: Deal", ErrNilInput)
+	}
+	if t.board != nil {
+		return nil, notNow("Deal needs the hand over, and a hand is open")
+	}
+	return t.run("Deal", true, func(*[]Event) error {
+		board, err := pieces.New(&pieces.NewInput{Rules: t.rules.Pieces, Players: in.Players})
+		if err != nil {
+			return fmt.Errorf("Deal: %w", err)
+		}
+		turn := &clock.Turn{}
+		if _, err := turn.SetOrder(&clock.SetOrderInput{Order: in.Players}); err != nil {
+			return fmt.Errorf("Deal: %w", err)
+		}
+		if t.game == nil {
+			g, err := game.New(&game.NewInput{Definition: t.rules.Play, Players: in.Players})
+			if err != nil {
+				return leave("Deal", err)
+			}
+			t.game = g
+		} else if _, err := t.game.NextHand(&game.NextHandInput{Players: in.Players}); err != nil {
+			return leave("Deal", err)
+		}
+		t.board, t.turn = board, turn
+		return nil
+	})
+}
+
+// PaidInput is the input to Paid.
+type PaidInput struct {
+	Player core.EntityID
+	Amount int
+}
+
+// Paid records a stake that landed. When the last stake lands the hand opens:
+// HandOpened with the pot, then TurnStarted for the first seat. It returns
+// ErrNilInput, ErrNotNow unless a hand is open and waits on stakes, and the
+// game's refusal.
+func (t *Table) Paid(in *PaidInput) (*Output, error) {
+	if in == nil {
+		return nil, fmt.Errorf("%w: Paid", ErrNilInput)
+	}
+	if err := t.needHand("Paid"); err != nil {
+		return nil, err
+	}
+	return t.run("Paid", false, func(*[]Event) error {
+		if _, err := t.game.Paid(&game.PaidInput{Player: in.Player, Amount: in.Amount}); err != nil {
+			return leave("Paid", err)
+		}
+		return nil
+	})
+}
+
+// OfferedInput is the input to Offered.
+type OfferedInput struct {
+	Player core.EntityID
+}
+
+// Offered lists the moves Player may make now: whose go it is comes from the
+// clock, and the counts are the player's pieces in each place. The list is empty
+// while the game waits on anything but moves. It returns ErrNilInput, ErrNotNow
+// unless a hand is open, and the game's refusal.
+func (t *Table) Offered(in *OfferedInput) ([]string, error) {
+	if in == nil {
+		return nil, fmt.Errorf("%w: Offered", ErrNilInput)
+	}
+	if err := t.needHand("Offered"); err != nil {
+		return nil, err
+	}
+	counts, err := t.counts(in.Player)
+	if err != nil {
+		return nil, err
+	}
+	out, err := t.game.Offered(&game.OfferedInput{Player: in.Player, Active: t.active(), Counts: counts})
+	if err != nil {
+		return nil, leave("Offered", err)
+	}
+	if out == nil {
+		out = []string{}
+	}
+	return out, nil
+}
+
+// MoveInput is the input to Move. Faces (to a roll) and Face (to a turn) count
+// from 1; Picks and Index count from 0; At is the time of the move.
+type MoveInput struct {
+	Player core.EntityID
+	Move   string
+	Picks  []int
+	Index  int
+	Face   int
+	Faces  []int
+	At     time.Time
+}
+
+// Move makes a move of the game and carries it out on the player's pieces: a
+// roll takes Faces, a move takes Picks (at least the rule's AtLeast, or all of
+// them when fewer lie in the place), a turn takes Index and Face, a reveal takes
+// At. Unless the move opens an ask, the game then takes the player's counts and
+// a go that is over ends on the clock. It returns ErrNilInput; ErrNotNow unless a
+// hand is open; the game's refusal (ErrNotOffered among them); the pieces'
+// refusal (ErrTooSoon among them); and ErrKeepTooFew. It is atomic.
+func (t *Table) Move(in *MoveInput) (*Output, error) {
+	if in == nil {
+		return nil, fmt.Errorf("%w: Move", ErrNilInput)
+	}
+	if err := t.needHand("Move"); err != nil {
+		return nil, err
+	}
+	return t.run("Move", false, func(events *[]Event) error {
+		counts, err := t.counts(in.Player)
+		if err != nil {
+			return err
+		}
+		applied, err := t.game.Apply(&game.ApplyInput{Player: in.Player, Active: t.active(), Move: in.Move, Counts: counts})
+		if err != nil {
+			return leave("Move", err)
+		}
+		if err := t.carryOut(in, events); err != nil {
+			return err
+		}
+		if applied.Waits != nil {
+			return nil // the move asks: the counts follow the answer
+		}
+		return t.advance(in.Player, events)
+	})
+}
+
+// carryOut does to the pieces what the move's MoveVerbs say.
+func (t *Table) carryOut(in *MoveInput, events *[]Event) error {
+	v, ok := t.verbs[in.Move]
+	if !ok {
+		return nil
+	}
+	switch v.Verb {
+	case VerbRoll:
+		idx := make([]int, len(in.Faces))
+		for i, f := range in.Faces {
+			idx[i] = f - 1
+		}
+		if _, err := t.board.Roll(&pieces.RollInput{Player: in.Player, From: v.From, To: v.To, Faces: idx, At: in.At}); err != nil {
+			return fmt.Errorf("Move %s: %w", in.Move, err)
+		}
+		*events = append(*events, Event{Kind: Rolled, Seat: in.Player, Faces: slices.Clone(in.Faces)})
+	case VerbReveal:
+		if _, err := t.board.Reveal(&pieces.RevealInput{Player: in.Player, From: v.From[0], To: v.To, At: in.At}); err != nil {
+			return fmt.Errorf("Move %s: %w", in.Move, err)
+		}
+	case VerbMove:
+		return t.carryMove(in, v, events)
+	case VerbTurn:
+		out, err := t.board.Turn(&pieces.TurnInput{Player: in.Player, Place: v.From[0], Index: in.Index, Face: in.Face - 1})
+		if err != nil {
+			return fmt.Errorf("Move %s: %w", in.Move, err)
+		}
+		*events = append(*events, Event{Kind: FaceSet, Seat: in.Player, Zone: v.From[0], Index: in.Index, From: out.From + 1, To: in.Face})
+	}
+	return nil
+}
+
+func (t *Table) carryMove(in *MoveInput, v MoveVerbs, events *[]Event) error {
+	src, err := t.board.Pieces(&pieces.PiecesInput{Player: in.Player, Place: v.From[0]})
+	if err != nil {
+		return fmt.Errorf("Move %s: %w", in.Move, err)
+	}
+	if _, err := t.board.Move(&pieces.MoveInput{
+		Player: in.Player, From: v.From[0], To: v.To, Picks: in.Picks, Rest: v.Rest, At: in.At,
+	}); err != nil {
+		return fmt.Errorf("Move %s: %w", in.Move, err)
+	}
+	if need := min(v.AtLeast, len(src)); len(in.Picks) < need {
+		return fmt.Errorf("%w: Move %s: %d picked, and at least %d are needed", ErrKeepTooFew, in.Move, len(in.Picks), need)
+	}
+	faces := make([]int, len(in.Picks))
+	for i, p := range in.Picks {
+		faces[i] = src[p].Face + 1
+	}
+	*events = append(*events, Event{Kind: Kept, Seat: in.Player, Faces: faces})
+	return nil
+}
+
+// advance hands the game the player's counts after a move. A go that ends is
+// SeatDone with the player's total, and the clock passes it on.
+func (t *Table) advance(player core.EntityID, events *[]Event) error {
+	counts, err := t.counts(player)
+	if err != nil {
+		return err
+	}
+	out, err := t.game.Advance(&game.AdvanceInput{Player: player, Counts: counts})
+	if err != nil {
+		return leave("Advance", err)
+	}
+	for _, m := range out.Milestones {
+		if m.Kind != game.GoEnded {
+			continue
+		}
+		total, err := t.board.Sum(&pieces.SumInput{Player: m.Player, Place: t.rules.Kept})
+		if err != nil {
+			return fmt.Errorf("total of %s: %w", m.Player, err)
+		}
+		*events = append(*events, Event{Kind: SeatDone, Seat: m.Player, Amount: total})
+		if _, err := t.turn.End(&clock.EndInput{Actor: m.Player}); err != nil {
+			return fmt.Errorf("the go of %s ends: %w", m.Player, err)
+		}
+	}
+	return nil
+}
+
+// AnswerInput is the input to Answer. Total is the rulebook's plain result.
+type AnswerInput struct {
+	Player core.EntityID
+	Key    string
+	Total  int
+}
+
+// Answer closes the open ask with the number the caller worked out, and the
+// game then takes the player's counts as after any move. It returns ErrNilInput,
+// ErrNotNow unless a hand is open, and game.ErrNoAsk unless that ask is open.
+func (t *Table) Answer(in *AnswerInput) (*Output, error) {
+	if in == nil {
+		return nil, fmt.Errorf("%w: Answer", ErrNilInput)
+	}
+	if err := t.needHand("Answer"); err != nil {
+		return nil, err
+	}
+	return t.run("Answer", false, func(events *[]Event) error {
+		if _, err := t.game.Answer(&game.AnswerInput{Key: in.Key, Player: in.Player, Result: in.Total}); err != nil {
+			return leave("Answer", err)
+		}
+		return t.advance(in.Player, events)
+	})
+}
+
+// FoldInput is the input to Fold.
+type FoldInput struct {
+	Player core.EntityID
+}
+
+// Fold takes a player out of the hand with the stake in the pot, and off the
+// clock. When nobody is left the hand is void: HandVoided with the pot, which
+// stays in the game for the next hand. It returns ErrNilInput, ErrNotNow unless
+// a hand is open, and game.ErrNotInGame for a player not in.
+func (t *Table) Fold(in *FoldInput) (*Output, error) {
+	if in == nil {
+		return nil, fmt.Errorf("%w: Fold", ErrNilInput)
+	}
+	if err := t.needHand("Fold"); err != nil {
+		return nil, err
+	}
+	return t.run("Fold", false, func(events *[]Event) error {
+		if _, err := t.game.Fold(&game.FoldInput{Player: in.Player}); err != nil {
+			return leave("Fold", err)
+		}
+		*events = append(*events, Event{Kind: SeatFolded, Seat: in.Player})
+		if _, err := t.turn.Remove(&clock.RemoveInput{ID: in.Player}); err != nil {
+			return fmt.Errorf("Fold: %w", err)
+		}
+		if waitOf(t.game).Kind == game.WaitHand {
+			pot, err := t.potNow()
+			if err != nil {
+				return err
+			}
+			*events = append(*events, Event{Kind: HandVoided, Amount: pot})
+			t.endHand()
+		}
+		return nil
+	})
+}
+
+// SettleInput is the input to Settle.
+type SettleInput struct{}
+
+// SettleOutput is the result of Settle.
+type SettleOutput struct {
+	Events  []Event
+	Winners []core.EntityID
+	Shares  []game.Share
+	Carry   int
+	Next    game.Wait
+}
+
+// Settle closes a hand that waits on its settle. Each player still in is
+// summed over the Kept place, the game ranks the totals and splits the pot, and
+// what does not divide stays in the pot for the next hand. One player left wins
+// the whole pot. It returns ErrNilInput and ErrNotNow unless a hand is open and
+// the game waits on the settle.
+func (t *Table) Settle(in *SettleInput) (*SettleOutput, error) {
+	if in == nil {
+		return nil, fmt.Errorf("%w: Settle", ErrNilInput)
+	}
+	if err := t.needHand("Settle"); err != nil {
+		return nil, err
+	}
+	var out *SettleOutput
+	_, err := t.run("Settle", false, func(events *[]Event) error {
+		w := waitOf(t.game)
+		if w.Kind != game.WaitSettle {
+			return fmt.Errorf("%w: Settle needs the game waiting on %s, and it waits on %s: %w", ErrNotNow, game.WaitSettle, w.Kind, game.ErrNotNow)
+		}
+		totals := make(map[core.EntityID]int, len(w.Players))
+		for _, p := range w.Players {
+			n, err := t.board.Sum(&pieces.SumInput{Player: p, Place: t.rules.Kept})
+			if err != nil {
+				return fmt.Errorf("Settle: total of %s: %w", p, err)
+			}
+			totals[p] = n
+		}
+		res, err := t.game.Settle(&game.SettleInput{Totals: totals})
+		if err != nil {
+			return leave("Settle", err)
+		}
+		for _, s := range res.Shares {
+			*events = append(*events, Event{Kind: Paid, Seat: s.Player, Amount: s.Amount})
+		}
+		*events = append(*events, Event{Kind: Settled})
+		t.endHand()
+		out = &SettleOutput{Events: *events, Winners: res.Winners, Shares: res.Shares, Carry: res.Carry, Next: res.Next}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// EndHandInput is the input to EndHand.
+type EndHandInput struct{}
+
+// EndHand closes the hand with no winner and no payment: the game ends its
+// steps, and the board and the clock go. The whole pot stays in the game and
+// joins the next hand. To return the stakes as a table does, use CallOff. It returns ErrNilInput and ErrNotNow
+// unless a hand is open.
+func (t *Table) EndHand(in *EndHandInput) (*Output, error) {
+	if in == nil {
+		return nil, fmt.Errorf("%w: EndHand", ErrNilInput)
+	}
+	if err := t.needHand("EndHand"); err != nil {
+		return nil, err
+	}
+	return t.run("EndHand", false, func(*[]Event) error {
+		if _, err := t.game.EndHand(&game.EndHandInput{}); err != nil {
+			return leave("EndHand", err)
+		}
+		t.endHand()
+		return nil
+	})
+}

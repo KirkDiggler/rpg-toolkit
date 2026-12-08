@@ -1,0 +1,59 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package handplay
+
+import "github.com/KirkDiggler/rpg-toolkit/core"
+
+// EventKind names something that happened at the table. The strings are the
+// ones play/tablegame's milestones carry, so a layer that records them reads
+// the same vocabulary.
+type EventKind string
+
+// The event kinds.
+const (
+	// HandOpened marks the hand opening; Amount is the pot.
+	HandOpened EventKind = "hand_opened"
+	// TurnStarted marks Seat becoming the one to act.
+	TurnStarted EventKind = "turn_started"
+	// Rolled marks Seat rolling; Faces are the faces rolled.
+	Rolled EventKind = "rolled"
+	// Kept marks Seat keeping pieces; Faces are the faces kept, in pick order.
+	Kept EventKind = "kept"
+	// FaceSet marks one piece changed: Zone is the place, Index the piece, From
+	// and To the faces before and after.
+	FaceSet EventKind = "face_set"
+	// SeatDone marks Seat's go over; Amount is its total.
+	SeatDone EventKind = "seat_done"
+	// HandReady marks the hand waiting on its settle.
+	HandReady EventKind = "hand_ready"
+	// Paid marks coins owed to Seat at the settle; Amount is the coins.
+	Paid EventKind = "paid"
+	// Settled marks the hand closing with its pot paid out.
+	Settled EventKind = "settled"
+	// HandVoided marks a hand everyone left; Amount is the coins carried.
+	HandVoided EventKind = "hand_voided"
+	// PotAdded marks coins given to the open hand's pot; Amount is the coins.
+	PotAdded EventKind = "pot_added"
+	// PotTaken marks coins taken from the open hand's pot; Amount is the coins.
+	PotTaken EventKind = "pot_taken"
+	// HandCalledOff marks a hand closed with no winner; Amount is the coins
+	// returned to the seats dealt in.
+	HandCalledOff EventKind = "hand_called_off"
+	// SeatFolded marks Seat leaving the hand with its stake in the pot.
+	SeatFolded EventKind = "seat_folded"
+)
+
+// Event is something that happened, returned in causal order and never
+// published. Fields a kind does not use are zero. Faces and From and To count
+// from 1; Index counts from 0.
+type Event struct {
+	Kind   EventKind
+	Seat   core.EntityID
+	Faces  []int
+	Zone   string
+	Index  int
+	From   int
+	To     int
+	Amount int
+}
