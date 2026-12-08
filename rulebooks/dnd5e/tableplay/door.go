@@ -158,6 +158,17 @@ func (w *work) useAsk(member string, cheat Cheat) (*PayAsk, *gameBudget) {
 	}, budget
 }
 
+// doorWontPay is why a cheat was not made: the Door said, before any piece
+// moved, that it would not pay the use. It is ErrCannotPay to a player's verb;
+// a guard's caller makes no turn of it.
+type doorWontPay struct{ member, cheat string }
+
+func (e *doorWontPay) Error() string {
+	return fmt.Sprintf("%s: the Door will not pay %s a use of %s", ErrCannotPay.Error(), e.member, e.cheat)
+}
+
+func (e *doorWontPay) Unwrap() error { return ErrCannotPay }
+
 // canPayUse asks the Door whether it would pay one use of a cheat, before any
 // piece moves. A cheat with no limit costs nothing and is always paid for.
 func (w *work) canPayUse(ctx context.Context, member string, cheat Cheat) (bool, error) {

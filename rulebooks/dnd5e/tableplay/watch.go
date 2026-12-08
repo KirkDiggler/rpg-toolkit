@@ -6,6 +6,7 @@ package tableplay
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -205,70 +206,8 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 	if w.data.Cup == nil || w.data.Cup.Seat != in.Member {
 		return nil, fmt.Errorf("%w: %s", ErrNoCup, in.Member)
 	}
-	cheat, allowed := allowedCheat(w.data.Settings)
-	if !allowed {
-		return nil, fmt.Errorf("%w: %s", ErrCheatNotAllowed, cheatKindTurn)
-	}
-	skill := cheat.Skill
-	if skill == "" {
-		skill = defaultCheatSkill
-	}
-	turnsSoFar := w.data.Turns[in.Member]
-	if cheat.UsesPerHand > 0 && turnsSoFar >= cheat.UsesPerHand {
-		return nil, fmt.Errorf("%w: %s", ErrAlreadyTurned, in.Member)
-	}
-	if err := w.checkTurn(in.Member, in.Index, in.Face); err != nil {
-		return nil, err
-	}
-	can, err := w.canPayUse(ctx, in.Member, cheat)
-	if err != nil {
-		return nil, err
-	}
-	if !can {
-		return nil, fmt.Errorf("%w: the Door will not pay %s a use of %s", ErrCannotPay, in.Member, cheat.Name)
-	}
-	set, err := w.openAsk(&handplay.MoveInput{
-		Player: core.EntityID(in.Member), Move: cheat.Name, Index: in.Index, Face: in.Face, At: engineAt(time.Time{}),
-	})
-	if err != nil {
-		return nil, err
-	}
-	if err := w.payUse(ctx, in.Member, cheat); err != nil {
-		return nil, err
-	}
-
-	standing, watching := w.data.Watch[in.Member]
-	ask := &SkillAsk{Member: in.Member, Skill: skill}
-	if watching {
-		ask.Imposed = []Situation{both(in.Member)}
-	}
-	roll, err := in.Checker.RollSkill(ctx, ask)
-	if err != nil {
-		return nil, fmt.Errorf("tableplay: %s turns: %w", in.Member, err)
-	}
-	if err := w.answerAsk(core.EntityID(in.Member), skill, roll.Total); err != nil {
-		return nil, err
-	}
-	if watching && turnsSoFar == 0 {
-		worse, err := in.Checker.Worsen(ctx, &WorsenAsk{Score: standing, Situation: both(in.Member)})
-		if err != nil {
-			return nil, fmt.Errorf("tableplay: %s watches and turns: %w", in.Member, err)
-		}
-		w.data.Watch[in.Member] = Score{Total: worse.Total, Roll: slices.Clone(worse.Roll)}
-		if err := w.setWatchScore(core.EntityID(in.Member), worse.Total); err != nil {
-			return nil, err
-		}
-	}
-	if w.data.Turns == nil {
-		w.data.Turns = map[string]int{}
-	}
-	w.data.Turns[in.Member] = turnsSoFar + 1
-
 	w.teller = in.Teller
-	if err := w.tellTurn(ctx, in.Checker, in.Member, roll.Total, Step{
-		Kind: StepTurned, Seat: in.Member, Told: []string{in.Member},
-		From: set, To: in.Face, Die: in.Index + 1, Roll: slices.Clone(roll.Roll),
-	}); err != nil {
+	if err := w.cheat(ctx, in.Member, in.Index, in.Face, in.Checker); err != nil {
 		return nil, err
 	}
 
@@ -436,9 +375,89 @@ func (w *work) offers(member, move string) (bool, error) {
 	return slices.Contains(listed, move), nil
 }
 
-// cheat is NOT BUILT YET: the stub the red test of step 2 compiles against.
-func (w *work) cheat(_ context.Context, member string, _, _ int, _ Checker) error {
-	return fmt.Errorf("tableplay: %s: cheat is not built", member)
+// mayCheat is the table's refusal of a cheat before any piece moves, in the
+// order a verb gives them: the table must allow a cheat (ErrCheatNotAllowed),
+// and the seat must have a use left of it this hand (ErrAlreadyTurned).
+func (w *work) mayCheat(member string) (Cheat, error) {
+	cheat, allowed := allowedCheat(w.data.Settings)
+	if !allowed {
+		return Cheat{}, fmt.Errorf("%w: %s", ErrCheatNotAllowed, cheatKindTurn)
+	}
+	if cheat.UsesPerHand > 0 && w.data.Turns[member] >= cheat.UsesPerHand {
+		return Cheat{}, fmt.Errorf("%w: %s", ErrAlreadyTurned, member)
+	}
+
+	return cheat, nil
+}
+
+// cheat is the one cheat, a player's Turn and a guard's alike: the refusals
+// (mayCheat, then the leaf's ErrBadPick or ErrBadFace, then the Door's
+// willingness to pay, a [doorWontPay]), the use paid at the Door before the
+// game moves a piece, the die turned, the skill rolled through the Checker (at
+// disadvantage while the seat watches, and a standing watch score re-made on
+// the seat's first turn of the hand), the compare, and what is told. Every
+// refusal comes before any roll and any move. WHO CHOOSES: the caller picks
+// the die and the face; a guard's caller turns a refusal into no turn.
+func (w *work) cheat(ctx context.Context, member string, index, face int, checker Checker) error {
+	cheat, err := w.mayCheat(member)
+	if err != nil {
+		return err
+	}
+	skill := cheat.Skill
+	if skill == "" {
+		skill = defaultCheatSkill
+	}
+	turnsSoFar := w.data.Turns[member]
+	if err := w.checkTurn(member, index, face); err != nil {
+		return err
+	}
+	can, err := w.canPayUse(ctx, member, cheat)
+	if err != nil {
+		return err
+	}
+	if !can {
+		return &doorWontPay{member: member, cheat: cheat.Name}
+	}
+	set, err := w.openAsk(&handplay.MoveInput{
+		Player: core.EntityID(member), Move: cheat.Name, Index: index, Face: face, At: engineAt(time.Time{}),
+	})
+	if err != nil {
+		return err
+	}
+	if err := w.payUse(ctx, member, cheat); err != nil {
+		return err
+	}
+	standing, watching := w.data.Watch[member]
+	ask := &SkillAsk{Member: member, Skill: skill}
+	if watching {
+		ask.Imposed = []Situation{both(member)}
+	}
+	roll, err := checker.RollSkill(ctx, ask)
+	if err != nil {
+		return fmt.Errorf("tableplay: %s turns: %w", member, err)
+	}
+	if err := w.answerAsk(core.EntityID(member), skill, roll.Total); err != nil {
+		return err
+	}
+	if watching && turnsSoFar == 0 {
+		worse, err := checker.Worsen(ctx, &WorsenAsk{Score: standing, Situation: both(member)})
+		if err != nil {
+			return fmt.Errorf("tableplay: %s watches and turns: %w", member, err)
+		}
+		w.data.Watch[member] = Score{Total: worse.Total, Roll: slices.Clone(worse.Roll)}
+		if err := w.setWatchScore(core.EntityID(member), worse.Total); err != nil {
+			return err
+		}
+	}
+	if w.data.Turns == nil {
+		w.data.Turns = map[string]int{}
+	}
+	w.data.Turns[member] = turnsSoFar + 1
+
+	return w.tellTurn(ctx, checker, member, roll.Total, Step{
+		Kind: StepTurned, Seat: member, Told: []string{member},
+		From: set, To: face, Die: index + 1, Roll: slices.Clone(roll.Roll),
+	})
 }
 
 // turnWorst is a guard's turn of a die under his cup, before he shows it: the
@@ -453,13 +472,15 @@ func (w *work) cheat(_ context.Context, member string, _, _ int, _ Checker) erro
 // the guard has none left this hand, the Door will not pay for one, or there is nothing to improve; those are
 // no error. A turn that needs a Checker and was given none is ErrNilInput.
 func (w *work) turnWorst(ctx context.Context, guard string, checker Checker) (turned bool, why string, err error) {
-	cheat, allowed := allowedCheat(w.data.Settings)
-	if !allowed {
-		return false, "the table allows no turn", nil
-	}
-	turnsSoFar := w.data.Turns[guard]
-	if cheat.UsesPerHand > 0 && turnsSoFar >= cheat.UsesPerHand {
-		return false, "no turn is left this hand", nil
+	if _, err := w.mayCheat(guard); err != nil {
+		switch {
+		case errors.Is(err, ErrCheatNotAllowed):
+			return false, "the table allows no turn", nil
+		case errors.Is(err, ErrAlreadyTurned):
+			return false, "no turn is left this hand", nil
+		}
+
+		return false, "", err
 	}
 	rolled, err := w.rolledFaces(guard)
 	if err != nil {
@@ -472,57 +493,12 @@ func (w *work) turnWorst(ctx context.Context, guard string, checker Checker) (tu
 	if checker == nil {
 		return false, "", fmt.Errorf("%w: guard %s turns a die, and no Checker was given", ErrNilInput, guard)
 	}
-	skill := cheat.Skill
-	if skill == "" {
-		skill = defaultCheatSkill
-	}
-	can, err := w.canPayUse(ctx, guard, cheat)
-	if err != nil {
-		return false, "", err
-	}
-	if !can {
-		return false, "the Door will not pay for a turn", nil
-	}
-	set, err := w.openAsk(&handplay.MoveInput{
-		Player: core.EntityID(guard), Move: cheat.Name, Index: index, Face: face, At: engineAt(time.Time{}),
-	})
-	if err != nil {
-		return false, "", err
-	}
-	if err := w.payUse(ctx, guard, cheat); err != nil {
-		return false, "", err
-	}
-	standing, watching := w.data.Watch[guard]
-	ask := &SkillAsk{Member: guard, Skill: skill}
-	if watching {
-		ask.Imposed = []Situation{both(guard)}
-	}
-	roll, err := checker.RollSkill(ctx, ask)
-	if err != nil {
-		return false, "", fmt.Errorf("tableplay: %s turns: %w", guard, err)
-	}
-	if err := w.answerAsk(core.EntityID(guard), skill, roll.Total); err != nil {
-		return false, "", err
-	}
-	if watching && turnsSoFar == 0 {
-		worse, err := checker.Worsen(ctx, &WorsenAsk{Score: standing, Situation: both(guard)})
-		if err != nil {
-			return false, "", fmt.Errorf("tableplay: %s watches and turns: %w", guard, err)
+	if err := w.cheat(ctx, guard, index, face, checker); err != nil {
+		var wont *doorWontPay
+		if errors.As(err, &wont) {
+			return false, "the Door will not pay for a turn", nil
 		}
-		w.data.Watch[guard] = Score{Total: worse.Total, Roll: slices.Clone(worse.Roll)}
-		if err := w.setWatchScore(core.EntityID(guard), worse.Total); err != nil {
-			return false, "", err
-		}
-	}
-	if w.data.Turns == nil {
-		w.data.Turns = map[string]int{}
-	}
-	w.data.Turns[guard] = turnsSoFar + 1
 
-	if err := w.tellTurn(ctx, checker, guard, roll.Total, Step{
-		Kind: StepTurned, Seat: guard, Told: []string{guard},
-		From: set, To: face, Die: index + 1, Roll: slices.Clone(roll.Roll),
-	}); err != nil {
 		return false, "", err
 	}
 
