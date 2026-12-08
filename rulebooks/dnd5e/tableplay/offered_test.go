@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -310,4 +311,46 @@ func TestNoViewOffersAnotherSeatsMoves(t *testing.T) {
 		}
 	}
 	require.True(t, someoneWasOffered, "the walks reached points where a seat is offered moves, so the checks above looked at something")
+}
+
+func TestAKeepOffersTheFewestTheTableWillTakeNow(t *testing.T) {
+	settings := messHall()
+	settings.Game.Rules = tablegame.Rules{Dice: 3, Sides: 6, KeepAtLeast: 2, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}
+	data := newTable(t, settings, "ana")
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: &seeded{state: 5},
+	})
+	require.NoError(t, err)
+	roll := func(d tableplay.SittingData, faces ...int) tableplay.SittingData {
+		out, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+			Door: openDoor(), Data: d, Member: "ana", At: rolledAt, Roller: newRoller(t, rollCall{len(faces), 6, faces, nil}),
+		})
+		require.NoError(t, err)
+
+		return showIt(t, out.Data, "ana")
+	}
+	keepOf := func(d tableplay.SittingData) tableplay.OfferedMove {
+		for _, m := range offeredOf(t, d, "ana") {
+			if m.Name == "keep" {
+				return m
+			}
+		}
+		require.FailNow(t, "ana is not offered keep")
+
+		return tableplay.OfferedMove{}
+	}
+
+	three := roll(dealt.Data, 6, 2, 2)
+	assert.Equal(t, 2, keepOf(three).AtLeast, "positive first: three dice showing, the minimum of 2 stands")
+	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+		Door: openDoor(), Data: three, Member: "ana", Picks: []int{0, 1}, Roller: &seeded{state: 9},
+	})
+	require.NoError(t, err)
+
+	one := roll(kept.Data, 4)
+	assert.Equal(t, 1, keepOf(one).AtLeast, "one die showing with a minimum of 2: the table takes 1")
+	_, err = tableplay.Keep(ctx(), &tableplay.KeepInput{
+		Door: openDoor(), Data: one, Member: "ana", Picks: []int{0}, Roller: &seeded{state: 9},
+	})
+	require.NoError(t, err, "keeping the one die is accepted")
 }
