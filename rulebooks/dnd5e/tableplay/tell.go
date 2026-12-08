@@ -24,7 +24,7 @@ import (
 // would have: a fresh map, every key present at every telling (zero when there
 // is nothing to count).
 func (w *work) numbersFor(member string, roll int) (map[string]int, error) {
-	view, err := buildView(w.data, w.table, sight{viewer: member})
+	view, err := buildView(w.data, w.table, w.purses, sight{viewer: member})
 	if err != nil {
 		return nil, err
 	}

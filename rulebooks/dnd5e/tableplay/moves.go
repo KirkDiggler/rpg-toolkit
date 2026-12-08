@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/play/pieces"
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
@@ -21,13 +22,11 @@ type Roller interface {
 	RollN(ctx context.Context, count, size int) ([]int, error)
 }
 
-// DealInput is the input to Deal. Wallets is every seated player's current
-// coins in copper.
+// DealInput is the input to Deal.
 type DealInput struct {
-	Data    SittingData
-	Member  string
-	Wallets map[string]int
-	Roller  Roller
+	Data   SittingData
+	Member string
+	Roller Roller
 
 	// Teller tells each guard what a player in his seat would be told and
 	// carries out his answer. Nil: no seat answers, and every guard keeps the
@@ -38,6 +37,10 @@ type DealInput struct {
 	// player's Watch and Turn use. Nil is fine until an answer needs it; the
 	// verb is then refused (ErrNilInput) and changes nothing.
 	Checker Checker
+
+	// Door takes every coin and every use the verb pays, and says paid or
+	// refused. Nil is ErrNilInput: this verb can pay or pay out.
+	Door Door
 }
 
 // DealOutput is the result of Deal.
@@ -61,7 +64,7 @@ type DealOutput struct {
 // leave fewer than two, no hand is opened and no error is returned: the seats
 // that sat out are told, and no coin moves. A roller error is returned wrapped.
 func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
-	if in == nil || in.Member == "" || in.Roller == nil {
+	if in == nil || in.Member == "" || in.Roller == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: Deal", ErrNilInput)
 	}
 	if err := needsChecker(in.Teller, in.Checker, "Deal"); err != nil {
@@ -72,6 +75,9 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 		return nil, err
 	}
 	w.teller = in.Teller
+	if err := w.begin(ctx, in.Door); err != nil {
+		return nil, err
+	}
 	if w.data.Closed {
 		return nil, fmt.Errorf("%w", ErrTableClosed)
 	}
@@ -86,17 +92,12 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	dealerIn := false
 	for _, seat := range w.data.Seats {
 		member := string(seat)
-		dealt := false
-		switch {
-		case isGuard(w.data.Settings, member):
-			dealt = w.data.Purses[member] >= stake
-		case slices.Contains(w.data.SittingOut, member):
-		default:
-			coins, ok := in.Wallets[member]
-			if !ok || coins < 0 {
-				return nil, fmt.Errorf("%w: %s has no coins to read", ErrCannotCover, member)
-			}
-			dealt = coins >= stake
+		if slices.Contains(w.data.SittingOut, member) && !isGuard(w.data.Settings, member) {
+			continue
+		}
+		dealt, err := w.canPay(ctx, member, costStake, stake)
+		if err != nil {
+			return nil, err
 		}
 		if dealt {
 			in2 = append(in2, seat)
@@ -152,15 +153,7 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 			return &DealOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
 		}
 	}
-	for _, seat := range in2 {
-		member := string(seat)
-		if isGuard(w.data.Settings, member) {
-			w.data.Purses[member] -= stake
-		} else {
-			w.wallets = append(w.wallets, WalletChange{Member: member, Delta: -stake})
-		}
-	}
-	opened, err := w.openHand(in2, stake)
+	opened, err := w.openHand(ctx, in2, stake)
 	if err != nil {
 		return nil, err
 	}
@@ -188,6 +181,9 @@ type RollInput struct {
 	// OWN CLOCK; a value a client sent is never read. Show judges the beat
 	// against it.
 	At time.Time
+
+	// Door is read for each guard's coin, which the steps' views show. Nil is ErrNilInput.
+	Door Door
 }
 
 // RollOutput is the result of Roll.
@@ -206,11 +202,14 @@ type RollOutput struct {
 // ErrNotShown while a roll is still under the cup, and the leaf's ErrMustKeep
 // wrapped, returned before the roller is asked when faces are already showing.
 func Roll(ctx context.Context, in *RollInput) (*RollOutput, error) {
-	if in == nil || in.Member == "" || in.Roller == nil {
+	if in == nil || in.Member == "" || in.Roller == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: Roll", ErrNilInput)
 	}
 	w, hand, err := loadForPlay(in.Data, in.Member)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
 	if w.data.Cup != nil {
@@ -259,6 +258,10 @@ type KeepInput struct {
 	// player's Watch and Turn use. Nil is fine until an answer needs it; the
 	// verb is then refused (ErrNilInput) and changes nothing.
 	Checker Checker
+
+	// Door takes every coin and every use the verb pays, and says paid or
+	// refused. Nil is ErrNilInput: this verb can pay or pay out.
+	Door Door
 }
 
 // KeepOutput is the result of Keep.
@@ -274,7 +277,7 @@ type KeepOutput struct {
 // ErrNotSeated, ErrGuardSeat, ErrNoHand, ErrNotYourTurn, ErrNotShown while a roll is still under the cup, and the leaf's
 // ErrMustRoll, ErrBadPick and ErrKeepTooFew wrapped.
 func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
-	if in == nil || in.Member == "" || in.Roller == nil {
+	if in == nil || in.Member == "" || in.Roller == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: Keep", ErrNilInput)
 	}
 	if err := needsChecker(in.Teller, in.Checker, "Keep"); err != nil {
@@ -285,6 +288,9 @@ func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 		return nil, err
 	}
 	w.teller = in.Teller
+	if err := w.begin(ctx, in.Door); err != nil {
+		return nil, err
+	}
 	if w.data.Cup != nil {
 		return nil, fmt.Errorf("%w: %s", ErrNotShown, w.data.Cup.Seat)
 	}
@@ -332,6 +338,9 @@ type ShowInput struct {
 	// At is when the roll is shown. THE HOST MUST SET IT FROM ITS OWN CLOCK; a
 	// value a client sent is never read.
 	At time.Time
+
+	// Door is read for each guard's coin, which the steps' views show. Nil is ErrNilInput.
+	Door Door
 }
 
 // ShowOutput is the result of Show.
@@ -347,12 +356,15 @@ type ShowOutput struct {
 // are the ones rolled. It returns ErrNilInput, ErrNotSeated, ErrGuardSeat,
 // ErrNoCup unless the cup is this member's, and ErrBeatNotPassed while At is
 // before the roll's time plus the beat.
-func Show(_ context.Context, in *ShowInput) (*ShowOutput, error) {
-	if in == nil || in.Member == "" {
+func Show(ctx context.Context, in *ShowInput) (*ShowOutput, error) {
+	if in == nil || in.Member == "" || in.Door == nil {
 		return nil, fmt.Errorf("%w: Show", ErrNilInput)
 	}
 	w, err := load(in.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {
@@ -384,7 +396,7 @@ func Show(_ context.Context, in *ShowInput) (*ShowOutput, error) {
 		}
 	}
 	w.data.Cup = nil
-	view, err := buildView(w.data, w.table, sight{})
+	view, err := buildView(w.data, w.table, w.purses, sight{})
 	if err != nil {
 		return nil, err
 	}
@@ -394,9 +406,15 @@ func Show(_ context.Context, in *ShowInput) (*ShowOutput, error) {
 }
 
 // openHand deals the seats in, in play order from the button, and has each pay
-// the stake, all in the one verb: the hand opens with the last stake. It returns
-// the events in the order the table has always told them.
-func (w *work) openHand(in []core.EntityID, stake int) ([]handplay.Event, error) {
+// the stake at the game's pay wait, all in the one verb: the hand opens with
+// the last stake. Each seat the game waits on is asked of the Door by the open
+// step's cost key and, once paid, recorded with the engine's paid verb. It
+// returns the events in the order the table has always told them.
+//
+// A Pay the Door refuses after its CanPay said yes ends the verb with
+// ErrCannotPay: the table is dropped, so the sitting is unchanged, and the Pays
+// the Door made before it stand with the Door.
+func (w *work) openHand(ctx context.Context, in []core.EntityID, stake int) ([]handplay.Event, error) {
 	var order []core.EntityID
 	start := slices.Index(w.data.Seats, w.data.Button)
 	for k := range w.data.Seats {
@@ -410,7 +428,17 @@ func (w *work) openHand(in []core.EntityID, stake int) ([]handplay.Event, error)
 		return nil, fmt.Errorf("tableplay: %w", err)
 	}
 	events := dealt.Events
-	for _, seat := range order {
+	wait, err := w.table.Next()
+	if err != nil {
+		return nil, fmt.Errorf("tableplay: %w", err)
+	}
+	if wait.Kind != game.WaitPay {
+		return nil, fmt.Errorf("tableplay: the game waits on %q after a deal, not on a payment", wait.Kind)
+	}
+	for _, seat := range wait.Players {
+		if err := w.payCoin(ctx, string(seat), wait.Key, stake); err != nil {
+			return nil, err
+		}
 		paid, err := w.table.Paid(&handplay.PaidInput{Player: seat, Amount: stake})
 		if err != nil {
 			return nil, fmt.Errorf("tableplay: %w", err)

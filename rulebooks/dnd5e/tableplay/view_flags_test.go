@@ -102,7 +102,7 @@ func (s *WatchSuite) TestAnotherSeatNeverSaysItIsWatching() {
 	s.False(seatOf(s, next.Steps[0].View, "bo").Watching, "and says nothing of bo")
 
 	// a public step: the show of a roll.
-	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: next.Data, Member: "ana", At: rolledAt})
+	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: next.Data, Member: "ana", At: rolledAt})
 	s.Require().NoError(err)
 	for _, seat := range shown.Steps[0].View.Hand.Seats {
 		s.False(seat.Watching, seat.Member)
@@ -158,7 +158,7 @@ func (s *WatchSuite) TestATurnedStepNamesTheDieFromOne() {
 	for index, want := range map[int]int{0: 1, 2: 3, 4: 5} {
 		data, c := s.scene([]string{"ana", "bo"}, nil)
 		c.passive["bo"] = 13
-		out, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Data: data, Member: "ana", Index: index, Face: 3, Checker: c})
+		out, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Door: openDoor(), Data: data, Member: "ana", Index: index, Face: 3, Checker: c})
 		s.Require().NoError(err)
 		s.Equal(want, stepOf(out.Steps, tableplay.StepTurned).Die, "index %d", index)
 		s.Contains(marshal(s.T(), stepOf(out.Steps, tableplay.StepTurned)), `"die"`)
@@ -169,7 +169,7 @@ func (s *WatchSuite) TestATurnedStepNamesTheDieFromOne() {
 				s.Zero(st.Die, st.Kind)
 			}
 		}
-		shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: out.Data, Member: "ana", At: rolledAt})
+		shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: out.Data, Member: "ana", At: rolledAt})
 		s.Require().NoError(err)
 		s.Zero(shown.Steps[0].Die)
 	}

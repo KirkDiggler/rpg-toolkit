@@ -17,7 +17,11 @@ import (
 // CannotActSuite is a seat whose creature cannot act (rpg-project#1592, D2):
 // the table asks before it deals and before every roll, and a creature that
 // cannot act sits the hand out or folds, as a player who left would.
-type CannotActSuite struct{ suite.Suite }
+type CannotActSuite struct {
+	suite.Suite
+	// door is the Door of the last deal, which holds the guards' purses.
+	door *testDoor
+}
 
 func TestCannotActSuite(t *testing.T) { suite.Run(t, new(CannotActSuite)) }
 
@@ -52,21 +56,22 @@ func (s *CannotActSuite) table() tableplay.SittingData {
 }
 
 func (s *CannotActSuite) deal(data tableplay.SittingData, t tableplay.Teller, r tableplay.Roller) (*tableplay.DealOutput, error) {
+	s.door = doorFor(data, map[string]int{"ana": 1000})
 	return tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: r, Teller: t, Checker: newChecker(s.T()),
+		Data: data, Member: "ana", Door: s.door, Roller: r, Teller: t, Checker: newChecker(s.T()),
 	})
 }
 
 func (s *CannotActSuite) TestASeatThatCannotActIsNotDealtIn() {
 	data := s.table()
 	stake := data.Settings.Stake.Copper
-	before := data.Purses["guard-a"]
+	before := doorFor(data, nil).purses["guard-a"]
 
 	// positive first: an able guard told `dealing` is dealt in.
 	able := &cannotTeller{}
 	out, err := s.deal(data, able, threes{})
 	s.Require().NoError(err)
-	s.Equal(before-stake, out.Data.Purses["guard-a"], "an able guard's stake is taken")
+	s.Equal(before-stake, s.door.purses["guard-a"], "an able guard's stake is taken")
 	s.Nil(stepOf(out.Steps, tableplay.StepNotDealt))
 	s.Equal([]string{"guard-a:dealing", "guard-b:dealing"}, able.log[:2], "each guard is told, in seat order")
 
@@ -74,7 +79,7 @@ func (s *CannotActSuite) TestASeatThatCannotActIsNotDealtIn() {
 	out, err = s.deal(data, &cannotTeller{at: map[tableplay.Moment]bool{tableplay.MomentDealing: true}},
 		newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 3, 3}, nil}))
 	s.Require().NoError(err)
-	s.Equal(before, out.Data.Purses["guard-a"], "no stake taken")
+	s.Equal(before, s.door.purses["guard-a"], "no stake taken")
 	notDealt := stepsOf(out.Steps, tableplay.StepNotDealt)
 	s.Require().Len(notDealt, 1)
 	s.Equal("guard-a", notDealt[0].Seat)
@@ -83,14 +88,15 @@ func (s *CannotActSuite) TestASeatThatCannotActIsNotDealtIn() {
 	s.NotContains(dataMembers(out.Data), "guard-a")
 	s.Equal(2*stake, mustView(out.Data).Hand.Pot, "the pot is the stakes of those dealt in")
 	s.Contains(out.Data.Seats, core.EntityID("guard-a"), "he keeps his seat")
-	s.Equal(-stake, sum(out.Wallets), "only ana's stake left a wallet")
-	s.Equal(0, sum(out.Wallets)+coins(out.Data)-coins(data), "coins are conserved")
+	moved := s.door.with(out.Wallets)
+	s.Equal(-stake, s.door.net(moved), "only ana's stake left a wallet")
+	s.Equal(0, s.door.net(moved)+s.door.world(out.Data)-doorFor(data, nil).world(data), "coins are conserved")
 	for _, st := range out.Steps {
 		s.False(st.Kind == tableplay.StepRolled && st.Seat == "guard-a", "no die was rolled for him")
 	}
 
 	// dealt in again at the next deal where he can act.
-	folded, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: out.Data, Member: "ana", Roller: threes{}})
+	folded, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: out.Data, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
 	again, err := s.deal(folded.Data, &cannotTeller{}, threes{})
 	s.Require().NoError(err)
@@ -168,8 +174,9 @@ func (s *CannotActSuite) TestADealThatTheGuardsLeaveTooShortOpensNoHand() {
 	s.Nil(noHand[0].View.Hand, "the view the player gets has no hand in it")
 	s.Equal(tableplay.StepNoHand, out.Steps[len(out.Steps)-1].Kind, "it is the last thing said")
 	s.Empty(out.Wallets, "no coin moved")
-	s.Equal(marshal(s.T(), data.Purses), marshal(s.T(), out.Data.Purses))
-	s.Equal(0, sum(out.Wallets)+coins(out.Data)-coins(data))
+	s.Empty(s.door.charges, "the Door was asked for nothing")
+	s.Equal(doorFor(data, nil).purses, s.door.purses, "no purse moved")
+	s.Equal(0, s.door.net(s.door.charges)+s.door.world(out.Data)-doorFor(data, nil).world(data))
 }
 
 // bothCannot says both guards cannot act at the deal.
@@ -184,7 +191,7 @@ func (s *CannotActSuite) TestASeatThatCannotActFoldsAndNothingRolls() {
 		s.Run(string(moment), func() {
 			data := s.table()
 			stake := data.Settings.Stake.Copper
-			before := data.Purses["guard-a"]
+			before := doorFor(data, nil).purses["guard-a"]
 
 			// positive first: an able guard told `turn` rolls and keeps.
 			able, err := s.deal(data, &cannotTeller{}, threes{})
@@ -200,11 +207,11 @@ func (s *CannotActSuite) TestASeatThatCannotActFoldsAndNothingRolls() {
 			s.Require().Len(folds, 1)
 			s.Equal("guard-a", folds[0].Seat)
 			s.Empty(folds[0].Told, "a fold is told to the whole table")
-			s.Equal(before-stake, out.Data.Purses["guard-a"], "his stake stays in the pot")
+			s.Equal(before-stake, s.door.purses["guard-a"], "his stake stays in the pot")
 			for _, st := range out.Steps {
 				s.False(st.Kind == tableplay.StepRolled && st.Seat == "guard-a", "nothing was rolled for him")
 			}
-			s.Equal(0, sum(out.Wallets)+coins(out.Data)-coins(data), "coins are conserved")
+			s.Equal(0, s.door.net(s.door.charges)+s.door.world(out.Data)-doorFor(data, nil).world(data), "coins are conserved")
 			s.Contains(out.Data.Seats, core.EntityID("guard-a"), "he keeps his seat")
 			s.NotContains(dataMembers(out.Data), "guard-a")
 		})
@@ -241,7 +248,7 @@ func (c *sequenceCannot) Tell(_ context.Context, in *tableplay.Telling) (*tablep
 func (s *CannotActSuite) TestCannotActIsReadOnlyAtTheDealAndTheTurn() {
 	data, c := (&TableSenderSuite{}).scene2(s.T())
 	t := cannotEverywhere{}
-	out, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Data: data, Member: "ana", Index: 0, Face: 3, Checker: c, Teller: t})
+	out, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Door: openDoor(), Data: data, Member: "ana", Index: 0, Face: 3, Checker: c, Teller: t})
 	s.Require().NoError(err, "a catch told to a guard who 'cannot act' changes nothing")
 	s.Nil(stepOf(out.Steps, tableplay.StepFolded))
 }

@@ -119,8 +119,13 @@ func rulesOf(s Settings) (handplay.Rules, error) {
 			When: []game.Test{{Kind: game.TestNotEmpty, Count: placeCup}},
 		}
 		if cheat.UsesPerHand > 0 {
-			move.Uses = usesScore(cheat.Name)
-			scores = append(scores, game.Score{Name: move.Uses, PerPlayer: true, PerHand: true, Start: cheat.UsesPerHand})
+			// THE GAME HOLDS THE USES BUT NEVER LOWERS THEM: the cheat is offered only
+			// while one is left, and the one decrement is the Door's, through the
+			// budget the table hands it (payUse). A move with Uses would lower
+			// them itself and count each use twice.
+			uses := usesScore(cheat.Name)
+			move.When = append(move.When, game.Test{Kind: game.TestReaches, Count: uses, N: 1})
+			scores = append(scores, game.Score{Name: uses, PerPlayer: true, PerHand: true, Start: cheat.UsesPerHand})
 		}
 		moves = append(moves, cheat.Name)
 		defs = append(defs, move)

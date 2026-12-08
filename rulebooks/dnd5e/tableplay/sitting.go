@@ -27,6 +27,14 @@ type work struct {
 	// teller tells the guards what they are told; nil tells nobody.
 	teller Teller
 
+	// purses is each guard's coin as the Door said at the start of the verb,
+	// moved by what the verb paid; it fills the steps' views and is never saved.
+	purses map[string]int
+
+	// door takes the coin and the uses the verb pays; the verbs that pay
+	// refuse a nil one before they load.
+	door Door
+
 	// rolling is the guard whose turn is being played now, and rollNo the
 	// roll of his hand it is on: what a telling's `roll` number reads.
 	rolling string
@@ -59,6 +67,9 @@ func invalidData(format string, args ...any) error {
 func openTable(d SittingData) (*handplay.Table, error) {
 	if len(d.Table) > 0 {
 		return nil, invalidData("the sitting is in the old shape, with its table under the key %q; it is not migrated", "table")
+	}
+	if len(d.Purses) > 0 {
+		return nil, invalidData("the sitting is in the old shape, with its guards' coin under the key %q; it is not migrated", "purses")
 	}
 	for i, seat := range d.Seats {
 		if seat == "" {
@@ -217,7 +228,7 @@ func (w *work) record(events []handplay.Event, dealer string) error {
 			})
 		}
 	}
-	view, err := buildView(w.data, w.table, sight{})
+	view, err := buildView(w.data, w.table, w.purses, sight{})
 	if err != nil {
 		return err
 	}
@@ -242,7 +253,7 @@ func (w *work) record(events []handplay.Event, dealer string) error {
 // to the roller with their own view, and a cupped step to every other seated
 // member with the public one, which hides the faces.
 func (w *work) recordCupped(rolled Step, public View) error {
-	seen, err := buildView(w.data, w.table, sight{viewer: w.cupper})
+	seen, err := buildView(w.data, w.table, w.purses, sight{viewer: w.cupper})
 	if err != nil {
 		return err
 	}
@@ -284,6 +295,10 @@ type SitInput struct {
 	// Teller tells each guard seated that someone sat down. Nil tells
 	// nobody.
 	Teller Teller
+
+	// Door is read for each guard's coin, which the steps' views show. Nil is
+	// ErrNilInput.
+	Door Door
 }
 
 // SitOutput is the result of Sit.
@@ -298,11 +313,14 @@ type SitOutput struct {
 // the member holds a seat (a guard's included), and ErrTableFull when eight
 // seats are taken. Steps: sat.
 func Sit(ctx context.Context, in *SitInput) (*SitOutput, error) {
-	if in == nil || in.Member == "" {
+	if in == nil || in.Member == "" || in.Door == nil {
 		return nil, fmt.Errorf("%w: Sit", ErrNilInput)
 	}
 	w, err := load(in.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
 	if w.data.Closed {
@@ -348,6 +366,10 @@ type LeaveInput struct {
 	// player's Watch and Turn use. Nil is fine until an answer needs it; the
 	// verb is then refused (ErrNilInput) and changes nothing.
 	Checker Checker
+
+	// Door takes every coin and every use the verb pays, and says paid or
+	// refused. Nil is ErrNilInput: this verb can pay or pay out.
+	Door Door
 }
 
 // LeaveOutput is the result of Leave.
@@ -364,7 +386,7 @@ type LeaveOutput struct {
 // settles. It returns ErrNilInput (a nil Roller included), ErrNotSeated, and
 // ErrGuardSeat for a guard's seat.
 func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
-	if in == nil || in.Member == "" || in.Roller == nil {
+	if in == nil || in.Member == "" || in.Roller == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: Leave", ErrNilInput)
 	}
 	if err := needsChecker(in.Teller, in.Checker, "Leave"); err != nil {
@@ -375,6 +397,9 @@ func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
 		return nil, err
 	}
 	w.teller = in.Teller
+	if err := w.begin(ctx, in.Door); err != nil {
+		return nil, err
+	}
 	if err := w.refuseSeat(in.Member); err != nil {
 		return nil, err
 	}
@@ -426,6 +451,10 @@ type SitOutInput struct {
 	Data   SittingData
 	Member string
 	Out    bool
+
+	// Door is read for each guard's coin, which the steps' views show. Nil is
+	// ErrNilInput.
+	Door Door
 }
 
 // SitOutOutput is the result of SitOut.
@@ -440,12 +469,15 @@ type SitOutOutput struct {
 // Asking for the state already held changes nothing and returns no step and no
 // error. It returns ErrNilInput, ErrNotSeated and ErrGuardSeat. Steps: sat_out
 // or sat_in.
-func SitOut(_ context.Context, in *SitOutInput) (*SitOutOutput, error) {
-	if in == nil || in.Member == "" {
+func SitOut(ctx context.Context, in *SitOutInput) (*SitOutOutput, error) {
+	if in == nil || in.Member == "" || in.Door == nil {
 		return nil, fmt.Errorf("%w: SitOut", ErrNilInput)
 	}
 	w, err := load(in.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {
@@ -466,7 +498,7 @@ func SitOut(_ context.Context, in *SitOutInput) (*SitOutOutput, error) {
 			w.data.SittingOut = nil
 		}
 	}
-	view, err := buildView(w.data, w.table, sight{})
+	view, err := buildView(w.data, w.table, w.purses, sight{})
 	if err != nil {
 		return nil, err
 	}

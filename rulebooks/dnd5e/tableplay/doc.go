@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Kirk Diggler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package tableplay is what a D&D table adds to a dice game: coins as money, guards' purses, how a guard plays, and who is dealt in.
+// Package tableplay is what a D&D table adds to a dice game: coins as money, the Door every payment goes through, how a guard plays, and who is dealt in.
 //
 // The game in progress, its dice and its pot, is a play/game run on
 // play/pieces and a play/clock Turn, driven here through the internal
@@ -9,7 +9,7 @@
 // definition.go. This package keeps the seats and the button, and seats guards
 // and players at an authored table,
 // takes stakes in coins, plays the guards' seats by one keep rule, and settles
-// each hand into wallet changes for players and purse changes for guards.
+// each hand into wallet changes, for guards as for players. The table holds no coin: a stake and a cheat's use are asked of the host's Door.
 //
 // It holds no state between calls: every verb takes the sitting's data
 // (SittingData) and returns the new data, the steps that happened in causal

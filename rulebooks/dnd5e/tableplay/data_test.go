@@ -28,6 +28,7 @@ func (s *DataSuite) TestSittingRoundTrip() {
 
 	roll := func(d tableplay.SittingData) *tableplay.RollOutput {
 		out, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+			Door: openDoor(),
 			Data: d, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
 		})
 		s.Require().NoError(err)
@@ -39,6 +40,7 @@ func (s *DataSuite) TestSittingRoundTrip() {
 	settled := roll(data)
 	settled.Data = showIt(s.T(), settled.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+		Door: openDoor(),
 		Data: settled.Data, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T()),
 	})
 	s.Require().NoError(err)
@@ -64,9 +66,14 @@ func (s *DataSuite) TestSettingsRulesKeepTheLeafsKeys() {
 }
 
 func (s *DataSuite) TestViewOf() {
-	data, out := dealtAna(s.T())
+	data, out, door := dealtAnaDoor(s.T())
 	view, err := tableplay.ViewOf(data)
 	s.Require().NoError(err)
+	for i := range view.Seats { // the host fills a guard's Purse on ViewOf
+		if view.Seats[i].Guard {
+			view.Seats[i].Purse = door.purses[view.Seats[i].Member]
+		}
+	}
 	s.Equal(out.Steps[len(out.Steps)-1].View, view)
 
 	bad := data

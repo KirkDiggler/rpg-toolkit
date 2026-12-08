@@ -17,47 +17,43 @@ type ConservationSuite struct{ suite.Suite }
 
 func TestConservationSuite(t *testing.T) { suite.Run(t, new(ConservationSuite)) }
 
-// coins is every coin the table holds: purses, carry and the open pot.
-func coins(d tableplay.SittingData) int {
-	n := mustView(d).Carry
-	for _, p := range d.Purses {
-		n += p
-	}
-	if h := mustView(d).Hand; h != nil {
-		n += h.Pot
-	}
-	return n
-}
-
-// ledger checks, after every verb, that wallet deltas and the table's coins
-// net to zero.
+// ledger checks, after every verb, that the wallet changes the host sees (the
+// Door's charges and the table's payouts) and the coins the table's world holds
+// (the guards' purses at the Door, the carry and the open pot) net to zero.
 type ledger struct {
 	r    *require.Assertions
-	last tableplay.SittingData
+	door *testDoor
+	last int
+}
+
+func newLedger(r *require.Assertions, door *testDoor, d tableplay.SittingData) *ledger {
+	return &ledger{r: r, door: door, last: door.world(d)}
 }
 
 func (l *ledger) check(d tableplay.SittingData, wallets []tableplay.WalletChange, what string) {
-	l.r.Equal(0, sum(wallets)+coins(d)-coins(l.last), what)
-	l.last = d
+	moved := l.door.with(wallets)
+	now := l.door.world(d)
+	l.r.Equal(0, l.door.net(moved)+now-l.last, what)
+	l.last = now
 }
 
 func (s *ConservationSuite) run(settings tableplay.Settings, ana func(*ledger, tableplay.SittingData) tableplay.SittingData, guards []rollCall) tableplay.SittingData {
 	r := s.Require()
-	l := &ledger{r: r}
 	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
 	r.NoError(err)
-	// the guards' purses arrive with the table: coins appear once, here, so the
-	// ledger starts from what NewSitting returned.
-	l.last = out.Data
+	// the guards' purses are the Door's, from the settings: coins appear once,
+	// here, so the ledger starts from what the Door holds.
+	door := doorFor(out.Data, map[string]int{"ana": 100})
+	l := newLedger(r, door, out.Data)
 	data := out.Data
-	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: data, Member: "ana"})
+	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "ana"})
 	r.NoError(err)
 	l.check(sat.Data, sat.Wallets, "sit")
 	data = sat.Data
 
 	roller := newRoller(s.T(), guards...)
 	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Wallets: map[string]int{"ana": 100}, Roller: roller,
+		Data: data, Member: "ana", Door: door, Roller: roller,
 	})
 	r.NoError(err)
 	l.check(dealt.Data, dealt.Wallets, "deal")
@@ -69,12 +65,14 @@ func rollAndKeepAll(s *ConservationSuite, faces ...int) func(*ledger, tableplay.
 	return func(l *ledger, data tableplay.SittingData) tableplay.SittingData {
 		r := s.Require()
 		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+			Door: openDoor(),
 			Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, faces, nil}),
 		})
 		r.NoError(err)
 		l.check(rolled.Data, rolled.Wallets, "roll")
 		rolled.Data = showIt(s.T(), rolled.Data, "ana")
 		kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+			Door: l.door,
 			Data: rolled.Data, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T()),
 		})
 		r.NoError(err)
@@ -90,7 +88,7 @@ func (s *ConservationSuite) TestCoinsAreConserved() {
 	})
 	s.Run("ana leaves mid hand", func() {
 		s.run(messHall(), func(l *ledger, data tableplay.SittingData) tableplay.SittingData {
-			out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "ana", Roller: newRoller(s.T())})
+			out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: l.door, Data: data, Member: "ana", Roller: newRoller(s.T())})
 			s.Require().NoError(err)
 			l.check(out.Data, out.Wallets, "leave")
 			return out.Data
@@ -119,46 +117,47 @@ func (s *ConservationSuite) TestCoinsAreConserved() {
 func (s *ConservationSuite) TestCoinsAreConservedByEveryTool() {
 	r := s.Require()
 	data := newTable(s.T(), messHall(), "ana", "bo")
+	door := doorFor(data, map[string]int{"ana": 100, "bo": 100})
 	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Wallets: map[string]int{"ana": 100, "bo": 100}, Roller: threes{},
+		Data: data, Member: "ana", Door: door, Roller: threes{},
 	})
 	r.NoError(err)
-	l := &ledger{r: r, last: dealt.Data}
+	door.charges = nil // the deal's stakes are the baseline: they are in the pot
+	l := newLedger(r, door, dealt.Data)
 	d := dealt.Data
-	wallets := map[string]int{"ana": 100, "bo": 100}
 
-	fineToPot, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: d, Member: "ana", Amount: 7, To: tableplay.ToPot, Wallets: wallets})
+	fineToPot, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: d, Member: "ana", Amount: 7, To: tableplay.ToPot, Door: door})
 	r.NoError(err)
 	l.check(fineToPot.Data, fineToPot.Wallets, "fine into the pot")
 	d = fineToPot.Data
 
-	fineToGuard, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: d, Member: "bo", Amount: 9, To: "guard-b", Wallets: wallets})
+	fineToGuard, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: d, Member: "bo", Amount: 9, To: "guard-b", Door: door})
 	r.NoError(err)
 	l.check(fineToGuard.Data, fineToGuard.Wallets, "fine to a guard")
 	d = fineToGuard.Data
 
-	fineFromGuard, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: d, Member: "guard-a", Amount: 11, To: "ana"})
+	fineFromGuard, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: d, Member: "guard-a", Amount: 11, To: "ana", Door: door})
 	r.NoError(err)
 	l.check(fineFromGuard.Data, fineFromGuard.Wallets, "fine from a guard")
 	d = fineFromGuard.Data
 
-	award, err := tableplay.Award(ctx(), &tableplay.AwardInput{Data: d, Member: "bo", Amount: 13})
+	award, err := tableplay.Award(ctx(), &tableplay.AwardInput{Door: door, Data: d, Member: "bo", Amount: 13})
 	r.NoError(err)
 	l.check(award.Data, award.Wallets, "award")
 	d = award.Data
 
-	fold, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: d, Member: "bo", Roller: threes{}})
+	fold, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Door: door, Data: d, Member: "bo", Roller: threes{}})
 	r.NoError(err)
 	l.check(fold.Data, fold.Wallets, "fold")
 	d = fold.Data
 
-	unseat, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Data: d, Member: "guard-a", Roller: threes{}})
+	unseat, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: door, Data: d, Member: "guard-a", Roller: threes{}})
 	r.NoError(err)
 	l.check(unseat.Data, unseat.Wallets, "unseat a guard")
-	r.Contains(unseat.Data.Purses, "guard-a", "its purse stays recorded")
+	r.Empty(unseat.Wallets, "a guard who leaves pays nothing back: its purse is the host's")
 	d = unseat.Data
 
-	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: d})
+	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Door: door, Data: d})
 	r.NoError(err)
 	l.check(called.Data, called.Wallets, "call off")
 	r.Nil(mustView(called.Data).Hand)
@@ -166,12 +165,12 @@ func (s *ConservationSuite) TestCoinsAreConservedByEveryTool() {
 
 	for name, step := range map[string]func() (tableplay.SittingData, []tableplay.WalletChange){
 		"bar": func() (tableplay.SittingData, []tableplay.WalletChange) {
-			o, err := tableplay.Bar(ctx(), &tableplay.BarInput{Data: d, Member: "cy"})
+			o, err := tableplay.Bar(ctx(), &tableplay.BarInput{Door: openDoor(), Data: d, Member: "cy"})
 			r.NoError(err)
 			return o.Data, o.Wallets
 		},
 		"close": func() (tableplay.SittingData, []tableplay.WalletChange) {
-			o, err := tableplay.Close(ctx(), &tableplay.CloseInput{Data: d})
+			o, err := tableplay.Close(ctx(), &tableplay.CloseInput{Door: openDoor(), Data: d})
 			r.NoError(err)
 			return o.Data, o.Wallets
 		},
@@ -192,24 +191,24 @@ func (s *ConservationSuite) TestCoinsAreConservedWhenASeatCannotAct() {
 	} {
 		s.Run(name, func() {
 			r := s.Require()
-			l := &ledger{r: r}
 			out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: messHall()})
 			r.NoError(err)
-			l.last = out.Data
-			sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: out.Data, Member: "ana"})
+			door := doorFor(out.Data, map[string]int{"ana": 1000})
+			l := newLedger(r, door, out.Data)
+			sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: out.Data, Member: "ana"})
 			r.NoError(err)
 			l.check(sat.Data, sat.Wallets, "sit")
 			dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-				Data: sat.Data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: threes{},
+				Data: sat.Data, Member: "ana", Door: door, Roller: threes{},
 				Teller: &cannotTeller{at: map[tableplay.Moment]bool{at: true}}, Checker: newChecker(s.T()),
 			})
 			r.NoError(err)
 			l.check(dealt.Data, dealt.Wallets, "deal")
-			folded, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: dealt.Data, Member: "ana", Roller: threes{}})
+			folded, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Door: door, Data: dealt.Data, Member: "ana", Roller: threes{}})
 			r.NoError(err)
 			l.check(folded.Data, folded.Wallets, "ana folds and the hand settles")
 			next, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-				Data: folded.Data, Member: "ana", Wallets: map[string]int{"ana": 1000}, Roller: threes{}, Teller: &cannotTeller{}, Checker: newChecker(s.T()),
+				Data: folded.Data, Member: "ana", Door: door, Roller: threes{}, Teller: &cannotTeller{}, Checker: newChecker(s.T()),
 			})
 			r.NoError(err)
 			l.check(next.Data, next.Wallets, "the next deal, able again")

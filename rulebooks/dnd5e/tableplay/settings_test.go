@@ -23,7 +23,7 @@ func (s *SettingsSuite) TestNewSitting() {
 
 	s.Equal([]core.EntityID{"guard-a", "guard-b"}, out.Data.Seats)
 	s.Equal(core.EntityID("guard-a"), out.Data.Button)
-	s.Equal(map[string]int{"guard-a": 300, "guard-b": 300}, out.Data.Purses)
+	s.Empty(out.Data.Purses, "a purse is the host's: the sitting carries none")
 	s.Equal(0, out.Data.Hands)
 	s.Nil(out.Steps)
 	s.Nil(out.Wallets)

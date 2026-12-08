@@ -15,7 +15,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
-type WatchSuite struct{ suite.Suite }
+type WatchSuite struct {
+	suite.Suite
+	// door is the Door of the last hand dealt by dealt, which holds the guards' purses.
+	door *testDoor
+}
 
 func TestWatchSuite(t *testing.T) { suite.Run(t, new(WatchSuite)) }
 
@@ -81,9 +85,10 @@ func (s *WatchSuite) scene(players []string, mut func(*tableplay.Settings)) (tab
 	for _, p := range players {
 		wallets[p] = 100
 	}
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Wallets: wallets, Roller: threes{}})
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: doorFor(data, wallets), Roller: threes{}})
 	s.Require().NoError(err)
 	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+		Door: openDoor(),
 		Data: dealt.Data, Member: "ana", At: rolledAt,
 		Roller: newRoller(s.T(), rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}),
 	})
@@ -100,11 +105,11 @@ func (s *WatchSuite) scene(players []string, mut func(*tableplay.Settings)) (tab
 }
 
 func (s *WatchSuite) turn(data tableplay.SittingData, c *fakeChecker) (*tableplay.TurnOutput, error) {
-	return tableplay.Turn(ctx(), &tableplay.TurnInput{Data: data, Member: "ana", Index: 0, Face: 3, Checker: c})
+	return tableplay.Turn(ctx(), &tableplay.TurnInput{Door: openDoor(), Data: data, Member: "ana", Index: 0, Face: 3, Checker: c})
 }
 
 func (s *WatchSuite) watch(data tableplay.SittingData, member string, c *fakeChecker) (*tableplay.WatchOutput, error) {
-	return tableplay.Watch(ctx(), &tableplay.WatchInput{Data: data, Member: member, Checker: c})
+	return tableplay.Watch(ctx(), &tableplay.WatchInput{Door: openDoor(), Data: data, Member: member, Checker: c})
 }
 
 func stepOf(steps []tableplay.Step, kind tableplay.StepKind) *tableplay.Step {
@@ -158,14 +163,14 @@ func (s *WatchSuite) TestWatchRefusals() {
 	s.Require().ErrorIs(err, tableplay.ErrGuardSeat)
 	_, err = s.watch(data, "zed", c)
 	s.Require().ErrorIs(err, tableplay.ErrNotSeated)
-	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: data, Member: "cy"})
+	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "cy"})
 	s.Require().NoError(err)
 	_, err = s.watch(late.Data, "cy", c)
 	s.Require().ErrorIs(err, tableplay.ErrNotSeated, "cy sat after the deal and is not in the hand")
 	between := newTable(s.T(), messHall(), "ana")
 	_, err = s.watch(between, "ana", c)
 	s.Require().ErrorIs(err, tableplay.ErrNoHand)
-	_, err = tableplay.Watch(ctx(), &tableplay.WatchInput{Data: data, Member: "bo"})
+	_, err = tableplay.Watch(ctx(), &tableplay.WatchInput{Door: openDoor(), Data: data, Member: "bo"})
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
 	_, err = tableplay.Watch(ctx(), nil)
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
@@ -212,7 +217,7 @@ func (s *WatchSuite) TestTheShownRollCarriesTheTurnedFace() {
 	out, err := s.turn(data, c)
 	s.Require().NoError(err)
 
-	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: out.Data, Member: "ana", At: rolledAt})
+	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: out.Data, Member: "ana", At: rolledAt})
 	s.Require().NoError(err)
 	s.Equal([]int{3, 2, 2, 2, 2}, shown.Steps[0].Faces)
 }
@@ -384,17 +389,17 @@ func (s *WatchSuite) TestTurnRefusalsComeBeforeAnyRoll() {
 		"guard":     {Data: data, Member: "guard-a", Index: 0, Face: 3},
 		"stranger":  {Data: data, Member: "zed", Index: 0, Face: 3},
 	} {
-		in.Checker = c
+		in.Checker, in.Door = c, openDoor()
 		out, err := tableplay.Turn(ctx(), &in)
 		s.Require().Error(err, name)
 		s.Nil(out, name)
 	}
-	_, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Data: data, Member: "bo", Index: 0, Face: 3, Checker: c})
+	_, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Door: openDoor(), Data: data, Member: "bo", Index: 0, Face: 3, Checker: c})
 	s.Require().ErrorIs(err, tableplay.ErrNoCup)
-	_, err = tableplay.Turn(ctx(), &tableplay.TurnInput{Data: data, Member: "ana", Index: 9, Face: 3, Checker: c})
+	_, err = tableplay.Turn(ctx(), &tableplay.TurnInput{Door: openDoor(), Data: data, Member: "ana", Index: 9, Face: 3, Checker: c})
 	s.Require().Error(err)
 	s.Contains(err.Error(), "index")
-	_, err = tableplay.Turn(ctx(), &tableplay.TurnInput{Data: data, Member: "ana", Index: 0, Face: 3})
+	_, err = tableplay.Turn(ctx(), &tableplay.TurnInput{Door: openDoor(), Data: data, Member: "ana", Index: 0, Face: 3})
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
 	s.Zero(c.calls(), "every refusal comes before any roll")
 }
@@ -404,7 +409,7 @@ func (s *WatchSuite) TestATurnAfterTheBeatIsAllowedAndTheShowIsSlow() {
 	turned, err := s.turn(data, c)
 	s.Require().NoError(err, "a turn takes no clock and is never refused for being late")
 
-	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: turned.Data, Member: "ana", At: rolledAt.Add(7 * time.Second)})
+	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: turned.Data, Member: "ana", At: rolledAt.Add(7 * time.Second)})
 	s.Require().NoError(err)
 	s.True(shown.Steps[0].Slow)
 	s.Equal([]int{3, 2, 2, 2, 2}, shown.Steps[0].Faces)
@@ -421,6 +426,7 @@ func (s *WatchSuite) TestWatchAndTurnClearWhenTheHandCloses() {
 
 	shown := showIt(s.T(), turned.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+		Door: openDoor(),
 		Data: shown, Member: "ana", Picks: keepAll(), Roller: threes{},
 	})
 	s.Require().NoError(err)
@@ -523,6 +529,7 @@ func (s *WatchSuite) TestOnlyASpottedStepIsEverShareable() {
 
 		// the cup's own steps from the roll.
 		down, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+			Door: openDoor(),
 			Data: mustDeal(s, sharing), Member: "ana", At: rolledAt, Roller: threes{},
 		})
 		s.Require().NoError(err)
@@ -548,7 +555,7 @@ func mustDeal(s *WatchSuite, sharing string) tableplay.SittingData {
 	settings.Sharing = sharing
 	data := newTable(s.T(), settings, "ana")
 	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Wallets: map[string]int{"ana": 100}, Roller: threes{},
+		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: threes{},
 	})
 	s.Require().NoError(err)
 

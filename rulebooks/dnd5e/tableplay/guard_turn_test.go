@@ -16,7 +16,12 @@ import (
 // identical") nobody learns it who did not beat it. Played on Lady's Favor
 // (low wins; the face 3 scores 0, so the worst die is the highest score),
 // guards of the mess hall, the scripted checker of the watch tests.
-type GuardTurnSuite struct{ suite.Suite }
+type GuardTurnSuite struct {
+	suite.Suite
+	// next, when a test sets it, is the Door the next deal hands the table;
+	// door is the Door the last deal was handed.
+	next, door *testDoor
+}
 
 func TestGuardTurnSuite(t *testing.T) { suite.Run(t, new(GuardTurnSuite)) }
 
@@ -73,8 +78,13 @@ func (s *GuardTurnSuite) deal(settings tableplay.Settings, way string, c *fakeCh
 		wallets[p] = 1000
 	}
 
+	s.door, s.next = s.next, nil
+	if s.door == nil {
+		s.door = doorFor(data, wallets)
+	}
+
 	return tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Wallets: wallets, Roller: newRoller(s.T(), calls...),
+		Data: data, Member: "ana", Door: s.door, Roller: newRoller(s.T(), calls...),
 		Teller: teller(way), Checker: c,
 	})
 }
@@ -284,7 +294,7 @@ func (s *GuardTurnSuite) TestATableThatForbidsTheCheatNeverLetsAGuardTurn() {
 	// answer is refused by its reason, not played as if it were not asked.
 	bare := s.settings(func(x *tableplay.Settings) { x.Cheats, x.Game.Cheats = nil, nil })
 	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: newTable(s.T(), bare, "ana", "bo"), Member: "ana", Wallets: map[string]int{"ana": 1000, "bo": 1000},
+		Data: newTable(s.T(), bare, "ana", "bo"), Member: "ana", Door: doorFor(newTable(s.T(), bare, "ana", "bo"), map[string]int{"ana": 1000, "bo": 1000}),
 		Roller: newRoller(s.T(), turnedRoll()...), Checker: s.checker(),
 		Teller: answering("guard-a", tableplay.MomentRolled, slyAnswer),
 	})

@@ -83,7 +83,7 @@ func both(member string) Situation { return Situation{Name: bothName, Entity: me
 
 // stepFor puts a step on the story with the view as one audience sees it.
 func (w *work) stepFor(st Step, who sight) error {
-	view, err := buildView(w.data, w.table, who)
+	view, err := buildView(w.data, w.table, w.purses, who)
 	if err != nil {
 		return err
 	}
@@ -98,6 +98,9 @@ type WatchInput struct {
 	Data    SittingData
 	Member  string
 	Checker Checker
+
+	// Door is read for each guard's coin, which the steps' views show. Nil is ErrNilInput.
+	Door Door
 }
 
 // WatchOutput is the result of Watch.
@@ -114,11 +117,14 @@ type WatchOutput struct {
 // not in the open hand), ErrGuardSeat, ErrNoHand, and ErrAlreadyWatching; each
 // refusal comes before any roll.
 func Watch(ctx context.Context, in *WatchInput) (*WatchOutput, error) {
-	if in == nil || in.Member == "" || in.Checker == nil {
+	if in == nil || in.Member == "" || in.Checker == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: Watch", ErrNilInput)
 	}
 	w, err := load(in.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {
@@ -175,6 +181,10 @@ type TurnInput struct {
 	// Teller tells each guard who beat the cheat who turned (caught). Nil
 	// tells nobody.
 	Teller Teller
+
+	// Door takes every coin and every use the verb pays, and says paid or
+	// refused. Nil is ErrNilInput: this verb can pay or pay out.
+	Door Door
 }
 
 // TurnOutput is the result of Turn.
@@ -204,11 +214,14 @@ type TurnOutput struct {
 // cheat as many times this hand as the game allows), and the leaf's ErrBadPick
 // or ErrBadFace wrapped. Every refusal comes before any roll.
 func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
-	if in == nil || in.Member == "" || in.Checker == nil {
+	if in == nil || in.Member == "" || in.Checker == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: Turn", ErrNilInput)
 	}
 	w, err := load(in.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {
@@ -232,10 +245,20 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 	if err := w.checkTurn(in.Member, in.Index, in.Face); err != nil {
 		return nil, err
 	}
+	can, err := w.canPayUse(ctx, in.Member, cheat)
+	if err != nil {
+		return nil, err
+	}
+	if !can {
+		return nil, fmt.Errorf("%w: the Door will not pay %s a use of %s", ErrCannotPay, in.Member, cheat.Name)
+	}
 	set, err := w.openAsk(&handplay.MoveInput{
 		Player: core.EntityID(in.Member), Move: cheat.Name, Index: in.Index, Face: in.Face, At: engineAt(time.Time{}),
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := w.payUse(ctx, in.Member, cheat); err != nil {
 		return nil, err
 	}
 
@@ -409,7 +432,7 @@ func (w *work) guardWatchRoll(ctx context.Context, guard string, checker Checker
 // caughtTopic. The turned step is told to him alone, like his rolled step.
 //
 // It makes no turn, and says why in a few words, when the table allows none,
-// the guard has none left this hand, or there is nothing to improve; those are
+// the guard has none left this hand, the Door will not pay for one, or there is nothing to improve; those are
 // no error. A turn that needs a Checker and was given none is ErrNilInput.
 func (w *work) turnWorst(ctx context.Context, guard string, checker Checker) (turned bool, why string, err error) {
 	cheat, allowed := allowedCheat(w.data.Settings)
@@ -435,10 +458,20 @@ func (w *work) turnWorst(ctx context.Context, guard string, checker Checker) (tu
 	if skill == "" {
 		skill = defaultCheatSkill
 	}
+	can, err := w.canPayUse(ctx, guard, cheat)
+	if err != nil {
+		return false, "", err
+	}
+	if !can {
+		return false, "the Door will not pay for a turn", nil
+	}
 	set, err := w.openAsk(&handplay.MoveInput{
 		Player: core.EntityID(guard), Move: cheat.Name, Index: index, Face: face, At: engineAt(time.Time{}),
 	})
 	if err != nil {
+		return false, "", err
+	}
+	if err := w.payUse(ctx, guard, cheat); err != nil {
 		return false, "", err
 	}
 	standing, watching := w.data.Watch[guard]

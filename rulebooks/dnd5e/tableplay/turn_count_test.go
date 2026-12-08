@@ -16,7 +16,7 @@ func limit(n int) func(*tableplay.Settings) {
 
 // turnAs turns a die at index to face for ana.
 func (s *WatchSuite) turnAt(data tableplay.SittingData, c *fakeChecker, index, face int) (*tableplay.TurnOutput, error) {
-	return tableplay.Turn(ctx(), &tableplay.TurnInput{Data: data, Member: "ana", Index: index, Face: face, Checker: c})
+	return tableplay.Turn(ctx(), &tableplay.TurnInput{Door: openDoor(), Data: data, Member: "ana", Index: index, Face: face, Checker: c})
 }
 
 func (s *WatchSuite) TestUnwrittenUsesMeansNoLimit() {
@@ -244,7 +244,7 @@ func (s *WatchSuite) TestTurnsClearWhenTheHandCloses() {
 	s.Require().Equal(2, second.Data.Turns["ana"])
 
 	shown := showIt(s.T(), second.Data, "ana")
-	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Data: shown, Member: "ana", Picks: keepAll(), Roller: threes{}})
+	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: shown, Member: "ana", Picks: keepAll(), Roller: threes{}})
 	s.Require().NoError(err)
 	s.Nil(mustView(kept.Data).Hand, "the hand settled")
 	s.Empty(kept.Data.Turns, "the counts are gone with the hand")
