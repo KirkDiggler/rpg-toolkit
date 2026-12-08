@@ -261,10 +261,13 @@ func (s *tableScene) tableCoins() int {
 	return total
 }
 
-// A GUARD WHO IS IN A FIGHT, off the world's clock, folds when his turn comes:
-// nothing is rolled for him, every seat is told, the player's verb succeeds, and
-// coins are conserved. Positive first: dealt in and able, he plays his first hand.
-func TestAGuardInAFightFoldsHisSeat(t *testing.T) {
+// A FIGHT IN THE MIDDLE OF A HAND CALLS IT OFF (ruling 32, rpg-project#1617),
+// where it once folded the guard's seat and played on: the second hand is dealt,
+// alice strikes guard-1, and the hand is over for the whole table, every stake
+// back, nothing rolled and nothing folded. A guard who is DOWN and not in a
+// fight still folds his seat when his turn comes (TestAGuardWhoCannotActFoldsHisSeat).
+// Positive first: dealt in and able, he plays his first hand.
+func TestAGuardInAFightCallsTheHandOffInsteadOfFolding(t *testing.T) {
 	s := gamblerSite(t)
 	for _, who := range []string{"alice", "bob"} {
 		_, err := s.rawMove(who, session.TableMoveSit)
@@ -287,30 +290,20 @@ func TestAGuardInAFightFoldsHisSeat(t *testing.T) {
 	s.move("bob", session.TableMoveRoll)
 	s.move("bob", session.TableMoveShow)
 
+	coins := s.tableCoins()
 	s.startAFightWith("guard-1")
-	pot, coins := s.tablePot(), s.tableCoins()
+	require.Nil(t, mustView(t, s.sitting()).Hand, "the fight called the hand off")
+	require.Equal(t, before, s.purse("guard-1"), "his stake is back on his sheet")
+	require.Equal(t, coins, s.tableCoins(), "coins are conserved through the call-off")
 	s.dice.mark()
 	_, err = s.rawMove("bob", session.TableMoveKeep, 0, 1, 2, 3, 4)
-	require.NoError(t, err, "the player's verb succeeds")
-
-	var folds []tableplay.Step
+	require.ErrorIs(t, err, session.ErrNoHand, "there is no hand left to keep in")
+	require.Empty(t, s.dice.log, "no die was rolled for anyone")
 	for _, st := range recordSteps(t, s) {
-		if st.Kind == tableplay.StepFolded {
-			folds = append(folds, st)
-		}
+		require.NotEqual(t, tableplay.StepFolded, st.Kind, "no seat was folded")
 	}
-	require.Len(t, folds, 1)
-	require.Equal(t, "guard-1", folds[0].Seat)
-	require.Empty(t, s.dice.log, "no die was rolled for him")
-	require.Equal(t, dealtIn, s.purse("guard-1"), "his stake stays in the pot")
-	require.Positive(t, pot)
-	require.Equal(t, coins, s.tableCoins(), "coins are conserved through the fold and the settle")
 	for _, who := range []string{"alice", "bob", "carol"} {
-		var told bool
-		for _, act := range tableActs(t, s.mgr, who) {
-			told = told || (act.Step.Kind == tableplay.StepFolded && act.Step.Seat == "guard-1")
-		}
-		require.True(t, told, "%s is told the guard folded", who)
+		require.Contains(t, kindsOf(t, s, who), tableplay.StepCalledOff, "%s is told the hand was called off", who)
 	}
 }
 
