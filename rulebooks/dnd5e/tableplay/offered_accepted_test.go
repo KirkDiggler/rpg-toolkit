@@ -33,6 +33,9 @@ type send struct {
 	seed         uint32
 	at           time.Time
 	picks        []int
+	// aimed makes a turn of die index to face, instead of the default die 0 to face 1.
+	aimed       bool
+	index, face int
 }
 
 // tryVerb sends one verb on a copy of data, through the public verb, with a Door
@@ -106,7 +109,7 @@ func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.Sittin
 		}
 	case "turn":
 		var out *tableplay.TurnOutput
-		if out, err = tableplay.Turn(ctx(), &tableplay.TurnInput{Door: door, Data: data, Member: v.member, Index: 0, Face: 1, Checker: chk}); err == nil {
+		if out, err = tableplay.Turn(ctx(), &tableplay.TurnInput{Door: door, Data: data, Member: v.member, Index: v.turnIndex(), Face: v.turnFace(), Checker: chk}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	default:
@@ -117,6 +120,64 @@ func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.Sittin
 	}
 
 	return next, len(steps) > 0, nil
+}
+
+func (v send) turnIndex() int {
+	if v.aimed {
+		return v.index
+	}
+
+	return 0
+}
+
+func (v send) turnFace() int {
+	if v.aimed {
+		return v.face
+	}
+
+	return 1
+}
+
+// agreeOnTurns walks, at one point where a cheat is offered to a member, every
+// die index (from before the first to past the last of their own cup) against
+// every face (from before 1 to past the sides, the face the die shows
+// included): a pair is taken exactly when the offer lists its die in Pieces
+// and its face in Faces, and a refusal of a listed pair or acceptance of an
+// unlisted one is an error.
+// turnPairsTried counts the (die, face) pairs the walk sent, so the test can
+// say the walk reached a cheat's offer and tried it.
+var turnPairsTried, turnPairsTaken int
+
+func agreeOnTurns(t *testing.T, data tableplay.SittingData, offer tableplay.OfferedMove, member, label string, seed uint32) {
+	t.Helper()
+	cup := 0
+	view, err := tableplay.ViewFor(data, member)
+	require.NoError(t, err)
+	if view.Hand != nil {
+		for _, s := range view.Hand.Seats {
+			if s.Member == member {
+				cup = len(s.Rolled)
+			}
+		}
+	}
+	require.NotEmpty(t, offer.Pieces, "%s: %q's cheat is offered with no die to turn", label, member)
+	sides := data.Settings.Game.Rules.Sides
+	for index := -2; index <= cup+2; index++ {
+		for face := -1; face <= sides+2; face++ {
+			_, took, err := tryVerb(t, data, send{member: member, verb: "turn", seed: seed, aimed: true, index: index, face: face})
+			listed := slices.Contains(offer.Pieces, index) && slices.Contains(offer.Faces, face)
+			turnPairsTried++
+			if took {
+				turnPairsTaken++
+			}
+			switch {
+			case listed && !took:
+				t.Errorf("%s: %q's turn of die %d to face %d is listed in the offer and the table refuses it (%v)", label, member, index, face, err)
+			case !listed && took:
+				t.Errorf("%s: %q's turn of die %d to face %d is not listed in the offer and the table accepts it", label, member, index, face)
+			}
+		}
+	}
 }
 
 // asOffered is the send an offer describes, made the way the offer says: a show
@@ -251,6 +312,9 @@ func agree(t *testing.T, data tableplay.SittingData, label string, seed uint32) 
 			if !accepted {
 				t.Errorf("%s: %q is offered %q and the table refuses it (%v)", label, member, verb, err)
 			}
+			if verb == "turn" {
+				agreeOnTurns(t, data, *offer, member, label, seed)
+			}
 			switch {
 			case verb == "show" && !offer.NotBefore.IsZero():
 				v := asOffered(*offer, member, seed)
@@ -275,6 +339,7 @@ func isSeatedIn(data tableplay.SittingData, member string) bool {
 
 func TestWhatTheTableOffersItAccepts(t *testing.T) {
 	seen := reached{}
+	turnPairsTried, turnPairsTaken = 0, 0
 	for seed := uint32(1); seed <= 24; seed++ {
 		w := newSeatsWalker(t, seed)
 		for op := 0; op < 12; op++ {
@@ -294,6 +359,9 @@ func TestWhatTheTableOffersItAccepts(t *testing.T) {
 	} {
 		require.Positive(t, seen[kind], "the walks reached %s", kind)
 	}
+	require.Positive(t, turnPairsTaken, "the walks took some listed turn of a die to a face, so the turn walk looked at something")
+	require.Greater(t, turnPairsTried, turnPairsTaken, "the walks also tried turns the table refuses")
+	t.Logf("turns tried: %d, taken: %d", turnPairsTried, turnPairsTaken)
 	t.Logf("points looked at: %v", map[string]int(seen))
 }
 
