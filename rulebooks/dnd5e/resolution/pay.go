@@ -43,6 +43,11 @@ type PayOutput struct {
 
 	// DirtyMonsters is every monster sheet the payment changed.
 	DirtyMonsters []*monster.Data
+
+	// UsedUp is every thing the payment used up, as [Output.UsedUp]: an item
+	// whose last charge was paid and never refills is gone from the dirty
+	// sheet, and this is where it is named.
+	UsedUp []UsedUpItem
 }
 
 // Pay charges a cost to one character or monster, with no machine to run
@@ -57,6 +62,9 @@ type PayOutput struct {
 func Pay(ctx context.Context, in *PayInput) (*PayOutput, error) {
 	if in == nil {
 		return nil, ErrNilInput
+	}
+	if err := checkBudgetHasCost(in.Cost, in.Budget); err != nil {
+		return nil, err
 	}
 	if err := in.Cost.validate(); err != nil {
 		return nil, err
@@ -80,6 +88,10 @@ func Pay(ctx context.Context, in *PayInput) (*PayOutput, error) {
 
 	out := &PayOutput{DirtyMonsters: dirtyMonsters(cast)}
 	out.DirtyCharacters, err = dirtyCharacters(cast)
+	if err != nil {
+		return nil, err
+	}
+	out.UsedUp, err = usedUpItems(cast)
 	if err != nil {
 		return nil, err
 	}

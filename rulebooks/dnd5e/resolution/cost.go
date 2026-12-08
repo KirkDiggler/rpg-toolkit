@@ -294,3 +294,14 @@ func payerFor(cast *Participants, id string) (*character.Character, *monster.Mon
 
 	return nil, nil, fmt.Errorf("%w: %q was not passed in", ErrNoPayer, id)
 }
+
+// checkBudgetHasCost is the one refusal of a second budget with no cost to
+// pay: [Input.Validate] and [Pay] both call it, so they cannot drift.
+func checkBudgetHasCost(cost *Cost, budget combat.PoolSource) error {
+	// A budget pays part of a cost; with no cost it would be silently ignored.
+	if budget != nil && cost == nil {
+		return fmt.Errorf("%w: a budget was named with no cost to pay", ErrBadCost)
+	}
+
+	return nil
+}

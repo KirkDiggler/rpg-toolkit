@@ -242,3 +242,52 @@ func TestAMonsterPaysFromASecondBudget(t *testing.T) {
 	require.NoError(t, err)
 	require.Zero(t, budget.left)
 }
+
+func TestPayNamesWhatItUsedUp(t *testing.T) {
+	a := budgetFixtures(t)
+	definitionOf := func(data *character.Data, itemID string) *combat.SpendProfile {
+		sheet, err := character.Load(a.ctx, data)
+		require.NoError(t, err)
+		granted, err := sheet.GrantedAbility(&character.GrantedAbilityInput{ItemID: itemID, Grant: "second-wind"})
+		require.NoError(t, err)
+		return granted.Definition.Cost
+	}
+	tonic := a.ownedThing("tonic-1", packDescription("tonic", "Tonic", 1, coreResources.ResetShortRest))
+	data := a.holder(a.draught("draught-1"), tonic)
+
+	// Positive first: the last charge of a draught that never refills is used up.
+	out, err := Pay(a.ctx, &PayInput{
+		Character: data,
+		Cost:      &Cost{PayerID: activationFighterID, Profile: definitionOf(data, "draught-1")},
+	})
+	require.NoError(t, err)
+	require.Equal(t, []UsedUpItem{a.usedUpEntry("draught-1", "Healing draught")}, out.UsedUp)
+	require.Equal(t, []string{"tonic-1"}, ownedIDs(out.DirtyCharacters[0]), "the draught is gone from the sheet")
+
+	// A charge that refills is spent and not named.
+	again, err := Pay(a.ctx, &PayInput{
+		Character: data,
+		Cost:      &Cost{PayerID: activationFighterID, Profile: definitionOf(data, "tonic-1")},
+	})
+	require.NoError(t, err)
+	require.Empty(t, again.UsedUp)
+	left, listed := chargesLeft(again.DirtyCharacters[0], "tonic-1")
+	require.True(t, listed)
+	require.Zero(t, left)
+}
+
+func TestABudgetWithNoCostIsRefusedByPayAndCanPayAsResolveRefusesIt(t *testing.T) {
+	in := &PayInput{Character: seekerWithCopper(t, 5), Budget: &palmBudget{left: 1}}
+
+	_, err := Pay(context.Background(), in)
+	require.ErrorIs(t, err, ErrBadCost)
+	require.ErrorContains(t, err, "budget was named with no cost")
+
+	can, err := CanPay(context.Background(), in)
+	require.ErrorIs(t, err, ErrBadCost)
+	require.False(t, can)
+
+	// The one check Resolve's validation also calls.
+	require.ErrorContains(t, checkBudgetHasCost(nil, &palmBudget{left: 1}), "budget was named with no cost")
+	require.NoError(t, checkBudgetHasCost(coinCost(seekerID, 1), &palmBudget{left: 1}), "positive first: with a cost it is fine")
+}
