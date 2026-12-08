@@ -30,6 +30,12 @@ var orderingKey = regexp.MustCompile(`\b01[0-9A-Z]{24}\b`)
 // before the record read gained its audience and its typed step, so a change
 // to any player path shows here as a diff. Only the record read gained fields.
 //
+// THE GOLDEN MOVED A SECOND TIME, WITH THE BUMP TO rulebooks/dnd5e v0.283.9
+// (S8a, rpg-project#1616), for the added `offered` lists alone: six blocks, all
+// in a view built for one viewer (a move's own Table, and each member's Tables
+// read), none in an act or a step. With `offered` removed the paths equal the
+// ones before it byte for byte.
+//
 // THE GOLDEN MOVED ONCE, WITH THE BUMP TO rulebooks/dnd5e v0.283 (S6c), and for
 // that reason alone: from the first hand on, every guard's roll goes under the
 // cup and is shown (a cupped and a shown step a player's paths hold), which the
