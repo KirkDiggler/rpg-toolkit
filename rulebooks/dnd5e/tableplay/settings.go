@@ -88,8 +88,11 @@ type SittingData struct {
 	// Table is the key a sitting saved before the table ran on the game's
 	// steps carries. It is read only to refuse that shape by name (it is never
 	// migrated): nothing writes it.
-	Table      json.RawMessage  `json:"table,omitempty"`
-	Purses     map[string]int   `json:"purses,omitempty"`      // each guard seat's coins, in copper
+	Table json.RawMessage `json:"table,omitempty"`
+	// Purses is the key a sitting saved before the host held the coin carries.
+	// It is read only to refuse that shape by name (it is never migrated):
+	// nothing writes it, and a guard's coin is the host's.
+	Purses     json.RawMessage  `json:"purses,omitempty"`
 	SittingOut []string         `json:"sitting_out,omitempty"` // player seats not dealt in, sorted
 	Hands      int              `json:"hands,omitempty"`       // hands settled or voided so far
 	Cup        *Cup             `json:"cup,omitempty"`         // the one roll under the cup, until its Show
@@ -129,17 +132,14 @@ func NewSitting(_ context.Context, in *NewSittingInput) (*NewSittingOutput, erro
 	if err := checkSettings(settings); err != nil {
 		return nil, err
 	}
-	purses := make(map[string]int, len(settings.Seats))
 	seats := make([]core.EntityID, 0, len(settings.Seats))
 	for _, seat := range settings.Seats {
 		seats = append(seats, core.EntityID(seat.Member))
-		purses[seat.Member] = seat.Purse.Copper
 	}
 	return &NewSittingOutput{Data: SittingData{
 		Settings: settings,
 		Seats:    seats,
 		Button:   seats[0],
-		Purses:   purses,
 	}}, nil
 }
 
@@ -227,13 +227,7 @@ func cloneData(d SittingData) SittingData {
 	d.Seats = slices.Clone(d.Seats)
 	d.Play = clonePlay(d.Play)
 	d.Table = slices.Clone(d.Table)
-	if d.Purses != nil {
-		purses := make(map[string]int, len(d.Purses))
-		for k, v := range d.Purses {
-			purses[k] = v
-		}
-		d.Purses = purses
-	}
+	d.Purses = slices.Clone(d.Purses)
 	d.SittingOut = slices.Clone(d.SittingOut)
 	d.Results = cloneResults(d.Results)
 	d = foldTurned(d)

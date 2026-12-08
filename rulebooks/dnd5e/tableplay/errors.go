@@ -56,6 +56,10 @@ var (
 	// a turn with none left), or arrives where it cannot be carried out. The
 	// verb ends with it and nothing has changed.
 	ErrBadAnswer = errors.New("dnd5e tableplay: bad answer")
+	// ErrCannotPay is returned when the Door refuses a payment the verb cannot
+	// go on without: a cheat's use, or a stake paid after the Door said it
+	// could. It wraps the host's reason, and nothing at the table has changed.
+	ErrCannotPay = errors.New("dnd5e tableplay: the Door refused the payment")
 	// ErrNotInHand is returned when a seat is not in the open hand.
 	ErrNotInHand = errors.New("dnd5e tableplay: not in this hand")
 )

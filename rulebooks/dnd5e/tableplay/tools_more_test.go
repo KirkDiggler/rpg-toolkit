@@ -77,7 +77,7 @@ func (s *WatchSuite) TestCallingOffClearsTheCupAndTheWatchAndTheTurn() {
 	s.Require().NotEmpty(turned.Data.Watch)
 	s.Require().NotEmpty(turned.Data.Turns)
 
-	out, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: turned.Data})
+	out, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Door: openDoor(), Data: turned.Data})
 	s.Require().NoError(err)
 	s.Nil(out.Data.Cup)
 	s.Empty(out.Data.Watch)
@@ -107,19 +107,19 @@ func (s *WatchSuite) TestEveryToolsStepsArePublic() {
 			return o.Steps, o.Data
 		},
 		"award": func() ([]tableplay.Step, tableplay.SittingData) {
-			o, err := tableplay.Award(ctx(), &tableplay.AwardInput{Data: data, Member: "bo", Amount: 5})
+			o, err := tableplay.Award(ctx(), &tableplay.AwardInput{Door: openDoor(), Data: data, Member: "bo", Amount: 5})
 			s.Require().NoError(err)
 			return o.Steps, o.Data
 		},
 		"fine": func() ([]tableplay.Step, tableplay.SittingData) {
 			o, err := tableplay.Fine(ctx(), &tableplay.FineInput{
-				Data: data, Member: "bo", Amount: 5, To: tableplay.ToPot, Wallets: map[string]int{"bo": 100},
+				Data: data, Member: "bo", Amount: 5, To: tableplay.ToPot, Door: doorFor(data, map[string]int{"bo": 100}),
 			})
 			s.Require().NoError(err)
 			return o.Steps, o.Data
 		},
 		"calloff": func() ([]tableplay.Step, tableplay.SittingData) {
-			o, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: data})
+			o, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Door: openDoor(), Data: data})
 			s.Require().NoError(err)
 			return o.Steps, o.Data
 		},
@@ -173,25 +173,25 @@ func (s *WatchSuite) TestEveryRefusalChangesNothing() {
 	}
 	fold := func(m string) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: d, Member: m, Roller: roller})
+			_, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: d, Member: m, Roller: roller})
 			return err
 		}
 	}
 	unseat := func(m string) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Data: d, Member: m, Roller: roller})
+			_, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: d, Member: m, Roller: roller})
 			return err
 		}
 	}
 	award := func(m string, n int) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Award(ctx(), &tableplay.AwardInput{Data: d, Member: m, Amount: n})
+			_, err := tableplay.Award(ctx(), &tableplay.AwardInput{Door: openDoor(), Data: d, Member: m, Amount: n})
 			return err
 		}
 	}
 	fine := func(m string, n int, to string) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: d, Member: m, Amount: n, To: to, Wallets: wallets})
+			_, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: d, Member: m, Amount: n, To: to, Door: doorFor(d, wallets)})
 			return err
 		}
 	}
@@ -208,13 +208,13 @@ func (s *WatchSuite) TestEveryRefusalChangesNothing() {
 		{"fine to a stranger", open, fine("ana", 5, "zed"), tableplay.ErrNotSeated},
 		{"fine into the pot between hands", between, fine("ana", 5, tableplay.ToPot), tableplay.ErrNoHand},
 		{"fine more than the wallet", open, fine("ana", 101, "bo"), tableplay.ErrCannotCover},
-		{"fine more than a purse", open, fine("guard-a", 281, "bo"), tableplay.ErrCannotCover},
+		{"fine more than a purse", open, fine("guard-a", 301, "bo"), tableplay.ErrCannotCover},
 		{"fine from a wallet that was not read", open, func(d tableplay.SittingData) error {
-			_, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: d, Member: "ana", Amount: 5, To: "bo"})
+			_, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: d, Member: "ana", Amount: 5, To: "bo", Door: doorFor(d, nil)})
 			return err
 		}, tableplay.ErrCannotCover},
 		{"call off between hands", between, func(d tableplay.SittingData) error {
-			_, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: d})
+			_, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Door: openDoor(), Data: d})
 			return err
 		}, tableplay.ErrNoHand},
 		{"close while a hand is open", open, func(d tableplay.SittingData) error {
@@ -230,7 +230,7 @@ func (s *WatchSuite) TestEveryRefusalChangesNothing() {
 			return err
 		}, tableplay.ErrTableClosed},
 		{"deal while closed", closedTable.Data, func(d tableplay.SittingData) error {
-			_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: d, Member: "ana", Wallets: wallets, Roller: roller})
+			_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: d, Member: "ana", Door: doorFor(d, wallets), Roller: roller})
 			return err
 		}, tableplay.ErrTableClosed},
 	}
@@ -251,16 +251,19 @@ func (s *WatchSuite) TestEveryToolNilInputIsRefused() {
 	checks := []func() error{
 		func() error { _, err := tableplay.FoldSeat(ctx(), nil); return err },
 		func() error {
-			_, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: data, Member: "ana"})
+			_, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: data, Member: "ana"})
 			return err
 		},
 		func() error {
-			_, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Data: data, Roller: r})
+			_, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Roller: r})
 			return err
 		},
 		func() error { _, err := tableplay.Bar(ctx(), &tableplay.BarInput{Data: data}); return err },
 		func() error { _, err := tableplay.Unbar(ctx(), nil); return err },
-		func() error { _, err := tableplay.Award(ctx(), &tableplay.AwardInput{Data: data}); return err },
+		func() error {
+			_, err := tableplay.Award(ctx(), &tableplay.AwardInput{Door: openDoor(), Data: data})
+			return err
+		},
 		func() error {
 			_, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: data, Member: "ana"})
 			return err

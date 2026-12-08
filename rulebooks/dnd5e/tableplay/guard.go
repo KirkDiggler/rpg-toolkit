@@ -226,8 +226,8 @@ func (w *work) foldGuard(guard string) error {
 	return w.record(folded, "")
 }
 
-// settleIfReady settles a ready hand: a player's payout becomes a wallet
-// change, a guard's goes into its purse, and the hand is counted.
+// settleIfReady settles a ready hand: every payout, a guard's too, becomes a wallet
+// change, and the hand is counted.
 func (w *work) settleIfReady() error {
 	hand, err := w.table.Hand()
 	if errors.Is(err, handplay.ErrNotNow) {
@@ -244,12 +244,7 @@ func (w *work) settleIfReady() error {
 		return fmt.Errorf("tableplay: %w", err)
 	}
 	for _, p := range settled.Shares {
-		member := string(p.Player)
-		if isGuard(w.data.Settings, member) {
-			w.data.Purses[member] += p.Amount
-		} else {
-			w.wallets = append(w.wallets, WalletChange{Member: member, Delta: p.Amount})
-		}
+		w.wallets = append(w.wallets, WalletChange{Member: string(p.Player), Delta: p.Amount})
 	}
 	w.data.Hands++
 	result := HandResult{Hand: w.data.Hands, Pot: hand.Pot, Carry: settled.Carry}

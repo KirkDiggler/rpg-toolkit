@@ -74,7 +74,7 @@ func (s *GuardTurnSuite) deal(settings tableplay.Settings, way string, c *fakeCh
 	}
 
 	return tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Wallets: wallets, Roller: newRoller(s.T(), calls...),
+		Data: data, Member: "ana", Door: doorFor(data, wallets), Roller: newRoller(s.T(), calls...),
 		Teller: teller(way), Checker: c,
 	})
 }
@@ -284,7 +284,7 @@ func (s *GuardTurnSuite) TestATableThatForbidsTheCheatNeverLetsAGuardTurn() {
 	// answer is refused by its reason, not played as if it were not asked.
 	bare := s.settings(func(x *tableplay.Settings) { x.Cheats, x.Game.Cheats = nil, nil })
 	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: newTable(s.T(), bare, "ana", "bo"), Member: "ana", Wallets: map[string]int{"ana": 1000, "bo": 1000},
+		Data: newTable(s.T(), bare, "ana", "bo"), Member: "ana", Door: doorFor(newTable(s.T(), bare, "ana", "bo"), map[string]int{"ana": 1000, "bo": 1000}),
 		Roller: newRoller(s.T(), turnedRoll()...), Checker: s.checker(),
 		Teller: answering("guard-a", tableplay.MomentRolled, slyAnswer),
 	})

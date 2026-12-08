@@ -1,0 +1,356 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package tableplay_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"github.com/KirkDiggler/rpg-toolkit/core/resources"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+)
+
+// DoorSuite is S7a of rpg-project#1605 (rpg-project#1615): the table asks a
+// Door for every coin it takes and every use of a cheat, and is told paid or
+// refused. Every refusal test sees the positive first.
+type DoorSuite struct{ suite.Suite }
+
+func TestDoorSuite(t *testing.T) { suite.Run(t, new(DoorSuite)) }
+
+func (s *DoorSuite) deal(data tableplay.SittingData, door tableplay.Door, member string) (*tableplay.DealOutput, error) {
+	return tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: member, Door: door, Roller: threes{},
+	})
+}
+
+func (s *DoorSuite) TestAStakeIsAskedOfTheDoorForEverySeat() {
+	data := newTable(s.T(), messHall(), "ana")
+	door := doorFor(data, map[string]int{"ana": 100})
+
+	out, err := s.deal(data, door, "ana")
+	s.Require().NoError(err)
+
+	// every seat is asked CanPay in table order, then paid in the pay wait's
+	// order (play order from the button), each with the game's own cost key.
+	s.Equal([]string{
+		"can guard-a stake coin=20",
+		"can guard-b stake coin=20",
+		"can ana stake coin=20",
+		"pay guard-a stake coin=20",
+		"pay guard-b stake coin=20",
+		"pay ana stake coin=20",
+	}, door.asks())
+	for _, c := range door.log {
+		s.Equal("stake", c.Key)
+		s.False(c.Budget, "a stake has no budget of the game's")
+	}
+	s.Equal(60, mustView(out.Data).Hand.Pot, "three stakes are in the pot")
+	s.Empty(out.Wallets, "a stake is the Door's to take, not a wallet change of the table's")
+}
+
+func (s *DoorSuite) TestASeatTheDoorCannotChargeIsNotDealtIn() {
+	data := newTable(s.T(), messHall(), "ana", "bo")
+
+	// positive first: everyone is dealt in when the Door says yes.
+	all := doorFor(data, map[string]int{"ana": 100, "bo": 100})
+	out, err := s.deal(data, all, "ana")
+	s.Require().NoError(err)
+	s.Equal([]string{"guard-a", "guard-b", "ana", "bo"}, handMembers(mustView(out.Data)))
+
+	// one seat's CanPay is false and it is not dealt in; nothing is asked of its Pay.
+	some := doorFor(data, map[string]int{"ana": 100, "bo": 100})
+	some.cannot = map[string]bool{"bo": true}
+	out, err = s.deal(data, some, "ana")
+	s.Require().NoError(err)
+	s.Equal([]string{"guard-a", "guard-b", "ana"}, handMembers(mustView(out.Data)))
+	s.NotContains(some.asks(), "pay bo stake coin=20")
+	s.Equal(60, mustView(out.Data).Hand.Pot)
+
+	// a guard the Door cannot charge sits the hand out the same way.
+	guard := doorFor(data, map[string]int{"ana": 100, "bo": 100})
+	guard.cannot = map[string]bool{"guard-b": true}
+	out, err = s.deal(data, guard, "ana")
+	s.Require().NoError(err)
+	s.Equal([]string{"guard-a", "ana", "bo"}, handMembers(mustView(out.Data)))
+
+	// the dealer the Door cannot charge: ErrCannotCover on a fresh deal.
+	dealer := doorFor(data, map[string]int{"ana": 100, "bo": 100})
+	dealer.cannot = map[string]bool{"ana": true}
+	before := marshal(s.T(), data)
+	out, err = s.deal(data, dealer, "ana")
+	s.Require().ErrorIs(err, tableplay.ErrCannotCover)
+	s.Nil(out)
+	s.Equal(before, marshal(s.T(), data))
+	for _, c := range dealer.log {
+		s.Equal("can", c.Op, "no coin is asked for when the dealer is out")
+	}
+}
+
+func (s *DoorSuite) TestARefusedPayAfterCanPayChangesNothing() {
+	data := newTable(s.T(), messHall(), "ana")
+	before := marshal(s.T(), data)
+
+	// positive first: the same seat pays when the Door says paid.
+	paid := doorFor(data, map[string]int{"ana": 100})
+	_, err := s.deal(data, paid, "ana")
+	s.Require().NoError(err)
+
+	// CanPay yes, Pay refused for guard-b, the second in the pay wait.
+	door := doorFor(data, map[string]int{"ana": 100})
+	door.refuse = map[string]string{"guard-b": "the till is shut"}
+	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", Door: door, Roller: newRoller(s.T()), // no die is rolled
+	})
+	s.Require().ErrorIs(err, tableplay.ErrCannotPay)
+	s.Contains(err.Error(), "the till is shut", "the host's reason, in words")
+	s.Nil(out)
+	s.Equal(before, marshal(s.T(), data), "the sitting is byte-identical")
+
+	// WHAT HAPPENS TO THE SEATS THAT COULD PAY: the Pays made before the
+	// refusal were the Door's own, and the table cannot take them back. guard-a
+	// (first in the pay wait) was charged; guard-b was refused; ana (after it)
+	// was never asked to pay. The Door's host makes the verb one transaction.
+	var pays []string
+	for _, c := range door.log {
+		if c.Op == "pay" {
+			pays = append(pays, c.Member)
+		}
+	}
+	s.Equal([]string{"guard-a", "guard-b"}, pays)
+	s.Equal(280, door.purses["guard-a"], "guard-a was charged by the Door before the refusal")
+	s.Equal(300, door.purses["guard-b"])
+	s.Equal(100, door.wallets["ana"], "ana was never asked to pay")
+}
+
+func (s *DoorSuite) TestADoorErrorEndsTheVerbAndChangesNothing() {
+	data := newTable(s.T(), messHall(), "ana")
+	before := marshal(s.T(), data)
+	boom := errors.New("boom")
+
+	_, err := s.deal(data, doorFor(data, map[string]int{"ana": 100}), "ana")
+	s.Require().NoError(err, "positive first")
+
+	for name, door := range map[string]*testDoor{
+		"CanPay fails": func() *testDoor { d := doorFor(data, map[string]int{"ana": 100}); d.err = boom; return d }(),
+	} {
+		s.Run(name, func() {
+			out, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: newRoller(s.T())})
+			s.Require().ErrorIs(err, boom)
+			s.Nil(out)
+			s.Equal(before, marshal(s.T(), data))
+		})
+	}
+
+	// a Pay that fails after every CanPay said yes.
+	door := &failingPayDoor{testDoor: doorFor(data, map[string]int{"ana": 100}), err: boom}
+	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: newRoller(s.T())})
+	s.Require().ErrorIs(err, boom)
+	s.Nil(out)
+	s.Equal(before, marshal(s.T(), data))
+}
+
+// failingPayDoor says yes to every CanPay and fails every Pay.
+type failingPayDoor struct {
+	*testDoor
+	err error
+}
+
+func (d *failingPayDoor) Pay(_ context.Context, _ *tableplay.PayAsk) (*tableplay.Paid, error) {
+	return nil, d.err
+}
+
+// palmScene is a hand with ana's roll [6 2 2 2 2] under her cup, at a table
+// whose one cheat, Palm, may be used twice a hand.
+func (s *DoorSuite) palmScene(uses int) (tableplay.SittingData, *testDoor, *fakeChecker) {
+	settings := messHall()
+	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn", UsesPerHand: uses}}
+	settings.Cheats = []string{"Palm"}
+	data := newTable(s.T(), settings, "ana")
+	door := doorFor(data, map[string]int{"ana": 100})
+	dealt, err := s.deal(data, door, "ana")
+	s.Require().NoError(err)
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+		Data: dealt.Data, Member: "ana", At: rolledAt, Door: door,
+		Roller: newRoller(s.T(), rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}),
+	})
+	s.Require().NoError(err)
+	c := newChecker(s.T())
+	c.totals["ana|sleight-of-hand"] = []int{12, 12, 12}
+	for _, m := range []string{"guard-a", "guard-b", "ana"} {
+		c.passive[m] = 5
+	}
+	door.log = nil
+	return rolled.Data, door, c
+}
+
+func (s *DoorSuite) turn(data tableplay.SittingData, door tableplay.Door, c *fakeChecker) (*tableplay.TurnOutput, error) {
+	return tableplay.Turn(ctx(), &tableplay.TurnInput{Data: data, Member: "ana", Index: 0, Face: 3, Checker: c, Door: door})
+}
+
+func (s *DoorSuite) TestACheatPaysOneUseFromTheGamesBudget() {
+	data, door, c := s.palmScene(2)
+
+	out, err := s.turn(data, door, c)
+	s.Require().NoError(err)
+
+	s.Require().Len(door.log, 1, "one ask, and it is a payment")
+	call := door.log[0]
+	s.Equal("pay", call.Op)
+	s.Equal("ana", call.Member)
+	s.Equal("Palm", call.Key, "the cheat's own name is the key")
+	s.Equal(map[resources.ResourceKey]int{"Palm-uses": 1}, call.Pools)
+	s.True(call.Budget, "the ask carries the game's budget")
+	s.True(call.BudgetHas, "a budget that owns the cheat's uses")
+	s.Equal(2, call.Left, "two uses were left")
+	s.Equal(1, call.After, "the score went down by exactly one: the Door's spend is the only one")
+	s.Equal(1, out.Data.Turns["ana"])
+
+	// the next turn finds exactly one left, and spends it.
+	again, err := s.turn(out.Data, door, c)
+	s.Require().NoError(err)
+	s.Equal(1, door.log[1].Left)
+	s.Equal(0, door.log[1].After)
+	s.Equal(2, again.Data.Turns["ana"])
+
+	// and none is left for a third: the table refuses it before the Door is asked.
+	n := len(door.log)
+	_, err = s.turn(again.Data, door, c)
+	s.Require().ErrorIs(err, tableplay.ErrAlreadyTurned)
+	s.Len(door.log, n)
+}
+
+func (s *DoorSuite) TestACheatWithNoLimitPaysNothing() {
+	data, door, c := s.palmScene(0)
+	_, err := s.turn(data, door, c)
+	s.Require().NoError(err)
+	s.Empty(door.log, "no limit, no payment")
+}
+
+func (s *DoorSuite) TestACheatTheDoorRefusesIsRefusedAndChangesNothing() {
+	data, door, c := s.palmScene(2)
+
+	// positive first: the same cheat is paid when the Door says paid.
+	_, err := s.turn(data, door, c)
+	s.Require().NoError(err)
+
+	data, door, c = s.palmScene(2)
+	before := marshal(s.T(), data)
+	door.refuseKey = "Palm"
+	out, err := s.turn(data, door, c)
+	s.Require().ErrorIs(err, tableplay.ErrCannotPay)
+	s.Contains(err.Error(), "the door is shut for Palm", "the reason, in the host's words")
+	s.Nil(out)
+	s.Equal(before, marshal(s.T(), data), "the cup and the sitting are unchanged")
+	s.Zero(c.calls(), "no skill was rolled")
+	s.Require().Len(door.log, 1)
+	s.Equal(2, door.log[0].Left, "no use was spent")
+}
+
+func (s *DoorSuite) TestPayoutsAreWalletChangesForGuardsToo() {
+	data, _ := dealtAna(s.T())
+	door := doorFor(data, map[string]int{"ana": 100})
+
+	// a guard who wins is paid a WalletChange, as a player is.
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+		Data: data, Member: "ana", Door: door, Roller: newRoller(s.T(), rollCall{5, 6, []int{6, 6, 6, 6, 6}, nil}),
+	})
+	s.Require().NoError(err)
+	shown := showIt(s.T(), rolled.Data, "ana")
+	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+		Data: shown, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T()), Door: door,
+	})
+	s.Require().NoError(err)
+	s.Equal([]tableplay.WalletChange{{Member: "guard-a", Delta: 60}}, kept.Wallets)
+
+	// the same for a call-off and an award: a guard is a WalletChange too.
+	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: data, Door: door})
+	s.Require().NoError(err)
+	got := map[string]int{}
+	for _, c := range called.Wallets {
+		got[c.Member] += c.Delta
+	}
+	s.Equal(map[string]int{"guard-a": 20, "guard-b": 20, "ana": 20}, got)
+
+	award, err := tableplay.Award(ctx(), &tableplay.AwardInput{Data: data, Member: "guard-b", Amount: 15, Door: door})
+	s.Require().NoError(err)
+	s.Equal([]tableplay.WalletChange{{Member: "guard-b", Delta: 15}}, award.Wallets)
+}
+
+func (s *DoorSuite) TestAnOldSittingWithPursesIsRefusedByName() {
+	data := newTable(s.T(), messHall(), "ana")
+	raw, err := json.Marshal(data)
+	s.Require().NoError(err)
+
+	// positive first: the new shape loads.
+	_, err = tableplay.ViewOf(data)
+	s.Require().NoError(err)
+	s.NotContains(string(raw), "purses", "the new shape carries no purses")
+
+	var old map[string]json.RawMessage
+	s.Require().NoError(json.Unmarshal(raw, &old))
+	old["purses"] = json.RawMessage(`{"guard-a":300,"guard-b":300}`)
+	oldRaw, err := json.Marshal(old)
+	s.Require().NoError(err)
+	var oldData tableplay.SittingData
+	s.Require().NoError(json.Unmarshal(oldRaw, &oldData))
+
+	_, err = tableplay.ViewOf(oldData)
+	s.Require().Error(err)
+	s.Contains(err.Error(), `"purses"`, "refused by name")
+	s.Contains(err.Error(), "old shape")
+	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Data: oldData, Member: "bo"})
+	s.Require().Error(err)
+	s.Contains(err.Error(), `"purses"`)
+}
+
+func (s *DoorSuite) TestAVerbThatPaysOrPaysOutNeedsADoor() {
+	data := newTable(s.T(), messHall(), "ana")
+	dealt, _ := dealtAna(s.T())
+	r := newRoller(s.T())
+	c := newChecker(s.T())
+	for name, run := range map[string]func() error{
+		"Deal": func() error {
+			_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Roller: r})
+			return err
+		},
+		"Keep": func() error {
+			_, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Data: dealt, Member: "ana", Roller: r})
+			return err
+		},
+		"Turn": func() error {
+			_, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Data: dealt, Member: "ana", Checker: c})
+			return err
+		},
+		"Leave": func() error {
+			_, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: dealt, Member: "ana", Roller: r})
+			return err
+		},
+		"FoldSeat": func() error {
+			_, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: dealt, Member: "ana", Roller: r})
+			return err
+		},
+		"Unseat": func() error {
+			_, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Data: dealt, Member: "ana", Roller: r})
+			return err
+		},
+		"Award": func() error {
+			_, err := tableplay.Award(ctx(), &tableplay.AwardInput{Data: dealt, Member: "ana", Amount: 1})
+			return err
+		},
+		"Fine": func() error {
+			_, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: dealt, Member: "ana", Amount: 1, To: tableplay.ToPot})
+			return err
+		},
+		"CallOff": func() error {
+			_, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: dealt})
+			return err
+		},
+	} {
+		s.Run(name, func() { s.ErrorIs(run(), tableplay.ErrNilInput) })
+	}
+}

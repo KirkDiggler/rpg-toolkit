@@ -18,18 +18,20 @@ func (s *WatchSuite) dealt(players ...string) tableplay.SittingData {
 	for _, p := range players {
 		wallets[p] = 100
 	}
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Wallets: wallets, Roller: threes{}})
+	s.door = doorFor(data, wallets)
+	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: s.door, Roller: threes{}})
 	s.Require().NoError(err)
+	s.door.charges = nil // the deal's stakes are the baseline: they are in the pot
 
 	return out.Data
 }
 
 func (s *WatchSuite) fold(data tableplay.SittingData, member string) (*tableplay.FoldSeatOutput, error) {
-	return tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: data, Member: member, Roller: newRoller(s.T())})
+	return tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: data, Member: member, Roller: newRoller(s.T())})
 }
 
 func (s *WatchSuite) unseat(data tableplay.SittingData, member string) (*tableplay.UnseatOutput, error) {
-	return tableplay.Unseat(ctx(), &tableplay.UnseatInput{Data: data, Member: member, Roller: newRoller(s.T())})
+	return tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Member: member, Roller: newRoller(s.T())})
 }
 
 func handMembersOf(s *WatchSuite, data tableplay.SittingData) []string {
@@ -57,7 +59,7 @@ func (s *WatchSuite) TestFoldSeatFoldsAGuardFromOutside() {
 	view, err := tableplay.ViewOf(out.Data)
 	s.Require().NoError(err)
 	s.Equal(80, view.Hand.Pot, "its stake stays in the pot")
-	s.Equal(280, out.Data.Purses["guard-a"])
+	s.Equal(280, s.door.purses["guard-a"])
 }
 
 func (s *WatchSuite) TestUnseatTakesAPlayerOffMidHand() {
@@ -75,14 +77,15 @@ func (s *WatchSuite) TestUnseatTakesAPlayerOffMidHand() {
 	s.Empty(out.Wallets)
 }
 
-func (s *WatchSuite) TestUnseatAGuardKeepsItsPurseRecorded() {
+func (s *WatchSuite) TestUnseatAGuardPaysNothingBack() {
 	data := s.dealt("ana")
-	s.Require().Equal(280, data.Purses["guard-a"])
+	s.Require().Equal(280, s.door.purses["guard-a"])
 
 	out, err := s.unseat(data, "guard-a")
 	s.Require().NoError(err)
 	s.Equal([]tableplay.StepKind{tableplay.StepFolded, tableplay.StepLeft, tableplay.StepButton}, kindsOf(out.Steps))
-	s.Equal(280, out.Data.Purses["guard-a"], "the purse stays recorded under the guard")
+	s.Empty(out.Wallets, "nothing is paid back: the purse is the host's, and stays where it is")
+	s.Equal(280, s.door.purses["guard-a"])
 	for _, seat := range out.Data.Seats {
 		s.NotEqual("guard-a", string(seat))
 	}
@@ -151,7 +154,7 @@ func (s *WatchSuite) TestBarDoesNotUnseat() {
 func (s *WatchSuite) TestAwardPaysFromThePot() {
 	data := s.dealt("ana", "bo")
 
-	out, err := tableplay.Award(ctx(), &tableplay.AwardInput{Data: data, Member: "ana", Amount: 30})
+	out, err := tableplay.Award(ctx(), &tableplay.AwardInput{Door: openDoor(), Data: data, Member: "ana", Amount: 30})
 	s.Require().NoError(err)
 	s.Equal([]tableplay.WalletChange{{Member: "ana", Delta: 30}}, out.Wallets)
 	paid := stepOf(out.Steps, tableplay.StepPaid)
@@ -162,43 +165,46 @@ func (s *WatchSuite) TestAwardPaysFromThePot() {
 	s.Require().NoError(err)
 	s.Equal(50, view.Hand.Pot)
 
-	guard, err := tableplay.Award(ctx(), &tableplay.AwardInput{Data: out.Data, Member: "guard-b", Amount: 50})
+	guard, err := tableplay.Award(ctx(), &tableplay.AwardInput{Door: openDoor(), Data: out.Data, Member: "guard-b", Amount: 50})
 	s.Require().NoError(err)
-	s.Empty(guard.Wallets)
-	s.Equal(330, guard.Data.Purses["guard-b"], "a guard is paid into its purse")
+	s.Equal([]tableplay.WalletChange{{Member: "guard-b", Delta: 50}}, guard.Wallets, "a guard is paid a wallet change, as a player is")
+	s.door.apply(guard.Wallets)
+	s.Equal(330, s.door.purses["guard-b"])
 }
 
-func (s *WatchSuite) TestFineMovesCoinsFromAWalletToAPurse() {
+func (s *WatchSuite) TestFineMovesCoinsFromAWalletToAGuardAsAWalletChange() {
 	data := s.dealt("ana", "bo")
 
 	out, err := tableplay.Fine(ctx(), &tableplay.FineInput{
-		Data: data, Member: "ana", Amount: 10, To: "guard-a", Wallets: map[string]int{"ana": 100},
+		Data: data, Member: "ana", Amount: 10, To: "guard-a", Door: s.door,
 	})
 	s.Require().NoError(err)
-	s.Equal([]tableplay.WalletChange{{Member: "ana", Delta: -10}}, out.Wallets)
-	s.Equal(290, out.Data.Purses["guard-a"])
+	s.Equal([]tableplay.WalletChange{{Member: "guard-a", Delta: 10}}, out.Wallets, "the guard is paid a wallet change")
+	s.Equal([]tableplay.WalletChange{{Member: "ana", Delta: -10}, {Member: "guard-a", Delta: 10}}, s.door.with(out.Wallets),
+		"ana paid through the Door, and the guard was paid by the table")
+	s.Equal(290, s.door.purses["guard-a"])
 	fined := stepOf(out.Steps, tableplay.StepFined)
 	s.Require().NotNil(fined)
 	s.Equal("ana", fined.Seat)
 	s.Equal(10, fined.Amount)
 	s.Equal("guard-a", fined.Payee)
 
-	back, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: out.Data, Member: "guard-a", Amount: 15, To: "bo"})
+	back, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: out.Data, Member: "guard-a", Amount: 15, To: "bo", Door: s.door})
 	s.Require().NoError(err)
 	s.Equal([]tableplay.WalletChange{{Member: "bo", Delta: 15}}, back.Wallets)
-	s.Equal(275, back.Data.Purses["guard-a"], "a guard pays from its purse")
+	s.Equal(275, s.door.purses["guard-a"], "a guard pays through the Door, from its purse")
 }
 
 func (s *WatchSuite) TestFineIntoThePotGrowsThePot() {
 	data := s.dealt("ana", "bo")
 	out, err := tableplay.Fine(ctx(), &tableplay.FineInput{
-		Data: data, Member: "ana", Amount: 25, To: tableplay.ToPot, Wallets: map[string]int{"ana": 100},
+		Data: data, Member: "ana", Amount: 25, To: tableplay.ToPot, Door: s.door,
 	})
 	s.Require().NoError(err)
 	view, err := tableplay.ViewOf(out.Data)
 	s.Require().NoError(err)
 	s.Equal(105, view.Hand.Pot)
-	s.Equal([]tableplay.WalletChange{{Member: "ana", Delta: -25}}, out.Wallets)
+	s.Equal([]tableplay.WalletChange{{Member: "ana", Delta: -25}}, s.door.with(out.Wallets))
 	s.Equal(tableplay.ToPot, stepOf(out.Steps, tableplay.StepFined).Payee)
 }
 
@@ -206,14 +212,14 @@ func (s *WatchSuite) TestAFineThatCannotBeCoveredIsRefusedAndChangesNothing() {
 	data := s.dealt("ana", "bo")
 	before := marshal(s.T(), data)
 	out, err := tableplay.Fine(ctx(), &tableplay.FineInput{
-		Data: data, Member: "ana", Amount: 101, To: "bo", Wallets: map[string]int{"ana": 100},
+		Data: data, Member: "ana", Amount: 101, To: "bo", Door: doorFor(data, map[string]int{"ana": 100}),
 	})
 	s.Require().ErrorIs(err, tableplay.ErrCannotCover)
 	s.Nil(out)
 	s.Equal(before, marshal(s.T(), data))
 
 	exact, err := tableplay.Fine(ctx(), &tableplay.FineInput{
-		Data: data, Member: "ana", Amount: 100, To: "bo", Wallets: map[string]int{"ana": 100},
+		Data: data, Member: "ana", Amount: 100, To: "bo", Door: doorFor(data, map[string]int{"ana": 100}),
 	})
 	s.Require().NoError(err, "a fine of exactly what the wallet holds is covered")
 	s.NotNil(exact)
@@ -225,12 +231,14 @@ func (s *WatchSuite) TestCallOffReturnsTheStakesAndKeepsAVoidedResult() {
 	s.Require().NoError(err, "bo folds first")
 	s.NotContains(handMembersOf(s, folded.Data), "bo")
 
-	out, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: folded.Data})
+	out, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Door: openDoor(), Data: folded.Data})
 	s.Require().NoError(err)
 
-	s.Equal([]tableplay.WalletChange{{Member: "ana", Delta: 20}, {Member: "bo", Delta: 20}}, out.Wallets,
-		"every dealt-in player, a folded seat included, is returned its stake")
-	s.Equal(map[string]int{"guard-a": 300, "guard-b": 300}, out.Data.Purses)
+	s.Equal([]tableplay.WalletChange{
+		{Member: "guard-a", Delta: 20}, {Member: "guard-b", Delta: 20}, {Member: "ana", Delta: 20}, {Member: "bo", Delta: 20},
+	}, out.Wallets, "every dealt-in seat, a folded seat and the guards included, is returned its stake as a wallet change")
+	s.door.apply(out.Wallets)
+	s.Equal(map[string]int{"guard-a": 300, "guard-b": 300}, s.door.purses)
 	s.Nil(mustView(out.Data).Hand)
 	s.Equal(0, mustView(out.Data).Carry)
 	s.Equal(1, out.Data.Hands)
@@ -243,7 +251,7 @@ func (s *WatchSuite) TestCallOffReturnsTheStakesAndKeepsAVoidedResult() {
 
 func (s *WatchSuite) TestCallOffBetweenHandsIsRefused() {
 	data := newTable(s.T(), messHall(), "ana")
-	out, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: data})
+	out, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Door: openDoor(), Data: data})
 	s.Require().ErrorIs(err, tableplay.ErrNoHand)
 	s.Nil(out)
 }
@@ -252,7 +260,7 @@ func (s *WatchSuite) TestAClosedTableRefusesSitAndDeal() {
 	data := newTable(s.T(), messHall(), "ana")
 	_, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: data, Member: "cy"})
 	s.Require().NoError(err, "an open table seats")
-	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Wallets: map[string]int{"ana": 100}, Roller: threes{}})
+	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: threes{}})
 	s.Require().NoError(err, "and deals")
 
 	closed, err := tableplay.Close(ctx(), &tableplay.CloseInput{Data: data})
@@ -261,7 +269,7 @@ func (s *WatchSuite) TestAClosedTableRefusesSitAndDeal() {
 	s.True(closed.Data.Closed)
 	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Data: closed.Data, Member: "cy"})
 	s.Require().ErrorIs(err, tableplay.ErrTableClosed)
-	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{Data: closed.Data, Member: "ana", Wallets: map[string]int{"ana": 100}, Roller: threes{}})
+	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{Data: closed.Data, Member: "ana", Door: doorFor(closed.Data, map[string]int{"ana": 100}), Roller: threes{}})
 	s.Require().ErrorIs(err, tableplay.ErrTableClosed)
 
 	again, err := tableplay.Close(ctx(), &tableplay.CloseInput{Data: closed.Data})
@@ -287,7 +295,7 @@ func (s *WatchSuite) TestCloseIsRefusedWhileAHandIsOpen() {
 	s.Nil(out)
 	s.Equal(before, marshal(s.T(), data))
 
-	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: data})
+	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Door: openDoor(), Data: data})
 	s.Require().NoError(err)
 	_, err = tableplay.Close(ctx(), &tableplay.CloseInput{Data: called.Data})
 	s.Require().NoError(err, "once the hand is called off it closes")

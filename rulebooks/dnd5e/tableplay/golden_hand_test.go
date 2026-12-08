@@ -61,7 +61,7 @@ func playTheFixedHand(t *testing.T, mod func(*tableplay.DealInput, *tableplay.Ke
 		}
 	}
 
-	deal := &tableplay.DealInput{Data: data, Member: "ana", Wallets: map[string]int{"ana": 100}, Roller: roller}
+	deal := &tableplay.DealInput{Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: roller}
 	if mod != nil {
 		mod(deal, nil)
 	}
@@ -77,7 +77,7 @@ func playTheFixedHand(t *testing.T, mod func(*tableplay.DealInput, *tableplay.Ke
 		shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: rolled.Data, Member: "ana"})
 		require.NoError(t, err)
 		add(shown.Steps)
-		keep := &tableplay.KeepInput{Data: shown.Data, Member: "ana", Picks: []int{0}, Roller: roller}
+		keep := &tableplay.KeepInput{Door: openDoor(), Data: shown.Data, Member: "ana", Picks: []int{0}, Roller: roller}
 		if mod != nil {
 			mod(nil, keep)
 		}

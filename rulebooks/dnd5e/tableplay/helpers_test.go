@@ -220,14 +220,23 @@ func newTable(t *testing.T, settings tableplay.Settings, players ...string) tabl
 // dealtAna is the sitting after TestDealGuardsPlayOn's deal, with its output.
 func dealtAna(t *testing.T) (tableplay.SittingData, *tableplay.DealOutput) {
 	t.Helper()
+	data, out, _ := dealtAnaDoor(t)
+	return data, out
+}
+
+// dealtAnaDoor is dealtAna and the Door that paid its stakes, which holds the
+// guards' purses as they are after the deal.
+func dealtAnaDoor(t *testing.T) (tableplay.SittingData, *tableplay.DealOutput, *testDoor) {
+	t.Helper()
 	data := newTable(t, messHall(), "ana")
+	door := doorFor(data, map[string]int{"ana": 100})
 	roller := newRoller(t, join(guardAFour(), guardBFour())...)
 	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Wallets: map[string]int{"ana": 100}, Roller: roller,
+		Data: data, Member: "ana", Door: door, Roller: roller,
 	})
 	require.NoError(t, err)
 	roller.assertDone()
-	return out.Data, out
+	return out.Data, out, door
 }
 
 func marshal(t *testing.T, v any) string {
@@ -235,14 +244,6 @@ func marshal(t *testing.T, v any) string {
 	b, err := json.Marshal(v)
 	require.NoError(t, err)
 	return string(b)
-}
-
-func sum(changes []tableplay.WalletChange) int {
-	n := 0
-	for _, c := range changes {
-		n += c.Delta
-	}
-	return n
 }
 
 // showIt brings member's roll up from under the cup. The fixtures' game has no

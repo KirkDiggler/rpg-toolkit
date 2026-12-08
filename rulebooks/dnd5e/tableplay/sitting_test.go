@@ -29,7 +29,7 @@ func (s *SittingSuite) TestSit() {
 	s.Equal(tableplay.SeatView{Member: "ana"}, seats[2])
 	s.False(seats[2].Guard)
 	s.Equal(0, seats[2].Purse)
-	s.Equal(tableplay.SeatView{Member: "guard-a", Guard: true, Purse: 300}, seats[0])
+	s.Equal(tableplay.SeatView{Member: "guard-a", Guard: true}, seats[0], "a guard's Purse is left to the host to fill")
 
 	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Data: out.Data, Member: "ana"})
 	s.Require().ErrorIs(err, tableplay.ErrAlreadySeated)
@@ -63,15 +63,15 @@ func (s *SittingSuite) TestSitDuringAnOpenHand() {
 
 func (s *SittingSuite) TestLeave() {
 	data := newTable(s.T(), messHall(), "ana")
-	out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "ana", Roller: newRoller(s.T())})
+	out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: data, Member: "ana", Roller: newRoller(s.T())})
 	s.Require().NoError(err)
 	assertSteps(s.Require(), out.Steps, []want{{kind: tableplay.StepLeft, seat: "ana"}})
 	s.Nil(out.Wallets)
 	s.Equal([]core.EntityID{"guard-a", "guard-b"}, out.Data.Seats)
 
-	_, err = tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "guard-a", Roller: newRoller(s.T())})
+	_, err = tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: data, Member: "guard-a", Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrGuardSeat)
-	_, err = tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "zed", Roller: newRoller(s.T())})
+	_, err = tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: data, Member: "zed", Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrNotSeated)
 }
 
@@ -81,7 +81,7 @@ func (s *SittingSuite) TestLeaveWhileSittingOut() {
 	s.Require().NoError(err)
 	s.Equal([]string{"ana"}, out.Data.SittingOut)
 
-	left, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: out.Data, Member: "ana", Roller: newRoller(s.T())})
+	left, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: out.Data, Member: "ana", Roller: newRoller(s.T())})
 	s.Require().NoError(err)
 	s.Nil(left.Data.SittingOut)
 	s.False(containsOut(left.Steps[0].View, "ana"))

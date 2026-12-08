@@ -158,7 +158,7 @@ func (s *WatchSuite) TestATurnedStepNamesTheDieFromOne() {
 	for index, want := range map[int]int{0: 1, 2: 3, 4: 5} {
 		data, c := s.scene([]string{"ana", "bo"}, nil)
 		c.passive["bo"] = 13
-		out, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Data: data, Member: "ana", Index: index, Face: 3, Checker: c})
+		out, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Door: openDoor(), Data: data, Member: "ana", Index: index, Face: 3, Checker: c})
 		s.Require().NoError(err)
 		s.Equal(want, stepOf(out.Steps, tableplay.StepTurned).Die, "index %d", index)
 		s.Contains(marshal(s.T(), stepOf(out.Steps, tableplay.StepTurned)), `"die"`)

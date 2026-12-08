@@ -98,6 +98,9 @@ type WatchInput struct {
 	Data    SittingData
 	Member  string
 	Checker Checker
+
+	// Door is the host's Door. This verb pays nothing and may leave it nil.
+	Door Door
 }
 
 // WatchOutput is the result of Watch.
@@ -175,6 +178,10 @@ type TurnInput struct {
 	// Teller tells each guard who beat the cheat who turned (caught). Nil
 	// tells nobody.
 	Teller Teller
+
+	// Door takes every coin and every use the verb pays, and says paid or
+	// refused. Nil is ErrNilInput: this verb can pay or pay out.
+	Door Door
 }
 
 // TurnOutput is the result of Turn.
@@ -204,13 +211,14 @@ type TurnOutput struct {
 // cheat as many times this hand as the game allows), and the leaf's ErrBadPick
 // or ErrBadFace wrapped. Every refusal comes before any roll.
 func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
-	if in == nil || in.Member == "" || in.Checker == nil {
+	if in == nil || in.Member == "" || in.Checker == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: Turn", ErrNilInput)
 	}
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
+	w.door = in.Door
 	if err := w.refuseSeat(in.Member); err != nil {
 		return nil, err
 	}
@@ -236,6 +244,9 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 		Player: core.EntityID(in.Member), Move: cheat.Name, Index: in.Index, Face: in.Face, At: engineAt(time.Time{}),
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := w.payUse(ctx, in.Member, cheat); err != nil {
 		return nil, err
 	}
 
@@ -439,6 +450,9 @@ func (w *work) turnWorst(ctx context.Context, guard string, checker Checker) (tu
 		Player: core.EntityID(guard), Move: cheat.Name, Index: index, Face: face, At: engineAt(time.Time{}),
 	})
 	if err != nil {
+		return false, "", err
+	}
+	if err := w.payUse(ctx, guard, cheat); err != nil {
 		return false, "", err
 	}
 	standing, watching := w.data.Watch[guard]

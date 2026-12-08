@@ -27,6 +27,10 @@ type work struct {
 	// teller tells the guards what they are told; nil tells nobody.
 	teller Teller
 
+	// door takes the coin and the uses the verb pays; the verbs that pay
+	// refuse a nil one before they load.
+	door Door
+
 	// rolling is the guard whose turn is being played now, and rollNo the
 	// roll of his hand it is on: what a telling's `roll` number reads.
 	rolling string
@@ -59,6 +63,9 @@ func invalidData(format string, args ...any) error {
 func openTable(d SittingData) (*handplay.Table, error) {
 	if len(d.Table) > 0 {
 		return nil, invalidData("the sitting is in the old shape, with its table under the key %q; it is not migrated", "table")
+	}
+	if len(d.Purses) > 0 {
+		return nil, invalidData("the sitting is in the old shape, with its guards' coin under the key %q; it is not migrated", "purses")
 	}
 	for i, seat := range d.Seats {
 		if seat == "" {
@@ -348,6 +355,10 @@ type LeaveInput struct {
 	// player's Watch and Turn use. Nil is fine until an answer needs it; the
 	// verb is then refused (ErrNilInput) and changes nothing.
 	Checker Checker
+
+	// Door takes every coin and every use the verb pays, and says paid or
+	// refused. Nil is ErrNilInput: this verb can pay or pay out.
+	Door Door
 }
 
 // LeaveOutput is the result of Leave.
@@ -364,7 +375,7 @@ type LeaveOutput struct {
 // settles. It returns ErrNilInput (a nil Roller included), ErrNotSeated, and
 // ErrGuardSeat for a guard's seat.
 func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
-	if in == nil || in.Member == "" || in.Roller == nil {
+	if in == nil || in.Member == "" || in.Roller == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: Leave", ErrNilInput)
 	}
 	if err := needsChecker(in.Teller, in.Checker, "Leave"); err != nil {
@@ -375,6 +386,7 @@ func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
 		return nil, err
 	}
 	w.teller = in.Teller
+	w.door = in.Door
 	if err := w.refuseSeat(in.Member); err != nil {
 		return nil, err
 	}

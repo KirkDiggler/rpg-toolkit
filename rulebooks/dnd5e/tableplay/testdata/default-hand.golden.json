@@ -87,11 +87,6 @@
         "hand": 1
       }
     },
-    "purses": {
-      "guard-a": 280,
-      "guard-b": 360,
-      "guard-c": 280
-    },
     "hands": 1,
     "results": [
       {
@@ -197,18 +192,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -278,18 +270,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -366,18 +355,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -457,18 +443,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -550,18 +533,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -644,18 +624,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -734,18 +711,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -827,18 +801,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -922,18 +893,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -1022,18 +990,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -1112,18 +1077,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -1205,18 +1167,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -1300,18 +1259,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -1400,18 +1356,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -1490,18 +1443,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -1583,18 +1533,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -1678,18 +1625,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -1780,18 +1724,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -1869,18 +1810,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -1965,18 +1903,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -2064,18 +1999,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -2165,18 +2097,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -2270,18 +2199,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -2368,18 +2294,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -2469,18 +2392,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -2572,18 +2492,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -2684,18 +2601,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -2781,18 +2695,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -2885,18 +2796,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -2992,18 +2900,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -3101,18 +3006,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -3212,18 +3114,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -3318,18 +3217,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -3427,18 +3323,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -3538,18 +3431,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -3652,18 +3542,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -3758,18 +3645,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -3867,18 +3751,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -3978,18 +3859,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -4093,18 +3971,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -4199,18 +4074,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -4308,18 +4180,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -4419,18 +4288,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -4535,18 +4401,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -4641,18 +4504,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -4750,18 +4610,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -4861,18 +4718,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -4979,18 +4833,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -5084,18 +4935,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -5196,18 +5044,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -5311,18 +5156,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -5428,18 +5270,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -5547,18 +5386,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -5661,18 +5497,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -5778,18 +5611,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -5897,18 +5727,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -6019,18 +5846,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -6133,18 +5957,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -6250,18 +6071,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -6369,18 +6187,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -6492,18 +6307,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -6606,18 +6418,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -6723,18 +6532,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -6842,18 +6648,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -6966,18 +6769,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -7080,18 +6880,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -7197,18 +6994,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -7316,18 +7110,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -7442,18 +7233,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -7555,18 +7343,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 360
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -7677,18 +7462,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 360
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"
@@ -7800,18 +7582,15 @@
           "seats": [
             {
               "member": "guard-a",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "guard-b",
-              "guard": true,
-              "purse": 360
+              "guard": true
             },
             {
               "member": "guard-c",
-              "guard": true,
-              "purse": 280
+              "guard": true
             },
             {
               "member": "ana"

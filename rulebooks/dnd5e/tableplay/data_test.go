@@ -39,6 +39,7 @@ func (s *DataSuite) TestSittingRoundTrip() {
 	settled := roll(data)
 	settled.Data = showIt(s.T(), settled.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+		Door: openDoor(),
 		Data: settled.Data, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T()),
 	})
 	s.Require().NoError(err)

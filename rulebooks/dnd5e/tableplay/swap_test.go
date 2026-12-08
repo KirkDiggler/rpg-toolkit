@@ -57,6 +57,7 @@ func TestTheTableDrivesTheGamesSteps(t *testing.T) {
 	require.NoError(t, err)
 	rolled.Data = showIt(t, rolled.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+		Door: openDoor(),
 		Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: newRoller(t),
 	})
 	require.NoError(t, err)
@@ -197,7 +198,7 @@ func TestNoStepCarriesAnotherSeatsCupFaces(t *testing.T) {
 		label := fmt.Sprintf("seed %d", seed)
 
 		dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-			Data: data, Member: "ana", Wallets: map[string]int{"ana": 100, "bo": 100}, Roller: roller,
+			Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100, "bo": 100}), Roller: roller,
 		})
 		require.NoError(t, err)
 		check(label+" deal", dealt.Steps, members)
@@ -233,7 +234,7 @@ func TestNoStepCarriesAnotherSeatsCupFaces(t *testing.T) {
 				}
 			}
 			picks := []int{int(roller.state>>8) % showing}
-			kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Data: shown.Data, Member: active, Picks: picks, Roller: roller})
+			kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: shown.Data, Member: active, Picks: picks, Roller: roller})
 			require.NoError(t, err)
 			check(label+" keep", kept.Steps, members)
 			data = kept.Data

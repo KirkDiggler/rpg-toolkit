@@ -56,7 +56,7 @@ func (s *AtomicSuite) calls() []call {
 	}
 	leave := func(m string) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: d, Member: m, Roller: newRoller(t)})
+			_, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: d, Member: m, Roller: newRoller(t)})
 			return err
 		}
 	}
@@ -68,7 +68,7 @@ func (s *AtomicSuite) calls() []call {
 	}
 	deal := func(m string, w map[string]int, r tableplay.Roller) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: d, Member: m, Wallets: w, Roller: r})
+			_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: d, Member: m, Door: doorFor(d, w), Roller: r})
 			return err
 		}
 	}
@@ -80,7 +80,7 @@ func (s *AtomicSuite) calls() []call {
 	}
 	keep := func(m string, picks []int) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Data: d, Member: m, Picks: picks, Roller: newRoller(t)})
+			_, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: d, Member: m, Picks: picks, Roller: newRoller(t)})
 			return err
 		}
 	}
@@ -118,28 +118,16 @@ func (s *AtomicSuite) TestVerbsLeaveInputUnchanged() {
 	for _, c := range s.calls() {
 		s.Run(c.name, func() {
 			before := marshal(s.T(), c.data)
-			purses := map[string]int{}
-			for k, v := range c.data.Purses {
-				purses[k] = v
-			}
 			out := append([]string(nil), c.data.SittingOut...)
 			seats := append([]string(nil), seatNames(c.data)...)
 
 			_ = c.run(c.data)
 
 			s.Equal(before, marshal(s.T(), c.data))
-			s.Equal(purses, nilToEmpty(c.data.Purses))
 			s.Equal(out, nilStrings(c.data.SittingOut))
 			s.Equal(seats, seatNames(c.data))
 		})
 	}
-}
-
-func nilToEmpty(m map[string]int) map[string]int {
-	if m == nil {
-		return map[string]int{}
-	}
-	return m
 }
 
 func nilStrings(v []string) []string { return append([]string(nil), v...) }

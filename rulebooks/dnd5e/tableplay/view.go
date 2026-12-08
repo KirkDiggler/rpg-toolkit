@@ -151,7 +151,6 @@ func buildView(data SittingData, table *handplay.Table, who sight) (View, error)
 		sv := SeatView{Member: member, SittingOut: slices.Contains(data.SittingOut, member)}
 		if isGuard(data.Settings, member) {
 			sv.Guard = true
-			sv.Purse = data.Purses[member]
 		}
 		v.Seats = append(v.Seats, sv)
 	}
