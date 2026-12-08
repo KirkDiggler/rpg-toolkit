@@ -119,6 +119,8 @@ var contractTypes = map[string]string{
 	// The tables a player is shown (rpg-project#1458).
 	"tableplay.View": "contract type: the whole table a player is shown, read-only, reachable from TableMoveOutput, TablesOutput and TableStepAct",
 	"tableplay.Step": "contract type: one table step and the table after it, read-only, reachable from TableStepAct",
+	// A viewer's own moves (rpg-project#1631): the type View.Offered already holds, now also named by TableOffers.
+	"tableplay.OfferedMove": "contract type: one move a viewer may make now, read-only, reachable from TableOffers and View.Offered",
 
 	// Reachable from TradeItem.Type (trade.go, rpg-project#369) — the same
 	// domain noun npcs.StockEntryView.Type already carries one hop further
