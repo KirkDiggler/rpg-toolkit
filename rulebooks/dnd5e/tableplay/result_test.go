@@ -42,7 +42,7 @@ func (s *ResultSuite) playTied(data tableplay.SittingData) (tableplay.SittingDat
 	})
 	s.Require().NoError(err)
 	steps = append(steps, dealt.Steps...)
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: dealt.Data, Member: "ana", Roller: threes{}})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: dealt.Data, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
 	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 	steps = append(steps, rolled.Steps...)
@@ -58,6 +58,7 @@ func (s *ResultSuite) playTied(data tableplay.SittingData) (tableplay.SittingDat
 func (s *ResultSuite) TestASettledHandLeavesItsResult() {
 	data, _ := dealtAna(s.T())
 	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+		Door: openDoor(),
 		Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
 	})
 	s.Require().NoError(err)
@@ -143,7 +144,7 @@ func (s *ResultSuite) TestAVoidedHandIsKept() {
 		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100, "bo": 100}), Roller: threes{},
 	})
 	s.Require().NoError(err)
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: dealt.Data, Member: "ana", Roller: threes{}})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: dealt.Data, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
 	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
@@ -236,7 +237,7 @@ func (s *ResultSuite) TestAFoldedSeatIsNotInTheResult() {
 	s.Require().NoError(err)
 	left, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: dealt.Data, Member: "bo", Roller: threes{}})
 	s.Require().NoError(err)
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: left.Data, Member: "ana", Roller: threes{}})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: left.Data, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
 	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
@@ -283,7 +284,7 @@ func (s *ResultSuite) leaveACoin(data tableplay.SittingData) tableplay.SittingDa
 		Data: dealt.Data, Member: "ana", Amount: 1, To: tableplay.ToPot, Door: doorFor(dealt.Data, map[string]int{"ana": 100}),
 	})
 	s.Require().NoError(err)
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: fined.Data, Member: "ana", Roller: threes{}})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: fined.Data, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
 	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{

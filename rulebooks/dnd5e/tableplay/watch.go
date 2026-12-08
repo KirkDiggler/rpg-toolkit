@@ -83,7 +83,7 @@ func both(member string) Situation { return Situation{Name: bothName, Entity: me
 
 // stepFor puts a step on the story with the view as one audience sees it.
 func (w *work) stepFor(st Step, who sight) error {
-	view, err := buildView(w.data, w.table, who)
+	view, err := buildView(w.data, w.table, w.purses, who)
 	if err != nil {
 		return err
 	}
@@ -99,7 +99,7 @@ type WatchInput struct {
 	Member  string
 	Checker Checker
 
-	// Door is the host's Door. This verb pays nothing and may leave it nil.
+	// Door is read for each guard's coin, which the steps' views show. Nil is ErrNilInput.
 	Door Door
 }
 
@@ -117,11 +117,14 @@ type WatchOutput struct {
 // not in the open hand), ErrGuardSeat, ErrNoHand, and ErrAlreadyWatching; each
 // refusal comes before any roll.
 func Watch(ctx context.Context, in *WatchInput) (*WatchOutput, error) {
-	if in == nil || in.Member == "" || in.Checker == nil {
+	if in == nil || in.Member == "" || in.Checker == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: Watch", ErrNilInput)
 	}
 	w, err := load(in.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {
@@ -218,7 +221,9 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	w.door = in.Door
+	if err := w.begin(ctx, in.Door); err != nil {
+		return nil, err
+	}
 	if err := w.refuseSeat(in.Member); err != nil {
 		return nil, err
 	}

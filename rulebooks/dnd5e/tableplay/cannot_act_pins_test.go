@@ -104,7 +104,7 @@ func (s *CannotActPinsSuite) TestCannotActIsReadOnlyAtTheDealTheDealtAndTheTurn(
 	})
 	s.Require().NoError(err)
 	s.Nil(stepOf(turned.Steps, tableplay.StepFolded))
-	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: turned.Data, Member: "cy", Teller: bothAt{moment: tableplay.MomentSat}})
+	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: turned.Data, Member: "cy", Teller: bothAt{moment: tableplay.MomentSat}})
 	s.Require().NoError(err)
 	s.Nil(stepOf(sat.Steps, tableplay.StepFolded))
 	s.Len(sat.Steps, 1)

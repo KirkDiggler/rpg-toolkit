@@ -88,6 +88,7 @@ func (s *WatchSuite) scene(players []string, mut func(*tableplay.Settings)) (tab
 	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: doorFor(data, wallets), Roller: threes{}})
 	s.Require().NoError(err)
 	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+		Door: openDoor(),
 		Data: dealt.Data, Member: "ana", At: rolledAt,
 		Roller: newRoller(s.T(), rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}),
 	})
@@ -108,7 +109,7 @@ func (s *WatchSuite) turn(data tableplay.SittingData, c *fakeChecker) (*tablepla
 }
 
 func (s *WatchSuite) watch(data tableplay.SittingData, member string, c *fakeChecker) (*tableplay.WatchOutput, error) {
-	return tableplay.Watch(ctx(), &tableplay.WatchInput{Data: data, Member: member, Checker: c})
+	return tableplay.Watch(ctx(), &tableplay.WatchInput{Door: openDoor(), Data: data, Member: member, Checker: c})
 }
 
 func stepOf(steps []tableplay.Step, kind tableplay.StepKind) *tableplay.Step {
@@ -162,14 +163,14 @@ func (s *WatchSuite) TestWatchRefusals() {
 	s.Require().ErrorIs(err, tableplay.ErrGuardSeat)
 	_, err = s.watch(data, "zed", c)
 	s.Require().ErrorIs(err, tableplay.ErrNotSeated)
-	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: data, Member: "cy"})
+	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "cy"})
 	s.Require().NoError(err)
 	_, err = s.watch(late.Data, "cy", c)
 	s.Require().ErrorIs(err, tableplay.ErrNotSeated, "cy sat after the deal and is not in the hand")
 	between := newTable(s.T(), messHall(), "ana")
 	_, err = s.watch(between, "ana", c)
 	s.Require().ErrorIs(err, tableplay.ErrNoHand)
-	_, err = tableplay.Watch(ctx(), &tableplay.WatchInput{Data: data, Member: "bo"})
+	_, err = tableplay.Watch(ctx(), &tableplay.WatchInput{Door: openDoor(), Data: data, Member: "bo"})
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
 	_, err = tableplay.Watch(ctx(), nil)
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
@@ -216,7 +217,7 @@ func (s *WatchSuite) TestTheShownRollCarriesTheTurnedFace() {
 	out, err := s.turn(data, c)
 	s.Require().NoError(err)
 
-	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: out.Data, Member: "ana", At: rolledAt})
+	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: out.Data, Member: "ana", At: rolledAt})
 	s.Require().NoError(err)
 	s.Equal([]int{3, 2, 2, 2, 2}, shown.Steps[0].Faces)
 }
@@ -408,7 +409,7 @@ func (s *WatchSuite) TestATurnAfterTheBeatIsAllowedAndTheShowIsSlow() {
 	turned, err := s.turn(data, c)
 	s.Require().NoError(err, "a turn takes no clock and is never refused for being late")
 
-	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: turned.Data, Member: "ana", At: rolledAt.Add(7 * time.Second)})
+	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: turned.Data, Member: "ana", At: rolledAt.Add(7 * time.Second)})
 	s.Require().NoError(err)
 	s.True(shown.Steps[0].Slow)
 	s.Equal([]int{3, 2, 2, 2, 2}, shown.Steps[0].Faces)
@@ -528,6 +529,7 @@ func (s *WatchSuite) TestOnlyASpottedStepIsEverShareable() {
 
 		// the cup's own steps from the roll.
 		down, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+			Door: openDoor(),
 			Data: mustDeal(s, sharing), Member: "ana", At: rolledAt, Roller: threes{},
 		})
 		s.Require().NoError(err)

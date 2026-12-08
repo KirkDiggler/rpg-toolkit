@@ -53,7 +53,7 @@ func (s *WatchSuite) TestAFoldedSeatsCupIsClearedAndNeverShown() {
 	s.NotContains(handMembersOf(s, out.Data), "ana")
 	s.Nil(whole.Hand.Seats[0].Rolled)
 
-	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Data: out.Data, Member: "ana", At: rolledAt})
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: out.Data, Member: "ana", At: rolledAt})
 	s.Require().ErrorIs(err, tableplay.ErrNoCup, "there is nothing left to show")
 }
 
@@ -102,7 +102,7 @@ func (s *WatchSuite) TestEveryToolsStepsArePublic() {
 			return o.Steps, o.Data
 		},
 		"bar": func() ([]tableplay.Step, tableplay.SittingData) {
-			o, err := tableplay.Bar(ctx(), &tableplay.BarInput{Data: data, Member: "cy"})
+			o, err := tableplay.Bar(ctx(), &tableplay.BarInput{Door: openDoor(), Data: data, Member: "cy"})
 			s.Require().NoError(err)
 			return o.Steps, o.Data
 		},
@@ -145,9 +145,9 @@ func (s *WatchSuite) TestEveryToolsStepsArePublic() {
 			}
 		}
 	}
-	closed, err := tableplay.Close(ctx(), &tableplay.CloseInput{Data: newTable(s.T(), messHall(), "ana")})
+	closed, err := tableplay.Close(ctx(), &tableplay.CloseInput{Door: openDoor(), Data: newTable(s.T(), messHall(), "ana")})
 	s.Require().NoError(err)
-	reopened, err := tableplay.Reopen(ctx(), &tableplay.CloseInput{Data: closed.Data})
+	reopened, err := tableplay.Reopen(ctx(), &tableplay.CloseInput{Door: openDoor(), Data: closed.Data})
 	s.Require().NoError(err)
 	for _, st := range append(closed.Steps, reopened.Steps...) {
 		s.Empty(st.Told, st.Kind)
@@ -158,9 +158,9 @@ func (s *WatchSuite) TestEveryToolsStepsArePublic() {
 func (s *WatchSuite) TestEveryRefusalChangesNothing() {
 	open := s.dealt("ana", "bo")
 	between := newTable(s.T(), messHall(), "ana", "bo")
-	barredTable, err := tableplay.Bar(ctx(), &tableplay.BarInput{Data: between, Member: "cy"})
+	barredTable, err := tableplay.Bar(ctx(), &tableplay.BarInput{Door: openDoor(), Data: between, Member: "cy"})
 	s.Require().NoError(err)
-	closedTable, err := tableplay.Close(ctx(), &tableplay.CloseInput{Data: between})
+	closedTable, err := tableplay.Close(ctx(), &tableplay.CloseInput{Door: openDoor(), Data: between})
 	s.Require().NoError(err)
 	roller := newRoller(s.T())
 	wallets := map[string]int{"ana": 100, "bo": 100}
@@ -218,15 +218,15 @@ func (s *WatchSuite) TestEveryRefusalChangesNothing() {
 			return err
 		}, tableplay.ErrNoHand},
 		{"close while a hand is open", open, func(d tableplay.SittingData) error {
-			_, err := tableplay.Close(ctx(), &tableplay.CloseInput{Data: d})
+			_, err := tableplay.Close(ctx(), &tableplay.CloseInput{Door: openDoor(), Data: d})
 			return err
 		}, tableplay.ErrHandOpen},
 		{"sit while barred", barredTable.Data, func(d tableplay.SittingData) error {
-			_, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: d, Member: "cy"})
+			_, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: d, Member: "cy"})
 			return err
 		}, tableplay.ErrBarred},
 		{"sit while closed", closedTable.Data, func(d tableplay.SittingData) error {
-			_, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: d, Member: "cy"})
+			_, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: d, Member: "cy"})
 			return err
 		}, tableplay.ErrTableClosed},
 		{"deal while closed", closedTable.Data, func(d tableplay.SittingData) error {
@@ -258,7 +258,10 @@ func (s *WatchSuite) TestEveryToolNilInputIsRefused() {
 			_, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Roller: r})
 			return err
 		},
-		func() error { _, err := tableplay.Bar(ctx(), &tableplay.BarInput{Data: data}); return err },
+		func() error {
+			_, err := tableplay.Bar(ctx(), &tableplay.BarInput{Door: openDoor(), Data: data})
+			return err
+		},
 		func() error { _, err := tableplay.Unbar(ctx(), nil); return err },
 		func() error {
 			_, err := tableplay.Award(ctx(), &tableplay.AwardInput{Door: openDoor(), Data: data})

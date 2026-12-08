@@ -210,7 +210,7 @@ func newTable(t *testing.T, settings tableplay.Settings, players ...string) tabl
 	require.NoError(t, err)
 	data := out.Data
 	for _, p := range players {
-		sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: data, Member: p})
+		sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: p})
 		require.NoError(t, err)
 		data = sat.Data
 	}
@@ -250,7 +250,7 @@ func marshal(t *testing.T, v any) string {
 // beat, so a Show at the roll's own time is accepted.
 func showIt(t *testing.T, data tableplay.SittingData, member string) tableplay.SittingData {
 	t.Helper()
-	out, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: data, Member: member})
+	out, err := tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: data, Member: member})
 	require.NoError(t, err)
 	return out.Data
 }

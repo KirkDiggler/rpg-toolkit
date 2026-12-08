@@ -304,7 +304,7 @@ func (s *DoorSuite) TestAnOldSittingWithPursesIsRefusedByName() {
 	s.Require().Error(err)
 	s.Contains(err.Error(), `"purses"`, "refused by name")
 	s.Contains(err.Error(), "old shape")
-	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Data: oldData, Member: "bo"})
+	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Data: oldData, Member: "bo", Door: openDoor()})
 	s.Require().Error(err)
 	s.Contains(err.Error(), `"purses"`)
 }

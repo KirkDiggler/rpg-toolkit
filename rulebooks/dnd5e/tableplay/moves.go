@@ -75,7 +75,9 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 		return nil, err
 	}
 	w.teller = in.Teller
-	w.door = in.Door
+	if err := w.begin(ctx, in.Door); err != nil {
+		return nil, err
+	}
 	if w.data.Closed {
 		return nil, fmt.Errorf("%w", ErrTableClosed)
 	}
@@ -180,7 +182,7 @@ type RollInput struct {
 	// against it.
 	At time.Time
 
-	// Door is the host's Door. This verb pays nothing and may leave it nil.
+	// Door is read for each guard's coin, which the steps' views show. Nil is ErrNilInput.
 	Door Door
 }
 
@@ -200,11 +202,14 @@ type RollOutput struct {
 // ErrNotShown while a roll is still under the cup, and the leaf's ErrMustKeep
 // wrapped, returned before the roller is asked when faces are already showing.
 func Roll(ctx context.Context, in *RollInput) (*RollOutput, error) {
-	if in == nil || in.Member == "" || in.Roller == nil {
+	if in == nil || in.Member == "" || in.Roller == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: Roll", ErrNilInput)
 	}
 	w, hand, err := loadForPlay(in.Data, in.Member)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
 	if w.data.Cup != nil {
@@ -283,7 +288,9 @@ func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 		return nil, err
 	}
 	w.teller = in.Teller
-	w.door = in.Door
+	if err := w.begin(ctx, in.Door); err != nil {
+		return nil, err
+	}
 	if w.data.Cup != nil {
 		return nil, fmt.Errorf("%w: %s", ErrNotShown, w.data.Cup.Seat)
 	}
@@ -332,7 +339,7 @@ type ShowInput struct {
 	// value a client sent is never read.
 	At time.Time
 
-	// Door is the host's Door. This verb pays nothing and may leave it nil.
+	// Door is read for each guard's coin, which the steps' views show. Nil is ErrNilInput.
 	Door Door
 }
 
@@ -349,12 +356,15 @@ type ShowOutput struct {
 // are the ones rolled. It returns ErrNilInput, ErrNotSeated, ErrGuardSeat,
 // ErrNoCup unless the cup is this member's, and ErrBeatNotPassed while At is
 // before the roll's time plus the beat.
-func Show(_ context.Context, in *ShowInput) (*ShowOutput, error) {
-	if in == nil || in.Member == "" {
+func Show(ctx context.Context, in *ShowInput) (*ShowOutput, error) {
+	if in == nil || in.Member == "" || in.Door == nil {
 		return nil, fmt.Errorf("%w: Show", ErrNilInput)
 	}
 	w, err := load(in.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {
@@ -386,7 +396,7 @@ func Show(_ context.Context, in *ShowInput) (*ShowOutput, error) {
 		}
 	}
 	w.data.Cup = nil
-	view, err := buildView(w.data, w.table, sight{})
+	view, err := buildView(w.data, w.table, w.purses, sight{})
 	if err != nil {
 		return nil, err
 	}

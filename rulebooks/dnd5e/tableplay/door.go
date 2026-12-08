@@ -44,17 +44,35 @@ type Paid struct {
 // stake (the seat is not dealt in); at a cheat it is the verb's refusal,
 // ErrCannotPay wrapping the reason.
 //
-// THE TABLE CANNOT TAKE A PAY BACK. A verb that pays more than one seat (a
-// deal) asks CanPay of every seat first and then Pay of each; a Pay refused
-// after CanPay said yes ends the verb with the sitting unchanged, and the Pays
-// made before it stand with the Door, whose host makes the verb one
-// transaction.
+// A PAY IS PROVISIONAL UNTIL THE VERB RETURNS. The table cannot take a Pay
+// back, and a verb can fail after its stakes are paid (a later seat's Pay
+// refused, a roller, teller or checker error, a guard's bad answer). The host
+// applies what its Door took only when the verb returns without error, and
+// drops it when the verb returns an error. A deal asks CanPay of every seat
+// first and then Pay of each.
 type Door interface {
 	// CanPay reports whether the Pay would be paid, and changes nothing.
 	CanPay(ctx context.Context, in *PayAsk) (bool, error)
 	// Pay takes the cost: coin from the payer's wallet or purse, a use from the
 	// budget. A refusal returns Paid with Refused set and a nil error.
 	Pay(ctx context.Context, in *PayAsk) (*Paid, error)
+	// Holds reads the coin of the members asked of, in copper, once at the
+	// start of a verb. The table follows it through that verb (stakes taken,
+	// payouts, fines, awards) so that every step's view shows each guard's purse
+	// as it stood at that step, and saves none of it. An error from it ends the
+	// verb with nothing changed.
+	Holds(ctx context.Context, in *HoldsAsk) (*Holdings, error)
+}
+
+// HoldsAsk is the members whose coin the table reads.
+type HoldsAsk struct {
+	Members []string
+}
+
+// Holdings is what the Door holds for the members asked of: their coin in
+// copper. A member the Door has no coin for is left out, and reads as 0.
+type Holdings struct {
+	Coin map[string]int
 }
 
 // coinProfile is the cost of an amount of copper.
@@ -85,6 +103,7 @@ func (w *work) payCoin(ctx context.Context, member, key string, copper int) erro
 	if paid.Refused != "" {
 		return fmt.Errorf("%w: %s's %s: %s", ErrCannotPay, member, key, paid.Refused)
 	}
+	w.credit(member, -copper)
 
 	return nil
 }
@@ -188,4 +207,36 @@ func (w *work) payUse(ctx context.Context, member string, cheat Cheat) error {
 	}
 
 	return nil
+}
+
+// begin readies a verb: it hands the work its Door and reads each guard's coin
+// from it, once. The coin is followed through the verb in w.purses, shown in
+// the steps' views, and never saved.
+func (w *work) begin(ctx context.Context, door Door) error {
+	w.door = door
+	members := make([]string, 0, len(w.data.Settings.Seats))
+	for _, seat := range w.data.Settings.Seats {
+		members = append(members, seat.Member)
+	}
+	held, err := door.Holds(ctx, &HoldsAsk{Members: members})
+	if err != nil {
+		return fmt.Errorf("tableplay: reading what the Door holds: %w", err)
+	}
+	if held == nil {
+		return fmt.Errorf("tableplay: reading what the Door holds: the Door answered nothing")
+	}
+	w.purses = make(map[string]int, len(held.Coin))
+	for member, coin := range held.Coin {
+		w.purses[member] = coin
+	}
+
+	return nil
+}
+
+// credit moves a guard's purse as the verb pays into it, and a debit is a
+// negative amount; a player has no purse.
+func (w *work) credit(member string, amount int) {
+	if isGuard(w.data.Settings, member) {
+		w.purses[member] += amount
+	}
 }

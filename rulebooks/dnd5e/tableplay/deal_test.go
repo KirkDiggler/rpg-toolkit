@@ -102,7 +102,7 @@ func (s *DealSuite) TestDealSkipsAPlayerWhoCannotCover() {
 
 func (s *DealSuite) TestDealSkipsAPlayerSittingOut() {
 	data := newTable(s.T(), messHall(), "ana", "bo")
-	sat, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Data: data, Member: "bo", Out: true})
+	sat, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: "bo", Out: true})
 	s.Require().NoError(err)
 	roller := newRoller(s.T(), join(guardAFour(), guardBFour())...)
 	door := doorFor(sat.Data, map[string]int{"ana": 100, "bo": 100})
@@ -130,7 +130,7 @@ func (s *DealSuite) TestDealRefuses() {
 	data := newTable(s.T(), messHall(), "ana")
 	open, _ := dealtAna(s.T())
 
-	sitOut, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Data: data, Member: "ana", Out: true})
+	sitOut, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: "ana", Out: true})
 	s.Require().NoError(err)
 
 	broke := messHall()

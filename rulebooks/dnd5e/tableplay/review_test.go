@@ -23,7 +23,7 @@ func (s *GuardTurnSuite) TestALeaverIsToldNothingMoreAndNotScored() {
 	settings := s.settings(nil)
 	data := newTable(s.T(), settings, "ana", "bo")
 	data.Button = "ana" // ana acts first, then the guards
-	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Data: data, Member: "bo", Out: true})
+	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: "bo", Out: true})
 	s.Require().NoError(err)
 	c := s.checker()
 	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
@@ -117,7 +117,7 @@ func TestASavedSittingBetweenHandsHoldsNoPerHandState(t *testing.T) {
 	require.Equal(t, 9, score)
 	require.NotEmpty(t, dealt.Data.Play.Game.Made)
 
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: dealt.Data, Member: "ana", Roller: threes{}})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: dealt.Data, Member: "ana", Roller: threes{}})
 	require.NoError(t, err)
 	rolled.Data = showIt(t, rolled.Data, "ana")
 	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
@@ -184,6 +184,7 @@ func (s *WatchSuite) TestARecordThatMatchesNoGamePlayerIsRefused() {
 func (s *HandSuite) TestTheRefusalsOfAKeepKeepTheTablesOwnWords() {
 	data, _ := dealtAna(s.T())
 	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+		Door: openDoor(),
 		Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
 	})
 	s.Require().NoError(err)

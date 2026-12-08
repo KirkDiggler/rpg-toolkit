@@ -303,7 +303,7 @@ func sortedKeys(m map[string]int) []string {
 func (s *TableSenderSuite) TestSomeoneSatDownIsToldToEveryGuardSeated() {
 	data := newTable(s.T(), s.settings(nil), "ana")
 	t := &scriptTeller{}
-	out, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: data, Member: "bo", Teller: t})
+	out, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "bo", Teller: t})
 	s.Require().NoError(err)
 	s.Require().Len(out.Steps, 1)
 	for _, guard := range []string{"guard-a", "guard-b"} {
@@ -315,12 +315,12 @@ func (s *TableSenderSuite) TestSomeoneSatDownIsToldToEveryGuardSeated() {
 	s.Empty(t.tellingsOf("ana", tableplay.MomentSat), "a player is told by the step, not by a telling")
 	s.Len(t.tellings, 2)
 
-	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Data: data, Member: "ana", Teller: t})
+	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "ana", Teller: t})
 	s.Require().ErrorIs(err, tableplay.ErrAlreadySeated)
 	s.Len(t.tellings, 2, "a refused sit tells nobody")
 
 	failing := &scriptTeller{err: fmt.Errorf("the machine is gone")}
-	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Data: data, Member: "bo", Teller: failing})
+	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "bo", Teller: failing})
 	s.Require().ErrorContains(err, "the machine is gone")
 }
 
@@ -491,7 +491,7 @@ func (s *TableSenderSuite) TestAnAnswerToATellingThatDoesNotAskIsIgnored() {
 	s.Empty(stepsOf(out.Steps, tableplay.StepWatched))
 	s.Empty(stepsOf(out.Steps, tableplay.StepMoved))
 
-	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: out.Data, Member: "cy", Teller: t})
+	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: out.Data, Member: "cy", Teller: t})
 	s.Require().NoError(err)
 	s.Require().Len(t.tellingsOf("guard-a", tableplay.MomentSat), 1)
 	s.Len(sat.Steps, 1, "a sat step and nothing the answer made")

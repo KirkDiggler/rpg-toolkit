@@ -46,7 +46,7 @@ func (s *ConservationSuite) run(settings tableplay.Settings, ana func(*ledger, t
 	door := doorFor(out.Data, map[string]int{"ana": 100})
 	l := newLedger(r, door, out.Data)
 	data := out.Data
-	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: data, Member: "ana"})
+	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "ana"})
 	r.NoError(err)
 	l.check(sat.Data, sat.Wallets, "sit")
 	data = sat.Data
@@ -65,6 +65,7 @@ func rollAndKeepAll(s *ConservationSuite, faces ...int) func(*ledger, tableplay.
 	return func(l *ledger, data tableplay.SittingData) tableplay.SittingData {
 		r := s.Require()
 		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+			Door: openDoor(),
 			Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, faces, nil}),
 		})
 		r.NoError(err)
@@ -164,12 +165,12 @@ func (s *ConservationSuite) TestCoinsAreConservedByEveryTool() {
 
 	for name, step := range map[string]func() (tableplay.SittingData, []tableplay.WalletChange){
 		"bar": func() (tableplay.SittingData, []tableplay.WalletChange) {
-			o, err := tableplay.Bar(ctx(), &tableplay.BarInput{Data: d, Member: "cy"})
+			o, err := tableplay.Bar(ctx(), &tableplay.BarInput{Door: openDoor(), Data: d, Member: "cy"})
 			r.NoError(err)
 			return o.Data, o.Wallets
 		},
 		"close": func() (tableplay.SittingData, []tableplay.WalletChange) {
-			o, err := tableplay.Close(ctx(), &tableplay.CloseInput{Data: d})
+			o, err := tableplay.Close(ctx(), &tableplay.CloseInput{Door: openDoor(), Data: d})
 			r.NoError(err)
 			return o.Data, o.Wallets
 		},
@@ -194,7 +195,7 @@ func (s *ConservationSuite) TestCoinsAreConservedWhenASeatCannotAct() {
 			r.NoError(err)
 			door := doorFor(out.Data, map[string]int{"ana": 1000})
 			l := newLedger(r, door, out.Data)
-			sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: out.Data, Member: "ana"})
+			sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: out.Data, Member: "ana"})
 			r.NoError(err)
 			l.check(sat.Data, sat.Wallets, "sit")
 			dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{

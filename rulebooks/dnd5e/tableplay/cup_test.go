@@ -38,6 +38,7 @@ func (s *CupSuite) beatOf(seconds int) tableplay.SittingData {
 // rolled has ana roll under the cup at rolledAt.
 func (s *CupSuite) rolled(data tableplay.SittingData) *tableplay.RollOutput {
 	out, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+		Door: openDoor(),
 		Data: data, Member: "ana", At: rolledAt,
 		Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
 	})
@@ -46,7 +47,7 @@ func (s *CupSuite) rolled(data tableplay.SittingData) *tableplay.RollOutput {
 }
 
 func (s *CupSuite) show(data tableplay.SittingData, after time.Duration) (*tableplay.ShowOutput, error) {
-	return tableplay.Show(ctx(), &tableplay.ShowInput{Data: data, Member: "ana", At: rolledAt.Add(after)})
+	return tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: data, Member: "ana", At: rolledAt.Add(after)})
 }
 
 // story is what member is told, in order: a step with no audience is told to
@@ -202,6 +203,7 @@ func (s *CupSuite) TestRollUnderTheCupRollsNothing() {
 
 	// the empty roller fails the test on any call.
 	out, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+		Door: openDoor(),
 		Data: down, Member: "ana", At: rolledAt.Add(time.Second), Roller: newRoller(s.T()),
 	})
 	s.Require().ErrorIs(err, tableplay.ErrNotShown)
@@ -281,7 +283,7 @@ func (s *CupSuite) TestTheCupIsClearedWhenTheHandCloses() {
 }
 
 func (s *CupSuite) rolledWith(data tableplay.SittingData, roller tableplay.Roller) *tableplay.RollOutput {
-	out, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: "ana", At: rolledAt, Roller: roller})
+	out, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: data, Member: "ana", At: rolledAt, Roller: roller})
 	s.Require().NoError(err)
 	return out
 }
@@ -340,13 +342,13 @@ func (s *CupSuite) TestAShowWithNoCupIsRefused() {
 	s.Equal(before, marshal(s.T(), data))
 
 	down := s.rolled(data).Data
-	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Data: down, Member: "guard-a", At: rolledAt.Add(time.Hour)})
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: down, Member: "guard-a", At: rolledAt.Add(time.Hour)})
 	s.Require().ErrorIs(err, tableplay.ErrGuardSeat)
-	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Data: down, Member: "zed", At: rolledAt.Add(time.Hour)})
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: down, Member: "zed", At: rolledAt.Add(time.Hour)})
 	s.Require().ErrorIs(err, tableplay.ErrNotSeated)
 	_, err = tableplay.Show(ctx(), nil)
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
-	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Data: down})
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: down})
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
 }
 
@@ -359,7 +361,7 @@ func (s *CupSuite) TestSomeoneElseCannotShowAnotherSeatsRoll() {
 	s.Require().NoError(err)
 	down := s.rolledWith(dealt.Data, threes{}).Data
 
-	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Data: down, Member: "bo", At: rolledAt.Add(time.Hour)})
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: down, Member: "bo", At: rolledAt.Add(time.Hour)})
 	s.Require().ErrorIs(err, tableplay.ErrNoCup)
 }
 

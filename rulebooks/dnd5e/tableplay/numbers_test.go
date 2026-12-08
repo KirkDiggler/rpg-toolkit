@@ -123,9 +123,9 @@ func (s *NumbersSuite) TestEachTellingSeesThePotAsItIsThen() {
 
 	fined, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: second.Data, Member: "ana", Amount: 50, To: tableplay.ToPot, Door: doorFor(second.Data, wallets)})
 	s.Require().NoError(err)
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: fined.Data, Member: "ana", At: rolledAt, Roller: threes{}})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: fined.Data, Member: "ana", At: rolledAt, Roller: threes{}})
 	s.Require().NoError(err)
-	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: rolled.Data, Member: "ana", At: rolledAt})
+	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: rolled.Data, Member: "ana", At: rolledAt})
 	s.Require().NoError(err)
 	_, err = tableplay.Keep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: shown.Data, Member: "ana", Picks: keepAll(), Roller: threes{}, Teller: t, Checker: newChecker(s.T())})
 	s.Require().NoError(err)

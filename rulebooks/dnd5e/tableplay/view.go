@@ -38,7 +38,7 @@ type View struct {
 type SeatView struct {
 	Member     string `json:"member"`
 	Guard      bool   `json:"guard,omitempty"`
-	Purse      int    `json:"purse,omitempty"` // a guard's coins, copper: the host's to fill, and 0 as the table leaves it
+	Purse      int    `json:"purse,omitempty"` // a guard's coins, copper: each step's view shows it as the Door said at the start of the verb and as the verb moved it; ViewOf and ViewFor leave it 0 for the host to fill
 	SittingOut bool   `json:"sitting_out,omitempty"`
 }
 
@@ -88,7 +88,7 @@ func ViewOf(data SittingData) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	view, err := buildView(data, table, sight{all: true})
+	view, err := buildView(data, table, nil, sight{all: true})
 	if err != nil {
 		return View{}, err
 	}
@@ -107,7 +107,7 @@ func ViewFor(data SittingData, viewer string) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	view, err := buildView(data, table, sight{viewer: viewer})
+	view, err := buildView(data, table, nil, sight{viewer: viewer})
 	if err != nil {
 		return View{}, err
 	}
@@ -129,7 +129,7 @@ const publicViewer core.EntityID = "\x00public"
 
 // buildView reads the table as it stands into a View that shares no slice
 // with data or table.
-func buildView(data SittingData, table *handplay.Table, who sight) (View, error) {
+func buildView(data SittingData, table *handplay.Table, purses map[string]int, who sight) (View, error) {
 	data = foldTurned(data)
 	v := View{
 		ID:    data.Settings.ID,
@@ -151,6 +151,7 @@ func buildView(data SittingData, table *handplay.Table, who sight) (View, error)
 		sv := SeatView{Member: member, SittingOut: slices.Contains(data.SittingOut, member)}
 		if isGuard(data.Settings, member) {
 			sv.Guard = true
+			sv.Purse = purses[member]
 		}
 		v.Seats = append(v.Seats, sv)
 	}

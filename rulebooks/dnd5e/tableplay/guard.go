@@ -245,6 +245,7 @@ func (w *work) settleIfReady() error {
 	}
 	for _, p := range settled.Shares {
 		w.wallets = append(w.wallets, WalletChange{Member: string(p.Player), Delta: p.Amount})
+		w.credit(string(p.Player), p.Amount)
 	}
 	w.data.Hands++
 	result := HandResult{Hand: w.data.Hands, Pot: hand.Pot, Carry: settled.Carry}
@@ -293,7 +294,7 @@ func (w *work) guardShows(guard string) error {
 		}
 	}
 	w.data.Cup = nil
-	view, err := buildView(w.data, w.table, sight{})
+	view, err := buildView(w.data, w.table, w.purses, sight{})
 	if err != nil {
 		return err
 	}

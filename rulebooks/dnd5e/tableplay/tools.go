@@ -35,6 +35,7 @@ func (w *work) pay(member string, amount int) {
 		return
 	}
 	w.wallets = append(w.wallets, WalletChange{Member: member, Delta: amount})
+	w.credit(member, amount)
 }
 
 // FoldSeatInput is the input to FoldSeat.
@@ -82,7 +83,9 @@ func FoldSeat(ctx context.Context, in *FoldSeatInput) (*FoldSeatOutput, error) {
 		return nil, err
 	}
 	w.teller = in.Teller
-	w.door = in.Door
+	if err := w.begin(ctx, in.Door); err != nil {
+		return nil, err
+	}
 	hand, err := w.hand()
 	if err != nil {
 		return nil, err
@@ -152,7 +155,9 @@ func Unseat(ctx context.Context, in *UnseatInput) (*UnseatOutput, error) {
 		return nil, err
 	}
 	w.teller = in.Teller
-	w.door = in.Door
+	if err := w.begin(ctx, in.Door); err != nil {
+		return nil, err
+	}
 	if !w.seated(in.Member) {
 		return nil, fmt.Errorf("%w: %s", ErrNotSeated, in.Member)
 	}
@@ -167,6 +172,10 @@ func Unseat(ctx context.Context, in *UnseatInput) (*UnseatOutput, error) {
 type BarInput struct {
 	Data   SittingData
 	Member string
+
+	// Door is read for each guard's coin, which the steps' views show. Nil is
+	// ErrNilInput.
+	Door Door
 }
 
 // BarOutput is the result of Bar.
@@ -178,12 +187,15 @@ type BarOutput struct {
 
 // Bar bars a member from sitting. It does not unseat: that is Unseat. Barring
 // a member already barred changes nothing and returns no step. Step: barred.
-func Bar(_ context.Context, in *BarInput) (*BarOutput, error) {
-	if in == nil || in.Member == "" {
+func Bar(ctx context.Context, in *BarInput) (*BarOutput, error) {
+	if in == nil || in.Member == "" || in.Door == nil {
 		return nil, fmt.Errorf("%w: Bar", ErrNilInput)
 	}
 	w, err := load(in.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
 	if slices.Contains(w.data.Barred, in.Member) {
@@ -207,12 +219,15 @@ type UnbarOutput struct {
 
 // Unbar lifts a bar. Lifting a bar that is not there changes nothing and
 // returns no step. Step: unbarred.
-func Unbar(_ context.Context, in *BarInput) (*UnbarOutput, error) {
-	if in == nil || in.Member == "" {
+func Unbar(ctx context.Context, in *BarInput) (*UnbarOutput, error) {
+	if in == nil || in.Member == "" || in.Door == nil {
 		return nil, fmt.Errorf("%w: Unbar", ErrNilInput)
 	}
 	w, err := load(in.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
 	at := slices.Index(w.data.Barred, in.Member)
@@ -252,12 +267,15 @@ type AwardOutput struct {
 // for a guard as for a player. Step: paid, with Amount, the kind a
 // settle uses. It returns ErrNilInput, ErrNoHand, ErrBadAmount (below 1, or more
 // than the pot holds) and ErrNotSeated.
-func Award(_ context.Context, in *AwardInput) (*AwardOutput, error) {
+func Award(ctx context.Context, in *AwardInput) (*AwardOutput, error) {
 	if in == nil || in.Member == "" || in.Door == nil {
 		return nil, fmt.Errorf("%w: Award", ErrNilInput)
 	}
 	w, err := load(in.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
 	hand, err := w.hand()
@@ -329,7 +347,9 @@ func Fine(ctx context.Context, in *FineInput) (*FineOutput, error) {
 	} else if !w.seated(in.To) {
 		return nil, fmt.Errorf("%w: %s", ErrNotSeated, in.To)
 	}
-	w.door = in.Door
+	if err := w.begin(ctx, in.Door); err != nil {
+		return nil, err
+	}
 	can, err := w.canPay(ctx, in.Member, costFine, in.Amount)
 	if err != nil {
 		return nil, err
@@ -376,12 +396,15 @@ type CallOffOutput struct {
 // The hand is counted, and a voided result is kept. A cup standing goes with the
 // hand, and its faces are never shown. Steps: called_off, with Amount the coins
 // returned, then button. It returns ErrNilInput and ErrNoHand.
-func CallOff(_ context.Context, in *CallOffInput) (*CallOffOutput, error) {
+func CallOff(ctx context.Context, in *CallOffInput) (*CallOffOutput, error) {
 	if in == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: CallOff", ErrNilInput)
 	}
 	w, err := load(in.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
 	hand, err := w.hand()
@@ -409,6 +432,10 @@ func CallOff(_ context.Context, in *CallOffInput) (*CallOffOutput, error) {
 // CloseInput is the input to Close and Reopen.
 type CloseInput struct {
 	Data SittingData
+
+	// Door is read for each guard's coin, which the steps' views show. Nil is
+	// ErrNilInput.
+	Door Door
 }
 
 // CloseOutput is the result of Close.
@@ -422,12 +449,15 @@ type CloseOutput struct {
 // refused with ErrHandOpen while a hand is open: call the hand off or let it
 // settle first. Closing a closed table changes nothing and returns no step.
 // Step: closed.
-func Close(_ context.Context, in *CloseInput) (*CloseOutput, error) {
-	if in == nil {
+func Close(ctx context.Context, in *CloseInput) (*CloseOutput, error) {
+	if in == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: Close", ErrNilInput)
 	}
 	w, err := load(in.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
 	if w.handOpen() {
@@ -453,12 +483,15 @@ type ReopenOutput struct {
 
 // Reopen opens a closed table again. Reopening an open table changes nothing
 // and returns no step. Step: reopened.
-func Reopen(_ context.Context, in *CloseInput) (*ReopenOutput, error) {
-	if in == nil {
+func Reopen(ctx context.Context, in *CloseInput) (*ReopenOutput, error) {
+	if in == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: Reopen", ErrNilInput)
 	}
 	w, err := load(in.Data)
 	if err != nil {
+		return nil, err
+	}
+	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
 	if !w.data.Closed {
