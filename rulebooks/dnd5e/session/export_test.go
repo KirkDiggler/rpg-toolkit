@@ -266,8 +266,8 @@ func (m *Manager) NewTableDoorForTest(ctx context.Context, sessionID string) (*T
 
 // Translate is a table verb's error told as a player reads it, with what this
 // door refused so far, as a verb that ended on that error would tell it.
-func (d *TableDoorForTest) Translate(err error, member string, sitting tableplay.SittingData) error {
-	return translateTableAt(err, member, sitting, d.raw.refused)
+func (d *TableDoorForTest) Translate(err error, member string, kind TableMoveKind, sitting tableplay.SittingData) error {
+	return translateTableAt(err, member, kind, sitting, d.raw.refused)
 }
 
 // GuardCoin is a guard's coin, in copper, on his sheet in the scope.

@@ -56,16 +56,16 @@ func TestARefusedPaymentIsToldAsTheAmountShort(t *testing.T) {
 	paid, err := door.Pay(ctx, stakeOf("bob", 20))
 	require.NoError(t, err)
 	require.Empty(t, paid.Refused)
-	refusedWith(t, door.Translate(asked, "bob", s.sitting()), session.ErrCannotPayAtTable,
+	refusedWith(t, door.Translate(asked, "bob", "", s.sitting()), session.ErrCannotPayAtTable,
 		"the table cannot be paid: You cannot pay for that.")
 
 	paid, err = door.Pay(ctx, stakeOf("bob", 200))
 	require.NoError(t, err)
 	require.NotEmpty(t, paid.Refused)
-	refusedWith(t, door.Translate(asked, "bob", s.sitting()), session.ErrCannotPayAtTable,
+	refusedWith(t, door.Translate(asked, "bob", "", s.sitting()), session.ErrCannotPayAtTable,
 		"the table cannot be paid: You are 1 gp 2 sp short of the 2 gp stake.")
 	// A refusal of bob's is never read out as alice's, and never names bob.
-	refusedWith(t, door.Translate(asked, "alice", s.sitting()), session.ErrCannotPayAtTable,
+	refusedWith(t, door.Translate(asked, "alice", "", s.sitting()), session.ErrCannotPayAtTable,
 		"the table cannot be paid: Another player at the table cannot pay the 2 gp stake.")
 }
 
@@ -94,6 +94,6 @@ func TestACheatWithNoUseLeftIsToldByItsName(t *testing.T) {
 	paid, err = door.Pay(ctx, use())
 	require.NoError(t, err)
 	require.Equal(t, "You have no palm left this hand.", paid.Refused)
-	refusedWith(t, door.Translate(fmt.Errorf("tableplay: %w", tableplay.ErrCannotPay), "bob", s.sitting()),
+	refusedWith(t, door.Translate(fmt.Errorf("tableplay: %w", tableplay.ErrCannotPay), "bob", "", s.sitting()),
 		session.ErrCannotPayAtTable, "the table cannot be paid: You have no palm left this hand.")
 }

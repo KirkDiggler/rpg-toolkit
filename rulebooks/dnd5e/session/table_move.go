@@ -403,7 +403,7 @@ func (m *Manager) playTableMove(
 		}
 	}
 	if err != nil {
-		return nil, translateTableAt(err, in.Member, sitting, door.refused)
+		return nil, translateTableAt(err, in.Member, in.Kind, sitting, door.refused)
 	}
 	return &tableOutput{Data: data, Steps: steps, Wallets: wallets}, nil
 }

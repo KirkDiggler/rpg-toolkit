@@ -50,7 +50,10 @@ type tableSentence struct {
 
 // tableWords is what a sentence may read.
 type tableWords struct {
-	member  string
+	member string
+	// kind is the move that was tried, so one sentinel that two moves share
+	// (a bad pick, no cup) can read true for each.
+	kind    TableMoveKind
 	sitting tableplay.SittingData
 	refused doorRefusals
 }
@@ -99,7 +102,7 @@ var tableSentences = []tableSentence{
 
 // translateTable is [translateTableAt] for a verb whose door refused nothing.
 func translateTable(err error, member string, sitting tableplay.SittingData) error {
-	return translateTableAt(err, member, sitting, nil)
+	return translateTableAt(err, member, "", sitting, nil)
 }
 
 // translateTableAt is the one map from a table's refusals to this package's
@@ -109,10 +112,12 @@ func translateTable(err error, member string, sitting tableplay.SittingData) err
 // is not dealt in, what the stake is, how far short) in words. member is who
 // moved, sitting the table they moved at, and refused what the verb's door
 // refused, so a refusal about "you" can say which.
-func translateTableAt(err error, member string, sitting tableplay.SittingData, refused doorRefusals) error {
+func translateTableAt(
+	err error, member string, kind TableMoveKind, sitting tableplay.SittingData, refused doorRefusals,
+) error {
 	for _, row := range tableSentences {
 		if errors.Is(err, row.inner) {
-			return tableRefusal(row.sentinel, row.words(tableWords{member: member, sitting: sitting, refused: refused}))
+			return tableRefusal(row.sentinel, row.words(tableWords{member: member, kind: kind, sitting: sitting, refused: refused}))
 		}
 	}
 	// Not a player's refusal: a table no verb made, a failing dice seam, a
