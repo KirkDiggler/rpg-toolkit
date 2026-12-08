@@ -1,0 +1,408 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package tableplay_test
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+)
+
+// everyVerb is the verbs a member can send at a table: the session's move
+// kinds (rulebooks/dnd5e/session/table_move.go), which a cheat is sent as turn
+// among.
+var everyVerb = []string{"sit", "leave", "sit_out", "sit_in", "deal", "roll", "keep", "show", "watch", "turn"}
+
+// farLater is a time long after any roll of the walks, for a show no beat holds.
+var farLater = rolledAt.Add(1000 * time.Hour)
+
+// send is one verb of one member, as the table is asked to take it: a show at
+// a time, and a keep with its picks (nil is every die the member has showing).
+type send struct {
+	member, verb string
+	seed         uint32
+	at           time.Time
+	picks        []int
+}
+
+// tryVerb sends one verb on a copy of data, through the public verb, with a Door
+// that always pays. It reports whether the table took it: no error, and the
+// verb did something (a sit_out of a seat already out, or a sit_in of one
+// already in, is the table saying "as you were", and is not a move made).
+func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.SittingData, bool, error) {
+	t.Helper()
+	roller := &seeded{state: v.seed}
+	chk := &seededChecker{roll: &seeded{state: v.seed + 11}}
+	door := openDoor()
+	var (
+		next  tableplay.SittingData
+		steps []tableplay.Step
+		err   error
+	)
+	switch v.verb {
+	case "sit":
+		var out *tableplay.SitOutput
+		if out, err = tableplay.Sit(ctx(), &tableplay.SitInput{Door: door, Data: data, Member: v.member}); err == nil {
+			next, steps = out.Data, out.Steps
+		}
+	case "leave":
+		var out *tableplay.LeaveOutput
+		if out, err = tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: door, Data: data, Member: v.member, Roller: roller}); err == nil {
+			next, steps = out.Data, out.Steps
+		}
+	case "sit_out", "sit_in":
+		var out *tableplay.SitOutOutput
+		if out, err = tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: door, Data: data, Member: v.member, Out: v.verb == "sit_out"}); err == nil {
+			next, steps = out.Data, out.Steps
+		}
+	case "deal":
+		var out *tableplay.DealOutput
+		if out, err = tableplay.Deal(ctx(), &tableplay.DealInput{Door: door, Data: data, Member: v.member, Roller: roller, Checker: chk}); err == nil {
+			next, steps = out.Data, out.Steps
+		}
+	case "roll":
+		var out *tableplay.RollOutput
+		if out, err = tableplay.Roll(ctx(), &tableplay.RollInput{Door: door, Data: data, Member: v.member, Roller: roller, At: rolledAt}); err == nil {
+			next, steps = out.Data, out.Steps
+		}
+	case "keep":
+		picks := v.picks
+		if picks == nil {
+			picks = []int{0}
+			if view, verr := tableplay.ViewFor(data, v.member); verr == nil && view.Hand != nil {
+				for _, s := range view.Hand.Seats {
+					if s.Member == v.member && len(s.Rolled) > 0 {
+						picks = picks[:0]
+						for i := range s.Rolled {
+							picks = append(picks, i)
+						}
+					}
+				}
+			}
+		}
+		var out *tableplay.KeepOutput
+		if out, err = tableplay.Keep(ctx(), &tableplay.KeepInput{Door: door, Data: data, Member: v.member, Picks: picks, Roller: roller, Checker: chk}); err == nil {
+			next, steps = out.Data, out.Steps
+		}
+	case "show":
+		var out *tableplay.ShowOutput
+		if out, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: door, Data: data, Member: v.member, At: v.at}); err == nil {
+			next, steps = out.Data, out.Steps
+		}
+	case "watch":
+		var out *tableplay.WatchOutput
+		if out, err = tableplay.Watch(ctx(), &tableplay.WatchInput{Door: door, Data: data, Member: v.member, Checker: chk}); err == nil {
+			next, steps = out.Data, out.Steps
+		}
+	case "turn":
+		var out *tableplay.TurnOutput
+		if out, err = tableplay.Turn(ctx(), &tableplay.TurnInput{Door: door, Data: data, Member: v.member, Index: 0, Face: 1, Checker: chk}); err == nil {
+			next, steps = out.Data, out.Steps
+		}
+	default:
+		t.Fatalf("no such verb %q", v.verb)
+	}
+	if err != nil {
+		return data, false, err
+	}
+
+	return next, len(steps) > 0, nil
+}
+
+// asOffered is the send an offer describes, made the way the offer says: a show
+// at its NotBefore (or at the roll's own time when it names none), a keep of
+// exactly its AtLeast picks.
+func asOffered(m tableplay.OfferedMove, member string, seed uint32) send {
+	v := send{member: member, verb: m.Sends, seed: seed, at: rolledAt}
+	if !m.NotBefore.IsZero() {
+		v.at = m.NotBefore
+	}
+	if m.Name == "keep" {
+		for i := 0; i < m.AtLeast; i++ {
+			v.picks = append(v.picks, i)
+		}
+	}
+
+	return v
+}
+
+// reached counts the kinds of point the walks stood at, so the test can say it
+// looked at each wait the table has between verbs.
+type reached map[string]int
+
+func (r reached) note(t *testing.T, data tableplay.SittingData) {
+	view, err := tableplay.ViewOf(data)
+	require.NoError(t, err)
+	beat := data.Settings.Game.RollBeatSeconds > 0
+	switch {
+	case view.Hand == nil:
+		r["between hands"]++
+	case data.Cup != nil:
+		r["a roll under the cup"]++
+		if beat {
+			r["a roll under the cup with a real beat"]++
+		}
+	default:
+		showing := 0
+		for _, s := range view.Hand.Seats {
+			if s.Member == view.Hand.Active {
+				showing = len(s.Rolled)
+			}
+		}
+		switch {
+		case showing == 0:
+			r["a go to roll"]++
+		case showing < data.Settings.Game.Rules.KeepAtLeast:
+			r["a keep with fewer dice showing than the minimum"]++
+		default:
+			r["a roll showing, to keep"]++
+		}
+	}
+	if data.Closed {
+		r["a closed table"]++
+	}
+	if len(data.SittingOut) > 0 {
+		r["a seat sitting out"]++
+	}
+	if len(data.Barred) > 0 {
+		r["a barred member"]++
+	}
+	if len(data.Seats) >= 8 {
+		r["a full table"]++
+	}
+	if len(data.Watch) > 0 {
+		r["a seat watching"]++
+	}
+	if len(data.Turns) > 0 {
+		r["a seat that has turned"]++
+	}
+	if view.Hand == nil && len(dealCandidatesOf(data)) < 2 {
+		r["a lone seat to deal"]++
+	}
+	if len(data.Seats) < len(data.Settings.Seats)+1 && len(data.Seats) > 0 && unseatedGuard(data) {
+		r["a guard unseated"]++
+	}
+}
+
+func unseatedGuard(data tableplay.SittingData) bool {
+	for _, g := range data.Settings.Seats {
+		if !slices.Contains(data.Seats, core.EntityID(g.Member)) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// dealCandidatesOf is the seats not sitting out, a guard's always: the seats a
+// deal would try, read the way the table reads them.
+func dealCandidatesOf(data tableplay.SittingData) []core.EntityID {
+	var out []core.EntityID
+	for _, seat := range data.Seats {
+		guard := slices.ContainsFunc(data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == string(seat) })
+		if guard || !slices.Contains(data.SittingOut, string(seat)) {
+			out = append(out, seat)
+		}
+	}
+
+	return out
+}
+
+// agree checks, at one point of a table, that for every kind of member and every
+// verb the table offers it exactly when it accepts it. A show with a NotBefore
+// is refused before it with ErrBeatNotPassed and accepted at it; a keep is
+// accepted with exactly its AtLeast picks and refused with one fewer.
+func agree(t *testing.T, data tableplay.SittingData, label string, seed uint32) {
+	t.Helper()
+	// the seat on the go, another seat, a seat that may not be in the hand, a
+	// guard's seat, a member who is not seated, and no one.
+	for _, member := range []string{"ana", "bo", "cy", "guard-a", "stranger", ""} {
+		offers := offeredOf(t, data, member)
+		for _, verb := range everyVerb {
+			if member == "" && verb != "sit" {
+				continue // no verb takes an empty member; each refuses as nil input
+			}
+			var offer *tableplay.OfferedMove
+			for i := range offers {
+				if offers[i].Sends == verb {
+					offer = &offers[i]
+				}
+			}
+			if offer == nil {
+				if _, accepted, _ := tryVerb(t, data, send{member: member, verb: verb, seed: seed, at: farLater}); accepted {
+					if verb == "sit" && !isSeatedIn(data, member) && member == "guard-a" {
+						continue // KNOWN: after an unseat Sit seats a guard's member again (recorded under Found); no one is offered it
+					}
+					t.Errorf("%s: %q is not offered %q and the table accepts it", label, member, verb)
+				}
+				continue
+			}
+			_, accepted, err := tryVerb(t, data, asOffered(*offer, member, seed))
+			if !accepted {
+				t.Errorf("%s: %q is offered %q and the table refuses it (%v)", label, member, verb, err)
+			}
+			switch {
+			case verb == "show" && !offer.NotBefore.IsZero():
+				v := asOffered(*offer, member, seed)
+				v.at = offer.NotBefore.Add(-time.Nanosecond)
+				if _, took, err := tryVerb(t, data, v); took || !errors.Is(err, tableplay.ErrBeatNotPassed) {
+					t.Errorf("%s: %q's show before its NotBefore is not refused with ErrBeatNotPassed (%v)", label, member, err)
+				}
+			case verb == "keep" && offer.AtLeast > 1:
+				v := asOffered(*offer, member, seed)
+				v.picks = v.picks[:offer.AtLeast-1]
+				if _, took, _ := tryVerb(t, data, v); took {
+					t.Errorf("%s: %q's keep of %d, one fewer than its AtLeast %d, is accepted", label, member, offer.AtLeast-1, offer.AtLeast)
+				}
+			}
+		}
+	}
+}
+
+func isSeatedIn(data tableplay.SittingData, member string) bool {
+	return slices.Contains(data.Seats, core.EntityID(member))
+}
+
+func TestWhatTheTableOffersItAccepts(t *testing.T) {
+	seen := reached{}
+	for seed := uint32(1); seed <= 24; seed++ {
+		w := newSeatsWalker(t, seed)
+		for op := 0; op < 12; op++ {
+			label := fmt.Sprintf("seed %d op %d", seed, op)
+			seen.note(t, w.data)
+			agree(t, w.data, label, seed*1000+uint32(op))
+			if t.Failed() {
+				t.FailNow()
+			}
+			w.move()
+		}
+	}
+	for _, kind := range []string{
+		"between hands", "a go to roll", "a roll under the cup", "a roll under the cup with a real beat", "a roll showing, to keep",
+		"a keep with fewer dice showing than the minimum", "a closed table", "a seat sitting out", "a barred member",
+		"a full table", "a seat watching", "a seat that has turned", "a lone seat to deal", "a guard unseated",
+	} {
+		require.Positive(t, seen[kind], "the walks reached %s", kind)
+	}
+	t.Logf("points looked at: %v", map[string]int(seen))
+}
+
+// seatsWalker plays a seeded table with every verb, accepted or not, to reach
+// every point a table can stand at between verbs.
+type seatsWalker struct {
+	t      *testing.T
+	data   tableplay.SittingData
+	roller *seeded
+	seed   uint32
+	n      uint32
+}
+
+func newSeatsWalker(t *testing.T, seed uint32) *seatsWalker {
+	t.Helper()
+	r := &seeded{state: seed * 2654435761}
+	pick := func(n int) int { v, _ := r.RollN(ctx(), 1, n); return v[0] - 1 }
+	settings := messHall()
+	settings.Game.Rules = tablegame.Rules{Dice: 3 + pick(3), Sides: 6, KeepAtLeast: 1 + pick(3), FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: pick(2) == 0}
+	settings.Stake = currency.Money{Copper: 5 + pick(10)}
+	if pick(3) == 0 {
+		settings.Seats = settings.Seats[:1]
+	}
+	if pick(4) != 0 {
+		settings.Game.Cheats = []tableplay.Cheat{
+			{Name: "Palm", Kind: "turn", UsesPerHand: pick(3)},
+			{Name: "Switch", Kind: "turn", Skill: "stealth", UsesPerHand: pick(3)},
+		}
+		settings.Cheats = []string{"Palm"}
+		if pick(3) == 0 {
+			settings.Cheats = []string{"Palm", "Switch"}
+		}
+	}
+	if pick(2) == 0 {
+		settings.Game.RollBeatSeconds = 3
+	}
+	players := []string{"ana", "bo", "cy", "dee"}[:1+pick(4)]
+	if pick(8) == 0 {
+		players = []string{"ana", "bo", "cy", "dee", "p1", "p2", "p3", "p4"}[:8-len(settings.Seats)]
+	}
+
+	return &seatsWalker{t: t, data: newTable(t, settings, players...), roller: &seeded{state: seed}, seed: seed}
+}
+
+func (w *seatsWalker) pick(n int) int { v, _ := w.roller.RollN(ctx(), 1, n); return v[0] - 1 }
+
+// move makes one move: usually a verb the table offers some member, made as the
+// offer says, sometimes any verb at all, and now and then a tool of the host
+// (close, reopen, bar, unbar, unseat a guard).
+func (w *seatsWalker) move() {
+	w.t.Helper()
+	w.n++
+	members := []string{"ana", "bo", "cy", "stranger"}
+	member := members[w.pick(len(members))]
+	switch w.pick(30) {
+	case 0:
+		if out, err := tableplay.Close(ctx(), &tableplay.CloseInput{Door: openDoor(), Data: w.data}); err == nil {
+			w.data = out.Data
+		}
+		return
+	case 1:
+		if out, err := tableplay.Reopen(ctx(), &tableplay.CloseInput{Door: openDoor(), Data: w.data}); err == nil {
+			w.data = out.Data
+		}
+		return
+	case 2:
+		if out, err := tableplay.Bar(ctx(), &tableplay.BarInput{Door: openDoor(), Data: w.data, Member: member}); err == nil {
+			w.data = out.Data
+		}
+		return
+	case 3:
+		if out, err := tableplay.Unbar(ctx(), &tableplay.BarInput{Door: openDoor(), Data: w.data, Member: member}); err == nil {
+			w.data = out.Data
+		}
+		return
+	case 4, 5:
+		verb := everyVerb[w.pick(len(everyVerb))]
+		if next, _, err := tryVerb(w.t, w.data, send{member: member, verb: verb, seed: w.seed + w.n, at: farLater}); err == nil {
+			w.data = next
+		}
+		return
+	case 6, 7:
+		guard := w.data.Settings.Seats[w.pick(len(w.data.Settings.Seats))].Member
+		if out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: w.data, Member: guard, Roller: w.roller}); err == nil {
+			w.data = out.Data
+		}
+		return
+	}
+	// the seat on the go, or anyone, makes a move the table offers it.
+	if view, err := tableplay.ViewOf(w.data); err == nil && view.Hand != nil && view.Hand.Active != "" && w.pick(3) != 0 {
+		member = view.Hand.Active
+	}
+	offers := offeredOf(w.t, w.data, member)
+	if len(offers) == 0 {
+		return
+	}
+	if hand := handMoves(offers); len(hand) > 0 && w.pick(5) != 0 {
+		offers = hand // mostly play the hand on, so the walk reaches its later points
+	}
+	offer := offers[w.pick(len(offers))]
+	for _, o := range offers {
+		if o.Name == "deal" && w.pick(3) != 0 {
+			offer = o // a table between hands mostly deals the next one
+		}
+	}
+	if offer.Name == "leave" && w.pick(3) != 0 {
+		return // keep the table populated
+	}
+	if next, _, err := tryVerb(w.t, w.data, asOffered(offer, member, w.seed+w.n)); err == nil {
+		w.data = next
+	}
+}

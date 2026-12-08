@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
@@ -30,6 +31,11 @@ type View struct {
 	// every step's view, carries it.
 	Cheats []Cheat `json:"cheats,omitempty"`
 
+	// Offered is the moves the viewer's own seat may make now, in the order the
+	// game lists them. It is set only by ViewFor, only for a seated player, and
+	// never on ViewOf or on a step's view: no view carries another seat's offers.
+	Offered []OfferedMove `json:"offered,omitempty"`
+
 	Last *HandResult  `json:"last,omitempty"` // the newest result, while no hand is open; nil once the next hand is dealt
 	Past []HandResult `json:"past,omitempty"` // every kept result, newest first: on a read (ViewOf) only, never on a step
 }
@@ -40,6 +46,36 @@ type SeatView struct {
 	Guard      bool   `json:"guard,omitempty"`
 	Purse      int    `json:"purse,omitempty"` // a guard's coins, copper: each step's view shows it as the Door said at the start of the verb and as the verb moved it; ViewOf and ViewFor leave it 0 for the host to fill
 	SittingOut bool   `json:"sitting_out,omitempty"`
+}
+
+// OfferedMove is one move a seat may make now, as the game offers it. Name is
+// the game's own word for the move (a cheat's is its own name); Sends is the
+// verb the move is made with: the same word, except that a cheat is sent as
+// "turn". It is the seat's own: only ViewFor sets it, and only on the view built
+// for a seated player.
+type OfferedMove struct {
+	Name  string `json:"name"`
+	Sends string `json:"sends"`
+
+	// AtLeast is a keep's fewest picks as Keep will take them now: the rule's
+	// minimum, or every die showing when fewer show. 0 on every other move.
+	AtLeast int `json:"at_least,omitempty"`
+
+	// Skill is the skill a cheat is rolled with, when it names one.
+	Skill string `json:"skill,omitempty"`
+
+	// UsesLeft is how many more times a limited cheat may be made this hand. Nil
+	// is no limit, or not a cheat.
+	UsesLeft *int `json:"uses_left,omitempty"`
+
+	// NotBefore is the instant a show is taken from, on the server's clock: the
+	// roll's own stamp plus the game's beat. THE CONTRACT: show is offered from
+	// the moment of the roll; the table accepts it at or after NotBefore and
+	// refuses it before, with ErrBeatNotPassed. A zero NotBefore means now (the
+	// game has no beat), and it is zero on every other move. The view takes no
+	// "now", so an offer is never stale: the viewer draws the wait from this
+	// instant and the host's clock still judges the Show.
+	NotBefore time.Time `json:"not_before,omitzero"`
 }
 
 // HandView is the open hand.
@@ -112,8 +148,129 @@ func ViewFor(data SittingData, viewer string) (View, error) {
 		return View{}, err
 	}
 	view.Past = cloneResults(data.Results)
+	if view.Offered, err = offeredTo(data, table, viewer); err != nil {
+		return View{}, err
+	}
 
 	return view, nil
+}
+
+// The words of the moves the table itself offers, which are the verbs' own.
+const (
+	moveSit    = "sit"
+	moveLeave  = "leave"
+	moveSitOut = "sit_out"
+	moveSitIn  = "sit_in"
+	moveDeal   = "deal"
+)
+
+// offeredTo is the moves the viewer's own seat may make now: the game's own
+// list while the seat is in the open hand (a cheat is sent as "turn"), then the
+// table's own. WHAT IS OFFERED IS WHAT THE VERB ACCEPTS, judged from the
+// sitting alone: nothing the Door alone can answer (a wallet or a purse that
+// cannot cover a stake) is read, so a move is offered when the table itself
+// would take it and the Door's answer comes when it is made. Only ViewFor
+// asks, so no other view carries it.
+func offeredTo(data SittingData, table *handplay.Table, viewer string) ([]OfferedMove, error) {
+	member := core.EntityID(viewer)
+	if viewer == "" || isGuard(data.Settings, viewer) {
+		return nil, nil
+	}
+	if !slices.Contains(data.Seats, member) {
+		// Sit refuses a closed table, a barred member and a full table.
+		if data.Closed || slices.Contains(data.Barred, viewer) || len(data.Seats) >= maxSeats {
+			return nil, nil
+		}
+
+		return []OfferedMove{{Name: moveSit, Sends: moveSit}}, nil
+	}
+	out, err := handMovesOf(data, table, member)
+	if err != nil {
+		return nil, err
+	}
+	handOpen := table != nil && func() bool { _, err := table.Hand(); return err == nil }()
+	sittingOut := slices.Contains(data.SittingOut, viewer)
+	// Deal refuses a closed table, an open hand, a dealer sitting out and fewer
+	// than two seats to deal in (judged from the sitting, as Deal judges it; the
+	// Door's answer on the coin is left to the moment it deals).
+	if !data.Closed && !handOpen && !sittingOut && len(dealCandidates(data)) >= 2 {
+		out = append(out, OfferedMove{Name: moveDeal, Sends: moveDeal})
+	}
+	if sittingOut {
+		out = append(out, OfferedMove{Name: moveSitIn, Sends: moveSitIn})
+	} else {
+		out = append(out, OfferedMove{Name: moveSitOut, Sends: moveSitOut})
+	}
+	out = append(out, OfferedMove{Name: moveLeave, Sends: moveLeave})
+
+	return out, nil
+}
+
+// handMovesOf is the game's own list for a seat in the open hand.
+func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) ([]OfferedMove, error) {
+	hand, err := table.Hand()
+	switch {
+	case errors.Is(err, handplay.ErrNotNow):
+		return nil, nil
+	case err != nil:
+		return nil, fmt.Errorf("tableplay: %w", err)
+	}
+	if !slices.ContainsFunc(hand.Seats, func(s handplay.SeatView) bool { return s.Seat == member }) {
+		return nil, nil
+	}
+	listed, err := table.Offered(&handplay.OfferedInput{Player: member})
+	if err != nil {
+		return nil, fmt.Errorf("tableplay: %w", err)
+	}
+	rules, err := rulesOf(data.Settings)
+	if err != nil {
+		return nil, fmt.Errorf("tableplay: %w", err)
+	}
+	// Turn makes the first cheat the table allows and no other, so that one is
+	// the only cheat offered.
+	made, _ := allowedCheat(data.Settings)
+	var out []OfferedMove
+	for _, name := range listed {
+		move := OfferedMove{Name: name, Sends: name}
+		if cheat, ok := cheatNamed(data.Settings.Game, name); ok && cheat.Kind == cheatKindTurn {
+			if cheat.Name != made.Name {
+				continue
+			}
+			move.Sends = cheatKindTurn
+			move.Skill = cheat.Skill
+			if move.Skill == "" {
+				move.Skill = defaultCheatSkill
+			}
+			if cheat.UsesPerHand > 0 {
+				left, err := table.Score(usesScore(name), member)
+				if err != nil {
+					return nil, fmt.Errorf("tableplay: %w", err)
+				}
+				move.UsesLeft = &left
+			}
+		}
+		if name == moveShow && data.Cup != nil && data.Cup.Seat == string(member) {
+			if beat := time.Duration(data.Settings.Game.RollBeatSeconds) * time.Second; beat > 0 {
+				move.NotBefore = data.Cup.RolledAt.Add(beat)
+			}
+		}
+		if name == moveKeep {
+			showing := 0
+			for _, hs := range hand.Seats {
+				if hs.Seat == member {
+					showing = len(hs.Rolled)
+				}
+			}
+			for _, verb := range rules.Verbs {
+				if verb.Move == moveKeep {
+					move.AtLeast = keepFloor(verb.AtLeast, showing)
+				}
+			}
+		}
+		out = append(out, move)
+	}
+
+	return out, nil
 }
 
 // sight is who a view is built for: everything (all), or one seat's eyes. A
@@ -268,6 +425,7 @@ func cloneView(v View) View {
 	v.Game = cloneGame(v.Game)
 	v.Seats = slices.Clone(v.Seats)
 	v.Cheats = slices.Clone(v.Cheats)
+	v.Offered = cloneOffered(v.Offered)
 	if v.Last != nil {
 		last := cloneResult(*v.Last)
 		v.Last = &last
@@ -292,4 +450,20 @@ func cloneView(v View) View {
 // isGuard reports whether member is one of the authored guard seats.
 func isGuard(s Settings, member string) bool {
 	return slices.ContainsFunc(s.Seats, func(g GuardSeat) bool { return g.Member == member })
+}
+
+// cloneOffered is a deep copy of a seat's offers that keeps nil nil.
+func cloneOffered(moves []OfferedMove) []OfferedMove {
+	if moves == nil {
+		return nil
+	}
+	out := slices.Clone(moves)
+	for i := range out {
+		if left := out[i].UsesLeft; left != nil {
+			copied := *left
+			out[i].UsesLeft = &copied
+		}
+	}
+
+	return out
 }

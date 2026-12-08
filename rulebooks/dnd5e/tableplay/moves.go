@@ -90,11 +90,8 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	stake := w.data.Settings.Stake.Copper
 	var in2 []core.EntityID
 	dealerIn := false
-	for _, seat := range w.data.Seats {
+	for _, seat := range dealCandidates(w.data) {
 		member := string(seat)
-		if slices.Contains(w.data.SittingOut, member) && !isGuard(w.data.Settings, member) {
-			continue
-		}
 		dealt, err := w.canPay(ctx, member, costStake, stake)
 		if err != nil {
 			return nil, err
@@ -169,6 +166,23 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 		return nil, err
 	}
 	return &DealOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+}
+
+// dealCandidates is the seats a Deal would try to deal in, judged from the
+// sitting alone, in table order: every seated guard and every seated player not
+// sitting out. The Door then answers which of them can pay. Deal and the offers
+// read it, so the two cannot disagree on who is a candidate.
+func dealCandidates(data SittingData) []core.EntityID {
+	var out []core.EntityID
+	for _, seat := range data.Seats {
+		member := string(seat)
+		if slices.Contains(data.SittingOut, member) && !isGuard(data.Settings, member) {
+			continue
+		}
+		out = append(out, seat)
+	}
+
+	return out
 }
 
 // RollInput is the input to Roll.
@@ -501,10 +515,15 @@ func (w *work) checkKeep(hand *handplay.HandView, member string, picks []int) er
 				return fmt.Errorf("tableplay: %w: index %d picked twice", tablegame.ErrBadPick, p)
 			}
 		}
-		if need := min(w.data.Settings.Game.Rules.KeepAtLeast, showing); len(picks) < need {
+		if need := keepFloor(w.data.Settings.Game.Rules.KeepAtLeast, showing); len(picks) < need {
 			return fmt.Errorf("tableplay: %w: kept %d, need at least %d", tablegame.ErrKeepTooFew, len(picks), need)
 		}
 	}
 
 	return nil
 }
+
+// keepFloor is the fewest dice a keep takes: the rule's minimum, or every die
+// showing when fewer show. Keep enforces it and the offer carries it, so the
+// two read the one number.
+func keepFloor(atLeast, showing int) int { return min(atLeast, showing) }
