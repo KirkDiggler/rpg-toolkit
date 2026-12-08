@@ -193,11 +193,31 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
-	view, err = tableplay.ViewFor(out.Data, in.Member)
+	view, err = viewWithPurses(scope.data, out.Data, in.Member)
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
 	}
 	return &TableMoveOutput{Table: view, Saved: report, Delivery: delivery}, nil
+}
+
+// viewWithPurses is the table as a member sees it, with each guard's purse
+// filled from his monster sheet: ViewFor leaves it 0 for the host (the guard's
+// coin is the session's, on his sheet).
+func viewWithPurses(data *SessionData, sitting tableplay.SittingData, member string) (tableplay.View, error) {
+	view, err := tableplay.ViewFor(sitting, member)
+	if err != nil {
+		return view, err
+	}
+	for i := range view.Seats {
+		if !view.Seats[i].Guard {
+			continue
+		}
+		if sheet, ok := npcSheet(data, view.Seats[i].Member); ok {
+			view.Seats[i].Purse = sheet.Wallet.Copper
+		}
+	}
+
+	return view, nil
 }
 
 // noSuchTable is the one refusal for a table that is not there, and for one
