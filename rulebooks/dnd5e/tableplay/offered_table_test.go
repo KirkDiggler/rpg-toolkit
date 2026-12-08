@@ -123,3 +123,31 @@ func TestARefusalByTheDoorOnAnOfferedDealChangesNothing(t *testing.T) {
 	assert.Nil(t, out)
 	assert.Equal(t, before, marshal(t, data), "the sitting is as it was")
 }
+
+func TestALoneSeatIsNotOfferedTheDealBecauseDealNeedsTwoSeats(t *testing.T) {
+	data := newTable(t, messHall(), "ana")
+	require.Contains(t, offeredTable(t, data, "ana"), "deal", "positive first: with the guards seated ana may deal")
+	for _, g := range []string{"guard-a", "guard-b"} {
+		out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Member: g, Roller: threes{}})
+		require.NoError(t, err)
+		data = out.Data
+	}
+	_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: openDoor(), Roller: threes{}})
+	require.ErrorIs(t, err, tableplay.ErrNotEnoughSeats, "a lone seat cannot be dealt a hand")
+	assert.NotContains(t, offeredTable(t, data, "ana"), "deal")
+	assert.Contains(t, offeredTable(t, data, "ana"), "leave")
+}
+
+func TestOthersSittingOutLeaveTheDealerAloneAndWithoutADeal(t *testing.T) {
+	settings := messHall()
+	data := newTable(t, settings, "ana", "bo")
+	for _, g := range []string{"guard-a", "guard-b"} {
+		out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Member: g, Roller: threes{}})
+		require.NoError(t, err)
+		data = out.Data
+	}
+	require.Contains(t, offeredTable(t, data, "ana"), "deal", "positive first: two seats can be dealt in")
+	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: "bo", Out: true})
+	require.NoError(t, err)
+	assert.NotContains(t, offeredTable(t, out.Data, "ana"), "deal", "bo sits out: ana would be dealt in alone")
+}
