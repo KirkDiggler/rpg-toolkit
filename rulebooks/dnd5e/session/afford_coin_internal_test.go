@@ -58,7 +58,7 @@ func TestACoinShortfallIsNeverCalledCharges(t *testing.T) {
 	}{
 		{"one silver short of two", 10, 20, "2 sp", "1 sp"},
 		{"one copper short of two silver", 19, 20, "2 sp", "1 sp 9 cp"},
-		{"two gold asked, eight silver held", 80, 200, "2 gp", "8 sp"},
+		{"two gold asked, 80 copper held", 80, 200, "2 gp", "1 ep 3 sp"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := shortfallForPay(sheetWithCoin(t, tc.held), pooled(combat.CoinPool, tc.price), "")
