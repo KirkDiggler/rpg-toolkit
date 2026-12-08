@@ -18,8 +18,9 @@ import (
 // guards of the mess hall, the scripted checker of the watch tests.
 type GuardTurnSuite struct {
 	suite.Suite
-	// door, when a test sets it, is the Door deal hands the table.
-	door *testDoor
+	// next, when a test sets it, is the Door the next deal hands the table;
+	// door is the Door the last deal was handed.
+	next, door *testDoor
 }
 
 func TestGuardTurnSuite(t *testing.T) { suite.Run(t, new(GuardTurnSuite)) }
@@ -77,6 +78,7 @@ func (s *GuardTurnSuite) deal(settings tableplay.Settings, way string, c *fakeCh
 		wallets[p] = 1000
 	}
 
+	s.door, s.next = s.next, nil
 	if s.door == nil {
 		s.door = doorFor(data, wallets)
 	}

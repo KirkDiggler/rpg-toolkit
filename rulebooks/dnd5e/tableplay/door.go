@@ -127,23 +127,50 @@ func (b *gameBudget) SpendPool(key coreResources.ResourceKey, n int) {
 	}
 }
 
+// useAsk is the payment of one use of a cheat: its own `<name>-uses` pool,
+// one point, with the game's budget to spend it from.
+func (w *work) useAsk(member string, cheat Cheat) (*PayAsk, *gameBudget) {
+	key := coreResources.ResourceKey(usesScore(cheat.Name))
+	budget := &gameBudget{w: w, player: core.EntityID(member), key: key}
+
+	return &PayAsk{
+		Member: member, Key: cheat.Name, Budget: budget,
+		Profile: &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{key: 1}},
+	}, budget
+}
+
+// canPayUse asks the Door whether it would pay one use of a cheat, before any
+// piece moves. A cheat with no limit costs nothing and is always paid for.
+func (w *work) canPayUse(ctx context.Context, member string, cheat Cheat) (bool, error) {
+	if cheat.UsesPerHand <= 0 {
+		return true, nil
+	}
+	ask, budget := w.useAsk(member, cheat)
+	ok, err := w.door.CanPay(ctx, ask)
+	if err != nil {
+		return false, fmt.Errorf("tableplay: %s can pay a use of %s: %w", member, cheat.Name, err)
+	}
+	if budget.err != nil {
+		return false, fmt.Errorf("tableplay: %w", budget.err)
+	}
+
+	return ok, nil
+}
+
 // payUse pays one use of a cheat through the Door, from the game's own budget,
-// before any piece moves. A cheat with no limit costs nothing. The Door spends
-// the use itself, and the table checks that it did, exactly once: a Door that
-// answers paid and leaves the budget alone would leave the record of turns and
-// the game's score disagreeing. A refusal is ErrCannotPay wrapping the host's
-// reason.
+// after the game has offered the move and before the skill is rolled. A cheat
+// with no limit costs nothing. The Door spends the use itself, and the table
+// checks that it did, exactly once: a Door that answers paid and leaves the
+// budget alone would leave the record of turns and the game's score
+// disagreeing. A refusal is ErrCannotPay wrapping the host's reason.
 func (w *work) payUse(ctx context.Context, member string, cheat Cheat) error {
 	if cheat.UsesPerHand <= 0 {
 		return nil
 	}
-	key := coreResources.ResourceKey(usesScore(cheat.Name))
-	budget := &gameBudget{w: w, player: core.EntityID(member), key: key}
+	ask, budget := w.useAsk(member, cheat)
+	key := budget.key
 	before := budget.PoolLeft(key)
-	paid, err := w.door.Pay(ctx, &PayAsk{
-		Member: member, Key: cheat.Name, Budget: budget,
-		Profile: &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{key: 1}},
-	})
+	paid, err := w.door.Pay(ctx, ask)
 	if err != nil {
 		return fmt.Errorf("tableplay: %s pays a use of %s: %w", member, cheat.Name, err)
 	}

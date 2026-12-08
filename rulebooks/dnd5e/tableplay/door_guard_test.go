@@ -38,13 +38,12 @@ func (s *GuardTurnSuite) TestAGuardPaysOneUseFromTheGamesBudgetForHisPalm() {
 // verb goes on, as when no turn is left.
 func (s *GuardTurnSuite) TestAGuardTheDoorRefusesDoesNotPalmAndTheVerbSucceeds() {
 	// positive first: the same hand with the Door willing, the guard turns.
-	s.door = nil
 	_, err := s.deal(s.palmSettings(), "sly", s.checker(), turnedRoll(), "ana", "bo")
 	s.Require().NoError(err)
 
 	data := newTable(s.T(), s.palmSettings(), "ana", "bo")
-	s.door = doorFor(data, map[string]int{"ana": 1000, "bo": 1000})
-	s.door.cannotKey = map[string]bool{"Palm": true}
+	s.next = doorFor(data, map[string]int{"ana": 1000, "bo": 1000})
+	s.next.cannotKey = map[string]bool{"Palm": true}
 	c := s.checker()
 	// no turn: he keeps from the faces he rolled, [3 3 5 2 6] -> [3 3 2], then rolls two.
 	out, err := s.deal(s.palmSettings(), "sly", c, []rollCall{{5, 6, []int{3, 3, 5, 2, 6}, nil}, {2, 6, []int{3, 3}, nil}}, "ana", "bo")

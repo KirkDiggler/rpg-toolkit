@@ -240,6 +240,13 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 	if err := w.checkTurn(in.Member, in.Index, in.Face); err != nil {
 		return nil, err
 	}
+	can, err := w.canPayUse(ctx, in.Member, cheat)
+	if err != nil {
+		return nil, err
+	}
+	if !can {
+		return nil, fmt.Errorf("%w: the Door will not pay %s a use of %s", ErrCannotPay, in.Member, cheat.Name)
+	}
 	set, err := w.openAsk(&handplay.MoveInput{
 		Player: core.EntityID(in.Member), Move: cheat.Name, Index: in.Index, Face: in.Face, At: engineAt(time.Time{}),
 	})
@@ -420,7 +427,7 @@ func (w *work) guardWatchRoll(ctx context.Context, guard string, checker Checker
 // caughtTopic. The turned step is told to him alone, like his rolled step.
 //
 // It makes no turn, and says why in a few words, when the table allows none,
-// the guard has none left this hand, or there is nothing to improve; those are
+// the guard has none left this hand, the Door will not pay for one, or there is nothing to improve; those are
 // no error. A turn that needs a Checker and was given none is ErrNilInput.
 func (w *work) turnWorst(ctx context.Context, guard string, checker Checker) (turned bool, why string, err error) {
 	cheat, allowed := allowedCheat(w.data.Settings)
@@ -445,6 +452,13 @@ func (w *work) turnWorst(ctx context.Context, guard string, checker Checker) (tu
 	skill := cheat.Skill
 	if skill == "" {
 		skill = defaultCheatSkill
+	}
+	can, err := w.canPayUse(ctx, guard, cheat)
+	if err != nil {
+		return false, "", err
+	}
+	if !can {
+		return false, "the Door will not pay for a turn", nil
 	}
 	set, err := w.openAsk(&handplay.MoveInput{
 		Player: core.EntityID(guard), Move: cheat.Name, Index: index, Face: face, At: engineAt(time.Time{}),

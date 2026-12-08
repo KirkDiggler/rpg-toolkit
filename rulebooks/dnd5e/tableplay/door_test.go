@@ -198,8 +198,8 @@ func (s *DoorSuite) TestACheatPaysOneUseFromTheGamesBudget() {
 	out, err := s.turn(data, door, c)
 	s.Require().NoError(err)
 
-	s.Require().Len(door.log, 1, "one ask, and it is a payment")
-	call := door.log[0]
+	s.Equal([]string{"can ana Palm Palm-uses=1", "pay ana Palm Palm-uses=1"}, door.asks(), "asked first, then paid")
+	call := door.log[1]
 	s.Equal("pay", call.Op)
 	s.Equal("ana", call.Member)
 	s.Equal("Palm", call.Key, "the cheat's own name is the key")
@@ -213,8 +213,8 @@ func (s *DoorSuite) TestACheatPaysOneUseFromTheGamesBudget() {
 	// the next turn finds exactly one left, and spends it.
 	again, err := s.turn(out.Data, door, c)
 	s.Require().NoError(err)
-	s.Equal(1, door.log[1].Left)
-	s.Equal(0, door.log[1].After)
+	s.Equal(1, door.log[3].Left)
+	s.Equal(0, door.log[3].After)
 	s.Equal(2, again.Data.Turns["ana"])
 
 	// and none is left for a third: the table refuses it before the Door is asked.
@@ -247,8 +247,9 @@ func (s *DoorSuite) TestACheatTheDoorRefusesIsRefusedAndChangesNothing() {
 	s.Nil(out)
 	s.Equal(before, marshal(s.T(), data), "the cup and the sitting are unchanged")
 	s.Zero(c.calls(), "no skill was rolled")
-	s.Require().Len(door.log, 1)
-	s.Equal(2, door.log[0].Left, "no use was spent")
+	for _, call := range door.log {
+		s.Equal(2, call.Left, "no use was spent")
+	}
 }
 
 func (s *DoorSuite) TestPayoutsAreWalletChangesForGuardsToo() {
