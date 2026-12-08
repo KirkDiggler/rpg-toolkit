@@ -24,7 +24,7 @@ var (
 	ErrBadPick = errors.New("invalid pick")
 	// ErrBadTime reports a zero time handed to a verb that needs one; the message names the field.
 	ErrBadTime = errors.New("invalid time")
-	// ErrTooSoon reports a reveal before the place's shown-after time.
+	// ErrTooSoon reports any verb that takes pieces out of a place inside its shown-after wait.
 	ErrTooSoon = errors.New("too soon to reveal")
 	// ErrInvalidData reports persisted state rejected by LoadBoard (R9).
 	ErrInvalidData = errors.New("invalid board data")

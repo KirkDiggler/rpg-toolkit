@@ -532,6 +532,21 @@ func (s *PiecesSuite) TestNilInputs() {
 	}
 }
 
+// isRandomness reports an import path that brings randomness: math/rand,
+// math/rand/v2, crypto/rand, or any path ending in /rand.
+func isRandomness(path string) bool {
+	return path == "math/rand" || path == "math/rand/v2" || path == "crypto/rand" || strings.HasSuffix(path, "/rand")
+}
+
+func (s *PiecesSuite) TestTheRandomnessBanCatchesEveryRandPackage() {
+	for _, p := range []string{"math/rand", "math/rand/v2", "crypto/rand", "example.com/x/rand"} {
+		s.True(isRandomness(p), p)
+	}
+	for _, p := range []string{"fmt", "time", "maps", "github.com/KirkDiggler/rpg-toolkit/core"} {
+		s.False(isRandomness(p), p)
+	}
+}
+
 func (s *PiecesSuite) TestNoProductionFileImportsBeyondCoreAndTheStandardLibrary() {
 	files, err := filepath.Glob("*.go")
 	s.Require().NoError(err)
@@ -548,8 +563,7 @@ func (s *PiecesSuite) TestNoProductionFileImportsBeyondCoreAndTheStandardLibrary
 			first, _, _ := strings.Cut(path, "/")
 			std := !strings.Contains(first, ".")
 			s.True(std || path == "github.com/KirkDiggler/rpg-toolkit/core", "%s imports %s", f, path)
-			s.NotEqual("math/rand", path, "%s: no randomness (R7)", f)
-			s.NotEqual("math/rand/v2", path, "%s: no randomness (R7)", f)
+			s.False(isRandomness(path), "%s imports %s: no randomness (R7)", f, path)
 			s.NotEqual("context", path, "%s: no context (R2)", f)
 		}
 	}
