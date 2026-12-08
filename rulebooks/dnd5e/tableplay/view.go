@@ -42,6 +42,15 @@ type SeatView struct {
 	SittingOut bool   `json:"sitting_out,omitempty"`
 }
 
+// OfferedMove is one move a seat may make now.
+type OfferedMove struct {
+	Name     string
+	Sends    string
+	AtLeast  int
+	Skill    string
+	UsesLeft *int
+}
+
 // HandView is the open hand.
 type HandView struct {
 	Pot    int            `json:"pot"`
