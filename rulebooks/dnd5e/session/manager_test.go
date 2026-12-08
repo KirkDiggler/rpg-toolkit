@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"testing"
 
@@ -126,6 +127,11 @@ type fakeCharacters struct {
 	// repository touched" and "was THIS member looked up" are different
 	// questions, and only the second one is a claim about the entry verbs.
 	asked map[string]int
+
+	// failFrom makes a member's sheet fail to load from that many asks of it
+	// on (counted in asked): a repository that goes down partway through a
+	// verb. Nil never fails.
+	failFrom map[string]int
 }
 
 func newFakeCharacters(chars ...*character.Data) *fakeCharacters {
@@ -165,6 +171,9 @@ func withFreeReactions(c *character.Data) *character.Data {
 func (f *fakeCharacters) GetCharacter(_ context.Context, id string) (*character.Data, error) {
 	f.loads++
 	f.asked[id]++
+	if from, down := f.failFrom[id]; down && f.asked[id] >= from {
+		return nil, errors.New("the character store is down")
+	}
 	data, ok := f.byID[id]
 	if !ok {
 		return nil, session.ErrNotFound

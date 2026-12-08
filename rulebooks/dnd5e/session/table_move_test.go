@@ -45,11 +45,18 @@ type tableDice struct {
 	// errDiceFailed; 0 never fails.
 	failAt int
 	count  int
+	// onRoll is called once, at the next roll, before it is made.
+	onRoll func()
 }
 
 var errDiceFailed = errors.New("the dice failed")
 
 func (d *tableDice) Roll(_ context.Context, size int) (int, error) {
+	if d.onRoll != nil {
+		call := d.onRoll
+		d.onRoll = nil
+		call()
+	}
 	if d.broken != nil {
 		return 0, d.broken
 	}
@@ -201,32 +208,32 @@ func (s *tableScene) rollAndShow(member string) {
 // expectation runs the tableplay verb a move names on the sitting before it,
 // replaying the faces the session rolled.
 func (s *tableScene) expectation(
-	before tableplay.SittingData, wallets map[string]int, faces []int, member string, kind session.TableMoveKind, picks []int,
+	before tableplay.SittingData, doors *expectDoor, faces []int, member string, kind session.TableMoveKind, picks []int,
 ) (tableplay.SittingData, []tableplay.Step) {
-	ctx, roller := context.Background(), &replay{faces: faces}
+	ctx, roller, door := context.Background(), &replay{faces: faces}, doors
 	switch kind {
 	case session.TableMoveSit:
-		o, err := tableplay.Sit(ctx, &tableplay.SitInput{Data: before, Member: member})
+		o, err := tableplay.Sit(ctx, &tableplay.SitInput{Data: before, Member: member, Door: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveLeave:
-		o, err := tableplay.Leave(ctx, &tableplay.LeaveInput{Data: before, Member: member, Roller: roller})
+		o, err := tableplay.Leave(ctx, &tableplay.LeaveInput{Data: before, Member: member, Roller: roller, Door: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveDeal:
-		o, err := tableplay.Deal(ctx, &tableplay.DealInput{Data: before, Member: member, Wallets: wallets, Roller: roller})
+		o, err := tableplay.Deal(ctx, &tableplay.DealInput{Data: before, Member: member, Roller: roller, Door: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveRoll:
-		o, err := tableplay.Roll(ctx, &tableplay.RollInput{Data: before, Member: member, Roller: roller, At: s.now})
+		o, err := tableplay.Roll(ctx, &tableplay.RollInput{Data: before, Member: member, Roller: roller, At: s.now, Door: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveShow:
-		o, err := tableplay.Show(ctx, &tableplay.ShowInput{Data: before, Member: member, At: s.now})
+		o, err := tableplay.Show(ctx, &tableplay.ShowInput{Data: before, Member: member, At: s.now, Door: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveKeep:
-		o, err := tableplay.Keep(ctx, &tableplay.KeepInput{Data: before, Member: member, Picks: picks, Roller: roller})
+		o, err := tableplay.Keep(ctx, &tableplay.KeepInput{Data: before, Member: member, Picks: picks, Roller: roller, Door: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	}
@@ -246,15 +253,13 @@ func (s *tableScene) moveTold(
 	member string, kind session.TableMoveKind, picks ...int,
 ) ([]tableplay.Step, []session.TableStepAct) {
 	s.t.Helper()
-	before, wallets := s.sitting(), s.coinsOf()
+	before, doors := s.sitting(), s.expectDoor()
 	s.dice.mark()
 	out, err := s.rawMove(member, kind, picks...)
 	require.NoError(s.t, err)
-	want, steps := s.expectation(before, wallets, s.dice.log, member, kind, picks)
+	want, steps := s.expectation(before, doors, s.dice.log, member, kind, picks)
 	require.Equal(s.t, asJSON(s.t, want), asJSON(s.t, s.sitting()), "the stored sitting is what tableplay made")
-	view, err := tableplay.ViewFor(s.sitting(), member)
-	require.NoError(s.t, err)
-	require.Equal(s.t, view, out.Table, "the mover gets the table as the mover sees it")
+	require.Equal(s.t, s.viewFor(member), out.Table, "the mover gets the table as the mover sees it")
 	return steps, actsFor(messHall, member, steps)
 }
 
@@ -331,7 +336,7 @@ func TestLaunchHoldsTheTables(t *testing.T) {
 			Rules: tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true},
 		},
 	}, tables[0].Settings)
-	require.Equal(t, map[string]int{"guard-1": 300, "guard-2": 300}, tables[0].Purses)
+	require.Equal(t, map[string]int{"guard-1": 300, "guard-2": 300}, s.purses())
 	require.Equal(t, "guard-1", string(tables[0].Button))
 
 	out, err := s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "alice"})
@@ -339,9 +344,7 @@ func TestLaunchHoldsTheTables(t *testing.T) {
 	// Alice sees the mess hall's guards and not the far table's, which stands
 	// out of her sight: she reads the one table (rpg-project#1544).
 	require.Len(t, out.Tables, 1)
-	view, err := tableplay.ViewOf(tables[0])
-	require.NoError(t, err)
-	require.Equal(t, view, out.Tables[0])
+	require.Equal(t, s.viewFor("alice"), out.Tables[0])
 }
 
 func TestLaunchRefusesCoinsItCannotRead(t *testing.T) {
@@ -407,7 +410,7 @@ func TestAHandIsPlayedForCoins(t *testing.T) {
 	final := s.sitting()
 	require.Nil(t, mustView(t, final).Hand)
 	require.Equal(t, 1, final.Hands)
-	require.Equal(t, map[string]int{"guard-1": 280, "guard-2": 280}, final.Purses)
+	require.Equal(t, map[string]int{"guard-1": 280, "guard-2": 280}, s.purses())
 	require.Equal(t, "guard-2", string(final.Button))
 
 	for _, member := range []string{"alice", "bob"} {
@@ -481,11 +484,11 @@ func TestLeavingTheRunLeavesTheTable(t *testing.T) {
 	s.move("bob", session.TableMoveSit)
 	s.move("alice", session.TableMoveDeal)
 
-	before, wallets := s.sitting(), s.coinsOf()
+	before, doors := s.sitting(), s.expectDoor()
 	s.dice.mark()
 	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
-	want, steps := s.expectation(before, wallets, s.dice.log, "alice", session.TableMoveLeave, nil)
+	want, steps := s.expectation(before, doors, s.dice.log, "alice", session.TableMoveLeave, nil)
 	require.Equal(t, asJSON(t, want), asJSON(t, s.sitting()))
 	for _, seat := range s.sitting().Seats {
 		require.NotEqual(t, "alice", string(seat))

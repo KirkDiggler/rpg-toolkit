@@ -29,7 +29,9 @@ type TablesOutput struct {
 // see them; a table they cannot see is not listed.
 //
 // Returns ErrNilInput, ErrNoMemberID, a member refusal when the asker is not
-// in the run, and ErrInvalidSession for a stored table no verb could have made.
+// in the run, ErrTableFromBeforeTheChange for a table saved before the table
+// changed (never migrated; the rest of the run works), and ErrInvalidSession for
+// a stored table no verb could have made.
 func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("tables: %w", ErrNilInput)
@@ -55,14 +57,17 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 	}
 	views := make([]tableplay.View, 0, len(data.Tables))
 	for _, sitting := range data.Tables {
-		view, err := tableplay.ViewFor(sitting, in.Member)
+		// A member reads the tables they sit at or can see a seat of, by the
+		// encounter's one sight answer; any other table is not listed, old or not.
+		if !seesTable(enc, sittingMembers(sitting), in.Member) {
+			continue
+		}
+		if fromBeforeTheChange(sitting) {
+			return nil, fmt.Errorf("tables: %w", tableRefusal(ErrTableFromBeforeTheChange, tableFromBeforeWords))
+		}
+		view, err := viewWithPurses(data, sitting, in.Member)
 		if err != nil {
 			return nil, fmt.Errorf("tables: %w: %v", ErrInvalidSession, err)
-		}
-		// A member reads the tables they sit at or can see a seat of, by the
-		// encounter's one sight answer; any other table is not listed.
-		if !seesTable(enc, view, in.Member) {
-			continue
 		}
 		views = append(views, view)
 	}
@@ -72,14 +77,12 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 // seesTable is whether the member sits at the table, or is among those who can
 // see one of its seats right now ([encounter.Encounter.Witnesses]). A seat that
 // is not placed is seen by no one.
-func seesTable(enc *encounter.Encounter, view tableplay.View, member string) bool {
-	for _, seat := range view.Seats {
-		if seat.Member == member {
-			return true
-		}
+func seesTable(enc *encounter.Encounter, seats []string, member string) bool {
+	if slices.Contains(seats, member) {
+		return true
 	}
-	for _, seat := range view.Seats {
-		witnesses, err := enc.Witnesses(encounter.MemberID(seat.Member))
+	for _, seat := range seats {
+		witnesses, err := enc.Witnesses(encounter.MemberID(seat))
 		if err != nil {
 			continue
 		}
@@ -89,4 +92,19 @@ func seesTable(enc *encounter.Encounter, view tableplay.View, member string) boo
 	}
 
 	return false
+}
+
+// sittingMembers is every seat at a sitting, guards and players, read from the
+// sitting itself so that a table in an old shape (which ViewFor refuses) can
+// still be asked whether a member sees it.
+func sittingMembers(sitting tableplay.SittingData) []string {
+	out := make([]string, 0, len(sitting.Settings.Seats)+len(sitting.Seats))
+	for _, seat := range sitting.Settings.Seats {
+		out = append(out, seat.Member)
+	}
+	for _, seat := range sitting.Seats {
+		out = append(out, string(seat))
+	}
+
+	return out
 }

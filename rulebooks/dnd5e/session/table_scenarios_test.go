@@ -254,7 +254,7 @@ func (s *tableScene) tableCoins() int {
 	for _, c := range s.coinsOf() {
 		total += c
 	}
-	for _, p := range s.sitting().Purses {
+	for _, p := range s.purses() {
 		total += p
 	}
 
@@ -278,10 +278,10 @@ func TestAGuardInAFightFoldsHisSeat(t *testing.T) {
 	}
 
 	// the second hand: guard-2, alice, bob, guard-1.
-	before := s.sitting().Purses["guard-1"]
+	before := s.purse("guard-1")
 	_, err = s.rawMove("alice", session.TableMoveDeal)
 	require.NoError(t, err)
-	dealtIn := s.sitting().Purses["guard-1"]
+	dealtIn := s.purse("guard-1")
 	require.Equal(t, before-20, dealtIn, "guard-1 is dealt in to the second hand")
 	s.finishTurn("alice")
 	s.move("bob", session.TableMoveRoll)
@@ -302,7 +302,7 @@ func TestAGuardInAFightFoldsHisSeat(t *testing.T) {
 	require.Len(t, folds, 1)
 	require.Equal(t, "guard-1", folds[0].Seat)
 	require.Empty(t, s.dice.log, "no die was rolled for him")
-	require.Equal(t, dealtIn, s.sitting().Purses["guard-1"], "his stake stays in the pot")
+	require.Equal(t, dealtIn, s.purse("guard-1"), "his stake stays in the pot")
 	require.Positive(t, pot)
 	require.Equal(t, coins, s.tableCoins(), "coins are conserved through the fold and the settle")
 	for _, who := range []string{"alice", "bob", "carol"} {
@@ -320,11 +320,11 @@ func TestAGuardInAFightFoldsHisSeat(t *testing.T) {
 func TestAGuardInAFightSitsOutTheDeal(t *testing.T) {
 	neutral := machineSite(t)
 	require.NoError(t, neutral.deal())
-	require.Equal(t, 280, neutral.sitting().Purses["guard-1"], "positive first: neutral, he is dealt in")
+	require.Equal(t, 280, neutral.purse("guard-1"), "positive first: neutral, he is dealt in")
 
 	s := machineSite(t, "    stance: neutral\n", "    stance: hostile\n")
 	require.NoError(t, s.deal())
-	require.Equal(t, 300, s.sitting().Purses["guard-1"], "in a fight, no stake is taken")
+	require.Equal(t, 300, s.purse("guard-1"), "in a fight, no stake is taken")
 	require.Equal(t, 2*20, s.tablePot(), "the pot is alice's and bob's")
 	require.NotContains(t, recordKinds(t, s), tableplay.StepRolled, "and no die is rolled for either guard")
 	require.Contains(t, recordKinds(t, s), tableplay.StepNotDealt)

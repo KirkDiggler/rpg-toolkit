@@ -25,7 +25,8 @@ import (
 // through [character.Character.PaySpell], an ability spends its own bonus
 // action from inside its activation. None of those can be asked of a sheet
 // with no economy at all ([character.Character.InCombat] answers false in free
-// roam and the gate refuses every payment there).
+// roam, and the gate refuses an action or a bonus action there; it pays a cost
+// that names only pools, coin among them, with no turn: design R29).
 //
 // So a world-clock action is readied with ONE FRESH ROUND'S ECONOMY, the same
 // one a turn starts with, and every verb prices, pays and resolves through

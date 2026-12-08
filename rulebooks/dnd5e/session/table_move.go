@@ -93,7 +93,8 @@ var _ tableplay.Roller = &diceSeam{}
 // ErrNoMember (not a player of the run), ErrOutOfRange (sit, with no guard of
 // the table in reach), ErrAlreadyAtTable, ErrNotAtTable, ErrTableFull,
 // ErrHandOpen, ErrNoHand, ErrNotEnoughSeats, ErrCannotCover, ErrNotYourTurn,
-// ErrNoCup, ErrBeatNotPassed, ErrNotShown,
+// ErrNoCup, ErrBeatNotPassed, ErrNotShown, ErrTableFromBeforeTheChange (a
+// table the member sees, saved before the table changed; sight is judged first),
 // ErrInsufficientFunds (nothing saved) and ErrInvalidSession for a stored
 // table no verb could have made.
 func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMoveOutput, error) {
@@ -143,12 +144,16 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 		return nil, fmt.Errorf("table move: %w", noSuchTable())
 	}
 	sitting := scope.data.Tables[at]
-	view, err := tableplay.ViewFor(sitting, in.Member)
-	if err != nil {
-		return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
-	}
-	if !seesTable(scope.enc, view, in.Member) {
+	// SIGHT FIRST: a table the member cannot see is no such table, in an old run
+	// as in a new one, so the old-table sentence never says a table exists.
+	if !seesTable(scope.enc, sittingMembers(sitting), in.Member) {
 		return nil, fmt.Errorf("table move: %w", noSuchTable())
+	}
+	if fromBeforeTheChange(sitting) {
+		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrTableFromBeforeTheChange, tableFromBeforeWords))
+	}
+	if _, err := tableplay.ViewFor(sitting, in.Member); err != nil {
+		return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
 	}
 
 	if in.Kind == TableMoveSit {
@@ -169,7 +174,7 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
-	if err := applyWallets(ctx, sheets, held, out.Wallets); err != nil {
+	if err := applyWallets(ctx, scope, sheets, held, out.Wallets); err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
 	scope.data.Tables[at] = out.Data
@@ -193,11 +198,47 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
-	view, err = tableplay.ViewFor(out.Data, in.Member)
+	view, err := viewWithPurses(scope.data, out.Data, in.Member)
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
 	}
 	return &TableMoveOutput{Table: view, Saved: report, Delivery: delivery}, nil
+}
+
+// viewWithPurses is the table as a member sees it, with each guard's purse
+// filled from his monster sheet: ViewFor leaves it 0 for the host (the guard's
+// coin is the session's, on his sheet).
+func viewWithPurses(data *SessionData, sitting tableplay.SittingData, member string) (tableplay.View, error) {
+	view, err := tableplay.ViewFor(sitting, member)
+	if err != nil {
+		return view, err
+	}
+	for i := range view.Seats {
+		if !view.Seats[i].Guard {
+			continue
+		}
+		if sheet, ok := npcSheet(data, view.Seats[i].Member); ok {
+			view.Seats[i].Purse = sheet.Wallet.Copper
+		}
+	}
+
+	return view, nil
+}
+
+// tableFromBeforeWords is what a player reads about a table saved before the
+// table held its guards' coin on their sheets. THE ONE PLACE these words are
+// written: they are the operator's to change.
+const tableFromBeforeWords = "This table was saved before the table changed; start a new run to play at it."
+
+// fromBeforeTheChange is whether a stored sitting is in a shape this table no
+// longer reads: it carries a key only an older table wrote (its guards' coin
+// under `purses`, its table, the old record of watches and turns). Such a
+// sitting is refused by name, never migrated (a hand in progress could not be
+// carried over) and never reset (that would hide lost coin); every other part
+// of the run works.
+func fromBeforeTheChange(sitting tableplay.SittingData) bool {
+	return len(sitting.Purses) > 0 || len(sitting.Table) > 0 ||
+		len(sitting.OldWatch) > 0 || len(sitting.OldTurns) > 0 || len(sitting.OldTurned) > 0
 }
 
 // noSuchTable is the one refusal for a table that is not there, and for one
@@ -253,6 +294,9 @@ func (m *Manager) playTableMove(
 	// THE TELLER: each guard seat is told what a player in his seat would be
 	// told, through his own machine (table_teller.go).
 	teller := tableTeller{enc: scope.enc, dice: dice}
+	// THE DOOR every verb takes: coin is paid at it, from the sheets this verb
+	// holds, and lands only when the verb returns nil (table_door.go).
+	door := &tableDoor{scope: scope, sheets: sheets, held: held}
 	var (
 		data    tableplay.SittingData
 		steps   []tableplay.Step
@@ -262,32 +306,28 @@ func (m *Manager) playTableMove(
 	switch in.Kind {
 	case TableMoveSit:
 		var o *tableplay.SitOutput
-		if o, err = tableplay.Sit(ctx, &tableplay.SitInput{Data: sitting, Member: in.Member, Teller: teller}); err == nil {
+		if o, err = tableplay.Sit(ctx, &tableplay.SitInput{Data: sitting, Member: in.Member, Teller: teller, Door: door}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveLeave:
 		var o *tableplay.LeaveOutput
 		if o, err = tableplay.Leave(ctx, &tableplay.LeaveInput{
 			Data: sitting, Member: in.Member, Roller: dice, Teller: teller,
-			Checker: checker,
+			Checker: checker, Door: door,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveSitOut, TableMoveSitIn:
 		var o *tableplay.SitOutOutput
 		out := in.Kind == TableMoveSitOut
-		if o, err = tableplay.SitOut(ctx, &tableplay.SitOutInput{Data: sitting, Member: in.Member, Out: out}); err == nil {
+		if o, err = tableplay.SitOut(ctx, &tableplay.SitOutInput{Data: sitting, Member: in.Member, Out: out, Door: door}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveDeal:
-		var wallet map[string]int
-		if wallet, err = tableWallets(ctx, sheets, held, sitting, in.Member); err != nil {
-			return nil, err
-		}
 		var o *tableplay.DealOutput
 		if o, err = tableplay.Deal(ctx, &tableplay.DealInput{
-			Data: sitting, Member: in.Member, Wallets: wallet, Roller: dice, Teller: teller,
-			Checker: checker,
+			Data: sitting, Member: in.Member, Roller: dice, Teller: teller,
+			Checker: checker, Door: door,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
@@ -302,24 +342,24 @@ func (m *Manager) playTableMove(
 		// from its own clock, and the beat is judged by this one server's
 		// clock: that is the shortcut.
 		if o, err = tableplay.Roll(ctx, &tableplay.RollInput{
-			Data: sitting, Member: in.Member, Roller: dice, At: in.At,
+			Data: sitting, Member: in.Member, Roller: dice, At: in.At, Door: door,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveShow:
 		var o *tableplay.ShowOutput
-		if o, err = tableplay.Show(ctx, &tableplay.ShowInput{Data: sitting, Member: in.Member, At: in.At}); err == nil {
+		if o, err = tableplay.Show(ctx, &tableplay.ShowInput{Data: sitting, Member: in.Member, At: in.At, Door: door}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveWatch:
 		var o *tableplay.WatchOutput
-		if o, err = tableplay.Watch(ctx, &tableplay.WatchInput{Data: sitting, Member: in.Member, Checker: checker}); err == nil {
+		if o, err = tableplay.Watch(ctx, &tableplay.WatchInput{Data: sitting, Member: in.Member, Checker: checker, Door: door}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveTurn:
 		var o *tableplay.TurnOutput
 		if o, err = tableplay.Turn(ctx, &tableplay.TurnInput{
-			Data: sitting, Member: in.Member, Index: in.Index, Face: in.Face, Checker: checker, Teller: teller,
+			Data: sitting, Member: in.Member, Index: in.Index, Face: in.Face, Checker: checker, Teller: teller, Door: door,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
@@ -327,7 +367,7 @@ func (m *Manager) playTableMove(
 		var o *tableplay.KeepOutput
 		if o, err = tableplay.Keep(ctx, &tableplay.KeepInput{
 			Data: sitting, Member: in.Member, Picks: in.Picks, Roller: dice, Teller: teller,
-			Checker: checker,
+			Checker: checker, Door: door,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
@@ -345,55 +385,53 @@ type tableOutput struct {
 	Wallets []tableplay.WalletChange
 }
 
-// tableWallets is every seated player's coins in copper, read through the
-// verb's store, for a deal to judge who is covered.
-func tableWallets(
-	ctx context.Context, sheets sheetStore, held *pendingSheets, sitting tableplay.SittingData, viewer string,
-) (map[string]int, error) {
-	view, err := tableplay.ViewFor(sitting, viewer)
-	if err != nil {
-		return nil, translateTable(err, "", sitting)
-	}
-	wallets := map[string]int{}
-	for _, seat := range view.Seats {
-		if seat.Guard {
-			continue
-		}
-		record, err := held.load(ctx, sheets, "table seat", seat.Member)
-		if err != nil {
-			return nil, err
-		}
-		wallets[seat.Member] = record.Wallet.Copper
-	}
-	return wallets, nil
-}
-
-// applyWallets applies each change to the member's sheet, in order, through
-// the verb's one holder. Nothing is saved here: a refusal returns before the
-// caller saves, so a short wallet saves nothing.
+// applyWallets applies each change to the member's coin, in order: a guard's
+// to his monster sheet in the verb's scope (a guard has no character sheet, and
+// none is ever loaded or made for him), a player's to the sheet the verb's one
+// holder keeps. Nothing is saved here: a refusal returns before the caller
+// saves, so a short wallet saves nothing.
 func applyWallets(
-	ctx context.Context, sheets sheetStore, held *pendingSheets, changes []tableplay.WalletChange,
+	ctx context.Context, scope *writeScope, sheets sheetStore, held *pendingSheets, changes []tableplay.WalletChange,
 ) error {
 	for _, change := range changes {
 		if change.Delta == 0 {
+			continue
+		}
+		if sheet, ok := npcSheet(scope.data, change.Member); ok {
+			wallet, err := withCoin(sheet.Wallet, change.Delta)
+			if err != nil {
+				return err
+			}
+			dirty := *sheet
+			dirty.Wallet = wallet
+			scope.replaceMonsterSheet(&dirty)
 			continue
 		}
 		record, err := held.load(ctx, sheets, "table seat", change.Member)
 		if err != nil {
 			return err
 		}
-		if change.Delta < 0 {
-			next, err := record.Wallet.Sub(currency.FromCopper(-change.Delta))
-			if err != nil {
-				return fmt.Errorf("%w: %w", ErrInsufficientFunds, err)
-			}
-			record.Wallet = next
-		} else {
-			record.Wallet = record.Wallet.Add(currency.FromCopper(change.Delta))
+		wallet, err := withCoin(record.Wallet, change.Delta)
+		if err != nil {
+			return err
 		}
+		record.Wallet = wallet
 		held.hold(record)
 	}
 	return nil
+}
+
+// withCoin is a wallet moved by delta copper; a delta the wallet cannot cover
+// is ErrInsufficientFunds.
+func withCoin(wallet currency.Money, delta int) (currency.Money, error) {
+	if delta < 0 {
+		next, err := wallet.Sub(currency.FromCopper(-delta))
+		if err != nil {
+			return wallet, fmt.Errorf("%w: %w", ErrInsufficientFunds, err)
+		}
+		return next, nil
+	}
+	return wallet.Add(currency.FromCopper(delta)), nil
 }
 
 // translateTable is the one map from a table's refusals to this package's
@@ -575,6 +613,12 @@ func (m *Manager) leaveTables(
 	sort.Strings(ordered)
 	sheets := m.sheetsFor(scope)
 	for i := range scope.data.Tables {
+		// A table saved before the table changed cannot be left (its verbs refuse
+		// it by name), and the run's exit must not wait on it: it is skipped,
+		// untouched.
+		if fromBeforeTheChange(scope.data.Tables[i]) {
+			continue
+		}
 		for _, leaver := range ordered {
 			view, err := tableplay.ViewFor(scope.data.Tables[i], leaver)
 			if err != nil {
@@ -601,13 +645,14 @@ func (m *Manager) leaveTables(
 			out, err := tableplay.Leave(ctx, &tableplay.LeaveInput{
 				Data: scope.data.Tables[i], Member: leaver, Roller: dice, Teller: teller,
 				Checker: &tableChecker{scope: scope, sheets: sheets, held: held, dice: dice},
+				Door:    &tableDoor{scope: scope, sheets: sheets, held: held},
 			})
 			if err != nil {
 				// A leaver's refusal here is no player's move: the caller is an
 				// Exit or End, so no "you" sentence is told, only the cause.
 				return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 			}
-			if err := applyWallets(ctx, sheets, held, out.Wallets); err != nil {
+			if err := applyWallets(ctx, scope, sheets, held, out.Wallets); err != nil {
 				return err
 			}
 			scope.data.Tables[i] = out.Data

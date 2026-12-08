@@ -71,26 +71,6 @@ func TestTurnsLeftIsOnMyOwnSeatOnly(t *testing.T) {
 	}
 }
 
-// TestASittingSavedWithTheOldTurnedListLoadsAndPlaysOn: a sitting stored
-// mid-hand with the list of seats that had turned counts each as one turn.
-func TestASittingSavedWithTheOldTurnedListLoadsAndPlaysOn(t *testing.T) {
-	s := aHand(t, cheatTable, []int{20, 20}, withLimit(2)...)
-	_, err := s.turn("alice", 0, 5) // a real turn, so the game counts one
-	require.NoError(t, err)
-	saved := s.sitting()
-	saved.Turned = []string{"alice"} // the old shape: no count
-	saved.Turns = nil
-	s.sess.byID["sess"].Tables[0] = saved
-
-	_, err = s.turn("alice", 0, 5)
-	require.NoError(t, err, "one turn already counted, so a limit of two allows one more")
-	s.dice.mark()
-	_, err = s.turn("alice", 1, 5)
-	refusedWith(t, err, session.ErrAlreadyTurned,
-		"table move: already turned a die this hand: You have turned 2 dice this hand, the most this table's game allows.")
-	require.Empty(t, s.dice.log)
-}
-
 // turnsHand is bob watching (a 20) and alice turning once for each cheat roll
 // named, at a limit of three.
 func turnsHand(t *testing.T, tableLines string, cheats []int, pairs ...string) *tableScene {

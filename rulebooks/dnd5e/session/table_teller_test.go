@@ -221,7 +221,7 @@ func TestAGuardWhoCannotActSitsOutTheDeal(t *testing.T) {
 	able := machineScene(t, sendersGambler("          - { keep: { faces: [3] } }\n"), "gambler", "")
 	require.NoError(t, able.deal())
 	require.Equal(t, 20, able.sitting().Settings.Stake.Copper)
-	require.Equal(t, 280, able.sitting().Purses["guard-1"], "an able guard's stake is taken")
+	require.Equal(t, 280, able.purse("guard-1"), "an able guard's stake is taken")
 	require.Contains(t, recordKinds(t, able), tableplay.StepRolled)
 
 	s := machineScene(t, sendersGambler("          - { keep: { faces: [3] } }\n"), "gambler", "")
@@ -235,7 +235,7 @@ func TestAGuardWhoCannotActSitsOutTheDeal(t *testing.T) {
 	_, err := s.rawMove("alice", session.TableMoveDeal)
 	require.NoError(t, err)
 
-	require.Equal(t, 300, s.sitting().Purses["guard-1"], "his purse is unchanged")
+	require.Equal(t, 300, s.purse("guard-1"), "his purse is unchanged")
 	require.Equal(t, 3*20, s.tablePot(), "the pot is the stakes of those dealt in: alice, bob and guard-2")
 	for _, st := range recordSteps(t, s) {
 		require.False(t, st.Kind == tableplay.StepRolled && st.Seat == "guard-1", "no die was rolled for him")
@@ -270,7 +270,7 @@ func TestAGuardWhoCannotActFoldsHisSeat(t *testing.T) {
 		s.move(who, session.TableMoveShow)
 		s.move(who, session.TableMoveKeep, 0, 1, 2, 3, 4)
 	}
-	before := s.sitting().Purses["guard-1"]
+	before := s.purse("guard-1")
 	s.move("alice", session.TableMoveDeal)
 	for _, who := range []string{"alice", "bob"} {
 		s.move(who, session.TableMoveRoll)
@@ -279,7 +279,7 @@ func TestAGuardWhoCannotActFoldsHisSeat(t *testing.T) {
 			s.move(who, session.TableMoveKeep, 0, 1, 2, 3, 4)
 		}
 	}
-	dealtIn := s.sitting().Purses["guard-1"]
+	dealtIn := s.purse("guard-1")
 	require.Equal(t, before-20, dealtIn, "positive first: guard-1 is dealt in to the second hand")
 
 	// bob's keep passes the turn round to guard-1, who has gone down.
@@ -298,7 +298,7 @@ func TestAGuardWhoCannotActFoldsHisSeat(t *testing.T) {
 	require.Len(t, folds, 1)
 	require.Equal(t, "guard-1", folds[0].Seat)
 	require.Empty(t, s.dice.log, "no die was rolled for him, and no other: the hand ended")
-	require.Equal(t, dealtIn, s.sitting().Purses["guard-1"], "his stake stays in the pot, never returned")
+	require.Equal(t, dealtIn, s.purse("guard-1"), "his stake stays in the pot, never returned")
 	require.Positive(t, pot)
 	for _, who := range []string{"alice", "bob", "carol"} {
 		var told bool
@@ -398,7 +398,7 @@ func playTwoHands(t *testing.T, restart bool) handOutcome {
 	_, err = s.rawMove("bob", session.TableMoveKeep, 0, 1, 2, 3, 4)
 	require.NoError(t, err)
 
-	out := handOutcome{acts: map[string]string{}, coins: s.coinsOf(), purses: s.sitting().Purses,
+	out := handOutcome{acts: map[string]string{}, coins: s.coinsOf(), purses: s.purses(),
 		state: s.guardState("guard-1"), told: map[string]int{}}
 	for _, who := range []string{"alice", "bob", "carol"} {
 		out.acts[who] = orderingKey.ReplaceAllString(asJSON(t, tableActs(t, s.mgr, who)), "ID")

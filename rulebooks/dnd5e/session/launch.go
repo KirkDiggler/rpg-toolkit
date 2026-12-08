@@ -253,7 +253,14 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		join.Facing = in.Dungeon.StartFacingDegrees
 		board = append(board, join)
 	}
+	purses := seatPurses(tables)
 	for _, monster := range monsters {
+		// A GUARD'S COIN IS ON HIS OWN SHEET (rpg-project#1616): the site's
+		// `purse` becomes his wallet, in copper, and every payment to or from him
+		// is made through the table's door against it.
+		if purse, seated := purses[monster.placement.MemberID]; seated {
+			monster.sheet.Wallet = currency.FromCopper(purse)
+		}
 		scope.data.NPCs = append(scope.data.NPCs, *monster.sheet)
 		at := monster.placement.At
 		join, err := joinInputFor(scope, monster.placement.MemberID, KindMonster, monster.sheet.Name,
@@ -581,6 +588,20 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 		out = append(out, made.Data)
 	}
 	return out, nil
+}
+
+// seatPurses is each guard's purse across the tables, in copper, by member. The
+// site compiler refuses one creature in two seats, so each member appears once
+// and nothing is chosen between purses.
+func seatPurses(tables []tableplay.SittingData) map[string]int {
+	out := map[string]int{}
+	for _, table := range tables {
+		for _, seat := range table.Settings.Seats {
+			out[seat.Member] = seat.Purse.Copper
+		}
+	}
+
+	return out
 }
 
 // gameOf is the rulebook's game a compiled table plays: its rules, its cheats

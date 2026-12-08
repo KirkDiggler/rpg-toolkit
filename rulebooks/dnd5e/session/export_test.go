@@ -13,6 +13,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
 // LoadWorldForTest composes a session's world exactly as a read does, so an
@@ -237,4 +238,48 @@ func SheetFactsForTest(ctx context.Context, m *Manager, sessionID, member string
 	}
 
 	return sheetsBeside(scope.standing).readFacts(encounter.MemberID(member))
+}
+
+// TableDoorForTest is the table's Door over one verb's scope, opened the way a
+// table move opens it, with a way to read what it has taken so far. It saves
+// nothing, as the verb that owns it would not until it returned nil.
+type TableDoorForTest struct {
+	tableplay.Door
+	scope *writeScope
+	held  *pendingSheets
+}
+
+// NewTableDoorForTest opens a write scope on the session and builds the door a
+// table move hands every verb.
+func (m *Manager) NewTableDoorForTest(ctx context.Context, sessionID string) (*TableDoorForTest, error) {
+	scope, err := m.openForWrite(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	held := &pendingSheets{}
+
+	return &TableDoorForTest{
+		Door: &tableDoor{scope: scope, sheets: m.sheetsFor(scope), held: held}, scope: scope, held: held,
+	}, nil
+}
+
+// GuardCoin is a guard's coin, in copper, on his sheet in the scope.
+func (d *TableDoorForTest) GuardCoin(id string) int {
+	sheet, ok := npcSheet(d.scope.data, id)
+	if !ok {
+		return -1
+	}
+
+	return sheet.Wallet.Copper
+}
+
+// HeldCoin is a character's coin, in copper, on the sheet the verb holds for
+// it, and whether the verb holds one at all.
+func (d *TableDoorForTest) HeldCoin(id string) (int, bool) {
+	record, ok := d.held.byID[id]
+	if !ok {
+		return 0, false
+	}
+
+	return record.Wallet.Copper, true
 }
