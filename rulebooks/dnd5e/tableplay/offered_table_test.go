@@ -95,7 +95,7 @@ func TestAMemberNotSeatedIsOfferedSitOnlyWhenSitWouldSeatThem(t *testing.T) {
 	assert.Empty(t, offeredOf(t, barred.Data, "cy"), "barred")
 	assert.Equal(t, []string{"sit"}, offeredTable(t, barred.Data, "dee"), "the bar is cy's alone")
 
-	closed, err := tableplay.Close(ctx(), &tableplay.CloseInput{Data: data})
+	closed, err := tableplay.Close(ctx(), &tableplay.CloseInput{Door: openDoor(), Data: data})
 	require.NoError(t, err)
 	assert.Empty(t, offeredOf(t, closed.Data, "cy"), "a closed table seats no one")
 	assert.NotContains(t, offeredTable(t, closed.Data, "ana"), "deal", "and deals no hand")
