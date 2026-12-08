@@ -89,9 +89,11 @@ func newSightHallWith(t *testing.T, guardCol int, extra ...dungeonspec.MonsterPl
 	compiled := &dungeonspec.Compiled{
 		Field: encounter.FieldInput{
 			Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 8, 8)}, Props: pillars,
-			Factions: []encounter.FactionInput{{ID: "garrison"}},
+			Factions: []encounter.FactionInput{{ID: "garrison"}, {ID: "drifters"}},
 			Dispositions: []encounter.DispositionInput{{
 				Between: [2]encounter.FactionID{"garrison", encounter.FactionParty}, Stance: encounter.StanceNeutral,
+			}, {
+				Between: [2]encounter.FactionID{"drifters", encounter.FactionParty}, Stance: encounter.StanceNeutral,
 			}},
 		},
 		PartyStart: []dungeonspec.Seat{

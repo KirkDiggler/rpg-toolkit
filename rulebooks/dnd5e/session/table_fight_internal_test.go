@@ -7,7 +7,7 @@ package session
 // on rpg-project#851): a fight that includes a creature seated at a table
 // calls the hand off, and no hand is dealt while one is in a fight. The run is
 // the sight hall: the table's two guards and alice and bob on the left, behind
-// a wall of pillars; carol in the far corner, with a goblin of the garrison
+// a wall of pillars; carol in the far corner, with a drifter of no garrison
 // beside her who sits at no table.
 
 import (
@@ -18,14 +18,18 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
-// fightHall is the sight hall with a goblin beside carol, in the far corner.
+// fightHall is the sight hall with a drifter beside carol, in the far corner.
 func newFightHall(t *testing.T) *sightHall {
 	t.Helper()
 
-	return newSightHallWith(t, 1, guardAt("guard-3", 7, 0))
+	drifter := monsterAt("drifter", refs.Monsters.Goblin().String(), 7, 0)
+	drifter.Faction = "drifters"
+
+	return newSightHallWith(t, 1, drifter)
 }
 
 // strike has the attacker strike the target through the session's own verbs.
@@ -85,16 +89,16 @@ func TestASeatedCreatureInAFightIsSeen(t *testing.T) {
 			"%s is seen exactly when the encounter has him on a turn clock", member)
 	}
 	require.NotContains(t, seen, "carol", "carol sits nowhere")
-	require.NotContains(t, seen, "guard-3", "and neither does the goblin beside her")
+	require.NotContains(t, seen, "drifter", "and neither does the drifter beside her")
 }
 
 func TestAFightElsewhereIsNotSeen(t *testing.T) {
 	h := newFightHall(t)
 	h.move("alice", TableMoveSit)
 	h.move("bob", TableMoveSit)
-	require.NoError(t, h.strike("carol", "guard-3"), "carol strikes the goblin beside her: a fight forms in the corner")
+	require.NoError(t, h.strike("carol", "drifter"), "carol strikes the drifter beside her: a fight forms in the corner")
 	require.True(t, h.inAFight("carol"), "precondition, positive first: the fight is real")
-	require.True(t, h.inAFight("guard-3"))
+	require.True(t, h.inAFight("drifter"))
 	require.False(t, h.inAFight("alice"), "precondition: she cannot see it")
 
 	seen, err := seatedInAFight(h.world(), h.sitting())
