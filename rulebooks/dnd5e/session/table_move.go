@@ -121,7 +121,8 @@ var _ tableplay.Roller = &diceSeam{}
 // Returns ErrNilInput, ErrNoMemberID, ErrNoTable (also for no id), ErrBadTableMove,
 // ErrNoMember (not a player of the run), ErrOutOfRange (sit, with no guard of
 // the table in reach), ErrAlreadyAtTable, ErrNotAtTable, ErrTableFull,
-// ErrHandOpen, ErrNoHand, ErrNotEnoughSeats, ErrCannotCover, ErrNotYourTurn,
+// ErrHandOpen, ErrNoHand, ErrFightAtTable (a deal while a seated creature is in a
+// fight), ErrNotEnoughSeats, ErrCannotCover, ErrNotYourTurn,
 // ErrNoCup, ErrBeatNotPassed, ErrNotShown, ErrTableFromBeforeTheChange (a
 // table the member sees, saved before the table changed; sight is judged first),
 // ErrInsufficientFunds (nothing saved) and ErrInvalidSession for a stored
@@ -227,7 +228,7 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
-	view, err := viewWithPurses(scope.data, out.Data, in.Member)
+	view, err := viewWithPurses(scope.enc, scope.data, out.Data, in.Member)
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
 	}
@@ -249,11 +250,24 @@ func offersOf(view tableplay.View) *TableOffers {
 
 // viewWithPurses is the table as a member sees it, with each guard's purse
 // filled from his monster sheet: ViewFor leaves it 0 for the host (the guard's
-// coin is the session's, on his sheet).
-func viewWithPurses(data *SessionData, sitting tableplay.SittingData, member string) (tableplay.View, error) {
+// coin is the session's, on his sheet). WHAT IS OFFERED IS WHAT IS ACCEPTED:
+// while any creature seated at the table is in a fight the table's deal is
+// refused ([seatedInAFight]), so it is dropped from the moves offered.
+func viewWithPurses(
+	enc *encounter.Encounter, data *SessionData, sitting tableplay.SittingData, member string,
+) (tableplay.View, error) {
 	view, err := tableplay.ViewFor(sitting, member)
 	if err != nil {
 		return view, err
+	}
+	fighting, err := seatedInAFight(enc, sitting)
+	if err != nil {
+		return view, err
+	}
+	if len(fighting) > 0 {
+		view.Offered = slices.DeleteFunc(slices.Clone(view.Offered), func(move tableplay.OfferedMove) bool {
+			return move.Name == string(TableMoveDeal)
+		})
 	}
 	for i := range view.Seats {
 		if !view.Seats[i].Guard {
@@ -354,6 +368,13 @@ func (m *Manager) playTableMove(
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveDeal:
+		// NO HAND IS DEALT WHILE ANYONE AT THE TABLE IS IN A FIGHT (ruling 32),
+		// asked of the encounter now and kept nowhere.
+		if fighting, ferr := seatedInAFight(scope.enc, sitting); ferr != nil {
+			return nil, ferr
+		} else if len(fighting) > 0 {
+			return nil, fightAtTable()
+		}
 		var o *tableplay.DealOutput
 		if o, err = tableplay.Deal(ctx, &tableplay.DealInput{
 			Data: sitting, Member: in.Member, Roller: dice, Teller: teller,

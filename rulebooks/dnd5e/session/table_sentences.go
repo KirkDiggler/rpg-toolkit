@@ -33,10 +33,12 @@ const (
 	wordsGuardsOutOfReach  = "The table's guards cannot be reached right now"
 	wordsTableCannotBeUsed = "This table is in a state it cannot be played from"
 	// wordsHandCalledOffByAFight is what every seat is told when a fight that
-	// includes a seated creature calls the hand in progress off. It names no
-	// one: a seat may not be in sight of who is fighting. A PLACEHOLDER for the
-	// operator (rpg-project#1617).
+	// includes a seated creature calls the hand in progress off, and
+	// wordsNoDealInAFight what a deal is refused with while one is in a fight.
+	// Neither names who is fighting: a seat may not be in sight of him.
+	// PLACEHOLDERS for the operator (rpg-project#1617).
 	wordsHandCalledOffByAFight = "The hand was called off: a fight broke out at the table."
+	wordsNoDealInAFight        = "No hand can be dealt while someone at the table is in a fight."
 	// tableFromBeforeWords is what a player reads about a table saved before
 	// the table held its guards' coin on their sheets.
 	tableFromBeforeWords = "This table was saved before the table changed; start a new run to play at it."
@@ -147,6 +149,11 @@ func translateTableAt(
 // player can read.
 func tableRefusal(sentinel error, sentence string) error {
 	return fmt.Errorf("%w: %s", sentinel, sentence)
+}
+
+// fightAtTable is the refusal of a deal while a seated creature is in a fight.
+func fightAtTable() error {
+	return tableRefusal(ErrFightAtTable, wordsNoDealInAFight)
 }
 
 // noSuchTable is the one refusal for a table that is not there, and for one
