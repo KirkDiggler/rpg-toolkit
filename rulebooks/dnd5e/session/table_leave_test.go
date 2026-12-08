@@ -92,7 +92,7 @@ func TestARunClosedWhileAPlayerIsSeatedTakesThemOffTheTable(t *testing.T) {
 		}
 	}
 	require.Equal(t, asJSON(t, data), asJSON(t, s.sitting()))
-	for _, seat := range s.sitting().Table.Seats {
+	for _, seat := range s.sitting().Seats {
 		require.NotContains(t, []string{"alice", "bob"}, string(seat), "nobody is left seated at a closed run")
 	}
 	require.Equal(t, wallets["alice"]+pay["alice"], s.coins("alice"))

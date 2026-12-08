@@ -165,7 +165,7 @@ func (s *tableScene) downGuard(id string) {
 
 // tablePot is the open hand's pot, in copper.
 func (s *tableScene) tablePot() int {
-	hand := s.sitting().Table.Hand
+	hand := mustView(s.t, s.sitting()).Hand
 	if hand == nil {
 		return 0
 	}

@@ -332,7 +332,7 @@ func TestLaunchHoldsTheTables(t *testing.T) {
 		},
 	}, tables[0].Settings)
 	require.Equal(t, map[string]int{"guard-1": 300, "guard-2": 300}, tables[0].Purses)
-	require.Equal(t, "guard-1", string(tables[0].Table.Button))
+	require.Equal(t, "guard-1", string(tables[0].Button))
 
 	out, err := s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err)
@@ -360,10 +360,10 @@ func TestSitNeedsAGuardInReach(t *testing.T) {
 	// is not there (rpg-project#1544); "too far" is told only to a member who
 	// sees a seat (TestSitNeedsSightOfASeatAndReach).
 	require.ErrorIs(t, err, session.ErrNoTable)
-	require.Empty(t, s.sess.byID["sess"].Tables[1].Table.Seats[1:], "the far table is unchanged")
+	require.Empty(t, s.sess.byID["sess"].Tables[1].Seats[1:], "the far table is unchanged")
 
 	s.move("alice", session.TableMoveSit)
-	seats := s.sitting().Table.Seats
+	seats := s.sitting().Seats
 	ids := make([]string, 0, len(seats))
 	for _, seat := range seats {
 		ids = append(ids, string(seat))
@@ -405,10 +405,10 @@ func TestAHandIsPlayedForCoins(t *testing.T) {
 	require.Equal(t, 80, last[1].Amount)
 
 	final := s.sitting()
-	require.Nil(t, final.Table.Hand)
+	require.Nil(t, mustView(t, final).Hand)
 	require.Equal(t, 1, final.Hands)
 	require.Equal(t, map[string]int{"guard-1": 280, "guard-2": 280}, final.Purses)
-	require.Equal(t, "guard-2", string(final.Table.Button))
+	require.Equal(t, "guard-2", string(final.Button))
 
 	for _, member := range []string{"alice", "bob"} {
 		require.Equal(t, asJSON(t, toldTo(told, member)), asJSON(t, tableActs(t, s.mgr, member)),
@@ -424,11 +424,11 @@ func TestAPlayerWhoCannotCoverIsNotDealtIn(t *testing.T) {
 	s.move("bob", session.TableMoveSit)
 	s.move("alice", session.TableMoveDeal)
 
-	hand := s.sitting().Table.Hand
+	hand := mustView(t, s.sitting()).Hand
 	require.NotNil(t, hand)
 	seats := make([]string, 0, len(hand.Seats))
 	for _, seat := range hand.Seats {
-		seats = append(seats, string(seat.Seat))
+		seats = append(seats, string(seat.Member))
 	}
 	require.Equal(t, []string{"guard-1", "guard-2", "alice"}, seats)
 	require.Equal(t, 10, s.coins("bob"))
@@ -487,7 +487,7 @@ func TestLeavingTheRunLeavesTheTable(t *testing.T) {
 	require.NoError(t, err)
 	want, steps := s.expectation(before, wallets, s.dice.log, "alice", session.TableMoveLeave, nil)
 	require.Equal(t, asJSON(t, want), asJSON(t, s.sitting()))
-	for _, seat := range s.sitting().Table.Seats {
+	for _, seat := range s.sitting().Seats {
 		require.NotEqual(t, "alice", string(seat))
 	}
 	kinds := make([]tableplay.StepKind, 0, len(steps))
@@ -506,7 +506,7 @@ func TestLeavingTheRunLeavesTheTable(t *testing.T) {
 	s2.move("bob", session.TableMoveSit)
 	_, err = s2.mgr.End(context.Background(), &session.EndInput{Session: "sess", Ending: session.EndingWithdrawn})
 	require.NoError(t, err)
-	for _, seat := range s2.sitting().Table.Seats {
+	for _, seat := range s2.sitting().Seats {
 		require.NotContains(t, []string{"alice", "bob"}, string(seat))
 	}
 }
@@ -547,4 +547,14 @@ func (s *tableScene) turnDriver() session.TurnDriver {
 	}
 
 	return s.driver
+}
+
+// mustView is the whole-truth view of a saved sitting, for a test that reads
+// the hand or the carry the saved data no longer holds as its own fields.
+func mustView(t testing.TB, d tableplay.SittingData) tableplay.View {
+	t.Helper()
+	view, err := tableplay.ViewOf(d)
+	require.NoError(t, err)
+
+	return view
 }

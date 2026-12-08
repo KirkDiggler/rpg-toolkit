@@ -250,7 +250,7 @@ func (s *tableScene) startAFightWith(target string) {
 // tableCoins is every coin there is at the table's run: the players' wallets,
 // the guards' purses, the open pot and what a tie carries to the next hand.
 func (s *tableScene) tableCoins() int {
-	total := s.tablePot() + s.sitting().Table.Carry
+	total := s.tablePot() + mustView(s.t, s.sitting()).Carry
 	for _, c := range s.coinsOf() {
 		total += c
 	}

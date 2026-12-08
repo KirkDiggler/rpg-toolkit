@@ -21,7 +21,7 @@ import (
 func TestABarredSitIsToldInWords(t *testing.T) {
 	s := newTableScene(t)
 	s.move("alice", session.TableMoveSit)
-	seated := len(s.sitting().Table.Seats)
+	seated := len(s.sitting().Seats)
 
 	barred, err := tableplay.Bar(context.Background(), &tableplay.BarInput{Data: s.sitting(), Member: "bob"})
 	require.NoError(t, err)
@@ -29,7 +29,7 @@ func TestABarredSitIsToldInWords(t *testing.T) {
 
 	_, err = s.rawMove("bob", session.TableMoveSit)
 	refusedWith(t, err, session.ErrBarred, "table move: member barred: You are barred from this table.")
-	require.Len(t, s.sitting().Table.Seats, seated, "the barred member took no seat")
+	require.Len(t, s.sitting().Seats, seated, "the barred member took no seat")
 }
 
 func TestAClosedTableIsToldInWords(t *testing.T) {
