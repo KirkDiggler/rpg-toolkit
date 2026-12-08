@@ -317,14 +317,14 @@ func (s *DoorSuite) TestACheatPaysOneUseFromTheGamesBudget() {
 	s.True(call.BudgetHas, "a budget that owns the cheat's uses")
 	s.Equal(2, call.Left, "two uses were left")
 	s.Equal(1, call.After, "the score went down by exactly one: the Door's spend is the only one")
-	s.Equal(1, out.Data.Turns["ana"])
+	s.Equal(1, madeOf(s.T(), out.Data, "ana"))
 
 	// the next turn finds exactly one left, and spends it.
 	again, err := s.turn(out.Data, door, c)
 	s.Require().NoError(err)
 	s.Equal(1, door.log[3].Left)
 	s.Equal(0, door.log[3].After)
-	s.Equal(2, again.Data.Turns["ana"])
+	s.Equal(2, madeOf(s.T(), again.Data, "ana"))
 
 	// and none is left for a third: the table refuses it before the Door is asked.
 	n := len(door.log)

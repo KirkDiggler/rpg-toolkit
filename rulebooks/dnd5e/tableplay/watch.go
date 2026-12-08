@@ -279,8 +279,12 @@ func (w *work) compare(ctx context.Context, checker Checker, turner string, tota
 			continue
 		}
 		score := SeatScore{Member: member, Source: "watch"}
-		if held, ok := w.data.Watch[member]; ok {
-			score.Score = held.Total
+		if _, watching := w.data.WatchRolls[member]; watching {
+			held, err := w.table.Score(scoreWatch, seat)
+			if err != nil {
+				return nil, nil, fmt.Errorf("tableplay: %w", err)
+			}
+			score.Score = held
 		} else {
 			passive, err := checker.Passive(ctx, member)
 			if err != nil {
@@ -328,7 +332,11 @@ func (w *work) watch(ctx context.Context, member string, checker Checker) error 
 		return fmt.Errorf("%w: %s", ErrAlreadyWatching, member)
 	}
 	ask := &SkillAsk{Member: member, Skill: "perception"}
-	if w.data.Turns[member] > 0 {
+	made, err := w.made(member)
+	if err != nil {
+		return err
+	}
+	if made > 0 {
 		ask.Imposed = []Situation{both(member)}
 	}
 	if _, err := w.openAsk(&handplay.MoveInput{Player: core.EntityID(member), Move: moveWatch, At: engineAt(time.Time{})}); err != nil {
@@ -341,10 +349,6 @@ func (w *work) watch(ctx context.Context, member string, checker Checker) error 
 	if err := w.answerAsk(core.EntityID(member), askWatch, score.Total); err != nil {
 		return err
 	}
-	if w.data.Watch == nil {
-		w.data.Watch = map[string]Score{}
-	}
-	w.data.Watch[member] = Score{Total: score.Total, Roll: slices.Clone(score.Roll)}
 	w.holdWorking(member, score.Roll)
 	step, who := Step{
 		Kind: StepWatched, Seat: member, Told: []string{member},
@@ -392,17 +396,56 @@ func (w *work) offers(member, move string) (bool, error) {
 
 // mayCheat is the table's refusal of a cheat before any piece moves, in the
 // order a verb gives them: the table must allow a cheat (ErrCheatNotAllowed),
-// and the seat must have a use left of it this hand (ErrAlreadyTurned).
-func (w *work) mayCheat(member string) (Cheat, error) {
+// and the seat must have a use left of it this hand (ErrAlreadyTurned). It
+// returns the cheat and how many the seat has made this hand.
+func (w *work) mayCheat(member string) (Cheat, int, error) {
 	cheat, allowed := allowedCheat(w.data.Settings)
 	if !allowed {
-		return Cheat{}, fmt.Errorf("%w: %s", ErrCheatNotAllowed, cheatKindTurn)
+		return Cheat{}, 0, fmt.Errorf("%w: %s", ErrCheatNotAllowed, cheatKindTurn)
 	}
-	if cheat.UsesPerHand > 0 && w.data.Turns[member] >= cheat.UsesPerHand {
-		return Cheat{}, fmt.Errorf("%w: %s", ErrAlreadyTurned, member)
+	made, err := w.made(member)
+	if err != nil {
+		return Cheat{}, 0, err
+	}
+	if cheat.UsesPerHand > 0 && made >= cheat.UsesPerHand {
+		return Cheat{}, 0, fmt.Errorf("%w: %s", ErrAlreadyTurned, member)
 	}
 
-	return cheat, nil
+	return cheat, made, nil
+}
+
+// made is how many cheats the seat has made this hand: the game's own
+// `<name>-made` count, none when the table allows no cheat.
+func (w *work) made(member string) (int, error) {
+	cheat, allowed := allowedCheat(w.data.Settings)
+	if !allowed {
+		return 0, nil
+	}
+	n, err := w.table.Score(madeScore(cheat.Name), core.EntityID(member))
+	if err != nil {
+		return 0, fmt.Errorf("tableplay: %w", err)
+	}
+
+	return n, nil
+}
+
+// standing is the seat's watch roll this hand as the Checker's Worsen takes
+// it: the game's `watch` score as its total and the held working, and false
+// when the seat does not watch.
+func (w *work) standing(member string) (Score, bool, error) {
+	working, watching := w.data.WatchRolls[member]
+	if !watching {
+		return Score{}, false, nil
+	}
+	total, err := w.table.Score(scoreWatch, core.EntityID(member))
+	if err != nil {
+		return Score{}, false, fmt.Errorf("tableplay: %w", err)
+	}
+	if string(working) == "null" {
+		working = nil
+	}
+
+	return Score{Total: total, Roll: slices.Clone(working)}, true, nil
 }
 
 // cheat is the one cheat, a player's Turn and a guard's alike: the refusals
@@ -414,7 +457,7 @@ func (w *work) mayCheat(member string) (Cheat, error) {
 // refusal comes before any roll and any move. WHO CHOOSES: the caller picks
 // the die and the face; a guard's caller turns a refusal into no turn.
 func (w *work) cheat(ctx context.Context, member string, index, face int, checker Checker) error {
-	cheat, err := w.mayCheat(member)
+	cheat, turnsSoFar, err := w.mayCheat(member)
 	if err != nil {
 		return err
 	}
@@ -422,7 +465,6 @@ func (w *work) cheat(ctx context.Context, member string, index, face int, checke
 	if skill == "" {
 		skill = defaultCheatSkill
 	}
-	turnsSoFar := w.data.Turns[member]
 	if err := w.checkTurn(member, index, face); err != nil {
 		return err
 	}
@@ -442,7 +484,10 @@ func (w *work) cheat(ctx context.Context, member string, index, face int, checke
 	if err := w.payUse(ctx, member, cheat); err != nil {
 		return err
 	}
-	standing, watching := w.data.Watch[member]
+	standing, watching, err := w.standing(member)
+	if err != nil {
+		return err
+	}
 	ask := &SkillAsk{Member: member, Skill: skill}
 	if watching {
 		ask.Imposed = []Situation{both(member)}
@@ -459,16 +504,11 @@ func (w *work) cheat(ctx context.Context, member string, index, face int, checke
 		if err != nil {
 			return fmt.Errorf("tableplay: %s watches and turns: %w", member, err)
 		}
-		w.data.Watch[member] = Score{Total: worse.Total, Roll: slices.Clone(worse.Roll)}
 		w.holdWorking(member, worse.Roll)
 		if err := w.setWatchScore(core.EntityID(member), worse.Total); err != nil {
 			return err
 		}
 	}
-	if w.data.Turns == nil {
-		w.data.Turns = map[string]int{}
-	}
-	w.data.Turns[member] = turnsSoFar + 1
 	if _, err := w.table.AddToScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: madeScore(cheat.Name), Amount: 1}); err != nil {
 		return fmt.Errorf("tableplay: %w", err)
 	}
@@ -491,7 +531,7 @@ func (w *work) cheat(ctx context.Context, member string, index, face int, checke
 // the guard has none left this hand, the Door will not pay for one, or there is nothing to improve; those are
 // no error. A turn that needs a Checker and was given none is ErrNilInput.
 func (w *work) turnWorst(ctx context.Context, guard string, checker Checker) (turned bool, why string, err error) {
-	if _, err := w.mayCheat(guard); err != nil {
+	if _, _, err := w.mayCheat(guard); err != nil {
 		switch {
 		case errors.Is(err, ErrCheatNotAllowed):
 			return false, "the table allows no turn", nil

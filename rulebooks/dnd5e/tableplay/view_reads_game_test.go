@@ -27,15 +27,13 @@ func seatOf(t *testing.T, v View, member string) HandSeatView {
 
 // TestTheViewFlagsReadTheGame: a seat's Watching, Turned and TurnsLeft are the
 // game's: the watch it made (WatchRolls holds the seat), its `<name>-made`
-// score and its `<name>-uses` score. They survive a save that has dropped the
-// old record of them (Watch and Turns), so nothing else is read.
+// score and its `<name>-uses` score, and nothing else is read: the sitting
+// holds no other record of them.
 func TestTheViewFlagsReadTheGame(t *testing.T) {
 	w, _ := cheatInside(t, "ana", 2)
 	chk := &insideChecker{}
 	viewAs := func(viewer string) View {
-		data := w.data
-		data.Watch, data.Turns = nil, nil // the old record is not what the view reads
-		v, err := buildView(data, w.table, w.purses, sight{viewer: viewer})
+		v, err := buildView(w.data, w.table, w.purses, sight{viewer: viewer})
 		require.NoError(t, err)
 		return v
 	}

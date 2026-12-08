@@ -89,7 +89,7 @@ func (s *WatchSuite) TestACheatIsTheGamesMove() {
 	left, err = after.Score("Palm-uses", "ana")
 	s.Require().NoError(err)
 	s.Equal(1, left, "one use is gone from the game")
-	s.Equal(1, out.Data.Turns["ana"], "and the table's count agrees")
+	s.Equal(1, madeOf(s.T(), out.Data, "ana"), "and the game counts the cheat made")
 	var ana []int
 	for _, hs := range mustView(out.Data).Hand.Seats {
 		if hs.Member == "ana" {
@@ -123,34 +123,6 @@ func TestASittingInTheOldShapeIsRefusedByName(t *testing.T) {
 	back, err := json.Marshal(old)
 	require.NoError(t, err)
 	require.JSONEq(t, string(raw), string(back), "it is kept as it was")
-}
-
-// TestTheWatchRecordAndTheGamesScoreMustAgree: a sitting whose record of the
-// watch roll or of the turns differs from the game's own scores is refused on
-// load.
-func (s *WatchSuite) TestTheWatchRecordAndTheGamesScoreMustAgree() {
-	data, c := s.scene([]string{"ana", "bo"}, limit(2))
-	watched, err := s.watch(data, "bo", c)
-	s.Require().NoError(err)
-	_, err = tableplay.ViewOf(watched.Data)
-	s.Require().NoError(err, "positive first: a record the game agrees with loads")
-	s.Equal(15, watched.Data.Watch["bo"].Total)
-
-	wrong := cloneSitting(s.T(), watched.Data)
-	wrong.Watch["bo"] = tableplay.Score{Total: 99, Roll: wrong.Watch["bo"].Roll}
-	_, err = tableplay.ViewOf(wrong)
-	s.Require().ErrorIs(err, tablegame.ErrInvalidData)
-	s.Require().ErrorContains(err, "bo's watch roll is 99, and the game scores 15")
-
-	unrecorded := cloneSitting(s.T(), watched.Data)
-	delete(unrecorded.Watch, "bo")
-	_, err = tableplay.ViewOf(unrecorded)
-	s.Require().ErrorContains(err, "bo's watch roll is 0, and the game scores 15")
-
-	turns := cloneSitting(s.T(), data)
-	turns.Turns = map[string]int{"ana": 1}
-	_, err = tableplay.ViewOf(turns)
-	s.Require().ErrorContains(err, "ana has turned 1 times, and the game has 2 of 2 uses left")
 }
 
 // cloneSitting copies a sitting through its own JSON.
@@ -247,14 +219,14 @@ func TestNoStepCarriesAnotherSeatsCupFaces(t *testing.T) {
 
 // TestAWatchRemadeByATurnIsTheGamesScoreToo: a seat watches (14), then turns,
 // which makes the watch again at disadvantage (9). The game's own score is 9,
-// the saved sitting loads, and a record that differs is refused by name.
+// and the saved sitting loads with it.
 func (s *WatchSuite) TestAWatchRemadeByATurnIsTheGamesScoreToo() {
 	data, c := s.scene([]string{"ana", "bo"}, limit(2))
 	watched, err := s.watch(data, "ana", c)
 	s.Require().NoError(err)
 	turned, err := s.turn(watched.Data, c)
 	s.Require().NoError(err)
-	s.Equal(9, turned.Data.Watch["ana"].Total)
+	s.Equal(9, watchOf(s.T(), turned.Data, "ana"))
 
 	score, err := engineOf(s.T(), turned.Data).Score("watch", "ana")
 	s.Require().NoError(err)
@@ -263,9 +235,5 @@ func (s *WatchSuite) TestAWatchRemadeByATurnIsTheGamesScoreToo() {
 	saved := cloneSitting(s.T(), turned.Data)
 	_, err = tableplay.ViewOf(saved)
 	s.Require().NoError(err, "saved and loaded, it is accepted")
-
-	saved.Watch["ana"] = tableplay.Score{Total: 14, Roll: saved.Watch["ana"].Roll}
-	_, err = tableplay.ViewOf(saved)
-	s.Require().ErrorIs(err, tablegame.ErrInvalidData)
-	s.Require().ErrorContains(err, "ana's watch roll is 14, and the game scores 9")
+	s.Equal(9, watchOf(s.T(), saved, "ana"), "and the game still holds the re-made total")
 }

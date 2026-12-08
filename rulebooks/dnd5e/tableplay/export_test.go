@@ -31,3 +31,22 @@ func WithMade(data SittingData, member string, n int) SittingData {
 
 	return w.save()
 }
+
+// AnyMade says whether any seat of the game has made a cheat this hand.
+func AnyMade(data SittingData) bool {
+	w, err := load(data)
+	if err != nil {
+		panic(err)
+	}
+	cheat, ok := allowedCheat(w.data.Settings)
+	if !ok || !w.handOpen() {
+		return false
+	}
+	for _, seat := range w.data.Seats {
+		if n, err := w.table.Score(madeScore(cheat.Name), seat); err == nil && n > 0 {
+			return true
+		}
+	}
+
+	return false
+}

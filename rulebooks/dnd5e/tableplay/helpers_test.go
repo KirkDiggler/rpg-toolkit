@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -263,4 +264,29 @@ func mustView(d tableplay.SittingData) tableplay.View {
 		panic(err)
 	}
 	return v
+}
+
+// scoreOf reads a score of the game in a sitting. The game's scores are the one
+// record of who watched and who cheated this hand.
+func scoreOf(t *testing.T, d tableplay.SittingData, name, member string) int {
+	t.Helper()
+	n, err := engineOf(t, d).Score(name, core.EntityID(member))
+	require.NoError(t, err)
+
+	return n
+}
+
+// watchOf is the seat's watch roll this hand: the game's `watch` score.
+func watchOf(t *testing.T, d tableplay.SittingData, member string) int {
+	t.Helper()
+
+	return scoreOf(t, d, "watch", member)
+}
+
+// madeOf is how many times the seat has cheated this hand with the fixtures'
+// cheat, Palm: the game's `Palm-made` score.
+func madeOf(t *testing.T, d tableplay.SittingData, member string) int {
+	t.Helper()
+
+	return scoreOf(t, d, "Palm-made", member)
 }

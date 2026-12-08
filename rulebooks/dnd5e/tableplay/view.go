@@ -287,7 +287,6 @@ const publicViewer core.EntityID = "\x00public"
 // buildView reads the table as it stands into a View that shares no slice
 // with data or table.
 func buildView(data SittingData, table *handplay.Table, purses map[string]int, who sight) (View, error) {
-	data = foldTurned(data)
 	v := View{
 		ID:    data.Settings.ID,
 		Name:  data.Settings.Name,

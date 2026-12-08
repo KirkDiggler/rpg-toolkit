@@ -111,7 +111,7 @@ func TestASavedSittingBetweenHandsHoldsNoPerHandState(t *testing.T) {
 	})
 	require.NoError(t, err)
 	// positive first: in the open hand the guard's watch is held, by the game too.
-	require.Equal(t, 9, dealt.Data.Watch["guard-a"].Total)
+	require.Contains(t, dealt.Data.WatchRolls, "guard-a")
 	score, err := engineOf(t, dealt.Data).Score("watch", "guard-a")
 	require.NoError(t, err)
 	require.Equal(t, 9, score)
@@ -131,52 +131,21 @@ func TestASavedSittingBetweenHandsHoldsNoPerHandState(t *testing.T) {
 	score, err = engineOf(t, kept.Data).Score("watch", "guard-a")
 	require.NoError(t, err)
 	require.Equal(t, 0, score, "the per-hand score is back at its start")
-	require.Nil(t, kept.Data.Watch)
+	require.Nil(t, kept.Data.WatchRolls)
 }
 
-// TestARecordThatMatchesNoGamePlayerIsRefused: the check of the record runs both
-// ways, so a record of a seat the game does not know, and a record held while no
-// hand is open, are refused by name.
-func (s *WatchSuite) TestARecordThatMatchesNoGamePlayerIsRefused() {
-	data, c := s.scene([]string{"ana", "bo"}, limit(2))
-	_, err := tableplay.ViewOf(data)
-	s.Require().NoError(err, "positive first: the scene's own record loads")
-	watched, err := s.watch(data, "bo", c)
-	s.Require().NoError(err)
-	_, err = tableplay.ViewOf(watched.Data)
-	s.Require().NoError(err)
-
-	for name, tc := range map[string]struct {
-		mutate func(*tableplay.SittingData)
-		says   string
-	}{
-		"a watch of a stranger":      {func(d *tableplay.SittingData) { d.Watch["zed"] = tableplay.Score{Total: 7} }, "zed has a watch roll, and is not in the game"},
-		"a turn count of a stranger": {func(d *tableplay.SittingData) { d.Turns = map[string]int{"zed": 3} }, "zed has turned, and is not in the game"},
-	} {
-		bad := cloneSitting(s.T(), watched.Data)
-		tc.mutate(&bad)
-		_, err := tableplay.ViewOf(bad)
-		s.Require().ErrorIs(err, tablegame.ErrInvalidData, name)
-		s.Require().ErrorContains(err, tc.says, name)
-	}
-
+// TestACupWithNoHandOpenIsRefused: a cup is the table's only while a hand is
+// open, so a sitting between hands that holds one is refused by name.
+func (s *WatchSuite) TestACupWithNoHandOpenIsRefused() {
 	between := newTable(s.T(), messHall(), "ana")
-	_, err = tableplay.ViewOf(between)
+	_, err := tableplay.ViewOf(between)
 	s.Require().NoError(err, "positive first: a table between hands loads")
-	for name, tc := range map[string]struct {
-		mutate func(*tableplay.SittingData)
-		says   string
-	}{
-		"a watch between hands": {func(d *tableplay.SittingData) { d.Watch = map[string]tableplay.Score{"ana": {Total: 7}} }, "a watch roll is recorded, and no hand is open"},
-		"turns between hands":   {func(d *tableplay.SittingData) { d.Turns = map[string]int{"ana": 9} }, "turns are recorded, and no hand is open"},
-		"a cup between hands":   {func(d *tableplay.SittingData) { d.Cup = &tableplay.Cup{Seat: "ana"} }, "a cup is recorded, and no hand is open"},
-	} {
-		bad := cloneSitting(s.T(), between)
-		tc.mutate(&bad)
-		_, err := tableplay.ViewOf(bad)
-		s.Require().ErrorIs(err, tablegame.ErrInvalidData, name)
-		s.Require().ErrorContains(err, tc.says, name)
-	}
+
+	bad := cloneSitting(s.T(), between)
+	bad.Cup = &tableplay.Cup{Seat: "ana"}
+	_, err = tableplay.ViewOf(bad)
+	s.Require().ErrorIs(err, tablegame.ErrInvalidData)
+	s.Require().ErrorContains(err, "a cup is recorded, and no hand is open")
 }
 
 // TestTheRefusalsOfAKeepKeepTheTablesOwnWords: the sentinels and the sentences

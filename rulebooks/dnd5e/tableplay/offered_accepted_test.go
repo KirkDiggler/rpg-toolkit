@@ -180,10 +180,10 @@ func (r reached) note(t *testing.T, data tableplay.SittingData) {
 	if len(data.Seats) >= 8 {
 		r["a full table"]++
 	}
-	if len(data.Watch) > 0 {
+	if len(data.WatchRolls) > 0 {
 		r["a seat watching"]++
 	}
-	if len(data.Turns) > 0 {
+	if tableplay.AnyMade(data) {
 		r["a seat that has turned"]++
 	}
 	if view.Hand == nil && len(dealCandidatesOf(data)) < 2 {
