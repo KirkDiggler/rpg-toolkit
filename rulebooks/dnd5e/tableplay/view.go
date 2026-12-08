@@ -76,6 +76,10 @@ type OfferedMove struct {
 	// "now", so an offer is never stale: the viewer draws the wait from this
 	// instant and the host's clock still judges the Show.
 	NotBefore time.Time `json:"not_before,omitzero"`
+
+	// STUB (red commit): Pieces and Faces exist so the test compiles; nothing fills them yet.
+	Pieces []int `json:"pieces,omitempty"`
+	Faces  []int `json:"faces,omitempty"`
 }
 
 // HandView is the open hand.
