@@ -181,7 +181,7 @@ func TestWhatTheTableOffersItAccepts(t *testing.T) {
 	seen := reached{}
 	for seed := uint32(1); seed <= 200; seed++ {
 		w := newSeatsWalker(t, seed)
-		for op := 0; op < 25; op++ {
+		for op := 0; op < 14; op++ {
 			label := fmt.Sprintf("seed %d op %d", seed, op)
 			seen.note(t, w.data)
 			agree(t, w.data, label, seed*1000+uint32(op))

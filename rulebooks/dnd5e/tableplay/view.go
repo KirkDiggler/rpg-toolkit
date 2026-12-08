@@ -214,10 +214,16 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %w", err)
 	}
+	// Turn makes the first cheat the table allows and no other, so that one is
+	// the only cheat offered.
+	made, _ := allowedCheat(data.Settings)
 	var out []OfferedMove
 	for _, name := range listed {
 		move := OfferedMove{Name: name, Sends: name}
 		if cheat, ok := cheatNamed(data.Settings.Game, name); ok && cheat.Kind == cheatKindTurn {
+			if cheat.Name != made.Name {
+				continue
+			}
 			move.Sends = cheatKindTurn
 			move.Skill = cheat.Skill
 			if move.Skill == "" {
