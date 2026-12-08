@@ -4,17 +4,177 @@
 package session
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
-// table_sentences.go holds the words a player reads at a game table. THE
-// OPERATOR READS THESE AND MAY CHANGE THEM: they are written here and nowhere
-// else, second person, plain, never naming a package, a member or a key.
+// table_sentences.go is THE ONE PLACE the words a player reads at a game table
+// are written. THE OPERATOR READS THESE AND MAY CHANGE THEM: they are second
+// person and plain, and never name a package, a member or a key. A sentence is
+// told after its sentinel's own words ("not your turn: It is not your turn at
+// this table.").
+
+// The refusals TableMove and Tables give before any table verb runs: the
+// shape of the ask, who may ask, and what a table that cannot be played is.
+const (
+	wordsNoTableNamed      = "No table was named."
+	wordsNoTimeForTheMove  = "The table has no time for this move."
+	wordsNotATableMove     = "That is not a move a table accepts."
+	wordsPicksOnlyOnAKeep  = "Dice can only be picked when keeping."
+	wordsOnlyPlayersMove   = "Only a player of this run can move at a table."
+	wordsNoSuchTable       = "There is no such table in this run."
+	wordsTooFarToSit       = "You are too far from the table's guards to sit down."
+	wordsGuardsOutOfReach  = "The table's guards cannot be reached right now"
+	wordsTableCannotBeUsed = "This table is in a state it cannot be played from"
+	// tableFromBeforeWords is what a player reads about a table saved before
+	// the table held its guards' coin on their sheets.
+	tableFromBeforeWords = "This table was saved before the table changed; start a new run to play at it."
+)
+
+// tableSentence is one refusal of a table verb and the sentence for it.
+type tableSentence struct {
+	// inner is the sentinel the table verb returned.
+	inner error
+	// sentinel is this package's word the player's error carries.
+	sentinel error
+	// words is the sentence; it may read who moved, the sitting, and what the
+	// door refused in the verb.
+	words func(w tableWords) string
+}
+
+// tableWords is what a sentence may read.
+type tableWords struct {
+	member  string
+	sitting tableplay.SittingData
+	refused doorRefusals
+}
+
+// plain is a sentence that reads nothing.
+func plain(sentence string) func(tableWords) string {
+	return func(tableWords) string { return sentence }
+}
+
+// notDealtIn is the sentence for a seat that is not in the hand being played.
+const notDealtIn = "You were not dealt in to this hand, so you cannot do that."
+
+// tableSentences is every refusal a table verb returns and the sentence a
+// player reads for it, in the order they are tried. A sentinel tableplay
+// declares has a row here, or is named in the test that lists the faults that
+// are never a player's (table_every_sentinel_internal_test.go).
+var tableSentences = []tableSentence{
+	{tableplay.ErrAlreadySeated, ErrAlreadyAtTable, plain("You are already sitting at this table.")},
+	{tableplay.ErrNotSeated, ErrNotAtTable, func(w tableWords) string { return notSeatedWords(w.member, w.sitting) }},
+	{tableplay.ErrNotInHand, ErrNotAtTable, plain(notDealtIn)},
+	{tableplay.ErrGuardSeat, ErrNotAtTable, plain("That seat belongs to a guard, not to you.")},
+	{tableplay.ErrTableFull, ErrTableFull, plain("Every seat at this table is taken.")},
+	{tableplay.ErrHandOpen, ErrHandOpen, plain("A hand is being played, so a new one cannot be dealt until it ends.")},
+	{tableplay.ErrNoHand, ErrNoHand, plain("No hand is being played. Someone must deal first.")},
+	{tableplay.ErrNotEnoughSeats, ErrNotEnoughSeats, plain("A hand needs at least two players who can be dealt in.")},
+	{tableplay.ErrCannotCover, ErrCannotCover, func(w tableWords) string {
+		return cannotCoverWords(w.member, w.sitting, w.refused)
+	}},
+	{tableplay.ErrCannotPay, ErrCannotPayAtTable, func(w tableWords) string { return cannotPayWords(w.member, w.refused) }},
+	{tableplay.ErrNoCup, ErrNoCup, plain("You have no roll under the cup to show.")},
+	{tableplay.ErrBeatNotPassed, ErrBeatNotPassed, plain("The roll has not been under the cup long enough to show yet.")},
+	{tableplay.ErrNotShown, ErrNotShown, plain("Show the roll under the cup to the table first.")},
+	{tableplay.ErrBarred, ErrBarred, plain("You are barred from this table.")},
+	{tableplay.ErrTableClosed, ErrTableClosed, plain("This table is closed.")},
+	{tableplay.ErrAlreadyWatching, ErrAlreadyWatching, plain("You are already watching this hand.")},
+	{tableplay.ErrAlreadyTurned, ErrAlreadyTurned, func(w tableWords) string { return turnLimitWords(w.sitting) }},
+	{tableplay.ErrCheatNotAllowed, ErrCheatNotAllowed, plain("This table does not allow that.")},
+	{tableplay.ErrNotYourTurn, ErrNotYourTurn, plain("It is not your turn at this table.")},
+	{tableplay.ErrBadAnswer, ErrUnknownContent, plain("This table's guard gave an answer the game cannot carry out.")},
+	{tablegame.ErrMustRoll, ErrBadTableMove, plain("You must roll your dice first.")},
+	{tablegame.ErrMustKeep, ErrBadTableMove, plain("You must keep dice from your roll before you roll again.")},
+	{tablegame.ErrBadPick, ErrBadTableMove, plain("Those dice cannot be kept. Pick dice that are showing, each only once.")},
+	{tablegame.ErrKeepTooFew, ErrBadTableMove, plain("You must keep more dice than that.")},
+	{tablegame.ErrBadFace, ErrBadTableMove, func(w tableWords) string { return badFaceWords(w.sitting) }},
+}
+
+// translateTable is [translateTableAt] for a verb whose door refused nothing.
+func translateTable(err error, member string, sitting tableplay.SittingData) error {
+	return translateTableAt(err, member, sitting, nil)
+}
+
+// translateTableAt is the one map from a table's refusals to this package's
+// words, so no inner sentinel is reachable through the host's error. The
+// message is the sentinel's own words, then a sentence a player can read: it
+// names no package and no member, and says a fact the inner error carried (who
+// is not dealt in, what the stake is, how far short) in words. member is who
+// moved, sitting the table they moved at, and refused what the verb's door
+// refused, so a refusal about "you" can say which.
+func translateTableAt(err error, member string, sitting tableplay.SittingData, refused doorRefusals) error {
+	for _, row := range tableSentences {
+		if errors.Is(err, row.inner) {
+			return tableRefusal(row.sentinel, row.words(tableWords{member: member, sitting: sitting, refused: refused}))
+		}
+	}
+	// Not a player's refusal: a table no verb made, a failing dice seam, a
+	// cancelled context. The cause stays after the sentence, in the module's %v
+	// pattern, so no inner sentinel is reachable and none is lost.
+	return fmt.Errorf("%w: %s: %v", ErrInvalidSession, wordsTableCannotBeUsed, err)
+}
+
+// tableRefusal is a refusal told as the sentinel's own words, then a sentence a
+// player can read.
+func tableRefusal(sentinel error, sentence string) error {
+	return fmt.Errorf("%w: %s", sentinel, sentence)
+}
+
+// noSuchTable is the one refusal for a table that is not there, and for one
+// that is there and cannot be seen: the same words, so no move can tell them
+// apart.
+func noSuchTable() error {
+	return tableRefusal(ErrNoTable, wordsNoSuchTable)
+}
+
+// badFaceWords says a turn was to a face the dice do not have, and which they do.
+func badFaceWords(sitting tableplay.SittingData) string {
+	if sides := sitting.Settings.Game.Rules.Sides; sides > 0 {
+		return fmt.Sprintf("No die has that face. Turn a die to a face from 1 to %d.", sides)
+	}
+
+	return "No die has that face."
+}
+
+// turnLimitWords says how many dice the seat has turned and that this is the
+// most the table's game allows. The number is the limit the sitting's turn
+// cheat writes; a refusal only comes at a written limit.
+func turnLimitWords(sitting tableplay.SittingData) string {
+	for _, cheat := range sitting.Settings.Game.Cheats {
+		if cheat.Kind == "turn" && cheat.UsesPerHand > 0 {
+			noun := "dice"
+			if cheat.UsesPerHand == 1 {
+				noun = "die"
+			}
+
+			return fmt.Sprintf("You have turned %d %s this hand, the most this table's game allows.", cheat.UsesPerHand, noun)
+		}
+	}
+
+	return "You have turned as many dice this hand as this table's game allows."
+}
+
+// notSeatedWords says why a member is refused as not seated: not at the table
+// at all, or seated but not dealt in to the hand being played.
+func notSeatedWords(member string, sitting tableplay.SittingData) string {
+	view, err := tableplay.ViewFor(sitting, member)
+	if err == nil && view.Hand != nil {
+		atTable := slices.ContainsFunc(view.Seats, func(s tableplay.SeatView) bool { return s.Member == member })
+		inHand := slices.ContainsFunc(view.Hand.Seats, func(s tableplay.HandSeatView) bool { return s.Member == member })
+		if atTable && !inHand {
+			return notDealtIn
+		}
+	}
+
+	return "You are not sitting at this table. Sit down first."
+}
 
 // coinWords is an amount of copper the way the web's wallet reads it
 // (src/utils/money.ts: formatMoney), largest coin first and gold the largest
