@@ -21,7 +21,7 @@ import (
 // everyVerb is the verbs a member can send at a table: the session's move
 // kinds (rulebooks/dnd5e/session/table_move.go), which a cheat is sent as turn
 // among.
-var everyVerb = []string{"sit", "leave", "sit_out", "sit_in", "deal", "roll", "keep", "show", "watch", "turn"}
+var everyVerb = []string{"sit", "leave", "sit_out", "sit_in", "deal", "roll", "keep", "show", "watch", "turn", "play_on"}
 
 // farLater is a time long after any roll of the walks, for a show no beat holds.
 var farLater = rolledAt.Add(1000 * time.Hour)
@@ -60,7 +60,7 @@ func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.Sittin
 		}
 	case "leave":
 		var out *tableplay.LeaveOutput
-		if out, err = playedLeave(ctx(), &tableplay.LeaveInput{Door: door, Data: data, Member: v.member, Roller: roller}); err == nil {
+		if out, err = tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: door, Data: data, Member: v.member, Roller: roller}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "sit_out", "sit_in":
@@ -70,7 +70,7 @@ func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.Sittin
 		}
 	case "deal":
 		var out *tableplay.DealOutput
-		if out, err = playedDeal(ctx(), &tableplay.DealInput{Door: door, Data: data, Member: v.member, Roller: roller, Checker: chk}); err == nil {
+		if out, err = tableplay.Deal(ctx(), &tableplay.DealInput{Door: door, Data: data, Member: v.member, Roller: roller, Checker: chk}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "roll":
@@ -94,12 +94,17 @@ func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.Sittin
 			}
 		}
 		var out *tableplay.KeepOutput
-		if out, err = playedKeep(ctx(), &tableplay.KeepInput{Door: door, Data: data, Member: v.member, Picks: picks, Roller: roller, Checker: chk}); err == nil {
+		if out, err = tableplay.Keep(ctx(), &tableplay.KeepInput{Door: door, Data: data, Member: v.member, Picks: picks, Roller: roller, Checker: chk}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "show":
 		var out *tableplay.ShowOutput
 		if out, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: door, Data: data, Member: v.member, At: v.at}); err == nil {
+			next, steps = out.Data, out.Steps
+		}
+	case "play_on":
+		var out *tableplay.PlayOnOutput
+		if out, err = tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Door: door, Data: data, Member: v.member, At: v.at, Roller: roller, Checker: chk}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "watch":
@@ -232,6 +237,9 @@ func (r reached) note(t *testing.T, data tableplay.SittingData) {
 		r["between hands"]++
 	case data.Cup != nil:
 		r["a roll under the cup"]++
+		if slices.ContainsFunc(data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == data.Cup.Seat }) {
+			r["a guard's roll waiting under his cup"]++
+		}
 		if beat {
 			r["a roll under the cup with a real beat"]++
 		}
@@ -344,6 +352,12 @@ func agree(t *testing.T, data tableplay.SittingData, label string, seed uint32) 
 				if _, took, err := tryVerb(t, data, v); took || !errors.Is(err, tableplay.ErrBeatNotPassed) {
 					t.Errorf("%s: %q's show before its NotBefore is not refused with ErrBeatNotPassed (%v)", label, member, err)
 				}
+			case verb == "play_on" && !offer.NotBefore.IsZero():
+				v := asOffered(*offer, member, seed)
+				v.at = offer.NotBefore.Add(-time.Nanosecond)
+				if _, took, err := tryVerb(t, data, v); took || err != nil {
+					t.Errorf("%s: %q's nudge a nanosecond before its NotBefore must change nothing and not be refused (took %v, %v)", label, member, took, err)
+				}
 			case verb == "keep" && offer.AtLeast > 1:
 				v := asOffered(*offer, member, seed)
 				v.picks = v.picks[:offer.AtLeast-1]
@@ -383,7 +397,7 @@ func TestWhatTheTableOffersItAccepts(t *testing.T) {
 		}
 	}
 	for _, kind := range []string{
-		"between hands", "a go to roll", "a roll under the cup", "a roll under the cup with a real beat", "a roll showing, to keep",
+		"between hands", "a go to roll", "a roll under the cup", "a guard's roll waiting under his cup", "a roll under the cup with a real beat", "a roll showing, to keep",
 		"a keep with fewer dice showing than the minimum", "a closed table", "a seat sitting out", "a barred member",
 		"a full table", "a seat watching", "a seat that has turned", "a lone seat to deal", "a guard unseated",
 	} {
@@ -476,13 +490,14 @@ func (w *seatsWalker) move() {
 		return
 	case 6, 7:
 		guard := w.data.Settings.Seats[w.pick(len(w.data.Settings.Seats))].Member
-		if out, err := playedUnseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: w.data, Member: guard, Roller: w.roller}); err == nil {
+		if out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: w.data, Member: guard, Roller: w.roller}); err == nil {
 			w.data = out.Data
 		}
 		return
 	}
 	// the seat on the go, or anyone, makes a move the table offers it.
-	if view, err := tableplay.ViewOf(w.data); err == nil && view.Hand != nil && view.Hand.Active != "" && w.pick(3) != 0 {
+	if view, err := tableplay.ViewOf(w.data); err == nil && view.Hand != nil && view.Hand.Active != "" && w.pick(3) != 0 &&
+		!slices.ContainsFunc(w.data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == view.Hand.Active }) {
 		member = view.Hand.Active
 	}
 	offers := offeredOf(w.t, w.data, member)
@@ -494,6 +509,9 @@ func (w *seatsWalker) move() {
 	}
 	offer := offers[w.pick(len(offers))]
 	for _, o := range offers {
+		if o.Name == "play_on" && w.pick(5) != 0 {
+			offer = o // a guard's wait is mostly played on, so the walk gets past it
+		}
 		if o.Name == "deal" && w.pick(3) != 0 {
 			offer = o // a table between hands mostly deals the next one
 		}
