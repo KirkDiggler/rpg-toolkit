@@ -95,7 +95,12 @@ func Say(in *SayInput) (*SayOutput, error) {
 		return out, nil
 	}
 	again, _ := lookup(PlaceAgain, wordAgain)
-	v, err := oneOf(again, top[wordAgain], wordAgain)
+	written, ok := top[wordAgain]
+	if !ok {
+		// A mark that does not say: a second giving finds it already held.
+		written = jsontext.Value(`"` + string(AgainIgnored) + `"`)
+	}
+	v, err := oneOf(again, written, wordAgain)
 	if err != nil {
 		return nil, err
 	}
@@ -108,6 +113,10 @@ func Say(in *SayInput) (*SayOutput, error) {
 	})
 
 	var sentence strings.Builder
+	if len(changes) == 0 {
+		// A mark (a name and an end): it is held and changes nothing.
+		changes = []string{"changes nothing while it is held"}
+	}
 	sentence.WriteString(out.Name + ": " + strings.Join(changes, "; ") + ". ")
 	if len(given) > 0 {
 		sentence.WriteString(upperFirst(strings.Join(given, "; ")) + ". ")
