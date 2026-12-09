@@ -11,6 +11,7 @@ package encounter
 // `drunk` is OUR placeholder, not the operator's content.
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -25,7 +26,14 @@ const stsLine = "Hic!"
 // the party, alice among the members.
 func stsHall(t *testing.T, states map[string]machine.State, down ...MemberID) *Encounter {
 	t.Helper()
-	g := soGuardIn(t, nil)
+
+	return stsHallGiving(t, states, nil, down...)
+}
+
+// stsHallGiving is [stsHall] with the consequences a state's entering gives.
+func stsHallGiving(t *testing.T, states map[string]machine.State, outcomes map[string][]Consequence, down ...MemberID) *Encounter {
+	t.Helper()
+	g := soGuardIn(t, outcomes)
 	g.Behaviors.Instances[0].Instance.Recipe = *recipe(t, "calm", states)
 	table := holds()
 	table["alarm"] = []Answer{{Weight: 1, Say: stsLine, Loudness: string(LoudnessShout)}}
@@ -167,4 +175,33 @@ func TestARowAnswersAStatusThatNothingGave(t *testing.T) {
 	enc := stsHall(t, stsSteps(beatStatusEnded("drunk"), "", machine.Act{Pick: "alarm"}))
 	land(t, enc, soGuard, StatusChange{ID: "drunk", Ended: true})
 	require.Equal(t, 1, stsSaid(t, enc), "his row on the end spoke once, with no giver")
+}
+
+// THE LOOP GUARD: one pass per verb. His `loud` gives himself `rowdy` on
+// entering; `rowdy` is due for the session to apply as always, and lands no
+// moment in this verb (his step on `status_given:rowdy` waits for his next
+// step), with a record-only entry saying what was not landed.
+func TestAStateThatGivesAStatusOnEnteringLandsNoSecondMoment(t *testing.T) {
+	states := map[string]machine.State{
+		"calm":  {Transitions: []machine.Transition{{On: beatStatusGiven("drunk"), To: "loud"}}},
+		"loud":  {Transitions: []machine.Transition{{On: beatStatusGiven("rowdy"), To: "rowdy"}}},
+		"rowdy": {},
+	}
+	enc := stsHallGiving(t, states, map[string][]Consequence{"loud": {{ApplyStatus: &StatusGrant{
+		ID: "rowdy", Status: json.RawMessage(`{"name":"Rowdy (placeholder)"}`), To: WhoItself}}}})
+	require.False(t, enc.HasDueStatuses(), "positive first: nothing is due before the verb")
+
+	out := land(t, enc, soGuard, StatusChange{ID: "drunk", Giver: "alice"})
+
+	require.Equal(t, "loud", stateOf(enc, soGuard), "he entered loud and did not step again in this verb")
+	require.Len(t, out.GivenDuring, 1)
+	require.Equal(t, "rowdy", out.GivenDuring[0].Status.Grant.ID)
+	require.True(t, enc.HasDueStatuses(), "the giving is still due, for the session to apply as always")
+	var cut []map[string]any
+	for _, beat := range landRecord(t, enc, BeatStatusLandingCut) {
+		cut = append(cut, beat)
+	}
+	require.Len(t, cut, 1, "one record-only entry names what was not landed")
+	require.Equal(t, "rowdy", cut[0]["status"])
+	require.Equal(t, string(soGuard), cut[0]["member"])
 }
