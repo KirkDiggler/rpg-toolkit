@@ -30,6 +30,8 @@ type recordingHost struct {
 	// doFault makes a change kind fail with an error that is no refusal: a store
 	// down, a context cancelled.
 	doFault map[string]error
+	// doNothing makes a change kind answer nothing at all (a nil Done, no error).
+	doNothing map[string]bool
 	// spendOnWould makes the host spend the game's budget while it is only being
 	// asked "would you?", as a host that did the change too early would.
 	spendOnWould bool
@@ -94,6 +96,9 @@ func (h *recordingHost) Do(ctx context.Context, in *tableplay.Request) (*tablepl
 	h.dos = append(h.dos, note(in))
 	if err, ok := h.doFault[in.Kind]; ok {
 		return nil, err
+	}
+	if h.doNothing[in.Kind] {
+		return nil, nil //nolint:nilnil // the fixture is a host that answers nothing
 	}
 	if why, ok := h.doRefuse[in.Kind]; ok {
 		return &tableplay.Done{Refused: why}, nil

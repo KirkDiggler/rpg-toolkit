@@ -433,3 +433,26 @@ func TestAHostThatSpendsTheBudgetInWouldIsCaught(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "took 2 uses", "the use was spent twice and the table says so")
 }
+
+// A Do that answers NOTHING (no Done, no error) is a fault too: the failed save
+// stands, the record carries the fixed sentence, and the caller is handed a fault
+// to decide on. (A test that could not be red: the mutant that does not record a nil
+// Done as a fault fails it.)
+func TestADoThatAnswersNothingIsAFault(t *testing.T) {
+	data := threePlayers(t)
+	host := fullHost(t, newSaveChecker(t, map[string][]int{"alice": {1}}))
+	host.doNothing = map[string]bool{tableplay.KindGiveStatus: true}
+	out, err := drinkVia(t, data, "alice", host)
+	require.NoError(t, err, "the save stands")
+	assert.Contains(t, kinds(out.Steps), tableplay.StepFolded)
+	require.Len(t, out.Faults, 1, "an answer of nothing is a fault")
+	assert.Equal(t, tableplay.KindGiveStatus, out.Faults[0].Kind)
+	require.Error(t, out.Faults[0].Err)
+	var detail string
+	for _, st := range out.Steps {
+		if st.Kind == tableplay.StepStatusRefused {
+			detail = st.Detail[0]
+		}
+	}
+	assert.Equal(t, `the host could not make "give_status" ({"id":"tipsy"}): the change was not made`, detail)
+}
