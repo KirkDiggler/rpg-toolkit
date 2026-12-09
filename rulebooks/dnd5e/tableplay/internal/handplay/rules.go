@@ -77,6 +77,14 @@ func (r Rules) Clone() Rules {
 	out.Play.Moves = cloneNil(r.Play.Moves)
 	for i := range out.Play.Moves {
 		out.Play.Moves[i].When = cloneNil(out.Play.Moves[i].When)
+		if a := out.Play.Moves[i].Ask; a != nil {
+			c := cloneRequest(*a)
+			out.Play.Moves[i].Ask = &c
+		}
+	}
+	out.Play.On = cloneNil(r.Play.On)
+	for i := range out.Play.On {
+		out.Play.On[i].Request = cloneRequest(out.Play.On[i].Request)
 	}
 	out.Play.Scores = cloneNil(r.Play.Scores)
 	out.FailStatus = maps.Clone(r.FailStatus)
@@ -85,6 +93,14 @@ func (r Rules) Clone() Rules {
 		out.Verbs[i].From = cloneNil(out.Verbs[i].From)
 	}
 	return out
+}
+
+// cloneRequest is a request with a body of its own: the game hands a body back
+// byte for byte, so a copy that shared it would let one table's tampering reach
+// another's.
+func cloneRequest(r game.Request) game.Request {
+	r.Body = cloneNil(r.Body)
+	return r
 }
 
 func cloneNil[S ~[]E, E any](s S) S {
