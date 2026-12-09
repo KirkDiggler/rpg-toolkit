@@ -58,3 +58,47 @@ func (s *ConcentrationKeeperSuite) TestAMarksStatusRowSaysItChangesNothing() {
 	s.Equal(conditions.MarkDetail, mark[0].Detail)
 	s.NotContains(mark[0].Detail, "configured effects")
 }
+
+// THE carrying GUARD (the review's surviving mutant): an application is a mark
+// only when NO recipient on the sheet carries a part. Contrived but real: an
+// application with a recipient that carries a part and another that carries
+// none, both held here, is not a mark, and its row keeps the sentence it always
+// had. (Mutant, run: markApplications without its `carrying` check fails this.)
+func (s *ConcentrationKeeperSuite) TestAnApplicationWithABenefitIsNotAMarkWhateverElseItHolds() {
+	two := 2
+	prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{
+		ID: "mixed:bard-1", CoordinatorID: "bard-1",
+		Origin:   dndevents.ConditionOrigin{Ref: core.Ref{Module: "site", Type: "statuses", ID: "mixed"}, EntityID: "bard-1"},
+		Existing: []conditions.ParticipantConditions{{MemberID: "bard-1"}, {MemberID: "bard-2"}},
+		Spec: conditions.ApplicationSpec{Name: "Mixed (placeholder)",
+			CoordinatorParts: []effects.PartDeclaration{{Key: "ends", Kind: effects.KindLapse, OnTerminal: generic.EndApplication}},
+			Recipients: []conditions.RecipientSpec{
+				{MemberID: "bard-1", Ref: refs.Conditions.LinkedEffects().String(), AddressSourceID: "a1", Lifetime: conditions.LifetimeShared,
+					Parts: []effects.PartDeclaration{{Key: "hp", Kind: effects.KindHitPointMaximum, Amount: &generic.Amount{Fixed: &two}, OnTerminal: generic.EndPart}}},
+				{MemberID: "bard-2", Ref: refs.Conditions.LinkedEffects().String(), AddressSourceID: "a2", Lifetime: conditions.LifetimeShared,
+					Parts: []effects.PartDeclaration{}},
+			}}})
+	s.Require().NoError(err)
+	owner, err := conditions.CreateApplication(&conditions.CreateApplicationInput{Prepared: prepared})
+	s.Require().NoError(err)
+	data := s.bardData()
+	held := []dndevents.ConditionBehavior{owner.Condition}
+	for i := range 2 {
+		made, err := conditions.CreateRecipient(&conditions.CreateRecipientInput{Prepared: prepared, SpecIndex: i})
+		s.Require().NoError(err)
+		held = append(held, made.Condition)
+	}
+	for _, condition := range held {
+		raw, err := condition.ToJSON()
+		s.Require().NoError(err)
+		data.Conditions = append(data.Conditions, raw)
+	}
+	loaded, err := Load(s.ctx, data)
+	s.Require().NoError(err)
+	status, err := loaded.StatusView(&StatusViewInput{})
+	s.Require().NoError(err)
+	s.Require().NotEmpty(status.View.Conditions)
+	for _, row := range status.View.Conditions {
+		s.NotEqual(conditions.MarkDetail, row.Detail, "an application with a benefit is not a mark: %s", row.Name)
+	}
+}
