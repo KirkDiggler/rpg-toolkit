@@ -67,6 +67,15 @@ func (r refusedStatus) Error() string { return r.reason }
 // The status must be one the site declares (one a line or a creature's state of
 // the site can give), and the rules must take it for the member now.
 func (s *tableStatuses) Give(ctx context.Context, in *tableplay.GiveStatus) error {
+	// A CONTEXT THAT ENDED IS A FAILURE OF THE VERB, never a refusal of the status
+	// ("could not be given just now" would leave the failed save standing on a
+	// move the host then cannot finish). The table treats every error from Give as
+	// a refusal, so the giver keeps this one and the host fails the verb on it.
+	if err := ctx.Err(); err != nil {
+		s.fault = err
+
+		return err
+	}
 	grant, declared := s.declared(in.Status)
 	if !declared {
 		return refusedStatus{reasonNotDeclared}

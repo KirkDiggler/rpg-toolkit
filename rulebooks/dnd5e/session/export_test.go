@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -311,6 +312,9 @@ func (m *Manager) NewTableCheckerForTest(ctx context.Context, sessionID string) 
 // this slice's save and status seams are proven through the verb that calls them.
 // in.Kind is ignored; the move is the game's own word.
 func (m *Manager) PlayForTest(ctx context.Context, in *TableMoveInput, move string) (*TableMoveOutput, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("table move: %w", err)
+	}
 	release, lockErr := m.acquireSession(ctx, in.Session)
 	if lockErr != nil {
 		return nil, lockErr

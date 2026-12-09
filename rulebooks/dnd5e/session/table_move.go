@@ -138,6 +138,11 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	if in == nil {
 		return nil, fmt.Errorf("table move: %w", ErrNilInput)
 	}
+	// A client that has already gone is refused before anything is read or rolled:
+	// once the lock is held the move can no longer be cancelled.
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("table move: %w", err)
+	}
 	release, lockErr := m.acquireSession(ctx, in.Session)
 	if lockErr != nil {
 		return nil, lockErr
@@ -157,14 +162,14 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 var tableMoveTimeout = 30 * time.Second
 
 // tableMoveContext is the context a table move runs on once it holds the
-// session's lock. THE SCAFFOLD: it only adds the server's timeout, and the
-// client's cancel still reaches the move. A verb's length depends on what it rolled (a failed save
+// session's lock: THE CLIENT'S CANCEL NO LONGER REACHES IT, and the server's own
+// timeout does. A verb's length depends on what it rolled (a failed save
 // that gives a status runs longer than a pass), so a client who can cancel at a
 // chosen moment could turn a failure into a no-op and retry for a fresh die.
 // EVERY ENTRY THAT RUNS A TABLE MOVE takes its context from here, after the
 // lock: Manager.TableMove, and S19f's production entry for a game's move.
 func tableMoveContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(ctx, tableMoveTimeout)
+	return context.WithTimeout(context.WithoutCancel(ctx), tableMoveTimeout)
 }
 
 // tableVerb is the one tableplay verb a table move calls, with the session's
@@ -695,6 +700,9 @@ func (m *Manager) leaveTables(
 			if err != nil {
 				// A leaver's refusal here is no player's move: the caller is an
 				// Exit or End, so no "you" sentence is told, only the cause.
+				return fmt.Errorf("%w: %v", ErrInvalidSession, err)
+			}
+			if err := seams.statuses.failure(); err != nil {
 				return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 			}
 			if err := applyWallets(ctx, scope, sheets, held, out.Wallets); err != nil {
