@@ -261,24 +261,42 @@ func TestItCatchesTheFirstGuardsPalm(t *testing.T) {
 	require.Equal(t, "guard-b", spotted[at].Seat)
 }
 
-// TestItIsOnceNotStanding: the mark is for the next hand only. The hand after it
-// rolls no watch unless he presses Watch again.
-func TestItIsOnceNotStanding(t *testing.T) {
-	w, data := betweenHands(t)
-	marked, err := watchAs(data, "ana", w.checker)
+// playTiedHand deals the next hand as ana and plays it to its settle: every die a
+// three, so the hand ties and ends in the ordinary way (not called off).
+func playTiedHand(t *testing.T, data tableplay.SittingData, c *fakeChecker) tableplay.SittingData {
+	t.Helper()
+	dealt, err := playedDeal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: openDoor(), Roller: threes{}, Checker: c})
 	require.NoError(t, err)
-	w.checker.totals["ana|perception"] = []int{17}
-	dealt, err := dealNext(w, marked.Data, w.teller)
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: dealt.Data, Member: "ana", Roller: threes{}})
 	require.NoError(t, err)
-	require.Equal(t, 1, perceptionAsks(w.checker, "ana"), "positive first: the first deal rolled it")
+	rolled.Data = showIt(t, rolled.Data, "ana")
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
+		Door: openDoor(), Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: threes{}, Checker: c,
+	})
+	require.NoError(t, err)
+	require.Nil(t, mustView(kept.Data).Hand, "the hand settled")
 
-	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: dealt.Data, Door: w.door})
+	return kept.Data
+}
+
+// TestItIsOnceNotStanding: the mark is for the next hand only. A hand that ends
+// in the ordinary way spends it, and the hand after rolls no watch unless he
+// presses Watch again. (A hand CALLED OFF gives it back: see
+// TestACalledOffHandGivesTheMarkedWatchBack.)
+func TestItIsOnceNotStanding(t *testing.T) {
+	c := newChecker(t)
+	c.totals["ana|perception"] = []int{17}
+	data := playTiedHand(t, newTable(t, messHall(), "ana"), c)
+	marked, err := watchAs(data, "ana", c)
 	require.NoError(t, err)
-	again, err := dealNext(w, called.Data, w.teller)
-	require.NoError(t, err)
-	require.Equal(t, 1, perceptionAsks(w.checker, "ana"), "the next deal rolls nothing")
-	require.Zero(t, watchOf(t, again.Data, "ana"))
-	require.True(t, offersWatch(t, called.Data, "ana"), "and Watch is offered to press again")
+	require.Equal(t, 1, scoreOf(t, marked.Data, "watch-next", "ana"), "positive first: marked for the second hand")
+
+	second := playTiedHand(t, marked.Data, c)
+	require.Equal(t, 1, perceptionAsks(c, "ana"), "the second deal rolled it")
+	require.Zero(t, scoreOf(t, second, "watch-next", "ana"), "and spent it")
+	playTiedHand(t, second, c)
+	require.Equal(t, 1, perceptionAsks(c, "ana"), "the third deal rolls nothing")
+	require.True(t, offersWatch(t, second, "ana"), "and Watch is offered to press again")
 }
 
 // TestTheMarkWaitsForTheHandHePlays: a mark is spent only by a hand he is dealt
