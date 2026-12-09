@@ -315,6 +315,7 @@ func dealCandidatesOf(data tableplay.SittingData) []core.EntityID {
 // accepted with exactly its AtLeast picks and refused with one fewer.
 func agree(t *testing.T, data tableplay.SittingData, label string, seed uint32) {
 	t.Helper()
+	stuckTable(t, data, label)
 	// the seat on the go, another seat, a seat that may not be in the hand, a
 	// guard's seat, a member who is not seated, and no one.
 	for _, member := range []string{"ana", "bo", "cy", "guard-a", "stranger", ""} {
@@ -381,7 +382,7 @@ var walkSeeds = []uint32{1, 2, 3, 5, 6, 13, 16, 21}
 
 func TestWhatTheTableOffersItAccepts(t *testing.T) {
 	seen := reached{}
-	turnPairsTried, turnPairsTaken = 0, 0
+	turnPairsTried, turnPairsTaken, stuckTableChecks = 0, 0, 0
 	sweptTurns = map[string]bool{}
 	sweptCups = map[int]bool{}
 	for _, seed := range walkSeeds {
@@ -403,6 +404,7 @@ func TestWhatTheTableOffersItAccepts(t *testing.T) {
 	} {
 		require.Positive(t, seen[kind], "the walks reached %s", kind)
 	}
+	require.Positive(t, stuckTableChecks, "the walks stood at points where a guard's go was held, and looked for a stuck table")
 	require.Positive(t, turnPairsTaken, "the walks took some listed turn of a die to a face, so the turn walk looked at something")
 	require.Greater(t, turnPairsTried, turnPairsTaken, "the walks also tried turns the table refuses")
 	require.GreaterOrEqual(t, len(sweptCups), 3, "the turn sweep covered a cheat offered with at least three cup sizes: %v", sweptCups)
@@ -488,6 +490,25 @@ func (w *seatsWalker) move() {
 			w.data = next
 		}
 		return
+	case 8, 9, 10:
+		// a player walks away, or is unseated by the host, while a guard's roll
+		// waits: the hand must not be left with nobody to nudge it.
+		if w.data.Cup != nil && slices.ContainsFunc(w.data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == w.data.Cup.Seat }) {
+			var players []string
+			for _, seat := range w.data.Seats {
+				if !slices.ContainsFunc(w.data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == string(seat) }) {
+					players = append(players, string(seat))
+				}
+			}
+			if len(players) > 0 {
+				member = players[w.pick(len(players))]
+			}
+			if out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: w.data, Member: member, Roller: w.roller}); err == nil {
+				w.data = out.Data
+				leftDuringWait++
+			}
+		}
+		return
 	case 6, 7:
 		guard := w.data.Settings.Seats[w.pick(len(w.data.Settings.Seats))].Member
 		if out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: w.data, Member: guard, Roller: w.roller}); err == nil {
@@ -522,4 +543,28 @@ func (w *seatsWalker) move() {
 	if next, _, err := tryVerb(w.t, w.data, asOffered(offer, member, w.seed+w.n)); err == nil {
 		w.data = next
 	}
+}
+
+// stuckTableChecks counts the points where a guard's go was due, so the walk can
+// say it looked at the property.
+var stuckTableChecks, leftDuringWait int
+
+// stuckTable is the property that the table cannot get stuck: whenever a hand is
+// open and a guard's go is held (his roll under his cup, on the go), at least one
+// seated member is offered the nudge that carries it on.
+func stuckTable(t *testing.T, data tableplay.SittingData, label string) {
+	t.Helper()
+	view, err := tableplay.ViewOf(data)
+	require.NoError(t, err)
+	if view.Hand == nil || data.Cup == nil || view.Hand.Active != data.Cup.Seat ||
+		!slices.ContainsFunc(data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == data.Cup.Seat }) {
+		return
+	}
+	stuckTableChecks++
+	for _, seat := range data.Seats {
+		if _, ok := playOnOf(offeredOf(t, data, string(seat))); ok {
+			return
+		}
+	}
+	t.Errorf("%s: a hand is open and %s's go is held, and no seated member is offered the nudge: the table is stuck", label, data.Cup.Seat)
 }
