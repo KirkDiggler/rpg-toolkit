@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/npc"
 	"github.com/KirkDiggler/rpg-toolkit/play/interrupt"
@@ -131,6 +132,12 @@ type ExitInput struct {
 
 	// Member is the departing member.
 	Member string
+
+	// At is the time of the exit. THE HOST MUST SET IT FROM ITS OWN CLOCK, as
+	// it binds Member; a time a client sent is never read. It stamps the cup of
+	// a guard whose roll the departure puts down, so his wait is the same
+	// length as after any other move (a deal, a keep and a leave need it too).
+	At time.Time
 }
 
 // ExitOutput reports the departure and what the member took with them.
