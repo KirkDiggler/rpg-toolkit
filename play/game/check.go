@@ -24,6 +24,7 @@ const (
 	fieldUntil = "until"
 	fieldSteps = "steps"
 	fieldFrom  = "from"
+	fieldRaise = "raise"
 )
 
 // stepFields says which optional fields each step word may carry. A field on
@@ -33,7 +34,7 @@ var stepFields = map[StepWord]map[string]bool{
 	StepOpen:   {fieldCost: true, fieldInto: true},
 	StepTurns:  {fieldMoves: true, fieldDone: true, fieldUntil: true},
 	StepRound:  {fieldMoves: true, fieldUntil: true},
-	StepRepeat: {fieldSteps: true, fieldUntil: true},
+	StepRepeat: {fieldSteps: true, fieldUntil: true, fieldRaise: true},
 	StepSettle: {fieldFrom: true},
 }
 
@@ -47,7 +48,8 @@ var stepFields = map[StepWord]map[string]bool{
 // (only players-left and reaches on a shared score are allowed there); an Into, From or Until-reaches that names a
 // per-player score; a step field on a word that does not carry it (named with
 // the word); an open with no Cost or Into, a setup with no Do, a turns with no
-// Done, a repeat with no Steps or Until, a settle with no From; a step naming a
+// Done, a repeat with no Steps or Until, a settle with no From; a repeat's Raise that names no score, a per-player
+// score or an amount not above zero; a step naming a
 // move the definition lacks; a turns or round step that offers no OnTurn move
 // (its goes could never end); a move no step offers; and, when the game has a
 // settle step, an empty winner or tie rule, naming it and listing what may be
@@ -143,9 +145,9 @@ func (c *checker) steps(steps []Step) error {
 		}
 		present := map[string]bool{
 			fieldDo: len(s.Do) > 0, fieldCost: s.Cost != "", fieldInto: s.Into != "", fieldMoves: len(s.Moves) > 0,
-			fieldDone: len(s.Done) > 0, fieldUntil: len(s.Until) > 0, fieldSteps: len(s.Steps) > 0, fieldFrom: s.From != "",
+			fieldDone: len(s.Done) > 0, fieldUntil: len(s.Until) > 0, fieldSteps: len(s.Steps) > 0, fieldFrom: s.From != "", fieldRaise: len(s.Raise) > 0,
 		}
-		for _, field := range []string{fieldCost, fieldInto, fieldDo, fieldMoves, fieldDone, fieldUntil, fieldSteps, fieldFrom} {
+		for _, field := range []string{fieldCost, fieldInto, fieldDo, fieldMoves, fieldDone, fieldUntil, fieldSteps, fieldFrom, fieldRaise} {
 			if present[field] && !allowed[field] {
 				return fmt.Errorf("%w: field %q is written on a %q step, which does not carry it", ErrBadDefinition, field, s.Word)
 			}
@@ -196,6 +198,14 @@ func (c *checker) step(s Step) error {
 	case StepRepeat:
 		if err := need(len(s.Steps) > 0, "steps"); err != nil {
 			return err
+		}
+		for _, r := range s.Raise {
+			if err := sharedScore("raises", r.Score); err != nil {
+				return err
+			}
+			if r.Amount <= 0 {
+				return fmt.Errorf("%w: step %q raises %q by %d; a raise adds an amount above zero", ErrBadDefinition, s.Word, r.Score, r.Amount)
+			}
 		}
 		if err := need(len(s.Until) > 0, "until tests"); err != nil {
 			return err

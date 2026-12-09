@@ -66,6 +66,13 @@ type Test struct {
 	N     int      `json:"n,omitempty"`
 }
 
+// Raise names a shared score a repeat raises, and by how much: a fixed amount,
+// no arithmetic beyond it.
+type Raise struct {
+	Score  string `json:"score"`
+	Amount int    `json:"amount"`
+}
+
 // Step is one step of a game, written in a step word. Which fields a word
 // may carry is checked by Check:
 //
@@ -79,6 +86,8 @@ type Test struct {
 //	        Until   when the whole step ends early (optional)
 //	repeat  Steps   the steps run again and again
 //	        Until   when the repeat ends, read each time its last step ends
+//	        Raise   shared scores raised by a fixed amount each time the
+//	                steps begin again (not the first time)
 //	settle  From    the shared score split among the winners; what does not
 //	                divide stays in it
 type Step struct {
@@ -91,6 +100,7 @@ type Step struct {
 	Into  string   `json:"into,omitempty"`
 	Do    []string `json:"do,omitempty"`
 	From  string   `json:"from,omitempty"`
+	Raise []Raise  `json:"raise,omitempty"`
 }
 
 // Move is a move a player may be offered. When lists the tests that must hold,
@@ -176,6 +186,7 @@ func cloneSteps(in []Step) []Step {
 		out[i].Do = slices.Clone(out[i].Do)
 		out[i].Done = slices.Clone(out[i].Done)
 		out[i].Until = slices.Clone(out[i].Until)
+		out[i].Raise = slices.Clone(out[i].Raise)
 		out[i].Steps = cloneSteps(out[i].Steps)
 	}
 	return out
