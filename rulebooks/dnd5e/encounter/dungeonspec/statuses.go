@@ -30,7 +30,8 @@ import (
 //	      - ends_on: run
 //	    again: ignored
 //
-// A status writes `name`, and `changes`, `when_given`, or both.
+// A status writes `name`, and `changes`, `when_given`, both, or neither with
+// an end (a mark: rpg-project#1653).
 //
 //   - With `changes` written, it holds something: `changes` and `maintenance`
 //     are non-empty lists, `again` is written, and `when_given`, when written,
@@ -40,6 +41,10 @@ import (
 //     refused, since nothing ends it and every giving does its `when_given`.
 //     An entry of `when_given` may be a bare word (`- fade_out`), carried as
 //     the string it is.
+//   - Without `changes` or `when_given`, it is only a name and an end — a mark
+//     a guard (`status:<name>`) or a row's condition reads, held until its
+//     `maintenance` ends it: `maintenance` is a non-empty list and `again` is
+//     refused (a mark is held or not).
 //
 // THIS FILE JUDGES THE SHAPE, NOT THE WORDS INSIDE IT. The top-level words
 // are settled; what may stand inside `changes`, `maintenance` and `when_given`
@@ -122,7 +127,16 @@ func statusesDeclared(statuses map[string]StatusSpec, add errSink) map[string]bo
 				add(at+"."+statusAgain, "a status says what a second giving does: write again")
 			}
 		case !whenGivenWritten:
-			add(at+"."+statusChanges, "a status needs changes, when_given, or both: what it changes while held, or what it does when given")
+			// Only a name and an end (rpg-project#1653, rulings 34-36): a mark
+			// held until its end, read by a guard or a row's condition.
+			if !maintenanceWritten {
+				add(at+"."+statusMaintenance, "a status that changes nothing needs an end: write maintenance, what ends it")
+			} else if items, ok := st[statusMaintenance].([]any); !ok || len(items) == 0 {
+				add(at+"."+statusMaintenance, "a status needs maintenance as a non-empty list: what ends the status")
+			}
+			if againWritten {
+				add(at+"."+statusAgain, "a status that changes nothing is a mark, held or not: remove again")
+			}
 		default:
 			// It holds nothing: nothing ends it, and every giving does its
 			// when_given.
