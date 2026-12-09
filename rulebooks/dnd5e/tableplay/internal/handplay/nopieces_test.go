@@ -4,11 +4,13 @@
 package handplay_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
@@ -73,4 +75,125 @@ func TestAMoveWithVerbsButNoPiecesIsRefused(t *testing.T) {
 	require.ErrorIs(t, err, handplay.ErrBadRules)
 	assert.Contains(t, err.Error(), "Verbs", "the message names the field")
 	assert.Contains(t, err.Error(), "no pieces", "and why: there is nothing for a verb to act on")
+}
+
+// attempt has the seat try, then answers the ask with the number.
+func attempt(t *testing.T, tb *handplay.Table, p core.EntityID, total int) []handplay.Event {
+	t.Helper()
+	out, err := tb.Move(&handplay.MoveInput{Player: p, Move: "try", At: t0})
+	require.NoError(t, err)
+	require.Equal(t, game.WaitAsk, out.Next.Kind, "the move asks")
+	ans, err := tb.Answer(&handplay.AnswerInput{Player: p, Key: "check", Total: total})
+	require.NoError(t, err)
+	return append(out.Events, ans.Events...)
+}
+
+func noPiecesTable(t *testing.T) *handplay.Table {
+	t.Helper()
+	tb, err := handplay.New(&handplay.NewInput{Rules: noPieces()})
+	require.NoError(t, err)
+	return tb
+}
+
+func TestTheDrinkingContestPlaysThroughHandplay(t *testing.T) {
+	tb := noPiecesTable(t)
+	opening := opened(t, tb, 20, alice, bram, cora)
+	assert.Equal(t, []handplay.EventKind{handplay.HandOpened, handplay.TurnStarted}, kinds(opening[len(opening)-2:]))
+	hand, err := tb.Hand()
+	require.NoError(t, err)
+	assert.Equal(t, 60, hand.Pot)
+	assert.Equal(t, alice, hand.Active, "the first seat is to act")
+
+	// round one, the bar at 10: bram answers below it and is out.
+	off, err := tb.Offered(&handplay.OfferedInput{Player: alice})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"try"}, off)
+	assert.Equal(t, []handplay.EventKind{handplay.SeatDone, handplay.TurnStarted}, kinds(attempt(t, tb, alice, 12)))
+	out := attempt(t, tb, bram, 9)
+	assert.Contains(t, kinds(out), handplay.SeatFolded, "an answer below the bar puts the seat out")
+	assert.NotContains(t, kinds(out), handplay.SeatDone, "a seat that is out has no go to end")
+	attempt(t, tb, cora, 15)
+
+	// round two, the bar raised to 11: only alice and cora are still in.
+	bar, err := tb.Score("bar", "")
+	require.NoError(t, err)
+	assert.Equal(t, 11, bar, "the bar rose for the second round")
+	hand, err = tb.Hand()
+	require.NoError(t, err)
+	require.Len(t, hand.Seats, 2)
+	assert.Equal(t, alice, hand.Active)
+	assert.Contains(t, kinds(attempt(t, tb, alice, 10)), handplay.SeatFolded)
+	assert.Equal(t, game.WaitMoves, wait(t, tb).Kind, "cora has still to take her go")
+	events := attempt(t, tb, cora, 11)
+	assert.Equal(t, game.WaitSettle, wait(t, tb).Kind, "the last one in is left")
+	assert.Contains(t, kinds(events), handplay.HandReady)
+	hand, err = tb.Hand()
+	require.NoError(t, err)
+	assert.True(t, hand.Ready)
+	assert.Equal(t, []handplay.SeatView{{Seat: cora, Done: false}}, hand.Seats, "no pieces: a seat shows no faces and no total")
+
+	res, err := tb.Settle(&handplay.SettleInput{})
+	require.NoError(t, err)
+	assert.Equal(t, []core.EntityID{cora}, res.Winners)
+	assert.Equal(t, []game.Share{{Player: cora, Amount: 60}}, res.Shares, "the last one in takes the pot")
+	_, err = tb.Hand()
+	require.ErrorIs(t, err, handplay.ErrNotNow, "the hand is over")
+}
+
+func TestEveryoneOutAtOnceVoidsAHandWithNoPieces(t *testing.T) {
+	tb := noPiecesTable(t)
+	opened(t, tb, 20, alice, bram, cora)
+	// positive first: with one passing, the hand goes on to a second round.
+	attempt(t, tb, alice, 12)
+	attempt(t, tb, bram, 12)
+	events := attempt(t, tb, cora, 1)
+	hand, err := tb.Hand()
+	require.NoError(t, err, "alice and bram are still in, so the hand is open")
+	require.Len(t, hand.Seats, 2)
+	assert.NotContains(t, kinds(events), handplay.HandVoided)
+
+	tb = noPiecesTable(t)
+	opened(t, tb, 20, alice, bram, cora)
+	attempt(t, tb, alice, 1)
+	attempt(t, tb, bram, 1)
+	events = attempt(t, tb, cora, 1)
+	assert.Contains(t, kinds(events), handplay.HandVoided, "nobody is left")
+	_, err = tb.Hand()
+	require.ErrorIs(t, err, handplay.ErrNotNow)
+	assert.Equal(t, 60, scoreOf(t, tb, "pot"), "the pot stays for the next hand")
+}
+
+func TestNoBoardIsSavedForAGameWithNoPieces(t *testing.T) {
+	tb := noPiecesTable(t)
+	opened(t, tb, 20, alice, bram, cora)
+	attempt(t, tb, alice, 12)
+
+	data := tb.ToData()
+	require.NotNil(t, data.Game)
+	require.NotNil(t, data.Clock, "positive first: a hand is open, so its clock is saved")
+	assert.Nil(t, data.Board, "there is no board to save")
+	raw, err := json.Marshal(data)
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), `"board"`)
+	assert.Contains(t, string(raw), `"clock"`)
+
+	var back handplay.Data
+	require.NoError(t, json.Unmarshal(raw, &back))
+	loaded, err := handplay.Load(back, noPieces())
+	require.NoError(t, err)
+	assert.Equal(t, data, loaded.ToData())
+	hand, err := loaded.Hand()
+	require.NoError(t, err, "the loaded table has its hand open")
+	assert.Equal(t, bram, hand.Active)
+	attempt(t, loaded, bram, 15)
+	attempt(t, loaded, cora, 15)
+	assert.Equal(t, 11, scoreOf(t, loaded, "bar"), "the raised bar is held across the save")
+
+}
+
+func scoreOf(t *testing.T, tb *handplay.Table, name string) int {
+	t.Helper()
+	n, err := tb.Score(name, "")
+	require.NoError(t, err)
+	return n
 }
