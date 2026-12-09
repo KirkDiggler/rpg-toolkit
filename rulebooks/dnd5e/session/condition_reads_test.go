@@ -128,3 +128,14 @@ func TestASiteStatusWithAConditionsIdIsRefusedAtTheSessionsContentCheck(t *testi
 		Message: "`blessed` is a condition of the rules; a site's own status needs another id",
 	}}, out.Refusals)
 }
+
+// THE MONSTER READ, through the same path: a creature of the site holds what
+// the rulebook gives every combatant, and a site status given to it, and reads
+// both. (Mutant, run: monsterHeldReads leaving HeldConditions unfilled fails
+// this.)
+func TestAMonstersConditionsAreReadToo(t *testing.T) {
+	s := newDisScene(t, session.Pass{})
+	facts := s.factsOf("guard-1")
+	require.Contains(t, facts.HeldConditions, "opportunity_attack", "a monster holds the free reaction every combatant has: %v", facts.HeldConditions)
+	require.Empty(t, facts.Statuses, "and is told no site status")
+}
