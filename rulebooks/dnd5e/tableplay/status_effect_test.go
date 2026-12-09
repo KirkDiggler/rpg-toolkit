@@ -29,10 +29,7 @@ func failEffect(kind, body string) game.Effect {
 
 func TestTheFailStatusIsTheGamesAskFailedEffect(t *testing.T) {
 	data, _ := contestPlayers(t, func(s *tableplay.Settings) {
-		s.Game.Authored.Play.On = []game.Effect{
-			failEffect("note", `{"status":"never"}`), // a request of another kind is no status
-			failEffect("give-status", `{"status":"stupor"}`),
-		}
+		s.Game.Authored.Play.On = []game.Effect{failEffect("give-status", `{"status":"stupor"}`)}
 	})
 	given := &giveLog{}
 	passed, _, err := drinkGiving(t, data, "alice", given, contestBarAt)
@@ -46,6 +43,31 @@ func TestTheFailStatusIsTheGamesAskFailedEffect(t *testing.T) {
 	require.Len(t, given.calls, 1, "a failed save asks for its status, once")
 	assert.Equal(t, "stupor", given.calls[0].Status, "the status the game's effect names")
 	assert.Equal(t, "bram", given.calls[0].Member)
+}
+
+// An effect the table cannot carry out is refused when the table is built, not
+// dropped: a game that asks for a note, or anything else the table has no kind
+// for, would otherwise play on without it. The registry of kinds replaces this.
+func TestAnEffectOfAKindTheTableCannotCarryOutIsRefusedByItsKind(t *testing.T) {
+	ok := contestSettings()
+	ok.Game.Authored.Play.On = []game.Effect{failEffect("give-status", `{"status":"stupor"}`)}
+	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: ok})
+	require.NoError(t, err, "positive first: the kind the table carries out is accepted")
+
+	for name, e := range map[string]game.Effect{
+		"on the move's ask failing": failEffect("note", `{"text":"hello"}`),
+		"on another moment":         {Moment: game.HandStarted, To: game.EveryoneIn, Request: game.Request{Kind: "announce"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := contestSettings()
+			s.Game.Authored.Play.On = []game.Effect{failEffect("give-status", `{"status":"stupor"}`), e}
+			_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: s})
+			require.ErrorIs(t, err, tableplay.ErrBadSettings)
+			assert.Contains(t, err.Error(), `"`+e.Request.Kind+`"`, "the reason names the kind")
+			assert.Contains(t, err.Error(), "Play.On[1]", "and the effect")
+			assert.Contains(t, err.Error(), "give-status", "and the one kind the table carries out")
+		})
+	}
 }
 
 func TestASavedSettingWithAFailStatusIsRefusedByName(t *testing.T) {
