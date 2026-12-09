@@ -343,6 +343,15 @@ func (m *Manager) NewTableCheckerForTest(ctx context.Context, sessionID string) 
 // this slice's save and status seams are proven through the verb that calls them.
 // in.Kind is ignored; the move is the game's own word.
 func (m *Manager) PlayForTest(ctx context.Context, in *TableMoveInput, move string) (*TableMoveOutput, error) {
+	return m.PlayWithHostForTest(ctx, in, move, nil)
+}
+
+// PlayWithHostForTest is [Manager.PlayForTest] with the host the verb is handed
+// wrapped by wrap (nil: as it is), so a test can make a host answer what the
+// session's own never does (an error of a kind, a refusal at Do).
+func (m *Manager) PlayWithHostForTest(
+	ctx context.Context, in *TableMoveInput, move string, wrap func(tableplay.Host) tableplay.Host,
+) (*TableMoveOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
@@ -362,15 +371,19 @@ func (m *Manager) PlayForTest(ctx context.Context, in *TableMoveInput, move stri
 		sitting tableplay.SittingData,
 	) (*tableOutput, error) {
 		seams := m.tableSeamsFor(scope, sheets, held, in.Table)
+		host := seams.host
+		if wrap != nil {
+			host = wrap(host)
+		}
 		out, err := tableplay.Play(ctx, &tableplay.PlayInput{
 			Data: sitting, Member: in.Member, Move: move, At: in.At, Teller: seams.teller,
-			Host: seams.host,
+			Host: host,
 		})
 		if err != nil {
 			return nil, translateTableAt(err, in.Member, in.Kind, sitting, seams.door.refused)
 		}
 
-		return &tableOutput{Data: out.Data, Steps: out.Steps, Wallets: out.Wallets, statuses: seams.statuses, host: seams.host}, nil
+		return &tableOutput{Data: out.Data, Steps: out.Steps, Wallets: out.Wallets, statuses: seams.statuses, host: host}, nil
 	})
 }
 
