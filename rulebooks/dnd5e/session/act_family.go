@@ -1691,6 +1691,12 @@ func TableStepOfRecord(fields json.RawMessage) (TableStepAct, error) {
 		return TableStepAct{}, fmt.Errorf("table step %q: %w", p.Step, err)
 	}
 	body := TableStepAct{By: member(p.Actor), Table: p.Table, Step: step}
+	// A CALLED-OFF HAND IS THE WORLD'S DOING (a fight called it off, nobody at the
+	// table): the record row needs a member as its actor, the table's first seat,
+	// and the act must not hand that seat to every reader as the one who did it.
+	if step.Kind == tableplay.StepCalledOff {
+		body.By = Party{Kind: PartyWorld}
+	}
 	// The watcher's and the turner's own steps carry their roll as the one
 	// shared Roll, built here so the server never decodes a calculation.
 	if step.Kind == tableplay.StepWatched || step.Kind == tableplay.StepTurned {
