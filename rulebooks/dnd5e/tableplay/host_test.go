@@ -428,3 +428,31 @@ func TestAGuardsFaultingDoIsOnTheOutputOfTheVerbThatPlayedHim(t *testing.T) {
 	require.ErrorIs(t, out.Faults[0].Err, fault)
 	assert.NotContains(t, marshal(t, out.Steps), "store down")
 }
+
+// THE USE IS SPENT ONCE, AND THE COUNT IS READ BEFORE THE HOST IS EVEN ASKED:
+// a host that spends the game's budget while it is only asked "would you?" and
+// again at "do it" took two uses, and the count read after the first would have
+// said one.
+func TestAHostThatSpendsTheBudgetInWouldIsCaught(t *testing.T) {
+	cast := func(t *testing.T, mut func(*recordingHost)) error {
+		data := dealtPalm(t, palmTable(2, ""))
+		c := newChecker(t)
+		c.totals["ana|sleight-of-hand"] = []int{12}
+		for _, m := range []string{"guard-a", "guard-b", "bo", "ana"} {
+			c.passive[m] = 5
+		}
+		host := fullHost(t, c)
+		mut(host)
+		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+			Data: data, Member: "ana", At: rolledAt, Roller: newRoller(t, rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}), Host: host,
+		})
+		require.NoError(t, err)
+		_, err = tableplay.Turn(ctx(), &tableplay.TurnInput{Data: rolled.Data, Member: "ana", Index: 0, Face: 3, Host: host})
+		return err
+	}
+	require.NoError(t, cast(t, func(*recordingHost) {}), "positive first: a host that spends it once, in Do, is paid")
+
+	err := cast(t, func(h *recordingHost) { h.spendOnWould = true })
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "took 2 uses", "the use was spent twice and the table says so")
+}
