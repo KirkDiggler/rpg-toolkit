@@ -973,6 +973,13 @@ var (
 	// still being played.
 	ErrHandOpen = errors.New("a hand is already being played")
 
+	// ErrFightAtTable is returned by TableMove when a member deals while any
+	// creature seated at the table is in a fight (rpg-project#1617, ruling 32
+	// on rpg-project#851). Nothing about the fight is stored on the table: it
+	// is asked of the encounter each time, so the deal is possible again the
+	// moment the fight is over.
+	ErrFightAtTable = errors.New("a fight is going on at the table")
+
 	// ErrNoHand is returned by TableMove when a member rolls or keeps and no
 	// hand is open.
 	ErrNoHand = errors.New("no hand is being played")

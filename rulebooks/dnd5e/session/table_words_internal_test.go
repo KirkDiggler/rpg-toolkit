@@ -138,3 +138,20 @@ func TestCoinWordsReadAsCoins(t *testing.T) {
 	require.Equal(t, "1 ep", coinWords(50), "the wallet's own breakdown: five silver is one electrum")
 	require.False(t, strings.Contains(coinWords(1247), "copper"), "a unit is never spelled out")
 }
+
+// TestTheFightSentencesAreWordedAndPlain is rpg-project#1617's two sentences,
+// placeholders for the operator: each is plain, names no package, no member
+// and no one who is fighting (a seat may not be in sight of him), and the
+// refusal reaches a player under its own sentinel, never as a fault of the table.
+func TestTheFightSentencesAreWordedAndPlain(t *testing.T) {
+	err := fightAtTable()
+	require.ErrorIs(t, err, ErrFightAtTable)
+	require.NotErrorIs(t, err, ErrInvalidSession, "a player's refusal is not the host's fault")
+	require.Equal(t, ErrFightAtTable.Error()+": No hand can be dealt while someone at the table is in a fight.", err.Error())
+	require.Equal(t, "The hand was called off: someone at the table is in a fight.", wordsHandCalledOffByAFight)
+	for _, words := range []string{err.Error(), wordsHandCalledOffByAFight} {
+		for _, leak := range []string{"tableplay", "tablegame", "char_", "alice", "bob", "guard"} {
+			require.NotContains(t, words, leak)
+		}
+	}
+}
