@@ -36,6 +36,9 @@ func (s *tableScene) deal() error {
 		require.NoError(s.t, err)
 	}
 	_, err := s.rawMove("alice", session.TableMoveDeal)
+	if err == nil {
+		s.playTheTableOn()
+	}
 
 	return err
 }
@@ -122,7 +125,7 @@ func machineScene(t *testing.T, routines, guard1, guard2 string) *tableScene {
 		guard2Own, bind(guard2Own, guard2),
 	)
 	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{},
-		now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC), driver: session.Driver()}
+		now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC), driver: session.Driver(), machined: true}
 	people := []string{"alice", "bob", "carol"}
 	sheets := make([]*character.Data, 0, len(people))
 	for _, id := range people {
@@ -377,6 +380,8 @@ func playTwoHands(t *testing.T, restart bool) handOutcome {
 	_, err := s.rawMove("alice", session.TableMoveDeal)
 	require.NoError(t, err)
 	step()
+	s.playTheTableOn()
+	step()
 	for _, who := range []string{"alice", "bob"} {
 		for _, kind := range []session.TableMoveKind{session.TableMoveRoll, session.TableMoveShow} {
 			s.move(who, kind)
@@ -389,6 +394,8 @@ func playTwoHands(t *testing.T, restart bool) handOutcome {
 	_, err = s.rawMove("alice", session.TableMoveDeal)
 	require.NoError(t, err)
 	step()
+	s.playTheTableOn()
+	step()
 	s.finishTurn("alice")
 	step()
 	s.move("bob", session.TableMoveRoll)
@@ -397,6 +404,8 @@ func playTwoHands(t *testing.T, restart bool) handOutcome {
 	step() // saved here: his turn comes with the verb that follows
 	_, err = s.rawMove("bob", session.TableMoveKeep, 0, 1, 2, 3, 4)
 	require.NoError(t, err)
+	step()
+	s.playTheTableOn()
 
 	out := handOutcome{acts: map[string]string{}, coins: s.coinsOf(), purses: s.purses(),
 		state: s.guardState("guard-1"), told: map[string]int{}}
@@ -551,7 +560,7 @@ func TestARetiredWordInASiteIsRefusedAtLoadWithTheEncountersSentenceAndNeverRuns
 func machineSite(t *testing.T, pairs ...string) *tableScene {
 	t.Helper()
 	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{},
-		now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC), driver: session.Driver()}
+		now: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC), driver: session.Driver(), machined: true}
 	people := []string{"alice", "bob", "carol"}
 	sheets := make([]*character.Data, 0, len(people))
 	for _, id := range people {

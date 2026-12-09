@@ -47,6 +47,7 @@ func aHandWithACup(t *testing.T, bobSitsOut bool) *tableScene {
 	}
 	_, err := s.rawMove("alice", session.TableMoveDeal)
 	require.NoError(t, err)
+	s.playTheTableOn()
 	s.dice.mark()
 	_, err = s.rawMove("alice", session.TableMoveRoll)
 	require.NoError(t, err)

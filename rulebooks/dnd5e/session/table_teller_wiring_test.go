@@ -149,6 +149,7 @@ func TestLeavingTellsTheGuardsWhoPlayOn(t *testing.T) {
 
 	_, err := s.rawMove("bob", session.TableMoveLeave)
 	require.NoError(t, err)
+	s.playTheTableOn()
 	ls := landingsSince(t, s, at)
 	require.NotEmpty(t, momentsOf(ls, "dealt", "guard-1"), "guard-1 played on inside the Leave, and was told")
 	require.NotEmpty(t, momentsOf(ls, "table-turn", "guard-1"))
@@ -229,6 +230,7 @@ func (s *tableScene) dealFor(people []string, faces ...int) {
 	s.script(append(append([]int{}, faces...), 1)...)
 	_, err := s.rawMove("alice", session.TableMoveDeal)
 	require.NoError(s.t, err)
+	s.playTheTableOn()
 }
 
 // THE POT REACHES HIS ROWS: a `number: pot at_least 100` row holds on one side

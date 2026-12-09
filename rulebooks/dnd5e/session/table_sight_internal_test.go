@@ -128,6 +128,7 @@ func (h *sightHall) move(member string, kind TableMoveKind) {
 	h.t.Helper()
 	_, err := h.mgr.TableMove(context.Background(), &TableMoveInput{
 		Session: "sess", Member: member, Table: "hall-table", Kind: kind,
+		At: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC),
 	})
 	require.NoError(h.t, err, "%s %s", member, kind)
 }

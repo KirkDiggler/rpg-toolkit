@@ -109,6 +109,12 @@ type tableScene struct {
 	now time.Time
 	// driver is the scene's turn driver; nil is Pass, which moves no creature.
 	driver session.TurnDriver
+	// machined is a scene whose guards are driven by their own machines: what
+	// they pick is theirs, so a move is not replayed through tableplay's default
+	// guard.
+	machined bool
+	// lastNudge is the answer of the last nudge the scene sent.
+	lastNudge *session.TableMoveOutput
 }
 
 func tableSiteText(t *testing.T, pairs ...string) string {
@@ -217,11 +223,11 @@ func (s *tableScene) expectation(
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveLeave:
-		o, err := tableplay.Leave(ctx, &tableplay.LeaveInput{Data: before, Member: member, Roller: roller, Door: door})
+		o, err := tableplay.Leave(ctx, &tableplay.LeaveInput{Data: before, Member: member, Roller: roller, At: s.now, Door: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveDeal:
-		o, err := tableplay.Deal(ctx, &tableplay.DealInput{Data: before, Member: member, Roller: roller, Door: door})
+		o, err := tableplay.Deal(ctx, &tableplay.DealInput{Data: before, Member: member, Roller: roller, At: s.now, Door: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveRoll:
@@ -233,7 +239,11 @@ func (s *tableScene) expectation(
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveKeep:
-		o, err := tableplay.Keep(ctx, &tableplay.KeepInput{Data: before, Member: member, Picks: picks, Roller: roller, Door: door})
+		o, err := tableplay.Keep(ctx, &tableplay.KeepInput{Data: before, Member: member, Picks: picks, Roller: roller, At: s.now, Door: door})
+		require.NoError(s.t, err)
+		return o.Data, o.Steps
+	case session.TableMovePlayOn:
+		o, err := tableplay.PlayOn(ctx, &tableplay.PlayOnInput{Data: before, Member: member, Roller: roller, At: s.now, Door: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	}
@@ -258,9 +268,86 @@ func (s *tableScene) moveTold(
 	out, err := s.rawMove(member, kind, picks...)
 	require.NoError(s.t, err)
 	want, steps := s.expectation(before, doors, s.dice.log, member, kind, picks)
-	require.Equal(s.t, asJSON(s.t, want), asJSON(s.t, s.sitting()), "the stored sitting is what tableplay made")
+	// A machined guard whose roll waits under his cup has been told his turn by
+	// the verb that passed it to him, and what his machine does with it (a watch
+	// he makes) is in the sitting until the hand ends, where the replay without
+	// a teller has none: the replay is compared once the table has played on.
+	if !(s.machined && s.guardWaits()) {
+		require.Equal(s.t, asJSON(s.t, want), asJSON(s.t, s.sitting()), "the stored sitting is what tableplay made")
+	}
 	require.Equal(s.t, s.viewFor(member), out.Table, "the mover gets the table as the mover sees it")
-	return steps, actsFor(messHall, member, steps)
+	acts := actsFor(messHall, member, steps)
+	if kind == session.TableMoveDeal || kind == session.TableMoveKeep || kind == session.TableMoveLeave {
+		more, moreActs := s.playTheTableOn()
+		steps, acts = append(steps, more...), append(acts, moreActs...)
+	}
+
+	return steps, acts
+}
+
+// guardWaits is whether a seated player is offered the nudge: a guard's roll is
+// under his cup.
+func (s *tableScene) guardWaits() bool {
+	s.t.Helper()
+	for _, seat := range s.sitting().Seats {
+		view, err := tableplay.ViewFor(s.sitting(), string(seat))
+		require.NoError(s.t, err)
+		for _, move := range view.Offered {
+			if move.Name == string(session.TableMovePlayOn) {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+// playTheTableOn plays the table on: while a seated player is offered the
+// nudge, that player sends it at the instant it is offered for (never before
+// the scene's own time), and each nudge is checked against tableplay.PlayOn as
+// every verb is. It answers the steps and acts of every nudge, in order. The
+// scene's clock is as it was.
+func (s *tableScene) playTheTableOn() ([]tableplay.Step, []session.TableStepAct) {
+	s.t.Helper()
+	var steps []tableplay.Step
+	var acts []session.TableStepAct
+	for range 20 {
+		nudger, at := "", s.now
+		for _, seat := range s.sitting().Seats {
+			view, err := tableplay.ViewFor(s.sitting(), string(seat))
+			require.NoError(s.t, err)
+			for _, move := range view.Offered {
+				if move.Name == string(session.TableMovePlayOn) && nudger == "" {
+					nudger = string(seat)
+					if move.NotBefore.After(at) {
+						at = move.NotBefore
+					}
+				}
+			}
+		}
+		if nudger == "" {
+			return steps, acts
+		}
+		before, doors, now := s.sitting(), s.expectDoor(), s.now
+		s.dice.mark()
+		s.now = at
+		out, err := s.rawMove(nudger, session.TableMovePlayOn)
+		require.NoError(s.t, err)
+		s.lastNudge = out
+		s.now = now
+		require.Equal(s.t, s.viewFor(nudger), out.Table, "the nudger gets the table as the nudger sees it")
+		if s.machined {
+			continue
+		}
+		s.now = at
+		want, more := s.expectation(before, doors, s.dice.log, nudger, session.TableMovePlayOn, nil)
+		s.now = now
+		require.Equal(s.t, asJSON(s.t, want), asJSON(s.t, s.sitting()), "the stored sitting is what tableplay made")
+		steps, acts = append(steps, more...), append(acts, actsFor(messHall, nudger, more)...)
+	}
+	s.t.Fatalf("the table never stopped waiting for the nudge")
+
+	return nil, nil
 }
 
 // told is a move's expected acts, the move itself made and checked.
