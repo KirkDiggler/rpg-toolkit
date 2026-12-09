@@ -43,8 +43,8 @@ import (
 //     the string it is.
 //   - Without `changes` or `when_given`, it is only a name and an end — a mark
 //     a guard (`status:<name>`) or a row's condition reads, held until its
-//     `maintenance` ends it: `maintenance` is a non-empty list and `again` is
-//     refused (a mark is held or not).
+//     `maintenance` ends it: `maintenance` is a non-empty list, as a status
+//     with changes needs, and `again` may be written, as it is there.
 //
 // THIS FILE JUDGES THE SHAPE, NOT THE WORDS INSIDE IT. The top-level words
 // are settled; what may stand inside `changes`, `maintenance` and `when_given`
@@ -133,9 +133,6 @@ func statusesDeclared(statuses map[string]StatusSpec, add errSink) map[string]bo
 				add(at+"."+statusMaintenance, "a status that changes nothing needs an end: write maintenance, what ends it")
 			} else if items, ok := st[statusMaintenance].([]any); !ok || len(items) == 0 {
 				add(at+"."+statusMaintenance, "a status needs maintenance as a non-empty list: what ends the status")
-			}
-			if againWritten {
-				add(at+"."+statusAgain, "a status that changes nothing is a mark, held or not: remove again")
 			}
 		default:
 			// It holds nothing: nothing ends it, and every giving does its
