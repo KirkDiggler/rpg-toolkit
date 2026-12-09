@@ -5,6 +5,7 @@ package tableplay_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -154,4 +155,186 @@ func TestNoOtherSeatLearnsThatAPlayerMarkedHisWatch(t *testing.T) {
 		require.False(t, st.View.WatchingNext, "no step view carries the flag")
 		require.NotContains(t, marshal(t, st.View), "watching_next")
 	}
+}
+
+// dealNext deals the next hand of a between-hands table as ana: guard-a's
+// first roll is [3 3 5 2 6], and he waits under his cup.
+func dealNext(w *waiting, data tableplay.SittingData, teller tableplay.Teller, extra ...rollCall) (*tableplay.DealOutput, error) {
+	w.roller = newRoller(w.t, append([]rollCall{{5, 6, []int{3, 3, 5, 2, 6}, nil}}, extra...)...)
+	return tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", At: dealtAt, Door: w.door, Roller: w.roller, Teller: teller, Checker: w.checker,
+	})
+}
+
+func perceptionAsks(c *fakeChecker, member string) int {
+	n := 0
+	for _, ask := range c.asks {
+		if ask.Member == member && ask.Skill == "perception" {
+			n++
+		}
+	}
+
+	return n
+}
+
+func stepIndex(steps []tableplay.Step, kind tableplay.StepKind) int {
+	for i, st := range steps {
+		if st.Kind == kind {
+			return i
+		}
+	}
+
+	return -1
+}
+
+// TestAWatchChosenBetweenHandsIsRolledAtTheDeal: at the next deal, after the
+// stakes and before anyone rolls, the marked seat's Perception is rolled once
+// through the Checker and set as his watch, as a mid-hand watch is; the mark is
+// spent. A seat that did not press it rolls nothing.
+func TestAWatchChosenBetweenHandsIsRolledAtTheDeal(t *testing.T) {
+	w, data := betweenHands(t)
+	marked, err := watchAs(data, "ana", w.checker)
+	require.NoError(t, err)
+	w.checker.totals["ana|perception"] = []int{17}
+	asked := len(w.checker.asks)
+
+	out, err := dealNext(w, marked.Data, w.teller)
+	require.NoError(t, err)
+
+	require.Equal(t, 1, perceptionAsks(w.checker, "ana"), "his Perception is rolled once")
+	require.Zero(t, perceptionAsks(w.checker, "bo"), "bo pressed nothing, and rolls nothing")
+	require.Equal(t, asked+1, len(w.checker.asks))
+	require.Empty(t, w.checker.asks[asked].Imposed, "nothing is imposed on a first watch")
+	require.Equal(t, 17, watchOf(t, out.Data, "ana"), "the roll is his watch for the hand")
+	require.Zero(t, scoreOf(t, out.Data, "watch-next", "ana"), "the mark is spent")
+	watched := stepIndex(out.Steps, tableplay.StepWatched)
+	require.GreaterOrEqual(t, watched, 0, "it is told as any watch is")
+	require.Equal(t, []string{"ana"}, out.Steps[watched].Told)
+	require.Equal(t, 17, out.Steps[watched].Total)
+	require.Less(t, watched, stepIndex(out.Steps, tableplay.StepRolled), "before anyone's roll")
+	mine, err := tableplay.ViewFor(out.Data, "ana")
+	require.NoError(t, err)
+	require.True(t, mine.Hand.Seats[indexOfSeat(mine.Hand.Seats, "ana")].Watching, "and he is watching this hand")
+}
+
+func indexOfSeat(seats []tableplay.HandSeatView, member string) int {
+	for i, s := range seats {
+		if s.Member == member {
+			return i
+		}
+	}
+
+	return -1
+}
+
+// TestItCatchesTheFirstGuardsPalm (guard-b goes first in the second hand, the
+// button having passed): the watch is rolled before the first guard's
+// go, so a guard who palms in his first roll is caught by the seat that marked
+// it. Positive first: the same palm with no mark goes unspotted, on a passive
+// score of 5.
+func TestItCatchesTheFirstGuardsPalm(t *testing.T) {
+	palm := func(t *testing.T, mark bool) []tableplay.Step {
+		w, data := betweenHands(t)
+		if mark {
+			marked, err := watchAs(data, "ana", w.checker)
+			require.NoError(t, err)
+			data = marked.Data
+		}
+		w.checker.totals["ana|perception"] = []int{15}
+		w.checker.totals["guard-b|sleight-of-hand"] = []int{12}
+		teller := &scriptTeller{answers: map[string]map[tableplay.Moment][]string{"guard-b": {tableplay.MomentRolled: {waitsAnswer}}}}
+		w.teller = teller
+		dealt, err := dealNext(w, data, teller, rollCall{2, 6, []int{4, 6}, nil})
+		require.NoError(t, err)
+		w.data = dealt.Data
+		out, err := w.nudge("bo", dealtAt.Add(3*time.Second))
+		require.NoError(t, err)
+
+		return out.Steps
+	}
+
+	require.Equal(t, -1, stepIndex(palm(t, false), tableplay.StepSpotted), "positive first: unmarked, nobody spots it")
+	spotted := palm(t, true)
+	at := stepIndex(spotted, tableplay.StepSpotted)
+	require.GreaterOrEqual(t, at, 0, "marked, ana's 15 beats his 12")
+	require.Equal(t, []string{"ana"}, spotted[at].Told)
+	require.Equal(t, "guard-b", spotted[at].Seat)
+}
+
+// TestItIsOnceNotStanding: the mark is for the next hand only. The hand after it
+// rolls no watch unless he presses Watch again.
+func TestItIsOnceNotStanding(t *testing.T) {
+	w, data := betweenHands(t)
+	marked, err := watchAs(data, "ana", w.checker)
+	require.NoError(t, err)
+	w.checker.totals["ana|perception"] = []int{17}
+	dealt, err := dealNext(w, marked.Data, w.teller)
+	require.NoError(t, err)
+	require.Equal(t, 1, perceptionAsks(w.checker, "ana"), "positive first: the first deal rolled it")
+
+	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: dealt.Data, Door: w.door})
+	require.NoError(t, err)
+	again, err := dealNext(w, called.Data, w.teller)
+	require.NoError(t, err)
+	require.Equal(t, 1, perceptionAsks(w.checker, "ana"), "the next deal rolls nothing")
+	require.Zero(t, watchOf(t, again.Data, "ana"))
+	require.True(t, offersWatch(t, called.Data, "ana"), "and Watch is offered to press again")
+}
+
+// TestTheMarkWaitsForTheHandHePlays: a mark is spent only by a hand he is dealt
+// into. A seat sitting out, a deal that opens no hand, and a closed table all
+// keep it.
+func TestTheMarkWaitsForTheHandHePlays(t *testing.T) {
+	w, data := betweenHands(t)
+	w.checker.totals["bo|perception"] = []int{16}
+	marked, err := watchAs(data, "bo", w.checker)
+	require.NoError(t, err)
+
+	t.Run("a seat sitting out", func(t *testing.T) {
+		out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: w.door, Data: marked.Data, Member: "bo", Out: true})
+		require.NoError(t, err)
+		dealt, err := dealNext(w, out.Data, w.teller)
+		require.NoError(t, err)
+		require.NotNil(t, mustView(dealt.Data).Hand, "positive first: a hand was dealt")
+		require.Equal(t, 1, scoreOf(t, dealt.Data, "watch-next", "bo"), "bo was not dealt in, and keeps the mark")
+		require.Zero(t, perceptionAsks(w.checker, "bo"))
+
+		// back in, for the hand he plays.
+		called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: dealt.Data, Door: w.door})
+		require.NoError(t, err)
+		in, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: w.door, Data: called.Data, Member: "bo"})
+		require.NoError(t, err)
+		next, err := dealNext(w, in.Data, w.teller)
+		require.NoError(t, err)
+		require.Equal(t, 1, perceptionAsks(w.checker, "bo"), "the hand he plays rolls it")
+		require.Equal(t, 16, watchOf(t, next.Data, "bo"))
+		require.Zero(t, scoreOf(t, next.Data, "watch-next", "bo"))
+	})
+
+	t.Run("a deal that opens no hand", func(t *testing.T) {
+		// bo sits out, so ana is the one player left when both guards say they cannot act.
+		w.checker.totals["ana|perception"] = []int{12}
+		am, err := watchAs(data, "ana", w.checker)
+		require.NoError(t, err)
+		out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: w.door, Data: am.Data, Member: "bo", Out: true})
+		require.NoError(t, err)
+		none, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+			Data: out.Data, Member: "ana", At: dealtAt, Door: w.door, Roller: newRoller(t), Teller: bothCannot{}, Checker: w.checker,
+		})
+		require.NoError(t, err)
+		require.GreaterOrEqual(t, stepIndex(none.Steps, tableplay.StepNoHand), 0, "positive first: no hand opened")
+		require.Equal(t, 1, scoreOf(t, none.Data, "watch-next", "ana"), "the mark is kept")
+		require.Zero(t, perceptionAsks(w.checker, "ana"))
+	})
+
+	t.Run("a closed table", func(t *testing.T) {
+		closed, err := tableplay.Close(ctx(), &tableplay.CloseInput{Data: marked.Data, Door: w.door})
+		require.NoError(t, err)
+		_, err = dealNext(w, closed.Data, w.teller)
+		require.ErrorIs(t, err, tableplay.ErrTableClosed, "positive first: no hand is dealt while it lasts")
+		require.Equal(t, 1, scoreOf(t, closed.Data, "watch-next", "bo"), "the mark is kept")
+		reopened, err := tableplay.Reopen(ctx(), &tableplay.CloseInput{Data: closed.Data, Door: w.door})
+		require.NoError(t, err)
+		require.Equal(t, 1, scoreOf(t, reopened.Data, "watch-next", "bo"))
+	})
 }
