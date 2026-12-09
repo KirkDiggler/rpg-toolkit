@@ -31,9 +31,11 @@ func (t *Table) AddToPot(in *AddToPotInput) (*Output, error) {
 		return nil, fmt.Errorf("%w: %d is below 1", ErrBadAmount, in.Amount)
 	}
 	return t.run("AddToPot", false, func(events *[]Event) error {
-		if _, err := t.game.Add(&game.AddInput{Score: t.pot, Amount: in.Amount}); err != nil {
+		added, err := t.game.Add(&game.AddInput{Score: t.pot, Amount: in.Amount})
+		if err != nil {
 			return leave("AddToPot", err)
 		}
+		t.requested = append(t.requested, added.Requested...)
 		*events = append(*events, Event{Kind: PotAdded, Amount: in.Amount})
 		return nil
 	})
@@ -64,9 +66,11 @@ func (t *Table) TakeFromPot(in *TakeFromPotInput) (*Output, error) {
 		if in.Amount < 1 || in.Amount > held {
 			return fmt.Errorf("%w: %d from a pot of %d", ErrBadAmount, in.Amount, held)
 		}
-		if _, err := t.game.Add(&game.AddInput{Score: t.pot, Amount: -in.Amount}); err != nil {
+		added, err := t.game.Add(&game.AddInput{Score: t.pot, Amount: -in.Amount})
+		if err != nil {
 			return leave("TakeFromPot", err)
 		}
+		t.requested = append(t.requested, added.Requested...)
 		*events = append(*events, Event{Kind: PotTaken, Amount: in.Amount})
 		return nil
 	})
@@ -148,9 +152,11 @@ func (t *Table) CallOff(in *CallOffInput) (*CallOffOutput, error) {
 		}
 		t.requested = append(t.requested, ended.Requested...)
 		if returned > 0 {
-			if _, err := t.game.Add(&game.AddInput{Score: t.pot, Amount: -returned}); err != nil {
+			added, err := t.game.Add(&game.AddInput{Score: t.pot, Amount: -returned})
+			if err != nil {
 				return leave("CallOff", err)
 			}
+			t.requested = append(t.requested, added.Requested...)
 		}
 		*events = append(*events, Event{Kind: HandCalledOff, Amount: returned})
 		t.endHand()
@@ -201,9 +207,11 @@ func (t *Table) AddToScore(in *AddToScoreInput) (*Output, error) {
 		return nil, fmt.Errorf("%w: %q is not in this hand", ErrBadScore, in.Player)
 	}
 	return t.run("AddToScore", false, func(*[]Event) error {
-		if _, err := t.game.Add(&game.AddInput{Score: in.Score, Player: in.Player, Amount: in.Amount}); err != nil {
+		added, err := t.game.Add(&game.AddInput{Score: in.Score, Player: in.Player, Amount: in.Amount})
+		if err != nil {
 			return leave("AddToScore", err)
 		}
+		t.requested = append(t.requested, added.Requested...)
 		return nil
 	})
 }
@@ -237,9 +245,11 @@ func (t *Table) AddToSeatScore(in *AddToScoreInput) (*Output, error) {
 		return nil, fmt.Errorf("%w: %q has not sat at this game", ErrBadScore, in.Player)
 	}
 	return t.run("AddToSeatScore", false, func(*[]Event) error {
-		if _, err := t.game.Add(&game.AddInput{Score: in.Score, Player: in.Player, Amount: in.Amount}); err != nil {
+		added, err := t.game.Add(&game.AddInput{Score: in.Score, Player: in.Player, Amount: in.Amount})
+		if err != nil {
 			return leave("AddToSeatScore", err)
 		}
+		t.requested = append(t.requested, added.Requested...)
 		return nil
 	})
 }
