@@ -1,0 +1,258 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package tableplay_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+)
+
+// THE DIFFERENTIAL HARNESS (rpg-project#1637). The same file runs against the
+// table as it was before a guard's roll waited (tag rulebooks/dnd5e/v0.283.9)
+// and against this one: each plays N seeded hands of two players and two
+// guards with cheats, watches, turns and keeps all drawn from seeded streams,
+// saving and loading the sitting after every verb, and writes ONE LINE PER SEED:
+// every draw in order (the dice, the checks, the tellings with their numbers),
+// and what each hand ended with. The two sides' files must be byte equal. The
+// side's own file says how a verb is made (sideDeal, sideKeep): the new side
+// plays the table on at every cup's end and acts during no wait.
+
+// drawLog is one seed's record.
+type drawLog struct {
+	Seed   int      `json:"seed"`
+	Draws  []string `json:"draws"`
+	Hands  []string `json:"hands"`
+	Wallet string   `json:"wallet"`
+}
+
+// stream is the one seeded stream every die of a seed is drawn from.
+type stream struct {
+	state uint32
+	log   *drawLog
+}
+
+func (s *stream) next(size int) int {
+	s.state = s.state*1664525 + 1013904223
+	return 1 + int(s.state>>16)%size
+}
+
+func (s *stream) RollN(_ context.Context, count, size int) ([]int, error) {
+	out := make([]int, count)
+	for i := range out {
+		out[i] = s.next(size)
+	}
+	s.log.Draws = append(s.log.Draws, fmt.Sprintf("roll %d d%d %v", count, size, out))
+	return out, nil
+}
+
+// checker draws every skill roll from the same stream, so the order of rolls and
+// checks is one sequence.
+type streamChecker struct{ s *stream }
+
+func (c streamChecker) RollSkill(_ context.Context, in *tableplay.SkillAsk) (*tableplay.Score, error) {
+	total := c.s.next(20) + 2
+	c.s.log.Draws = append(c.s.log.Draws, fmt.Sprintf("skill %s %s imposed=%d -> %d", in.Member, in.Skill, len(in.Imposed), total))
+	raw, _ := json.Marshal(map[string]any{"total": total})
+	return &tableplay.Score{Total: total, Roll: raw}, nil
+}
+
+func (c streamChecker) Worsen(_ context.Context, in *tableplay.WorsenAsk) (*tableplay.Score, error) {
+	total := min(in.Score.Total, c.s.next(20)+2)
+	c.s.log.Draws = append(c.s.log.Draws, fmt.Sprintf("worsen %d -> %d", in.Score.Total, total))
+	raw, _ := json.Marshal(map[string]any{"total": total})
+	return &tableplay.Score{Total: total, Roll: raw}, nil
+}
+
+func (c streamChecker) Passive(_ context.Context, member string) (int, error) {
+	return 8 + len(member)%5, nil
+}
+
+// harnessTeller answers from its own seeded stream and records every telling.
+type harnessTeller struct {
+	rng *stream
+	log *drawLog
+}
+
+func (h *harnessTeller) Tell(_ context.Context, in *tableplay.Telling) (*tableplay.Told, error) {
+	nums, _ := json.Marshal(in.Numbers)
+	h.log.Draws = append(h.log.Draws, fmt.Sprintf("tell %s %s about=%q asks=%v %s", in.Member, in.Moment, in.About, in.Asks, nums))
+	if !in.Asks {
+		return &tableplay.Told{}, nil
+	}
+	r := h.rng.next(100)
+	answer := ""
+	switch in.Moment {
+	case tableplay.MomentDealt:
+		if r <= 25 {
+			answer = `{"watch":true}`
+		}
+	case tableplay.MomentRolled:
+		switch {
+		case r <= 35:
+			answer = `{"turn":"worst","keep":{"best_scores":2}}`
+		case r <= 50:
+			answer = `{"keep":{"best":1}}`
+		case r <= 65:
+			answer = `{"keep":{"faces":[3]}}`
+		}
+	}
+	if answer == "" {
+		return &tableplay.Told{}, nil
+	}
+	return &tableplay.Told{Answer: json.RawMessage(answer)}, nil
+}
+
+// runSeed plays hands of one seed and returns what it drew and ended with.
+func runSeed(t *testing.T, seed, hands int) drawLog {
+	t.Helper()
+	out := drawLog{Seed: seed}
+	rolls := &stream{state: uint32(seed)*2654435761 + 1, log: &out}
+	teller := &harnessTeller{rng: &stream{state: uint32(seed)*40503 + 7, log: &out}, log: &out}
+	acts := &stream{state: uint32(seed)*69069 + 3, log: &out}
+	checker := streamChecker{s: rolls}
+
+	settings := messHall()
+	settings.Game.RollBeatSeconds = 3
+	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn", UsesPerHand: 2}}
+	settings.Cheats = []string{"Palm"}
+	data := newTable(t, settings, "ana", "bo")
+	door := doorFor(data, map[string]int{"ana": 400, "bo": 400})
+	clock := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
+	wallet := map[string]int{}
+
+	// every verb's data goes through JSON, as a host saves and loads it.
+	reload := func(d tableplay.SittingData) tableplay.SittingData {
+		raw, err := json.Marshal(d)
+		require.NoError(t, err)
+		var back tableplay.SittingData
+		require.NoError(t, json.Unmarshal(raw, &back))
+		return back
+	}
+	apply := func(changes []tableplay.WalletChange) {
+		for _, c := range changes {
+			wallet[c.Member] += c.Delta
+		}
+		door.apply(changes)
+	}
+	seenHands := 0
+	record := func(d tableplay.SittingData) {
+		for seenHands < d.Hands {
+			seenHands++
+			res := d.Results[d.Hands-seenHands]
+			raw, _ := json.Marshal(res)
+			out.Hands = append(out.Hands, string(raw))
+		}
+	}
+
+	for guard := 0; seenHands < hands && guard < 400; guard++ {
+		clock = clock.Add(time.Minute)
+		view, err := tableplay.ViewOf(data)
+		require.NoError(t, err)
+		if view.Hand == nil {
+			d, err := sideDeal(&tableplay.DealInput{
+				Data: data, Member: "ana", Door: door, Roller: rolls, Teller: teller, Checker: checker,
+			}, clock)
+			if err != nil {
+				out.Draws = append(out.Draws, "deal refused: "+err.Error())
+				break
+			}
+			apply(d.Wallets)
+			data = reload(d.Data)
+			record(data)
+			continue
+		}
+		who := view.Hand.Active
+		if who == "" {
+			t.Fatalf("seed %d: a hand is open with no active seat", seed)
+		}
+		wantsWatch := acts.next(100) <= 30
+		offered, err := tableplay.ViewFor(data, who)
+		require.NoError(t, err)
+		names := map[string]bool{}
+		for _, m := range offered.Offered {
+			names[m.Name] = true
+		}
+		if wantsWatch && names["watch"] {
+			w, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Data: data, Member: who, Checker: checker, Door: door})
+			require.NoError(t, err)
+			apply(w.Wallets)
+			data = reload(w.Data)
+		}
+		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: who, Roller: rolls, At: clock, Door: door})
+		require.NoError(t, err)
+		data = reload(rolled.Data)
+		if acts.next(100) <= 30 {
+			offered, err = tableplay.ViewFor(data, who)
+			require.NoError(t, err)
+			for _, m := range offered.Offered {
+				if m.Sends == "turn" {
+					tr, err := tableplay.Turn(ctx(), &tableplay.TurnInput{
+						Data: data, Member: who, Index: 0, Face: acts.next(6), Checker: checker, Teller: teller, Door: door,
+					})
+					require.NoError(t, err)
+					apply(tr.Wallets)
+					data = reload(tr.Data)
+				}
+			}
+		}
+		shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: data, Member: who, At: clock.Add(3 * time.Second), Door: door})
+		require.NoError(t, err)
+		data = reload(shown.Data)
+		after, err := tableplay.ViewOf(data)
+		require.NoError(t, err)
+		var showing []int
+		for _, s := range after.Hand.Seats {
+			if s.Member == who {
+				showing = s.Rolled
+			}
+		}
+		picks := []int{acts.next(len(showing)) - 1}
+		for i := range showing {
+			if i != picks[0] && acts.next(100) <= 30 {
+				picks = append(picks, i)
+			}
+		}
+		kept, err := sideKeep(&tableplay.KeepInput{
+			Data: data, Member: who, Picks: picks, Roller: rolls, Teller: teller, Checker: checker, Door: door,
+		}, clock.Add(4*time.Second))
+		require.NoError(t, err)
+		apply(kept.Wallets)
+		data = reload(kept.Data)
+		record(data)
+	}
+	raw, _ := json.Marshal(wallet)
+	out.Wallet = string(raw)
+	return out
+}
+
+// TestDifferentialDump writes one line per seed to $HARNESS_OUT, for
+// comparing the two sides. It does nothing unless HARNESS_OUT is set.
+func TestDifferentialDump(t *testing.T) {
+	path := os.Getenv("HARNESS_OUT")
+	if path == "" {
+		t.Skip("HARNESS_OUT is not set")
+	}
+	seeds := 500
+	if n, err := strconv.Atoi(os.Getenv("HARNESS_SEEDS")); err == nil {
+		seeds = n
+	}
+	f, err := os.Create(path)
+	require.NoError(t, err)
+	defer f.Close()
+	for seed := 1; seed <= seeds; seed++ {
+		line, err := json.Marshal(runSeed(t, seed, 3))
+		require.NoError(t, err)
+		_, err = f.Write(append(line, '\n'))
+		require.NoError(t, err)
+	}
+}

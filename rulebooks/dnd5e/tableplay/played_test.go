@@ -5,6 +5,7 @@ package tableplay_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"time"
@@ -59,7 +60,15 @@ func playedOn(c context.Context, data tableplay.SittingData, steps []tableplay.S
 		if err != nil {
 			return data, steps, wallets, err
 		}
-		data = out.Data
+		// every nudge is made on a sitting as a host saved and loaded it.
+		raw, err := json.Marshal(out.Data)
+		if err != nil {
+			return data, steps, wallets, err
+		}
+		data = tableplay.SittingData{}
+		if err := json.Unmarshal(raw, &data); err != nil {
+			return data, steps, wallets, err
+		}
 		steps = append(steps, out.Steps...)
 		wallets = append(wallets, out.Wallets...)
 	}
