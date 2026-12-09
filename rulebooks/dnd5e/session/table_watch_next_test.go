@@ -224,3 +224,88 @@ func lastComparedStep(t *testing.T, s *tableScene) tableplay.Step {
 
 	return *last
 }
+
+// ---- the mark is given back, and is lost ---------------------------------------------
+
+// threeAtTheTableAfterAHand seats alice, bob and carol, plays one whole hand and
+// leaves the table between hands.
+func threeAtTheTableAfterAHand(t *testing.T) *tableScene {
+	t.Helper()
+	s := cheatSite(t, cheatTable)
+	s.script(handScript()...)
+	for _, who := range []string{"alice", "bob", "carol"} {
+		s.rawMoveOK(who, session.TableMoveSit)
+	}
+	s.rawMoveOK("alice", session.TableMoveDeal)
+	s.nudgeAll()
+	for _, who := range []string{"alice", "bob", "carol"} {
+		s.turnToTheKeep(who)
+		s.rawMoveOK(who, session.TableMoveKeep, 0, 1, 2, 3, 4)
+	}
+	require.Nil(t, mustView(t, s.sitting()).Hand, "positive first: the hand is over")
+
+	return s
+}
+
+func watchedStepsOf(t *testing.T, s *tableScene, member string) int {
+	t.Helper()
+	n := 0
+	for _, step := range recordSteps(t, s) {
+		if step.Kind == tableplay.StepWatched && step.Seat == member {
+			n++
+		}
+	}
+
+	return n
+}
+
+func TestAFightCallingTheHandOffAfterAMarkedDealGivesTheMarkBack(t *testing.T) {
+	s := threeAtTheTableAfterAHand(t)
+	s.rawMoveOK("bob", session.TableMoveWatch)
+	s.now = s.now.Add(time.Minute)
+	s.rawMoveOK("alice", session.TableMoveDeal)
+	require.Equal(t, 1, watchedStepsOf(t, s, "bob"), "positive first: the marked deal rolled bob's watch")
+	require.False(t, s.viewFor("bob").WatchingNext, "and spent the mark")
+
+	s.strikeBy("carol", "guard-1")
+	require.Nil(t, mustView(t, s.sitting()).Hand, "the fight called the hand off")
+	require.True(t, s.viewFor("bob").WatchingNext, "and bob has his mark back, with his stake")
+	require.False(t, s.viewFor("alice").WatchingNext, "alice had none to give back")
+
+	s.endTheFight()
+	s.now = s.now.Add(time.Minute)
+	s.rawMoveOK("alice", session.TableMoveDeal)
+	require.Equal(t, 2, watchedStepsOf(t, s, "bob"), "the next deal rolls his watch again")
+	require.False(t, s.viewFor("bob").WatchingNext)
+}
+
+func TestAPlayerWhoLeavesTheTableLosesHisMark(t *testing.T) {
+	s := threeAtTheTableAfterAHand(t)
+	s.rawMoveOK("bob", session.TableMoveWatch)
+	require.True(t, s.viewFor("bob").WatchingNext, "positive first: he is marked")
+	s.rawMoveOK("bob", session.TableMoveLeave)
+	s.rawMoveOK("bob", session.TableMoveSit)
+	require.False(t, s.viewFor("bob").WatchingNext, "sitting again he is not marked")
+	s.now = s.now.Add(time.Minute)
+	s.rawMoveOK("alice", session.TableMoveDeal)
+	require.Zero(t, watchedStepsOf(t, s, "bob"), "and the deal rolls nothing for him")
+}
+
+func TestAMarkedPlayerWhoLeavesMidHandThenTheHandIsCalledOffIsNotMarked(t *testing.T) {
+	s := threeAtTheTableAfterAHand(t)
+	s.rawMoveOK("bob", session.TableMoveWatch)
+	s.now = s.now.Add(time.Minute)
+	s.rawMoveOK("alice", session.TableMoveDeal)
+	require.Equal(t, 1, watchedStepsOf(t, s, "bob"), "positive first: the deal rolled his watch")
+	s.rawMoveOK("bob", session.TableMoveLeave)
+	require.NotNil(t, mustView(t, s.sitting()).Hand, "the hand goes on without him")
+
+	s.strikeBy("carol", "guard-1")
+	require.Nil(t, mustView(t, s.sitting()).Hand, "the fight called it off")
+	s.endTheFight()
+	s.rawMoveOK("bob", session.TableMoveSit)
+	require.False(t, s.viewFor("bob").WatchingNext, "sitting again he is not marked: leaving lost it, and the call-off gave nothing back")
+	s.now = s.now.Add(time.Minute)
+	s.rawMoveOK("alice", session.TableMoveDeal)
+	require.Equal(t, 1, watchedStepsOf(t, s, "bob"), "so the next deal rolls nothing more for him")
+}
