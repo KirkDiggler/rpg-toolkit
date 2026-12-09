@@ -383,7 +383,7 @@ func (m *Manager) PlayWithHostForTest(
 			return nil, translateTableAt(err, in.Member, in.Kind, sitting, seams.door.refused)
 		}
 
-		return &tableOutput{Data: out.Data, Steps: out.Steps, Wallets: out.Wallets, statuses: seams.statuses, host: host}, nil
+		return &tableOutput{Data: out.Data, Steps: out.Steps, Wallets: out.Wallets, faults: out.Faults, statuses: seams.statuses, host: host}, nil
 	})
 }
 

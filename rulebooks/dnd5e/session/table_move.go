@@ -154,6 +154,24 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	return m.tableMove(ctx, in, m.playTableMove)
 }
 
+// contextFault is the first fault the table handed back that is a context
+// ending, or nil. THE SESSION'S DECISION ON A FAULT (rpg-project#1652): the table
+// has already written a fixed sentence and left the failed save standing, because
+// failing the verb would hand the seat a second roll; so a fault stands, and the
+// record carries nothing of its error, EXCEPT a context that ended, which fails the
+// verb whole: nothing is saved and nothing given. With the move on tableMoveContext
+// that is only the server's own timeout (the client's cancel no longer reaches
+// it), and the client sees the deadline error and nothing changed.
+func contextFault(faults []tableplay.Fault) error {
+	for _, fault := range faults {
+		if errors.Is(fault.Err, context.Canceled) || errors.Is(fault.Err, context.DeadlineExceeded) {
+			return fault.Err
+		}
+	}
+
+	return nil
+}
+
 // tableMoveTimeout is the most a table move may take once it holds the session's
 // lock (rpg-toolkit#2897). The session has no operation timeout of its own to
 // reuse (the host's context carries any deadline), so this is a small default
@@ -283,6 +301,9 @@ func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableV
 		}
 	}
 	if err := out.statuses.failure(); err != nil {
+		return nil, fmt.Errorf("table move: %w", err)
+	}
+	if err := contextFault(out.faults); err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
 	// WHAT THE TABLE'S GAME GAVE is given now, the verb having returned nil, and
@@ -458,6 +479,7 @@ func (m *Manager) playTableMove(
 		data    tableplay.SittingData
 		steps   []tableplay.Step
 		wallets []tableplay.WalletChange
+		faults  []tableplay.Fault
 		err     error
 	)
 	switch in.Kind {
@@ -472,7 +494,7 @@ func (m *Manager) playTableMove(
 			Data: sitting, Member: in.Member, Roller: dice, At: in.At, Teller: teller,
 			Host: host,
 		}); err == nil {
-			data, steps, wallets = o.Data, o.Steps, o.Wallets
+			data, steps, wallets, faults = o.Data, o.Steps, o.Wallets, o.Faults
 		}
 	case TableMoveSitOut, TableMoveSitIn:
 		var o *tableplay.SitOutOutput
@@ -498,7 +520,7 @@ func (m *Manager) playTableMove(
 			Data: sitting, Member: in.Member, Roller: dice, At: in.At, Teller: teller,
 			Host: host,
 		}); err == nil {
-			data, steps, wallets = o.Data, o.Steps, o.Wallets
+			data, steps, wallets, faults = o.Data, o.Steps, o.Wallets, o.Faults
 		}
 	case TableMoveRoll:
 		var o *tableplay.RollOutput
@@ -538,7 +560,7 @@ func (m *Manager) playTableMove(
 			Data: sitting, Member: in.Member, Picks: in.Picks, Roller: dice, At: in.At, Teller: teller,
 			Host: host,
 		}); err == nil {
-			data, steps, wallets = o.Data, o.Steps, o.Wallets
+			data, steps, wallets, faults = o.Data, o.Steps, o.Wallets, o.Faults
 		}
 	case TableMovePlayOn:
 		// THE NUDGE (ruling 33): any member seated as a player plays the table on
@@ -549,13 +571,13 @@ func (m *Manager) playTableMove(
 			Data: sitting, Member: in.Member, Roller: dice, At: in.At, Teller: teller,
 			Host: host,
 		}); err == nil {
-			data, steps, wallets = o.Data, o.Steps, o.Wallets
+			data, steps, wallets, faults = o.Data, o.Steps, o.Wallets, o.Faults
 		}
 	}
 	if err != nil {
 		return nil, translateTableAt(err, in.Member, in.Kind, sitting, door.refused)
 	}
-	return &tableOutput{Data: data, Steps: steps, Wallets: wallets, statuses: statuses, host: host}, nil
+	return &tableOutput{Data: data, Steps: steps, Wallets: wallets, faults: faults, statuses: statuses, host: host}, nil
 }
 
 // tableOutput is the one shape every tableplay verb's output is read in.
@@ -566,6 +588,9 @@ type tableOutput struct {
 	// statuses is the status giver the verb was handed, holding what it took
 	// provisionally: the host gives it only once the verb has returned nil.
 	statuses *tableStatuses
+	// faults are the changes the host failed to make with an error that was no
+	// refusal, as the table handed them back: see [contextFault].
+	faults []tableplay.Fault
 	// host is the very Host the verb was handed, which the answer's view is judged by.
 	host tableplay.Host
 }
@@ -702,6 +727,9 @@ func (m *Manager) leaveTables(
 				return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 			}
 			if err := seams.statuses.failure(); err != nil {
+				return fmt.Errorf("%w: %v", ErrInvalidSession, err)
+			}
+			if err := contextFault(out.Faults); err != nil {
 				return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 			}
 			if err := applyWallets(ctx, scope, sheets, held, out.Wallets); err != nil {
