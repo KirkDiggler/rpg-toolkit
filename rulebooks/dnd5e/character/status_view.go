@@ -263,6 +263,7 @@ func (c *Character) projectConditions() ([]ConditionView, error) {
 	if err != nil {
 		return nil, err
 	}
+	marks := markApplications(c.conditions)
 	views := make([]ConditionView, 0, len(c.conditions))
 	for _, cond := range c.conditions {
 		if linked, ok := cond.(*conditions.LinkedCondition); ok {
@@ -280,6 +281,9 @@ func (c *Character) projectConditions() ([]ConditionView, error) {
 			return nil, rpgerr.Wrap(err, "condition status description")
 		}
 		display := description.Display
+		if linked, ok := cond.(*conditions.LinkedCondition); ok && marks[linked.LinkedApplicationInfo().ID] {
+			display.Detail = conditions.MarkDetail
+		}
 		views = append(views, ConditionView{
 			Ref:          *ref,
 			Name:         display.Name,
@@ -518,6 +522,37 @@ func featureID(f features.Feature) string {
 		return ref.String()
 	}
 	return "<unknown>"
+}
+
+// markApplications names the applications this sheet holds as a mark
+// (rpg-project#1653): one whose recipient on this sheet carries no part and
+// whose every recipient here carries none. A status with changes has a
+// recipient with parts, so it is never one.
+func markApplications(held []dnd5eEvents.ConditionBehavior) map[string]bool {
+	empty, carrying := map[string]bool{}, map[string]bool{}
+	for _, cond := range held {
+		linked, ok := cond.(*conditions.LinkedCondition)
+		if !ok {
+			continue
+		}
+		info := linked.LinkedApplicationInfo()
+		if info.Role == conditions.LinkedCoordinator {
+			continue
+		}
+		if linked.CarriesParts() {
+			carrying[info.ID] = true
+		} else {
+			empty[info.ID] = true
+		}
+	}
+	marks := map[string]bool{}
+	for id := range empty {
+		if !carrying[id] {
+			marks[id] = true
+		}
+	}
+
+	return marks
 }
 
 // heldWholeApplications names the applications whose non-concentrating coordinator this sheet holds.
