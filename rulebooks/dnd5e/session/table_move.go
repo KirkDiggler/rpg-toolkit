@@ -211,6 +211,17 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
+	// A NUDGE WITH NOTHING DUE (no hand, no guard's cup down, the wait not yet
+	// over) changes nothing and is no refusal: it answers the table as it was,
+	// and the run saves and tells nothing, so two clients nudging at once
+	// collapse to one.
+	if in.Kind == TableMovePlayOn && len(out.Steps) == 0 && len(out.Wallets) == 0 {
+		view, err := viewWithPurses(scope.enc, scope.data, sitting, in.Member)
+		if err != nil {
+			return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
+		}
+		return &TableMoveOutput{Table: view, Offers: offersOf(view)}, nil
+	}
 	if err := applyWallets(ctx, scope, sheets, held, out.Wallets); err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
