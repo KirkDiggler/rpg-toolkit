@@ -307,7 +307,11 @@ func TestAGuardWhoGoesDownDuringHisWaitFoldsAtTheNudge(t *testing.T) {
 		w := newWaiting(t, "")
 		w.data.Settings.Game.Cheats[0].UsesPerHand = 1
 		fresh := newTable(t, w.data.Settings, "ana", "bo")
-		w.roller = newRoller(t, rollCall{5, 6, guardAFaces, nil}, rollCall{5, 6, []int{2, 2, 2, 2, 2}, nil}, rollCall{2, 6, []int{4, 6}, nil})
+		next := rollCall{2, 6, []int{4, 6}, nil} // able: a turned 6 leaves two dice to roll
+		if down {
+			next = rollCall{5, 6, []int{2, 2, 2, 2, 2}, nil} // down: guard-b's first roll
+		}
+		w.roller = newRoller(t, rollCall{5, 6, guardAFaces, nil}, next)
 		w.teller = nil
 		teller := downDuringTheWait{down: down}
 		dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{

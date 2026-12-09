@@ -125,7 +125,7 @@ func (w *work) tell(ctx context.Context, guard string, moment Moment, about stri
 	if told == nil {
 		return nil, false, nil
 	}
-	cannot := told.CannotAct && (moment == MomentDealing || moment == MomentDealt || moment == MomentTurn)
+	cannot := told.CannotAct && (moment == MomentDealing || moment == MomentDealt || moment == MomentTurn || moment == MomentRolled)
 	if cannot || !asks || len(told.Answer) == 0 {
 		return nil, cannot, nil
 	}
@@ -219,22 +219,27 @@ func (w *work) guardDealt(ctx context.Context, guard string, checker Checker) (c
 // be made, or when he answers nothing after the first,
 // the default keep is made and the fall back is recorded. No answer to the
 // first ask is today's default and records nothing.
-func (w *work) guardRolled(ctx context.Context, guard string, checker Checker) (rule KeepRule, kept bool, err error) {
+func (w *work) guardRolled(ctx context.Context, guard string, checker Checker) (rule KeepRule, kept, cannot bool, err error) {
 	for ask := 1; ; ask++ {
-		raw, _, err := w.tell(ctx, guard, MomentRolled, "", true)
+		raw, cannotAct, err := w.tell(ctx, guard, MomentRolled, "", true)
 		if err != nil {
-			return KeepRule{}, false, err
+			return KeepRule{}, false, false, err
+		}
+		// A GUARD WHO CANNOT ACT WHEN HIS WAIT ENDS is read at the first telling
+		// only: the caller folds him, and nothing of his answer is carried out.
+		if ask == 1 && cannotAct {
+			return KeepRule{}, false, true, nil
 		}
 		if raw == nil {
 			if ask == 1 {
-				return KeepRule{}, false, nil
+				return KeepRule{}, false, false, nil
 			}
 
-			return KeepRule{}, false, w.fallBack(guard, "no answer after a turn")
+			return KeepRule{}, false, false, w.fallBack(guard, "no answer after a turn")
 		}
 		a, err := w.answerFor(guard, MomentRolled, raw)
 		if err != nil {
-			return KeepRule{}, false, err
+			return KeepRule{}, false, false, err
 		}
 		var detail []string
 		if a.Watch {
@@ -244,7 +249,7 @@ func (w *work) guardRolled(ctx context.Context, guard string, checker Checker) (
 		if a.Turn != "" {
 			made, why, err := w.turnWorst(ctx, guard, checker)
 			if err != nil {
-				return KeepRule{}, false, err
+				return KeepRule{}, false, false, err
 			}
 			turned = made
 			if made {
@@ -255,13 +260,13 @@ func (w *work) guardRolled(ctx context.Context, guard string, checker Checker) (
 		}
 		if a.Keep != nil {
 			detail = append(detail, "kept")
-			return *a.Keep, true, w.noteMoved(guard, MomentRolled, detail)
+			return *a.Keep, true, false, w.noteMoved(guard, MomentRolled, detail)
 		}
 		if err := w.noteMoved(guard, MomentRolled, detail); err != nil {
-			return KeepRule{}, false, err
+			return KeepRule{}, false, false, err
 		}
 		if !turned {
-			return KeepRule{}, false, w.fallBack(guard, "he kept nothing and made no turn")
+			return KeepRule{}, false, false, w.fallBack(guard, "he kept nothing and made no turn")
 		}
 	}
 }

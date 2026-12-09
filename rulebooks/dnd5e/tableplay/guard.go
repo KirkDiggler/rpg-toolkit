@@ -210,9 +210,14 @@ func (w *work) resume(ctx context.Context, checker Checker) error {
 	active := string(hand.Active)
 	defer func() { w.rolling = "" }()
 	w.rolling = active
-	rule, answered, err := w.guardRolled(ctx, active, checker)
+	rule, answered, cannot, err := w.guardRolled(ctx, active, checker)
 	if err != nil {
 		return err
+	}
+	if cannot {
+		// his creature cannot act now: he folds, his cup is cleared unseen, and
+		// no use is spent and no skill is rolled.
+		return w.foldGuard(active)
 	}
 	// THE ENGINE'S CUP WAITS 0, so it is handed a time no earlier than the roll.
 	at := time.Unix(0, max(engineAt(w.at).UnixNano(), engineAt(w.data.Cup.RolledAt).UnixNano())).UTC()

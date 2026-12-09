@@ -104,8 +104,11 @@ type Told struct {
 	// seat. At [MomentDealt] or [MomentTurn] his seat folds for the hand
 	// through the path FoldSeat uses, nothing is rolled for him, and the turn
 	// passes. He keeps his seat and his purse, and is dealt in again at the
-	// next deal where he can act. It is read at those three moments and
-	// ignored at the rest.
+	// next deal where he can act. At [MomentRolled], told when his wait ends and
+	// the table plays on, a guard who cannot act folds the same way: his cup is
+	// cleared unseen, no use is spent and no skill is rolled (read at his first
+	// telling there only). It is read at those four moments and ignored at the
+	// rest.
 	CannotAct bool
 }
 
