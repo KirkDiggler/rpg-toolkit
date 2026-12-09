@@ -129,4 +129,3 @@ func playedUnseat(c context.Context, in *tableplay.UnseatInput) (*tableplay.Unse
 	}
 	return out, nil
 }
-

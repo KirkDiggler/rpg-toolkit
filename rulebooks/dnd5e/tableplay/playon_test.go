@@ -35,7 +35,7 @@ func newWaiting(t *testing.T, answer string) *waiting {
 	data := newTable(t, settings, "ana", "bo")
 	w := &waiting{
 		t: t, door: doorFor(data, map[string]int{"ana": 100, "bo": 100}),
-		roller: newRoller(t, rollCall{5, 6, []int{3, 3, 5, 2, 6}, nil}, rollCall{3, 6, []int{4, 6, 5}, nil}),
+		roller:  newRoller(t, rollCall{5, 6, []int{3, 3, 5, 2, 6}, nil}, rollCall{3, 6, []int{4, 6, 5}, nil}),
 		checker: newChecker(t), teller: &scriptTeller{},
 	}
 	if answer != "" {
