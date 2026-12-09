@@ -226,3 +226,15 @@ func TestAStoreFailureInsideTheGivePutsNothingInternalInTheRecord(t *testing.T) 
 	}
 	require.Equal(t, 0, s.holdsStatus("alice", "Drunk"))
 }
+
+func TestAStatusIsGivenExactlyOnce(t *testing.T) {
+	s := newContestSceneOn(t, contestSeats{bob: true}, drunkStartsOver())
+	require.Empty(t, recordedStatus(t, s.mgr, "alice"), "positive first: nothing is told before she drinks")
+
+	_, err := s.drink("alice", 3)
+	require.NoError(t, err)
+
+	told := recordedStatus(t, s.mgr, "alice")
+	require.Len(t, told, 1, "one giving, told once: a second would start over and be told again")
+	require.Equal(t, 1, s.holdsStatus("alice", "Drunk"))
+}

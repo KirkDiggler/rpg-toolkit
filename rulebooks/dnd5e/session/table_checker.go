@@ -60,6 +60,16 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *tableplay.SkillAsk) (*
 		imposed = append(imposed, c.source(situation))
 	}
 	roll := &resolution.SkillRollInput{Skill: in.Skill, Imposed: imposed, Roller: c.dice}
+	// The run's other sheets ride beside the roller, as a save's do: a roller
+	// whose status or spell is kept up by another member is refused without that
+	// member in the cast (rpg-toolkit#2897).
+	if c.others != nil {
+		others, err := c.others(ctx, in.Member)
+		if err != nil {
+			return nil, err
+		}
+		roll.Others = others
+	}
 	if sheet, ok := npcSheet(c.scope.data, in.Member); ok {
 		roll.Monster = sheet
 	} else {

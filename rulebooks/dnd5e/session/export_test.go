@@ -5,9 +5,11 @@ package session
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/record"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -310,11 +312,16 @@ func (m *Manager) NewTableCheckerForTest(ctx context.Context, sessionID string) 
 // this slice's save and status seams are proven through the verb that calls them.
 // in.Kind is ignored; the move is the game's own word.
 func (m *Manager) PlayForTest(ctx context.Context, in *TableMoveInput, move string) (*TableMoveOutput, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("table move: %w", err)
+	}
 	release, lockErr := m.acquireSession(ctx, in.Session)
 	if lockErr != nil {
 		return nil, lockErr
 	}
 	defer release()
+	ctx, cancel := tableMoveContext(ctx)
+	defer cancel()
 	moved := *in
 	// A roll is a move with a time and nothing else this path reads.
 	moved.Kind = TableMoveRoll
@@ -335,3 +342,34 @@ func (m *Manager) PlayForTest(ctx context.Context, in *TableMoveInput, move stri
 		return &tableOutput{Data: out.Data, Steps: out.Steps, Wallets: out.Wallets, statuses: seams.statuses}, nil
 	})
 }
+
+// SetTableMoveTimeoutForTest changes the server-side time a table move may take
+// once it holds the session's lock, and answers how to put it back.
+func SetTableMoveTimeoutForTest(d time.Duration) (restore func()) {
+	was := tableMoveTimeout
+	tableMoveTimeout = d
+
+	return func() { tableMoveTimeout = was }
+}
+
+// TableStatusesForTest is the table's status giver over one verb's scope.
+type TableStatusesForTest struct{ raw *tableStatuses }
+
+// NewTableStatusesForTest opens a write scope on the session and builds the
+// giver a table move hands every verb that plays guards.
+func (m *Manager) NewTableStatusesForTest(ctx context.Context, sessionID, table string) (*TableStatusesForTest, error) {
+	scope, err := m.openForWrite(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &TableStatusesForTest{raw: m.tableSeamsFor(scope, m.sheetsFor(scope), &pendingSheets{}, table).statuses}, nil
+}
+
+// Give asks for a status, as a table does.
+func (g *TableStatusesForTest) Give(ctx context.Context, in *tableplay.GiveStatus) error {
+	return g.raw.Give(ctx, in)
+}
+
+// Failure is what ended the verb for the giver, if anything did.
+func (g *TableStatusesForTest) Failure() error { return g.raw.failure() }

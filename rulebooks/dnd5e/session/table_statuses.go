@@ -10,6 +10,7 @@ import (
 	"reflect"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -40,6 +41,10 @@ type tableStatuses struct {
 	// taken is what the verb asked and the rules accepted, in order, until the
 	// host gives it.
 	taken []encounter.GrantedStatus
+	// fault is a failure of the verb itself the giver met: a context that ended.
+	// The table treats any error from Give as a refusal and goes on, so the
+	// giver keeps it, and the host fails the verb on it ([tableStatuses.failure]).
+	fault error
 }
 
 var _ tableplay.Statuses = &tableStatuses{}
@@ -63,6 +68,15 @@ func (r refusedStatus) Error() string { return r.reason }
 // The status must be one the site declares (one a line or a creature's state of
 // the site can give), and the rules must take it for the member now.
 func (s *tableStatuses) Give(ctx context.Context, in *tableplay.GiveStatus) error {
+	// A CONTEXT THAT ENDED IS A FAILURE OF THE VERB, never a refusal of the status
+	// ("could not be given just now" would leave the failed save standing on a
+	// move the host then cannot finish). The table treats every error from Give as
+	// a refusal, so the giver keeps this one and the host fails the verb on it.
+	if err := ctx.Err(); err != nil {
+		s.fault = err
+
+		return err
+	}
 	grant, declared := s.declared(in.Status)
 	if !declared {
 		return refusedStatus{reasonNotDeclared}
@@ -84,6 +98,16 @@ func (s *tableStatuses) Give(ctx context.Context, in *tableplay.GiveStatus) erro
 	s.taken = append(s.taken, given)
 
 	return nil
+}
+
+// failure is what ended the verb for the giver, if anything did: nil for a
+// verb that ran its course. Nil-safe.
+func (s *tableStatuses) failure() error {
+	if s == nil {
+		return nil
+	}
+
+	return s.fault
 }
 
 // declared is the status a site declares under that name: the grant of the one
@@ -149,7 +173,10 @@ func (m *Manager) tableSeamsFor(scope *writeScope, sheets sheetStore, held *pend
 		teller: tableTeller{enc: scope.enc, dice: dice},
 		// THE DOOR every verb takes: coin is paid at it, from the sheets this verb
 		// holds, and lands only when the verb returns nil (table_door.go).
-		door:     &tableDoor{scope: scope, sheets: sheets, held: held},
+		door: &tableDoor{scope: scope, sheets: sheets, held: held,
+			others: func(ctx context.Context, payer string) ([]resolution.Participant, error) {
+				return m.othersOf(ctx, scope, sheets, held, payer, true)
+			}},
 		statuses: &tableStatuses{m: m, scope: scope, table: table},
 	}
 }
