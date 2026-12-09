@@ -24,6 +24,9 @@ type recordingHost struct {
 	// wouldRefuse and doRefuse refuse a change kind with the reason given.
 	wouldRefuse map[string]string
 	doRefuse    map[string]string
+	// doFault makes a change kind fail with an error that is no refusal: a store
+	// down, a context cancelled.
+	doFault map[string]error
 
 	log                []string // "read:<kind>:<member>", "would:...", "do:..."
 	reads, woulds, dos []tableplay.Request
@@ -72,6 +75,9 @@ func (h *recordingHost) Would(ctx context.Context, in *tableplay.Request) (*tabl
 func (h *recordingHost) Do(ctx context.Context, in *tableplay.Request) (*tableplay.Done, error) {
 	h.log = append(h.log, fmt.Sprintf("do:%s:%s", in.Kind, in.Member))
 	h.dos = append(h.dos, note(in))
+	if err, ok := h.doFault[in.Kind]; ok {
+		return nil, err
+	}
 	if why, ok := h.doRefuse[in.Kind]; ok {
 		return &tableplay.Done{Refused: why}, nil
 	}
