@@ -4,7 +4,11 @@
 package tableplay_test
 
 import (
+	"context"
+	"encoding/json"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
@@ -85,4 +89,77 @@ func contestAlice(t *testing.T) tableplay.SittingData {
 	data := newTable(t, contestSettings(), "alice")
 	data.Button = "alice"
 	return data
+}
+
+// contestPlayers is a contest of two players, alice and bram, with the button
+// alice's. The guards' purses are empty (placeholder), so neither is dealt in:
+// these tables are played by players alone, and a guard's go is another test's.
+func contestPlayers(t *testing.T, mut func(*tableplay.Settings)) (tableplay.SittingData, *testDoor) {
+	t.Helper()
+	settings := contestSettings()
+	for i := range settings.Seats {
+		settings.Seats[i].Purse = currency.Money{}
+	}
+	if mut != nil {
+		mut(&settings)
+	}
+	data := newTable(t, settings, "alice", "bram")
+	data.Button = "alice"
+	door := doorFor(data, map[string]int{"alice": 100, "bram": 100})
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "alice", Roller: newRoller(t), Door: door})
+	require.NoError(t, err)
+	door.with(dealt.Wallets)
+	return dealt.Data, door
+}
+
+// saveChecker is a Checker that answers a seat's saves from a script, and
+// records what it was asked. A skill roll, a worsen or a passive is a failure:
+// a contest asks none of them.
+type saveChecker struct {
+	t      *testing.T
+	totals map[string][]int // member -> totals, in order
+	asks   []tableplay.SaveAsk
+}
+
+func newSaveChecker(t *testing.T, totals map[string][]int) *saveChecker {
+	return &saveChecker{t: t, totals: totals}
+}
+
+var _ tableplay.Checker = (*saveChecker)(nil)
+
+func (c *saveChecker) RollSave(_ context.Context, in *tableplay.SaveAsk) (*tableplay.Score, error) {
+	c.asks = append(c.asks, *in)
+	if len(c.totals[in.Member]) == 0 {
+		c.t.Fatalf("unscripted RollSave for %s", in.Member)
+	}
+	total := c.totals[in.Member][0]
+	c.totals[in.Member] = c.totals[in.Member][1:]
+	raw, _ := json.Marshal(map[string]any{"member": in.Member, "ability": in.Ability, "total": total})
+
+	return &tableplay.Score{Total: total, Roll: raw}, nil
+}
+
+func (c *saveChecker) RollSkill(context.Context, *tableplay.SkillAsk) (*tableplay.Score, error) {
+	c.t.Fatalf("a contest rolls no skill")
+	return nil, nil
+}
+
+func (c *saveChecker) Worsen(context.Context, *tableplay.WorsenAsk) (*tableplay.Score, error) {
+	c.t.Fatalf("a contest worsens no roll")
+	return nil, nil
+}
+
+func (c *saveChecker) Passive(context.Context, string) (int, error) {
+	c.t.Fatalf("a contest reads no passive")
+	return 0, nil
+}
+
+// drinkBy is a player's Play of the contest's move with the saves scripted.
+func drinkBy(t *testing.T, data tableplay.SittingData, member string, totals ...int) (*tableplay.PlayOutput, *saveChecker, error) {
+	t.Helper()
+	checker := newSaveChecker(t, map[string][]int{member: totals})
+	out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
+		Data: data, Member: member, Move: contestMove, Checker: checker, Door: openDoor(),
+	})
+	return out, checker, err
 }
