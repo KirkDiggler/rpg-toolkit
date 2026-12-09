@@ -36,7 +36,8 @@ var tableplayErrors = map[string]error{
 	"ErrCheatNotAllowed": tableplay.ErrCheatNotAllowed, "ErrBarred": tableplay.ErrBarred,
 	"ErrTableClosed": tableplay.ErrTableClosed, "ErrBadAmount": tableplay.ErrBadAmount,
 	"ErrBadAnswer": tableplay.ErrBadAnswer, "ErrCannotPay": tableplay.ErrCannotPay,
-	"ErrNotInHand": tableplay.ErrNotInHand,
+	"ErrNotInHand":  tableplay.ErrNotInHand,
+	"ErrNotOffered": tableplay.ErrNotOffered, "ErrNotPlayable": tableplay.ErrNotPlayable,
 }
 
 // gameErrors is the leaf's refusals a table verb returns under its own names
@@ -156,4 +157,18 @@ func TestNoLeafOrEngineSentinelIsLeftUndecided(t *testing.T) {
 	engine := declaredErrors(t, "../tableplay/internal/handplay/errors.go")
 	require.NotEmpty(t, engine)
 	require.ElementsMatch(t, engine, engineFaults, "a sentinel the engine declares is decided here")
+}
+
+// TestAMoveNotOfferedOrNotPlayableIsToldInWordsOfItsOwn is rpg-project#1647's
+// two new sentinels (the contest's Play): each is a player's refusal of its own
+// sentence, and the two sentences say different things.
+func TestAMoveNotOfferedOrNotPlayableIsToldInWordsOfItsOwn(t *testing.T) {
+	sitting := sittingSides(6)
+	offered := translateTable(innerRefusal(tableplay.ErrNotOffered), "alice", sitting)
+	playable := translateTable(innerRefusal(tableplay.ErrNotPlayable), "alice", sitting)
+	require.ErrorIs(t, offered, ErrBadTableMove)
+	require.ErrorIs(t, playable, ErrBadTableMove)
+	require.NotEqual(t, offered.Error(), playable.Error(), "two refusals, two sentences")
+	require.Contains(t, offered.Error(), "not a move you can make")
+	require.Contains(t, playable.Error(), "cannot be played")
 }

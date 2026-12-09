@@ -290,3 +290,48 @@ func (d *TableDoorForTest) HeldCoin(id string) (int, bool) {
 
 	return record.Wallet.Copper, true
 }
+
+// NewTableCheckerForTest opens a write scope on the session and builds the
+// check seam a table move hands every verb that plays guards, so a test can
+// roll a seat's save through the session exactly as a table does.
+func (m *Manager) NewTableCheckerForTest(ctx context.Context, sessionID string) (tableplay.Checker, error) {
+	scope, err := m.openForWrite(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+
+	return m.newTableChecker(scope, m.sheetsFor(scope), &pendingSheets{}, &diceSeam{roller: m.dice}), nil
+}
+
+// PlayForTest is a seat's move of an authored game (tableplay.Play) through the
+// session's real commit path: the same lock, scope, wallets, record, sheets and
+// commit as a table move, with the same seams. It exists because the general
+// "play a move by name" entry is a later slice's (S19f, rpg-project#1648), and
+// this slice's save and status seams are proven through the verb that calls them.
+// in.Kind is ignored; the move is the game's own word.
+func (m *Manager) PlayForTest(ctx context.Context, in *TableMoveInput, move string) (*TableMoveOutput, error) {
+	release, lockErr := m.acquireSession(ctx, in.Session)
+	if lockErr != nil {
+		return nil, lockErr
+	}
+	defer release()
+	moved := *in
+	// A roll is a move with a time and nothing else this path reads.
+	moved.Kind = TableMoveRoll
+
+	return m.tableMove(ctx, &moved, func(
+		ctx context.Context, scope *writeScope, sheets sheetStore, held *pendingSheets, in *TableMoveInput,
+		sitting tableplay.SittingData,
+	) (*tableOutput, error) {
+		seams := m.tableSeamsFor(scope, sheets, held, in.Table)
+		out, err := tableplay.Play(ctx, &tableplay.PlayInput{
+			Data: sitting, Member: in.Member, Move: move, At: in.At, Teller: seams.teller,
+			Checker: seams.checker, Statuses: seams.statuses, Door: seams.door,
+		})
+		if err != nil {
+			return nil, translateTableAt(err, in.Member, in.Kind, sitting, seams.door.refused)
+		}
+
+		return &tableOutput{Data: out.Data, Steps: out.Steps, Wallets: out.Wallets, statuses: seams.statuses}, nil
+	})
+}

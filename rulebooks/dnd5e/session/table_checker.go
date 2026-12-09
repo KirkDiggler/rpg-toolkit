@@ -7,8 +7,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -24,6 +26,21 @@ type tableChecker struct {
 	sheets sheetStore
 	held   *pendingSheets
 	dice   *diceSeam
+	// others is every other sheet of the run, read now, for a roll whose
+	// roller carries a status or an effect its CASTER keeps up: resolution
+	// refuses the roll unless that caster is in the cast. Nil hands in none.
+	others func(ctx context.Context, roller string) ([]resolution.Participant, error)
+}
+
+// newTableChecker is the checker for one verb's scope: the same sheets, the
+// same dice, and the run's other sheets handed to a save beside its roller.
+func (m *Manager) newTableChecker(scope *writeScope, sheets sheetStore, held *pendingSheets, dice *diceSeam) *tableChecker {
+	return &tableChecker{
+		scope: scope, sheets: sheets, held: held, dice: dice,
+		others: func(ctx context.Context, roller string) ([]resolution.Participant, error) {
+			return m.othersOf(ctx, scope, sheets, held, roller, true)
+		},
+	}
 }
 
 var _ tableplay.Checker = &tableChecker{}
@@ -68,6 +85,68 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *tableplay.SkillAsk) (*
 	}
 
 	return scoreOf(out)
+}
+
+// RollSave rolls a seat's saving throw for its total through resolution: a
+// character through its sheet, a guard through its stat block. THERE IS NO
+// DIFFICULTY HERE: the game holds the bar and judges the total.
+//
+// The run's other sheets are handed in beside the roller, as a check's are
+// ([Manager.checkOthers]): a status or a spell on the roller whose caster keeps
+// it up is only readable with that caster in the cast, and resolution refuses
+// the roll without him. The ability is the game's own word, in full or the
+// rulebook's short form, and anything else is refused before a die is spent.
+func (c *tableChecker) RollSave(ctx context.Context, in *tableplay.SaveAsk) (*tableplay.Score, error) {
+	ability, ok := abilityOfWord(in.Ability)
+	if !ok {
+		return nil, translateCheck(in.Member, fmt.Errorf("%q is not a rulebook ability", in.Ability))
+	}
+	roll := &resolution.SaveRollInput{Ability: ability, Roller: c.dice}
+	if c.others != nil {
+		others, err := c.others(ctx, in.Member)
+		if err != nil {
+			return nil, err
+		}
+		roll.Others = others
+	}
+	if sheet, ok := npcSheet(c.scope.data, in.Member); ok {
+		roll.Monster = sheet
+	} else {
+		record, err := c.held.load(ctx, c.sheets, "table seat", in.Member)
+		if err != nil {
+			return nil, err
+		}
+		roll.Character = record
+	}
+	out, err := resolution.RollSave(ctx, roll)
+	if err != nil {
+		return nil, translateCheck(in.Member, err)
+	}
+	for _, dirty := range out.DirtyCharacters {
+		c.held.hold(dirty)
+	}
+	for _, dirty := range out.DirtyMonsters {
+		c.scope.replaceMonsterSheet(dirty)
+	}
+	raw, err := json.Marshal(rollCalculationFor(out.Calculation))
+	if err != nil {
+		return nil, fmt.Errorf("%w: a save that cannot be kept: %v", ErrInvalidSession, err)
+	}
+
+	return &tableplay.Score{Total: out.Total, Roll: raw}, nil
+}
+
+// abilityOfWord is the rulebook ability a game's word names: its full name
+// ("constitution") or the rulebook's short one ("con"), in any case.
+func abilityOfWord(word string) (abilities.Ability, bool) {
+	word = strings.ToLower(strings.TrimSpace(word))
+	for _, ability := range abilities.List() {
+		if word == string(ability) || word == strings.ToLower(ability.Display()) {
+			return ability, true
+		}
+	}
+
+	return "", false
 }
 
 // Worsen re-makes a standing roll at disadvantage, with one more die from the

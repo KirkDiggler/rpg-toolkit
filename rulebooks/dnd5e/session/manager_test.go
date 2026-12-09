@@ -132,6 +132,10 @@ type fakeCharacters struct {
 	// on (counted in asked): a repository that goes down partway through a
 	// verb. Nil never fails.
 	failFrom map[string]int
+
+	// failOn makes a member's sheet fail to load at exactly that ask of it (counted
+	// in asked) and at no other: a repository that blips once. Nil never fails.
+	failOn map[string]int
 }
 
 func newFakeCharacters(chars ...*character.Data) *fakeCharacters {
@@ -172,6 +176,9 @@ func (f *fakeCharacters) GetCharacter(_ context.Context, id string) (*character.
 	f.loads++
 	f.asked[id]++
 	if from, down := f.failFrom[id]; down && f.asked[id] >= from {
+		return nil, errors.New("the character store is down")
+	}
+	if at, blip := f.failOn[id]; blip && f.asked[id] == at {
 		return nil, errors.New("the character store is down")
 	}
 	data, ok := f.byID[id]

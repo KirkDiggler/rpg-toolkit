@@ -105,6 +105,10 @@ var tableSentences = []tableSentence{
 	{tableplay.ErrAlreadyTurned, ErrAlreadyTurned, func(w tableWords) string { return turnLimitWords(w.sitting) }},
 	{tableplay.ErrCheatNotAllowed, ErrCheatNotAllowed, plain("This table does not allow that.")},
 	{tableplay.ErrNotYourTurn, ErrNotYourTurn, plain("It is not your turn at this table.")},
+	// A game's own move: Play (S19f's entry) refuses one the game does not offer
+	// the seat now, or one it cannot make. PLACEHOLDERS for the operator.
+	{tableplay.ErrNotOffered, ErrBadTableMove, plain("That is not a move you can make at this table right now.")},
+	{tableplay.ErrNotPlayable, ErrBadTableMove, plain("That move cannot be played at this table yet.")},
 	{tableplay.ErrBadAnswer, ErrUnknownContent, plain("This table's guard gave an answer the game cannot carry out.")},
 	{tablegame.ErrMustRoll, ErrBadTableMove, plain("You must roll your dice first.")},
 	{tablegame.ErrMustKeep, ErrBadTableMove, plain("You must keep dice from your roll before you roll again.")},
