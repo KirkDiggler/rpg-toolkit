@@ -112,6 +112,10 @@ func contestPlayers(t *testing.T, mut func(*tableplay.Settings)) (tableplay.Sitt
 	return dealt.Data, door
 }
 
+// workingMarker is in every working a saveChecker writes and nowhere else: a
+// sheet's modifier, which no seat but the saver may read.
+const workingMarker = "sheet-modifier-secret (placeholder)"
+
 // saveChecker is a Checker that answers a seat's saves from a script, and
 // records what it was asked. A skill roll, a worsen or a passive is a failure:
 // a contest asks none of them.
@@ -119,7 +123,10 @@ type saveChecker struct {
 	t      *testing.T
 	totals map[string][]int // member -> totals, in order
 	asks   []tableplay.SaveAsk
-	log    *[]string // when set, every save is noted here as "save:<member>"
+	// working makes every save carry a working (a calculation the Checker wrote,
+	// with a marker only a working holds); off, a save is a bare total.
+	working bool
+	log     *[]string // when set, every save is noted here as "save:<member>"
 }
 
 func newSaveChecker(t *testing.T, totals map[string][]int) *saveChecker {
@@ -138,7 +145,10 @@ func (c *saveChecker) RollSave(_ context.Context, in *tableplay.SaveAsk) (*table
 	}
 	total := c.totals[in.Member][0]
 	c.totals[in.Member] = c.totals[in.Member][1:]
-	raw, _ := json.Marshal(map[string]any{"member": in.Member, "ability": in.Ability, "total": total})
+	if !c.working {
+		return &tableplay.Score{Total: total}, nil
+	}
+	raw, _ := json.Marshal(map[string]any{"member": in.Member, "ability": in.Ability, "total": total, "modifier": workingMarker})
 
 	return &tableplay.Score{Total: total, Roll: raw}, nil
 }

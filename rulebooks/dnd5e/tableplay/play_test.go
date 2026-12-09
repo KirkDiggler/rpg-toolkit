@@ -27,7 +27,7 @@ func TestAPlayerDrinksByPlay(t *testing.T) {
 	assert.Equal(t, "alice", out.Steps[0].Seat)
 	assert.Equal(t, contestMove, out.Steps[0].Move)
 	assert.Equal(t, 14, out.Steps[0].Total, "the save's result is in the story")
-	assert.NotEmpty(t, out.Steps[0].Roll, "with the working the Checker wrote")
+	assert.Empty(t, out.Steps[0].Roll, "the public step carries the total and no working")
 	assert.Equal(t, tableplay.StepTurn, out.Steps[1].Kind)
 	assert.Equal(t, "bram", out.Steps[1].Seat, "the go passes to the next seat")
 	assert.Nil(t, out.Wallets)
