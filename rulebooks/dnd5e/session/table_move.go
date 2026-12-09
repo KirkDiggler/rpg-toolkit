@@ -302,20 +302,38 @@ func viewWithPurses(
 // fromBeforeTheChange is whether a stored sitting is in a shape this table no
 // longer reads: it carries a key only an older table wrote (its guards' coin
 // under `purses`, its table, the old record of watches and turns), or its game
-// was dealt before the table counted each seat's rolls. Such a
+// was dealt before the table counted each seat's rolls or kept each seat's mark
+// to watch the next hand. Such a
 // sitting is refused by name, never migrated (a hand in progress could not be
 // carried over) and never reset (that would hide lost coin); every other part
 // of the run works.
 func fromBeforeTheChange(sitting tableplay.SittingData) bool {
 	return len(sitting.Purses) > 0 || len(sitting.Table) > 0 ||
 		len(sitting.OldWatch) > 0 || len(sitting.OldTurns) > 0 || len(sitting.OldTurned) > 0 ||
-		dealtBeforeRollsWereCounted(sitting)
+		dealtBeforeRollsWereCounted(sitting) || dealtBeforeTheMarkWasKept(sitting)
 }
 
 // rollsScore is the name of the score a game dealt by this table holds for each
 // seat's rolls this hand (tableplay's own, pinned by a test against a sitting
 // dealt now). A guard's go held across moves needs it.
 const rollsScore = "rolls"
+
+// watchNextScore is the name of the score a game dealt by this table holds for
+// each seat's mark to watch the next hand (tableplay's own, pinned by a test
+// against a sitting dealt now).
+const watchNextScore = "watch-next"
+
+// dealtBeforeTheMarkWasKept is whether the sitting's game was dealt by a build
+// whose table kept no mark to watch the next hand (rulebooks/dnd5e before
+// v0.284.0): refused by name and never migrated, as the one before it.
+func dealtBeforeTheMarkWasKept(sitting tableplay.SittingData) bool {
+	if sitting.Play.Game == nil {
+		return false
+	}
+	_, kept := sitting.Play.Game.PerPlayer[watchNextScore]
+
+	return !kept
+}
 
 // dealtBeforeRollsWereCounted is whether the sitting's game was dealt by a
 // build whose table did not count each seat's rolls (rulebooks/dnd5e before
