@@ -25,22 +25,50 @@ func offeredNames(t *testing.T, data tableplay.SittingData, viewer string, kinds
 	return out
 }
 
-// OFFER AND ACCEPTANCE AGREE: a view never offers a move whose request kind the
-// host does not answer, and the verb the host would be handed is refused by that
-// kind's name. No kind is recorded in the sitting: the host is handed to the view.
-func TestAViewNeverOffersAMoveWhoseKindTheHostDoesNotAnswer(t *testing.T) {
-	data := threePlayers(t)
-	full := fullHost(t, newSaveChecker(t, nil))
-	require.Contains(t, offeredNames(t, data, "alice", full), contestMove, "positive first: offered under a host that answers it")
+// OFFER AND ACCEPTANCE AGREE: a view is judged exactly as a verb is. Under a host
+// that cannot run the table (a kind the table's own rules ask, or one the game's move
+// or effect names, is missing) the view is refused by that kind's name, as every verb
+// is, so a seat is never offered a move the verb then refuses. No kind is recorded
+// in the sitting: the host is handed to the view.
+func TestAViewIsRefusedByNameUnderAHostThatCannotRunTheTable(t *testing.T) {
+	dice := dealtPalm(t, palmTable(2, ""))
+	full := fullHost(t, newChecker(t))
+	require.Contains(t, offeredNames(t, dice, "ana", full), "roll", "positive first: offered under a host that answers everything")
+	_, err := tableplay.ViewOf(dice, full)
+	require.NoError(t, err, "positive first: and the author's view is drawn")
 
-	lacking := full.without(tableplay.KindSavingThrow)
-	got := offeredNames(t, data, "alice", lacking)
-	assert.NotContains(t, got, contestMove, "not offered under a host that does not")
-	assert.Contains(t, got, "leave", "the rest of the seat's moves are still offered")
+	for _, kind := range []string{
+		tableplay.KindSkillCheck, tableplay.KindPassive, tableplay.KindRemake, tableplay.KindCoinHeld, tableplay.KindPay,
+	} {
+		t.Run("dice "+kind, func(t *testing.T) {
+			lacking := full.without(kind)
+			_, err := tableplay.ViewFor(dice, "ana", lacking)
+			require.ErrorIs(t, err, tableplay.ErrBadSettings, "ViewFor")
+			assert.Contains(t, err.Error(), `"`+kind+`"`)
+			_, err = tableplay.ViewOf(dice, lacking)
+			require.ErrorIs(t, err, tableplay.ErrBadSettings, "ViewOf, which has its own check")
+			assert.Contains(t, err.Error(), `"`+kind+`"`)
+			// and the verbs a seat would be offered are refused the same way.
+			_, err = tableplay.Roll(ctx(), &tableplay.RollInput{
+				Data: dice, Member: "ana", At: rolledAt, Roller: newRoller(t), Host: lacking,
+			})
+			require.ErrorIs(t, err, tableplay.ErrBadSettings, "Roll")
+		})
+	}
 
-	_, err := tableplay.Play(ctx(), &tableplay.PlayInput{Data: data, Member: "alice", Move: contestMove, Host: lacking})
-	require.ErrorIs(t, err, tableplay.ErrBadSettings)
-	assert.Contains(t, err.Error(), `"`+tableplay.KindSavingThrow+`"`, "and the verb is refused by the kind's name")
+	contest := threePlayers(t)
+	cfull := fullHost(t, newSaveChecker(t, nil))
+	require.Contains(t, offeredNames(t, contest, "alice", cfull), contestMove, "positive first: the contest's move is offered")
+	for _, kind := range []string{tableplay.KindSavingThrow, tableplay.KindGiveStatus, tableplay.KindPay, tableplay.KindCoinHeld} {
+		t.Run("contest "+kind, func(t *testing.T) {
+			lacking := cfull.without(kind)
+			_, err := tableplay.ViewFor(contest, "alice", lacking)
+			require.ErrorIs(t, err, tableplay.ErrBadSettings)
+			assert.Contains(t, err.Error(), `"`+kind+`"`, "the view is refused by the kind's name")
+			_, err = tableplay.Play(ctx(), &tableplay.PlayInput{Data: contest, Member: "alice", Move: contestMove, Host: lacking})
+			require.ErrorIs(t, err, tableplay.ErrBadSettings, "and so is the verb")
+		})
+	}
 }
 
 // A move whose ask names a kind nobody answers is refused at build, at load and
