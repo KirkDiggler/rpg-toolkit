@@ -752,14 +752,13 @@ func (s *statusSuite) TestAStatusWithChangesIsAsItWas() {
 // order; and changes: [] beside a when_given is still a status with changes.
 func (s *statusSuite) TestAStatusWithNoChangesIsRefusedWhereItWritesWhatItCannotHold() {
 	for name, tc := range map[string]struct{ doc, says, path string }{
-		"nothing at all":       {`{"name":"Nothing"}`, "the status has no changes and no when_given: write one or both", "changes"},
-		"no when_given beside": {`{"name":"Nothing","maintenance":[{"ends_on":"run"}],"again":"ignored"}`, "the status has no changes and no when_given: write one or both", "changes"},
-		"maintenance written":  {`{"name":"M","when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}]}`, "maintenance: a status with no changes holds nothing, so nothing ends it: remove maintenance", "maintenance"},
-		"again written":        {`{"name":"M","when_given":[{"rounds":1}],"again":"ignored"}`, "again: a status with no changes holds nothing, so every giving does its when_given: remove again", "again"},
-		"both written":         {`{"name":"M","when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`, "maintenance: a status with no changes holds nothing", "maintenance"},
-		"no name":              {`{"when_given":[{"rounds":1}]}`, "the status has no name", "name"},
-		"when_given empty":     {`{"name":"M","when_given":[]}`, "when_given: a status with no changes does something when given: write at least one act", "when_given"},
-		"changes empty":        {`{"name":"M","changes":[],"when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`, "changes: needs at least one change", "changes"},
+		"nothing at all":      {`{"name":"Nothing"}`, "a status that changes nothing needs an end: write maintenance, what ends it", "maintenance"},
+		"maintenance written": {`{"name":"M","when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}]}`, "maintenance: a status with no changes holds nothing, so nothing ends it: remove maintenance", "maintenance"},
+		"again written":       {`{"name":"M","when_given":[{"rounds":1}],"again":"ignored"}`, "again: a status with no changes holds nothing, so every giving does its when_given: remove again", "again"},
+		"both written":        {`{"name":"M","when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`, "maintenance: a status with no changes holds nothing", "maintenance"},
+		"no name":             {`{"when_given":[{"rounds":1}]}`, "the status has no name", "name"},
+		"when_given empty":    {`{"name":"M","when_given":[]}`, "when_given: a status with no changes does something when given: write at least one act", "when_given"},
+		"changes empty":       {`{"name":"M","changes":[],"when_given":[{"rounds":1}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`, "changes: needs at least one change", "changes"},
 	} {
 		s.Run(name, func() {
 			s.refused(tc.doc, tc.says)
