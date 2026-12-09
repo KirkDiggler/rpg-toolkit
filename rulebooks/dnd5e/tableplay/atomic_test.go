@@ -87,7 +87,18 @@ func (s *AtomicSuite) calls() []call {
 		}
 	}
 	two := join(guardAFour(), guardBFour())
+	waits := newWaiting(t, "")
+	playOn := func(m string, at time.Time, r tableplay.Roller) func(tableplay.SittingData) error {
+		return func(d tableplay.SittingData) error {
+			_, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Door: openDoor(), Data: d, Member: m, At: at, Roller: r})
+			return err
+		}
+	}
 	return []call{
+		{"play on ok", waits.data, playOn("ana", dealtAt.Add(3*time.Second), newRoller(t, rollCall{3, 6, []int{4, 6, 5}, nil}))},
+		{"play on early", waits.data, playOn("ana", dealtAt, newRoller(t))},
+		{"play on a guard", waits.data, playOn("guard-b", dealtAt.Add(time.Minute), newRoller(t))},
+		{"play on roller fails", waits.data, playOn("ana", dealtAt.Add(3*time.Second), newRoller(t, rollCall{count: 3, size: 6, err: errors.New("boom")}))},
 		{"sit ok", between, sit("cy")},
 		{"sit again", between, sit("ana")},
 		{"leave ok", sitOut.Data, leave("bo")},
