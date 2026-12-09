@@ -84,6 +84,9 @@ type FoldSeatOutput struct {
 	Data    SittingData
 	Steps   []Step
 	Wallets []WalletChange
+	// Faults are the changes the host failed to make with an error that was no
+	// refusal; the verb went on (see [Fault]).
+	Faults []Fault
 }
 
 // FoldSeat folds a seat, a guard's or a player's, out of the open hand from
@@ -129,7 +132,7 @@ func FoldSeat(ctx context.Context, in *FoldSeatInput) (*FoldSeatOutput, error) {
 		return nil, err
 	}
 
-	return &FoldSeatOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+	return &FoldSeatOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets, Faults: w.faults}, nil
 }
 
 // UnseatInput is the input to Unseat.
@@ -176,6 +179,9 @@ type UnseatOutput struct {
 	Data    SittingData
 	Steps   []Step
 	Wallets []WalletChange
+	// Faults are the changes the host failed to make with an error that was no
+	// refusal; the verb went on (see [Fault]).
+	Faults []Fault
 }
 
 // Unseat takes a member, a guard or a player, from the table. In an open hand
@@ -207,7 +213,7 @@ func Unseat(ctx context.Context, in *UnseatInput) (*UnseatOutput, error) {
 		return nil, err
 	}
 
-	return &UnseatOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+	return &UnseatOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets, Faults: w.faults}, nil
 }
 
 // BarInput is the input to Bar and Unbar.

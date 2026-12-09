@@ -60,6 +60,9 @@ type PlayOnOutput struct {
 	Data    SittingData
 	Steps   []Step
 	Wallets []WalletChange
+	// Faults are the changes the host failed to make with an error that was no
+	// refusal; the verb went on (see [Fault]).
+	Faults []Fault
 }
 
 // PlayOn carries the table on after a guard's wait: the nudge any seated member
@@ -106,7 +109,7 @@ func PlayOn(ctx context.Context, in *PlayOnInput) (*PlayOnOutput, error) {
 		return nil, err
 	}
 
-	return &PlayOnOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+	return &PlayOnOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets, Faults: w.faults}, nil
 }
 
 // guardWaitOver says whether a guard's cup is down and its wait has passed at

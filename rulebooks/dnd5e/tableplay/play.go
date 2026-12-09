@@ -67,6 +67,9 @@ type PlayOutput struct {
 	Data    SittingData
 	Steps   []Step
 	Wallets []WalletChange
+	// Faults are the changes the host failed to make with an error that was no
+	// refusal; the verb went on (see [Fault]).
+	Faults []Fault
 }
 
 // Play makes one move of an authored game for a player: any move the game
@@ -132,7 +135,7 @@ func Play(ctx context.Context, in *PlayInput) (*PlayOutput, error) {
 		return nil, err
 	}
 
-	return &PlayOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+	return &PlayOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets, Faults: w.faults}, nil
 }
 
 // movePlayable is playableMove for the work's table.

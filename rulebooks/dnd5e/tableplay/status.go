@@ -122,9 +122,12 @@ func (w *work) doEffects(ctx context.Context, member, move string) error {
 		done, err := w.host.Do(ctx, r)
 		switch {
 		case err != nil:
-			reason = fmt.Sprintf("the host did not make %q: %s", r.Kind, err.Error())
+			// A FAULT, NOT A REFUSAL: a fixed sentence for the record, the error to the caller.
+			w.faults = append(w.faults, Fault{Member: member, Move: move, Kind: r.Kind, Err: err})
+			reason = fmt.Sprintf("the host could not make %q (%s): the change was not made", r.Kind, r.Body)
 		case done == nil:
-			reason = fmt.Sprintf("the host did not make %q: it answered nothing", r.Kind)
+			w.faults = append(w.faults, Fault{Member: member, Move: move, Kind: r.Kind, Err: fmt.Errorf("the host answered nothing to %s", r.Kind)})
+			reason = fmt.Sprintf("the host could not make %q (%s): the change was not made", r.Kind, r.Body)
 		default:
 			reason = done.Refused // the host's own sentence, kept as it wrote it
 		}
@@ -140,4 +143,19 @@ func (w *work) doEffects(ctx context.Context, member, move string) error {
 	}
 
 	return nil
+}
+
+// Fault is a change the host failed to make with an error that was no refusal (a
+// store down, a context cancelled). The table does not fail the verb for it: the
+// failed save stands, for failing the verb would hand the seat a second roll, and
+// the record carries a fixed sentence, never the error's own words. The fault
+// comes back to the caller here, as data on the output, so the host can decide
+// what it means.
+type Fault struct {
+	Member string
+	Move   string
+	// Kind is the kind of the change that faulted.
+	Kind string
+	// Err is the host's own error, for the caller and nobody else.
+	Err error
 }

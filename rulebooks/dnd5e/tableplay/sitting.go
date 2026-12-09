@@ -33,6 +33,9 @@ type work struct {
 	// moved by what the verb paid; it fills the steps' views and is never saved.
 	purses map[string]int
 
+	// faults are the changes the host faulted on in this verb, for its output.
+	faults []Fault
+
 	// host is what every request the verb makes is asked of; set by begin.
 	host Host
 
@@ -408,6 +411,9 @@ type LeaveOutput struct {
 	Data    SittingData
 	Steps   []Step
 	Wallets []WalletChange
+	// Faults are the changes the host failed to make with an error that was no
+	// refusal; the verb went on (see [Fault]).
+	Faults []Fault
 }
 
 // Leave takes a player from the table. Mid-hand the player folds first and the
@@ -439,7 +445,7 @@ func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
 	if err := w.takeOff(ctx, in.Member, in.Roller); err != nil {
 		return nil, err
 	}
-	return &LeaveOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+	return &LeaveOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets, Faults: w.faults}, nil
 }
 
 // takeOff takes a seat from the table: it folds first when the seat is in the

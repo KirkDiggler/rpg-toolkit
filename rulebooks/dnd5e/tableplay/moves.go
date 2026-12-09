@@ -66,6 +66,9 @@ type DealOutput struct {
 	Data    SittingData
 	Steps   []Step
 	Wallets []WalletChange
+	// Faults are the changes the host failed to make with an error that was no
+	// refusal; the verb went on (see [Fault]).
+	Faults []Fault
 }
 
 // Deal opens the next hand for any seated player. Dealt in, in table order:
@@ -178,7 +181,7 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 				return nil, err
 			}
 
-			return &DealOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+			return &DealOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets, Faults: w.faults}, nil
 		}
 	}
 	opened, err := w.openHand(ctx, in2, stake)
@@ -199,7 +202,7 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	if err := w.finish(ctx, in.Roller); err != nil {
 		return nil, err
 	}
-	return &DealOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+	return &DealOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets, Faults: w.faults}, nil
 }
 
 // dealCandidates is the seats a Deal would try to deal in, judged from the
@@ -330,6 +333,9 @@ type KeepOutput struct {
 	Data    SittingData
 	Steps   []Step
 	Wallets []WalletChange
+	// Faults are the changes the host failed to make with an error that was no
+	// refusal; the verb went on (see [Fault]).
+	Faults []Fault
 }
 
 // Keep keeps dice from the active player's roll once it has been shown. Steps: kept, then turn; then
@@ -371,7 +377,7 @@ func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 	if err := w.finish(ctx, in.Roller); err != nil {
 		return nil, err
 	}
-	return &KeepOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+	return &KeepOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets, Faults: w.faults}, nil
 }
 
 // loadForPlay is the start of Roll and Keep: load, the seat checks, an open
