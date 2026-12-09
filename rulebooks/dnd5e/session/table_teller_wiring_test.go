@@ -160,6 +160,8 @@ func TestLeavingTellsTheGuardsWhoPlayOn(t *testing.T) {
 // THE PICK DRAWS FROM THE VERB'S OWN DICE, RIGHT AFTER THE ROLL IT ANSWERS: the
 // order is the table's roll (five dice), then his pick, the sixth draw, on the
 // same stream the table rolled from, and not on a roller of the landing's own.
+// A guard's roll waits under his cup (ruling 33), so the deal draws the five
+// dice and the NUDGE draws the sixth: the order is the same, the move is not.
 func TestThePickIsTheSixthDrawFromTheVerbsOwnDice(t *testing.T) {
 	s := machineScene(t, sendersGambler("          - { keep: { faces: [3] } }\n"), "gambler", "")
 	for _, who := range []string{"alice", "bob"} {
@@ -169,8 +171,11 @@ func TestThePickIsTheSixthDrawFromTheVerbsOwnDice(t *testing.T) {
 	s.dice.mark()
 	_, err := s.rawMove("alice", session.TableMoveDeal)
 	require.NoError(t, err)
+	require.Len(t, s.dice.log, 5, "the deal draws his roll and stops: his roll waits under the cup")
+	_, err = s.rawMove("alice", session.TableMovePlayOn)
+	require.NoError(t, err)
 
-	require.GreaterOrEqual(t, len(s.dice.log), 6, "the verb's own dice were asked for the roll and the pick")
+	require.GreaterOrEqual(t, len(s.dice.log), 6, "the nudge's own dice were asked for the pick, after the roll")
 	require.Equal(t, []int{3, 3, 5, 1, 6}, s.dice.log[:5], "his roll is the first five draws")
 	require.Equal(t, []int{6, 6, 6, 6, 6}, s.dice.sizes[:5], "five dice of six sides")
 	require.NotEqual(t, 6, s.dice.sizes[5], "the sixth draw is the pick's, on its own die")
