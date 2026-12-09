@@ -398,7 +398,7 @@ func (m *Manager) playTableMove(
 	// THE CHECKER every verb that plays guards on takes: a guard's answer
 	// watches or turns needs it (refused up front otherwise), and a guard's
 	// watch or turn is rolled through it, as a player's is.
-	checker := &tableChecker{scope: scope, sheets: sheets, held: held, dice: dice}
+	checker := m.newTableChecker(scope, sheets, held, dice)
 	// THE TELLER: each guard seat is told what a player in his seat would be
 	// told, through his own machine (table_teller.go).
 	teller := tableTeller{enc: scope.enc, dice: dice}
@@ -640,7 +640,7 @@ func (m *Manager) leaveTables(
 			}
 			out, err := tableplay.Leave(ctx, &tableplay.LeaveInput{
 				Data: scope.data.Tables[i], Member: leaver, Roller: dice, At: at, Teller: teller,
-				Checker: &tableChecker{scope: scope, sheets: sheets, held: held, dice: dice},
+				Checker: m.newTableChecker(scope, sheets, held, dice),
 				Door:    &tableDoor{scope: scope, sheets: sheets, held: held},
 			})
 			if err != nil {

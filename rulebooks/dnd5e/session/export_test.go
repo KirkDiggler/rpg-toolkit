@@ -290,3 +290,15 @@ func (d *TableDoorForTest) HeldCoin(id string) (int, bool) {
 
 	return record.Wallet.Copper, true
 }
+
+// NewTableCheckerForTest opens a write scope on the session and builds the
+// check seam a table move hands every verb that plays guards, so a test can
+// roll a seat's save through the session exactly as a table does.
+func (m *Manager) NewTableCheckerForTest(ctx context.Context, sessionID string) (tableplay.Checker, error) {
+	scope, err := m.openForWrite(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+
+	return m.newTableChecker(scope, m.sheetsFor(scope), &pendingSheets{}, &diceSeam{roller: m.dice}), nil
+}
