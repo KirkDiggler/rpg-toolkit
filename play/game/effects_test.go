@@ -166,3 +166,77 @@ func TestOnIsClonedWithTheDefinition(t *testing.T) {
 	other := drinks(t, g, cy, 9)
 	require.Equal(t, []game.Requested{{Player: cy, Request: mark("on-fail")}}, other.Requested)
 }
+
+// players reads who a verb's requests are for, in order.
+func players(rs []game.Requested) []core.EntityID {
+	out := make([]core.EntityID, len(rs))
+	for i, r := range rs {
+		out[i] = r.Player
+	}
+	return out
+}
+
+func TestEveryoneInIsReadAtTheMomentNotWhenTheVerbEnds(t *testing.T) {
+	def := withOn(seatDef(),
+		game.Effect{Moment: game.HandEnded, To: game.EveryoneIn, Request: mark("hand-over")},
+		game.Effect{Moment: game.HandStarted, To: game.EveryoneIn, Request: mark("hand-on")})
+	g := newGame(t, def, ana, bo)
+	_, err := g.EndHand(&game.EndHandInput{})
+	require.NoError(t, err)
+
+	out, err := g.NextHand(&game.NextHandInput{Players: []core.EntityID{bo, cy}}) // the lineup changes
+	require.NoError(t, err)
+	require.Equal(t, []game.Requested{
+		{Player: ana, Request: mark("hand-over")}, // the hand that ended had ana and bo
+		{Player: bo, Request: mark("hand-over")},
+		{Player: bo, Request: mark("hand-on")}, // the hand that began has bo and cy
+		{Player: cy, Request: mark("hand-on")},
+	}, out.Requested)
+}
+
+func TestAPlayerPutOutIsInForTheFailAndOutForTheFold(t *testing.T) {
+	def := withOn(drinkRound(),
+		game.Effect{Moment: game.AskFailed, To: game.EveryoneIn, Request: mark("failed")},
+		game.Effect{Moment: game.PlayerFolded, To: game.EveryoneIn, Request: mark("folded")})
+	g := newGame(t, def, ana, bo)
+	pass := drinks(t, g, ana, 12)
+	require.Empty(t, pass.Requested, "positive first: a pass asks for neither")
+	_, err := g.Advance(&game.AdvanceInput{Player: ana})
+	require.NoError(t, err)
+
+	out := drinks(t, g, bo, 9)
+	require.Equal(t, []game.Requested{
+		{Player: ana, Request: mark("failed")}, // bo is not yet out when his ask fails
+		{Player: bo, Request: mark("failed")},
+		{Player: ana, Request: mark("folded")}, // and is out for the fold
+	}, out.Requested)
+}
+
+func TestACascadeInOneVerbIsRequestedInTheOrderItHappens(t *testing.T) {
+	def := withOn(drinkRound(),
+		game.Effect{Moment: game.StepEnded, To: game.EveryoneIn, Request: mark("round-over")},
+		game.Effect{Moment: game.PlayerFolded, To: game.EveryoneIn, Request: mark("folded")},
+		game.Effect{Moment: game.AskFailed, To: game.EveryoneIn, Request: mark("failed")},
+		game.Effect{Moment: game.AskAnswered, To: game.EveryoneIn, Request: mark("answered")})
+	g := newGame(t, def, ana, bo, cy)
+	for _, p := range []core.EntityID{ana, bo} {
+		passed := drinks(t, g, p, 12)
+		require.Equal(t, []core.EntityID{ana, bo, cy}, players(passed.Requested), "only the answer, to the three in")
+		_, err := g.Advance(&game.AdvanceInput{Player: p})
+		require.NoError(t, err)
+	}
+
+	// cy's failed answer puts him out, which ends the round, which ends the hand.
+	out := drinks(t, g, cy, 1)
+	var seen []string
+	for _, r := range out.Requested {
+		seen = append(seen, r.Request.Kind+":"+string(r.Player))
+	}
+	require.Equal(t, []string{
+		"answered:ana", "answered:bo", "answered:cy",
+		"failed:ana", "failed:bo", "failed:cy",
+		"folded:ana", "folded:bo",
+		"round-over:ana", "round-over:bo",
+	}, seen)
+	require.Equal(t, game.WaitHand, out.Next.Kind)
+}
