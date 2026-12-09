@@ -272,7 +272,7 @@ func (s *tableScene) moveTold(
 	// the verb that passed it to him, and what his machine does with it (a watch
 	// he makes) is in the sitting until the hand ends, where the replay without
 	// a teller has none: the replay is compared once the table has played on.
-	if !(s.machined && s.guardWaits()) {
+	if !s.machined || !s.guardWaits() {
 		require.Equal(s.t, asJSON(s.t, want), asJSON(s.t, s.sitting()), "the stored sitting is what tableplay made")
 	}
 	require.Equal(s.t, s.viewFor(member), out.Table, "the mover gets the table as the mover sees it")
