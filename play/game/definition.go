@@ -3,7 +3,13 @@
 
 package game
 
-import "slices"
+import (
+	"bytes"
+	"encoding/json"
+	"slices"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+)
 
 // StepWord is one of the six words a game's steps are written in (R20).
 type StepWord string
@@ -103,22 +109,77 @@ type Step struct {
 	Raise []Raise  `json:"raise,omitempty"`
 }
 
+// Request is what the game asks of its host: a Kind word and a Body the game
+// never reads. The host that listens for the kind knows what the body says; to
+// the game it is bytes it holds and hands back exactly as written. A Body, when
+// there is one, is a JSON object; an omitted body and the JSON null both mean there
+// is none.
+type Request struct {
+	Kind string          `json:"kind"`
+	Body json.RawMessage `json:"body,omitempty"`
+}
+
+func (r Request) clone() Request {
+	if absent(r.Body) {
+		r.Body = nil
+		return r
+	}
+	r.Body = slices.Clone(r.Body)
+	return r
+}
+
+// absent reports whether a body says nothing: omitted, or the JSON null.
+func absent(body json.RawMessage) bool {
+	b := bytes.TrimSpace(body)
+	return len(b) == 0 || string(b) == "null"
+}
+
 // Move is a move a player may be offered. When lists the tests that must hold,
 // Uses names the score that counts its uses down (no Uses is no limit),
 // OnTurn limits it to the player whose go it is, OncePerHand limits it to one
-// make per player, Ask names the rulebook's ask by an opaque key (R24), and
+// make per player, Ask is the request the move waits on the rulebook to answer (R24), and
 // Sets names the score the ask's answer is stored in. OutBelow names a shared
 // score: an answer below it puts the asking player out (AskFailed, then the
 // fold). A move with OutBelow must have an Ask.
 type Move struct {
-	Name        string `json:"name"`
-	OnTurn      bool   `json:"on_turn,omitempty"`
-	When        []Test `json:"when,omitempty"`
-	Uses        string `json:"uses,omitempty"`
-	OncePerHand bool   `json:"once_per_hand,omitempty"`
-	Ask         string `json:"ask,omitempty"`
-	Sets        string `json:"sets,omitempty"`
-	OutBelow    string `json:"out_below,omitempty"`
+	Name        string   `json:"name"`
+	OnTurn      bool     `json:"on_turn,omitempty"`
+	When        []Test   `json:"when,omitempty"`
+	Uses        string   `json:"uses,omitempty"`
+	OncePerHand bool     `json:"once_per_hand,omitempty"`
+	Ask         *Request `json:"ask,omitempty"`
+	Sets        string   `json:"sets,omitempty"`
+	OutBelow    string   `json:"out_below,omitempty"`
+}
+
+// Receiver says who an effect's request is for.
+type Receiver string
+
+// The closed list of receivers.
+const (
+	// ThePlayer is the player the moment names (a milestone's Player).
+	ThePlayer Receiver = "the_player"
+	// EveryoneIn is each player in at the moment, in hand order.
+	EveryoneIn Receiver = "everyone_in"
+)
+
+// Receivers returns the closed list of receivers. The caller may keep the slice.
+func Receivers() []Receiver { return []Receiver{ThePlayer, EveryoneIn} }
+
+// Effect says: when the game emits Moment (and, if Move is set, for that move's
+// ask), hand back Request for To. The game does not read the request; it hands
+// it back in the output of the verb that caused the moment.
+type Effect struct {
+	Moment  MilestoneKind `json:"moment"`
+	Move    string        `json:"move,omitempty"`
+	To      Receiver      `json:"to"`
+	Request Request       `json:"request"`
+}
+
+// Requested is a request handed back for a player.
+type Requested struct {
+	Player  core.EntityID
+	Request Request
 }
 
 // Score is a named count of a game in progress. PerPlayer scores are kept for
@@ -155,7 +216,7 @@ const (
 // Definition is a game as its author wrote it. It is data: play never changes
 // it, and what a game in progress counts belongs to the Game (R6, R12). The
 // pot is the shared score a settle step splits; its carry is what the split
-// leaves in it.
+// leaves in it. On lists the effects: requests handed back on the game's moments.
 type Definition struct {
 	ID     string     `json:"id"`
 	Name   string     `json:"name"`
@@ -164,6 +225,7 @@ type Definition struct {
 	Scores []Score    `json:"scores,omitempty"`
 	Winner WinnerRule `json:"winner,omitempty"`
 	Tie    TieRule    `json:"tie,omitempty"`
+	On     []Effect   `json:"on,omitempty"`
 }
 
 func (d Definition) clone() Definition {
@@ -171,8 +233,16 @@ func (d Definition) clone() Definition {
 	d.Moves = slices.Clone(d.Moves)
 	for i := range d.Moves {
 		d.Moves[i].When = slices.Clone(d.Moves[i].When)
+		if a := d.Moves[i].Ask; a != nil {
+			c := a.clone()
+			d.Moves[i].Ask = &c
+		}
 	}
 	d.Scores = slices.Clone(d.Scores)
+	d.On = slices.Clone(d.On)
+	for i := range d.On {
+		d.On[i].Request = d.On[i].Request.clone()
+	}
 	return d
 }
 

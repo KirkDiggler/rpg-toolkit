@@ -4,6 +4,8 @@
 package game
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -42,7 +44,10 @@ var stepFields = map[StepWord]map[string]bool{
 // itself. It returns ErrNilInput; ErrUnknownWord for a step word, test kind,
 // winner rule or tie rule outside the lists, the message naming the word and
 // listing what may be written; and ErrBadDefinition for: no steps; a move or
-// score named twice; a test that reads no count; a Uses, Sets, Into, From or
+// score named twice; a test that reads no count; an effect on a moment off the closed list, to a receiver off it, with no kind or a
+// body that is not a JSON object, naming a move the game lacks, one a moment does
+// not carry or one with no ask (or, for ask_failed, no out_below: it could never
+// fire), or to the_player on a moment that names none; a Uses, Sets, Into, From or
 // reaches test that names no score; an OutBelow that names no score or a
 // per-player one, or sits on a move with no Ask; a repeat whose Until reads a count handed in
 // (only players-left and reaches on a shared score are allowed there); an Into, From or Until-reaches that names a
@@ -59,7 +64,7 @@ func Check(input *CheckInput) error {
 		return fmt.Errorf("%w: Check", ErrNilInput)
 	}
 	d := input.Definition
-	c := &checker{shared: map[string]bool{}, moves: map[string]bool{}, onTurn: map[string]bool{}, offered: map[string]bool{}}
+	c := &checker{shared: map[string]bool{}, moves: map[string]bool{}, onTurn: map[string]bool{}, asks: map[string]bool{}, outBelow: map[string]bool{}, offered: map[string]bool{}}
 	for _, s := range d.Scores {
 		if s.Name == "" {
 			return fmt.Errorf("%w: a score has no name", ErrBadDefinition)
@@ -78,15 +83,21 @@ func Check(input *CheckInput) error {
 		}
 		c.moves[m.Name] = true
 		c.onTurn[m.Name] = m.OnTurn
+		c.asks[m.Name], c.outBelow[m.Name] = m.Ask != nil, m.OutBelow != ""
 		if m.OutBelow != "" {
 			shared, ok := c.shared[m.OutBelow]
 			switch {
-			case m.Ask == "":
+			case m.Ask == nil:
 				return fmt.Errorf("%w: move %q writes out_below %q but asks nothing; an answer is what goes below it", ErrBadDefinition, m.Name, m.OutBelow)
 			case !ok:
 				return fmt.Errorf("%w: move %q is out below %q, which is no score", ErrBadDefinition, m.Name, m.OutBelow)
 			case !shared:
 				return fmt.Errorf("%w: move %q is out below %q, which is per player; name a shared score", ErrBadDefinition, m.Name, m.OutBelow)
+			}
+		}
+		if m.Ask != nil {
+			if err := checkRequest(fmt.Sprintf("move %q ask", m.Name), *m.Ask); err != nil {
+				return err
 			}
 		}
 		for _, ref := range []struct{ what, name string }{{"uses", m.Uses}, {"sets", m.Sets}} {
@@ -95,6 +106,11 @@ func Check(input *CheckInput) error {
 			}
 		}
 		if err := c.tests(m.When, false); err != nil {
+			return err
+		}
+	}
+	for i, e := range d.On {
+		if err := c.effect(i, e); err != nil {
 			return err
 		}
 	}
@@ -130,11 +146,54 @@ func Check(input *CheckInput) error {
 	return nil
 }
 
+// checkRequest refuses a request with no kind, or with a body that is not a
+// JSON object. An absent body is allowed: a kind may need nothing said.
+func checkRequest(what string, r Request) error {
+	if r.Kind == "" {
+		return fmt.Errorf("%w: %s has no kind", ErrBadDefinition, what)
+	}
+	if b := bytes.TrimSpace(r.Body); !absent(r.Body) && (b[0] != '{' || !json.Valid(b)) {
+		return fmt.Errorf("%w: %s %q has a body that is not a JSON object", ErrBadDefinition, what, r.Kind)
+	}
+	return nil
+}
+
+// effect checks one of the definition's effects: a moment on the closed list, a
+// receiver on the closed list, a request, a move the game has and a moment that
+// names a player or a move where the effect needs one.
+func (c *checker) effect(i int, e Effect) error {
+	carries, ok := momentCarries[e.Moment]
+	if !ok {
+		return fmt.Errorf("%w: effect %d hangs on moment %q: write %s", ErrUnknownWord, i, e.Moment, join(EffectMoments()...))
+	}
+	if e.To != ThePlayer && e.To != EveryoneIn {
+		return fmt.Errorf("%w: effect %d is to %q: write %s", ErrUnknownWord, i, e.To, join(Receivers()...))
+	}
+	if err := checkRequest(fmt.Sprintf("effect %d request", i), e.Request); err != nil {
+		return err
+	}
+	switch {
+	case e.To == ThePlayer && !carries.player:
+		return fmt.Errorf("%w: effect %d is to the_player, and the moment %q names no player; write everyone_in", ErrBadDefinition, i, e.Moment)
+	case e.Move != "" && !carries.move:
+		return fmt.Errorf("%w: effect %d names move %q, and the moment %q carries no move", ErrBadDefinition, i, e.Move, e.Moment)
+	case e.Move != "" && !c.moves[e.Move]:
+		return fmt.Errorf("%w: effect %d names move %q, which the game does not define", ErrBadDefinition, i, e.Move)
+	case e.Move != "" && !c.asks[e.Move]:
+		return fmt.Errorf("%w: effect %d is on %q of move %q, which has no ask, so the moment never comes", ErrBadDefinition, i, e.Moment, e.Move)
+	case e.Move != "" && e.Moment == AskFailed && !c.outBelow[e.Move]:
+		return fmt.Errorf("%w: effect %d is on ask_failed of move %q, which has no out_below, so its ask never fails", ErrBadDefinition, i, e.Move)
+	}
+	return nil
+}
+
 type checker struct {
-	shared  map[string]bool // score name -> shared
-	moves   map[string]bool
-	onTurn  map[string]bool
-	offered map[string]bool
+	shared   map[string]bool // score name -> shared
+	moves    map[string]bool
+	onTurn   map[string]bool
+	asks     map[string]bool // move name -> has an ask
+	outBelow map[string]bool // move name -> has an out_below
+	offered  map[string]bool
 }
 
 func (c *checker) steps(steps []Step) error {

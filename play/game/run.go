@@ -62,7 +62,7 @@ func (g *Game) wait() Wait {
 	at := slices.Clone(g.at)
 	switch {
 	case g.ask != nil:
-		a := *g.ask
+		a := g.ask.clone()
 		return Wait{Kind: WaitAsk, At: at, Ask: &a}
 	case g.reporting != "":
 		return Wait{Kind: WaitCounts, At: at, Player: g.reporting}
@@ -237,7 +237,9 @@ type AdvanceInput struct {
 // AdvanceOutput is the result of Advance.
 type AdvanceOutput struct {
 	Milestones []Milestone
-	Next       Wait
+	// Requested is what the definition's effects ask for the moments above.
+	Requested []Requested
+	Next      Wait
 }
 
 // Advance takes the counts after a move and moves the game on. In a turns step
@@ -258,6 +260,7 @@ func (g *Game) Advance(input *AdvanceInput) (*AdvanceOutput, error) {
 	if g.reporting != input.Player {
 		return nil, fmt.Errorf("%w: Advance for %s, and the game waits on the counts of %s", ErrNotNow, input.Player, g.reporting)
 	}
+	before := g.left()
 	ends := false
 	m, _ := g.def.move(g.reportMove)
 	s := g.step()
@@ -284,7 +287,7 @@ func (g *Game) Advance(input *AdvanceInput) (*AdvanceOutput, error) {
 		ms = append(ms, Milestone{Kind: GoEnded, Player: input.Player})
 	}
 	g.progress(input.Counts, &ms)
-	return &AdvanceOutput{Milestones: ms, Next: g.wait()}, nil
+	return &AdvanceOutput{Milestones: ms, Requested: g.requested(before, ms), Next: g.wait()}, nil
 }
 
 // PaidInput is the input to Paid. The caller made the payment; the game only
@@ -297,7 +300,9 @@ type PaidInput struct {
 // PaidOutput is the result of Paid.
 type PaidOutput struct {
 	Milestones []Milestone
-	Next       Wait
+	// Requested is what the definition's effects ask for the moments above.
+	Requested []Requested
+	Next      Wait
 }
 
 // Paid records Player's payment at an open step: Amount is added to the step's
@@ -320,12 +325,13 @@ func (g *Game) Paid(input *PaidInput) (*PaidOutput, error) {
 	case input.Amount < 0:
 		return nil, fmt.Errorf("%w: payment %d is negative", ErrInvalidData, input.Amount)
 	}
+	before := g.left()
 	into := g.step().Into
 	g.shared[into] += input.Amount
 	g.over = append(g.over, input.Player)
 	ms := []Milestone{{Kind: PaymentLanded, Player: input.Player, Score: into, Amount: input.Amount}}
 	g.progress(nil, &ms)
-	return &PaidOutput{Milestones: ms, Next: g.wait()}, nil
+	return &PaidOutput{Milestones: ms, Requested: g.requested(before, ms), Next: g.wait()}, nil
 }
 
 // SetUpInput is the input to SetUp. Keys must equal the step's Do.
@@ -336,7 +342,9 @@ type SetUpInput struct {
 // SetUpOutput is the result of SetUp.
 type SetUpOutput struct {
 	Milestones []Milestone
-	Next       Wait
+	// Requested is what the definition's effects ask for the moments above.
+	Requested []Requested
+	Next      Wait
 }
 
 // SetUp reports that the caller carried out a setup step's keys, and moves on.
@@ -353,8 +361,9 @@ func (g *Game) SetUp(input *SetUpInput) (*SetUpOutput, error) {
 	if !slices.Equal(input.Keys, want) {
 		return nil, fmt.Errorf("%w: setup keys %v, and the step waits on %v", ErrInvalidData, input.Keys, want)
 	}
+	before := g.left()
 	ms := []Milestone{{Kind: SetUpDone, Key: strings.Join(want, ",")}}
 	g.leave(nil, &ms)
 	g.progress(nil, &ms)
-	return &SetUpOutput{Milestones: ms, Next: g.wait()}, nil
+	return &SetUpOutput{Milestones: ms, Requested: g.requested(before, ms), Next: g.wait()}, nil
 }

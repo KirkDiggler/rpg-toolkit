@@ -23,7 +23,7 @@ func drinkRound() game.Definition {
 			{Word: game.StepRound, Moves: []string{"drink"}},
 		},
 		Moves: []game.Move{
-			{Name: "drink", OnTurn: true, Ask: "con-save", Sets: "last", OutBelow: "dc"},
+			{Name: "drink", OnTurn: true, Ask: &game.Request{Kind: "con-save"}, Sets: "last", OutBelow: "dc"},
 		},
 		Scores: []game.Score{
 			{Name: "dc", Start: 10}, // (placeholder)
@@ -95,7 +95,7 @@ func TestCheckRefusesOutBelowNamingNoSharedScore(t *testing.T) {
 
 func TestOutBelowWithNoAskIsRefused(t *testing.T) {
 	def := drinkRound()
-	def.Moves[0].Ask, def.Moves[0].Sets = "", ""
+	def.Moves[0].Ask, def.Moves[0].Sets = nil, ""
 	err := check(def)
 	require.ErrorIs(t, err, game.ErrBadDefinition)
 	require.Contains(t, err.Error(), "out_below")

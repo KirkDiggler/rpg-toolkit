@@ -25,10 +25,12 @@ type Share struct {
 // SettleOutput is the result of Settle.
 type SettleOutput struct {
 	Milestones []Milestone
-	Winners    []core.EntityID
-	Shares     []Share
-	Carry      int
-	Next       Wait
+	// Requested is what the definition's effects ask for the moments above.
+	Requested []Requested
+	Winners   []core.EntityID
+	Shares    []Share
+	Carry     int
+	Next      Wait
 }
 
 // Settle splits the settle step's From score. One player left wins all of it;
@@ -46,6 +48,7 @@ func (g *Game) Settle(input *SettleInput) (*SettleOutput, error) {
 	if err := g.mustWaitOn("Settle", WaitSettle); err != nil {
 		return nil, err
 	}
+	before := g.left()
 	from := g.step().From
 	pot := g.shared[from]
 	in := g.left()
@@ -94,6 +97,7 @@ func (g *Game) Settle(input *SettleInput) (*SettleOutput, error) {
 	g.shared[from] = out.Carry
 	g.leave(nil, &out.Milestones)
 	g.progress(nil, &out.Milestones)
+	out.Requested = g.requested(before, out.Milestones)
 	out.Next = g.wait()
 	return out, nil
 }

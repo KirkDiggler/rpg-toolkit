@@ -67,3 +67,16 @@ type Milestone struct {
 	Word   StepWord      `json:"word,omitempty"`
 	Amount int           `json:"amount,omitempty"`
 }
+
+// EffectMoments returns the closed list of moments an effect may hang on, in the
+// order the design names them. The caller may keep the slice.
+func EffectMoments() []MilestoneKind {
+	return []MilestoneKind{AskAnswered, AskFailed, PlayerFolded, GoEnded, StepStarted, StepEnded, HandStarted, HandEnded, Paid, Settled}
+}
+
+// momentCarries says what a moment's milestone names, for Check: whether it has
+// a Player and whether it has a Move.
+var momentCarries = map[MilestoneKind]struct{ player, move bool }{
+	AskAnswered: {true, true}, AskFailed: {true, true}, PlayerFolded: {true, false}, GoEnded: {true, false},
+	StepStarted: {}, StepEnded: {}, HandStarted: {}, HandEnded: {}, Paid: {true, false}, Settled: {},
+}
