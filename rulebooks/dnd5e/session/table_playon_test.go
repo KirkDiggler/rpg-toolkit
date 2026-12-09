@@ -8,6 +8,7 @@ package session_test
 // may send the nudge that plays the table on.
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -337,5 +338,107 @@ func TestPlayOnIsOfferedToSeatedPlayersOnlyAsTheTableOffersIt(t *testing.T) {
 	}
 	for _, who := range []string{"alice", "bob", "carol"} {
 		require.NotContains(t, movesOfOffered(s.viewFor(who).Offered), string(playOn), "nothing is due, so %s is not offered it", who)
+	}
+}
+
+// ---- the host's clock stamps the cup on every verb that puts a guard down ---------
+
+// nudgeAll plays the table on, the clock running on to each instant the table
+// offers the nudge for, until nothing is due.
+func (s *tableScene) nudgeAll() {
+	s.t.Helper()
+	for range 10 {
+		var nudger string
+		for _, who := range []string{"alice", "bob"} {
+			if slices.Contains(movesOfOffered(s.viewFor(who).Offered), string(playOn)) {
+				nudger = who
+				break
+			}
+		}
+		if nudger == "" {
+			return
+		}
+		if at := offeredPlayOn(s.t, s, nudger).NotBefore; at.After(s.now) {
+			s.now = at
+		}
+		s.rawMoveOK(nudger, playOn)
+	}
+	s.t.Fatal("the table never stopped waiting")
+}
+
+// aPlayerTurn is a player's whole turn on a table with a beat: roll, wait the
+// beat, show.
+func (s *tableScene) turnToTheKeep(member string) {
+	s.t.Helper()
+	s.rawMoveOK(member, session.TableMoveRoll)
+	s.now = s.now.Add(3 * time.Second)
+	s.rawMoveOK(member, session.TableMoveShow)
+}
+
+// theSecondHandAt is the second hand dealt, the guards before alice played on,
+// at bob's go: the order is guard-2, alice, bob, guard-1.
+func theSecondHandAtBobsGo(t *testing.T) *tableScene {
+	t.Helper()
+	s := aBeatTable(t)
+	s.nudgeAll()
+	for _, who := range []string{"alice", "bob"} {
+		s.turnToTheKeep(who)
+		s.rawMoveOK(who, session.TableMoveKeep, 0, 1, 2, 3, 4)
+	}
+	s.now = s.now.Add(time.Minute)
+	s.script(handScript()...)
+	s.rawMoveOK("alice", session.TableMoveDeal)
+	s.nudgeAll()
+	s.turnToTheKeep("alice")
+	s.rawMoveOK("alice", session.TableMoveKeep, 0, 1, 2, 3, 4)
+	s.now = s.now.Add(time.Second)
+
+	return s
+}
+
+// requireTheCupIsStampedAt says guard-1's roll is under his cup stamped with the
+// host's time, that the nudge before the end of the wait changes nothing and
+// that at its end it plays him on.
+func requireTheCupIsStampedAt(t *testing.T, s *tableScene, stamp time.Time, nudger string) {
+	t.Helper()
+	require.NotNil(t, s.sitting().Cup, "positive first: guard-1's roll is under his cup")
+	require.Equal(t, "guard-1", s.sitting().Cup.Seat)
+	require.True(t, stamp.Equal(s.sitting().Cup.RolledAt), "the cup is stamped with the host's own time %v, not %v", stamp, s.sitting().Cup.RolledAt)
+	s.requireNothingDue(nudger, "inside the wait")
+	s.now = stamp.Add(3 * time.Second)
+	s.rawMoveOK(nudger, playOn)
+	require.True(t, guardKept(t, s), "at the end of the wait the nudge plays him on")
+}
+
+func TestAKeepStampsTheGuardsCupWithTheHostsClock(t *testing.T) {
+	s := theSecondHandAtBobsGo(t)
+	s.turnToTheKeep("bob")
+	stamp := s.now
+	s.rawMoveOK("bob", session.TableMoveKeep, 0, 1, 2, 3, 4)
+	requireTheCupIsStampedAt(t, s, stamp, "alice")
+}
+
+func TestALeaveStampsTheGuardsCupWithTheHostsClock(t *testing.T) {
+	s := theSecondHandAtBobsGo(t)
+	stamp := s.now
+	s.rawMoveOK("bob", session.TableMoveLeave)
+	requireTheCupIsStampedAt(t, s, stamp, "alice")
+}
+
+func TestADealStampsTheGuardsCupWithTheHostsClock(t *testing.T) {
+	s := aBeatTable(t)
+	requireTheCupIsStampedAt(t, s, s.now, "bob")
+}
+
+func TestATableMoveThatWaitsOnTheClockIsRefusedWithoutOne(t *testing.T) {
+	s := aDealtTable(t)
+	for _, kind := range []session.TableMoveKind{session.TableMoveDeal, session.TableMoveKeep, session.TableMoveLeave, playOn} {
+		before := s.frozen()
+		_, err := s.mgr.TableMove(context.Background(), &session.TableMoveInput{
+			Session: "sess", Member: "alice", Table: messHall, Kind: kind,
+		})
+		require.ErrorIs(t, err, session.ErrBadTableMove, "%s with no time", kind)
+		require.ErrorContains(t, err, "The table has no time for this move.")
+		s.requireHeld(before, "a move with no time")
 	}
 }
