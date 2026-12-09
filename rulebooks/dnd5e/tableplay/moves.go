@@ -60,7 +60,7 @@ type DealOutput struct {
 // every guard whose purse covers the stake, and every player not sitting out
 // whose wallet covers it. The stake is taken: a WalletChange of minus the
 // stake per player, the purse reduced per guard. Steps: dealt, turn, then the
-// guards play on.
+// first guard's roll goes under his cup and waits (see [PlayOn]).
 //
 // It returns ErrNilInput (a nil Roller included), ErrHandOpen, ErrNotSeated,
 // ErrGuardSeat, ErrCannotCover when a player not sitting out has no wallet
@@ -217,7 +217,7 @@ type RollOutput struct {
 // Roll rolls the active player's unkept dice and puts them under the cup: the
 // faces are told only to the roller (step rolled), every other seated member
 // is told a roll is down (step cupped), and Show brings them up after the
-// game's beat. A roll never ends a turn, so no guard plays on. It returns
+// game's beat. A roll never ends a turn, so no guard's roll goes down. It returns
 // ErrNilInput (a nil Roller included), ErrNotSeated, ErrGuardSeat, ErrNoHand
 // between hands, ErrNotYourTurn unless the member is the hand's active seat,
 // ErrNotShown while a roll is still under the cup, and the leaf's ErrMustKeep
@@ -293,7 +293,8 @@ type KeepOutput struct {
 }
 
 // Keep keeps dice from the active player's roll once it has been shown. Steps: kept, then turn; then
-// the guards play on; then a ready hand settles: paid per winner in play
+// when a guard has the turn his roll goes under his cup and waits ([PlayOn]);
+// a ready hand settles: paid per winner in play
 // order, settled, button. It returns ErrNilInput (a nil Roller included),
 // ErrNotSeated, ErrGuardSeat, ErrNoHand, ErrNotYourTurn, ErrNotShown while a roll is still under the cup, and the leaf's
 // ErrMustRoll, ErrBadPick and ErrKeepTooFew wrapped.
@@ -435,8 +436,8 @@ func (w *work) rollUnderCup(member string, faces []int, at time.Time) error {
 // lift brings the member's roll up from under the cup in front of the whole
 // table, a player's Show and a guard's alike: one public shown step carrying
 // the faces as they are now. THE BEAT IS NOT ASKED HERE: it is the table's rule
-// on a player's own Show (ruling A), judged before this is called, and a guard
-// shows at once. `at` is the time the engine is handed.
+// on a player's own Show (ruling A), judged before this is called, and a guard's
+// wait is judged by [PlayOn] against the same cup stamp. `at` is the time the engine is handed.
 func (w *work) lift(member string, at time.Time, slow bool) error {
 	if _, err := w.move(&handplay.MoveInput{Player: core.EntityID(member), Move: moveShow, At: at}); err != nil {
 		return err

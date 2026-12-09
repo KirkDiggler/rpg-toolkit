@@ -387,7 +387,7 @@ type LeaveOutput struct {
 // Leave takes a player from the table. Mid-hand the player folds first and the
 // stake stays in the pot; no wallet change is made for it. Steps follow the
 // leaf's order: folded, then turn when the hand goes on, then left, then
-// button when the leaver held it. Then the guards play on and a ready hand
+// button when the leaver held it. Then, when a guard has the turn, his roll goes under his cup and waits ([PlayOn]), and a ready hand
 // settles. It returns ErrNilInput (a nil Roller included), ErrNotSeated, and
 // ErrGuardSeat for a guard's seat.
 func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
