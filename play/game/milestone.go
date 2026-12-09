@@ -46,6 +46,9 @@ const (
 	ScoreChanged MilestoneKind = "score_changed"
 	// PlayerFolded marks Player leaving the game.
 	PlayerFolded MilestoneKind = "player_folded"
+	// PlayerSeated marks Player seated between hands, every per-player score at
+	// its Start.
+	PlayerSeated MilestoneKind = "player_seated"
 	// Paid marks Amount owed to Player at settle.
 	Paid MilestoneKind = "paid"
 	// Settled marks the pot paid out; Amount is the carry.

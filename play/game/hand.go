@@ -27,7 +27,7 @@ type NextHandOutput struct {
 // score (R28): a shared one as it is (the pot's remainder), and a per-player one
 // for everyone, including a player sitting this hand out, who finds it when
 // dealt back in. A player new to the game starts at Start.
-// It emits HandEnded then HandStarted, and enters the first step. It returns
+// It emits HandEnded (not for a table's first hand) then HandStarted, and enters the first step. It returns
 // ErrNilInput; ErrNotNow unless the hand is over; and ErrBadPlayer for players
 // that are empty, zero or repeated, as New refuses them.
 func (g *Game) NextHand(input *NextHandInput) (*NextHandOutput, error) {
@@ -42,7 +42,10 @@ func (g *Game) NextHand(input *NextHandInput) (*NextHandOutput, error) {
 	}
 	ended := g.hand
 	g.hand++
-	ms := []Milestone{{Kind: HandEnded, Amount: ended}, {Kind: HandStarted, Amount: g.hand}}
+	ms := []Milestone{{Kind: HandStarted, Amount: g.hand}}
+	if ended > 0 { // a table's first hand follows no hand
+		ms = slices.Insert(ms, 0, Milestone{Kind: HandEnded, Amount: ended})
+	}
 	g.players = slices.Clone(input.Players)
 	for _, p := range g.players {
 		if !slices.Contains(g.seated, p) {
@@ -96,4 +99,49 @@ func (g *Game) EndHand(input *EndHandInput) (*EndHandOutput, error) {
 	}
 	g.endSteps(&ms)
 	return &EndHandOutput{Milestones: ms, Next: g.wait()}, nil
+}
+
+// SeatInput is the input to Seat.
+type SeatInput struct {
+	Player core.EntityID
+}
+
+// SeatOutput is the result of Seat.
+type SeatOutput struct {
+	Milestones []Milestone
+	Next       Wait
+}
+
+// Seat sits a player at the game with no hand open: they join the seated, with
+// every per-player score at its Start, and keep what is done to those scores
+// until a hand deals them in. Seating is not dealing in: Players does not
+// change, and NextHand still names who plays. It returns ErrNilInput;
+// ErrNotNow unless the hand is over (or none has begun), naming both waits;
+// and ErrBadPlayer for the zero ID and for a player already seated, who keeps
+// their scores.
+func (g *Game) Seat(input *SeatInput) (*SeatOutput, error) {
+	if input == nil {
+		return nil, fmt.Errorf("%w: Seat", ErrNilInput)
+	}
+	if err := g.mustWaitOn("Seat", WaitHand); err != nil {
+		return nil, err
+	}
+	switch p := input.Player; {
+	case p == "":
+		return nil, fmt.Errorf("%w: the zero ID cannot be seated", ErrBadPlayer)
+	case slices.Contains(g.seated, p):
+		return nil, fmt.Errorf("%w: %s is already seated", ErrBadPlayer, p)
+	}
+	g.seatNew(input.Player)
+	return &SeatOutput{Milestones: []Milestone{{Kind: PlayerSeated, Player: input.Player}}, Next: g.wait()}, nil
+}
+
+// seatNew seats a player who has not sat, every per-player score at its Start.
+func (g *Game) seatNew(p core.EntityID) {
+	g.seated = append(g.seated, p)
+	for _, s := range g.def.Scores {
+		if s.PerPlayer {
+			g.per[s.Name][p] = s.Start
+		}
+	}
 }
