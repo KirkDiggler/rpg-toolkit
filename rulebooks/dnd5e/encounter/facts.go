@@ -175,7 +175,7 @@ func (e *Encounter) viewFacts(m *memberRecord) (Facts, error) {
 		}
 		view = MonsterView{Self: m.ID, At: uint64(round), Clock: kind, Round: round, Sounds: sounds, Known: e.world.knownFacts(m.ID), //nolint:gosec // never negative
 			Deeds: heldDeedsAgainst(holdings, m.ID), AllyDeeds: heldDeedsAgainstSide(e, holdings, m.ID), OwnDeeds: heldDeedsBy(holdings, m.ID),
-			Statuses: sheet.Statuses, HitPoints: sheet.HitPoints, MaxHitPoints: sheet.MaxHitPoints}
+			Statuses: sheet.readStatuses(), HitPoints: sheet.HitPoints, MaxHitPoints: sheet.MaxHitPoints}
 	}
 	view.Budget.AttacksLeft = max(view.Budget.AttacksLeft, 1)
 	view.Budget.MovementFeet = max(view.Budget.MovementFeet, FeetPerCell)
@@ -451,4 +451,22 @@ func alliesFromView(facts *Facts, view MonsterView) {
 			facts.RememberedAllies = append(facts.RememberedAllies, r.ID)
 		}
 	}
+}
+
+// readStatuses is what a `status` word READS of a member (rpg-project#1654):
+// the site statuses it is told it holds ([SheetFacts.Statuses]), then the
+// rulebook conditions it holds ([SheetFacts.HeldConditions]), each once. The
+// told list itself is not changed.
+func (s SheetFacts) readStatuses() []string {
+	if len(s.HeldConditions) == 0 {
+		return s.Statuses
+	}
+	out := slices.Clone(s.Statuses)
+	for _, id := range s.HeldConditions {
+		if !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+
+	return out
 }

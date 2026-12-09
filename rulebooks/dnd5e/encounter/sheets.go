@@ -166,6 +166,15 @@ type SheetFacts struct {
 	// a status nobody can name cannot be asked for.
 	Statuses []string
 
+	// HeldConditions are the ids of the rulebook's conditions this member holds
+	// (rpg-project#1654, ruling 37): `blessed`, `prone`. Read, never told: a
+	// guard's `status:<id>` and a table's `status` condition read them
+	// beside [SheetFacts.Statuses], but they are not statuses the member is
+	// told it holds, so that list is unchanged. The host fills it from the
+	// member's own record, as it does Statuses; one id once. This module does
+	// not read inside an id (C1). A blank id is refused (ErrInvalidData).
+	HeldConditions []string
+
 	// Turn is what is left of this member's OWN turn on its sheet: the actions
 	// and bonus actions it can still pay for (rpg-project#1131). A driven
 	// creature's turn is its sheet's, as a player's is, so this module keeps
@@ -406,6 +415,11 @@ func validateSheetFacts(facts SheetFacts) error {
 	for _, id := range facts.Statuses {
 		if strings.TrimSpace(id) == "" {
 			return fmt.Errorf("statuses names a status with no id")
+		}
+	}
+	for _, id := range facts.HeldConditions {
+		if strings.TrimSpace(id) == "" {
+			return fmt.Errorf("held conditions names a condition with no id")
 		}
 	}
 	if (facts.BonusDisengage.Ref == "") != (facts.BonusDisengage.Name == "") {
