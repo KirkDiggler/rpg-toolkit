@@ -45,8 +45,9 @@ var stepFields = map[StepWord]map[string]bool{
 // winner rule or tie rule outside the lists, the message naming the word and
 // listing what may be written; and ErrBadDefinition for: no steps; a move or
 // score named twice; a test that reads no count; an effect on a moment off the closed list, to a receiver off it, with no kind or a
-// body that is not a JSON object, naming a move the game lacks or one a moment does
-// not carry, or to the_player on a moment that names none; a Uses, Sets, Into, From or
+// body that is not a JSON object, naming a move the game lacks, one a moment does
+// not carry or one with no ask (or, for ask_failed, no out_below: it could never
+// fire), or to the_player on a moment that names none; a Uses, Sets, Into, From or
 // reaches test that names no score; an OutBelow that names no score or a
 // per-player one, or sits on a move with no Ask; a repeat whose Until reads a count handed in
 // (only players-left and reaches on a shared score are allowed there); an Into, From or Until-reaches that names a

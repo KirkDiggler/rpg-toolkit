@@ -70,12 +70,12 @@ func TestCheckRefusesAnAskWithNoKind(t *testing.T) {
 }
 
 func TestCheckRefusesAnAsksBodyThatIsNotAnObject(t *testing.T) {
-	for _, ok := range []string{``, `{}`, body} {
+	for _, ok := range []string{``, `null`, ` null `, `{}`, body} {
 		def := requestDef()
 		def.Moves[0].Ask.Body = json.RawMessage(ok)
 		require.NoError(t, check(def), "positive first: %q", ok)
 	}
-	for _, bad := range []string{`[1]`, `null`, `"x"`, `7`, `{"a":`, `{} {}`} {
+	for _, bad := range []string{`[1]`, `"x"`, `7`, `{"a":`, `{} {}`} {
 		def := requestDef()
 		def.Moves[0].Ask.Body = json.RawMessage(bad)
 		err := check(def)
@@ -97,4 +97,34 @@ func TestAnAskOpenedByLoadCarriesItsBody(t *testing.T) {
 	require.Equal(t, body, string(next(t, back).Ask.Body), "the body comes from the definition, not the save")
 	_, err = back.Answer(&game.AnswerInput{Key: "kind-a", Player: core.EntityID("ana"), Result: 4})
 	require.NoError(t, err)
+}
+
+func TestANullBodyIsAnAbsentBody(t *testing.T) {
+	for name, raw := range map[string]string{"omitted": ``, "null": `null`} {
+		t.Run(name, func(t *testing.T) {
+			var def game.Definition
+			require.NoError(t, json.Unmarshal([]byte(`{"id":"x","steps":[{"word":"round","moves":["try"]}],"moves":[{"name":"try","on_turn":true,"ask":{"kind":"kind-a"`+withBody(raw)+`}}]}`), &def))
+			g := newGame(t, def, ana, bo)
+			out, err := g.Apply(&game.ApplyInput{Player: ana, Active: ana, Move: "try"})
+			require.NoError(t, err)
+			require.Empty(t, out.Waits.Body, "no body comes back, whichever way it was written absent")
+			require.Nil(t, out.Waits.Body)
+
+			saved, err := json.Marshal(g.ToData())
+			require.NoError(t, err)
+			require.NotContains(t, string(saved), "body")
+			again, err := json.Marshal(def)
+			require.NoError(t, err)
+			if raw == "" {
+				require.NotContains(t, string(again), "body", "an omitted body writes none")
+			}
+		})
+	}
+}
+
+func withBody(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	return `,"body":` + raw
 }
