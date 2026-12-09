@@ -81,6 +81,13 @@ func openTable(d SittingData) (*handplay.Table, error) {
 			return nil, invalidData("the sitting is in the old shape, with %s under the key %q; the game's scores are the one record of it now, and it is not migrated", oldRecordWords[key], key)
 		}
 	}
+	// A GAME DEALT BEFORE THE TABLE COUNTED EACH SEAT'S ROLLS holds no `rolls`
+	// score, and a guard's go held across moves needs it: it is refused by name.
+	if d.Play.Game != nil {
+		if _, ok := d.Play.Game.PerPlayer[scoreRolls]; !ok {
+			return nil, invalidData("the sitting is in the old shape, with a game dealt before the table counted each seat's rolls (it holds no %q score); the game's scores are the one record of it, and it is not migrated", scoreRolls)
+		}
+	}
 	for i, seat := range d.Seats {
 		if seat == "" {
 			return nil, invalidData("seat %d is the zero ID", i)
