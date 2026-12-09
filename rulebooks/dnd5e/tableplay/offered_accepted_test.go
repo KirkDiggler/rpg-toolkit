@@ -491,23 +491,7 @@ func (w *seatsWalker) move() {
 		}
 		return
 	case 8, 9, 10:
-		// a player walks away, or is unseated by the host, while a guard's roll
-		// waits: the hand must not be left with nobody to nudge it.
-		if w.data.Cup != nil && slices.ContainsFunc(w.data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == w.data.Cup.Seat }) {
-			var players []string
-			for _, seat := range w.data.Seats {
-				if !slices.ContainsFunc(w.data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == string(seat) }) {
-					players = append(players, string(seat))
-				}
-			}
-			if len(players) > 0 {
-				member = players[w.pick(len(players))]
-			}
-			if out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: w.data, Member: member, Roller: w.roller}); err == nil {
-				w.data = out.Data
-				leftDuringWait++
-			}
-		}
+		w.midWait()
 		return
 	case 6, 7:
 		guard := w.data.Settings.Seats[w.pick(len(w.data.Settings.Seats))].Member
@@ -549,6 +533,9 @@ func (w *seatsWalker) move() {
 // say it looked at the property.
 var stuckTableChecks, leftDuringWait int
 
+// midWait counts what the walk did to the seats while a guard's roll waited.
+var midWait = map[string]int{}
+
 // stuckTable is the property that the table cannot get stuck: whenever a hand is
 // open and a guard's go is held (his roll under his cup, on the go), at least one
 // seated member is offered the nudge that carries it on.
@@ -567,4 +554,49 @@ func stuckTable(t *testing.T, data tableplay.SittingData, label string) {
 		}
 	}
 	t.Errorf("%s: a hand is open and %s's go is held, and no seated member is offered the nudge: the table is stuck", label, data.Cup.Seat)
+}
+
+// midWait does something to the seats while a guard's roll waits, if one does: a
+// player leaves, is unseated by the host, or sits out. The hand must not be left
+// with nobody to nudge it.
+func (w *seatsWalker) midWait() {
+	if w.data.Cup == nil || !slices.ContainsFunc(w.data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == w.data.Cup.Seat }) {
+		return
+	}
+	var players []string
+	for _, seat := range w.data.Seats {
+		if !slices.ContainsFunc(w.data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == string(seat) }) {
+			players = append(players, string(seat))
+		}
+	}
+	if len(players) == 0 {
+		return
+	}
+	member := players[w.pick(len(players))]
+	last := len(players) == 1
+	which := func(one, several string) string {
+		if last {
+			return one
+		}
+		return several
+	}
+	kind := ""
+	switch w.pick(3) {
+	case 0:
+		if out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: w.data, Member: member, Roller: w.roller}); err == nil {
+			w.data, kind = out.Data, which("a last player leaving mid-wait", "one of several leaving mid-wait")
+		}
+	case 1:
+		if out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: w.data, Member: member, Roller: w.roller}); err == nil {
+			w.data, kind = out.Data, which("a last player unseated mid-wait", "one of several unseated mid-wait")
+		}
+	default:
+		if out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: w.data, Member: member, Out: true}); err == nil {
+			w.data, kind = out.Data, which("a last player sitting out mid-wait", "one of several sitting out mid-wait")
+		}
+	}
+	if kind != "" {
+		leftDuringWait++
+		midWait[kind]++
+	}
 }
