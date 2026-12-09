@@ -148,7 +148,7 @@ func TestTheFightSentencesAreWordedAndPlain(t *testing.T) {
 	require.ErrorIs(t, err, ErrFightAtTable)
 	require.NotErrorIs(t, err, ErrInvalidSession, "a player's refusal is not the host's fault")
 	require.Equal(t, ErrFightAtTable.Error()+": No hand can be dealt while someone at the table is in a fight.", err.Error())
-	require.Equal(t, "The hand was called off: a fight broke out at the table.", wordsHandCalledOffByAFight)
+	require.Equal(t, "The hand was called off: someone at the table is in a fight.", wordsHandCalledOffByAFight)
 	for _, words := range []string{err.Error(), wordsHandCalledOffByAFight} {
 		for _, leak := range []string{"tableplay", "tablegame", "char_", "alice", "bob", "guard"} {
 			require.NotContains(t, words, leak)

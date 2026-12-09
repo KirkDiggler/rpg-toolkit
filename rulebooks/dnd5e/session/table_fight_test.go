@@ -28,7 +28,7 @@ import (
 // wordsCalledOffByAFight is what every seat reads when a fight calls the hand
 // off: a placeholder of the operator's, written out here so a change of the
 // words is a change of this test.
-const wordsCalledOffByAFight = "The hand was called off: a fight broke out at the table."
+const wordsCalledOffByAFight = "The hand was called off: someone at the table is in a fight."
 
 // aHandWithACup seats alice and bob (bob sitting out the hand when bobSitsOut),
 // deals, and has alice roll: her dice are under her cup. Every seat that paid
