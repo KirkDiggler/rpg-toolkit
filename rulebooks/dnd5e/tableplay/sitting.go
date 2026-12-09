@@ -36,10 +36,9 @@ type work struct {
 	// refuse a nil one before they load.
 	door Door
 
-	// rolling is the guard whose turn is being played now, and rollNo the
-	// roll of his hand it is on: what a telling's `roll` number reads.
+	// rolling is the guard whose turn is being played now: a telling to him
+	// carries the game's count of his rolls as its `roll` number.
 	rolling string
-	rollNo  int
 
 	// cupper is the player whose roll is going under the cup in this verb, so
 	// record tells their faces to them and a cup to everyone else.

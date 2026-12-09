@@ -99,9 +99,16 @@ func (w *work) tell(ctx context.Context, guard string, moment Moment, about stri
 	if w.teller == nil {
 		return nil, false, nil
 	}
+	// THE ROLL IS THE GAME'S OWN COUNT of the guard's rolls this hand, read only
+	// while his go is being played: a telling about another guard's turn (a
+	// caught, a sat) carries no roll of his.
 	roll := 0
 	if w.rolling == guard {
-		roll = w.rollNo
+		n, err := w.table.Score(scoreRolls, core.EntityID(guard))
+		if err != nil {
+			return nil, false, fmt.Errorf("tableplay: %w", err)
+		}
+		roll = n
 	}
 	numbers, err := w.numbersFor(guard, roll)
 	if err != nil {

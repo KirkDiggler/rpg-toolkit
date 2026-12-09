@@ -406,6 +406,10 @@ func (w *work) rollUnderCup(member string, faces []int, at time.Time) error {
 	if err != nil {
 		return err
 	}
+	// THE GAME COUNTS THE ROLL: a telling's `roll` reads this score.
+	if _, err := w.table.AddToScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: scoreRolls, Amount: 1}); err != nil {
+		return fmt.Errorf("tableplay: %w", err)
+	}
 	w.data.Cup = &Cup{Seat: member, RolledAt: at}
 	w.cupper = member
 	err = w.record(rolled.Events, "")

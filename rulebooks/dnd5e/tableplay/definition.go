@@ -25,6 +25,7 @@ const (
 
 	scorePot   = "pot"
 	scoreWatch = "watch"
+	scoreRolls = "rolls" // each seat's rolls this hand: what a telling's `roll` reads
 
 	costStake = "stake"
 
@@ -99,6 +100,7 @@ func rulesOf(s Settings) (handplay.Rules, error) {
 	scores := []game.Score{
 		{Name: scorePot},
 		{Name: scoreWatch, PerPlayer: true, PerHand: true},
+		{Name: scoreRolls, PerPlayer: true, PerHand: true},
 	}
 	verbs := []handplay.MoveVerbs{
 		{Move: moveRoll, Verb: handplay.VerbRoll, From: []string{placeCold}, To: placeCup},

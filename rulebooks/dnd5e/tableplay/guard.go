@@ -111,9 +111,6 @@ func (w *work) finish(ctx context.Context, roller Roller, checker Checker) error
 // THE ORDER OF DRAWS: roll, then each ask (see teller.go).
 func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error {
 	rules := w.data.Settings.Game.Rules
-	// A GUARD'S WHOLE TURN IS ONE RUN OF THIS LOOP, so which roll of his hand
-	// a telling is on is counted here, and saved nowhere.
-	rollNo := 0
 	defer func() { w.rolling = "" }()
 	for {
 		hand, err := w.table.Hand()
@@ -138,8 +135,7 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 		// the first roll). A guard who watches does it through the same seam a
 		// player's Watch uses.
 		if kept == 0 {
-			rollNo = 0
-			w.rolling, w.rollNo = active, 0
+			w.rolling = active
 			cannot, err := w.guardDealt(ctx, active, checker)
 			if err != nil {
 				return err
@@ -179,8 +175,7 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 		if err := w.rollUnderCup(active, faces, time.Time{}); err != nil {
 			return err
 		}
-		rollNo++
-		w.rolling, w.rollNo = active, rollNo
+		w.rolling = active
 		rule, answered, err := w.guardRolled(ctx, active, checker)
 		if err != nil {
 			return err
