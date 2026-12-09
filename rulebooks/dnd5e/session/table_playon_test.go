@@ -520,3 +520,71 @@ func TestAWatchAfterTheNudgeIsComparedByPassiveThroughTheSession(t *testing.T) {
 	_, ok = actOf(t, s, "bob", tableplay.StepSpotted)
 	require.False(t, ok, "a watch after the compare spots nothing already made")
 }
+
+// ---- the table cannot get stuck waiting for a nudge nobody can send --------------
+
+// requireTheHandSettled says no hand is open and no cup is down, and that the
+// guards played through: the record holds guard-1's keep and the hand's result.
+func requireTheHandSettled(t *testing.T, s *tableScene, why string) {
+	t.Helper()
+	view := mustView(t, s.sitting())
+	require.Nil(t, view.Hand, "no hand is left open: %s", why)
+	require.Nil(t, s.sitting().Cup, "no cup is down: %s", why)
+	require.True(t, guardKept(t, s), "the guards played through: %s", why)
+	require.NotEmpty(t, s.sitting().Results, "the hand has its result: %s", why)
+}
+
+// aHallWithTwoPlayersAndAWaitingGuard is alice and bob seated at the beat hall,
+// carol not, alice's deal made, guard-1's roll under his cup.
+func aHallWithTwoPlayersAndAWaitingGuard(t *testing.T) *tableScene {
+	t.Helper()
+	s := aBeatHall(t)
+	s.rawMoveOK("alice", session.TableMoveSit)
+	s.rawMoveOK("bob", session.TableMoveSit)
+	s.rawMoveOK("alice", session.TableMoveDeal)
+	require.NotNil(t, s.sitting().Cup, "positive first: a guard waits under his cup")
+	require.False(t, guardKept(t, s))
+
+	return s
+}
+
+func TestTheLastPlayerWhoLeavesDuringAWaitSettlesTheHand(t *testing.T) {
+	s := aHallWithTwoPlayersAndAWaitingGuard(t)
+	s.rawMoveOK("alice", session.TableMoveLeave)
+	require.NotNil(t, s.sitting().Cup, "positive first: one player is still seated, so the wait stands")
+	require.False(t, guardKept(t, s))
+
+	s.rawMoveOK("bob", session.TableMoveLeave)
+	requireTheHandSettled(t, s, "the last player left")
+}
+
+func TestTheLastPlayerWhoExitsTheRunDuringAWaitSettlesTheHand(t *testing.T) {
+	s := aHallWithTwoPlayersAndAWaitingGuard(t)
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	require.NoError(t, err)
+	require.NotNil(t, s.sitting().Cup, "positive first: bob is still seated, so the wait stands")
+	require.False(t, guardKept(t, s))
+
+	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "bob"})
+	require.NoError(t, err)
+	requireTheHandSettled(t, s, "the last player exited the run")
+}
+
+func TestAPlayerWhoSitsOutButStaysSeatedCanStillNudge(t *testing.T) {
+	s := aBeatHall(t)
+	for _, who := range []string{"alice", "bob", "carol"} {
+		s.rawMoveOK(who, session.TableMoveSit)
+	}
+	s.rawMoveOK("carol", session.TableMoveSitOut)
+	s.rawMoveOK("alice", session.TableMoveDeal)
+	hand := mustView(t, s.sitting()).Hand
+	require.True(t, slices.ContainsFunc(hand.Seats, func(seat tableplay.HandSeatView) bool { return seat.Member == "alice" }),
+		"positive first: alice is in the hand")
+	require.False(t, slices.ContainsFunc(hand.Seats, func(seat tableplay.HandSeatView) bool { return seat.Member == "carol" }),
+		"carol is not")
+	require.Contains(t, movesOfOffered(s.viewFor("carol").Offered), string(playOn), "she is offered the nudge")
+
+	s.now = offeredPlayOn(t, s, "carol").NotBefore
+	s.rawMoveOK("carol", playOn)
+	require.True(t, guardKept(t, s), "and her nudge plays the guard on")
+}
