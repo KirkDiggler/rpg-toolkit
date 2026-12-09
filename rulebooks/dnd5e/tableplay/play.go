@@ -128,10 +128,16 @@ func Play(ctx context.Context, in *PlayInput) (*PlayOutput, error) {
 	return &PlayOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
 }
 
-// movePlayable is the game's move and the ability of its save, or why Play
-// cannot make it: it moves pieces, or it asks what is not a save.
+// movePlayable is playableMove for the work's table.
 func (w *work) movePlayable(move string) (game.Move, string, error) {
-	rules, err := rulesOf(w.data.Settings)
+	return playableMove(w.data.Settings, move)
+}
+
+// playableMove is the game's move and the ability of its save, or why Play
+// cannot make it: it moves pieces, or it asks what is not a save. Play accepts a
+// move by this and the view offers it by this, so what is offered is accepted.
+func playableMove(settings Settings, move string) (game.Move, string, error) {
+	rules, err := rulesOf(settings)
 	if err != nil {
 		return game.Move{}, "", fmt.Errorf("tableplay: %w", err)
 	}
