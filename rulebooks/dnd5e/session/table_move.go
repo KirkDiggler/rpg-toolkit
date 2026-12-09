@@ -343,11 +343,20 @@ const rollsScore = "rolls"
 // against a sitting dealt now).
 const watchNextScore = "watch-next"
 
+// isAuthored is whether the table plays a game its author wrote (S19d) rather
+// than the dice game. An authored game is not a dice game: it holds no count of
+// rolls and no mark to watch the next hand, so neither is looked for in it, and
+// a hand of one is never "from before the table counted" them. A sitting saved
+// before S19d has no authored game, so every older sitting is judged as it was.
+func isAuthored(sitting tableplay.SittingData) bool {
+	return sitting.Settings.Game.Authored != nil
+}
+
 // dealtBeforeTheMarkWasKept is whether the sitting's game was dealt by a build
 // whose table kept no mark to watch the next hand (rulebooks/dnd5e before
 // v0.284.0): refused by name and never migrated, as the one before it.
 func dealtBeforeTheMarkWasKept(sitting tableplay.SittingData) bool {
-	if sitting.Play.Game == nil {
+	if sitting.Play.Game == nil || isAuthored(sitting) {
 		return false
 	}
 	_, kept := sitting.Play.Game.PerPlayer[watchNextScore]
@@ -359,7 +368,7 @@ func dealtBeforeTheMarkWasKept(sitting tableplay.SittingData) bool {
 // build whose table did not count each seat's rolls (rulebooks/dnd5e before
 // v0.283.10): the table refuses it by name and does not migrate it.
 func dealtBeforeRollsWereCounted(sitting tableplay.SittingData) bool {
-	if sitting.Play.Game == nil {
+	if sitting.Play.Game == nil || isAuthored(sitting) {
 		return false
 	}
 	_, counted := sitting.Play.Game.PerPlayer[rollsScore]
