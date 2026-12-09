@@ -488,3 +488,18 @@ func cloneOffered(moves []OfferedMove) []OfferedMove {
 
 	return out
 }
+
+// guardWaiting is the cup of a guard whose roll is under it, in an open hand
+// with that guard the active seat, and whether there is one: the one reading the
+// nudge is offered by and accepted by.
+func guardWaiting(data SittingData, table *handplay.Table) (Cup, bool) {
+	if data.Cup == nil || table == nil || !isGuard(data.Settings, data.Cup.Seat) {
+		return Cup{}, false
+	}
+	hand, err := table.Hand()
+	if err != nil || hand.Ready || string(hand.Active) != data.Cup.Seat {
+		return Cup{}, false
+	}
+
+	return *data.Cup, true
+}

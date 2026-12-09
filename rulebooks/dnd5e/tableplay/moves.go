@@ -29,7 +29,9 @@ type DealInput struct {
 	Roller Roller
 
 	// At is the verb's time on the host's own clock, which stamps the cup of a
-	// guard whose roll this verb puts down. (Stub in the red commit of step 2.)
+	// guard whose roll this verb puts down (he waits his beat there, like a
+	// player). THE HOST MUST SET IT; a value a client sent is never read. Zero is
+	// legal.
 	At time.Time
 
 	// Teller tells each guard what a player in his seat would be told and
@@ -78,6 +80,7 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	if err != nil {
 		return nil, err
 	}
+	w.at = in.At
 	w.teller = in.Teller
 	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
@@ -261,6 +264,12 @@ type KeepInput struct {
 	Picks  []int
 	Roller Roller
 
+	// At is the verb's time on the host's own clock, which stamps the cup of a
+	// guard whose roll this verb puts down (he waits his beat there, like a
+	// player). THE HOST MUST SET IT; a value a client sent is never read. Zero is
+	// legal.
+	At time.Time
+
 	// Teller tells each guard what a player in his seat would be told and
 	// carries out his answer. Nil: no seat answers, and every guard keeps the
 	// best two.
@@ -299,6 +308,7 @@ func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
 	if err != nil {
 		return nil, err
 	}
+	w.at = in.At
 	w.teller = in.Teller
 	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err

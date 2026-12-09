@@ -100,15 +100,20 @@ func (w *work) finish(ctx context.Context, roller Roller, checker Checker) error
 	return w.settleIfReady()
 }
 
-// playOn rolls and keeps for the active seat while the hand is open, not
-// ready, and the active seat is a guard's. Before his first roll of a hand the
-// guard is told he is dealt in ([MomentDealt]) and may answer that he
-// watches; after each roll goes under his cup he is told it ([MomentRolled])
-// and his answer, if any, drives a turn and a keep; no answer keeps the best
-// two, turns nothing and watches nothing. A roller or teller error ends the
-// verb; an answer the table cannot carry out ends it with [ErrBadAnswer].
+// playOn starts the go of the active seat while the hand is open, not ready,
+// and the active seat is a guard's, and then stops: his roll goes under his cup,
+// stamped with the verb's time (w.at), and WAITS there for the game's beat like
+// a player's (ruling 33, rpg-project#851). Before his first roll of a hand the
+// guard is told he is dealt in ([MomentDealt]) and may answer that he watches;
+// before every roll he is told the turn passes to him ([MomentTurn]). The rest
+// of his go (the `rolled` moment, his cheat, the show and the keep) is
+// [work.resume], made by the nudge ([PlayOn]) once the wait has passed. A guard
+// whose cup is already down is waiting, and nothing here moves him. A roller or
+// teller error ends the verb; an answer the table cannot carry out ends it with
+// [ErrBadAnswer].
 //
-// THE ORDER OF DRAWS: roll, then each ask (see teller.go).
+// THE ORDER OF DRAWS: roll, then each ask (see teller.go); the draws now fall
+// in several moves, in the order they always had.
 func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error {
 	rules := w.data.Settings.Game.Rules
 	defer func() { w.rolling = "" }()
@@ -124,6 +129,9 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 		if hand.Ready || !isGuard(w.data.Settings, active) {
 			return nil
 		}
+		if w.data.Cup != nil && w.data.Cup.Seat == active {
+			return nil
+		}
 		kept := 0
 		for _, hs := range hand.Seats {
 			if hs.Seat == hand.Active {
@@ -134,8 +142,8 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 		// it (a guard keeps at least one die from every roll, so none kept is
 		// the first roll). A guard who watches does it through the same seam a
 		// player's Watch uses.
+		w.rolling = active
 		if kept == 0 {
-			w.rolling = active
 			cannot, err := w.guardDealt(ctx, active, checker)
 			if err != nil {
 				return err
@@ -165,42 +173,55 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 		}
 		// EVERY GUARD ROLL GOES UNDER THE CUP, as a player's does, whether or
 		// not his answer would turn it: rolled (told to him alone, so in
-		// effect the record), cupped (told to the table), then shown (told to
-		// the table). If the cup appeared only for an answer that turns, the
-		// step count would tell the table which guards may cheat
-		// (rpg-project#1562, ruling 18). No beat and no wall clock: a guard
-		// decides at once, and the cup is the table's own for the moment only:
-		// the show below lifts it inside the same verb, so no saved sitting
-		// ever holds a guard's cup.
-		if err := w.rollUnderCup(active, faces, time.Time{}); err != nil {
-			return err
-		}
-		w.rolling = active
-		rule, answered, err := w.guardRolled(ctx, active, checker)
-		if err != nil {
-			return err
-		}
-		if err := w.lift(active, engineAt(time.Time{}), false); err != nil {
-			return err
-		}
-		// WHAT HE KEEPS IS KEPT FROM THE FACES AS THEY ARE NOW, a turned die
-		// included.
-		faces, err = w.rolledFaces(active)
-		if err != nil {
-			return err
-		}
-		picks := guardPicks(rules, faces)
-		if answered {
-			picks = keepPicks(rules, faces, &rule)
-		}
-		keep, err := w.move(&handplay.MoveInput{Player: hand.Active, Move: moveKeep, Picks: picks, At: engineAt(time.Time{})})
-		if err != nil {
-			return err
-		}
-		if err := w.record(keep.Events, ""); err != nil {
-			return err
-		}
+		// effect the record), then cupped (told to the table). If the cup
+		// appeared only for an answer that turns, the step count would tell
+		// the table which guards may cheat (rpg-project#1562, ruling 18). The
+		// cup is stamped with this verb's time and the table plays on when
+		// the wait has passed: the roll waits, whoever's it is.
+		return w.rollUnderCup(active, faces, w.at)
 	}
+}
+
+// resume is the rest of a guard's go once his cup's wait has passed: he is told
+// what is under it ([MomentRolled]) and his answer, if any, drives a turn (the
+// cheat: the Door's use, the skill roll, the compare against every seat as it
+// is NOW, so a watch made during the wait counts) and a keep; no answer keeps
+// the best two, turns nothing. Then the cup comes up and the keep is made.
+// A turn is decided here and never at the roll.
+func (w *work) resume(ctx context.Context, checker Checker) error {
+	rules := w.data.Settings.Game.Rules
+	hand, err := w.table.Hand()
+	if err != nil {
+		return fmt.Errorf("tableplay: %w", err)
+	}
+	active := string(hand.Active)
+	defer func() { w.rolling = "" }()
+	w.rolling = active
+	rule, answered, err := w.guardRolled(ctx, active, checker)
+	if err != nil {
+		return err
+	}
+	// THE ENGINE'S CUP WAITS 0, so it is handed a time no earlier than the roll.
+	at := time.Unix(0, max(engineAt(w.at).UnixNano(), engineAt(w.data.Cup.RolledAt).UnixNano())).UTC()
+	if err := w.lift(active, at, false); err != nil {
+		return err
+	}
+	// WHAT HE KEEPS IS KEPT FROM THE FACES AS THEY ARE NOW, a turned die
+	// included.
+	faces, err := w.rolledFaces(active)
+	if err != nil {
+		return err
+	}
+	picks := guardPicks(rules, faces)
+	if answered {
+		picks = keepPicks(rules, faces, &rule)
+	}
+	keep, err := w.move(&handplay.MoveInput{Player: hand.Active, Move: moveKeep, Picks: picks, At: engineAt(time.Time{})})
+	if err != nil {
+		return err
+	}
+
+	return w.record(keep.Events, "")
 }
 
 // foldGuard folds a guard's seat for the hand through the path FoldSeat uses:

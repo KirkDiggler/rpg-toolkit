@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
@@ -39,6 +40,10 @@ type work struct {
 	// rolling is the guard whose turn is being played now: a telling to him
 	// carries the game's count of his rolls as its `roll` number.
 	rolling string
+
+	// at is the host's clock for the verb: it stamps a guard's roll going under
+	// his cup. Zero when the verb was handed none.
+	at time.Time
 
 	// cupper is the player whose roll is going under the cup in this verb, so
 	// record tells their faces to them and a cup to everyone else.
@@ -344,6 +349,12 @@ type LeaveInput struct {
 	Member string
 	Roller Roller
 
+	// At is the verb's time on the host's own clock, which stamps the cup of a
+	// guard whose roll this verb puts down (he waits his beat there, like a
+	// player). THE HOST MUST SET IT; a value a client sent is never read. Zero is
+	// legal.
+	At time.Time
+
 	// Teller tells each guard what a player in his seat would be told and
 	// carries out his answer. Nil: no seat answers, and every guard keeps the
 	// best two.
@@ -383,6 +394,7 @@ func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
 	if err != nil {
 		return nil, err
 	}
+	w.at = in.At
 	w.teller = in.Teller
 	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
