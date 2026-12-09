@@ -10,6 +10,7 @@ require (
 	github.com/KirkDiggler/rpg-toolkit/mind/machine v0.4.1
 	github.com/KirkDiggler/rpg-toolkit/mind/perception v0.4.0
 	github.com/KirkDiggler/rpg-toolkit/npc v0.2.0
+	github.com/KirkDiggler/rpg-toolkit/play/game v0.2.0
 	github.com/KirkDiggler/rpg-toolkit/play/intel v0.5.0
 	github.com/KirkDiggler/rpg-toolkit/play/interrupt v0.1.0
 	github.com/KirkDiggler/rpg-toolkit/play/record v0.4.0
@@ -28,7 +29,6 @@ require (
 	github.com/KirkDiggler/rpg-toolkit/game v0.1.0 // indirect
 	github.com/KirkDiggler/rpg-toolkit/mechanics/resources v0.3.1 // indirect
 	github.com/KirkDiggler/rpg-toolkit/play/clock v0.2.0 // indirect
-	github.com/KirkDiggler/rpg-toolkit/play/game v0.2.0 // indirect
 	github.com/KirkDiggler/rpg-toolkit/play/pieces v0.1.0 // indirect
 	github.com/KirkDiggler/rpg-toolkit/world v0.4.0 // indirect
 	github.com/davecgh/go-spew v1.1.1 // indirect
