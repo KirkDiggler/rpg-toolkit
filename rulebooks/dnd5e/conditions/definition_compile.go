@@ -79,7 +79,7 @@ func CompileDefinitions(in *CompileDefinitionsInput) (*CompileDefinitionsOutput,
 }
 
 func expandDefinitionParts(library DefinitionLibrary, info map[string]dndfx.ValidatePartTemplateOutput, selections []PartSelection, class dndfx.PartClass) ([]dndfx.PartDeclaration, error) {
-	if len(selections) == 0 {
+	if len(selections) == 0 && class != dndfx.PartClassBenefit {
 		return nil, fmt.Errorf("requires nonempty selections")
 	}
 	scope := generic.EndPart

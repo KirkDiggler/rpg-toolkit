@@ -127,8 +127,9 @@ type CompileOutput struct {
 	// Whoever gives the status reads it; nothing in this package acts on it.
 	Again Again
 
-	// HoldsNothing is true for a status with no changes: it is only what it does
-	// when given. Library and DefinitionID are then empty; the caller gives
+	// HoldsNothing is true for a status with no changes and a when_given: it is
+	// only what it does when given. (A status with a name and a maintenance and
+	// no changes is a held mark: HoldsNothing false, a Library and no acts.) Library and DefinitionID are then empty; the caller gives
 	// nothing to hold, the member is never "already holding" it, and WhenGiven
 	// runs at EVERY giving.
 	HoldsNothing bool
@@ -175,7 +176,11 @@ type WhenGivenAct struct {
 // does is returned as [CompileOutput.Again] for whoever gives the status, which
 // reads it; this package acts on neither answer.
 //
-// A status writes changes, when_given, or both. With changes (the key written,
+// A status writes changes, when_given, both, or only a name and a maintenance.
+// A status with only a name and a maintenance is a MARK (rpg-project#1653): it
+// is held, with an end and no changes, so it compiles to a library and a
+// DefinitionID like a status with changes, with no benefits; again is optional
+// and is [AgainIgnored] when not written. With changes (the key written,
 // even as []) it is as it always was: maintenance and again are required,
 // changes needs at least one change, and when_given runs on a first giving
 // and, only when again is "starts over", on a second. Without changes the status HOLDS NOTHING: it writes name and
@@ -235,6 +240,8 @@ type compiler struct {
 	whenGiven   []WhenGivenAct
 	// holdsNothing is a status that wrote no changes: it is only its when_given.
 	holdsNothing bool
+	// mark is a status that wrote only a name and an end: held, changing nothing.
+	mark bool
 	// edges are the advantage and disadvantage changes read so far, by word, value and when.
 	edges map[string]*rollEdge
 	timed bool // given for a number of rounds: carries a lapse part
@@ -263,15 +270,28 @@ func (c *compiler) status(top map[string]jsontext.Value) error {
 	if err := jsonv2.Unmarshal(top[wordName], &c.name); err != nil || strings.TrimSpace(c.name) == "" {
 		return refuse(wordName, "name: must be non-empty text")
 	}
-	if _, ok := top[wordChanges]; !ok {
+	_, hasChanges := top[wordChanges]
+	_, hasWhenGiven := top[wordWhenGiven]
+	switch {
+	case hasChanges:
+		if err := c.holds(top); err != nil {
+			return err
+		}
+	case !hasWhenGiven:
+		// Only a name and an end (rpg-project#1653): a mark, held until its
+		// maintenance ends it, with no changes.
+		if _, ok := top[wordMaintenance]; !ok {
+			return refuse(wordMaintenance, "a status that changes nothing needs an end: write maintenance, what ends it")
+		}
+		c.mark = true
+		if err := c.holds(top); err != nil {
+			return err
+		}
+	default:
 		if err := c.holdsNothingRefusals(top); err != nil {
 			return err
 		}
 		c.holdsNothing = true
-	} else {
-		if err := c.holds(top); err != nil {
-			return err
-		}
 	}
 	if raw, ok := top[wordWhenGiven]; ok {
 		givenWord, _ := lookup(PlaceStatus, wordWhenGiven)
@@ -312,19 +332,26 @@ func (c *compiler) holdsNothingRefusals(top map[string]jsontext.Value) error {
 // something.
 func (c *compiler) holds(top map[string]jsontext.Value) error {
 	again, _ := lookup(PlaceAgain, wordAgain)
-	answer, err := oneOf(again, top[wordAgain], wordAgain)
-	if err != nil {
-		return err
-	}
-	c.again = Again(answer.word)
-	changesWord, _ := lookup(PlaceStatus, wordChanges)
-	changes, err := list(top[wordChanges], wordChanges)
-	if err != nil {
-		return err
-	}
-	for i, raw := range changes {
-		if err := c.change(raw, fmt.Sprintf("%s[%d]", wordChanges, i), changesWord.holds); err != nil {
+	if _, written := top[wordAgain]; written || !c.mark {
+		answer, err := oneOf(again, top[wordAgain], wordAgain)
+		if err != nil {
 			return err
+		}
+		c.again = Again(answer.word)
+	} else {
+		// A mark that does not say: a second giving finds it already held.
+		c.again = AgainIgnored
+	}
+	if !c.mark {
+		changesWord, _ := lookup(PlaceStatus, wordChanges)
+		changes, err := list(top[wordChanges], wordChanges)
+		if err != nil {
+			return err
+		}
+		for i, raw := range changes {
+			if err := c.change(raw, fmt.Sprintf("%s[%d]", wordChanges, i), changesWord.holds); err != nil {
+				return err
+			}
 		}
 	}
 	maintenanceWord, _ := lookup(PlaceStatus, wordMaintenance)
@@ -611,7 +638,7 @@ func (c *compiler) rule(raw jsontext.Value, path string, place Place) error {
 }
 
 func (c *compiler) library() (json.RawMessage, error) {
-	if len(c.benefits) == 0 {
+	if len(c.benefits) == 0 && !c.mark {
 		return nil, refuse(wordChanges, "changes: needs at least one change")
 	}
 	if len(c.maintenance) == 0 {
@@ -627,15 +654,19 @@ func (c *compiler) library() (json.RawMessage, error) {
 	for _, key := range c.maintenance {
 		maintenance = append(maintenance, map[string]string{"key": key, "part": key})
 	}
+	definition := map[string]any{
+		"name":        c.name,
+		"coordinator": "recipient",
+		"maintenance": maintenance,
+	}
 	library := map[string]any{
-		"parts":        c.parts,
-		"benefit_sets": map[string][]string{wordChanges: c.benefits},
-		"definitions": map[string]any{c.id: map[string]any{
-			"name":        c.name,
-			"coordinator": "recipient",
-			"maintenance": maintenance,
-			"benefits":    []map[string]string{{"key": wordChanges, "set": wordChanges}},
-		}},
+		"parts":       c.parts,
+		"definitions": map[string]any{c.id: definition},
+	}
+	if !c.mark {
+		// A mark has no benefits: it is held, and it changes nothing.
+		library["benefit_sets"] = map[string][]string{wordChanges: c.benefits}
+		definition["benefits"] = []map[string]string{{"key": wordChanges, "set": wordChanges}}
 	}
 	out, err := jsonv2.Marshal(library, jsonv2.Deterministic(true))
 	if err != nil {
