@@ -5,6 +5,8 @@ package tableplay_test
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -58,4 +60,26 @@ func TestASavedSettingWithAFailStatusIsRefusedByName(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "fail_status")
 	assert.Contains(t, err.Error(), "on: ask_failed")
+}
+
+// A saved dice table cannot carry a fail_status: the dice game's rules are built
+// from its settings when it loads and are never written, and the only place the
+// key was ever written is an authored game's rules, in a test. Every saved table
+// this repository holds is read here.
+func TestNoSavedTableCarriesAFailStatus(t *testing.T) {
+	var files []string
+	for _, pattern := range []string{"testdata/*.json", "../session/testdata/table_sitting_*.json"} {
+		got, err := filepath.Glob(pattern)
+		require.NoError(t, err)
+		files = append(files, got...)
+	}
+	require.GreaterOrEqual(t, len(files), 4, "positive first: the saved tables are found")
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), "fail_status", f)
+	}
+
+	// and the dice table, as it is saved from its settings, has none either.
+	assert.NotContains(t, marshal(t, contestAlice(t)), "fail_status")
 }

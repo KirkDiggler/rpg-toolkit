@@ -4,6 +4,7 @@
 package handplay
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -49,13 +50,28 @@ type Rules struct {
 	Play   game.Definition `json:"play"`
 	Verbs  []MoveVerbs     `json:"verbs,omitempty"`
 	Kept   string          `json:"kept,omitempty"`
+}
 
-	// FailStatus names, by move, a status to ask for when the move's ask fails
-	// (its OutBelow puts the asker out): the move's name to the status's name, as
-	// the site declares it. The table never builds the status: it asks its host to
-	// give it. A move named here must have an OutBelow, and a name must not be
-	// empty.
-	FailStatus map[string]string `json:"fail_status,omitempty"`
+// UnmarshalJSON reads rules, and refuses by name a saved `fail_status`: the side
+// list of statuses by move this type carried until the game carried effects. It
+// is refused, never dropped, so a game does not quietly stop giving its status.
+func (r *Rules) UnmarshalJSON(b []byte) error {
+	var probe struct {
+		FailStatus json.RawMessage `json:"fail_status"`
+	}
+	if err := json.Unmarshal(b, &probe); err != nil {
+		return err
+	}
+	if probe.FailStatus != nil {
+		return badRules("fail_status is gone: write `on: ask_failed` instead, an effect of the game on the move's ask failing")
+	}
+	type plain Rules // without this method, so it does not call itself
+	var p plain
+	if err := json.Unmarshal(b, &p); err != nil {
+		return err
+	}
+	*r = Rules(p)
+	return nil
 }
 
 // Clone is a deep copy of the rules: it shares no slice or map with r, and
@@ -87,7 +103,6 @@ func (r Rules) Clone() Rules {
 		out.Play.On[i].Request = cloneRequest(out.Play.On[i].Request)
 	}
 	out.Play.Scores = cloneNil(r.Play.Scores)
-	out.FailStatus = maps.Clone(r.FailStatus)
 	out.Verbs = cloneNil(r.Verbs)
 	for i := range out.Verbs {
 		out.Verbs[i].From = cloneNil(out.Verbs[i].From)
@@ -137,9 +152,6 @@ func (r Rules) Check() error {
 	if err := game.Check(&game.CheckInput{Definition: r.Play}); err != nil {
 		return fmt.Errorf("%w: Play: %w", ErrBadRules, err)
 	}
-	if err := r.checkFailStatus(); err != nil {
-		return err
-	}
 	if r.noPieces() {
 		return r.checkNoPieces()
 	}
@@ -172,23 +184,6 @@ func (r Rules) Check() error {
 		return badRules("Kept is empty")
 	case !places[r.Kept]:
 		return badRules("Kept %q is no place of Pieces", r.Kept)
-	}
-	return nil
-}
-
-// checkFailStatus refuses a FailStatus that names a move the game does not have
-// or one that cannot put its asker out, and a status with no name.
-func (r Rules) checkFailStatus() error {
-	for _, move := range slices.Sorted(maps.Keys(r.FailStatus)) {
-		i := slices.IndexFunc(r.Play.Moves, func(m game.Move) bool { return m.Name == move })
-		switch {
-		case i < 0:
-			return badRules("fail_status: names move %q, which is no move of Play", move)
-		case r.Play.Moves[i].OutBelow == "":
-			return badRules("fail_status: names move %q, which has no OutBelow: nothing fails it", move)
-		case r.FailStatus[move] == "":
-			return badRules("fail_status: gives move %q a status with no name", move)
-		}
 	}
 	return nil
 }

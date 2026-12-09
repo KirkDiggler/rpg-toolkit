@@ -204,7 +204,7 @@ func TestAGuardWhoMustDrinkNeedsACheckerAndStatusesBeforeAnythingIsRolled(t *tes
 	assert.Equal(t, before, marshal(t, data))
 
 	// and a game that gives no status needs none.
-	plain := guardTable(t, "guard-a", func(s *tableplay.Settings) { s.Game.Authored.FailStatus = nil })
+	plain := guardTable(t, "guard-a", func(s *tableplay.Settings) { s.Game.Authored.Play.On = nil })
 	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{
 		Data: plain, Member: "alice", Roller: newRoller(t), Door: doorFor(plain, map[string]int{"alice": 100}),
 		Checker: newSaveChecker(t, map[string][]int{"guard-a": {14}, "guard-b": {14}}),

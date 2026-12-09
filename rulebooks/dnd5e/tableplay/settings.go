@@ -189,6 +189,9 @@ func checkSettings(s Settings) error {
 	if _, err := handplay.New(&handplay.NewInput{Rules: rules}); err != nil {
 		return fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
 	}
+	if err := checkStatusEffects(rules); err != nil {
+		return err
+	}
 	if s.Game.RollBeatSeconds < 0 {
 		return fmt.Errorf("%w: roll beat must not be negative, got %d", ErrBadSettings, s.Game.RollBeatSeconds)
 	}

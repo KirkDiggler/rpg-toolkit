@@ -5,7 +5,11 @@ package tableplay
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+
+	"github.com/KirkDiggler/rpg-toolkit/play/game"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
 // GiveStatus is one status the table asks its host to give: to whom, which
@@ -37,6 +41,65 @@ type Statuses interface {
 	Give(ctx context.Context, in *GiveStatus) error
 }
 
+// requestGiveStatus is the kind of the one request the table carries out today:
+// give the player a status, by the name in the body, `{"status": "<name>"}`.
+//
+// SCAFFOLDING THE NEXT SLICE (the table's registry of kinds, rpg-project#1651)
+// REMOVES: the table reads the game's own effects for this one kind and calls
+// Statuses.Give as it did when handplay carried a side list of fail statuses. The
+// registry replaces this word, the reading and the check below.
+const requestGiveStatus = "give-status"
+
+// giveStatusBody is the body of a give-status request.
+type giveStatusBody struct {
+	Status string `json:"status"`
+}
+
+// failStatusIn is the status the game's effect on this move's ask failing asks
+// for, and whether it asks for one. Scaffolding: see requestGiveStatus.
+func failStatusIn(rules handplay.Rules, move string) (string, bool) {
+	for _, e := range rules.Play.On {
+		if e.Moment != game.AskFailed || e.Move != move || e.To != game.ThePlayer || e.Request.Kind != requestGiveStatus {
+			continue
+		}
+		var body giveStatusBody
+		if json.Unmarshal(e.Request.Body, &body) != nil {
+			return "", false // refused at build by checkStatusEffects
+		}
+
+		return body.Status, true
+	}
+
+	return "", false
+}
+
+// checkStatusEffects refuses a give-status effect the table could not carry out,
+// so none is silently dropped: it must be on a move's ask failing, for the player,
+// with a status named in an object body, and at most one to a move. Scaffolding:
+// see requestGiveStatus.
+func checkStatusEffects(rules handplay.Rules) error {
+	seen := map[string]bool{}
+	for i, e := range rules.Play.On {
+		if e.Request.Kind != requestGiveStatus {
+			continue
+		}
+		at := fmt.Sprintf("Play.On[%d]", i)
+		var body giveStatusBody
+		switch {
+		case e.Moment != game.AskFailed || e.Move == "" || e.To != game.ThePlayer:
+			return fmt.Errorf("%w: %s gives a status, which the table carries out only for the player on a named move's ask failing (moment %q, move %q, to %q)",
+				ErrBadSettings, at, e.Moment, e.Move, e.To)
+		case json.Unmarshal(e.Request.Body, &body) != nil || body.Status == "":
+			return fmt.Errorf("%w: %s gives a status with no name: write the body as {\"status\": \"<name>\"}", ErrBadSettings, at)
+		case seen[e.Move]:
+			return fmt.Errorf("%w: %s gives move %q a second status; the table gives one", ErrBadSettings, at, e.Move)
+		}
+		seen[e.Move] = true
+	}
+
+	return nil
+}
+
 // failStatusOf is the status the game's move asks for when its ask fails, and
 // whether it names one.
 func (w *work) failStatusOf(move string) (string, bool, error) {
@@ -44,7 +107,7 @@ func (w *work) failStatusOf(move string) (string, bool, error) {
 	if err != nil {
 		return "", false, fmt.Errorf("tableplay: %w", err)
 	}
-	status, ok := rules.FailStatus[move]
+	status, ok := failStatusIn(rules, move)
 
 	return status, ok, nil
 }
