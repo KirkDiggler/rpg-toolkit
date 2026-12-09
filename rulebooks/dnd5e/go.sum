@@ -14,8 +14,8 @@ github.com/KirkDiggler/rpg-toolkit/npc v0.2.0 h1:B1N01TGvp3FvolPsFGKnIsVb0GPUZVr
 github.com/KirkDiggler/rpg-toolkit/npc v0.2.0/go.mod h1:DgGdy1vjtL+CPPGsIl8xrh0RF2eAMQ2An6Aeu/OSDao=
 github.com/KirkDiggler/rpg-toolkit/play/clock v0.2.0 h1:WEigsKSQ/rdvMRcGaIfCdF0ZI7Va0dgpHW16M0nkg3s=
 github.com/KirkDiggler/rpg-toolkit/play/clock v0.2.0/go.mod h1:kUKhl/a2SmcRIAAzo4eKfJHG3W6Z853YC09t9Sd1FiM=
-github.com/KirkDiggler/rpg-toolkit/play/game v0.1.0 h1:29/arboB/WeE8XrpHzVCGRDpZ94d1Hf/lIKTJR4EbSA=
-github.com/KirkDiggler/rpg-toolkit/play/game v0.1.0/go.mod h1:12pRjX3VwicJJHkMKOjf0/fbBypCpu43wwbgab3bjjE=
+github.com/KirkDiggler/rpg-toolkit/play/game v0.2.0 h1:coDLBuDaC2WT7EcKdI5AUUDQBZCflUT3D+Kz/QRMnS0=
+github.com/KirkDiggler/rpg-toolkit/play/game v0.2.0/go.mod h1:12pRjX3VwicJJHkMKOjf0/fbBypCpu43wwbgab3bjjE=
 github.com/KirkDiggler/rpg-toolkit/play/pieces v0.1.0 h1:pHEc9hBLgXE0x/iiEfhmq/UoitwSPVl/7++t3nQWtQ4=
 github.com/KirkDiggler/rpg-toolkit/play/pieces v0.1.0/go.mod h1:iQKlN7OXsIQ2VfqTfoPjm4gGJVZHICMxD4Y2EmTgfa4=
 github.com/KirkDiggler/rpg-toolkit/play/tablegame v0.2.0 h1:gA6EHJ/+tcsHAoa17A96WtW5gW+TV2TFQYnCBd0m5Uc=
