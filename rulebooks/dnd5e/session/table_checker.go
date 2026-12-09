@@ -70,6 +70,12 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *tableplay.SkillAsk) (*
 	return scoreOf(out)
 }
 
+// RollSave is the pin commit's stub: the module builds again, and answers no
+// save. The next commit gives it its test and its body.
+func (c *tableChecker) RollSave(context.Context, *tableplay.SaveAsk) (*tableplay.Score, error) {
+	return nil, fmt.Errorf("%w: a save is not rolled yet", ErrInvalidSession)
+}
+
 // Worsen re-makes a standing roll at disadvantage, with one more die from the
 // session's dice.
 func (c *tableChecker) Worsen(ctx context.Context, in *tableplay.WorsenAsk) (*tableplay.Score, error) {
