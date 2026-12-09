@@ -138,7 +138,8 @@ func (w *work) read(ctx context.Context, r *Request) (*Reading, error) {
 // left nil answers no kind.
 func resolve(h Host, c Checker, d Door, s Statuses) (Host, bool) {
 	if h != nil {
-		return h, true
+		_, bridge := h.(*legacyHost) // made of the old seams: judged as they were
+		return h, !bridge
 	}
 
 	return &legacyHost{checker: c, door: d, statuses: s}, false
@@ -146,11 +147,23 @@ func resolve(h Host, c Checker, d Door, s Statuses) (Host, bool) {
 
 // missingDoor is whether a verb was handed nothing to pay or read coin with: no
 // Host, and no Door.
-func missingDoor(h Host, d Door) bool { return h == nil && d == nil }
+func missingDoor(h Host, d Door) bool {
+	if l, ok := h.(*legacyHost); ok {
+		return l.door == nil
+	}
+
+	return h == nil && d == nil
+}
 
 // missingChecker is whether a verb was handed nothing to roll with: no Host, and
 // no Checker.
-func missingChecker(h Host, c Checker) bool { return h == nil && c == nil }
+func missingChecker(h Host, c Checker) bool {
+	if l, ok := h.(*legacyHost); ok {
+		return l.checker == nil
+	}
+
+	return h == nil && c == nil
+}
 
 // canRead is whether the host answers the rolls a guard's go may need.
 func (w *work) canRead() bool { return lists(w.host, KindSkillCheck) }
