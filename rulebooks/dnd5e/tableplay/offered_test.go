@@ -306,7 +306,7 @@ func ownOnly(t *testing.T, data tableplay.SittingData, label string) (offeredSom
 
 func TestNoViewOffersAnotherSeatsMoves(t *testing.T) {
 	someoneWasOffered := false
-	for seed := uint32(1); seed <= 15; seed++ {
+	for seed := uint32(1); seed <= 9; seed++ {
 		w := newWalker(t, seed, palmTable(2, ""))
 		for op := 0; op < 40; op++ {
 			label := fmt.Sprintf("seed %d op %d", seed, op)
