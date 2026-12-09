@@ -4,6 +4,8 @@
 package game
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -81,12 +83,17 @@ func Check(input *CheckInput) error {
 		if m.OutBelow != "" {
 			shared, ok := c.shared[m.OutBelow]
 			switch {
-			case m.Ask == "":
+			case m.Ask == nil:
 				return fmt.Errorf("%w: move %q writes out_below %q but asks nothing; an answer is what goes below it", ErrBadDefinition, m.Name, m.OutBelow)
 			case !ok:
 				return fmt.Errorf("%w: move %q is out below %q, which is no score", ErrBadDefinition, m.Name, m.OutBelow)
 			case !shared:
 				return fmt.Errorf("%w: move %q is out below %q, which is per player; name a shared score", ErrBadDefinition, m.Name, m.OutBelow)
+			}
+		}
+		if m.Ask != nil {
+			if err := checkRequest(fmt.Sprintf("move %q ask", m.Name), *m.Ask); err != nil {
+				return err
 			}
 		}
 		for _, ref := range []struct{ what, name string }{{"uses", m.Uses}, {"sets", m.Sets}} {
@@ -126,6 +133,18 @@ func Check(input *CheckInput) error {
 		if d.Tie == "" {
 			return fmt.Errorf("%w: the game settles but has no tie rule: write %s", ErrBadDefinition, join(TieSplit))
 		}
+	}
+	return nil
+}
+
+// checkRequest refuses a request with no kind, or with a body that is not a
+// JSON object. An absent body is allowed: a kind may need nothing said.
+func checkRequest(what string, r Request) error {
+	if r.Kind == "" {
+		return fmt.Errorf("%w: %s has no kind", ErrBadDefinition, what)
+	}
+	if b := bytes.TrimSpace(r.Body); len(b) > 0 && (b[0] != '{' || !json.Valid(b)) {
+		return fmt.Errorf("%w: %s %q has a body that is not a JSON object", ErrBadDefinition, what, r.Kind)
 	}
 	return nil
 }

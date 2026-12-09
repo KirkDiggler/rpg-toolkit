@@ -4,6 +4,7 @@
 package game
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -17,6 +18,14 @@ type Ask struct {
 	Key    string        `json:"key"`
 	Move   string        `json:"move"`
 	Player core.EntityID `json:"player"`
+	// Body is the request's body, from the definition; it is never saved.
+	Body json.RawMessage `json:"-"`
+}
+
+// clone returns the ask with its own copy of the body.
+func (a Ask) clone() Ask {
+	a.Body = slices.Clone(a.Body)
+	return a
 }
 
 type madeKey struct {
@@ -342,11 +351,11 @@ func (g *Game) Apply(input *ApplyInput) (*ApplyOutput, error) {
 	if m.OncePerHand {
 		g.made = append(g.made, madeKey{input.Player, m.Name})
 	}
-	if m.Ask != "" {
-		g.ask = &Ask{Key: m.Ask, Move: m.Name, Player: input.Player}
-		w := *g.ask
+	if m.Ask != nil {
+		g.ask = &Ask{Key: m.Ask.Kind, Move: m.Name, Player: input.Player, Body: m.Ask.Body}
+		w := g.ask.clone()
 		out.Waits = &w
-		out.Milestones = append(out.Milestones, Milestone{Kind: AskOpened, Player: input.Player, Move: m.Name, Key: m.Ask})
+		out.Milestones = append(out.Milestones, Milestone{Kind: AskOpened, Player: input.Player, Move: m.Name, Key: m.Ask.Kind})
 	} else {
 		g.reporting, g.reportMove = input.Player, m.Name
 	}

@@ -167,7 +167,7 @@ func TestAGameSavedBeforeLoadsUnchanged(t *testing.T) {
 func TestADefinitionWithoutTheNewWordsWritesNone(t *testing.T) {
 	raw, err := json.Marshal(ladys())
 	require.NoError(t, err)
-	require.Contains(t, string(raw), `"ask":"perception"`, "positive first: the definition is written")
+	require.Contains(t, string(raw), `"ask":{"kind":"perception"}`, "positive first: the definition is written")
 	require.NotContains(t, string(raw), "out_below")
 	require.NotContains(t, string(raw), "raise")
 

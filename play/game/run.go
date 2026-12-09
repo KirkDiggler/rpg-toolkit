@@ -62,7 +62,7 @@ func (g *Game) wait() Wait {
 	at := slices.Clone(g.at)
 	switch {
 	case g.ask != nil:
-		a := *g.ask
+		a := g.ask.clone()
 		return Wait{Kind: WaitAsk, At: at, Ask: &a}
 	case g.reporting != "":
 		return Wait{Kind: WaitCounts, At: at, Player: g.reporting}

@@ -65,6 +65,7 @@ func (g *Game) ToData() GameData {
 	}
 	if g.ask != nil {
 		a := *g.ask
+		a.Body = nil // a request is definition, never state
 		d.Ask = &a
 	}
 	return d
@@ -211,9 +212,9 @@ func (g *Game) loadAsk(data GameData) error {
 	if a := data.Ask; a != nil {
 		m, ok := g.def.move(a.Move)
 		switch {
-		case !ok || m.Ask == "":
+		case !ok || m.Ask == nil:
 			return invalid("ask names move %q, which asks nothing", a.Move)
-		case m.Ask != a.Key:
+		case m.Ask.Kind != a.Key:
 			return invalid("ask key %q is not move %q's key", a.Key, a.Move)
 		case !slices.Contains(g.players, a.Player):
 			return invalid("ask is for %s, who is not playing", a.Player)
@@ -223,6 +224,7 @@ func (g *Game) loadAsk(data GameData) error {
 			return invalid("ask for %q is open but the move was never made", m.Name)
 		}
 		c := *a
+		c.Body = m.Ask.Body // the game's own copy; every hand-back clones it
 		g.ask = &c
 	}
 	return nil

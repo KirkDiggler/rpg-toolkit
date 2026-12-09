@@ -54,6 +54,9 @@ func TestTheGameKeepsItsOwnCopyOfAnAsksBody(t *testing.T) {
 
 	out.Waits.Body[3] = 'Y' // and what it hands back is a copy too
 	require.Equal(t, body, string(next(t, g).Ask.Body))
+
+	next(t, g).Ask.Body[3] = 'Z' // the wait is a copy as well
+	require.Equal(t, body, string(next(t, g).Ask.Body))
 }
 
 func TestCheckRefusesAnAskWithNoKind(t *testing.T) {
