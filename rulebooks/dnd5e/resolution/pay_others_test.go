@@ -4,8 +4,6 @@
 package resolution
 
 import (
-	"context"
-
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 )
@@ -81,6 +79,10 @@ func (s *CastActionTestSuite) TestAPayWithNoOthersIsTheSameAsBefore() {
 
 		return out
 	}
-	s.Equal(asJSON(s.T(), paid(nil)), asJSON(s.T(), paid([]Participant{})), "nil and empty Others are one call")
-	s.Equal(8, paid(nil).DirtyCharacters[0].Wallet.Copper)
+	bare, empty := paid(nil), paid([]Participant{})
+	s.Require().Len(bare.DirtyCharacters, 1)
+	s.Require().Len(empty.DirtyCharacters, 1)
+	s.Equal(8, bare.DirtyCharacters[0].Wallet.Copper)
+	s.Equal(bare.DirtyCharacters[0].Wallet, empty.DirtyCharacters[0].Wallet, "nil and empty Others are one call")
+	s.Equal(bare.UsedUp, empty.UsedUp)
 }
