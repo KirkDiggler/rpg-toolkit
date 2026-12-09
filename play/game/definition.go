@@ -4,6 +4,7 @@
 package game
 
 import (
+	"bytes"
 	"encoding/json"
 	"slices"
 
@@ -111,15 +112,26 @@ type Step struct {
 // Request is what the game asks of its host: a Kind word and a Body the game
 // never reads. The host that listens for the kind knows what the body says; to
 // the game it is bytes it holds and hands back exactly as written. A Body, when
-// there is one, is a JSON object.
+// there is one, is a JSON object; an omitted body and the JSON null both mean there
+// is none.
 type Request struct {
 	Kind string          `json:"kind"`
 	Body json.RawMessage `json:"body,omitempty"`
 }
 
 func (r Request) clone() Request {
+	if absent(r.Body) {
+		r.Body = nil
+		return r
+	}
 	r.Body = slices.Clone(r.Body)
 	return r
+}
+
+// absent reports whether a body says nothing: omitted, or the JSON null.
+func absent(body json.RawMessage) bool {
+	b := bytes.TrimSpace(body)
+	return len(b) == 0 || string(b) == "null"
 }
 
 // Move is a move a player may be offered. When lists the tests that must hold,

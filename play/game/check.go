@@ -152,7 +152,7 @@ func checkRequest(what string, r Request) error {
 	if r.Kind == "" {
 		return fmt.Errorf("%w: %s has no kind", ErrBadDefinition, what)
 	}
-	if b := bytes.TrimSpace(r.Body); len(b) > 0 && (b[0] != '{' || !json.Valid(b)) {
+	if b := bytes.TrimSpace(r.Body); !absent(r.Body) && (b[0] != '{' || !json.Valid(b)) {
 		return fmt.Errorf("%w: %s %q has a body that is not a JSON object", ErrBadDefinition, what, r.Kind)
 	}
 	return nil
