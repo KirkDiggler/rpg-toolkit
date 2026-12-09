@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
@@ -32,7 +33,7 @@ func (g *giveLog) Give(_ context.Context, in *tableplay.GiveStatus) error {
 // tipsyOnFail is the contest whose drink asks for the (placeholder) status
 // "tipsy" when its save fails.
 func tipsyOnFail(s *tableplay.Settings) {
-	s.Game.Authored.FailStatus = map[string]string{contestMove: contestStatus}
+	s.Game.Authored.Play.On = []game.Effect{failEffect("give-status", `{"status":"`+contestStatus+`"}`)}
 }
 
 func drinkGiving(t *testing.T, data tableplay.SittingData, member string, statuses tableplay.Statuses, totals ...int) (*tableplay.PlayOutput, *saveChecker, error) {
@@ -68,7 +69,7 @@ func TestAFailedSaveAsksForItsStatus(t *testing.T) {
 func TestTheStatusIsWhateverTheGameNames(t *testing.T) {
 	// the table names no status: another game's word is asked for as written.
 	data, _ := contestPlayers(t, func(s *tableplay.Settings) {
-		s.Game.Authored.FailStatus = map[string]string{contestMove: "stupor"} // (placeholder)
+		s.Game.Authored.Play.On = []game.Effect{failEffect("give-status", `{"status":"stupor"}`)} // (placeholder)
 	})
 	given := &giveLog{}
 	_, _, err := drinkGiving(t, data, "alice", given, 1)
@@ -189,7 +190,7 @@ func TestAMoveThatGivesAStatusNeedsStatusesBeforeAnythingIsRolled(t *testing.T) 
 	require.NoError(t, err)
 }
 
-func TestAFailStatusMustNameAMoveThatCanPutAnAskerOut(t *testing.T) {
+func TestAGiveStatusEffectMustBeOneTheTableCanCarryOut(t *testing.T) {
 	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: func() tableplay.Settings {
 		s := contestSettings()
 		tipsyOnFail(&s)
@@ -197,44 +198,61 @@ func TestAFailStatusMustNameAMoveThatCanPutAnAskerOut(t *testing.T) {
 	}()})
 	require.NoError(t, err, "positive first: a status on the move that is out below the bar")
 
-	for name, fail := range map[string]map[string]string{
-		"a move the game does not have": {"no-such-move": contestStatus},
-		"a move with no out_below":      nil, // filled below
-		"a status with no name":         {contestMove: ""},
+	good := failEffect("give-status", `{"status":"`+contestStatus+`"}`)
+	for name, c := range map[string]struct {
+		on     []game.Effect
+		reason string
+	}{
+		"a move the game does not have": {
+			[]game.Effect{func() game.Effect { e := good; e.Move = "no-such-move"; return e }()}, "no-such-move"},
+		"a move with no out_below": {
+			[]game.Effect{good}, "out_below"},
+		"a status with no name": {
+			[]game.Effect{failEffect("give-status", `{"status":""}`)}, "no name"},
+		"a body that is not the status object": {
+			[]game.Effect{failEffect("give-status", `{"status":7}`)}, "no name"},
+		"a moment that is not the ask failing": {
+			[]game.Effect{func() game.Effect { e := good; e.Moment = game.AskAnswered; return e }()}, "ask failing"},
+		"a receiver that is not the player": {
+			[]game.Effect{func() game.Effect { e := good; e.To = game.EveryoneIn; return e }()}, "ask failing"},
+		"two statuses on one move": {
+			[]game.Effect{good, failEffect("give-status", `{"status":"other"}`)}, "second status"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := contestSettings()
-			s.Game.Authored.FailStatus = fail
+			s.Game.Authored.Play.On = c.on
 			if name == "a move with no out_below" {
 				s.Game.Authored.Play.Moves[0].OutBelow = ""
-				s.Game.Authored.FailStatus = map[string]string{contestMove: contestStatus}
 			}
 			_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: s})
 			require.ErrorIs(t, err, tableplay.ErrBadSettings)
-			assert.Contains(t, err.Error(), "fail_status", "the message names the field")
+			assert.Contains(t, err.Error(), c.reason, "the reason it gives")
 		})
 	}
 }
 
-func TestTheSittingDoesNotShareItsFailStatusWithItsSource(t *testing.T) {
+func TestTheSittingDoesNotShareItsEffectsWithItsSource(t *testing.T) {
 	settings := contestSettings()
 	tipsyOnFail(&settings)
 	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
 	require.NoError(t, err)
 	before := marshal(t, out.Data)
 
-	settings.Game.Authored.FailStatus[contestMove] = "tampered"
+	settings.Game.Authored.Play.On[0].Request.Body[len(`{"status":"`)] = 'X'
+	settings.Game.Authored.Play.Moves[0].Ask.Kind = "tampered"
 	assert.Equal(t, before, marshal(t, out.Data), "the sitting holds a copy")
 
 	view, err := tableplay.ViewOf(out.Data)
 	require.NoError(t, err)
-	view.Game.Authored.FailStatus[contestMove] = "tampered"
+	view.Game.Authored.Play.On[0].Request.Body[len(`{"status":"`)] = 'X'
+	view.Game.Authored.Play.Moves[0].Ask.Kind = "tampered"
 	assert.Equal(t, before, marshal(t, out.Data), "and so does each view")
 }
 
-func TestNoFailStatusSavesNoFailStatusKey(t *testing.T) {
-	assert.NotContains(t, marshal(t, contestAlice(t)), "fail_status", "older tables load and save unchanged")
+func TestNoEffectSavesNoEffectKey(t *testing.T) {
+	assert.NotContains(t, marshal(t, contestAlice(t)), `"on":`, "older tables load and save unchanged")
+	assert.NotContains(t, marshal(t, contestAlice(t)), "fail_status")
 	settings := contestSettings()
 	tipsyOnFail(&settings)
-	assert.Contains(t, marshal(t, settings), "fail_status", "positive: a status the game names is written")
+	assert.Contains(t, marshal(t, settings), `"on":`, "positive: an effect the game names is written")
 }

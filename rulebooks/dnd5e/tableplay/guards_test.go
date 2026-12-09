@@ -163,7 +163,7 @@ func TestAGuardWithNoSingleDefaultMoveIsFoldedAndTheReasonRecorded(t *testing.T)
 	twoMoves := func(s *tableplay.Settings) {
 		r := s.Game.Authored
 		r.Play.Steps[1].Steps[0].Moves = []string{contestMove, "gulp"} // (placeholder)
-		r.Play.Moves = append(r.Play.Moves, game.Move{Name: "gulp", OnTurn: true, Ask: contestAsk, OutBelow: contestBar})
+		r.Play.Moves = append(r.Play.Moves, game.Move{Name: "gulp", OnTurn: true, Ask: &game.Request{Kind: contestAsk}, OutBelow: contestBar})
 	}
 	d := newGuardDeal(t, guardTable(t, "guard-a", twoMoves), map[string][]int{})
 	out, err := d.deal(t)
@@ -204,7 +204,7 @@ func TestAGuardWhoMustDrinkNeedsACheckerAndStatusesBeforeAnythingIsRolled(t *tes
 	assert.Equal(t, before, marshal(t, data))
 
 	// and a game that gives no status needs none.
-	plain := guardTable(t, "guard-a", func(s *tableplay.Settings) { s.Game.Authored.FailStatus = nil })
+	plain := guardTable(t, "guard-a", func(s *tableplay.Settings) { s.Game.Authored.Play.On = nil })
 	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{
 		Data: plain, Member: "alice", Roller: newRoller(t), Door: doorFor(plain, map[string]int{"alice": 100}),
 		Checker: newSaveChecker(t, map[string][]int{"guard-a": {14}, "guard-b": {14}}),

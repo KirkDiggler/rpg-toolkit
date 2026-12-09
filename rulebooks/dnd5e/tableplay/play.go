@@ -147,6 +147,16 @@ func playableMove(settings Settings, move string) (game.Move, string, error) {
 	return playableIn(rules, move)
 }
 
+// askKind is the kind of the request a move asks, the key its answer closes;
+// empty for a move that asks nothing. (Scaffolding: the registry of kinds
+// replaces the table's reading of this word.)
+func askKind(m game.Move) string {
+	if m.Ask == nil {
+		return ""
+	}
+	return m.Ask.Kind
+}
+
 // playableIn is playableMove for rules already read.
 func playableIn(rules handplay.Rules, move string) (game.Move, string, error) {
 	at := slices.IndexFunc(rules.Play.Moves, func(m game.Move) bool { return m.Name == move })
@@ -157,10 +167,11 @@ func playableIn(rules handplay.Rules, move string) (game.Move, string, error) {
 	if slices.ContainsFunc(rules.Verbs, func(v handplay.MoveVerbs) bool { return v.Move == move }) {
 		return game.Move{}, "", fmt.Errorf("%w: %q moves pieces, and Play makes a move that does not", ErrNotPlayable, move)
 	}
-	ability, isSave := strings.CutPrefix(def.Ask, askSavePrefix)
+	kind := askKind(def)
+	ability, isSave := strings.CutPrefix(kind, askSavePrefix)
 	if !isSave || ability == "" {
 		return game.Move{}, "", fmt.Errorf("%w: %q asks %q, and Play makes a move whose ask is a save (%s<ability>)",
-			ErrNotPlayable, move, def.Ask, askSavePrefix)
+			ErrNotPlayable, move, kind, askSavePrefix)
 	}
 
 	return def, ability, nil
@@ -222,7 +233,7 @@ func (w *work) playAsk(ctx context.Context, member, move string, checker Checker
 			return false, err
 		}
 	}
-	answered, err := w.table.Answer(&handplay.AnswerInput{Player: core.EntityID(member), Key: def.Ask, Total: score.Total})
+	answered, err := w.table.Answer(&handplay.AnswerInput{Player: core.EntityID(member), Key: askKind(def), Total: score.Total})
 	if err != nil {
 		return false, fmt.Errorf("tableplay: %w", err)
 	}

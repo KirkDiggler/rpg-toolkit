@@ -107,7 +107,7 @@ func rulesOf(s Settings) (handplay.Rules, error) {
 		}},
 		{Name: moveShow, OnTurn: true, When: []game.Test{{Kind: game.TestNotEmpty, Count: placeCup}}},
 		{Name: moveKeep, OnTurn: true, When: []game.Test{{Kind: game.TestNotEmpty, Count: placeShown}}},
-		{Name: moveWatch, OncePerHand: true, Ask: askWatch, Sets: scoreWatch},
+		{Name: moveWatch, OncePerHand: true, Ask: &game.Request{Kind: askWatch}, Sets: scoreWatch},
 	}
 	scores := []game.Score{
 		{Name: scorePot},
@@ -135,7 +135,7 @@ func rulesOf(s Settings) (handplay.Rules, error) {
 			skill = defaultCheatSkill
 		}
 		move := game.Move{
-			Name: cheat.Name, Ask: skill,
+			Name: cheat.Name, Ask: &game.Request{Kind: skill},
 			When: []game.Test{{Kind: game.TestNotEmpty, Count: placeCup}},
 		}
 		if cheat.UsesPerHand > 0 {

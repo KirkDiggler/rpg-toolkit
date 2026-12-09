@@ -19,6 +19,12 @@
 // asks may put its asker out (the game's own out-below rule), which takes the
 // seat off the clock as a fold does. Only the game and the clock are saved.
 //
+// What the game's effects ask for (play/game's Definition.On) comes out of each
+// verb as Output.Requested, in the order the moments happened, each request's
+// body byte for byte. The table reads none of it: the caller carries each out.
+// The first deal is a NewTable then a NextHand, so the first hand's own effects
+// are returned too.
+//
 // A face is its position in its source counting from 1, which is the number a
 // table's faces have always been; a piece is its place in a list counting from
 // 0. A time is always handed in, and a die is never rolled here: faces and

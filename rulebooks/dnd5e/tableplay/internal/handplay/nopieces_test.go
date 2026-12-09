@@ -36,7 +36,7 @@ func noPieces() handplay.Rules {
 				{Word: game.StepSettle, From: "pot"},
 			},
 			Moves: []game.Move{
-				{Name: "try", OnTurn: true, Ask: "check", Sets: "last", OutBelow: "bar"},
+				{Name: "try", OnTurn: true, Ask: &game.Request{Kind: "check"}, Sets: "last", OutBelow: "bar"},
 			},
 			Scores: []game.Score{
 				{Name: "pot"},

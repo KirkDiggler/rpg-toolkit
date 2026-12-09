@@ -25,7 +25,7 @@
 // authored game whose ask is a saving throw (`save:<ability>`): the save is
 // rolled through [Checker.RollSave], the total is answered to the game, and the
 // game judges it. A move may name a status to give when its save puts its seat
-// out ([GameRules.FailStatus]); the table never builds it, it asks the host's
+// out (a give-status effect of the game on the move's ask failing, until the registry of kinds); the table never builds it, it asks the host's
 // [Statuses] to give it. A guard in such a game makes the one on-turn move that
 // moves no piece the game offers him, inline.
 //

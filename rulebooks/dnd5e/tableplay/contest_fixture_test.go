@@ -50,7 +50,7 @@ func contestRules() *tableplay.GameRules {
 				{Word: game.StepSettle, From: contestPot},
 			},
 			Moves: []game.Move{
-				{Name: contestMove, OnTurn: true, Ask: contestAsk, Sets: contestDrinks, OutBelow: contestBar},
+				{Name: contestMove, OnTurn: true, Ask: &game.Request{Kind: contestAsk}, Sets: contestDrinks, OutBelow: contestBar},
 			},
 			Scores: []game.Score{
 				{Name: contestPot},
