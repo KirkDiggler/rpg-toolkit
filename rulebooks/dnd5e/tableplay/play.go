@@ -74,7 +74,8 @@ type PlayOutput struct {
 // (`save:<ability>`). The save is rolled through the Checker for its total, the
 // total is answered to the game, and the game judges it: whatever the game does
 // with an answer (it may put the seat out) it does, and the table adds nothing.
-// Steps: saved (public: the seat and the save's total), then what the game did
+// Steps: saved (public: the seat, the move and the save's total), save_working (the
+// Checker's working, told to the saver alone, when it wrote one), then what the game did
 // with it, then the go passing, then a ready hand settles.
 //
 // It returns ErrNilInput (a nil Checker included), ErrNotSeated, ErrGuardSeat,
@@ -203,10 +204,23 @@ func (w *work) playAsk(ctx context.Context, member, move string, checker Checker
 	if score == nil {
 		return false, fmt.Errorf("tableplay: %s saves: the Checker answered nothing", w.called(member))
 	}
-	if err := w.stepFor(Step{
-		Kind: StepSaved, Seat: member, Move: move, Total: score.Total, Roll: slices.Clone(score.Roll),
-	}, sight{}); err != nil {
+	// THE TOTAL IS THE TABLE'S, THE WORKING IS A SHEET: the public step carries the
+	// seat, the move and the total; the Checker's working is told to the saver
+	// alone (as a watcher's is), and is the record's for a guard, who has no screen.
+	if err := w.stepFor(Step{Kind: StepSaved, Seat: member, Move: move, Total: score.Total}, sight{}); err != nil {
 		return false, err
+	}
+	if len(score.Roll) > 0 {
+		working, who := Step{
+			Kind: StepSaveWorking, Seat: member, Move: move, Total: score.Total, Roll: slices.Clone(score.Roll),
+			Told: []string{member},
+		}, sight{viewer: member}
+		if isGuard(w.data.Settings, member) {
+			working.Told, working.RecordOnly, who = nil, true, sight{}
+		}
+		if err := w.stepFor(working, who); err != nil {
+			return false, err
+		}
 	}
 	answered, err := w.table.Answer(&handplay.AnswerInput{Player: core.EntityID(member), Key: def.Ask, Total: score.Total})
 	if err != nil {

@@ -96,6 +96,10 @@ const (
 	// sees who made the move and what they rolled. What the game then did with the total
 	// (put the seat out, say) follows as its own steps.
 	StepSaved StepKind = "saved"
+	// StepSaveWorking is the working the Checker wrote for a save, a sheet's
+	// modifiers: Seat, Move and Total as the saved step, and the working in Roll.
+	// Told to the saver alone; RECORD ONLY for a guard.
+	StepSaveWorking StepKind = "save_working"
 	// StepStatusRefused is the host refusing a status a failed save asked for:
 	// Seat is who, Move the move, Detail the status and the host's reason. The
 	// failed save stands. RECORD ONLY: nobody is told.
@@ -128,7 +132,7 @@ type Step struct {
 	To         int             `json:"to,omitempty"`        // turned: the face after
 	Payee      string          `json:"payee,omitempty"`     // fined: who got the coins, a member or "pot"
 	Die        int             `json:"die,omitempty"`       // turned: which die was turned, counting from 1
-	Roll       json.RawMessage `json:"roll,omitempty"`      // watched, turned: the roll's calculation, as the checker wrote it
+	Roll       json.RawMessage `json:"roll,omitempty"`      // watched, turned, save_working: the roll's calculation, as the checker wrote it
 	Scores     []SeatScore     `json:"scores,omitempty"`    // compared: every other seat's score and where it came from
 	Beaten     []string        `json:"beaten,omitempty"`    // compared: the seats whose score was higher than the cheat, table order
 	Spotter    string          `json:"spotter,omitempty"`   // spotted: the seat that beat the cheat and is told
