@@ -403,3 +403,26 @@ func TestACalledOffHandGivesTheMarkedWatchBack(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, mine.WatchingNext)
 }
+
+// TestAPlayerWhoLeavesLosesHisMark: leaving the table takes the mark with him;
+// sitting again, he is not marked. Positive first: he was marked before he left,
+// and a seat that stays keeps his. (The lead's call, for the operator to overturn.)
+func TestAPlayerWhoLeavesLosesHisMark(t *testing.T) {
+	w, data := betweenHands(t)
+	marked, err := watchAs(data, "ana", w.checker)
+	require.NoError(t, err)
+	marked, err = watchAs(marked.Data, "bo", w.checker)
+	require.NoError(t, err)
+	require.Equal(t, 1, scoreOf(t, marked.Data, "watch-next", "ana"), "positive first: marked before leaving")
+
+	left, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: marked.Data, Member: "ana", Door: w.door, Roller: threes{}})
+	require.NoError(t, err)
+	back, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: left.Data, Member: "ana"})
+	require.NoError(t, err)
+
+	require.Zero(t, scoreOf(t, back.Data, "watch-next", "ana"), "sitting again, he is not marked")
+	require.Equal(t, 1, scoreOf(t, back.Data, "watch-next", "bo"), "the seat that stayed keeps his")
+	mine, err := tableplay.ViewFor(back.Data, "ana")
+	require.NoError(t, err)
+	require.False(t, mine.WatchingNext)
+}
