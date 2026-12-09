@@ -160,3 +160,11 @@ func TestABlankStatusChangeIsRefusedForItsReason(t *testing.T) {
 	_, err = enc.LandStatusChanges(nil)
 	require.ErrorIs(t, err, ErrNilInput)
 }
+
+// A moment about nobody (an end, a lapse: no giver) still answers: the row
+// speaks, to the room, and names no one.
+func TestARowAnswersAStatusThatNothingGave(t *testing.T) {
+	enc := stsHall(t, stsSteps(beatStatusEnded("drunk"), "", machine.Act{Pick: "alarm"}))
+	land(t, enc, soGuard, StatusChange{ID: "drunk", Ended: true})
+	require.Equal(t, 1, stsSaid(t, enc), "his row on the end spoke once, with no giver")
+}
