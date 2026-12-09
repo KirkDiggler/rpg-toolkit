@@ -139,9 +139,9 @@ type HandSeatView struct {
 // (rpg-project#1513). It returns the load error, wrapping
 // tablegame.ErrInvalidData and handplay's, when the table state is not one a
 // verb can produce.
-func ViewOf(data SittingData, kinds Lister) (View, error) {
-	if kinds == nil {
-		return View{}, fmt.Errorf("%w: ViewOf: no host's kinds", ErrNilInput)
+func ViewOf(data SittingData, host Host) (View, error) {
+	if host == nil {
+		return View{}, fmt.Errorf("%w: ViewOf: no Host", ErrNilInput)
 	}
 	data = cloneData(data)
 	table, err := openTable(data)
@@ -149,7 +149,7 @@ func ViewOf(data SittingData, kinds Lister) (View, error) {
 		return View{}, err
 	}
 	// a sitting its host cannot run is refused by name
-	if err := checkKinds(data.Settings, kinds); err != nil {
+	if err := checkKinds(data.Settings, host); err != nil {
 		return View{}, err
 	}
 	view, err := buildView(data, table, nil, sight{all: true})
@@ -169,11 +169,11 @@ func ViewOf(data SittingData, kinds Lister) (View, error) {
 // THE HOST IS HANDED TO THE VIEW, never recorded in the sitting: a move whose
 // request kind the host does not answer is not offered, so what a seat is offered
 // is what the verbs will accept.
-func ViewFor(data SittingData, viewer string, kinds Lister) (View, error) {
-	if kinds == nil {
-		return View{}, fmt.Errorf("%w: ViewFor: no host's kinds", ErrNilInput)
+func ViewFor(data SittingData, viewer string, host Host) (View, error) {
+	if host == nil {
+		return View{}, fmt.Errorf("%w: ViewFor: no Host", ErrNilInput)
 	}
-	answers := kinds
+	answers := host
 	data = cloneData(data)
 	table, err := openTable(data)
 	if err != nil {
@@ -208,7 +208,7 @@ const (
 // cannot cover a stake) is read, so a move is offered when the table itself
 // would take it and the Door's answer comes when it is made. Only ViewFor
 // asks, so no other view carries it.
-func offeredTo(data SittingData, table *handplay.Table, viewer string, kinds Lister) ([]OfferedMove, error) {
+func offeredTo(data SittingData, table *handplay.Table, viewer string, kinds kindLister) ([]OfferedMove, error) {
 	member := core.EntityID(viewer)
 	if viewer == "" || isGuard(data.Settings, viewer) {
 		return nil, nil
@@ -289,7 +289,7 @@ func markedToWatchNext(data SittingData, table *handplay.Table, viewer string) b
 }
 
 // handMovesOf is the game's own list for a seat in the open hand.
-func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID, kinds Lister) ([]OfferedMove, error) {
+func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID, kinds kindLister) ([]OfferedMove, error) {
 	hand, err := table.Hand()
 	switch {
 	case errors.Is(err, handplay.ErrNotNow):

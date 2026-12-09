@@ -11,7 +11,7 @@ import (
 )
 
 // kindMap is the host's kinds by word.
-func kindMap(h Lister) map[string]KindInfo {
+func kindMap(h kindLister) map[string]KindInfo {
 	out := map[string]KindInfo{}
 	for _, k := range h.Kinds() {
 		out[k.Kind] = k
@@ -49,7 +49,7 @@ func checkEffects(rules handplay.Rules) error {
 // the dice table the rolls, the passive score and the re-made watch), a move's
 // ask (a read) and an effect's request (a change). A kind of the wrong sort is
 // refused too, so what the game asks is what the host can answer.
-func checkKinds(s Settings, host Lister) error {
+func checkKinds(s Settings, host kindLister) error {
 	rules, err := rulesOf(s)
 	if err != nil {
 		return err

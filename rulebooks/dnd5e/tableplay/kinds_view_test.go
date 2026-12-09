@@ -14,7 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
-func offeredNames(t *testing.T, data tableplay.SittingData, viewer string, kinds tableplay.Lister) []string {
+func offeredNames(t *testing.T, data tableplay.SittingData, viewer string, kinds tableplay.Host) []string {
 	t.Helper()
 	view, err := tableplay.ViewFor(data, viewer, kinds)
 	require.NoError(t, err)

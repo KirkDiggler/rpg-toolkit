@@ -144,6 +144,6 @@ func (kindsOnly) Do(context.Context, *tableplay.Request) (*tableplay.Done, error
 }
 
 var (
-	allKinds tableplay.Lister = kindsOnly{}
-	anyHost  tableplay.Host   = kindsOnly{}
+	allKinds tableplay.Host = kindsOnly{}
+	anyHost  tableplay.Host = kindsOnly{}
 )
