@@ -109,6 +109,8 @@ var tableSentences = []tableSentence{
 	// the seat now, or one it cannot make. PLACEHOLDERS for the operator.
 	{tableplay.ErrNotOffered, ErrBadTableMove, plain("That is not a move you can make at this table right now.")},
 	{tableplay.ErrNotPlayable, ErrBadTableMove, plain("That move cannot be played at this table yet.")},
+	// The table asked the host first and was told no, so nothing was rolled or paid.
+	{tableplay.ErrRefused, ErrBadTableMove, plain("That move cannot be made at this table right now.")},
 	{tableplay.ErrBadAnswer, ErrUnknownContent, plain("This table's guard gave an answer the game cannot carry out.")},
 	{tablegame.ErrMustRoll, ErrBadTableMove, plain("You must roll your dice first.")},
 	{tablegame.ErrMustKeep, ErrBadTableMove, plain("You must keep dice from your roll before you roll again.")},
