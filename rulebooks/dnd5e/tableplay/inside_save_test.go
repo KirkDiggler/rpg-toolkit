@@ -12,3 +12,11 @@ import (
 func (c *insideChecker) RollSave(context.Context, *SaveAsk) (*Score, error) {
 	return nil, errors.New("the dice table's test Checker rolls no save")
 }
+
+// with makes the work roll through this Checker: the test's host over the old seam.
+func (w *work) with(c Checker) *work {
+	l := w.host.(*legacyHost)
+	l.checker = c
+
+	return w
+}

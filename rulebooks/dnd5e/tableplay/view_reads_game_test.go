@@ -46,8 +46,8 @@ func TestTheViewFlagsReadTheGame(t *testing.T) {
 	require.NotNil(t, before.TurnsLeft)
 	require.Equal(t, 2, *before.TurnsLeft)
 
-	require.NoError(t, w.watch(context.Background(), "ana", chk))
-	require.NoError(t, w.cheat(context.Background(), "ana", 2, 3, chk))
+	require.NoError(t, w.with(chk).watch(context.Background(), "ana"))
+	require.NoError(t, w.with(chk).cheat(context.Background(), "ana", 2, 3))
 
 	ana := seatOf(t, viewAs("ana"), "ana")
 	require.True(t, ana.Watching, "the game holds her watch")
@@ -69,10 +69,10 @@ func TestAWatchRemadeByACheatIsTheGamesScoreOnly(t *testing.T) {
 			w, _ := cheatInside(t, member, 3)
 			chk := &insideChecker{}
 
-			require.NoError(t, w.watch(context.Background(), member, chk))
+			require.NoError(t, w.with(chk).watch(context.Background(), member))
 			require.JSONEq(t, `{"t":10}`, string(w.data.WatchRolls[member]), "the working of the roll")
 
-			require.NoError(t, w.cheat(context.Background(), member, 2, 3, chk))
+			require.NoError(t, w.with(chk).cheat(context.Background(), member, 2, 3))
 
 			require.Len(t, chk.worsen, 1)
 			require.Equal(t, 10, chk.worsen[0].Total, "the standing total handed to Worsen is the game's score")
@@ -82,7 +82,7 @@ func TestAWatchRemadeByACheatIsTheGamesScoreOnly(t *testing.T) {
 			require.Equal(t, 6, score, "the game's watch score is the re-made total")
 			require.JSONEq(t, `{"w":1}`, string(w.data.WatchRolls[member]), "WatchRolls holds the re-made working")
 
-			require.NoError(t, w.cheat(context.Background(), member, 4, 3, chk))
+			require.NoError(t, w.with(chk).cheat(context.Background(), member, 4, 3))
 			require.Len(t, chk.worsen, 1, "only the first cheat of a hand re-makes the watch")
 		})
 	}
@@ -97,7 +97,7 @@ func TestAWatchRemadeByACheatIsTheGamesScoreOnly(t *testing.T) {
 func TestWhoWatchedIsTheGamesAndNotTheKeys(t *testing.T) {
 	w, _ := cheatInside(t, "ana", 2)
 	chk := &insideChecker{}
-	require.NoError(t, w.watch(context.Background(), "ana", chk))
+	require.NoError(t, w.with(chk).watch(context.Background(), "ana"))
 	delete(w.data.WatchRolls, "ana")                               // the game still has her watch
 	w.data.WatchRolls = map[string]json.RawMessage{"guard-b": nil} // and a key for a seat that never watched
 
@@ -109,7 +109,7 @@ func TestWhoWatchedIsTheGamesAndNotTheKeys(t *testing.T) {
 	require.True(t, viewOfSeat("ana").Watching, "the game made her watch")
 	require.False(t, viewOfSeat("guard-b").Watching, "a key does not make a watch")
 
-	scores, _, err := w.compare(context.Background(), chk, "guard-a", 1)
+	scores, _, err := w.with(chk).compare(context.Background(), "guard-a", 1)
 	require.NoError(t, err)
 	for _, s := range scores {
 		switch s.Member {

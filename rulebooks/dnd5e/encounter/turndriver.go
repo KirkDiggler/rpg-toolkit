@@ -219,7 +219,7 @@ type MonsterView struct {
 	// why, and its turn ends (rpg-project#990).
 	CannotMove []string
 
-	// Statuses is the sheet's [SheetFacts.Statuses], asked when the view is
+	// Statuses is what a `status` word reads of the member: the sheet's [SheetFacts.Statuses] and its [SheetFacts.HeldConditions] (rpg-project#1654), asked when the view is
 	// built: the site statuses this member itself holds, empty when none. A
 	// table's `status` condition reads it through [Facts.Statuses].
 	Statuses []string

@@ -68,6 +68,12 @@ type FoldSeatInput struct {
 	// ErrNilInput, refused before the save is rolled.
 	Statuses Statuses
 
+	// Host is what every request the verb makes is asked of: one seam for the
+	// rolls, the payments and the statuses. When it is given it is judged at once
+	// (a kind the game names that it does not list is ErrBadSettings) and the old
+	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	Host Host
+
 	// Door takes every coin and every use the verb pays, and says paid or
 	// refused. Nil is ErrNilInput: this verb can pay or pay out.
 	Door Door
@@ -86,20 +92,20 @@ type FoldSeatOutput struct {
 // guards play on and a ready hand settles. It returns ErrNilInput (a nil Roller
 // included), ErrNoHand, and ErrNotInHand.
 func FoldSeat(ctx context.Context, in *FoldSeatInput) (*FoldSeatOutput, error) {
-	if in == nil || in.Member == "" || in.Roller == nil || in.Door == nil {
+	if in == nil || in.Member == "" || in.Roller == nil || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: FoldSeat", ErrNilInput)
 	}
-	if err := needsChecker(in.Teller, in.Checker, "FoldSeat"); err != nil {
+	if err := needsChecker(in.Teller, !missingChecker(in.Host, in.Checker), "FoldSeat"); err != nil {
 		return nil, err
 	}
+	host, explicit := resolve(in.Host, in.Checker, in.Door, in.Statuses)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
 	w.at = in.At
 	w.teller = in.Teller
-	w.statuses = in.Statuses
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	hand, err := w.hand()
@@ -119,7 +125,7 @@ func FoldSeat(ctx context.Context, in *FoldSeatInput) (*FoldSeatOutput, error) {
 	if err := w.record(folded, ""); err != nil {
 		return nil, err
 	}
-	if err := w.finish(ctx, in.Roller, in.Checker); err != nil {
+	if err := w.finish(ctx, in.Roller); err != nil {
 		return nil, err
 	}
 
@@ -154,6 +160,12 @@ type UnseatInput struct {
 	// ErrNilInput, refused before the save is rolled.
 	Statuses Statuses
 
+	// Host is what every request the verb makes is asked of: one seam for the
+	// rolls, the payments and the statuses. When it is given it is judged at once
+	// (a kind the game names that it does not list is ErrBadSettings) and the old
+	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	Host Host
+
 	// Door takes every coin and every use the verb pays, and says paid or
 	// refused. Nil is ErrNilInput: this verb can pay or pay out.
 	Door Door
@@ -172,26 +184,26 @@ type UnseatOutput struct {
 // again. A cup standing on the seat is cleared. Steps: folded, left, button, as
 // for Leave. It returns ErrNilInput (a nil Roller included) and ErrNotSeated.
 func Unseat(ctx context.Context, in *UnseatInput) (*UnseatOutput, error) {
-	if in == nil || in.Member == "" || in.Roller == nil || in.Door == nil {
+	if in == nil || in.Member == "" || in.Roller == nil || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: Unseat", ErrNilInput)
 	}
-	if err := needsChecker(in.Teller, in.Checker, "Unseat"); err != nil {
+	if err := needsChecker(in.Teller, !missingChecker(in.Host, in.Checker), "Unseat"); err != nil {
 		return nil, err
 	}
+	host, explicit := resolve(in.Host, in.Checker, in.Door, in.Statuses)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
 	w.at = in.At
 	w.teller = in.Teller
-	w.statuses = in.Statuses
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	if !w.seated(in.Member) {
 		return nil, fmt.Errorf("%w: %s", ErrNotSeated, in.Member)
 	}
-	if err := w.takeOff(ctx, in.Member, in.Roller, in.Checker); err != nil {
+	if err := w.takeOff(ctx, in.Member, in.Roller); err != nil {
 		return nil, err
 	}
 
@@ -202,6 +214,12 @@ func Unseat(ctx context.Context, in *UnseatInput) (*UnseatOutput, error) {
 type BarInput struct {
 	Data   SittingData
 	Member string
+
+	// Host is what every request the verb makes is asked of: one seam for the
+	// rolls, the payments and the statuses. When it is given it is judged at once
+	// (a kind the game names that it does not list is ErrBadSettings) and the old
+	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	Host Host
 
 	// Door is read for each guard's coin, which the steps' views show. Nil is
 	// ErrNilInput.
@@ -218,14 +236,15 @@ type BarOutput struct {
 // Bar bars a member from sitting. It does not unseat: that is Unseat. Barring
 // a member already barred changes nothing and returns no step. Step: barred.
 func Bar(ctx context.Context, in *BarInput) (*BarOutput, error) {
-	if in == nil || in.Member == "" || in.Door == nil {
+	if in == nil || in.Member == "" || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: Bar", ErrNilInput)
 	}
+	host, explicit := resolve(in.Host, nil, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	if slices.Contains(w.data.Barred, in.Member) {
@@ -250,14 +269,15 @@ type UnbarOutput struct {
 // Unbar lifts a bar. Lifting a bar that is not there changes nothing and
 // returns no step. Step: unbarred.
 func Unbar(ctx context.Context, in *BarInput) (*UnbarOutput, error) {
-	if in == nil || in.Member == "" || in.Door == nil {
+	if in == nil || in.Member == "" || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: Unbar", ErrNilInput)
 	}
+	host, explicit := resolve(in.Host, nil, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	at := slices.Index(w.data.Barred, in.Member)
@@ -281,6 +301,12 @@ type AwardInput struct {
 	Member string
 	Amount int
 
+	// Host is what every request the verb makes is asked of: one seam for the
+	// rolls, the payments and the statuses. When it is given it is judged at once
+	// (a kind the game names that it does not list is ErrBadSettings) and the old
+	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	Host Host
+
 	// Door takes every coin and every use the verb pays, and says paid or
 	// refused. Nil is ErrNilInput: this verb can pay or pay out.
 	Door Door
@@ -298,14 +324,15 @@ type AwardOutput struct {
 // settle uses. It returns ErrNilInput, ErrNoHand, ErrBadAmount (below 1, or more
 // than the pot holds) and ErrNotSeated.
 func Award(ctx context.Context, in *AwardInput) (*AwardOutput, error) {
-	if in == nil || in.Member == "" || in.Door == nil {
+	if in == nil || in.Member == "" || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: Award", ErrNilInput)
 	}
+	host, explicit := resolve(in.Host, nil, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	hand, err := w.hand()
@@ -336,6 +363,12 @@ type FineInput struct {
 	Amount int
 	To     string
 
+	// Host is what every request the verb makes is asked of: one seam for the
+	// rolls, the payments and the statuses. When it is given it is judged at once
+	// (a kind the game names that it does not list is ErrBadSettings) and the old
+	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	Host Host
+
 	// Door takes every coin and every use the verb pays, and says paid or
 	// refused. Nil is ErrNilInput: this verb can pay or pay out.
 	Door Door
@@ -357,9 +390,10 @@ type FineOutput struct {
 // 1), ErrNoHand (To is ToPot between hands), and ErrCannotCover when the
 // Door says the member cannot pay, and ErrCannotPay when it refuses the payment.
 func Fine(ctx context.Context, in *FineInput) (*FineOutput, error) {
-	if in == nil || in.Member == "" || in.To == "" || in.Door == nil {
+	if in == nil || in.Member == "" || in.To == "" || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: Fine", ErrNilInput)
 	}
+	host, explicit := resolve(in.Host, nil, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
@@ -377,7 +411,7 @@ func Fine(ctx context.Context, in *FineInput) (*FineOutput, error) {
 	} else if !w.seated(in.To) {
 		return nil, fmt.Errorf("%w: %s", ErrNotSeated, in.To)
 	}
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	can, err := w.canPay(ctx, in.Member, costFine, in.Amount)
@@ -408,6 +442,12 @@ func Fine(ctx context.Context, in *FineInput) (*FineOutput, error) {
 type CallOffInput struct {
 	Data SittingData
 
+	// Host is what every request the verb makes is asked of: one seam for the
+	// rolls, the payments and the statuses. When it is given it is judged at once
+	// (a kind the game names that it does not list is ErrBadSettings) and the old
+	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	Host Host
+
 	// Door takes every coin and every use the verb pays, and says paid or
 	// refused. Nil is ErrNilInput: this verb can pay or pay out.
 	Door Door
@@ -427,14 +467,15 @@ type CallOffOutput struct {
 // hand, and its faces are never shown. Steps: called_off, with Amount the coins
 // returned, then button. It returns ErrNilInput and ErrNoHand.
 func CallOff(ctx context.Context, in *CallOffInput) (*CallOffOutput, error) {
-	if in == nil || in.Door == nil {
+	if in == nil || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: CallOff", ErrNilInput)
 	}
+	host, explicit := resolve(in.Host, nil, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	hand, err := w.hand()
@@ -477,6 +518,12 @@ func CallOff(ctx context.Context, in *CallOffInput) (*CallOffOutput, error) {
 type CloseInput struct {
 	Data SittingData
 
+	// Host is what every request the verb makes is asked of: one seam for the
+	// rolls, the payments and the statuses. When it is given it is judged at once
+	// (a kind the game names that it does not list is ErrBadSettings) and the old
+	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	Host Host
+
 	// Door is read for each guard's coin, which the steps' views show. Nil is
 	// ErrNilInput.
 	Door Door
@@ -494,14 +541,15 @@ type CloseOutput struct {
 // settle first. Closing a closed table changes nothing and returns no step.
 // Step: closed.
 func Close(ctx context.Context, in *CloseInput) (*CloseOutput, error) {
-	if in == nil || in.Door == nil {
+	if in == nil || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: Close", ErrNilInput)
 	}
+	host, explicit := resolve(in.Host, nil, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	if w.handOpen() {
@@ -528,14 +576,15 @@ type ReopenOutput struct {
 // Reopen opens a closed table again. Reopening an open table changes nothing
 // and returns no step. Step: reopened.
 func Reopen(ctx context.Context, in *CloseInput) (*ReopenOutput, error) {
-	if in == nil || in.Door == nil {
+	if in == nil || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: Reopen", ErrNilInput)
 	}
+	host, explicit := resolve(in.Host, nil, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	if !w.data.Closed {

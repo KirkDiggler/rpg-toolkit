@@ -1,0 +1,95 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package tableplay_test
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+)
+
+// recordingHost is a Host that writes down every request, in order, and answers
+// through an inner Host: the old seams' fixtures, behind the kinds. A test pulls
+// its levers: the kinds it lists, a refusal of a "would you?" or of a "do it".
+type recordingHost struct {
+	inner tableplay.Host
+	// only, when set, is what Kinds says instead of the inner host's.
+	only []tableplay.KindInfo
+	// extra are kinds listed beside the inner host's.
+	extra []tableplay.KindInfo
+	// wouldRefuse and doRefuse refuse a change kind with the reason given.
+	wouldRefuse map[string]string
+	doRefuse    map[string]string
+
+	log                []string // "read:<kind>:<member>", "would:...", "do:..."
+	reads, woulds, dos []tableplay.Request
+}
+
+func newRecordingHost(inner tableplay.Host) *recordingHost { return &recordingHost{inner: inner} }
+
+var _ tableplay.Host = (*recordingHost)(nil)
+
+func (h *recordingHost) Kinds() []tableplay.KindInfo {
+	if h.only != nil {
+		return slices.Clone(h.only)
+	}
+	return append(h.inner.Kinds(), h.extra...)
+}
+
+// without is a copy of the host that does not list the kind.
+func (h *recordingHost) without(kind string) *recordingHost {
+	cp := *h
+	cp.only = slices.DeleteFunc(h.Kinds(), func(k tableplay.KindInfo) bool { return k.Kind == kind })
+	return &cp
+}
+
+func note(r *tableplay.Request) tableplay.Request {
+	cp := *r
+	cp.Others = slices.Clone(r.Others)
+	cp.Body = slices.Clone(r.Body)
+	return cp
+}
+
+func (h *recordingHost) Read(ctx context.Context, in *tableplay.Request) (*tableplay.Reading, error) {
+	h.log = append(h.log, fmt.Sprintf("read:%s:%s", in.Kind, in.Member))
+	h.reads = append(h.reads, note(in))
+	return h.inner.Read(ctx, in)
+}
+
+func (h *recordingHost) Would(ctx context.Context, in *tableplay.Request) (*tableplay.Verdict, error) {
+	h.log = append(h.log, fmt.Sprintf("would:%s:%s", in.Kind, in.Member))
+	h.woulds = append(h.woulds, note(in))
+	if why, ok := h.wouldRefuse[in.Kind]; ok {
+		return &tableplay.Verdict{Refused: why}, nil
+	}
+	return h.inner.Would(ctx, in)
+}
+
+func (h *recordingHost) Do(ctx context.Context, in *tableplay.Request) (*tableplay.Done, error) {
+	h.log = append(h.log, fmt.Sprintf("do:%s:%s", in.Kind, in.Member))
+	h.dos = append(h.dos, note(in))
+	if why, ok := h.doRefuse[in.Kind]; ok {
+		return &tableplay.Done{Refused: why}, nil
+	}
+	return h.inner.Do(ctx, in)
+}
+
+// count is how many requests of the kind the host was asked, of any sort.
+func (h *recordingHost) count(prefix, kind string) int {
+	n := 0
+	for _, l := range h.log {
+		if strings.HasPrefix(l, prefix+":"+kind+":") {
+			n++
+		}
+	}
+	return n
+}
+
+// every is every request the host was asked, reads, woulds and dos.
+func (h *recordingHost) every() []tableplay.Request {
+	return slices.Concat(h.reads, h.woulds, h.dos)
+}
