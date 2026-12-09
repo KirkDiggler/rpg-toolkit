@@ -40,12 +40,29 @@ func TestAStatusThatIsOnlyANameAndAnEndCompiles(t *testing.T) {
 
 // A status with no end is refused, by its reason, at the end it lacks; and
 // what stays illegal stays illegal.
+// A mark may say what a second giving does, as a status with changes must:
+// the word is carried in the author's words.
+func TestAMarkMayWriteWhatASecondGivingDoes(t *testing.T) {
+	c := loadSource(t, vaultWithAStatus(t, vaultStatus, nameOnly+"    again: starts over\n"))
+	var given int
+	for _, o := range monsterNamed(t, c, "captain").Options {
+		for _, g := range o.Grants {
+			if g.Consequence.ApplyStatus == nil {
+				continue
+			}
+			given++
+			require.JSONEq(t, `{"name":"Drunk (placeholder)","maintenance":[{"ends_on":"rest"}],"again":"starts over"}`,
+				string(g.Consequence.ApplyStatus.Status))
+		}
+	}
+	require.Equal(t, 1, given)
+}
+
 func TestANameOnlyStatusWithNoEndIsRefused(t *testing.T) {
 	const (
-		noEnd     = "a status that changes nothing needs an end: write maintenance, what ends it"
-		emptyEnd  = "a status needs maintenance as a non-empty list: what ends the status"
-		noName    = "a status needs a name: the words a player sees"
-		markAgain = "a status that changes nothing is a mark, held or not: remove again"
+		noEnd    = "a status that changes nothing needs an end: write maintenance, what ends it"
+		emptyEnd = "a status needs maintenance as a non-empty list: what ends the status"
+		noName   = "a status needs a name: the words a player sees"
 	)
 	head := "statuses:\n  rested:\n"
 	name := "    name: Drunk (placeholder)\n"
@@ -54,11 +71,10 @@ func TestANameOnlyStatusWithNoEndIsRefused(t *testing.T) {
 	for name_, tc := range map[string]struct {
 		status, path, message string
 	}{
-		"no end":                  {head + name, at + "maintenance", noEnd},
-		"an empty end":            {head + name + "    maintenance: []\n", at + "maintenance", emptyEnd},
-		"an end that is no list":  {head + name + "    maintenance: { ends_on: rest }\n", at + "maintenance", emptyEnd},
-		"no name":                 {head + end, at + "name", noName},
-		"a second giving written": {head + name + end + "    again: ignored\n", at + "again", markAgain},
+		"no end":                 {head + name, at + "maintenance", noEnd},
+		"an empty end":           {head + name + "    maintenance: []\n", at + "maintenance", emptyEnd},
+		"an end that is no list": {head + name + "    maintenance: { ends_on: rest }\n", at + "maintenance", emptyEnd},
+		"no name":                {head + end, at + "name", noName},
 	} {
 		t.Run(name_, func(t *testing.T) {
 			// positive first: the same status with a name and an end compiles.
