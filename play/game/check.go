@@ -42,7 +42,8 @@ var stepFields = map[StepWord]map[string]bool{
 // winner rule or tie rule outside the lists, the message naming the word and
 // listing what may be written; and ErrBadDefinition for: no steps; a move or
 // score named twice; a test that reads no count; a Uses, Sets, Into, From or
-// reaches test that names no score; a repeat whose Until reads a count handed in
+// reaches test that names no score; an OutBelow that names no score or a
+// per-player one, or sits on a move with no Ask; a repeat whose Until reads a count handed in
 // (only players-left and reaches on a shared score are allowed there); an Into, From or Until-reaches that names a
 // per-player score; a step field on a word that does not carry it (named with
 // the word); an open with no Cost or Into, a setup with no Do, a turns with no
@@ -75,6 +76,17 @@ func Check(input *CheckInput) error {
 		}
 		c.moves[m.Name] = true
 		c.onTurn[m.Name] = m.OnTurn
+		if m.OutBelow != "" {
+			shared, ok := c.shared[m.OutBelow]
+			switch {
+			case m.Ask == "":
+				return fmt.Errorf("%w: move %q writes out_below %q but asks nothing; an answer is what goes below it", ErrBadDefinition, m.Name, m.OutBelow)
+			case !ok:
+				return fmt.Errorf("%w: move %q is out below %q, which is no score", ErrBadDefinition, m.Name, m.OutBelow)
+			case !shared:
+				return fmt.Errorf("%w: move %q is out below %q, which is per player; name a shared score", ErrBadDefinition, m.Name, m.OutBelow)
+			}
+		}
 		for _, ref := range []struct{ what, name string }{{"uses", m.Uses}, {"sets", m.Sets}} {
 			if _, ok := c.shared[ref.name]; ref.name != "" && !ok {
 				return fmt.Errorf("%w: move %q %s %q, which is no score", ErrBadDefinition, m.Name, ref.what, ref.name)

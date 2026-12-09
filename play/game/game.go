@@ -342,7 +342,9 @@ type AnswerOutput struct {
 
 // Answer closes the open ask with the rulebook's result and stores it in the
 // move's Sets score for the asking player. The game then waits on that player's
-// counts. It returns ErrNilInput and ErrNoAsk unless an ask with that key is
+// counts, unless the move's OutBelow score is above the result: the player is
+// then out (AskFailed, PlayerFolded), nobody waits on their counts, and the step
+// may end. It returns ErrNilInput and ErrNoAsk unless an ask with that key is
 // open for that player.
 func (g *Game) Answer(input *AnswerInput) (*AnswerOutput, error) {
 	if input == nil {
@@ -358,8 +360,17 @@ func (g *Game) Answer(input *AnswerInput) (*AnswerOutput, error) {
 		g.write(m.Sets, a.Player, input.Result)
 	}
 	g.ask = nil
+	out := []Milestone{ms}
+	if m.OutBelow != "" && input.Result < g.shared[m.OutBelow] {
+		out = append(out,
+			Milestone{Kind: AskFailed, Player: a.Player, Move: a.Move, Key: a.Key, Score: m.OutBelow, Amount: input.Result},
+			Milestone{Kind: PlayerFolded, Player: a.Player})
+		g.folded = append(g.folded, a.Player)
+		g.progress(nil, &out)
+		return &AnswerOutput{Milestones: out, Next: g.wait()}, nil
+	}
 	g.reporting, g.reportMove = a.Player, a.Move
-	return &AnswerOutput{Milestones: []Milestone{ms}, Next: g.wait()}, nil
+	return &AnswerOutput{Milestones: out, Next: g.wait()}, nil
 }
 
 // AddInput is the input to Add. Player is read only for a per-player score.

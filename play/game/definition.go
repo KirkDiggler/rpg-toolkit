@@ -97,7 +97,9 @@ type Step struct {
 // Uses names the score that counts its uses down (no Uses is no limit),
 // OnTurn limits it to the player whose go it is, OncePerHand limits it to one
 // make per player, Ask names the rulebook's ask by an opaque key (R24), and
-// Sets names the score the ask's answer is stored in.
+// Sets names the score the ask's answer is stored in. OutBelow names a shared
+// score: an answer below it puts the asking player out (AskFailed, then the
+// fold). A move with OutBelow must have an Ask.
 type Move struct {
 	Name        string `json:"name"`
 	OnTurn      bool   `json:"on_turn,omitempty"`
@@ -106,6 +108,7 @@ type Move struct {
 	OncePerHand bool   `json:"once_per_hand,omitempty"`
 	Ask         string `json:"ask,omitempty"`
 	Sets        string `json:"sets,omitempty"`
+	OutBelow    string `json:"out_below,omitempty"`
 }
 
 // Score is a named count of a game in progress. PerPlayer scores are kept for

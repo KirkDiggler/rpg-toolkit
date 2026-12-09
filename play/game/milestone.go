@@ -17,6 +17,9 @@ const (
 	// AskAnswered marks the ask Key answered; Amount is the result and Score
 	// the score it was stored in, if any.
 	AskAnswered MilestoneKind = "ask_answered"
+	// AskFailed marks the ask Key answered below the shared score Score (the
+	// move's OutBelow); Amount is the result. PlayerFolded follows.
+	AskFailed MilestoneKind = "ask_failed"
 	// StepStarted marks the step at At, written in Word, starting.
 	StepStarted MilestoneKind = "step_started"
 	// StepEnded marks the step at At, written in Word, ending.
