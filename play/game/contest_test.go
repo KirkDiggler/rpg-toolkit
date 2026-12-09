@@ -32,7 +32,7 @@ func contest() game.Definition {
 			{Word: game.StepSettle, From: "pot"},
 		},
 		Moves: []game.Move{
-			{Name: "drink", OnTurn: true, Ask: "con-save", Sets: "last", OutBelow: "dc"},
+			{Name: "drink", OnTurn: true, Ask: &game.Request{Kind: "con-save"}, Sets: "last", OutBelow: "dc"},
 		},
 		Scores: []game.Score{
 			{Name: "pot"},

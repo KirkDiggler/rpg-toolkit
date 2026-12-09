@@ -40,7 +40,7 @@ func ladys() game.Definition {
 		Moves: []game.Move{
 			{Name: "roll", OnTurn: true, When: []game.Test{{Kind: game.TestEmpty, Count: "cup"}}},
 			{Name: "keep", OnTurn: true},
-			{Name: "watch", OncePerHand: true, Ask: "perception", Sets: "watch"},
+			{Name: "watch", OncePerHand: true, Ask: &game.Request{Kind: "perception"}, Sets: "watch"},
 			{Name: "palm", Uses: "palm-uses"},
 		},
 		Scores: []game.Score{

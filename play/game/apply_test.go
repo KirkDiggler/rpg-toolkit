@@ -121,7 +121,7 @@ func TestApplyRefusesWhileAnAskIsOpen(t *testing.T) {
 }
 
 func TestTheAnswerOfASharedScoreIsShared(t *testing.T) {
-	def := turnsOf(game.Move{Name: "ask", Ask: "luck-roll", Sets: "shared-luck"})
+	def := turnsOf(game.Move{Name: "ask", Ask: &game.Request{Kind: "luck-roll"}, Sets: "shared-luck"})
 	def.Scores = append(def.Scores, game.Score{Name: "shared-luck"})
 	g := newGame(t, def, ana, bo)
 	_, err := g.Apply(&game.ApplyInput{Player: bo, Active: ana, Move: "ask"})
