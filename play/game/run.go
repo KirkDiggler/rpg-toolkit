@@ -133,7 +133,8 @@ func (g *Game) enter(ms *[]Milestone) {
 
 // leave ends the step the game is in and moves on: to its next sibling, back
 // to the first inner step of a repeat whose Until does not hold, or out of the
-// last step, which ends the hand's steps (WaitHand).
+// last step, which ends the hand's steps (WaitHand). Each time a repeat's steps
+// begin again its Raise scores are raised (ScoreChanged); the first pass is not.
 func (g *Game) leave(counts map[string]int, ms *[]Milestone) {
 	for {
 		*ms = append(*ms, Milestone{Kind: StepEnded, At: slices.Clone(g.at), Word: g.step().Word})
@@ -167,6 +168,10 @@ func (g *Game) leave(counts map[string]int, ms *[]Milestone) {
 			*ms = append(*ms, Milestone{Kind: RepeatCouldNotGoOn, At: slices.Clone(g.at), Word: StepRepeat})
 			g.endSteps(ms)
 			return
+		}
+		for _, r := range g.step().Raise {
+			g.shared[r.Score] += r.Amount
+			*ms = append(*ms, Milestone{Kind: ScoreChanged, Score: r.Score, Amount: r.Amount})
 		}
 		g.at = append(g.at, 0)
 		g.enter(ms)

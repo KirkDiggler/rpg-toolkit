@@ -24,6 +24,7 @@ const (
 	fieldUntil = "until"
 	fieldSteps = "steps"
 	fieldFrom  = "from"
+	fieldRaise = "raise"
 )
 
 // stepFields says which optional fields each step word may carry. A field on
@@ -33,7 +34,7 @@ var stepFields = map[StepWord]map[string]bool{
 	StepOpen:   {fieldCost: true, fieldInto: true},
 	StepTurns:  {fieldMoves: true, fieldDone: true, fieldUntil: true},
 	StepRound:  {fieldMoves: true, fieldUntil: true},
-	StepRepeat: {fieldSteps: true, fieldUntil: true},
+	StepRepeat: {fieldSteps: true, fieldUntil: true, fieldRaise: true},
 	StepSettle: {fieldFrom: true},
 }
 
@@ -42,11 +43,13 @@ var stepFields = map[StepWord]map[string]bool{
 // winner rule or tie rule outside the lists, the message naming the word and
 // listing what may be written; and ErrBadDefinition for: no steps; a move or
 // score named twice; a test that reads no count; a Uses, Sets, Into, From or
-// reaches test that names no score; a repeat whose Until reads a count handed in
+// reaches test that names no score; an OutBelow that names no score or a
+// per-player one, or sits on a move with no Ask; a repeat whose Until reads a count handed in
 // (only players-left and reaches on a shared score are allowed there); an Into, From or Until-reaches that names a
 // per-player score; a step field on a word that does not carry it (named with
 // the word); an open with no Cost or Into, a setup with no Do, a turns with no
-// Done, a repeat with no Steps or Until, a settle with no From; a step naming a
+// Done, a repeat with no Steps or Until, a settle with no From; a repeat's Raise that names no score, a per-player
+// score or an amount not above zero; a step naming a
 // move the definition lacks; a turns or round step that offers no OnTurn move
 // (its goes could never end); a move no step offers; and, when the game has a
 // settle step, an empty winner or tie rule, naming it and listing what may be
@@ -75,6 +78,17 @@ func Check(input *CheckInput) error {
 		}
 		c.moves[m.Name] = true
 		c.onTurn[m.Name] = m.OnTurn
+		if m.OutBelow != "" {
+			shared, ok := c.shared[m.OutBelow]
+			switch {
+			case m.Ask == "":
+				return fmt.Errorf("%w: move %q writes out_below %q but asks nothing; an answer is what goes below it", ErrBadDefinition, m.Name, m.OutBelow)
+			case !ok:
+				return fmt.Errorf("%w: move %q is out below %q, which is no score", ErrBadDefinition, m.Name, m.OutBelow)
+			case !shared:
+				return fmt.Errorf("%w: move %q is out below %q, which is per player; name a shared score", ErrBadDefinition, m.Name, m.OutBelow)
+			}
+		}
 		for _, ref := range []struct{ what, name string }{{"uses", m.Uses}, {"sets", m.Sets}} {
 			if _, ok := c.shared[ref.name]; ref.name != "" && !ok {
 				return fmt.Errorf("%w: move %q %s %q, which is no score", ErrBadDefinition, m.Name, ref.what, ref.name)
@@ -131,9 +145,9 @@ func (c *checker) steps(steps []Step) error {
 		}
 		present := map[string]bool{
 			fieldDo: len(s.Do) > 0, fieldCost: s.Cost != "", fieldInto: s.Into != "", fieldMoves: len(s.Moves) > 0,
-			fieldDone: len(s.Done) > 0, fieldUntil: len(s.Until) > 0, fieldSteps: len(s.Steps) > 0, fieldFrom: s.From != "",
+			fieldDone: len(s.Done) > 0, fieldUntil: len(s.Until) > 0, fieldSteps: len(s.Steps) > 0, fieldFrom: s.From != "", fieldRaise: len(s.Raise) > 0,
 		}
-		for _, field := range []string{fieldCost, fieldInto, fieldDo, fieldMoves, fieldDone, fieldUntil, fieldSteps, fieldFrom} {
+		for _, field := range []string{fieldCost, fieldInto, fieldDo, fieldMoves, fieldDone, fieldUntil, fieldSteps, fieldFrom, fieldRaise} {
 			if present[field] && !allowed[field] {
 				return fmt.Errorf("%w: field %q is written on a %q step, which does not carry it", ErrBadDefinition, field, s.Word)
 			}
@@ -185,6 +199,9 @@ func (c *checker) step(s Step) error {
 		if err := need(len(s.Steps) > 0, "steps"); err != nil {
 			return err
 		}
+		if err := c.raises(s); err != nil {
+			return err
+		}
 		if err := need(len(s.Until) > 0, "until tests"); err != nil {
 			return err
 		}
@@ -213,15 +230,41 @@ func (c *checker) step(s Step) error {
 	if err := c.tests(s.Until, true); err != nil {
 		return err
 	}
-	if s.Word == StepRepeat {
-		for _, t := range s.Until {
-			if t.Kind != TestPlayersLeft && t.Kind != TestReaches {
-				return fmt.Errorf("%w: a repeat's until reads %q, which needs a count handed in; a repeat is ended by verbs that carry none: write %s (on a shared score)",
-					ErrBadDefinition, t.Kind, join(TestPlayersLeft, TestReaches))
-			}
-		}
+	if err := repeatUntil(s); err != nil {
+		return err
 	}
 	return c.steps(s.Steps)
+}
+
+// repeatUntil checks that a repeat's Until reads no count handed in.
+func repeatUntil(s Step) error {
+	if s.Word != StepRepeat {
+		return nil
+	}
+	for _, t := range s.Until {
+		if t.Kind != TestPlayersLeft && t.Kind != TestReaches {
+			return fmt.Errorf("%w: a repeat's until reads %q, which needs a count handed in; a repeat is ended by verbs that carry none: write %s (on a shared score)",
+				ErrBadDefinition, t.Kind, join(TestPlayersLeft, TestReaches))
+		}
+	}
+	return nil
+}
+
+// raises checks a repeat's Raise: each names a shared score and adds an amount
+// above zero.
+func (c *checker) raises(s Step) error {
+	for _, r := range s.Raise {
+		shared, ok := c.shared[r.Score]
+		switch {
+		case !ok:
+			return fmt.Errorf("%w: step %q raises %q, which is no score", ErrBadDefinition, s.Word, r.Score)
+		case !shared:
+			return fmt.Errorf("%w: step %q raises %q, which is per player; name a shared score", ErrBadDefinition, s.Word, r.Score)
+		case r.Amount <= 0:
+			return fmt.Errorf("%w: step %q raises %q by %d; a raise adds an amount above zero", ErrBadDefinition, s.Word, r.Score, r.Amount)
+		}
+	}
+	return nil
 }
 
 // tests checks a list of tests. A step's Until reads the game, not a player, so
