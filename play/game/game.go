@@ -373,7 +373,9 @@ type AnswerInput struct {
 // AnswerOutput is the result of Answer. Next is the wait on the asker's counts.
 type AnswerOutput struct {
 	Milestones []Milestone
-	Next       Wait
+	// Requested is what the definition's effects ask for the moments above.
+	Requested []Requested
+	Next      Wait
 }
 
 // Answer closes the open ask with the rulebook's result and stores it in the
@@ -403,10 +405,10 @@ func (g *Game) Answer(input *AnswerInput) (*AnswerOutput, error) {
 			Milestone{Kind: PlayerFolded, Player: a.Player})
 		g.folded = append(g.folded, a.Player)
 		g.progress(nil, &out)
-		return &AnswerOutput{Milestones: out, Next: g.wait()}, nil
+		return &AnswerOutput{Milestones: out, Requested: g.requested(out), Next: g.wait()}, nil
 	}
 	g.reporting, g.reportMove = a.Player, a.Move
-	return &AnswerOutput{Milestones: out, Next: g.wait()}, nil
+	return &AnswerOutput{Milestones: out, Requested: g.requested(out), Next: g.wait()}, nil
 }
 
 // AddInput is the input to Add. Player is read only for a per-player score.
@@ -419,7 +421,9 @@ type AddInput struct {
 // AddOutput is the result of Add.
 type AddOutput struct {
 	Milestones []Milestone
-	Next       Wait
+	// Requested is what the definition's effects ask for the moments above.
+	Requested []Requested
+	Next      Wait
 }
 
 // Add changes a score by Amount, which may be negative. It is allowed at any
@@ -438,7 +442,7 @@ func (g *Game) Add(input *AddInput) (*AddOutput, error) {
 	g.write(input.Score, p, g.read(input.Score, p)+input.Amount)
 	ms := []Milestone{{Kind: ScoreChanged, Player: p, Score: input.Score, Amount: input.Amount}}
 	g.progress(nil, &ms)
-	return &AddOutput{Milestones: ms, Next: g.wait()}, nil
+	return &AddOutput{Milestones: ms, Requested: g.requested(ms), Next: g.wait()}, nil
 }
 
 // scoreOwner vets a score name and player; a shared score has no owner.
@@ -467,7 +471,9 @@ type FoldInput struct {
 // FoldOutput is the result of Fold.
 type FoldOutput struct {
 	Milestones []Milestone
-	Next       Wait
+	// Requested is what the definition's effects ask for the moments above.
+	Requested []Requested
+	Next      Wait
 }
 
 // Fold takes a player out of the game; their scores can still be read. It is
@@ -494,7 +500,7 @@ func (g *Game) Fold(input *FoldInput) (*FoldOutput, error) {
 		g.reporting, g.reportMove = "", ""
 	}
 	g.progress(nil, &ms)
-	return &FoldOutput{Milestones: ms, Next: g.wait()}, nil
+	return &FoldOutput{Milestones: ms, Requested: g.requested(ms), Next: g.wait()}, nil
 }
 
 // ScoreInput is the input to Score.

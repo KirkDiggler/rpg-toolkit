@@ -18,7 +18,9 @@ type NextHandInput struct {
 // NextHandOutput is the result of NextHand.
 type NextHandOutput struct {
 	Milestones []Milestone
-	Next       Wait
+	// Requested is what the definition's effects ask for the moments above.
+	Requested []Requested
+	Next      Wait
 }
 
 // NextHand starts the next hand (R28). It sets the hand's players, clears the
@@ -69,7 +71,7 @@ func (g *Game) NextHand(input *NextHandInput) (*NextHandOutput, error) {
 	g.at = []int{0}
 	g.enter(&ms)
 	g.progress(nil, &ms)
-	return &NextHandOutput{Milestones: ms, Next: g.wait()}, nil
+	return &NextHandOutput{Milestones: ms, Requested: g.requested(ms), Next: g.wait()}, nil
 }
 
 // EndHandInput is the input to EndHand.
@@ -78,7 +80,9 @@ type EndHandInput struct{}
 // EndHandOutput is the result of EndHand.
 type EndHandOutput struct {
 	Milestones []Milestone
-	Next       Wait
+	// Requested is what the definition's effects ask for the moments above.
+	Requested []Requested
+	Next      Wait
 }
 
 // EndHand ends the hand at once, without a settle (a table's call-off): the
@@ -98,7 +102,7 @@ func (g *Game) EndHand(input *EndHandInput) (*EndHandOutput, error) {
 		ms = append(ms, Milestone{Kind: AskCancelled, Player: g.ask.Player, Move: g.ask.Move, Key: g.ask.Key})
 	}
 	g.endSteps(&ms)
-	return &EndHandOutput{Milestones: ms, Next: g.wait()}, nil
+	return &EndHandOutput{Milestones: ms, Requested: g.requested(ms), Next: g.wait()}, nil
 }
 
 // SeatInput is the input to Seat.
@@ -144,4 +148,26 @@ func (g *Game) seatNew(p core.EntityID) {
 			g.per[s.Name][p] = s.Start
 		}
 	}
+}
+
+// requested hands back the requests the definition's effects make for the
+// milestones a verb caused, in causal order, then the order the effects are
+// written. EveryoneIn is read when the verb ends. A request is a copy.
+func (g *Game) requested(ms []Milestone) []Requested {
+	var out []Requested
+	for _, m := range ms {
+		for _, e := range g.def.On {
+			if e.Moment != m.Kind || (e.Move != "" && e.Move != m.Move) {
+				continue
+			}
+			players := []core.EntityID{m.Player}
+			if e.To == EveryoneIn {
+				players = g.left()
+			}
+			for _, p := range players {
+				out = append(out, Requested{Player: p, Request: e.Request.clone()})
+			}
+		}
+	}
+	return out
 }

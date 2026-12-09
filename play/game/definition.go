@@ -6,6 +6,8 @@ package game
 import (
 	"encoding/json"
 	"slices"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
 )
 
 // StepWord is one of the six words a game's steps are written in (R20).
@@ -138,6 +140,36 @@ type Move struct {
 	OutBelow    string   `json:"out_below,omitempty"`
 }
 
+// Receiver says who an effect's request is for.
+type Receiver string
+
+// The closed list of receivers.
+const (
+	// ThePlayer is the player the moment names (a milestone's Player).
+	ThePlayer Receiver = "the_player"
+	// EveryoneIn is each player still in when the verb ends, in hand order.
+	EveryoneIn Receiver = "everyone_in"
+)
+
+// Receivers returns the closed list of receivers. The caller may keep the slice.
+func Receivers() []Receiver { return []Receiver{ThePlayer, EveryoneIn} }
+
+// Effect says: when the game emits Moment (and, if Move is set, for that move's
+// ask), hand back Request for To. The game does not read the request; it hands
+// it back in the output of the verb that caused the moment.
+type Effect struct {
+	Moment  MilestoneKind `json:"moment"`
+	Move    string        `json:"move,omitempty"`
+	To      Receiver      `json:"to"`
+	Request Request       `json:"request"`
+}
+
+// Requested is a request handed back for a player.
+type Requested struct {
+	Player  core.EntityID
+	Request Request
+}
+
 // Score is a named count of a game in progress. PerPlayer scores are kept for
 // each player, others are shared. PerHand is carried for the composition and
 // read by nothing here. Start is the count a game begins with.
@@ -172,7 +204,7 @@ const (
 // Definition is a game as its author wrote it. It is data: play never changes
 // it, and what a game in progress counts belongs to the Game (R6, R12). The
 // pot is the shared score a settle step splits; its carry is what the split
-// leaves in it.
+// leaves in it. On lists the effects: requests handed back on the game's moments.
 type Definition struct {
 	ID     string     `json:"id"`
 	Name   string     `json:"name"`
@@ -181,6 +213,7 @@ type Definition struct {
 	Scores []Score    `json:"scores,omitempty"`
 	Winner WinnerRule `json:"winner,omitempty"`
 	Tie    TieRule    `json:"tie,omitempty"`
+	On     []Effect   `json:"on,omitempty"`
 }
 
 func (d Definition) clone() Definition {
@@ -194,6 +227,10 @@ func (d Definition) clone() Definition {
 		}
 	}
 	d.Scores = slices.Clone(d.Scores)
+	d.On = slices.Clone(d.On)
+	for i := range d.On {
+		d.On[i].Request = d.On[i].Request.clone()
+	}
 	return d
 }
 

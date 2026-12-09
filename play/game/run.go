@@ -237,7 +237,9 @@ type AdvanceInput struct {
 // AdvanceOutput is the result of Advance.
 type AdvanceOutput struct {
 	Milestones []Milestone
-	Next       Wait
+	// Requested is what the definition's effects ask for the moments above.
+	Requested []Requested
+	Next      Wait
 }
 
 // Advance takes the counts after a move and moves the game on. In a turns step
@@ -284,7 +286,7 @@ func (g *Game) Advance(input *AdvanceInput) (*AdvanceOutput, error) {
 		ms = append(ms, Milestone{Kind: GoEnded, Player: input.Player})
 	}
 	g.progress(input.Counts, &ms)
-	return &AdvanceOutput{Milestones: ms, Next: g.wait()}, nil
+	return &AdvanceOutput{Milestones: ms, Requested: g.requested(ms), Next: g.wait()}, nil
 }
 
 // PaidInput is the input to Paid. The caller made the payment; the game only
@@ -297,7 +299,9 @@ type PaidInput struct {
 // PaidOutput is the result of Paid.
 type PaidOutput struct {
 	Milestones []Milestone
-	Next       Wait
+	// Requested is what the definition's effects ask for the moments above.
+	Requested []Requested
+	Next      Wait
 }
 
 // Paid records Player's payment at an open step: Amount is added to the step's
@@ -325,7 +329,7 @@ func (g *Game) Paid(input *PaidInput) (*PaidOutput, error) {
 	g.over = append(g.over, input.Player)
 	ms := []Milestone{{Kind: PaymentLanded, Player: input.Player, Score: into, Amount: input.Amount}}
 	g.progress(nil, &ms)
-	return &PaidOutput{Milestones: ms, Next: g.wait()}, nil
+	return &PaidOutput{Milestones: ms, Requested: g.requested(ms), Next: g.wait()}, nil
 }
 
 // SetUpInput is the input to SetUp. Keys must equal the step's Do.
@@ -336,7 +340,9 @@ type SetUpInput struct {
 // SetUpOutput is the result of SetUp.
 type SetUpOutput struct {
 	Milestones []Milestone
-	Next       Wait
+	// Requested is what the definition's effects ask for the moments above.
+	Requested []Requested
+	Next      Wait
 }
 
 // SetUp reports that the caller carried out a setup step's keys, and moves on.
@@ -356,5 +362,5 @@ func (g *Game) SetUp(input *SetUpInput) (*SetUpOutput, error) {
 	ms := []Milestone{{Kind: SetUpDone, Key: strings.Join(want, ",")}}
 	g.leave(nil, &ms)
 	g.progress(nil, &ms)
-	return &SetUpOutput{Milestones: ms, Next: g.wait()}, nil
+	return &SetUpOutput{Milestones: ms, Requested: g.requested(ms), Next: g.wait()}, nil
 }

@@ -44,7 +44,9 @@ var stepFields = map[StepWord]map[string]bool{
 // itself. It returns ErrNilInput; ErrUnknownWord for a step word, test kind,
 // winner rule or tie rule outside the lists, the message naming the word and
 // listing what may be written; and ErrBadDefinition for: no steps; a move or
-// score named twice; a test that reads no count; a Uses, Sets, Into, From or
+// score named twice; a test that reads no count; an effect on a moment off the closed list, to a receiver off it, with no kind or a
+// body that is not a JSON object, naming a move the game lacks or one a moment does
+// not carry, or to the_player on a moment that names none; a Uses, Sets, Into, From or
 // reaches test that names no score; an OutBelow that names no score or a
 // per-player one, or sits on a move with no Ask; a repeat whose Until reads a count handed in
 // (only players-left and reaches on a shared score are allowed there); an Into, From or Until-reaches that names a
@@ -105,6 +107,11 @@ func Check(input *CheckInput) error {
 			return err
 		}
 	}
+	for i, e := range d.On {
+		if err := c.effect(i, e); err != nil {
+			return err
+		}
+	}
 	if len(d.Steps) == 0 {
 		return fmt.Errorf("%w: the game has no steps", ErrBadDefinition)
 	}
@@ -145,6 +152,31 @@ func checkRequest(what string, r Request) error {
 	}
 	if b := bytes.TrimSpace(r.Body); len(b) > 0 && (b[0] != '{' || !json.Valid(b)) {
 		return fmt.Errorf("%w: %s %q has a body that is not a JSON object", ErrBadDefinition, what, r.Kind)
+	}
+	return nil
+}
+
+// effect checks one of the definition's effects: a moment on the closed list, a
+// receiver on the closed list, a request, a move the game has and a moment that
+// names a player or a move where the effect needs one.
+func (c *checker) effect(i int, e Effect) error {
+	carries, ok := momentCarries[e.Moment]
+	if !ok {
+		return fmt.Errorf("%w: effect %d hangs on moment %q: write %s", ErrUnknownWord, i, e.Moment, join(EffectMoments()...))
+	}
+	if e.To != ThePlayer && e.To != EveryoneIn {
+		return fmt.Errorf("%w: effect %d is to %q: write %s", ErrUnknownWord, i, e.To, join(Receivers()...))
+	}
+	if err := checkRequest(fmt.Sprintf("effect %d request", i), e.Request); err != nil {
+		return err
+	}
+	switch {
+	case e.To == ThePlayer && !carries.player:
+		return fmt.Errorf("%w: effect %d is to the_player, and the moment %q names no player; write everyone_in", ErrBadDefinition, i, e.Moment)
+	case e.Move != "" && !carries.move:
+		return fmt.Errorf("%w: effect %d names move %q, and the moment %q carries no move", ErrBadDefinition, i, e.Move, e.Moment)
+	case e.Move != "" && !c.moves[e.Move]:
+		return fmt.Errorf("%w: effect %d names move %q, which the game does not define", ErrBadDefinition, i, e.Move)
 	}
 	return nil
 }
