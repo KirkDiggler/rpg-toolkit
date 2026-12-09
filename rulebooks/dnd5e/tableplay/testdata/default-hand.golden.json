@@ -89,6 +89,12 @@
             "guard-b": 0,
             "guard-c": 0
           },
+          "watch-marked": {
+            "ana": 0,
+            "guard-a": 0,
+            "guard-b": 0,
+            "guard-c": 0
+          },
           "watch-next": {
             "ana": 0,
             "guard-a": 0,
