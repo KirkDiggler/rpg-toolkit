@@ -27,7 +27,7 @@ type NextHandOutput struct {
 // score (R28): a shared one as it is (the pot's remainder), and a per-player one
 // for everyone, including a player sitting this hand out, who finds it when
 // dealt back in. A player new to the game starts at Start.
-// It emits HandEnded then HandStarted, and enters the first step. It returns
+// It emits HandEnded (not for a table's first hand) then HandStarted, and enters the first step. It returns
 // ErrNilInput; ErrNotNow unless the hand is over; and ErrBadPlayer for players
 // that are empty, zero or repeated, as New refuses them.
 func (g *Game) NextHand(input *NextHandInput) (*NextHandOutput, error) {
@@ -42,7 +42,10 @@ func (g *Game) NextHand(input *NextHandInput) (*NextHandOutput, error) {
 	}
 	ended := g.hand
 	g.hand++
-	ms := []Milestone{{Kind: HandEnded, Amount: ended}, {Kind: HandStarted, Amount: g.hand}}
+	ms := []Milestone{{Kind: HandStarted, Amount: g.hand}}
+	if ended > 0 { // a table's first hand follows no hand
+		ms = slices.Insert(ms, 0, Milestone{Kind: HandEnded, Amount: ended})
+	}
 	g.players = slices.Clone(input.Players)
 	for _, p := range g.players {
 		if !slices.Contains(g.seated, p) {

@@ -66,6 +66,11 @@ A count a test reads that `Counts` lacks is `ErrInvalidData`, never zero.
 
 The drinking contest is these two plus existing words: `open` (the stake), a `repeat` of one `round` of an `OnTurn` move that asks, with `Raise` on the shared `dc` and `Until` of one player left, then `settle`. All its numbers are placeholders.
 
+## Seating between hands, and a game with no hand yet (S19b2)
+
+- **R23** — `Seat` sits a player at a game with no hand open: they join the seated with every per-player score at its `Start` (`PlayerSeated`), and `Players` does not change; `NextHand` still names who plays, and keeps a non-per-hand score they were given in between. It needs the hand over: mid-hand is `ErrNotNow` naming both waits (a seat mid-hand would give a score to someone the hand's steps never counted); a player already seated or the zero ID is `ErrBadPlayer` (a seated player keeps their scores). This lets a table hold a per-player mark for a member who has not yet been in a hand.
+- **R24** — `NewTable` makes a game with no hand: it waits on `hand`, and `NextHand` starts hand 1 (`HandStarted` with no `HandEnded`). Its saved shape is `GameData` with `Hand` 0, no `Players` and no `At`; `players` and `seated` now omit when empty, and no new field exists. `Load` accepts `Hand` 0 only with no players and no step, and a begun hand (`Hand` 1 or more) only with players, so an earlier save (always `Hand` 1 or more, with players) loads as it did and is never read as a table.
+
 ## What Check refuses (beyond the closed lists)
 
 No steps. A step field on a word that does not carry it (`cost` on `turns`, `moves` on `settle`), naming both. An `open` with no `cost` or shared `into`; a `setup` with no `do`; a `turns` with no `done`; a `repeat` with no `steps` or `until`; a `settle` with no shared `from`. A step offering a move the game lacks, and a move no step offers. A reaches test in an `until` that reads a per-player score. An `OutBelow` that names no score, a per-player score, or sits on a move with no `ask`. A `raise` on any word but `repeat`, or one that names no score, a per-player score, or an amount not above zero. A game with a `settle` step and no winner or tie rule; a game with no settle step may leave both empty.

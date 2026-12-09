@@ -60,7 +60,7 @@ func TestTheTableKeepsItsOwnCopyOfTheDefinition(t *testing.T) {
 	_, err := seat(g, ana)
 	require.NoError(t, err)
 	require.Equal(t, 2, score(t, g, "mark", ana))
-	_, err = g.NextHand(&game.NextHandInput{Players: []core.EntityID{ana}})
+	_, err = g.NextHand(&game.NextHandInput{Players: []core.EntityID{ana, bo}})
 	require.NoError(t, err)
 	payAll(t, g)
 	require.Contains(t, offered(t, g, ana, empty), "roll", "the steps are the ones it was built with")
@@ -83,7 +83,7 @@ func TestNextHandStartsTheFirstHand(t *testing.T) {
 	require.Equal(t, []core.EntityID{ana, bo}, out.Next.Players)
 	d := g.ToData()
 	require.Equal(t, 1, d.Hand)
-	require.Equal(t, []core.EntityID{ana, bo, cy}, d.Seated, "cy was seated before the hand, ana and bo by it")
+	require.Equal(t, []core.EntityID{cy, ana, bo}, d.Seated, "cy was seated before the hand, ana and bo by it")
 	require.Equal(t, 6, score(t, g, "mark", cy), "what was done to cy's score before the hand is kept")
 	require.Equal(t, 2, score(t, g, "mark", ana))
 	require.Equal(t, 3, score(t, g, "palm-uses", bo))
@@ -112,11 +112,12 @@ func TestATableRoundTrips(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 1, back.ToData().Hand)
 
-	empty := newTable(t, seatDef()).ToData()
-	raw, err = json.Marshal(empty)
+	nobody := newTable(t, seatDef()).ToData()
+	raw, err = json.Marshal(nobody)
 	require.NoError(t, err)
-	require.NoError(t, json.Unmarshal(raw, &data))
-	_, err = game.Load(data, seatDef())
+	var none game.GameData
+	require.NoError(t, json.Unmarshal(raw, &none))
+	_, err = game.Load(none, seatDef())
 	require.NoError(t, err, "a table nobody sat at round-trips")
 }
 
@@ -145,7 +146,7 @@ func TestASaveIsNeverMistakenForATableOrBack(t *testing.T) {
 	d.Hand = 1
 	_, err = game.Load(d, seatDef())
 	require.ErrorIs(t, err, game.ErrInvalidData, "a begun hand with nobody playing")
-	d := table()
+	d = table()
 	d.Folded = []core.EntityID{ana}
 	_, err = game.Load(d, seatDef())
 	require.ErrorIs(t, err, game.ErrInvalidData, "a table has nobody to have folded")

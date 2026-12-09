@@ -20,16 +20,17 @@ type MadeData struct {
 // GameData is the serializable state of a Game. The definition is
 // configuration, re-supplied to Load, and is not part of it.
 type GameData struct {
-	Players []core.EntityID `json:"players"`
+	Players []core.EntityID `json:"players,omitempty"`
 	// Seated is everyone who has played any hand of this game, in the order
 	// they first sat; per-player scores are held for all of them.
-	Seated    []core.EntityID                  `json:"seated"`
+	Seated    []core.EntityID                  `json:"seated,omitempty"`
 	Folded    []core.EntityID                  `json:"folded,omitempty"`
 	Shared    map[string]int                   `json:"shared"`
 	PerPlayer map[string]map[core.EntityID]int `json:"per_player"`
 	Made      []MadeData                       `json:"made,omitempty"`
 	Ask       *Ask                             `json:"ask,omitempty"`
-	// Hand is the number of the hand in progress, from 1.
+	// Hand is the number of the hand in progress, from 1; 0 is a table whose
+	// first hand has not begun (NewTable), which has no Players and no At.
 	Hand int `json:"hand"`
 	// At is the step the game is in, one index per nesting level; empty when
 	// the hand is over.
@@ -75,12 +76,12 @@ func invalid(format string, args ...any) error {
 
 // Load rebuilds a game from data and the definition it plays. It returns
 // whatever Check returns for the definition, and otherwise rejects, wrapping
-// ErrInvalidData, any state no verb can produce: no players, a zero or
+// ErrInvalidData, any state no verb can produce: no players in a begun hand, a zero or
 // repeated player, a folded stranger, a score the definition lacks or lacks a
 // value for, a per-player score not held for exactly the players, a move made
 // that is unknown, not once-per-hand or by a stranger, an ask that names no
 // ask move, the wrong key, a stranger, a folded player or a once-per-hand move
-// not marked made, a hand below 1, an At that names no step (or a repeat), Over
+// not marked made, a hand below 0, a hand of 0 with players or a step (a table before its first hand has neither), a begun hand with no players, an At that names no step (or a repeat), Over
 // naming a stranger or set outside an open, turns or round step, Reporting
 // outside a turns or round step, beside an ask, for a player not in or with a
 // move the step does not offer, an ask outside a turns or round step, and a step
@@ -91,10 +92,12 @@ func Load(data GameData, def Definition) (*Game, error) {
 		return nil, err
 	}
 	g := &Game{def: def.clone(), hand: data.Hand, shared: map[string]int{}, per: map[string]map[core.EntityID]int{}}
-	if data.Hand < 1 {
-		return nil, invalid("hand %d is below 1", data.Hand)
-	}
-	if len(data.Players) == 0 {
+	switch {
+	case data.Hand < 0:
+		return nil, invalid("hand %d is below 0", data.Hand)
+	case data.Hand == 0 && (len(data.Players) > 0 || len(data.At) > 0):
+		return nil, invalid("no hand has begun, and the game has players or stands in a step")
+	case data.Hand > 0 && len(data.Players) == 0:
 		return nil, invalid("no players")
 	}
 	for i, p := range data.Players {

@@ -66,22 +66,15 @@ func New(input *NewInput) (*Game, error) {
 	if err := vetPlayers(input.Players); err != nil {
 		return nil, err
 	}
-	g := &Game{
-		def:     input.Definition.clone(),
-		players: slices.Clone(input.Players),
-		seated:  slices.Clone(input.Players),
-		shared:  map[string]int{},
-		per:     map[string]map[core.EntityID]int{},
-		hand:    1,
-	}
+	g := newBare(input.Definition)
+	g.players = slices.Clone(input.Players)
+	g.seated = slices.Clone(input.Players)
+	g.hand = 1
 	for _, s := range g.def.Scores {
-		if !s.PerPlayer {
-			g.shared[s.Name] = s.Start
-			continue
-		}
-		g.per[s.Name] = map[core.EntityID]int{}
-		for _, p := range g.players {
-			g.per[s.Name][p] = s.Start
+		if s.PerPlayer {
+			for _, p := range g.players {
+				g.per[s.Name][p] = s.Start
+			}
 		}
 	}
 	g.at = []int{0}
@@ -89,6 +82,40 @@ func New(input *NewInput) (*Game, error) {
 	g.enter(&ms)
 	g.progress(nil, &ms)
 	return g, nil
+}
+
+// newBare is a game with its own copy of the definition, every shared score at
+// its Start and every per-player score held for nobody.
+func newBare(def Definition) *Game {
+	g := &Game{def: def.clone(), shared: map[string]int{}, per: map[string]map[core.EntityID]int{}}
+	for _, s := range g.def.Scores {
+		if s.PerPlayer {
+			g.per[s.Name] = map[core.EntityID]int{}
+		} else {
+			g.shared[s.Name] = s.Start
+		}
+	}
+	return g
+}
+
+// NewTableInput is the input to NewTable.
+type NewTableInput struct {
+	Definition Definition
+}
+
+// NewTable makes a game with no hand yet, for a table that seats players
+// before its first deal. It waits on the first NextHand (WaitHand); Seat may
+// seat players first. It runs Check on the definition and copies it, and
+// returns ErrNilInput and whatever Check returns. Its saved shape is a
+// GameData with Hand 0 and no Players, and no other game has that.
+func NewTable(input *NewTableInput) (*Game, error) {
+	if input == nil {
+		return nil, fmt.Errorf("%w: NewTable", ErrNilInput)
+	}
+	if err := Check(&CheckInput{Definition: input.Definition}); err != nil {
+		return nil, err
+	}
+	return newBare(input.Definition), nil
 }
 
 func vetPlayers(players []core.EntityID) error {

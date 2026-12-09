@@ -89,3 +89,14 @@ func TestSeatTwiceIsRefused(t *testing.T) {
 	require.ErrorIs(t, err, game.ErrNilInput)
 	require.Equal(t, before, g.ToData())
 }
+
+func TestSeatedPlayersAreACopyInTheSavedData(t *testing.T) {
+	g := betweenHands(t, ana, bo)
+	_, err := seat(g, cy)
+	require.NoError(t, err)
+	d := g.ToData()
+	d.Seated[2] = "zed"
+	d.PerPlayer["mark"][cy] = 99
+	require.Equal(t, []core.EntityID{ana, bo, cy}, g.ToData().Seated)
+	require.Equal(t, 2, score(t, g, "mark", cy))
+}
