@@ -35,13 +35,16 @@ func TestABlessedPlayerCanSit(t *testing.T) {
 	require.Contains(t, seatMembers(t, s.sitting()), "bob")
 }
 
-func TestABlessedPlayerPaysTheStakeAndIsDealtIn(t *testing.T) {
+func TestADealDealsEveryoneInWhileABlessedPlayerIsSeated(t *testing.T) {
+	// On main Sit works for him; what failed is every member's Deal while he is
+	// seated, because the stake of every seat is paid at the deal.
 	s := blessedSite(t)
 	s.script(handScript()...)
 	s.rawMoveOK("alice", session.TableMoveSit)
 	s.rawMoveOK("bob", session.TableMoveSit)
 	s.rawMoveOK("alice", session.TableMoveDeal)
 
+	require.Equal(t, 80, s.coins("alice"), "alice, who dealt, paid her stake")
 	require.Equal(t, 80, s.coins("bob"), "his 20 cp stake was taken")
 	hand := mustView(t, s.sitting()).Hand
 	require.NotNil(t, hand)
@@ -49,7 +52,8 @@ func TestABlessedPlayerPaysTheStakeAndIsDealtIn(t *testing.T) {
 	for _, seat := range hand.Seats {
 		dealt = append(dealt, string(seat.Member))
 	}
-	require.Contains(t, dealt, "bob", "and he is dealt in")
+	require.Contains(t, dealt, "alice", "everyone is dealt in")
+	require.Contains(t, dealt, "bob", "the blessed player too")
 }
 
 func TestADealRollsTheBlessedWatchersWatch(t *testing.T) {
@@ -75,8 +79,9 @@ func TestADealRollsTheBlessedWatchersWatch(t *testing.T) {
 	watched, ok := actOf(t, s, "bob", tableplay.StepWatched)
 	require.True(t, ok, "bob is told his watch")
 	require.Equal(t, 20, s.dice.sizes[0], "his watch is the deal's first roll, a d20")
+	require.NotContains(t, s.dice.sizes, 4, "Bless draws no d4 for an ability check")
 	require.Equal(t, s.dice.log[0]+1, watched.Step.Total,
-		"the d20 and Wisdom 12 (+1): Bless is attached and read, and adds nothing to a check, as the rules say")
+		"the same total an unblessed Watch gives: d20 + Wisdom 12 (+1)")
 }
 
 func TestAFightCallingTheHandOffRefundsABlessedPlayer(t *testing.T) {

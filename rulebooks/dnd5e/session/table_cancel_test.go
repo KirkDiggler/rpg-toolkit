@@ -104,6 +104,36 @@ func TestAMoveThatOutlastsTheServersTimeoutFailsAndRecordsNoRefusal(t *testing.T
 	s.requireHeld(before, "a move that timed out")
 }
 
+// The two tests below run on stores that do NOT honour the context, so nothing
+// but the giver's own fault can fail the verb.
+
+func TestAMoveThatOutlastsTheTimeoutFailsOnTheGiversFaultAlone(t *testing.T) {
+	s := newContestScene(t)
+	defer session.SetTableMoveTimeoutForTest(50 * time.Millisecond)()
+	before := s.frozen()
+	s.dice.onRoll = func() { time.Sleep(150 * time.Millisecond) }
+
+	_, err := s.drink("alice", 3)
+	require.ErrorIs(t, err, context.DeadlineExceeded, "the host fails the verb on the giver's fault")
+	s.requireHeld(before, "a move that timed out")
+	require.Empty(t, recordStepsOf(t, s, tableplay.StepStatusRefused))
+}
+
+func TestAnExitWhoseGuardsGiveOnACancelledContextFailsOnTheGiversFaultAlone(t *testing.T) {
+	s := newContestSceneWith(t, contestSeats{guards: true})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	before := s.frozen()
+	s.script(3, 3, 20)
+	s.dice.onRoll = cancel // the context ends as the first guard's save is rolled
+
+	_, err := s.mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: "alice", At: s.now})
+	require.Error(t, err, "positive first: the guard played on and asked for his status")
+	require.Contains(t, err.Error(), context.Canceled.Error(), "and the verb failed on the cancelled context, not on a store")
+	s.requireHeld(before, "an exit that failed on the giver's fault")
+	require.Empty(t, recordStepsOf(t, s, tableplay.StepStatusRefused), "it is no refusal of the status")
+}
+
 func seatsIn(view tableplay.View) []string {
 	var out []string
 	if view.Hand != nil {
