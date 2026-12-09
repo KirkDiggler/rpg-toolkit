@@ -4,8 +4,6 @@
 package character
 
 import (
-	"encoding/json"
-
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
@@ -47,13 +45,14 @@ func (s *ConcentrationKeeperSuite) statusRowOf(benefits []effects.PartDeclaratio
 }
 
 func (s *ConcentrationKeeperSuite) TestAMarksStatusRowSaysItChangesNothing() {
-	changes := []effects.PartDeclaration{{Key: "ward", Kind: effects.KindResistance, Params: json.RawMessage(`{"types":["slashing"]}`)}}
+	two := 2
+	changes := []effects.PartDeclaration{{Key: "hp", Kind: effects.KindHitPointMaximum, Amount: &generic.Amount{Fixed: &two}, OnTerminal: generic.EndPart}}
 	withChanges := s.statusRowOf(changes)
 	s.Require().Len(withChanges, 1)
 	s.Equal("Contributes its configured effects under one linked application.", withChanges[0].Detail,
 		"positive first: a status with changes reads as it always did")
 
-	mark := s.statusRowOf(nil)
+	mark := s.statusRowOf([]effects.PartDeclaration{}) // non-nil and empty: how a definition with no benefits binds
 	s.Require().Len(mark, 1)
 	s.Equal("Drunk (placeholder)", mark[0].Name)
 	s.Equal(conditions.MarkDetail, mark[0].Detail)

@@ -48,6 +48,15 @@ type MaintenanceInfo struct {
 	Durations     []NamedDurationInfo
 }
 
+// MarkDetail is what a status row says for a status that is only a name and an
+// end, a mark (rpg-project#1653): it is held and changes nothing, so it does not
+// "contribute its configured effects". OUR wording, not the operator's.
+const MarkDetail = "A mark: it changes nothing, and stays until it ends."
+
+// CarriesParts reports whether this condition carries any authored part. A
+// recipient with none is a mark's: held, and changing nothing.
+func (c *LinkedCondition) CarriesParts() bool { return len(c.bindings.Parts) > 0 }
+
 // LinkedApplicationInfo returns detached address bindings and live keys.
 func (c *LinkedCondition) LinkedApplicationInfo() LinkedApplicationInfo {
 	info := LinkedApplicationInfo{ID: c.application, Role: c.role, MemberKey: c.bindings.MemberKey,
