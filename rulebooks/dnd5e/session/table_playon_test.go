@@ -9,6 +9,8 @@ package session_test
 
 import (
 	"context"
+	"encoding/json"
+	"os"
 	"slices"
 	"testing"
 	"time"
@@ -703,4 +705,52 @@ func recordedFaces(t *testing.T, s *tableScene) [][]int {
 	}
 
 	return out
+}
+
+// ---- a sitting dealt by an older build is refused by name -----------------------
+
+// aSittingFromV0275 is a real sitting saved by rulebooks/dnd5e/session
+// v0.275.5, mid-hand, alice's roll under her cup: the table before a guard's
+// roll waited, whose game holds no `rolls` score.
+func aSittingFromV0275(t *testing.T) tableplay.SittingData {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/table_sitting_v0.275.5.json")
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), `"rolls"`, "precondition: the fixture is the old shape")
+	var sitting tableplay.SittingData
+	require.NoError(t, json.Unmarshal(raw, &sitting))
+
+	return sitting
+}
+
+func TestASittingDealtByAnOlderBuildIsRefusedByNameAndNeverMigrated(t *testing.T) {
+	const words = "This table was saved before the table changed; start a new run to play at it."
+	s := newTableScene(t)
+	_, err := s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "alice"})
+	require.NoError(t, err, "positive first: the table of a fresh run answers")
+	s.rawMoveOK("alice", session.TableMoveSit)
+	s.script(handScript()...)
+	s.rawMoveOK("bob", session.TableMoveSit)
+	s.rawMoveOK("alice", session.TableMoveDeal)
+	require.Contains(t, s.sitting().Play.Game.PerPlayer, "rolls", "positive first: a sitting dealt now holds the score the old one lacks")
+	s.rawMoveOK("alice", session.TableMoveLeave)
+
+	s.sess.byID["sess"].Tables[0] = aSittingFromV0275(t)
+	stored := asJSON(t, s.sess.byID["sess"].Tables)
+	saves := s.sess.saves
+	for _, kind := range []session.TableMoveKind{
+		session.TableMoveSit, session.TableMoveDeal, session.TableMoveRoll, session.TableMoveKeep, session.TableMoveLeave, playOn,
+	} {
+		_, err = s.rawMove("alice", kind)
+		refusedWith(t, err, session.ErrTableFromBeforeTheChange, "table move: table saved before the table changed: "+words)
+	}
+	_, err = s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "alice"})
+	refusedWith(t, err, session.ErrTableFromBeforeTheChange, "tables: table saved before the table changed: "+words)
+	require.Equal(t, stored, asJSON(t, s.sess.byID["sess"].Tables), "it is not migrated and not reset")
+	require.Equal(t, saves, s.sess.saves, "and nothing was saved")
+
+	// THE REST OF THE RUN WORKS: a seat of the old table leaves the run past it.
+	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	require.NoError(t, err)
+	require.Equal(t, stored, asJSON(t, s.sess.byID["sess"].Tables), "still the old table, untouched")
 }
