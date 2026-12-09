@@ -365,7 +365,8 @@ func (t *Table) Made(player core.EntityID, move string) bool {
 // of a hand.
 func (t *Table) ToDataBetweenHands() Data {
 	d := t.ToData()
-	if d.Game == nil || d.Board != nil {
+	// A HAND IS OPEN WHILE THE CLOCK EXISTS: a game with no pieces has no board.
+	if d.Game == nil || d.Clock != nil {
 		return d
 	}
 	d.Game.Made = nil
