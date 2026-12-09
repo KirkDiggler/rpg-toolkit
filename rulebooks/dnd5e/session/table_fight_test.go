@@ -19,6 +19,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -538,4 +539,38 @@ func TestAnUnseatedMemberAskingToDealIsNotToldOfTheFight(t *testing.T) {
 	require.ErrorContains(t, err, "You are not sitting at this table. Sit down first.")
 	require.NotErrorIs(t, err, session.ErrFightAtTable)
 	s.requireHeld(before, "a refused deal")
+}
+
+// A CARRY IN THE POT COMES THROUGH A CALL-OFF UNTOUCHED: a fine in the open pot
+// leaves more than the seats' shares, so the call-off returns every stake and
+// what is left is the carry. It is exactly what tableplay.CallOff leaves, it is
+// refunded to nobody (no fighter, no seat, no guard), and it joins the next hand's
+// pot once the fight is over. The mutant that pays the carry out fails the
+// holdings of every member; the mutant that drops it fails the next pot.
+func TestTheCarryComesThroughACallOffUntouched(t *testing.T) {
+	const fine = 7
+	s := aHandWithACup(t, false)
+	fined, err := tableplay.Fine(context.Background(), &tableplay.FineInput{
+		Data: s.sitting(), Member: "alice", Amount: fine, To: tableplay.ToPot, Door: s.expectDoor(),
+	})
+	require.NoError(t, err)
+	s.sess.byID["sess"].Tables[0] = fined.Data
+	s.chars.byID["alice"].Wallet = currency.FromCopper(s.coins("alice") - fine)
+	before, want, total := s.holdings(), s.expectCalledOff(), s.tableCoins()
+	require.Equal(t, 4*20+fine, mustView(t, s.sitting()).Hand.Pot, "precondition, positive first: the pot holds the fine")
+	require.Equal(t, fine, mustView(t, want.data).Carry, "and a call-off leaves it as the carry")
+
+	s.startAFightWith("guard-1")
+	s.requireCalledOff(before, want, seatMembers(t, s.sitting()))
+	require.Equal(t, fine, mustView(t, s.sitting()).Carry, "the carry is as the call-off leaves it")
+	require.Equal(t, total, s.tableCoins(), "carry included, coin is conserved")
+	for member, copper := range s.holdings() {
+		require.Equal(t, before[member]+want.wallets[member], copper, "%s was paid back his stake and none of the carry", member)
+	}
+
+	s.endTheFight()
+	s.script(handScript()...)
+	_, err = s.rawMove("bob", session.TableMoveDeal)
+	require.NoError(t, err)
+	require.Equal(t, 4*20+fine, mustView(t, s.sitting()).Hand.Pot, "the carry joins the next hand's pot")
 }
