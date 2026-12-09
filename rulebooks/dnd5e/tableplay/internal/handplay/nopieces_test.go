@@ -220,3 +220,42 @@ func TestASavedBoardIsRefusedForAGameWithNoPieces(t *testing.T) {
 	require.ErrorIs(t, err, handplay.ErrInvalidData)
 	assert.Contains(t, err.Error(), "clock without a board")
 }
+
+func TestAViewOfAGameWithNoPiecesShowsScoresNotPlaces(t *testing.T) {
+	tb := noPiecesTable(t)
+	opened(t, tb, 20, alice, bram, cora)
+	attempt(t, tb, alice, 12)
+
+	host, err := tb.Hand()
+	require.NoError(t, err)
+	assert.Equal(t, 60, host.Pot, "positive first: the pot is shown")
+	assert.Equal(t, bram, host.Active, "and whose go it is")
+	assert.Equal(t, []handplay.SeatView{
+		{Seat: alice, Done: true}, {Seat: bram}, {Seat: cora},
+	}, host.Seats, "the seats, and whose go is over, and no place of any")
+	assert.Equal(t, 12, scoreOf2(t, tb, "last", alice), "the score the answer set is read from the table")
+	assert.Equal(t, 10, scoreOf(t, tb, "bar"))
+
+	want := []handplay.SeatSight{{Seat: alice, Done: true}, {Seat: bram}, {Seat: cora}}
+	for _, viewer := range []core.EntityID{alice, bram, cora, spectator} {
+		v := viewFor(t, tb, viewer)
+		assert.Equal(t, 60, v.Pot, "viewer %s", viewer)
+		assert.Equal(t, bram, v.Active, "viewer %s", viewer)
+		assert.False(t, v.Ready)
+		// the widening loop: no viewer is shown a face, a hidden count or a total
+		// of a place the game does not have, so every viewer's seats are exactly these.
+		assert.Equal(t, want, v.Seats, "viewer %s", viewer)
+	}
+
+	_, err = tb.ViewFor(&handplay.ViewForInput{})
+	require.ErrorIs(t, err, pieces.ErrBadPlayer, "a zero viewer is refused, as it is with pieces")
+	_, err = noPiecesTable(t).ViewFor(&handplay.ViewForInput{Viewer: alice})
+	require.ErrorIs(t, err, handplay.ErrNotNow, "no hand open, no view")
+}
+
+func scoreOf2(t *testing.T, tb *handplay.Table, name string, p core.EntityID) int {
+	t.Helper()
+	n, err := tb.Score(name, p)
+	require.NoError(t, err)
+	return n
+}
