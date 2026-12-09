@@ -36,7 +36,7 @@ var tableplayErrors = map[string]error{
 	"ErrCheatNotAllowed": tableplay.ErrCheatNotAllowed, "ErrBarred": tableplay.ErrBarred,
 	"ErrTableClosed": tableplay.ErrTableClosed, "ErrBadAmount": tableplay.ErrBadAmount,
 	"ErrBadAnswer": tableplay.ErrBadAnswer, "ErrCannotPay": tableplay.ErrCannotPay,
-	"ErrNotInHand": tableplay.ErrNotInHand,
+	"ErrNotInHand":  tableplay.ErrNotInHand,
 	"ErrNotOffered": tableplay.ErrNotOffered, "ErrNotPlayable": tableplay.ErrNotPlayable,
 }
 

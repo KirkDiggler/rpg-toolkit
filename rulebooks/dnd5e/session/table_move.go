@@ -135,6 +135,20 @@ var _ tableplay.Roller = &diceSeam{}
 // ErrInsufficientFunds (nothing saved) and ErrInvalidSession for a stored
 // table no verb could have made.
 func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMoveOutput, error) {
+	return m.tableMove(ctx, in, m.playTableMove)
+}
+
+// tableVerb is the one tableplay verb a table move calls, with the session's
+// seams, answering its output in the one shape.
+type tableVerb func(
+	ctx context.Context, scope *writeScope, sheets sheetStore, held *pendingSheets, in *TableMoveInput,
+	sitting tableplay.SittingData,
+) (*tableOutput, error)
+
+// tableMove is [Manager.TableMove] with the verb it calls handed in: the
+// guards on the move, the lock and the scope, the verb, then everything a verb
+// lands (wallets, steps, sheets, the commit) in the one order.
+func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableVerb) (*TableMoveOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("table move: %w", ErrNilInput)
 	}
@@ -207,7 +221,7 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 
 	sheets := m.sheetsFor(scope)
 	held := &pendingSheets{}
-	out, err := m.playTableMove(ctx, scope, sheets, held, in, sitting)
+	out, err := verb(ctx, scope, sheets, held, in, sitting)
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
