@@ -181,3 +181,34 @@ func TestAnOldFailStatusIsRefusedByName(t *testing.T) {
 	assert.Contains(t, err.Error(), "fail_status", "the message names the old field")
 	assert.Contains(t, err.Error(), "on: ask_failed", "and what to write instead")
 }
+
+// potRound is a game whose round ends when the pot reaches 100 (placeholder), and
+// one effect on the round ending.
+func potRound() handplay.Rules {
+	r := noPieces()
+	r.Play.Steps = []game.Step{
+		{Word: game.StepOpen, Cost: "stake", Into: "pot"},
+		{Word: game.StepRound, Moves: []string{"try"}, Until: []game.Test{{Kind: game.TestReaches, Count: "pot", N: 100}}},
+		{Word: game.StepSettle, From: "pot"},
+	}
+	r.Play.On = []game.Effect{{Moment: game.StepEnded, To: game.EveryoneIn, Request: game.Request{Kind: "pot-full"}}}
+	return r
+}
+
+func openedOn(t *testing.T, rules handplay.Rules, players ...core.EntityID) *handplay.Table {
+	t.Helper()
+	tb, err := handplay.New(&handplay.NewInput{Rules: rules})
+	require.NoError(t, err)
+	opened(t, tb, 20, players...)
+	return tb
+}
+
+func TestAddToPotReturnsTheRequestsOfAStepItEnds(t *testing.T) {
+	tb := openedOn(t, potRound(), alice, bram) // the pot holds 40
+	short, err := tb.AddToPot(&handplay.AddToPotInput{Amount: 30})
+	require.NoError(t, err)
+	assert.Empty(t, short.Requested, "positive first: a pot still short of 100 ends nothing")
+	full, err := tb.AddToPot(&handplay.AddToPotInput{Amount: 30})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"alice:pot-full", "bram:pot-full"}, kindsFor(full.Requested), "the pot reaching 100 ends the round")
+}
