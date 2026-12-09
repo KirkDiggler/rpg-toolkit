@@ -107,16 +107,21 @@ func Load(data Data, rules Rules) (*Table, error) {
 		}
 		t.game = g
 		return t, nil
-	case data.Board == nil:
+	case data.Board == nil && !rules.noPieces():
 		return nil, invalid("a clock without a board")
 	case data.Clock == nil:
 		return nil, invalid("a board without a clock")
 	case !handOpen:
 		return nil, invalid("a board and a clock, and the game has no hand open")
+	case data.Board != nil && rules.noPieces():
+		return nil, invalid("a board, and the game has no pieces")
 	}
-	board, err := pieces.LoadBoard(*data.Board, rules.Pieces)
-	if err != nil {
-		return nil, fmt.Errorf("%w: board: %w", ErrInvalidData, err)
+	var board *pieces.Board // a game with no pieces has none
+	if data.Board != nil {
+		board, err = pieces.LoadBoard(*data.Board, rules.Pieces)
+		if err != nil {
+			return nil, fmt.Errorf("%w: board: %w", ErrInvalidData, err)
+		}
 	}
 	turn, err := clock.LoadTurn(*data.Clock)
 	if err != nil {
@@ -133,12 +138,14 @@ func Load(data Data, rules Rules) (*Table, error) {
 // those still in, in play order.
 func agree(data Data, g *game.Game, turn *clock.Turn) error {
 	gd := g.ToData()
-	var onBoard []core.EntityID
-	for _, p := range data.Board.Players {
-		onBoard = append(onBoard, p.Player)
-	}
-	if !slices.Equal(onBoard, gd.Players) {
-		return invalid("the board holds %v, and the hand's players are %v", onBoard, gd.Players)
+	if data.Board != nil {
+		var onBoard []core.EntityID
+		for _, p := range data.Board.Players {
+			onBoard = append(onBoard, p.Player)
+		}
+		if !slices.Equal(onBoard, gd.Players) {
+			return invalid("the board holds %v, and the hand's players are %v", onBoard, gd.Players)
+		}
 	}
 	var still []core.EntityID
 	for _, p := range gd.Players {
@@ -168,7 +175,7 @@ func (t *Table) restore(data Data) error {
 
 // needHand refuses a verb that needs a hand open.
 func (t *Table) needHand(verb string) error {
-	if t.game == nil || t.board == nil || t.turn == nil {
+	if t.game == nil || t.turn == nil {
 		return notNow("%s needs a hand open", verb)
 	}
 	return nil
@@ -231,7 +238,7 @@ func (t *Table) run(verb string, dealing bool, fn func(*[]Event) error) (*Output
 	}
 	var events []Event
 	err := fn(&events)
-	if err == nil && t.board != nil {
+	if err == nil && t.turn != nil {
 		err = t.transitions(b, &events)
 	}
 	if err != nil {
@@ -281,9 +288,20 @@ func (t *Table) endHand() {
 	t.board, t.turn = nil, nil
 }
 
+// total is a player's kept faces' stated values: zero with no pieces.
+func (t *Table) total(player core.EntityID) (int, error) {
+	if t.board == nil {
+		return 0, nil
+	}
+	return t.board.Sum(&pieces.SumInput{Player: player, Place: t.rules.Kept})
+}
+
 // counts are the places' counts of one player, by place ID.
 func (t *Table) counts(player core.EntityID) (map[string]int, error) {
 	out := make(map[string]int, len(t.rules.Pieces.Places))
+	if t.board == nil {
+		return out, nil
+	}
 	for _, pl := range t.rules.Pieces.Places {
 		held, err := t.board.Pieces(&pieces.PiecesInput{Player: player, Place: pl.ID})
 		if err != nil {
@@ -318,7 +336,7 @@ func (t *Table) Score(name string, player core.EntityID) (int, error) {
 // the game's own mark, which is the one record of it. It is false with no hand
 // open.
 func (t *Table) Made(player core.EntityID, move string) bool {
-	if t.game == nil || t.board == nil {
+	if t.game == nil || t.turn == nil {
 		return false
 	}
 	for _, m := range t.game.ToData().Made {
