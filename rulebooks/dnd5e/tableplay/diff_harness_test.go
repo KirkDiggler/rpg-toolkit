@@ -35,7 +35,12 @@ type drawLog struct {
 	// Steps is every step of every verb in order, with what it carries and who
 	// it is told to, its View left out (a step's view differs by design: a guard's
 	// cup is visible during his wait); Wallets is every verb's wallet changes.
-	Steps   []string `json:"steps"`
+	Steps []string `json:"steps"`
+	// Views is, after every verb, the whole truth (ViewOf) and each seat's own view
+	// with its offers (ViewFor) for every member, a guard and a stranger, as JSON; Doors
+	// is every payment the Door was asked, in order, drained after each verb.
+	Views   []string `json:"views"`
+	Doors   []string `json:"doors"`
 	Wallets []string `json:"wallets"`
 	Wallet  string   `json:"wallet"`
 }
@@ -130,6 +135,23 @@ func (l *drawLog) noteSteps(steps []tableplay.Step, wallets []tableplay.WalletCh
 	l.Wallets = append(l.Wallets, string(raw))
 }
 
+// noteViews writes down what each audience would see of the sitting now.
+func (l *drawLog) noteViews(t *testing.T, d tableplay.SittingData, door *testDoor) {
+	t.Helper()
+	whole, err := tableplay.ViewOf(d, allKinds)
+	require.NoError(t, err)
+	raw, _ := json.Marshal(whole)
+	l.Views = append(l.Views, "of "+string(raw))
+	for _, viewer := range []string{"guard-a", "guard-b", "ana", "bo", "stranger", ""} {
+		v, err := tableplay.ViewFor(d, viewer, allKinds)
+		require.NoError(t, err)
+		raw, _ := json.Marshal(v)
+		l.Views = append(l.Views, viewer+" "+string(raw))
+	}
+	l.Doors = append(l.Doors, door.asks()...)
+	door.log = nil
+}
+
 // runSeed plays hands of one seed and returns what it drew and ended with.
 func runSeed(t *testing.T, seed, hands int) drawLog {
 	t.Helper()
@@ -154,6 +176,7 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 		require.NoError(t, err)
 		var back tableplay.SittingData
 		require.NoError(t, json.Unmarshal(raw, &back))
+		out.noteViews(t, back, door)
 		return back
 	}
 	apply := func(changes []tableplay.WalletChange) {
