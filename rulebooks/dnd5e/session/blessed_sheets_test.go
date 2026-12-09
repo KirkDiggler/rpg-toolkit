@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 )
@@ -60,6 +59,6 @@ func blessedHand(t *testing.T, target string, d20s ...int) *tableScene {
 // admission is a long rest, which would end the blessing.
 func (s *tableScene) bless(target string, blessed, carol *character.Data) {
 	s.t.Helper()
-	blessed.Wallet, carol.Wallet = currency.FromCopper(100), currency.FromCopper(100)
+	blessed.Wallet, carol.Wallet = s.chars.byID[target].Wallet, s.chars.byID["carol"].Wallet
 	s.chars.byID[target], s.chars.byID["carol"] = blessed, carol
 }
