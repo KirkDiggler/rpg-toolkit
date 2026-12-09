@@ -638,3 +638,69 @@ func TestTheCalledOffActReadsAsTheWorldsDoing(t *testing.T) {
 		require.Empty(t, act.Step.Seat, "the step names no seat")
 	}
 }
+
+func TestAFightCallsOffAHandWhileAGuardsGoIsHeldUnderHisCup(t *testing.T) {
+	s := newGamblerlessSite(t)
+	for _, who := range []string{"alice", "bob"} {
+		s.rawMoveOK(who, session.TableMoveSit)
+	}
+	s.rawMoveOK("alice", session.TableMoveDeal)
+	require.NotNil(t, s.sitting().Cup, "positive first: guard-1's roll is under his cup and his go is held")
+	require.False(t, guardKept(t, s))
+	before, want, total := s.holdings(), s.expectCalledOff(), s.tableCoins()
+	seats := seatMembers(t, s.sitting())
+	require.Equal(t, 1000-20, before["alice"], "positive first: every seat paid")
+	require.Equal(t, 300-20, before["guard-1"])
+	require.Equal(t, 300-20, before["guard-2"])
+	faces := recordedFaces(t, s)
+	require.NotEmpty(t, faces, "positive first: the record holds the roll told to him, so the later check can tell")
+
+	s.strikeBy("carol", "guard-1")
+
+	s.requireCalledOff(before, want, seats)
+	require.Nil(t, s.sitting().Cup, "his cup is cleared")
+	require.Nil(t, mustView(t, s.sitting()).Hand, "and nothing is left of his held go")
+	require.Equal(t, 1000, s.coins("alice"), "every seat that paid has its stake back")
+	require.Equal(t, 1000, s.coins("bob"))
+	require.Equal(t, 300, s.purse("guard-1"))
+	require.Equal(t, 300, s.purse("guard-2"))
+	require.Equal(t, total, s.tableCoins(), "coin is conserved")
+	require.Equal(t, faces, recordedFaces(t, s), "no face of his roll was shown in any step, act, event or record entry")
+	for _, step := range recordSteps(t, s) {
+		require.False(t, step.Seat == "guard-1" && (step.Kind == tableplay.StepShown || step.Kind == tableplay.StepKept),
+			"he showed and kept nothing: %s", step.Kind)
+	}
+	for _, who := range []string{"alice", "bob", "carol"} {
+		for _, act := range tableActs(t, s.mgr, who) {
+			if act.Step.Kind == tableplay.StepShown || act.Step.Kind == tableplay.StepKept {
+				require.NotEqual(t, "guard-1", act.Step.Seat, "%s is shown nothing of his roll", who)
+			}
+		}
+	}
+
+	s.endTheFight()
+	s.script(handScript()...)
+	s.rawMoveOK("bob", session.TableMoveDeal)
+	require.NotNil(t, mustView(t, s.sitting()).Hand, "after the fight the next deal works")
+	s.nudgeAll()
+	kept := false
+	for _, step := range recordSteps(t, s) {
+		kept = kept || (step.Kind == tableplay.StepKept && step.Seat == "guard-2")
+	}
+	require.True(t, kept, "and the guard who goes first plays on in it (the button moved)")
+}
+
+// recordedFaces is every face the record's steps carry for a guard's roll, in
+// the order the record holds them: steps that show or keep it, and the roll
+// told to him.
+func recordedFaces(t *testing.T, s *tableScene) [][]int {
+	t.Helper()
+	var out [][]int
+	for _, step := range recordSteps(t, s) {
+		if step.Seat == "guard-1" && len(step.Faces) > 0 {
+			out = append(out, step.Faces)
+		}
+	}
+
+	return out
+}
