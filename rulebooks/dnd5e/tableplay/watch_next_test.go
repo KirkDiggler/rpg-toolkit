@@ -338,3 +338,23 @@ func TestTheMarkWaitsForTheHandHePlays(t *testing.T) {
 		require.Equal(t, 1, scoreOf(t, reopened.Data, "watch-next", "bo"))
 	})
 }
+
+// A deal that must roll a marked seat's watch with no Checker is refused before
+// anything changes. Positive first: with the Checker it goes on. The mutant that
+// kills it is dropping the early check in Deal.
+func TestADealWithAMarkedSeatAndNoCheckerIsRefusedAndChangesNothing(t *testing.T) {
+	w, data := betweenHands(t)
+	marked, err := watchAs(data, "ana", w.checker)
+	require.NoError(t, err)
+	before := marshal(t, marked.Data)
+
+	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: marked.Data, Member: "ana", At: dealtAt, Door: w.door, Roller: newRoller(t),
+	})
+	require.ErrorIs(t, err, tableplay.ErrNilInput)
+	require.Equal(t, before, marshal(t, marked.Data))
+
+	w.checker.totals["ana|perception"] = []int{9}
+	_, err = dealNext(w, marked.Data, nil)
+	require.NoError(t, err, "positive first: with a Checker it deals")
+}

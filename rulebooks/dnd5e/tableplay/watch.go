@@ -182,6 +182,39 @@ func (w *work) markNext(member string) (*WatchOutput, error) {
 	return &WatchOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
 }
 
+// watchMarked rolls the watch of every player dealt into the hand who marked
+// himself to watch it, in table order, and spends each mark. It is made after the
+// stakes and before anyone's go (a guard's first roll is not yet down), through the
+// one [work.watch] a mid-hand watch uses. A seat not dealt in is not in the hand,
+// so his mark is kept for the hand he plays. A guard is never marked.
+func (w *work) watchMarked(ctx context.Context, checker Checker) error {
+	hand, err := w.hand()
+	if err != nil {
+		return err
+	}
+	for _, seat := range hand.Seats {
+		member := string(seat.Seat)
+		if isGuard(w.data.Settings, member) {
+			continue
+		}
+		held, ok := w.watchNext(member)
+		if !ok || held <= 0 {
+			continue
+		}
+		if checker == nil {
+			return fmt.Errorf("%w: Deal: %s is marked to watch, and no Checker was given", ErrNilInput, member)
+		}
+		if err := w.watch(ctx, member, checker); err != nil {
+			return err
+		}
+		if _, err := w.table.AddToScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: scoreWatchNext, Amount: -held}); err != nil {
+			return fmt.Errorf("tableplay: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // TurnInput is the input to Turn. Index is into the faces under the member's
 // cup.
 type TurnInput struct {
