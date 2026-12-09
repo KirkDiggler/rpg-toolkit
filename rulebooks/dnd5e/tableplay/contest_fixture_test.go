@@ -119,6 +119,7 @@ type saveChecker struct {
 	t      *testing.T
 	totals map[string][]int // member -> totals, in order
 	asks   []tableplay.SaveAsk
+	log    *[]string // when set, every save is noted here as "save:<member>"
 }
 
 func newSaveChecker(t *testing.T, totals map[string][]int) *saveChecker {
@@ -129,6 +130,9 @@ var _ tableplay.Checker = (*saveChecker)(nil)
 
 func (c *saveChecker) RollSave(_ context.Context, in *tableplay.SaveAsk) (*tableplay.Score, error) {
 	c.asks = append(c.asks, *in)
+	if c.log != nil {
+		*c.log = append(*c.log, "save:"+in.Member)
+	}
 	if len(c.totals[in.Member]) == 0 {
 		c.t.Fatalf("unscripted RollSave for %s", in.Member)
 	}
