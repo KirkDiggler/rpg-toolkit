@@ -110,6 +110,12 @@ var conditionReaders = map[string]bool{
 	// seam reads it to hand the rulebook's own roll its sources; it holds,
 	// builds and runs nothing.
 	"InitiativeContribution": true,
+	// StatusNames is the rulebook's list of the conditions an author may read by
+	// the `status:` word, each id with the name players see (rpg-project#1654).
+	// It is a NAME LIST read off the registry, not a check: it holds, builds
+	// and runs nothing, decides no rule, and the seam only hands it to a host
+	// to pass to the content loader.
+	"StatusNames": true,
 }
 
 // checkMachinery are the entries in the rulebook's events package that stand a

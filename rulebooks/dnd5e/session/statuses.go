@@ -16,12 +16,14 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -126,6 +128,55 @@ func heldStatusIDs(held []dnd5eEvents.ConditionBehavior) []string {
 	sort.Strings(ids)
 
 	return ids
+}
+
+// heldConditionIDs is the ids of the rulebook's readable conditions a sheet
+// holds ([conditions.StatusNames], rpg-project#1654), each once, in id order.
+// READ, NEVER TOLD: it feeds [encounter.SheetFacts.HeldConditions], which a
+// guard's `status:` word and a row's `status` condition read; the statuses a
+// member is told it holds ([heldStatusIDs]) are the site's alone. A condition
+// held twice, or kept up by another member, is held once, while it is held:
+// the read is of the loaded sheet.
+func heldConditionIDs(held []dnd5eEvents.ConditionBehavior) []string {
+	seen := map[string]bool{}
+	var ids []string
+	for _, condition := range held {
+		ref := condition.Ref()
+		if ref == nil || ref.Module != refs.Module || ref.Type != refs.TypeConditions || !readableConditions[ref.ID] || seen[ref.ID] {
+			continue
+		}
+		seen[ref.ID] = true
+		ids = append(ids, ref.ID)
+	}
+	sort.Strings(ids)
+
+	return ids
+}
+
+// readableConditions is the rulebook's readable conditions by ref id.
+var readableConditions = func() map[string]bool {
+	ids := map[string]bool{}
+	for _, name := range conditions.StatusNames() {
+		ids[name.ID] = true
+	}
+
+	return ids
+}()
+
+// ConditionNames is the rulebook's readable conditions, id to the name players
+// see, for a host to pass as dungeonspec.LoadInput.Conditions and
+// readback.OfInput.Conditions beside its senders (rpg-project#1654). A plain
+// map, which those fields take as they are. A host that fills nothing here
+// still cannot let a site status take a condition's id: [CheckContent], which
+// every launch asks, refuses it.
+func ConditionNames() map[string]string {
+	names := conditions.StatusNames()
+	out := make(map[string]string, len(names))
+	for _, name := range names {
+		out[name.ID] = name.Name
+	}
+
+	return out
 }
 
 // relocationCause is the ref a relocation names to those who watch it: the
@@ -847,6 +898,16 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 		regions[r.ID] = true
 	}
 	for _, id := range sortedGrantIDs(grants) {
+		// A SITE STATUS MAY NOT TAKE A CONDITION'S ID (rpg-project#1654): the
+		// `status:` word reads a held condition by its id too, so a status of
+		// the site's own with that id would read true for either. Refused here,
+		// the one place every launch and every studio save asks, whether or not
+		// the loader was handed the rulebook's names.
+		if readableConditions[id] {
+			out.Refusals = append(out.Refusals, StatusRefusal{StatusID: id, Path: "statuses." + id,
+				Message: fmt.Sprintf("`%s` is a condition of the rules; a site's own status needs another id", id)})
+			continue
+		}
 		compiled, err := status.Compile(&status.CompileInput{ID: id, Status: grants[id].Status, Until: untilOf(grants[id].Until)})
 		if err != nil {
 			out.Refusals = append(out.Refusals, StatusRefusal{StatusID: id, Path: "statuses." + id, Message: err.Error()})

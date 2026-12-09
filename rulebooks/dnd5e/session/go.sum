@@ -34,10 +34,10 @@ github.com/KirkDiggler/rpg-toolkit/play/tablegame v0.2.0 h1:gA6EHJ/+tcsHAoa17A96
 github.com/KirkDiggler/rpg-toolkit/play/tablegame v0.2.0/go.mod h1:o1/rcFZtveeD1H/LDNbtcFEJ3LxWmUJ7RZyi3x8yq+E=
 github.com/KirkDiggler/rpg-toolkit/rpgerr v0.1.1 h1:MtAEpVskb0lfb+oXO8xGrSQsDoHZdQ/kjdjh7b9IOdY=
 github.com/KirkDiggler/rpg-toolkit/rpgerr v0.1.1/go.mod h1:wsyJmmf1X0iLFGy5Iyy5sUoZhXZQvuYVsKdXfc4b/T4=
-github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.285.1 h1:tIcV7Wb3tJnu+BLZwsSXSlCg02cdlwrk5DeYem7Ghrc=
-github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.285.1/go.mod h1:BSEnCrV57XgDafnp6yDqnP7FHNvkBgNmeZ8PL8Z8T4M=
-github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.332.1 h1:irMwWEQ5YbWlORMBrqZQi+aHXHBizo/5XPRIJzlfYMk=
-github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.332.1/go.mod h1:1H3odJ7z5E5wqQcPzeqagLB1TUNJlEjZ3C4Wf28E0d4=
+github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.285.3 h1:rBTBEjGBFptBl7nl/HwuSeOGfSHtC/jwkX1BpLkqVMI=
+github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.285.3/go.mod h1:BSEnCrV57XgDafnp6yDqnP7FHNvkBgNmeZ8PL8Z8T4M=
+github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.332.4 h1:s1jRJak8wq/yiUa55fTDCGGuHOZ9aZTV/6sGM55cc3A=
+github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.332.4/go.mod h1:1H3odJ7z5E5wqQcPzeqagLB1TUNJlEjZ3C4Wf28E0d4=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.100.1 h1:vwZ95JD8FLr/Lw6uiW/tuNB2LWXoNsf1TeGWw8WaSp0=
 github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.100.1/go.mod h1:Gis5vhGVvlqHsgAIC3fnAOAY3eZZz0GGjNOCRHAQx3o=
 github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.17.0 h1:x2A5kVsEZUTzP5CZYs+Wh2WOYaZQqLGbPA5zJYVaymo=

@@ -104,6 +104,16 @@ func declaredErrors(t *testing.T, path string) []string {
 	return names
 }
 
+// tableplayNotYetPinned is a sentinel the in-tree tableplay declares that the
+// dnd5e this module PINS does not yet, so nothing here can name it or return
+// it: it is decided, not worded. ErrRefused (rpg-toolkit#2907) is the table
+// asking its host first and being told no, so nothing was rolled or paid; the
+// session's host slice (rpg-project#1652) words it, as a row of tableSentences
+// beside ErrCannotPay, when it pins a dnd5e that declares it, and moves it into
+// tableplayErrors then. Until then this list keeps the sentinel guard honest
+// without a symbol the pin lacks.
+var tableplayNotYetPinned = []string{"ErrRefused"}
+
 func TestEverySentinelATableVerbReturnsHasASentenceOfItsOwn(t *testing.T) {
 	declared := declaredErrors(t, "../tableplay/errors.go")
 	require.NotEmpty(t, declared, "positive first: the source was read and holds sentinels")
@@ -111,6 +121,7 @@ func TestEverySentinelATableVerbReturnsHasASentenceOfItsOwn(t *testing.T) {
 	for name := range tableplayErrors {
 		listed = append(listed, name)
 	}
+	listed = append(listed, tableplayNotYetPinned...)
 	require.ElementsMatch(t, declared, listed,
 		"a sentinel tableplay declares must be listed here, and so given a sentence")
 
