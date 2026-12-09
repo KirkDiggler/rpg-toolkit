@@ -62,7 +62,17 @@ type Game struct {
 
 	// Cheats are the cheats the game defines. A table lists which it allows.
 	Cheats []Cheat `json:"cheats,omitempty"`
+
+	// Authored is a game the author wrote, played in place of the dice game
+	// Rules, Slots and Cheats describe. Nil plays the dice game. The table reads
+	// it as it reads any game: it names no part of it. An authored game defines no
+	// cheat (a cheat turns a die), and a table that allows one is ErrBadSettings.
+	Authored *GameRules `json:"authored,omitempty"`
 }
+
+// GameRules is an authored game: the pieces' rules, the game's definition, what
+// each move does to the pieces, and the place summed at a settle.
+type GameRules = handplay.Rules
 
 // GuardSeat is a guard the table plays, and the coins the guard sits down with.
 type GuardSeat struct {
@@ -164,8 +174,10 @@ func NewSitting(_ context.Context, in *NewSittingInput) (*NewSittingOutput, erro
 
 // checkSettings refuses settings the table cannot be played from.
 func checkSettings(s Settings) error {
-	if _, err := tablegame.New(&tablegame.NewInput{Rules: s.Game.Rules}); err != nil {
-		return fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
+	if s.Game.Authored == nil {
+		if _, err := tablegame.New(&tablegame.NewInput{Rules: s.Game.Rules}); err != nil {
+			return fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
+		}
 	}
 	if err := checkCheats(s); err != nil {
 		return err
@@ -216,6 +228,10 @@ func cloneGame(g Game) Game {
 	g.Rules.FaceScores = slices.Clone(g.Rules.FaceScores)
 	g.Slots = slices.Clone(g.Slots)
 	g.Cheats = slices.Clone(g.Cheats)
+	if g.Authored != nil {
+		authored := g.Authored.Clone()
+		g.Authored = &authored
+	}
 	return g
 }
 
@@ -255,6 +271,9 @@ const defaultCheatSkill = "sleight-of-hand"
 // checkCheats refuses a cheat the game cannot define, a table cheat the game
 // does not have, and a sharing word that is not written.
 func checkCheats(s Settings) error {
+	if s.Game.Authored != nil && (len(s.Game.Cheats) > 0 || len(s.Cheats) > 0) {
+		return fmt.Errorf("%w: game %q is authored, and defines no cheat: a cheat turns a die", ErrBadSettings, s.Game.ID)
+	}
 	var names []string
 	for _, c := range s.Game.Cheats {
 		if c.Name == "" {

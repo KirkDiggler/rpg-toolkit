@@ -90,6 +90,20 @@ const (
 	// hand. Told to that seat alone: no other seat is told it, and no roll is
 	// made yet.
 	StepWatchNext StepKind = "watch_next"
+	// StepSaved is a seat's saving throw, rolled for a move of an authored game:
+	// Seat is who, Move the game's name for the move and Total the save's total,
+	// with the working the Checker wrote in Roll. Told to every seat: the table
+	// sees who made the move and what they rolled. What the game then did with the total
+	// (put the seat out, say) follows as its own steps.
+	StepSaved StepKind = "saved"
+	// StepSaveWorking is the working the Checker wrote for a save, a sheet's
+	// modifiers: Seat, Move and Total as the saved step, and the working in Roll.
+	// Told to the saver alone; RECORD ONLY for a guard.
+	StepSaveWorking StepKind = "save_working"
+	// StepStatusRefused is the host refusing a status a failed save asked for:
+	// Seat is who, Move the move, Detail the status and the host's reason. The
+	// failed save stands. RECORD ONLY: nobody is told.
+	StepStatusRefused StepKind = "status_refused"
 )
 
 // WalletChange is what the host must add to or take from a player's wallet.
@@ -105,7 +119,7 @@ type Step struct {
 	Faces  []int    `json:"faces,omitempty"`  // rolled: the faces rolled; kept: the faces kept this time
 	Kept   []int    `json:"kept,omitempty"`   // kept: every face the seat has kept so far
 	Done   bool     `json:"done,omitempty"`   // kept: the seat's hand is complete
-	Total  int      `json:"total,omitempty"`  // kept: the seat's total so far; watched: the score; compared: the cheat total
+	Total  int      `json:"total,omitempty"`  // kept: the seat's total so far; watched: the score; saved: the save's total; compared: the cheat total
 	Amount int      `json:"amount,omitempty"` // dealt: the pot; paid: coins paid; voided: coins carried; all copper
 	View   View     `json:"view"`             // the table after this step, as this step's audience sees it
 
@@ -118,7 +132,7 @@ type Step struct {
 	To         int             `json:"to,omitempty"`        // turned: the face after
 	Payee      string          `json:"payee,omitempty"`     // fined: who got the coins, a member or "pot"
 	Die        int             `json:"die,omitempty"`       // turned: which die was turned, counting from 1
-	Roll       json.RawMessage `json:"roll,omitempty"`      // watched, turned: the roll's calculation, as the checker wrote it
+	Roll       json.RawMessage `json:"roll,omitempty"`      // watched, turned, save_working: the roll's calculation, as the checker wrote it
 	Scores     []SeatScore     `json:"scores,omitempty"`    // compared: every other seat's score and where it came from
 	Beaten     []string        `json:"beaten,omitempty"`    // compared: the seats whose score was higher than the cheat, table order
 	Spotter    string          `json:"spotter,omitempty"`   // spotted: the seat that beat the cheat and is told
@@ -133,6 +147,8 @@ type Step struct {
 	// Detail is, on a moved step, what the table did with the answer, one
 	// sentence a part.
 	Detail []string `json:"detail,omitempty"`
+	// Move is, on a saved step, the game's name for the move the save was made for.
+	Move string `json:"move,omitempty"`
 	// Slow marks a shown step that came after twice the game's beat, so the
 	// table can notice the wait (the lead's placeholder threshold).
 	Slow bool `json:"slow,omitempty"`

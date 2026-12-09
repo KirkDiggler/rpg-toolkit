@@ -1,0 +1,245 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package tableplay_test
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/play/game"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
+)
+
+// momentTeller tells nobody anything of note: it notes every telling in a log
+// and answers that a guard cannot act at the moments it is set to.
+type momentTeller struct {
+	log    *[]string
+	cannot map[string]bool // guard -> cannot act when his turn comes
+}
+
+func (m *momentTeller) Tell(_ context.Context, in *tableplay.Telling) (*tableplay.Told, error) {
+	*m.log = append(*m.log, "told:"+in.Member+":"+string(in.Moment))
+	if in.Moment == tableplay.MomentTurn && m.cannot[in.Member] {
+		return &tableplay.Told{CannotAct: true}, nil
+	}
+	return nil, nil
+}
+
+// guardTable is a contest of alice and two guards with 300 copper purses
+// (placeholder), with the button at the member given: whoever has it goes first.
+func guardTable(t *testing.T, button string, mut func(*tableplay.Settings)) tableplay.SittingData {
+	t.Helper()
+	settings := contestSettings()
+	tipsyOnFail(&settings)
+	if mut != nil {
+		mut(&settings)
+	}
+	data := newTable(t, settings, "alice")
+	data.Button = core.EntityID(button)
+	return data
+}
+
+type guardDeal struct {
+	data     tableplay.SittingData
+	checker  *saveChecker
+	teller   *momentTeller
+	statuses *giveLog
+	log      *[]string
+}
+
+func newGuardDeal(t *testing.T, data tableplay.SittingData, totals map[string][]int) *guardDeal {
+	t.Helper()
+	log := &[]string{}
+	d := &guardDeal{data: data, statuses: &giveLog{}, log: log, teller: &momentTeller{log: log, cannot: map[string]bool{}}}
+	d.checker = newSaveChecker(t, totals)
+	d.checker.log = log
+	return d
+}
+
+func (d *guardDeal) deal(t *testing.T) (*tableplay.DealOutput, error) {
+	t.Helper()
+	door := doorFor(d.data, map[string]int{"alice": 100})
+	return tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: d.data, Member: "alice", Roller: newRoller(t), Door: door,
+		Checker: d.checker, Teller: d.teller, Statuses: d.statuses,
+	})
+}
+
+func (d *guardDeal) turnsAndSaves() []string {
+	var out []string
+	for _, line := range *d.log {
+		if strings.HasPrefix(line, "save:") || strings.HasSuffix(line, ":turn") {
+			out = append(out, line)
+		}
+	}
+	return out
+}
+
+func TestAGuardDrinksWhenItIsHisGo(t *testing.T) {
+	d := newGuardDeal(t, guardTable(t, "guard-a", nil), map[string][]int{"guard-a": {14}, "guard-b": {14}})
+	out, err := d.deal(t)
+	require.NoError(t, err)
+
+	assert.Equal(t, []tableplay.StepKind{
+		tableplay.StepDealt, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepTurn,
+	}, kinds(out.Steps), "each guard drinks in his go, and the go reaches alice")
+	assert.Equal(t, "guard-a", out.Steps[2].Seat)
+	assert.Equal(t, 14, out.Steps[2].Total)
+	assert.Equal(t, contestMove, out.Steps[2].Move)
+	assert.Equal(t, "guard-b", out.Steps[4].Seat)
+	assert.Equal(t, "alice", out.Steps[5].Seat)
+	assert.Equal(t, []tableplay.SaveAsk{
+		{Member: "guard-a", Ability: "constitution"}, {Member: "guard-b", Ability: "constitution"},
+	}, d.checker.asks)
+	assert.Equal(t, []string{
+		"told:guard-a:turn", "save:guard-a", "told:guard-b:turn", "save:guard-b",
+	}, d.turnsAndSaves(), "each guard is told his turn, then drinks, as a player is told his turn")
+	assert.Empty(t, d.statuses.calls, "passed saves ask for no status")
+}
+
+func TestAPlayersDrinkPlaysTheGuardsOnToHerNextGo(t *testing.T) {
+	data := guardTable(t, "alice", nil)
+	d := newGuardDeal(t, data, map[string][]int{"alice": {14}, "guard-a": {14}, "guard-b": {13}})
+	dealt, err := d.deal(t)
+	require.NoError(t, err)
+	assert.Equal(t, []tableplay.StepKind{tableplay.StepDealt, tableplay.StepTurn}, kinds(dealt.Steps),
+		"positive first: the deal stops at alice, whose go it is")
+
+	out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
+		Data: dealt.Data, Member: "alice", Move: contestMove, Checker: d.checker, Teller: d.teller,
+		Statuses: d.statuses, Door: openDoor(),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []tableplay.StepKind{
+		tableplay.StepSaved, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepTurn,
+	}, kinds(out.Steps))
+	assert.Equal(t, []string{"alice", "guard-a", "guard-b"}, []string{out.Steps[0].Seat, out.Steps[2].Seat, out.Steps[4].Seat})
+	view, err := tableplay.ViewOf(out.Data)
+	require.NoError(t, err)
+	assert.Equal(t, "alice", view.Hand.Active, "the round is over and alice is to drink again")
+}
+
+func TestAGuardWhoFailsHisSaveIsOutAndAsksForHisStatus(t *testing.T) {
+	d := newGuardDeal(t, guardTable(t, "guard-a", nil), map[string][]int{"guard-a": {contestBarAt - 4}, "guard-b": {contestBarAt}})
+	out, err := d.deal(t)
+	require.NoError(t, err)
+
+	assert.Equal(t, []tableplay.StepKind{
+		tableplay.StepDealt, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepFolded,
+		tableplay.StepTurn, tableplay.StepSaved, tableplay.StepTurn,
+	}, kinds(out.Steps), "guard-a is out, guard-b passes at the bar")
+	assert.Equal(t, "guard-a", out.Steps[3].Seat)
+	require.Len(t, d.statuses.calls, 1, "only the guard who failed")
+	assert.Equal(t, tableplay.GiveStatus{
+		Member: "guard-a", Status: contestStatus, Why: d.statuses.calls[0].Why,
+	}, d.statuses.calls[0])
+	assert.Contains(t, d.statuses.calls[0].Why, contestMove)
+}
+
+func TestAGuardWhoCannotActIsFoldedAndNotAskedToDrink(t *testing.T) {
+	d := newGuardDeal(t, guardTable(t, "guard-a", nil), map[string][]int{"guard-b": {14}})
+	d.teller.cannot["guard-a"] = true
+	out, err := d.deal(t)
+	require.NoError(t, err)
+
+	assert.Equal(t, []tableplay.SaveAsk{{Member: "guard-b", Ability: "constitution"}}, d.checker.asks,
+		"positive first: the other guard drinks; guard-a rolled nothing")
+	assert.Contains(t, kinds(out.Steps), tableplay.StepFolded)
+	for _, st := range out.Steps {
+		if st.Kind == tableplay.StepFolded {
+			assert.Equal(t, "guard-a", st.Seat)
+		}
+	}
+	assert.Empty(t, d.statuses.calls, "a seat that cannot act is let go, not failed")
+}
+
+func TestAGuardWithNoSingleDefaultMoveIsFoldedAndTheReasonRecorded(t *testing.T) {
+	twoMoves := func(s *tableplay.Settings) {
+		r := s.Game.Authored
+		r.Play.Steps[1].Steps[0].Moves = []string{contestMove, "gulp"} // (placeholder)
+		r.Play.Moves = append(r.Play.Moves, game.Move{Name: "gulp", OnTurn: true, Ask: contestAsk, OutBelow: contestBar})
+	}
+	d := newGuardDeal(t, guardTable(t, "guard-a", twoMoves), map[string][]int{})
+	out, err := d.deal(t)
+	require.NoError(t, err)
+
+	assert.Empty(t, d.checker.asks, "a guard is never asked to choose between moves")
+	var folded, moved []tableplay.Step
+	for _, st := range out.Steps {
+		switch st.Kind {
+		case tableplay.StepFolded:
+			folded = append(folded, st)
+		case tableplay.StepMoved:
+			moved = append(moved, st)
+		}
+	}
+	require.Len(t, folded, 2, "both guards are out")
+	require.NotEmpty(t, moved)
+	assert.True(t, moved[0].RecordOnly, "the reason is the record's, told to no one")
+	assert.Contains(t, moved[0].Detail[0], "no default", "and says why")
+}
+
+func TestAGuardWhoMustDrinkNeedsACheckerAndStatusesBeforeAnythingIsRolled(t *testing.T) {
+	// the guard goes first, so the deal drinks for him.
+	data := guardTable(t, "guard-a", nil)
+	door := doorFor(data, map[string]int{"alice": 100})
+	before := marshal(t, data)
+
+	_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "alice", Roller: newRoller(t), Door: door, Statuses: &giveLog{}})
+	require.ErrorIs(t, err, tableplay.ErrNilInput)
+	assert.Contains(t, err.Error(), "guard-a", "the reason names the guard")
+	assert.Contains(t, err.Error(), "Checker")
+
+	checker := newSaveChecker(t, nil)
+	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "alice", Roller: newRoller(t), Door: door, Checker: checker})
+	require.ErrorIs(t, err, tableplay.ErrNilInput)
+	assert.Contains(t, err.Error(), contestStatus, "the reason names the status the game gives")
+	assert.Empty(t, checker.asks, "nothing was rolled")
+	assert.Equal(t, before, marshal(t, data))
+
+	// and a game that gives no status needs none.
+	plain := guardTable(t, "guard-a", func(s *tableplay.Settings) { s.Game.Authored.FailStatus = nil })
+	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: plain, Member: "alice", Roller: newRoller(t), Door: doorFor(plain, map[string]int{"alice": 100}),
+		Checker: newSaveChecker(t, map[string][]int{"guard-a": {14}, "guard-b": {14}}),
+	})
+	require.NoError(t, err)
+}
+
+func TestAContestOfAPlayerAndTwoGuardsPlaysToAWinner(t *testing.T) {
+	d := newGuardDeal(t, guardTable(t, "alice", nil), map[string][]int{
+		"alice": {14, 15}, "guard-a": {14, 10}, "guard-b": {13, 9}, // round one at 12, round two at 13 (placeholders)
+	})
+	dealt, err := d.deal(t)
+	require.NoError(t, err)
+	play := func(data tableplay.SittingData) *tableplay.PlayOutput {
+		out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
+			Data: data, Member: "alice", Move: contestMove, Checker: d.checker, Teller: d.teller,
+			Statuses: d.statuses, Door: openDoor(),
+		})
+		require.NoError(t, err)
+		return out
+	}
+	one := play(dealt.Data)
+	assert.Empty(t, d.statuses.calls, "round one: everyone passes")
+	two := play(one.Data)
+
+	assert.Equal(t, []tableplay.StepKind{
+		tableplay.StepSaved, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepFolded, tableplay.StepTurn,
+		tableplay.StepSaved, tableplay.StepFolded, tableplay.StepPaid, tableplay.StepSettled, tableplay.StepButton,
+	}, kinds(two.Steps), "alice passes, both guards fail, alice takes the pot")
+	assert.Equal(t, []tableplay.WalletChange{{Member: "alice", Delta: 60}}, two.Wallets)
+	require.Len(t, d.statuses.calls, 2)
+	assert.Equal(t, []string{"guard-a", "guard-b"}, []string{d.statuses.calls[0].Member, d.statuses.calls[1].Member})
+	view, err := tableplay.ViewOf(two.Data)
+	require.NoError(t, err)
+	assert.Nil(t, view.Hand)
+	require.NotNil(t, view.Last)
+	assert.Equal(t, []string{"alice"}, view.Last.Winners)
+}

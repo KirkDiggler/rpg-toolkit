@@ -33,6 +33,9 @@ type work struct {
 	// moved by what the verb paid; it fills the steps' views and is never saved.
 	purses map[string]int
 
+	// statuses is asked for the status a failed ask gives; nil asks nobody.
+	statuses Statuses
+
 	// door takes the coin and the uses the verb pays; the verbs that pay
 	// refuse a nil one before they load.
 	door Door
@@ -83,14 +86,15 @@ func openTable(d SittingData) (*handplay.Table, error) {
 	}
 	// A GAME DEALT BEFORE THE TABLE COUNTED EACH SEAT'S ROLLS holds no `rolls`
 	// score, and a guard's go held across moves needs it: it is refused by name.
-	if d.Play.Game != nil {
+	// An authored game is its author's, and holds only the scores it defines.
+	if d.Play.Game != nil && d.Settings.Game.Authored == nil {
 		if _, ok := d.Play.Game.PerPlayer[scoreRolls]; !ok {
 			return nil, invalidData("the sitting is in the old shape, with a game dealt before the table counted each seat's rolls (it holds no %q score); the game's scores are the one record of it, and it is not migrated", scoreRolls)
 		}
 	}
 	// A GAME DEALT BEFORE THE TABLE KEPT A MARK TO WATCH THE NEXT HAND holds no
 	// `watch-next` score: refused by name too, as the one above (rpg-project#1640).
-	if d.Play.Game != nil {
+	if d.Play.Game != nil && d.Settings.Game.Authored == nil {
 		if _, ok := d.Play.Game.PerPlayer[scoreWatchNext]; !ok {
 			return nil, invalidData("the sitting is in the old shape, with a game dealt before the table kept each seat's mark to watch the next hand (it holds no %q score); the game's scores are the one record of it, and it is not migrated", scoreWatchNext)
 		}
@@ -379,6 +383,12 @@ type LeaveInput struct {
 	// verb is then refused (ErrNilInput) and changes nothing.
 	Checker Checker
 
+	// Statuses is asked for the status an authored game gives when a guard's
+	// save fails in this verb's go. Nil is fine for a game that gives none; for
+	// a game that does, a guard's move that may give one with no Statuses is
+	// ErrNilInput, refused before the save is rolled.
+	Statuses Statuses
+
 	// Door takes every coin and every use the verb pays, and says paid or
 	// refused. Nil is ErrNilInput: this verb can pay or pay out.
 	Door Door
@@ -410,6 +420,7 @@ func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
 	}
 	w.at = in.At
 	w.teller = in.Teller
+	w.statuses = in.Statuses
 	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}

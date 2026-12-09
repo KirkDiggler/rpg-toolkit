@@ -298,6 +298,11 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 	var out []OfferedMove
 	for _, name := range listed {
 		move := OfferedMove{Name: name, Sends: name}
+		// A MOVE OF AN AUTHORED GAME that Play can make is sent as Play, the one
+		// verb that makes it (the same reading Play accepts it by).
+		if _, _, err := playableMove(data.Settings, name); data.Settings.Game.Authored != nil && err == nil {
+			move.Sends = movePlay
+		}
 		if cheat, ok := cheatNamed(data.Settings.Game, name); ok && cheat.Kind == cheatKindTurn {
 			if cheat.Name != made.Name {
 				continue
@@ -432,7 +437,11 @@ func buildView(data SittingData, table *handplay.Table, purses map[string]int, w
 // carryOf is the coins the game's pot holds while no hand is open: what a split
 // did not divide, or a hand everyone left. Before the first deal it is none.
 func carryOf(table *handplay.Table) (int, error) {
-	n, err := table.Score(scorePot, "")
+	pot := table.PotName()
+	if pot == "" {
+		return 0, nil
+	}
+	n, err := table.Score(pot, "")
 	if errors.Is(err, handplay.ErrNotNow) {
 		return 0, nil
 	}

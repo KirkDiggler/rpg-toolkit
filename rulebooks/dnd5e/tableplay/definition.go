@@ -86,6 +86,9 @@ func engineAt(at time.Time) time.Time {
 // The cup's wait is 0 (ruling A): the beat stays the table's rule on a
 // player's own Show, judged on Cup.RolledAt, and a guard's nudge ([PlayOn]).
 func rulesOf(s Settings) (handplay.Rules, error) {
+	if s.Game.Authored != nil {
+		return authoredRules(s)
+	}
 	r := s.Game.Rules
 	if r.Sides < 2 || len(r.FaceScores) != r.Sides {
 		return handplay.Rules{}, fmt.Errorf("%w: %d face scores for %d sides", ErrBadSettings, len(r.FaceScores), r.Sides)
@@ -196,4 +199,33 @@ func cheatNamed(g Game, name string) (Cheat, bool) {
 		return Cheat{}, false
 	}
 	return g.Cheats[i], true
+}
+
+// authoredRules is the game the author wrote, a copy of it, once it passes its
+// own check: the table plays it as it stands and adds nothing to it. A game that
+// fails is ErrBadSettings naming the game, and its own refusal stays reachable.
+func authoredRules(s Settings) (handplay.Rules, error) {
+	rules := s.Game.Authored.Clone()
+	if err := rules.Check(); err != nil {
+		return handplay.Rules{}, fmt.Errorf("%w: authored game %q: %w", ErrBadSettings, s.Game.ID, err)
+	}
+	// WHAT IS OFFERED MUST BE WHAT IS ACCEPTED: the one verb that makes a move of an
+	// authored game is Play, which makes a move with no piece verbs whose ask is a
+	// save. A game with a move it cannot make, or one that keeps pieces, would be
+	// offered moves nothing accepts, so it is refused here, by the move. (Until the
+	// piece verbs are generic, S14.)
+	if len(rules.Verbs) > 0 {
+		return handplay.Rules{}, fmt.Errorf("%w: authored game %q: the move %q moves pieces, and no verb plays a piece move of an authored game until the piece verbs are generic",
+			ErrBadSettings, s.Game.ID, rules.Verbs[0].Move)
+	}
+	for _, m := range rules.Play.Moves {
+		if _, _, err := playableIn(rules, m.Name); err != nil {
+			return handplay.Rules{}, fmt.Errorf("%w: authored game %q: %w", ErrBadSettings, s.Game.ID, err)
+		}
+	}
+	if len(rules.Pieces.Sources) > 0 || len(rules.Pieces.Places) > 0 || len(rules.Pieces.Start) > 0 {
+		return handplay.Rules{}, fmt.Errorf("%w: authored game %q keeps pieces, and no verb plays a piece move of an authored game until the piece verbs are generic",
+			ErrBadSettings, s.Game.ID)
+	}
+	return rules, nil
 }

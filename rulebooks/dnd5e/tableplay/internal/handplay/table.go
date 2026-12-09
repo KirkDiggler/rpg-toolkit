@@ -312,6 +312,10 @@ func (t *Table) counts(player core.EntityID) (map[string]int, error) {
 	return out, nil
 }
 
+// PotName is the shared score the stakes land in and the settle splits, as the
+// game names it: empty when it names none.
+func (t *Table) PotName() string { return t.pot }
+
 // Next returns what the game waits on, or ErrNotNow before the first deal.
 func (t *Table) Next() (game.Wait, error) {
 	if t.game == nil {
@@ -361,7 +365,8 @@ func (t *Table) Made(player core.EntityID, move string) bool {
 // of a hand.
 func (t *Table) ToDataBetweenHands() Data {
 	d := t.ToData()
-	if d.Game == nil || d.Board != nil {
+	// A HAND IS OPEN WHILE THE CLOCK EXISTS: a game with no pieces has no board.
+	if d.Game == nil || d.Clock != nil {
 		return d
 	}
 	d.Game.Made = nil

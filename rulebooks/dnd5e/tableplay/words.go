@@ -72,7 +72,11 @@ func NewWords(in *NewWordsInput) (*Words, error) {
 			return nil, fmt.Errorf("%w: table %q is listed twice", ErrBadSettings, t.ID)
 		}
 		ids[t.ID] = true
-		if _, err := tablegame.New(&tablegame.NewInput{Rules: t.Game.Rules}); err != nil {
+		if t.Game.Authored != nil {
+			if _, err := rulesOf(Settings{Game: t.Game}); err != nil {
+				return nil, fmt.Errorf("%w: table %q: %w", ErrBadSettings, t.ID, err)
+			}
+		} else if _, err := tablegame.New(&tablegame.NewInput{Rules: t.Game.Rules}); err != nil {
 			return nil, fmt.Errorf("%w: table %q: %s", ErrBadSettings, t.ID, err.Error())
 		}
 		t.Game = cloneGame(t.Game)

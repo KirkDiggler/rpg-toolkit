@@ -44,6 +44,12 @@ type DealInput struct {
 	// verb is then refused (ErrNilInput) and changes nothing.
 	Checker Checker
 
+	// Statuses is asked for the status an authored game gives when a guard's
+	// save fails in this verb's go. Nil is fine for a game that gives none; for
+	// a game that does, a guard's move that may give one with no Statuses is
+	// ErrNilInput, refused before the save is rolled.
+	Statuses Statuses
+
 	// Door takes every coin and every use the verb pays, and says paid or
 	// refused. Nil is ErrNilInput: this verb can pay or pay out.
 	Door Door
@@ -82,6 +88,7 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	}
 	w.at = in.At
 	w.teller = in.Teller
+	w.statuses = in.Statuses
 	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}

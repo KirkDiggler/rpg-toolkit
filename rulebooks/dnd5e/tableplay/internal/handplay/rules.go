@@ -5,6 +5,8 @@ package handplay
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
@@ -43,10 +45,69 @@ type MoveVerbs struct {
 // Rules is a dice table's game: the pieces' rules, the game's definition, what
 // each move does to the pieces, and the place summed at a settle.
 type Rules struct {
-	Pieces pieces.Rules
-	Play   game.Definition
-	Verbs  []MoveVerbs
-	Kept   string
+	Pieces pieces.Rules    `json:"pieces,omitzero"`
+	Play   game.Definition `json:"play"`
+	Verbs  []MoveVerbs     `json:"verbs,omitempty"`
+	Kept   string          `json:"kept,omitempty"`
+
+	// FailStatus names, by move, a status to ask for when the move's ask fails
+	// (its OutBelow puts the asker out): the move's name to the status's name, as
+	// the site declares it. The table never builds the status: it asks its host to
+	// give it. A move named here must have an OutBelow, and a name must not be
+	// empty.
+	FailStatus map[string]string `json:"fail_status,omitempty"`
+}
+
+// Clone is a deep copy of the rules: it shares no slice or map with r, and
+// keeps a nil slice nil.
+func (r Rules) Clone() Rules {
+	out := r
+	out.Pieces = pieces.Rules{
+		Sources: cloneNil(r.Pieces.Sources),
+		Places:  cloneNil(r.Pieces.Places),
+		Start:   cloneNil(r.Pieces.Start),
+	}
+	for i := range out.Pieces.Sources {
+		out.Pieces.Sources[i].Faces = cloneNil(out.Pieces.Sources[i].Faces)
+		for j := range out.Pieces.Sources[i].Faces {
+			out.Pieces.Sources[i].Faces[j].Marks = maps.Clone(out.Pieces.Sources[i].Faces[j].Marks)
+		}
+	}
+	out.Play.Steps = cloneSteps(r.Play.Steps)
+	out.Play.Moves = cloneNil(r.Play.Moves)
+	for i := range out.Play.Moves {
+		out.Play.Moves[i].When = cloneNil(out.Play.Moves[i].When)
+	}
+	out.Play.Scores = cloneNil(r.Play.Scores)
+	out.FailStatus = maps.Clone(r.FailStatus)
+	out.Verbs = cloneNil(r.Verbs)
+	for i := range out.Verbs {
+		out.Verbs[i].From = cloneNil(out.Verbs[i].From)
+	}
+	return out
+}
+
+func cloneNil[S ~[]E, E any](s S) S {
+	if s == nil {
+		return nil
+	}
+	return slices.Clone(s)
+}
+
+func cloneSteps(in []game.Step) []game.Step {
+	if in == nil {
+		return nil
+	}
+	out := slices.Clone(in)
+	for i := range out {
+		out[i].Moves = cloneNil(out[i].Moves)
+		out[i].Do = cloneNil(out[i].Do)
+		out[i].Done = cloneNil(out[i].Done)
+		out[i].Until = cloneNil(out[i].Until)
+		out[i].Raise = cloneNil(out[i].Raise)
+		out[i].Steps = cloneSteps(out[i].Steps)
+	}
+	return out
 }
 
 // Check refuses rules that cannot be played, wrapping ErrBadRules and naming the
@@ -59,6 +120,9 @@ type Rules struct {
 func (r Rules) Check() error {
 	if err := game.Check(&game.CheckInput{Definition: r.Play}); err != nil {
 		return fmt.Errorf("%w: Play: %w", ErrBadRules, err)
+	}
+	if err := r.checkFailStatus(); err != nil {
+		return err
 	}
 	if r.noPieces() {
 		return r.checkNoPieces()
@@ -92,6 +156,23 @@ func (r Rules) Check() error {
 		return badRules("Kept is empty")
 	case !places[r.Kept]:
 		return badRules("Kept %q is no place of Pieces", r.Kept)
+	}
+	return nil
+}
+
+// checkFailStatus refuses a FailStatus that names a move the game does not have
+// or one that cannot put its asker out, and a status with no name.
+func (r Rules) checkFailStatus() error {
+	for _, move := range slices.Sorted(maps.Keys(r.FailStatus)) {
+		i := slices.IndexFunc(r.Play.Moves, func(m game.Move) bool { return m.Name == move })
+		switch {
+		case i < 0:
+			return badRules("fail_status: names move %q, which is no move of Play", move)
+		case r.Play.Moves[i].OutBelow == "":
+			return badRules("fail_status: names move %q, which has no OutBelow: nothing fails it", move)
+		case r.FailStatus[move] == "":
+			return badRules("fail_status: gives move %q a status with no name", move)
+		}
 	}
 	return nil
 }
