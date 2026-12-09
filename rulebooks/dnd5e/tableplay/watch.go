@@ -117,6 +117,12 @@ type WatchOutput struct {
 // returns ErrNilInput (a nil Checker included), ErrNotSeated (also for a seat
 // not in the open hand), ErrGuardSeat, ErrNoHand, and ErrAlreadyWatching; each
 // refusal comes before any roll.
+//
+// BETWEEN HANDS Watch rolls nothing and tells nobody: it marks the member to
+// watch the NEXT hand, once (the game's `watch-next` score), and Deal rolls it
+// (rpg-project#1640). ErrNoHand is then returned only for a seat the game holds
+// no mark for: the table has dealt no hand yet, or the seat has not sat at the
+// game. ErrAlreadyWatching says the mark is already raised.
 func Watch(ctx context.Context, in *WatchInput) (*WatchOutput, error) {
 	if in == nil || in.Member == "" || in.Checker == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: Watch", ErrNilInput)
@@ -131,6 +137,9 @@ func Watch(ctx context.Context, in *WatchInput) (*WatchOutput, error) {
 	if err := w.refuseSeat(in.Member); err != nil {
 		return nil, err
 	}
+	if !w.handOpen() {
+		return w.markNext(in.Member)
+	}
 	hand, err := w.hand()
 	if err != nil {
 		return nil, err
@@ -140,6 +149,35 @@ func Watch(ctx context.Context, in *WatchInput) (*WatchOutput, error) {
 	}
 	if err := w.watch(ctx, in.Member, in.Checker); err != nil {
 		return nil, err
+	}
+
+	return &WatchOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+}
+
+// watchNext is the seat's mark to watch the next hand, and whether the game
+// holds one for him: not before the first deal, and not for a seat that has not
+// sat at the game.
+func (w *work) watchNext(member string) (int, bool) {
+	n, err := w.table.Score(scoreWatchNext, core.EntityID(member))
+	if err != nil {
+		return 0, false
+	}
+
+	return n, true
+}
+
+// markNext raises the member's mark to watch the next hand. It rolls nothing
+// and writes no step: nobody is told, so no step can carry it to another seat.
+func (w *work) markNext(member string) (*WatchOutput, error) {
+	held, ok := w.watchNext(member)
+	if !ok {
+		return nil, fmt.Errorf("%w: the game holds no mark for %s yet (nothing is dealt, or the seat has not sat at the game)", ErrNoHand, member)
+	}
+	if held > 0 {
+		return nil, fmt.Errorf("%w: %s is already marked to watch the next hand", ErrAlreadyWatching, member)
+	}
+	if _, err := w.table.AddToScoreBetweenHands(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: scoreWatchNext, Amount: 1}); err != nil {
+		return nil, fmt.Errorf("tableplay: %w", err)
 	}
 
 	return &WatchOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
