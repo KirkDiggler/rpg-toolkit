@@ -114,36 +114,46 @@ func pieceGame() *tableplay.GameRules {
 	return r
 }
 
-func TestPlayRefusesAMoveWithPieceVerbs(t *testing.T) {
-	data, _ := contestPlayers(t, func(s *tableplay.Settings) { s.Game.Authored = pieceGame() })
-	view, err := tableplay.ViewFor(data, "alice")
+func TestAnAuthoredGameWithPiecesIsRefusedAtBuildByTheMove(t *testing.T) {
+	settings := contestSettings()
+	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	require.NoError(t, err, "positive first: the contest is accepted")
+
+	settings.Game.Authored = pieceGame()
+	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	require.ErrorIs(t, err, tableplay.ErrBadSettings)
+	assert.Contains(t, err.Error(), `"toss"`, "the move is named")
+	assert.Contains(t, err.Error(), "piece", "and why")
+}
+
+func TestAnAuthoredMoveWithAnAskThatIsNotASaveIsRefusedAtBuildByTheMove(t *testing.T) {
+	settings := contestSettings()
+	settings.Game.Authored.Play.Moves[0].Ask = "perception"
+	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	require.ErrorIs(t, err, tableplay.ErrBadSettings)
+	assert.Contains(t, err.Error(), `"`+contestMove+`"`, "the move is named")
+	assert.Contains(t, err.Error(), "perception", "and its ask")
+}
+
+// the dice table's own moves are never Play's: roll moves pieces, watch asks a skill.
+func TestPlayRefusesTheDiceTablesMovesByTheirReason(t *testing.T) {
+	data, _ := dealtAna(t)
+	view, err := tableplay.ViewFor(data, "ana")
 	require.NoError(t, err)
 	var offered []string
 	for _, m := range view.Offered {
 		offered = append(offered, m.Name)
 	}
-	require.Contains(t, offered, "toss", "positive first: the game offers the move to alice")
+	require.Contains(t, offered, "roll", "positive first: the dice table offers ana the move")
 
-	before := marshal(t, data)
-	checker := newSaveChecker(t, nil)
-	out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-		Data: data, Member: "alice", Move: "toss", Checker: checker, Door: openDoor(),
-	})
-	require.ErrorIs(t, err, tableplay.ErrNotPlayable)
-	assert.Contains(t, err.Error(), "toss", "the reason names the move")
-	assert.Contains(t, err.Error(), "piece", "and says it moves pieces")
-	assert.Nil(t, out)
-	assert.Equal(t, before, marshal(t, data))
-}
-
-func TestPlayRefusesAnAskThatIsNotASave(t *testing.T) {
-	data, _ := contestPlayers(t, func(s *tableplay.Settings) { s.Game.Authored.Play.Moves[0].Ask = "perception" })
-	before := marshal(t, data)
-	_, checker, err := drinkBy(t, data, "alice", 20)
-	require.ErrorIs(t, err, tableplay.ErrNotPlayable)
-	assert.Contains(t, err.Error(), "perception", "the reason names the ask")
-	assert.Empty(t, checker.asks)
-	assert.Equal(t, before, marshal(t, data))
+	for move, why := range map[string]string{"roll": "piece", "watch": "perception"} {
+		out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
+			Data: data, Member: "ana", Move: move, Checker: newChecker(t), Door: openDoor(),
+		})
+		require.ErrorIs(t, err, tableplay.ErrNotPlayable, move)
+		assert.Contains(t, err.Error(), why, move)
+		assert.Nil(t, out)
+	}
 }
 
 func TestADrinkIsAConstitutionSaveAgainstTheGamesDC(t *testing.T) {
