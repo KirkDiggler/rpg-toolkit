@@ -48,6 +48,7 @@ func (g *Game) Settle(input *SettleInput) (*SettleOutput, error) {
 	if err := g.mustWaitOn("Settle", WaitSettle); err != nil {
 		return nil, err
 	}
+	before := g.left()
 	from := g.step().From
 	pot := g.shared[from]
 	in := g.left()
@@ -96,7 +97,7 @@ func (g *Game) Settle(input *SettleInput) (*SettleOutput, error) {
 	g.shared[from] = out.Carry
 	g.leave(nil, &out.Milestones)
 	g.progress(nil, &out.Milestones)
-	out.Requested = g.requested(out.Milestones)
+	out.Requested = g.requested(before, out.Milestones)
 	out.Next = g.wait()
 	return out, nil
 }

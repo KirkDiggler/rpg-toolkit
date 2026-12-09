@@ -260,6 +260,7 @@ func (g *Game) Advance(input *AdvanceInput) (*AdvanceOutput, error) {
 	if g.reporting != input.Player {
 		return nil, fmt.Errorf("%w: Advance for %s, and the game waits on the counts of %s", ErrNotNow, input.Player, g.reporting)
 	}
+	before := g.left()
 	ends := false
 	m, _ := g.def.move(g.reportMove)
 	s := g.step()
@@ -286,7 +287,7 @@ func (g *Game) Advance(input *AdvanceInput) (*AdvanceOutput, error) {
 		ms = append(ms, Milestone{Kind: GoEnded, Player: input.Player})
 	}
 	g.progress(input.Counts, &ms)
-	return &AdvanceOutput{Milestones: ms, Requested: g.requested(ms), Next: g.wait()}, nil
+	return &AdvanceOutput{Milestones: ms, Requested: g.requested(before, ms), Next: g.wait()}, nil
 }
 
 // PaidInput is the input to Paid. The caller made the payment; the game only
@@ -324,12 +325,13 @@ func (g *Game) Paid(input *PaidInput) (*PaidOutput, error) {
 	case input.Amount < 0:
 		return nil, fmt.Errorf("%w: payment %d is negative", ErrInvalidData, input.Amount)
 	}
+	before := g.left()
 	into := g.step().Into
 	g.shared[into] += input.Amount
 	g.over = append(g.over, input.Player)
 	ms := []Milestone{{Kind: PaymentLanded, Player: input.Player, Score: into, Amount: input.Amount}}
 	g.progress(nil, &ms)
-	return &PaidOutput{Milestones: ms, Requested: g.requested(ms), Next: g.wait()}, nil
+	return &PaidOutput{Milestones: ms, Requested: g.requested(before, ms), Next: g.wait()}, nil
 }
 
 // SetUpInput is the input to SetUp. Keys must equal the step's Do.
@@ -359,8 +361,9 @@ func (g *Game) SetUp(input *SetUpInput) (*SetUpOutput, error) {
 	if !slices.Equal(input.Keys, want) {
 		return nil, fmt.Errorf("%w: setup keys %v, and the step waits on %v", ErrInvalidData, input.Keys, want)
 	}
+	before := g.left()
 	ms := []Milestone{{Kind: SetUpDone, Key: strings.Join(want, ",")}}
 	g.leave(nil, &ms)
 	g.progress(nil, &ms)
-	return &SetUpOutput{Milestones: ms, Requested: g.requested(ms), Next: g.wait()}, nil
+	return &SetUpOutput{Milestones: ms, Requested: g.requested(before, ms), Next: g.wait()}, nil
 }

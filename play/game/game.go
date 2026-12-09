@@ -388,6 +388,7 @@ func (g *Game) Answer(input *AnswerInput) (*AnswerOutput, error) {
 	if input == nil {
 		return nil, fmt.Errorf("%w: Answer", ErrNilInput)
 	}
+	before := g.left()
 	a := g.ask
 	if a == nil || a.Key != input.Key || a.Player != input.Player {
 		return nil, fmt.Errorf("%w: %q for %s", ErrNoAsk, input.Key, input.Player)
@@ -405,10 +406,10 @@ func (g *Game) Answer(input *AnswerInput) (*AnswerOutput, error) {
 			Milestone{Kind: PlayerFolded, Player: a.Player})
 		g.folded = append(g.folded, a.Player)
 		g.progress(nil, &out)
-		return &AnswerOutput{Milestones: out, Requested: g.requested(out), Next: g.wait()}, nil
+		return &AnswerOutput{Milestones: out, Requested: g.requested(before, out), Next: g.wait()}, nil
 	}
 	g.reporting, g.reportMove = a.Player, a.Move
-	return &AnswerOutput{Milestones: out, Requested: g.requested(out), Next: g.wait()}, nil
+	return &AnswerOutput{Milestones: out, Requested: g.requested(before, out), Next: g.wait()}, nil
 }
 
 // AddInput is the input to Add. Player is read only for a per-player score.
@@ -435,6 +436,7 @@ func (g *Game) Add(input *AddInput) (*AddOutput, error) {
 	if input == nil {
 		return nil, fmt.Errorf("%w: Add", ErrNilInput)
 	}
+	before := g.left()
 	p, err := g.scoreOwner(input.Score, input.Player)
 	if err != nil {
 		return nil, err
@@ -442,7 +444,7 @@ func (g *Game) Add(input *AddInput) (*AddOutput, error) {
 	g.write(input.Score, p, g.read(input.Score, p)+input.Amount)
 	ms := []Milestone{{Kind: ScoreChanged, Player: p, Score: input.Score, Amount: input.Amount}}
 	g.progress(nil, &ms)
-	return &AddOutput{Milestones: ms, Requested: g.requested(ms), Next: g.wait()}, nil
+	return &AddOutput{Milestones: ms, Requested: g.requested(before, ms), Next: g.wait()}, nil
 }
 
 // scoreOwner vets a score name and player; a shared score has no owner.
@@ -490,6 +492,7 @@ func (g *Game) Fold(input *FoldInput) (*FoldOutput, error) {
 	if !g.isIn(input.Player) {
 		return nil, fmt.Errorf("%w: %s", ErrNotInGame, input.Player)
 	}
+	before := g.left()
 	g.folded = append(g.folded, input.Player)
 	ms := []Milestone{{Kind: PlayerFolded, Player: input.Player}}
 	if g.ask != nil && g.ask.Player == input.Player {
@@ -500,7 +503,7 @@ func (g *Game) Fold(input *FoldInput) (*FoldOutput, error) {
 		g.reporting, g.reportMove = "", ""
 	}
 	g.progress(nil, &ms)
-	return &FoldOutput{Milestones: ms, Requested: g.requested(ms), Next: g.wait()}, nil
+	return &FoldOutput{Milestones: ms, Requested: g.requested(before, ms), Next: g.wait()}, nil
 }
 
 // ScoreInput is the input to Score.

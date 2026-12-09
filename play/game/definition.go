@@ -147,7 +147,7 @@ type Receiver string
 const (
 	// ThePlayer is the player the moment names (a milestone's Player).
 	ThePlayer Receiver = "the_player"
-	// EveryoneIn is each player still in when the verb ends, in hand order.
+	// EveryoneIn is each player in at the moment, in hand order.
 	EveryoneIn Receiver = "everyone_in"
 )
 

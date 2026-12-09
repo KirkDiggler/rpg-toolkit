@@ -42,6 +42,7 @@ func (g *Game) NextHand(input *NextHandInput) (*NextHandOutput, error) {
 	if err := vetPlayers(input.Players); err != nil {
 		return nil, err
 	}
+	before := g.left()
 	ended := g.hand
 	g.hand++
 	ms := []Milestone{{Kind: HandStarted, Amount: g.hand}}
@@ -71,7 +72,7 @@ func (g *Game) NextHand(input *NextHandInput) (*NextHandOutput, error) {
 	g.at = []int{0}
 	g.enter(&ms)
 	g.progress(nil, &ms)
-	return &NextHandOutput{Milestones: ms, Requested: g.requested(ms), Next: g.wait()}, nil
+	return &NextHandOutput{Milestones: ms, Requested: g.requested(before, ms), Next: g.wait()}, nil
 }
 
 // EndHandInput is the input to EndHand.
@@ -97,12 +98,13 @@ func (g *Game) EndHand(input *EndHandInput) (*EndHandOutput, error) {
 	if len(g.at) == 0 {
 		return nil, fmt.Errorf("%w: EndHand needs a hand in progress, and the hand is over", ErrNotNow)
 	}
+	before := g.left()
 	var ms []Milestone
 	if g.ask != nil {
 		ms = append(ms, Milestone{Kind: AskCancelled, Player: g.ask.Player, Move: g.ask.Move, Key: g.ask.Key})
 	}
 	g.endSteps(&ms)
-	return &EndHandOutput{Milestones: ms, Requested: g.requested(ms), Next: g.wait()}, nil
+	return &EndHandOutput{Milestones: ms, Requested: g.requested(before, ms), Next: g.wait()}, nil
 }
 
 // SeatInput is the input to Seat.
@@ -152,17 +154,27 @@ func (g *Game) seatNew(p core.EntityID) {
 
 // requested hands back the requests the definition's effects make for the
 // milestones a verb caused, in causal order, then the order the effects are
-// written. EveryoneIn is read when the verb ends. A request is a copy.
-func (g *Game) requested(ms []Milestone) []Requested {
+// written. before is who was in when the verb began. EveryoneIn is read at each
+// moment: a player put out is in for the milestones before their PlayerFolded and
+// out from it, and a hand's lineup is the one that hand has (HandEnded is read
+// before NextHand's players and HandStarted after). A request is a copy.
+func (g *Game) requested(before []core.EntityID, ms []Milestone) []Requested {
 	var out []Requested
+	in := slices.Clone(before)
 	for _, m := range ms {
+		switch m.Kind {
+		case HandStarted:
+			in = g.left()
+		case PlayerFolded:
+			in = slices.DeleteFunc(in, func(p core.EntityID) bool { return p == m.Player })
+		}
 		for _, e := range g.def.On {
 			if e.Moment != m.Kind || (e.Move != "" && e.Move != m.Move) {
 				continue
 			}
 			players := []core.EntityID{m.Player}
 			if e.To == EveryoneIn {
-				players = g.left()
+				players = in
 			}
 			for _, p := range players {
 				out = append(out, Requested{Player: p, Request: e.Request.clone()})
