@@ -9,6 +9,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -369,11 +370,16 @@ func (m *Manager) playTableMove(
 		}
 	case TableMoveDeal:
 		// NO HAND IS DEALT WHILE ANYONE AT THE TABLE IS IN A FIGHT (ruling 32),
-		// asked of the encounter now and kept nowhere.
-		if fighting, ferr := seatedInAFight(scope.enc, sitting); ferr != nil {
-			return nil, ferr
-		} else if len(fighting) > 0 {
-			return nil, fightAtTable()
+		// asked of the encounter now and kept nowhere, and of a seat only: a
+		// member not seated is told to sit down, as at any table, and learns
+		// nothing of a fight she may not see. A seat that is sitting out hears
+		// of the fight, the table being shut to every seat.
+		if slices.ContainsFunc(sitting.Seats, func(seat core.EntityID) bool { return string(seat) == in.Member }) {
+			if fighting, ferr := seatedInAFight(scope.enc, sitting); ferr != nil {
+				return nil, ferr
+			} else if len(fighting) > 0 {
+				return nil, fightAtTable()
+			}
 		}
 		var o *tableplay.DealOutput
 		if o, err = tableplay.Deal(ctx, &tableplay.DealInput{
