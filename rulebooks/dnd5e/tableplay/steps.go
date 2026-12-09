@@ -93,7 +93,7 @@ const (
 	// StepSaved is a seat's saving throw, rolled for a move of an authored game:
 	// Seat is who, Move the game's name for the move and Total the save's total,
 	// with the working the Checker wrote in Roll. Told to every seat: the table
-	// sees who drinks and what they rolled. What the game then did with the total
+	// sees who made the move and what they rolled. What the game then did with the total
 	// (put the seat out, say) follows as its own steps.
 	StepSaved StepKind = "saved"
 )

@@ -363,7 +363,7 @@ func (w *work) playAuthored(ctx context.Context, checker Checker) error {
 		if err := w.needsStatuses(active, move); err != nil {
 			return err
 		}
-		out, err := w.drink(ctx, active, move, checker)
+		out, err := w.playAsk(ctx, active, move, checker)
 		if err != nil {
 			return err
 		}

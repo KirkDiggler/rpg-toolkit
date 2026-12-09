@@ -19,5 +19,16 @@
 // real dice come from. The host applies each WalletChange to the player's
 // sheet; the table never touches a sheet.
 //
-// The story is rpg-project#1458 (table games).
+// A table plays either the dice game its settings describe or an AUTHORED game
+// ([Game.Authored], a [GameRules]): the game's own steps, moves and scores, read
+// as they stand, and named nowhere in this package. [Play] makes a move of an
+// authored game whose ask is a saving throw (`save:<ability>`): the save is
+// rolled through [Checker.RollSave], the total is answered to the game, and the
+// game judges it. A move may name a status to give when its save puts its seat
+// out ([GameRules.FailStatus]); the table never builds it, it asks the host's
+// [Statuses] to give it. A guard in such a game makes the one on-turn move that
+// moves no piece the game offers him, inline.
+//
+// The story is rpg-project#1458 (table games); the authored game is
+// rpg-project#1605 (the base game).
 package tableplay

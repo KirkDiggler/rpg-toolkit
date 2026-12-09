@@ -112,7 +112,7 @@ func Play(ctx context.Context, in *PlayInput) (*PlayOutput, error) {
 	if err := w.needsStatuses(in.Member, in.Move); err != nil {
 		return nil, err
 	}
-	out, err := w.drink(ctx, in.Member, in.Move, in.Checker)
+	out, err := w.playAsk(ctx, in.Member, in.Move, in.Checker)
 	if err != nil {
 		return nil, err
 	}
@@ -176,12 +176,12 @@ func (w *work) mayPlay(member, move string) error {
 	return nil
 }
 
-// drink makes the move: it opens the game's ask, rolls the save through the
+// playAsk makes the move: it opens the game's ask, rolls the save through the
 // Checker, tells the table its total, and answers the game with it. THE GAME
 // JUDGES THE TOTAL: the table never compares it with anything.
 //
 // It reports whether the answer put the seat out.
-func (w *work) drink(ctx context.Context, member, move string, checker Checker) (out bool, err error) {
+func (w *work) playAsk(ctx context.Context, member, move string, checker Checker) (out bool, err error) {
 	def, ability, err := w.movePlayable(move)
 	if err != nil {
 		return false, err
