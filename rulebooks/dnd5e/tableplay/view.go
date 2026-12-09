@@ -36,6 +36,12 @@ type View struct {
 	// never on ViewOf or on a step's view: no view carries another seat's offers.
 	Offered []OfferedMove `json:"offered,omitempty"`
 
+	// WatchingNext is true when the viewer's own seat is marked to watch the next
+	// hand (it pressed Watch between hands). It is set only by ViewFor, for the
+	// seat's own mark, and never on ViewOf or on a step's view: no view says
+	// another seat is marked.
+	WatchingNext bool `json:"watching_next,omitempty"`
+
 	Last *HandResult  `json:"last,omitempty"` // the newest result, while no hand is open; nil once the next hand is dealt
 	Past []HandResult `json:"past,omitempty"` // every kept result, newest first: on a read (ViewOf) only, never on a step
 }

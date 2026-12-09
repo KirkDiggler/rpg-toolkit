@@ -59,3 +59,59 @@ func TestWatchBetweenHandsMarksTheNextHand(t *testing.T) {
 	require.ErrorIs(t, err, tableplay.ErrNoHand, "cy has not sat at the game, which holds no mark for him")
 	require.Equal(t, calls, w.checker.calls(), "every refusal comes before any roll")
 }
+
+func offersWatch(t *testing.T, data tableplay.SittingData, viewer string) bool {
+	t.Helper()
+	view, err := tableplay.ViewFor(data, viewer)
+	require.NoError(t, err)
+	for _, move := range view.Offered {
+		if move.Name == "watch" {
+			require.Equal(t, "watch", move.Sends, "it is sent as the watch the table already takes")
+			return true
+		}
+	}
+
+	return false
+}
+
+// TestWatchBetweenHandsIsOffered: between hands Watch is offered to every
+// seated player the game holds a mark for, until he has pressed it, and what is
+// offered is what the verb accepts. During a hand it is the ordinary watch.
+func TestWatchBetweenHandsIsOffered(t *testing.T) {
+	w, data := betweenHands(t)
+	require.True(t, offersWatch(t, w.data, "ana"), "positive first: during a hand it is the ordinary watch")
+
+	require.True(t, offersWatch(t, data, "ana"))
+	require.True(t, offersWatch(t, data, "bo"))
+	require.False(t, offersWatch(t, data, "guard-a"), "a guard has no screen")
+	require.False(t, offersWatch(t, data, "zed"), "nor does a stranger")
+	require.False(t, offersWatch(t, data, ""))
+	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "cy"})
+	require.NoError(t, err)
+	require.False(t, offersWatch(t, late.Data, "cy"), "the verb refuses a seat the game holds no mark for, so it is not offered")
+	require.True(t, offersWatch(t, late.Data, "ana"))
+
+	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: "bo"})
+	require.NoError(t, err)
+	require.True(t, offersWatch(t, out.Data, "bo"), "a seat sitting out may mark the hand he sits back in for")
+
+	marked, err := watchAs(data, "ana", w.checker)
+	require.NoError(t, err)
+	require.False(t, offersWatch(t, marked.Data, "ana"), "once: the verb would refuse a second press")
+	require.True(t, offersWatch(t, marked.Data, "bo"), "bo is not marked, and is still offered it")
+}
+
+// TestMyOwnViewSaysMyWatchIsSetForTheNextHand: the marker's own view says he is
+// watching the next hand, so the screen can show the button pressed.
+func TestMyOwnViewSaysMyWatchIsSetForTheNextHand(t *testing.T) {
+	w, data := betweenHands(t)
+	before, err := tableplay.ViewFor(data, "ana")
+	require.NoError(t, err)
+	require.False(t, before.WatchingNext, "positive first: not set until he presses it")
+
+	marked, err := watchAs(data, "ana", w.checker)
+	require.NoError(t, err)
+	mine, err := tableplay.ViewFor(marked.Data, "ana")
+	require.NoError(t, err)
+	require.True(t, mine.WatchingNext, "my own view says it is set")
+}
