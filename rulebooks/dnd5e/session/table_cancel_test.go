@@ -43,7 +43,7 @@ func TestAClientWhoCancelsAfterTheRollDoesNotLeaveTheMoveUnsavedAndRetryable(t *
 	_, err := s.drinkOn(ctx, "alice", 3)
 	require.NoError(t, err, "the move was past the lock: it commits")
 	require.Equal(t, []int{3}, s.dice.log, "one d20 was rolled")
-	view, err := tableplay.ViewFor(s.sitting(), "alice")
+	view, err := tableplay.ViewFor(s.sitting(), "alice", session.ReadHostForTest())
 	require.NoError(t, err)
 	require.NotContains(t, seatsIn(view), "alice", "alice's failed save is in the saved sitting")
 	require.Equal(t, 1, s.holdsStatus("alice", "Drunk"), "and so is her status")
@@ -81,13 +81,13 @@ func TestTheGiverWithAnEndedContextFailsTheVerbAndIsNotARefusal(t *testing.T) {
 	s := newContestScene(t)
 	giver, err := s.mgr.NewTableStatusesForTest(context.Background(), "sess", messHall)
 	require.NoError(t, err)
-	require.NoError(t, giver.Give(context.Background(), &tableplay.GiveStatus{Member: "alice", Status: contestStatus}),
+	require.NoError(t, giver.Give(context.Background(), &session.GiveAskT{Member: "alice", Status: contestStatus}),
 		"positive first: a live context is given the status")
 	require.NoError(t, giver.Failure())
 
 	ended, cancel := context.WithCancel(context.Background())
 	cancel()
-	require.ErrorIs(t, giver.Give(ended, &tableplay.GiveStatus{Member: "alice", Status: contestStatus}), context.Canceled)
+	require.ErrorIs(t, giver.Give(ended, &session.GiveAskT{Member: "alice", Status: contestStatus}), context.Canceled)
 	require.ErrorIs(t, giver.Failure(), context.Canceled, "the giver keeps it for the host to fail the verb on")
 }
 

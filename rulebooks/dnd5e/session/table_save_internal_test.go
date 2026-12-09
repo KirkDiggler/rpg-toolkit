@@ -22,7 +22,7 @@ func saveTotal(t *testing.T, member, ability string, face int) (*tableplay.Score
 	t.Helper()
 	checker, dice, _ := checkerScene(t)
 	dice.rolls = []int{face}
-	score, err := checker.RollSave(context.Background(), &tableplay.SaveAsk{Member: member, Ability: ability})
+	score, err := checker.RollSave(context.Background(), &saveAsk{Member: member, Ability: ability})
 	require.NoError(t, err)
 
 	return score, dice.next
@@ -54,12 +54,12 @@ func TestTheTableCheckerRollsAGuardsSaveThroughHisStatBlock(t *testing.T) {
 func TestTheTableCheckerRefusesAnAbilityThatIsNoAbilityBeforeAnyDie(t *testing.T) {
 	checker, dice, _ := checkerScene(t)
 	dice.rolls = []int{10}
-	_, err := checker.RollSave(context.Background(), &tableplay.SaveAsk{Member: "alice", Ability: "charm"})
+	_, err := checker.RollSave(context.Background(), &saveAsk{Member: "alice", Ability: "charm"})
 	require.ErrorIs(t, err, ErrInvalidSession)
 	require.ErrorContains(t, err, "not a rulebook ability", "refused for its reason, on a fresh request")
 	require.Equal(t, 0, dice.next, "no die was spent")
 
-	score, err := checker.RollSave(context.Background(), &tableplay.SaveAsk{Member: "alice", Ability: "constitution"})
+	score, err := checker.RollSave(context.Background(), &saveAsk{Member: "alice", Ability: "constitution"})
 	require.NoError(t, err, "positive first: the same checker rolls a real ability")
 	require.Equal(t, 12, score.Total)
 }

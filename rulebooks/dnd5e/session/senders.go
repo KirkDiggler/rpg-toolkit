@@ -68,7 +68,7 @@ func sendersOfWords(tables []tableplay.WordsTable) ([]encounter.Sender, error) {
 	if len(tables) == 0 {
 		return nil, nil
 	}
-	words, err := tableplay.NewWords(&tableplay.NewWordsInput{Tables: tables})
+	words, err := tableplay.NewWords(&tableplay.NewWordsInput{Tables: tables, Host: readHost()})
 	if err != nil {
 		return nil, fmt.Errorf("%w: the table's words: %v", ErrInvalidWorld, err)
 	}

@@ -117,7 +117,7 @@ func TestEachViewersOffersAreTheirOwnAtEveryTable(t *testing.T) {
 		for _, view := range reads[who].Tables {
 			offers, ok := reads[who].Offers[view.ID]
 			require.True(t, ok, "%s: table %s", who, view.ID)
-			own, err := tableplay.ViewFor(s.sitting(), who)
+			own, err := tableplay.ViewFor(s.sitting(), who, session.ReadHostForTest())
 			require.NoError(t, err)
 			if view.ID == own.ID {
 				require.Equal(t, own.Offered, offers.Moves, "%s's own list at %s", who, view.ID)

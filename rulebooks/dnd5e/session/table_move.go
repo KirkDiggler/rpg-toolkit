@@ -229,7 +229,7 @@ func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableV
 	if fromBeforeTheChange(sitting) {
 		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrTableFromBeforeTheChange, tableFromBeforeWords))
 	}
-	if _, err := tableplay.ViewFor(sitting, in.Member); err != nil {
+	if _, err := tableplay.ViewFor(sitting, in.Member, readHost()); err != nil {
 		return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
 	}
 
@@ -256,7 +256,7 @@ func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableV
 	// and the run saves and tells nothing, so two clients nudging at once
 	// collapse to one.
 	if in.Kind == TableMovePlayOn && len(out.Steps) == 0 && len(out.Wallets) == 0 {
-		view, err := viewWithPurses(scope.enc, scope.data, sitting, in.Member)
+		view, err := viewWithPurses(scope.enc, scope.data, sitting, in.Member, readHost())
 		if err != nil {
 			return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
 		}
@@ -295,7 +295,7 @@ func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableV
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
-	view, err := viewWithPurses(scope.enc, scope.data, out.Data, in.Member)
+	view, err := viewWithPurses(scope.enc, scope.data, out.Data, in.Member, out.host)
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
 	}
@@ -321,9 +321,9 @@ func offersOf(view tableplay.View) *TableOffers {
 // while any creature seated at the table is in a fight the table's deal is
 // refused ([seatedInAFight]), so it is dropped from the moves offered.
 func viewWithPurses(
-	enc *encounter.Encounter, data *SessionData, sitting tableplay.SittingData, member string,
+	enc *encounter.Encounter, data *SessionData, sitting tableplay.SittingData, member string, host tableplay.Host,
 ) (tableplay.View, error) {
-	view, err := tableplay.ViewFor(sitting, member)
+	view, err := tableplay.ViewFor(sitting, member, host)
 	if err != nil {
 		return view, err
 	}
@@ -453,7 +453,7 @@ func (m *Manager) playTableMove(
 	sitting tableplay.SittingData,
 ) (*tableOutput, error) {
 	seams := m.tableSeamsFor(scope, sheets, held, in.Table)
-	dice, checker, teller, door, statuses := seams.dice, seams.checker, seams.teller, seams.door, seams.statuses
+	dice, teller, door, statuses, host := seams.dice, seams.teller, seams.door, seams.statuses, seams.host
 	var (
 		data    tableplay.SittingData
 		steps   []tableplay.Step
@@ -463,21 +463,21 @@ func (m *Manager) playTableMove(
 	switch in.Kind {
 	case TableMoveSit:
 		var o *tableplay.SitOutput
-		if o, err = tableplay.Sit(ctx, &tableplay.SitInput{Data: sitting, Member: in.Member, Teller: teller, Door: door}); err == nil {
+		if o, err = tableplay.Sit(ctx, &tableplay.SitInput{Data: sitting, Member: in.Member, Teller: teller, Host: host}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveLeave:
 		var o *tableplay.LeaveOutput
 		if o, err = tableplay.Leave(ctx, &tableplay.LeaveInput{
 			Data: sitting, Member: in.Member, Roller: dice, At: in.At, Teller: teller,
-			Checker: checker, Statuses: statuses, Door: door,
+			Host: host,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveSitOut, TableMoveSitIn:
 		var o *tableplay.SitOutOutput
 		out := in.Kind == TableMoveSitOut
-		if o, err = tableplay.SitOut(ctx, &tableplay.SitOutInput{Data: sitting, Member: in.Member, Out: out, Door: door}); err == nil {
+		if o, err = tableplay.SitOut(ctx, &tableplay.SitOutInput{Data: sitting, Member: in.Member, Out: out, Host: host}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveDeal:
@@ -496,7 +496,7 @@ func (m *Manager) playTableMove(
 		var o *tableplay.DealOutput
 		if o, err = tableplay.Deal(ctx, &tableplay.DealInput{
 			Data: sitting, Member: in.Member, Roller: dice, At: in.At, Teller: teller,
-			Checker: checker, Statuses: statuses, Door: door,
+			Host: host,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
@@ -511,24 +511,24 @@ func (m *Manager) playTableMove(
 		// from its own clock, and the beat is judged by this one server's
 		// clock: that is the shortcut.
 		if o, err = tableplay.Roll(ctx, &tableplay.RollInput{
-			Data: sitting, Member: in.Member, Roller: dice, At: in.At, Door: door,
+			Data: sitting, Member: in.Member, Roller: dice, At: in.At, Host: host,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveShow:
 		var o *tableplay.ShowOutput
-		if o, err = tableplay.Show(ctx, &tableplay.ShowInput{Data: sitting, Member: in.Member, At: in.At, Door: door}); err == nil {
+		if o, err = tableplay.Show(ctx, &tableplay.ShowInput{Data: sitting, Member: in.Member, At: in.At, Host: host}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveWatch:
 		var o *tableplay.WatchOutput
-		if o, err = tableplay.Watch(ctx, &tableplay.WatchInput{Data: sitting, Member: in.Member, Checker: checker, Door: door}); err == nil {
+		if o, err = tableplay.Watch(ctx, &tableplay.WatchInput{Data: sitting, Member: in.Member, Host: host}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
 	case TableMoveTurn:
 		var o *tableplay.TurnOutput
 		if o, err = tableplay.Turn(ctx, &tableplay.TurnInput{
-			Data: sitting, Member: in.Member, Index: in.Index, Face: in.Face, Checker: checker, Teller: teller, Door: door,
+			Data: sitting, Member: in.Member, Index: in.Index, Face: in.Face, Teller: teller, Host: host,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
@@ -536,7 +536,7 @@ func (m *Manager) playTableMove(
 		var o *tableplay.KeepOutput
 		if o, err = tableplay.Keep(ctx, &tableplay.KeepInput{
 			Data: sitting, Member: in.Member, Picks: in.Picks, Roller: dice, At: in.At, Teller: teller,
-			Checker: checker, Door: door,
+			Host: host,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
@@ -547,7 +547,7 @@ func (m *Manager) playTableMove(
 		var o *tableplay.PlayOnOutput
 		if o, err = tableplay.PlayOn(ctx, &tableplay.PlayOnInput{
 			Data: sitting, Member: in.Member, Roller: dice, At: in.At, Teller: teller,
-			Checker: checker, Door: door,
+			Host: host,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
@@ -555,7 +555,7 @@ func (m *Manager) playTableMove(
 	if err != nil {
 		return nil, translateTableAt(err, in.Member, in.Kind, sitting, door.refused)
 	}
-	return &tableOutput{Data: data, Steps: steps, Wallets: wallets, statuses: statuses}, nil
+	return &tableOutput{Data: data, Steps: steps, Wallets: wallets, statuses: statuses, host: host}, nil
 }
 
 // tableOutput is the one shape every tableplay verb's output is read in.
@@ -566,6 +566,8 @@ type tableOutput struct {
 	// statuses is the status giver the verb was handed, holding what it took
 	// provisionally: the host gives it only once the verb has returned nil.
 	statuses *tableStatuses
+	// host is the very Host the verb was handed, which the answer's view is judged by.
+	host tableplay.Host
 }
 
 // applyWallets applies each change to the member's coin, in order: a guard's
@@ -668,7 +670,7 @@ func (m *Manager) leaveTables(
 			continue
 		}
 		for _, leaver := range ordered {
-			view, err := tableplay.ViewFor(scope.data.Tables[i], leaver)
+			view, err := tableplay.ViewFor(scope.data.Tables[i], leaver, readHost())
 			if err != nil {
 				return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 			}
@@ -686,16 +688,13 @@ func (m *Manager) leaveTables(
 			// closed encounter records no beat and nobody is there to see how a
 			// guard plays.
 			seams := m.tableSeamsFor(scope, sheets, held, scope.data.Tables[i].Settings.ID)
-			var (
-				teller   tableplay.Teller
-				statuses tableplay.Statuses
-			)
+			var teller tableplay.Teller
 			if tell {
-				teller, statuses = seams.teller, seams.statuses
+				teller = seams.teller
 			}
 			out, err := tableplay.Leave(ctx, &tableplay.LeaveInput{
 				Data: scope.data.Tables[i], Member: leaver, Roller: seams.dice, At: at, Teller: teller,
-				Checker: seams.checker, Statuses: statuses, Door: seams.door,
+				Host: seams.host,
 			})
 			if err != nil {
 				// A leaver's refusal here is no player's move: the caller is an

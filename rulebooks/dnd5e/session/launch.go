@@ -581,7 +581,7 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 			Cheats: slices.Clone(table.Cheats), Sharing: table.Sharing, CaughtTopic: table.CaughtTopic,
 			Game: game,
 		}
-		made, err := tableplay.NewSitting(ctx, &tableplay.NewSittingInput{Settings: settings})
+		made, err := tableplay.NewSitting(ctx, &tableplay.NewSittingInput{Settings: settings, Host: readHost()})
 		if err != nil {
 			return nil, fmt.Errorf("table %q: %w: %v", table.ID, ErrInvalidWorld, err)
 		}

@@ -242,11 +242,41 @@ func SheetFactsForTest(ctx context.Context, m *Manager, sessionID, member string
 	return sheetsBeside(scope.standing).readFacts(encounter.MemberID(member))
 }
 
+// The door's own asks, for the session's door tests (the table no longer
+// carries them: it asks the host by kind).
+type (
+	// PayAskT is one payment asked of the door.
+	PayAskT = payAsk
+	// HoldsAskT is the members whose coin is read.
+	HoldsAskT = holdsAsk
+	// HoldingsT is the coin read.
+	HoldingsT = holdings
+	// PaidT is the door's answer to a payment.
+	PaidT = paid
+	// GiveAskT is a status asked of the giver.
+	GiveAskT = giveAsk
+)
+
+// CanPay, Pay and Holds are the door's own methods.
+func (d *TableDoorForTest) CanPay(ctx context.Context, in *PayAskT) (bool, error) {
+	return d.raw.CanPay(ctx, in)
+}
+
+// Pay takes the cost through the door.
+func (d *TableDoorForTest) Pay(ctx context.Context, in *PayAskT) (*PaidT, error) {
+	return d.raw.Pay(ctx, in)
+}
+
+// Holds reads each guard's coin.
+func (d *TableDoorForTest) Holds(ctx context.Context, in *HoldsAskT) (*HoldingsT, error) {
+	return d.raw.Holds(ctx, in)
+}
+
 // TableDoorForTest is the table's Door over one verb's scope, opened the way a
 // table move opens it, with a way to read what it has taken so far. It saves
 // nothing, as the verb that owns it would not until it returned nil.
 type TableDoorForTest struct {
-	tableplay.Door
+	tableplay.Host
 	raw   *tableDoor
 	scope *writeScope
 	held  *pendingSheets
@@ -263,7 +293,7 @@ func (m *Manager) NewTableDoorForTest(ctx context.Context, sessionID string) (*T
 
 	raw := &tableDoor{scope: scope, sheets: m.sheetsFor(scope), held: held}
 
-	return &TableDoorForTest{Door: raw, raw: raw, scope: scope, held: held}, nil
+	return &TableDoorForTest{Host: newTableHost(nil, raw, nil), raw: raw, scope: scope, held: held}, nil
 }
 
 // Translate is a table verb's error told as a player reads it, with what this
@@ -296,13 +326,14 @@ func (d *TableDoorForTest) HeldCoin(id string) (int, bool) {
 // NewTableCheckerForTest opens a write scope on the session and builds the
 // check seam a table move hands every verb that plays guards, so a test can
 // roll a seat's save through the session exactly as a table does.
-func (m *Manager) NewTableCheckerForTest(ctx context.Context, sessionID string) (tableplay.Checker, error) {
+func (m *Manager) NewTableCheckerForTest(ctx context.Context, sessionID string) (tableplay.Host, error) {
 	scope, err := m.openForWrite(ctx, sessionID)
 	if err != nil {
 		return nil, err
 	}
+	seams := m.tableSeamsFor(scope, m.sheetsFor(scope), &pendingSheets{}, "")
 
-	return m.newTableChecker(scope, m.sheetsFor(scope), &pendingSheets{}, &diceSeam{roller: m.dice}), nil
+	return seams.host, nil
 }
 
 // PlayForTest is a seat's move of an authored game (tableplay.Play) through the
@@ -333,13 +364,13 @@ func (m *Manager) PlayForTest(ctx context.Context, in *TableMoveInput, move stri
 		seams := m.tableSeamsFor(scope, sheets, held, in.Table)
 		out, err := tableplay.Play(ctx, &tableplay.PlayInput{
 			Data: sitting, Member: in.Member, Move: move, At: in.At, Teller: seams.teller,
-			Checker: seams.checker, Statuses: seams.statuses, Door: seams.door,
+			Host: seams.host,
 		})
 		if err != nil {
 			return nil, translateTableAt(err, in.Member, in.Kind, sitting, seams.door.refused)
 		}
 
-		return &tableOutput{Data: out.Data, Steps: out.Steps, Wallets: out.Wallets, statuses: seams.statuses}, nil
+		return &tableOutput{Data: out.Data, Steps: out.Steps, Wallets: out.Wallets, statuses: seams.statuses, host: seams.host}, nil
 	})
 }
 
@@ -367,9 +398,13 @@ func (m *Manager) NewTableStatusesForTest(ctx context.Context, sessionID, table 
 }
 
 // Give asks for a status, as a table does.
-func (g *TableStatusesForTest) Give(ctx context.Context, in *tableplay.GiveStatus) error {
+func (g *TableStatusesForTest) Give(ctx context.Context, in *giveAsk) error {
 	return g.raw.Give(ctx, in)
 }
 
 // Failure is what ended the verb for the giver, if anything did.
 func (g *TableStatusesForTest) Failure() error { return g.raw.failure() }
+
+// ReadHostForTest is the host a view is judged by when no verb runs: the
+// session's own host over no seams.
+func ReadHostForTest() tableplay.Host { return readHost() }

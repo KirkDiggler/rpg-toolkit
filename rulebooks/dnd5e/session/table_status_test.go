@@ -12,6 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -100,12 +101,12 @@ func TestATableGivesTheSitesDrunkStatus(t *testing.T) {
 
 	// IT LASTS OUTSIDE THE GAME: bob drinks, is the last one in and takes the
 	// pot, and the status is the sheet's, never a copy the game holds.
-	view, err := tableplay.ViewFor(s.sitting(), "alice")
+	view, err := tableplay.ViewFor(s.sitting(), "alice", session.ReadHostForTest())
 	require.NoError(t, err)
 	require.NotNil(t, view.Hand, "positive first: the hand is open while bob has not drunk")
 	_, err = s.drink("bob", 20)
 	require.NoError(t, err)
-	view, err = tableplay.ViewFor(s.sitting(), "alice")
+	view, err = tableplay.ViewFor(s.sitting(), "alice", session.ReadHostForTest())
 	require.NoError(t, err)
 	require.Nil(t, view.Hand, "the hand is over")
 	require.Equal(t, 1, s.holdsStatus("alice", "Drunk"), "and the status outlasts it")
@@ -116,7 +117,7 @@ func TestATableGivesTheSitesDrunkStatus(t *testing.T) {
 
 func TestAStatusTheSiteDoesNotDeclareIsRefused(t *testing.T) {
 	s := newContestScene(t)
-	s.sess.byID["sess"].Tables[0].Settings.Game.Authored.FailStatus = map[string]string{contestMove: "nonesuch"}
+	s.sess.byID["sess"].Tables[0].Settings.Game.Authored.Play.On = []game.Effect{failEffect("nonesuch")}
 
 	_, err := s.drink("alice", 3)
 	require.NoError(t, err, "a refusal of the status is no failure of the verb: the failed save stands")

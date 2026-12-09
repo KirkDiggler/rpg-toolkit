@@ -197,7 +197,7 @@ func turnLimitWords(sitting tableplay.SittingData) string {
 // notSeatedWords says why a member is refused as not seated: not at the table
 // at all, or seated but not dealt in to the hand being played.
 func notSeatedWords(member string, sitting tableplay.SittingData) string {
-	view, err := tableplay.ViewFor(sitting, member)
+	view, err := tableplay.ViewFor(sitting, member, readHost())
 	if err == nil && view.Hand != nil {
 		atTable := slices.ContainsFunc(view.Seats, func(s tableplay.SeatView) bool { return s.Member == member })
 		inHand := slices.ContainsFunc(view.Hand.Seats, func(s tableplay.HandSeatView) bool { return s.Member == member })

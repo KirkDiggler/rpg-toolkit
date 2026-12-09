@@ -47,8 +47,6 @@ type tableStatuses struct {
 	fault error
 }
 
-var _ tableplay.Statuses = &tableStatuses{}
-
 // The fixed reasons a table's give is refused for.
 const (
 	reasonNotDeclared = "it is not a status this place gives"
@@ -67,7 +65,7 @@ func (r refusedStatus) Error() string { return r.reason }
 // Give asks for the status the game names for a member, and keeps it to give.
 // The status must be one the site declares (one a line or a creature's state of
 // the site can give), and the rules must take it for the member now.
-func (s *tableStatuses) Give(ctx context.Context, in *tableplay.GiveStatus) error {
+func (s *tableStatuses) Give(ctx context.Context, in *giveAsk) error {
 	// A CONTEXT THAT ENDED IS A FAILURE OF THE VERB, never a refusal of the status
 	// ("could not be given just now" would leave the failed save standing on a
 	// move the host then cannot finish). The table treats every error from Give as
@@ -156,27 +154,35 @@ type tableSeams struct {
 	teller   tableTeller
 	door     *tableDoor
 	statuses *tableStatuses
+	// host is the one Host every verb and every view of this scope is handed.
+	host tableplay.Host
 }
 
 // tableSeamsFor builds the seams of one verb on one table.
 func (m *Manager) tableSeamsFor(scope *writeScope, sheets sheetStore, held *pendingSheets, table string) *tableSeams {
 	dice := &diceSeam{roller: m.dice}
 
+	checker := m.newTableChecker(scope, sheets, held, dice)
+	door := &tableDoor{scope: scope, sheets: sheets, held: held,
+		others: func(ctx context.Context, payer string) ([]resolution.Participant, error) {
+			return m.othersOf(ctx, scope, sheets, held, payer, true)
+		}}
+	statuses := &tableStatuses{m: m, scope: scope, table: table}
+
 	return &tableSeams{
 		dice: dice,
 		// THE CHECKER every verb that plays guards on takes: a guard's answer
 		// watches or turns needs it (refused up front otherwise), and a guard's
 		// watch or turn is rolled through it, as a player's is.
-		checker: m.newTableChecker(scope, sheets, held, dice),
+		checker: checker,
 		// THE TELLER: each guard seat is told what a player in his seat would be
 		// told, through his own machine (table_teller.go).
 		teller: tableTeller{enc: scope.enc, dice: dice},
 		// THE DOOR every verb takes: coin is paid at it, from the sheets this verb
 		// holds, and lands only when the verb returns nil (table_door.go).
-		door: &tableDoor{scope: scope, sheets: sheets, held: held,
-			others: func(ctx context.Context, payer string) ([]resolution.Participant, error) {
-				return m.othersOf(ctx, scope, sheets, held, payer, true)
-			}},
-		statuses: &tableStatuses{m: m, scope: scope, table: table},
+		door:     door,
+		statuses: statuses,
+		// THE HOST is the one object over all three.
+		host: newTableHost(checker, door, statuses),
 	}
 }

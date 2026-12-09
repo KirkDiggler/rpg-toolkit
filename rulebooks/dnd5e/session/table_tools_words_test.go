@@ -23,7 +23,7 @@ func TestABarredSitIsToldInWords(t *testing.T) {
 	s.move("alice", session.TableMoveSit)
 	seated := len(s.sitting().Seats)
 
-	barred, err := tableplay.Bar(context.Background(), &tableplay.BarInput{Data: s.sitting(), Member: "bob", Door: s.expectDoor()})
+	barred, err := tableplay.Bar(context.Background(), &tableplay.BarInput{Data: s.sitting(), Member: "bob", Host: s.expectDoor()})
 	require.NoError(t, err)
 	s.sess.byID["sess"].Tables[0] = barred.Data
 
@@ -36,7 +36,7 @@ func TestAClosedTableIsToldInWords(t *testing.T) {
 	s := newTableScene(t)
 	s.move("alice", session.TableMoveSit)
 
-	closed, err := tableplay.Close(context.Background(), &tableplay.CloseInput{Data: s.sitting(), Door: s.expectDoor()})
+	closed, err := tableplay.Close(context.Background(), &tableplay.CloseInput{Data: s.sitting(), Host: s.expectDoor()})
 	require.NoError(t, err)
 	s.sess.byID["sess"].Tables[0] = closed.Data
 

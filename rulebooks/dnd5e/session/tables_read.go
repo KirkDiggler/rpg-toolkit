@@ -72,7 +72,7 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 		if fromBeforeTheChange(sitting) {
 			return nil, fmt.Errorf("tables: %w", tableRefusal(ErrTableFromBeforeTheChange, tableFromBeforeWords))
 		}
-		view, err := viewWithPurses(enc, data, sitting, in.Member)
+		view, err := viewWithPurses(enc, data, sitting, in.Member, readHost())
 		if err != nil {
 			return nil, fmt.Errorf("tables: %w: %v", ErrInvalidSession, err)
 		}

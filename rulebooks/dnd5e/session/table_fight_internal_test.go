@@ -118,7 +118,7 @@ func TestAFightElsewhereLeavesTheHandAlone(t *testing.T) {
 	_, err := h.ask("alice", "hall-table", TableMoveDeal)
 	require.NoError(t, err, "a hand is dealt")
 	before := h.sitting()
-	view, err := tableplay.ViewOf(before)
+	view, err := tableplay.ViewOf(before, readHost())
 	require.NoError(t, err)
 	require.NotNil(t, view.Hand, "precondition: a hand is open")
 	stepsBefore := len(h.steps("alice"))

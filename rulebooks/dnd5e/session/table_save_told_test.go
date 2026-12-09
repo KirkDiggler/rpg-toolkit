@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -158,7 +159,7 @@ func TestAGuardsWorkingIsInTheRecordOnly(t *testing.T) {
 
 func TestARefusedStatusIsTheRecordsAlone(t *testing.T) {
 	s := newContestScene(t)
-	s.sess.byID["sess"].Tables[0].Settings.Game.Authored.FailStatus = map[string]string{contestMove: "nonesuch"}
+	s.sess.byID["sess"].Tables[0].Settings.Game.Authored.Play.On = []game.Effect{failEffect("nonesuch")}
 	_, err := s.drink("alice", 3)
 	require.NoError(t, err)
 

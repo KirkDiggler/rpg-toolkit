@@ -80,8 +80,8 @@ func TestACheatWithNoUseLeftIsToldByItsName(t *testing.T) {
 	s := newTableScene(t)
 	door := aDoor(t, s)
 	ctx := context.Background()
-	use := func() *tableplay.PayAsk {
-		return &tableplay.PayAsk{
+	use := func() *session.PayAskT {
+		return &session.PayAskT{
 			Member: "bob", Key: "palm", Budget: noneLeft{key: "palm-uses"},
 			Profile: &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{"palm-uses": 1}},
 		}
