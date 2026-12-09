@@ -116,11 +116,49 @@ func (r Rules) checkNoPieces() error {
 	if len(r.Verbs) > 0 {
 		return badRules("Verbs[0].Move %q has piece verbs, and Pieces has no pieces", r.Verbs[0].Move)
 	}
+	for i, m := range r.Play.Moves {
+		if err := noCountTests(fmt.Sprintf("Play.Moves[%d].When", i), m.When); err != nil {
+			return err
+		}
+	}
+	if err := noCountsInSteps("Play.Steps", r.Play.Steps); err != nil {
+		return err
+	}
 	moves := map[string]game.Move{}
 	for _, m := range r.Play.Moves {
 		moves[m.Name] = m
 	}
 	return checkSteps(r.Play.Steps, moves, map[string]bool{})
+}
+
+// noCountsInSteps refuses a Done or Until test that reads a count, at any depth.
+// A game with no pieces hands the game no counts, so such a test would leave
+// every move refused once the stakes were taken. A test is read in exactly three
+// places of a definition: a move's When, a step's Done and a step's Until.
+func noCountsInSteps(at string, steps []game.Step) error {
+	for i, s := range steps {
+		here := fmt.Sprintf("%s[%d]", at, i)
+		if err := noCountTests(here+".Done", s.Done); err != nil {
+			return err
+		}
+		if err := noCountTests(here+".Until", s.Until); err != nil {
+			return err
+		}
+		if err := noCountsInSteps(here+".Steps", s.Steps); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func noCountTests(at string, tests []game.Test) error {
+	for i, test := range tests {
+		switch test.Kind {
+		case game.TestHolds, game.TestEmpty, game.TestNotEmpty:
+			return badRules("%s[%d] reads count %q, and Pieces has no pieces to count", at, i, test.Count)
+		}
+	}
+	return nil
 }
 
 func (r Rules) checkVerbs(i int, v MoveVerbs, places map[string]bool, moves map[string]game.Move, seen map[string]bool) error {
