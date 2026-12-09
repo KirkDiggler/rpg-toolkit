@@ -100,6 +100,11 @@ const (
 	// modifiers: Seat, Move and Total as the saved step, and the working in Roll.
 	// Told to the saver alone; RECORD ONLY for a guard.
 	StepSaveWorking StepKind = "save_working"
+	// StepNothingApplied is a change the host made and that applied nothing (a
+	// creature immune to the status, or already holding it): Seat is who, Move the
+	// move, Detail a fixed sentence naming the kind and what the game wrote. The
+	// failed save stands. RECORD ONLY: nobody is told.
+	StepNothingApplied StepKind = "nothing_applied"
 	// StepStatusRefused is the host refusing a status a failed save asked for:
 	// Seat is who, Move the move, Detail the status and the host's reason. The
 	// failed save stands. RECORD ONLY: nobody is told.

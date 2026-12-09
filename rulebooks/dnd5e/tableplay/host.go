@@ -85,9 +85,13 @@ type Verdict struct {
 }
 
 // Done is a change's answer. Refused is empty when it was made, and otherwise
-// the reason, in words, from the host.
+// the reason, in words, from the host. NothingApplied says the host made the change
+// and it applied nothing: a creature immune to the status, or already holding it. It
+// is neither a refusal nor a fault: the table records it in a fixed sentence and goes
+// on, and nobody is refused or folded for it.
 type Done struct {
-	Refused string
+	Refused        string
+	NothingApplied bool
 }
 
 // lists says whether the host lists the kind.

@@ -98,6 +98,15 @@ func (w *work) doEffects(ctx context.Context, member, move string) error {
 		case done == nil:
 			w.faults = append(w.faults, Fault{Member: member, Move: move, Kind: r.Kind, Err: fmt.Errorf("the host answered nothing to %s", r.Kind)})
 			reason = fmt.Sprintf("the host could not make %q (%s): the change was not made", r.Kind, r.Body)
+		case done.NothingApplied:
+			// MADE, AND NOTHING APPLIED: no refusal, no fault, a fixed sentence.
+			if err := w.stepFor(Step{
+				Kind: StepNothingApplied, Seat: member, Move: move, RecordOnly: true,
+				Detail: []string{fmt.Sprintf("the host made %q (%s) and applied nothing", r.Kind, r.Body)},
+			}, sight{}); err != nil {
+				return err
+			}
+			continue
 		default:
 			reason = done.Refused // the host's own sentence, kept as it wrote it
 		}
