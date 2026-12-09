@@ -86,6 +86,10 @@ const (
 	// StepSpotted is a player seat that beat the cheat being told who turned.
 	// Told to that seat alone.
 	StepSpotted StepKind = "spotted"
+	// StepWatchNext is a seat marking itself, between hands, to watch the next
+	// hand. Told to that seat alone: no other seat is told it, and no roll is
+	// made yet.
+	StepWatchNext StepKind = "watch_next"
 )
 
 // WalletChange is what the host must add to or take from a player's wallet.
