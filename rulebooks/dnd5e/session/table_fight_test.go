@@ -63,12 +63,14 @@ func newGamblerlessSite(t *testing.T) *tableScene { return machineSite(t) }
 // and strike the target: a real fight, through the session's own verbs.
 func (s *tableScene) strikeBy(striker, target string) {
 	s.t.Helper()
-	_, err := s.mgr.Move(context.Background(), &session.MoveInput{
-		Session: "sess", Member: striker, Path: []spatial.Position{{X: -5, Y: 10}},
-	})
-	require.NoError(s.t, err, "%s walks beside the guards", striker)
+	if target != "guard-2" { // carol already stands beside guard-2; guard-1 is a step away
+		_, err := s.mgr.Move(context.Background(), &session.MoveInput{
+			Session: "sess", Member: striker, Path: []spatial.Position{{X: -5, Y: 10}},
+		})
+		require.NoError(s.t, err, "%s walks beside the guards", striker)
+	}
 	attack := currentDeclaration(s.t, s.mgr, "sess", striker, session.VerbAttack)
-	_, err = s.mgr.Attack(context.Background(), &session.AttackInput{
+	_, err := s.mgr.Attack(context.Background(), &session.AttackInput{
 		Session: "sess", Attacker: striker, Target: target, DeclarationID: attack.ID,
 	})
 	require.NoError(s.t, err, "%s strikes %s: the fight begins", striker, target)
@@ -462,4 +464,61 @@ func TestAFailedVerbCallsNothingOff(t *testing.T) {
 		require.NotNil(t, mustView(t, s.sitting()).Hand, "the hand is still open")
 	}
 	require.True(t, reached, "the failure was injected inside the call-off at some ask of the strike")
+}
+
+// mixedFactionSite is the table site with guard-2 of a faction of his own,
+// neutral to the party: a strike on one guard then leaves the other out of the fight.
+func mixedFactionSite(t *testing.T) *tableScene {
+	t.Helper()
+
+	return machineSite(t,
+		"  - {id: garrison}\ndispositions:\n",
+		"  - {id: garrison}\n  - {id: wanderers}\ndispositions:\n  - between: [wanderers, party]\n    stance: neutral\n",
+		guard2Own, "      guard-2:\n        faction: wanderers\n        options:\n          - use: the-gifts\n",
+	)
+}
+
+// calledOffActs is every called_off act each of alice, bob and carol holds.
+func calledOffActs(t *testing.T, s *tableScene) map[string][]session.TableStepAct {
+	t.Helper()
+	out := map[string][]session.TableStepAct{}
+	for _, who := range []string{"alice", "bob", "carol"} {
+		for _, act := range tableActs(t, s.mgr, who) {
+			if act.Step.Kind == tableplay.StepCalledOff {
+				out[who] = append(out[who], act)
+			}
+		}
+	}
+
+	return out
+}
+
+// THE CALL-OFF NAMES NO FIGHTER: a seat out of sight of the fight reads the
+// step in the same words, and the same `By`, whoever is fighting. The two
+// fights differ in who is in them (guard-1 and the garrison, or guard-2 alone
+// of the guards); every seat and every field of what each is told is the same.
+func TestTheCallOffNamesNoFighterToAnySeat(t *testing.T) {
+	read := func(striked string) map[string][]session.TableStepAct {
+		s := mixedFactionSite(t)
+		for _, who := range []string{"alice", "bob"} {
+			_, err := s.rawMove(who, session.TableMoveSit)
+			require.NoError(t, err)
+		}
+		_, err := s.rawMove("alice", session.TableMoveDeal)
+		require.NoError(t, err)
+		s.strikeBy("carol", striked)
+		require.Equal(t, striked == "guard-1", s.inAFight("guard-1"), "precondition: who is in the fight differs")
+		require.Equal(t, striked == "guard-2", s.inAFight("guard-2"))
+
+		return calledOffActs(t, s)
+	}
+	first, second := read("guard-1"), read("guard-2")
+	for _, who := range []string{"alice", "bob", "carol"} {
+		require.Len(t, first[who], 1, "positive first: %s is told the call-off", who)
+		require.Len(t, second[who], 1)
+		a, b := first[who][0], second[who][0]
+		require.Equal(t, a.By, b.By, "%s: the actor is the same whoever fights", who)
+		require.Empty(t, a.Step.Seat, "the step names no seat")
+		require.Equal(t, asJSON(t, a.Step), asJSON(t, b.Step), "%s: every field of the step is the same", who)
+	}
 }
