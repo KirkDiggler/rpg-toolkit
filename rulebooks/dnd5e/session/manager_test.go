@@ -50,13 +50,19 @@ func copyOf[T any](in *T) (*T, error) {
 type fakeSessions struct {
 	byID  map[string]*session.SessionData
 	saves int
+	// honorCtx makes every call fail with the context's error once it has ended,
+	// as a real store does.
+	honorCtx bool
 }
 
 func newFakeSessions() *fakeSessions {
 	return &fakeSessions{byID: map[string]*session.SessionData{}}
 }
 
-func (f *fakeSessions) GetSession(_ context.Context, id string) (*session.SessionData, error) {
+func (f *fakeSessions) GetSession(ctx context.Context, id string) (*session.SessionData, error) {
+	if err := f.ctxDone(ctx); err != nil {
+		return nil, err
+	}
 	data, ok := f.byID[id]
 	if !ok {
 		return nil, session.ErrNotFound
@@ -64,7 +70,10 @@ func (f *fakeSessions) GetSession(_ context.Context, id string) (*session.Sessio
 	return copyOf(data)
 }
 
-func (f *fakeSessions) SaveSession(_ context.Context, data *session.SessionData) error {
+func (f *fakeSessions) SaveSession(ctx context.Context, data *session.SessionData) error {
+	if err := f.ctxDone(ctx); err != nil {
+		return err
+	}
 	f.saves++
 	f.byID[data.ID] = data
 	return nil
@@ -75,13 +84,18 @@ type fakeEncounters struct {
 	byID    map[string]*encounter.EncounterData
 	saves   int
 	records int
+	// honorCtx: see fakeSessions.
+	honorCtx bool
 }
 
 func newFakeEncounters() *fakeEncounters {
 	return &fakeEncounters{byID: map[string]*encounter.EncounterData{}}
 }
 
-func (f *fakeEncounters) GetEncounter(_ context.Context, id string) (*encounter.EncounterData, error) {
+func (f *fakeEncounters) GetEncounter(ctx context.Context, id string) (*encounter.EncounterData, error) {
+	if err := f.ctxDone(ctx); err != nil {
+		return nil, err
+	}
 	data, ok := f.byID[id]
 	if !ok {
 		return nil, session.ErrNotFound
@@ -89,7 +103,10 @@ func (f *fakeEncounters) GetEncounter(_ context.Context, id string) (*encounter.
 	return copyOf(data)
 }
 
-func (f *fakeEncounters) SaveEncounter(_ context.Context, id string, data *encounter.EncounterData) error {
+func (f *fakeEncounters) SaveEncounter(ctx context.Context, id string, data *encounter.EncounterData) error {
+	if err := f.ctxDone(ctx); err != nil {
+		return err
+	}
 	f.saves++
 	if previous, ok := f.byID[id]; ok {
 		before, after := storedNextSeq(previous), storedNextSeq(data)
@@ -136,6 +153,9 @@ type fakeCharacters struct {
 	// failOn makes a member's sheet fail to load at exactly that ask of it (counted
 	// in asked) and at no other: a repository that blips once. Nil never fails.
 	failOn map[string]int
+
+	// honorCtx: see fakeSessions.
+	honorCtx bool
 }
 
 func newFakeCharacters(chars ...*character.Data) *fakeCharacters {
@@ -172,7 +192,10 @@ func withFreeReactions(c *character.Data) *character.Data {
 	return c
 }
 
-func (f *fakeCharacters) GetCharacter(_ context.Context, id string) (*character.Data, error) {
+func (f *fakeCharacters) GetCharacter(ctx context.Context, id string) (*character.Data, error) {
+	if err := f.ctxDone(ctx); err != nil {
+		return nil, err
+	}
 	f.loads++
 	f.asked[id]++
 	if from, down := f.failFrom[id]; down && f.asked[id] >= from {
@@ -203,7 +226,10 @@ func cloneCharacter(in *character.Data) *character.Data {
 	return &out
 }
 
-func (f *fakeCharacters) SaveCharacter(_ context.Context, data *character.Data) error {
+func (f *fakeCharacters) SaveCharacter(ctx context.Context, data *character.Data) error {
+	if err := f.ctxDone(ctx); err != nil {
+		return err
+	}
 	f.saves++
 	f.byID[data.ID] = data
 	return nil
@@ -482,5 +508,29 @@ func conditionByRef(t *testing.T, stored []json.RawMessage, ref string) json.Raw
 			return raw
 		}
 	}
+	return nil
+}
+
+func (f *fakeSessions) ctxDone(ctx context.Context) error {
+	if f.honorCtx {
+		return ctx.Err()
+	}
+
+	return nil
+}
+
+func (f *fakeEncounters) ctxDone(ctx context.Context) error {
+	if f.honorCtx {
+		return ctx.Err()
+	}
+
+	return nil
+}
+
+func (f *fakeCharacters) ctxDone(ctx context.Context) error {
+	if f.honorCtx {
+		return ctx.Err()
+	}
+
 	return nil
 }
