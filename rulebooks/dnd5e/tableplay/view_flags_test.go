@@ -32,11 +32,11 @@ func (s *WatchSuite) TestTheViewListsOnlyTheCheatsThisTableAllows() {
 	data, _ := s.scene([]string{"ana", "bo"}, func(x *tableplay.Settings) { two(x); x.Cheats = []string{"Switch"} })
 
 	for _, viewer := range []string{"ana", "bo", "guard-a", ""} {
-		view, err := tableplay.ViewFor(data, viewer)
+		view, err := tableplay.ViewFor(data, viewer, allKinds)
 		s.Require().NoError(err)
 		s.Equal([]tableplay.Cheat{{Name: "Switch", Kind: "turn", Skill: "stealth"}}, view.Cheats, "viewer %q", viewer)
 	}
-	whole, err := tableplay.ViewOf(data)
+	whole, err := tableplay.ViewOf(data, allKinds)
 	s.Require().NoError(err)
 	s.Equal([]tableplay.Cheat{{Name: "Switch", Kind: "turn", Skill: "stealth"}}, whole.Cheats)
 
@@ -48,7 +48,7 @@ func (s *WatchSuite) TestTheViewListsOnlyTheCheatsThisTableAllows() {
 	s.Equal(whole.Cheats, watched.Steps[0].View.Cheats)
 
 	none, _ := s.scene([]string{"ana", "bo"}, func(x *tableplay.Settings) { two(x); x.Cheats = nil })
-	view, err := tableplay.ViewFor(none, "ana")
+	view, err := tableplay.ViewFor(none, "ana", allKinds)
 	s.Require().NoError(err)
 	s.Empty(view.Cheats)
 	var top map[string]json.RawMessage
@@ -58,21 +58,21 @@ func (s *WatchSuite) TestTheViewListsOnlyTheCheatsThisTableAllows() {
 
 func (s *WatchSuite) TestMyOwnSeatSaysIAmWatching() {
 	data, c := s.scene([]string{"ana", "bo"}, nil)
-	before, err := tableplay.ViewFor(data, "bo")
+	before, err := tableplay.ViewFor(data, "bo", allKinds)
 	s.Require().NoError(err)
 	s.False(seatOf(s, before, "bo").Watching, "before I watch")
 
 	watched, err := s.watch(data, "bo", c)
 	s.Require().NoError(err)
 
-	mine, err := tableplay.ViewFor(watched.Data, "bo")
+	mine, err := tableplay.ViewFor(watched.Data, "bo", allKinds)
 	s.Require().NoError(err)
 	s.True(seatOf(s, mine, "bo").Watching, "my own view says I am watching")
 	s.False(seatOf(s, mine, "bo").Turned)
 	s.True(seatOf(s, watched.Steps[0].View, "bo").Watching, "so does the step told to me")
 
 	// and a seat that did not watch says so, even while another seat does.
-	hers, err := tableplay.ViewFor(watched.Data, "ana")
+	hers, err := tableplay.ViewFor(watched.Data, "ana", allKinds)
 	s.Require().NoError(err)
 	s.False(seatOf(s, hers, "ana").Watching, "ana did not watch")
 }
@@ -81,16 +81,16 @@ func (s *WatchSuite) TestAnotherSeatNeverSaysItIsWatching() {
 	data, c := s.scene([]string{"ana", "bo"}, nil)
 	watched, err := s.watch(data, "bo", c)
 	s.Require().NoError(err)
-	mine, err := tableplay.ViewFor(watched.Data, "bo")
+	mine, err := tableplay.ViewFor(watched.Data, "bo", allKinds)
 	s.Require().NoError(err)
 	s.Require().True(seatOf(s, mine, "bo").Watching, "she is watching")
 
 	for _, viewer := range []string{"ana", "guard-a", ""} {
-		theirs, err := tableplay.ViewFor(watched.Data, viewer)
+		theirs, err := tableplay.ViewFor(watched.Data, viewer, allKinds)
 		s.Require().NoError(err)
 		s.False(seatOf(s, theirs, "bo").Watching, "viewer %q", viewer)
 	}
-	whole, err := tableplay.ViewOf(watched.Data)
+	whole, err := tableplay.ViewOf(watched.Data, allKinds)
 	s.Require().NoError(err)
 	s.False(seatOf(s, whole, "bo").Watching, "the whole truth sets no flag")
 
@@ -112,14 +112,14 @@ func (s *WatchSuite) TestAnotherSeatNeverSaysItIsWatching() {
 
 func (s *WatchSuite) TestMyOwnSeatSaysIHaveTurned() {
 	data, c := s.scene([]string{"ana", "bo"}, nil)
-	before, err := tableplay.ViewFor(data, "ana")
+	before, err := tableplay.ViewFor(data, "ana", allKinds)
 	s.Require().NoError(err)
 	s.False(seatOf(s, before, "ana").Turned)
 
 	out, err := s.turn(data, c)
 	s.Require().NoError(err)
 
-	mine, err := tableplay.ViewFor(out.Data, "ana")
+	mine, err := tableplay.ViewFor(out.Data, "ana", allKinds)
 	s.Require().NoError(err)
 	s.True(seatOf(s, mine, "ana").Turned, "my own view says I turned")
 	s.False(seatOf(s, mine, "ana").Watching)
@@ -131,16 +131,16 @@ func (s *WatchSuite) TestAnotherSeatNeverSaysItHasTurned() {
 	c.passive["bo"] = 13
 	out, err := s.turn(data, c)
 	s.Require().NoError(err)
-	mine, err := tableplay.ViewFor(out.Data, "ana")
+	mine, err := tableplay.ViewFor(out.Data, "ana", allKinds)
 	s.Require().NoError(err)
 	s.Require().True(seatOf(s, mine, "ana").Turned, "she has turned")
 
 	for _, viewer := range []string{"bo", "guard-a", ""} {
-		theirs, err := tableplay.ViewFor(out.Data, viewer)
+		theirs, err := tableplay.ViewFor(out.Data, viewer, allKinds)
 		s.Require().NoError(err)
 		s.False(seatOf(s, theirs, "ana").Turned, "viewer %q", viewer)
 	}
-	whole, err := tableplay.ViewOf(out.Data)
+	whole, err := tableplay.ViewOf(out.Data, allKinds)
 	s.Require().NoError(err)
 	s.False(seatOf(s, whole, "ana").Turned)
 
@@ -182,7 +182,7 @@ func (s *WatchSuite) TestTheSpottedViewCarriesNoFlagOfTheSpotters() {
 	s.Require().NoError(err)
 	held := tableplay.WithMade(watched.Data, "bo", 1)
 
-	mine, err := tableplay.ViewFor(held, "bo")
+	mine, err := tableplay.ViewFor(held, "bo", allKinds)
 	s.Require().NoError(err)
 	s.True(seatOf(s, mine, "bo").Watching, "bo's own view says she watched")
 	s.True(seatOf(s, mine, "bo").Turned, "and that she turned")

@@ -286,18 +286,18 @@ func (s *CupSuite) rolledWith(data tableplay.SittingData, roller tableplay.Rolle
 func (s *CupSuite) TestViewForHidesOnlyOthersFaces() {
 	data := s.rolled(s.beatOf(3)).Data
 
-	hers, err := tableplay.ViewFor(data, "ana")
+	hers, err := tableplay.ViewFor(data, "ana", allKinds)
 	s.Require().NoError(err)
 	s.True(hers.Hand.Seats[2].UnderCup)
 	s.Equal([]int{3, 3, 3, 1, 1}, hers.Hand.Seats[2].Rolled)
 
-	theirs, err := tableplay.ViewFor(data, "guard-a")
+	theirs, err := tableplay.ViewFor(data, "guard-a", allKinds)
 	s.Require().NoError(err)
 	s.True(theirs.Hand.Seats[2].UnderCup, "the cup is down for them too")
 	s.Nil(theirs.Hand.Seats[2].Rolled)
 	s.Equal(hers.Hand.Seats[0], theirs.Hand.Seats[0], "a guard's kept faces are public")
 
-	whole, err := tableplay.ViewOf(data)
+	whole, err := tableplay.ViewOf(data, allKinds)
 	s.Require().NoError(err)
 	s.Equal([]int{3, 3, 3, 1, 1}, whole.Hand.Seats[2].Rolled, "ViewOf stays the whole truth")
 	// her view is the whole truth plus exactly her own offers.
@@ -369,11 +369,11 @@ func (s *CupSuite) TestSomeoneElseCannotShowAnotherSeatsRoll() {
 func (s *CupSuite) TestANegativeBeatIsRefused() {
 	settings := messHall()
 	settings.Game.RollBeatSeconds = -1
-	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	s.Require().ErrorIs(err, tableplay.ErrBadSettings)
 
 	settings.Game.RollBeatSeconds = 3
-	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	s.Require().NoError(err, "a positive beat is accepted")
 	s.Contains(marshal(s.T(), out.Data.Settings.Game), `"roll_beat_seconds":3`)
 }

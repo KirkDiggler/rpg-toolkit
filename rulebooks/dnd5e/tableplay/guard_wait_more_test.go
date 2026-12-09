@@ -151,7 +151,7 @@ func TestAGuardsWaitingRollIsSeenByNobody(t *testing.T) {
 	require.Equal(t, dealtAt.Add(3*time.Second), offer.NotBefore, "positive first: the table is told for how long")
 
 	for _, viewer := range []string{"ana", "bo", "stranger", ""} {
-		view, err := tableplay.ViewFor(w.data, viewer)
+		view, err := tableplay.ViewFor(w.data, viewer, allKinds)
 		require.NoError(t, err)
 		var seen bool
 		for _, seat := range view.Hand.Seats {

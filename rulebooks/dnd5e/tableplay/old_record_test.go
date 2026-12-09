@@ -25,7 +25,7 @@ func TestAnOldSittingWithWatchTurnsOrTurnedIsRefusedByName(t *testing.T) {
 	checker.totals["ana|perception"] = []int{12}
 	watched, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Host: tableplay.HostOf(checker, openDoor(), nil), Data: data, Member: "ana"})
 	require.NoError(t, err)
-	_, err = tableplay.ViewOf(watched.Data)
+	_, err = tableplay.ViewOf(watched.Data, allKinds)
 	require.NoError(t, err)
 	t.Run("the old keys are not written", func(t *testing.T) {
 		var written map[string]json.RawMessage
@@ -48,7 +48,7 @@ func TestAnOldSittingWithWatchTurnsOrTurnedIsRefusedByName(t *testing.T) {
 			var old tableplay.SittingData
 			require.NoError(t, json.Unmarshal(mustJSON(t, raw), &old))
 
-			_, err := tableplay.ViewOf(old)
+			_, err := tableplay.ViewOf(old, allKinds)
 			require.ErrorIs(t, err, handplay.ErrInvalidData)
 			require.ErrorIs(t, err, tablegame.ErrInvalidData)
 			require.ErrorContains(t, err, `"`+key+`"`, "refused by the key's name")
@@ -87,7 +87,7 @@ func TestAWatchRollTheGameDoesNotAgreeWithIsRefusedByName(t *testing.T) {
 	checker.totals["ana|perception"] = []int{12}
 	watched, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Host: tableplay.HostOf(checker, openDoor(), nil), Data: dealt.Data, Member: "ana"})
 	require.NoError(t, err)
-	_, err = tableplay.ViewOf(watched.Data)
+	_, err = tableplay.ViewOf(watched.Data, allKinds)
 	require.NoError(t, err, "positive first: a working that agrees with the game loads")
 
 	var raw map[string]json.RawMessage
@@ -107,7 +107,7 @@ func TestAWatchRollTheGameDoesNotAgreeWithIsRefusedByName(t *testing.T) {
 			bad["watch_rolls"] = json.RawMessage(tc.rolls)
 			var d tableplay.SittingData
 			require.NoError(t, json.Unmarshal(mustJSON(t, bad), &d))
-			_, err := tableplay.ViewOf(d)
+			_, err := tableplay.ViewOf(d, allKinds)
 			require.ErrorIs(t, err, tablegame.ErrInvalidData)
 			require.ErrorContains(t, err, tc.says)
 			require.ErrorContains(t, err, "watch")

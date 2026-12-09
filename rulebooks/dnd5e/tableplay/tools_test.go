@@ -35,7 +35,7 @@ func (s *WatchSuite) unseat(data tableplay.SittingData, member string) (*tablepl
 }
 
 func handMembersOf(s *WatchSuite, data tableplay.SittingData) []string {
-	view, err := tableplay.ViewOf(data)
+	view, err := tableplay.ViewOf(data, allKinds)
 	s.Require().NoError(err)
 	var out []string
 	for _, seat := range view.Hand.Seats {
@@ -56,7 +56,7 @@ func (s *WatchSuite) TestFoldSeatFoldsAGuardFromOutside() {
 	s.Equal("guard-a", out.Steps[0].Seat)
 	s.NotContains(handMembersOf(s, out.Data), "guard-a")
 	s.Contains(out.Data.Seats, core.EntityID("guard-a"), "it stays seated")
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	s.Require().NoError(err)
 	s.Equal(80, view.Hand.Pot, "its stake stays in the pot")
 	s.Equal(280, s.door.purses["guard-a"])
@@ -71,7 +71,7 @@ func (s *WatchSuite) TestUnseatTakesAPlayerOffMidHand() {
 	for _, seat := range out.Data.Seats {
 		s.NotEqual("bo", string(seat))
 	}
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	s.Require().NoError(err)
 	s.Equal(80, view.Hand.Pot, "his stake stays in the pot")
 	s.Empty(out.Wallets)
@@ -161,7 +161,7 @@ func (s *WatchSuite) TestAwardPaysFromThePot() {
 	s.Require().NotNil(paid)
 	s.Equal(30, paid.Amount)
 	s.Equal("ana", paid.Seat)
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	s.Require().NoError(err)
 	s.Equal(50, view.Hand.Pot)
 
@@ -201,7 +201,7 @@ func (s *WatchSuite) TestFineIntoThePotGrowsThePot() {
 		Data: data, Member: "ana", Amount: 25, To: tableplay.ToPot, Host: tableplay.HostOf(nil, s.door, nil),
 	})
 	s.Require().NoError(err)
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	s.Require().NoError(err)
 	s.Equal(105, view.Hand.Pot)
 	s.Equal([]tableplay.WalletChange{{Member: "ana", Delta: -25}}, s.door.with(out.Wallets))

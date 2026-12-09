@@ -19,7 +19,7 @@ func betweenHands(t *testing.T) (*waiting, tableplay.SittingData) {
 	w := newWaiting(t, "")
 	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: w.data, Host: tableplay.HostOf(nil, w.door, nil)})
 	require.NoError(t, err)
-	_, err = tableplay.ViewOf(called.Data)
+	_, err = tableplay.ViewOf(called.Data, allKinds)
 	require.NoError(t, err, "positive first: the table between hands loads")
 
 	return w, called.Data
@@ -67,7 +67,7 @@ func TestWatchBetweenHandsMarksTheNextHand(t *testing.T) {
 
 func offersWatch(t *testing.T, data tableplay.SittingData, viewer string) bool {
 	t.Helper()
-	view, err := tableplay.ViewFor(data, viewer)
+	view, err := tableplay.ViewFor(data, viewer, allKinds)
 	require.NoError(t, err)
 	for _, move := range view.Offered {
 		if move.Name == "watch" {
@@ -110,13 +110,13 @@ func TestWatchBetweenHandsIsOffered(t *testing.T) {
 // watching the next hand, so the screen can show the button pressed.
 func TestMyOwnViewSaysMyWatchIsSetForTheNextHand(t *testing.T) {
 	w, data := betweenHands(t)
-	before, err := tableplay.ViewFor(data, "ana")
+	before, err := tableplay.ViewFor(data, "ana", allKinds)
 	require.NoError(t, err)
 	require.False(t, before.WatchingNext, "positive first: not set until he presses it")
 
 	marked, err := watchAs(data, "ana", w.checker)
 	require.NoError(t, err)
-	mine, err := tableplay.ViewFor(marked.Data, "ana")
+	mine, err := tableplay.ViewFor(marked.Data, "ana", allKinds)
 	require.NoError(t, err)
 	require.True(t, mine.WatchingNext, "my own view says it is set")
 }
@@ -131,23 +131,23 @@ func TestNoOtherSeatLearnsThatAPlayerMarkedHisWatch(t *testing.T) {
 	marked, err := watchAs(data, "ana", w.checker)
 	require.NoError(t, err)
 
-	mine, err := tableplay.ViewFor(marked.Data, "ana")
+	mine, err := tableplay.ViewFor(marked.Data, "ana", allKinds)
 	require.NoError(t, err)
 	require.True(t, mine.WatchingNext, "positive first: my own view carries it")
 	require.Equal(t, []string{"ana"}, marked.Steps[0].Told, "and my own step is told to me")
 
 	for _, viewer := range []string{"bo", "guard-a", "zed", ""} {
-		theirs, err := tableplay.ViewFor(marked.Data, viewer)
+		theirs, err := tableplay.ViewFor(marked.Data, viewer, allKinds)
 		require.NoError(t, err)
 		require.False(t, theirs.WatchingNext, "viewer %q", viewer)
-		before, err := tableplay.ViewFor(data, viewer)
+		before, err := tableplay.ViewFor(data, viewer, allKinds)
 		require.NoError(t, err)
 		require.Equal(t, marshal(t, before), marshal(t, theirs), "viewer %q sees the table exactly as before ana pressed it", viewer)
 	}
-	whole, err := tableplay.ViewOf(marked.Data)
+	whole, err := tableplay.ViewOf(marked.Data, allKinds)
 	require.NoError(t, err)
 	require.False(t, whole.WatchingNext, "the whole truth sets no flag")
-	before, err := tableplay.ViewOf(data)
+	before, err := tableplay.ViewOf(data, allKinds)
 	require.NoError(t, err)
 	require.Equal(t, marshal(t, before), marshal(t, whole), "and reads as it did before the press (history included)")
 
@@ -212,7 +212,7 @@ func TestAWatchChosenBetweenHandsIsRolledAtTheDeal(t *testing.T) {
 	require.Equal(t, []string{"ana"}, out.Steps[watched].Told)
 	require.Equal(t, 17, out.Steps[watched].Total)
 	require.Less(t, watched, stepIndex(out.Steps, tableplay.StepRolled), "before anyone's roll")
-	mine, err := tableplay.ViewFor(out.Data, "ana")
+	mine, err := tableplay.ViewFor(out.Data, "ana", allKinds)
 	require.NoError(t, err)
 	require.True(t, mine.Hand.Seats[indexOfSeat(mine.Hand.Seats, "ana")].Watching, "and he is watching this hand")
 }
@@ -397,7 +397,7 @@ func TestACalledOffHandGivesTheMarkedWatchBack(t *testing.T) {
 
 	require.Equal(t, 1, scoreOf(t, called.Data, "watch-next", "ana"), "ana's watch is given back with her stake")
 	require.Zero(t, scoreOf(t, called.Data, "watch-next", "bo"), "a watch pressed mid-hand is not")
-	mine, err := tableplay.ViewFor(called.Data, "ana")
+	mine, err := tableplay.ViewFor(called.Data, "ana", allKinds)
 	require.NoError(t, err)
 	require.True(t, mine.WatchingNext)
 }
@@ -420,7 +420,7 @@ func TestAPlayerWhoLeavesLosesHisMark(t *testing.T) {
 
 	require.Zero(t, scoreOf(t, back.Data, "watch-next", "ana"), "sitting again, he is not marked")
 	require.Equal(t, 1, scoreOf(t, back.Data, "watch-next", "bo"), "the seat that stayed keeps his")
-	mine, err := tableplay.ViewFor(back.Data, "ana")
+	mine, err := tableplay.ViewFor(back.Data, "ana", allKinds)
 	require.NoError(t, err)
 	require.False(t, mine.WatchingNext)
 }

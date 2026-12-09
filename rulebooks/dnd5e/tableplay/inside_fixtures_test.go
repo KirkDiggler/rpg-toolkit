@@ -99,7 +99,7 @@ func insideSettings(usesPerHand int) Settings {
 // and nobody played on, inside the verb that dealt it: the dice are unrolled.
 func insideWork(t *testing.T, settings Settings, first string) (*work, *insideDoor) {
 	t.Helper()
-	out, err := NewSitting(context.Background(), &NewSittingInput{Settings: settings})
+	out, err := NewSitting(context.Background(), &NewSittingInput{Settings: settings, Host: anyHost})
 	require.NoError(t, err)
 	door := &insideDoor{}
 	data := out.Data

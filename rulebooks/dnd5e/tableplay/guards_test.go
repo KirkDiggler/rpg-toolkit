@@ -120,7 +120,7 @@ func TestAPlayersDrinkPlaysTheGuardsOnToHerNextGo(t *testing.T) {
 		tableplay.StepSaved, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepTurn,
 	}, kinds(out.Steps))
 	assert.Equal(t, []string{"alice", "guard-a", "guard-b"}, []string{out.Steps[0].Seat, out.Steps[2].Seat, out.Steps[4].Seat})
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	require.NoError(t, err)
 	assert.Equal(t, "alice", view.Hand.Active, "the round is over and alice is to drink again")
 }
@@ -236,7 +236,7 @@ func TestAContestOfAPlayerAndTwoGuardsPlaysToAWinner(t *testing.T) {
 	assert.Equal(t, []tableplay.WalletChange{{Member: "alice", Delta: 60}}, two.Wallets)
 	require.Len(t, d.statuses.calls, 2)
 	assert.Equal(t, []string{"guard-a", "guard-b"}, []string{d.statuses.calls[0].Member, d.statuses.calls[1].Member})
-	view, err := tableplay.ViewOf(two.Data)
+	view, err := tableplay.ViewOf(two.Data, allKinds)
 	require.NoError(t, err)
 	assert.Nil(t, view.Hand)
 	require.NotNil(t, view.Last)

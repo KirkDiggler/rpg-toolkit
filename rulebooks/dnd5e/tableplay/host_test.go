@@ -175,7 +175,7 @@ func TestTheWorkingGoesToTheRollerAloneThroughTheHost(t *testing.T) {
 		assert.NotContains(t, marshal(t, storyOf(out.Steps, other)), workingMarker, "%s is not told it", other)
 	}
 	for _, viewer := range []string{"alice", "bram", ""} {
-		view, err := tableplay.ViewFor(out.Data, viewer)
+		view, err := tableplay.ViewFor(out.Data, viewer, allKinds)
 		require.NoError(t, err)
 		assert.NotContains(t, marshal(t, view), workingMarker, "no view carries it")
 	}
@@ -330,7 +330,7 @@ func TestAHostThatScribblesOnARequestChangesNothingOfTheGame(t *testing.T) {
 			assert.JSONEq(t, `{"id":"`+contestStatus+`"}`, string(r.Body))
 		}
 	}
-	view, err := tableplay.ViewOf(data)
+	view, err := tableplay.ViewOf(data, allKinds)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"ability":"constitution"}`, string(view.Game.Authored.Play.Moves[0].Ask.Body), "and so does the game the sitting holds")
 }

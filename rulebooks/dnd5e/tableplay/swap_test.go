@@ -99,7 +99,7 @@ func (s *WatchSuite) TestACheatIsTheGamesMove() {
 func TestASittingInTheOldShapeIsRefusedByName(t *testing.T) {
 	// positive first: the shape written now loads.
 	data, _ := dealtAna(t)
-	_, err := tableplay.ViewOf(data)
+	_, err := tableplay.ViewOf(data, allKinds)
 	require.NoError(t, err)
 
 	raw, err := os.ReadFile("testdata/old-shape-sitting.json")
@@ -107,7 +107,7 @@ func TestASittingInTheOldShapeIsRefusedByName(t *testing.T) {
 	var old tableplay.SittingData
 	require.NoError(t, json.Unmarshal(raw, &old))
 
-	_, err = tableplay.ViewOf(old)
+	_, err = tableplay.ViewOf(old, allKinds)
 	require.ErrorIs(t, err, handplay.ErrInvalidData)
 	require.ErrorIs(t, err, tablegame.ErrInvalidData)
 	require.ErrorContains(t, err, `"table"`)
@@ -181,7 +181,7 @@ func TestNoStepCarriesAnotherSeatsCupFaces(t *testing.T) {
 			require.NoError(t, err)
 			check(label+" roll", rolled.Steps, members)
 			for _, member := range members {
-				view, err := tableplay.ViewFor(rolled.Data, member)
+				view, err := tableplay.ViewFor(rolled.Data, member, allKinds)
 				require.NoError(t, err)
 				for _, hs := range view.Hand.Seats {
 					if hs.Member != member && hs.UnderCup {
@@ -227,7 +227,7 @@ func (s *WatchSuite) TestAWatchRemadeByATurnIsTheGamesScoreToo() {
 	s.Equal(9, score, "the game holds the re-made total")
 
 	saved := cloneSitting(s.T(), turned.Data)
-	_, err = tableplay.ViewOf(saved)
+	_, err = tableplay.ViewOf(saved, allKinds)
 	s.Require().NoError(err, "saved and loaded, it is accepted")
 	s.Equal(9, watchOf(s.T(), saved, "ana"), "and the game still holds the re-made total")
 }

@@ -396,7 +396,7 @@ func (s *DoorSuite) TestAnOldSittingWithPursesIsRefusedByName() {
 	s.Require().NoError(err)
 
 	// positive first: the new shape loads.
-	_, err = tableplay.ViewOf(data)
+	_, err = tableplay.ViewOf(data, allKinds)
 	s.Require().NoError(err)
 	s.NotContains(string(raw), "purses", "the new shape carries no purses")
 
@@ -408,7 +408,7 @@ func (s *DoorSuite) TestAnOldSittingWithPursesIsRefusedByName() {
 	var oldData tableplay.SittingData
 	s.Require().NoError(json.Unmarshal(oldRaw, &oldData))
 
-	_, err = tableplay.ViewOf(oldData)
+	_, err = tableplay.ViewOf(oldData, allKinds)
 	s.Require().Error(err)
 	s.Contains(err.Error(), `"purses"`, "refused by name")
 	s.Contains(err.Error(), "old shape")
@@ -535,7 +535,7 @@ func (s *DoorSuite) TestAStepViewCarriesEachSeatsPurseAtThatStepAndASaveHoldsNon
 	raw := marshal(s.T(), out.Data)
 	s.NotContains(raw, `"purses"`)
 	s.Equal(300, out.Data.Settings.Seats[0].Purse.Copper, "the launch purse in the settings is never written over")
-	again, err := tableplay.ViewOf(out.Data)
+	again, err := tableplay.ViewOf(out.Data, allKinds)
 	s.Require().NoError(err)
 	s.Zero(again.Seats[0].Purse, "the table saved none: ViewOf leaves it for the host")
 }

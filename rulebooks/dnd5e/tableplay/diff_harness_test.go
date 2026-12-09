@@ -174,7 +174,7 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 
 	for guard := 0; seenHands < hands && guard < 400; guard++ {
 		clock = clock.Add(time.Minute)
-		view, err := tableplay.ViewOf(data)
+		view, err := tableplay.ViewOf(data, allKinds)
 		require.NoError(t, err)
 		if view.Hand == nil {
 			d, err := sideDeal(&tableplay.DealInput{
@@ -195,7 +195,7 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 			t.Fatalf("seed %d: a hand is open with no active seat", seed)
 		}
 		wantsWatch := acts.next(100) <= 30
-		offered, err := tableplay.ViewFor(data, who)
+		offered, err := tableplay.ViewFor(data, who, allKinds)
 		require.NoError(t, err)
 		names := map[string]bool{}
 		for _, m := range offered.Offered {
@@ -213,7 +213,7 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 		out.noteSteps(rolled.Steps, rolled.Wallets)
 		data = reload(rolled.Data)
 		if acts.next(100) <= 30 {
-			offered, err = tableplay.ViewFor(data, who)
+			offered, err = tableplay.ViewFor(data, who, allKinds)
 			require.NoError(t, err)
 			for _, m := range offered.Offered {
 				if m.Sends == "turn" {
@@ -231,7 +231,7 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 		require.NoError(t, err)
 		out.noteSteps(shown.Steps, shown.Wallets)
 		data = reload(shown.Data)
-		after, err := tableplay.ViewOf(data)
+		after, err := tableplay.ViewOf(data, allKinds)
 		require.NoError(t, err)
 		var showing []int
 		for _, s := range after.Hand.Seats {
@@ -289,7 +289,7 @@ func runLastLeaves(t *testing.T, seed int) drawLog {
 	for _, c := range left.Wallets {
 		wallet[c.Member] += c.Delta
 	}
-	view, err := tableplay.ViewOf(left.Data)
+	view, err := tableplay.ViewOf(left.Data, allKinds)
 	require.NoError(t, err)
 	require.Nil(t, view.Hand, "the hand is settled, not left open")
 	for i := 0; i < left.Data.Hands; i++ {

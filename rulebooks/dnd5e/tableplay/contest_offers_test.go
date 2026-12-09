@@ -51,7 +51,7 @@ func walkContest(t *testing.T, look func(label string, data tableplay.SittingDat
 	data = dealt.Data
 	look("the deal", data, dealt.Steps)
 	for goes := 1; ; goes++ {
-		view, err := tableplay.ViewOf(data)
+		view, err := tableplay.ViewOf(data, allKinds)
 		require.NoError(t, err)
 		if view.Hand == nil {
 			return
@@ -74,7 +74,7 @@ func TestNoViewOffersAnotherSeatsMovesInTheContest(t *testing.T) {
 		for i, st := range steps {
 			assert.Empty(t, st.View.Offered, "%s: step %d (%s) carries no offers", label, i, st.Kind)
 		}
-		whole, err := tableplay.ViewOf(data)
+		whole, err := tableplay.ViewOf(data, allKinds)
 		require.NoError(t, err)
 		assert.Empty(t, whole.Offered, "%s: the author's view is no seat's", label)
 		for _, viewer := range []string{"alice", "bram", "guard-a", "guard-b", "stranger", ""} {
@@ -97,7 +97,7 @@ func TestNoViewOffersAnotherSeatsMovesInTheContest(t *testing.T) {
 func TestWhatTheContestOffersPlayAccepts(t *testing.T) {
 	tried, taken := 0, 0
 	walkContest(t, func(label string, data tableplay.SittingData, _ []tableplay.Step) {
-		whole, err := tableplay.ViewOf(data)
+		whole, err := tableplay.ViewOf(data, allKinds)
 		require.NoError(t, err)
 		if whole.Hand == nil {
 			return

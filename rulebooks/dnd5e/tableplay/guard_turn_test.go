@@ -171,13 +171,13 @@ func (s *GuardTurnSuite) TestAGuardWhoTurnsAndOneWhoDoesNotLookTheSameToTheTable
 	for _, viewer := range []string{"", "ana", "bo"} {
 		var a, b tableplay.View
 		if viewer == "" {
-			a, err = tableplay.ViewOf(with.Data)
+			a, err = tableplay.ViewOf(with.Data, allKinds)
 			s.Require().NoError(err)
-			b, err = tableplay.ViewOf(without.Data)
+			b, err = tableplay.ViewOf(without.Data, allKinds)
 		} else {
-			a, err = tableplay.ViewFor(with.Data, viewer)
+			a, err = tableplay.ViewFor(with.Data, viewer, allKinds)
 			s.Require().NoError(err)
-			b, err = tableplay.ViewFor(without.Data, viewer)
+			b, err = tableplay.ViewFor(without.Data, viewer, allKinds)
 		}
 		s.Require().NoError(err)
 		s.Equal(marshal(s.T(), b), marshal(s.T(), a), "viewer %q: the same view of the table", viewer)

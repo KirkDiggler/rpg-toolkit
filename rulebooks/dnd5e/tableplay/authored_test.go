@@ -19,7 +19,7 @@ func TestAnAuthoredGameIsPlayedInPlaceOfTheDice(t *testing.T) {
 	// the table carries the dice settings too: the authored game wins.
 	settings := contestSettings()
 	settings.Game.Rules = rulesCopy(ladysFavor)
-	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	require.NoError(t, err)
 	data := out.Data
 	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "alice"})
@@ -35,7 +35,7 @@ func TestAnAuthoredGameIsPlayedInPlaceOfTheDice(t *testing.T) {
 	assert.Equal(t, []tableplay.WalletChange{{Member: "alice", Delta: -20}}, door.with(dealt.Wallets))
 
 	// positive first: a hand is open, with the pot the authored stake step filled.
-	view, err := tableplay.ViewOf(dealt.Data)
+	view, err := tableplay.ViewOf(dealt.Data, allKinds)
 	require.NoError(t, err, "a sitting dealt on an authored game loads again")
 	require.NotNil(t, view.Hand)
 	assert.Equal(t, 60, view.Hand.Pot)
@@ -50,12 +50,12 @@ func TestAnAuthoredGameIsPlayedInPlaceOfTheDice(t *testing.T) {
 }
 
 func TestAnAuthoredGameThatFailsItsCheckIsRefusedByName(t *testing.T) {
-	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: contestSettings()})
+	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: contestSettings(), Host: anyHost})
 	require.NoError(t, err, "positive first: the contest as written is accepted")
 
 	bad := contestSettings()
 	bad.Game.Authored.Play.Moves[0].OutBelow = "no-such-score"
-	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: bad})
+	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: bad, Host: anyHost})
 	require.ErrorIs(t, err, tableplay.ErrBadSettings)
 	require.ErrorIs(t, err, game.ErrBadDefinition, "the game's own refusal stays reachable")
 	assert.Contains(t, err.Error(), "no-such-score", "it names the score")
@@ -66,7 +66,7 @@ func TestAnAuthoredGameThatFailsItsCheckIsRefusedByName(t *testing.T) {
 func TestAnAuthoredGameWithCheatsIsRefusedByName(t *testing.T) {
 	bad := contestSettings()
 	bad.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn"}}
-	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: bad})
+	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: bad, Host: anyHost})
 	require.ErrorIs(t, err, tableplay.ErrBadSettings)
 	assert.Contains(t, err.Error(), "cheat", "a cheat turns a die, and an authored game's cheats are its own moves")
 }
@@ -84,9 +84,9 @@ func TestAnAuthoredSittingSavesAndLoadsAsItWasWritten(t *testing.T) {
 	again, err := json.Marshal(back)
 	require.NoError(t, err)
 	assert.JSONEq(t, string(raw), string(again), "the saved shape round-trips")
-	want, err := tableplay.ViewOf(dealt.Data)
+	want, err := tableplay.ViewOf(dealt.Data, allKinds)
 	require.NoError(t, err)
-	got, err := tableplay.ViewOf(back)
+	got, err := tableplay.ViewOf(back, allKinds)
 	require.NoError(t, err)
 	assert.Equal(t, want, got, "a loaded sitting reads as the one saved")
 }
@@ -102,7 +102,7 @@ func TestASittingWithNoAuthoredGameSavesNoAuthoredKey(t *testing.T) {
 func TestTheSittingDoesNotShareItsAuthoredGameWithItsSource(t *testing.T) {
 	settings := contestSettings()
 	data := func() tableplay.SittingData {
-		out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+		out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 		require.NoError(t, err)
 		return out.Data
 	}()
@@ -117,13 +117,13 @@ func TestTheSittingDoesNotShareItsAuthoredGameWithItsSource(t *testing.T) {
 	assert.Equal(t, before, marshal(t, data), "the sitting holds a copy of the authored game")
 
 	// and a view hands out a copy of it too.
-	view, err := tableplay.ViewOf(data)
+	view, err := tableplay.ViewOf(data, allKinds)
 	require.NoError(t, err)
 	view.Game.Authored.Play.Moves[0].Name = "tampered"
 	view.Game.Authored.Play.Steps[1].Steps[0].Moves[0] = "tampered"
 	view.Game.Authored.Play.Scores[0].Name = "tampered"
 	assert.Equal(t, before, marshal(t, data), "a view shares nothing with the sitting")
-	again, err := tableplay.ViewOf(data)
+	again, err := tableplay.ViewOf(data, allKinds)
 	require.NoError(t, err)
 	assert.Equal(t, contestMove, again.Game.Authored.Play.Moves[0].Name)
 }

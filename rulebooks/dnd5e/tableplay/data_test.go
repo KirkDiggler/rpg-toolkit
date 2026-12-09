@@ -45,7 +45,7 @@ func (s *DataSuite) TestSittingRoundTrip() {
 	s.Require().NoError(json.Unmarshal(rawSettled, &backSettled))
 	s.Equal(kept.Data, backSettled)
 
-	fresh, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: messHall()})
+	fresh, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: messHall(), Host: anyHost})
 	s.Require().NoError(err)
 	freshJSON := marshal(s.T(), fresh.Data)
 	s.NotContains(freshJSON, "sitting_out")
@@ -53,7 +53,7 @@ func (s *DataSuite) TestSittingRoundTrip() {
 }
 
 func (s *DataSuite) TestSettingsRulesKeepTheLeafsKeys() {
-	fresh, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: messHall()})
+	fresh, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: messHall(), Host: anyHost})
 	s.Require().NoError(err)
 	s.Contains(marshal(s.T(), fresh.Data.Settings.Game.Rules), `"KeepAtLeast":1`)
 	s.Contains(marshal(s.T(), fresh.Data.Settings.Stake), `{"copper":20}`)
@@ -61,7 +61,7 @@ func (s *DataSuite) TestSettingsRulesKeepTheLeafsKeys() {
 
 func (s *DataSuite) TestViewOf() {
 	data, out, door := dealtAnaDoor(s.T())
-	view, err := tableplay.ViewOf(data)
+	view, err := tableplay.ViewOf(data, allKinds)
 	s.Require().NoError(err)
 	for i := range view.Seats { // the host fills a guard's Purse on ViewOf
 		if view.Seats[i].Guard {
@@ -72,13 +72,13 @@ func (s *DataSuite) TestViewOf() {
 
 	bad := data
 	bad.Seats = []core.EntityID{"guard-a", "guard-a"}
-	_, err = tableplay.ViewOf(bad)
+	_, err = tableplay.ViewOf(bad, allKinds)
 	s.Require().ErrorIs(err, tablegame.ErrInvalidData)
 }
 
 func (s *DataSuite) TestViewOfBetweenHands() {
 	data := newTable(s.T(), messHall(), "ana")
-	view, err := tableplay.ViewOf(data)
+	view, err := tableplay.ViewOf(data, allKinds)
 	s.Require().NoError(err)
 	s.Nil(view.Hand)
 	s.Equal("mess-hall-table", view.ID)

@@ -29,7 +29,7 @@ func palmTable(uses int, skill string) tableplay.Settings {
 
 func offeredOf(t *testing.T, data tableplay.SittingData, viewer string) []tableplay.OfferedMove {
 	t.Helper()
-	view, err := tableplay.ViewFor(data, viewer)
+	view, err := tableplay.ViewFor(data, viewer, allKinds)
 	require.NoError(t, err)
 
 	return view.Offered
@@ -197,7 +197,7 @@ func (w *walker) pick(n int) int {
 // advance makes one verb and returns the steps it told.
 func (w *walker) advance() []tableplay.Step {
 	w.t.Helper()
-	view, err := tableplay.ViewOf(w.data)
+	view, err := tableplay.ViewOf(w.data, allKinds)
 	require.NoError(w.t, err)
 	if view.Hand == nil {
 		out, err := playedDeal(ctx(), &tableplay.DealInput{
@@ -209,7 +209,7 @@ func (w *walker) advance() []tableplay.Step {
 		return out.Steps
 	}
 	active := view.Hand.Active
-	mine, err := tableplay.ViewFor(w.data, active)
+	mine, err := tableplay.ViewFor(w.data, active, allKinds)
 	require.NoError(w.t, err)
 	var me tableplay.HandSeatView
 	for _, s := range mine.Hand.Seats {
@@ -265,7 +265,7 @@ func (w *walker) advance() []tableplay.Step {
 // (or is a guard's seat) is offered nothing.
 func ownOnly(t *testing.T, data tableplay.SittingData, label string) (offeredSomething bool) {
 	t.Helper()
-	whole, err := tableplay.ViewOf(data)
+	whole, err := tableplay.ViewOf(data, allKinds)
 	require.NoError(t, err)
 	assert.Empty(t, whole.Offered, "%s: ViewOf is the whole truth of the table, not any seat's offers", label)
 	active := ""

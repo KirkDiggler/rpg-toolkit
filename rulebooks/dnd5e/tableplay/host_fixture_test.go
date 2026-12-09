@@ -6,6 +6,7 @@ package tableplay_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -115,3 +116,34 @@ func (h *recordingHost) count(prefix, kind string) int {
 func (h *recordingHost) every() []tableplay.Request {
 	return slices.Concat(h.reads, h.woulds, h.dos)
 }
+
+// kindsOnly answers every kind there is and does nothing about any: for a call
+// that only reads what a host lists (a view, the build of a sitting).
+type kindsOnly struct{}
+
+var errKindsOnly = errors.New("a host that only lists its kinds was asked to answer one")
+
+func (kindsOnly) Kinds() []tableplay.KindInfo {
+	return []tableplay.KindInfo{
+		{Kind: tableplay.KindSkillCheck}, {Kind: tableplay.KindSavingThrow}, {Kind: tableplay.KindPassive},
+		{Kind: tableplay.KindRemake}, {Kind: tableplay.KindCoinHeld},
+		{Kind: tableplay.KindPay, Changes: true}, {Kind: tableplay.KindGiveStatus, Changes: true},
+	}
+}
+
+func (kindsOnly) Read(context.Context, *tableplay.Request) (*tableplay.Reading, error) {
+	return nil, errKindsOnly
+}
+
+func (kindsOnly) Would(context.Context, *tableplay.Request) (*tableplay.Verdict, error) {
+	return nil, errKindsOnly
+}
+
+func (kindsOnly) Do(context.Context, *tableplay.Request) (*tableplay.Done, error) {
+	return nil, errKindsOnly
+}
+
+var (
+	allKinds tableplay.Lister = kindsOnly{}
+	anyHost  tableplay.Host   = kindsOnly{}
+)

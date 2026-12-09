@@ -33,7 +33,7 @@ func (s *WordsSuite) words() *tableplay.Words {
 	w, err := tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{
 		{ID: "mess-hall-table", Game: six, Members: []string{"guard-a", "guard-b"}},
 		{ID: "bone-table", Game: fourSided(), Members: []string{"gnome"}},
-	}})
+	}, Host: anyHost})
 	s.Require().NoError(err)
 
 	return w
@@ -48,7 +48,7 @@ func (s *WordsSuite) TestTheNoticesAreTheGamesOwnFaces() {
 	s.Contains(got, "showing.1")
 	s.Equal(tableplay.NoticesFor(messHall().Game), got, "the site's most sides is six")
 
-	only, err := tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{{ID: "t", Game: fourSided()}}})
+	only, err := tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{{ID: "t", Game: fourSided()}}, Host: anyHost})
 	s.Require().NoError(err)
 	s.Contains(only.Notices(), "showing.4")
 	s.NotContains(only.Notices(), "showing.5", "a site of one four-sided game declares four faces")
@@ -105,7 +105,7 @@ func (s *WordsSuite) TestTheRowCheckHasTwoLevels() {
 	bare.Cheats = nil
 	only, err := tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{
 		{ID: "a", Game: messHall().Game, Members: []string{"x"}}, {ID: "b", Game: bare, Members: []string{"y"}},
-	}})
+	}, Host: anyHost})
 	s.Require().NoError(err)
 	turn := json.RawMessage(`{"turn":"worst"}`)
 	s.Require().ErrorIs(only.CheckRow(turn, ""), tableplay.ErrBadAnswer, "no game at the site has a turn cheat")
@@ -116,7 +116,7 @@ func (s *WordsSuite) TestAMemberAtTwoTablesIsJudgedAtBoth() {
 	six := messHall().Game
 	w, err := tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{
 		{ID: "a", Game: six, Members: []string{"twice"}}, {ID: "b", Game: fourSided(), Members: []string{"twice"}},
-	}})
+	}, Host: anyHost})
 	s.Require().NoError(err)
 	s.Require().NoError(w.CheckRow(json.RawMessage(`{"keep":{"faces":[4]}}`), "twice"))
 	s.Require().ErrorIs(w.CheckRow(json.RawMessage(`{"keep":{"faces":[5]}}`), "twice"), tableplay.ErrBadAnswer,
@@ -126,15 +126,15 @@ func (s *WordsSuite) TestAMemberAtTwoTablesIsJudgedAtBoth() {
 func (s *WordsSuite) TestTheConstructorRefusesWhatItCannotBuildFrom() {
 	_, err := tableplay.NewWords(nil)
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
-	_, err = tableplay.NewWords(&tableplay.NewWordsInput{})
+	_, err = tableplay.NewWords(&tableplay.NewWordsInput{Host: anyHost})
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
-	_, err = tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{{Game: fourSided()}}})
+	_, err = tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{{Game: fourSided()}}, Host: anyHost})
 	s.Require().ErrorIs(err, tableplay.ErrBadSettings)
-	_, err = tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{{ID: "a", Game: fourSided()}, {ID: "a", Game: fourSided()}}})
+	_, err = tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{{ID: "a", Game: fourSided()}, {ID: "a", Game: fourSided()}}, Host: anyHost})
 	s.Require().ErrorIs(err, tableplay.ErrBadSettings)
 	bad := fourSided()
 	bad.Rules.Sides = 1
-	_, err = tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{{ID: "a", Game: bad}}})
+	_, err = tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{{ID: "a", Game: bad}}, Host: anyHost})
 	s.Require().ErrorIs(err, tableplay.ErrBadSettings)
 }
 

@@ -20,3 +20,27 @@ func (w *work) with(c Checker) *work {
 
 	return w
 }
+
+// kindsOnly answers every kind there is and does nothing about any: for a call
+// that only reads what a host lists.
+type kindsOnly struct{}
+
+func (kindsOnly) Kinds() []KindInfo {
+	return []KindInfo{
+		{Kind: KindSkillCheck}, {Kind: KindSavingThrow}, {Kind: KindPassive}, {Kind: KindRemake}, {Kind: KindCoinHeld},
+		{Kind: KindPay, Changes: true}, {Kind: KindGiveStatus, Changes: true},
+	}
+}
+
+func (kindsOnly) Read(context.Context, *Request) (*Reading, error) {
+	return nil, errors.New("kinds only")
+}
+func (kindsOnly) Would(context.Context, *Request) (*Verdict, error) {
+	return nil, errors.New("kinds only")
+}
+func (kindsOnly) Do(context.Context, *Request) (*Done, error) { return nil, errors.New("kinds only") }
+
+var (
+	allKinds Lister = kindsOnly{}
+	anyHost  Host   = kindsOnly{}
+)

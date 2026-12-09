@@ -132,12 +132,12 @@ func TestASavedSittingBetweenHandsHoldsNoPerHandState(t *testing.T) {
 // open, so a sitting between hands that holds one is refused by name.
 func (s *WatchSuite) TestACupWithNoHandOpenIsRefused() {
 	between := newTable(s.T(), messHall(), "ana")
-	_, err := tableplay.ViewOf(between)
+	_, err := tableplay.ViewOf(between, allKinds)
 	s.Require().NoError(err, "positive first: a table between hands loads")
 
 	bad := cloneSitting(s.T(), between)
 	bad.Cup = &tableplay.Cup{Seat: "ana"}
-	_, err = tableplay.ViewOf(bad)
+	_, err = tableplay.ViewOf(bad, allKinds)
 	s.Require().ErrorIs(err, tablegame.ErrInvalidData)
 	s.Require().ErrorContains(err, "a cup is recorded, and no hand is open")
 }

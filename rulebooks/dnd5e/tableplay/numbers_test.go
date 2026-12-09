@@ -161,7 +161,7 @@ func (s *NumbersSuite) TestTheHandedNumbersAreFreshAndHarmless() {
 	// each telling had its own map.
 	d.handles[0]["probe"] = 1
 	s.NotContains(d.handles[1], "probe", "one telling's map is not shared with the next")
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	s.Require().NoError(err)
 	s.Equal(69, view.Hand.Pot, "the table's pot is untouched")
 	s.Equal(23, out.Data.Settings.Stake.Copper, "and so is the stake")

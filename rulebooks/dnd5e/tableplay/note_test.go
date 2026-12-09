@@ -94,15 +94,15 @@ func (s *WatchSuite) TestTheTopicChangesNothingAnySeatCanRead() {
 	}
 	// every member's view is the same, and so is the author's.
 	for _, m := range []string{"ana", "bo", "guard-a", "guard-b", ""} {
-		a, err := tableplay.ViewFor(written.Data, m)
+		a, err := tableplay.ViewFor(written.Data, m, allKinds)
 		s.Require().NoError(err)
-		b, err := tableplay.ViewFor(plain.Data, m)
+		b, err := tableplay.ViewFor(plain.Data, m, allKinds)
 		s.Require().NoError(err)
 		s.Equal(b, a, "view for %q", m)
 	}
-	a, err := tableplay.ViewOf(written.Data)
+	a, err := tableplay.ViewOf(written.Data, allKinds)
 	s.Require().NoError(err)
-	b, err := tableplay.ViewOf(plain.Data)
+	b, err := tableplay.ViewOf(plain.Data, allKinds)
 	s.Require().NoError(err)
 	s.Equal(b, a)
 
@@ -116,12 +116,12 @@ func (s *WatchSuite) TestTheTopicChangesNothingAnySeatCanRead() {
 func (s *WatchSuite) TestTheCaughtTopicSurvivesARoundTrip() {
 	settings := messHall()
 	settings.CaughtTopic = "cheated"
-	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	s.Require().NoError(err)
 	s.Contains(marshal(s.T(), out.Data.Settings), `"caught_topic":"cheated"`)
 
 	settings.CaughtTopic = ""
-	plain, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	plain, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	s.Require().NoError(err)
 	s.NotContains(marshal(s.T(), plain.Data.Settings), "caught_topic")
 }

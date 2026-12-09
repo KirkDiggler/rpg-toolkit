@@ -136,7 +136,7 @@ func TestARefusedStatusLeavesTheFailedSaveStanding(t *testing.T) {
 	assert.Contains(t, err.Error(), "not in this hand", "she is out of the hand")
 	assert.Nil(t, retry)
 	assert.Empty(t, again.asks, "no second roll reaches the Checker")
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	require.NoError(t, err)
 	assert.Len(t, view.Hand.Seats, 2, "positive: the hand goes on without her")
 }
@@ -165,7 +165,7 @@ func TestALaterRefusalInTheSameVerbCannotUndoAnEarlierFailure(t *testing.T) {
 	}
 	assert.Equal(t, []string{"alice", "guard-a"}, folded, "alice's failure stands beside his")
 	assert.Equal(t, []string{"alice", "guard-a"}, refused, "both refusals are written")
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	require.NoError(t, err)
 	assert.Nil(t, view.Hand, "guard-b is the last one in and the hand is settled")
 	require.NotNil(t, view.Last)
@@ -194,7 +194,7 @@ func TestAGiveStatusEffectMustBeOneTheTableCanCarryOut(t *testing.T) {
 		s := contestSettings()
 		tipsyOnFail(&s)
 		return s
-	}()})
+	}(), Host: anyHost})
 	require.NoError(t, err, "positive first: a status on the move that is out below the bar")
 
 	good := failEffect(tableplay.KindGiveStatus, `{"id":"`+contestStatus+`"}`)
@@ -217,7 +217,7 @@ func TestAGiveStatusEffectMustBeOneTheTableCanCarryOut(t *testing.T) {
 			if name == "a move with no out_below" {
 				s.Game.Authored.Play.Moves[0].OutBelow = ""
 			}
-			_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: s})
+			_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: s, Host: anyHost})
 			require.ErrorIs(t, err, tableplay.ErrBadSettings)
 			assert.Contains(t, err.Error(), c.reason, "the reason it gives")
 		})
@@ -227,7 +227,7 @@ func TestAGiveStatusEffectMustBeOneTheTableCanCarryOut(t *testing.T) {
 func TestTheSittingDoesNotShareItsEffectsWithItsSource(t *testing.T) {
 	settings := contestSettings()
 	tipsyOnFail(&settings)
-	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	require.NoError(t, err)
 	before := marshal(t, out.Data)
 
@@ -235,7 +235,7 @@ func TestTheSittingDoesNotShareItsEffectsWithItsSource(t *testing.T) {
 	settings.Game.Authored.Play.Moves[0].Ask.Kind = "tampered"
 	assert.Equal(t, before, marshal(t, out.Data), "the sitting holds a copy")
 
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	require.NoError(t, err)
 	view.Game.Authored.Play.On[0].Request.Body[len(`{"id":"`)] = 'X'
 	view.Game.Authored.Play.Moves[0].Ask.Kind = "tampered"

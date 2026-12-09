@@ -39,7 +39,7 @@ func (l *ledger) check(d tableplay.SittingData, wallets []tableplay.WalletChange
 
 func (s *ConservationSuite) run(settings tableplay.Settings, ana func(*ledger, tableplay.SittingData) tableplay.SittingData, guards []rollCall) tableplay.SittingData {
 	r := s.Require()
-	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	r.NoError(err)
 	// the guards' purses are the Door's, from the settings: coins appear once,
 	// here, so the ledger starts from what the Door holds.
@@ -185,7 +185,7 @@ func (s *ConservationSuite) TestCoinsAreConservedWhenASeatCannotAct() {
 	} {
 		s.Run(name, func() {
 			r := s.Require()
-			out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: messHall()})
+			out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: messHall(), Host: anyHost})
 			r.NoError(err)
 			door := doorFor(out.Data, map[string]int{"ana": 1000})
 			l := newLedger(r, door, out.Data)

@@ -207,7 +207,7 @@ func ctx() context.Context { return context.Background() }
 // newTable starts a sitting from settings and seats the given players.
 func newTable(t *testing.T, settings tableplay.Settings, players ...string) tableplay.SittingData {
 	t.Helper()
-	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	require.NoError(t, err)
 	data := out.Data
 	for _, p := range players {
@@ -259,7 +259,7 @@ func showIt(t *testing.T, data tableplay.SittingData, member string) tableplay.S
 // mustView is the whole truth of a sitting, read through ViewOf, for a test
 // that used to read the saved table: the hand, the pot and the carry.
 func mustView(d tableplay.SittingData) tableplay.View {
-	v, err := tableplay.ViewOf(d)
+	v, err := tableplay.ViewOf(d, allKinds)
 	if err != nil {
 		panic(err)
 	}

@@ -25,7 +25,7 @@ import (
 // offers: the first seated player offered play_on, at its NotBefore.
 func nextNudge(data tableplay.SittingData) (member string, at time.Time, ok bool) {
 	for _, seat := range data.Seats {
-		view, err := tableplay.ViewFor(data, string(seat))
+		view, err := tableplay.ViewFor(data, string(seat), allKinds)
 		if err != nil {
 			return "", time.Time{}, false
 		}

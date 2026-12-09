@@ -25,7 +25,7 @@ func TestTheMarkSurvivesASaveAndALoadBetweenHands(t *testing.T) {
 	var back tableplay.SittingData
 	require.NoError(t, json.Unmarshal(mustJSON(t, marked.Data), &back))
 	require.Equal(t, 1, scoreOf(t, back, "watch-next", "ana"), "read back, he is still marked")
-	mine, err := tableplay.ViewFor(back, "ana")
+	mine, err := tableplay.ViewFor(back, "ana", allKinds)
 	require.NoError(t, err)
 	require.True(t, mine.WatchingNext)
 	require.False(t, offersWatch(t, back, "ana"))
@@ -57,7 +57,7 @@ func TestASittingDealtBeforeTheTableKeptAWatchMarkIsRefusedByName(t *testing.T) 
 	for name, d := range map[string]tableplay.SittingData{"mid-hand": w.data, "between hands": between} {
 		t.Run(name, func(t *testing.T) {
 			old := withoutWatchNext(t, d)
-			_, err := tableplay.ViewOf(old)
+			_, err := tableplay.ViewOf(old, allKinds)
 			require.ErrorIs(t, err, handplay.ErrInvalidData)
 			require.ErrorIs(t, err, tablegame.ErrInvalidData)
 			require.ErrorContains(t, err, `"watch-next"`, "refused by the score's name")

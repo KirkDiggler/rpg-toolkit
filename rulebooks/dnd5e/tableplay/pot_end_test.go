@@ -19,7 +19,7 @@ import (
 // the table ends the hand properly there, a game whose step can end on the pot's
 // score is refused when it is built, by name: an offer the table cannot honour.
 func TestAGameThatCanEndOnThePotReachingANumberIsRefusedAtBuildByName(t *testing.T) {
-	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: contestSettings()})
+	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: contestSettings(), Host: anyHost})
 	require.NoError(t, err, "positive first: the contest, whose rounds end on who is left, is accepted")
 
 	potReaches := game.Test{Kind: game.TestReaches, Count: contestPot, N: 100}
@@ -38,7 +38,7 @@ func TestAGameThatCanEndOnThePotReachingANumberIsRefusedAtBuildByName(t *testing
 		t.Run(name, func(t *testing.T) {
 			s := contestSettings()
 			mut(s.Game.Authored)
-			_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: s})
+			_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: s, Host: anyHost})
 			require.ErrorIs(t, err, tableplay.ErrBadSettings)
 			assert.Contains(t, err.Error(), `"`+contestPot+`"`, "the pot's score is named")
 			assert.Contains(t, err.Error(), "pot", "and why")
@@ -50,6 +50,6 @@ func TestAGameThatCanEndOnThePotReachingANumberIsRefusedAtBuildByName(t *testing
 	other := contestSettings()
 	other.Game.Authored.Play.Steps[1].Until = append(other.Game.Authored.Play.Steps[1].Until, game.Test{Kind: game.TestReaches, Count: contestBar, N: 30})
 	other.Game.Authored.Play.Moves[0].When = []game.Test{potReaches}
-	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: other})
+	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: other, Host: anyHost})
 	require.NoError(t, err, "a score the pot verbs cannot change, and a move that reads the pot, are fine")
 }

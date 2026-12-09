@@ -181,7 +181,7 @@ func (s *WatchSuite) TestTurnSetsTheFaceUnderTheCup() {
 	out, err := s.turn(data, c)
 	s.Require().NoError(err)
 
-	whole, err := tableplay.ViewOf(out.Data)
+	whole, err := tableplay.ViewOf(out.Data, allKinds)
 	s.Require().NoError(err)
 	s.Equal([]int{3, 2, 2, 2, 2}, whole.Hand.Seats[2].Rolled)
 	s.Equal(1, madeOf(s.T(), out.Data, "ana"))
@@ -359,7 +359,7 @@ func (s *WatchSuite) TestAGameCheatTheTableDoesNotListIsRefused() {
 	settings := messHall()
 	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn"}}
 	settings.Cheats = []string{"Ghost"}
-	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	s.Require().ErrorIs(err, tableplay.ErrBadSettings)
 	s.Contains(err.Error(), "Ghost")
 }
@@ -580,12 +580,12 @@ func (s *WatchSuite) TestUnwrittenSharingMarksASpottedStepShareable() {
 func (s *WatchSuite) TestAnUnknownSharingWordIsRefused() {
 	settings := messHall()
 	settings.Sharing = "own"
-	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	s.Require().NoError(err, "own is written")
 
 	for _, word := range []string{"everyone", "Own", "party"} {
 		settings.Sharing = word
-		out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+		out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 		s.Require().ErrorIs(err, tableplay.ErrBadSettings, word)
 		s.Nil(out)
 		s.Contains(err.Error(), fmt.Sprintf("%q", word))
@@ -600,7 +600,7 @@ func (s *WatchSuite) TestACheatTheGameCannotDefineIsRefused() {
 	} {
 		settings := messHall()
 		settings.Game.Cheats = cheats
-		_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+		_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 		s.Require().ErrorIs(err, tableplay.ErrBadSettings, name)
 	}
 }
@@ -656,7 +656,7 @@ func (s *WatchSuite) TestATurnersViewShowsHerFacesAndTheSpottersViewDoesNot() {
 func (s *WatchSuite) TestAWatchersViewHidesAnotherSeatsFaces() {
 	data, c := s.scene([]string{"ana", "bo"}, nil)
 
-	hers, err := tableplay.ViewFor(data, "ana")
+	hers, err := tableplay.ViewFor(data, "ana", allKinds)
 	s.Require().NoError(err)
 	s.Equal([]int{6, 2, 2, 2, 2}, hers.Hand.Seats[2].Rolled, "the roller sees her own faces")
 

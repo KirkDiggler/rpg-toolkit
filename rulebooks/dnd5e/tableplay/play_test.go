@@ -32,7 +32,7 @@ func TestAPlayerDrinksByPlay(t *testing.T) {
 	assert.Equal(t, "bram", out.Steps[1].Seat, "the go passes to the next seat")
 	assert.Nil(t, out.Wallets)
 
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	require.NoError(t, err)
 	assert.Equal(t, "bram", view.Hand.Active)
 	assert.Len(t, view.Hand.Seats, 2, "a passed save keeps its seat in the hand")
@@ -116,11 +116,11 @@ func pieceGame() *tableplay.GameRules {
 
 func TestAnAuthoredGameWithPiecesIsRefusedAtBuildByTheMove(t *testing.T) {
 	settings := contestSettings()
-	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	require.NoError(t, err, "positive first: the contest is accepted")
 
 	settings.Game.Authored = pieceGame()
-	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	require.ErrorIs(t, err, tableplay.ErrBadSettings)
 	assert.Contains(t, err.Error(), `"toss"`, "the move is named")
 	assert.Contains(t, err.Error(), "piece", "and why")
@@ -129,7 +129,7 @@ func TestAnAuthoredGameWithPiecesIsRefusedAtBuildByTheMove(t *testing.T) {
 // the dice table's own moves are never Play's: roll moves pieces, watch asks a skill.
 func TestPlayRefusesTheDiceTablesMovesByTheirReason(t *testing.T) {
 	data, _ := dealtAna(t)
-	view, err := tableplay.ViewFor(data, "ana")
+	view, err := tableplay.ViewFor(data, "ana", allKinds)
 	require.NoError(t, err)
 	var offered []string
 	for _, m := range view.Offered {
@@ -215,7 +215,7 @@ func TestAFailedSavePutsTheDrinkerOut(t *testing.T) {
 	assert.Equal(t, "bram", out.Steps[1].Seat)
 	assert.Equal(t, []tableplay.WalletChange{{Member: "alice", Delta: 40}}, out.Wallets, "the stakes stay in the pot")
 
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	require.NoError(t, err)
 	assert.Nil(t, view.Hand, "the hand is settled")
 	require.NotNil(t, view.Last)

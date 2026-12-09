@@ -27,7 +27,7 @@ func (s *WatchSuite) TestUnwrittenUsesMeansNoLimit() {
 		s.Require().NoError(err, "turn %d", i)
 		s.Equal(i, madeOf(s.T(), out.Data, "ana"))
 		at = out.Data
-		view, err := tableplay.ViewFor(at, "ana")
+		view, err := tableplay.ViewFor(at, "ana", allKinds)
 		s.Require().NoError(err)
 		s.Nil(seatOf(s, view, "ana").TurnsLeft, "with no limit there is nothing left to count")
 	}
@@ -87,7 +87,7 @@ func (s *WatchSuite) TestTheSameDieMayBeTurnedAgain() {
 	s.Equal(3, turned.From, "it turns from where the first turn left it")
 	s.Equal(5, turned.To)
 	s.Equal(1, turned.Die)
-	view, err := tableplay.ViewFor(second.Data, "ana")
+	view, err := tableplay.ViewFor(second.Data, "ana", allKinds)
 	s.Require().NoError(err)
 	s.Equal([]int{5, 2, 2, 2, 2}, seatOf(s, view, "ana").Rolled)
 }
@@ -150,7 +150,7 @@ func (s *WatchSuite) TestTurnsLeftIsOnMyOwnSeatOnly() {
 	data, c := s.scene([]string{"ana", "bo"}, limit(2))
 	// Positive first: my own seat, counting down as I turn.
 	left := func(d tableplay.SittingData, viewer, seat string) *int {
-		v, err := tableplay.ViewFor(d, viewer)
+		v, err := tableplay.ViewFor(d, viewer, allKinds)
 		s.Require().NoError(err)
 		return seatOf(s, v, seat).TurnsLeft
 	}
@@ -173,7 +173,7 @@ func (s *WatchSuite) TestTurnsLeftIsOnMyOwnSeatOnly() {
 	}
 	s.Require().NotNil(left(second.Data, "bo", "bo"), "bo sees her own count: a limit is written")
 	s.Equal(2, *left(second.Data, "bo", "bo"), "bo has turned nothing, so she has all of them")
-	whole, err := tableplay.ViewOf(second.Data)
+	whole, err := tableplay.ViewOf(second.Data, allKinds)
 	s.Require().NoError(err)
 	s.Nil(seatOf(s, whole, "ana").TurnsLeft, "the author's whole view is not a viewer's own seat")
 	for _, st := range second.Steps {
@@ -216,9 +216,9 @@ func (s *WatchSuite) TestASecondTurnIsAsInvisibleAsTheFirst() {
 	for _, other := range []string{"bo", "guard-a", ""} {
 		s.Empty(story(two.Steps, other), "viewer %q is told nothing by the second turn", other)
 		s.Empty(story(one.Steps, other), "or by the first")
-		before, err := tableplay.ViewFor(one.Data, other)
+		before, err := tableplay.ViewFor(one.Data, other, allKinds)
 		s.Require().NoError(err)
-		after, err := tableplay.ViewFor(two.Data, other)
+		after, err := tableplay.ViewFor(two.Data, other, allKinds)
 		s.Require().NoError(err)
 		s.Equal(marshal(s.T(), before), marshal(s.T(), after), "viewer %q reads the same table after one turn and after two", other)
 	}
@@ -239,7 +239,7 @@ func (s *WatchSuite) TestASecondSpottedStepIsAsPublicAsTheFirst() {
 	first, second := stepOf(one.Steps, tableplay.StepSpotted), stepOf(two.Steps, tableplay.StepSpotted)
 	s.Require().NotNil(first)
 	s.Require().NotNil(second)
-	public, err := tableplay.ViewFor(two.Data, "")
+	public, err := tableplay.ViewFor(two.Data, "", allKinds)
 	s.Require().NoError(err)
 	s.Equal(marshal(s.T(), public), marshal(s.T(), second.View), "the second spotted view is the public sight")
 	for _, seat := range second.View.Hand.Seats {
@@ -255,6 +255,6 @@ func (s *WatchSuite) TestANegativeLimitIsRefused() {
 	settings := messHall()
 	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn", UsesPerHand: -1}}
 	settings.Cheats = []string{"Palm"}
-	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	s.Require().ErrorIs(err, tableplay.ErrBadSettings)
 }

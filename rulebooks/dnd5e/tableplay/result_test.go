@@ -106,7 +106,7 @@ func (s *ResultSuite) TestATieListsEveryWinnerAndTheCarry() {
 func (s *ResultSuite) TestTheResultStaysUntilTheNextDeal() {
 	data, _ := s.playTied(newTable(s.T(), messHall(), "ana"))
 
-	view, err := tableplay.ViewOf(data)
+	view, err := tableplay.ViewOf(data, allKinds)
 	s.Require().NoError(err)
 	s.Require().NotNil(view.Last)
 	s.Equal(1, view.Last.Hand)
@@ -116,7 +116,7 @@ func (s *ResultSuite) TestTheResultStaysUntilTheNextDeal() {
 	})
 	s.Require().NoError(err)
 	s.Nil(dealt.Steps[0].View.Last, "the dealt step is inside a hand")
-	view, err = tableplay.ViewOf(dealt.Data)
+	view, err = tableplay.ViewOf(dealt.Data, allKinds)
 	s.Require().NoError(err)
 	s.Nil(view.Last)
 	s.Len(view.Past, 1, "the hand stays in the past list")
@@ -175,7 +175,7 @@ func (s *ResultSuite) TestTheReadCarriesEveryHandNewestFirst() {
 		data, steps = s.playTied(data)
 		all = append(all, steps...)
 	}
-	view, err := tableplay.ViewOf(data)
+	view, err := tableplay.ViewOf(data, allKinds)
 	s.Require().NoError(err)
 	hands := []int{}
 	for _, r := range view.Past {

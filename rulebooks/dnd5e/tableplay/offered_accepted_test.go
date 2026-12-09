@@ -82,7 +82,7 @@ func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.Sittin
 		picks := v.picks
 		if picks == nil {
 			picks = []int{0}
-			if view, verr := tableplay.ViewFor(data, v.member); verr == nil && view.Hand != nil {
+			if view, verr := tableplay.ViewFor(data, v.member, allKinds); verr == nil && view.Hand != nil {
 				for _, s := range view.Hand.Seats {
 					if s.Member == v.member && len(s.Rolled) > 0 {
 						picks = picks[:0]
@@ -155,7 +155,7 @@ func (v send) turnFace() int {
 func agreeOnTurns(t *testing.T, data tableplay.SittingData, offer tableplay.OfferedMove, member, label string, seed uint32) {
 	t.Helper()
 	cup := 0
-	view, err := tableplay.ViewFor(data, member)
+	view, err := tableplay.ViewFor(data, member, allKinds)
 	require.NoError(t, err)
 	if view.Hand != nil {
 		for _, s := range view.Hand.Seats {
@@ -229,7 +229,7 @@ func asOffered(m tableplay.OfferedMove, member string, seed uint32) send {
 type reached map[string]int
 
 func (r reached) note(t *testing.T, data tableplay.SittingData) {
-	view, err := tableplay.ViewOf(data)
+	view, err := tableplay.ViewOf(data, allKinds)
 	require.NoError(t, err)
 	beat := data.Settings.Game.RollBeatSeconds > 0
 	switch {
@@ -501,7 +501,7 @@ func (w *seatsWalker) move() {
 		return
 	}
 	// the seat on the go, or anyone, makes a move the table offers it.
-	if view, err := tableplay.ViewOf(w.data); err == nil && view.Hand != nil && view.Hand.Active != "" && w.pick(3) != 0 &&
+	if view, err := tableplay.ViewOf(w.data, allKinds); err == nil && view.Hand != nil && view.Hand.Active != "" && w.pick(3) != 0 &&
 		!slices.ContainsFunc(w.data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == view.Hand.Active }) {
 		member = view.Hand.Active
 	}
@@ -541,7 +541,7 @@ var midWait = map[string]int{}
 // seated member is offered the nudge that carries it on.
 func stuckTable(t *testing.T, data tableplay.SittingData, label string) {
 	t.Helper()
-	view, err := tableplay.ViewOf(data)
+	view, err := tableplay.ViewOf(data, allKinds)
 	require.NoError(t, err)
 	if view.Hand == nil || data.Cup == nil || view.Hand.Active != data.Cup.Seat ||
 		!slices.ContainsFunc(data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == data.Cup.Seat }) {

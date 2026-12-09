@@ -27,7 +27,7 @@ func facesShown(steps []tableplay.Step) int {
 func (s *WatchSuite) TestAFoldOfAnotherSeatNeverShowsTheCupsFaces() {
 	data, _ := s.scene([]string{"ana", "bo"}, nil)
 	s.Require().NotNil(data.Cup, "ana's cup stands")
-	view, err := tableplay.ViewFor(data, "ana")
+	view, err := tableplay.ViewFor(data, "ana", allKinds)
 	s.Require().NoError(err)
 	s.Equal([]int{6, 2, 2, 2, 2}, seatOf(s, view, "ana").Rolled, "she holds her faces")
 
@@ -48,7 +48,7 @@ func (s *WatchSuite) TestAFoldedSeatsCupIsClearedAndNeverShown() {
 	s.Require().NoError(err)
 	s.Nil(out.Data.Cup)
 	s.Zero(facesShown(out.Steps))
-	whole, err := tableplay.ViewOf(out.Data)
+	whole, err := tableplay.ViewOf(out.Data, allKinds)
 	s.Require().NoError(err)
 	s.NotContains(handMembersOf(s, out.Data), "ana")
 	s.Nil(whole.Hand.Seats[0].Rolled)
@@ -131,7 +131,7 @@ func (s *WatchSuite) TestEveryToolsStepsArePublic() {
 			s.Empty(st.Told, "%s: %s is told to the whole table", name, st.Kind)
 			s.False(st.RecordOnly, "%s: %s", name, st.Kind)
 			s.Nil(st.Note, name)
-			public, err := tableplay.ViewFor(after, "")
+			public, err := tableplay.ViewFor(after, "", allKinds)
 			s.Require().NoError(err)
 			s.Equal(public.Hand == nil, st.View.Hand == nil, name)
 			if st.View.Hand != nil {
