@@ -199,13 +199,8 @@ func (c *checker) step(s Step) error {
 		if err := need(len(s.Steps) > 0, "steps"); err != nil {
 			return err
 		}
-		for _, r := range s.Raise {
-			if err := sharedScore("raises", r.Score); err != nil {
-				return err
-			}
-			if r.Amount <= 0 {
-				return fmt.Errorf("%w: step %q raises %q by %d; a raise adds an amount above zero", ErrBadDefinition, s.Word, r.Score, r.Amount)
-			}
+		if err := c.raises(s); err != nil {
+			return err
 		}
 		if err := need(len(s.Until) > 0, "until tests"); err != nil {
 			return err
@@ -235,15 +230,41 @@ func (c *checker) step(s Step) error {
 	if err := c.tests(s.Until, true); err != nil {
 		return err
 	}
-	if s.Word == StepRepeat {
-		for _, t := range s.Until {
-			if t.Kind != TestPlayersLeft && t.Kind != TestReaches {
-				return fmt.Errorf("%w: a repeat's until reads %q, which needs a count handed in; a repeat is ended by verbs that carry none: write %s (on a shared score)",
-					ErrBadDefinition, t.Kind, join(TestPlayersLeft, TestReaches))
-			}
-		}
+	if err := repeatUntil(s); err != nil {
+		return err
 	}
 	return c.steps(s.Steps)
+}
+
+// repeatUntil checks that a repeat's Until reads no count handed in.
+func repeatUntil(s Step) error {
+	if s.Word != StepRepeat {
+		return nil
+	}
+	for _, t := range s.Until {
+		if t.Kind != TestPlayersLeft && t.Kind != TestReaches {
+			return fmt.Errorf("%w: a repeat's until reads %q, which needs a count handed in; a repeat is ended by verbs that carry none: write %s (on a shared score)",
+				ErrBadDefinition, t.Kind, join(TestPlayersLeft, TestReaches))
+		}
+	}
+	return nil
+}
+
+// raises checks a repeat's Raise: each names a shared score and adds an amount
+// above zero.
+func (c *checker) raises(s Step) error {
+	for _, r := range s.Raise {
+		shared, ok := c.shared[r.Score]
+		switch {
+		case !ok:
+			return fmt.Errorf("%w: step %q raises %q, which is no score", ErrBadDefinition, s.Word, r.Score)
+		case !shared:
+			return fmt.Errorf("%w: step %q raises %q, which is per player; name a shared score", ErrBadDefinition, s.Word, r.Score)
+		case r.Amount <= 0:
+			return fmt.Errorf("%w: step %q raises %q by %d; a raise adds an amount above zero", ErrBadDefinition, s.Word, r.Score, r.Amount)
+		}
+	}
+	return nil
 }
 
 // tests checks a list of tests. A step's Until reads the game, not a player, so

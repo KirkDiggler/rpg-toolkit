@@ -53,12 +53,19 @@ any other word with `ErrUnknownWord`, naming it and listing what may be written.
 
 - `Offered` lists the moves a player may make: each `When` holds against `Counts` and the scores, `Uses` is above zero, a once-per-hand move is not yet made, an `OnTurn` move is for the `Active` player.
 - `Apply` makes an offered move: counts `Uses` down, marks a once-per-hand move made, and for a move with an `Ask` returns `Waits`. Until `Answer`, `Apply` and `Settle` return `ErrWaiting` and `Offered` lists nothing, so the list and `Apply` never disagree. `Fold` and `Add` stay allowed; folding the asked player cancels the ask (`AskCancelled`) and `Answer` then returns `ErrNoAsk`.
-- `Answer` stores the plain result in the move's `Sets` score for the asker.
+- `Answer` stores the plain result in the move's `Sets` score for the asker. When the move writes `OutBelow` (a shared score) and the result is below it, the asker is out: `AskFailed` then `PlayerFolded`, nobody waits on their counts, and the step may end. Nothing else is compared (no arithmetic, no comparison between two players).
 - `Advance` takes the counts after a move and ends a go or a step. `Paid`, `SetUp` and `Settle` end their waits. `NextHand` and `EndHand` move between hands. `Fold` takes a player out, `Add` changes a score, `Score` reads one.
 - `Settle` pays out the settle step's `From` score: one player left wins it all, none left leaves it whole, otherwise the best total wins and each winner gets `pot / winners`, the remainder the carry (the rule of `play/tablegame` `Settle`).
 
 A count a test reads that `Counts` lacks is `ErrInvalidData`, never zero.
 
+## Out below, and raise (S19b)
+
+- **R21** — `Move.OutBelow` names a shared score. `Answer` below it folds the asking player (`AskFailed`, `PlayerFolded`, in that order, after `AskAnswered`); at or above it the player stays in and the game waits on their counts as before. If it leaves nobody in, the hand is over at once (R18): no settle runs and a shared score such as the pot stays for the next hand.
+- **R22** — `Step.Raise` is a list of `{score, amount}` on a `repeat`: each time its inner steps begin again, every named shared score is raised by its fixed amount (`ScoreChanged`). The first pass is not a raise, and a repeat that ends or cannot go on does not raise. A raised score is a score, so it is saved in `GameData.Shared` and `GameData` is unchanged; both new fields omit when empty in a definition.
+
+The drinking contest is these two plus existing words: `open` (the stake), a `repeat` of one `round` of an `OnTurn` move that asks, with `Raise` on the shared `dc` and `Until` of one player left, then `settle`. All its numbers are placeholders.
+
 ## What Check refuses (beyond the closed lists)
 
-No steps. A step field on a word that does not carry it (`cost` on `turns`, `moves` on `settle`), naming both. An `open` with no `cost` or shared `into`; a `setup` with no `do`; a `turns` with no `done`; a `repeat` with no `steps` or `until`; a `settle` with no shared `from`. A step offering a move the game lacks, and a move no step offers. A reaches test in an `until` that reads a per-player score. A game with a `settle` step and no winner or tie rule; a game with no settle step may leave both empty.
+No steps. A step field on a word that does not carry it (`cost` on `turns`, `moves` on `settle`), naming both. An `open` with no `cost` or shared `into`; a `setup` with no `do`; a `turns` with no `done`; a `repeat` with no `steps` or `until`; a `settle` with no shared `from`. A step offering a move the game lacks, and a move no step offers. A reaches test in an `until` that reads a per-player score. An `OutBelow` that names no score, a per-player score, or sits on a move with no `ask`. A `raise` on any word but `repeat`, or one that names no score, a per-player score, or an amount not above zero. A game with a `settle` step and no winner or tie rule; a game with no settle step may leave both empty.
