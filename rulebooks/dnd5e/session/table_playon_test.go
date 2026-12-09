@@ -754,3 +754,30 @@ func TestASittingDealtByAnOlderBuildIsRefusedByNameAndNeverMigrated(t *testing.T
 	require.NoError(t, err)
 	require.Equal(t, stored, asJSON(t, s.sess.byID["sess"].Tables), "still the old table, untouched")
 }
+
+// ---- a failed nudge changes nothing -----------------------------------------------
+
+func TestAFailedNudgeChangesNothing(t *testing.T) {
+	// the dice after his roll: the pick (the 6th draw), then his cheat roll (the 7th).
+	for name, failAt := range map[string]int{"the pick": 6, "the cheat roll the checker makes": 7} {
+		t.Run(name, func(t *testing.T) {
+			s := aTurningGuardWaits(t, 1, 10)
+			before, records := s.frozen(), recordLen(t, s)
+			s.now = offeredPlayOn(t, s, "alice").NotBefore
+			s.dice.mark()
+			s.dice.count, s.dice.failAt = 5, failAt // his five dice were drawn at the deal
+
+			_, err := s.rawMove("alice", playOn)
+			require.ErrorContains(t, err, "the dice failed")
+			s.requireHeld(before, "the nudge failed after "+name)
+			require.Equal(t, records, recordLen(t, s), "nothing was recorded")
+			require.False(t, guardKept(t, s), "and his go is still held under his cup")
+
+			// positive first, after the fact: the same nudge with the dice working.
+			s.dice.failAt = 0
+			s.script(1, 10)
+			s.rawMoveOK("alice", playOn)
+			require.True(t, guardKept(t, s), "plays him on")
+		})
+	}
+}
