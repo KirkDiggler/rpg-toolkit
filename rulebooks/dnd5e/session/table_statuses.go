@@ -40,6 +40,10 @@ type tableStatuses struct {
 	// taken is what the verb asked and the rules accepted, in order, until the
 	// host gives it.
 	taken []encounter.GrantedStatus
+	// fault is a failure of the verb itself the giver met: a context that ended.
+	// The table treats any error from Give as a refusal and goes on, so the
+	// giver keeps it, and the host fails the verb on it ([tableStatuses.failure]).
+	fault error
 }
 
 var _ tableplay.Statuses = &tableStatuses{}
@@ -84,6 +88,16 @@ func (s *tableStatuses) Give(ctx context.Context, in *tableplay.GiveStatus) erro
 	s.taken = append(s.taken, given)
 
 	return nil
+}
+
+// failure is what ended the verb for the giver, if anything did: nil for a
+// verb that ran its course. Nil-safe.
+func (s *tableStatuses) failure() error {
+	if s == nil {
+		return nil
+	}
+
+	return s.fault
 }
 
 // declared is the status a site declares under that name: the grant of the one

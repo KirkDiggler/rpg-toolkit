@@ -143,8 +143,28 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 		return nil, lockErr
 	}
 	defer release()
+	ctx, cancel := tableMoveContext(ctx)
+	defer cancel()
 
 	return m.tableMove(ctx, in, m.playTableMove)
+}
+
+// tableMoveTimeout is the most a table move may take once it holds the session's
+// lock (rpg-toolkit#2897). The session has no operation timeout of its own to
+// reuse (the host's context carries any deadline), so this is a small default
+// of ours: long enough for any move on a real store, short enough that a stuck
+// store cannot hold the lock for ever.
+var tableMoveTimeout = 30 * time.Second
+
+// tableMoveContext is the context a table move runs on once it holds the
+// session's lock. THE SCAFFOLD: it only adds the server's timeout, and the
+// client's cancel still reaches the move. A verb's length depends on what it rolled (a failed save
+// that gives a status runs longer than a pass), so a client who can cancel at a
+// chosen moment could turn a failure into a no-op and retry for a fresh die.
+// EVERY ENTRY THAT RUNS A TABLE MOVE takes its context from here, after the
+// lock: Manager.TableMove, and S19f's production entry for a game's move.
+func tableMoveContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, tableMoveTimeout)
 }
 
 // tableVerb is the one tableplay verb a table move calls, with the session's
@@ -256,6 +276,9 @@ func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableV
 		if err := sheets.save(ctx, record); err != nil {
 			return nil, fmt.Errorf("table move: %w", err)
 		}
+	}
+	if err := out.statuses.failure(); err != nil {
+		return nil, fmt.Errorf("table move: %w", err)
 	}
 	// WHAT THE TABLE'S GAME GAVE is given now, the verb having returned nil, and
 	// after the sheets it changed are saved: a status is given on the sheet as
