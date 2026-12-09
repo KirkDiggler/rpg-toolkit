@@ -8,9 +8,15 @@ package session_test
 // may send the nudge that plays the table on.
 
 import (
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -166,4 +172,170 @@ func offeredPlayOn(t *testing.T, s *tableScene, member string) tableplay.Offered
 	require.Fail(t, "the nudge is not offered", member)
 
 	return tableplay.OfferedMove{}
+}
+
+// ---- offers: what is offered is accepted, the nudge included ---------------------
+
+// aBeatHall is the cheat site (alice, bob, carol; carol never sits) with a
+// three second beat, at the scene's own time.
+func aBeatHall(t *testing.T) *tableScene {
+	t.Helper()
+	s := cheatSite(t, cheatTable, "    wins: low\n    cheats:", "    wins: low\n    rollBeatSeconds: 3\n    cheats:")
+	s.script(handScript()...)
+
+	return s
+}
+
+// fork is the scene as it stands, over copies of its stores: a probe made on it
+// changes nothing of the scene it came from.
+func (s *tableScene) fork() *tableScene {
+	s.t.Helper()
+	f := *s
+	sessions, encs, chars, dice := *s.sess, *s.encs, *s.chars, *s.dice
+	sessions.byID, encs.byID, chars.byID = map[string]*session.SessionData{}, map[string]*encounter.EncounterData{}, map[string]*character.Data{}
+	chars.asked = map[string]int{}
+	for id, data := range s.sess.byID {
+		copied, err := copyOf(data)
+		require.NoError(s.t, err)
+		sessions.byID[id] = copied
+	}
+	for id, data := range s.encs.byID {
+		copied, err := copyOf(data)
+		require.NoError(s.t, err)
+		encs.byID[id] = copied
+	}
+	for id, data := range s.chars.byID {
+		copied, err := copyOf(data)
+		require.NoError(s.t, err)
+		chars.byID[id] = copied
+	}
+	for id, n := range s.chars.asked {
+		chars.asked[id] = n
+	}
+	f.sess, f.encs, f.chars, f.dice = &sessions, &encs, &chars, &dice
+	f.manager()
+
+	return &f
+}
+
+// aStep is one move of a walk: who, which, and whether the clock first runs on to
+// the instant the table offers the nudge for.
+type aStep struct {
+	who      string
+	kind     session.TableMoveKind
+	waitedOn bool
+}
+
+// theWalk is a hand from the first seat to the second guard's go and alice's
+// roll, the nudge sent twice on the way.
+var theWalk = []aStep{
+	{"alice", session.TableMoveSit, false}, {"bob", session.TableMoveSit, false},
+	{"alice", session.TableMoveDeal, false},
+	{"bob", playOn, true}, {"alice", playOn, true},
+	{"alice", session.TableMoveRoll, false},
+}
+
+// reach makes a fresh hall and plays the first n steps of the walk on it.
+func reach(t *testing.T, n int) *tableScene {
+	t.Helper()
+	s := aBeatHall(t)
+	for _, step := range theWalk[:n] {
+		if step.waitedOn {
+			s.now = offeredPlayOn(t, s, step.who).NotBefore
+		}
+		s.rawMoveOK(step.who, step.kind)
+	}
+	if n < len(theWalk) && theWalk[n].waitedOn {
+		s.now = offeredPlayOn(t, s, theWalk[n].who).NotBefore
+	}
+
+	return s
+}
+
+// offeredIsAcceptedAfter plays the first n moves of the walk and says, for each
+// member, that every bare move the table offers is accepted (from the instant it
+// is offered for), and that the nudge it does not offer is no refusal to a seat
+// and a refusal to a member who is not seated, changing nothing either way.
+// It answers whether the nudge was offered to anyone.
+func offeredIsAcceptedAfter(t *testing.T, n int) bool {
+	t.Helper()
+	bare := []session.TableMoveKind{
+		session.TableMoveSit, session.TableMoveLeave, session.TableMoveSitOut,
+		session.TableMoveDeal, session.TableMoveRoll, session.TableMoveShow, playOn,
+	}
+	read := reach(t, n)
+	anyNudge := false
+	for _, who := range []string{"alice", "bob", "carol"} {
+		offered := movesOfOffered(read.viewFor(who).Offered)
+		anyNudge = anyNudge || slices.Contains(offered, string(playOn))
+		for _, kind := range bare {
+			if !slices.Contains(offered, string(kind)) {
+				continue
+			}
+			s := read.fork()
+			for _, move := range read.viewFor(who).Offered {
+				if move.Name == string(kind) && move.NotBefore.After(s.now) {
+					s.now = move.NotBefore // offered for then, accepted from then
+				}
+			}
+			_, err := s.rawMove(who, kind)
+			require.NoError(t, err, "after %d moves %s was offered %s, so it is accepted", n, who, kind)
+		}
+		if !slices.Contains(offered, string(playOn)) {
+			s := read.fork()
+			before := asJSON(t, s.sitting())
+			_, err := s.rawMove(who, playOn)
+			if !slices.Contains(s.sitting().Seats, core.EntityID(who)) {
+				require.ErrorIs(t, err, session.ErrNotAtTable, "after %d moves %s is not seated", n, who)
+			} else {
+				require.NoError(t, err, "after %d moves %s's nudge with nothing due", n, who)
+			}
+			require.Equal(t, before, asJSON(t, s.sitting()), "after %d moves a nudge not offered to %s changes nothing", n, who)
+		}
+	}
+
+	return anyNudge
+}
+
+func TestOfferedIsAcceptedAfterNoMoves(t *testing.T)      { offeredIsAcceptedAfter(t, 0) }
+func TestOfferedIsAcceptedAfterTheFirstSit(t *testing.T)  { offeredIsAcceptedAfter(t, 1) }
+func TestOfferedIsAcceptedAfterTheSecondSit(t *testing.T) { offeredIsAcceptedAfter(t, 2) }
+
+func TestOfferedIsAcceptedWhileTheFirstGuardWaits(t *testing.T) {
+	require.True(t, offeredIsAcceptedAfter(t, 3), "positive first: the nudge is offered to a seat")
+}
+
+func TestOfferedIsAcceptedWhileTheSecondGuardWaits(t *testing.T) {
+	require.True(t, offeredIsAcceptedAfter(t, 4), "positive first: the nudge is offered to a seat")
+}
+
+func TestOfferedIsAcceptedOnAPlayersGo(t *testing.T) {
+	require.False(t, offeredIsAcceptedAfter(t, 5), "positive first: no guard waits, the nudge is offered to no one")
+}
+
+func TestOfferedIsAcceptedUnderAPlayersCup(t *testing.T) { offeredIsAcceptedAfter(t, 6) }
+
+func TestPlayOnIsOfferedToSeatedPlayersOnlyAsTheTableOffersIt(t *testing.T) {
+	s := reach(t, 3)
+	cup := s.sitting().Cup
+	require.NotNil(t, cup, "positive first: a guard's roll is under his cup")
+	want := tableplay.OfferedMove{Name: string(playOn), Sends: string(playOn), NotBefore: cup.RolledAt.Add(3 * time.Second)}
+
+	for _, who := range []string{"alice", "bob"} {
+		require.Contains(t, s.viewFor(who).Offered, want, "%s is offered the nudge, not before the end of the wait", who)
+		require.Contains(t, s.tables(who).Offers[messHall].Moves, want, "the read answers the same")
+	}
+	require.NotContains(t, movesOfOffered(s.viewFor("carol").Offered), string(playOn), "a member not seated is not offered it")
+	require.NotContains(t, movesOfOffered(s.tables("carol").Offers[messHall].Moves), string(playOn))
+
+	moved := s.rawMoveOK("alice", session.TableMoveSitOut)
+	require.Contains(t, moved.Offers.Moves, want, "a move's own answer carries it too, as the table offers it")
+
+	for slices.Contains(movesOfOffered(s.viewFor("bob").Offered), string(playOn)) {
+		s.now = offeredPlayOn(t, s, "bob").NotBefore
+		s.rawMoveOK("bob", playOn)
+	}
+	for _, who := range []string{"alice", "bob", "carol"} {
+		require.NotContains(t, movesOfOffered(s.viewFor(who).Offered), string(playOn), "nothing is due, so %s is not offered it", who)
+	}
 }
