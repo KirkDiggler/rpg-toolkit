@@ -10,36 +10,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
 )
 
-// GiveStatus is one status the table asks its host to give: to whom, which
-// (the name the game writes, as the site declares it) and why.
-type GiveStatus struct {
-	// Member is the seat that gets the status.
-	Member string
-	// Status is the status's name, as the game writes it. The table never builds
-	// or holds the status, and reads no part of its name.
-	Status string
-	// Why is the reason, in words: the game and the move that put the seat out.
-	Why string
-}
-
-// Statuses is the host's side of a status a game gives: the table asks, and the
-// host gives it through the one machinery it already gives every status with. It
-// is handed in like the Door and speaks tableplay's own types. A status outlasts
-// the game, and is never a copy the game holds. It is the old seam, bridged into
-// the one [Host] by [HostOf]: a give_status change is a Give.
-//
-// A GIVE IS PROVISIONAL UNTIL THE VERB RETURNS, as a Door's Pay is: the table
-// cannot take a Give back, and a verb can fail after it (a guard's go, a later
-// ask). The host applies what its Statuses took only when the verb returns
-// without error, and drops it when the verb returns an error. An error from Give
-// is the host's refusal, and does NOT end the verb: the failed save stands (the
-// seat is out), and the refusal is written as a record-only [StepStatusRefused]
-// with its reason. An error that is no refusal (the host's store failing) is
-// treated the same, for failing the verb would let the seat roll again.
-type Statuses interface {
-	Give(ctx context.Context, in *GiveStatus) error
-}
-
 // effectsOn are the requests the game's effects make when this move's ask fails,
 // for the member: the kind and the body as the game wrote them (the table reads
 // no part of a body), with the run's other members and the reason in words.
@@ -122,9 +92,21 @@ func (w *work) doEffects(ctx context.Context, member, move string) error {
 		done, err := w.host.Do(ctx, r)
 		switch {
 		case err != nil:
-			reason = fmt.Sprintf("the host did not make %q: %s", r.Kind, err.Error())
+			// A FAULT, NOT A REFUSAL: a fixed sentence for the record, the error to the caller.
+			w.faults = append(w.faults, Fault{Member: member, Move: move, Kind: r.Kind, Err: err})
+			reason = fmt.Sprintf("the host could not make %q (%s): the change was not made", r.Kind, r.Body)
 		case done == nil:
-			reason = fmt.Sprintf("the host did not make %q: it answered nothing", r.Kind)
+			w.faults = append(w.faults, Fault{Member: member, Move: move, Kind: r.Kind, Err: fmt.Errorf("the host answered nothing to %s", r.Kind)})
+			reason = fmt.Sprintf("the host could not make %q (%s): the change was not made", r.Kind, r.Body)
+		case done.NothingApplied:
+			// MADE, AND NOTHING APPLIED: no refusal, no fault, a fixed sentence.
+			if err := w.stepFor(Step{
+				Kind: StepNothingApplied, Seat: member, Move: move, RecordOnly: true,
+				Detail: []string{fmt.Sprintf("the host made %q (%s) and applied nothing", r.Kind, r.Body)},
+			}, sight{}); err != nil {
+				return err
+			}
+			continue
 		default:
 			reason = done.Refused // the host's own sentence, kept as it wrote it
 		}
@@ -140,4 +122,19 @@ func (w *work) doEffects(ctx context.Context, member, move string) error {
 	}
 
 	return nil
+}
+
+// Fault is a change the host failed to make with an error that was no refusal (a
+// store down, a context cancelled). The table does not fail the verb for it: the
+// failed save stands, for failing the verb would hand the seat a second roll, and
+// the record carries a fixed sentence, never the error's own words. The fault
+// comes back to the caller here, as data on the output, so the host can decide
+// what it means.
+type Fault struct {
+	Member string
+	Move   string
+	// Kind is the kind of the change that faulted.
+	Kind string
+	// Err is the host's own error, for the caller and nobody else.
+	Err error
 }

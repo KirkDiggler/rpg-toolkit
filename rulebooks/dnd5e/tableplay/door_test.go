@@ -24,7 +24,7 @@ func TestDoorSuite(t *testing.T) { suite.Run(t, new(DoorSuite)) }
 
 func (s *DoorSuite) deal(data tableplay.SittingData, door tableplay.Door, member string) (*tableplay.DealOutput, error) {
 	return playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: member, Door: door, Roller: threes{},
+		Data: data, Member: member, Host: tableplay.HostOf(nil, door, nil), Roller: threes{},
 	})
 }
 
@@ -105,7 +105,7 @@ func (s *DoorSuite) TestARefusedPayAfterCanPayChangesNothing() {
 	door.provisional = true
 	door.refuse = map[string]string{"guard-b": "the till is shut"}
 	out, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: door, Roller: newRoller(s.T()), // no die is rolled
+		Data: data, Member: "ana", Host: tableplay.HostOf(nil, door, nil), Roller: newRoller(s.T()), // no die is rolled
 	})
 	s.Require().ErrorIs(err, tableplay.ErrCannotPay)
 	s.Contains(err.Error(), "the till is shut", "the host's reason, in words")
@@ -163,14 +163,14 @@ func (s *DoorSuite) TestAVerbThatFailsAfterItsStakesWerePaidChangesNobodysCoin()
 		is    error
 	}{
 		{"the teller breaks", func(data tableplay.SittingData, door *testDoor, fail bool) *tableplay.DealInput {
-			in := &tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: threes{}, Checker: newChecker(s.T()), Teller: &cannotTeller{}}
+			in := &tableplay.DealInput{Data: data, Member: "ana", Host: tableplay.HostOf(newChecker(s.T()), door, nil), Roller: threes{}, Teller: &cannotTeller{}}
 			if fail {
 				in.Teller = failingTeller{at: tableplay.MomentRolled, err: boom}
 			}
 			return in
 		}, boom},
 		{"the dice fall off the table", func(data tableplay.SittingData, door *testDoor, fail bool) *tableplay.DealInput {
-			in := &tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: threes{}}
+			in := &tableplay.DealInput{Data: data, Member: "ana", Host: tableplay.HostOf(nil, door, nil), Roller: threes{}}
 			if fail {
 				in.Roller = newRoller(s.T(), rollCall{err: boom, count: 5, size: 6})
 			}
@@ -178,14 +178,14 @@ func (s *DoorSuite) TestAVerbThatFailsAfterItsStakesWerePaidChangesNobodysCoin()
 		}, boom},
 		{"the checker breaks", func(data tableplay.SittingData, door *testDoor, fail bool) *tableplay.DealInput {
 			in := &tableplay.DealInput{
-				Data: data, Member: "ana", Door: door, Roller: threes{}, Checker: newChecker(s.T()),
+				Data: data, Member: "ana", Host: tableplay.HostOf(newChecker(s.T()), door, nil), Roller: threes{},
 				Teller: answering("guard-a", tableplay.MomentDealt, `{"watch":true}`),
 			}
 			c := newChecker(s.T())
 			c.totals["guard-a|perception"] = []int{9}
-			in.Checker = c
+			in.Host = tableplay.HostOf(c, door, nil)
 			if fail {
-				in.Checker = failingChecker{err: boom}
+				in.Host = tableplay.HostOf(failingChecker{err: boom}, door, nil)
 			}
 			return in
 		}, boom},
@@ -195,7 +195,7 @@ func (s *DoorSuite) TestAVerbThatFailsAfterItsStakesWerePaidChangesNobodysCoin()
 				answer = `{"keep":{"faces":[9]}}`
 			}
 			return &tableplay.DealInput{
-				Data: data, Member: "ana", Door: door, Roller: threes{}, Checker: newChecker(s.T()),
+				Data: data, Member: "ana", Host: tableplay.HostOf(newChecker(s.T()), door, nil), Roller: threes{},
 				Teller: answering("guard-a", tableplay.MomentRolled, answer),
 			}
 		}, wantBad},
@@ -248,7 +248,7 @@ func (s *DoorSuite) TestADoorErrorEndsTheVerbAndChangesNothing() {
 		"CanPay fails": func() *testDoor { d := doorFor(data, map[string]int{"ana": 100}); d.err = boom; return d }(),
 	} {
 		s.Run(name, func() {
-			out, err := playedDeal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: newRoller(s.T())})
+			out, err := playedDeal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Host: tableplay.HostOf(nil, door, nil), Roller: newRoller(s.T())})
 			s.Require().ErrorIs(err, boom)
 			s.Nil(out)
 			s.Equal(before, marshal(s.T(), data))
@@ -257,7 +257,7 @@ func (s *DoorSuite) TestADoorErrorEndsTheVerbAndChangesNothing() {
 
 	// a Pay that fails after every CanPay said yes.
 	door := &failingPayDoor{testDoor: doorFor(data, map[string]int{"ana": 100}), err: boom}
-	out, err := playedDeal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: newRoller(s.T())})
+	out, err := playedDeal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Host: tableplay.HostOf(nil, door, nil), Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, boom)
 	s.Nil(out)
 	s.Equal(before, marshal(s.T(), data))
@@ -284,8 +284,7 @@ func (s *DoorSuite) palmScene(uses int) (tableplay.SittingData, *testDoor, *fake
 	dealt, err := s.deal(data, door, "ana")
 	s.Require().NoError(err)
 	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Data: dealt.Data, Member: "ana", At: rolledAt, Door: door,
-		Roller: newRoller(s.T(), rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}),
+		Data: dealt.Data, Member: "ana", At: rolledAt, Host: tableplay.HostOf(nil, door, nil), Roller: newRoller(s.T(), rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}),
 	})
 	s.Require().NoError(err)
 	c := newChecker(s.T())
@@ -298,7 +297,7 @@ func (s *DoorSuite) palmScene(uses int) (tableplay.SittingData, *testDoor, *fake
 }
 
 func (s *DoorSuite) turn(data tableplay.SittingData, door tableplay.Door, c *fakeChecker) (*tableplay.TurnOutput, error) {
-	return tableplay.Turn(ctx(), &tableplay.TurnInput{Data: data, Member: "ana", Index: 0, Face: 3, Checker: c, Door: door})
+	return tableplay.Turn(ctx(), &tableplay.TurnInput{Data: data, Member: "ana", Index: 0, Face: 3, Host: tableplay.HostOf(c, door, nil)})
 }
 
 func (s *DoorSuite) TestACheatPaysOneUseFromTheGamesBudget() {
@@ -367,18 +366,18 @@ func (s *DoorSuite) TestPayoutsAreWalletChangesForGuardsToo() {
 
 	// a guard who wins is paid a WalletChange, as a player is.
 	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Data: data, Member: "ana", Door: door, Roller: newRoller(s.T(), rollCall{5, 6, []int{6, 6, 6, 6, 6}, nil}),
+		Data: data, Member: "ana", Host: tableplay.HostOf(nil, door, nil), Roller: newRoller(s.T(), rollCall{5, 6, []int{6, 6, 6, 6, 6}, nil}),
 	})
 	s.Require().NoError(err)
 	shown := showIt(s.T(), rolled.Data, "ana")
 	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
-		Data: shown, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T()), Door: door,
+		Data: shown, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T()), Host: tableplay.HostOf(nil, door, nil),
 	})
 	s.Require().NoError(err)
 	s.Equal([]tableplay.WalletChange{{Member: "guard-a", Delta: 60}}, kept.Wallets)
 
 	// the same for a call-off and an award: a guard is a WalletChange too.
-	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: data, Door: door})
+	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: data, Host: tableplay.HostOf(nil, door, nil)})
 	s.Require().NoError(err)
 	got := map[string]int{}
 	for _, c := range called.Wallets {
@@ -386,7 +385,7 @@ func (s *DoorSuite) TestPayoutsAreWalletChangesForGuardsToo() {
 	}
 	s.Equal(map[string]int{"guard-a": 20, "guard-b": 20, "ana": 20}, got)
 
-	award, err := tableplay.Award(ctx(), &tableplay.AwardInput{Data: data, Member: "guard-b", Amount: 15, Door: door})
+	award, err := tableplay.Award(ctx(), &tableplay.AwardInput{Data: data, Member: "guard-b", Amount: 15, Host: tableplay.HostOf(nil, door, nil)})
 	s.Require().NoError(err)
 	s.Equal([]tableplay.WalletChange{{Member: "guard-b", Delta: 15}}, award.Wallets)
 }
@@ -397,7 +396,7 @@ func (s *DoorSuite) TestAnOldSittingWithPursesIsRefusedByName() {
 	s.Require().NoError(err)
 
 	// positive first: the new shape loads.
-	_, err = tableplay.ViewOf(data)
+	_, err = tableplay.ViewOf(data, allKinds)
 	s.Require().NoError(err)
 	s.NotContains(string(raw), "purses", "the new shape carries no purses")
 
@@ -409,11 +408,11 @@ func (s *DoorSuite) TestAnOldSittingWithPursesIsRefusedByName() {
 	var oldData tableplay.SittingData
 	s.Require().NoError(json.Unmarshal(oldRaw, &oldData))
 
-	_, err = tableplay.ViewOf(oldData)
+	_, err = tableplay.ViewOf(oldData, allKinds)
 	s.Require().Error(err)
 	s.Contains(err.Error(), `"purses"`, "refused by name")
 	s.Contains(err.Error(), "old shape")
-	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Data: oldData, Member: "bo", Door: openDoor()})
+	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Data: oldData, Member: "bo", Host: tableplay.HostOf(nil, openDoor(), nil)})
 	s.Require().Error(err)
 	s.Contains(err.Error(), `"purses"`)
 }
@@ -422,7 +421,6 @@ func (s *DoorSuite) TestAVerbThatPaysOrPaysOutNeedsADoor() {
 	data := newTable(s.T(), messHall(), "ana")
 	dealt, _ := dealtAna(s.T())
 	r := newRoller(s.T())
-	c := newChecker(s.T())
 	for name, run := range map[string]func() error{
 		"Deal": func() error {
 			_, err := playedDeal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Roller: r})
@@ -433,7 +431,7 @@ func (s *DoorSuite) TestAVerbThatPaysOrPaysOutNeedsADoor() {
 			return err
 		},
 		"Turn": func() error {
-			_, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Data: dealt, Member: "ana", Checker: c})
+			_, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Data: dealt, Member: "ana"})
 			return err
 		},
 		"Leave": func() error {
@@ -472,7 +470,7 @@ func (s *DoorSuite) TestStakesArePaidInThePayWaitsOrderFromTheButton() {
 	door := doorFor(data, map[string]int{"ana": 100})
 	first, err := s.deal(data, door, "ana")
 	s.Require().NoError(err)
-	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: first.Data, Door: door})
+	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: first.Data, Host: tableplay.HostOf(nil, door, nil)})
 	s.Require().NoError(err)
 	s.Equal("guard-b", string(called.Data.Button), "the button moved on")
 
@@ -536,7 +534,7 @@ func (s *DoorSuite) TestAStepViewCarriesEachSeatsPurseAtThatStepAndASaveHoldsNon
 	raw := marshal(s.T(), out.Data)
 	s.NotContains(raw, `"purses"`)
 	s.Equal(300, out.Data.Settings.Seats[0].Purse.Copper, "the launch purse in the settings is never written over")
-	again, err := tableplay.ViewOf(out.Data)
+	again, err := tableplay.ViewOf(out.Data, allKinds)
 	s.Require().NoError(err)
 	s.Zero(again.Seats[0].Purse, "the table saved none: ViewOf leaves it for the host")
 }
@@ -559,14 +557,13 @@ func (s *DoorSuite) TestADoorThatCannotSayWhatItHoldsFailsTheVerbAndChangesNothi
 	}
 }
 
-// R1: a nil Door is ErrNilInput, with nothing changed, for each verb that tells
+// R1: a nil Host is ErrNilInput, with nothing changed, for each verb that tells
 // a step and pays nothing; the same call with a Door succeeds.
 func (s *DoorSuite) TestAVerbThatTellsAStepNeedsADoorToo() {
 	between := newTable(s.T(), messHall(), "ana")
 	dealt, _ := dealtAna(s.T())
 	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Data: dealt, Member: "ana", At: rolledAt, Door: openDoor(),
-		Roller: newRoller(s.T(), rollCall{5, 6, []int{1, 2, 3, 4, 5}, nil}),
+		Data: dealt, Member: "ana", At: rolledAt, Host: tableplay.HostOf(nil, openDoor(), nil), Roller: newRoller(s.T(), rollCall{5, 6, []int{1, 2, 3, 4, 5}, nil}),
 	})
 	s.Require().NoError(err)
 	checker := newChecker(s.T())
@@ -578,39 +575,39 @@ func (s *DoorSuite) TestAVerbThatTellsAStepNeedsADoorToo() {
 		run  func(data tableplay.SittingData, door tableplay.Door) error
 	}{
 		{"Roll", dealt, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: d, Member: "ana", At: rolledAt, Door: door, Roller: newRoller(s.T(), rollCall{5, 6, []int{1, 2, 3, 4, 5}, nil})})
+			_, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: d, Member: "ana", At: rolledAt, Host: hostIfDoor(nil, door), Roller: newRoller(s.T(), rollCall{5, 6, []int{1, 2, 3, 4, 5}, nil})})
 			return err
 		}},
 		{"Show", rolled.Data, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: d, Member: "ana", Door: door})
+			_, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: d, Member: "ana", Host: hostIfDoor(nil, door)})
 			return err
 		}},
 		{"Watch", dealt, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Data: d, Member: "ana", Checker: checker, Door: door})
+			_, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Data: d, Member: "ana", Host: hostIfDoor(checker, door)})
 			return err
 		}},
 		{"Sit", between, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: d, Member: "bo", Door: door})
+			_, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: d, Member: "bo", Host: hostIfDoor(nil, door)})
 			return err
 		}},
 		{"SitOut", between, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Data: d, Member: "ana", Out: true, Door: door})
+			_, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Data: d, Member: "ana", Out: true, Host: hostIfDoor(nil, door)})
 			return err
 		}},
 		{"Bar", between, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Bar(ctx(), &tableplay.BarInput{Data: d, Member: "cy", Door: door})
+			_, err := tableplay.Bar(ctx(), &tableplay.BarInput{Data: d, Member: "cy", Host: hostIfDoor(nil, door)})
 			return err
 		}},
 		{"Unbar", between, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Unbar(ctx(), &tableplay.BarInput{Data: d, Member: "cy", Door: door})
+			_, err := tableplay.Unbar(ctx(), &tableplay.BarInput{Data: d, Member: "cy", Host: hostIfDoor(nil, door)})
 			return err
 		}},
 		{"Close", between, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Close(ctx(), &tableplay.CloseInput{Data: d, Door: door})
+			_, err := tableplay.Close(ctx(), &tableplay.CloseInput{Data: d, Host: hostIfDoor(nil, door)})
 			return err
 		}},
 		{"Reopen", between, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Reopen(ctx(), &tableplay.CloseInput{Data: d, Door: door})
+			_, err := tableplay.Reopen(ctx(), &tableplay.CloseInput{Data: d, Host: hostIfDoor(nil, door)})
 			return err
 		}},
 	}
@@ -649,7 +646,7 @@ func (s *DoorSuite) TestAPlayersPalmTheDoorWillNotPayForIsRefusedBeforeAnyPieceM
 func (s *DoorSuite) TestAnAwardAndAFineCreditAGuardPayeeInTheStepView() {
 	data, _, door := dealtAnaDoor(s.T())
 
-	award, err := tableplay.Award(ctx(), &tableplay.AwardInput{Data: data, Member: "guard-b", Amount: 15, Door: door})
+	award, err := tableplay.Award(ctx(), &tableplay.AwardInput{Data: data, Member: "guard-b", Amount: 15, Host: tableplay.HostOf(nil, door, nil)})
 	s.Require().NoError(err)
 	s.Equal([]tableplay.WalletChange{{Member: "guard-b", Delta: 15}}, award.Wallets)
 	paid := stepOf(award.Steps, tableplay.StepPaid)
@@ -657,14 +654,14 @@ func (s *DoorSuite) TestAnAwardAndAFineCreditAGuardPayeeInTheStepView() {
 	s.Equal(280, paid.View.Seats[0].Purse)
 	s.Equal(295, paid.View.Seats[1].Purse, "guard-b's followed purse moved by the award")
 
-	fine, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: data, Member: "ana", Amount: 10, To: "guard-a", Door: door})
+	fine, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: data, Member: "ana", Amount: 10, To: "guard-a", Host: tableplay.HostOf(nil, door, nil)})
 	s.Require().NoError(err)
 	s.Equal([]tableplay.WalletChange{{Member: "guard-a", Delta: 10}}, fine.Wallets)
 	fined := stepOf(fine.Steps, tableplay.StepFined)
 	s.Require().NotNil(fined)
 	s.Equal(290, fined.View.Seats[0].Purse, "the guard payee of a fine is credited")
 
-	back, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: data, Member: "guard-a", Amount: 15, To: "ana", Door: door})
+	back, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: data, Member: "guard-a", Amount: 15, To: "ana", Host: tableplay.HostOf(nil, door, nil)})
 	s.Require().NoError(err)
 	s.Equal(265, stepOf(back.Steps, tableplay.StepFined).View.Seats[0].Purse, "a guard payer is debited")
 }
@@ -687,4 +684,14 @@ func (s *DoorSuite) TestADoorThatAnswersHoldsWithNothingIsRefusedByName() {
 	s.Contains(err.Error(), "the Door answered nothing")
 	s.Nil(out)
 	s.Equal(before, marshal(s.T(), data))
+}
+
+// hostIfDoor is a Host over a Door and a Checker, or no Host at all when there is
+// no Door: a verb needs a Host, and a test that leaves it out hands none.
+func hostIfDoor(c tableplay.Checker, d tableplay.Door) tableplay.Host {
+	if d == nil {
+		return nil
+	}
+
+	return tableplay.HostOf(c, d, nil)
 }

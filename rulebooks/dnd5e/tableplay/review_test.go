@@ -23,22 +23,19 @@ func (s *GuardTurnSuite) TestALeaverIsToldNothingMoreAndNotScored() {
 	settings := s.settings(nil)
 	data := newTable(s.T(), settings, "ana", "bo")
 	data.Button = "ana" // ana acts first, then the guards
-	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: "bo", Out: true})
+	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "bo", Out: true})
 	s.Require().NoError(err)
 	c := s.checker()
 	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: out.Data, Member: "ana", Door: doorFor(out.Data, map[string]int{"ana": 1000, "bo": 1000}),
-		Roller: newRoller(s.T()), Teller: teller("sly"), Checker: c,
+		Data: out.Data, Member: "ana", Host: tableplay.HostOf(c, doorFor(out.Data, map[string]int{"ana": 1000, "bo": 1000}), nil), Roller: newRoller(s.T()), Teller: teller("sly"),
 	})
 	s.Require().NoError(err)
 	s.Require().Equal("ana", mustView(dealt.Data).Hand.Active, "the guards wait behind ana")
 	s.Empty(c.passed)
 
-	left, err := playedLeave(ctx(), &tableplay.LeaveInput{
-		Door: openDoor(),
-		Data: dealt.Data, Member: "ana",
+	left, err := playedLeave(ctx(), &tableplay.LeaveInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: dealt.Data, Member: "ana",
 		Roller: newRoller(s.T(), join(turnedRoll(), []rollCall{{5, 6, []int{3, 3, 3, 3, 3}, nil}})...),
-		Teller: teller("sly"), Checker: c,
+		Teller: teller("sly"),
 	})
 	s.Require().NoError(err)
 
@@ -77,7 +74,7 @@ func TestTheButtonGoesToTheSeatThatTakesTheLeaversPlace(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			data := newTable(t, messHall(), "ana", "bo") // table order: guard-a guard-b ana bo
 			data.Button = core.EntityID(tc.holder)
-			out, err := playedUnseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Member: tc.leaver, Roller: newRoller(t)})
+			out, err := playedUnseat(ctx(), &tableplay.UnseatInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: tc.leaver, Roller: newRoller(t)})
 			require.NoError(t, err)
 			require.Equal(t, core.EntityID(tc.next), out.Data.Button)
 			var moved []string
@@ -92,7 +89,7 @@ func TestTheButtonGoesToTheSeatThatTakesTheLeaversPlace(t *testing.T) {
 	}
 	// positive first: a leaver who does not hold the button moves nothing.
 	data := newTable(t, messHall(), "ana", "bo")
-	out, err := playedUnseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Member: "bo", Roller: newRoller(t)})
+	out, err := playedUnseat(ctx(), &tableplay.UnseatInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "bo", Roller: newRoller(t)})
 	require.NoError(t, err)
 	require.Equal(t, data.Button, out.Data.Button)
 	require.NotContains(t, kinds(out.Steps), tableplay.StepButton)
@@ -107,7 +104,7 @@ func TestASavedSittingBetweenHandsHoldsNoPerHandState(t *testing.T) {
 	tell := answering("guard-a", tableplay.MomentDealt, `{"watch":true}`)
 	data := newTable(t, messHall(), "ana")
 	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: threes{}, Teller: tell, Checker: c,
+		Data: data, Member: "ana", Host: tableplay.HostOf(c, doorFor(data, map[string]int{"ana": 100}), nil), Roller: threes{}, Teller: tell,
 	})
 	require.NoError(t, err)
 	// positive first: in the open hand the guard's watch is held, by the game too.
@@ -117,13 +114,10 @@ func TestASavedSittingBetweenHandsHoldsNoPerHandState(t *testing.T) {
 	require.Equal(t, 9, score)
 	require.NotEmpty(t, dealt.Data.Play.Game.Made)
 
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: dealt.Data, Member: "ana", Roller: threes{}})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: dealt.Data, Member: "ana", Roller: threes{}})
 	require.NoError(t, err)
 	rolled.Data = showIt(t, rolled.Data, "ana")
-	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
-		Door: openDoor(),
-		Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: threes{}, Teller: tell, Checker: c,
-	})
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: threes{}, Teller: tell})
 	require.NoError(t, err)
 	require.Nil(t, kept.Data.Play.Board, "the hand settled")
 
@@ -138,12 +132,12 @@ func TestASavedSittingBetweenHandsHoldsNoPerHandState(t *testing.T) {
 // open, so a sitting between hands that holds one is refused by name.
 func (s *WatchSuite) TestACupWithNoHandOpenIsRefused() {
 	between := newTable(s.T(), messHall(), "ana")
-	_, err := tableplay.ViewOf(between)
+	_, err := tableplay.ViewOf(between, allKinds)
 	s.Require().NoError(err, "positive first: a table between hands loads")
 
 	bad := cloneSitting(s.T(), between)
 	bad.Cup = &tableplay.Cup{Seat: "ana"}
-	_, err = tableplay.ViewOf(bad)
+	_, err = tableplay.ViewOf(bad, allKinds)
 	s.Require().ErrorIs(err, tablegame.ErrInvalidData)
 	s.Require().ErrorContains(err, "a cup is recorded, and no hand is open")
 }
@@ -152,14 +146,11 @@ func (s *WatchSuite) TestACupWithNoHandOpenIsRefused() {
 // are what the table always said.
 func (s *HandSuite) TestTheRefusalsOfAKeepKeepTheTablesOwnWords() {
 	data, _ := dealtAna(s.T())
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(),
-		Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
-	})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil})})
 	s.Require().NoError(err)
 	shown := showIt(s.T(), rolled.Data, "ana")
 	keep := func(picks ...int) error {
-		_, err := playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: shown, Member: "ana", Picks: picks, Roller: newRoller(s.T())})
+		_, err := playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: shown, Member: "ana", Picks: picks, Roller: newRoller(s.T())})
 		return err
 	}
 	s.Require().NoError(keep(0), "positive first: one die is a keep")

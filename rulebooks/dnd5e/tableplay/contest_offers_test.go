@@ -45,21 +45,20 @@ func walkContest(t *testing.T, look func(label string, data tableplay.SittingDat
 	})
 	checker.log = log
 	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "alice", Roller: newRoller(t), Door: doorFor(data, map[string]int{"alice": 100, "bram": 100}),
-		Checker: checker, Teller: &momentTeller{log: log},
+		Data: data, Member: "alice", Roller: newRoller(t), Host: tableplay.HostOf(checker, doorFor(data, map[string]int{"alice": 100, "bram": 100}), nil), Teller: &momentTeller{log: log},
 	})
 	require.NoError(t, err)
 	data = dealt.Data
 	look("the deal", data, dealt.Steps)
 	for goes := 1; ; goes++ {
-		view, err := tableplay.ViewOf(data)
+		view, err := tableplay.ViewOf(data, allKinds)
 		require.NoError(t, err)
 		if view.Hand == nil {
 			return
 		}
 		require.Less(t, goes, 20, "the contest ends")
 		out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-			Data: data, Member: view.Hand.Active, Move: contestMove, Checker: checker, Teller: &momentTeller{log: log}, Door: openDoor(),
+			Data: data, Member: view.Hand.Active, Move: contestMove, Host: tableplay.HostOf(checker, openDoor(), nil), Teller: &momentTeller{log: log},
 		})
 		require.NoError(t, err, "go %d, %s", goes, view.Hand.Active)
 		data = out.Data
@@ -75,7 +74,7 @@ func TestNoViewOffersAnotherSeatsMovesInTheContest(t *testing.T) {
 		for i, st := range steps {
 			assert.Empty(t, st.View.Offered, "%s: step %d (%s) carries no offers", label, i, st.Kind)
 		}
-		whole, err := tableplay.ViewOf(data)
+		whole, err := tableplay.ViewOf(data, allKinds)
 		require.NoError(t, err)
 		assert.Empty(t, whole.Offered, "%s: the author's view is no seat's", label)
 		for _, viewer := range []string{"alice", "bram", "guard-a", "guard-b", "stranger", ""} {
@@ -98,7 +97,7 @@ func TestNoViewOffersAnotherSeatsMovesInTheContest(t *testing.T) {
 func TestWhatTheContestOffersPlayAccepts(t *testing.T) {
 	tried, taken := 0, 0
 	walkContest(t, func(label string, data tableplay.SittingData, _ []tableplay.Step) {
-		whole, err := tableplay.ViewOf(data)
+		whole, err := tableplay.ViewOf(data, allKinds)
 		require.NoError(t, err)
 		if whole.Hand == nil {
 			return
@@ -112,8 +111,7 @@ func TestWhatTheContestOffersPlayAccepts(t *testing.T) {
 				tried++
 				// a fresh request each: a refused Play leaves nothing behind.
 				_, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-					Data: data, Member: member, Move: move, Door: openDoor(),
-					Checker: newSaveChecker(t, map[string][]int{"alice": {99}, "bram": {99}, "guard-a": {99}, "guard-b": {99}}),
+					Data: data, Member: member, Move: move, Host: tableplay.HostOf(newSaveChecker(t, map[string][]int{"alice": {99}, "bram": {99}, "guard-a": {99}, "guard-b": {99}}), openDoor(), nil),
 				})
 				if offered && move == contestMove {
 					require.NoError(t, err, "%s: %s is offered %q and Play takes it", label, member, move)

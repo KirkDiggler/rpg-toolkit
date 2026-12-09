@@ -18,7 +18,7 @@ type SettingsSuite struct{ suite.Suite }
 func TestSettingsSuite(t *testing.T) { suite.Run(t, new(SettingsSuite)) }
 
 func (s *SettingsSuite) TestNewSitting() {
-	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: messHall()})
+	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: messHall(), Host: anyHost})
 	s.Require().NoError(err)
 
 	s.Equal([]core.EntityID{"guard-a", "guard-b"}, out.Data.Seats)
@@ -52,7 +52,7 @@ func (s *SettingsSuite) TestNewSittingRefuses() {
 		s.Run(c.name, func() {
 			settings := messHall()
 			c.edit(&settings)
-			out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+			out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 			s.Require().ErrorIs(err, tableplay.ErrBadSettings)
 			s.Nil(out)
 		})
@@ -62,7 +62,7 @@ func (s *SettingsSuite) TestNewSittingRefuses() {
 func (s *SettingsSuite) TestNewSittingRefusalNamesTheCause() {
 	settings := messHall()
 	settings.Game.Rules.Dice = 0
-	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	s.Require().ErrorIs(err, tableplay.ErrBadSettings)
 	s.NotErrorIs(err, tableplay.ErrNilInput)
 	s.Contains(err.Error(), "dice")

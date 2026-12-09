@@ -40,6 +40,11 @@ type Host interface {
 	Do(ctx context.Context, in *Request) (*Done, error)
 }
 
+// kindLister is what a kind check needs of a host: the kinds it answers.
+type kindLister interface {
+	Kinds() []KindInfo
+}
+
 // KindInfo is one kind a host answers, and whether it changes the world.
 type KindInfo struct {
 	Kind    string
@@ -80,13 +85,17 @@ type Verdict struct {
 }
 
 // Done is a change's answer. Refused is empty when it was made, and otherwise
-// the reason, in words, from the host.
+// the reason, in words, from the host. NothingApplied says the host made the change
+// and it applied nothing: a creature immune to the status, or already holding it. It
+// is neither a refusal nor a fault: the table records it in a fixed sentence and goes
+// on, and nobody is refused or folded for it.
 type Done struct {
-	Refused string
+	Refused        string
+	NothingApplied bool
 }
 
 // lists says whether the host lists the kind.
-func lists(h Host, kind string) bool {
+func lists(h kindLister, kind string) bool {
 	if h == nil {
 		return false
 	}
@@ -133,30 +142,11 @@ func (w *work) read(ctx context.Context, r *Request) (*Reading, error) {
 	return got, nil
 }
 
-// resolve is the Host a verb asks through, and whether the caller handed it in as
-// one. A caller that holds the old seams has them bridged into one; a seam it
-// left nil answers no kind.
-func resolve(h Host, c Checker, d Door, s Statuses) (Host, bool) {
-	if h != nil {
-		return h, true
-	}
-
-	return &legacyHost{checker: c, door: d, statuses: s}, false
-}
-
-// missingDoor is whether a verb was handed nothing to pay or read coin with: no
-// Host, and no Door.
-func missingDoor(h Host, d Door) bool { return h == nil && d == nil }
-
-// missingChecker is whether a verb was handed nothing to roll with: no Host, and
-// no Checker.
-func missingChecker(h Host, c Checker) bool { return h == nil && c == nil }
-
 // canRead is whether the host answers the rolls a guard's go may need.
 func (w *work) canRead() bool { return lists(w.host, KindSkillCheck) }
 
 // rollSkill asks the host for a roll of a skill, for its total and working.
-func (w *work) rollSkill(ctx context.Context, in *SkillAsk) (*Reading, error) {
+func (w *work) rollSkill(ctx context.Context, in *skillRoll) (*Reading, error) {
 	r, err := w.req(KindSkillCheck, in.Member, skillBody{Skill: in.Skill, Imposed: in.Imposed})
 	if err != nil {
 		return nil, err
@@ -189,4 +179,12 @@ func (w *work) remake(ctx context.Context, member string, standing Score, situat
 	}
 
 	return w.read(ctx, r)
+}
+
+// skillRoll is what the table asks for a roll of a skill: the seat, the skill's id
+// and the situations the table brings to it. It becomes a skill_check request.
+type skillRoll struct {
+	Member  string
+	Skill   string
+	Imposed []Situation
 }

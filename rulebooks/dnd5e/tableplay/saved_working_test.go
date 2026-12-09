@@ -44,7 +44,7 @@ func drinkWithWorking(t *testing.T, member string, total int) (tableplay.Sitting
 	checker := newSaveChecker(t, map[string][]int{member: {total}})
 	checker.working = true
 	out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-		Data: data, Member: member, Move: contestMove, Checker: checker, Door: openDoor(), Statuses: &giveLog{},
+		Data: data, Member: member, Move: contestMove, Host: tableplay.HostOf(checker, openDoor(), &giveLog{}),
 	})
 	require.NoError(t, err)
 	return data, out
@@ -72,12 +72,12 @@ func TestTheSaversWorkingIsToldToTheSaverAlone(t *testing.T) {
 		assert.NotContains(t, marshal(t, storyOf(out.Steps, other)), workingMarker, "%s is not told it", other)
 	}
 	for _, viewer := range []string{"alice", "bram", ""} {
-		view, err := tableplay.ViewFor(out.Data, viewer)
+		view, err := tableplay.ViewFor(out.Data, viewer, allKinds)
 		require.NoError(t, err)
 		assert.NotContains(t, marshal(t, view), workingMarker, "no view carries it")
 	}
 	assert.NotContains(t, marshal(t, out.Data), workingMarker, "nor the saved sitting")
-	whole, err := tableplay.ViewOf(out.Data)
+	whole, err := tableplay.ViewOf(out.Data, allKinds)
 	require.NoError(t, err)
 	assert.NotContains(t, marshal(t, whole), workingMarker)
 }

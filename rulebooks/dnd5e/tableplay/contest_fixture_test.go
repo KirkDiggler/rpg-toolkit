@@ -111,7 +111,7 @@ func contestPlayers(t *testing.T, mut func(*tableplay.Settings)) (tableplay.Sitt
 	data := newTable(t, settings, "alice", "bram")
 	data.Button = "alice"
 	door := doorFor(data, map[string]int{"alice": 100, "bram": 100})
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "alice", Roller: newRoller(t), Door: door})
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "alice", Roller: newRoller(t), Host: tableplay.HostOf(nil, door, nil)})
 	require.NoError(t, err)
 	door.with(dealt.Wallets)
 	return dealt.Data, door
@@ -178,7 +178,7 @@ func drinkBy(t *testing.T, data tableplay.SittingData, member string, totals ...
 	t.Helper()
 	checker := newSaveChecker(t, map[string][]int{member: totals})
 	out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-		Data: data, Member: member, Move: contestMove, Checker: checker, Door: openDoor(),
+		Data: data, Member: member, Move: contestMove, Host: tableplay.HostOf(checker, openDoor(), nil),
 	})
 	return out, checker, err
 }

@@ -19,7 +19,7 @@ func TestSittingSuite(t *testing.T) { suite.Run(t, new(SittingSuite)) }
 
 func (s *SittingSuite) TestSit() {
 	data := newTable(s.T(), messHall())
-	out, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: doorFor(data, nil), Data: data, Member: "ana"})
+	out, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, doorFor(data, nil), nil), Data: data, Member: "ana"})
 	s.Require().NoError(err)
 	s.Equal([]core.EntityID{"guard-a", "guard-b", "ana"}, out.Data.Seats)
 	assertSteps(s.Require(), out.Steps, []want{{kind: tableplay.StepSat, seat: "ana"}})
@@ -31,9 +31,9 @@ func (s *SittingSuite) TestSit() {
 	s.Equal(0, seats[2].Purse)
 	s.Equal(tableplay.SeatView{Member: "guard-a", Guard: true, Purse: 300}, seats[0])
 
-	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: out.Data, Member: "ana"})
+	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: out.Data, Member: "ana"})
 	s.Require().ErrorIs(err, tableplay.ErrAlreadySeated)
-	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: out.Data, Member: "guard-a"})
+	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: out.Data, Member: "guard-a"})
 	s.Require().ErrorIs(err, tableplay.ErrAlreadySeated)
 }
 
@@ -41,14 +41,14 @@ func (s *SittingSuite) TestSitFillsEightSeats() {
 	players := []string{"p1", "p2", "p3", "p4", "p5", "p6"}
 	data := newTable(s.T(), messHall(), players...)
 	s.Len(data.Seats, 8)
-	out, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "p7"})
+	out, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "p7"})
 	s.Require().ErrorIs(err, tableplay.ErrTableFull)
 	s.Nil(out)
 }
 
 func (s *SittingSuite) TestSitDuringAnOpenHand() {
 	data, _ := dealtAna(s.T())
-	out, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "bo"})
+	out, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "bo"})
 	s.Require().NoError(err)
 	step := out.Steps[0]
 	s.Require().Len(step.View.Seats, 4)
@@ -63,25 +63,25 @@ func (s *SittingSuite) TestSitDuringAnOpenHand() {
 
 func (s *SittingSuite) TestLeave() {
 	data := newTable(s.T(), messHall(), "ana")
-	out, err := playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: data, Member: "ana", Roller: newRoller(s.T())})
+	out, err := playedLeave(ctx(), &tableplay.LeaveInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", Roller: newRoller(s.T())})
 	s.Require().NoError(err)
 	assertSteps(s.Require(), out.Steps, []want{{kind: tableplay.StepLeft, seat: "ana"}})
 	s.Nil(out.Wallets)
 	s.Equal([]core.EntityID{"guard-a", "guard-b"}, out.Data.Seats)
 
-	_, err = playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: data, Member: "guard-a", Roller: newRoller(s.T())})
+	_, err = playedLeave(ctx(), &tableplay.LeaveInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "guard-a", Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrGuardSeat)
-	_, err = playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: data, Member: "zed", Roller: newRoller(s.T())})
+	_, err = playedLeave(ctx(), &tableplay.LeaveInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "zed", Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrNotSeated)
 }
 
 func (s *SittingSuite) TestLeaveWhileSittingOut() {
 	data := newTable(s.T(), messHall(), "ana")
-	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: "ana", Out: true})
+	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", Out: true})
 	s.Require().NoError(err)
 	s.Equal([]string{"ana"}, out.Data.SittingOut)
 
-	left, err := playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: out.Data, Member: "ana", Roller: newRoller(s.T())})
+	left, err := playedLeave(ctx(), &tableplay.LeaveInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: out.Data, Member: "ana", Roller: newRoller(s.T())})
 	s.Require().NoError(err)
 	s.Nil(left.Data.SittingOut)
 	s.False(containsOut(left.Steps[0].View, "ana"))
@@ -99,11 +99,11 @@ func containsOut(v tableplay.View, member string) bool {
 func (s *SittingSuite) TestSitOut() {
 	data := newTable(s.T(), messHall(), "ana", "bo")
 
-	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: "bo", Out: true})
+	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "bo", Out: true})
 	s.Require().NoError(err)
 	assertSteps(s.Require(), out.Steps, []want{{kind: tableplay.StepSatOut, seat: "bo"}})
 	data = out.Data
-	out, err = tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: "ana", Out: true})
+	out, err = tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", Out: true})
 	s.Require().NoError(err)
 	assertSteps(s.Require(), out.Steps, []want{{kind: tableplay.StepSatOut, seat: "ana"}})
 	data = out.Data
@@ -112,32 +112,32 @@ func (s *SittingSuite) TestSitOut() {
 		s.Equal(sv.Member == "ana" || sv.Member == "bo", sv.SittingOut, sv.Member)
 	}
 
-	out, err = tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: "ana", Out: false})
+	out, err = tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", Out: false})
 	s.Require().NoError(err)
 	assertSteps(s.Require(), out.Steps, []want{{kind: tableplay.StepSatIn, seat: "ana"}})
 	s.Equal([]string{"bo"}, out.Data.SittingOut)
 	data = out.Data
 
-	same, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: "ana", Out: false})
+	same, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", Out: false})
 	s.Require().NoError(err)
 	s.Nil(same.Steps)
 	s.Nil(same.Wallets)
 	s.Equal(data, same.Data)
 
-	out, err = tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: "bo", Out: false})
+	out, err = tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "bo", Out: false})
 	s.Require().NoError(err)
 	s.Nil(out.Data.SittingOut)
 
-	_, err = tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: "guard-a", Out: true})
+	_, err = tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "guard-a", Out: true})
 	s.Require().ErrorIs(err, tableplay.ErrGuardSeat)
-	_, err = tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: "zed", Out: true})
+	_, err = tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "zed", Out: true})
 	s.Require().ErrorIs(err, tableplay.ErrNotSeated)
 }
 
 func (s *SittingSuite) TestSitOutIsKeptSorted() {
 	data := newTable(s.T(), messHall(), "ana", "bo", "cy")
 	for _, m := range []string{"cy", "ana", "bo"} {
-		out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: m, Out: true})
+		out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: m, Out: true})
 		s.Require().NoError(err)
 		data = out.Data
 	}

@@ -51,16 +51,10 @@ func TestTheTableDrivesTheGamesSteps(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 60, pot, "the pot the view reads is the game's own")
 
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(),
-		Data: data, Member: "ana", Roller: newRoller(t, rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
-	})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", Roller: newRoller(t, rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil})})
 	require.NoError(t, err)
 	rolled.Data = showIt(t, rolled.Data, "ana")
-	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
-		Door: openDoor(),
-		Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: newRoller(t),
-	})
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: newRoller(t)})
 	require.NoError(t, err)
 
 	wait, err = engineOf(t, kept.Data).Next()
@@ -105,7 +99,7 @@ func (s *WatchSuite) TestACheatIsTheGamesMove() {
 func TestASittingInTheOldShapeIsRefusedByName(t *testing.T) {
 	// positive first: the shape written now loads.
 	data, _ := dealtAna(t)
-	_, err := tableplay.ViewOf(data)
+	_, err := tableplay.ViewOf(data, allKinds)
 	require.NoError(t, err)
 
 	raw, err := os.ReadFile("testdata/old-shape-sitting.json")
@@ -113,12 +107,12 @@ func TestASittingInTheOldShapeIsRefusedByName(t *testing.T) {
 	var old tableplay.SittingData
 	require.NoError(t, json.Unmarshal(raw, &old))
 
-	_, err = tableplay.ViewOf(old)
+	_, err = tableplay.ViewOf(old, allKinds)
 	require.ErrorIs(t, err, handplay.ErrInvalidData)
 	require.ErrorIs(t, err, tablegame.ErrInvalidData)
 	require.ErrorContains(t, err, `"table"`)
 	require.ErrorContains(t, err, "old shape")
-	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: old, Member: "zed"})
+	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: old, Member: "zed"})
 	require.ErrorContains(t, err, "old shape", "a verb refuses it too, and changes nothing")
 	back, err := json.Marshal(old)
 	require.NoError(t, err)
@@ -171,7 +165,7 @@ func TestNoStepCarriesAnotherSeatsCupFaces(t *testing.T) {
 		label := fmt.Sprintf("seed %d", seed)
 
 		dealt, err := playedDeal(ctx(), &tableplay.DealInput{
-			Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100, "bo": 100}), Roller: roller,
+			Data: data, Member: "ana", Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"ana": 100, "bo": 100}), nil), Roller: roller,
 		})
 		require.NoError(t, err)
 		check(label+" deal", dealt.Steps, members)
@@ -183,11 +177,11 @@ func TestNoStepCarriesAnotherSeatsCupFaces(t *testing.T) {
 				break
 			}
 			active := hand.Active
-			rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: data, Member: active, At: now, Roller: roller})
+			rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: active, At: now, Roller: roller})
 			require.NoError(t, err)
 			check(label+" roll", rolled.Steps, members)
 			for _, member := range members {
-				view, err := tableplay.ViewFor(rolled.Data, member)
+				view, err := tableplay.ViewFor(rolled.Data, member, allKinds)
 				require.NoError(t, err)
 				for _, hs := range view.Hand.Seats {
 					if hs.Member != member && hs.UnderCup {
@@ -196,7 +190,7 @@ func TestNoStepCarriesAnotherSeatsCupFaces(t *testing.T) {
 				}
 			}
 			now = now.Add(2 * time.Second)
-			shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: rolled.Data, Member: active, At: now})
+			shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: rolled.Data, Member: active, At: now})
 			require.NoError(t, err)
 			check(label+" show", shown.Steps, members)
 			faces := mustView(shown.Data).Hand.Seats
@@ -207,7 +201,7 @@ func TestNoStepCarriesAnotherSeatsCupFaces(t *testing.T) {
 				}
 			}
 			picks := []int{int(roller.state>>8) % showing}
-			kept, err := playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: shown.Data, Member: active, Picks: picks, Roller: roller})
+			kept, err := playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: shown.Data, Member: active, Picks: picks, Roller: roller})
 			require.NoError(t, err)
 			check(label+" keep", kept.Steps, members)
 			data = kept.Data
@@ -233,7 +227,7 @@ func (s *WatchSuite) TestAWatchRemadeByATurnIsTheGamesScoreToo() {
 	s.Equal(9, score, "the game holds the re-made total")
 
 	saved := cloneSitting(s.T(), turned.Data)
-	_, err = tableplay.ViewOf(saved)
+	_, err = tableplay.ViewOf(saved, allKinds)
 	s.Require().NoError(err, "saved and loaded, it is accepted")
 	s.Equal(9, watchOf(s.T(), saved, "ana"), "and the game still holds the re-made total")
 }

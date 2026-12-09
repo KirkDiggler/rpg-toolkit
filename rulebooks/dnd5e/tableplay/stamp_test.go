@@ -30,16 +30,16 @@ func TestEveryVerbThatPassesAGuardTheTurnStampsHisCup(t *testing.T) {
 		data := newTable(t, settings, "ana", "bo")
 		data.Button = core.EntityID("bo")
 		door := doorFor(data, map[string]int{"ana": 100, "bo": 100})
-		dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", At: dealtAt, Door: door, Roller: threes{}})
+		dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", At: dealtAt, Host: tableplay.HostOf(nil, door, nil), Roller: threes{}})
 		require.NoError(t, err)
 		require.Equal(t, "bo", mustView(dealt.Data).Hand.Active)
 		require.Nil(t, dealt.Data.Cup, "positive first: a player is on the go, and no guard's cup is down")
 		return dealt.Data, door
 	}
 	rolledByBo := func(t *testing.T, data tableplay.SittingData, door *testDoor) tableplay.SittingData {
-		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: "bo", At: dealtAt, Door: door, Roller: threes{}})
+		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: "bo", At: dealtAt, Host: tableplay.HostOf(nil, door, nil), Roller: threes{}})
 		require.NoError(t, err)
-		shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: rolled.Data, Member: "bo", At: dealtAt.Add(beat), Door: door})
+		shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: rolled.Data, Member: "bo", At: dealtAt.Add(beat), Host: tableplay.HostOf(nil, door, nil)})
 		require.NoError(t, err)
 		return shown.Data
 	}
@@ -49,7 +49,7 @@ func TestEveryVerbThatPassesAGuardTheTurnStampsHisCup(t *testing.T) {
 			data := newTable(t, messHall(), "ana", "bo")
 			data.Settings.Game.RollBeatSeconds = 3
 			out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-				Data: data, Member: "ana", At: t1, Door: doorFor(data, map[string]int{"ana": 100, "bo": 100}), Roller: threes{},
+				Data: data, Member: "ana", At: t1, Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"ana": 100, "bo": 100}), nil), Roller: threes{},
 			})
 			require.NoError(t, err)
 			return out.Data
@@ -57,26 +57,26 @@ func TestEveryVerbThatPassesAGuardTheTurnStampsHisCup(t *testing.T) {
 		"keep": func(t *testing.T) tableplay.SittingData {
 			data, door := onTheGo(t)
 			out, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
-				Data: rolledByBo(t, data, door), Member: "bo", Picks: []int{0, 1, 2, 3, 4}, At: t1, Door: door, Roller: threes{},
+				Data: rolledByBo(t, data, door), Member: "bo", Picks: []int{0, 1, 2, 3, 4}, At: t1, Host: tableplay.HostOf(nil, door, nil), Roller: threes{},
 			})
 			require.NoError(t, err)
 			return out.Data
 		},
 		"leave": func(t *testing.T) tableplay.SittingData {
 			data, door := onTheGo(t)
-			out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "bo", At: t1, Door: door, Roller: threes{}})
+			out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "bo", At: t1, Host: tableplay.HostOf(nil, door, nil), Roller: threes{}})
 			require.NoError(t, err)
 			return out.Data
 		},
 		"fold": func(t *testing.T) tableplay.SittingData {
 			data, door := onTheGo(t)
-			out, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: data, Member: "bo", At: t1, Door: door, Roller: threes{}})
+			out, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: data, Member: "bo", At: t1, Host: tableplay.HostOf(nil, door, nil), Roller: threes{}})
 			require.NoError(t, err)
 			return out.Data
 		},
 		"unseat": func(t *testing.T) tableplay.SittingData {
 			data, door := onTheGo(t)
-			out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Data: data, Member: "bo", At: t1, Door: door, Roller: threes{}})
+			out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Data: data, Member: "bo", At: t1, Host: tableplay.HostOf(nil, door, nil), Roller: threes{}})
 			require.NoError(t, err)
 			return out.Data
 		},
@@ -92,7 +92,7 @@ func TestEveryVerbThatPassesAGuardTheTurnStampsHisCup(t *testing.T) {
 			require.Equal(t, t1.Add(beat), offer.NotBefore)
 
 			nudge := func(at time.Time) *tableplay.PlayOnOutput {
-				out, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Data: data, Member: "ana", At: at, Door: openDoor(), Roller: threes{}})
+				out, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Data: data, Member: "ana", At: at, Host: tableplay.HostOf(nil, openDoor(), nil), Roller: threes{}})
 				require.NoError(t, err)
 				return out
 			}

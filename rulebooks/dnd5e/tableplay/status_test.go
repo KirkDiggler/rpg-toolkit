@@ -40,7 +40,7 @@ func drinkGiving(t *testing.T, data tableplay.SittingData, member string, status
 	t.Helper()
 	checker := newSaveChecker(t, map[string][]int{member: totals})
 	out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-		Data: data, Member: member, Move: contestMove, Checker: checker, Door: openDoor(), Statuses: statuses,
+		Data: data, Member: member, Move: contestMove, Host: tableplay.HostOf(checker, openDoor(), statuses),
 	})
 	return out, checker, err
 }
@@ -98,8 +98,7 @@ func threePlayers(t *testing.T) tableplay.SittingData {
 	data := newTable(t, settings, "alice", "bram", "cara")
 	data.Button = "alice"
 	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "alice", Roller: newRoller(t),
-		Door: doorFor(data, map[string]int{"alice": 100, "bram": 100, "cara": 100}),
+		Data: data, Member: "alice", Roller: newRoller(t), Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"alice": 100, "bram": 100, "cara": 100}), nil),
 	})
 	require.NoError(t, err)
 	return dealt.Data
@@ -131,13 +130,13 @@ func TestARefusedStatusLeavesTheFailedSaveStanding(t *testing.T) {
 	// a retry, with a total that would pass, is refused by its reason and rolls nothing.
 	again := newSaveChecker(t, map[string][]int{"alice": {15}})
 	retry, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-		Data: out.Data, Member: "alice", Move: contestMove, Checker: again, Door: openDoor(), Statuses: refusing,
+		Data: out.Data, Member: "alice", Move: contestMove, Host: tableplay.HostOf(again, openDoor(), refusing),
 	})
 	require.ErrorIs(t, err, tableplay.ErrNotSeated)
 	assert.Contains(t, err.Error(), "not in this hand", "she is out of the hand")
 	assert.Nil(t, retry)
 	assert.Empty(t, again.asks, "no second roll reaches the Checker")
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	require.NoError(t, err)
 	assert.Len(t, view.Hand.Seats, 2, "positive: the hand goes on without her")
 }
@@ -151,8 +150,8 @@ func TestALaterRefusalInTheSameVerbCannotUndoAnEarlierFailure(t *testing.T) {
 	require.NoError(t, err)
 
 	out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-		Data: dealt.Data, Member: "alice", Move: contestMove, Checker: d.checker, Teller: d.teller,
-		Statuses: d.statuses, Door: openDoor(),
+		Data: dealt.Data, Member: "alice", Move: contestMove, Host: tableplay.HostOf(d.checker,
+			openDoor(), d.statuses), Teller: d.teller,
 	})
 	require.NoError(t, err, "guard-a's refused give does not fail the verb")
 	var folded, refused []string
@@ -166,7 +165,7 @@ func TestALaterRefusalInTheSameVerbCannotUndoAnEarlierFailure(t *testing.T) {
 	}
 	assert.Equal(t, []string{"alice", "guard-a"}, folded, "alice's failure stands beside his")
 	assert.Equal(t, []string{"alice", "guard-a"}, refused, "both refusals are written")
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	require.NoError(t, err)
 	assert.Nil(t, view.Hand, "guard-b is the last one in and the hand is settled")
 	require.NotNil(t, view.Last)
@@ -174,19 +173,22 @@ func TestALaterRefusalInTheSameVerbCannotUndoAnEarlierFailure(t *testing.T) {
 	assert.Len(t, d.checker.asks, 3, "three saves in all: alice's, guard-a's and guard-b's")
 }
 
-func TestAMoveThatGivesAStatusNeedsStatusesBeforeAnythingIsRolled(t *testing.T) {
+func TestAMoveThatGivesAStatusNeedsAHostThatAnswersTheKindBeforeAnythingIsRolled(t *testing.T) {
 	data, _ := contestPlayers(t, tipsyOnFail)
 	before := marshal(t, data)
-	out, checker, err := drinkGiving(t, data, "alice", nil, 1)
-	require.ErrorIs(t, err, tableplay.ErrNilInput)
-	assert.Contains(t, err.Error(), contestStatus, "the reason names the status")
+	checker := newSaveChecker(t, map[string][]int{"alice": {1}})
+	lacking := newRecordingHost(tableplay.HostOf(checker, openDoor(), &giveLog{})).without(tableplay.KindGiveStatus)
+	out, err := drinkVia(t, data, "alice", lacking)
+	require.ErrorIs(t, err, tableplay.ErrBadSettings)
+	assert.Contains(t, err.Error(), `"`+tableplay.KindGiveStatus+`"`, "the reason names the kind")
 	assert.Nil(t, out)
 	assert.Empty(t, checker.asks, "no save was rolled")
 	assert.Equal(t, before, marshal(t, data))
 
-	// a game that names no status needs none.
+	// a game that names no status needs no host that gives one.
 	plain, _ := contestPlayers(t, nil)
-	_, _, err = drinkGiving(t, plain, "alice", nil, 1)
+	plainHost := newRecordingHost(tableplay.HostOf(newSaveChecker(t, map[string][]int{"alice": {1}}), openDoor(), nil)).without(tableplay.KindGiveStatus)
+	_, err = drinkVia(t, plain, "alice", plainHost)
 	require.NoError(t, err)
 }
 
@@ -195,7 +197,7 @@ func TestAGiveStatusEffectMustBeOneTheTableCanCarryOut(t *testing.T) {
 		s := contestSettings()
 		tipsyOnFail(&s)
 		return s
-	}()})
+	}(), Host: anyHost})
 	require.NoError(t, err, "positive first: a status on the move that is out below the bar")
 
 	good := failEffect(tableplay.KindGiveStatus, `{"id":"`+contestStatus+`"}`)
@@ -218,7 +220,7 @@ func TestAGiveStatusEffectMustBeOneTheTableCanCarryOut(t *testing.T) {
 			if name == "a move with no out_below" {
 				s.Game.Authored.Play.Moves[0].OutBelow = ""
 			}
-			_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: s})
+			_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: s, Host: anyHost})
 			require.ErrorIs(t, err, tableplay.ErrBadSettings)
 			assert.Contains(t, err.Error(), c.reason, "the reason it gives")
 		})
@@ -228,7 +230,7 @@ func TestAGiveStatusEffectMustBeOneTheTableCanCarryOut(t *testing.T) {
 func TestTheSittingDoesNotShareItsEffectsWithItsSource(t *testing.T) {
 	settings := contestSettings()
 	tipsyOnFail(&settings)
-	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	require.NoError(t, err)
 	before := marshal(t, out.Data)
 
@@ -236,7 +238,7 @@ func TestTheSittingDoesNotShareItsEffectsWithItsSource(t *testing.T) {
 	settings.Game.Authored.Play.Moves[0].Ask.Kind = "tampered"
 	assert.Equal(t, before, marshal(t, out.Data), "the sitting holds a copy")
 
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	require.NoError(t, err)
 	view.Game.Authored.Play.On[0].Request.Body[len(`{"id":"`)] = 'X'
 	view.Game.Authored.Play.Moves[0].Ask.Kind = "tampered"

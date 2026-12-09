@@ -5,10 +5,13 @@ package tableplay_test
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -24,6 +27,17 @@ type recordingHost struct {
 	// wouldRefuse and doRefuse refuse a change kind with the reason given.
 	wouldRefuse map[string]string
 	doRefuse    map[string]string
+	// doFault makes a change kind fail with an error that is no refusal: a store
+	// down, a context cancelled.
+	doFault map[string]error
+	// doNothing makes a change kind answer nothing at all (a nil Done, no error).
+	doNothing map[string]bool
+	// doNothingApplied makes a change kind answer "made, and nothing applied" (a
+	// creature immune to the status, or already holding it).
+	doNothingApplied map[string]bool
+	// spendOnWould makes the host spend the game's budget while it is only being
+	// asked "would you?", as a host that did the change too early would.
+	spendOnWould bool
 
 	log                []string // "read:<kind>:<member>", "would:...", "do:..."
 	reads, woulds, dos []tableplay.Request
@@ -63,6 +77,17 @@ func (h *recordingHost) Read(ctx context.Context, in *tableplay.Request) (*table
 func (h *recordingHost) Would(ctx context.Context, in *tableplay.Request) (*tableplay.Verdict, error) {
 	h.log = append(h.log, fmt.Sprintf("would:%s:%s", in.Kind, in.Member))
 	h.woulds = append(h.woulds, note(in))
+	if h.spendOnWould && in.Budget != nil {
+		var body struct {
+			Profile struct {
+				Pools map[string]int `json:"pools"`
+			} `json:"profile"`
+		}
+		_ = json.Unmarshal(in.Body, &body)
+		for pool, n := range body.Profile.Pools {
+			in.Budget.SpendPool(resources.ResourceKey(pool), n)
+		}
+	}
 	if why, ok := h.wouldRefuse[in.Kind]; ok {
 		return &tableplay.Verdict{Refused: why}, nil
 	}
@@ -72,6 +97,15 @@ func (h *recordingHost) Would(ctx context.Context, in *tableplay.Request) (*tabl
 func (h *recordingHost) Do(ctx context.Context, in *tableplay.Request) (*tableplay.Done, error) {
 	h.log = append(h.log, fmt.Sprintf("do:%s:%s", in.Kind, in.Member))
 	h.dos = append(h.dos, note(in))
+	if err, ok := h.doFault[in.Kind]; ok {
+		return nil, err
+	}
+	if h.doNothingApplied[in.Kind] {
+		return &tableplay.Done{NothingApplied: true}, nil
+	}
+	if h.doNothing[in.Kind] {
+		return nil, nil //nolint:nilnil // the fixture is a host that answers nothing
+	}
 	if why, ok := h.doRefuse[in.Kind]; ok {
 		return &tableplay.Done{Refused: why}, nil
 	}
@@ -93,3 +127,34 @@ func (h *recordingHost) count(prefix, kind string) int {
 func (h *recordingHost) every() []tableplay.Request {
 	return slices.Concat(h.reads, h.woulds, h.dos)
 }
+
+// kindsOnly answers every kind there is and does nothing about any: for a call
+// that only reads what a host lists (a view, the build of a sitting).
+type kindsOnly struct{}
+
+var errKindsOnly = errors.New("a host that only lists its kinds was asked to answer one")
+
+func (kindsOnly) Kinds() []tableplay.KindInfo {
+	return []tableplay.KindInfo{
+		{Kind: tableplay.KindSkillCheck}, {Kind: tableplay.KindSavingThrow}, {Kind: tableplay.KindPassive},
+		{Kind: tableplay.KindRemake}, {Kind: tableplay.KindCoinHeld},
+		{Kind: tableplay.KindPay, Changes: true}, {Kind: tableplay.KindGiveStatus, Changes: true},
+	}
+}
+
+func (kindsOnly) Read(context.Context, *tableplay.Request) (*tableplay.Reading, error) {
+	return nil, errKindsOnly
+}
+
+func (kindsOnly) Would(context.Context, *tableplay.Request) (*tableplay.Verdict, error) {
+	return nil, errKindsOnly
+}
+
+func (kindsOnly) Do(context.Context, *tableplay.Request) (*tableplay.Done, error) {
+	return nil, errKindsOnly
+}
+
+var (
+	allKinds tableplay.Host = kindsOnly{}
+	anyHost  tableplay.Host = kindsOnly{}
+)

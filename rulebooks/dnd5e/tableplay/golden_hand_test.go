@@ -50,7 +50,7 @@ func threeGuards() tableplay.Settings {
 // playTheFixedHand plays one hand from the deal to the settle on a seeded
 // roller: three guards, one player who keeps one die at a time. It returns
 // every step and the final sitting, as JSON.
-func playTheFixedHand(t *testing.T, mod func(*tableplay.DealInput, *tableplay.KeepInput)) []byte {
+func playTheFixedHand(t *testing.T, mod func(*tableplay.DealInput, *tableplay.KeepInput, *testDoor)) []byte {
 	t.Helper()
 	data := newTable(t, threeGuards(), "ana")
 	roller := &seeded{state: 20261205}
@@ -64,9 +64,9 @@ func playTheFixedHand(t *testing.T, mod func(*tableplay.DealInput, *tableplay.Ke
 		}
 	}
 
-	deal := &tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: roller}
+	deal := &tableplay.DealInput{Data: data, Member: "ana", Host: tableplay.HostOf(nil, door, nil), Roller: roller}
 	if mod != nil {
-		mod(deal, nil)
+		mod(deal, nil, door)
 	}
 	dealt, err := playedDeal(ctx(), deal)
 	require.NoError(t, err)
@@ -75,15 +75,15 @@ func playTheFixedHand(t *testing.T, mod func(*tableplay.DealInput, *tableplay.Ke
 	door.apply(dealt.Wallets)
 
 	for i := 0; i < 5; i++ {
-		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: "ana", Door: door, Roller: roller})
+		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: "ana", Host: tableplay.HostOf(nil, door, nil), Roller: roller})
 		require.NoError(t, err)
 		add(rolled.Steps)
-		shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: rolled.Data, Member: "ana", Door: door})
+		shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: rolled.Data, Member: "ana", Host: tableplay.HostOf(nil, door, nil)})
 		require.NoError(t, err)
 		add(shown.Steps)
-		keep := &tableplay.KeepInput{Door: door, Data: shown.Data, Member: "ana", Picks: []int{0}, Roller: roller}
+		keep := &tableplay.KeepInput{Host: tableplay.HostOf(nil, door, nil), Data: shown.Data, Member: "ana", Picks: []int{0}, Roller: roller}
 		if mod != nil {
-			mod(nil, keep)
+			mod(nil, keep, door)
 		}
 		kept, err := playedKeep(ctx(), keep)
 		require.NoError(t, err)
@@ -158,13 +158,13 @@ func withoutMoved(t *testing.T, raw []byte) []byte {
 func TestTheDefaultKeepIsTheAnswerBestScoresTwo(t *testing.T) {
 	want, err := os.ReadFile(goldenDefaultHand)
 	require.NoError(t, err)
-	answered := playTheFixedHand(t, func(deal *tableplay.DealInput, keep *tableplay.KeepInput) {
+	answered := playTheFixedHand(t, func(deal *tableplay.DealInput, keep *tableplay.KeepInput, door *testDoor) {
 		teller := everyGuard{`{"keep":{"best_scores":2}}`}
 		if deal != nil {
-			deal.Teller, deal.Checker = teller, newChecker(t)
+			deal.Teller, deal.Host = teller, tableplay.HostOf(newChecker(t), door, nil)
 		}
 		if keep != nil {
-			keep.Teller, keep.Checker = teller, newChecker(t)
+			keep.Teller, keep.Host = teller, tableplay.HostOf(newChecker(t), door, nil)
 		}
 	})
 	require.Contains(t, string(answered), `"moved"`, "positive first: the answers were carried out and recorded")
@@ -176,12 +176,12 @@ func TestTheDefaultKeepIsTheAnswerBestScoresTwo(t *testing.T) {
 func TestAskingTellsNobody(t *testing.T) {
 	want, err := os.ReadFile(goldenDefaultHand)
 	require.NoError(t, err)
-	asked := playTheFixedHand(t, func(deal *tableplay.DealInput, keep *tableplay.KeepInput) {
+	asked := playTheFixedHand(t, func(deal *tableplay.DealInput, keep *tableplay.KeepInput, door *testDoor) {
 		if deal != nil {
-			deal.Teller, deal.Checker = &scriptTeller{}, newChecker(t)
+			deal.Teller, deal.Host = &scriptTeller{}, tableplay.HostOf(newChecker(t), door, nil)
 		}
 		if keep != nil {
-			keep.Teller, keep.Checker = &scriptTeller{}, newChecker(t)
+			keep.Teller, keep.Host = &scriptTeller{}, tableplay.HostOf(newChecker(t), door, nil)
 		}
 	})
 	require.Equal(t, string(want), string(asked))

@@ -32,7 +32,7 @@ func TestAPlayerDrinksByPlay(t *testing.T) {
 	assert.Equal(t, "bram", out.Steps[1].Seat, "the go passes to the next seat")
 	assert.Nil(t, out.Wallets)
 
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	require.NoError(t, err)
 	assert.Equal(t, "bram", view.Hand.Active)
 	assert.Len(t, view.Hand.Seats, 2, "a passed save keeps its seat in the hand")
@@ -54,7 +54,7 @@ func TestPlayRefusesAMoveNotOffered(t *testing.T) {
 			before := marshal(t, data)
 			checker := newSaveChecker(t, map[string][]int{c.member: {20}})
 			out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-				Data: data, Member: c.member, Move: c.move, Checker: checker, Door: openDoor(),
+				Data: data, Member: c.member, Move: c.move, Host: tableplay.HostOf(checker, openDoor(), nil),
 			})
 			require.ErrorIs(t, err, tableplay.ErrNotOffered)
 			assert.Contains(t, err.Error(), c.move, "the reason names the move")
@@ -80,11 +80,10 @@ func TestPlayRefusesAGuardSeat(t *testing.T) {
 func TestPlayRefusesNilInputs(t *testing.T) {
 	data, _ := contestPlayers(t, nil)
 	cases := map[string]*tableplay.PlayInput{
-		"no input":   nil,
-		"no member":  {Data: data, Move: contestMove, Checker: newSaveChecker(t, nil), Door: openDoor()},
-		"no move":    {Data: data, Member: "alice", Checker: newSaveChecker(t, nil), Door: openDoor()},
-		"no door":    {Data: data, Member: "alice", Move: contestMove, Checker: newSaveChecker(t, nil)},
-		"no checker": {Data: data, Member: "alice", Move: contestMove, Door: openDoor()},
+		"no input":  nil,
+		"no member": {Data: data, Move: contestMove, Host: tableplay.HostOf(newSaveChecker(t, nil), openDoor(), nil)},
+		"no move":   {Data: data, Member: "alice", Host: tableplay.HostOf(newSaveChecker(t, nil), openDoor(), nil)},
+		"no host":   {Data: data, Member: "alice", Move: contestMove},
 	}
 	for name, in := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -116,11 +115,11 @@ func pieceGame() *tableplay.GameRules {
 
 func TestAnAuthoredGameWithPiecesIsRefusedAtBuildByTheMove(t *testing.T) {
 	settings := contestSettings()
-	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	require.NoError(t, err, "positive first: the contest is accepted")
 
 	settings.Game.Authored = pieceGame()
-	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
+	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	require.ErrorIs(t, err, tableplay.ErrBadSettings)
 	assert.Contains(t, err.Error(), `"toss"`, "the move is named")
 	assert.Contains(t, err.Error(), "piece", "and why")
@@ -129,7 +128,7 @@ func TestAnAuthoredGameWithPiecesIsRefusedAtBuildByTheMove(t *testing.T) {
 // the dice table's own moves are never Play's: roll moves pieces, watch asks a skill.
 func TestPlayRefusesTheDiceTablesMovesByTheirReason(t *testing.T) {
 	data, _ := dealtAna(t)
-	view, err := tableplay.ViewFor(data, "ana")
+	view, err := tableplay.ViewFor(data, "ana", allKinds)
 	require.NoError(t, err)
 	var offered []string
 	for _, m := range view.Offered {
@@ -139,7 +138,7 @@ func TestPlayRefusesTheDiceTablesMovesByTheirReason(t *testing.T) {
 
 	for move, why := range map[string]string{"roll": "piece", "watch": "perception"} {
 		out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-			Data: data, Member: "ana", Move: move, Checker: newChecker(t), Door: openDoor(),
+			Data: data, Member: "ana", Move: move, Host: tableplay.HostOf(newChecker(t), openDoor(), nil),
 		})
 		require.ErrorIs(t, err, tableplay.ErrNotPlayable, move)
 		assert.Contains(t, err.Error(), why, move)
@@ -215,7 +214,7 @@ func TestAFailedSavePutsTheDrinkerOut(t *testing.T) {
 	assert.Equal(t, "bram", out.Steps[1].Seat)
 	assert.Equal(t, []tableplay.WalletChange{{Member: "alice", Delta: 40}}, out.Wallets, "the stakes stay in the pot")
 
-	view, err := tableplay.ViewOf(out.Data)
+	view, err := tableplay.ViewOf(out.Data, allKinds)
 	require.NoError(t, err)
 	assert.Nil(t, view.Hand, "the hand is settled")
 	require.NotNil(t, view.Last)

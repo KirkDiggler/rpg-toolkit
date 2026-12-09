@@ -20,10 +20,7 @@ func TestHandSuite(t *testing.T) { suite.Run(t, new(HandSuite)) }
 func (s *HandSuite) TestLadysFavorHand() {
 	data, _, door := dealtAnaDoor(s.T())
 
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(),
-		Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
-	})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil})})
 	s.Require().NoError(err)
 	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 	assertSteps(s.Require(), rolled.Steps, []want{
@@ -32,10 +29,7 @@ func (s *HandSuite) TestLadysFavorHand() {
 	})
 	s.Nil(rolled.Wallets)
 
-	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
-		Door: openDoor(),
-		Data: rolled.Data, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T()),
-	})
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: rolled.Data, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T())})
 	s.Require().NoError(err)
 	assertSteps(s.Require(), kept.Steps, []want{
 		{kind: tableplay.StepKept, seat: "ana", faces: []int{3, 3, 3, 1, 1}, kept: []int{3, 3, 3, 1, 1}, done: true, total: 2},
@@ -62,16 +56,10 @@ func (s *HandSuite) TestLadysFavorHand() {
 
 func (s *HandSuite) TestGuardWinsAndIsPaidAWalletChange() {
 	data, _, door := dealtAnaDoor(s.T())
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(),
-		Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{6, 6, 6, 6, 6}, nil}),
-	})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{6, 6, 6, 6, 6}, nil})})
 	s.Require().NoError(err)
 	rolled.Data = showIt(s.T(), rolled.Data, "ana")
-	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
-		Door: openDoor(),
-		Data: rolled.Data, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T()),
-	})
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: rolled.Data, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T())})
 	s.Require().NoError(err)
 	s.Equal([]tableplay.WalletChange{{Member: "guard-a", Delta: 60}}, kept.Wallets)
 	door.apply(kept.Wallets)
@@ -81,72 +69,63 @@ func (s *HandSuite) TestGuardWinsAndIsPaidAWalletChange() {
 
 func (s *HandSuite) TestRollAndKeepRefuse() {
 	between := newTable(s.T(), messHall(), "ana")
-	_, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: between, Member: "ana", Roller: newRoller(s.T())})
+	_, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: between, Member: "ana", Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrNoHand)
-	_, err = playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: between, Member: "ana", Picks: []int{0}, Roller: newRoller(s.T())})
+	_, err = playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: between, Member: "ana", Picks: []int{0}, Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrNoHand)
 
 	data, _ := dealtAna(s.T())
-	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "bo"})
+	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "bo"})
 	s.Require().NoError(err)
-	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: late.Data, Member: "bo", Roller: newRoller(s.T())})
+	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: late.Data, Member: "bo", Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrNotYourTurn)
-	_, err = playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: late.Data, Member: "bo", Picks: []int{0}, Roller: newRoller(s.T())})
+	_, err = playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: late.Data, Member: "bo", Picks: []int{0}, Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrNotYourTurn)
 
-	_, err = playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: data, Member: "ana", Picks: []int{0}, Roller: newRoller(s.T())})
+	_, err = playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", Picks: []int{0}, Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tablegame.ErrMustRoll)
 
-	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: data, Member: "guard-a", Roller: newRoller(s.T())})
+	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "guard-a", Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrGuardSeat)
-	_, err = playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: data, Member: "guard-a", Picks: []int{0}, Roller: newRoller(s.T())})
+	_, err = playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "guard-a", Picks: []int{0}, Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrGuardSeat)
-	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: data, Member: "zed", Roller: newRoller(s.T())})
+	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "zed", Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrNotSeated)
-	_, err = playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: data, Member: "zed", Picks: []int{0}, Roller: newRoller(s.T())})
+	_, err = playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "zed", Picks: []int{0}, Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrNotSeated)
 
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(),
-		Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
-	})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil})})
 	s.Require().NoError(err)
 	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 	// a refused second roll rolls nothing: the empty roller fails on any call.
-	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: rolled.Data, Member: "ana", Roller: newRoller(s.T())})
+	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: rolled.Data, Member: "ana", Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tablegame.ErrMustKeep)
-	_, err = playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: rolled.Data, Member: "ana", Picks: []int{5}, Roller: newRoller(s.T())})
+	_, err = playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: rolled.Data, Member: "ana", Picks: []int{5}, Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tablegame.ErrBadPick)
-	_, err = playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: rolled.Data, Member: "ana", Picks: []int{}, Roller: newRoller(s.T())})
+	_, err = playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: rolled.Data, Member: "ana", Picks: []int{}, Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tablegame.ErrKeepTooFew)
 }
 
 func (s *HandSuite) TestPlayerKeepsSomeAndRollsAgain() {
 	data, _ := dealtAna(s.T())
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(),
-		Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 5, 6, 1, 4}, nil}),
-	})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 5, 6, 1, 4}, nil})})
 	s.Require().NoError(err)
 	rolled.Data = showIt(s.T(), rolled.Data, "ana")
-	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
-		Door: openDoor(),
-		Data: rolled.Data, Member: "ana", Picks: []int{0, 3}, Roller: newRoller(s.T()),
-	})
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: rolled.Data, Member: "ana", Picks: []int{0, 3}, Roller: newRoller(s.T())})
 	s.Require().NoError(err)
 	// a partial keep leaves the turn with ana: no turn step.
 	assertSteps(s.Require(), kept.Steps, []want{
 		{kind: tableplay.StepKept, seat: "ana", faces: []int{3, 1}, kept: []int{3, 1}, total: 1},
 	})
 	again := newRoller(s.T(), rollCall{3, 6, []int{2, 2, 2}, nil})
-	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: kept.Data, Member: "ana", Roller: again})
+	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: kept.Data, Member: "ana", Roller: again})
 	s.Require().NoError(err)
 	again.assertDone()
 }
 
 func (s *HandSuite) TestPlayerLeavesMidHand() {
 	data, _, door := dealtAnaDoor(s.T())
-	out, err := playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: data, Member: "ana", Roller: newRoller(s.T())})
+	out, err := playedLeave(ctx(), &tableplay.LeaveInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", Roller: newRoller(s.T())})
 	s.Require().NoError(err)
 	assertSteps(s.Require(), out.Steps, []want{
 		{kind: tableplay.StepFolded, seat: "ana"},
@@ -164,9 +143,9 @@ func (s *HandSuite) TestPlayerLeavesMidHand() {
 
 func (s *HandSuite) TestLeaverOffTheTurnLeavesTheHandOn() {
 	data, _ := dealtAna(s.T())
-	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "bo"})
+	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "bo"})
 	s.Require().NoError(err)
-	out, err := playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: late.Data, Member: "bo", Roller: newRoller(s.T())})
+	out, err := playedLeave(ctx(), &tableplay.LeaveInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: late.Data, Member: "bo", Roller: newRoller(s.T())})
 	s.Require().NoError(err)
 	assertSteps(s.Require(), out.Steps, []want{{kind: tableplay.StepLeft, seat: "bo"}})
 	s.NotNil(mustView(out.Data).Hand)
@@ -179,7 +158,7 @@ func (s *HandSuite) TestGuardsPlayOnWhenTheTurnPasses() {
 	data := newTable(s.T(), messHall(), "ana", "bo")
 	roller := newRoller(s.T(), join(guardAFour(), guardBFour())...)
 	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100, "bo": 100}), Roller: roller,
+		Data: data, Member: "ana", Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"ana": 100, "bo": 100}), nil), Roller: roller,
 	})
 	s.Require().NoError(err)
 	last := dealt.Steps[len(dealt.Steps)-1]

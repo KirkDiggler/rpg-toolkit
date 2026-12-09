@@ -82,8 +82,8 @@ func turnsLeftIn(view View, seat HandSeatView, dice int) int {
 // the Checker, so a verb given one and no Checker is refused (ErrNilInput)
 // before any die is rolled or any guard is told. A refusal must not consume
 // randomness.
-func needsChecker(teller Teller, canRoll bool, verb string) error {
-	if teller != nil && !canRoll {
+func needsChecker(teller Teller, host Host, verb string) error {
+	if teller != nil && !lists(host, KindSkillCheck) {
 		return fmt.Errorf("%w: %s: a Teller may answer with a watch or a turn, and no Checker was given", ErrNilInput, verb)
 	}
 

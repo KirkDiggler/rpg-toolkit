@@ -138,10 +138,17 @@ type HandSeatView struct {
 // (rpg-project#1513). It returns the load error, wrapping
 // tablegame.ErrInvalidData and handplay's, when the table state is not one a
 // verb can produce.
-func ViewOf(data SittingData) (View, error) {
+func ViewOf(data SittingData, host Host) (View, error) {
+	if host == nil {
+		return View{}, fmt.Errorf("%w: ViewOf: no Host", ErrNilInput)
+	}
 	data = cloneData(data)
 	table, err := openTable(data)
 	if err != nil {
+		return View{}, err
+	}
+	// a sitting its host cannot run is refused by name
+	if err := checkKinds(data.Settings, host); err != nil {
 		return View{}, err
 	}
 	view, err := buildView(data, table, nil, sight{all: true})
@@ -157,7 +164,22 @@ func ViewOf(data SittingData) (View, error) {
 // under the cup shows as UnderCup, and its faces only to the seat that rolled
 // them. An empty viewer is anyone not at the table. ViewOf stays the whole
 // truth, for the author and the record.
-func ViewFor(data SittingData, viewer string) (View, error) {
+//
+// THE HOST IS HANDED TO THE VIEW, never recorded in the sitting, and the view is
+// judged as a verb is: under a host that does not answer a kind the table or the
+// game names, it is refused by that kind's name, so what a seat is offered is what
+// the verbs will accept.
+func ViewFor(data SittingData, viewer string, host Host) (View, error) {
+	if host == nil {
+		return View{}, fmt.Errorf("%w: ViewFor: no Host", ErrNilInput)
+	}
+	// THE VIEW IS JUDGED AS A VERB IS: a host that cannot run the table (a kind the
+	// table's own rules ask, or one a move or an effect of the game names, is not
+	// listed) refuses the view by that kind's name, so a seat is never offered what
+	// the verbs then refuse.
+	if err := checkKinds(data.Settings, host); err != nil {
+		return View{}, err
+	}
 	data = cloneData(data)
 	table, err := openTable(data)
 	if err != nil {

@@ -99,17 +99,17 @@ func insideSettings(usesPerHand int) Settings {
 // and nobody played on, inside the verb that dealt it: the dice are unrolled.
 func insideWork(t *testing.T, settings Settings, first string) (*work, *insideDoor) {
 	t.Helper()
-	out, err := NewSitting(context.Background(), &NewSittingInput{Settings: settings})
+	out, err := NewSitting(context.Background(), &NewSittingInput{Settings: settings, Host: anyHost})
 	require.NoError(t, err)
 	door := &insideDoor{}
 	data := out.Data
-	sat, err := Sit(context.Background(), &SitInput{Data: data, Member: "ana", Door: door})
+	sat, err := Sit(context.Background(), &SitInput{Data: data, Member: "ana", Host: HostOf(nil, door, nil)})
 	require.NoError(t, err)
 	data = sat.Data
 	data.Button = core.EntityID(first)
 	w, err := load(data)
 	require.NoError(t, err)
-	require.NoError(t, w.begin(context.Background(), HostOf(nil, door, nil), false))
+	require.NoError(t, w.begin(context.Background(), HostOf(nil, door, nil)))
 	opened, err := w.openHand(context.Background(), w.data.Seats, settings.Stake.Copper)
 	require.NoError(t, err)
 	require.NoError(t, w.record(opened, "ana"))

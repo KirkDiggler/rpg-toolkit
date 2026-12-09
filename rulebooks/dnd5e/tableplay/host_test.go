@@ -6,6 +6,7 @@ package tableplay_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -174,7 +175,7 @@ func TestTheWorkingGoesToTheRollerAloneThroughTheHost(t *testing.T) {
 		assert.NotContains(t, marshal(t, storyOf(out.Steps, other)), workingMarker, "%s is not told it", other)
 	}
 	for _, viewer := range []string{"alice", "bram", ""} {
-		view, err := tableplay.ViewFor(out.Data, viewer)
+		view, err := tableplay.ViewFor(out.Data, viewer, allKinds)
 		require.NoError(t, err)
 		assert.NotContains(t, marshal(t, view), workingMarker, "no view carries it")
 	}
@@ -329,7 +330,174 @@ func TestAHostThatScribblesOnARequestChangesNothingOfTheGame(t *testing.T) {
 			assert.JSONEq(t, `{"id":"`+contestStatus+`"}`, string(r.Body))
 		}
 	}
-	view, err := tableplay.ViewOf(data)
+	view, err := tableplay.ViewOf(data, allKinds)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"ability":"constitution"}`, string(view.Game.Authored.Play.Moves[0].Ask.Body), "and so does the game the sitting holds")
+}
+
+// A DO THAT FAULTS (an error that is no refusal: a store down, a context
+// cancelled) leaves the failed save standing, as a refusal does, for failing the
+// verb would hand out a second roll. The record carries a FIXED sentence naming
+// the kind and what the game wrote, never the host's error text; the fault itself
+// goes back to the caller as data on the output, for the host to decide what it
+// means. This table's ruling supersedes the issue's rule that a context error is a
+// fault of the verb.
+func TestAFaultingDoLeavesTheFailedSaveStandingAndHandsTheFaultBack(t *testing.T) {
+	fault := errors.New("store: dial tcp 10.0.0.7:5432: context canceled (placeholder)")
+	data := threePlayers(t)
+	checker := newSaveChecker(t, map[string][]int{"alice": {1, 20}})
+	host := fullHost(t, checker)
+	host.doFault = map[string]error{tableplay.KindGiveStatus: fault}
+
+	out, err := drinkVia(t, data, "alice", host)
+	require.NoError(t, err, "the verb succeeds: the save stands")
+	assert.Equal(t, 1, host.count("read", tableplay.KindSavingThrow), "one roll")
+	assert.Contains(t, kinds(out.Steps), tableplay.StepFolded)
+	var refused []tableplay.Step
+	for _, st := range out.Steps {
+		if st.Kind == tableplay.StepStatusRefused {
+			refused = append(refused, st)
+		}
+	}
+	require.Len(t, refused, 1)
+	assert.Equal(t, []string{`the host could not make "give_status" ({"id":"tipsy"}): the change was not made`}, refused[0].Detail,
+		"a fixed sentence: the kind and what the game wrote")
+	assert.NotContains(t, marshal(t, out.Steps), "10.0.0.7", "no word of the host's error reaches the record")
+	require.Len(t, out.Faults, 1, "the fault is on the output")
+	assert.Equal(t, "alice", out.Faults[0].Member)
+	assert.Equal(t, contestMove, out.Faults[0].Move)
+	assert.Equal(t, tableplay.KindGiveStatus, out.Faults[0].Kind)
+	require.ErrorIs(t, out.Faults[0].Err, fault, "the caller gets the host's own error")
+
+	retry, err := drinkVia(t, out.Data, "alice", host)
+	require.ErrorIs(t, err, tableplay.ErrNotSeated)
+	assert.Nil(t, retry)
+	assert.Equal(t, 1, host.count("read", tableplay.KindSavingThrow), "and no second roll")
+}
+
+func TestARefusalIsNoFaultAndKeepsTheHostsOwnWords(t *testing.T) {
+	data := threePlayers(t)
+	host := fullHost(t, newSaveChecker(t, map[string][]int{"alice": {1}}))
+	host.doRefuse = map[string]string{tableplay.KindGiveStatus: "the creature is immune (placeholder)"}
+	out, err := drinkVia(t, data, "alice", host)
+	require.NoError(t, err)
+	assert.Empty(t, out.Faults, "a refusal is the host answering, not a fault")
+	var detail string
+	for _, st := range out.Steps {
+		if st.Kind == tableplay.StepStatusRefused {
+			detail = st.Detail[0]
+		}
+	}
+	assert.Contains(t, detail, "immune", "the host's own sentence")
+}
+
+func TestAGuardsFaultingDoIsOnTheOutputOfTheVerbThatPlayedHim(t *testing.T) {
+	fault := errors.New("store down (placeholder)")
+	d := newGuardDeal(t, guardTable(t, "guard-a", nil), map[string][]int{"guard-a": {1}, "guard-b": {20}})
+	host := newRecordingHost(tableplay.HostOf(d.checker, openDoor(), d.statuses))
+	host.doFault = map[string]error{tableplay.KindGiveStatus: fault}
+	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: d.data, Member: "alice", Roller: newRoller(t), Host: host, Teller: d.teller,
+	})
+	require.NoError(t, err)
+	require.Len(t, out.Faults, 1)
+	assert.Equal(t, "guard-a", out.Faults[0].Member)
+	require.ErrorIs(t, out.Faults[0].Err, fault)
+	assert.NotContains(t, marshal(t, out.Steps), "store down")
+}
+
+// THE USE IS SPENT ONCE, AND THE COUNT IS READ BEFORE THE HOST IS EVEN ASKED:
+// a host that spends the game's budget while it is only asked "would you?" and
+// again at "do it" took two uses, and the count read after the first would have
+// said one.
+func TestAHostThatSpendsTheBudgetInWouldIsCaught(t *testing.T) {
+	cast := func(t *testing.T, mut func(*recordingHost)) error {
+		data := dealtPalm(t, palmTable(2, ""))
+		c := newChecker(t)
+		c.totals["ana|sleight-of-hand"] = []int{12}
+		for _, m := range []string{"guard-a", "guard-b", "bo", "ana"} {
+			c.passive[m] = 5
+		}
+		host := fullHost(t, c)
+		mut(host)
+		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
+			Data: data, Member: "ana", At: rolledAt, Roller: newRoller(t, rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}), Host: host,
+		})
+		require.NoError(t, err)
+		_, err = tableplay.Turn(ctx(), &tableplay.TurnInput{Data: rolled.Data, Member: "ana", Index: 0, Face: 3, Host: host})
+		return err
+	}
+	require.NoError(t, cast(t, func(*recordingHost) {}), "positive first: a host that spends it once, in Do, is paid")
+
+	err := cast(t, func(h *recordingHost) { h.spendOnWould = true })
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "took 2 uses", "the use was spent twice and the table says so")
+}
+
+// A Do that answers NOTHING (no Done, no error) is a fault too: the failed save
+// stands, the record carries the fixed sentence, and the caller is handed a fault
+// to decide on. (A test that could not be red: the mutant that does not record a nil
+// Done as a fault fails it.)
+func TestADoThatAnswersNothingIsAFault(t *testing.T) {
+	data := threePlayers(t)
+	host := fullHost(t, newSaveChecker(t, map[string][]int{"alice": {1}}))
+	host.doNothing = map[string]bool{tableplay.KindGiveStatus: true}
+	out, err := drinkVia(t, data, "alice", host)
+	require.NoError(t, err, "the save stands")
+	assert.Contains(t, kinds(out.Steps), tableplay.StepFolded)
+	require.Len(t, out.Faults, 1, "an answer of nothing is a fault")
+	assert.Equal(t, tableplay.KindGiveStatus, out.Faults[0].Kind)
+	require.Error(t, out.Faults[0].Err)
+	var detail string
+	for _, st := range out.Steps {
+		if st.Kind == tableplay.StepStatusRefused {
+			detail = st.Detail[0]
+		}
+	}
+	assert.Equal(t, `the host could not make "give_status" ({"id":"tipsy"}): the change was not made`, detail)
+}
+
+// A DO CAN BE "MADE, AND NOTHING APPLIED": a creature immune to the status, or that
+// already holds it, is not a refusal (the host would, and did) and not a fault. The
+// save that failed stands, nobody is refused or locked out, and the record says so
+// in a fixed sentence. An immune guard still drinks; he simply does not become what
+// the game gave.
+func TestADoThatAppliesNothingIsNeitherARefusalNorAFault(t *testing.T) {
+	const sentence = `the host made "give_status" ({"id":"tipsy"}) and applied nothing`
+	data := threePlayers(t)
+	plain := fullHost(t, newSaveChecker(t, map[string][]int{"alice": {1}}))
+	out, err := drinkVia(t, data, "alice", plain)
+	require.NoError(t, err)
+	assert.NotContains(t, kinds(out.Steps), tableplay.StepNothingApplied, "positive first: a change that applied says nothing")
+
+	host := fullHost(t, newSaveChecker(t, map[string][]int{"alice": {1}}))
+	host.doNothingApplied = map[string]bool{tableplay.KindGiveStatus: true}
+	out, err = drinkVia(t, data, "alice", host)
+	require.NoError(t, err)
+	assert.Contains(t, kinds(out.Steps), tableplay.StepFolded, "the failed save stands")
+	assert.NotContains(t, kinds(out.Steps), tableplay.StepStatusRefused, "it is no refusal")
+	assert.Empty(t, out.Faults, "and no fault")
+	var noted []tableplay.Step
+	for _, st := range out.Steps {
+		if st.Kind == tableplay.StepNothingApplied {
+			noted = append(noted, st)
+		}
+	}
+	require.Len(t, noted, 1)
+	assert.True(t, noted[0].RecordOnly, "the record's, told to no one")
+	assert.Equal(t, "alice", noted[0].Seat)
+	assert.Equal(t, []string{sentence}, noted[0].Detail, "in a fixed sentence")
+}
+
+func TestAnImmuneGuardStillDrinksAndIsNotFoldedForIt(t *testing.T) {
+	d := newGuardDeal(t, guardTable(t, "guard-a", nil), map[string][]int{"guard-a": {contestBarAt}, "guard-b": {contestBarAt}})
+	host := newRecordingHost(tableplay.HostOf(d.checker, openDoor(), d.statuses))
+	host.doNothingApplied = map[string]bool{tableplay.KindGiveStatus: true}
+	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: d.data, Member: "alice", Roller: newRoller(t), Host: host, Teller: d.teller,
+	})
+	require.NoError(t, err)
+	assert.Len(t, d.checker.asks, 2, "both guards drank: an immune creature is not refused a drink")
+	assert.NotContains(t, kinds(out.Steps), tableplay.StepFolded, "and nobody was folded for it")
+	assert.Zero(t, host.count("do", tableplay.KindGiveStatus), "a save that passed asks for nothing")
 }

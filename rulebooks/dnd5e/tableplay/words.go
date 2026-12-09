@@ -46,6 +46,11 @@ type WordsTable struct {
 // NewWordsInput is the tables the table's words are built from.
 type NewWordsInput struct {
 	Tables []WordsTable
+
+	// Host is required: it must answer every kind each table's game and the
+	// table's own rules name, and a game that names one it does not list is
+	// ErrBadSettings, by name.
+	Host Host
 }
 
 // Words is the table as a sender: its moments, notices, decode, row check,
@@ -59,7 +64,7 @@ type Words struct {
 // [ErrNilInput] for a nil input or no table, and [ErrBadSettings] for a table
 // with no id, a repeated id, or a game whose rules cannot be played.
 func NewWords(in *NewWordsInput) (*Words, error) {
-	if in == nil || len(in.Tables) == 0 {
+	if in == nil || len(in.Tables) == 0 || in.Host == nil {
 		return nil, fmt.Errorf("%w: NewWords", ErrNilInput)
 	}
 	w := &Words{seated: map[string][]int{}}
@@ -75,6 +80,9 @@ func NewWords(in *NewWordsInput) (*Words, error) {
 		if t.Game.Authored != nil {
 			if _, err := rulesOf(Settings{Game: t.Game}); err != nil {
 				return nil, fmt.Errorf("%w: table %q: %w", ErrBadSettings, t.ID, err)
+			}
+			if err := checkKinds(Settings{Game: t.Game}, in.Host); err != nil {
+				return nil, fmt.Errorf("table %q: %w", t.ID, err)
 			}
 		} else if _, err := tablegame.New(&tablegame.NewInput{Rules: t.Game.Rules}); err != nil {
 			return nil, fmt.Errorf("%w: table %q: %s", ErrBadSettings, t.ID, err.Error())

@@ -140,9 +140,10 @@ type SittingData struct {
 type NewSittingInput struct {
 	Settings Settings
 
-	// Host, when given, must answer every kind the table asks and the game names:
-	// a game that names a kind it does not list is ErrBadSettings, by name. Nil
-	// judges the game alone (the host is judged again at every verb it is handed to).
+	// Host is required: it must answer every kind the table asks and the game
+	// names, and a game that names a kind it does not list is ErrBadSettings, by
+	// name. No sitting is built unchecked (and it is judged again at every verb and
+	// every view).
 	Host Host
 }
 
@@ -162,14 +163,15 @@ func NewSitting(_ context.Context, in *NewSittingInput) (*NewSittingOutput, erro
 	if in == nil {
 		return nil, fmt.Errorf("%w: NewSitting", ErrNilInput)
 	}
+	if in.Host == nil {
+		return nil, fmt.Errorf("%w: NewSitting: no Host", ErrNilInput)
+	}
 	settings := cloneSettings(in.Settings)
 	if err := checkSettings(settings); err != nil {
 		return nil, err
 	}
-	if in.Host != nil {
-		if err := checkKinds(settings, in.Host); err != nil {
-			return nil, err
-		}
+	if err := checkKinds(settings, in.Host); err != nil {
+		return nil, err
 	}
 	seats := make([]core.EntityID, 0, len(settings.Seats))
 	for _, seat := range settings.Seats {

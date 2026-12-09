@@ -104,10 +104,7 @@ func (s *GuardCupSuite) TestASittingSavedMidHandLoadsAndContinues() {
 	s.Require().NoError(json.Unmarshal(raw, &loaded))
 	s.Equal(string(raw), marshal(s.T(), loaded), "load and save: byte-identical")
 
-	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(),
-		Data: loaded, Member: "ana", At: rolledAt, Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
-	})
+	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: loaded, Member: "ana", At: rolledAt, Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil})})
 	s.Require().NoError(err, "the hand goes on from the loaded sitting")
 	s.NotEmpty(out.Steps)
 }

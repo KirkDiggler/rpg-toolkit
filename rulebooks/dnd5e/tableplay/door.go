@@ -14,68 +14,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
-// PayAsk is one payment the table asks its Door for: who pays, what the game
-// calls the cost, and what it costs.
-type PayAsk struct {
-	// Member is the seat that pays.
-	Member string
-	// Key is the opaque cost key the game named: the open step's cost for a
-	// stake ("stake"), the move's name for a cheat's use.
-	Key string
-	// Profile is the cost, in keyed pools: coin in copper under
-	// [combat.CoinPool], a cheat's uses under its own "<name>-uses".
-	Profile *combat.SpendProfile
-	// Budget is the pools the GAME owns and the payer does not: a cheat's uses
-	// are the hand's own score. The Door spends them there through SpendPool,
-	// and a pool the budget does not own is the payer's. Nil for coin.
-	Budget combat.PoolSource
-}
-
-// Paid is the Door's answer to a Pay.
-type Paid struct {
-	// Refused is empty when the cost was paid; otherwise it is the reason, in
-	// words, from the host.
-	Refused string
-}
-
-// Door is the host's side of every payment: the table asks, and is told paid or
-// refused with a reason. It is handed in like the Checker and speaks
-// tableplay's own types. An error from it ends the verb with that error
-// wrapped and changes nothing at the table. A refusal is not an error at a
-// stake (the seat is not dealt in); at a cheat it is the verb's refusal,
-// ErrCannotPay wrapping the reason.
-//
-// A PAY IS PROVISIONAL UNTIL THE VERB RETURNS. The table cannot take a Pay
-// back, and a verb can fail after its stakes are paid (a later seat's Pay
-// refused, a roller, teller or checker error, a guard's bad answer). The host
-// applies what its Door took only when the verb returns without error, and
-// drops it when the verb returns an error. A deal asks CanPay of every seat
-// first and then Pay of each.
-type Door interface {
-	// CanPay reports whether the Pay would be paid, and changes nothing.
-	CanPay(ctx context.Context, in *PayAsk) (bool, error)
-	// Pay takes the cost: coin from the payer's wallet or purse, a use from the
-	// budget. A refusal returns Paid with Refused set and a nil error.
-	Pay(ctx context.Context, in *PayAsk) (*Paid, error)
-	// Holds reads the coin of the members asked of, in copper, once at the
-	// start of a verb. The table follows it through that verb (stakes taken,
-	// payouts, fines, awards) so that every step's view shows each guard's purse
-	// as it stood at that step, and saves none of it. An error from it ends the
-	// verb with nothing changed.
-	Holds(ctx context.Context, in *HoldsAsk) (*Holdings, error)
-}
-
-// HoldsAsk is the members whose coin the table reads.
-type HoldsAsk struct {
-	Members []string
-}
-
-// Holdings is what the Door holds for the members asked of: their coin in
-// copper. A member the Door has no coin for is left out, and reads as 0.
-type Holdings struct {
-	Coin map[string]int
-}
-
 // coinProfile is the cost of an amount of copper.
 func coinProfile(copper int) *combat.SpendProfile {
 	return &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{combat.CoinPool: copper}}
@@ -208,6 +146,9 @@ func (w *work) canPayUse(ctx context.Context, member string, cheat Cheat) (bool,
 	if err != nil {
 		return false, err
 	}
+	// THE COUNT IS READ BEFORE THE HOST IS EVEN ASKED, so a host that spends the
+	// budget while it is only asked "would you?" is counted when it is asked to do it.
+	w.usesBefore = budget.PoolLeft(budget.key)
 	v, err := w.host.Would(ctx, ask)
 	if err != nil {
 		return false, fmt.Errorf("tableplay: %s can pay a use of %s: %w", member, cheat.Name, err)
@@ -238,6 +179,9 @@ func (w *work) payUse(ctx context.Context, member string, cheat Cheat) error {
 	}
 	key := budget.key
 	before := budget.PoolLeft(key)
+	if w.usesBefore >= 0 {
+		before, w.usesBefore = w.usesBefore, -1 // the count read ahead of Would
+	}
 	paid, err := w.host.Do(ctx, ask)
 	if err != nil {
 		return fmt.Errorf("tableplay: %s pays a use of %s: %w", member, cheat.Name, err)
@@ -263,12 +207,10 @@ func (w *work) payUse(ctx context.Context, member string, cheat Cheat) error {
 // steps' views, and never saved. A host handed in as a Host (not built from the
 // old seams) must answer every kind the table asks and the game names, or the
 // verb is ErrBadSettings naming the kind.
-func (w *work) begin(ctx context.Context, host Host, explicit bool) error {
+func (w *work) begin(ctx context.Context, host Host) error {
 	w.host = host
-	if explicit {
-		if err := checkKinds(w.data.Settings, host); err != nil {
-			return err
-		}
+	if err := checkKinds(w.data.Settings, host); err != nil {
+		return err
 	}
 	w.purses = make(map[string]int, len(w.data.Settings.Seats))
 	for _, seat := range w.data.Settings.Seats {

@@ -50,7 +50,7 @@ func newWaiting(t *testing.T, answer string) *waiting {
 		w.checker.passive[m] = 5
 	}
 	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", At: dealtAt, Door: w.door, Roller: w.roller, Teller: w.teller, Checker: w.checker,
+		Data: data, Member: "ana", At: dealtAt, Host: tableplay.HostOf(w.checker, w.door, nil), Roller: w.roller, Teller: w.teller,
 	})
 	require.NoError(t, err)
 	w.data = out.Data
@@ -61,7 +61,7 @@ func newWaiting(t *testing.T, answer string) *waiting {
 // nudge sends PlayOn as member at `at`.
 func (w *waiting) nudge(member string, at time.Time) (*tableplay.PlayOnOutput, error) {
 	return tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{
-		Data: w.data, Member: member, At: at, Door: w.door, Roller: w.roller, Teller: w.teller, Checker: w.checker,
+		Data: w.data, Member: member, At: at, Host: tableplay.HostOf(w.checker, w.door, nil), Roller: w.roller, Teller: w.teller,
 	})
 }
 
@@ -117,7 +117,7 @@ func TestPlayOnWithNoHandOrFromAGuardSeat(t *testing.T) {
 	require.ErrorIs(t, err, tableplay.ErrNilInput)
 
 	empty := newTable(t, messHall(), "ana")
-	out, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Data: empty, Member: "ana", At: dealtAt, Door: openDoor(), Roller: threes{}})
+	out, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Data: empty, Member: "ana", At: dealtAt, Host: tableplay.HostOf(nil, openDoor(), nil), Roller: threes{}})
 	require.NoError(t, err)
 	require.Empty(t, out.Steps, "no hand: nothing is due, and that is not a refusal")
 }
@@ -143,7 +143,7 @@ func TestAGuardsCheatIsDecidedAtTheNudgeNeverAtTheRoll(t *testing.T) {
 // A WATCH MADE DURING A GUARD'S WAIT COUNTS against his cheat, by its total.
 func TestAWatchDuringAGuardsWaitCountsAgainstHisCheat(t *testing.T) {
 	w := newWaiting(t, waitsAnswer)
-	watched, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Data: w.data, Member: "bo", Checker: w.checker, Door: w.door})
+	watched, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Data: w.data, Member: "bo", Host: tableplay.HostOf(w.checker, w.door, nil)})
 	require.NoError(t, err, "a watch is not on-turn: bo watches while the guard's roll waits")
 	w.data = watched.Data
 
@@ -172,7 +172,7 @@ func TestAWatchAfterHisShowDoesNotCount(t *testing.T) {
 	require.Empty(t, stepsOf(out.Steps, tableplay.StepSpotted))
 
 	w.data = out.Data
-	later, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Data: w.data, Member: "bo", Checker: w.checker, Door: w.door})
+	later, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Data: w.data, Member: "bo", Host: tableplay.HostOf(w.checker, w.door, nil)})
 	require.NoError(t, err, "he may still watch, once a hand")
 	require.Empty(t, stepsOf(later.Steps, tableplay.StepSpotted), "and nothing already compared is compared again")
 	require.Empty(t, stepsOf(later.Steps, tableplay.StepCompared))

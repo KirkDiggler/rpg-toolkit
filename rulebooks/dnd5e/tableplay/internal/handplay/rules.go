@@ -362,6 +362,11 @@ func potName(steps []game.Step) string {
 	return from
 }
 
+// PotName is the shared score the game's stakes land in and its settle splits:
+// the first open step's Into, else the first settle step's From; empty when it
+// names none.
+func (r Rules) PotName() string { return potName(r.Play.Steps) }
+
 // doneTests are the Done tests of the first turns step, which say when a go is over.
 func doneTests(steps []game.Step) []game.Test {
 	for _, s := range steps {

@@ -39,11 +39,11 @@ func TestEverySeatIsOfferedPlayOnDuringAGuardsWait(t *testing.T) {
 	}
 
 	// a seat sitting out and a seat that has folded are seated: they are offered it too.
-	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Data: w.data, Member: "bo", Out: true, Door: w.door})
+	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Data: w.data, Member: "bo", Out: true, Host: tableplay.HostOf(nil, w.door, nil)})
 	require.NoError(t, err)
 	_, ok := playOnOf(offeredOf(t, out.Data, "bo"))
 	require.True(t, ok, "a seat sitting out is offered it")
-	folded, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: w.data, Member: "bo", Door: w.door, Roller: w.roller, At: dealtAt})
+	folded, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: w.data, Member: "bo", Host: tableplay.HostOf(nil, w.door, nil), Roller: w.roller, At: dealtAt})
 	require.NoError(t, err)
 	offer, ok := playOnOf(offeredOf(t, folded.Data, "bo"))
 	require.True(t, ok, "a seat that folded is offered it")
@@ -71,7 +71,7 @@ func TestNoPlayOnIsOfferedWhenNothingWaits(t *testing.T) {
 			break
 		}
 		out, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{
-			Data: data, Member: member, At: at, Door: w.door, Roller: threes{}, Checker: w.checker,
+			Data: data, Member: member, At: at, Host: tableplay.HostOf(w.checker, w.door, nil), Roller: threes{},
 		})
 		require.NoError(t, err)
 		data = out.Data
@@ -83,7 +83,7 @@ func TestNoPlayOnIsOfferedWhenNothingWaits(t *testing.T) {
 		_, ok := playOnOf(offeredOf(t, data, member))
 		require.False(t, ok, "on a player's go, to %s", member)
 	}
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: view.Hand.Active, At: dealtAt, Door: w.door, Roller: threes{}})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: view.Hand.Active, At: dealtAt, Host: tableplay.HostOf(nil, w.door, nil), Roller: threes{}})
 	require.NoError(t, err)
 	require.NotNil(t, rolled.Data.Cup)
 	for _, member := range []string{"ana", "bo"} {
@@ -97,7 +97,7 @@ func TestPlayOnWithNoBeatCarriesNoInstant(t *testing.T) {
 	data := newTable(t, messHall(), "ana", "bo")
 	roller := newRoller(t, guardAFour()[0])
 	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100, "bo": 100}), Roller: roller,
+		Data: data, Member: "ana", Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"ana": 100, "bo": 100}), nil), Roller: roller,
 	})
 	require.NoError(t, err)
 	offer, ok := playOnOf(offeredOf(t, out.Data, "bo"))

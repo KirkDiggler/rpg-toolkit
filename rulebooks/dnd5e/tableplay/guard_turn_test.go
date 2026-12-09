@@ -84,8 +84,8 @@ func (s *GuardTurnSuite) deal(settings tableplay.Settings, way string, c *fakeCh
 	}
 
 	return playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: s.door, Roller: newRoller(s.T(), calls...),
-		Teller: teller(way), Checker: c,
+		Data: data, Member: "ana", Host: tableplay.HostOf(c, s.door, nil), Roller: newRoller(s.T(), calls...),
+		Teller: teller(way),
 	})
 }
 
@@ -171,13 +171,13 @@ func (s *GuardTurnSuite) TestAGuardWhoTurnsAndOneWhoDoesNotLookTheSameToTheTable
 	for _, viewer := range []string{"", "ana", "bo"} {
 		var a, b tableplay.View
 		if viewer == "" {
-			a, err = tableplay.ViewOf(with.Data)
+			a, err = tableplay.ViewOf(with.Data, allKinds)
 			s.Require().NoError(err)
-			b, err = tableplay.ViewOf(without.Data)
+			b, err = tableplay.ViewOf(without.Data, allKinds)
 		} else {
-			a, err = tableplay.ViewFor(with.Data, viewer)
+			a, err = tableplay.ViewFor(with.Data, viewer, allKinds)
 			s.Require().NoError(err)
-			b, err = tableplay.ViewFor(without.Data, viewer)
+			b, err = tableplay.ViewFor(without.Data, viewer, allKinds)
 		}
 		s.Require().NoError(err)
 		s.Equal(marshal(s.T(), b), marshal(s.T(), a), "viewer %q: the same view of the table", viewer)
@@ -294,8 +294,7 @@ func (s *GuardTurnSuite) TestATableThatForbidsTheCheatNeverLetsAGuardTurn() {
 	// answer is refused by its reason, not played as if it were not asked.
 	bare := s.settings(func(x *tableplay.Settings) { x.Cheats, x.Game.Cheats = nil, nil })
 	_, err = playedDeal(ctx(), &tableplay.DealInput{
-		Data: newTable(s.T(), bare, "ana", "bo"), Member: "ana", Door: doorFor(newTable(s.T(), bare, "ana", "bo"), map[string]int{"ana": 1000, "bo": 1000}),
-		Roller: newRoller(s.T(), turnedRoll()...), Checker: s.checker(),
+		Data: newTable(s.T(), bare, "ana", "bo"), Member: "ana", Host: tableplay.HostOf(s.checker(), doorFor(newTable(s.T(), bare, "ana", "bo"), map[string]int{"ana": 1000, "bo": 1000}), nil), Roller: newRoller(s.T(), turnedRoll()...),
 		Teller: answering("guard-a", tableplay.MomentRolled, slyAnswer),
 	})
 	s.Require().ErrorIs(err, tableplay.ErrBadAnswer)
