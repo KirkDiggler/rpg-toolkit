@@ -90,6 +90,12 @@ const (
 	// hand. Told to that seat alone: no other seat is told it, and no roll is
 	// made yet.
 	StepWatchNext StepKind = "watch_next"
+	// StepSaved is a seat's saving throw, rolled for a move of an authored game:
+	// Seat is who, Move the game's name for the move and Total the save's total,
+	// with the working the Checker wrote in Roll. Told to every seat: the table
+	// sees who drinks and what they rolled. What the game then did with the total
+	// (put the seat out, say) follows as its own steps.
+	StepSaved StepKind = "saved"
 )
 
 // WalletChange is what the host must add to or take from a player's wallet.
@@ -105,7 +111,7 @@ type Step struct {
 	Faces  []int    `json:"faces,omitempty"`  // rolled: the faces rolled; kept: the faces kept this time
 	Kept   []int    `json:"kept,omitempty"`   // kept: every face the seat has kept so far
 	Done   bool     `json:"done,omitempty"`   // kept: the seat's hand is complete
-	Total  int      `json:"total,omitempty"`  // kept: the seat's total so far; watched: the score; compared: the cheat total
+	Total  int      `json:"total,omitempty"`  // kept: the seat's total so far; watched: the score; saved: the save's total; compared: the cheat total
 	Amount int      `json:"amount,omitempty"` // dealt: the pot; paid: coins paid; voided: coins carried; all copper
 	View   View     `json:"view"`             // the table after this step, as this step's audience sees it
 
@@ -133,6 +139,8 @@ type Step struct {
 	// Detail is, on a moved step, what the table did with the answer, one
 	// sentence a part.
 	Detail []string `json:"detail,omitempty"`
+	// Move is, on a saved step, the game's name for the move the save was made for.
+	Move string `json:"move,omitempty"`
 	// Slow marks a shown step that came after twice the game's beat, so the
 	// table can notice the wait (the lead's placeholder threshold).
 	Slow bool `json:"slow,omitempty"`

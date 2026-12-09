@@ -1,0 +1,181 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package tableplay
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/play/game"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
+)
+
+// The verb a move of an authored game is sent as: the one generic verb that
+// makes any offered move that does nothing to pieces.
+const movePlay = "play"
+
+// askSavePrefix is the start of an ask key the table rolls as a saving throw:
+// `save:<ability>`. It is the table's own spelling of the one ask it routes to
+// the Checker's RollSave, and the ability is whatever follows it.
+const askSavePrefix = "save:"
+
+// SaveAsk is a request for one seat's saving throw: the ability it is made
+// with, from the game's own ask key `save:<ability>`. There is no difficulty:
+// the game holds it and judges the total.
+type SaveAsk struct {
+	Member  string
+	Ability string
+}
+
+// PlayInput is the input to Play.
+type PlayInput struct {
+	Data   SittingData
+	Member string
+	// Move is the game's own name for the move.
+	Move string
+
+	// At is the verb's time on the host's own clock. THE HOST MUST SET IT; a
+	// value a client sent is never read. Zero is legal.
+	At time.Time
+
+	// Teller tells each guard what a player in his seat would be told and
+	// carries out his answer. Nil: no seat answers.
+	Teller Teller
+
+	// Checker rolls the save the move asks. Nil is ErrNilInput: a move that
+	// plays here always asks.
+	Checker Checker
+
+	// Door takes every coin the verb pays out, and is read for each guard's coin.
+	// Nil is ErrNilInput.
+	Door Door
+}
+
+// PlayOutput is the result of Play.
+type PlayOutput struct {
+	Data    SittingData
+	Steps   []Step
+	Wallets []WalletChange
+}
+
+// Play makes one move of an authored game for a player: any move the game
+// offers the seat now that does nothing to pieces and asks a saving throw
+// (`save:<ability>`). The save is rolled through the Checker for its total, the
+// total is answered to the game, and the game judges it: whatever the game does
+// with an answer (it may put the seat out) it does, and the table adds nothing.
+// Steps: saved (public: the seat and the save's total), then what the game did
+// with it, then the go passing, then a ready hand settles.
+//
+// It returns ErrNilInput (a nil Checker included), ErrNotSeated, ErrGuardSeat,
+// ErrNoHand, ErrNotOffered unless the game offers the move to the seat now,
+// ErrNotPlayable for a move that moves pieces or asks anything but a save. Every
+// refusal comes before the save is rolled, and a failing verb changes nothing.
+func Play(ctx context.Context, in *PlayInput) (*PlayOutput, error) {
+	if in == nil || in.Member == "" || in.Move == "" || in.Checker == nil || in.Door == nil {
+		return nil, fmt.Errorf("%w: Play", ErrNilInput)
+	}
+	w, err := load(in.Data)
+	if err != nil {
+		return nil, err
+	}
+	w.at = in.At
+	w.teller = in.Teller
+	if err := w.begin(ctx, in.Door); err != nil {
+		return nil, err
+	}
+	if err := w.refuseSeat(in.Member); err != nil {
+		return nil, err
+	}
+	hand, err := w.hand()
+	if err != nil {
+		return nil, err
+	}
+	if !slices.ContainsFunc(hand.Seats, func(s handplay.SeatView) bool { return string(s.Seat) == in.Member }) {
+		return nil, fmt.Errorf("%w: %s is not in this hand", ErrNotSeated, in.Member)
+	}
+	if err := w.mayPlay(in.Member, in.Move); err != nil {
+		return nil, err
+	}
+	if err := w.drink(ctx, in.Member, in.Move, in.Checker); err != nil {
+		return nil, err
+	}
+	if err := w.finish(ctx, nil, in.Checker); err != nil {
+		return nil, err
+	}
+
+	return &PlayOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+}
+
+// movePlayable is the game's move and the ability of its save, or why Play
+// cannot make it: it moves pieces, or it asks what is not a save.
+func (w *work) movePlayable(move string) (game.Move, string, error) {
+	rules, err := rulesOf(w.data.Settings)
+	if err != nil {
+		return game.Move{}, "", fmt.Errorf("tableplay: %w", err)
+	}
+	at := slices.IndexFunc(rules.Play.Moves, func(m game.Move) bool { return m.Name == move })
+	if at < 0 {
+		return game.Move{}, "", fmt.Errorf("%w: the game has no move %q", ErrNotOffered, move)
+	}
+	def := rules.Play.Moves[at]
+	if slices.ContainsFunc(rules.Verbs, func(v handplay.MoveVerbs) bool { return v.Move == move }) {
+		return game.Move{}, "", fmt.Errorf("%w: %q moves pieces, and Play makes a move that does not", ErrNotPlayable, move)
+	}
+	ability, isSave := strings.CutPrefix(def.Ask, askSavePrefix)
+	if !isSave || ability == "" {
+		return game.Move{}, "", fmt.Errorf("%w: %q asks %q, and Play makes a move whose ask is a save (%s<ability>)",
+			ErrNotPlayable, move, def.Ask, askSavePrefix)
+	}
+
+	return def, ability, nil
+}
+
+// mayPlay is the refusal of a move before anything is rolled or moved: the
+// game must have it, Play must be able to make it, and the game must offer it to
+// the member now.
+func (w *work) mayPlay(member, move string) error {
+	if _, _, err := w.movePlayable(move); err != nil {
+		return err
+	}
+	offered, err := w.table.Offered(&handplay.OfferedInput{Player: core.EntityID(member)})
+	if err != nil {
+		return fmt.Errorf("tableplay: %w", err)
+	}
+	if !slices.Contains(offered, move) {
+		return fmt.Errorf("%w: %q is not offered to %s now", ErrNotOffered, move, member)
+	}
+
+	return nil
+}
+
+// drink makes the move: it opens the game's ask, rolls the save through the
+// Checker, tells the table its total, and answers the game with it. THE GAME
+// JUDGES THE TOTAL: the table never compares it with anything.
+func (w *work) drink(ctx context.Context, member, move string, checker Checker) error {
+	def, ability, err := w.movePlayable(move)
+	if err != nil {
+		return err
+	}
+	if _, err := w.openAsk(&handplay.MoveInput{Player: core.EntityID(member), Move: move, At: engineAt(w.at)}); err != nil {
+		return err
+	}
+	score, err := checker.RollSave(ctx, &SaveAsk{Member: member, Ability: ability})
+	if err != nil {
+		return fmt.Errorf("tableplay: %s saves: %w", w.called(member), err)
+	}
+	if score == nil {
+		return fmt.Errorf("tableplay: %s saves: the Checker answered nothing", w.called(member))
+	}
+	if err := w.stepFor(Step{
+		Kind: StepSaved, Seat: member, Move: move, Total: score.Total, Roll: slices.Clone(score.Roll),
+	}, sight{}); err != nil {
+		return err
+	}
+
+	return w.answerAsk(core.EntityID(member), def.Ask, score.Total)
+}

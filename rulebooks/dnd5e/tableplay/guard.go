@@ -116,6 +116,9 @@ func (w *work) finish(ctx context.Context, roller Roller, checker Checker) error
 // THE ORDER OF DRAWS: roll, then each ask (see teller.go); the draws now fall
 // in several moves, in the order they always had.
 func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error {
+	if w.data.Settings.Game.Authored != nil {
+		return w.playAuthored(ctx, checker)
+	}
 	rules := w.data.Settings.Game.Rules
 	defer func() { w.rolling = "" }()
 	for {
@@ -305,4 +308,20 @@ func (w *work) settleIfReady() error {
 	}
 	w.data.Results = keepResult(w.data.Results, result)
 	return w.record(append(settled.Events, w.passButton()), "")
+}
+
+// playAuthored plays the guards of an authored game on while a guard is the
+// active seat.
+func (w *work) playAuthored(_ context.Context, _ Checker) error {
+	hand, err := w.table.Hand()
+	if errors.Is(err, handplay.ErrNotNow) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("tableplay: %w", err)
+	}
+	if active := string(hand.Active); !hand.Ready && isGuard(w.data.Settings, active) {
+		return fmt.Errorf("tableplay: guard %s has the turn at an authored game, and the table does not play him yet", active)
+	}
+	return nil
 }

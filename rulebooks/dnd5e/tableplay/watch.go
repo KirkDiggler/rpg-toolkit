@@ -78,6 +78,9 @@ type Checker interface {
 	Worsen(ctx context.Context, in *WorsenAsk) (*Score, error)
 	// Passive is the seat's passive Perception.
 	Passive(ctx context.Context, member string) (int, error)
+	// RollSave rolls the seat's saving throw with the ability asked, for a
+	// total: no difficulty is passed, for the game judges the total.
+	RollSave(ctx context.Context, in *SaveAsk) (*Score, error)
 }
 
 func both(member string) Situation { return Situation{Name: bothName, Entity: member} }

@@ -62,4 +62,11 @@ var (
 	ErrCannotPay = errors.New("dnd5e tableplay: the Door refused the payment")
 	// ErrNotInHand is returned when a seat is not in the open hand.
 	ErrNotInHand = errors.New("dnd5e tableplay: not in this hand")
+	// ErrNotOffered is returned when Play is asked for a move the game does not
+	// have, or does not offer to the member now (it is not their go).
+	ErrNotOffered = errors.New("dnd5e tableplay: the move is not offered")
+	// ErrNotPlayable is returned when Play is asked for a move it cannot make:
+	// one that moves pieces (its own verb makes it), or one whose ask is not a
+	// save.
+	ErrNotPlayable = errors.New("dnd5e tableplay: the move cannot be played here")
 )
