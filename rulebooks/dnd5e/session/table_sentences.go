@@ -37,7 +37,7 @@ const (
 	// wordsNoDealInAFight what a deal is refused with while one is in a fight.
 	// Neither names who is fighting: a seat may not be in sight of him.
 	// PLACEHOLDERS for the operator (rpg-project#1617).
-	wordsHandCalledOffByAFight = "The hand was called off: a fight broke out at the table."
+	wordsHandCalledOffByAFight = "The hand was called off: someone at the table is in a fight."
 	wordsNoDealInAFight        = "No hand can be dealt while someone at the table is in a fight."
 	// tableFromBeforeWords is what a player reads about a table saved before
 	// the table held its guards' coin on their sheets.
