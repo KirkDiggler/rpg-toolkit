@@ -228,7 +228,7 @@ func TestACascadeInOneVerbIsRequestedInTheOrderItHappens(t *testing.T) {
 
 	// cy's failed answer puts him out, which ends the round, which ends the hand.
 	out := drinks(t, g, cy, 1)
-	var seen []string
+	seen := make([]string, 0, len(out.Requested))
 	for _, r := range out.Requested {
 		seen = append(seen, r.Request.Kind+":"+string(r.Player))
 	}
