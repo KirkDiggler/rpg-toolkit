@@ -210,6 +210,9 @@ func (w *work) watchMarked(ctx context.Context, checker Checker) error {
 		if _, err := w.table.AddToScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: scoreWatchNext, Amount: -held}); err != nil {
 			return fmt.Errorf("tableplay: %w", err)
 		}
+		if _, err := w.table.AddToScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: scoreWatchMarked, Amount: 1}); err != nil {
+			return fmt.Errorf("tableplay: %w", err)
+		}
 	}
 
 	return nil
