@@ -173,13 +173,13 @@ func (s *WatchSuite) TestEveryRefusalChangesNothing() {
 	}
 	fold := func(m string) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: d, Member: m, Roller: roller})
+			_, err := playedFoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: d, Member: m, Roller: roller})
 			return err
 		}
 	}
 	unseat := func(m string) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: d, Member: m, Roller: roller})
+			_, err := playedUnseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: d, Member: m, Roller: roller})
 			return err
 		}
 	}
@@ -230,7 +230,7 @@ func (s *WatchSuite) TestEveryRefusalChangesNothing() {
 			return err
 		}, tableplay.ErrTableClosed},
 		{"deal while closed", closedTable.Data, func(d tableplay.SittingData) error {
-			_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: d, Member: "ana", Door: doorFor(d, wallets), Roller: roller})
+			_, err := playedDeal(ctx(), &tableplay.DealInput{Data: d, Member: "ana", Door: doorFor(d, wallets), Roller: roller})
 			return err
 		}, tableplay.ErrTableClosed},
 	}
@@ -249,13 +249,13 @@ func (s *WatchSuite) TestEveryToolNilInputIsRefused() {
 	data := newTable(s.T(), messHall(), "ana")
 	r := newRoller(s.T())
 	checks := []func() error{
-		func() error { _, err := tableplay.FoldSeat(ctx(), nil); return err },
+		func() error { _, err := playedFoldSeat(ctx(), nil); return err },
 		func() error {
-			_, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: data, Member: "ana"})
+			_, err := playedFoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: data, Member: "ana"})
 			return err
 		},
 		func() error {
-			_, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Roller: r})
+			_, err := playedUnseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Roller: r})
 			return err
 		},
 		func() error {

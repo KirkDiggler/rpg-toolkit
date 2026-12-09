@@ -33,7 +33,7 @@ func count(log []string, moment tableplay.Moment) int {
 }
 
 func (s *CannotActPinsSuite) deal(t tableplay.Teller, rolls ...rollCall) (*tableplay.DealOutput, error) {
-	return tableplay.Deal(ctx(), &tableplay.DealInput{
+	return playedDeal(ctx(), &tableplay.DealInput{
 		Data: newTable(s.T(), messHall(), "ana"), Member: "ana", Door: doorFor(newTable(s.T(), messHall(), "ana"), map[string]int{"ana": 1000}),
 		Roller: newRoller(s.T(), rolls...), Teller: t, Checker: newChecker(s.T()),
 	})

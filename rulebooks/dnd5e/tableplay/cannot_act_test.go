@@ -57,7 +57,7 @@ func (s *CannotActSuite) table() tableplay.SittingData {
 
 func (s *CannotActSuite) deal(data tableplay.SittingData, t tableplay.Teller, r tableplay.Roller) (*tableplay.DealOutput, error) {
 	s.door = doorFor(data, map[string]int{"ana": 1000})
-	return tableplay.Deal(ctx(), &tableplay.DealInput{
+	return playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: s.door, Roller: r, Teller: t, Checker: newChecker(s.T()),
 	})
 }
@@ -96,7 +96,7 @@ func (s *CannotActSuite) TestASeatThatCannotActIsNotDealtIn() {
 	}
 
 	// dealt in again at the next deal where he can act.
-	folded, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: out.Data, Member: "ana", Roller: threes{}})
+	folded, err := playedFoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: out.Data, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
 	again, err := s.deal(folded.Data, &cannotTeller{}, threes{})
 	s.Require().NoError(err)

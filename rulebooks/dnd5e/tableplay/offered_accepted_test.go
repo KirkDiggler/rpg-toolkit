@@ -60,7 +60,7 @@ func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.Sittin
 		}
 	case "leave":
 		var out *tableplay.LeaveOutput
-		if out, err = tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: door, Data: data, Member: v.member, Roller: roller}); err == nil {
+		if out, err = playedLeave(ctx(), &tableplay.LeaveInput{Door: door, Data: data, Member: v.member, Roller: roller}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "sit_out", "sit_in":
@@ -70,7 +70,7 @@ func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.Sittin
 		}
 	case "deal":
 		var out *tableplay.DealOutput
-		if out, err = tableplay.Deal(ctx(), &tableplay.DealInput{Door: door, Data: data, Member: v.member, Roller: roller, Checker: chk}); err == nil {
+		if out, err = playedDeal(ctx(), &tableplay.DealInput{Door: door, Data: data, Member: v.member, Roller: roller, Checker: chk}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "roll":
@@ -94,7 +94,7 @@ func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.Sittin
 			}
 		}
 		var out *tableplay.KeepOutput
-		if out, err = tableplay.Keep(ctx(), &tableplay.KeepInput{Door: door, Data: data, Member: v.member, Picks: picks, Roller: roller, Checker: chk}); err == nil {
+		if out, err = playedKeep(ctx(), &tableplay.KeepInput{Door: door, Data: data, Member: v.member, Picks: picks, Roller: roller, Checker: chk}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "show":
@@ -476,7 +476,7 @@ func (w *seatsWalker) move() {
 		return
 	case 6, 7:
 		guard := w.data.Settings.Seats[w.pick(len(w.data.Settings.Seats))].Member
-		if out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: w.data, Member: guard, Roller: w.roller}); err == nil {
+		if out, err := playedUnseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: w.data, Member: guard, Roller: w.roller}); err == nil {
 			w.data = out.Data
 		}
 		return

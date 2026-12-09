@@ -232,7 +232,7 @@ func dealtAnaDoor(t *testing.T) (tableplay.SittingData, *tableplay.DealOutput, *
 	data := newTable(t, messHall(), "ana")
 	door := doorFor(data, map[string]int{"ana": 100})
 	roller := newRoller(t, join(guardAFour(), guardBFour())...)
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	out, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: door, Roller: roller,
 	})
 	require.NoError(t, err)

@@ -68,7 +68,7 @@ func handMoves(moves []tableplay.OfferedMove) []tableplay.OfferedMove {
 func dealtPalm(t *testing.T, settings tableplay.Settings) tableplay.SittingData {
 	t.Helper()
 	data := newTable(t, settings, "ana", "bo")
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	out, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100, "bo": 100}), Roller: threes{},
 	})
 	require.NoError(t, err)
@@ -202,7 +202,7 @@ func (w *walker) advance() []tableplay.Step {
 	view, err := tableplay.ViewOf(w.data)
 	require.NoError(w.t, err)
 	if view.Hand == nil {
-		out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		out, err := playedDeal(ctx(), &tableplay.DealInput{
 			Data: w.data, Member: "ana", Door: openDoor(), Roller: w.roller, Checker: w.chk,
 		})
 		require.NoError(w.t, err)
@@ -241,7 +241,7 @@ func (w *walker) advance() []tableplay.Step {
 				picks = append(picks, i)
 			}
 		}
-		out, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: w.data, Member: active, Picks: picks, Roller: w.roller, Checker: w.chk})
+		out, err := playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: w.data, Member: active, Picks: picks, Roller: w.roller, Checker: w.chk})
 		require.NoError(w.t, err)
 		w.data = out.Data
 
@@ -325,7 +325,7 @@ func TestAKeepOffersTheFewestTheTableWillTakeNow(t *testing.T) {
 	settings := messHall()
 	settings.Game.Rules = tablegame.Rules{Dice: 3, Sides: 6, KeepAtLeast: 2, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}
 	data := newTable(t, settings, "ana")
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: &seeded{state: 5},
 	})
 	require.NoError(t, err)
@@ -350,14 +350,14 @@ func TestAKeepOffersTheFewestTheTableWillTakeNow(t *testing.T) {
 
 	three := roll(dealt.Data, 6, 2, 2)
 	assert.Equal(t, 2, keepOf(three).AtLeast, "positive first: three dice showing, the minimum of 2 stands")
-	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
 		Door: openDoor(), Data: three, Member: "ana", Picks: []int{0, 1}, Roller: &seeded{state: 9},
 	})
 	require.NoError(t, err)
 
 	one := roll(kept.Data, 4)
 	assert.Equal(t, 1, keepOf(one).AtLeast, "one die showing with a minimum of 2: the table takes 1")
-	_, err = tableplay.Keep(ctx(), &tableplay.KeepInput{
+	_, err = playedKeep(ctx(), &tableplay.KeepInput{
 		Door: openDoor(), Data: one, Member: "ana", Picks: []int{0}, Roller: &seeded{state: 9},
 	})
 	require.NoError(t, err, "keeping the one die is accepted")

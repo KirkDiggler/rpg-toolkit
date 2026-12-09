@@ -68,7 +68,7 @@ func playTheFixedHand(t *testing.T, mod func(*tableplay.DealInput, *tableplay.Ke
 	if mod != nil {
 		mod(deal, nil)
 	}
-	dealt, err := tableplay.Deal(ctx(), deal)
+	dealt, err := playedDeal(ctx(), deal)
 	require.NoError(t, err)
 	add(dealt.Steps)
 	data = dealt.Data
@@ -85,7 +85,7 @@ func playTheFixedHand(t *testing.T, mod func(*tableplay.DealInput, *tableplay.Ke
 		if mod != nil {
 			mod(nil, keep)
 		}
-		kept, err := tableplay.Keep(ctx(), keep)
+		kept, err := playedKeep(ctx(), keep)
 		require.NoError(t, err)
 		add(kept.Steps)
 		data = kept.Data

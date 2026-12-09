@@ -19,7 +19,7 @@ func (s *WatchSuite) dealt(players ...string) tableplay.SittingData {
 		wallets[p] = 100
 	}
 	s.door = doorFor(data, wallets)
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: s.door, Roller: threes{}})
+	out, err := playedDeal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: s.door, Roller: threes{}})
 	s.Require().NoError(err)
 	s.door.charges = nil // the deal's stakes are the baseline: they are in the pot
 
@@ -27,11 +27,11 @@ func (s *WatchSuite) dealt(players ...string) tableplay.SittingData {
 }
 
 func (s *WatchSuite) fold(data tableplay.SittingData, member string) (*tableplay.FoldSeatOutput, error) {
-	return tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: data, Member: member, Roller: newRoller(s.T())})
+	return playedFoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: data, Member: member, Roller: newRoller(s.T())})
 }
 
 func (s *WatchSuite) unseat(data tableplay.SittingData, member string) (*tableplay.UnseatOutput, error) {
-	return tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Member: member, Roller: newRoller(s.T())})
+	return playedUnseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Member: member, Roller: newRoller(s.T())})
 }
 
 func handMembersOf(s *WatchSuite, data tableplay.SittingData) []string {
@@ -260,7 +260,7 @@ func (s *WatchSuite) TestAClosedTableRefusesSitAndDeal() {
 	data := newTable(s.T(), messHall(), "ana")
 	_, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "cy"})
 	s.Require().NoError(err, "an open table seats")
-	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: threes{}})
+	_, err = playedDeal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: threes{}})
 	s.Require().NoError(err, "and deals")
 
 	closed, err := tableplay.Close(ctx(), &tableplay.CloseInput{Door: openDoor(), Data: data})
@@ -269,7 +269,7 @@ func (s *WatchSuite) TestAClosedTableRefusesSitAndDeal() {
 	s.True(closed.Data.Closed)
 	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: closed.Data, Member: "cy"})
 	s.Require().ErrorIs(err, tableplay.ErrTableClosed)
-	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{Data: closed.Data, Member: "ana", Door: doorFor(closed.Data, map[string]int{"ana": 100}), Roller: threes{}})
+	_, err = playedDeal(ctx(), &tableplay.DealInput{Data: closed.Data, Member: "ana", Door: doorFor(closed.Data, map[string]int{"ana": 100}), Roller: threes{}})
 	s.Require().ErrorIs(err, tableplay.ErrTableClosed)
 
 	again, err := tableplay.Close(ctx(), &tableplay.CloseInput{Door: openDoor(), Data: closed.Data})

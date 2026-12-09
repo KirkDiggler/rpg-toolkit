@@ -58,7 +58,7 @@ func (s *AtomicSuite) calls() []call {
 	}
 	leave := func(m string) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: d, Member: m, Roller: newRoller(t)})
+			_, err := playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: d, Member: m, Roller: newRoller(t)})
 			return err
 		}
 	}
@@ -70,7 +70,7 @@ func (s *AtomicSuite) calls() []call {
 	}
 	deal := func(m string, w map[string]int, r tableplay.Roller) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: d, Member: m, Door: doorFor(d, w), Roller: r})
+			_, err := playedDeal(ctx(), &tableplay.DealInput{Data: d, Member: m, Door: doorFor(d, w), Roller: r})
 			return err
 		}
 	}
@@ -82,7 +82,7 @@ func (s *AtomicSuite) calls() []call {
 	}
 	keep := func(m string, picks []int) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: d, Member: m, Picks: picks, Roller: newRoller(t)})
+			_, err := playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: d, Member: m, Picks: picks, Roller: newRoller(t)})
 			return err
 		}
 	}
