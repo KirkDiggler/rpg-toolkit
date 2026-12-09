@@ -78,7 +78,6 @@ func (s *definitionCompilerSuite) TestStrictWholeLibraryValidation() {
 		"bad role":            strings.Replace(definitionFixture, `"coordinator":"user"`, `"coordinator":"caster"`, 1),
 		"both selectors":      strings.Replace(definitionFixture, `"key":"hold","part":"hold"`, `"key":"hold","part":"hold","set":"rage"`, 1),
 		"bad key":             strings.Replace(definitionFixture, `"key":"hold"`, `"key":"a/b"`, 1),
-		"missing benefits":    strings.Replace(definitionFixture, `"benefits":[{"key":"rage","set":"rage"}]`, `"benefits":[]`, 1),
 		"bad unused":          strings.Replace(definitionFixture, `"parts":{`, `"parts":{"unused":{"kind":"unknown"},`, 1),
 		"bad unused set":      strings.Replace(definitionFixture, `"benefit_sets":{`, `"benefit_sets":{"unused":["missing"],`, 1),
 		"two concentrations":  strings.Replace(definitionFixture, `"parts":{`, `"parts":{"hold2":{"kind":"concentration"},`, 1),
@@ -157,6 +156,26 @@ func (s *definitionCompilerSuite) TestBindingDoesNotSpendAttachOrAlias() {
 		s.Nil(result)
 	}
 }
+
+// A DEFINITION MAY HAVE NO BENEFITS (rpg-project#1653): a status that is only
+// a name and an end is held as a mark, with its maintenance and nothing to
+// change. It still needs its maintenance, or it would never end.
+func (s *definitionCompilerSuite) TestADefinitionWithNoBenefitsIsAHeldMark() {
+	raw := strings.ReplaceAll(definitionFixture, `"benefits":[{"key":"rage","set":"rage"}]`, `"benefits":[]`)
+	s.NotEqual(definitionFixture, raw, "precondition: the fixture wrote benefits to empty")
+	defs := s.compile(raw)
+	ring := s.bind(defs, "ring", "A", "B", "ring-use")
+	s.Require().Len(ring.Spec.Recipients, 1)
+	s.Empty(ring.Spec.Recipients[0].Parts, "it changes nothing")
+	s.NotEmpty(ring.Spec.CoordinatorParts, "and it still ends")
+	// the end is still required: no maintenance is refused.
+	noEnd := strings.ReplaceAll(raw, `"maintenance":[{"key":"hold","part":"hold"}]`, `"maintenance":[]`)
+	s.NotEqual(raw, noEnd, "precondition")
+	out, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: json.RawMessage(noEnd)})
+	s.Error(err)
+	s.Nil(out)
+}
+
 func (s *definitionCompilerSuite) TestReturnedSpecMutationCannotChangeLibrary() {
 	defs := s.compile(definitionFixture)
 	a := s.bind(defs, "ring", "A", "B", "first")
