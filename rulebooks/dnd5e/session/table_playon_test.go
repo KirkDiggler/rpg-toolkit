@@ -442,3 +442,81 @@ func TestATableMoveThatWaitsOnTheClockIsRefusedWithoutOne(t *testing.T) {
 		s.requireHeld(before, "a move with no time")
 	}
 }
+
+// ---- a watch made during a guard's wait counts against his cheat -----------------
+
+// aTurningGuardWaits is the cheat site with a three second beat and guard-1 a
+// turner, alice and bob seated and alice's deal made: his roll [6 3 3 3 3] is
+// under his cup, and the dice after it are the faces given, in the order the
+// moves ask for them.
+func aTurningGuardWaits(t *testing.T, then ...int) *tableScene {
+	t.Helper()
+	s := machineSite(t, cheatGame, "    wins: low\n    rollBeatSeconds: 3\n    cheats:\n      - {name: palm, kind: turn}\n",
+		cheatStake, ownTable,
+		"games:\n  ladys-favor:", turnerRoutine+"games:\n  ladys-favor:",
+		guard1Own, guard1Own+"        behaviors: [ { id: turner, use: turner } ]\n")
+	s.script(append([]int{6, 3, 3, 3, 3}, then...)...)
+	s.rawMoveOK("alice", session.TableMoveSit)
+	s.rawMoveOK("bob", session.TableMoveSit)
+	s.rawMoveOK("alice", session.TableMoveDeal)
+
+	return s
+}
+
+// comparedStep is the one compare of a guard's cheat in the record.
+func comparedStep(t *testing.T, s *tableScene) tableplay.Step {
+	t.Helper()
+	for _, step := range recordSteps(t, s) {
+		if step.Kind == tableplay.StepCompared {
+			return step
+		}
+	}
+	require.Fail(t, "no cheat was compared")
+
+	return tableplay.Step{}
+}
+
+func TestAWatchDuringAGuardsWaitCountsAgainstHisCheatThroughTheSession(t *testing.T) {
+	// the dice after his roll: bob's watch (a d20), the pick, the cheat roll (a d20).
+	s := aTurningGuardWaits(t, 18, 1, 10)
+	s.rawMoveOK("bob", session.TableMoveWatch)
+	s.now = offeredPlayOn(t, s, "alice").NotBefore
+	s.rawMoveOK("alice", playOn)
+
+	compared := comparedStep(t, s)
+	var bob tableplay.SeatScore
+	for _, score := range compared.Scores {
+		if score.Member == "bob" {
+			bob = score
+		}
+	}
+	require.Equal(t, "watch", bob.Source, "bob is compared by the watch he made while the guard's roll waited")
+	require.Contains(t, compared.Beaten, "bob")
+	spotted, ok := actOf(t, s, "bob", tableplay.StepSpotted)
+	require.True(t, ok, "and he is told he spotted it")
+	require.Equal(t, "guard-1", spotted.Step.Seat)
+	require.NotContains(t, kindsOf(t, s, "alice"), tableplay.StepSpotted)
+}
+
+func TestAWatchAfterTheNudgeIsComparedByPassiveThroughTheSession(t *testing.T) {
+	// the dice after his roll: the pick, the cheat roll (a d20); bob watches after.
+	s := aTurningGuardWaits(t, 1, 10)
+	s.now = offeredPlayOn(t, s, "alice").NotBefore
+	s.rawMoveOK("alice", playOn)
+
+	compared := comparedStep(t, s)
+	var bob tableplay.SeatScore
+	for _, score := range compared.Scores {
+		if score.Member == "bob" {
+			bob = score
+		}
+	}
+	require.Equal(t, "passive", bob.Source, "a seat that did not watch is compared by passive")
+	require.NotContains(t, compared.Beaten, "bob", "positive first: the same cheat that the watch beat, passive does not")
+	_, ok := actOf(t, s, "bob", tableplay.StepSpotted)
+	require.False(t, ok)
+	s.script(18)
+	s.rawMoveOK("bob", session.TableMoveWatch)
+	_, ok = actOf(t, s, "bob", tableplay.StepSpotted)
+	require.False(t, ok, "a watch after the compare spots nothing already made")
+}
