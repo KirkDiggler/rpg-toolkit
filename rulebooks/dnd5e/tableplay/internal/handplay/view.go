@@ -188,6 +188,9 @@ func (t *Table) ViewFor(in *ViewForInput) (*HandSight, error) {
 		return nil, err
 	}
 	if t.board == nil { // no pieces: nothing is hidden, and nothing is shown
+		if in.Viewer == "" {
+			return nil, fmt.Errorf("ViewFor: %w: zero viewer", pieces.ErrBadPlayer)
+		}
 		out := &HandSight{Pot: host.Pot, Active: host.Active, Ready: host.Ready}
 		for _, hs := range host.Seats {
 			out.Seats = append(out.Seats, SeatSight{Seat: hs.Seat, Done: hs.Done})
