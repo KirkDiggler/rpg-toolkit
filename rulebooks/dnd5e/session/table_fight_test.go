@@ -522,3 +522,20 @@ func TestTheCallOffNamesNoFighterToAnySeat(t *testing.T) {
 		require.Equal(t, asJSON(t, a.Step), asJSON(t, b.Step), "%s: every field of the step is the same", who)
 	}
 }
+
+// THE FIGHT IS ASKED OF A SEAT ONLY: someone not seated who asks to deal during a
+// fight is told to sit down, as at any quiet table, and learns nothing of a fight
+// she may not see. Positive first: a seated member is told about the fight. A seat
+// that sits out hears about the fight too (the table is shut to every seat).
+func TestAnUnseatedMemberAskingToDealIsNotToldOfTheFight(t *testing.T) {
+	s := seatedAndInAFight(t)
+	_, err := s.rawMove("bob", session.TableMoveDeal)
+	require.ErrorIs(t, err, session.ErrFightAtTable, "positive first: a seated member is told of the fight")
+
+	before := s.frozen()
+	_, err = s.rawMove("carol", session.TableMoveDeal)
+	require.ErrorIs(t, err, session.ErrNotAtTable, "carol is not seated: she is told to sit down")
+	require.ErrorContains(t, err, "You are not sitting at this table. Sit down first.")
+	require.NotErrorIs(t, err, session.ErrFightAtTable)
+	s.requireHeld(before, "a refused deal")
+}
