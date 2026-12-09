@@ -5,6 +5,7 @@ package handplay_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -160,4 +161,23 @@ func TestAGoEndingAfterAnAnswerReturnsItsRequest(t *testing.T) {
 	a, err := tb.Answer(&handplay.AnswerInput{Player: alice, Key: "check", Total: 12})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"alice:went"}, kindsFor(a.Requested), "the counts the answer hands the game end the go")
+}
+
+func TestAnOldFailStatusIsRefusedByName(t *testing.T) {
+	good, err := json.Marshal(noPieces())
+	require.NoError(t, err)
+	var ok handplay.Rules
+	require.NoError(t, json.Unmarshal(good, &ok), "positive first: rules as written today load")
+	require.NoError(t, ok.Check())
+
+	// the rules a table saved before the game carried effects: a side list of
+	// statuses by move. It is refused, not dropped, so a game does not quietly
+	// stop giving its status.
+	old := strings.Replace(string(good), `{"play":`, `{"fail_status":{"try":"marked"},"play":`, 1)
+	require.Contains(t, old, "fail_status", "the probe holds the old key")
+	var back handplay.Rules
+	err = json.Unmarshal([]byte(old), &back)
+	require.ErrorIs(t, err, handplay.ErrBadRules)
+	assert.Contains(t, err.Error(), "fail_status", "the message names the old field")
+	assert.Contains(t, err.Error(), "on: ask_failed", "and what to write instead")
 }
