@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/weaponattack"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
 // ErrUnknownCondition is wrapped by every read handed a ref the registry does
@@ -208,4 +210,29 @@ func WeaponAttackOverride(in *WeaponAttackOverrideInput) (*weaponattack.Override
 		return &weaponattack.OverrideOutput{}, nil
 	}
 	return entry.attackOverride(in.Condition, in.Swing)
+}
+
+// StatusName is one registered condition as an author reads it by the word
+// `status:` (rpg-project#1654): its id, which is its ref's id, and the name
+// players see.
+type StatusName struct {
+	ID   string
+	Name string
+}
+
+// StatusNames lists, sorted by id, every registered condition an author's
+// `status:` word can read: each registered ref's id and display name, minus
+// the linked-effects carrier every site status lands as (that one is read by
+// the site's own status id). It is a read of the registry, not a second list.
+func StatusNames() []StatusName {
+	carrier := refs.Conditions.LinkedEffects().String()
+	names := make([]StatusName, 0, len(registry))
+	for key, entry := range registry {
+		if key == carrier {
+			continue
+		}
+		names = append(names, StatusName{ID: entry.ref.ID, Name: entry.display.Name})
+	}
+	slices.SortFunc(names, func(a, b StatusName) int { return strings.Compare(a.ID, b.ID) })
+	return names
 }
