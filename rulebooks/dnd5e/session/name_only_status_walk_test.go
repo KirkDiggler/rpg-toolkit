@@ -88,6 +88,6 @@ func TestAMonsterHoldsAMarkToo(t *testing.T) {
 	require.Equal(t, []string{"steady"}, s.statusesOf("sparrer"), "the sparrer holds the mark")
 	require.Empty(t, s.statusesOf("alice"), "the speaker does not")
 
-	s.say("alice", "steady-me")
-	require.Equal(t, []string{"steady"}, s.statusesOf("alice"), "and given to her, hers is her own")
+	s.sayTo("alice", "sparrer", "steady-me")
+	require.Equal(t, []string{"steady"}, s.statusesOf("sparrer"), "given twice it is held once")
 }
