@@ -124,20 +124,21 @@ func TestAPayIsDroppedWhenAGuardsMachineFails(t *testing.T) {
 	for _, who := range []string{"alice", "bob"} {
 		s.move(who, session.TableMoveSit)
 	}
-	before := s.frozen()
 	s.script(3, 3, 5, 1, 6, 1)
 	s.dice.mark()
-	s.dice.failAt = 6 // the pick's die
+	s.dice.failAt = 6 // the pick's die, drawn by the nudge: the guard's roll waits under his cup
 	_, err := s.rawMove("alice", session.TableMoveDeal)
+	require.NoError(t, err, "positive first: the deal pays and puts his roll under the cup")
+	before := s.frozen()
+	_, err = s.rawMove("alice", session.TableMovePlayOn)
 	require.ErrorContains(t, err, "the dice failed")
 	require.ErrorContains(t, err, "guard guard-1 is told rolled", "it was the teller that failed")
-	s.requireHeld(before, "the teller failed after the stakes")
+	s.requireHeld(before, "the teller failed in the nudge, after the stakes were paid")
 
 	s.dice.failAt = 0
-	s.script(3, 3, 5, 1, 6, 1)
-	s.dice.mark()
-	_, err = s.rawMove("alice", session.TableMoveDeal)
-	require.NoError(t, err, "positive first: the same deal, the dice working, goes through")
+	s.script(1)
+	_, err = s.rawMove("alice", session.TableMovePlayOn)
+	require.NoError(t, err, "positive first: the same nudge, the dice working, goes through")
 	require.Equal(t, 980, s.coins("alice"))
 	require.Equal(t, 980, s.coins("bob"))
 	require.Equal(t, 280, s.purse("guard-1"))
