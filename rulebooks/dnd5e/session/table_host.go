@@ -6,7 +6,6 @@ package session
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
@@ -178,7 +177,7 @@ func payAskOf(in *tableplay.Request) (*payAsk, error) {
 
 // Would answers, for a change kind, whether the session would make it now.
 func (h *tableHost) Would(ctx context.Context, in *tableplay.Request) (*tableplay.Verdict, error) {
-	if h.door == nil {
+	if h.door == nil || h.statuses == nil {
 		return nil, errHostHasNoSeams
 	}
 	switch in.Kind {
@@ -197,6 +196,16 @@ func (h *tableHost) Would(ctx context.Context, in *tableplay.Request) (*tablepla
 
 		return &tableplay.Verdict{}, nil
 	case tableplay.KindGiveStatus:
+		// NO only when this place does not give the status at all; a creature that is
+		// immune to it or already holds it is no refusal (rpg-toolkit#2909).
+		var b giveBodyWire
+		if err := json.Unmarshal(in.Body, &b); err != nil {
+			return nil, fmt.Errorf("a give_status body: %w", err)
+		}
+		if _, declared := h.statuses.declared(b.ID); !declared {
+			return &tableplay.Verdict{Refused: reasonNotDeclared}, nil
+		}
+
 		return &tableplay.Verdict{}, nil
 	}
 
@@ -226,13 +235,14 @@ func (h *tableHost) Do(ctx context.Context, in *tableplay.Request) (*tableplay.D
 		if err := json.Unmarshal(in.Body, &b); err != nil {
 			return nil, fmt.Errorf("a give_status body: %w", err)
 		}
-		if err := h.statuses.Give(ctx, &giveAsk{Member: in.Member, Status: b.ID, Why: in.Why}); err != nil {
-			var refusal refusedStatus
-			if errors.As(err, &refusal) {
-				return &tableplay.Done{Refused: fmt.Sprintf("the host did not give the status %q: %s", b.ID, refusal.reason)}, nil
-			}
-
-			return &tableplay.Done{Refused: fmt.Sprintf("the host did not give the status %q: %s", b.ID, reasonNotNow)}, nil
+		outcome, reason, err := h.statuses.give(ctx, &giveAsk{Member: in.Member, Status: b.ID, Why: in.Why})
+		switch {
+		case err != nil:
+			return nil, err
+		case outcome == giveRefused:
+			return &tableplay.Done{Refused: reason}, nil
+		case outcome == giveNothingApplied:
+			return &tableplay.Done{NothingApplied: true}, nil
 		}
 
 		return &tableplay.Done{}, nil

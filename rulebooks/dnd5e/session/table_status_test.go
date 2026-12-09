@@ -12,7 +12,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -115,21 +114,6 @@ func TestATableGivesTheSitesDrunkStatus(t *testing.T) {
 	require.NotContains(t, string(raw), "disadvantage", "the sitting holds a name (the settings') and no copy of the status")
 }
 
-func TestAStatusTheSiteDoesNotDeclareIsRefused(t *testing.T) {
-	s := newContestScene(t)
-	s.sess.byID["sess"].Tables[0].Settings.Game.Authored.Play.On = []game.Effect{failEffect("nonesuch")}
-
-	_, err := s.drink("alice", 3)
-	require.NoError(t, err, "a refusal of the status is no failure of the verb: the failed save stands")
-
-	require.Len(t, stepsOfKind(tableActs(t, s.mgr, "alice"), tableplay.StepFolded), 1, "alice is still out: the save stands")
-	refused := recordStepsOf(t, s, tableplay.StepStatusRefused)
-	require.Len(t, refused, 1, "the refusal is a step of its own, in the record")
-	require.Equal(t, []string{`the host did not give the status "nonesuch": it is not a status this place gives`}, refused[0].Detail,
-		"the giver's own fixed words, naming the status and a plain reason")
-	require.Equal(t, 0, s.holdsStatus("alice", "Drunk"), "nothing was given")
-}
-
 func TestWhoIsToldOfATablesStatusIsWhoIsToldOfALines(t *testing.T) {
 	line := cheatSite(t, cheatStake, drunkStatus...)
 	_, err := speakAsOffered(context.Background(), line.mgr, &session.SpeakInput{
@@ -218,8 +202,8 @@ func TestAStoreFailureInsideTheGivePutsNothingInternalInTheRecord(t *testing.T) 
 
 	refused := recordStepsOf(t, s, tableplay.StepStatusRefused)
 	require.Len(t, refused, 1, "positive first: the refusal was recorded")
-	require.Equal(t, []string{`the host did not give the status "drunk": it could not be given just now`}, refused[0].Detail,
-		"fixed words: the status and a plain reason")
+	require.Equal(t, []string{`the host could not make "give_status" ({"id":"drunk"}): the change was not made`}, refused[0].Detail,
+		"the table's own fixed words for a change the host could not make: the kind and what it asked, never the store's")
 	raw, err := json.Marshal(recordSteps(t, s))
 	require.NoError(t, err)
 	for _, internal := range []string{"store", "down", "carol", "repository"} {

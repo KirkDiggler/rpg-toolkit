@@ -51,8 +51,8 @@ type tableStatuses struct {
 const (
 	reasonNotDeclared = "it is not a status this place gives"
 	reasonNotReadable = "its definition is not one the rules accept"
-	reasonNotTaken    = "the rules would not give it to this creature just now"
-	reasonNotNow      = "it could not be given just now"
+	reasonNotTaken    = "the rules would not give it to this creature"
+	reasonHeld        = "the creature already holds it"
 )
 
 // refusedStatus is a give the host declined: a plain reason and nothing else.
@@ -62,38 +62,68 @@ type refusedStatus struct{ reason string }
 
 func (r refusedStatus) Error() string { return r.reason }
 
-// Give asks for the status the game names for a member, and keeps it to give.
-// The status must be one the site declares (one a line or a creature's state of
-// the site can give), and the rules must take it for the member now.
-func (s *tableStatuses) Give(ctx context.Context, in *giveAsk) error {
-	// A CONTEXT THAT ENDED IS A FAILURE OF THE VERB, never a refusal of the status
-	// ("could not be given just now" would leave the failed save standing on a
-	// move the host then cannot finish). The table treats every error from Give as
-	// a refusal, so the giver keeps this one and the host fails the verb on it.
+// giveOutcome is what a give came to.
+type giveOutcome int
+
+const (
+	// giveKept: the rules take it, and it is kept to be given when the verb returns.
+	giveKept giveOutcome = iota
+	// giveNothingApplied: the host makes the change and it applies nothing (the
+	// creature already holds the status, or the rules decline it for him). No
+	// refusal, no fault.
+	giveNothingApplied
+	// giveRefused: this place cannot carry the request at all.
+	giveRefused
+)
+
+// give asks for the status the game names for a member and keeps it to give. The
+// status must be one the site declares (giveRefused otherwise, in a fixed reason);
+// a creature that already holds it, or whom the rules decline it for, is
+// giveNothingApplied; an error is a FAULT (a context that ended, the session's own
+// read of a sheet failing), never a refusal, and the table hands it back.
+func (s *tableStatuses) give(ctx context.Context, in *giveAsk) (giveOutcome, string, error) {
+	// A CONTEXT THAT ENDED IS A FAILURE OF THE VERB: the giver keeps it and the host
+	// fails the verb on it (rpg-toolkit#2898), whatever the table does with a fault.
 	if err := ctx.Err(); err != nil {
 		s.fault = err
 
-		return err
+		return giveKept, "", err
 	}
 	grant, declared := s.declared(in.Status)
 	if !declared {
-		return refusedStatus{reasonNotDeclared}
+		return giveRefused, reasonNotDeclared, nil
 	}
 	given := encounter.GrantedStatus{Member: encounter.MemberID(in.Member), Grant: grant}
 	roster, err := s.scope.enc.Members()
 	if err != nil {
-		return refusedStatus{reasonNotNow}
+		return giveKept, "", translate(err)
 	}
-	_, refusal, err := s.m.askStatus(ctx, s.scope, s.table, roster, given)
+	asked, refusal, err := s.m.askStatus(ctx, s.scope, s.table, roster, given)
 	switch {
 	case err != nil:
-		return refusedStatus{reasonNotNow}
+		return giveKept, "", err
 	case errors.Is(refusal, ErrUnknownContent):
-		return refusedStatus{reasonNotReadable}
+		return giveRefused, reasonNotReadable, nil
 	case refusal != nil:
-		return refusedStatus{reasonNotTaken}
+		return giveNothingApplied, reasonNotTaken, nil
+	case !asked.given():
+		return giveNothingApplied, reasonHeld, nil
 	}
 	s.taken = append(s.taken, given)
+
+	return giveKept, "", nil
+}
+
+// Give is [tableStatuses.give] as an error: a refusal is a refusedStatus (its
+// reason alone), a fault is the error itself, and anything else is nil.
+func (s *tableStatuses) Give(ctx context.Context, in *giveAsk) error {
+	outcome, reason, err := s.give(ctx, in)
+	switch {
+	case err != nil:
+		return err
+	case outcome == giveRefused:
+		return refusedStatus{reason}
+	}
 
 	return nil
 }
