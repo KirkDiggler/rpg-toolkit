@@ -88,6 +88,13 @@ func openTable(d SittingData) (*handplay.Table, error) {
 			return nil, invalidData("the sitting is in the old shape, with a game dealt before the table counted each seat's rolls (it holds no %q score); the game's scores are the one record of it, and it is not migrated", scoreRolls)
 		}
 	}
+	// A GAME DEALT BEFORE THE TABLE KEPT A MARK TO WATCH THE NEXT HAND holds no
+	// `watch-next` score: refused by name too, as the one above (rpg-project#1640).
+	if d.Play.Game != nil {
+		if _, ok := d.Play.Game.PerPlayer[scoreWatchNext]; !ok {
+			return nil, invalidData("the sitting is in the old shape, with a game dealt before the table kept each seat's mark to watch the next hand (it holds no %q score); the game's scores are the one record of it, and it is not migrated", scoreWatchNext)
+		}
+	}
 	for i, seat := range d.Seats {
 		if seat == "" {
 			return nil, invalidData("seat %d is the zero ID", i)
