@@ -115,6 +115,8 @@ type tableScene struct {
 	machined bool
 	// lastNudge is the answer of the last nudge the scene sent.
 	lastNudge *session.TableMoveOutput
+	// live, when set, keeps every act the host publishes as a commit lands.
+	live *actCapture
 }
 
 func tableSiteText(t *testing.T, pairs ...string) string {
@@ -172,8 +174,12 @@ func (s *tableScene) script(rolls ...int) { s.dice.rolls, s.dice.next = rolls, 0
 // manager builds the host over the scene's stores: called again, it is a restart.
 func (s *tableScene) manager() {
 	var err error
+	var acts session.ActStream = session.DiscardActs{}
+	if s.live != nil {
+		acts = s.live
+	}
 	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: acts, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: s.turnDriver(), Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})

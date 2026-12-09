@@ -104,6 +104,10 @@ type contestSeats struct {
 func newContestSceneWith(t *testing.T, seats contestSeats) *tableScene {
 	t.Helper()
 	s := cheatSite(t, cheatStake, drunkStatus...)
+	// A restart of the host with a live act stream kept, so what a commit
+	// publishes as it lands can be read beside what is read back.
+	s.live = &actCapture{}
+	s.manager()
 	s.useTheContest(seats.guards)
 	s.script()
 	sitting := []string{"alice"}
