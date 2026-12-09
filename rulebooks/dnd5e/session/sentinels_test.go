@@ -328,6 +328,7 @@ var sessionSentinels = map[string]error{
 	"ErrNotAtTable":               session.ErrNotAtTable,
 	"ErrTableFull":                session.ErrTableFull,
 	"ErrHandOpen":                 session.ErrHandOpen,
+	"ErrFightAtTable":             session.ErrFightAtTable,
 	"ErrNoHand":                   session.ErrNoHand,
 	"ErrNotEnoughSeats":           session.ErrNotEnoughSeats,
 	"ErrCannotCover":              session.ErrCannotCover,

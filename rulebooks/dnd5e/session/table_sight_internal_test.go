@@ -47,6 +47,8 @@ type sightHall struct {
 	mgr  *Manager
 	encs *strikeEncounters
 	sess *strikeSessions
+	// chars is the players' sheets as the store holds them.
+	chars *strikeCharacters
 }
 
 func newSightHall(t *testing.T) *sightHall { return newSightHallAt(t, 1) }
@@ -54,7 +56,11 @@ func newSightHall(t *testing.T) *sightHall { return newSightHallAt(t, 1) }
 // newSightHallAt puts the table's guards in the given column. At column 2 the
 // table stands against the wall, so a member can be within reach of a guard
 // and behind a pillar, out of sight of it.
-func newSightHallAt(t *testing.T, guardCol int) *sightHall {
+func newSightHallAt(t *testing.T, guardCol int) *sightHall { return newSightHallWith(t, guardCol) }
+
+// newSightHallWith is newSightHallAt with more creatures placed in the hall,
+// beside the table's two guards.
+func newSightHallWith(t *testing.T, guardCol int, extra ...dungeonspec.MonsterPlacement) *sightHall {
 	t.Helper()
 	sessions := &strikeSessions{byID: map[string]*SessionData{}}
 	encounters := &strikeEncounters{byID: map[string]*encounter.EncounterData{}}
@@ -64,10 +70,11 @@ func newSightHallAt(t *testing.T, guardCol int) *sightHall {
 		sheet.Wallet = currency.FromCopper(100)
 		sheets[id] = sheet
 	}
+	chars := &strikeCharacters{byID: sheets}
 	mgr, err := NewManager(&Config{Record: DiscardRecord{}, Acts: &stabilizationStream{}, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: flatDice{face: 3}, TurnDriver: Pass{},
-		Sessions: sessions, Encounters: encounters, Characters: &strikeCharacters{byID: sheets},
+		Sessions: sessions, Encounters: encounters, Characters: chars,
 	})
 	require.NoError(t, err)
 
@@ -85,9 +92,11 @@ func newSightHallAt(t *testing.T, guardCol int) *sightHall {
 	compiled := &dungeonspec.Compiled{
 		Field: encounter.FieldInput{
 			Canvas: pointyCanvas(), Regions: []encounter.RegionInput{rectRegion("hall", 0, 0, 8, 8)}, Props: pillars,
-			Factions: []encounter.FactionInput{{ID: "garrison"}},
+			Factions: []encounter.FactionInput{{ID: "garrison"}, {ID: "drifters"}},
 			Dispositions: []encounter.DispositionInput{{
 				Between: [2]encounter.FactionID{"garrison", encounter.FactionParty}, Stance: encounter.StanceNeutral,
+			}, {
+				Between: [2]encounter.FactionID{"drifters", encounter.FactionParty}, Stance: encounter.StanceNeutral,
 			}},
 		},
 		PartyStart: []dungeonspec.Seat{
@@ -106,12 +115,13 @@ func newSightHallAt(t *testing.T, guardCol int) *sightHall {
 			Seats: []dungeonspec.CompiledTableSeat{{Member: "guard-1", Purse: "3 gp"}, {Member: "guard-2", Purse: "3 gp"}},
 		}},
 	}
+	compiled.Monsters = append(compiled.Monsters, extra...)
 	_, err = mgr.Launch(context.Background(), &LaunchInput{
 		Session: "sess", Dungeon: compiled, Party: []string{"alice", "bob", "carol"},
 	})
 	require.NoError(t, err)
 
-	return &sightHall{t: t, mgr: mgr, encs: encounters, sess: sessions}
+	return &sightHall{t: t, mgr: mgr, encs: encounters, sess: sessions, chars: chars}
 }
 
 func (h *sightHall) move(member string, kind TableMoveKind) {
