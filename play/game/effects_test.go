@@ -240,3 +240,31 @@ func TestACascadeInOneVerbIsRequestedInTheOrderItHappens(t *testing.T) {
 	}, seen)
 	require.Equal(t, game.WaitHand, out.Next.Kind)
 }
+
+func TestCheckRefusesAnEffectThatCanNeverFire(t *testing.T) {
+	def := drinkRound()
+	def.Moves = append(def.Moves,
+		game.Move{Name: "wait", OnTurn: true},                                                    // no ask
+		game.Move{Name: "sip", OnTurn: true, Ask: &game.Request{Kind: "con-save"}, Sets: "last"}) // an ask that never fails
+	def.Steps[0].Moves = []string{"drink", "wait", "sip"}
+	on := func(moment game.MilestoneKind, move string) game.Definition {
+		d := def
+		d.On = []game.Effect{{Moment: moment, Move: move, To: game.ThePlayer, Request: mark("k")}}
+		return d
+	}
+
+	require.NoError(t, check(on(game.AskFailed, "drink")), "positive first: a move that asks and can put a player out")
+	require.NoError(t, check(on(game.AskAnswered, "sip")), "an ask with no out_below is still answered")
+	require.NoError(t, check(on(game.PlayerFolded, "")), "an effect naming no move is not tied to one")
+
+	for _, moment := range []game.MilestoneKind{game.AskAnswered, game.AskFailed} {
+		err := check(on(moment, "wait"))
+		require.ErrorIs(t, err, game.ErrBadDefinition, string(moment))
+		require.Contains(t, err.Error(), `"wait"`)
+		require.Contains(t, err.Error(), "no ask")
+	}
+	err := check(on(game.AskFailed, "sip"))
+	require.ErrorIs(t, err, game.ErrBadDefinition)
+	require.Contains(t, err.Error(), `"sip"`)
+	require.Contains(t, err.Error(), "no out_below")
+}
