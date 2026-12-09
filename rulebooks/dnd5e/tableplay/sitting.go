@@ -33,6 +33,9 @@ type work struct {
 	// moved by what the verb paid; it fills the steps' views and is never saved.
 	purses map[string]int
 
+	// statuses is asked for the status a failed ask gives; nil asks nobody.
+	statuses Statuses
+
 	// door takes the coin and the uses the verb pays; the verbs that pay
 	// refuse a nil one before they load.
 	door Door

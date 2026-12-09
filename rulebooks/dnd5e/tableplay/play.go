@@ -51,6 +51,12 @@ type PlayInput struct {
 	// plays here always asks.
 	Checker Checker
 
+	// Statuses is asked for the status the move's failure gives, when the game
+	// names one. Nil is fine for a game that names none; for a game that does, a
+	// move that gives one with no Statuses is ErrNilInput, refused before the
+	// save is rolled.
+	Statuses Statuses
+
 	// Door takes every coin the verb pays out, and is read for each guard's coin.
 	// Nil is ErrNilInput.
 	Door Door
@@ -72,7 +78,8 @@ type PlayOutput struct {
 // with it, then the go passing, then a ready hand settles.
 //
 // It returns ErrNilInput (a nil Checker included), ErrNotSeated, ErrGuardSeat,
-// ErrNoHand, ErrNotOffered unless the game offers the move to the seat now,
+// ErrNoHand, ErrCannotGive when the host refuses the status the game gives (the
+// verb ends and nothing changes), ErrNotOffered unless the game offers the move to the seat now,
 // ErrNotPlayable for a move that moves pieces or asks anything but a save. Every
 // refusal comes before the save is rolled, and a failing verb changes nothing.
 func Play(ctx context.Context, in *PlayInput) (*PlayOutput, error) {
@@ -85,6 +92,7 @@ func Play(ctx context.Context, in *PlayInput) (*PlayOutput, error) {
 	}
 	w.at = in.At
 	w.teller = in.Teller
+	w.statuses = in.Statuses
 	if err := w.begin(ctx, in.Door); err != nil {
 		return nil, err
 	}
@@ -101,8 +109,17 @@ func Play(ctx context.Context, in *PlayInput) (*PlayOutput, error) {
 	if err := w.mayPlay(in.Member, in.Move); err != nil {
 		return nil, err
 	}
-	if err := w.drink(ctx, in.Member, in.Move, in.Checker); err != nil {
+	if err := w.needsStatuses(in.Member, in.Move); err != nil {
 		return nil, err
+	}
+	out, err := w.drink(ctx, in.Member, in.Move, in.Checker)
+	if err != nil {
+		return nil, err
+	}
+	if out {
+		if err := w.giveFailStatus(ctx, in.Member, in.Move); err != nil {
+			return nil, err
+		}
 	}
 	if err := w.finish(ctx, nil, in.Checker); err != nil {
 		return nil, err
@@ -156,26 +173,46 @@ func (w *work) mayPlay(member, move string) error {
 // drink makes the move: it opens the game's ask, rolls the save through the
 // Checker, tells the table its total, and answers the game with it. THE GAME
 // JUDGES THE TOTAL: the table never compares it with anything.
-func (w *work) drink(ctx context.Context, member, move string, checker Checker) error {
+//
+// It reports whether the answer put the seat out.
+func (w *work) drink(ctx context.Context, member, move string, checker Checker) (out bool, err error) {
 	def, ability, err := w.movePlayable(move)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if _, err := w.openAsk(&handplay.MoveInput{Player: core.EntityID(member), Move: move, At: engineAt(w.at)}); err != nil {
-		return err
+		return false, err
 	}
 	score, err := checker.RollSave(ctx, &SaveAsk{Member: member, Ability: ability})
 	if err != nil {
-		return fmt.Errorf("tableplay: %s saves: %w", w.called(member), err)
+		return false, fmt.Errorf("tableplay: %s saves: %w", w.called(member), err)
 	}
 	if score == nil {
-		return fmt.Errorf("tableplay: %s saves: the Checker answered nothing", w.called(member))
+		return false, fmt.Errorf("tableplay: %s saves: the Checker answered nothing", w.called(member))
 	}
 	if err := w.stepFor(Step{
 		Kind: StepSaved, Seat: member, Move: move, Total: score.Total, Roll: slices.Clone(score.Roll),
 	}, sight{}); err != nil {
+		return false, err
+	}
+	answered, err := w.table.Answer(&handplay.AnswerInput{Player: core.EntityID(member), Key: def.Ask, Total: score.Total})
+	if err != nil {
+		return false, fmt.Errorf("tableplay: %w", err)
+	}
+	out = slices.ContainsFunc(answered.Events, func(e handplay.Event) bool {
+		return e.Kind == handplay.SeatFolded && e.Seat == core.EntityID(member)
+	})
+
+	return out, w.record(answered.Events, "")
+}
+
+// needsStatuses refuses a move that gives a status when no Statuses was given,
+// before anything is rolled.
+func (w *work) needsStatuses(member, move string) error {
+	status, ok, err := w.failStatusOf(move)
+	if err != nil || !ok || w.statuses != nil {
 		return err
 	}
 
-	return w.answerAsk(core.EntityID(member), def.Ask, score.Total)
+	return fmt.Errorf("%w: Play: %s's %q may give the status %q, and no Statuses was given", ErrNilInput, member, move, status)
 }
