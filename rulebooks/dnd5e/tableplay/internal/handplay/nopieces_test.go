@@ -259,3 +259,47 @@ func scoreOf2(t *testing.T, tb *handplay.Table, name string, p core.EntityID) in
 	require.NoError(t, err)
 	return n
 }
+
+func TestAGameWithNoPiecesRefusesATestThatReadsACount(t *testing.T) {
+	require.NoError(t, noPieces().Check(), "positive first: the game as it stands passes")
+	// a test of players-left or of a score reads no count, so it is fine.
+	ok := noPieces()
+	ok.Play.Moves[0].When = []game.Test{{Kind: game.TestPlayersLeft, N: 1}, {Kind: game.TestReaches, Count: "bar", N: 1}}
+	require.NoError(t, ok.Check())
+
+	cases := []struct {
+		name   string
+		break_ func(r *handplay.Rules)
+		field  string
+	}{
+		{"a move's When", func(r *handplay.Rules) {
+			r.Play.Moves[0].When = []game.Test{{Kind: game.TestEmpty, Count: "cup"}}
+		}, "Moves[0].When[0]"},
+		{"a turns step's Done", func(r *handplay.Rules) {
+			r.Play.Steps[1].Steps[0] = game.Step{Word: game.StepTurns, Moves: []string{"try"},
+				Done: []game.Test{{Kind: game.TestHolds, Count: "kept", N: 5}}}
+		}, "Steps[1].Steps[0].Done[0]"},
+		{"a step's Until", func(r *handplay.Rules) {
+			r.Play.Steps[1].Steps[0].Until = []game.Test{{Kind: game.TestNotEmpty, Count: "cup"}}
+		}, "Steps[1].Steps[0].Until[0]"},
+		{"a repeat's Until", func(r *handplay.Rules) {
+			r.Play.Steps[1].Until = append(r.Play.Steps[1].Until, game.Test{Kind: game.TestEmpty, Count: "cup"})
+		}, ""}, // play/game refuses a count test there itself: no field of ours
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := noPieces()
+			c.break_(&r)
+			err := r.Check()
+			require.ErrorIs(t, err, handplay.ErrBadRules)
+			if c.field == "" {
+				assert.Contains(t, err.Error(), "needs a count", "the game's own reason")
+			} else {
+				assert.Contains(t, err.Error(), c.field, "the message names the field")
+				assert.Contains(t, err.Error(), "no pieces", "and why")
+			}
+			_, err = handplay.New(&handplay.NewInput{Rules: r})
+			require.ErrorIs(t, err, handplay.ErrBadRules, "no table is built that takes stakes and offers nothing")
+		})
+	}
+}
