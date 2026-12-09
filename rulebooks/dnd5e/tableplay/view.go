@@ -139,19 +139,18 @@ type HandSeatView struct {
 // (rpg-project#1513). It returns the load error, wrapping
 // tablegame.ErrInvalidData and handplay's, when the table state is not one a
 // verb can produce.
-func ViewOf(data SittingData, kinds ...Lister) (View, error) {
+func ViewOf(data SittingData, kinds Lister) (View, error) {
+	if kinds == nil {
+		return View{}, fmt.Errorf("%w: ViewOf: no host's kinds", ErrNilInput)
+	}
 	data = cloneData(data)
 	table, err := openTable(data)
 	if err != nil {
 		return View{}, err
 	}
-	for _, k := range kinds { // a sitting its host cannot run is refused by name
-		if k == nil {
-			continue
-		}
-		if err := checkKinds(data.Settings, k); err != nil {
-			return View{}, err
-		}
+	// a sitting its host cannot run is refused by name
+	if err := checkKinds(data.Settings, kinds); err != nil {
+		return View{}, err
 	}
 	view, err := buildView(data, table, nil, sight{all: true})
 	if err != nil {
@@ -170,13 +169,11 @@ func ViewOf(data SittingData, kinds ...Lister) (View, error) {
 // THE HOST IS HANDED TO THE VIEW, never recorded in the sitting: a move whose
 // request kind the host does not answer is not offered, so what a seat is offered
 // is what the verbs will accept.
-func ViewFor(data SittingData, viewer string, kinds ...Lister) (View, error) {
-	var answers Lister
-	for _, k := range kinds {
-		if k != nil {
-			answers = k
-		}
+func ViewFor(data SittingData, viewer string, kinds Lister) (View, error) {
+	if kinds == nil {
+		return View{}, fmt.Errorf("%w: ViewFor: no host's kinds", ErrNilInput)
 	}
+	answers := kinds
 	data = cloneData(data)
 	table, err := openTable(data)
 	if err != nil {
@@ -250,7 +247,7 @@ func offeredTo(data SittingData, table *handplay.Table, viewer string, kinds Lis
 	// Deal refuses a closed table, an open hand, a dealer sitting out and fewer
 	// than two seats to deal in (judged from the sitting, as Deal judges it; the
 	// Door's answer on the coin is left to the moment it deals).
-	if !data.Closed && !handOpen && !sittingOut && len(dealCandidates(data)) >= 2 && (kinds == nil || lists(kinds, KindPay)) {
+	if !data.Closed && !handOpen && !sittingOut && len(dealCandidates(data)) >= 2 && lists(kinds, KindPay) {
 		out = append(out, OfferedMove{Name: moveDeal, Sends: moveDeal})
 	}
 	if sittingOut {
@@ -317,12 +314,10 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID, 
 	var out []OfferedMove
 	for _, name := range listed {
 		// A MOVE WHOSE REQUEST NOBODY ANSWERS IS NEVER OFFERED.
-		if kinds != nil {
-			if at := slices.IndexFunc(rules.Play.Moves, func(m game.Move) bool { return m.Name == name }); at >= 0 {
-				if ask := rules.Play.Moves[at].Ask; ask != nil {
-					if info, ok := kindMap(kinds)[ask.Kind]; !ok || info.Changes {
-						continue
-					}
+		if at := slices.IndexFunc(rules.Play.Moves, func(m game.Move) bool { return m.Name == name }); at >= 0 {
+			if ask := rules.Play.Moves[at].Ask; ask != nil {
+				if info, ok := kindMap(kinds)[ask.Kind]; !ok || info.Changes {
+					continue
 				}
 			}
 		}
