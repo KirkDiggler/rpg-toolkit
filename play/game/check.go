@@ -63,7 +63,7 @@ func Check(input *CheckInput) error {
 		return fmt.Errorf("%w: Check", ErrNilInput)
 	}
 	d := input.Definition
-	c := &checker{shared: map[string]bool{}, moves: map[string]bool{}, onTurn: map[string]bool{}, offered: map[string]bool{}}
+	c := &checker{shared: map[string]bool{}, moves: map[string]bool{}, onTurn: map[string]bool{}, asks: map[string]bool{}, outBelow: map[string]bool{}, offered: map[string]bool{}}
 	for _, s := range d.Scores {
 		if s.Name == "" {
 			return fmt.Errorf("%w: a score has no name", ErrBadDefinition)
@@ -82,6 +82,7 @@ func Check(input *CheckInput) error {
 		}
 		c.moves[m.Name] = true
 		c.onTurn[m.Name] = m.OnTurn
+		c.asks[m.Name], c.outBelow[m.Name] = m.Ask != nil, m.OutBelow != ""
 		if m.OutBelow != "" {
 			shared, ok := c.shared[m.OutBelow]
 			switch {
@@ -177,15 +178,21 @@ func (c *checker) effect(i int, e Effect) error {
 		return fmt.Errorf("%w: effect %d names move %q, and the moment %q carries no move", ErrBadDefinition, i, e.Move, e.Moment)
 	case e.Move != "" && !c.moves[e.Move]:
 		return fmt.Errorf("%w: effect %d names move %q, which the game does not define", ErrBadDefinition, i, e.Move)
+	case e.Move != "" && !c.asks[e.Move]:
+		return fmt.Errorf("%w: effect %d is on %q of move %q, which has no ask, so the moment never comes", ErrBadDefinition, i, e.Moment, e.Move)
+	case e.Move != "" && e.Moment == AskFailed && !c.outBelow[e.Move]:
+		return fmt.Errorf("%w: effect %d is on ask_failed of move %q, which has no out_below, so its ask never fails", ErrBadDefinition, i, e.Move)
 	}
 	return nil
 }
 
 type checker struct {
-	shared  map[string]bool // score name -> shared
-	moves   map[string]bool
-	onTurn  map[string]bool
-	offered map[string]bool
+	shared   map[string]bool // score name -> shared
+	moves    map[string]bool
+	onTurn   map[string]bool
+	asks     map[string]bool // move name -> has an ask
+	outBelow map[string]bool // move name -> has an out_below
+	offered  map[string]bool
 }
 
 func (c *checker) steps(steps []Step) error {
