@@ -456,3 +456,48 @@ func TestADoThatAnswersNothingIsAFault(t *testing.T) {
 	}
 	assert.Equal(t, `the host could not make "give_status" ({"id":"tipsy"}): the change was not made`, detail)
 }
+
+// A DO CAN BE "MADE, AND NOTHING APPLIED": a creature immune to the status, or that
+// already holds it, is not a refusal (the host would, and did) and not a fault. The
+// save that failed stands, nobody is refused or locked out, and the record says so
+// in a fixed sentence. An immune guard still drinks; he simply does not become what
+// the game gave.
+func TestADoThatAppliesNothingIsNeitherARefusalNorAFault(t *testing.T) {
+	const sentence = `the host made "give_status" ({"id":"tipsy"}) and applied nothing`
+	data := threePlayers(t)
+	plain := fullHost(t, newSaveChecker(t, map[string][]int{"alice": {1}}))
+	out, err := drinkVia(t, data, "alice", plain)
+	require.NoError(t, err)
+	assert.NotContains(t, kinds(out.Steps), tableplay.StepNothingApplied, "positive first: a change that applied says nothing")
+
+	host := fullHost(t, newSaveChecker(t, map[string][]int{"alice": {1}}))
+	host.doNothingApplied = map[string]bool{tableplay.KindGiveStatus: true}
+	out, err = drinkVia(t, data, "alice", host)
+	require.NoError(t, err)
+	assert.Contains(t, kinds(out.Steps), tableplay.StepFolded, "the failed save stands")
+	assert.NotContains(t, kinds(out.Steps), tableplay.StepStatusRefused, "it is no refusal")
+	assert.Empty(t, out.Faults, "and no fault")
+	var noted []tableplay.Step
+	for _, st := range out.Steps {
+		if st.Kind == tableplay.StepNothingApplied {
+			noted = append(noted, st)
+		}
+	}
+	require.Len(t, noted, 1)
+	assert.True(t, noted[0].RecordOnly, "the record's, told to no one")
+	assert.Equal(t, "alice", noted[0].Seat)
+	assert.Equal(t, []string{sentence}, noted[0].Detail, "in a fixed sentence")
+}
+
+func TestAnImmuneGuardStillDrinksAndIsNotFoldedForIt(t *testing.T) {
+	d := newGuardDeal(t, guardTable(t, "guard-a", nil), map[string][]int{"guard-a": {contestBarAt}, "guard-b": {contestBarAt}})
+	host := newRecordingHost(tableplay.HostOf(d.checker, openDoor(), d.statuses))
+	host.doNothingApplied = map[string]bool{tableplay.KindGiveStatus: true}
+	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: d.data, Member: "alice", Roller: newRoller(t), Host: host, Teller: d.teller,
+	})
+	require.NoError(t, err)
+	assert.Len(t, d.checker.asks, 2, "both guards drank: an immune creature is not refused a drink")
+	assert.NotContains(t, kinds(out.Steps), tableplay.StepFolded, "and nobody was folded for it")
+	assert.Zero(t, host.count("do", tableplay.KindGiveStatus), "a save that passed asks for nothing")
+}

@@ -32,6 +32,9 @@ type recordingHost struct {
 	doFault map[string]error
 	// doNothing makes a change kind answer nothing at all (a nil Done, no error).
 	doNothing map[string]bool
+	// doNothingApplied makes a change kind answer "made, and nothing applied" (a
+	// creature immune to the status, or already holding it).
+	doNothingApplied map[string]bool
 	// spendOnWould makes the host spend the game's budget while it is only being
 	// asked "would you?", as a host that did the change too early would.
 	spendOnWould bool
@@ -96,6 +99,9 @@ func (h *recordingHost) Do(ctx context.Context, in *tableplay.Request) (*tablepl
 	h.dos = append(h.dos, note(in))
 	if err, ok := h.doFault[in.Kind]; ok {
 		return nil, err
+	}
+	if h.doNothingApplied[in.Kind] {
+		return &tableplay.Done{NothingApplied: true}, nil
 	}
 	if h.doNothing[in.Kind] {
 		return nil, nil //nolint:nilnil // the fixture is a host that answers nothing
