@@ -441,7 +441,7 @@ func CallOff(ctx context.Context, in *CallOffInput) (*CallOffOutput, error) {
 		return nil, fmt.Errorf("tableplay: %w", err)
 	}
 	for _, seat := range refunded {
-		if _, err := w.table.AddToScoreBetweenHands(&handplay.AddToScoreInput{Player: seat, Score: scoreWatchNext, Amount: 1}); err != nil {
+		if _, err := w.table.AddToSeatScore(&handplay.AddToScoreInput{Player: seat, Score: scoreWatchNext, Amount: 1}); err != nil {
 			return nil, fmt.Errorf("tableplay: %w", err)
 		}
 	}

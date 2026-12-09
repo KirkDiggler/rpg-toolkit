@@ -159,8 +159,9 @@ func (w *work) watchNext(member string) (int, bool) {
 	return nextWatchHeld(w.table, core.EntityID(member))
 }
 
-// markNext raises the member's mark to watch the next hand. It rolls nothing
-// and writes no step: nobody is told, so no step can carry it to another seat.
+// markNext raises the member's mark to watch the next hand. It rolls nothing and
+// writes one [StepWatchNext], told to the marker alone, so no step carries the mark
+// to another seat.
 func (w *work) markNext(member string) (*WatchOutput, error) {
 	held, ok := w.watchNext(member)
 	if !ok {
@@ -169,7 +170,7 @@ func (w *work) markNext(member string) (*WatchOutput, error) {
 	if held > 0 {
 		return nil, fmt.Errorf("%w: %s is already marked to watch the next hand", ErrAlreadyWatching, member)
 	}
-	if _, err := w.table.AddToScoreBetweenHands(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: scoreWatchNext, Amount: 1}); err != nil {
+	if _, err := w.table.AddToSeatScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: scoreWatchNext, Amount: 1}); err != nil {
 		return nil, fmt.Errorf("tableplay: %w", err)
 	}
 

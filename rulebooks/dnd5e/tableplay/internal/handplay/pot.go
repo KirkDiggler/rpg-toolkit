@@ -203,18 +203,19 @@ func (t *Table) AddToScore(in *AddToScoreInput) (*Output, error) {
 	})
 }
 
-// AddToScoreBetweenHands changes a per-player score of the game by Amount while
-// NO hand is open, through the game's own Add: how a seat's mark for the next
-// hand is raised (and spent). It returns ErrNilInput, ErrNotNow when nothing is
-// dealt yet or a hand is open, and ErrBadScore, naming the reason, for a score
-// the game does not define, a shared score, or a player who has not sat at the
-// game; a refusal changes nothing.
-func (t *Table) AddToScoreBetweenHands(in *AddToScoreInput) (*Output, error) {
+// AddToSeatScore changes a per-player score of the game by Amount for a player
+// who has sat at it, at any time, with or without a hand open, through the game's
+// own Add: how a seat's mark for the next hand is raised, spent and dropped (it is
+// not a hand's score, and a seat sitting out of the open hand holds one). It
+// returns ErrNilInput, ErrNotNow when nothing is dealt yet, and ErrBadScore, naming
+// the reason, for a score the game does not define, a shared score, or a player who
+// has not sat at the game; a refusal changes nothing.
+func (t *Table) AddToSeatScore(in *AddToScoreInput) (*Output, error) {
 	if in == nil {
-		return nil, fmt.Errorf("%w: AddToScoreBetweenHands", ErrNilInput)
+		return nil, fmt.Errorf("%w: AddToSeatScore", ErrNilInput)
 	}
-	if t.game == nil || t.board != nil {
-		return nil, notNow("AddToScoreBetweenHands needs a game dealt and no hand open")
+	if t.game == nil {
+		return nil, notNow("AddToSeatScore needs a game dealt")
 	}
 	var def *game.Score
 	for i := range t.rules.Play.Scores {
@@ -230,9 +231,9 @@ func (t *Table) AddToScoreBetweenHands(in *AddToScoreInput) (*Output, error) {
 	case !slices.Contains(t.game.ToData().Seated, in.Player):
 		return nil, fmt.Errorf("%w: %q has not sat at this game", ErrBadScore, in.Player)
 	}
-	return t.run("AddToScoreBetweenHands", false, func(*[]Event) error {
+	return t.run("AddToSeatScore", false, func(*[]Event) error {
 		if _, err := t.game.Add(&game.AddInput{Score: in.Score, Player: in.Player, Amount: in.Amount}); err != nil {
-			return leave("AddToScoreBetweenHands", err)
+			return leave("AddToSeatScore", err)
 		}
 		return nil
 	})

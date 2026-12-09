@@ -435,6 +435,13 @@ func (w *work) takeOff(ctx context.Context, member string, roller Roller, checke
 			w.data.SittingOut = nil
 		}
 	}
+	// A PLAYER WHO LEAVES LOSES HIS MARK to watch the next hand: sitting again, he
+	// is not marked.
+	if held, ok := w.watchNext(member); ok && held > 0 {
+		if _, err := w.table.AddToSeatScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: scoreWatchNext, Amount: -held}); err != nil {
+			return fmt.Errorf("tableplay: %w", err)
+		}
+	}
 	var events []handplay.Event
 	if hand, err := w.table.Hand(); err == nil &&
 		slices.ContainsFunc(hand.Seats, func(s handplay.SeatView) bool { return string(s.Seat) == member }) {
