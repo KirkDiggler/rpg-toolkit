@@ -106,7 +106,7 @@ func (s *MissingSheetSuite) TestReadsStillWorkWhenAMemberHasNoSheet() {
 	_, err = s.mgr.View(context.Background(), &session.ViewInput{Session: "sess", Member: "alice"})
 	s.Require().NoError(err, "reads still work")
 
-	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "bob"})
+	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 	s.Require().ErrorIs(err, session.ErrNoCharacter, "a write verb stages every seated player, and bob has no sheet")
 	_, err = s.mgr.End(context.Background(), &session.EndInput{Session: "sess", Ending: "withdrawn"})
 	s.Require().ErrorIs(err, session.ErrNoCharacter, "closing is a write verb too")

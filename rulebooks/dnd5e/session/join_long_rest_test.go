@@ -213,7 +213,7 @@ func (s *JoinLongRestTestSuite) TestExitThenRejoinUsesPersistedEverMembersAndDoe
 		Session: "sess", Member: "bob", Position: hexCell(2, 2),
 	})
 	s.Require().NoError(err)
-	_, err = s.mgr.Exit(s.ctx, &session.ExitInput{Session: "sess", Member: "bob"})
+	_, err = s.mgr.Exit(s.ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 	s.Require().NoError(err)
 
 	spent := spentJoinFighter(s.T(), "bob")
@@ -258,7 +258,7 @@ func (s *JoinLongRestTestSuite) TestARejoinPastAnUnreadableConditionRefusesAndDo
 		Session: "sess", Member: "bob", Position: hexCell(2, 2),
 	})
 	s.Require().NoError(err)
-	_, err = s.mgr.Exit(s.ctx, &session.ExitInput{Session: "sess", Member: "bob"})
+	_, err = s.mgr.Exit(s.ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 	s.Require().NoError(err)
 
 	spent := spentJoinFighter(s.T(), "bob")

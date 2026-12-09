@@ -194,7 +194,7 @@ func (s *HoldingsSuite) TestHoldRemovesThePropForEveryoneAndTheHolderHasIt() {
 		// The proof that it was SAVED rather than merely returned: a
 		// different call, loading the world back from the repository, acts on
 		// the holding this one wrote.
-		out, err := s.mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: "alice"})
+		out, err := s.mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 		s.Require().NoError(err)
 		s.Require().NotNil(out.Closed, "alice stands on the bound exit holding it")
 	})
@@ -214,7 +214,7 @@ func (s *HoldingsSuite) TestExitAtTheBoundExitEndsTheRunNamingTheCarrier() {
 		s.Require().NoError(err)
 		s.mark()
 
-		out, err := s.mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: "alice"})
+		out, err := s.mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 		s.Require().NoError(err)
 		s.Require().NotNil(out.Closed, "the scenario's ending fired")
 		s.Equal(recovered, out.Closed.Ending)
@@ -250,7 +250,7 @@ func (s *HoldingsSuite) TestExitAtTheBoundExitEndsTheRunNamingTheCarrier() {
 		s.Require().NoError(err)
 		s.mark()
 
-		out, err := s.mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: "bob"})
+		out, err := s.mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 		s.Require().NoError(err)
 		s.Require().Nil(out.Closed, "one member departing is not the run ending")
 
@@ -265,7 +265,7 @@ func (s *HoldingsSuite) TestExitAtTheBoundExitEndsTheRunNamingTheCarrier() {
 		s.True(status.Open)
 
 		s.mark()
-		ended, err := s.mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: "alice"})
+		ended, err := s.mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 		s.Require().NoError(err)
 		s.Require().NotNil(ended.Closed)
 		s.Equal(recovered, ended.Closed.Ending,
@@ -301,7 +301,7 @@ func (s *HoldingsSuite) TestExitAwayFromTheBoundExitDropsTheHolding() {
 	s.Require().NotContains(s.propsOf("alice"), chaliceID, "off the floor while carried")
 	s.mark()
 
-	out, err := s.mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: "bob"})
+	out, err := s.mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 	s.Require().NoError(err)
 	s.Require().Nil(out.Closed, "nothing binds the side door, so the run goes on")
 
@@ -511,7 +511,7 @@ func (s *HoldingsSuite) TestEveryBeatNamesItsVerbAsAStatement() {
 	_, err = s.mgr.Hold(ctx, &session.HoldInput{
 		Session: "sess", Member: "bob", Target: chaliceID, Range: 1})
 	s.Require().NoError(err)
-	_, err = s.mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: "bob"})
+	_, err = s.mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 	s.Require().NoError(err)
 
 	s.Equal([]string{
@@ -569,7 +569,7 @@ func (s *HoldingsSuite) TestAnOrdinaryDepartureCarriesNothingAndNamesNoExit() {
 	s.Require().NoError(err)
 	s.mark()
 
-	out, err := s.mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: "bob"})
+	out, err := s.mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 	s.Require().NoError(err)
 	s.Require().Nil(out.Closed)
 

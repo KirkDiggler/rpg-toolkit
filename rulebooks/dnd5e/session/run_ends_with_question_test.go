@@ -69,7 +69,7 @@ func (s *ClosedRunSuite) TestAnEndingWhileAQuestionIsOpenClosesTheRunAndTheQuest
 func (s *ClosedRunSuite) TestTheAskedMemberLeavingWhileAskedLeavesTheRunSound() {
 	s.askedAndUnanswered(clericHallScene())
 
-	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	s.Require().NoError(err, "alice leaves while asked")
 
 	s.theClericActs()

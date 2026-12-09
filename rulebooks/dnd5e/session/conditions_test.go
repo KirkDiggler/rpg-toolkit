@@ -147,7 +147,7 @@ func (s *ConditionsTestSuite) TestAVerbLeavesTheCharacterStoreUntouched() {
 			Position: spatial.Position{X: 0, Y: 0},
 		})
 		s.Require().NoError(err, "establish the first admission through the real verb")
-		_, err = s.mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: "bob"})
+		_, err = s.mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 		s.Require().NoError(err, "EverMembers must survive a real exit")
 
 		before := s.storedBytes("bob")
@@ -279,7 +279,7 @@ func (s *ConditionsTestSuite) TestARejoinPastAnUnreadableConditionRefusesAndLeav
 		Session: "sess", Member: "dave", Position: spatial.Position{X: 0, Y: 0},
 	})
 	s.Require().NoError(err)
-	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "dave"})
+	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "dave"})
 	s.Require().NoError(err)
 
 	corrupt := ragingDwarf("dave")

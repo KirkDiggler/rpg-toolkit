@@ -573,7 +573,7 @@ func TestLeavingTheRunLeavesTheTable(t *testing.T) {
 
 	before, doors := s.sitting(), s.expectDoor()
 	s.dice.mark()
-	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	require.NoError(t, err)
 	want, steps := s.expectation(before, doors, s.dice.log, "alice", session.TableMoveLeave, nil)
 	require.Equal(t, asJSON(t, want), asJSON(t, s.sitting()))

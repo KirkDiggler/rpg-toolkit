@@ -105,7 +105,7 @@ func (s *WeighedLineSuite) TestTheLineIsOfferedAgainOnceTheFirstMemberLeaves() {
 	s.theClericActs()
 	s.Require().NotContains(s.offeredAtTheGoblin("cleric"), "appeal", "precondition: it is weighed")
 
-	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	s.Require().NoError(err)
 
 	s.Contains(s.offeredAtTheGoblin("cleric"), "appeal")

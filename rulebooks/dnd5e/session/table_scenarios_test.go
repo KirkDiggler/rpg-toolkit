@@ -437,7 +437,7 @@ func TestAPlayerWhoLeavesTheRunMidHandHasTheGuardsPlayedOnAndTold(t *testing.T) 
 	at := recordLen(t, s)
 	require.Empty(t, landingsSince(t, s, at), "precondition: nothing told since")
 
-	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "bob"})
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 	require.NoError(t, err)
 	s.playTheTableOn()
 	ls := landingsSince(t, s, at)

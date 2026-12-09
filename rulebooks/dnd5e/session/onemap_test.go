@@ -431,7 +431,7 @@ func (s *OneMapSuite) TestAWalkIsNotAnchoredTwice() {
 // converter. Two shapes carry an outcome across this seam, and a pin on one
 // says nothing about the other.
 func (s *OneMapSuite) TestAnExitIsNotAnchoredTwice() {
-	left, err := s.shallowSession().Exit(context.Background(), &session.ExitInput{
+	left, err := s.shallowSession().Exit(context.Background(), &session.ExitInput{At: hostTime,
 		Session: "shallow", Member: "alice",
 	})
 	s.Require().NoError(err)

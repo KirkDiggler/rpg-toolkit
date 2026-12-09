@@ -84,7 +84,7 @@ func (s *ClosedRunSuite) TestThePartyLaunchesAgainAfterTheRunClosed() {
 func (s *ClosedRunSuite) TestTheMemberACastIsOnLeavesWithoutTheDieOnTheirStoredSheet() {
 	s.clericHall([]int{6, 1})
 
-	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	s.Require().NoError(err)
 
 	s.False(s.holds("alice", refs.Conditions.Guided()), "the die left with her")

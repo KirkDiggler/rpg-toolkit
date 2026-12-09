@@ -255,7 +255,7 @@ func (s *HoldStatusSuite) TestAHoldNotWrittenToEndAtAFightKeepsHolding() {
 func (s *HoldStatusSuite) TestLeavingTheRunEndsTheHold() {
 	s.say("hold")
 	s.Require().Equal(1, s.heldRows("Held"))
-	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	s.Require().NoError(err, "a held player may always leave")
 	s.Zero(s.heldRows("Held"), "her run ended, and Held with it")
 }

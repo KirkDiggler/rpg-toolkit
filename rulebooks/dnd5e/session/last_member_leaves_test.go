@@ -34,11 +34,11 @@ func (s *ClosedRunSuite) TestTheLastMemberLeavingWhileAskedClosesTheRunWithoutAn
 	paused, err := mgr.Unlock(context.Background(), &session.UnlockInput{Session: "sess", Member: "alice", Door: "gate"})
 	s.Require().NoError(err)
 	s.Require().True(paused.Paused)
-	_, err = mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "cleric"})
+	_, err = mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "cleric"})
 	s.Require().NoError(err, "the cleric leaves; alice's question still stands")
 	s.Require().Equal("Guidance", s.asked("alice"), "precondition: the question stands")
 
-	out, err := mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	out, err := mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	s.Require().NoError(err, "the last member leaves while asked")
 
 	s.Require().NotNil(out.Closed, "the run closed because the last member left")
@@ -54,7 +54,7 @@ func (s *ClosedRunSuite) TestTheLastMemberLeavingWhileAskedClosesTheRunWithoutAn
 func (s *ClosedRunSuite) TestAMemberLeavingWhileAskedLeavesOneWithdrawnRecordOfTheMemberLeft() {
 	s.askedAndUnanswered(clericHallScene())
 
-	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	s.Require().NoError(err, "alice leaves while asked")
 
 	closed := s.closedBeats("cleric")

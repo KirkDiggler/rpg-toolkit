@@ -148,7 +148,7 @@ func (s *EntitiesTestSuite) TestARejectedJoinPlacesNobody() {
 	// No read verb lists members yet (toolkit#933), so the placement is
 	// observed through the verb that requires one: exiting someone who was
 	// never placed must fail as an absent member.
-	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{
+	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime,
 		Session: "sess", Member: "nobody",
 	})
 	s.Require().Error(err)
@@ -283,7 +283,7 @@ func (s *EntitiesTestSuite) TestARejoinPastACorruptConditionIsRefused() {
 		Session: "sess", Member: "corrupt-one", Position: hexCell(3, 2),
 	})
 	s.Require().NoError(err)
-	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{
+	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime,
 		Session: "sess", Member: "corrupt-one",
 	})
 	s.Require().NoError(err)

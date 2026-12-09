@@ -128,7 +128,7 @@ func (s *waitingCheckBase) theClericActs() {
 
 func (s *waitingCheckBase) bothLeave() {
 	for _, who := range []string{"alice", "cleric"} {
-		_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: who})
+		_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: who})
 		s.Require().NoError(err, "%s leaves", who)
 	}
 }
@@ -217,7 +217,7 @@ func (s *CastKeptCheckSuite) TestTheClericLeavingWhileTheQuestionStandsLetsTheFi
 	s.clericHall([]int{6, 1})
 	_, err := s.appeal("alice")
 	s.Require().NoError(err)
-	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "cleric"})
+	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "cleric"})
 	s.Require().NoError(err, "the cleric leaves")
 	s.Require().Equal("Guidance", s.asked("alice"), "precondition: the question still stands")
 	s.Require().False(s.holds("alice", refs.Conditions.Guided()), "precondition: leaving ended the cast and the die")
@@ -228,7 +228,7 @@ func (s *CastKeptCheckSuite) TestTheClericLeavingWhileTheQuestionStandsLetsTheFi
 	s.Require().Len(spoke, 1, "the roll landed")
 	s.Equal(false, spoke[0].Fields["beaten"], "6 + 1: the die that is gone is not added")
 	s.Empty(s.asked("alice"))
-	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	s.Require().NoError(err, "the run goes on to the last departure")
 }
 

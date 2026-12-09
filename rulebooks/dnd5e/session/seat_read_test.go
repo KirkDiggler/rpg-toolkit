@@ -67,7 +67,7 @@ func (s *SeatReadSuite) TestALaunchedCharacterNamesItsSession() {
 }
 
 func (s *SeatReadSuite) TestAnExitedCharacterHoldsNoSeat() {
-	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	s.Require().NoError(err)
 	// The repository still holds a record, with no session, for the cleared seat.
 	s.Require().Contains(s.seats.byID, "alice")

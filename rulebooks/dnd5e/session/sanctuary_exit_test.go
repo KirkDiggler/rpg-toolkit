@@ -42,7 +42,7 @@ func (s *CastSuite) TestAWardEndsWithTheClericWhoLeft() {
 	s.Require().NoError(err)
 	mark := lastSeq(storyBeats(s.T(), s.mgr, "sess", "warded"))
 
-	_, err = s.mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: "cleric"})
+	_, err = s.mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "cleric"})
 	s.Require().NoError(err, "the cleric leaves the session")
 
 	exited := beatsNamed(storyBeatsAfter(s.T(), s.mgr, "sess", "warded", mark), encounter.BeatExited)

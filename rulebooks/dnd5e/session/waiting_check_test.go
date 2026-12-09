@@ -366,7 +366,7 @@ func (s *WaitingCheckSuite) TestTheTargetLeavingClosesTheWindowWithNoVerdict() {
 	s.guide("alice")
 	s.aliceWaits()
 
-	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "goblin"})
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "goblin"})
 	s.Require().NoError(err)
 
 	s.Empty(s.rowsOf("alice")[session.VerbReact].ID, "the question is closed")

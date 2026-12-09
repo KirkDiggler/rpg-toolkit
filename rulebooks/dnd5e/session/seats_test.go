@@ -101,7 +101,7 @@ func (s *SeatSuite) TestExitClearsTheSeatAfterTheRunIsSaved() {
 	s.Require().NoError(err)
 	s.locker.calls, s.locker.characters = nil, nil
 
-	out, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "bob"})
+	out, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 	s.Require().NoError(err)
 
 	s.Empty(s.seats.seatOf("bob"))
