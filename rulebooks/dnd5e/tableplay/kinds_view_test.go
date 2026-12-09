@@ -89,3 +89,22 @@ func TestAnAuthoredMoveWithAnAskNobodyAnswersIsRefusedByNameAtBuildLoadAndWords(
 	require.ErrorIs(t, err, tableplay.ErrBadSettings, "a loaded sitting is judged at every verb")
 	assert.Contains(t, err.Error(), `"`+nobody+`"`)
 }
+
+// NO SITTING IS BUILT, NO VIEW IS DRAWN AND NO WORDS ARE MADE UNCHECKED: the host,
+// or at least its kinds, is required wherever the table judges a game by them.
+func TestAHostIsRequiredToBuildAViewAndTheWords(t *testing.T) {
+	data := threePlayers(t)
+	_, err := tableplay.ViewFor(data, "alice", allKinds)
+	require.NoError(t, err, "positive first: with the kinds, a view is drawn")
+
+	_, err = tableplay.ViewFor(data, "alice", nil)
+	require.ErrorIs(t, err, tableplay.ErrNilInput)
+	_, err = tableplay.ViewOf(data, nil)
+	require.ErrorIs(t, err, tableplay.ErrNilInput)
+	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: contestSettings()})
+	require.ErrorIs(t, err, tableplay.ErrNilInput, "no sitting is built unchecked")
+	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: contestSettings(), Host: anyHost})
+	require.NoError(t, err, "positive first: and with a host it is")
+	_, err = tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{{ID: "t", Game: contestSettings().Game}}})
+	require.ErrorIs(t, err, tableplay.ErrNilInput)
+}
