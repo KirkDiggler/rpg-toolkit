@@ -98,3 +98,13 @@ func TestCheckRefusesARaiseNamingNoScoreOrNothingToAdd(t *testing.T) {
 	require.ErrorIs(t, err, game.ErrBadDefinition)
 	require.Contains(t, err.Error(), "above zero")
 }
+
+func TestTheGameKeepsItsOwnCopyOfARepeatsRaise(t *testing.T) {
+	def := raisingRepeat()
+	g := newGame(t, def, ana, bo)
+	def.Steps[0].Raise[0].Amount = 50 // a shared Raise slice would change what the game raises
+	def.Steps[0].Raise[0].Score = "mark"
+
+	passRound(t, g, ana, bo)
+	require.Equal(t, 11, score(t, g, "dc", ana), "the game raised by the amount it was built with")
+}
