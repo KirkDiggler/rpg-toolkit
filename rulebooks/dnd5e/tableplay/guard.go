@@ -11,6 +11,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
@@ -130,7 +131,15 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 			return nil
 		}
 		if w.data.Cup != nil && w.data.Cup.Seat == active {
-			return nil
+			if playerSeated(w.data) {
+				return nil
+			}
+			// NOBODY IS SEATED TO NUDGE (the last player has just left): his
+			// roll does not wait, and his go is played through now.
+			if err := w.resume(ctx, checker); err != nil {
+				return err
+			}
+			continue
 		}
 		kept := 0
 		for _, hs := range hand.Seats {
@@ -178,7 +187,11 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 		// the table which guards may cheat (rpg-project#1562, ruling 18). The
 		// cup is stamped with this verb's time and the table plays on when
 		// the wait has passed: the roll waits, whoever's it is.
-		return w.rollUnderCup(active, faces, w.at)
+		if err := w.rollUnderCup(active, faces, w.at); err != nil {
+			return err
+		}
+		// with a player seated the roll waits (the loop returns at the top); with
+		// none it is played through (see playerSeated).
 	}
 }
 
@@ -222,6 +235,18 @@ func (w *work) resume(ctx context.Context, checker Checker) error {
 	}
 
 	return w.record(keep.Events, "")
+}
+
+// playerSeated says whether a player (a non-guard member) holds a seat: THE ONE
+// PLACE the rule of who can nudge lives. A guard's roll waits under his cup so
+// that the players seated can watch and then nudge the table on; PlayOn is sent
+// by a seated member and a guard is not one. With no player seated there is
+// nobody to watch and nobody to nudge, so nothing waits: the guards play
+// through inside the verb that left them alone (a leave, an unseat), exactly as
+// they did before a guard's roll waited, and the hand settles. Without this rule
+// the hand would sit open with its pot until someone new sat down.
+func playerSeated(data SittingData) bool {
+	return slices.ContainsFunc(data.Seats, func(seat core.EntityID) bool { return !isGuard(data.Settings, string(seat)) })
 }
 
 // foldGuard folds a guard's seat for the hand through the path FoldSeat uses:

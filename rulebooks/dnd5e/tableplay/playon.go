@@ -18,7 +18,7 @@ import (
 // next roll or the next seat. A watch another seat makes during the wait is
 // therefore in the sitting PlayOn loads, and counts against that turn; it
 // cannot be otherwise, because the cheat's roll and the compare run only
-// inside PlayOn.
+// inside PlayOn. With no player seated nothing waits (see [playerSeated]).
 
 // moveNudge is the word of the move PlayOn is offered and sent as.
 const moveNudge = "play_on"
