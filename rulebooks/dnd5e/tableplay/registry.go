@@ -91,3 +91,41 @@ func checkKinds(s Settings, host Host) error {
 
 	return nil
 }
+
+// checkPotEnds refuses a game whose step can end on the pot's score. The table's
+// own pot verbs (a fine, an award, a payment into the pot) change that score, and
+// the game ends its hand inside them while the table keeps its board and clock,
+// a state a load refuses: an offer the table cannot honour. A `reaches` test on
+// the pot in a step's Until or Done, at any depth, is what can end a step on it;
+// no other shared score is changed by a table verb, and a move's When reading the
+// pot only changes what is offered, so neither is refused.
+func checkPotEnds(rules handplay.Rules, id string) error {
+	pot := rules.PotName()
+	if pot == "" {
+		return nil
+	}
+	var walk func(steps []game.Step, at string) error
+	walk = func(steps []game.Step, at string) error {
+		for i, s := range steps {
+			here := fmt.Sprintf("%s[%d]", at, i)
+			for _, tests := range []struct {
+				name  string
+				tests []game.Test
+			}{{"Until", s.Until}, {"Done", s.Done}} {
+				for _, t := range tests.tests {
+					if t.Kind == game.TestReaches && t.Count == pot {
+						return fmt.Errorf("%w: authored game %q: %s.%s ends when the pot %q reaches %d, and the table's own pot verbs change the pot inside a verb it cannot end the hand in yet",
+							ErrBadSettings, id, here, tests.name, pot, t.N)
+					}
+				}
+			}
+			if err := walk(s.Steps, here+".Steps"); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	}
+
+	return walk(rules.Play.Steps, "Play.Steps")
+}

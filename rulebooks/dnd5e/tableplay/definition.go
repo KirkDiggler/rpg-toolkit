@@ -224,6 +224,9 @@ func authoredRules(s Settings) (handplay.Rules, error) {
 			return handplay.Rules{}, fmt.Errorf("%w: authored game %q: %w", ErrBadSettings, s.Game.ID, err)
 		}
 	}
+	if err := checkPotEnds(rules, s.Game.ID); err != nil {
+		return handplay.Rules{}, err
+	}
 	if len(rules.Pieces.Sources) > 0 || len(rules.Pieces.Places) > 0 || len(rules.Pieces.Start) > 0 {
 		return handplay.Rules{}, fmt.Errorf("%w: authored game %q keeps pieces, and no verb plays a piece move of an authored game until the piece verbs are generic",
 			ErrBadSettings, s.Game.ID)
