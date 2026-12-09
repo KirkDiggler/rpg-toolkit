@@ -25,6 +25,10 @@ type Table struct {
 	game  *game.Game
 	board *pieces.Board
 	turn  *clock.Turn
+
+	// requested gathers the requests of the verb in progress, and is emptied as
+	// the next verb starts; it is never saved.
+	requested []game.Requested
 }
 
 // NewInput is the input to New.
@@ -194,6 +198,10 @@ func leave(verb string, err error) error {
 type Output struct {
 	Events []Event
 	Next   game.Wait
+	// Requested is what the game's effects asked for in this verb, in the order
+	// the moments happened. The table reads none of it: the caller carries each
+	// request out, as the game handed it back (body byte for byte).
+	Requested []game.Requested
 }
 
 // before is what a verb finds: what the game waited on and whose go it was.
@@ -232,6 +240,7 @@ func (t *Table) active() core.EntityID {
 // ready) and, when the verb is refused, puts everything back.
 func (t *Table) run(verb string, dealing bool, fn func(*[]Event) error) (*Output, error) {
 	saved := t.ToData()
+	t.requested = nil
 	b := before{dealing: dealing, active: t.active()}
 	if t.game != nil {
 		b.kind = waitOf(t.game).Kind
@@ -242,13 +251,14 @@ func (t *Table) run(verb string, dealing bool, fn func(*[]Event) error) (*Output
 		err = t.transitions(b, &events)
 	}
 	if err != nil {
+		t.requested = nil
 		if rerr := t.restore(saved); rerr != nil {
 			return nil, fmt.Errorf("%s: %w; and the table could not be restored: %w", verb, err, rerr)
 		}
 		return nil, err
 	}
 	w, _ := t.game.Next()
-	return &Output{Events: events, Next: w}, nil
+	return &Output{Events: events, Next: w, Requested: t.requested}, nil
 }
 
 // transitions adds the events of what the game moved on to: the hand opening,

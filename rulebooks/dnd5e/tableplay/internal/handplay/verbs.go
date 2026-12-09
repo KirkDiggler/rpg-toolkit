@@ -45,14 +45,19 @@ func (t *Table) Deal(in *DealInput) (*Output, error) {
 			return fmt.Errorf("Deal: %w", err)
 		}
 		if t.game == nil {
-			g, err := game.New(&game.NewInput{Definition: t.rules.Play, Players: in.Players})
+			// NewTable then NextHand, not New: New hands back nothing, and the first
+			// hand's effects (its start) would be lost.
+			g, err := game.NewTable(&game.NewTableInput{Definition: t.rules.Play})
 			if err != nil {
 				return leave("Deal", err)
 			}
 			t.game = g
-		} else if _, err := t.game.NextHand(&game.NextHandInput{Players: in.Players}); err != nil {
+		}
+		dealt, err := t.game.NextHand(&game.NextHandInput{Players: in.Players})
+		if err != nil {
 			return leave("Deal", err)
 		}
+		t.requested = append(t.requested, dealt.Requested...)
 		t.board, t.turn = board, turn
 		return nil
 	})
@@ -76,9 +81,11 @@ func (t *Table) Paid(in *PaidInput) (*Output, error) {
 		return nil, err
 	}
 	return t.run("Paid", false, func(*[]Event) error {
-		if _, err := t.game.Paid(&game.PaidInput{Player: in.Player, Amount: in.Amount}); err != nil {
+		paid, err := t.game.Paid(&game.PaidInput{Player: in.Player, Amount: in.Amount})
+		if err != nil {
 			return leave("Paid", err)
 		}
+		t.requested = append(t.requested, paid.Requested...)
 		return nil
 	})
 }
@@ -222,6 +229,7 @@ func (t *Table) advance(player core.EntityID, events *[]Event) error {
 	if err != nil {
 		return leave("Advance", err)
 	}
+	t.requested = append(t.requested, out.Requested...)
 	for _, m := range out.Milestones {
 		if m.Kind != game.GoEnded {
 			continue
@@ -260,6 +268,7 @@ func (t *Table) Answer(in *AnswerInput) (*Output, error) {
 		if err != nil {
 			return leave("Answer", err)
 		}
+		t.requested = append(t.requested, ans.Requested...)
 		for _, m := range ans.Milestones {
 			if m.Kind == game.AskFailed { // the answer put the player out: no counts follow
 				return t.out(in.Player, events)
@@ -286,9 +295,11 @@ func (t *Table) Fold(in *FoldInput) (*Output, error) {
 		return nil, err
 	}
 	return t.run("Fold", false, func(events *[]Event) error {
-		if _, err := t.game.Fold(&game.FoldInput{Player: in.Player}); err != nil {
+		folded, err := t.game.Fold(&game.FoldInput{Player: in.Player})
+		if err != nil {
 			return leave("Fold", err)
 		}
+		t.requested = append(t.requested, folded.Requested...)
 		return t.out(in.Player, events)
 	})
 }
@@ -321,6 +332,8 @@ type SettleOutput struct {
 	Shares  []game.Share
 	Carry   int
 	Next    game.Wait
+	// Requested is what the game's effects asked for at the settle.
+	Requested []game.Requested
 }
 
 // Settle closes a hand that waits on its settle. Each player still in is
@@ -336,7 +349,7 @@ func (t *Table) Settle(in *SettleInput) (*SettleOutput, error) {
 		return nil, err
 	}
 	var out *SettleOutput
-	_, err := t.run("Settle", false, func(events *[]Event) error {
+	ran, err := t.run("Settle", false, func(events *[]Event) error {
 		w := waitOf(t.game)
 		if w.Kind != game.WaitSettle {
 			return fmt.Errorf("%w: Settle needs the game waiting on %s, and it waits on %s: %w", ErrNotNow, game.WaitSettle, w.Kind, game.ErrNotNow)
@@ -353,6 +366,7 @@ func (t *Table) Settle(in *SettleInput) (*SettleOutput, error) {
 		if err != nil {
 			return leave("Settle", err)
 		}
+		t.requested = append(t.requested, res.Requested...)
 		for _, s := range res.Shares {
 			*events = append(*events, Event{Kind: Paid, Seat: s.Player, Amount: s.Amount})
 		}
@@ -364,6 +378,7 @@ func (t *Table) Settle(in *SettleInput) (*SettleOutput, error) {
 	if err != nil {
 		return nil, err
 	}
+	out.Requested = ran.Requested
 	return out, nil
 }
 
@@ -382,9 +397,11 @@ func (t *Table) EndHand(in *EndHandInput) (*Output, error) {
 		return nil, err
 	}
 	return t.run("EndHand", false, func(*[]Event) error {
-		if _, err := t.game.EndHand(&game.EndHandInput{}); err != nil {
+		ended, err := t.game.EndHand(&game.EndHandInput{})
+		if err != nil {
 			return leave("EndHand", err)
 		}
+		t.requested = append(t.requested, ended.Requested...)
 		t.endHand()
 		return nil
 	})

@@ -93,6 +93,8 @@ type CallOffOutput struct {
 	Returns []Payout // one per seat dealt in, a folded seat included, in play order
 	Carry   int      // what the shares left behind, now in the pot for the next hand
 	Next    game.Wait
+	// Requested is what the game's effects asked for when the hand ended.
+	Requested []game.Requested
 }
 
 // CallOff closes the open hand with no winner. Every seat dealt in, a folded
@@ -111,7 +113,7 @@ func (t *Table) CallOff(in *CallOffInput) (*CallOffOutput, error) {
 		return nil, err
 	}
 	var out *CallOffOutput
-	_, err := t.run("CallOff", false, func(events *[]Event) error {
+	ran, err := t.run("CallOff", false, func(events *[]Event) error {
 		if in.Stake < 1 {
 			return fmt.Errorf("%w: stake %d is below 1", ErrBadAmount, in.Stake)
 		}
@@ -140,9 +142,11 @@ func (t *Table) CallOff(in *CallOffInput) (*CallOffOutput, error) {
 		}
 		returned := share * len(dealt)
 		res.Carry = held - returned
-		if _, err := t.game.EndHand(&game.EndHandInput{}); err != nil {
+		ended, err := t.game.EndHand(&game.EndHandInput{})
+		if err != nil {
 			return leave("CallOff", err)
 		}
+		t.requested = append(t.requested, ended.Requested...)
 		if returned > 0 {
 			if _, err := t.game.Add(&game.AddInput{Score: t.pot, Amount: -returned}); err != nil {
 				return leave("CallOff", err)
@@ -158,6 +162,7 @@ func (t *Table) CallOff(in *CallOffInput) (*CallOffOutput, error) {
 	if err != nil {
 		return nil, err
 	}
+	out.Requested = ran.Requested
 	return out, nil
 }
 
