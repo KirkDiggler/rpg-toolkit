@@ -4,6 +4,7 @@
 package tableplay
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -107,7 +108,7 @@ func rulesOf(s Settings) (handplay.Rules, error) {
 		}},
 		{Name: moveShow, OnTurn: true, When: []game.Test{{Kind: game.TestNotEmpty, Count: placeCup}}},
 		{Name: moveKeep, OnTurn: true, When: []game.Test{{Kind: game.TestNotEmpty, Count: placeShown}}},
-		{Name: moveWatch, OncePerHand: true, Ask: &game.Request{Kind: askWatch}, Sets: scoreWatch},
+		{Name: moveWatch, OncePerHand: true, Ask: skillAsk(askWatch), Sets: scoreWatch},
 	}
 	scores := []game.Score{
 		{Name: scorePot},
@@ -135,7 +136,7 @@ func rulesOf(s Settings) (handplay.Rules, error) {
 			skill = defaultCheatSkill
 		}
 		move := game.Move{
-			Name: cheat.Name, Ask: &game.Request{Kind: skill},
+			Name: cheat.Name, Ask: skillAsk(skill),
 			When: []game.Test{{Kind: game.TestNotEmpty, Count: placeCup}},
 		}
 		if cheat.UsesPerHand > 0 {
@@ -219,7 +220,7 @@ func authoredRules(s Settings) (handplay.Rules, error) {
 			ErrBadSettings, s.Game.ID, rules.Verbs[0].Move)
 	}
 	for _, m := range rules.Play.Moves {
-		if _, _, err := playableIn(rules, m.Name); err != nil {
+		if _, err := playableIn(s, rules, m.Name); err != nil {
 			return handplay.Rules{}, fmt.Errorf("%w: authored game %q: %w", ErrBadSettings, s.Game.ID, err)
 		}
 	}
@@ -228,4 +229,12 @@ func authoredRules(s Settings) (handplay.Rules, error) {
 			ErrBadSettings, s.Game.ID)
 	}
 	return rules, nil
+}
+
+// skillAsk is the ask of a roll of a skill, as the dice table's moves write it: a
+// skill_check, and the skill's id in the body.
+func skillAsk(skill string) *game.Request {
+	body, _ := json.Marshal(skillBody{Skill: skill})
+
+	return &game.Request{Kind: KindSkillCheck, Body: body}
 }

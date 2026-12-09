@@ -4,6 +4,7 @@
 package tableplay_test
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -99,7 +100,7 @@ func TestAWatchIsReadThroughTheHost(t *testing.T) {
 	assert.Equal(t, "ana", skill[0].Member)
 	assert.JSONEq(t, `{"skill":"perception"}`, string(skill[0].Body), "the skill's id, the rulebook's own shape")
 	assert.Equal(t, []string{"guard-a", "guard-b", "bo"}, skill[0].Others, "with the run's other sheets")
-	assert.Empty(t, c.asks, "the Checker's own record: the old seam was reached only through the host")
+	assert.Len(t, c.asks, 1, "and the old seam behind it answered that one read")
 }
 
 // every request the table makes carries the run's other members, never the
@@ -266,4 +267,69 @@ func TestASavedAuthoredGameWritesItsAskAsAnObject(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(raw), &back))
 	assert.Contains(t, raw, `"ask":{"kind":"saving_throw","body":{"ability":"constitution"}}`, "a request: a kind word and the rulebook's own body")
 	assert.NotContains(t, raw, "save:", "no key spelled by a prefix")
+}
+
+// scribbler is a Host that writes over every request it is handed, after
+// answering: a body the table handed it, and the list of the other members.
+type scribbler struct{ *recordingHost }
+
+func (s scribbler) scribble(r *tableplay.Request) {
+	for i := range r.Body {
+		r.Body[i] = 'X'
+	}
+	for i := range r.Others {
+		r.Others[i] = "scribbled"
+	}
+}
+
+func (s scribbler) Read(ctx context.Context, in *tableplay.Request) (*tableplay.Reading, error) {
+	defer s.scribble(in)
+	return s.recordingHost.Read(ctx, in)
+}
+
+func (s scribbler) Would(ctx context.Context, in *tableplay.Request) (*tableplay.Verdict, error) {
+	defer s.scribble(in)
+	return s.recordingHost.Would(ctx, in)
+}
+
+func (s scribbler) Do(ctx context.Context, in *tableplay.Request) (*tableplay.Done, error) {
+	defer s.scribble(in)
+	return s.recordingHost.Do(ctx, in)
+}
+
+// A HOST THAT CHANGES A REQUEST CHANGES NOTHING OF THE GAME: the body of a move's
+// ask and of an effect are read from rules the table reads afresh, and the
+// members of a request are a list of its own. Every request after the first
+// still reads as the game wrote it.
+func TestAHostThatScribblesOnARequestChangesNothingOfTheGame(t *testing.T) {
+	data := threePlayers(t)
+	before := marshal(t, data)
+	rec := fullHost(t, newSaveChecker(t, map[string][]int{"alice": {14}, "bram": {1}, "cara": {20}}))
+	host := scribbler{rec}
+
+	for _, member := range []string{"alice", "bram"} {
+		out, err := drinkVia(t, data, member, host)
+		require.NoError(t, err)
+		data = out.Data
+	}
+	assert.NotEqual(t, before, marshal(t, data), "positive: the game moved on")
+
+	var saves []tableplay.Request
+	for _, r := range rec.reads {
+		if r.Kind == tableplay.KindSavingThrow {
+			saves = append(saves, r)
+		}
+	}
+	require.Len(t, saves, 2)
+	for _, r := range saves {
+		assert.JSONEq(t, `{"ability":"constitution"}`, string(r.Body), "each save reads as the game wrote it, after the host scribbled on the last")
+	}
+	for _, r := range rec.woulds {
+		if r.Kind == tableplay.KindGiveStatus {
+			assert.JSONEq(t, `{"id":"`+contestStatus+`"}`, string(r.Body))
+		}
+	}
+	view, err := tableplay.ViewOf(data)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"ability":"constitution"}`, string(view.Game.Authored.Play.Moves[0].Ask.Body), "and so does the game the sitting holds")
 }

@@ -5,6 +5,7 @@ package tableplay
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -80,20 +81,49 @@ func coinProfile(copper int) *combat.SpendProfile {
 	return &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{combat.CoinPool: copper}}
 }
 
-// canPay asks the Door whether a member could pay coin, wrapping its error.
+// payRequest is a pay request: the cost's key as the game calls it, and the cost
+// as the rulebook writes it, with the pools the game owns when the payment is
+// made from them.
+func (w *work) payRequest(member, key string, profile *combat.SpendProfile, budget combat.PoolSource) (*Request, error) {
+	raw, err := json.Marshal(profile)
+	if err != nil {
+		return nil, fmt.Errorf("tableplay: the cost of %s: %w", key, err)
+	}
+	r, err := w.req(KindPay, member, payBody{Key: key, Profile: raw})
+	if err != nil {
+		return nil, err
+	}
+	r.Budget = budget
+
+	return r, nil
+}
+
+// canPay asks the host whether it would take a coin payment from a member,
+// wrapping its error.
 func (w *work) canPay(ctx context.Context, member, key string, copper int) (bool, error) {
-	ok, err := w.door.CanPay(ctx, &PayAsk{Member: member, Key: key, Profile: coinProfile(copper)})
+	r, err := w.payRequest(member, key, coinProfile(copper), nil)
+	if err != nil {
+		return false, err
+	}
+	v, err := w.host.Would(ctx, r)
 	if err != nil {
 		return false, fmt.Errorf("tableplay: %s can pay %s: %w", member, key, err)
 	}
+	if v == nil {
+		return false, fmt.Errorf("tableplay: %s can pay %s: the host answered nothing", member, key)
+	}
 
-	return ok, nil
+	return v.Refused == "", nil
 }
 
-// payCoin takes coin from a member through the Door. A refusal is
+// payCoin takes coin from a member through the host. A refusal is
 // ErrCannotPay wrapping the host's reason.
 func (w *work) payCoin(ctx context.Context, member, key string, copper int) error {
-	paid, err := w.door.Pay(ctx, &PayAsk{Member: member, Key: key, Profile: coinProfile(copper)})
+	r, err := w.payRequest(member, key, coinProfile(copper), nil)
+	if err != nil {
+		return err
+	}
+	paid, err := w.host.Do(ctx, r)
 	if err != nil {
 		return fmt.Errorf("tableplay: %s pays %s: %w", member, key, err)
 	}
@@ -146,16 +176,15 @@ func (b *gameBudget) SpendPool(key coreResources.ResourceKey, n int) {
 	}
 }
 
-// useAsk is the payment of one use of a cheat: its own `<name>-uses` pool,
+// useRequest is the payment of one use of a cheat: its own `<name>-uses` pool,
 // one point, with the game's budget to spend it from.
-func (w *work) useAsk(member string, cheat Cheat) (*PayAsk, *gameBudget) {
+func (w *work) useRequest(member string, cheat Cheat) (*Request, *gameBudget, error) {
 	key := coreResources.ResourceKey(usesScore(cheat.Name))
 	budget := &gameBudget{w: w, player: core.EntityID(member), key: key}
+	r, err := w.payRequest(member, cheat.Name,
+		&combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{key: 1}}, budget)
 
-	return &PayAsk{
-		Member: member, Key: cheat.Name, Budget: budget,
-		Profile: &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{key: 1}},
-	}, budget
+	return r, budget, err
 }
 
 // doorWontPay is why a cheat was not made: the Door said, before any piece
@@ -175,16 +204,22 @@ func (w *work) canPayUse(ctx context.Context, member string, cheat Cheat) (bool,
 	if cheat.UsesPerHand <= 0 {
 		return true, nil
 	}
-	ask, budget := w.useAsk(member, cheat)
-	ok, err := w.door.CanPay(ctx, ask)
+	ask, budget, err := w.useRequest(member, cheat)
+	if err != nil {
+		return false, err
+	}
+	v, err := w.host.Would(ctx, ask)
 	if err != nil {
 		return false, fmt.Errorf("tableplay: %s can pay a use of %s: %w", member, cheat.Name, err)
 	}
 	if budget.err != nil {
 		return false, fmt.Errorf("tableplay: %w", budget.err)
 	}
+	if v == nil {
+		return false, fmt.Errorf("tableplay: %s can pay a use of %s: the host answered nothing", member, cheat.Name)
+	}
 
-	return ok, nil
+	return v.Refused == "", nil
 }
 
 // payUse pays one use of a cheat through the Door, from the game's own budget,
@@ -197,10 +232,13 @@ func (w *work) payUse(ctx context.Context, member string, cheat Cheat) error {
 	if cheat.UsesPerHand <= 0 {
 		return nil
 	}
-	ask, budget := w.useAsk(member, cheat)
+	ask, budget, err := w.useRequest(member, cheat)
+	if err != nil {
+		return err
+	}
 	key := budget.key
 	before := budget.PoolLeft(key)
-	paid, err := w.door.Pay(ctx, ask)
+	paid, err := w.host.Do(ctx, ask)
 	if err != nil {
 		return fmt.Errorf("tableplay: %s pays a use of %s: %w", member, cheat.Name, err)
 	}
@@ -220,25 +258,32 @@ func (w *work) payUse(ctx context.Context, member string, cheat Cheat) error {
 	return nil
 }
 
-// begin readies a verb: it hands the work its Door and reads each guard's coin
-// from it, once. The coin is followed through the verb in w.purses, shown in
-// the steps' views, and never saved.
-func (w *work) begin(ctx context.Context, door Door) error {
-	w.door = door
-	members := make([]string, 0, len(w.data.Settings.Seats))
+// begin readies a verb: it hands the work its host and reads each guard's coin
+// from it, once. The coin is followed through the verb in w.purses, shown in the
+// steps' views, and never saved. A host handed in as a Host (not built from the
+// old seams) must answer every kind the table asks and the game names, or the
+// verb is ErrBadSettings naming the kind.
+func (w *work) begin(ctx context.Context, host Host, explicit bool) error {
+	w.host = host
+	if explicit {
+		if err := checkKinds(w.data.Settings, host); err != nil {
+			return err
+		}
+	}
+	w.purses = make(map[string]int, len(w.data.Settings.Seats))
 	for _, seat := range w.data.Settings.Seats {
-		members = append(members, seat.Member)
-	}
-	held, err := door.Holds(ctx, &HoldsAsk{Members: members})
-	if err != nil {
-		return fmt.Errorf("tableplay: reading what the Door holds: %w", err)
-	}
-	if held == nil {
-		return fmt.Errorf("tableplay: reading what the Door holds: the Door answered nothing")
-	}
-	w.purses = make(map[string]int, len(held.Coin))
-	for member, coin := range held.Coin {
-		w.purses[member] = coin
+		r, err := w.req(KindCoinHeld, seat.Member, nil)
+		if err != nil {
+			return err
+		}
+		held, err := host.Read(ctx, r)
+		if err != nil {
+			return fmt.Errorf("tableplay: reading what the Door holds: %w", err)
+		}
+		if held == nil {
+			return fmt.Errorf("tableplay: reading what the Door holds: the Door answered nothing")
+		}
+		w.purses[seat.Member] = held.Total
 	}
 
 	return nil

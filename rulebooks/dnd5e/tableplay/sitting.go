@@ -33,12 +33,8 @@ type work struct {
 	// moved by what the verb paid; it fills the steps' views and is never saved.
 	purses map[string]int
 
-	// statuses is asked for the status a failed ask gives; nil asks nobody.
-	statuses Statuses
-
-	// door takes the coin and the uses the verb pays; the verbs that pay
-	// refuse a nil one before they load.
-	door Door
+	// host is what every request the verb makes is asked of; set by begin.
+	host Host
 
 	// rolling is the guard whose turn is being played now: a telling to him
 	// carries the game's count of his rolls as its `roll` number.
@@ -306,6 +302,12 @@ type SitInput struct {
 	// nobody.
 	Teller Teller
 
+	// Host is what every request the verb makes is asked of: one seam for the
+	// rolls, the payments and the statuses. When it is given it is judged at once
+	// (a kind the game names that it does not list is ErrBadSettings) and the old
+	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	Host Host
+
 	// Door is read for each guard's coin, which the steps' views show. Nil is
 	// ErrNilInput.
 	Door Door
@@ -323,14 +325,15 @@ type SitOutput struct {
 // the member holds a seat (a guard's included), and ErrTableFull when eight
 // seats are taken. Steps: sat.
 func Sit(ctx context.Context, in *SitInput) (*SitOutput, error) {
-	if in == nil || in.Member == "" || in.Door == nil {
+	if in == nil || in.Member == "" || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: Sit", ErrNilInput)
 	}
+	host, explicit := resolve(in.Host, nil, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	if w.data.Closed {
@@ -389,6 +392,12 @@ type LeaveInput struct {
 	// ErrNilInput, refused before the save is rolled.
 	Statuses Statuses
 
+	// Host is what every request the verb makes is asked of: one seam for the
+	// rolls, the payments and the statuses. When it is given it is judged at once
+	// (a kind the game names that it does not list is ErrBadSettings) and the old
+	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	Host Host
+
 	// Door takes every coin and every use the verb pays, and says paid or
 	// refused. Nil is ErrNilInput: this verb can pay or pay out.
 	Door Door
@@ -408,26 +417,26 @@ type LeaveOutput struct {
 // settles. It returns ErrNilInput (a nil Roller included), ErrNotSeated, and
 // ErrGuardSeat for a guard's seat.
 func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
-	if in == nil || in.Member == "" || in.Roller == nil || in.Door == nil {
+	if in == nil || in.Member == "" || in.Roller == nil || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: Leave", ErrNilInput)
 	}
-	if err := needsChecker(in.Teller, in.Checker, "Leave"); err != nil {
+	if err := needsChecker(in.Teller, !missingChecker(in.Host, in.Checker), "Leave"); err != nil {
 		return nil, err
 	}
+	host, explicit := resolve(in.Host, in.Checker, in.Door, in.Statuses)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
 	w.at = in.At
 	w.teller = in.Teller
-	w.statuses = in.Statuses
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {
 		return nil, err
 	}
-	if err := w.takeOff(ctx, in.Member, in.Roller, in.Checker); err != nil {
+	if err := w.takeOff(ctx, in.Member, in.Roller); err != nil {
 		return nil, err
 	}
 	return &LeaveOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
@@ -436,7 +445,7 @@ func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
 // takeOff takes a seat from the table: it folds first when the seat is in the
 // open hand, clears the seat's cup and sitting-out mark, then the guards play
 // on and a ready hand settles. A guard's purse stays recorded under its member.
-func (w *work) takeOff(ctx context.Context, member string, roller Roller, checker Checker) error {
+func (w *work) takeOff(ctx context.Context, member string, roller Roller) error {
 	if w.data.Cup != nil && w.data.Cup.Seat == member {
 		w.data.Cup = nil
 	}
@@ -474,7 +483,7 @@ func (w *work) takeOff(ctx context.Context, member string, roller Roller, checke
 		return err
 	}
 
-	return w.finish(ctx, roller, checker)
+	return w.finish(ctx, roller)
 }
 
 // SitOutInput is the input to SitOut.
@@ -482,6 +491,12 @@ type SitOutInput struct {
 	Data   SittingData
 	Member string
 	Out    bool
+
+	// Host is what every request the verb makes is asked of: one seam for the
+	// rolls, the payments and the statuses. When it is given it is judged at once
+	// (a kind the game names that it does not list is ErrBadSettings) and the old
+	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	Host Host
 
 	// Door is read for each guard's coin, which the steps' views show. Nil is
 	// ErrNilInput.
@@ -501,14 +516,15 @@ type SitOutOutput struct {
 // error. It returns ErrNilInput, ErrNotSeated and ErrGuardSeat. Steps: sat_out
 // or sat_in.
 func SitOut(ctx context.Context, in *SitOutInput) (*SitOutOutput, error) {
-	if in == nil || in.Member == "" || in.Door == nil {
+	if in == nil || in.Member == "" || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: SitOut", ErrNilInput)
 	}
+	host, explicit := resolve(in.Host, nil, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {

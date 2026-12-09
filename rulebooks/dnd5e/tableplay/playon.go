@@ -43,6 +43,12 @@ type PlayOnInput struct {
 	// player's Watch and Turn use.
 	Checker Checker
 
+	// Host is what every request the verb makes is asked of: one seam for the
+	// rolls, the payments and the statuses. When it is given it is judged at once
+	// (a kind the game names that it does not list is ErrBadSettings) and the old
+	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	Host Host
+
 	// Door takes every coin and every use the verb pays, and says paid or
 	// refused. Nil is ErrNilInput. Beyond the coin read every verb makes, the
 	// nudge asks it only what a guard's cheat asks.
@@ -71,19 +77,20 @@ type PlayOnOutput struct {
 // (a guard is not a member who nudges), and the errors a guard's go can end
 // with (a roller, teller, checker or Door error, ErrBadAnswer).
 func PlayOn(ctx context.Context, in *PlayOnInput) (*PlayOnOutput, error) {
-	if in == nil || in.Member == "" || in.Roller == nil || in.Door == nil {
+	if in == nil || in.Member == "" || in.Roller == nil || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: PlayOn", ErrNilInput)
 	}
-	if err := needsChecker(in.Teller, in.Checker, "PlayOn"); err != nil {
+	if err := needsChecker(in.Teller, !missingChecker(in.Host, in.Checker), "PlayOn"); err != nil {
 		return nil, err
 	}
+	host, explicit := resolve(in.Host, in.Checker, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
 	w.teller = in.Teller
 	w.at = in.At
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {
@@ -92,10 +99,10 @@ func PlayOn(ctx context.Context, in *PlayOnInput) (*PlayOnOutput, error) {
 	if !w.guardWaitOver(in.At) {
 		return &PlayOnOutput{Data: cloneData(in.Data)}, nil
 	}
-	if err := w.resume(ctx, in.Checker); err != nil {
+	if err := w.resume(ctx); err != nil {
 		return nil, err
 	}
-	if err := w.finish(ctx, in.Roller, in.Checker); err != nil {
+	if err := w.finish(ctx, in.Roller); err != nil {
 		return nil, err
 	}
 

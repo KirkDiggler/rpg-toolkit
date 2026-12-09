@@ -69,4 +69,8 @@ var (
 	// one that moves pieces (its own verb makes it), or one whose ask is not a
 	// save.
 	ErrNotPlayable = errors.New("dnd5e tableplay: the move cannot be played here")
+	// ErrRefused is returned when the host would not make a change the move needs,
+	// asked before any roll: the move is refused, nothing was rolled, and nothing
+	// changed. It wraps the host's reason.
+	ErrRefused = errors.New("dnd5e tableplay: the host would not make the change")
 )

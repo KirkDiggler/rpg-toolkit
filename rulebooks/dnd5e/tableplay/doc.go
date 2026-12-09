@@ -21,13 +21,17 @@
 //
 // A table plays either the dice game its settings describe or an AUTHORED game
 // ([Game.Authored], a [GameRules]): the game's own steps, moves and scores, read
-// as they stand, and named nowhere in this package. [Play] makes a move of an
-// authored game whose ask is a saving throw (`save:<ability>`): the save is
-// rolled through [Checker.RollSave], the total is answered to the game, and the
-// game judges it. A move may name a status to give when its save puts its seat
-// out (a give-status effect of the game on the move's ask failing, until the registry of kinds); the table never builds it, it asks the host's
-// [Statuses] to give it. A guard in such a game makes the one on-turn move that
-// moves no piece the game offers him, inline.
+// as they stand, and named nowhere in this package. EVERYTHING THE TABLE ASKS ITS
+// HOST IS A REQUEST OF A KIND, through the one [Host]: a roll, a passive score
+// or the coin a seat holds (each a read), a payment or a status given (each a
+// change, asked "would you?" before any roll of the move and "do it" after). The
+// kinds a game names are checked against the host's when the table is built, by
+// name, and every request carries the run's other members. [Play] makes a move of
+// an authored game whose ask is a read request: the host answers it for a total,
+// the total is answered to the game, and the game judges it. A move may have the
+// game's effects on its ask failing (a change request, such as a status given);
+// the table never builds one, it asks the host. A guard in such a game makes the
+// one on-turn move that moves no piece the game offers him, inline.
 //
 // The story is rpg-project#1458 (table games); the authored game is
 // rpg-project#1605 (the base game).
