@@ -231,9 +231,9 @@ func TestAContestOfAPlayerAndTwoGuardsPlaysToAWinner(t *testing.T) {
 	two := play(one.Data)
 
 	assert.Equal(t, []tableplay.StepKind{
-		tableplay.StepSaved, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepFolded,
+		tableplay.StepSaved, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepFolded, tableplay.StepTurn,
 		tableplay.StepSaved, tableplay.StepFolded, tableplay.StepPaid, tableplay.StepSettled, tableplay.StepButton,
-	}, kinds(two.Steps)[:9], "alice passes, both guards fail, alice takes the pot")
+	}, kinds(two.Steps), "alice passes, both guards fail, alice takes the pot")
 	assert.Equal(t, []tableplay.WalletChange{{Member: "alice", Delta: 60}}, two.Wallets)
 	require.Len(t, d.statuses.calls, 2)
 	assert.Equal(t, []string{"guard-a", "guard-b"}, []string{d.statuses.calls[0].Member, d.statuses.calls[1].Member})

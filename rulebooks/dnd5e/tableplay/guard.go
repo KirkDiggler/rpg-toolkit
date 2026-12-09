@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
@@ -311,17 +313,101 @@ func (w *work) settleIfReady() error {
 }
 
 // playAuthored plays the guards of an authored game on while a guard is the
-// active seat.
-func (w *work) playAuthored(_ context.Context, _ Checker) error {
-	hand, err := w.table.Hand()
-	if errors.Is(err, handplay.ErrNotNow) {
-		return nil
+// active seat. A game with no pieces has no cup to wait under, so his go is played
+// through inside the verb, as a guard's was before his roll waited (see
+// [playerSeated]). Each go: he is told his turn ([MomentTurn]), and a creature
+// that cannot act is folded; then he makes THE ONE on-turn move the game offers
+// him that moves no piece, his default. A game that offers him none, or several
+// (no answer word chooses between moves), folds him, and the reason is recorded.
+// His move is made through the one path a player's Play uses, and a failed save
+// asks for the game's status as it does there.
+func (w *work) playAuthored(ctx context.Context, checker Checker) error {
+	for {
+		hand, err := w.table.Hand()
+		if errors.Is(err, handplay.ErrNotNow) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("tableplay: %w", err)
+		}
+		active := string(hand.Active)
+		if hand.Ready || !isGuard(w.data.Settings, active) {
+			return nil
+		}
+		_, cannot, err := w.tell(ctx, active, MomentTurn, "", false)
+		if err != nil {
+			return err
+		}
+		if cannot {
+			if err := w.foldGuard(active); err != nil {
+				return err
+			}
+			continue
+		}
+		move, why, err := w.defaultMove(active)
+		if err != nil {
+			return err
+		}
+		if move == "" {
+			if err := w.noteMoved(active, MomentTurn, []string{"folded: " + why}); err != nil {
+				return err
+			}
+			if err := w.foldGuard(active); err != nil {
+				return err
+			}
+			continue
+		}
+		if checker == nil {
+			return fmt.Errorf("%w: guard %s makes %q, which asks a save, and no Checker was given", ErrNilInput, active, move)
+		}
+		if err := w.needsStatuses(active, move); err != nil {
+			return err
+		}
+		out, err := w.drink(ctx, active, move, checker)
+		if err != nil {
+			return err
+		}
+		if out {
+			if err := w.giveFailStatus(ctx, active, move); err != nil {
+				return err
+			}
+		}
 	}
+}
+
+// defaultMove is the one move an authored game's guard makes: the only on-turn
+// move the game offers him that moves no piece. It returns "" and why when there
+// is none to make, several to choose between, or one the table cannot make.
+func (w *work) defaultMove(guard string) (move, why string, err error) {
+	rules, err := rulesOf(w.data.Settings)
 	if err != nil {
-		return fmt.Errorf("tableplay: %w", err)
+		return "", "", fmt.Errorf("tableplay: %w", err)
 	}
-	if active := string(hand.Active); !hand.Ready && isGuard(w.data.Settings, active) {
-		return fmt.Errorf("tableplay: guard %s has the turn at an authored game, and the table does not play him yet", active)
+	offered, err := w.table.Offered(&handplay.OfferedInput{Player: core.EntityID(guard)})
+	if err != nil {
+		return "", "", fmt.Errorf("tableplay: %w", err)
 	}
-	return nil
+	var candidates []string
+	for _, name := range offered {
+		at := slices.IndexFunc(rules.Play.Moves, func(m game.Move) bool { return m.Name == name })
+		if at < 0 || !rules.Play.Moves[at].OnTurn {
+			continue
+		}
+		if slices.ContainsFunc(rules.Verbs, func(v handplay.MoveVerbs) bool { return v.Move == name }) {
+			continue
+		}
+		candidates = append(candidates, name)
+	}
+	switch len(candidates) {
+	case 0:
+		return "", "no default move: the game offers him no on-turn move that moves no piece", nil
+	case 1:
+		if _, _, err := w.movePlayable(candidates[0]); err != nil {
+			return "", fmt.Sprintf("no default move he can make: %s", err), nil
+		}
+		return candidates[0], "", nil
+	}
+
+	return "", fmt.Sprintf("no default move: the game offers him %d (%s) and no answer chooses between them",
+		len(candidates), strings.Join(candidates, ", ")), nil
 }
