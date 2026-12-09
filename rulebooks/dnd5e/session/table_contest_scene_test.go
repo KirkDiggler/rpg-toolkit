@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -84,40 +85,86 @@ games:
 }
 
 // newContestScene is the table site with the contest played at its first table:
-// alice and bob sit, alice holds the button, the guards' purses are empty
+// alice and bob sit (carol, who stands by the table and sits nowhere, is the
+// bystander), alice holds the button, the guards' purses are empty
 // (placeholder) so neither is dealt in, and alice deals. The next move is alice's.
 func newContestScene(t *testing.T) *tableScene {
 	t.Helper()
-	s, err := launchTableScene(t, 100, drunkStatus...)
-	require.NoError(t, err)
-	s.useTheContest()
+
+	return newContestSceneWith(t, contestSeats{bob: true})
+}
+
+// contestSeats is who is at a contest scene: bob sits beside alice, and the
+// guards are dealt in (their purses are 300 copper, placeholder) or not.
+type contestSeats struct {
+	bob, guards bool
+}
+
+// newContestSceneWith is [newContestScene] for the seats given.
+func newContestSceneWith(t *testing.T, seats contestSeats) *tableScene {
+	t.Helper()
+	s := cheatSite(t, cheatStake, drunkStatus...)
+	s.useTheContest(seats.guards)
 	s.script()
-	for _, member := range []string{"alice", "bob"} {
+	sitting := []string{"alice"}
+	if seats.bob {
+		sitting = append(sitting, "bob")
+	}
+	for _, member := range sitting {
 		_, err := s.rawMove(member, session.TableMoveSit)
 		require.NoError(t, err)
 	}
 	s.sess.byID["sess"].Tables[0].Button = "alice"
-	_, err = s.rawMove("alice", session.TableMoveDeal)
+	_, err := s.rawMove("alice", session.TableMoveDeal)
 	require.NoError(t, err, "positive first: the contest is dealt, and the first go is alice's")
 
 	return s
 }
 
 // useTheContest swaps the first table's game for the contest, and empties each
-// guard's purse (placeholder: they are not dealt in).
-func (s *tableScene) useTheContest() {
+// guard's purse (placeholder: they are not dealt in), or fills it with 300
+// copper when the guards play.
+func (s *tableScene) useTheContest(guards bool) {
 	s.t.Helper()
 	stored := s.sess.byID["sess"]
 	settings := stored.Tables[0].Settings
 	settings.Game = tableplay.Game{ID: "drinking-contest", Name: "The drinking contest (placeholder)", Authored: contestRules()}
 	settings.Cheats = nil
+	purse := currency.Money{}
+	if guards {
+		purse = currency.FromCopper(300)
+	}
 	for i := range settings.Seats {
-		settings.Seats[i].Purse = currency.Money{}
+		settings.Seats[i].Purse = purse
 	}
 	made, err := tableplay.NewSitting(context.Background(), &tableplay.NewSittingInput{Settings: settings})
 	require.NoError(s.t, err)
 	stored.Tables[0] = made.Data
 	for i := range stored.NPCs {
-		stored.NPCs[i].Wallet = currency.Money{}
+		stored.NPCs[i].Wallet = purse
 	}
+}
+
+// loadedStatusView is the names of the conditions a stored sheet's status view
+// shows, as the host reads it.
+func loadedStatusView(t *testing.T, chars *fakeCharacters, member string) ([]string, error) {
+	t.Helper()
+	stored, err := chars.GetCharacter(context.Background(), member)
+	if err != nil {
+		return nil, err
+	}
+	loaded, err := character.Load(context.Background(), stored)
+	if err != nil {
+		return nil, err
+	}
+	view, err := loaded.StatusView(&character.StatusViewInput{})
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(view.View.Conditions))
+	for _, c := range view.View.Conditions {
+		names = append(names, c.Name)
+	}
+
+	return names, nil
 }
