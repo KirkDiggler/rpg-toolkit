@@ -103,9 +103,10 @@ func (m *Manager) callOffTablesInFights(ctx context.Context, scope *writeScope) 
 		}
 		scope.data.Tables[i] = out.Data
 		scope.touched = true
-		// The record names a member as the actor of a step: the first seat in a
-		// fight, who did nothing at the table.
-		units, err := tableStepUnits(sitting.Settings.ID, fighting[0], out.Steps)
+		// The record names a member as the actor of a step, and the act shows it
+		// to every seat: the table's first seat in seat order, whoever fights,
+		// so a seat out of sight of the fight learns nothing of who is in it.
+		units, err := tableStepUnits(sitting.Settings.ID, sittingMembers(sitting)[0], out.Steps)
 		if err != nil {
 			return err
 		}
