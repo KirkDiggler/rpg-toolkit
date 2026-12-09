@@ -29,10 +29,15 @@ import (
 
 // drawLog is one seed's record.
 type drawLog struct {
-	Seed   int      `json:"seed"`
-	Draws  []string `json:"draws"`
-	Hands  []string `json:"hands"`
-	Wallet string   `json:"wallet"`
+	Seed  int      `json:"seed"`
+	Draws []string `json:"draws"`
+	Hands []string `json:"hands"`
+	// Steps is every step of every verb in order, with what it carries and who
+	// it is told to, its View left out (a step's view differs by design: a guard's
+	// cup is visible during his wait); Wallets is every verb's wallet changes.
+	Steps   []string `json:"steps"`
+	Wallets []string `json:"wallets"`
+	Wallet  string   `json:"wallet"`
 }
 
 // stream is the one seeded stream every die of a seed is drawn from.
@@ -112,6 +117,19 @@ func (h *harnessTeller) Tell(_ context.Context, in *tableplay.Telling) (*tablepl
 	return &tableplay.Told{Answer: json.RawMessage(answer)}, nil
 }
 
+// noteSteps writes down the steps and wallet changes of one verb, in order, with
+// each step's audience, and the sitting's cup left out.
+func (l *drawLog) noteSteps(steps []tableplay.Step, wallets []tableplay.WalletChange) {
+	for _, st := range steps {
+		told, recordOnly := st.Told, st.RecordOnly
+		st.View = tableplay.View{}
+		raw, _ := json.Marshal(st)
+		l.Steps = append(l.Steps, fmt.Sprintf("%s told=%v record=%v", raw, told, recordOnly))
+	}
+	raw, _ := json.Marshal(wallets)
+	l.Wallets = append(l.Wallets, string(raw))
+}
+
 // runSeed plays hands of one seed and returns what it drew and ended with.
 func runSeed(t *testing.T, seed, hands int) drawLog {
 	t.Helper()
@@ -166,6 +184,7 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 				out.Draws = append(out.Draws, "deal refused: "+err.Error())
 				break
 			}
+			out.noteSteps(d.Steps, d.Wallets)
 			apply(d.Wallets)
 			data = reload(d.Data)
 			record(data)
@@ -185,11 +204,13 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 		if wantsWatch && names["watch"] {
 			w, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Data: data, Member: who, Checker: checker, Door: door})
 			require.NoError(t, err)
+			out.noteSteps(w.Steps, w.Wallets)
 			apply(w.Wallets)
 			data = reload(w.Data)
 		}
 		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: who, Roller: rolls, At: clock, Door: door})
 		require.NoError(t, err)
+		out.noteSteps(rolled.Steps, rolled.Wallets)
 		data = reload(rolled.Data)
 		if acts.next(100) <= 30 {
 			offered, err = tableplay.ViewFor(data, who)
@@ -200,6 +221,7 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 						Data: data, Member: who, Index: 0, Face: acts.next(6), Checker: checker, Teller: teller, Door: door,
 					})
 					require.NoError(t, err)
+					out.noteSteps(tr.Steps, tr.Wallets)
 					apply(tr.Wallets)
 					data = reload(tr.Data)
 				}
@@ -207,6 +229,7 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 		}
 		shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: data, Member: who, At: clock.Add(3 * time.Second), Door: door})
 		require.NoError(t, err)
+		out.noteSteps(shown.Steps, shown.Wallets)
 		data = reload(shown.Data)
 		after, err := tableplay.ViewOf(data)
 		require.NoError(t, err)
@@ -226,9 +249,52 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 			Data: data, Member: who, Picks: picks, Roller: rolls, Teller: teller, Checker: checker, Door: door,
 		}, clock.Add(4*time.Second))
 		require.NoError(t, err)
+		out.noteSteps(kept.Steps, kept.Wallets)
 		apply(kept.Wallets)
 		data = reload(kept.Data)
 		record(data)
+	}
+	raw, _ := json.Marshal(wallet)
+	out.Wallet = string(raw)
+	return out
+}
+
+// runLastLeaves plays the case the table once stuck on: ONE player is dealt in
+// against the guards and leaves at once, so the hand settles inside the leave
+// (at the tag the guards had finished in the deal and the leave settled it; now
+// the leave plays them through, nobody being seated to nudge). The two sides'
+// steps fall in different verbs here by design, so it compares the draws, the
+// hand's result and the wallets, not the steps.
+func runLastLeaves(t *testing.T, seed int) drawLog {
+	t.Helper()
+	out := drawLog{Seed: -seed}
+	rolls := &stream{state: uint32(seed)*2654435761 + 9, log: &out}
+	teller := &harnessTeller{rng: &stream{state: uint32(seed)*40503 + 11, log: &out}, log: &out}
+	checker := streamChecker{s: rolls}
+	settings := messHall()
+	settings.Game.RollBeatSeconds = 3
+	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn", UsesPerHand: 2}}
+	settings.Cheats = []string{"Palm"}
+	data := newTable(t, settings, "ana")
+	door := doorFor(data, map[string]int{"ana": 400})
+	wallet := map[string]int{}
+	dealt, err := sideDeal(&tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: rolls, Teller: teller, Checker: checker}, time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	for _, c := range dealt.Wallets {
+		wallet[c.Member] += c.Delta
+	}
+	door.apply(dealt.Wallets)
+	left, err := sideLeave(&tableplay.LeaveInput{Data: dealt.Data, Member: "ana", Door: door, Roller: rolls, Teller: teller, Checker: checker}, time.Date(2026, 12, 8, 9, 0, 1, 0, time.UTC))
+	require.NoError(t, err)
+	for _, c := range left.Wallets {
+		wallet[c.Member] += c.Delta
+	}
+	view, err := tableplay.ViewOf(left.Data)
+	require.NoError(t, err)
+	require.Nil(t, view.Hand, "the hand is settled, not left open")
+	for i := 0; i < left.Data.Hands; i++ {
+		raw, _ := json.Marshal(left.Data.Results[i])
+		out.Hands = append(out.Hands, string(raw))
 	}
 	raw, _ := json.Marshal(wallet)
 	out.Wallet = string(raw)
@@ -250,9 +316,11 @@ func TestDifferentialDump(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { require.NoError(t, f.Close()) }()
 	for seed := 1; seed <= seeds; seed++ {
-		line, err := json.Marshal(runSeed(t, seed, 3))
-		require.NoError(t, err)
-		_, err = f.Write(append(line, '\n'))
-		require.NoError(t, err)
+		for _, log := range []drawLog{runSeed(t, seed, 3), runLastLeaves(t, seed)} {
+			line, err := json.Marshal(log)
+			require.NoError(t, err)
+			_, err = f.Write(append(line, '\n'))
+			require.NoError(t, err)
+		}
 	}
 }

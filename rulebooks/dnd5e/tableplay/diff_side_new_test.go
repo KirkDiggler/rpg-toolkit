@@ -20,3 +20,8 @@ func sideKeep(in *tableplay.KeepInput, at time.Time) (*tableplay.KeepOutput, err
 	in.At = at
 	return playedKeep(ctx(), in)
 }
+
+func sideLeave(in *tableplay.LeaveInput, at time.Time) (*tableplay.LeaveOutput, error) {
+	in.At = at
+	return playedLeave(ctx(), in)
+}
