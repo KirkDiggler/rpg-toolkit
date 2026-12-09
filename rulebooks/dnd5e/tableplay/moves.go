@@ -94,6 +94,17 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	if err := w.refuseSeat(in.Member); err != nil {
 		return nil, err
 	}
+	// A MARKED SEAT'S WATCH IS ROLLED THROUGH THE CHECKER at this deal, so a deal
+	// that would roll one with no Checker is refused before anything changes.
+	// Judged from the seats that would be tried (a seat that then cannot pay
+	// still refuses it: the host always hands the Checker it has).
+	if in.Checker == nil {
+		for _, seat := range dealCandidates(w.data) {
+			if held, _ := w.watchNext(string(seat)); held > 0 && !isGuard(w.data.Settings, string(seat)) {
+				return nil, fmt.Errorf("%w: Deal: %s is marked to watch, and no Checker was given", ErrNilInput, seat)
+			}
+		}
+	}
 	stake := w.data.Settings.Stake.Copper
 	var in2 []core.EntityID
 	dealerIn := false
@@ -168,6 +179,9 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 		if err := w.stepFor(Step{Kind: StepNotDealt, Seat: member}, sight{}); err != nil {
 			return nil, err
 		}
+	}
+	if err := w.watchMarked(ctx, in.Checker); err != nil {
+		return nil, err
 	}
 	if err := w.finish(ctx, in.Roller, in.Checker); err != nil {
 		return nil, err

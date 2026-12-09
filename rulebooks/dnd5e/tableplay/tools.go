@@ -10,6 +10,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
@@ -426,9 +427,23 @@ func CallOff(ctx context.Context, in *CallOffInput) (*CallOffOutput, error) {
 	if err != nil {
 		return nil, err
 	}
+	// THE WATCH A SEAT WAS MARKED FOR IS REFUNDED WITH HIS STAKE: read before the
+	// hand ends, from the game's own `watch-marked`, which only a watch rolled at the
+	// deal from a mark raises (a watch pressed mid-hand does not).
+	var refunded []core.EntityID
+	for _, seat := range hand.Seats {
+		if n, err := w.table.Score(scoreWatchMarked, seat.Seat); err == nil && n > 0 {
+			refunded = append(refunded, seat.Seat)
+		}
+	}
 	called, err := w.table.CallOff(&handplay.CallOffInput{Stake: w.data.Settings.Stake.Copper})
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %w", err)
+	}
+	for _, seat := range refunded {
+		if _, err := w.table.AddToSeatScore(&handplay.AddToScoreInput{Player: seat, Score: scoreWatchNext, Amount: 1}); err != nil {
+			return nil, fmt.Errorf("tableplay: %w", err)
+		}
 	}
 	for _, r := range called.Returns {
 		w.pay(string(r.Seat), r.Amount)

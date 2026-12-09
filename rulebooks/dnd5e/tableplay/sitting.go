@@ -88,6 +88,13 @@ func openTable(d SittingData) (*handplay.Table, error) {
 			return nil, invalidData("the sitting is in the old shape, with a game dealt before the table counted each seat's rolls (it holds no %q score); the game's scores are the one record of it, and it is not migrated", scoreRolls)
 		}
 	}
+	// A GAME DEALT BEFORE THE TABLE KEPT A MARK TO WATCH THE NEXT HAND holds no
+	// `watch-next` score: refused by name too, as the one above (rpg-project#1640).
+	if d.Play.Game != nil {
+		if _, ok := d.Play.Game.PerPlayer[scoreWatchNext]; !ok {
+			return nil, invalidData("the sitting is in the old shape, with a game dealt before the table kept each seat's mark to watch the next hand (it holds no %q score); the game's scores are the one record of it, and it is not migrated", scoreWatchNext)
+		}
+	}
 	for i, seat := range d.Seats {
 		if seat == "" {
 			return nil, invalidData("seat %d is the zero ID", i)
@@ -426,6 +433,13 @@ func (w *work) takeOff(ctx context.Context, member string, roller Roller, checke
 		w.data.SittingOut = slices.Delete(w.data.SittingOut, i, i+1)
 		if len(w.data.SittingOut) == 0 {
 			w.data.SittingOut = nil
+		}
+	}
+	// A PLAYER WHO LEAVES LOSES HIS MARK to watch the next hand: sitting again, he
+	// is not marked.
+	if held, ok := w.watchNext(member); ok && held > 0 {
+		if _, err := w.table.AddToSeatScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: scoreWatchNext, Amount: -held}); err != nil {
+			return fmt.Errorf("tableplay: %w", err)
 		}
 	}
 	var events []handplay.Event

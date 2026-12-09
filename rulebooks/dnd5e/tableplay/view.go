@@ -36,6 +36,12 @@ type View struct {
 	// never on ViewOf or on a step's view: no view carries another seat's offers.
 	Offered []OfferedMove `json:"offered,omitempty"`
 
+	// WatchingNext is true when the viewer's own seat is marked to watch the next
+	// hand (it pressed Watch between hands). It is set only by ViewFor, for the
+	// seat's own mark, and never on ViewOf or on a step's view: no view says
+	// another seat is marked.
+	WatchingNext bool `json:"watching_next,omitempty"`
+
 	Last *HandResult  `json:"last,omitempty"` // the newest result, while no hand is open; nil once the next hand is dealt
 	Past []HandResult `json:"past,omitempty"` // every kept result, newest first: on a read (ViewOf) only, never on a step
 }
@@ -165,6 +171,7 @@ func ViewFor(data SittingData, viewer string) (View, error) {
 	if view.Offered, err = offeredTo(data, table, viewer); err != nil {
 		return View{}, err
 	}
+	view.WatchingNext = markedToWatchNext(data, table, viewer)
 
 	return view, nil
 }
@@ -213,6 +220,13 @@ func offeredTo(data SittingData, table *handplay.Table, viewer string) ([]Offere
 		out = append(out, nudge)
 	}
 	handOpen := table != nil && func() bool { _, err := table.Hand(); return err == nil }()
+	// BETWEEN HANDS Watch marks the seat to watch the next one: offered while
+	// the game holds a mark for him that is not raised, as the verb accepts it.
+	if !handOpen {
+		if held, ok := nextWatchHeld(table, member); ok && held == 0 {
+			out = append(out, OfferedMove{Name: moveWatch, Sends: moveWatch})
+		}
+	}
 	sittingOut := slices.Contains(data.SittingOut, viewer)
 	// Deal refuses a closed table, an open hand, a dealer sitting out and fewer
 	// than two seats to deal in (judged from the sitting, as Deal judges it; the
@@ -228,6 +242,34 @@ func offeredTo(data SittingData, table *handplay.Table, viewer string) ([]Offere
 	out = append(out, OfferedMove{Name: moveLeave, Sends: moveLeave})
 
 	return out, nil
+}
+
+// nextWatchHeld is the seat's mark to watch the next hand, and whether the game
+// holds one for him: not before the first deal, and not for a seat that has not
+// sat at the game.
+func nextWatchHeld(table *handplay.Table, member core.EntityID) (int, bool) {
+	if table == nil {
+		return 0, false
+	}
+	n, err := table.Score(scoreWatchNext, member)
+	if err != nil {
+		return 0, false
+	}
+
+	return n, true
+}
+
+// markedToWatchNext is whether the viewer's OWN seat is marked to watch the
+// next hand. Only ViewFor asks, and only for the viewer himself: another seat's
+// mark is told to no one.
+func markedToWatchNext(data SittingData, table *handplay.Table, viewer string) bool {
+	member := core.EntityID(viewer)
+	if viewer == "" || isGuard(data.Settings, viewer) || !slices.Contains(data.Seats, member) {
+		return false
+	}
+	held, ok := nextWatchHeld(table, member)
+
+	return ok && held > 0
 }
 
 // handMovesOf is the game's own list for a seat in the open hand.

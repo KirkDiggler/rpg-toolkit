@@ -27,6 +27,15 @@ const (
 	scoreWatch = "watch"
 	scoreRolls = "rolls" // each seat's rolls this hand: what a telling's `roll` reads
 
+	// scoreWatchNext is a seat's mark to watch the NEXT hand. It is not per hand:
+	// it is raised between hands and kept until a hand is dealt that the seat
+	// plays, so it survives the game's NextHand (rpg-project#1640).
+	scoreWatchNext = "watch-next"
+
+	// scoreWatchMarked says a seat's watch THIS hand was rolled from his mark (not
+	// pressed mid-hand), so a hand called off can give that watch back.
+	scoreWatchMarked = "watch-marked"
+
 	costStake = "stake"
 
 	moveRoll  = "roll"
@@ -101,6 +110,8 @@ func rulesOf(s Settings) (handplay.Rules, error) {
 		{Name: scorePot},
 		{Name: scoreWatch, PerPlayer: true, PerHand: true},
 		{Name: scoreRolls, PerPlayer: true, PerHand: true},
+		{Name: scoreWatchNext, PerPlayer: true},
+		{Name: scoreWatchMarked, PerPlayer: true, PerHand: true},
 	}
 	verbs := []handplay.MoveVerbs{
 		{Move: moveRoll, Verb: handplay.VerbRoll, From: []string{placeCold}, To: placeCup},

@@ -117,6 +117,12 @@ type WatchOutput struct {
 // returns ErrNilInput (a nil Checker included), ErrNotSeated (also for a seat
 // not in the open hand), ErrGuardSeat, ErrNoHand, and ErrAlreadyWatching; each
 // refusal comes before any roll.
+//
+// BETWEEN HANDS Watch rolls nothing and tells nobody: it marks the member to
+// watch the NEXT hand, once (the game's `watch-next` score), and Deal rolls it
+// (rpg-project#1640). ErrNoHand is then returned only for a seat the game holds
+// no mark for: the table has dealt no hand yet, or the seat has not sat at the
+// game. ErrAlreadyWatching says the mark is already raised.
 func Watch(ctx context.Context, in *WatchInput) (*WatchOutput, error) {
 	if in == nil || in.Member == "" || in.Checker == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: Watch", ErrNilInput)
@@ -131,6 +137,9 @@ func Watch(ctx context.Context, in *WatchInput) (*WatchOutput, error) {
 	if err := w.refuseSeat(in.Member); err != nil {
 		return nil, err
 	}
+	if !w.handOpen() {
+		return w.markNext(in.Member)
+	}
 	hand, err := w.hand()
 	if err != nil {
 		return nil, err
@@ -143,6 +152,71 @@ func Watch(ctx context.Context, in *WatchInput) (*WatchOutput, error) {
 	}
 
 	return &WatchOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+}
+
+// watchNext is [nextWatchHeld] for the work's table.
+func (w *work) watchNext(member string) (int, bool) {
+	return nextWatchHeld(w.table, core.EntityID(member))
+}
+
+// markNext raises the member's mark to watch the next hand. It rolls nothing and
+// writes one [StepWatchNext], told to the marker alone, so no step carries the mark
+// to another seat.
+func (w *work) markNext(member string) (*WatchOutput, error) {
+	held, ok := w.watchNext(member)
+	if !ok {
+		return nil, fmt.Errorf("%w: the game holds no mark for %s yet (nothing is dealt, or the seat has not sat at the game)", ErrNoHand, member)
+	}
+	if held > 0 {
+		return nil, fmt.Errorf("%w: %s is already marked to watch the next hand", ErrAlreadyWatching, member)
+	}
+	if _, err := w.table.AddToSeatScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: scoreWatchNext, Amount: 1}); err != nil {
+		return nil, fmt.Errorf("tableplay: %w", err)
+	}
+
+	// TOLD TO THE MARKER ALONE: the step's view is his own sight of the table,
+	// and no step, view or record carries the mark to another seat.
+	if err := w.stepFor(Step{Kind: StepWatchNext, Seat: member, Told: []string{member}}, sight{viewer: member}); err != nil {
+		return nil, err
+	}
+
+	return &WatchOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
+}
+
+// watchMarked rolls the watch of every player dealt into the hand who marked
+// himself to watch it, in table order, and spends each mark. It is made after the
+// stakes and before anyone's go (a guard's first roll is not yet down), through the
+// one [work.watch] a mid-hand watch uses. A seat not dealt in is not in the hand,
+// so his mark is kept for the hand he plays. A guard is never marked.
+func (w *work) watchMarked(ctx context.Context, checker Checker) error {
+	hand, err := w.hand()
+	if err != nil {
+		return err
+	}
+	for _, seat := range hand.Seats {
+		member := string(seat.Seat)
+		if isGuard(w.data.Settings, member) {
+			continue
+		}
+		held, ok := w.watchNext(member)
+		if !ok || held <= 0 {
+			continue
+		}
+		if checker == nil {
+			return fmt.Errorf("%w: Deal: %s is marked to watch, and no Checker was given", ErrNilInput, member)
+		}
+		if err := w.watch(ctx, member, checker); err != nil {
+			return err
+		}
+		if _, err := w.table.AddToScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: scoreWatchNext, Amount: -held}); err != nil {
+			return fmt.Errorf("tableplay: %w", err)
+		}
+		if _, err := w.table.AddToScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: scoreWatchMarked, Amount: 1}); err != nil {
+			return fmt.Errorf("tableplay: %w", err)
+		}
+	}
+
+	return nil
 }
 
 // TurnInput is the input to Turn. Index is into the faces under the member's

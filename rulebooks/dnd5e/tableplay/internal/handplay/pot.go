@@ -202,3 +202,39 @@ func (t *Table) AddToScore(in *AddToScoreInput) (*Output, error) {
 		return nil
 	})
 }
+
+// AddToSeatScore changes a per-player score of the game by Amount for a player
+// who has sat at it, at any time, with or without a hand open, through the game's
+// own Add: how a seat's mark for the next hand is raised, spent and dropped (it is
+// not a hand's score, and a seat sitting out of the open hand holds one). It
+// returns ErrNilInput, ErrNotNow when nothing is dealt yet, and ErrBadScore, naming
+// the reason, for a score the game does not define, a shared score, or a player who
+// has not sat at the game; a refusal changes nothing.
+func (t *Table) AddToSeatScore(in *AddToScoreInput) (*Output, error) {
+	if in == nil {
+		return nil, fmt.Errorf("%w: AddToSeatScore", ErrNilInput)
+	}
+	if t.game == nil {
+		return nil, notNow("AddToSeatScore needs a game dealt")
+	}
+	var def *game.Score
+	for i := range t.rules.Play.Scores {
+		if t.rules.Play.Scores[i].Name == in.Score {
+			def = &t.rules.Play.Scores[i]
+		}
+	}
+	switch {
+	case def == nil:
+		return nil, fmt.Errorf("%w: the game has no score %q", ErrBadScore, in.Score)
+	case !def.PerPlayer:
+		return nil, fmt.Errorf("%w: %q is a shared score, and this changes a player's", ErrBadScore, in.Score)
+	case !slices.Contains(t.game.ToData().Seated, in.Player):
+		return nil, fmt.Errorf("%w: %q has not sat at this game", ErrBadScore, in.Player)
+	}
+	return t.run("AddToSeatScore", false, func(*[]Event) error {
+		if _, err := t.game.Add(&game.AddInput{Score: in.Score, Player: in.Player, Amount: in.Amount}); err != nil {
+			return leave("AddToSeatScore", err)
+		}
+		return nil
+	})
+}
