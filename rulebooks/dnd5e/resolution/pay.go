@@ -25,6 +25,12 @@ type PayInput struct {
 	// Monster is the payer when it is a monster.
 	Monster *monster.Data
 
+	// Others are the other participants of the scene, as [CheckInput.Others]:
+	// whoever keeps up a status or spell on the payer (the cleric whose Bless
+	// the payer carries) must stand here, or the status has no live owner and
+	// the payment is refused (ErrBadParticipant). [CanPay] takes the same.
+	Others []Participant
+
 	// Cost is the price, compiled above this package exactly as the door's.
 	// Nil is free. Its PayerID must name the one sheet above (ErrNoPayer
 	// otherwise).
@@ -71,9 +77,9 @@ func Pay(ctx context.Context, in *PayInput) (*PayOutput, error) {
 	}
 
 	surf := newSurface(events.NewEventBus())
-	// The same one-creature attach every roll of a skill starts from, with no
-	// Others: the cast is the payer alone.
-	attached, err := attachChecker(ctx, surf, in.Character, in.Monster, nil)
+	// The same attach every roll of a skill starts from: the payer, and
+	// whoever is handed in beside them.
+	attached, err := attachChecker(ctx, surf, in.Character, in.Monster, in.Others)
 	if err != nil {
 		return nil, err
 	}
