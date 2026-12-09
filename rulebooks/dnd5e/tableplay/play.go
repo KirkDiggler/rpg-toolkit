@@ -18,14 +18,6 @@ import (
 // makes any offered move that does nothing to pieces.
 const movePlay = "play"
 
-// SaveAsk is a request for one seat's saving throw: the ability it is made
-// with, from the game's own ask key `save:<ability>`. There is no difficulty:
-// the game holds it and judges the total.
-type SaveAsk struct {
-	Member  string
-	Ability string
-}
-
 // PlayInput is the input to Play.
 type PlayInput struct {
 	Data   SittingData
@@ -41,25 +33,11 @@ type PlayInput struct {
 	// carries out his answer. Nil: no seat answers.
 	Teller Teller
 
-	// Checker rolls the save the move asks. Nil is ErrNilInput: a move that
-	// plays here always asks.
-	Checker Checker
-
-	// Statuses is asked for the status the move's failure gives, when the game
-	// names one. Nil is fine for a game that names none; for a game that does, a
-	// move that gives one with no Statuses is ErrNilInput, refused before the
-	// save is rolled.
-	Statuses Statuses
-
 	// Host is what every request the verb makes is asked of: one seam for the
-	// rolls, the payments and the statuses. When it is given it is judged at once
-	// (a kind the game names that it does not list is ErrBadSettings) and the old
-	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	// rolls, the payments and the statuses. It is required (ErrNilInput) and judged
+	// at once: a kind the game or the table names that it does not list is
+	// ErrBadSettings, by name.
 	Host Host
-
-	// Door takes every coin the verb pays out, and is read for each guard's coin.
-	// Nil is ErrNilInput.
-	Door Door
 }
 
 // PlayOutput is the result of Play.
@@ -73,32 +51,34 @@ type PlayOutput struct {
 }
 
 // Play makes one move of an authored game for a player: any move the game
-// offers the seat now that does nothing to pieces and asks a saving throw
-// (`save:<ability>`). The save is rolled through the Checker for its total, the
-// total is answered to the game, and the game judges it: whatever the game does
-// with an answer (it may put the seat out) it does, and the table adds nothing.
-// Steps: saved (public: the seat, the move and the save's total), save_working (the
-// Checker's working, told to the saver alone, when it wrote one), then what the game did
-// with it, then the go passing, then a ready hand settles.
+// offers the seat now that does nothing to pieces and asks a request (a read: a
+// saving throw, say). The host reads it for a total, the total is answered to the
+// game, and the game judges it: whatever the game does with an answer (it may put
+// the seat out) it does, and the table adds nothing. Every change the move's
+// failing may ask is put to the host as "would you?" BEFORE the roll, and made
+// after. Steps: saved (public: the seat, the move and the total), save_working (the
+// host's working, told to the roller alone, when it wrote one), then what the game
+// did with it, then the go passing, then a ready hand settles.
 //
-// It returns ErrNilInput (a nil Checker included), ErrNotSeated, ErrGuardSeat,
+// It returns ErrNilInput (a nil Host included), ErrNotSeated, ErrGuardSeat,
 // ErrNoHand, ErrNotOffered unless the game offers the move to the seat now,
-// ErrNotPlayable for a move that moves pieces or asks anything but a save. Every
-// refusal comes before the save is rolled, and a failing verb changes nothing. A
-// status the host refuses to give is no failure of the verb: the failed save
-// stands, and the refusal is a record-only step.
+// ErrNotPlayable for a move that moves pieces or asks nothing, ErrRefused when the
+// host would not make a change the move may ask (nothing was rolled), and
+// ErrBadSettings, by name, for a kind the host does not answer. Every refusal comes
+// before the roll, and a failing verb changes nothing. A change the host refuses
+// or faults on after the roll is no failure of the verb: the failed save stands,
+// the record says so in a fixed sentence, and a fault is on the output.
 func Play(ctx context.Context, in *PlayInput) (*PlayOutput, error) {
-	if in == nil || in.Member == "" || in.Move == "" || missingChecker(in.Host, in.Checker) || missingDoor(in.Host, in.Door) {
+	if in == nil || in.Member == "" || in.Move == "" || in.Host == nil {
 		return nil, fmt.Errorf("%w: Play", ErrNilInput)
 	}
-	host, explicit := resolve(in.Host, in.Checker, in.Door, in.Statuses)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
 	w.at = in.At
 	w.teller = in.Teller
-	if err := w.begin(ctx, host, explicit); err != nil {
+	if err := w.begin(ctx, in.Host); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {

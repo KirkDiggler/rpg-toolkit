@@ -10,36 +10,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
 )
 
-// GiveStatus is one status the table asks its host to give: to whom, which
-// (the name the game writes, as the site declares it) and why.
-type GiveStatus struct {
-	// Member is the seat that gets the status.
-	Member string
-	// Status is the status's name, as the game writes it. The table never builds
-	// or holds the status, and reads no part of its name.
-	Status string
-	// Why is the reason, in words: the game and the move that put the seat out.
-	Why string
-}
-
-// Statuses is the host's side of a status a game gives: the table asks, and the
-// host gives it through the one machinery it already gives every status with. It
-// is handed in like the Door and speaks tableplay's own types. A status outlasts
-// the game, and is never a copy the game holds. It is the old seam, bridged into
-// the one [Host] by [HostOf]: a give_status change is a Give.
-//
-// A GIVE IS PROVISIONAL UNTIL THE VERB RETURNS, as a Door's Pay is: the table
-// cannot take a Give back, and a verb can fail after it (a guard's go, a later
-// ask). The host applies what its Statuses took only when the verb returns
-// without error, and drops it when the verb returns an error. An error from Give
-// is the host's refusal, and does NOT end the verb: the failed save stands (the
-// seat is out), and the refusal is written as a record-only [StepStatusRefused]
-// with its reason. An error that is no refusal (the host's store failing) is
-// treated the same, for failing the verb would let the seat roll again.
-type Statuses interface {
-	Give(ctx context.Context, in *GiveStatus) error
-}
-
 // effectsOn are the requests the game's effects make when this move's ask fails,
 // for the member: the kind and the body as the game wrote them (the table reads
 // no part of a body), with the run's other members and the reason in words.

@@ -55,34 +55,6 @@ type Situation struct {
 	Entity string `json:"entity,omitempty"`
 }
 
-// SkillAsk is a request for one seat's skill roll.
-type SkillAsk struct {
-	Member  string
-	Skill   string
-	Imposed []Situation
-}
-
-// WorsenAsk is a request to re-make a standing roll at disadvantage.
-type WorsenAsk struct {
-	Score     Score
-	Situation Situation
-}
-
-// Checker is the check seam, handed in like Roller. It rolls with the host's
-// dice and speaks tableplay's own types, so tableplay imports no check engine.
-// An error from it ends the verb with that error wrapped and changes nothing.
-type Checker interface {
-	// RollSkill rolls the seat's skill for a total, with no difficulty.
-	RollSkill(ctx context.Context, in *SkillAsk) (*Score, error)
-	// Worsen re-makes a standing roll at disadvantage.
-	Worsen(ctx context.Context, in *WorsenAsk) (*Score, error)
-	// Passive is the seat's passive Perception.
-	Passive(ctx context.Context, member string) (int, error)
-	// RollSave rolls the seat's saving throw with the ability asked, for a
-	// total: no difficulty is passed, for the game judges the total.
-	RollSave(ctx context.Context, in *SaveAsk) (*Score, error)
-}
-
 func both(member string) Situation { return Situation{Name: bothName, Entity: member} }
 
 // stepFor puts a step on the story with the view as one audience sees it.
@@ -99,18 +71,14 @@ func (w *work) stepFor(st Step, who sight) error {
 
 // WatchInput is the input to Watch.
 type WatchInput struct {
-	Data    SittingData
-	Member  string
-	Checker Checker
+	Data   SittingData
+	Member string
 
 	// Host is what every request the verb makes is asked of: one seam for the
-	// rolls, the payments and the statuses. When it is given it is judged at once
-	// (a kind the game names that it does not list is ErrBadSettings) and the old
-	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	// rolls, the payments and the statuses. It is required (ErrNilInput) and judged
+	// at once: a kind the game or the table names that it does not list is
+	// ErrBadSettings, by name.
 	Host Host
-
-	// Door is read for each guard's coin, which the steps' views show. Nil is ErrNilInput.
-	Door Door
 }
 
 // WatchOutput is the result of Watch.
@@ -133,15 +101,14 @@ type WatchOutput struct {
 // no mark for: the table has dealt no hand yet, or the seat has not sat at the
 // game. ErrAlreadyWatching says the mark is already raised.
 func Watch(ctx context.Context, in *WatchInput) (*WatchOutput, error) {
-	if in == nil || in.Member == "" || missingChecker(in.Host, in.Checker) || missingDoor(in.Host, in.Door) {
+	if in == nil || in.Member == "" || in.Host == nil {
 		return nil, fmt.Errorf("%w: Watch", ErrNilInput)
 	}
-	host, explicit := resolve(in.Host, in.Checker, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, host, explicit); err != nil {
+	if err := w.begin(ctx, in.Host); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {
@@ -232,25 +199,20 @@ func (w *work) watchMarked(ctx context.Context) error {
 // TurnInput is the input to Turn. Index is into the faces under the member's
 // cup.
 type TurnInput struct {
-	Data    SittingData
-	Member  string
-	Index   int
-	Face    int
-	Checker Checker
+	Data   SittingData
+	Member string
+	Index  int
+	Face   int
 
 	// Teller tells each guard who beat the cheat who turned (caught). Nil
 	// tells nobody.
 	Teller Teller
 
 	// Host is what every request the verb makes is asked of: one seam for the
-	// rolls, the payments and the statuses. When it is given it is judged at once
-	// (a kind the game names that it does not list is ErrBadSettings) and the old
-	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	// rolls, the payments and the statuses. It is required (ErrNilInput) and judged
+	// at once: a kind the game or the table names that it does not list is
+	// ErrBadSettings, by name.
 	Host Host
-
-	// Door takes every coin and every use the verb pays, and says paid or
-	// refused. Nil is ErrNilInput: this verb can pay or pay out.
-	Door Door
 }
 
 // TurnOutput is the result of Turn.
@@ -280,15 +242,14 @@ type TurnOutput struct {
 // cheat as many times this hand as the game allows), and the leaf's ErrBadPick
 // or ErrBadFace wrapped. Every refusal comes before any roll.
 func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
-	if in == nil || in.Member == "" || missingChecker(in.Host, in.Checker) || missingDoor(in.Host, in.Door) {
+	if in == nil || in.Member == "" || in.Host == nil {
 		return nil, fmt.Errorf("%w: Turn", ErrNilInput)
 	}
-	host, explicit := resolve(in.Host, in.Checker, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, host, explicit); err != nil {
+	if err := w.begin(ctx, in.Host); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {
@@ -418,7 +379,7 @@ func (w *work) watch(ctx context.Context, member string) error {
 	if watching(w.table, member) {
 		return fmt.Errorf("%w: %s", ErrAlreadyWatching, member)
 	}
-	ask := &SkillAsk{Member: member, Skill: "perception"}
+	ask := &skillRoll{Member: member, Skill: "perception"}
 	made, err := w.made(member)
 	if err != nil {
 		return err
@@ -573,7 +534,7 @@ func (w *work) cheat(ctx context.Context, member string, index, face int) error 
 	if err != nil {
 		return err
 	}
-	ask := &SkillAsk{Member: member, Skill: skill}
+	ask := &skillRoll{Member: member, Skill: skill}
 	if watching {
 		ask.Imposed = []Situation{both(member)}
 	}

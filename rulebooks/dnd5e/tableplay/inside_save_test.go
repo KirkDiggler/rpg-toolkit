@@ -40,7 +40,4 @@ func (kindsOnly) Would(context.Context, *Request) (*Verdict, error) {
 }
 func (kindsOnly) Do(context.Context, *Request) (*Done, error) { return nil, errors.New("kinds only") }
 
-var (
-	allKinds Lister = kindsOnly{}
-	anyHost  Host   = kindsOnly{}
-)
+var anyHost Host = kindsOnly{}

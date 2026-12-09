@@ -421,7 +421,6 @@ func (s *DoorSuite) TestAVerbThatPaysOrPaysOutNeedsADoor() {
 	data := newTable(s.T(), messHall(), "ana")
 	dealt, _ := dealtAna(s.T())
 	r := newRoller(s.T())
-	c := newChecker(s.T())
 	for name, run := range map[string]func() error{
 		"Deal": func() error {
 			_, err := playedDeal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Roller: r})
@@ -432,7 +431,7 @@ func (s *DoorSuite) TestAVerbThatPaysOrPaysOutNeedsADoor() {
 			return err
 		},
 		"Turn": func() error {
-			_, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Data: dealt, Member: "ana", Host: tableplay.HostOf(c, nil, nil)})
+			_, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Data: dealt, Member: "ana"})
 			return err
 		},
 		"Leave": func() error {
@@ -558,7 +557,7 @@ func (s *DoorSuite) TestADoorThatCannotSayWhatItHoldsFailsTheVerbAndChangesNothi
 	}
 }
 
-// R1: a nil Door is ErrNilInput, with nothing changed, for each verb that tells
+// R1: a nil Host is ErrNilInput, with nothing changed, for each verb that tells
 // a step and pays nothing; the same call with a Door succeeds.
 func (s *DoorSuite) TestAVerbThatTellsAStepNeedsADoorToo() {
 	between := newTable(s.T(), messHall(), "ana")
@@ -576,39 +575,39 @@ func (s *DoorSuite) TestAVerbThatTellsAStepNeedsADoorToo() {
 		run  func(data tableplay.SittingData, door tableplay.Door) error
 	}{
 		{"Roll", dealt, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: d, Member: "ana", At: rolledAt, Host: tableplay.HostOf(nil, door, nil), Roller: newRoller(s.T(), rollCall{5, 6, []int{1, 2, 3, 4, 5}, nil})})
+			_, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: d, Member: "ana", At: rolledAt, Host: hostIfDoor(nil, door), Roller: newRoller(s.T(), rollCall{5, 6, []int{1, 2, 3, 4, 5}, nil})})
 			return err
 		}},
 		{"Show", rolled.Data, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: d, Member: "ana", Host: tableplay.HostOf(nil, door, nil)})
+			_, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: d, Member: "ana", Host: hostIfDoor(nil, door)})
 			return err
 		}},
 		{"Watch", dealt, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Data: d, Member: "ana", Host: tableplay.HostOf(checker, door, nil)})
+			_, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Data: d, Member: "ana", Host: hostIfDoor(checker, door)})
 			return err
 		}},
 		{"Sit", between, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: d, Member: "bo", Host: tableplay.HostOf(nil, door, nil)})
+			_, err := tableplay.Sit(ctx(), &tableplay.SitInput{Data: d, Member: "bo", Host: hostIfDoor(nil, door)})
 			return err
 		}},
 		{"SitOut", between, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Data: d, Member: "ana", Out: true, Host: tableplay.HostOf(nil, door, nil)})
+			_, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Data: d, Member: "ana", Out: true, Host: hostIfDoor(nil, door)})
 			return err
 		}},
 		{"Bar", between, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Bar(ctx(), &tableplay.BarInput{Data: d, Member: "cy", Host: tableplay.HostOf(nil, door, nil)})
+			_, err := tableplay.Bar(ctx(), &tableplay.BarInput{Data: d, Member: "cy", Host: hostIfDoor(nil, door)})
 			return err
 		}},
 		{"Unbar", between, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Unbar(ctx(), &tableplay.BarInput{Data: d, Member: "cy", Host: tableplay.HostOf(nil, door, nil)})
+			_, err := tableplay.Unbar(ctx(), &tableplay.BarInput{Data: d, Member: "cy", Host: hostIfDoor(nil, door)})
 			return err
 		}},
 		{"Close", between, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Close(ctx(), &tableplay.CloseInput{Data: d, Host: tableplay.HostOf(nil, door, nil)})
+			_, err := tableplay.Close(ctx(), &tableplay.CloseInput{Data: d, Host: hostIfDoor(nil, door)})
 			return err
 		}},
 		{"Reopen", between, func(d tableplay.SittingData, door tableplay.Door) error {
-			_, err := tableplay.Reopen(ctx(), &tableplay.CloseInput{Data: d, Host: tableplay.HostOf(nil, door, nil)})
+			_, err := tableplay.Reopen(ctx(), &tableplay.CloseInput{Data: d, Host: hostIfDoor(nil, door)})
 			return err
 		}},
 	}
@@ -685,4 +684,14 @@ func (s *DoorSuite) TestADoorThatAnswersHoldsWithNothingIsRefusedByName() {
 	s.Contains(err.Error(), "the Door answered nothing")
 	s.Nil(out)
 	s.Equal(before, marshal(s.T(), data))
+}
+
+// hostIfDoor is a Host over a Door and a Checker, or no Host at all when there is
+// no Door: a verb needs a Host, and a test that leaves it out hands none.
+func hostIfDoor(c tableplay.Checker, d tableplay.Door) tableplay.Host {
+	if d == nil {
+		return nil
+	}
+
+	return tableplay.HostOf(c, d, nil)
 }

@@ -39,26 +39,11 @@ type DealInput struct {
 	// best two.
 	Teller Teller
 
-	// Checker rolls a guard's Perception and a guard's turn, the same seam a
-	// player's Watch and Turn use. Nil is fine until an answer needs it; the
-	// verb is then refused (ErrNilInput) and changes nothing.
-	Checker Checker
-
-	// Statuses is asked for the status an authored game gives when a guard's
-	// save fails in this verb's go. Nil is fine for a game that gives none; for
-	// a game that does, a guard's move that may give one with no Statuses is
-	// ErrNilInput, refused before the save is rolled.
-	Statuses Statuses
-
 	// Host is what every request the verb makes is asked of: one seam for the
-	// rolls, the payments and the statuses. When it is given it is judged at once
-	// (a kind the game names that it does not list is ErrBadSettings) and the old
-	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	// rolls, the payments and the statuses. It is required (ErrNilInput) and judged
+	// at once: a kind the game or the table names that it does not list is
+	// ErrBadSettings, by name.
 	Host Host
-
-	// Door takes every coin and every use the verb pays, and says paid or
-	// refused. Nil is ErrNilInput: this verb can pay or pay out.
-	Door Door
 }
 
 // DealOutput is the result of Deal.
@@ -85,20 +70,19 @@ type DealOutput struct {
 // leave fewer than two, no hand is opened and no error is returned: the seats
 // that sat out are told, and no coin moves. A roller error is returned wrapped.
 func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
-	if in == nil || in.Member == "" || in.Roller == nil || missingDoor(in.Host, in.Door) {
+	if in == nil || in.Member == "" || in.Roller == nil || in.Host == nil {
 		return nil, fmt.Errorf("%w: Deal", ErrNilInput)
 	}
-	if err := needsChecker(in.Teller, !missingChecker(in.Host, in.Checker), "Deal"); err != nil {
+	if err := needsChecker(in.Teller, in.Host, "Deal"); err != nil {
 		return nil, err
 	}
-	host, explicit := resolve(in.Host, in.Checker, in.Door, in.Statuses)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
 	w.at = in.At
 	w.teller = in.Teller
-	if err := w.begin(ctx, host, explicit); err != nil {
+	if err := w.begin(ctx, in.Host); err != nil {
 		return nil, err
 	}
 	if w.data.Closed {
@@ -114,7 +98,7 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 	// that would roll one with no Checker is refused before anything changes.
 	// Judged from the seats that would be tried (a seat that then cannot pay
 	// still refuses it: the host always hands the Checker it has).
-	if missingChecker(in.Host, in.Checker) {
+	if in.Host == nil {
 		for _, seat := range dealCandidates(w.data) {
 			if held, _ := w.watchNext(string(seat)); held > 0 && !isGuard(w.data.Settings, string(seat)) {
 				return nil, fmt.Errorf("%w: Deal: %s is marked to watch, and no Checker was given", ErrNilInput, seat)
@@ -234,13 +218,10 @@ type RollInput struct {
 	At time.Time
 
 	// Host is what every request the verb makes is asked of: one seam for the
-	// rolls, the payments and the statuses. When it is given it is judged at once
-	// (a kind the game names that it does not list is ErrBadSettings) and the old
-	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	// rolls, the payments and the statuses. It is required (ErrNilInput) and judged
+	// at once: a kind the game or the table names that it does not list is
+	// ErrBadSettings, by name.
 	Host Host
-
-	// Door is read for each guard's coin, which the steps' views show. Nil is ErrNilInput.
-	Door Door
 }
 
 // RollOutput is the result of Roll.
@@ -259,15 +240,14 @@ type RollOutput struct {
 // ErrNotShown while a roll is still under the cup, and the leaf's ErrMustKeep
 // wrapped, returned before the roller is asked when faces are already showing.
 func Roll(ctx context.Context, in *RollInput) (*RollOutput, error) {
-	if in == nil || in.Member == "" || in.Roller == nil || missingDoor(in.Host, in.Door) {
+	if in == nil || in.Member == "" || in.Roller == nil || in.Host == nil {
 		return nil, fmt.Errorf("%w: Roll", ErrNilInput)
 	}
-	host, explicit := resolve(in.Host, nil, in.Door, nil)
 	w, hand, err := loadForPlay(in.Data, in.Member)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, host, explicit); err != nil {
+	if err := w.begin(ctx, in.Host); err != nil {
 		return nil, err
 	}
 	if w.data.Cup != nil {
@@ -312,20 +292,11 @@ type KeepInput struct {
 	// best two.
 	Teller Teller
 
-	// Checker rolls a guard's Perception and a guard's turn, the same seam a
-	// player's Watch and Turn use. Nil is fine until an answer needs it; the
-	// verb is then refused (ErrNilInput) and changes nothing.
-	Checker Checker
-
 	// Host is what every request the verb makes is asked of: one seam for the
-	// rolls, the payments and the statuses. When it is given it is judged at once
-	// (a kind the game names that it does not list is ErrBadSettings) and the old
-	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	// rolls, the payments and the statuses. It is required (ErrNilInput) and judged
+	// at once: a kind the game or the table names that it does not list is
+	// ErrBadSettings, by name.
 	Host Host
-
-	// Door takes every coin and every use the verb pays, and says paid or
-	// refused. Nil is ErrNilInput: this verb can pay or pay out.
-	Door Door
 }
 
 // KeepOutput is the result of Keep.
@@ -345,20 +316,19 @@ type KeepOutput struct {
 // ErrNotSeated, ErrGuardSeat, ErrNoHand, ErrNotYourTurn, ErrNotShown while a roll is still under the cup, and the leaf's
 // ErrMustRoll, ErrBadPick and ErrKeepTooFew wrapped.
 func Keep(ctx context.Context, in *KeepInput) (*KeepOutput, error) {
-	if in == nil || in.Member == "" || in.Roller == nil || missingDoor(in.Host, in.Door) {
+	if in == nil || in.Member == "" || in.Roller == nil || in.Host == nil {
 		return nil, fmt.Errorf("%w: Keep", ErrNilInput)
 	}
-	if err := needsChecker(in.Teller, !missingChecker(in.Host, in.Checker), "Keep"); err != nil {
+	if err := needsChecker(in.Teller, in.Host, "Keep"); err != nil {
 		return nil, err
 	}
-	host, explicit := resolve(in.Host, in.Checker, in.Door, nil)
 	w, hand, err := loadForPlay(in.Data, in.Member)
 	if err != nil {
 		return nil, err
 	}
 	w.at = in.At
 	w.teller = in.Teller
-	if err := w.begin(ctx, host, explicit); err != nil {
+	if err := w.begin(ctx, in.Host); err != nil {
 		return nil, err
 	}
 	if w.data.Cup != nil {
@@ -410,13 +380,10 @@ type ShowInput struct {
 	At time.Time
 
 	// Host is what every request the verb makes is asked of: one seam for the
-	// rolls, the payments and the statuses. When it is given it is judged at once
-	// (a kind the game names that it does not list is ErrBadSettings) and the old
-	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	// rolls, the payments and the statuses. It is required (ErrNilInput) and judged
+	// at once: a kind the game or the table names that it does not list is
+	// ErrBadSettings, by name.
 	Host Host
-
-	// Door is read for each guard's coin, which the steps' views show. Nil is ErrNilInput.
-	Door Door
 }
 
 // ShowOutput is the result of Show.
@@ -433,15 +400,14 @@ type ShowOutput struct {
 // ErrNoCup unless the cup is this member's, and ErrBeatNotPassed while At is
 // before the roll's time plus the beat.
 func Show(ctx context.Context, in *ShowInput) (*ShowOutput, error) {
-	if in == nil || in.Member == "" || missingDoor(in.Host, in.Door) {
+	if in == nil || in.Member == "" || in.Host == nil {
 		return nil, fmt.Errorf("%w: Show", ErrNilInput)
 	}
-	host, explicit := resolve(in.Host, nil, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, host, explicit); err != nil {
+	if err := w.begin(ctx, in.Host); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {

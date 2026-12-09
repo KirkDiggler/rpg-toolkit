@@ -80,11 +80,10 @@ func TestPlayRefusesAGuardSeat(t *testing.T) {
 func TestPlayRefusesNilInputs(t *testing.T) {
 	data, _ := contestPlayers(t, nil)
 	cases := map[string]*tableplay.PlayInput{
-		"no input":   nil,
-		"no member":  {Data: data, Move: contestMove, Checker: newSaveChecker(t, nil), Door: openDoor()},
-		"no move":    {Data: data, Member: "alice", Checker: newSaveChecker(t, nil), Door: openDoor()},
-		"no door":    {Data: data, Member: "alice", Move: contestMove, Checker: newSaveChecker(t, nil)},
-		"no checker": {Data: data, Member: "alice", Move: contestMove, Door: openDoor()},
+		"no input":  nil,
+		"no member": {Data: data, Move: contestMove, Host: tableplay.HostOf(newSaveChecker(t, nil), openDoor(), nil)},
+		"no move":   {Data: data, Member: "alice", Host: tableplay.HostOf(newSaveChecker(t, nil), openDoor(), nil)},
+		"no host":   {Data: data, Member: "alice", Move: contestMove},
 	}
 	for name, in := range cases {
 		t.Run(name, func(t *testing.T) {

@@ -39,20 +39,11 @@ type PlayOnInput struct {
 	// best two.
 	Teller Teller
 
-	// Checker rolls a guard's Perception and a guard's turn, the same seam a
-	// player's Watch and Turn use.
-	Checker Checker
-
 	// Host is what every request the verb makes is asked of: one seam for the
-	// rolls, the payments and the statuses. When it is given it is judged at once
-	// (a kind the game names that it does not list is ErrBadSettings) and the old
-	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	// rolls, the payments and the statuses. It is required (ErrNilInput) and judged
+	// at once: a kind the game or the table names that it does not list is
+	// ErrBadSettings, by name.
 	Host Host
-
-	// Door takes every coin and every use the verb pays, and says paid or
-	// refused. Nil is ErrNilInput. Beyond the coin read every verb makes, the
-	// nudge asks it only what a guard's cheat asks.
-	Door Door
 }
 
 // PlayOnOutput is the result of PlayOn.
@@ -80,20 +71,19 @@ type PlayOnOutput struct {
 // (a guard is not a member who nudges), and the errors a guard's go can end
 // with (a roller, teller, checker or Door error, ErrBadAnswer).
 func PlayOn(ctx context.Context, in *PlayOnInput) (*PlayOnOutput, error) {
-	if in == nil || in.Member == "" || in.Roller == nil || missingDoor(in.Host, in.Door) {
+	if in == nil || in.Member == "" || in.Roller == nil || in.Host == nil {
 		return nil, fmt.Errorf("%w: PlayOn", ErrNilInput)
 	}
-	if err := needsChecker(in.Teller, !missingChecker(in.Host, in.Checker), "PlayOn"); err != nil {
+	if err := needsChecker(in.Teller, in.Host, "PlayOn"); err != nil {
 		return nil, err
 	}
-	host, explicit := resolve(in.Host, in.Checker, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
 	w.teller = in.Teller
 	w.at = in.At
-	if err := w.begin(ctx, host, explicit); err != nil {
+	if err := w.begin(ctx, in.Host); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {

@@ -109,7 +109,7 @@ func insideWork(t *testing.T, settings Settings, first string) (*work, *insideDo
 	data.Button = core.EntityID(first)
 	w, err := load(data)
 	require.NoError(t, err)
-	require.NoError(t, w.begin(context.Background(), HostOf(nil, door, nil), false))
+	require.NoError(t, w.begin(context.Background(), HostOf(nil, door, nil)))
 	opened, err := w.openHand(context.Background(), w.data.Seats, settings.Stake.Copper)
 	require.NoError(t, err)
 	require.NoError(t, w.record(opened, "ana"))

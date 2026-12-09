@@ -310,14 +310,10 @@ type SitInput struct {
 	Teller Teller
 
 	// Host is what every request the verb makes is asked of: one seam for the
-	// rolls, the payments and the statuses. When it is given it is judged at once
-	// (a kind the game names that it does not list is ErrBadSettings) and the old
-	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	// rolls, the payments and the statuses. It is required (ErrNilInput) and judged
+	// at once: a kind the game or the table names that it does not list is
+	// ErrBadSettings, by name.
 	Host Host
-
-	// Door is read for each guard's coin, which the steps' views show. Nil is
-	// ErrNilInput.
-	Door Door
 }
 
 // SitOutput is the result of Sit.
@@ -332,15 +328,14 @@ type SitOutput struct {
 // the member holds a seat (a guard's included), and ErrTableFull when eight
 // seats are taken. Steps: sat.
 func Sit(ctx context.Context, in *SitInput) (*SitOutput, error) {
-	if in == nil || in.Member == "" || missingDoor(in.Host, in.Door) {
+	if in == nil || in.Member == "" || in.Host == nil {
 		return nil, fmt.Errorf("%w: Sit", ErrNilInput)
 	}
-	host, explicit := resolve(in.Host, nil, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, host, explicit); err != nil {
+	if err := w.begin(ctx, in.Host); err != nil {
 		return nil, err
 	}
 	if w.data.Closed {
@@ -388,26 +383,11 @@ type LeaveInput struct {
 	// best two.
 	Teller Teller
 
-	// Checker rolls a guard's Perception and a guard's turn, the same seam a
-	// player's Watch and Turn use. Nil is fine until an answer needs it; the
-	// verb is then refused (ErrNilInput) and changes nothing.
-	Checker Checker
-
-	// Statuses is asked for the status an authored game gives when a guard's
-	// save fails in this verb's go. Nil is fine for a game that gives none; for
-	// a game that does, a guard's move that may give one with no Statuses is
-	// ErrNilInput, refused before the save is rolled.
-	Statuses Statuses
-
 	// Host is what every request the verb makes is asked of: one seam for the
-	// rolls, the payments and the statuses. When it is given it is judged at once
-	// (a kind the game names that it does not list is ErrBadSettings) and the old
-	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	// rolls, the payments and the statuses. It is required (ErrNilInput) and judged
+	// at once: a kind the game or the table names that it does not list is
+	// ErrBadSettings, by name.
 	Host Host
-
-	// Door takes every coin and every use the verb pays, and says paid or
-	// refused. Nil is ErrNilInput: this verb can pay or pay out.
-	Door Door
 }
 
 // LeaveOutput is the result of Leave.
@@ -427,20 +407,19 @@ type LeaveOutput struct {
 // settles. It returns ErrNilInput (a nil Roller included), ErrNotSeated, and
 // ErrGuardSeat for a guard's seat.
 func Leave(ctx context.Context, in *LeaveInput) (*LeaveOutput, error) {
-	if in == nil || in.Member == "" || in.Roller == nil || missingDoor(in.Host, in.Door) {
+	if in == nil || in.Member == "" || in.Roller == nil || in.Host == nil {
 		return nil, fmt.Errorf("%w: Leave", ErrNilInput)
 	}
-	if err := needsChecker(in.Teller, !missingChecker(in.Host, in.Checker), "Leave"); err != nil {
+	if err := needsChecker(in.Teller, in.Host, "Leave"); err != nil {
 		return nil, err
 	}
-	host, explicit := resolve(in.Host, in.Checker, in.Door, in.Statuses)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
 	w.at = in.At
 	w.teller = in.Teller
-	if err := w.begin(ctx, host, explicit); err != nil {
+	if err := w.begin(ctx, in.Host); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {
@@ -503,14 +482,10 @@ type SitOutInput struct {
 	Out    bool
 
 	// Host is what every request the verb makes is asked of: one seam for the
-	// rolls, the payments and the statuses. When it is given it is judged at once
-	// (a kind the game names that it does not list is ErrBadSettings) and the old
-	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	// rolls, the payments and the statuses. It is required (ErrNilInput) and judged
+	// at once: a kind the game or the table names that it does not list is
+	// ErrBadSettings, by name.
 	Host Host
-
-	// Door is read for each guard's coin, which the steps' views show. Nil is
-	// ErrNilInput.
-	Door Door
 }
 
 // SitOutOutput is the result of SitOut.
@@ -526,15 +501,14 @@ type SitOutOutput struct {
 // error. It returns ErrNilInput, ErrNotSeated and ErrGuardSeat. Steps: sat_out
 // or sat_in.
 func SitOut(ctx context.Context, in *SitOutInput) (*SitOutOutput, error) {
-	if in == nil || in.Member == "" || missingDoor(in.Host, in.Door) {
+	if in == nil || in.Member == "" || in.Host == nil {
 		return nil, fmt.Errorf("%w: SitOut", ErrNilInput)
 	}
-	host, explicit := resolve(in.Host, nil, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, host, explicit); err != nil {
+	if err := w.begin(ctx, in.Host); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {

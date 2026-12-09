@@ -335,29 +335,6 @@ func TestAHostThatScribblesOnARequestChangesNothingOfTheGame(t *testing.T) {
 	assert.JSONEq(t, `{"ability":"constitution"}`, string(view.Game.Authored.Play.Moves[0].Ask.Body), "and so does the game the sitting holds")
 }
 
-// A HOST MADE OF THE OLD SEAMS IS JUDGED AS THE OLD SEAMS WERE: a seam left nil
-// answers nothing, and a verb that does not need it is not refused for it (a
-// Roll needs only a Door), while one that does is ErrNilInput, not a refusal by
-// kind. It is what lets the old fixtures fold into one Host with nothing changed.
-func TestAHostOfTheOldSeamsIsJudgedAsTheOldSeamsWere(t *testing.T) {
-	data := dealtPalm(t, palmTable(2, ""))
-	door := tableplay.HostOf(nil, openDoor(), nil)
-
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Data: data, Member: "ana", At: rolledAt, Roller: newRoller(t, rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}), Host: door,
-	})
-	require.NoError(t, err, "positive first: a Roll needs only a Door, and a Door is all this host holds")
-	assert.NotNil(t, rolled)
-
-	_, err = tableplay.Watch(ctx(), &tableplay.WatchInput{Data: data, Member: "ana", Host: door})
-	require.ErrorIs(t, err, tableplay.ErrNilInput, "a Watch needs a Checker, which this host does not hold")
-	assert.Contains(t, err.Error(), "Watch")
-
-	checker := newChecker(t)
-	_, err = tableplay.Watch(ctx(), &tableplay.WatchInput{Data: data, Member: "ana", Host: tableplay.HostOf(checker, nil, nil)})
-	require.ErrorIs(t, err, tableplay.ErrNilInput, "and a verb needs a Door too")
-}
-
 // A DO THAT FAULTS (an error that is no refusal: a store down, a context
 // cancelled) leaves the failed save standing, as a refusal does, for failing the
 // verb would hand out a second roll. The record carries a FIXED sentence naming

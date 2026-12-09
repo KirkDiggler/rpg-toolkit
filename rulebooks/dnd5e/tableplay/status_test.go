@@ -173,19 +173,22 @@ func TestALaterRefusalInTheSameVerbCannotUndoAnEarlierFailure(t *testing.T) {
 	assert.Len(t, d.checker.asks, 3, "three saves in all: alice's, guard-a's and guard-b's")
 }
 
-func TestAMoveThatGivesAStatusNeedsStatusesBeforeAnythingIsRolled(t *testing.T) {
+func TestAMoveThatGivesAStatusNeedsAHostThatAnswersTheKindBeforeAnythingIsRolled(t *testing.T) {
 	data, _ := contestPlayers(t, tipsyOnFail)
 	before := marshal(t, data)
-	out, checker, err := drinkGiving(t, data, "alice", nil, 1)
-	require.ErrorIs(t, err, tableplay.ErrNilInput)
-	assert.Contains(t, err.Error(), contestStatus, "the reason names the status")
+	checker := newSaveChecker(t, map[string][]int{"alice": {1}})
+	lacking := newRecordingHost(tableplay.HostOf(checker, openDoor(), &giveLog{})).without(tableplay.KindGiveStatus)
+	out, err := drinkVia(t, data, "alice", lacking)
+	require.ErrorIs(t, err, tableplay.ErrBadSettings)
+	assert.Contains(t, err.Error(), `"`+tableplay.KindGiveStatus+`"`, "the reason names the kind")
 	assert.Nil(t, out)
 	assert.Empty(t, checker.asks, "no save was rolled")
 	assert.Equal(t, before, marshal(t, data))
 
-	// a game that names no status needs none.
+	// a game that names no status needs no host that gives one.
 	plain, _ := contestPlayers(t, nil)
-	_, _, err = drinkGiving(t, plain, "alice", nil, 1)
+	plainHost := newRecordingHost(tableplay.HostOf(newSaveChecker(t, map[string][]int{"alice": {1}}), openDoor(), nil)).without(tableplay.KindGiveStatus)
+	_, err = drinkVia(t, plain, "alice", plainHost)
 	require.NoError(t, err)
 }
 

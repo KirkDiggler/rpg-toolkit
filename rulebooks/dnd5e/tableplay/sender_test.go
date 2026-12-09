@@ -575,23 +575,23 @@ func (s *TableSenderSuite) TestAVerbGivenATellerAndNoCheckerRollsNothing() {
 	fresh := newTable(s.T(), messHall(), "ana")
 	for name, run := range map[string]func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error{
 		"Deal": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
-			_, err := playedDeal(ctx(), &tableplay.DealInput{Data: fresh, Member: "ana", Host: tableplay.HostOf(c, doorFor(fresh, map[string]int{"ana": 1000}), nil), Roller: r, Teller: t})
+			_, err := playedDeal(ctx(), &tableplay.DealInput{Data: fresh, Member: "ana", Host: hostCD(c, doorFor(fresh, map[string]int{"ana": 1000})), Roller: r, Teller: t})
 			return err
 		},
 		"Keep": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
-			_, err := playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: data, Member: "ana", Picks: keepAll(), Roller: r, Teller: t})
+			_, err := playedKeep(ctx(), &tableplay.KeepInput{Host: hostCD(c, openDoor()), Data: data, Member: "ana", Picks: keepAll(), Roller: r, Teller: t})
 			return err
 		},
 		"Leave": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
-			_, err := playedLeave(ctx(), &tableplay.LeaveInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: data, Member: "ana", Roller: r, Teller: t})
+			_, err := playedLeave(ctx(), &tableplay.LeaveInput{Host: hostCD(c, openDoor()), Data: data, Member: "ana", Roller: r, Teller: t})
 			return err
 		},
 		"FoldSeat": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
-			_, err := playedFoldSeat(ctx(), &tableplay.FoldSeatInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: data, Member: "ana", Roller: r, Teller: t})
+			_, err := playedFoldSeat(ctx(), &tableplay.FoldSeatInput{Host: hostCD(c, openDoor()), Data: data, Member: "ana", Roller: r, Teller: t})
 			return err
 		},
 		"Unseat": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
-			_, err := playedUnseat(ctx(), &tableplay.UnseatInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: data, Member: "ana", Roller: r, Teller: t})
+			_, err := playedUnseat(ctx(), &tableplay.UnseatInput{Host: hostCD(c, openDoor()), Data: data, Member: "ana", Roller: r, Teller: t})
 			return err
 		},
 	} {
@@ -612,4 +612,15 @@ func (s *TableSenderSuite) TestAVerbGivenATellerAndNoCheckerRollsNothing() {
 			s.NotErrorIs(run(nil, nil, &countingRoller{}), tableplay.ErrNilInput, "and with no Teller no Checker is needed")
 		})
 	}
+}
+
+// hostCD is a Host over a Door and a Checker; with no Checker it does not list a
+// roll, so a verb that needs one is refused for want of it.
+func hostCD(c tableplay.Checker, d tableplay.Door) tableplay.Host {
+	h := newRecordingHost(tableplay.HostOf(c, d, nil))
+	if c == nil {
+		return h.without(tableplay.KindSkillCheck)
+	}
+
+	return h
 }
