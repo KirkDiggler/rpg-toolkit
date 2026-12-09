@@ -73,19 +73,19 @@ func failStatusIn(rules handplay.Rules, move string) (string, bool) {
 	return "", false
 }
 
-// checkStatusEffects refuses a give-status effect the table could not carry out,
-// so none is silently dropped: it must be on a move's ask failing, for the player,
+// checkStatusEffects refuses every effect the table could not carry out, so none
+// is silently dropped: one of any kind but give-status (named by its kind), and a
+// give-status effect that is not on a move's ask failing, for the player,
 // with a status named in an object body, and at most one to a move. Scaffolding:
 // see requestGiveStatus.
 func checkStatusEffects(rules handplay.Rules) error {
 	seen := map[string]bool{}
 	for i, e := range rules.Play.On {
-		if e.Request.Kind != requestGiveStatus {
-			continue
-		}
 		at := fmt.Sprintf("Play.On[%d]", i)
 		var body giveStatusBody
 		switch {
+		case e.Request.Kind != requestGiveStatus:
+			return fmt.Errorf("%w: %s asks for %q, and the table carries out only %q", ErrBadSettings, at, e.Request.Kind, requestGiveStatus)
 		case e.Moment != game.AskFailed || e.Move == "" || e.To != game.ThePlayer:
 			return fmt.Errorf("%w: %s gives a status, which the table carries out only for the player on a named move's ask failing (moment %q, move %q, to %q)",
 				ErrBadSettings, at, e.Moment, e.Move, e.To)
