@@ -585,7 +585,7 @@ func tableStepUnits(table, mover string, steps []tableplay.Step) ([]encounter.Tr
 // recorded; a closed encounter refuses a train, so a closed run passes false
 // (the coins still move and the sittings still drop the players).
 func (m *Manager) leaveTables(
-	ctx context.Context, scope *writeScope, leavers []string, held *pendingSheets, tell bool,
+	ctx context.Context, scope *writeScope, leavers []string, held *pendingSheets, tell bool, at time.Time,
 ) error {
 	ordered := append([]string(nil), leavers...)
 	sort.Strings(ordered)
@@ -621,7 +621,7 @@ func (m *Manager) leaveTables(
 				teller = tableTeller{enc: scope.enc, dice: dice}
 			}
 			out, err := tableplay.Leave(ctx, &tableplay.LeaveInput{
-				Data: scope.data.Tables[i], Member: leaver, Roller: dice, Teller: teller,
+				Data: scope.data.Tables[i], Member: leaver, Roller: dice, At: at, Teller: teller,
 				Checker: &tableChecker{scope: scope, sheets: sheets, held: held, dice: dice},
 				Door:    &tableDoor{scope: scope, sheets: sheets, held: held},
 			})
