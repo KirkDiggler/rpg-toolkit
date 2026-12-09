@@ -43,3 +43,11 @@ func (s *statusSuite) TestAMarkNeedsAnEndByTheRuleAStatusWithChangesFollows() {
 	s.refused(`{"name":"Drunk (placeholder)"}`, "a status that changes nothing needs an end: write maintenance, what ends it")
 	s.refused(`{"name":"Drunk (placeholder)","maintenance":[]}`, "maintenance: needs at least one rule, or the status would never end")
 }
+
+// A mark says itself in words: it changes nothing, and it says its end.
+func (s *statusSuite) TestAMarkSaysItselfInWords() {
+	out, err := s.say("drunk", drunkMark)
+	s.Require().NoError(err)
+	s.Equal("Drunk (placeholder)", out.Name)
+	s.Equal("Drunk (placeholder): changes nothing while it is held. It ends at the next rest. A second giving is ignored.", out.Sentence)
+}
