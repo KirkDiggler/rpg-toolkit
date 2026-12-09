@@ -464,6 +464,19 @@ var machineBeatWords = []BeatWord{
 		Short: "on being told {id} about someone, once for each telling",
 		Long: "when {who} is told {id} about someone, once for each telling, however many the note is about, " +
 			"even a note already held; the one named is the speaker when the note is about them, otherwise the first it is about"},
+	// A STATUS GIVEN OR ENDED (rpg-project#1656): the creature's own machine
+	// hears at once, in the verb that changed its sheet. The one the beat is
+	// about is the giver when one is known; a row on it may pick (answer).
+	{Word: statusGivenPrefix, Written: writtenOn, Open: SlotStatus, Names: true, Picks: true, Label: "is given the status {id}",
+		Args:  []Arg{argOpen(SlotStatus)},
+		About: "the one who gave it, when there is one",
+		Short: "on being given the status {id}",
+		Long:  "when {who} is given the status {id}, in the very verb that gave it"},
+	{Word: statusEndedPrefix, Written: writtenOn, Open: SlotStatus, Names: true, Picks: true, Label: "loses the status {id}",
+		Args:  []Arg{argOpen(SlotStatus)},
+		About: "the one who ended it, when there is one",
+		Short: "on losing the status {id}",
+		Long:  "when {who} loses the status {id}, in the very verb that ended it"},
 	{Word: "clock:world", Written: writtenOn, Label: "a round of world time",
 		Short: "on each round of world time",
 		Long:  "on each round of world time (out of a fight)"},

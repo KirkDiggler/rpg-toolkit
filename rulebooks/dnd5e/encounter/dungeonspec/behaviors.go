@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -656,7 +657,18 @@ func roomBehaviorVocabulary(s *SingleRoomSpec) (machine.Vocabulary, error) {
 	for _, topic := range sortedKeys(grantedTopicsOf(s)) {
 		topics = append(topics, encounter.TopicID(topic))
 	}
-	vocab, err := encounter.BehaviorVocabulary(&encounter.BehaviorVocabularyInput{Facts: facts, Clocks: clocks, Topics: topics})
+	// A STEP MAY WAIT ON A STATUS GIVEN OR ENDED (rpg-project#1656): the site's
+	// own statuses and, with the names handed in, the rulebook's conditions.
+	// The sentence an unreadable id gets is [statusGuards]'.
+	var statusIDs []string
+	for id := range s.Statuses {
+		statusIDs = append(statusIDs, id)
+	}
+	for id := range s.conditions {
+		statusIDs = append(statusIDs, id)
+	}
+	sort.Strings(statusIDs)
+	vocab, err := encounter.BehaviorVocabulary(&encounter.BehaviorVocabularyInput{Facts: facts, Clocks: clocks, Topics: topics, Statuses: statusIDs})
 	if err != nil {
 		return machine.Vocabulary{}, err
 	}
@@ -1205,6 +1217,13 @@ func statusGuards(s *SingleRoomSpec, add errSink) {
 		for _, state := range sortedKeys(recipe.States) {
 			for i, t := range recipe.States[state].Transitions {
 				at := fmt.Sprintf("behaviorDefinitions.%s.recipe.states.%s.transitions[%d].when", id, state, i)
+				onAt := fmt.Sprintf("behaviorDefinitions.%s.recipe.states.%s.transitions[%d].on", id, state, i)
+				for _, prefix := range []string{encounter.StatusGivenBeat, encounter.StatusEndedBeat} {
+					if name, ok := strings.CutPrefix(string(t.On), prefix); ok && name != "" && !readableStatus(declared, s.conditions, name) {
+						add(onAt, fmt.Sprintf("`%s%s` names a status this site does not declare: %s%s", prefix, name, declaredStatusList(declared),
+							nearestConditionsSuffix(s.conditions, name)))
+					}
+				}
 				for _, name := range guardStatuses(t.When) {
 					if !readableStatus(declared, s.conditions, name) {
 						add(at, fmt.Sprintf("`status:%s` names a status this site does not declare: %s%s", name, declaredStatusList(declared),

@@ -91,6 +91,13 @@ const (
 	// `topic:<id>` (rpg-project#1413): landed for every telling of that topic
 	// by a line's row, and for a note new to its holder.
 	topicBeatPrefix = "topic:"
+	// statusGivenPrefix and statusEndedPrefix prefix the beats a creature's own
+	// machine hears at once when a status is given to it or ends on it
+	// (rpg-project#1656, ruling 38 on rpg-project#851): `status_given:<id>` and
+	// `status_ended:<id>`, a site status's id or a rulebook condition's. The
+	// world's moments, landed by [Encounter.LandStatusChanges].
+	statusGivenPrefix = StatusGivenBeat
+	statusEndedPrefix = StatusEndedBeat
 	// beatClock prefixes a clock's round: `clock:world`, `clock:fight`,
 	// `clock:bell:<prop>`, or an area clock's name.
 	beatClock = "clock:"
@@ -528,7 +535,7 @@ func (e *Encounter) react(id MemberID, b wakeBeat, scope *machine.ScopeLeaf) err
 		return nil
 	}
 	now := uint64(e.clock.ToData().HighWater)
-	if b.Beat != beatBarred && b.Beat != beatApproached {
+	if b.Beat != beatBarred && b.Beat != beatApproached && !isStatusBeat(b.Beat) {
 		observed, err := e.landMoment(m, worldMoment(b.Beat, ev, now, ev.Subject), &landWith{})
 		// A SIGHTING IS THE ONE OBSERVED BEAT THAT MAY THEN ACT (rpg-project#989,
 		// the operator's ruling of 2026-11-30). Observe refuses a firing pick
@@ -725,3 +732,10 @@ func wakeBeatsFrom(in []WakeBeatData) []wakeBeat {
 
 	return out
 }
+
+// The two spellings of the status beats an author writes (rpg-project#1656),
+// exported so the site compiler judges the id after them.
+const (
+	StatusGivenBeat = "status_given:"
+	StatusEndedBeat = "status_ended:"
+)

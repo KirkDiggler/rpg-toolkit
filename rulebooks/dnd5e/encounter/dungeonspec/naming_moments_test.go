@@ -149,7 +149,7 @@ func TestAGuardOnASendersMomentKeepsItsOldRefusalWithPlainLoad(t *testing.T) {
 	site = strings.Replace(site, "    recipe:\n      ref: site:behaviors:watch\n", outcomeOnAlert+"    recipe:\n      ref: site:behaviors:watch\n", 1)
 	_, err = dungeonspec.Load([]byte(site))
 	require.Error(t, err, "no senders: `dealt` is nobody's word")
-	require.Contains(t, err.Error(), "`noted:cheat` asks about the one this beat is about, and `dealt` is about nobody: it is read on heard, seen, topic, topic:, barred and approached")
+	require.Contains(t, err.Error(), "`noted:cheat` asks about the one this beat is about, and `dealt` is about nobody: it is read on heard, seen, topic, topic:, status_given:, status_ended:, barred and approached")
 	require.NotContains(t, err.Error(), "and dealt")
 }
 
@@ -249,7 +249,7 @@ func TestATypoedBeatIsRefusedAtTheAuthorsPathInTheDialectsSentence(t *testing.T)
 	cases := map[string]struct{ site, refusal string }{
 		"a routine a placement uses": {
 			strings.Replace(string(raw), "- on: barred\n", "- on: barredd\n", 1),
-			"behaviorDefinitions.watch.recipe.states.posted.transitions[2].do[0]: selection is only authorized on time, turn, seen, barred or approached, not \"barredd\"",
+			"behaviorDefinitions.watch.recipe.states.posted.transitions[2].do[0]: selection is only authorized on time, turn, seen, status_given:, status_ended:, barred or approached, not \"barredd\"",
 		},
 		"a faction default nobody inherits": {
 			strings.Replace(strings.Replace(string(raw), "factions:\n  - id: watch\n", "factions:\n  - id: watch\n  - id: idle\n    behaviors:\n      - { id: p, use: spare }\n", 1),
