@@ -5,6 +5,7 @@ package session_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -103,7 +104,14 @@ type contestSeats struct {
 // newContestSceneWith is [newContestScene] for the seats given.
 func newContestSceneWith(t *testing.T, seats contestSeats) *tableScene {
 	t.Helper()
-	s := cheatSite(t, cheatStake, drunkStatus...)
+
+	return newContestSceneOn(t, seats, drunkStatus)
+}
+
+// newContestSceneOn is [newContestSceneWith] on the site's replacements given.
+func newContestSceneOn(t *testing.T, seats contestSeats, site []string) *tableScene {
+	t.Helper()
+	s := cheatSite(t, cheatStake, site...)
 	// A restart of the host with a live act stream kept, so what a commit
 	// publishes as it lands can be read beside what is read back.
 	s.live = &actCapture{}
@@ -171,4 +179,13 @@ func loadedStatusView(t *testing.T, chars *fakeCharacters, member string) ([]str
 	}
 
 	return names, nil
+}
+
+// drunkStartsOver is the same site whose status says a second giving starts the
+// count over, which is TOLD: so a status given twice is visible in the record.
+func drunkStartsOver() []string {
+	site := append([]string(nil), drunkStatus...)
+	site[1] = strings.Replace(site[1], "again: ignored", "again: starts over", 1)
+
+	return site
 }
