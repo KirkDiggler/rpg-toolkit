@@ -30,6 +30,12 @@ var orderingKey = regexp.MustCompile(`\b01[0-9A-Z]{24}\b`)
 // before the record read gained its audience and its typed step, so a change
 // to any player path shows here as a diff. Only the record read gained fields.
 //
+// THE GOLDEN MOVED A THIRD TIME, WITH THE NUDGE (S18b, rpg-project#1638): the
+// hand's steps are the same, in the same order, with the same faces, totals and
+// audiences, but a guard's go now falls in a nudge, so the acts' ids and
+// segments (which move each step belongs to) differ, and the ids numbered from
+// them shift: 160 changed lines, every one an `Act`, `Segment` or `ID` line.
+//
 // THE GOLDEN MOVED A SECOND TIME, WITH THE BUMP TO rulebooks/dnd5e v0.283.9
 // (S8a, rpg-project#1616), for the added `offered` lists alone: six blocks, all
 // in a view built for one viewer (a move's own Table, and each member's Tables
