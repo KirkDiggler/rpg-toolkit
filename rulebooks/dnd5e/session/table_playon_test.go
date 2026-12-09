@@ -588,3 +588,53 @@ func TestAPlayerWhoSitsOutButStaysSeatedCanStillNudge(t *testing.T) {
 	s.rawMoveOK("carol", playOn)
 	require.True(t, guardKept(t, s), "and her nudge plays the guard on")
 }
+
+// ---- a fight calls the hand off, a guard's held go and cup with it ---------------
+
+// theCalledOffActs is every act that tells the call-off, to every seat, and
+// the record's own row of it read the way a host reads it.
+func theCalledOffActs(t *testing.T, s *tableScene) []session.TableStepAct {
+	t.Helper()
+	var out []session.TableStepAct
+	for _, acts := range calledOffActs(t, s) {
+		out = append(out, acts...)
+	}
+	events, err := readRecord(s.mgr, "")
+	require.NoError(t, err)
+	for _, event := range events.Events {
+		if event.Beat != "table_step" {
+			continue
+		}
+		act, err := session.TableStepOfRecord(event.Fields)
+		require.NoError(t, err)
+		if act.Step.Kind == tableplay.StepCalledOff {
+			out = append(out, act)
+		}
+	}
+
+	return out
+}
+
+func TestTheCalledOffActReadsAsTheWorldsDoing(t *testing.T) {
+	s := mixedFactionSite(t)
+	for _, who := range []string{"alice", "bob"} {
+		s.rawMoveOK(who, session.TableMoveSit)
+	}
+	s.rawMoveOK("alice", session.TableMoveDeal)
+	var dealt *session.TableStepAct
+	for _, act := range tableActs(t, s.mgr, "carol") {
+		if act.Step.Kind == tableplay.StepDealt {
+			dealt = &act
+		}
+	}
+	require.NotNil(t, dealt, "positive first: the deal is told")
+	require.Equal(t, session.PartyMember, dealt.By.Kind, "and a player's move is a member's act")
+	s.strikeBy("carol", "guard-1")
+
+	acts := theCalledOffActs(t, s)
+	require.GreaterOrEqual(t, len(acts), 4, "three seats' acts and the record's row")
+	for _, act := range acts {
+		require.Equal(t, session.Party{Kind: session.PartyWorld}, act.By, "the world called it off, no seat and no fighter")
+		require.Empty(t, act.Step.Seat, "the step names no seat")
+	}
+}
