@@ -18,6 +18,10 @@ type BehaviorVocabularyInput struct {
 	// `topic:<id>` (rpg-project#929), about the one the beat names as
 	// `noted:<id>` (rpg-project#1000).
 	Topics []TopicID
+	// Statuses are the status ids a step may wait on as `status_given:<id>` and
+	// `status_ended:<id>` (rpg-project#1656): the site's own and the rulebook's
+	// readable conditions.
+	Statuses []string
 }
 
 // BehaviorVocabularyOutput supplies the encounter-owned beat/fact vocabulary.
@@ -57,6 +61,13 @@ func BehaviorVocabulary(in *BehaviorVocabularyInput) (*BehaviorVocabularyOutput,
 		addGuardFacts(v.Facts, &machine.Guard{Fact: &machine.FactLeaf{Name: MachineTopic(string(id))}})
 		addGuardFacts(v.Facts, &machine.Guard{Fact: &machine.FactLeaf{Name: MachineNoted(string(id))}})
 		addGuardFacts(v.Facts, &machine.Guard{Fact: &machine.FactLeaf{Name: MachineNotedAs(string(id))}})
+	}
+	for _, id := range in.Statuses {
+		if id == "" {
+			return nil, fmt.Errorf("behavior vocabulary: empty status ID")
+		}
+		v.Beats[machine.Beat(statusGivenPrefix+id)] = machine.BeatSpec{Round: wakeRound}
+		v.Beats[machine.Beat(statusEndedPrefix+id)] = machine.BeatSpec{Round: wakeRound}
 	}
 	return &BehaviorVocabularyOutput{Vocabulary: v}, nil
 }

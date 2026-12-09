@@ -163,7 +163,7 @@ func TestMachineWords_PickIsAllowedOnlyOnPickingBeats(t *testing.T) {
 			refused := StepRefusals(err)
 			require.Len(t, refused, 1, on)
 			require.Equal(t, StepRefusal{State: "s", Transition: 0, Leaf: []machine.Segment{{Name: "do", Index: 0, Indexed: true}},
-				Message: "selection is only authorized on time, turn, seen, barred or approached, not \"" + on + "\""}, *refused[0])
+				Message: "selection is only authorized on time, turn, seen, status_given:, status_ended:, barred or approached, not \"" + on + "\""}, *refused[0])
 		}
 	}
 }
@@ -282,7 +282,7 @@ func TestMachineWords_WhereAllowedIsPinned(t *testing.T) {
 	claim, _ := ConditionWordOf("heard.claim")
 	require.Equal(t, []string{"heard"}, claim.allowedOn())
 	noted, _ := ConditionWordOf("noted:x")
-	require.Equal(t, []string{"heard", "seen", "topic", "topic:", "barred", "approached"}, noted.allowedOn())
+	require.Equal(t, []string{"heard", "seen", "topic", "topic:", "status_given:", "status_ended:", "barred", "approached"}, noted.allowedOn())
 	require.Equal(t, []string{"time", "turn", "heard", "deed", "seen", "fact", "topic", "clock:world", "clock:fight", "barred", "approached"}, MachineBeats)
 }
 
@@ -357,20 +357,22 @@ func TestMachineWords_LabelsArePinned(t *testing.T) {
 		got["act "+a.Word] = []string{a.Label}
 	}
 	require.Equal(t, map[string][]string{
-		"beat time":        {"time passes", ""},
-		"beat turn":        {"its turn in a fight", ""},
-		"beat heard":       {"hears something", ""},
-		"beat deed":        {"a deed is done", ""},
-		"beat seen":        {"sees someone", ""},
-		"beat fact":        {"learns a fact", "learns {id}"},
-		"beat topic":       {"notes a topic about someone", "notes {id} about someone"},
-		"beat topic:":      {"is told {id} about someone", ""},
-		"beat clock:world": {"a round of world time", ""},
-		"beat clock:fight": {"a round of its side's fight", ""},
-		"beat barred":      {"someone walks into it", ""},
-		"beat approached":  {"hails someone", ""},
-		"beat deed:":       {"{id} is done", ""},
-		"beat clock:":      {"a round of {id}", ""},
+		"beat time":          {"time passes", ""},
+		"beat turn":          {"its turn in a fight", ""},
+		"beat heard":         {"hears something", ""},
+		"beat deed":          {"a deed is done", ""},
+		"beat seen":          {"sees someone", ""},
+		"beat fact":          {"learns a fact", "learns {id}"},
+		"beat topic":         {"notes a topic about someone", "notes {id} about someone"},
+		"beat topic:":        {"is told {id} about someone", ""},
+		"beat status_given:": {"is given the status {id}", ""},
+		"beat status_ended:": {"loses the status {id}", ""},
+		"beat clock:world":   {"a round of world time", ""},
+		"beat clock:fight":   {"a round of its side's fight", ""},
+		"beat barred":        {"someone walks into it", ""},
+		"beat approached":    {"hails someone", ""},
+		"beat deed:":         {"{id} is done", ""},
+		"beat clock:":        {"a round of {id}", ""},
 		"cond enemy": {"an enemy is {value}", "",
 			"seen=sees an enemy", "remembered=remembers an enemy", "none=knows of no enemy"},
 		"cond fact:": {"has learned {id}", "has not learned {id}"},

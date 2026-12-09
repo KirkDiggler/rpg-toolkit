@@ -158,7 +158,7 @@ func TestANotedRowOnAMomentThatNamesNobodyIsRefused(t *testing.T) {
 	err := build(timed)
 	require.ErrorIs(t, err, ErrBadAnswer)
 	require.ErrorContains(t, err, "`time` picks it and is about nobody")
-	require.ErrorContains(t, err, "seen, barred and approached")
+	require.ErrorContains(t, err, "seen, status_given:, status_ended:, barred and approached")
 
 	both := recipe(t, "calm", map[string]machine.State{"calm": {Transitions: []machine.Transition{
 		{On: beatSeen, Do: []machine.Act{{Pick: "alarm"}}}, {On: beatTime, Do: []machine.Act{{Pick: "alarm"}}}}}})

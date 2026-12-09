@@ -216,7 +216,7 @@ func TestAStatesStatusIsRefused(t *testing.T) {
 		}()}}, `state outcome "wary" consequence 0 is of two kinds: one consequence is one kind`},
 		{"a beat that names nobody", timed, with(func(*StatusGrant) {}),
 			"state outcome \"wary\" consequence 0 gives a status to `the_one_named`, and the recipe enters \"wary\" on `time`, " +
-				"which names nobody: it is read on heard, seen, topic, topic:, barred and approached"},
+				"which names nobody: it is read on heard, seen, topic, topic:, status_given:, status_ended:, barred and approached"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := validateStateOutcomes(tc.recipe, tc.outcomes)

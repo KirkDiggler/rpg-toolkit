@@ -91,6 +91,9 @@ func vocabularyFor(r *machine.Recipe) machine.Vocabulary {
 				}
 			case strings.HasPrefix(name, topicBeatPrefix) && len(name) > len(topicBeatPrefix):
 				v.Beats[t.On] = v.Beats[beatTopic]
+			case (strings.HasPrefix(name, statusGivenPrefix) && len(name) > len(statusGivenPrefix)) ||
+				(strings.HasPrefix(name, statusEndedPrefix) && len(name) > len(statusEndedPrefix)):
+				v.Beats[t.On] = machine.BeatSpec{Round: wakeRound}
 			case strings.HasPrefix(name, beatClock) && len(name) > len(beatClock):
 				v.Beats[t.On] = machine.BeatSpec{Round: wakeRound}
 			}
