@@ -208,6 +208,9 @@ func (w *work) canPayUse(ctx context.Context, member string, cheat Cheat) (bool,
 	if err != nil {
 		return false, err
 	}
+	// THE COUNT IS READ BEFORE THE HOST IS EVEN ASKED, so a host that spends the
+	// budget while it is only asked "would you?" is counted when it is asked to do it.
+	w.usesBefore = budget.PoolLeft(budget.key)
 	v, err := w.host.Would(ctx, ask)
 	if err != nil {
 		return false, fmt.Errorf("tableplay: %s can pay a use of %s: %w", member, cheat.Name, err)
@@ -238,6 +241,9 @@ func (w *work) payUse(ctx context.Context, member string, cheat Cheat) error {
 	}
 	key := budget.key
 	before := budget.PoolLeft(key)
+	if w.usesBefore >= 0 {
+		before, w.usesBefore = w.usesBefore, -1 // the count read ahead of Would
+	}
 	paid, err := w.host.Do(ctx, ask)
 	if err != nil {
 		return fmt.Errorf("tableplay: %s pays a use of %s: %w", member, cheat.Name, err)

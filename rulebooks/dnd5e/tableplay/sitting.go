@@ -33,6 +33,10 @@ type work struct {
 	// moved by what the verb paid; it fills the steps' views and is never saved.
 	purses map[string]int
 
+	// usesBefore is the uses a seat had left before the host was asked whether it
+	// would take one, read ahead of Would; -1 when none is waiting.
+	usesBefore int
+
 	// faults are the changes the host faulted on in this verb, for its output.
 	faults []Fault
 
@@ -169,7 +173,7 @@ func load(data SittingData) (*work, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &work{data: d, table: table}, nil
+	return &work{data: d, table: table, usesBefore: -1}, nil
 }
 
 // save writes the table back into the copy and returns it.
