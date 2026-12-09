@@ -314,7 +314,7 @@ func checkSteps(steps []game.Step, moves map[string]game.Move, verbs map[string]
 	for _, s := range steps {
 		if s.Word == game.StepTurns || s.Word == game.StepRound {
 			for _, name := range s.Moves {
-				if !verbs[name] && moves[name].Ask == "" {
+				if !verbs[name] && moves[name].Ask == nil {
 					return badRules("move %q of a %s step has no Verbs entry and no Ask, so it would do nothing", name, s.Word)
 				}
 			}

@@ -163,7 +163,7 @@ func TestAGuardWithNoSingleDefaultMoveIsFoldedAndTheReasonRecorded(t *testing.T)
 	twoMoves := func(s *tableplay.Settings) {
 		r := s.Game.Authored
 		r.Play.Steps[1].Steps[0].Moves = []string{contestMove, "gulp"} // (placeholder)
-		r.Play.Moves = append(r.Play.Moves, game.Move{Name: "gulp", OnTurn: true, Ask: contestAsk, OutBelow: contestBar})
+		r.Play.Moves = append(r.Play.Moves, game.Move{Name: "gulp", OnTurn: true, Ask: &game.Request{Kind: contestAsk}, OutBelow: contestBar})
 	}
 	d := newGuardDeal(t, guardTable(t, "guard-a", twoMoves), map[string][]int{})
 	out, err := d.deal(t)

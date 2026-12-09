@@ -128,7 +128,7 @@ func TestAnAuthoredGameWithPiecesIsRefusedAtBuildByTheMove(t *testing.T) {
 
 func TestAnAuthoredMoveWithAnAskThatIsNotASaveIsRefusedAtBuildByTheMove(t *testing.T) {
 	settings := contestSettings()
-	settings.Game.Authored.Play.Moves[0].Ask = "perception"
+	settings.Game.Authored.Play.Moves[0].Ask = &game.Request{Kind: "perception"}
 	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
 	require.ErrorIs(t, err, tableplay.ErrBadSettings)
 	assert.Contains(t, err.Error(), `"`+contestMove+`"`, "the move is named")

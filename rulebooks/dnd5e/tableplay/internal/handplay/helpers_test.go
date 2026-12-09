@@ -62,8 +62,8 @@ func ladysFavor() handplay.Rules {
 				}},
 				{Name: "show", OnTurn: true, When: []game.Test{{Kind: game.TestNotEmpty, Count: "cup"}}},
 				{Name: "keep", OnTurn: true, When: []game.Test{{Kind: game.TestNotEmpty, Count: "showing"}}},
-				{Name: "watch", OncePerHand: true, Ask: "perception", Sets: "watch"},
-				{Name: "palm", Uses: "palm-uses", Ask: "sleight-of-hand", When: []game.Test{{Kind: game.TestNotEmpty, Count: "cup"}}},
+				{Name: "watch", OncePerHand: true, Ask: &game.Request{Kind: "perception"}, Sets: "watch"},
+				{Name: "palm", Uses: "palm-uses", Ask: &game.Request{Kind: "sleight-of-hand"}, When: []game.Test{{Kind: game.TestNotEmpty, Count: "cup"}}},
 			},
 			Scores: []game.Score{
 				{Name: "pot"},
