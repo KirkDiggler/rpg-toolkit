@@ -358,3 +358,20 @@ func TestADealWithAMarkedSeatAndNoCheckerIsRefusedAndChangesNothing(t *testing.T
 	_, err = dealNext(w, marked.Data, nil)
 	require.NoError(t, err, "positive first: with a Checker it deals")
 }
+
+// TestANewcomerSeatedBetweenHandsMayMarkHisWatch: "offered to every seated
+// player" (rpg-project#1640). A member who sat after the last deal has not been
+// in a hand, so the game holds no `watch-next` for him yet; he must still be
+// offered Watch, may press it, and has it rolled when he is dealt into a hand.
+// Needs play/game to seat a member before a hand (see the PR's comment).
+func TestANewcomerSeatedBetweenHandsMayMarkHisWatch(t *testing.T) {
+	w, data := betweenHands(t)
+	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "cy"})
+	require.NoError(t, err)
+	require.True(t, offersWatch(t, late.Data, "ana"), "positive first: a seat that has played is offered it")
+
+	require.True(t, offersWatch(t, late.Data, "cy"), "the newcomer is offered it too")
+	marked, err := watchAs(late.Data, "cy", w.checker)
+	require.NoError(t, err, "and what is offered is accepted")
+	require.Equal(t, 1, scoreOf(t, marked.Data, "watch-next", "cy"))
+}
