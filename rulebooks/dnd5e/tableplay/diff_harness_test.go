@@ -248,7 +248,7 @@ func TestDifferentialDump(t *testing.T) {
 	}
 	f, err := os.Create(path)
 	require.NoError(t, err)
-	defer f.Close()
+	defer func() { require.NoError(t, f.Close()) }()
 	for seed := 1; seed <= seeds; seed++ {
 		line, err := json.Marshal(runSeed(t, seed, 3))
 		require.NoError(t, err)

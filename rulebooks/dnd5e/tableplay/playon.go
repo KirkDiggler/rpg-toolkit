@@ -20,6 +20,9 @@ import (
 // cannot be otherwise, because the cheat's roll and the compare run only
 // inside PlayOn.
 
+// moveNudge is the word of the move PlayOn is offered and sent as.
+const moveNudge = "play_on"
+
 // PlayOnInput is the input to PlayOn.
 type PlayOnInput struct {
 	Data   SittingData

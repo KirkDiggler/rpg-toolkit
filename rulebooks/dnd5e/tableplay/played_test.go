@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -22,21 +21,18 @@ import (
 // list. No seat acts during a wait. They take and return what the verb does, so
 // a call site changes by its name alone.
 
-// nextNudge is who would nudge the table, and when: the first seated player,
-// at the end of the wait of a guard's cup that is down (the cup's own stamp
-// plus the game's beat), and false when no guard's cup is down.
+// nextNudge is who would nudge the table, and when, from what the table
+// offers: the first seated player offered play_on, at its NotBefore.
 func nextNudge(data tableplay.SittingData) (member string, at time.Time, ok bool) {
-	if data.Cup == nil {
-		return "", time.Time{}, false
-	}
-	guard := slices.ContainsFunc(data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == data.Cup.Seat })
-	if !guard {
-		return "", time.Time{}, false
-	}
 	for _, seat := range data.Seats {
-		isGuard := slices.ContainsFunc(data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == string(seat) })
-		if !isGuard {
-			return string(seat), data.Cup.RolledAt.Add(time.Duration(data.Settings.Game.RollBeatSeconds) * time.Second), true
+		view, err := tableplay.ViewFor(data, string(seat))
+		if err != nil {
+			return "", time.Time{}, false
+		}
+		for _, m := range view.Offered {
+			if m.Sends == "play_on" {
+				return string(seat), m.NotBefore, true
+			}
 		}
 	}
 	return "", time.Time{}, false
