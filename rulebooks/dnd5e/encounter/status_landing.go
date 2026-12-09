@@ -4,11 +4,14 @@
 package encounter
 
 import (
+	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
+	"github.com/KirkDiggler/rpg-toolkit/play/record"
 )
 
 // status_landing.go is A CREATURE'S OWN MACHINE HEARING OF A STATUS AT ONCE
@@ -66,6 +69,12 @@ type LandStatusChangesOutput struct {
 	// Skipped are the changes that landed nothing, in order, each with its
 	// reason.
 	Skipped []StatusSkipped
+	// GivenDuring are the statuses given while carrying out the answers of
+	// these landings (a state that gives one on entering): still due for the
+	// session to apply as always ([Encounter.TakeDueStatuses]), and landed as
+	// no moment in this verb: the loop guard, one pass per verb. Each is named
+	// in a record-only [BeatStatusLandingCut] entry.
+	GivenDuring []DueStatus
 }
 
 // LandStatusChanges steps one member's machine on each status change: ends
@@ -99,6 +108,7 @@ func (e *Encounter) LandStatusChanges(in *LandStatusChangesInput) (*LandStatusCh
 		}
 	}
 	out := &LandStatusChangesOutput{}
+	before := len(e.dueStatuses)
 	for _, c := range orderedStatusChanges(in.Changes) {
 		why, err := e.landStatusChange(m, c)
 		if err != nil {
@@ -110,8 +120,33 @@ func (e *Encounter) LandStatusChanges(in *LandStatusChangesInput) (*LandStatusCh
 		}
 		out.Landed = append(out.Landed, c)
 	}
+	if len(e.dueStatuses) > before {
+		out.GivenDuring = slices.Clone(e.dueStatuses[before:])
+		for _, due := range out.GivenDuring {
+			if err := e.appendStatusLandingCut(m.ID, due); err != nil {
+				return out, err
+			}
+		}
+	}
 
 	return out, nil
+}
+
+// appendStatusLandingCut records, to nobody, a status given while a landing's
+// answer was carried out and so not landed in its verb.
+func (e *Encounter) appendStatusLandingCut(member MemberID, due DueStatus) error {
+	payload, err := json.Marshal(map[string]interface{}{
+		"beat": BeatStatusLandingCut, "member": string(member), "status": due.Status.Grant.ID, "to": string(due.Status.Member),
+	})
+	if err != nil {
+		return fmt.Errorf("status landing cut: %w", err)
+	}
+	if _, err := e.appendBeat(&record.AppendInput{At: uint64(e.clock.ToData().HighWater),
+		Tags: map[string]string{"tag": BeatStatusLandingCut}, Payload: payload}); err != nil {
+		return fmt.Errorf("status landing cut: %w", err)
+	}
+
+	return nil
 }
 
 // orderedStatusChanges is changes with ends first, each group by id, a status

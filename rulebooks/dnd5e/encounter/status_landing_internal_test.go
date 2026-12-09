@@ -177,10 +177,11 @@ func TestARowAnswersAStatusThatNothingGave(t *testing.T) {
 	require.Equal(t, 1, stsSaid(t, enc), "his row on the end spoke once, with no giver")
 }
 
-// THE LOOP GUARD: one pass per verb. His `loud` gives himself `rowdy` on
-// entering; `rowdy` is due for the session to apply as always, and lands no
-// moment in this verb (his step on `status_given:rowdy` waits for his next
-// step), with a record-only entry saying what was not landed.
+// THE LOOP GUARD: one pass per verb. His `loud` gives the one who gave him
+// `drunk` (alice) `rowdy` on entering; `rowdy` is due for the session to apply
+// as always, and lands no moment in this verb (whoever holds it hears at his
+// next step), with a record-only entry saying what was not landed. His own
+// step on `status_given:rowdy` is not taken in this verb either.
 func TestAStateThatGivesAStatusOnEnteringLandsNoSecondMoment(t *testing.T) {
 	states := map[string]machine.State{
 		"calm":  {Transitions: []machine.Transition{{On: beatStatusGiven("drunk"), To: "loud"}}},
@@ -188,7 +189,7 @@ func TestAStateThatGivesAStatusOnEnteringLandsNoSecondMoment(t *testing.T) {
 		"rowdy": {},
 	}
 	enc := stsHallGiving(t, states, map[string][]Consequence{"loud": {{ApplyStatus: &StatusGrant{
-		ID: "rowdy", Status: json.RawMessage(`{"name":"Rowdy (placeholder)"}`), To: WhoItself}}}})
+		ID: "rowdy", Status: json.RawMessage(`{"name":"Rowdy (placeholder)"}`), To: WhoTheOneNamed}}}})
 	require.False(t, enc.HasDueStatuses(), "positive first: nothing is due before the verb")
 
 	out := land(t, enc, soGuard, StatusChange{ID: "drunk", Giver: "alice"})
@@ -204,4 +205,5 @@ func TestAStateThatGivesAStatusOnEnteringLandsNoSecondMoment(t *testing.T) {
 	require.Len(t, cut, 1, "one record-only entry names what was not landed")
 	require.Equal(t, "rowdy", cut[0]["status"])
 	require.Equal(t, string(soGuard), cut[0]["member"])
+	require.Equal(t, "alice", cut[0]["to"])
 }
