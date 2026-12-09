@@ -231,7 +231,7 @@ func TestALeaverWhoCannotBeTakenOffATableIsAFault(t *testing.T) {
 		s := newTableScene(t)
 		aSecondHandWithBobToPlay(t, s)
 		s.dice.broken = cause
-		_, err := s.mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: "bob"})
+		_, err := s.mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 		requireTableFault(t, err, cause.Error())
 	})
 	t.Run("end", func(t *testing.T) {

@@ -534,7 +534,7 @@ func (s *CheckpointFenceSuite) seatOf(character string) string {
 func (s *CheckpointFenceSuite) TestAnExitUnderTheFenceClearsTheLeaversSeat() {
 	mgr := s.pair()
 
-	out, err := mgr.Exit(context.Background(), &session.ExitInput{Session: testSession, Member: "alice"})
+	out, err := mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: testSession, Member: "alice"})
 
 	s.Require().NoError(err)
 	s.Empty(s.seatOf("alice"), "the leaver's seat is cleared in the store")
@@ -564,7 +564,7 @@ func (s *CheckpointFenceSuite) TestAStaleExitKeepsTheSeat() {
 	mgr := s.pair()
 	s.store.onGet = func() { s.store.versions[testSession]++ }
 
-	_, err := mgr.Exit(context.Background(), &session.ExitInput{Session: testSession, Member: "alice"})
+	_, err := mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: testSession, Member: "alice"})
 
 	s.Require().ErrorIs(err, session.ErrStaleCheckpoint)
 	s.Equal("sess", s.seatOf("alice"))
@@ -624,7 +624,7 @@ func (s *CheckpointFenceSuite) TestTheClearedSeatsGuardIsHeldAcrossTheSave() {
 			}
 		}
 	}
-	_, err = mgr.Exit(context.Background(), &session.ExitInput{Session: testSession, Member: "alice"})
+	_, err = mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: testSession, Member: "alice"})
 
 	s.Require().NoError(err)
 	s.True(heldAtSave, "alice's guard was held when the save clearing her seat ran")

@@ -150,7 +150,7 @@ func playKitchen() error {
 	// THE RUN ENDS FOR HER: the castle declares no ending a host can fire,
 	// so her own leaving is the end of her run, through the same departure
 	// End takes every member through.
-	if _, err := reloaded.Exit(ctx, &session.ExitInput{Session: "sess", Member: "alice"}); err != nil {
+	if _, err := reloaded.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"}); err != nil {
 		return fmt.Errorf("exit: %w", err)
 	}
 	kitchenPlay.afterExit, err = c.kitchenSheet("alice")

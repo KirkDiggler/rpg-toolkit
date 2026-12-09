@@ -45,7 +45,7 @@ func TestALeaveThatPaysSomeoneMovesTheCoins(t *testing.T) {
 	require.Equal(t, map[string]int{"alice": 80, "bob": 80}, wallets)
 
 	s.dice.mark()
-	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "bob"})
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 	require.NoError(t, err)
 
 	ctx := context.Background()

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/npc"
 	"github.com/KirkDiggler/rpg-toolkit/play/interrupt"
@@ -131,6 +132,12 @@ type ExitInput struct {
 
 	// Member is the departing member.
 	Member string
+
+	// At is the time of the exit. THE HOST MUST SET IT FROM ITS OWN CLOCK, as
+	// it binds Member; a time a client sent is never read. It stamps the cup of
+	// a guard whose roll the departure puts down, so his wait is the same
+	// length as after any other move (a deal, a keep and a leave need it too).
+	At time.Time
 }
 
 // ExitOutput reports the departure and what the member took with them.
@@ -682,7 +689,8 @@ func deliveryKind(delivery combatActions.AttackDelivery) string {
 // Exit removes a member from the session's encounter, returning what they knew
 // on the way out.
 //
-// Returns ErrNilInput, ErrNoSessionID, ErrNoMemberID, ErrNoSession,
+// Returns ErrNilInput, ErrNoSessionID, ErrNoMemberID, ErrBadTableMove (no
+// time: the host's clock stamps a guard's cup), ErrNoSession,
 // ErrNoEncounter, ErrNoMember, ErrClosed, or ErrSaveFailed with a populated
 // report.
 func (m *Manager) Exit(ctx context.Context, in *ExitInput) (*ExitOutput, error) {
@@ -696,6 +704,12 @@ func (m *Manager) Exit(ctx context.Context, in *ExitInput) (*ExitOutput, error) 
 	defer release()
 	if in.Member == "" {
 		return nil, fmt.Errorf("exit: %w", ErrNoMemberID)
+	}
+	// THE TIME IS ASKED FIRST, as a leave's is, whether or not the member sits at
+	// a table: an exit puts a guard's roll under his cup when the one leaving was
+	// on the go, and the host's own clock stamps it.
+	if in.At.IsZero() {
+		return nil, fmt.Errorf("exit: %w", tableRefusal(ErrBadTableMove, wordsNoTimeForTheMove))
 	}
 
 	scope, err := m.openForChange(ctx, "exit", in.Session)
@@ -718,7 +732,7 @@ func (m *Manager) Exit(ctx context.Context, in *ExitInput) (*ExitOutput, error) 
 		return nil, fmt.Errorf("exit: %w", err)
 	}
 
-	if err := m.leaveTables(ctx, scope, []string{in.Member}, departed.changed, true); err != nil {
+	if err := m.leaveTables(ctx, scope, []string{in.Member}, departed.changed, true, in.At); err != nil {
 		return nil, fmt.Errorf("exit: %w", err)
 	}
 
@@ -813,7 +827,7 @@ func (m *Manager) End(ctx context.Context, in *EndInput) (*EndOutput, error) {
 		endedBy[encounter.MemberID(member)] = departed.removedFrom[member]
 	}
 
-	if err := m.leaveTables(ctx, scope, players, departed.changed, true); err != nil {
+	if err := m.leaveTables(ctx, scope, players, departed.changed, true, time.Time{}); err != nil {
 		return nil, fmt.Errorf("end: %w", err)
 	}
 
@@ -1729,7 +1743,7 @@ func (m *Manager) departClosedRun(ctx context.Context, scope *writeScope) error 
 	if err != nil {
 		return err
 	}
-	if err := m.leaveTables(ctx, scope, players, departed.changed, false); err != nil {
+	if err := m.leaveTables(ctx, scope, players, departed.changed, false, time.Time{}); err != nil {
 		return err
 	}
 	if err := departed.save(ctx, m.sheetsFor(scope)); err != nil {

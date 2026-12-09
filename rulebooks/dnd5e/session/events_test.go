@@ -218,7 +218,7 @@ func (s *EventsTestSuite) TestDepartingMemberHearsTheirOwnExit() {
 	s.start()
 
 	_, err := s.mgr.Exit(context.Background(),
-		&session.ExitInput{Session: "sess", Member: "alice"})
+		&session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	s.Require().NoError(err)
 
 	s.NotZero(s.recipients()["alice"],

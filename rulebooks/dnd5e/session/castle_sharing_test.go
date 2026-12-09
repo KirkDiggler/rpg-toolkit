@@ -260,7 +260,7 @@ func TestCastleAFriendWhoLeftKeepsWhatHeShared(t *testing.T) {
 		"precondition: alice was sent the shout through the cleric")
 
 	clericHeld := c.lastActID(t, "cleric")
-	_, err := c.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "cleric"})
+	_, err := c.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "cleric"})
 	require.NoError(t, err)
 
 	caught, err := c.mgr.Acts(context.Background(), &session.ActsInput{Session: "sess", Member: "alice", AfterID: held})
@@ -329,7 +329,7 @@ type leaving struct{ c *freeRoamCastle }
 
 func (l leaving) exit(t *testing.T, who string) {
 	t.Helper()
-	_, err := l.c.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: who})
+	_, err := l.c.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: who})
 	require.NoError(t, err, "%s leaves", who)
 }
 

@@ -50,7 +50,7 @@ func (s *CastKeptCheckSuite) TestAFirstAdmissionRestOverAnotherMembersCastLeaves
 	})
 	s.Require().NoError(err, "the cleric acts")
 	for _, who := range []string{"alice", "cleric"} {
-		_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "two", Member: who})
+		_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "two", Member: who})
 		s.Require().NoError(err, "%s leaves", who)
 	}
 }

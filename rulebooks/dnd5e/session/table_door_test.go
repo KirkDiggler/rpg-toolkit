@@ -254,7 +254,7 @@ func TestATableSavedBeforeTheChangeIsRefusedWithASentence(t *testing.T) {
 	require.Equal(t, saves, s.sess.saves, "and nothing was saved")
 
 	// THE REST OF THE RUN WORKS: a member leaves the run past the old table.
-	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	require.NoError(t, err)
 	require.Equal(t, stored, asJSON(t, s.sess.byID["sess"].Tables), "still the old table, untouched")
 }

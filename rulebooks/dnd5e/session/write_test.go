@@ -88,7 +88,7 @@ func (s *WriteTestSuite) TestExitCarriesKnowledgeOut() {
 	})
 	s.Require().NoError(err)
 
-	out, err := s.mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: "alice"})
+	out, err := s.mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	s.Require().NoError(err)
 	s.Equal("alice", out.Outcome.ID)
 	s.Equal(spatial.Position{X: 0, Y: 0}, out.Outcome.Position, "where she stood when she left")
@@ -135,7 +135,7 @@ func (s *WriteTestSuite) TestClosedEncounterRefusesChanges() {
 	})
 	s.ErrorIs(err, session.ErrClosed)
 
-	_, err = s.mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: "alice"})
+	_, err = s.mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	s.ErrorIs(err, session.ErrClosed)
 
 	_, err = s.mgr.End(ctx, &session.EndInput{Session: "sess", Ending: "out"})
@@ -188,7 +188,7 @@ func (s *WriteTestSuite) TestWriteVerbsRejectMissingIdentifiers() {
 
 	_, err = s.mgr.Join(ctx, &session.JoinInput{Session: "sess"})
 	s.ErrorIs(err, session.ErrNoMemberID)
-	_, err = s.mgr.Exit(ctx, &session.ExitInput{Session: "sess"})
+	_, err = s.mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess"})
 	s.ErrorIs(err, session.ErrNoMemberID)
 
 	_, err = s.mgr.Join(ctx, &session.JoinInput{Member: "bob"})

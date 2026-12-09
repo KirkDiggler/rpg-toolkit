@@ -434,7 +434,7 @@ func (s *PiecesCheckpointSuite) TestALeaverIsRemoved() {
 	_, err := mgr.Launch(context.Background(), sceneInput(hall))
 	s.Require().NoError(err)
 
-	_, err = mgr.Exit(context.Background(), &session.ExitInput{Session: testSession, Member: "bob"})
+	_, err = mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: testSession, Member: "bob"})
 	s.Require().NoError(err)
 
 	call := s.store.lastCall()

@@ -238,7 +238,7 @@ func (s *HoldOutSessionSuite) TestTheActiveHolderExitingMidFightLetsTheChiefSwin
 	s.Require().Equal("bob", s.turn("bob").Active)
 	s.hold("bob", campLetter) // the letter in hand on his own turn, before he leaves
 
-	out, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: campSession, Member: "bob"})
+	out, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: campSession, Member: "bob"})
 	s.Require().NoError(err, "bob leaves; the chief's driven turn is inside this verb")
 	s.Nil(out.Closed, "the letter lies in the yard, unheld; the camp has not turned")
 

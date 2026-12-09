@@ -562,12 +562,12 @@ func TestTheLastPlayerWhoLeavesDuringAWaitSettlesTheHand(t *testing.T) {
 
 func TestTheLastPlayerWhoExitsTheRunDuringAWaitSettlesTheHand(t *testing.T) {
 	s := aHallWithTwoPlayersAndAWaitingGuard(t)
-	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	require.NoError(t, err)
 	require.NotNil(t, s.sitting().Cup, "positive first: bob is still seated, so the wait stands")
 	require.False(t, guardKept(t, s))
 
-	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "bob"})
+	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 	require.NoError(t, err)
 	requireTheHandSettled(t, s, "the last player exited the run")
 }
@@ -750,7 +750,7 @@ func TestASittingDealtByAnOlderBuildIsRefusedByNameAndNeverMigrated(t *testing.T
 	require.Equal(t, saves, s.sess.saves, "and nothing was saved")
 
 	// THE REST OF THE RUN WORKS: a seat of the old table leaves the run past it.
-	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	_, err = s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	require.NoError(t, err)
 	require.Equal(t, stored, asJSON(t, s.sess.byID["sess"].Tables), "still the old table, untouched")
 }

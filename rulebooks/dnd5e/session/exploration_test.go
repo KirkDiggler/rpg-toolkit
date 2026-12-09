@@ -177,7 +177,7 @@ func (s *AutomaticDiscoverySDKSuite) TestDiscoveryBelongsToTheEncounterNotTheCha
 			s.Require().NoError(err)
 			approach("first")
 			s.Equal(1, s.checkCount(mgr, "first"), "reload preserves spent attempt/learned knowledge")
-			_, err = mgr.Exit(ctx, &session.ExitInput{Session: "first", Member: "alice"})
+			_, err = mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "first", Member: "alice"})
 			s.Require().NoError(err)
 			_, err = mgr.Join(ctx, &session.JoinInput{Session: "first", Member: "alice", Position: spatial.Position{X: 0, Y: 1}})
 			s.Require().NoError(err)
@@ -186,7 +186,7 @@ func (s *AutomaticDiscoverySDKSuite) TestDiscoveryBelongsToTheEncounterNotTheCha
 
 			// A character is seated in one run at a time (rpg-project#542, the
 			// seat): alice leaves the first run before she enters the second.
-			_, err = mgr.Exit(ctx, &session.ExitInput{Session: "first", Member: "alice"})
+			_, err = mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "first", Member: "alice"})
 			s.Require().NoError(err)
 			start("second") // SAME template and SAME character, new encounter identity
 			fresh, err := encounters.GetEncounter(ctx, "second")

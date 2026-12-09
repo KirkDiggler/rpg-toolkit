@@ -42,7 +42,7 @@ func (s *ReactWindowSuite) nobodyLeavesWhileAWalkIsPaused() {
 	_, err := mgr.LoadWorldForTest(ctx, "sess")
 	s.Require().NoError(err, "the paused run loads")
 	for _, leaver := range []string{"skel-1", "fighter"} {
-		_, err := mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: leaver})
+		_, err := mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: leaver})
 		s.Require().ErrorIs(err, session.ErrWindowOpen, "%s may not leave while the walk waits on the fighter", leaver)
 		_, err = mgr.LoadWorldForTest(ctx, "sess")
 		s.Require().NoError(err, "the run loads after %s's refused exit", leaver)
@@ -52,7 +52,7 @@ func (s *ReactWindowSuite) nobodyLeavesWhileAWalkIsPaused() {
 	s.react(mgr, "fighter", session.Decline())
 	s.react(mgr, "fighter", session.Decline())
 	s.Require().Empty(s.reactRow(mgr, "fighter").ID, "precondition: nothing is being asked")
-	_, err = mgr.Exit(ctx, &session.ExitInput{Session: "sess", Member: "fighter"})
+	_, err = mgr.Exit(ctx, &session.ExitInput{At: hostTime, Session: "sess", Member: "fighter"})
 	s.Require().NoError(err, "answered, the fighter may leave")
 	_, err = mgr.LoadWorldForTest(ctx, "sess")
 	s.Require().NoError(err, "and the run she left loads")

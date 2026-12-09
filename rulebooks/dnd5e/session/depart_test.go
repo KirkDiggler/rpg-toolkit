@@ -145,7 +145,7 @@ func (s *DepartSuite) liftedFor(recipient string) []string {
 func (s *DepartSuite) TestATargetLeavesAndTheHoldCarriesOnForTheOthers() {
 	blessed := refs.Conditions.Blessed().String()
 
-	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "alice"})
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "alice"})
 	s.Require().NoError(err)
 
 	s.False(s.holds("alice", blessed), "the Bless came off alice as she left")
@@ -162,7 +162,7 @@ func (s *DepartSuite) TestATargetLeavesAndTheHoldCarriesOnForTheOthers() {
 func (s *DepartSuite) TestACasterLeavesAndTheHoldEndsForEveryTarget() {
 	blessed := refs.Conditions.Blessed().String()
 
-	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "bob"})
+	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{At: hostTime, Session: "sess", Member: "bob"})
 	s.Require().NoError(err)
 
 	s.False(s.holds("alice", blessed), "alice's Bless ended with its caster's departure")
