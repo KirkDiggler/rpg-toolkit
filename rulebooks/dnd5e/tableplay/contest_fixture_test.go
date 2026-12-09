@@ -25,10 +25,15 @@ const (
 	contestBar    = "dc"     // (placeholder) the shared score a drink's save is judged against
 	contestDrinks = "drinks" // (placeholder) a seat's last save, per hand
 	contestMove   = "drink"  // (placeholder)
-	contestAsk    = "save:constitution"
-	contestStatus = "tipsy" // (placeholder) a status the site would declare
-	contestBarAt  = 12      // (placeholder) the bar of the first round
+	contestStatus = "tipsy"  // (placeholder) a status the site would declare
+	contestBarAt  = 12       // (placeholder) the bar of the first round
 )
+
+// contestAskRequest is the drink's ask as an author writes it: a saving throw of
+// a constitution (placeholder), the rulebook's own shape for the body.
+func contestAskRequest() *game.Request {
+	return &game.Request{Kind: tableplay.KindSavingThrow, Body: []byte(`{"ability":"constitution"}`)}
+}
 
 // contestRules is the contest as an author writes it: a stake into the pot,
 // rounds of one move that asks a constitution save against the bar, the bar
@@ -50,7 +55,7 @@ func contestRules() *tableplay.GameRules {
 				{Word: game.StepSettle, From: contestPot},
 			},
 			Moves: []game.Move{
-				{Name: contestMove, OnTurn: true, Ask: &game.Request{Kind: contestAsk}, Sets: contestDrinks, OutBelow: contestBar},
+				{Name: contestMove, OnTurn: true, Ask: contestAskRequest(), Sets: contestDrinks, OutBelow: contestBar},
 			},
 			Scores: []game.Score{
 				{Name: contestPot},
