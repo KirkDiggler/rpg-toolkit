@@ -50,9 +50,9 @@ type SeatScore struct {
 // supplies Name and Entity; Ref is the host's to fill, because the rulebook's
 // refs are not tableplay's to import.
 type Situation struct {
-	Name   string
-	Ref    string
-	Entity string
+	Name   string `json:"name"`
+	Ref    string `json:"ref,omitempty"`
+	Entity string `json:"entity,omitempty"`
 }
 
 // SkillAsk is a request for one seat's skill roll.
@@ -103,6 +103,12 @@ type WatchInput struct {
 	Member  string
 	Checker Checker
 
+	// Host is what every request the verb makes is asked of: one seam for the
+	// rolls, the payments and the statuses. When it is given it is judged at once
+	// (a kind the game names that it does not list is ErrBadSettings) and the old
+	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	Host Host
+
 	// Door is read for each guard's coin, which the steps' views show. Nil is ErrNilInput.
 	Door Door
 }
@@ -127,14 +133,15 @@ type WatchOutput struct {
 // no mark for: the table has dealt no hand yet, or the seat has not sat at the
 // game. ErrAlreadyWatching says the mark is already raised.
 func Watch(ctx context.Context, in *WatchInput) (*WatchOutput, error) {
-	if in == nil || in.Member == "" || in.Checker == nil || in.Door == nil {
+	if in == nil || in.Member == "" || missingChecker(in.Host, in.Checker) || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: Watch", ErrNilInput)
 	}
+	host, explicit := resolve(in.Host, in.Checker, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {
@@ -150,7 +157,7 @@ func Watch(ctx context.Context, in *WatchInput) (*WatchOutput, error) {
 	if !slices.ContainsFunc(hand.Seats, func(s handplay.SeatView) bool { return string(s.Seat) == in.Member }) {
 		return nil, fmt.Errorf("%w: %s is not in this hand", ErrNotSeated, in.Member)
 	}
-	if err := w.watch(ctx, in.Member, in.Checker); err != nil {
+	if err := w.watch(ctx, in.Member); err != nil {
 		return nil, err
 	}
 
@@ -191,7 +198,7 @@ func (w *work) markNext(member string) (*WatchOutput, error) {
 // stakes and before anyone's go (a guard's first roll is not yet down), through the
 // one [work.watch] a mid-hand watch uses. A seat not dealt in is not in the hand,
 // so his mark is kept for the hand he plays. A guard is never marked.
-func (w *work) watchMarked(ctx context.Context, checker Checker) error {
+func (w *work) watchMarked(ctx context.Context) error {
 	hand, err := w.hand()
 	if err != nil {
 		return err
@@ -205,10 +212,10 @@ func (w *work) watchMarked(ctx context.Context, checker Checker) error {
 		if !ok || held <= 0 {
 			continue
 		}
-		if checker == nil {
+		if !w.canRead() {
 			return fmt.Errorf("%w: Deal: %s is marked to watch, and no Checker was given", ErrNilInput, member)
 		}
-		if err := w.watch(ctx, member, checker); err != nil {
+		if err := w.watch(ctx, member); err != nil {
 			return err
 		}
 		if _, err := w.table.AddToScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: scoreWatchNext, Amount: -held}); err != nil {
@@ -234,6 +241,12 @@ type TurnInput struct {
 	// Teller tells each guard who beat the cheat who turned (caught). Nil
 	// tells nobody.
 	Teller Teller
+
+	// Host is what every request the verb makes is asked of: one seam for the
+	// rolls, the payments and the statuses. When it is given it is judged at once
+	// (a kind the game names that it does not list is ErrBadSettings) and the old
+	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	Host Host
 
 	// Door takes every coin and every use the verb pays, and says paid or
 	// refused. Nil is ErrNilInput: this verb can pay or pay out.
@@ -267,14 +280,15 @@ type TurnOutput struct {
 // cheat as many times this hand as the game allows), and the leaf's ErrBadPick
 // or ErrBadFace wrapped. Every refusal comes before any roll.
 func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
-	if in == nil || in.Member == "" || in.Checker == nil || in.Door == nil {
+	if in == nil || in.Member == "" || missingChecker(in.Host, in.Checker) || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: Turn", ErrNilInput)
 	}
+	host, explicit := resolve(in.Host, in.Checker, in.Door, nil)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {
@@ -284,7 +298,7 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 		return nil, fmt.Errorf("%w: %s", ErrNoCup, in.Member)
 	}
 	w.teller = in.Teller
-	if err := w.cheat(ctx, in.Member, in.Index, in.Face, in.Checker); err != nil {
+	if err := w.cheat(ctx, in.Member, in.Index, in.Face); err != nil {
 		return nil, err
 	}
 
@@ -297,8 +311,8 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 // for every holder; and one spotted step for each PLAYER seat that beat the
 // cheat, naming the turner. A guard who beats a cheat is recorded and told to
 // no one.
-func (w *work) tellTurn(ctx context.Context, checker Checker, turner string, total int, turned Step) error {
-	scores, beaten, err := w.compare(ctx, checker, turner, total)
+func (w *work) tellTurn(ctx context.Context, turner string, total int, turned Step) error {
+	scores, beaten, err := w.compare(ctx, turner, total)
 	if err != nil {
 		return err
 	}
@@ -347,7 +361,7 @@ func (w *work) tellTurn(ctx context.Context, checker Checker, turner string, tot
 // compare scores every other seat against a cheat total: a seat's watch roll
 // when it has one, else its passive Perception. A seat whose score is higher
 // than the total beats it; a tie goes to the cheater.
-func (w *work) compare(ctx context.Context, checker Checker, turner string, total int) ([]SeatScore, []string, error) {
+func (w *work) compare(ctx context.Context, turner string, total int) ([]SeatScore, []string, error) {
 	var scores []SeatScore
 	var beaten []string
 	for _, seat := range w.data.Seats {
@@ -363,7 +377,7 @@ func (w *work) compare(ctx context.Context, checker Checker, turner string, tota
 			}
 			score.Score = held
 		} else {
-			passive, err := checker.Passive(ctx, member)
+			passive, err := w.passiveOf(ctx, member)
 			if err != nil {
 				return nil, nil, fmt.Errorf("tableplay: %s passive Perception: %w", member, err)
 			}
@@ -400,7 +414,7 @@ func allowedCheat(settings Settings) (Cheat, bool) {
 // WHO IS TOLD: a player's watched step is told to the watcher alone; a guard has
 // no screen, so his is record only and nobody learns from step kinds or counts
 // which guards watch.
-func (w *work) watch(ctx context.Context, member string, checker Checker) error {
+func (w *work) watch(ctx context.Context, member string) error {
 	if watching(w.table, member) {
 		return fmt.Errorf("%w: %s", ErrAlreadyWatching, member)
 	}
@@ -415,11 +429,11 @@ func (w *work) watch(ctx context.Context, member string, checker Checker) error 
 	if _, err := w.openAsk(&handplay.MoveInput{Player: core.EntityID(member), Move: moveWatch, At: engineAt(time.Time{})}); err != nil {
 		return err
 	}
-	score, err := checker.RollSkill(ctx, ask)
+	score, err := w.rollSkill(ctx, ask)
 	if err != nil {
 		return fmt.Errorf("tableplay: %s watches: %w", w.called(member), err)
 	}
-	if err := w.answerAsk(core.EntityID(member), askWatch, score.Total); err != nil {
+	if err := w.answerAsk(core.EntityID(member), KindSkillCheck, score.Total); err != nil {
 		return err
 	}
 	w.holdWorking(member, score.Roll)
@@ -527,7 +541,7 @@ func (w *work) standing(member string) (Score, bool, error) {
 // the seat's first turn of the hand), the compare, and what is told. Every
 // refusal comes before any roll and any move. WHO CHOOSES: the caller picks
 // the die and the face; a guard's caller turns a refusal into no turn.
-func (w *work) cheat(ctx context.Context, member string, index, face int, checker Checker) error {
+func (w *work) cheat(ctx context.Context, member string, index, face int) error {
 	cheat, turnsSoFar, err := w.mayCheat(member)
 	if err != nil {
 		return err
@@ -563,15 +577,15 @@ func (w *work) cheat(ctx context.Context, member string, index, face int, checke
 	if watching {
 		ask.Imposed = []Situation{both(member)}
 	}
-	roll, err := checker.RollSkill(ctx, ask)
+	roll, err := w.rollSkill(ctx, ask)
 	if err != nil {
 		return fmt.Errorf("tableplay: %s turns: %w", member, err)
 	}
-	if err := w.answerAsk(core.EntityID(member), skill, roll.Total); err != nil {
+	if err := w.answerAsk(core.EntityID(member), KindSkillCheck, roll.Total); err != nil {
 		return err
 	}
 	if watching && turnsSoFar == 0 {
-		worse, err := checker.Worsen(ctx, &WorsenAsk{Score: standing, Situation: both(member)})
+		worse, err := w.remake(ctx, member, standing, both(member))
 		if err != nil {
 			return fmt.Errorf("tableplay: %s watches and turns: %w", member, err)
 		}
@@ -584,7 +598,7 @@ func (w *work) cheat(ctx context.Context, member string, index, face int, checke
 		return fmt.Errorf("tableplay: %w", err)
 	}
 
-	return w.tellTurn(ctx, checker, member, roll.Total, Step{
+	return w.tellTurn(ctx, member, roll.Total, Step{
 		Kind: StepTurned, Seat: member, Told: []string{member},
 		From: set, To: face, Die: index + 1, Roll: slices.Clone(roll.Roll),
 	})
@@ -601,7 +615,7 @@ func (w *work) cheat(ctx context.Context, member string, index, face int, checke
 // It makes no turn, and says why in a few words, when the table allows none,
 // the guard has none left this hand, the Door will not pay for one, or there is nothing to improve; those are
 // no error. A turn that needs a Checker and was given none is ErrNilInput.
-func (w *work) turnWorst(ctx context.Context, guard string, checker Checker) (turned bool, why string, err error) {
+func (w *work) turnWorst(ctx context.Context, guard string) (turned bool, why string, err error) {
 	if _, _, err := w.mayCheat(guard); err != nil {
 		switch {
 		case errors.Is(err, ErrCheatNotAllowed):
@@ -620,10 +634,10 @@ func (w *work) turnWorst(ctx context.Context, guard string, checker Checker) (tu
 	if !ok {
 		return false, "no die is worth turning", nil
 	}
-	if checker == nil {
+	if !w.canRead() {
 		return false, "", fmt.Errorf("%w: guard %s turns a die, and no Checker was given", ErrNilInput, guard)
 	}
-	if err := w.cheat(ctx, guard, index, face, checker); err != nil {
+	if err := w.cheat(ctx, guard, index, face); err != nil {
 		var wont *doorWontPay
 		if errors.As(err, &wont) {
 			return false, "the Door will not pay for a turn", nil

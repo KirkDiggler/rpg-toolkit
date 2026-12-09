@@ -139,6 +139,11 @@ type SittingData struct {
 // NewSittingInput is the input to NewSitting.
 type NewSittingInput struct {
 	Settings Settings
+
+	// Host, when given, must answer every kind the table asks and the game names:
+	// a game that names a kind it does not list is ErrBadSettings, by name. Nil
+	// judges the game alone (the host is judged again at every verb it is handed to).
+	Host Host
 }
 
 // NewSittingOutput is the result of NewSitting. Steps and Wallets are nil.
@@ -160,6 +165,11 @@ func NewSitting(_ context.Context, in *NewSittingInput) (*NewSittingOutput, erro
 	settings := cloneSettings(in.Settings)
 	if err := checkSettings(settings); err != nil {
 		return nil, err
+	}
+	if in.Host != nil {
+		if err := checkKinds(settings, in.Host); err != nil {
+			return nil, err
+		}
 	}
 	seats := make([]core.EntityID, 0, len(settings.Seats))
 	for _, seat := range settings.Seats {
@@ -189,7 +199,7 @@ func checkSettings(s Settings) error {
 	if _, err := handplay.New(&handplay.NewInput{Rules: rules}); err != nil {
 		return fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
 	}
-	if err := checkStatusEffects(rules); err != nil {
+	if err := checkEffects(rules); err != nil {
 		return err
 	}
 	if s.Game.RollBeatSeconds < 0 {

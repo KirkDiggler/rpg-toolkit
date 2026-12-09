@@ -5,11 +5,9 @@ package tableplay
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
 // GiveStatus is one status the table asks its host to give: to whom, which
@@ -27,7 +25,8 @@ type GiveStatus struct {
 // Statuses is the host's side of a status a game gives: the table asks, and the
 // host gives it through the one machinery it already gives every status with. It
 // is handed in like the Door and speaks tableplay's own types. A status outlasts
-// the game, and is never a copy the game holds.
+// the game, and is never a copy the game holds. It is the old seam, bridged into
+// the one [Host] by [HostOf]: a give_status change is a Give.
 //
 // A GIVE IS PROVISIONAL UNTIL THE VERB RETURNS, as a Door's Pay is: the table
 // cannot take a Give back, and a verb can fail after it (a guard's go, a later
@@ -41,94 +40,103 @@ type Statuses interface {
 	Give(ctx context.Context, in *GiveStatus) error
 }
 
-// requestGiveStatus is the kind of the one request the table carries out today:
-// give the player a status, by the name in the body, `{"status": "<name>"}`.
-//
-// SCAFFOLDING THE NEXT SLICE (the table's registry of kinds, rpg-project#1651)
-// REMOVES: the table reads the game's own effects for this one kind and calls
-// Statuses.Give as it did when handplay carried a side list of fail statuses. The
-// registry replaces this word, the reading and the check below.
-const requestGiveStatus = "give-status"
-
-// giveStatusBody is the body of a give-status request.
-type giveStatusBody struct {
-	Status string `json:"status"`
-}
-
-// failStatusIn is the status the game's effect on this move's ask failing asks
-// for, and whether it asks for one. Scaffolding: see requestGiveStatus.
-func failStatusIn(rules handplay.Rules, move string) (string, bool) {
+// effectsOn are the requests the game's effects make when this move's ask fails,
+// for the member: the kind and the body as the game wrote them (the table reads
+// no part of a body), with the run's other members and the reason in words.
+func (w *work) effectsOn(member, move string) ([]*Request, error) {
+	rules, err := rulesOf(w.data.Settings)
+	if err != nil {
+		return nil, fmt.Errorf("tableplay: %w", err)
+	}
+	var out []*Request
 	for _, e := range rules.Play.On {
-		if e.Moment != game.AskFailed || e.Move != move || e.To != game.ThePlayer || e.Request.Kind != requestGiveStatus {
+		if e.Moment != game.AskFailed || e.Move != move || e.To != game.ThePlayer {
 			continue
 		}
-		var body giveStatusBody
-		if json.Unmarshal(e.Request.Body, &body) != nil {
-			return "", false // refused at build by checkStatusEffects
+		r, err := w.req(e.Request.Kind, member, nil)
+		if err != nil {
+			return nil, err
 		}
-
-		return body.Status, true
+		r.Body = e.Request.Body // the body of rules read afresh (a copy of the game), never the sitting's own
+		r.Why = fmt.Sprintf("failed %q at %q", move, w.data.Settings.Game.ID)
+		out = append(out, r)
 	}
 
-	return "", false
+	return out, nil
 }
 
-// checkStatusEffects refuses every effect the table could not carry out, so none
-// is silently dropped: one of any kind but give-status (named by its kind), and a
-// give-status effect that is not on a move's ask failing, for the player,
-// with a status named in an object body, and at most one to a move. Scaffolding:
-// see requestGiveStatus.
-func checkStatusEffects(rules handplay.Rules) error {
-	seen := map[string]bool{}
-	for i, e := range rules.Play.On {
-		at := fmt.Sprintf("Play.On[%d]", i)
-		var body giveStatusBody
-		switch {
-		case e.Request.Kind != requestGiveStatus:
-			return fmt.Errorf("%w: %s asks for %q, and the table carries out only %q", ErrBadSettings, at, e.Request.Kind, requestGiveStatus)
-		case e.Moment != game.AskFailed || e.Move == "" || e.To != game.ThePlayer:
-			return fmt.Errorf("%w: %s gives a status, which the table carries out only for the player on a named move's ask failing (moment %q, move %q, to %q)",
-				ErrBadSettings, at, e.Moment, e.Move, e.To)
-		case json.Unmarshal(e.Request.Body, &body) != nil || body.Status == "":
-			return fmt.Errorf("%w: %s gives a status with no name: write the body as {\"status\": \"<name>\"}", ErrBadSettings, at)
-		case seen[e.Move]:
-			return fmt.Errorf("%w: %s gives move %q a second status; the table gives one", ErrBadSettings, at, e.Move)
+// needsEffects refuses a move whose failing asks a kind the host does not answer,
+// before anything is rolled. A host handed in as a Host never gets here (every
+// kind the game names was judged at once); a caller of the old seams that left
+// Statuses nil does.
+func (w *work) needsEffects(member, move string) error {
+	asked, err := w.effectsOn(member, move)
+	if err != nil {
+		return err
+	}
+	for _, r := range asked {
+		if !lists(w.host, r.Kind) {
+			return fmt.Errorf("%w: Play: %s's %q may ask %q (%s), and the host answers no such kind", ErrNilInput, member, move, r.Kind, r.Body)
 		}
-		seen[e.Move] = true
 	}
 
 	return nil
 }
 
-// failStatusOf is the status the game's move asks for when its ask fails, and
-// whether it names one.
-func (w *work) failStatusOf(move string) (string, bool, error) {
-	rules, err := rulesOf(w.data.Settings)
+// wouldEffects asks the host whether it would make every change the move's failing
+// asks, BEFORE anything is rolled: a host that would not refuses the move now,
+// with ErrRefused wrapping its reason, so a refusal hands nobody a second roll.
+func (w *work) wouldEffects(ctx context.Context, member, move string) error {
+	asked, err := w.effectsOn(member, move)
 	if err != nil {
-		return "", false, fmt.Errorf("tableplay: %w", err)
-	}
-	status, ok := failStatusIn(rules, move)
-
-	return status, ok, nil
-}
-
-// giveFailStatus asks for the status the move names, for a seat the move's ask
-// has put out. A move that names none asks for nothing.
-func (w *work) giveFailStatus(ctx context.Context, member, move string) error {
-	status, ok, err := w.failStatusOf(move)
-	if err != nil || !ok {
 		return err
 	}
-	if w.statuses == nil {
-		return fmt.Errorf("%w: %s fails %q and the game gives the status %q, and no Statuses was given", ErrNilInput, member, move, status)
+	for _, r := range asked {
+		v, err := w.host.Would(ctx, r)
+		if err != nil {
+			return fmt.Errorf("tableplay: %s's %q may ask %q: %w", member, move, r.Kind, err)
+		}
+		if v == nil {
+			return fmt.Errorf("tableplay: %s's %q may ask %q: the host answered nothing", member, move, r.Kind)
+		}
+		if v.Refused != "" {
+			return fmt.Errorf("%w: %s's %q asks %q (%s): %s", ErrRefused, member, move, r.Kind, r.Body, v.Refused)
+		}
 	}
-	why := fmt.Sprintf("failed %q at %q", move, w.data.Settings.Game.ID)
-	if err := w.statuses.Give(ctx, &GiveStatus{Member: member, Status: status, Why: why}); err != nil {
-		// THE FAILED SAVE STANDS: a verb that failed here would let the seat roll again.
-		return w.stepFor(Step{
+
+	return nil
+}
+
+// doEffects makes the changes the move's failing asks, for a seat the ask has put
+// out. A change the host refuses after it said it would (or fails to make) does
+// not undo the failure: the failed save stands, for failing the verb would let
+// the seat roll again, and the refusal is written as a record-only
+// [StepStatusRefused] with its reason.
+func (w *work) doEffects(ctx context.Context, member, move string) error {
+	asked, err := w.effectsOn(member, move)
+	if err != nil {
+		return err
+	}
+	for _, r := range asked {
+		reason := ""
+		done, err := w.host.Do(ctx, r)
+		switch {
+		case err != nil:
+			reason = fmt.Sprintf("the host did not make %q: %s", r.Kind, err.Error())
+		case done == nil:
+			reason = fmt.Sprintf("the host did not make %q: it answered nothing", r.Kind)
+		default:
+			reason = done.Refused // the host's own sentence, kept as it wrote it
+		}
+		if reason == "" {
+			continue
+		}
+		if err := w.stepFor(Step{
 			Kind: StepStatusRefused, Seat: member, Move: move, RecordOnly: true,
-			Detail: []string{fmt.Sprintf("the host did not give the status %q: %s", status, err.Error())},
-		}, sight{})
+			Detail: []string{reason},
+		}, sight{}); err != nil {
+			return err
+		}
 	}
 
 	return nil

@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -18,11 +17,6 @@ import (
 // The verb a move of an authored game is sent as: the one generic verb that
 // makes any offered move that does nothing to pieces.
 const movePlay = "play"
-
-// askSavePrefix is the start of an ask key the table rolls as a saving throw:
-// `save:<ability>`. It is the table's own spelling of the one ask it routes to
-// the Checker's RollSave, and the ability is whatever follows it.
-const askSavePrefix = "save:"
 
 // SaveAsk is a request for one seat's saving throw: the ability it is made
 // with, from the game's own ask key `save:<ability>`. There is no difficulty:
@@ -57,6 +51,12 @@ type PlayInput struct {
 	// save is rolled.
 	Statuses Statuses
 
+	// Host is what every request the verb makes is asked of: one seam for the
+	// rolls, the payments and the statuses. When it is given it is judged at once
+	// (a kind the game names that it does not list is ErrBadSettings) and the old
+	// seams below are not read. When it is nil they are bridged into one ([HostOf]).
+	Host Host
+
 	// Door takes every coin the verb pays out, and is read for each guard's coin.
 	// Nil is ErrNilInput.
 	Door Door
@@ -85,17 +85,17 @@ type PlayOutput struct {
 // status the host refuses to give is no failure of the verb: the failed save
 // stands, and the refusal is a record-only step.
 func Play(ctx context.Context, in *PlayInput) (*PlayOutput, error) {
-	if in == nil || in.Member == "" || in.Move == "" || in.Checker == nil || in.Door == nil {
+	if in == nil || in.Member == "" || in.Move == "" || missingChecker(in.Host, in.Checker) || missingDoor(in.Host, in.Door) {
 		return nil, fmt.Errorf("%w: Play", ErrNilInput)
 	}
+	host, explicit := resolve(in.Host, in.Checker, in.Door, in.Statuses)
 	w, err := load(in.Data)
 	if err != nil {
 		return nil, err
 	}
 	w.at = in.At
 	w.teller = in.Teller
-	w.statuses = in.Statuses
-	if err := w.begin(ctx, in.Door); err != nil {
+	if err := w.begin(ctx, host, explicit); err != nil {
 		return nil, err
 	}
 	if err := w.refuseSeat(in.Member); err != nil {
@@ -111,19 +111,24 @@ func Play(ctx context.Context, in *PlayInput) (*PlayOutput, error) {
 	if err := w.mayPlay(in.Member, in.Move); err != nil {
 		return nil, err
 	}
-	if err := w.needsStatuses(in.Member, in.Move); err != nil {
+	if err := w.needsEffects(in.Member, in.Move); err != nil {
 		return nil, err
 	}
-	out, err := w.playAsk(ctx, in.Member, in.Move, in.Checker)
+	// EVERY CHANGE THE MOVE MAY MAKE IS ASKED "WOULD YOU?" BEFORE THE ROLL: a host
+	// that would not refuses the move now, with nothing rolled to roll again.
+	if err := w.wouldEffects(ctx, in.Member, in.Move); err != nil {
+		return nil, err
+	}
+	out, err := w.playAsk(ctx, in.Member, in.Move)
 	if err != nil {
 		return nil, err
 	}
 	if out {
-		if err := w.giveFailStatus(ctx, in.Member, in.Move); err != nil {
+		if err := w.doEffects(ctx, in.Member, in.Move); err != nil {
 			return nil, err
 		}
 	}
-	if err := w.finish(ctx, nil, in.Checker); err != nil {
+	if err := w.finish(ctx, nil); err != nil {
 		return nil, err
 	}
 
@@ -131,57 +136,49 @@ func Play(ctx context.Context, in *PlayInput) (*PlayOutput, error) {
 }
 
 // movePlayable is playableMove for the work's table.
-func (w *work) movePlayable(move string) (game.Move, string, error) {
+func (w *work) movePlayable(move string) (game.Move, error) {
 	return playableMove(w.data.Settings, move)
 }
 
-// playableMove is the game's move and the ability of its save, or why Play
-// cannot make it: it moves pieces, or it asks what is not a save. Play accepts a
-// move by this and the view offers it by this, so what is offered is accepted.
-func playableMove(settings Settings, move string) (game.Move, string, error) {
+// playableMove is the game's move, or why Play cannot make it: it moves pieces,
+// asks nothing, or is the dice table's. Play accepts a move by this and the view
+// offers it by this, so what is offered is accepted.
+func playableMove(settings Settings, move string) (game.Move, error) {
 	rules, err := rulesOf(settings)
 	if err != nil {
-		return game.Move{}, "", fmt.Errorf("tableplay: %w", err)
+		return game.Move{}, fmt.Errorf("tableplay: %w", err)
 	}
 
-	return playableIn(rules, move)
+	return playableIn(settings, rules, move)
 }
 
-// askKind is the kind of the request a move asks, the key its answer closes;
-// empty for a move that asks nothing. (Scaffolding: the registry of kinds
-// replaces the table's reading of this word.)
-func askKind(m game.Move) string {
-	if m.Ask == nil {
-		return ""
-	}
-	return m.Ask.Kind
-}
-
-// playableIn is playableMove for rules already read.
-func playableIn(rules handplay.Rules, move string) (game.Move, string, error) {
+// playableIn is playableMove for rules already read. Play makes a move of an
+// authored game that moves no piece and asks a request (a read: whatever roll the
+// host answers). The dice table's moves have their own verbs.
+func playableIn(settings Settings, rules handplay.Rules, move string) (game.Move, error) {
 	at := slices.IndexFunc(rules.Play.Moves, func(m game.Move) bool { return m.Name == move })
 	if at < 0 {
-		return game.Move{}, "", fmt.Errorf("%w: the game has no move %q", ErrNotOffered, move)
+		return game.Move{}, fmt.Errorf("%w: the game has no move %q", ErrNotOffered, move)
 	}
 	def := rules.Play.Moves[at]
 	if slices.ContainsFunc(rules.Verbs, func(v handplay.MoveVerbs) bool { return v.Move == move }) {
-		return game.Move{}, "", fmt.Errorf("%w: %q moves pieces, and Play makes a move that does not", ErrNotPlayable, move)
+		return game.Move{}, fmt.Errorf("%w: %q moves pieces, and Play makes a move that does not", ErrNotPlayable, move)
 	}
-	kind := askKind(def)
-	ability, isSave := strings.CutPrefix(kind, askSavePrefix)
-	if !isSave || ability == "" {
-		return game.Move{}, "", fmt.Errorf("%w: %q asks %q, and Play makes a move whose ask is a save (%s<ability>)",
-			ErrNotPlayable, move, kind, askSavePrefix)
+	if def.Ask == nil {
+		return game.Move{}, fmt.Errorf("%w: %q asks nothing, and Play makes a move that asks", ErrNotPlayable, move)
+	}
+	if settings.Game.Authored == nil {
+		return game.Move{}, fmt.Errorf("%w: %q asks %s %s, which the dice table's own verb answers", ErrNotPlayable, move, def.Ask.Kind, def.Ask.Body)
 	}
 
-	return def, ability, nil
+	return def, nil
 }
 
 // mayPlay is the refusal of a move before anything is rolled or moved: the
 // game must have it, Play must be able to make it, and the game must offer it to
 // the member now.
 func (w *work) mayPlay(member, move string) error {
-	if _, _, err := w.movePlayable(move); err != nil {
+	if _, err := w.movePlayable(move); err != nil {
 		return err
 	}
 	offered, err := w.table.Offered(&handplay.OfferedInput{Player: core.EntityID(member)})
@@ -195,20 +192,26 @@ func (w *work) mayPlay(member, move string) error {
 	return nil
 }
 
-// playAsk makes the move: it opens the game's ask, rolls the save through the
-// Checker, tells the table its total, and answers the game with it. THE GAME
-// JUDGES THE TOTAL: the table never compares it with anything.
+// playAsk makes the move: it opens the game's ask, has the host read it (the
+// request as the game wrote it, with the run's other members), tells the table
+// its total, and answers the game with it. THE GAME JUDGES THE TOTAL: the table
+// never compares it with anything.
 //
 // It reports whether the answer put the seat out.
-func (w *work) playAsk(ctx context.Context, member, move string, checker Checker) (out bool, err error) {
-	def, ability, err := w.movePlayable(move)
+func (w *work) playAsk(ctx context.Context, member, move string) (out bool, err error) {
+	def, err := w.movePlayable(move)
 	if err != nil {
 		return false, err
 	}
 	if _, err := w.openAsk(&handplay.MoveInput{Player: core.EntityID(member), Move: move, At: engineAt(w.at)}); err != nil {
 		return false, err
 	}
-	score, err := checker.RollSave(ctx, &SaveAsk{Member: member, Ability: ability})
+	r, err := w.req(def.Ask.Kind, member, nil)
+	if err != nil {
+		return false, err
+	}
+	r.Body = def.Ask.Body // the body of rules read afresh (a copy of the game), never the sitting's own
+	score, err := w.host.Read(ctx, r)
 	if err != nil {
 		return false, fmt.Errorf("tableplay: %s saves: %w", w.called(member), err)
 	}
@@ -216,7 +219,7 @@ func (w *work) playAsk(ctx context.Context, member, move string, checker Checker
 		return false, fmt.Errorf("tableplay: %s saves: the Checker answered nothing", w.called(member))
 	}
 	// THE TOTAL IS THE TABLE'S, THE WORKING IS A SHEET: the public step carries the
-	// seat, the move and the total; the Checker's working is told to the saver
+	// seat, the move and the total; the host's working is told to the roller
 	// alone (as a watcher's is), and is the record's for a guard, who has no screen.
 	if err := w.stepFor(Step{Kind: StepSaved, Seat: member, Move: move, Total: score.Total}, sight{}); err != nil {
 		return false, err
@@ -233,7 +236,7 @@ func (w *work) playAsk(ctx context.Context, member, move string, checker Checker
 			return false, err
 		}
 	}
-	answered, err := w.table.Answer(&handplay.AnswerInput{Player: core.EntityID(member), Key: askKind(def), Total: score.Total})
+	answered, err := w.table.Answer(&handplay.AnswerInput{Player: core.EntityID(member), Key: def.Ask.Kind, Total: score.Total})
 	if err != nil {
 		return false, fmt.Errorf("tableplay: %w", err)
 	}
@@ -242,15 +245,4 @@ func (w *work) playAsk(ctx context.Context, member, move string, checker Checker
 	})
 
 	return out, w.record(answered.Events, "")
-}
-
-// needsStatuses refuses a move that gives a status when no Statuses was given,
-// before anything is rolled.
-func (w *work) needsStatuses(member, move string) error {
-	status, ok, err := w.failStatusOf(move)
-	if err != nil || !ok || w.statuses != nil {
-		return err
-	}
-
-	return fmt.Errorf("%w: Play: %s's %q may give the status %q, and no Statuses was given", ErrNilInput, member, move, status)
 }

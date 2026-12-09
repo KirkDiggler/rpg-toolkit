@@ -33,7 +33,7 @@ func (g *giveLog) Give(_ context.Context, in *tableplay.GiveStatus) error {
 // tipsyOnFail is the contest whose drink asks for the (placeholder) status
 // "tipsy" when its save fails.
 func tipsyOnFail(s *tableplay.Settings) {
-	s.Game.Authored.Play.On = []game.Effect{failEffect("give-status", `{"status":"`+contestStatus+`"}`)}
+	s.Game.Authored.Play.On = []game.Effect{failEffect(tableplay.KindGiveStatus, `{"id":"`+contestStatus+`"}`)}
 }
 
 func drinkGiving(t *testing.T, data tableplay.SittingData, member string, statuses tableplay.Statuses, totals ...int) (*tableplay.PlayOutput, *saveChecker, error) {
@@ -69,7 +69,7 @@ func TestAFailedSaveAsksForItsStatus(t *testing.T) {
 func TestTheStatusIsWhateverTheGameNames(t *testing.T) {
 	// the table names no status: another game's word is asked for as written.
 	data, _ := contestPlayers(t, func(s *tableplay.Settings) {
-		s.Game.Authored.Play.On = []game.Effect{failEffect("give-status", `{"status":"stupor"}`)} // (placeholder)
+		s.Game.Authored.Play.On = []game.Effect{failEffect(tableplay.KindGiveStatus, `{"id":"stupor"}`)} // (placeholder)
 	})
 	given := &giveLog{}
 	_, _, err := drinkGiving(t, data, "alice", given, 1)
@@ -198,7 +198,7 @@ func TestAGiveStatusEffectMustBeOneTheTableCanCarryOut(t *testing.T) {
 	}()})
 	require.NoError(t, err, "positive first: a status on the move that is out below the bar")
 
-	good := failEffect("give-status", `{"status":"`+contestStatus+`"}`)
+	good := failEffect(tableplay.KindGiveStatus, `{"id":"`+contestStatus+`"}`)
 	for name, c := range map[string]struct {
 		on     []game.Effect
 		reason string
@@ -207,16 +207,10 @@ func TestAGiveStatusEffectMustBeOneTheTableCanCarryOut(t *testing.T) {
 			[]game.Effect{func() game.Effect { e := good; e.Move = "no-such-move"; return e }()}, "no-such-move"},
 		"a move with no out_below": {
 			[]game.Effect{good}, "out_below"},
-		"a status with no name": {
-			[]game.Effect{failEffect("give-status", `{"status":""}`)}, "no name"},
-		"a body that is not the status object": {
-			[]game.Effect{failEffect("give-status", `{"status":7}`)}, "no name"},
 		"a moment that is not the ask failing": {
 			[]game.Effect{func() game.Effect { e := good; e.Moment = game.AskAnswered; return e }()}, "ask failing"},
 		"a receiver that is not the player": {
 			[]game.Effect{func() game.Effect { e := good; e.To = game.EveryoneIn; return e }()}, "ask failing"},
-		"two statuses on one move": {
-			[]game.Effect{good, failEffect("give-status", `{"status":"other"}`)}, "second status"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := contestSettings()
@@ -238,13 +232,13 @@ func TestTheSittingDoesNotShareItsEffectsWithItsSource(t *testing.T) {
 	require.NoError(t, err)
 	before := marshal(t, out.Data)
 
-	settings.Game.Authored.Play.On[0].Request.Body[len(`{"status":"`)] = 'X'
+	settings.Game.Authored.Play.On[0].Request.Body[len(`{"id":"`)] = 'X'
 	settings.Game.Authored.Play.Moves[0].Ask.Kind = "tampered"
 	assert.Equal(t, before, marshal(t, out.Data), "the sitting holds a copy")
 
 	view, err := tableplay.ViewOf(out.Data)
 	require.NoError(t, err)
-	view.Game.Authored.Play.On[0].Request.Body[len(`{"status":"`)] = 'X'
+	view.Game.Authored.Play.On[0].Request.Body[len(`{"id":"`)] = 'X'
 	view.Game.Authored.Play.Moves[0].Ask.Kind = "tampered"
 	assert.Equal(t, before, marshal(t, out.Data), "and so does each view")
 }

@@ -126,15 +126,6 @@ func TestAnAuthoredGameWithPiecesIsRefusedAtBuildByTheMove(t *testing.T) {
 	assert.Contains(t, err.Error(), "piece", "and why")
 }
 
-func TestAnAuthoredMoveWithAnAskThatIsNotASaveIsRefusedAtBuildByTheMove(t *testing.T) {
-	settings := contestSettings()
-	settings.Game.Authored.Play.Moves[0].Ask = &game.Request{Kind: "perception"}
-	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
-	require.ErrorIs(t, err, tableplay.ErrBadSettings)
-	assert.Contains(t, err.Error(), `"`+contestMove+`"`, "the move is named")
-	assert.Contains(t, err.Error(), "perception", "and its ask")
-}
-
 // the dice table's own moves are never Play's: roll moves pieces, watch asks a skill.
 func TestPlayRefusesTheDiceTablesMovesByTheirReason(t *testing.T) {
 	data, _ := dealtAna(t)

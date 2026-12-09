@@ -96,8 +96,8 @@ func keepBest(rules tablegame.Rules, showing []int, n int) []int {
 
 // finish plays the guards on while a guard is the active seat, then settles
 // the hand when it is ready. Every verb that can pass the turn calls it.
-func (w *work) finish(ctx context.Context, roller Roller, checker Checker) error {
-	if err := w.playOn(ctx, roller, checker); err != nil {
+func (w *work) finish(ctx context.Context, roller Roller) error {
+	if err := w.playOn(ctx, roller); err != nil {
 		return err
 	}
 	return w.settleIfReady()
@@ -117,9 +117,9 @@ func (w *work) finish(ctx context.Context, roller Roller, checker Checker) error
 //
 // THE ORDER OF DRAWS: roll, then each ask (see teller.go); the draws now fall
 // in several moves, in the order they always had.
-func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error {
+func (w *work) playOn(ctx context.Context, roller Roller) error {
 	if w.data.Settings.Game.Authored != nil {
-		return w.playAuthored(ctx, checker)
+		return w.playAuthored(ctx)
 	}
 	rules := w.data.Settings.Game.Rules
 	defer func() { w.rolling = "" }()
@@ -141,7 +141,7 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 			}
 			// NOBODY IS SEATED TO NUDGE (the last player has just left): his
 			// roll does not wait, and his go is played through now.
-			if err := w.resume(ctx, checker); err != nil {
+			if err := w.resume(ctx); err != nil {
 				return err
 			}
 			continue
@@ -158,7 +158,7 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 		// player's Watch uses.
 		w.rolling = active
 		if kept == 0 {
-			cannot, err := w.guardDealt(ctx, active, checker)
+			cannot, err := w.guardDealt(ctx, active)
 			if err != nil {
 				return err
 			}
@@ -206,7 +206,7 @@ func (w *work) playOn(ctx context.Context, roller Roller, checker Checker) error
 // is NOW, so a watch made during the wait counts) and a keep; no answer keeps
 // the best two, turns nothing. Then the cup comes up and the keep is made.
 // A turn is decided here and never at the roll.
-func (w *work) resume(ctx context.Context, checker Checker) error {
+func (w *work) resume(ctx context.Context) error {
 	rules := w.data.Settings.Game.Rules
 	hand, err := w.table.Hand()
 	if err != nil {
@@ -215,7 +215,7 @@ func (w *work) resume(ctx context.Context, checker Checker) error {
 	active := string(hand.Active)
 	defer func() { w.rolling = "" }()
 	w.rolling = active
-	rule, answered, cannot, err := w.guardRolled(ctx, active, checker)
+	rule, answered, cannot, err := w.guardRolled(ctx, active)
 	if err != nil {
 		return err
 	}
@@ -321,7 +321,7 @@ func (w *work) settleIfReady() error {
 // (no answer word chooses between moves), folds him, and the reason is recorded.
 // His move is made through the one path a player's Play uses, and a failed save
 // asks for the game's status as it does there.
-func (w *work) playAuthored(ctx context.Context, checker Checker) error {
+func (w *work) playAuthored(ctx context.Context) error {
 	for {
 		hand, err := w.table.Hand()
 		if errors.Is(err, handplay.ErrNotNow) {
@@ -357,18 +357,32 @@ func (w *work) playAuthored(ctx context.Context, checker Checker) error {
 			}
 			continue
 		}
-		if checker == nil {
+		if !w.canRead() {
 			return fmt.Errorf("%w: guard %s makes %q, which asks a save, and no Checker was given", ErrNilInput, active, move)
 		}
-		if err := w.needsStatuses(active, move); err != nil {
+		if err := w.needsEffects(active, move); err != nil {
 			return err
 		}
-		out, err := w.playAsk(ctx, active, move, checker)
+		// A GUARD HAS NO ONE TO REFUSE FOR: when the host would not make a change his
+		// failing asks, he is folded before he rolls, with the reason in the record.
+		if err := w.wouldEffects(ctx, active, move); err != nil {
+			if !errors.Is(err, ErrRefused) {
+				return err
+			}
+			if err := w.noteMoved(active, MomentTurn, []string{"folded: " + err.Error()}); err != nil {
+				return err
+			}
+			if err := w.foldGuard(active); err != nil {
+				return err
+			}
+			continue
+		}
+		out, err := w.playAsk(ctx, active, move)
 		if err != nil {
 			return err
 		}
 		if out {
-			if err := w.giveFailStatus(ctx, active, move); err != nil {
+			if err := w.doEffects(ctx, active, move); err != nil {
 				return err
 			}
 		}
@@ -402,7 +416,7 @@ func (w *work) defaultMove(guard string) (move, why string, err error) {
 	case 0:
 		return "", "no default move: the game offers him no on-turn move that moves no piece", nil
 	case 1:
-		if _, _, err := w.movePlayable(candidates[0]); err != nil {
+		if _, err := w.movePlayable(candidates[0]); err != nil {
 			return "", fmt.Sprintf("no default move he can make: %s", err), nil
 		}
 		return candidates[0], "", nil

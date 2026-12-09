@@ -24,7 +24,7 @@ func TestAGuardsWatchIsThePlayersWatch(t *testing.T) {
 			w, _ := insideWork(t, insideSettings(2), "ana")
 			chk := &insideChecker{}
 
-			require.NoError(t, w.watch(context.Background(), member, chk))
+			require.NoError(t, w.with(chk).watch(context.Background(), member))
 
 			require.Equal(t, []string{"skill " + member + " perception"}, chk.log, "one perception roll, through the Checker")
 			require.Equal(t, []int{0}, chk.imposed, "nothing is imposed on a first watch")
@@ -45,7 +45,7 @@ func TestAGuardsWatchIsThePlayersWatch(t *testing.T) {
 				require.Equal(t, []string{member}, watched.Told, "a player's watch is told to the watcher alone")
 			}
 
-			err = w.watch(context.Background(), member, chk)
+			err = w.with(chk).watch(context.Background(), member)
 			require.ErrorIs(t, err, ErrAlreadyWatching, "the game no longer offers it")
 			require.Len(t, chk.log, 1, "the refusal comes before any roll")
 		})
