@@ -123,8 +123,6 @@ func TestDungeonspec_AStatusIsRefusedWhereItIsWrong(t *testing.T) {
 			"statuses.rested.name", "a status needs a name: the words a player sees"},
 		"a status with an empty name": {"    name: Rested\n", "    name: \"\"\n",
 			"statuses.rested.name", "a status needs a name: the words a player sees"},
-		"a status with no changes": {"    changes:\n      - advantage: saves\n", "",
-			"statuses.rested.changes", "a status needs changes, when_given, or both: what it changes while held, or what it does when given"},
 		"a status with empty changes": {"    changes:\n      - advantage: saves\n", "    changes: []\n",
 			"statuses.rested.changes", "a status needs changes as a non-empty list: what the status changes"},
 		"a status whose changes are not a list": {"    changes:\n      - advantage: saves\n", "    changes: { advantage: saves }\n",
@@ -349,7 +347,7 @@ func TestDungeonspec_AStatusThatIsOnlyWhatItDoesWhenGivenIsAcceptedAndCarried(t 
 
 func TestDungeonspec_AStatusWithNoChangesIsRefusedWhereItIsWrong(t *testing.T) {
 	const (
-		noChanges   = "a status needs changes, when_given, or both: what it changes while held, or what it does when given"
+		noEnd       = "a status that changes nothing needs an end: write maintenance, what ends it"
 		noMaint     = "a status with no changes holds nothing, so nothing ends it: remove maintenance"
 		noAgain     = "a status with no changes holds nothing, so every giving does its when_given: remove again"
 		whenGivenIs = "when_given, when written, is a non-empty list: what the status does once, when it is first given"
@@ -364,13 +362,9 @@ func TestDungeonspec_AStatusWithNoChangesIsRefusedWhereItIsWrong(t *testing.T) {
 		want   []dungeonspec.FieldError
 		never  []string
 	}{
-		"neither changes nor when_given: one refusal, nothing of maintenance or again": {
-			head + maint + again,
-			[]dungeonspec.FieldError{{Path: at + "changes", Message: noChanges}},
-			[]string{at + "maintenance", at + "again"}},
-		"neither, and nothing else written": {
+		"neither, and nothing else written: the mark needs an end": {
 			head,
-			[]dungeonspec.FieldError{{Path: at + "changes", Message: noChanges}}, nil},
+			[]dungeonspec.FieldError{{Path: at + "maintenance", Message: noEnd}}, []string{at + "changes"}},
 		"when_given with maintenance": {
 			head + march + maint,
 			[]dungeonspec.FieldError{{Path: at + "maintenance", Message: noMaint}}, []string{at + "changes"}},
