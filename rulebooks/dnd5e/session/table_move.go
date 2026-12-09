@@ -135,6 +135,15 @@ var _ tableplay.Roller = &diceSeam{}
 // ErrInsufficientFunds (nothing saved) and ErrInvalidSession for a stored
 // table no verb could have made.
 func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMoveOutput, error) {
+	if in == nil {
+		return nil, fmt.Errorf("table move: %w", ErrNilInput)
+	}
+	release, lockErr := m.acquireSession(ctx, in.Session)
+	if lockErr != nil {
+		return nil, lockErr
+	}
+	defer release()
+
 	return m.tableMove(ctx, in, m.playTableMove)
 }
 
@@ -145,19 +154,11 @@ type tableVerb func(
 	sitting tableplay.SittingData,
 ) (*tableOutput, error)
 
-// tableMove is [Manager.TableMove] with the verb it calls handed in: the
-// guards on the move, the lock and the scope, the verb, then everything a verb
-// lands (wallets, steps, sheets, the commit) in the one order.
+// tableMove is [Manager.TableMove] with the verb it calls handed in, UNDER THE
+// SESSION'S LOCK (the caller holds it): the guards on the move, the scope, the
+// verb, then everything a verb lands (wallets, steps, sheets, the commit) in the
+// one order.
 func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableVerb) (*TableMoveOutput, error) {
-	if in == nil {
-		return nil, fmt.Errorf("table move: %w", ErrNilInput)
-	}
-	release, lockErr := m.acquireSession(ctx, in.Session)
-	if lockErr != nil {
-		return nil, lockErr
-	}
-	defer release()
-
 	switch {
 	case in.Member == "":
 		return nil, fmt.Errorf("table move: %w", ErrNoMemberID)

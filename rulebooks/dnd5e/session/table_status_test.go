@@ -98,9 +98,16 @@ func TestATableGivesTheSitesDrunkStatus(t *testing.T) {
 	require.Equal(t, 1, s.holdsStatus("alice", "Drunk"), "the sheet holds the site's status after the verb")
 	require.Equal(t, 0, s.holdsStatus("bob", "Drunk"), "and only alice's")
 
-	// IT LASTS OUTSIDE THE GAME: the hand is over (bob is the last one in and
-	// takes the pot), and the status is the sheet's, never a copy the game holds.
-	require.Nil(t, s.sitting().Play.Game, "the hand is over")
+	// IT LASTS OUTSIDE THE GAME: bob drinks, is the last one in and takes the
+	// pot, and the status is the sheet's, never a copy the game holds.
+	view, err := tableplay.ViewFor(s.sitting(), "alice")
+	require.NoError(t, err)
+	require.NotNil(t, view.Hand, "positive first: the hand is open while bob has not drunk")
+	_, err = s.drink("bob", 20)
+	require.NoError(t, err)
+	view, err = tableplay.ViewFor(s.sitting(), "alice")
+	require.NoError(t, err)
+	require.Nil(t, view.Hand, "the hand is over")
 	require.Equal(t, 1, s.holdsStatus("alice", "Drunk"), "and the status outlasts it")
 	raw, err := json.Marshal(s.sitting())
 	require.NoError(t, err)
@@ -175,7 +182,7 @@ func TestAGuardWhoFailsHisDrinkIsGivenTheStatusToo(t *testing.T) {
 	s := newContestSceneWith(t, contestSeats{guards: true})
 	require.False(t, s.guardHolds("guard-1", contestStatus), "positive first: no guard holds it before the drink")
 
-	_, err := s.drink("alice", 3, 3)
+	_, err := s.drink("alice", 3, 3, 20)
 	require.NoError(t, err)
 
 	require.Equal(t, 1, s.holdsStatus("alice", "Drunk"), "alice's save failed, and she holds the status")
@@ -185,14 +192,14 @@ func TestAGuardWhoFailsHisDrinkIsGivenTheStatusToo(t *testing.T) {
 
 func TestAVerbThatFailsAfterTheDrinkGivesNoStatus(t *testing.T) {
 	whole := newContestSceneWith(t, contestSeats{guards: true})
-	_, err := whole.drink("alice", 3, 3)
+	_, err := whole.drink("alice", 3, 3, 20)
 	require.NoError(t, err)
 	require.Equal(t, 1, whole.holdsStatus("alice", "Drunk"), "positive first: with every die handed out, alice is given it")
 
 	s := newContestSceneWith(t, contestSeats{guards: true})
 	before := s.frozen()
 	s.dice.failAt = 2
-	_, err = s.drink("alice", 3, 3)
+	_, err = s.drink("alice", 3, 3, 20)
 	require.ErrorIs(t, err, session.ErrInvalidSession, "guard-1's die failed after alice's save: the verb fails")
 	require.Equal(t, 0, s.holdsStatus("alice", "Drunk"), "and a give is provisional until the verb returns: she holds nothing")
 	s.requireHeld(before, "a failed verb gives no status")
