@@ -57,7 +57,7 @@ func TestWithoutTheNamesARulebookConditionIsRefusedAsToday(t *testing.T) {
 	requireExactDefect(t, refusalsWith(t, guardSite("", statusGuard("blessed")), nil), conditionGuardAt,
 		"`status:blessed` names a status this site does not declare: this site declares no statuses")
 	requireExactDefect(t, refusals(t, statusSite("", `{ time: [ { when: [{ status: prone }], hold: {} } ] }`)),
-		"behaviorDefinitions.mood.table.time[0].when", "`status: prone` is not a status of this site: this site declares no statuses (line")
+		"behaviorDefinitions.mood.table.time[0].when", "`status: prone` is not a status of this site: this site declares no statuses (line 1)")
 }
 
 func TestApplyStatusStillNamesOnlyTheSitesOwn(t *testing.T) {
@@ -76,7 +76,7 @@ func TestAMisspeltConditionIsRefusedWithTheNearestNames(t *testing.T) {
 		"`status:pron` names a status this site does not declare: the statuses declared are drunk, sober-ish; the nearest conditions of the rules are prone")
 	requireExactDefect(t, refusalsWith(t, statusSite("", `{ time: [ { when: [{ status: blesed }], hold: {} } ] }`), ruleNames),
 		"behaviorDefinitions.mood.table.time[0].when",
-		"`status: blesed` is not a status of this site: this site declares no statuses; the nearest conditions of the rules are blessed (line")
+		"`status: blesed` is not a status of this site: this site declares no statuses; the nearest conditions of the rules are blessed (line 1)")
 }
 
 func TestASiteStatusWithAConditionsIdIsRefused(t *testing.T) {

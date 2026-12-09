@@ -1206,8 +1206,9 @@ func statusGuards(s *SingleRoomSpec, add errSink) {
 			for i, t := range recipe.States[state].Transitions {
 				at := fmt.Sprintf("behaviorDefinitions.%s.recipe.states.%s.transitions[%d].when", id, state, i)
 				for _, name := range guardStatuses(t.When) {
-					if !declared[name] {
-						add(at, fmt.Sprintf("`status:%s` names a status this site does not declare: %s", name, declaredStatusList(declared)))
+					if !readableStatus(declared, s.conditions, name) {
+						add(at, fmt.Sprintf("`status:%s` names a status this site does not declare: %s%s", name, declaredStatusList(declared),
+							nearestConditionsSuffix(s.conditions, name)))
 					}
 				}
 			}

@@ -75,6 +75,9 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 	// conversations expand into a copy of the carriers' lists, which the
 	// compile below reads.
 	spec := withOwnLines(in.Spec)
+	if in.Conditions != nil {
+		spec.conditions = in.Conditions
+	}
 	read, errs := validateSingleRoom(spec)
 	if len(errs) > 0 {
 		return Compiled{}, &ValidationError{Errors: errs}
@@ -442,6 +445,11 @@ type CompileSingleRoomInput struct {
 	// site's compiled game tables. Called once per compile; nil is the world
 	// only, and a site with a stated list then does not compile.
 	SendersFor SendersFor
+
+	// Conditions is the rulebook's readable conditions ([ConditionNames]); nil
+	// keeps what the decoded spec was given, which is none unless its decode
+	// was.
+	Conditions ConditionNames
 }
 
 func singleRoomCompileError(path, message string) error {
