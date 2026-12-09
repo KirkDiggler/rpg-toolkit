@@ -40,6 +40,11 @@ type Host interface {
 	Do(ctx context.Context, in *Request) (*Done, error)
 }
 
+// Lister is what a view needs of a host: the kinds it answers. A Host is one.
+type Lister interface {
+	Kinds() []KindInfo
+}
+
 // KindInfo is one kind a host answers, and whether it changes the world.
 type KindInfo struct {
 	Kind    string
@@ -86,7 +91,7 @@ type Done struct {
 }
 
 // lists says whether the host lists the kind.
-func lists(h Host, kind string) bool {
+func lists(h Lister, kind string) bool {
 	if h == nil {
 		return false
 	}

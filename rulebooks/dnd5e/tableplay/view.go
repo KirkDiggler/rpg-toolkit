@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
@@ -138,11 +139,19 @@ type HandSeatView struct {
 // (rpg-project#1513). It returns the load error, wrapping
 // tablegame.ErrInvalidData and handplay's, when the table state is not one a
 // verb can produce.
-func ViewOf(data SittingData) (View, error) {
+func ViewOf(data SittingData, kinds ...Lister) (View, error) {
 	data = cloneData(data)
 	table, err := openTable(data)
 	if err != nil {
 		return View{}, err
+	}
+	for _, k := range kinds { // a sitting its host cannot run is refused by name
+		if k == nil {
+			continue
+		}
+		if err := checkKinds(data.Settings, k); err != nil {
+			return View{}, err
+		}
 	}
 	view, err := buildView(data, table, nil, sight{all: true})
 	if err != nil {
@@ -157,7 +166,17 @@ func ViewOf(data SittingData) (View, error) {
 // under the cup shows as UnderCup, and its faces only to the seat that rolled
 // them. An empty viewer is anyone not at the table. ViewOf stays the whole
 // truth, for the author and the record.
-func ViewFor(data SittingData, viewer string) (View, error) {
+//
+// THE HOST IS HANDED TO THE VIEW, never recorded in the sitting: a move whose
+// request kind the host does not answer is not offered, so what a seat is offered
+// is what the verbs will accept.
+func ViewFor(data SittingData, viewer string, kinds ...Lister) (View, error) {
+	var answers Lister
+	for _, k := range kinds {
+		if k != nil {
+			answers = k
+		}
+	}
 	data = cloneData(data)
 	table, err := openTable(data)
 	if err != nil {
@@ -168,7 +187,7 @@ func ViewFor(data SittingData, viewer string) (View, error) {
 		return View{}, err
 	}
 	view.Past = cloneResults(data.Results)
-	if view.Offered, err = offeredTo(data, table, viewer); err != nil {
+	if view.Offered, err = offeredTo(data, table, viewer, answers); err != nil {
 		return View{}, err
 	}
 	view.WatchingNext = markedToWatchNext(data, table, viewer)
@@ -192,7 +211,7 @@ const (
 // cannot cover a stake) is read, so a move is offered when the table itself
 // would take it and the Door's answer comes when it is made. Only ViewFor
 // asks, so no other view carries it.
-func offeredTo(data SittingData, table *handplay.Table, viewer string) ([]OfferedMove, error) {
+func offeredTo(data SittingData, table *handplay.Table, viewer string, kinds Lister) ([]OfferedMove, error) {
 	member := core.EntityID(viewer)
 	if viewer == "" || isGuard(data.Settings, viewer) {
 		return nil, nil
@@ -205,7 +224,7 @@ func offeredTo(data SittingData, table *handplay.Table, viewer string) ([]Offere
 
 		return []OfferedMove{{Name: moveSit, Sends: moveSit}}, nil
 	}
-	out, err := handMovesOf(data, table, member)
+	out, err := handMovesOf(data, table, member, kinds)
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +250,7 @@ func offeredTo(data SittingData, table *handplay.Table, viewer string) ([]Offere
 	// Deal refuses a closed table, an open hand, a dealer sitting out and fewer
 	// than two seats to deal in (judged from the sitting, as Deal judges it; the
 	// Door's answer on the coin is left to the moment it deals).
-	if !data.Closed && !handOpen && !sittingOut && len(dealCandidates(data)) >= 2 {
+	if !data.Closed && !handOpen && !sittingOut && len(dealCandidates(data)) >= 2 && (kinds == nil || lists(kinds, KindPay)) {
 		out = append(out, OfferedMove{Name: moveDeal, Sends: moveDeal})
 	}
 	if sittingOut {
@@ -273,7 +292,7 @@ func markedToWatchNext(data SittingData, table *handplay.Table, viewer string) b
 }
 
 // handMovesOf is the game's own list for a seat in the open hand.
-func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) ([]OfferedMove, error) {
+func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID, kinds Lister) ([]OfferedMove, error) {
 	hand, err := table.Hand()
 	switch {
 	case errors.Is(err, handplay.ErrNotNow):
@@ -297,6 +316,16 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 	made, _ := allowedCheat(data.Settings)
 	var out []OfferedMove
 	for _, name := range listed {
+		// A MOVE WHOSE REQUEST NOBODY ANSWERS IS NEVER OFFERED.
+		if kinds != nil {
+			if at := slices.IndexFunc(rules.Play.Moves, func(m game.Move) bool { return m.Name == name }); at >= 0 {
+				if ask := rules.Play.Moves[at].Ask; ask != nil {
+					if info, ok := kindMap(kinds)[ask.Kind]; !ok || info.Changes {
+						continue
+					}
+				}
+			}
+		}
 		move := OfferedMove{Name: name, Sends: name}
 		// A MOVE OF AN AUTHORED GAME that Play can make is sent as Play, the one
 		// verb that makes it (the same reading Play accepts it by).
