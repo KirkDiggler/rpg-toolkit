@@ -209,5 +209,23 @@ func authoredRules(s Settings) (handplay.Rules, error) {
 	if err := rules.Check(); err != nil {
 		return handplay.Rules{}, fmt.Errorf("%w: authored game %q: %w", ErrBadSettings, s.Game.ID, err)
 	}
+	// WHAT IS OFFERED MUST BE WHAT IS ACCEPTED: the one verb that makes a move of an
+	// authored game is Play, which makes a move with no piece verbs whose ask is a
+	// save. A game with a move it cannot make, or one that keeps pieces, would be
+	// offered moves nothing accepts, so it is refused here, by the move. (Until the
+	// piece verbs are generic, S14.)
+	if len(rules.Verbs) > 0 {
+		return handplay.Rules{}, fmt.Errorf("%w: authored game %q: the move %q moves pieces, and no verb plays a piece move of an authored game until the piece verbs are generic",
+			ErrBadSettings, s.Game.ID, rules.Verbs[0].Move)
+	}
+	for _, m := range rules.Play.Moves {
+		if _, _, err := playableIn(rules, m.Name); err != nil {
+			return handplay.Rules{}, fmt.Errorf("%w: authored game %q: %w", ErrBadSettings, s.Game.ID, err)
+		}
+	}
+	if len(rules.Pieces.Sources) > 0 || len(rules.Pieces.Places) > 0 || len(rules.Pieces.Start) > 0 {
+		return handplay.Rules{}, fmt.Errorf("%w: authored game %q keeps pieces, and no verb plays a piece move of an authored game until the piece verbs are generic",
+			ErrBadSettings, s.Game.ID)
+	}
 	return rules, nil
 }

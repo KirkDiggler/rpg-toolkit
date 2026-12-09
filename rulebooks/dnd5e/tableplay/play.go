@@ -142,6 +142,12 @@ func playableMove(settings Settings, move string) (game.Move, string, error) {
 	if err != nil {
 		return game.Move{}, "", fmt.Errorf("tableplay: %w", err)
 	}
+
+	return playableIn(rules, move)
+}
+
+// playableIn is playableMove for rules already read.
+func playableIn(rules handplay.Rules, move string) (game.Move, string, error) {
 	at := slices.IndexFunc(rules.Play.Moves, func(m game.Move) bool { return m.Name == move })
 	if at < 0 {
 		return game.Move{}, "", fmt.Errorf("%w: the game has no move %q", ErrNotOffered, move)
