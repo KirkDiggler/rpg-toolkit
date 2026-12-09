@@ -84,11 +84,16 @@ func sortedStatusIDs(statuses map[string]StatusSpec) []string {
 // returns the ids a row's `apply_status:` may name: every declared one, a
 // refused one included, so a misshapen status is reported once, at itself,
 // and not again at every row that names it.
-func statusesDeclared(statuses map[string]StatusSpec, add errSink) map[string]bool {
+func statusesDeclared(statuses map[string]StatusSpec, names ConditionNames, add errSink) map[string]bool {
 	declared := make(map[string]bool, len(statuses))
 	for _, id := range sortedStatusIDs(statuses) {
 		at := "statuses." + id
 		declared[id] = true
+		if _, clash := names[id]; clash {
+			// One id would read as two things: with the rulebook's names
+			// given, a site's own status may not take a condition's id.
+			add(at, fmt.Sprintf("`%s` is a condition of the rules; a site's own status needs another id", id))
+		}
 		if strings.TrimSpace(id) == "" {
 			add("statuses", "a status has an empty id")
 			continue
@@ -255,6 +260,83 @@ func statusGrantOf(a ApplyStatusSpec, statuses map[string]json.RawMessage) *enco
 		grant.Until = &encounter.StatusUntil{Rounds: a.Until.Rounds}
 	}
 	return grant
+}
+
+// ConditionNames is the rulebook's conditions an author may READ by the
+// `status:` word (rpg-project#1654, ruling 37 on rpg-project#851): each id and
+// the name players see. It reaches this module as an input, as senders do,
+// because the rulebook is not imported here. Nil is today: no condition is
+// readable, and every sentence is what it was. It never widens what a row may
+// GIVE: `apply_status` and a thing's `give` name only the site's own statuses.
+type ConditionNames map[string]string
+
+// readableStatus reports whether `status:<id>` can be read: the site declares
+// it, or the rulebook names it.
+func readableStatus(declared map[string]bool, names ConditionNames, id string) bool {
+	if declared[id] {
+		return true
+	}
+	_, ok := names[id]
+	return ok
+}
+
+// nearestConditionsSuffix is what a refusal adds, when the rulebook's names
+// were given, to the sentence about an unreadable status: the conditions of
+// the rules nearest to the id by edit distance, at most three. Empty with no
+// names, so a load without them says what it always said.
+func nearestConditionsSuffix(names ConditionNames, id string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	type near struct {
+		id string
+		d  int
+	}
+	var found []near
+	for name := range names {
+		if d := editDistance(id, name); d <= 2 {
+			found = append(found, near{name, d})
+		}
+	}
+	if len(found) == 0 {
+		return "; the conditions of the rules are readable too, by their ids"
+	}
+	sort.Slice(found, func(i, j int) bool {
+		if found[i].d != found[j].d {
+			return found[i].d < found[j].d
+		}
+		return found[i].id < found[j].id
+	})
+	if len(found) > 3 {
+		found = found[:3]
+	}
+	ids := make([]string, len(found))
+	for i, f := range found {
+		ids[i] = f.id
+	}
+	return "; the nearest conditions of the rules are " + strings.Join(ids, ", ")
+}
+
+// editDistance is the Levenshtein distance between a and b.
+func editDistance(a, b string) int {
+	ra, rb := []rune(a), []rune(b)
+	prev := make([]int, len(rb)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(ra); i++ {
+		cur := make([]int, len(rb)+1)
+		cur[0] = i
+		for j := 1; j <= len(rb); j++ {
+			cost := 1
+			if ra[i-1] == rb[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev = cur
+	}
+	return prev[len(rb)]
 }
 
 // declaredStatusList is the declared ids as a refusal lists them.

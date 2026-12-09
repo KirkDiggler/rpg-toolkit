@@ -17,8 +17,11 @@ import (
 // names), the compiled result (what will run) and the authored tree.
 type builder struct {
 	spec *dungeonspec.SingleRoomSpec
-	c    *dungeonspec.Compiled
-	doc  document
+
+	// conditions is the rulebook's readable conditions, said by their names.
+	conditions dungeonspec.ConditionNames
+	c          *dungeonspec.Compiled
+	doc        document
 
 	names     map[string]string // member id → "Guard (gate-1)"
 	monsters  map[string]*dungeonspec.MonsterPlacement

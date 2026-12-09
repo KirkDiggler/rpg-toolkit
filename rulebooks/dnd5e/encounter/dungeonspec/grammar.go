@@ -397,6 +397,10 @@ type grammar struct {
 	// `apply_status:` is refused — a status the site does not carry cannot
 	// be given.
 	statusIDs map[string]bool
+
+	// conditions is the rulebook's conditions a row's `status:` may also read
+	// (rpg-project#1654); nil reads none.
+	conditions ConditionNames
 	// itemIDs is what a row's `give: { item: }` may name (rpg-project#1451):
 	// the site's declared custom items. Nil is none declared.
 	itemIDs map[string]bool
@@ -1221,11 +1225,11 @@ func (g *grammar) whenPatterns(at string, list WhenListSpec) {
 func (g *grammar) whenStatuses(at string, list WhenListSpec) {
 	for i := range list {
 		for w := &list[i]; w != nil; w = w.Not {
-			if w.Status == "" || g.statusIDs[w.Status] {
+			if w.Status == "" || readableStatus(g.statusIDs, g.conditions, w.Status) {
 				continue
 			}
-			g.fail(at+".when", "`status: %s` is not a status of this site: %s (line %d)",
-				w.Status, declaredStatusList(g.statusIDs), w.Line)
+			g.fail(at+".when", "`status: %s` is not a status of this site: %s%s (line %d)",
+				w.Status, declaredStatusList(g.statusIDs), nearestConditionsSuffix(g.conditions, w.Status), w.Line)
 		}
 	}
 }

@@ -171,6 +171,7 @@ func DecodeSingleRoom(in SingleRoomDecodeInput) (*SingleRoomDecodeResult, error)
 	// THE LINES AS AUTHORED (rpg-project#1025): validation expands every
 	// `use:` entry in a copy of the carriers' lists, so the decoded spec
 	// hands back each list as written.
+	spec.conditions = in.Conditions
 	_, errs := validateSingleRoom(withOwnLines(&spec))
 	errs = append(errs, sourceShapeErrors(&root)...)
 	if len(errs) > 0 {

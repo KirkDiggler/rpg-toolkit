@@ -420,6 +420,10 @@ type LoadInput struct {
 	// SendersFor builds the senders from the compiled game tables ([SendersFor]).
 	// nil is the world only, which is [Load].
 	SendersFor SendersFor
+
+	// Conditions is the rulebook's conditions an author may read by `status:`
+	// ([ConditionNames]). nil is today.
+	Conditions ConditionNames
 }
 
 // LoadWith is [Load] with the senders a host knows: a list that states a sender
@@ -433,11 +437,11 @@ func LoadWith(in *LoadInput) (Compiled, error) {
 		Version int `yaml:"version"`
 	}
 	if err := yaml.Unmarshal(raw, &version); err == nil && version.Version >= 3 {
-		decoded, err := DecodeSingleRoom(SingleRoomDecodeInput{Source: raw})
+		decoded, err := DecodeSingleRoom(SingleRoomDecodeInput{Source: raw, Conditions: in.Conditions})
 		if err != nil {
 			return Compiled{}, err
 		}
-		return CompileSingleRoom(CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: in.SendersFor})
+		return CompileSingleRoom(CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: in.SendersFor, Conditions: in.Conditions})
 	}
 	spec, err := Decode(raw)
 	if err != nil {

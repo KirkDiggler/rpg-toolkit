@@ -48,6 +48,10 @@ type SingleRoomSpec struct {
 	// BehaviorDefinitions is reusable native recipe/table or finite sequence source.
 	BehaviorDefinitions map[string]BehaviorDefinitionSpec `yaml:"behaviorDefinitions,omitempty" json:"behaviorDefinitions,omitempty"`
 
+	// conditions is the rulebook's readable conditions, handed to Load; not
+	// part of the document, never written or compared.
+	conditions ConditionNames
+
 	Version int            `yaml:"version" json:"version"`
 	Key     string         `yaml:"key" json:"key"`
 	Play    SingleRoomPlay `yaml:"play" json:"play"`
@@ -1078,7 +1082,13 @@ type RoomGameplaySource struct {
 }
 
 // SingleRoomDecodeInput supplies YAML source for decoding.
-type SingleRoomDecodeInput struct{ Source []byte }
+type SingleRoomDecodeInput struct {
+	Source []byte
+
+	// Conditions is the rulebook's readable conditions ([ConditionNames]); nil is
+	// none.
+	Conditions ConditionNames
+}
 
 // SingleRoomDecodeResult contains the decoded single-room specification.
 type SingleRoomDecodeResult struct{ Spec *SingleRoomSpec }
