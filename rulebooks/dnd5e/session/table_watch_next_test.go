@@ -8,8 +8,10 @@ package session_test
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -122,4 +124,103 @@ func recordAll(t *testing.T, s *tableScene) []session.RecordEvent {
 	require.NoError(t, err)
 
 	return out.Events
+}
+
+// reloaded saves the run as bytes and builds a new host over fresh stores read
+// back from them: a restart and a reload between hands.
+func (s *tableScene) reloaded() {
+	s.t.Helper()
+	raw, err := json.Marshal(s.sess.byID)
+	require.NoError(s.t, err)
+	fresh := newFakeSessions()
+	require.NoError(s.t, json.Unmarshal(raw, &fresh.byID))
+	s.sess = fresh
+	raw, err = json.Marshal(s.encs.byID)
+	require.NoError(s.t, err)
+	encs := newFakeEncounters()
+	require.NoError(s.t, json.Unmarshal(raw, &encs.byID))
+	s.encs = encs
+	s.manager()
+}
+
+// aSecondHandWithAPalmingGuard plays one whole hand, optionally marks bob, saves
+// and reloads the run between hands, and deals the second: guard-2, a turner,
+// goes first, and palms a 6 to a 3 after bob's watch is rolled. The dice after
+// the first hand: bob's watch d20 (18), guard-2's five, his pick, his cheat roll
+// (a d20, 10: a total of 12, which bob's 19 beats and a passive 11 does not).
+func aSecondHandWithAPalmingGuard(t *testing.T, mark, reload bool) *tableScene {
+	t.Helper()
+	s := machineSite(t, cheatGame, cheatGames, cheatStake, ownTable,
+		"games:\n  ladys-favor:", turnerRoutine+"games:\n  ladys-favor:",
+		guard2Own, guard2Own+"        behaviors: [ { id: turner, use: turner } ]\n")
+	first := []int{1, 1, 1, 1, 1, 6, 3, 3, 3, 3, 1, 20, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}
+	rest := []int{6, 3, 3, 3, 3, 1, 10}
+	if mark {
+		rest = append([]int{18}, rest...) // bob's watch, rolled before anyone's go
+	}
+	s.script(append(first, rest...)...)
+	s.rawMoveOK("alice", session.TableMoveSit)
+	s.rawMoveOK("bob", session.TableMoveSit)
+	s.rawMoveOK("alice", session.TableMoveDeal)
+	s.nudgeAll()
+	for _, who := range []string{"alice", "bob"} {
+		s.turnToTheKeep(who)
+		s.rawMoveOK(who, session.TableMoveKeep, 0, 1, 2, 3, 4)
+	}
+	require.Nil(t, mustView(t, s.sitting()).Hand, "positive first: the first hand is over")
+	if mark {
+		s.rawMoveOK("bob", session.TableMoveWatch)
+	}
+	if reload {
+		s.reloaded()
+		require.Equal(t, mark, s.viewFor("bob").WatchingNext, "the mark survives a save and a reload between hands")
+	}
+	s.now = s.now.Add(time.Minute)
+	s.rawMoveOK("alice", session.TableMoveDeal)
+	s.nudgeAll()
+
+	return s
+}
+
+func TestAMarkedWatchIsRolledAtTheNextDealAndCountsAgainstAGuardsPalm(t *testing.T) {
+	s := aSecondHandWithAPalmingGuard(t, true, true)
+	compared := lastComparedStep(t, s)
+	var bob tableplay.SeatScore
+	for _, score := range compared.Scores {
+		if score.Member == "bob" {
+			bob = score
+		}
+	}
+	require.Equal(t, "watch", bob.Source, "bob is compared by the watch rolled at the deal")
+	require.Contains(t, compared.Beaten, "bob")
+	_, ok := actOf(t, s, "bob", tableplay.StepSpotted)
+	require.True(t, ok, "and told he spotted it")
+	_, ok = actOf(t, s, "alice", tableplay.StepSpotted)
+	require.False(t, ok, "alice is not")
+	require.False(t, s.viewFor("bob").WatchingNext, "the mark was spent: it is once")
+}
+
+func TestWithNoMarkTheSameDealComparesByPassive(t *testing.T) {
+	s := aSecondHandWithAPalmingGuard(t, false, true)
+	compared := lastComparedStep(t, s)
+	for _, score := range compared.Scores {
+		if score.Member == "bob" {
+			require.Equal(t, "passive", score.Source, "positive first: an unmarked seat is compared by passive")
+		}
+	}
+	require.NotContains(t, compared.Beaten, "bob")
+}
+
+// lastComparedStep is the last cheat compared in the record: the second hand's.
+func lastComparedStep(t *testing.T, s *tableScene) tableplay.Step {
+	t.Helper()
+	var last *tableplay.Step
+	for _, step := range recordSteps(t, s) {
+		if step.Kind == tableplay.StepCompared {
+			last = &step
+		}
+	}
+	require.NotNil(t, last, "positive first: a cheat was compared")
+
+	return *last
 }
