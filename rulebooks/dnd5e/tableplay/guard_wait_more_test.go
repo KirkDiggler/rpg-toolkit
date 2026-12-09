@@ -287,3 +287,54 @@ func TestAGuardWhoCannotActWhenPlayedOnFolds(t *testing.T) {
 	require.Equal(t, "guard-b", out.Data.Cup.Seat)
 	require.True(t, slices.Contains(out.Data.Seats, "guard-a"), "he keeps his seat")
 }
+
+// downDuringTheWait tells guard-a that his creature cannot act when he is told
+// what is under his cup, and answers a turn there all the same.
+type downDuringTheWait struct{ down bool }
+
+func (d downDuringTheWait) Tell(_ context.Context, in *tableplay.Telling) (*tableplay.Told, error) {
+	if in.Member == "guard-a" && in.Moment == tableplay.MomentRolled {
+		return &tableplay.Told{CannotAct: d.down, Answer: json.RawMessage(waitsAnswer)}, nil
+	}
+	return &tableplay.Told{}, nil
+}
+
+// A guard whose creature goes down during his wait folds at the nudge: no use is
+// spent, no skill roll is drawn, his cup is cleared unseen, and the next seat's
+// roll goes down. Positive first: a guard who can act plays on and turns.
+func TestAGuardWhoGoesDownDuringHisWaitFoldsAtTheNudge(t *testing.T) {
+	run := func(down bool) (*waiting, *tableplay.PlayOnOutput) {
+		w := newWaiting(t, "")
+		w.data.Settings.Game.Cheats[0].UsesPerHand = 1
+		fresh := newTable(t, w.data.Settings, "ana", "bo")
+		w.roller = newRoller(t, rollCall{5, 6, guardAFaces, nil}, rollCall{5, 6, []int{2, 2, 2, 2, 2}, nil}, rollCall{2, 6, []int{4, 6}, nil})
+		w.teller = nil
+		teller := downDuringTheWait{down: down}
+		dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+			Data: fresh, Member: "ana", At: dealtAt, Door: w.door, Roller: w.roller, Teller: teller, Checker: w.checker,
+		})
+		require.NoError(t, err)
+		out, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{
+			Data: dealt.Data, Member: "ana", At: dealtAt.Add(3 * time.Second), Door: w.door, Roller: w.roller, Teller: teller, Checker: w.checker,
+		})
+		require.NoError(t, err)
+		return w, out
+	}
+
+	_, able := run(false)
+	require.Len(t, stepsOf(able.Steps, tableplay.StepTurned), 1, "positive first: able, he turns, shows and keeps")
+	require.Len(t, stepsOf(able.Steps, tableplay.StepShown), 1)
+
+	w, down := run(true)
+	require.Len(t, stepsOf(down.Steps, tableplay.StepFolded), 1)
+	require.Equal(t, "guard-a", stepsOf(down.Steps, tableplay.StepFolded)[0].Seat)
+	require.Empty(t, stepsOf(down.Steps, tableplay.StepTurned), "no turn")
+	require.Empty(t, stepsOf(down.Steps, tableplay.StepShown), "his cup is cleared unseen")
+	require.Empty(t, stepsOf(down.Steps, tableplay.StepKept))
+	require.Empty(t, w.checker.asks, "no skill roll is drawn")
+	for _, call := range w.door.log {
+		require.NotEqual(t, "Palm", call.Key, "and no use is spent: the Door was never asked")
+	}
+	require.NotNil(t, down.Data.Cup)
+	require.Equal(t, "guard-b", down.Data.Cup.Seat, "the next guard's roll is down")
+}

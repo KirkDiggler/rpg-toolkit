@@ -15,7 +15,7 @@ import (
 
 // CannotActPinsSuite pins two things the cannot-act slice got right and left
 // unpinned: a guard who has folded is not told again that hand, and
-// `CannotAct` is honoured at the three moments that read it and nowhere else.
+// `CannotAct` is honoured at the moments that read it (the deal, `dealt`, `turn`, and `rolled`, which lands at the nudge) and nowhere else.
 type CannotActPinsSuite struct{ suite.Suite }
 
 func TestCannotActPinsSuite(t *testing.T) { suite.Run(t, new(CannotActPinsSuite)) }
@@ -80,7 +80,7 @@ func (b bothAt) Tell(_ context.Context, in *tableplay.Telling) (*tableplay.Told,
 	return &tableplay.Told{}, nil
 }
 
-func (s *CannotActPinsSuite) TestCannotActIsReadOnlyAtTheDealTheDealtAndTheTurn() {
+func (s *CannotActPinsSuite) TestCannotActIsReadAtTheDealTheDealtTheTurnAndTheNudge() {
 	// positive first: at each of the three moments it is read, guard-a folds or sits out.
 	for _, moment := range []tableplay.Moment{tableplay.MomentDealing, tableplay.MomentDealt, tableplay.MomentTurn} {
 		out, err := s.deal(bothAt{moment: moment}, rollCall{5, 6, []int{3, 3, 3, 3, 3}, nil})
@@ -89,12 +89,21 @@ func (s *CannotActPinsSuite) TestCannotActIsReadOnlyAtTheDealTheDealtAndTheTurn(
 		s.True(sat, "%s is read", moment)
 	}
 
-	// at the roll it is not: his answer is carried out as given, and he does not fold.
+	// at the NUDGE it is read now (rewritten on purpose: a guard's go waits under
+	// his cup, and one who cannot act when his wait ends folds, his answer not
+	// carried out and his cup cleared unseen).
 	out, err := s.deal(bothAt{moment: tableplay.MomentRolled, answer: `{"keep":{"faces":[3]}}`},
-		rollCall{5, 6, []int{3, 3, 5, 1, 6}, nil}, rollCall{3, 6, []int{3, 3, 3}, nil}, rollCall{5, 6, []int{3, 3, 3, 3, 3}, nil})
+		rollCall{5, 6, []int{3, 3, 5, 1, 6}, nil}, rollCall{5, 6, []int{3, 3, 3, 3, 3}, nil})
 	s.Require().NoError(err)
-	s.Nil(stepOf(out.Steps, tableplay.StepFolded), "a guard who cannot act at the roll is not folded by it")
-	s.Equal([]int{3, 3}, stepsOf(out.Steps, tableplay.StepKept)[0].Faces, "and the answer he gave is carried out")
+	folded := stepOf(out.Steps, tableplay.StepFolded)
+	s.Require().NotNil(folded, "a guard who cannot act when his wait ends is folded")
+	s.Equal("guard-a", folded.Seat)
+	for _, st := range stepsOf(out.Steps, tableplay.StepKept) {
+		s.NotEqual("guard-a", st.Seat, "and he keeps nothing")
+	}
+	for _, st := range stepsOf(out.Steps, tableplay.StepShown) {
+		s.NotEqual("guard-a", st.Seat, "and his cup is never shown")
+	}
 
 	// at `caught` and `sat` it is ignored too.
 	data, c := (&TableSenderSuite{}).scene2(s.T())
