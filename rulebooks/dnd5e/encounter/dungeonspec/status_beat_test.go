@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
 // statusBeatSite is the small site with a routine that moves playing -> loud
@@ -50,4 +52,23 @@ func TestAStepOnARulebookConditionCompilesWithTheNames(t *testing.T) {
 		"`status_given:blessed` names a status this site does not declare: this site declares no statuses")
 	requireExactDefect(t, refusalsWith(t, statusBeatSite("", "status_ended:blesed"), ruleNames), statusBeatAt,
 		"`status_ended:blesed` names a status this site does not declare: this site declares no statuses; the nearest conditions of the rules are blessed")
+}
+
+// THE COMPILED SITE, STEPPED: a creature whose machine waits on
+// `status_given:drunk` is in `playing`, and in `loud` before the verb returns.
+// A machine actually stepping, not only the facts read.
+func TestACompiledSiteStepsOnAGivenStatus(t *testing.T) {
+	enc, _, _ := statusPlay(t, statusBeatSite(drunkStatuses, "status_given:drunk"))
+	require.Equal(t, "playing", stateOf(t, enc, "goblin-1"), "positive first: he starts in playing")
+
+	out, err := enc.LandStatusChanges(&encounter.LandStatusChangesInput{
+		Member: "goblin-1", Changes: []encounter.StatusChange{{ID: "drunk", Giver: "hero"}}})
+	require.NoError(t, err)
+	require.Equal(t, []encounter.StatusChange{{ID: "drunk", Giver: "hero"}}, out.Landed)
+	require.Equal(t, "loud", stateOf(t, enc, "goblin-1"), "his own machine heard of it at once")
+
+	other, err := enc.LandStatusChanges(&encounter.LandStatusChangesInput{
+		Member: "goblin-2", Changes: []encounter.StatusChange{{ID: "drunk", Giver: "hero"}}})
+	require.NoError(t, err)
+	require.Empty(t, other.Landed, "a creature whose machine waits on nothing hears nothing")
 }

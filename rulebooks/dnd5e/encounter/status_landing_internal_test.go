@@ -198,10 +198,7 @@ func TestAStateThatGivesAStatusOnEnteringLandsNoSecondMoment(t *testing.T) {
 	require.Len(t, out.GivenDuring, 1)
 	require.Equal(t, "rowdy", out.GivenDuring[0].Status.Grant.ID)
 	require.True(t, enc.HasDueStatuses(), "the giving is still due, for the session to apply as always")
-	var cut []map[string]any
-	for _, beat := range landRecord(t, enc, BeatStatusLandingCut) {
-		cut = append(cut, beat)
-	}
+	cut := landRecord(t, enc, BeatStatusLandingCut)
 	require.Len(t, cut, 1, "one record-only entry names what was not landed")
 	require.Equal(t, "rowdy", cut[0]["status"])
 	require.Equal(t, string(soGuard), cut[0]["member"])
