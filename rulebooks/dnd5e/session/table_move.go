@@ -256,6 +256,12 @@ func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableV
 			return nil, fmt.Errorf("table move: %w", err)
 		}
 	}
+	// WHAT THE TABLE'S GAME GAVE is given now, the verb having returned nil, and
+	// after the sheets it changed are saved: a status is given on the sheet as
+	// the store holds it.
+	if err := out.statuses.apply(ctx); err != nil {
+		return nil, fmt.Errorf("table move: %w", err)
+	}
 	report, delivery, err := m.commit(ctx, scope)
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
@@ -408,17 +414,8 @@ func (m *Manager) playTableMove(
 	ctx context.Context, scope *writeScope, sheets sheetStore, held *pendingSheets, in *TableMoveInput,
 	sitting tableplay.SittingData,
 ) (*tableOutput, error) {
-	dice := &diceSeam{roller: m.dice}
-	// THE CHECKER every verb that plays guards on takes: a guard's answer
-	// watches or turns needs it (refused up front otherwise), and a guard's
-	// watch or turn is rolled through it, as a player's is.
-	checker := m.newTableChecker(scope, sheets, held, dice)
-	// THE TELLER: each guard seat is told what a player in his seat would be
-	// told, through his own machine (table_teller.go).
-	teller := tableTeller{enc: scope.enc, dice: dice}
-	// THE DOOR every verb takes: coin is paid at it, from the sheets this verb
-	// holds, and lands only when the verb returns nil (table_door.go).
-	door := &tableDoor{scope: scope, sheets: sheets, held: held}
+	seams := m.tableSeamsFor(scope, sheets, held, in.Table)
+	dice, checker, teller, door, statuses := seams.dice, seams.checker, seams.teller, seams.door, seams.statuses
 	var (
 		data    tableplay.SittingData
 		steps   []tableplay.Step
@@ -435,7 +432,7 @@ func (m *Manager) playTableMove(
 		var o *tableplay.LeaveOutput
 		if o, err = tableplay.Leave(ctx, &tableplay.LeaveInput{
 			Data: sitting, Member: in.Member, Roller: dice, At: in.At, Teller: teller,
-			Checker: checker, Door: door,
+			Checker: checker, Statuses: statuses, Door: door,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
@@ -461,7 +458,7 @@ func (m *Manager) playTableMove(
 		var o *tableplay.DealOutput
 		if o, err = tableplay.Deal(ctx, &tableplay.DealInput{
 			Data: sitting, Member: in.Member, Roller: dice, At: in.At, Teller: teller,
-			Checker: checker, Door: door,
+			Checker: checker, Statuses: statuses, Door: door,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
@@ -520,7 +517,7 @@ func (m *Manager) playTableMove(
 	if err != nil {
 		return nil, translateTableAt(err, in.Member, in.Kind, sitting, door.refused)
 	}
-	return &tableOutput{Data: data, Steps: steps, Wallets: wallets}, nil
+	return &tableOutput{Data: data, Steps: steps, Wallets: wallets, statuses: statuses}, nil
 }
 
 // tableOutput is the one shape every tableplay verb's output is read in.
@@ -528,6 +525,9 @@ type tableOutput struct {
 	Data    tableplay.SittingData
 	Steps   []tableplay.Step
 	Wallets []tableplay.WalletChange
+	// statuses is the status giver the verb was handed, holding what it took
+	// provisionally: the host gives it only once the verb has returned nil.
+	statuses *tableStatuses
 }
 
 // applyWallets applies each change to the member's coin, in order: a guard's
@@ -647,15 +647,17 @@ func (m *Manager) leaveTables(
 			// A CLOSED RUN ASKS NO ONE: its guards finish as best-two, since a
 			// closed encounter records no beat and nobody is there to see how a
 			// guard plays.
-			dice := &diceSeam{roller: m.dice}
-			var teller tableplay.Teller
+			seams := m.tableSeamsFor(scope, sheets, held, scope.data.Tables[i].Settings.ID)
+			var (
+				teller   tableplay.Teller
+				statuses tableplay.Statuses
+			)
 			if tell {
-				teller = tableTeller{enc: scope.enc, dice: dice}
+				teller, statuses = seams.teller, seams.statuses
 			}
 			out, err := tableplay.Leave(ctx, &tableplay.LeaveInput{
-				Data: scope.data.Tables[i], Member: leaver, Roller: dice, At: at, Teller: teller,
-				Checker: m.newTableChecker(scope, sheets, held, dice),
-				Door:    &tableDoor{scope: scope, sheets: sheets, held: held},
+				Data: scope.data.Tables[i], Member: leaver, Roller: seams.dice, At: at, Teller: teller,
+				Checker: seams.checker, Statuses: statuses, Door: seams.door,
 			})
 			if err != nil {
 				// A leaver's refusal here is no player's move: the caller is an
@@ -674,6 +676,13 @@ func (m *Manager) leaveTables(
 				}
 				if _, err := scope.enc.RecordTrain(&encounter.RecordTrainInput{Units: units}); err != nil {
 					return reportUnrecorded(scope, translate(err))
+				}
+			}
+			// What the leave's guards gave is given once the verb has returned nil,
+			// as a table move gives it. A closed run asks no guard, so it takes none.
+			if tell {
+				if err := seams.statuses.apply(ctx); err != nil {
+					return err
 				}
 			}
 		}
