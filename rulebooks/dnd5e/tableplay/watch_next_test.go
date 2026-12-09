@@ -358,3 +358,30 @@ func TestADealWithAMarkedSeatAndNoCheckerIsRefusedAndChangesNothing(t *testing.T
 	_, err = dealNext(w, marked.Data, nil)
 	require.NoError(t, err, "positive first: with a Checker it deals")
 }
+
+// TestACalledOffHandGivesTheMarkedWatchBack: a hand called off refunds the
+// stakes, and the watch a seat was marked for is refunded with them: he is
+// marked again for the next hand. Only a watch that came from a mark: a watch
+// pressed mid-hand is not given back. Positive first: the mark was spent at the
+// deal.
+func TestACalledOffHandGivesTheMarkedWatchBack(t *testing.T) {
+	w, data := betweenHands(t)
+	marked, err := watchAs(data, "ana", w.checker)
+	require.NoError(t, err)
+	w.checker.totals["ana|perception"] = []int{17}
+	w.checker.totals["bo|perception"] = []int{12}
+	dealt, err := dealNext(w, marked.Data, w.teller)
+	require.NoError(t, err)
+	require.Zero(t, scoreOf(t, dealt.Data, "watch-next", "ana"), "positive first: the deal spent it")
+	pressed, err := watchAs(dealt.Data, "bo", w.checker)
+	require.NoError(t, err, "bo presses Watch mid-hand")
+
+	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: pressed.Data, Door: w.door})
+	require.NoError(t, err)
+
+	require.Equal(t, 1, scoreOf(t, called.Data, "watch-next", "ana"), "ana's watch is given back with her stake")
+	require.Zero(t, scoreOf(t, called.Data, "watch-next", "bo"), "a watch pressed mid-hand is not")
+	mine, err := tableplay.ViewFor(called.Data, "ana")
+	require.NoError(t, err)
+	require.True(t, mine.WatchingNext)
+}
