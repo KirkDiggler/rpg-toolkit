@@ -154,16 +154,9 @@ func Watch(ctx context.Context, in *WatchInput) (*WatchOutput, error) {
 	return &WatchOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil
 }
 
-// watchNext is the seat's mark to watch the next hand, and whether the game
-// holds one for him: not before the first deal, and not for a seat that has not
-// sat at the game.
+// watchNext is [nextWatchHeld] for the work's table.
 func (w *work) watchNext(member string) (int, bool) {
-	n, err := w.table.Score(scoreWatchNext, core.EntityID(member))
-	if err != nil {
-		return 0, false
-	}
-
-	return n, true
+	return nextWatchHeld(w.table, core.EntityID(member))
 }
 
 // markNext raises the member's mark to watch the next hand. It rolls nothing
@@ -178,6 +171,12 @@ func (w *work) markNext(member string) (*WatchOutput, error) {
 	}
 	if _, err := w.table.AddToScoreBetweenHands(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: scoreWatchNext, Amount: 1}); err != nil {
 		return nil, fmt.Errorf("tableplay: %w", err)
+	}
+
+	// TOLD TO THE MARKER ALONE: the step's view is his own sight of the table,
+	// and no step, view or record carries the mark to another seat.
+	if err := w.stepFor(Step{Kind: StepWatchNext, Seat: member, Told: []string{member}}, sight{viewer: member}); err != nil {
+		return nil, err
 	}
 
 	return &WatchOutput{Data: w.save(), Steps: w.steps, Wallets: w.wallets}, nil

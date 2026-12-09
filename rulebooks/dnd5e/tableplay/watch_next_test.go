@@ -119,3 +119,39 @@ func TestMyOwnViewSaysMyWatchIsSetForTheNextHand(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, mine.WatchingNext, "my own view says it is set")
 }
+
+// TestNoOtherSeatLearnsThatAPlayerMarkedHisWatch: the mark is the marker's
+// alone. First (positive) his own view and his own step carry it; then no other
+// seat's view, no ViewOf, no step view and no wire form of any of them says it.
+// The saved sitting holds the score for the game, as it holds every seat's
+// scores, but the table's history a reader sees (Past, Last, steps) never does.
+func TestNoOtherSeatLearnsThatAPlayerMarkedHisWatch(t *testing.T) {
+	w, data := betweenHands(t)
+	marked, err := watchAs(data, "ana", w.checker)
+	require.NoError(t, err)
+
+	mine, err := tableplay.ViewFor(marked.Data, "ana")
+	require.NoError(t, err)
+	require.True(t, mine.WatchingNext, "positive first: my own view carries it")
+	require.Equal(t, []string{"ana"}, marked.Steps[0].Told, "and my own step is told to me")
+
+	for _, viewer := range []string{"bo", "guard-a", "zed", ""} {
+		theirs, err := tableplay.ViewFor(marked.Data, viewer)
+		require.NoError(t, err)
+		require.False(t, theirs.WatchingNext, "viewer %q", viewer)
+		before, err := tableplay.ViewFor(data, viewer)
+		require.NoError(t, err)
+		require.Equal(t, marshal(t, before), marshal(t, theirs), "viewer %q sees the table exactly as before ana pressed it", viewer)
+	}
+	whole, err := tableplay.ViewOf(marked.Data)
+	require.NoError(t, err)
+	require.False(t, whole.WatchingNext, "the whole truth sets no flag")
+	before, err := tableplay.ViewOf(data)
+	require.NoError(t, err)
+	require.Equal(t, marshal(t, before), marshal(t, whole), "and reads as it did before the press (history included)")
+
+	for _, st := range marked.Steps {
+		require.False(t, st.View.WatchingNext, "no step view carries the flag")
+		require.NotContains(t, marshal(t, st.View), "watching_next")
+	}
+}
