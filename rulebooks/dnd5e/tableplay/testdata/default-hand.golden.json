@@ -77,6 +77,12 @@
           "pot": 0
         },
         "per_player": {
+          "rolls": {
+            "ana": 0,
+            "guard-a": 0,
+            "guard-b": 0,
+            "guard-c": 0
+          },
           "watch": {
             "ana": 0,
             "guard-a": 0,

@@ -21,7 +21,7 @@ import (
 // everyVerb is the verbs a member can send at a table: the session's move
 // kinds (rulebooks/dnd5e/session/table_move.go), which a cheat is sent as turn
 // among.
-var everyVerb = []string{"sit", "leave", "sit_out", "sit_in", "deal", "roll", "keep", "show", "watch", "turn"}
+var everyVerb = []string{"sit", "leave", "sit_out", "sit_in", "deal", "roll", "keep", "show", "watch", "turn", "play_on"}
 
 // farLater is a time long after any roll of the walks, for a show no beat holds.
 var farLater = rolledAt.Add(1000 * time.Hour)
@@ -100,6 +100,11 @@ func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.Sittin
 	case "show":
 		var out *tableplay.ShowOutput
 		if out, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: door, Data: data, Member: v.member, At: v.at}); err == nil {
+			next, steps = out.Data, out.Steps
+		}
+	case "play_on":
+		var out *tableplay.PlayOnOutput
+		if out, err = tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Door: door, Data: data, Member: v.member, At: v.at, Roller: roller, Checker: chk}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "watch":
@@ -232,6 +237,9 @@ func (r reached) note(t *testing.T, data tableplay.SittingData) {
 		r["between hands"]++
 	case data.Cup != nil:
 		r["a roll under the cup"]++
+		if slices.ContainsFunc(data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == data.Cup.Seat }) {
+			r["a guard's roll waiting under his cup"]++
+		}
 		if beat {
 			r["a roll under the cup with a real beat"]++
 		}
@@ -307,6 +315,7 @@ func dealCandidatesOf(data tableplay.SittingData) []core.EntityID {
 // accepted with exactly its AtLeast picks and refused with one fewer.
 func agree(t *testing.T, data tableplay.SittingData, label string, seed uint32) {
 	t.Helper()
+	stuckTable(t, data, label)
 	// the seat on the go, another seat, a seat that may not be in the hand, a
 	// guard's seat, a member who is not seated, and no one.
 	for _, member := range []string{"ana", "bo", "cy", "guard-a", "stranger", ""} {
@@ -344,6 +353,12 @@ func agree(t *testing.T, data tableplay.SittingData, label string, seed uint32) 
 				if _, took, err := tryVerb(t, data, v); took || !errors.Is(err, tableplay.ErrBeatNotPassed) {
 					t.Errorf("%s: %q's show before its NotBefore is not refused with ErrBeatNotPassed (%v)", label, member, err)
 				}
+			case verb == "play_on" && !offer.NotBefore.IsZero():
+				v := asOffered(*offer, member, seed)
+				v.at = offer.NotBefore.Add(-time.Nanosecond)
+				if _, took, err := tryVerb(t, data, v); took || err != nil {
+					t.Errorf("%s: %q's nudge a nanosecond before its NotBefore must change nothing and not be refused (took %v, %v)", label, member, took, err)
+				}
 			case verb == "keep" && offer.AtLeast > 1:
 				v := asOffered(*offer, member, seed)
 				v.picks = v.picks[:offer.AtLeast-1]
@@ -367,7 +382,7 @@ var walkSeeds = []uint32{1, 2, 3, 5, 6, 13, 16, 21}
 
 func TestWhatTheTableOffersItAccepts(t *testing.T) {
 	seen := reached{}
-	turnPairsTried, turnPairsTaken = 0, 0
+	turnPairsTried, turnPairsTaken, stuckTableChecks = 0, 0, 0
 	sweptTurns = map[string]bool{}
 	sweptCups = map[int]bool{}
 	for _, seed := range walkSeeds {
@@ -383,12 +398,13 @@ func TestWhatTheTableOffersItAccepts(t *testing.T) {
 		}
 	}
 	for _, kind := range []string{
-		"between hands", "a go to roll", "a roll under the cup", "a roll under the cup with a real beat", "a roll showing, to keep",
+		"between hands", "a go to roll", "a roll under the cup", "a guard's roll waiting under his cup", "a roll under the cup with a real beat", "a roll showing, to keep",
 		"a keep with fewer dice showing than the minimum", "a closed table", "a seat sitting out", "a barred member",
 		"a full table", "a seat watching", "a seat that has turned", "a lone seat to deal", "a guard unseated",
 	} {
 		require.Positive(t, seen[kind], "the walks reached %s", kind)
 	}
+	require.Positive(t, stuckTableChecks, "the walks stood at points where a guard's go was held, and looked for a stuck table")
 	require.Positive(t, turnPairsTaken, "the walks took some listed turn of a die to a face, so the turn walk looked at something")
 	require.Greater(t, turnPairsTried, turnPairsTaken, "the walks also tried turns the table refuses")
 	require.GreaterOrEqual(t, len(sweptCups), 3, "the turn sweep covered a cheat offered with at least three cup sizes: %v", sweptCups)
@@ -474,6 +490,9 @@ func (w *seatsWalker) move() {
 			w.data = next
 		}
 		return
+	case 8, 9, 10:
+		w.midWait()
+		return
 	case 6, 7:
 		guard := w.data.Settings.Seats[w.pick(len(w.data.Settings.Seats))].Member
 		if out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: w.data, Member: guard, Roller: w.roller}); err == nil {
@@ -482,7 +501,8 @@ func (w *seatsWalker) move() {
 		return
 	}
 	// the seat on the go, or anyone, makes a move the table offers it.
-	if view, err := tableplay.ViewOf(w.data); err == nil && view.Hand != nil && view.Hand.Active != "" && w.pick(3) != 0 {
+	if view, err := tableplay.ViewOf(w.data); err == nil && view.Hand != nil && view.Hand.Active != "" && w.pick(3) != 0 &&
+		!slices.ContainsFunc(w.data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == view.Hand.Active }) {
 		member = view.Hand.Active
 	}
 	offers := offeredOf(w.t, w.data, member)
@@ -494,6 +514,9 @@ func (w *seatsWalker) move() {
 	}
 	offer := offers[w.pick(len(offers))]
 	for _, o := range offers {
+		if o.Name == "play_on" && w.pick(5) != 0 {
+			offer = o // a guard's wait is mostly played on, so the walk gets past it
+		}
 		if o.Name == "deal" && w.pick(3) != 0 {
 			offer = o // a table between hands mostly deals the next one
 		}
@@ -503,5 +526,77 @@ func (w *seatsWalker) move() {
 	}
 	if next, _, err := tryVerb(w.t, w.data, asOffered(offer, member, w.seed+w.n)); err == nil {
 		w.data = next
+	}
+}
+
+// stuckTableChecks counts the points where a guard's go was due, so the walk can
+// say it looked at the property.
+var stuckTableChecks, leftDuringWait int
+
+// midWait counts what the walk did to the seats while a guard's roll waited.
+var midWait = map[string]int{}
+
+// stuckTable is the property that the table cannot get stuck: whenever a hand is
+// open and a guard's go is held (his roll under his cup, on the go), at least one
+// seated member is offered the nudge that carries it on.
+func stuckTable(t *testing.T, data tableplay.SittingData, label string) {
+	t.Helper()
+	view, err := tableplay.ViewOf(data)
+	require.NoError(t, err)
+	if view.Hand == nil || data.Cup == nil || view.Hand.Active != data.Cup.Seat ||
+		!slices.ContainsFunc(data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == data.Cup.Seat }) {
+		return
+	}
+	stuckTableChecks++
+	for _, seat := range data.Seats {
+		if _, ok := playOnOf(offeredOf(t, data, string(seat))); ok {
+			return
+		}
+	}
+	t.Errorf("%s: a hand is open and %s's go is held, and no seated member is offered the nudge: the table is stuck", label, data.Cup.Seat)
+}
+
+// midWait does something to the seats while a guard's roll waits, if one does: a
+// player leaves, is unseated by the host, or sits out. The hand must not be left
+// with nobody to nudge it.
+func (w *seatsWalker) midWait() {
+	if w.data.Cup == nil || !slices.ContainsFunc(w.data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == w.data.Cup.Seat }) {
+		return
+	}
+	var players []string
+	for _, seat := range w.data.Seats {
+		if !slices.ContainsFunc(w.data.Settings.Seats, func(g tableplay.GuardSeat) bool { return g.Member == string(seat) }) {
+			players = append(players, string(seat))
+		}
+	}
+	if len(players) == 0 {
+		return
+	}
+	member := players[w.pick(len(players))]
+	last := len(players) == 1
+	which := func(one, several string) string {
+		if last {
+			return one
+		}
+		return several
+	}
+	kind := ""
+	switch w.pick(3) {
+	case 0:
+		if out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: w.data, Member: member, Roller: w.roller}); err == nil {
+			w.data, kind = out.Data, which("a last player leaving mid-wait", "one of several leaving mid-wait")
+		}
+	case 1:
+		if out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: w.data, Member: member, Roller: w.roller}); err == nil {
+			w.data, kind = out.Data, which("a last player unseated mid-wait", "one of several unseated mid-wait")
+		}
+	default:
+		if out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: w.data, Member: member, Out: true}); err == nil {
+			w.data, kind = out.Data, which("a last player sitting out mid-wait", "one of several sitting out mid-wait")
+		}
+	}
+	if kind != "" {
+		leftDuringWait++
+		midWait[kind]++
 	}
 }

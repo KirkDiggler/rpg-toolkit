@@ -58,7 +58,7 @@ func (s *AtomicSuite) calls() []call {
 	}
 	leave := func(m string) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: d, Member: m, Roller: newRoller(t)})
+			_, err := playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: d, Member: m, Roller: newRoller(t)})
 			return err
 		}
 	}
@@ -70,7 +70,7 @@ func (s *AtomicSuite) calls() []call {
 	}
 	deal := func(m string, w map[string]int, r tableplay.Roller) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: d, Member: m, Door: doorFor(d, w), Roller: r})
+			_, err := playedDeal(ctx(), &tableplay.DealInput{Data: d, Member: m, Door: doorFor(d, w), Roller: r})
 			return err
 		}
 	}
@@ -82,12 +82,23 @@ func (s *AtomicSuite) calls() []call {
 	}
 	keep := func(m string, picks []int) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: d, Member: m, Picks: picks, Roller: newRoller(t)})
+			_, err := playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: d, Member: m, Picks: picks, Roller: newRoller(t)})
 			return err
 		}
 	}
 	two := join(guardAFour(), guardBFour())
+	waits := newWaiting(t, "")
+	playOn := func(m string, at time.Time, r tableplay.Roller) func(tableplay.SittingData) error {
+		return func(d tableplay.SittingData) error {
+			_, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Door: openDoor(), Data: d, Member: m, At: at, Roller: r})
+			return err
+		}
+	}
 	return []call{
+		{"play on ok", waits.data, playOn("ana", dealtAt.Add(3*time.Second), newRoller(t, rollCall{3, 6, []int{4, 6, 5}, nil}))},
+		{"play on early", waits.data, playOn("ana", dealtAt, newRoller(t))},
+		{"play on a guard", waits.data, playOn("guard-b", dealtAt.Add(time.Minute), newRoller(t))},
+		{"play on roller fails", waits.data, playOn("ana", dealtAt.Add(3*time.Second), newRoller(t, rollCall{count: 3, size: 6, err: errors.New("boom")}))},
 		{"sit ok", between, sit("cy")},
 		{"sit again", between, sit("ana")},
 		{"leave ok", sitOut.Data, leave("bo")},

@@ -69,7 +69,9 @@ type OfferedMove struct {
 	UsesLeft *int `json:"uses_left,omitempty"`
 
 	// NotBefore is the instant a show is taken from, on the server's clock: the
-	// roll's own stamp plus the game's beat. THE CONTRACT: show is offered from
+	// roll's own stamp plus the game's beat. On the nudge (play_on) it is the
+	// instant a guard's wait ends, the same stamp plus beat, and the nudge changes
+	// nothing before it. THE CONTRACT: show is offered from
 	// the moment of the roll; the table accepts it at or after NotBefore and
 	// refuses it before, with ErrBeatNotPassed. A zero NotBefore means now (the
 	// game has no beat), and it is zero on every other move. The view takes no
@@ -199,6 +201,16 @@ func offeredTo(data SittingData, table *handplay.Table, viewer string) ([]Offere
 	out, err := handMovesOf(data, table, member)
 	if err != nil {
 		return nil, err
+	}
+	// THE NUDGE is offered to every seated member while a guard's roll waits
+	// under his cup, with NotBefore the end of that wait ([guardWaiting] and
+	// [work.guardWaitOver] read the one cup, so what is offered is accepted).
+	if cup, ok := guardWaiting(data, table); ok {
+		nudge := OfferedMove{Name: moveNudge, Sends: moveNudge}
+		if beat := beatOf(data.Settings); beat > 0 {
+			nudge.NotBefore = cup.notBefore(beat)
+		}
+		out = append(out, nudge)
 	}
 	handOpen := table != nil && func() bool { _, err := table.Hand(); return err == nil }()
 	sittingOut := slices.Contains(data.SittingOut, viewer)
@@ -487,4 +499,19 @@ func cloneOffered(moves []OfferedMove) []OfferedMove {
 	}
 
 	return out
+}
+
+// guardWaiting is the cup of a guard whose roll is under it, in an open hand
+// with that guard the active seat, and whether there is one: the one reading the
+// nudge is offered by and accepted by.
+func guardWaiting(data SittingData, table *handplay.Table) (Cup, bool) {
+	if data.Cup == nil || table == nil || !isGuard(data.Settings, data.Cup.Seat) {
+		return Cup{}, false
+	}
+	hand, err := table.Hand()
+	if err != nil || hand.Ready || string(hand.Active) != data.Cup.Seat {
+		return Cup{}, false
+	}
+
+	return *data.Cup, true
 }

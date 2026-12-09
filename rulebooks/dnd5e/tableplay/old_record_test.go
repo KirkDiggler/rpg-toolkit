@@ -81,7 +81,7 @@ func TestAWatchRollTheGameDoesNotAgreeWithIsRefusedByName(t *testing.T) {
 	settings.Cheats = []string{"Palm"}
 	table := newTable(t, settings, "ana")
 	roller := newRoller(t, join(guardAFour(), guardBFour())...)
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: table, Member: "ana", Door: doorFor(table, map[string]int{"ana": 100}), Roller: roller,
 	})
 	require.NoError(t, err)

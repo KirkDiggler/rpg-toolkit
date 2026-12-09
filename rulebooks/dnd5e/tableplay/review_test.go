@@ -26,7 +26,7 @@ func (s *GuardTurnSuite) TestALeaverIsToldNothingMoreAndNotScored() {
 	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: data, Member: "bo", Out: true})
 	s.Require().NoError(err)
 	c := s.checker()
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: out.Data, Member: "ana", Door: doorFor(out.Data, map[string]int{"ana": 1000, "bo": 1000}),
 		Roller: newRoller(s.T()), Teller: teller("sly"), Checker: c,
 	})
@@ -34,7 +34,7 @@ func (s *GuardTurnSuite) TestALeaverIsToldNothingMoreAndNotScored() {
 	s.Require().Equal("ana", mustView(dealt.Data).Hand.Active, "the guards wait behind ana")
 	s.Empty(c.passed)
 
-	left, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{
+	left, err := playedLeave(ctx(), &tableplay.LeaveInput{
 		Door: openDoor(),
 		Data: dealt.Data, Member: "ana",
 		Roller: newRoller(s.T(), join(turnedRoll(), []rollCall{{5, 6, []int{3, 3, 3, 3, 3}, nil}})...),
@@ -77,7 +77,7 @@ func TestTheButtonGoesToTheSeatThatTakesTheLeaversPlace(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			data := newTable(t, messHall(), "ana", "bo") // table order: guard-a guard-b ana bo
 			data.Button = core.EntityID(tc.holder)
-			out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Member: tc.leaver, Roller: newRoller(t)})
+			out, err := playedUnseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Member: tc.leaver, Roller: newRoller(t)})
 			require.NoError(t, err)
 			require.Equal(t, core.EntityID(tc.next), out.Data.Button)
 			var moved []string
@@ -92,7 +92,7 @@ func TestTheButtonGoesToTheSeatThatTakesTheLeaversPlace(t *testing.T) {
 	}
 	// positive first: a leaver who does not hold the button moves nothing.
 	data := newTable(t, messHall(), "ana", "bo")
-	out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Member: "bo", Roller: newRoller(t)})
+	out, err := playedUnseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Member: "bo", Roller: newRoller(t)})
 	require.NoError(t, err)
 	require.Equal(t, data.Button, out.Data.Button)
 	require.NotContains(t, kinds(out.Steps), tableplay.StepButton)
@@ -106,7 +106,7 @@ func TestASavedSittingBetweenHandsHoldsNoPerHandState(t *testing.T) {
 	c.totals["guard-a|perception"] = []int{9}
 	tell := answering("guard-a", tableplay.MomentDealt, `{"watch":true}`)
 	data := newTable(t, messHall(), "ana")
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: threes{}, Teller: tell, Checker: c,
 	})
 	require.NoError(t, err)
@@ -120,7 +120,7 @@ func TestASavedSittingBetweenHandsHoldsNoPerHandState(t *testing.T) {
 	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: dealt.Data, Member: "ana", Roller: threes{}})
 	require.NoError(t, err)
 	rolled.Data = showIt(t, rolled.Data, "ana")
-	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
 		Door: openDoor(),
 		Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: threes{}, Teller: tell, Checker: c,
 	})
@@ -159,7 +159,7 @@ func (s *HandSuite) TestTheRefusalsOfAKeepKeepTheTablesOwnWords() {
 	s.Require().NoError(err)
 	shown := showIt(s.T(), rolled.Data, "ana")
 	keep := func(picks ...int) error {
-		_, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: shown, Member: "ana", Picks: picks, Roller: newRoller(s.T())})
+		_, err := playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: shown, Member: "ana", Picks: picks, Roller: newRoller(s.T())})
 		return err
 	}
 	s.Require().NoError(keep(0), "positive first: one die is a keep")

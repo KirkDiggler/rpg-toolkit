@@ -70,7 +70,7 @@ func (s *DealSuite) TestDealSkipsAGuardWhoCannotCover() {
 	data := newTable(s.T(), settings, "ana")
 	roller := newRoller(s.T(), guardAFour()...)
 	door := doorFor(data, map[string]int{"ana": 100})
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	out, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: door, Roller: roller,
 	})
 	s.Require().NoError(err)
@@ -92,7 +92,7 @@ func (s *DealSuite) TestDealSkipsAPlayerWhoCannotCover() {
 	data := newTable(s.T(), messHall(), "ana", "bo")
 	roller := newRoller(s.T(), join(guardAFour(), guardBFour())...)
 	door := doorFor(data, map[string]int{"ana": 100, "bo": 5})
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	out, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: door, Roller: roller,
 	})
 	s.Require().NoError(err)
@@ -106,7 +106,7 @@ func (s *DealSuite) TestDealSkipsAPlayerSittingOut() {
 	s.Require().NoError(err)
 	roller := newRoller(s.T(), join(guardAFour(), guardBFour())...)
 	door := doorFor(sat.Data, map[string]int{"ana": 100, "bo": 100})
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	out, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: sat.Data, Member: "ana", Door: door, Roller: roller,
 	})
 	s.Require().NoError(err)
@@ -118,7 +118,7 @@ func (s *DealSuite) TestDealIgnoresWalletsOfStrangersAndGuards() {
 	data := newTable(s.T(), messHall(), "ana")
 	roller := newRoller(s.T(), join(guardAFour(), guardBFour())...)
 	door := doorFor(data, map[string]int{"ana": 100, "zed": -5, "guard-a": 1})
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	out, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: door, Roller: roller,
 	})
 	s.Require().NoError(err)
@@ -159,7 +159,7 @@ func (s *DealSuite) TestDealRefuses() {
 			if in.Roller == nil {
 				in.Roller = newRoller(s.T())
 			}
-			out, err := tableplay.Deal(ctx(), &in)
+			out, err := playedDeal(ctx(), &in)
 			s.Require().ErrorIs(err, c.is)
 			s.Nil(out)
 		})
@@ -172,7 +172,7 @@ func (s *DealSuite) TestDealRefuses() {
 func (s *DealSuite) TestDealLeavesOutAPlayerTheDoorCannotCharge() {
 	data := newTable(s.T(), messHall(), "ana", "bo")
 	door := doorFor(data, map[string]int{"ana": 100})
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	out, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: door, Roller: threes{},
 	})
 	s.Require().NoError(err)
@@ -185,7 +185,7 @@ func (s *DealSuite) TestDealerShortIsRefusedBeforeTheCount() {
 	broke := messHall()
 	broke.Seats = []tableplay.GuardSeat{{Member: "guard-a", Purse: currency.FromCopper(0)}}
 	data := newTable(s.T(), broke, "ana")
-	_, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	_, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 1}), Roller: newRoller(s.T()),
 	})
 	s.Require().ErrorIs(err, tableplay.ErrCannotCover)
@@ -196,7 +196,7 @@ func (s *DealSuite) TestDealTakesAPlayerWhoseCoinsExactlyEqualTheStake() {
 	data := newTable(s.T(), messHall(), "ana")
 	roller := newRoller(s.T(), join(guardAFour(), guardBFour())...)
 	door := doorFor(data, map[string]int{"ana": 20})
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	out, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: door, Roller: roller,
 	})
 	s.Require().NoError(err)
@@ -210,7 +210,7 @@ func (s *DealSuite) TestDealTakesAGuardWhosePurseExactlyEqualsTheStake() {
 	data := newTable(s.T(), settings, "ana")
 	roller := newRoller(s.T(), join(guardAFour(), guardBFour())...)
 	door := doorFor(data, map[string]int{"ana": 100})
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	out, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: door, Roller: roller,
 	})
 	s.Require().NoError(err)
@@ -222,7 +222,7 @@ func (s *DealSuite) TestDealTakesAGuardWhosePurseExactlyEqualsTheStake() {
 // error, even for a seat that is not the dealer.
 func (s *DealSuite) TestDealLeavesOutAPlayerWhoseWalletTheDoorCannotRead() {
 	data := newTable(s.T(), messHall(), "ana", "bo")
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	out, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100, "bo": -1}), Roller: threes{},
 	})
 	s.Require().NoError(err)

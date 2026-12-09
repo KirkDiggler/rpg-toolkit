@@ -39,7 +39,7 @@ func (s *DataSuite) TestSittingRoundTrip() {
 	// a settled hand carries its result through the same round trip.
 	settled := roll(data)
 	settled.Data = showIt(s.T(), settled.Data, "ana")
-	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
 		Door: openDoor(),
 		Data: settled.Data, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T()),
 	})

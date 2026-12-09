@@ -23,7 +23,7 @@ type DoorSuite struct{ suite.Suite }
 func TestDoorSuite(t *testing.T) { suite.Run(t, new(DoorSuite)) }
 
 func (s *DoorSuite) deal(data tableplay.SittingData, door tableplay.Door, member string) (*tableplay.DealOutput, error) {
-	return tableplay.Deal(ctx(), &tableplay.DealInput{
+	return playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: member, Door: door, Roller: threes{},
 	})
 }
@@ -104,7 +104,7 @@ func (s *DoorSuite) TestARefusedPayAfterCanPayChangesNothing() {
 	door := doorFor(data, map[string]int{"ana": 100})
 	door.provisional = true
 	door.refuse = map[string]string{"guard-b": "the till is shut"}
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	out, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: door, Roller: newRoller(s.T()), // no die is rolled
 	})
 	s.Require().ErrorIs(err, tableplay.ErrCannotPay)
@@ -208,7 +208,7 @@ func (s *DoorSuite) TestAVerbThatFailsAfterItsStakesWerePaidChangesNobodysCoin()
 			// positive first: with no fault the stakes are taken and kept.
 			good := doorFor(data, map[string]int{"ana": 100})
 			good.provisional = true
-			_, err := tableplay.Deal(ctx(), c.input(data, good, false))
+			_, err := playedDeal(ctx(), c.input(data, good, false))
 			s.Require().NoError(err)
 			good.commit()
 			s.Equal(280, good.purses["guard-a"])
@@ -217,7 +217,7 @@ func (s *DoorSuite) TestAVerbThatFailsAfterItsStakesWerePaidChangesNobodysCoin()
 			// the fault comes after every stake was paid.
 			door := doorFor(data, map[string]int{"ana": 100})
 			door.provisional = true
-			out, err := tableplay.Deal(ctx(), c.input(data, door, true))
+			out, err := playedDeal(ctx(), c.input(data, door, true))
 			s.Require().ErrorIs(err, c.is)
 			s.Nil(out)
 			paid := 0
@@ -248,7 +248,7 @@ func (s *DoorSuite) TestADoorErrorEndsTheVerbAndChangesNothing() {
 		"CanPay fails": func() *testDoor { d := doorFor(data, map[string]int{"ana": 100}); d.err = boom; return d }(),
 	} {
 		s.Run(name, func() {
-			out, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: newRoller(s.T())})
+			out, err := playedDeal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: newRoller(s.T())})
 			s.Require().ErrorIs(err, boom)
 			s.Nil(out)
 			s.Equal(before, marshal(s.T(), data))
@@ -257,7 +257,7 @@ func (s *DoorSuite) TestADoorErrorEndsTheVerbAndChangesNothing() {
 
 	// a Pay that fails after every CanPay said yes.
 	door := &failingPayDoor{testDoor: doorFor(data, map[string]int{"ana": 100}), err: boom}
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: newRoller(s.T())})
+	out, err := playedDeal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, boom)
 	s.Nil(out)
 	s.Equal(before, marshal(s.T(), data))
@@ -371,7 +371,7 @@ func (s *DoorSuite) TestPayoutsAreWalletChangesForGuardsToo() {
 	})
 	s.Require().NoError(err)
 	shown := showIt(s.T(), rolled.Data, "ana")
-	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
 		Data: shown, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T()), Door: door,
 	})
 	s.Require().NoError(err)
@@ -425,11 +425,11 @@ func (s *DoorSuite) TestAVerbThatPaysOrPaysOutNeedsADoor() {
 	c := newChecker(s.T())
 	for name, run := range map[string]func() error{
 		"Deal": func() error {
-			_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Roller: r})
+			_, err := playedDeal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Roller: r})
 			return err
 		},
 		"Keep": func() error {
-			_, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Data: dealt, Member: "ana", Roller: r})
+			_, err := playedKeep(ctx(), &tableplay.KeepInput{Data: dealt, Member: "ana", Roller: r})
 			return err
 		},
 		"Turn": func() error {
@@ -437,15 +437,15 @@ func (s *DoorSuite) TestAVerbThatPaysOrPaysOutNeedsADoor() {
 			return err
 		},
 		"Leave": func() error {
-			_, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: dealt, Member: "ana", Roller: r})
+			_, err := playedLeave(ctx(), &tableplay.LeaveInput{Data: dealt, Member: "ana", Roller: r})
 			return err
 		},
 		"FoldSeat": func() error {
-			_, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Data: dealt, Member: "ana", Roller: r})
+			_, err := playedFoldSeat(ctx(), &tableplay.FoldSeatInput{Data: dealt, Member: "ana", Roller: r})
 			return err
 		},
 		"Unseat": func() error {
-			_, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Data: dealt, Member: "ana", Roller: r})
+			_, err := playedUnseat(ctx(), &tableplay.UnseatInput{Data: dealt, Member: "ana", Roller: r})
 			return err
 		},
 		"Award": func() error {

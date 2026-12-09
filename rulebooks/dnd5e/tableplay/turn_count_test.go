@@ -198,7 +198,7 @@ func (s *WatchSuite) TestTurnsClearWhenTheHandCloses() {
 	s.Require().Equal(2, madeOf(s.T(), second.Data, "ana"))
 
 	shown := showIt(s.T(), second.Data, "ana")
-	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: shown, Member: "ana", Picks: keepAll(), Roller: threes{}})
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: shown, Member: "ana", Picks: keepAll(), Roller: threes{}})
 	s.Require().NoError(err)
 	s.Nil(mustView(kept.Data).Hand, "the hand settled")
 	s.Zero(madeOf(s.T(), kept.Data, "ana"), "the counts are gone with the hand")

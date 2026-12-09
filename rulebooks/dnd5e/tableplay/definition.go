@@ -25,6 +25,7 @@ const (
 
 	scorePot   = "pot"
 	scoreWatch = "watch"
+	scoreRolls = "rolls" // each seat's rolls this hand: what a telling's `roll` reads
 
 	costStake = "stake"
 
@@ -74,7 +75,7 @@ func engineAt(at time.Time) time.Time {
 // is kept. The lowest (Low) or highest total takes the pot; a tie splits it.
 //
 // The cup's wait is 0 (ruling A): the beat stays the table's rule on a
-// player's own Show, judged on Cup.RolledAt, and a guard shows at once.
+// player's own Show, judged on Cup.RolledAt, and a guard's nudge ([PlayOn]).
 func rulesOf(s Settings) (handplay.Rules, error) {
 	r := s.Game.Rules
 	if r.Sides < 2 || len(r.FaceScores) != r.Sides {
@@ -99,6 +100,7 @@ func rulesOf(s Settings) (handplay.Rules, error) {
 	scores := []game.Score{
 		{Name: scorePot},
 		{Name: scoreWatch, PerPlayer: true, PerHand: true},
+		{Name: scoreRolls, PerPlayer: true, PerHand: true},
 	}
 	verbs := []handplay.MoveVerbs{
 		{Move: moveRoll, Verb: handplay.VerbRoll, From: []string{placeCold}, To: placeCup},

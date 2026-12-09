@@ -54,7 +54,7 @@ func (s *TableSenderSuite) deal(settings tableplay.Settings, t tableplay.Teller,
 		roller = newRoller(s.T(), calls...)
 	}
 
-	return tableplay.Deal(ctx(), &tableplay.DealInput{
+	return playedDeal(ctx(), &tableplay.DealInput{
 		Data: newTable(s.T(), settings, "ana"), Member: "ana", Door: doorFor(newTable(s.T(), settings, "ana"), map[string]int{"ana": 1000}),
 		Roller: roller, Teller: t, Checker: c,
 	})
@@ -193,7 +193,7 @@ func (s *TableSenderSuite) TestAnAnswerIllegalForTheGameFailsTheVerbAtTheRoll() 
 		"bytes it cannot read": `{"keep"`,
 	} {
 		s.Run(name, func() {
-			out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+			out, err := playedDeal(ctx(), &tableplay.DealInput{
 				Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 1000}),
 				Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 5, 2, 6}, nil}),
 				Teller: answering("guard-a", tableplay.MomentRolled, answer), Checker: s.checker(),
@@ -218,7 +218,7 @@ func (s *TableSenderSuite) TestAnAnswerTheTableCannotReadEndsTheVerbBeforeAnyRol
 			r := &countingRoller{}
 			data := newTable(s.T(), s.settings(nil), "ana")
 			before := marshal(s.T(), data)
-			out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+			out, err := playedDeal(ctx(), &tableplay.DealInput{
 				Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 1000}), Roller: r,
 				Teller: answering("guard-a", tableplay.MomentDealt, answer), Checker: s.checker(),
 			})
@@ -232,7 +232,7 @@ func (s *TableSenderSuite) TestAnAnswerTheTableCannotReadEndsTheVerbBeforeAnyRol
 	// a good answer to the same telling is carried out: the refusal above is
 	// the answer's reason, not the table's.
 	r := &countingRoller{}
-	_, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	_, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: newTable(s.T(), s.settings(nil), "ana"), Member: "ana", Door: doorFor(newTable(s.T(), s.settings(nil), "ana"), map[string]int{"ana": 1000}), Roller: r,
 		Teller: answering("guard-a", tableplay.MomentDealt, `{"watch":true}`), Checker: s.checker(),
 	})
@@ -565,7 +565,7 @@ func (s *TableSenderSuite) TestATellerErrorEndsTheVerbAtEveryMomentThatAsks() {
 			_, err := s.deal(s.settings(nil), &scriptTeller{}, s.checker(), bestTwoRoll(), nil)
 			s.Require().NoError(err, "positive first: the same deal with a Teller that does not fail")
 
-			out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+			out, err := playedDeal(ctx(), &tableplay.DealInput{
 				Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 1000}),
 				Roller: newRoller(s.T(), bestTwoRoll()...), Teller: &scriptTeller{failAt: moment, err: boom}, Checker: s.checker(),
 			})
@@ -584,23 +584,23 @@ func (s *TableSenderSuite) TestAVerbGivenATellerAndNoCheckerRollsNothing() {
 	fresh := newTable(s.T(), messHall(), "ana")
 	for name, run := range map[string]func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error{
 		"Deal": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
-			_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: fresh, Member: "ana", Door: doorFor(fresh, map[string]int{"ana": 1000}), Roller: r, Teller: t, Checker: c})
+			_, err := playedDeal(ctx(), &tableplay.DealInput{Data: fresh, Member: "ana", Door: doorFor(fresh, map[string]int{"ana": 1000}), Roller: r, Teller: t, Checker: c})
 			return err
 		},
 		"Keep": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
-			_, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: data, Member: "ana", Picks: keepAll(), Roller: r, Teller: t, Checker: c})
+			_, err := playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: data, Member: "ana", Picks: keepAll(), Roller: r, Teller: t, Checker: c})
 			return err
 		},
 		"Leave": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
-			_, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: data, Member: "ana", Roller: r, Teller: t, Checker: c})
+			_, err := playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: data, Member: "ana", Roller: r, Teller: t, Checker: c})
 			return err
 		},
 		"FoldSeat": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
-			_, err := tableplay.FoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: data, Member: "ana", Roller: r, Teller: t, Checker: c})
+			_, err := playedFoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: data, Member: "ana", Roller: r, Teller: t, Checker: c})
 			return err
 		},
 		"Unseat": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
-			_, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Member: "ana", Roller: r, Teller: t, Checker: c})
+			_, err := playedUnseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Member: "ana", Roller: r, Teller: t, Checker: c})
 			return err
 		},
 	} {

@@ -85,7 +85,7 @@ func (s *WatchSuite) scene(players []string, mut func(*tableplay.Settings)) (tab
 	for _, p := range players {
 		wallets[p] = 100
 	}
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: doorFor(data, wallets), Roller: threes{}})
+	dealt, err := playedDeal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: doorFor(data, wallets), Roller: threes{}})
 	s.Require().NoError(err)
 	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
 		Door: openDoor(),
@@ -425,7 +425,7 @@ func (s *WatchSuite) TestWatchAndTurnClearWhenTheHandCloses() {
 	s.Require().Equal(1, madeOf(s.T(), turned.Data, "ana"))
 
 	shown := showIt(s.T(), turned.Data, "ana")
-	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
 		Door: openDoor(),
 		Data: shown, Member: "ana", Picks: keepAll(), Roller: threes{},
 	})
@@ -553,7 +553,7 @@ func mustDeal(s *WatchSuite, sharing string) tableplay.SittingData {
 	settings := messHall()
 	settings.Sharing = sharing
 	data := newTable(s.T(), settings, "ana")
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: threes{},
 	})
 	s.Require().NoError(err)

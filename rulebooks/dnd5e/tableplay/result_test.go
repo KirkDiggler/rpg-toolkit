@@ -37,7 +37,7 @@ func keepAll() []int { return []int{0, 1, 2, 3, 4} }
 // threes, so a hand of ties settles. It returns the data and every step.
 func (s *ResultSuite) playTied(data tableplay.SittingData) (tableplay.SittingData, []tableplay.Step) {
 	var steps []tableplay.Step
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: threes{},
 	})
 	s.Require().NoError(err)
@@ -46,7 +46,7 @@ func (s *ResultSuite) playTied(data tableplay.SittingData) (tableplay.SittingDat
 	s.Require().NoError(err)
 	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 	steps = append(steps, rolled.Steps...)
-	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
 		Door: openDoor(),
 		Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: threes{},
 	})
@@ -63,7 +63,7 @@ func (s *ResultSuite) TestASettledHandLeavesItsResult() {
 	})
 	s.Require().NoError(err)
 	rolled.Data = showIt(s.T(), rolled.Data, "ana")
-	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
 		Door: openDoor(),
 		Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: newRoller(s.T()),
 	})
@@ -120,7 +120,7 @@ func (s *ResultSuite) TestTheResultStaysUntilTheNextDeal() {
 	s.Require().NotNil(view.Last)
 	s.Equal(1, view.Last.Hand)
 
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: threes{},
 	})
 	s.Require().NoError(err)
@@ -140,14 +140,14 @@ func (s *ResultSuite) TestAVoidedHandIsKept() {
 		settings.Seats[i].Purse = currency.FromCopper(0) // the guards cannot cover the stake
 	}
 	data := newTable(s.T(), settings, "ana", "bo")
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100, "bo": 100}), Roller: threes{},
 	})
 	s.Require().NoError(err)
 	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: dealt.Data, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
 	rolled.Data = showIt(s.T(), rolled.Data, "ana")
-	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
 		Door: openDoor(),
 		Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: threes{},
 	})
@@ -161,7 +161,7 @@ func (s *ResultSuite) TestAVoidedHandIsKept() {
 	s.Require().NoError(err)
 	data.Play = engine.ToData()
 
-	out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: data, Member: "ana", Roller: newRoller(s.T())})
+	out, err := playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: data, Member: "ana", Roller: newRoller(s.T())})
 	s.Require().NoError(err)
 
 	s.Equal([]tableplay.HandResult{{Hand: 1, Pot: 40, Carry: 40, Voided: true}}, out.Data.Results)
@@ -220,7 +220,7 @@ func (s *ResultSuite) TestResultsSurviveARoundTrip() {
 	s.Require().Equal(data, back)
 
 	deal := func(d tableplay.SittingData) *tableplay.DealOutput {
-		out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		out, err := playedDeal(ctx(), &tableplay.DealInput{
 			Data: d, Member: "ana", Door: doorFor(d, map[string]int{"ana": 100}), Roller: threes{},
 		})
 		s.Require().NoError(err)
@@ -231,16 +231,16 @@ func (s *ResultSuite) TestResultsSurviveARoundTrip() {
 
 func (s *ResultSuite) TestAFoldedSeatIsNotInTheResult() {
 	data := newTable(s.T(), messHall(), "ana", "bo")
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100, "bo": 100}), Roller: threes{},
 	})
 	s.Require().NoError(err)
-	left, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: dealt.Data, Member: "bo", Roller: threes{}})
+	left, err := playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: dealt.Data, Member: "bo", Roller: threes{}})
 	s.Require().NoError(err)
 	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: left.Data, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
 	rolled.Data = showIt(s.T(), rolled.Data, "ana")
-	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
 		Door: openDoor(),
 		Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: threes{},
 	})
@@ -276,7 +276,7 @@ func (s *ResultSuite) TestTheCallersDataIsUntouched() {
 // pot, so the three winners split 61 and one coin is carried; the hand's own
 // result is dropped, so the sitting is as a table is with a coin left over.
 func (s *ResultSuite) leaveACoin(data tableplay.SittingData) tableplay.SittingData {
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: threes{},
 	})
 	s.Require().NoError(err)
@@ -287,7 +287,7 @@ func (s *ResultSuite) leaveACoin(data tableplay.SittingData) tableplay.SittingDa
 	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: fined.Data, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
 	rolled.Data = showIt(s.T(), rolled.Data, "ana")
-	kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
 		Door: openDoor(),
 		Data: rolled.Data, Member: "ana", Picks: keepAll(), Roller: threes{},
 	})

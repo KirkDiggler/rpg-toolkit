@@ -62,7 +62,7 @@ func (s *WordsSuite) TestAGuardIsHandedOnlyHisGamesFaces() {
 	settings.Cheats = []string{"Palm"}
 	data := newTable(s.T(), settings, "ana")
 	t := &scriptTeller{}
-	_, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+	_, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 1000}), Roller: threes{}, Teller: t, Checker: newChecker(s.T()),
 	})
 	s.Require().NoError(err)
