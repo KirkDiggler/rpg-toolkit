@@ -1697,9 +1697,9 @@ func TableStepOfRecord(fields json.RawMessage) (TableStepAct, error) {
 	if step.Kind == tableplay.StepCalledOff {
 		body.By = Party{Kind: PartyWorld}
 	}
-	// The watcher's and the turner's own steps carry their roll as the one
-	// shared Roll, built here so the server never decodes a calculation.
-	if step.Kind == tableplay.StepWatched || step.Kind == tableplay.StepTurned {
+	// The watcher's, the turner's and the saver's own steps carry their roll as
+	// the one shared Roll, built here so the server never decodes a calculation.
+	if step.Kind == tableplay.StepWatched || step.Kind == tableplay.StepTurned || step.Kind == tableplay.StepSaveWorking {
 		roll, err := rollOf(step.Roll, nil, step.Total, nil, nil)
 		if err != nil {
 			return TableStepAct{}, fmt.Errorf("table step %q: %w", step.Kind, err)
