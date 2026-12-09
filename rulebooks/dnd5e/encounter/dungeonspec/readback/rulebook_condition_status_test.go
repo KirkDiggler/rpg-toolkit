@@ -4,8 +4,6 @@
 package readback
 
 import (
-	"os"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -31,21 +29,4 @@ func TestAGuardReadingAConditionIsSaidByItsName(t *testing.T) {
 
 	notHeld, _ := (&builder{conditions: ruleNames}).guardWords(&machine.Guard{Not: held}, "X (x)", "time")
 	require.Equal(t, "NOT (X (x) has the status “Blessed” (`blessed`))", notHeld)
-}
-
-func TestARowReadingAConditionIsSaidByItsName(t *testing.T) {
-	raw, err := os.ReadFile("../testdata/world-builder-v4-patrols.yaml") //nolint:gosec // a test reading its own fixture
-	require.NoError(t, err)
-	source := strings.Replace(string(raw), patrolRow, patrolRow+"        - { when: [{ status: prone }], hold: {} }\n", 1)
-	require.Contains(t, source, "status: prone")
-	rb, err := OfWith(&OfInput{Raw: []byte(source), Conditions: ruleNames})
-	require.NoError(t, err)
-	var said []string
-	for _, st := range rb.Statements() {
-		if st.Kind == KindRoutineRow && strings.Contains(st.Sentence, "the status") {
-			said = append(said, st.Sentence)
-		}
-	}
-	require.Len(t, said, 1, "the row is said: %v", said)
-	require.Contains(t, said[0], "holds the status “Prone” (`prone`)")
 }

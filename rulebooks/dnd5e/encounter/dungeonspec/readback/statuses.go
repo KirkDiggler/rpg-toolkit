@@ -37,6 +37,22 @@ func (b *builder) statusName(id string) string {
 	return id
 }
 
+// statusWords is a status as a sentence reads it: a site's own by its id, and a
+// rulebook condition, which the site does not declare, by the name players see
+// with the id beside it (rpg-project#1654).
+func (b *builder) statusWords(id string) string {
+	own := false
+	if b.spec != nil {
+		_, own = b.spec.Statuses[id]
+	}
+	if !own {
+		if name, ok := b.conditions[id]; ok {
+			return said(name) + " (" + quote(id) + ")"
+		}
+	}
+	return quote(id)
+}
+
 // statusStatements is one statement per declared status, in id order.
 func (b *builder) statusStatements() []Statement {
 	ids := make([]string, 0, len(b.spec.Statuses))

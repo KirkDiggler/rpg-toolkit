@@ -111,7 +111,7 @@ func (b *builder) guardWordsAt(g *machine.Guard, who string, on machine.Beat, at
 			if !boolTestTrue(val) {
 				long = "{who} does not have the status {id}"
 			}
-			add(fill(long, "who", who, "id", quote(id)), []Connection{self})
+			add(fill(long, "who", who, "id", b.statusWords(id)), []Connection{self})
 		case word.Word == "heard.kind" && g.Fact.Op == "eq":
 			add(fill(word.Long, "who", who, "value", quote(val)), []Connection{self})
 		case word.Open == encounter.SlotLoudness && g.Fact.Op == "eq" && val == "true":
@@ -296,7 +296,7 @@ func (b *builder) whenWords(w behavior.When, who string) (string, []Connection) 
 	case w.Threat != "":
 		return fmt.Sprintf("the threat at the cell %s move lands on is %s", whose(who), quote(string(w.Threat))), nil
 	case w.Status != "":
-		return fmt.Sprintf("%s holds the status %s", who, quote(w.Status)), nil
+		return fmt.Sprintf("%s holds the status %s", who, b.statusWords(w.Status)), nil
 	case !w.Noted.IsZero():
 		id := w.Noted.String()
 		if w.Noted.Pattern != "" {

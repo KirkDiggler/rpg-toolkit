@@ -323,6 +323,11 @@ type OfInput struct {
 	// [dungeonspec.LoadInput.SendersFor] does: the compile asks once, and the
 	// read-back says the words of the senders it built beside Senders.
 	SendersFor dungeonspec.SendersFor
+
+	// Conditions is the rulebook's readable conditions, as
+	// [dungeonspec.LoadInput.Conditions]: a status word that reads one is said
+	// by its name. nil is none.
+	Conditions dungeonspec.ConditionNames
 }
 
 // OfWith is [Of] with the senders a host knows.
@@ -337,7 +342,7 @@ func OfWith(in *OfInput) (*ReadBack, error) {
 	if err := yaml.Unmarshal(raw, &version); err != nil || version.Version < 3 {
 		return nil, ErrNotASite
 	}
-	decoded, err := dungeonspec.DecodeSingleRoom(dungeonspec.SingleRoomDecodeInput{Source: raw})
+	decoded, err := dungeonspec.DecodeSingleRoom(dungeonspec.SingleRoomDecodeInput{Source: raw, Conditions: in.Conditions})
 	if err != nil {
 		return nil, err
 	}
@@ -369,17 +374,18 @@ func OfWith(in *OfInput) (*ReadBack, error) {
 			return list, nil
 		}
 	}
-	compiled, err := dungeonspec.CompileSingleRoom(dungeonspec.CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: factory})
+	compiled, err := dungeonspec.CompileSingleRoom(dungeonspec.CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: factory, Conditions: in.Conditions})
 	if err != nil {
 		return nil, err
 	}
 	// The compile may resolve parts of the spec in place (bundles); the
 	// paths are read from a fresh decode so they are the author's.
-	fresh, err := dungeonspec.DecodeSingleRoom(dungeonspec.SingleRoomDecodeInput{Source: bytes.Clone(raw)})
+	fresh, err := dungeonspec.DecodeSingleRoom(dungeonspec.SingleRoomDecodeInput{Source: bytes.Clone(raw), Conditions: in.Conditions})
 	if err != nil {
 		return nil, fmt.Errorf("readback: second decode: %w", err)
 	}
 	b := newBuilder(fresh.Spec, &compiled, raw)
 	b.senders = senders
+	b.conditions = in.Conditions
 	return b.build(), nil
 }
