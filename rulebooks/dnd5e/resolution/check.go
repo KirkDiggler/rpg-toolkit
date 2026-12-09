@@ -410,10 +410,11 @@ func attachChecker(
 }
 
 // checkSheet is what a check reads off a checker's sheet, character or
-// monster: the modifier for a skill and for a bare ability.
+// monster: the modifier for a skill, for a bare ability and for a save.
 type checkSheet interface {
 	GetSkillModifier(skill skills.Skill) int
 	GetAbilityModifier(ability abilities.Ability) int
+	GetSavingThrowModifier(ability abilities.Ability) int
 }
 
 var (
