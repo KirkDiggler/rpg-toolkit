@@ -36,6 +36,10 @@ type tableDoor struct {
 	// refused is what this door refused, by member, so the verb that ends in
 	// that refusal can tell it in figures (see [doorRefusals]).
 	refused doorRefusals
+	// others is every other sheet of the run, read now, for a payer whose status
+	// or spell is kept up by another member: resolution refuses the payer unless
+	// that member is in the cast (rpg-toolkit#2897). Nil hands in none.
+	others func(ctx context.Context, payer string) ([]resolution.Participant, error)
 }
 
 var _ tableplay.Door = &tableDoor{}
@@ -82,8 +86,15 @@ func (d *tableDoor) input(ctx context.Context, in *tableplay.PayAsk) (*resolutio
 		return nil, err
 	}
 
+	var others []resolution.Participant
+	if d.others != nil {
+		if others, err = d.others(ctx, in.Member); err != nil {
+			return nil, err
+		}
+	}
+
 	return &resolution.PayInput{
-		Character: record, Monster: sheet,
+		Character: record, Monster: sheet, Others: others,
 		Cost:   &resolution.Cost{PayerID: in.Member, Profile: in.Profile},
 		Budget: in.Budget,
 	}, nil

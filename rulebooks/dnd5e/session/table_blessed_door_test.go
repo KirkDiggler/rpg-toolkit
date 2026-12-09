@@ -15,7 +15,7 @@ import (
 // table_blessed_door_test.go is rpg-toolkit#2897 part 1, one layer down: the
 // door's payment hands in the run's other sheets, so a player blessed by another
 // member (carol keeps Bless up) can sit, pay a stake, be dealt in, have his watch
-// rolled with the blessing counted, and be refunded.
+// rolled with the blessing attached, and be refunded.
 
 // blessedSite is the cheat site with carol's Bless on bob, laid in after the launch.
 func blessedSite(t *testing.T) *tableScene {
@@ -52,7 +52,7 @@ func TestABlessedPlayerPaysTheStakeAndIsDealtIn(t *testing.T) {
 	require.Contains(t, dealt, "bob", "and he is dealt in")
 }
 
-func TestADealRollsTheBlessedWatchersWatchWithTheBlessingCounted(t *testing.T) {
+func TestADealRollsTheBlessedWatchersWatch(t *testing.T) {
 	s := blessedSite(t)
 	s.script(handScript()...)
 	s.rawMoveOK("alice", session.TableMoveSit)
@@ -74,14 +74,9 @@ func TestADealRollsTheBlessedWatchersWatchWithTheBlessingCounted(t *testing.T) {
 
 	watched, ok := actOf(t, s, "bob", tableplay.StepWatched)
 	require.True(t, ok, "bob is told his watch")
-	var d20, d4 int
-	for i, size := range s.dice.sizes {
-		if size == 20 && i+1 < len(s.dice.sizes) && s.dice.sizes[i+1] == 4 {
-			d20, d4 = s.dice.log[i], s.dice.log[i+1]
-		}
-	}
-	require.Positive(t, d4, "Bless's d4 was rolled right after the watch's d20")
-	require.Equal(t, d20+1+d4, watched.Step.Total, "the d20, Wisdom 12 (+1) and Bless's d4: the blessing is counted")
+	require.Equal(t, 20, s.dice.sizes[0], "his watch is the deal's first roll, a d20")
+	require.Equal(t, s.dice.log[0]+1, watched.Step.Total,
+		"the d20 and Wisdom 12 (+1): Bless is attached and read, and adds nothing to a check, as the rules say")
 }
 
 func TestAFightCallingTheHandOffRefundsABlessedPlayer(t *testing.T) {

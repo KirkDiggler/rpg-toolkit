@@ -10,6 +10,7 @@ import (
 	"reflect"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -172,7 +173,10 @@ func (m *Manager) tableSeamsFor(scope *writeScope, sheets sheetStore, held *pend
 		teller: tableTeller{enc: scope.enc, dice: dice},
 		// THE DOOR every verb takes: coin is paid at it, from the sheets this verb
 		// holds, and lands only when the verb returns nil (table_door.go).
-		door:     &tableDoor{scope: scope, sheets: sheets, held: held},
+		door: &tableDoor{scope: scope, sheets: sheets, held: held,
+			others: func(ctx context.Context, payer string) ([]resolution.Participant, error) {
+				return m.othersOf(ctx, scope, sheets, held, payer, true)
+			}},
 		statuses: &tableStatuses{m: m, scope: scope, table: table},
 	}
 }
