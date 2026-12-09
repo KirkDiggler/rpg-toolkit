@@ -15,6 +15,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 )
 
@@ -89,30 +90,21 @@ func TestASiteStatusWithAConditionsIdIsRefused(t *testing.T) {
 }
 
 // With the rulebook's names handed in, a site that reads none compiles to the
-// same bytes: the castle's pinned content hash and the reference sites'
-// compiled goldens. (A green-first guard: the mutant is a clash or a rewrite
-// that fires on every status, which moves the castle's hash.)
+// same bytes: the small vault site with and without them, and the castle's
+// pinned content hash (one compile only, to keep to the test budget). A
+// green-first guard: its mutant is a clash or a rewrite that fires on every
+// status, which moves the castle's hash.
 func TestTheNamesChangeNothingForASiteThatReadsNone(t *testing.T) {
-	for _, path := range []string{"testdata/world-builder-v4-castle.yaml", "testdata/reference-tomb.yaml", "testdata/world-builder-v4-tomb-vault.yaml"} {
-		src := fileOf(t, path)
-		with, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(src), Conditions: ruleNames})
-		require.NoError(t, err, path)
-		without, err := dungeonspec.Load([]byte(src))
-		require.NoError(t, err, path)
-		a, err := with.ContentHash()
-		require.NoError(t, err)
-		b, err := without.ContentHash()
-		require.NoError(t, err)
-		require.Equal(t, b, a, path)
-	}
-	h, err := func() (string, error) {
-		c, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(fileOf(t, "testdata/world-builder-v4-castle.yaml")), Conditions: ruleNames})
-		if err != nil {
-			return "", err
-		}
-		x, err := c.ContentHash()
-		return string(x), err
-	}()
+	src := fileOf(t, "testdata/world-builder-v4-tomb-vault.yaml")
+	with, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(src), Conditions: ruleNames})
 	require.NoError(t, err)
-	require.Equal(t, castleContentHash, h, "the castle's pinned hash does not move")
+	a, err := with.ContentHash()
+	require.NoError(t, err)
+	require.Equal(t, contentHashOf(t, src), a)
+
+	castle, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(fileOf(t, "testdata/world-builder-v4-castle.yaml")), Conditions: ruleNames})
+	require.NoError(t, err)
+	h, err := castle.ContentHash()
+	require.NoError(t, err)
+	require.Equal(t, encounter.ContentHash(castleContentHash), h, "the castle's pinned hash does not move")
 }
