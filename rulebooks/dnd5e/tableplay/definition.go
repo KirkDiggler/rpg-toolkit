@@ -86,6 +86,9 @@ func engineAt(at time.Time) time.Time {
 // The cup's wait is 0 (ruling A): the beat stays the table's rule on a
 // player's own Show, judged on Cup.RolledAt, and a guard's nudge ([PlayOn]).
 func rulesOf(s Settings) (handplay.Rules, error) {
+	if s.Game.Authored != nil {
+		return authoredRules(s)
+	}
 	r := s.Game.Rules
 	if r.Sides < 2 || len(r.FaceScores) != r.Sides {
 		return handplay.Rules{}, fmt.Errorf("%w: %d face scores for %d sides", ErrBadSettings, len(r.FaceScores), r.Sides)
@@ -196,4 +199,15 @@ func cheatNamed(g Game, name string) (Cheat, bool) {
 		return Cheat{}, false
 	}
 	return g.Cheats[i], true
+}
+
+// authoredRules is the game the author wrote, a copy of it, once it passes its
+// own check: the table plays it as it stands and adds nothing to it. A game that
+// fails is ErrBadSettings naming the game, and its own refusal stays reachable.
+func authoredRules(s Settings) (handplay.Rules, error) {
+	rules := s.Game.Authored.Clone()
+	if err := rules.Check(); err != nil {
+		return handplay.Rules{}, fmt.Errorf("%w: authored game %q: %w", ErrBadSettings, s.Game.ID, err)
+	}
+	return rules, nil
 }

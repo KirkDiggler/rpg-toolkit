@@ -6,8 +6,6 @@ package tableplay_test
 import (
 	"testing"
 
-	"github.com/stretchr/testify/require"
-
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"

@@ -432,7 +432,11 @@ func buildView(data SittingData, table *handplay.Table, purses map[string]int, w
 // carryOf is the coins the game's pot holds while no hand is open: what a split
 // did not divide, or a hand everyone left. Before the first deal it is none.
 func carryOf(table *handplay.Table) (int, error) {
-	n, err := table.Score(scorePot, "")
+	pot := table.PotName()
+	if pot == "" {
+		return 0, nil
+	}
+	n, err := table.Score(pot, "")
 	if errors.Is(err, handplay.ErrNotNow) {
 		return 0, nil
 	}

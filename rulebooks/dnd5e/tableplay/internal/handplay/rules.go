@@ -5,6 +5,8 @@ package handplay
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
@@ -43,10 +45,61 @@ type MoveVerbs struct {
 // Rules is a dice table's game: the pieces' rules, the game's definition, what
 // each move does to the pieces, and the place summed at a settle.
 type Rules struct {
-	Pieces pieces.Rules
-	Play   game.Definition
-	Verbs  []MoveVerbs
-	Kept   string
+	Pieces pieces.Rules    `json:"pieces,omitzero"`
+	Play   game.Definition `json:"play"`
+	Verbs  []MoveVerbs     `json:"verbs,omitempty"`
+	Kept   string          `json:"kept,omitempty"`
+}
+
+// Clone is a deep copy of the rules: it shares no slice or map with r, and
+// keeps a nil slice nil.
+func (r Rules) Clone() Rules {
+	out := r
+	out.Pieces = pieces.Rules{
+		Sources: cloneNil(r.Pieces.Sources),
+		Places:  cloneNil(r.Pieces.Places),
+		Start:   cloneNil(r.Pieces.Start),
+	}
+	for i := range out.Pieces.Sources {
+		out.Pieces.Sources[i].Faces = cloneNil(out.Pieces.Sources[i].Faces)
+		for j := range out.Pieces.Sources[i].Faces {
+			out.Pieces.Sources[i].Faces[j].Marks = maps.Clone(out.Pieces.Sources[i].Faces[j].Marks)
+		}
+	}
+	out.Play.Steps = cloneSteps(r.Play.Steps)
+	out.Play.Moves = cloneNil(r.Play.Moves)
+	for i := range out.Play.Moves {
+		out.Play.Moves[i].When = cloneNil(out.Play.Moves[i].When)
+	}
+	out.Play.Scores = cloneNil(r.Play.Scores)
+	out.Verbs = cloneNil(r.Verbs)
+	for i := range out.Verbs {
+		out.Verbs[i].From = cloneNil(out.Verbs[i].From)
+	}
+	return out
+}
+
+func cloneNil[S ~[]E, E any](s S) S {
+	if s == nil {
+		return nil
+	}
+	return slices.Clone(s)
+}
+
+func cloneSteps(in []game.Step) []game.Step {
+	if in == nil {
+		return nil
+	}
+	out := slices.Clone(in)
+	for i := range out {
+		out[i].Moves = cloneNil(out[i].Moves)
+		out[i].Do = cloneNil(out[i].Do)
+		out[i].Done = cloneNil(out[i].Done)
+		out[i].Until = cloneNil(out[i].Until)
+		out[i].Raise = cloneNil(out[i].Raise)
+		out[i].Steps = cloneSteps(out[i].Steps)
+	}
+	return out
 }
 
 // Check refuses rules that cannot be played, wrapping ErrBadRules and naming the
