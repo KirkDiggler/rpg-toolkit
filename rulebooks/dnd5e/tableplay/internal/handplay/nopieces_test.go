@@ -12,6 +12,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
+	"github.com/KirkDiggler/rpg-toolkit/play/pieces"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
@@ -196,4 +197,26 @@ func scoreOf(t *testing.T, tb *handplay.Table, name string) int {
 	n, err := tb.Score(name, "")
 	require.NoError(t, err)
 	return n
+}
+
+func TestASavedBoardIsRefusedForAGameWithNoPieces(t *testing.T) {
+	tb := noPiecesTable(t)
+	opened(t, tb, 20, alice, bram, cora)
+	data := tb.ToData()
+	_, err := handplay.Load(data, noPieces())
+	require.NoError(t, err, "positive first: the save as written loads")
+
+	data.Board = &pieces.BoardData{}
+	_, err = handplay.Load(data, noPieces())
+	require.ErrorIs(t, err, handplay.ErrInvalidData)
+	assert.Contains(t, err.Error(), "no pieces", "the reason: a game with no pieces has no board to hold")
+
+	// the dice table still wants its board with its clock.
+	dice := newTable(t)
+	opened(t, dice, 5, alice, bram)
+	saved := dice.ToData()
+	saved.Board = nil
+	_, err = handplay.Load(saved, ladysFavor())
+	require.ErrorIs(t, err, handplay.ErrInvalidData)
+	assert.Contains(t, err.Error(), "clock without a board")
 }

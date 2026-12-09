@@ -28,13 +28,17 @@ func (t *Table) Deal(in *DealInput) (*Output, error) {
 	if in == nil {
 		return nil, fmt.Errorf("%w: Deal", ErrNilInput)
 	}
-	if t.board != nil {
+	if t.turn != nil {
 		return nil, notNow("Deal needs the hand over, and a hand is open")
 	}
 	return t.run("Deal", true, func(*[]Event) error {
-		board, err := pieces.New(&pieces.NewInput{Rules: t.rules.Pieces, Players: in.Players})
-		if err != nil {
-			return fmt.Errorf("Deal: %w", err)
+		var board *pieces.Board // a game with no pieces has no board
+		if !t.rules.noPieces() {
+			b, err := pieces.New(&pieces.NewInput{Rules: t.rules.Pieces, Players: in.Players})
+			if err != nil {
+				return fmt.Errorf("Deal: %w", err)
+			}
+			board = b
 		}
 		turn := &clock.Turn{}
 		if _, err := turn.SetOrder(&clock.SetOrderInput{Order: in.Players}); err != nil {
@@ -222,7 +226,7 @@ func (t *Table) advance(player core.EntityID, events *[]Event) error {
 		if m.Kind != game.GoEnded {
 			continue
 		}
-		total, err := t.board.Sum(&pieces.SumInput{Player: m.Player, Place: t.rules.Kept})
+		total, err := t.total(m.Player)
 		if err != nil {
 			return fmt.Errorf("total of %s: %w", m.Player, err)
 		}
@@ -252,8 +256,14 @@ func (t *Table) Answer(in *AnswerInput) (*Output, error) {
 		return nil, err
 	}
 	return t.run("Answer", false, func(events *[]Event) error {
-		if _, err := t.game.Answer(&game.AnswerInput{Key: in.Key, Player: in.Player, Result: in.Total}); err != nil {
+		ans, err := t.game.Answer(&game.AnswerInput{Key: in.Key, Player: in.Player, Result: in.Total})
+		if err != nil {
 			return leave("Answer", err)
+		}
+		for _, m := range ans.Milestones {
+			if m.Kind == game.AskFailed { // the answer put the player out: no counts follow
+				return t.out(in.Player, events)
+			}
 		}
 		return t.advance(in.Player, events)
 	})
@@ -279,20 +289,26 @@ func (t *Table) Fold(in *FoldInput) (*Output, error) {
 		if _, err := t.game.Fold(&game.FoldInput{Player: in.Player}); err != nil {
 			return leave("Fold", err)
 		}
-		*events = append(*events, Event{Kind: SeatFolded, Seat: in.Player})
-		if _, err := t.turn.Remove(&clock.RemoveInput{ID: in.Player}); err != nil {
-			return fmt.Errorf("Fold: %w", err)
-		}
-		if waitOf(t.game).Kind == game.WaitHand {
-			pot, err := t.potNow()
-			if err != nil {
-				return err
-			}
-			*events = append(*events, Event{Kind: HandVoided, Amount: pot})
-			t.endHand()
-		}
-		return nil
+		return t.out(in.Player, events)
 	})
+}
+
+// out takes a player the game has put out off the clock: SeatFolded, and when
+// nobody is left the hand is void (HandVoided with the pot, which stays).
+func (t *Table) out(player core.EntityID, events *[]Event) error {
+	*events = append(*events, Event{Kind: SeatFolded, Seat: player})
+	if _, err := t.turn.Remove(&clock.RemoveInput{ID: player}); err != nil {
+		return fmt.Errorf("Fold: %w", err)
+	}
+	if waitOf(t.game).Kind == game.WaitHand {
+		pot, err := t.potNow()
+		if err != nil {
+			return err
+		}
+		*events = append(*events, Event{Kind: HandVoided, Amount: pot})
+		t.endHand()
+	}
+	return nil
 }
 
 // SettleInput is the input to Settle.
@@ -327,7 +343,7 @@ func (t *Table) Settle(in *SettleInput) (*SettleOutput, error) {
 		}
 		totals := make(map[core.EntityID]int, len(w.Players))
 		for _, p := range w.Players {
-			n, err := t.board.Sum(&pieces.SumInput{Player: p, Place: t.rules.Kept})
+			n, err := t.total(p)
 			if err != nil {
 				return fmt.Errorf("Settle: total of %s: %w", p, err)
 			}

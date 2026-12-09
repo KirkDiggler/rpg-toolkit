@@ -56,6 +56,13 @@ func (t *Table) Hand() (*HandView, error) {
 }
 
 func (t *Table) seat(p core.EntityID, over []core.EntityID, ready bool) (*SeatView, error) {
+	if t.board == nil { // no pieces: a seat is whether its go is over
+		done, err := t.done(p, over)
+		if err != nil {
+			return nil, err
+		}
+		return &SeatView{Seat: p, Done: done}, nil
+	}
 	kept, err := t.faces(p, t.rules.Kept)
 	if err != nil {
 		return nil, err
@@ -176,13 +183,20 @@ func (t *Table) ViewFor(in *ViewForInput) (*HandSight, error) {
 	if err := t.needHand("ViewFor"); err != nil {
 		return nil, err
 	}
-	seen, err := t.board.ViewFor(&pieces.ViewForInput{Viewer: in.Viewer})
-	if err != nil {
-		return nil, fmt.Errorf("ViewFor: %w", err)
-	}
 	host, err := t.Hand()
 	if err != nil {
 		return nil, err
+	}
+	if t.board == nil { // no pieces: nothing is hidden, and nothing is shown
+		out := &HandSight{Pot: host.Pot, Active: host.Active, Ready: host.Ready}
+		for _, hs := range host.Seats {
+			out.Seats = append(out.Seats, SeatSight{Seat: hs.Seat, Done: hs.Done})
+		}
+		return out, nil
+	}
+	seen, err := t.board.ViewFor(&pieces.ViewForInput{Viewer: in.Viewer})
+	if err != nil {
+		return nil, fmt.Errorf("ViewFor: %w", err)
 	}
 	places := map[core.EntityID]map[string]pieces.PlaceView{}
 	for _, pv := range seen.Players {
