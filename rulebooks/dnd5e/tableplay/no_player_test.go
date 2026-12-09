@@ -47,7 +47,7 @@ func aloneWaiting(t *testing.T, players ...string) (tableplay.SittingData, *test
 	}
 	door := doorFor(data, wallets)
 	roller := &recorder{in: &seeded{state: 99}}
-	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: players[0], At: dealtAt, Door: door, Roller: roller})
+	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: players[0], At: dealtAt, Host: tableplay.HostOf(nil, door, nil), Roller: roller})
 	require.NoError(t, err)
 	require.NotNil(t, out.Data.Cup, "a guard's cup is down")
 	return out.Data, door, roller
@@ -58,7 +58,7 @@ func aloneWaiting(t *testing.T, players ...string) (tableplay.SittingData, *test
 // and the hand settles with the same result and the same draws as at the tag.
 func TestTheLastPlayerLeavingDuringAWaitSettlesTheHand(t *testing.T) {
 	data, door, roller := aloneWaiting(t, "ana")
-	out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "ana", At: dealtAt, Door: door, Roller: roller})
+	out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "ana", At: dealtAt, Host: tableplay.HostOf(nil, door, nil), Roller: roller})
 	require.NoError(t, err)
 	require.Nil(t, mustView(out.Data).Hand, "the hand is not left open with nobody to nudge it")
 	require.Nil(t, out.Data.Cup)
@@ -71,7 +71,7 @@ func TestTheLastPlayerLeavingDuringAWaitSettlesTheHand(t *testing.T) {
 // The host unseating the last player does the same.
 func TestUnseatingTheLastPlayerDuringAWaitSettlesTheHand(t *testing.T) {
 	data, door, roller := aloneWaiting(t, "ana")
-	out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Data: data, Member: "ana", At: dealtAt, Door: door, Roller: roller})
+	out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Data: data, Member: "ana", At: dealtAt, Host: tableplay.HostOf(nil, door, nil), Roller: roller})
 	require.NoError(t, err)
 	require.Nil(t, mustView(out.Data).Hand)
 	require.Nil(t, out.Data.Cup)
@@ -81,13 +81,13 @@ func TestUnseatingTheLastPlayerDuringAWaitSettlesTheHand(t *testing.T) {
 // While another player is seated the wait stands: the one who stays can nudge.
 func TestOnePlayerLeavingDuringAWaitLeavesTheWaitForTheOther(t *testing.T) {
 	data, door, roller := aloneWaiting(t, "ana", "bo")
-	out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "ana", At: dealtAt, Door: door, Roller: roller})
+	out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "ana", At: dealtAt, Host: tableplay.HostOf(nil, door, nil), Roller: roller})
 	require.NoError(t, err)
 	require.NotNil(t, out.Data.Cup, "the guard's cup is still down")
 	offer, ok := playOnOf(offeredOf(t, out.Data, "bo"))
 	require.True(t, ok, "and bo is offered the nudge")
 	require.Equal(t, dealtAt.Add(3*time.Second), offer.NotBefore)
-	nudged, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Data: out.Data, Member: "bo", At: offer.NotBefore, Door: door, Roller: roller})
+	nudged, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Data: out.Data, Member: "bo", At: offer.NotBefore, Host: tableplay.HostOf(nil, door, nil), Roller: roller})
 	require.NoError(t, err)
 	require.NotEmpty(t, nudged.Steps)
 }
@@ -96,11 +96,11 @@ func TestOnePlayerLeavingDuringAWaitLeavesTheWaitForTheOther(t *testing.T) {
 // the table cannot stick.
 func TestTheLastPlayerSittingOutIsStillOfferedTheNudge(t *testing.T) {
 	data, door, roller := aloneWaiting(t, "ana")
-	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Data: data, Member: "ana", Out: true, Door: door})
+	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Data: data, Member: "ana", Out: true, Host: tableplay.HostOf(nil, door, nil)})
 	require.NoError(t, err)
 	offer, ok := playOnOf(offeredOf(t, out.Data, "ana"))
 	require.True(t, ok, "he is seated: offered")
-	nudged, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Data: out.Data, Member: "ana", At: offer.NotBefore, Door: door, Roller: roller})
+	nudged, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Data: out.Data, Member: "ana", At: offer.NotBefore, Host: tableplay.HostOf(nil, door, nil), Roller: roller})
 	require.NoError(t, err)
 	require.NotEmpty(t, nudged.Steps)
 }
@@ -140,7 +140,7 @@ func TestTheTableCannotGetStuck(t *testing.T) {
 func TestAGuardStillWaitsWhenTheOnlyPlayersSeatedAreSittingOut(t *testing.T) {
 	data, door, roller := aloneWaiting(t, "ana", "bo")
 	for _, m := range []string{"ana", "bo"} {
-		out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Data: data, Member: m, Out: true, Door: door})
+		out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Data: data, Member: m, Out: true, Host: tableplay.HostOf(nil, door, nil)})
 		require.NoError(t, err)
 		data = out.Data
 	}
@@ -148,7 +148,7 @@ func TestAGuardStillWaitsWhenTheOnlyPlayersSeatedAreSittingOut(t *testing.T) {
 	require.True(t, ok, "positive first: a seated player sitting out is offered the nudge")
 
 	// a verb that plays guards on, with a guard's roll down and only sitting-out players seated.
-	out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "bo", At: dealtAt, Door: door, Roller: roller})
+	out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "bo", At: dealtAt, Host: tableplay.HostOf(nil, door, nil), Roller: roller})
 	require.NoError(t, err)
 	require.NotNil(t, out.Data.Cup, "the guard's cup is still down: he waits")
 	require.Equal(t, "guard-a", out.Data.Cup.Seat)

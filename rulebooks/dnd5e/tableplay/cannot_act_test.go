@@ -58,7 +58,7 @@ func (s *CannotActSuite) table() tableplay.SittingData {
 func (s *CannotActSuite) deal(data tableplay.SittingData, t tableplay.Teller, r tableplay.Roller) (*tableplay.DealOutput, error) {
 	s.door = doorFor(data, map[string]int{"ana": 1000})
 	return playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: s.door, Roller: r, Teller: t, Checker: newChecker(s.T()),
+		Data: data, Member: "ana", Host: tableplay.HostOf(newChecker(s.T()), s.door, nil), Roller: r, Teller: t,
 	})
 }
 
@@ -96,7 +96,7 @@ func (s *CannotActSuite) TestASeatThatCannotActIsNotDealtIn() {
 	}
 
 	// dealt in again at the next deal where he can act.
-	folded, err := playedFoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: out.Data, Member: "ana", Roller: threes{}})
+	folded, err := playedFoldSeat(ctx(), &tableplay.FoldSeatInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: out.Data, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
 	again, err := s.deal(folded.Data, &cannotTeller{}, threes{})
 	s.Require().NoError(err)
@@ -248,7 +248,7 @@ func (c *sequenceCannot) Tell(_ context.Context, in *tableplay.Telling) (*tablep
 func (s *CannotActSuite) TestCannotActIsReadOnlyAtTheDealAndTheTurn() {
 	data, c := (&TableSenderSuite{}).scene2(s.T())
 	t := cannotEverywhere{}
-	out, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Door: openDoor(), Data: data, Member: "ana", Index: 0, Face: 3, Checker: c, Teller: t})
+	out, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: data, Member: "ana", Index: 0, Face: 3, Teller: t})
 	s.Require().NoError(err, "a catch told to a guard who 'cannot act' changes nothing")
 	s.Nil(stepOf(out.Steps, tableplay.StepFolded))
 }

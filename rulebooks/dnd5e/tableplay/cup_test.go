@@ -29,7 +29,7 @@ func (s *CupSuite) beatOf(seconds int) tableplay.SittingData {
 	data := newTable(s.T(), settings, "ana")
 	roller := newRoller(s.T(), join(guardAFour(), guardBFour())...)
 	out, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: roller,
+		Data: data, Member: "ana", Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"ana": 100}), nil), Roller: roller,
 	})
 	s.Require().NoError(err)
 	return out.Data
@@ -37,9 +37,7 @@ func (s *CupSuite) beatOf(seconds int) tableplay.SittingData {
 
 // rolled has ana roll under the cup at rolledAt.
 func (s *CupSuite) rolled(data tableplay.SittingData) *tableplay.RollOutput {
-	out, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(),
-		Data: data, Member: "ana", At: rolledAt,
+	out, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", At: rolledAt,
 		Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
 	})
 	s.Require().NoError(err)
@@ -47,7 +45,7 @@ func (s *CupSuite) rolled(data tableplay.SittingData) *tableplay.RollOutput {
 }
 
 func (s *CupSuite) show(data tableplay.SittingData, after time.Duration) (*tableplay.ShowOutput, error) {
-	return tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: data, Member: "ana", At: rolledAt.Add(after)})
+	return tableplay.Show(ctx(), &tableplay.ShowInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", At: rolledAt.Add(after)})
 }
 
 // story is what member is told, in order: a step with no audience is told to
@@ -181,18 +179,12 @@ func (s *CupSuite) TestKeepUnderTheCupIsRefused() {
 	down := s.rolled(s.beatOf(3)).Data
 	shown, err := s.show(down, 3*time.Second)
 	s.Require().NoError(err)
-	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
-		Door: openDoor(),
-		Data: shown.Data, Member: "ana", Picks: keepAll(), Roller: newRoller(s.T()),
-	})
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: shown.Data, Member: "ana", Picks: keepAll(), Roller: newRoller(s.T())})
 	s.Require().NoError(err, "after the show a keep is taken")
 	s.NotNil(kept)
 
 	before := marshal(s.T(), down)
-	out, err := playedKeep(ctx(), &tableplay.KeepInput{
-		Door: openDoor(),
-		Data: down, Member: "ana", Picks: keepAll(), Roller: newRoller(s.T()),
-	})
+	out, err := playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: down, Member: "ana", Picks: keepAll(), Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrNotShown)
 	s.Nil(out)
 	s.Equal(before, marshal(s.T(), down))
@@ -202,10 +194,7 @@ func (s *CupSuite) TestRollUnderTheCupRollsNothing() {
 	down := s.rolled(s.beatOf(3)).Data
 
 	// the empty roller fails the test on any call.
-	out, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(),
-		Data: down, Member: "ana", At: rolledAt.Add(time.Second), Roller: newRoller(s.T()),
-	})
+	out, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: down, Member: "ana", At: rolledAt.Add(time.Second), Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrNotShown)
 	s.Nil(out)
 }
@@ -218,7 +207,7 @@ func (s *CupSuite) TestAGuardShowsOnlyWhenPlayedOnAfterTheWait() {
 	data := newTable(s.T(), messHall(), "ana")
 	roller := newRoller(s.T(), guardAFour()[0])
 	deal, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: roller,
+		Data: data, Member: "ana", Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"ana": 100}), nil), Roller: roller,
 	})
 	s.Require().NoError(err)
 
@@ -246,7 +235,7 @@ func (s *CupSuite) TestLeavingUnderTheCupClearsIt() {
 	s.Equal("ana", down.Cup.Seat)
 	s.Equal(rolledAt, down.Cup.RolledAt)
 
-	out, err := playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: down, Member: "ana", Roller: newRoller(s.T())})
+	out, err := playedLeave(ctx(), &tableplay.LeaveInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: down, Member: "ana", Roller: newRoller(s.T())})
 	s.Require().NoError(err)
 	s.Nil(out.Data.Cup)
 }
@@ -254,13 +243,13 @@ func (s *CupSuite) TestLeavingUnderTheCupClearsIt() {
 func (s *CupSuite) TestLeavingUnderTheCupWhileTheHandGoesOnClearsIt() {
 	data := newTable(s.T(), messHall(), "ana", "bo")
 	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100, "bo": 100}), Roller: threes{},
+		Data: data, Member: "ana", Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"ana": 100, "bo": 100}), nil), Roller: threes{},
 	})
 	s.Require().NoError(err)
 	down := s.rolledWith(dealt.Data, threes{}).Data
 	s.Require().NotNil(down.Cup)
 
-	left, err := playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: down, Member: "ana", Roller: threes{}})
+	left, err := playedLeave(ctx(), &tableplay.LeaveInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: down, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
 	s.NotNil(mustView(left.Data).Hand, "bo is still to play: the hand goes on")
 	s.Nil(left.Data.Cup)
@@ -275,13 +264,13 @@ func (s *CupSuite) TestTheCupIsClearedWhenTheHandCloses() {
 	}
 	data := newTable(s.T(), settings, "ana", "bo")
 	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100, "bo": 100}), Roller: threes{},
+		Data: data, Member: "ana", Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"ana": 100, "bo": 100}), nil), Roller: threes{},
 	})
 	s.Require().NoError(err)
 	data = s.rolledWith(dealt.Data, threes{}).Data
 	s.Require().NotNil(data.Cup)
 
-	left, err := playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: data, Member: "bo", Roller: threes{}})
+	left, err := playedLeave(ctx(), &tableplay.LeaveInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "bo", Roller: threes{}})
 	s.Require().NoError(err)
 	s.Nil(mustView(left.Data).Hand, "the hand closed")
 	s.Equal(1, left.Data.Hands)
@@ -289,7 +278,7 @@ func (s *CupSuite) TestTheCupIsClearedWhenTheHandCloses() {
 }
 
 func (s *CupSuite) rolledWith(data tableplay.SittingData, roller tableplay.Roller) *tableplay.RollOutput {
-	out, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: data, Member: "ana", At: rolledAt, Roller: roller})
+	out, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", At: rolledAt, Roller: roller})
 	s.Require().NoError(err)
 	return out
 }
@@ -354,13 +343,13 @@ func (s *CupSuite) TestAShowWithNoCupIsRefused() {
 	s.Equal(before, marshal(s.T(), data))
 
 	down := s.rolled(data).Data
-	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: down, Member: "guard-a", At: rolledAt.Add(time.Hour)})
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: down, Member: "guard-a", At: rolledAt.Add(time.Hour)})
 	s.Require().ErrorIs(err, tableplay.ErrGuardSeat)
-	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: down, Member: "zed", At: rolledAt.Add(time.Hour)})
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: down, Member: "zed", At: rolledAt.Add(time.Hour)})
 	s.Require().ErrorIs(err, tableplay.ErrNotSeated)
 	_, err = tableplay.Show(ctx(), nil)
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
-	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: down})
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: down})
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
 }
 
@@ -368,12 +357,12 @@ func (s *CupSuite) TestSomeoneElseCannotShowAnotherSeatsRoll() {
 	settings := messHall()
 	data := newTable(s.T(), settings, "ana", "bo")
 	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100, "bo": 100}), Roller: threes{},
+		Data: data, Member: "ana", Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"ana": 100, "bo": 100}), nil), Roller: threes{},
 	})
 	s.Require().NoError(err)
 	down := s.rolledWith(dealt.Data, threes{}).Data
 
-	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: down, Member: "bo", At: rolledAt.Add(time.Hour)})
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: down, Member: "bo", At: rolledAt.Add(time.Hour)})
 	s.Require().ErrorIs(err, tableplay.ErrNoCup)
 }
 
@@ -401,7 +390,7 @@ func (s *CupSuite) TestAGuardShowsAtOnceWhateverTheBeat() {
 	roller := newRoller(s.T(), join(guardAFour(), guardBFour())...)
 
 	deal, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: roller,
+		Data: data, Member: "ana", Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"ana": 100}), nil), Roller: roller,
 	})
 
 	s.Require().NoError(err, "no guard waits for a beat")
@@ -419,10 +408,8 @@ func (s *CupSuite) TestAGuardShowsAtOnceWhateverTheBeat() {
 	s.Nil(deal.Data.Cup, "no sitting holds a guard's cup")
 
 	// positive first: a PLAYER's show in the same game still waits for its beat.
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(), Data: deal.Data, Member: "ana", At: rolledAt, Roller: newRoller(s.T(), rollCall{5, 6, []int{1, 2, 3, 4, 5}, nil}),
-	})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: deal.Data, Member: "ana", At: rolledAt, Roller: newRoller(s.T(), rollCall{5, 6, []int{1, 2, 3, 4, 5}, nil})})
 	s.Require().NoError(err)
-	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: rolled.Data, Member: "ana", At: rolledAt})
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: rolled.Data, Member: "ana", At: rolledAt})
 	s.Require().ErrorIs(err, tableplay.ErrBeatNotPassed, "a player is asked the beat")
 }

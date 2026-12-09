@@ -27,62 +27,56 @@ type call struct {
 func (s *AtomicSuite) calls() []call {
 	t := s.T()
 	between := newTable(t, messHall(), "ana", "bo")
-	sitOut, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: between, Member: "bo", Out: true})
+	sitOut, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: between, Member: "bo", Out: true})
 	s.Require().NoError(err)
 	open, _ := dealtAna(t)
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(),
-		Data: open, Member: "ana", Roller: newRoller(t, rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
-	})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: open, Member: "ana", Roller: newRoller(t, rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil})})
 	s.Require().NoError(err)
 	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 
 	show := func(m string, at time.Time) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: d, Member: m, At: at})
+			_, err := tableplay.Show(ctx(), &tableplay.ShowInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: d, Member: m, At: at})
 			return err
 		}
 	}
-	cupped, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(),
-		Data: open, Member: "ana", At: rolledAt, Roller: newRoller(t, rollCall{5, 6, []int{1, 2, 3, 4, 5}, nil}),
-	})
+	cupped, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: open, Member: "ana", At: rolledAt, Roller: newRoller(t, rollCall{5, 6, []int{1, 2, 3, 4, 5}, nil})})
 	s.Require().NoError(err)
 	beated := cupped
 	beated.Data.Settings.Game.RollBeatSeconds = 3
 	sit := func(m string) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: d, Member: m})
+			_, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: d, Member: m})
 			return err
 		}
 	}
 	leave := func(m string) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: d, Member: m, Roller: newRoller(t)})
+			_, err := playedLeave(ctx(), &tableplay.LeaveInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: d, Member: m, Roller: newRoller(t)})
 			return err
 		}
 	}
 	out := func(m string, v bool) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: d, Member: m, Out: v})
+			_, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: d, Member: m, Out: v})
 			return err
 		}
 	}
 	deal := func(m string, w map[string]int, r tableplay.Roller) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := playedDeal(ctx(), &tableplay.DealInput{Data: d, Member: m, Door: doorFor(d, w), Roller: r})
+			_, err := playedDeal(ctx(), &tableplay.DealInput{Data: d, Member: m, Host: tableplay.HostOf(nil, doorFor(d, w), nil), Roller: r})
 			return err
 		}
 	}
 	roll := func(m string, r tableplay.Roller) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: d, Member: m, Roller: r})
+			_, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: d, Member: m, Roller: r})
 			return err
 		}
 	}
 	keep := func(m string, picks []int) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: d, Member: m, Picks: picks, Roller: newRoller(t)})
+			_, err := playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: d, Member: m, Picks: picks, Roller: newRoller(t)})
 			return err
 		}
 	}
@@ -90,7 +84,7 @@ func (s *AtomicSuite) calls() []call {
 	waits := newWaiting(t, "")
 	playOn := func(m string, at time.Time, r tableplay.Roller) func(tableplay.SittingData) error {
 		return func(d tableplay.SittingData) error {
-			_, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Door: openDoor(), Data: d, Member: m, At: at, Roller: r})
+			_, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: d, Member: m, At: at, Roller: r})
 			return err
 		}
 	}

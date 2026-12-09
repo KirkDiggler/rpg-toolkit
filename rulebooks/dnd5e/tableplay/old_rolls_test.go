@@ -34,7 +34,7 @@ func TestASittingDealtBeforeTheTableCountedRollsIsRefusedByName(t *testing.T) {
 	w := newWaiting(t, "")
 	_, err := tableplay.ViewOf(w.data)
 	require.NoError(t, err, "positive first: the shape written now loads")
-	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: w.data, Door: w.door})
+	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: w.data, Host: tableplay.HostOf(nil, w.door, nil)})
 	require.NoError(t, err)
 
 	for name, d := range map[string]tableplay.SittingData{"mid-hand": w.data, "between hands": called.Data} {
@@ -46,7 +46,7 @@ func TestASittingDealtBeforeTheTableCountedRollsIsRefusedByName(t *testing.T) {
 			require.ErrorContains(t, err, `"rolls"`, "refused by the score's name")
 			require.ErrorContains(t, err, "old shape")
 			require.ErrorContains(t, err, "not migrated", "with its reason")
-			_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: old, Member: "zed"})
+			_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: old, Member: "zed"})
 			require.ErrorContains(t, err, `"rolls"`, "a verb refuses it too")
 		})
 	}

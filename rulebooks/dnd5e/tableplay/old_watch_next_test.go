@@ -63,7 +63,7 @@ func TestASittingDealtBeforeTheTableKeptAWatchMarkIsRefusedByName(t *testing.T) 
 			require.ErrorContains(t, err, `"watch-next"`, "refused by the score's name")
 			require.ErrorContains(t, err, "old shape")
 			require.ErrorContains(t, err, "not migrated", "with its reason")
-			_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: old, Member: "zed"})
+			_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: old, Member: "zed"})
 			require.ErrorContains(t, err, `"watch-next"`, "a verb refuses it too")
 		})
 	}

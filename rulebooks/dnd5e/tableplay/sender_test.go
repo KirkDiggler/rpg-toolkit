@@ -55,8 +55,7 @@ func (s *TableSenderSuite) deal(settings tableplay.Settings, t tableplay.Teller,
 	}
 
 	return playedDeal(ctx(), &tableplay.DealInput{
-		Data: newTable(s.T(), settings, "ana"), Member: "ana", Door: doorFor(newTable(s.T(), settings, "ana"), map[string]int{"ana": 1000}),
-		Roller: roller, Teller: t, Checker: c,
+		Data: newTable(s.T(), settings, "ana"), Member: "ana", Host: tableplay.HostOf(c, doorFor(newTable(s.T(), settings, "ana"), map[string]int{"ana": 1000}), nil), Roller: roller, Teller: t,
 	})
 }
 
@@ -194,9 +193,8 @@ func (s *TableSenderSuite) TestAnAnswerIllegalForTheGameFailsTheVerbAtTheRoll() 
 	} {
 		s.Run(name, func() {
 			out, err := playedDeal(ctx(), &tableplay.DealInput{
-				Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 1000}),
-				Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 5, 2, 6}, nil}),
-				Teller: answering("guard-a", tableplay.MomentRolled, answer), Checker: s.checker(),
+				Data: data, Member: "ana", Host: tableplay.HostOf(s.checker(), doorFor(data, map[string]int{"ana": 1000}), nil), Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 5, 2, 6}, nil}),
+				Teller: answering("guard-a", tableplay.MomentRolled, answer),
 			})
 			s.Require().ErrorIs(err, tableplay.ErrBadAnswer)
 			s.Nil(out)
@@ -219,8 +217,8 @@ func (s *TableSenderSuite) TestAnAnswerTheTableCannotReadEndsTheVerbBeforeAnyRol
 			data := newTable(s.T(), s.settings(nil), "ana")
 			before := marshal(s.T(), data)
 			out, err := playedDeal(ctx(), &tableplay.DealInput{
-				Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 1000}), Roller: r,
-				Teller: answering("guard-a", tableplay.MomentDealt, answer), Checker: s.checker(),
+				Data: data, Member: "ana", Host: tableplay.HostOf(s.checker(), doorFor(data, map[string]int{"ana": 1000}), nil), Roller: r,
+				Teller: answering("guard-a", tableplay.MomentDealt, answer),
 			})
 			s.Require().ErrorIs(err, tableplay.ErrBadAnswer)
 			s.Nil(out)
@@ -233,8 +231,8 @@ func (s *TableSenderSuite) TestAnAnswerTheTableCannotReadEndsTheVerbBeforeAnyRol
 	// the answer's reason, not the table's.
 	r := &countingRoller{}
 	_, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: newTable(s.T(), s.settings(nil), "ana"), Member: "ana", Door: doorFor(newTable(s.T(), s.settings(nil), "ana"), map[string]int{"ana": 1000}), Roller: r,
-		Teller: answering("guard-a", tableplay.MomentDealt, `{"watch":true}`), Checker: s.checker(),
+		Data: newTable(s.T(), s.settings(nil), "ana"), Member: "ana", Host: tableplay.HostOf(s.checker(), doorFor(newTable(s.T(), s.settings(nil), "ana"), map[string]int{"ana": 1000}), nil), Roller: r,
+		Teller: answering("guard-a", tableplay.MomentDealt, `{"watch":true}`),
 	})
 	s.Require().NoError(err)
 	s.Positive(r.calls)
@@ -254,10 +252,7 @@ func (s *TableSenderSuite) scene(passive map[string]int) (tableplay.SittingData,
 func (s *TableSenderSuite) TestACatchIsToldToTheGuardWhoCaughtNamingTheTurner() {
 	data, c := s.scene(map[string]int{"guard-a": 13})
 	t := &scriptTeller{}
-	_, err := tableplay.Turn(ctx(), &tableplay.TurnInput{
-		Door: openDoor(),
-		Data: data, Member: "ana", Index: 0, Face: 3, Checker: c, Teller: t,
-	})
+	_, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: data, Member: "ana", Index: 0, Face: 3, Teller: t})
 	s.Require().NoError(err)
 	caught := t.tellingsOf("guard-a", tableplay.MomentCaught)
 	s.Require().Len(caught, 1, "positive first: a guard in Holders is told")
@@ -270,10 +265,7 @@ func (s *TableSenderSuite) TestACatchIsToldToTheGuardWhoCaughtNamingTheTurner() 
 func (s *TableSenderSuite) TestACatchTellsAGuardNothingAboutAnotherSeatsCup() {
 	data, c := s.scene(map[string]int{"guard-a": 13})
 	t := &scriptTeller{}
-	_, err := tableplay.Turn(ctx(), &tableplay.TurnInput{
-		Door: openDoor(),
-		Data: data, Member: "ana", Index: 0, Face: 3, Checker: c, Teller: t,
-	})
+	_, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: data, Member: "ana", Index: 0, Face: 3, Teller: t})
 	s.Require().NoError(err)
 	caught := t.tellingsOf("guard-a", tableplay.MomentCaught)
 	s.Require().Len(caught, 1)
@@ -303,7 +295,7 @@ func sortedKeys(m map[string]int) []string {
 func (s *TableSenderSuite) TestSomeoneSatDownIsToldToEveryGuardSeated() {
 	data := newTable(s.T(), s.settings(nil), "ana")
 	t := &scriptTeller{}
-	out, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "bo", Teller: t})
+	out, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "bo", Teller: t})
 	s.Require().NoError(err)
 	s.Require().Len(out.Steps, 1)
 	for _, guard := range []string{"guard-a", "guard-b"} {
@@ -315,12 +307,12 @@ func (s *TableSenderSuite) TestSomeoneSatDownIsToldToEveryGuardSeated() {
 	s.Empty(t.tellingsOf("ana", tableplay.MomentSat), "a player is told by the step, not by a telling")
 	s.Len(t.tellings, 2)
 
-	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "ana", Teller: t})
+	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", Teller: t})
 	s.Require().ErrorIs(err, tableplay.ErrAlreadySeated)
 	s.Len(t.tellings, 2, "a refused sit tells nobody")
 
 	failing := &scriptTeller{err: fmt.Errorf("the machine is gone")}
-	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "bo", Teller: failing})
+	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "bo", Teller: failing})
 	s.Require().ErrorContains(err, "the machine is gone")
 }
 
@@ -485,13 +477,13 @@ func (s *TableSenderSuite) TestTheOrderOfDrawsIsFixed() {
 func (s *TableSenderSuite) TestAnAnswerToATellingThatDoesNotAskIsIgnored() {
 	data, c := s.scene(map[string]int{"guard-a": 13})
 	t := answering("guard-a", tableplay.MomentCaught, `{`).and("guard-a", tableplay.MomentSat, `{"watch":true}`)
-	out, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Door: openDoor(), Data: data, Member: "ana", Index: 0, Face: 3, Checker: c, Teller: t})
+	out, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: data, Member: "ana", Index: 0, Face: 3, Teller: t})
 	s.Require().NoError(err)
 	s.Require().Len(t.tellingsOf("guard-a", tableplay.MomentCaught), 1, "positive first: he was told, and answered")
 	s.Empty(stepsOf(out.Steps, tableplay.StepWatched))
 	s.Empty(stepsOf(out.Steps, tableplay.StepMoved))
 
-	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: out.Data, Member: "cy", Teller: t})
+	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: out.Data, Member: "cy", Teller: t})
 	s.Require().NoError(err)
 	s.Require().Len(t.tellingsOf("guard-a", tableplay.MomentSat), 1)
 	s.Len(sat.Steps, 1, "a sat step and nothing the answer made")
@@ -566,8 +558,7 @@ func (s *TableSenderSuite) TestATellerErrorEndsTheVerbAtEveryMomentThatAsks() {
 			s.Require().NoError(err, "positive first: the same deal with a Teller that does not fail")
 
 			out, err := playedDeal(ctx(), &tableplay.DealInput{
-				Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 1000}),
-				Roller: newRoller(s.T(), bestTwoRoll()...), Teller: &scriptTeller{failAt: moment, err: boom}, Checker: s.checker(),
+				Data: data, Member: "ana", Host: tableplay.HostOf(s.checker(), doorFor(data, map[string]int{"ana": 1000}), nil), Roller: newRoller(s.T(), bestTwoRoll()...), Teller: &scriptTeller{failAt: moment, err: boom},
 			})
 			s.Require().ErrorIs(err, boom)
 			s.Contains(err.Error(), "guard guard-a is told "+string(moment))
@@ -584,23 +575,23 @@ func (s *TableSenderSuite) TestAVerbGivenATellerAndNoCheckerRollsNothing() {
 	fresh := newTable(s.T(), messHall(), "ana")
 	for name, run := range map[string]func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error{
 		"Deal": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
-			_, err := playedDeal(ctx(), &tableplay.DealInput{Data: fresh, Member: "ana", Door: doorFor(fresh, map[string]int{"ana": 1000}), Roller: r, Teller: t, Checker: c})
+			_, err := playedDeal(ctx(), &tableplay.DealInput{Data: fresh, Member: "ana", Host: tableplay.HostOf(c, doorFor(fresh, map[string]int{"ana": 1000}), nil), Roller: r, Teller: t})
 			return err
 		},
 		"Keep": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
-			_, err := playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: data, Member: "ana", Picks: keepAll(), Roller: r, Teller: t, Checker: c})
+			_, err := playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: data, Member: "ana", Picks: keepAll(), Roller: r, Teller: t})
 			return err
 		},
 		"Leave": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
-			_, err := playedLeave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: data, Member: "ana", Roller: r, Teller: t, Checker: c})
+			_, err := playedLeave(ctx(), &tableplay.LeaveInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: data, Member: "ana", Roller: r, Teller: t})
 			return err
 		},
 		"FoldSeat": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
-			_, err := playedFoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: data, Member: "ana", Roller: r, Teller: t, Checker: c})
+			_, err := playedFoldSeat(ctx(), &tableplay.FoldSeatInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: data, Member: "ana", Roller: r, Teller: t})
 			return err
 		},
 		"Unseat": func(t tableplay.Teller, c tableplay.Checker, r tableplay.Roller) error {
-			_, err := playedUnseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: data, Member: "ana", Roller: r, Teller: t, Checker: c})
+			_, err := playedUnseat(ctx(), &tableplay.UnseatInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: data, Member: "ana", Roller: r, Teller: t})
 			return err
 		},
 	} {

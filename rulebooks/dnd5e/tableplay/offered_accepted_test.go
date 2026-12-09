@@ -55,27 +55,27 @@ func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.Sittin
 	switch v.verb {
 	case "sit":
 		var out *tableplay.SitOutput
-		if out, err = tableplay.Sit(ctx(), &tableplay.SitInput{Door: door, Data: data, Member: v.member}); err == nil {
+		if out, err = tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, door, nil), Data: data, Member: v.member}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "leave":
 		var out *tableplay.LeaveOutput
-		if out, err = tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: door, Data: data, Member: v.member, Roller: roller}); err == nil {
+		if out, err = tableplay.Leave(ctx(), &tableplay.LeaveInput{Host: tableplay.HostOf(nil, door, nil), Data: data, Member: v.member, Roller: roller}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "sit_out", "sit_in":
 		var out *tableplay.SitOutOutput
-		if out, err = tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: door, Data: data, Member: v.member, Out: v.verb == "sit_out"}); err == nil {
+		if out, err = tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, door, nil), Data: data, Member: v.member, Out: v.verb == "sit_out"}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "deal":
 		var out *tableplay.DealOutput
-		if out, err = tableplay.Deal(ctx(), &tableplay.DealInput{Door: door, Data: data, Member: v.member, Roller: roller, Checker: chk}); err == nil {
+		if out, err = tableplay.Deal(ctx(), &tableplay.DealInput{Host: tableplay.HostOf(chk, door, nil), Data: data, Member: v.member, Roller: roller}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "roll":
 		var out *tableplay.RollOutput
-		if out, err = tableplay.Roll(ctx(), &tableplay.RollInput{Door: door, Data: data, Member: v.member, Roller: roller, At: rolledAt}); err == nil {
+		if out, err = tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, door, nil), Data: data, Member: v.member, Roller: roller, At: rolledAt}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "keep":
@@ -94,27 +94,27 @@ func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.Sittin
 			}
 		}
 		var out *tableplay.KeepOutput
-		if out, err = tableplay.Keep(ctx(), &tableplay.KeepInput{Door: door, Data: data, Member: v.member, Picks: picks, Roller: roller, Checker: chk}); err == nil {
+		if out, err = tableplay.Keep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(chk, door, nil), Data: data, Member: v.member, Picks: picks, Roller: roller}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "show":
 		var out *tableplay.ShowOutput
-		if out, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: door, Data: data, Member: v.member, At: v.at}); err == nil {
+		if out, err = tableplay.Show(ctx(), &tableplay.ShowInput{Host: tableplay.HostOf(nil, door, nil), Data: data, Member: v.member, At: v.at}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "play_on":
 		var out *tableplay.PlayOnOutput
-		if out, err = tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Door: door, Data: data, Member: v.member, At: v.at, Roller: roller, Checker: chk}); err == nil {
+		if out, err = tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Host: tableplay.HostOf(chk, door, nil), Data: data, Member: v.member, At: v.at, Roller: roller}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "watch":
 		var out *tableplay.WatchOutput
-		if out, err = tableplay.Watch(ctx(), &tableplay.WatchInput{Door: door, Data: data, Member: v.member, Checker: chk}); err == nil {
+		if out, err = tableplay.Watch(ctx(), &tableplay.WatchInput{Host: tableplay.HostOf(chk, door, nil), Data: data, Member: v.member}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	case "turn":
 		var out *tableplay.TurnOutput
-		if out, err = tableplay.Turn(ctx(), &tableplay.TurnInput{Door: door, Data: data, Member: v.member, Index: v.turnIndex(), Face: v.turnFace(), Checker: chk}); err == nil {
+		if out, err = tableplay.Turn(ctx(), &tableplay.TurnInput{Host: tableplay.HostOf(chk, door, nil), Data: data, Member: v.member, Index: v.turnIndex(), Face: v.turnFace()}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	default:
@@ -465,22 +465,22 @@ func (w *seatsWalker) move() {
 	member := members[w.pick(len(members))]
 	switch w.pick(30) {
 	case 0:
-		if out, err := tableplay.Close(ctx(), &tableplay.CloseInput{Door: openDoor(), Data: w.data}); err == nil {
+		if out, err := tableplay.Close(ctx(), &tableplay.CloseInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: w.data}); err == nil {
 			w.data = out.Data
 		}
 		return
 	case 1:
-		if out, err := tableplay.Reopen(ctx(), &tableplay.CloseInput{Door: openDoor(), Data: w.data}); err == nil {
+		if out, err := tableplay.Reopen(ctx(), &tableplay.CloseInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: w.data}); err == nil {
 			w.data = out.Data
 		}
 		return
 	case 2:
-		if out, err := tableplay.Bar(ctx(), &tableplay.BarInput{Door: openDoor(), Data: w.data, Member: member}); err == nil {
+		if out, err := tableplay.Bar(ctx(), &tableplay.BarInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: w.data, Member: member}); err == nil {
 			w.data = out.Data
 		}
 		return
 	case 3:
-		if out, err := tableplay.Unbar(ctx(), &tableplay.BarInput{Door: openDoor(), Data: w.data, Member: member}); err == nil {
+		if out, err := tableplay.Unbar(ctx(), &tableplay.BarInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: w.data, Member: member}); err == nil {
 			w.data = out.Data
 		}
 		return
@@ -495,7 +495,7 @@ func (w *seatsWalker) move() {
 		return
 	case 6, 7:
 		guard := w.data.Settings.Seats[w.pick(len(w.data.Settings.Seats))].Member
-		if out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: w.data, Member: guard, Roller: w.roller}); err == nil {
+		if out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: w.data, Member: guard, Roller: w.roller}); err == nil {
 			w.data = out.Data
 		}
 		return
@@ -583,15 +583,15 @@ func (w *seatsWalker) midWait() {
 	kind := ""
 	switch w.pick(3) {
 	case 0:
-		if out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Door: openDoor(), Data: w.data, Member: member, Roller: w.roller}); err == nil {
+		if out, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: w.data, Member: member, Roller: w.roller}); err == nil {
 			w.data, kind = out.Data, which("a last player leaving mid-wait", "one of several leaving mid-wait")
 		}
 	case 1:
-		if out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Door: openDoor(), Data: w.data, Member: member, Roller: w.roller}); err == nil {
+		if out, err := tableplay.Unseat(ctx(), &tableplay.UnseatInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: w.data, Member: member, Roller: w.roller}); err == nil {
 			w.data, kind = out.Data, which("a last player unseated mid-wait", "one of several unseated mid-wait")
 		}
 	default:
-		if out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Door: openDoor(), Data: w.data, Member: member, Out: true}); err == nil {
+		if out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: w.data, Member: member, Out: true}); err == nil {
 			w.data, kind = out.Data, which("a last player sitting out mid-wait", "one of several sitting out mid-wait")
 		}
 	}

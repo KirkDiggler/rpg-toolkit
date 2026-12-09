@@ -61,14 +61,14 @@ func TestTheDrawsKeepTheirOrderAcrossTheNudges(t *testing.T) {
 			}
 			roller.move++
 			nudges++
-			out, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Data: data, Member: member, At: when, Roller: roller, Door: door})
+			out, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Data: data, Member: member, At: when, Roller: roller, Host: tableplay.HostOf(nil, door, nil)})
 			require.NoError(t, err)
 			door.apply(out.Wallets)
 			data = out.Data
 		}
 	}
 
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", At: at, Door: door, Roller: roller})
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", At: at, Host: tableplay.HostOf(nil, door, nil), Roller: roller})
 	require.NoError(t, err)
 	require.Len(t, roller.draws, 1, "positive first: the deal draws only the first guard's first roll")
 	data = dealt.Data
@@ -76,12 +76,12 @@ func TestTheDrawsKeepTheirOrderAcrossTheNudges(t *testing.T) {
 	nudgeAll()
 	for i := 0; i < 5; i++ {
 		roller.move++
-		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: "ana", Door: door, Roller: roller})
+		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: "ana", Host: tableplay.HostOf(nil, door, nil), Roller: roller})
 		require.NoError(t, err)
-		shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: rolled.Data, Member: "ana", Door: door})
+		shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: rolled.Data, Member: "ana", Host: tableplay.HostOf(nil, door, nil)})
 		require.NoError(t, err)
 		roller.move++
-		kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Data: shown.Data, Member: "ana", Picks: []int{0}, Door: door, Roller: roller, At: at})
+		kept, err := tableplay.Keep(ctx(), &tableplay.KeepInput{Data: shown.Data, Member: "ana", Picks: []int{0}, Host: tableplay.HostOf(nil, door, nil), Roller: roller, At: at})
 		require.NoError(t, err)
 		data = kept.Data
 		door.apply(kept.Wallets)

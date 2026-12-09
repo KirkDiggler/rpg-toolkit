@@ -61,7 +61,7 @@ func (s *NumbersSuite) TestTheNamesAreExactlyTheExportedList() {
 	t := &scriptTeller{}
 	data := newTable(s.T(), s.settings(), "ana")
 	_, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 1000}), Roller: threes{}, Teller: t, Checker: newChecker(s.T()),
+		Data: data, Member: "ana", Host: tableplay.HostOf(newChecker(s.T()), doorFor(data, map[string]int{"ana": 1000}), nil), Roller: threes{}, Teller: t,
 	})
 	s.Require().NoError(err)
 	s.Require().NotEmpty(t.tellings)
@@ -80,7 +80,7 @@ func (s *NumbersSuite) TestTheTellerSeesThePotAndTheStakeInCopper() {
 	t := &scriptTeller{}
 	data := newTable(s.T(), s.settings(), "ana", "bo")
 	_, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 1000, "bo": 1000}), Roller: threes{}, Teller: t, Checker: newChecker(s.T()),
+		Data: data, Member: "ana", Host: tableplay.HostOf(newChecker(s.T()), doorFor(data, map[string]int{"ana": 1000, "bo": 1000}), nil), Roller: threes{}, Teller: t,
 	})
 	s.Require().NoError(err)
 	s.Require().NotEmpty(t.tellings)
@@ -103,13 +103,13 @@ func (s *NumbersSuite) TestEachTellingSeesThePotAsItIsThen() {
 	settings := s.settings()
 	wallets := map[string]int{"ana": 1000}
 	data := newTable(s.T(), settings, "ana")
-	first, err := playedDeal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Door: doorFor(data, wallets), Roller: threes{}})
+	first, err := playedDeal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Host: tableplay.HostOf(nil, doorFor(data, wallets), nil), Roller: threes{}})
 	s.Require().NoError(err)
-	folded, err := playedFoldSeat(ctx(), &tableplay.FoldSeatInput{Door: openDoor(), Data: first.Data, Member: "ana", Roller: threes{}})
+	folded, err := playedFoldSeat(ctx(), &tableplay.FoldSeatInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: first.Data, Member: "ana", Roller: threes{}})
 	s.Require().NoError(err)
 
 	t := &scriptTeller{}
-	second, err := playedDeal(ctx(), &tableplay.DealInput{Data: folded.Data, Member: "ana", Door: doorFor(folded.Data, wallets), Roller: threes{}, Teller: t, Checker: newChecker(s.T())})
+	second, err := playedDeal(ctx(), &tableplay.DealInput{Data: folded.Data, Member: "ana", Host: tableplay.HostOf(newChecker(s.T()), doorFor(folded.Data, wallets), nil), Roller: threes{}, Teller: t})
 	s.Require().NoError(err)
 	var dealt []tableplay.Telling
 	for _, in := range t.tellings {
@@ -121,13 +121,13 @@ func (s *NumbersSuite) TestEachTellingSeesThePotAsItIsThen() {
 	before := dealt[0].Numbers[tableplay.NumberPot]
 	s.Positive(before)
 
-	fined, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: second.Data, Member: "ana", Amount: 50, To: tableplay.ToPot, Door: doorFor(second.Data, wallets)})
+	fined, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: second.Data, Member: "ana", Amount: 50, To: tableplay.ToPot, Host: tableplay.HostOf(nil, doorFor(second.Data, wallets), nil)})
 	s.Require().NoError(err)
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: fined.Data, Member: "ana", At: rolledAt, Roller: threes{}})
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: fined.Data, Member: "ana", At: rolledAt, Roller: threes{}})
 	s.Require().NoError(err)
-	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: rolled.Data, Member: "ana", At: rolledAt})
+	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: rolled.Data, Member: "ana", At: rolledAt})
 	s.Require().NoError(err)
-	_, err = playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: shown.Data, Member: "ana", Picks: keepAll(), Roller: threes{}, Teller: t, Checker: newChecker(s.T())})
+	_, err = playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(newChecker(s.T()), openDoor(), nil), Data: shown.Data, Member: "ana", Picks: keepAll(), Roller: threes{}, Teller: t})
 	s.Require().NoError(err)
 	var after []tableplay.Telling
 	for _, in := range t.tellings {
@@ -146,7 +146,7 @@ func (s *NumbersSuite) TestTheHandedNumbersAreFreshAndHarmless() {
 	d := &mutatingTeller{}
 	data := newTable(s.T(), s.settings(), "ana")
 	out, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 1000}), Roller: threes{}, Teller: d, Checker: newChecker(s.T()),
+		Data: data, Member: "ana", Host: tableplay.HostOf(newChecker(s.T()), doorFor(data, map[string]int{"ana": 1000}), nil), Roller: threes{}, Teller: d,
 	})
 	s.Require().NoError(err)
 	s.Require().GreaterOrEqual(len(d.seen), 2, "two guards were told")

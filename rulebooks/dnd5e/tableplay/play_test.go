@@ -54,7 +54,7 @@ func TestPlayRefusesAMoveNotOffered(t *testing.T) {
 			before := marshal(t, data)
 			checker := newSaveChecker(t, map[string][]int{c.member: {20}})
 			out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-				Data: data, Member: c.member, Move: c.move, Checker: checker, Door: openDoor(),
+				Data: data, Member: c.member, Move: c.move, Host: tableplay.HostOf(checker, openDoor(), nil),
 			})
 			require.ErrorIs(t, err, tableplay.ErrNotOffered)
 			assert.Contains(t, err.Error(), c.move, "the reason names the move")
@@ -139,7 +139,7 @@ func TestPlayRefusesTheDiceTablesMovesByTheirReason(t *testing.T) {
 
 	for move, why := range map[string]string{"roll": "piece", "watch": "perception"} {
 		out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-			Data: data, Member: "ana", Move: move, Checker: newChecker(t), Door: openDoor(),
+			Data: data, Member: "ana", Move: move, Host: tableplay.HostOf(newChecker(t), openDoor(), nil),
 		})
 		require.ErrorIs(t, err, tableplay.ErrNotPlayable, move)
 		assert.Contains(t, err.Error(), why, move)

@@ -40,7 +40,7 @@ func nextNudge(data tableplay.SittingData) (member string, at time.Time, ok bool
 
 // playedOn nudges until nothing is due and merges the steps and wallets.
 func playedOn(c context.Context, data tableplay.SittingData, steps []tableplay.Step, wallets []tableplay.WalletChange,
-	roller tableplay.Roller, teller tableplay.Teller, checker tableplay.Checker, door tableplay.Door,
+	roller tableplay.Roller, teller tableplay.Teller, host tableplay.Host,
 ) (tableplay.SittingData, []tableplay.Step, []tableplay.WalletChange, error) {
 	for i := 0; ; i++ {
 		member, at, ok := nextNudge(data)
@@ -51,7 +51,7 @@ func playedOn(c context.Context, data tableplay.SittingData, steps []tableplay.S
 			return data, steps, wallets, fmt.Errorf("the table was nudged 200 times and is still waiting")
 		}
 		out, err := tableplay.PlayOn(c, &tableplay.PlayOnInput{
-			Data: data, Member: member, At: at, Roller: roller, Teller: teller, Checker: checker, Door: door,
+			Data: data, Member: member, At: at, Roller: roller, Teller: teller, Host: host,
 		})
 		if err != nil {
 			return data, steps, wallets, err
@@ -75,7 +75,7 @@ func playedDeal(c context.Context, in *tableplay.DealInput) (*tableplay.DealOutp
 	if err != nil {
 		return nil, err
 	}
-	out.Data, out.Steps, out.Wallets, err = playedOn(c, out.Data, out.Steps, out.Wallets, in.Roller, in.Teller, in.Checker, in.Door)
+	out.Data, out.Steps, out.Wallets, err = playedOn(c, out.Data, out.Steps, out.Wallets, in.Roller, in.Teller, in.Host)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +87,7 @@ func playedKeep(c context.Context, in *tableplay.KeepInput) (*tableplay.KeepOutp
 	if err != nil {
 		return nil, err
 	}
-	out.Data, out.Steps, out.Wallets, err = playedOn(c, out.Data, out.Steps, out.Wallets, in.Roller, in.Teller, in.Checker, in.Door)
+	out.Data, out.Steps, out.Wallets, err = playedOn(c, out.Data, out.Steps, out.Wallets, in.Roller, in.Teller, in.Host)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +99,7 @@ func playedLeave(c context.Context, in *tableplay.LeaveInput) (*tableplay.LeaveO
 	if err != nil {
 		return nil, err
 	}
-	out.Data, out.Steps, out.Wallets, err = playedOn(c, out.Data, out.Steps, out.Wallets, in.Roller, in.Teller, in.Checker, in.Door)
+	out.Data, out.Steps, out.Wallets, err = playedOn(c, out.Data, out.Steps, out.Wallets, in.Roller, in.Teller, in.Host)
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +111,7 @@ func playedFoldSeat(c context.Context, in *tableplay.FoldSeatInput) (*tableplay.
 	if err != nil {
 		return nil, err
 	}
-	out.Data, out.Steps, out.Wallets, err = playedOn(c, out.Data, out.Steps, out.Wallets, in.Roller, in.Teller, in.Checker, in.Door)
+	out.Data, out.Steps, out.Wallets, err = playedOn(c, out.Data, out.Steps, out.Wallets, in.Roller, in.Teller, in.Host)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func playedUnseat(c context.Context, in *tableplay.UnseatInput) (*tableplay.Unse
 	if err != nil {
 		return nil, err
 	}
-	out.Data, out.Steps, out.Wallets, err = playedOn(c, out.Data, out.Steps, out.Wallets, in.Roller, in.Teller, in.Checker, in.Door)
+	out.Data, out.Steps, out.Wallets, err = playedOn(c, out.Data, out.Steps, out.Wallets, in.Roller, in.Teller, in.Host)
 	if err != nil {
 		return nil, err
 	}

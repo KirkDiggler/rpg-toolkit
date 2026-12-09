@@ -34,8 +34,7 @@ func count(log []string, moment tableplay.Moment) int {
 
 func (s *CannotActPinsSuite) deal(t tableplay.Teller, rolls ...rollCall) (*tableplay.DealOutput, error) {
 	return playedDeal(ctx(), &tableplay.DealInput{
-		Data: newTable(s.T(), messHall(), "ana"), Member: "ana", Door: doorFor(newTable(s.T(), messHall(), "ana"), map[string]int{"ana": 1000}),
-		Roller: newRoller(s.T(), rolls...), Teller: t, Checker: newChecker(s.T()),
+		Data: newTable(s.T(), messHall(), "ana"), Member: "ana", Host: tableplay.HostOf(newChecker(s.T()), doorFor(newTable(s.T(), messHall(), "ana"), map[string]int{"ana": 1000}), nil), Roller: newRoller(s.T(), rolls...), Teller: t,
 	})
 }
 
@@ -107,13 +106,10 @@ func (s *CannotActPinsSuite) TestCannotActIsReadAtTheDealTheDealtTheTurnAndTheNu
 
 	// at `caught` and `sat` it is ignored too.
 	data, c := (&TableSenderSuite{}).scene2(s.T())
-	turned, err := tableplay.Turn(ctx(), &tableplay.TurnInput{
-		Door: openDoor(),
-		Data: data, Member: "ana", Index: 0, Face: 3, Checker: c, Teller: bothAt{moment: tableplay.MomentCaught},
-	})
+	turned, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: data, Member: "ana", Index: 0, Face: 3, Teller: bothAt{moment: tableplay.MomentCaught}})
 	s.Require().NoError(err)
 	s.Nil(stepOf(turned.Steps, tableplay.StepFolded))
-	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: turned.Data, Member: "cy", Teller: bothAt{moment: tableplay.MomentSat}})
+	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: turned.Data, Member: "cy", Teller: bothAt{moment: tableplay.MomentSat}})
 	s.Require().NoError(err)
 	s.Nil(stepOf(sat.Steps, tableplay.StepFolded))
 	s.Len(sat.Steps, 1)

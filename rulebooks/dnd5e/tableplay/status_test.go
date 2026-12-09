@@ -40,7 +40,7 @@ func drinkGiving(t *testing.T, data tableplay.SittingData, member string, status
 	t.Helper()
 	checker := newSaveChecker(t, map[string][]int{member: totals})
 	out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-		Data: data, Member: member, Move: contestMove, Checker: checker, Door: openDoor(), Statuses: statuses,
+		Data: data, Member: member, Move: contestMove, Host: tableplay.HostOf(checker, openDoor(), statuses),
 	})
 	return out, checker, err
 }
@@ -98,8 +98,7 @@ func threePlayers(t *testing.T) tableplay.SittingData {
 	data := newTable(t, settings, "alice", "bram", "cara")
 	data.Button = "alice"
 	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "alice", Roller: newRoller(t),
-		Door: doorFor(data, map[string]int{"alice": 100, "bram": 100, "cara": 100}),
+		Data: data, Member: "alice", Roller: newRoller(t), Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"alice": 100, "bram": 100, "cara": 100}), nil),
 	})
 	require.NoError(t, err)
 	return dealt.Data
@@ -131,7 +130,7 @@ func TestARefusedStatusLeavesTheFailedSaveStanding(t *testing.T) {
 	// a retry, with a total that would pass, is refused by its reason and rolls nothing.
 	again := newSaveChecker(t, map[string][]int{"alice": {15}})
 	retry, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-		Data: out.Data, Member: "alice", Move: contestMove, Checker: again, Door: openDoor(), Statuses: refusing,
+		Data: out.Data, Member: "alice", Move: contestMove, Host: tableplay.HostOf(again, openDoor(), refusing),
 	})
 	require.ErrorIs(t, err, tableplay.ErrNotSeated)
 	assert.Contains(t, err.Error(), "not in this hand", "she is out of the hand")
@@ -151,8 +150,8 @@ func TestALaterRefusalInTheSameVerbCannotUndoAnEarlierFailure(t *testing.T) {
 	require.NoError(t, err)
 
 	out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-		Data: dealt.Data, Member: "alice", Move: contestMove, Checker: d.checker, Teller: d.teller,
-		Statuses: d.statuses, Door: openDoor(),
+		Data: dealt.Data, Member: "alice", Move: contestMove, Host: tableplay.HostOf(d.checker,
+			openDoor(), d.statuses), Teller: d.teller,
 	})
 	require.NoError(t, err, "guard-a's refused give does not fail the verb")
 	var folded, refused []string

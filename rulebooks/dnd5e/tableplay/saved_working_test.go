@@ -44,7 +44,7 @@ func drinkWithWorking(t *testing.T, member string, total int) (tableplay.Sitting
 	checker := newSaveChecker(t, map[string][]int{member: {total}})
 	checker.working = true
 	out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-		Data: data, Member: member, Move: contestMove, Checker: checker, Door: openDoor(), Statuses: &giveLog{},
+		Data: data, Member: member, Move: contestMove, Host: tableplay.HostOf(checker, openDoor(), &giveLog{}),
 	})
 	require.NoError(t, err)
 	return data, out

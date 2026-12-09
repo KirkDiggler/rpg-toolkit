@@ -69,7 +69,7 @@ func dealtPalm(t *testing.T, settings tableplay.Settings) tableplay.SittingData 
 	t.Helper()
 	data := newTable(t, settings, "ana", "bo")
 	out, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100, "bo": 100}), Roller: threes{},
+		Data: data, Member: "ana", Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"ana": 100, "bo": 100}), nil), Roller: threes{},
 	})
 	require.NoError(t, err)
 
@@ -99,8 +99,7 @@ func TestTheViewOffersTheSeatItsMoves(t *testing.T) {
 	assert.ElementsMatch(t, []tableplay.OfferedMove{{Name: "watch", Sends: "watch"}}, handMoves(offeredOf(t, data, "bo")),
 		"bo is not on the go: he may only watch")
 
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(), Data: data, Member: "ana", At: rolledAt,
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", At: rolledAt,
 		Roller: newRoller(t, rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}),
 	})
 	require.NoError(t, err)
@@ -115,7 +114,7 @@ func TestTheViewOffersTheSeatItsMoves(t *testing.T) {
 	for _, m := range []string{"guard-a", "guard-b", "bo", "ana"} {
 		c.passive[m] = 5
 	}
-	palmed, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Door: openDoor(), Data: rolled.Data, Member: "ana", Index: 0, Face: 3, Checker: c})
+	palmed, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Host: tableplay.HostOf(c, openDoor(), nil), Data: rolled.Data, Member: "ana", Index: 0, Face: 3})
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []tableplay.OfferedMove{
 		{Name: "show", Sends: "show"},
@@ -132,8 +131,7 @@ func TestTheViewOffersTheSeatItsMoves(t *testing.T) {
 
 func TestACheatWithNoSkillOrNoLimitIsOfferedAsTheTableRunsIt(t *testing.T) {
 	data := dealtPalm(t, palmTable(0, ""))
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(), Data: data, Member: "ana", At: rolledAt,
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", At: rolledAt,
 		Roller: newRoller(t, rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}),
 	})
 	require.NoError(t, err)
@@ -203,7 +201,7 @@ func (w *walker) advance() []tableplay.Step {
 	require.NoError(w.t, err)
 	if view.Hand == nil {
 		out, err := playedDeal(ctx(), &tableplay.DealInput{
-			Data: w.data, Member: "ana", Door: openDoor(), Roller: w.roller, Checker: w.chk,
+			Data: w.data, Member: "ana", Host: tableplay.HostOf(w.chk, openDoor(), nil), Roller: w.roller,
 		})
 		require.NoError(w.t, err)
 		w.data = out.Data
@@ -221,7 +219,7 @@ func (w *walker) advance() []tableplay.Step {
 	}
 	switch {
 	case me.UnderCup && w.pick(4) == 0:
-		out, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Door: openDoor(), Data: w.data, Member: active, Index: w.pick(len(me.Rolled)), Face: 1 + w.pick(6), Checker: w.chk})
+		out, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Host: tableplay.HostOf(w.chk, openDoor(), nil), Data: w.data, Member: active, Index: w.pick(len(me.Rolled)), Face: 1 + w.pick(6)})
 		if err != nil {
 			return nil
 		}
@@ -229,7 +227,7 @@ func (w *walker) advance() []tableplay.Step {
 
 		return out.Steps
 	case me.UnderCup:
-		out, err := tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: w.data, Member: active})
+		out, err := tableplay.Show(ctx(), &tableplay.ShowInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: w.data, Member: active})
 		require.NoError(w.t, err)
 		w.data = out.Data
 
@@ -241,19 +239,19 @@ func (w *walker) advance() []tableplay.Step {
 				picks = append(picks, i)
 			}
 		}
-		out, err := playedKeep(ctx(), &tableplay.KeepInput{Door: openDoor(), Data: w.data, Member: active, Picks: picks, Roller: w.roller, Checker: w.chk})
+		out, err := playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(w.chk, openDoor(), nil), Data: w.data, Member: active, Picks: picks, Roller: w.roller})
 		require.NoError(w.t, err)
 		w.data = out.Data
 
 		return out.Steps
 	case !me.Watching && w.pick(5) == 0:
-		out, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Door: openDoor(), Data: w.data, Member: active, Checker: w.chk})
+		out, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Host: tableplay.HostOf(w.chk, openDoor(), nil), Data: w.data, Member: active})
 		require.NoError(w.t, err)
 		w.data = out.Data
 
 		return out.Steps
 	default:
-		out, err := tableplay.Roll(ctx(), &tableplay.RollInput{Door: openDoor(), Data: w.data, Member: active, Roller: w.roller, At: rolledAt})
+		out, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: w.data, Member: active, Roller: w.roller, At: rolledAt})
 		require.NoError(w.t, err)
 		w.data = out.Data
 
@@ -329,13 +327,11 @@ func TestAKeepOffersTheFewestTheTableWillTakeNow(t *testing.T) {
 	settings.Game.Rules = tablegame.Rules{Dice: 3, Sides: 6, KeepAtLeast: 2, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}
 	data := newTable(t, settings, "ana")
 	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: doorFor(data, map[string]int{"ana": 100}), Roller: &seeded{state: 5},
+		Data: data, Member: "ana", Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"ana": 100}), nil), Roller: &seeded{state: 5},
 	})
 	require.NoError(t, err)
 	roll := func(d tableplay.SittingData, faces ...int) tableplay.SittingData {
-		out, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-			Door: openDoor(), Data: d, Member: "ana", At: rolledAt, Roller: newRoller(t, rollCall{len(faces), 6, faces, nil}),
-		})
+		out, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: d, Member: "ana", At: rolledAt, Roller: newRoller(t, rollCall{len(faces), 6, faces, nil})})
 		require.NoError(t, err)
 
 		return showIt(t, out.Data, "ana")
@@ -353,16 +349,12 @@ func TestAKeepOffersTheFewestTheTableWillTakeNow(t *testing.T) {
 
 	three := roll(dealt.Data, 6, 2, 2)
 	assert.Equal(t, 2, keepOf(three).AtLeast, "positive first: three dice showing, the minimum of 2 stands")
-	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
-		Door: openDoor(), Data: three, Member: "ana", Picks: []int{0, 1}, Roller: &seeded{state: 9},
-	})
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: three, Member: "ana", Picks: []int{0, 1}, Roller: &seeded{state: 9}})
 	require.NoError(t, err)
 
 	one := roll(kept.Data, 4)
 	assert.Equal(t, 1, keepOf(one).AtLeast, "one die showing with a minimum of 2: the table takes 1")
-	_, err = playedKeep(ctx(), &tableplay.KeepInput{
-		Door: openDoor(), Data: one, Member: "ana", Picks: []int{0}, Roller: &seeded{state: 9},
-	})
+	_, err = playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: one, Member: "ana", Picks: []int{0}, Roller: &seeded{state: 9}})
 	require.NoError(t, err, "keeping the one die is accepted")
 }
 
@@ -370,8 +362,7 @@ func TestShowIsOfferedFromTheRollAndCarriesWhenTheBeatPasses(t *testing.T) {
 	settings := palmTable(3, "")
 	settings.Game.RollBeatSeconds = 3
 	data := dealtPalm(t, settings)
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(), Data: data, Member: "ana", At: rolledAt,
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", At: rolledAt,
 		Roller: newRoller(t, rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}),
 	})
 	require.NoError(t, err)
@@ -385,10 +376,10 @@ func TestShowIsOfferedFromTheRollAndCarriesWhenTheBeatPasses(t *testing.T) {
 	require.Equal(t, "show", show.Name, "positive first: show is offered from the roll")
 	assert.Equal(t, rolledAt.Add(3*time.Second), show.NotBefore, "and says when the table takes it")
 
-	early, err := tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: rolled.Data, Member: "ana", At: show.NotBefore.Add(-time.Nanosecond)})
+	early, err := tableplay.Show(ctx(), &tableplay.ShowInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: rolled.Data, Member: "ana", At: show.NotBefore.Add(-time.Nanosecond)})
 	require.ErrorIs(t, err, tableplay.ErrBeatNotPassed, "before NotBefore the table refuses")
 	assert.Nil(t, early)
-	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: rolled.Data, Member: "ana", At: show.NotBefore})
+	_, err = tableplay.Show(ctx(), &tableplay.ShowInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: rolled.Data, Member: "ana", At: show.NotBefore})
 	require.NoError(t, err, "at NotBefore it accepts")
 
 	other := offeredOf(t, rolled.Data, "bo")
@@ -399,8 +390,7 @@ func TestShowIsOfferedFromTheRollAndCarriesWhenTheBeatPasses(t *testing.T) {
 
 func TestShowWithNoBeatCarriesNoInstantAndSurvivesASave(t *testing.T) {
 	data := dealtPalm(t, palmTable(3, ""))
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(), Data: data, Member: "ana", At: rolledAt,
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", At: rolledAt,
 		Roller: newRoller(t, rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}),
 	})
 	require.NoError(t, err)
@@ -417,8 +407,7 @@ func TestShowWithNoBeatCarriesNoInstantAndSurvivesASave(t *testing.T) {
 	settings := palmTable(3, "")
 	settings.Game.RollBeatSeconds = 3
 	beat := dealtPalm(t, settings)
-	down, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(), Data: beat, Member: "ana", At: rolledAt,
+	down, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: beat, Member: "ana", At: rolledAt,
 		Roller: newRoller(t, rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}),
 	})
 	require.NoError(t, err)

@@ -178,7 +178,7 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 		require.NoError(t, err)
 		if view.Hand == nil {
 			d, err := sideDeal(&tableplay.DealInput{
-				Data: data, Member: "ana", Door: door, Roller: rolls, Teller: teller, Checker: checker,
+				Data: data, Member: "ana", Host: tableplay.HostOf(checker, door, nil), Roller: rolls, Teller: teller,
 			}, clock)
 			if err != nil {
 				out.Draws = append(out.Draws, "deal refused: "+err.Error())
@@ -202,13 +202,13 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 			names[m.Name] = true
 		}
 		if wantsWatch && names["watch"] {
-			w, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Data: data, Member: who, Checker: checker, Door: door})
+			w, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Data: data, Member: who, Host: tableplay.HostOf(checker, door, nil)})
 			require.NoError(t, err)
 			out.noteSteps(w.Steps, w.Wallets)
 			apply(w.Wallets)
 			data = reload(w.Data)
 		}
-		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: who, Roller: rolls, At: clock, Door: door})
+		rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: data, Member: who, Roller: rolls, At: clock, Host: tableplay.HostOf(nil, door, nil)})
 		require.NoError(t, err)
 		out.noteSteps(rolled.Steps, rolled.Wallets)
 		data = reload(rolled.Data)
@@ -218,7 +218,7 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 			for _, m := range offered.Offered {
 				if m.Sends == "turn" {
 					tr, err := tableplay.Turn(ctx(), &tableplay.TurnInput{
-						Data: data, Member: who, Index: 0, Face: acts.next(6), Checker: checker, Teller: teller, Door: door,
+						Data: data, Member: who, Index: 0, Face: acts.next(6), Host: tableplay.HostOf(checker, door, nil), Teller: teller,
 					})
 					require.NoError(t, err)
 					out.noteSteps(tr.Steps, tr.Wallets)
@@ -227,7 +227,7 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 				}
 			}
 		}
-		shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: data, Member: who, At: clock.Add(3 * time.Second), Door: door})
+		shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: data, Member: who, At: clock.Add(3 * time.Second), Host: tableplay.HostOf(nil, door, nil)})
 		require.NoError(t, err)
 		out.noteSteps(shown.Steps, shown.Wallets)
 		data = reload(shown.Data)
@@ -246,7 +246,7 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 			}
 		}
 		kept, err := sideKeep(&tableplay.KeepInput{
-			Data: data, Member: who, Picks: picks, Roller: rolls, Teller: teller, Checker: checker, Door: door,
+			Data: data, Member: who, Picks: picks, Roller: rolls, Teller: teller, Host: tableplay.HostOf(checker, door, nil),
 		}, clock.Add(4*time.Second))
 		require.NoError(t, err)
 		out.noteSteps(kept.Steps, kept.Wallets)
@@ -278,13 +278,13 @@ func runLastLeaves(t *testing.T, seed int) drawLog {
 	data := newTable(t, settings, "ana")
 	door := doorFor(data, map[string]int{"ana": 400})
 	wallet := map[string]int{}
-	dealt, err := sideDeal(&tableplay.DealInput{Data: data, Member: "ana", Door: door, Roller: rolls, Teller: teller, Checker: checker}, time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC))
+	dealt, err := sideDeal(&tableplay.DealInput{Data: data, Member: "ana", Host: tableplay.HostOf(checker, door, nil), Roller: rolls, Teller: teller}, time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC))
 	require.NoError(t, err)
 	for _, c := range dealt.Wallets {
 		wallet[c.Member] += c.Delta
 	}
 	door.apply(dealt.Wallets)
-	left, err := sideLeave(&tableplay.LeaveInput{Data: dealt.Data, Member: "ana", Door: door, Roller: rolls, Teller: teller, Checker: checker}, time.Date(2026, 12, 8, 9, 0, 1, 0, time.UTC))
+	left, err := sideLeave(&tableplay.LeaveInput{Data: dealt.Data, Member: "ana", Host: tableplay.HostOf(checker, door, nil), Roller: rolls, Teller: teller}, time.Date(2026, 12, 8, 9, 0, 1, 0, time.UTC))
 	require.NoError(t, err)
 	for _, c := range left.Wallets {
 		wallet[c.Member] += c.Delta

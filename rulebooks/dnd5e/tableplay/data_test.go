@@ -27,10 +27,7 @@ func (s *DataSuite) TestSittingRoundTrip() {
 	s.Require().Equal(data, back)
 
 	roll := func(d tableplay.SittingData) *tableplay.RollOutput {
-		out, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-			Door: openDoor(),
-			Data: d, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil}),
-		})
+		out, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: d, Member: "ana", Roller: newRoller(s.T(), rollCall{5, 6, []int{3, 3, 3, 1, 1}, nil})})
 		s.Require().NoError(err)
 		return out
 	}
@@ -39,10 +36,7 @@ func (s *DataSuite) TestSittingRoundTrip() {
 	// a settled hand carries its result through the same round trip.
 	settled := roll(data)
 	settled.Data = showIt(s.T(), settled.Data, "ana")
-	kept, err := playedKeep(ctx(), &tableplay.KeepInput{
-		Door: openDoor(),
-		Data: settled.Data, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T()),
-	})
+	kept, err := playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: settled.Data, Member: "ana", Picks: []int{0, 1, 2, 3, 4}, Roller: newRoller(s.T())})
 	s.Require().NoError(err)
 	s.Require().Len(kept.Data.Results, 1)
 	rawSettled, err := json.Marshal(kept.Data)

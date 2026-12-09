@@ -23,8 +23,7 @@ func TestAGuardsRollWaitsUnderHisCup(t *testing.T) {
 	data := newTable(t, settings, "ana")
 	roller := newRoller(t, guardAFour()[0])
 	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", At: dealtAt, Roller: roller,
-		Door: doorFor(data, map[string]int{"ana": 100}),
+		Data: data, Member: "ana", At: dealtAt, Roller: roller, Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"ana": 100}), nil),
 	})
 	require.NoError(t, err)
 	roller.assertDone()

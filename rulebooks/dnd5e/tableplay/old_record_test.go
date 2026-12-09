@@ -23,9 +23,7 @@ func TestAnOldSittingWithWatchTurnsOrTurnedIsRefusedByName(t *testing.T) {
 	data, _ := dealtAna(t)
 	checker := newChecker(t)
 	checker.totals["ana|perception"] = []int{12}
-	watched, err := tableplay.Watch(ctx(), &tableplay.WatchInput{
-		Door: openDoor(), Data: data, Member: "ana", Checker: checker,
-	})
+	watched, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Host: tableplay.HostOf(checker, openDoor(), nil), Data: data, Member: "ana"})
 	require.NoError(t, err)
 	_, err = tableplay.ViewOf(watched.Data)
 	require.NoError(t, err)
@@ -56,7 +54,7 @@ func TestAnOldSittingWithWatchTurnsOrTurnedIsRefusedByName(t *testing.T) {
 			require.ErrorContains(t, err, `"`+key+`"`, "refused by the key's name")
 			require.ErrorContains(t, err, "old shape")
 			require.ErrorContains(t, err, "the game's scores", "with its reason")
-			_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: old, Member: "zed"})
+			_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: old, Member: "zed"})
 			require.ErrorContains(t, err, `"`+key+`"`, "a verb refuses it too")
 		})
 	}
@@ -82,12 +80,12 @@ func TestAWatchRollTheGameDoesNotAgreeWithIsRefusedByName(t *testing.T) {
 	table := newTable(t, settings, "ana")
 	roller := newRoller(t, join(guardAFour(), guardBFour())...)
 	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: table, Member: "ana", Door: doorFor(table, map[string]int{"ana": 100}), Roller: roller,
+		Data: table, Member: "ana", Host: tableplay.HostOf(nil, doorFor(table, map[string]int{"ana": 100}), nil), Roller: roller,
 	})
 	require.NoError(t, err)
 	checker := newChecker(t)
 	checker.totals["ana|perception"] = []int{12}
-	watched, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Door: openDoor(), Data: dealt.Data, Member: "ana", Checker: checker})
+	watched, err := tableplay.Watch(ctx(), &tableplay.WatchInput{Host: tableplay.HostOf(checker, openDoor(), nil), Data: dealt.Data, Member: "ana"})
 	require.NoError(t, err)
 	_, err = tableplay.ViewOf(watched.Data)
 	require.NoError(t, err, "positive first: a working that agrees with the game loads")
@@ -113,7 +111,7 @@ func TestAWatchRollTheGameDoesNotAgreeWithIsRefusedByName(t *testing.T) {
 			require.ErrorIs(t, err, tablegame.ErrInvalidData)
 			require.ErrorContains(t, err, tc.says)
 			require.ErrorContains(t, err, "watch")
-			_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: d, Member: "zed"})
+			_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: d, Member: "zed"})
 			require.Error(t, err, "a verb refuses it too")
 		})
 	}

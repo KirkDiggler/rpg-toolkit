@@ -211,7 +211,7 @@ func newTable(t *testing.T, settings tableplay.Settings, players ...string) tabl
 	require.NoError(t, err)
 	data := out.Data
 	for _, p := range players {
-		sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: p})
+		sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: p})
 		require.NoError(t, err)
 		data = sat.Data
 	}
@@ -233,7 +233,7 @@ func dealtAnaDoor(t *testing.T) (tableplay.SittingData, *tableplay.DealOutput, *
 	door := doorFor(data, map[string]int{"ana": 100})
 	roller := newRoller(t, join(guardAFour(), guardBFour())...)
 	out, err := playedDeal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", Door: door, Roller: roller,
+		Data: data, Member: "ana", Host: tableplay.HostOf(nil, door, nil), Roller: roller,
 	})
 	require.NoError(t, err)
 	roller.assertDone()
@@ -251,7 +251,7 @@ func marshal(t *testing.T, v any) string {
 // beat, so a Show at the roll's own time is accepted.
 func showIt(t *testing.T, data tableplay.SittingData, member string) tableplay.SittingData {
 	t.Helper()
-	out, err := tableplay.Show(ctx(), &tableplay.ShowInput{Door: openDoor(), Data: data, Member: member})
+	out, err := tableplay.Show(ctx(), &tableplay.ShowInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: member})
 	require.NoError(t, err)
 	return out.Data
 }

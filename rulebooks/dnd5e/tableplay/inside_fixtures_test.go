@@ -103,7 +103,7 @@ func insideWork(t *testing.T, settings Settings, first string) (*work, *insideDo
 	require.NoError(t, err)
 	door := &insideDoor{}
 	data := out.Data
-	sat, err := Sit(context.Background(), &SitInput{Data: data, Member: "ana", Door: door})
+	sat, err := Sit(context.Background(), &SitInput{Data: data, Member: "ana", Host: HostOf(nil, door, nil)})
 	require.NoError(t, err)
 	data = sat.Data
 	data.Button = core.EntityID(first)

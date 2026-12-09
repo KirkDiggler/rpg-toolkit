@@ -30,8 +30,7 @@ func TestACheatsOfferNamesItsDiceAndFaces(t *testing.T) {
 	_, before := cheatOf(offeredOf(t, data, "ana"))
 	assert.False(t, before, "no roll yet, no cheat offered")
 
-	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{
-		Door: openDoor(), Data: data, Member: "ana", At: rolledAt,
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", At: rolledAt,
 		Roller: newRoller(t, rollCall{5, 6, []int{6, 2, 2, 2, 2}, nil}),
 	})
 	require.NoError(t, err)

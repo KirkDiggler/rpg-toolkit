@@ -27,7 +27,7 @@ func TestACallOffClearsAGuardsWaitingCupUnseen(t *testing.T) {
 	require.NotNil(t, w.data.Cup, "positive first: a guard's cup is down")
 	require.Equal(t, "guard-a", w.data.Cup.Seat)
 
-	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: w.data, Door: w.door})
+	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: w.data, Host: tableplay.HostOf(nil, w.door, nil)})
 	require.NoError(t, err)
 	require.Nil(t, called.Data.Cup)
 	require.Nil(t, called.Data.Play.Board, "no hand, so nothing of his go is held")
@@ -134,7 +134,7 @@ func TestAGuardsWaitSurvivesASaveAndLoad(t *testing.T) {
 			break
 		}
 		out, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{
-			Data: data, Member: member, At: at, Door: hand.door, Roller: rolling, Checker: hand.checker,
+			Data: data, Member: member, At: at, Host: tableplay.HostOf(hand.checker, hand.door, nil), Roller: rolling,
 		})
 		require.NoError(t, err)
 		data = out.Data
@@ -200,7 +200,7 @@ func TestAGuardsWaitingRollIsSeenByNobody(t *testing.T) {
 func TestAPlayerWhoLeftDuringTheWaitIsToldNothingAndNotScored(t *testing.T) {
 	w := newWaiting(t, waitsAnswer)
 	left, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{
-		Data: w.data, Member: "bo", Door: w.door, Roller: w.roller, At: dealtAt.Add(time.Second),
+		Data: w.data, Member: "bo", Host: tableplay.HostOf(nil, w.door, nil), Roller: w.roller, At: dealtAt.Add(time.Second),
 	})
 	require.NoError(t, err)
 	require.NotNil(t, left.Data.Cup, "the guard's cup is still down")
@@ -238,7 +238,7 @@ func TestAGuardTheDoorRefusesMakesNoTurnAndTheNudgeSucceeds(t *testing.T) {
 		}
 		w.roller = newRoller(t, rollCall{5, 6, guardAFaces, nil}, second)
 		dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-			Data: fresh, Member: "ana", At: dealtAt, Door: w.door, Roller: w.roller, Teller: w.teller, Checker: w.checker,
+			Data: fresh, Member: "ana", At: dealtAt, Host: tableplay.HostOf(w.checker, w.door, nil), Roller: w.roller, Teller: w.teller,
 		})
 		require.NoError(t, err)
 		w.data = dealt.Data
@@ -273,12 +273,12 @@ func TestAGuardWhoCannotActWhenPlayedOnFolds(t *testing.T) {
 	roller := newRoller(t, rollCall{5, 6, guardAFaces, nil}, rollCall{5, 6, []int{2, 2, 2, 2, 2}, nil})
 	data := newTable(t, w.data.Settings, "ana", "bo")
 	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: data, Member: "ana", At: dealtAt, Door: w.door, Roller: roller, Teller: teller, Checker: w.checker,
+		Data: data, Member: "ana", At: dealtAt, Host: tableplay.HostOf(w.checker, w.door, nil), Roller: roller, Teller: teller,
 	})
 	require.NoError(t, err)
 	require.Equal(t, "guard-a", dealt.Data.Cup.Seat, "positive first: he acted, and rolled")
 	out, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{
-		Data: dealt.Data, Member: "ana", At: dealtAt.Add(3 * time.Second), Door: w.door, Roller: roller, Teller: teller, Checker: w.checker,
+		Data: dealt.Data, Member: "ana", At: dealtAt.Add(3 * time.Second), Host: tableplay.HostOf(w.checker, w.door, nil), Roller: roller, Teller: teller,
 	})
 	require.NoError(t, err)
 	require.Equal(t, []tableplay.StepKind{
@@ -315,11 +315,11 @@ func TestAGuardWhoGoesDownDuringHisWaitFoldsAtTheNudge(t *testing.T) {
 		w.teller = nil
 		teller := downDuringTheWait{down: down}
 		dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
-			Data: fresh, Member: "ana", At: dealtAt, Door: w.door, Roller: w.roller, Teller: teller, Checker: w.checker,
+			Data: fresh, Member: "ana", At: dealtAt, Host: tableplay.HostOf(w.checker, w.door, nil), Roller: w.roller, Teller: teller,
 		})
 		require.NoError(t, err)
 		out, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{
-			Data: dealt.Data, Member: "ana", At: dealtAt.Add(3 * time.Second), Door: w.door, Roller: w.roller, Teller: teller, Checker: w.checker,
+			Data: dealt.Data, Member: "ana", At: dealtAt.Add(3 * time.Second), Host: tableplay.HostOf(w.checker, w.door, nil), Roller: w.roller, Teller: teller,
 		})
 		require.NoError(t, err)
 		return w, out

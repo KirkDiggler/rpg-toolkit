@@ -22,14 +22,14 @@ func TestAnAuthoredGameIsPlayedInPlaceOfTheDice(t *testing.T) {
 	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings})
 	require.NoError(t, err)
 	data := out.Data
-	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Door: openDoor(), Data: data, Member: "alice"})
+	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "alice"})
 	require.NoError(t, err)
 	data = sat.Data
 	data.Button = "alice"
 
 	door := doorFor(data, map[string]int{"alice": 100})
 	roller := newRoller(t) // no die is rolled: a contest has no pieces
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "alice", Roller: roller, Door: door})
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "alice", Roller: roller, Host: tableplay.HostOf(nil, door, nil)})
 	require.NoError(t, err)
 	roller.assertDone()
 	assert.Equal(t, []tableplay.WalletChange{{Member: "alice", Delta: -20}}, door.with(dealt.Wallets))
@@ -74,7 +74,7 @@ func TestAnAuthoredGameWithCheatsIsRefusedByName(t *testing.T) {
 func TestAnAuthoredSittingSavesAndLoadsAsItWasWritten(t *testing.T) {
 	data := contestAlice(t)
 	door := doorFor(data, map[string]int{"alice": 100})
-	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "alice", Roller: newRoller(t), Door: door})
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "alice", Roller: newRoller(t), Host: tableplay.HostOf(nil, door, nil)})
 	require.NoError(t, err)
 
 	raw, err := json.Marshal(dealt.Data)

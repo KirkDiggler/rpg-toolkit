@@ -66,8 +66,8 @@ func (d *guardDeal) deal(t *testing.T) (*tableplay.DealOutput, error) {
 	t.Helper()
 	door := doorFor(d.data, map[string]int{"alice": 100})
 	return tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: d.data, Member: "alice", Roller: newRoller(t), Door: door,
-		Checker: d.checker, Teller: d.teller, Statuses: d.statuses,
+		Data: d.data, Member: "alice", Roller: newRoller(t), Host: tableplay.HostOf(d.checker, door,
+			d.statuses), Teller: d.teller,
 	})
 }
 
@@ -112,8 +112,8 @@ func TestAPlayersDrinkPlaysTheGuardsOnToHerNextGo(t *testing.T) {
 		"positive first: the deal stops at alice, whose go it is")
 
 	out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-		Data: dealt.Data, Member: "alice", Move: contestMove, Checker: d.checker, Teller: d.teller,
-		Statuses: d.statuses, Door: openDoor(),
+		Data: dealt.Data, Member: "alice", Move: contestMove, Host: tableplay.HostOf(d.checker,
+			openDoor(), d.statuses), Teller: d.teller,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []tableplay.StepKind{
@@ -191,13 +191,13 @@ func TestAGuardWhoMustDrinkNeedsACheckerAndStatusesBeforeAnythingIsRolled(t *tes
 	door := doorFor(data, map[string]int{"alice": 100})
 	before := marshal(t, data)
 
-	_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "alice", Roller: newRoller(t), Door: door, Statuses: &giveLog{}})
+	_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "alice", Roller: newRoller(t), Host: tableplay.HostOf(nil, door, &giveLog{})})
 	require.ErrorIs(t, err, tableplay.ErrNilInput)
 	assert.Contains(t, err.Error(), "guard-a", "the reason names the guard")
 	assert.Contains(t, err.Error(), "Checker")
 
 	checker := newSaveChecker(t, nil)
-	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "alice", Roller: newRoller(t), Door: door, Checker: checker})
+	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "alice", Roller: newRoller(t), Host: tableplay.HostOf(checker, door, nil)})
 	require.ErrorIs(t, err, tableplay.ErrNilInput)
 	assert.Contains(t, err.Error(), contestStatus, "the reason names the status the game gives")
 	assert.Empty(t, checker.asks, "nothing was rolled")
@@ -206,8 +206,7 @@ func TestAGuardWhoMustDrinkNeedsACheckerAndStatusesBeforeAnythingIsRolled(t *tes
 	// and a game that gives no status needs none.
 	plain := guardTable(t, "guard-a", func(s *tableplay.Settings) { s.Game.Authored.Play.On = nil })
 	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{
-		Data: plain, Member: "alice", Roller: newRoller(t), Door: doorFor(plain, map[string]int{"alice": 100}),
-		Checker: newSaveChecker(t, map[string][]int{"guard-a": {14}, "guard-b": {14}}),
+		Data: plain, Member: "alice", Roller: newRoller(t), Host: tableplay.HostOf(newSaveChecker(t, map[string][]int{"guard-a": {14}, "guard-b": {14}}), doorFor(plain, map[string]int{"alice": 100}), nil),
 	})
 	require.NoError(t, err)
 }
@@ -220,8 +219,8 @@ func TestAContestOfAPlayerAndTwoGuardsPlaysToAWinner(t *testing.T) {
 	require.NoError(t, err)
 	play := func(data tableplay.SittingData) *tableplay.PlayOutput {
 		out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
-			Data: data, Member: "alice", Move: contestMove, Checker: d.checker, Teller: d.teller,
-			Statuses: d.statuses, Door: openDoor(),
+			Data: data, Member: "alice", Move: contestMove, Host: tableplay.HostOf(d.checker,
+				openDoor(), d.statuses), Teller: d.teller,
 		})
 		require.NoError(t, err)
 		return out
