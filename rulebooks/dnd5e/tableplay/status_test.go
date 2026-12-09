@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -84,27 +85,92 @@ func TestTheStatusIsWhateverTheGameNames(t *testing.T) {
 	assert.Empty(t, given.calls)
 }
 
-func TestAStatusRefusalEndsTheVerbAndChangesNothing(t *testing.T) {
-	data, _ := contestPlayers(t, tipsyOnFail)
-	before := marshal(t, data)
-	hostErr := errors.New("the site declares no such status (placeholder)")
-
-	refusing := &giveLog{err: hostErr}
-	out, _, err := drinkGiving(t, data, "alice", refusing, 1)
-	require.ErrorIs(t, err, tableplay.ErrCannotGive)
-	require.ErrorIs(t, err, hostErr, "the host's reason stays reachable")
-	assert.Contains(t, err.Error(), contestStatus, "and the reason names the status")
-	assert.Nil(t, out, "the verb returns nothing")
-	require.Len(t, refusing.calls, 1, "the status was asked for before the verb ended")
-	assert.Equal(t, before, marshal(t, data), "the caller's data is unchanged")
-
-	// a fresh request, with a Statuses that gives: the same drink goes through,
-	// so the refusal left nothing behind.
-	given := &giveLog{}
-	again, _, err := drinkGiving(t, data, "alice", given, 1)
+// threePlayers is a contest of alice, bram and cara with the button alice's and
+// the guards unfunded (placeholder), so only players are dealt in.
+func threePlayers(t *testing.T) tableplay.SittingData {
+	t.Helper()
+	settings := contestSettings()
+	tipsyOnFail(&settings)
+	for i := range settings.Seats {
+		settings.Seats[i].Purse = currency.Money{}
+	}
+	data := newTable(t, settings, "alice", "bram", "cara")
+	data.Button = "alice"
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "alice", Roller: newRoller(t),
+		Door: doorFor(data, map[string]int{"alice": 100, "bram": 100, "cara": 100}),
+	})
 	require.NoError(t, err)
-	assert.Contains(t, kinds(again.Steps), tableplay.StepFolded)
-	assert.Len(t, given.calls, 1)
+	return dealt.Data
+}
+
+// A REFUSED STATUS MUST NOT LET ANYONE RE-ROLL (the lead's ruling): the failed
+// save stands, the seat is out, the verb succeeds, and the refusal is written
+// down. An error from the host that is no refusal (its store failing) is handled
+// the same way, for failing the verb would let the seat roll again.
+func TestARefusedStatusLeavesTheFailedSaveStanding(t *testing.T) {
+	data := threePlayers(t)
+	hostErr := errors.New("the site declares no such status (placeholder)")
+	refusing := &giveLog{err: hostErr}
+
+	out, checker, err := drinkGiving(t, data, "alice", refusing, 1)
+	require.NoError(t, err, "the verb succeeds")
+	require.Len(t, checker.asks, 1, "one save was rolled")
+	assert.Equal(t, []tableplay.StepKind{
+		tableplay.StepSaved, tableplay.StepFolded, tableplay.StepStatusRefused, tableplay.StepTurn,
+	}, kinds(out.Steps), "she is out, the refusal is written, the go passes")
+	refused := out.Steps[2]
+	assert.Equal(t, "alice", refused.Seat)
+	assert.True(t, refused.RecordOnly, "the refusal is the record's, told to no one")
+	require.NotEmpty(t, refused.Detail)
+	assert.Contains(t, refused.Detail[0], contestStatus, "it names the status")
+	assert.Contains(t, refused.Detail[0], hostErr.Error(), "and the host's reason")
+	require.Len(t, refusing.calls, 1, "the status was asked for once")
+
+	// a retry, with a total that would pass, is refused by its reason and rolls nothing.
+	again := newSaveChecker(t, map[string][]int{"alice": {15}})
+	retry, err := tableplay.Play(ctx(), &tableplay.PlayInput{
+		Data: out.Data, Member: "alice", Move: contestMove, Checker: again, Door: openDoor(), Statuses: refusing,
+	})
+	require.ErrorIs(t, err, tableplay.ErrNotSeated)
+	assert.Contains(t, err.Error(), "not in this hand", "she is out of the hand")
+	assert.Nil(t, retry)
+	assert.Empty(t, again.asks, "no second roll reaches the Checker")
+	view, err := tableplay.ViewOf(out.Data)
+	require.NoError(t, err)
+	assert.Len(t, view.Hand.Seats, 2, "positive: the hand goes on without her")
+}
+
+func TestALaterRefusalInTheSameVerbCannotUndoAnEarlierFailure(t *testing.T) {
+	d := newGuardDeal(t, guardTable(t, "alice", nil), map[string][]int{
+		"alice": {1}, "guard-a": {contestBarAt - 5}, "guard-b": {contestBarAt},
+	})
+	d.statuses.err = errors.New("immune (placeholder)")
+	dealt, err := d.deal(t)
+	require.NoError(t, err)
+
+	out, err := tableplay.Play(ctx(), &tableplay.PlayInput{
+		Data: dealt.Data, Member: "alice", Move: contestMove, Checker: d.checker, Teller: d.teller,
+		Statuses: d.statuses, Door: openDoor(),
+	})
+	require.NoError(t, err, "guard-a's refused give does not fail the verb")
+	var folded, refused []string
+	for _, st := range out.Steps {
+		switch st.Kind {
+		case tableplay.StepFolded:
+			folded = append(folded, st.Seat)
+		case tableplay.StepStatusRefused:
+			refused = append(refused, st.Seat)
+		}
+	}
+	assert.Equal(t, []string{"alice", "guard-a"}, folded, "alice's failure stands beside his")
+	assert.Equal(t, []string{"alice", "guard-a"}, refused, "both refusals are written")
+	view, err := tableplay.ViewOf(out.Data)
+	require.NoError(t, err)
+	assert.Nil(t, view.Hand, "guard-b is left alone and the hand is settled")
+	require.NotNil(t, view.Last)
+	assert.Equal(t, []string{"guard-b"}, view.Last.Winners, "alice did not get to roll again")
+	assert.Len(t, d.checker.asks, 2, "two saves in all: alice's and guard-a's (guard-b is left alone and never drinks)")
 }
 
 func TestAMoveThatGivesAStatusNeedsStatusesBeforeAnythingIsRolled(t *testing.T) {
