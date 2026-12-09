@@ -13,6 +13,12 @@
 // and the game's next wait as a value; each is atomic, so a refused verb
 // leaves the table as it was.
 //
+// A game may keep no pieces at all: Rules with no pieces, no Kept and no verbs
+// deal no board, and a hand is the game and its clock. Its seats show whose go
+// is over and the pot, counts are empty, every total is zero, and a move that
+// asks may put its asker out (the game's own out-below rule), which takes the
+// seat off the clock as a fold does. Only the game and the clock are saved.
+//
 // A face is its position in its source counting from 1, which is the number a
 // table's faces have always been; a piece is its place in a list counting from
 // 0. A time is always handed in, and a die is never rolled here: faces and
