@@ -128,6 +128,7 @@ func drunkRoll(t *testing.T, roll []int) []int {
 	// not what a guard with a machine does.)
 	_, err = s.rawMove("bob", session.TableMoveKeep, 0, 1, 2, 3, 4)
 	require.NoError(t, err)
+	s.playTheTableOn()
 
 	return firstKeptFaces(t, s, "guard-1", played)
 }
@@ -275,6 +276,7 @@ func TestAGuardInAFightCallsTheHandOffInsteadOfFolding(t *testing.T) {
 	}
 	_, err := s.rawMove("alice", session.TableMoveDeal)
 	require.NoError(t, err)
+	s.playTheTableOn()
 	require.Contains(t, recordKinds(t, s), tableplay.StepRolled, "positive first: guard-1 was dealt in and played")
 	for _, who := range []string{"alice", "bob"} {
 		s.finishTurn(who)
@@ -284,6 +286,7 @@ func TestAGuardInAFightCallsTheHandOffInsteadOfFolding(t *testing.T) {
 	before := s.purse("guard-1")
 	_, err = s.rawMove("alice", session.TableMoveDeal)
 	require.NoError(t, err)
+	s.playTheTableOn()
 	dealtIn := s.purse("guard-1")
 	require.Equal(t, before-20, dealtIn, "guard-1 is dealt in to the second hand")
 	s.finishTurn("alice")
@@ -436,6 +439,7 @@ func TestAPlayerWhoLeavesTheRunMidHandHasTheGuardsPlayedOnAndTold(t *testing.T) 
 
 	_, err := s.mgr.Exit(context.Background(), &session.ExitInput{Session: "sess", Member: "bob"})
 	require.NoError(t, err)
+	s.playTheTableOn()
 	ls := landingsSince(t, s, at)
 	require.NotEmpty(t, momentsOf(ls, "dealt", "guard-1"), "guard-1 played on when bob left the run, and was told")
 	require.NotEmpty(t, momentsOf(ls, "rolled", "guard-1"))

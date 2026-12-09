@@ -57,8 +57,10 @@ func TestTheMoveAnswerCarriesTheMoversOffers(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"deal", "sit_out", "leave"}, movesOf(bobSat.Offers))
 
-	dealt, err := s.rawMove("alice", session.TableMoveDeal)
+	_, err = s.rawMove("alice", session.TableMoveDeal)
 	require.NoError(t, err)
+	s.playTheTableOn()
+	dealt := s.lastNudge
 	require.Contains(t, movesOf(dealt.Offers), "roll", "alice holds the turn: the game's own list leads")
 	bobAfter := s.tables("bob").Offers[messHall]
 	require.NotContains(t, movesOf(bobAfter), "roll", "bob does not hold the turn, and is not offered alice's roll")
@@ -154,7 +156,7 @@ func TestNoStepCarriesOffers(t *testing.T) {
 		picks []int
 	}{
 		{"alice", session.TableMoveSit, nil}, {"bob", session.TableMoveSit, nil},
-		{"alice", session.TableMoveDeal, nil},
+		{"alice", session.TableMoveDeal, nil}, {"alice", session.TableMovePlayOn, nil}, {"alice", session.TableMovePlayOn, nil},
 		{"alice", session.TableMoveRoll, nil}, {"alice", session.TableMoveShow, nil},
 		{"alice", session.TableMoveKeep, []int{0, 1, 2, 3, 4}},
 		{"bob", session.TableMoveRoll, nil}, {"bob", session.TableMoveShow, nil},

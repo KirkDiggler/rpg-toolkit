@@ -149,6 +149,7 @@ func TestLeavingTellsTheGuardsWhoPlayOn(t *testing.T) {
 
 	_, err := s.rawMove("bob", session.TableMoveLeave)
 	require.NoError(t, err)
+	s.playTheTableOn()
 	ls := landingsSince(t, s, at)
 	require.NotEmpty(t, momentsOf(ls, "dealt", "guard-1"), "guard-1 played on inside the Leave, and was told")
 	require.NotEmpty(t, momentsOf(ls, "table-turn", "guard-1"))
@@ -159,6 +160,8 @@ func TestLeavingTellsTheGuardsWhoPlayOn(t *testing.T) {
 // THE PICK DRAWS FROM THE VERB'S OWN DICE, RIGHT AFTER THE ROLL IT ANSWERS: the
 // order is the table's roll (five dice), then his pick, the sixth draw, on the
 // same stream the table rolled from, and not on a roller of the landing's own.
+// A guard's roll waits under his cup (ruling 33), so the deal draws the five
+// dice and the NUDGE draws the sixth: the order is the same, the move is not.
 func TestThePickIsTheSixthDrawFromTheVerbsOwnDice(t *testing.T) {
 	s := machineScene(t, sendersGambler("          - { keep: { faces: [3] } }\n"), "gambler", "")
 	for _, who := range []string{"alice", "bob"} {
@@ -168,8 +171,11 @@ func TestThePickIsTheSixthDrawFromTheVerbsOwnDice(t *testing.T) {
 	s.dice.mark()
 	_, err := s.rawMove("alice", session.TableMoveDeal)
 	require.NoError(t, err)
+	require.Len(t, s.dice.log, 5, "the deal draws his roll and stops: his roll waits under the cup")
+	_, err = s.rawMove("alice", session.TableMovePlayOn)
+	require.NoError(t, err)
 
-	require.GreaterOrEqual(t, len(s.dice.log), 6, "the verb's own dice were asked for the roll and the pick")
+	require.GreaterOrEqual(t, len(s.dice.log), 6, "the nudge's own dice were asked for the pick, after the roll")
 	require.Equal(t, []int{3, 3, 5, 1, 6}, s.dice.log[:5], "his roll is the first five draws")
 	require.Equal(t, []int{6, 6, 6, 6, 6}, s.dice.sizes[:5], "five dice of six sides")
 	require.NotEqual(t, 6, s.dice.sizes[5], "the sixth draw is the pick's, on its own die")
@@ -186,15 +192,17 @@ func TestALandErrorThatIsNotCannotStepFailsTheVerb(t *testing.T) {
 	for _, who := range []string{"alice", "bob"} {
 		s.move(who, session.TableMoveSit)
 	}
-	before := asJSON(t, s.sitting())
-	records := recordLen(t, s)
-	guardBefore := s.guardState("guard-1")
-
 	s.script(3, 3, 5, 1, 6, 1)
 	s.dice.mark()
 	s.dice.failAt = 6 // the pick's die
 	_, err := s.rawMove("alice", session.TableMoveDeal)
-	require.Error(t, err, "the landing failed, so the player's verb did")
+	require.NoError(t, err, "positive first: the deal draws his roll and puts it under the cup, the pick is the nudge's")
+	before := asJSON(t, s.sitting())
+	records := recordLen(t, s)
+	guardBefore := s.guardState("guard-1")
+
+	_, err = s.rawMove("alice", session.TableMovePlayOn)
+	require.Error(t, err, "the landing failed, so the nudge did")
 	require.ErrorContains(t, err, "the dice failed", "with the landing's own error (the session says it in its own words), not a guard who cannot act")
 	require.ErrorContains(t, err, "guard guard-1 is told rolled")
 	require.Equal(t, before, asJSON(t, s.sitting()), "nothing of the table was saved")
@@ -202,11 +210,10 @@ func TestALandErrorThatIsNotCannotStepFailsTheVerb(t *testing.T) {
 	require.Equal(t, guardBefore, s.guardState("guard-1"))
 	require.NotContains(t, recordKinds(t, s), tableplay.StepNotDealt, "and he was not read as a guard who cannot act")
 
-	// positive first, after the fact: with the dice working the same deal picks.
+	// positive first, after the fact: with the dice working the same nudge picks.
 	s.dice.failAt = 0
-	s.script(3, 3, 5, 1, 6, 1)
-	s.dice.mark()
-	_, err = s.rawMove("alice", session.TableMoveDeal)
+	s.script(1)
+	_, err = s.rawMove("alice", session.TableMovePlayOn)
 	require.NoError(t, err)
 	require.Equal(t, 2, firstKept(t, s, "guard-1", 0))
 }
@@ -229,6 +236,7 @@ func (s *tableScene) dealFor(people []string, faces ...int) {
 	s.script(append(append([]int{}, faces...), 1)...)
 	_, err := s.rawMove("alice", session.TableMoveDeal)
 	require.NoError(s.t, err)
+	s.playTheTableOn()
 }
 
 // THE POT REACHES HIS ROWS: a `number: pot at_least 100` row holds on one side

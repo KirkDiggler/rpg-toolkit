@@ -45,6 +45,10 @@ const (
 	TableMoveWatch TableMoveKind = "watch"
 	// TableMoveTurn turns one die under the member's own cup.
 	TableMoveTurn TableMoveKind = "turn"
+	// TableMovePlayOn is the nudge: any member seated as a player sends it once
+	// a guard's wait under the cup has ended, and the table plays on. Nothing
+	// due, it changes nothing and is no refusal.
+	TableMovePlayOn TableMoveKind = "play_on"
 )
 
 // TableMoveInput is the input to Manager.TableMove.
@@ -67,7 +71,9 @@ type TableMoveInput struct {
 	// it binds Member; a time a client sent is never read. Roll and show need
 	// it (a roll is stamped with it, and a show is judged against that
 	// stamp); a roll or a show with no time is refused, never judged by an
-	// empty clock.
+	// empty clock. A deal, a keep, a leave and a nudge need it too: it stamps
+	// the cup of a guard whose roll the move puts down, and the nudge is judged
+	// against that stamp.
 	At time.Time
 }
 
@@ -143,7 +149,7 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 		return nil, fmt.Errorf("table move: %w", ErrNoMemberID)
 	case in.Table == "":
 		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrNoTable, wordsNoTableNamed))
-	case (in.Kind == TableMoveRoll || in.Kind == TableMoveShow) && in.At.IsZero():
+	case needsATime(in.Kind) && in.At.IsZero():
 		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, wordsNoTimeForTheMove))
 	case !knownTableMove(in.Kind):
 		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, wordsNotATableMove))
@@ -204,6 +210,17 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	out, err := m.playTableMove(ctx, scope, sheets, held, in, sitting)
 	if err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
+	}
+	// A NUDGE WITH NOTHING DUE (no hand, no guard's cup down, the wait not yet
+	// over) changes nothing and is no refusal: it answers the table as it was,
+	// and the run saves and tells nothing, so two clients nudging at once
+	// collapse to one.
+	if in.Kind == TableMovePlayOn && len(out.Steps) == 0 && len(out.Wallets) == 0 {
+		view, err := viewWithPurses(scope.enc, scope.data, sitting, in.Member)
+		if err != nil {
+			return nil, fmt.Errorf("table move: %w: %v", ErrInvalidSession, err)
+		}
+		return &TableMoveOutput{Table: view, Offers: offersOf(view)}, nil
 	}
 	if err := applyWallets(ctx, scope, sheets, held, out.Wallets); err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
@@ -284,20 +301,48 @@ func viewWithPurses(
 
 // fromBeforeTheChange is whether a stored sitting is in a shape this table no
 // longer reads: it carries a key only an older table wrote (its guards' coin
-// under `purses`, its table, the old record of watches and turns). Such a
+// under `purses`, its table, the old record of watches and turns), or its game
+// was dealt before the table counted each seat's rolls. Such a
 // sitting is refused by name, never migrated (a hand in progress could not be
 // carried over) and never reset (that would hide lost coin); every other part
 // of the run works.
 func fromBeforeTheChange(sitting tableplay.SittingData) bool {
 	return len(sitting.Purses) > 0 || len(sitting.Table) > 0 ||
-		len(sitting.OldWatch) > 0 || len(sitting.OldTurns) > 0 || len(sitting.OldTurned) > 0
+		len(sitting.OldWatch) > 0 || len(sitting.OldTurns) > 0 || len(sitting.OldTurned) > 0 ||
+		dealtBeforeRollsWereCounted(sitting)
 }
 
-// knownTableMove is whether kind is one of the seven moves.
+// rollsScore is the name of the score a game dealt by this table holds for each
+// seat's rolls this hand (tableplay's own, pinned by a test against a sitting
+// dealt now). A guard's go held across moves needs it.
+const rollsScore = "rolls"
+
+// dealtBeforeRollsWereCounted is whether the sitting's game was dealt by a
+// build whose table did not count each seat's rolls (rulebooks/dnd5e before
+// v0.283.10): the table refuses it by name and does not migrate it.
+func dealtBeforeRollsWereCounted(sitting tableplay.SittingData) bool {
+	if sitting.Play.Game == nil {
+		return false
+	}
+	_, counted := sitting.Play.Game.PerPlayer[rollsScore]
+
+	return !counted
+}
+
+// needsATime is whether a move is judged by, or stamps, the host's clock.
+func needsATime(kind TableMoveKind) bool {
+	switch kind {
+	case TableMoveRoll, TableMoveShow, TableMoveDeal, TableMoveKeep, TableMoveLeave, TableMovePlayOn:
+		return true
+	}
+	return false
+}
+
+// knownTableMove is whether kind is one of the table's moves.
 func knownTableMove(kind TableMoveKind) bool {
 	switch kind {
 	case TableMoveSit, TableMoveLeave, TableMoveSitOut, TableMoveSitIn,
-		TableMoveDeal, TableMoveRoll, TableMoveKeep, TableMoveShow, TableMoveWatch, TableMoveTurn:
+		TableMoveDeal, TableMoveRoll, TableMoveKeep, TableMoveShow, TableMoveWatch, TableMoveTurn, TableMovePlayOn:
 		return true
 	}
 	return false
@@ -357,7 +402,7 @@ func (m *Manager) playTableMove(
 	case TableMoveLeave:
 		var o *tableplay.LeaveOutput
 		if o, err = tableplay.Leave(ctx, &tableplay.LeaveInput{
-			Data: sitting, Member: in.Member, Roller: dice, Teller: teller,
+			Data: sitting, Member: in.Member, Roller: dice, At: in.At, Teller: teller,
 			Checker: checker, Door: door,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
@@ -383,7 +428,7 @@ func (m *Manager) playTableMove(
 		}
 		var o *tableplay.DealOutput
 		if o, err = tableplay.Deal(ctx, &tableplay.DealInput{
-			Data: sitting, Member: in.Member, Roller: dice, Teller: teller,
+			Data: sitting, Member: in.Member, Roller: dice, At: in.At, Teller: teller,
 			Checker: checker, Door: door,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
@@ -423,7 +468,18 @@ func (m *Manager) playTableMove(
 	case TableMoveKeep:
 		var o *tableplay.KeepOutput
 		if o, err = tableplay.Keep(ctx, &tableplay.KeepInput{
-			Data: sitting, Member: in.Member, Picks: in.Picks, Roller: dice, Teller: teller,
+			Data: sitting, Member: in.Member, Picks: in.Picks, Roller: dice, At: in.At, Teller: teller,
+			Checker: checker, Door: door,
+		}); err == nil {
+			data, steps, wallets = o.Data, o.Steps, o.Wallets
+		}
+	case TableMovePlayOn:
+		// THE NUDGE (ruling 33): any member seated as a player plays the table on
+		// once a guard's wait has ended. The time is the host's own, as for a
+		// roll. Nothing due answers the sitting as it was.
+		var o *tableplay.PlayOnOutput
+		if o, err = tableplay.PlayOn(ctx, &tableplay.PlayOnInput{
+			Data: sitting, Member: in.Member, Roller: dice, At: in.At, Teller: teller,
 			Checker: checker, Door: door,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
