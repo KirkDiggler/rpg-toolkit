@@ -28,6 +28,10 @@ type DealInput struct {
 	Member string
 	Roller Roller
 
+	// At is the verb's time on the host's own clock, which stamps the cup of a
+	// guard whose roll this verb puts down. (Stub in the red commit of step 2.)
+	At time.Time
+
 	// Teller tells each guard what a player in his seat would be told and
 	// carries out his answer. Nil: no seat answers, and every guard keeps the
 	// best two.

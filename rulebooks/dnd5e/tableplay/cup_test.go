@@ -210,7 +210,11 @@ func (s *CupSuite) TestRollUnderTheCupRollsNothing() {
 	s.Nil(out)
 }
 
-func (s *CupSuite) TestAGuardRollsAndShowsAtOnce() {
+// A guard's roll waits under his cup like a player's (ruling 33): the deal that
+// passes him the turn rolls his first roll and stops. Rewritten on purpose from
+// TestAGuardRollsAndShowsAtOnce, which pinned the old rule that a guard shows
+// at once and no sitting holds his cup.
+func (s *CupSuite) TestAGuardShowsOnlyWhenPlayedOnAfterTheWait() {
 	_, deal := dealtAna(s.T())
 
 	rolls := 0
@@ -221,17 +225,14 @@ func (s *CupSuite) TestAGuardRollsAndShowsAtOnce() {
 		rolls++
 		s.NotEmpty(st.Faces)
 		s.Equal([]string{st.Seat}, st.Told, "a guard's roll is told to him alone, so in effect the record")
-		// a guard's roll goes under the cup as a player's does: cupped, then shown at once.
 		s.Equal(tableplay.StepCupped, deal.Steps[i+1].Kind)
 		s.Empty(deal.Steps[i+1].Faces, "the table is not told the faces")
 		s.NotContains(deal.Steps[i+1].Told, st.Seat, "told to every other seat")
-		s.Equal(tableplay.StepShown, deal.Steps[i+2].Kind)
-		s.Equal(st.Faces, deal.Steps[i+2].Faces, "shown with the faces rolled")
-		s.Empty(deal.Steps[i+2].Told, "told to the whole table")
-		s.False(deal.Steps[i+2].Slow, "a guard has no beat: never slow")
 	}
-	s.Equal(8, rolls, "both guards rolled, four times each")
-	s.Nil(deal.Data.Cup, "no sitting holds a guard's cup")
+	s.Equal(1, rolls, "only the first guard's first roll is down: the table waits")
+	s.NotContains(kindsOf(deal.Steps), tableplay.StepShown, "nothing is shown before the wait has passed")
+	s.Require().NotNil(deal.Data.Cup, "a saved sitting holds a guard's cup")
+	s.Equal("guard-a", deal.Data.Cup.Seat)
 }
 
 func (s *CupSuite) TestLeavingUnderTheCupClearsIt() {
