@@ -192,15 +192,17 @@ func TestALandErrorThatIsNotCannotStepFailsTheVerb(t *testing.T) {
 	for _, who := range []string{"alice", "bob"} {
 		s.move(who, session.TableMoveSit)
 	}
-	before := asJSON(t, s.sitting())
-	records := recordLen(t, s)
-	guardBefore := s.guardState("guard-1")
-
 	s.script(3, 3, 5, 1, 6, 1)
 	s.dice.mark()
 	s.dice.failAt = 6 // the pick's die
 	_, err := s.rawMove("alice", session.TableMoveDeal)
-	require.Error(t, err, "the landing failed, so the player's verb did")
+	require.NoError(t, err, "positive first: the deal draws his roll and puts it under the cup, the pick is the nudge's")
+	before := asJSON(t, s.sitting())
+	records := recordLen(t, s)
+	guardBefore := s.guardState("guard-1")
+
+	_, err = s.rawMove("alice", session.TableMovePlayOn)
+	require.Error(t, err, "the landing failed, so the nudge did")
 	require.ErrorContains(t, err, "the dice failed", "with the landing's own error (the session says it in its own words), not a guard who cannot act")
 	require.ErrorContains(t, err, "guard guard-1 is told rolled")
 	require.Equal(t, before, asJSON(t, s.sitting()), "nothing of the table was saved")
@@ -208,11 +210,10 @@ func TestALandErrorThatIsNotCannotStepFailsTheVerb(t *testing.T) {
 	require.Equal(t, guardBefore, s.guardState("guard-1"))
 	require.NotContains(t, recordKinds(t, s), tableplay.StepNotDealt, "and he was not read as a guard who cannot act")
 
-	// positive first, after the fact: with the dice working the same deal picks.
+	// positive first, after the fact: with the dice working the same nudge picks.
 	s.dice.failAt = 0
-	s.script(3, 3, 5, 1, 6, 1)
-	s.dice.mark()
-	_, err = s.rawMove("alice", session.TableMoveDeal)
+	s.script(1)
+	_, err = s.rawMove("alice", session.TableMovePlayOn)
 	require.NoError(t, err)
 	require.Equal(t, 2, firstKept(t, s, "guard-1", 0))
 }
