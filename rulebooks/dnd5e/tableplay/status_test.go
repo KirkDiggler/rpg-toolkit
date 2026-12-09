@@ -117,9 +117,9 @@ func TestARefusedStatusLeavesTheFailedSaveStanding(t *testing.T) {
 	require.NoError(t, err, "the verb succeeds")
 	require.Len(t, checker.asks, 1, "one save was rolled")
 	assert.Equal(t, []tableplay.StepKind{
-		tableplay.StepSaved, tableplay.StepFolded, tableplay.StepStatusRefused, tableplay.StepTurn,
-	}, kinds(out.Steps), "she is out, the refusal is written, the go passes")
-	refused := out.Steps[2]
+		tableplay.StepSaved, tableplay.StepFolded, tableplay.StepTurn, tableplay.StepStatusRefused,
+	}, kinds(out.Steps), "she is out, the go passes, and the refusal is written after")
+	refused := out.Steps[3]
 	assert.Equal(t, "alice", refused.Seat)
 	assert.True(t, refused.RecordOnly, "the refusal is the record's, told to no one")
 	require.NotEmpty(t, refused.Detail)
@@ -167,10 +167,10 @@ func TestALaterRefusalInTheSameVerbCannotUndoAnEarlierFailure(t *testing.T) {
 	assert.Equal(t, []string{"alice", "guard-a"}, refused, "both refusals are written")
 	view, err := tableplay.ViewOf(out.Data)
 	require.NoError(t, err)
-	assert.Nil(t, view.Hand, "guard-b is left alone and the hand is settled")
+	assert.Nil(t, view.Hand, "guard-b is the last one in and the hand is settled")
 	require.NotNil(t, view.Last)
 	assert.Equal(t, []string{"guard-b"}, view.Last.Winners, "alice did not get to roll again")
-	assert.Len(t, d.checker.asks, 2, "two saves in all: alice's and guard-a's (guard-b is left alone and never drinks)")
+	assert.Len(t, d.checker.asks, 3, "three saves in all: alice's, guard-a's and guard-b's")
 }
 
 func TestAMoveThatGivesAStatusNeedsStatusesBeforeAnythingIsRolled(t *testing.T) {

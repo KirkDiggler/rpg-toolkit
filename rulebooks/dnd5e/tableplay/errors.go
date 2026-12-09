@@ -69,7 +69,4 @@ var (
 	// one that moves pieces (its own verb makes it), or one whose ask is not a
 	// save.
 	ErrNotPlayable = errors.New("dnd5e tableplay: the move cannot be played here")
-	// ErrCannotGive is returned when the host refuses a status the game gives. It
-	// wraps the host's reason, and nothing at the table has changed.
-	ErrCannotGive = errors.New("dnd5e tableplay: the host refused the status")
 )

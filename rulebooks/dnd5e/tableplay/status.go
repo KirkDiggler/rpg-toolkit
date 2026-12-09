@@ -29,8 +29,10 @@ type GiveStatus struct {
 // cannot take a Give back, and a verb can fail after it (a guard's go, a later
 // ask). The host applies what its Statuses took only when the verb returns
 // without error, and drops it when the verb returns an error. An error from Give
-// is the host's refusal, and ends the verb: ErrCannotGive wrapping it, and
-// nothing at the table has changed.
+// is the host's refusal, and does NOT end the verb: the failed save stands (the
+// seat is out), and the refusal is written as a record-only [StepStatusRefused]
+// with its reason. An error that is no refusal (the host's store failing) is
+// treated the same, for failing the verb would let the seat roll again.
 type Statuses interface {
 	Give(ctx context.Context, in *GiveStatus) error
 }
@@ -59,7 +61,11 @@ func (w *work) giveFailStatus(ctx context.Context, member, move string) error {
 	}
 	why := fmt.Sprintf("failed %q at %q", move, w.data.Settings.Game.ID)
 	if err := w.statuses.Give(ctx, &GiveStatus{Member: member, Status: status, Why: why}); err != nil {
-		return fmt.Errorf("%w: %s's status %q: %w", ErrCannotGive, member, status, err)
+		// THE FAILED SAVE STANDS: a verb that failed here would let the seat roll again.
+		return w.stepFor(Step{
+			Kind: StepStatusRefused, Seat: member, Move: move, RecordOnly: true,
+			Detail: []string{fmt.Sprintf("the host did not give the status %q: %s", status, err.Error())},
+		}, sight{})
 	}
 
 	return nil

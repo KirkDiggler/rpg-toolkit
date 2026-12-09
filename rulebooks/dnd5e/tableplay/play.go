@@ -78,10 +78,11 @@ type PlayOutput struct {
 // with it, then the go passing, then a ready hand settles.
 //
 // It returns ErrNilInput (a nil Checker included), ErrNotSeated, ErrGuardSeat,
-// ErrNoHand, ErrCannotGive when the host refuses the status the game gives (the
-// verb ends and nothing changes), ErrNotOffered unless the game offers the move to the seat now,
+// ErrNoHand, ErrNotOffered unless the game offers the move to the seat now,
 // ErrNotPlayable for a move that moves pieces or asks anything but a save. Every
-// refusal comes before the save is rolled, and a failing verb changes nothing.
+// refusal comes before the save is rolled, and a failing verb changes nothing. A
+// status the host refuses to give is no failure of the verb: the failed save
+// stands, and the refusal is a record-only step.
 func Play(ctx context.Context, in *PlayInput) (*PlayOutput, error) {
 	if in == nil || in.Member == "" || in.Move == "" || in.Checker == nil || in.Door == nil {
 		return nil, fmt.Errorf("%w: Play", ErrNilInput)

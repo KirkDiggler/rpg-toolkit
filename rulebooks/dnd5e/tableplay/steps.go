@@ -96,6 +96,10 @@ const (
 	// sees who made the move and what they rolled. What the game then did with the total
 	// (put the seat out, say) follows as its own steps.
 	StepSaved StepKind = "saved"
+	// StepStatusRefused is the host refusing a status a failed save asked for:
+	// Seat is who, Move the move, Detail the status and the host's reason. The
+	// failed save stands. RECORD ONLY: nobody is told.
+	StepStatusRefused StepKind = "status_refused"
 )
 
 // WalletChange is what the host must add to or take from a player's wallet.
