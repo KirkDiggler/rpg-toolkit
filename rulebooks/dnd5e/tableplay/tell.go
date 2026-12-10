@@ -67,7 +67,7 @@ func (w *work) numbersFor(member string, roll int) (map[string]int, error) {
 // viewer's own seat only), and with no limit written the number of dice (a
 // turn improves one die, so no more are worth making).
 func turnsLeftIn(view View, seat HandSeatView, dice int) int {
-	if !slices.ContainsFunc(view.Cheats, func(c Cheat) bool { return c.Kind == cheatKindTurn }) {
+	if len(view.Cheats) == 0 {
 		return 0
 	}
 	if seat.TurnsLeft != nil {

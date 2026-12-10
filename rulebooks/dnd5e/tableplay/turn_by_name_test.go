@@ -92,12 +92,11 @@ func (s *WatchSuite) TestASeatThatMadeTheSecondMoveIsTurnedInItsView() {
 	data, c := s.twoCheats()
 	before, err := tableplay.ViewFor(data, "ana", allKinds)
 	s.Require().NoError(err)
-	s.Require().NotNil(before.Hand)
-	s.False(before.Hand.Seats[0].Turned, "positive first: nothing is turned yet")
+	s.False(seatOf(s, before, "ana").Turned, "positive first: ana is in the hand, nothing is turned yet")
 
 	out, err := s.turnBy(data, c, "Slip")
 	s.Require().NoError(err)
 	after, err := tableplay.ViewFor(out.Data, "ana", allKinds)
 	s.Require().NoError(err)
-	s.True(after.Hand.Seats[0].Turned, "the seat turned by the second move, not the first")
+	s.True(seatOf(s, after, "ana").Turned, "the seat turned by the second move, not the first")
 }
