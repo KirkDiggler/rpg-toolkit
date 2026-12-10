@@ -64,6 +64,10 @@ const (
 	UntilRoundsMin = 1
 	// UntilRoundsMax is the most rounds an `until` names.
 	UntilRoundsMax = 1000
+	// UntilTurnsMin is the fewest of its holder's turns an `until` names.
+	UntilTurnsMin = 1
+	// UntilTurnsMax is the most of its holder's turns an `until` names.
+	UntilTurnsMax = 1000
 )
 
 // CompileInput is one authored status.
@@ -82,10 +86,19 @@ type CompileInput struct {
 	Until *Until
 }
 
-// Until is a status given for a number of rounds of world time; the timer is
-// kept by whoever gives it, and tells the holder when the rounds are up.
+// Until is a status given for a number of rounds of world time, for a number
+// of its holder's own turns, or both: it ends on whichever comes first.
+//
+// Rounds are counted by whoever gives the status, who tells the holder when
+// they are up. Turns are counted by the status itself: it holds the count,
+// takes one off at each of its holder's turn ends, and ends at the last.
 type Until struct {
+	// Rounds is the rounds of world time; zero means no rounds are given, and
+	// is refused when Turns is not given either.
 	Rounds int
+	// Turns is how many of the holder's own turn ends the status lasts; nil
+	// means no turns are given. A count given as zero is refused.
+	Turns *int
 }
 
 // Again is what a second giving of a status does, in the words of the table.
@@ -206,13 +219,22 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 		return nil, err
 	}
 	if in.Until != nil {
-		if in.Until.Rounds < UntilRoundsMin || in.Until.Rounds > UntilRoundsMax {
+		// Rounds left at zero beside a count of turns means rounds were not
+		// given; with no turns either, it is refused as it always was.
+		roundsGiven := in.Until.Rounds != 0 || in.Until.Turns == nil
+		if roundsGiven && (in.Until.Rounds < UntilRoundsMin || in.Until.Rounds > UntilRoundsMax) {
 			return nil, refuse("", "until.rounds must be a whole number of one or more, at most 1000")
+		}
+		if in.Until.Turns != nil && (*in.Until.Turns < UntilTurnsMin || *in.Until.Turns > UntilTurnsMax) {
+			return nil, refuse("", "until.turns must be a whole number of one or more, at most 1000")
 		}
 		if c.holdsNothing {
 			return nil, refuse("", "until: a status with no changes holds nothing, so it has no time to last")
 		}
-		c.timed = true
+		c.timed = roundsGiven
+		if in.Until.Turns != nil {
+			c.turns = *in.Until.Turns
+		}
 	}
 	if c.holdsNothing {
 		return &CompileOutput{Name: c.name, WhenGiven: c.whenGiven, HoldsNothing: true}, nil
@@ -245,6 +267,7 @@ type compiler struct {
 	// edges are the advantage and disadvantage changes read so far, by word, value and when.
 	edges map[string]*rollEdge
 	timed bool // given for a number of rounds: carries a lapse part
+	turns int  // given for this many of its holder's turns (zero: not given): carries a duration part
 }
 
 func (c *compiler) status(top map[string]jsontext.Value) error {
@@ -649,6 +672,12 @@ func (c *compiler) library() (json.RawMessage, error) {
 		// endings the status states itself, never instead of them.
 		c.parts["lapse"] = map[string]any{"kind": "lapse"}
 		c.maintenance = append(c.maintenance, "lapse")
+	}
+	if c.turns > 0 {
+		// The count is the part's own: it is saved with the sheet, and the
+		// status ends itself at the holder's last counted turn end.
+		c.parts["turns"] = map[string]any{"kind": "duration", "params": map[string]any{"turn_ends": c.turns}}
+		c.maintenance = append(c.maintenance, "turns")
 	}
 	maintenance := make([]map[string]string, 0, len(c.maintenance))
 	for _, key := range c.maintenance {

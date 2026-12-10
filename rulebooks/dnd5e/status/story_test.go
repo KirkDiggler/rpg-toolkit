@@ -62,7 +62,7 @@ type bench struct {
 	removals []dndevents.ConditionRemovedEvent
 	// keptHP and merged are facts the bench keeps itself; a story that used
 	// either says so in its closing lines.
-	keptHP, merged bool
+	keptHP, merged, reloaded bool
 }
 
 // holders are the two people every story is about.
@@ -83,19 +83,25 @@ func newBench(t *testing.T) *bench {
 		b.sheets[name], b.ids[id], b.hp[name] = c, name, startingHitPoints
 		sheets = append(sheets, c)
 	}
+	b.wire(sheets)
+	t.Cleanup(func() { require.NoError(t, b.binding.Close(b.ctx)) })
+	return b
+}
+
+// wire puts the sheets on the bench's bus: the application binding over all of
+// them, each attached, and the watch on endings. A save and a load wires again.
+func (b *bench) wire(sheets []*character.Character) {
 	binding, err := conditions.BindApplications(&conditions.BindApplicationsInput{Participants: b.held(sheets), Bus: b.bus})
-	require.NoError(t, err)
+	require.NoError(b.t, err)
 	b.binding = binding
 	for _, c := range sheets {
-		require.NoError(t, character.Attach(b.ctx, c, b.bus))
+		require.NoError(b.t, character.Attach(b.ctx, c, b.bus))
 	}
 	_, err = dndevents.ConditionRemovedTopic.On(b.bus).Subscribe(b.ctx, func(_ context.Context, e dndevents.ConditionRemovedEvent) error {
 		b.removals = append(b.removals, e)
 		return nil
 	})
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, b.binding.Close(b.ctx)) })
-	return b
+	require.NoError(b.t, err)
 }
 
 func (b *bench) held(sheets []*character.Character) []conditions.ParticipantConditions {
@@ -231,6 +237,9 @@ func runStory(t *testing.T, name, title string, steps ...step) {
 	if b.keptHP {
 		b.say(0, "(The bench keeps the hit points and decides when a hit is the last one; in the game, resolution applies the damage and says so.)")
 	}
+	if b.reloaded {
+		b.say(0, "(The bench saves and loads every sheet in it together, on a fresh bus, as a game that starts again would.)")
+	}
 	if b.merged {
 		b.say(0, "(The bench tells an ending once when the rules end both records of one giving with the same reason.)")
 	}
@@ -259,18 +268,32 @@ func runStory(t *testing.T, name, title string, steps ...step) {
 // gives gives a status, written in an author's words, to a holder, for a
 // number of rounds when rounds is above zero.
 func gives(who, statusName, authored string, rounds int) step {
+	return givesFor(who, statusName, authored, rounds, 0)
+}
+
+// givesFor is gives, for a number of the holder's own turns too when turns is
+// above zero: the status then keeps that count itself.
+func givesFor(who, statusName, authored string, rounds, turns int) step {
 	return func(b *bench) {
 		in := &status.CompileInput{ID: strings.ToLower(strings.ReplaceAll(statusName, " ", "-")), Status: json.RawMessage(authored)}
-		if rounds > 0 {
+		if rounds > 0 || turns > 0 {
 			in.Until = &status.Until{Rounds: rounds}
+		}
+		if turns > 0 {
+			in.Until.Turns = &turns
 		}
 		compiled, err := status.Compile(in)
 		require.NoError(b.t, err)
 		said, err := status.Say(&status.SayInput{ID: in.ID, Status: in.Status})
 		require.NoError(b.t, err)
-		if rounds > 0 {
+		switch {
+		case rounds > 0 && turns > 0:
+			b.say(0, "%s is given %s for %d of %s's turns and %d rounds.", who, compiled.Name, turns, who, rounds)
+		case turns > 0:
+			b.say(0, "%s is given %s for %d of %s's turns.", who, compiled.Name, turns, who)
+		case rounds > 0:
 			b.say(0, "%s is given %s for %d rounds.", who, compiled.Name, rounds)
-		} else {
+		default:
 			b.say(0, "%s is given %s.", who, compiled.Name)
 		}
 		b.say(1, "%s", said.Sentence)
@@ -385,6 +408,32 @@ func rests(who string) step {
 	return func(b *bench) {
 		b.say(0, "%s rests.", who)
 		b.publish(dndevents.RestTopic.On(b.bus).Publish(b.ctx, dndevents.RestEvent{CharacterID: b.sheets[who].GetID(), RestType: coreResources.ResetLongRest}))
+		b.told()
+	}
+}
+
+// saved is a sheet written down and read back: every sheet in the bench is
+// saved, the old bus is dropped, and each is loaded onto a fresh bus.
+func saved(who string) step {
+	return func(b *bench) {
+		b.say(0, "%s's sheet is saved and loaded.", who)
+		datas := map[string]*character.Data{}
+		for _, name := range holders {
+			d, err := b.sheets[name].ToData()
+			require.NoError(b.t, err)
+			datas[name] = d
+		}
+		require.NoError(b.t, b.binding.Close(b.ctx))
+		b.bus = events.NewEventBus()
+		var sheets []*character.Character
+		for _, name := range holders {
+			c, err := character.Load(b.ctx, datas[name])
+			require.NoError(b.t, err)
+			b.sheets[name] = c
+			sheets = append(sheets, c)
+		}
+		b.wire(sheets)
+		b.reloaded = true
 		b.told()
 	}
 }
