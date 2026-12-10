@@ -26,19 +26,26 @@ import (
 func TestAWrittenGameIsPlayedByWhatIsWrittenNotWhatIsStoredBesideIt(t *testing.T) {
 	right := harnessSettings()
 	right.Game, right.Cheats = writtenLadysFavorAsHarness(t), nil
-
-	wrong := harnessSettings()
-	wrong.Game, wrong.Cheats = writtenLadysFavorAsHarness(t), nil
-	wrong.Game.Rules = tablegame.Rules{Dice: 9, Sides: 3, KeepAtLeast: 2, FaceScores: []int{7, 7, 7}, Low: false}
-	wrong.Game.Cheats = nil
-
-	for _, seed := range []int{1, 2} {
-		was := runSeedOn(t, seed, 2, right)
-		require.NotEmpty(t, was.Hands, "positive first: seed %d settles a hand", seed)
-		now := runSeedOn(t, seed, 2, wrong)
-		require.Equal(t, withoutGame(t, was.Views), withoutGame(t, now.Views), "seed %d: every viewer's view, the saved game aside", seed)
-		was.Views, now.Views = nil, nil
-		require.Equal(t, was, now, "seed %d: every draw, step, result, door and wallet", seed)
+	tampers := map[string]func(g *tableplay.Game){
+		"the dice":         func(g *tableplay.Game) { g.Rules.Dice = 9 },
+		"the sides":        func(g *tableplay.Game) { g.Rules.Sides = 3 },
+		"the keep floor":   func(g *tableplay.Game) { g.Rules.KeepAtLeast = 2 },
+		"the faces' value": func(g *tableplay.Game) { g.Rules.FaceScores = []int{7, 7, 7, 7, 7, 7} },
+		"the winning end":  func(g *tableplay.Game) { g.Rules.Low = false },
+		"the cheats":       func(g *tableplay.Game) { g.Cheats = nil },
+	}
+	for name, tamper := range tampers {
+		wrong := harnessSettings()
+		wrong.Game, wrong.Cheats = writtenLadysFavorAsHarness(t), nil
+		tamper(&wrong.Game)
+		for _, seed := range []int{1} {
+			was := runSeedOn(t, seed, 2, right)
+			require.NotEmpty(t, was.Hands, "positive first: seed %d settles a hand", seed)
+			now := runSeedOn(t, seed, 2, wrong)
+			require.Equal(t, withoutGame(t, was.Views), withoutGame(t, now.Views), "%s stored wrong, seed %d: every viewer's view", name, seed)
+			was.Views, now.Views = nil, nil
+			require.Equal(t, was, now, "%s stored wrong, seed %d: every draw, step, result, door and wallet", name, seed)
+		}
 	}
 }
 
@@ -57,18 +64,21 @@ func TestACheckedAnswerIsJudgedAgainstTheWrittenDieNotTheStoredOne(t *testing.T)
 }
 
 // A VARIED WRITTEN GAME IS PLAYED BY WHAT IT SAYS: three dice, the highest total
-// wins and other faces' values (the keep floor, which the harness's picks do not
-// reach, is pinned beside it; the harness turns by no name, so one face-turning move).
+// wins, other faces' values, a keep of at least two and two face-turning moves.
 // The guards' default keep, the roll, the keep floor and the tellings follow the
 // written values: the same seeded hands on the written game and on the dice
 // settings that say the same are equal (every draw, step, result, wallet, Door
 // payment and view, the saved game aside).
 func TestAVariedWrittenGameIsPlayedByWhatItSays(t *testing.T) {
 	raw := strings.ReplaceAll(writtenLadysFavorJSON, "palm", "Palm")
-	raw = strings.Replace(raw, `"start": 3`, `"start": 2`, 1)
+	raw = strings.Replace(raw, `"start": 3`, `"start": 9`, 1) // three dice roll more often: room for the harness's turns
 	raw = strings.Replace(raw, `"pieces": 5`, `"pieces": 3`, 1)
 	raw = strings.Replace(raw, `"holds": 5`, `"holds": 3`, 1)
 	raw = strings.Replace(raw, `"lowest": "total"`, `"highest": "total"`, 1)
+	raw = strings.Replace(raw, `"atLeast": 1`, `"atLeast": 2`, 1)
+	raw = strings.Replace(raw, `"keep", "watch", "Palm"]`, `"keep", "watch", "Palm", "Swap"]`, 1)
+	raw = strings.Replace(raw, `"Palm": {"when"`, `"Swap": {"when": [{"place": "cup", "empty": false}], "does": {"turn": "cup", "pick": "any"}, "asks": {"skill": "acrobatics"}},
+    "Palm": {"when"`, 1)
 	for face, value := range []int{2, 0, 3, 5, 1, 4} {
 		old := regexp.MustCompile(`\{"face": ` + strconv.Itoa(face+1) + `, "value": \d+\}`)
 		require.Regexp(t, old, raw)
@@ -80,14 +90,17 @@ func TestAVariedWrittenGameIsPlayedByWhatItSays(t *testing.T) {
 	asWritten := harnessSettings()
 	asWritten.Game, asWritten.Cheats = written, nil
 	asSettings := harnessSettings()
-	asSettings.Game.Rules = tablegame.Rules{Dice: 3, Sides: 6, KeepAtLeast: 1, FaceScores: []int{2, 0, 3, 5, 1, 4}, Low: false}
-	asSettings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn", Skill: "sleight-of-hand", UsesPerHand: 2}}
-	asSettings.Cheats = []string{"Palm"}
+	asSettings.Game.Rules = tablegame.Rules{Dice: 3, Sides: 6, KeepAtLeast: 2, FaceScores: []int{2, 0, 3, 5, 1, 4}, Low: false}
+	asSettings.Game.Cheats = []tableplay.Cheat{
+		{Name: "Palm", Kind: "turn", Skill: "sleight-of-hand", UsesPerHand: 9},
+		{Name: "Swap", Kind: "turn", Skill: "acrobatics"},
+	}
+	asSettings.Cheats = []string{"Palm", "Swap"}
 
 	for _, seed := range []int{1, 2, 3} {
-		was := runSeedOn(t, seed, 2, asSettings)
+		was := runSeedKeeping(t, seed, 2, asSettings, 2)
 		require.NotEmpty(t, was.Hands, "positive first: seed %d settles a hand", seed)
-		now := runSeedOn(t, seed, 2, asWritten)
+		now := runSeedKeeping(t, seed, 2, asWritten, 2)
 		require.Equal(t, withoutGame(t, was.Views), withoutGame(t, now.Views), "seed %d: every viewer's view", seed)
 		was.Views, now.Views = nil, nil
 		require.Equal(t, was, now, "seed %d: every draw, step, result, door and wallet", seed)
