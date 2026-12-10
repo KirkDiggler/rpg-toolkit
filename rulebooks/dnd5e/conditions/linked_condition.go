@@ -130,6 +130,10 @@ func (c *LinkedCondition) ConditionAddress() dndevents.ConditionAddress {
 	return dndevents.ConditionAddress{MemberID: c.member, ConditionRef: c.ref.String(), SourceID: c.addressSource}
 }
 
+// IsCoordinatorRecord reports whether this is the coordinator's record of a
+// shared giving, whose event is the second of the giving's two with one name.
+func (c *LinkedCondition) IsCoordinatorRecord() bool { return c.role == LinkedCoordinator }
+
 // ConditionOrigin returns immutable source attribution by value.
 func (c *LinkedCondition) ConditionOrigin() dndevents.ConditionOrigin { return c.origin }
 

@@ -193,3 +193,12 @@ func (s *sayPartSuite) TestEveryRegisteredKindSaysSomething() {
 		})
 	}
 }
+
+// A count that is halved says so in its ending, and its left is the halved
+// number, said as every count says it.
+func (s *sayPartSuite) TestAHalvedDurationSaysItsHalvingAndTheNumberLeft() {
+	d := partOf("clock", KindDuration, `{"turn_ends":8,"halved_by":["coffee","tea"]}`)
+	halved, err := SayPart(&SayPartInput{Declaration: d, Snapshot: generic.Snapshot{State: partStateActive, Bag: machine.Bag{keyRemaining: 4}}})
+	s.Require().NoError(err)
+	s.Equal(SayPartOutput{Ends: "after 8 of its holder's turns, halved each time its holder is given coffee or tea", Left: "4 of its holder's turns left"}, *halved)
+}

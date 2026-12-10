@@ -1,0 +1,34 @@
+Drunk, both coffees: given for 6 of Alice's turns, it ends at a rest or 4 of her turns after the coffee, and the coffee also halves the six. Each count is its own.
+
+Alice is given Drunk for 6 of Alice's turns.
+  Drunk: disadvantage on saving throws; disadvantage on attacks. It ends at the next rest, or ends 4 of its holder's turns after its holder is given coffee. Each time its holder is given coffee, the turns it has left are halved, an odd number rounding down, and with one left it ends. A second giving is ignored.
+  It counts its own turn ends: 6.
+  It waits to hear that its holder is given coffee, and then counts its own turn ends: 4.
+  Each time its holder is given coffee, it halves the turns it has left.
+  Alice holds:
+    Drunk: disadvantage on saving throws; disadvantage on attacks. Ends at a rest, or 4 of its holder's turns after its holder is given coffee, or after 6 of its holder's turns, halved each time its holder is given coffee. 6 of its holder's turns left.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Drunk: disadvantage on saving throws; disadvantage on attacks. Ends at a rest, or 4 of its holder's turns after its holder is given coffee, or after 6 of its holder's turns, halved each time its holder is given coffee. 5 of its holder's turns left.
+  Bob holds: nothing.
+Alice is given Coffee.
+  Coffee: advantage on checks. It ends at the next rest. A second giving does what a first does, and its count of rounds starts over.
+  Nothing in it counts for itself.
+  Alice holds:
+    Drunk: disadvantage on saving throws; disadvantage on attacks. Ends at a rest, or 4 of its holder's turns after its holder is given coffee, or after 6 of its holder's turns, halved each time its holder is given coffee. after-given: 4 of its holder's turns left since its holder was given coffee. turns: 2 of its holder's turns left.
+    Coffee: advantage on checks. Ends at a rest.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Drunk: disadvantage on saving throws; disadvantage on attacks. Ends at a rest, or 4 of its holder's turns after its holder is given coffee, or after 6 of its holder's turns, halved each time its holder is given coffee. after-given: 3 of its holder's turns left since its holder was given coffee. turns: 1 of its holder's turns left.
+    Coffee: advantage on checks. Ends at a rest.
+  Bob holds: nothing.
+Alice's turn ends.
+  Drunk ends on Alice: duration.
+  Alice holds:
+    Coffee: advantage on checks. Ends at a rest.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)
