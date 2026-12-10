@@ -4,6 +4,7 @@
 package tableplay
 
 import (
+	"context"
 	"encoding/json"
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
@@ -172,4 +173,20 @@ func diceJSON(n DiceNumbers, slots []string, beat int, palms []PalmSpec) []byte 
 	}
 
 	return raw
+}
+
+// MaxGoAskings is the bound on askings a guard's go takes, for the tests.
+const MaxGoAskings = maxGoAskings
+
+// GuardChoiceForTest is what a guard's answer chooses of the move he makes on his
+// go, judged by the one filter and the checks the default runs, with the load check
+// (CheckAnswer) bypassed: the move chosen ("" for none) and the record's words. It
+// panics on a sitting that cannot be loaded.
+func GuardChoiceForTest(data SittingData, guard string, a Answer) (string, []string, error) {
+	w, err := load(data)
+	if err != nil {
+		panic(err)
+	}
+
+	return w.chosenFrom(context.Background(), guard, a)
 }

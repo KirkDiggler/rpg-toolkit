@@ -56,8 +56,18 @@ func toastGame(t *testing.T) tableplay.Game {
 // toastDeal deals a table of alice and two guards that plays the toast, the button alice's.
 func toastDeal(t *testing.T, totals map[string][]int) (*guardDeal, tableplay.SittingData) {
 	t.Helper()
+	return toastDealWith(t, totals, nil)
+}
+
+// toastDealWith is toastDeal with a teller of its own (nil keeps the fixture's, which
+// answers nothing); d.told is the teller's record when it is a scriptTeller.
+func toastDealWith(t *testing.T, totals map[string][]int, teller *scriptTeller) (*guardDeal, tableplay.SittingData) {
+	t.Helper()
 	data := guardTable(t, "alice", func(s *tableplay.Settings) { s.Game = toastGame(t) })
 	d := newGuardDeal(t, data, totals)
+	if teller != nil {
+		d.told = teller
+	}
 	dealt, err := d.deal(t)
 	require.NoError(t, err)
 	return d, dealt.Data
@@ -79,7 +89,7 @@ func offeredTo(t *testing.T, data tableplay.SittingData, member string) []string
 func playToast(t *testing.T, d *guardDeal, data tableplay.SittingData, move string) (*tableplay.PlayOutput, error) {
 	t.Helper()
 	return tableplay.Play(ctx(), &tableplay.PlayInput{
-		Data: data, Member: "alice", Move: move, Host: tableplay.HostOf(d.checker, openDoor(), d.statuses), Teller: d.teller,
+		Data: data, Member: "alice", Move: move, Host: tableplay.HostOf(d.checker, openDoor(), d.statuses), Teller: d.tellerOf(),
 	})
 }
 

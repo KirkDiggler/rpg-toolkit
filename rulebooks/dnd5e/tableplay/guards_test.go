@@ -48,6 +48,7 @@ type guardDeal struct {
 	data     tableplay.SittingData
 	checker  *saveChecker
 	teller   *momentTeller
+	told     *scriptTeller // when set, the teller instead (S27a): it answers by script and records every telling
 	statuses *giveLog
 	log      *[]string
 }
@@ -61,12 +62,21 @@ func newGuardDeal(t *testing.T, data tableplay.SittingData, totals map[string][]
 	return d
 }
 
+// tellerOf is the teller the deal is handed: the script's when there is one.
+func (d *guardDeal) tellerOf() tableplay.Teller {
+	if d.told != nil {
+		return d.told
+	}
+
+	return d.teller
+}
+
 func (d *guardDeal) deal(t *testing.T) (*tableplay.DealOutput, error) {
 	t.Helper()
 	door := doorFor(d.data, map[string]int{"alice": 100})
 	return tableplay.Deal(ctx(), &tableplay.DealInput{
 		Data: d.data, Member: "alice", Roller: newRoller(t), Host: tableplay.HostOf(d.checker, door,
-			d.statuses), Teller: d.teller,
+			d.statuses), Teller: d.tellerOf(),
 	})
 }
 
@@ -86,13 +96,14 @@ func TestAGuardDrinksWhenItIsHisGo(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, []tableplay.StepKind{
-		tableplay.StepDealt, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepTurn,
-	}, kinds(out.Steps), "each guard drinks in his go, and the go reaches alice")
-	assert.Equal(t, "guard-a", out.Steps[2].Seat)
-	assert.Equal(t, 14, out.Steps[2].Total)
-	assert.Equal(t, contestMove, out.Steps[2].Move)
-	assert.Equal(t, "guard-b", out.Steps[4].Seat)
-	assert.Equal(t, "alice", out.Steps[5].Seat)
+		tableplay.StepDealt, tableplay.StepTurn, tableplay.StepMoved, tableplay.StepSaved,
+		tableplay.StepTurn, tableplay.StepMoved, tableplay.StepSaved, tableplay.StepTurn,
+	}, kinds(out.Steps), "each guard drinks in his go (the record says the default was played), and the go reaches alice")
+	assert.Equal(t, "guard-a", out.Steps[3].Seat)
+	assert.Equal(t, 14, out.Steps[3].Total)
+	assert.Equal(t, contestMove, out.Steps[3].Move)
+	assert.Equal(t, "guard-b", out.Steps[6].Seat)
+	assert.Equal(t, "alice", out.Steps[7].Seat)
 	assert.Equal(t, []tableplay.SaveAsk{
 		{Member: "guard-a", Ability: "constitution"}, {Member: "guard-b", Ability: "constitution"},
 	}, d.checker.asks)
@@ -116,9 +127,10 @@ func TestAPlayersDrinkPlaysTheGuardsOnToHerNextGo(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []tableplay.StepKind{
-		tableplay.StepSaved, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepTurn,
+		tableplay.StepSaved, tableplay.StepTurn, tableplay.StepMoved, tableplay.StepSaved,
+		tableplay.StepTurn, tableplay.StepMoved, tableplay.StepSaved, tableplay.StepTurn,
 	}, kinds(out.Steps))
-	assert.Equal(t, []string{"alice", "guard-a", "guard-b"}, []string{out.Steps[0].Seat, out.Steps[2].Seat, out.Steps[4].Seat})
+	assert.Equal(t, []string{"alice", "guard-a", "guard-b"}, []string{out.Steps[0].Seat, out.Steps[3].Seat, out.Steps[6].Seat})
 	view, err := tableplay.ViewOf(out.Data, allKinds)
 	require.NoError(t, err)
 	assert.Equal(t, "alice", view.Hand.Active, "the round is over and alice is to drink again")
@@ -130,10 +142,10 @@ func TestAGuardWhoFailsHisSaveIsOutAndAsksForHisStatus(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, []tableplay.StepKind{
-		tableplay.StepDealt, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepOut,
-		tableplay.StepTurn, tableplay.StepSaved, tableplay.StepTurn,
+		tableplay.StepDealt, tableplay.StepTurn, tableplay.StepMoved, tableplay.StepSaved, tableplay.StepOut,
+		tableplay.StepTurn, tableplay.StepMoved, tableplay.StepSaved, tableplay.StepTurn,
 	}, kinds(out.Steps), "guard-a is out, guard-b passes at the bar")
-	assert.Equal(t, "guard-a", out.Steps[3].Seat)
+	assert.Equal(t, "guard-a", out.Steps[4].Seat)
 	require.Len(t, d.statuses.calls, 1, "only the guard who failed")
 	assert.Equal(t, tableplay.GiveStatus{
 		Member: "guard-a", Status: contestStatus, Why: d.statuses.calls[0].Why,
@@ -228,8 +240,8 @@ func TestAContestOfAPlayerAndTwoGuardsPlaysToAWinner(t *testing.T) {
 	two := play(one.Data)
 
 	assert.Equal(t, []tableplay.StepKind{
-		tableplay.StepSaved, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepOut, tableplay.StepTurn,
-		tableplay.StepSaved, tableplay.StepOut, tableplay.StepPaid, tableplay.StepSettled, tableplay.StepButton,
+		tableplay.StepSaved, tableplay.StepTurn, tableplay.StepMoved, tableplay.StepSaved, tableplay.StepOut, tableplay.StepTurn,
+		tableplay.StepMoved, tableplay.StepSaved, tableplay.StepOut, tableplay.StepPaid, tableplay.StepSettled, tableplay.StepButton,
 	}, kinds(two.Steps), "alice passes, both guards fail, alice takes the pot")
 	assert.Equal(t, []tableplay.WalletChange{{Member: "alice", Delta: 60}}, two.Wallets)
 	require.Len(t, d.statuses.calls, 2)
