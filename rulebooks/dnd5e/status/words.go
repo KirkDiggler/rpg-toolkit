@@ -215,8 +215,11 @@ const (
 	// holder is given the status or condition named by id, the turns the status
 	// has left (the giver's count of turns) are halved.
 	wordTurnsHalve = "turns_halve_when_given"
-	wordStatus     = "status"
-	wordTurns      = "turns"
+	// wordConcentration is a maintenance rule: the status is kept up by
+	// concentration. Its value names the save its keeper makes when hurt.
+	wordConcentration = "concentration"
+	wordStatus        = "status"
+	wordTurns         = "turns"
 )
 
 // entry is one row of the table: a word, where it goes, what it takes, and
@@ -318,6 +321,12 @@ var table = []entry{
 	// status takes any non-empty text: the one it waits for may be in another
 	// encounter.
 	{place: PlaceMaintenance, word: wordEndsAfterGiven, shape: ShapeEntries, holds: PlaceEndsAfterGiven, label: "ends {turns} of its holder's turns after its holder is given {status}"},
+	// concentration is the status kept up by whoever holds the giving's own
+	// record: its giver for a status kept_by giver, its receiver otherwise. Its
+	// value is the save the keeper makes when hurt; constitution is the only one.
+	{place: PlaceMaintenance, word: wordConcentration, shape: ShapeOneOf, label: "the one keeping it up concentrates; the value is the saving throw it makes when hurt", values: []value{
+		{word: "constitution", label: "ends when the one keeping it up is hurt and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points", to: "constitution"},
+	}},
 	{place: PlaceEndsAfterGiven, word: wordStatus, shape: ShapeText, label: "the id of the status it waits for"},
 	{place: PlaceEndsAfterGiven, word: wordTurns, shape: ShapePositiveWholeNumber, label: "how many of its holder's turns it counts once it is given"},
 

@@ -329,7 +329,9 @@ type compiler struct {
 	save       string   // the ability of an until save, as the part writes it (zero: none)
 	saveDC     int
 	afterGiven int // how many ends_after_given rules were read: the key of each
-	turns      int // given for this many of its holder's turns (zero: not given): carries a duration part
+	// concentration is the path of the concentration rule, once one is read.
+	concentration string
+	turns         int // given for this many of its holder's turns (zero: not given): carries a duration part
 }
 
 func (c *compiler) status(top map[string]jsontext.Value) error {
@@ -730,6 +732,12 @@ func (c *compiler) rule(raw jsontext.Value, path string, place Place) error {
 			}
 			continue
 		}
+		if word == wordConcentration {
+			if err := c.concentrates(e, value, path); err != nil {
+				return err
+			}
+			continue
+		}
 		if e.shape == ShapeText {
 			// ends_when_given: the id of what lifts it, which need not exist here.
 			given, err := text(value, path+"."+word)
@@ -757,6 +765,24 @@ func (c *compiler) rule(raw jsontext.Value, path string, place Place) error {
 		c.parts[key] = map[string]any{"kind": "end_on", "params": map[string]any{"beat": v.to, "reason": v.reason}}
 		c.maintenance = append(c.maintenance, key)
 	}
+	return nil
+}
+
+// concentrates reads a concentration rule: the save its keeper makes, which is
+// one of the values of the word. It adds the one concentration part to the
+// status's maintenance, as a spell's maintenance carries it. The word is
+// written once, so a library never meets the second claim first.
+func (c *compiler) concentrates(e entry, raw jsontext.Value, path string) error {
+	at := path + "." + wordConcentration
+	if _, err := c.lx.oneOf(e, raw, at); err != nil {
+		return err
+	}
+	if c.concentration != "" {
+		return refuse(at, "%s: concentration is already written at %s; a status is kept up by concentration once", at, c.concentration)
+	}
+	c.concentration = path
+	c.parts["concentration"] = map[string]any{"kind": "concentration"}
+	c.maintenance = append(c.maintenance, "concentration")
 	return nil
 }
 

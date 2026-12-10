@@ -1,0 +1,37 @@
+Kathy concentrates on a blessing for Alice: Alice being hurt asks nothing; Kathy being hurt asks Kathy for a Constitution saving throw of 10 or half the damage, the higher, and a failure ends it for Alice.
+
+Kathy gives Alice Kathy's blessing.
+  Kathy's blessing: advantage on saving throws. It ends when the one keeping it up is hurt and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Nothing in it counts for itself.
+  Kathy keeps up:
+    Concentrating on Kathy's blessing, for Alice: Ends when the one keeping it up lets go, or at a rest, or when the last one sharing it has left.
+  Alice holds:
+    Kathy's blessing: advantage on saving throws. Kept up by Kathy.
+(The bench says: Kathy has 60 hit points.)
+The bench will roll 14 then 9 for Kathy.
+Alice is hurt for 8.
+  (The bench says: Alice has 12 hit points left.)
+  Nothing is asked of Alice.
+  Kathy keeps up:
+    Concentrating on Kathy's blessing, for Alice: Ends when the one keeping it up lets go, or at a rest, or when the last one sharing it has left.
+  Alice holds:
+    Kathy's blessing: advantage on saving throws. Kept up by Kathy.
+Kathy is hurt for 8.
+  (The bench says: Kathy has 52 hit points left.)
+  Kathy is asked for a constitution saving throw against 10. The bench rolls 14: it succeeds.
+  Kathy keeps up:
+    Concentrating on Kathy's blessing, for Alice: Ends when the one keeping it up lets go, or at a rest, or when the last one sharing it has left.
+  Alice holds:
+    Kathy's blessing: advantage on saving throws. Kept up by Kathy.
+Kathy is hurt for 30.
+  (The bench says: Kathy has 22 hit points left.)
+  Kathy is asked for a constitution saving throw against 15. The bench rolls 9: it fails.
+  Kathy's blessing ends on Alice: Kathy, who kept it up, ended it: the one keeping it up lost its hold by taking damage.
+  Concentrating on Kathy's blessing ends on Kathy: the one keeping it up lost its hold by taking damage.
+  Kathy holds: nothing.
+  Alice holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench keeps the hit points and decides when a hit is the last one; in the game, resolution applies the damage and says so.)
+(The bench rolls a bare die for a hit's saving throw and adds nothing, and ends what a failure says ends; a success ends nothing. In the game the resolution rolls the real saving throw.)
+(For a giving kept up by someone else, the bench says "its keeper" where the rules' own words say "its holder", for the giving's own record is the keeper's, and says whose it is: what ends it is about the one who keeps it up, and a receiver holds only what it changes.)
