@@ -25,16 +25,52 @@ const (
 	contestBarAt  = 12 // the first round's bar
 )
 
+// BuiltinToast is the word of the second built-in game, liar's toast. A
+// PLACEHOLDER OF OURS, as is everything in it.
+const BuiltinToast = "liars-toast"
+
+// toastMove is the toast's second move, beside the contest's drink (a placeholder of ours).
+const toastMove = "bluff"
+
 // BuiltinGame is a game the toolkit ships under a word, for a site that names
-// it before an author can write one. A failed drink gives the status named (a
+// it before an author can write one. A failed save gives the status named (a
 // status the caller's site declares); an empty status gives none. Every call
 // returns a fresh copy. An unknown word is ErrBadSettings, naming the word and
-// the valid ones. THE WORD AND ITS GAME ARE PLACEHOLDERS OF OURS.
+// the valid ones. THE WORDS AND THEIR GAMES ARE PLACEHOLDERS OF OURS.
 func BuiltinGame(name, status string) (Game, error) {
-	if name != BuiltinContest {
+	var rules *GameRules
+	switch name {
+	case BuiltinContest:
+		rules = contestGame()
+	case BuiltinToast:
+		rules = toastGame()
+	default:
 		return Game{}, fmt.Errorf("%w: no built-in game %q (the built-in games are: %s)", ErrBadSettings, name, strings.Join(BuiltinGames(), ", "))
 	}
-	rules := &GameRules{
+	if status != "" {
+		body, err := json.Marshal(struct {
+			ID string `json:"id"`
+		}{ID: status})
+		if err != nil {
+			return Game{}, fmt.Errorf("tableplay: %w", err)
+		}
+		// A failed save of any of its moves gives the status.
+		for _, m := range rules.Play.Moves {
+			rules.Play.On = append(rules.Play.On, game.Effect{
+				Moment:  game.AskFailed,
+				Move:    m.Name,
+				To:      game.ThePlayer,
+				Request: game.Request{Kind: KindGiveStatus, Body: body},
+			})
+		}
+	}
+
+	return Game{ID: rules.Play.ID, Name: rules.Play.Name, Authored: rules}, nil
+}
+
+// contestGame is the drinking contest's rules, a fresh copy, with no status.
+func contestGame() *GameRules {
+	return &GameRules{
 		Play: game.Definition{
 			ID:   BuiltinContest,
 			Name: "The drinking contest (placeholder)",
@@ -60,23 +96,23 @@ func BuiltinGame(name, status string) (Game, error) {
 			Tie:    game.TieSplit,
 		},
 	}
-	if status != "" {
-		body, err := json.Marshal(struct {
-			ID string `json:"id"`
-		}{ID: status})
-		if err != nil {
-			return Game{}, fmt.Errorf("tableplay: %w", err)
-		}
-		rules.Play.On = []game.Effect{{
-			Moment:  game.AskFailed,
-			Move:    contestMove,
-			To:      game.ThePlayer,
-			Request: game.Request{Kind: KindGiveStatus, Body: body},
-		}}
-	}
+}
 
-	return Game{ID: BuiltinContest, Name: rules.Play.Name, Authored: rules}, nil
+// toastGame is liar's toast: the contest, but on his go a seat CHOOSES between a
+// drink (a Constitution save) and a bluff (a Charisma save), the bluff once a
+// hand. Built from the contest's own words; the bluff is the one new move.
+func toastGame() *GameRules {
+	rules := contestGame()
+	rules.Play.ID = BuiltinToast
+	rules.Play.Name = "Liar's toast (placeholder)"
+	rules.Play.Steps[1].Steps[0].Moves = []string{contestMove, toastMove}
+	rules.Play.Moves = append(rules.Play.Moves, game.Move{
+		Name: toastMove, OnTurn: true, OncePerHand: true,
+		Ask: &game.Request{Kind: KindSavingThrow, Body: []byte(`{"ability":"charisma"}`)}, Sets: contestDrinks, OutBelow: contestBar,
+	})
+
+	return rules
 }
 
 // BuiltinGames is the words BuiltinGame knows, in order.
-func BuiltinGames() []string { return []string{BuiltinContest} }
+func BuiltinGames() []string { return []string{BuiltinContest, BuiltinToast} }
