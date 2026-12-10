@@ -185,7 +185,7 @@ The guards' rules (`guard.go`):
 
 | Written by the author | Go in `tableplay` (the cup rules) |
 |---|---|
-| the die's six faces and each one's value. The table reads its dice off them: the count, the sides and each face's value (`factsOf`) | the verbs `Roll`, `Show`, `Keep`, `Watch`, `Turn` (`moves.go`, `watch.go`) |
+| the die's six faces and each one's value. The table reads its dice off the written game (`factsOf`): the sides and values from the faces, the count from `eachPlayerStarts`, which end wins from `winner` | the verbs `Roll`, `Show`, `Keep`, `Watch`, `Turn` (`moves.go`, `watch.go`) |
 | the places, and who sees each | the four places must be `unrolled`, `cup`, `showing`, `kept`, shaped exactly so (`cupShape`) |
 | five dice to each player | one kind of piece, dealt once; a go is done when `kept` holds them all |
 | the moves `roll`, `show`, `keep`, with their tests and verbs, and `keep`'s `atLeast` | those three moves' tests and verbs must be written exactly as the cup plays them, or the game is refused, saying what to write |
