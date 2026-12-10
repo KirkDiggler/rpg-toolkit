@@ -11,6 +11,7 @@ package dungeonspec_test
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -127,4 +128,24 @@ func TestWrittenGame_APositiveFirstTheContestOmitsWhatItDoesNotWrite(t *testing.
 	for _, absent := range []string{"pieces", "places", "eachPlayerStarts", "showBeatSeconds"} {
 		require.NotContains(t, game, absent, "the contest writes no %s, and the compile adds none", absent)
 	}
+}
+
+func TestWrittenGame_ASiteWithNoGameCompilesToTheSameBytes(t *testing.T) {
+	// The castle has no game: its pinned hash is the one it had before a game
+	// could be written, and its picture carries no table.
+	require.Equal(t, castleContentHash, string(contentHashOf(t, fileOf(t, "testdata/world-builder-v4-castle.yaml"))))
+	castle, err := dungeonspec.Load([]byte(fileOf(t, "testdata/world-builder-v4-castle.yaml")))
+	require.NoError(t, err)
+	require.Nil(t, castle.GameTables)
+}
+
+func TestWrittenGame_TheCompiledHashSeesWhatIsWrittenAndIsTheSameEachTime(t *testing.T) {
+	for _, game := range []string{"ladys-favor", "drinking-contest"} {
+		source := writtenGameSource(t, game)
+		first := contentHashOf(t, source)
+		require.Equal(t, first, contentHashOf(t, source), "%s: the same site, the same hash (maps are written in sorted order)", game)
+	}
+	source := writtenGameSource(t, "ladys-favor")
+	changed := strings.Replace(source, "{ face: 3, value: 0 }", "{ face: 3, value: 9 }", 1)
+	require.NotEqual(t, contentHashOf(t, source), contentHashOf(t, changed), "a face's value is part of what the hash says")
 }
