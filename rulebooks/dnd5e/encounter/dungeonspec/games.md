@@ -43,7 +43,20 @@ What a first-time author gets wrong. Each is checked against the code.
 - **`open` comes first and `settle` last** in a game that pays out: the hand opens
   by taking the stake and closes by paying the pot out.
 - **`kept` names as many slots as the dice dealt.** Lady's Favor deals five dice and
-  names five slots. Nothing checks the count.
+  names five slots. A game of pieces with another count is refused.
+- **A palm takes no `sets`, `outBelow`, `oncePerHand` or `onYourTurn`.** A face-turning
+  move is limited by its uses (`pays`), put no seat out and is offered on no go in
+  particular.
+- **`roll`, `show` and `keep` take no `asks`, `pays` or `oncePerHand`.** The table
+  rolls no ask for them and makes them as often as they are offered.
+- **`winner.of` is `kept` in a game of pieces.** The table sums that place only.
+- **A game with no pieces takes no `pays` and no `showBeatSeconds`.** It has no
+  face-turning move to charge and no show to wait on.
+- **An effect is given on `moment: ask_failed, to: the_player` on a named move
+  only.** Any other shape is refused.
+- **A game of pieces takes no skill-check move besides `watch`.** A move that asks a
+  roll and moves no piece is refused. A face-turning move asks its skill and moves a
+  piece.
 
 ## 1. A game
 
@@ -61,7 +74,7 @@ What a first-time author gets wrong. Each is checked against the code.
 | `on` | Effects: on a moment of a move, give. | A list of effect (section 1.7). | |
 | `winner` | Which total wins. | `{ lowest: total }` or `{ highest: total }`, with an optional `of: <place>`. | `a game says who wins: write `winner: { lowest: total }` or `winner: { highest: total }``. Required when any step settles. |
 | `tie` | What a tie does. | `split`. | `a game says what a tie does: write `tie: split``. Required when any step settles. |
-| `showBeatSeconds` | Seconds a roll stays under the cup before it may be shown. | A whole number, zero or more. Zero or left out is no beat. | `` showBeatSeconds is how many seconds the beat lasts on a show, zero or more: write `showBeatSeconds: 3` `` |
+| `showBeatSeconds` | Seconds a roll stays under the cup before it may be shown. | A whole number, zero or more. Zero or left out is no beat. A game with no pieces has no show and refuses it (section 6). | `` showBeatSeconds is how many seconds the beat lasts on a show, zero or more: write `showBeatSeconds: 3` `` |
 
 `winner.of` names the place a total is read from, as `{ lowest: total, of: kept }`.
 Its place must be one the game declares.
@@ -82,7 +95,7 @@ Its place must be one the game declares.
 |---|---|---|---|
 | `seenBy` | **Required.** Who sees what lies there. | `everyone` or `owner`. | `` "x" is not who sees a place: write `seenBy: everyone` or `seenBy: owner` `` |
 | `show` | How an unseen pile is shown. | `count`, or leave it out. | `` "x" is not how a pile is shown: write `show: count`, or leave it out `` |
-| `slots` | Words that name the pieces a place holds, one for each. | A list of words. | |
+| `slots` | Words that name the pieces a place holds, one for each. | A list of words. | A game of pieces takes slots on `kept` only, as many as the dice dealt (section 6). |
 
 ### 1.3 `eachPlayerStarts[]`
 
@@ -144,8 +157,8 @@ survival. A skill outside the list is `"x" is not a skill: write one of ...`.
 `asks.save` is one of charisma, constitution, dexterity, intelligence, strength,
 wisdom: `"x" is not an ability: write one of ...`.
 
-`pays` is carried out for a move that turns a face: the table spends one of the
-move's `<move>-uses` per turn. On any other move it has no effect.
+`pays` belongs to a move that turns a face: the table spends one of the move's
+`<move>-uses` per turn. On any other move the table refuses it (section 6).
 
 #### 1.6.1 `does`
 
@@ -336,6 +349,17 @@ the table is built, with `bad settings: written game "<id>": <reason>`.
 | A move that pays a score the game does not write | `the face-turning move "palm" pays "palm-uses", and the game writes no such score` |
 | Slots on a place other than `kept` | `the game names slots on the place "cup", and the table names slots on "kept" only: move them there` |
 | Pieces dealt and pieces a go keeps unequal | `the game deals 6 pieces and a go is done when kept holds 5: the table's cup rules need the two equal` |
+| A skill-check move that moves no piece in a game of pieces, other than `watch` | `` the move "x" asks a roll and moves no piece, and the table plays no such move in a game of pieces (the watch is the one roll that moves none): remove it `` |
+| `outBelow` on `watch` | `the move "watch" writes outBelow, and the table puts no seat out by the watch: remove it` |
+| `oncePerHand` on a face-turning move | `` the face-turning move "palm" writes oncePerHand, and its uses (`pays`) are its only limit: remove it `` |
+| `outBelow` on a face-turning move | `the face-turning move "palm" writes outBelow, and the table puts no seat out by a turn: remove it` |
+| `sets` on a face-turning move | `the face-turning move "palm" writes sets, and the table keeps no turn's roll in a score: remove it` |
+| `onYourTurn` on a face-turning move | `the face-turning move "palm" writes onYourTurn, and the table offers a turn on no go in particular: remove it` |
+| `asks` on `roll`, `show` or `keep` | `the move "roll" writes asks, and the table's roll asks nothing: remove it` |
+| `oncePerHand` on `roll`, `show` or `keep` | `the move "keep" writes oncePerHand, and the table makes it as often as it is offered: remove it` |
+| `pays` on a move that turns no face | `the move "keep" writes pays, and the table charges pays on a face-turning move only: remove it` |
+| `winner.of` any place but `kept` | `` the game sums the place "showing" for each total, and the table sums the place "kept" only: write `winner: { ..., of: kept }` `` |
+| `slots` on `kept` not as many as the dice dealt | `the place "kept" names 4 slots and the game deals 5 pieces: name one slot for each piece` |
 | Faces not numbered 1, 2, 3 ... in the order written | `piece "d6": the table counts faces from 1 in the order written, and face 3 stands at place 2` |
 
 Refused for every game:
@@ -346,6 +370,8 @@ Refused for every game:
 | A step that ends on the pot's score | `... ends when the pot "pot" reaches N, and the table's own pot verbs change the pot inside a verb it cannot end the hand in yet` |
 | A game with no pieces that has a move that asks nothing | `"x" asks nothing, and Play makes a move that asks` |
 | A game of pieces with a die of one face | `sides 1 is below 2` |
+| `pays` on a move, in a game with no pieces | `the move "drink" writes pays, and the table charges pays on a face-turning move only, which a game with no pieces has none of: remove it` |
+| `showBeatSeconds` in a game with no pieces | `the game writes showBeatSeconds, the beat before a show, and a game with no pieces has no show: remove it` |
 
 The table's rules that the page does not vary: the beat is `showBeatSeconds`; a
 guard's default keep is his best two; the watch is a perception roll; the catch
@@ -492,46 +518,15 @@ Names the author writes and the table reads by name:
 - `<move>-uses`, the limit of a face-turning move, read from the score of that name
   (no such score is no limit).
 
-## 9. Known gaps
+## 9. Known gap
 
-These words compile and are then ignored by the table, or break it in the middle of
-a hand. Avoid them today. Each is tracked on
-[rpg-project#1705](https://github.com/KirkDiggler/rpg-project/issues/1705). They
-will be refused by name when the table is built once that issue is fixed, and this
-section shrinks as they are.
+One written word still compiles, builds and does nothing.
 
-Ignored (the game plays as if they were not written):
+- **An `ask_failed` effect on a move with no `outBelow`.** The game raises
+  `ask_failed` only when a failed ask puts the seat out, and a seat is put out by
+  `outBelow`. An effect on `ask_failed` for a move that has no `outBelow` builds and
+  is never given. Write `outBelow` on the move, as the contest does.
 
-1. **`pays` on a move that turns no face.** The table spends uses for a
-   face-turning move only.
-2. **`showBeatSeconds` on a game with no pieces.** Only a roll under a cup has a
-   beat.
-3. **`onYourTurn` on a face-turning move.** The table makes it by its own rule.
-4. **`slots` on `kept` with fewer names than dice.** The count is not checked.
-
-Builds, then breaks in the middle of a hand:
-
-5. **`asks` on `roll`, `show` or `keep`.** The hand waits on an ask the table never answers.
-6. **`oncePerHand` on `roll`, `keep` or a face-turning move.** The hand breaks when
-   the move is made again.
-7. **`outBelow` on a face-turning move.** The hand breaks.
-8. **`outBelow` on `watch`.** The hand breaks.
-9. **`winner: { ..., of: <place> }` in a game of pieces, with any place but
-   `kept`.** The table totals `kept`, and the hand breaks.
-
-Changes another rule without saying so:
-
-10. **`sets` on a face-turning move.** The skill total of the turn is written into
-    that score. With `sets: watch` it overwrites the seat's watch, which the catch
-    reads.
-
-Dead or never given:
-
-11. **A skill-check move in a game of pieces beyond the watch and the face-turning
-    moves.** It compiles and builds. The table never offers it, and `Play` refuses
-    it if sent.
-12. **An effect that the failed ask does not put the seat out for.** The table gives
-    an effect on `ask_failed`, to `the_player`, when the failed ask put the seat out
-    (a move with `outBelow`). An `ask_failed` effect on a move with no `outBelow`
-    builds and is never given. Other moments and receivers compile and are refused
-    when the table is built (section 6).
+It is tracked on [rpg-project#1705](https://github.com/KirkDiggler/rpg-project/issues/1705).
+It will be refused by name when the table is built once that is fixed, and this
+section goes with it.
