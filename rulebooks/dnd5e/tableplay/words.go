@@ -56,6 +56,9 @@ type NewWordsInput struct {
 type Words struct {
 	tables []WordsTable
 	seated map[string][]int // member -> indexes into tables
+	// notices are every number name the tables may hand, worked out once where the
+	// words are built (the encounter asks at every landing). Never saved.
+	notices []string
 }
 
 // NewWords builds the words from the tables a site has. It returns
@@ -90,7 +93,20 @@ func NewWords(in *NewWordsInput) (*Words, error) {
 		}
 	}
 
+	w.notices = noticesOf(w.tables)
+
 	return w, nil
+}
+
+// noticesOf is the union of what each table's game hands, sorted and compact.
+func noticesOf(tables []WordsTable) []string {
+	var out []string
+	for _, t := range tables {
+		out = append(out, NoticesFor(t.Game)...)
+	}
+	sort.Strings(out)
+
+	return slices.Compact(out)
 }
 
 // Moments is every moment the table tells.
@@ -99,15 +115,7 @@ func (w *Words) Moments() []MomentWord { return Moments() }
 // Notices is every number name the table may hand, exactly: the union of what
 // each table's game hands ([NoticesFor]), sorted. A telling hands only the names
 // of its seat's own game.
-func (w *Words) Notices() []string {
-	var out []string
-	for _, t := range w.tables {
-		out = append(out, NoticesFor(t.Game)...)
-	}
-	sort.Strings(out)
-
-	return slices.Compact(out)
-}
+func (w *Words) Notices() []string { return slices.Clone(w.notices) }
 
 // Retired says what to write instead of a number name a row may not use any
 // more ([RetiredNumber]).
