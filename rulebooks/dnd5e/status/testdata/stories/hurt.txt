@@ -1,0 +1,25 @@
+A holder is hurt: nothing ends until the hit takes the last hit point.
+
+Alice is given Shaken.
+  Shaken: disadvantage on attacks. It ends when the holder drops to zero hit points. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    Shaken. Contributes its configured effects under one linked application.
+  Bob holds: nothing.
+Alice is hurt for 5.
+  Alice has 15 hit points left.
+  Alice holds:
+    Shaken. Contributes its configured effects under one linked application.
+  Bob holds: nothing.
+Alice is hurt for 10.
+  Alice has 5 hit points left.
+  Alice holds:
+    Shaken. Contributes its configured effects under one linked application.
+  Bob holds: nothing.
+Alice is hurt for 5.
+  Alice has 0 hit points left.
+  Shaken ends on Alice: dropped to zero.
+  Alice holds: nothing.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)

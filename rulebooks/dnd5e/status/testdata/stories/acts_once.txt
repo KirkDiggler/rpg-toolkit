@@ -1,0 +1,13 @@
+A status that only acts once: it is given, and nothing is held.
+
+Alice is given Marched to the cells.
+  Marched to the cells: Fades the holder's screen to black when given; shows the holder the words "The guards march you to the cells." when given; lets 5 rounds of the world pass when given; sets the holder down in the cells when given; fades the holder's screen back in when given. It holds nothing, so this happens every time it is given.
+  The engine does none of this itself: it hands it back to whoever is giving the status.
+  Nothing is given to hold.
+  Alice holds: nothing.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds: nothing.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)

@@ -1,0 +1,394 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package status_test
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
+	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	dndfx "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
+	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/races"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+)
+
+// The story bench. A scenario is a short list of steps; running it prints a
+// story in plain words and checks the whole story against a file under
+// testdata/stories. Run with -update to write the files.
+
+var update = flag.Bool("update", false, "rewrite the story files under testdata/stories")
+
+// storyEnd is the last line of every story: what the bench stands in for.
+const storyEnd = "(At the rules level: the bench gives the status and raises its events as the game's resolution does.)"
+
+// startingHitPoints is what each bench holder has before anything hurts them.
+const startingHitPoints = 20
+
+// step is one thing that happens in a story.
+type step func(b *bench)
+
+// bench is one running story: two holders on one bus, the application binding
+// over them, and the story told so far.
+type bench struct {
+	t        *testing.T
+	ctx      context.Context
+	bus      events.EventBus
+	binding  *conditions.ApplicationBinding
+	sheets   map[string]*character.Character // by holder name
+	ids      map[string]string               // holder name by character id
+	hp       map[string]int
+	story    strings.Builder
+	known    map[string]string // status name by condition address, ever seen
+	apps     map[string]string // application id by holder and status name
+	gave     int
+	removals []dndevents.ConditionRemovedEvent
+}
+
+// holders are the two people every story is about.
+var holders = []string{"Alice", "Bob"}
+
+func newBench(t *testing.T) *bench {
+	t.Helper()
+	b := &bench{t: t, ctx: context.Background(), bus: events.NewEventBus(),
+		sheets: map[string]*character.Character{}, ids: map[string]string{}, hp: map[string]int{},
+		known: map[string]string{}, apps: map[string]string{}}
+	var sheets []*character.Character
+	for _, name := range holders {
+		id := strings.ToLower(name)
+		c, err := character.Load(b.ctx, &character.Data{ID: id, PlayerID: "player-" + id, Name: name, Level: 1, ProficiencyBonus: 2,
+			ClassID: classes.Fighter, RaceID: races.Human, HitPoints: startingHitPoints, MaxHitPoints: startingHitPoints,
+			AbilityScores: shared.AbilityScores{abilities.STR: 16, abilities.DEX: 14, abilities.CON: 14, abilities.INT: 10, abilities.WIS: 12, abilities.CHA: 8}})
+		require.NoError(t, err)
+		b.sheets[name], b.ids[id], b.hp[name] = c, name, startingHitPoints
+		sheets = append(sheets, c)
+	}
+	binding, err := conditions.BindApplications(&conditions.BindApplicationsInput{Participants: b.held(sheets), Bus: b.bus})
+	require.NoError(t, err)
+	b.binding = binding
+	for _, c := range sheets {
+		require.NoError(t, character.Attach(b.ctx, c, b.bus))
+	}
+	_, err = dndevents.ConditionRemovedTopic.On(b.bus).Subscribe(b.ctx, func(_ context.Context, e dndevents.ConditionRemovedEvent) error {
+		b.removals = append(b.removals, e)
+		return nil
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, b.binding.Close(b.ctx)) })
+	return b
+}
+
+func (b *bench) held(sheets []*character.Character) []conditions.ParticipantConditions {
+	var out []conditions.ParticipantConditions
+	for _, c := range sheets {
+		out = append(out, conditions.ParticipantConditions{MemberID: c.GetID(), Conditions: c.GetConditions()})
+	}
+	return out
+}
+
+func (b *bench) all() []conditions.ParticipantConditions {
+	var sheets []*character.Character
+	for _, name := range holders {
+		sheets = append(sheets, b.sheets[name])
+	}
+	return b.held(sheets)
+}
+
+// say adds one line to the story at an indent of depth steps.
+func (b *bench) say(depth int, format string, args ...any) {
+	fmt.Fprintf(&b.story, "%s%s\n", strings.Repeat("  ", depth), fmt.Sprintf(format, args...))
+}
+
+// name is a condition's reading, by the rules' own description of it.
+func (b *bench) describe(c dndevents.ConditionBehavior) *conditions.DescribeConditionOutput {
+	out, err := conditions.DescribeCondition(&conditions.DescribeConditionInput{Condition: c})
+	require.NoError(b.t, err)
+	require.NotEmpty(b.t, out.Display.Name, "a held condition must have a name the story can say")
+	return out
+}
+
+// remember records the name of everything held now, so an ending can be told
+// by name after the condition has gone.
+func (b *bench) remember() {
+	for _, name := range holders {
+		for _, c := range b.sheets[name].GetConditions() {
+			b.known[addressKey(conditions.ConditionAddressOf(b.sheets[name].GetID(), c))] = b.describe(c).Display.Name
+		}
+	}
+}
+
+func addressKey(a dndevents.ConditionAddress) string {
+	return a.MemberID + "|" + a.ConditionRef + "|" + a.SourceID
+}
+
+// plain makes an engine reason readable: underscores become spaces.
+func plain(reason string) string { return strings.ReplaceAll(reason, "_", " ") }
+
+// told finishes a step: every ending it caused, then what each holder holds.
+func (b *bench) told() {
+	seen := map[string]bool{}
+	for _, e := range b.removals {
+		name, ok := b.known[addressKey(e.Address())]
+		require.True(b.t, ok, "an ending the story cannot name")
+		line := fmt.Sprintf("%s ends on %s: %s.", name, b.ids[e.MemberID], plain(e.Reason))
+		if !seen[line] {
+			seen[line] = true
+			b.say(1, "%s", line)
+		}
+	}
+	b.removals = nil
+	for _, name := range holders {
+		b.holds(name)
+	}
+	b.remember()
+}
+
+// holds says what one holder holds now: each status once, by its name, with
+// whatever the rules' own read-back says about it.
+func (b *bench) holds(who string) {
+	var lines []string
+	index := map[string]int{}
+	for _, c := range b.sheets[who].GetConditions() {
+		d := b.describe(c)
+		i, ok := index[d.Display.Name]
+		if !ok {
+			index[d.Display.Name] = len(lines)
+			lines = append(lines, d.Display.Name+".")
+			i = len(lines) - 1
+		}
+		if detail := strings.TrimSpace(d.Display.Detail); detail != "" && !strings.Contains(lines[i], detail) {
+			lines[i] += " " + detail
+		}
+	}
+	if len(lines) == 0 {
+		b.say(1, "%s holds: nothing.", who)
+		return
+	}
+	b.say(1, "%s holds:", who)
+	for _, l := range lines {
+		b.say(2, "%s", l)
+	}
+}
+
+// storyFile is where a story's text is kept.
+func storyFile(name string) string { return filepath.Join("testdata", "stories", name+".txt") }
+
+// runStory plays the steps, then checks the whole story against its file.
+func runStory(t *testing.T, name, title string, steps ...step) {
+	t.Helper()
+	b := newBench(t)
+	b.say(0, "%s", title)
+	b.say(0, "")
+	for _, s := range steps {
+		s(b)
+	}
+	b.say(0, "")
+	b.say(0, "%s", storyEnd)
+	got := b.story.String()
+	for _, banned := range []string{"_", "{", "}", "[", "]"} {
+		require.NotContains(t, got, banned, "a story is plain words")
+	}
+	path := storyFile(name)
+	if *update {
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		require.NoError(t, os.WriteFile(path, []byte(got), 0o644))
+		return
+	}
+	want, err := os.ReadFile(path)
+	require.NoError(t, err, "no story file: run with -update once")
+	if string(want) != got {
+		t.Fatalf("the story differs from %s\n--- the file says\n%s\n--- the bench told\n%s", path, want, got)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Giving.
+
+// gives gives a status, written in an author's words, to a holder, for a
+// number of rounds when rounds is above zero.
+func gives(who, statusName, authored string, rounds int) step {
+	return func(b *bench) {
+		in := &status.CompileInput{ID: strings.ToLower(strings.ReplaceAll(statusName, " ", "-")), Status: json.RawMessage(authored)}
+		if rounds > 0 {
+			in.Until = &status.Until{Rounds: rounds}
+		}
+		compiled, err := status.Compile(in)
+		require.NoError(b.t, err)
+		said, err := status.Say(&status.SayInput{ID: in.ID, Status: in.Status})
+		require.NoError(b.t, err)
+		if rounds > 0 {
+			b.say(0, "%s is given %s for %d rounds.", who, compiled.Name, rounds)
+		} else {
+			b.say(0, "%s is given %s.", who, compiled.Name)
+		}
+		b.say(1, "%s", said.Sentence)
+		if compiled.HoldsNothing {
+			b.doesWhenGiven(who, compiled)
+			b.told()
+			return
+		}
+		b.give(who, compiled)
+		b.told()
+	}
+}
+
+// givesLibrary gives a status that was not written by an author: a definition
+// as the rulebook's own code composes it.
+func givesLibrary(who, statusName, id, library string) step {
+	return func(b *bench) {
+		b.say(0, "%s is given %s.", who, statusName)
+		b.give(who, &status.CompileOutput{Name: statusName, Library: json.RawMessage(library), DefinitionID: id})
+		b.told()
+	}
+}
+
+// doesWhenGiven says what a status that only acts once did: the engine heals
+// by itself; every other act it only hands back to whoever is giving.
+func (b *bench) doesWhenGiven(who string, compiled *status.CompileOutput) {
+	handed, healed := false, false
+	for _, act := range compiled.WhenGiven {
+		if act.Kind == status.WhenGivenHeal {
+			b.say(1, "The engine heals %s for %d hit points.", who, act.Amount)
+			healed = true
+			continue
+		}
+		handed = true
+	}
+	switch {
+	case handed && healed:
+		b.say(1, "The engine does none of the rest itself: it hands them back to whoever is giving the status.")
+	case handed:
+		b.say(1, "The engine does none of this itself: it hands it back to whoever is giving the status.")
+	}
+	b.say(1, "Nothing is given to hold.")
+}
+
+// give does what resolution's giving does at this level: bind, admit, apply
+// the coordinator, then each recipient, finishing each.
+func (b *bench) give(who string, compiled *status.CompileOutput) {
+	b.gave++
+	applicationID := fmt.Sprintf("giving-%d", b.gave)
+	b.apps[who+"|"+compiled.Name] = applicationID
+	defs, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: compiled.Library})
+	require.NoError(b.t, err)
+	holderID := b.sheets[who].GetID()
+	origin := dndevents.ConditionOrigin{Ref: core.Ref{Module: "site", Type: "statuses", ID: compiled.DefinitionID}, EntityID: "site"}
+	bound, err := conditions.BindDefinition(&conditions.BindDefinitionInput{Definitions: defs.Definitions, DefinitionID: compiled.DefinitionID,
+		UserID: holderID, RecipientID: holderID, ApplicationID: applicationID, Origin: origin})
+	require.NoError(b.t, err)
+	b.sayParts(compiled, bound.Spec)
+	prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{ID: applicationID, CoordinatorID: bound.CoordinatorID,
+		Spec: bound.Spec, Origin: origin, Existing: b.all()})
+	require.NoError(b.t, err)
+	owner, err := conditions.CreateApplication(&conditions.CreateApplicationInput{Prepared: prepared})
+	require.NoError(b.t, err)
+	holder := b.sheets[who]
+	require.NoError(b.t, dndevents.ConditionAppliedTopic.On(b.bus).Publish(b.ctx, dndevents.ConditionAppliedEvent{
+		Target: holder, Source: dndevents.ConditionSourceSite, Condition: owner.Condition, ApplicationID: applicationID}))
+	for i := range bound.Spec.Recipients {
+		made, err := conditions.CreateRecipient(&conditions.CreateRecipientInput{Prepared: prepared, SpecIndex: i})
+		require.NoError(b.t, err)
+		require.NoError(b.t, dndevents.ConditionAppliedTopic.On(b.bus).Publish(b.ctx, dndevents.ConditionAppliedEvent{
+			Target: holder, Source: dndevents.ConditionSourceSite, Condition: made.Condition, ApplicationID: applicationID}))
+		_, err = b.binding.FinalizeRecipient(b.ctx, &conditions.FinalizeRecipientInput{ApplicationID: applicationID, Key: made.Candidate.Key, Delivered: true})
+		require.NoError(b.t, err)
+	}
+	require.NoError(b.t, b.binding.CheckComplete())
+}
+
+// sayParts says whether anything counts for the status, from the compiled
+// definition and the rules' own description of its parts.
+func (b *bench) sayParts(compiled *status.CompileOutput, spec conditions.ApplicationSpec) {
+	described, err := dndfx.DescribeMaintenance(&dndfx.DescribeMaintenanceInput{Parts: spec.CoordinatorParts})
+	require.NoError(b.t, err)
+	var counts []string
+	for _, d := range described.Durations {
+		counts = append(counts, fmt.Sprintf("It counts its own turn ends: %d.", d.Duration.TurnEnds))
+	}
+	for _, p := range spec.CoordinatorParts {
+		if p.Kind == dndfx.KindLapse {
+			counts = append(counts, "Its rounds are counted for it, from outside: the world says when they are up.")
+		}
+	}
+	if len(counts) == 0 {
+		counts = append(counts, "Nothing in it counts for itself.")
+	}
+	for _, c := range counts {
+		b.say(1, "%s", c)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Happenings.
+
+func turnEnds(who string) step {
+	return func(b *bench) {
+		b.say(0, "%s's turn ends.", who)
+		b.publish(dndevents.TurnEndTopic.On(b.bus).Publish(b.ctx, dndevents.TurnEndEvent{SubjectID: b.sheets[who].GetID(), Round: 1}))
+		b.told()
+	}
+}
+
+func rests(who string) step {
+	return func(b *bench) {
+		b.say(0, "%s rests.", who)
+		b.publish(dndevents.RestTopic.On(b.bus).Publish(b.ctx, dndevents.RestEvent{CharacterID: b.sheets[who].GetID(), RestType: coreResources.ResetLongRest}))
+		b.told()
+	}
+}
+
+func fightEnds(who string) step {
+	return func(b *bench) {
+		b.say(0, "The fight ends for %s.", who)
+		b.publish(dndevents.CombatEndTopic.On(b.bus).Publish(b.ctx, dndevents.CombatEndEvent{SubjectID: b.sheets[who].GetID()}))
+		b.told()
+	}
+}
+
+// hurt is a hit for amount hit points; it says the holder dropped to zero when
+// the hit takes the last hit point, as resolution reports it.
+func hurt(who string, amount int) step {
+	return func(b *bench) {
+		before := b.hp[who]
+		after := max(before-amount, 0)
+		b.hp[who] = after
+		b.say(0, "%s is hurt for %d.", who, amount)
+		b.say(1, "%s has %d hit points left.", who, after)
+		b.publish(dndevents.DamageTakenTopic.On(b.bus).Publish(b.ctx, &dndevents.DamageTakenEvent{
+			MemberID: b.sheets[who].GetID(), Amount: amount, DroppedToZero: before > 0 && after == 0}))
+		b.told()
+	}
+}
+
+// roundsUp is the world saying that the rounds a holder's status was given for
+// are up.
+func roundsUp(who, statusName string) step {
+	return func(b *bench) {
+		id, ok := b.apps[who+"|"+statusName]
+		require.True(b.t, ok, "that status was never given to that holder")
+		b.say(0, "The world says %s's rounds are up on %s.", statusName, who)
+		b.publish(dndevents.StatusLapsedTopic.On(b.bus).Publish(b.ctx, dndevents.StatusLapsedEvent{SubjectID: b.sheets[who].GetID(), ApplicationID: id}))
+		b.told()
+	}
+}
+
+func (b *bench) publish(err error) {
+	b.t.Helper()
+	require.NoError(b.t, err)
+}
