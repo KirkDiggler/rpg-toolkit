@@ -131,7 +131,7 @@ func TestBuiltinGame_AGivenStatusWithAnEffectIsCarriedWhole(t *testing.T) {
 }
 
 func TestTheSecondBuiltinWordIsTaken(t *testing.T) {
-	compiled, err := dungeonspec.Load([]byte(contestSite(t, "  toast:\n    name: Liar's toast (placeholder)\n    builtin: liars-toast\n    gives: tipsy\n")))
+	compiled, err := dungeonspec.Load([]byte(contestSite(t, "  drinks:\n    name: Liar's toast (placeholder)\n    builtin: liars-toast\n    gives: tipsy\n")))
 	require.NoError(t, err)
 	require.Equal(t, "liars-toast", compiled.GameTables[0].Game.Builtin)
 }
