@@ -111,7 +111,7 @@ func TestTheDrinkingContestPlaysThroughHandplay(t *testing.T) {
 	assert.Equal(t, []string{"try"}, off)
 	assert.Equal(t, []handplay.EventKind{handplay.SeatDone, handplay.TurnStarted}, kinds(attempt(t, tb, alice, 12)))
 	out := attempt(t, tb, bram, 9)
-	assert.Contains(t, kinds(out), handplay.SeatFolded, "an answer below the bar puts the seat out")
+	assert.Contains(t, kinds(out), handplay.SeatOut, "an answer below the bar puts the seat out")
 	assert.NotContains(t, kinds(out), handplay.SeatDone, "a seat that is out has no go to end")
 	attempt(t, tb, cora, 15)
 
@@ -123,7 +123,7 @@ func TestTheDrinkingContestPlaysThroughHandplay(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, hand.Seats, 2)
 	assert.Equal(t, alice, hand.Active)
-	assert.Contains(t, kinds(attempt(t, tb, alice, 10)), handplay.SeatFolded)
+	assert.Contains(t, kinds(attempt(t, tb, alice, 10)), handplay.SeatOut)
 	assert.Equal(t, game.WaitMoves, wait(t, tb).Kind, "cora has still to take her go")
 	events := attempt(t, tb, cora, 11)
 	assert.Equal(t, game.WaitSettle, wait(t, tb).Kind, "the last one in is left")

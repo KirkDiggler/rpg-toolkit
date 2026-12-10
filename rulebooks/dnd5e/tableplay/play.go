@@ -224,7 +224,7 @@ func (w *work) playAsk(ctx context.Context, member, move string) (out bool, err 
 		return false, fmt.Errorf("tableplay: %w", err)
 	}
 	out = slices.ContainsFunc(answered.Events, func(e handplay.Event) bool {
-		return e.Kind == handplay.SeatFolded && e.Seat == core.EntityID(member)
+		return (e.Kind == handplay.SeatFolded || e.Kind == handplay.SeatOut) && e.Seat == core.EntityID(member)
 	})
 
 	return out, w.record(answered.Events, "")

@@ -149,7 +149,7 @@ func TestPlayRefusesTheDiceTablesMovesByTheirReason(t *testing.T) {
 func TestADrinkIsAConstitutionSaveAgainstTheGamesDC(t *testing.T) {
 	folded := func(out *tableplay.PlayOutput) bool {
 		for _, st := range out.Steps {
-			if st.Kind == tableplay.StepFolded {
+			if st.Kind == tableplay.StepOut {
 				return true
 			}
 		}
@@ -192,7 +192,7 @@ func TestTheBarRisesEachRound(t *testing.T) {
 	require.NoError(t, err)
 	var seats []string
 	for _, st := range out.Steps {
-		if st.Kind == tableplay.StepFolded {
+		if st.Kind == tableplay.StepOut {
 			seats = append(seats, st.Seat)
 		}
 	}
@@ -204,12 +204,12 @@ func TestAFailedSavePutsTheDrinkerOut(t *testing.T) {
 	// positive first: a drink that passes leaves the drinker in.
 	passed, _, err := drinkBy(t, data, "alice", 14)
 	require.NoError(t, err)
-	assert.NotContains(t, kinds(passed.Steps), tableplay.StepFolded)
+	assert.NotContains(t, kinds(passed.Steps), tableplay.StepOut)
 
 	out, _, err := drinkBy(t, passed.Data, "bram", contestBarAt-3)
 	require.NoError(t, err)
 	assert.Equal(t, []tableplay.StepKind{
-		tableplay.StepSaved, tableplay.StepFolded, tableplay.StepPaid, tableplay.StepSettled, tableplay.StepButton,
+		tableplay.StepSaved, tableplay.StepOut, tableplay.StepPaid, tableplay.StepSettled, tableplay.StepButton,
 	}, kinds(out.Steps), "bram is out, alice is the last one in and takes the pot")
 	assert.Equal(t, "bram", out.Steps[1].Seat)
 	assert.Equal(t, []tableplay.WalletChange{{Member: "alice", Delta: 40}}, out.Wallets, "the stakes stay in the pot")

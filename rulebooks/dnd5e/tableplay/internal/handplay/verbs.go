@@ -500,7 +500,7 @@ func (t *Table) Answer(in *AnswerInput) (*Output, error) {
 		t.requested = append(t.requested, ans.Requested...)
 		for _, m := range ans.Milestones {
 			if m.Kind == game.AskFailed { // the answer put the player out: no counts follow
-				return t.out(in.Player, events)
+				return t.out(Event{Kind: SeatOut, Seat: in.Player, Move: m.Move}, events)
 			}
 		}
 		return t.advance(in.Player, events)
@@ -529,15 +529,17 @@ func (t *Table) Fold(in *FoldInput) (*Output, error) {
 			return leave("Fold", err)
 		}
 		t.requested = append(t.requested, folded.Requested...)
-		return t.out(in.Player, events)
+		return t.out(Event{Kind: SeatFolded, Seat: in.Player}, events)
 	})
 }
 
-// out takes a player the game has put out off the clock: SeatFolded, and when
-// nobody is left the hand is void (HandVoided with the pot, which stays).
-func (t *Table) out(player core.EntityID, events *[]Event) error {
-	*events = append(*events, Event{Kind: SeatFolded, Seat: player})
-	if _, err := t.turn.Remove(&clock.RemoveInput{ID: player}); err != nil {
+// out takes a player the game has put out off the clock, and says why with the
+// event it is handed: SeatFolded for a seat that chose to, SeatOut for one whose
+// move failed. Either way, when nobody is left the hand is void (HandVoided with
+// the pot, which stays).
+func (t *Table) out(why Event, events *[]Event) error {
+	*events = append(*events, why)
+	if _, err := t.turn.Remove(&clock.RemoveInput{ID: why.Seat}); err != nil {
 		return fmt.Errorf("Fold: %w", err)
 	}
 	if waitOf(t.game).Kind == game.WaitHand {
