@@ -151,7 +151,7 @@ func rulesOf(s Settings) (handplay.Rules, error) {
 		scores = append(scores, game.Score{Name: madeScore(cheat.Name), PerPlayer: true, PerHand: true})
 		moves = append(moves, cheat.Name)
 		defs = append(defs, move)
-		verbs = append(verbs, handplay.MoveVerbs{Move: cheat.Name, Verb: handplay.VerbTurn, From: []string{placeCup}})
+		verbs = append(verbs, handplay.MoveVerbs{Move: cheat.Name, Verb: handplay.VerbTurn, From: []string{placeCup}, Pick: handplay.PickAny})
 	}
 
 	winner := game.WinHighest

@@ -30,9 +30,11 @@ var farLater = rolledAt.Add(1000 * time.Hour)
 // a time, and a keep with its picks (nil is every die the member has showing).
 type send struct {
 	member, verb string
-	seed         uint32
-	at           time.Time
-	picks        []int
+	// move is the move's own name, sent as the offer names it (a turn is made by its name).
+	move  string
+	seed  uint32
+	at    time.Time
+	picks []int
 	// aimed makes a turn of die index to face, instead of the default die 0 to face 1.
 	aimed       bool
 	index, face int
@@ -114,7 +116,7 @@ func tryVerb(t *testing.T, data tableplay.SittingData, v send) (tableplay.Sittin
 		}
 	case "turn":
 		var out *tableplay.TurnOutput
-		if out, err = tableplay.Turn(ctx(), &tableplay.TurnInput{Host: tableplay.HostOf(chk, door, nil), Data: data, Member: v.member, Index: v.turnIndex(), Face: v.turnFace()}); err == nil {
+		if out, err = tableplay.Turn(ctx(), &tableplay.TurnInput{Host: tableplay.HostOf(chk, door, nil), Data: data, Member: v.member, Move: v.move, Index: v.turnIndex(), Face: v.turnFace()}); err == nil {
 			next, steps = out.Data, out.Steps
 		}
 	default:
@@ -182,7 +184,7 @@ func agreeOnTurns(t *testing.T, data tableplay.SittingData, offer tableplay.Offe
 	require.Equal(t, faces, offer.Faces, "%s: %q's offer names the faces of the game", label, member)
 	for index := -1; index <= cup; index++ {
 		for face := 0; face <= sides+1; face++ {
-			_, took, err := tryVerb(t, data, send{member: member, verb: "turn", seed: seed, aimed: true, index: index, face: face})
+			_, took, err := tryVerb(t, data, send{member: member, verb: "turn", move: offer.Name, seed: seed, aimed: true, index: index, face: face})
 			turnPairsTried++
 			if took {
 				turnPairsTaken++
@@ -211,7 +213,7 @@ var (
 // at its NotBefore (or at the roll's own time when it names none), a keep of
 // exactly its AtLeast picks.
 func asOffered(m tableplay.OfferedMove, member string, seed uint32) send {
-	v := send{member: member, verb: m.Sends, seed: seed, at: rolledAt}
+	v := send{member: member, verb: m.Sends, move: m.Name, seed: seed, at: rolledAt}
 	if !m.NotBefore.IsZero() {
 		v.at = m.NotBefore
 	}

@@ -188,13 +188,163 @@ func (t *Table) carryOut(in *MoveInput, events *[]Event) error {
 	case VerbMove:
 		return t.carryMove(in, v, events)
 	case VerbTurn:
-		out, err := t.board.Turn(&pieces.TurnInput{Player: in.Player, Place: v.From[0], Index: in.Index, Face: in.Face - 1})
+		index, face, err := t.TurnOf(in.Player, in.Move, in.Index, in.Face)
 		if err != nil {
 			return fmt.Errorf("Move %s: %w", in.Move, err)
 		}
-		*events = append(*events, Event{Kind: FaceSet, Seat: in.Player, Zone: v.From[0], Index: in.Index, From: out.From + 1, To: in.Face})
+		out, err := t.board.Turn(&pieces.TurnInput{Player: in.Player, Place: v.From[0], Index: index, Face: face - 1})
+		if err != nil {
+			return fmt.Errorf("Move %s: %w", in.Move, err)
+		}
+		*events = append(*events, Event{Kind: FaceSet, Seat: in.Player, Zone: v.From[0], Index: index, From: out.From + 1, To: face})
 	}
 	return nil
+}
+
+// TurnOf is what a turn move would do to the player's pieces now, judged by the
+// move's own rule and changing nothing: the index of the piece it turns and the
+// face (counting from 1) it turns it to, or the refusal, by its reason. Pick
+// any takes index; highest and lowest read the value of the face each piece
+// shows (ties to the lower index) and ignore index. A face named (not 0) must
+// be one of the move's Faces; with none named it is the first of them the piece
+// is not already showing, and a piece showing them all is refused ErrBadFace.
+// THE ONE RULE for a turn: carrying it out and judging it before anything is
+// rolled or paid both read it here. It is refused pieces.ErrBadPick or
+// pieces.ErrBadFace wrapped, ErrNotNow when no hand is open, and for a move that
+// is not a turn.
+func (t *Table) TurnOf(player core.EntityID, move string, index, face int) (int, int, error) {
+	v, ok := t.verbs[move]
+	if !ok || v.Verb != VerbTurn {
+		return 0, 0, fmt.Errorf("%w: %q is not a turn", ErrBadRules, move)
+	}
+	if t.board == nil {
+		return 0, 0, notNow("no hand is open")
+	}
+	held, err := t.board.Pieces(&pieces.PiecesInput{Player: player, Place: v.From[0]})
+	if err != nil {
+		return 0, 0, err
+	}
+	if len(held) == 0 {
+		return 0, 0, fmt.Errorf("%w: no piece in %q to turn", pieces.ErrBadPick, v.From[0])
+	}
+	switch v.Pick {
+	case PickAny:
+		if index < 0 || index >= len(held) {
+			return 0, 0, fmt.Errorf("%w: %d of %d pieces in %q", pieces.ErrBadPick, index, len(held), v.From[0])
+		}
+	default:
+		index = 0
+		for i, p := range held {
+			a, b := t.valueOf(p), t.valueOf(held[index])
+			if (v.Pick == PickHighest && a > b) || (v.Pick == PickLowest && a < b) {
+				index = i
+			}
+		}
+	}
+	if face != 0 {
+		sides := t.sidesOf(held[index])
+		switch {
+		case len(v.Faces) > 0 && !slices.Contains(v.Faces, face):
+			return 0, 0, fmt.Errorf("%w: face %d is not one of the faces %v this move turns to", pieces.ErrBadFace, face, v.Faces)
+		case face < 1 || face > sides:
+			return 0, 0, fmt.Errorf("%w: face %d is not a face of the piece (faces 1..%d)", pieces.ErrBadFace, face, sides)
+		}
+		return index, face, nil
+	}
+	if len(v.Faces) == 0 {
+		return 0, 0, fmt.Errorf("%w: this move lists no faces, so name a face to turn to", pieces.ErrBadFace)
+	}
+	showing := held[index].Face + 1
+	for _, f := range v.Faces {
+		if f != showing {
+			return index, f, nil
+		}
+	}
+	return 0, 0, fmt.Errorf("%w: the piece already shows %d, and every face this move turns to (%v) is already shown", pieces.ErrBadFace, showing, v.Faces)
+}
+
+// sidesOf is how many faces the piece's source has.
+func (t *Table) sidesOf(p pieces.Piece) int {
+	for _, src := range t.rules.Pieces.Sources {
+		if src.ID == p.Source {
+			return len(src.Faces)
+		}
+	}
+	return 0
+}
+
+// TurnTargets is what a turn move accepts now, read from [Table.TurnOf] so that
+// what is offered is exactly what it takes: the pieces it may turn (counting
+// from 0: every piece for pick any, the one piece the pick chooses for highest
+// and lowest) and the faces (counting from 1) it may turn them to: the move's
+// own list in its order, or every face the pieces have, less any a piece
+// refuses. A die may be turned to the face it already shows when that face is
+// listed. Any listed piece to any listed face is accepted; nothing else is. Empty
+// when no piece is there to turn; ErrNotNow when no hand is open.
+func (t *Table) TurnTargets(player core.EntityID, move string) (pcs, faces []int, err error) {
+	v, ok := t.verbs[move]
+	if !ok || v.Verb != VerbTurn {
+		return nil, nil, fmt.Errorf("%w: %q is not a turn", ErrBadRules, move)
+	}
+	if t.board == nil {
+		return nil, nil, notNow("no hand is open")
+	}
+	held, err := t.board.Pieces(&pieces.PiecesInput{Player: player, Place: v.From[0]})
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(held) == 0 {
+		return nil, nil, nil
+	}
+	candidates := slices.Clone(v.Faces)
+	if len(candidates) == 0 {
+		most := 0
+		for _, src := range t.rules.Pieces.Sources {
+			most = max(most, len(src.Faces))
+		}
+		for f := 1; f <= most; f++ {
+			candidates = append(candidates, f)
+		}
+	}
+	var indexes []int
+	if v.Pick == PickAny {
+		for i := range held {
+			indexes = append(indexes, i)
+		}
+	} else if i, _, err := t.TurnOf(player, move, 0, candidates[0]); err == nil {
+		indexes = []int{i}
+	}
+	for _, i := range indexes {
+		var ok []int
+		for _, f := range candidates {
+			if _, _, err := t.TurnOf(player, move, i, f); err == nil {
+				ok = append(ok, f)
+			}
+		}
+		if len(ok) == 0 {
+			continue
+		}
+		if pcs == nil {
+			faces = ok
+		} else {
+			faces = slices.DeleteFunc(faces, func(f int) bool { return !slices.Contains(ok, f) })
+		}
+		pcs = append(pcs, i)
+	}
+	if len(faces) == 0 {
+		return nil, nil, nil
+	}
+	return pcs, faces, nil
+}
+
+// valueOf is the value of the face a piece shows.
+func (t *Table) valueOf(p pieces.Piece) int {
+	for _, src := range t.rules.Pieces.Sources {
+		if src.ID == p.Source && p.Face >= 0 && p.Face < len(src.Faces) {
+			return src.Faces[p.Face].Value
+		}
+	}
+	return 0
 }
 
 func (t *Table) carryMove(in *MoveInput, v MoveVerbs, events *[]Event) error {

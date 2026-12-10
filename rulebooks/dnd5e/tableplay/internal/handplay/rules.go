@@ -29,11 +29,24 @@ const (
 	VerbTurn Verb = "turn"
 )
 
+// The picks a turn may make: which piece of the place it turns. A piece is read
+// by the value of the face it shows, never by the face's number.
+const (
+	// PickAny turns the piece at the index the mover gives.
+	PickAny = "any"
+	// PickHighest turns the piece showing the highest value (ties to the lower index).
+	PickHighest = "highest"
+	// PickLowest turns the piece showing the lowest value (ties to the lower index).
+	PickLowest = "lowest"
+)
+
 // MoveVerbs says what a move of the game does to the pieces. A move with no
 // MoveVerbs does nothing to them; Check refuses that unless the move is an ask.
 // From is one place for reveal, move and turn, and one or more for roll. AtLeast
 // is read by move only: the fewest pieces to pick, or all of them when From
-// holds fewer.
+// holds fewer. Pick and Faces are read by turn only: Pick says which piece the
+// move turns, and Faces (counting from 1, in the author's order) are the faces
+// it may turn it to (none listed: any face the piece has). (To is taken: it is the place a roll, reveal or move fills.)
 type MoveVerbs struct {
 	Move    string
 	Verb    Verb
@@ -41,6 +54,8 @@ type MoveVerbs struct {
 	To      string
 	Rest    string
 	AtLeast int
+	Pick    string `json:"pick,omitempty"`
+	Faces   []int  `json:"faces,omitempty"`
 }
 
 // Rules is a dice table's game: the pieces' rules, the game's definition, what
@@ -253,6 +268,30 @@ func noCountTests(at string, tests []game.Test) error {
 	return nil
 }
 
+// checkTurn refuses a turn that cannot work: an unknown or missing pick, or a
+// listed face the pieces' sources do not all have. No list is every face.
+func (r Rules) checkTurn(at string, v MoveVerbs) error {
+	switch v.Pick {
+	case PickAny, PickHighest, PickLowest:
+	case "":
+		return badRules("%s.Pick: a turn needs a pick: %s, %s or %s", at, PickAny, PickHighest, PickLowest)
+	default:
+		return badRules("%s.Pick %q is not one of %s, %s, %s", at, v.Pick, PickAny, PickHighest, PickLowest)
+	}
+	fewest := 0
+	for i, src := range r.Pieces.Sources {
+		if i == 0 || len(src.Faces) < fewest {
+			fewest = len(src.Faces)
+		}
+	}
+	for j, f := range v.Faces {
+		if f < 1 || f > fewest {
+			return badRules("%s.Faces[%d] %d is outside the faces 1..%d of the source", at, j, f, fewest)
+		}
+	}
+	return nil
+}
+
 func (r Rules) checkVerbs(i int, v MoveVerbs, places map[string]bool, moves map[string]game.Move, seen map[string]bool) error {
 	at := fmt.Sprintf("Verbs[%d]", i)
 	if _, ok := moves[v.Move]; !ok {
@@ -283,8 +322,14 @@ func (r Rules) checkVerbs(i int, v MoveVerbs, places map[string]bool, moves map[
 		if v.To != "" {
 			return badRules("%s.To: a turn moves nothing and takes no To place", at)
 		}
+		if err := r.checkTurn(at, v); err != nil {
+			return err
+		}
 	default:
 		return badRules("%s.Verb %q is not one of %s, %s, %s, %s", at, v.Verb, VerbRoll, VerbReveal, VerbMove, VerbTurn)
+	}
+	if v.Verb != VerbTurn && (v.Pick != "" || len(v.Faces) > 0) {
+		return badRules("%s: Pick and Faces belong to a turn, and this is a %s", at, v.Verb)
 	}
 	if v.Verb != VerbMove && (v.Rest != "" || v.AtLeast != 0) {
 		return badRules("%s: Rest and AtLeast belong to a move, and this is a %s", at, v.Verb)

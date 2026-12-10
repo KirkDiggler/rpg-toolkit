@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
@@ -314,6 +315,55 @@ func markedToWatchNext(data SittingData, table *handplay.Table, viewer string) b
 	return ok && held > 0
 }
 
+// turnsAFace is whether the move is one of the game's face-turning moves, as its
+// rules say (a move whose verb is a turn), not by what kind a cheat is called.
+func turnsAFace(rules handplay.Rules, move string) bool {
+	return slices.ContainsFunc(rules.Verbs, func(v handplay.MoveVerbs) bool {
+		return v.Move == move && v.Verb == handplay.VerbTurn
+	})
+}
+
+// holdsUses is whether the game keeps a `<name>-uses` score for the move: the
+// move is limited, and the Door pays its uses. The game's score is the record,
+// not the cheat's own field.
+func holdsUses(table *handplay.Table, move string) bool {
+	return slices.ContainsFunc(table.ScoreDefs(), func(d game.Score) bool { return d.Name == usesScore(move) })
+}
+
+// turnFlags sets the viewer's own seat's Turned (it has made any face-turning
+// move this hand) and TurnsLeft (the uses left across the allowed moves, when
+// every one of them is limited; nil when any is not, or the table allows none).
+// With one allowed move this is that move's count and limit.
+func turnFlags(seat *HandSeatView, settings Settings, table *handplay.Table) error {
+	allowed := allowedCheats(settings)
+	if len(allowed) == 0 {
+		return nil
+	}
+	member := core.EntityID(seat.Member)
+	left, limited := 0, true
+	for _, cheat := range allowed {
+		made, err := table.Score(madeScore(cheat.Name), member)
+		if err != nil {
+			return fmt.Errorf("tableplay: %w", err)
+		}
+		seat.Turned = seat.Turned || made > 0
+		if !holdsUses(table, cheat.Name) {
+			limited = false
+			continue
+		}
+		n, err := table.Score(usesScore(cheat.Name), member)
+		if err != nil {
+			return fmt.Errorf("tableplay: %w", err)
+		}
+		left += n
+	}
+	if limited {
+		seat.TurnsLeft = &left
+	}
+
+	return nil
+}
+
 // handMovesOf is the game's own list for a seat in the open hand.
 func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) ([]OfferedMove, error) {
 	hand, err := table.Hand()
@@ -334,9 +384,9 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %w", err)
 	}
-	// Turn makes the first cheat the table allows and no other, so that one is
-	// the only cheat offered.
-	made, _ := allowedCheat(data.Settings)
+	// Turn makes any cheat the table allows, by its name, so each is offered by
+	// its own name.
+	allowed := allowedCheats(data.Settings)
 	var out []OfferedMove
 	for _, name := range listed {
 		move := OfferedMove{Name: name, Sends: name}
@@ -345,17 +395,17 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 		if _, err := playableMove(data.Settings, name); data.Settings.Game.Authored != nil && err == nil {
 			move.Sends = movePlay
 		}
-		if cheat, ok := cheatNamed(data.Settings.Game, name); ok && cheat.Kind == cheatKindTurn {
-			if cheat.Name != made.Name {
+		if cheat, ok := cheatNamed(data.Settings.Game, name); ok && turnsAFace(rules, name) {
+			if !slices.ContainsFunc(allowed, func(c Cheat) bool { return c.Name == cheat.Name }) {
 				continue
 			}
 			move.Sends = cheatKindTurn
-			move.Pieces, move.Faces, _ = turnTargets(hand, string(member), data.Settings.Game.Rules.Sides)
+			move.Pieces, move.Faces, _ = table.TurnTargets(member, name)
 			move.Skill = cheat.Skill
 			if move.Skill == "" {
 				move.Skill = defaultCheatSkill
 			}
-			if cheat.UsesPerHand > 0 {
+			if holdsUses(table, name) {
 				left, err := table.Score(usesScore(name), member)
 				if err != nil {
 					return nil, fmt.Errorf("tableplay: %w", err)
@@ -457,19 +507,8 @@ func buildView(data SittingData, table *handplay.Table, purses map[string]int, w
 		}
 		if !who.all && who.viewer == seat.Member {
 			seat.Watching = watching(table, seat.Member)
-			if cheat, ok := allowedCheat(data.Settings); ok {
-				made, err := table.Score(madeScore(cheat.Name), core.EntityID(seat.Member))
-				if err != nil {
-					return View{}, fmt.Errorf("tableplay: %w", err)
-				}
-				seat.Turned = made > 0
-				if cheat.UsesPerHand > 0 {
-					left, err := table.Score(usesScore(cheat.Name), core.EntityID(seat.Member))
-					if err != nil {
-						return View{}, fmt.Errorf("tableplay: %w", err)
-					}
-					seat.TurnsLeft = &left
-				}
+			if err := turnFlags(&seat, data.Settings, table); err != nil {
+				return View{}, err
 			}
 		}
 		hv.Seats = append(hv.Seats, seat)
