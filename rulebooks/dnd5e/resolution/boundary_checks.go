@@ -114,7 +114,7 @@ func (m *boundaryMachine) rollCheck(ups []dnd5eEvents.FollowUp, i int, next func
 		return next(), nil
 	}
 
-	return answerSave(m.cast, m.roller, ups[i],
+	return answerSave(m.cast, m.roller, ups[i], "turn-end check",
 		func(rolled FollowUpOutcome) { m.rolled = append(m.rolled, rolled) },
 		func(context.Context) (Step, error) { return m.rollCheck(ups, i+1, next) })
 }
@@ -129,10 +129,10 @@ func (m *boundaryMachine) rollCheck(ups []dnd5eEvents.FollowUp, i int, next func
 // turn's end and for a hit alike. The save cannot stop to offer anything, as a
 // concentration check cannot: a save that would pose is refused by the driver.
 func answerSave(
-	cast *Participants, roller dice.Roller, up dnd5eEvents.FollowUp,
+	cast *Participants, roller dice.Roller, up dnd5eEvents.FollowUp, what string,
 	record func(FollowUpOutcome), next func(context.Context) (Step, error),
 ) (Step, error) {
-	source, err := turnEndCheckSource(up)
+	source, err := askedSaveSource(up, what)
 	if err != nil {
 		return nil, err
 	}
@@ -155,9 +155,10 @@ func answerSave(
 	}), nil
 }
 
-// turnEndCheckSource is what the saving throw says rolled it: what asked, which
+// askedSaveSource is what the saving throw says rolled it: what asked, which
 // is the cause's effect when it names one and the owner it would end otherwise.
-func turnEndCheckSource(up dnd5eEvents.FollowUp) (dnd5eEvents.RollSource, error) {
+// The noun names the asker in a refusal ("turn-end check", "follow-up").
+func askedSaveSource(up dnd5eEvents.FollowUp, what string) (dnd5eEvents.RollSource, error) {
 	ref := cloneCoreRef(up.Cause.EffectRef)
 	if ref == nil {
 		owner := up.OnSuccess.Owner
@@ -166,7 +167,7 @@ func turnEndCheckSource(up dnd5eEvents.FollowUp) (dnd5eEvents.RollSource, error)
 		}
 		parsed, err := core.ParseString(owner.ConditionRef)
 		if err != nil {
-			return dnd5eEvents.RollSource{}, fmt.Errorf("%w: turn-end check source: %v", ErrBadAction, err)
+			return dnd5eEvents.RollSource{}, fmt.Errorf("%w: %s source: %v", ErrBadAction, what, err)
 		}
 		ref = parsed
 	}

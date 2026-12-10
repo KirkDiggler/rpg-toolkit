@@ -156,7 +156,7 @@ func runFollowUps(
 			return nil, err
 		}
 
-		return answerSave(cast, roller, up, record, func(inner context.Context) (Step, error) {
+		return answerSave(cast, roller, up, "follow-up", record, func(inner context.Context) (Step, error) {
 			return runFollowUps(inner, cast, ups, i+1, roller, record, done)
 		})
 	}

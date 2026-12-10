@@ -47,7 +47,7 @@ func aSong(name string) string {
 		`"maintenance":[{"one_at_a_time":"song"},{"save_when":{"on":"hurt","ability":"charisma","dc":12,"ends_on":"failure"}}],"again":"ignored"}`
 }
 
-// aSongWithoutThatSave is the same song with no save asked of a hit.
+// aSongOnly is the same song with no save asked of a hit.
 func aSongOnly(name string) string {
 	return `{"name":"` + name + `","kept_by":"giver","changes":[{"advantage":"saves"}],` +
 		`"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"ignored"}`
@@ -112,7 +112,7 @@ func (s *GiveStatusTestSuite) namesOn(data *character.Data) []string {
 	return names
 }
 
-// bitten is what the wolf's bite on target hands back, with the d20s in the
+// bites is what the wolf's bite on target hands back, with the d20s in the
 // order they are rolled: the bite's, then each save the hit asks for, then the
 // bite's own rider.
 func (s *GiveStatusTestSuite) bites(fixtures *ContestDamageTestSuite, target string, hero, bard *character.Data, d20s ...int) *Output {
@@ -138,7 +138,7 @@ func (s *GiveStatusTestSuite) bitesOn(
 	}, newSurface(bus))
 }
 
-// struck is the strike outcome of a bite.
+// struckBy is the strike outcome of a bite.
 func (s *GiveStatusTestSuite) struckBy(out *Output) StrikeOutcome {
 	outcome, ok := out.Outcome.(StrikeOutcome)
 	s.Require().True(ok, "a bite is a strike, got %T", out.Outcome)
@@ -163,6 +163,16 @@ func (s *GiveStatusTestSuite) aCheckIsTold(fixtures *ContestDamageTestSuite) {
 	out := s.bites(fixtures, bardID, held.hero, held.bard, hitsAnyone, passesEverySave, passesEverySave)
 	s.Require().Len(out.ConcentrationChecks, 1, "a kept concentration is told as a check")
 	s.Equal(encounter.MemberID(bardID), out.ConcentrationChecks[0].Save.Saver)
+}
+
+// aBreakIsTold strikes a bard whose Constitution blessing the roll breaks, and
+// asserts the output tells it as a concentration break: the proof, for the test
+// that calls it, that ConcentrationBreaks holds one when one is made.
+func (s *GiveStatusTestSuite) aBreakIsTold(fixtures *ContestDamageTestSuite) {
+	held := s.bardKeeps(fixtures, [2]string{"proof", concentratesOn("Proof", "constitution")})
+	out := s.bites(fixtures, bardID, held.hero, held.bard, hitsAnyone, failsEverySave, passesEverySave)
+	s.Require().Len(out.ConcentrationBreaks, 1, "a failed concentration is told as a break")
+	s.Equal(encounter.MemberID(bardID), out.ConcentrationBreaks[0].Caster)
 }
 
 // TEST 1. Concentration on Wisdom: a Wisdom save against the hit's difficulty
@@ -214,19 +224,23 @@ func (s *GiveStatusTestSuite) TestASongIsReplacedOnlyByASong() {
 	fixtures := s.fixtures()
 	first := s.bardKeeps(fixtures, [2]string{"song-a", aSongOnly("Song A")})
 	s.Require().Equal([]string{"Song A"}, s.namesOn(first.hero))
+	s.Require().Equal([]string{"Song A"}, s.namesOn(first.bard), "the keeper keeps the song")
 
 	prayed := s.gives(fixtures, s.compiledAs("prayer", concentratesOn("Prayer", "wisdom")), bardID, first.hero, first.bard)
 	s.ElementsMatch([]string{"Song A", "Prayer"}, s.namesOn(prayed.hero), "a concentration giving does not replace a song")
+	s.ElementsMatch([]string{"Song A", "Prayer"}, s.namesOn(prayed.bard), "nor on the keeper")
 
 	second := s.gives(fixtures, s.compiledAs("song-b", aSongOnly("Song B")), bardID, prayed.hero, prayed.bard)
 	s.ElementsMatch([]string{"Prayer", "Song B"}, s.namesOn(second.hero), "a second song replaced the first")
+	s.ElementsMatch([]string{"Prayer", "Song B"}, s.namesOn(second.bard), "on the keeper too")
 }
 
 // TEST 3a. A song a hit may break, failed: it is gone from both sheets, the
 // roll is Charisma, and no check or break is told for it.
 func (s *GiveStatusTestSuite) TestAFailedSongSaveRemovesItAndIsNotToldAsConcentration() {
 	fixtures := s.fixtures()
-	s.aCheckIsTold(fixtures)
+	s.aCheckIsTold(fixtures) // gives ConcentrationChecks its positive
+	s.aBreakIsTold(fixtures) // gives ConcentrationBreaks its positive
 	held := s.bardKeeps(fixtures, [2]string{"song", aSong("Song")})
 	s.Require().Equal([]string{"Song"}, s.namesOn(held.bard))
 	s.Require().Equal([]string{"Song"}, s.namesOn(held.hero))
