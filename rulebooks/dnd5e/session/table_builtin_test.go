@@ -130,6 +130,8 @@ func TestAStatusALineAndTheGameBothGiveIsOneStatusHeldOnce(t *testing.T) {
 	_, err = s.play("alice", contestMove, 1)
 	require.NoError(t, err, "a creature that already holds it is neither refused nor folded")
 	require.Equal(t, 1, s.holdsStatus("alice", "Drunk"), "the game's giving is the same status: held once")
+	require.Len(t, recordStepsOf(t, s, tableplay.StepNothingApplied), 1, "the table records that nothing was applied")
+	require.Empty(t, recordStepsOf(t, s, tableplay.StepStatusRefused), "and it is no refusal")
 }
 
 func TestEveryBuiltinWordTheCompilerKnowsIsOneTheToolkitKnows(t *testing.T) {
@@ -142,11 +144,16 @@ func TestEveryBuiltinWordTheCompilerKnowsIsOneTheToolkitKnows(t *testing.T) {
 		_, err = dungeonspec.Load([]byte(site))
 		require.NoError(t, err, "the compiler takes the toolkit's word %q", word)
 	}
-	// and the compiler knows no word the toolkit does not: its refusal lists exactly the toolkit's.
+	// and the compiler knows no word the toolkit does not: its refusal is EXACTLY the
+	// sentence naming the toolkit's words, so a word either list gains alone fails here.
 	site := strings.Replace(tableSiteText(t, builtinSite("tipsy", tipsyBlock)...), "builtin: "+builtinWord, "builtin: no-such-game", 1)
 	_, err := dungeonspec.Load([]byte(site))
-	require.Error(t, err)
-	require.Contains(t, err.Error(), `"no-such-game" is not a built-in game: the built-in games are `+strings.Join(tableplay.BuiltinGames(), ", "))
+	var invalid *dungeonspec.ValidationError
+	require.ErrorAs(t, err, &invalid)
+	require.Contains(t, invalid.Errors, dungeonspec.FieldError{
+		Path:    "games.ladys-favor.builtin",
+		Message: `"no-such-game" is not a built-in game: the built-in games are ` + strings.Join(tableplay.BuiltinGames(), ", "),
+	})
 }
 
 func TestAContestTablesSessionReadCarriesTheScoresForASeatAndABystander(t *testing.T) {
@@ -184,4 +191,34 @@ func TestADiceTablesSessionReadCarriesNoScores(t *testing.T) {
 	for _, view := range got.Tables {
 		assert.Empty(t, view.Scores, view.ID)
 	}
+}
+
+// THE TWO ENDINGS OF A ROUND, both proven through the session. The built-in plays
+// the round out (a placeholder of ours); an authored definition may end the round
+// the moment one seat is left. alice fails first, so the difference is whether
+// bob, the one left, still drinks.
+
+func TestARoundThatStopsWhenOneSeatIsLeftPaysTheSurvivorWithNoFinalDrink(t *testing.T) {
+	s := newContestSceneWith(t, contestSeats{bob: true, stopAtOne: true})
+	require.Equal(t, 40, s.tablePot(), "positive first: two stakes are in")
+	s.dice.mark()
+	_, err := s.play("alice", contestMove, 1)
+	require.NoError(t, err)
+	require.Equal(t, []int{1}, s.dice.log, "only alice's save was rolled: bob drank no final drink")
+	require.Nil(t, mustView(t, s.sitting()).Hand, "the contest is over the moment one seat is left")
+	require.Equal(t, 120, s.coins("bob"), "bob takes the pot with no final drink")
+}
+
+func TestTheBuiltinContestPlaysTheRoundOutSoTheSurvivorStillDrinks(t *testing.T) {
+	s := newContestSceneWith(t, contestSeats{bob: true})
+	s.dice.mark()
+	_, err := s.play("alice", contestMove, 1)
+	require.NoError(t, err)
+	require.NotNil(t, mustView(t, s.sitting()).Hand, "the round is played out: the hand is still open")
+	require.Equal(t, "play", sendsOf(t, s, "bob")[contestMove], "bob, the one left, is offered his drink")
+	_, err = s.play("bob", contestMove, 15)
+	require.NoError(t, err)
+	require.Equal(t, []int{1, 15}, s.dice.log, "alice's save and then bob's were rolled")
+	require.Nil(t, mustView(t, s.sitting()).Hand, "and then the contest is over")
+	require.Equal(t, 120, s.coins("bob"))
 }
