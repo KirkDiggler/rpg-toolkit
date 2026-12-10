@@ -390,6 +390,9 @@ func TestEveryBeatHasAFamily(t *testing.T) {
 		// (no `view`) still folds to nothing.
 		encounter.BeatTable,
 		encounter.BeatRecognized, string(encounter.OutcomeBought), string(encounter.OutcomeSold),
+		// A status given while a landing's answer was carried out, not landed in
+		// its verb (rpg-project#1656): a trace for the author, told to nobody.
+		encounter.BeatStatusLandingCut,
 	} {
 		_, _, recordOnly := session.FamilyOfBeatForTest(kind)
 		require.True(t, recordOnly, "%s is record-only (R9)", kind)
