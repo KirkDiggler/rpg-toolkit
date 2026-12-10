@@ -249,7 +249,8 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 	if id == "" || id != in.ID {
 		return nil, refuse("", "a status needs an id without surrounding spaces")
 	}
-	top, err := object(in.Status, "the status", PlaceStatus)
+	lx := lex(in.AllowUnreleased)
+	top, err := lx.object(in.Status, "the status", PlaceStatus)
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +259,7 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 			return nil, err
 		}
 	}
-	c := &compiler{id: id, parts: map[string]any{}}
+	c := &compiler{id: id, parts: map[string]any{}, lx: lx}
 	if err := c.status(top); err != nil {
 		return nil, err
 	}
@@ -305,6 +306,9 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 
 // compiler gathers one status's library pieces.
 type compiler struct {
+	// lx is which words a refusal may name: the released ones only, unless the
+	// caller works below the line.
+	lx          lex
 	again       Again
 	id          string
 	name        string
@@ -331,7 +335,7 @@ type compiler struct {
 func (c *compiler) status(top map[string]jsontext.Value) error {
 	for word := range top {
 		if !isTopWord(word) {
-			return refuse(word, "the status: unknown word %s; one of: %s", word, topWords())
+			return refuse(word, "the status: unknown word %s; one of: %s", word, c.lx.topWords())
 		}
 	}
 	// The table says what is required: a word every status writes, and a word
@@ -417,7 +421,7 @@ func (c *compiler) holdsNothingRefusals(top map[string]jsontext.Value) error {
 func (c *compiler) holds(top map[string]jsontext.Value) error {
 	again, _ := lookup(PlaceAgain, wordAgain)
 	if _, written := top[wordAgain]; written || !c.mark {
-		answer, err := oneOf(again, top[wordAgain], wordAgain)
+		answer, err := c.lx.oneOf(again, top[wordAgain], wordAgain)
 		if err != nil {
 			return err
 		}
@@ -428,7 +432,7 @@ func (c *compiler) holds(top map[string]jsontext.Value) error {
 	}
 	if raw, ok := top[wordKeptBy]; ok {
 		kept, _ := lookup(PlaceStatus, wordKeptBy)
-		if _, err := oneOf(kept, raw, wordKeptBy); err != nil {
+		if _, err := c.lx.oneOf(kept, raw, wordKeptBy); err != nil {
 			return err
 		}
 		c.kept = true
@@ -466,7 +470,7 @@ func (c *compiler) act(raw jsontext.Value, path string, place Place) error {
 	if err := jsonv2.Unmarshal(raw, &written); err == nil {
 		e, ok := lookup(place, written)
 		if !ok {
-			return refuse(path, "%s: %q is not something done when given; one of: %s", path, written, wordsAt(place))
+			return refuse(path, "%s: %q is not something done when given; one of: %s", path, written, c.lx.wordsAt(place))
 		}
 		if e.shape != ShapeAlone {
 			return refuse(path, "%s: %s takes a value: write %s: <value>", path, written, written)
@@ -474,17 +478,17 @@ func (c *compiler) act(raw jsontext.Value, path string, place Place) error {
 		c.whenGiven = append(c.whenGiven, WhenGivenAct{Kind: WhenGivenKind(e.word)})
 		return nil
 	}
-	fields, err := object(raw, path, place)
+	fields, err := c.lx.object(raw, path, place)
 	if err != nil {
 		return err
 	}
 	if len(fields) != 1 {
-		return refuse(path, "%s: one act per entry; an act is one of: %s", path, wordsAt(place))
+		return refuse(path, "%s: one act per entry; an act is one of: %s", path, c.lx.wordsAt(place))
 	}
 	for word, value := range fields {
 		e, ok := lookup(place, word)
 		if !ok {
-			return refuse(path+"."+word, "%s.%s: not something done when given; one of: %s", path, word, wordsAt(place))
+			return refuse(path+"."+word, "%s.%s: not something done when given; one of: %s", path, word, c.lx.wordsAt(place))
 		}
 		// The kind IS the word matched: a when_given word names its own act.
 		act := WhenGivenAct{Kind: WhenGivenKind(e.word)}
@@ -546,7 +550,7 @@ func text(raw jsontext.Value, path string) (string, error) {
 }
 
 func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
-	fields, err := object(raw, path, place)
+	fields, err := c.lx.object(raw, path, place)
 	if err != nil {
 		return err
 	}
@@ -556,7 +560,7 @@ func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
 			continue
 		}
 		if _, ok := lookup(place, word); !ok {
-			return refuse(path+"."+word, "%s.%s: not a change; a change is one of: %s", path, word, changeKinds())
+			return refuse(path+"."+word, "%s.%s: not a change; a change is one of: %s", path, word, c.lx.changeKinds())
 		}
 		if kind != "" {
 			return refuse(path, "%s: one change per entry, got %s and %s", path, kind, word)
@@ -564,7 +568,7 @@ func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
 		kind = word
 	}
 	if kind == "" {
-		return refuse(path, "%s: names no change; a change is one of: %s", path, changeKinds())
+		return refuse(path, "%s: names no change; a change is one of: %s", path, c.lx.changeKinds())
 	}
 	e, _ := lookup(place, kind)
 	at := path + "." + kind
@@ -573,7 +577,7 @@ func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
 	var edge *rollEdge
 	switch kind {
 	case wordAdvantage, wordDisadvantage:
-		v, err := oneOf(e, fields[kind], at)
+		v, err := c.lx.oneOf(e, fields[kind], at)
 		if err != nil {
 			return err
 		}
@@ -582,7 +586,7 @@ func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
 		whenWords = v.when
 		edge = &rollEdge{word: kind, value: v.word}
 	case wordResistance:
-		types, err := listOf(e, fields[kind], at)
+		types, err := c.lx.listOf(e, fields[kind], at)
 		if err != nil {
 			return err
 		}
@@ -590,7 +594,7 @@ func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
 		part["params"] = map[string]any{"types": types}
 		whenWords = changeWhen[kind]
 	case wordCannot:
-		what, err := listOf(e, fields[kind], at)
+		what, err := c.lx.listOf(e, fields[kind], at)
 		if err != nil {
 			return err
 		}
@@ -610,7 +614,7 @@ func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
 	}
 	if raw, ok := fields[wordWhen]; ok {
 		whenEntry, _ := lookup(place, wordWhen)
-		guard, err := when(raw, path+"."+wordWhen, kind, whenWords, whenEntry.holds)
+		guard, err := c.lx.when(raw, path+"."+wordWhen, kind, whenWords, whenEntry.holds)
 		if err != nil {
 			return err
 		}
@@ -661,13 +665,13 @@ func (c *compiler) cancels(edge *rollEdge, guard any, path string) error {
 	return nil
 }
 
-func when(raw jsontext.Value, path, kind string, allowed []string, place Place) (map[string]any, error) {
-	fields, err := object(raw, path, place)
+func (l lex) when(raw jsontext.Value, path, kind string, allowed []string, place Place) (map[string]any, error) {
+	fields, err := l.object(raw, path, place)
 	if err != nil {
 		return nil, err
 	}
 	if len(fields) == 0 {
-		return nil, refuse(path, "%s: is empty; leave it out, or name one of: %s", path, wordsAt(place))
+		return nil, refuse(path, "%s: is empty; leave it out, or name one of: %s", path, l.wordsAt(place))
 	}
 	words := make([]string, 0, len(fields))
 	for word := range fields {
@@ -678,7 +682,7 @@ func when(raw jsontext.Value, path, kind string, allowed []string, place Place) 
 	for _, word := range words {
 		e, ok := lookup(place, word)
 		if !ok {
-			return nil, refuse(path+"."+word, "%s.%s: not a when word; one of: %s", path, word, wordsAt(place))
+			return nil, refuse(path+"."+word, "%s.%s: not a when word; one of: %s", path, word, l.wordsAt(place))
 		}
 		if !slices.Contains(allowed, word) {
 			can := "nothing: it takes no when"
@@ -687,7 +691,7 @@ func when(raw jsontext.Value, path, kind string, allowed []string, place Place) 
 			}
 			return nil, refuse(path+"."+word, "%s.%s: %s cannot be narrowed by %s; it can use %s", path, word, kind, word, can)
 		}
-		v, err := oneOf(e, fields[word], path+"."+word)
+		v, err := l.oneOf(e, fields[word], path+"."+word)
 		if err != nil {
 			return nil, err
 		}
@@ -705,17 +709,17 @@ func when(raw jsontext.Value, path, kind string, allowed []string, place Place) 
 }
 
 func (c *compiler) rule(raw jsontext.Value, path string, place Place) error {
-	fields, err := object(raw, path, place)
+	fields, err := c.lx.object(raw, path, place)
 	if err != nil {
 		return err
 	}
 	if len(fields) != 1 {
-		return refuse(path, "%s: one rule per entry; a rule is one of: %s", path, wordsAt(place))
+		return refuse(path, "%s: one rule per entry; a rule is one of: %s", path, c.lx.wordsAt(place))
 	}
 	for word, value := range fields {
 		e, ok := lookup(place, word)
 		if !ok {
-			return refuse(path+"."+word, "%s.%s: not a maintenance rule; one of: %s", path, word, wordsAt(place))
+			return refuse(path+"."+word, "%s.%s: not a maintenance rule; one of: %s", path, word, c.lx.wordsAt(place))
 		}
 		key := fmt.Sprintf("ends-%d", len(c.maintenance))
 		if word == wordTurnsHalve {
@@ -746,7 +750,7 @@ func (c *compiler) rule(raw jsontext.Value, path string, place Place) error {
 			}
 			continue
 		}
-		v, err := oneOf(e, value, path+"."+word)
+		v, err := c.lx.oneOf(e, value, path+"."+word)
 		if err != nil {
 			return err
 		}
@@ -788,7 +792,7 @@ func (c *compiler) notItself(given, path string) error {
 // endsAfterGiven reads an ends_after_given object: the id of what it waits
 // for, which need not exist here, and a number of its holder's turns.
 func (c *compiler) endsAfterGiven(e entry, raw jsontext.Value, path string) error {
-	fields, err := object(raw, path, e.holds)
+	fields, err := c.lx.object(raw, path, e.holds)
 	if err != nil {
 		return err
 	}
@@ -799,7 +803,7 @@ func (c *compiler) endsAfterGiven(e entry, raw jsontext.Value, path string) erro
 	slices.Sort(written)
 	for _, word := range written {
 		if _, ok := lookup(e.holds, word); !ok {
-			return refuse(path+"."+word, "%s.%s: not a word of %s; one of: %s", path, word, e.word, wordsAt(e.holds))
+			return refuse(path+"."+word, "%s.%s: not a word of %s; one of: %s", path, word, e.word, c.lx.wordsAt(e.holds))
 		}
 	}
 	turnsEntry, _ := lookup(e.holds, wordTurns)
@@ -903,12 +907,12 @@ func (c *compiler) library() (json.RawMessage, error) {
 
 // object decodes an author's object, refusing anything else and any repeated
 // key.
-func object(raw json.RawMessage, path string, place Place) (map[string]jsontext.Value, error) {
+func (l lex) object(raw json.RawMessage, path string, place Place) (map[string]jsontext.Value, error) {
 	var fields map[string]jsontext.Value
 	if err := jsonv2.Unmarshal(raw, &fields); err != nil || fields == nil {
-		words := wordsAt(place)
+		words := l.wordsAt(place)
 		if place == PlaceStatus {
-			words = topWords()
+			words = l.topWords()
 		}
 		at := path
 		if place == PlaceStatus {
@@ -940,28 +944,28 @@ func number(e entry, raw jsontext.Value, path string) (int, error) {
 	return n, nil
 }
 
-func oneOf(e entry, raw jsontext.Value, path string) (value, error) {
+func (l lex) oneOf(e entry, raw jsontext.Value, path string) (value, error) {
 	var word string
 	if err := jsonv2.Unmarshal(raw, &word); err != nil {
-		return value{}, refuse(path, "%s: must be one of: %s", path, e.valueWords())
+		return value{}, refuse(path, "%s: must be one of: %s", path, l.valueWords(e))
 	}
 	v, ok := e.valueOf(word)
 	if !ok {
-		return value{}, refuse(path, "%s: %q is not one of: %s", path, word, e.valueWords())
+		return value{}, refuse(path, "%s: %q is not one of: %s", path, word, l.valueWords(e))
 	}
 	return v, nil
 }
 
-func listOf(e entry, raw jsontext.Value, path string) ([]string, error) {
+func (l lex) listOf(e entry, raw jsontext.Value, path string) ([]string, error) {
 	var words []string
 	if err := jsonv2.Unmarshal(raw, &words); err != nil || len(words) == 0 {
-		return nil, refuse(path, "%s: must be a non-empty list of: %s", path, e.valueWords())
+		return nil, refuse(path, "%s: must be a non-empty list of: %s", path, l.valueWords(e))
 	}
 	out := make([]string, 0, len(words))
 	for i, word := range words {
 		v, ok := e.valueOf(word)
 		if !ok {
-			return nil, refuse(fmt.Sprintf("%s[%d]", path, i), "%s[%d]: %q is not one of: %s", path, i, word, e.valueWords())
+			return nil, refuse(fmt.Sprintf("%s[%d]", path, i), "%s[%d]: %q is not one of: %s", path, i, word, l.valueWords(e))
 		}
 		if slices.Contains(out, v.to) {
 			return nil, refuse(fmt.Sprintf("%s[%d]", path, i), "%s[%d]: %q is listed twice", path, i, word)
@@ -985,7 +989,7 @@ func saveAbility(save *UntilSave) (string, error) {
 	e, _ := lookup(PlaceWhen, wordAbility)
 	v, ok := e.valueOf(save.Ability)
 	if !ok {
-		return "", refuse("", "until.save.ability: %q is not one of: %s", save.Ability, e.valueWords())
+		return "", refuse("", "until.save.ability: %q is not one of: %s", save.Ability, allWords.valueWords(e))
 	}
 	if save.DC < UntilSaveDCMin || save.DC > UntilSaveDCMax {
 		return "", refuse("", "until.save.dc: must be a whole number from %d to %d", UntilSaveDCMin, UntilSaveDCMax)
