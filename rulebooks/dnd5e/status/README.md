@@ -152,7 +152,7 @@ in `status`; words inside a `changes` entry are in `change`; and so on.
 | `ends_when_given` (an id) | maintenance rule | kind `end_when_given` ([`end_parts.go`](../effects/end_parts.go)) | held back |
 | `ends_after_given` (`status`, `turns`) | maintenance rule | kind `end_after_given` ([`end_after_given_part.go`](../effects/end_after_given_part.go)) | held back |
 | `turns_halve_when_given` (an id) | maintenance rule | names the id on the `duration` part ([`duration_part.go`](../effects/duration_part.go)); no part of its own | held back |
-| `concentration` (value `constitution`) | maintenance rule | kind `concentration` ([`concentration_part.go`](../effects/concentration_part.go)), no parameters; whoever holds the giving's own record concentrates | held back |
+| `concentration` (value: one of the six abilities, as `constitution`, `wisdom`) | maintenance rule | kind `concentration` ([`concentration_part.go`](../effects/concentration_part.go)); `constitution` is no parameter, any other ability is the one parameter `ability`; whoever holds the giving's own record concentrates | held back |
 | `heal`, `fade_out`, `words`, `rounds`, `relocate`, `fade_in` | when given | acts in `CompileOutput.WhenGiven`; no part. The resolution runs `heal`; the caller runs the rest | released |
 
 A status writes `name` and then takes one of three shapes:
@@ -353,8 +353,8 @@ what to look for, and which story shows it happening.
 - A count of turns on the world's clock or on a table's turns. A count follows
   its holder's turn ends, which happen in a fight.
 - A second giving restarting a count of turns.
-- Concentration beyond a Constitution saving throw: the word takes one value
-  and is held back; the part is unchanged.
+- A difficulty an author sets for concentration: it is always 10 or half the
+  damage, the higher. The word is held back.
 - An ending about the receiver of a status kept up by its giver.
 - The rulebook's other conditions that have a ref and no behaviour yet (for
   example frightened and incapacitated).

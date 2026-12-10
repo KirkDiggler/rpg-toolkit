@@ -144,7 +144,7 @@ func (s *statusSuite) TestAllWordsHoldsTheReleasedTableAndExactlyTheHeldBackMore
 		"maintenance rule turns_halve_when_given", "status kept_by", "maintenance rule concentration",
 	}, moreRows)
 	s.ElementsMatch([]string{
-		"change cannot=act", "change cannot=notice", "change cannot=speak", "maintenance rule ends_on=hurt", "status kept_by=giver", "maintenance rule concentration=constitution",
+		"change cannot=act", "change cannot=notice", "change cannot=speak", "maintenance rule ends_on=hurt", "status kept_by=giver", "maintenance rule concentration=strength", "maintenance rule concentration=dexterity", "maintenance rule concentration=constitution", "maintenance rule concentration=intelligence", "maintenance rule concentration=wisdom", "maintenance rule concentration=charisma",
 	}, moreValues)
 }
 

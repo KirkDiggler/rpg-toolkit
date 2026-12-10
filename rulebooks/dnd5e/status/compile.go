@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 )
 
@@ -774,14 +775,22 @@ func (c *compiler) rule(raw jsontext.Value, path string, place Place) error {
 // written once, so a library never meets the second claim first.
 func (c *compiler) concentrates(e entry, raw jsontext.Value, path string) error {
 	at := path + "." + wordConcentration
-	if _, err := c.lx.oneOf(e, raw, at); err != nil {
+	save, err := c.lx.oneOf(e, raw, at)
+	if err != nil {
 		return err
 	}
 	if c.concentration != "" {
 		return refuse(at, "%s: concentration is already written at %s; a status is kept up by concentration once", at, c.concentration)
 	}
 	c.concentration = path
-	c.parts["concentration"] = map[string]any{"kind": "concentration"}
+	part := map[string]any{"kind": "concentration"}
+	if save.to != string(abilities.CON) {
+		// Constitution is what the part asks for when it is told nothing, so it
+		// is written as nothing: the library is what it was before another save
+		// could be named.
+		part["params"] = map[string]any{"ability": save.to}
+	}
+	c.parts["concentration"] = part
 	c.maintenance = append(c.maintenance, "concentration")
 	return nil
 }
