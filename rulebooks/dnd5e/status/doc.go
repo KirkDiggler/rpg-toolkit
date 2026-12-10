@@ -8,7 +8,8 @@
 // say — that changes what a player or an NPC can do (advantage on Charisma
 // checks, resistance to fire, a bonus to damage), with rules for how long it
 // stays (until the run ends, until the next rest). An author writes it with
-// four words: name, changes, maintenance and again.
+// four top-level words: name, changes, maintenance and again, and the words
+// inside them.
 //
 // A status may instead be only what it does when given: write name and
 // a when_given of at least one act and no changes, and the status holds nothing. It writes no
@@ -37,7 +38,24 @@
 // one. Compile returns these as [WhenGivenAct]s for the caller to run; nothing
 // here runs them.
 //
-// The four top-level words are settled; the words inside them are still
-// placeholders. Both are recorded at
-// https://github.com/KirkDiggler/rpg-project/issues/1024.
+// # Held-back words
+//
+// Some words are built in the rules and not yet released to sites: the
+// maintenance words ends_when_given, ends_after_given and
+// turns_halve_when_given, the ends_on value hurt, the cannot values act,
+// notice and speak, and the status word kept_by. [Words] lists only released
+// words, and [Compile] refuses a held-back word unless its input sets
+// AllowUnreleased. [HeldBackWords] returns the list; releasing a word is
+// deleting its line from it.
+//
+// # The giver's numbers
+//
+// Three numbers belong to the one who gives a status, not to the status, and
+// are not words: [Until].Rounds, [Until].Turns and [Until].Save, set on
+// [CompileInput].Until. Each adds one ending to the ones the status writes.
+//
+// The README beside this file is the way in: every word, what it compiles to,
+// the stories under testdata/stories, and an order to read the code in. The
+// architecture page docs/architecture/components/rulebook-dnd5e-status-effects.md
+// follows one status from its words to its ending.
 package status

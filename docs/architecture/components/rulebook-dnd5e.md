@@ -49,7 +49,7 @@ imports remain appropriate for authoring rulebook content and character data.
 | `combatabilities/` | Attack, Dash, Disengage, Dodge, Hide, Move | Medium — `move.go` minimally tested |
 | `combat/actions/` | Inert shared definitions, typed attack profiles, validation, deep clones | High |
 | `features/` | Feature loader for dnd5e features | High — Rage, SecondWind, MartialArts, etc. |
-| `conditions/` | Condition loader + all named conditions | High — loader test, individual condition tests |
+| `conditions/` | Condition loader + all named conditions | High — loader test, individual condition tests; statuses, parts and the giving: `rulebook-dnd5e-status-effects.md` |
 | `initiative/` | Legacy initiative tracker; `play/clock` owns current time/turn membership | High |
 | `saves/` | Saving throw resolution | Medium |
 | `skills/` | Skill check resolution | Medium |

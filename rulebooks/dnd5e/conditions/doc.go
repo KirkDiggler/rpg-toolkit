@@ -21,4 +21,17 @@
 //
 // [Initiative] reads both: the rules first, then the held effects, each with
 // its source.
+//
+// # A giving, and who holds what
+//
+// A status given is one giving: the giving's own record, which carries what
+// ends it, and one record per receiver, which carries what it changes. Both
+// are a [LinkedCondition], with the role LinkedCoordinator or LinkedRecipient.
+// [BindDefinition] says who holds which: the giver for a status kept up by its
+// giver, the receiver otherwise. [DescribeCondition] reads a held record back
+// in words. The rulebook's Blessed, Baned and Poisoned are written in Go from
+// the same parts an author's words compile to.
+//
+// docs/architecture/components/rulebook-dnd5e-status-effects.md follows one
+// status from its words to its ending.
 package conditions
