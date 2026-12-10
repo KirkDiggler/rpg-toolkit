@@ -123,7 +123,16 @@ func TestAGamesWordsAreRefusedByNameAtEveryDoor(t *testing.T) {
 		{"a blank one", `"words": {"pot": {"one": "   "}}`, "the game's `one` form for the pot is blank"},
 		{"a one with white space before it", `"words": {"pot": {"one": " kitty"}}`, "has white space at its start or end"},
 		{"a one with white space after it", `"words": {"pot": {"one": "kitty "}}`, "has white space at its start or end"},
-		{"an article followed by a tab", `"words": {"pot": {"one": "the\tkitty"}}`, "begins with an article"},
+		{"an article followed by a tab", `"words": {"pot": {"one": "the\tkitty"}}`, "holds a character that cannot be shown"},
+		{"an a with two spaces after its article", `"words": {"hand": {"one": "round", "many": "rounds", "a": "a  round"}}`, "after its article"},
+		{"an a with a second article", `"words": {"hand": {"one": "round", "many": "rounds", "a": "a the round"}}`, "after its article"},
+		{"an a with nothing after its article", `"words": {"hand": {"one": "round", "many": "rounds", "a": "a "}}`, "after its article"},
+		{"a line break inside a word", `"words": {"pot": {"one": "kit\nty"}}`, "holds a character that cannot be shown"},
+		{"a tab inside a word", `"words": {"pot": {"one": "kit\tty"}}`, "holds a character that cannot be shown"},
+		{"a lone zero-width space", `"words": {"pot": {"one": "\u200b"}}`, "holds a character that cannot be shown"},
+		{"a zero-width space after an article", `"words": {"pot": {"one": "the\u200bkitty"}}`, "holds a character that cannot be shown"},
+		{"a byte order mark", `"words": {"button": {"one": "\ufefffirst pour"}}`, "holds a character that cannot be shown"},
+		{"a control character in an a form", `"words": {"hand": {"one": "round", "many": "rounds", "a": "a rou\u0007nd"}}`, "holds a character that cannot be shown"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
