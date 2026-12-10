@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
@@ -378,6 +379,12 @@ func checkWords(words map[string]Forms) error {
 			}
 		}
 		for _, form := range []struct{ key, word string }{{"one", forms.One}, {"many", forms.Many}, {"a", forms.A}} {
+			if slices.ContainsFunc([]rune(form.word), func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }) {
+				return fmt.Errorf("the game's `%s` form for the %s, %q, holds a character that cannot be shown (a line break, a tab, a zero-width space or the like): write plain letters", form.key, thing, form.word)
+			}
+			if form.key == "a" {
+				continue // judged after its article, below
+			}
 			switch {
 			case form.word != "" && strings.TrimSpace(form.word) == "":
 				return fmt.Errorf("the game's `%s` form for the %s is blank: write the word, or leave the form out", form.key, thing)
@@ -405,8 +412,21 @@ func checkWords(words map[string]Forms) error {
 				return fmt.Errorf("the game's word %q for the %s begins with an article, and the table's sentence keeps its own: write the bare noun in `%s`", form.word, thing, form.key)
 			}
 		}
-		if forms.A != "" && !strings.HasPrefix(forms.A, "a ") && !strings.HasPrefix(forms.A, "an ") {
-			return fmt.Errorf("the game's `a` form for the %s, %q, does not begin with a lower-case \"a \" or \"an \": write the word as it follows an article, as \"a round\"", thing, forms.A)
+		if forms.A != "" {
+			rest, ok := strings.CutPrefix(forms.A, "a ")
+			if !ok {
+				rest, ok = strings.CutPrefix(forms.A, "an ")
+			}
+			switch {
+			case !ok:
+				return fmt.Errorf("the game's `a` form for the %s, %q, does not begin with a lower-case \"a \" or \"an \": write the word as it follows an article, as \"a round\"", thing, forms.A)
+			case strings.TrimSpace(rest) == "":
+				return fmt.Errorf("the game's `a` form for the %s, %q, has no word after its article: write the word as it follows an article, as \"a round\"", thing, forms.A)
+			case rest != strings.TrimSpace(rest):
+				return fmt.Errorf("the game's `a` form for the %s, %q, has white space after its article beyond the one space, or at its end: write the word as \"a round\"", thing, forms.A)
+			case beginsWithArticle(rest):
+				return fmt.Errorf("the game's `a` form for the %s, %q, has a second article after its article: write the bare noun after the one article, as \"a round\"", thing, forms.A)
+			}
 		}
 	}
 
