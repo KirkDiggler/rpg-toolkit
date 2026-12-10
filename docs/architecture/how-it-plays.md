@@ -139,7 +139,7 @@ Why this is drawn now, before it runs:
 
 ---
 
-## UC-3 — A player palms a die at a table · SHIPPED @ toolkit main (rpg-api dev serves rules v0.298.4 / session v0.276.14)
+## UC-3 — A player palms a die at a table · SHIPPED @ rules v0.298.9 (rpg-api dev serves rules v0.298.4 / session v0.276.14)
 
 Lady's Favor, written at a site. Alice's roll is under her cup and she palms one die. `palm` is the game's own move, written `does: { turn: cup, pick: any, to: [3, 1] }`, `asks: { skill: sleight-of-hand }`, `pays: { palm-uses: 1 }`. The structural map of the same path is [table-games.md](components/table-games.md).
 
@@ -195,7 +195,7 @@ What each hop proves:
 
 ---
 
-## UC-4 — A drinker fails a save · SHIPPED @ toolkit main (rpg-api dev serves rules v0.298.4 / session v0.276.14)
+## UC-4 — A drinker fails a save · SHIPPED @ rules v0.298.9 (rpg-api dev serves rules v0.298.4 / session v0.276.14)
 
 The drinking contest, written at a site. It has no pieces. Its one move is `drink: { onYourTurn: true, asks: { save: constitution }, sets: drinks, outBelow: dc }`, and its effect is `on: [{ moment: ask_failed, move: drink, to: the_player, give: { status: tipsy } }]`. The table has no code for this game. It plays on the verb `Play`, which makes any move this kind of game offers, and on table code every game shares.
 
@@ -235,7 +235,7 @@ What each hop proves:
 - **6: a change is asked before the roll.** If the host would not give the status, the move is refused with nothing rolled.
 - **8–9: the total is public and the working is private.** Everyone sees the seat, the move and the total. Only the roller sees the working. For a guard the working is record only.
 - **10–11: the game judges, not the table.** `outBelow: dc` is the game's own rule. The table records what the game did.
-- **12: a status is a request like any other, and the table gives one shape of effect.** The table never builds a status. It asks the host, which asks the rulebook. It gives an effect only for `ask_failed` to `the_player`, once the failed ask has put the seat out. A host that refuses after the roll does not undo the failed save: the save stands, and the record says why.
+- **12: a status is a request like any other, and the table gives one shape of effect.** The table never builds a status. It asks the host, which asks the rulebook. It gives an effect only for `ask_failed` to `the_player` naming the move, once the failed ask has put the seat out. A host that refuses after the roll does not undo the failed save: the save stands, and the record says why.
 - **13: the guards drink inside Bram's request.** A game with no pieces has no cup to wait under, so each guard's go is played inside the verb. Each guard makes the first move the game offers him that the table can make.
 - **14: when every seat fails in one round, nobody wins.** The hand is voided and the kitty carries to the next hand.
 - **Next hand:** the disadvantage comes from the status on Bram's sheet. Neither the game nor the table knows of it. It is pinned by `TestAStatusAGameGivesRollsTheNextTableSaveAtDisadvantage` (`session/table_game_given_effect_test.go`).
