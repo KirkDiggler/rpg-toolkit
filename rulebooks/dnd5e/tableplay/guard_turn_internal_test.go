@@ -7,37 +7,40 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 )
 
-// The readings of "worst": the worst-scoring die turns to the best-scoring
-// face; ties between dice go to the lower index, ties between faces to the
-// lower face; a die already as good as the best face is nothing to improve.
-func TestWorstToBestReadings(t *testing.T) {
-	low := tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}
-	high := tablegame.Rules{Dice: 3, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 3, 4, 5, 6}}
-	tie := tablegame.Rules{Dice: 3, Sides: 6, KeepAtLeast: 1, FaceScores: []int{5, 5, 1, 1, 3, 3}, Low: true}
+// Rewritten on purpose (S24b): worstToBest is gone, and a row names its own pick
+// and faces. The readings of a row's make on the cup [3 3 5 2 6] of the fixture
+// (face scores 1 2 0 4 5 6, so the 3 is worth 0): the die the pick chooses by
+// value (ties to the lower index) and the first listed face it is not already
+// showing; `any` takes the first die that shows none of the listed faces; and
+// nothing when there is nothing to do. Every face list is a placeholder of ours.
+func TestARowTargetReadings(t *testing.T) {
+	w, _ := cheatInside(t, "ana", 0)
+	rolled, err := w.rolledFaces("ana")
+	require.NoError(t, err)
+	require.Equal(t, []int{3, 3, 5, 2, 6}, rolled, "positive first: the cup is as the fixture says")
 	for name, tc := range map[string]struct {
-		rules      tablegame.Rules
-		rolled     []int
-		index, to  int
-		turnsAtAll bool
+		rule        MakeRule
+		rolled      []int
+		index, face int
+		ok          bool
 	}{
-		"low: the highest score is the worst, to the face scoring 0": {low, []int{3, 2, 6, 1}, 2, 3, true},
-		"two dice tie for worst: the lower index":                    {low, []int{6, 3, 6}, 0, 3, true},
-		"high: the lowest score is the worst, to the top face":       {high, []int{4, 1, 5}, 1, 6, true},
-		"two faces tie for best: the lower face":                     {tie, []int{1, 2, 5}, 0, 3, true},
-		"the worst die is already the best score: nothing":           {low, []int{3, 3, 3}, 0, 0, false},
-		"a tie with the best face scores nothing to improve":         {tie, []int{3, 4, 3}, 0, 0, false},
-		"no dice: nothing": {low, nil, 0, 0, false},
+		"highest by value is the 6, to the first listed":               {MakeRule{PickHighest, []int{3, 1}}, rolled, 4, 3, true},
+		"lowest by value is the first 3 (worth 0), to the next listed": {MakeRule{PickLowest, []int{3, 1}}, rolled, 0, 1, true},
+		"lowest to a list that does not start on its face":             {MakeRule{PickLowest, []int{4}}, rolled, 0, 4, true},
+		"any takes the first die not showing a listed face":            {MakeRule{PickAny, []int{3}}, rolled, 2, 3, true},
+		"any with every die on a listed face does nothing":             {MakeRule{PickAny, []int{3, 5, 2, 6}}, rolled, 0, 0, false},
+		"the die already shows the only listed face: nothing":          {MakeRule{PickLowest, []int{3}}, rolled, 0, 0, false},
+		"no dice: nothing": {MakeRule{PickLowest, []int{3}}, nil, 0, 0, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			index, face, ok := worstToBest(tc.rules, tc.rolled)
-			require.Equal(t, tc.turnsAtAll, ok)
+			index, face, ok, err := w.rowTarget("ana", "Palm", tc.rolled, tc.rule)
+			require.NoError(t, err)
+			require.Equal(t, tc.ok, ok)
 			if ok {
 				require.Equal(t, tc.index, index, "the die")
-				require.Equal(t, tc.to, face, "the face")
+				require.Equal(t, tc.face, face, "the face")
 			}
 		})
 	}
