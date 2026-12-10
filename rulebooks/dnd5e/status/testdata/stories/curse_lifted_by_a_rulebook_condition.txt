@@ -1,0 +1,20 @@
+A status that waits for a condition of the rules: Alice is knocked prone, and the curse is lifted.
+
+Alice is given Cursed.
+  Cursed: disadvantage on attacks. It ends when its holder is given prone. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    Cursed: disadvantage on attacks. Ends when its holder is given prone.
+  Bob holds: nothing.
+Alice rests.
+  Alice holds:
+    Cursed: disadvantage on attacks. Ends when its holder is given prone.
+  Bob holds: nothing.
+Alice is given Prone.
+  Cursed ends on Alice: given prone.
+  Alice holds:
+    Prone: A prone creature's attacks have disadvantage; attacks against it from within 5 feet have advantage, otherwise disadvantage.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)

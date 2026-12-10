@@ -75,6 +75,7 @@ var sayTable = map[generic.KindName]func(PartDeclaration, *PartInfo) (SayPartOut
 	},
 	KindLapse:           func(PartDeclaration, *PartInfo) (SayPartOutput, error) { return ends(lapseWords), nil },
 	KindEndOn:           sayEndOn,
+	KindEndWhenGiven:    sayEndWhenGiven,
 	KindRollModifier:    sayRollModifier,
 	KindHitPointMaximum: sayHitPointMaximum,
 	KindInitiativeBonus: sayInitiative,
@@ -253,6 +254,14 @@ func sayEndOn(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
 		return SayPartOutput{}, fmt.Errorf("ending on %q has no words", params.Beat)
 	}
 	return ends(words), nil
+}
+
+func sayEndWhenGiven(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
+	params, err := parseEndWhenGiven(d)
+	if err != nil {
+		return SayPartOutput{}, err
+	}
+	return ends("when its holder is given " + params.Given), nil
 }
 
 // sayNarrowing says the facts a guard narrows a change by, in the words the

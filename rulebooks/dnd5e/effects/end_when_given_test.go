@@ -1,0 +1,153 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package effects_test
+
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/events"
+	fx "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	dndfx "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
+	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+)
+
+// A part that ends its status when its holder is given another, by name
+// (rpg-project#1675).
+
+// someone is an entity a condition can be given to.
+type someone string
+
+func (e someone) GetID() string            { return string(e) }
+func (e someone) GetType() core.EntityType { return "character" }
+
+// given is a condition as the rules give one: the ref it names itself by and,
+// when a site's status wrote it, the origin that says which status it is.
+type given struct {
+	ref    core.Ref
+	origin *dndevents.ConditionOrigin
+}
+
+func (g *given) Ref() *core.Ref                                { r := g.ref; return &r }
+func (g *given) IsApplied() bool                               { return true }
+func (g *given) Apply(context.Context, events.EventBus) error  { return nil }
+func (g *given) Remove(context.Context, events.EventBus) error { return nil }
+func (g *given) ToJSON() (json.RawMessage, error)              { return json.RawMessage(`{}`), nil }
+
+// givenStatus is a site's status given: the carrier condition every site
+// status lands as, with the status's own id on its origin.
+type givenStatus struct{ given }
+
+func (g *givenStatus) ConditionOrigin() dndevents.ConditionOrigin { return *g.origin }
+
+func siteStatus(id string) dndevents.ConditionBehavior {
+	origin := dndevents.ConditionOrigin{Ref: core.Ref{Module: "site", Type: "statuses", ID: id}, EntityID: "site"}
+	return &givenStatus{given{ref: core.Ref{Module: "dnd5e", Type: "conditions", ID: "linked-effects"}, origin: &origin}}
+}
+
+func rulebookCondition(id string) dndevents.ConditionBehavior {
+	return &given{ref: core.Ref{Module: "dnd5e", Type: "conditions", ID: id}}
+}
+
+func (s *partsSuite) givenAssembly(params string, reasons *[]string) *fx.Assembly {
+	assembly, err := fx.Assemble(fx.AssemblyInput{Key: "application-1", Parts: []fx.PartInput{s.bind(partInput("ends-0", dndfx.KindEndWhenGiven, params))},
+		Lifecycle: fx.AssemblyLifecycle{End: func(_ context.Context, _ events.EventBus, end fx.AssemblyEnd) error {
+			*reasons = append(*reasons, end.Reason)
+			return nil
+		}}})
+	s.Require().NoError(err)
+	return assembly
+}
+
+func (s *partsSuite) give(bus events.EventBus, to string, condition dndevents.ConditionBehavior) {
+	s.Require().NoError(dndevents.ConditionAppliedTopic.On(bus).Publish(context.Background(),
+		dndevents.ConditionAppliedEvent{Target: someone(to), Condition: condition}))
+}
+
+// The holder is given a site's status by the id the part names: it ends, and
+// the reason names what it heard.
+func (s *partsSuite) TestAPartEndsWhenItsHolderIsGivenTheStatusItNames() {
+	var reasons []string
+	assembly := s.givenAssembly(`{"given":"kathys-blessing"}`, &reasons)
+	bus := events.NewEventBus()
+	s.Require().NoError(assembly.Apply(context.Background(), bus))
+
+	s.give(bus, "maintainer", siteStatus("kathys-blessing"))
+
+	s.Equal([]string{"given_kathys-blessing"}, reasons)
+}
+
+// Only the one it names: another status is heard and passes, and the named one
+// after it still ends the part, so the list is exactly one reason.
+func (s *partsSuite) TestAPartEndsOnlyForTheOneItNames() {
+	var reasons []string
+	assembly := s.givenAssembly(`{"given":"kathys-blessing"}`, &reasons)
+	bus := events.NewEventBus()
+	s.Require().NoError(assembly.Apply(context.Background(), bus))
+
+	s.give(bus, "maintainer", siteStatus("a-different-blessing"))
+	s.True(assembly.IsApplied(), "a different status given leaves the part attached")
+	s.give(bus, "maintainer", siteStatus("kathys-blessing"))
+
+	s.Equal([]string{"given_kathys-blessing"}, reasons)
+}
+
+// Only its own holder: the named status given to someone else is heard and
+// passes; given to the holder, it ends the part.
+func (s *partsSuite) TestAPartHearsOnlyItsOwnHolder() {
+	var reasons []string
+	assembly := s.givenAssembly(`{"given":"kathys-blessing"}`, &reasons)
+	bus := events.NewEventBus()
+	s.Require().NoError(assembly.Apply(context.Background(), bus))
+
+	s.give(bus, "someone-else", siteStatus("kathys-blessing"))
+	s.True(assembly.IsApplied(), "the named status given to another leaves the part attached")
+	s.give(bus, "maintainer", siteStatus("kathys-blessing"))
+
+	s.Equal([]string{"given_kathys-blessing"}, reasons)
+}
+
+// A rulebook condition is named by the id its ref carries.
+func (s *partsSuite) TestAPartEndsWhenItsHolderIsGivenARulebookCondition() {
+	var reasons []string
+	assembly := s.givenAssembly(`{"given":"dodging"}`, &reasons)
+	bus := events.NewEventBus()
+	s.Require().NoError(assembly.Apply(context.Background(), bus))
+
+	s.give(bus, "maintainer", rulebookCondition("prone"))
+	s.True(assembly.IsApplied(), "another rulebook condition leaves the part attached")
+	s.give(bus, "maintainer", rulebookCondition("dodging"))
+
+	s.Equal([]string{"given_dodging"}, reasons)
+}
+
+// A part attached after the status was given never hears that giving.
+func (s *partsSuite) TestAPartDoesNotHearWhatWasGivenBeforeItWasAttached() {
+	var reasons []string
+	assembly := s.givenAssembly(`{"given":"kathys-blessing"}`, &reasons)
+	bus := events.NewEventBus()
+	s.give(bus, "maintainer", siteStatus("kathys-blessing"))
+	s.Require().NoError(assembly.Apply(context.Background(), bus))
+	s.True(assembly.IsApplied())
+
+	s.give(bus, "maintainer", siteStatus("kathys-blessing"))
+
+	s.Equal([]string{"given_kathys-blessing"}, reasons, "only the giving after it was attached ended it")
+}
+
+func (s *partsSuite) TestAGivenPartIsRefusedWithoutAName() {
+	for params, says := range map[string]string{
+		`{}`:                  `end_when_given requires the name of the status it waits for`,
+		`{"given":""}`:        `end_when_given requires the name of the status it waits for`,
+		`{"given":"  "}`:      `end_when_given requires the name of the status it waits for`,
+		`{"given":"a","x":1}`: `json: cannot unmarshal JSON string into Go effects.endWhenGivenParams: unknown object member name "x"`,
+	} {
+		_, err := dndfx.BindPart(partInput("ends-0", dndfx.KindEndWhenGiven, params))
+		s.Require().Error(err, params)
+		s.Equal(says, err.Error(), params)
+	}
+	_, err := dndfx.BindPart(partInput("ends-0", dndfx.KindEndWhenGiven, `{"given":"kathys-blessing"}`))
+	s.Require().NoError(err, "the same part with its name binds")
+}

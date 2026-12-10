@@ -176,7 +176,13 @@ func (b *bench) told() {
 // is two held records (the changing parts sit on one, the ending parts on the
 // other), so the words of every record of one name are joined.
 func (b *bench) holds(who string) {
-	type said struct{ does, ends, left []string }
+	type said struct {
+		does, ends, left []string
+		// readable is whether the condition is read part by part; detail is what
+		// the rules say of one that is not.
+		readable bool
+		detail   string
+	}
 	var names []string
 	byName := map[string]*said{}
 	add := func(into *[]string, words []string) {
@@ -190,7 +196,8 @@ func (b *bench) holds(who string) {
 		d := b.describe(c)
 		s, ok := byName[d.Display.Name]
 		if !ok {
-			s = &said{}
+			_, linked := c.(*conditions.LinkedCondition)
+			s = &said{readable: linked, detail: d.Display.Detail}
 			byName[d.Display.Name] = s
 			names = append(names, d.Display.Name)
 		}
@@ -205,9 +212,17 @@ func (b *bench) holds(who string) {
 	b.say(1, "%s holds:", who)
 	for _, name := range names {
 		s := byName[name]
+		// "changes nothing" is said only of a condition read part by part whose
+		// parts say nothing; one that cannot be read so is said by what the
+		// rules say of it, or by the plain fact that it cannot be read here.
 		does := "changes nothing"
-		if len(s.does) > 0 {
+		switch {
+		case len(s.does) > 0:
 			does = strings.Join(s.does, "; ")
+		case !s.readable && s.detail != "":
+			does = strings.TrimSuffix(s.detail, ".")
+		case !s.readable:
+			does = "a condition of the rules; its parts cannot be read here"
 		}
 		line := name + ": " + does + "."
 		if len(s.ends) > 0 {
@@ -313,6 +328,21 @@ func givesLibrary(who, statusName, id, library string) step {
 	return func(b *bench) {
 		b.say(0, "%s is given %s.", who, statusName)
 		b.give(who, &status.CompileOutput{Name: statusName, Library: json.RawMessage(library), DefinitionID: id})
+		b.told()
+	}
+}
+
+// givesRulebook gives a condition the rulebook's own code makes, by its id, as
+// the rules give one: made from its ref and handed to the holder's sheet.
+func givesRulebook(who, id string) step {
+	return func(b *bench) {
+		ref := core.Ref{Module: "dnd5e", Type: "conditions", ID: id}
+		made, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{
+			Ref: ref.String(), MemberID: b.sheets[who].GetID(), SourceRef: "dnd5e:features:story"})
+		require.NoError(b.t, err)
+		b.say(0, "%s is given %s.", who, b.describe(made.Condition).Display.Name)
+		require.NoError(b.t, dndevents.ConditionAppliedTopic.On(b.bus).Publish(b.ctx, dndevents.ConditionAppliedEvent{
+			Target: b.sheets[who], Source: dndevents.ConditionSourceFeature, Condition: made.Condition}))
 		b.told()
 	}
 }

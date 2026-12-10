@@ -22,6 +22,8 @@ const (
 	KindLapse generic.KindName = "lapse"
 	// KindEndOn supplies explicit holder-event endings independently of concentration.
 	KindEndOn generic.KindName = "end_on"
+	// KindEndWhenGiven ends the status when its holder is given the one named.
+	KindEndWhenGiven generic.KindName = "end_when_given"
 
 	beatMembersChanged machine.Beat     = "members_changed"
 	factApplication    machine.FactName = "application.id"
@@ -34,6 +36,52 @@ const (
 type endOnParams struct {
 	Beat   machine.Beat `json:"beat"`
 	Reason string       `json:"reason"`
+}
+
+// endWhenGivenParams is the one thing an end_when_given part holds: the id of
+// the status or condition it waits for, as an author writes it in `status:`.
+type endWhenGivenParams struct {
+	Given string `json:"given"`
+}
+
+func parseEndWhenGiven(declaration PartDeclaration) (endWhenGivenParams, error) {
+	if declaration.OnTerminal != generic.EndApplication && declaration.OnTerminal != generic.EndAttachment {
+		return endWhenGivenParams{}, fmt.Errorf("end policy must end its attachment or application")
+	}
+	params, err := decodeParams[endWhenGivenParams](jsontext.Value(declaration.Params))
+	if err != nil {
+		return endWhenGivenParams{}, err
+	}
+	if strings.TrimSpace(params.Given) == "" {
+		return endWhenGivenParams{}, fmt.Errorf("end_when_given requires the name of the status it waits for")
+	}
+	return params, nil
+}
+
+// bindEndWhenGivenPart ends its status when ITS HOLDER is given the one named.
+// The part subscribes when it is bound, after the giving that holds its status
+// has been published, so it hears only what is given after it is held.
+func bindEndWhenGivenPart(in *BindPartInput) (boundPart, error) {
+	params, err := parseEndWhenGiven(in.Declaration)
+	if err != nil {
+		return boundPart{}, err
+	}
+	return boundPart{recipe: endPartRecipe(in.Ref, machine.Transition{
+		On: BeatConditionGiven, About: Holder, To: partStateEnded, Reason: "given_" + params.Given,
+		When: &machine.Guard{Fact: &machine.FactLeaf{Name: factGivenCondition, Op: machine.OpEq, Value: machine.StringScalar(params.Given)}},
+	})}, nil
+}
+
+func validateEndWhenGivenPart(declaration PartDeclaration) error {
+	_, err := parseEndWhenGiven(declaration)
+	return err
+}
+
+func inspectEndWhenGivenPart(in *InspectPartInput) (*PartInfo, error) {
+	if _, err := parseEndWhenGiven(in.Declaration); err != nil {
+		return nil, err
+	}
+	return inspectEmptyPartState(in.Snapshot)
 }
 
 func endPartRecipe(ref core.Ref, transition machine.Transition) machine.Recipe {
@@ -123,6 +171,34 @@ func inspectEmptyPartState(snapshot generic.Snapshot) (*PartInfo, error) {
 		return nil, fmt.Errorf("end policy requires known state and an explicit empty bag")
 	}
 	return &PartInfo{}, nil
+}
+
+// The status ref a site's statuses are given under: a condition carrying it
+// on its origin is the site's status of that id.
+const (
+	siteStatusModule = "site"
+	siteStatusType   = "statuses"
+)
+
+// givenIdentity is which status or condition a ConditionAppliedEvent gave, as
+// an author writes it in `status: <id>`: the id on the origin of a site's
+// status (every site status lands as the same carrier condition, so its own
+// ref cannot say which), and for any other condition the id of its ref.
+func givenIdentity(e dndevents.ConditionAppliedEvent) (string, bool) {
+	if e.Condition == nil {
+		return "", false
+	}
+	if provider, ok := e.Condition.(dndevents.ConditionOriginProvider); ok {
+		origin := provider.ConditionOrigin()
+		if origin.Ref.Module == siteStatusModule && origin.Ref.Type == siteStatusType && origin.Ref.ID != "" {
+			return origin.Ref.ID, true
+		}
+	}
+	ref := e.Condition.Ref()
+	if ref == nil || ref.ID == "" {
+		return "", false
+	}
+	return ref.ID, true
 }
 
 func membershipFact(kind machine.ScalarKind, read func(dndevents.ApplicationMembersChangedEvent) any) machine.FactSpec {
