@@ -345,8 +345,31 @@ func (c *checker) act(where string, a Act) {
 		n++
 		c.key(where, "add key", a.Add.Key, KindInt)
 	}
+	if a.Scale != nil {
+		n++
+		c.scale(where, a.Scale)
+	}
 	if n != 1 {
 		c.failf("%s: act sets %d fields, want exactly 1", where, n)
+	}
+}
+
+// scale checks a scale act: a declared integer key, a times and an over of at
+// least 1, and a rounding that is one of the two words.
+func (c *checker) scale(where string, a *ScaleAct) {
+	c.key(where, "scale key", a.Key, KindInt)
+	if a.Times < 1 {
+		c.failf("%s: scale times is %d, want at least 1", where, a.Times)
+	}
+	if a.Over < 1 {
+		c.failf("%s: scale over is %d, want at least 1", where, a.Over)
+	}
+	switch a.Round {
+	case RoundDown, RoundUp:
+	case "":
+		c.failf("%s: scale round is missing, want %q or %q", where, RoundDown, RoundUp)
+	default:
+		c.failf("%s: scale round %q is neither %q nor %q", where, a.Round, RoundDown, RoundUp)
 	}
 }
 
