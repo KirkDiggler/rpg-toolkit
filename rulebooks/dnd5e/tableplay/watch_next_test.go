@@ -60,9 +60,13 @@ func TestWatchBetweenHandsMarksTheNextHand(t *testing.T) {
 	require.ErrorIs(t, err, tableplay.ErrNotSeated)
 	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "cy"})
 	require.NoError(t, err)
-	_, err = watchAs(late.Data, "cy", w.checker)
-	require.ErrorIs(t, err, tableplay.ErrNoHand, "cy has not sat at the game, which holds no mark for him")
 	require.Equal(t, calls, w.checker.calls(), "every refusal comes before any roll")
+	// A NEWCOMER MAY MARK TOO (rpg-project#1664; this was ErrNoHand): Sit seats him at
+	// the game, so it holds his mark. It rolls nothing.
+	newcomer, err := watchAs(late.Data, "cy", w.checker)
+	require.NoError(t, err, "cy sat at the game when he sat at the table")
+	require.Equal(t, 1, scoreOf(t, newcomer.Data, "watch-next", "cy"))
+	require.Equal(t, calls, w.checker.calls(), "and marking rolls nothing")
 }
 
 func offersWatch(t *testing.T, data tableplay.SittingData, viewer string) bool {
