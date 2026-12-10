@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
@@ -97,6 +98,107 @@ func (s equipmentSeam) Conditions(
 	}
 
 	return out, nil
+}
+
+// COMPILE-TIME PROOF that the seam answers the encounter's optional question
+// beside Conditions. The encounter asks it by a type assertion on the value
+// installed as the conditions seam, so it must be a method of THIS type.
+var _ encounter.StatusShows = equipmentSeam{}
+
+// StatusShows reports what each of the given members' bodies show because of
+// the statuses it holds: from the character sheet's own answer
+// ([character.Character.SeenAs]) for a player, and the monster sheet's
+// ([monster.Monster.SeenAs]) for a creature. The activity is the first of the
+// sheet's Body, which the rules already chose (the status given last); the
+// visuals are every Drawn visual, in the rules' order.
+//
+// ONLY ABOUT WHO WAS ASKED, for the reason [equipmentSeam.Equipment] gives, and
+// TRUTH that is not told who is looking: the composition snapshots it into
+// each observer's sight testimony and never reads it live.
+//
+// # Who is left out
+//
+// A member left out of the answer shows nothing, which is also what a member
+// holding no such status is. A door (KindWorld), a player whose sheet is not
+// found, a monster with no sheet in this session record, a sheet holding no
+// conditions, and a sheet that cannot be read are all left out: refusing an
+// unreadable sheet is not this seam's job (every path that loads it to play
+// is strict and refuses it there), and a refusal here would fail every sight
+// refresh of an unrelated verb. A member who shows nothing is never given an
+// empty entry.
+func (s equipmentSeam) StatusShows(
+	members []encounter.MemberID,
+) (map[encounter.MemberID]encounter.StatusShown, error) {
+	out := make(map[encounter.MemberID]encounter.StatusShown, len(members))
+
+	for _, id := range members {
+		name := string(id)
+		kind, ok := s.kinds[name]
+		if !ok {
+			return nil, fmt.Errorf(
+				"status shows member %q has no roster kind: %w", name, ErrInvalidSession)
+		}
+
+		var seen *conditions.SeenAsOutput
+		switch kind {
+		case encounter.KindWorld:
+			continue
+		case encounter.KindMonster:
+			sheet, found := npcSheet(s.data, name)
+			if !found || len(sheet.Conditions) == 0 {
+				continue
+			}
+			loaded, loadErr := loadMonsterForSheet(s.ctx, sheet)
+			if loadErr != nil {
+				continue
+			}
+			answer, seenErr := loaded.SeenAs()
+			if seenErr != nil {
+				continue
+			}
+			seen = answer
+		case encounter.KindPlayer:
+			data, fetchErr := s.sheets.load(s.ctx, "character", name)
+			if fetchErr != nil {
+				if errors.Is(fetchErr, ErrNoCharacter) {
+					continue
+				}
+				return nil, fetchErr
+			}
+			loaded, loadErr := character.Load(s.ctx, data)
+			if loadErr != nil {
+				continue
+			}
+			answer, seenErr := loaded.SeenAs()
+			if seenErr != nil {
+				continue
+			}
+			seen = answer
+		default:
+			return nil, fmt.Errorf(
+				"status shows member %q has unknown roster kind %q: %w", name, kind, ErrInvalidSession)
+		}
+
+		if shown := statusShownFrom(seen); shown.Activity != "" || len(shown.Visuals) > 0 {
+			out[id] = shown
+		}
+	}
+
+	return out, nil
+}
+
+// statusShownFrom reads a sheet's answer to how it is seen as what the
+// encounter takes: the activity is the first of Body (the one that plays, the
+// rules already chose it), and the visuals are every Drawn visual in order.
+func statusShownFrom(seen *conditions.SeenAsOutput) encounter.StatusShown {
+	var shown encounter.StatusShown
+	if len(seen.Body) > 0 {
+		shown.Activity = seen.Body[0].Activity
+	}
+	for _, drawn := range seen.Drawn {
+		shown.Visuals = append(shown.Visuals, drawn.Visual)
+	}
+	return shown
 }
 
 // seenConditions reports what a sheet's stored conditions name themselves by,
