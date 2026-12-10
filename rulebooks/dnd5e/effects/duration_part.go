@@ -79,9 +79,7 @@ func bindDurationPart(in *BindPartInput) (boundPart, error) {
 	active := recipe.States[partStateActive]
 	for _, name := range params.HalvedBy {
 		// A giving is heard once: by the recipient's record, not the coordinator's.
-		given := machine.Guard{All: []machine.Guard{
-			{Fact: &machine.FactLeaf{Name: factGivenCondition, Op: machine.OpEq, Value: machine.StringScalar(name)}},
-			{Fact: &machine.FactLeaf{Name: factGivenCoordinatorRecord, Op: machine.OpEq, Value: machine.BoolScalar(false)}}}}
+		given := givenAsRecipient(name)
 		active.Transitions = append(active.Transitions,
 			machine.Transition{On: BeatConditionGiven, About: Holder, To: partStateEnded, Reason: "given_" + name,
 				When: &machine.Guard{All: []machine.Guard{given,
