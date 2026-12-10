@@ -45,6 +45,9 @@ const (
 	TableMoveWatch TableMoveKind = "watch"
 	// TableMoveTurn turns one die under the member's own cup.
 	TableMoveTurn TableMoveKind = "turn"
+	// TableMovePlay makes a move of the table's game by the game's own offered name
+	// (Move): the one generic kind, so no game has a kind of its own.
+	TableMovePlay TableMoveKind = "play"
 	// TableMovePlayOn is the nudge: any member seated as a player sends it once
 	// a guard's wait under the cup has ended, and the table plays on. Nothing
 	// due, it changes nothing and is no refusal.
@@ -64,6 +67,9 @@ type TableMoveInput struct {
 	Kind TableMoveKind
 	// Picks are the dice kept, counted from 0 into the roll (keep only).
 	Picks []int
+	// Move is the game's own name for the move a play makes (play only), as the
+	// table's offers name it. Never read for any other kind.
+	Move string
 	// Index and Face are the die turned and the face it is turned to (turn
 	// only): Index counts from 0 into the roll showing.
 	Index, Face int
@@ -154,6 +160,17 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	return m.tableMove(ctx, in, m.playTableMove)
 }
 
+// logFaults writes each fault the table handed back as ONE structured line at
+// error level: the kind of the change, the member it was for, the move and the
+// cause. THE CAUSE IS FOR THE HOST'S LOG AND NOBODY ELSE: the record carries only
+// the table's fixed sentence, and no act, story or read ever carries the error.
+func (m *Manager) logFaults(table string, faults []tableplay.Fault) {
+	for _, fault := range faults {
+		m.log().Error("table host fault",
+			"table_id", table, "kind", fault.Kind, "member", fault.Member, "move", fault.Move, "cause", fault.Err)
+	}
+}
+
 // contextFault is the first fault the table handed back that is a context
 // ending, or nil. THE SESSION'S DECISION ON A FAULT (rpg-project#1652): the table
 // has already written a fixed sentence and left the failed save standing, because
@@ -213,6 +230,10 @@ func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableV
 		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, wordsNotATableMove))
 	case len(in.Picks) > 0 && in.Kind != TableMoveKeep:
 		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, wordsPicksOnlyOnAKeep))
+	case in.Move != "" && in.Kind != TableMovePlay:
+		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, wordsMoveNameOnlyOnAPlay))
+	case in.Kind == TableMovePlay && in.Move == "":
+		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, wordsNoMoveNamed))
 	}
 
 	scope, err := m.openForChangeBy(ctx, "table_move", in.Session, in.Member)
@@ -303,6 +324,7 @@ func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableV
 	if err := out.statuses.failure(); err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
+	m.logFaults(in.Table, out.faults)
 	if err := contextFault(out.faults); err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
@@ -429,7 +451,7 @@ func dealtBeforeRollsWereCounted(sitting tableplay.SittingData) bool {
 // needsATime is whether a move is judged by, or stamps, the host's clock.
 func needsATime(kind TableMoveKind) bool {
 	switch kind {
-	case TableMoveRoll, TableMoveShow, TableMoveDeal, TableMoveKeep, TableMoveLeave, TableMovePlayOn:
+	case TableMoveRoll, TableMoveShow, TableMoveDeal, TableMoveKeep, TableMoveLeave, TableMovePlayOn, TableMovePlay:
 		return true
 	}
 	return false
@@ -439,7 +461,7 @@ func needsATime(kind TableMoveKind) bool {
 func knownTableMove(kind TableMoveKind) bool {
 	switch kind {
 	case TableMoveSit, TableMoveLeave, TableMoveSitOut, TableMoveSitIn,
-		TableMoveDeal, TableMoveRoll, TableMoveKeep, TableMoveShow, TableMoveWatch, TableMoveTurn, TableMovePlayOn:
+		TableMoveDeal, TableMoveRoll, TableMoveKeep, TableMoveShow, TableMoveWatch, TableMoveTurn, TableMovePlayOn, TableMovePlay:
 		return true
 	}
 	return false
@@ -559,6 +581,16 @@ func (m *Manager) playTableMove(
 		if o, err = tableplay.Keep(ctx, &tableplay.KeepInput{
 			Data: sitting, Member: in.Member, Picks: in.Picks, Roller: dice, At: in.At, Teller: teller,
 			Host: host,
+		}); err == nil {
+			data, steps, wallets, faults = o.Data, o.Steps, o.Wallets, o.Faults
+		}
+	case TableMovePlay:
+		// A GAME'S OWN MOVE, BY THE NAME THE TABLE OFFERED IT: the one generic kind.
+		// tableplay refuses a name that is not offered to this member now (never the
+		// client's word for it), before anything is rolled.
+		var o *tableplay.PlayOutput
+		if o, err = tableplay.Play(ctx, &tableplay.PlayInput{
+			Data: sitting, Member: in.Member, Move: in.Move, At: in.At, Teller: teller, Host: host,
 		}); err == nil {
 			data, steps, wallets, faults = o.Data, o.Steps, o.Wallets, o.Faults
 		}
@@ -729,6 +761,7 @@ func (m *Manager) leaveTables(
 			if err := seams.statuses.failure(); err != nil {
 				return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 			}
+			m.logFaults(scope.data.Tables[i].Settings.ID, out.Faults)
 			if err := contextFault(out.Faults); err != nil {
 				return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 			}

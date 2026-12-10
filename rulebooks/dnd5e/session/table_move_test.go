@@ -14,6 +14,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"os"
 	"slices"
 	"strings"
@@ -117,6 +118,8 @@ type tableScene struct {
 	lastNudge *session.TableMoveOutput
 	// live, when set, keeps every act the host publishes as a commit lands.
 	live *actCapture
+	// logger, when set, is the host's logger.
+	logger *slog.Logger
 }
 
 func tableSiteText(t *testing.T, pairs ...string) string {
@@ -179,7 +182,7 @@ func (s *tableScene) manager() {
 		acts = s.live
 	}
 	s.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: acts, Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: acts, Seats: newFakeSeats(), Logger: s.logger,
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: s.turnDriver(), Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
 	})
