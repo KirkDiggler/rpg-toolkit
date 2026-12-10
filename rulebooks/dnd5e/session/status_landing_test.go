@@ -45,9 +45,7 @@ func newLandingScene(t *testing.T, more ...string) *disScene {
 		"apply_status: { status: steady, to: speaker }", "apply_status: { status: steady, to: spoken_to }",
 		sparringStatesWas, sparringStatesNow,
 	}
-	if len(more) == 2 {
-		changes = append(changes, more...)
-	}
+	changes = append(changes, more...)
 
 	return newDisScene(t, session.Driver(), changes...)
 }
@@ -141,4 +139,59 @@ func TestATablesStatusLandsOnTheDrinkersMachine(t *testing.T) {
 
 	require.True(t, s.guardHolds("guard-2", contestStatus), "guard-2 failed his save and holds the status")
 	require.Equal(t, "loud", state(), "and his own machine heard of it in the same verb")
+}
+
+// A STATUS ANOTHER CREATURE'S MACHINE GIVES lands too (the review's probe,
+// rpg-toolkit#2915): guard-1's machine, on seeing the sparrer (neutral to the
+// garrison; the party is allied with it), gives it `steady` on entering
+// `giving`. The status is made due in the verb's body and given at commit; the
+// sparrer's own machine must hear of it in that verb, as it does when a line
+// gives it. What stops a give-land-give chain is the one pass per verb: a status
+// given while a landing's answers are carried out is taken in as seen, so it
+// lands no further moment in that verb; the sparrer's own `loud` here gives
+// nothing, and the pass ends.
+const guardGivesWhatItSees = `behaviorDefinitions:
+  giving-policy:
+    recipe:
+      ref: site:behaviors:giving-policy
+      initial: watching
+      states:
+        watching:
+          transitions:
+            - on: seen
+              when: { fact: { name: stance, op: eq, value: neutral } }
+              to: giving
+              reason: it saw the sparrer
+        giving:
+          transitions:
+            - { on: time, to: watching, reason: it is done }
+            - { on: turn, to: watching, reason: it is done }
+    outcomes:
+      giving:
+        - apply_status: { status: steady, to: the_one_named }
+`
+
+func newMachineGivesScene(t *testing.T) *disScene {
+	t.Helper()
+
+	return newLandingScene(t,
+		"behaviorDefinitions:\n  sparring-policy:", guardGivesWhatItSees+"  sparring-policy:",
+		"  - between: [garrison, party]\n    stance: neutral\n",
+		"  - between: [garrison, party]\n    stance: allied\n  - between: [garrison, sparrers]\n    stance: neutral\n",
+		"      guard-1:\n        faction: garrison\n        options:\n          - use: the-curses\n",
+		"      guard-1:\n        faction: garrison\n        options:\n          - use: the-curses\n        behaviors:\n          - id: policy\n            use: giving-policy\n        behaviorState: policy\n")
+}
+
+func TestAStatusAnotherCreaturesMachineGivesLandsOnTheReceiversMachine(t *testing.T) {
+	s := newMachineGivesScene(t)
+	require.Equal(t, "calm", s.machineStateOf("sparrer"), "positive first: the sparrer starts calm and holds nothing")
+	require.Empty(t, s.statusesOf("sparrer"))
+
+	for i := 0; i < 3 && len(s.statusesOf("sparrer")) == 0; i++ {
+		_, err := s.mgr.Wait(context.Background(), &session.WaitInput{Session: s.run, Member: "alice"})
+		require.NoError(t, err)
+	}
+
+	require.Equal(t, []string{"steady"}, s.statusesOf("sparrer"), "guard-1's machine gave it the status")
+	require.Equal(t, "loud", s.machineStateOf("sparrer"), "and the sparrer's own machine heard of it in that verb")
 }
