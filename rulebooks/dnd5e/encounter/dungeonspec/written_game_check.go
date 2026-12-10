@@ -163,7 +163,17 @@ func (c *writtenCheck) piecesAndPlaces() {
 }
 
 func (c *writtenCheck) scoreValues() {
+	// The table counts each face-turning move it plays under a name of its own.
+	turned := map[string]string{}
+	for _, name := range c.moves {
+		if d := c.game.Moves[name].Does; d != nil && d.Turn != "" {
+			turned[name+"-made"] = name
+		}
+	}
 	for _, id := range c.scores {
+		if move, own := turned[id]; own {
+			c.add(c.p+".scores."+id, fmt.Sprintf("`%s` is the table's own count of the face-turning move `%s`: name this score something else", id, move))
+		}
 		score, at := c.game.Scores[id], c.p+".scores."+id
 		if slices.Contains(tableOwnScores, id) {
 			c.add(at, fmt.Sprintf("`%s` is a score the table keeps for itself: name this score something else", id))
