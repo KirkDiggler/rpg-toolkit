@@ -172,3 +172,33 @@ func TestASittingSavedBeforeThisBuildHoldsNoGameAndDealsTheSameBytes(t *testing.
 	require.NotNil(t, sat.Data.Play.Game, "a Sit on it makes the game")
 	require.True(t, offersWatch(t, sat.Data, "ana"), "and every seat holds his mark then")
 }
+
+// TestASeatTakenMidHandMayMarkHisWatchOnceThatHandEnds: cy sits while a hand is
+// open and is not in it; when it ends, with nobody else sitting, he is offered
+// Watch for the next hand and his mark is taken, and it is his alone. Leaving
+// drops it.
+func TestASeatTakenMidHandMayMarkHisWatchOnceThatHandEnds(t *testing.T) {
+	w := newWaiting(t, "")
+	mid, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: w.data, Member: "cy"})
+	require.NoError(t, err)
+	require.True(t, offersWatch(t, mid.Data, "ana"), "positive first: during the hand, ana is offered the ordinary watch")
+
+	ended, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: mid.Data, Host: tableplay.HostOf(nil, w.door, nil)})
+	require.NoError(t, err)
+	require.True(t, offersWatch(t, ended.Data, "ana"), "positive first: a seat that played is offered it, as the hand ends")
+	require.True(t, offersWatch(t, ended.Data, "cy"), "and so is the seat taken mid-hand, with nobody else sitting")
+	marked, err := watchAs(ended.Data, "cy", w.checker)
+	require.NoError(t, err)
+	require.Equal(t, 1, scoreOf(t, marked.Data, "watch-next", "cy"))
+	for _, viewer := range []string{"ana", "bo", "zed", ""} {
+		theirs, err := tableplay.ViewFor(marked.Data, viewer, allKinds)
+		require.NoError(t, err)
+		require.False(t, theirs.WatchingNext, "the mark is his alone: viewer %q", viewer)
+	}
+
+	left, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: marked.Data, Member: "cy", Host: tableplay.HostOf(nil, w.door, nil), Roller: threes{}})
+	require.NoError(t, err)
+	back, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: left.Data, Member: "cy"})
+	require.NoError(t, err)
+	require.Zero(t, scoreOf(t, back.Data, "watch-next", "cy"), "leaving dropped it")
+}
