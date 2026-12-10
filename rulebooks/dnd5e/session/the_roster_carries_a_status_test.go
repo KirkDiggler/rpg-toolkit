@@ -310,15 +310,20 @@ func TestAPlayerWhoCannotSeeTheGuardIsToldNoSightChangeAboutHim(t *testing.T) {
 	require.Empty(t, s.toldSightChangeAbout("carol", "guard-1", carolFrom), "carol is told nothing about him")
 }
 
-// Amendment 1: today's behaviour for a status that shows NOTHING. The re-check
-// runs for any change of what is held, so the watcher is told the same sight
-// change naming the member when it is given and when it ends; it must not
-// change (this pins it).
-func TestAStatusThatShowsNothingStillTellsWhoSeesTheHolderASightChange(t *testing.T) {
+// Amendment 1: today's behaviour for a status that shows NOTHING, GIVEN (its
+// ending is not proven here). The re-check runs for any change of what is
+// held, so the watcher is told the same sight change naming the member as for
+// a status that shows; it must not change (this pins it). The sparring guard
+// is given one that shows first, so the roster reader has returned a value
+// before the guard's empty row is asserted.
+func TestAStatusThatShowsNothingStillTellsWhoSeesTheHolderASightChangeWhenItIsGiven(t *testing.T) {
 	s := newRosterStatusScene(t, fighter("alice", 40), fighter("bob", 40))
+	s.say("alice", "sparrer", "slump-guard")
+	require.Equal(t, slumpActivity, s.mustRow("bob", "sparrer").StatusActivityRef, "the reader returns one that shows")
 	from := s.actsTold("bob")
 
 	s.say("alice", "guard-1", "plain-guard")
+
 	s.requireToldSightChange("bob", "guard-1", from, "told when it is given")
-	require.Empty(t, s.mustRow("bob", "guard-1").StatusActivityRef, "and nothing is shown")
+	require.Empty(t, s.mustRow("bob", "guard-1").StatusActivityRef, "and nothing is shown of it")
 }

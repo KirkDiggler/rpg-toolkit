@@ -12,11 +12,11 @@ One line per entry. Every line ends with a link: a PR, an issue comment, a commi
 
 - A sheet that cannot be read, a door, a monster with no sheet and a player with no stored sheet are left out of the answer rather than refused, as `Conditions` leaves them as unknown, because every path that plays such a sheet refuses it strictly and a refusal here would fail every sight refresh — [rests-on comment](https://github.com/KirkDiggler/rpg-project/issues/1722#issuecomment-7602407969).
 - `SeenAsOutput` joins the allow-list of pure readers `TestSessionConstructsNoCheck` keeps, because the seam reads two plain ids out of the sheet's own answer and builds and runs no condition — [rests-on comment](https://github.com/KirkDiggler/rpg-project/issues/1722#issuecomment-7602407969).
-- No new re-check path: the existing condition freshness re-check covers a giving and an ending for creatures and players — [rests-on comment](https://github.com/KirkDiggler/rpg-project/issues/1722#issuecomment-7602407969).
+- No new re-check path in this slice: the existing condition freshness re-check is proven by tests for a giving to a creature and to a player, and an ending with a fight's end on a creature and on a player. An ending on a player by a rest is NOT proven: the roster is right and the watcher is told no sight change, ruled out of this slice — [issue 1725](https://github.com/KirkDiggler/rpg-project/issues/1725), [ruling](https://github.com/KirkDiggler/rpg-project/issues/1722#issuecomment-7602699982).
 
 ## Found
 
-- A status given and ended re-captures every watcher through `recheckChangedConditions`; a change that leaves the set of held (ref, source) addresses the same draws no re-check — [rests-on comment](https://github.com/KirkDiggler/rpg-project/issues/1722#issuecomment-7602407969).
+- A giving, and an ending with a fight's end, re-capture the watchers and tell each who sees the member a sight change through `recheckChangedConditions`; a status that ends on a player by a rest does not tell the watcher (the verb's own sight refresh captures it silently first), and a change that leaves the set of held (ref, source) addresses the same draws no re-check — [issue 1725](https://github.com/KirkDiggler/rpg-project/issues/1725), [rests-on comment](https://github.com/KirkDiggler/rpg-project/issues/1722#issuecomment-7602407969).
 - The gatehouse's guard stands out of a fighter's reach, so a fight-ended status is shown on the sparring guard — [rests-on comment](https://github.com/KirkDiggler/rpg-project/issues/1722#issuecomment-7602407969).
 
 ## Mistaken
