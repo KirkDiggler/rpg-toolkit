@@ -1,0 +1,145 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package resolution
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+)
+
+// turnEndChecks asks, right after a turn's end was published, what the turn's
+// end owes: it publishes [dnd5eEvents.TurnEndChecksTopic] over a pointer, so a
+// held status that asks its holder for a saving throw can append its question
+// to FollowUps, and then rolls each question asked, in the order asked.
+//
+// # The same shape as a damage fact's follow-ups, and one difference
+//
+// [runFollowUps] rolls a damage follow-up through a contest whose removal is
+// delivered on a FAILURE only. A turn-end question is the other way round — a
+// held status that is thrown off by a SUCCESS — and a contest cannot deliver
+// that, so each question is one saving throw ([requestSave]) and then the
+// consequence that applies: [dnd5eEvents.FollowUp.OnSuccess] on a success,
+// [dnd5eEvents.FollowUp.OnFailure] on a failure, each delivered as the owner's
+// removal by [publishRemoval], the path a concentration break takes. The
+// damage path is not changed.
+//
+// # The roll cannot stop to offer anything
+//
+// A reroll or an inspiration would have to pose, and the question's
+// continuation is a Go closure on this stack that nothing serializes, so the
+// driver refuses a posed save by name: the roll is automatic, as a
+// concentration check is.
+//
+// # Nobody asking is today's turn end
+//
+// With no question appended this returns the next crossing's step at once, so
+// the step log, the events and the outcome are exactly what they were. Every
+// question is checked BEFORE the first is rolled for everything that can be
+// checked up front: no roller is [ErrNoRoller] naming the saver, and a
+// question whose neither answer names an owner is refused as the damage path
+// refuses a follow-up with no failure owner. An error that only a later step
+// can meet (a ref that fails to parse, an unregistered condition, a saver
+// nobody holds) can still come after earlier saves were rolled and their
+// removals published, as on the damage path's [runFollowUps]: the turn end is
+// not delivered atomically.
+//
+// The rolls are recorded on [BoundaryOutcome.FollowUps] and nowhere else; what
+// they ended is told by the boundary's own listening.
+func (m *boundaryMachine) turnEndChecks(
+	ctx context.Context, bus events.EventBus, b encounter.Boundary, next func() Step,
+) (Step, error) {
+	fact := &dnd5eEvents.TurnEndChecksEvent{SubjectID: string(b.Subject), Round: b.Round}
+	if err := dnd5eEvents.TurnEndChecksTopic.On(bus).Publish(ctx, fact); err != nil {
+		return nil, fmt.Errorf("announce turn end checks for %q: %w", b.Subject, err)
+	}
+	for _, up := range fact.FollowUps {
+		if err := m.refuseTurnEndCheck(up); err != nil {
+			return nil, err
+		}
+	}
+
+	return m.rollCheck(fact.FollowUps, 0, next)
+}
+
+// refuseTurnEndCheck is every refusal a question gets before anything rolls.
+func (m *boundaryMachine) refuseTurnEndCheck(up dnd5eEvents.FollowUp) error {
+	if up.SaverID == "" {
+		return fmt.Errorf("%w: a turn-end check names nobody to roll it", ErrBadAction)
+	}
+	if !namesOwner(up.OnSuccess) && !namesOwner(up.OnFailure) {
+		return fmt.Errorf("%w: a turn-end check by %q names no owner for either answer to end", ErrBadAction, up.SaverID)
+	}
+	for _, answer := range []dnd5eEvents.Consequence{up.OnSuccess, up.OnFailure} {
+		if namesOwner(answer) {
+			if err := validateRemoval(&ConditionRemoval{Owner: answer.Owner, Reason: answer.Reason}); err != nil {
+				return err
+			}
+		}
+	}
+	if m.roller == nil {
+		return fmt.Errorf("%w: a turn end asks %q for a %s saving throw and the boundary was given no roller",
+			ErrNoRoller, up.SaverID, up.Ability.Display())
+	}
+
+	return nil
+}
+
+// namesOwner is whether a consequence ends a status at all.
+func namesOwner(answer dnd5eEvents.Consequence) bool {
+	return answer.Owner.MemberID != "" || answer.Owner.ConditionRef != ""
+}
+
+// rollCheck rolls question i, records it, delivers what its answer says, and
+// moves to question i+1; after the last it hands back to next.
+func (m *boundaryMachine) rollCheck(ups []dnd5eEvents.FollowUp, i int, next func() Step) (Step, error) {
+	if i >= len(ups) {
+		return next(), nil
+	}
+	up := ups[i]
+	source, err := turnEndCheckSource(up)
+	if err != nil {
+		return nil, err
+	}
+
+	return requestSave(&SaveInput{
+		SaverID: up.SaverID, Ability: up.Ability, DC: up.DC, Cause: up.Cause,
+		D20Source: source, Roller: m.roller,
+	}, func(_ context.Context, save SaveOutcome) (Step, error) {
+		m.rolled = append(m.rolled, FollowUpOutcome{SaverID: up.SaverID, Ability: up.Ability, Save: save})
+		answer := up.OnFailure
+		if save.Result.Success {
+			answer = up.OnSuccess
+		}
+		if !namesOwner(answer) {
+			return m.rollCheck(ups, i+1, next)
+		}
+
+		return publishRemoval(m.cast, &ConditionRemoval{Owner: answer.Owner, Reason: answer.Reason},
+			func(ImposedEffect) (Step, error) { return m.rollCheck(ups, i+1, next) }), nil
+	}), nil
+}
+
+// turnEndCheckSource is what the saving throw says rolled it: what asked, which
+// is the cause's effect when it names one and the owner it would end otherwise.
+func turnEndCheckSource(up dnd5eEvents.FollowUp) (dnd5eEvents.RollSource, error) {
+	ref := cloneCoreRef(up.Cause.EffectRef)
+	if ref == nil {
+		owner := up.OnSuccess.Owner
+		if !namesOwner(up.OnSuccess) {
+			owner = up.OnFailure.Owner
+		}
+		parsed, err := core.ParseString(owner.ConditionRef)
+		if err != nil {
+			return dnd5eEvents.RollSource{}, fmt.Errorf("%w: turn-end check source: %v", ErrBadAction, err)
+		}
+		ref = parsed
+	}
+
+	return dnd5eEvents.RollSource{Ref: ref, Name: ref.ID, SourceID: up.Cause.InstigatorID}, nil
+}

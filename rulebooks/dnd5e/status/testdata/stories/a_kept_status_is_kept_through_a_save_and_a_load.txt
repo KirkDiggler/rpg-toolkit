@@ -1,0 +1,25 @@
+Kathy's blessing for Alice is kept through a save and a load of both sheets, and Kathy being hurt still ends it.
+
+Kathy gives Alice Kathy's blessing.
+  Kathy's blessing: advantage on saving throws. It ends at the next rest, or ends when its holder is hurt, or ends when the holder drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Nothing in it counts for itself.
+  Kathy keeps up:
+    Kathy's blessing, for Alice: Ends at a rest, or when its keeper is hurt, or when its keeper drops to zero hit points, or when the last one sharing it has left.
+  Alice holds:
+    Kathy's blessing: advantage on saving throws. Kept up by Kathy.
+Kathy's sheet is saved and loaded.
+  Kathy keeps up:
+    Kathy's blessing, for Alice: Ends at a rest, or when its keeper is hurt, or when its keeper drops to zero hit points, or when the last one sharing it has left.
+  Alice holds:
+    Kathy's blessing: advantage on saving throws. Kept up by Kathy.
+Kathy is hurt for 3.
+  (The bench says: Kathy has 17 hit points left.)
+  Kathy's blessing ends on Alice: Kathy, who kept it up, ended it: hurt.
+  Kathy's blessing ends on Kathy: hurt.
+  Kathy holds: nothing.
+  Alice holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench keeps the hit points and decides when a hit is the last one; in the game, resolution applies the damage and says so.)
+(The bench saves and loads every sheet in it together, on a fresh bus, as a game that starts again would.)
+(For a giving kept up by someone else, the bench says "its keeper" where the rules' own words say "its holder", for the giving's own record is the keeper's, and says whose it is: what ends it is about the one who keeps it up, and a receiver holds only what it changes.)

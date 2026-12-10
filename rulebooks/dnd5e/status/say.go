@@ -98,6 +98,14 @@ func Say(in *SayInput) (*SayOutput, error) {
 			". It holds nothing, so this happens every time it is given."
 		return out, nil
 	}
+	if raw, ok := top[wordKeptBy]; ok {
+		kept, _ := lookup(PlaceStatus, wordKeptBy)
+		v, err := oneOf(kept, raw, wordKeptBy)
+		if err != nil {
+			return nil, err
+		}
+		out.Parts = append(out.Parts, SaidPart{Path: wordKeptBy, Text: v.label})
+	}
 	again, _ := lookup(PlaceAgain, wordAgain)
 	written, ok := top[wordAgain]
 	if !ok {
@@ -111,7 +119,7 @@ func Say(in *SayInput) (*SayOutput, error) {
 	out.Parts = append(out.Parts, SaidPart{Path: wordAgain, Text: v.label})
 	// The parts follow the table's order of lists; the author's order of rows
 	// is changes, when_given, maintenance, again.
-	order := map[string]int{wordChanges: 0, wordWhenGiven: 1, wordMaintenance: 2, wordAgain: 3}
+	order := map[string]int{wordChanges: 0, wordWhenGiven: 1, wordMaintenance: 2, wordKeptBy: 3, wordAgain: 4}
 	slices.SortStableFunc(out.Parts, func(a, b SaidPart) int {
 		return order[partWord(a.Path)] - order[partWord(b.Path)]
 	})
@@ -129,6 +137,9 @@ func Say(in *SayInput) (*SayOutput, error) {
 	for _, halve := range halves {
 		// Not an ending: said apart from the endings, in a sentence of its own.
 		sentence.WriteString(upperFirst(halve) + ". ")
+	}
+	if _, kept := top[wordKeptBy]; kept {
+		sentence.WriteString("It is kept up by the one who gave it: what ends it is its keeper's. ")
 	}
 	sentence.WriteString(upperFirst(v.label) + ".")
 	out.Sentence = sentence.String()

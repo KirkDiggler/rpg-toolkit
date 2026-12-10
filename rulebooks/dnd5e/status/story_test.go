@@ -50,14 +50,19 @@ type step func(b *bench)
 // bench is one running story: two holders on one bus, the application binding
 // over them, and the story told so far.
 type bench struct {
-	t        *testing.T
-	ctx      context.Context
-	bus      events.EventBus
-	binding  *conditions.ApplicationBinding
-	sheets   map[string]*character.Character // by holder name
-	ids      map[string]string               // holder name by character id
-	hp       map[string]int
-	story    strings.Builder
+	t       *testing.T
+	ctx     context.Context
+	bus     events.EventBus
+	binding *conditions.ApplicationBinding
+	sheets  map[string]*character.Character // by holder name
+	ids     map[string]string               // holder name by character id
+	hp      map[string]int
+	story   strings.Builder
+	// members are the people this story is about, in the order they are told.
+	members []string
+	// kept is, by condition address, who keeps up the giving a receiver's record
+	// belongs to, when it is not the receiver.
+	kept     map[string]string
 	known    map[string]string // status name by condition address, ever seen
 	apps     map[string]string // application id by holder and status name
 	gave     int
@@ -74,18 +79,21 @@ type bench struct {
 	ownRecord bool
 	// asked is whether a story asked a sheet what it cannot do.
 	asked bool
+	// keptTold is whether a story told a giving kept up by someone else.
+	keptTold bool
 }
 
 // holders are the two people every story is about.
 var holders = []string{"Alice", "Bob"}
 
-func newBench(t *testing.T) *bench {
+// newBenchFor is a bench for the given people, told in that order.
+func newBenchFor(t *testing.T, members []string) *bench {
 	t.Helper()
-	b := &bench{t: t, ctx: context.Background(), bus: events.NewEventBus(),
+	b := &bench{t: t, ctx: context.Background(), bus: events.NewEventBus(), members: members, kept: map[string]string{},
 		sheets: map[string]*character.Character{}, ids: map[string]string{}, hp: map[string]int{},
 		known: map[string]string{}, apps: map[string]string{}}
 	var sheets []*character.Character
-	for _, name := range holders {
+	for _, name := range members {
 		id := strings.ToLower(name)
 		c, err := character.Load(b.ctx, &character.Data{ID: id, PlayerID: "player-" + id, Name: name, Level: 1, ProficiencyBonus: 2,
 			ClassID: classes.Fighter, RaceID: races.Human, HitPoints: startingHitPoints, MaxHitPoints: startingHitPoints,
@@ -125,7 +133,7 @@ func (b *bench) held(sheets []*character.Character) []conditions.ParticipantCond
 
 func (b *bench) all() []conditions.ParticipantConditions {
 	var sheets []*character.Character
-	for _, name := range holders {
+	for _, name := range b.members {
 		sheets = append(sheets, b.sheets[name])
 	}
 	return b.held(sheets)
@@ -147,9 +155,14 @@ func (b *bench) describe(c dndevents.ConditionBehavior) *conditions.DescribeCond
 // remember records the name of everything held now, so an ending can be told
 // by name after the condition has gone.
 func (b *bench) remember() {
-	for _, name := range holders {
+	for _, name := range b.members {
 		for _, c := range b.sheets[name].GetConditions() {
-			b.known[addressKey(conditions.ConditionAddressOf(b.sheets[name].GetID(), c))] = b.describe(c).Display.Name
+			d := b.describe(c)
+			key := addressKey(conditions.ConditionAddressOf(b.sheets[name].GetID(), c))
+			b.known[key] = d.Display.Name
+			if d.Display.Keeper != "" {
+				b.kept[key] = b.ids[d.Display.Keeper]
+			}
 		}
 	}
 }
@@ -174,6 +187,10 @@ func (b *bench) told() {
 		said, err := dndfx.SayEndReason(&dndfx.SayEndReasonInput{Reason: e.Reason})
 		require.NoError(b.t, err)
 		line := fmt.Sprintf("%s ends on %s: %s.", name, b.ids[e.MemberID], said.Words)
+		if keeper, kept := b.kept[addressKey(e.Address())]; kept {
+			// A receiver's record ends because the record its keeper holds did.
+			line = fmt.Sprintf("%s ends on %s: %s, who kept it up, ended it: %s.", name, b.ids[e.MemberID], keeper, said.Words)
+		}
 		if seen[line] {
 			b.merged = true
 			continue
@@ -182,7 +199,7 @@ func (b *bench) told() {
 		b.say(1, "%s", line)
 	}
 	b.removals = nil
-	for _, name := range holders {
+	for _, name := range b.members {
 		b.holds(name)
 	}
 	b.remember()
@@ -219,7 +236,17 @@ func (b *bench) holds(who string) {
 		// the rules say of one that is not.
 		readable bool
 		detail   string
+		// keeper is who keeps up the giving this record belongs to, when it is
+		// not the member who holds it.
+		keeper string
 	}
+	// keepsFor is a giving this member keeps up for others: its name, for
+	// whom, and what ends it.
+	type keeping struct {
+		name            string
+		receivers, ends []string
+	}
+	var keeps []keeping
 	var names []string
 	byName := map[string]*said{}
 	add := func(into *[]string, words []string) {
@@ -240,6 +267,21 @@ func (b *bench) holds(who string) {
 	}
 	for _, c := range b.sheets[who].GetConditions() {
 		d := b.describe(c)
+		if linked, ok := c.(*conditions.LinkedCondition); ok && linked.LinkedApplicationInfo().Role == conditions.LinkedCoordinator && !recipientOf[linked.LinkedApplicationInfo().ID] {
+			// The giving's own record of a member who is not a receiver of it: it
+			// keeps the giving up for others. What ends it is about its keeper.
+			info := linked.LinkedApplicationInfo()
+			k := keeping{name: d.Display.Name}
+			for _, member := range info.Members {
+				k.receivers = append(k.receivers, b.ids[member.Address.MemberID])
+			}
+			for _, words := range d.Ends {
+				k.ends = append(k.ends, strings.ReplaceAll(words, "its holder", "its keeper"))
+			}
+			keeps = append(keeps, k)
+			b.keptTold = true
+			continue
+		}
 		if linked, ok := c.(*conditions.LinkedCondition); ok && linked.LinkedApplicationInfo().Role == conditions.LinkedCoordinator && recipientOf[linked.LinkedApplicationInfo().ID] {
 			kept := d.Ends[:0:0]
 			for _, words := range d.Ends {
@@ -255,6 +297,10 @@ func (b *bench) holds(who string) {
 		if !ok {
 			_, linked := c.(*conditions.LinkedCondition)
 			s = &said{readable: linked, detail: d.Display.Detail}
+			if d.Display.Keeper != "" {
+				s.keeper = b.ids[d.Display.Keeper]
+				b.keptTold = true
+			}
 			byName[d.Display.Name] = s
 			names = append(names, d.Display.Name)
 		}
@@ -262,11 +308,13 @@ func (b *bench) holds(who string) {
 		add(&s.ends, d.Ends)
 		add(&s.left, d.Left)
 	}
-	if len(names) == 0 {
+	if len(names) == 0 && len(keeps) == 0 {
 		b.say(1, "%s holds: nothing.", who)
 		return
 	}
-	b.say(1, "%s holds:", who)
+	if len(names) > 0 {
+		b.say(1, "%s holds:", who)
+	}
 	for _, name := range names {
 		s := byName[name]
 		// "changes nothing" is said only of a condition read part by part whose
@@ -288,7 +336,16 @@ func (b *bench) holds(who string) {
 		if len(s.left) > 0 {
 			line += " " + strings.Join(s.left, ". ") + "."
 		}
+		if s.keeper != "" {
+			line += " Kept up by " + s.keeper + "."
+		}
 		b.say(2, "%s", line)
+	}
+	if len(keeps) > 0 {
+		b.say(1, "%s keeps up:", who)
+		for _, k := range keeps {
+			b.say(2, "%s, for %s: Ends %s.", k.name, strings.Join(k.receivers, " and "), strings.Join(k.ends, ", or "))
+		}
 	}
 }
 
@@ -298,7 +355,14 @@ func storyFile(name string) string { return filepath.Join("testdata", "stories",
 // runStory plays the steps, then checks the whole story against its file.
 func runStory(t *testing.T, name, title string, steps ...step) {
 	t.Helper()
-	b := newBench(t)
+	runStoryWith(t, holders, name, title, steps...)
+}
+
+// runStoryWith is runStory about the given people instead of the two every
+// story is about.
+func runStoryWith(t *testing.T, members []string, name, title string, steps ...step) {
+	t.Helper()
+	b := newBenchFor(t, members)
 	b.say(0, "%s", title)
 	b.say(0, "")
 	for _, s := range steps {
@@ -315,10 +379,13 @@ func runStory(t *testing.T, name, title string, steps ...step) {
 	if b.rolled {
 		b.say(0, "(The bench rolls a bare die and adds nothing, then removes what the answer says; at a turn's end it publishes the turn's end first, so a count runs before anything is asked. In the game the resolution will roll the real saving throw, which is the next piece.)")
 	}
-	for _, who := range holders {
+	for _, who := range b.members {
 		if len(b.dice[who]) > 0 {
 			b.say(0, "(The bench had %d left to roll for %s: nothing asked for them.)", len(b.dice[who]), who)
 		}
+	}
+	if b.keptTold {
+		b.say(0, "(For a giving kept up by someone else, the bench says \"its keeper\" where the rules' own words say \"its holder\", for the giving's own record is the keeper's, and says whose it is: what ends it is about the one who keeps it up, and a receiver holds only what it changes.)")
 	}
 	if b.asked {
 		b.say(0, "(The bench asks the sheet and says its answers. Nothing above the rules reads them yet: stopping an action, a creature not seeing or hearing, and a line that cannot be said are later pieces.)")
@@ -403,6 +470,23 @@ func givesUntil(who, statusName, authored string, rounds, turns int, save *statu
 	}
 }
 
+// givesFrom is one member giving a status to another: the giver is the user
+// of the definition and the receiver its recipient. A status that says it is
+// kept up by its giver has the giving's own record on the giver.
+func givesFrom(giver, who, statusName, authored string) step {
+	return func(b *bench) {
+		in := &status.CompileInput{ID: strings.ToLower(strings.ReplaceAll(statusName, " ", "-")), Status: json.RawMessage(authored)}
+		compiled, err := status.Compile(in)
+		require.NoError(b.t, err)
+		said, err := status.Say(&status.SayInput{ID: in.ID, Status: in.Status})
+		require.NoError(b.t, err)
+		b.say(0, "%s gives %s %s.", giver, who, compiled.Name)
+		b.say(1, "%s", said.Sentence)
+		b.giveFrom(giver, who, compiled)
+		b.told()
+	}
+}
+
 // givesLibrary gives a status that was not written by an author: a definition
 // as the rulebook's own code composes it.
 func givesLibrary(who, statusName, id, library string) step {
@@ -451,7 +535,13 @@ func (b *bench) doesWhenGiven(who string, compiled *status.CompileOutput) {
 
 // give does what resolution's giving does at this level: bind, admit, apply
 // the coordinator, then each recipient, finishing each.
-func (b *bench) give(who string, compiled *status.CompileOutput) {
+func (b *bench) give(who string, compiled *status.CompileOutput) { b.giveFrom(who, who, compiled) }
+
+// giveFrom is give from one member to another: the giver is the definition's
+// user and the receiver its recipient. The coordinator's event is about the
+// member who holds the giving's own record, the recipient's about the receiver,
+// as resolution publishes them.
+func (b *bench) giveFrom(giver, who string, compiled *status.CompileOutput) {
 	b.gave++
 	applicationID := fmt.Sprintf("giving-%d", b.gave)
 	b.apps[who+"|"+compiled.Name] = applicationID
@@ -460,7 +550,7 @@ func (b *bench) give(who string, compiled *status.CompileOutput) {
 	holderID := b.sheets[who].GetID()
 	origin := dndevents.ConditionOrigin{Ref: core.Ref{Module: "site", Type: "statuses", ID: compiled.DefinitionID}, EntityID: "site"}
 	bound, err := conditions.BindDefinition(&conditions.BindDefinitionInput{Definitions: defs.Definitions, DefinitionID: compiled.DefinitionID,
-		UserID: holderID, RecipientID: holderID, ApplicationID: applicationID, Origin: origin})
+		UserID: b.sheets[giver].GetID(), RecipientID: holderID, ApplicationID: applicationID, Origin: origin})
 	require.NoError(b.t, err)
 	b.sayParts(compiled, bound.Spec)
 	prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{ID: applicationID, CoordinatorID: bound.CoordinatorID,
@@ -470,7 +560,7 @@ func (b *bench) give(who string, compiled *status.CompileOutput) {
 	require.NoError(b.t, err)
 	holder := b.sheets[who]
 	require.NoError(b.t, dndevents.ConditionAppliedTopic.On(b.bus).Publish(b.ctx, dndevents.ConditionAppliedEvent{
-		Target: holder, Source: dndevents.ConditionSourceSite, Condition: owner.Condition, ApplicationID: applicationID}))
+		Target: b.sheets[giver], Source: dndevents.ConditionSourceSite, Condition: owner.Condition, ApplicationID: applicationID}))
 	for i := range bound.Spec.Recipients {
 		made, err := conditions.CreateRecipient(&conditions.CreateRecipientInput{Prepared: prepared, SpecIndex: i})
 		require.NoError(b.t, err)
@@ -556,7 +646,7 @@ func saved(who string) step {
 	return func(b *bench) {
 		b.say(0, "%s's sheet is saved and loaded.", who)
 		datas := map[string]*character.Data{}
-		for _, name := range holders {
+		for _, name := range b.members {
 			d, err := b.sheets[name].ToData()
 			require.NoError(b.t, err)
 			datas[name] = d
@@ -564,7 +654,7 @@ func saved(who string) step {
 		require.NoError(b.t, b.binding.Close(b.ctx))
 		b.bus = events.NewEventBus()
 		var sheets []*character.Character
-		for _, name := range holders {
+		for _, name := range b.members {
 			c, err := character.Load(b.ctx, datas[name])
 			require.NoError(b.t, err)
 			b.sheets[name] = c

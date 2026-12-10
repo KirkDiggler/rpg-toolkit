@@ -12,6 +12,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 
+	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -35,6 +36,13 @@ type BoundaryInput struct {
 	// name them. They are published after every crossing. May be the only
 	// content of the boundary — see [NewBoundary].
 	Lapses []Lapse
+	// Roller rolls the saving throws a turn's end asks for. OPTIONAL, as the
+	// machines that roll carry their own ([ContestInput.Roller],
+	// [StrikeInput.Roller]): a boundary nobody asks anything of never rolls, so
+	// [NewBoundary] does not require one. A turn's end where a held status DOES
+	// ask for a save, given no roller, is refused with [ErrNoRoller] naming the
+	// saver, never rolled with hidden randomness.
+	Roller dice.Roller
 }
 
 // Lapse is one application whose rounds are up, as the session names it: the
@@ -72,6 +80,15 @@ type BoundaryOutcome struct {
 	// A concentration's end is on [Output.ConcentrationBreaks], and what came
 	// off with it is not repeated here.
 	Ended []encounter.ActivationResult
+	// FollowUps are the saving throws a turn's end asked for and rolled, in the
+	// order they were asked: who rolled, against which ability, the roll whole.
+	// What a success or a failure ended is not repeated here: it is on Ended,
+	// told as any other ending. Empty when nobody asked.
+	//
+	// They are NOT read by the concentration telling: [followUpsOf] has no arm
+	// for a boundary, on purpose, because a turn-end save names a status held
+	// and never a spell kept up.
+	FollowUps []FollowUpOutcome
 }
 
 func (BoundaryOutcome) isOutcome() {}
@@ -143,7 +160,9 @@ func NewBoundary(in *BoundaryInput) (Machine, error) {
 	}
 	crossed := make([]encounter.Boundary, len(in.Crossed))
 	copy(crossed, in.Crossed)
-	return &boundaryMachine{crossed: crossed, lapses: slices.Clone(in.Lapses), combatTurns: maps.Clone(in.CombatTurns)}, nil
+	return &boundaryMachine{
+		crossed: crossed, lapses: slices.Clone(in.Lapses), combatTurns: maps.Clone(in.CombatTurns), roller: in.Roller,
+	}, nil
 }
 
 // boundaryTopics is the whole map from a crossing to what it publishes.
@@ -218,7 +237,12 @@ type boundaryMachine struct {
 	crossed     []encounter.Boundary
 	lapses      []Lapse
 	combatTurns map[string]int
+	roller      dice.Roller
 	cast        *Participants
+
+	// rolled are the turn-end saves rolled so far, in the order asked. Reset by
+	// Start, handed to the outcome by lapse.
+	rolled []FollowUpOutcome
 }
 
 // endingsHeard is what a boundary interaction hears while it runs: every
@@ -326,6 +350,7 @@ func (h *endingsHeard) told(outcome Outcome, holds []dnd5eEvents.ConcentrationEn
 // refused what it could) and yields the first crossing without publishing.
 func (m *boundaryMachine) Start(_ context.Context, cast *Participants) (Step, error) {
 	m.cast = cast
+	m.rolled = nil
 	return Gather{
 		name: "initialize combat economies",
 		run: func(ctx context.Context, _ events.EventBus) (Step, error) {
@@ -370,6 +395,9 @@ func (m *boundaryMachine) at(i int) Step {
 			if err := publish(ctx, bus, b); err != nil {
 				return nil, fmt.Errorf("announce %s for %q: %w", b.Kind, b.Subject, err)
 			}
+			if b.Kind == encounter.TurnEnded {
+				return m.turnEndChecks(ctx, bus, b, func() Step { return m.at(i + 1) })
+			}
 			return m.at(i + 1), nil
 		},
 	}
@@ -380,7 +408,7 @@ func (m *boundaryMachine) at(i int) Step {
 // boundaries that came with them first.
 func (m *boundaryMachine) lapse(i int) Step {
 	if i >= len(m.lapses) {
-		return Done{Outcome: BoundaryOutcome{Announced: len(m.crossed)}}
+		return Done{Outcome: BoundaryOutcome{Announced: len(m.crossed), FollowUps: slices.Clone(m.rolled)}}
 	}
 	l := m.lapses[i]
 	return Gather{

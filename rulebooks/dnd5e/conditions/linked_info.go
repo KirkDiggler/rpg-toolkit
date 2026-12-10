@@ -140,6 +140,9 @@ func DescribeCondition(in *DescribeConditionInput) (*DescribeConditionOutput, er
 			return nil, err
 		}
 		out.Display.Name = linked.bindings.Name
+		if linked.role == LinkedRecipient && linked.bindings.Owner != nil && linked.bindings.Owner.MemberID != linked.member {
+			out.Display.Keeper = linked.bindings.Owner.MemberID
+		}
 		if linked.role != LinkedCoordinator && !linked.CarriesParts() {
 			// A recipient with no part is a mark's (rpg-project#1653): held, and
 			// changing nothing. A coordinator cannot say: it knows nothing of its
