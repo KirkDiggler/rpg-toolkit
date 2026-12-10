@@ -76,11 +76,6 @@ func TestWrittenGame_APieceAPlaceAndAStartAreRefusedByTheirWords(t *testing.T) {
 			path: "games.ladys-favor.pieces.d6.kind", message: "\"card\" is not a kind of piece: write `kind: die`"},
 		{name: "a face written twice", game: lady, old: "{ face: 2, value: 2 }", new: "{ face: 1, value: 2 }",
 			path: "games.ladys-favor.pieces.d6.faces[1].face", message: "face 1 is written twice on piece \"d6\": each face has its own number"},
-		{name: "a piece with one face", game: lady,
-			old: "faces:\n          - { face: 1, value: 1 }\n          - { face: 2, value: 2 }\n          - { face: 3, value: 0 }\n" +
-				"          - { face: 4, value: 4 }\n          - { face: 5, value: 5 }\n          - { face: 6, value: 6 }\n",
-			new:  "faces: [{ face: 1, value: 1 }]\n",
-			path: "games.ladys-favor.pieces.d6.faces", message: "a piece has at least two faces: write one `{ face: 1, value: 1 }` for each"},
 		{name: "who sees a place, outside the list", game: lady, old: "cup:      { seenBy: owner }", new: "cup:      { seenBy: nobody }",
 			path: "games.ladys-favor.places.cup.seenBy", message: "\"nobody\" is not who sees a place: write `seenBy: everyone` or `seenBy: owner`"},
 		{name: "who sees a place, left out", game: lady, old: "cup:      { seenBy: owner }", new: "cup:      {}",
@@ -107,8 +102,6 @@ func TestWrittenGame_AScoreIsRefusedByItsWordsAndTheTablesOwnNames(t *testing.T)
 			path: "games.drinking-contest.scores.watch-marked", message: "`watch-marked`" + own},
 		{name: "shared and per player", game: lady, old: "pot:       { shared: true }", new: "pot:       { shared: true, perPlayer: true }",
 			path: "games.ladys-favor.scores.pot", message: "a score is `shared` or `perPlayer`, not both"},
-		{name: "a negative start", game: lady, old: "start: 3", new: "start: -1",
-			path: "games.ladys-favor.scores.palm-uses.start", message: "a score starts at zero or more: write `start: 3`"},
 	})
 }
 

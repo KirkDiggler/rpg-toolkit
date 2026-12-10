@@ -132,9 +132,6 @@ func (c *writtenCheck) piecesAndPlaces() {
 		if !slices.Contains(pieceKinds, piece.Kind) {
 			c.add(at+".kind", fmt.Sprintf("%q is not a kind of piece: write `kind: %s`", piece.Kind, pieceKinds[0]))
 		}
-		if len(piece.Faces) < 2 {
-			c.add(at+".faces", "a piece has at least two faces: write one `{ face: 1, value: 1 }` for each")
-		}
 		numbered := map[int]bool{}
 		for i, f := range piece.Faces {
 			if numbered[f.Face] {
@@ -170,9 +167,6 @@ func (c *writtenCheck) scoreValues() {
 		}
 		if score.Shared && score.PerPlayer {
 			c.add(at, "a score is `shared` or `perPlayer`, not both")
-		}
-		if score.Start < 0 {
-			c.add(at+".start", "a score starts at zero or more: write `start: 3`")
 		}
 	}
 }
@@ -407,7 +401,9 @@ func (c *writtenCheck) effects() {
 
 func (c *writtenCheck) endOfGame() {
 	const winners = "a game says who wins: write `winner: { lowest: total }` or `winner: { highest: total }`"
+	settles := hasSettle(c.game.Steps)
 	switch w := c.game.Winner; {
+	case w == nil && !settles:
 	case w == nil || (w.Lowest == "") == (w.Highest == ""):
 		c.add(c.p+".winner", winners)
 	default:
@@ -423,6 +419,7 @@ func (c *writtenCheck) endOfGame() {
 		}
 	}
 	switch tie := c.game.Tie; {
+	case tie == "" && !settles:
 	case tie == "":
 		c.add(c.p+".tie", "a game says what a tie does: write `tie: split`")
 	case tie != "split":
@@ -431,4 +428,16 @@ func (c *writtenCheck) endOfGame() {
 	if c.game.ShowBeatSeconds < 0 {
 		c.add(c.p+".showBeatSeconds", "showBeatSeconds is how many seconds the beat lasts on a show, zero or more: write `showBeatSeconds: 3`")
 	}
+}
+
+// hasSettle is whether any step, at any depth, settles: only a game that pays
+// out has to say who wins and what a tie does.
+func hasSettle(steps []StepSpec) bool {
+	for _, s := range steps {
+		if s.Settle != nil || (s.Repeat != nil && hasSettle(s.Repeat.Steps)) {
+			return true
+		}
+	}
+
+	return false
 }

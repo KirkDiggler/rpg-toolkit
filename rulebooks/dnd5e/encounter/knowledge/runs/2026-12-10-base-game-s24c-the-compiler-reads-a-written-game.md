@@ -15,7 +15,7 @@ Slice [rpg-project#1680](https://github.com/KirkDiggler/rpg-project/issues/1680)
 - The written keys sit flat on `GameSpec` and in `CompiledWrittenGame`, one Go struct per shape of the spelling page, YAML and JSON keys the same; a closed list is a field per word, so a word outside it is the decoder's unknown-key refusal with the words that may be written.
 - A retired word is a bare `yaml.Node` field, refused by presence; an unknown key's list no longer offers a retired word (it offered `ways`).
 - The status block an effect gives is carried in the compiled effect (`give.block`), as `CompiledGives.Status` is for a built-in game, so the host finds the status with the effect.
-- A game must write `steps`, `moves`, `winner` and `tie`; a `turn` must write `pick`; a `move` and `roll` and `reveal` must write `into`. Our calls, listed on the PR.
+- A game must write `steps` and `moves`, and `winner` and `tie` only when it settles; a `turn` must write `pick`; a `move` and `roll` and `reveal` must write `into`. Our calls, listed on the PR.
 
 ## Found
 
