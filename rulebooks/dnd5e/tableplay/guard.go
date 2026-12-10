@@ -324,8 +324,13 @@ func (w *work) settleIfReady() error {
 // A game that offers him none he can make folds him, and the reason is recorded.
 // His move is made through the one path a player's Play uses, and a failed save
 // asks for the game's status as it does there.
+// maxGoAskings is the most times a guard's machine is asked within one go (a
+// placeholder of ours): a game whose go can never end is bounded here.
+const maxGoAskings = 20
+
 func (w *work) playAuthored(ctx context.Context) error {
-	var last, lastMove string // the guard who just made a move, and which
+	var last string // the guard whose asking this is, and how many askings of his go it is
+	askings := 0
 	for {
 		hand, err := w.table.Hand()
 		if errors.Is(err, handplay.ErrNotNow) {
@@ -338,20 +343,25 @@ func (w *work) playAuthored(ctx context.Context) error {
 		if hand.Ready || !isGuard(w.data.Settings, active) {
 			return nil
 		}
-		// A GUARD'S GO MAKES ONE MOVE PER ASKING: still his go after the move he made
-		// means the game's move does not end a go, and he does not drink on inside a
-		// player's request. He is put out, the reason recorded.
+		// ONE MOVE PER ASKING, AND AN ASKING AGAIN WHILE IT IS STILL HIS GO, as a
+		// player would move again: a game may write a go that takes several moves
+		// (a `turns` step done at a score). A go that can never end must not loop:
+		// past maxGoAskings he is put out, the count in the record.
 		if active == last {
-			if err := w.noteMoved(active, MomentTurn, []string{"folded: his go did not end after " + lastMove}); err != nil {
+			askings++
+		} else {
+			last, askings = active, 1
+		}
+		if askings > maxGoAskings {
+			if err := w.noteMoved(active, MomentTurn, []string{fmt.Sprintf("folded: his go did not end after %d askings", maxGoAskings)}); err != nil {
 				return err
 			}
 			if err := w.foldGuard(active); err != nil {
 				return err
 			}
-			last, lastMove = "", ""
+			last, askings = "", 0
 			continue
 		}
-		last, lastMove = "", ""
 		// HIS OWN MACHINE CHOOSES (S27a): in a game with no pieces the turn asks, and a
 		// row that `make`s a move of the game is carried out through the one path a
 		// player's Play uses, after the same checks the default's pick runs.
@@ -407,7 +417,6 @@ func (w *work) playAuthored(ctx context.Context) error {
 				return err
 			}
 		}
-		last, lastMove = active, move
 	}
 }
 
@@ -427,6 +436,14 @@ func (w *work) chosenMove(ctx context.Context, guard string, raw json.RawMessage
 	if err != nil {
 		return "", nil, err
 	}
+
+	return w.chosenFrom(ctx, guard, a)
+}
+
+// chosenFrom is chosenMove for an answer already read and judged against the game
+// ([work.answerFor]): the one filter and the default's own checks, the skip and its
+// reason in the record's words.
+func (w *work) chosenFrom(ctx context.Context, guard string, a Answer) (move string, detail []string, err error) {
 	if a.Watch || a.Keep != nil {
 		detail = append(detail, "skipped the watch and the keep: his go has none")
 	}

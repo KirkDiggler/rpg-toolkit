@@ -188,5 +188,5 @@ func GuardChoiceForTest(data SittingData, guard string, a Answer) (string, []str
 		panic(err)
 	}
 
-	return w.chosenFrom(context.Background(), guard, a, nil)
+	return w.chosenFrom(context.Background(), guard, a)
 }

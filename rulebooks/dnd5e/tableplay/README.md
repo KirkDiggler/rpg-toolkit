@@ -171,10 +171,12 @@ contest is one. It needs no code of its own.
   default: <move>`. A game of pieces' `turn` does not ask.
 - THE ONE FILTER (`guardMakes`): a move a guard makes on his go, by the default or
   by a row, is made on a turn (so it ends his go) and moves no piece; a row that
-  names another is refused at load, and one that bypassed the load is skipped. A
-  guard's go makes one move per asking: still his go after it means the game's
-  move does not end a go, and he is put out with `folded: his go did not end after
-  <move>` in the record.
+  names another is refused at load, and one that bypassed the load is skipped with
+  its reason and the default played. A guard's go makes ONE move per asking, and
+  while it is still his go his machine is asked AGAIN (a `turns` step done at a
+  score takes several drinks, as a player would move again). A go that can never
+  end is bounded: past `maxGoAskings` (20, a placeholder of ours) he is put out and
+  the record says `folded: his go did not end after 20 askings`.
 - `make` is judged against the game by `CheckAnswer`. The refusals, by name:
   `` `make` drink takes no pick and no faces: it moves no piece ``;
   `` `make` "sing": game "liars-toast" has no such move to make (it has: drink, bluff) ``;
