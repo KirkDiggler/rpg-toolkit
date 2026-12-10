@@ -324,7 +324,9 @@ type SitOutput struct {
 }
 
 // Sit seats a player at the next seat. It is allowed while a hand is open; the
-// new seat is not in that hand. It returns ErrNilInput, ErrAlreadySeated when
+// new seat is not in that hand. With no hand open he is also seated at the game
+// (every seat is, in seat order), so he may mark his watch before his first deal.
+// It returns ErrNilInput, ErrAlreadySeated when
 // the member holds a seat (a guard's included), and ErrTableFull when eight
 // seats are taken. Steps: sat.
 func Sit(ctx context.Context, in *SitInput) (*SitOutput, error) {
