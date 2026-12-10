@@ -46,7 +46,14 @@ func (s *sayPartSuite) TestAnAuthorsOwnReasonIsSaidAsItIsWrittenWithSpacesForUnd
 	s.Equal(SayEndReasonOutput{Words: "fight started"}, s.sayReason("fight_started"))
 }
 
-// reasonsBeyondRecipes are the reasons the rules give that no recipe carries.
+// reasonsBeyondRecipes are the reasons the rules give that no recipe carries,
+// so the walk cannot find them and they are listed by hand:
+//   - "damage" is given by the concentration part's damage reaction
+//     (concentration_part.go, attachConcentration), as the reason of the
+//     consequence of a failed concentration save;
+//   - "recast" is given by a replaced giving: the removal of the old one in
+//     resolution (cast_application.go, castMachine.beginApplication, and
+//     give_status.go, giveStatusMachine.Start).
 var reasonsBeyondRecipes = []string{"damage", "recast"}
 
 // A WALK THAT KEEPS IT WHOLE: for every kind, every reason its recipe can end

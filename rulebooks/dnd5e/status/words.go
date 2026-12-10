@@ -279,6 +279,7 @@ var table = []entry{
 		{word: "relocated", label: "ends when the holder is relocated", to: "relocated", reason: "relocated"},
 		{word: "next turn", label: "ends when the holder's next turn starts", to: "turn_start", reason: "next_turn"},
 		{word: "dropped to zero", label: "ends when the holder drops to zero hit points", to: "dropped_to_zero", reason: "dropped_to_zero"},
+		{word: "hurt", label: "ends when its holder is hurt", to: "damage_received", reason: "hurt"},
 	}},
 
 	// ends_when_given's value is the id an author writes in `status: <id>`. This

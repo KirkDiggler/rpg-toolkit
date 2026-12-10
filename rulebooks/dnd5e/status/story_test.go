@@ -508,6 +508,26 @@ func hurt(who string, amount int) step {
 	}
 }
 
+// hitForNothing is a hit that lands for no damage: the rules report it, and
+// the hurt beat drops it, so nothing hears it.
+func hitForNothing(who string) step {
+	return func(b *bench) {
+		b.say(0, "%s is hit for nothing.", who)
+		b.publish(dndevents.DamageTakenTopic.On(b.bus).Publish(b.ctx, &dndevents.DamageTakenEvent{
+			MemberID: b.sheets[who].GetID(), Amount: 0}))
+		b.told()
+	}
+}
+
+// turnStarts is a holder's turn starting.
+func turnStarts(who string) step {
+	return func(b *bench) {
+		b.say(0, "%s's turn starts.", who)
+		b.publish(dndevents.TurnStartTopic.On(b.bus).Publish(b.ctx, dndevents.TurnStartEvent{SubjectID: b.sheets[who].GetID()}))
+		b.told()
+	}
+}
+
 // roundsUp is the world saying that the rounds a holder's status was given for
 // are up.
 func roundsUp(who, statusName string) step {

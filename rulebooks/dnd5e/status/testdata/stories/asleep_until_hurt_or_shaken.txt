@@ -1,0 +1,37 @@
+Asleep until hurt or shaken. (Its disadvantage on saving throws stands in for what a sleeper cannot do, which is a later piece.)
+
+Alice is given Asleep.
+  Asleep: disadvantage on saving throws. It ends at the next rest, or ends when its holder is hurt, or ends when its holder is given shaken. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    Asleep: disadvantage on saving throws. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
+  Bob holds: nothing.
+Bob is given Asleep.
+  Asleep: disadvantage on saving throws. It ends at the next rest, or ends when its holder is hurt, or ends when its holder is given shaken. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    Asleep: disadvantage on saving throws. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
+  Bob holds:
+    Asleep: disadvantage on saving throws. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
+Alice is given Shaken.
+  Shaken: changes nothing while it is held. It ends when the holder's next turn starts. A second giving is ignored.
+  Nothing in it counts for itself.
+  Asleep ends on Alice: its holder was given shaken.
+  Alice holds:
+    Shaken: changes nothing. Ends at its holder's next turn.
+  Bob holds:
+    Asleep: disadvantage on saving throws. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
+Bob is hurt for 3.
+  (The bench says: Bob has 17 hit points left.)
+  Asleep ends on Bob: hurt.
+  Alice holds:
+    Shaken: changes nothing. Ends at its holder's next turn.
+  Bob holds: nothing.
+Alice's turn starts.
+  Shaken ends on Alice: next turn.
+  Alice holds: nothing.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench keeps the hit points and decides when a hit is the last one; in the game, resolution applies the damage and says so.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)

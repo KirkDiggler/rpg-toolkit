@@ -129,6 +129,9 @@ var beats = map[string]func(bus events.EventBus, who string) error{
 	"next turn": func(bus events.EventBus, who string) error {
 		return dndevents.TurnStartTopic.On(bus).Publish(context.Background(), dndevents.TurnStartEvent{SubjectID: who})
 	},
+	"hurt": func(bus events.EventBus, who string) error {
+		return dndevents.DamageTakenTopic.On(bus).Publish(context.Background(), &dndevents.DamageTakenEvent{MemberID: who, Amount: 5})
+	},
 	"dropped to zero": func(bus events.EventBus, who string) error {
 		return dndevents.DamageTakenTopic.On(bus).Publish(context.Background(), &dndevents.DamageTakenEvent{MemberID: who, Amount: 5, DroppedToZero: true})
 	},
@@ -211,6 +214,12 @@ func (s *statusSuite) TestEachWordDoesWhatItSaysAndNotItsNeighbours() {
 			s.NotEmpty(w.sheets[1].GetConditions(), "%s for another member", word)
 			for neighbour, publish := range beats {
 				if neighbour == word {
+					continue
+				}
+				if word == "hurt" && neighbour == "dropped to zero" {
+					// A hit that drops its holder to zero is a hit that landed: it
+					// hurts too (the same event fires both beats), so it is not a
+					// neighbour that leaves a status that ends when hurt alone.
 					continue
 				}
 				s.Require().NoError(publish(w.bus, holder))
