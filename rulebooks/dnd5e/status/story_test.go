@@ -64,6 +64,9 @@ type bench struct {
 	// keptHP and merged are facts the bench keeps itself; a story that used
 	// either says so in its closing lines.
 	keptHP, merged, reloaded bool
+	// ownRecord is whether a story left out a giving's own record for a member
+	// who holds both of its records.
+	ownRecord bool
 	// asked is whether a story asked a sheet what it cannot do.
 	asked bool
 }
@@ -154,6 +157,13 @@ func addressKey(a dndevents.ConditionAddress) string {
 func (b *bench) told() {
 	seen := map[string]bool{}
 	for _, e := range b.removals {
+		if b.keeperOnlyBecauseTheLastLeft(e) {
+			// The giving's own record ended on the member who held the recipient's
+			// record too, only because its last recipient left: the recipient's
+			// ending, told in this happening, is the one ending.
+			b.ownRecord = true
+			continue
+		}
 		name, ok := b.known[addressKey(e.Address())]
 		require.True(b.t, ok, "an ending the story cannot name")
 		said, err := dndfx.SayEndReason(&dndfx.SayEndReasonInput{Reason: e.Reason})
@@ -172,6 +182,26 @@ func (b *bench) told() {
 	}
 	b.remember()
 }
+
+// keeperOnlyBecauseTheLastLeft is whether this ending is a giving's own record
+// ending on a member because its last recipient left (members empty), while
+// the recipient's record of the same giving ends on the same member in the same
+// happening for another reason. Any other reason, or another member, is told.
+func (b *bench) keeperOnlyBecauseTheLastLeft(e dndevents.ConditionRemovedEvent) bool {
+	if e.Reason != "members_empty" {
+		return false
+	}
+	for _, other := range b.removals {
+		if other.MemberID == e.MemberID && other.ApplicationID == e.ApplicationID && other.Reason != "members_empty" {
+			return true
+		}
+	}
+	return false
+}
+
+// lastLeftWords is what a giving's own record says of its last recipient
+// leaving, as the rules say it.
+const lastLeftWords = "when the last one sharing it has left"
 
 // holds says what one holder holds now: each status once, by its name, then
 // what its parts say: what it does, what ends it, what it has left. One giving
@@ -194,8 +224,28 @@ func (b *bench) holds(who string) {
 			}
 		}
 	}
+	// A member who holds both records of one giving is its own keeper: what the
+	// giving's own record says of its last recipient leaving is left out of the
+	// line (a keeper who is not a recipient still reads it).
+	recipientOf := map[string]bool{}
+	for _, c := range b.sheets[who].GetConditions() {
+		if linked, ok := c.(*conditions.LinkedCondition); ok && linked.LinkedApplicationInfo().Role == conditions.LinkedRecipient {
+			recipientOf[linked.LinkedApplicationInfo().ID] = true
+		}
+	}
 	for _, c := range b.sheets[who].GetConditions() {
 		d := b.describe(c)
+		if linked, ok := c.(*conditions.LinkedCondition); ok && linked.LinkedApplicationInfo().Role == conditions.LinkedCoordinator && recipientOf[linked.LinkedApplicationInfo().ID] {
+			kept := d.Ends[:0:0]
+			for _, words := range d.Ends {
+				if words == lastLeftWords {
+					b.ownRecord = true
+					continue
+				}
+				kept = append(kept, words)
+			}
+			d.Ends = kept
+		}
 		s, ok := byName[d.Display.Name]
 		if !ok {
 			_, linked := c.(*conditions.LinkedCondition)
@@ -259,6 +309,9 @@ func runStory(t *testing.T, name, title string, steps ...step) {
 	}
 	if b.asked {
 		b.say(0, "(The bench asks the sheet and says its answers. Nothing above the rules reads them yet: stopping an action, a creature not seeing or hearing, and a line that cannot be said are later pieces.)")
+	}
+	if b.ownRecord {
+		b.say(0, "(When one member holds both records of a giving, the bench tells the recipient's ending, and leaves out that the giving's own record ends when its last recipient leaves.)")
 	}
 	if b.merged {
 		b.say(0, "(The bench tells an ending once when the rules end both records of one giving with the same reason.)")
