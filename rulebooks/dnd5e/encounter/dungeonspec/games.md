@@ -62,6 +62,13 @@ What a first-time author gets wrong. Each is checked against the code.
   roll and moves no piece is refused. A face-turning move asks its skill and moves a
   piece.
 
+- **`words` names the table's things, by the author.** A game may name its pot,
+  hand, button and turn: `words: { pot: { one: kitty } }`. The compiler carries the
+  names as written and derives nothing: it adds no "s" and no article. Write the
+  bare noun (`kitty`, not `the kitty`); the sentence keeps its own article. A form has no white space at either end. A `hand`
+  is written in three forms, `one`, `many` and `a`, and the other three things take
+  `one` only (section 1.9).
+
 ## 1. A game
 
 `games.<id>` holds these keys. Each refusal names its path, as `games.<id>.<key>`.
@@ -78,6 +85,7 @@ What a first-time author gets wrong. Each is checked against the code.
 | `on` | Effects: on a moment of a move, give. | A list of effect (section 1.7). | |
 | `winner` | Which total wins. | `{ lowest: total }` or `{ highest: total }`, with an optional `of: <place>`. | `a game says who wins: write `winner: { lowest: total }` or `winner: { highest: total }``. Required when any step settles. |
 | `tie` | What a tie does. | `split`. | `a game says what a tie does: write `tie: split``. Required when any step settles. |
+| `words` | The game's own names for the table's things: the pot, hand, button and turn. | A map of thing to forms (section 1.9). | |
 | `showBeatSeconds` | Seconds a roll stays under the cup before it may be shown. | A whole number, zero or more. Zero or left out is no beat. A game with no pieces has no show and refuses it (section 6). | `` showBeatSeconds is how many seconds the beat lasts on a show, zero or more: write `showBeatSeconds: 3` `` |
 
 `winner.of` names the place a total is read from, as `{ lowest: total, of: kept }`.
@@ -214,6 +222,67 @@ A test is a key map in one of four shapes. Anything else is refused:
 | `{ score: palm-uses, reaches: 1 }` | The score has reached that value. |
 
 Tests appear in `when`, `doneWhen`, `endsWhen` and `until`.
+
+### 1.9 `words.<thing>`
+
+A game names the things a table has. The compiler reads the names as written. It
+derives nothing, so the screen never adds an "s" or an article. A game that writes no
+`words` has none in its compiled form.
+
+```yaml
+words:
+  pot:    { one: kitty }
+  hand:   { one: round, many: rounds, a: a round }
+  button: { one: first pour }
+  turn:   { one: go }
+```
+
+| Thing | Forms | Means |
+|---|---|---|
+| `pot` | `one` | The shared score a hand's stakes land in, as it reads mid-line. |
+| `hand` | `one`, `many`, `a` (all three required) | One hand as it reads mid-line, the plural, and the word that follows "a" or "an", written whole. |
+| `button` | `one` | The seat that deals first. |
+| `turn` | `one` | Whose go it is. |
+
+Every form is a name written bare, without "the ", "a " or "an " before it. The first
+word of a name is checked, as the table checks it: the name is split on any white
+space (the no-break space and the ideographic space too) and the first word is
+compared in any case, so `the`, `THE`, `a`, `an`, `The kitty` and `the` + a
+no-break space + `kitty` are refused, while `anvil`, `theatre` and `a-frame` are
+names. `a` is the one place an article is written, and it
+must begin with a lower-case "a " or "an ": `the round` and `An innings` are both
+refused. After its "a " or "an ", the rest of an `a` form is judged as `one` is: `a  round`
+(two spaces) and `a the round` are refused. A form is never blank, never starts or ends
+with white space, and never holds a control or format character (a line break, a tab,
+a zero-width space, a byte order mark; the compiler judges by the Unicode categories).
+
+| Written | Refused with | At |
+|---|---|---|
+| a thing outside the four | `"deal" is not a thing a game names: the things are button, hand, pot, turn` | `games.<id>.words.deal` |
+| a form outside `one`, `many`, `a` | `"plural" is not a key this build reads: they are a, many, one` | `games.<id>.words.pot.plural` |
+| a thing with no `one`, or an empty one | ``a name is written: write `one: <the word>` `` | `games.<id>.words.pot.one` |
+| `many` on `pot`, `button` or `turn` | `` `many` is not written for the pot: the pot takes `one` only `` | `games.<id>.words.pot.many` |
+| `a` on `pot`, `button` or `turn` | `` `a` is not written for the button: the button takes `one` only `` | `games.<id>.words.button.a` |
+| a `hand` with no `many` | ``a hand's word needs its plural: write `many: <the plural>` (the screen never adds an s)`` | `games.<id>.words.hand.many` |
+| a `hand` with no `a` | ``a hand's word needs the form that follows a or an: write `a: <the word with its article>`, as `a: a round` `` | `games.<id>.words.hand.a` |
+| a `one` or `many` whose first word is an article | ``"the kitty" begins with the article "the": write the bare noun, because the sentence keeps its own article`` | `games.<id>.words.pot.one` |
+| an `a` that does not begin with a lower-case "a " or "an " | ``"An innings" does not begin with a lower-case "a " or "an ": write the whole form, as `a: a round` or `a: an innings` `` | `games.<id>.words.hand.a` |
+| a form that starts or ends with white space | `" kitty" starts or ends with white space: write the name without it` | `games.<id>.words.pot.one` |
+| the word after an `a` form's "a " or "an " starts or ends with white space | ``"a  round": the word after "a " is " round", which starts or ends with white space: write the name without it`` | `games.<id>.words.hand.a` |
+| the word after an `a` form's "a " or "an " has an article as its first word | ``"a the round": the word after "a " is "the round", which begins with the article "the": write the bare noun, because the sentence keeps its own article`` | `games.<id>.words.hand.a` |
+| a form that holds a control or format character | `"kit\nty" holds a control or format character (a line break, a tab, a zero-width space): write the name in plain letters` | `games.<id>.words.pot.one` |
+| a form of white space only | The same sentence as a missing form: ``a name is written: write `one: <the word>` `` (`many` and `a` of a `hand`: their own sentences above) | `games.<id>.words.pot.one` |
+
+**Cannot write yet.** A name holding a zero-width non-joiner (written Persian), a
+zero-width joiner (some Indic forms, emoji families), a direction mark or a soft hyphen
+is refused today, because each is a format character
+(see [rpg-project#1716](https://github.com/KirkDiggler/rpg-project/issues/1716)).
+
+The check `TestWrittenGame_WordsAreRefusedByTheirReason` probes each sentence, and
+`TestWrittenGame_TheFirstWordIsJudgedAsTheTableJudgesIt` pins the ten words the table also refuses,
+`TestWrittenGame_ANameThatOnlyStartsLikeAnArticleIsAName` pins what passes, and
+`TestWrittenGame_EveryFormOnEveryThing` tries each form on each thing: `hand`
+takes all three, and each of the others takes `one` only.
 
 ## 2. A table
 

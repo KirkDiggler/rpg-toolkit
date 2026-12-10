@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // WHAT A WRITTEN GAME MAY NOT SAY (rpg-project#1680, ruling 39).
@@ -91,6 +92,136 @@ func writtenGameValues(p string, game GameSpec, statusIDs map[string]bool, add e
 	c.stepsAndMoves()
 	c.effects()
 	c.endOfGame()
+	c.words()
+}
+
+// wordThings are the table's things a game may name.
+var wordThings = []string{"button", "hand", "pot", "turn"}
+
+// words judges a game's names for the table's things: a thing outside the four, a
+// name that is empty or begins with an article, a hand that is not named in all its
+// forms, a form a thing does not take. The compiler derives none of the forms.
+func (c *writtenCheck) words() {
+	for _, thing := range sortedKeys(c.game.Words) {
+		at := c.p + ".words." + thing
+		if !slices.Contains(wordThings, thing) {
+			c.add(at, fmt.Sprintf("%q is not a thing a game names: the things are %s", thing, strings.Join(wordThings, ", ")))
+
+			continue
+		}
+		forms := c.game.Words[thing]
+		if c.plain(at+".one", forms.One) {
+			if strings.TrimSpace(forms.One) == "" {
+				c.add(at+".one", "a name is written: write `one: <the word>`")
+			} else if c.edges(at+".one", forms.One) {
+				c.bareNoun(at+".one", forms.One)
+			}
+		}
+		if thing != "hand" {
+			if forms.Many != "" {
+				c.add(at+".many", fmt.Sprintf("`many` is not written for the %s: the %s takes `one` only", thing, thing))
+			}
+			if forms.A != "" {
+				c.add(at+".a", fmt.Sprintf("`a` is not written for the %s: the %s takes `one` only", thing, thing))
+			}
+
+			continue
+		}
+		if c.plain(at+".many", forms.Many) {
+			if strings.TrimSpace(forms.Many) == "" {
+				c.add(at+".many", "a hand's word needs its plural: write `many: <the plural>` (the screen never adds an s)")
+			} else if c.edges(at+".many", forms.Many) {
+				c.bareNoun(at+".many", forms.Many)
+			}
+		}
+		if c.plain(at+".a", forms.A) {
+			c.aForm(at+".a", forms.A)
+		}
+	}
+}
+
+// aForm judges the form that follows "a" or "an": it begins with a lower-case "a "
+// or "an ", and the rest is judged exactly as `one` is.
+func (c *writtenCheck) aForm(path, form string) {
+	if strings.TrimSpace(form) == "" {
+		c.add(path, "a hand's word needs the form that follows a or an: write `a: <the word with its article>`, as `a: a round`")
+
+		return
+	}
+	if !c.edges(path, form) {
+		return
+	}
+	leading, rest := "", ""
+	switch {
+	case strings.HasPrefix(form, "a "):
+		leading, rest = "a ", strings.TrimPrefix(form, "a ")
+	case strings.HasPrefix(form, "an "):
+		leading, rest = "an ", strings.TrimPrefix(form, "an ")
+	default:
+		c.add(path, fmt.Sprintf("%q does not begin with a lower-case \"a \" or \"an \": write the whole form, as `a: a round` or `a: an innings`", form))
+
+		return
+	}
+	if rest != strings.TrimSpace(rest) {
+		c.add(path, fmt.Sprintf("%q: the word after %q is %q, which starts or ends with white space: write the name without it", form, leading, rest))
+
+		return
+	}
+	if article, ok := firstArticle(rest); ok {
+		c.add(path, fmt.Sprintf("%q: the word after %q is %q, which begins with the article %q: write the bare noun, because the sentence keeps its own article", form, leading, rest, article))
+	}
+}
+
+// plain is false, and says so, for a form that holds a control or format character:
+// a line break, a tab, a zero-width space, a byte order mark. It judges by the
+// Unicode categories (control, and format), not by a list of code points.
+func (c *writtenCheck) plain(path, name string) bool {
+	for _, r := range name {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			c.add(path, fmt.Sprintf("%q holds a control or format character (a line break, a tab, a zero-width space): write the name in plain letters", name))
+
+			return false
+		}
+	}
+
+	return true
+}
+
+// edges is false, and says so, for a name that starts or ends with white space.
+func (c *writtenCheck) edges(path, name string) bool {
+	if name != strings.TrimSpace(name) {
+		c.add(path, fmt.Sprintf("%q starts or ends with white space: write the name without it", name))
+
+		return false
+	}
+
+	return true
+}
+
+// firstArticle is the article a name's first word is, in lower case, and whether it is
+// one. The first word is what remains after splitting on any white space (the no-break
+// space and the ideographic space too), compared in any case, exactly as the table
+// judges it: a name that is, or begins with, "the", "a" or "an" is refused.
+func firstArticle(name string) (string, bool) {
+	words := strings.Fields(name)
+	if len(words) == 0 {
+		return "", false
+	}
+	first := strings.ToLower(words[0])
+	for _, article := range []string{"the", "a", "an"} {
+		if first == article {
+			return article, true
+		}
+	}
+
+	return "", false
+}
+
+// bareNoun refuses a name whose first word is an article: the sentence keeps its own.
+func (c *writtenCheck) bareNoun(path, name string) {
+	if article, ok := firstArticle(name); ok {
+		c.add(path, fmt.Sprintf("%q begins with the article %q: write the bare noun, because the sentence keeps its own article", name, article))
+	}
 }
 
 // namesOf is "the places are a, b", or the game saying it writes none.
