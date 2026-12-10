@@ -131,12 +131,64 @@ A verb returns its **steps**, in the order they happened. Each step says who is 
 
 The table panel (`TablePanel.tsx`, `TableView.tsx`, `TableSeats.tsx`) draws the table as it came. `tableOffers.ts` turns each offer into a control. `useTableMove` (`src/api/useTableMove.ts`) sends the move. A face-turning move opens the face picker (`useTurnPicker.ts`) and sends `turn` with the move's name.
 
+## Who picks a guard's move
+
+A guard at a table is a creature with his own machine, and his rows are the author's. At a game with no pieces the table asks his machine which move to make on each go. Follow one go of one guard:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as tableplay playAuthored
+    participant T as session tableTeller
+    participant L as encounter Land
+    participant M as his machine and row
+    participant K as tableplay checks
+
+    P->>T: Tell(guard, turn, Asks: true)
+    T->>L: Land(creature, sender table, moment table-turn, numbers)
+    L->>M: the machine steps on table-turn
+    M->>M: a step picks the list, a row is open or none is
+    M-->>L: the row's answer bytes, unread
+    L-->>T: LandOutput Answered, Answer
+    T-->>P: Told{Answer}
+    P->>K: answerFor reads and judges the row against the game
+    K->>K: chosenFrom then firstMakeable: offered now, Play accepts it, the host would make its changes
+    alt the move can be made now
+        K-->>P: the move
+    else no row, or it cannot be made now
+        K-->>P: defaultMove, the first move the game lists that he can make, and the record says so
+    end
+    P->>P: playAsk, the one path a player's Play uses, then asked again while it is his go
+```
+
+What each hop is, and where:
+- **1: the table asks.** `playAuthored` (`tableplay/guard.go`) calls `tell` (`tableplay/tell.go`) with `asks` true when `Moment.AsksAt` (`tableplay/moments.go`) says the moment asks at his game: `turn` at a game with no pieces, `dealt` and `rolled` at a game of pieces.
+- **2: the session carries it.** `tableTeller.Tell` (`session/table_teller.go`) lands the moment on his creature through `Encounter.Land` (`encounter/land.go`). A creature that cannot step is the answer `cannot act`, never an error.
+- **3-5: his machine steps.** `Land` steps the machine on the moment (a transition `on: table-turn` fires on every asking), and a step that picks a list opens a row. The answer is the row's bytes, which the encounter never reads.
+- **6-7: the answer comes back** as `LandOutput.Answer` and then `Told.Answer`.
+- **8-9: the table judges.** `answerFor` (`tableplay/tell.go`) reads the row and judges it against the game with `CheckAnswer` (`tableplay/answer.go`). `chosenFrom` and `firstMakeable` (`tableplay/guard.go`) run the checks the default runs. A row that is illegal for the game never gets here: the site refused it when it loaded.
+- **10-11: the move, or the default.** With no answer, or a move he cannot make right now, `defaultMove` makes the first move the game lists. The record keeps `skipped <move>: <why>` and `played the default: <move>` as record-only `moved` steps (`noteMoved`).
+- **12: the move is made** through `playAsk` (`tableplay/play.go`), the path a player's `Play` uses.
+
+Which moments a step may pick on is judged when the site loads, per creature, from the game he sits at: the encounter asks the sender (`encounter.MomentPickers`, `encounter/behavior.go`) and the session's `tableSender.MomentPicks` (`session/senders.go`) answers from his game. The encounter knows no table. A live saved run is judged again when it loads, so a seat whose machine picks on a moment his game never asks fails to load.
+
+## Where a game's words travel
+
+An author may name the pot, the hand, the button and the turn (`games.<id>.words`). The words are carried as written and nothing is derived from them: no plural, no article.
+
+- **The compiler** reads `words` into `CompiledWrittenGame.Words` and refuses a name it cannot carry (`dungeonspec/written_game_check.go`).
+- **The session** marshals the compiled game and `tableplay.WrittenGame` reads `words` into `Game.Words` (`tableplay/settings.go`, `Forms`), the table refusing the same names again (`checkWords`, at every door). The words are saved with the game and left out of the saved bytes when none are written.
+- **The view** carries them: `ViewOf` and `ViewFor` carry the game, so a seat, a bystander and a step's view read the same words.
+- **The session's sentences** say the game's word where they said "hand" or "turn" (`gameWord`, `session/table_game_words.go`): a refusal reads "A round is being played" instead of "A hand is being played". A name that starts a line has its first lower-case letter capitalised, and is otherwise left as written. The pot and the button appear in no refusal sentence of the session.
+- **The wire and the screen** are the carry-out batch and are not in this repository.
+
 ## Who owns what
 
 | Layer | Owns | Must not |
 |---|---|---|
 | The site | the words of a game and its tables | hold code; name a game it does not write |
 | `dungeonspec` | the closed lists, the names agreeing, the old words refused by name | import a rulebook or a `play` package; judge what a game means |
+| `encounter` (`Land`, the site check) | a guard's machine and rows, landing a moment on him, asking a sender whether a moment picks for a creature | know a table or a game |
 | `session` (`gameOf`, `Manager.TableMove`, `tableHost`) | launch, the lock, saving, the beats and who hears them, answering each request kind from the rulebook | hold a rule of any game; pick a move for a player |
 | `tableplay` | coins and the Door, seats and the button, guards, the cup rules, watching and the catch, steps and who is told, per-viewer views | roll dice itself; touch a sheet; keep state between calls |
 | `handplay` | joining `play/game` and `play/pieces`; the one judge of a turn (`Table.TurnOf`) | know coins, guards or D&D |
@@ -189,8 +241,10 @@ It plays on table code that every game shares, and on the rules of the verb `Pla
 A game with no pieces that writes `pays` or `showBeatSeconds` is refused by name: the table reads them only in a game of pieces (`pielessWordsRead`, `written.go`).
 
 The guards' rules (`guard.go`):
-- after a player's move, the guards whose turn follows drink inside the same request (`finish`, then `playAuthored`);
-- each guard is told his turn (`MomentTurn`), then makes the first move the game lists that is offered to him, moves no piece, and can be made (`firstMakeable`);
+- after a player's move, the guards whose turn follows play inside the same request (`finish`, then `playAuthored`);
+- each guard is told his turn (`MomentTurn`) and ASKED which move to make: his own machine chooses (see "Who picks a guard's move" below). A row `make: { <move>: {} }` names a move the game lists that `Play` can make;
+- with no answer, or a move he cannot make right now, he makes the first move the game lists that is offered to him, moves no piece, and can be made (`defaultMove`, `firstMakeable`), and the record says which (`played the default`, `skipped`);
+- while it is still his go he is asked again, up to `maxGoAskings` (20, a placeholder of ours), then he is put out;
 - each guard's drink is a save like a player's, with its own steps, and a failed one gives the same status.
 
 **Lady's Favor is the base game plus the table's cup code.** What is written and what is Go:
@@ -210,7 +264,7 @@ The guards' rules (`guard.go`):
 | `tie: split` | |
 | | these words on a move are refused by name, saying what to remove (`cupWordsRead`): `oncePerHand` on `roll`, `show` or `keep`; `oncePerHand`, `outBelow`, `sets` or `onYourTurn` on a face-turning move; `sets` or `asks` on `roll`, `show` or `keep`; `outBelow`, `when`, `onYourTurn` or `does` on `watch`; and any other move that asks a roll |
 | | the table writes its own scores into every game of pieces: `rolls`, `watch-next`, `watch-marked`, and `<move>-made` for each face-turning move (`written.go`). An author may not use those names |
-| gambler rows (`make: { palm: … }`, numbers by score name) | a guard hears the table through the teller at its moments: `dealing`, `dealt` (he decides whether to watch), `turn`, `rolled` (he decides what to do with his roll), `caught` (a palm he saw) and `sat` (`teller.go`). Also the guard's default keep rule (`guard.go`), how a row is read (`answer.go`), and the numbers handed to it (`tell.go`) |
+| gambler rows (`make: { palm: … }`, numbers by score name) | a guard hears the table through the teller at its moments: `dealing`, `dealt` (he decides whether to watch), `turn` (a row word `table-turn`), `rolled` (he decides what to do with his roll), `caught` (a palm he saw) and `sat` (`teller.go`). Which of them ask depends on the kind of game (`Moment.AsksAt`, `moments.go`): `dealt` and `rolled` at a game of pieces, `turn` at a game with no pieces. Also the guard's default keep rule (`guard.go`), how a row is read (`answer.go`), and the numbers handed to it (`tell.go`) |
 
 **What both kinds share** is table code, not game code:
 - Deal, and who is dealt in;
@@ -248,7 +302,7 @@ What an author cannot play today:
 
 What each change would touch:
 - **Saved shapes.** Every sitting saves its game as the engine's built rules (`Game.Authored`, a `handplay.Rules`), not as the author's keys. A new author key moves the saved bytes only if it adds a field to those rules. Since empty fields are left out, it moves them only for games that use the key.
-- **Old saves.** A table saved before a change loads under the new code. At every load the table rebuilds the game's rules, runs `checkEffects` (in `cupRules` and `authoredRules`) and, for a game of pieces, `cupShape`. So a saved game fails to load if it writes a word `cupWordsRead` refuses, an extra move that asks a roll, a `winner.of` other than `kept`, or an effect of a shape the table does not carry out. What is saved and where it is checked: `pays` is never saved. The sitting's `Game` saves `Slots` and `RollBeatSeconds` beside `Authored`. "One slot for each die", "slots only on `kept`" and "no show beat in a game with no pieces" are checked only at `WrittenGame`; `NewSitting` checks only that the beat is not negative, and a load checks neither. Otherwise a table is refused by name, and set up again from the site, only when that case is written into the session's `fromBeforeTheChange` (`session/table_move.go`). A key that is only added loads as absent. A change of meaning must be added there, or old saves load under the new meaning.
+- **Old saves.** A table saved before a change loads under the new code. At every load the table rebuilds the game's rules, runs `checkEffects` (in `cupRules` and `authoredRules`) and, for a game of pieces, `cupShape`. So a saved game fails to load if it writes a word `cupWordsRead` refuses, an extra move that asks a roll, a `winner.of` other than `kept`, or an effect of a shape the table does not carry out. What is saved and where it is checked: `pays` is never saved. The sitting's `Game` saves `Slots` and `RollBeatSeconds` beside `Authored`. "One slot for each die", "slots only on `kept`" and "no show beat in a game with no pieces" are checked only at `WrittenGame`; `NewSitting` checks only that the beat is not negative, and a load checks neither. Otherwise a table is refused by name, and set up again from the site, only when that case is written into the session's `fromBeforeTheChange` (`session/table_move.go`). A key that is only added loads as absent (a game's `words` is such a key). A live saved run is also judged again by the site check, so a guard whose machine picks on a moment his game never asks does not load. A change of meaning must be added there, or old saves load under the new meaning.
 - **Refusals.** Each fixed shape in `cupShape` is a refusal today. Moving it into words turns a refusal into a choice, and adds new refusals for the new words.
 - **Modules.** The words live in `dungeonspec` (encounter module) and `tableplay/written.go`. The play lives in `tableplay` and `handplay` (dnd5e module). A new kind of step a client must see also needs the protos, rpg-api's converter and the web.
 
