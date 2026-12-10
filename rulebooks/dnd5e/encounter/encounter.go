@@ -550,6 +550,8 @@ type Encounter struct {
 	// retention is the story-beat window (see DefaultRetention). It persists
 	// with the encounter so a reload keeps the policy it was built with.
 	retention int
+	// gameStatuses are the statuses only a game gives ([SetupInput.GameStatuses]).
+	gameStatuses []StatusGrant
 	// logFloor is the lowest Seq the story log still holds — everything below it
 	// has been trimmed. Zero means nothing has been trimmed yet.
 	//
@@ -887,6 +889,9 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 	if len(in.Endings) == 0 {
 		return nil, fmt.Errorf("newencounter: %w", ErrNoEnding)
 	}
+	if err := validateGameStatuses(in.GameStatuses); err != nil {
+		return nil, fmt.Errorf("newencounter: %w", err)
+	}
 
 	// Every capability is required, because construction is total (S8):
 	// trigger detection and the standing, sight, equipment and sheet consults
@@ -1127,6 +1132,7 @@ func newEncounter(in *SetupInput, visibleCacheEntries int) (*Encounter, error) {
 		announcer:           in.Announcer,
 		endings:             nil,
 		retention:           normalizeRetention(in.Retention),
+		gameStatuses:        cloneGameStatuses(in.GameStatuses),
 		granted:             granted,
 		sharing:             in.Field.Sharing,
 	}

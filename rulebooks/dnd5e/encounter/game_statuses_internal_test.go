@@ -130,3 +130,20 @@ func TestAGameStatusIsRefusedByItsReason(t *testing.T) {
 	_, err = LoadEncounter(&LoadEncounterInput{Data: data, Capabilities: setup.Capabilities})
 	require.ErrorIs(t, err, ErrInvalidData)
 }
+
+func TestAGameStatusSurvivesTheSplitIntoPiecesAndTheJoin(t *testing.T) {
+	enc, err := NewEncounter(gameStatusSetup(gameStatus()))
+	require.NoError(t, err)
+	ck, err := enc.ToCheckpoint(&ToCheckpointInput{})
+	require.NoError(t, err)
+	out, err := SplitPieces(&SplitPiecesInput{Data: &ck.Rest})
+	require.NoError(t, err)
+	pieces := map[PieceKey][]byte{}
+	for key, p := range out.Pieces {
+		pieces[key] = p.Bytes
+	}
+	joined, err := JoinPieces(&JoinPiecesInput{Pieces: pieces})
+	require.NoError(t, err)
+	require.Len(t, joined.GameStatuses, 1, "a field in no piece is lost on every save")
+	require.JSONEq(t, gameStatusBlock, string(joined.GameStatuses[0].Status))
+}

@@ -168,6 +168,11 @@ type EncounterData struct {
 	// DefaultRetention.
 	Retention int `json:"retention,omitempty"`
 
+	// GameStatuses are the statuses only a game gives ([SetupInput.GameStatuses]):
+	// omitted when there are none, so a run that has none writes the bytes every
+	// earlier run wrote and a run saved before this field loads with none.
+	GameStatuses []StatusGrant `json:"game_statuses,omitempty"`
+
 	// Pause is the one walk stopped mid-route because a reactor is being
 	// asked about a step — a driven turn or a directed walk, told apart by
 	// its Kind (pause.go). PRESENT EXACTLY WHILE A FIGHT IS WAITING ON AN
@@ -2777,6 +2782,7 @@ func (e *Encounter) snapshot(log record.LogData) EncounterData {
 		Endings:            endingsData,
 		EverMembers:        everMembersSlice,
 		Retention:          e.retention,
+		GameStatuses:       cloneGameStatuses(e.gameStatuses),
 		Pause:              pauseDataFrom(e.pause),
 	}
 }
@@ -3134,6 +3140,9 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 	}
 
 	// R5: Validate everything before constructing
+	if err := validateGameStatuses(data.GameStatuses); err != nil {
+		return nil, fmt.Errorf("load encounter: %w: %w", ErrInvalidData, err)
+	}
 	// No endings
 	if len(data.Endings) == 0 {
 		return nil, fmt.Errorf("load encounter: bad endings: %w: %w", ErrInvalidData, ErrNoEnding)
@@ -3770,6 +3779,7 @@ func LoadEncounter(input *LoadEncounterInput) (*Encounter, error) {
 		announcer:     input.Announcer,
 		endings:       nil,
 		retention:     normalizeRetention(data.Retention),
+		gameStatuses:  cloneGameStatuses(data.GameStatuses),
 		logFloor:      logFloorOf(data.Log),
 		field:         f,
 		site:          site,
