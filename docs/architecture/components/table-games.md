@@ -160,7 +160,18 @@ The base game is `play/game` with `play/pieces`, joined by `handplay`. It knows:
 - a winner rule and a tie rule;
 - pieces with faces and values, places with who sees them, and four verbs (roll, reveal, move, turn).
 
-The base game knows every effect an author writes. **The table carries out one shape of effect:** `moment: ask_failed` with `to: the_player` (`effectsOn`, `status.go`). It gives it when a failed ask has put the seat out (`Play`, and a guard's go in `playAuthored`). The base game fails an ask only by `outBelow`, so that is every failed ask. Every other effect compiles, is accepted by `WrittenGame`, and is never given. That includes `to: everyone_in` and `moment: ask_answered`.
+The base game knows every effect an author writes. **The table carries out one shape of effect:** `moment: ask_failed`, `to: the_player`, with `move:` naming the move whose ask failed (`effectsOn`, `status.go`). It gives it when that failed ask has put the seat out (`Play`, and a guard's go in `playAuthored`). The base game fails an ask only by `outBelow`, so that is every failed ask of that move.
+
+The game's own check (`play/game`, `check.go`) accepts some other effects, and the table never gives them:
+- an effect on any other moment: `ask_answered`, `player_folded`, `go_ended`, `step_started`, `step_ended`, `hand_started`, `hand_ended`, `paid`, `settled`;
+- an effect `to: everyone_in`;
+- an effect on `ask_failed` with no `move:`.
+
+The check refuses the rest, each by its reason:
+- `to: the_player` on a moment that names no player (`step_started`, `step_ended`, `hand_started`, `hand_ended`, `settled`);
+- a `move:` on a moment that carries no move (every moment but `ask_answered` and `ask_failed`);
+- a `move:` the game does not define, or one whose move asks nothing;
+- `ask_failed` of a move with no `outBelow`.
 
 **The drinking contest has no code of its own in the table.** Every part of the game is written:
 - a stake into a kitty (`open`);
@@ -233,7 +244,7 @@ What an author cannot play today:
 - a face-turning move that pays more than one use, or pays from another score;
 - a catch written as words;
 - a skill-check move in a game of pieces: it is accepted, but never offered, so nothing can make it;
-- an effect other than `ask_failed` to `the_player`: it is accepted, and never given.
+- an effect other than `ask_failed` to `the_player` naming its move: the ones the game's check accepts are never given (listed in part 1 above).
 
 What each change would touch:
 - **Saved shapes.** Every sitting saves its game as the engine's built rules (`Game.Authored`, a `handplay.Rules`), not as the author's keys. A new author key moves the saved bytes only if it adds a field to those rules. Since empty fields are left out, it moves them only for games that use the key.
@@ -245,7 +256,7 @@ What each change would touch:
 
 1. Would an author name a base in the game (such as `base: dice`), or write every part of each game in full?
 2. Lady's Favor plays by the table's cup rules: a roll hidden under a cup for a beat, four fixed places and moves, watching and catching, and a palm's use paid at the Door. Which of these belong to every dice game, and which to Lady's Favor alone?
-3. Today a seat that watches catches a face-turning move by comparing its Perception with the move's roll, and that is the table's rule for every game. Should watching and catching be words the author writes instead?
+3. Today a seat that watches catches a face-turning move by comparing its Perception with the move's roll, and that is the table's rule for every game of pieces. Should watching and catching be words the author writes instead?
 4. Today a game of pieces may have a skill-check move. The code accepts the game and never offers the move, so nothing can make it. Should such a move be offered and played?
 
 ## Verification
