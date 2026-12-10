@@ -1,0 +1,354 @@
+# Statuses: the way in
+
+A status is a named effect that an author writes and the rules run: "Drunk",
+"Asleep", "Kathy's blessing". This package turns the author's words into the
+pieces the rules run. This page is the way in: what an author can write, what
+each word becomes, how to watch a status happen, and the order to read the code
+in. [How it all fits together](../../../docs/architecture/components/rulebook-dnd5e-status-effects.md)
+follows one status from its words to its ending and explains every term used
+here.
+
+## What a status is
+
+A status is a name and a list of pieces.
+
+- **What it changes while it is held:** advantage or disadvantage on a roll,
+  resistance, a bonus to damage, something the holder cannot do. These are the
+  status's `changes`.
+- **What ends it:** a rest, the end of a fight, being given another status, a
+  count of turns, a saving throw. These are its `maintenance`. Any one of them
+  ends the status.
+- **What it does when it is given:** heal, show words, move the holder. These
+  are its `when_given` acts.
+
+An author picks words from a table; an author cannot invent a word. The table
+is in [`words.go`](words.go). [`Compile`](compile.go) reads only that table and
+returns a library of parts for the conditions package to run.
+
+## Three statuses as an author writes them
+
+A site writes a status in YAML. The tests write the same words as JSON text in
+Go constants, which is what `Compile` reads.
+
+### Drunk, with coffee
+
+The story is [`drunk_both_coffees.txt`](testdata/stories/drunk_both_coffees.txt);
+the words are the constant `drunkBothCoffees` in
+[`turns_halve_stories_test.go`](turns_halve_stories_test.go).
+
+```yaml
+name: Drunk
+changes:
+  - disadvantage: saves
+  - disadvantage: attacks
+maintenance:
+  - ends_on: rest
+  - ends_after_given: { status: coffee, turns: 4 }
+  - turns_halve_when_given: coffee
+again: ignored
+```
+
+| Word | What it compiles to |
+|---|---|
+| `name` | the name players see, `CompileOutput.Name` |
+| `disadvantage: saves` | a `disadvantage` part on the receiver's record: two d20s on saving throws, the lower kept |
+| `disadvantage: attacks` | a second `disadvantage` part, on the attacks the holder makes |
+| `ends_on: rest` | an `end_on` part on the giving's own record: the giving ends at a rest |
+| `ends_after_given: { status: coffee, turns: 4 }` | an `end_after_given` part: it waits for its holder to be given `coffee`, then counts 4 of its holder's turns |
+| `turns_halve_when_given: coffee` | names `coffee` on the status's count of turns (the `duration` part): each time its holder is given `coffee`, the turns left are halved |
+| `again: ignored` | `CompileOutput.Again`: a second giving does nothing. No part; whoever gives the status reads it |
+
+The count of turns the story gives Drunk ("for 6 of Alice's turns") is not a
+word. It is the giver's number; see [The giver's numbers](#the-givers-numbers).
+
+### Asleep, and Shaken
+
+The story is [`asleep_composed.txt`](testdata/stories/asleep_composed.txt); the
+words are the constants `asleepComposed` and `shaken` in
+[`ends_on_hurt_stories_test.go`](ends_on_hurt_stories_test.go).
+
+```yaml
+statuses:
+  asleep:
+    name: Asleep
+    changes:
+      - cannot: [move, act, notice, speak]
+    maintenance:
+      - ends_on: rest
+      - ends_on: hurt
+      - ends_when_given: shaken
+    again: ignored
+  shaken:
+    name: Shaken
+    maintenance:
+      - ends_on: next turn
+```
+
+| Word | What it compiles to |
+|---|---|
+| `cannot: [move, act, notice, speak]` | one `cannot` part on the receiver's record. The sheet answers, for each of the four, whether it is taken away and by which statuses (`Character.CannotMove`, `CannotAct`, `CannotNotice`, `CannotSpeak`) |
+| `ends_on: hurt` | an `end_on` part that listens for damage that lands on its holder |
+| `ends_when_given: shaken` | an `end_when_given` part: it ends when its holder is given a status or condition whose id is `shaken` |
+| `ends_on: next turn` (Shaken) | an `end_on` part that listens for its holder's next turn starting |
+
+Shaken has a name and an end and no changes. A status like that is a **mark**: it
+is held, it changes nothing, and it can still be waited for by another status.
+
+### Kathy's blessing, kept up by its giver
+
+The story is
+[`kathy_keeps_a_blessing_up_for_alice.txt`](testdata/stories/kathy_keeps_a_blessing_up_for_alice.txt);
+the words are the constant `keptBlessingDoc` in
+[`kept_by_test.go`](kept_by_test.go).
+
+```yaml
+name: Kathy's blessing
+kept_by: giver
+changes:
+  - advantage: saves
+maintenance:
+  - ends_on: rest
+  - ends_on: hurt
+  - ends_on: dropped to zero
+again: ignored
+```
+
+| Word | What it compiles to |
+|---|---|
+| `kept_by: giver` | the definition's coordinator is `user`, so whoever gives the status holds the giving's own record. `Compile` also adds an `until_empty` part to that record, so it ends when its last receiver has left. `CompileOutput.KeptByGiver` is true |
+| `advantage: saves` | an `advantage` part on the receiver's record |
+| `ends_on: rest`, `hurt`, `dropped to zero` | `end_on` parts on the giving's own record, which the giver holds. "Its holder" in each is the giver: the blessing ends when Kathy rests, is hurt or goes down. It does not end when Alice does |
+
+## Every word, in one table
+
+The table below is built from [`words.go`](words.go) (the `table` variable) and
+[`held_back.go`](held_back.go) (the `heldBack` variable). To check it, read
+those two files, or call `status.AllWords(&status.WordsInput{})` for the whole
+table and `status.HeldBackWords()` for the list of what is held back.
+*Released* means a site may write it; *held back* means a site that writes it is
+refused (see [Held back from sites](#held-back-from-sites)).
+
+A word's *place* is where it is written. Words written on the status itself are
+in `status`; words inside a `changes` entry are in `change`; and so on.
+
+| Word | Place | Becomes | Released |
+|---|---|---|---|
+| `name` | status | the name players see | released |
+| `changes` | status | a list of change words, each one part on the receiver's record | released |
+| `maintenance` | status | a list of ending words, each one part on the giving's own record | released |
+| `when_given` | status | a list of acts, returned as `CompileOutput.WhenGiven`; no part | released |
+| `again` | status | `CompileOutput.Again`; no part | released |
+| `kept_by` (value `giver`) | status | coordinator `user` and an `until_empty` part ([`end_parts.go`](../effects/end_parts.go)) | held back |
+| `advantage`, `disadvantage` (values `checks`, `saves`, `attacks`, `attacks against you`) | change | kind `advantage` or `disadvantage` ([`attach.go`](../effects/attach.go), [`attack_advantage.go`](../effects/attack_advantage.go)) | released |
+| `resistance` (a list of damage types) | change | kind `resistance` ([`resistance_part.go`](../effects/resistance_part.go)) | released |
+| `damage` (a number) | change | kind `damage_bonus` ([`payload_parts.go`](../effects/payload_parts.go)) | released |
+| `max_hit_points` (a number) | change | kind `hit_point_maximum` ([`held_bonus.go`](../effects/held_bonus.go)) | released |
+| `initiative` (a number) | change | kind `initiative_bonus` ([`held_bonus.go`](../effects/held_bonus.go)) | released |
+| `cannot` value `move` | change | kind `cannot` ([`cannot.go`](../effects/cannot.go)) | released |
+| `cannot` values `act`, `notice`, `speak` | change | kind `cannot` ([`cannot.go`](../effects/cannot.go)) | held back |
+| `when` (`ability`, `attack`) | change | a guard on the change's part: the change applies only when the roll matches | released |
+| `ends_on` values `run`, `rest`, `fight starts`, `fight ends`, `relocated`, `next turn`, `dropped to zero` | maintenance rule | kind `end_on` ([`end_parts.go`](../effects/end_parts.go)) | released |
+| `ends_on` value `hurt` | maintenance rule | kind `end_on` on the damage beat | held back |
+| `ends_when_given` (an id) | maintenance rule | kind `end_when_given` ([`end_parts.go`](../effects/end_parts.go)) | held back |
+| `ends_after_given` (`status`, `turns`) | maintenance rule | kind `end_after_given` ([`end_after_given_part.go`](../effects/end_after_given_part.go)) | held back |
+| `turns_halve_when_given` (an id) | maintenance rule | names the id on the `duration` part ([`duration_part.go`](../effects/duration_part.go)); no part of its own | held back |
+| `heal`, `fade_out`, `words`, `rounds`, `relocate`, `fade_in` | when given | acts in `CompileOutput.WhenGiven`; no part. The resolution runs `heal`; the caller runs the rest | released |
+
+A status must write `name`, then at least one of `changes` or `when_given`. A
+status that writes `changes` also writes `maintenance` and `again`. A status
+that writes only `name` and `maintenance` is a mark. A status that writes no
+`changes` and a `when_given` holds nothing: it is only what it does when given,
+and it compiles to its acts and no library.
+
+## The giver's numbers
+
+`CompileInput.Until` carries three numbers that belong to the one who gives a
+status, not to the status:
+
+| Field | What it becomes | Part |
+|---|---|---|
+| `Until.Rounds` | the giving ends when the world says its rounds are up | `lapse` ([`end_parts.go`](../effects/end_parts.go)) |
+| `Until.Turns` | the status counts that many of its holder's own turns and ends at the last | `duration` ([`duration_part.go`](../effects/duration_part.go)) |
+| `Until.Save` (`Ability`, `DC`) | at the end of each of its holder's turns the holder makes a saving throw; a success ends the status | `end_on_save` ([`end_on_save_part.go`](../effects/end_on_save_part.go)) |
+
+They are fields only a caller sets. An author never writes them in a status, so
+they are not words, they are not in the table, and they are not held back. The
+session sets `Until.Rounds` from a site's grant and sets neither of the other
+two. Each is added to the endings the status writes; whichever comes first ends
+it.
+
+## Held back from sites
+
+Eight words and values are built in the rules and not released to sites. The
+list is `heldBack` in [`held_back.go`](held_back.go), and `status.HeldBackWords()`
+returns it:
+
+- the maintenance words `ends_when_given`, `ends_after_given` and
+  `turns_halve_when_given`;
+- the `ends_on` value `hurt`;
+- the `cannot` values `act`, `notice` and `speak`;
+- the status word `kept_by`.
+
+**What a site sees.** `status.Words()` lists only released words and values, so
+a studio offers only those. `status.Compile` called with
+`AllowUnreleased` false, which is how every caller outside this module calls it,
+refuses a held-back word with a sentence such as
+
+```
+status: not a status this engine can run: maintenance[1].ends_on: "hurt" is built in the rules and not yet released to sites
+```
+
+A refusal that lists the words an author may write lists only the released ones.
+
+**Where the check runs.** `checkReleased` in [`held_back.go`](held_back.go) runs
+inside `Compile`, once the status's JSON is read and before any word is turned into a part. The refusal sentences
+that list words go through the `lex` type in [`words.go`](words.go), which is the
+whole table when `AllowUnreleased` is true and the released words otherwise.
+
+**How a word is released.** Delete its line from `heldBack`. The test that pins
+the list exactly (`TestTheHeldBackListIsPinnedExactly` in
+[`held_back_test.go`](held_back_test.go)) and the test that compares `Words()`
+with the checked-in released table must change with it, so a word cannot be
+released by accident. A word added to the table without a decision fails a test
+that asks of every word and value whether it is released or held back.
+
+This module's own tests and the story bench set `AllowUnreleased` to true.
+
+## The stories
+
+A **story** is a plain-words record of one status happening. Each story is a text
+file in [`testdata/stories/`](testdata/stories/): a title, then one block per
+thing that happens ("Alice is given Drunk.", "Alice's turn ends."), each
+followed by what every member holds and what ended. A person who has never read
+Go can read a story and see what the rules do.
+
+A story is compared whole against its file, so a change in any line fails the
+test. The file is the expected result.
+
+**How the bench plays one.** [`story_test.go`](story_test.go) holds the *bench*:
+two or three characters on one event bus, the application binding over them, and
+the story told so far. A test lists the happenings:
+
+```go
+runStory(t, "she_throws_it_off", "Held Fast, given to Alice ...",
+    givesSaving("Alice", "Held Fast", heldFastDoc, 0, 0, conSave13),
+    benchRolls("Alice", 9, 15),
+    turnEndsAsking("Alice"),
+    turnEndsAsking("Bob"),
+    turnEndsAsking("Alice"),
+)
+```
+
+The happenings are functions that return a `step`: `gives`, `givesFor`,
+`givesSaving`, `givesFrom`, `givesCondition`, `turnEnds`, `turnEndsAsking`,
+`turnStarts`, `rests`, `hurt`, `hitForNothing`, `fightEnds`, `roundsUp`, `saved`
+and `asks`. The bench gives a status and raises its events the way the
+resolution does, then prints what each member holds from the rules' own
+read-back (`conditions.DescribeCondition`).
+
+**What the bench keeps itself, and says so.** Hit points (`hurt` tracks them and
+decides when a hit is the last one), the dice a story gives for a saving throw
+(`benchRolls`; the bench rolls a bare die and adds nothing), and saving and
+loading every sheet together (`saved`). Each of these adds a closing line to the
+story saying what the bench did, so a story never claims the rules did what the
+bench did.
+
+**Run them.**
+
+```sh
+go -C rulebooks/dnd5e test ./status -count=1                      # every test and story
+go -C rulebooks/dnd5e test ./status -count=1 -run TestStory       # every story
+go -C rulebooks/dnd5e test ./status -count=1 -run TestStoryDrunkBothCoffees
+```
+
+**Regenerate one.** Run the same command with `-update`; the bench rewrites the
+story file instead of comparing. Read the file and the `git diff` before keeping
+it.
+
+```sh
+go -C rulebooks/dnd5e test ./status -count=1 -update -run TestStoryDrunkBothCoffees
+```
+
+**Six stories to read first, one per use case:**
+
+| Use case | Story |
+|---|---|
+| Drunk, and coffee | [`drunk_both_coffees.txt`](testdata/stories/drunk_both_coffees.txt) |
+| A curse and the one who lifts it | [`curse_lifted_by_blessing.txt`](testdata/stories/curse_lifted_by_blessing.txt) |
+| Asleep until hurt or shaken | [`asleep_composed.txt`](testdata/stories/asleep_composed.txt) |
+| The rulebook's Poisoned and its cure | [`poisoned_and_its_cure.txt`](testdata/stories/poisoned_and_its_cure.txt) |
+| A save at the end of each turn | [`she_throws_it_off.txt`](testdata/stories/she_throws_it_off.txt) |
+| A blessing kept up by its giver | [`kathy_keeps_a_blessing_up_for_alice.txt`](testdata/stories/kathy_keeps_a_blessing_up_for_alice.txt) |
+
+## Read the code in this order
+
+Ten stops, from an author's words to a status's ending. Each says what to open,
+what to look for, and which story shows it happening.
+
+1. **The words.** Open [`words.go`](words.go) and read the `table` variable: one
+   row per word, with where it is written, what it takes and its plain label.
+   Then read `heldBack` in [`held_back.go`](held_back.go). Story: any; the first
+   lines of each story say the status in the table's labels.
+2. **Words to a library.** Open [`compile.go`](compile.go) at `Compile`. Follow
+   `(*compiler).status`, then `holds`, then `change` and `rule`, then `library`.
+   Look for where each word becomes a part in `c.parts` and where `coordinator`
+   is written. Story: [`drunk_both_coffees.txt`](testdata/stories/drunk_both_coffees.txt).
+3. **A library to two kinds of record.** Open
+   [`../conditions/definition_bind.go`](../conditions/definition_bind.go) at
+   `BindDefinition`. Look for `coordinator := in.UserID`, switched to the
+   recipient for an ordinary status. That line decides who holds the giving's own
+   record. Story: [`kathy_keeps_a_blessing_up_for_alice.txt`](testdata/stories/kathy_keeps_a_blessing_up_for_alice.txt).
+4. **A giving on the sheets.** Open
+   [`../conditions/application.go`](../conditions/application.go) at
+   `PrepareApplication`, `CreateApplication` and `CreateRecipient`, then
+   [`../conditions/application_binding.go`](../conditions/application_binding.go)
+   at `onRemoved` and `endOwner`. Look for what happens to every record when the
+   giving's own record ends. Story:
+   [`poisoned_and_its_cure.txt`](testdata/stories/poisoned_and_its_cure.txt).
+5. **A part is built.** Open [`../effects/parts.go`](../effects/parts.go) at
+   `BindPart` and [`../effects/kinds.go`](../effects/kinds.go) at `kindTable`:
+   each kind has one row saying how to validate it, bind it and read its state.
+   Story: any.
+6. **A part that counts.** Open
+   [`../effects/duration_part.go`](../effects/duration_part.go) at
+   `bindDurationPart`. Look for the recipe: states, a bag with one key, and
+   transitions on the turn-end beat. Story:
+   [`coffee_halves_what_is_left.txt`](testdata/stories/coffee_halves_what_is_left.txt).
+7. **A part that listens for a giving.** Open
+   [`../effects/end_parts.go`](../effects/end_parts.go) at `bindEndWhenGivenPart`
+   and [`../effects/vocabulary.go`](../effects/vocabulary.go) at
+   `givenAsRecipient`. Look for the guard that hears only a recipient's record.
+   Story: [`a_keeper_is_not_given_what_she_keeps.txt`](testdata/stories/a_keeper_is_not_given_what_she_keeps.txt).
+8. **A part the machine cannot write.** Open
+   [`../effects/end_on_save_part.go`](../effects/end_on_save_part.go) at
+   `attachEndOnSave`, then
+   [`../resolution/boundary_checks.go`](../resolution/boundary_checks.go) at
+   `turnEndChecks`. Look for the follow-up a part appends and the real saving
+   throw that answers it. Story:
+   [`she_throws_it_off.txt`](testdata/stories/she_throws_it_off.txt).
+9. **A status says itself.** Open [`../effects/say_part.go`](../effects/say_part.go)
+   at `SayPart` and `SayEndReason`, then
+   [`../conditions/linked_info.go`](../conditions/linked_info.go) at
+   `DescribeCondition`. Look for the `Does`, `Ends` and `Left` fields: the
+   words under "holds" in every story. Story: any.
+10. **The rulebook's own condition from the same parts.** Open
+    [`../conditions/poisoned.go`](../conditions/poisoned.go) at `poisonedParts`.
+    Look for three part declarations written in Go: the same kinds an author's
+    words become. Story: [`poisoned_and_its_cure.txt`](testdata/stories/poisoned_and_its_cure.txt).
+
+## What is not here
+
+- Enforcement of `cannot: act`, `notice` and `speak`. The sheet answers whether
+  each is taken away; nothing above the rules stops an action, hides what is
+  around, or silences a line.
+- A site setting a count of turns or a saving throw: the session sets only
+  `Until.Rounds`.
+- A count of turns on the world's clock or on a table's turns. A count follows
+  its holder's turn ends, which happen in a fight.
+- A second giving restarting a count of turns.
+- Concentration as an author's word: one kept thing at a time, a hit that may
+  break it.
+- An ending about the receiver of a status kept up by its giver.
+- The rulebook's other conditions that have a ref and no behaviour yet (for
+  example frightened and incapacitated).
+- Releasing any held-back word to sites.
