@@ -38,7 +38,7 @@ func TestTheSendersOfARestoreAreTheSendersOfLaunch(t *testing.T) {
 	require.Equal(t, atLaunch[0].Moments(), atRestore[0].Moments())
 	require.Equal(t, atLaunch[0].Notices(), atRestore[0].Notices())
 	for _, creature := range []encounter.MemberID{"", "guard-1", "guard-far", "nobody"} {
-		for _, row := range []string{`{"keep":{"faces":[6]}}`, `{"keep":{"faces":[7]}}`, `{"turn":"worst"}`, `{"watch":true}`} {
+		for _, row := range []string{`{"keep":{"faces":[6]}}`, `{"keep":{"faces":[7]}}`, `{"make":{"Palm":{"pick":"highest","to":[3]}}}`, `{"watch":true}`} {
 			in := &encounter.CheckRowInput{Key: "hand", Row: &behavior.Answer{Weight: 1, Host: json.RawMessage(row)}, Creature: creature}
 			launched, restored := atLaunch[0].CheckRow(in), atRestore[0].CheckRow(in)
 			require.Equal(t, launched == nil, restored == nil, "%s on %q", row, creature)
