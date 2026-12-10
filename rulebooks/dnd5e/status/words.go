@@ -136,11 +136,22 @@ type WordsOutput struct {
 	Words []Word
 }
 
-// Words returns every word an author may write in a status, for a studio to
-// draw from. It is the same table [Compile] reads.
-func Words(_ *WordsInput) *WordsOutput {
+// Words returns every word an author may write in a status AT A SITE, for a
+// studio to draw from: the released words and values only. What is built in the
+// rules and not yet released is on [HeldBackWords] and is in [AllWords].
+func Words(_ *WordsInput) *WordsOutput { return wordsOf(false) }
+
+// AllWords returns the whole table [Compile] reads below the line, the held-back
+// words and values included: for this module's own use (the story bench and the
+// walk tests), never for a studio.
+func AllWords(_ *WordsInput) *WordsOutput { return wordsOf(true) }
+
+func wordsOf(all bool) *WordsOutput {
 	out := &WordsOutput{}
 	for _, entry := range table {
+		if !all && isHeldWord(entry.place, entry.word) {
+			continue
+		}
 		word := Word{
 			Word: entry.word, Place: entry.place, WrittenIn: entry.writtenIn(), Shape: entry.shape, Label: entry.label,
 			Holds: entry.holds, Required: entry.required, RequiredWith: entry.requiredWith, Narrows: entry.word == wordWhen && entry.place == PlaceChange,
@@ -152,6 +163,9 @@ func Words(_ *WordsInput) *WordsOutput {
 			word.Bounds = &Bounds{Min: b.min, Max: b.max, ZeroAllowed: b.zero}
 		}
 		for _, v := range entry.values {
+			if !all && isHeldValue(entry.place, entry.word, v.word) {
+				continue
+			}
 			word.Values = append(word.Values, Value{Word: v.word, Label: v.label, When: slices.Clone(v.when)})
 		}
 		out.Words = append(out.Words, word)

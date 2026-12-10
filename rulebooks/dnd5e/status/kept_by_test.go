@@ -35,19 +35,19 @@ const (
 // it, exactly today's library and a false field (a named field of the pure
 // Compile, with the true case just above it).
 func (s *statusSuite) TestCompileWithKeptByGiverPutsTheGivingOnItsUser() {
-	kept, err := status.Compile(&status.CompileInput{ID: "kathys-blessing", Status: json.RawMessage(keptBlessingDoc)})
+	kept, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-blessing", Status: json.RawMessage(keptBlessingDoc)})
 	s.Require().NoError(err)
 	s.Equal(keptBlessingLibrary, string(kept.Library))
 	s.True(kept.KeptByGiver)
 
-	own, err := status.Compile(&status.CompileInput{ID: "kathys-blessing", Status: json.RawMessage(ownBlessingDoc)})
+	own, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-blessing", Status: json.RawMessage(ownBlessingDoc)})
 	s.Require().NoError(err)
 	s.Equal(ownBlessingLibrary, string(own.Library))
 	s.False(own.KeptByGiver)
 }
 
 func (s *statusSuite) TestKeptByIsRefusedByItsSentence() {
-	_, err := status.Compile(&status.CompileInput{ID: "kathys-blessing", Status: json.RawMessage(keptBlessingDoc)})
+	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-blessing", Status: json.RawMessage(keptBlessingDoc)})
 	s.Require().NoError(err, "the same status with the word compiles")
 	const bad = `status: not a status this engine can run: `
 	for name, tc := range map[string]struct{ doc, says string }{
@@ -57,7 +57,7 @@ func (s *statusSuite) TestKeptByIsRefusedByItsSentence() {
 			bad + `kept_by: a status with no changes holds nothing, so there is nothing to keep up: remove kept_by`},
 	} {
 		s.Run(name, func() {
-			_, err := status.Compile(&status.CompileInput{ID: "b", Status: json.RawMessage(tc.doc)})
+			_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "b", Status: json.RawMessage(tc.doc)})
 			s.Require().ErrorIs(err, status.ErrBadStatus)
 			s.Equal(tc.says, err.Error())
 		})
@@ -111,7 +111,7 @@ func (s *statusSuite) describeOf(w *world, who int) map[string][]*conditions.Des
 // keeper's record carries the endings; a status that is not kept reads no keeper.
 func (s *statusSuite) TestAKeptStatusReadsItsKeeperAndTheKeeperHoldsItsEndings() {
 	w := s.world()
-	kept, err := status.Compile(&status.CompileInput{ID: "kathys-blessing", Status: json.RawMessage(keptBlessingDoc)})
+	kept, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-blessing", Status: json.RawMessage(keptBlessingDoc)})
 	s.Require().NoError(err)
 	s.giveKept(w, 0, 1, kept, "kept-app")
 
@@ -125,7 +125,7 @@ func (s *statusSuite) TestAKeptStatusReadsItsKeeperAndTheKeeperHoldsItsEndings()
 	s.Equal("", keeper[0].Display.Keeper, "the keeper's own record names no keeper")
 
 	// A status that is not kept: no keeper, read by the same reader.
-	plain, err := status.Compile(&status.CompileInput{ID: "held-fast", Status: json.RawMessage(heldFastDoc)})
+	plain, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "held-fast", Status: json.RawMessage(heldFastDoc)})
 	s.Require().NoError(err)
 	s.giveStatusTo(w, 1, plain, "plain-app")
 	for _, d := range s.describeOf(w, 1)["Held Fast"] {
@@ -137,7 +137,7 @@ func (s *statusSuite) TestAKeptStatusReadsItsKeeperAndTheKeeperHoldsItsEndings()
 // the giving's own record ends when its last receiver has left.
 func (s *statusSuite) TestAKeptStatusWhoseReceiverIsRemovedLeavesNothingOnItsKeeper() {
 	w := s.world()
-	kept, err := status.Compile(&status.CompileInput{ID: "kathys-blessing", Status: json.RawMessage(keptBlessingDoc)})
+	kept, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-blessing", Status: json.RawMessage(keptBlessingDoc)})
 	s.Require().NoError(err)
 	s.giveKept(w, 0, 1, kept, "kept-app")
 	s.Equal(1, len(w.sheets[0].GetConditions()), "the keeper holds the giving's own record")

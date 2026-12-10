@@ -1,0 +1,553 @@
+{
+ "Words": [
+  {
+   "Word": "name",
+   "Place": "status",
+   "WrittenIn": "status",
+   "Shape": "text",
+   "Values": null,
+   "Holds": "",
+   "Required": true,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "the name players see"
+  },
+  {
+   "Word": "changes",
+   "Place": "status",
+   "WrittenIn": "status",
+   "Shape": "list",
+   "Values": null,
+   "Holds": "change",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "what the status changes"
+  },
+  {
+   "Word": "maintenance",
+   "Place": "status",
+   "WrittenIn": "status",
+   "Shape": "list",
+   "Values": null,
+   "Holds": "maintenance rule",
+   "Required": false,
+   "RequiredWith": "changes",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "what ends the status; any one rule ends it"
+  },
+  {
+   "Word": "when_given",
+   "Place": "status",
+   "WrittenIn": "status",
+   "Shape": "list",
+   "Values": null,
+   "Holds": "when given",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "what happens when the status is given"
+  },
+  {
+   "Word": "again",
+   "Place": "again",
+   "WrittenIn": "status",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "ignored",
+     "Label": "a second giving is ignored",
+     "When": null
+    },
+    {
+     "Word": "starts over",
+     "Label": "a second giving does what a first does, and its count of rounds starts over",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "changes",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "what a second giving does"
+  },
+  {
+   "Word": "advantage",
+   "Place": "change",
+   "WrittenIn": "change",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "checks",
+     "Label": "advantage on checks",
+     "When": [
+      "ability"
+     ]
+    },
+    {
+     "Word": "saves",
+     "Label": "advantage on saving throws",
+     "When": [
+      "ability"
+     ]
+    },
+    {
+     "Word": "attacks",
+     "Label": "advantage on attacks",
+     "When": [
+      "ability",
+      "attack"
+     ]
+    },
+    {
+     "Word": "attacks against you",
+     "Label": "attacks against the holder have advantage",
+     "When": [
+      "ability",
+      "attack"
+     ]
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "advantage on {value}"
+  },
+  {
+   "Word": "disadvantage",
+   "Place": "change",
+   "WrittenIn": "change",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "checks",
+     "Label": "disadvantage on checks",
+     "When": [
+      "ability"
+     ]
+    },
+    {
+     "Word": "saves",
+     "Label": "disadvantage on saving throws",
+     "When": [
+      "ability"
+     ]
+    },
+    {
+     "Word": "attacks",
+     "Label": "disadvantage on attacks",
+     "When": [
+      "ability",
+      "attack"
+     ]
+    },
+    {
+     "Word": "attacks against you",
+     "Label": "attacks against the holder have disadvantage",
+     "When": [
+      "ability",
+      "attack"
+     ]
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "disadvantage on {value}"
+  },
+  {
+   "Word": "resistance",
+   "Place": "change",
+   "WrittenIn": "change",
+   "Shape": "list of",
+   "Values": [
+    {
+     "Word": "acid",
+     "Label": "resistance to acid damage",
+     "When": null
+    },
+    {
+     "Word": "bludgeoning",
+     "Label": "resistance to bludgeoning damage",
+     "When": null
+    },
+    {
+     "Word": "cold",
+     "Label": "resistance to cold damage",
+     "When": null
+    },
+    {
+     "Word": "fire",
+     "Label": "resistance to fire damage",
+     "When": null
+    },
+    {
+     "Word": "force",
+     "Label": "resistance to force damage",
+     "When": null
+    },
+    {
+     "Word": "lightning",
+     "Label": "resistance to lightning damage",
+     "When": null
+    },
+    {
+     "Word": "necrotic",
+     "Label": "resistance to necrotic damage",
+     "When": null
+    },
+    {
+     "Word": "piercing",
+     "Label": "resistance to piercing damage",
+     "When": null
+    },
+    {
+     "Word": "poison",
+     "Label": "resistance to poison damage",
+     "When": null
+    },
+    {
+     "Word": "psychic",
+     "Label": "resistance to psychic damage",
+     "When": null
+    },
+    {
+     "Word": "radiant",
+     "Label": "resistance to radiant damage",
+     "When": null
+    },
+    {
+     "Word": "slashing",
+     "Label": "resistance to slashing damage",
+     "When": null
+    },
+    {
+     "Word": "thunder",
+     "Label": "resistance to thunder damage",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "resistance to {value} damage"
+  },
+  {
+   "Word": "damage",
+   "Place": "change",
+   "WrittenIn": "change",
+   "Shape": "whole number",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": [
+    "ability",
+    "attack"
+   ],
+   "Bounds": {
+    "Min": -1000,
+    "Max": 1000,
+    "ZeroAllowed": false
+   },
+   "Label": "{value} to the damage the holder deals"
+  },
+  {
+   "Word": "max_hit_points",
+   "Place": "change",
+   "WrittenIn": "change",
+   "Shape": "positive whole number",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": {
+    "Min": 1,
+    "Max": 1000,
+    "ZeroAllowed": false
+   },
+   "Label": "raises the holder's hit point maximum by {value}"
+  },
+  {
+   "Word": "initiative",
+   "Place": "change",
+   "WrittenIn": "change",
+   "Shape": "positive whole number",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": {
+    "Min": 1,
+    "Max": 1000,
+    "ZeroAllowed": false
+   },
+   "Label": "adds {value} to the holder's initiative"
+  },
+  {
+   "Word": "cannot",
+   "Place": "change",
+   "WrittenIn": "change",
+   "Shape": "list of",
+   "Values": [
+    {
+     "Word": "move",
+     "Label": "cannot move by its own will",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "the holder cannot {value}"
+  },
+  {
+   "Word": "when",
+   "Place": "change",
+   "WrittenIn": "change",
+   "Shape": "entries",
+   "Values": null,
+   "Holds": "when",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": true,
+   "When": null,
+   "Bounds": null,
+   "Label": "narrows the change it sits beside"
+  },
+  {
+   "Word": "ability",
+   "Place": "when",
+   "WrittenIn": "when",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "strength",
+     "Label": "only when the ability is strength",
+     "When": null
+    },
+    {
+     "Word": "dexterity",
+     "Label": "only when the ability is dexterity",
+     "When": null
+    },
+    {
+     "Word": "constitution",
+     "Label": "only when the ability is constitution",
+     "When": null
+    },
+    {
+     "Word": "intelligence",
+     "Label": "only when the ability is intelligence",
+     "When": null
+    },
+    {
+     "Word": "wisdom",
+     "Label": "only when the ability is wisdom",
+     "When": null
+    },
+    {
+     "Word": "charisma",
+     "Label": "only when the ability is charisma",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "only when the ability is {value}"
+  },
+  {
+   "Word": "attack",
+   "Place": "when",
+   "WrittenIn": "when",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "melee",
+     "Label": "only for melee attacks",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "only for {value} attacks"
+  },
+  {
+   "Word": "ends_on",
+   "Place": "maintenance rule",
+   "WrittenIn": "maintenance rule",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "run",
+     "Label": "ends when the run ends",
+     "When": null
+    },
+    {
+     "Word": "rest",
+     "Label": "ends at the next rest",
+     "When": null
+    },
+    {
+     "Word": "fight starts",
+     "Label": "ends when a fight the holder is in starts",
+     "When": null
+    },
+    {
+     "Word": "fight ends",
+     "Label": "ends when the fight ends",
+     "When": null
+    },
+    {
+     "Word": "relocated",
+     "Label": "ends when the holder is relocated",
+     "When": null
+    },
+    {
+     "Word": "next turn",
+     "Label": "ends when the holder's next turn starts",
+     "When": null
+    },
+    {
+     "Word": "dropped to zero",
+     "Label": "ends when the holder drops to zero hit points",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "ends when {value}"
+  },
+  {
+   "Word": "heal",
+   "Place": "when given",
+   "WrittenIn": "when given",
+   "Shape": "positive whole number",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": {
+    "Min": 1,
+    "Max": 1000,
+    "ZeroAllowed": false
+   },
+   "Label": "heals the holder by {value} when given"
+  },
+  {
+   "Word": "fade_out",
+   "Place": "when given",
+   "WrittenIn": "when given",
+   "Shape": "alone",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "fades the holder's screen to black when given"
+  },
+  {
+   "Word": "words",
+   "Place": "when given",
+   "WrittenIn": "when given",
+   "Shape": "text",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "shows the holder the words \"{value}\" when given"
+  },
+  {
+   "Word": "rounds",
+   "Place": "when given",
+   "WrittenIn": "when given",
+   "Shape": "positive whole number",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": {
+    "Min": 1,
+    "Max": 1000,
+    "ZeroAllowed": false
+   },
+   "Label": "lets {value} rounds of the world pass when given"
+  },
+  {
+   "Word": "relocate",
+   "Place": "when given",
+   "WrittenIn": "when given",
+   "Shape": "text",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "sets the holder down in {value} when given"
+  },
+  {
+   "Word": "fade_in",
+   "Place": "when given",
+   "WrittenIn": "when given",
+   "Shape": "alone",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "fades the holder's screen back in when given"
+  }
+ ]
+}

@@ -84,6 +84,13 @@ type CompileInput struct {
 	// Until, when set, is how long the status is given for: it ends when those
 	// rounds are up, in addition to the endings the status states itself.
 	Until *Until
+
+	// AllowUnreleased says this caller works below the line: it accepts the
+	// words and values that are built in the rules and not yet released to
+	// sites (see [HeldBackWords]). False, which is what a site's caller passes,
+	// refuses each of them with a sentence that says why. This module's own
+	// tests and the story bench pass true.
+	AllowUnreleased bool
 }
 
 // Until is a status given for a number of rounds of world time, for a number
@@ -92,6 +99,10 @@ type CompileInput struct {
 // Rounds are counted by whoever gives the status, who tells the holder when
 // they are up. Turns are counted by the status itself: it holds the count,
 // takes one off at each of its holder's turn ends, and ends at the last.
+//
+// These are fields only a caller sets, never words a site writes (the session
+// sets neither Turns nor Save), so they are NOT held back from sites
+// ([HeldBackWords], [CompileInput.AllowUnreleased]).
 type Until struct {
 	// Rounds is the rounds of world time; zero means no rounds are given, and
 	// is refused when Turns is not given either.
@@ -241,6 +252,11 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 	top, err := object(in.Status, "the status", PlaceStatus)
 	if err != nil {
 		return nil, err
+	}
+	if !in.AllowUnreleased {
+		if err := checkReleased(in.Status); err != nil {
+			return nil, err
+		}
 	}
 	c := &compiler{id: id, parts: map[string]any{}}
 	if err := c.status(top); err != nil {

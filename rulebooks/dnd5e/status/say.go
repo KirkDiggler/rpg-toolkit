@@ -17,6 +17,9 @@ import (
 type SayInput struct {
 	ID     string
 	Status json.RawMessage
+	// AllowUnreleased is [CompileInput.AllowUnreleased]: Say refuses a held-back
+	// word exactly as Compile does unless the caller works below the line.
+	AllowUnreleased bool
 }
 
 // SaidPart is one row of a status, said.
@@ -47,7 +50,7 @@ type SayOutput struct {
 func Say(in *SayInput) (*SayOutput, error) {
 	var compile *CompileInput
 	if in != nil {
-		compile = &CompileInput{ID: in.ID, Status: in.Status}
+		compile = &CompileInput{ID: in.ID, Status: in.Status, AllowUnreleased: in.AllowUnreleased}
 	}
 	compiled, err := Compile(compile)
 	if err != nil {

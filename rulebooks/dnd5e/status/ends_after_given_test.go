@@ -32,14 +32,14 @@ const (
 )
 
 func (s *statusSuite) TestCompileWithEndsAfterGivenCarriesThePartWithTheNameAndTheNumber() {
-	out, err := status.Compile(&status.CompileInput{ID: "drunk", Status: json.RawMessage(drunkAfterCoffeeOnlyDoc)})
+	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "drunk", Status: json.RawMessage(drunkAfterCoffeeOnlyDoc)})
 	s.Require().NoError(err)
 	s.Equal(drunkAfterCoffeeOnlyLibrary, string(out.Library))
 }
 
 func (s *statusSuite) TestEndsAfterGivenStandsBesideEveryOtherEnding() {
 	const doc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"ends_when_given":"a-priest"},{"ends_after_given":{"status":"coffee","turns":4}},{"ends_after_given":{"status":"tea","turns":2}}],"again":"ignored"}`
-	out, err := status.Compile(&status.CompileInput{ID: "drunk", Status: json.RawMessage(doc), Until: &status.Until{Rounds: 3, Turns: turns(6)}})
+	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "drunk", Status: json.RawMessage(doc), Until: &status.Until{Rounds: 3, Turns: turns(6)}})
 	s.Require().NoError(err)
 	var lib struct {
 		Definitions map[string]struct {
@@ -69,7 +69,7 @@ func (s *statusSuite) TestEndsAfterGivenStandsBesideEveryOtherEnding() {
 // The name need not exist where the status is compiled.
 func (s *statusSuite) TestEndsAfterGivenNamesAStatusThatIsNotKnownHere() {
 	const doc = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_after_given":{"status":"a-tavern-in-another-castle","turns":4}}],"again":"ignored"}`
-	out, err := status.Compile(&status.CompileInput{ID: "drunk", Status: json.RawMessage(doc)})
+	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "drunk", Status: json.RawMessage(doc)})
 	s.Require().NoError(err)
 	s.Contains(string(out.Library), `"params":{"given":"a-tavern-in-another-castle","turns":4}`)
 }
@@ -77,7 +77,7 @@ func (s *statusSuite) TestEndsAfterGivenNamesAStatusThatIsNotKnownHere() {
 func (s *statusSuite) TestEndsAfterGivenIsRefusedByItsSentence() {
 	// the same status with a name and a number compiles, so a refusal below is
 	// about what differs.
-	ok, err := status.Compile(&status.CompileInput{ID: "drunk", Status: json.RawMessage(drunkAfterCoffeeOnlyDoc)})
+	ok, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "drunk", Status: json.RawMessage(drunkAfterCoffeeOnlyDoc)})
 	s.Require().NoError(err)
 	s.Equal(drunkAfterCoffeeOnlyLibrary, string(ok.Library))
 	with := func(word string) string {
@@ -100,7 +100,7 @@ func (s *statusSuite) TestEndsAfterGivenIsRefusedByItsSentence() {
 		{"not an object", with(`"coffee"`), at + `: must be an object of: status, turns`},
 	} {
 		s.Run(tc.name, func() {
-			_, err := status.Compile(&status.CompileInput{ID: "drunk", Status: json.RawMessage(tc.doc)})
+			_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "drunk", Status: json.RawMessage(tc.doc)})
 			s.Require().ErrorIs(err, status.ErrBadStatus)
 			s.Equal(tc.says, err.Error())
 		})
@@ -110,10 +110,10 @@ func (s *statusSuite) TestEndsAfterGivenIsRefusedByItsSentence() {
 // The self-naming refusal is the sentence ends_when_given already has, made
 // true of both words: it names the status, not the word.
 func (s *statusSuite) TestTheSelfNamingSentenceIsTheSameForBothWords() {
-	_, err := status.Compile(&status.CompileInput{ID: "cursed", Status: json.RawMessage(`{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"cursed"}],"again":"ignored"}`)})
+	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "cursed", Status: json.RawMessage(`{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"cursed"}],"again":"ignored"}`)})
 	s.Require().Error(err)
 	s.Equal(`status: not a status this engine can run: maintenance[0].ends_when_given: a status cannot wait to be given itself: "cursed" is this status's own id; a second giving of the same status is what again is for`, err.Error())
-	_, err = status.Compile(&status.CompileInput{ID: "cursed", Status: json.RawMessage(`{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_after_given":{"status":"cursed","turns":2}}],"again":"ignored"}`)})
+	_, err = status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "cursed", Status: json.RawMessage(`{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_after_given":{"status":"cursed","turns":2}}],"again":"ignored"}`)})
 	s.Require().Error(err)
 	s.Equal(`status: not a status this engine can run: maintenance[0].ends_after_given.status: a status cannot wait to be given itself: "cursed" is this status's own id; a second giving of the same status is what again is for`, err.Error())
 }
@@ -129,7 +129,7 @@ func (s *statusSuite) TestEndsAfterGivenSaysItself() {
 // The ones that came before are unmoved: a status without the new word
 // compiles to the bytes it did before the word existed.
 func (s *statusSuite) TestAStatusWithNoEndsAfterGivenIsExactlyWhatItWasBefore() {
-	out, err := status.Compile(&status.CompileInput{ID: "drunk", Status: json.RawMessage(drunkPlainDoc)})
+	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "drunk", Status: json.RawMessage(drunkPlainDoc)})
 	s.Require().NoError(err)
 	s.Equal(drunkPlainLibrary, string(out.Library))
 }
