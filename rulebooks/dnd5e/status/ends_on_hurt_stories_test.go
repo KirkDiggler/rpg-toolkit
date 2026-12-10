@@ -38,3 +38,36 @@ func TestStoryAsleepUntilHurtOrShaken(t *testing.T) {
 		turnStarts("Alice"),
 	)
 }
+
+const (
+	// asleepComposed takes away everything a sleeper cannot do; it ends at a
+	// rest, when its holder is hurt, or when its holder is given shaken.
+	asleepComposed = `{"name":"Asleep","changes":[{"cannot":["move","act","notice","speak"]}],"maintenance":[{"ends_on":"rest"},{"ends_on":"hurt"},{"ends_when_given":"shaken"}],"again":"ignored"}`
+	// hushed takes away speaking only; it ends at a rest.
+	hushed = `{"name":"Hushed","changes":[{"cannot":["speak"]}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+)
+
+// ASLEEP, COMPOSED: it takes the four things away, and the sheet says so.
+func TestStoryAsleepComposed(t *testing.T) {
+	runStory(t, "asleep_composed", "Asleep, composed: it takes away moving, acting, noticing and speaking, and ends at a rest, when its holder is hurt, or when its holder is given shaken. The bench asks each sheet.",
+		gives("Alice", "Asleep", asleepComposed, 0),
+		gives("Bob", "Asleep", asleepComposed, 0),
+		asks("Alice"),
+		asks("Bob"),
+		gives("Alice", "Shaken", shaken, 0),
+		asks("Alice"),
+		asks("Bob"),
+		hurt("Bob", 3),
+		asks("Bob"),
+	)
+}
+
+// A STATUS THAT ONLY SILENCES: one thing taken, three left.
+func TestStoryAStatusThatOnlySilences(t *testing.T) {
+	runStory(t, "a_status_that_only_silences", "Hushed takes away speaking and nothing else; the bench asks the sheet, and a rest ends it.",
+		gives("Alice", "Hushed", hushed, 0),
+		asks("Alice"),
+		rests("Alice"),
+		asks("Alice"),
+	)
+}

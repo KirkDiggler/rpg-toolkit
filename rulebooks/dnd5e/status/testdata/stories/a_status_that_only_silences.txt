@@ -1,0 +1,20 @@
+Hushed takes away speaking and nothing else; the bench asks the sheet, and a rest ends it.
+
+Alice is given Hushed.
+  Hushed: cannot speak. It ends at the next rest. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    Hushed: cannot speak. Ends at a rest.
+  Bob holds: nothing.
+The bench asks Alice's sheet.
+  Alice cannot speak: Hushed, and can move, act and notice.
+Alice rests.
+  Hushed ends on Alice: rested.
+  Alice holds: nothing.
+  Bob holds: nothing.
+The bench asks Alice's sheet.
+  Alice can move, act, notice and speak.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench asks the sheet and says its answers. Nothing above the rules reads them yet: stopping an action, a creature not seeing or hearing, and a line that cannot be said are later pieces.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)

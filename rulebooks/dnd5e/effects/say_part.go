@@ -187,6 +187,12 @@ func sayCannot(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
 		switch what {
 		case TakenMove:
 			said = append(said, "cannot move by its own will")
+		case TakenAct:
+			said = append(said, "cannot act")
+		case TakenNotice:
+			said = append(said, "notices nothing")
+		case TakenSpeak:
+			said = append(said, "cannot speak")
 		default:
 			return SayPartOutput{}, fmt.Errorf("nothing says what taking away %q means", what)
 		}

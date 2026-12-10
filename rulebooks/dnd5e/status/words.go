@@ -263,6 +263,9 @@ var table = []entry{
 	{place: PlaceChange, word: wordInitiative, shape: ShapePositiveWholeNumber, label: "adds {value} to the holder's initiative"},
 	{place: PlaceChange, word: wordCannot, shape: ShapeListOf, label: "the holder cannot {value}", values: []value{
 		{word: "move", label: "cannot move by its own will", to: "move"},
+		{word: "act", label: "cannot act", to: "act"},
+		{word: "notice", label: "notices nothing", to: "notice"},
+		{word: "speak", label: "cannot speak", to: "speak"},
 	}},
 	{place: PlaceChange, word: wordWhen, shape: ShapeEntries, holds: PlaceWhen, label: "narrows the change it sits beside"},
 
