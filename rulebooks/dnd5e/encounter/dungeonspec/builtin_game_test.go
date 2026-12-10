@@ -95,3 +95,37 @@ func TestBuiltinGame_Refusals(t *testing.T) {
 		})
 	}
 }
+
+// waysRetired is the sentence a retired `ways:` is refused with.
+const waysRetired = "`ways` on a game is retired: a way of playing is a bundle of the table's rows placed on the creature " +
+	"(`bundles:` with `from: <sender>`, used by `use:` in a stated list of the creature's behavior definition); " +
+	"the game holds rules only and carries no ways of playing"
+
+func TestBuiltinGame_ARetiredWaysBesideBuiltinIsRefusedByItsReason(t *testing.T) {
+	_, err := dungeonspec.Load([]byte(contestSite(t, contestGame)))
+	require.NoError(t, err, "positive first: the contest as written is accepted")
+	requireExactDefect(t, refusals(t, contestSite(t, "  drinks:\n    name: x\n    builtin: drinking-contest\n    ways: []\n")),
+		"games.drinks.ways", waysRetired)
+}
+
+func TestBuiltinGame_EveryDiceKeyBesideBuiltinIsNamed(t *testing.T) {
+	game := "  drinks:\n    name: x\n    builtin: drinking-contest\n    dice: 5\n    sides: 6\n    keepAtLeast: 1\n" +
+		"    faceScores: [1, 2, 3, 4, 5, 6]\n    wins: high\n    slots: [a, b, c, d, e]\n    rollBeatSeconds: 3\n" +
+		"    cheats:\n      - name: turn-it\n        kind: turn\n"
+	errs := refusals(t, contestSite(t, game))
+	for _, key := range []string{"dice", "sides", "keepAtLeast", "faceScores", "wins", "slots", "rollBeatSeconds", "cheats"} {
+		requireExactDefect(t, errs, "games.drinks."+key,
+			"`"+key+"` is a dice game's key, and this game is `builtin: drinking-contest`: a built-in game brings its own rules")
+	}
+}
+
+func TestBuiltinGame_AGivenStatusWithAnEffectIsCarriedWhole(t *testing.T) {
+	const effect = "statuses:\n  tipsy:\n    name: Tipsy (placeholder)\n    changes:\n      - disadvantage: attacks\n" +
+		"    maintenance:\n      - ends_on: rest\n    again: starts over\n"
+	source := strings.Replace(contestSite(t, contestGame), contestStatus, effect, 1)
+	compiled, err := dungeonspec.Load([]byte(source))
+	require.NoError(t, err)
+	require.NotNil(t, compiled.GameTables[0].Game.Gives)
+	require.JSONEq(t, `{"name":"Tipsy (placeholder)","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"}],"again":"starts over"}`,
+		string(compiled.GameTables[0].Game.Gives.Status), "every word the author wrote, and nothing added")
+}
