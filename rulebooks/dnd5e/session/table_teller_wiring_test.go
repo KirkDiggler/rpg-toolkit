@@ -259,10 +259,10 @@ func TestARowReadsThePotThroughTheDoor(t *testing.T) {
 	require.Equal(t, 3, firstKept(t, edge, "guard-1", 0), "a copper short of 101: under it")
 }
 
-// THE FACES HE IS LOOKING AT REACH HIS ROWS: a `number: showing.3 at_least 2` row
+// THE FACES HE IS LOOKING AT REACH HIS ROWS: a `number: cup.3 at_least 2` row
 // is open on two 3s and not on one.
 func TestARowReadsWhatIsShowingThroughTheDoor(t *testing.T) {
-	rows := "          - { when: [{ number: { name: showing.3, at_least: 2 } }], keep: { faces: [3] } }\n" +
+	rows := "          - { when: [{ number: { name: cup.3, at_least: 2 } }], keep: { faces: [3] } }\n" +
 		"          - { keep: { best: 3 } }\n"
 	two := machineScene(t, sendersGambler(rows), "gambler", "")
 	two.dealFor([]string{"alice", "bob"}, 3, 3, 5, 1, 6)
@@ -288,7 +288,7 @@ const turnerRoutine = `behaviorDefinitions:
       hand:
         from: table
         rows:
-          - { turn: worst }
+          - { make: { palm: { pick: highest, to: [3] } } }
 `
 
 // turnerSite is the cheat site with guard-1 a turner; allow says whether the
@@ -306,8 +306,8 @@ func turnerSite(t *testing.T, allow bool) *tableScene {
 }
 
 // A TURN IS OPEN WHILE ONE IS LEFT: a row that asks for a turn is open and turns
-// a die when the table lists the cheat (`turns_left` is at least one), and is
-// closed when it does not (`turns_left` is 0): no turn is made, and the verb
+// a die when the table lists the cheat (`palm-uses` is at least one), and is
+// closed when it does not (`palm-uses` is 0): no turn is made, and the verb
 // goes on with the default.
 func TestARowThatAsksForATurnIsOpenOnlyWhileOneIsLeft(t *testing.T) {
 	turned := func(s *tableScene) []int {

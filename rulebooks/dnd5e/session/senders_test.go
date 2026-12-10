@@ -70,10 +70,11 @@ func TestTheTableSenderIsRegisteredBesideTheWorldWithoutCollision(t *testing.T) 
 
 func TestTheTableSenderDeclaresTheNoticesItHands(t *testing.T) {
 	notices := tableSenderOf(t).Notices()
-	for _, want := range []string{"pot", "stake", "kept", "dice_left", "turns_left", "roll", "best_showing", "showing.1", "showing.6"} {
+	for _, want := range []string{"pot", "stake", "kept", "dice_left", "roll", "best_showing", "showing.1", "showing.6", "cup.3", "kept.6"} {
 		require.Contains(t, notices, want)
 	}
 	require.NotContains(t, notices, "showing.7", "the site's die has six faces")
+	require.NotContains(t, notices, "turns_left", "retired: every score is handed by its own name")
 }
 
 // THE TWO LEVELS OF LEGALITY: a creature seated at a table is judged against
@@ -98,17 +99,17 @@ func TestTheTableSenderJudgesARowAtTwoLevels(t *testing.T) {
 
 func TestTheTableSenderReadsOnlyTheNumbersItWasHanded(t *testing.T) {
 	sender := tableSenderOf(t)
-	turn := &behavior.Answer{Weight: 1, Host: json.RawMessage(`{"turn":"worst"}`)}
-	require.True(t, sender.Open(turn, behavior.Facts{Numbers: map[string]int{"turns_left": 1}}))
-	require.False(t, sender.Open(turn, behavior.Facts{Numbers: map[string]int{"turns_left": 0}}))
-	require.False(t, sender.Open(turn, behavior.Facts{}), "unhanded is closed")
+	turn := &behavior.Answer{Weight: 1, Host: json.RawMessage(`{"make":{"Palm":{"pick":"highest","to":[3]}}}`)}
+	require.True(t, sender.Open(turn, behavior.Facts{Numbers: map[string]int{"Palm-uses": 1}}))
+	require.False(t, sender.Open(turn, behavior.Facts{Numbers: map[string]int{"Palm-uses": 0}}))
+	require.True(t, sender.Open(turn, behavior.Facts{}), "a move whose uses are not handed is not limited")
 	require.Equal(t, "", sender.Kind(turn))
 }
 
 func TestTheTableSenderSaysEveryRowAsAClauseThatFollowsTheCreature(t *testing.T) {
 	sender := tableSenderOf(t)
 	for _, raw := range []string{`{"keep":{"best":2}}`, `{"keep":{"best_scores":3}}`, `{"keep":{"faces":[3,5]}}`,
-		`{"turn":"worst","keep":{"best":1}}`, `{"watch":true}`} {
+		`{"make":{"Palm":{"pick":"highest","to":[3]}},"keep":{"best":1}}`, `{"watch":true}`} {
 		words, err := sender.Words(&encounter.RowWordsInput{Row: &behavior.Answer{Weight: 1, Host: json.RawMessage(raw)}, Who: "the guard"})
 		require.NoError(t, err, raw)
 		for _, clause := range []string{words.Full, words.Folded} {
@@ -234,7 +235,7 @@ func TestTheVocabularySenderDeclaresTheSiteIndependentNumbers(t *testing.T) {
 	senders, err := session.VocabularySenders()
 	require.NoError(t, err)
 	require.ElementsMatch(t,
-		[]string{"best_showing", "dice_left", "kept", "pot", "roll", "stake", "turns_left"}, senders[0].Notices())
+		[]string{"best_showing", "dice_left", "kept", "pot", "roll", "stake"}, senders[0].Notices())
 	for _, n := range senders[0].Notices() {
 		require.False(t, strings.HasPrefix(n, "showing."), "%s is a die's face, a site's", n)
 	}
@@ -257,7 +258,7 @@ func TestTheVocabularySenderRefusesToJudgeARow(t *testing.T) {
 	require.Contains(t, err.Error(), "a vocabulary sender does not judge rows")
 	_, err = sender.Words(&encounter.RowWordsInput{Row: row})
 	require.ErrorIs(t, err, encounter.ErrBadAnswer)
-	require.False(t, sender.Open(row, behavior.Facts{Numbers: map[string]int{"turns_left": 3}}))
+	require.False(t, sender.Open(row, behavior.Facts{Numbers: map[string]int{"Palm-uses": 3}}))
 
 	// and a site loaded with it as its factory refuses a list that states the table.
 	text := tableSiteText(t,

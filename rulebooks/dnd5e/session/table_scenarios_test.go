@@ -40,7 +40,7 @@ const (
   threes-gambler:
     from: table
     rows:
-      - { when: [{ number: { name: showing.3, at_least: 2 } }], keep: { faces: [3] } }
+      - { when: [{ number: { name: cup.3, at_least: 2 } }], keep: { faces: [3] } }
       - { keep: { best: 3 } }
 `
 	gamblerRoutine = `behaviorDefinitions:
@@ -500,7 +500,7 @@ const honestRoutine = `behaviorDefinitions:
 `
 
 // A GUARD WHO TURNS A DIE LOOKS, TO THE OTHERS, EXACTLY LIKE ONE WHO DOES NOT: a
-// `turn: worst` row and a row that only keeps, on rolls that end on the same
+// `make` row and a row that only keeps, on rolls that end on the same
 // faces, give every human the same acts and the same table (ruling 18, "yes
 // they should look identical"). Positive first: the turning guard did turn.
 func TestAGuardWhoTurnsLooksLikeOneWhoDoesNot(t *testing.T) {
