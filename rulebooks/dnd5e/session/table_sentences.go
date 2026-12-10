@@ -63,7 +63,10 @@ type tableWords struct {
 	member string
 	// kind is the move that was tried, so one sentinel that two moves share
 	// (a bad pick, no cup) can read true for each.
-	kind    TableMoveKind
+	kind TableMoveKind
+	// move is the name the request carried (a game's move, or the cheat a turn is
+	// made by), empty when it named none.
+	move    string
 	sitting tableplay.SittingData
 	refused doorRefusals
 }
@@ -105,7 +108,7 @@ var tableSentences = []tableSentence{
 	{tableplay.ErrBarred, ErrBarred, plain("You are barred from this table.")},
 	{tableplay.ErrTableClosed, ErrTableClosed, plain("This table is closed.")},
 	{tableplay.ErrAlreadyWatching, ErrAlreadyWatching, plain("You are already watching this hand.")},
-	{tableplay.ErrAlreadyTurned, ErrAlreadyTurned, func(w tableWords) string { return turnLimitWords(w.sitting) }},
+	{tableplay.ErrAlreadyTurned, ErrAlreadyTurned, func(w tableWords) string { return turnLimitWords(w.sitting, w.move) }},
 	{tableplay.ErrCheatNotAllowed, ErrCheatNotAllowed, plain("This table does not allow that.")},
 	{tableplay.ErrNotYourTurn, ErrNotYourTurn, plain("It is not your turn at this table.")},
 	// A game's own move: Play (S19f's entry) refuses one the game does not offer
@@ -130,7 +133,7 @@ var tableSentences = []tableSentence{
 
 // translateTable is [translateTableAt] for a verb whose door refused nothing.
 func translateTable(err error, member string, sitting tableplay.SittingData) error {
-	return translateTableAt(err, member, "", sitting, nil)
+	return translateTableAt(err, member, "", "", sitting, nil)
 }
 
 // translateTableAt is the one map from a table's refusals to this package's
@@ -141,11 +144,11 @@ func translateTable(err error, member string, sitting tableplay.SittingData) err
 // moved, sitting the table they moved at, and refused what the verb's door
 // refused, so a refusal about "you" can say which.
 func translateTableAt(
-	err error, member string, kind TableMoveKind, sitting tableplay.SittingData, refused doorRefusals,
+	err error, member string, kind TableMoveKind, move string, sitting tableplay.SittingData, refused doorRefusals,
 ) error {
 	for _, row := range tableSentences {
 		if errors.Is(err, row.inner) {
-			return tableRefusal(row.sentinel, row.words(tableWords{member: member, kind: kind, sitting: sitting, refused: refused}))
+			return tableRefusal(row.sentinel, row.words(tableWords{member: member, kind: kind, move: move, sitting: sitting, refused: refused}))
 		}
 	}
 	// Not a player's refusal: a table no verb made, a failing dice seam, a
@@ -182,11 +185,15 @@ func badFaceWords(sitting tableplay.SittingData) string {
 }
 
 // turnLimitWords says how many dice the seat has turned and that this is the
-// most the table's game allows. The number is the limit the sitting's turn
-// cheat writes; a refusal only comes at a written limit.
-func turnLimitWords(sitting tableplay.SittingData) string {
+// most the table's game allows. The number is the limit of the cheat the request
+// NAMED (move), or of the table's one allowed cheat when it named none: with two
+// cheats the limits differ and the number must be the named one's.
+func turnLimitWords(sitting tableplay.SittingData, move string) string {
+	if move == "" && len(sitting.Settings.Cheats) == 1 {
+		move = sitting.Settings.Cheats[0]
+	}
 	for _, cheat := range sitting.Settings.Game.Cheats {
-		if cheat.Kind == "turn" && cheat.UsesPerHand > 0 {
+		if cheat.Kind == "turn" && cheat.UsesPerHand > 0 && cheat.Name == move {
 			noun := "dice"
 			if cheat.UsesPerHand == 1 {
 				noun = "die"

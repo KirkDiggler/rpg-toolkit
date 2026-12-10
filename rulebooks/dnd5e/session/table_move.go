@@ -608,7 +608,7 @@ func (m *Manager) playTableMove(
 		}
 	}
 	if err != nil {
-		return nil, translateTableAt(err, in.Member, in.Kind, sitting, door.refused)
+		return nil, translateTableAt(err, in.Member, in.Kind, in.Move, sitting, door.refused)
 	}
 	return &tableOutput{Data: data, Steps: steps, Wallets: wallets, faults: faults, statuses: statuses, host: host}, nil
 }
