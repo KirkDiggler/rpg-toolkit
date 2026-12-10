@@ -278,6 +278,9 @@ func gameValues(id string, game GameSpec, statusIDs map[string]bool, add errSink
 	if game.Builtin != "" || game.Gives != "" {
 		builtinValues(p, game, statusIDs, add)
 		if game.Builtin != "" {
+			if game.Ways.Kind != 0 {
+				add(p+".ways", waysAreRetired)
+			}
 			if game.Name == "" {
 				add(p+".name", "a game needs a name: the words a player sees")
 			}
@@ -418,12 +421,13 @@ func builtinValues(p string, game GameSpec, statusIDs map[string]bool, add errSi
 	beside := func(key string) {
 		add(p+"."+key, fmt.Sprintf("`%s` is a dice game's key, and this game is `builtin: %s`: a built-in game brings its own rules", key, game.Builtin))
 	}
-	switch {
-	case game.Dice != 0:
+	if game.Dice != 0 {
 		beside("dice")
-	case game.Sides != 0:
+	}
+	if game.Sides != 0 {
 		beside("sides")
-	case game.KeepAtLeast != 0:
+	}
+	if game.KeepAtLeast != 0 {
 		beside("keepAtLeast")
 	}
 	if len(game.FaceScores) != 0 {
