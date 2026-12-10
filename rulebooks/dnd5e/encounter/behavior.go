@@ -300,8 +300,8 @@ func (b *behaviorRuntime) toData() *BehaviorData {
 // checkPickBeats refuses a `pick` that its beat does not carry out. A world
 // beat may pick only where the table says so ([MachineWords]), and only from a
 // list that answers to the world; a sender's moment may pick only if its
-// sender says it carries the answer out ([BeatWord.Picks], or, for the creature
-// being checked, its [MomentPickers] answer), and only from a list that answers to
+// sender says it carries the answer out ([BeatWord.Picks], which its [MomentPickers]
+// hook may refuse for the creature being checked), and only from a list that answers to
 // that sender. Refused at the site, never dropped at run
 // time (rpg-project#1583, "The sender").
 func checkPickBeats(spec *behavior.InstanceSpec, lists map[behavior.AnswerKey]SenderName, picks []string, moments map[string]BeatWord, senders SenderSet, creature MemberID) error {
@@ -329,18 +329,19 @@ func pickRefusal(on machine.Beat, list behavior.AnswerKey, lists map[behavior.An
 		owner = SenderWorld
 	}
 	if moment, ok := moments[string(on)]; ok {
-		// A SENDER THAT SAYS, PER CREATURE, WHETHER A MOMENT PICKS is asked first
-		// ([MomentPickers]); its answer stands over the moment's word, and its reason
-		// is said in its own words. With no hook, or no creature, the word answers.
-		if picks, why, asked := momentPicksFor(senders, moment.Sender, string(on), creature); asked {
-			if !picks {
+		// A SENDER THAT SAYS, PER CREATURE, WHETHER A MOMENT PICKS may only NARROW
+		// the word ([MomentPickers]): it is asked only when the word picks, and may
+		// refuse the pick for a creature, in its own words. A word that does not pick
+		// stays not picking whatever the hook says, because the runtime ([Land]) decides
+		// by the word and a pick accepted here would never be carried out.
+		if moment.Picks {
+			if picks, why, asked := momentPicksFor(senders, moment.Sender, string(on), creature); asked && !picks {
+				if why == "" {
+					return fmt.Sprintf("the moment %q does not pick for %s", on, creature)
+				}
+
 				return fmt.Sprintf("the moment %q does not pick for %s: %s", on, creature, why)
 			}
-			if owner != moment.Sender {
-				return fmt.Sprintf("the moment %q is %s's and picks only from its lists, and the list %q answers to %s", on, moment.Sender, list, owner)
-			}
-
-			return ""
 		}
 		switch {
 		case !moment.Picks:
@@ -654,9 +655,12 @@ func rowsAskNoted(rows []Answer) bool {
 
 // MomentPickers is the optional hook of a [Sender]: it says, for one creature,
 // whether a moment of its own picks for him, and when it does not, why, in the
-// sender's own words. A sender that does not implement it is judged by each moment's
-// word ([BeatWord.Picks]), as is any check made with no creature in hand. The
-// encounter knows no table: it asks.
+// sender's own words. IT MAY ONLY NARROW: it is asked only for a moment whose word
+// picks ([BeatWord.Picks]), and a word that does not pick stays not picking whatever
+// the hook says (the runtime decides by the word). A sender that does not implement
+// it is judged by each moment's word. A live saved run is judged again when it loads,
+// so a creature whose machine already picks on a moment the hook now refuses fails to
+// load ([ErrBadMember]). The encounter knows no table: it asks.
 type MomentPickers interface {
 	MomentPicks(moment string, creature MemberID) (picks bool, why string)
 }
