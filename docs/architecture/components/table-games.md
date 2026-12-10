@@ -222,8 +222,8 @@ What each change would touch:
 ### 4. Open questions for the operator
 
 1. Is a base something an author names in the game (`base: dice`), or words every author writes in full? The written-game ruling says one way to write a game, with no library. Is a named base a library by another name, or is it different?
-2. Which of the cup's behaviours belong to every dice game, and which belong to Lady's Favor alone?
-3. Should watching and catching be the author's words, or stay the table's rule for any face-turning move?
+2. Lady's Favor plays by the table's cup rules: a roll hidden under a cup for a beat, four fixed places and moves, watching and catching, and a palm's use paid at the Door. Which of these belong to every dice game, and which to Lady's Favor alone?
+3. Today a seat that watches catches a face-turning move by comparing its Perception with the move's roll, and that is the table's rule for every game. Should watching and catching be words the author writes instead?
 4. Should one game be able to have pieces and also skill-check moves?
 5. Is the drinking contest a skill-check game, or is it a game that happens to ask saves?
 
