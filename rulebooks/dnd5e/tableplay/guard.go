@@ -315,6 +315,10 @@ func (w *work) settleIfReady() error {
 	return w.record(append(settled.Events, w.passButton()), "")
 }
 
+// maxGoAskings is the most times a guard's machine is asked within one go (a
+// placeholder of ours): a game whose go can never end is bounded here.
+const maxGoAskings = 20
+
 // playAuthored plays the guards of an authored game on while a guard is the
 // active seat. A game with no pieces has no cup to wait under, so his go is played
 // through inside the verb, as a guard's was before his roll waited (see
@@ -324,10 +328,6 @@ func (w *work) settleIfReady() error {
 // A game that offers him none he can make folds him, and the reason is recorded.
 // His move is made through the one path a player's Play uses, and a failed save
 // asks for the game's status as it does there.
-// maxGoAskings is the most times a guard's machine is asked within one go (a
-// placeholder of ours): a game whose go can never end is bounded here.
-const maxGoAskings = 20
-
 func (w *work) playAuthored(ctx context.Context) error {
 	var last string // the guard whose asking this is, and how many askings of his go it is
 	askings := 0

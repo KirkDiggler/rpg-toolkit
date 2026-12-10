@@ -158,13 +158,19 @@ contest is one. It needs no code of its own.
   the player) becomes a `give_status` request (`status.go`).
 - A guard plays through the verb that left him the turn (`playAuthored`). He is
   told his turn (`MomentTurn`), and in a game with no pieces the telling ASKS
-  (`Moment.AsksAt`): his own machine chooses his move. A row `make: { <move>: {} }`
+  (`Moment.AsksAt`): his own machine chooses his move. Each asking lands on his
+  machine as a fresh `table-turn`, so in a go that takes several moves his machine
+  steps once per MOVE (a transition `on: table-turn` fires on every move), as it
+  does once per roll at a game of pieces. A row `make: { <move>: {} }`
   names a move the game lists that `Play` can make (the empty body is the whole
   row: `pick` and `to` belong to a face-turning move only). It is carried out
   through the one path a player's `Play` uses, after the checks the default runs
   (`firstMakeable`): offered him now, `Play` accepts it, the host answers the kinds
-  its failing ask names and would make those changes. A row that names a move he
-  cannot make now is skipped, the record says `skipped <move>: <why>`, and the
+  its failing ask names and would make those changes. A row that is ILLEGAL for the
+  game (a move the game lacks, a pick on a move that moves no piece, a move not made
+  on a turn) is refused when the site loads, not skipped here: the skip is for a move
+  he cannot make RIGHT NOW (not offered him, or the host would refuse it). Such a
+  row is skipped, the record says `skipped <move>: <why>`, and the
   default is played, never a fold. With no answer the default is played: the first
   on-turn move the game lists that moves no piece and the host would allow
   (`defaultMove`), and, when a `Teller` was asked, the record says `played the

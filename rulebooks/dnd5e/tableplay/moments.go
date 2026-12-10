@@ -55,7 +55,7 @@ func Moments() []MomentWord {
 			Full:   "is told that someone sat down",
 			Folded: "someone sat"},
 		{Word: string(MomentTurn),
-			Full:   "is told the turn has come to him: before each roll he makes at a game of pieces, and at a game with no pieces before his go, where he may name the move he makes",
+			Full:   "is told the turn has come to him, before each roll he makes at a game of pieces and before each move he makes in his go at a game with no pieces, where he may name the move he makes",
 			Folded: "his turn"},
 	}
 }

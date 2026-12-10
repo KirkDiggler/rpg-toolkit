@@ -55,7 +55,7 @@ const (
 	// creature cannot act ([Told.CannotAct]).
 	MomentDealing Moment = "dealing"
 	// MomentTurn is the turn passing to him, told before every roll he makes at a
-	// game of pieces, and before his go at a game with no pieces, as a player is
+	// game of pieces, and before each move he makes in his go at a game with no pieces, as a player is
 	// told the turn passing to him. At a game of pieces it asks nothing; he can
 	// answer that his creature cannot act. At a game with no pieces it asks: his
 	// row may `make` a move of the game ([Moment.AsksAt]), and one that names a
