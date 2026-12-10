@@ -18,7 +18,7 @@ Alice's turn ends.
     Counted: changes nothing. Ends after 3 of its holder's turns, or at a rest. 1 of its holder's turns left.
   Bob holds: nothing.
 Alice's turn ends.
-  Counted ends on Alice: duration.
+  Counted ends on Alice: its turns ran out.
   Alice holds: nothing.
   Bob holds: nothing.
 

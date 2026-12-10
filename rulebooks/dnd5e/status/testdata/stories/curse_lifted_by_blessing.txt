@@ -17,7 +17,7 @@ The fight ends for Alice.
 Alice is given Blessing of Kathy.
   Blessing of Kathy: advantage on saving throws. It ends when the run ends. A second giving is ignored.
   Nothing in it counts for itself.
-  Cursed ends on Alice: given blessing-of-kathy.
+  Cursed ends on Alice: its holder was given blessing-of-kathy.
   Alice holds:
     Blessing of Kathy: advantage on saving throws. Ends when the run ends.
   Bob holds: nothing.

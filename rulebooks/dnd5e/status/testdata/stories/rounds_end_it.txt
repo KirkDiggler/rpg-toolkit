@@ -15,7 +15,7 @@ Alice's turn ends.
     Drunk: disadvantage on attacks. Ends at a rest, or when its rounds are up (the world counts them; it keeps no count itself).
   Bob holds: nothing.
 The world says Drunk's rounds are up on Alice.
-  Drunk ends on Alice: rounds passed.
+  Drunk ends on Alice: its rounds were up.
   Alice holds: nothing.
   Bob holds: nothing.
 

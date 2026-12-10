@@ -175,7 +175,6 @@ func DescribeCondition(in *DescribeConditionInput) (*DescribeConditionOutput, er
 // ending parts, so a reader describes both records of one giving.
 func (c *LinkedCondition) sayParts(out *DescribeConditionOutput) error {
 	snapshot := c.assembly.Snapshot()
-	var counted []NamedDurationInfo // keys only, to name a count when there are several
 	var lefts []string
 	for _, declaration := range c.bindings.Parts {
 		said, err := dndfx.SayPart(&dndfx.SayPartInput{Declaration: declaration, Snapshot: snapshot.Parts[declaration.Key]})
@@ -189,16 +188,12 @@ func (c *LinkedCondition) sayParts(out *DescribeConditionOutput) error {
 			out.Ends = append(out.Ends, said.Ends)
 		}
 		if said.Left != "" {
-			counted = append(counted, NamedDurationInfo{PartKey: declaration.Key})
 			lefts = append(lefts, said.Left)
 		}
 	}
-	for i, left := range lefts {
-		if len(lefts) > 1 {
-			left = counted[i].PartKey + ": " + left
-		}
-		out.Left = append(out.Left, left)
-	}
+	// Each sentence stands as its part says it: every one already says which
+	// count it is, so no part key is put before it.
+	out.Left = append(out.Left, lefts...)
 	return nil
 }
 
