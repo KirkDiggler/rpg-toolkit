@@ -368,7 +368,11 @@ func (w *work) compare(ctx context.Context, turner string, total int) ([]SeatSco
 // the face-turning moves a seat may make. A cheat counts only when the game's
 // rules make its move a turn (the verb, not the kind: loading does not re-check
 // settings, and rulesOf builds no move for a kind it does not know).
-func allowedCheats(settings Settings, rules handplay.Rules) []Cheat {
+func allowedCheats(settings Settings) []Cheat {
+	rules, err := rulesOf(settings)
+	if err != nil {
+		return nil
+	}
 	var out []Cheat
 	facts := factsOf(settings.Game)
 	if settings.Game.Cup {
@@ -396,7 +400,7 @@ func allowedCheats(settings Settings, rules handplay.Rules) []Cheat {
 // table allows none by that name, and with no name the one it allows, or
 // ErrNotOffered naming them when it allows two or more.
 func (w *work) cheatNamed(move string) (Cheat, error) {
-	allowed := allowedCheats(w.data.Settings, w.table.Rules())
+	allowed := allowedCheats(w.data.Settings)
 	if move != "" {
 		for _, c := range allowed {
 			if c.Name == move {
@@ -523,7 +527,7 @@ func (w *work) made(member string, cheat Cheat) (int, error) {
 // madeAny is how many times the seat has made any face-turning move this hand.
 func (w *work) madeAny(member string) (int, error) {
 	total := 0
-	for _, c := range allowedCheats(w.data.Settings, w.table.Rules()) {
+	for _, c := range allowedCheats(w.data.Settings) {
 		n, err := w.made(member, c)
 		if err != nil {
 			return 0, err

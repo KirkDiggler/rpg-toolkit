@@ -388,7 +388,10 @@ func (w *work) playAuthored(ctx context.Context) error {
 // is not consulted at a table today; asking it would be a new seam from the table
 // to the creature's machine, and this function is the one place it would go.
 func (w *work) defaultMove(ctx context.Context, guard string) (move, why string, err error) {
-	rules := w.table.Rules()
+	rules, err := rulesOf(w.data.Settings)
+	if err != nil {
+		return "", "", fmt.Errorf("tableplay: %w", err)
+	}
 	offered, err := w.table.Offered(&handplay.OfferedInput{Player: core.EntityID(guard)})
 	if err != nil {
 		return "", "", fmt.Errorf("tableplay: %w", err)

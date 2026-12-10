@@ -6,6 +6,7 @@ package tableplay
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/play/pieces"
@@ -109,7 +110,7 @@ func scoreNumbers(rules handplay.Rules) []game.Score {
 	var out []game.Score
 	for _, def := range rules.Play.Scores {
 		switch {
-		case def.Name == pot, tableOwnScore(rules, def.Name), slices.Contains(HandedNumbers(), def.Name):
+		case def.Name == pot, tableOwnScore(def.Name), slices.Contains(HandedNumbers(), def.Name):
 			continue
 		}
 		out = append(out, def)
@@ -118,18 +119,14 @@ func scoreNumbers(rules handplay.Rules) []game.Score {
 	return out
 }
 
-// tableOwnScore says a score name is one the table keeps for itself: the watch, the
-// rolls, the mark to watch next, and the count of each move of the game that turns
-// a face. Any other name is the author's, whatever it ends with.
-func tableOwnScore(rules handplay.Rules, name string) bool {
+// tableOwnScore says a score name is one the table keeps for itself.
+func tableOwnScore(name string) bool {
 	switch name {
 	case scoreWatch, scoreRolls, scoreWatchNext, scoreWatchMarked:
 		return true
 	}
 
-	return slices.ContainsFunc(rules.Verbs, func(v handplay.MoveVerbs) bool {
-		return v.Verb == handplay.VerbTurn && madeScore(v.Move) == name
-	})
+	return strings.HasSuffix(name, "-made")
 }
 
 // placeNumber is `<place>.<face>`: how many of his pieces in that place show that face.

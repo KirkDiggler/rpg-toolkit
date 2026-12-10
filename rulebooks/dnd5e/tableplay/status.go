@@ -14,7 +14,10 @@ import (
 // for the member: the kind and the body as the game wrote them (the table reads
 // no part of a body), with the run's other members and the reason in words.
 func (w *work) effectsOn(member, move string) ([]*Request, error) {
-	rules := w.table.Rules()
+	rules, err := rulesOf(w.data.Settings)
+	if err != nil {
+		return nil, fmt.Errorf("tableplay: %w", err)
+	}
 	var out []*Request
 	for _, e := range rules.Play.On {
 		if e.Moment != game.AskFailed || e.Move != move || e.To != game.ThePlayer {
