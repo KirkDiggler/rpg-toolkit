@@ -28,7 +28,7 @@ const (
 	wordsNotATableMove    = "That is not a move a table accepts."
 	wordsPicksOnlyOnAKeep = "Dice can only be picked when keeping."
 	// A game's own move is made by name, and only a play carries one.
-	wordsMoveNameOnlyOnAPlay = "A move's name goes only with playing the game's own move."
+	wordsMoveNameOnlyOnAPlay = "A move's name goes only with playing the game's own move or turning a die."
 	wordsNoMoveNamed         = "No move of the game was named."
 	wordsOnlyPlayersMove     = "Only a player of this run can move at a table."
 	wordsNoSuchTable         = "There is no such table in this run."
