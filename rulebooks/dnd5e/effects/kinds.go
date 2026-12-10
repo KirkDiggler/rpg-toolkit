@@ -80,6 +80,7 @@ var kindTable = map[generic.KindName]kindDefinition{
 	KindRollModifier: {class: PartClassBenefit, validatePart: validateRollPart, part: bindRollModifierPart, inspectPart: inspectRollModifierPart, execution: generic.KindQuery,
 		check: checkRollModifier, meaning: rollMeaning, assess: assessRollModifier},
 	KindHitPointMaximum: hitPointMaximumBonus.definition(),
+	KindSeenAs:          seenAsDefinition(),
 	KindInitiativeBonus: initiativeBonus.definition(),
 	KindCannot:          cannotDefinition(),
 }

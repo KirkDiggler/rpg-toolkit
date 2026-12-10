@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 )
@@ -338,6 +339,10 @@ type compiler struct {
 	group, groupAt string
 	// saveWhenAt is the path of the save_when rule, once one is read.
 	saveWhenAt string
+	// bodyDoesAt is the path of the body_does change, once one is read, and
+	// drawnOn the paths of the visuals drawn, by id.
+	bodyDoesAt string
+	drawnOn    map[string]string
 	turns      int // given for this many of its holder's turns (zero: not given): carries a duration part
 }
 
@@ -612,6 +617,20 @@ func (c *compiler) change(raw jsontext.Value, path string, place Place) error {
 		}
 		part["kind"] = "cannot"
 		part["params"] = map[string]any{"what": what}
+	case wordBodyDoes, wordDrawnOn:
+		id, err := c.seenId(kind, fields[kind], path, at)
+		if err != nil {
+			return err
+		}
+		if _, ok := fields[wordWhen]; ok {
+			return refuse(path+"."+wordWhen, "%s.%s: %s takes no when; it is in force while held", path, wordWhen, kind)
+		}
+		part["kind"] = "seen_as"
+		if kind == wordBodyDoes {
+			part["params"] = map[string]any{"does": id}
+		} else {
+			part["params"] = map[string]any{"drawn": id}
+		}
 	case wordDamage, wordMaxHP, wordInitiative:
 		n, err := number(e, fields[kind], at)
 		if err != nil {
@@ -882,6 +901,41 @@ func (c *compiler) saveWhen(e entry, raw jsontext.Value, path string) error {
 	c.parts["save-when"] = map[string]any{"kind": "end_on_save", "params": params}
 	c.maintenance = append(c.maintenance, "save-when")
 	return nil
+}
+
+// seenId reads the id a body_does or drawn_on change names: three segments, with
+// the type activities for what the body does and visuals for what is drawn, which
+// is the shape a placed creature's default activity is checked by. Nothing here
+// knows which activities or visuals exist. A body does one thing, and a visual is
+// drawn once.
+func (c *compiler) seenId(kind string, raw jsontext.Value, path, at string) (string, error) {
+	id, err := text(raw, at)
+	if err != nil {
+		return "", err
+	}
+	wantType, what := "activities", "an activity"
+	if kind == wordDrawnOn {
+		wantType, what = "visuals", "a visual"
+	}
+	ref, err := core.ParseString(id)
+	if err != nil || ref.Type != wantType {
+		return "", refuse(at, "%s: %q is not %s id: write module:%s:name, such as dnd5e:%s:%s", at, id, what, wantType, wantType, map[string]string{"activities": "drunken-sway", "visuals": "flames"}[wantType])
+	}
+	if kind == wordBodyDoes {
+		if c.bodyDoesAt != "" {
+			return "", refuse(at, "%s: %s is already written at %s; a status says its body does one thing", at, wordBodyDoes, c.bodyDoesAt)
+		}
+		c.bodyDoesAt = path
+		return id, nil
+	}
+	if first, ok := c.drawnOn[id]; ok {
+		return "", refuse(at, "%s: %q is already drawn at %s; write each visual once", at, id, first)
+	}
+	if c.drawnOn == nil {
+		c.drawnOn = map[string]string{}
+	}
+	c.drawnOn[id] = path
+	return id, nil
 }
 
 // groupName is what a group may be called: a short id.

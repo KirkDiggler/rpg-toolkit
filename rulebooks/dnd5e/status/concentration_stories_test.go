@@ -165,3 +165,67 @@ func TestStoryAFearThrownOffWhenStruck(t *testing.T) {
 		hurtAsking("Alice", 4),
 	)
 }
+
+// ---------------------------------------------------------------------------
+// A status says how its holder is seen (rpg-project#1718).
+
+const (
+	// burningDoc draws flames until the fight ends; bubblesDoc draws green-bubbles
+	// until a rest.
+	burningDoc = `{"name":"On Fire","changes":[{"drawn_on":"dnd5e:visuals:flames"}],"maintenance":[{"ends_on":"fight ends"}],"again":"ignored"}`
+	bubblesDoc = `{"name":"Poisoned","changes":[{"drawn_on":"dnd5e:visuals:green-bubbles"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	// slumpedUntilNextTurn: its body does slumped until its holder's next turn.
+	slumpedUntilNextTurn = `{"name":"Slumped","changes":[{"body_does":"dnd5e:activities:slumped"}],"maintenance":[{"ends_on":"next turn"}],"again":"ignored"}`
+	// tranceDoc is kept up by its giver and says what the body does.
+	tranceDoc = `{"name":"Kathy's trance","kept_by":"giver","changes":[{"body_does":"dnd5e:activities:swaying"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+)
+
+// A TIPSY GUARD SWAYS.
+func TestStoryATipsyGuardSways(t *testing.T) {
+	runStory(t, "a_tipsy_guard_sways", "Bob is given Tipsy: his body does drunken-sway for as long as he holds it, and when he rests he is seen as nothing.",
+		gives("Bob", "Tipsy", tipsyDoc, 0),
+		seenAs("Bob"),
+		rests("Bob"),
+		seenAs("Bob"),
+	)
+}
+
+// DRUNK AND ON FIRE: both together.
+func TestStoryDrunkAndOnFire(t *testing.T) {
+	runStory(t, "drunk_and_on_fire", "Alice is given Tipsy and then On Fire: her body sways and flames are drawn on her, both at once.",
+		gives("Alice", "Tipsy", tipsyDoc, 0),
+		gives("Alice", "On Fire", burningDoc, 0),
+		seenAs("Alice"),
+	)
+}
+
+// ON FIRE AND POISONED: both drawn; one ends, the other stays.
+func TestStoryOnFireAndPoisoned(t *testing.T) {
+	runStory(t, "on_fire_and_poisoned", "Alice is on fire and poisoned: flames and green-bubbles are both drawn on her; when the fight ends the flames go and the bubbles stay.",
+		gives("Alice", "On Fire", burningDoc, 0),
+		gives("Alice", "Poisoned", bubblesDoc, 0),
+		seenAs("Alice"),
+		fightEnds("Alice"),
+		seenAs("Alice"),
+	)
+}
+
+// ONE THING AT A TIME FOR THE BODY.
+func TestStoryOneThingAtATimeForTheBody(t *testing.T) {
+	runStory(t, "one_thing_at_a_time_for_the_body", "Alice is given Tipsy and then Slumped: her body does slumped and the sway waits; when Slumped ends the sway plays again.",
+		gives("Alice", "Tipsy", tipsyDoc, 0),
+		gives("Alice", "Slumped", slumpedUntilNextTurn, 0),
+		seenAs("Alice"),
+		turnStarts("Alice"),
+		seenAs("Alice"),
+	)
+}
+
+// ON THE ONE WHO RECEIVED IT.
+func TestStoryOnTheOneWhoReceivedIt(t *testing.T) {
+	runStoryWith(t, kathyAlice, "on_the_one_who_received_it", "Kathy keeps a trance up for Alice: Alice is seen swaying, and Kathy is seen as nothing because of it.",
+		givesFrom("Kathy", "Alice", "Kathys trance", tranceDoc),
+		seenAs("Alice"),
+		seenAs("Kathy"),
+	)
+}

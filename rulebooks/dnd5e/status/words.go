@@ -196,6 +196,10 @@ const (
 	wordMaxHP        = "max_hit_points"
 	wordInitiative   = "initiative"
 	wordCannot       = "cannot"
+	// wordBodyDoes and wordDrawnOn say how the holder is seen: what its body does
+	// (one at a time) or what is drawn on it (these stack). Each takes an id.
+	wordBodyDoes = "body_does"
+	wordDrawnOn  = "drawn_on"
 
 	wordHeal     = "heal"
 	wordFadeOut  = "fade_out"
@@ -307,6 +311,9 @@ var table = []entry{
 		{word: "notice", label: "notices nothing", to: "notice"},
 		{word: "speak", label: "cannot speak", to: "speak"},
 	}},
+	// body_does and drawn_on take an id and no when: they are in force while held.
+	{place: PlaceChange, word: wordBodyDoes, shape: ShapeText, label: "its body does {value}"},
+	{place: PlaceChange, word: wordDrawnOn, shape: ShapeText, label: "drawn on it: {value}"},
 	{place: PlaceChange, word: wordWhen, shape: ShapeEntries, holds: PlaceWhen, label: "narrows the change it sits beside"},
 
 	{place: PlaceWhen, word: wordAbility, shape: ShapeOneOf, label: "only when the ability is {value}", values: abilityValues()},
@@ -396,6 +403,8 @@ var changeWhen = map[string][]string{
 	wordMaxHP:      nil,
 	wordInitiative: nil,
 	wordCannot:     nil,
+	wordBodyDoes:   nil,
+	wordDrawnOn:    nil,
 }
 
 // changeKind is the effect part kind each fixed-number change word maps to.

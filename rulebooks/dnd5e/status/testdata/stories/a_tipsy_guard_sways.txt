@@ -1,0 +1,20 @@
+Bob is given Tipsy: his body does drunken-sway for as long as he holds it, and when he rests he is seen as nothing.
+
+Bob is given Tipsy.
+  Tipsy: disadvantage on saving throws; its body does drunken-sway. It ends at the next rest. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds: nothing.
+  Bob holds:
+    Tipsy: disadvantage on saving throws; its body does drunken-sway. Ends at a rest.
+The bench asks Bob's sheet how Bob is seen.
+  Bob's body does drunken-sway, said by Tipsy.
+Bob rests.
+  Tipsy ends on Bob: rested.
+  Alice holds: nothing.
+  Bob holds: nothing.
+The bench asks Bob's sheet how Bob is seen.
+  Bob is seen as nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench asks the sheet how its holder is seen and says its answer, each id by its last part. Nothing above the rules reads it yet: carrying it to whoever sees the creature, and playing it, are later pieces.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)

@@ -35,6 +35,8 @@ var heldBack = []HeldBack{
 	{Place: PlaceMaintenance, Word: wordConcentration},
 	{Place: PlaceMaintenance, Word: wordOneAtATime},
 	{Place: PlaceMaintenance, Word: wordSaveWhen},
+	{Place: PlaceChange, Word: wordBodyDoes},
+	{Place: PlaceChange, Word: wordDrawnOn},
 }
 
 // HeldBackWords returns the list of words and values held back from sites, in
@@ -70,6 +72,11 @@ func checkReleased(raw json.RawMessage) error {
 	var changes []map[string]json.RawMessage
 	if json.Unmarshal(top[wordChanges], &changes) == nil {
 		for i, change := range changes {
+			for word := range change {
+				if isHeldWord(PlaceChange, word) {
+					return refuse(pathAt(wordChanges, i, word, -1), heldBackSentence, pathAt(wordChanges, i, word, -1), word)
+				}
+			}
 			var what []string
 			if json.Unmarshal(change[wordCannot], &what) != nil {
 				continue
