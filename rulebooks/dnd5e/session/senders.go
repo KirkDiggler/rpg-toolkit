@@ -238,13 +238,13 @@ func (s tableSender) CheckRow(in *encounter.CheckRowInput) error {
 	if err := json.Unmarshal(in.Row.Host, &asked); err == nil && asked.Watch {
 		games, _ := s.gamesOf(in.Creature)
 		if len(games) > 0 && !slices.ContainsFunc(games, func(g tableplay.Game) bool { return tableplay.MomentRolled.AsksAt(g) }) {
-			who := string(in.Creature)
-			if who == "" {
-				who = "a creature seated at no table"
+			where := string(in.Creature) + " sits only at games with no pieces"
+			if in.Creature == "" {
+				where = "every game at this site has no pieces"
 			}
 
-			return fmt.Errorf("answer %q entry %d: %s sits only at games with no pieces, and a game with no pieces has no watch: %w",
-				in.Key, in.Index, who, encounter.ErrBadAnswer)
+			return fmt.Errorf("answer %q entry %d: %s, and a game with no pieces has no watch: %w",
+				in.Key, in.Index, where, encounter.ErrBadAnswer)
 		}
 	}
 

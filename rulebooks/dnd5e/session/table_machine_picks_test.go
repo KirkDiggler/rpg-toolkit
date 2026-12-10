@@ -5,6 +5,7 @@ package session_test
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -12,8 +13,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
@@ -210,7 +213,7 @@ func TestTheSiteCheckRefusesWhatTheTableCannotCarryOut(t *testing.T) {
 		},
 		"a watch row for a guard at a game with no pieces": {
 			pairs: machinedPairs(writtenToastBody, pickingRoutines("table-turn", "{ watch: true }"), "picker"),
-			says:  []string{"guard-1 sits only at games with no pieces", "a game with no pieces has no watch"},
+			says:  []string{"no pieces", "a game with no pieces has no watch"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -241,4 +244,34 @@ func TestARunWhoseGuardPicksOnAMomentHisGameNeverTellsFailsToLoadByName(t *testi
 	assert.ErrorContains(t, err, "member cannot be seated", "the seat is refused by name, as a site's own is")
 	assert.ErrorContains(t, err, `the moment "rolled" does not pick for guard-1`)
 	assert.ErrorContains(t, err, "a game with no pieces")
+}
+
+// THE REFUSAL SAYS WHO: at a site with a table of pieces and a table with none, a watch
+// row is judged for the creature, by where he sits. The names are placeholders of ours.
+func TestAWatchRowIsRefusedNamingTheCreatureWhoSitsOnlyAtGamesWithNoPieces(t *testing.T) {
+	dice, err := dungeonspec.Load([]byte(tableSiteText(t)))
+	require.NoError(t, err)
+	bare, err := dungeonspec.Load([]byte(tableSiteText(t,
+		"games:\n  ladys-favor:", goodTipsy+"games:\n  ladys-favor:", ladysFavorBody, writtenToastBody)))
+	require.NoError(t, err)
+	require.NotEmpty(t, dice.GameTables)
+	require.NotEmpty(t, bare.GameTables)
+	tables := append([]dungeonspec.CompiledGameTable{}, dice.GameTables...)
+	other := bare.GameTables[0]
+	other.ID = "toast-table"
+	other.Seats = []dungeonspec.CompiledTableSeat{{Member: "toast-guard", Purse: "3 gp"}}
+	tables = append(tables, other)
+	senders, err := session.SendersFor(tables)
+	require.NoError(t, err)
+	require.Len(t, senders, 1)
+	check := func(creature string) error {
+		return senders[0].CheckRow(&encounter.CheckRowInput{
+			Key: "hand", Creature: encounter.MemberID(creature), Row: &behavior.Answer{Weight: 1, Host: json.RawMessage(`{"watch":true}`)},
+		})
+	}
+	require.NoError(t, check("guard-1"), "positive first: a guard of pieces may watch")
+	err = check("toast-guard")
+	require.ErrorIs(t, err, encounter.ErrBadAnswer)
+	assert.ErrorContains(t, err, "toast-guard sits only at games with no pieces")
+	assert.ErrorContains(t, err, "a game with no pieces has no watch")
 }
