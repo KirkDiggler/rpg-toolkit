@@ -87,14 +87,14 @@ func TestWaysOnAGameAreRefusedByNameEmptyOrNot(t *testing.T) {
 	raw, err := os.ReadFile("testdata/table-games/site.yaml")
 	require.NoError(t, err)
 	require.NoError(t, loadWorld(string(raw)), "positive first: the site as it is")
-	require.Contains(t, string(raw), "    dice: 5\n", "the fixture still has a game with dice")
+	require.Contains(t, string(raw), "    tie: split\n", "the fixture still has a written game")
 	for name, written := range map[string]string{
 		"a mapping":    "    ways: { gambler: { keep: careful } }\n",
 		"empty braces": "    ways: {}\n",
 		"no value":     "    ways:\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			err := loadWorld(strings.Replace(string(raw), "    dice: 5\n", written+"    dice: 5\n", 1))
+			err := loadWorld(strings.Replace(string(raw), "    tie: split\n", written+"    tie: split\n", 1))
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "`ways` on a game is retired")
 			require.Contains(t, err.Error(), "the game holds rules only and carries no ways of playing")

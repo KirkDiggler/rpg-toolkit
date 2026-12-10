@@ -326,3 +326,24 @@ func cloneMove(m MoveSpec) MoveSpec {
 
 	return m
 }
+
+// writtenKeysOf is the written keys a game writes, in the order the spelling
+// page lists them, each as it is spelled in a file.
+func writtenKeysOf(g GameSpec) []string {
+	var out []string
+	for _, k := range []struct {
+		key     string
+		written bool
+	}{
+		{"pieces", len(g.Pieces) != 0}, {"places", len(g.Places) != 0},
+		{"eachPlayerStarts", len(g.EachPlayerStarts) != 0}, {"scores", len(g.Scores) != 0},
+		{"steps", len(g.Steps) != 0}, {"moves", len(g.Moves) != 0}, {"on", len(g.On) != 0},
+		{"winner", g.Winner != nil}, {"tie", g.Tie != ""}, {"showBeatSeconds", g.ShowBeatSeconds != 0},
+	} {
+		if k.written {
+			out = append(out, k.key)
+		}
+	}
+
+	return out
+}

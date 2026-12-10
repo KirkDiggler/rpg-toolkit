@@ -14,11 +14,11 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
-// GameSpec is one dice game a site declares under root `games:`, keyed by id.
+// GameSpec is one game a site declares under root `games:`, keyed by id.
 //
-// CARRIED UNREAD. What a face scores and which end of the scale wins are the
-// rulebook's to read (design law C1); this package judges the shape of the
-// numbers and nothing of what they mean.
+// CARRIED UNREAD. What a face is worth and which end of the scale wins are the
+// rulebook's to read; this package judges the shape of what is written and
+// what agrees with what, and nothing of what it means (written_game.go).
 type GameSpec struct {
 	Name string `yaml:"name" json:"name"`
 
@@ -46,24 +46,18 @@ type GameSpec struct {
 	Tie              string                   `yaml:"tie,omitempty" json:"tie,omitempty"`
 	ShowBeatSeconds  int                      `yaml:"showBeatSeconds,omitempty" json:"showBeatSeconds,omitempty"`
 
-	Dice        int      `yaml:"dice" json:"dice"`
-	Sides       int      `yaml:"sides" json:"sides"`
-	KeepAtLeast int      `yaml:"keepAtLeast" json:"keepAtLeast"`
-	FaceScores  []int    `yaml:"faceScores" json:"faceScores"`
-	Wins        string   `yaml:"wins" json:"wins"`
-	Slots       []string `yaml:"slots,omitempty" json:"slots,omitempty"`
-
-	// RollBeatSeconds is how long a roll stays under the cup before it is
-	// shown, in seconds, as the author writes it (rpg-project#1523). Carried
-	// unread, like every number here; nothing is written for the author, and
-	// left out it is zero.
-	RollBeatSeconds int `yaml:"rollBeatSeconds,omitempty" json:"rollBeatSeconds,omitempty"`
-
-	// Cheats are the ways a seat may cheat at this game, each by name. The
-	// game defines them; a table lists which of them it allows
-	// (rpg-project#1524). Carried; what a cheat does to a game is the
-	// composition's.
-	Cheats []CheatSpec `yaml:"cheats,omitempty" json:"cheats,omitempty"`
+	// THE OLD WORDS (rpg-project#1680): a game is written in keys only, so each
+	// of these is read as a bare node whose PRESENCE is refused by name, empty or
+	// not ([retiredGameWords]); a file never carries one. A node is the one field
+	// that still knows a key written with no value.
+	Dice            yaml.Node `yaml:"dice,omitempty" json:"-"`
+	Sides           yaml.Node `yaml:"sides,omitempty" json:"-"`
+	KeepAtLeast     yaml.Node `yaml:"keepAtLeast,omitempty" json:"-"`
+	FaceScores      yaml.Node `yaml:"faceScores,omitempty" json:"-"`
+	Wins            yaml.Node `yaml:"wins,omitempty" json:"-"`
+	Slots           yaml.Node `yaml:"slots,omitempty" json:"-"`
+	RollBeatSeconds yaml.Node `yaml:"rollBeatSeconds,omitempty" json:"-"`
+	Cheats          yaml.Node `yaml:"cheats,omitempty" json:"-"`
 
 	// Ways is the retired `ways:` of a game: the KEY'S PRESENCE is refused by
 	// name, empty or not ([waysAreRetired]), so a file never carries it. A node
@@ -71,56 +65,26 @@ type GameSpec struct {
 	Ways yaml.Node `yaml:"ways,omitempty" json:"-"`
 }
 
-// CheatSpec is one cheat a game defines: its name, what it does, and the skill
-// it rolls. Left out, the skill is Sleight of Hand.
-type CheatSpec struct {
-	Name  string `yaml:"name" json:"name"`
-	Kind  string `yaml:"kind" json:"kind"`
-	Skill string `yaml:"skill,omitempty" json:"skill,omitempty"`
-
-	// UsesPerHand is the most times one seat may use this cheat in one hand
-	// (rpg-project#1530). Zero or left out is no limit; the author writes the
-	// number, and its unit is in the name. Carried; the rulebook enforces it.
-	UsesPerHand int `yaml:"usesPerHand,omitempty" json:"usesPerHand,omitempty"`
-}
-
-// cheatKindTurn is the one thing a cheat does in v1: turn one die after it is
-// rolled.
-const cheatKindTurn = "turn"
-
-// defaultCheatSkill is the skill a cheat rolls when the author names none.
-const defaultCheatSkill = "sleight-of-hand"
-
 // sharingOwn is the one word a table's `sharing:` takes; it is the party
 // dial's own word ([encounter.SharingOwn]).
 const sharingOwn = string(encounter.SharingOwn)
-
-// skillKeys are the rulebook's skill ids, written out rather than imported:
-// the rulebook's skills package is content, and this package does not import
-// content for a string check (as [abilityKeys]).
-var skillKeys = map[string]bool{
-	"acrobatics": true, "animal-handling": true, "arcana": true, "athletics": true,
-	"deception": true, "history": true, "insight": true, "intimidation": true,
-	"investigation": true, "medicine": true, "nature": true, "perception": true,
-	"performance": true, "persuasion": true, "religion": true, "sleight-of-hand": true,
-	"stealth": true, "survival": true,
-}
 
 // GameTableSpec is one table a site declares under root `gameTables:`.
 type GameTableSpec struct {
 	ID    string `yaml:"id" json:"id"`
 	Name  string `yaml:"name" json:"name"`
 	Game  string `yaml:"game" json:"game"`
-	Pay   string `yaml:"pay" json:"pay"`
 	Stake string `yaml:"stake" json:"stake"`
 
 	// Payout is how the table pays out: `pot`, the winners share the pot.
-	Payout string         `yaml:"payout,omitempty" json:"payout,omitempty"`
+	Payout string         `yaml:"payout" json:"payout"`
 	Seats  []GameSeatSpec `yaml:"seats" json:"seats"`
 
-	// Cheats are the names of the game's cheats this table allows. Left out,
-	// none is allowed (rpg-project#1524).
-	Cheats []string `yaml:"cheats,omitempty" json:"cheats,omitempty"`
+	// Pay and Cheats are the old words of a table, refused by name when
+	// present ([retiredTableWords]): `pay` is now `payout`, and a table plays its
+	// game as written, with no list of cheats it allows (rpg-project#1680).
+	Pay    yaml.Node `yaml:"pay,omitempty" json:"-"`
+	Cheats yaml.Node `yaml:"cheats,omitempty" json:"-"`
 
 	// Sharing is empty, or "own": a seat's own learning, which a table keeps
 	// out of the party's shared view (rpg-project#1524, ruling 14).
@@ -149,62 +113,32 @@ type CompiledGives struct {
 	Status json.RawMessage `json:"status"`
 }
 
-// CompiledGame is one authored game, as written: a dice game, or a built-in
-// game by its word. A built-in game carries its word and the status it gives,
-// and no dice. Builtin and Gives are placeholders of ours ([GameSpec.Builtin]).
+// CompiledGame is one authored game, as written: a game in keys
+// ([CompiledWrittenGame]), or a built-in game by its word. A built-in game
+// carries its word and the status it gives, and nothing written. Builtin and
+// Gives are placeholders of ours ([GameSpec.Builtin]).
 type CompiledGame struct {
-	// Builtin is the toolkit's game this one is, left out for a dice game.
+	// Builtin is the toolkit's game this one is, left out for a written game.
 	Builtin string `json:"builtin,omitempty"`
 	// Gives is the status its failed drink gives, left out when it gives none.
 	Gives *CompiledGives `json:"gives,omitempty"`
 
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Dice        int      `json:"dice"`
-	Sides       int      `json:"sides"`
-	KeepAtLeast int      `json:"keepAtLeast"`
-	FaceScores  []int    `json:"faceScores"`
-	Wins        string   `json:"wins"` // "low" | "high"
-	Slots       []string `json:"slots,omitempty"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
 
-	// RollBeatSeconds is the author's beat, in seconds, left out when empty.
-	RollBeatSeconds int `json:"rollBeatSeconds,omitempty"`
-
-	// Cheats are the game's cheats, each with its skill filled in, left out
-	// when the game defines none.
-	Cheats []CompiledCheat `json:"cheats,omitempty"`
-
-	// Written is the game as its author wrote it in keys, left out for a game
-	// that writes none ([CompiledWrittenGame]).
+	// Written is the game as its author wrote it, in keys, left out for a
+	// built-in game.
 	Written *CompiledWrittenGame `json:"written,omitempty"`
-}
-
-// CompiledCheat is one cheat a game defines: a name, what it does (`turn`),
-// and the skill it rolls, never empty.
-type CompiledCheat struct {
-	Name  string `json:"name"`
-	Kind  string `json:"kind"`
-	Skill string `json:"skill"`
-
-	// UsesPerHand is the cheat's limit per hand, left out when there is none.
-	UsesPerHand int `json:"usesPerHand,omitempty"`
 }
 
 // CompiledGameTable is one authored table: a game, a stake, and the creatures seated at it.
 type CompiledGameTable struct {
-	ID    string              `json:"id"`
-	Name  string              `json:"name"`
-	Game  CompiledGame        `json:"game"`  // the named game, folded in: the engine holds no game name to look up
-	Pay   string              `json:"pay"`   // "pot"
-	Stake string              `json:"stake"` // coins as the author wrote them ("2 sp"); the host reads the unit
-	Seats []CompiledTableSeat `json:"seats"`
-
-	// Payout is the table's `payout:`, left out when the table still writes `pay:`.
-	Payout string `json:"payout,omitempty"`
-
-	// Cheats are the names of the game's cheats this table allows, left out
-	// when it allows none.
-	Cheats []string `json:"cheats,omitempty"`
+	ID     string              `json:"id"`
+	Name   string              `json:"name"`
+	Game   CompiledGame        `json:"game"`   // the named game, folded in: the engine holds no game name to look up
+	Payout string              `json:"payout"` // "pot"
+	Stake  string              `json:"stake"`  // coins as the author wrote them ("2 sp"); the host reads the unit
+	Seats  []CompiledTableSeat `json:"seats"`
 
 	// Sharing is "own" or left out.
 	Sharing string `json:"sharing,omitempty"`
@@ -249,16 +183,13 @@ func gameTableValues(s *SingleRoomSpec, g *grammar, add errSink) {
 		if _, ok := s.Games[t.Game]; !ok {
 			add(p+".game", fmt.Sprintf("%q is not a game this site declares — add it under `games:`", t.Game))
 		}
-		switch {
-		case t.Payout != "" && t.Payout != "pot":
+		retiredTableWords(p, t, add)
+		if t.Pay.Kind == 0 && t.Payout != "pot" {
 			add(p+".payout", fmt.Sprintf("%q is not how a table pays: write `payout: pot`, the winners share the pot", t.Payout))
-		case t.Payout == "" && t.Pay != "pot":
-			add(p+".pay", fmt.Sprintf("%q is not how a table pays: write `pay: pot`, the winners share the pot", t.Pay))
 		}
 		if encounter.CoinsRefusal(t.Stake) != "" {
 			add(p+".stake", `the stake is not an amount of coins: write an amount of coins, as "2 sp"`)
 		}
-		tableCheatValues(p, t, s.Games[t.Game], add)
 		if t.Sharing != "" && t.Sharing != sharingOwn {
 			add(p+".sharing", fmt.Sprintf("%q is not how a table shares what a seat learns: write `sharing: own` to keep it with its seat, or leave it out", t.Sharing))
 		}
@@ -283,87 +214,18 @@ func gameTableValues(s *SingleRoomSpec, g *grammar, add errSink) {
 	}
 }
 
-// tableCheatValues judges the cheats a table lists: each must be one its game
-// defines. A game the table does not name is the table's own defect, said
-// elsewhere, so nothing is said here for it.
-func tableCheatValues(p string, t GameTableSpec, game GameSpec, add errSink) {
-	defined := make(map[string]bool, len(game.Cheats))
-	for _, c := range game.Cheats {
-		defined[c.Name] = true
-	}
-	for i, name := range t.Cheats {
-		if !defined[name] {
-			add(fmt.Sprintf("%s.cheats[%d]", p, i), fmt.Sprintf("table %q allows %q, and game %q defines no cheat of that name", t.ID, name, t.Game))
-		}
-	}
-}
-
-// gameValues judges one authored game's numbers.
+// gameValues judges one authored game.
 func gameValues(id string, game GameSpec, statusIDs map[string]bool, add errSink) {
 	p := "games." + id
-	if game.Builtin != "" || game.Gives != "" {
-		builtinValues(p, game, statusIDs, add)
-		if game.Builtin != "" {
-			if game.Ways.Kind != 0 {
-				add(p+".ways", waysAreRetired)
-			}
-			if game.Name == "" {
-				add(p+".name", "a game needs a name: the words a player sees")
-			}
-
-			return
-		}
-	}
+	retiredGameWords(p, game, add)
 	if game.Ways.Kind != 0 {
 		add(p+".ways", waysAreRetired)
 	}
 	if game.Name == "" {
 		add(p+".name", "a game needs a name: the words a player sees")
 	}
-	if game.isWritten() {
-		return
-	}
-	if game.Dice < 1 {
-		add(p+".dice", "a game rolls at least one die: write `dice: 5`")
-	}
-	if game.Sides < 2 {
-		add(p+".sides", "a die has at least two sides: write `sides: 6`")
-	}
-	if game.Dice >= 1 && (game.KeepAtLeast < 1 || game.KeepAtLeast > game.Dice) {
-		add(p+".keepAtLeast", fmt.Sprintf("keepAtLeast is how many dice a seat keeps from each roll, from 1 to the game's %d dice", game.Dice))
-	}
-	if game.Sides >= 2 && len(game.FaceScores) != game.Sides {
-		add(p+".faceScores", fmt.Sprintf("faceScores gives one score to each side, face 1 first: %d sides, %d scores", game.Sides, len(game.FaceScores)))
-	}
-	if game.Wins != "low" && game.Wins != "high" {
-		add(p+".wins", fmt.Sprintf("%q is not how a game is won: write `wins: low` or `wins: high`", game.Wins))
-	}
-	if game.Dice >= 1 && len(game.Slots) != 0 && len(game.Slots) != game.Dice {
-		add(p+".slots", fmt.Sprintf("slots names one word for each die: %d dice, %d slots", game.Dice, len(game.Slots)))
-	}
-	seenCheat := map[string]int{}
-	for i, c := range game.Cheats {
-		cp := fmt.Sprintf("%s.cheats[%d]", p, i)
-		switch prev, dup := seenCheat[c.Name]; {
-		case c.Name == "":
-			add(cp+".name", "a cheat needs a name: the words the table lists it by")
-		case dup:
-			add(cp+".name", fmt.Sprintf("cheat %q is already defined at %s.cheats[%d]", c.Name, p, prev))
-		default:
-			seenCheat[c.Name] = i
-		}
-		if c.Kind != cheatKindTurn {
-			add(cp+".kind", fmt.Sprintf("%q is not what a cheat does: write `kind: turn`, turn one die after it is rolled", c.Kind))
-		}
-		if c.UsesPerHand < 0 {
-			add(cp+".usesPerHand", "usesPerHand is the most times a seat may use this cheat in one hand, zero or more; zero or left out is no limit: write `usesPerHand: 2`")
-		}
-		if c.Skill != "" && !skillKeys[c.Skill] {
-			add(cp+".skill", fmt.Sprintf("%q is not a skill: a cheat rolls one of the rulebook's skills, like sleight-of-hand", c.Skill))
-		}
-	}
-	if game.RollBeatSeconds < 0 {
-		add(p+".rollBeatSeconds", "rollBeatSeconds is how many seconds a roll stays under the cup, zero or more: write `rollBeatSeconds: 3`")
+	if game.Builtin != "" || game.Gives != "" {
+		builtinValues(p, game, statusIDs, add)
 	}
 }
 
@@ -395,39 +257,16 @@ func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []
 			ID:   t.ID,
 			Name: t.Name,
 			Game: CompiledGame{
-				ID: t.Game, Name: spec.Name, Dice: spec.Dice, Sides: spec.Sides,
-				KeepAtLeast: spec.KeepAtLeast, FaceScores: slices.Clone(spec.FaceScores),
-				Wins: spec.Wins, Slots: slices.Clone(spec.Slots), RollBeatSeconds: spec.RollBeatSeconds,
-				Cheats: compiledCheats(spec.Cheats), Builtin: spec.Builtin, Gives: gameGivesOf(spec.Gives, statuses),
-				Written: writtenGameOf(spec, statuses),
+				ID: t.Game, Name: spec.Name, Builtin: spec.Builtin,
+				Gives: gameGivesOf(spec.Gives, statuses), Written: writtenGameOf(spec, statuses),
 			},
-			Pay:     t.Pay,
 			Payout:  t.Payout,
 			Stake:   t.Stake,
 			Seats:   seats,
-			Cheats:  slices.Clone(t.Cheats),
 			Sharing: t.Sharing,
 
 			CaughtTopic: t.CaughtTopic,
 		})
-	}
-
-	return out
-}
-
-// compiledCheats copies a game's cheats, each with its skill filled in, nil
-// for none.
-func compiledCheats(cheats []CheatSpec) []CompiledCheat {
-	if len(cheats) == 0 {
-		return nil
-	}
-	out := make([]CompiledCheat, 0, len(cheats))
-	for _, c := range cheats {
-		skill := c.Skill
-		if skill == "" {
-			skill = defaultCheatSkill
-		}
-		out = append(out, CompiledCheat{Name: c.Name, Kind: c.Kind, Skill: skill, UsesPerHand: c.UsesPerHand})
 	}
 
 	return out
@@ -439,7 +278,7 @@ func compiledCheats(cheats []CheatSpec) []CompiledCheat {
 var builtinGames = []string{"drinking-contest", "liars-toast"}
 
 // builtinValues judges `builtin:` and `gives:` of one game: a word the toolkit
-// ships, no dice key beside it, and a status this site declares.
+// ships, no written key beside it, and a status this site declares.
 func builtinValues(p string, game GameSpec, statusIDs map[string]bool, add errSink) {
 	if game.Builtin == "" {
 		add(p+".gives", "`gives` is the status a built-in game gives: write it beside `builtin:`, or leave it out")
@@ -449,32 +288,8 @@ func builtinValues(p string, game GameSpec, statusIDs map[string]bool, add errSi
 	if !slices.Contains(builtinGames, game.Builtin) {
 		add(p+".builtin", fmt.Sprintf("%q is not a built-in game: the built-in games are %s", game.Builtin, strings.Join(builtinGames, ", ")))
 	}
-	beside := func(key string) {
-		add(p+"."+key, fmt.Sprintf("`%s` is a dice game's key, and this game is `builtin: %s`: a built-in game brings its own rules", key, game.Builtin))
-	}
-	if game.Dice != 0 {
-		beside("dice")
-	}
-	if game.Sides != 0 {
-		beside("sides")
-	}
-	if game.KeepAtLeast != 0 {
-		beside("keepAtLeast")
-	}
-	if len(game.FaceScores) != 0 {
-		beside("faceScores")
-	}
-	if game.Wins != "" {
-		beside("wins")
-	}
-	if len(game.Slots) != 0 {
-		beside("slots")
-	}
-	if game.RollBeatSeconds != 0 {
-		beside("rollBeatSeconds")
-	}
-	if len(game.Cheats) != 0 {
-		beside("cheats")
+	for _, key := range writtenKeysOf(game) {
+		add(p+"."+key, fmt.Sprintf("`%s` is a written game's key, and this game is `builtin: %s`: a built-in game brings its own rules", key, game.Builtin))
 	}
 	if game.Gives != "" && !statusIDs[game.Gives] {
 		add(p+".gives", fmt.Sprintf("%q is not a status of this site: %s", game.Gives, declaredStatusList(statusIDs)))
