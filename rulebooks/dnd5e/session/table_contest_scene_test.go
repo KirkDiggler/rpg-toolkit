@@ -118,6 +118,8 @@ type contestSeats struct {
 	stopAtOne bool
 	// mark gives the name-only status instead of the one with changes.
 	mark bool
+	// toast plays the second built-in game, liar's toast, instead of the contest.
+	toast bool
 	// blessed is the player carol (a cleric) has cast Bless on, before the deal.
 	blessed string
 }
@@ -245,6 +247,12 @@ func failEffect(status string) game.Effect {
 // rulesFor is the rules of the scene's contest: the built-in, or its stop-at-one variant.
 func rulesFor(t *testing.T, seats contestSeats) *tableplay.GameRules {
 	t.Helper()
+	if seats.toast {
+		built, err := tableplay.BuiltinGame("liars-toast" /* (placeholder) */, seats.status())
+		require.NoError(t, err)
+
+		return built.Authored
+	}
 	if seats.stopAtOne {
 		return stopAtOneRules(t, seats.status())
 	}
