@@ -54,7 +54,7 @@ func TestAFailedBluffAndAGuardsFailedDrinkEachGiveTheStatusOnce(t *testing.T) {
 	out, err := tableplay.Play(ctx(), &tableplay.PlayInput{Data: dealt.Data, Member: "alice", Move: toastBluff, Host: host, Teller: d.teller})
 	require.NoError(t, err)
 
-	assert.Contains(t, kinds(out.Steps), tableplay.StepFolded, "positive first: the failed bluff put her out")
+	assert.Contains(t, kinds(out.Steps), tableplay.StepOut, "positive first: the failed bluff put her out")
 	assert.Equal(t, 2, host.count("do", tableplay.KindGiveStatus), "two changes in all: one for the bluff, one for the guard's drink")
 	assert.Equal(t, 1, countFor(host, "alice"), "the bluff gave the status once")
 	assert.Equal(t, 1, countFor(host, "guard-a"), "and the guard's drink once")
