@@ -76,6 +76,7 @@ var sayTable = map[generic.KindName]func(PartDeclaration, *PartInfo) (SayPartOut
 	KindLapse:           func(PartDeclaration, *PartInfo) (SayPartOutput, error) { return ends(lapseWords), nil },
 	KindEndOn:           sayEndOn,
 	KindEndWhenGiven:    sayEndWhenGiven,
+	KindEndAfterGiven:   sayEndAfterGiven,
 	KindRollModifier:    sayRollModifier,
 	KindHitPointMaximum: sayHitPointMaximum,
 	KindInitiativeBonus: sayInitiative,

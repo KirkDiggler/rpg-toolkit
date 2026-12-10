@@ -223,6 +223,9 @@ func documents(words []status.Word) map[string]string {
 		if w.Place == status.PlaceMaintenance && w.Shape == status.ShapeText {
 			out[string(w.Place)+" "+w.Word] = base(change, `{"`+w.Word+`":"kathys-blessing"}`, again)
 		}
+		if w.Place == status.PlaceMaintenance && w.Shape == status.ShapeEntries {
+			out[string(w.Place)+" "+w.Word] = base(change, `{"`+w.Word+`":{"status":"coffee","turns":4}}`, again)
+		}
 		if w.Shape == status.ShapeWholeNumber {
 			out[string(w.Place)+" "+w.Word+"=+2"] = base(`{"`+w.Word+`":2}`, rule, again)
 			out[string(w.Place)+" "+w.Word+"=-1"] = base(`{"`+w.Word+`":-1,"when":{"attack":"melee","ability":"strength"}}`, rule, again)
@@ -329,7 +332,7 @@ func (s *statusSuite) TestWordsTellAFormWhatEachTakes() {
 	words := status.Words(&status.WordsInput{}).Words
 	holds := map[string]status.Place{
 		"changes": status.PlaceChange, "maintenance": status.PlaceMaintenance,
-		"when_given": status.PlaceWhenGiven, "when": status.PlaceWhen,
+		"when_given": status.PlaceWhenGiven, "when": status.PlaceWhen, "ends_after_given": status.PlaceEndsAfterGiven,
 	}
 	var required, requiredWith, narrows []string
 	for _, w := range words {
@@ -374,6 +377,10 @@ func (s *statusSuite) TestWordsTellAFormWhatEachTakes() {
 func (s *statusSuite) numberEdges(w status.Word) {
 	doc := func(n int) string {
 		change := fmt.Sprintf(`{"%s":%d}`, w.Word, n)
+		if w.Place == status.PlaceEndsAfterGiven {
+			rule := fmt.Sprintf(`{"ends_after_given":{"status":"coffee","%s":%d}}`, w.Word, n)
+			return `{"name":"Test","changes":[{"advantage":"checks"}],"maintenance":[` + rule + `],"again":"ignored"}`
+		}
 		if w.Place == status.PlaceWhenGiven {
 			return strings.Replace(cook, `"again":"ignored"`, fmt.Sprintf(`"again":"ignored","when_given":[%s]`, change), 1)
 		}

@@ -71,7 +71,7 @@ func TestARequestedEffectComesOutOfTheVerb(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"bram:mark", "bram:out"}, kindsFor(fail.Requested), "the failure, then the fold, in the order they happened")
 	assert.Equal(t, `{"name": "marked"}`, string(fail.Requested[0].Request.Body), "the body comes back byte for byte")
-	assert.Contains(t, kinds(fail.Events), handplay.SeatFolded)
+	assert.Contains(t, kinds(fail.Events), handplay.SeatOut)
 }
 
 func TestFoldAndSettleReturnTheirRequests(t *testing.T) {

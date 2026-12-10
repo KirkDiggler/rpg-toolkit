@@ -33,6 +33,11 @@ const (
 	StepKept StepKind = "kept"
 	// StepFolded is a seat leaving the hand with its stake in the pot.
 	StepFolded StepKind = "folded"
+	// StepOut is a seat put out of the hand because its move failed (the game's
+	// OutBelow); Move is the move. It is NEVER a choice: a seat that chooses to
+	// leave is StepFolded. Told to everyone, like a fold, and it carries no roll
+	// or working.
+	StepOut StepKind = "out"
 	// StepPaid is coins owed to a seat; Amount is the coins.
 	StepPaid StepKind = "paid"
 	// StepSettled is the hand closing with its pot paid out.
@@ -183,6 +188,8 @@ func stepFor(e handplay.Event, dealer string, table *handplay.Table) (Step, bool
 		return Step{Kind: StepLeft, Seat: seat}, true
 	case handplay.SeatFolded:
 		return Step{Kind: StepFolded, Seat: seat}, true
+	case handplay.SeatOut:
+		return Step{Kind: StepOut, Seat: seat, Move: e.Move}, true
 	case handplay.HandOpened:
 		return Step{Kind: StepDealt, Seat: dealer, Amount: e.Amount}, true
 	case handplay.TurnStarted:

@@ -39,7 +39,7 @@ func TestTheFailStatusIsTheGamesAskFailedEffect(t *testing.T) {
 
 	out, _, err := drinkGiving(t, passed.Data, "bram", given, contestBarAt-1)
 	require.NoError(t, err)
-	require.Contains(t, kinds(out.Steps), tableplay.StepFolded)
+	require.Contains(t, kinds(out.Steps), tableplay.StepOut)
 	require.Len(t, given.calls, 1, "a failed save asks for its status, once")
 	assert.Equal(t, "stupor", given.calls[0].Status, "the status the game's effect names")
 	assert.Equal(t, "bram", given.calls[0].Member)

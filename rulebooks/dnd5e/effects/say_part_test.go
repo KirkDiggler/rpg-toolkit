@@ -38,7 +38,7 @@ func ifFact(name machine.FactName, value machine.Scalar) machine.Guard {
 func partOf(key string, kind generic.KindName, params string) PartDeclaration {
 	scope := generic.EndPart
 	switch kind {
-	case KindConcentration, KindDuration, KindUntilEmpty, KindLapse, KindEndOn, KindEndWhenGiven, KindCombatActivity:
+	case KindConcentration, KindDuration, KindUntilEmpty, KindLapse, KindEndOn, KindEndWhenGiven, KindEndAfterGiven, KindCombatActivity:
 		scope = generic.EndApplication
 	}
 	d := PartDeclaration{Key: key, Kind: kind, OnTerminal: scope}
@@ -111,6 +111,7 @@ func sayings() []struct {
 		{"end on turn start", partOf("p", KindEndOn, `{"beat":"turn_start","reason":"next_turn"}`), SayPartOutput{Ends: "at its holder's next turn"}},
 		{"end on dropped to zero", partOf("p", KindEndOn, `{"beat":"dropped_to_zero","reason":"dropped_to_zero"}`), SayPartOutput{Ends: "when its holder drops to zero hit points"}},
 		{"end when given", partOf("p", KindEndWhenGiven, `{"given":"kathys-blessing"}`), SayPartOutput{Ends: "when its holder is given kathys-blessing"}},
+		{"end after given", partOf("p", KindEndAfterGiven, `{"given":"coffee","turns":4}`), SayPartOutput{Ends: "4 of its holder's turns after its holder is given coffee"}},
 		{"lapse", partOf("p", KindLapse, ``), SayPartOutput{Ends: "when its rounds are up (the world counts them; it keeps no count itself)"}},
 		{"concentration", partOf("p", KindConcentration, ``), SayPartOutput{Ends: "when the one keeping it up lets go"}},
 		{"until empty", partOf("p", KindUntilEmpty, ``), SayPartOutput{Ends: "when the last one sharing it has left"}},
@@ -143,6 +144,20 @@ func (s *sayPartSuite) TestADurationSaysNothingLeftOnceItIsEnded() {
 	out, err := SayPart(&SayPartInput{Declaration: d, Snapshot: snapshot})
 	s.Require().NoError(err)
 	s.Empty(out.Left)
+}
+
+// An after-given part has nothing left while it waits, and once it counts it
+// has what its saved state has, said with "since" so a status that also has a
+// duration part keeps the two lines apart.
+func (s *sayPartSuite) TestAnAfterGivenPartHasLeftOnlyOnceItCounts() {
+	d := partOf("p", KindEndAfterGiven, `{"given":"coffee","turns":4}`)
+	counting, err := SayPart(&SayPartInput{Declaration: d, Snapshot: generic.Snapshot{State: partStateCounting, Bag: machine.Bag{keyRemaining: 3}}})
+	s.Require().NoError(err)
+	s.Equal(SayPartOutput{Ends: "4 of its holder's turns after its holder is given coffee", Left: "3 of its holder's turns left since its holder was given coffee"}, *counting)
+
+	waiting, err := SayPart(&SayPartInput{Declaration: d, Snapshot: generic.Snapshot{State: partStateWaiting, Bag: machine.Bag{keyRemaining: 4}}})
+	s.Require().NoError(err)
+	s.Equal(SayPartOutput{Ends: "4 of its holder's turns after its holder is given coffee"}, *waiting)
 }
 
 func (s *sayPartSuite) TestAGuardItCannotWordIsSaidAsSomeCasesNeverLeftOut() {

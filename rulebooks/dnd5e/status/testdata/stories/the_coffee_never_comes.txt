@@ -1,0 +1,23 @@
+The coffee never comes: Alice's turns end and nothing is counted, and a rest ends Drunk.
+
+Alice is given Drunk.
+  Drunk: disadvantage on saving throws. It ends at the next rest, or ends 4 of its holder's turns after its holder is given coffee. A second giving is ignored.
+  It waits to hear that its holder is given coffee, and then counts its own turn ends: 4.
+  Alice holds:
+    Drunk: disadvantage on saving throws. Ends at a rest, or 4 of its holder's turns after its holder is given coffee.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Drunk: disadvantage on saving throws. Ends at a rest, or 4 of its holder's turns after its holder is given coffee.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Drunk: disadvantage on saving throws. Ends at a rest, or 4 of its holder's turns after its holder is given coffee.
+  Bob holds: nothing.
+Alice rests.
+  Drunk ends on Alice: rested.
+  Alice holds: nothing.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)
