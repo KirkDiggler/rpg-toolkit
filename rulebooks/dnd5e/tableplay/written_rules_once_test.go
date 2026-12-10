@@ -44,12 +44,25 @@ func TestAVerbBuildsTheRulesOfItsTableOnce(t *testing.T) {
 		_, err := tableplay.ViewFor(data, "ana", allKinds)
 		require.NoError(t, err)
 	})
-	once("the deal, guards playing their goes", func() {
-		out, err := sideDeal(&tableplay.DealInput{Data: data, Member: "ana", Host: host(), Roller: rolls, Teller: teller}, clock)
+	once("the deal", func() {
+		out, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Host: host(), Roller: rolls, Teller: teller, At: clock})
 		require.NoError(t, err)
 		data = out.Data
 		door.apply(out.Wallets)
 	})
+	for i := 0; ; i++ {
+		member, at, ok := nextNudge(data)
+		if !ok {
+			break
+		}
+		require.Less(t, i, 50, "the guards finish their goes")
+		once("a nudge, a guard's go played on", func() {
+			out, err := tableplay.PlayOn(ctx(), &tableplay.PlayOnInput{Data: data, Member: member, At: at, Roller: rolls, Teller: teller, Host: host()})
+			require.NoError(t, err)
+			data = out.Data
+			door.apply(out.Wallets)
+		})
+	}
 	view, err := tableplay.ViewOf(data, allKinds)
 	require.NoError(t, err)
 	who := view.Hand.Active

@@ -224,7 +224,7 @@ func (w *work) payUse(ctx context.Context, member string, cheat Cheat) error {
 // verb is ErrBadSettings naming the kind.
 func (w *work) begin(ctx context.Context, host Host) error {
 	w.host = host
-	if err := checkKinds(w.data.Settings, host); err != nil {
+	if err := checkKinds(w.data.Settings, w.table.Rules(), host); err != nil {
 		return err
 	}
 	w.purses = make(map[string]int, len(w.data.Settings.Seats))

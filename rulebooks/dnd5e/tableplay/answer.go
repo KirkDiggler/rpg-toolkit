@@ -226,7 +226,12 @@ func readKeep(w *keepWire) (*KeepRule, error) {
 // count must be in range, and a make must be a face-turning move the game has,
 // with a pick and faces the move allows. It returns [ErrBadAnswer] with the reason, and nil for an answer
 // the game can carry out.
-func CheckAnswer(game Game, raw json.RawMessage) error {
+func CheckAnswer(game Game, raw json.RawMessage) error { return checkAnswer(game, nil, raw) }
+
+// checkAnswer is CheckAnswer with the rules a table already holds for the game
+// (nil builds them for a make that needs them): a table's own go judges a
+// guard's answer against the rules it opened, not against a second build.
+func checkAnswer(game Game, held *handplay.Rules, raw json.RawMessage) error {
 	a, err := readAnswer(raw)
 	if err != nil {
 		return err
@@ -247,7 +252,7 @@ func CheckAnswer(game Game, raw json.RawMessage) error {
 		}
 	}
 	for move, rule := range a.Make {
-		if err := checkMake(game, move, rule); err != nil {
+		if err := checkMake(game, held, move, rule); err != nil {
 			return err
 		}
 	}
@@ -260,9 +265,13 @@ func CheckAnswer(game Game, raw json.RawMessage) error {
 // move of the game, the row's pick one the move allows (a move that picks `any`
 // allows every pick), and its faces among the move's (no list allows every face
 // of the die).
-func checkMake(game Game, move string, rule MakeRule) error {
-	settings := Settings{Game: game}
+func checkMake(game Game, held *handplay.Rules, move string, rule MakeRule) error {
 	facts := factsOf(game)
+	if held != nil && game.Authored != nil {
+		// A written game's rules do not depend on which cheats a table lists.
+		return checkMakeAgainst(held.Verbs, game.ID, facts.Rules.Sides, move, rule)
+	}
+	settings := Settings{Game: game}
 	for _, c := range facts.Cheats {
 		settings.Cheats = append(settings.Cheats, c.Name)
 	}
