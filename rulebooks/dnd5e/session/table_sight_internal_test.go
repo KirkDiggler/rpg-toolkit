@@ -12,6 +12,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"testing"
 	"time"
 
@@ -107,11 +108,8 @@ func newSightHallWith(t *testing.T, guardCol int, extra ...dungeonspec.MonsterPl
 			guardAt("guard-2", guardCol, 3),
 		},
 		GameTables: []dungeonspec.CompiledGameTable{{
-			ID: "hall-table", Name: "The hall table", Pay: "pot", Stake: "2 sp",
-			Game: dungeonspec.CompiledGame{
-				ID: "ladys-favor", Name: "Lady's Favor", Dice: 5, Sides: 6, KeepAtLeast: 1,
-				FaceScores: []int{1, 2, 0, 4, 5, 6}, Wins: "low",
-			},
+			ID: "hall-table", Name: "The hall table", Payout: "pot", Stake: "2 sp",
+			Game:  dungeonspec.CompiledGame{ID: "ladys-favor", Name: "Lady's Favor", Written: ladysFavorWritten(t)},
 			Seats: []dungeonspec.CompiledTableSeat{{Member: "guard-1", Purse: "3 gp"}, {Member: "guard-2", Purse: "3 gp"}},
 		}},
 	}
@@ -392,4 +390,15 @@ func TestALeaverIsToldHerOwnLeftStepOutOfSight(t *testing.T) {
 func TestAnEmptyTableTellsTheWholeRun(t *testing.T) {
 	require.Empty(t, seatsOf(tableplay.Step{Kind: tableplay.StepDealt}),
 		"no seats named: the encounter's default audience, the whole run, applies")
+}
+
+// ladysFavorWritten is Lady's Favor as the table-games site writes it, compiled.
+func ladysFavorWritten(t *testing.T) *dungeonspec.CompiledWrittenGame {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/table-games-site.yaml")
+	require.NoError(t, err)
+	site, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: raw, SendersFor: SendersFor})
+	require.NoError(t, err)
+
+	return site.GameTables[0].Game.Written
 }
