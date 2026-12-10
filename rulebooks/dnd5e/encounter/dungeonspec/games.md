@@ -379,8 +379,8 @@ may pick only on a moment the guard is asked at: `dealt` and `rolled` at a game 
 | Moment | He is told | At a game of pieces | At a game with no pieces |
 |---|---|---|---|
 | `dealing` | a hand is being dealt, before his stake is taken | told, asks nothing | told, asks nothing |
-| `dealt` | he is dealt a hand | **asks** (he decides whether to watch) | never told |
-| `rolled` | he sees the roll under the cup | **asks** (keep, make, watch) | never told |
+| `dealt` | he is dealt a hand | **asks** (he decides whether to watch; a keep or a make here is skipped and recorded) | never told |
+| `rolled` | he sees the roll under the cup | **asks** (keep, make; a watch here is skipped and recorded: it is decided at `dealt`) | never told |
 | `table-turn` | the turn has come to him: before each roll he makes at a game of pieces, before each move he makes at a game with no pieces | told, asks nothing | **asks** (the move he makes) |
 | `sat` | someone sat down | told, asks nothing | told, asks nothing |
 | `caught` | he sees someone turn a die, and his own score beat the cheat; he is told who | told, asks nothing | never told (no die is turned) |
@@ -392,8 +392,9 @@ sits and what to write instead (section 4.3).
 A guard with no row, or whose row gives no answer, is played by the table's default.
 At a game of pieces he keeps the dice that score his best two distinct scores. At a
 game with no pieces he makes the first on-turn move the game lists that moves no
-piece, is offered him now, and the host would allow; when a machine was asked, the
-record says `played the default: drink`.
+piece, is offered him now, and the host would allow; when the table has a teller to ask
+(the session always gives one, for every guard, machine or not), the record says
+`played the default: drink`.
 
 ### 4.2 A guard's go at a game with no pieces
 
@@ -402,10 +403,11 @@ move:
 
 1. He is told `table-turn` and asked. His machine steps once for each asking: a
    transition `on: table-turn` fires on every move.
-2. If his row `make`s a move the game can make now (it is offered him now, `Play`
-   accepts it, the host answers the kinds its failing ask names and would make those
-   changes), he makes it, through the one path a player's `Play` uses. A move he
-   chose leaves no note.
+2. If his row `make`s a move the game can make now, he makes it, through the one path
+   a player's `Play` uses. The checks are the default's: the move is made on a turn
+   and moves no piece (`guardMakes`), it is offered him now, `Play` accepts it, and the
+   host answers the kinds its failing ask names and would make those changes. At a
+   game with no pieces a move his row chose leaves no line in the record.
 3. If the move cannot be made right now (he used a once-a-hand move, or the host
    would refuse it), the record says why and the default is played, never a fold:
    `skipped bluff: it is not offered him now`, then `played the default: drink`.
@@ -416,7 +418,21 @@ move:
    can never end is bounded: past 20 askings he is put out and the record says
    `folded: his go did not end after 20 askings`. The 20 is a placeholder of ours.
 
-These lines are `moved` steps the record keeps and no one is told.
+These lines are `moved` steps the record keeps and no one is told. When he is put out,
+the fold itself is a public `folded` step; only its reason is record only.
+
+At a game of pieces the record does say what his row did, as `moved` steps too:
+`made palm on his highest die`, `kept`, `watches`, and `fell back to keeping the best
+two: <why>` when nothing is kept; what it skipped is `skipped the watch: it is decided
+before the first roll` (at `rolled`) and `skipped the turn and the keep: nothing is rolled
+yet` (at `dealt`).
+
+A row's `when` reads the numbers the table hands him on `table-turn` as it does on
+`rolled`. At a game with no pieces, a row `{ when: [{ number: { name: dc, at_least: 14 } }],
+make: { bluff: {} } }` after a row that drinks makes his third go a bluff, when the
+shared score `dc` has risen to 14, and a per-player score by its name (`drinks`) is read
+too; `pot` and `stake` are read from his first go. The `kept`, `dice_left`,
+`best_showing` and `<place>.<face>` numbers are a game of pieces's.
 
 ### 4.3 What the site check refuses
 
@@ -450,10 +466,10 @@ by name (`member cannot be seated`), naming the creature and the moment.
 
 | Row | At a game of pieces (on `dealt`, `rolled`) | At a game with no pieces (on `table-turn`) |
 |---|---|---|
-| `keep` | read: judged against the die | refused: it has no dice (section 4.3) |
-| `make` of a face-turning move, `{ pick, to }` | read | refused: the game has no such move to make |
+| `keep` | read at `rolled`; skipped at `dealt` (nothing is rolled yet) | refused: it has no dice (section 4.3) |
+| `make` of a face-turning move, `{ pick, to }` | read at `rolled`; skipped at `dealt` | refused: the game has no such move to make |
 | `make` of a move `Play` makes, `{}` | refused: the game has no such move to make (it has: palm) | read |
-| `watch` | read | refused: a game with no pieces has no watch |
+| `watch` | read at `dealt`; skipped at `rolled` (it is decided at `dealt`) | refused: a game with no pieces has no watch |
 
 ### 4.5 An example
 
