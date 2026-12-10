@@ -64,3 +64,36 @@ func TestListedTheOtherWayRoundHeMakesTheOther(t *testing.T) {
 		{Member: "guard-a", Ability: "wisdom"}, {Member: "guard-b", Ability: "wisdom"},
 	}, d.checker.asks)
 }
+
+// a guard's pick asks the host's "would you?" for the move's effect as a player's
+// play does: when the host would refuse the first move's change, he makes the
+// second instead of folding (the review of S23c).
+func TestAGuardWhoseFirstMovesChangeWouldBeRefusedMakesTheSecond(t *testing.T) {
+	deal := func(refuse bool) (*tableplay.DealOutput, *guardDeal) {
+		d := newGuardDeal(t, guardTable(t, "guard-a", twoMovesListed(contestMove, gulpMove)),
+			map[string][]int{"guard-a": {14}, "guard-b": {14}})
+		host := newRecordingHost(tableplay.HostOf(d.checker, openDoor(), d.statuses))
+		if refuse {
+			// drink's failing gives a status (the fixture); gulp's gives none.
+			host.wouldRefuse = map[string]string{tableplay.KindGiveStatus: "immune (placeholder)"}
+		}
+		out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+			Data: d.data, Member: "alice", Roller: newRoller(t), Host: host, Teller: d.teller,
+		})
+		require.NoError(t, err)
+		return out, d
+	}
+
+	out, d := deal(false)
+	assert.Equal(t, []string{contestMove, contestMove}, guardMoves(out), "positive first: with nothing refused he makes the first")
+	assert.Equal(t, "constitution", d.checker.asks[0].Ability)
+
+	out, d = deal(true)
+	assert.Equal(t, []string{gulpMove, gulpMove}, guardMoves(out), "the first's change would be refused: he makes the second")
+	assert.Equal(t, []tableplay.SaveAsk{
+		{Member: "guard-a", Ability: "wisdom"}, {Member: "guard-b", Ability: "wisdom"},
+	}, d.checker.asks, "and nothing was rolled for the refused first")
+	for _, st := range out.Steps {
+		assert.NotEqual(t, tableplay.StepFolded, st.Kind, "nobody is folded")
+	}
+}
