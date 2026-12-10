@@ -54,9 +54,12 @@ const (
 	// stake is taken. It asks nothing; the one thing he can answer is that his
 	// creature cannot act ([Told.CannotAct]).
 	MomentDealing Moment = "dealing"
-	// MomentTurn is the turn passing to him, told before every roll he makes,
-	// as a player is told the turn passing to him. It asks nothing; he can
-	// answer that his creature cannot act.
+	// MomentTurn is the turn passing to him, told before every roll he makes at a
+	// game of pieces, and before each move he makes in his go at a game with no pieces, as a player is
+	// told the turn passing to him. At a game of pieces it asks nothing; he can
+	// answer that his creature cannot act. At a game with no pieces it asks: his
+	// row may `make` a move of the game ([Moment.AsksAt]), and one that names a
+	// move he cannot make now is skipped and recorded, the default played.
 	MomentTurn Moment = "turn"
 	// MomentDealt is a hand dealt to him: he decides whether to watch, once a
 	// hand, before his first roll of it. It asks.

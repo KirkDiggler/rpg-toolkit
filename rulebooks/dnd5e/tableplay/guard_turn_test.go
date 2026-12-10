@@ -285,7 +285,7 @@ func (s *GuardTurnSuite) TestAGameWithNoTurnMoveRefusesAGuardsTurnByItsReason() 
 		Teller: answering("guard-a", tableplay.MomentRolled, slyAnswer),
 	})
 	s.Require().ErrorIs(err, tableplay.ErrBadAnswer)
-	s.Contains(err.Error(), `game "ladys-favor" has no such face-turning move`)
+	s.Contains(err.Error(), `game "ladys-favor" has no such move to make`)
 }
 
 // The readings: the worst die is the highest score (low game), ties go to the
