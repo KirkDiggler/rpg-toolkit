@@ -209,6 +209,29 @@ func sayWord(e entry, raw jsontext.Value) (string, error) {
 			return "", refuse(e.word, "%s: must be text", e.word)
 		}
 		return strings.ReplaceAll(e.label, "{value}", text), nil
+	case ShapeEntries:
+		// An object of the words of the place it holds: each word's value fills
+		// its own {word} in the label.
+		fields, err := object(raw, e.word, e.holds)
+		if err != nil {
+			return "", err
+		}
+		said := e.label
+		for _, inner := range table {
+			if inner.place != e.holds {
+				continue
+			}
+			value, ok := fields[inner.word]
+			if !ok {
+				return "", refuse(e.word, "%s.%s: is missing", e.word, inner.word)
+			}
+			text, err := sayWord(entry{word: inner.word, shape: inner.shape, label: "{value}"}, value)
+			if err != nil {
+				return "", err
+			}
+			said = strings.ReplaceAll(said, "{"+inner.word+"}", strings.TrimSpace(text))
+		}
+		return said, nil
 	case ShapeOneOf:
 		v, err := oneOf(e, raw, e.word)
 		if err != nil {

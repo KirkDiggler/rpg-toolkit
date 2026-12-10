@@ -265,9 +265,10 @@ type compiler struct {
 	// mark is a status that wrote only a name and an end: held, changing nothing.
 	mark bool
 	// edges are the advantage and disadvantage changes read so far, by word, value and when.
-	edges map[string]*rollEdge
-	timed bool // given for a number of rounds: carries a lapse part
-	turns int  // given for this many of its holder's turns (zero: not given): carries a duration part
+	edges      map[string]*rollEdge
+	timed      bool // given for a number of rounds: carries a lapse part
+	afterGiven int  // how many ends_after_given rules were read: the key of each
+	turns      int  // given for this many of its holder's turns (zero: not given): carries a duration part
 }
 
 func (c *compiler) status(top map[string]jsontext.Value) error {
@@ -657,11 +658,17 @@ func (c *compiler) rule(raw jsontext.Value, path string, place Place) error {
 				return err
 			}
 			given = strings.TrimSpace(given)
-			if given == c.id {
-				return refuse(path+"."+word, "%s.%s: a status cannot wait to be given itself: %q is this status's own id; a second giving of the same status is what again is for", path, word, given)
+			if err := c.notItself(given, path+"."+word); err != nil {
+				return err
 			}
 			c.parts[key] = map[string]any{"kind": "end_when_given", "params": map[string]any{"given": given}}
 			c.maintenance = append(c.maintenance, key)
+			continue
+		}
+		if e.shape == ShapeEntries {
+			if err := c.endsAfterGiven(e, value, path+"."+word); err != nil {
+				return err
+			}
 			continue
 		}
 		v, err := oneOf(e, value, path+"."+word)
@@ -671,6 +678,65 @@ func (c *compiler) rule(raw jsontext.Value, path string, place Place) error {
 		c.parts[key] = map[string]any{"kind": "end_on", "params": map[string]any{"beat": v.to, "reason": v.reason}}
 		c.maintenance = append(c.maintenance, key)
 	}
+	return nil
+}
+
+// notItself refuses a status that waits to be given itself. It is one sentence
+// for every word that waits for a name, and it names the status, not the word.
+func (c *compiler) notItself(given, path string) error {
+	if given == c.id {
+		return refuse(path, "%s: a status cannot wait to be given itself: %q is this status's own id; a second giving of the same status is what again is for", path, given)
+	}
+	return nil
+}
+
+// endsAfterGiven reads an ends_after_given object: the id of what it waits
+// for, which need not exist here, and a number of its holder's turns.
+func (c *compiler) endsAfterGiven(e entry, raw jsontext.Value, path string) error {
+	fields, err := object(raw, path, e.holds)
+	if err != nil {
+		return err
+	}
+	written := make([]string, 0, len(fields))
+	for word := range fields {
+		written = append(written, word)
+	}
+	slices.Sort(written)
+	for _, word := range written {
+		if _, ok := lookup(e.holds, word); !ok {
+			return refuse(path+"."+word, "%s.%s: not a word of %s; one of: %s", path, word, e.word, wordsAt(e.holds))
+		}
+	}
+	turnsEntry, _ := lookup(e.holds, wordTurns)
+	rawStatus, ok := fields[wordStatus]
+	if !ok {
+		return refuse(path+"."+wordStatus, "%s.%s: is missing; write %s: <the id of what it waits for>", path, wordStatus, wordStatus)
+	}
+	rawTurns, ok := fields[wordTurns]
+	if !ok {
+		return refuse(path+"."+wordTurns, "%s.%s: is missing; write %s: <how many of its holder's turns>", path, wordTurns, wordTurns)
+	}
+	given, err := text(rawStatus, path+"."+wordStatus)
+	if err != nil {
+		return err
+	}
+	given = strings.TrimSpace(given)
+	n, err := number(turnsEntry, rawTurns, path+"."+wordTurns)
+	if err != nil {
+		return err
+	}
+	if err := c.notItself(given, path+"."+wordStatus); err != nil {
+		return err
+	}
+	// The first one's key is after-given, and a later one's names its number, so
+	// each count is told apart by its key when a status has several.
+	key := "after-given"
+	if c.afterGiven > 0 {
+		key = fmt.Sprintf("after-given-%d", c.afterGiven+1)
+	}
+	c.afterGiven++
+	c.parts[key] = map[string]any{"kind": "end_after_given", "params": map[string]any{"given": given, "turns": n}}
+	c.maintenance = append(c.maintenance, key)
 	return nil
 }
 

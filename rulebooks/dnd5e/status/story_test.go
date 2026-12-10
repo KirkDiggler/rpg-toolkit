@@ -229,7 +229,7 @@ func (b *bench) holds(who string) {
 			line += " Ends " + strings.Join(s.ends, ", or ") + "."
 		}
 		if len(s.left) > 0 {
-			line += " " + strings.Join(s.left, " ") + "."
+			line += " " + strings.Join(s.left, ". ") + "."
 		}
 		b.say(2, "%s", line)
 	}
@@ -413,6 +413,14 @@ func (b *bench) sayParts(compiled *status.CompileOutput, spec conditions.Applica
 	for _, p := range spec.CoordinatorParts {
 		if p.Kind == dndfx.KindLapse {
 			counts = append(counts, "Its rounds are counted for it, from outside: the world says when they are up.")
+		}
+		if p.Kind == dndfx.KindEndAfterGiven {
+			var waits struct {
+				Given string `json:"given"`
+				Turns int    `json:"turns"`
+			}
+			require.NoError(b.t, json.Unmarshal(p.Params, &waits))
+			counts = append(counts, fmt.Sprintf("It waits to hear that its holder is given %s, and then counts its own turn ends: %d.", waits.Given, waits.Turns))
 		}
 	}
 	if len(counts) == 0 {
