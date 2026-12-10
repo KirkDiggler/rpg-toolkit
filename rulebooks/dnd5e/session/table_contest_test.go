@@ -225,6 +225,8 @@ func TestAGuardWithSeveralMovesMakesTheFirstTheGameLists(t *testing.T) {
 			require.Equal(t, contestMove, step.Move, "the first the game lists, not the second")
 		}
 	}
+	require.NotEmpty(t, recordStepsOf(t, s, tableplay.StepSaved), "positive first: the record holds their drinks")
+	require.Empty(t, recordStepsOf(t, s, tableplay.StepOut), "nobody is out")
 	require.Empty(t, recordStepsOf(t, s, tableplay.StepFolded), "nobody is folded")
 	require.Empty(t, recordStepsOf(t, s, tableplay.StepMoved), "and no reason was needed")
 	require.Equal(t, coinOfTheRun, s.tableCoins())
