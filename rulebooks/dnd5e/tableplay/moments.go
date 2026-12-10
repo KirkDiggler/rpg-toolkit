@@ -6,6 +6,11 @@ package tableplay
 import (
 	"slices"
 	"strconv"
+	"strings"
+
+	"github.com/KirkDiggler/rpg-toolkit/play/game"
+	"github.com/KirkDiggler/rpg-toolkit/play/pieces"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
 // moments.go is the table's words as a sender: the moments it tells and the
@@ -54,7 +59,9 @@ func Moments() []MomentWord {
 	}
 }
 
-// The numbers a guard is handed to notice, besides `showing.<face>`.
+// The fixed numbers a guard is handed to notice. Beside them every telling
+// hands every score of the game by its own name, and `<place>.<face>` for each
+// place the seat sees ([NoticesFor]).
 const (
 	// NumberPot is the coins in the pot, in copper.
 	NumberPot = "pot"
@@ -64,46 +71,107 @@ const (
 	NumberKept = "kept"
 	// NumberDiceLeft is the game's dice less those kept.
 	NumberDiceLeft = "dice_left"
-	// NumberTurnsLeft is the turns he may still make this hand: none when the
-	// table allows none, the cheat's own count less those made, and with no
-	// limit written the number of dice (a turn improves one die).
-	NumberTurnsLeft = "turns_left"
 	// NumberRoll is which roll of his hand it is: 0 outside his own turn or
 	// before the first roll, 1 on it.
 	NumberRoll = "roll"
 	// NumberBestShowing is the best score any die showing him counts, 0 with
 	// none showing.
 	NumberBestShowing = "best_showing"
-	// NumberShowingPrefix is `showing.<face>`: how many of his dice show that
-	// face.
-	NumberShowingPrefix = "showing."
 )
 
+// RetiredNumber says what to write instead of a number name a row may not use
+// any more, and whether the name is retired. `turns_left` was a number only a
+// cheat had: every score is handed by its own name now.
+func RetiredNumber(name string) (instead string, ok bool) {
+	if name == "turns_left" {
+		return "the move's own uses score by its name (for a move `Palm`, `Palm-uses`)", true
+	}
+
+	return "", false
+}
+
 // HandedNumbers is every fixed number name a telling hands, sorted. Beside
-// them every telling hands `showing.<face>` for each face of the game's die
-// ([ShowingNumbers]).
+// them every telling hands each score of the game and `<place>.<face>` for each
+// place the seat sees ([NoticesFor]).
 func HandedNumbers() []string {
 	return []string{
 		NumberBestShowing, NumberDiceLeft, NumberKept, NumberPot,
-		NumberRoll, NumberStake, NumberTurnsLeft,
+		NumberRoll, NumberStake,
 	}
 }
 
-// ShowingNumbers is the `showing.<face>` names for a die with this many
-// faces, in face order.
-func ShowingNumbers(sides int) []string {
-	out := make([]string, 0, sides)
-	for face := 1; face <= sides; face++ {
-		out = append(out, NumberShowingPrefix+strconv.Itoa(face))
+// scoreNumbers is the scores of a game's rules that a telling hands by their own
+// name, in declaration order: every score except the pot (it is `pot`, the open
+// hand's own), the table's own (the watch, the rolls, the mark to watch next and
+// the count each move made: an author may not use these names), and any whose
+// name is one of the fixed numbers.
+func scoreNumbers(rules handplay.Rules) []game.Score {
+	pot := handplay.PotNameOf(rules)
+	var out []game.Score
+	for _, def := range rules.Play.Scores {
+		switch {
+		case def.Name == pot, tableOwnScore(def.Name), slices.Contains(HandedNumbers(), def.Name):
+			continue
+		}
+		out = append(out, def)
 	}
 
 	return out
 }
 
-// NoticesFor is every number name a telling at this game hands, sorted.
-func NoticesFor(game Game) []string {
-	out := append(HandedNumbers(), ShowingNumbers(game.Rules.Sides)...)
+// tableOwnScore says a score name is one the table keeps for itself.
+func tableOwnScore(name string) bool {
+	switch name {
+	case scoreWatch, scoreRolls, scoreWatchNext, scoreWatchMarked:
+		return true
+	}
+
+	return strings.HasSuffix(name, "-made")
+}
+
+// placeNumber is `<place>.<face>`: how many of his pieces in that place show that face.
+func placeNumber(place string, face int) string { return place + "." + strconv.Itoa(face) }
+
+// rulesForNumbers is the rules a game's numbers are read from: every cheat the
+// game defines is allowed, so every move a table could make has its score.
+func rulesForNumbers(g Game) (handplay.Rules, bool) {
+	settings := Settings{Game: g}
+	for _, c := range g.Cheats {
+		settings.Cheats = append(settings.Cheats, c.Name)
+	}
+	rules, err := rulesOf(settings)
+
+	return rules, err == nil
+}
+
+// NoticesFor is every number name a telling at this game hands, sorted: the
+// fixed names, each score of the game by its name, and `<place>.<face>` for each
+// place a seat sees and each face of the die.
+func NoticesFor(g Game) []string {
+	out := HandedNumbers()
+	if rules, ok := rulesForNumbers(g); ok {
+		for _, def := range scoreNumbers(rules) {
+			out = append(out, def.Name)
+		}
+		for _, place := range seenPlaces(rules) {
+			for face := 1; face <= g.Rules.Sides; face++ {
+				out = append(out, placeNumber(place, face))
+			}
+		}
+	}
 	slices.Sort(out)
+
+	return slices.Compact(out)
+}
+
+// seenPlaces is the places of the rules a seat sees the faces of.
+func seenPlaces(rules handplay.Rules) []string {
+	var out []string
+	for _, pl := range rules.Pieces.Places {
+		if !pl.CountOnly && pl.Seen != pieces.SeenNobody {
+			out = append(out, pl.ID)
+		}
+	}
 
 	return out
 }

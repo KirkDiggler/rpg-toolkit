@@ -201,3 +201,48 @@ func TestTurnTargetsAreExactlyWhatTurnOfAccepts(t *testing.T) {
 		})
 	}
 }
+
+// PickOf is the die a pick chooses among a player's pieces, read by value, by
+// the one rule TurnOf uses: a row of a creature picks the way a move does.
+func TestPickOfReadsValueAndTiesGoToTheLowerIndex(t *testing.T) {
+	// values: face 3 is worth 0, every other face its number.
+	tb := palmTable(t, handplay.PickAny, nil, 2, 5, 3, 6, 1)
+	low, err := tb.PickOf(alice, "palm", handplay.PickLowest)
+	require.NoError(t, err)
+	assert.Equal(t, 2, low, "the 3 worth 0 is the lowest")
+	high, err := tb.PickOf(alice, "palm", handplay.PickHighest)
+	require.NoError(t, err)
+	assert.Equal(t, 3, high)
+
+	tied := palmTable(t, handplay.PickAny, nil, 6, 1, 6, 1, 2)
+	i, err := tied.PickOf(alice, "palm", handplay.PickHighest)
+	require.NoError(t, err)
+	assert.Equal(t, 0, i, "ties go to the lower index")
+
+	_, err = tb.PickOf(alice, "palm", handplay.PickAny)
+	require.ErrorIs(t, err, handplay.ErrBadRules, "any is the mover's to choose, not a rule's")
+	_, err = tb.PickOf(alice, "roll", handplay.PickLowest)
+	require.ErrorIs(t, err, handplay.ErrBadRules, "a move that turns nothing has no die to pick")
+}
+
+// FacesIn is how many of a player's OWN pieces in a place show each face: the
+// cup before it is shown, the showing place after, never another player's, and
+// nothing for a place that only counts.
+func TestFacesInIsThePlayersOwnPiecesInOnePlace(t *testing.T) {
+	tb := palmTable(t, handplay.PickAny, nil, 3, 3, 5, 2, 6)
+	cup, err := tb.FacesIn(alice, "cup")
+	require.NoError(t, err)
+	assert.Equal(t, []int{3, 3, 5, 2, 6}, cup, "positive first: the cup holds the roll")
+	shown, err := tb.FacesIn(alice, "showing")
+	require.NoError(t, err)
+	assert.Empty(t, shown, "none is showing yet: one place each")
+	other, err := tb.FacesIn(bram, "cup")
+	require.NoError(t, err)
+	assert.Empty(t, other, "another seat's cup is not his: only the player's own pieces are read")
+	count, err := tb.FacesIn(alice, "unrolled")
+	require.NoError(t, err)
+	assert.Empty(t, count, "a place that only counts has no faces to read")
+	_, err = tb.FacesIn(alice, "nowhere")
+	assert.ErrorIs(t, err, handplay.ErrBadRules)
+	assert.Equal(t, []string{"cup", "showing", "kept"}, tb.SeenPlaces())
+}

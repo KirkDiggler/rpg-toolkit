@@ -28,7 +28,7 @@ func TestGuardTurnSuite(t *testing.T) { suite.Run(t, new(GuardTurnSuite)) }
 // What the old ways said, as the answers a guard gives: sly turns the worst die
 // and keeps the best three scores; honest only keeps them; eyes watches too.
 const (
-	slyAnswer    = `{"turn":"worst","keep":{"best_scores":3}}`
+	slyAnswer    = `{"make":{"Palm":{"pick":"highest","to":[3]}},"keep":{"best_scores":3}}`
 	honestAnswer = `{"keep":{"best_scores":3}}`
 )
 
@@ -298,7 +298,7 @@ func (s *GuardTurnSuite) TestATableThatForbidsTheCheatNeverLetsAGuardTurn() {
 		Teller: answering("guard-a", tableplay.MomentRolled, slyAnswer),
 	})
 	s.Require().ErrorIs(err, tableplay.ErrBadAnswer)
-	s.Contains(err.Error(), `it turns a die, and game "ladys-favor" defines no cheat of kind "turn" to turn with`)
+	s.Contains(err.Error(), `game "ladys-favor" has no such face-turning move`)
 }
 
 // The readings: the worst die is the highest score (low game), ties go to the

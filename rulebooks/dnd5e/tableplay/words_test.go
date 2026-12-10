@@ -107,7 +107,7 @@ func (s *WordsSuite) TestTheRowCheckHasTwoLevels() {
 		{ID: "a", Game: messHall().Game, Members: []string{"x"}}, {ID: "b", Game: bare, Members: []string{"y"}},
 	}, Host: anyHost})
 	s.Require().NoError(err)
-	turn := json.RawMessage(`{"turn":"worst"}`)
+	turn := json.RawMessage(`{"make":{"Palm":{"pick":"highest","to":[3]}}}`)
 	s.Require().ErrorIs(only.CheckRow(turn, ""), tableplay.ErrBadAnswer, "no game at the site has a turn cheat")
 	s.Require().ErrorIs(only.CheckRow(turn, "y"), tableplay.ErrBadAnswer)
 }
@@ -144,8 +144,8 @@ func (s *WordsSuite) TestTheSendersOtherAnswersAreTheTables() {
 	canon, err := w.Decode([]byte(`{ "keep": {"faces": [5,3]} }`))
 	s.Require().NoError(err)
 	s.Equal(`{"keep":{"faces":[3,5]}}`, string(canon))
-	s.True(w.Open(json.RawMessage(`{"turn":"worst"}`), map[string]int{"turns_left": 1}))
-	s.False(w.Open(json.RawMessage(`{"turn":"worst"}`), map[string]int{"turns_left": 0}))
+	s.True(w.Open(json.RawMessage(`{"make":{"Palm":{"pick":"highest","to":[3]}}}`), map[string]int{"Palm-uses": 1}))
+	s.False(w.Open(json.RawMessage(`{"make":{"Palm":{"pick":"highest","to":[3]}}}`), map[string]int{"Palm-uses": 0}))
 	s.Equal("", w.Kind(canon), "a way of playing is no disposition")
 	full, folded, err := w.Words(canon)
 	s.Require().NoError(err)

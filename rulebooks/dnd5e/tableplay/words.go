@@ -101,19 +101,22 @@ func NewWords(in *NewWordsInput) (*Words, error) {
 // Moments is every moment the table tells.
 func (w *Words) Moments() []MomentWord { return Moments() }
 
-// Notices is every number name the table may hand, exactly: the fixed names
-// and `showing.1` to `showing.<most sides on any game the site has>`. A
-// telling hands only the faces of the die its seat's game has.
+// Notices is every number name the table may hand, exactly: the union of what
+// each table's game hands ([NoticesFor]), sorted. A telling hands only the names
+// of its seat's own game.
 func (w *Words) Notices() []string {
-	most := 0
+	var out []string
 	for _, t := range w.tables {
-		most = max(most, t.Game.Rules.Sides)
+		out = append(out, NoticesFor(t.Game)...)
 	}
-	out := append(HandedNumbers(), ShowingNumbers(most)...)
 	sort.Strings(out)
 
-	return out
+	return slices.Compact(out)
 }
+
+// Retired says what to write instead of a number name a row may not use any
+// more ([RetiredNumber]).
+func (w *Words) Retired(name string) (instead string, ok bool) { return RetiredNumber(name) }
 
 // Decode reads the keys an author wrote on a row and writes the answer
 // canonically ([DecodeAnswer]).

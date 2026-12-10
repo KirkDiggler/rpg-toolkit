@@ -382,6 +382,10 @@ func checkSteps(steps []game.Step, moves map[string]game.Move, verbs map[string]
 	return nil
 }
 
+// PotNameOf is the shared score the stakes land in, for rules not yet built into
+// a table: the same name [Table.PotName] gives.
+func PotNameOf(r Rules) string { return potName(r.Play.Steps) }
+
 // potName is the shared score the stakes land in and the settle splits: the
 // first open step's Into, else the first settle step's From.
 func potName(steps []game.Step) string {
