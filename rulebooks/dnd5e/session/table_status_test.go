@@ -94,7 +94,7 @@ func TestATableGivesTheSitesDrunkStatus(t *testing.T) {
 	_, err := s.drink("alice", 3)
 	require.NoError(t, err)
 
-	require.Len(t, stepsOfKind(tableActs(t, s.mgr, "alice"), tableplay.StepFolded), 1, "the failed save put alice out")
+	require.Len(t, stepsOfKind(tableActs(t, s.mgr, "alice"), tableplay.StepOut), 1, "the failed save put alice out")
 	require.Equal(t, 1, s.holdsStatus("alice", "Drunk"), "the sheet holds the site's status after the verb")
 	require.Equal(t, 0, s.holdsStatus("bob", "Drunk"), "and only alice's")
 
