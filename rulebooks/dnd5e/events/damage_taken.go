@@ -81,6 +81,12 @@ type FollowUp struct {
 	// OnFailure is what a failed check costs. A follow-up with no consequence
 	// is a check nobody needed, since the consequence is the reason it exists.
 	OnFailure Consequence
+
+	// OnSuccess is what a passed check does, zero by default: a follow-up with
+	// none behaves exactly as it always did. A status that its holder may throw
+	// off with a save names its owner here, with the reason the saving throw
+	// gives for ending it.
+	OnSuccess Consequence
 }
 
 // DamageTakenEvent is a NOTIFICATION: damage has been applied, the number is

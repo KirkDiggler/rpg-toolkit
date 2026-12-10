@@ -1,0 +1,28 @@
+Alice's Held Fast is kept through a save and a load: it asks again, and a success throws it off.
+
+Alice is given Held Fast.
+  Held Fast: disadvantage on attacks. It ends at the next rest. A second giving is ignored.
+  At the end of each of its holder's turns it asks for a constitution saving throw of 13.
+  Alice holds:
+    Held Fast: disadvantage on attacks. Ends at a rest, or when its holder succeeds on a constitution saving throw of 13 or more, made at the end of each of its holder's turns.
+  Bob holds: nothing.
+The bench will roll 6 then 13 for Alice.
+Alice's turn ends.
+  The bench rolls 6 for Alice's constitution saving throw against 13: it fails.
+  Alice holds:
+    Held Fast: disadvantage on attacks. Ends at a rest, or when its holder succeeds on a constitution saving throw of 13 or more, made at the end of each of its holder's turns.
+  Bob holds: nothing.
+Alice's sheet is saved and loaded.
+  Alice holds:
+    Held Fast: disadvantage on attacks. Ends at a rest, or when its holder succeeds on a constitution saving throw of 13 or more, made at the end of each of its holder's turns.
+  Bob holds: nothing.
+Alice's turn ends.
+  The bench rolls 13 for Alice's constitution saving throw against 13: it succeeds.
+  Held Fast ends on Alice: its holder made the saving throw.
+  Alice holds: nothing.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench saves and loads every sheet in it together, on a fresh bus, as a game that starts again would.)
+(The bench rolls a bare die and adds nothing, then removes what the answer says; at a turn's end it publishes the turn's end first, so a count runs before anything is asked. In the game the resolution will roll the real saving throw, which is the next piece.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)
