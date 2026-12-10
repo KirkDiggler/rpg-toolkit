@@ -155,8 +155,8 @@ in `status`; words inside a `changes` entry are in `change`; and so on.
 | `concentration` (value: one of the six abilities, as `constitution`, `wisdom`) | maintenance rule | kind `concentration` ([`concentration_part.go`](../effects/concentration_part.go)); `constitution` is no parameter, any other ability is the one parameter `ability`; whoever holds the giving's own record concentrates | held back |
 | `one_at_a_time` (a group name, a short id) | maintenance rule | kind `one_at_a_time` ([`one_at_a_time_part.go`](../effects/one_at_a_time_part.go)), parameter `group`; not an ending; the keeper keeps one giving of the group, and a new one by the same keeper replaces the older | held back |
 | `save_when` (`on`, `ability`, `dc`, `ends_on`, all written) | maintenance rule | kind `end_on_save` ([`end_on_save_part.go`](../effects/end_on_save_part.go)) with parameters `on` (`turn_end` or `hurt`), `ability`, `dc` (a number, or `dc_from: damage` for 10 or half the damage), `ends_on` (`success` or `failure`); an ending; once per status | held back |
-| `body_does` (an activity id) | change | kind `seen_as` ([`seen_as.go`](../effects/seen_as.go)), parameter `does`; what its holder's body does, one at a time on a body; the type segment is `activities`; no `when`; once per status | held back |
-| `drawn_on` (a visual id) | change | kind `seen_as`, parameter `drawn`; what is drawn on its holder's body, stacking with everything else drawn; the type segment is `visuals`; no `when`; each visual once per status | held back |
+| `body_does` (an activity id) | change | kind `seen_as` ([`seen_as.go`](../effects/seen_as.go)), parameter `does`; what its holder's body does, one at a time on a body; the type segment is `activities`; no `when`; once per status | released |
+| `drawn_on` (a visual id) | change | kind `seen_as`, parameter `drawn`; what is drawn on its holder's body, stacking with everything else drawn; the type segment is `visuals`; no `when`; each visual once per status | released |
 | `heal`, `fade_out`, `words`, `rounds`, `relocate`, `fade_in` | when given | acts in `CompileOutput.WhenGiven`; no part. The resolution runs `heal`; the caller runs the rest | released |
 
 A status writes `name` and then takes one of three shapes:
@@ -188,7 +188,7 @@ it.
 
 ## Held back from sites
 
-Thirteen words and values are built in the rules and not released to sites. The
+Eleven words and values are built in the rules and not released to sites. The
 list is `heldBack` in [`held_back.go`](held_back.go), and `status.HeldBackWords()`
 returns it:
 
@@ -197,7 +197,6 @@ returns it:
 - the `ends_on` value `hurt`;
 - the `cannot` values `act`, `notice` and `speak`;
 - the maintenance words `concentration`, `one_at_a_time` and `save_when`;
-- the change words `body_does` and `drawn_on`;
 - the status word `kept_by`.
 
 **What a site sees.** `status.Words()` lists only released words and values. A
