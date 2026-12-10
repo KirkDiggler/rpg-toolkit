@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -76,7 +75,8 @@ func TestATurnsLeftRowIsRefusedByNameSayingWhatToWrite(t *testing.T) {
 func TestTheSitesNoticesAreEveryGamesNames(t *testing.T) {
 	big := messHall().Game
 	big.ID = "big"
-	big.Rules = tablegame.Rules{Dice: 3, Sides: 8, KeepAtLeast: 1, FaceScores: []int{1, 2, 3, 4, 5, 6, 7, 8}}
+	big = tableplay.WrittenDice(tableplay.DiceNumbers{Dice: 3, Sides: 8, KeepAtLeast: 1, FaceScores: []int{1, 2, 3, 4, 5, 6, 7, 8}}, nil, 0)
+	big.ID = "big"
 	w, err := tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{
 		{ID: "a", Game: messHall().Game, Members: []string{"x"}}, {ID: "b", Game: big, Members: []string{"y"}},
 	}, Host: anyHost})

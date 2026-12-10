@@ -38,11 +38,10 @@ type View struct {
 	// which a contest sitting's data (and so its hash) holds.
 	Scores []ScoreView `json:"scores,omitempty"`
 
-	// Cheats are the game's cheats this table allows, resolved by name to the
-	// game's definitions, in the order the table lists them. A table that allows
-	// none has none. It is the table's rule, not a secret: every viewer, and
+	// Cheats are the game's face-turning moves, in the order the game lists them.
+	// A game with none has none. It is the table's rule, not a secret: every viewer, and
 	// every step's view, carries it.
-	Cheats []Cheat `json:"cheats,omitempty"`
+	Cheats []TurnMove `json:"cheats,omitempty"`
 
 	// Offered is the moves the viewer's own seat may make now, in the order the
 	// game lists them. It is set only by ViewFor, only for a seated player, and
@@ -157,7 +156,7 @@ type HandSeatView struct {
 // step's view, it also carries every kept result as Past: a step carries at
 // most the last result, so the list does not repeat in every step of a hand
 // (rpg-project#1513). It returns the load error, wrapping
-// tablegame.ErrInvalidData and handplay's, when the table state is not one a
+// ErrInvalidData and handplay's, when the table state is not one a
 // verb can produce.
 func ViewOf(data SittingData, host Host) (View, error) {
 	if host == nil {
@@ -392,8 +391,8 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 		if _, err := playableIn(data.Settings, rules, name); data.Settings.Game.pieceless() && err == nil {
 			move.Sends = movePlay
 		}
-		if cheat, ok := factsOf(data.Settings.Game).cheatNamed(name); ok && turnsAFace(rules, name) {
-			if !slices.ContainsFunc(allowed, func(c Cheat) bool { return c.Name == cheat.Name }) {
+		if cheat, ok := factsOf(data.Settings.Game).turnNamed(name); ok && turnsAFace(rules, name) {
+			if !slices.ContainsFunc(allowed, func(c TurnMove) bool { return c.Name == cheat.Name }) {
 				continue
 			}
 			move.Sends = cheatKindTurn
@@ -456,18 +455,8 @@ func buildView(data SittingData, table *handplay.Table, purses map[string]int, w
 		Seats: make([]SeatView, 0, len(data.Seats)),
 		Hands: data.Hands,
 	}
-	for _, name := range data.Settings.Cheats {
-		for _, c := range data.Settings.Game.Cheats {
-			if c.Name == name {
-				v.Cheats = append(v.Cheats, c)
-			}
-		}
-	}
-	if data.Settings.Game.Cup {
-		// A table plays its game as written: it lists no cheat, and allows each
-		// face-turning move the game has.
-		v.Cheats = slices.Clone(factsOf(data.Settings.Game).Cheats)
-	}
+	// A table plays its game as written: it allows each face-turning move the game has.
+	v.Cheats = slices.Clone(factsOf(data.Settings.Game).Turns)
 	for _, seat := range data.Seats {
 		member := string(seat)
 		sv := SeatView{Member: member, SittingOut: slices.Contains(data.SittingOut, member)}

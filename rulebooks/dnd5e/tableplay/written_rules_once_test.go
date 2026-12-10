@@ -18,7 +18,7 @@ import (
 // from it. The mutant is any reader that builds the rules again (rulesOf).
 func TestAVerbBuildsTheRulesOfItsTableOnce(t *testing.T) {
 	settings := harnessSettings()
-	settings.Game, settings.Cheats = writtenLadysFavorAsHarness(t), nil
+	settings.Game = writtenLadysFavorAsHarness()
 	data := newTable(t, settings, "ana", "bo")
 	door := doorFor(data, map[string]int{"ana": 400, "bo": 400})
 	log := &drawLog{}

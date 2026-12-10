@@ -131,7 +131,7 @@ func (w *work) usesOf(move string) int {
 
 // useRequest is the payment of one use of a cheat: its own `<name>-uses` pool,
 // one point, with the game's budget to spend it from.
-func (w *work) useRequest(member string, cheat Cheat) (*Request, *gameBudget, error) {
+func (w *work) useRequest(member string, cheat TurnMove) (*Request, *gameBudget, error) {
 	key := coreResources.ResourceKey(usesScore(cheat.Name))
 	budget := &gameBudget{w: w, player: core.EntityID(member), key: key}
 	r, err := w.payRequest(member, cheat.Name,
@@ -153,7 +153,7 @@ func (e *doorWontPay) Unwrap() error { return ErrCannotPay }
 
 // canPayUse asks the Door whether it would pay one use of a cheat, before any
 // piece moves. A cheat with no limit costs nothing and is always paid for.
-func (w *work) canPayUse(ctx context.Context, member string, cheat Cheat) (bool, error) {
+func (w *work) canPayUse(ctx context.Context, member string, cheat TurnMove) (bool, error) {
 	if w.usesOf(cheat.Name) <= 0 {
 		return true, nil
 	}
@@ -184,7 +184,7 @@ func (w *work) canPayUse(ctx context.Context, member string, cheat Cheat) (bool,
 // checks that it did, exactly once: a Door that answers paid and leaves the
 // budget alone would leave the record of turns and the game's score
 // disagreeing. A refusal is ErrCannotPay wrapping the host's reason.
-func (w *work) payUse(ctx context.Context, member string, cheat Cheat) error {
+func (w *work) payUse(ctx context.Context, member string, cheat TurnMove) error {
 	if w.usesOf(cheat.Name) <= 0 {
 		return nil
 	}

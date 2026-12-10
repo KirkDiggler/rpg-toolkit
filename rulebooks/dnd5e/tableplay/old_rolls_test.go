@@ -9,7 +9,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
@@ -42,7 +41,7 @@ func TestASittingDealtBeforeTheTableCountedRollsIsRefusedByName(t *testing.T) {
 			old := withoutRolls(t, d)
 			_, err := tableplay.ViewOf(old, allKinds)
 			require.ErrorIs(t, err, handplay.ErrInvalidData)
-			require.ErrorIs(t, err, tablegame.ErrInvalidData)
+			require.ErrorIs(t, err, tableplay.ErrInvalidData)
 			require.ErrorContains(t, err, `"rolls"`, "refused by the score's name")
 			require.ErrorContains(t, err, "old shape")
 			require.ErrorContains(t, err, "not migrated", "with its reason")

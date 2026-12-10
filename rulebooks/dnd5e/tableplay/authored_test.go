@@ -5,7 +5,6 @@ package tableplay_test
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -16,9 +15,7 @@ import (
 )
 
 func TestAnAuthoredGameIsPlayedInPlaceOfTheDice(t *testing.T) {
-	// the table carries the dice settings too: the authored game wins.
 	settings := contestSettings()
-	settings.Game.Rules = rulesCopy(ladysFavor)
 	out, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	require.NoError(t, err)
 	data := out.Data
@@ -63,14 +60,6 @@ func TestAnAuthoredGameThatFailsItsCheckIsRefusedByName(t *testing.T) {
 	assert.Contains(t, err.Error(), "drinking-contest", "and the game")
 }
 
-func TestAnAuthoredGameWithCheatsIsRefusedByName(t *testing.T) {
-	bad := contestSettings()
-	bad.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn"}}
-	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: bad, Host: anyHost})
-	require.ErrorIs(t, err, tableplay.ErrBadSettings)
-	assert.Contains(t, err.Error(), "cheat", "a cheat turns a die, and an authored game's cheats are its own moves")
-}
-
 func TestAnAuthoredSittingSavesAndLoadsAsItWasWritten(t *testing.T) {
 	data := contestAlice(t)
 	door := doorFor(data, map[string]int{"alice": 100})
@@ -89,14 +78,6 @@ func TestAnAuthoredSittingSavesAndLoadsAsItWasWritten(t *testing.T) {
 	got, err := tableplay.ViewOf(back, allKinds)
 	require.NoError(t, err)
 	assert.Equal(t, want, got, "a loaded sitting reads as the one saved")
-}
-
-func TestASittingWithNoAuthoredGameSavesNoAuthoredKey(t *testing.T) {
-	// the field of the older shape: omitted when empty, so every saved table
-	// from before it loads and saves unchanged.
-	data := newTable(t, messHall(), "ana")
-	assert.NotContains(t, marshal(t, data), `"authored"`)
-	assert.True(t, strings.Contains(marshal(t, contestAlice(t)), `"authored"`), "positive: an authored game is written")
 }
 
 func TestTheSittingDoesNotShareItsAuthoredGameWithItsSource(t *testing.T) {

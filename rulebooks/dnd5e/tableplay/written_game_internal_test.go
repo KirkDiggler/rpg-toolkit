@@ -15,7 +15,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 )
 
@@ -73,51 +72,37 @@ const writtenContest = `{
   "tie": "split"
 }`
 
-func TestTheWrittenContestIsTheBuiltInContest(t *testing.T) {
-	written, err := WrittenGame(&WrittenGameInput{ID: BuiltinContest, Name: "The drinking contest (placeholder)", Written: []byte(writtenContest)})
-	require.NoError(t, err)
-	builtin, err := BuiltinGame(BuiltinContest, "tipsy")
-	require.NoError(t, err)
+// ladysFavorSettings is a table that plays the written Lady's Favor, with one guard.
+func ladysFavorSettings() Settings {
+	game, err := WrittenGame(&WrittenGameInput{ID: "ladys-favor", Name: "Lady's Favor", Written: []byte(writtenLadysFavor)})
+	if err != nil {
+		panic(err)
+	}
 
-	require.Equal(t, builtin.Authored.Play, written.Authored.Play, "the same steps, moves, scores, winner, tie and effect")
-	require.Equal(t, builtin.Authored.Pieces, written.Authored.Pieces)
-	require.Equal(t, builtin.Authored.Verbs, written.Authored.Verbs)
-	require.Equal(t, builtin.Authored.Kept, written.Authored.Kept)
-	require.False(t, written.Cup, "a game with no pieces is played by the game's own steps, not the cup")
-}
-
-// ladysFavorBefore is the game the table played before: the dice settings and the
-// palm the table allowed (the usesPerHand of 3 is the page's palm-uses start).
-func ladysFavorBefore() Settings {
 	return Settings{
 		ID: "mess-hall-table", Name: "The mess hall table", Stake: currency.Money{Copper: 20},
 		Seats: []GuardSeat{{Member: "guard-1", Purse: currency.Money{Copper: 300}}},
-		Game: Game{
-			ID: "ladys-favor", Name: "Lady's Favor",
-			Rules: tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true},
-			Slots: []string{"Wish", "Wager", "Leap", "Favor", "Fortune"}, RollBeatSeconds: 3,
-			Cheats: []Cheat{{Name: "palm", Kind: cheatKindTurn, Skill: "sleight-of-hand", UsesPerHand: 3}},
-		},
-		Cheats: []string{"palm"},
+		Game:  game,
 	}
 }
 
-func TestTheWrittenLadysFavorIsTheGameTheTablePlayedBefore(t *testing.T) {
-	before := ladysFavorBefore()
-	written, err := WrittenGame(&WrittenGameInput{ID: "ladys-favor", Name: "Lady's Favor", Written: []byte(writtenLadysFavor)})
-	require.NoError(t, err)
-	after := before
-	after.Game, after.Cheats = written, nil // a table plays its game as written: it lists no cheat
+// THE WRITTEN GAME IS READ AS WHAT IT SAYS: the dice, the faces' values, the slots,
+// the beat and the palm with its skill and its uses come off the page's Lady's Favor.
+func TestTheWrittenLadysFavorIsReadAsWhatItSays(t *testing.T) {
+	g := ladysFavorSettings().Game
+	require.Equal(t, []string{"Wish", "Wager", "Leap", "Favor", "Fortune"}, g.Slots)
+	require.Equal(t, 3, g.RollBeatSeconds, "the page's showBeatSeconds is the game's beat, and its one home")
+	require.Equal(t, gameFacts{
+		Rules: diceFacts{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true},
+		Turns: []TurnMove{{Name: "palm", Kind: "turn", Skill: "sleight-of-hand", UsesPerHand: 3}},
+	}, factsOf(g))
+	require.NotNil(t, g.Authored)
+	require.True(t, g.hasPieces(), "a game of pieces is played through the table's cup rules")
+}
 
-	require.True(t, written.Cup, "a game of pieces is played through the table's cup rules")
-	require.Equal(t, before.Game.Rules, written.Rules, "the dice read off the game")
-	require.Equal(t, before.Game.Slots, written.Slots)
-	require.Equal(t, before.Game.RollBeatSeconds, written.RollBeatSeconds)
-	require.Equal(t, before.Game.Cheats, written.Cheats, "the palm is the game's own move, read as a cheat")
-
-	was, err := rulesOf(before)
+func TestTheWrittenContestHasNoPiecesAndIsPlayedByItsOwnSteps(t *testing.T) {
+	g, err := WrittenGame(&WrittenGameInput{ID: "drinking-contest", Name: "The drinking contest (placeholder)", Written: []byte(writtenContest)})
 	require.NoError(t, err)
-	now, err := rulesOf(after)
-	require.NoError(t, err)
-	require.Equal(t, was, now, "the same pieces, steps, moves, scores and verbs")
+	require.True(t, g.pieceless())
+	require.Equal(t, gameFacts{}, factsOf(g))
 }

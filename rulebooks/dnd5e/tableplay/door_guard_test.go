@@ -9,7 +9,7 @@ import (
 )
 
 func (s *GuardTurnSuite) palmSettings() tableplay.Settings {
-	return s.settings(func(x *tableplay.Settings) { x.Game.Cheats[0].UsesPerHand = 2 })
+	return s.settings(func(x *tableplay.Settings) { writePalms(x, tableplay.PalmSpec{Name: "Palm", Uses: 2}) })
 }
 
 // A guard's palm is paid through the Door as a player's is: the same move

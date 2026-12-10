@@ -9,10 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/game"
-	"github.com/KirkDiggler/rpg-toolkit/play/pieces"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
 func TestAPlayerDrinksByPlay(t *testing.T) {
@@ -92,37 +89,6 @@ func TestPlayRefusesNilInputs(t *testing.T) {
 			assert.Nil(t, out)
 		})
 	}
-}
-
-// pieceGame is an authored game that does keep pieces: one die a seat tosses
-// into `kept`. Every name and number is a placeholder of ours.
-func pieceGame() *tableplay.GameRules {
-	r := contestRules()
-	r.Pieces.Sources = []pieces.Source{{ID: "die", Kind: pieces.KindDie, Faces: []pieces.Face{{Name: "1", Value: 1}, {Name: "2", Value: 2}}}}
-	r.Pieces.Places = []pieces.Place{{ID: "cold", Seen: pieces.SeenEveryone, CountOnly: true}, {ID: "kept", Seen: pieces.SeenEveryone}}
-	r.Pieces.Start = []pieces.Holding{{Source: "die", Count: 1, Place: "cold"}}
-	r.Play.Steps = []game.Step{
-		{Word: game.StepOpen, Cost: "stake", Into: contestPot},
-		{Word: game.StepTurns, Moves: []string{"toss"}, Done: []game.Test{{Kind: game.TestHolds, Count: "kept", N: 1}}},
-		{Word: game.StepSettle, From: contestPot},
-	}
-	r.Play.Moves = []game.Move{{Name: "toss", OnTurn: true, When: []game.Test{{Kind: game.TestNotEmpty, Count: "cold"}}}}
-	r.Play.Scores = []game.Score{{Name: contestPot}}
-	r.Verbs = []handplay.MoveVerbs{{Move: "toss", Verb: handplay.VerbMove, From: []string{"cold"}, To: "kept"}}
-	r.Kept = "kept"
-	return r
-}
-
-func TestAnAuthoredGameWithPiecesIsRefusedAtBuildByTheMove(t *testing.T) {
-	settings := contestSettings()
-	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
-	require.NoError(t, err, "positive first: the contest is accepted")
-
-	settings.Game.Authored = pieceGame()
-	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
-	require.ErrorIs(t, err, tableplay.ErrBadSettings)
-	assert.Contains(t, err.Error(), `"toss"`, "the move is named")
-	assert.Contains(t, err.Error(), "piece", "and why")
 }
 
 // the dice table's own moves are never Play's: roll moves pieces, watch asks a skill.

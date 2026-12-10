@@ -11,30 +11,22 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
-var ladysFavor = tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}
+var ladysFavor = tableplay.DiceNumbers{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}
 
-func rulesCopy(r tablegame.Rules) tablegame.Rules {
-	r.FaceScores = append([]int(nil), r.FaceScores...)
-	return r
-}
+// ladysSlots are the words that name the dice Lady's Favor keeps.
+var ladysSlots = []string{"Wish", "Wager", "Leap", "Favor", "Fortune"}
 
 // messHall returns a fresh copy of the authored mess hall table: stake 20 cp,
 // two guards with 300 cp purses.
 func messHall() tableplay.Settings {
 	return tableplay.Settings{
-		ID:   "mess-hall-table",
-		Name: "The mess hall table",
-		Game: tableplay.Game{
-			ID:    "ladys-favor",
-			Name:  "Lady's Favor",
-			Rules: rulesCopy(ladysFavor),
-			Slots: []string{"Wish", "Wager", "Leap", "Favor", "Fortune"},
-		},
+		ID:    "mess-hall-table",
+		Name:  "The mess hall table",
+		Game:  tableplay.WrittenDice(ladysFavor, ladysSlots, 0),
 		Stake: currency.FromSilver(2),
 		Seats: []tableplay.GuardSeat{
 			{Member: "guard-a", Purse: currency.FromGold(3)},
@@ -289,4 +281,11 @@ func madeOf(t *testing.T, d tableplay.SittingData, member string) int {
 	t.Helper()
 
 	return scoreOf(t, d, "Palm-made", member)
+}
+
+// writePalms makes the table's game Lady's Favor written with the face-turning moves
+// given (none: a game written without one), keeping the beat the table had. A table
+// plays its game as written: there is no list of the cheats it allows.
+func writePalms(s *tableplay.Settings, palms ...tableplay.PalmSpec) {
+	s.Game = tableplay.WrittenDice(ladysFavor, ladysSlots, s.Game.RollBeatSeconds, palms...)
 }

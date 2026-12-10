@@ -34,8 +34,7 @@ const (
 
 func (s *GuardTurnSuite) settings(mut func(*tableplay.Settings)) tableplay.Settings {
 	settings := messHall()
-	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn"}}
-	settings.Cheats = []string{"Palm"}
+	writePalms(&settings, tableplay.PalmSpec{Name: "Palm"})
 	if mut != nil {
 		mut(&settings)
 	}
@@ -259,7 +258,7 @@ func (s *GuardTurnSuite) TestTheNoteFollowsCaughtTopicForAGuardTurner() {
 func (s *GuardTurnSuite) TestAGuardTurnsNoMoreOftenThanTheCheatAllows() {
 	twoBad := []rollCall{{5, 6, []int{3, 3, 5, 2, 6}, nil}, {1, 6, []int{6}, nil}}
 	limit := func(n int) func(*tableplay.Settings) {
-		return func(x *tableplay.Settings) { x.Game.Cheats[0].UsesPerHand = n }
+		return func(x *tableplay.Settings) { writePalms(x, tableplay.PalmSpec{Name: "Palm", Uses: n}) }
 	}
 	c := s.checker()
 	c.totals["guard-a|sleight-of-hand"] = []int{12, 12}
@@ -275,25 +274,13 @@ func (s *GuardTurnSuite) TestAGuardTurnsNoMoreOftenThanTheCheatAllows() {
 	s.Equal([]int{6}, stepsOf(out.Steps, tableplay.StepShown)[1].Faces, "the second roll shows as rolled")
 }
 
-// A table that does not list the cheat does not allow it, for a guard as for a
-// player: his way turns nothing. A game that defines no turn cheat at all is
-// refused at settings.
-func (s *GuardTurnSuite) TestATableThatForbidsTheCheatNeverLetsAGuardTurn() {
-	c := s.checker()
-	out, err := s.deal(s.settings(nil), "sly", c, turnedRoll(), "ana", "bo")
-	s.Require().NoError(err)
-	s.Require().Len(stepsOf(out.Steps, tableplay.StepTurned), 1, "positive first: with the cheat allowed he turns")
-
-	c = s.checker()
-	out, err = s.deal(s.settings(func(x *tableplay.Settings) { x.Cheats = nil }), "sly", c, honestRoll(), "ana", "bo")
-	s.Require().NoError(err)
-	s.Empty(stepsOf(out.Steps, tableplay.StepTurned))
-	s.Zero(countSkill(c, "guard-a", "sleight-of-hand"))
-
+// A game that defines no turn move at all cannot carry out a guard's turn: his answer is
+// refused by its reason.
+func (s *GuardTurnSuite) TestAGameWithNoTurnMoveRefusesAGuardsTurnByItsReason() {
 	// a game that defines no turn cheat at all cannot carry out a turn: the
 	// answer is refused by its reason, not played as if it were not asked.
-	bare := s.settings(func(x *tableplay.Settings) { x.Cheats, x.Game.Cheats = nil, nil })
-	_, err = playedDeal(ctx(), &tableplay.DealInput{
+	bare := s.settings(func(x *tableplay.Settings) { writePalms(x) })
+	_, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: newTable(s.T(), bare, "ana", "bo"), Member: "ana", Host: tableplay.HostOf(s.checker(), doorFor(newTable(s.T(), bare, "ana", "bo"), map[string]int{"ana": 1000, "bo": 1000}), nil), Roller: newRoller(s.T(), turnedRoll()...),
 		Teller: answering("guard-a", tableplay.MomentRolled, slyAnswer),
 	})

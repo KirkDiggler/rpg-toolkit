@@ -73,4 +73,23 @@ var (
 	// asked before any roll: the move is refused, nothing was rolled, and nothing
 	// changed. It wraps the host's reason.
 	ErrRefused = errors.New("dnd5e tableplay: the host would not make the change")
+
+	// The sentinels the table raises for a roll, a pick or a keep that cannot be made.
+	// They were the dice game's (play/tablegame); the table declares them now, in the
+	// same words, which the sentences a player reads and the tests pin.
+
+	// ErrBadPick is returned when a pick names a die that is not showing, or names one twice.
+	ErrBadPick = errors.New("invalid pick")
+	// ErrKeepTooFew is returned when a keep takes fewer dice than the game's floor.
+	ErrKeepTooFew = errors.New("must keep more dice")
+	// ErrMustRoll is returned when a seat acts before rolling.
+	ErrMustRoll = errors.New("seat must roll first")
+	// ErrMustKeep is returned when a seat rolls again before keeping from the roll.
+	ErrMustKeep = errors.New("seat must keep from the faces showing first")
+	// ErrBadFace is returned when a face is not one the die has.
+	ErrBadFace = errors.New("face out of range")
+	// ErrBadDice is returned when the faces handed in are not the dice's.
+	ErrBadDice = errors.New("wrong number of dice")
+	// ErrInvalidData is returned when a sitting is not one a verb could have produced.
+	ErrInvalidData = errors.New("invalid table data")
 )

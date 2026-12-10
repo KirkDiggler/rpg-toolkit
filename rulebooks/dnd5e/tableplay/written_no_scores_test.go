@@ -18,7 +18,7 @@ import (
 // contest) keeps showing the ones it writes.
 func TestAWrittenGameOfPiecesShowsNoScoresToAnyone(t *testing.T) {
 	written := harnessSettings()
-	written.Game, written.Cheats = writtenLadysFavorAsHarness(t), nil
+	written.Game = writtenLadysFavorAsHarness()
 	log := runSeedOn(t, 1, 2, written)
 	require.NotEmpty(t, log.Hands, "positive first: hands were played")
 	require.NotEmpty(t, log.Views)

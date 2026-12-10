@@ -78,8 +78,7 @@ func (s *AnswerSuite) TestDecodeRefusesEachFaultByItsReason() {
 }
 
 func (s *AnswerSuite) TestCheckAnswerJudgesAgainstTheGame() {
-	game := messHall().Game
-	game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn"}}
+	game := tableplay.WrittenDice(ladysFavor, ladysSlots, 0, tableplay.PalmSpec{Name: "Palm"})
 	s.Require().NoError(tableplay.CheckAnswer(game, json.RawMessage(`{"keep":{"faces":[6]},"make":{"Palm":{"pick":"highest","to":[3]}}}`)), "positive first")
 	for _, tc := range []struct{ raw, says string }{
 		{`{"keep":{"faces":[7]}}`, "face 7 is not a face of the die: they are 1 to 6"},
@@ -92,7 +91,7 @@ func (s *AnswerSuite) TestCheckAnswerJudgesAgainstTheGame() {
 		s.Require().ErrorIs(err, tableplay.ErrBadAnswer, tc.raw)
 		s.Contains(err.Error(), tc.says)
 	}
-	game.Cheats = nil
+	game = tableplay.WrittenDice(ladysFavor, ladysSlots, 0)
 	err := tableplay.CheckAnswer(game, json.RawMessage(`{"make":{"Palm":{"pick":"highest","to":[3]}}}`))
 	s.Require().ErrorIs(err, tableplay.ErrBadAnswer)
 	s.Contains(err.Error(), `game "ladys-favor" has no such face-turning move`)

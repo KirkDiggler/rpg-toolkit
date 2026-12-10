@@ -135,14 +135,9 @@ func tableOwnScore(rules handplay.Rules, name string) bool {
 // placeNumber is `<place>.<face>`: how many of his pieces in that place show that face.
 func placeNumber(place string, face int) string { return place + "." + strconv.Itoa(face) }
 
-// rulesForNumbers is the rules a game's numbers are read from: every cheat the
-// game defines is allowed, so every move a table could make has its score.
+// rulesForNumbers is the rules a game's numbers are read from: the game as written.
 func rulesForNumbers(g Game) (handplay.Rules, bool) {
-	settings := Settings{Game: g}
-	for _, c := range g.Cheats {
-		settings.Cheats = append(settings.Cheats, c.Name)
-	}
-	rules, err := rulesOf(settings)
+	rules, err := rulesOf(Settings{Game: g})
 
 	return rules, err == nil
 }
@@ -157,7 +152,7 @@ func NoticesFor(g Game) []string {
 			out = append(out, def.Name)
 		}
 		for _, place := range seenPlaces(rules) {
-			for face := 1; face <= g.Rules.Sides; face++ {
+			for face := 1; face <= factsOf(g).Rules.Sides; face++ {
 				out = append(out, placeNumber(place, face))
 			}
 		}

@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -55,7 +54,7 @@ func (s *DataSuite) TestSittingRoundTrip() {
 func (s *DataSuite) TestSettingsRulesKeepTheLeafsKeys() {
 	fresh, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: messHall(), Host: anyHost})
 	s.Require().NoError(err)
-	s.Contains(marshal(s.T(), fresh.Data.Settings.Game.Rules), `"KeepAtLeast":1`)
+	s.Contains(marshal(s.T(), fresh.Data.Settings.Game.Authored.Verbs), `"AtLeast":1`, "the keep floor is the written game's")
 	s.Contains(marshal(s.T(), fresh.Data.Settings.Stake), `{"copper":20}`)
 }
 
@@ -73,7 +72,7 @@ func (s *DataSuite) TestViewOf() {
 	bad := data
 	bad.Seats = []core.EntityID{"guard-a", "guard-a"}
 	_, err = tableplay.ViewOf(bad, allKinds)
-	s.Require().ErrorIs(err, tablegame.ErrInvalidData)
+	s.Require().ErrorIs(err, tableplay.ErrInvalidData)
 }
 
 func (s *DataSuite) TestViewOfBetweenHands() {

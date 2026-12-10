@@ -11,7 +11,7 @@ import (
 
 // limit is the scene's one cheat written with a limit of n turns a hand.
 func limit(n int) func(*tableplay.Settings) {
-	return func(x *tableplay.Settings) { x.Game.Cheats[0].UsesPerHand = n }
+	return func(x *tableplay.Settings) { writePalms(x, tableplay.PalmSpec{Name: "Palm", Uses: n}) }
 }
 
 // turnAs turns a die at index to face for ana.
@@ -249,12 +249,4 @@ func (s *WatchSuite) TestASecondSpottedStepIsAsPublicAsTheFirst() {
 		s.Nil(seat.Rolled, "and no face")
 	}
 	s.Equal(first.Shareable, second.Shareable)
-}
-
-func (s *WatchSuite) TestANegativeLimitIsRefused() {
-	settings := messHall()
-	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn", UsesPerHand: -1}}
-	settings.Cheats = []string{"Palm"}
-	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
-	s.Require().ErrorIs(err, tableplay.ErrBadSettings)
 }

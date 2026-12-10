@@ -47,6 +47,28 @@ func threeGuards() tableplay.Settings {
 	return s
 }
 
+// withoutTheGame is a played hand's JSON (the story and the saved sitting) with the
+// game left out of every view and out of the settings: the golden file was written
+// when a table's game was the dice settings, and a game is saved as its written form
+// now. Everything else a hand says, step by step, is what the file says: the golden
+// is compared with the game aside on both sides.
+func withoutTheGame(t *testing.T, raw []byte) string {
+	t.Helper()
+	var doc struct {
+		Story []storyStep           `json:"story"`
+		Data  tableplay.SittingData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	for i := range doc.Story {
+		doc.Story[i].Step.View.Game = tableplay.Game{}
+	}
+	doc.Data.Settings.Game = tableplay.Game{}
+	out, err := json.MarshalIndent(doc, "", "  ")
+	require.NoError(t, err)
+
+	return string(out)
+}
+
 // playTheFixedHand plays one hand from the deal to the settle on a seeded
 // roller: three guards, one player who keeps one die at a time. It returns
 // every step and the final sitting, as JSON.
@@ -110,7 +132,7 @@ func TestAHandWithTheDefaultIsStepForStepAsOnMain(t *testing.T) {
 	}
 	want, err := os.ReadFile(goldenDefaultHand)
 	require.NoError(t, err, "run once with UPDATE_GOLDEN=1 on the code before the change")
-	require.Equal(t, string(want), string(got), "a nil teller")
+	require.Equal(t, withoutTheGame(t, want), withoutTheGame(t, got), "a nil teller")
 }
 
 // everyGuard answers every roll the same way, for any guard.
@@ -168,7 +190,7 @@ func TestTheDefaultKeepIsTheAnswerBestScoresTwo(t *testing.T) {
 		}
 	})
 	require.Contains(t, string(answered), `"moved"`, "positive first: the answers were carried out and recorded")
-	require.Equal(t, string(want), string(withoutMoved(t, answered)))
+	require.Equal(t, withoutTheGame(t, want), withoutTheGame(t, withoutMoved(t, answered)))
 }
 
 // Asking tells nobody: a Teller that answers nothing leaves the very story, and
@@ -184,5 +206,5 @@ func TestAskingTellsNobody(t *testing.T) {
 			keep.Teller, keep.Host = &scriptTeller{}, tableplay.HostOf(newChecker(t), door, nil)
 		}
 	})
-	require.Equal(t, string(want), string(asked))
+	require.Equal(t, withoutTheGame(t, want), withoutTheGame(t, asked))
 }

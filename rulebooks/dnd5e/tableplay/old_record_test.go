@@ -9,7 +9,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
@@ -50,7 +49,7 @@ func TestAnOldSittingWithWatchTurnsOrTurnedIsRefusedByName(t *testing.T) {
 
 			_, err := tableplay.ViewOf(old, allKinds)
 			require.ErrorIs(t, err, handplay.ErrInvalidData)
-			require.ErrorIs(t, err, tablegame.ErrInvalidData)
+			require.ErrorIs(t, err, tableplay.ErrInvalidData)
 			require.ErrorContains(t, err, `"`+key+`"`, "refused by the key's name")
 			require.ErrorContains(t, err, "old shape")
 			require.ErrorContains(t, err, "the game's scores", "with its reason")
@@ -75,8 +74,7 @@ func mustJSON(t *testing.T, v any) []byte {
 // name and with the reason.
 func TestAWatchRollTheGameDoesNotAgreeWithIsRefusedByName(t *testing.T) {
 	settings := messHall()
-	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn"}}
-	settings.Cheats = []string{"Palm"}
+	writePalms(&settings, tableplay.PalmSpec{Name: "Palm"})
 	table := newTable(t, settings, "ana")
 	roller := newRoller(t, join(guardAFour(), guardBFour())...)
 	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
@@ -108,7 +106,7 @@ func TestAWatchRollTheGameDoesNotAgreeWithIsRefusedByName(t *testing.T) {
 			var d tableplay.SittingData
 			require.NoError(t, json.Unmarshal(mustJSON(t, bad), &d))
 			_, err := tableplay.ViewOf(d, allKinds)
-			require.ErrorIs(t, err, tablegame.ErrInvalidData)
+			require.ErrorIs(t, err, tableplay.ErrInvalidData)
 			require.ErrorContains(t, err, tc.says)
 			require.ErrorContains(t, err, "watch")
 			_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: d, Member: "zed"})

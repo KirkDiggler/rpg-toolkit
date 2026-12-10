@@ -230,7 +230,7 @@ func TestAGuardTheDoorRefusesMakesNoTurnAndTheNudgeSucceeds(t *testing.T) {
 			w.door.cannotKey["Palm"] = true
 		}
 		// a limit makes the cheat cost a use, which is the Door's to pay.
-		w.data.Settings.Game.Cheats[0].UsesPerHand = 1
+		writePalms(&w.data.Settings, tableplay.PalmSpec{Name: "Palm", Uses: 1})
 		fresh := newTable(t, w.data.Settings, "ana", "bo")
 		second := rollCall{2, 6, []int{4, 6}, nil} // a turned 6 makes three 3s: two dice are left to roll
 		if refused {
@@ -305,7 +305,7 @@ func (d downDuringTheWait) Tell(_ context.Context, in *tableplay.Telling) (*tabl
 func TestAGuardWhoGoesDownDuringHisWaitFoldsAtTheNudge(t *testing.T) {
 	run := func(down bool) (*waiting, *tableplay.PlayOnOutput) {
 		w := newWaiting(t, "")
-		w.data.Settings.Game.Cheats[0].UsesPerHand = 1
+		writePalms(&w.data.Settings, tableplay.PalmSpec{Name: "Palm", Uses: 1})
 		fresh := newTable(t, w.data.Settings, "ana", "bo")
 		next := rollCall{2, 6, []int{4, 6}, nil} // able: a turned 6 leaves two dice to roll
 		if down {

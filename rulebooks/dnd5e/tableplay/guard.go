@@ -14,7 +14,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
@@ -25,7 +24,7 @@ import (
 // faces showing) are kept, add the best-scoring face not yet kept. Best is
 // lowest when Rules.Low, else highest; ties go to the lower index. The picks are
 // indexes into showing, ascending.
-func guardPicks(rules tablegame.Rules, showing []int) []int {
+func guardPicks(rules diceFacts, showing []int) []int {
 	return keepBest(rules, showing, 2)
 }
 
@@ -34,7 +33,7 @@ func guardPicks(rules tablegame.Rules, showing []int) []int {
 // showing; then tops up with the best-scoring face not yet kept until
 // min(KeepAtLeast, faces showing) are kept. Ties go to the lower index; the
 // picks are indexes into showing, ascending.
-func keepBest(rules tablegame.Rules, showing []int, n int) []int {
+func keepBest(rules diceFacts, showing []int, n int) []int {
 	if len(showing) == 0 {
 		return nil
 	}

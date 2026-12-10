@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -18,12 +17,7 @@ import (
 // "Palm", the faces [3 1] and every number here are PLACEHOLDERS OF OURS.
 
 func palmGame() tableplay.Game {
-	game := tableplay.Game{
-		ID: "ladys-favor", Name: "Lady's Favor",
-		Rules:  tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true},
-		Slots:  []string{"Wish", "Wager", "Leap", "Favor", "Fortune"},
-		Cheats: []tableplay.Cheat{{Name: "Palm", Kind: "turn", UsesPerHand: 3}},
-	}
+	game := tableplay.WrittenDice(ladysFavor, ladysSlots, 0, tableplay.PalmSpec{Name: "Palm", Uses: 3})
 
 	return game
 }
@@ -85,7 +79,7 @@ func TestACheckOfAMakeJudgesTheMoveTheDieAndTheFaces(t *testing.T) {
 	err = tableplay.CheckAnswer(game, json.RawMessage(`{"make":{"Palm":{"pick":"highest","to":[7]}}}`))
 	require.ErrorIs(t, err, tableplay.ErrBadAnswer)
 	assert.ErrorContains(t, err, "face 7")
-	game.Cheats = nil
+	game = tableplay.WrittenDice(ladysFavor, ladysSlots, 0)
 	err = tableplay.CheckAnswer(game, good)
 	require.ErrorIs(t, err, tableplay.ErrBadAnswer, "a game with no such move")
 }

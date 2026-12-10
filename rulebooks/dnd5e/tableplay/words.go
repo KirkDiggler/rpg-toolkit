@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 )
 
 // words.go is THE TABLE'S WORDS, BUILT FROM THE TABLES IT REFEREES.
@@ -77,16 +75,12 @@ func NewWords(in *NewWordsInput) (*Words, error) {
 			return nil, fmt.Errorf("%w: table %q is listed twice", ErrBadSettings, t.ID)
 		}
 		ids[t.ID] = true
-		if t.Game.Authored != nil {
-			rules, err := rulesOf(Settings{Game: t.Game})
-			if err != nil {
-				return nil, fmt.Errorf("%w: table %q: %w", ErrBadSettings, t.ID, err)
-			}
-			if err := checkKinds(Settings{Game: t.Game}, rules, in.Host); err != nil {
-				return nil, fmt.Errorf("table %q: %w", t.ID, err)
-			}
-		} else if _, err := tablegame.New(&tablegame.NewInput{Rules: factsOf(t.Game).Rules}); err != nil {
-			return nil, fmt.Errorf("%w: table %q: %s", ErrBadSettings, t.ID, err.Error())
+		rules, err := rulesOf(Settings{Game: t.Game})
+		if err != nil {
+			return nil, fmt.Errorf("%w: table %q: %w", ErrBadSettings, t.ID, err)
+		}
+		if err := checkKinds(Settings{Game: t.Game}, rules, in.Host); err != nil {
+			return nil, fmt.Errorf("table %q: %w", t.ID, err)
 		}
 		t.Game = cloneGame(t.Game)
 		t.Members = slices.Clone(t.Members)

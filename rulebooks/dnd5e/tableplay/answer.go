@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
@@ -267,15 +266,10 @@ func checkAnswer(game Game, held *handplay.Rules, raw json.RawMessage) error {
 // of the die).
 func checkMake(game Game, held *handplay.Rules, move string, rule MakeRule) error {
 	facts := factsOf(game)
-	if held != nil && game.Authored != nil {
-		// A written game's rules do not depend on which cheats a table lists.
+	if held != nil {
 		return checkMakeAgainst(held.Verbs, game.ID, facts.Rules.Sides, move, rule)
 	}
-	settings := Settings{Game: game}
-	for _, c := range facts.Cheats {
-		settings.Cheats = append(settings.Cheats, c.Name)
-	}
-	rules, err := rulesOf(settings)
+	rules, err := rulesOf(Settings{Game: game})
 	if err != nil {
 		return fmt.Errorf("%w: game %q cannot be played: %s", ErrBadAnswer, game.ID, err.Error())
 	}
@@ -407,7 +401,7 @@ func joinOr(words []string) string {
 
 // keepPicks is the picks an answer's keep makes of the faces showing: indexes
 // into showing, ascending, never fewer than the game requires.
-func keepPicks(rules tablegame.Rules, showing []int, k *KeepRule) []int {
+func keepPicks(rules diceFacts, showing []int, k *KeepRule) []int {
 	switch {
 	case k.Best != 0:
 		return bestDicePicks(rules, showing, k.Best)
@@ -420,7 +414,7 @@ func keepPicks(rules tablegame.Rules, showing []int, k *KeepRule) []int {
 
 // bestDicePicks keeps the n best dice showing, ties to the lower index, and
 // never fewer than the game requires.
-func bestDicePicks(rules tablegame.Rules, showing []int, n int) []int {
+func bestDicePicks(rules diceFacts, showing []int, n int) []int {
 	if len(showing) == 0 {
 		return nil
 	}
@@ -439,7 +433,7 @@ func bestDicePicks(rules tablegame.Rules, showing []int, n int) []int {
 // KEPT NOTHING IS NOT A MOVE THE GAME HAS: a player must keep at least
 // min(KeepAtLeast, faces showing) dice from every roll (tablegame.Keep
 // refuses fewer), so a guard cannot keep nothing either.
-func keepFacesPicks(rules tablegame.Rules, showing []int, faces []int) []int {
+func keepFacesPicks(rules diceFacts, showing []int, faces []int) []int {
 	if len(showing) == 0 {
 		return nil
 	}
@@ -461,7 +455,7 @@ func keepFacesPicks(rules tablegame.Rules, showing []int, faces []int) []int {
 
 // bestUnkept is the index of the best-scoring die not yet picked, the lower
 // index on a tie.
-func bestUnkept(rules tablegame.Rules, showing []int, picked []bool) int {
+func bestUnkept(rules diceFacts, showing []int, picked []bool) int {
 	best := -1
 	for i, face := range showing {
 		if picked[i] {

@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
@@ -107,16 +106,19 @@ func TestASittingInTheOldShapeIsRefusedByName(t *testing.T) {
 	var old tableplay.SittingData
 	require.NoError(t, json.Unmarshal(raw, &old))
 
+	before, err := json.Marshal(old)
+	require.NoError(t, err)
 	_, err = tableplay.ViewOf(old, allKinds)
 	require.ErrorIs(t, err, handplay.ErrInvalidData)
-	require.ErrorIs(t, err, tablegame.ErrInvalidData)
-	require.ErrorContains(t, err, `"table"`)
+	require.ErrorIs(t, err, tableplay.ErrInvalidData)
+	require.ErrorContains(t, err, "dice settings and no written game", "refused by name: its game is the dice settings")
 	require.ErrorContains(t, err, "old shape")
+	require.ErrorContains(t, err, "set up again from the site")
 	_, err = tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: old, Member: "zed"})
 	require.ErrorContains(t, err, "old shape", "a verb refuses it too, and changes nothing")
 	back, err := json.Marshal(old)
 	require.NoError(t, err)
-	require.JSONEq(t, string(raw), string(back), "it is kept as it was")
+	require.JSONEq(t, string(before), string(back), "it is kept as it was: the refusal changed nothing")
 }
 
 // cloneSitting copies a sitting through its own JSON.
@@ -230,4 +232,37 @@ func (s *WatchSuite) TestAWatchRemadeByATurnIsTheGamesScoreToo() {
 	_, err = tableplay.ViewOf(saved, allKinds)
 	s.Require().NoError(err, "saved and loaded, it is accepted")
 	s.Equal(9, watchOf(s.T(), saved, "ana"), "and the game still holds the re-made total")
+}
+
+// A SITTING SAVED WITH ITS GAME THE DICE SETTINGS is refused by name, never
+// migrated: the table is set up again from the site. The save is a real one, the
+// default hand's, written when a table's game was the dice settings and nothing else
+// had moved (testdata/default-hand.golden.json holds the sitting it ended on).
+func TestASittingSavedWithTheDiceSettingsIsRefusedByNameAndLeftAlone(t *testing.T) {
+	data, _ := dealtAna(t)
+	_, err := tableplay.ViewOf(data, allKinds)
+	require.NoError(t, err, "positive first: a sitting with a written game is read")
+
+	raw, err := os.ReadFile("testdata/default-hand.golden.json")
+	require.NoError(t, err)
+	var doc struct {
+		Data json.RawMessage `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	require.Contains(t, string(doc.Data), `"rules"`, "positive first: the save holds the dice settings")
+	var old tableplay.SittingData
+	require.NoError(t, json.Unmarshal(doc.Data, &old))
+	require.Nil(t, old.Settings.Game.Authored, "and no written game")
+	before, err := json.Marshal(old)
+	require.NoError(t, err)
+
+	_, err = tableplay.ViewOf(old, allKinds)
+	require.ErrorIs(t, err, tableplay.ErrInvalidData)
+	require.ErrorContains(t, err, "dice settings and no written game")
+	require.ErrorContains(t, err, "set up again from the site")
+	_, err = tableplay.Deal(ctx(), &tableplay.DealInput{Data: old, Member: "ana", Host: tableplay.HostOf(nil, openDoor(), nil), Roller: &seeded{state: 1}})
+	require.ErrorIs(t, err, tableplay.ErrInvalidData, "a verb refuses it too")
+	after, err := json.Marshal(old)
+	require.NoError(t, err)
+	require.Equal(t, string(before), string(after), "and changes nothing")
 }

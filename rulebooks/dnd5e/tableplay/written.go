@@ -13,7 +13,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/play/pieces"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
@@ -193,10 +192,15 @@ func WrittenGame(in *WrittenGameInput) (Game, error) {
 		if err != nil {
 			return fail("%v", err)
 		}
-		out.Cup, out.Rules, out.Slots, out.Cheats = true, cup.rules, cup.slots, cup.cheats
+		out.Slots = cup.slots
 	}
 	if err := rules.Check(); err != nil {
 		return Game{}, fmt.Errorf("%w: written game %q: %w", ErrBadSettings, in.ID, err)
+	}
+	if out.hasPieces() {
+		if err := factsOf(out).Rules.check(); err != nil {
+			return fail("%v", err)
+		}
 	}
 
 	return out, nil
@@ -470,9 +474,7 @@ func (b *builder) rules() (handplay.Rules, error) {
 }
 
 type cupRead struct {
-	rules  tablegame.Rules
-	slots  []string
-	cheats []Cheat
+	slots []string
 }
 
 // cup is what the table's cup rules read off a game of pieces, and the table's
@@ -494,15 +496,7 @@ func (b *builder) cup(rules *handplay.Rules) (cupRead, error) {
 	if len(b.w.EachPlayerStarts) != 1 || len(b.w.Pieces) != 1 {
 		return cupRead{}, fmt.Errorf("the table's cup rules play one kind of piece, dealt once to each player")
 	}
-	start := b.w.EachPlayerStarts[0]
-	faces := b.w.Pieces[start.Of].Faces
-	read := cupRead{rules: tablegame.Rules{Dice: start.Pieces, Sides: len(faces), KeepAtLeast: 1}, slots: slices.Clone(b.w.Places[placeKept].Slots)}
-	for _, f := range faces {
-		read.rules.FaceScores = append(read.rules.FaceScores, f.Value)
-	}
-	if b.w.Winner != nil {
-		read.rules.Low = b.w.Winner.Lowest != ""
-	}
+	read := cupRead{slots: slices.Clone(b.w.Places[placeKept].Slots)}
 	if err := b.cupMovesAsPlayed(); err != nil {
 		return cupRead{}, err
 	}
@@ -519,24 +513,12 @@ func (b *builder) cup(rules *handplay.Rules) (cupRead, error) {
 	}
 	var made []game.Score
 	for _, v := range rules.Verbs {
-		m := b.w.Moves[v.Move]
-		if v.Verb == handplay.VerbMove && m.Does.AtLeast != nil {
-			read.rules.KeepAtLeast = *m.Does.AtLeast
-		}
 		if v.Verb != handplay.VerbTurn {
 			continue
 		}
 		if _, taken := b.w.Scores[madeScore(v.Move)]; taken {
 			return cupRead{}, fmt.Errorf("the score %q is the table's own count of the face-turning move %q: name this game's score something else", madeScore(v.Move), v.Move)
 		}
-		cheat := Cheat{Name: v.Move, Kind: cheatKindTurn, Skill: defaultCheatSkill}
-		if m.Asks != nil && m.Asks.Skill != "" {
-			cheat.Skill = m.Asks.Skill
-		}
-		for pool := range m.Pays { // the one pool, already judged to be this move's uses
-			cheat.UsesPerHand = b.w.Scores[pool].Start
-		}
-		read.cheats = append(read.cheats, cheat)
 		made = append(made, game.Score{Name: madeScore(v.Move), PerPlayer: true, PerHand: true})
 	}
 	// The table's own scores sit beside the watch, the made-counts at the end.

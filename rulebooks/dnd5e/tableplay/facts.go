@@ -5,36 +5,45 @@ package tableplay
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
-// gameFacts is what the table's cup code reads off a game of pieces: the dice,
-// the faces' values, which end wins, the fewest dice a keep takes, and the
-// face-turning moves (each a [Cheat]: its skill and its uses).
-//
-// THE ONE READ (rpg-project#1682): for a written game of pieces ([Game.Cup]) the
-// facts are derived from [Game.Authored], the game as written, and nothing else.
-// FALLBACK, deleted with the dice settings: a game with no written form reads them
-// from the settings ([Game.Rules], [Game.Cheats]).
+// diceFacts is what the table's cup code reads of the dice of a game of pieces: how
+// many a seat starts with, how many faces a die has and what each is worth, the
+// fewest dice a keep takes, and which end of the totals wins.
+type diceFacts struct {
+	Dice        int
+	Sides       int
+	KeepAtLeast int
+	FaceScores  []int // FaceScores[f-1] is what face f counts
+	Low         bool  // true: the lowest total wins
+}
+
+// gameFacts is what the table's cup code reads off a game of pieces: the dice, and
+// the face-turning moves (each a [TurnMove]). Both are derived from [Game.Authored],
+// the game as written, and nothing else: no copy of them is saved beside it.
 //
 // It is derived on every call, from a handful of verbs and scores; the callers are
 // per verb, a few times each (a view reads it for each viewer).
 type gameFacts struct {
-	Rules  tablegame.Rules
-	Cheats []Cheat
+	Rules diceFacts
+	Turns []TurnMove
 }
 
-// factsOf is the facts of a game.
+// factsOf is the facts of a game: none for a game with no written form or no pieces.
 func factsOf(g Game) gameFacts {
-	if !g.Cup || g.Authored == nil {
-		return gameFacts{Rules: g.Rules, Cheats: g.Cheats}
+	if g.Authored == nil {
+		return gameFacts{}
 	}
 	rules := g.Authored
-	f := gameFacts{Rules: tablegame.Rules{KeepAtLeast: 1, Low: rules.Play.Winner == game.WinLowest}}
+	if len(rules.Pieces.Sources) == 0 {
+		return gameFacts{}
+	}
+	f := gameFacts{Rules: diceFacts{KeepAtLeast: 1, Low: rules.Play.Winner == game.WinLowest}}
 	if len(rules.Pieces.Start) > 0 {
 		f.Rules.Dice = rules.Pieces.Start[0].Count
 	}
@@ -51,41 +60,57 @@ func factsOf(g Game) gameFacts {
 				f.Rules.KeepAtLeast = v.AtLeast
 			}
 		case handplay.VerbTurn:
-			f.Cheats = append(f.Cheats, cheatOf(rules, v.Move))
+			f.Turns = append(f.Turns, turnMoveOf(rules, v.Move))
 		}
 	}
 
 	return f
 }
 
-// cheatOf is a face-turning move as a cheat: the skill its ask names (the default
-// when it names none) and the start of the score `<move>-uses`, which is its limit.
-func cheatOf(rules *handplay.Rules, move string) Cheat {
-	cheat := Cheat{Name: move, Kind: cheatKindTurn, Skill: defaultCheatSkill}
+// check refuses dice no game can be played with.
+func (d diceFacts) check() error {
+	switch {
+	case d.Dice < 1:
+		return fmt.Errorf("dice %d is below 1", d.Dice)
+	case d.Sides < 2:
+		return fmt.Errorf("sides %d is below 2", d.Sides)
+	case d.KeepAtLeast < 1 || d.KeepAtLeast > d.Dice:
+		return fmt.Errorf("keepAtLeast %d is outside 1..%d", d.KeepAtLeast, d.Dice)
+	case len(d.FaceScores) != d.Sides:
+		return fmt.Errorf("%d face scores for %d sides", len(d.FaceScores), d.Sides)
+	}
+
+	return nil
+}
+
+// turnMoveOf is a face-turning move: the skill its ask names (the default when it
+// names none) and the start of the score `<move>-uses`, which is its limit.
+func turnMoveOf(rules *handplay.Rules, move string) TurnMove {
+	turn := TurnMove{Name: move, Kind: cheatKindTurn, Skill: defaultCheatSkill}
 	for _, m := range rules.Play.Moves {
 		if m.Name != move || m.Ask == nil {
 			continue
 		}
 		var body skillBody
 		if err := json.Unmarshal(m.Ask.Body, &body); err == nil && body.Skill != "" {
-			cheat.Skill = body.Skill
+			turn.Skill = body.Skill
 		}
 	}
 	for _, s := range rules.Play.Scores {
 		if s.Name == usesScore(move) {
-			cheat.UsesPerHand = s.Start
+			turn.UsesPerHand = s.Start
 		}
 	}
 
-	return cheat
+	return turn
 }
 
-// cheatNamed is the facts' cheat of that name.
-func (f gameFacts) cheatNamed(name string) (Cheat, bool) {
-	i := slices.IndexFunc(f.Cheats, func(c Cheat) bool { return c.Name == name })
+// turnNamed is the facts' face-turning move of that name.
+func (f gameFacts) turnNamed(name string) (TurnMove, bool) {
+	i := slices.IndexFunc(f.Turns, func(c TurnMove) bool { return c.Name == name })
 	if i < 0 {
-		return Cheat{}, false
+		return TurnMove{}, false
 	}
 
-	return f.Cheats[i], true
+	return f.Turns[i], true
 }

@@ -9,7 +9,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
@@ -59,7 +58,7 @@ func TestASittingDealtBeforeTheTableKeptAWatchMarkIsRefusedByName(t *testing.T) 
 			old := withoutWatchNext(t, d)
 			_, err := tableplay.ViewOf(old, allKinds)
 			require.ErrorIs(t, err, handplay.ErrInvalidData)
-			require.ErrorIs(t, err, tablegame.ErrInvalidData)
+			require.ErrorIs(t, err, tableplay.ErrInvalidData)
 			require.ErrorContains(t, err, `"watch-next"`, "refused by the score's name")
 			require.ErrorContains(t, err, "old shape")
 			require.ErrorContains(t, err, "not migrated", "with its reason")
