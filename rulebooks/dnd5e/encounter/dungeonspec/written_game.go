@@ -1,0 +1,328 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package dungeonspec
+
+import (
+	"encoding/json"
+	"maps"
+	"slices"
+)
+
+// A WRITTEN GAME (rpg-project#1680, ruling 39): the keys an author writes a
+// game in, whole. Each struct below is one shape of the author's page, its YAML
+// keys the page's and its JSON keys the same, so what compiles is what was
+// written and a host reads the author's own words back.
+//
+// TESTS ARE KEYS, never phrases parsed apart: `{ place: kept, holds: 5 }`, not
+// `kept holds 5`. A move's `does:` holds ONE piece verb. A closed list (a step
+// word, a test shape, a verb, a pick word, a winner or tie word, a receiver
+// word, a request kind) is a field per word, so a word outside it is an
+// unknown key and is refused by name with the words that may be written.
+//
+// CARRIED, NOT PLAYED. This package imports no rulebook and no play package:
+// these structs are its own mirror of the keys, and the deep check of what a
+// game's rules mean runs where the game is built (the session).
+
+// PieceSpec is one kind of piece a game plays with: the faces it can show.
+type PieceSpec struct {
+	Kind  string     `yaml:"kind" json:"kind"`
+	Faces []FaceSpec `yaml:"faces" json:"faces"`
+}
+
+// FaceSpec is one face of a piece: the number written on it, and what it is
+// worth. A value of zero is a value, so it is never left out.
+type FaceSpec struct {
+	Face  int `yaml:"face" json:"face"`
+	Value int `yaml:"value" json:"value"`
+}
+
+// GamePlaceSpec is one place pieces lie: who sees them, how an unseen pile is
+// shown, and the words that name its slots, one for each piece it holds.
+type GamePlaceSpec struct {
+	SeenBy string   `yaml:"seenBy" json:"seenBy"`
+	Show   string   `yaml:"show,omitempty" json:"show,omitempty"`
+	Slots  []string `yaml:"slots,omitempty" json:"slots,omitempty"`
+}
+
+// GameStartSpec is what each player starts with: how many pieces of a kind, in
+// which place.
+type GameStartSpec struct {
+	Pieces int    `yaml:"pieces" json:"pieces"`
+	Of     string `yaml:"of" json:"of"`
+	In     string `yaml:"in" json:"in"`
+}
+
+// ScoreSpec is one named count of a game in progress. Shared is one count for
+// the table, PerPlayer one for each player, neither a count the table keeps
+// each hand; PerHand starts it again each hand, at Start.
+type ScoreSpec struct {
+	Shared    bool `yaml:"shared,omitempty" json:"shared,omitempty"`
+	PerPlayer bool `yaml:"perPlayer,omitempty" json:"perPlayer,omitempty"`
+	PerHand   bool `yaml:"perHand,omitempty" json:"perHand,omitempty"`
+	Start     int  `yaml:"start,omitempty" json:"start,omitempty"`
+}
+
+// TestSpec is one test, a keyed map in one of four shapes: a place's count
+// (`place` with `holds` or `empty`), the players left (`playersLeft`), or a
+// score (`score` with `reaches`). A pointer is a key written; `empty: false`
+// is a test, and a count of zero is a number.
+type TestSpec struct {
+	Place       string `yaml:"place,omitempty" json:"place,omitempty"`
+	Holds       *int   `yaml:"holds,omitempty" json:"holds,omitempty"`
+	Empty       *bool  `yaml:"empty,omitempty" json:"empty,omitempty"`
+	PlayersLeft *int   `yaml:"playersLeft,omitempty" json:"playersLeft,omitempty"`
+	Score       string `yaml:"score,omitempty" json:"score,omitempty"`
+	Reaches     *int   `yaml:"reaches,omitempty" json:"reaches,omitempty"`
+}
+
+// StepSpec is one step of a game: exactly one of its words.
+type StepSpec struct {
+	Open   *OpenSpec   `yaml:"open,omitempty" json:"open,omitempty"`
+	Turns  *TurnsSpec  `yaml:"turns,omitempty" json:"turns,omitempty"`
+	Round  *RoundSpec  `yaml:"round,omitempty" json:"round,omitempty"`
+	Repeat *RepeatSpec `yaml:"repeat,omitempty" json:"repeat,omitempty"`
+	Settle *SettleSpec `yaml:"settle,omitempty" json:"settle,omitempty"`
+}
+
+// OpenSpec is what every player pays to open a hand, and the score it lands in.
+type OpenSpec struct {
+	Cost string `yaml:"cost" json:"cost"`
+	Into string `yaml:"into" json:"into"`
+}
+
+// TurnsSpec gives each player a go: the moves on offer, when a go is done, and
+// when the whole step ends early.
+type TurnsSpec struct {
+	Moves    []string   `yaml:"moves" json:"moves"`
+	DoneWhen []TestSpec `yaml:"doneWhen,omitempty" json:"doneWhen,omitempty"`
+	EndsWhen []TestSpec `yaml:"endsWhen,omitempty" json:"endsWhen,omitempty"`
+}
+
+// RoundSpec gives every player still in one go of the moves on offer.
+type RoundSpec struct {
+	Moves []string `yaml:"moves" json:"moves"`
+}
+
+// RepeatSpec runs its steps again until its tests hold, raising scores by a
+// fixed amount each time they begin again.
+type RepeatSpec struct {
+	Until []TestSpec     `yaml:"until" json:"until"`
+	Raise map[string]int `yaml:"raise,omitempty" json:"raise,omitempty"`
+	Steps []StepSpec     `yaml:"steps" json:"steps"`
+}
+
+// SettleSpec pays out the shared score it names.
+type SettleSpec struct {
+	From string `yaml:"from" json:"from"`
+}
+
+// MoveSpec is one move a player may make.
+type MoveSpec struct {
+	OnYourTurn  bool           `yaml:"onYourTurn,omitempty" json:"onYourTurn,omitempty"`
+	OncePerHand bool           `yaml:"oncePerHand,omitempty" json:"oncePerHand,omitempty"`
+	When        []TestSpec     `yaml:"when,omitempty" json:"when,omitempty"`
+	Does        *DoesSpec      `yaml:"does,omitempty" json:"does,omitempty"`
+	Asks        *AsksSpec      `yaml:"asks,omitempty" json:"asks,omitempty"`
+	Sets        string         `yaml:"sets,omitempty" json:"sets,omitempty"`
+	Pays        map[string]int `yaml:"pays,omitempty" json:"pays,omitempty"`
+	OutBelow    string         `yaml:"outBelow,omitempty" json:"outBelow,omitempty"`
+}
+
+// DoesSpec is what a move does to the pieces: ONE verb (roll, reveal, move or
+// turn), whose value is the place it takes from, and the keys that go with it.
+// Which keys go with which verb is judged where the game is judged.
+type DoesSpec struct {
+	Roll    string `yaml:"roll,omitempty" json:"roll,omitempty"`
+	Reveal  string `yaml:"reveal,omitempty" json:"reveal,omitempty"`
+	Move    string `yaml:"move,omitempty" json:"move,omitempty"`
+	Turn    string `yaml:"turn,omitempty" json:"turn,omitempty"`
+	Into    string `yaml:"into,omitempty" json:"into,omitempty"`
+	Rest    string `yaml:"rest,omitempty" json:"rest,omitempty"`
+	AtLeast *int   `yaml:"atLeast,omitempty" json:"atLeast,omitempty"`
+	Pick    string `yaml:"pick,omitempty" json:"pick,omitempty"`
+	To      []int  `yaml:"to,omitempty" json:"to,omitempty"`
+}
+
+// AsksSpec is what a move asks of the rulebook: the kind of request is the key
+// (a skill, or a save), and its value the word the rulebook reads.
+type AsksSpec struct {
+	Skill string `yaml:"skill,omitempty" json:"skill,omitempty"`
+	Save  string `yaml:"save,omitempty" json:"save,omitempty"`
+}
+
+// OnSpec is one effect: on a moment of a move, for a receiver, give.
+type OnSpec struct {
+	Moment string        `yaml:"moment" json:"moment"`
+	Move   string        `yaml:"move,omitempty" json:"move,omitempty"`
+	To     string        `yaml:"to" json:"to"`
+	Give   *GameGiveSpec `yaml:"give,omitempty" json:"give,omitempty"`
+}
+
+// GameGiveSpec is what an effect gives: a status the site declares.
+type GameGiveSpec struct {
+	Status string `yaml:"status" json:"status"`
+}
+
+// WinnerSpec says which total wins, and of which place it is read: exactly one
+// of Lowest and Highest, whose value is `total`.
+type WinnerSpec struct {
+	Lowest  string `yaml:"lowest,omitempty" json:"lowest,omitempty"`
+	Highest string `yaml:"highest,omitempty" json:"highest,omitempty"`
+	Of      string `yaml:"of,omitempty" json:"of,omitempty"`
+}
+
+// CompiledWrittenGame is a game as its author wrote it, in the author's keys.
+// Every key a game left out is left out of it. The one thing added is the
+// status block an effect gives ([CompiledGive]), so the host that plays the
+// game finds the status where it finds the effect.
+type CompiledWrittenGame struct {
+	Pieces           map[string]PieceSpec     `json:"pieces,omitempty"`
+	Places           map[string]GamePlaceSpec `json:"places,omitempty"`
+	EachPlayerStarts []GameStartSpec          `json:"eachPlayerStarts,omitempty"`
+	Scores           map[string]ScoreSpec     `json:"scores,omitempty"`
+	Steps            []StepSpec               `json:"steps,omitempty"`
+	Moves            map[string]MoveSpec      `json:"moves,omitempty"`
+	On               []CompiledEffect         `json:"on,omitempty"`
+	Winner           *WinnerSpec              `json:"winner,omitempty"`
+	Tie              string                   `json:"tie,omitempty"`
+	ShowBeatSeconds  int                      `json:"showBeatSeconds,omitempty"`
+}
+
+// CompiledEffect is one effect of a written game.
+type CompiledEffect struct {
+	Moment string        `json:"moment"`
+	Move   string        `json:"move,omitempty"`
+	To     string        `json:"to"`
+	Give   *CompiledGive `json:"give,omitempty"`
+}
+
+// CompiledGive is the status an effect gives: its id, and the site's block for
+// it, canonical JSON in the author's words, carried unread (as [CompiledGives]).
+type CompiledGive struct {
+	Status string          `json:"status"`
+	Block  json.RawMessage `json:"block,omitempty"`
+}
+
+// isWritten is whether the game carries any key of the written form.
+func (g GameSpec) isWritten() bool {
+	return len(g.Pieces) != 0 || len(g.Places) != 0 || len(g.EachPlayerStarts) != 0 ||
+		len(g.Scores) != 0 || len(g.Steps) != 0 || len(g.Moves) != 0 || len(g.On) != 0 ||
+		g.Winner != nil || g.Tie != "" || g.ShowBeatSeconds != 0
+}
+
+// writtenGameOf compiles a written game: a copy that shares nothing with the
+// spec ([templatesOf]'s reason), nil for a game that writes none of the keys.
+// Each effect's status carries the site's block for it.
+func writtenGameOf(g GameSpec, statuses map[string]json.RawMessage) *CompiledWrittenGame {
+	if !g.isWritten() {
+		return nil
+	}
+	out := &CompiledWrittenGame{
+		Pieces:           cloneMap(g.Pieces, clonePiece),
+		Places:           cloneMap(g.Places, clonePlace),
+		EachPlayerStarts: slices.Clone(g.EachPlayerStarts),
+		Scores:           maps.Clone(g.Scores),
+		Steps:            cloneSteps(g.Steps),
+		Moves:            cloneMap(g.Moves, cloneMove),
+		Tie:              g.Tie,
+		ShowBeatSeconds:  g.ShowBeatSeconds,
+	}
+	if g.Winner != nil {
+		w := *g.Winner
+		out.Winner = &w
+	}
+	for _, e := range g.On {
+		c := CompiledEffect{Moment: e.Moment, Move: e.Move, To: e.To}
+		if e.Give != nil {
+			c.Give = &CompiledGive{Status: e.Give.Status, Block: slices.Clone(statuses[e.Give.Status])}
+		}
+		out.On = append(out.On, c)
+	}
+
+	return out
+}
+
+// cloneMap copies a map, each value by its own copy; nil for none.
+func cloneMap[V any](in map[string]V, clone func(V) V) map[string]V {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]V, len(in))
+	for k, v := range in {
+		out[k] = clone(v)
+	}
+
+	return out
+}
+
+func clonePiece(p PieceSpec) PieceSpec {
+	p.Faces = slices.Clone(p.Faces)
+
+	return p
+}
+
+func clonePlace(p GamePlaceSpec) GamePlaceSpec {
+	p.Slots = slices.Clone(p.Slots)
+
+	return p
+}
+
+func cloneTests(in []TestSpec) []TestSpec {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]TestSpec, len(in))
+	for i, t := range in {
+		out[i] = TestSpec{Place: t.Place, Score: t.Score, Holds: clonePtr(t.Holds), Empty: clonePtr(t.Empty),
+			PlayersLeft: clonePtr(t.PlayersLeft), Reaches: clonePtr(t.Reaches)}
+	}
+
+	return out
+}
+
+func clonePtr[T any](p *T) *T {
+	if p == nil {
+		return nil
+	}
+	v := *p
+
+	return &v
+}
+
+func cloneSteps(in []StepSpec) []StepSpec {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]StepSpec, len(in))
+	for i, s := range in {
+		out[i] = StepSpec{Open: clonePtr(s.Open), Settle: clonePtr(s.Settle)}
+		if s.Turns != nil {
+			out[i].Turns = &TurnsSpec{Moves: slices.Clone(s.Turns.Moves),
+				DoneWhen: cloneTests(s.Turns.DoneWhen), EndsWhen: cloneTests(s.Turns.EndsWhen)}
+		}
+		if s.Round != nil {
+			out[i].Round = &RoundSpec{Moves: slices.Clone(s.Round.Moves)}
+		}
+		if s.Repeat != nil {
+			out[i].Repeat = &RepeatSpec{Until: cloneTests(s.Repeat.Until),
+				Raise: maps.Clone(s.Repeat.Raise), Steps: cloneSteps(s.Repeat.Steps)}
+		}
+	}
+
+	return out
+}
+
+func cloneMove(m MoveSpec) MoveSpec {
+	m.When = cloneTests(m.When)
+	m.Pays = maps.Clone(m.Pays)
+	m.Asks = clonePtr(m.Asks)
+	if m.Does != nil {
+		d := *m.Does
+		d.AtLeast = clonePtr(d.AtLeast)
+		d.To = slices.Clone(d.To)
+		m.Does = &d
+	}
+
+	return m
+}

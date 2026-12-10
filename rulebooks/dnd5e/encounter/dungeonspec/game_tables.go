@@ -33,6 +33,19 @@ type GameSpec struct {
 	Builtin string `yaml:"builtin,omitempty" json:"builtin,omitempty"`
 	Gives   string `yaml:"gives,omitempty" json:"gives,omitempty"`
 
+	// THE WRITTEN GAME (rpg-project#1680, ruling 39): the keys an author writes
+	// a game in. See written_game.go.
+	Pieces           map[string]PieceSpec     `yaml:"pieces,omitempty" json:"pieces,omitempty"`
+	Places           map[string]GamePlaceSpec `yaml:"places,omitempty" json:"places,omitempty"`
+	EachPlayerStarts []GameStartSpec          `yaml:"eachPlayerStarts,omitempty" json:"eachPlayerStarts,omitempty"`
+	Scores           map[string]ScoreSpec     `yaml:"scores,omitempty" json:"scores,omitempty"`
+	Steps            []StepSpec               `yaml:"steps,omitempty" json:"steps,omitempty"`
+	Moves            map[string]MoveSpec      `yaml:"moves,omitempty" json:"moves,omitempty"`
+	On               []OnSpec                 `yaml:"on,omitempty" json:"on,omitempty"`
+	Winner           *WinnerSpec              `yaml:"winner,omitempty" json:"winner,omitempty"`
+	Tie              string                   `yaml:"tie,omitempty" json:"tie,omitempty"`
+	ShowBeatSeconds  int                      `yaml:"showBeatSeconds,omitempty" json:"showBeatSeconds,omitempty"`
+
 	Dice        int      `yaml:"dice" json:"dice"`
 	Sides       int      `yaml:"sides" json:"sides"`
 	KeepAtLeast int      `yaml:"keepAtLeast" json:"keepAtLeast"`
@@ -95,12 +108,15 @@ var skillKeys = map[string]bool{
 
 // GameTableSpec is one table a site declares under root `gameTables:`.
 type GameTableSpec struct {
-	ID    string         `yaml:"id" json:"id"`
-	Name  string         `yaml:"name" json:"name"`
-	Game  string         `yaml:"game" json:"game"`
-	Pay   string         `yaml:"pay" json:"pay"`
-	Stake string         `yaml:"stake" json:"stake"`
-	Seats []GameSeatSpec `yaml:"seats" json:"seats"`
+	ID    string `yaml:"id" json:"id"`
+	Name  string `yaml:"name" json:"name"`
+	Game  string `yaml:"game" json:"game"`
+	Pay   string `yaml:"pay" json:"pay"`
+	Stake string `yaml:"stake" json:"stake"`
+
+	// Payout is how the table pays out: `pot`, the winners share the pot.
+	Payout string         `yaml:"payout,omitempty" json:"payout,omitempty"`
+	Seats  []GameSeatSpec `yaml:"seats" json:"seats"`
 
 	// Cheats are the names of the game's cheats this table allows. Left out,
 	// none is allowed (rpg-project#1524).
@@ -157,6 +173,10 @@ type CompiledGame struct {
 	// Cheats are the game's cheats, each with its skill filled in, left out
 	// when the game defines none.
 	Cheats []CompiledCheat `json:"cheats,omitempty"`
+
+	// Written is the game as its author wrote it in keys, left out for a game
+	// that writes none ([CompiledWrittenGame]).
+	Written *CompiledWrittenGame `json:"written,omitempty"`
 }
 
 // CompiledCheat is one cheat a game defines: a name, what it does (`turn`),
@@ -178,6 +198,9 @@ type CompiledGameTable struct {
 	Pay   string              `json:"pay"`   // "pot"
 	Stake string              `json:"stake"` // coins as the author wrote them ("2 sp"); the host reads the unit
 	Seats []CompiledTableSeat `json:"seats"`
+
+	// Payout is the table's `payout:`, left out when the table still writes `pay:`.
+	Payout string `json:"payout,omitempty"`
 
 	// Cheats are the names of the game's cheats this table allows, left out
 	// when it allows none.
@@ -226,7 +249,10 @@ func gameTableValues(s *SingleRoomSpec, g *grammar, add errSink) {
 		if _, ok := s.Games[t.Game]; !ok {
 			add(p+".game", fmt.Sprintf("%q is not a game this site declares — add it under `games:`", t.Game))
 		}
-		if t.Pay != "pot" {
+		switch {
+		case t.Payout != "" && t.Payout != "pot":
+			add(p+".payout", fmt.Sprintf("%q is not how a table pays: write `payout: pot`, the winners share the pot", t.Payout))
+		case t.Payout == "" && t.Pay != "pot":
 			add(p+".pay", fmt.Sprintf("%q is not how a table pays: write `pay: pot`, the winners share the pot", t.Pay))
 		}
 		if encounter.CoinsRefusal(t.Stake) != "" {
@@ -293,6 +319,9 @@ func gameValues(id string, game GameSpec, statusIDs map[string]bool, add errSink
 	}
 	if game.Name == "" {
 		add(p+".name", "a game needs a name: the words a player sees")
+	}
+	if game.isWritten() {
+		return
 	}
 	if game.Dice < 1 {
 		add(p+".dice", "a game rolls at least one die: write `dice: 5`")
@@ -370,8 +399,10 @@ func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []
 				KeepAtLeast: spec.KeepAtLeast, FaceScores: slices.Clone(spec.FaceScores),
 				Wins: spec.Wins, Slots: slices.Clone(spec.Slots), RollBeatSeconds: spec.RollBeatSeconds,
 				Cheats: compiledCheats(spec.Cheats), Builtin: spec.Builtin, Gives: gameGivesOf(spec.Gives, statuses),
+				Written: writtenGameOf(spec, statuses),
 			},
 			Pay:     t.Pay,
+			Payout:  t.Payout,
 			Stake:   t.Stake,
 			Seats:   seats,
 			Cheats:  slices.Clone(t.Cheats),
