@@ -43,6 +43,19 @@ func contestRulesWith(t *testing.T, status string) *tableplay.GameRules {
 	return built.Authored
 }
 
+// stopAtOneRules is the built-in's definition with the round itself ending the
+// moment one seat is left: an authored variant (test-side), so both endings of a
+// round stay proven through the session.
+func stopAtOneRules(t *testing.T, status string) *tableplay.GameRules {
+	t.Helper()
+	rules := contestRulesWith(t, status)
+	round := &rules.Play.Steps[1].Steps[0]
+	require.Equal(t, game.StepRound, round.Word, "positive first: the round is where the test goes")
+	round.Until = []game.Test{{Kind: game.TestPlayersLeft, N: 1}}
+
+	return rules
+}
+
 // drunkStatus is the site's declared status and the line that gives it, spliced
 // into the table site: the table gives the status the site declares, never one
 // of its own.
@@ -99,7 +112,9 @@ func newContestScene(t *testing.T) *tableScene {
 // guards are dealt in (their purses are 300 copper, placeholder) or not.
 type contestSeats struct {
 	bob, guards bool
-	// stopAtOne is kept for the scenes that name it: the built-in contest always ends a round the moment one seat is left.
+	// stopAtOne makes the contest the authored variant that ends a round the moment
+	// one seat is left (the round step carries the test). Left off, it is the built-in
+	// as it is, which plays the round out: the survivor still drinks.
 	stopAtOne bool
 	// mark gives the name-only status instead of the one with changes.
 	mark bool
@@ -165,7 +180,7 @@ func (s *tableScene) useTheContest(seats contestSeats) {
 	s.t.Helper()
 	stored := s.sess.byID["sess"]
 	settings := stored.Tables[0].Settings
-	settings.Game = tableplay.Game{ID: "drinking-contest", Name: "The drinking contest (placeholder)", Authored: contestRulesWith(s.t, seats.status())}
+	settings.Game = tableplay.Game{ID: "drinking-contest", Name: "The drinking contest (placeholder)", Authored: rulesFor(s.t, seats)}
 	settings.Cheats = nil
 	purse := currency.Money{}
 	if guards {
@@ -225,4 +240,14 @@ func failEffect(status string) game.Effect {
 		To:      game.ThePlayer,
 		Request: game.Request{Kind: tableplay.KindGiveStatus, Body: []byte(`{"id":"` + status + `"}`)},
 	}
+}
+
+// rulesFor is the rules of the scene's contest: the built-in, or its stop-at-one variant.
+func rulesFor(t *testing.T, seats contestSeats) *tableplay.GameRules {
+	t.Helper()
+	if seats.stopAtOne {
+		return stopAtOneRules(t, seats.status())
+	}
+
+	return contestRulesWith(t, seats.status())
 }
