@@ -354,7 +354,7 @@ func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, 
 		return nil, err
 	}
 
-	origin, bound, err := m.bind(member)
+	origin, bound, err := m.bind(cast, member)
 	if err != nil {
 		return nil, err
 	}
@@ -419,16 +419,38 @@ func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, 
 	return deliver, nil
 }
 
-// bind binds the status to the member as both its user and its recipient, with
-// the source as its origin. It reads only the library: nothing is admitted.
-func (m *giveStatusMachine) bind(member string) (dnd5eEvents.ConditionOrigin, *conditions.BindDefinitionOutput, error) {
+// bind binds the status to the giver as its user and to the member as its
+// recipient, with the source as its origin. It reads only the library: nothing
+// is admitted.
+//
+// # Who keeps it is read from the definition
+//
+// The definition's coordinator role is the whole answer, and binding already
+// gives it: a coordinator that is the USER is the giver, and one that is the
+// RECIPIENT is the member. So a status its author marked as kept by its giver
+// has its own record put on the giver, and every other status is bound as it
+// always was, because the user is never read for it. [GiveStatusInput] carries
+// no word about it.
+//
+// A kept status is refused whole, before anything is admitted or given, when
+// its giver is not a member of the cast with a sheet: the record needs a sheet
+// to sit on, and the member's is not a substitute for it.
+func (m *giveStatusMachine) bind(cast *Participants, member string) (dnd5eEvents.ConditionOrigin, *conditions.BindDefinitionOutput, error) {
 	origin := dnd5eEvents.ConditionOrigin{Ref: m.in.Source, EntityID: m.in.SourceID}
 	bound, err := conditions.BindDefinition(&conditions.BindDefinitionInput{
 		Definitions: m.definitions, DefinitionID: m.in.StatusID,
-		UserID: member, RecipientID: member, ApplicationID: m.in.ApplicationID, Origin: origin,
+		UserID: m.in.SourceID, RecipientID: member, ApplicationID: m.in.ApplicationID, Origin: origin,
 	})
 	if err != nil {
 		return origin, nil, fmt.Errorf("%w: bind status %q: %w", ErrBadAction, m.in.refusalName(), err)
+	}
+	if bound.CoordinatorID != member {
+		if _, ok := cast.Character(bound.CoordinatorID); !ok {
+			if _, ok := cast.Monster(bound.CoordinatorID); !ok {
+				return origin, nil, fmt.Errorf("%w: status %q is kept up by its giver %q, who has no sheet to keep it on",
+					ErrBadAction, m.in.refusalName(), bound.CoordinatorID)
+			}
+		}
 	}
 
 	return origin, bound, nil
@@ -445,7 +467,7 @@ func (m *giveStatusMachine) startOver(cast *Participants, member string) (Step, 
 	if err := m.refuseUnhealable(cast, member); err != nil {
 		return nil, err
 	}
-	_, bound, err := m.bind(member)
+	_, bound, err := m.bind(cast, member)
 	if err != nil {
 		return nil, err
 	}

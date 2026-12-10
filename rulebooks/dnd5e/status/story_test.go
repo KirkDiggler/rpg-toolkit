@@ -438,7 +438,7 @@ func givesSaving(who, statusName, authored string, rounds, turns int, save statu
 
 func givesUntil(who, statusName, authored string, rounds, turns int, save *status.UntilSave) step {
 	return func(b *bench) {
-		in := &status.CompileInput{ID: strings.ToLower(strings.ReplaceAll(statusName, " ", "-")), Status: json.RawMessage(authored)}
+		in := &status.CompileInput{AllowUnreleased: true, ID: strings.ToLower(strings.ReplaceAll(statusName, " ", "-")), Status: json.RawMessage(authored)}
 		if rounds > 0 || turns > 0 || save != nil {
 			in.Until = &status.Until{Rounds: rounds, Save: save}
 		}
@@ -447,7 +447,7 @@ func givesUntil(who, statusName, authored string, rounds, turns int, save *statu
 		}
 		compiled, err := status.Compile(in)
 		require.NoError(b.t, err)
-		said, err := status.Say(&status.SayInput{ID: in.ID, Status: in.Status})
+		said, err := status.Say(&status.SayInput{AllowUnreleased: true, ID: in.ID, Status: in.Status})
 		require.NoError(b.t, err)
 		switch {
 		case rounds > 0 && turns > 0:
@@ -475,10 +475,10 @@ func givesUntil(who, statusName, authored string, rounds, turns int, save *statu
 // kept up by its giver has the giving's own record on the giver.
 func givesFrom(giver, who, statusName, authored string) step {
 	return func(b *bench) {
-		in := &status.CompileInput{ID: strings.ToLower(strings.ReplaceAll(statusName, " ", "-")), Status: json.RawMessage(authored)}
+		in := &status.CompileInput{AllowUnreleased: true, ID: strings.ToLower(strings.ReplaceAll(statusName, " ", "-")), Status: json.RawMessage(authored)}
 		compiled, err := status.Compile(in)
 		require.NoError(b.t, err)
-		said, err := status.Say(&status.SayInput{ID: in.ID, Status: in.Status})
+		said, err := status.Say(&status.SayInput{AllowUnreleased: true, ID: in.ID, Status: in.Status})
 		require.NoError(b.t, err)
 		b.say(0, "%s gives %s %s.", giver, who, compiled.Name)
 		b.say(1, "%s", said.Sentence)

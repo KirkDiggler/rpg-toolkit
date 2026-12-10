@@ -43,7 +43,7 @@ func (s *statusSuite) TestStartsOverOnAStatusWithNoChangesIsRefusedAsIgnoredIs()
 // and the say text says the answer in the label's words.
 func (s *statusSuite) TestTheTableListsBothAnswersAndTheSayTextSaysThem() {
 	var again status.Word
-	for _, w := range status.Words(&status.WordsInput{}).Words {
+	for _, w := range status.AllWords(&status.WordsInput{}).Words {
 		if w.Word == "again" {
 			again = w
 		}

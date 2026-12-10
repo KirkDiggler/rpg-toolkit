@@ -136,11 +136,22 @@ type WordsOutput struct {
 	Words []Word
 }
 
-// Words returns every word an author may write in a status, for a studio to
-// draw from. It is the same table [Compile] reads.
-func Words(_ *WordsInput) *WordsOutput {
+// Words returns every word an author may write in a status AT A SITE, for a
+// studio to draw from: the released words and values only. What is built in the
+// rules and not yet released is on [HeldBackWords] and is in [AllWords].
+func Words(_ *WordsInput) *WordsOutput { return wordsOf(false) }
+
+// AllWords returns the whole table [Compile] reads below the line, the held-back
+// words and values included: for this module's own use (the story bench and the
+// walk tests), never for a studio.
+func AllWords(_ *WordsInput) *WordsOutput { return wordsOf(true) }
+
+func wordsOf(all bool) *WordsOutput {
 	out := &WordsOutput{}
 	for _, entry := range table {
+		if !all && isHeldWord(entry.place, entry.word) {
+			continue
+		}
 		word := Word{
 			Word: entry.word, Place: entry.place, WrittenIn: entry.writtenIn(), Shape: entry.shape, Label: entry.label,
 			Holds: entry.holds, Required: entry.required, RequiredWith: entry.requiredWith, Narrows: entry.word == wordWhen && entry.place == PlaceChange,
@@ -152,6 +163,9 @@ func Words(_ *WordsInput) *WordsOutput {
 			word.Bounds = &Bounds{Min: b.min, Max: b.max, ZeroAllowed: b.zero}
 		}
 		for _, v := range entry.values {
+			if !all && isHeldValue(entry.place, entry.word, v.word) {
+				continue
+			}
 			word.Values = append(word.Values, Value{Word: v.word, Label: v.label, When: slices.Clone(v.when)})
 		}
 		out.Words = append(out.Words, word)
@@ -400,11 +414,23 @@ func lookup(place Place, word string) (entry, bool) {
 	return entry{}, false
 }
 
+// lex is which words a refusal may name: true is the whole table (a caller that
+// works below the line), false the released words only (a site). A refusal that
+// lists the allowed words or values never names one a site may not write.
+type lex bool
+
+// allWords is the whole table, for the places where no site is asking (the
+// story bench's reading of a status the compiler already accepted).
+const allWords lex = true
+
+// shows is whether a refusal may name this word.
+func (l lex) shows(e entry) bool { return bool(l) || !isHeldWord(e.place, e.word) }
+
 // wordsAt lists the words allowed at a place, for a refusal.
-func wordsAt(place Place) string {
+func (l lex) wordsAt(place Place) string {
 	var words []string
 	for _, e := range table {
-		if e.place == place {
+		if e.place == place && l.shows(e) {
 			words = append(words, e.word)
 		}
 	}
@@ -413,10 +439,10 @@ func wordsAt(place Place) string {
 
 // changeKinds lists the words that name a change, for a refusal: every change
 // word but when, which narrows one.
-func changeKinds() string {
+func (l lex) changeKinds() string {
 	var words []string
 	for _, e := range table {
-		if e.place == PlaceChange && e.word != wordWhen {
+		if e.place == PlaceChange && e.word != wordWhen && l.shows(e) {
 			words = append(words, e.word)
 		}
 	}
@@ -425,10 +451,10 @@ func changeKinds() string {
 
 // topWords lists the words a status itself is written with, for a refusal:
 // every word written in the status place, again among them.
-func topWords() string {
+func (l lex) topWords() string {
 	var words []string
 	for _, e := range table {
-		if e.writtenIn() == PlaceStatus {
+		if e.writtenIn() == PlaceStatus && l.shows(e) {
 			words = append(words, e.word)
 		}
 	}
@@ -455,9 +481,12 @@ func (e entry) valueOf(word string) (value, bool) {
 }
 
 // valueWords lists the values a word accepts, for a refusal.
-func (e entry) valueWords() string {
+func (l lex) valueWords(e entry) string {
 	words := make([]string, 0, len(e.values))
 	for _, v := range e.values {
+		if !bool(l) && isHeldValue(e.place, e.word, v.word) {
+			continue
+		}
 		words = append(words, `"`+v.word+`"`)
 	}
 	return strings.Join(words, ", ")

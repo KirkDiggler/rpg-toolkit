@@ -224,7 +224,7 @@ func (s *statusSuite) TestDisadvantageIsSaidAndPublished() {
 	s.Equal("attacks against the holder have disadvantage, only for melee attacks", out.Parts[3].Text)
 
 	var found *status.Word
-	words := status.Words(&status.WordsInput{}).Words
+	words := status.AllWords(&status.WordsInput{}).Words
 	for i := range words {
 		if words[i].Word == "disadvantage" {
 			found = &words[i]

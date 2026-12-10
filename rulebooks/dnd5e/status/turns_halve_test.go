@@ -28,7 +28,7 @@ const (
 )
 
 func (s *statusSuite) compileHalves(doc string, until *status.Until) (*status.CompileOutput, error) {
-	return status.Compile(&status.CompileInput{ID: "drunk", Status: json.RawMessage(doc), Until: until})
+	return status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "drunk", Status: json.RawMessage(doc), Until: until})
 }
 
 func (s *statusSuite) TestCompileWithTurnsHalveAndACountCarriesTheNameOnTheCount() {

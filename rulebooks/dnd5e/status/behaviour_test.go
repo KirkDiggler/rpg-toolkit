@@ -260,7 +260,7 @@ func (s *statusSuite) cannotMove(w *world, i int) *conditions.CannotMoveOutput {
 func (s *statusSuite) TestTheFeastGivesItsChangesAndOneHeal() {
 	const feast = `{"name":"Feasted","changes":[{"max_hit_points":2},{"initiative":1}],` +
 		`"when_given":[{"heal":2}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`
-	compiled, err := status.Compile(&status.CompileInput{ID: "feasted", Status: json.RawMessage(feast)})
+	compiled, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "feasted", Status: json.RawMessage(feast)})
 	s.Require().NoError(err)
 	s.Equal([]status.WhenGivenAct{{Kind: status.WhenGivenHeal, Amount: 2}}, compiled.WhenGiven)
 	s.NotContains(string(compiled.Library), "heal", "a when_given act is not an effect part")
@@ -275,7 +275,7 @@ func (s *statusSuite) TestTheFeastGivesItsChangesAndOneHeal() {
 		"missing": strings.Replace(feast, `"when_given":[{"heal":2}],`, ``, 1),
 		"empty":   strings.Replace(feast, `[{"heal":2}]`, `[]`, 1),
 	} {
-		out, err := status.Compile(&status.CompileInput{ID: "feasted", Status: json.RawMessage(doc)})
+		out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "feasted", Status: json.RawMessage(doc)})
 		s.Require().NoError(err, name)
 		s.Empty(out.WhenGiven, "%s when_given returns no acts", name)
 	}
@@ -284,7 +284,7 @@ func (s *statusSuite) TestTheFeastGivesItsChangesAndOneHeal() {
 // compile is a status named Probe with one change and one rule.
 func (s *statusSuite) compile(change, rule string) *status.CompileOutput {
 	doc := `{"name":"Probe","changes":[` + change + `],"maintenance":[` + rule + `],"again":"ignored"}`
-	out, err := status.Compile(&status.CompileInput{ID: "probe", Status: json.RawMessage(doc)})
+	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "probe", Status: json.RawMessage(doc)})
 	s.Require().NoError(err, doc)
 	return out
 }

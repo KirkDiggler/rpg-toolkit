@@ -17,6 +17,9 @@ import (
 type SayInput struct {
 	ID     string
 	Status json.RawMessage
+	// AllowUnreleased is [CompileInput.AllowUnreleased]: Say refuses a held-back
+	// word exactly as Compile does unless the caller works below the line.
+	AllowUnreleased bool
 }
 
 // SaidPart is one row of a status, said.
@@ -47,14 +50,14 @@ type SayOutput struct {
 func Say(in *SayInput) (*SayOutput, error) {
 	var compile *CompileInput
 	if in != nil {
-		compile = &CompileInput{ID: in.ID, Status: in.Status}
+		compile = &CompileInput{ID: in.ID, Status: in.Status, AllowUnreleased: in.AllowUnreleased}
 	}
 	compiled, err := Compile(compile)
 	if err != nil {
 		return nil, err
 	}
 	// Compile accepted it, so every decode below is of a document it judged.
-	top, err := object(in.Status, "the status", PlaceStatus)
+	top, err := allWords.object(in.Status, "the status", PlaceStatus)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +103,7 @@ func Say(in *SayInput) (*SayOutput, error) {
 	}
 	if raw, ok := top[wordKeptBy]; ok {
 		kept, _ := lookup(PlaceStatus, wordKeptBy)
-		v, err := oneOf(kept, raw, wordKeptBy)
+		v, err := allWords.oneOf(kept, raw, wordKeptBy)
 		if err != nil {
 			return nil, err
 		}
@@ -112,7 +115,7 @@ func Say(in *SayInput) (*SayOutput, error) {
 		// A mark that does not say: a second giving finds it already held.
 		written = jsontext.Value(`"` + string(AgainIgnored) + `"`)
 	}
-	v, err := oneOf(again, written, wordAgain)
+	v, err := allWords.oneOf(again, written, wordAgain)
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +167,7 @@ func sayRow(place Place, raw jsontext.Value) (string, error) {
 		}
 		return e.label, nil
 	}
-	fields, err := object(raw, "entry", place)
+	fields, err := allWords.object(raw, "entry", place)
 	if err != nil {
 		return "", err
 	}
@@ -192,7 +195,7 @@ func sayRow(place Place, raw jsontext.Value) (string, error) {
 // sayWhens says a when object: each when word's value label, in the table's
 // order, joined with "and".
 func sayWhens(place Place, raw jsontext.Value) (string, error) {
-	fields, err := object(raw, "when", place)
+	fields, err := allWords.object(raw, "when", place)
 	if err != nil {
 		return "", err
 	}
@@ -232,7 +235,7 @@ func sayWord(e entry, raw jsontext.Value) (string, error) {
 	case ShapeEntries:
 		// An object of the words of the place it holds: each word's value fills
 		// its own {word} in the label.
-		fields, err := object(raw, e.word, e.holds)
+		fields, err := allWords.object(raw, e.word, e.holds)
 		if err != nil {
 			return "", err
 		}
@@ -253,7 +256,7 @@ func sayWord(e entry, raw jsontext.Value) (string, error) {
 		}
 		return said, nil
 	case ShapeOneOf:
-		v, err := oneOf(e, raw, e.word)
+		v, err := allWords.oneOf(e, raw, e.word)
 		if err != nil {
 			return "", err
 		}
@@ -267,7 +270,7 @@ func sayWord(e entry, raw jsontext.Value) (string, error) {
 		for _, word := range words {
 			v, ok := e.valueOf(word)
 			if !ok {
-				return "", refuse(e.word, "%s: %q is not one of: %s", e.word, word, e.valueWords())
+				return "", refuse(e.word, "%s: %q is not one of: %s", e.word, word, allWords.valueWords(e))
 			}
 			said = append(said, v.label)
 		}
@@ -287,7 +290,7 @@ func upperFirst(s string) string {
 // isHalving reports whether a maintenance entry is the turns_halve_when_given
 // rule, which halves a count and does not end the status.
 func isHalving(place Place, raw jsontext.Value) bool {
-	fields, err := object(raw, "entry", place)
+	fields, err := allWords.object(raw, "entry", place)
 	if err != nil {
 		return false
 	}
