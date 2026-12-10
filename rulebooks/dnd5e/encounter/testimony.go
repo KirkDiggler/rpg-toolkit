@@ -82,6 +82,19 @@ type SightTestimony struct {
 	// Empty means no explicit default was captured, including legacy payloads.
 	DefaultActivityRef string
 
+	// StatusActivityRef is the body activity the subject's statuses said its
+	// body was doing at the instant of sight, as the host reported it through
+	// [StatusShows]. Empty means none, including a host that never answered and
+	// legacy payloads. It is a SIGHT fact and is delivered to the observer; it
+	// sits beside DefaultActivityRef and never replaces it, which stays what the
+	// author set. Which of the two a screen plays is the screen's.
+	StatusActivityRef string
+
+	// StatusVisualRefs are the visuals the subject's statuses had drawn on it at
+	// the instant of sight, in the order the host reported them, delivered like
+	// StatusActivityRef. Empty means none; a present key is never an empty list.
+	StatusVisualRefs []string
+
 	// MaterialChannels is the observed visual intent, never newer live settings.
 	// Absence retains authored defaults, including legacy testimony.
 	MaterialChannels []MaterialChannelAdjustment
@@ -161,6 +174,8 @@ type sightWire struct {
 	State              string                          `json:"state,omitempty"`
 	AppearanceRef      string                          `json:"appearance_ref,omitempty"`
 	DefaultActivityRef string                          `json:"default_activity_ref,omitempty"`
+	StatusActivityRef  string                          `json:"status_activity_ref,omitempty"`
+	StatusVisualRefs   []string                        `json:"status_visual_refs,omitempty"`
 	MaterialChannels   []MaterialChannelAdjustmentData `json:"material_channels,omitempty"`
 	X                  *float64                        `json:"x,omitempty"`
 	Y                  *float64                        `json:"y,omitempty"`
@@ -193,6 +208,8 @@ const (
 	sightFieldDefaultActivityRef
 	sightFieldHoldsDoor
 	sightFieldMaterialChannels
+	sightFieldStatusActivityRef
+	sightFieldStatusVisualRefs
 )
 
 // sightFieldSet is the keys one payload carries.
@@ -211,7 +228,8 @@ var sightPayloadFields = map[string]sightField{
 	"conditions": sightFieldConditions, "appearance_ref": sightFieldAppearanceRef,
 	"facing": sightFieldFacing, "heading": sightFieldHeading,
 	"default_activity_ref": sightFieldDefaultActivityRef, "holds_door": sightFieldHoldsDoor,
-	"material_channels": sightFieldMaterialChannels,
+	"material_channels":   sightFieldMaterialChannels,
+	"status_activity_ref": sightFieldStatusActivityRef, "status_visual_refs": sightFieldStatusVisualRefs,
 }
 
 // EncodeSightTestimony encodes sight testimony in the canonical tagged wire
@@ -223,6 +241,12 @@ func EncodeSightTestimony(testimony SightTestimony) ([]byte, error) {
 		return nil, err
 	}
 	if err := validateDefaultActivityRef(testimony.DefaultActivityRef); err != nil {
+		return nil, err
+	}
+	if err := validateStatusActivityRef(testimony.StatusActivityRef); err != nil {
+		return nil, err
+	}
+	if err := validateStatusVisualRefs(testimony.StatusVisualRefs); err != nil {
 		return nil, err
 	}
 	if err := validateMaterialChannels(testimony.MaterialChannels); err != nil {
@@ -239,7 +263,8 @@ func EncodeSightTestimony(testimony SightTestimony) ([]byte, error) {
 		x, y := testimony.Position.X, testimony.Position.Y
 		wire := sightWire{State: string(testimony.State), X: &x, Y: &y, Down: testimony.Down, BlocksMovement: testimony.BlocksMovement, AppearanceRef: testimony.AppearanceRef, Facing: testimony.Facing,
 			Heading: testimony.Heading, DefaultActivityRef: testimony.DefaultActivityRef, HoldsDoor: string(testimony.HoldsDoor),
-			MaterialChannels: materialChannelsData(testimony.MaterialChannels)}
+			MaterialChannels:  materialChannelsData(testimony.MaterialChannels),
+			StatusActivityRef: testimony.StatusActivityRef, StatusVisualRefs: testimony.StatusVisualRefs}
 		if testimony.Equipment != nil {
 			wire.Equipment = &handsWire{
 				MainHand: testimony.Equipment.MainHand,
@@ -263,6 +288,12 @@ func EncodeSightTestimony(testimony SightTestimony) ([]byte, error) {
 		}
 		if testimony.DefaultActivityRef != "" {
 			return nil, asInvalidData(fmt.Errorf("unknown location cannot carry default activity"))
+		}
+		if testimony.StatusActivityRef != "" {
+			return nil, asInvalidData(fmt.Errorf("unknown location cannot carry a status activity"))
+		}
+		if len(testimony.StatusVisualRefs) > 0 {
+			return nil, asInvalidData(fmt.Errorf("unknown location cannot carry status visuals"))
 		}
 		if testimony.Position != (spatial.Position{}) {
 			return nil, asInvalidData(fmt.Errorf("unknown location cannot carry a position"))
@@ -402,6 +433,8 @@ func DecodeSightTestimony(payload []byte) (SightTestimony, bool) {
 	facingPresent := present.has(sightFieldFacing)
 	headingPresent := present.has(sightFieldHeading)
 	holdsPresent := present.has(sightFieldHoldsDoor)
+	statusActivityPresent := present.has(sightFieldStatusActivityRef)
+	statusVisualsPresent := present.has(sightFieldStatusVisualRefs)
 	// A present key must name a door: "holds_door": "" claims a hold and
 	// names none.
 	if holdsPresent && wire.HoldsDoor == "" {
@@ -421,6 +454,15 @@ func DecodeSightTestimony(payload []byte) (SightTestimony, bool) {
 		return SightTestimony{}, false
 	}
 	if activityPresent && (wire.DefaultActivityRef == "" || validateDefaultActivityRef(wire.DefaultActivityRef) != nil) {
+		return SightTestimony{}, false
+	}
+	// A status key is written only when something is shown, so a present key
+	// must name something that is well formed: an empty id or an empty list
+	// claims a showing and shows none.
+	if statusActivityPresent && (wire.StatusActivityRef == "" || validateStatusActivityRef(wire.StatusActivityRef) != nil) {
+		return SightTestimony{}, false
+	}
+	if statusVisualsPresent && (len(wire.StatusVisualRefs) == 0 || validateStatusVisualRefs(wire.StatusVisualRefs) != nil) {
 		return SightTestimony{}, false
 	}
 
@@ -465,6 +507,8 @@ func DecodeSightTestimony(payload []byte) (SightTestimony, bool) {
 			Conditions:         held,
 			AppearanceRef:      wire.AppearanceRef,
 			DefaultActivityRef: wire.DefaultActivityRef,
+			StatusActivityRef:  wire.StatusActivityRef,
+			StatusVisualRefs:   wire.StatusVisualRefs,
 			MaterialChannels:   cloneMaterialChannels(channels),
 			Facing:             wire.Facing,
 			Heading:            wire.Heading,
@@ -473,7 +517,8 @@ func DecodeSightTestimony(payload []byte) (SightTestimony, bool) {
 		// Nobody in view has a position, a standing, hands or conditions to
 		// observe.
 		if xPresent || yPresent || downPresent || equipmentPresent || blocksPresent || conditionsPresent || appearancePresent ||
-			facingPresent || headingPresent || activityPresent || holdsPresent || channelsPresent {
+			facingPresent || headingPresent || activityPresent || holdsPresent || channelsPresent ||
+			statusActivityPresent || statusVisualsPresent {
 			return SightTestimony{}, false
 		}
 		return SightTestimony{State: LocationUnknown}, true
