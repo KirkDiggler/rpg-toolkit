@@ -400,7 +400,7 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 				continue
 			}
 			move.Sends = cheatKindTurn
-			move.Pieces, move.Faces, _ = turnTargets(hand, string(member), data.Settings.Game.Rules.Sides)
+			move.Pieces, move.Faces, _ = table.TurnTargets(member, name)
 			move.Skill = cheat.Skill
 			if move.Skill == "" {
 				move.Skill = defaultCheatSkill

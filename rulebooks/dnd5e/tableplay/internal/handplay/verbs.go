@@ -273,6 +273,70 @@ func (t *Table) sidesOf(p pieces.Piece) int {
 	return 0
 }
 
+// TurnTargets is what a turn move accepts now, read from [Table.TurnOf] so that
+// what is offered is exactly what it takes: the pieces it may turn (counting
+// from 0: every piece for pick any, the one piece the pick chooses for highest
+// and lowest) and the faces (counting from 1) it may turn them to: the move's
+// own list in its order, or every face the pieces have, less any a piece
+// refuses. A die may be turned to the face it already shows when that face is
+// listed. Any listed piece to any listed face is accepted; nothing else is. Empty
+// when no piece is there to turn; ErrNotNow when no hand is open.
+func (t *Table) TurnTargets(player core.EntityID, move string) (pcs, faces []int, err error) {
+	v, ok := t.verbs[move]
+	if !ok || v.Verb != VerbTurn {
+		return nil, nil, fmt.Errorf("%w: %q is not a turn", ErrBadRules, move)
+	}
+	if t.board == nil {
+		return nil, nil, notNow("no hand is open")
+	}
+	held, err := t.board.Pieces(&pieces.PiecesInput{Player: player, Place: v.From[0]})
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(held) == 0 {
+		return nil, nil, nil
+	}
+	candidates := slices.Clone(v.Faces)
+	if len(candidates) == 0 {
+		most := 0
+		for _, src := range t.rules.Pieces.Sources {
+			most = max(most, len(src.Faces))
+		}
+		for f := 1; f <= most; f++ {
+			candidates = append(candidates, f)
+		}
+	}
+	var indexes []int
+	if v.Pick == PickAny {
+		for i := range held {
+			indexes = append(indexes, i)
+		}
+	} else if i, _, err := t.TurnOf(player, move, 0, candidates[0]); err == nil {
+		indexes = []int{i}
+	}
+	for _, i := range indexes {
+		var ok []int
+		for _, f := range candidates {
+			if _, _, err := t.TurnOf(player, move, i, f); err == nil {
+				ok = append(ok, f)
+			}
+		}
+		if len(ok) == 0 {
+			continue
+		}
+		if pcs == nil {
+			faces = ok
+		} else {
+			faces = slices.DeleteFunc(faces, func(f int) bool { return !slices.Contains(ok, f) })
+		}
+		pcs = append(pcs, i)
+	}
+	if len(faces) == 0 {
+		return nil, nil, nil
+	}
+	return pcs, faces, nil
+}
+
 // valueOf is the value of the face a piece shows.
 func (t *Table) valueOf(p pieces.Piece) int {
 	for _, src := range t.rules.Pieces.Sources {

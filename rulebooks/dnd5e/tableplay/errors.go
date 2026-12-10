@@ -40,8 +40,8 @@ var (
 	// ErrAlreadyWatching is returned when the member has already watched this hand.
 	ErrAlreadyWatching = errors.New("dnd5e tableplay: already watching this hand")
 	// ErrAlreadyTurned is returned when the member has used the cheat as many
-	// times this hand as the game allows (the cheat's UsesPerHand, when one is
-	// written; with none there is no limit and it is never returned).
+	// times this hand as the game allows (the game's `<name>-uses` score, when the game
+	// holds one; with none there is no limit and it is never returned).
 	ErrAlreadyTurned = errors.New("dnd5e tableplay: already turned a die this hand")
 	// ErrCheatNotAllowed is returned when the table allows no cheat of the kind asked.
 	ErrCheatNotAllowed = errors.New("dnd5e tableplay: this table allows no such cheat")

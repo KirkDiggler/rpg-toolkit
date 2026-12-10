@@ -13,38 +13,41 @@ import (
 // leave a sitting in (a ready hand with one seat in it).
 func RulesOf(s Settings) (handplay.Rules, error) { return rulesOf(s) }
 
-// WithMade is a sitting whose game counts n of the cheat made by member this
-// hand, for a test that must show a seat's flags without playing out the hand
-// that made them. It panics on a sitting that cannot be loaded.
+// WithMade is a sitting whose game counts n of every cheat the table allows made
+// by member this hand, for a test that must show a seat's flags without playing
+// out the hand that made them. It panics on a sitting that cannot be loaded.
 func WithMade(data SittingData, member string, n int) SittingData {
 	w, err := load(data)
 	if err != nil {
 		panic(err)
 	}
-	cheat, ok := allowedCheat(w.data.Settings)
-	if !ok {
+	allowed := allowedCheats(w.data.Settings)
+	if len(allowed) == 0 {
 		panic("tableplay: WithMade needs a table that allows a cheat")
 	}
-	if _, err := w.table.AddToScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: madeScore(cheat.Name), Amount: n}); err != nil {
-		panic(err)
+	for _, cheat := range allowed {
+		if _, err := w.table.AddToScore(&handplay.AddToScoreInput{Player: core.EntityID(member), Score: madeScore(cheat.Name), Amount: n}); err != nil {
+			panic(err)
+		}
 	}
 
 	return w.save()
 }
 
-// AnyMade says whether any seat of the game has made a cheat this hand.
+// AnyMade says whether any seat of the game has made any face-turning move this hand.
 func AnyMade(data SittingData) bool {
 	w, err := load(data)
 	if err != nil {
 		panic(err)
 	}
-	cheat, ok := allowedCheat(w.data.Settings)
-	if !ok || !w.handOpen() {
+	if !w.handOpen() {
 		return false
 	}
-	for _, seat := range w.data.Seats {
-		if n, err := w.table.Score(madeScore(cheat.Name), seat); err == nil && n > 0 {
-			return true
+	for _, cheat := range allowedCheats(w.data.Settings) {
+		for _, seat := range w.data.Seats {
+			if n, err := w.table.Score(madeScore(cheat.Name), seat); err == nil && n > 0 {
+				return true
+			}
 		}
 	}
 

@@ -27,7 +27,7 @@ import (
 // watch; it says something.
 
 // TurnWorst turns the worst-scoring die rolled to the best-scoring face, once
-// per ask, within the cheat's UsesPerHand. Ties between dice go to the lower
+// per ask, within the game's `<name>-uses` score. Ties between dice go to the lower
 // index, ties between faces to the lower face, and a die already as good as
 // the best face is nothing to improve: no turn, no roll, no trace.
 const TurnWorst = "worst"
