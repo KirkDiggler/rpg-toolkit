@@ -72,7 +72,7 @@ func TestACreatureThatAlreadyHoldsTheStatusIsNotRefusedOrFolded(t *testing.T) {
 	_, err = s.drink("alice", 3)
 	require.NoError(t, err, "Would said yes, so the move was made")
 
-	require.Len(t, stepsOfKind(tableActs(t, s.mgr, "alice"), tableplay.StepFolded), 1, "her failed save stands: she is out as any seat is")
+	require.Len(t, stepsOfKind(tableActs(t, s.mgr, "alice"), tableplay.StepOut), 1, "her failed save stands: she is out as any seat is")
 	nothing := recordStepsOf(t, s, tableplay.StepNothingApplied)
 	require.Len(t, nothing, 1, "the table records that nothing was applied")
 	require.Empty(t, recordStepsOf(t, s, tableplay.StepStatusRefused), "and it is no refusal")
