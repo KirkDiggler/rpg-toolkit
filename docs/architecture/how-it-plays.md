@@ -139,7 +139,7 @@ Why this is drawn now, before it runs:
 
 ---
 
-## UC-3 — A player palms a die at a table · SHIPPED @ rules v0.298.7 / session v0.276.16 / protos v0.1.315
+## UC-3 — A player palms a die at a table · SHIPPED @ toolkit main (rpg-api dev serves rules v0.298.4 / session v0.276.14)
 
 Lady's Favor, written at a site. Alice's roll is under her cup and she palms one die. `palm` is the game's own move, written `does: { turn: cup, pick: any, to: [3, 1] }`, `asks: { skill: sleight-of-hand }`, `pays: { palm-uses: 1 }`. The structural map of the same path is [table-games.md](components/table-games.md).
 
@@ -159,9 +159,9 @@ sequenceDiagram
     S->>T: Turn(data, member, move, index, face, host)
     T->>E: load: rulesOf, then handplay.Load (rules built once)
     T->>T: refuseSeat; the cup is hers (ErrNoCup); cheatNamed("palm")
-    T->>T: mayCheat: a use is left this hand
+    T->>T: mayCheat: her palm-made count is under palm-uses' start (no limit with no such score)
     T->>E: checkTurn → Table.TurnOf judges the die and the face (nothing rolled, nothing paid)
-    T->>H: Would(pay: one use of palm-uses)
+    T->>H: Would(pay: one use of palm-uses) — asked only when the game writes that score
     T->>E: openAsk(palm) → carryOut → pieces Board.Turn sets the face; the game waits on the ask
     T->>H: Do(pay) → tableDoor.Pay → resolution.Pay spends the use from the game's pool
     T->>H: Read(skill_check: sleight-of-hand), at disadvantage if she watches → tableChecker.RollSkill
@@ -169,9 +169,11 @@ sequenceDiagram
     opt she watches and this is her first palm of the hand
         T->>H: Read(remake_at_disadvantage) — her standing watch is made again, worse
     end
+    T->>E: AddToScore(palm-made) — the count mayCheat reads, and a later watch reads
     T->>H: compare: each other seat's watch score, or Read(passive_score: perception)
-    T-->>S: steps: turned (Alice alone), compared (record only), spotted (each player who beat it)
-    T->>T: a guard who beat it is told caught (tell)
+    T->>T: record the steps: turned (Alice alone), compared (record only), spotted (each player who beat it)
+    T->>T: a guard who beat it is told caught (tell), inside the verb
+    T-->>S: TurnOutput — the steps come back together, in this order, with the data and wallets
     S->>S: apply wallets, save the sitting and sheets, record table_step beats by audience
     S-->>API: TableMoveOutput{Table: Alice's view, Offers: Alice's moves}
     API-->>W: TableMoveResponse (tableconv) — and each step on the act stream as a TableStepAct
@@ -181,15 +183,21 @@ What each hop proves:
 
 - **6–9: every refusal comes before any roll or payment.** These are the seat, the cup, the move's name, uses left, and the die and face. `Table.TurnOf` is the one rule for a turn: the offer, the judgement before the roll and the turn itself all read it. The Door is asked "would you?" before the face moves.
 - **10–12: the face turns, then the use is paid, then the skill is rolled.** A `Do` holds until the verb returns, and is dropped if the verb fails. A palm never hands anyone a second roll.
-- **12, 14: watching costs the cheat.** A palm made while watching is rolled at disadvantage. The standing watch is made again, worse, on the first palm of the hand. This is the table's rule for any face-turning move, not the author's word.
-- **16–17: who is told what.** The turned step goes to Alice alone. The compare is kept, told to no client. Each player whose score beat the palm is told, naming Alice; Alice is never told who caught her. A tie goes to the cheater.
-- **19–20: the server judges, the clients copy.** rpg-api passes the move's name as sent. The web sends the name its offer gave.
+- **7, 9, 11: a use is paid only when the game counts uses.** With a `palm-uses` score, each palm pays one use through the Door, up to the score's start. With no such score, a palm is free and unlimited.
+- **12, 14, 15: watching and palming cost each other.**
+  - A palm made while watching is rolled at disadvantage.
+  - The standing watch is made again, worse, on the first palm of the hand.
+  - A watch made after a palm in the same hand is rolled at disadvantage; it reads the count added at 15.
+
+  These are the table's rules for any face-turning move, not the author's words.
+- **17–19: who is told what.** The turned step goes to Alice alone. The compare is kept, told to no client. Each player whose score beat the palm is told, naming Alice; Alice is never told who caught her. A tie goes to the cheater. A guard who beat it is told `caught` through the teller before the verb returns.
+- **21–22: the server judges, the clients copy.** rpg-api passes the move's name as sent. The web sends the name its offer gave.
 
 ---
 
-## UC-4 — A drinker fails a save · SHIPPED @ rules v0.298.7 / session v0.276.16 / protos v0.1.315
+## UC-4 — A drinker fails a save · SHIPPED @ toolkit main (rpg-api dev serves rules v0.298.4 / session v0.276.14)
 
-The drinking contest, written at a site. It has no pieces. Its one move is `drink: { onYourTurn: true, asks: { save: constitution }, sets: drinks, outBelow: dc }`, and its effect is `on: [{ moment: ask_failed, move: drink, to: the_player, give: { status: tipsy } }]`. The table has no code for this game: the verb `Play` makes any move a game of this kind offers.
+The drinking contest, written at a site. It has no pieces. Its one move is `drink: { onYourTurn: true, asks: { save: constitution }, sets: drinks, outBelow: dc }`, and its effect is `on: [{ moment: ask_failed, move: drink, to: the_player, give: { status: tipsy } }]`. The table has no code for this game. It plays on the verb `Play`, which makes any move this kind of game offers, and on table code every game shares.
 
 ```mermaid
 sequenceDiagram
@@ -203,17 +211,20 @@ sequenceDiagram
 
     W->>API: TableMoveRequest{play: {move: "drink"}}
     API->>S: TableMoveInput{Kind: play, Move: "drink"}
+    S->>S: lock the run, load the sitting, build tableHost (Door, Checker, statuses)
     S->>T: Play(data, member, move, host)
     T->>T: refuseSeat; he is in the hand; mayPlay: the game offers "drink" to him now
     T->>H: wouldEffects: Would(give_status: tipsy) — before any roll
     T->>E: openAsk(drink) — the game waits on the ask
     T->>H: Read(saving_throw: constitution) → tableChecker.RollSave → resolution.RollSave
-    T-->>S: step saved (everyone: seat, move, total); save_working (Bram alone)
+    T->>T: record the steps: saved (everyone: seat, move, total); save_working (Bram alone)
     T->>E: Answer(total) → below dc: ask_failed, then he is out
-    T-->>S: step out (everyone)
-    T->>H: doEffects: Do(give_status: tipsy) → tableStatuses.give → askStatus
-    T->>E: finish: the go passes; the round goes on; with one left, the kitty is settled
-    S->>S: save, record table_step beats by audience
+    T->>T: record the step: out (everyone)
+    T->>H: doEffects, because the failed save put him out: Do(give_status: tipsy) → tableStatuses.give → askStatus
+    T->>E: finish → playAuthored: each guard whose turn follows is told his turn and drinks, with his own save and steps, and the status if he fails
+    T->>E: the hand ends: with one left, settleIfReady settles the kitty; with none left, the engine voids the hand (HandVoided) and the kitty carries
+    T-->>S: PlayOutput — the steps come back together, in this order, with the data and wallets
+    S->>S: apply wallets, save the sitting and sheets, record table_step beats by audience
     S-->>API: TableMoveOutput{Table: Bram's view, Offers}
     API-->>W: TableMoveResponse; steps as TableStepActs
     Note over W,H: Next hand, his drink is a save at disadvantage — when the site's tipsy writes `disadvantage: saves`.<br/>The rulebook reads the held status inside resolution.RollSave; the table asks nothing new.
@@ -221,10 +232,12 @@ sequenceDiagram
 
 What each hop proves:
 
-- **5: a change is asked before the roll.** If the host would not give the status, the move is refused with nothing rolled.
-- **7–8: the total is public and the working is private.** Everyone sees the seat, the move and the total. Only the roller sees the working. For a guard the working is record only.
-- **9–10: the game judges, not the table.** `outBelow: dc` is the game's own rule. The table records what the game did.
-- **11: a status is a request like any other.** The table never builds a status. It asks the host, which asks the rulebook. A host that refuses after the roll does not undo the failed save: the save stands, and the record says why.
+- **6: a change is asked before the roll.** If the host would not give the status, the move is refused with nothing rolled.
+- **8–9: the total is public and the working is private.** Everyone sees the seat, the move and the total. Only the roller sees the working. For a guard the working is record only.
+- **10–11: the game judges, not the table.** `outBelow: dc` is the game's own rule. The table records what the game did.
+- **12: a status is a request like any other, and the table gives one shape of effect.** The table never builds a status. It asks the host, which asks the rulebook. It gives an effect only for `ask_failed` to `the_player`, once the failed ask has put the seat out. A host that refuses after the roll does not undo the failed save: the save stands, and the record says why.
+- **13: the guards drink inside Bram's request.** A game with no pieces has no cup to wait under, so each guard's go is played inside the verb. Each guard makes the first move the game offers him that the table can make.
+- **14: when every seat fails in one round, nobody wins.** The hand is voided and the kitty carries to the next hand.
 - **Next hand:** the disadvantage comes from the status on Bram's sheet. Neither the game nor the table knows of it. It is pinned by `TestAStatusAGameGivesRollsTheNextTableSaveAtDisadvantage` (`session/table_game_given_effect_test.go`).
 
 ---

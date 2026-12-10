@@ -129,7 +129,7 @@ A verb returns its **steps**, in the order they happened. Each step says who is 
 
 ### 11. The web draws it
 
-The table panel (`TablePanel.tsx`, `TableView.tsx`, `TableSeats.tsx`) draws the table as it came. `tableOffers.ts` turns each offer into a control. `useTableMove` sends the move. A face-turning move opens the face picker (`useTurnPicker.ts`) and sends `turn` with the move's name.
+The table panel (`TablePanel.tsx`, `TableView.tsx`, `TableSeats.tsx`) draws the table as it came. `tableOffers.ts` turns each offer into a control. `useTableMove` (`src/api/useTableMove.ts`) sends the move. A face-turning move opens the face picker (`useTurnPicker.ts`) and sends `turn` with the move's name.
 
 ## Who owns what
 
@@ -147,7 +147,7 @@ The table panel (`TablePanel.tsx`, `TableView.tsx`, `TableSeats.tsx`) draws the 
 
 ## What a game is built from today, and bases
 
-The operator asked whether a dice game and a skill-check game could each be built on a base, and Lady's Favor and the drinking contest on those. This section maps what exists. It does not choose.
+The operator asked whether a dice game and a skill-check game could each be built on a base, with Lady's Favor and the drinking contest built on those. This section maps what exists. It does not choose.
 
 ### 1. The base game today, and what sits on it
 
@@ -160,35 +160,52 @@ The base game is `play/game` with `play/pieces`, joined by `handplay`. It knows:
 - a winner rule and a tie rule;
 - pieces with faces and values, places with who sees them, and four verbs (roll, reveal, move, turn).
 
-**The drinking contest is only the base game plus asks.** Every part of it is written:
+The base game knows every effect an author writes. **The table carries out one shape of effect:** `moment: ask_failed` with `to: the_player` (`effectsOn`, `status.go`). It gives it when a failed ask has put the seat out (`Play`, and a guard's go in `playAuthored`). The base game fails an ask only by `outBelow`, so that is every failed ask. Every other effect compiles, is accepted by `WrittenGame`, and is never given. That includes `to: everyone_in` and `moment: ask_answered`.
+
+**The drinking contest has no code of its own in the table.** Every part of the game is written:
 - a stake into a kitty (`open`);
 - a `repeat` until one player is left, raising `dc` each round;
 - one move, `drink`, that `asks: { save: constitution }`, `sets: drinks` and is out below `dc`;
-- an effect on `ask_failed` that gives a status.
+- one effect, on `ask_failed` to `the_player`, that gives a status. This is the one shape the table carries out.
 
-The table has no code of its own for it. The one verb `Play` makes the move. That verb holds rules of its own (in `play.go`):
-- it makes only a move that moves no piece and asks a read;
+It plays on table code that every game shares, and on the rules of the verb `Play`.
+
+`Play`'s rules (`play.go`):
+- it makes only a move that moves no piece and asks a read, in a game with no pieces;
 - every change the move may cause is asked "would you?" before the roll;
 - the saved step is public, and the working goes to the roller alone;
-- a guard makes the first on-turn move the game lists (`guard.go`).
+- the effect above is given only when the failed ask put the seat out.
+
+The guards' rules (`guard.go`):
+- after a player's move, the guards whose turn follows drink inside the same request (`finish`, then `playAuthored`);
+- each guard is told his turn (`MomentTurn`), then makes the first move the game lists that is offered to him, moves no piece, and can be made (`firstMakeable`);
+- each guard's drink is a save like a player's, with its own steps, and a failed one gives the same status.
 
 **Lady's Favor is the base game plus the table's cup code.** What is written and what is Go:
 
 | Written by the author | Go in `tableplay` (the cup rules) |
 |---|---|
-| the die's six faces and each one's value | the verbs `Roll`, `Show`, `Keep`, `Watch`, `Turn` (`moves.go`, `watch.go`) |
+| the die's six faces and each one's value. The table reads its dice off them: the count, the sides and each face's value (`factsOf`) | the verbs `Roll`, `Show`, `Keep`, `Watch`, `Turn` (`moves.go`, `watch.go`) |
 | the places, and who sees each | the four places must be `unrolled`, `cup`, `showing`, `kept`, shaped exactly so (`cupShape`) |
 | five dice to each player | one kind of piece, dealt once; a go is done when `kept` holds them all |
-| the moves `roll`, `show`, `keep` with their tests and verbs | those three moves' tests and verbs must be written exactly as the cup plays them, or the game is refused, saying what to write |
-| `watch: { oncePerHand, asks: { skill: perception }, sets: watch }` | the watch must ask Perception and keep its roll in `watch`; a mark to watch the next hand (`watch-next`, `watch-marked`) |
-| `palm`, with `pick`, `to`, `asks: { skill: sleight-of-hand }`, `pays: { palm-uses: 1 }` | a face-turning move must ask a skill and pay exactly one use of `<move>-uses` through the Door |
-| `palm-uses` starting at 3 | a palm made while watching is rolled at disadvantage; a standing watch is made again, worse, on the first palm |
-| | the catch: every other seat's watch, or its passive Perception, against the palm's roll; `compared`, `spotted` and a guard's `caught` (`tellTurn`, `compare`) |
+| the moves `roll`, `show`, `keep`, with their tests and verbs, and `keep`'s `atLeast` | those three moves' tests and verbs must be written exactly as the cup plays them, or the game is refused, saying what to write |
+| `watch: { oncePerHand, asks: { skill: perception }, sets: watch }` | the watch must ask Perception and keep its roll in `watch`. A watch made after a palm in the same hand is rolled at disadvantage. A mark to watch the next hand uses `watch-next` and `watch-marked` |
+| `palm`, with `pick`, `to`, `asks: { skill: sleight-of-hand }`, `pays: { palm-uses: 1 }` | a face-turning move must ask a skill. With a `<move>-uses` score, each one pays one use through the Door. With no such score, it is free and unlimited (`usesOf`) |
+| `palm-uses` starting at 3 | a palm made while watching is rolled at disadvantage; a standing watch is made again, worse, on the first palm of the hand |
+| | the catch: every other seat's watch, or its passive Perception, against the palm's roll; `compared`, `spotted`, and a guard's `caught` (`tellTurn`, `compare`) |
 | `showBeatSeconds: 3` | the cup: one roll under the cup (`Cup`), the beat before a Show, a slow Show, a guard's nudge (`playon.go`) |
-| `winner: { lowest: total, of: kept }`, `tie: split` | totals summed from `kept`; the table's own scores `rolls` and `<move>-made` |
-| gambler rows (`make: { palm: … }`, numbers by score name) | a guard's default keep rule (`guard.go`), how a row is read (`answer.go`) and the numbers handed to it (`tell.go`) |
+| `winner: { lowest: total, of: kept }`: the place whose values are summed (`rules.Kept`, `written.go`), and which end wins | |
+| `tie: split` | |
+| | the table writes its own scores into every game of pieces: `rolls`, `watch-next`, `watch-marked`, and `<move>-made` for each face-turning move (`written.go`). An author may not use those names |
+| gambler rows (`make: { palm: … }`, numbers by score name) | a guard hears the table through the teller at its moments: `dealing`, `dealt` (he decides whether to watch), `turn`, `rolled` (he decides what to do with his roll), `caught` (a palm he saw) and `sat` (`teller.go`). Also the guard's default keep rule (`guard.go`), how a row is read (`answer.go`), and the numbers handed to it (`tell.go`) |
 
-What both kinds share is table code, not game code: stakes through the Door, settling into wallet changes, seats and the button, sitting out, a fight calling the hand off, the results kept.
+**What both kinds share** is table code, not game code:
+- Deal, and who is dealt in;
+- the open step's `cost: stake`, charged as the table's `stake:` through the Door;
+- settling into wallet changes;
+- when every seat is out, the hand is voided and the pot carries to the next hand (`HandVoided`);
+- `checkPotEnds`: a game whose step can end on the pot reaching a number is refused;
+- seats and the button, sitting out, a fight calling the hand off, the results kept.
 
 ### 2. What each base would have to hold
 
@@ -198,34 +215,38 @@ What both kinds share is table code, not game code: stakes through the Door, set
 - the watch, and catching a face-turning move;
 - the use of a face-turning move, paid at the Door.
 
-Each item in the right-hand column above would either become words an author writes or stay in the base. Today, which item is which is fixed in `cupShape`.
+Each Go entry in the table above would either become words an author writes or stay in the base. Today, which is which is fixed in `cupShape` and the cup verbs.
 
-**A skill-check base already exists in all but name.** It is `asks`, `sets`, `outBelow`, `raise` and `on:`, played by `Play`. The contest uses all five. A skill check is `asks: { skill: … }`, and a save is `asks: { save: … }`. `Play` accepts both, in a game with no pieces.
+**A skill-check base already exists in all but name.** It is `asks`, `sets`, `outBelow`, `raise` and the one effect the table gives, played by `Play`. The contest uses all five. A skill check is `asks: { skill: … }`, and a save is `asks: { save: … }`. `Play` makes both, in a game with no pieces.
 
-Lady's Favor's dice using a skill check would mean one game that has pieces and also moves that `Play` makes. Today `Play` refuses a move in a game of pieces (`playableIn`). The cup rules make only their five verbs plus face-turning moves.
+What a game of pieces does with such a move today: Lady's Favor plus a move like `sing: { onYourTurn: true, asks: { skill: performance } }` is **accepted**. `WrittenGame` builds it and `NewSitting` seats it; `cupShape` does not look at extra moves. But nothing can make it:
+- the view never offers it (it offers a `Play` move only in a game with no pieces, `view.go`);
+- a guard never makes it (`firstMakeable`);
+- `Play` refuses it with `ErrNotPlayable` if a client sends it.
 
 ### 3. What an author could then write, and what it costs
 
-What an author cannot write today:
+What an author cannot play today:
 - a dice game whose places or moves are named or shaped otherwise than the cup's;
 - a dice game with two kinds of piece, or pieces dealt more than once;
 - a watch on another skill;
 - a face-turning move that pays more than one use, or pays from another score;
 - a catch written as words;
-- a game that has pieces and also a skill-check move.
+- a skill-check move in a game of pieces: it is accepted, but never offered, so nothing can make it;
+- an effect other than `ask_failed` to `the_player`: it is accepted, and never given.
 
 What each change would touch:
-- **Saved shapes.** Every sitting saves its game (`Game.Authored`). A new key in the game moves the saved bytes of every new sitting. A table saved before such a change is refused by name and set up again from the site (`TablesOutput.Refused`); it is never migrated.
-- **Refusals.** Each fixed shape in `cupShape` is a refusal today. Moving it into words turns a refusal into a choice and adds new refusals for the new words.
-- **Modules.** The words live in `dungeonspec` (encounter module) and `tableplay/written.go`, and the play lives in `tableplay`/`handplay` (dnd5e module). A new kind of step a client must see also needs the protos, rpg-api's converter and the web.
+- **Saved shapes.** Every sitting saves its game as the engine's built rules (`Game.Authored`, a `handplay.Rules`), not as the author's keys. A new author key moves the saved bytes only if it adds a field to those rules. Since empty fields are left out, it moves them only for games that use the key.
+- **Old saves.** A table saved before a change loads under the new code. It is refused by name, and set up again from the site, only when that case is written into the session's `fromBeforeTheChange` (`session/table_move.go`). A key that is only added loads as absent. A change of meaning must be added there, or old saves load under the new meaning.
+- **Refusals.** Each fixed shape in `cupShape` is a refusal today. Moving it into words turns a refusal into a choice, and adds new refusals for the new words.
+- **Modules.** The words live in `dungeonspec` (encounter module) and `tableplay/written.go`. The play lives in `tableplay` and `handplay` (dnd5e module). A new kind of step a client must see also needs the protos, rpg-api's converter and the web.
 
 ### 4. Open questions for the operator
 
-1. Is a base something an author names in the game (`base: dice`), or words every author writes in full? The written-game ruling says one way to write a game, with no library. Is a named base a library by another name, or is it different?
+1. Would an author name a base in the game (such as `base: dice`), or write every part of each game in full?
 2. Lady's Favor plays by the table's cup rules: a roll hidden under a cup for a beat, four fixed places and moves, watching and catching, and a palm's use paid at the Door. Which of these belong to every dice game, and which to Lady's Favor alone?
 3. Today a seat that watches catches a face-turning move by comparing its Perception with the move's roll, and that is the table's rule for every game. Should watching and catching be words the author writes instead?
-4. Should one game be able to have pieces and also skill-check moves?
-5. Is the drinking contest a skill-check game, or is it a game that happens to ask saves?
+4. Today a game of pieces may have a skill-check move. The code accepts the game and never offers the move, so nothing can make it. Should such a move be offered and played?
 
 ## Verification
 
