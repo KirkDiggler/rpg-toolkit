@@ -413,16 +413,6 @@ func (w *work) cheatNamed(move string) (Cheat, error) {
 	return Cheat{}, fmt.Errorf("%w: %d moves turn a face (%s): name one", ErrNotOffered, len(allowed), strings.Join(names, ", "))
 }
 
-// allowedCheat is the first cheat the table allows, and whether it allows one:
-// the guard's choice of move (turnWorst), until the session slice.
-func allowedCheat(settings Settings) (Cheat, bool) {
-	if all := allowedCheats(settings); len(all) > 0 {
-		return all[0], true
-	}
-
-	return Cheat{}, false
-}
-
 // watch is the one watch, a player's and a guard's alike: the game must offer
 // `watch` to the seat (it does once a hand, and ErrAlreadyWatching says it no
 // longer does), then the move is made, the Perception roll goes through the
@@ -628,21 +618,28 @@ func (w *work) cheatMade(ctx context.Context, member string, cheat Cheat, index,
 	})
 }
 
-// turnWorst is a guard's turn of a die under his cup, before he shows it: the
-// worst-scoring die rolled is set to the best-scoring face and the turn goes
-// through the one path a player's does: his cheat skill rolled through the
-// Checker (at disadvantage while he watches, and a standing watch score
-// re-made on his first turn), the compare against every other seat, compared
-// record only, spotted to each player who beat it, the note following
+// makeMove is a guard's face-turning move as his row names it: the die his
+// pick chooses, or for any the first die not already showing a face of his
+// list, turned to the first face of his list it is not already showing. It goes
+// through the one path a player's turn does (cheatMade, which asks the move's own
+// rule before anything is paid or rolled): the Door's use, his skill rolled
+// through the Checker (at disadvantage while he watches, and a standing watch
+// score re-made on his first turn), the compare against every other seat,
+// compared record only, spotted to each player who beat it, the note following
 // caughtTopic. The turned step is told to him alone, like his rolled step.
 //
-// It makes no turn, and says why in a few words, when the table allows none,
-// the guard has none left this hand, the Door will not pay for one, or there is nothing to improve; those are
-// no error. A turn that needs a Checker and was given none is ErrNilInput.
-func (w *work) turnWorst(ctx context.Context, guard string) (turned bool, why string, err error) {
-	cheat, allowed := allowedCheat(w.data.Settings)
-	if !allowed {
-		return false, "the table allows no turn", nil
+// It makes no turn, and says why in a few words, when the table allows no such
+// move, the guard has none left this hand, the Door will not pay for one, or
+// every die already shows a face of his list; those are no error. A turn that
+// needs a Checker and was given none is ErrNilInput.
+func (w *work) makeMove(ctx context.Context, guard, move string, rule MakeRule) (turned bool, why string, err error) {
+	cheat, err := w.cheatNamed(move)
+	if err != nil {
+		if errors.Is(err, ErrCheatNotAllowed) {
+			return false, "the table allows no " + move, nil
+		}
+
+		return false, "", err
 	}
 	if _, err := w.mayCheat(guard, cheat); err != nil {
 		if errors.Is(err, ErrAlreadyTurned) {
@@ -655,7 +652,10 @@ func (w *work) turnWorst(ctx context.Context, guard string) (turned bool, why st
 	if err != nil {
 		return false, "", err
 	}
-	index, face, ok := worstToBest(w.data.Settings.Game.Rules, rolled)
+	index, face, ok, err := w.rowTarget(guard, cheat.Name, rolled, rule)
+	if err != nil {
+		return false, "", err
+	}
 	if !ok {
 		return false, "no die is worth turning", nil
 	}
@@ -674,36 +674,33 @@ func (w *work) turnWorst(ctx context.Context, guard string) (turned bool, why st
 	return true, "", nil
 }
 
-// worstToBest is the die to turn and the face to turn it to: the die showing
-// the worst-scoring face (ties to the lower index) to the best-scoring face of
-// the die (ties to the lower face), and false when the worst die is already as
-// good as that face, so there is nothing to improve.
-func worstToBest(rules tablegame.Rules, rolled []int) (index, face int, ok bool) {
+// rowTarget is the die and the face a row's make turns to now, and false when
+// there is nothing to do: no die is rolled, or every die already shows a face of
+// his list. The die is chosen by the row's pick the way the move chooses (the
+// engine's own PickOf, by value); the face is the first of his list the die is
+// not already showing.
+func (w *work) rowTarget(guard, move string, rolled []int, rule MakeRule) (index, face int, ok bool, err error) {
 	if len(rolled) == 0 {
-		return 0, 0, false
+		return 0, 0, false, nil
 	}
-	better := func(a, b int) bool {
-		if rules.Low {
-			return a < b
+	switch rule.Pick {
+	case PickAny:
+		index = slices.IndexFunc(rolled, func(shown int) bool { return !slices.Contains(rule.To, shown) })
+		if index < 0 {
+			return 0, 0, false, nil
 		}
-		return a > b
-	}
-	face = 1
-	for f := 2; f <= rules.Sides; f++ {
-		if better(rules.FaceScores[f-1], rules.FaceScores[face-1]) {
-			face = f
-		}
-	}
-	for i, shown := range rolled {
-		if better(rules.FaceScores[rolled[index]-1], rules.FaceScores[shown-1]) {
-			index = i
+	default:
+		if index, err = w.table.PickOf(core.EntityID(guard), move, rule.Pick); err != nil {
+			return 0, 0, false, fmt.Errorf("tableplay: %w", err)
 		}
 	}
-	if !better(rules.FaceScores[face-1], rules.FaceScores[rolled[index]-1]) {
-		return 0, 0, false
+	for _, f := range rule.To {
+		if f != rolled[index] {
+			return index, f, true, nil
+		}
 	}
 
-	return index, face, true
+	return 0, 0, false, nil
 }
 
 // openAsk makes the move of the game that opens an ask: a watch, or a cheat's

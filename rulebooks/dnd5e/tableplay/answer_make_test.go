@@ -51,7 +51,7 @@ func TestARowThatTurnsWorstIsRefusedByNameSayingWhatToWrite(t *testing.T) {
 
 func TestARowThatMakesIsRefusedByItsReason(t *testing.T) {
 	for name, tc := range map[string]struct{ raw, says string }{
-		"no move":          {`{"make":{}}`, "names no move"},
+		"no move":          {`{"make":{}}`, "names 0 moves"},
 		"two moves":        {`{"make":{"Palm":{"pick":"any","to":[3]},"Slip":{"pick":"any","to":[3]}}}`, "names 2 moves"},
 		"an unknown pick":  {`{"make":{"Palm":{"pick":"sneakiest","to":[3]}}}`, `"sneakiest" is not a pick`},
 		"no pick":          {`{"make":{"Palm":{"to":[3]}}}`, "needs a `pick`"},
