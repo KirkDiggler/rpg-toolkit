@@ -365,14 +365,18 @@ func (w *work) compare(ctx context.Context, turner string, total int) ([]SeatSco
 }
 
 // allowedCheats is every cheat the table allows, in the order it lists them:
-// the face-turning moves a seat may make. Every cheat is one: checkCheats
-// (settings.go) refuses a cheat of any other kind when the settings are read,
-// so no kind is filtered for here.
+// the face-turning moves a seat may make. A cheat counts only when the game's
+// rules make its move a turn (the verb, not the kind: loading does not re-check
+// settings, and rulesOf builds no move for a kind it does not know).
 func allowedCheats(settings Settings) []Cheat {
+	rules, err := rulesOf(settings)
+	if err != nil {
+		return nil
+	}
 	var out []Cheat
 	for _, name := range settings.Cheats {
 		for _, c := range settings.Game.Cheats {
-			if c.Name == name {
+			if c.Name == name && turnsAFace(rules, c.Name) {
 				out = append(out, c)
 			}
 		}
