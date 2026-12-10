@@ -344,7 +344,7 @@ func (w *work) playAuthored(ctx context.Context) error {
 			}
 			continue
 		}
-		move, why, err := w.defaultMove(active)
+		move, why, err := w.defaultMove(ctx, active)
 		if err != nil {
 			return err
 		}
@@ -360,23 +360,9 @@ func (w *work) playAuthored(ctx context.Context) error {
 		if !w.canRead() {
 			return fmt.Errorf("%w: guard %s makes %q, which asks a save, and no Checker was given", ErrNilInput, active, move)
 		}
-		if err := w.needsEffects(active, move); err != nil {
-			return err
-		}
-		// A GUARD HAS NO ONE TO REFUSE FOR: when the host would not make a change his
-		// failing asks, he is folded before he rolls, with the reason in the record.
-		if err := w.wouldEffects(ctx, active, move); err != nil {
-			if !errors.Is(err, ErrRefused) {
-				return err
-			}
-			if err := w.noteMoved(active, MomentTurn, []string{"folded: " + err.Error()}); err != nil {
-				return err
-			}
-			if err := w.foldGuard(active); err != nil {
-				return err
-			}
-			continue
-		}
+		// A GUARD HAS NO ONE TO REFUSE FOR: the pick already asked the host "would you?"
+		// for his move's changes, before any roll, and a host that would not made him
+		// try the next move, or folded him with the reasons in the record.
 		out, err := w.playAsk(ctx, active, move)
 		if err != nil {
 			return err
@@ -398,7 +384,7 @@ func (w *work) playAuthored(ctx context.Context) error {
 // order is the guard's preference. The creature's own behaviour (its answer keys)
 // is not consulted at a table today; asking it would be a new seam from the table
 // to the creature's machine, and this function is the one place it would go.
-func (w *work) defaultMove(guard string) (move, why string, err error) {
+func (w *work) defaultMove(ctx context.Context, guard string) (move, why string, err error) {
 	rules, err := rulesOf(w.data.Settings)
 	if err != nil {
 		return "", "", fmt.Errorf("tableplay: %w", err)
@@ -422,10 +408,10 @@ func (w *work) defaultMove(guard string) (move, why string, err error) {
 	if len(candidates) == 0 {
 		return "", "no default move: the game offers him no on-turn move that moves no piece", nil
 	}
-	move, whys := firstPlayable(candidates, func(name string) error {
-		_, err := w.movePlayable(name)
-		return err
-	})
+	move, whys, err := w.firstMakeable(ctx, guard, candidates)
+	if err != nil {
+		return "", "", err
+	}
 	if move == "" {
 		return "", "no default move he can make: " + strings.Join(whys, "; "), nil
 	}
@@ -433,17 +419,44 @@ func (w *work) defaultMove(guard string) (move, why string, err error) {
 	return move, "", nil
 }
 
-// firstPlayable is the first of the moves, in the order given, that playable
-// accepts. When none is accepted it returns "" and the reason each was refused
-// for, in the same order.
-func firstPlayable(moves []string, playable func(string) error) (move string, whys []string) {
-	for _, name := range moves {
-		err := playable(name)
-		if err == nil {
-			return name, nil
+// firstMakeable is the first of the moves, in order, that a player in the
+// guard's seat could make: Play accepts it, the host answers the kinds its failing
+// asks, and the host WOULD make those changes ("would you?" is asked before any
+// roll, as Play asks it). A refusal is a reason to try the next; a fault is not,
+// and ends the pick. When none can be made it returns "" and each reason, in order.
+func (w *work) firstMakeable(ctx context.Context, guard string, moves []string) (move string, whys []string, err error) {
+	return firstPlayable(moves, func(name string) (string, error) {
+		if _, err := w.movePlayable(name); err != nil {
+			return err.Error(), nil
 		}
-		whys = append(whys, err.Error())
+		if err := w.needsEffects(guard, name); err != nil {
+			return "", err
+		}
+		if err := w.wouldEffects(ctx, guard, name); err != nil {
+			if errors.Is(err, ErrRefused) {
+				return err.Error(), nil
+			}
+			return "", err
+		}
+
+		return "", nil
+	})
+}
+
+// firstPlayable is the first of the moves, in the order given, that try accepts
+// (an empty reason). A reason skips the move and is kept; an error ends the pick.
+// When none is accepted it returns "" and each reason, in the same order.
+func firstPlayable(moves []string, try func(string) (why string, err error)) (move string, whys []string, err error) {
+	for _, name := range moves {
+		why, err := try(name)
+		if err != nil {
+			return "", nil, err
+		}
+		if why == "" {
+			return name, nil, nil
+		}
+		whys = append(whys, why)
 	}
 
-	return "", whys
+	return "", whys, nil
 }
