@@ -105,6 +105,9 @@ func diceJSON(n DiceNumbers, slots []string, beat int, palms []PalmSpec) []byte 
 		faces = append(faces, map[string]int{"face": i + 1, "value": v})
 	}
 	kept := map[string]any{"seenBy": "everyone"}
+	if len(slots) > n.Dice && n.Dice > 0 {
+		slots = slots[:n.Dice] // one slot for each die dealt: the table refuses any other count
+	}
 	if len(slots) > 0 {
 		kept["slots"] = slots
 	}
