@@ -358,7 +358,10 @@ what to look for, and which story shows it happening.
 - A difficulty an author sets for concentration: it is always 10 or half the
   damage, the higher. The word is held back.
 - An ending about the receiver of a status kept up by its giver.
-- The resolution telling a saving throw asked on a hit that is not concentration: it rolls the throw today but tells every follow-up on a hit as a concentration check. `save_when` with `on: hurt` works in the rules and in the story bench.
+- Telling a saving throw asked on a hit that is not concentration. The
+  resolution rolls it and does what its answer says, and keeps the roll on the
+  hit's outcome; nothing tells it to players. A status that a hit's save ends is
+  removed and not told either.
 - The rulebook's other conditions that have a ref and no behaviour yet (for
   example frightened and incapacitated).
 - Releasing any held-back word to sites.
