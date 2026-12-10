@@ -222,3 +222,23 @@ func TestTheSiteCheckRefusesWhatTheTableCannotCarryOut(t *testing.T) {
 		})
 	}
 }
+
+// A LIVE SAVED RUN IS JUDGED AGAIN WHEN IT LOADS: a seat whose machine already picks
+// on a moment the table now refuses for his game does not load. The saved run here is a
+// guard of pieces whose machine picks on `rolled` (a legal site), then his table's game
+// is swapped for one with no pieces, as a run saved before the hook would hold it; the
+// reload names the creature and the moment.
+func TestARunWhoseGuardPicksOnAMomentHisGameNeverTellsFailsToLoadByName(t *testing.T) {
+	s := machineScene(t, sendersGambler("          - { keep: { faces: [3] } }\n"), "gambler", "")
+	s.script(3, 3, 5, 1, 6, 1)
+	require.NoError(t, s.deal(), "positive first: the guard of pieces plays by his row")
+
+	s.sess.byID["sess"].Tables[0].Settings.Game = gameFor(t, contestSeats{})
+	s.manager()
+	_, err := s.rawMove("alice", session.TableMoveDeal)
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "invalid encounter data")
+	assert.ErrorContains(t, err, "member cannot be seated", "the seat is refused by name, as a site's own is")
+	assert.ErrorContains(t, err, `the moment "rolled" does not pick for guard-1`)
+	assert.ErrorContains(t, err, "a game with no pieces")
+}
