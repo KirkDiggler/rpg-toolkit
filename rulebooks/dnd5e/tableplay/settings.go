@@ -357,16 +357,33 @@ const (
 )
 
 // checkWords refuses, by name and with what to write, a game's words the table cannot
-// carry: a thing it does not name, a thing with no `one`, a hand with no `many` or no
-// `a`, a `one` or `many` that begins with an article (the table's sentence keeps its own),
-// and an `a` that does not begin with one. It judges only; the forms are carried as the
-// author wrote them, and none is derived from another.
+// carry: a thing it does not name; a form a thing does not take (the pot, the button and
+// the turn take `one` only); a form that is blank or starts or ends with white space; a
+// thing with no `one`; a hand with no `many` or no `a`; a `one` or `many` that begins with
+// an article (the table's sentence keeps its own); and an `a` that does not begin with a
+// lower-case "a " or "an ". It judges only; the forms are carried as the author wrote
+// them, and none is derived from another.
 func checkWords(words map[string]Forms) error {
 	things := []string{wordButton, wordHand, wordPot, wordTurn}
 	for _, thing := range slices.Sorted(maps.Keys(words)) {
 		forms := words[thing]
 		if !slices.Contains(things, thing) {
 			return fmt.Errorf("the game's words name %q, and the things a game names are button, hand, pot and turn: remove it", thing)
+		}
+		if thing != wordHand {
+			for _, form := range []struct{ key, word string }{{"many", forms.Many}, {"a", forms.A}} {
+				if form.word != "" {
+					return fmt.Errorf("the game's word for the %s writes `%s`, and the %s takes `one` only: remove it", thing, form.key, thing)
+				}
+			}
+		}
+		for _, form := range []struct{ key, word string }{{"one", forms.One}, {"many", forms.Many}, {"a", forms.A}} {
+			switch {
+			case form.word != "" && strings.TrimSpace(form.word) == "":
+				return fmt.Errorf("the game's `%s` form for the %s is blank: write the word, or leave the form out", form.key, thing)
+			case form.word != strings.TrimSpace(form.word):
+				return fmt.Errorf("the game's `%s` form for the %s, %q, has white space at its start or end: write the word with none", form.key, thing, form.word)
+			}
 		}
 		if forms.One == "" {
 			return fmt.Errorf("the game's word for the %s has no `one`: write `%s: { one: <word> }`", thing, thing)
@@ -388,18 +405,21 @@ func checkWords(words map[string]Forms) error {
 				return fmt.Errorf("the game's word %q for the %s begins with an article, and the table's sentence keeps its own: write the bare noun in `%s`", form.word, thing, form.key)
 			}
 		}
-		if forms.A != "" && !beginsWithArticle(forms.A) {
-			return fmt.Errorf("the game's `a` form for the %s, %q, does not begin with \"a \" or \"an \": write the word as it follows an article, as \"a round\"", thing, forms.A)
+		if forms.A != "" && !strings.HasPrefix(forms.A, "a ") && !strings.HasPrefix(forms.A, "an ") {
+			return fmt.Errorf("the game's `a` form for the %s, %q, does not begin with a lower-case \"a \" or \"an \": write the word as it follows an article, as \"a round\"", thing, forms.A)
 		}
 	}
 
 	return nil
 }
 
-// beginsWithArticle says a word begins with "the ", "a " or "an ", in any case. It is
-// a check only: no word is changed by it.
+// beginsWithArticle says a word's first word is "the", "a" or "an", in any case. It is a
+// check only: no word is changed by it.
 func beginsWithArticle(word string) bool {
-	lower := strings.ToLower(word)
+	first := strings.Fields(word)
+	if len(first) == 0 {
+		return false
+	}
 
-	return strings.HasPrefix(lower, "the ") || strings.HasPrefix(lower, "a ") || strings.HasPrefix(lower, "an ")
+	return slices.Contains([]string{"the", "a", "an"}, strings.ToLower(first[0]))
 }

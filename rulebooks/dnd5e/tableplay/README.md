@@ -51,10 +51,22 @@ Read in this order. Each entry names the file and what it holds.
    hand, the button and the turn (`Forms`: `one`, `many`, `a`), carried as written
    and left out of the saved bytes when none are written. The table derives no
    plural, article or capital from a name. `checkWords` refuses, by name and at every
-   door (`WrittenGame`, `NewSitting` and a load, through `rulesOf`), a thing outside
-   `pot`, `hand`, `button` and `turn`, a thing with no `one`, a `hand` without `many`
-   and `a`, a `one` or `many` that begins with "the ", "a " or "an ", and an `a`
-   that does not begin with "a " or "an ". The words are public: every view carries
+   door (`WrittenGame`, `NewSitting` and a load, through `rulesOf`):
+   - a thing outside `pot`, `hand`, `button` and `turn`:
+     `the game's words name "table", and the things a game names are button, hand, pot and turn: remove it`;
+   - `many` or `a` on the pot, the button or the turn, which take `one` only:
+     `the game's word for the pot writes `many`, and the pot takes `one` only: remove it`;
+   - a form that is blank, or starts or ends with white space:
+     `the game's `one` form for the pot is blank: write the word, or leave the form out`;
+   - a thing with no `one`: `the game's word for the pot has no `one`: write `pot: { one: <word> }``;
+   - a `hand` without `many` and `a`:
+     `the game's word for the hand is written without `many` and `a`: write `hand: { one: <word>, many: <plural>, a: <the word after "a", as "a round"> }``;
+   - a `one` or `many` whose first word is "the", "a" or "an", in any case:
+     `the game's word "the kitty" for the pot begins with an article, and the table's sentence keeps its own: write the bare noun in `one``;
+   - an `a` that does not begin with a lower-case "a " or "an ":
+     `the game's `a` form for the hand, "An innings", does not begin with a lower-case "a " or "an ": write the word as it follows an article, as "a round"`.
+
+   The words are public: every view carries
    them with the game, a step's view included.
 2. **`written.go`: `WrittenGame`.** Turns the compiled written game (as JSON) into
    a `Game`. It reads the keys into its own structs, refuses a key it does not
