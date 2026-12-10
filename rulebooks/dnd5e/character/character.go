@@ -937,6 +937,16 @@ func (c *Character) CannotMove() (*conditions.CannotMoveOutput, error) {
 	return conditions.CannotMove(&conditions.CannotMoveInput{Conditions: c.conditions})
 }
 
+// SeenAs says how the character is seen, from everything it holds: the one thing
+// its body does (the status given last plays; when it ends the earlier one plays
+// again) and everything drawn on it, each once, naming the statuses. It is worked
+// out from the held conditions each time it is asked, and is not recorded.
+//
+// Errors: whatever [conditions.SeenAs] refuses.
+func (c *Character) SeenAs() (*conditions.SeenAsOutput, error) {
+	return conditions.SeenAs(&conditions.SeenAsInput{Conditions: c.conditions})
+}
+
 // CannotAct says whether the character may not act (no action, bonus action or
 // reaction of its own), and the names of the held effects that take acting
 // away. Worked out from this sheet's held conditions each time it is asked.

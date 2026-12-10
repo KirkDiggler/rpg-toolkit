@@ -195,6 +195,16 @@ func (m *Monster) CannotMove() (*conditions.CannotMoveOutput, error) {
 	return conditions.CannotMove(&conditions.CannotMoveInput{Conditions: m.conditions})
 }
 
+// SeenAs says how the monster is seen, from everything it holds: the one thing
+// its body does (the status given last plays; when it ends the earlier one plays
+// again) and everything drawn on it, each once, naming the statuses. Worked out
+// from its held conditions each time it is asked; nothing about it is stored.
+//
+// Errors: whatever [conditions.SeenAs] refuses.
+func (m *Monster) SeenAs() (*conditions.SeenAsOutput, error) {
+	return conditions.SeenAs(&conditions.SeenAsInput{Conditions: m.conditions})
+}
+
 // HP returns current hit points
 func (m *Monster) HP() int {
 	return m.hp

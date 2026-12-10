@@ -1,0 +1,21 @@
+Alice is given Tipsy and then On Fire: her body sways and flames are drawn on her, both at once.
+
+Alice is given Tipsy.
+  Tipsy: disadvantage on saving throws; its body does drunken-sway. It ends at the next rest. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    Tipsy: disadvantage on saving throws; its body does drunken-sway. Ends at a rest.
+  Bob holds: nothing.
+Alice is given On Fire.
+  On Fire: drawn on it: flames. It ends when the fight ends. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    Tipsy: disadvantage on saving throws; its body does drunken-sway. Ends at a rest.
+    On Fire: drawn on it: flames. Ends when the fight ends.
+  Bob holds: nothing.
+The bench asks Alice's sheet how Alice is seen.
+  Alice's body does drunken-sway, said by Tipsy.
+  Drawn on Alice: flames, said by On Fire.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench asks the sheet how its holder is seen and says its answer, each id by its last part. Nothing above the rules reads it yet: carrying it to whoever sees the creature, and playing it, are later pieces.)

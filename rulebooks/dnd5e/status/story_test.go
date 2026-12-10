@@ -87,6 +87,8 @@ type bench struct {
 	// hitEnded is whether a success on a hit's saving throw ended something, and
 	// namedAsks whether a hit asked several questions and the bench said whose each was.
 	hitEnded, namedAsks bool
+	// askedSeen is whether a story asked a sheet how its holder is seen.
+	askedSeen bool
 	// statusOf is the name of each status given, by the id it was given under.
 	statusOf map[string]string
 }
@@ -412,6 +414,9 @@ func runStoryWith(t *testing.T, members []string, name, title string, steps ...s
 	}
 	if b.asked {
 		b.say(0, "(The bench asks the sheet and says its answers. Nothing above the rules reads them yet: stopping an action, a creature not seeing or hearing, and a line that cannot be said are later pieces.)")
+	}
+	if b.askedSeen {
+		b.say(0, "(The bench asks the sheet how its holder is seen and says its answer, each id by its last part. Nothing above the rules reads it yet: carrying it to whoever sees the creature, and playing it, are later pieces.)")
 	}
 	if b.ownRecord {
 		b.say(0, "(When one member holds both records of a giving, the bench tells the recipient's ending, and leaves out that the giving's own record ends when its last recipient leaves.)")
@@ -879,6 +884,41 @@ func asks(who string) step {
 		}
 		b.say(0, "The bench asks %s's sheet.", who)
 		b.say(1, "%s.", line)
+	}
+}
+
+// seenAs asks a member's sheet how it is seen and says its answer: what its body
+// does (the one that plays, and any waiting behind it) and what is drawn on it,
+// each with the statuses that say so; or that it is seen as nothing. The bench
+// reads the sheet's own answer (Character.SeenAs).
+func seenAs(who string) step {
+	return func(b *bench) {
+		b.askedSeen = true
+		seen, err := b.sheets[who].SeenAs()
+		require.NoError(b.t, err)
+		last := dndfx.SeenWords
+		b.say(0, "The bench asks %s's sheet how %s is seen.", who, who)
+		if len(seen.Body) == 0 && len(seen.Drawn) == 0 {
+			b.say(1, "%s is seen as nothing.", who)
+			return
+		}
+		if len(seen.Body) > 0 {
+			b.say(1, "%s's body does %s, said by %s.", who, last(seen.Body[0].Activity), seen.Body[0].Source)
+		}
+		if len(seen.Body) > 1 {
+			var waiting []string
+			for _, doing := range seen.Body[1:] {
+				waiting = append(waiting, fmt.Sprintf("%s, said by %s", last(doing.Activity), doing.Source))
+			}
+			b.say(1, "Waiting behind it: %s.", strings.Join(waiting, "; "))
+		}
+		if len(seen.Drawn) > 0 {
+			var drawn []string
+			for _, d := range seen.Drawn {
+				drawn = append(drawn, fmt.Sprintf("%s, said by %s", last(d.Visual), listWith(d.Sources, "and")))
+			}
+			b.say(1, "Drawn on %s: %s.", who, strings.Join(drawn, "; "))
+		}
 	}
 }
 
