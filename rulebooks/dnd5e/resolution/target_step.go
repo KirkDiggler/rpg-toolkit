@@ -226,7 +226,7 @@ func receiveDamage(ctx context.Context, bus events.EventBus, in targetStepInput)
 		if record == nil {
 			record = func(FollowUpOutcome) {}
 		}
-		return runFollowUps(reported, ups, 0, in.Roller, record, in.Then)
+		return runFollowUps(reported, in.Cast, ups, 0, in.Roller, record, in.Then)
 	}), nil
 }
 
