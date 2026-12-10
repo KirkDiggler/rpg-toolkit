@@ -6,6 +6,7 @@ package session
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
@@ -29,6 +30,11 @@ type Config struct {
 	StaleTargetPolicy StaleTargetPolicy
 	// Sessions persists session state. Required.
 	Sessions SessionRepository
+
+	// Logger receives what the session knows and a player must not read: the
+	// CAUSE of a change the table's host failed to make (a store down), which the
+	// record carries only as a fixed sentence. Optional: nil logs nothing.
+	Logger *slog.Logger
 
 	// Locker coordinates complete session operations, including reads and
 	// creation. Optional only for hosts that already serialize calls externally.
@@ -195,6 +201,8 @@ type Config struct {
 // coordination through Config.Locker or external serialization; statelessness
 // alone does not prevent lost updates.
 type Manager struct {
+	// logger is the host's Logger, or nil.
+	logger            *slog.Logger
 	staleTargetPolicy StaleTargetPolicy
 	sessions          SessionRepository
 	locker            SessionLocker
@@ -353,6 +361,7 @@ func NewManager(cfg *Config) (*Manager, error) {
 	}
 
 	return &Manager{
+		logger:            cfg.Logger,
 		staleTargetPolicy: cfg.StaleTargetPolicy,
 		sessions:          cfg.Sessions,
 		locker:            cfg.Locker,
@@ -424,4 +433,15 @@ func (m *Manager) resolveTurnDriver(ctx context.Context, sessionID string) (enco
 // shared for a run to replay.
 func (m *Manager) encounterDice() *diceSeam {
 	return &diceSeam{roller: m.dice}
+}
+
+// log is the host's logger, or one that drops everything.
+//
+//nolint:unused // used by the next commit
+func (m *Manager) log() *slog.Logger {
+	if m.logger == nil {
+		return slog.New(slog.DiscardHandler)
+	}
+
+	return m.logger
 }

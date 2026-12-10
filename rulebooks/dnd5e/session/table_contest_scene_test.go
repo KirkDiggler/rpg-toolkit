@@ -33,8 +33,11 @@ const (
 )
 
 // contestRules is the contest as an author writes it. Every call is a fresh copy.
-func contestRules() *tableplay.GameRules {
-	return &tableplay.GameRules{
+// contestRulesWith is the contest giving the status named, and, when stopAtOne,
+// ending a round the moment one seat is left (the survivor wins without a final
+// drink); without it everyone still in drinks the round out.
+func contestRulesWith(status string, stopAtOne bool) *tableplay.GameRules {
+	rules := &tableplay.GameRules{
 		Play: game.Definition{
 			ID:   "drinking-contest",
 			Name: "The drinking contest (placeholder)",
@@ -58,9 +61,14 @@ func contestRules() *tableplay.GameRules {
 			},
 			Winner: game.WinHighest,
 			Tie:    game.TieSplit,
-			On:     []game.Effect{failEffect(contestStatus)},
+			On:     []game.Effect{failEffect(status)},
 		},
 	}
+	if stopAtOne {
+		rules.Play.Steps[1].Steps[0].Until = []game.Test{{Kind: game.TestPlayersLeft, N: 1}}
+	}
+
+	return rules
 }
 
 // drunkStatus is the site's declared status and the line that gives it, spliced
@@ -85,6 +93,26 @@ games:
 `,
 }
 
+// markStatus is a status that is only a name and an end (placeholder): the mark.
+const markStatus = "tipsy" // (placeholder)
+
+// tipsyStatus is the site with the mark declared and a line that gives it.
+var tipsyStatus = []string{
+	"games:\n  ladys-favor:", `statuses:
+  tipsy:
+    name: Tipsy
+    maintenance: [ { ends_on: rest } ]
+games:
+  ladys-favor:`,
+	"      - id: hand-key\n", `      - id: drink-me
+        say: Pour me a drink.
+        success:
+          - say: There you go.
+            apply_status: { status: tipsy, to: speaker }
+      - id: hand-key
+`,
+}
+
 // newContestScene is the table site with the contest played at its first table:
 // alice and bob sit (carol, who stands by the table and sits nowhere, is the
 // bystander), alice holds the button, the guards' purses are empty
@@ -99,13 +127,33 @@ func newContestScene(t *testing.T) *tableScene {
 // guards are dealt in (their purses are 300 copper, placeholder) or not.
 type contestSeats struct {
 	bob, guards bool
+	// stopAtOne ends a round the moment one seat is left.
+	stopAtOne bool
+	// mark gives the name-only status instead of the one with changes.
+	mark bool
+	// blessed is the player carol (a cleric) has cast Bless on, before the deal.
+	blessed string
+}
+
+// status is the status this scene's contest gives.
+func (c contestSeats) status() string {
+	if c.mark {
+		return markStatus
+	}
+
+	return contestStatus
 }
 
 // newContestSceneWith is [newContestScene] for the seats given.
 func newContestSceneWith(t *testing.T, seats contestSeats) *tableScene {
 	t.Helper()
 
-	return newContestSceneOn(t, seats, drunkStatus)
+	site := drunkStatus
+	if seats.mark {
+		site = tipsyStatus
+	}
+
+	return newContestSceneOn(t, seats, site)
 }
 
 // newContestSceneOn is [newContestSceneWith] on the site's replacements given.
@@ -116,7 +164,11 @@ func newContestSceneOn(t *testing.T, seats contestSeats, site []string) *tableSc
 	// publishes as it lands can be read beside what is read back.
 	s.live = &actCapture{}
 	s.manager()
-	s.useTheContest(seats.guards)
+	s.useTheContest(seats)
+	if seats.blessed != "" {
+		blessed, carol := blessedSheets(t, seats.blessed)
+		s.bless(seats.blessed, blessed, carol)
+	}
 	s.script()
 	sitting := []string{"alice"}
 	if seats.bob {
@@ -136,11 +188,12 @@ func newContestSceneOn(t *testing.T, seats contestSeats, site []string) *tableSc
 // useTheContest swaps the first table's game for the contest, and empties each
 // guard's purse (placeholder: they are not dealt in), or fills it with 300
 // copper when the guards play.
-func (s *tableScene) useTheContest(guards bool) {
+func (s *tableScene) useTheContest(seats contestSeats) {
+	guards := seats.guards
 	s.t.Helper()
 	stored := s.sess.byID["sess"]
 	settings := stored.Tables[0].Settings
-	settings.Game = tableplay.Game{ID: "drinking-contest", Name: "The drinking contest (placeholder)", Authored: contestRules()}
+	settings.Game = tableplay.Game{ID: "drinking-contest", Name: "The drinking contest (placeholder)", Authored: contestRulesWith(seats.status(), seats.stopAtOne)}
 	settings.Cheats = nil
 	purse := currency.Money{}
 	if guards {
