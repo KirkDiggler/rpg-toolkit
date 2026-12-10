@@ -31,7 +31,7 @@ type TurnMove struct {
 	Kind  string `json:"kind"`
 	Skill string `json:"skill,omitempty"`
 	// UsesPerHand is the most times one seat may use this cheat in one hand.
-	// 0 is no limit. A table that does not allow the cheat forbids it.
+	// 0 is no limit.
 	UsesPerHand int `json:"uses_per_hand,omitempty"`
 }
 
@@ -366,10 +366,9 @@ func (w *work) compare(ctx context.Context, turner string, total int) ([]SeatSco
 	return scores, beaten, nil
 }
 
-// allowedCheats is every cheat the table allows, in the order it lists them:
-// the face-turning moves a seat may make. A cheat counts only when the game's
-// rules make its move a turn (the verb, not the kind: loading does not re-check
-// settings, and rulesOf builds no move for a kind it does not know).
+// allowedCheats is every face-turning move the game has, in the order it lists
+// them: the moves a seat may make. A table plays its game as written and keeps no
+// list of moves it allows.
 func allowedCheats(settings Settings, rules handplay.Rules) []TurnMove {
 	var out []TurnMove
 	// A table plays its game as written: every face-turning move it has.
@@ -745,7 +744,7 @@ func (w *work) setWatchScore(player core.EntityID, total int) error {
 
 // checkTurn refuses a turn the move's own rule does not take, before anything is
 // asked or rolled: [handplay.Table.TurnOf] is the one judge, the one the offer
-// reads too. The dice table's refusals keep their words (a die not under the cup,
+// reads too. A game of pieces' refusals keep their words (a die not under the cup,
 // a face the die does not have); any other reason is the rule's own.
 func (w *work) checkTurn(member, move string, index, face int) error {
 	_, _, err := w.table.TurnOf(core.EntityID(member), move, index, face)

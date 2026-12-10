@@ -149,7 +149,7 @@ type Compiled struct {
 	// the spec it was compiled from.
 	Templates map[string]TemplateSpec
 
-	// GameTables are the dice tables this site authored, in authored order,
+	// GameTables are the game tables this site authored, in authored order,
 	// each with its game folded in and each seat's creature as the member id
 	// it joins the run under (rpg-project#1458). Nil when the file declares
 	// none. Coins stay as written: the host that reads the unit parses them

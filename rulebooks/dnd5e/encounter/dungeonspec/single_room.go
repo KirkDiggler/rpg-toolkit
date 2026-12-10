@@ -224,7 +224,7 @@ type SingleRoomSpec struct {
 	// been copied onto it. See [ConversationSpec].
 	Conversations map[string]ConversationSpec `yaml:"conversations,omitempty" json:"conversations,omitempty"`
 
-	// Games are the dice games this site declares, keyed by id, and
+	// Games are the games this site declares, keyed by id, and
 	// GameTables the tables where creatures of the cast sit to play them
 	// (rpg-project#1458). At the root by rule 3 of the placement law: a game
 	// is about no one room and a table names its seats by creature id.

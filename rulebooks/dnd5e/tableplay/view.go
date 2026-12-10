@@ -32,7 +32,7 @@ type View struct {
 	// seat that is out keeps its count on the list). The score the open step
 	// fills (the pot) is left out: it is Hand.Pot. Between hands the list is the
 	// last result's Scores: the count the hand closed on, until the next deal
-	// starts the new count. The dice game lists none. A game's scores are
+	// starts the new count. A game of pieces lists none. A game's scores are
 	// public: every seat and a bystander read the same list. While a hand is
 	// open it is a read, not saved; between hands it is the saved result's list,
 	// which a contest sitting's data (and so its hash) holds.
@@ -397,7 +397,7 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 		return nil, fmt.Errorf("tableplay: %w", err)
 	}
 	rules := table.Rules()
-	// Turn makes any cheat the table allows, by its name, so each is offered by
+	// Turn makes any face-turning move the game has, by its name, so each is offered by
 	// its own name.
 	allowed := allowedCheats(data.Settings, rules)
 	var out []OfferedMove
