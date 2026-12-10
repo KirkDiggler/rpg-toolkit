@@ -351,6 +351,18 @@ func Sit(ctx context.Context, in *SitInput) (*SitOutput, error) {
 		return nil, fmt.Errorf("%w: %d seats taken", ErrTableFull, maxSeats)
 	}
 	w.data.Seats = append(w.data.Seats, core.EntityID(in.Member))
+	// SEATED AT THE GAME TOO when no hand is open, so he holds his scores (a mark
+	// to watch) before his first deal; mid-hand he is seated at the next Deal.
+	// Every seat is seated in seat order (the guards' first, a seat already held
+	// is a no-op), so the game's seated order is the one the first deal would
+	// have made, and the saved game does not move.
+	if !w.handOpen() {
+		for _, seat := range w.data.Seats {
+			if _, err := w.table.Seat(&handplay.SeatInput{Player: seat}); err != nil {
+				return nil, fmt.Errorf("tableplay: %w", err)
+			}
+		}
+	}
 	sat := []handplay.Event{{Kind: eventSeatTaken, Seat: core.EntityID(in.Member)}}
 	if len(w.data.Seats) == 1 {
 		w.data.Button = core.EntityID(in.Member)
