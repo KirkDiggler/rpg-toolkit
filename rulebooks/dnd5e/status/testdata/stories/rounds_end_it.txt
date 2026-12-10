@@ -1,0 +1,23 @@
+An author's status, given for three rounds, ends when the world says they are up.
+
+Alice is given Drunk for 3 rounds.
+  Drunk: disadvantage on attacks. It ends at the next rest. A second giving is ignored.
+  Its rounds are counted for it, from outside: the world says when they are up.
+  Alice holds:
+    Drunk. Contributes its configured effects under one linked application.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Drunk. Contributes its configured effects under one linked application.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Drunk. Contributes its configured effects under one linked application.
+  Bob holds: nothing.
+The world says Drunk's rounds are up on Alice.
+  Drunk ends on Alice: rounds passed.
+  Alice holds: nothing.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)

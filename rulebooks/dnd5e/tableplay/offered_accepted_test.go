@@ -378,7 +378,11 @@ func isSeatedIn(data tableplay.SittingData, member string) bool {
 // them reach every kind of point listed in the test (a real beat, an unseat, a
 // lone seat, others sitting out, a keep floor above the dice showing, ...), so
 // the test is small and still looks at each.
-var walkSeeds = []uint32{1, 2, 3, 5, 6, 13, 16, 21}
+// minPointsPerKind is how many points of the walk each listed kind must rest on,
+// so no kind is held by one lucky step.
+const minPointsPerKind = 3
+
+var walkSeeds = []uint32{1, 2, 3, 5, 6, 13, 16, 21, 4, 7}
 
 func TestWhatTheTableOffersItAccepts(t *testing.T) {
 	seen := reached{}
@@ -387,7 +391,7 @@ func TestWhatTheTableOffersItAccepts(t *testing.T) {
 	sweptCups = map[int]bool{}
 	for _, seed := range walkSeeds {
 		w := newSeatsWalker(t, seed)
-		for op := 0; op < 12; op++ {
+		for op := 0; op < 30; op++ {
 			label := fmt.Sprintf("seed %d op %d", seed, op)
 			seen.note(t, w.data)
 			agree(t, w.data, label, seed*1000+uint32(op))
@@ -397,12 +401,13 @@ func TestWhatTheTableOffersItAccepts(t *testing.T) {
 			w.move()
 		}
 	}
+	t.Logf("points per kind: %v", map[string]int(seen))
 	for _, kind := range []string{
 		"between hands", "a go to roll", "a roll under the cup", "a guard's roll waiting under his cup", "a roll under the cup with a real beat", "a roll showing, to keep",
 		"a keep with fewer dice showing than the minimum", "a closed table", "a seat sitting out", "a barred member",
 		"a full table", "a seat watching", "a seat that has turned", "a lone seat to deal", "a guard unseated",
 	} {
-		require.Positive(t, seen[kind], "the walks reached %s", kind)
+		require.GreaterOrEqual(t, seen[kind], minPointsPerKind, "the walks reached %s on too few points; counts: %v", kind, map[string]int(seen))
 	}
 	require.Positive(t, stuckTableChecks, "the walks stood at points where a guard's go was held, and looked for a stuck table")
 	require.Positive(t, turnPairsTaken, "the walks took some listed turn of a die to a face, so the turn walk looked at something")

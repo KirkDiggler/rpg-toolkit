@@ -1,0 +1,26 @@
+A status that counts its own turn ends: only its holder's turns count.
+
+Alice is given Counted.
+  It counts its own turn ends: 3.
+  Alice holds:
+    Counted. Contributes its configured effects under one linked application. 3 maintainer turn ends remaining. A mark: it changes nothing, and stays until it ends.
+  Bob holds: nothing.
+Bob's turn ends.
+  Alice holds:
+    Counted. Contributes its configured effects under one linked application. 3 maintainer turn ends remaining. A mark: it changes nothing, and stays until it ends.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Counted. Contributes its configured effects under one linked application. 2 maintainer turn ends remaining. A mark: it changes nothing, and stays until it ends.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Counted. Contributes its configured effects under one linked application. 1 maintainer turn ends remaining. A mark: it changes nothing, and stays until it ends.
+  Bob holds: nothing.
+Alice's turn ends.
+  Counted ends on Alice: duration.
+  Alice holds: nothing.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)
