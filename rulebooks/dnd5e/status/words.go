@@ -167,6 +167,7 @@ const (
 	wordMaintenance = "maintenance"
 	wordAgain       = "again"
 	wordWhenGiven   = "when_given"
+	wordKeptBy      = "kept_by"
 
 	wordAdvantage    = "advantage"
 	wordDisadvantage = "disadvantage"
@@ -251,6 +252,12 @@ var table = []entry{
 	{place: PlaceAgain, in: PlaceStatus, requiredWith: wordChanges, word: wordAgain, shape: ShapeOneOf, label: "what a second giving does", values: []value{
 		{word: string(AgainIgnored), label: "a second giving is ignored"},
 		{word: string(AgainStartsOver), label: "a second giving does what a first does, and its count of rounds starts over"},
+	}},
+
+	// kept_by is written on the status: who holds the giving's own record, with
+	// every ending the author wrote. Its one value is the one who gave it.
+	{place: PlaceStatus, word: wordKeptBy, shape: ShapeOneOf, label: "who keeps it up", values: []value{
+		{word: "giver", label: "kept up by the one who gave it"},
 	}},
 
 	{place: PlaceChange, word: wordAdvantage, shape: ShapeOneOf, label: "advantage on {value}", values: rollEdgeValues([4]string{

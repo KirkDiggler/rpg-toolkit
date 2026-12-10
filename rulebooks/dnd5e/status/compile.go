@@ -161,6 +161,13 @@ type CompileOutput struct {
 	// Whoever gives the status reads it; nothing in this package acts on it.
 	Again Again
 
+	// KeptByGiver is true when the status says it is kept up by its giver
+	// (`kept_by: giver`): its definition's coordinator is the user, so whoever
+	// GIVES it holds the giving's own record, with every ending the author
+	// wrote, and the receiver holds only what it changes. The layer that gives
+	// a status reads it to put the record on the giver. False when not kept.
+	KeptByGiver bool
+
 	// HoldsNothing is true for a status with no changes and a when_given: it is
 	// only what it does when given. (A status with a name and a maintenance and
 	// no changes is a held mark: HoldsNothing false, a Library and no acts.) Library and DefinitionID are then empty; the caller gives
@@ -277,7 +284,7 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 		refusal.cause = err
 		return nil, refusal
 	}
-	return &CompileOutput{Name: c.name, Library: library, DefinitionID: id, WhenGiven: c.whenGiven, Again: c.again}, nil
+	return &CompileOutput{Name: c.name, Library: library, DefinitionID: id, WhenGiven: c.whenGiven, Again: c.again, KeptByGiver: c.kept}, nil
 }
 
 // compiler gathers one status's library pieces.
@@ -298,6 +305,7 @@ type compiler struct {
 	timed      bool     // given for a number of rounds: carries a lapse part
 	halvedBy   []string // the ids whose giving halves the turns left, in the order written
 	halvedAt   []string // where each of them was written, for a refusal
+	kept       bool     // kept up by its giver: the coordinator is the user
 	save       string   // the ability of an until save, as the part writes it (zero: none)
 	saveDC     int
 	afterGiven int // how many ends_after_given rules were read: the key of each
@@ -382,6 +390,9 @@ func (c *compiler) holdsNothingRefusals(top map[string]jsontext.Value) error {
 	if _, ok := top[wordAgain]; ok {
 		return refuse(wordAgain, "again: a status with no changes holds nothing, so every giving does its when_given: remove again")
 	}
+	if _, ok := top[wordKeptBy]; ok {
+		return refuse(wordKeptBy, "kept_by: a status with no changes holds nothing, so there is nothing to keep up: remove kept_by")
+	}
 	return nil
 }
 
@@ -398,6 +409,13 @@ func (c *compiler) holds(top map[string]jsontext.Value) error {
 	} else {
 		// A mark that does not say: a second giving finds it already held.
 		c.again = AgainIgnored
+	}
+	if raw, ok := top[wordKeptBy]; ok {
+		kept, _ := lookup(PlaceStatus, wordKeptBy)
+		if _, err := oneOf(kept, raw, wordKeptBy); err != nil {
+			return err
+		}
+		c.kept = true
 	}
 	if !c.mark {
 		changesWord, _ := lookup(PlaceStatus, wordChanges)
@@ -832,13 +850,23 @@ func (c *compiler) library() (json.RawMessage, error) {
 		c.parts["save"] = map[string]any{"kind": "end_on_save", "params": map[string]any{"ability": c.save, "dc": c.saveDC}}
 		c.maintenance = append(c.maintenance, "save")
 	}
+	coordinator := "recipient"
+	if c.kept {
+		// Kept up by its giver: the giving's own record is the giver's, so every
+		// ending the author wrote is about its keeper. It ends when its last
+		// receiver has left, as a spell's maintenance does, so no record is left
+		// on the keeper for a receiver that no longer has anything.
+		coordinator = "user"
+		c.parts["empty"] = map[string]any{"kind": "until_empty"}
+		c.maintenance = append(c.maintenance, "empty")
+	}
 	maintenance := make([]map[string]string, 0, len(c.maintenance))
 	for _, key := range c.maintenance {
 		maintenance = append(maintenance, map[string]string{"key": key, "part": key})
 	}
 	definition := map[string]any{
 		"name":        c.name,
-		"coordinator": "recipient",
+		"coordinator": coordinator,
 		"maintenance": maintenance,
 	}
 	library := map[string]any{

@@ -19,6 +19,13 @@ type Display struct {
 
 	// Detail is optional, server/toolkit-composed display text. May be empty.
 	Detail string
+
+	// Keeper is the member id of whoever keeps up the giving a held record
+	// belongs to, when that is not the member who holds it: a receiver of a
+	// giving its giver keeps up reads it. Empty when the holder keeps its own,
+	// and for every condition that is not a receiver's record. Only
+	// [DescribeCondition] fills it.
+	Keeper string
 }
 
 // DisplayFor returns the display descriptor for the given condition ref, or
