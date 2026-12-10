@@ -169,7 +169,7 @@ func ViewOf(data SittingData, host Host) (View, error) {
 		return View{}, err
 	}
 	// a sitting its host cannot run is refused by name
-	if err := checkKinds(data.Settings, host); err != nil {
+	if err := checkKinds(data.Settings, table.Rules(), host); err != nil {
 		return View{}, err
 	}
 	view, err := buildView(data, table, nil, sight{all: true})
@@ -198,12 +198,12 @@ func ViewFor(data SittingData, viewer string, host Host) (View, error) {
 	// table's own rules ask, or one a move or an effect of the game names, is not
 	// listed) refuses the view by that kind's name, so a seat is never offered what
 	// the verbs then refuse.
-	if err := checkKinds(data.Settings, host); err != nil {
-		return View{}, err
-	}
 	data = cloneData(data)
 	table, err := openTable(data)
 	if err != nil {
+		return View{}, err
+	}
+	if err := checkKinds(data.Settings, table.Rules(), host); err != nil {
 		return View{}, err
 	}
 	view, err := buildView(data, table, nil, sight{viewer: viewer})
@@ -335,7 +335,7 @@ func holdsUses(table *handplay.Table, move string) bool {
 // every one of them is limited; nil when any is not, or the table allows none).
 // With one allowed move this is that move's count and limit.
 func turnFlags(seat *HandSeatView, settings Settings, table *handplay.Table) error {
-	allowed := allowedCheats(settings)
+	allowed := allowedCheats(settings, table.Rules())
 	if len(allowed) == 0 {
 		return nil
 	}
@@ -380,19 +380,16 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %w", err)
 	}
-	rules, err := rulesOf(data.Settings)
-	if err != nil {
-		return nil, fmt.Errorf("tableplay: %w", err)
-	}
+	rules := table.Rules()
 	// Turn makes any cheat the table allows, by its name, so each is offered by
 	// its own name.
-	allowed := allowedCheats(data.Settings)
+	allowed := allowedCheats(data.Settings, rules)
 	var out []OfferedMove
 	for _, name := range listed {
 		move := OfferedMove{Name: name, Sends: name}
 		// A MOVE OF AN AUTHORED GAME that Play can make is sent as Play, the one
 		// verb that makes it (the same reading Play accepts it by).
-		if _, err := playableMove(data.Settings, name); data.Settings.Game.pieceless() && err == nil {
+		if _, err := playableIn(data.Settings, rules, name); data.Settings.Game.pieceless() && err == nil {
 			move.Sends = movePlay
 		}
 		if cheat, ok := factsOf(data.Settings.Game).cheatNamed(name); ok && turnsAFace(rules, name) {

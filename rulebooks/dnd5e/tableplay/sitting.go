@@ -155,7 +155,7 @@ func checkRecord(d SittingData, table *handplay.Table) error {
 			return invalidData("%s has a watch working in watch_rolls, and the game has not made their watch", member)
 		}
 	}
-	if len(allowedCheats(d.Settings)) > 0 && d.Play.Game != nil {
+	if len(allowedCheats(d.Settings, table.Rules())) > 0 && d.Play.Game != nil {
 		for _, player := range d.Play.Game.Players {
 			if _, held := d.WatchRolls[string(player)]; !held && watching(table, string(player)) {
 				return invalidData("the game made %s's watch, and watch_rolls holds no working for a Worsen", player)
