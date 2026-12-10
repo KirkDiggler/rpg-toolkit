@@ -80,7 +80,7 @@ func (c *concentrationCollector) checksFrom(
 ) ([]encounter.ConcentrationCheck, error) {
 	made := make([]encounter.ConcentrationCheck, 0)
 	for _, check := range followUps {
-		if check.Save.Result == nil || !check.Save.Result.Success {
+		if !isConcentration(check) || check.Save.Result == nil || !check.Save.Result.Success {
 			continue
 		}
 		spell, err := c.spellHeldBy(cast, check.SaverID)
@@ -298,6 +298,14 @@ func removedResults(fact dnd5eEvents.ConcentrationEndedEvent) ([]encounter.Activ
 	return results, nil
 }
 
+// isConcentration is whether a roll answered a concentration question. The
+// cause's trigger decides it, not which part asked and not whether the saver
+// happens to concentrate on something: any other question a held status asks of
+// a hit is rolled and answered, and is not told as a concentration check.
+func isConcentration(check FollowUpOutcome) bool {
+	return check.Cause.Trigger == dnd5eEvents.SaveTriggerConcentration
+}
+
 // checkFor finds the roll this break was the consequence of, or nil.
 func checkFor(
 	checks []FollowUpOutcome, fact dnd5eEvents.ConcentrationEndedEvent,
@@ -306,7 +314,7 @@ func checkFor(
 		return nil
 	}
 	for _, check := range checks {
-		if check.SaverID != fact.MaintainerID || check.Save.Result == nil {
+		if !isConcentration(check) || check.SaverID != fact.MaintainerID || check.Save.Result == nil {
 			continue
 		}
 		save := castSave(check)

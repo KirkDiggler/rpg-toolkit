@@ -38,6 +38,12 @@ type FollowUpOutcome struct {
 
 	// Save is the check, whole — roll, total, DC and success.
 	Save SaveOutcome
+
+	// Cause is what provoked the check, as the follow-up that asked it said.
+	// Its Trigger is what says whether the roll is a concentration check
+	// ([dnd5eEvents.SaveTriggerConcentration]) or any other question a held
+	// status asked: only the first is told as concentration.
+	Cause dnd5eEvents.SaveCause
 }
 
 // ConditionRemoval is a contest's THIRD consequence: the hold that ends when
@@ -129,8 +135,15 @@ func reportDamage(
 // because the requester's continuation is a Go closure on this stack and
 // nothing serializes it — so the check is structurally automatic, which is
 // also what RAW 2014 says it is.
+//
+// # Concentration is the one that goes through a contest
+//
+// A follow-up whose cause's trigger is [dnd5eEvents.SaveTriggerConcentration]
+// takes the path it always took, step for step. Every other question a held
+// status asks of a hit is answered by [answerSave]: the roll, then the
+// consequence that applies, whichever it is.
 func runFollowUps(
-	ctx context.Context, ups []dnd5eEvents.FollowUp, i int, roller dice.Roller,
+	ctx context.Context, cast *Participants, ups []dnd5eEvents.FollowUp, i int, roller dice.Roller,
 	record func(FollowUpOutcome), done func(context.Context) (Step, error),
 ) (Step, error) {
 	if i >= len(ups) {
@@ -138,6 +151,15 @@ func runFollowUps(
 	}
 
 	up := ups[i]
+	if up.Cause.Trigger != dnd5eEvents.SaveTriggerConcentration {
+		if err := refuseAskedSave(up, "a follow-up"); err != nil {
+			return nil, err
+		}
+
+		return answerSave(cast, roller, up, record, func(inner context.Context) (Step, error) {
+			return runFollowUps(inner, cast, ups, i+1, roller, record, done)
+		})
+	}
 	in, err := followUpContest(up, roller)
 	if err != nil {
 		return nil, err
@@ -145,10 +167,10 @@ func runFollowUps(
 
 	return requestContest(in, func(inner context.Context, contest ContestOutcome) (Step, error) {
 		record(FollowUpOutcome{
-			SaverID: up.SaverID, Ability: contest.Ability, Save: contest.Save,
+			SaverID: up.SaverID, Ability: contest.Ability, Save: contest.Save, Cause: up.Cause,
 		})
 
-		return runFollowUps(inner, ups, i+1, roller, record, done)
+		return runFollowUps(inner, cast, ups, i+1, roller, record, done)
 	}), nil
 }
 

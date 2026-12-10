@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -69,11 +70,26 @@ func (m *boundaryMachine) turnEndChecks(
 
 // refuseTurnEndCheck is every refusal a question gets before anything rolls.
 func (m *boundaryMachine) refuseTurnEndCheck(up dnd5eEvents.FollowUp) error {
+	if err := refuseAskedSave(up, "a turn-end check"); err != nil {
+		return err
+	}
+	if m.roller == nil {
+		return fmt.Errorf("%w: a turn end asks %q for a %s saving throw and the boundary was given no roller",
+			ErrNoRoller, up.SaverID, up.Ability.Display())
+	}
+
+	return nil
+}
+
+// refuseAskedSave is what is refused about a question before it is rolled,
+// whoever asked it: nobody to roll it, neither answer ending anything, an
+// answer that does not say why. The noun names the asker in the sentence.
+func refuseAskedSave(up dnd5eEvents.FollowUp, what string) error {
 	if up.SaverID == "" {
-		return fmt.Errorf("%w: a turn-end check names nobody to roll it", ErrBadAction)
+		return fmt.Errorf("%w: %s names nobody to roll it", ErrBadAction, what)
 	}
 	if !namesOwner(up.OnSuccess) && !namesOwner(up.OnFailure) {
-		return fmt.Errorf("%w: a turn-end check by %q names no owner for either answer to end", ErrBadAction, up.SaverID)
+		return fmt.Errorf("%w: %s by %q names no owner for either answer to end", ErrBadAction, what, up.SaverID)
 	}
 	for _, answer := range []dnd5eEvents.Consequence{up.OnSuccess, up.OnFailure} {
 		if namesOwner(answer) {
@@ -81,10 +97,6 @@ func (m *boundaryMachine) refuseTurnEndCheck(up dnd5eEvents.FollowUp) error {
 				return err
 			}
 		}
-	}
-	if m.roller == nil {
-		return fmt.Errorf("%w: a turn end asks %q for a %s saving throw and the boundary was given no roller",
-			ErrNoRoller, up.SaverID, up.Ability.Display())
 	}
 
 	return nil
@@ -101,7 +113,25 @@ func (m *boundaryMachine) rollCheck(ups []dnd5eEvents.FollowUp, i int, next func
 	if i >= len(ups) {
 		return next(), nil
 	}
-	up := ups[i]
+
+	return answerSave(m.cast, m.roller, ups[i],
+		func(rolled FollowUpOutcome) { m.rolled = append(m.rolled, rolled) },
+		func(context.Context) (Step, error) { return m.rollCheck(ups, i+1, next) })
+}
+
+// answerSave rolls the saving throw one question asks and delivers the
+// consequence that applies: the question's OnSuccess on a success, its
+// OnFailure on a failure, each as its owner's removal by [publishRemoval], the
+// path a concentration break takes. A consequence that names no owner does
+// nothing. The roll is handed to record, then the step to next.
+//
+// It is the one place a question that is not concentration is answered, for a
+// turn's end and for a hit alike. The save cannot stop to offer anything, as a
+// concentration check cannot: a save that would pose is refused by the driver.
+func answerSave(
+	cast *Participants, roller dice.Roller, up dnd5eEvents.FollowUp,
+	record func(FollowUpOutcome), next func(context.Context) (Step, error),
+) (Step, error) {
 	source, err := turnEndCheckSource(up)
 	if err != nil {
 		return nil, err
@@ -109,19 +139,19 @@ func (m *boundaryMachine) rollCheck(ups []dnd5eEvents.FollowUp, i int, next func
 
 	return requestSave(&SaveInput{
 		SaverID: up.SaverID, Ability: up.Ability, DC: up.DC, Cause: up.Cause,
-		D20Source: source, Roller: m.roller,
-	}, func(_ context.Context, save SaveOutcome) (Step, error) {
-		m.rolled = append(m.rolled, FollowUpOutcome{SaverID: up.SaverID, Ability: up.Ability, Save: save})
+		D20Source: source, Roller: roller,
+	}, func(inner context.Context, save SaveOutcome) (Step, error) {
+		record(FollowUpOutcome{SaverID: up.SaverID, Ability: up.Ability, Save: save, Cause: up.Cause})
 		answer := up.OnFailure
 		if save.Result.Success {
 			answer = up.OnSuccess
 		}
 		if !namesOwner(answer) {
-			return m.rollCheck(ups, i+1, next)
+			return next(inner)
 		}
 
-		return publishRemoval(m.cast, &ConditionRemoval{Owner: answer.Owner, Reason: answer.Reason},
-			func(ImposedEffect) (Step, error) { return m.rollCheck(ups, i+1, next) }), nil
+		return publishRemoval(cast, &ConditionRemoval{Owner: answer.Owner, Reason: answer.Reason},
+			func(ImposedEffect) (Step, error) { return next(inner) }), nil
 	}), nil
 }
 
