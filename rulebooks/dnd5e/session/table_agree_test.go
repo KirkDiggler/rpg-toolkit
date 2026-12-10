@@ -88,7 +88,9 @@ func TestEveryMoveOfferedAtTheContestIsAcceptedAndEveryOtherRefused(t *testing.T
 				require.Error(t, err, "%s is not offered %q and it is refused", member, name)
 				refused++
 			}
-			restore()
+			if err == nil {
+				restore() // a refused move changes nothing, so only an accepted one is put back
+			}
 		}
 	}
 	require.Positive(t, accepted, "positive first: some moves were offered, and accepted")
@@ -154,7 +156,9 @@ func TestEveryMoveOfferedAtTheDiceTableIsAcceptedAndEveryOtherRefused(t *testing
 				require.Error(t, err, "%s is not offered %q and it is refused", member, name)
 				refused++
 			}
-			restore()
+			if err == nil {
+				restore() // a refused move changes nothing, so only an accepted one is put back
+			}
 		}
 	}
 	require.Positive(t, accepted, "positive first")
