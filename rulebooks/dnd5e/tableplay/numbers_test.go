@@ -53,10 +53,12 @@ func (s *NumbersSuite) settings() tableplay.Settings {
 }
 
 func (s *NumbersSuite) TestTheNamesAreExactlyTheExportedList() {
-	fixed := []string{"best_showing", "dice_left", "kept", "pot", "roll", "stake", "turns_left"}
+	fixed := []string{"best_showing", "dice_left", "kept", "pot", "roll", "stake"}
 	s.Equal(fixed, tableplay.HandedNumbers())
 	s.True(sort.StringsAreSorted(tableplay.HandedNumbers()))
-	s.Equal([]string{"showing.1", "showing.2", "showing.3", "showing.4", "showing.5", "showing.6"}, tableplay.ShowingNumbers(6))
+	s.Contains(tableplay.NoticesFor(messHall().Game), "showing.6", "every face of every place a seat sees is a name")
+	s.Contains(tableplay.NoticesFor(messHall().Game), "cup.3")
+	s.NotContains(tableplay.NoticesFor(messHall().Game), "unrolled.3", "a place that only counts has no faces to hand")
 
 	t := &scriptTeller{}
 	data := newTable(s.T(), s.settings(), "ana")
