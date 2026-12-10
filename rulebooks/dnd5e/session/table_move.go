@@ -167,7 +167,7 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 func (m *Manager) logFaults(table string, faults []tableplay.Fault) {
 	for _, fault := range faults {
 		m.log().Error("table host fault",
-			"table", table, "kind", fault.Kind, "member", fault.Member, "move", fault.Move, "cause", fault.Err)
+			"table_id", table, "kind", fault.Kind, "member", fault.Member, "move", fault.Move, "cause", fault.Err)
 	}
 }
 
