@@ -117,13 +117,42 @@ func TestWrittenGame_WordsAreRefusedByTheirReason(t *testing.T) {
 		{"a plural that begins with the", "      hand: { one: round, many: the rounds, a: a round }\n", at + "hand.many",
 			`"the rounds" begins with "the ": write the bare noun, because the sentence keeps its own article`},
 		{"an a that does not begin with a or an", "      hand: { one: round, many: rounds, a: round }\n", at + "hand.a",
-			`"round" does not begin with "a " or "an ": write the whole form, as ` + "`a: a round` or `a: an innings`"},
+			`"round" does not begin with a lower-case "a " or "an ": write the whole form, as ` + "`a: a round` or `a: an innings`"},
+		{"an a that begins with a capital", "      hand: { one: round, many: rounds, a: An innings }\n", at + "hand.a",
+			`"An innings" does not begin with a lower-case "a " or "an ": write the whole form, as ` + "`a: a round` or `a: an innings`"},
+		{"an a that begins with the", "      hand: { one: round, many: rounds, a: the round }\n", at + "hand.a",
+			`"the round" does not begin with a lower-case "a " or "an ": write the whole form, as ` + "`a: a round` or `a: an innings`"},
+		{"a capital article on a name", "      pot: { one: The kitty }\n", at + "pot.one",
+			`"The kitty" begins with "the ": write the bare noun, because the sentence keeps its own article`},
+		{"a name of white space only", "      pot: { one: \"  \" }\n", at + "pot.one",
+			"a name is written: write `one: <the word>`"},
+		{"a name that starts with white space", "      pot: { one: \" kitty\" }\n", at + "pot.one",
+			`" kitty" starts or ends with white space: write the name without it`},
+		{"a name that ends with white space", "      button: { one: \"first pour \" }\n", at + "button.one",
+			`"first pour " starts or ends with white space: write the name without it`},
+		{"a plural that ends with white space", "      hand: { one: round, many: \"rounds \", a: a round }\n", at + "hand.many",
+			`"rounds " starts or ends with white space: write the name without it`},
+		{"an a that starts with white space", "      hand: { one: round, many: rounds, a: \" a round\" }\n", at + "hand.a",
+			`" a round" starts or ends with white space: write the name without it`},
+		{"a plural of white space only", "      hand: { one: round, many: \"  \", a: a round }\n", at + "hand.many",
+			"a hand's word needs its plural: write `many: <the plural>` (the screen never adds an s)"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			requireExactDefect(t, refusals(t, withWords(t, c.block)), c.path, c.message)
 		})
 	}
+}
+
+// WHAT PASSES: the article check needs the space, so a name that only starts like
+// an article is a name, and an a form begins with a lower-case article.
+func TestWrittenGame_ANameThatOnlyStartsLikeAnArticleIsAName(t *testing.T) {
+	for _, one := range []string{"anvil", "theatre", "a-frame", "another", "Tavern"} {
+		t.Run(one, func(t *testing.T) {
+			require.Empty(t, refusals(t, withWords(t, "      pot: { one: "+one+" }\n")), "%s is a name", one)
+		})
+	}
+	require.Empty(t, refusals(t, withWords(t, "      hand: { one: innings, many: innings, a: an innings }\n")), "positive: an a form with a lower-case an")
 }
 
 // THE SWEEP: each form on each thing.
