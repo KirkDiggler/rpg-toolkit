@@ -209,3 +209,66 @@ func TestTheDiceTablesSavedResultCarriesNoScoresKey(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, string(raw), `"scores"`)
 }
+
+// A hand everyone leaves (all fail in one round, or all walk away) is a voided
+// result, and it keeps the count the hand closed on too.
+func TestAContestEveryoneFailsInOneRoundKeepsItsClosingCount(t *testing.T) {
+	data, _ := contestThree(t)
+	for i, member := range []string{"alice", "bram", "cora"} {
+		require.NotNil(t, wholeView(t, data).Hand, "positive first: the hand is open before go %d", i)
+		out, _, err := drinkBy(t, data, member, 5-i)
+		require.NoError(t, err)
+		data = out.Data
+	}
+	requireVoidedWithCount(t, data, []tableplay.ScoreView{
+		{Name: contestDrinks, Member: "alice", Value: 5},
+		{Name: contestDrinks, Member: "bram", Value: 4},
+		{Name: contestDrinks, Member: "cora", Value: 3},
+	})
+}
+
+func TestAContestEveryoneLeavesKeepsItsClosingCount(t *testing.T) {
+	data, door := contestThree(t)
+	out, _, err := drinkBy(t, data, "alice", 20)
+	require.NoError(t, err)
+	data = out.Data
+	for _, member := range []string{"alice", "bram", "cora"} {
+		require.NotNil(t, wholeView(t, data).Hand, "positive first: the hand is open when %s leaves", member)
+		left, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: member, Roller: newRoller(t), Host: tableplay.HostOf(nil, door, nil)})
+		require.NoError(t, err)
+		data = left.Data
+	}
+	requireVoidedWithCount(t, data, []tableplay.ScoreView{
+		{Name: contestDrinks, Member: "alice", Value: 20},
+		{Name: contestDrinks, Member: "bram"},
+		{Name: contestDrinks, Member: "cora"},
+	})
+}
+
+func wholeView(t *testing.T, data tableplay.SittingData) tableplay.View {
+	t.Helper()
+	v, err := tableplay.ViewOf(data, allKinds)
+	require.NoError(t, err)
+	return v
+}
+
+func requireVoidedWithCount(t *testing.T, data tableplay.SittingData, want []tableplay.ScoreView) {
+	t.Helper()
+	v := wholeView(t, data)
+	require.Nil(t, v.Hand, "the hand closed")
+	require.NotNil(t, v.Last)
+	require.True(t, v.Last.Voided)
+	assert.Equal(t, want, drinksOf(v), "shown between hands")
+	assert.Equal(t, want, drinksOf(tableplay.View{Scores: v.Last.Scores}), "saved with the result")
+	assert.Equal(t, contestBarAt, viewScore(t, v, contestBar, ""), "the shared score too")
+}
+
+func TestTheDiceTablesVoidedHandSavesNoScoresKey(t *testing.T) {
+	data, _, door := dealtAnaDoor(t)
+	left, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: "ana", Roller: newRoller(t), Host: tableplay.HostOf(nil, door, nil)})
+	require.NoError(t, err)
+	require.NotEmpty(t, left.Data.Results, "positive first: a result is saved")
+	raw, err := json.Marshal(left.Data.Results[0])
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), `"scores"`)
+}
