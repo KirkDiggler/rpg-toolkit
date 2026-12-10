@@ -151,29 +151,24 @@ func (c *writtenCheck) aForm(path, form string) {
 	if !c.edges(path, form) {
 		return
 	}
-	article, rest := "", ""
+	leading, rest := "", ""
 	switch {
 	case strings.HasPrefix(form, "a "):
-		article, rest = "a ", strings.TrimPrefix(form, "a ")
+		leading, rest = "a ", strings.TrimPrefix(form, "a ")
 	case strings.HasPrefix(form, "an "):
-		article, rest = "an ", strings.TrimPrefix(form, "an ")
+		leading, rest = "an ", strings.TrimPrefix(form, "an ")
 	default:
 		c.add(path, fmt.Sprintf("%q does not begin with a lower-case \"a \" or \"an \": write the whole form, as `a: a round` or `a: an innings`", form))
 
 		return
 	}
 	if rest != strings.TrimSpace(rest) {
-		c.add(path, fmt.Sprintf("%q: the word after %q is %q, which starts or ends with white space: write the name without it", form, article, rest))
+		c.add(path, fmt.Sprintf("%q: the word after %q is %q, which starts or ends with white space: write the name without it", form, leading, rest))
 
 		return
 	}
-	lower := strings.ToLower(rest)
-	for _, a := range []string{"the ", "a ", "an "} {
-		if strings.HasPrefix(lower, a) {
-			c.add(path, fmt.Sprintf("%q: the word after %q is %q, which begins with %q: write the bare noun, because the sentence keeps its own article", form, article, rest, a))
-
-			return
-		}
+	if article, ok := firstArticle(rest); ok {
+		c.add(path, fmt.Sprintf("%q: the word after %q is %q, which begins with the article %q: write the bare noun, because the sentence keeps its own article", form, leading, rest, article))
 	}
 }
 
@@ -203,15 +198,29 @@ func (c *writtenCheck) edges(path, name string) bool {
 	return true
 }
 
-// bareNoun refuses a name that begins with an article: the sentence keeps its own.
-func (c *writtenCheck) bareNoun(path, name string) {
-	lower := strings.ToLower(name)
-	for _, article := range []string{"the ", "a ", "an "} {
-		if strings.HasPrefix(lower, article) {
-			c.add(path, fmt.Sprintf("%q begins with %q: write the bare noun, because the sentence keeps its own article", name, article))
-
-			return
+// firstArticle is the article a name's first word is, in lower case, and whether it is
+// one. The first word is what remains after splitting on any white space (the no-break
+// space and the ideographic space too), compared in any case, exactly as the table
+// judges it: a name that is, or begins with, "the", "a" or "an" is refused.
+func firstArticle(name string) (string, bool) {
+	words := strings.Fields(name)
+	if len(words) == 0 {
+		return "", false
+	}
+	first := strings.ToLower(words[0])
+	for _, article := range []string{"the", "a", "an"} {
+		if first == article {
+			return article, true
 		}
+	}
+
+	return "", false
+}
+
+// bareNoun refuses a name whose first word is an article: the sentence keeps its own.
+func (c *writtenCheck) bareNoun(path, name string) {
+	if article, ok := firstArticle(name); ok {
+		c.add(path, fmt.Sprintf("%q begins with the article %q: write the bare noun, because the sentence keeps its own article", name, article))
 	}
 }
 
