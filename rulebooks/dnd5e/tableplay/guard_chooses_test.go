@@ -5,6 +5,7 @@ package tableplay_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -172,4 +173,86 @@ func TestAMomentSaysPerGameWhetherItAsks(t *testing.T) {
 	for _, m := range []tableplay.Moment{tableplay.MomentDealing, tableplay.MomentCaught, tableplay.MomentSat} {
 		assert.False(t, m.AsksAt(contest) || m.AsksAt(dice), m)
 	}
+}
+
+// toastWith is the toast written with its bluff changed by mut, a placeholder
+// variant of ours: a bluff that is made off a seat's turn, and not once a hand.
+func toastWith(t *testing.T, from, to string) tableplay.Game {
+	t.Helper()
+	raw := strings.Replace(toastJSON, from, to, 1)
+	require.NotEqual(t, toastJSON, raw, "the variant changed the toast")
+	g, err := tableplay.WrittenGame(&tableplay.WrittenGameInput{ID: toastWord, Name: "Liar's toast (placeholder)", Written: json.RawMessage(raw)})
+	require.NoError(t, err)
+
+	return g
+}
+
+func manySaves(member string, n int) map[string][]int {
+	totals := make([]int, n)
+	for i := range totals {
+		totals[i] = 20
+	}
+
+	return map[string][]int{member: totals}
+}
+
+// ONE JUDGE: the move a row names goes through the default's own filter. A move
+// made off a turn never ends his go, so a row that names it is refused at load by
+// name, and it never loops inside a player's request.
+func TestARowNamingAMoveMadeOffATurnIsRefusedAtLoadAndNeverLoops(t *testing.T) {
+	offTurn := toastWith(t, `"bluff": {"onYourTurn": true, "oncePerHand": true,`, `"bluff": {`)
+	row := json.RawMessage(`{"make":{"bluff":{}}}`)
+	require.NoError(t, tableplay.CheckAnswer(toastGame(t), row), "positive first: on the toast, a bluff made on a turn is a move a row may name")
+	err := tableplay.CheckAnswer(offTurn, row)
+	require.ErrorIs(t, err, tableplay.ErrBadAnswer)
+	assert.ErrorContains(t, err, "`make` bluff is not made on a turn")
+	assert.ErrorContains(t, err, "drink", "and it says what a row may name")
+
+	// bypassing the load check, the table still never makes it: bounded, one save a go.
+	totals := manySaves("guard-a", 60)
+	totals["alice"], totals["guard-b"] = manySaves("alice", 60)["alice"], manySaves("guard-b", 60)["guard-b"]
+	data := guardTable(t, "alice", func(s *tableplay.Settings) { s.Game = offTurn })
+	d := newGuardDeal(t, data, totals)
+	d.told = answering("guard-a", tableplay.MomentTurn, string(row))
+	dealt, derr := d.deal(t)
+	require.NoError(t, derr)
+	_, perr := playToast(t, d, dealt.Data, toastDrink)
+	if perr != nil {
+		require.ErrorIs(t, perr, tableplay.ErrBadAnswer, "a row the check would have refused fails the verb, loudly")
+	}
+	asks := 0
+	for _, a := range d.checker.asks {
+		if a.Member == "guard-a" {
+			asks++
+		}
+	}
+	assert.LessOrEqual(t, asks, 1, "never more than one save for his go (it rolled %d)", asks)
+}
+
+// A GUARD'S GO NEVER MAKES MORE THAN ONE MOVE PER ASKING, whatever the game is:
+// where the move does not end his go (a `turns` step that is done at a score no
+// drink reaches), he is put out with the reason recorded instead of drinking on.
+func TestAGuardWhoseMoveDoesNotEndHisGoStopsAfterOne(t *testing.T) {
+	endless := toastWith(t,
+		`{"repeat": {"until": [{"playersLeft": 1}], "raise": {"dc": 1},
+      "steps": [{"round": {"moves": ["drink", "bluff"]}}]}}`,
+		`{"turns": {"moves": ["drink", "bluff"], "doneWhen": [{"score": "dc", "reaches": 999}], "endsWhen": [{"playersLeft": 1}]}}`)
+	data := guardTable(t, "guard-a", func(s *tableplay.Settings) { s.Game = endless })
+	d := newGuardDeal(t, data, map[string][]int{"guard-a": manySaves("guard-a", 40)["guard-a"], "guard-b": manySaves("guard-b", 40)["guard-b"]})
+	out, err := d.deal(t)
+	require.NoError(t, err)
+	asks := 0
+	for _, a := range d.checker.asks {
+		if a.Member == "guard-a" {
+			asks++
+		}
+	}
+	require.Equal(t, 1, asks, "positive first: he made his one move (it rolled %d)", asks)
+	var said []string
+	for _, st := range stepsOf(out.Steps, tableplay.StepMoved) {
+		if st.Seat == "guard-a" {
+			said = append(said, st.Detail...)
+		}
+	}
+	assert.Contains(t, said, "folded: his go did not end after drink")
 }
