@@ -12,7 +12,6 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/play/pieces"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
@@ -152,7 +151,7 @@ func rulesOf(s Settings) (handplay.Rules, error) {
 		scores = append(scores, game.Score{Name: madeScore(cheat.Name), PerPlayer: true, PerHand: true})
 		moves = append(moves, cheat.Name)
 		defs = append(defs, move)
-		verbs = append(verbs, handplay.MoveVerbs{Move: cheat.Name, Verb: handplay.VerbTurn, From: []string{placeCup}, Pick: handplay.PickAny, Faces: bestFirst(r)})
+		verbs = append(verbs, handplay.MoveVerbs{Move: cheat.Name, Verb: handplay.VerbTurn, From: []string{placeCup}, Pick: handplay.PickAny})
 	}
 
 	winner := game.WinHighest
@@ -192,25 +191,6 @@ func rulesOf(s Settings) (handplay.Rules, error) {
 		Verbs: verbs,
 		Kept:  placeKept,
 	}, nil
-}
-
-// bestFirst is every face of the die (counting from 1), the best-scoring first
-// by the game's winner rule, ties to the lower face: what a player's turn may
-// turn a die to. A player's turn names the face it wants, so the order is only
-// the author's order for a turn that names none.
-func bestFirst(r tablegame.Rules) []int {
-	faces := make([]int, r.Sides)
-	for i := range faces {
-		faces[i] = i + 1
-	}
-	slices.SortStableFunc(faces, func(a, b int) int {
-		x, y := r.FaceScores[a-1], r.FaceScores[b-1]
-		if r.Low {
-			return x - y
-		}
-		return y - x
-	})
-	return faces
 }
 
 // cheatNamed is the game's cheat of that name.

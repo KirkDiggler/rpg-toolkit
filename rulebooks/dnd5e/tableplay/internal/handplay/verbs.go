@@ -242,10 +242,17 @@ func (t *Table) TurnOf(player core.EntityID, move string, index, face int) (int,
 		}
 	}
 	if face != 0 {
-		if !slices.Contains(v.Faces, face) {
+		sides := t.sidesOf(held[index])
+		switch {
+		case len(v.Faces) > 0 && !slices.Contains(v.Faces, face):
 			return 0, 0, fmt.Errorf("%w: face %d is not one of the faces %v this move turns to", pieces.ErrBadFace, face, v.Faces)
+		case face < 1 || face > sides:
+			return 0, 0, fmt.Errorf("%w: face %d is not a face of the piece (faces 1..%d)", pieces.ErrBadFace, face, sides)
 		}
 		return index, face, nil
+	}
+	if len(v.Faces) == 0 {
+		return 0, 0, fmt.Errorf("%w: this move lists no faces, so name a face to turn to", pieces.ErrBadFace)
 	}
 	showing := held[index].Face + 1
 	for _, f := range v.Faces {
@@ -254,6 +261,16 @@ func (t *Table) TurnOf(player core.EntityID, move string, index, face int) (int,
 		}
 	}
 	return 0, 0, fmt.Errorf("%w: the piece already shows %d, and every face this move turns to (%v) is already shown", pieces.ErrBadFace, showing, v.Faces)
+}
+
+// sidesOf is how many faces the piece's source has.
+func (t *Table) sidesOf(p pieces.Piece) int {
+	for _, src := range t.rules.Pieces.Sources {
+		if src.ID == p.Source {
+			return len(src.Faces)
+		}
+	}
+	return 0
 }
 
 // valueOf is the value of the face a piece shows.

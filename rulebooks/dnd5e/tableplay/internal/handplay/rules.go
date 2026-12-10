@@ -46,7 +46,7 @@ const (
 // is read by move only: the fewest pieces to pick, or all of them when From
 // holds fewer. Pick and Faces are read by turn only: Pick says which piece the
 // move turns, and Faces (counting from 1, in the author's order) are the faces
-// it may turn it to. (To is taken: it is the place a roll, reveal or move fills.)
+// it may turn it to (none listed: any face the piece has). (To is taken: it is the place a roll, reveal or move fills.)
 type MoveVerbs struct {
 	Move    string
 	Verb    Verb
@@ -268,8 +268,8 @@ func noCountTests(at string, tests []game.Test) error {
 	return nil
 }
 
-// checkTurn refuses a turn that cannot work: an unknown or missing pick, no
-// faces to turn to, or a face the pieces' sources do not all have.
+// checkTurn refuses a turn that cannot work: an unknown or missing pick, or a
+// listed face the pieces' sources do not all have. No list is every face.
 func (r Rules) checkTurn(at string, v MoveVerbs) error {
 	switch v.Pick {
 	case PickAny, PickHighest, PickLowest:
@@ -277,9 +277,6 @@ func (r Rules) checkTurn(at string, v MoveVerbs) error {
 		return badRules("%s.Pick: a turn needs a pick: %s, %s or %s", at, PickAny, PickHighest, PickLowest)
 	default:
 		return badRules("%s.Pick %q is not one of %s, %s, %s", at, v.Pick, PickAny, PickHighest, PickLowest)
-	}
-	if len(v.Faces) == 0 {
-		return badRules("%s.Faces: a turn needs the faces it may turn to", at)
 	}
 	fewest := 0
 	for i, src := range r.Pieces.Sources {
