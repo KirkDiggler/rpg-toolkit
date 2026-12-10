@@ -180,11 +180,10 @@ func NewSitting(_ context.Context, in *NewSittingInput) (*NewSittingOutput, erro
 		return nil, fmt.Errorf("%w: NewSitting: no Host", ErrNilInput)
 	}
 	settings := cloneSettings(in.Settings)
-	rules, err := checkSettings(settings)
-	if err != nil {
+	if err := checkSettings(settings); err != nil {
 		return nil, err
 	}
-	if err := checkKinds(settings, rules, in.Host); err != nil {
+	if err := checkKinds(settings, in.Host); err != nil {
 		return nil, err
 	}
 	seats := make([]core.EntityID, 0, len(settings.Seats))
@@ -198,53 +197,52 @@ func NewSitting(_ context.Context, in *NewSittingInput) (*NewSittingOutput, erro
 	}}, nil
 }
 
-// checkSettings refuses settings the table cannot be played from, and hands back
-// the rules it built to judge them.
-func checkSettings(s Settings) (handplay.Rules, error) {
+// checkSettings refuses settings the table cannot be played from.
+func checkSettings(s Settings) error {
 	if !s.Game.pieceless() {
 		if _, err := tablegame.New(&tablegame.NewInput{Rules: factsOf(s.Game).Rules}); err != nil {
-			return handplay.Rules{}, fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
+			return fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
 		}
 	}
 	if err := checkCheats(s); err != nil {
-		return handplay.Rules{}, err
+		return err
 	}
 	rules, err := rulesOf(s)
 	if err != nil {
-		return handplay.Rules{}, err
+		return err
 	}
 	if _, err := handplay.New(&handplay.NewInput{Rules: rules}); err != nil {
-		return handplay.Rules{}, fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
+		return fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
 	}
 	if err := checkEffects(rules); err != nil {
-		return handplay.Rules{}, err
+		return err
 	}
 	if s.Game.RollBeatSeconds < 0 {
-		return handplay.Rules{}, fmt.Errorf("%w: roll beat must not be negative, got %d", ErrBadSettings, s.Game.RollBeatSeconds)
+		return fmt.Errorf("%w: roll beat must not be negative, got %d", ErrBadSettings, s.Game.RollBeatSeconds)
 	}
 	if s.Stake.Copper < 1 {
-		return handplay.Rules{}, fmt.Errorf("%w: stake must be at least 1 copper, got %d", ErrBadSettings, s.Stake.Copper)
+		return fmt.Errorf("%w: stake must be at least 1 copper, got %d", ErrBadSettings, s.Stake.Copper)
 	}
 	if len(s.Seats) == 0 {
-		return handplay.Rules{}, fmt.Errorf("%w: no guard seat", ErrBadSettings)
+		return fmt.Errorf("%w: no guard seat", ErrBadSettings)
 	}
 	if len(s.Seats) > maxSeats {
-		return handplay.Rules{}, fmt.Errorf("%w: %d guard seats, at most %d", ErrBadSettings, len(s.Seats), maxSeats)
+		return fmt.Errorf("%w: %d guard seats, at most %d", ErrBadSettings, len(s.Seats), maxSeats)
 	}
 	var seen []string
 	for _, seat := range s.Seats {
 		if seat.Member == "" {
-			return handplay.Rules{}, fmt.Errorf("%w: a guard seat has no member", ErrBadSettings)
+			return fmt.Errorf("%w: a guard seat has no member", ErrBadSettings)
 		}
 		if slices.Contains(seen, seat.Member) {
-			return handplay.Rules{}, fmt.Errorf("%w: guard %s sits twice", ErrBadSettings, seat.Member)
+			return fmt.Errorf("%w: guard %s sits twice", ErrBadSettings, seat.Member)
 		}
 		seen = append(seen, seat.Member)
 		if seat.Purse.Copper < 0 {
-			return handplay.Rules{}, fmt.Errorf("%w: guard %s has a negative purse", ErrBadSettings, seat.Member)
+			return fmt.Errorf("%w: guard %s has a negative purse", ErrBadSettings, seat.Member)
 		}
 	}
-	return rules, nil
+	return nil
 }
 
 func cloneSettings(s Settings) Settings {
