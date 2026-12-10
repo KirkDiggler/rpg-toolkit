@@ -45,6 +45,9 @@ const (
 	TableMoveWatch TableMoveKind = "watch"
 	// TableMoveTurn turns one die under the member's own cup.
 	TableMoveTurn TableMoveKind = "turn"
+	// TableMovePlay makes a move of the table's game by the game's own offered name
+	// (Move): the one generic kind, so no game has a kind of its own.
+	TableMovePlay TableMoveKind = "play"
 	// TableMovePlayOn is the nudge: any member seated as a player sends it once
 	// a guard's wait under the cup has ended, and the table plays on. Nothing
 	// due, it changes nothing and is no refusal.
@@ -64,6 +67,9 @@ type TableMoveInput struct {
 	Kind TableMoveKind
 	// Picks are the dice kept, counted from 0 into the roll (keep only).
 	Picks []int
+	// Move is the game's own name for the move a play makes (play only), as the
+	// table's offers name it. Never read for any other kind.
+	Move string
 	// Index and Face are the die turned and the face it is turned to (turn
 	// only): Index counts from 0 into the roll showing.
 	Index, Face int
