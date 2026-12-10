@@ -33,6 +33,9 @@ const (
 	// when the status says again: starts over; at every giving when it holds
 	// nothing.
 	PlaceWhenGiven Place = "when given"
+	// PlaceEndsAfterGiven is the object an ends_after_given rule holds: the
+	// status it waits for, and how many of its holder's turns it then counts.
+	PlaceEndsAfterGiven Place = "ends after given"
 )
 
 // Shape is what an authored word takes as its value.
@@ -189,6 +192,12 @@ const (
 	// wordEndsWhenGiven is a maintenance rule: the status ends when its holder
 	// is given the status or condition named by id.
 	wordEndsWhenGiven = "ends_when_given"
+	// wordEndsAfterGiven is a maintenance rule: the status ends a number of its
+	// holder's turns after its holder is given the status or condition named by
+	// id. It holds two words of its own: status and turns.
+	wordEndsAfterGiven = "ends_after_given"
+	wordStatus         = "status"
+	wordTurns          = "turns"
 )
 
 // entry is one row of the table: a word, where it goes, what it takes, and
@@ -272,6 +281,13 @@ var table = []entry{
 	// package knows no other statuses: it takes any non-empty text, so the one
 	// who lifts a status may be in another encounter.
 	{place: PlaceMaintenance, word: wordEndsWhenGiven, shape: ShapeText, label: "ends when its holder is given {value}"},
+
+	// ends_after_given is an object of two words. Like ends_when_given its
+	// status takes any non-empty text: the one it waits for may be in another
+	// encounter.
+	{place: PlaceMaintenance, word: wordEndsAfterGiven, shape: ShapeEntries, holds: PlaceEndsAfterGiven, label: "ends {turns} of its holder's turns after its holder is given {status}"},
+	{place: PlaceEndsAfterGiven, word: wordStatus, shape: ShapeText, label: "the id of the status it waits for"},
+	{place: PlaceEndsAfterGiven, word: wordTurns, shape: ShapePositiveWholeNumber, label: "how many of its holder's turns it counts once it is given"},
 
 	{place: PlaceWhenGiven, word: wordHeal, shape: ShapePositiveWholeNumber, label: "heals the holder by {value} when given"},
 	{place: PlaceWhenGiven, word: wordFadeOut, shape: ShapeAlone, label: "fades the holder's screen to black when given"},

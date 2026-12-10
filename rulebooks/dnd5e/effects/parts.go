@@ -65,11 +65,23 @@ type DurationInfo struct {
 	SkipNext  bool
 }
 
+// AfterGivenInfo is a view of an end_after_given part: whether it has heard its
+// name and started counting, and how many of its holder's turns it has left.
+// While it waits, and once it has ended, it is the zero value.
+type AfterGivenInfo struct {
+	Counting  bool
+	Remaining int
+}
+
 // PartInfo describes currently active maintenance without mutation or attachment.
 // Source names/refs and ownership are supplied by the enclosing application.
 type PartInfo struct {
 	Concentration bool
 	Duration      *DurationInfo
+	// AfterGiven is set for an end_after_given part, and only for it: its count
+	// is its own and never a Duration, so nothing that reads a status's
+	// durations sees it.
+	AfterGiven *AfterGivenInfo
 }
 
 // InspectPartInput names an authored declaration and its exact saved runtime.

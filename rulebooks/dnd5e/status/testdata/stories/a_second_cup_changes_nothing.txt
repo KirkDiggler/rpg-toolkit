@@ -1,0 +1,29 @@
+A second cup of coffee does not start the count again: it keeps running from the first.
+
+Alice is given Drunk.
+  Drunk: disadvantage on saving throws. It ends at the next rest, or ends 4 of its holder's turns after its holder is given coffee. A second giving is ignored.
+  It waits to hear that its holder is given coffee, and then counts its own turn ends: 4.
+  Alice holds:
+    Drunk: disadvantage on saving throws. Ends at a rest, or 4 of its holder's turns after its holder is given coffee.
+  Bob holds: nothing.
+Alice is given Coffee.
+  Coffee: advantage on checks. It ends at the next rest. A second giving does what a first does, and its count of rounds starts over.
+  Nothing in it counts for itself.
+  Alice holds:
+    Drunk: disadvantage on saving throws. Ends at a rest, or 4 of its holder's turns after its holder is given coffee. 4 of its holder's turns left since its holder was given coffee.
+    Coffee: advantage on checks. Ends at a rest.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Drunk: disadvantage on saving throws. Ends at a rest, or 4 of its holder's turns after its holder is given coffee. 3 of its holder's turns left since its holder was given coffee.
+    Coffee: advantage on checks. Ends at a rest.
+  Bob holds: nothing.
+Alice is given Coffee.
+  Coffee: advantage on checks. It ends at the next rest. A second giving does what a first does, and its count of rounds starts over.
+  Nothing in it counts for itself.
+  Alice holds:
+    Drunk: disadvantage on saving throws. Ends at a rest, or 4 of its holder's turns after its holder is given coffee. 3 of its holder's turns left since its holder was given coffee.
+    Coffee: advantage on checks. Ends at a rest.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
