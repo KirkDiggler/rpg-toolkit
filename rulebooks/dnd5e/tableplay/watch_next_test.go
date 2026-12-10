@@ -424,3 +424,19 @@ func TestAPlayerWhoLeavesLosesHisMark(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, mine.WatchingNext)
 }
+
+// TestANewcomerSeatedBetweenHandsMayMarkHisWatch: "offered to every seated
+// player" (rpg-project#1640). A member who sat after the last deal has not been
+// in a hand, so the game must still hold a `watch-next` for him; he is offered
+// Watch, may press it, and has it rolled when he is dealt into a hand.
+func TestANewcomerSeatedBetweenHandsMayMarkHisWatch(t *testing.T) {
+	w, data := betweenHands(t)
+	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "cy"})
+	require.NoError(t, err)
+	require.True(t, offersWatch(t, late.Data, "ana"), "positive first: a seat that has played is offered it")
+
+	require.True(t, offersWatch(t, late.Data, "cy"), "the newcomer is offered it too")
+	marked, err := watchAs(late.Data, "cy", w.checker)
+	require.NoError(t, err, "and what is offered is accepted")
+	require.Equal(t, 1, scoreOf(t, marked.Data, "watch-next", "cy"))
+}
