@@ -179,7 +179,7 @@ not match is `ErrBadSettings` with the reason. The shape:
   on `roll`, `show` or `keep`; `oncePerHand` on `roll`, `show`, `keep` or a
   face-turning move; `outBelow`, `sets` or `onYourTurn` on a face-turning move;
   `when`, `onYourTurn`, `does` or `outBelow` on `watch`; any other move that asks a
-  roll and moves no piece; and a `winner` with no `of` or with an `of` but `kept`.
+  roll and moves no piece; and a `winner` with no `of` or with an `of` other than `kept`.
   `pays` on a move that turns no face, and slots that are not as many as the dice,
   are refused when the game is built (`WrittenGame`); a game with no pieces refuses
   `pays` and `showBeatSeconds` there too (`pielessWordsRead`).
