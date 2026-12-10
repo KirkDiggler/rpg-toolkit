@@ -526,7 +526,7 @@ func (w *work) openHand(ctx context.Context, in []core.EntityID, stake int) ([]h
 }
 
 // move makes one move of the game. A refusal the table has always given by a
-// name keeps that name (tablegame's), and the game's own stays reachable.
+// name keeps that name (the dice game's, now declared in errors.go), and the game's own stays reachable.
 func (w *work) move(in *handplay.MoveInput) (*handplay.Output, error) {
 	out, err := w.table.Move(in)
 	if err != nil {

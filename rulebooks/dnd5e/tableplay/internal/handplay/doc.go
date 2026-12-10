@@ -9,7 +9,7 @@
 // MoveVerbs that say which piece verb each move of the game is. The caller
 // deals the players in play order (Deal), the stakes land (Paid), and then
 // every move is one verb (Move, Answer, Fold, Settle). Each verb returns the
-// events it caused, in the order play/tablegame emits them for the same play,
+// events it caused, in the order the dice game emitted them for the same play,
 // and the game's next wait as a value; each is atomic, so a refused verb
 // leaves the table as it was.
 //
@@ -39,6 +39,6 @@
 //   - keep a seat's button, a door, a checker or a teller: the table is a
 //     value for the layer above to drive.
 //
-// Nothing outside this package uses it yet. It sits beside play/tablegame so
-// the parity test can play one hand through both and compare their events.
+// Its scripted hands are pinned by goldens (golden_hands_test.go), recorded while the
+// dice game's own package still played them beside it.
 package handplay

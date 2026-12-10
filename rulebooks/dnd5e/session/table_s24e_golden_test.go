@@ -25,17 +25,24 @@ import (
 // Lady's Favor (a watch, a palm, a show, a keep, a newcomer's mark, a leave) and the
 // written contest (three rounds, a blessed seat, two guards).
 //
-// WHAT IS LEFT OUT, by name: the `game` key wherever it appears (a view's game and the
-// saved sitting's game: its form is the written one, no longer carrying the dice settings
-// beside it) and the view's new `facts`. Nothing else is stripped.
+// WHAT IS LEFT OUT, by name: the game definition (a `game` holding an `id`: a view's game
+// and the saved sitting's settings.game, whose form is the written one, no longer carrying
+// the dice settings beside it) and the view's new `facts`. The saved hand's own `game`
+// (the pot and scores under `play`) is compared. Nothing else is stripped.
 const s24eGolden = "testdata/s24e-session.golden.json"
 
-// aside is the document with every `game` and `facts` key removed, at any depth.
+// aside is the document with the game DEFINITION and the view's `facts` removed, at any
+// depth. A `game` is the definition only when it holds an `id` (a view's game, the saved
+// sitting's settings.game); the saved hand's own `game` (its pot and scores, under `play`)
+// holds none, is kept, and so is compared.
 func aside(v any) any {
 	switch x := v.(type) {
 	case map[string]any:
-		for _, key := range []string{"game", "facts"} {
-			delete(x, key)
+		delete(x, "facts")
+		if def, ok := x["game"].(map[string]any); ok {
+			if _, named := def["id"]; named {
+				delete(x, "game")
+			}
 		}
 		for k, inner := range x {
 			x[k] = aside(inner)

@@ -45,7 +45,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
@@ -209,11 +208,6 @@ var tableplaySentinels = map[string]error{
 	"tableplay.ErrBeatNotPassed":   tableplay.ErrBeatNotPassed,
 	"tableplay.ErrNotShown":        tableplay.ErrNotShown,
 	"tableplay.ErrBadAnswer":       tableplay.ErrBadAnswer,
-	"tablegame.ErrMustRoll":        tablegame.ErrMustRoll,
-	"tablegame.ErrMustKeep":        tablegame.ErrMustKeep,
-	"tablegame.ErrBadPick":         tablegame.ErrBadPick,
-	"tablegame.ErrKeepTooFew":      tablegame.ErrKeepTooFew,
-	"tablegame.ErrInvalidData":     tablegame.ErrInvalidData,
 }
 
 // innerSentinels is the lists as one: everything a refusal is checked

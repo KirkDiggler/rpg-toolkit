@@ -1,0 +1,4135 @@
+{
+ "TestGoldenACalledOffHand": [
+  {
+   "said": [
+    [
+     "alice",
+     "bram",
+     "cora"
+    ],
+    [
+     {
+      "Kind": "hand_opened",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "open"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "alice",
+      "Faces": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     0,
+     1
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "alice",
+      "Faces": [
+       1,
+       2
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     {
+      "Kind": "seat_folded",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "fold"
+  },
+  {
+   "said": [
+    4,
+    [
+     {
+      "Kind": "pot_added",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 4
+     }
+    ]
+   ],
+   "verb": "fine"
+  },
+  {
+   "said": [
+    {
+     "Pot": 19,
+     "Active": "alice",
+     "Ready": false,
+     "Seats": [
+      {
+       "Seat": "alice",
+       "Kept": [
+        1,
+        2
+       ],
+       "Rolled": null,
+       "Done": false,
+       "Total": 3
+      },
+      {
+       "Seat": "bram",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    [
+     {
+      "Kind": "hand_called_off",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     }
+    ],
+    4,
+    [
+     {
+      "Seat": "alice",
+      "Amount": 5
+     },
+     {
+      "Seat": "bram",
+      "Amount": 5
+     },
+     {
+      "Seat": "cora",
+      "Amount": 5
+     }
+    ]
+   ],
+   "verb": "call off"
+  },
+  {
+   "said": [
+    [
+     "bram",
+     "cora",
+     "alice"
+    ],
+    [
+     {
+      "Kind": "hand_opened",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 19
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "open"
+  },
+  {
+   "said": [
+    6,
+    [
+     {
+      "Kind": "pot_taken",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 6
+     }
+    ]
+   ],
+   "verb": "award"
+  },
+  {
+   "said": [
+    1,
+    [
+     {
+      "Kind": "pot_added",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 1
+     }
+    ]
+   ],
+   "verb": "fine"
+  },
+  {
+   "said": [
+    15
+   ],
+   "verb": "too much"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "bram",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "bram",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "cora",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "cora",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     6,
+     6,
+     6,
+     6,
+     6
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "alice",
+      "Faces": [
+       6,
+       6,
+       6,
+       6,
+       6
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "alice",
+      "Faces": [
+       6,
+       6,
+       6,
+       6,
+       6
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 30
+     },
+     {
+      "Kind": "hand_ready",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    [
+     {
+      "Seat": "bram",
+      "Kept": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 0
+     },
+     {
+      "Seat": "cora",
+      "Kept": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 0
+     },
+     {
+      "Seat": "alice",
+      "Kept": [
+       6,
+       6,
+       6,
+       6,
+       6
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 30
+     }
+    ],
+    [
+     {
+      "Kind": "paid",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 7
+     },
+     {
+      "Kind": "paid",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 7
+     },
+     {
+      "Kind": "settled",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ],
+    [
+     "bram",
+     "cora"
+    ],
+    [
+     {
+      "player": "bram",
+      "amount": 7
+     },
+     {
+      "player": "cora",
+      "amount": 7
+     }
+    ],
+    0
+   ],
+   "verb": "settle"
+  },
+  {
+   "said": [
+    [
+     "cora",
+     "alice",
+     "bram"
+    ],
+    [
+     {
+      "Kind": "hand_opened",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "open"
+  },
+  {
+   "said": [
+    12,
+    [
+     {
+      "Kind": "pot_taken",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 12
+     }
+    ]
+   ],
+   "verb": "award"
+  },
+  {
+   "said": [
+    {
+     "Pot": 3,
+     "Active": "cora",
+     "Ready": false,
+     "Seats": [
+      {
+       "Seat": "cora",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      },
+      {
+       "Seat": "alice",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      },
+      {
+       "Seat": "bram",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    [
+     {
+      "Kind": "hand_called_off",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 3
+     }
+    ],
+    0,
+    [
+     {
+      "Seat": "cora",
+      "Amount": 1
+     },
+     {
+      "Seat": "alice",
+      "Amount": 1
+     },
+     {
+      "Seat": "bram",
+      "Amount": 1
+     }
+    ]
+   ],
+   "verb": "call off"
+  },
+  {
+   "said": [
+    [
+     "alice",
+     "bram",
+     "cora"
+    ],
+    [
+     {
+      "Kind": "hand_opened",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "open"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "alice",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "alice",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "bram",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "bram",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "cora",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "cora",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "hand_ready",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    [
+     {
+      "Kind": "hand_called_off",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     }
+    ],
+    0,
+    [
+     {
+      "Seat": "alice",
+      "Amount": 5
+     },
+     {
+      "Seat": "bram",
+      "Amount": 5
+     },
+     {
+      "Seat": "cora",
+      "Amount": 5
+     }
+    ]
+   ],
+   "verb": "call off"
+  }
+ ],
+ "TestGoldenAFoldWhenTheHandIsReadyMakesNoSecondReady": [
+  {
+   "said": [
+    [
+     "alice",
+     "bram",
+     "cora"
+    ],
+    [
+     {
+      "Kind": "hand_opened",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "open"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "alice",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "alice",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "bram",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "bram",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "cora",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "cora",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "hand_ready",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    {
+     "Pot": 15,
+     "Active": "",
+     "Ready": true,
+     "Seats": [
+      {
+       "Seat": "alice",
+       "Kept": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 0
+      },
+      {
+       "Seat": "bram",
+       "Kept": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 0
+      },
+      {
+       "Seat": "cora",
+       "Kept": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 0
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     {
+      "Kind": "seat_folded",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "fold"
+  },
+  {
+   "said": [
+    {
+     "Pot": 15,
+     "Active": "",
+     "Ready": true,
+     "Seats": [
+      {
+       "Seat": "alice",
+       "Kept": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 0
+      },
+      {
+       "Seat": "cora",
+       "Kept": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 0
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    [
+     {
+      "Seat": "alice",
+      "Kept": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 0
+     },
+     {
+      "Seat": "cora",
+      "Kept": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 0
+     }
+    ],
+    [
+     {
+      "Kind": "paid",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 7
+     },
+     {
+      "Kind": "paid",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 7
+     },
+     {
+      "Kind": "settled",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ],
+    [
+     "alice",
+     "cora"
+    ],
+    [
+     {
+      "player": "alice",
+      "amount": 7
+     },
+     {
+      "player": "cora",
+      "amount": 7
+     }
+    ],
+    1
+   ],
+   "verb": "settle"
+  }
+ ],
+ "TestGoldenAThreeHandSitting": [
+  {
+   "said": [
+    [
+     "alice",
+     "bram",
+     "cora"
+    ],
+    [
+     {
+      "Kind": "hand_opened",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "open"
+  },
+  {
+   "said": [
+    {
+     "Pot": 15,
+     "Active": "alice",
+     "Ready": false,
+     "Seats": [
+      {
+       "Seat": "alice",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      },
+      {
+       "Seat": "bram",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      },
+      {
+       "Seat": "cora",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "alice",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    {
+     "Pot": 15,
+     "Active": "alice",
+     "Ready": false,
+     "Seats": [
+      {
+       "Seat": "alice",
+       "Kept": null,
+       "Rolled": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Done": false,
+       "Total": 0
+      },
+      {
+       "Seat": "bram",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      },
+      {
+       "Seat": "cora",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     4,
+     2,
+     0,
+     1,
+     3
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "alice",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     5,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "bram",
+      "Faces": [
+       5,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    {
+     "Pot": 15,
+     "Active": "bram",
+     "Ready": false,
+     "Seats": [
+      {
+       "Seat": "alice",
+       "Kept": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 0
+      },
+      {
+       "Seat": "bram",
+       "Kept": null,
+       "Rolled": [
+        5,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Done": false,
+       "Total": 0
+      },
+      {
+       "Seat": "cora",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    "bram",
+    0,
+    3,
+    [
+     {
+      "Kind": "face_set",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "cup",
+      "Index": 0,
+      "From": 5,
+      "To": 3,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "palm"
+  },
+  {
+   "said": [
+    {
+     "Pot": 15,
+     "Active": "bram",
+     "Ready": false,
+     "Seats": [
+      {
+       "Seat": "alice",
+       "Kept": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 0
+      },
+      {
+       "Seat": "bram",
+       "Kept": null,
+       "Rolled": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Done": false,
+       "Total": 0
+      },
+      {
+       "Seat": "cora",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "bram",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     1,
+     2,
+     4,
+     5,
+     6
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "cora",
+      "Faces": [
+       1,
+       2,
+       4,
+       5,
+       6
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     4,
+     0
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "cora",
+      "Faces": [
+       6,
+       1
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     6,
+     5,
+     4
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "cora",
+      "Faces": [
+       6,
+       5,
+       4
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     2
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "cora",
+      "Faces": [
+       4
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     3,
+     1
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "cora",
+      "Faces": [
+       3,
+       1
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    {
+     "Pot": 15,
+     "Active": "cora",
+     "Ready": false,
+     "Seats": [
+      {
+       "Seat": "alice",
+       "Kept": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 0
+      },
+      {
+       "Seat": "bram",
+       "Kept": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 0
+      },
+      {
+       "Seat": "cora",
+       "Kept": [
+        6,
+        1,
+        4
+       ],
+       "Rolled": [
+        3,
+        1
+       ],
+       "Done": false,
+       "Total": 11
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     1,
+     0
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "cora",
+      "Faces": [
+       1,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 12
+     },
+     {
+      "Kind": "hand_ready",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    {
+     "Pot": 15,
+     "Active": "",
+     "Ready": true,
+     "Seats": [
+      {
+       "Seat": "alice",
+       "Kept": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 0
+      },
+      {
+       "Seat": "bram",
+       "Kept": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 0
+      },
+      {
+       "Seat": "cora",
+       "Kept": [
+        6,
+        1,
+        4,
+        1,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 12
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    [
+     {
+      "Seat": "alice",
+      "Kept": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 0
+     },
+     {
+      "Seat": "bram",
+      "Kept": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 0
+     },
+     {
+      "Seat": "cora",
+      "Kept": [
+       6,
+       1,
+       4,
+       1,
+       3
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 12
+     }
+    ],
+    [
+     {
+      "Kind": "paid",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 7
+     },
+     {
+      "Kind": "paid",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 7
+     },
+     {
+      "Kind": "settled",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ],
+    [
+     "alice",
+     "bram"
+    ],
+    [
+     {
+      "player": "alice",
+      "amount": 7
+     },
+     {
+      "player": "bram",
+      "amount": 7
+     }
+    ],
+    1
+   ],
+   "verb": "settle"
+  },
+  {
+   "said": [
+    [
+     "bram",
+     "cora",
+     "alice"
+    ],
+    [
+     {
+      "Kind": "hand_opened",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 16
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "open"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "bram",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "bram",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     {
+      "Kind": "seat_folded",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "fold"
+  },
+  {
+   "said": [
+    {
+     "Pot": 16,
+     "Active": "alice",
+     "Ready": false,
+     "Seats": [
+      {
+       "Seat": "bram",
+       "Kept": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 0
+      },
+      {
+       "Seat": "alice",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     6,
+     6,
+     6,
+     6,
+     6
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "alice",
+      "Faces": [
+       6,
+       6,
+       6,
+       6,
+       6
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "alice",
+      "Faces": [
+       6,
+       6,
+       6,
+       6,
+       6
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 30
+     },
+     {
+      "Kind": "hand_ready",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    {
+     "Pot": 16,
+     "Active": "",
+     "Ready": true,
+     "Seats": [
+      {
+       "Seat": "bram",
+       "Kept": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 0
+      },
+      {
+       "Seat": "alice",
+       "Kept": [
+        6,
+        6,
+        6,
+        6,
+        6
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 30
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    [
+     {
+      "Seat": "bram",
+      "Kept": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 0
+     },
+     {
+      "Seat": "alice",
+      "Kept": [
+       6,
+       6,
+       6,
+       6,
+       6
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 30
+     }
+    ],
+    [
+     {
+      "Kind": "paid",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 16
+     },
+     {
+      "Kind": "settled",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ],
+    [
+     "bram"
+    ],
+    [
+     {
+      "player": "bram",
+      "amount": 16
+     }
+    ],
+    0
+   ],
+   "verb": "settle"
+  },
+  {
+   "said": [
+    [
+     "cora",
+     "alice",
+     "bram"
+    ],
+    [
+     {
+      "Kind": "hand_opened",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "open"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "cora",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "cora",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "alice",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "alice",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     2,
+     2,
+     2,
+     2,
+     2
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "bram",
+      "Faces": [
+       2,
+       2,
+       2,
+       2,
+       2
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "bram",
+      "Faces": [
+       2,
+       2,
+       2,
+       2,
+       2
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 10
+     },
+     {
+      "Kind": "hand_ready",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    {
+     "Pot": 15,
+     "Active": "",
+     "Ready": true,
+     "Seats": [
+      {
+       "Seat": "cora",
+       "Kept": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 0
+      },
+      {
+       "Seat": "alice",
+       "Kept": [
+        3,
+        3,
+        3,
+        3,
+        3
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 0
+      },
+      {
+       "Seat": "bram",
+       "Kept": [
+        2,
+        2,
+        2,
+        2,
+        2
+       ],
+       "Rolled": null,
+       "Done": true,
+       "Total": 10
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    [
+     {
+      "Seat": "cora",
+      "Kept": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 0
+     },
+     {
+      "Seat": "alice",
+      "Kept": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 0
+     },
+     {
+      "Seat": "bram",
+      "Kept": [
+       2,
+       2,
+       2,
+       2,
+       2
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 10
+     }
+    ],
+    [
+     {
+      "Kind": "paid",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 7
+     },
+     {
+      "Kind": "paid",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 7
+     },
+     {
+      "Kind": "settled",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ],
+    [
+     "cora",
+     "alice"
+    ],
+    [
+     {
+      "player": "cora",
+      "amount": 7
+     },
+     {
+      "player": "alice",
+      "amount": 7
+     }
+    ],
+    1
+   ],
+   "verb": "settle"
+  }
+ ],
+ "TestGoldenEveryoneFoldsVoidsTheHand": [
+  {
+   "said": [
+    [
+     "alice",
+     "bram",
+     "cora"
+    ],
+    [
+     {
+      "Kind": "hand_opened",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "open"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     {
+      "Kind": "seat_folded",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "fold"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     {
+      "Kind": "seat_folded",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "hand_ready",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "fold"
+  },
+  {
+   "said": [
+    {
+     "Pot": 15,
+     "Active": "",
+     "Ready": true,
+     "Seats": [
+      {
+       "Seat": "cora",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     {
+      "Kind": "seat_folded",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "hand_voided",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     }
+    ]
+   ],
+   "verb": "fold"
+  },
+  {
+   "said": [
+    [
+     "bram",
+     "cora",
+     "alice"
+    ],
+    [
+     {
+      "Kind": "hand_opened",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 30
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "open"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "bram",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "bram",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "cora",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "cora",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     3,
+     3,
+     3,
+     3,
+     3
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "alice",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "alice",
+      "Faces": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "seat_done",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "hand_ready",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    [
+     {
+      "Seat": "bram",
+      "Kept": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 0
+     },
+     {
+      "Seat": "cora",
+      "Kept": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 0
+     },
+     {
+      "Seat": "alice",
+      "Kept": [
+       3,
+       3,
+       3,
+       3,
+       3
+      ],
+      "Rolled": null,
+      "Done": true,
+      "Total": 0
+     }
+    ],
+    [
+     {
+      "Kind": "paid",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 10
+     },
+     {
+      "Kind": "paid",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 10
+     },
+     {
+      "Kind": "paid",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 10
+     },
+     {
+      "Kind": "settled",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ],
+    [
+     "bram",
+     "cora",
+     "alice"
+    ],
+    [
+     {
+      "player": "bram",
+      "amount": 10
+     },
+     {
+      "player": "cora",
+      "amount": 10
+     },
+     {
+      "player": "alice",
+      "amount": 10
+     }
+    ],
+    0
+   ],
+   "verb": "settle"
+  }
+ ],
+ "TestGoldenFoldsWhileDiceAreDownUntilTheHandIsReady": [
+  {
+   "said": [
+    [
+     "alice",
+     "bram",
+     "cora"
+    ],
+    [
+     {
+      "Kind": "hand_opened",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "open"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     1,
+     4,
+     4,
+     5,
+     1
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "alice",
+      "Faces": [
+       1,
+       4,
+       4,
+       5,
+       1
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    {
+     "Pot": 15,
+     "Active": "alice",
+     "Ready": false,
+     "Seats": [
+      {
+       "Seat": "alice",
+       "Kept": null,
+       "Rolled": [
+        1,
+        4,
+        4,
+        5,
+        1
+       ],
+       "Done": false,
+       "Total": 0
+      },
+      {
+       "Seat": "bram",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      },
+      {
+       "Seat": "cora",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     {
+      "Kind": "seat_folded",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "fold"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     {
+      "Kind": "seat_folded",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "hand_ready",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "fold"
+  },
+  {
+   "said": [
+    {
+     "Pot": 15,
+     "Active": "",
+     "Ready": true,
+     "Seats": [
+      {
+       "Seat": "alice",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    [
+     {
+      "Seat": "alice",
+      "Kept": null,
+      "Rolled": null,
+      "Done": false,
+      "Total": 0
+     }
+    ],
+    [
+     {
+      "Kind": "paid",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     },
+     {
+      "Kind": "settled",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ],
+    [
+     "alice"
+    ],
+    [
+     {
+      "player": "alice",
+      "amount": 15
+     }
+    ],
+    0
+   ],
+   "verb": "settle"
+  }
+ ],
+ "TestGoldenOneSeatLeftWinsTheWholePot": [
+  {
+   "said": [
+    [
+     "alice",
+     "bram",
+     "cora"
+    ],
+    [
+     {
+      "Kind": "hand_opened",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "open"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     1,
+     2,
+     4,
+     5,
+     6
+    ],
+    [
+     {
+      "Kind": "rolled",
+      "Seat": "alice",
+      "Faces": [
+       1,
+       2,
+       4,
+       5,
+       6
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "roll"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     0
+    ],
+    [
+     {
+      "Kind": "kept",
+      "Seat": "alice",
+      "Faces": [
+       1
+      ],
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "keep"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     {
+      "Kind": "seat_folded",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "fold"
+  },
+  {
+   "said": [
+    {
+     "Pot": 15,
+     "Active": "alice",
+     "Ready": false,
+     "Seats": [
+      {
+       "Seat": "alice",
+       "Kept": [
+        1
+       ],
+       "Rolled": null,
+       "Done": false,
+       "Total": 1
+      },
+      {
+       "Seat": "cora",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    "alice",
+    [
+     {
+      "Kind": "seat_folded",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "hand_ready",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "fold"
+  },
+  {
+   "said": [
+    {
+     "Pot": 15,
+     "Active": "",
+     "Ready": true,
+     "Seats": [
+      {
+       "Seat": "cora",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    [
+     {
+      "Seat": "cora",
+      "Kept": null,
+      "Rolled": null,
+      "Done": false,
+      "Total": 0
+     }
+    ],
+    [
+     {
+      "Kind": "paid",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     },
+     {
+      "Kind": "settled",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ],
+    [
+     "cora"
+    ],
+    [
+     {
+      "player": "cora",
+      "amount": 15
+     }
+    ],
+    0
+   ],
+   "verb": "settle"
+  },
+  {
+   "said": [
+    [
+     "bram",
+     "cora",
+     "alice"
+    ],
+    [
+     {
+      "Kind": "hand_opened",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "open"
+  },
+  {
+   "said": [
+    "bram",
+    [
+     {
+      "Kind": "seat_folded",
+      "Seat": "bram",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "turn_started",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "fold"
+  },
+  {
+   "said": [
+    "cora",
+    [
+     {
+      "Kind": "seat_folded",
+      "Seat": "cora",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     },
+     {
+      "Kind": "hand_ready",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ]
+   ],
+   "verb": "fold"
+  },
+  {
+   "said": [
+    {
+     "Pot": 15,
+     "Active": "",
+     "Ready": true,
+     "Seats": [
+      {
+       "Seat": "alice",
+       "Kept": null,
+       "Rolled": null,
+       "Done": false,
+       "Total": 0
+      }
+     ]
+    }
+   ],
+   "verb": "view"
+  },
+  {
+   "said": [
+    [
+     {
+      "Seat": "alice",
+      "Kept": null,
+      "Rolled": null,
+      "Done": false,
+      "Total": 0
+     }
+    ],
+    [
+     {
+      "Kind": "paid",
+      "Seat": "alice",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 15
+     },
+     {
+      "Kind": "settled",
+      "Seat": "",
+      "Faces": null,
+      "Zone": "",
+      "Index": 0,
+      "From": 0,
+      "To": 0,
+      "Amount": 0
+     }
+    ],
+    [
+     "alice"
+    ],
+    [
+     {
+      "player": "alice",
+      "amount": 15
+     }
+    ],
+    0
+   ],
+   "verb": "settle"
+  }
+ ]
+}
