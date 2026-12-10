@@ -338,6 +338,10 @@ flowchart TD
     effects --> machine
 ```
 
+The diagram shows the dependencies that carry a status. `resolution` and
+`session` also import `conditions` and `effects` directly, and `conditions`
+imports `mechanics/effects` beside `effects`; no arrow points up.
+
 Each layer owns one thing here. `mechanics/effects` owns the machine: states,
 transitions, a bag, and how a part ends; it knows nothing about D&D. `effects`
 gives the machine the rulebook's meanings: what a beat is, what a fact is, what

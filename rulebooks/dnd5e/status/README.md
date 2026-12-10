@@ -154,11 +154,15 @@ in `status`; words inside a `changes` entry are in `change`; and so on.
 | `turns_halve_when_given` (an id) | maintenance rule | names the id on the `duration` part ([`duration_part.go`](../effects/duration_part.go)); no part of its own | held back |
 | `heal`, `fade_out`, `words`, `rounds`, `relocate`, `fade_in` | when given | acts in `CompileOutput.WhenGiven`; no part. The resolution runs `heal`; the caller runs the rest | released |
 
-A status must write `name`, then at least one of `changes` or `when_given`. A
-status that writes `changes` also writes `maintenance` and `again`. A status
-that writes only `name` and `maintenance` is a mark. A status that writes no
-`changes` and a `when_given` holds nothing: it is only what it does when given,
-and it compiles to its acts and no library.
+A status writes `name` and then takes one of three shapes:
+
+- **It changes something.** It writes `changes`, and with them `maintenance` and
+  `again`. It may also write `when_given`.
+- **It is a mark.** It writes `maintenance` and no `changes` and no `when_given`.
+  It is held, it changes nothing, and it needs an ending.
+- **It holds nothing.** It writes `when_given` and no `changes`. It is only what
+  it does when given: it writes no `maintenance` and no `again`, and it compiles
+  to its acts and no library.
 
 ## The giver's numbers
 
@@ -189,8 +193,9 @@ returns it:
 - the `cannot` values `act`, `notice` and `speak`;
 - the status word `kept_by`.
 
-**What a site sees.** `status.Words()` lists only released words and values, so
-a studio offers only those. `status.Compile` called with
+**What a site sees.** `status.Words()` lists only released words and values. A
+host serves that list to its authoring form (the game server's `GetStatusWords`
+does), so a studio offers only those. `status.Compile` called with
 `AllowUnreleased` false, which is how every caller outside this module calls it,
 refuses a held-back word with a sentence such as
 
