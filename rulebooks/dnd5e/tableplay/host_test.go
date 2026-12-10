@@ -229,7 +229,7 @@ func TestAFailedSaveStandsWhenTheGiveIsRefused(t *testing.T) {
 	host.doRefuse = map[string]string{tableplay.KindGiveStatus: "the creature is immune (placeholder)"}
 	out, err := drinkVia(t, data, "alice", host)
 	require.NoError(t, err, "the host said it would, then refused: the failed save stands")
-	assert.Contains(t, kinds(out.Steps), tableplay.StepFolded)
+	assert.Contains(t, kinds(out.Steps), tableplay.StepOut)
 	assert.Contains(t, kinds(out.Steps), tableplay.StepStatusRefused)
 	assert.Equal(t, 1, host.count("read", tableplay.KindSavingThrow), "one roll")
 
@@ -352,7 +352,7 @@ func TestAFaultingDoLeavesTheFailedSaveStandingAndHandsTheFaultBack(t *testing.T
 	out, err := drinkVia(t, data, "alice", host)
 	require.NoError(t, err, "the verb succeeds: the save stands")
 	assert.Equal(t, 1, host.count("read", tableplay.KindSavingThrow), "one roll")
-	assert.Contains(t, kinds(out.Steps), tableplay.StepFolded)
+	assert.Contains(t, kinds(out.Steps), tableplay.StepOut)
 	var refused []tableplay.Step
 	for _, st := range out.Steps {
 		if st.Kind == tableplay.StepStatusRefused {
@@ -444,7 +444,7 @@ func TestADoThatAnswersNothingIsAFault(t *testing.T) {
 	host.doNothing = map[string]bool{tableplay.KindGiveStatus: true}
 	out, err := drinkVia(t, data, "alice", host)
 	require.NoError(t, err, "the save stands")
-	assert.Contains(t, kinds(out.Steps), tableplay.StepFolded)
+	assert.Contains(t, kinds(out.Steps), tableplay.StepOut)
 	require.Len(t, out.Faults, 1, "an answer of nothing is a fault")
 	assert.Equal(t, tableplay.KindGiveStatus, out.Faults[0].Kind)
 	require.Error(t, out.Faults[0].Err)
@@ -474,7 +474,7 @@ func TestADoThatAppliesNothingIsNeitherARefusalNorAFault(t *testing.T) {
 	host.doNothingApplied = map[string]bool{tableplay.KindGiveStatus: true}
 	out, err = drinkVia(t, data, "alice", host)
 	require.NoError(t, err)
-	assert.Contains(t, kinds(out.Steps), tableplay.StepFolded, "the failed save stands")
+	assert.Contains(t, kinds(out.Steps), tableplay.StepOut, "the failed save stands")
 	assert.NotContains(t, kinds(out.Steps), tableplay.StepStatusRefused, "it is no refusal")
 	assert.Empty(t, out.Faults, "and no fault")
 	var noted []tableplay.Step
@@ -498,6 +498,6 @@ func TestAnImmuneGuardStillDrinksAndIsNotFoldedForIt(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Len(t, d.checker.asks, 2, "both guards drank: an immune creature is not refused a drink")
-	assert.NotContains(t, kinds(out.Steps), tableplay.StepFolded, "and nobody was folded for it")
+	assert.NotContains(t, kinds(out.Steps), tableplay.StepOut, "and nobody was folded for it")
 	assert.Zero(t, host.count("do", tableplay.KindGiveStatus), "a save that passed asks for nothing")
 }
