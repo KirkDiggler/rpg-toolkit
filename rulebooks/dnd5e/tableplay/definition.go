@@ -76,6 +76,11 @@ func rulesOf(s Settings) (handplay.Rules, error) {
 	if onRulesBuilt != nil {
 		onRulesBuilt()
 	}
+	// THE SAME WORDS ARE REFUSED AT EVERY DOOR: a game handed straight to a table, or
+	// found in a save, is held to what WrittenGame holds.
+	if err := checkWords(s.Game.Words); err != nil {
+		return handplay.Rules{}, fmt.Errorf("%w: game %q: %s", ErrBadSettings, s.Game.ID, err)
+	}
 	switch {
 	case s.Game.Authored == nil:
 		return handplay.Rules{}, fmt.Errorf("%w: game %q has no written form: a table plays the game its site wrote", ErrBadSettings, s.Game.ID)
