@@ -176,3 +176,38 @@ func TestABystanderAndEverySeatReadTheSameListBetweenHands(t *testing.T) {
 		assert.Equal(t, whole.Scores, v.Scores, "viewer %q reads the same list", viewer)
 	}
 }
+
+// An older save, written before a result held its scores, loads and reads: the
+// result has none, and nothing is made up for it. The saved result gains
+// "scores" only for a contest; the dice table's saved result never carries the key.
+func TestAnOlderContestSaveLoadsWithNoClosingScores(t *testing.T) {
+	data, _ := settledContest(t)
+	require.NotEmpty(t, data.Results)
+	require.NotEmpty(t, data.Results[0].Scores, "positive first: a result written now holds scores")
+	raw, err := json.Marshal(data)
+	require.NoError(t, err)
+	var generic map[string]any
+	require.NoError(t, json.Unmarshal(raw, &generic))
+	for _, r := range generic["results"].([]any) {
+		delete(r.(map[string]any), "scores")
+	}
+	old, err := json.Marshal(generic)
+	require.NoError(t, err)
+	var back tableplay.SittingData
+	require.NoError(t, json.Unmarshal(old, &back))
+	v, err := tableplay.ViewOf(back, allKinds)
+	require.NoError(t, err, "an older save loads")
+	require.NotNil(t, v.Last)
+	assert.Empty(t, v.Last.Scores)
+	assert.Empty(t, v.Scores)
+}
+
+func TestTheDiceTablesSavedResultCarriesNoScoresKey(t *testing.T) {
+	data, _, door := dealtAnaDoor(t)
+	called, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: data, Host: tableplay.HostOf(nil, door, nil)})
+	require.NoError(t, err)
+	require.NotEmpty(t, called.Data.Results, "positive first: a result is saved")
+	raw, err := json.Marshal(called.Data.Results[0])
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), `"scores"`)
+}
