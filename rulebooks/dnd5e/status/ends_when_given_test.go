@@ -65,7 +65,7 @@ func (s *statusSuite) TestAMarkWithOnlyEndsWhenGivenHasItsEnd() {
 	const doc = `{"name":"Cursed","maintenance":[{"ends_when_given":"kathys-blessing"}]}`
 	out, err := status.Compile(&status.CompileInput{ID: "cursed", Status: json.RawMessage(doc)})
 	s.Require().NoError(err)
-	s.False(out.HoldsNothing)
+	s.Equal("cursed", out.DefinitionID, "a mark with this ending is held, so it has a definition")
 	s.Contains(string(out.Library), `"ends-0":{"kind":"end_when_given","params":{"given":"kathys-blessing"}}`)
 }
 
