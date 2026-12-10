@@ -1,0 +1,152 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package dungeonspec_test
+
+// written_game_words_test.go: a game names its things (rpg-project#1716, slice
+// 28b). `games.<id>.words` gives the game's own word for the table's pot, hand,
+// button and turn; the compiler reads it as written and derives nothing. Every
+// name here is a PLACEHOLDER OF OURS. Each refusal starts from a game that
+// compiles and changes ONE thing, on a fresh input.
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
+)
+
+// contestWords is the words block of the design's example, written under the
+// contest's name.
+const contestWords = `    name: The drinking contest
+    words:
+      pot:    { one: kitty }
+      hand:   { one: round, many: rounds, a: a round }
+      button: { one: first pour }
+      turn:   { one: go }
+`
+
+const contestName = "    name: The drinking contest\n"
+
+// withWords is the contest with the words block given in place of its name line's
+// words (the lines after `name:` are the block).
+func withWords(t *testing.T, block string) string {
+	t.Helper()
+
+	return changed(t, contest, contestName, contestName+"    words:\n"+block, false)
+}
+
+func TestWrittenGame_TheContestWithWordsCompilesToTheExpectedGame(t *testing.T) {
+	compiled, err := dungeonspec.Load([]byte(changed(t, contest, contestName, contestWords, false)))
+	require.NoError(t, err, "positive first: the contest with its words compiles")
+	written := compiled.GameTables[0].Game.Written
+	require.NotNil(t, written)
+
+	raw, err := json.Marshal(written)
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"words":{"button":{"one":"first pour"},"hand":{"one":"round","many":"rounds","a":"a round"},"pot":{"one":"kitty"},"turn":{"one":"go"}}`)
+}
+
+func TestWrittenGame_AGameWithNoWordsCompilesWithNoWordsKey(t *testing.T) {
+	var sites []string
+	require.NoError(t, filepath.WalkDir("testdata", func(path string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".yaml") {
+			sites = append(sites, path)
+		}
+
+		return err
+	}))
+	compiledSome := 0
+	for _, site := range sites {
+		raw, err := os.ReadFile(site)
+		require.NoError(t, err)
+		compiled, err := dungeonspec.Load(raw)
+		if err != nil {
+			continue // a refusal fixture, or a site this test does not compile
+		}
+		out, err := json.Marshal(compiled.GameTables)
+		require.NoError(t, err)
+		require.NotContains(t, string(out), `"words"`, "%s writes none, so the compiled game carries none", site)
+		compiledSome++
+	}
+	require.Greater(t, compiledSome, 10, "positive first: the sweep compiled sites")
+	for _, game := range []string{lady, contest} {
+		compiled, err := dungeonspec.Load([]byte(writtenGameSource(t, game)))
+		require.NoError(t, err)
+		raw, err := json.Marshal(compiled.GameTables[0].Game.Written)
+		require.NoError(t, err)
+		require.NotContains(t, string(raw), `"words"`)
+	}
+}
+
+func TestWrittenGame_WordsAreRefusedByTheirReason(t *testing.T) {
+	_, err := dungeonspec.Load([]byte(changed(t, contest, contestName, contestWords, false)))
+	require.NoError(t, err, "positive first: the contest with its words compiles")
+
+	const at = "games.drinking-contest.words."
+	cases := []struct{ name, block, path, message string }{
+		{"a thing outside the four", "      deal: { one: deal }\n", at + "deal",
+			`"deal" is not a thing a game names: the things are button, hand, pot, turn`},
+		{"a form outside one, many and a", "      pot: { one: kitty, plural: kitties }\n", at + "pot.plural",
+			`"plural" is not a key this build reads: they are a, many, one`},
+		{"a hand with no many", "      hand: { one: round, a: a round }\n", at + "hand.many",
+			"a hand's word needs its plural: write `many: <the plural>` (the screen never adds an s)"},
+		{"a hand with no a", "      hand: { one: round, many: rounds }\n", at + "hand.a",
+			"a hand's word needs the form that follows a or an: write `a: <the word with its article>`, as `a: a round`"},
+		{"many on a pot", "      pot: { one: kitty, many: kitties }\n", at + "pot.many",
+			"`many` is not written for the pot: the pot takes `one` only"},
+		{"a on a button", "      button: { one: first pour, a: a first pour }\n", at + "button.a",
+			"`a` is not written for the button: the button takes `one` only"},
+		{"many on a turn", "      turn: { one: go, many: goes }\n", at + "turn.many",
+			"`many` is not written for the turn: the turn takes `one` only"},
+		{"an empty name", "      pot: { one: \"\" }\n", at + "pot.one",
+			"a name is written: write `one: <the word>`"},
+		{"a thing with no name", "      pot: {}\n", at + "pot.one",
+			"a name is written: write `one: <the word>`"},
+		{"a name that begins with the", "      pot: { one: the kitty }\n", at + "pot.one",
+			`"the kitty" begins with "the ": write the bare noun, because the sentence keeps its own article`},
+		{"a name that begins with a", "      button: { one: a first pour }\n", at + "button.one",
+			`"a first pour" begins with "a ": write the bare noun, because the sentence keeps its own article`},
+		{"a name that begins with an", "      turn: { one: an old go }\n", at + "turn.one",
+			`"an old go" begins with "an ": write the bare noun, because the sentence keeps its own article`},
+		{"a plural that begins with the", "      hand: { one: round, many: the rounds, a: a round }\n", at + "hand.many",
+			`"the rounds" begins with "the ": write the bare noun, because the sentence keeps its own article`},
+		{"an a that does not begin with a or an", "      hand: { one: round, many: rounds, a: round }\n", at + "hand.a",
+			`"round" does not begin with "a " or "an ": write the whole form, as ` + "`a: a round` or `a: an innings`"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			requireExactDefect(t, refusals(t, withWords(t, c.block)), c.path, c.message)
+		})
+	}
+}
+
+// THE SWEEP: each form on each thing.
+func TestWrittenGame_EveryFormOnEveryThing(t *testing.T) {
+	forms := map[string]string{"one": "one: word", "many": "many: words", "a": "a: a word"}
+	for _, thing := range []string{"pot", "hand", "button", "turn"} {
+		for _, form := range []string{"one", "many", "a"} {
+			block := "      " + thing + ": { one: word, " + forms[form] + " }\n"
+			if form == "one" {
+				block = "      " + thing + ": { one: word }\n"
+			}
+			if thing == "hand" {
+				block = "      hand: { one: word, many: words, a: a word }\n"
+			}
+			t.Run(thing+" "+form, func(t *testing.T) {
+				errs := refusals(t, withWords(t, block))
+				takes := thing == "hand" || form == "one"
+				if takes {
+					require.Empty(t, errs, "%s takes %s", thing, form)
+				} else {
+					require.NotEmpty(t, errs, "%s takes `one` only", thing)
+				}
+			})
+		}
+	}
+}
