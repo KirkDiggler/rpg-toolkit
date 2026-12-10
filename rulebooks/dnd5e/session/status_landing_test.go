@@ -105,3 +105,40 @@ func TestAPlayersCharacterLandsNothingAndTheVerbSucceeds(t *testing.T) {
 	s.say("alice", "steady-me")
 	require.Equal(t, "loud", s.machineStateOf("sparrer"), "the verb succeeded")
 }
+
+// THE TABLE'S ROAD: a contest's failed save gives a guard the status, applied
+// only once the verb returned nil, and his own machine hears of it in the same
+// verb. Guard-2 listens for `status_given:drunk` (a routine of ours,
+// placeholder); the same play also lets guard-1, who passed, hear nothing.
+func TestATablesStatusLandsOnTheDrinkersMachine(t *testing.T) {
+	const waiting = `behaviorDefinitions:
+  hears-drink:
+    recipe:
+      ref: site:behaviors:hears-drink
+      initial: calm
+      states:
+        calm:
+          transitions:
+            - { on: "status_given:drunk", to: loud }
+        loud: {}
+`
+	site := append(append([]string{}, drunkStatus...),
+		"games:\n  ladys-favor:", waiting+"games:\n  ladys-favor:",
+		guard2Own, guard2Own+"        behaviors: [ { id: policy, use: hears-drink } ]\n")
+	s := newContestSceneOn(t, contestSeats{bob: true, guards: true, stopAtOne: true}, site)
+	state := func() string {
+		enc, err := s.mgr.LoadWorldForTest(context.Background(), "sess")
+		require.NoError(t, err)
+
+		return stateOf(t, enc, "guard-2")
+	}
+	require.Equal(t, "calm", state(), "positive first: guard-2 listens and has heard nothing")
+
+	_, err := s.play("alice", contestMove, 15)
+	require.NoError(t, err)
+	_, err = s.play("bob", contestMove, 8, 12, 5)
+	require.NoError(t, err)
+
+	require.True(t, s.guardHolds("guard-2", contestStatus), "guard-2 failed his save and holds the status")
+	require.Equal(t, "loud", state(), "and his own machine heard of it in the same verb")
+}
