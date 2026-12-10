@@ -57,7 +57,7 @@ func TestBuiltinGame_AContestWithNoStatusCompilesWithNone(t *testing.T) {
 	require.Nil(t, compiled.GameTables[0].Game.Gives)
 }
 
-func TestBuiltinGame_ADiceGameCompilesWithoutTheNewKeys(t *testing.T) {
+func TestBuiltinGame_AWrittenGameCompilesWithoutTheBuiltinKeys(t *testing.T) {
 	compiled, err := dungeonspec.Load([]byte(tableGamesSource(t)))
 	require.NoError(t, err)
 	raw, err := json.Marshal(compiled.GameTables[0].Game)
@@ -73,17 +73,17 @@ func TestBuiltinGame_Refusals(t *testing.T) {
 		{"an unknown builtin word names the valid ones",
 			"  drinks:\n    name: x\n    builtin: no-such-game\n    gives: tipsy\n",
 			"games.drinks.builtin", `"no-such-game" is not a built-in game: the built-in games are drinking-contest, liars-toast`},
-		{"a dice key beside builtin is refused by name",
-			"  drinks:\n    name: x\n    builtin: drinking-contest\n    dice: 5\n",
-			"games.drinks.dice", "`dice` is a dice game's key, and this game is `builtin: drinking-contest`: a built-in game brings its own rules"},
-		{"a wins key beside builtin is refused by name",
+		{"a written key beside builtin is refused by name",
+			"  drinks:\n    name: x\n    builtin: drinking-contest\n    tie: split\n",
+			"games.drinks.tie", "`tie` is a written game's key, and this game is `builtin: drinking-contest`: a built-in game brings its own rules"},
+		{"an old word beside builtin is refused as the old word it is",
 			"  drinks:\n    name: x\n    builtin: drinking-contest\n    wins: low\n",
-			"games.drinks.wins", "`wins` is a dice game's key, and this game is `builtin: drinking-contest`: a built-in game brings its own rules"},
+			"games.drinks.wins", "`wins` is retired: write `winner: { lowest: total, of: kept }` or `winner: { highest: total }`"},
 		{"gives names a status the site does not declare",
 			"  drinks:\n    name: x\n    builtin: drinking-contest\n    gives: nope\n",
 			"games.drinks.gives", `"nope" is not a status of this site: the statuses declared are tipsy`},
 		{"gives without builtin",
-			"  drinks:\n    name: x\n    dice: 5\n    sides: 6\n    keepAtLeast: 1\n    faceScores: [1, 2, 3, 4, 5, 6]\n    wins: high\n    gives: tipsy\n",
+			"  drinks:\n    name: x\n    tie: split\n    gives: tipsy\n",
 			"games.drinks.gives", "`gives` is the status a built-in game gives: write it beside `builtin:`, or leave it out"},
 	}
 	// positive first: the site as written is accepted.
@@ -108,14 +108,16 @@ func TestBuiltinGame_ARetiredWaysBesideBuiltinIsRefusedByItsReason(t *testing.T)
 		"games.drinks.ways", waysRetired)
 }
 
-func TestBuiltinGame_EveryDiceKeyBesideBuiltinIsNamed(t *testing.T) {
-	game := "  drinks:\n    name: x\n    builtin: drinking-contest\n    dice: 5\n    sides: 6\n    keepAtLeast: 1\n" +
-		"    faceScores: [1, 2, 3, 4, 5, 6]\n    wins: high\n    slots: [a, b, c, d, e]\n    rollBeatSeconds: 3\n" +
-		"    cheats:\n      - name: turn-it\n        kind: turn\n"
+func TestBuiltinGame_EveryWrittenKeyBesideBuiltinIsNamed(t *testing.T) {
+	game := "  drinks:\n    name: x\n    builtin: drinking-contest\n    pieces: {}\n    places: { cup: { seenBy: owner } }\n" +
+		"    eachPlayerStarts: [{ pieces: 5, of: d6, in: cup }]\n    scores: { pot: { shared: true } }\n" +
+		"    steps: [{ settle: { from: pot } }]\n    moves: { drink: { onYourTurn: true } }\n" +
+		"    on: [{ moment: ask_failed, to: the_player }]\n    winner: { highest: total }\n    tie: split\n    showBeatSeconds: 3\n"
 	errs := refusals(t, contestSite(t, game))
-	for _, key := range []string{"dice", "sides", "keepAtLeast", "faceScores", "wins", "slots", "rollBeatSeconds", "cheats"} {
+	// `pieces: {}` is an empty map: it writes nothing, so it is not named.
+	for _, key := range []string{"places", "eachPlayerStarts", "scores", "steps", "moves", "on", "winner", "tie", "showBeatSeconds"} {
 		requireExactDefect(t, errs, "games.drinks."+key,
-			"`"+key+"` is a dice game's key, and this game is `builtin: drinking-contest`: a built-in game brings its own rules")
+			"`"+key+"` is a written game's key, and this game is `builtin: drinking-contest`: a built-in game brings its own rules")
 	}
 }
 

@@ -215,6 +215,12 @@ func walkAuthoredKeys(node *yaml.Node, path string, keys authoredKeys) {
 	}
 }
 
+// yamlNodeType is the type of a field that reads a key's presence and nothing
+// else: a RETIRED word ([GameSpec.Ways], [GameSpec.Dice]). It is refused by
+// its own sentence, so an unknown key's list of words that may be written does
+// not offer it.
+var yamlNodeType = reflect.TypeOf(yaml.Node{})
+
 // yamlUnmarshaler is the interface a shape implements to read itself by hand.
 var yamlUnmarshaler = reflect.TypeOf((*yaml.Unmarshaler)(nil)).Elem()
 
@@ -272,7 +278,7 @@ func collectAuthoredKeys(t reflect.Type, seen map[reflect.Type]bool, out map[str
 		if !field.IsExported() {
 			continue
 		}
-		if name, authored := yamlKeyOf(field); authored && !byHand {
+		if name, authored := yamlKeyOf(field); authored && !byHand && field.Type != yamlNodeType {
 			keys = append(keys, name)
 		}
 		collectAuthoredKeys(field.Type, seen, out)

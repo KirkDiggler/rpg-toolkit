@@ -1,0 +1,109 @@
+# A WRITTEN GAME, WHOLE (rpg-project#1680, ruling 39): the drinking contest in
+# the author's keys, copied from the spelling page (section 5). The page says
+# every name and number in it is a placeholder of ours, and so is the status
+# `tipsy` and the site around it.
+version: 5
+key: written-game-site
+play:
+  void: transparent
+  lighting: bright
+  standing: centre-covered
+factions:
+  - id: watch
+dispositions:
+  - between: [watch, party]
+    stance: neutral
+statuses:
+  tipsy:
+    name: Tipsy (placeholder)
+    maintenance:
+      - ends_on: rest
+games:
+  drinking-contest:
+    name: The drinking contest
+    scores:
+      kitty:  { shared: true }
+      dc:     { perHand: true, start: 12 }
+      drinks: { perPlayer: true, perHand: true }
+    steps:
+      - open: { cost: stake, into: kitty }
+      - repeat:
+          until: [{ playersLeft: 1 }]
+          raise: { dc: 1 }
+          steps:
+            - round: { moves: [drink] }
+      - settle: { from: kitty }
+    moves:
+      drink:
+        onYourTurn: true
+        asks: { save: constitution }
+        sets: drinks
+        outBelow: dc
+    on:
+      - { moment: ask_failed, move: drink, to: the_player, give: { status: tipsy } }
+    winner: { highest: total }
+    tie: split
+gameTables:
+  - id: mess-hall-table
+    name: The mess hall table
+    game: drinking-contest
+    stake: "2 sp"
+    payout: pot
+    seats:
+      - npc: guard-1
+        purse: "3 gp"
+      - npc: guard-2
+        purse: "5 sp"
+room:
+  version: 3
+  id: room-1
+  name: Mess Hall
+  coordinateFrame:
+    horizontalPlane: world-xz
+    verticalAxis: world-y-up
+    distanceUnit: world-scene-unit
+    hexRadius: 1
+    footprintFrame: owner-local-xz
+  scene:
+    version: 3
+    id: scene-1
+    name: Mess Hall
+    items: []
+    groups: []
+    mapLabels: []
+  room:
+    implicitRegionId: room-1-region
+    regions:
+      - id: room-1-region
+        name: Mess Hall
+        lighting: { intensity: 1 }
+        cells: []
+      - id: region-mess
+        name: Mess hall
+        lighting: { intensity: 1 }
+        cells:
+          - r: 0
+            q: [[0, 6]]
+          - r: 1
+            q: [[-1, 5]]
+          - r: 2
+            q: [[-1, 5]]
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    monsterDeclarations:
+      - id: guard-1
+        ref: dnd5e:monsters:guard
+        startingCell:
+          location: { q: 2, r: 0 }
+      - id: guard-2
+        ref: dnd5e:monsters:guard
+        startingCell:
+          location: { q: 4, r: 0 }
+    partyStart:
+      q: 1
+      r: 2
+    monsterBindings:
+      guard-1:
+        faction: watch
+      guard-2:
+        faction: watch
