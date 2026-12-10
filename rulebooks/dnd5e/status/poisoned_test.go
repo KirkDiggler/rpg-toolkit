@@ -120,6 +120,12 @@ func (s *statusSuite) TestPoisonedPutsDisadvantageOnItsHoldersAttacksAndChecksOn
 	w := s.world()
 	s.givePoisoned(w, 1, "poison", untilRestParts)
 
+	// The saving-throw reader says yes first: A holds a status that puts
+	// disadvantage on saving throws (named Probe), so the same reader that
+	// then finds none for Poisoned's holder has shown it can find one.
+	s.giveStatusTo(w, 0, s.compile(`{"disadvantage":"saves"}`, `{"ends_on":"rest"}`), "probe-saves")
+	s.pair(s.saveTrace(w, "A"), "a save with disadvantage on saving throws")
+
 	s.poisonedPair(s.attackTrace(w, "B", "A", true), "the holder's attack")
 	s.poisonedPair(s.checkTrace(w, "B", abilities.STR), "the holder's check")
 	s.straight(s.saveTrace(w, "B"), "the holder's saving throw")
@@ -144,6 +150,7 @@ func (s *statusSuite) TestPoisonedEndsWhenItsHolderIsGivenAntidoteAndOnlyThen() 
 	w := s.world()
 	s.givePoisoned(w, 1, "poison", untilRestParts)
 	s.poisonedPair(s.attackTrace(w, "B", "A", true), "held")
+	s.poisonedPair(s.checkTrace(w, "B", abilities.STR), "its check while held")
 	antidote, err := status.Compile(&status.CompileInput{ID: "antidote", Status: json.RawMessage(`{"name":"Antidote","maintenance":[{"ends_on":"next turn"}]}`)})
 	s.Require().NoError(err)
 	tea, err := status.Compile(&status.CompileInput{ID: "tea", Status: json.RawMessage(`{"name":"Tea","maintenance":[{"ends_on":"next turn"}]}`)})
