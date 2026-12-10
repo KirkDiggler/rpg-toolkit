@@ -39,6 +39,10 @@ type GameSpec struct {
 	Tie              string                   `yaml:"tie,omitempty" json:"tie,omitempty"`
 	ShowBeatSeconds  int                      `yaml:"showBeatSeconds,omitempty" json:"showBeatSeconds,omitempty"`
 
+	// Words are the game's own names for the table's things, by thing: the pot, the
+	// hand, the button and the turn (rpg-project#1716). Carried as written.
+	Words map[string]WordForms `yaml:"words,omitempty" json:"words,omitempty"`
+
 	// THE OLD WORDS (rpg-project#1680): a game is written in keys only, so each
 	// of these is read as a bare node whose PRESENCE is refused by name, empty or
 	// not ([retiredGameWords]); a file never carries one. A node is the one field

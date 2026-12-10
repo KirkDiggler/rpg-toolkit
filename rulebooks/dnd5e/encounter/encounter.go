@@ -2463,6 +2463,14 @@ func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDe
 		return nil, err
 	}
 
+	// What a member's statuses make its body show, asked of the host once for
+	// this pass beside the conditions and snapshotted for the same reason. A
+	// host that does not answer shows nobody anything.
+	shown, err := e.statusShownNow()
+	if err != nil {
+		return nil, err
+	}
+
 	// Read before the pass and never carried into it, for the same reason as
 	// sight and equipment above and beside them rather than inside the pass,
 	// so that one pass writes one consistent reading of the world into every
@@ -2545,7 +2553,11 @@ func (e *Encounter) rebuildPercepts(observers []MemberID) (map[MemberID]*IntelDe
 			HoldsDoor:          holdsDoor,
 			AppearanceRef:      e.members[subjectID].AppearanceRef,
 			DefaultActivityRef: e.members[subjectID].DefaultActivityRef,
-			MaterialChannels:   cloneMaterialChannels(e.members[subjectID].MaterialChannels),
+			// What a held status shows is beside the authored default, never in
+			// its place, and comes from the host rather than the member record.
+			StatusActivityRef: shown[subjectID].Activity,
+			StatusVisualRefs:  slices.Clone(shown[subjectID].Visuals),
+			MaterialChannels:  cloneMaterialChannels(e.members[subjectID].MaterialChannels),
 			// FACING IS SEEN, beside where (design R13): snapshotted into
 			// the one payload this subject is encoded into this pass, so a
 			// memory keeps the facing it last saw.
