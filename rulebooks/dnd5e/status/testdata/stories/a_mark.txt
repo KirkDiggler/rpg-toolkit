@@ -1,0 +1,19 @@
+A mark: a name and an end, and nothing else.
+
+Alice is given Marked.
+  Marked: changes nothing while it is held. It ends when the fight ends. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    Marked. Contributes its configured effects under one linked application. A mark: it changes nothing, and stays until it ends.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Marked. Contributes its configured effects under one linked application. A mark: it changes nothing, and stays until it ends.
+  Bob holds: nothing.
+The fight ends for Alice.
+  Marked ends on Alice: fight ended.
+  Alice holds: nothing.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)
