@@ -118,7 +118,7 @@ func TestACalledOffHandReturnsTheStakesAndCarriesTheRest(t *testing.T) {
 	assert.NoError(t, err, "a refused call-off leaves the hand open")
 }
 
-// This case has no parity: play/tablegame has no stakes to pay, so a hand is
+// This case has no golden hand: the dice game had no stakes to pay, so a hand is
 // never open with a stake still due. It is pinned here on its own.
 func TestACallOffWhileStakesAreDueReturnsOnlyWhatWasPaid(t *testing.T) {
 	tb := newTable(t)

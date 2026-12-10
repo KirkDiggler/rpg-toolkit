@@ -6,7 +6,7 @@ package handplay
 import "github.com/KirkDiggler/rpg-toolkit/core"
 
 // EventKind names something that happened at the table. The strings are the
-// ones play/tablegame's milestones carry, so a layer that records them reads
+// ones the dice game's milestones carried, so a layer that records them reads
 // the same vocabulary.
 type EventKind string
 

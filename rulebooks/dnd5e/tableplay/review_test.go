@@ -61,7 +61,7 @@ func (s *GuardTurnSuite) TestALeaverIsToldNothingMoreAndNotScored() {
 
 // TestTheButtonGoesToTheSeatThatTakesTheLeaversPlace pins who gets the button
 // when its holder leaves: the seat that takes the leaver's index in table order,
-// as play/tablegame's Leave gave it, and the first seat when the holder sat last.
+// as the dice game's Leave gave it, and the first seat when the holder sat last.
 func TestTheButtonGoesToTheSeatThatTakesTheLeaversPlace(t *testing.T) {
 	for _, tc := range []struct {
 		name, holder, leaver, next string

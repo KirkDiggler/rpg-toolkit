@@ -14,19 +14,20 @@ import (
 // took 7.38s on CI against a 5s target; the divergences below still fail it).
 const seededHands = 110
 
-// TestSeededHandsMatchTablegame plays random hands through both engines, hand
-// after hand: random faces and picks in random order, palms, watches, folds of
-// any seat at any time, awards, fines, refused awards, hands called off, and a
-// save and load of handplay before half the verbs. After every verb the events
-// are equal, and the two show the same hand: pot, whose go, kept, rolled, done
-// and total.
-func TestSeededHandsMatchTablegame(t *testing.T) {
+// TestGoldenSeededHands plays random hands through handplay, hand after hand: random
+// faces and picks in random order, palms, watches, folds of any seat at any time, awards,
+// fines, refused awards, hands called off, and a save and load before half the verbs.
+// Until S24e every verb was also played through the dice-table package and required equal (events,
+// and the hand shown: pot, whose go, kept, rolled, done and total). The golden is a hash of
+// handplay's side for each seed, recorded from main while that parity held.
+func TestGoldenSeededHands(t *testing.T) {
 	for seed := uint64(1); seed <= seededHands; seed++ {
 		r := rand.New(rand.NewPCG(seed, 7))
 		p := newPair(t, 1+r.IntN(7))
 		for hands := 1 + r.IntN(4); hands > 0; hands-- {
 			p.seededHand(r)
 		}
+		p.finishSeed(seed)
 	}
 }
 
@@ -39,7 +40,7 @@ func (p *pair) seededHand(r *rand.Rand) {
 		if r.IntN(2) == 0 {
 			p.reload()
 		}
-		hand, err := p.tg.Hand()
+		hand, err := p.hp.Hand()
 		if err != nil {
 			return // the hand is void
 		}

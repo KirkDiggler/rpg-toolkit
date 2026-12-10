@@ -75,7 +75,7 @@ var (
 	ErrRefused = errors.New("dnd5e tableplay: the host would not make the change")
 
 	// The sentinels the table raises for a roll, a pick or a keep that cannot be made.
-	// They were the dice game's (play/tablegame); the table declares them now, in the
+	// They were the dice game's (the dice game's, since deleted); the table declares them now, in the
 	// same words, which the sentences a player reads and the tests pin.
 
 	// ErrBadPick is returned when a pick names a die that is not showing, or names one twice.

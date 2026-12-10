@@ -1,6 +1,6 @@
 # play/tablegame — Design (the WHAT)
 
-**Status:** PROPOSED
+**Status:** RETIRED (S24e, rpg-project#1682). `play/tablegame` is deleted: a game is now a definition in `play/game` over pieces and places in `play/pieces`, played by the dnd5e table (`rulebooks/dnd5e/tableplay`, on its `handplay` engine), and the dice game is one such written game. This note is kept for the history of what the package was; nothing builds against it.
 **Module:** `github.com/KirkDiggler/rpg-toolkit/play/tablegame` (package `tablegame`)
 **Story:** rpg-project#1458. Rulings R1 to R11 are recorded on rpg-project#851.
 

@@ -431,8 +431,8 @@ func bestDicePicks(rules diceFacts, showing []int, n int) []int {
 // the least the game requires with the best-scoring dice not yet kept.
 //
 // KEPT NOTHING IS NOT A MOVE THE GAME HAS: a player must keep at least
-// min(KeepAtLeast, faces showing) dice from every roll (tablegame.Keep
-// refuses fewer), so a guard cannot keep nothing either.
+// min(KeepAtLeast, faces showing) dice from every roll (the keep refuses
+// fewer), so a guard cannot keep nothing either.
 func keepFacesPicks(rules diceFacts, showing []int, faces []int) []int {
 	if len(showing) == 0 {
 		return nil

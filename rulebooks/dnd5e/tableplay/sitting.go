@@ -65,7 +65,7 @@ const (
 )
 
 // invalidData is a sitting no verb could have produced. It wraps the game's
-// ErrInvalidData and tablegame's, so a caller that knows either keeps its meaning.
+// ErrInvalidData and the handplay engine's, so a caller that knows either keeps its meaning.
 func invalidData(format string, args ...any) error {
 	return fmt.Errorf("tableplay: %w: %w: %s", handplay.ErrInvalidData, ErrInvalidData, fmt.Sprintf(format, args...))
 }

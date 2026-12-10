@@ -26,7 +26,7 @@ func refusedWith(t *testing.T, err error, sentinel error, message string) {
 	t.Helper()
 	require.ErrorIs(t, err, sentinel)
 	require.Equal(t, message, err.Error())
-	for _, leak := range []string{"tableplay", "tablegame", "char_", "alice", "bob", "guard-"} {
+	for _, leak := range []string{"tableplay", "char_", "alice", "bob", "guard-"} {
 		require.NotContains(t, err.Error(), leak)
 	}
 }

@@ -69,7 +69,7 @@ func (t *Table) seat(p core.EntityID, over []core.EntityID, ready bool) (*SeatVi
 	}
 	s := &SeatView{Seat: p, Kept: kept}
 	shown := t.shownPlaces()
-	if ready { // tablegame clears the faces showing when the hand becomes ready
+	if ready { // the dice game cleared the faces showing when the hand becomes ready
 		shown = nil
 	}
 	for _, place := range shown {

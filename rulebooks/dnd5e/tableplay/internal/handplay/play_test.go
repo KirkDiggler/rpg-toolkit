@@ -563,5 +563,5 @@ func TestAReadyHandShowsNothingRolled(t *testing.T) {
 	hand, err = tb.Hand()
 	require.NoError(t, err)
 	require.True(t, hand.Ready)
-	assert.Empty(t, hand.Seats[0].Rolled, "a ready hand shows no faces, as tablegame's does")
+	assert.Empty(t, hand.Seats[0].Rolled, "a ready hand shows no faces, as the dice game's did")
 }

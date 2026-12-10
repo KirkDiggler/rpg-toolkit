@@ -119,7 +119,7 @@ func TestEverySentinelATableVerbReturnsHasASentenceOfItsOwn(t *testing.T) {
 			}
 			require.NotErrorIs(t, err, ErrInvalidSession, "a player's refusal is not the host's fault")
 			require.NotContains(t, err.Error(), invalidSessionWords)
-			for _, leak := range []string{"tableplay", "tablegame", "char_"} {
+			for _, leak := range []string{"tableplay", "char_"} {
 				require.NotContains(t, err.Error(), leak)
 			}
 		})
