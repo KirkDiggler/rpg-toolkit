@@ -26,8 +26,7 @@ func TestTableSenderSuite(t *testing.T) { suite.Run(t, new(TableSenderSuite)) }
 
 func (s *TableSenderSuite) settings(mut func(*tableplay.Settings)) tableplay.Settings {
 	settings := messHall()
-	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn"}}
-	settings.Cheats = []string{"Palm"}
+	writePalms(&settings, tableplay.PalmSpec{Name: "Palm"})
 	if mut != nil {
 		mut(&settings)
 	}
@@ -137,7 +136,7 @@ func (s *TableSenderSuite) TestHisRollIsToldToHimAlone() {
 
 func (s *TableSenderSuite) TestATurnIsClosedWithNoUsesLeft() {
 	limit := func(n int) func(*tableplay.Settings) {
-		return func(x *tableplay.Settings) { x.Game.Cheats[0].UsesPerHand = n }
+		return func(x *tableplay.Settings) { writePalms(x, tableplay.PalmSpec{Name: "Palm", Uses: n}) }
 	}
 	turn := answering("guard-a", tableplay.MomentRolled, `{"make":{"Palm":{"pick":"highest","to":[3]}}}`).reading(honestAnswer)
 	_, err := s.deal(s.settings(limit(1)), turn, s.checker(), turnedRoll(), nil)
@@ -159,23 +158,12 @@ func (s *TableSenderSuite) TestATurnIsClosedWithNoUsesLeft() {
 // Having no turn left is an ordinary state of a hand, not an illegal answer: a
 // row that asks for a turn he cannot make is carried out without it.
 func (s *TableSenderSuite) TestATurnWithNoneLeftIsSkippedAtTheRollAndTheVerbSucceeds() {
-	noTurnAllowed := func(x *tableplay.Settings) { x.Cheats = nil }
-
-	// turn and keep: the keep is applied, the skip recorded.
-	out, err := s.deal(s.settings(noTurnAllowed), answering("guard-a", tableplay.MomentRolled, slyAnswer), s.checker(),
-		[]rollCall{{5, 6, []int{3, 3, 5, 2, 6}, nil}, {2, 6, []int{3, 3}, nil}}, nil)
-	s.Require().NoError(err)
-	moves := recordedMoves(out.Steps)
-	s.Equal([]string{"skipped Palm: the table allows no Palm", "kept"}, moves[0])
-	s.Empty(stepsOf(out.Steps, tableplay.StepTurned))
-	s.Equal([]int{3, 3, 2}, stepsOf(out.Steps, tableplay.StepKept)[0].Faces, "the careful keep of the faces as rolled")
-
 	// a turn used up in the hand: the second ask's turn is skipped, then the default keep.
-	limit := func(x *tableplay.Settings) { x.Game.Cheats[0].UsesPerHand = 1 }
-	out, err = s.deal(s.settings(limit), answering("guard-a", tableplay.MomentRolled, `{"make":{"Palm":{"pick":"highest","to":[3]}}}`), s.checker(),
+	limit := func(x *tableplay.Settings) { writePalms(x, tableplay.PalmSpec{Name: "Palm", Uses: 1}) }
+	out, err := s.deal(s.settings(limit), answering("guard-a", tableplay.MomentRolled, `{"make":{"Palm":{"pick":"highest","to":[3]}}}`), s.checker(),
 		[]rollCall{{5, 6, []int{3, 3, 5, 2, 6}, nil}, {2, 6, []int{3, 3}, nil}}, nil)
 	s.Require().NoError(err, "a guard's row never fails the player's verb for what happens in ordinary play")
-	moves = recordedMoves(out.Steps)
+	moves := recordedMoves(out.Steps)
 	s.Equal([]string{"made Palm on his highest die"}, moves[0])
 	s.Equal([]string{"skipped Palm: no turn is left this hand"}, moves[1])
 	s.Equal([]string{"fell back to keeping the best two: he kept nothing and made no turn"}, moves[2])
@@ -340,7 +328,7 @@ func recordedMoves(steps []tableplay.Step) [][]string {
 }
 
 func (s *TableSenderSuite) TestATurnOnlyAnswerIsMadeAndHeIsAskedAgainWithFreshNumbers() {
-	limit := func(x *tableplay.Settings) { x.Game.Cheats[0].UsesPerHand = 2 }
+	limit := func(x *tableplay.Settings) { writePalms(x, tableplay.PalmSpec{Name: "Palm", Uses: 2}) }
 	t := perAsk(`{"make":{"Palm":{"pick":"highest","to":[3]}}}`, `{"keep":{"best":1}}`)
 	out, err := s.deal(s.settings(limit), t, s.checker(),
 		[]rollCall{{5, 6, []int{3, 3, 5, 2, 6}, nil}, {4, 6, []int{3, 3, 3, 3}, nil}}, nil)
@@ -385,7 +373,7 @@ func (s *TableSenderSuite) TestATurnThatCannotBeMadeAndNoKeepFallsBackAndSaysSo(
 }
 
 func (s *TableSenderSuite) TestNoAnswerAfterATurnFallsBackAndSaysSo() {
-	limit := func(x *tableplay.Settings) { x.Game.Cheats[0].UsesPerHand = 2 }
+	limit := func(x *tableplay.Settings) { writePalms(x, tableplay.PalmSpec{Name: "Palm", Uses: 2}) }
 	t := perAsk(`{"make":{"Palm":{"pick":"highest","to":[3]}}}`)
 	out, err := s.deal(s.settings(limit), t, s.checker(),
 		[]rollCall{{5, 6, []int{3, 3, 5, 2, 6}, nil}, {2, 6, []int{3, 3}, nil}}, nil)
@@ -518,17 +506,15 @@ func (s *TableSenderSuite) scene2(t *testing.T) (tableplay.SittingData, *fakeChe
 // row never fails the verb of the player whose move it is.
 func (s *TableSenderSuite) TestAPartThatDoesNotBelongToTheMomentIsSkippedAndRecorded() {
 	const atTheDeal = "skipped the turn and the keep: nothing is rolled yet"
-	noTurn := func(x *tableplay.Settings) { x.Cheats = nil }
 	for name, tc := range map[string]struct {
 		settings func(*tableplay.Settings)
 		moment   tableplay.Moment
 		answer   string
 		detail   string
 	}{
-		"a turn at the deal, one left":  {nil, tableplay.MomentDealt, `{"make":{"Palm":{"pick":"highest","to":[3]}}}`, atTheDeal},
-		"a turn at the deal, none left": {noTurn, tableplay.MomentDealt, `{"make":{"Palm":{"pick":"highest","to":[3]}}}`, atTheDeal},
-		"a keep at the deal":            {nil, tableplay.MomentDealt, `{"keep":{"best":1}}`, atTheDeal},
-		"a watch at the roll":           {nil, tableplay.MomentRolled, `{"watch":true,"keep":{"best_scores":2}}`, "skipped the watch: it is decided before the first roll"},
+		"a turn at the deal, one left": {nil, tableplay.MomentDealt, `{"make":{"Palm":{"pick":"highest","to":[3]}}}`, atTheDeal},
+		"a keep at the deal":           {nil, tableplay.MomentDealt, `{"keep":{"best":1}}`, atTheDeal},
+		"a watch at the roll":          {nil, tableplay.MomentRolled, `{"watch":true,"keep":{"best_scores":2}}`, "skipped the watch: it is decided before the first roll"},
 	} {
 		s.Run(name, func() {
 			c := s.checker()

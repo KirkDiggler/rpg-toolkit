@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -83,7 +82,7 @@ func (s *HandSuite) TestRollAndKeepRefuse() {
 	s.Require().ErrorIs(err, tableplay.ErrNotYourTurn)
 
 	_, err = playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "ana", Picks: []int{0}, Roller: newRoller(s.T())})
-	s.Require().ErrorIs(err, tablegame.ErrMustRoll)
+	s.Require().ErrorIs(err, tableplay.ErrMustRoll)
 
 	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "guard-a", Roller: newRoller(s.T())})
 	s.Require().ErrorIs(err, tableplay.ErrGuardSeat)
@@ -99,11 +98,11 @@ func (s *HandSuite) TestRollAndKeepRefuse() {
 	rolled.Data = showIt(s.T(), rolled.Data, "ana")
 	// a refused second roll rolls nothing: the empty roller fails on any call.
 	_, err = tableplay.Roll(ctx(), &tableplay.RollInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: rolled.Data, Member: "ana", Roller: newRoller(s.T())})
-	s.Require().ErrorIs(err, tablegame.ErrMustKeep)
+	s.Require().ErrorIs(err, tableplay.ErrMustKeep)
 	_, err = playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: rolled.Data, Member: "ana", Picks: []int{5}, Roller: newRoller(s.T())})
-	s.Require().ErrorIs(err, tablegame.ErrBadPick)
+	s.Require().ErrorIs(err, tableplay.ErrBadPick)
 	_, err = playedKeep(ctx(), &tableplay.KeepInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: rolled.Data, Member: "ana", Picks: []int{}, Roller: newRoller(s.T())})
-	s.Require().ErrorIs(err, tablegame.ErrKeepTooFew)
+	s.Require().ErrorIs(err, tableplay.ErrKeepTooFew)
 }
 
 func (s *HandSuite) TestPlayerKeepsSomeAndRollsAgain() {

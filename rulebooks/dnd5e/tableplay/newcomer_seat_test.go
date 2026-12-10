@@ -18,8 +18,7 @@ func undealt(t *testing.T) (*waiting, tableplay.SittingData) {
 	t.Helper()
 	settings := messHall()
 	settings.Game.RollBeatSeconds = 3
-	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn"}}
-	settings.Cheats = []string{"Palm"}
+	writePalms(&settings, tableplay.PalmSpec{Name: "Palm"})
 	data := newTable(t, settings, "ana", "bo")
 	w := &waiting{
 		t: t, data: data, door: doorFor(data, map[string]int{"ana": 100, "bo": 100}),

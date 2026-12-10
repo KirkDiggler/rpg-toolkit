@@ -6,6 +6,7 @@ package tableplay_test
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -116,6 +117,30 @@ func TestWhatHappensAtTheFirstHandsIsWhatMainMade(t *testing.T) {
 	require.NoError(t, json.Unmarshal(raw, &want))
 	for _, name := range orderScenarios {
 		require.Len(t, want[name], 2, "positive first: main's record holds both deals of %q", name)
-		require.Equal(t, want[name], got[name], "%s: the order of play, the dice, the coin and the views are main's", name)
+		require.Equal(t, gamesAside(t, want[name]), gamesAside(t, got[name]), "%s: the order of play, the dice, the coin and the views are main's, the game aside", name)
 	}
+}
+
+// gamesAside is a trace's stages (each: the steps, the wallet changes and the whole
+// view, one JSON document a line) with the game left out of every view: the golden
+// was written when a table's game was the dice settings, and it is saved as its
+// written form now. Everything else a stage says is what the file says.
+func gamesAside(t *testing.T, stages []string) []string {
+	t.Helper()
+	out := make([]string, 0, len(stages))
+	for _, stage := range stages {
+		lines := strings.Split(stage, "\n")
+		require.Len(t, lines, 3, "a stage is its steps, its wallet changes and its view")
+		var steps []tableplay.Step
+		require.NoError(t, json.Unmarshal([]byte(lines[0]), &steps))
+		for i := range steps {
+			steps[i].View.Game, steps[i].View.Facts = tableplay.Game{}, nil
+		}
+		var view tableplay.View
+		require.NoError(t, json.Unmarshal([]byte(lines[2]), &view))
+		view.Game, view.Facts = tableplay.Game{}, nil
+		out = append(out, marshal(t, steps)+"\n"+lines[1]+"\n"+marshal(t, view))
+	}
+
+	return out
 }

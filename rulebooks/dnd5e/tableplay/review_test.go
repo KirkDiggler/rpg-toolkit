@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -138,7 +137,7 @@ func (s *WatchSuite) TestACupWithNoHandOpenIsRefused() {
 	bad := cloneSitting(s.T(), between)
 	bad.Cup = &tableplay.Cup{Seat: "ana"}
 	_, err = tableplay.ViewOf(bad, allKinds)
-	s.Require().ErrorIs(err, tablegame.ErrInvalidData)
+	s.Require().ErrorIs(err, tableplay.ErrInvalidData)
 	s.Require().ErrorContains(err, "a cup is recorded, and no hand is open")
 }
 
@@ -156,15 +155,15 @@ func (s *HandSuite) TestTheRefusalsOfAKeepKeepTheTablesOwnWords() {
 	s.Require().NoError(keep(0), "positive first: one die is a keep")
 
 	err = keep()
-	s.Require().ErrorIs(err, tablegame.ErrKeepTooFew)
+	s.Require().ErrorIs(err, tableplay.ErrKeepTooFew)
 	s.Equal("tableplay: must keep more dice: kept 0, need at least 1", err.Error())
 	err = keep(5)
-	s.Require().ErrorIs(err, tablegame.ErrBadPick)
+	s.Require().ErrorIs(err, tableplay.ErrBadPick)
 	s.Equal("tableplay: invalid pick: index 5 of 5 faces showing", err.Error())
 	err = keep(-1)
 	s.Equal("tableplay: invalid pick: index -1 of 5 faces showing", err.Error())
 	err = keep(2, 2)
-	s.Require().ErrorIs(err, tablegame.ErrBadPick)
+	s.Require().ErrorIs(err, tableplay.ErrBadPick)
 	s.Equal("tableplay: invalid pick: index 2 picked twice", err.Error())
 }
 
@@ -175,9 +174,9 @@ func (s *WatchSuite) TestTheRefusalsOfATurnKeepTheTablesOwnWords() {
 	_, err := s.turnAt(data, c, 0, 3)
 	s.Require().NoError(err, "positive first: a die under the cup, a face it has")
 	_, err = s.turnAt(data, c, 9, 3)
-	s.Require().ErrorIs(err, tablegame.ErrBadPick)
+	s.Require().ErrorIs(err, tableplay.ErrBadPick)
 	s.Equal("tableplay: invalid pick: index 9 of 5 in rolled", err.Error())
 	_, err = s.turnAt(data, c, 0, 9)
-	s.Require().ErrorIs(err, tablegame.ErrBadFace)
+	s.Require().ErrorIs(err, tableplay.ErrBadFace)
 	s.Equal("tableplay: face out of range: 9 is outside 1..6", err.Error())
 }

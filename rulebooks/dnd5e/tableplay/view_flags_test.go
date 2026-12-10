@@ -22,32 +22,30 @@ func seatOf(s *WatchSuite, v tableplay.View, member string) tableplay.HandSeatVi
 	return tableplay.HandSeatView{}
 }
 
-func (s *WatchSuite) TestTheViewListsOnlyTheCheatsThisTableAllows() {
+func (s *WatchSuite) TestTheViewListsTheFaceTurningMovesTheGameWrites() {
 	two := func(x *tableplay.Settings) {
-		x.Game.Cheats = []tableplay.Cheat{
-			{Name: "Palm", Kind: "turn", Skill: "sleight-of-hand"},
-			{Name: "Switch", Kind: "turn", Skill: "stealth"},
-		}
+		writePalms(x, tableplay.PalmSpec{Name: "Palm"}, tableplay.PalmSpec{Name: "Switch", Skill: "stealth"})
 	}
-	data, _ := s.scene([]string{"ana", "bo"}, func(x *tableplay.Settings) { two(x); x.Cheats = []string{"Switch"} })
+	data, _ := s.scene([]string{"ana", "bo"}, two)
+	both := []tableplay.TurnMove{{Name: "Palm", Kind: "turn", Skill: "sleight-of-hand"}, {Name: "Switch", Kind: "turn", Skill: "stealth"}}
 
 	for _, viewer := range []string{"ana", "bo", "guard-a", ""} {
 		view, err := tableplay.ViewFor(data, viewer, allKinds)
 		s.Require().NoError(err)
-		s.Equal([]tableplay.Cheat{{Name: "Switch", Kind: "turn", Skill: "stealth"}}, view.Cheats, "viewer %q", viewer)
+		s.Equal(both, view.Cheats, "viewer %q", viewer)
 	}
 	whole, err := tableplay.ViewOf(data, allKinds)
 	s.Require().NoError(err)
-	s.Equal([]tableplay.Cheat{{Name: "Switch", Kind: "turn", Skill: "stealth"}}, whole.Cheats)
+	s.Equal(both, whole.Cheats)
 
-	// a step's view carries it too, and a table that allows none lists none.
+	// a step's view carries it too, and a game that writes none lists none.
 	c := newChecker(s.T())
 	c.totals["bo|perception"] = []int{15}
 	watched, err := s.watch(data, "bo", c)
 	s.Require().NoError(err)
 	s.Equal(whole.Cheats, watched.Steps[0].View.Cheats)
 
-	none, _ := s.scene([]string{"ana", "bo"}, func(x *tableplay.Settings) { two(x); x.Cheats = nil })
+	none, _ := s.scene([]string{"ana", "bo"}, func(x *tableplay.Settings) { writePalms(x) })
 	view, err := tableplay.ViewFor(none, "ana", allKinds)
 	s.Require().NoError(err)
 	s.Empty(view.Cheats)

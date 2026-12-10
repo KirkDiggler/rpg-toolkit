@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
@@ -60,7 +59,7 @@ func TestTheOfferAndThePreCheckAreTheMovesOwnRule(t *testing.T) {
 	// asked or a skill is rolled: delete the TurnOf call in checkTurn and it is not.
 	chk := &insideChecker{}
 	err = w.with(chk).palm("ana", 0, 5)
-	require.ErrorIs(t, err, tablegame.ErrBadFace)
+	require.ErrorIs(t, err, ErrBadFace)
 	assert.ErrorContains(t, err, "[3 1]", "by its reason: the faces this move turns to")
 	assert.Empty(t, door.log, "the Door was never asked")
 	assert.Empty(t, chk.log, "no skill was rolled")

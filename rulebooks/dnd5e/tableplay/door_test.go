@@ -277,8 +277,7 @@ func (d *failingPayDoor) Pay(_ context.Context, _ *tableplay.PayAsk) (*tableplay
 // whose one cheat, Palm, may be used twice a hand.
 func (s *DoorSuite) palmScene(uses int) (tableplay.SittingData, *testDoor, *fakeChecker) {
 	settings := messHall()
-	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn", UsesPerHand: uses}}
-	settings.Cheats = []string{"Palm"}
+	writePalms(&settings, tableplay.PalmSpec{Name: "Palm", Uses: uses})
 	data := newTable(s.T(), settings, "ana")
 	door := doorFor(data, map[string]int{"ana": 100})
 	dealt, err := s.deal(data, door, "ana")

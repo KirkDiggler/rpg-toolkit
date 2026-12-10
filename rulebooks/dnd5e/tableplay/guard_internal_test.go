@@ -7,8 +7,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/suite"
-
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 )
 
 type GuardSuite struct{ suite.Suite }
@@ -16,11 +14,11 @@ type GuardSuite struct{ suite.Suite }
 func TestGuardSuite(t *testing.T) { suite.Run(t, new(GuardSuite)) }
 
 func (s *GuardSuite) TestGuardPicks() {
-	lady := tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}
-	high := tablegame.Rules{Dice: 3, Sides: 8, KeepAtLeast: 2, FaceScores: []int{1, 2, 3, 4, 5, 6, 7, 8}}
+	lady := diceFacts{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}
+	high := diceFacts{Dice: 3, Sides: 8, KeepAtLeast: 2, FaceScores: []int{1, 2, 3, 4, 5, 6, 7, 8}}
 	cases := []struct {
 		name    string
-		rules   tablegame.Rules
+		rules   diceFacts
 		showing []int
 		picks   []int
 	}{

@@ -75,8 +75,7 @@ func (c *fakeChecker) Passive(_ context.Context, member string) (int, error) {
 // says otherwise.
 func (s *WatchSuite) scene(players []string, mut func(*tableplay.Settings)) (tableplay.SittingData, *fakeChecker) {
 	settings := messHall()
-	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn"}}
-	settings.Cheats = []string{"Palm"}
+	writePalms(&settings, tableplay.PalmSpec{Name: "Palm"})
 	if mut != nil {
 		mut(&settings)
 	}
@@ -336,36 +335,13 @@ func (s *WatchSuite) TestTurnWithoutTheCheatAllowedIsRefused() {
 	s.Require().NoError(err, "an allowed table accepts the turn")
 	s.NotNil(ok)
 
-	data, c = s.scene([]string{"ana", "bo"}, func(x *tableplay.Settings) { x.Cheats = nil })
+	data, c = s.scene([]string{"ana", "bo"}, func(x *tableplay.Settings) { writePalms(x) })
 	before := marshal(s.T(), data)
 	out, err := s.turn(data, c)
 	s.Require().ErrorIs(err, tableplay.ErrCheatNotAllowed)
 	s.Nil(out)
 	s.Zero(c.calls())
 	s.Equal(before, marshal(s.T(), data))
-}
-
-func (s *WatchSuite) TestAGameCheatTheTableDoesNotListIsRefused() {
-	// the game defines a second cheat; the table lists only the first.
-	data, c := s.scene([]string{"ana", "bo"}, func(x *tableplay.Settings) {
-		x.Game.Cheats = append(x.Game.Cheats, tableplay.Cheat{Name: "Switch", Kind: "turn"})
-		x.Cheats = []string{"Switch"}
-	})
-	_, err := s.turn(data, c)
-	s.Require().NoError(err, "the listed cheat is allowed")
-
-	// a table that lists none of the game's cheats allows none.
-	data, c = s.scene([]string{"ana", "bo"}, func(x *tableplay.Settings) { x.Cheats = nil })
-	_, err = s.turn(data, c)
-	s.Require().ErrorIs(err, tableplay.ErrCheatNotAllowed)
-
-	// and a name the game does not define cannot be listed at all.
-	settings := messHall()
-	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn"}}
-	settings.Cheats = []string{"Ghost"}
-	_, err = tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
-	s.Require().ErrorIs(err, tableplay.ErrBadSettings)
-	s.Contains(err.Error(), "Ghost")
 }
 
 func (s *WatchSuite) TestATurnPastTheWrittenLimitIsRefused() {
@@ -435,7 +411,7 @@ func (s *WatchSuite) TestWatchAndTurnClearWhenTheHandCloses() {
 }
 
 func (s *WatchSuite) TestTheCheatRollUsesTheCheatsSkill() {
-	data, c := s.scene([]string{"ana", "bo"}, func(x *tableplay.Settings) { x.Game.Cheats[0].Skill = "stealth" })
+	data, c := s.scene([]string{"ana", "bo"}, func(x *tableplay.Settings) { writePalms(x, tableplay.PalmSpec{Name: "Palm", Skill: "stealth"}) })
 	c.totals["ana|stealth"] = []int{12}
 	_, err := s.turn(data, c)
 	s.Require().NoError(err)
@@ -593,19 +569,6 @@ func (s *WatchSuite) TestAnUnknownSharingWordIsRefused() {
 		s.Require().ErrorIs(err, tableplay.ErrBadSettings, word)
 		s.Nil(out)
 		s.Contains(err.Error(), fmt.Sprintf("%q", word))
-	}
-}
-
-func (s *WatchSuite) TestACheatTheGameCannotDefineIsRefused() {
-	for name, cheats := range map[string][]tableplay.Cheat{
-		"no name":      {{Kind: "turn"}},
-		"unknown kind": {{Name: "Palm", Kind: "swap"}},
-		"duplicate":    {{Name: "Palm", Kind: "turn"}, {Name: "Palm", Kind: "turn"}},
-	} {
-		settings := messHall()
-		settings.Game.Cheats = cheats
-		_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
-		s.Require().ErrorIs(err, tableplay.ErrBadSettings, name)
 	}
 }
 

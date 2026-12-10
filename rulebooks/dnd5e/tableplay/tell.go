@@ -40,9 +40,6 @@ func (w *work) numbersFor(member string, roll int) (map[string]int, error) {
 	// (the settings' dice game, whose rules hold only the cheats the table allows,
 	// builds its own).
 	named, ok := w.table.Rules(), true
-	if w.data.Settings.Game.Authored == nil {
-		named, ok = rulesForNumbers(w.data.Settings.Game)
-	}
 	if !ok {
 		return out, nil
 	}

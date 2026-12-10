@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
@@ -83,15 +82,10 @@ func (c *insideChecker) Passive(_ context.Context, _ string) (int, error) { retu
 func insideSettings(usesPerHand int) Settings {
 	return Settings{
 		ID: "inside", Name: "Inside",
-		Game: Game{
-			ID: "ladys-favor", Name: "Lady's Favor",
-			Rules:  tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true},
-			Slots:  []string{"Wish", "Wager", "Leap", "Favor", "Fortune"},
-			Cheats: []Cheat{{Name: "Palm", Kind: cheatKindTurn, UsesPerHand: usesPerHand}},
-		},
-		Stake:  currency.Money{Copper: 20},
-		Seats:  []GuardSeat{{Member: "guard-a", Purse: currency.Money{Copper: 300}}, {Member: "guard-b", Purse: currency.Money{Copper: 300}}},
-		Cheats: []string{"Palm"},
+		Game: WrittenDice(DiceNumbers{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true},
+			[]string{"Wish", "Wager", "Leap", "Favor", "Fortune"}, 0, PalmSpec{Name: "Palm", Uses: usesPerHand}),
+		Stake: currency.Money{Copper: 20},
+		Seats: []GuardSeat{{Member: "guard-a", Purse: currency.Money{Copper: 300}}, {Member: "guard-b", Purse: currency.Money{Copper: 300}}},
 	}
 }
 

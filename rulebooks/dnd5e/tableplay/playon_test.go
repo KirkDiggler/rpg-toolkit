@@ -30,8 +30,7 @@ func newWaiting(t *testing.T, answer string) *waiting {
 	t.Helper()
 	settings := messHall()
 	settings.Game.RollBeatSeconds = 3
-	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn"}}
-	settings.Cheats = []string{"Palm"}
+	writePalms(&settings, tableplay.PalmSpec{Name: "Palm"})
 	data := newTable(t, settings, "ana", "bo")
 	w := &waiting{
 		t: t, door: doorFor(data, map[string]int{"ana": 100, "bo": 100}),

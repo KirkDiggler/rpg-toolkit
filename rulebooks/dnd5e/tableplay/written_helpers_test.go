@@ -13,13 +13,8 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
-// THE DIFFERENTIAL (rpg-project#1681, ruling 39): Lady's Favor written in keys
-// plays the way the dice settings played it. The same seeded hands of two
-// players and two guards (every die, check and telling drawn from seeded
-// streams, the sitting saved and loaded after every verb) are played on the
-// settings and on the written game; what is drawn, what is told, what each hand
-// ends with and what every wallet and every Door payment says must be equal.
-// The placeholder palm is named "Palm" with two uses, as the harness's is.
+// The written games the tests play, as dungeonspec compiles them (the spelling page,
+// sections 4 and 5), and the helpers that read a run's records.
 
 // writtenLadysFavorJSON is Lady's Favor as dungeonspec compiles it (spelling page,
 // section 4), copied from the internal tests: an external test cannot reach them.
@@ -59,12 +54,13 @@ const writtenLadysFavorJSON = `{
 }`
 
 // writtenLadysFavorAsHarness is the page's Lady's Favor with the harness's palm.
-func writtenLadysFavorAsHarness(t *testing.T) tableplay.Game {
-	t.Helper()
+func writtenLadysFavorAsHarness() tableplay.Game {
 	raw := strings.ReplaceAll(writtenLadysFavorJSON, "palm", "Palm")
 	raw = strings.Replace(raw, `"start": 3`, `"start": 2`, 1)
 	g, err := tableplay.WrittenGame(&tableplay.WrittenGameInput{ID: "ladys-favor", Name: "Lady's Favor", Written: json.RawMessage(raw)})
-	require.NoError(t, err)
+	if err != nil {
+		panic(err)
+	}
 
 	return g
 }
@@ -91,29 +87,21 @@ func withoutGame(t *testing.T, lines []string) []string {
 	return out
 }
 
-// differentialSeed plays one seed on both and compares them. Each seed is its own
-// top-level test, so none costs more than the time budget on a slow runner.
-func differentialSeed(t *testing.T, seed int) {
-	t.Helper()
-	written := harnessSettings()
-	written.Game, written.Cheats = writtenLadysFavorAsHarness(t), nil
-	require.True(t, written.Game.Cup)
-	// The dice settings leave the palm's skill to the default; the page writes it.
-	before := harnessSettings()
-	before.Game.Cheats[0].Skill = "sleight-of-hand"
-
-	was := runSeedOn(t, seed, 3, before)
-	now := runSeedOn(t, seed, 3, written)
-	require.NotEmpty(t, was.Hands, "positive first: seed %d settles a hand", seed)
-	require.Equal(t, was.Draws, now.Draws, "seed %d: every die, check and telling", seed)
-	require.Equal(t, withoutGame(t, was.Hands), withoutGame(t, now.Hands), "seed %d: what each hand ends with, the game aside", seed)
-	require.Equal(t, withoutGame(t, was.Views), withoutGame(t, now.Views), "seed %d: what every viewer sees, the game aside", seed)
-	require.Equal(t, was.Steps, now.Steps, "seed %d: every step told, and to whom", seed)
-	require.Equal(t, was.Wallets, now.Wallets, "seed %d", seed)
-	require.Equal(t, was.Doors, now.Doors, "seed %d: every payment the Door was asked", seed)
-	require.Equal(t, was.Wallet, now.Wallet, "seed %d", seed)
-}
-
-func TestTheWrittenLadysFavorPlaysAsTheDiceSettingsDidSeed1(t *testing.T) { differentialSeed(t, 1) }
-func TestTheWrittenLadysFavorPlaysAsTheDiceSettingsDidSeed2(t *testing.T) { differentialSeed(t, 2) }
-func TestTheWrittenLadysFavorPlaysAsTheDiceSettingsDidSeed3(t *testing.T) { differentialSeed(t, 3) }
+// writtenContestJSON is the drinking contest as dungeonspec compiles it (spelling
+// page, section 5): every name and number a placeholder of ours.
+const writtenContestJSON = `{
+  "scores": {
+    "kitty": {"shared": true},
+    "dc": {"perHand": true, "start": 12},
+    "drinks": {"perPlayer": true, "perHand": true}},
+  "steps": [
+    {"open": {"cost": "stake", "into": "kitty"}},
+    {"repeat": {"until": [{"playersLeft": 1}], "raise": {"dc": 1},
+      "steps": [{"round": {"moves": ["drink"]}}]}},
+    {"settle": {"from": "kitty"}}],
+  "moves": {"drink": {"onYourTurn": true, "asks": {"save": "constitution"}, "sets": "drinks", "outBelow": "dc"}},
+  "on": [{"moment": "ask_failed", "move": "drink", "to": "the_player",
+    "give": {"status": "tipsy", "block": {"name": "Tipsy (placeholder)"}}}],
+  "winner": {"highest": "total"},
+  "tie": "split"
+}`

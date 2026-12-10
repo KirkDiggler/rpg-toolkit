@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -21,8 +20,7 @@ import (
 // written with a limit of three turns a hand (skill empty is the default one).
 func palmTable(uses int, skill string) tableplay.Settings {
 	s := messHall()
-	s.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn", Skill: skill, UsesPerHand: uses}}
-	s.Cheats = []string{"Palm"}
+	writePalms(&s, tableplay.PalmSpec{Name: "Palm", Skill: skill, Uses: uses})
 
 	return s
 }
@@ -326,7 +324,7 @@ func TestNoViewOffersAnotherSeatsMoves(t *testing.T) {
 
 func TestAKeepOffersTheFewestTheTableWillTakeNow(t *testing.T) {
 	settings := messHall()
-	settings.Game.Rules = tablegame.Rules{Dice: 3, Sides: 6, KeepAtLeast: 2, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}
+	settings.Game = tableplay.WrittenDice(tableplay.DiceNumbers{Dice: 3, Sides: 6, KeepAtLeast: 2, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}, ladysSlots, 0)
 	data := newTable(t, settings, "ana")
 	dealt, err := playedDeal(ctx(), &tableplay.DealInput{
 		Data: data, Member: "ana", Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"ana": 100}), nil), Roller: &seeded{state: 5},

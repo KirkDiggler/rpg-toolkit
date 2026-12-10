@@ -153,13 +153,11 @@ func (l *drawLog) noteViews(t *testing.T, d tableplay.SittingData, door *testDoo
 	door.log = nil
 }
 
-// harnessSettings is the table the harness plays: Lady's Favor with the palm
-// the dice settings define.
+// harnessSettings is the table the harness plays: the written Lady's Favor with
+// its palm (named "Palm", two uses a hand).
 func harnessSettings() tableplay.Settings {
 	settings := messHall()
-	settings.Game.RollBeatSeconds = 3
-	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn", UsesPerHand: 2}}
-	settings.Cheats = []string{"Palm"}
+	settings.Game = writtenLadysFavorAsHarness()
 	return settings
 }
 
@@ -322,8 +320,7 @@ func runLastLeaves(t *testing.T, seed int) drawLog {
 	checker := streamChecker{s: rolls}
 	settings := messHall()
 	settings.Game.RollBeatSeconds = 3
-	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn", UsesPerHand: 2}}
-	settings.Cheats = []string{"Palm"}
+	writePalms(&settings, tableplay.PalmSpec{Name: "Palm", Uses: 2})
 	data := newTable(t, settings, "ana")
 	door := doorFor(data, map[string]int{"ana": 400})
 	wallet := map[string]int{}

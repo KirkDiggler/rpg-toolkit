@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
@@ -32,10 +31,6 @@ type Settings struct {
 	Stake currency.Money `json:"stake"`
 	Seats []GuardSeat    `json:"seats"`
 
-	// Cheats names the game's cheats this table allows. A table that lists none
-	// allows none. An unknown name is ErrBadSettings.
-	Cheats []string `json:"cheats,omitempty"`
-
 	// Sharing is empty, or "own". It decides only whether a spotted step is
 	// marked Shareable: unwritten, it is; "own", it is not. No other step is
 	// ever marked shareable. Any other word is ErrBadSettings.
@@ -48,40 +43,36 @@ type Settings struct {
 	CaughtTopic string `json:"caught_topic,omitempty"`
 }
 
-// Game is the dice game a table plays: its rules and the names of its slots.
+// Game is the game a table plays: the game the site wrote, as the rules the table
+// plays it by, and the words that belong to its pieces.
 type Game struct {
-	ID    string          `json:"id"`
-	Name  string          `json:"name"`
-	Rules tablegame.Rules `json:"rules"`
-	Slots []string        `json:"slots,omitempty"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+
+	// Slots are the words that name the dice a seat keeps, one for each, in order:
+	// the slots of the written game's place of kept pieces. Nothing of the game's
+	// play reads them.
+	Slots []string `json:"slots,omitempty"`
 
 	// RollBeatSeconds is how long a roll stays under the cup before it may be
-	// shown, in seconds. Zero means the game has no beat: a Show is accepted at once and is never slow. The keep's value
-	// of 3 is the lead's placeholder (rpg-project#1523), not a ruling.
+	// shown, in seconds: the written game's `showBeatSeconds`, and its one home.
+	// Zero means the game has no beat: a Show is accepted at once and is never slow.
 	RollBeatSeconds int `json:"roll_beat_seconds,omitempty"`
 
-	// Cheats are the cheats the game defines. A table lists which it allows.
-	Cheats []Cheat `json:"cheats,omitempty"`
-
-	// Authored is a game the author wrote, played in place of the dice game
-	// Rules, Slots and Cheats describe. Nil plays the dice game. The table reads
-	// it as it reads any game: it names no part of it. An authored game defines no
-	// cheat (a cheat turns a die), and a table that allows one is ErrBadSettings.
+	// Authored is the game the site wrote, built by [WrittenGame]. A game of pieces
+	// is played by the table's cup rules, one with none by its own steps. The table
+	// reads it as it reads any game: its dice, its moves that turn a face and its
+	// scores are all read off it, and none is stored beside it.
 	Authored *GameRules `json:"authored,omitempty"`
-
-	// Cup says the authored game keeps pieces and the table plays them by its
-	// own cup rules: the dice, the watch, the beat on a show and the guards. Only
-	// [WrittenGame] sets it, from a written game of pieces; Rules, Slots and
-	// Cheats then hold what those rules read off the written game (the dice, the
-	// slots and the face-turning moves), and are never a second game. Unset, an
-	// authored game is played by its own steps alone, and one that keeps pieces
-	// is refused.
-	Cup bool `json:"cup,omitempty"`
 }
 
-// pieceless says the table plays the authored game by its own steps alone, with
-// no cup: an authored game that is not a written game of pieces.
-func (g Game) pieceless() bool { return g.Authored != nil && !g.Cup }
+// hasPieces says the written game keeps pieces: the table plays it by its cup rules.
+func (g Game) hasPieces() bool {
+	return g.Authored != nil && len(g.Authored.Pieces.Sources) > 0
+}
+
+// pieceless says the table plays the written game by its own steps alone, with no cup.
+func (g Game) pieceless() bool { return g.Authored != nil && !g.hasPieces() }
 
 // GameRules is an authored game: the pieces' rules, the game's definition, what
 // each move does to the pieces, and the place summed at a settle.
@@ -201,13 +192,13 @@ func NewSitting(_ context.Context, in *NewSittingInput) (*NewSittingOutput, erro
 // checkSettings refuses settings the table cannot be played from, and hands back
 // the rules it built to judge them.
 func checkSettings(s Settings) (handplay.Rules, error) {
-	if !s.Game.pieceless() {
-		if _, err := tablegame.New(&tablegame.NewInput{Rules: factsOf(s.Game).Rules}); err != nil {
+	if s.Game.hasPieces() {
+		if err := factsOf(s.Game).Rules.check(); err != nil {
 			return handplay.Rules{}, fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
 		}
 	}
-	if err := checkCheats(s); err != nil {
-		return handplay.Rules{}, err
+	if s.Sharing != "" && s.Sharing != sharingOwn {
+		return handplay.Rules{}, fmt.Errorf("%w: sharing is %q, the only word is %q", ErrBadSettings, s.Sharing, sharingOwn)
 	}
 	rules, err := rulesOf(s)
 	if err != nil {
@@ -249,15 +240,12 @@ func checkSettings(s Settings) (handplay.Rules, error) {
 
 func cloneSettings(s Settings) Settings {
 	s.Seats = slices.Clone(s.Seats)
-	s.Cheats = slices.Clone(s.Cheats)
 	s.Game = cloneGame(s.Game)
 	return s
 }
 
 func cloneGame(g Game) Game {
-	g.Rules.FaceScores = slices.Clone(g.Rules.FaceScores)
 	g.Slots = slices.Clone(g.Slots)
-	g.Cheats = slices.Clone(g.Cheats)
 	if g.Authored != nil {
 		authored := g.Authored.Clone()
 		g.Authored = &authored
@@ -297,43 +285,6 @@ const cheatKindTurn = "turn"
 
 // defaultCheatSkill is the skill a cheat that names none is rolled with.
 const defaultCheatSkill = "sleight-of-hand"
-
-// checkCheats refuses a cheat the game cannot define, a table cheat the game
-// does not have, and a sharing word that is not written.
-func checkCheats(s Settings) error {
-	if s.Game.pieceless() && (len(s.Game.Cheats) > 0 || len(s.Cheats) > 0) {
-		return fmt.Errorf("%w: game %q is authored, and defines no cheat: a cheat turns a die", ErrBadSettings, s.Game.ID)
-	}
-	if s.Game.Cup && len(s.Cheats) > 0 {
-		return fmt.Errorf("%w: game %q is written, and a table plays its game as written: it lists no cheat", ErrBadSettings, s.Game.ID)
-	}
-	var names []string
-	for _, c := range s.Game.Cheats {
-		if c.Name == "" {
-			return fmt.Errorf("%w: a cheat has no name", ErrBadSettings)
-		}
-		if c.UsesPerHand < 0 {
-			return fmt.Errorf("%w: cheat %q has uses per hand %d, the most it may be used is 0 (no limit) or more", ErrBadSettings, c.Name, c.UsesPerHand)
-		}
-		if c.Kind != cheatKindTurn {
-			return fmt.Errorf("%w: cheat %q has kind %q, the only kind is %q", ErrBadSettings, c.Name, c.Kind, cheatKindTurn)
-		}
-		if slices.Contains(names, c.Name) {
-			return fmt.Errorf("%w: cheat %q is defined twice", ErrBadSettings, c.Name)
-		}
-		names = append(names, c.Name)
-	}
-	for _, name := range s.Cheats {
-		if !slices.Contains(names, name) {
-			return fmt.Errorf("%w: the table allows cheat %q, which the game does not define", ErrBadSettings, name)
-		}
-	}
-	if s.Sharing != "" && s.Sharing != sharingOwn {
-		return fmt.Errorf("%w: sharing is %q, the only word is %q", ErrBadSettings, s.Sharing, sharingOwn)
-	}
-
-	return nil
-}
 
 // sharingOwn is the one sharing word a table writes.
 const sharingOwn = "own"

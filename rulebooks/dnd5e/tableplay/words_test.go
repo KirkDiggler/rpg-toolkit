@@ -10,7 +10,6 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -20,16 +19,14 @@ type WordsSuite struct{ suite.Suite }
 func TestWordsSuite(t *testing.T) { suite.Run(t, new(WordsSuite)) }
 
 func fourSided() tableplay.Game {
-	return tableplay.Game{
-		ID: "knucklebones", Name: "Knucklebones",
-		Rules:  tablegame.Rules{Dice: 3, Sides: 4, KeepAtLeast: 1, FaceScores: []int{1, 2, 3, 4}},
-		Cheats: []tableplay.Cheat{{Name: "Palm", Kind: "turn"}},
-	}
+	g := tableplay.WrittenDice(tableplay.DiceNumbers{Dice: 3, Sides: 4, KeepAtLeast: 1, FaceScores: []int{1, 2, 3, 4}}, nil, 0, tableplay.PalmSpec{Name: "Palm"})
+	g.ID, g.Name = "knucklebones", "Knucklebones"
+
+	return g
 }
 
 func (s *WordsSuite) words() *tableplay.Words {
-	six := messHall().Game
-	six.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn"}}
+	six := tableplay.WrittenDice(ladysFavor, ladysSlots, 0, tableplay.PalmSpec{Name: "Palm"})
 	w, err := tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{
 		{ID: "mess-hall-table", Game: six, Members: []string{"guard-a", "guard-b"}},
 		{ID: "bone-table", Game: fourSided(), Members: []string{"gnome"}},
@@ -59,7 +56,6 @@ func (s *WordsSuite) TestTheNoticesAreTheGamesOwnFaces() {
 func (s *WordsSuite) TestAGuardIsHandedOnlyHisGamesFaces() {
 	settings := messHall()
 	settings.Game = fourSided()
-	settings.Cheats = []string{"Palm"}
 	data := newTable(s.T(), settings, "ana")
 	t := &scriptTeller{}
 	_, err := playedDeal(ctx(), &tableplay.DealInput{
@@ -101,8 +97,8 @@ func (s *WordsSuite) TestTheRowCheckHasTwoLevels() {
 	s.Require().ErrorIs(w.CheckRow(json.RawMessage(`{}`), "guard-a"), tableplay.ErrBadAnswer, "shape first, at either level")
 	s.Require().ErrorIs(w.CheckRow(json.RawMessage(`{`), ""), tableplay.ErrBadAnswer)
 	// a turn needs a cheat on the game he sits at
-	bare := fourSided()
-	bare.Cheats = nil
+	bare := tableplay.WrittenDice(tableplay.DiceNumbers{Dice: 3, Sides: 4, KeepAtLeast: 1, FaceScores: []int{1, 2, 3, 4}}, nil, 0)
+	bare.ID = "knucklebones"
 	only, err := tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{
 		{ID: "a", Game: messHall().Game, Members: []string{"x"}}, {ID: "b", Game: bare, Members: []string{"y"}},
 	}, Host: anyHost})
@@ -133,9 +129,9 @@ func (s *WordsSuite) TestTheConstructorRefusesWhatItCannotBuildFrom() {
 	_, err = tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{{ID: "a", Game: fourSided()}, {ID: "a", Game: fourSided()}}, Host: anyHost})
 	s.Require().ErrorIs(err, tableplay.ErrBadSettings)
 	bad := fourSided()
-	bad.Rules.Sides = 1
+	bad.Authored = nil
 	_, err = tableplay.NewWords(&tableplay.NewWordsInput{Tables: []tableplay.WordsTable{{ID: "a", Game: bad}}, Host: anyHost})
-	s.Require().ErrorIs(err, tableplay.ErrBadSettings)
+	s.Require().ErrorIs(err, tableplay.ErrBadSettings, "a game with no written form is refused")
 }
 
 func (s *WordsSuite) TestTheSendersOtherAnswersAreTheTables() {

@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
@@ -68,7 +67,7 @@ const (
 // invalidData is a sitting no verb could have produced. It wraps the game's
 // ErrInvalidData and tablegame's, so a caller that knows either keeps its meaning.
 func invalidData(format string, args ...any) error {
-	return fmt.Errorf("tableplay: %w: %w: %s", handplay.ErrInvalidData, tablegame.ErrInvalidData, fmt.Sprintf(format, args...))
+	return fmt.Errorf("tableplay: %w: %w: %s", handplay.ErrInvalidData, ErrInvalidData, fmt.Sprintf(format, args...))
 }
 
 // openTable loads the game of a sitting and refuses a sitting no verb could
@@ -76,6 +75,9 @@ func invalidData(format string, args ...any) error {
 // that is not seated, a game that does not load, or a record of the hand (the
 // watch rolls and the turns) that disagrees with the game's own scores.
 func openTable(d SittingData) (*handplay.Table, error) {
+	if d.Settings.Game.Authored == nil {
+		return nil, invalidData("the sitting is in the old shape, with its game the dice settings and no written game; it is not migrated, and the table is set up again from the site")
+	}
 	if len(d.Table) > 0 {
 		return nil, invalidData("the sitting is in the old shape, with its table under the key %q; it is not migrated", "table")
 	}
@@ -124,7 +126,7 @@ func openTable(d SittingData) (*handplay.Table, error) {
 	}
 	table, err := handplay.Load(d.Play, rules)
 	if err != nil {
-		return nil, fmt.Errorf("tableplay: %w: %w", tablegame.ErrInvalidData, err)
+		return nil, fmt.Errorf("tableplay: %w: %w", ErrInvalidData, err)
 	}
 	if err := checkRecord(d, table); err != nil {
 		return nil, err

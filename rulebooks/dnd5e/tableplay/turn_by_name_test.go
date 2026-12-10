@@ -16,8 +16,7 @@ import (
 // skill of its own so the Checker's ask says which move was made.
 func (s *WatchSuite) twoCheats() (tableplay.SittingData, *fakeChecker) {
 	data, c := s.scene([]string{"ana", "bo"}, func(st *tableplay.Settings) {
-		st.Game.Cheats = append(st.Game.Cheats, tableplay.Cheat{Name: "Slip", Kind: "turn", Skill: "acrobatics"})
-		st.Cheats = append(st.Cheats, "Slip")
+		writePalms(st, tableplay.PalmSpec{Name: "Palm"}, tableplay.PalmSpec{Name: "Slip", Skill: "acrobatics"})
 	})
 	c.totals["ana|acrobatics"] = []int{12}
 
@@ -99,42 +98,4 @@ func (s *WatchSuite) TestASeatThatMadeTheSecondMoveIsTurnedInItsView() {
 	after, err := tableplay.ViewFor(out.Data, "ana", allKinds)
 	s.Require().NoError(err)
 	s.True(seatOf(s, after, "ana").Turned, "the seat turned by the second move, not the first")
-}
-
-// A save edited to carry a cheat of a kind the rules skip (placeholder "steal")
-// plays exactly as before: judged by the move's verb, it is no face-turning move.
-func (s *WatchSuite) withSteal(data tableplay.SittingData) tableplay.SittingData {
-	data.Settings.Game.Cheats = append(data.Settings.Game.Cheats, tableplay.Cheat{Name: "Steal", Kind: "steal"})
-	data.Settings.Cheats = append(data.Settings.Cheats, "Steal")
-
-	return data
-}
-
-func (s *WatchSuite) TestACheatOfAnotherKindIsNoFaceTurningMove() {
-	data, c := s.scene([]string{"ana", "bo"}, nil)
-	_, err := s.turn(data, c)
-	s.Require().NoError(err, "positive first: the unedited sitting turns")
-
-	data, c = s.scene([]string{"ana", "bo"}, nil)
-	data = s.withSteal(data)
-	view, err := tableplay.ViewFor(data, "ana", allKinds)
-	s.Require().NoError(err, "the seat's own view reads")
-	var offered []string
-	for _, o := range view.Offered {
-		if o.Sends == "turn" {
-			offered = append(offered, o.Name)
-		}
-	}
-	s.Equal([]string{"Palm"}, offered, "the other cheat is not offered")
-
-	_, err = s.watch(data, "bo", c)
-	s.Require().NoError(err, "a watch works")
-	_, err = s.turn(data, c)
-	s.Require().NoError(err, "a nameless turn is not refused for two moves, and a palm works")
-
-	data, c = s.scene([]string{"ana", "bo"}, nil)
-	_, err = s.turnBy(s.withSteal(data), c, "Steal")
-	s.Require().ErrorIs(err, tableplay.ErrCheatNotAllowed)
-	s.Contains(err.Error(), "Steal")
-	s.Zero(c.calls())
 }

@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
@@ -166,7 +165,7 @@ func agreeOnTurns(t *testing.T, data tableplay.SittingData, offer tableplay.Offe
 			}
 		}
 	}
-	sides := data.Settings.Game.Rules.Sides
+	sides := 6 // every game this sweep plays has the six-sided die
 	key := fmt.Sprintf("%d/%s/%d/%d", seed/1000, member, cup, sides)
 	if sweptTurns[key] {
 		return
@@ -255,7 +254,7 @@ func (r reached) note(t *testing.T, data tableplay.SittingData) {
 		switch {
 		case showing == 0:
 			r["a go to roll"]++
-		case showing < data.Settings.Game.Rules.KeepAtLeast:
+		case showing < keepAtLeastOf(data):
 			r["a keep with fewer dice showing than the minimum"]++
 		default:
 			r["a roll showing, to keep"]++
@@ -434,24 +433,26 @@ func newSeatsWalker(t *testing.T, seed uint32) *seatsWalker {
 	r := &seeded{state: seed * 2654435761}
 	pick := func(n int) int { v, _ := r.RollN(ctx(), 1, n); return v[0] - 1 }
 	settings := messHall()
-	settings.Game.Rules = tablegame.Rules{Dice: 3 + pick(3), Sides: 6, KeepAtLeast: 1 + pick(3), FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: pick(2) == 0}
+	numbers := tableplay.DiceNumbers{Dice: 3 + pick(3), Sides: 6, KeepAtLeast: 1 + pick(3), FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: pick(2) == 0}
 	settings.Stake = currency.Money{Copper: 5 + pick(10)}
 	if pick(3) == 0 {
 		settings.Seats = settings.Seats[:1]
 	}
+	var palms []tableplay.PalmSpec
 	if pick(4) != 0 {
-		settings.Game.Cheats = []tableplay.Cheat{
-			{Name: "Palm", Kind: "turn", UsesPerHand: pick(3)},
-			{Name: "Switch", Kind: "turn", Skill: "stealth", UsesPerHand: pick(3)},
-		}
-		settings.Cheats = []string{"Palm"}
+		// the draws are the ones the walk always made, so the walks are the same ones
+		palm := tableplay.PalmSpec{Name: "Palm", Uses: pick(3)}
+		switchMove := tableplay.PalmSpec{Name: "Switch", Skill: "stealth", Uses: pick(3)}
+		palms = []tableplay.PalmSpec{palm}
 		if pick(3) == 0 {
-			settings.Cheats = []string{"Palm", "Switch"}
+			palms = append(palms, switchMove)
 		}
 	}
+	beat := 0
 	if pick(2) == 0 {
-		settings.Game.RollBeatSeconds = 3
+		beat = 3
 	}
+	settings.Game = tableplay.WrittenDice(numbers, ladysSlots, beat, palms...)
 	players := []string{"ana", "bo", "cy", "dee"}[:1+pick(4)]
 	if pick(8) == 0 {
 		players = []string{"ana", "bo", "cy", "dee", "p1", "p2", "p3", "p4"}[:8-len(settings.Seats)]
@@ -606,4 +607,15 @@ func (w *seatsWalker) midWait() {
 		leftDuringWait++
 		midWait[kind]++
 	}
+}
+
+// keepAtLeastOf is the fewest dice the written game's keep takes.
+func keepAtLeastOf(data tableplay.SittingData) int {
+	for _, v := range data.Settings.Game.Authored.Verbs {
+		if v.Move == "keep" {
+			return v.AtLeast
+		}
+	}
+
+	return 1
 }

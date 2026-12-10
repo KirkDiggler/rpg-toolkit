@@ -22,10 +22,34 @@ const (
 	toastBluff = "bluff"       // (placeholder)
 )
 
+// toastJSON is liar's toast written in keys: the contest, but on his go a seat
+// CHOOSES between a drink (a Constitution save) and a bluff (a Charisma save), the
+// bluff once a hand. Every name and number is a placeholder of ours.
+const toastJSON = `{
+  "scores": {
+    "kitty": {"shared": true},
+    "dc": {"perHand": true, "start": 12},
+    "drinks": {"perPlayer": true, "perHand": true}},
+  "steps": [
+    {"open": {"cost": "stake", "into": "kitty"}},
+    {"repeat": {"until": [{"playersLeft": 1}], "raise": {"dc": 1},
+      "steps": [{"round": {"moves": ["drink", "bluff"]}}]}},
+    {"settle": {"from": "kitty"}}],
+  "moves": {
+    "drink": {"onYourTurn": true, "asks": {"save": "constitution"}, "sets": "drinks", "outBelow": "dc"},
+    "bluff": {"onYourTurn": true, "oncePerHand": true, "asks": {"save": "charisma"}, "sets": "drinks", "outBelow": "dc"}},
+  "on": [
+    {"moment": "ask_failed", "move": "drink", "to": "the_player", "give": {"status": "tipsy"}},
+    {"moment": "ask_failed", "move": "bluff", "to": "the_player", "give": {"status": "tipsy"}}],
+  "winner": {"highest": "total"},
+  "tie": "split"
+}`
+
 func toastGame(t *testing.T) tableplay.Game {
 	t.Helper()
-	g, err := tableplay.BuiltinGame(toastWord, builtinStatus)
+	g, err := tableplay.WrittenGame(&tableplay.WrittenGameInput{ID: toastWord, Name: "Liar's toast (placeholder)", Written: json.RawMessage(toastJSON)})
 	require.NoError(t, err)
+
 	return g
 }
 
@@ -59,9 +83,7 @@ func playToast(t *testing.T, d *guardDeal, data tableplay.SittingData, move stri
 	})
 }
 
-func TestTheToastIsListedAndBuiltFromTheContestsWordsAndTwoMoves(t *testing.T) {
-	assert.Equal(t, []string{builtinWord, toastWord}, tableplay.BuiltinGames(), "positive first: the contest stays, the toast follows")
-
+func TestTheToastIsBuiltFromTheContestsWordsAndTwoMoves(t *testing.T) {
 	g := toastGame(t)
 	require.NotNil(t, g.Authored)
 	assert.Equal(t, toastWord, g.ID)
@@ -84,7 +106,7 @@ func TestTheToastIsListedAndBuiltFromTheContestsWordsAndTwoMoves(t *testing.T) {
 	assert.Equal(t, "charisma", abilityOf(g.Authored.Play.Moves[1]))
 
 	// no word the contest does not use, other than OncePerHand and the second move.
-	c, err := tableplay.BuiltinGame(builtinWord, builtinStatus)
+	c, err := tableplay.WrittenGame(&tableplay.WrittenGameInput{ID: "drinking-contest", Name: "The drinking contest (placeholder)", Written: json.RawMessage(writtenContestJSON)})
 	require.NoError(t, err)
 	words := func(r *tableplay.GameRules) []any {
 		var out []any

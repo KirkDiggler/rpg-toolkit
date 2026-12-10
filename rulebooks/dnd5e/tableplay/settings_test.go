@@ -35,7 +35,7 @@ func (s *SettingsSuite) TestNewSittingRefuses() {
 		name string
 		edit func(*tableplay.Settings)
 	}{
-		{"no dice", func(x *tableplay.Settings) { x.Game.Rules.Dice = 0 }},
+		{"no written game", func(x *tableplay.Settings) { x.Game.Authored = nil }},
 		{"no stake", func(x *tableplay.Settings) { x.Stake = currency.FromCopper(0) }},
 		{"no seats", func(x *tableplay.Settings) { x.Seats = nil }},
 		{"duplicate guard", func(x *tableplay.Settings) { x.Seats[1].Member = "guard-a" }},
@@ -61,9 +61,9 @@ func (s *SettingsSuite) TestNewSittingRefuses() {
 
 func (s *SettingsSuite) TestNewSittingRefusalNamesTheCause() {
 	settings := messHall()
-	settings.Game.Rules.Dice = 0
+	settings.Game.Authored = nil
 	_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: settings, Host: anyHost})
 	s.Require().ErrorIs(err, tableplay.ErrBadSettings)
 	s.NotErrorIs(err, tableplay.ErrNilInput)
-	s.Contains(err.Error(), "dice")
+	s.Contains(err.Error(), "no written form")
 }

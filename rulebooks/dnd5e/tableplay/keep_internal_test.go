@@ -8,14 +8,12 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 )
 
 // referenceReckless is how the way `reckless` kept before ways became answers,
 // written out again here so the new reading is held to the old one: only the
 // least the game requires, the best faces first, ties to the lower index.
-func referenceReckless(rules tablegame.Rules, showing []int) []int {
+func referenceReckless(rules diceFacts, showing []int) []int {
 	if len(showing) == 0 {
 		return nil
 	}
@@ -51,7 +49,7 @@ func referenceReckless(rules tablegame.Rules, showing []int) []int {
 // referenceFaces is how an authored way's `keep_faces` kept: every die showing
 // one of the faces, topped up to the least the game requires with the best
 // dice not yet kept.
-func referenceFaces(rules tablegame.Rules, showing, faces []int) []int {
+func referenceFaces(rules diceFacts, showing, faces []int) []int {
 	if len(showing) == 0 {
 		return nil
 	}
@@ -124,7 +122,7 @@ func everyRoll(dice, sides int, fn func(showing []int)) {
 // 2 is best-two, 3 is careful, `best` KeepAtLeast is reckless, and `faces` is
 // an authored way's keep faces.
 func TestTheAnswersKeepAsTheOldWaysDidOnEveryHand(t *testing.T) {
-	games := map[string]tablegame.Rules{
+	games := map[string]diceFacts{
 		"won low, one die kept at least":   {Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true},
 		"won high, two dice kept at least": {Dice: 4, Sides: 5, KeepAtLeast: 2, FaceScores: []int{1, 3, 3, 0, 5}},
 	}
@@ -160,11 +158,11 @@ func TestTheAnswersKeepAsTheOldWaysDidOnEveryHand(t *testing.T) {
 // score is showing.
 func TestBestScoresMeansTheBestDistinctScoresOnHandsWrittenOut(t *testing.T) {
 	// Won low: face 3 scores 0, face 1 scores 1, face 2 scores 2, then 4, 5, 6.
-	low := tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}
+	low := diceFacts{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}
 	// Won high: a face scores its number.
-	high := tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 3, 4, 5, 6}}
+	high := diceFacts{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 3, 4, 5, 6}}
 	for name, tc := range map[string]struct {
-		rules   tablegame.Rules
+		rules   diceFacts
 		showing []int
 		k       int
 		want    []int

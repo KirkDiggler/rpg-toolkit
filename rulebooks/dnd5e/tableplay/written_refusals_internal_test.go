@@ -85,38 +85,29 @@ func TestAWrittenGameOfPiecesTakesTheTablesOwnScores(t *testing.T) {
 	}
 }
 
-func TestACupGameIsPlayedAsWrittenOrNotAtAll(t *testing.T) {
-	g, err := build(t, "ladys-favor", writtenLadysFavor)
-	require.NoError(t, err)
-	settings := ladysFavorBefore()
-	settings.Game, settings.Cheats = g, nil
-	_, err = NewSitting(context.Background(), &NewSittingInput{Settings: settings, Host: anyHost})
-	require.NoError(t, err, "positive first: a written game with no cheat listed is a sitting")
+// A SETTINGS WITH NO WRITTEN GAME IS REFUSED: a table plays the game its site wrote.
+func TestASettingsWithNoWrittenGameIsRefused(t *testing.T) {
+	settings := ladysFavorSettings()
+	_, err := NewSitting(context.Background(), &NewSittingInput{Settings: settings, Host: anyHost})
+	require.NoError(t, err, "positive first: a written game is a sitting")
 
-	settings.Cheats = []string{"palm"}
-	_, err = NewSitting(context.Background(), &NewSittingInput{Settings: settings, Host: anyHost})
-	require.ErrorIs(t, err, ErrBadSettings)
-	require.ErrorContains(t, err, "plays its game as written")
-
-	settings.Cheats = nil
 	settings.Game.Authored = nil
 	_, err = NewSitting(context.Background(), &NewSittingInput{Settings: settings, Host: anyHost})
-	require.ErrorIs(t, err, ErrBadSettings, "a game of pieces that holds none")
+	require.ErrorIs(t, err, ErrBadSettings)
+	require.ErrorContains(t, err, "has no written form")
 }
 
-func TestAWrittenGameIsSavedAsItsWrittenFormAndOmitsTheMarkWhenItIsNone(t *testing.T) {
+func TestAWrittenGameIsSavedAsItsWrittenForm(t *testing.T) {
 	g, err := build(t, "ladys-favor", writtenLadysFavor)
 	require.NoError(t, err)
 	raw, err := json.Marshal(g)
 	require.NoError(t, err)
-	require.Contains(t, string(raw), `"cup":true`)
+	require.Contains(t, string(raw), `"authored"`)
+	require.NotContains(t, string(raw), `"rules"`, "no dice are stored beside the written game")
+	require.NotContains(t, string(raw), `"cheats"`)
 	var back Game
 	require.NoError(t, json.Unmarshal(raw, &back))
 	require.Equal(t, g, back)
-
-	dice, err := json.Marshal(ladysFavorBefore().Game)
-	require.NoError(t, err)
-	require.NotContains(t, string(dice), `"cup"`, "a dice game's saved bytes do not move")
 }
 
 // THE CUP RULES READ WHAT THEY PLAY (rpg-toolkit#2947 review): nothing a game of

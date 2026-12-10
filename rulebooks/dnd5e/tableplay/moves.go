@@ -13,7 +13,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/play/pieces"
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
@@ -259,7 +258,7 @@ func Roll(ctx context.Context, in *RollInput) (*RollOutput, error) {
 			kept = len(hs.Kept)
 			if len(hs.Rolled) > 0 {
 				// a refused act rolls nothing: the faces are showing, so keep first.
-				return nil, fmt.Errorf("tableplay: %w", tablegame.ErrMustKeep)
+				return nil, fmt.Errorf("tableplay: %w", ErrMustKeep)
 			}
 		}
 	}
@@ -543,13 +542,13 @@ func oldName(err error) error {
 	var old error
 	switch {
 	case errors.Is(err, handplay.ErrKeepTooFew):
-		old = tablegame.ErrKeepTooFew
+		old = ErrKeepTooFew
 	case errors.Is(err, pieces.ErrBadPick):
-		return fmt.Errorf("tableplay: %w: an index of the dice is out of range or repeated (%w)", tablegame.ErrBadPick, err)
+		return fmt.Errorf("tableplay: %w: an index of the dice is out of range or repeated (%w)", ErrBadPick, err)
 	case errors.Is(err, pieces.ErrBadFaces):
-		old = tablegame.ErrBadDice
+		old = ErrBadDice
 	case errors.Is(err, pieces.ErrBadFace):
-		old = tablegame.ErrBadFace
+		old = ErrBadFace
 	default:
 		return fmt.Errorf("tableplay: %w", err)
 	}
@@ -568,18 +567,18 @@ func (w *work) checkKeep(hand *handplay.HandView, member string, picks []int) er
 		}
 		showing := len(hs.Rolled)
 		if showing == 0 {
-			return fmt.Errorf("tableplay: %w: %s", tablegame.ErrMustRoll, member)
+			return fmt.Errorf("tableplay: %w: %s", ErrMustRoll, member)
 		}
 		for i, p := range picks {
 			if p < 0 || p >= showing {
-				return fmt.Errorf("tableplay: %w: index %d of %d faces showing", tablegame.ErrBadPick, p, showing)
+				return fmt.Errorf("tableplay: %w: index %d of %d faces showing", ErrBadPick, p, showing)
 			}
 			if slices.Contains(picks[:i], p) {
-				return fmt.Errorf("tableplay: %w: index %d picked twice", tablegame.ErrBadPick, p)
+				return fmt.Errorf("tableplay: %w: index %d picked twice", ErrBadPick, p)
 			}
 		}
 		if need := keepFloor(factsOf(w.data.Settings.Game).Rules.KeepAtLeast, showing); len(picks) < need {
-			return fmt.Errorf("tableplay: %w: kept %d, need at least %d", tablegame.ErrKeepTooFew, len(picks), need)
+			return fmt.Errorf("tableplay: %w: kept %d, need at least %d", ErrKeepTooFew, len(picks), need)
 		}
 	}
 
