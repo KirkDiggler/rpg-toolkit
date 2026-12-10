@@ -154,9 +154,14 @@ Read in this order. Each entry names the file and what it holds.
     | `caught` | he saw a die turned and his own score beat it (`tellTurn`, `watch.go`) | no | never told: no die is turned |
 
     A guard whose go is played with no `Teller` is asked nothing and the record says
-    nothing; with a `Teller` the record keeps what he chose or defaulted to as
-    `StepMoved` steps, `RecordOnly` (`noteMoved`): `skipped <move>: <why>`,
-    `played the default: <move>`, `folded: <why>`.
+    nothing. With a `Teller`, the record keeps `StepMoved` steps, `RecordOnly`
+    (`noteMoved`). At a game with no pieces: `skipped <move>: <why>`, `played the
+    default: <move>` and `folded: <why>`; a move his row chose leaves no line. At a game
+    of pieces: what his row did (`made <move> on his <pick> die`, `kept`, `watches`), what
+    it skipped (`skipped the watch: it is decided before the first roll` at `rolled`,
+    `skipped the turn and the keep: nothing is rolled yet` at `dealt`), and `fell back to
+    keeping the best two: <why>`.
+
 14. **`errors.go`: sentinels.** Every refusal is an `Err*`. The sentences a player
     reads for them live in the session: `tableSentences` in
     `rulebooks/dnd5e/session/table_sentences.go`.
