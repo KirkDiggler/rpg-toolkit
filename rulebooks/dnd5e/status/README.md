@@ -152,6 +152,7 @@ in `status`; words inside a `changes` entry are in `change`; and so on.
 | `ends_when_given` (an id) | maintenance rule | kind `end_when_given` ([`end_parts.go`](../effects/end_parts.go)) | held back |
 | `ends_after_given` (`status`, `turns`) | maintenance rule | kind `end_after_given` ([`end_after_given_part.go`](../effects/end_after_given_part.go)) | held back |
 | `turns_halve_when_given` (an id) | maintenance rule | names the id on the `duration` part ([`duration_part.go`](../effects/duration_part.go)); no part of its own | held back |
+| `concentration` (value `constitution`) | maintenance rule | kind `concentration` ([`concentration_part.go`](../effects/concentration_part.go)), no parameters; whoever holds the giving's own record concentrates | held back |
 | `heal`, `fade_out`, `words`, `rounds`, `relocate`, `fade_in` | when given | acts in `CompileOutput.WhenGiven`; no part. The resolution runs `heal`; the caller runs the rest | released |
 
 A status writes `name` and then takes one of three shapes:
@@ -183,7 +184,7 @@ it.
 
 ## Held back from sites
 
-Eight words and values are built in the rules and not released to sites. The
+Nine words and values are built in the rules and not released to sites. The
 list is `heldBack` in [`held_back.go`](held_back.go), and `status.HeldBackWords()`
 returns it:
 
@@ -191,6 +192,7 @@ returns it:
   `turns_halve_when_given`;
 - the `ends_on` value `hurt`;
 - the `cannot` values `act`, `notice` and `speak`;
+- the maintenance word `concentration`;
 - the status word `kept_by`.
 
 **What a site sees.** `status.Words()` lists only released words and values. A
@@ -351,8 +353,8 @@ what to look for, and which story shows it happening.
 - A count of turns on the world's clock or on a table's turns. A count follows
   its holder's turn ends, which happen in a fight.
 - A second giving restarting a count of turns.
-- Concentration as an author's word: one kept thing at a time, a hit that may
-  break it.
+- Concentration beyond a Constitution saving throw: the word takes one value
+  and is held back; the part is unchanged.
 - An ending about the receiver of a status kept up by its giver.
 - The rulebook's other conditions that have a ref and no behaviour yet (for
   example frightened and incapacitated).

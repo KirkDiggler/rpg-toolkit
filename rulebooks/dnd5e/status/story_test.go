@@ -81,6 +81,9 @@ type bench struct {
 	asked bool
 	// keptTold is whether a story told a giving kept up by someone else.
 	keptTold bool
+	// hitRolled is whether the bench rolled a die for a hit's saving throw;
+	// replaced is whether it ended an older concentration of one keeper.
+	hitRolled, replaced bool
 }
 
 // holders are the two people every story is about.
@@ -379,6 +382,12 @@ func runStoryWith(t *testing.T, members []string, name, title string, steps ...s
 	if b.rolled {
 		b.say(0, "(The bench rolls a bare die and adds nothing, then removes what the answer says; at a turn's end it publishes the turn's end first, so a count runs before anything is asked. In the game the resolution will roll the real saving throw, which is the next piece.)")
 	}
+	if b.hitRolled {
+		b.say(0, "(The bench rolls a bare die for a hit's saving throw and adds nothing, and ends what a failure says ends; a success ends nothing. In the game the resolution rolls the real saving throw.)")
+	}
+	if b.replaced {
+		b.say(0, "(When a giving is prepared and the rules name an older concentration of the same keeper, the bench ends the older one first, with the reason the resolution gives, before the new giving is delivered.)")
+	}
 	for _, who := range b.members {
 		if len(b.dice[who]) > 0 {
 			b.say(0, "(The bench had %d left to roll for %s: nothing asked for them.)", len(b.dice[who]), who)
@@ -556,6 +565,14 @@ func (b *bench) giveFrom(giver, who string, compiled *status.CompileOutput) {
 	prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{ID: applicationID, CoordinatorID: bound.CoordinatorID,
 		Spec: bound.Spec, Origin: origin, Existing: b.all()})
 	require.NoError(b.t, err)
+	if old, exists := prepared.Replacement(); exists {
+		// As the resolution does before it delivers: the older concentration of
+		// the same keeper is ended by its owner's removal, with the reason
+		// conditions.ConcentrationEndedRecast.
+		b.replaced = true
+		b.publish(dndevents.ConditionRemovedTopic.On(b.bus).Publish(b.ctx, dndevents.ConditionRemovedEvent{
+			MemberID: old.MemberID, ConditionRef: old.ConditionRef, SourceID: old.SourceID, Reason: conditions.ConcentrationEndedRecast}))
+	}
 	owner, err := conditions.CreateApplication(&conditions.CreateApplicationInput{Prepared: prepared})
 	require.NoError(b.t, err)
 	holder := b.sheets[who]
@@ -676,7 +693,22 @@ func fightEnds(who string) step {
 
 // hurt is a hit for amount hit points; it says the holder dropped to zero when
 // the hit takes the last hit point, as resolution reports it.
-func hurt(who string, amount int) step {
+func hurt(who string, amount int) step { return hurtWith(who, amount, false) }
+
+// hurtAsking is hurt, and the story says when nothing was asked of the one
+// hurt. Anything a held part asks of a hit is answered either way.
+func hurtAsking(who string, amount int) step { return hurtWith(who, amount, true) }
+
+// hasHitPoints is the bench's own say of how many hit points a member has.
+func hasHitPoints(who string, n int) step {
+	return func(b *bench) {
+		b.hp[who] = n
+		b.keptHP = true
+		b.say(0, "(The bench says: %s has %d hit points.)", who, n)
+	}
+}
+
+func hurtWith(who string, amount int, sayNothingAsked bool) step {
 	return func(b *bench) {
 		before := b.hp[who]
 		after := max(before-amount, 0)
@@ -684,9 +716,38 @@ func hurt(who string, amount int) step {
 		b.say(0, "%s is hurt for %d.", who, amount)
 		b.keptHP = true
 		b.say(1, "(The bench says: %s has %d hit points left.)", who, after)
-		b.publish(dndevents.DamageTakenTopic.On(b.bus).Publish(b.ctx, &dndevents.DamageTakenEvent{
-			MemberID: b.sheets[who].GetID(), Amount: amount, DroppedToZero: before > 0 && after == 0}))
+		hit := &dndevents.DamageTakenEvent{MemberID: b.sheets[who].GetID(), Amount: amount, DroppedToZero: before > 0 && after == 0}
+		b.publish(dndevents.DamageTakenTopic.On(b.bus).Publish(b.ctx, hit))
+		if len(hit.FollowUps) == 0 && sayNothingAsked {
+			b.say(1, "Nothing is asked of %s.", who)
+		}
+		b.answerHit(hit)
 		b.told()
+	}
+}
+
+// answerHit answers each follow-up a held part appended to a hit, as the
+// resolution's runFollowUps does: the next die the story gave for the saver is
+// the saving throw, and only a failure ends what the follow-up says it ends.
+func (b *bench) answerHit(hit *dndevents.DamageTakenEvent) {
+	for _, up := range hit.FollowUps {
+		b.hitRolled = true
+		queue := b.dice[b.ids[up.SaverID]]
+		require.NotEmpty(b.t, queue, "the story gave the bench no die for %s", up.SaverID)
+		die := queue[0]
+		b.dice[b.ids[up.SaverID]] = queue[1:]
+		ability, err := abilities.GetByID(string(up.Ability))
+		require.NoError(b.t, err)
+		outcome := "succeeds"
+		if die < up.DC {
+			outcome = "fails"
+		}
+		b.say(1, "%s is asked for a %s saving throw against %d. The bench rolls %d: it %s.", b.ids[up.SaverID], strings.ToLower(ability.Display()), up.DC, die, outcome)
+		if die < up.DC {
+			require.NotEmpty(b.t, up.OnFailure.Owner.MemberID, "a failure that ends nothing")
+			b.publish(dndevents.ConditionRemovedTopic.On(b.bus).Publish(b.ctx, dndevents.ConditionRemovedEvent{
+				MemberID: up.OnFailure.Owner.MemberID, ConditionRef: up.OnFailure.Owner.ConditionRef, SourceID: up.OnFailure.Owner.SourceID, Reason: up.OnFailure.Reason}))
+		}
 	}
 }
 
