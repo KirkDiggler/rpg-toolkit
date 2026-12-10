@@ -118,3 +118,19 @@ func TestAnOlderSavedSittingSaysTodaysWords(t *testing.T) {
 	err = translateTable(innerRefusal(tableplay.ErrHandOpen), "char_8f3a21", saved)
 	require.ErrorContains(t, err, "A hand is being played, so a new one cannot be dealt until it ends.")
 }
+
+// THE a FORM IS THE AUTHOR'S, NOT "a " + ONE: a hand written `{ one: hour, many: hours, a: an hour }`
+// is "an hour" where a sentence uses the `a` form, mid-line and at the start of a line.
+func TestTheAFormIsTheAuthorsAndIsNotMadeFromOne(t *testing.T) {
+	hours := sittingNaming(map[string]tableplay.Forms{"hand": {One: "hour", Many: "hours", A: "an hour"}})
+	require.NotEqual(t, "a "+"hour", "an hour", "positive first: the author's form cannot be made from one")
+
+	require.Equal(t, "an hour", gameWord(hours, thingHand, formA, false))
+	require.Equal(t, "An hour", gameWord(hours, thingHand, formA, true))
+	err := translateTable(innerRefusal(tableplay.ErrHandOpen), "char_8f3a21", hours)
+	require.ErrorContains(t, err, "An hour is being played, so a new one cannot be dealt until it ends.")
+	err = translateTable(innerRefusal(tableplay.ErrNotEnoughSeats), "char_8f3a21", hours)
+	require.ErrorContains(t, err, "An hour needs at least two players who can be dealt in.")
+	err = translateTable(innerRefusal(tableplay.ErrNoHand), "char_8f3a21", hours)
+	require.ErrorContains(t, err, "No hour is being played. Someone must deal first.", "the one form is still the one form")
+}
