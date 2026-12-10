@@ -47,7 +47,7 @@ func TestTheViewFlagsReadTheGame(t *testing.T) {
 	require.Equal(t, 2, *before.TurnsLeft)
 
 	require.NoError(t, w.with(chk).watch(context.Background(), "ana"))
-	require.NoError(t, w.with(chk).cheat(context.Background(), "ana", 2, 3))
+	require.NoError(t, w.with(chk).palm("ana", 2, 3))
 
 	ana := seatOf(t, viewAs("ana"), "ana")
 	require.True(t, ana.Watching, "the game holds her watch")
@@ -72,7 +72,7 @@ func TestAWatchRemadeByACheatIsTheGamesScoreOnly(t *testing.T) {
 			require.NoError(t, w.with(chk).watch(context.Background(), member))
 			require.JSONEq(t, `{"t":10}`, string(w.data.WatchRolls[member]), "the working of the roll")
 
-			require.NoError(t, w.with(chk).cheat(context.Background(), member, 2, 3))
+			require.NoError(t, w.with(chk).palm(member, 2, 3))
 
 			require.Len(t, chk.worsen, 1)
 			require.Equal(t, 10, chk.worsen[0].Total, "the standing total handed to Worsen is the game's score")
@@ -82,7 +82,7 @@ func TestAWatchRemadeByACheatIsTheGamesScoreOnly(t *testing.T) {
 			require.Equal(t, 6, score, "the game's watch score is the re-made total")
 			require.JSONEq(t, `{"w":1}`, string(w.data.WatchRolls[member]), "WatchRolls holds the re-made working")
 
-			require.NoError(t, w.with(chk).cheat(context.Background(), member, 4, 3))
+			require.NoError(t, w.with(chk).palm(member, 4, 3))
 			require.Len(t, chk.worsen, 1, "only the first cheat of a hand re-makes the watch")
 		})
 	}

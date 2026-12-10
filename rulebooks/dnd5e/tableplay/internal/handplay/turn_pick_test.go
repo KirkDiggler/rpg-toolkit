@@ -163,3 +163,41 @@ func TestATurnRuleIsRefusedByNameWhenItCannotWork(t *testing.T) {
 	_, err := handplay.New(&handplay.NewInput{Rules: good})
 	assert.NoError(t, err, "positive: the fixture's own turn is a rule")
 }
+
+// TurnTargets is what TurnOf accepts, read from the one rule: the pieces a move
+// may turn and the faces it may turn them to.
+func TestTurnTargetsAreExactlyWhatTurnOfAccepts(t *testing.T) {
+	for name, tc := range map[string]struct {
+		pick       string
+		faces      []int
+		rolled     []int
+		wantPieces []int
+		wantFaces  []int
+	}{
+		"any with no list: every die, every face":       {handplay.PickAny, nil, []int{2, 5, 3, 6, 1}, []int{0, 1, 2, 3, 4}, []int{1, 2, 3, 4, 5, 6}},
+		"lowest with a list: the one die, the list":     {handplay.PickLowest, []int{3, 1}, []int{2, 5, 3, 6, 1}, []int{2}, []int{3, 1}},
+		"highest with no list: the one die, every face": {handplay.PickHighest, nil, []int{2, 5, 3, 6, 1}, []int{3}, []int{1, 2, 3, 4, 5, 6}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tb := palmTable(t, tc.pick, tc.faces, tc.rolled...)
+			pcs, faces, err := tb.TurnTargets(alice, "palm")
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantPieces, pcs)
+			assert.Equal(t, tc.wantFaces, faces)
+			// every offered pair is accepted, and a pair outside the offer is refused.
+			for _, i := range pcs {
+				for _, f := range faces {
+					_, _, err := tb.TurnOf(alice, "palm", i, f)
+					assert.NoError(t, err, "offered die %d face %d", i, f)
+				}
+			}
+			for i := 0; i < len(tc.rolled); i++ {
+				for f := 1; f <= 6; f++ {
+					if _, _, err := tb.TurnOf(alice, "palm", i, f); err == nil {
+						assert.Contains(t, faces, f, "accepted face %d is offered", f)
+					}
+				}
+			}
+		})
+	}
+}

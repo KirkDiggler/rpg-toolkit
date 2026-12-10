@@ -4,7 +4,6 @@
 package tableplay
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -31,7 +30,7 @@ func TestAGuardsCheatIsThePlayersCheat(t *testing.T) {
 			w, door := cheatInside(t, member, 2)
 			chk := &insideChecker{}
 
-			require.NoError(t, w.with(chk).cheat(context.Background(), member, 2, 3))
+			require.NoError(t, w.with(chk).palm(member, 2, 3))
 
 			require.Equal(t, []string{"can " + member + " Palm", "pay " + member + " Palm"}, door.log, "asked, then paid, before the roll")
 			require.Equal(t, []string{"skill " + member + " sleight-of-hand"}, chk.log)
@@ -58,7 +57,7 @@ func TestAGuardsCheatIsThePlayersCheat(t *testing.T) {
 			door.refuseUse = true
 			chk := &insideChecker{}
 
-			err := w.with(chk).cheat(context.Background(), member, 2, 3)
+			err := w.with(chk).palm(member, 2, 3)
 
 			require.ErrorIs(t, err, ErrCannotPay, "the one path refuses; a guard's caller makes no turn of it")
 			require.Equal(t, []string{"can " + member + " Palm"}, door.log, "nothing was paid")
@@ -71,11 +70,11 @@ func TestAGuardsCheatIsThePlayersCheat(t *testing.T) {
 
 		t.Run(member+" none left", func(t *testing.T) {
 			w, door := cheatInside(t, member, 1)
-			require.NoError(t, w.with(&insideChecker{}).cheat(context.Background(), member, 2, 3))
+			require.NoError(t, w.with(&insideChecker{}).palm(member, 2, 3))
 			door.log = nil
 			chk := &insideChecker{}
 
-			err := w.with(chk).cheat(context.Background(), member, 0, 1)
+			err := w.with(chk).palm(member, 0, 1)
 
 			require.ErrorIs(t, err, ErrAlreadyTurned)
 			require.Empty(t, door.log, "the refusal comes before the Door is asked")

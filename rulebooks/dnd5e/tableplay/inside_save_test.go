@@ -21,6 +21,17 @@ func (w *work) with(c Checker) *work {
 	return w
 }
 
+// palm makes the table's cheat named "Palm" by its name, as a verb that names its
+// move does: the test's one way to make a turn on a work.
+func (w *work) palm(member string, index, face int) error {
+	cheat, err := w.cheatNamed("Palm")
+	if err != nil {
+		return err
+	}
+
+	return w.cheatMade(context.Background(), member, cheat, index, face)
+}
+
 // kindsOnly answers every kind there is and does nothing about any: for a call
 // that only reads what a host lists.
 type kindsOnly struct{}

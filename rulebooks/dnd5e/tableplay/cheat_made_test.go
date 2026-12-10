@@ -4,7 +4,6 @@
 package tableplay
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -27,9 +26,9 @@ func TestACheatMadeIsTheGamesCount(t *testing.T) {
 				}
 				require.Zero(t, made(member), "none made at the start of the hand")
 
-				require.NoError(t, w.with(&insideChecker{}).cheat(context.Background(), member, 2, 3))
+				require.NoError(t, w.with(&insideChecker{}).palm(member, 2, 3))
 				require.Equal(t, 1, made(member))
-				require.NoError(t, w.with(&insideChecker{}).cheat(context.Background(), member, 4, 3))
+				require.NoError(t, w.with(&insideChecker{}).palm(member, 4, 3))
 				require.Equal(t, 2, made(member), "each cheat raises it by one")
 
 				other := "guard-b"
