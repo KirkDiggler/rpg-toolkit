@@ -19,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -63,6 +64,9 @@ type bench struct {
 	// keptHP and merged are facts the bench keeps itself; a story that used
 	// either says so in its closing lines.
 	keptHP, merged, reloaded bool
+	// ownRecord is whether a story left out a giving's own record for a member
+	// who holds both of its records.
+	ownRecord bool
 	// asked is whether a story asked a sheet what it cannot do.
 	asked bool
 }
@@ -153,6 +157,13 @@ func addressKey(a dndevents.ConditionAddress) string {
 func (b *bench) told() {
 	seen := map[string]bool{}
 	for _, e := range b.removals {
+		if b.keeperOnlyBecauseTheLastLeft(e) {
+			// The giving's own record ended on the member who held the recipient's
+			// record too, only because its last recipient left: the recipient's
+			// ending, told in this happening, is the one ending.
+			b.ownRecord = true
+			continue
+		}
 		name, ok := b.known[addressKey(e.Address())]
 		require.True(b.t, ok, "an ending the story cannot name")
 		said, err := dndfx.SayEndReason(&dndfx.SayEndReasonInput{Reason: e.Reason})
@@ -171,6 +182,26 @@ func (b *bench) told() {
 	}
 	b.remember()
 }
+
+// keeperOnlyBecauseTheLastLeft is whether this ending is a giving's own record
+// ending on a member because its last recipient left (members empty), while
+// the recipient's record of the same giving ends on the same member in the same
+// happening for another reason. Any other reason, or another member, is told.
+func (b *bench) keeperOnlyBecauseTheLastLeft(e dndevents.ConditionRemovedEvent) bool {
+	if e.Reason != "members_empty" {
+		return false
+	}
+	for _, other := range b.removals {
+		if other.MemberID == e.MemberID && other.ApplicationID == e.ApplicationID && other.Reason != "members_empty" {
+			return true
+		}
+	}
+	return false
+}
+
+// lastLeftWords is what a giving's own record says of its last recipient
+// leaving, as the rules say it.
+const lastLeftWords = "when the last one sharing it has left"
 
 // holds says what one holder holds now: each status once, by its name, then
 // what its parts say: what it does, what ends it, what it has left. One giving
@@ -193,8 +224,28 @@ func (b *bench) holds(who string) {
 			}
 		}
 	}
+	// A member who holds both records of one giving is its own keeper: what the
+	// giving's own record says of its last recipient leaving is left out of the
+	// line (a keeper who is not a recipient still reads it).
+	recipientOf := map[string]bool{}
+	for _, c := range b.sheets[who].GetConditions() {
+		if linked, ok := c.(*conditions.LinkedCondition); ok && linked.LinkedApplicationInfo().Role == conditions.LinkedRecipient {
+			recipientOf[linked.LinkedApplicationInfo().ID] = true
+		}
+	}
 	for _, c := range b.sheets[who].GetConditions() {
 		d := b.describe(c)
+		if linked, ok := c.(*conditions.LinkedCondition); ok && linked.LinkedApplicationInfo().Role == conditions.LinkedCoordinator && recipientOf[linked.LinkedApplicationInfo().ID] {
+			kept := d.Ends[:0:0]
+			for _, words := range d.Ends {
+				if words == lastLeftWords {
+					b.ownRecord = true
+					continue
+				}
+				kept = append(kept, words)
+			}
+			d.Ends = kept
+		}
 		s, ok := byName[d.Display.Name]
 		if !ok {
 			_, linked := c.(*conditions.LinkedCondition)
@@ -258,6 +309,9 @@ func runStory(t *testing.T, name, title string, steps ...step) {
 	}
 	if b.asked {
 		b.say(0, "(The bench asks the sheet and says its answers. Nothing above the rules reads them yet: stopping an action, a creature not seeing or hearing, and a line that cannot be said are later pieces.)")
+	}
+	if b.ownRecord {
+		b.say(0, "(When one member holds both records of a giving, the bench tells the recipient's ending, and leaves out that the giving's own record ends when its last recipient leaves.)")
 	}
 	if b.merged {
 		b.say(0, "(The bench tells an ending once when the rules end both records of one giving with the same reason.)")
@@ -574,6 +628,69 @@ func listWith(words []string, joiner string) string {
 		return words[0]
 	}
 	return strings.Join(words[:len(words)-1], ", ") + " " + joiner + " " + words[len(words)-1]
+}
+
+// length is how long the one who gives a condition says it lasts: what is said
+// of it, and the coordinator parts that carry it (a count of the holder's
+// turns, a rest). The condition holds no length of its own.
+type length struct {
+	words string
+	parts []dndfx.PartDeclaration
+}
+
+// untilEmpty is the part every giving of a shared condition carries beside its
+// length (a spell's maintenance has it too): the giving ends when the last
+// member it was given to has left.
+var untilEmpty = dndfx.PartDeclaration{Key: "empty", Kind: dndfx.KindUntilEmpty, OnTerminal: generic.EndApplication}
+
+// forTurns is a length of a number of its holder's own turns.
+func forTurns(n int) length {
+	return length{words: fmt.Sprintf("for %d of the holder's turns", n),
+		parts: []dndfx.PartDeclaration{{Key: "turns", Kind: dndfx.KindDuration, OnTerminal: generic.EndApplication,
+			Params: json.RawMessage(fmt.Sprintf(`{"turn_ends":%d}`, n))}, untilEmpty}}
+}
+
+// untilARest is a length that ends at a rest.
+func untilARest() length {
+	return length{words: "until a rest",
+		parts: []dndfx.PartDeclaration{{Key: "rest", Kind: dndfx.KindEndOn, OnTerminal: generic.EndApplication,
+			Params: json.RawMessage(`{"beat":"rest","reason":"rested"}`)}, untilEmpty}}
+}
+
+// givesCondition gives a condition of the rulebook BY ITS REF through a real
+// application, as a spell gives one: the recipient names the ref, and the
+// giver's length is the coordinator's parts. The story holds the real
+// condition, not a stand-in.
+func givesCondition(who string, ref *core.Ref, name string, howLong length) step {
+	return func(b *bench) {
+		b.gave++
+		applicationID := fmt.Sprintf("giving-%d", b.gave)
+		b.apps[who+"|"+name] = applicationID
+		holderID := b.sheets[who].GetID()
+		b.say(0, "%s is given %s %s.", who, name, strings.ReplaceAll(howLong.words, "the holder's", who+"'s"))
+		origin := dndevents.ConditionOrigin{Ref: core.Ref{Module: "site", Type: "givers", ID: "story"}, EntityID: "site"}
+		spec := conditions.ApplicationSpec{Name: name, CoordinatorParts: howLong.parts,
+			Recipients: []conditions.RecipientSpec{{MemberID: holderID, Ref: ref.String(), AddressSourceID: holderID, Lifetime: conditions.LifetimeShared}}}
+		prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{ID: applicationID, CoordinatorID: holderID,
+			Spec: spec, Origin: origin, Existing: b.all()})
+		require.NoError(b.t, err)
+		b.sayParts(nil, spec)
+		owner, err := conditions.CreateApplication(&conditions.CreateApplicationInput{Prepared: prepared})
+		require.NoError(b.t, err)
+		holder := b.sheets[who]
+		require.NoError(b.t, dndevents.ConditionAppliedTopic.On(b.bus).Publish(b.ctx, dndevents.ConditionAppliedEvent{
+			Target: holder, Source: dndevents.ConditionSourceSite, Condition: owner.Condition, ApplicationID: applicationID}))
+		for i := range spec.Recipients {
+			made, err := conditions.CreateRecipient(&conditions.CreateRecipientInput{Prepared: prepared, SpecIndex: i})
+			require.NoError(b.t, err)
+			require.NoError(b.t, dndevents.ConditionAppliedTopic.On(b.bus).Publish(b.ctx, dndevents.ConditionAppliedEvent{
+				Target: holder, Source: dndevents.ConditionSourceSite, Condition: made.Condition, ApplicationID: applicationID}))
+			_, err = b.binding.FinalizeRecipient(b.ctx, &conditions.FinalizeRecipientInput{ApplicationID: applicationID, Key: made.Candidate.Key, Delivered: true})
+			require.NoError(b.t, err)
+		}
+		require.NoError(b.t, b.binding.CheckComplete())
+		b.told()
+	}
 }
 
 // hitForNothing is a hit that lands for no damage: the rules report it, and

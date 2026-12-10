@@ -57,6 +57,7 @@ var descriptors = []descriptor{
 	linkedDescriptor,
 	blessedDescriptor,
 	banedDescriptor,
+	poisonedDescriptor,
 	divineFavorDescriptor,
 	faerieFireDescriptor,
 	shieldOfFaithDescriptor,

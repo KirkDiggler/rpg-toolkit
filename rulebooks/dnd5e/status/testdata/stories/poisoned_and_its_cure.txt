@@ -1,0 +1,30 @@
+The rulebook's Poisoned, given to Alice and Bob until a rest: the antidote ends it for Alice only, and a rest ends it for Bob.
+
+Alice is given Poisoned until a rest.
+  Nothing in it counts for itself.
+  Alice holds:
+    Poisoned: disadvantage on attacks; disadvantage on checks. Ends at a rest, or when its holder is given antidote.
+  Bob holds: nothing.
+Bob is given Poisoned until a rest.
+  Nothing in it counts for itself.
+  Alice holds:
+    Poisoned: disadvantage on attacks; disadvantage on checks. Ends at a rest, or when its holder is given antidote.
+  Bob holds:
+    Poisoned: disadvantage on attacks; disadvantage on checks. Ends at a rest, or when its holder is given antidote.
+Alice is given Antidote.
+  Antidote: changes nothing while it is held. It ends when the holder's next turn starts. A second giving is ignored.
+  Nothing in it counts for itself.
+  Poisoned ends on Alice: its holder was given antidote.
+  Alice holds:
+    Antidote: changes nothing. Ends at its holder's next turn.
+  Bob holds:
+    Poisoned: disadvantage on attacks; disadvantage on checks. Ends at a rest, or when its holder is given antidote.
+Bob rests.
+  Poisoned ends on Bob: rested.
+  Alice holds:
+    Antidote: changes nothing. Ends at its holder's next turn.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(When one member holds both records of a giving, the bench tells the recipient's ending, and leaves out that the giving's own record ends when its last recipient leaves.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)

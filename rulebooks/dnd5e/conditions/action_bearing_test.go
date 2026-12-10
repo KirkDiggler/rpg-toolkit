@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
@@ -51,6 +52,11 @@ func (s *actionBearingSuite) TestAnsweringLoadersImplementAnInformationCapabilit
 	})
 	s.Require().NoError(err)
 	fixtures[refs.Conditions.Baned().String()] = baned
+	poisoned, err := namedFixture(namedFixtureInput{Ref: refs.Conditions.Poisoned(),
+		MemberID: "rogue", SourceID: "viper", SourceRef: &core.Ref{Module: "site", Type: "givers", ID: "poison"},
+	})
+	s.Require().NoError(err)
+	fixtures[refs.Conditions.Poisoned().String()] = poisoned
 	favored, err := NewDivineFavorCondition(NewDivineFavorConditionInput{
 		MemberID: "rogue", SourceID: "rogue", SourceRef: refs.Spells.DivineFavor(),
 	})
