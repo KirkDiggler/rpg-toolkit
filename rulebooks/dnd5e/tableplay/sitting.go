@@ -236,9 +236,12 @@ func (w *work) record(events []handplay.Event, dealer string) error {
 	for _, e := range events {
 		if e.Kind == handplay.HandVoided {
 			w.data.Hands++
-			w.data.Results = keepResult(w.data.Results, HandResult{
-				Hand: w.data.Hands, Pot: e.Amount, Carry: e.Amount, Voided: true,
-			})
+			voided := HandResult{Hand: w.data.Hands, Pot: e.Amount, Carry: e.Amount, Voided: true}
+			var err error
+			if voided.Scores, err = closingScores(w.data, w.table); err != nil {
+				return err
+			}
+			w.data.Results = keepResult(w.data.Results, voided)
 		}
 	}
 	view, err := buildView(w.data, w.table, w.purses, sight{})

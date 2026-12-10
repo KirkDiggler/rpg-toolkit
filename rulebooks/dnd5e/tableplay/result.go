@@ -16,6 +16,11 @@ type HandResult struct {
 	Paid    []Payment    `json:"paid,omitempty"`    // each winner's share, play order
 	Carry   int          `json:"carry,omitempty"`   // copper left for the next hand
 	Voided  bool         `json:"voided,omitempty"`  // everyone left; the pot carried whole
+
+	// Scores are the authored game's scores as they stood when the hand closed,
+	// settled or called off, listed as View.Scores lists them (out seats
+	// included). An older result, and the dice game's, has none.
+	Scores []ScoreView `json:"scores,omitempty"`
 }
 
 // ResultSeat is one seat's showing at the close.
@@ -40,6 +45,7 @@ func cloneResult(r HandResult) HandResult {
 	}
 	r.Winners = slices.Clone(r.Winners)
 	r.Paid = slices.Clone(r.Paid)
+	r.Scores = slices.Clone(r.Scores)
 	return r
 }
 

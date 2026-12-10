@@ -485,6 +485,7 @@ func launchWorld(
 		return nil, nil, err
 	}
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{
+		GameStatuses: gameStatusesOf(dungeon.GameTables),
 		Senders:      senders,
 		Key:          key,
 		Content:      content,
@@ -607,6 +608,22 @@ func seatPurses(tables []tableplay.SittingData) map[string]int {
 // gameOf is the rulebook's game a compiled table plays: its rules, its cheats
 // and the beat of its roll. The word `wins` is read here, by the host.
 func gameOf(table dungeonspec.CompiledGameTable) (tableplay.Game, error) {
+	// A BUILT-IN GAME is the toolkit's, by its word (placeholder, rpg-project#1658):
+	// its failed drink gives the status the site names. The table's own id and
+	// the author's name stand for it.
+	if table.Game.Builtin != "" {
+		var status string
+		if table.Game.Gives != nil {
+			status = table.Game.Gives.ID
+		}
+		built, err := tableplay.BuiltinGame(table.Game.Builtin, status)
+		if err != nil {
+			return tableplay.Game{}, fmt.Errorf("table %q: game %q: %w: %v", table.ID, table.Game.ID, ErrInvalidWorld, err)
+		}
+		built.ID, built.Name = table.Game.ID, table.Game.Name
+
+		return built, nil
+	}
 	var low bool
 	switch table.Game.Wins {
 	case "low":
@@ -640,4 +657,22 @@ func nilIfNoCheats(cheats []tableplay.Cheat) []tableplay.Cheat {
 	}
 
 	return cheats
+}
+
+// gameStatusesOf is the statuses the site's games give, each once in the order
+// first met: the run carries them so the one walk that finds a row's status finds
+// them ([encounter.SetupInput.GameStatuses]). Two tables playing one game give one.
+func gameStatusesOf(tables []dungeonspec.CompiledGameTable) []encounter.StatusGrant {
+	var out []encounter.StatusGrant
+	seen := map[string]bool{}
+	for _, table := range tables {
+		gives := table.Game.Gives
+		if gives == nil || seen[gives.ID] {
+			continue
+		}
+		seen[gives.ID] = true
+		out = append(out, encounter.StatusGrant{ID: gives.ID, Status: slices.Clone(gives.Status)})
+	}
+
+	return out
 }

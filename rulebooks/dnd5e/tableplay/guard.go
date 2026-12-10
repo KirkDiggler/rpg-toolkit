@@ -297,6 +297,9 @@ func (w *work) settleIfReady() error {
 	}
 	w.data.Hands++
 	result := HandResult{Hand: w.data.Hands, Pot: hand.Pot, Carry: settled.Carry}
+	if result.Scores, err = closingScores(w.data, w.table); err != nil {
+		return err
+	}
 	for _, r := range hand.Seats {
 		result.Seats = append(result.Seats, ResultSeat{
 			Member: string(r.Seat), Kept: slices.Clone(r.Kept), Done: r.Done, Total: r.Total,
@@ -316,9 +319,9 @@ func (w *work) settleIfReady() error {
 // active seat. A game with no pieces has no cup to wait under, so his go is played
 // through inside the verb, as a guard's was before his roll waited (see
 // [playerSeated]). Each go: he is told his turn ([MomentTurn]), and a creature
-// that cannot act is folded; then he makes THE ONE on-turn move the game offers
-// him that moves no piece, his default. A game that offers him none, or several
-// (no answer word chooses between moves), folds him, and the reason is recorded.
+// that cannot act is folded; then he makes the FIRST on-turn move the game lists
+// that it offers him and that moves no piece, his default (see [work.defaultMove]).
+// A game that offers him none he can make folds him, and the reason is recorded.
 // His move is made through the one path a player's Play uses, and a failed save
 // asks for the game's status as it does there.
 func (w *work) playAuthored(ctx context.Context) error {
@@ -389,9 +392,15 @@ func (w *work) playAuthored(ctx context.Context) error {
 	}
 }
 
-// defaultMove is the one move an authored game's guard makes: the only on-turn
-// move the game offers him that moves no piece. It returns "" and why when there
-// is none to make, several to choose between, or one the table cannot make.
+// defaultMove is the move an authored game's guard makes on his go: the first
+// move the game lists for the round, in the author's order, that is offered him,
+// moves no piece, and the table can make. It returns "" and why when there is
+// none to make.
+//
+// WHO CHOOSES FOR A GUARD IS A LEAD CALL, EASY TO CHANGE (S23c): the author's
+// order is the guard's preference. The creature's own behaviour (its answer keys)
+// is not consulted at a table today; asking it would be a new seam from the table
+// to the creature's machine, and this function is the one place it would go.
 func (w *work) defaultMove(guard string) (move, why string, err error) {
 	rules, err := rulesOf(w.data.Settings)
 	if err != nil {
@@ -401,6 +410,7 @@ func (w *work) defaultMove(guard string) (move, why string, err error) {
 	if err != nil {
 		return "", "", fmt.Errorf("tableplay: %w", err)
 	}
+	// offered is in the order the round lists its moves: the game's own order.
 	var candidates []string
 	for _, name := range offered {
 		at := slices.IndexFunc(rules.Play.Moves, func(m game.Move) bool { return m.Name == name })
@@ -412,16 +422,31 @@ func (w *work) defaultMove(guard string) (move, why string, err error) {
 		}
 		candidates = append(candidates, name)
 	}
-	switch len(candidates) {
-	case 0:
+	if len(candidates) == 0 {
 		return "", "no default move: the game offers him no on-turn move that moves no piece", nil
-	case 1:
-		if _, err := w.movePlayable(candidates[0]); err != nil {
-			return "", fmt.Sprintf("no default move he can make: %s", err), nil
-		}
-		return candidates[0], "", nil
+	}
+	move, whys := firstPlayable(candidates, func(name string) error {
+		_, err := w.movePlayable(name)
+		return err
+	})
+	if move == "" {
+		return "", "no default move he can make: " + strings.Join(whys, "; "), nil
 	}
 
-	return "", fmt.Sprintf("no default move: the game offers him %d (%s) and no answer chooses between them",
-		len(candidates), strings.Join(candidates, ", ")), nil
+	return move, "", nil
+}
+
+// firstPlayable is the first of the moves, in the order given, that playable
+// accepts. When none is accepted it returns "" and the reason each was refused
+// for, in the same order.
+func firstPlayable(moves []string, playable func(string) error) (move string, whys []string) {
+	for _, name := range moves {
+		err := playable(name)
+		if err == nil {
+			return name, nil
+		}
+		whys = append(whys, err.Error())
+	}
+
+	return "", whys
 }
