@@ -97,7 +97,7 @@ func TestWatchBetweenHandsIsOffered(t *testing.T) {
 	require.False(t, offersWatch(t, data, ""))
 	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "cy"})
 	require.NoError(t, err)
-	require.False(t, offersWatch(t, late.Data, "cy"), "the verb refuses a seat the game holds no mark for, so it is not offered")
+	require.True(t, offersWatch(t, late.Data, "cy"), "a newcomer is seated at the game too (rpg-project#1664; this was not offered), and the verb takes it")
 	require.True(t, offersWatch(t, late.Data, "ana"))
 
 	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "bo"})
