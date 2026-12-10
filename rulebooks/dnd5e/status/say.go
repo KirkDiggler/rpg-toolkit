@@ -247,6 +247,10 @@ func sayWord(e entry, raw jsontext.Value) (string, error) {
 		if err := jsonv2.Unmarshal(raw, &text); err != nil {
 			return "", refuse(e.word, "%s: must be text", e.word)
 		}
+		if e.place == PlaceChange && (e.word == wordBodyDoes || e.word == wordDrawnOn) {
+			// An id is said by its last segment: drunken-sway, not dnd5e:activities:drunken-sway.
+			text = text[strings.LastIndex(text, ":")+1:]
+		}
 		return strings.ReplaceAll(e.label, "{value}", text), nil
 	case ShapeEntries:
 		// An object of the words of the place it holds: each word's value fills

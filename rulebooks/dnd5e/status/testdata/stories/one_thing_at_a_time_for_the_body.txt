@@ -1,0 +1,29 @@
+Alice is given Tipsy and then Slumped: her body does slumped and the sway waits; when Slumped ends the sway plays again.
+
+Alice is given Tipsy.
+  Tipsy: disadvantage on saving throws; its body does drunken-sway. It ends at the next rest. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    Tipsy: disadvantage on saving throws; its body does drunken-sway. Ends at a rest.
+  Bob holds: nothing.
+Alice is given Slumped.
+  Slumped: its body does slumped. It ends when the holder's next turn starts. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    Tipsy: disadvantage on saving throws; its body does drunken-sway. Ends at a rest.
+    Slumped: its body does slumped. Ends at its holder's next turn.
+  Bob holds: nothing.
+The bench asks Alice's sheet how Alice is seen.
+  Alice's body does slumped, said by Slumped.
+  Waiting behind it: drunken-sway, said by Tipsy.
+Alice's turn starts.
+  Slumped ends on Alice: next turn.
+  Alice holds:
+    Tipsy: disadvantage on saving throws; its body does drunken-sway. Ends at a rest.
+  Bob holds: nothing.
+The bench asks Alice's sheet how Alice is seen.
+  Alice's body does drunken-sway, said by Tipsy.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench asks the sheet how its holder is seen and says its answer, each id by its last part. Nothing above the rules reads it yet: carrying it to whoever sees the creature, and playing it, are later pieces.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)

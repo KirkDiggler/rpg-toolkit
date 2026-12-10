@@ -143,7 +143,7 @@ func (s *statusSuite) TestAllWordsHoldsTheReleasedTableAndExactlyTheHeldBackMore
 	}
 	s.ElementsMatch([]string{
 		"maintenance rule ends_when_given", "maintenance rule ends_after_given", "ends after given status", "ends after given turns",
-		"maintenance rule turns_halve_when_given", "status kept_by", "maintenance rule concentration", "maintenance rule one_at_a_time", "maintenance rule save_when",
+		"maintenance rule turns_halve_when_given", "status kept_by", "maintenance rule concentration", "maintenance rule one_at_a_time", "maintenance rule save_when", "change body_does", "change drawn_on",
 		"save when on", "save when ability", "save when dc", "save when ends_on",
 	}, moreRows)
 	s.ElementsMatch([]string{
@@ -178,6 +178,8 @@ func (s *statusSuite) TestTheHeldBackListIsPinnedExactly() {
 		{Place: status.PlaceMaintenance, Word: "concentration"},
 		{Place: status.PlaceMaintenance, Word: "one_at_a_time"},
 		{Place: status.PlaceMaintenance, Word: "save_when"},
+		{Place: status.PlaceChange, Word: "body_does"},
+		{Place: status.PlaceChange, Word: "drawn_on"},
 	}, status.HeldBackWords())
 }
 

@@ -1,0 +1,28 @@
+Alice is on fire and poisoned: flames and green-bubbles are both drawn on her; when the fight ends the flames go and the bubbles stay.
+
+Alice is given On Fire.
+  On Fire: drawn on it: flames. It ends when the fight ends. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    On Fire: drawn on it: flames. Ends when the fight ends.
+  Bob holds: nothing.
+Alice is given Poisoned.
+  Poisoned: drawn on it: green-bubbles. It ends at the next rest. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    On Fire: drawn on it: flames. Ends when the fight ends.
+    Poisoned: drawn on it: green-bubbles. Ends at a rest.
+  Bob holds: nothing.
+The bench asks Alice's sheet how Alice is seen.
+  Drawn on Alice: flames, said by On Fire; green-bubbles, said by Poisoned.
+The fight ends for Alice.
+  On Fire ends on Alice: fight ended.
+  Alice holds:
+    Poisoned: drawn on it: green-bubbles. Ends at a rest.
+  Bob holds: nothing.
+The bench asks Alice's sheet how Alice is seen.
+  Drawn on Alice: green-bubbles, said by Poisoned.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench asks the sheet how its holder is seen and says its answer, each id by its last part. Nothing above the rules reads it yet: carrying it to whoever sees the creature, and playing it, are later pieces.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)

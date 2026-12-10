@@ -231,6 +231,14 @@ func documents(words []status.Word) map[string]string {
 			}
 			out[string(w.Place)+" "+w.Word] = base(change, rules, again)
 		}
+		if w.Place == status.PlaceChange && w.Shape == status.ShapeText {
+			// body_does and drawn_on: an id of the word's type.
+			id := `"dnd5e:activities:drunken-sway"`
+			if w.Word == "drawn_on" {
+				id = `"dnd5e:visuals:flames"`
+			}
+			out[string(w.Place)+" "+w.Word] = base(`{"`+w.Word+`":`+id+`}`, rule, again)
+		}
 		if w.Place == status.PlaceMaintenance && w.Shape == status.ShapeEntries {
 			example := `{"status":"coffee","turns":4}`
 			if w.Word == "save_when" {

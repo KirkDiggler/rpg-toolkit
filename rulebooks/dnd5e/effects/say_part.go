@@ -68,6 +68,7 @@ var sayTable = map[generic.KindName]func(PartDeclaration, *PartInfo) (SayPartOut
 	KindDisadvantage:   func(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) { return sayRollEdge(d) },
 	KindConcentration:  sayConcentration,
 	KindOneAtATime:     sayOneAtATime,
+	KindSeenAs:         saySeenAs,
 	KindDuration:       sayDuration,
 	KindUntilEmpty: func(PartDeclaration, *PartInfo) (SayPartOutput, error) {
 		return ends("when the last one sharing it has left"), nil
@@ -388,4 +389,16 @@ func sayConcentration(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
 		return SayPartOutput{}, err
 	}
 	return ends(fmt.Sprintf("when the one keeping it up is hurt and fails a %s saving throw, or drops to zero hit points", ability.Display())), nil
+}
+
+// saySeenAs says how the part makes its holder seen, by the last segment of the id.
+func saySeenAs(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
+	params, err := parseSeenAs(jsontext.Value(d.Params))
+	if err != nil {
+		return SayPartOutput{}, err
+	}
+	if params.Does != "" {
+		return does("its body does " + seenWords(params.Does)), nil
+	}
+	return does("drawn on it: " + seenWords(params.Drawn)), nil
 }
