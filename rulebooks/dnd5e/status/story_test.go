@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -64,6 +65,10 @@ type bench struct {
 	// keptHP and merged are facts the bench keeps itself; a story that used
 	// either says so in its closing lines.
 	keptHP, merged, reloaded bool
+	// dice are the dice a story gives the bench to roll for a member, in the
+	// order they are asked for; rolled is whether the bench rolled any.
+	dice   map[string][]int
+	rolled bool
 	// ownRecord is whether a story left out a giving's own record for a member
 	// who holds both of its records.
 	ownRecord bool
@@ -307,6 +312,14 @@ func runStory(t *testing.T, name, title string, steps ...step) {
 	if b.reloaded {
 		b.say(0, "(The bench saves and loads every sheet in it together, on a fresh bus, as a game that starts again would.)")
 	}
+	if b.rolled {
+		b.say(0, "(The bench rolls a bare die and adds nothing, then removes what the answer says; at a turn's end it publishes the turn's end first, so a count runs before anything is asked. In the game the resolution will roll the real saving throw, which is the next piece.)")
+	}
+	for _, who := range holders {
+		if len(b.dice[who]) > 0 {
+			b.say(0, "(The bench had %d left to roll for %s: nothing asked for them.)", len(b.dice[who]), who)
+		}
+	}
 	if b.asked {
 		b.say(0, "(The bench asks the sheet and says its answers. Nothing above the rules reads them yet: stopping an action, a creature not seeing or hearing, and a line that cannot be said are later pieces.)")
 	}
@@ -347,10 +360,20 @@ func gives(who, statusName, authored string, rounds int) step {
 // givesFor is gives, for a number of the holder's own turns too when turns is
 // above zero: the status then keeps that count itself.
 func givesFor(who, statusName, authored string, rounds, turns int) step {
+	return givesUntil(who, statusName, authored, rounds, turns, nil)
+}
+
+// givesSaving is givesFor, and the holder may throw it off: a saving throw at
+// the end of each of its own turns (the giver's `until: { save }`).
+func givesSaving(who, statusName, authored string, rounds, turns int, save status.UntilSave) step {
+	return givesUntil(who, statusName, authored, rounds, turns, &save)
+}
+
+func givesUntil(who, statusName, authored string, rounds, turns int, save *status.UntilSave) step {
 	return func(b *bench) {
 		in := &status.CompileInput{ID: strings.ToLower(strings.ReplaceAll(statusName, " ", "-")), Status: json.RawMessage(authored)}
-		if rounds > 0 || turns > 0 {
-			in.Until = &status.Until{Rounds: rounds}
+		if rounds > 0 || turns > 0 || save != nil {
+			in.Until = &status.Until{Rounds: rounds, Save: save}
 		}
 		if turns > 0 {
 			in.Until.Turns = &turns
@@ -477,6 +500,16 @@ func (b *bench) sayParts(compiled *status.CompileOutput, spec conditions.Applica
 			for _, name := range halved.HalvedBy {
 				counts = append(counts, fmt.Sprintf("Each time its holder is given %s, it halves the turns it has left.", name))
 			}
+		}
+		if p.Kind == dndfx.KindEndOnSave {
+			var save struct {
+				Ability string `json:"ability"`
+				DC      int    `json:"dc"`
+			}
+			require.NoError(b.t, json.Unmarshal(p.Params, &save))
+			ability, err := abilities.GetByID(save.Ability)
+			require.NoError(b.t, err)
+			counts = append(counts, fmt.Sprintf("At the end of each of its holder's turns it asks for a %s saving throw of %d.", strings.ToLower(ability.Display()), save.DC))
 		}
 		if p.Kind == dndfx.KindLapse {
 			counts = append(counts, "Its rounds are counted for it, from outside: the world says when they are up.")
@@ -689,6 +722,59 @@ func givesCondition(who string, ref *core.Ref, name string, howLong length) step
 			require.NoError(b.t, err)
 		}
 		require.NoError(b.t, b.binding.CheckComplete())
+		b.told()
+	}
+}
+
+// benchRolls gives the bench the dice to roll for a member, in the order the
+// member is asked for saving throws. The bench rolls a bare die and adds
+// nothing.
+func benchRolls(who string, dice ...int) step {
+	return func(b *bench) {
+		if b.dice == nil {
+			b.dice = map[string][]int{}
+		}
+		b.dice[who] = append(b.dice[who], dice...)
+		words := make([]string, 0, len(dice))
+		for _, d := range dice {
+			words = append(words, strconv.Itoa(d))
+		}
+		b.say(0, "The bench will roll %s for %s.", listWith(words, "then"), who)
+	}
+}
+
+// turnEndsAsking is a member's turn ending as the rules will have it: the
+// turn's end is published first, so every count runs; then the topic that asks
+// is published, and each follow-up a held status appended is answered with the
+// next die the story gave, a success doing what the follow-up says a success
+// does and a failure what it says a failure does.
+func turnEndsAsking(who string) step {
+	return func(b *bench) {
+		b.say(0, "%s's turn ends.", who)
+		b.publish(dndevents.TurnEndTopic.On(b.bus).Publish(b.ctx, dndevents.TurnEndEvent{SubjectID: b.sheets[who].GetID(), Round: 1}))
+		asked := &dndevents.TurnEndChecksEvent{SubjectID: b.sheets[who].GetID(), Round: 1}
+		b.publish(dndevents.TurnEndChecksTopic.On(b.bus).Publish(b.ctx, asked))
+		if len(asked.FollowUps) == 0 {
+			b.say(1, "Nothing is asked of %s.", who)
+		}
+		for _, up := range asked.FollowUps {
+			b.rolled = true
+			queue := b.dice[b.ids[up.SaverID]]
+			require.NotEmpty(b.t, queue, "the story gave the bench no die for %s", up.SaverID)
+			die := queue[0]
+			b.dice[b.ids[up.SaverID]] = queue[1:]
+			ability, err := abilities.GetByID(string(up.Ability))
+			require.NoError(b.t, err)
+			consequence, outcome := up.OnFailure, "fails"
+			if die >= up.DC {
+				consequence, outcome = up.OnSuccess, "succeeds"
+			}
+			b.say(1, "The bench rolls %d for %s's %s saving throw against %d: it %s.", die, b.ids[up.SaverID], strings.ToLower(ability.Display()), up.DC, outcome)
+			if consequence.Owner.MemberID != "" {
+				b.publish(dndevents.ConditionRemovedTopic.On(b.bus).Publish(b.ctx, dndevents.ConditionRemovedEvent{
+					MemberID: consequence.Owner.MemberID, ConditionRef: consequence.Owner.ConditionRef, SourceID: consequence.Owner.SourceID, Reason: consequence.Reason}))
+			}
+		}
 		b.told()
 	}
 }

@@ -76,6 +76,7 @@ var sayTable = map[generic.KindName]func(PartDeclaration, *PartInfo) (SayPartOut
 	KindLapse:           func(PartDeclaration, *PartInfo) (SayPartOutput, error) { return ends(lapseWords), nil },
 	KindEndOn:           sayEndOn,
 	KindEndWhenGiven:    sayEndWhenGiven,
+	KindEndOnSave:       sayEndOnSave,
 	KindEndAfterGiven:   sayEndAfterGiven,
 	KindRollModifier:    sayRollModifier,
 	KindHitPointMaximum: sayHitPointMaximum,
@@ -111,6 +112,7 @@ var endReasonWords = map[string]string{
 	// and a replaced giving (resolution).
 	reasonConcentrationDamage: "the one keeping it up lost its hold by taking damage",
 	"recast":                  "a new giving replaced it",
+	reasonSaved:               "its holder made the saving throw",
 }
 
 // SayEndReason says an ending's reason in plain words, from the reason alone. It

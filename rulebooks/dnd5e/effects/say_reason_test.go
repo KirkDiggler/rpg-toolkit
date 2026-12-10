@@ -32,6 +32,7 @@ func (s *sayPartSuite) TestEveryDeclaredReasonSaysItselfByItsExactWords() {
 		"caster_down":             "the one keeping it up dropped to zero hit points",
 		"damage":                  "the one keeping it up lost its hold by taking damage",
 		"recast":                  "a new giving replaced it",
+		"saved":                   "its holder made the saving throw",
 	} {
 		s.Run(reason, func() { s.Equal(SayEndReasonOutput{Words: words, Declared: true}, s.sayReason(reason)) })
 	}
@@ -53,8 +54,11 @@ func (s *sayPartSuite) TestAnAuthorsOwnReasonIsSaidAsItIsWrittenWithSpacesForUnd
 //     consequence of a failed concentration save;
 //   - "recast" is given by a replaced giving: the removal of the old one in
 //     resolution (cast_application.go, castMachine.beginApplication, and
-//     give_status.go, giveStatusMachine.Start).
-var reasonsBeyondRecipes = []string{"damage", "recast"}
+//     give_status.go, giveStatusMachine.Start);
+//   - "saved" is given by the end_on_save part's follow-up (end_on_save_part.go,
+//     attachEndOnSave): the reason its success consequence names, which a host
+//     publishes as the owner's removal.
+var reasonsBeyondRecipes = []string{"damage", "recast", "saved"}
 
 // A WALK THAT KEEPS IT WHOLE: for every kind, every reason its recipe can end
 // with, and every reason given outside a recipe, has words of its own, not the
