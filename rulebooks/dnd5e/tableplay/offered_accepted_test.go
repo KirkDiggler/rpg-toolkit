@@ -6,7 +6,9 @@ package tableplay_test
 import (
 	"errors"
 	"fmt"
+	"os"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -387,22 +389,37 @@ var walkSeeds = []uint32{1, 2, 3, 5, 6, 13, 16, 21, 4, 7}
 
 // The walk is split into top-level tests of two seeds each, so each stays well under the
 // test budget under -race (rpg-project#1702; the one test took 10.8 s to 11.2 s there).
-// The groups run in this order and share the walk's counters, exactly as the one walk
-// did: a seed is walked the same, and a turn sweep a seed shares with an earlier one is
-// skipped the same. WHAT EACH POINT IS CHECKED FOR is unchanged (agree); the aggregate
-// claims about the whole walk are TestTheOfferWalksReachedEveryKind, below the groups.
-var (
-	walkSeen   = reached{}
-	walkGroups int
-)
+// Each group walks its seeds as the one walk did (a turn sweep is deduplicated per walk
+// seed, so a group does not depend on another having run) and adds what it reached to
+// walkTotals. WHAT EACH POINT IS CHECKED FOR is unchanged (agree). The aggregate claims
+// about the whole walk (every kind of point reached, a stuck table looked for, turns taken
+// and refused, three cup sizes) are checked in TestMain after every test has run, so they
+// hold in any order, shuffled or not, and are not checked at all when fewer than the five
+// groups ran (a filtered -run).
+const walkGroupCount = 5
+
+var walkTotals = struct {
+	sync.Mutex
+	groups              int
+	seen                reached
+	stuck, tried, taken int
+	cups                map[int]bool
+	run                 sync.Mutex // one group at a time: a group resets the walk's counters
+}{seen: reached{}, cups: map[int]bool{}}
 
 func walkTheOffers(t *testing.T, seeds ...uint32) {
 	t.Helper()
+	walkTotals.run.Lock()
+	defer walkTotals.run.Unlock()
+	turnPairsTried, turnPairsTaken, stuckTableChecks = 0, 0, 0
+	sweptTurns = map[string]bool{}
+	sweptCups = map[int]bool{}
+	seen := reached{}
 	for _, seed := range seeds {
 		w := newSeatsWalker(t, seed)
 		for op := 0; op < 30; op++ {
 			label := fmt.Sprintf("seed %d op %d", seed, op)
-			walkSeen.note(t, w.data)
+			seen.note(t, w.data)
 			agree(t, w.data, label, seed*1000+uint32(op))
 			if t.Failed() {
 				t.FailNow()
@@ -410,41 +427,70 @@ func walkTheOffers(t *testing.T, seeds ...uint32) {
 			w.move()
 		}
 	}
-	walkGroups++
+	walkTotals.Lock()
+	defer walkTotals.Unlock()
+	walkTotals.groups++
+	for kind, n := range seen {
+		walkTotals.seen[kind] += n
+	}
+	walkTotals.stuck += stuckTableChecks
+	walkTotals.tried += turnPairsTried
+	walkTotals.taken += turnPairsTaken
+	for cup := range sweptCups {
+		walkTotals.cups[cup] = true
+	}
 }
 
-func TestWhatTheTableOffersItAcceptsSeeds1And2(t *testing.T) {
-	turnPairsTried, turnPairsTaken, stuckTableChecks = 0, 0, 0
-	sweptTurns = map[string]bool{}
-	sweptCups = map[int]bool{}
-	walkSeen = reached{}
-	walkTheOffers(t, walkSeeds[0:2]...)
-}
+func TestWhatTheTableOffersItAcceptsSeeds1And2(t *testing.T)   { walkTheOffers(t, walkSeeds[0:2]...) }
 func TestWhatTheTableOffersItAcceptsSeeds3And5(t *testing.T)   { walkTheOffers(t, walkSeeds[2:4]...) }
 func TestWhatTheTableOffersItAcceptsSeeds6And13(t *testing.T)  { walkTheOffers(t, walkSeeds[4:6]...) }
 func TestWhatTheTableOffersItAcceptsSeeds16And21(t *testing.T) { walkTheOffers(t, walkSeeds[6:8]...) }
 func TestWhatTheTableOffersItAcceptsSeeds4And7(t *testing.T)   { walkTheOffers(t, walkSeeds[8:10]...) }
 
-// TestTheOfferWalksReachedEveryKind is what the whole walk must have reached, over the
-// groups above (it needs all of them: run alone it says so and skips).
-func TestTheOfferWalksReachedEveryKind(t *testing.T) {
-	if walkGroups != 5 {
-		t.Skipf("only %d of the 5 walk groups ran before this: run the package's tests together", walkGroups)
+// walkAggregateFailures is what the whole walk must have reached, over the groups: nothing
+// when all went well. It says nothing of a run that did not run every group.
+func walkAggregateFailures() []string {
+	walkTotals.Lock()
+	defer walkTotals.Unlock()
+	if walkTotals.groups != walkGroupCount {
+		return nil
 	}
-	seen := walkSeen
-	t.Logf("points per kind: %v", map[string]int(seen))
+	var out []string
 	for _, kind := range []string{
 		"between hands", "a go to roll", "a roll under the cup", "a guard's roll waiting under his cup", "a roll under the cup with a real beat", "a roll showing, to keep",
 		"a keep with fewer dice showing than the minimum", "a closed table", "a seat sitting out", "a barred member",
 		"a full table", "a seat watching", "a seat that has turned", "a lone seat to deal", "a guard unseated",
 	} {
-		require.GreaterOrEqual(t, seen[kind], minPointsPerKind, "the walks reached %s on too few points; counts: %v", kind, map[string]int(seen))
+		if walkTotals.seen[kind] < minPointsPerKind {
+			out = append(out, fmt.Sprintf("the walks reached %s on too few points (%d, want %d); counts: %v", kind, walkTotals.seen[kind], minPointsPerKind, map[string]int(walkTotals.seen)))
+		}
 	}
-	require.Positive(t, stuckTableChecks, "the walks stood at points where a guard's go was held, and looked for a stuck table")
-	require.Positive(t, turnPairsTaken, "the walks took some listed turn of a die to a face, so the turn walk looked at something")
-	require.Greater(t, turnPairsTried, turnPairsTaken, "the walks also tried turns the table refuses")
-	require.GreaterOrEqual(t, len(sweptCups), 3, "the turn sweep covered a cheat offered with at least three cup sizes: %v", sweptCups)
-	t.Logf("turns tried: %d, taken: %d", turnPairsTried, turnPairsTaken)
+	if walkTotals.stuck <= 0 {
+		out = append(out, "the walks stood at no point where a guard's go was held, and looked for no stuck table")
+	}
+	if walkTotals.taken <= 0 {
+		out = append(out, "the walks took no listed turn of a die to a face, so the turn walk looked at nothing")
+	}
+	if walkTotals.tried <= walkTotals.taken {
+		out = append(out, "the walks tried no turn the table refuses")
+	}
+	if len(walkTotals.cups) < 3 {
+		out = append(out, fmt.Sprintf("the turn sweep covered a cheat offered with fewer than three cup sizes: %v", walkTotals.cups))
+	}
+
+	return out
+}
+
+// TestMain checks the walk's aggregate claims once every test has run, whatever their order.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if failures := walkAggregateFailures(); code == 0 && len(failures) > 0 {
+		for _, f := range failures {
+			fmt.Fprintln(os.Stderr, "offer walk aggregate:", f)
+		}
+		code = 1
+	}
+	os.Exit(code)
 }
 
 // seatsWalker plays a seeded table with every verb, accepted or not, to reach
