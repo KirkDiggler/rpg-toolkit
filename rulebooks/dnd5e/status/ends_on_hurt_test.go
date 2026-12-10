@@ -22,22 +22,22 @@ const (
 )
 
 func (s *statusSuite) TestCompileWithEndsOnHurtCarriesThePartOnTheDamageBeat() {
-	out, err := status.Compile(&status.CompileInput{ID: "dazed", Status: json.RawMessage(dazedDoc)})
+	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "dazed", Status: json.RawMessage(dazedDoc)})
 	s.Require().NoError(err)
 	s.Equal(dazedLibrary, string(out.Library))
 }
 
 func (s *statusSuite) TestAStatusWithNoEndsOnHurtIsExactlyWhatItWasBefore() {
-	out, err := status.Compile(&status.CompileInput{ID: "dazed", Status: json.RawMessage(dazedPlainDoc)})
+	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "dazed", Status: json.RawMessage(dazedPlainDoc)})
 	s.Require().NoError(err)
 	s.Equal(dazedPlainLibrary, string(out.Library))
 }
 
 // An unknown ends_on word is refused by its sentence, which lists hurt.
 func (s *statusSuite) TestAnUnknownEndsOnWordIsRefusedAndTheSentenceListsHurt() {
-	_, err := status.Compile(&status.CompileInput{ID: "dazed", Status: json.RawMessage(dazedDoc)})
+	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "dazed", Status: json.RawMessage(dazedDoc)})
 	s.Require().NoError(err, "the same status with a word the table has compiles")
-	_, err = status.Compile(&status.CompileInput{ID: "dazed", Status: json.RawMessage(`{"name":"Dazed","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"dawn"}],"again":"ignored"}`)})
+	_, err = status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "dazed", Status: json.RawMessage(`{"name":"Dazed","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"dawn"}],"again":"ignored"}`)})
 	s.Require().ErrorIs(err, status.ErrBadStatus)
 	s.Equal(`status: not a status this engine can run: maintenance[0].ends_on: "dawn" is not one of: "run", "rest", "fight starts", "fight ends", "relocated", "next turn", "dropped to zero", "hurt"`, err.Error())
 }

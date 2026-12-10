@@ -30,31 +30,31 @@ func (s *statusSuite) TestCompileWithCannotCarriesEachNewThingByItsParameterText
 		`["notice"]`: `"params":{"what":["notice"]}`,
 		`["speak"]`:  `"params":{"what":["speak"]}`,
 	} {
-		out, err := status.Compile(&status.CompileInput{ID: "asleep", Status: json.RawMessage(s.cannotDoc(what))})
+		out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "asleep", Status: json.RawMessage(s.cannotDoc(what))})
 		s.Require().NoError(err, what)
 		s.Contains(string(out.Library), `"change-0":{"kind":"cannot",`+want+`}`, what)
 	}
-	all, err := status.Compile(&status.CompileInput{ID: "asleep", Status: json.RawMessage(sleeperDoc)})
+	all, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "asleep", Status: json.RawMessage(sleeperDoc)})
 	s.Require().NoError(err)
 	s.Equal(sleeperLibrary, string(all.Library))
 }
 
 // Moving alone is exactly what it was.
 func (s *statusSuite) TestCompileWithCannotMoveAloneIsExactlyWhatItWasBefore() {
-	out, err := status.Compile(&status.CompileInput{ID: "asleep", Status: json.RawMessage(s.cannotDoc(`["move"]`))})
+	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "asleep", Status: json.RawMessage(s.cannotDoc(`["move"]`))})
 	s.Require().NoError(err)
 	s.Equal(`{"benefit_sets":{"changes":["change-0"]},"definitions":{"asleep":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"}],"name":"Asleep"}},"parts":{"change-0":{"kind":"cannot","params":{"what":["move"]}},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}}}}`, string(out.Library))
 }
 
 func (s *statusSuite) TestCannotIsRefusedByItsSentenceNowListingFourThings() {
-	_, err := status.Compile(&status.CompileInput{ID: "asleep", Status: json.RawMessage(sleeperDoc)})
+	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "asleep", Status: json.RawMessage(sleeperDoc)})
 	s.Require().NoError(err, "the same word with the four things compiles")
 	for name, tc := range map[string]struct{ what, says string }{
 		"unknown": {`["fly"]`, `status: not a status this engine can run: changes[0].cannot[0]: "fly" is not one of: "move", "act", "notice", "speak"`},
 		"twice":   {`["speak","speak"]`, `status: not a status this engine can run: changes[0].cannot[1]: "speak" is listed twice`},
 	} {
 		s.Run(name, func() {
-			_, err := status.Compile(&status.CompileInput{ID: "asleep", Status: json.RawMessage(s.cannotDoc(tc.what))})
+			_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "asleep", Status: json.RawMessage(s.cannotDoc(tc.what))})
 			s.Require().ErrorIs(err, status.ErrBadStatus)
 			s.Equal(tc.says, err.Error())
 		})

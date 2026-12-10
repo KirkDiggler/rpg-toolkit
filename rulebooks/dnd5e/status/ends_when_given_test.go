@@ -27,13 +27,13 @@ const (
 )
 
 func (s *statusSuite) TestCompileWithEndsWhenGivenCarriesThePartWithTheName() {
-	out, err := status.Compile(&status.CompileInput{ID: "cursed", Status: json.RawMessage(cursedDoc)})
+	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "cursed", Status: json.RawMessage(cursedDoc)})
 	s.Require().NoError(err)
 	s.Equal(cursedLibrary, string(out.Library))
 }
 
 func (s *statusSuite) TestEndsWhenGivenStandsBesideEndsOnAndACountAndSeveralOfItself() {
-	out, err := status.Compile(&status.CompileInput{ID: "cursed", Status: json.RawMessage(cursedBesideDoc), Until: &status.Until{Rounds: 3, Turns: turns(6)}})
+	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "cursed", Status: json.RawMessage(cursedBesideDoc), Until: &status.Until{Rounds: 3, Turns: turns(6)}})
 	s.Require().NoError(err)
 	var doc struct {
 		Definitions map[string]struct {
@@ -63,7 +63,7 @@ func (s *statusSuite) TestEndsWhenGivenStandsBesideEndsOnAndACountAndSeveralOfIt
 // has the end the rule asks for.
 func (s *statusSuite) TestAMarkWithOnlyEndsWhenGivenHasItsEnd() {
 	const doc = `{"name":"Cursed","maintenance":[{"ends_when_given":"kathys-blessing"}]}`
-	out, err := status.Compile(&status.CompileInput{ID: "cursed", Status: json.RawMessage(doc)})
+	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "cursed", Status: json.RawMessage(doc)})
 	s.Require().NoError(err)
 	s.Equal("cursed", out.DefinitionID, "a mark with this ending is held, so it has a definition")
 	s.Contains(string(out.Library), `"ends-0":{"kind":"end_when_given","params":{"given":"kathys-blessing"}}`)
@@ -73,14 +73,14 @@ func (s *statusSuite) TestAMarkWithOnlyEndsWhenGivenHasItsEnd() {
 // may be in another encounter.
 func (s *statusSuite) TestEndsWhenGivenNamesAStatusThatIsNotKnownHere() {
 	const doc = `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"a-priest-in-another-castle"}],"again":"ignored"}`
-	out, err := status.Compile(&status.CompileInput{ID: "cursed", Status: json.RawMessage(doc)})
+	out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "cursed", Status: json.RawMessage(doc)})
 	s.Require().NoError(err)
 	s.Contains(string(out.Library), `"params":{"given":"a-priest-in-another-castle"}`)
 }
 
 func (s *statusSuite) TestEndsWhenGivenIsRefusedByItsSentence() {
 	// the same status with a name compiles, so a refusal below is about the name.
-	ok, err := status.Compile(&status.CompileInput{ID: "cursed", Status: json.RawMessage(cursedDoc)})
+	ok, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "cursed", Status: json.RawMessage(cursedDoc)})
 	s.Require().NoError(err)
 	s.Require().NotNil(ok)
 	s.Equal(cursedLibrary, string(ok.Library))
@@ -95,7 +95,7 @@ func (s *statusSuite) TestEndsWhenGivenIsRefusedByItsSentence() {
 			`status: not a status this engine can run: maintenance[0].ends_when_given: must be non-empty text`},
 	} {
 		s.Run(tc.name, func() {
-			out, err := status.Compile(&status.CompileInput{ID: "cursed", Status: json.RawMessage(tc.doc)})
+			out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "cursed", Status: json.RawMessage(tc.doc)})
 			s.Require().ErrorIs(err, status.ErrBadStatus)
 			s.Nil(out)
 			s.Equal(tc.says, err.Error())
@@ -115,7 +115,7 @@ func (s *statusSuite) TestEndsWhenGivenSaysItself() {
 // compiles to the text it did before this word existed (todayPlain and
 // todayRounds, pinned from before turns existed, are the bytes).
 func (s *statusSuite) TestAStatusWithNoEndsWhenGivenIsExactlyWhatItWasBefore() {
-	plain, err := status.Compile(&status.CompileInput{ID: "held", Status: json.RawMessage(heldStatus)})
+	plain, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "held", Status: json.RawMessage(heldStatus)})
 	s.Require().NoError(err)
 	s.Equal(todayPlain, string(plain.Library))
 }

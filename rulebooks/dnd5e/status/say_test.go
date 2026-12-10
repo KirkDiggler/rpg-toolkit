@@ -20,7 +20,7 @@ const (
 )
 
 func (s *statusSuite) say(id, doc string) (*status.SayOutput, error) {
-	return status.Say(&status.SayInput{ID: id, Status: json.RawMessage(doc)})
+	return status.Say(&status.SayInput{AllowUnreleased: true, ID: id, Status: json.RawMessage(doc)})
 }
 
 // THE CASTLE'S STATUSES SAY WHAT THEY DO, in the engine's own labels.
@@ -87,7 +87,7 @@ func (s *statusSuite) TestSayJoinsWhensAndLists() {
 // table yields, each part's text is a label filled with the author's value or
 // a value's own label, and the sentence holds every part.
 func (s *statusSuite) TestSayUsesOnlyTheTablesLabels() {
-	words := status.Words(&status.WordsInput{}).Words
+	words := status.AllWords(&status.WordsInput{}).Words
 	allowed := map[string]bool{}
 	for _, w := range words {
 		for _, v := range w.Values {
@@ -134,7 +134,7 @@ func (s *statusSuite) TestSayRefusesWhatCompileRefuses() {
 		"no maintenance":      {strings.Replace(castleHeld, `[{"ends_on":"fight starts"},{"ends_on":"run"}]`, `[]`, 1), "maintenance"},
 	} {
 		s.Run(name, func() {
-			_, want := status.Compile(&status.CompileInput{ID: "held", Status: json.RawMessage(tc.doc)})
+			_, want := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "held", Status: json.RawMessage(tc.doc)})
 			s.Require().Error(want)
 			out, err := s.say("held", tc.doc)
 			s.Nil(out)
