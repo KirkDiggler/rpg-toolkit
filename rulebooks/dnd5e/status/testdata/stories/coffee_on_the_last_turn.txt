@@ -14,7 +14,7 @@ Alice's turn ends.
 Alice is given Coffee.
   Coffee: advantage on checks. It ends at the next rest. A second giving does what a first does, and its count of rounds starts over.
   Nothing in it counts for itself.
-  Drunk ends on Alice: given coffee.
+  Drunk ends on Alice: its holder was given coffee.
   Alice holds:
     Coffee: advantage on checks. Ends at a rest.
   Bob holds: nothing.

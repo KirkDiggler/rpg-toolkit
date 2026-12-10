@@ -54,13 +54,15 @@ func (s *linkedDataSuite) TestAStatusThatCountsItsOwnTurnsSaysItsEndAndWhatIsLef
 	s.Equal("Contributes its configured effects under one linked application. 3 maintainer turn ends remaining.", out.Display.Detail)
 }
 
-func (s *linkedDataSuite) TestTwoCountsAreNamedByTheirPart() {
+// Two counts stand as their parts say them, in the order they are joined, with
+// no part key before either: each sentence says which count it is.
+func (s *linkedDataSuite) TestTwoCountsStandAsTheirPartsSayThem() {
 	two := linkedOwnerConfig()
 	two.Bindings.Parts = []dndfx.PartDeclaration{
 		{Key: "short", Kind: dndfx.KindDuration, Params: json.RawMessage(`{"turn_ends":1}`), OnTerminal: generic.EndApplication},
 		{Key: "long", Kind: dndfx.KindDuration, Params: json.RawMessage(`{"turn_ends":4}`), OnTerminal: generic.EndApplication}}
 	out := s.describe(two)
-	s.Equal([]string{"short: 1 of its holder's turns left", "long: 4 of its holder's turns left"}, out.Left)
+	s.Equal([]string{"1 of its holder's turns left", "4 of its holder's turns left"}, out.Left)
 }
 
 func (s *linkedDataSuite) TestAHeldConcentrationSaysWhenItEnds() {

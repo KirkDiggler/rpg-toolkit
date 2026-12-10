@@ -31,7 +31,7 @@ Alice's turn ends.
     Drunk: disadvantage on attacks. Ends at a rest, or after 6 of its holder's turns. 1 of its holder's turns left.
   Bob holds: nothing.
 Alice's turn ends.
-  Drunk ends on Alice: duration.
+  Drunk ends on Alice: its turns ran out.
   Alice holds: nothing.
   Bob holds: nothing.
 Alice's turn ends.

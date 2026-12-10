@@ -34,7 +34,7 @@ Alice's turn ends.
     Coffee: advantage on checks. Ends at a rest.
   Bob holds: nothing.
 Alice's turn ends.
-  Drunk ends on Alice: duration.
+  Drunk ends on Alice: its turns ran out.
   Alice holds:
     Coffee: advantage on checks. Ends at a rest.
   Bob holds: nothing.

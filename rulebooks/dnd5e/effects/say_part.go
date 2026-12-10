@@ -83,6 +83,55 @@ var sayTable = map[generic.KindName]func(PartDeclaration, *PartInfo) (SayPartOut
 	KindCannot:          sayCannot,
 }
 
+// SayEndReasonInput is the reason an ending carries, as the ended event does.
+type SayEndReasonInput struct {
+	Reason string
+}
+
+// SayEndReasonOutput is an ending's reason in plain words, to follow "<Name>
+// ends on <Holder>: ".
+type SayEndReasonOutput struct {
+	// Words say the reason.
+	Words string
+	// Declared is whether a part (or the rules' own giving) declares this
+	// reason. False is an author's own reason, said as it is written with its
+	// underscores as spaces.
+	Declared bool
+}
+
+// endReasonWords is the plain words of each reason a part declares, by code.
+// Two carry an id: given_<id> and after_given_<id>, said as the id is written.
+var endReasonWords = map[string]string{
+	reasonDuration:       "its turns ran out",
+	"rounds_passed":      "its rounds were up",
+	"members_empty":      "the last one sharing it has left",
+	"no_combat_activity": "its holder's turn ended with no attack made and no damage taken",
+	reasonMaintainerDown: "the one keeping it up dropped to zero hit points",
+	// Given outside a recipe: a failed concentration save (concentration_part.go)
+	// and a replaced giving (resolution).
+	reasonConcentrationDamage: "the one keeping it up lost its hold by taking damage",
+	"recast":                  "a new giving replaced it",
+}
+
+// SayEndReason says an ending's reason in plain words, from the reason alone. It
+// refuses a missing input and an empty reason. A reason no part declares is an
+// author's own: it comes back as written, underscores as spaces, not declared.
+func SayEndReason(in *SayEndReasonInput) (*SayEndReasonOutput, error) {
+	if in == nil || strings.TrimSpace(in.Reason) == "" {
+		return nil, fmt.Errorf("an ending reason is required")
+	}
+	if words, ok := endReasonWords[in.Reason]; ok {
+		return &SayEndReasonOutput{Words: words, Declared: true}, nil
+	}
+	if id, ok := strings.CutPrefix(in.Reason, "after_given_"); ok && id != "" {
+		return &SayEndReasonOutput{Words: "its turns after " + id + " ran out", Declared: true}, nil
+	}
+	if id, ok := strings.CutPrefix(in.Reason, "given_"); ok && id != "" {
+		return &SayEndReasonOutput{Words: "its holder was given " + id, Declared: true}, nil
+	}
+	return &SayEndReasonOutput{Words: strings.ReplaceAll(in.Reason, "_", " ")}, nil
+}
+
 // lapseWords says a lapse: the world counts the rounds, the part keeps no count.
 const lapseWords = "when its rounds are up (the world counts them; it keeps no count itself)"
 

@@ -11,7 +11,7 @@ Alice rests.
     Cursed: disadvantage on attacks. Ends when its holder is given prone.
   Bob holds: nothing.
 Alice is given Prone.
-  Cursed ends on Alice: given prone.
+  Cursed ends on Alice: its holder was given prone.
   Alice holds:
     Prone: A prone creature's attacks have disadvantage; attacks against it from within 5 feet have advantage, otherwise disadvantage.
   Bob holds: nothing.

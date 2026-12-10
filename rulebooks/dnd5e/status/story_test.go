@@ -147,16 +147,15 @@ func addressKey(a dndevents.ConditionAddress) string {
 	return a.MemberID + "|" + a.ConditionRef + "|" + a.SourceID
 }
 
-// plain makes an engine reason readable: underscores become spaces.
-func plain(reason string) string { return strings.ReplaceAll(reason, "_", " ") }
-
 // told finishes a step: every ending it caused, then what each holder holds.
 func (b *bench) told() {
 	seen := map[string]bool{}
 	for _, e := range b.removals {
 		name, ok := b.known[addressKey(e.Address())]
 		require.True(b.t, ok, "an ending the story cannot name")
-		line := fmt.Sprintf("%s ends on %s: %s.", name, b.ids[e.MemberID], plain(e.Reason))
+		said, err := dndfx.SayEndReason(&dndfx.SayEndReasonInput{Reason: e.Reason})
+		require.NoError(b.t, err)
+		line := fmt.Sprintf("%s ends on %s: %s.", name, b.ids[e.MemberID], said.Words)
 		if seen[line] {
 			b.merged = true
 			continue
