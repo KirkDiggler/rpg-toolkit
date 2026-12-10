@@ -538,6 +538,22 @@ type TurnStartEvent struct {
 	Round     int    // which round of the fight it belongs to
 }
 
+// TurnEndChecksEvent is published, over a pointer, right after a turn's end
+// ([TurnEndEvent]): the one whose turn ended, the round, and FollowUps a
+// listener may append to, as it may to a [DamageTakenEvent]. A held status that
+// asks its holder to save at the end of each of its turns appends its question
+// here; the machine that published it runs what came back. [TurnEndTopic] and
+// [TurnEndEvent] are not changed: every subscriber of them keeps working.
+type TurnEndChecksEvent struct {
+	// SubjectID is whoever's turn ended.
+	SubjectID string
+	// Round is which round of the fight it belongs to.
+	Round int
+	// FollowUps is the return channel: checks appended by subscribers, for the
+	// publishing machine to run.
+	FollowUps []FollowUp
+}
+
 // TurnEndEvent is published when a turn ends. See [TurnStartEvent] for what
 // SubjectID and Round mean and why they are named that way.
 type TurnEndEvent struct {
@@ -1054,6 +1070,12 @@ var (
 
 	// TurnEndTopic provides typed pub/sub for turn end events
 	TurnEndTopic = events.DefineTypedTopic[TurnEndEvent]("dnd5e.turn.end")
+
+	// TurnEndChecksTopic provides typed pub/sub for the turn-end follow-up
+	// channel. Over a POINTER, deliberately, for the reason [DamageTakenTopic]
+	// is: a subscriber that appended to a copy would have its follow-up
+	// discarded. Published right after [TurnEndTopic]; see [TurnEndChecksEvent].
+	TurnEndChecksTopic = events.DefineTypedTopic[*TurnEndChecksEvent]("dnd5e.turn.end_checks")
 
 	// DamageReceivedTopic provides typed pub/sub for damage received events
 	DamageReceivedTopic = events.DefineTypedTopic[DamageReceivedEvent]("dnd5e.combat.damage.received")

@@ -99,7 +99,28 @@ type Until struct {
 	// Turns is how many of the holder's own turn ends the status lasts; nil
 	// means no turns are given. A count given as zero is refused.
 	Turns *int
+	// Save, when set, lets the holder throw the status off: a saving throw at
+	// the end of each of the holder's own turns, and a success ends it. It is in
+	// addition to the other endings and to Rounds and Turns: whichever comes
+	// first ends it. Nil means no save is given.
+	Save *UntilSave
 }
+
+// UntilSave is the saving throw a holder may make at the end of each of its
+// own turns to throw a status off: an ability, as an author writes it
+// (constitution), and a difficulty from 1 to 30.
+type UntilSave struct {
+	Ability string
+	DC      int
+}
+
+// The difficulty of an `until` save, both ends included.
+const (
+	// UntilSaveDCMin is the lowest difficulty an `until` save names.
+	UntilSaveDCMin = 1
+	// UntilSaveDCMax is the highest difficulty an `until` save names.
+	UntilSaveDCMax = 30
+)
 
 // Again is what a second giving of a status does, in the words of the table.
 type Again string
@@ -221,12 +242,20 @@ func Compile(in *CompileInput) (*CompileOutput, error) {
 	if in.Until != nil {
 		// Rounds left at zero beside a count of turns means rounds were not
 		// given; with no turns either, it is refused as it always was.
-		roundsGiven := in.Until.Rounds != 0 || in.Until.Turns == nil
+		roundsGiven := in.Until.Rounds != 0 || (in.Until.Turns == nil && in.Until.Save == nil)
 		if roundsGiven && (in.Until.Rounds < UntilRoundsMin || in.Until.Rounds > UntilRoundsMax) {
 			return nil, refuse("", "until.rounds must be a whole number of one or more, at most 1000")
 		}
 		if in.Until.Turns != nil && (*in.Until.Turns < UntilTurnsMin || *in.Until.Turns > UntilTurnsMax) {
 			return nil, refuse("", "until.turns must be a whole number of one or more, at most 1000")
+		}
+		if in.Until.Save != nil {
+			ability, err := saveAbility(in.Until.Save)
+			if err != nil {
+				return nil, err
+			}
+			c.save = ability
+			c.saveDC = in.Until.Save.DC
 		}
 		if c.holdsNothing {
 			return nil, refuse("", "until: a status with no changes holds nothing, so it has no time to last")
@@ -269,8 +298,10 @@ type compiler struct {
 	timed      bool     // given for a number of rounds: carries a lapse part
 	halvedBy   []string // the ids whose giving halves the turns left, in the order written
 	halvedAt   []string // where each of them was written, for a refusal
-	afterGiven int      // how many ends_after_given rules were read: the key of each
-	turns      int      // given for this many of its holder's turns (zero: not given): carries a duration part
+	save       string   // the ability of an until save, as the part writes it (zero: none)
+	saveDC     int
+	afterGiven int // how many ends_after_given rules were read: the key of each
+	turns      int // given for this many of its holder's turns (zero: not given): carries a duration part
 }
 
 func (c *compiler) status(top map[string]jsontext.Value) error {
@@ -795,6 +826,12 @@ func (c *compiler) library() (json.RawMessage, error) {
 		c.parts["turns"] = map[string]any{"kind": "duration", "params": params}
 		c.maintenance = append(c.maintenance, "turns")
 	}
+	if c.save != "" {
+		// The holder's own throw, asked at each of its turn ends: hand-written
+		// beside the recipe, ending the giving by its owner being removed.
+		c.parts["save"] = map[string]any{"kind": "end_on_save", "params": map[string]any{"ability": c.save, "dc": c.saveDC}}
+		c.maintenance = append(c.maintenance, "save")
+	}
 	maintenance := make([]map[string]string, 0, len(c.maintenance))
 	for _, key := range c.maintenance {
 		maintenance = append(maintenance, map[string]string{"key": key, "part": key})
@@ -895,4 +932,19 @@ func listOf(e entry, raw jsontext.Value, path string) ([]string, error) {
 func narrows(place Place, word string) bool {
 	e, ok := lookup(place, word)
 	return ok && e.word == wordWhen && e.shape == ShapeEntries
+}
+
+// saveAbility reads the ability and the difficulty of an until save as the
+// author wrote them: the ability by its word (constitution), the difficulty a
+// whole number from 1 to 30.
+func saveAbility(save *UntilSave) (string, error) {
+	e, _ := lookup(PlaceWhen, wordAbility)
+	v, ok := e.valueOf(save.Ability)
+	if !ok {
+		return "", refuse("", "until.save.ability: %q is not one of: %s", save.Ability, e.valueWords())
+	}
+	if save.DC < UntilSaveDCMin || save.DC > UntilSaveDCMax {
+		return "", refuse("", "until.save.dc: must be a whole number from %d to %d", UntilSaveDCMin, UntilSaveDCMax)
+	}
+	return v.to, nil
 }

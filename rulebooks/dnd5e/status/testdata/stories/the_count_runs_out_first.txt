@@ -1,0 +1,25 @@
+The same Held Fast, given also for 2 of Alice's turns: at a turn's end the count runs first, so when the count runs out nothing is left to ask.
+
+Alice is given Held Fast for 2 of Alice's turns.
+  Held Fast: disadvantage on attacks. It ends at the next rest. A second giving is ignored.
+  It counts its own turn ends: 2.
+  At the end of each of its holder's turns it asks for a constitution saving throw of 13.
+  Alice holds:
+    Held Fast: disadvantage on attacks. Ends at a rest, or after 2 of its holder's turns, or when its holder succeeds on a constitution saving throw of 13 or more, made at the end of each of its holder's turns. 2 of its holder's turns left.
+  Bob holds: nothing.
+The bench will roll 4 then 7 for Alice.
+Alice's turn ends.
+  The bench rolls 4 for Alice's constitution saving throw against 13: it fails.
+  Alice holds:
+    Held Fast: disadvantage on attacks. Ends at a rest, or after 2 of its holder's turns, or when its holder succeeds on a constitution saving throw of 13 or more, made at the end of each of its holder's turns. 1 of its holder's turns left.
+  Bob holds: nothing.
+Alice's turn ends.
+  Nothing is asked of Alice.
+  Held Fast ends on Alice: its turns ran out.
+  Alice holds: nothing.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench rolls a bare die and adds nothing, then removes what the answer says; at a turn's end it publishes the turn's end first, so a count runs before anything is asked. In the game the resolution will roll the real saving throw, which is the next piece.)
+(The bench had 1 left to roll for Alice: nothing asked for them.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)
