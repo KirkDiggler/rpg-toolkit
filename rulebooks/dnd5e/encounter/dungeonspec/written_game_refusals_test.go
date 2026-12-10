@@ -79,7 +79,7 @@ func TestWrittenGame_APieceAPlaceAndAStartAreRefusedByTheirWords(t *testing.T) {
 		{name: "a piece with one face", game: lady,
 			old: "faces:\n          - { face: 1, value: 1 }\n          - { face: 2, value: 2 }\n          - { face: 3, value: 0 }\n" +
 				"          - { face: 4, value: 4 }\n          - { face: 5, value: 5 }\n          - { face: 6, value: 6 }\n",
-			new: "faces: [{ face: 1, value: 1 }]\n",
+			new:  "faces: [{ face: 1, value: 1 }]\n",
 			path: "games.ladys-favor.pieces.d6.faces", message: "a piece has at least two faces: write one `{ face: 1, value: 1 }` for each"},
 		{name: "who sees a place, outside the list", game: lady, old: "cup:      { seenBy: owner }", new: "cup:      { seenBy: nobody }",
 			path: "games.ladys-favor.places.cup.seenBy", message: "\"nobody\" is not who sees a place: write `seenBy: everyone` or `seenBy: owner`"},
@@ -140,7 +140,7 @@ func TestWrittenGame_AStepIsRefusedByItsWordAndItsNames(t *testing.T) {
 func TestWrittenGame_ATestIsRefusedByItsShapeAndItsNames(t *testing.T) {
 	runRefusals(t, []refusalCase{
 		{name: "a test key outside the list", game: lady, old: "{ place: kept, holds: 5 }", new: "{ place: kept, hold: 5 }",
-			path: "games.ladys-favor.steps[1].turns.doneWhen[0].hold",
+			path:    "games.ladys-favor.steps[1].turns.doneWhen[0].hold",
 			message: "\"hold\" is not a key this build reads: they are empty, holds, place, playersLeft, reaches, score"},
 		{name: "a place with no count", game: lady, old: "{ place: kept, holds: 5 }", new: "{ place: kept }",
 			path: "games.ladys-favor.steps[1].turns.doneWhen[0]", message: testShape},
@@ -196,7 +196,7 @@ func TestWrittenGame_AMoveIsRefusedByItsVerbItsKeysAndItsNames(t *testing.T) {
 		{name: "a skill outside the list", game: lady, old: "skill: perception", new: "skill: percepton",
 			path: "games.ladys-favor.moves.watch.asks.skill", message: "\"percepton\" is not a skill: write one of " + skillWord},
 		{name: "a save outside the list", game: contest, old: "save: constitution", new: "save: con",
-			path: "games.drinking-contest.moves.drink.asks.save",
+			path:    "games.drinking-contest.moves.drink.asks.save",
 			message: "\"con\" is not an ability: write one of charisma, constitution, dexterity, intelligence, strength, wisdom"},
 		{name: "a move sets a score the game lacks", game: lady, old: "sets: watch", new: "sets: wach",
 			path: "games.ladys-favor.moves.watch.sets", message: "\"wach\" is not a score of this game: " + scoresAre},
@@ -212,7 +212,7 @@ func TestWrittenGame_AMoveIsRefusedByItsVerbItsKeysAndItsNames(t *testing.T) {
 func TestWrittenGame_AnEffectIsRefusedByItsWordsAndItsNames(t *testing.T) {
 	runRefusals(t, []refusalCase{
 		{name: "a moment outside the list", game: contest, old: "moment: ask_failed", new: "moment: ask_lost",
-			path: "games.drinking-contest.on[0].moment",
+			path:    "games.drinking-contest.on[0].moment",
 			message: "\"ask_lost\" is not a moment an effect hangs on: write one of ask_answered, ask_failed, player_folded, go_ended, step_started, step_ended, hand_started, hand_ended, paid, settled"},
 		{name: "a receiver outside the list", game: contest, old: "to: the_player", new: "to: the_dealer",
 			path: "games.drinking-contest.on[0].to", message: "\"the_dealer\" is not who an effect is for: write `to: the_player` or `to: everyone_in`"},
@@ -250,10 +250,13 @@ func TestWrittenGame_AWinnerATieAndABeatAreRefusedByTheirWords(t *testing.T) {
 }
 
 func TestWrittenGame_AGameWithNoStepsOrMovesIsRefused(t *testing.T) {
+	const steps = "    steps:\n      - open: { cost: stake, into: kitty }\n      - repeat:\n          until: [{ playersLeft: 1 }]\n" +
+		"          raise: { dc: 1 }\n          steps:\n            - round: { moves: [drink] }\n      - settle: { from: kitty }\n"
+	const moves = "    moves:\n      drink:\n        onYourTurn: true\n        asks: { save: constitution }\n        sets: drinks\n        outBelow: dc\n"
 	runRefusals(t, []refusalCase{
-		{name: "no steps", game: contest, old: "    steps:\n      - open: { cost: stake, into: kitty }\n", new: "    xsteps:\n      - open: { cost: stake, into: kitty }\n",
+		{name: "no steps", game: contest, old: steps, new: "",
 			path: "games.drinking-contest.steps", message: "a game has steps: write `steps:` with at least one step"},
-		{name: "no moves", game: contest, old: "    moves:\n      drink:", new: "    xmoves:\n      drink:",
+		{name: "no moves", game: contest, old: moves, new: "",
 			path: "games.drinking-contest.moves", message: "a game has moves: write `moves:` with at least one move"},
 	})
 }

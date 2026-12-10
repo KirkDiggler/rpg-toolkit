@@ -101,7 +101,8 @@ func TestTableGames_ASeatIsTheMemberTheCreatureJoinsAs(t *testing.T) {
 
 func TestTableGames_AGameNoTableUsesIsAllowed(t *testing.T) {
 	source := tableGamesWith(t, "games:\n",
-		"games:\n  dice-poker:\n    name: Dice poker\n")
+		"games:\n  dice-poker:\n    name: Dice poker\n    scores:\n      pot: { shared: true }\n    steps:\n      - settle: { from: pot }\n"+
+			"    moves:\n      roll: { onYourTurn: true }\n    winner: { highest: total }\n    tie: split\n")
 	compiled, err := dungeonspec.Load([]byte(source))
 	require.NoError(t, err)
 	require.Len(t, compiled.GameTables, 1)
@@ -208,4 +209,3 @@ func TestTableGames_TableSharingRefusesAnyWordButOwn(t *testing.T) {
 			"gameTables[0].sharing", `"`+word+`" is not how a table shares what a seat learns: write `+"`sharing: own`"+` to keep it with its seat, or leave it out`)
 	}
 }
-

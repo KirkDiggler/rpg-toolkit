@@ -227,6 +227,9 @@ func gameValues(id string, game GameSpec, statusIDs map[string]bool, add errSink
 	if game.Builtin != "" || game.Gives != "" {
 		builtinValues(p, game, statusIDs, add)
 	}
+	if game.Builtin == "" {
+		writtenGameValues(p, game, statusIDs, add)
+	}
 }
 
 // gameTablesOf compiles the authored tables, nil for none. Each table folds
