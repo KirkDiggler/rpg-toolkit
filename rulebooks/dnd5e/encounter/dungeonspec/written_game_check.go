@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // WHAT A WRITTEN GAME MAY NOT SAY (rpg-project#1680, ruling 39).
@@ -109,10 +110,12 @@ func (c *writtenCheck) words() {
 			continue
 		}
 		forms := c.game.Words[thing]
-		if strings.TrimSpace(forms.One) == "" {
-			c.add(at+".one", "a name is written: write `one: <the word>`")
-		} else if c.edges(at+".one", forms.One) {
-			c.bareNoun(at+".one", forms.One)
+		if c.plain(at+".one", forms.One) {
+			if strings.TrimSpace(forms.One) == "" {
+				c.add(at+".one", "a name is written: write `one: <the word>`")
+			} else if c.edges(at+".one", forms.One) {
+				c.bareNoun(at+".one", forms.One)
+			}
 		}
 		if thing != "hand" {
 			if forms.Many != "" {
@@ -124,19 +127,69 @@ func (c *writtenCheck) words() {
 
 			continue
 		}
-		if strings.TrimSpace(forms.Many) == "" {
-			c.add(at+".many", "a hand's word needs its plural: write `many: <the plural>` (the screen never adds an s)")
-		} else if c.edges(at+".many", forms.Many) {
-			c.bareNoun(at+".many", forms.Many)
+		if c.plain(at+".many", forms.Many) {
+			if strings.TrimSpace(forms.Many) == "" {
+				c.add(at+".many", "a hand's word needs its plural: write `many: <the plural>` (the screen never adds an s)")
+			} else if c.edges(at+".many", forms.Many) {
+				c.bareNoun(at+".many", forms.Many)
+			}
 		}
-		switch {
-		case strings.TrimSpace(forms.A) == "":
-			c.add(at+".a", "a hand's word needs the form that follows a or an: write `a: <the word with its article>`, as `a: a round`")
-		case !c.edges(at+".a", forms.A):
-		case !strings.HasPrefix(forms.A, "a ") && !strings.HasPrefix(forms.A, "an "):
-			c.add(at+".a", fmt.Sprintf("%q does not begin with a lower-case \"a \" or \"an \": write the whole form, as `a: a round` or `a: an innings`", forms.A))
+		if c.plain(at+".a", forms.A) {
+			c.aForm(at+".a", forms.A)
 		}
 	}
+}
+
+// aForm judges the form that follows "a" or "an": it begins with a lower-case "a "
+// or "an ", and the rest is judged exactly as `one` is.
+func (c *writtenCheck) aForm(path, form string) {
+	if strings.TrimSpace(form) == "" {
+		c.add(path, "a hand's word needs the form that follows a or an: write `a: <the word with its article>`, as `a: a round`")
+
+		return
+	}
+	if !c.edges(path, form) {
+		return
+	}
+	article, rest := "", ""
+	switch {
+	case strings.HasPrefix(form, "a "):
+		article, rest = "a ", strings.TrimPrefix(form, "a ")
+	case strings.HasPrefix(form, "an "):
+		article, rest = "an ", strings.TrimPrefix(form, "an ")
+	default:
+		c.add(path, fmt.Sprintf("%q does not begin with a lower-case \"a \" or \"an \": write the whole form, as `a: a round` or `a: an innings`", form))
+
+		return
+	}
+	if rest != strings.TrimSpace(rest) {
+		c.add(path, fmt.Sprintf("%q: the word after %q is %q, which starts or ends with white space: write the name without it", form, article, rest))
+
+		return
+	}
+	lower := strings.ToLower(rest)
+	for _, a := range []string{"the ", "a ", "an "} {
+		if strings.HasPrefix(lower, a) {
+			c.add(path, fmt.Sprintf("%q: the word after %q is %q, which begins with %q: write the bare noun, because the sentence keeps its own article", form, article, rest, a))
+
+			return
+		}
+	}
+}
+
+// plain is false, and says so, for a form that holds a control or format character:
+// a line break, a tab, a zero-width space, a byte order mark. It judges by the
+// Unicode categories (control, and format), not by a list of code points.
+func (c *writtenCheck) plain(path, name string) bool {
+	for _, r := range name {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			c.add(path, fmt.Sprintf("%q holds a control or format character (a line break, a tab, a zero-width space): write the name in plain letters", name))
+
+			return false
+		}
+	}
+
+	return true
 }
 
 // edges is false, and says so, for a name that starts or ends with white space.

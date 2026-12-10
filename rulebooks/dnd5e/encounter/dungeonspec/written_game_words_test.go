@@ -134,6 +134,20 @@ func TestWrittenGame_WordsAreRefusedByTheirReason(t *testing.T) {
 			`"rounds " starts or ends with white space: write the name without it`},
 		{"an a that starts with white space", "      hand: { one: round, many: rounds, a: \" a round\" }\n", at + "hand.a",
 			`" a round" starts or ends with white space: write the name without it`},
+		{"an a with two spaces after its article", "      hand: { one: round, many: rounds, a: \"a  round\" }\n", at + "hand.a",
+			`"a  round": the word after "a " is " round", which starts or ends with white space: write the name without it`},
+		{"an a whose word begins with an article", "      hand: { one: round, many: rounds, a: a the round }\n", at + "hand.a",
+			`"a the round": the word after "a " is "the round", which begins with "the ": write the bare noun, because the sentence keeps its own article`},
+		{"a line break in a name", "      pot: { one: \"kit\\nty\" }\n", at + "pot.one",
+			`"kit\nty" holds a control or format character (a line break, a tab, a zero-width space): write the name in plain letters`},
+		{"a tab inside a name", "      pot: { one: \"kit\\tty\" }\n", at + "pot.one",
+			`"kit\tty" holds a control or format character (a line break, a tab, a zero-width space): write the name in plain letters`},
+		{"a zero-width space in a name", "      button: { one: \"first\\u200Bpour\" }\n", at + "button.one",
+			`"first\u200bpour" holds a control or format character (a line break, a tab, a zero-width space): write the name in plain letters`},
+		{"a byte order mark in a plural", "      hand: { one: round, many: \"\\uFEFFrounds\", a: a round }\n", at + "hand.many",
+			`"\ufeffrounds" holds a control or format character (a line break, a tab, a zero-width space): write the name in plain letters`},
+		{"a line break in an a form", "      hand: { one: round, many: rounds, a: \"a ro\\nund\" }\n", at + "hand.a",
+			`"a ro\nund" holds a control or format character (a line break, a tab, a zero-width space): write the name in plain letters`},
 		{"a plural of white space only", "      hand: { one: round, many: \"  \", a: a round }\n", at + "hand.many",
 			"a hand's word needs its plural: write `many: <the plural>` (the screen never adds an s)"},
 	}
@@ -153,6 +167,8 @@ func TestWrittenGame_ANameThatOnlyStartsLikeAnArticleIsAName(t *testing.T) {
 		})
 	}
 	require.Empty(t, refusals(t, withWords(t, "      hand: { one: innings, many: innings, a: an innings }\n")), "positive: an a form with a lower-case an")
+	require.Empty(t, refusals(t, withWords(t, "      pot: { one: café }\n")), "positive: letters outside ASCII are letters")
+	require.Empty(t, refusals(t, withWords(t, "      hand: { one: round, many: rounds, a: a round }\n")), "positive: an a form with one space")
 }
 
 // THE SWEEP: each form on each thing.
