@@ -130,7 +130,11 @@ func concentrationMeaning(raw jsontext.Value) (meaning, error) {
 			return meaning{}, err
 		}
 	}
-	return meaning{domain: domainMaintenance, description: "Maintains this application by concentration; damage can require a Constitution save."}, nil
+	ability, err := abilities.GetByID(string(concentrationAbility(params.Ability)))
+	if err != nil {
+		return meaning{}, err
+	}
+	return meaning{domain: domainMaintenance, description: "Maintains this application by concentration; damage can require a " + ability.Display() + " save."}, nil
 }
 
 func checkConcentrationOutput(out generic.Output) error {

@@ -137,3 +137,14 @@ func (s *statusSuite) TestAPrayerSaysItsWisdomSave() {
 	s.Require().NoError(err)
 	s.Equal("Kathy's prayer: advantage on saving throws. It ends when the one keeping it up is hurt and then fails a Wisdom saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.", said.Sentence)
 }
+
+// THE HOLD IS ON THE WHOLE WORD: another save is refused at a site by the same
+// sentence, at the same path, as Constitution is.
+func (s *statusSuite) TestConcentrationOnAnotherSaveIsHeldBackFromSites() {
+	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-prayer", Status: json.RawMessage(prayerDoc)})
+	s.Require().NoError(err, "below the line the prayer compiles")
+
+	_, err = status.Compile(&status.CompileInput{ID: "kathys-prayer", Status: json.RawMessage(prayerDoc)})
+	s.Require().ErrorIs(err, status.ErrBadStatus)
+	s.Equal(`status: not a status this engine can run: maintenance[0].concentration: "concentration" is built in the rules and not yet released to sites`, err.Error())
+}
