@@ -91,6 +91,63 @@ func writtenGameValues(p string, game GameSpec, statusIDs map[string]bool, add e
 	c.stepsAndMoves()
 	c.effects()
 	c.endOfGame()
+	c.words()
+}
+
+// wordThings are the table's things a game may name.
+var wordThings = []string{"button", "hand", "pot", "turn"}
+
+// words judges a game's names for the table's things: a thing outside the four, a
+// name that is empty or begins with an article, a hand that is not named in all its
+// forms, a form a thing does not take. The compiler derives none of the forms.
+func (c *writtenCheck) words() {
+	for _, thing := range sortedKeys(c.game.Words) {
+		at := c.p + ".words." + thing
+		if !slices.Contains(wordThings, thing) {
+			c.add(at, fmt.Sprintf("%q is not a thing a game names: the things are %s", thing, strings.Join(wordThings, ", ")))
+
+			continue
+		}
+		forms := c.game.Words[thing]
+		if forms.One == "" {
+			c.add(at+".one", "a name is written: write `one: <the word>`")
+		} else {
+			c.bareNoun(at+".one", forms.One)
+		}
+		if thing != "hand" {
+			if forms.Many != "" {
+				c.add(at+".many", fmt.Sprintf("`many` is not written for the %s: the %s takes `one` only", thing, thing))
+			}
+			if forms.A != "" {
+				c.add(at+".a", fmt.Sprintf("`a` is not written for the %s: the %s takes `one` only", thing, thing))
+			}
+
+			continue
+		}
+		if forms.Many == "" {
+			c.add(at+".many", "a hand's word needs its plural: write `many: <the plural>` (the screen never adds an s)")
+		} else {
+			c.bareNoun(at+".many", forms.Many)
+		}
+		switch {
+		case forms.A == "":
+			c.add(at+".a", "a hand's word needs the form that follows a or an: write `a: <the word with its article>`, as `a: a round`")
+		case !strings.HasPrefix(strings.ToLower(forms.A), "a ") && !strings.HasPrefix(strings.ToLower(forms.A), "an "):
+			c.add(at+".a", fmt.Sprintf("%q does not begin with \"a \" or \"an \": write the whole form, as `a: a round` or `a: an innings`", forms.A))
+		}
+	}
+}
+
+// bareNoun refuses a name that begins with an article: the sentence keeps its own.
+func (c *writtenCheck) bareNoun(path, name string) {
+	lower := strings.ToLower(name)
+	for _, article := range []string{"the ", "a ", "an "} {
+		if strings.HasPrefix(lower, article) {
+			c.add(path, fmt.Sprintf("%q begins with %q: write the bare noun, because the sentence keeps its own article", name, article))
+
+			return
+		}
+	}
 }
 
 // namesOf is "the places are a, b", or the game saying it writes none.

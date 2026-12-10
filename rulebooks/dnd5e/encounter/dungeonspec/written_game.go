@@ -172,6 +172,16 @@ type WinnerSpec struct {
 	Of      string `yaml:"of,omitempty" json:"of,omitempty"`
 }
 
+// WordForms are the forms of a game's name for one of the table's things, as the
+// author wrote them: `one` is the word as it reads mid-line, `many` the plural
+// and `a` the word that follows "a" or "an", written whole. The compiler derives
+// none of them: the screen never adds an "s" or an article.
+type WordForms struct {
+	One  string `yaml:"one,omitempty" json:"one,omitempty"`
+	Many string `yaml:"many,omitempty" json:"many,omitempty"`
+	A    string `yaml:"a,omitempty" json:"a,omitempty"`
+}
+
 // CompiledWrittenGame is a game as its author wrote it, in the author's keys.
 // Every key a game left out is left out of it. The one thing added is the
 // status block an effect gives ([CompiledGive]), so the host that plays the
@@ -187,6 +197,9 @@ type CompiledWrittenGame struct {
 	Winner           *WinnerSpec              `json:"winner,omitempty"`
 	Tie              string                   `json:"tie,omitempty"`
 	ShowBeatSeconds  int                      `json:"showBeatSeconds,omitempty"`
+	// Words are the game's names for the table's things (pot, hand, button, turn),
+	// as written, left out when the game names none.
+	Words map[string]WordForms `json:"words,omitempty"`
 }
 
 // CompiledEffect is one effect of a written game.
@@ -208,7 +221,7 @@ type CompiledGive struct {
 func (g GameSpec) isWritten() bool {
 	return len(g.Pieces) != 0 || len(g.Places) != 0 || len(g.EachPlayerStarts) != 0 ||
 		len(g.Scores) != 0 || len(g.Steps) != 0 || len(g.Moves) != 0 || len(g.On) != 0 ||
-		g.Winner != nil || g.Tie != "" || g.ShowBeatSeconds != 0
+		g.Winner != nil || g.Tie != "" || g.ShowBeatSeconds != 0 || len(g.Words) != 0
 }
 
 // writtenGameOf compiles a written game: a copy that shares nothing with the
@@ -227,6 +240,7 @@ func writtenGameOf(g GameSpec, statuses map[string]json.RawMessage) *CompiledWri
 		Moves:            cloneMap(g.Moves, cloneMove),
 		Tie:              g.Tie,
 		ShowBeatSeconds:  g.ShowBeatSeconds,
+		Words:            maps.Clone(g.Words),
 	}
 	if g.Winner != nil {
 		w := *g.Winner
