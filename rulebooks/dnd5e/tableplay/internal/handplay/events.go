@@ -42,6 +42,11 @@ const (
 	HandCalledOff EventKind = "hand_called_off"
 	// SeatFolded marks Seat leaving the hand with its stake in the pot.
 	SeatFolded EventKind = "seat_folded"
+	// SeatOut marks Seat put out of the hand because the ask of its move Move
+	// failed (the game's OutBelow). It is never a choice: a seat that chooses to
+	// leave is SeatFolded. Like a fold, the stake stays in the pot and the seat
+	// leaves the clock.
+	SeatOut EventKind = "seat_out"
 )
 
 // Event is something that happened, returned in causal order and never
@@ -50,6 +55,7 @@ const (
 type Event struct {
 	Kind   EventKind
 	Seat   core.EntityID
+	Move   string // SeatOut: the move whose ask failed
 	Faces  []int
 	Zone   string
 	Index  int
