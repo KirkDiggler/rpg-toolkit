@@ -223,10 +223,11 @@ func (s *statusScene) actsTold(member string) int { return len(s.acts.of(member)
 // toldSightChangeAbout is every sight perception the viewer was told of their
 // OWN sight (never a friend's, folded in at shared view) after the act count
 // given, that names the subject as changed: the one reader of what the door
-// told a watcher.
-func (s *statusScene) toldSightChangeAbout(viewer, subject string, from int) []session.SightChange {
+// told a watcher. It reads the acts the door published to the viewer for the
+// verb, as toldEnded and lifted read them.
+func (s *statusScene) toldSightChangeAbout(viewer, subject string, from int) []session.Perception {
 	s.t.Helper()
-	var out []session.SightChange
+	var out []session.Perception
 	for _, act := range s.acts.of(viewer)[from:] {
 		perceived, ok := act.Body.(session.Perception)
 		if !ok || perceived.Sense != session.SenseSight || perceived.Sighted == nil || perceived.Observer.ID != viewer {
@@ -234,11 +235,23 @@ func (s *statusScene) toldSightChangeAbout(viewer, subject string, from int) []s
 		}
 		for _, id := range perceived.Sighted.Changed {
 			if id == subject {
-				out = append(out, *perceived.Sighted)
+				out = append(out, perceived)
 			}
 		}
 	}
 	return out
+}
+
+// requireToldSightChange asserts the whole told thing: exactly one sight
+// perception, the viewer's own, naming only the subject as changed (nobody
+// gained, nobody lost, no knowledge change).
+func (s *statusScene) requireToldSightChange(viewer, subject string, from int, why string) {
+	s.t.Helper()
+	told := s.toldSightChangeAbout(viewer, subject, from)
+	require.Len(s.t, told, 1, why)
+	require.Equal(s.t, session.SenseSight, told[0].Sense, why)
+	require.Equal(s.t, viewer, told[0].Observer.ID, why)
+	require.Equal(s.t, session.SightChange{Changed: []string{subject}}, *told[0].Sighted, why)
 }
 
 // Amendment 1, test 1. The guard is given a status that shows: the player who
@@ -249,7 +262,7 @@ func TestAGuardGivenAStatusThatShowsTellsWhoSeesHimASightChange(t *testing.T) {
 
 	s.say("alice", "guard-1", "sway-guard")
 
-	require.NotEmpty(t, s.toldSightChangeAbout("bob", "guard-1", from), "bob is told his sight of the guard changed")
+	s.requireToldSightChange("bob", "guard-1", from, "bob is told his sight of the guard changed")
 }
 
 // Amendment 1, test 2. The status ends on a creature: the same.
@@ -261,7 +274,7 @@ func TestAStatusEndingOnACreatureTellsWhoSeesItASightChange(t *testing.T) {
 
 	s.dissolve("alice")
 
-	require.NotEmpty(t, s.toldSightChangeAbout("bob", "sparrer", from), "bob is told his sight of the creature changed")
+	s.requireToldSightChange("bob", "sparrer", from, "bob is told his sight of the creature changed")
 }
 
 // Amendment 1, test 3. A player is given the status and later it ends with
@@ -273,16 +286,19 @@ func TestAStatusGivenToAPlayerAndEndingWithTheFightTellsWhoWatchesThemASightChan
 	from := s.actsTold("bob")
 
 	s.say("alice", "guard-1", "slump-me")
-	require.NotEmpty(t, s.toldSightChangeAbout("bob", "alice", from), "told when it is given")
+	s.requireToldSightChange("bob", "alice", from, "told when it is given")
 	s.swing("alice", "sparrer")
 	from = s.actsTold("bob")
 	s.dissolve("alice")
 
-	require.NotEmpty(t, s.toldSightChangeAbout("bob", "alice", from), "told when it ends")
+	s.requireToldSightChange("bob", "alice", from, "told when it ends")
 }
 
 // Amendment 1, test 4. The player who cannot see the guard is told nothing
-// about him, asserted after the seeing player's positive.
+// about him, asserted after the seeing player's positive. "Cannot see" here is
+// the site's own sight: carol saw him at launch, then walked behind the corner
+// wall BEFORE the verb, so he is out of her sight while the status is given
+// (the site cannot start a player out of sight).
 func TestAPlayerWhoCannotSeeTheGuardIsToldNoSightChangeAboutHim(t *testing.T) {
 	s := newRosterStatusScene(t, fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
 	s.hideBehindTheCornerWall("carol")
@@ -290,7 +306,7 @@ func TestAPlayerWhoCannotSeeTheGuardIsToldNoSightChangeAboutHim(t *testing.T) {
 
 	s.say("alice", "guard-1", "sway-guard")
 
-	require.NotEmpty(t, s.toldSightChangeAbout("bob", "guard-1", bobFrom), "the seeing player's positive")
+	s.requireToldSightChange("bob", "guard-1", bobFrom, "the seeing player's positive")
 	require.Empty(t, s.toldSightChangeAbout("carol", "guard-1", carolFrom), "carol is told nothing about him")
 }
 
@@ -303,6 +319,6 @@ func TestAStatusThatShowsNothingStillTellsWhoSeesTheHolderASightChange(t *testin
 	from := s.actsTold("bob")
 
 	s.say("alice", "guard-1", "plain-guard")
-	require.NotEmpty(t, s.toldSightChangeAbout("bob", "guard-1", from), "told when it is given")
+	s.requireToldSightChange("bob", "guard-1", from, "told when it is given")
 	require.Empty(t, s.mustRow("bob", "guard-1").StatusActivityRef, "and nothing is shown")
 }
