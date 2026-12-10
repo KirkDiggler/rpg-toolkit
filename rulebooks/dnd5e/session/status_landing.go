@@ -1,0 +1,184 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package session
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"sort"
+
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+)
+
+// status_landing.go is A CREATURE'S OWN MACHINE HEARING OF A STATUS AT ONCE
+// (rpg-project#1656, ruling 38 on rpg-project#851), the session's half. THE TWO
+// MACHINES NEVER TOUCH: nothing in the effect machine or the conditions learns
+// of a creature's behaviour machine, and nothing in the encounter reads a
+// status. The session is the courier: it reads what a verb changed on a
+// creature's sheet and asks the encounter to land the moment
+// ([encounter.Encounter.LandStatusChanges]).
+//
+// WHAT LANDS IS WHAT CHANGED over the verb, whatever road gave it (a line, a
+// machine state, a thing, a table, a cast, a lapse, a rest): the held list the
+// status word reads (site statuses and the rulebook's conditions) of a monster
+// sheet the verb wrote, before and after. A second giving of what the creature
+// holds changes nothing and lands nothing. A player's character has no machine
+// and lands nothing.
+//
+// ONE PASS PER VERB, ACROSS COMMITS: after landing, what a creature holds NOW
+// is what it has been told of, and a status given while those answers are
+// carried out is taken in as already seen, so no status lands twice in a verb
+// and two creatures cannot pass statuses back and forth. A creature down or in
+// a fight is not stepped and not told afterwards either (it reads the status
+// itself, with `status:<id>`, once it can act). NOTHING NEW IS SAVED: if the
+// run stops between the sheets' save and the encounter's, the status stands
+// and the moment is lost.
+//
+// A LANDING NEVER FAILS THE VERB and never takes a status back: a fault is
+// reported on the save report and the verb goes on.
+
+// heldFacts is the held list the status word reads of stored conditions: each
+// id and who gave it when the sheet says (the origin's entity). ok is false
+// when a condition does not load, so the sheet is not compared at all.
+func heldFacts(stored []json.RawMessage) (map[string]string, bool) {
+	held := map[string]string{}
+	loaded := make([]dnd5eEvents.ConditionBehavior, 0, len(stored))
+	for _, blob := range stored {
+		condition, err := conditions.LoadJSON(blob)
+		if err != nil {
+			return nil, false
+		}
+		loaded = append(loaded, condition)
+	}
+	giverOf := func(condition dnd5eEvents.ConditionBehavior) string {
+		if origin, ok := condition.(dnd5eEvents.ConditionOriginProvider); ok {
+			return origin.ConditionOrigin().EntityID
+		}
+		return ""
+	}
+	for _, condition := range loaded {
+		if origin, ok := condition.(dnd5eEvents.ConditionOriginProvider); ok {
+			if id, isStatus := statusIDOf(origin.ConditionOrigin().Ref); isStatus {
+				held[id] = giverOf(condition)
+				continue
+			}
+		}
+		if id, ok := readableConditionID(condition.Ref()); ok {
+			held[id] = giverOf(condition)
+		}
+	}
+	return held, true
+}
+
+// readableConditionID is the id of a held condition's ref when it is one of the
+// rulebook's readable conditions ([heldConditionIDs] says which).
+func readableConditionID(ref *core.Ref) (string, bool) {
+	if ref == nil || ref.Module != refs.Module || ref.Type != refs.TypeConditions || !readableConditions[ref.ID] {
+		return "", false
+	}
+	return ref.ID, true
+}
+
+// idsOf is the ids of a held set.
+func idsOf(held map[string]string) map[string]bool {
+	out := make(map[string]bool, len(held))
+	for id := range held {
+		out[id] = true
+	}
+	return out
+}
+
+// landStatusChanges lands, for each monster sheet this verb wrote, what changed
+// on it since the creature was last told. It never fails the verb.
+func (m *Manager) landStatusChanges(ctx context.Context, scope *writeScope) {
+	ids := make([]encounter.MemberID, 0, len(scope.npcConditionsStored))
+	for id := range scope.npcConditionsStored {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	for _, id := range ids {
+		sheet, found := npcSheet(scope.data, string(id))
+		if !found {
+			continue
+		}
+		now, ok := heldFacts(sheet.Conditions)
+		if !ok {
+			continue
+		}
+		seen, known := scope.statusSeen[id]
+		if !known {
+			before, ok := heldFacts(scope.npcConditionsStored[id])
+			if !ok {
+				continue
+			}
+			seen = idsOf(before)
+		}
+		var changes []encounter.StatusChange
+		for status, giver := range now {
+			if !seen[status] {
+				changes = append(changes, encounter.StatusChange{ID: status, Giver: m.perceivedGiver(scope, id, giver)})
+			}
+		}
+		for status := range seen {
+			if _, still := now[status]; !still {
+				changes = append(changes, encounter.StatusChange{ID: status, Ended: true})
+			}
+		}
+		scope.noteStatusSeen(id, idsOf(now))
+		if len(changes) == 0 {
+			continue
+		}
+		_, err := scope.enc.LandStatusChanges(&encounter.LandStatusChangesInput{Member: id, Changes: changes})
+		if err != nil {
+			scope.faults = append(scope.faults, fmt.Sprintf("a creature did not hear of its status change: %s", id))
+		}
+	}
+}
+
+// absorbStatusChanges takes in what the creatures hold now as seen, after the
+// statuses a landing's answers made due were given: they land no moment in this
+// verb (the loop guard: one pass per verb).
+func (m *Manager) absorbStatusChanges(scope *writeScope) {
+	for id := range scope.npcConditionsStored {
+		sheet, found := npcSheet(scope.data, string(id))
+		if !found {
+			continue
+		}
+		if now, ok := heldFacts(sheet.Conditions); ok {
+			scope.noteStatusSeen(id, idsOf(now))
+		}
+	}
+}
+
+// noteStatusSeen records the held list a creature has been told of.
+func (s *writeScope) noteStatusSeen(id encounter.MemberID, held map[string]bool) {
+	if s.statusSeen == nil {
+		s.statusSeen = map[encounter.MemberID]map[string]bool{}
+	}
+	s.statusSeen[id] = held
+}
+
+// perceivedGiver is the giver a moment names to a creature: the member who gave
+// the status, only when the creature could perceive them (the encounter's own
+// sense rule for who it sees); otherwise empty, and a row answers to the room.
+// Knowledge is carried by a sense, never magic. Nobody names themselves.
+func (m *Manager) perceivedGiver(scope *writeScope, creature encounter.MemberID, giver string) encounter.MemberID {
+	if giver == "" || encounter.MemberID(giver) == creature {
+		return ""
+	}
+	observed, err := scope.enc.ObservedContext(&encounter.ViewInput{Member: creature})
+	if err != nil {
+		return ""
+	}
+	if !slices.ContainsFunc(observed.Members, func(seen encounter.ObservedContextMember) bool { return seen.ID == encounter.MemberID(giver) }) {
+		return ""
+	}
+	return encounter.MemberID(giver)
+}

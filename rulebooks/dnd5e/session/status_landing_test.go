@@ -38,13 +38,18 @@ const (
 
 // newLandingScene is the walk site with the sparrer listening for `steady` and
 // a line that gives it to the one it is said to.
-func newLandingScene(t *testing.T) *disScene {
+func newLandingScene(t *testing.T, more ...string) *disScene {
 	t.Helper()
-
-	return newDisScene(t, session.Pass{},
+	changes := []string{
 		"      sparrer:\n        faction: sparrers\n", "      sparrer:\n        faction: sparrers\n        options:\n          - use: the-curses\n",
 		"apply_status: { status: steady, to: speaker }", "apply_status: { status: steady, to: spoken_to }",
-		sparringStatesWas, sparringStatesNow)
+		sparringStatesWas, sparringStatesNow,
+	}
+	if len(more) == 2 {
+		changes = append(changes, more...)
+	}
+
+	return newDisScene(t, session.Driver(), changes...)
 }
 
 func (s *disScene) machineStateOf(member string) string {
@@ -65,14 +70,19 @@ func TestALinesStatusLandsOnTheListenersMachine(t *testing.T) {
 	require.Equal(t, "loud", s.machineStateOf("sparrer"), "and its own machine heard of it in the same verb, saved with it")
 }
 
-func TestARestEndsAStatusAndLandsStatusEnded(t *testing.T) {
-	s := newLandingScene(t)
+// A status that lasts rounds (a lapse) ends when the world's time passes it by
+// (alice waits a round), and its end lands in the verb that ended it. A rest ends
+// a PLAYER's statuses only: a monster is not rested, so a lapse is the end here.
+func TestALapseEndsAStatusAndLandsStatusEnded(t *testing.T) {
+	s := newLandingScene(t, "apply_status: { status: steady, to: spoken_to }", "apply_status: { status: steady, to: spoken_to, until: { rounds: 1 } }")
 	s.sayTo("alice", "sparrer", "steady-me")
 	require.Equal(t, "loud", s.machineStateOf("sparrer"), "positive first: given, it is loud")
+	require.Equal(t, []string{"steady"}, s.statusesOf("sparrer"))
 
-	s.shortRest("alice")
+	_, err := s.mgr.Wait(context.Background(), &session.WaitInput{Session: s.run, Member: "alice"})
+	require.NoError(t, err)
 
-	require.Empty(t, s.statusesOf("sparrer"), "the rest its author wrote ended it")
+	require.Empty(t, s.statusesOf("sparrer"), "its rounds ran out")
 	require.Equal(t, "calm", s.machineStateOf("sparrer"), "and its machine heard of the end in the same verb")
 }
 

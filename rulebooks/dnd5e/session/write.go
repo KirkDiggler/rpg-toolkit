@@ -5,7 +5,9 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 
@@ -1196,6 +1198,17 @@ type writeScope struct {
 	// none. See [Manager.recheckChangedConditions].
 	npcConditionsBefore map[encounter.MemberID]string
 
+	// npcConditionsStored is a monster sheet's stored conditions as they stood
+	// before this verb first replaced that sheet, kept to tell what changed on
+	// it for the creature's own machine ([Manager.landStatusChanges],
+	// rpg-project#1656). Only for the monsters this verb wrote.
+	npcConditionsStored map[encounter.MemberID][]json.RawMessage
+
+	// statusSeen is, per monster, the held list (what the status word reads)
+	// the creature has been told of in this verb: one pass per verb, across
+	// commits ([writeScope.noteStatusSeen]).
+	statusSeen map[encounter.MemberID]map[string]bool
+
 	// driver is THIS VERB's turn driver, resolved once by
 	// [Manager.resolveTurnDriver] before the world was loaded and read by
 	// every capability on this call that has to consult a brain — the
@@ -1333,6 +1346,12 @@ func (s *writeScope) replaceMonsterSheet(dirty *monster.Data) {
 			continue
 		}
 		id := encounter.MemberID(dirty.ID)
+		if _, kept := s.npcConditionsStored[id]; !kept {
+			if s.npcConditionsStored == nil {
+				s.npcConditionsStored = make(map[encounter.MemberID][]json.RawMessage)
+			}
+			s.npcConditionsStored[id] = slices.Clone(s.data.NPCs[i].Conditions)
+		}
 		if _, seen := s.npcConditionsBefore[id]; !seen {
 			if s.npcConditionsBefore == nil {
 				s.npcConditionsBefore = make(map[encounter.MemberID]string)
@@ -1554,10 +1573,12 @@ func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (
 	// 6j), before the settlements and the save: the sheets it writes land in
 	// the one persist this verb makes, and what is due lives on the live
 	// encounter only, so a save with a giving still due would lose it.
+	m.landStatusChanges(ctx, scope)
 	if _, err := m.giveDueStatuses(ctx, scope); err != nil {
 		report := SaveReport{Written: append([]string(nil), scope.written...)}
 		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
 	}
+	m.absorbStatusChanges(scope)
 	if scope.enc.HasDueStatuses() {
 		report := SaveReport{Written: append([]string(nil), scope.written...)}
 		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "",
