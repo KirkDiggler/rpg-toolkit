@@ -67,15 +67,28 @@ func TestWatchBetweenHandsIsAcceptedAndMarksTheSeat(t *testing.T) {
 	s.requireHeld(before, "a second mark")
 }
 
-func TestWatchBeforeAnyHandIsRefusedInWords(t *testing.T) {
+// REWRITTEN ON PURPOSE (rpg-project#1668): a seated player may now mark a watch
+// before the first hand (the newcomer's Watch). The refusals that remain are
+// for someone NOT seated and for a second mark, each by its reason.
+func TestASeatedPlayerMayMarkAWatchBeforeTheFirstHandAndOnlyOnce(t *testing.T) {
 	s := newTableScene(t)
 	s.rawMoveOK("alice", session.TableMoveSit)
-	s.rawMoveOK("bob", session.TableMoveSit)
-	require.False(t, offersWatch(s.viewFor("bob").Offered), "positive first: it is not offered before a hand")
+	require.False(t, offersWatch(s.viewFor("bob").Offered), "positive first: bob, not seated, is not offered watch")
 	before := s.frozen()
 	_, err := s.rawMove("bob", session.TableMoveWatch)
-	require.ErrorIs(t, err, session.ErrNoHand)
-	s.requireHeld(before, "a watch before any hand")
+	require.ErrorIs(t, err, session.ErrNotAtTable, "not seated: refused by that reason")
+	s.requireHeld(before, "a watch by someone not seated")
+
+	s.rawMoveOK("bob", session.TableMoveSit)
+	require.Nil(t, mustView(t, s.sitting()).Hand, "positive first: no hand has been dealt")
+	require.True(t, offersWatch(s.viewFor("bob").Offered), "a seated player is offered watch before any hand")
+	marked := s.rawMoveOK("bob", session.TableMoveWatch)
+	require.True(t, marked.Table.WatchingNext)
+
+	before = s.frozen()
+	_, err = s.rawMove("bob", session.TableMoveWatch)
+	require.ErrorIs(t, err, session.ErrAlreadyWatching, "a second mark, by its reason")
+	s.requireHeld(before, "a second mark")
 }
 
 func TestTheWatchNextStepReachesOnlyTheMarker(t *testing.T) {

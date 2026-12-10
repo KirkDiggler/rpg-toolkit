@@ -48,14 +48,14 @@ func TestTheMoveAnswerCarriesTheMoversOffers(t *testing.T) {
 	sat, err := s.rawMove("alice", session.TableMoveSit)
 	require.NoError(t, err)
 	require.NotNil(t, sat.Offers, "built")
-	require.Equal(t, []string{"deal", "sit_out", "leave"}, movesOf(sat.Offers))
+	require.Equal(t, []string{"watch", "deal", "sit_out", "leave"}, movesOf(sat.Offers), "a seated player outside a hand may mark a watch (rewritten: the newcomer's Watch, rpg-project#1668)")
 	require.Equal(t, sat.Table.Offered, sat.Offers.Moves, "one list: the view's own")
 
 	// Bob has not sat: the same table offers him a seat and nothing of alice's.
 	require.Equal(t, []string{"sit"}, movesOf(s.tables("bob").Offers[messHall]))
 	bobSat, err := s.rawMove("bob", session.TableMoveSit)
 	require.NoError(t, err)
-	require.Equal(t, []string{"deal", "sit_out", "leave"}, movesOf(bobSat.Offers))
+	require.Equal(t, []string{"watch", "deal", "sit_out", "leave"}, movesOf(bobSat.Offers))
 
 	_, err = s.rawMove("alice", session.TableMoveDeal)
 	require.NoError(t, err)
