@@ -252,3 +252,18 @@ func machineVocabulary() machine.Vocabulary {
 // record of a shared giving. conditions.LinkedCondition is; a condition that
 // does not say is a record of its own giving and counts as one.
 type coordinatorRecord interface{ IsCoordinatorRecord() bool }
+
+// givenAsRecipient is the guard of every part that listens for a giving: the
+// condition named was given, and this event is the recipient's record of it.
+// "Its holder is given X" means its holder is a recipient of X; a giving is
+// two records and two events with one name, and the coordinator's record is
+// the keeper's bookkeeping (it may sit on another member), not a giving to
+// whoever holds it. A part that listens for a giving takes its guard from
+// here, so it cannot forget the rule.
+func givenAsRecipient(name string) machine.Guard {
+	return machine.Guard{All: []machine.Guard{
+		{Fact: &machine.FactLeaf{Name: factGivenCondition, Op: machine.OpEq, Value: machine.StringScalar(name)}},
+		{Fact: &machine.FactLeaf{Name: factGivenCoordinatorRecord, Op: machine.OpEq, Value: machine.BoolScalar(false)}}}}
+}
+
+func guardOf(g machine.Guard) *machine.Guard { return &g }
