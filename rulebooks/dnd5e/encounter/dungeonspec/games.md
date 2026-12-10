@@ -22,19 +22,42 @@ The drinking contest, a game with none, is
 `TestWrittenGame_TheContestWrittenCompilesToTheExpectedGame` compile them.
 Section 7 copies the game blocks.
 
+## Before you write
+
+What a first-time author gets wrong. Each is checked against the code.
+
+- **Required keys.** Each table below marks a required key. A game needs `name`,
+  `steps` and `moves`, and `winner` and `tie` when any step settles. A table needs
+  `id`, `name`, `game`, `stake`, `payout` and `seats`, and each seat an `npc` and a
+  `purse`.
+- **`sets` and `outBelow` go with `asks`.** `sets` keeps the ask's total, so a move
+  that sets a score asks something. `outBelow` is refused without an ask: `move
+  "drink" writes out_below "dc" but asks nothing; an answer is what goes below it`.
+  The score `outBelow` names is a shared one.
+- **A `turns` or `round` step needs an `onYourTurn` move.** With none no go can
+  end: `a "turns" step offers no OnTurn move, so no go can end`.
+- **`playersLeft` counts the players still in the hand**, not the players seated.
+  `{ playersLeft: 1 }` holds when exactly one is still in.
+- **`reaches` means at or above.** `{ score: palm-uses, reaches: 1 }` holds while
+  the seat has one use or more.
+- **`open` comes first and `settle` last** in a game that pays out: the hand opens
+  by taking the stake and closes by paying the pot out.
+- **`kept` names as many slots as the dice dealt.** Lady's Favor deals five dice and
+  names five slots. Nothing checks the count.
+
 ## 1. A game
 
 `games.<id>` holds these keys. Each refusal names its path, as `games.<id>.<key>`.
 
 | Key | Means | Allowed | Refused with |
 |---|---|---|---|
-| `name` | The words a player sees. | Any text. | `a game needs a name: the words a player sees` |
+| `name` | **Required.** The words a player sees. | Any text. | `a game needs a name: the words a player sees` |
 | `pieces` | The kinds of piece the game plays with, by id. | A map of piece (section 1.1). | |
 | `places` | The places pieces lie, by id. | A map of place (section 1.2). | |
 | `eachPlayerStarts` | What each player starts with. | A list of start (section 1.3). | |
 | `scores` | The named counts of a game in progress, by id. | A map of score (section 1.4). | |
-| `steps` | The steps of a hand, in order. | A list of step (section 1.5). | `` a game has steps: write `steps:` with at least one step `` |
-| `moves` | The moves a player may make, by id. | A map of move (section 1.6). | `` a game has moves: write `moves:` with at least one move `` |
+| `steps` | **Required.** The steps of a hand, in order. | A list of step (section 1.5). | `` a game has steps: write `steps:` with at least one step `` |
+| `moves` | **Required.** The moves a player may make, by id. | A map of move (section 1.6). | `` a game has moves: write `moves:` with at least one move `` |
 | `on` | Effects: on a moment of a move, give. | A list of effect (section 1.7). | |
 | `winner` | Which total wins. | `{ lowest: total }` or `{ highest: total }`, with an optional `of: <place>`. | `a game says who wins: write `winner: { lowest: total }` or `winner: { highest: total }``. Required when any step settles. |
 | `tie` | What a tie does. | `split`. | `a game says what a tie does: write `tie: split``. Required when any step settles. |
@@ -47,8 +70,8 @@ Its place must be one the game declares.
 
 | Key | Means | Allowed | Refused with |
 |---|---|---|---|
-| `kind` | What the piece is. | `die`. | `` "x" is not a kind of piece: write `kind: die` `` |
-| `faces` | The faces it can show. | A list of `{ face: <number>, value: <number> }`. At least one. Each `face` number once. | `` a piece has at least one face: write one `{ face: 1, value: 1 }` for each ``; `face 3 is written twice on piece "d6": each face has its own number` |
+| `kind` | **Required.** What the piece is. | `die`. | `` "x" is not a kind of piece: write `kind: die` `` |
+| `faces` | **Required.** The faces it can show. | A list of `{ face: <number>, value: <number> }`. At least one. Each `face` number once. | `` a piece has at least one face: write one `{ face: 1, value: 1 }` for each ``; `face 3 is written twice on piece "d6": each face has its own number` |
 
 `face` is the number written on the face. `value` is what the face is worth. A
 `value` of zero is a value: Lady's Favor writes `{ face: 3, value: 0 }`.
@@ -57,7 +80,7 @@ Its place must be one the game declares.
 
 | Key | Means | Allowed | Refused with |
 |---|---|---|---|
-| `seenBy` | Who sees what lies there. | `everyone` or `owner`. | `` "x" is not who sees a place: write `seenBy: everyone` or `seenBy: owner` `` |
+| `seenBy` | **Required.** Who sees what lies there. | `everyone` or `owner`. | `` "x" is not who sees a place: write `seenBy: everyone` or `seenBy: owner` `` |
 | `show` | How an unseen pile is shown. | `count`, or leave it out. | `` "x" is not how a pile is shown: write `show: count`, or leave it out `` |
 | `slots` | Words that name the pieces a place holds, one for each. | A list of words. | |
 
@@ -65,14 +88,15 @@ Its place must be one the game declares.
 
 | Key | Means | Allowed | Refused with |
 |---|---|---|---|
-| `pieces` | How many each player starts with. | A number, at least 1. | `` a player starts with at least one piece: write `pieces: 5` `` |
-| `of` | Which kind of piece. | A piece id of this game. | `"x" is not a piece of this game: the pieces are d6` |
-| `in` | Which place they start in. | A place id of this game. | `"x" is not a place of this game: the places are ...` |
+| `pieces` | **Required.** How many each player starts with. | A number, at least 1. | `` a player starts with at least one piece: write `pieces: 5` `` |
+| `of` | **Required.** Which kind of piece. | A piece id of this game. | `"x" is not a piece of this game: the pieces are d6` |
+| `in` | **Required.** Which place they start in. | A place id of this game. | `"x" is not a place of this game: the places are ...` |
 
 ### 1.4 `scores.<id>`
 
 A score is a count. `shared` is one count for the table. `perPlayer` is one for
-each player. Neither is a count the table keeps.
+each player. A score written with neither is one count for the table, as with
+`shared`: the contest's `dc: { perHand: true, start: 12 }` is a shared bar.
 
 | Key | Means | Allowed | Refused with |
 |---|---|---|---|
@@ -87,16 +111,18 @@ named `<move>-made` for a move that turns a face. See section 8.
 
 ### 1.5 `steps[]`
 
-A step is written in exactly one word. A step with none, or two, is refused:
+A step is written in exactly one word. A step with none is refused:
 `a step is written in one word: write one of open, repeat, round, settle, turns`.
+A step with two is refused:
+`a step is written in one word, and this one has two (open, settle): write each as its own step`.
 
 | Word | Keys | Means | Refused with |
 |---|---|---|---|
-| `open` | `cost`, `into` | Every player pays to open a hand, into a score. | `` "x" is not what a hand opens with: write `cost: stake` ``; `into` must be a score of the game. |
-| `turns` | `moves`, `doneWhen`, `endsWhen` | Each player gets a go. `moves` are on offer. `doneWhen` ends a go. `endsWhen` ends the step early. | Each name in `moves` must be a move of the game. Each test is judged (section 1.8). |
-| `round` | `moves` | Every player still in gets one go of the moves. | Each name must be a move of the game. |
-| `repeat` | `until`, `raise`, `steps` | Runs its steps again until its tests hold, raising scores by a fixed amount each time it begins again. | `raise` names a score and a number of at least 1: `a repeat raises a score by at least 1: write `raise: { dc: 1 }``. |
-| `settle` | `from` | Pays out the shared score it names. | `from` must be a score of the game. |
+| `open` | `cost`, `into` (both required) | Every player pays to open a hand, into a score. | `` "x" is not what a hand opens with: write `cost: stake` ``; `into` must be a score of the game. |
+| `turns` | `moves` (required), `doneWhen`, `endsWhen` | Each player gets a go. `moves` are on offer. `doneWhen` ends a go. `endsWhen` ends the step early. | Each name in `moves` must be a move of the game. Each test is judged (section 1.8). |
+| `round` | `moves` (required) | Every player still in gets one go of the moves. | Each name must be a move of the game. |
+| `repeat` | `until`, `steps` (both required), `raise` | Runs its steps again until its tests hold, raising scores by a fixed amount each time it begins again. | `raise` names a score and a number of at least 1: `a repeat raises a score by at least 1: write `raise: { dc: 1 }``. |
+| `settle` | `from` (required) | Pays out the shared score it names. | `from` must be a score of the game. |
 
 ### 1.6 `moves.<id>`
 
@@ -124,8 +150,10 @@ move's `<move>-uses` per turn. On any other move it has no effect.
 #### 1.6.1 `does`
 
 `does` holds one verb: `roll`, `reveal`, `move` or `turn`. Its value is the place
-the pieces are taken from. Two verbs, or none, are refused:
+the pieces are taken from. A `does` with no verb is refused:
 `` `does` holds one verb: write one of roll, reveal, move, turn ``.
+One with two is refused:
+`` `does` holds one verb, and this has two (roll, reveal): write one of roll, reveal, move, turn ``.
 
 | Key | Goes with | Means | Refused with |
 |---|---|---|---|
@@ -133,8 +161,8 @@ the pieces are taken from. Two verbs, or none, are refused:
 | `reveal` | | Bring the pieces in a place up. | The place must be one of the game. |
 | `move` | | Move pieces from a place. | The place must be one of the game. |
 | `turn` | | Turn a piece in a place to another face. | The place must be one of the game. |
-| `into` | `roll`, `reveal`, `move` | The place the pieces go to. Required for those verbs. | `` `roll` needs `into:`, the place its pieces go ``; `` `into` belongs to roll, reveal or move, and this move does `turn` `` |
-| `rest` | `move` | The place the pieces not moved go to. | `` `rest` belongs to move, and this move does `roll` `` |
+| `into` | `roll`, `reveal`, `move` | The place the pieces go to. Required for those verbs. | `` `roll` needs `into:`, the place its pieces go ``; `` `into` belongs to `roll`, `reveal` or `move`, and this move does `turn` `` |
+| `rest` | `move` | The place the pieces not moved go to. | `` `rest` belongs to `move`, and this move does `roll` `` |
 | `atLeast` | `move` | The fewest pieces the move takes. | `` a move keeps at least one piece: write `atLeast: 1` `` |
 | `pick` | `turn` | Which piece is turned. Required for `turn`. | `` `turn` needs `pick:`: write `pick: any`, `pick: highest` or `pick: lowest` `` |
 | `to` | `turn` | The faces it may be turned to. | `face 3 is listed twice: a list of faces names each once`; `9 is not a face of any piece of this game: the faces are 1, 2, 3, 4, 5, 6` |
@@ -148,10 +176,10 @@ An effect hangs on a moment of a move and gives a status.
 
 | Key | Means | Allowed | Refused with |
 |---|---|---|---|
-| `moment` | When the effect applies. | `ask_answered`, `ask_failed`, `player_folded`, `go_ended`, `step_started`, `step_ended`, `hand_started`, `hand_ended`, `paid`, `settled`. | `"x" is not a moment an effect hangs on: write one of ...` |
+| `moment` | **Required.** When the effect applies. | `ask_answered`, `ask_failed`, `player_folded`, `go_ended`, `step_started`, `step_ended`, `hand_started`, `hand_ended`, `paid`, `settled`. | `"x" is not a moment an effect hangs on: write one of ...` |
 | `move` | The move it hangs on. | A move id of the game. | |
-| `to` | Who it is for. | `the_player` or `everyone_in`. | `` "x" is not who an effect is for: write `to: the_player` or `to: everyone_in` `` |
-| `give` | What it gives. | `{ status: <id> }`, a status the site declares under `statuses:`. | `` an effect gives something: write `give: { status: <id> }` ``; `"x" is not a status of this site: the statuses declared are tipsy` |
+| `to` | **Required.** Who it is for. | `the_player` or `everyone_in`. | `` "x" is not who an effect is for: write `to: the_player` or `to: everyone_in` `` |
+| `give` | **Required.** What it gives. | `{ status: <id> }`, a status the site declares under `statuses:`. | `` an effect gives something: write `give: { status: <id> }` ``; `"x" is not a status of this site: the statuses declared are tipsy` |
 
 The table carries out an effect only on a named move's ask failing, for the
 player (`moment: ask_failed`, a `move`, `to: the_player`). See section 6.
@@ -176,14 +204,14 @@ Tests appear in `when`, `doneWhen`, `endsWhen` and `until`.
 
 | Key | Means | Allowed | Refused with |
 |---|---|---|---|
-| `id` | The table's id. | Unique in the site. | `the table has no id`; `table "x" is already declared at gameTables[0]` |
-| `name` | The words a player sees. | Any text. | `a table needs a name: the words a player sees` |
-| `game` | The game it plays. | A game id under `games:`. | `` "x" is not a game this site declares — add it under `games:` `` |
-| `stake` | What each player pays to open a hand. | Coins as written: `"2 sp"`. | `the stake is not an amount of coins: write an amount of coins, as "2 sp"` |
-| `payout` | How it pays out. | `pot`: the winners share the pot. | `` "x" is not how a table pays: write `payout: pot`, the winners share the pot `` |
-| `seats` | The creatures seated. | A list of `{ npc, purse }`. At least one. | `` a table seats at least one creature: write `seats:` with an `npc:` each `` |
-| `seats[].npc` | The placed creature. | The id of a placement in the dungeon. A creature sits in one seat. | `table "x" seats "y", and no placement in this dungeon has that id`; `"y" already sits at gameTables[0].seats[0]: a creature sits in one seat` |
-| `seats[].purse` | The coin the creature sits down with. | Coins as written. | `the purse is not an amount of coins: write an amount of coins, as "2 sp"` |
+| `id` | **Required.** The table's id. | Unique in the site. | `the table has no id`; `table "x" is already declared at gameTables[0]` |
+| `name` | **Required.** The words a player sees. | Any text. | `a table needs a name: the words a player sees` |
+| `game` | **Required.** The game it plays. | A game id under `games:`. | `` "x" is not a game this site declares — add it under `games:` `` |
+| `stake` | **Required.** What each player pays to open a hand. | Coins as written: `"2 sp"`. | `the stake is not an amount of coins: write an amount of coins, as "2 sp"` |
+| `payout` | **Required.** How it pays out. | `pot`: the winners share the pot. | `` "x" is not how a table pays: write `payout: pot`, the winners share the pot `` |
+| `seats` | **Required.** The creatures seated. | A list of `{ npc, purse }`. At least one. | `` a table seats at least one creature: write `seats:` with an `npc:` each `` |
+| `seats[].npc` | **Required.** The placed creature. | The id of a placement in the dungeon. A creature sits in one seat. | `table "x" seats "y", and no placement in this dungeon has that id`; `"y" already sits at gameTables[0].seats[0]: a creature sits in one seat` |
+| `seats[].purse` | **Required.** The coin the creature sits down with. | Coins as written. | `the purse is not an amount of coins: write an amount of coins, as "2 sp"` |
 | `sharing` | Whether what a seat learns is kept out of the party's shared view. | `own`, or leave it out. | `` "x" is not how a table shares what a seat learns: write `sharing: own` to keep it with its seat, or leave it out `` |
 | `caughtTopic` | The topic every seat whose score beat a cheat comes to hold about the turner. | A topic word. | |
 
@@ -314,9 +342,8 @@ Refused for every game:
 
 | The table refuses | Sentence |
 |---|---|
-| An effect on anything but a named move's ask failing, for the player | `Play.On[0] asks for "give_status" on moment "hand_ended", move "", to "the_player", and the table carries out an effect only on a named move's ask failing, for the player` |
+| An effect on anything but a named move's ask failing, for the player (an effect on `ask_failed` to `everyone_in`, say) | `Play.On[0] asks for "give_status" on moment "ask_failed", move "drink", to "everyone_in", and the table carries out an effect only on a named move's ask failing, for the player` |
 | A step that ends on the pot's score | `... ends when the pot "pot" reaches N, and the table's own pot verbs change the pot inside a verb it cannot end the hand in yet` |
-| A game with no pieces whose move moves a piece | `... the move "x" moves pieces, and no verb plays a piece move of an authored game until the piece verbs are generic` |
 | A game with no pieces that has a move that asks nothing | `"x" asks nothing, and Play makes a move that asks` |
 | A game of pieces with a die of one face | `sides 1 is below 2` |
 
@@ -464,3 +491,47 @@ Names the author writes and the table reads by name:
 - the score `watch`, in a game of pieces;
 - `<move>-uses`, the limit of a face-turning move, read from the score of that name
   (no such score is no limit).
+
+## 9. Known gaps
+
+These words compile and are then ignored by the table, or break it in the middle of
+a hand. Avoid them today. Each is tracked on
+[rpg-project#1705](https://github.com/KirkDiggler/rpg-project/issues/1705). They
+will be refused by name when the table is built once that issue is fixed, and this
+section shrinks as they are.
+
+Ignored (the game plays as if they were not written):
+
+1. **`pays` on a move that turns no face.** The table spends uses for a
+   face-turning move only.
+2. **`showBeatSeconds` on a game with no pieces.** Only a roll under a cup has a
+   beat.
+3. **`onYourTurn` on a face-turning move.** The table makes it by its own rule.
+4. **`slots` on `kept` with fewer names than dice.** The count is not checked.
+
+Builds, then breaks in the middle of a hand:
+
+5. **`asks` on `roll`, `show` or `keep`.** The hand waits on an ask the table never answers.
+6. **`oncePerHand` on `roll`, `keep` or a face-turning move.** The hand breaks when
+   the move is made again.
+7. **`outBelow` on a face-turning move.** The hand breaks.
+8. **`outBelow` on `watch`.** The hand breaks.
+9. **`winner: { ..., of: <place> }` in a game of pieces, with any place but
+   `kept`.** The table totals `kept`, and the hand breaks.
+
+Changes another rule without saying so:
+
+10. **`sets` on a face-turning move.** The skill total of the turn is written into
+    that score. With `sets: watch` it overwrites the seat's watch, which the catch
+    reads.
+
+Dead or never given:
+
+11. **A skill-check move in a game of pieces beyond the watch and the face-turning
+    moves.** It compiles and builds. The table never offers it, and `Play` refuses
+    it if sent.
+12. **An effect that the failed ask does not put the seat out for.** The table gives
+    an effect on `ask_failed`, to `the_player`, when the failed ask put the seat out
+    (a move with `outBelow`). An `ask_failed` effect on a move with no `outBelow`
+    builds and is never given. Other moments and receivers compile and are refused
+    when the table is built (section 6).

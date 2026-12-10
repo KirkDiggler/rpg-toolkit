@@ -32,5 +32,5 @@
 // the total is answered to the game, and the game judges it. A move may have the
 // game's effects on its ask failing (a change request, such as a status given);
 // the table never builds one, it asks the host. A guard in such a game makes the
-// one on-turn move that moves no piece the game offers him, inline.
+// first on-turn move the game lists that moves no piece and offers him, inline.
 package tableplay
