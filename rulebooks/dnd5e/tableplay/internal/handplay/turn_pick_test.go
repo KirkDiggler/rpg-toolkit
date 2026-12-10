@@ -201,3 +201,26 @@ func TestTurnTargetsAreExactlyWhatTurnOfAccepts(t *testing.T) {
 		})
 	}
 }
+
+// PickOf is the die a pick chooses among a player's pieces, read by value, by
+// the one rule TurnOf uses: a row of a creature picks the way a move does.
+func TestPickOfReadsValueAndTiesGoToTheLowerIndex(t *testing.T) {
+	// values: face 3 is worth 0, every other face its number.
+	tb := palmTable(t, handplay.PickAny, nil, 2, 5, 3, 6, 1)
+	low, err := tb.PickOf(alice, "palm", handplay.PickLowest)
+	require.NoError(t, err)
+	assert.Equal(t, 2, low, "the 3 worth 0 is the lowest")
+	high, err := tb.PickOf(alice, "palm", handplay.PickHighest)
+	require.NoError(t, err)
+	assert.Equal(t, 3, high)
+
+	tied := palmTable(t, handplay.PickAny, nil, 6, 1, 6, 1, 2)
+	i, err := tied.PickOf(alice, "palm", handplay.PickHighest)
+	require.NoError(t, err)
+	assert.Equal(t, 0, i, "ties go to the lower index")
+
+	_, err = tb.PickOf(alice, "palm", handplay.PickAny)
+	require.ErrorIs(t, err, handplay.ErrBadRules, "any is the mover's to choose, not a rule's")
+	_, err = tb.PickOf(alice, "roll", handplay.PickLowest)
+	require.ErrorIs(t, err, handplay.ErrBadRules, "a move that turns nothing has no die to pick")
+}
