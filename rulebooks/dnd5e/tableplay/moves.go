@@ -263,7 +263,7 @@ func Roll(ctx context.Context, in *RollInput) (*RollOutput, error) {
 			}
 		}
 	}
-	rules := w.data.Settings.Game.Rules
+	rules := factsOf(w.data.Settings.Game).Rules
 	faces, err := in.Roller.RollN(ctx, rules.Dice-kept, rules.Sides)
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %s rolls: %w", in.Member, err)
@@ -578,7 +578,7 @@ func (w *work) checkKeep(hand *handplay.HandView, member string, picks []int) er
 				return fmt.Errorf("tableplay: %w: index %d picked twice", tablegame.ErrBadPick, p)
 			}
 		}
-		if need := keepFloor(w.data.Settings.Game.Rules.KeepAtLeast, showing); len(picks) < need {
+		if need := keepFloor(factsOf(w.data.Settings.Game).Rules.KeepAtLeast, showing); len(picks) < need {
 			return fmt.Errorf("tableplay: %w: kept %d, need at least %d", tablegame.ErrKeepTooFew, len(picks), need)
 		}
 	}

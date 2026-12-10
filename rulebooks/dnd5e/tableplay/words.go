@@ -84,7 +84,7 @@ func NewWords(in *NewWordsInput) (*Words, error) {
 			if err := checkKinds(Settings{Game: t.Game}, in.Host); err != nil {
 				return nil, fmt.Errorf("table %q: %w", t.ID, err)
 			}
-		} else if _, err := tablegame.New(&tablegame.NewInput{Rules: t.Game.Rules}); err != nil {
+		} else if _, err := tablegame.New(&tablegame.NewInput{Rules: factsOf(t.Game).Rules}); err != nil {
 			return nil, fmt.Errorf("%w: table %q: %s", ErrBadSettings, t.ID, err.Error())
 		}
 		t.Game = cloneGame(t.Game)

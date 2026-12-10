@@ -30,6 +30,8 @@ func TestAWrittenGameIsPlayedByWhatIsWrittenNotWhatIsStoredBesideIt(t *testing.T
 		was := runSeedOn(t, seed, 2, right)
 		require.NotEmpty(t, was.Hands, "positive first: seed %d settles a hand", seed)
 		now := runSeedOn(t, seed, 2, wrong)
-		require.Equal(t, was, now, "seed %d", seed)
+		require.Equal(t, withoutGame(t, was.Views), withoutGame(t, now.Views), "seed %d: every viewer's view, the saved game aside", seed)
+		was.Views, now.Views = nil, nil
+		require.Equal(t, was, now, "seed %d: every draw, step, result, door and wallet", seed)
 	}
 }

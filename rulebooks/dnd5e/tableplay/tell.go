@@ -31,7 +31,7 @@ func (w *work) numbersFor(member string, roll int) (map[string]int, error) {
 	if err != nil {
 		return nil, err
 	}
-	rules := w.data.Settings.Game.Rules
+	rules := factsOf(w.data.Settings.Game).Rules
 	out := map[string]int{
 		NumberPot: 0, NumberStake: view.Stake, NumberKept: 0, NumberDiceLeft: 0,
 		NumberRoll: roll, NumberBestShowing: 0,

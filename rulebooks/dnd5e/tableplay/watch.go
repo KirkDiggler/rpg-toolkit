@@ -374,9 +374,10 @@ func allowedCheats(settings Settings) []Cheat {
 		return nil
 	}
 	var out []Cheat
+	facts := factsOf(settings.Game)
 	if settings.Game.Cup {
 		// A table plays its game as written: every face-turning move it has.
-		for _, c := range settings.Game.Cheats {
+		for _, c := range facts.Cheats {
 			if turnsAFace(rules, c.Name) {
 				out = append(out, c)
 			}
@@ -385,7 +386,7 @@ func allowedCheats(settings Settings) []Cheat {
 		return out
 	}
 	for _, name := range settings.Cheats {
-		for _, c := range settings.Game.Cheats {
+		for _, c := range facts.Cheats {
 			if c.Name == name && turnsAFace(rules, c.Name) {
 				out = append(out, c)
 			}
@@ -765,7 +766,7 @@ func (w *work) checkTurn(member, move string, index, face int) error {
 	if err == nil {
 		return nil
 	}
-	sides := w.data.Settings.Game.Rules.Sides
+	sides := factsOf(w.data.Settings.Game).Rules.Sides
 	switch {
 	case errors.Is(err, pieces.ErrBadPick):
 		rolled, rerr := w.rolledFaces(member)

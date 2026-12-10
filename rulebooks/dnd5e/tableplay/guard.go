@@ -121,7 +121,7 @@ func (w *work) playOn(ctx context.Context, roller Roller) error {
 	if w.data.Settings.Game.pieceless() {
 		return w.playAuthored(ctx)
 	}
-	rules := w.data.Settings.Game.Rules
+	rules := factsOf(w.data.Settings.Game).Rules
 	defer func() { w.rolling = "" }()
 	for {
 		hand, err := w.table.Hand()
@@ -207,7 +207,7 @@ func (w *work) playOn(ctx context.Context, roller Roller) error {
 // the best two, turns nothing. Then the cup comes up and the keep is made.
 // A turn is decided here and never at the roll.
 func (w *work) resume(ctx context.Context) error {
-	rules := w.data.Settings.Game.Rules
+	rules := factsOf(w.data.Settings.Game).Rules
 	hand, err := w.table.Hand()
 	if err != nil {
 		return fmt.Errorf("tableplay: %w", err)

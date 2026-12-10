@@ -262,7 +262,8 @@ func CheckAnswer(game Game, raw json.RawMessage) error {
 // of the die).
 func checkMake(game Game, move string, rule MakeRule) error {
 	settings := Settings{Game: game}
-	for _, c := range game.Cheats {
+	facts := factsOf(game)
+	for _, c := range facts.Cheats {
 		settings.Cheats = append(settings.Cheats, c.Name)
 	}
 	rules, err := rulesOf(settings)
@@ -270,7 +271,7 @@ func checkMake(game Game, move string, rule MakeRule) error {
 		return fmt.Errorf("%w: game %q cannot be played: %s", ErrBadAnswer, game.ID, err.Error())
 	}
 
-	return checkMakeAgainst(rules.Verbs, game.ID, game.Rules.Sides, move, rule)
+	return checkMakeAgainst(rules.Verbs, game.ID, facts.Rules.Sides, move, rule)
 }
 
 // checkMakeAgainst is checkMake over the verbs of a game's rules.

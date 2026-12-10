@@ -200,7 +200,7 @@ func NewSitting(_ context.Context, in *NewSittingInput) (*NewSittingOutput, erro
 // checkSettings refuses settings the table cannot be played from.
 func checkSettings(s Settings) error {
 	if !s.Game.pieceless() {
-		if _, err := tablegame.New(&tablegame.NewInput{Rules: s.Game.Rules}); err != nil {
+		if _, err := tablegame.New(&tablegame.NewInput{Rules: factsOf(s.Game).Rules}); err != nil {
 			return fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
 		}
 	}

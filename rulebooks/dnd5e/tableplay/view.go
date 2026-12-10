@@ -395,7 +395,7 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 		if _, err := playableMove(data.Settings, name); data.Settings.Game.pieceless() && err == nil {
 			move.Sends = movePlay
 		}
-		if cheat, ok := cheatNamed(data.Settings.Game, name); ok && turnsAFace(rules, name) {
+		if cheat, ok := factsOf(data.Settings.Game).cheatNamed(name); ok && turnsAFace(rules, name) {
 			if !slices.ContainsFunc(allowed, func(c Cheat) bool { return c.Name == cheat.Name }) {
 				continue
 			}
@@ -469,7 +469,7 @@ func buildView(data SittingData, table *handplay.Table, purses map[string]int, w
 	if data.Settings.Game.Cup {
 		// A table plays its game as written: it lists no cheat, and allows each
 		// face-turning move the game has.
-		v.Cheats = slices.Clone(data.Settings.Game.Cheats)
+		v.Cheats = slices.Clone(factsOf(data.Settings.Game).Cheats)
 	}
 	for _, seat := range data.Seats {
 		member := string(seat)
