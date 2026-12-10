@@ -189,8 +189,18 @@ func badFaceWords(sitting tableplay.SittingData) string {
 // NAMED (move), or of the table's one allowed cheat when it named none: with two
 // cheats the limits differ and the number must be the named one's.
 func turnLimitWords(sitting tableplay.SittingData, move string) string {
-	if move == "" && len(sitting.Settings.Cheats) == 1 {
-		move = sitting.Settings.Cheats[0]
+	if move == "" {
+		allowed := sitting.Settings.Cheats
+		if len(allowed) == 0 { // no list written: the game's own turn cheats
+			for _, cheat := range sitting.Settings.Game.Cheats {
+				if cheat.Kind == "turn" {
+					allowed = append(allowed, cheat.Name)
+				}
+			}
+		}
+		if len(allowed) == 1 {
+			move = allowed[0]
+		}
 	}
 	for _, cheat := range sitting.Settings.Game.Cheats {
 		if cheat.Kind == "turn" && cheat.UsesPerHand > 0 && cheat.Name == move {
