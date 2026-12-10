@@ -466,6 +466,11 @@ func buildView(data SittingData, table *handplay.Table, purses map[string]int, w
 			}
 		}
 	}
+	if data.Settings.Game.Cup {
+		// A table plays its game as written: it lists no cheat, and allows each
+		// face-turning move the game has.
+		v.Cheats = slices.Clone(data.Settings.Game.Cheats)
+	}
 	for _, seat := range data.Seats {
 		member := string(seat)
 		sv := SeatView{Member: member, SittingOut: slices.Contains(data.SittingOut, member)}
