@@ -206,7 +206,7 @@ func newBehaviorRuntimeFor(in *BehaviorInput, progress *behavior.ComposerData, s
 		if err := checkListSenders(&spec, &bound, senders); err != nil {
 			return nil, err
 		}
-		if err := checkPickBeats(&spec, bound.Lists, picks, moments); err != nil {
+		if err := checkPickBeats(&spec, bound.Lists, picks, moments, senders, creature); err != nil {
 			return nil, err
 		}
 		// A GUARD THAT READS THE BEAT reads one that carries it
@@ -300,17 +300,18 @@ func (b *behaviorRuntime) toData() *BehaviorData {
 // checkPickBeats refuses a `pick` that its beat does not carry out. A world
 // beat may pick only where the table says so ([MachineWords]), and only from a
 // list that answers to the world; a sender's moment may pick only if its
-// sender says it carries the answer out ([BeatWord.Picks]), and only from a
-// list that answers to that sender. Refused at the site, never dropped at run
+// sender says it carries the answer out ([BeatWord.Picks], which its [MomentPickers]
+// hook may refuse for the creature being checked), and only from a list that answers to
+// that sender. Refused at the site, never dropped at run
 // time (rpg-project#1583, "The sender").
-func checkPickBeats(spec *behavior.InstanceSpec, lists map[behavior.AnswerKey]SenderName, picks []string, moments map[string]BeatWord) error {
+func checkPickBeats(spec *behavior.InstanceSpec, lists map[behavior.AnswerKey]SenderName, picks []string, moments map[string]BeatWord, senders SenderSet, creature MemberID) error {
 	for _, name := range slices.Sorted(maps.Keys(spec.Recipe.States)) {
 		for index, transition := range spec.Recipe.States[name].Transitions {
 			for j, act := range transition.Do {
 				if act.Pick == "" {
 					continue
 				}
-				if why := pickRefusal(transition.On, behavior.AnswerKey(act.Pick), lists, picks, moments); why != "" {
+				if why := pickRefusal(transition.On, behavior.AnswerKey(act.Pick), lists, picks, moments, senders, creature); why != "" {
 					return fmt.Errorf("behaviors %q %w", spec.ID, &StepRefusal{State: name, Transition: index,
 						Leaf:    []machine.Segment{{Name: "do", Index: j, Indexed: true}},
 						Message: why})
@@ -322,12 +323,26 @@ func checkPickBeats(spec *behavior.InstanceSpec, lists map[behavior.AnswerKey]Se
 }
 
 // pickRefusal is why a step on beat may not pick list, or "" when it may.
-func pickRefusal(on machine.Beat, list behavior.AnswerKey, lists map[behavior.AnswerKey]SenderName, picks []string, moments map[string]BeatWord) string {
+func pickRefusal(on machine.Beat, list behavior.AnswerKey, lists map[behavior.AnswerKey]SenderName, picks []string, moments map[string]BeatWord, senders SenderSet, creature MemberID) string {
 	owner := lists[list]
 	if owner == "" {
 		owner = SenderWorld
 	}
 	if moment, ok := moments[string(on)]; ok {
+		// A SENDER THAT SAYS, PER CREATURE, WHETHER A MOMENT PICKS may only NARROW
+		// the word ([MomentPickers]): it is asked only when the word picks, and may
+		// refuse the pick for a creature, in its own words. A word that does not pick
+		// stays not picking whatever the hook says, because the runtime ([Land]) decides
+		// by the word and a pick accepted here would never be carried out.
+		if moment.Picks {
+			if picks, why, asked := momentPicksFor(senders, moment.Sender, string(on), creature); asked && !picks {
+				if why == "" {
+					return fmt.Sprintf("the moment %q does not pick for %s", on, creature)
+				}
+
+				return fmt.Sprintf("the moment %q does not pick for %s: %s", on, creature, why)
+			}
+		}
 		switch {
 		case !moment.Picks:
 			return fmt.Sprintf("the moment %q is not carried out by %s: a step on it may not pick", on, moment.Sender)
@@ -636,6 +651,37 @@ func rowsAskNoted(rows []Answer) bool {
 	}
 
 	return false
+}
+
+// MomentPickers is the optional hook of a [Sender]: it says, for one creature,
+// whether a moment of its own picks for him, and when it does not, why, in the
+// sender's own words. IT MAY ONLY NARROW: it is asked only for a moment whose word
+// picks ([BeatWord.Picks]), and a word that does not pick stays not picking whatever
+// the hook says (the runtime decides by the word). A sender that does not implement
+// it is judged by each moment's word. A live saved run is judged again when it loads,
+// so a creature whose machine already picks on a moment the hook now refuses fails to
+// load ([ErrBadMember]). The encounter knows no table: it asks.
+type MomentPickers interface {
+	MomentPicks(moment string, creature MemberID) (picks bool, why string)
+}
+
+// momentPicksFor asks the sender, when it has the hook and the creature is known;
+// asked is false when it was not asked.
+func momentPicksFor(senders SenderSet, name SenderName, moment string, creature MemberID) (picks bool, why string, asked bool) {
+	if creature == "" {
+		return false, "", false
+	}
+	sender, ok := senders.Of(name)
+	if !ok {
+		return false, "", false
+	}
+	hook, ok := sender.(MomentPickers)
+	if !ok {
+		return false, "", false
+	}
+	picks, why = hook.MomentPicks(moment, creature)
+
+	return picks, why, true
 }
 
 // RetiredNumbers is the optional hook of a [Sender]: it says what a number it
