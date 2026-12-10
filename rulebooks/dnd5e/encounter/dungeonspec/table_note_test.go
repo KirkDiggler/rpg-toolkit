@@ -28,9 +28,10 @@ const caughtStates = `        in-hall:
 // caughtTables is the table block a site declares, with caught the lines
 // written under the table (empty for none).
 func caughtTables(caught string) string {
-	return "\ngames:\n  ladys-favor:\n    name: Lady's Favor\n    dice: 5\n    sides: 6\n    keepAtLeast: 1\n" +
-		"    faceScores: [1, 2, 0, 4, 5, 6]\n    wins: low\n" +
-		"gameTables:\n  - id: mess-hall-table\n    name: The mess hall table\n    game: ladys-favor\n    pay: pot\n" +
+	return "\ngames:\n  ladys-favor:\n    name: Lady's Favor\n    scores:\n      pot: { shared: true }\n" +
+		"    steps:\n      - settle: { from: pot }\n    moves:\n      roll: { onYourTurn: true }\n" +
+		"    winner: { lowest: total }\n    tie: split\n" +
+		"gameTables:\n  - id: mess-hall-table\n    name: The mess hall table\n    game: ladys-favor\n    payout: pot\n" +
 		"    stake: \"2 sp\"\n" + caught + "    seats:\n      - npc: goblin-1\n        purse: \"3 gp\"\n"
 }
 
