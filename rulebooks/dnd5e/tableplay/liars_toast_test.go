@@ -45,7 +45,9 @@ func offeredTo(t *testing.T, data tableplay.SittingData, member string) []string
 	require.NoError(t, err)
 	var names []string
 	for _, m := range view.Offered {
-		names = append(names, m.Name)
+		if m.Name == toastDrink || m.Name == toastBluff { // the seat's own moves (sit out and leave are the table's)
+			names = append(names, m.Name)
+		}
 	}
 	return names
 }
@@ -97,12 +99,17 @@ func TestTheToastIsListedAndBuiltFromTheContestsWordsAndTwoMoves(t *testing.T) {
 		for _, m := range r.Play.Moves {
 			out = append(out, m.OnTurn, m.Ask.Kind, m.OutBelow != "", m.Sets != "")
 		}
-		return append(out, r.Play.On, r.Play.Winner, r.Play.Tie, len(r.Verbs), len(r.Pieces.Sources))
+		return append(out, r.Play.Winner, r.Play.Tie, len(r.Verbs), len(r.Pieces.Sources))
 	}
 	toast, contest := words(g.Authored), words(c.Authored)
 	assert.Equal(t, len(contest)+4, len(toast), "one more move, and nothing else new")
-	assert.Equal(t, contest[:len(contest)-5], toast[:len(contest)-5], "the steps and the first move are the contest's, word for word")
-	assert.Equal(t, contest[len(contest)-5:], toast[len(toast)-5:], "and so are its effects, winner, tie and no pieces")
+	assert.Equal(t, contest[:len(contest)-4], toast[:len(contest)-4], "the steps and the first move are the contest's, word for word")
+	assert.Equal(t, contest[len(contest)-4:], toast[len(toast)-4:], "and so are its winner, tie and no pieces")
+	kinds := map[string]string{}
+	for _, e := range g.Authored.Play.On {
+		kinds[e.Move] = e.Request.Kind
+	}
+	assert.Equal(t, map[string]string{toastDrink: tableplay.KindGiveStatus, toastBluff: tableplay.KindGiveStatus}, kinds, "a failed save of either move gives the status")
 }
 
 func TestOnHisGoASeatIsOfferedDrinkAndBluffByNameInThatOrder(t *testing.T) {
