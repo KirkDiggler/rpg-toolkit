@@ -144,31 +144,37 @@ sequenceDiagram
     participant M as his machine and row
     participant K as tableplay checks
 
+    P->>P: past maxGoAskings (20, a placeholder of ours) he is folded
     P->>T: Tell(guard, turn, Asks: true)
     T->>L: Land(creature, sender table, moment table-turn, numbers)
     L->>M: the machine steps on table-turn
     M->>M: a step picks the list, a row is open or none is
     M-->>L: the row's answer bytes, unread
     L-->>T: LandOutput Answered, Answer
-    T-->>P: Told{Answer}
+    T-->>P: Told{Answer} or Told{CannotAct}
+    opt he cannot act
+        P->>P: he is folded
+    end
     P->>K: answerFor reads and judges the row against the game
-    K->>K: chosenFrom then firstMakeable: offered now, Play accepts it, the host would make its changes
+    K->>K: chosenFrom: guardMakes, offered now, then firstMakeable
     alt the move can be made now
         K-->>P: the move
     else no row, or it cannot be made now
         K-->>P: defaultMove, the first move the game lists that he can make, and the record says so
     end
-    P->>P: playAsk, the one path a player's Play uses, then asked again while it is his go
+    P->>P: playAsk, and doEffects when the failed ask put him out
+    P->>P: asked again while it is his go
 ```
 
 What each hop is, and where:
-- **1: the table asks.** `playAuthored` (`tableplay/guard.go`) calls `tell` (`tableplay/tell.go`) with `asks` true when `Moment.AsksAt` (`tableplay/moments.go`) says the moment asks at his game: `turn` at a game with no pieces, `dealt` and `rolled` at a game of pieces.
-- **2: the session carries it.** `tableTeller.Tell` (`session/table_teller.go`) lands the moment on his creature through `Encounter.Land` (`encounter/land.go`). A creature that cannot step is the answer `cannot act`, never an error.
+- **0-1: the table asks.** `playAuthored` (`tableplay/guard.go`) counts his askings first: past `maxGoAskings` he is folded (`folded: his go did not end after 20 askings`). It then calls `tell` (`tableplay/tell.go`) with `asks` true: at a game with no pieces the turn asks. `Moment.AsksAt` (`tableplay/moments.go`) states the same rule for the session's site check, which asks it per creature; the table itself never calls it.
+- **2: the session carries it.** `tableTeller.Tell` (`session/table_teller.go`) lands the moment on his creature through `Encounter.Land` (`encounter/land.go`). A creature that cannot step is the answer `cannot act`, never an error, and the table folds him.
 - **3-5: his machine steps.** `Land` steps the machine on the moment (a transition `on: table-turn` fires on every asking), and a step that picks a list opens a row. The answer is the row's bytes, which the encounter never reads.
 - **6-7: the answer comes back** as `LandOutput.Answer` and then `Told.Answer`.
-- **8-9: the table judges.** `answerFor` (`tableplay/tell.go`) reads the row and judges it against the game with `CheckAnswer` (`tableplay/answer.go`). `chosenFrom` and `firstMakeable` (`tableplay/guard.go`) run the checks the default runs. A row that is illegal for the game never gets here: the site refused it when it loaded.
+- **8-9: the table judges.** `answerFor` (`tableplay/tell.go`) reads the row and judges it against the game with `CheckAnswer` (`tableplay/answer.go`). `chosenFrom` and `firstMakeable` (`tableplay/guard.go`) run the checks the default runs, beginning with `guardMakes` (made on a turn, moves no piece). A row that is illegal for the game never gets here: the site refused it when it loaded. If one does arrive (a row the check would refuse, in a run saved before the check existed), `answerFor` refuses it with `ErrBadAnswer` and the PLAYER's move fails.
 - **10-11: the move, or the default.** With no answer, or a move he cannot make right now, `defaultMove` makes the first move the game lists. The record keeps `skipped <move>: <why>` and `played the default: <move>` as record-only `moved` steps (`noteMoved`).
-- **12: the move is made** through `playAsk` (`tableplay/play.go`), the path a player's `Play` uses.
+- **12: the move is made** through `playAsk` (`tableplay/play.go`), the path a player's `Play` uses, and a failed save that put him out gives the game's status (`doEffects`, `tableplay/status.go`).
+- **13: asked again** while it is still his go, as a player would move again.
 
 Which moments a step may pick on is judged when the site loads, per creature, from the game he sits at: the encounter asks the sender (`encounter.MomentPickers`, `encounter/behavior.go`) and the session's `tableSender.MomentPicks` (`session/senders.go`) answers from his game. The encounter knows no table. A live saved run is judged again when it loads, so a seat whose machine picks on a moment his game never asks fails to load.
 
@@ -179,7 +185,7 @@ An author may name the pot, the hand, the button and the turn (`games.<id>.words
 - **The compiler** reads `words` into `CompiledWrittenGame.Words` and refuses a name it cannot carry (`dungeonspec/written_game_check.go`).
 - **The session** marshals the compiled game and `tableplay.WrittenGame` reads `words` into `Game.Words` (`tableplay/settings.go`, `Forms`), the table refusing the same names again (`checkWords`, at every door). The words are saved with the game and left out of the saved bytes when none are written.
 - **The view** carries them: `ViewOf` and `ViewFor` carry the game, so a seat, a bystander and a step's view read the same words.
-- **The session's sentences** say the game's word where they said "hand" or "turn" (`gameWord`, `session/table_game_words.go`): a refusal reads "A round is being played" instead of "A hand is being played". A name that starts a line has its first lower-case letter capitalised, and is otherwise left as written. The pot and the button appear in no refusal sentence of the session.
+- **The session's sentences**, its refusals and the called-off line, say the game's word where they said "hand" or "turn" (`gameWord`, `session/table_game_words.go`): a refusal reads "A round is being played" instead of "A hand is being played", and a hand called off by a fight reads "The round was called off: someone at the table is in a fight." A name that starts a line has its first lower-case letter capitalised, and is otherwise left as written. The pot and the button appear in no refusal sentence of the session.
 - **The wire and the screen** are the carry-out batch and are not in this repository.
 
 ## Who owns what
