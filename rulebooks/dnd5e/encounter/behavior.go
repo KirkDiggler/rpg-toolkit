@@ -638,6 +638,13 @@ func rowsAskNoted(rows []Answer) bool {
 	return false
 }
 
+// RetiredNumbers is the optional hook of a [Sender]: it says what a number it
+// no longer hands became ("" for a name it never handed), so a row that asks the
+// old name is told what to write instead of that the sender does not hand it.
+type RetiredNumbers interface {
+	RetiredNumber(name string) string
+}
+
 // checkNumberRows refuses a row that asks a `number` its list's sender does not
 // hand: a condition is refused in a list where nothing could ever make it true.
 // The world hands no numbers (a number is a sender's notice, handed to a
@@ -652,6 +659,14 @@ func checkNumberRows(spec *behavior.InstanceSpec, key AnswerKey, rows []Answer, 
 			return nil
 		}
 		if w.Number != nil && !slices.Contains(handed, w.Number.Name) {
+			// A number the sender used to hand says what it became, before the
+			// generic refusal: a retired name is not one it never handed.
+			if retired, ok := sender.(RetiredNumbers); ok {
+				if hint := retired.RetiredNumber(w.Number.Name); hint != "" {
+					return fmt.Errorf("behaviors %q: the list %q has a row that asks `number: %s`, which is retired: %s: %w",
+						spec.ID, key, w.Number.Name, hint, ErrBadAnswer)
+				}
+			}
 			if sender.Name() == SenderWorld {
 				return fmt.Errorf("behaviors %q: the list %q has a row that asks `number: %s`, and the world hands no numbers, so it could never be true: "+
 					"a number is handed by a sender, in a list that states one (`from: <sender>`): %w", spec.ID, key, w.Number.Name, ErrBadAnswer)
