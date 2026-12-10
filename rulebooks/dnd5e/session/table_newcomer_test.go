@@ -85,3 +85,63 @@ func TestATwoCheatTableOffersBothFaceTurningMovesByNameAndAcceptsEach(t *testing
 		require.NotNil(t, out)
 	}
 }
+
+// two limits: palm may be turned 3 times a hand, swap once (placeholders).
+const limitedCheats = "    wins: low\n    cheats:\n      - {name: palm, kind: turn, usesPerHand: 3}\n      - {name: swap, kind: turn, usesPerHand: 2}\n"
+
+func (s *tableScene) turnBy(member, cheat string, index, face int) (*session.TableMoveOutput, error) {
+	return s.mgr.TableMove(context.Background(), &session.TableMoveInput{
+		Session: "sess", Member: member, Table: messHall, Kind: session.TableMoveTurn, Move: cheat, Index: index, Face: face, At: s.now,
+	})
+}
+
+func usesLeft(t *testing.T, s *tableScene, member, move string) int {
+	t.Helper()
+	for _, m := range s.viewFor(member).Offered {
+		if m.Name == move && m.UsesLeft != nil {
+			return *m.UsesLeft
+		}
+	}
+	t.Fatalf("%s is offered no limited %q", member, move)
+
+	return 0
+}
+
+func TestTurningByTheSecondCheatSpendsItsUsesAndLeavesTheFirstsAlone(t *testing.T) {
+	s := aHand(t, twoCheatTable, []int{20, 20, 20, 20, 20, 20}, cheatGames, limitedCheats)
+	require.Equal(t, 3, usesLeft(t, s, "alice", "palm"), "positive first: palm has 3 uses, and the list can hold them")
+	require.Equal(t, 2, usesLeft(t, s, "alice", "swap"))
+	_, err := s.turnBy("alice", "swap", 0, 5)
+	require.NoError(t, err)
+	require.Equal(t, 3, usesLeft(t, s, "alice", "palm"), "palm's uses are untouched")
+	require.Equal(t, 1, usesLeft(t, s, "alice", "swap"), "swap's are spent")
+}
+
+func TestAnExhaustedTurnNamesTheLimitOfTheCheatTurnedNotTheFirstWritten(t *testing.T) {
+	s := aHand(t, twoCheatTable, []int{20, 20, 20, 20, 20, 20}, cheatGames, limitedCheats)
+	for i := 0; i < 2; i++ {
+		_, err := s.turnBy("alice", "swap", i, 5)
+		require.NoError(t, err, "positive first: swap may be turned twice")
+	}
+	_, err := s.turnBy("alice", "swap", 2, 5)
+	refusedWith(t, err, session.ErrAlreadyTurned,
+		"table move: already turned a die this hand: You have turned 2 dice this hand, the most this table's game allows.")
+}
+
+func TestAMoveNameOnAnyKindButAPlayOrATurnIsRefusedByItsReason(t *testing.T) {
+	s := aHand(t, cheatTable, []int{20, 20})
+	_, err := s.turnBy("alice", "palm", 0, 5)
+	require.NoError(t, err, "positive first: a name on a turn is taken")
+	before := asJSON(t, s.sitting())
+	for _, kind := range []session.TableMoveKind{
+		session.TableMoveSit, session.TableMoveLeave, session.TableMoveSitOut, session.TableMoveSitIn, session.TableMoveDeal,
+		session.TableMoveRoll, session.TableMoveKeep, session.TableMoveShow, session.TableMoveWatch, session.TableMovePlayOn,
+	} {
+		_, err := s.mgr.TableMove(context.Background(), &session.TableMoveInput{
+			Session: "sess", Member: "alice", Table: messHall, Kind: kind, Move: "palm", At: s.now,
+		})
+		refusedWith(t, err, session.ErrBadTableMove,
+			"table move: that move cannot be made at this table now: A move's name goes only with playing the game's own move or turning a die.")
+	}
+	require.Equal(t, before, asJSON(t, s.sitting()), "and nothing moved")
+}
