@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
@@ -59,11 +61,26 @@ type Game struct {
 	// Zero means the game has no beat: a Show is accepted at once and is never slow.
 	RollBeatSeconds int `json:"roll_beat_seconds,omitempty"`
 
+	// Words are the author's names for the table's things (the pot, the hand, the
+	// button, the turn), carried as written: the table derives no plural, article or
+	// capital from a name. They are public, so every view carries them with the game.
+	// A game that writes none carries none, and its saved bytes have no `words` key.
+	Words map[string]Forms `json:"words,omitempty"`
+
 	// Authored is the game the site wrote, built by [WrittenGame]. A game of pieces
 	// is played by the table's cup rules, one with none by its own steps. The table
 	// reads it as it reads any game: its dice, its moves that turn a face and its
 	// scores are all read off it, and none is stored beside it.
 	Authored *GameRules `json:"authored,omitempty"`
+}
+
+// Forms are the author's forms of one word: One as it reads mid-line, Many as its
+// plural and A as it follows "a" or "an" (written whole: "a round"). The pot, the
+// button and the turn take One only; the hand takes all three.
+type Forms struct {
+	One  string `json:"one,omitempty"`
+	Many string `json:"many,omitempty"`
+	A    string `json:"a,omitempty"`
 }
 
 // hasPieces says the written game keeps pieces: the table plays it by its cup rules.
@@ -243,6 +260,7 @@ func cloneSettings(s Settings) Settings {
 
 func cloneGame(g Game) Game {
 	g.Slots = slices.Clone(g.Slots)
+	g.Words = maps.Clone(g.Words)
 	if g.Authored != nil {
 		authored := g.Authored.Clone()
 		g.Authored = &authored
@@ -329,4 +347,99 @@ func clonePlay(p handplay.Data) handplay.Data {
 		p.Clock = &c
 	}
 	return p
+}
+
+// The things a game may name: the table's own nouns. Each is a key of [Game.Words].
+const (
+	wordPot    = "pot"
+	wordHand   = "hand"
+	wordButton = "button"
+	wordTurn   = "turn"
+)
+
+// checkWords refuses, by name and with what to write, a game's words the table cannot
+// carry: a thing it does not name; a form a thing does not take (the pot, the button and
+// the turn take `one` only); a form that is blank or starts or ends with white space; a
+// thing with no `one`; a hand with no `many` or no `a`; a `one` or `many` that begins with
+// an article (the table's sentence keeps its own); and an `a` that does not begin with a
+// lower-case "a " or "an ". It judges only; the forms are carried as the author wrote
+// them, and none is derived from another.
+func checkWords(words map[string]Forms) error {
+	things := []string{wordButton, wordHand, wordPot, wordTurn}
+	for _, thing := range slices.Sorted(maps.Keys(words)) {
+		forms := words[thing]
+		if !slices.Contains(things, thing) {
+			return fmt.Errorf("the game's words name %q, and the things a game names are button, hand, pot and turn: remove it", thing)
+		}
+		if thing != wordHand {
+			for _, form := range []struct{ key, word string }{{"many", forms.Many}, {"a", forms.A}} {
+				if form.word != "" {
+					return fmt.Errorf("the game's word for the %s writes `%s`, and the %s takes `one` only: remove it", thing, form.key, thing)
+				}
+			}
+		}
+		for _, form := range []struct{ key, word string }{{"one", forms.One}, {"many", forms.Many}, {"a", forms.A}} {
+			if slices.ContainsFunc([]rune(form.word), func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }) {
+				return fmt.Errorf("the game's `%s` form for the %s, %q, holds a character that cannot be shown (a line break, a tab, a zero-width space or the like): write plain letters", form.key, thing, form.word)
+			}
+			if form.key == "a" {
+				continue // judged after its article, below
+			}
+			switch {
+			case form.word != "" && strings.TrimSpace(form.word) == "":
+				return fmt.Errorf("the game's `%s` form for the %s is blank: write the word, or leave the form out", form.key, thing)
+			case form.word != strings.TrimSpace(form.word):
+				return fmt.Errorf("the game's `%s` form for the %s, %q, has white space at its start or end: write the word with none", form.key, thing, form.word)
+			}
+		}
+		if forms.One == "" {
+			return fmt.Errorf("the game's word for the %s has no `one`: write `%s: { one: <word> }`", thing, thing)
+		}
+		if thing == wordHand {
+			var missing []string
+			if forms.Many == "" {
+				missing = append(missing, "`many`")
+			}
+			if forms.A == "" {
+				missing = append(missing, "`a`")
+			}
+			if len(missing) > 0 {
+				return fmt.Errorf("the game's word for the hand is written without %s: write `hand: { one: <word>, many: <plural>, a: <the word after \"a\", as \"a round\"> }`", strings.Join(missing, " and "))
+			}
+		}
+		for _, form := range []struct{ key, word string }{{"one", forms.One}, {"many", forms.Many}} {
+			if beginsWithArticle(form.word) {
+				return fmt.Errorf("the game's word %q for the %s begins with an article, and the table's sentence keeps its own: write the bare noun in `%s`", form.word, thing, form.key)
+			}
+		}
+		if forms.A != "" {
+			rest, ok := strings.CutPrefix(forms.A, "a ")
+			if !ok {
+				rest, ok = strings.CutPrefix(forms.A, "an ")
+			}
+			switch {
+			case !ok:
+				return fmt.Errorf("the game's `a` form for the %s, %q, does not begin with a lower-case \"a \" or \"an \": write the word as it follows an article, as \"a round\"", thing, forms.A)
+			case strings.TrimSpace(rest) == "":
+				return fmt.Errorf("the game's `a` form for the %s, %q, has no word after its article: write the word as it follows an article, as \"a round\"", thing, forms.A)
+			case rest != strings.TrimSpace(rest):
+				return fmt.Errorf("the game's `a` form for the %s, %q, has white space after its article beyond the one space, or at its end: write the word as \"a round\"", thing, forms.A)
+			case beginsWithArticle(rest):
+				return fmt.Errorf("the game's `a` form for the %s, %q, has a second article after its article: write the bare noun after the one article, as \"a round\"", thing, forms.A)
+			}
+		}
+	}
+
+	return nil
+}
+
+// beginsWithArticle says a word's first word is "the", "a" or "an", in any case. It is a
+// check only: no word is changed by it.
+func beginsWithArticle(word string) bool {
+	first := strings.Fields(word)
+	if len(first) == 0 {
+		return false
+	}
+
+	return slices.Contains([]string{"the", "a", "an"}, strings.ToLower(first[0]))
 }

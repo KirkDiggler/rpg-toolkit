@@ -19,6 +19,9 @@
 // real dice come from. The host applies each WalletChange to the player's
 // sheet; the table never touches a sheet.
 //
+// The game's own names for the pot, the hand, the button and the turn ([Game.Words])
+// are carried as written to every view; the table derives nothing from a name.
+//
 // A table plays a WRITTEN game ([Game.Authored], a [GameRules]): the game's own
 // steps, moves and scores, read as they stand. A game of pieces is played by the
 // table's cup code and a game with none by its written steps alone; README.md
