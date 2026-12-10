@@ -32,8 +32,9 @@ type View struct {
 	// fills (the pot) is left out: it is Hand.Pot. Between hands the list is the
 	// last result's Scores: the count the hand closed on, until the next deal
 	// starts the new count. The dice game lists none. A game's scores are
-	// public: every seat and a bystander read the same list. It is a read, not
-	// saved: no sitting's data or hash holds it.
+	// public: every seat and a bystander read the same list. While a hand is
+	// open it is a read, not saved; between hands it is the saved result's list,
+	// which a contest sitting's data (and so its hash) holds.
 	Scores []ScoreView `json:"scores,omitempty"`
 
 	// Cheats are the game's cheats this table allows, resolved by name to the
