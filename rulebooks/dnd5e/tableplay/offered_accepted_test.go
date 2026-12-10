@@ -385,16 +385,24 @@ const minPointsPerKind = 3
 
 var walkSeeds = []uint32{1, 2, 3, 5, 6, 13, 16, 21, 4, 7}
 
-func TestWhatTheTableOffersItAccepts(t *testing.T) {
-	seen := reached{}
-	turnPairsTried, turnPairsTaken, stuckTableChecks = 0, 0, 0
-	sweptTurns = map[string]bool{}
-	sweptCups = map[int]bool{}
-	for _, seed := range walkSeeds {
+// The walk is split into top-level tests of two seeds each, so each stays well under the
+// test budget under -race (rpg-project#1702; the one test took 10.8 s to 11.2 s there).
+// The groups run in this order and share the walk's counters, exactly as the one walk
+// did: a seed is walked the same, and a turn sweep a seed shares with an earlier one is
+// skipped the same. WHAT EACH POINT IS CHECKED FOR is unchanged (agree); the aggregate
+// claims about the whole walk are TestTheOfferWalksReachedEveryKind, below the groups.
+var (
+	walkSeen   = reached{}
+	walkGroups int
+)
+
+func walkTheOffers(t *testing.T, seeds ...uint32) {
+	t.Helper()
+	for _, seed := range seeds {
 		w := newSeatsWalker(t, seed)
 		for op := 0; op < 30; op++ {
 			label := fmt.Sprintf("seed %d op %d", seed, op)
-			seen.note(t, w.data)
+			walkSeen.note(t, w.data)
 			agree(t, w.data, label, seed*1000+uint32(op))
 			if t.Failed() {
 				t.FailNow()
@@ -402,6 +410,28 @@ func TestWhatTheTableOffersItAccepts(t *testing.T) {
 			w.move()
 		}
 	}
+	walkGroups++
+}
+
+func TestWhatTheTableOffersItAcceptsSeeds1And2(t *testing.T) {
+	turnPairsTried, turnPairsTaken, stuckTableChecks = 0, 0, 0
+	sweptTurns = map[string]bool{}
+	sweptCups = map[int]bool{}
+	walkSeen = reached{}
+	walkTheOffers(t, walkSeeds[0:2]...)
+}
+func TestWhatTheTableOffersItAcceptsSeeds3And5(t *testing.T)   { walkTheOffers(t, walkSeeds[2:4]...) }
+func TestWhatTheTableOffersItAcceptsSeeds6And13(t *testing.T)  { walkTheOffers(t, walkSeeds[4:6]...) }
+func TestWhatTheTableOffersItAcceptsSeeds16And21(t *testing.T) { walkTheOffers(t, walkSeeds[6:8]...) }
+func TestWhatTheTableOffersItAcceptsSeeds4And7(t *testing.T)   { walkTheOffers(t, walkSeeds[8:10]...) }
+
+// TestTheOfferWalksReachedEveryKind is what the whole walk must have reached, over the
+// groups above (it needs all of them: run alone it says so and skips).
+func TestTheOfferWalksReachedEveryKind(t *testing.T) {
+	if walkGroups != 5 {
+		t.Skipf("only %d of the 5 walk groups ran before this: run the package's tests together", walkGroups)
+	}
+	seen := walkSeen
 	t.Logf("points per kind: %v", map[string]int(seen))
 	for _, kind := range []string{
 		"between hands", "a go to roll", "a roll under the cup", "a guard's roll waiting under his cup", "a roll under the cup with a real beat", "a roll showing, to keep",
@@ -415,7 +445,6 @@ func TestWhatTheTableOffersItAccepts(t *testing.T) {
 	require.Greater(t, turnPairsTried, turnPairsTaken, "the walks also tried turns the table refuses")
 	require.GreaterOrEqual(t, len(sweptCups), 3, "the turn sweep covered a cheat offered with at least three cup sizes: %v", sweptCups)
 	t.Logf("turns tried: %d, taken: %d", turnPairsTried, turnPairsTaken)
-	t.Logf("points looked at: %v", map[string]int(seen))
 }
 
 // seatsWalker plays a seeded table with every verb, accepted or not, to reach
