@@ -53,12 +53,3 @@ func AnyMade(data SittingData) bool {
 
 	return false
 }
-
-// CountRulesBuilds counts every build of a table's rules until the returned
-// function is called, for the test that a verb builds them once.
-func CountRulesBuilds() (builds func() int, stop func()) {
-	n := 0
-	onRulesBuilt = func() { n++ }
-
-	return func() int { return n }, func() { onRulesBuilt = nil }
-}

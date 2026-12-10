@@ -87,9 +87,6 @@ func engineAt(at time.Time) time.Time {
 // The cup's wait is 0 (ruling A): the beat stays the table's rule on a
 // player's own Show, judged on Cup.RolledAt, and a guard's nudge ([PlayOn]).
 func rulesOf(s Settings) (handplay.Rules, error) {
-	if onRulesBuilt != nil {
-		onRulesBuilt()
-	}
 	if s.Game.Cup {
 		return cupRules(s)
 	}
@@ -256,10 +253,6 @@ func cupRules(s Settings) (handplay.Rules, error) {
 
 	return rules, nil
 }
-
-// onRulesBuilt is called at every build of a table's rules, for the test that
-// counts them; nil outside it.
-var onRulesBuilt func()
 
 // skillAsk is the ask of a roll of a skill, as the dice table's moves write it: a
 // skill_check, and the skill's id in the body.
