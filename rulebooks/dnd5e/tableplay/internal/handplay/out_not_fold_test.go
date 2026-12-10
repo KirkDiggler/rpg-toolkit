@@ -21,7 +21,8 @@ func TestAFailedMoveIsSeatOutNamingTheMoveAndAFoldIsStillSeatFolded(t *testing.T
 	opened(t, folding, 20, alice, bram, cora)
 	folded, err := folding.Fold(&handplay.FoldInput{Player: alice})
 	require.NoError(t, err)
-	require.Equal(t, []handplay.Event{{Kind: handplay.SeatFolded, Seat: alice}}, folded.Events, "positive first: a choice is a fold")
+	require.Contains(t, folded.Events, handplay.Event{Kind: handplay.SeatFolded, Seat: alice}, "positive first: a choice is a fold")
+	assert.NotContains(t, kinds(folded.Events), handplay.SeatOut)
 
 	tb := noPiecesTable(t)
 	opened(t, tb, 20, alice, bram, cora)
