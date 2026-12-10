@@ -131,7 +131,9 @@ func (c *LinkedCondition) ConditionAddress() dndevents.ConditionAddress {
 }
 
 // IsCoordinatorRecord reports whether this is the coordinator's record of a
-// shared giving, whose event is the second of the giving's two with one name.
+// shared giving, whose event is one of the giving's two with one name (the
+// other is the recipient's). The coordinator's record is the keeper's
+// bookkeeping and may sit on another member than the one given the status.
 func (c *LinkedCondition) IsCoordinatorRecord() bool { return c.role == LinkedCoordinator }
 
 // ConditionOrigin returns immutable source attribution by value.

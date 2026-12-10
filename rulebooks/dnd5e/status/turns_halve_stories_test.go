@@ -78,3 +78,29 @@ func TestStoryGivenUntilARestThereIsNothingToHalve(t *testing.T) {
 		rests("Alice"),
 	)
 }
+
+const (
+	// drunkHalvedByTea and drunkHalvedByProne are Drunk, whose turns halve when
+	// its holder is given a mark (tea: a name and an ending) or a condition of
+	// the rules (prone).
+	drunkHalvedByTea   = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"turns_halve_when_given":"tea"}],"again":"ignored"}`
+	drunkHalvedByProne = `{"name":"Drunk","changes":[{"disadvantage":"saves"}],"maintenance":[{"ends_on":"rest"},{"turns_halve_when_given":"prone"}],"again":"ignored"}`
+	// tea is a mark: a name and an ending, no changes.
+	tea = `{"name":"Tea","maintenance":[{"ends_on":"rest"}]}`
+)
+
+// A MARK HALVES ONCE: what is named is a mark, and the giving is heard once.
+func TestStoryAMarkHalvesTheTurnsOnce(t *testing.T) {
+	runStory(t, "a_mark_halves_the_turns_once", "Drunk's turns halve when Alice is given tea, which is a mark (a name and an ending, no changes): 8 become 4, once.",
+		givesFor("Alice", "Drunk", drunkHalvedByTea, 0, 8),
+		gives("Alice", "Tea", tea, 0),
+	)
+}
+
+// A RULEBOOK CONDITION HALVES ONCE: what is named is a condition of the rules.
+func TestStoryARulebookConditionHalvesTheTurnsOnce(t *testing.T) {
+	runStory(t, "a_rulebook_condition_halves_the_turns_once", "Drunk's turns halve when Alice is knocked prone, a condition of the rules: 8 become 4, once.",
+		givesFor("Alice", "Drunk", drunkHalvedByProne, 0, 8),
+		givesRulebook("Alice", "prone"),
+	)
+}
