@@ -329,6 +329,16 @@ func (t *Table) PotName() string { return t.pot }
 // ScoreDefs is the scores the game declares, in declaration order: a copy.
 func (t *Table) ScoreDefs() []game.Score { return slices.Clone(t.rules.Play.Scores) }
 
+// Dealt is the players dealt into the hand the game last started, in play order,
+// out seats included: the hand's own list, which stays after the hand closes
+// until the next deal. Nil before the first deal.
+func (t *Table) Dealt() []core.EntityID {
+	if t.game == nil {
+		return nil
+	}
+	return slices.Clone(t.game.ToData().Players)
+}
+
 // Next returns what the game waits on, or ErrNotNow before the first deal.
 func (t *Table) Next() (game.Wait, error) {
 	if t.game == nil {

@@ -27,11 +27,14 @@ type View struct {
 
 	// Scores are the authored game's own scores as they stand now, in the order
 	// its definition declares them, so any game's state can be drawn: a shared
-	// score once, a per-player score once per seat still in the open hand. The
-	// score the open step fills (the pot) is left out: it is Hand.Pot. The dice
-	// game lists none, and so does a table between hands. A game's scores are
-	// public: every seat and a bystander read the same list. It is a read, not
-	// saved: no sitting's data or hash holds it.
+	// score once, a per-player score once per seat dealt into the open hand (a
+	// seat that is out keeps its count on the list). The score the open step
+	// fills (the pot) is left out: it is Hand.Pot. Between hands the list is the
+	// last result's Scores: the count the hand closed on, until the next deal
+	// starts the new count. The dice game lists none. A game's scores are
+	// public: every seat and a bystander read the same list. While a hand is
+	// open it is a read, not saved; between hands it is the saved result's list,
+	// which a contest sitting's data (and so its hash) holds.
 	Scores []ScoreView `json:"scores,omitempty"`
 
 	// Cheats are the game's cheats this table allows, resolved by name to the
@@ -433,6 +436,8 @@ func buildView(data SittingData, table *handplay.Table, purses map[string]int, w
 		if len(data.Results) > 0 {
 			last := cloneResult(data.Results[0])
 			v.Last = &last
+			// the screen holds the count the hand closed on until the next deal.
+			v.Scores = slices.Clone(last.Scores)
 		}
 		return v, nil
 	case err != nil:
@@ -471,7 +476,7 @@ func buildView(data SittingData, table *handplay.Table, purses map[string]int, w
 	}
 	v.Hand = hv
 	if data.Settings.Game.Authored != nil {
-		if v.Scores, err = scoresOf(table, hv); err != nil {
+		if v.Scores, err = scoresOf(table); err != nil {
 			return View{}, err
 		}
 	}
@@ -480,10 +485,13 @@ func buildView(data SittingData, table *handplay.Table, purses map[string]int, w
 
 // scoresOf lists the authored game's declared scores at their value now, in
 // declaration order: the pot is left out (Hand.Pot is it), a shared score is
-// listed once and a per-player score once per seat still in the hand.
-func scoresOf(table *handplay.Table, hand *HandView) ([]ScoreView, error) {
+// listed once and a per-player score once per seat dealt into the hand, out or
+// in, in play order. Whether a seat is out is on the view already (it is not
+// among Hand.Seats).
+func scoresOf(table *handplay.Table) ([]ScoreView, error) {
 	var out []ScoreView
 	pot := table.PotName()
+	dealt := table.Dealt()
 	for _, def := range table.ScoreDefs() {
 		if def.Name == pot {
 			continue
@@ -496,15 +504,25 @@ func scoresOf(table *handplay.Table, hand *HandView) ([]ScoreView, error) {
 			out = append(out, ScoreView{Name: def.Name, Value: n})
 			continue
 		}
-		for _, seat := range hand.Seats {
-			n, err := table.Score(def.Name, core.EntityID(seat.Member))
+		for _, seat := range dealt {
+			n, err := table.Score(def.Name, seat)
 			if err != nil {
 				return nil, fmt.Errorf("tableplay: %w", err)
 			}
-			out = append(out, ScoreView{Name: def.Name, Member: seat.Member, Value: n})
+			out = append(out, ScoreView{Name: def.Name, Member: string(seat), Value: n})
 		}
 	}
 	return out, nil
+}
+
+// closingScores is the scores a hand closed on, for its result: listed as
+// [scoresOf] lists them, read before the next deal puts the per-hand ones back.
+// A game that is not authored has none.
+func closingScores(data SittingData, table *handplay.Table) ([]ScoreView, error) {
+	if data.Settings.Game.Authored == nil {
+		return nil, nil
+	}
+	return scoresOf(table)
 }
 
 // carryOf is the coins the game's pot holds while no hand is open: what a split

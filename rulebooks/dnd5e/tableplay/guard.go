@@ -297,6 +297,9 @@ func (w *work) settleIfReady() error {
 	}
 	w.data.Hands++
 	result := HandResult{Hand: w.data.Hands, Pot: hand.Pot, Carry: settled.Carry}
+	if result.Scores, err = closingScores(w.data, w.table); err != nil {
+		return err
+	}
 	for _, r := range hand.Seats {
 		result.Seats = append(result.Seats, ResultSeat{
 			Member: string(r.Seat), Kept: slices.Clone(r.Kept), Done: r.Done, Total: r.Total,
