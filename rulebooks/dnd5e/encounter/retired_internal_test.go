@@ -177,3 +177,42 @@ func TestARetiredWordBehindAnUnknownMemberIsStillRefusedByReason(t *testing.T) {
 	err = json.Unmarshal([]byte(group), &BehaviorData{})
 	require.ErrorContains(t, err, "row 0.1 names a `play`", "a group's row is found too")
 }
+
+// retiringSender is a cards sender that also says what a retired number became:
+// the optional hook ([RetiredNumbers]) a sender implements so a row that asks a
+// number it no longer hands is told what to write.
+type retiringSender struct{ cardsSender }
+
+func (retiringSender) RetiredNumber(name string) string {
+	if name == "turns_left" {
+		return "write `<move>-uses`, the score that counts the uses of the move"
+	}
+
+	return ""
+}
+
+// A ROW THAT ASKS A RETIRED NUMBER IS TOLD WHAT TO WRITE: the sender is asked
+// for a retired name before the generic "does not hand" refusal, and a number it
+// never handed gets the generic one.
+func TestARowThatAsksARetiredNumberIsToldWhatToWrite(t *testing.T) {
+	sender := retiringSender{cards()}
+	set, err := NewSenderSet(&NewSenderSetInput{Senders: []Sender{sender}})
+	require.NoError(t, err)
+	r := dealtRecipe(t, "dealt", nil)
+	one := 1
+	asking := func(name string) Answer {
+		row := cardRow
+		row.When = []behavior.When{{Number: &behavior.NumberWhen{Name: name, AtLeast: &one}}}
+
+		return row
+	}
+	_, err = newBehaviorRuntime(handRoutine(r, asking("pot")), nil, set)
+	require.NoError(t, err, "positive first: a number the sender hands is read")
+
+	_, err = newBehaviorRuntime(handRoutine(r, asking("turns_left")), nil, set)
+	require.ErrorIs(t, err, ErrBadAnswer)
+	require.ErrorContains(t, err, "`number: turns_left`, which is retired: write `<move>-uses`, the score that counts the uses of the move")
+
+	_, err = newBehaviorRuntime(handRoutine(r, asking("pott")), nil, set)
+	require.ErrorContains(t, err, `the sender "cards" does not hand (it hands pot)`, "a name never handed is refused as before")
+}
