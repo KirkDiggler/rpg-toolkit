@@ -1036,9 +1036,6 @@ func siteActivations(dungeon *dungeonspec.Compiled) []string {
 // refusal's path says. gameStatusesOf finds what is given; this finds who gives it.
 func gameGiving(tables []dungeonspec.CompiledGameTable, status string) string {
 	for _, table := range tables {
-		if gives := table.Game.Gives; gives != nil && gives.ID == status {
-			return table.Game.ID
-		}
 		if written := table.Game.Written; written != nil {
 			for _, effect := range written.On {
 				if effect.Give != nil && effect.Give.Status == status {

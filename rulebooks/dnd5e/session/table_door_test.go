@@ -247,8 +247,11 @@ func TestATableSavedBeforeTheChangeIsRefusedWithASentence(t *testing.T) {
 		_, err = s.rawMove("alice", kind)
 		refusedWith(t, err, session.ErrTableFromBeforeTheChange, "table move: table saved before the table changed: "+words)
 	}
-	_, err = s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "alice"})
-	refusedWith(t, err, session.ErrTableFromBeforeTheChange, "tables: table saved before the table changed: "+words)
+	// the read names the table and does not refuse the member's whole list
+	read, err = s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "alice"})
+	require.NoError(t, err)
+	require.Equal(t, []session.TableRefused{{Table: oldSitting(t).Settings.ID, Words: words}}, read.Refused)
+	require.Empty(t, read.Tables, "the old table is not listed")
 
 	require.Equal(t, stored, asJSON(t, s.sess.byID["sess"].Tables), "it is not migrated and not reset")
 	require.Equal(t, saves, s.sess.saves, "and nothing was saved")
@@ -287,6 +290,7 @@ func TestAnOldTableOutOfSightIsNoSuchTable(t *testing.T) {
 	read, err = s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "alice"})
 	require.NoError(t, err, "an old table she cannot see is not told of")
 	require.Len(t, read.Tables, 1)
+	require.Empty(t, read.Refused, "not even by name")
 
 	s.sess.byID["sess"].Tables[0] = old
 	_, err = s.rawMove("alice", session.TableMoveSit)

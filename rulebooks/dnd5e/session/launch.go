@@ -605,25 +605,9 @@ func seatPurses(tables []tableplay.SittingData) map[string]int {
 	return out
 }
 
-// gameOf is the rulebook's game a compiled table plays: the built-in game its site
-// names, or the game its author wrote in keys.
+// gameOf is the rulebook's game a compiled table plays: the game its author wrote in
+// keys. There is no other: a site names no game it does not write.
 func gameOf(table dungeonspec.CompiledGameTable) (tableplay.Game, error) {
-	// A BUILT-IN GAME is the toolkit's, by its word (placeholder, rpg-project#1658):
-	// its failed drink gives the status the site names. The table's own id and
-	// the author's name stand for it.
-	if table.Game.Builtin != "" {
-		var status string
-		if table.Game.Gives != nil {
-			status = table.Game.Gives.ID
-		}
-		built, err := tableplay.BuiltinGame(table.Game.Builtin, status)
-		if err != nil {
-			return tableplay.Game{}, fmt.Errorf("table %q: game %q: %w: %v", table.ID, table.Game.ID, ErrInvalidWorld, err)
-		}
-		built.ID, built.Name = table.Game.ID, table.Game.Name
-
-		return built, nil
-	}
 	// A WRITTEN GAME is the author's keys, as the site compiled them: the table
 	// reads them as JSON, because the rulebook's table package imports no
 	// compiler, and judges what it can play (rpg-project#1681).
@@ -656,9 +640,6 @@ func gameStatusesOf(tables []dungeonspec.CompiledGameTable) []encounter.StatusGr
 		out = append(out, encounter.StatusGrant{ID: id, Status: slices.Clone(block)})
 	}
 	for _, table := range tables {
-		if gives := table.Game.Gives; gives != nil {
-			add(gives.ID, gives.Status)
-		}
 		if written := table.Game.Written; written != nil {
 			for _, effect := range written.On {
 				if effect.Give != nil {

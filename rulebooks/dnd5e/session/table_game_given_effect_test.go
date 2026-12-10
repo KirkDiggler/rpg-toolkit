@@ -54,7 +54,7 @@ func nextSaveRolls(t *testing.T, s *tableScene) int {
 }
 
 func TestAStatusAGameGivesWithChangesIsHeldWithItsChangesNotAsAMark(t *testing.T) {
-	s := builtinScene(t, builtinSite("tipsy", tipsyChanges))
+	s := contestScene(t, contestSite("tipsy", tipsyChanges))
 	_, err := s.play("alice", contestMove, 1)
 	require.NoError(t, err)
 	require.Equal(t, 1, s.holdsStatus("alice", "Tipsy"), "positive first: a failed drink gave the status")
@@ -62,7 +62,7 @@ func TestAStatusAGameGivesWithChangesIsHeldWithItsChangesNotAsAMark(t *testing.T
 }
 
 func TestAStatusAGameGivesRollsTheNextTableSaveAtDisadvantage(t *testing.T) {
-	s := builtinScene(t, builtinSite("tipsy", tipsyChanges))
+	s := contestScene(t, contestSite("tipsy", tipsyChanges))
 	_, err := s.play("alice", contestMove, 1)
 	require.NoError(t, err)
 	require.Equal(t, 1, s.holdsStatus("alice", "Tipsy"), "positive first: she holds it")
@@ -81,7 +81,7 @@ func TestAStatusAGameGivesRollsTheNextTableSaveAtDisadvantage(t *testing.T) {
 
 func TestTheSameStatusAGivenLineGivesRollsATableSaveAtDisadvantage(t *testing.T) {
 	// the dialogue path on the same site: is it the game's path or the save path?
-	s := builtinScene(t, builtinSite("tipsy", tipsyChanges, tipsyLine...))
+	s := contestScene(t, contestSite("tipsy", tipsyChanges, tipsyLine...))
 	_, err := speakAsOffered(context.Background(), s.mgr, &session.SpeakInput{
 		Session: "sess", Member: "alice", Target: "guard-1", OptionID: "drink-me",
 	})

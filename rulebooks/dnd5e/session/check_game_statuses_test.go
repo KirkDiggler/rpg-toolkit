@@ -110,18 +110,6 @@ func TestAWrittenGamesHeldBackWordIsRefusedAsEveryOtherStatusIs(t *testing.T) {
 		`"ends_when_given" is built in the rules and not yet released to sites`)
 }
 
-func TestABuiltinGamesGivesIsCheckedAtSaveAndLaunch(t *testing.T) {
-	good := compiledSite(t, builtinSite("tipsy", goodTipsy))
-	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: good})
-	require.NoError(t, err)
-	require.Empty(t, checked.Refusals, "positive first")
-	require.NoError(t, launchRefusal(t, good))
-
-	refusedAtSaveAndLaunch(t, builtinSite("tipsy", misspelledTipsy), "games.ladys-favor.tipsy", "ends_onn")
-	refusedAtSaveAndLaunch(t, builtinSite("tipsy", heldBackTipsy), "games.ladys-favor.tipsy",
-		`"ends_when_given" is built in the rules and not yet released to sites`)
-}
-
 // A STATUS A LINE GIVES with a held-back word is refused the same way, at its own
 // path: asked by the status lane, observed here (it was only read from the code).
 func TestALinesHeldBackWordIsRefusedAtSaveAndLaunch(t *testing.T) {

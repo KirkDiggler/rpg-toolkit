@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
@@ -118,17 +117,17 @@ var tableSentences = []tableSentence{
 	// The table asked the host first and was told no, so nothing was rolled or paid.
 	{tableplay.ErrRefused, ErrBadTableMove, plain("That move cannot be made at this table right now.")},
 	{tableplay.ErrBadAnswer, ErrUnknownContent, plain("This table's guard gave an answer the game cannot carry out.")},
-	{tablegame.ErrMustRoll, ErrBadTableMove, plain("You must roll your dice first.")},
-	{tablegame.ErrMustKeep, ErrBadTableMove, plain("You must keep dice from your roll before you roll again.")},
-	{tablegame.ErrBadPick, ErrBadTableMove, func(w tableWords) string {
+	{tableplay.ErrMustRoll, ErrBadTableMove, plain("You must roll your dice first.")},
+	{tableplay.ErrMustKeep, ErrBadTableMove, plain("You must keep dice from your roll before you roll again.")},
+	{tableplay.ErrBadPick, ErrBadTableMove, func(w tableWords) string {
 		if w.kind == TableMoveTurn {
 			return "There is no such die under your cup."
 		}
 
 		return "Those dice cannot be kept. Pick dice that are showing, each only once."
 	}},
-	{tablegame.ErrKeepTooFew, ErrBadTableMove, plain("You must keep more dice than that.")},
-	{tablegame.ErrBadFace, ErrBadTableMove, func(w tableWords) string { return badFaceWords(w.sitting) }},
+	{tableplay.ErrKeepTooFew, ErrBadTableMove, plain("You must keep more dice than that.")},
+	{tableplay.ErrBadFace, ErrBadTableMove, func(w tableWords) string { return badFaceWords(w.sitting) }},
 }
 
 // translateTable is [translateTableAt] for a verb whose door refused nothing.
@@ -175,41 +174,36 @@ func noSuchTable() error {
 	return tableRefusal(ErrNoTable, wordsNoSuchTable)
 }
 
-// badFaceWords says a turn was to a face the dice do not have, and which they do.
+// badFaceWords says a turn was to a face the dice do not have, and which they do: the
+// sides are the view's facts, the game's dice as the table derived them.
 func badFaceWords(sitting tableplay.SittingData) string {
-	if sides := sitting.Settings.Game.Rules.Sides; sides > 0 {
-		return fmt.Sprintf("No die has that face. Turn a die to a face from 1 to %d.", sides)
+	if view, err := tableplay.ViewOf(sitting, readHost()); err == nil && view.Facts != nil && view.Facts.Sides > 0 {
+		return fmt.Sprintf("No die has that face. Turn a die to a face from 1 to %d.", view.Facts.Sides)
 	}
 
 	return "No die has that face."
 }
 
 // turnLimitWords says how many dice the seat has turned and that this is the
-// most the table's game allows. The number is the limit of the cheat the request
-// NAMED (move), or of the table's one allowed cheat when it named none: with two
-// cheats the limits differ and the number must be the named one's.
+// most the table's game allows. The number is the limit of the face-turning move the
+// request NAMED (move), or of the game's one when it named none: with two the limits
+// differ and the number must be the named one's.
 func turnLimitWords(sitting tableplay.SittingData, move string) string {
-	if move == "" {
-		allowed := sitting.Settings.Cheats
-		if len(allowed) == 0 { // no list written: the game's own turn cheats
-			for _, cheat := range sitting.Settings.Game.Cheats {
-				if cheat.Kind == "turn" {
-					allowed = append(allowed, cheat.Name)
-				}
-			}
-		}
-		if len(allowed) == 1 {
-			move = allowed[0]
-		}
+	view, err := tableplay.ViewOf(sitting, readHost())
+	if err != nil {
+		return "You have turned as many dice this hand as this table's game allows."
 	}
-	for _, cheat := range sitting.Settings.Game.Cheats {
-		if cheat.Kind == "turn" && cheat.UsesPerHand > 0 && cheat.Name == move {
+	if move == "" && len(view.Cheats) == 1 {
+		move = view.Cheats[0].Name
+	}
+	for _, turn := range view.Cheats {
+		if turn.Kind == "turn" && turn.UsesPerHand > 0 && turn.Name == move {
 			noun := "dice"
-			if cheat.UsesPerHand == 1 {
+			if turn.UsesPerHand == 1 {
 				noun = "die"
 			}
 
-			return fmt.Sprintf("You have turned %d %s this hand, the most this table's game allows.", cheat.UsesPerHand, noun)
+			return fmt.Sprintf("You have turned %d %s this hand, the most this table's game allows.", turn.UsesPerHand, noun)
 		}
 	}
 

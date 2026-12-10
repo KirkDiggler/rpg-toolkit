@@ -53,12 +53,27 @@ func SendersFor(tables []dungeonspec.CompiledGameTable) ([]encounter.Sender, err
 // are the same as launch's because the games are the same.
 func sendersOfSittings(sittings []tableplay.SittingData) ([]encounter.Sender, error) {
 	words := make([]tableplay.WordsTable, 0, len(sittings))
+	old := 0
 	for _, sitting := range sittings {
+		// A TABLE SAVED BEFORE THE TABLE CHANGED has no game the table can play, and is
+		// refused by name where it is read or moved at (per table): it must not stop the
+		// run's other tables from loading, so it hands no words.
+		if fromBeforeTheChange(sitting) {
+			old++
+
+			continue
+		}
 		members := make([]string, 0, len(sitting.Settings.Seats))
 		for _, seat := range sitting.Settings.Seats {
 			members = append(members, seat.Member)
 		}
 		words = append(words, tableplay.WordsTable{ID: sitting.Settings.ID, Game: sitting.Settings.Game, Members: members})
+	}
+
+	if len(words) == 0 && old > 0 {
+		// every table is old: the run still loads, and the lists that state the table
+		// are judged by no table's words (a vocabulary sender judges nothing)
+		return []encounter.Sender{vocabularySender{}}, nil
 	}
 
 	return sendersOfWords(words)
@@ -113,6 +128,22 @@ func tableMoments() []encounter.BeatWord {
 }
 
 func (s tableSender) Notices() []string { return s.words.Notices() }
+
+// RetiredNumber is the encounter's [encounter.RetiredNumbers] hook: a row that asks a
+// number the table no longer hands is told what to write, not only that it is not handed.
+func (tableSender) RetiredNumber(name string) string { return retiredNumberWords(name) }
+
+// retiredNumberWords is what to write instead of a retired number, "" for a name that
+// was never retired. `turns_left` was a number only a cheat had; every score is handed
+// by its own name now.
+func retiredNumberWords(name string) string {
+	instead, ok := tableplay.RetiredNumber(name)
+	if !ok {
+		return ""
+	}
+
+	return "write `<move>-uses`: " + instead
+}
 
 func (s tableSender) Decode(raw []byte) (json.RawMessage, error) {
 	out, err := s.words.Decode(raw)
@@ -190,6 +221,8 @@ func (vocabularySender) Moments() []encounter.BeatWord { return tableMoments() }
 // Notices are the names that do not depend on the die: the faces of a game's
 // die are a site's.
 func (vocabularySender) Notices() []string { return tableplay.HandedNumbers() }
+
+func (vocabularySender) RetiredNumber(name string) string { return retiredNumberWords(name) }
 
 func (vocabularySender) Decode([]byte) (json.RawMessage, error) {
 	return nil, fmt.Errorf("%w: %w", encounter.ErrBadAnswer, errVocabularySender)

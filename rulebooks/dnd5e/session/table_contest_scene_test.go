@@ -32,28 +32,40 @@ const (
 	contestDrinks = "drinks" // (placeholder)
 )
 
-// contestRulesWith is the built-in contest, giving the status named: the one
-// definition of the contest (tableplay.BuiltinGame); this scene no longer holds
-// its own copy. Every call is a fresh copy.
-func contestRulesWith(t *testing.T, status string) *tableplay.GameRules {
-	t.Helper()
-	built, err := tableplay.BuiltinGame(builtinWord, status)
-	require.NoError(t, err)
-
-	return built.Authored
+// contestJSON is the contest as the spelling page writes it (section 5), giving the status
+// named: the one definition of the contest the scenes play. Every call is a fresh copy.
+func contestJSON(status string) string {
+	return `{"scores":{"kitty":{"shared":true},"dc":{"perHand":true,"start":12},"drinks":{"perPlayer":true,"perHand":true}},` +
+		`"steps":[{"open":{"cost":"stake","into":"kitty"}},{"repeat":{"until":[{"playersLeft":1}],"raise":{"dc":1},"steps":[{"round":{"moves":["drink"]}}]}},{"settle":{"from":"kitty"}}],` +
+		`"moves":{"drink":{"onYourTurn":true,"asks":{"save":"constitution"},"sets":"drinks","outBelow":"dc"}},` +
+		`"on":[{"moment":"ask_failed","move":"drink","to":"the_player","give":{"status":"` + status + `"}}],` +
+		`"winner":{"highest":"total"},"tie":"split"}`
 }
 
-// stopAtOneRules is the built-in's definition with the round itself ending the
-// moment one seat is left: an authored variant (test-side), so both endings of a
-// round stay proven through the session.
-func stopAtOneRules(t *testing.T, status string) *tableplay.GameRules {
+// toastJSON is liar's toast written in keys (a second game, a placeholder of ours): the
+// contest, but on his go a seat chooses between a drink (a Constitution save) and a
+// bluff (a Charisma save), the bluff once a hand.
+func toastJSON(status string) string {
+	return `{"scores":{"kitty":{"shared":true},"dc":{"perHand":true,"start":12},"drinks":{"perPlayer":true,"perHand":true}},` +
+		`"steps":[{"open":{"cost":"stake","into":"kitty"}},{"repeat":{"until":[{"playersLeft":1}],"raise":{"dc":1},"steps":[{"round":{"moves":["drink","bluff"]}}]}},{"settle":{"from":"kitty"}}],` +
+		`"moves":{"drink":{"onYourTurn":true,"asks":{"save":"constitution"},"sets":"drinks","outBelow":"dc"},` +
+		`"bluff":{"onYourTurn":true,"oncePerHand":true,"asks":{"save":"charisma"},"sets":"drinks","outBelow":"dc"}},` +
+		`"on":[{"moment":"ask_failed","move":"drink","to":"the_player","give":{"status":"` + status + `"}},` +
+		`{"moment":"ask_failed","move":"bluff","to":"the_player","give":{"status":"` + status + `"}}],` +
+		`"winner":{"highest":"total"},"tie":"split"}`
+}
+
+// stopAtOneRules is the contest with the round itself ending the moment one seat is
+// left: a variant (test-side), so both endings of a round stay proven through the session.
+func stopAtOneRules(t *testing.T, built tableplay.Game) tableplay.Game {
 	t.Helper()
-	rules := contestRulesWith(t, status)
+	rules := built.Authored.Clone()
 	round := &rules.Play.Steps[1].Steps[0]
 	require.Equal(t, game.StepRound, round.Word, "positive first: the round is where the test goes")
 	round.Until = []game.Test{{Kind: game.TestPlayersLeft, N: 1}}
+	built.Authored = &rules
 
-	return rules
+	return built
 }
 
 // drunkStatus is the site's declared status and the line that gives it, spliced
@@ -112,19 +124,16 @@ func newContestScene(t *testing.T) *tableScene {
 // guards are dealt in (their purses are 300 copper, placeholder) or not.
 type contestSeats struct {
 	bob, guards bool
-	// stopAtOne makes the contest the authored variant that ends a round the moment
-	// one seat is left (the round step carries the test). Left off, it is the built-in
-	// as it is, which plays the round out: the survivor still drinks.
+	// stopAtOne makes the contest the variant that ends a round the moment one seat is
+	// left (the round step carries the test). Left off, it is the contest as written,
+	// which plays the round out: the survivor still drinks.
 	stopAtOne bool
 	// mark gives the name-only status instead of the one with changes.
 	mark bool
-	// toast plays the second built-in game, liar's toast, instead of the contest.
+	// toast plays the second written game, liar's toast, instead of the contest.
 	toast bool
 	// blessed is the player carol (a cleric) has cast Bless on, before the deal.
 	blessed string
-	// written plays the contest written in keys (spelling page, section 5) instead
-	// of the built-in one, giving the same status.
-	written bool
 }
 
 // status is the status this scene's contest gives.
@@ -185,11 +194,7 @@ func (s *tableScene) useTheContest(seats contestSeats) {
 	s.t.Helper()
 	stored := s.sess.byID["sess"]
 	settings := stored.Tables[0].Settings
-	settings.Game = tableplay.Game{ID: "drinking-contest", Name: "The drinking contest (placeholder)", Authored: rulesFor(s.t, seats)}
-	if seats.written {
-		settings.Game = writtenContestGame(s.t, seats.status())
-	}
-	settings.Cheats = nil
+	settings.Game = gameFor(s.t, seats)
 	purse := currency.Money{}
 	if guards {
 		purse = currency.FromCopper(300)
@@ -250,33 +255,24 @@ func failEffect(status string) game.Effect {
 	}
 }
 
-// rulesFor is the rules of the scene's contest: the built-in, or its stop-at-one variant.
-func rulesFor(t *testing.T, seats contestSeats) *tableplay.GameRules {
+// gameFor is the game of the scene's contest: the contest, its stop-at-one variant or the toast.
+func gameFor(t *testing.T, seats contestSeats) tableplay.Game {
 	t.Helper()
 	if seats.toast {
-		built, err := tableplay.BuiltinGame("liars-toast" /* (placeholder) */, seats.status())
-		require.NoError(t, err)
-
-		return built.Authored
+		return writtenGame(t, "liars-toast", "Liar's toast (placeholder)", toastJSON(seats.status()))
 	}
+	built := writtenGame(t, "drinking-contest", "The drinking contest (placeholder)", contestJSON(seats.status()))
 	if seats.stopAtOne {
-		return stopAtOneRules(t, seats.status())
+		return stopAtOneRules(t, built)
 	}
 
-	return contestRulesWith(t, seats.status())
+	return built
 }
 
-// writtenContestGame is the contest as the spelling page writes it (section 5),
-// built the way the session builds a written game, giving the status named.
-func writtenContestGame(t *testing.T, status string) tableplay.Game {
+func writtenGame(t *testing.T, id, name, written string) tableplay.Game {
 	t.Helper()
-	written := `{"scores":{"kitty":{"shared":true},"dc":{"perHand":true,"start":12},"drinks":{"perPlayer":true,"perHand":true}},` +
-		`"steps":[{"open":{"cost":"stake","into":"kitty"}},{"repeat":{"until":[{"playersLeft":1}],"raise":{"dc":1},"steps":[{"round":{"moves":["drink"]}}]}},{"settle":{"from":"kitty"}}],` +
-		`"moves":{"drink":{"onYourTurn":true,"asks":{"save":"constitution"},"sets":"drinks","outBelow":"dc"}},` +
-		`"on":[{"moment":"ask_failed","move":"drink","to":"the_player","give":{"status":"` + status + `"}}],` +
-		`"winner":{"highest":"total"},"tie":"split"}`
-	game, err := tableplay.WrittenGame(&tableplay.WrittenGameInput{ID: "drinking-contest", Name: "The drinking contest (placeholder)", Written: []byte(written)})
+	built, err := tableplay.WrittenGame(&tableplay.WrittenGameInput{ID: id, Name: name, Written: []byte(written)})
 	require.NoError(t, err)
 
-	return game
+	return built
 }

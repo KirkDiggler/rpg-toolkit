@@ -20,9 +20,9 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
-// table_builtin_test.go is S22b part 3 (rpg-project#1658) and the scores proof
-// of S22a (rpg-project#1657). A site names the built-in contest by `builtin:`
-// and `gives:`. EVERY KEY, WORD AND NAME HERE IS A PLACEHOLDER OF OURS: the keys,
+// table_contest_site_test.go is S22b part 3 (rpg-project#1658) and the scores proof
+// of S22a (rpg-project#1657), now through the contest a site WRITES in keys (S24e: the
+// built-in word is gone). EVERY KEY, WORD AND NAME HERE IS A PLACEHOLDER OF OURS: the keys,
 // `drinking-contest`, the status `tipsy`, the move `drink`, the scores `kitty`,
 // `dc` and `drinks`.
 
@@ -45,13 +45,13 @@ var ladysFavorBody = func() string {
 	return text[from:to]
 }()
 
-// builtinSite is the pairs that make the site's game the built-in contest giving
-// the status named, the guards' purses too small to be dealt in (1 cp, below the
+// contestSite is the pairs that make the site's game the contest written in keys,
+// giving the status named, the guards' purses too small to be dealt in (1 cp, below the
 // stake), and the status declared. NO DIALOGUE LINE GIVES IT unless extra does.
-func builtinSite(gives, statusBlock string, extra ...string) []string {
+func contestSite(gives, statusBlock string, extra ...string) []string {
 	pairs := []string{
 		"games:\n  ladys-favor:", statusBlock + "games:\n  ladys-favor:",
-		ladysFavorBody, "    name: The site's own contest (placeholder)\n    builtin: " + builtinWord + "\n    gives: " + gives + "\n",
+		ladysFavorBody, strings.ReplaceAll(writtenContestBody, "status: tipsy", "status: "+gives),
 		"        purse: \"3 gp\"\n", "        purse: \"1 cp\"\n",
 		"        purse: \"3 gp\"\n", "        purse: \"1 cp\"\n",
 	}
@@ -61,8 +61,8 @@ func builtinSite(gives, statusBlock string, extra ...string) []string {
 
 const tipsyBlock = "statuses:\n  tipsy:\n    name: Tipsy\n    maintenance: [ { ends_on: rest } ]\n"
 
-// builtinScene launches the site and has alice and bob sit and be dealt in.
-func builtinScene(t *testing.T, pairs []string) *tableScene {
+// contestScene launches the site and has alice and bob sit and be dealt in.
+func contestScene(t *testing.T, pairs []string) *tableScene {
 	t.Helper()
 	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{}, now: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)}
 	people := []string{"alice", "bob", "carol"} // carol never sits: the bystander
@@ -79,7 +79,7 @@ func builtinScene(t *testing.T, pairs []string) *tableScene {
 	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: people,
 	})
-	require.NoError(t, err, "positive first: the site with a built-in game launches")
+	require.NoError(t, err, "positive first: the site with a written contest launches")
 	s.script()
 	for _, member := range []string{"alice", "bob"} {
 		_, err := s.rawMove(member, session.TableMoveSit)
@@ -92,8 +92,8 @@ func builtinScene(t *testing.T, pairs []string) *tableScene {
 	return s
 }
 
-func TestASiteNamingTheBuiltinContestLaunchesATableThatPlaysIt(t *testing.T) {
-	s := builtinScene(t, builtinSite("tipsy", tipsyBlock))
+func TestASiteWritingTheContestLaunchesATableThatPlaysIt(t *testing.T) {
+	s := contestScene(t, contestSite("tipsy", tipsyBlock))
 	require.Equal(t, "play", sendsOf(t, s, "alice")[contestMove], "the contest's move is offered by name, sent as play")
 	view := mustView(t, s.sitting())
 	require.NotNil(t, view.Hand, "a hand is open")
@@ -107,9 +107,9 @@ func TestASiteNamingTheBuiltinContestLaunchesATableThatPlaysIt(t *testing.T) {
 }
 
 func TestAFailedDrinkGivesTheStatusTheSiteGivesWithNoDialogueLine(t *testing.T) {
-	pairs := builtinSite("tipsy", tipsyBlock)
+	pairs := contestSite("tipsy", tipsyBlock)
 	require.NotContains(t, strings.Join(pairs, ""), "apply_status", "positive first: no line of the site gives the status")
-	s := builtinScene(t, pairs)
+	s := contestScene(t, pairs)
 	require.Equal(t, 0, s.holdsStatus("alice", tipsyName), "alice holds nothing before the drink")
 
 	_, err := s.play("alice", contestMove, 1)
@@ -118,7 +118,7 @@ func TestAFailedDrinkGivesTheStatusTheSiteGivesWithNoDialogueLine(t *testing.T) 
 }
 
 func TestTheGivenStatusIsStillGivenAfterAReload(t *testing.T) {
-	s := builtinScene(t, builtinSite("tipsy", tipsyBlock))
+	s := contestScene(t, contestSite("tipsy", tipsyBlock))
 	s.reload()
 	enc, err := s.mgr.LoadWorldForTest(context.Background(), "sess")
 	require.NoError(t, err)
@@ -132,7 +132,7 @@ func TestTheGivenStatusIsStillGivenAfterAReload(t *testing.T) {
 }
 
 func TestAStatusALineAndTheGameBothGiveIsOneStatusHeldOnce(t *testing.T) {
-	s := builtinScene(t, builtinSite("drunk", "", drunkStatus...))
+	s := contestScene(t, contestSite("drunk", "", drunkStatus...))
 	_, err := speakAsOffered(context.Background(), s.mgr, &session.SpeakInput{
 		Session: "sess", Member: "alice", Target: "guard-1", OptionID: "drink-me",
 	})
@@ -146,30 +146,8 @@ func TestAStatusALineAndTheGameBothGiveIsOneStatusHeldOnce(t *testing.T) {
 	require.Empty(t, recordStepsOf(t, s, tableplay.StepStatusRefused), "and it is no refusal")
 }
 
-func TestEveryBuiltinWordTheCompilerKnowsIsOneTheToolkitKnows(t *testing.T) {
-	require.NotEmpty(t, tableplay.BuiltinGames(), "positive first: there is a word")
-	for _, word := range tableplay.BuiltinGames() {
-		_, err := tableplay.BuiltinGame(word, "")
-		require.NoError(t, err, word)
-		site := tableSiteText(t, builtinSite("tipsy", tipsyBlock)...)
-		site = strings.Replace(site, "builtin: "+builtinWord, "builtin: "+word, 1)
-		_, err = dungeonspec.Load([]byte(site))
-		require.NoError(t, err, "the compiler takes the toolkit's word %q", word)
-	}
-	// and the compiler knows no word the toolkit does not: its refusal is EXACTLY the
-	// sentence naming the toolkit's words, so a word either list gains alone fails here.
-	site := strings.Replace(tableSiteText(t, builtinSite("tipsy", tipsyBlock)...), "builtin: "+builtinWord, "builtin: no-such-game", 1)
-	_, err := dungeonspec.Load([]byte(site))
-	var invalid *dungeonspec.ValidationError
-	require.ErrorAs(t, err, &invalid)
-	require.Contains(t, invalid.Errors, dungeonspec.FieldError{
-		Path:    "games.ladys-favor.builtin",
-		Message: `"no-such-game" is not a built-in game: the built-in games are ` + strings.Join(tableplay.BuiltinGames(), ", "),
-	})
-}
-
 func TestAContestTablesSessionReadCarriesTheScoresForASeatAndABystander(t *testing.T) {
-	s := builtinScene(t, builtinSite("tipsy", tipsyBlock))
+	s := contestScene(t, contestSite("tipsy", tipsyBlock))
 	_, err := s.play("alice", contestMove, 20)
 	require.NoError(t, err)
 
@@ -221,7 +199,7 @@ func TestARoundThatStopsWhenOneSeatIsLeftPaysTheSurvivorWithNoFinalDrink(t *test
 	require.Equal(t, 120, s.coins("bob"), "bob takes the pot with no final drink")
 }
 
-func TestTheBuiltinContestPlaysTheRoundOutSoTheSurvivorStillDrinks(t *testing.T) {
+func TestTheWrittenContestPlaysTheRoundOutSoTheSurvivorStillDrinks(t *testing.T) {
 	s := newContestSceneWith(t, contestSeats{bob: true})
 	s.dice.mark()
 	_, err := s.play("alice", contestMove, 1)

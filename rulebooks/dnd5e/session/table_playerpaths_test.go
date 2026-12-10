@@ -30,6 +30,11 @@ var orderingKey = regexp.MustCompile(`\b01[0-9A-Z]{24}\b`)
 // before the record read gained its audience and its typed step, so a change
 // to any player path shows here as a diff. Only the record read gained fields.
 //
+// THE GOLDEN WAS RE-RECORDED FOR S24e (rpg-project#1682) from session v0.276.13, with
+// the `game` and `facts` keys left out (see table_s24e_golden_test.go): a view's game is
+// the written form alone now, and its `facts` are new. The hand's steps, audiences, faces,
+// totals, coin and offers are byte for byte what that tree returned.
+//
 // THE GOLDEN MOVED A THIRD TIME, WITH THE NUDGE (S18b, rpg-project#1638): the
 // hand's steps are the same, in the same order, with the same faces, totals and
 // audiences, but a guard's go now falls in a nudge, so the acts' ids and
@@ -76,7 +81,14 @@ func TestThePlayerPathsOfAHandAreByteIdentical(t *testing.T) {
 		require.NoError(t, err)
 		capture("tables: "+who, read)
 	}
-	text, err := json.MarshalIndent(paths, "", "  ")
+	// the game of a view or a saved sitting (written beside the dice settings before S24e,
+	// the written form alone after) and the view's `facts` are left out, and nothing else:
+	// the golden was recorded from the tree before the dice settings went
+	var doc any
+	whole, err := json.Marshal(paths)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(whole, &doc))
+	text, err := json.MarshalIndent(aside(doc), "", "  ")
 	require.NoError(t, err)
 	seen := map[string]int{}
 	normal := orderingKey.ReplaceAllStringFunc(string(text), func(id string) string {
