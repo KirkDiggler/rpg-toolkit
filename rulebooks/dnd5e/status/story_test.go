@@ -63,6 +63,8 @@ type bench struct {
 	// keptHP and merged are facts the bench keeps itself; a story that used
 	// either says so in its closing lines.
 	keptHP, merged, reloaded bool
+	// asked is whether a story asked a sheet what it cannot do.
+	asked bool
 }
 
 // holders are the two people every story is about.
@@ -253,6 +255,9 @@ func runStory(t *testing.T, name, title string, steps ...step) {
 	}
 	if b.reloaded {
 		b.say(0, "(The bench saves and loads every sheet in it together, on a fresh bus, as a game that starts again would.)")
+	}
+	if b.asked {
+		b.say(0, "(The bench asks the sheet and says its answers. Nothing above the rules reads them yet: stopping an action, a creature not seeing or hearing, and a line that cannot be said are later pieces.)")
 	}
 	if b.merged {
 		b.say(0, "(The bench tells an ending once when the rules end both records of one giving with the same reason.)")
@@ -506,6 +511,69 @@ func hurt(who string, amount int) step {
 			MemberID: b.sheets[who].GetID(), Amount: amount, DroppedToZero: before > 0 && after == 0}))
 		b.told()
 	}
+}
+
+// asks asks a member's sheet for each of the four things a status can take
+// away, and says its answers in one line: what it cannot do, with the names of
+// the statuses that take it away, and what it can. The bench reads the sheet's
+// own answers (Character.CannotMove, CannotAct, CannotNotice, CannotSpeak).
+func asks(who string) step {
+	return func(b *bench) {
+		sheet := b.sheets[who]
+		b.asked = true
+		type answer struct {
+			thing   string
+			cannot  bool
+			sources []string
+		}
+		var got []answer
+		move, err := sheet.CannotMove()
+		require.NoError(b.t, err)
+		got = append(got, answer{"move", move.CannotMove, move.Sources})
+		act, err := sheet.CannotAct()
+		require.NoError(b.t, err)
+		got = append(got, answer{"act", act.CannotAct, act.Sources})
+		notice, err := sheet.CannotNotice()
+		require.NoError(b.t, err)
+		got = append(got, answer{"notice", notice.CannotNotice, notice.Sources})
+		speak, err := sheet.CannotSpeak()
+		require.NoError(b.t, err)
+		got = append(got, answer{"speak", speak.CannotSpeak, speak.Sources})
+
+		var cannot, can, names []string
+		for _, a := range got {
+			if !a.cannot {
+				can = append(can, a.thing)
+				continue
+			}
+			cannot = append(cannot, a.thing)
+			for _, name := range a.sources {
+				if !slices.Contains(names, name) {
+					names = append(names, name)
+				}
+			}
+		}
+		line := who
+		if len(cannot) > 0 {
+			line += " cannot " + listWith(cannot, "or") + ": " + listWith(names, "and")
+		}
+		if len(cannot) > 0 && len(can) > 0 {
+			line += ", and"
+		}
+		if len(can) > 0 {
+			line += " can " + listWith(can, "and")
+		}
+		b.say(0, "The bench asks %s's sheet.", who)
+		b.say(1, "%s.", line)
+	}
+}
+
+// listWith joins words as a person says them: "a", "a or b", "a, b or c".
+func listWith(words []string, joiner string) string {
+	if len(words) == 1 {
+		return words[0]
+	}
+	return strings.Join(words[:len(words)-1], ", ") + " " + joiner + " " + words[len(words)-1]
 }
 
 // hitForNothing is a hit that lands for no damage: the rules report it, and

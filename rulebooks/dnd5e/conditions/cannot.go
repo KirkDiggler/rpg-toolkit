@@ -84,17 +84,121 @@ func CannotMove(in *CannotMoveInput) (*CannotMoveOutput, error) {
 	if in == nil {
 		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "cannot move requires input")
 	}
-	out := &CannotMoveOutput{}
-	for _, held := range in.Conditions {
-		taken, err := TakenAway(&TakenAwayInput{Condition: held})
+	sources, err := takenBy(in.Conditions, dndfx.TakenMove)
+	if err != nil {
+		return nil, err
+	}
+	return &CannotMoveOutput{CannotMove: len(sources) > 0, Sources: sources}, nil
+}
+
+// takenBy is the names of the held conditions that take one thing away, in
+// the order the sheet holds them; nil when none does.
+func takenBy(held []dnd5eEvents.ConditionBehavior, what dndfx.Taken) ([]string, error) {
+	var sources []string
+	for _, condition := range held {
+		taken, err := TakenAway(&TakenAwayInput{Condition: condition})
 		if err != nil {
 			return nil, err
 		}
-		if slices.Contains(taken.Taken, dndfx.TakenMove) {
-			name, _ := heldOutputs(held)
-			out.CannotMove = true
-			out.Sources = append(out.Sources, name)
+		if slices.Contains(taken.Taken, what) {
+			name, _ := heldOutputs(condition)
+			sources = append(sources, name)
 		}
 	}
-	return out, nil
+	return sources, nil
+}
+
+// CannotActInput is a creature's held conditions.
+type CannotActInput struct {
+	Conditions []dnd5eEvents.ConditionBehavior
+}
+
+// CannotActOutput says whether the creature may not act, and what forbids it.
+type CannotActOutput struct {
+	// CannotAct is true when any held condition takes acting away: its holder
+	// takes no action, bonus action or reaction of its own.
+	CannotAct bool
+	// Sources are the names of the held conditions that take it away, in the
+	// order the sheet holds them. Empty when the creature may act.
+	Sources []string
+}
+
+// CannotAct is the ONE question asked of a creature for whether it may act:
+// every held condition that takes acting away, by name. Moving is separate
+// ([CannotMove]). Worked out from the held conditions each time it is asked.
+//
+// Errors: a nil input, or whatever [TakenAway] refuses for a held condition.
+func CannotAct(in *CannotActInput) (*CannotActOutput, error) {
+	if in == nil {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "cannot act requires input")
+	}
+	sources, err := takenBy(in.Conditions, dndfx.TakenAct)
+	if err != nil {
+		return nil, err
+	}
+	return &CannotActOutput{CannotAct: len(sources) > 0, Sources: sources}, nil
+}
+
+// CannotNoticeInput is a creature's held conditions.
+type CannotNoticeInput struct {
+	Conditions []dnd5eEvents.ConditionBehavior
+}
+
+// CannotNoticeOutput says whether the creature perceives nothing, and what
+// forbids it.
+type CannotNoticeOutput struct {
+	// CannotNotice is true when any held condition takes noticing away: its
+	// holder perceives nothing of what happens around it; it neither sees nor
+	// hears.
+	CannotNotice bool
+	// Sources are the names of the held conditions that take it away, in the
+	// order the sheet holds them. Empty when the creature may notice.
+	Sources []string
+}
+
+// CannotNotice is the ONE question asked of a creature for whether it may
+// notice: every held condition that takes noticing away, by name. Worked out
+// from the held conditions each time it is asked.
+//
+// Errors: a nil input, or whatever [TakenAway] refuses for a held condition.
+func CannotNotice(in *CannotNoticeInput) (*CannotNoticeOutput, error) {
+	if in == nil {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "cannot notice requires input")
+	}
+	sources, err := takenBy(in.Conditions, dndfx.TakenNotice)
+	if err != nil {
+		return nil, err
+	}
+	return &CannotNoticeOutput{CannotNotice: len(sources) > 0, Sources: sources}, nil
+}
+
+// CannotSpeakInput is a creature's held conditions.
+type CannotSpeakInput struct {
+	Conditions []dnd5eEvents.ConditionBehavior
+}
+
+// CannotSpeakOutput says whether the creature may not speak, and what forbids it.
+type CannotSpeakOutput struct {
+	// CannotSpeak is true when any held condition takes speaking away: its
+	// holder cannot say a line and cannot answer one.
+	CannotSpeak bool
+	// Sources are the names of the held conditions that take it away, in the
+	// order the sheet holds them. Empty when the creature may speak.
+	Sources []string
+}
+
+// CannotSpeak is the ONE question asked of a creature for whether it may
+// speak: every held condition that takes speaking away, by name. Worked out
+// from the held conditions each time it is asked.
+//
+// Errors: a nil input, or whatever [TakenAway] refuses for a held condition.
+func CannotSpeak(in *CannotSpeakInput) (*CannotSpeakOutput, error) {
+	if in == nil {
+		return nil, rpgerr.New(rpgerr.CodeInvalidArgument, "cannot speak requires input")
+	}
+	sources, err := takenBy(in.Conditions, dndfx.TakenSpeak)
+	if err != nil {
+		return nil, err
+	}
+	return &CannotSpeakOutput{CannotSpeak: len(sources) > 0, Sources: sources}, nil
 }

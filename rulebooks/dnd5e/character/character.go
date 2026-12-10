@@ -937,6 +937,33 @@ func (c *Character) CannotMove() (*conditions.CannotMoveOutput, error) {
 	return conditions.CannotMove(&conditions.CannotMoveInput{Conditions: c.conditions})
 }
 
+// CannotAct says whether the character may not act (no action, bonus action or
+// reaction of its own), and the names of the held effects that take acting
+// away. Worked out from this sheet's held conditions each time it is asked.
+//
+// Errors: whatever [conditions.CannotAct] refuses.
+func (c *Character) CannotAct() (*conditions.CannotActOutput, error) {
+	return conditions.CannotAct(&conditions.CannotActInput{Conditions: c.conditions})
+}
+
+// CannotNotice says whether the character perceives nothing of what happens
+// around it, and the names of the held effects that take noticing away. Worked
+// out from this sheet's held conditions each time it is asked.
+//
+// Errors: whatever [conditions.CannotNotice] refuses.
+func (c *Character) CannotNotice() (*conditions.CannotNoticeOutput, error) {
+	return conditions.CannotNotice(&conditions.CannotNoticeInput{Conditions: c.conditions})
+}
+
+// CannotSpeak says whether the character may not say a line or answer one, and
+// the names of the held effects that take speaking away. Worked out from this
+// sheet's held conditions each time it is asked.
+//
+// Errors: whatever [conditions.CannotSpeak] refuses.
+func (c *Character) CannotSpeak() (*conditions.CannotSpeakOutput, error) {
+	return conditions.CannotSpeak(&conditions.CannotSpeakInput{Conditions: c.conditions})
+}
+
 // GetHitPoints returns the character's current hit points
 func (c *Character) GetHitPoints() int {
 	return c.hitPoints
