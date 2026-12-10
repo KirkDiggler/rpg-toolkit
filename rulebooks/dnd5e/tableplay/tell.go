@@ -8,9 +8,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strconv"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/play/game"
 )
 
 // tell.go is the table telling its guards and carrying out what they answer.
@@ -22,7 +22,10 @@ import (
 
 // numbersFor is the numbers handed to a seat, by name, from the view that seat
 // would have: a fresh map, every key present at every telling (zero when there
-// is nothing to count).
+// is nothing to count). Beside the fixed numbers it hands every score of the
+// game by its own name (a seat's own value for a per-player score) and, for each
+// place the seat sees, `<place>.<face>`: how many of its own pieces there show
+// that face.
 func (w *work) numbersFor(member string, roll int) (map[string]int, error) {
 	view, err := buildView(w.data, w.table, w.purses, sight{viewer: member})
 	if err != nil {
@@ -31,25 +34,48 @@ func (w *work) numbersFor(member string, roll int) (map[string]int, error) {
 	rules := w.data.Settings.Game.Rules
 	out := map[string]int{
 		NumberPot: 0, NumberStake: view.Stake, NumberKept: 0, NumberDiceLeft: 0,
-		NumberTurnsLeft: 0, NumberRoll: roll, NumberBestShowing: 0,
+		NumberRoll: roll, NumberBestShowing: 0,
 	}
-	for face := 1; face <= rules.Sides; face++ {
-		out[NumberShowingPrefix+strconv.Itoa(face)] = 0
+	named, ok := rulesForNumbers(w.data.Settings.Game)
+	if !ok {
+		return out, nil
+	}
+	for _, def := range scoreNumbers(named) {
+		out[def.Name] = 0
+	}
+	places := seenPlaces(named)
+	for _, place := range places {
+		for face := 1; face <= rules.Sides; face++ {
+			out[placeNumber(place, face)] = 0
+		}
 	}
 	if view.Hand == nil {
 		return out, nil
 	}
 	out[NumberPot] = view.Hand.Pot
+	held := w.table.ScoreDefs()
+	for _, def := range scoreNumbers(named) {
+		if !slices.ContainsFunc(held, func(d game.Score) bool { return d.Name == def.Name }) {
+			continue // a move the table does not allow: its score is not in this game
+		}
+		who := core.EntityID("")
+		if def.PerPlayer {
+			who = core.EntityID(member)
+		}
+		n, err := w.table.Score(def.Name, who)
+		if err != nil {
+			return nil, fmt.Errorf("tableplay: %w", err)
+		}
+		out[def.Name] = n
+	}
 	for _, seat := range view.Hand.Seats {
 		if seat.Member != member {
 			continue
 		}
 		out[NumberKept] = len(seat.Kept)
 		out[NumberDiceLeft] = rules.Dice - len(seat.Kept)
-		out[NumberTurnsLeft] = turnsLeftIn(view, seat, rules.Dice)
 		best := 0
 		for i, face := range seat.Rolled {
-			out[NumberShowingPrefix+strconv.Itoa(face)]++
 			score := rules.FaceScores[face-1]
 			if i == 0 || (rules.Low && score < best) || (!rules.Low && score > best) {
 				best = score
@@ -57,24 +83,17 @@ func (w *work) numbersFor(member string, roll int) (map[string]int, error) {
 		}
 		out[NumberBestShowing] = best
 	}
+	for _, place := range places {
+		faces, err := w.table.FacesIn(core.EntityID(member), place)
+		if err != nil {
+			return nil, fmt.Errorf("tableplay: %w", err)
+		}
+		for _, face := range faces {
+			out[placeNumber(place, face)]++
+		}
+	}
 
 	return out, nil
-}
-
-// turnsLeftIn is how many turns this seat may still make this hand, read from
-// the view that seat has: none when the table allows no turn cheat, the
-// seat's own TurnsLeft when the cheat writes a limit (the view sets it on the
-// viewer's own seat only), and with no limit written the number of dice (a
-// turn improves one die, so no more are worth making).
-func turnsLeftIn(view View, seat HandSeatView, dice int) int {
-	if len(view.Cheats) == 0 {
-		return 0
-	}
-	if seat.TurnsLeft != nil {
-		return *seat.TurnsLeft
-	}
-
-	return dice
 }
 
 // needsChecker is the first act of every verb that takes a Teller and plays
@@ -198,7 +217,7 @@ func (w *work) guardDealt(ctx context.Context, guard string) (cannotAct bool, er
 		}
 		detail = append(detail, "watches")
 	}
-	if a.Turn != "" || a.Keep != nil {
+	if a.Make != nil || a.Keep != nil {
 		detail = append(detail, "skipped the turn and the keep: nothing is rolled yet")
 	}
 
@@ -246,16 +265,16 @@ func (w *work) guardRolled(ctx context.Context, guard string) (rule KeepRule, ke
 			detail = append(detail, "skipped the watch: it is decided before the first roll")
 		}
 		turned := false
-		if a.Turn != "" {
-			made, why, err := w.turnWorst(ctx, guard)
+		for move, rule := range a.Make {
+			made, why, err := w.makeMove(ctx, guard, move, rule)
 			if err != nil {
 				return KeepRule{}, false, false, err
 			}
 			turned = made
 			if made {
-				detail = append(detail, "turned his "+a.Turn+" die")
+				detail = append(detail, "made "+move+" on his "+rule.Pick+" die")
 			} else {
-				detail = append(detail, "skipped the turn: "+why)
+				detail = append(detail, "skipped "+move+": "+why)
 			}
 		}
 		if a.Keep != nil {

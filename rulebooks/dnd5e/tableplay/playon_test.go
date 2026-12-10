@@ -65,7 +65,7 @@ func (w *waiting) nudge(member string, at time.Time) (*tableplay.PlayOnOutput, e
 	})
 }
 
-const waitsAnswer = `{"turn":"worst","keep":{"best_scores":2}}`
+const waitsAnswer = `{"make":{"Palm":{"pick":"highest","to":[3]}},"keep":{"best_scores":2}}`
 
 // A nudge before the wait has ended changes nothing; after it, the table plays on.
 func TestPlayOnBeforeTheWaitChangesNothing(t *testing.T) {

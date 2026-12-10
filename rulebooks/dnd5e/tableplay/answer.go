@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay/internal/handplay"
 )
 
 // answer.go is WHAT A GUARD'S ANSWER SAYS, in the table's own words.
@@ -26,25 +27,45 @@ import (
 // An answer has exactly one keep form, an optional turn, and an optional
 // watch; it says something.
 
-// TurnWorst turns the worst-scoring die rolled to the best-scoring face, once
-// per ask, within the game's `<name>-uses` score. Ties between dice go to the lower
-// index, ties between faces to the lower face, and a die already as good as
-// the best face is nothing to improve: no turn, no roll, no trace.
-const TurnWorst = "worst"
+// The picks a row's make may name, and what each chooses: the die by the value
+// of the face it shows (ties to the lower index), or, for any, the first die not
+// already showing one of the faces the row turns to.
+const (
+	// PickHighest makes the move on the die showing the highest value.
+	PickHighest = "highest"
+	// PickLowest makes the move on the die showing the lowest value.
+	PickLowest = "lowest"
+	// PickAny makes the move on the first die not already showing a face of `to`.
+	PickAny = "any"
+)
 
-// turnWords are the words an answer's turn may be.
-func turnWords() []string { return []string{TurnWorst} }
+// pickWords are the picks a row may make, in the order they are named.
+func pickWords() []string { return []string{PickHighest, PickLowest, PickAny} }
 
 // Answer is a guard's answer as the table writes it: the keys an author puts
 // on a row, in this order, each omitted when empty.
 type Answer struct {
 	// Keep says which dice are kept. Nil keeps by no rule of this answer.
 	Keep *KeepRule `json:"keep,omitempty"`
-	// Turn is how a die under the cup is turned: [TurnWorst]. Empty turns
-	// nothing.
-	Turn string `json:"turn,omitempty"`
+	// Make is the one face-turning move he makes, by its name, with his own pick
+	// and faces (no wider than the move allows). Nil makes none.
+	Make map[string]MakeRule `json:"make,omitempty"`
 	// Watch says he watches the hand. False says nothing.
 	Watch bool `json:"watch,omitempty"`
+}
+
+// MakeRule is how a row makes a face-turning move: which die (Pick) and the
+// faces it turns it to (To, in the author's order: the first one the die is not
+// already showing is the one it takes).
+type MakeRule struct {
+	Pick string `json:"pick"`
+	To   []int  `json:"to"`
+}
+
+// makeWire is a MakeRule as it is read.
+type makeWire struct {
+	Pick string `json:"pick"`
+	To   []int  `json:"to"`
 }
 
 // KeepRule is which dice an answer keeps: EXACTLY ONE of its three fields is set.
@@ -70,9 +91,10 @@ type keepWire struct {
 
 // answerWire is Answer as it is read.
 type answerWire struct {
-	Keep  *keepWire `json:"keep"`
-	Turn  string    `json:"turn"`
-	Watch bool      `json:"watch"`
+	Keep  *keepWire           `json:"keep"`
+	Turn  string              `json:"turn"`
+	Make  map[string]makeWire `json:"make"`
+	Watch bool                `json:"watch"`
 }
 
 // DecodeAnswer reads the keys an author wrote on a row, as one JSON object,
@@ -104,15 +126,22 @@ func readAnswer(raw []byte) (Answer, error) {
 	dec.DisallowUnknownFields()
 	var wire answerWire
 	if err := dec.Decode(&wire); err != nil {
-		return Answer{}, fmt.Errorf("%w: write `keep`, `turn` and `watch` and nothing else (%s)", ErrBadAnswer, err.Error())
+		return Answer{}, fmt.Errorf("%w: write `keep`, `make` and `watch` and nothing else (%s)", ErrBadAnswer, err.Error())
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return Answer{}, fmt.Errorf("%w: it is more than one value", ErrBadAnswer)
 	}
-	a := Answer{Turn: wire.Turn, Watch: wire.Watch}
-	if wire.Turn != "" && !slices.Contains(turnWords(), wire.Turn) {
-		return Answer{}, fmt.Errorf("%w: %q is not a way to turn a die: they are %s",
-			ErrBadAnswer, wire.Turn, strings.Join(turnWords(), ", "))
+	if wire.Turn != "" {
+		return Answer{}, fmt.Errorf("%w: `turn: %s` is not a key any more: name the move and say which die and which faces: "+
+			"`make: { <move>: { pick: <highest when low wins>, to: [<best face>] } }`", ErrBadAnswer, wire.Turn)
+	}
+	a := Answer{Watch: wire.Watch}
+	if wire.Make != nil {
+		m, err := readMake(wire.Make)
+		if err != nil {
+			return Answer{}, err
+		}
+		a.Make = m
 	}
 	if wire.Keep != nil {
 		k, err := readKeep(wire.Keep)
@@ -121,11 +150,36 @@ func readAnswer(raw []byte) (Answer, error) {
 		}
 		a.Keep = k
 	}
-	if a.Keep == nil && a.Turn == "" && !a.Watch {
-		return Answer{}, fmt.Errorf("%w: it says nothing: write `keep`, `turn` or `watch`", ErrBadAnswer)
+	if a.Keep == nil && a.Make == nil && !a.Watch {
+		return Answer{}, fmt.Errorf("%w: it says nothing: write `keep`, `make` or `watch`", ErrBadAnswer)
 	}
 
 	return a, nil
+}
+
+// readMake refuses a make that names no move or more than one, a pick that is
+// not one of [pickWords], and a list of faces that is missing, empty or says a
+// face twice. The faces keep the author's order.
+func readMake(w map[string]makeWire) (map[string]MakeRule, error) {
+	if len(w) != 1 {
+		return nil, fmt.Errorf("%w: `make` names %d moves; it names exactly one", ErrBadAnswer, len(w))
+	}
+	out := map[string]MakeRule{}
+	for move, r := range w {
+		switch {
+		case r.Pick == "":
+			return nil, fmt.Errorf("%w: `make` %s needs a `pick`: %s", ErrBadAnswer, move, strings.Join(pickWords(), ", "))
+		case !slices.Contains(pickWords(), r.Pick):
+			return nil, fmt.Errorf("%w: %q is not a pick: they are %s", ErrBadAnswer, r.Pick, strings.Join(pickWords(), ", "))
+		case len(r.To) == 0:
+			return nil, fmt.Errorf("%w: `make` %s needs `to`: the faces it turns the die to", ErrBadAnswer, move)
+		case len(slices.Compact(slices.Sorted(slices.Values(r.To)))) != len(r.To):
+			return nil, fmt.Errorf("%w: `make` %s `to` lists a face twice", ErrBadAnswer, move)
+		}
+		out[move] = MakeRule{Pick: r.Pick, To: slices.Clone(r.To)}
+	}
+
+	return out, nil
 }
 
 // readKeep refuses a keep that names no rule or more than one, a count below
@@ -169,8 +223,8 @@ func readKeep(w *keepWire) (*KeepRule, error) {
 }
 
 // CheckAnswer judges an answer against a game: a face must be on its die, a
-// count must be in range, and a turn needs a cheat of the turn kind the game
-// defines. It returns [ErrBadAnswer] with the reason, and nil for an answer
+// count must be in range, and a make must be a face-turning move the game has,
+// with a pick and faces the move allows. It returns [ErrBadAnswer] with the reason, and nil for an answer
 // the game can carry out.
 func CheckAnswer(game Game, raw json.RawMessage) error {
 	a, err := readAnswer(raw)
@@ -192,25 +246,86 @@ func CheckAnswer(game Game, raw json.RawMessage) error {
 			}
 		}
 	}
-	if a.Turn != "" && !slices.ContainsFunc(game.Cheats, func(c Cheat) bool { return c.Kind == cheatKindTurn }) {
-		return fmt.Errorf("%w: it turns a die, and game %q defines no cheat of kind %q to turn with",
-			ErrBadAnswer, game.ID, cheatKindTurn)
+	for move, rule := range a.Make {
+		if err := checkMake(game, move, rule); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// checkMake judges a row's make against the game's own rules for the move, which
+// are the ones a turn is judged by at the table: the move must be a face-turning
+// move of the game, the row's pick one the move allows (a move that picks `any`
+// allows every pick), and its faces among the move's (no list allows every face
+// of the die).
+func checkMake(game Game, move string, rule MakeRule) error {
+	settings := Settings{Game: game}
+	for _, c := range game.Cheats {
+		settings.Cheats = append(settings.Cheats, c.Name)
+	}
+	rules, err := rulesOf(settings)
+	if err != nil {
+		return fmt.Errorf("%w: game %q cannot be played: %s", ErrBadAnswer, game.ID, err.Error())
+	}
+
+	return checkMakeAgainst(rules.Verbs, game.ID, game.Rules.Sides, move, rule)
+}
+
+// checkMakeAgainst is checkMake over the verbs of a game's rules.
+func checkMakeAgainst(verbs []handplay.MoveVerbs, gameID string, sides int, move string, rule MakeRule) error {
+	var turns []string
+	var verb *handplay.MoveVerbs
+	for i := range verbs {
+		if verbs[i].Verb != handplay.VerbTurn {
+			continue
+		}
+		turns = append(turns, verbs[i].Move)
+		if verbs[i].Move == move {
+			verb = &verbs[i]
+		}
+	}
+	if verb == nil {
+		return fmt.Errorf("%w: `make` %q: game %q has no such face-turning move (it has: %s)",
+			ErrBadAnswer, move, gameID, strings.Join(turns, ", "))
+	}
+	if verb.Pick != handplay.PickAny && rule.Pick != verb.Pick {
+		return fmt.Errorf("%w: `make` %s picks %s, and the move allows only %s",
+			ErrBadAnswer, move, rule.Pick, verb.Pick)
+	}
+	for _, face := range rule.To {
+		switch {
+		case face < 1 || face > sides:
+			return fmt.Errorf("%w: `make` %s turns to face %d, which is not a face of the die: they are 1 to %d",
+				ErrBadAnswer, move, face, sides)
+		case len(verb.Faces) > 0 && !slices.Contains(verb.Faces, face):
+			return fmt.Errorf("%w: `make` %s turns to face %d, and the move turns only to %v",
+				ErrBadAnswer, move, face, verb.Faces)
+		}
 	}
 
 	return nil
 }
 
 // AnswerOpen says whether an answer is open, from the answer and the numbers
-// the table handed with the telling and nothing else: a turn is open only
-// while `turns_left` is above zero; a keep and a watch are always open. Bytes
-// that cannot be read are closed.
+// the table handed with the telling and nothing else: a make is open while the
+// move's own `<move>-uses` score is above zero (a move that holds no such
+// score hands no number and is not limited); a keep and a watch are always
+// open. Bytes that cannot be read are closed.
 func AnswerOpen(raw json.RawMessage, numbers map[string]int) bool {
 	a, err := readAnswer(raw)
 	if err != nil {
 		return false
 	}
 
-	return a.Turn == "" || numbers[NumberTurnsLeft] > 0
+	for move := range a.Make {
+		if left, limited := numbers[usesScore(move)]; limited && left <= 0 {
+			return false
+		}
+	}
+
+	return true
 }
 
 // AnswerWords says an answer as a clause that follows the creature, in full
@@ -225,9 +340,17 @@ func AnswerWords(raw json.RawMessage) (full, folded string, err error) {
 		fulls = append(fulls, "watches the hand")
 		folds = append(folds, "watches the hand")
 	}
-	if a.Turn == TurnWorst {
-		fulls = append(fulls, "turns the worst die under the cup to the best face")
-		folds = append(folds, "turns the worst die")
+	for move, rule := range a.Make {
+		faces := make([]string, len(rule.To))
+		for i, f := range rule.To {
+			faces[i] = strconv.Itoa(f)
+		}
+		on := "his " + rule.Pick + " die"
+		if rule.Pick == PickAny {
+			on = "a die"
+		}
+		fulls = append(fulls, fmt.Sprintf("makes %s on %s, to %s", move, on, joinOr(faces)))
+		folds = append(folds, "makes "+move)
 	}
 	if k := a.Keep; k != nil {
 		switch {

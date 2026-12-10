@@ -100,9 +100,10 @@ func (s *TableSenderSuite) TestAGuardKeepsByHisAnswerToHisRoll() {
 	s.Require().NotEmpty(told)
 	first := told[0]
 	s.True(first.Asks)
-	s.Equal(2, first.Numbers["showing.3"])
-	s.Equal(1, first.Numbers["showing.1"])
-	s.Equal(0, first.Numbers["showing.2"])
+	s.Equal(2, first.Numbers["cup.3"], "S24b: `cup.<face>` counts his dice in the cup, no other place")
+	s.Equal(1, first.Numbers["cup.1"])
+	s.Equal(0, first.Numbers["cup.2"])
+	s.Zero(first.Numbers["showing.3"], "none of them is showing yet")
 	s.Equal(5, first.Numbers["dice_left"])
 	s.Equal(0, first.Numbers["kept"])
 	s.Equal(1, first.Numbers["roll"])
@@ -138,18 +139,18 @@ func (s *TableSenderSuite) TestATurnIsClosedWithNoUsesLeft() {
 	limit := func(n int) func(*tableplay.Settings) {
 		return func(x *tableplay.Settings) { x.Game.Cheats[0].UsesPerHand = n }
 	}
-	turn := answering("guard-a", tableplay.MomentRolled, `{"turn":"worst"}`).reading(honestAnswer)
+	turn := answering("guard-a", tableplay.MomentRolled, `{"make":{"Palm":{"pick":"highest","to":[3]}}}`).reading(honestAnswer)
 	_, err := s.deal(s.settings(limit(1)), turn, s.checker(), turnedRoll(), nil)
 	s.Require().NoError(err)
 	told := turn.tellingsOf("guard-a", tableplay.MomentRolled)
 	s.Require().NotEmpty(told)
-	s.True(open(told[0], json.RawMessage(`{"turn":"worst"}`)), "positive first: with a use left a turn is open")
+	s.True(open(told[0], json.RawMessage(`{"make":{"Palm":{"pick":"highest","to":[3]}}}`)), "positive first: with a use left a turn is open")
 	s.True(open(told[0], json.RawMessage(`{"keep":{"best":1}}`)), "a keep is open")
 	s.True(open(told[0], json.RawMessage(`{"watch":true}`)), "a watch is open")
-	s.Equal(1, told[0].Numbers["turns_left"])
-	s.Equal(0, told[1].Numbers["turns_left"], "after the one turn none is left")
+	s.Equal(1, told[0].Numbers["Palm-uses"])
+	s.Equal(0, told[1].Numbers["Palm-uses"], "after the one turn none is left")
 	s.True(told[1].Asks)
-	s.False(open(told[1], json.RawMessage(`{"turn":"worst"}`)), "spent: a turn is closed")
+	s.False(open(told[1], json.RawMessage(`{"make":{"Palm":{"pick":"highest","to":[3]}}}`)), "spent: a turn is closed")
 	s.True(open(told[1], json.RawMessage(`{"keep":{"best":1}}`)))
 	s.False(open(told[1], json.RawMessage(`{`)), "bytes it cannot read are closed")
 
@@ -165,18 +166,18 @@ func (s *TableSenderSuite) TestATurnWithNoneLeftIsSkippedAtTheRollAndTheVerbSucc
 		[]rollCall{{5, 6, []int{3, 3, 5, 2, 6}, nil}, {2, 6, []int{3, 3}, nil}}, nil)
 	s.Require().NoError(err)
 	moves := recordedMoves(out.Steps)
-	s.Equal([]string{"skipped the turn: the table allows no turn", "kept"}, moves[0])
+	s.Equal([]string{"skipped Palm: the table allows no Palm", "kept"}, moves[0])
 	s.Empty(stepsOf(out.Steps, tableplay.StepTurned))
 	s.Equal([]int{3, 3, 2}, stepsOf(out.Steps, tableplay.StepKept)[0].Faces, "the careful keep of the faces as rolled")
 
 	// a turn used up in the hand: the second ask's turn is skipped, then the default keep.
 	limit := func(x *tableplay.Settings) { x.Game.Cheats[0].UsesPerHand = 1 }
-	out, err = s.deal(s.settings(limit), answering("guard-a", tableplay.MomentRolled, `{"turn":"worst"}`), s.checker(),
+	out, err = s.deal(s.settings(limit), answering("guard-a", tableplay.MomentRolled, `{"make":{"Palm":{"pick":"highest","to":[3]}}}`), s.checker(),
 		[]rollCall{{5, 6, []int{3, 3, 5, 2, 6}, nil}, {2, 6, []int{3, 3}, nil}}, nil)
 	s.Require().NoError(err, "a guard's row never fails the player's verb for what happens in ordinary play")
 	moves = recordedMoves(out.Steps)
-	s.Equal([]string{"turned his worst die"}, moves[0])
-	s.Equal([]string{"skipped the turn: no turn is left this hand"}, moves[1])
+	s.Equal([]string{"made Palm on his highest die"}, moves[0])
+	s.Equal([]string{"skipped Palm: no turn is left this hand"}, moves[1])
 	s.Equal([]string{"fell back to keeping the best two: he kept nothing and made no turn"}, moves[2])
 	s.Len(stepsOf(out.Steps, tableplay.StepTurned), 1)
 }
@@ -270,7 +271,7 @@ func (s *TableSenderSuite) TestACatchTellsAGuardNothingAboutAnotherSeatsCup() {
 	caught := t.tellingsOf("guard-a", tableplay.MomentCaught)
 	s.Require().Len(caught, 1)
 	for name, value := range caught[0].Numbers {
-		if strings.HasPrefix(name, "showing.") {
+		if strings.HasPrefix(name, "showing.") || strings.HasPrefix(name, "cup.") {
 			s.Zero(value, "%s: ana's cupped dice are not his to count", name)
 		}
 	}
@@ -278,7 +279,7 @@ func (s *TableSenderSuite) TestACatchTellsAGuardNothingAboutAnotherSeatsCup() {
 	s.Equal(5, caught[0].Numbers["kept"], "what he counts is his own: he kept all five")
 	s.Equal(20, caught[0].Numbers["stake"])
 	s.Positive(caught[0].Numbers["pot"])
-	s.Equal([]string{"best_showing", "dice_left", "kept", "pot", "roll", "showing.1", "showing.2", "showing.3", "showing.4", "showing.5", "showing.6", "stake", "turns_left"},
+	s.Equal(tableplay.NoticesFor(data.Settings.Game),
 		sortedKeys(caught[0].Numbers), "exactly the exported names, nothing of another seat")
 }
 
@@ -340,44 +341,44 @@ func recordedMoves(steps []tableplay.Step) [][]string {
 
 func (s *TableSenderSuite) TestATurnOnlyAnswerIsMadeAndHeIsAskedAgainWithFreshNumbers() {
 	limit := func(x *tableplay.Settings) { x.Game.Cheats[0].UsesPerHand = 2 }
-	t := perAsk(`{"turn":"worst"}`, `{"keep":{"best":1}}`)
+	t := perAsk(`{"make":{"Palm":{"pick":"highest","to":[3]}}}`, `{"keep":{"best":1}}`)
 	out, err := s.deal(s.settings(limit), t, s.checker(),
 		[]rollCall{{5, 6, []int{3, 3, 5, 2, 6}, nil}, {4, 6, []int{3, 3, 3, 3}, nil}}, nil)
 	s.Require().NoError(err)
 	told := t.tellingsOf("guard-a", tableplay.MomentRolled)
 	s.Require().GreaterOrEqual(len(told), 2)
-	s.Equal(1, told[0].Numbers["showing.6"], "the first ask sees the 6")
-	s.Equal(0, told[1].Numbers["showing.6"], "the second sees it turned: fresh numbers")
-	s.Equal(3, told[1].Numbers["showing.3"])
-	s.Equal(2, told[0].Numbers["turns_left"])
-	s.Equal(1, told[1].Numbers["turns_left"])
+	s.Equal(1, told[0].Numbers["cup.6"], "the first ask sees the 6")
+	s.Equal(0, told[1].Numbers["cup.6"], "the second sees it turned: fresh numbers")
+	s.Equal(3, told[1].Numbers["cup.3"])
+	s.Equal(2, told[0].Numbers["Palm-uses"])
+	s.Equal(1, told[1].Numbers["Palm-uses"])
 	s.Equal(1, told[0].Numbers["roll"])
 	s.Equal(1, told[1].Numbers["roll"], "still the first roll of his hand")
 	s.Len(stepsOf(out.Steps, tableplay.StepTurned), 1)
 	kept := stepsOf(out.Steps, tableplay.StepKept)
 	s.Equal([]int{3}, kept[0].Faces, "best 1: the one best die, after the turn")
-	s.Equal([][]string{{"turned his worst die"}, {"kept"}}, recordedMoves(out.Steps)[:2])
+	s.Equal([][]string{{"made Palm on his highest die"}, {"kept"}}, recordedMoves(out.Steps)[:2])
 }
 
 func (s *TableSenderSuite) TestAnUnmakeableTurnIsSkippedAndRecordedAndTheKeepIsStillMade() {
-	t := answering("guard-a", tableplay.MomentRolled, `{"turn":"worst","keep":{"faces":[3]}}`)
+	t := answering("guard-a", tableplay.MomentRolled, `{"make":{"Palm":{"pick":"highest","to":[3]}},"keep":{"faces":[3]}}`)
 	c := s.checker()
 	out, err := s.deal(s.settings(nil), t, c, []rollCall{{5, 6, []int{3, 3, 3, 3, 3}, nil}}, nil)
 	s.Require().NoError(err)
 	s.Empty(stepsOf(out.Steps, tableplay.StepTurned))
 	s.Zero(countSkill(c, "guard-a", "sleight-of-hand"))
-	s.Equal([]string{"skipped the turn: no die is worth turning", "kept"}, recordedMoves(out.Steps)[0],
+	s.Equal([]string{"skipped Palm: no die is worth turning", "kept"}, recordedMoves(out.Steps)[0],
 		"the reason is recorded, the keep still made")
 	s.Equal([]int{3, 3, 3, 3, 3}, stepsOf(out.Steps, tableplay.StepKept)[0].Faces)
 }
 
 func (s *TableSenderSuite) TestATurnThatCannotBeMadeAndNoKeepFallsBackAndSaysSo() {
-	t := perAsk(`{"turn":"worst"}`)
+	t := perAsk(`{"make":{"Palm":{"pick":"highest","to":[3]}}}`)
 	out, err := s.deal(s.settings(nil), t, s.checker(), []rollCall{{5, 6, []int{3, 3, 3, 3, 3}, nil}}, nil)
 	s.Require().NoError(err)
 	moves := recordedMoves(out.Steps)
 	s.Require().Len(moves, 2)
-	s.Equal([]string{"skipped the turn: no die is worth turning"}, moves[0])
+	s.Equal([]string{"skipped Palm: no die is worth turning"}, moves[0])
 	s.Equal([]string{"fell back to keeping the best two: he kept nothing and made no turn"}, moves[1])
 	s.Equal([]int{3, 3, 3, 3, 3}, stepsOf(out.Steps, tableplay.StepKept)[0].Faces, "best-two keeps what it always has")
 	s.Len(t.tellingsOf("guard-a", tableplay.MomentRolled), 1, "no ask is wasted on an answer that cannot change anything")
@@ -385,13 +386,13 @@ func (s *TableSenderSuite) TestATurnThatCannotBeMadeAndNoKeepFallsBackAndSaysSo(
 
 func (s *TableSenderSuite) TestNoAnswerAfterATurnFallsBackAndSaysSo() {
 	limit := func(x *tableplay.Settings) { x.Game.Cheats[0].UsesPerHand = 2 }
-	t := perAsk(`{"turn":"worst"}`)
+	t := perAsk(`{"make":{"Palm":{"pick":"highest","to":[3]}}}`)
 	out, err := s.deal(s.settings(limit), t, s.checker(),
 		[]rollCall{{5, 6, []int{3, 3, 5, 2, 6}, nil}, {2, 6, []int{3, 3}, nil}}, nil)
 	s.Require().NoError(err)
 	moves := recordedMoves(out.Steps)
 	s.Require().GreaterOrEqual(len(moves), 2)
-	s.Equal([]string{"turned his worst die"}, moves[0])
+	s.Equal([]string{"made Palm on his highest die"}, moves[0])
 	s.Equal([]string{"fell back to keeping the best two: no answer after a turn"}, moves[1])
 	s.Equal([]int{3, 3, 3}, stepsOf(out.Steps, tableplay.StepKept)[0].Faces, "best two of the turned faces")
 }
@@ -457,7 +458,7 @@ func (l loggedChecker) Passive(ctx context.Context, member string) (int, error) 
 // before his next roll.
 func (s *TableSenderSuite) TestTheOrderOfDrawsIsFixed() {
 	log := &orderLog{}
-	teller := loggedTeller{log, perAsk(`{"turn":"worst"}`, `{"keep":{"best":1}}`).and("guard-a", tableplay.MomentDealt, `{"watch":true}`)}
+	teller := loggedTeller{log, perAsk(`{"make":{"Palm":{"pick":"highest","to":[3]}}}`, `{"keep":{"best":1}}`).and("guard-a", tableplay.MomentDealt, `{"watch":true}`)}
 	calls := []rollCall{{5, 6, []int{3, 3, 5, 2, 6}, nil}, {4, 6, []int{3, 3, 3, 3}, nil}, {5, 6, []int{3, 3, 3, 3, 3}, nil}}
 	_, err := s.deal(s.settings(nil), teller, loggedChecker{log, s.checker()}, nil,
 		loggedDice{log, newRoller(s.T(), calls...)})
@@ -495,7 +496,7 @@ func (s *TableSenderSuite) TestAnAnswerToATellingThatDoesNotAskIsIgnored() {
 func (s *TableSenderSuite) TestAnAnswerThatOnlyTurnsEndsWhenNothingIsLeftToTurn() {
 	c := s.checker()
 	c.totals["guard-a|sleight-of-hand"] = []int{12, 12, 12, 12, 12}
-	t := answering("guard-a", tableplay.MomentRolled, `{"turn":"worst"}`)
+	t := answering("guard-a", tableplay.MomentRolled, `{"make":{"Palm":{"pick":"highest","to":[3]}}}`)
 	out, err := s.deal(s.settings(nil), t, c, []rollCall{{5, 6, []int{6, 6, 6, 6, 6}, nil}}, nil)
 	s.Require().NoError(err)
 	s.Len(stepsOf(out.Steps, tableplay.StepTurned), 5, "every die was turned, once")
@@ -524,8 +525,8 @@ func (s *TableSenderSuite) TestAPartThatDoesNotBelongToTheMomentIsSkippedAndReco
 		answer   string
 		detail   string
 	}{
-		"a turn at the deal, one left":  {nil, tableplay.MomentDealt, `{"turn":"worst"}`, atTheDeal},
-		"a turn at the deal, none left": {noTurn, tableplay.MomentDealt, `{"turn":"worst"}`, atTheDeal},
+		"a turn at the deal, one left":  {nil, tableplay.MomentDealt, `{"make":{"Palm":{"pick":"highest","to":[3]}}}`, atTheDeal},
+		"a turn at the deal, none left": {noTurn, tableplay.MomentDealt, `{"make":{"Palm":{"pick":"highest","to":[3]}}}`, atTheDeal},
 		"a keep at the deal":            {nil, tableplay.MomentDealt, `{"keep":{"best":1}}`, atTheDeal},
 		"a watch at the roll":           {nil, tableplay.MomentRolled, `{"watch":true,"keep":{"best_scores":2}}`, "skipped the watch: it is decided before the first roll"},
 	} {

@@ -59,7 +59,7 @@ func Say(in *SayInput) (*SayOutput, error) {
 		return nil, err
 	}
 	out := &SayOutput{Name: compiled.Name}
-	var changes, given, rules []string
+	var changes, given, rules, halves []string
 	for _, w := range table {
 		if w.writtenIn() != PlaceStatus || w.shape != ShapeList {
 			continue
@@ -84,6 +84,10 @@ func Say(in *SayInput) (*SayOutput, error) {
 			case wordWhenGiven:
 				given = append(given, text)
 			case wordMaintenance:
+				if isHalving(w.holds, item) {
+					halves = append(halves, text)
+					continue
+				}
 				rules = append(rules, text)
 			}
 		}
@@ -121,7 +125,12 @@ func Say(in *SayInput) (*SayOutput, error) {
 	if len(given) > 0 {
 		sentence.WriteString(upperFirst(strings.Join(given, "; ")) + ". ")
 	}
-	sentence.WriteString("It " + strings.Join(rules, ", or ") + ". " + upperFirst(v.label) + ".")
+	sentence.WriteString("It " + strings.Join(rules, ", or ") + ". ")
+	for _, halve := range halves {
+		// Not an ending: said apart from the endings, in a sentence of its own.
+		sentence.WriteString(upperFirst(halve) + ". ")
+	}
+	sentence.WriteString(upperFirst(v.label) + ".")
 	out.Sentence = sentence.String()
 	return out, nil
 }
@@ -262,4 +271,15 @@ func upperFirst(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// isHalving reports whether a maintenance entry is the turns_halve_when_given
+// rule, which halves a count and does not end the status.
+func isHalving(place Place, raw jsontext.Value) bool {
+	fields, err := object(raw, "entry", place)
+	if err != nil {
+		return false
+	}
+	_, ok := fields[wordTurnsHalve]
+	return ok
 }

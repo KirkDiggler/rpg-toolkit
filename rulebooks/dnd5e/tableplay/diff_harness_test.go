@@ -109,7 +109,7 @@ func (h *harnessTeller) Tell(_ context.Context, in *tableplay.Telling) (*tablepl
 	case tableplay.MomentRolled:
 		switch {
 		case r <= 35:
-			answer = `{"turn":"worst","keep":{"best_scores":2}}`
+			answer = `{"make":{"Palm":{"pick":"highest","to":[3]}},"keep":{"best_scores":2}}`
 		case r <= 50:
 			answer = `{"keep":{"best":1}}`
 		case r <= 65:

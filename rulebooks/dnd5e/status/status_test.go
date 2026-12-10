@@ -221,7 +221,12 @@ func documents(words []status.Word) map[string]string {
 			}
 		}
 		if w.Place == status.PlaceMaintenance && w.Shape == status.ShapeText {
-			out[string(w.Place)+" "+w.Word] = base(change, `{"`+w.Word+`":"kathys-blessing"}`, again)
+			rules := `{"` + w.Word + `":"kathys-blessing"}`
+			if w.Word == "turns_halve_when_given" {
+				// Not an ending: it needs one beside it.
+				rules = rule + "," + rules
+			}
+			out[string(w.Place)+" "+w.Word] = base(change, rules, again)
 		}
 		if w.Place == status.PlaceMaintenance && w.Shape == status.ShapeEntries {
 			out[string(w.Place)+" "+w.Word] = base(change, `{"`+w.Word+`":{"status":"coffee","turns":4}}`, again)

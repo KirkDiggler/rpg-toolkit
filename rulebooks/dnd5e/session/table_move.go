@@ -67,7 +67,8 @@ type TableMoveInput struct {
 	Kind TableMoveKind
 	// Picks are the dice kept, counted from 0 into the roll (keep only).
 	Picks []int
-	// Move is the game's own name for the move a play makes (play only), as the
+	// Move is the game's own name for the move a play makes (play), or the cheat a
+	// turn is made by (turn: empty when the table allows exactly one), as the
 	// table's offers name it. Never read for any other kind.
 	Move string
 	// Index and Face are the die turned and the face it is turned to (turn
@@ -230,7 +231,7 @@ func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableV
 		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, wordsNotATableMove))
 	case len(in.Picks) > 0 && in.Kind != TableMoveKeep:
 		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, wordsPicksOnlyOnAKeep))
-	case in.Move != "" && in.Kind != TableMovePlay:
+	case in.Move != "" && in.Kind != TableMovePlay && in.Kind != TableMoveTurn:
 		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, wordsMoveNameOnlyOnAPlay))
 	case in.Kind == TableMovePlay && in.Move == "":
 		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, wordsNoMoveNamed))
@@ -572,7 +573,7 @@ func (m *Manager) playTableMove(
 	case TableMoveTurn:
 		var o *tableplay.TurnOutput
 		if o, err = tableplay.Turn(ctx, &tableplay.TurnInput{
-			Data: sitting, Member: in.Member, Index: in.Index, Face: in.Face, Teller: teller, Host: host,
+			Data: sitting, Member: in.Member, Move: in.Move, Index: in.Index, Face: in.Face, Teller: teller, Host: host,
 		}); err == nil {
 			data, steps, wallets = o.Data, o.Steps, o.Wallets
 		}
@@ -607,7 +608,7 @@ func (m *Manager) playTableMove(
 		}
 	}
 	if err != nil {
-		return nil, translateTableAt(err, in.Member, in.Kind, sitting, door.refused)
+		return nil, translateTableAt(err, in.Member, in.Kind, in.Move, sitting, door.refused)
 	}
 	return &tableOutput{Data: data, Steps: steps, Wallets: wallets, faults: faults, statuses: statuses, host: host}, nil
 }

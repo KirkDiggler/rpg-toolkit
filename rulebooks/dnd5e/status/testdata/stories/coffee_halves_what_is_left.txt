@@ -1,0 +1,43 @@
+Drunk, given for 8 of Alice's turns, is halved by coffee: what is left at that moment is halved, an odd number rounding down.
+
+Alice is given Drunk for 8 of Alice's turns.
+  Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the turns it has left are halved, an odd number rounding down, and with one left it ends. A second giving is ignored.
+  It counts its own turn ends: 8.
+  Each time its holder is given coffee, it halves the turns it has left.
+  Alice holds:
+    Drunk: disadvantage on saving throws. Ends at a rest, or after 8 of its holder's turns, halved each time its holder is given coffee. 8 of its holder's turns left.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Drunk: disadvantage on saving throws. Ends at a rest, or after 8 of its holder's turns, halved each time its holder is given coffee. 7 of its holder's turns left.
+  Bob holds: nothing.
+Alice is given Coffee.
+  Coffee: advantage on checks. It ends at the next rest. A second giving does what a first does, and its count of rounds starts over.
+  Nothing in it counts for itself.
+  Alice holds:
+    Drunk: disadvantage on saving throws. Ends at a rest, or after 8 of its holder's turns, halved each time its holder is given coffee. 3 of its holder's turns left.
+    Coffee: advantage on checks. Ends at a rest.
+  Bob holds: nothing.
+Bob's turn ends.
+  Alice holds:
+    Drunk: disadvantage on saving throws. Ends at a rest, or after 8 of its holder's turns, halved each time its holder is given coffee. 3 of its holder's turns left.
+    Coffee: advantage on checks. Ends at a rest.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Drunk: disadvantage on saving throws. Ends at a rest, or after 8 of its holder's turns, halved each time its holder is given coffee. 2 of its holder's turns left.
+    Coffee: advantage on checks. Ends at a rest.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Drunk: disadvantage on saving throws. Ends at a rest, or after 8 of its holder's turns, halved each time its holder is given coffee. 1 of its holder's turns left.
+    Coffee: advantage on checks. Ends at a rest.
+  Bob holds: nothing.
+Alice's turn ends.
+  Drunk ends on Alice: duration.
+  Alice holds:
+    Coffee: advantage on checks. Ends at a rest.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)

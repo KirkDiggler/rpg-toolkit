@@ -233,13 +233,7 @@ func (t *Table) TurnOf(player core.EntityID, move string, index, face int) (int,
 			return 0, 0, fmt.Errorf("%w: %d of %d pieces in %q", pieces.ErrBadPick, index, len(held), v.From[0])
 		}
 	default:
-		index = 0
-		for i, p := range held {
-			a, b := t.valueOf(p), t.valueOf(held[index])
-			if (v.Pick == PickHighest && a > b) || (v.Pick == PickLowest && a < b) {
-				index = i
-			}
-		}
+		index = t.pickAmong(held, v.Pick)
 	}
 	if face != 0 {
 		sides := t.sidesOf(held[index])
@@ -335,6 +329,91 @@ func (t *Table) TurnTargets(player core.EntityID, move string) (pcs, faces []int
 		return nil, nil, nil
 	}
 	return pcs, faces, nil
+}
+
+// pickAmong is the index of the piece a pick chooses: the highest or the lowest
+// value shown, ties to the lower index.
+func (t *Table) pickAmong(held []pieces.Piece, pick string) int {
+	index := 0
+	for i, p := range held {
+		a, b := t.valueOf(p), t.valueOf(held[index])
+		if (pick == PickHighest && a > b) || (pick == PickLowest && a < b) {
+			index = i
+		}
+	}
+	return index
+}
+
+// PickOf is the piece a pick (highest or lowest) chooses among the player's
+// pieces in the place the turn move turns from, read by the value of the face
+// each shows, ties to the lower index: the one rule [Table.TurnOf] uses, for a
+// caller that chooses by a pick of its own (a creature's row). Pick any is the
+// mover's to choose and is refused ErrBadRules, as is a move that turns nothing.
+func (t *Table) PickOf(player core.EntityID, move, pick string) (int, error) {
+	v, ok := t.verbs[move]
+	if !ok || v.Verb != VerbTurn {
+		return 0, fmt.Errorf("%w: %q is not a turn", ErrBadRules, move)
+	}
+	if pick != PickHighest && pick != PickLowest {
+		return 0, fmt.Errorf("%w: pick %q is not one a rule can make: %s or %s", ErrBadRules, pick, PickHighest, PickLowest)
+	}
+	if t.board == nil {
+		return 0, notNow("no hand is open")
+	}
+	held, err := t.board.Pieces(&pieces.PiecesInput{Player: player, Place: v.From[0]})
+	if err != nil {
+		return 0, err
+	}
+	if len(held) == 0 {
+		return 0, fmt.Errorf("%w: no piece in %q to pick", pieces.ErrBadPick, v.From[0])
+	}
+	return t.pickAmong(held, pick), nil
+}
+
+// FacesIn is the faces (counting from 1) of the player's own pieces in a place,
+// in the order they lie: what that player sees of their own pieces there. It is
+// empty for a place the player may not see (a place seen by nobody, or one that
+// only counts), and ErrNotNow with no hand open. It is the one reading of "how
+// many of his pieces in this place show that face".
+func (t *Table) FacesIn(player core.EntityID, place string) ([]int, error) {
+	if t.board == nil {
+		return nil, notNow("no hand is open")
+	}
+	var spec *pieces.Place
+	for i := range t.rules.Pieces.Places {
+		if t.rules.Pieces.Places[i].ID == place {
+			spec = &t.rules.Pieces.Places[i]
+		}
+	}
+	if spec == nil {
+		return nil, fmt.Errorf("%w: %q is no place of the game", ErrBadRules, place)
+	}
+	if spec.CountOnly || spec.Seen == pieces.SeenNobody {
+		return nil, nil
+	}
+	held, err := t.board.Pieces(&pieces.PiecesInput{Player: player, Place: place})
+	if err != nil {
+		return nil, err
+	}
+	faces := make([]int, 0, len(held))
+	for _, p := range held {
+		if p.Face >= 0 {
+			faces = append(faces, p.Face+1)
+		}
+	}
+	return faces, nil
+}
+
+// SeenPlaces is the places a player may see the faces of, in the game's order:
+// every place that is not count-only and not seen by nobody.
+func (t *Table) SeenPlaces() []string {
+	var out []string
+	for _, pl := range t.rules.Pieces.Places {
+		if !pl.CountOnly && pl.Seen != pieces.SeenNobody {
+			out = append(out, pl.ID)
+		}
+	}
+	return out
 }
 
 // valueOf is the value of the face a piece shows.

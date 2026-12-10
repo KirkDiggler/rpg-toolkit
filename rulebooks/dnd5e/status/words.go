@@ -196,8 +196,12 @@ const (
 	// holder's turns after its holder is given the status or condition named by
 	// id. It holds two words of its own: status and turns.
 	wordEndsAfterGiven = "ends_after_given"
-	wordStatus         = "status"
-	wordTurns          = "turns"
+	// wordTurnsHalve is a maintenance rule that is not an ending: each time its
+	// holder is given the status or condition named by id, the turns the status
+	// has left (the giver's count of turns) are halved.
+	wordTurnsHalve = "turns_halve_when_given"
+	wordStatus     = "status"
+	wordTurns      = "turns"
 )
 
 // entry is one row of the table: a word, where it goes, what it takes, and
@@ -281,6 +285,9 @@ var table = []entry{
 	// package knows no other statuses: it takes any non-empty text, so the one
 	// who lifts a status may be in another encounter.
 	{place: PlaceMaintenance, word: wordEndsWhenGiven, shape: ShapeText, label: "ends when its holder is given {value}"},
+
+	// turns_halve_when_given takes any non-empty text for the same reason.
+	{place: PlaceMaintenance, word: wordTurnsHalve, shape: ShapeText, label: "each time its holder is given {value}, the turns it has left are halved, an odd number rounding down, and with one left it ends"},
 
 	// ends_after_given is an object of two words. Like ends_when_given its
 	// status takes any non-empty text: the one it waits for may be in another
