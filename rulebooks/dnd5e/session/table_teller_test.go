@@ -537,8 +537,8 @@ func TestARetiredWordInASiteIsRefusedAtLoadWithTheEncountersSentenceAndNeverRuns
 			words: []string{"`play` is retired", "a style of play is a bundle of the table's rows", "from: <sender>"},
 		},
 		"a game's ways": {
-			pairs: []string{"    slots: [Wish, Wager, Leap, Favor, Fortune]\n",
-				"    slots: [Wish, Wager, Leap, Favor, Fortune]\n    ways:\n      only-threes: { keepFaces: [3] }\n"},
+			pairs: []string{"    tie: split\n",
+				"    tie: split\n    ways:\n      only-threes: { keepFaces: [3] }\n"},
 			words: []string{"games.ladys-favor.ways", "`ways` on a game is retired", "`bundles:` with `from: <sender>`"},
 		},
 	} {
