@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -59,11 +60,26 @@ type Game struct {
 	// Zero means the game has no beat: a Show is accepted at once and is never slow.
 	RollBeatSeconds int `json:"roll_beat_seconds,omitempty"`
 
+	// Words are the author's names for the table's things (the pot, the hand, the
+	// button, the turn), carried as written: the table derives no plural, article or
+	// capital from a name. They are public, so every view carries them with the game.
+	// A game that writes none carries none, and its saved bytes have no `words` key.
+	Words map[string]Forms `json:"words,omitempty"`
+
 	// Authored is the game the site wrote, built by [WrittenGame]. A game of pieces
 	// is played by the table's cup rules, one with none by its own steps. The table
 	// reads it as it reads any game: its dice, its moves that turn a face and its
 	// scores are all read off it, and none is stored beside it.
 	Authored *GameRules `json:"authored,omitempty"`
+}
+
+// Forms are the author's forms of one word: One as it reads mid-line, Many as its
+// plural and A as it follows "a" or "an" (written whole: "a round"). The pot, the
+// button and the turn take One only; the hand takes all three.
+type Forms struct {
+	One  string `json:"one,omitempty"`
+	Many string `json:"many,omitempty"`
+	A    string `json:"a,omitempty"`
 }
 
 // hasPieces says the written game keeps pieces: the table plays it by its cup rules.
@@ -243,6 +259,7 @@ func cloneSettings(s Settings) Settings {
 
 func cloneGame(g Game) Game {
 	g.Slots = slices.Clone(g.Slots)
+	g.Words = maps.Clone(g.Words)
 	if g.Authored != nil {
 		authored := g.Authored.Clone()
 		g.Authored = &authored
@@ -329,4 +346,60 @@ func clonePlay(p handplay.Data) handplay.Data {
 		p.Clock = &c
 	}
 	return p
+}
+
+// The things a game may name: the table's own nouns. Each is a key of [Game.Words].
+const (
+	wordPot    = "pot"
+	wordHand   = "hand"
+	wordButton = "button"
+	wordTurn   = "turn"
+)
+
+// checkWords refuses, by name and with what to write, a game's words the table cannot
+// carry: a thing it does not name, a thing with no `one`, a hand with no `many` or no
+// `a`, a `one` or `many` that begins with an article (the table's sentence keeps its own),
+// and an `a` that does not begin with one. It judges only; the forms are carried as the
+// author wrote them, and none is derived from another.
+func checkWords(words map[string]Forms) error {
+	things := []string{wordButton, wordHand, wordPot, wordTurn}
+	for _, thing := range slices.Sorted(maps.Keys(words)) {
+		forms := words[thing]
+		if !slices.Contains(things, thing) {
+			return fmt.Errorf("the game's words name %q, and the things a game names are button, hand, pot and turn: remove it", thing)
+		}
+		if forms.One == "" {
+			return fmt.Errorf("the game's word for the %s has no `one`: write `%s: { one: <word> }`", thing, thing)
+		}
+		if thing == wordHand {
+			var missing []string
+			if forms.Many == "" {
+				missing = append(missing, "`many`")
+			}
+			if forms.A == "" {
+				missing = append(missing, "`a`")
+			}
+			if len(missing) > 0 {
+				return fmt.Errorf("the game's word for the hand is written without %s: write `hand: { one: <word>, many: <plural>, a: <the word after \"a\", as \"a round\"> }`", strings.Join(missing, " and "))
+			}
+		}
+		for _, form := range []struct{ key, word string }{{"one", forms.One}, {"many", forms.Many}} {
+			if beginsWithArticle(form.word) {
+				return fmt.Errorf("the game's word %q for the %s begins with an article, and the table's sentence keeps its own: write the bare noun in `%s`", form.word, thing, form.key)
+			}
+		}
+		if forms.A != "" && !beginsWithArticle(forms.A) {
+			return fmt.Errorf("the game's `a` form for the %s, %q, does not begin with \"a \" or \"an \": write the word as it follows an article, as \"a round\"", thing, forms.A)
+		}
+	}
+
+	return nil
+}
+
+// beginsWithArticle says a word begins with "the ", "a " or "an ", in any case. It is
+// a check only: no word is changed by it.
+func beginsWithArticle(word string) bool {
+	lower := strings.ToLower(word)
+
+	return strings.HasPrefix(lower, "the ") || strings.HasPrefix(lower, "a ") || strings.HasPrefix(lower, "an ")
 }

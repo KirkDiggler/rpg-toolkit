@@ -44,10 +44,18 @@ It never changes the data it was given. A refused verb changes nothing.
 Read in this order. Each entry names the file and what it holds.
 
 1. **`settings.go`: `Settings`, `Game`, `GameRules`, `SittingData`.** `Settings` is
-   one authored table. `Game` is `{ID, Name, Slots, RollBeatSeconds, Authored}`.
+   one authored table. `Game` is `{ID, Name, Slots, RollBeatSeconds, Words, Authored}`.
    `Authored` is the written game as the rules the table plays it by. Nothing of
    the game's dice, moves or scores is stored beside it. `SittingData` is
-   everything that changes.
+   everything that changes. `Game.Words` holds the author's names for the pot, the
+   hand, the button and the turn (`Forms`: `one`, `many`, `a`), carried as written
+   and left out of the saved bytes when none are written. The table derives no
+   plural, article or capital from a name. `checkWords` refuses, by name and at every
+   door (`WrittenGame`, `NewSitting` and a load, through `rulesOf`), a thing outside
+   `pot`, `hand`, `button` and `turn`, a thing with no `one`, a `hand` without `many`
+   and `a`, a `one` or `many` that begins with "the ", "a " or "an ", and an `a`
+   that does not begin with "a " or "an ". The words are public: every view carries
+   them with the game, a step's view included.
 2. **`written.go`: `WrittenGame`.** Turns the compiled written game (as JSON) into
    a `Game`. It reads the keys into its own structs, refuses a key it does not
    know, and for a game of pieces calls `cupShape` and adds the table's own

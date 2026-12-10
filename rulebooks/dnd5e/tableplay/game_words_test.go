@@ -177,3 +177,18 @@ func TestAGameWithNoWordsSavesAndShowsNone(t *testing.T) {
 		require.NotContains(t, string(marshalled(t, saved)), `"words"`, "%s: read and saved again, still none", file)
 	}
 }
+
+// A VIEW AND A SITTING DO NOT SHARE THEIR WORDS: changing the words a view holds changes
+// nothing of the sitting's. Mutant: drop the clone of the words in cloneGame.
+func TestAViewsWordsAreACopyOfTheSittings(t *testing.T) {
+	g := mustGame(t, contestWithWords(contestWords))
+	data, _ := contestPlayers(t, func(s *tableplay.Settings) { s.Game = g })
+	view, err := tableplay.ViewOf(data, allKinds)
+	require.NoError(t, err)
+	require.Equal(t, "kitty", view.Game.Words["pot"].One, "positive first: the view holds the words")
+	view.Game.Words["pot"] = tableplay.Forms{One: "changed"}
+	delete(view.Game.Words, "hand")
+	require.Equal(t, "kitty", data.Settings.Game.Words["pot"].One)
+	require.Contains(t, data.Settings.Game.Words, "hand")
+	require.Equal(t, "kitty", g.Words["pot"].One, "and the built game's")
+}
