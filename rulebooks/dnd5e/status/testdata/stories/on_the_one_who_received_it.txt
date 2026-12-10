@@ -1,0 +1,17 @@
+Kathy keeps a trance up for Alice: Alice is seen swaying, and Kathy is seen as nothing because of it.
+
+Kathy gives Alice Kathy's trance.
+  Kathy's trance: its body does swaying. It ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Nothing in it counts for itself.
+  Kathy keeps up:
+    Kathy's trance, for Alice: Ends at a rest, or when the last one sharing it has left.
+  Alice holds:
+    Kathy's trance: its body does swaying. Kept up by Kathy.
+The bench asks Alice's sheet how Alice is seen.
+  Alice's body does swaying, said by Kathy's trance.
+The bench asks Kathy's sheet how Kathy is seen.
+  Kathy is seen as nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(For a giving kept up by someone else, the bench says "its keeper" where the rules' own words say "its holder", for the giving's own record is the keeper's, and says whose it is: what ends it is about the one who keeps it up, and a receiver holds only what it changes.)
+(The bench asks the sheet how its holder is seen and says its answer, each id by its last part. Nothing above the rules reads it yet: carrying it to whoever sees the creature, and playing it, are later pieces.)

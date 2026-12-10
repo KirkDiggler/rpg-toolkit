@@ -120,6 +120,8 @@ func sayings() []struct {
 		{"end on save", partOf("p", KindEndOnSave, `{"ability":"con","dc":13}`), SayPartOutput{Ends: "when its holder succeeds on a constitution saving throw of 13 or more, made at the end of each of its holder's turns"}},
 		{"lapse", partOf("p", KindLapse, ``), SayPartOutput{Ends: "when its rounds are up (the world counts them; it keeps no count itself)"}},
 		{"one at a time", partOf("p", KindOneAtATime, `{"group":"song"}`), SayPartOutput{Does: "is one its keeper keeps one of: a new giving of the group song by the same keeper replaces it"}},
+		{"seen as the body", partOf("p", KindSeenAs, `{"does":"dnd5e:activities:drunken-sway"}`), SayPartOutput{Does: "its body does drunken-sway"}},
+		{"seen as drawn", partOf("p", KindSeenAs, `{"drawn":"dnd5e:visuals:flames"}`), SayPartOutput{Does: "drawn on it: flames"}},
 		{"concentration", partOf("p", KindConcentration, ``), SayPartOutput{Ends: "when the one keeping it up is hurt and fails a Constitution saving throw, or drops to zero hit points"}},
 		{"until empty", partOf("p", KindUntilEmpty, ``), SayPartOutput{Ends: "when the last one sharing it has left"}},
 		{"combat activity", partOf("p", KindCombatActivity, `{"skip_first":false}`), SayPartOutput{Ends: "when a turn of its holder's ends with no attack made and no damage taken"}},
