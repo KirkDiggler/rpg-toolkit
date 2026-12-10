@@ -369,6 +369,7 @@ Refused for every game:
 | An effect on anything but a named move's ask failing, for the player (an effect on `ask_failed` to `everyone_in`, say) | `Play.On[0] asks for "give_status" on moment "ask_failed", move "drink", to "everyone_in", and the table carries out an effect only on a named move's ask failing, for the player` |
 | A step that ends on the pot's score | `... ends when the pot "pot" reaches N, and the table's own pot verbs change the pot inside a verb it cannot end the hand in yet` |
 | A game with no pieces that has a move that asks nothing | `"x" asks nothing, and Play makes a move that asks` |
+| An `ask_failed` effect on a move with no `outBelow` | `invalid rules: Play: invalid definition: effect 0 is on ask_failed of move "drink", which has no out_below, so its ask never fails` |
 | A game of pieces with a die of one face | `sides 1 is below 2` |
 | `pays` on a move, in a game with no pieces | `the move "drink" writes pays, and the table charges pays on a face-turning move only, which a game with no pieces has none of: remove it` |
 | `showBeatSeconds` in a game with no pieces | `the game writes showBeatSeconds, the beat before a show, and a game with no pieces has no show: remove it` |
@@ -522,10 +523,9 @@ Names the author writes and the table reads by name:
 
 One written word still compiles, builds and does nothing.
 
-- **An `ask_failed` effect on a move with no `outBelow`.** The game raises
-  `ask_failed` only when a failed ask puts the seat out, and a seat is put out by
-  `outBelow`. An effect on `ask_failed` for a move that has no `outBelow` builds and
-  is never given. Write `outBelow` on the move, as the contest does.
+- **`sets` on `roll`, `show` or `keep` in a game of pieces.** These moves ask nothing,
+  so there is no total to keep. The word compiles, builds and passes `NewSitting`,
+  and nothing reads it. Leave it out.
 
 It is tracked on [rpg-project#1705](https://github.com/KirkDiggler/rpg-project/issues/1705).
 It will be refused by name when the table is built once that is fixed, and this
