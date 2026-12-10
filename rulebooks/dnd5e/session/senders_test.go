@@ -49,10 +49,10 @@ func TestTheTableSenderIsRegisteredBesideTheWorldWithoutCollision(t *testing.T) 
 		words[m.Word] = m
 	}
 	require.Len(t, words, 6)
-	for _, picking := range []string{"dealt", "rolled"} {
-		require.True(t, words[picking].Picks, "%s asks", picking)
+	for _, picking := range []string{"dealt", "rolled", "table-turn"} {
+		require.True(t, words[picking].Picks, "%s may pick (the sender says, per creature, whether it does: MomentPicks)", picking)
 	}
-	for _, quiet := range []string{"dealing", "caught", "sat", "table-turn"} {
+	for _, quiet := range []string{"dealing", "caught", "sat"} {
 		require.False(t, words[quiet].Picks, "%s picks nothing", quiet)
 	}
 	for _, naming := range []string{"caught", "sat"} {

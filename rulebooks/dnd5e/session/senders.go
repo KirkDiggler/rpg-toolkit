@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -88,31 +89,96 @@ func sendersOfWords(tables []tableplay.WordsTable) ([]encounter.Sender, error) {
 		return nil, fmt.Errorf("%w: the table's words: %v", ErrInvalidWorld, err)
 	}
 
-	return []encounter.Sender{tableSender{words: words}}, nil
+	return []encounter.Sender{tableSender{words: words, tables: slices.Clone(tables)}}, nil
 }
 
-// tableSender is [encounter.Sender] over tableplay's words.
-type tableSender struct{ words *tableplay.Words }
+// tableSender is [encounter.Sender] over tableplay's words. It keeps the tables it
+// was built from, so it can say, for one creature, what his game does with a moment.
+type tableSender struct {
+	words  *tableplay.Words
+	tables []tableplay.WordsTable
+}
 
-var _ encounter.Sender = tableSender{}
+var (
+	_ encounter.Sender        = tableSender{}
+	_ encounter.MomentPickers = tableSender{}
+)
+
+// gamesOf is the games a creature sits at, and whether he sits at any: a creature
+// seated nowhere is judged against every game the site has.
+func (s tableSender) gamesOf(creature encounter.MemberID) (games []tableplay.Game, seated bool) {
+	for _, t := range s.tables {
+		if slices.Contains(t.Members, string(creature)) {
+			games = append(games, t.Game)
+		}
+	}
+	if len(games) > 0 {
+		return games, true
+	}
+	for _, t := range s.tables {
+		games = append(games, t.Game)
+	}
+
+	return games, false
+}
+
+// MomentPicks is the encounter's [encounter.MomentPickers] hook: whether a moment of the
+// table picks for this creature, from the game he sits at. `table-turn` asks at a game
+// with no pieces and `dealt` and `rolled` at a game of pieces ([tableplay.Moment.AsksAt]);
+// a creature seated at several games must be asked at each of them, and one seated
+// nowhere at some game of the site. A creature seated at BOTH kinds of table cannot
+// occur (a site refuses a creature seated twice), so the branch that would meet it, a
+// creature asked at some games and not others, is unreachable: it is here so the answer
+// is never wrong, not as a rule about who may sit where. A moment the table never asks is
+// not this hook's: it may only narrow what the word allows.
+func (s tableSender) MomentPicks(moment string, creature encounter.MemberID) (picks bool, why string) {
+	m := tableplay.Moment(moment)
+	if moment == turnMoment {
+		m = tableplay.MomentTurn
+	}
+	games, seated := s.gamesOf(creature)
+	if len(games) == 0 {
+		return true, ""
+	}
+	asked := 0
+	for _, g := range games {
+		if m.AsksAt(g) {
+			asked++
+		}
+	}
+	if (seated && asked == len(games)) || (!seated && asked > 0) {
+		return true, ""
+	}
+	if tableplay.MomentTurn.AsksAt(games[0]) {
+		return false, "a game with no pieces is never told `" + string(m) + "`: a creature at one picks on `" + turnMoment + "`"
+	}
+
+	return false, "a game of pieces tells the turn without asking: a creature at one picks on `dealt` and `rolled`"
+}
 
 func (tableSender) Name() encounter.SenderName { return TableSender }
 
-// Moments are the table's moments. A moment that asks may pick; every one
-// declares that his step stands when no row is open, because his state follows
-// what he was told (D/G2): the table reads "no answer" and plays its default.
+// Moments are the table's moments. A moment that asks may pick: `dealt` and `rolled`
+// at a game of pieces, `table-turn` at a game with no pieces (the word says it may; the
+// sender's [encounter.MomentPickers] hook, [tableSender.MomentPicks], says per creature
+// whether it does, from the game he sits at). Every one declares that his step stands
+// when no row is open, because his state follows what he was told (D/G2): the table reads
+// "no answer" and plays its default (a record-only step says so).
 func (s tableSender) Moments() []encounter.BeatWord { return tableMoments() }
 
 // tableMoments is the table's moments as the encounter names them. They depend
 // on no game, so the real sender and the vocabulary sender share this one place,
-// the `turn` to `table-turn` rename included.
+// the `turn` to `table-turn` rename included. The words say a moment MAY pick; which
+// game it picks at is [tableSender.MomentPicks], asked per creature when a site loads.
 func tableMoments() []encounter.BeatWord {
 	words := tableplay.Moments()
 	out := make([]encounter.BeatWord, 0, len(words))
 	for _, m := range words {
 		bw := encounter.BeatWord{
 			Word: momentWord(tableplay.Moment(m.Word)), Written: encounter.Written{In: encounter.WrittenInOn},
-			Picks: m.Asks, Names: m.Names, StepStands: true,
+			// the word picks where the table may ask at all: `turn` asks only at a game with no
+			// pieces, which MomentPicks (the hook) says per creature
+			Picks: m.Asks || tableplay.Moment(m.Word) == tableplay.MomentTurn, Names: m.Names, StepStands: true,
 			Label: m.Folded, Short: "when " + m.Folded, Long: "when {who} " + m.Full,
 		}
 		switch tableplay.Moment(m.Word) {
@@ -163,6 +229,23 @@ func (s tableSender) CheckRow(in *encounter.CheckRowInput) error {
 	}
 	if err := s.words.CheckRow(in.Row.Host, string(in.Creature)); err != nil {
 		return fmt.Errorf("answer %q entry %d: %w: %w", in.Key, in.Index, encounter.ErrBadAnswer, err)
+	}
+	// A WATCH is the cup's: a game with no pieces has none, so a row that watches is
+	// refused for a creature who sits only at such games, never accepted to be skipped.
+	var asked struct {
+		Watch bool `json:"watch"`
+	}
+	if err := json.Unmarshal(in.Row.Host, &asked); err == nil && asked.Watch {
+		games, _ := s.gamesOf(in.Creature)
+		if len(games) > 0 && !slices.ContainsFunc(games, func(g tableplay.Game) bool { return tableplay.MomentRolled.AsksAt(g) }) {
+			where := string(in.Creature) + " sits only at games with no pieces"
+			if in.Creature == "" {
+				where = "every game at this site has no pieces"
+			}
+
+			return fmt.Errorf("answer %q entry %d: %s, and a game with no pieces has no watch: %w",
+				in.Key, in.Index, where, encounter.ErrBadAnswer)
+		}
 	}
 
 	return nil
