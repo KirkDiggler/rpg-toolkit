@@ -33,12 +33,24 @@ const (
 	// TakenMove takes away moving by the holder's own will. A move made on
 	// the holder (a push, a carry) is not the holder's own and is not taken.
 	TakenMove Taken = "move"
+	// TakenAct takes away acting: its holder takes no action, bonus action or
+	// reaction of its own. Moving is separate (TakenMove).
+	TakenAct Taken = "act"
+	// TakenNotice takes away noticing: its holder perceives nothing of what
+	// happens around it; it neither sees nor hears.
+	TakenNotice Taken = "notice"
+	// TakenSpeak takes away speaking: its holder cannot say a line and cannot
+	// answer one.
+	TakenSpeak Taken = "speak"
 )
 
 // takenWords is the closed list of what can be taken, each with the words its
 // information row uses.
 var takenWords = map[Taken]string{
-	TakenMove: "move",
+	TakenMove:   "move",
+	TakenAct:    "act",
+	TakenNotice: "notice",
+	TakenSpeak:  "speak",
 }
 
 const domainCannot domain = "cannot"

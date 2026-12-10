@@ -158,7 +158,7 @@ func (s *cannotSuite) TestRefusals() {
 		"amount":    {`{"kind":"cannot","params":{"what":["move"]},"amount":{"fixed":1}}`, "does not take an amount"},
 		"guard":     {`{"kind":"cannot","params":{"what":["move"]},"when":{"fact":{"name":"action.melee","op":"eq","value":true}}}`, "does not take a guard"},
 		"empty":     {`{"kind":"cannot","params":{"what":[]}}`, "at least one thing taken away"},
-		"unknown":   {`{"kind":"cannot","params":{"what":["speak"]}}`, `does not know "speak"; it can take away: move`},
+		"unknown":   {`{"kind":"cannot","params":{"what":["fly"]}}`, `does not know "fly"; it can take away: act, move, notice, speak`},
 		"repeated":  {`{"kind":"cannot","params":{"what":["move","move"]}}`, `lists "move" twice`},
 		"no params": {`{"kind":"cannot"}`, "requires params naming what is taken"},
 	} {

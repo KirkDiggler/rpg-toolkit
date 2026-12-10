@@ -1,0 +1,44 @@
+Asleep, composed: it takes away moving, acting, noticing and speaking, and ends at a rest, when its holder is hurt, or when its holder is given shaken. The bench asks each sheet.
+
+Alice is given Asleep.
+  Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. It ends at the next rest, or ends when its holder is hurt, or ends when its holder is given shaken. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
+  Bob holds: nothing.
+Bob is given Asleep.
+  Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. It ends at the next rest, or ends when its holder is hurt, or ends when its holder is given shaken. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
+  Bob holds:
+    Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
+The bench asks Alice's sheet.
+  Alice cannot move, act, notice or speak: Asleep.
+The bench asks Bob's sheet.
+  Bob cannot move, act, notice or speak: Asleep.
+Alice is given Shaken.
+  Shaken: changes nothing while it is held. It ends when the holder's next turn starts. A second giving is ignored.
+  Nothing in it counts for itself.
+  Asleep ends on Alice: its holder was given shaken.
+  Alice holds:
+    Shaken: changes nothing. Ends at its holder's next turn.
+  Bob holds:
+    Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
+The bench asks Alice's sheet.
+  Alice can move, act, notice and speak.
+The bench asks Bob's sheet.
+  Bob cannot move, act, notice or speak: Asleep.
+Bob is hurt for 3.
+  (The bench says: Bob has 17 hit points left.)
+  Asleep ends on Bob: hurt.
+  Alice holds:
+    Shaken: changes nothing. Ends at its holder's next turn.
+  Bob holds: nothing.
+The bench asks Bob's sheet.
+  Bob can move, act, notice and speak.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench keeps the hit points and decides when a hit is the last one; in the game, resolution applies the damage and says so.)
+(The bench asks the sheet and says its answers. Nothing above the rules reads them yet: stopping an action, a creature not seeing or hearing, and a line that cannot be said are later pieces.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)
