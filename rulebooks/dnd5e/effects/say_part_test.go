@@ -110,6 +110,7 @@ func sayings() []struct {
 		{"end on run end", partOf("p", KindEndOn, `{"beat":"run_end","reason":"run_ended"}`), SayPartOutput{Ends: "when the run ends"}},
 		{"end on turn start", partOf("p", KindEndOn, `{"beat":"turn_start","reason":"next_turn"}`), SayPartOutput{Ends: "at its holder's next turn"}},
 		{"end on dropped to zero", partOf("p", KindEndOn, `{"beat":"dropped_to_zero","reason":"dropped_to_zero"}`), SayPartOutput{Ends: "when its holder drops to zero hit points"}},
+		{"end on hurt", partOf("p", KindEndOn, `{"beat":"damage_received","reason":"hurt"}`), SayPartOutput{Ends: "when its holder is hurt"}},
 		{"end when given", partOf("p", KindEndWhenGiven, `{"given":"kathys-blessing"}`), SayPartOutput{Ends: "when its holder is given kathys-blessing"}},
 		{"end after given", partOf("p", KindEndAfterGiven, `{"given":"coffee","turns":4}`), SayPartOutput{Ends: "4 of its holder's turns after its holder is given coffee"}},
 		{"lapse", partOf("p", KindLapse, ``), SayPartOutput{Ends: "when its rounds are up (the world counts them; it keeps no count itself)"}},
