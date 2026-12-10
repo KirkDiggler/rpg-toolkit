@@ -126,8 +126,11 @@ func (s tableSender) gamesOf(creature encounter.MemberID) (games []tableplay.Gam
 // table picks for this creature, from the game he sits at. `table-turn` asks at a game
 // with no pieces and `dealt` and `rolled` at a game of pieces ([tableplay.Moment.AsksAt]);
 // a creature seated at several games must be asked at each of them, and one seated
-// nowhere at some game of the site. A moment the table never asks is not this hook's: it
-// may only narrow what the word allows.
+// nowhere at some game of the site. A creature seated at BOTH kinds of table cannot
+// occur (a site refuses a creature seated twice), so the branch that would meet it, a
+// creature asked at some games and not others, is unreachable: it is here so the answer
+// is never wrong, not as a rule about who may sit where. A moment the table never asks is
+// not this hook's: it may only narrow what the word allows.
 func (s tableSender) MomentPicks(moment string, creature encounter.MemberID) (picks bool, why string) {
 	m := tableplay.Moment(moment)
 	if moment == turnMoment {
@@ -235,7 +238,13 @@ func (s tableSender) CheckRow(in *encounter.CheckRowInput) error {
 	if err := json.Unmarshal(in.Row.Host, &asked); err == nil && asked.Watch {
 		games, _ := s.gamesOf(in.Creature)
 		if len(games) > 0 && !slices.ContainsFunc(games, func(g tableplay.Game) bool { return tableplay.MomentRolled.AsksAt(g) }) {
-			return fmt.Errorf("answer %q entry %d: a game with no pieces has no watch: %w", in.Key, in.Index, encounter.ErrBadAnswer)
+			who := string(in.Creature)
+			if who == "" {
+				who = "a creature seated at no table"
+			}
+
+			return fmt.Errorf("answer %q entry %d: %s sits only at games with no pieces, and a game with no pieces has no watch: %w",
+				in.Key, in.Index, who, encounter.ErrBadAnswer)
 		}
 	}
 

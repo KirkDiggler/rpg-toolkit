@@ -210,7 +210,7 @@ func TestTheSiteCheckRefusesWhatTheTableCannotCarryOut(t *testing.T) {
 		},
 		"a watch row for a guard at a game with no pieces": {
 			pairs: machinedPairs(writtenToastBody, pickingRoutines("table-turn", "{ watch: true }"), "picker"),
-			says:  []string{"a game with no pieces has no watch"},
+			says:  []string{"guard-1 sits only at games with no pieces", "a game with no pieces has no watch"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
