@@ -5,6 +5,7 @@ package tableplay_test
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -229,30 +230,74 @@ func TestARowNamingAMoveMadeOffATurnIsRefusedAtLoadAndNeverLoops(t *testing.T) {
 	assert.LessOrEqual(t, asks, 1, "never more than one save for his go (it rolled %d)", asks)
 }
 
-// A GUARD'S GO NEVER MAKES MORE THAN ONE MOVE PER ASKING, whatever the game is:
-// where the move does not end his go (a `turns` step that is done at a score no
-// drink reaches), he is put out with the reason recorded instead of drinking on.
-func TestAGuardWhoseMoveDoesNotEndHisGoStopsAfterOne(t *testing.T) {
-	endless := toastWith(t,
+// turnsToastWith is the toast played as a `turns` step done when a drink reaches
+// `reaches` (a placeholder of ours): a go that goes on for as many drinks as it
+// takes. A reachable bar is a legal game; an unreachable one never ends a go.
+func turnsToastWith(t *testing.T, reaches int) tableplay.Game {
+	t.Helper()
+	return toastWith(t,
 		`{"repeat": {"until": [{"playersLeft": 1}], "raise": {"dc": 1},
       "steps": [{"round": {"moves": ["drink", "bluff"]}}]}}`,
-		`{"turns": {"moves": ["drink", "bluff"], "doneWhen": [{"score": "dc", "reaches": 999}], "endsWhen": [{"playersLeft": 1}]}}`)
-	data := guardTable(t, "guard-a", func(s *tableplay.Settings) { s.Game = endless })
-	d := newGuardDeal(t, data, map[string][]int{"guard-a": manySaves("guard-a", 40)["guard-a"], "guard-b": manySaves("guard-b", 40)["guard-b"]})
-	out, err := d.deal(t)
-	require.NoError(t, err)
-	asks := 0
+		`{"turns": {"moves": ["drink", "bluff"], "doneWhen": [{"score": "drinks", "reaches": `+strconv.Itoa(reaches)+`}], "endsWhen": [{"playersLeft": 1}]}}`)
+}
+
+func savesOf(d *guardDeal, member string) int {
+	n := 0
 	for _, a := range d.checker.asks {
-		if a.Member == "guard-a" {
-			asks++
+		if a.Member == member {
+			n++
 		}
 	}
-	require.Equal(t, 1, asks, "positive first: he made his one move (it rolled %d)", asks)
+
+	return n
+}
+
+// A GUARD IS NOT FOLDED FOR PLAYING A GAME AS ITS AUTHOR WROTE IT: while it is
+// still his go his machine is asked again (one move per asking), as a player
+// would move again, and he plays to the end of the go. Each guard drinks three
+// times (13, 13, 16) and the go ends at the third (the bar is 15).
+func TestAGuardWhoseGoTakesSeveralDrinksPlaysThemAll(t *testing.T) {
+	data := guardTable(t, "guard-a", func(s *tableplay.Settings) { s.Game = turnsToastWith(t, 15) })
+	d := newGuardDeal(t, data, map[string][]int{"guard-a": {13, 13, 16}, "guard-b": {13, 13, 16}})
+	out, err := d.deal(t)
+	require.NoError(t, err)
+	require.Equal(t, 3, savesOf(d, "guard-a"), "positive first: he drank until the bar")
+	assert.Equal(t, 3, savesOf(d, "guard-b"))
+	assert.Empty(t, stepsOf(out.Steps, tableplay.StepFolded), "nobody is folded for playing the game as written")
+	assert.Empty(t, stepsOf(out.Steps, tableplay.StepOut))
+}
+
+// A GAME WHOSE GO CAN NEVER END cannot loop: past the bound on askings a go
+// takes (maxGoAskings, a placeholder of ours) he is put out, the count in the record.
+func TestAGoThatCanNeverEndStopsAtTheBound(t *testing.T) {
+	data := guardTable(t, "guard-a", func(s *tableplay.Settings) { s.Game = turnsToastWith(t, 999) })
+	d := newGuardDeal(t, data, map[string][]int{"guard-a": manySaves("guard-a", 60)["guard-a"], "guard-b": manySaves("guard-b", 60)["guard-b"]})
+	out, err := d.deal(t)
+	require.NoError(t, err)
+	assert.Equal(t, tableplay.MaxGoAskings, savesOf(d, "guard-a"), "he was asked, and drank, up to the bound")
 	var said []string
 	for _, st := range stepsOf(out.Steps, tableplay.StepMoved) {
 		if st.Seat == "guard-a" {
 			said = append(said, st.Detail...)
 		}
 	}
-	assert.Contains(t, said, "folded: his go did not end after drink")
+	assert.Contains(t, said, "folded: his go did not end after 20 askings")
+}
+
+// A ROW THAT NAMES A MOVE OFF THE FILTER, the load check bypassed, is SKIPPED with
+// its reason and the default is played: never a fold (the bound is not the filter).
+func TestARowOffTheFilterIsSkippedAndTheDefaultPlayed(t *testing.T) {
+	offTurn := toastWith(t, `"bluff": {"onYourTurn": true, "oncePerHand": true,`, `"bluff": {`)
+	data := guardTable(t, "alice", func(s *tableplay.Settings) { s.Game = offTurn })
+	d := newGuardDeal(t, data, map[string][]int{"alice": {20}})
+	dealt, err := d.deal(t)
+	require.NoError(t, err)
+	move, detail, err := tableplay.GuardChoiceForTest(dealt.Data, "guard-a", tableplay.Answer{Make: map[string]tableplay.MakeRule{toastBluff: {}}})
+	require.NoError(t, err, "a skip is no error")
+	assert.Empty(t, move, "the off-turn move is not made")
+	require.Len(t, detail, 1)
+	assert.Equal(t, "skipped bluff: it is not made on a turn, so it never ends his go", detail[0])
+	ok, _, err := tableplay.GuardChoiceForTest(dealt.Data, "guard-a", tableplay.Answer{})
+	require.NoError(t, err)
+	assert.Empty(t, ok, "positive: an answer that names nothing chooses nothing, and the default is the pick that follows")
 }
