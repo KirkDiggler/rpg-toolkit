@@ -209,6 +209,10 @@ func cheatNamed(g Game, name string) (Cheat, bool) {
 // own check: the table plays it as it stands and adds nothing to it. A game that
 // fails is ErrBadSettings naming the game, and its own refusal stays reachable.
 func authoredRules(s Settings) (handplay.Rules, error) {
+	return rulesFor("authored", s.Game, func() (handplay.Rules, error) { return buildAuthoredRules(s) })
+}
+
+func buildAuthoredRules(s Settings) (handplay.Rules, error) {
 	rules := s.Game.Authored.Clone()
 	if err := rules.Check(); err != nil {
 		return handplay.Rules{}, fmt.Errorf("%w: authored game %q: %w", ErrBadSettings, s.Game.ID, err)
@@ -240,6 +244,14 @@ func authoredRules(s Settings) (handplay.Rules, error) {
 // cupRules is the written game of pieces the table plays by its cup rules, a
 // copy of it, once it passes its own check. The table plays it as it stands.
 func cupRules(s Settings) (handplay.Rules, error) {
+	if s.Game.Authored == nil {
+		return handplay.Rules{}, fmt.Errorf("%w: game %q is a game of pieces and holds none", ErrBadSettings, s.Game.ID)
+	}
+
+	return rulesFor("cup", s.Game, func() (handplay.Rules, error) { return buildCupRules(s) })
+}
+
+func buildCupRules(s Settings) (handplay.Rules, error) {
 	if s.Game.Authored == nil {
 		return handplay.Rules{}, fmt.Errorf("%w: game %q is a game of pieces and holds none", ErrBadSettings, s.Game.ID)
 	}
