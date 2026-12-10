@@ -63,3 +63,27 @@ func (s *WatchSuite) TestAMoveTheTableDoesNotAllowIsRefusedByName() {
 	s.Contains(err.Error(), "Sneeze")
 	s.Zero(c.calls())
 }
+
+func (s *WatchSuite) TestTheViewOffersEveryFaceTurningMoveByItsOwnName() {
+	single, _ := s.scene([]string{"ana", "bo"}, nil)
+	one, err := tableplay.ViewFor(single, "ana", allKinds)
+	s.Require().NoError(err)
+	var names []string
+	for _, o := range one.Offered {
+		if o.Sends == "turn" {
+			names = append(names, o.Name)
+		}
+	}
+	s.Equal([]string{"Palm"}, names, "positive first: a table with one such move offers it, as before")
+
+	data, _ := s.twoCheats()
+	two, err := tableplay.ViewFor(data, "ana", allKinds)
+	s.Require().NoError(err)
+	skills := map[string]string{}
+	for _, o := range two.Offered {
+		if o.Sends == "turn" {
+			skills[o.Name] = o.Skill
+		}
+	}
+	s.Equal(map[string]string{"Palm": "sleight-of-hand", "Slip": "acrobatics"}, skills, "each is offered by its own name, with its own skill")
+}
