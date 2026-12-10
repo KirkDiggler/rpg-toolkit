@@ -441,8 +441,12 @@ func (b *builder) rules() (handplay.Rules, error) {
 		})
 	}
 	rules.Play = def
+	// the one check every door runs of a game's effects (the table carries out one shape)
+	if err := checkEffects(rules); err != nil {
+		return handplay.Rules{}, err
+	}
 	if len(b.w.Pieces) == 0 {
-		return rules, nil
+		return rules, b.pielessWordsRead()
 	}
 	for _, id := range sortedNames(b.w.Pieces) {
 		p := b.w.Pieces[id]
@@ -473,6 +477,22 @@ func (b *builder) rules() (handplay.Rules, error) {
 	return rules, nil
 }
 
+// pielessWordsRead refuses, by the move, a word the table reads only in a game of
+// pieces: `pays` (the table charges a face-turning move's uses) and `showBeatSeconds`
+// (the beat before a show) mean nothing in a game with no pieces.
+func (b *builder) pielessWordsRead() error {
+	for _, name := range b.moveOrder() {
+		if len(b.w.Moves[name].Pays) > 0 {
+			return fmt.Errorf("the move %q writes pays, and the table charges pays on a face-turning move only, which a game with no pieces has none of: remove it", name)
+		}
+	}
+	if b.w.ShowBeatSeconds != 0 {
+		return fmt.Errorf("the game writes showBeatSeconds, the beat before a show, and a game with no pieces has no show: remove it")
+	}
+
+	return nil
+}
+
 type cupRead struct {
 	slots []string
 }
@@ -490,6 +510,9 @@ func (b *builder) cup(rules *handplay.Rules) (cupRead, error) {
 		return cupRead{}, err
 	}
 	read := cupRead{slots: slices.Clone(b.w.Places[placeKept].Slots)}
+	if dealt := rules.Pieces.Start[0].Count; len(read.slots) > 0 && len(read.slots) != dealt {
+		return cupRead{}, fmt.Errorf("the place %q names %d slots and the game deals %d pieces: name one slot for each piece", placeKept, len(read.slots), dealt)
+	}
 	if err := b.cupMovesAsPlayed(); err != nil {
 		return cupRead{}, err
 	}
@@ -534,7 +557,11 @@ func (b *builder) cupMovesAsPlayed() error {
 			return fmt.Errorf("the game names slots on the place %q, and the table names slots on %q only: move them there", id, placeKept)
 		}
 	}
-	for name, m := range b.w.Moves {
+	for _, name := range b.moveOrder() {
+		m := b.w.Moves[name]
+		if (m.Does == nil || m.Does.Turn == "") && len(m.Pays) > 0 {
+			return fmt.Errorf("the move %q writes pays, and the table charges pays on a face-turning move only: remove it", name)
+		}
 		if m.Does == nil || m.Does.Turn == "" {
 			continue
 		}
@@ -647,6 +674,9 @@ func cupShape(rules *handplay.Rules) error {
 			return fmt.Errorf("the face-turning move %q rolls a skill: write `asks: { skill: sleight-of-hand }` (the table makes every turn as a skill roll)", v.Move)
 		}
 	}
+	if err := cupWordsRead(rules, moves, verbs); err != nil {
+		return err
+	}
 	held := -1
 	var walk func(steps []game.Step)
 	walk = func(steps []game.Step) {
@@ -664,6 +694,51 @@ func cupShape(rules *handplay.Rules) error {
 	walk(rules.Play.Steps)
 	if dealt := rules.Pieces.Start[0].Count; held != dealt {
 		return fmt.Errorf("the game deals %d pieces and a go is done when kept holds %d: the table's cup rules need the two equal", dealt, held)
+	}
+
+	return nil
+}
+
+// cupWordsRead refuses, by the move and with what to remove, a word a game of pieces
+// writes on a move that the table's cup rules never read: a move that is no cup
+// move and no face-turning move, and a word on a cup or face-turning move that the
+// table plays no differently for. NOTHING AN AUTHOR WRITES IS SILENTLY IGNORED
+// (rpg-project#1705): reading any of these is a later choice, and a refusal says
+// what the table plays today.
+func cupWordsRead(rules *handplay.Rules, moves map[string]game.Move, verbs map[string]handplay.MoveVerbs) error {
+	for _, m := range rules.Play.Moves {
+		v, moves := verbs[m.Name]
+		switch {
+		case !moves && m.Name == moveWatch:
+			if m.OutBelow != "" {
+				return fmt.Errorf("the move %q writes outBelow, and the table puts no seat out by the watch: remove it", m.Name)
+			}
+		case !moves:
+			if m.Ask != nil {
+				return fmt.Errorf("the move %q asks a roll and moves no piece, and the table plays no such move in a game of pieces (the watch is the one roll that moves none): remove it", m.Name)
+			}
+		case v.Verb == handplay.VerbTurn:
+			switch {
+			case m.OncePerHand:
+				return fmt.Errorf("the face-turning move %q writes oncePerHand, and its uses (`pays`) are its only limit: remove it", m.Name)
+			case m.OutBelow != "":
+				return fmt.Errorf("the face-turning move %q writes outBelow, and the table puts no seat out by a turn: remove it", m.Name)
+			case m.Sets != "":
+				return fmt.Errorf("the face-turning move %q writes sets, and the table keeps no turn's roll in a score: remove it", m.Name)
+			case m.OnTurn:
+				return fmt.Errorf("the face-turning move %q writes onYourTurn, and the table offers a turn on no go in particular: remove it", m.Name)
+			}
+		default: // roll, show, keep
+			switch {
+			case m.Ask != nil:
+				return fmt.Errorf("the move %q writes asks, and the table's %s asks nothing: remove it", m.Name, m.Name)
+			case m.OncePerHand:
+				return fmt.Errorf("the move %q writes oncePerHand, and the table makes it as often as it is offered: remove it", m.Name)
+			}
+		}
+	}
+	if rules.Kept != placeKept {
+		return fmt.Errorf("the game sums the place %q for each total, and the table sums the place %q only: write `winner: { ..., of: %s }`", rules.Kept, placeKept, placeKept)
 	}
 
 	return nil
