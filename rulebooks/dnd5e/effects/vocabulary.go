@@ -53,6 +53,12 @@ const (
 
 	// factGivenCondition is which status or condition a condition_given event gave.
 	factGivenCondition machine.FactName = "given.condition"
+	// factGivenCoordinatorRecord is whether the condition a condition_given
+	// event gave is the coordinator's record of a shared giving. A giving of a
+	// status is two records and two events with one name: the coordinator's and
+	// the recipient's. A part that must hear a giving once (it halves a count)
+	// reads this and hears the recipient's.
+	factGivenCoordinatorRecord machine.FactName = "given.coordinator_record"
 	// factLapsedApplication is the application a status_lapsed event is about.
 	factLapsedApplication machine.FactName = "lapsed.application"
 )
@@ -166,6 +172,14 @@ func machineVocabulary() machine.Vocabulary {
 			}
 			return givenIdentity(e)
 		}},
+		factGivenCoordinatorRecord: {Kind: machine.KindBool, Read: func(frame any) (any, bool) {
+			e, ok := frame.(dndevents.ConditionAppliedEvent)
+			if !ok || e.Condition == nil {
+				return nil, false
+			}
+			record, isRecord := e.Condition.(coordinatorRecord)
+			return isRecord && record.IsCoordinatorRecord(), true
+		}},
 		factLapsedApplication: {Kind: machine.KindString, Read: func(frame any) (any, bool) {
 			e, ok := frame.(dndevents.StatusLapsedEvent)
 			if !ok {
@@ -233,3 +247,8 @@ func machineVocabulary() machine.Vocabulary {
 		}},
 	}}
 }
+
+// coordinatorRecord is a condition that says whether it is the coordinator's
+// record of a shared giving. conditions.LinkedCondition is; a condition that
+// does not say is a record of its own giving and counts as one.
+type coordinatorRecord interface{ IsCoordinatorRecord() bool }

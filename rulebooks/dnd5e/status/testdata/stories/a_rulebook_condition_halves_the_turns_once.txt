@@ -1,0 +1,16 @@
+Drunk's turns halve when Alice is knocked prone, a condition of the rules: 8 become 4, once.
+
+Alice is given Drunk for 8 of Alice's turns.
+  Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given prone, the turns it has left are halved, an odd number rounding down, and with one left it ends. A second giving is ignored.
+  It counts its own turn ends: 8.
+  Each time its holder is given prone, it halves the turns it has left.
+  Alice holds:
+    Drunk: disadvantage on saving throws. Ends at a rest, or after 8 of its holder's turns, halved each time its holder is given prone. 8 of its holder's turns left.
+  Bob holds: nothing.
+Alice is given Prone.
+  Alice holds:
+    Drunk: disadvantage on saving throws. Ends at a rest, or after 8 of its holder's turns, halved each time its holder is given prone. 4 of its holder's turns left.
+    Prone: A prone creature's attacks have disadvantage; attacks against it from within 5 feet have advantage, otherwise disadvantage.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
