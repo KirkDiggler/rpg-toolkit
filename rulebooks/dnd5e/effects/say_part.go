@@ -66,10 +66,8 @@ var sayTable = map[generic.KindName]func(PartDeclaration, *PartInfo) (SayPartOut
 	KindResistance:     sayResistance,
 	KindAdvantage:      func(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) { return sayRollEdge(d) },
 	KindDisadvantage:   func(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) { return sayRollEdge(d) },
-	KindConcentration: func(PartDeclaration, *PartInfo) (SayPartOutput, error) {
-		return ends("when the one keeping it up lets go"), nil
-	},
-	KindDuration: sayDuration,
+	KindConcentration:  sayConcentration,
+	KindDuration:       sayDuration,
 	KindUntilEmpty: func(PartDeclaration, *PartInfo) (SayPartOutput, error) {
 		return ends("when the last one sharing it has left"), nil
 	},
@@ -374,4 +372,18 @@ func sayNarrowing(g *machine.Guard) string {
 		said = append(said, "only in some cases")
 	}
 	return ", " + strings.Join(said, " and ")
+}
+
+// sayConcentration says what ends a concentration: the one keeping it up fails
+// the saving throw it is asked for after a hit, or goes down.
+func sayConcentration(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
+	params, err := parseConcentration(d)
+	if err != nil {
+		return SayPartOutput{}, err
+	}
+	ability, err := abilities.GetByID(string(concentrationAbility(params.Ability)))
+	if err != nil {
+		return SayPartOutput{}, err
+	}
+	return ends(fmt.Sprintf("when the one keeping it up is hurt and fails a %s saving throw, or drops to zero hit points", ability.Display())), nil
 }

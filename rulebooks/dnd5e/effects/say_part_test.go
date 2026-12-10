@@ -119,7 +119,7 @@ func sayings() []struct {
 		{"end after given", partOf("p", KindEndAfterGiven, `{"given":"coffee","turns":4}`), SayPartOutput{Ends: "4 of its holder's turns after its holder is given coffee"}},
 		{"end on save", partOf("p", KindEndOnSave, `{"ability":"con","dc":13}`), SayPartOutput{Ends: "when its holder succeeds on a constitution saving throw of 13 or more, made at the end of each of its holder's turns"}},
 		{"lapse", partOf("p", KindLapse, ``), SayPartOutput{Ends: "when its rounds are up (the world counts them; it keeps no count itself)"}},
-		{"concentration", partOf("p", KindConcentration, ``), SayPartOutput{Ends: "when the one keeping it up lets go"}},
+		{"concentration", partOf("p", KindConcentration, ``), SayPartOutput{Ends: "when the one keeping it up is hurt and fails a Constitution saving throw, or drops to zero hit points"}},
 		{"until empty", partOf("p", KindUntilEmpty, ``), SayPartOutput{Ends: "when the last one sharing it has left"}},
 		{"combat activity", partOf("p", KindCombatActivity, `{"skip_first":false}`), SayPartOutput{Ends: "when a turn of its holder's ends with no attack made and no damage taken"}},
 	}

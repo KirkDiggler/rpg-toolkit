@@ -5,7 +5,7 @@ Alice is given Focus.
   Nothing in it counts for itself.
   Kathy holds: nothing.
   Alice holds:
-    Concentrating on Focus: changes nothing. Ends when the one keeping it up lets go.
+    Concentrating on Focus: changes nothing. Ends when the one keeping it up is hurt and fails a Constitution saving throw, or drops to zero hit points.
     Focus: advantage on saving throws.
 The bench will roll 4 for Alice.
 Alice is hurt for 12.

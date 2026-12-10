@@ -75,7 +75,7 @@ also a standalone part:
 | `hit_point_maximum` | Subscribed | Yes | A fixed number added to the holder's hit point maximum while held |
 | `initiative_bonus` | Subscribed | Yes | A fixed number added to the holder's initiative while held |
 | `roll_modifier` | Query-only | Yes | Unresolved dice, roll domains, selection group and sign |
-| `concentration` | Subscribed | Yes | Positive applied damage requests a CON follow-up; zero HP ends maintenance |
+| `concentration` | Subscribed | Yes | Positive applied damage requests a saving-throw follow-up (Constitution, or the one optional `ability`); zero HP ends maintenance |
 | `duration` | No separate output | Yes | Positive holder-turn-end count and explicit activation-grace choice |
 | `combat_activity` | No separate output | Yes | Holder attack/positive-applied-damage activity; independent first-end grace |
 | `end_on` | No separate output | Yes | Rest, combat-start, combat-end, run-end, turn-start or dropped-to-zero beat, reason and terminal scope |

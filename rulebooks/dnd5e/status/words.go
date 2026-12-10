@@ -323,10 +323,8 @@ var table = []entry{
 	{place: PlaceMaintenance, word: wordEndsAfterGiven, shape: ShapeEntries, holds: PlaceEndsAfterGiven, label: "ends {turns} of its holder's turns after its holder is given {status}"},
 	// concentration is the status kept up by whoever holds the giving's own
 	// record: its giver for a status kept_by giver, its receiver otherwise. Its
-	// value is the save the keeper makes when hurt; constitution is the only one.
-	{place: PlaceMaintenance, word: wordConcentration, shape: ShapeOneOf, label: "the one keeping it up concentrates; the value is the saving throw it makes when hurt", values: []value{
-		{word: "constitution", label: "ends when the one keeping it up is hurt and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points", to: "constitution"},
-	}},
+	// value is the save the keeper makes when hurt: any of the six abilities.
+	{place: PlaceMaintenance, word: wordConcentration, shape: ShapeOneOf, label: "the one keeping it up concentrates; the value is the saving throw it makes when hurt", values: concentrationValues()},
 	{place: PlaceEndsAfterGiven, word: wordStatus, shape: ShapeText, label: "the id of the status it waits for"},
 	{place: PlaceEndsAfterGiven, word: wordTurns, shape: ShapePositiveWholeNumber, label: "how many of its holder's turns it counts once it is given"},
 
@@ -384,6 +382,20 @@ func rollEdgeValues(labels [4]string) []value {
 		{word: "attacks", label: labels[2], to: `{"on":"attack","side":"by_holder"}`, when: []string{wordAbility, wordAttack}},
 		{word: "attacks against you", label: labels[3], to: `{"on":"attack","side":"against_holder"}`, when: []string{wordAbility, wordAttack}},
 	}
+}
+
+// concentrationValues is each ability an author may name for concentration, with
+// the plain label of the ending it makes.
+func concentrationValues() []value {
+	out := abilityValues()
+	for i, v := range out {
+		ability, err := abilities.GetByID(v.to)
+		if err != nil {
+			panic(err)
+		}
+		out[i].label = "ends when the one keeping it up is hurt and then fails a " + ability.Display() + " saving throw (10 or half the damage, the higher), or drops to zero hit points"
+	}
+	return out
 }
 
 func abilityValues() []value {

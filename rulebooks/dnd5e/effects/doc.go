@@ -31,7 +31,7 @@
 // through Clone when crossing binding or snapshot boundaries.
 //
 // BindPart selects reusable local recipes from that same kind table. Concentration
-// requests a CON follow-up from positive applied damage and has no duration counter;
+// requests a saving-throw follow-up (Constitution unless it names another ability) from positive applied damage and has no duration counter;
 // duration owns its counter/grace separately. End-on and until-empty policies are
 // independent lifecycle parts. Combat-activity upkeep owns attack/applied-damage
 // flags and optional first-end grace, not a clock or concentration. End-on selects

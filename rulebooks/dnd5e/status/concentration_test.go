@@ -76,10 +76,10 @@ func (s *statusSuite) TestTheConcentrationWordIsRefusedByItsSentences() {
 		unreleased bool
 	}{
 		"held back from a site": {focusDoc, bad + `maintenance[0].concentration: "concentration" is built in the rules and not yet released to sites`, false},
-		"another save": {`{"name":"Focus","changes":[{"advantage":"saves"}],"maintenance":[{"concentration":"wisdom"}],"again":"ignored"}`,
-			bad + `maintenance[0].concentration: "wisdom" is not one of: "constitution"`, true},
+		"another save": {`{"name":"Focus","changes":[{"advantage":"saves"}],"maintenance":[{"concentration":"luck"}],"again":"ignored"}`,
+			bad + `maintenance[0].concentration: "luck" is not one of: "strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"`, true},
 		"not a word": {`{"name":"Focus","changes":[{"advantage":"saves"}],"maintenance":[{"concentration":3}],"again":"ignored"}`,
-			bad + `maintenance[0].concentration: must be one of: "constitution"`, true},
+			bad + `maintenance[0].concentration: must be one of: "strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"`, true},
 		"written twice": {`{"name":"Focus","changes":[{"advantage":"saves"}],"maintenance":[{"concentration":"constitution"},{"ends_on":"rest"},{"concentration":"constitution"}],"again":"ignored"}`,
 			bad + `maintenance[2].concentration: concentration is already written at maintenance[0]; a status is kept up by concentration once`, true},
 	}
@@ -97,4 +97,54 @@ func (s *statusSuite) TestAStatusKeptByConcentrationSaysItself() {
 	said, err := status.Say(&status.SayInput{AllowUnreleased: true, ID: "kathys-blessing", Status: json.RawMessage(concentrationBlessingDoc)})
 	s.Require().NoError(err)
 	s.Equal("Kathy's blessing: advantage on saving throws. It ends when the one keeping it up is hurt and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.", said.Sentence)
+}
+
+const (
+	// prayerDoc is a prayer Kathy keeps up for Alice by concentration on a Wisdom
+	// saving throw.
+	prayerDoc = `{"name":"Kathy's prayer","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"concentration":"wisdom"},{"ends_on":"rest"}],"again":"ignored"}`
+	// prayerLibrary is what Compile gives it: the one parameter, the ability.
+	prayerLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"kathys-prayer":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"user","maintenance":[{"key":"concentration","part":"concentration"},{"key":"ends-1","part":"ends-1"},{"key":"empty","part":"empty"}],"name":"Kathy's prayer"}},"parts":{"change-0":{"kind":"advantage","params":{"on":"saving_throw"}},"concentration":{"kind":"concentration","params":{"ability":"wis"}},"empty":{"kind":"until_empty"},"ends-1":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}}}}`
+)
+
+// ANOTHER SAVE adds the one parameter; Constitution is written as nothing, so
+// its library is exactly the one the first test of this file pins.
+func (s *statusSuite) TestConcentrationOnAnotherSaveAddsTheAbility() {
+	prayer, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-prayer", Status: json.RawMessage(prayerDoc)})
+	s.Require().NoError(err)
+	s.Equal(prayerLibrary, string(prayer.Library))
+
+	blessing, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-blessing", Status: json.RawMessage(concentrationBlessingDoc)})
+	s.Require().NoError(err)
+	s.Equal(concentrationBlessingLibrary, string(blessing.Library))
+}
+
+// EACH OF THE SIX ABILITIES compiles to its short id in the part.
+func (s *statusSuite) TestConcentrationTakesEachOfTheSixAbilities() {
+	for word, id := range map[string]string{"strength": "str", "dexterity": "dex", "intelligence": "int", "wisdom": "wis", "charisma": "cha"} {
+		s.Run(word, func() {
+			out, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "focus",
+				Status: json.RawMessage(`{"name":"Focus","changes":[{"advantage":"saves"}],"maintenance":[{"concentration":"` + word + `"}],"again":"ignored"}`)})
+			s.Require().NoError(err)
+			s.Contains(string(out.Library), `"concentration":{"kind":"concentration","params":{"ability":"`+id+`"}}`)
+		})
+	}
+}
+
+// IT SAYS THE SAVE it asks for.
+func (s *statusSuite) TestAPrayerSaysItsWisdomSave() {
+	said, err := status.Say(&status.SayInput{AllowUnreleased: true, ID: "kathys-prayer", Status: json.RawMessage(prayerDoc)})
+	s.Require().NoError(err)
+	s.Equal("Kathy's prayer: advantage on saving throws. It ends when the one keeping it up is hurt and then fails a Wisdom saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.", said.Sentence)
+}
+
+// THE HOLD IS ON THE WHOLE WORD: another save is refused at a site by the same
+// sentence, at the same path, as Constitution is.
+func (s *statusSuite) TestConcentrationOnAnotherSaveIsHeldBackFromSites() {
+	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-prayer", Status: json.RawMessage(prayerDoc)})
+	s.Require().NoError(err, "below the line the prayer compiles")
+
+	_, err = status.Compile(&status.CompileInput{ID: "kathys-prayer", Status: json.RawMessage(prayerDoc)})
+	s.Require().ErrorIs(err, status.ErrBadStatus)
+	s.Equal(`status: not a status this engine can run: maintenance[0].concentration: "concentration" is built in the rules and not yet released to sites`, err.Error())
 }

@@ -8,7 +8,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -31,10 +30,6 @@ const (
 	endOnSaveMinDC = 1
 	endOnSaveMaxDC = 30
 )
-
-// endOnSaveAbilities are the abilities a throw can be made with, as they are
-// written in the part's parameters.
-var endOnSaveAbilities = []abilities.Ability{abilities.STR, abilities.DEX, abilities.CON, abilities.INT, abilities.WIS, abilities.CHA}
 
 // endOnSaveParams are what an author's giving says: the ability and the
 // difficulty.
@@ -63,8 +58,8 @@ func parseEndOnSave(declaration PartDeclaration) (endOnSaveParams, error) {
 }
 
 func checkEndOnSave(ability abilities.Ability, dc int) error {
-	if !slices.Contains(endOnSaveAbilities, ability) {
-		return fmt.Errorf("end_on_save does not know the ability %q", ability)
+	if err := checkSaveAbility("end_on_save", ability); err != nil {
+		return err
 	}
 	if dc < endOnSaveMinDC || dc > endOnSaveMaxDC {
 		return fmt.Errorf("end_on_save requires a difficulty from %d to %d", endOnSaveMinDC, endOnSaveMaxDC)
@@ -153,11 +148,11 @@ func attachEndOnSave(ctx context.Context, bus events.EventBus, out *generic.Boun
 			return nil
 		}
 		source := in.Origin.Ref
-		event.FollowUps = append(event.FollowUps, dndevents.FollowUp{
+		event.FollowUps = append(event.FollowUps, askForSave(saveQuestion{
 			SaverID: out.Host().Holder, Ability: params.Ability, DC: params.DC,
 			Cause:     dndevents.SaveCause{Trigger: dndevents.SaveTriggerFeature, EffectRef: &source},
 			OnSuccess: dndevents.Consequence{Owner: params.Owner, Reason: reasonSaved},
-		})
+		}))
 		return nil
 	})
 	if err != nil {

@@ -173,10 +173,14 @@ There are two shapes of part:
 acts write the bag and nothing more. Two kinds need to ask, so each keeps an
 output in its state and a function that subscribes to a topic and appends a
 follow-up. `concentration` (`attachConcentration` in
-`effects/concentration_part.go`) asks for a Constitution save when its holder is
-hurt. `end_on_save` (`attachEndOnSave` in `effects/end_on_save_part.go`) asks for
-the holder's saving throw at each of the holder's turn ends. The layer that
-published the event answers the question. The part never rolls.
+`effects/concentration_part.go`) asks for a saving throw when its holder is
+hurt: Constitution unless the part names another ability. `end_on_save`
+(`attachEndOnSave` in `effects/end_on_save_part.go`) asks for the holder's saving
+throw at each of the holder's turn ends. Both build the question in one place,
+`askForSave` in `effects/save_question.go`, so what a question holds (who saves,
+the ability, the difficulty, why it is asked, and what a success or a failure
+does) is written once. The layer that published the event answers the question.
+The part never rolls.
 
 **How a part reads its holder.** A transition names a beat and a selector, and the
 selector `Holder` means "the event is about the holder". The beat's definition in

@@ -24,8 +24,52 @@ const (
 	concentrationFloor        = 10
 )
 
+// concentrationParams are what a declaration may say: the ability of the saving
+// throw it asks for. Absent, it is Constitution, and a part that says nothing is
+// the part every spell and every saved sheet carries.
+type concentrationParams struct {
+	Ability *abilities.Ability `json:"ability,omitempty"`
+}
+
+// concentrationOutputParams are the part's parameters with the owner it ends,
+// kept in the part's state. The ability is written only when the declaration
+// named one, so a part without it is byte for byte what it always was.
 type concentrationOutputParams struct {
-	Owner dndevents.ConditionAddress `json:"owner"`
+	Owner   dndevents.ConditionAddress `json:"owner"`
+	Ability *abilities.Ability         `json:"ability,omitempty"`
+}
+
+// concentrationAbility is the ability the part asks for: the one it names, or
+// Constitution.
+func concentrationAbility(named *abilities.Ability) abilities.Ability {
+	if named == nil {
+		return abilities.CON
+	}
+	return *named
+}
+
+// parseConcentration reads a declaration of the part: it ends its application,
+// and takes no parameters or the one, a known ability.
+func parseConcentration(declaration PartDeclaration) (concentrationParams, error) {
+	if declaration.OnTerminal != generic.EndApplication {
+		return concentrationParams{}, fmt.Errorf("maintenance must end its application")
+	}
+	if len(declaration.Params) == 0 {
+		return concentrationParams{}, nil
+	}
+	params, err := decodeParams[concentrationParams](jsontext.Value(declaration.Params))
+	if err != nil {
+		return params, err
+	}
+	if params.Ability != nil {
+		return params, checkSaveAbility("concentration", *params.Ability)
+	}
+	return params, nil
+}
+
+func validateConcentrationPart(declaration PartDeclaration) error {
+	_, err := parseConcentration(declaration)
+	return err
 }
 
 func checkUnparameterizedMaintenance(declaration PartDeclaration) error {
@@ -40,13 +84,14 @@ func checkUnparameterizedMaintenance(declaration PartDeclaration) error {
 }
 
 func bindConcentrationPart(in *BindPartInput) (boundPart, error) {
-	if err := checkUnparameterizedMaintenance(in.Declaration); err != nil {
+	declared, err := parseConcentration(in.Declaration)
+	if err != nil {
 		return boundPart{}, err
 	}
 	if in.Owner.MemberID != in.HolderID || in.Owner.SourceID != in.ApplicationID {
 		return boundPart{}, fmt.Errorf("concentration must bind its own maintainer/application coordinator")
 	}
-	params, err := json.Marshal(concentrationOutputParams{Owner: in.Owner})
+	params, err := json.Marshal(concentrationOutputParams{Owner: in.Owner, Ability: declared.Ability})
 	if err != nil {
 		return boundPart{}, err
 	}
@@ -80,7 +125,16 @@ func concentrationMeaning(raw jsontext.Value) (meaning, error) {
 	if _, err := core.ParseString(params.Owner.ConditionRef); err != nil {
 		return meaning{}, fmt.Errorf("concentration owner ref: %w", err)
 	}
-	return meaning{domain: domainMaintenance, description: "Maintains this application by concentration; damage can require a Constitution save."}, nil
+	if params.Ability != nil {
+		if err := checkSaveAbility("concentration", *params.Ability); err != nil {
+			return meaning{}, err
+		}
+	}
+	ability, err := abilities.GetByID(string(concentrationAbility(params.Ability)))
+	if err != nil {
+		return meaning{}, err
+	}
+	return meaning{domain: domainMaintenance, description: "Maintains this application by concentration; damage can require a " + ability.Display() + " save."}, nil
 }
 
 func checkConcentrationOutput(out generic.Output) error {
@@ -105,14 +159,14 @@ func attachConcentration(ctx context.Context, bus events.EventBus, out *generic.
 		}
 		dc := max(concentrationFloor, fact.Amount/2)
 		source := in.Origin.Ref
-		fact.FollowUps = append(fact.FollowUps, dndevents.FollowUp{
-			SaverID: out.Host().Holder, Ability: abilities.CON, DC: dc,
+		fact.FollowUps = append(fact.FollowUps, askForSave(saveQuestion{
+			SaverID: out.Host().Holder, Ability: concentrationAbility(params.Ability), DC: dc,
 			Cause: dndevents.SaveCause{
 				Trigger: dndevents.SaveTriggerConcentration, EffectRef: &source,
 				InstigatorID: fact.Cause.InstigatorID, InstigatorType: fact.Cause.InstigatorType,
 			},
 			OnFailure: dndevents.Consequence{Owner: params.Owner, Reason: reasonConcentrationDamage},
-		})
+		}))
 		return nil
 	})
 	if err != nil {
@@ -122,7 +176,7 @@ func attachConcentration(ctx context.Context, bus events.EventBus, out *generic.
 }
 
 func inspectConcentrationPart(in *InspectPartInput) (*PartInfo, error) {
-	if err := checkUnparameterizedMaintenance(in.Declaration); err != nil {
+	if err := validateConcentrationPart(in.Declaration); err != nil {
 		return nil, err
 	}
 	if in.Snapshot.Bag == nil || len(in.Snapshot.Bag) != 0 {

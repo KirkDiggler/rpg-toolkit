@@ -69,3 +69,20 @@ func TestStoryConcentrationIsKeptThroughASaveAndALoad(t *testing.T) {
 		hurtAsking("Kathy", 12),
 	)
 }
+
+// A PRAYER KEPT ON A WISDOM SAVE.
+func TestStoryAPrayerKeptOnAWisdomSave(t *testing.T) {
+	runStoryWith(t, kathyAlice, "a_prayer_kept_on_a_wisdom_save", "Kathy keeps a prayer up for Alice by concentration on a Wisdom saving throw: when she is hurt she is asked for Wisdom, and a failure ends it for Alice.",
+		givesFrom("Kathy", "Alice", "Kathys prayer", prayerDoc),
+		benchRolls("Kathy", 6),
+		hurtAsking("Kathy", 8),
+	)
+}
+
+// ANOTHER SAVE IS STILL ONE AT A TIME: a prayer replaces a blessing of the same keeper.
+func TestStoryAnotherSaveIsStillOneAtATime(t *testing.T) {
+	runStoryWith(t, kathyAliceBob, "another_save_is_still_one_at_a_time", "Kathy keeps a blessing on a Constitution saving throw for Alice, then gives Bob a prayer kept on a Wisdom saving throw: Alice's ends, replaced, and Bob's stands.",
+		givesFrom("Kathy", "Alice", "Kathys blessing", concentrationBlessingDoc),
+		givesFrom("Kathy", "Bob", "Kathys prayer", prayerDoc),
+	)
+}
