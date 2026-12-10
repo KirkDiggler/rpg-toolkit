@@ -183,7 +183,7 @@ func offeredPlayOn(t *testing.T, s *tableScene, member string) tableplay.Offered
 // three second beat, at the scene's own time.
 func aBeatHall(t *testing.T) *tableScene {
 	t.Helper()
-	s := cheatSite(t, cheatTable, "    wins: low\n    cheats:", "    wins: low\n    rollBeatSeconds: 3\n    cheats:")
+	s := cheatSite(t, cheatTable, "    tie: split\n", "    tie: split\n    showBeatSeconds: 3\n")
 	s.script(handScript()...)
 
 	return s
@@ -453,7 +453,7 @@ func TestATableMoveThatWaitsOnTheClockIsRefusedWithoutOne(t *testing.T) {
 // moves ask for them.
 func aTurningGuardWaits(t *testing.T, then ...int) *tableScene {
 	t.Helper()
-	s := machineSite(t, cheatGame, "    wins: low\n    rollBeatSeconds: 3\n    cheats:\n      - {name: palm, kind: turn}\n",
+	s := machineSite(t, cheatGame, "    tie: split\n    showBeatSeconds: 3\n    #cheat palm\n",
 		cheatStake, ownTable,
 		"games:\n  ladys-favor:", turnerRoutine+"games:\n  ladys-favor:",
 		guard1Own, guard1Own+"        behaviors: [ { id: turner, use: turner } ]\n")
