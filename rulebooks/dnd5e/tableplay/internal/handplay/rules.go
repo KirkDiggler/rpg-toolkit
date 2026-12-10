@@ -121,6 +121,7 @@ func (r Rules) Clone() Rules {
 	out.Verbs = cloneNil(r.Verbs)
 	for i := range out.Verbs {
 		out.Verbs[i].From = cloneNil(out.Verbs[i].From)
+		out.Verbs[i].Faces = cloneNil(out.Verbs[i].Faces)
 	}
 	return out
 }
