@@ -72,7 +72,7 @@ func TestBuiltinGame_Refusals(t *testing.T) {
 	}{
 		{"an unknown builtin word names the valid ones",
 			"  drinks:\n    name: x\n    builtin: no-such-game\n    gives: tipsy\n",
-			"games.drinks.builtin", `"no-such-game" is not a built-in game: the built-in games are drinking-contest`},
+			"games.drinks.builtin", `"no-such-game" is not a built-in game: the built-in games are drinking-contest, liars-toast`},
 		{"a dice key beside builtin is refused by name",
 			"  drinks:\n    name: x\n    builtin: drinking-contest\n    dice: 5\n",
 			"games.drinks.dice", "`dice` is a dice game's key, and this game is `builtin: drinking-contest`: a built-in game brings its own rules"},
@@ -128,4 +128,10 @@ func TestBuiltinGame_AGivenStatusWithAnEffectIsCarriedWhole(t *testing.T) {
 	require.NotNil(t, compiled.GameTables[0].Game.Gives)
 	require.JSONEq(t, `{"name":"Tipsy (placeholder)","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"}],"again":"starts over"}`,
 		string(compiled.GameTables[0].Game.Gives.Status), "every word the author wrote, and nothing added")
+}
+
+func TestTheSecondBuiltinWordIsTaken(t *testing.T) {
+	compiled, err := dungeonspec.Load([]byte(contestSite(t, "  drinks:\n    name: Liar's toast (placeholder)\n    builtin: liars-toast\n    gives: tipsy\n")))
+	require.NoError(t, err)
+	require.Equal(t, "liars-toast", compiled.GameTables[0].Game.Builtin)
 }
