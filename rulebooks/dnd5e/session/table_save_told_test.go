@@ -156,11 +156,14 @@ func TestAGuardsWorkingIsInTheRecordOnly(t *testing.T) {
 	require.NotEmpty(t, saves.acts, "while his save itself is public")
 }
 
-func TestARefusedStatusIsTheRecordsAlone(t *testing.T) {
+func TestAChangeTheHostCouldNotMakeIsTheRecordsAlone(t *testing.T) {
 	s := newContestScene(t)
-	s.sess.byID["sess"].Tables[0].Settings.Game.Authored.FailStatus = map[string]string{contestMove: "nonesuch"}
+	// carol's sheet is read for the save BEFORE the die and by the give AFTER it: the
+	// store blips at the die, so the give is the host's fault, and the table writes
+	// status_refused.
+	s.dice.onRoll = func() { s.chars.failOn = map[string]int{"carol": s.chars.asked["carol"] + 1} }
 	_, err := s.drink("alice", 3)
-	require.NoError(t, err)
+	require.NoError(t, err, "a fault in a give does not fail the verb: the failed save stands")
 
 	var recorded []tableEvent
 	for _, event := range tableEvents(t, s) {
@@ -168,10 +171,32 @@ func TestARefusedStatusIsTheRecordsAlone(t *testing.T) {
 			recorded = append(recorded, event)
 		}
 	}
-	require.Len(t, recorded, 1, "positive first: the refusal is in the record")
+	require.Len(t, recorded, 1, "positive first: the record holds the step")
 	require.Empty(t, recorded[0].event.Audience, "told to no one")
 	for _, member := range []string{"alice", "bob", "carol"} {
 		everyChannelHoldsNothing(t, s, member, tableplay.StepStatusRefused)
+	}
+}
+
+func TestANothingAppliedStepIsTheRecordsAlone(t *testing.T) {
+	s := newContestScene(t)
+	_, err := speakAsOffered(context.Background(), s.mgr, &session.SpeakInput{
+		Session: "sess", Member: "alice", Target: "guard-1", OptionID: "drink-me",
+	})
+	require.NoError(t, err)
+	_, err = s.drink("alice", 3)
+	require.NoError(t, err)
+
+	var recorded []tableEvent
+	for _, event := range tableEvents(t, s) {
+		if event.kind == tableplay.StepNothingApplied {
+			recorded = append(recorded, event)
+		}
+	}
+	require.Len(t, recorded, 1, "positive first: the record holds the step")
+	require.Empty(t, recorded[0].event.Audience, "told to no one")
+	for _, member := range []string{"alice", "bob", "carol"} {
+		everyChannelHoldsNothing(t, s, member, tableplay.StepNothingApplied)
 	}
 }
 

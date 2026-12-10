@@ -49,7 +49,7 @@ func contestRules() *tableplay.GameRules {
 				{Word: game.StepSettle, From: contestPot},
 			},
 			Moves: []game.Move{
-				{Name: contestMove, OnTurn: true, Ask: "save:constitution", Sets: contestDrinks, OutBelow: contestBar},
+				{Name: contestMove, OnTurn: true, Ask: &game.Request{Kind: tableplay.KindSavingThrow, Body: []byte(`{"ability":"constitution"}`)}, Sets: contestDrinks, OutBelow: contestBar},
 			},
 			Scores: []game.Score{
 				{Name: contestPot},
@@ -58,8 +58,8 @@ func contestRules() *tableplay.GameRules {
 			},
 			Winner: game.WinHighest,
 			Tie:    game.TieSplit,
+			On:     []game.Effect{failEffect(contestStatus)},
 		},
-		FailStatus: map[string]string{contestMove: contestStatus},
 	}
 }
 
@@ -149,7 +149,7 @@ func (s *tableScene) useTheContest(guards bool) {
 	for i := range settings.Seats {
 		settings.Seats[i].Purse = purse
 	}
-	made, err := tableplay.NewSitting(context.Background(), &tableplay.NewSittingInput{Settings: settings})
+	made, err := tableplay.NewSitting(context.Background(), &tableplay.NewSittingInput{Settings: settings, Host: session.ReadHostForTest()})
 	require.NoError(s.t, err)
 	stored.Tables[0] = made.Data
 	for i := range stored.NPCs {
@@ -188,4 +188,16 @@ func drunkStartsOver() []string {
 	site[1] = strings.Replace(site[1], "again: ignored", "again: starts over", 1)
 
 	return site
+}
+
+// failEffect is what a failed drink asks: the status given to the player who
+// failed, as the game writes it (a request of the give_status kind, the body the
+// rulebook's own shape).
+func failEffect(status string) game.Effect {
+	return game.Effect{
+		Moment:  game.AskFailed,
+		Move:    contestMove,
+		To:      game.ThePlayer,
+		Request: game.Request{Kind: tableplay.KindGiveStatus, Body: []byte(`{"id":"` + status + `"}`)},
+	}
 }

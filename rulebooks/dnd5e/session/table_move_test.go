@@ -225,31 +225,31 @@ func (s *tableScene) expectation(
 	ctx, roller, door := context.Background(), &replay{faces: faces}, doors
 	switch kind {
 	case session.TableMoveSit:
-		o, err := tableplay.Sit(ctx, &tableplay.SitInput{Data: before, Member: member, Door: door})
+		o, err := tableplay.Sit(ctx, &tableplay.SitInput{Data: before, Member: member, Host: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveLeave:
-		o, err := tableplay.Leave(ctx, &tableplay.LeaveInput{Data: before, Member: member, Roller: roller, At: s.now, Door: door})
+		o, err := tableplay.Leave(ctx, &tableplay.LeaveInput{Data: before, Member: member, Roller: roller, At: s.now, Host: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveDeal:
-		o, err := tableplay.Deal(ctx, &tableplay.DealInput{Data: before, Member: member, Roller: roller, At: s.now, Door: door})
+		o, err := tableplay.Deal(ctx, &tableplay.DealInput{Data: before, Member: member, Roller: roller, At: s.now, Host: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveRoll:
-		o, err := tableplay.Roll(ctx, &tableplay.RollInput{Data: before, Member: member, Roller: roller, At: s.now, Door: door})
+		o, err := tableplay.Roll(ctx, &tableplay.RollInput{Data: before, Member: member, Roller: roller, At: s.now, Host: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveShow:
-		o, err := tableplay.Show(ctx, &tableplay.ShowInput{Data: before, Member: member, At: s.now, Door: door})
+		o, err := tableplay.Show(ctx, &tableplay.ShowInput{Data: before, Member: member, At: s.now, Host: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMoveKeep:
-		o, err := tableplay.Keep(ctx, &tableplay.KeepInput{Data: before, Member: member, Picks: picks, Roller: roller, At: s.now, Door: door})
+		o, err := tableplay.Keep(ctx, &tableplay.KeepInput{Data: before, Member: member, Picks: picks, Roller: roller, At: s.now, Host: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	case session.TableMovePlayOn:
-		o, err := tableplay.PlayOn(ctx, &tableplay.PlayOnInput{Data: before, Member: member, Roller: roller, At: s.now, Door: door})
+		o, err := tableplay.PlayOn(ctx, &tableplay.PlayOnInput{Data: before, Member: member, Roller: roller, At: s.now, Host: door})
 		require.NoError(s.t, err)
 		return o.Data, o.Steps
 	}
@@ -296,7 +296,7 @@ func (s *tableScene) moveTold(
 func (s *tableScene) guardWaits() bool {
 	s.t.Helper()
 	for _, seat := range s.sitting().Seats {
-		view, err := tableplay.ViewFor(s.sitting(), string(seat))
+		view, err := tableplay.ViewFor(s.sitting(), string(seat), session.ReadHostForTest())
 		require.NoError(s.t, err)
 		for _, move := range view.Offered {
 			if move.Name == string(session.TableMovePlayOn) {
@@ -320,7 +320,7 @@ func (s *tableScene) playTheTableOn() ([]tableplay.Step, []session.TableStepAct)
 	for range 20 {
 		nudger, at := "", s.now
 		for _, seat := range s.sitting().Seats {
-			view, err := tableplay.ViewFor(s.sitting(), string(seat))
+			view, err := tableplay.ViewFor(s.sitting(), string(seat), session.ReadHostForTest())
 			require.NoError(s.t, err)
 			for _, move := range view.Offered {
 				if move.Name == string(session.TableMovePlayOn) && nudger == "" {
@@ -649,7 +649,7 @@ func (s *tableScene) turnDriver() session.TurnDriver {
 // the hand or the carry the saved data no longer holds as its own fields.
 func mustView(t testing.TB, d tableplay.SittingData) tableplay.View {
 	t.Helper()
-	view, err := tableplay.ViewOf(d)
+	view, err := tableplay.ViewOf(d, session.ReadHostForTest())
 	require.NoError(t, err)
 
 	return view

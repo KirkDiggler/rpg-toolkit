@@ -43,8 +43,6 @@ func (m *Manager) newTableChecker(scope *writeScope, sheets sheetStore, held *pe
 	}
 }
 
-var _ tableplay.Checker = &tableChecker{}
-
 // source is a table situation as resolution reads it, with the session's ref.
 func (c *tableChecker) source(s tableplay.Situation) dnd5eEvents.CheckModifierSource {
 	return dnd5eEvents.CheckModifierSource{
@@ -54,7 +52,7 @@ func (c *tableChecker) source(s tableplay.Situation) dnd5eEvents.CheckModifierSo
 
 // RollSkill rolls a seat's skill for its total: a character through its sheet,
 // a guard through its stat block.
-func (c *tableChecker) RollSkill(ctx context.Context, in *tableplay.SkillAsk) (*tableplay.Score, error) {
+func (c *tableChecker) RollSkill(ctx context.Context, in *skillAsk) (*tableplay.Score, error) {
 	imposed := make([]dnd5eEvents.CheckModifierSource, 0, len(in.Imposed))
 	for _, situation := range in.Imposed {
 		imposed = append(imposed, c.source(situation))
@@ -106,7 +104,7 @@ func (c *tableChecker) RollSkill(ctx context.Context, in *tableplay.SkillAsk) (*
 // it up is only readable with that caster in the cast, and resolution refuses
 // the roll without him. The ability is the game's own word, in full or the
 // rulebook's short form, and anything else is refused before a die is spent.
-func (c *tableChecker) RollSave(ctx context.Context, in *tableplay.SaveAsk) (*tableplay.Score, error) {
+func (c *tableChecker) RollSave(ctx context.Context, in *saveAsk) (*tableplay.Score, error) {
 	ability, ok := abilityOfWord(in.Ability)
 	if !ok {
 		return nil, translateCheck(in.Member, fmt.Errorf("%q is not a rulebook ability", in.Ability))
@@ -161,7 +159,7 @@ func abilityOfWord(word string) (abilities.Ability, bool) {
 
 // Worsen re-makes a standing roll at disadvantage, with one more die from the
 // session's dice.
-func (c *tableChecker) Worsen(ctx context.Context, in *tableplay.WorsenAsk) (*tableplay.Score, error) {
+func (c *tableChecker) Worsen(ctx context.Context, in *worsenAsk) (*tableplay.Score, error) {
 	var recorded encounter.RollCalculation
 	if err := json.Unmarshal(in.Score.Roll, &recorded); err != nil {
 		return nil, fmt.Errorf("%w: a standing roll that cannot be read: %v", ErrInvalidSession, err)

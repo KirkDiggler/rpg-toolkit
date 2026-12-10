@@ -30,7 +30,9 @@ func (s *CastSuite) TestATableSaveReadsWhatAnotherMemberKeepsUp() {
 	checker, err := s.mgr.NewTableCheckerForTest(context.Background(), "sess")
 	s.Require().NoError(err)
 	s.dice.rolls, s.dice.next = []int{8, 4}, 0
-	score, err := checker.RollSave(context.Background(), &tableplay.SaveAsk{Member: "patient", Ability: "constitution"})
+	score, err := checker.Read(context.Background(), &tableplay.Request{
+		Kind: tableplay.KindSavingThrow, Member: "patient", Body: []byte(`{"ability":"constitution"}`),
+	})
 	s.Require().NoError(err, "the cleric who keeps Bless up is handed in, so the save is read")
 	s.Equal(8+2+4, score.Total, "the d20, Constitution 14 (+2), and Bless's d4: the same as a combat save")
 	s.Equal(2, s.dice.next, "the d20 and the d4, from the session's dice")

@@ -12,7 +12,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
 // tableDoor is the session's side of every payment a table asks for: the
@@ -41,8 +40,6 @@ type tableDoor struct {
 	// that member is in the cast (rpg-toolkit#2897). Nil hands in none.
 	others func(ctx context.Context, payer string) ([]resolution.Participant, error)
 }
-
-var _ tableplay.Door = &tableDoor{}
 
 // doorRefusal is what the door could not pay, in the figures a sentence needs:
 // who, what the game called the cost (the key of the ask), and for a coin cost
@@ -77,7 +74,7 @@ func (d *tableDoor) payer(ctx context.Context, member string) (*character.Data, 
 }
 
 // input is one ask as resolution's payment, for the sheet it names.
-func (d *tableDoor) input(ctx context.Context, in *tableplay.PayAsk) (*resolution.PayInput, error) {
+func (d *tableDoor) input(ctx context.Context, in *payAsk) (*resolution.PayInput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("%w: the table asked the door for nothing", ErrInvalidSession)
 	}
@@ -101,7 +98,7 @@ func (d *tableDoor) input(ctx context.Context, in *tableplay.PayAsk) (*resolutio
 }
 
 // CanPay asks resolution whether the payment would be paid, and changes nothing.
-func (d *tableDoor) CanPay(ctx context.Context, in *tableplay.PayAsk) (bool, error) {
+func (d *tableDoor) CanPay(ctx context.Context, in *payAsk) (bool, error) {
 	pay, err := d.input(ctx, in)
 	if err != nil {
 		return false, err
@@ -120,7 +117,7 @@ func (d *tableDoor) CanPay(ctx context.Context, in *tableplay.PayAsk) (bool, err
 
 // refuse keeps what a member could not pay, in the figures a sentence needs,
 // and returns the sentence the door answers with.
-func (d *tableDoor) refuse(pay *resolution.PayInput, in *tableplay.PayAsk) string {
+func (d *tableDoor) refuse(pay *resolution.PayInput, in *payAsk) string {
 	refusal := doorRefusal{member: in.Member, key: in.Key}
 	if in.Profile != nil {
 		if needed, coin := in.Profile.Pools[combat.CoinPool]; coin {
@@ -144,7 +141,7 @@ func (d *tableDoor) refuse(pay *resolution.PayInput, in *tableplay.PayAsk) strin
 // Pay takes the cost through resolution. What it changed is held, not saved:
 // a character's sheet by the verb's holder, a guard's by the verb's scope. A
 // refusal is an answer (S8b gives it words); anything else is an error.
-func (d *tableDoor) Pay(ctx context.Context, in *tableplay.PayAsk) (*tableplay.Paid, error) {
+func (d *tableDoor) Pay(ctx context.Context, in *payAsk) (*paid, error) {
 	pay, err := d.input(ctx, in)
 	if err != nil {
 		return nil, err
@@ -152,7 +149,7 @@ func (d *tableDoor) Pay(ctx context.Context, in *tableplay.PayAsk) (*tableplay.P
 	out, err := resolution.Pay(ctx, pay)
 	if err != nil {
 		if errors.Is(err, resolution.ErrCannotPay) {
-			return &tableplay.Paid{Refused: d.refuse(pay, in)}, nil
+			return &paid{Refused: d.refuse(pay, in)}, nil
 		}
 
 		return nil, err
@@ -164,14 +161,14 @@ func (d *tableDoor) Pay(ctx context.Context, in *tableplay.PayAsk) (*tableplay.P
 		d.scope.replaceMonsterSheet(dirty)
 	}
 
-	return &tableplay.Paid{}, nil
+	return &paid{}, nil
 }
 
 // Holds is each guard's coin, in copper, from his monster sheet. A player is
 // left out: his coin is his wallet, which the door pays from and never reports.
-func (d *tableDoor) Holds(_ context.Context, in *tableplay.HoldsAsk) (*tableplay.Holdings, error) {
+func (d *tableDoor) Holds(_ context.Context, in *holdsAsk) (*holdings, error) {
 	if in == nil {
-		return &tableplay.Holdings{}, nil
+		return &holdings{}, nil
 	}
 	coin := make(map[string]int, len(in.Members))
 	for _, member := range in.Members {
@@ -180,5 +177,5 @@ func (d *tableDoor) Holds(_ context.Context, in *tableplay.HoldsAsk) (*tableplay
 		}
 	}
 
-	return &tableplay.Holdings{Coin: coin}, nil
+	return &holdings{Coin: coin}, nil
 }

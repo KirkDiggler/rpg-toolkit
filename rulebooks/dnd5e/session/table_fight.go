@@ -74,7 +74,7 @@ func (m *Manager) callOffTablesInFights(ctx context.Context, scope *writeScope) 
 		if fromBeforeTheChange(sitting) {
 			continue
 		}
-		view, err := tableplay.ViewFor(sitting, "")
+		view, err := tableplay.ViewFor(sitting, "", readHost())
 		if err != nil {
 			return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 		}
@@ -88,8 +88,8 @@ func (m *Manager) callOffTablesInFights(ctx context.Context, scope *writeScope) 
 		if len(fighting) == 0 {
 			continue
 		}
-		door := &tableDoor{scope: scope, sheets: sheets, held: held}
-		out, err := tableplay.CallOff(ctx, &tableplay.CallOffInput{Data: sitting, Door: door})
+		seams := m.tableSeamsFor(scope, sheets, held, sitting.Settings.ID)
+		out, err := tableplay.CallOff(ctx, &tableplay.CallOffInput{Data: sitting, Host: seams.host})
 		if err != nil {
 			return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 		}

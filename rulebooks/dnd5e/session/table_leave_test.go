@@ -49,7 +49,7 @@ func TestALeaveThatPaysSomeoneMovesTheCoins(t *testing.T) {
 	require.NoError(t, err)
 
 	ctx := context.Background()
-	want, err := tableplay.Leave(ctx, &tableplay.LeaveInput{Data: before, Member: "bob", Roller: &replay{faces: s.dice.log}, Door: doors})
+	want, err := tableplay.Leave(ctx, &tableplay.LeaveInput{Data: before, Member: "bob", Roller: &replay{faces: s.dice.log}, Host: doors})
 	require.NoError(t, err)
 	pay := owed(want.Wallets)
 	require.Positive(t, pay["alice"], "precondition: bob's leaving pays alice")
@@ -84,7 +84,7 @@ func TestARunClosedWhileAPlayerIsSeatedTakesThemOffTheTable(t *testing.T) {
 	replaying := &replay{faces: s.dice.log}
 	data, pay := before, map[string]int{}
 	for _, member := range []string{"alice", "bob"} {
-		out, err := tableplay.Leave(ctx, &tableplay.LeaveInput{Data: data, Member: member, Roller: replaying, Door: doors})
+		out, err := tableplay.Leave(ctx, &tableplay.LeaveInput{Data: data, Member: member, Roller: replaying, Host: doors})
 		require.NoError(t, err)
 		data = out.Data
 		for who, delta := range owed(out.Wallets) {

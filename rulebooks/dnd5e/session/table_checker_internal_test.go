@@ -54,7 +54,7 @@ func totalWith(t *testing.T, member string, face int) int {
 	t.Helper()
 	checker, dice, _ := checkerScene(t)
 	dice.rolls = []int{face}
-	score, err := checker.RollSkill(context.Background(), &tableplay.SkillAsk{Member: member, Skill: "perception"})
+	score, err := checker.RollSkill(context.Background(), &skillAsk{Member: member, Skill: "perception"})
 	require.NoError(t, err)
 	require.Equal(t, 1, dice.next, "one d20, from the session's dice")
 
@@ -97,14 +97,14 @@ func TestTheCheckerPassesARealRefForTheTablesSituation(t *testing.T) {
 	dice.rolls = []int{12, 3}
 	situation := tableplay.Situation{Name: "Watching and cheating at once", Entity: "alice"}
 
-	imposed, err := checker.RollSkill(ctx, &tableplay.SkillAsk{Member: "alice", Skill: "perception", Imposed: []tableplay.Situation{situation}})
+	imposed, err := checker.RollSkill(ctx, &skillAsk{Member: "alice", Skill: "perception", Imposed: []tableplay.Situation{situation}})
 	require.NoError(t, err, "a roll at disadvantage carries the table's source")
 	require.Contains(t, string(imposed.Roll), "dnd5e:rules:watching_and_cheating")
 
 	dice.rolls, dice.next = []int{15, 6}, 0
-	standing, err := checker.RollSkill(ctx, &tableplay.SkillAsk{Member: "alice", Skill: "perception"})
+	standing, err := checker.RollSkill(ctx, &skillAsk{Member: "alice", Skill: "perception"})
 	require.NoError(t, err)
-	worse, err := checker.Worsen(ctx, &tableplay.WorsenAsk{Score: *standing, Situation: situation})
+	worse, err := checker.Worsen(ctx, &worsenAsk{Score: *standing, Situation: situation})
 	require.NoError(t, err, "a standing roll is re-made at disadvantage")
 	require.LessOrEqual(t, worse.Total, standing.Total)
 	require.Contains(t, string(worse.Roll), "dnd5e:rules:watching_and_cheating")

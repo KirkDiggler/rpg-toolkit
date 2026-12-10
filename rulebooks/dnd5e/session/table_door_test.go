@@ -24,8 +24,8 @@ import (
 // a seat that is not in a fight pays because the cost names only coin.
 
 // stakeOf is the ask a deal makes of one seat: the open step's cost, in coin.
-func stakeOf(member string, copper int) *tableplay.PayAsk {
-	return &tableplay.PayAsk{
+func stakeOf(member string, copper int) *session.PayAskT {
+	return &session.PayAskT{
 		Member: member, Key: "stake",
 		Profile: &combat.SpendProfile{Pools: map[coreResources.ResourceKey]int{combat.CoinPool: copper}},
 	}
@@ -66,7 +66,7 @@ func TestTheDoorPaysAGuardFromHisSheet(t *testing.T) {
 	require.Empty(t, paid.Refused)
 	require.Equal(t, 260, door.GuardCoin("guard-1"), "a second pay in the verb reads what the first took")
 
-	held, err := door.Holds(ctx, &tableplay.HoldsAsk{Members: []string{"guard-1", "guard-2", "alice"}})
+	held, err := door.Holds(ctx, &session.HoldsAskT{Members: []string{"guard-1", "guard-2", "alice"}})
 	require.NoError(t, err)
 	require.Equal(t, 260, held.Coin["guard-1"], "Holds answers from his sheet")
 	require.NotContains(t, held.Coin, "alice", "a player has no purse to hold")

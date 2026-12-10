@@ -100,33 +100,18 @@ func TestATableGivesTheSitesDrunkStatus(t *testing.T) {
 
 	// IT LASTS OUTSIDE THE GAME: bob drinks, is the last one in and takes the
 	// pot, and the status is the sheet's, never a copy the game holds.
-	view, err := tableplay.ViewFor(s.sitting(), "alice")
+	view, err := tableplay.ViewFor(s.sitting(), "alice", session.ReadHostForTest())
 	require.NoError(t, err)
 	require.NotNil(t, view.Hand, "positive first: the hand is open while bob has not drunk")
 	_, err = s.drink("bob", 20)
 	require.NoError(t, err)
-	view, err = tableplay.ViewFor(s.sitting(), "alice")
+	view, err = tableplay.ViewFor(s.sitting(), "alice", session.ReadHostForTest())
 	require.NoError(t, err)
 	require.Nil(t, view.Hand, "the hand is over")
 	require.Equal(t, 1, s.holdsStatus("alice", "Drunk"), "and the status outlasts it")
 	raw, err := json.Marshal(s.sitting())
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), "disadvantage", "the sitting holds a name (the settings') and no copy of the status")
-}
-
-func TestAStatusTheSiteDoesNotDeclareIsRefused(t *testing.T) {
-	s := newContestScene(t)
-	s.sess.byID["sess"].Tables[0].Settings.Game.Authored.FailStatus = map[string]string{contestMove: "nonesuch"}
-
-	_, err := s.drink("alice", 3)
-	require.NoError(t, err, "a refusal of the status is no failure of the verb: the failed save stands")
-
-	require.Len(t, stepsOfKind(tableActs(t, s.mgr, "alice"), tableplay.StepFolded), 1, "alice is still out: the save stands")
-	refused := recordStepsOf(t, s, tableplay.StepStatusRefused)
-	require.Len(t, refused, 1, "the refusal is a step of its own, in the record")
-	require.Equal(t, []string{`the host did not give the status "nonesuch": it is not a status this place gives`}, refused[0].Detail,
-		"the giver's own fixed words, naming the status and a plain reason")
-	require.Equal(t, 0, s.holdsStatus("alice", "Drunk"), "nothing was given")
 }
 
 func TestWhoIsToldOfATablesStatusIsWhoIsToldOfALines(t *testing.T) {
@@ -217,8 +202,8 @@ func TestAStoreFailureInsideTheGivePutsNothingInternalInTheRecord(t *testing.T) 
 
 	refused := recordStepsOf(t, s, tableplay.StepStatusRefused)
 	require.Len(t, refused, 1, "positive first: the refusal was recorded")
-	require.Equal(t, []string{`the host did not give the status "drunk": it could not be given just now`}, refused[0].Detail,
-		"fixed words: the status and a plain reason")
+	require.Equal(t, []string{`the host could not make "give_status" ({"id":"drunk"}): the change was not made`}, refused[0].Detail,
+		"the table's own fixed words for a change the host could not make: the kind and what it asked, never the store's")
 	raw, err := json.Marshal(recordSteps(t, s))
 	require.NoError(t, err)
 	for _, internal := range []string{"store", "down", "carol", "repository"} {

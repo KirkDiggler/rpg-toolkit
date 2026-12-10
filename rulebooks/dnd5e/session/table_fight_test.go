@@ -89,7 +89,7 @@ type calledOff struct {
 // expectCalledOff runs tableplay.CallOff on the scene's sitting as it stands.
 func (s *tableScene) expectCalledOff() calledOff {
 	s.t.Helper()
-	out, err := tableplay.CallOff(context.Background(), &tableplay.CallOffInput{Data: s.sitting(), Door: s.expectDoor()})
+	out, err := tableplay.CallOff(context.Background(), &tableplay.CallOffInput{Data: s.sitting(), Host: s.expectDoor()})
 	require.NoError(s.t, err)
 	wallets := map[string]int{}
 	for _, change := range out.Wallets {
@@ -552,7 +552,7 @@ func TestTheCarryComesThroughACallOffUntouched(t *testing.T) {
 	const fine = 7
 	s := aHandWithACup(t, false)
 	fined, err := tableplay.Fine(context.Background(), &tableplay.FineInput{
-		Data: s.sitting(), Member: "alice", Amount: fine, To: tableplay.ToPot, Door: s.expectDoor(),
+		Data: s.sitting(), Member: "alice", Amount: fine, To: tableplay.ToPot, Host: s.expectDoor(),
 	})
 	require.NoError(t, err)
 	s.sess.byID["sess"].Tables[0] = fined.Data
