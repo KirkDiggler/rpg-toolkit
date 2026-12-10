@@ -118,3 +118,44 @@ func TestAWrittenGameIsSavedAsItsWrittenFormAndOmitsTheMarkWhenItIsNone(t *testi
 	require.NoError(t, err)
 	require.NotContains(t, string(dice), `"cup"`, "a dice game's saved bytes do not move")
 }
+
+// THE CUP RULES READ WHAT THEY PLAY (rpg-toolkit#2947 review): nothing a game of
+// pieces writes on the cup's moves is silently ignored. What the table cannot
+// play yet is refused at build, by the move, saying what to write.
+func TestAGameOfPiecesTheCupCannotPlayAsWrittenIsRefusedByWhatToWrite(t *testing.T) {
+	_, err := build(t, "ladys-favor", writtenLadysFavor)
+	require.NoError(t, err, "positive first: the page's Lady's Favor builds")
+
+	const rollMove = `"does": {"roll": "unrolled", "into": "cup"}`
+	const showMove = `"does": {"reveal": "cup", "into": "showing"}`
+	const keepMove = `"does": {"move": "showing", "into": "kept", "rest": "unrolled", "atLeast": 1}`
+	const rollWhen = `"when": [{"place": "cup", "empty": true}, {"place": "showing", "empty": true}, {"place": "unrolled", "empty": false}]`
+	const watchMove = `"watch": {"oncePerHand": true, "asks": {"skill": "perception"}, "sets": "watch"}`
+	const palmPays = `"pays": {"palm-uses": 1}`
+	cases := []struct{ name, old, new, reason string }{
+		{"a roll into another place", rollMove, `"does": {"roll": "unrolled", "into": "showing"}`, `the move "roll" is played as`},
+		{"a roll from another place", rollMove, `"does": {"roll": "kept", "into": "cup"}`, `the move "roll" is played as`},
+		{"a show into another place", showMove, `"does": {"reveal": "cup", "into": "kept"}`, `the move "show" is played as`},
+		{"a keep whose rest goes elsewhere", keepMove, `"does": {"move": "showing", "into": "kept", "rest": "cup", "atLeast": 1}`, `the move "keep" is played as`},
+		{"a changed roll when", rollWhen, `"when": [{"place": "cup", "empty": true}]`, `the move "roll" is offered when`},
+		{"a changed show when", `"show": {"onYourTurn": true, "when": [{"place": "cup", "empty": false}],`, `"show": {"onYourTurn": true, "when": [{"place": "unrolled", "empty": false}],`, `the move "show" is offered when`},
+		{"a keep off the go", `"keep": {"onYourTurn": true,`, `"keep": {`, `the move "keep" is made on the seat's own go`},
+		{"a watch pressed more than once", watchMove, `"watch": {"asks": {"skill": "perception"}, "sets": "watch"}`, `the move "watch" is made once a hand`},
+		{"a watch of another skill", watchMove, `"watch": {"oncePerHand": true, "asks": {"skill": "insight"}, "sets": "watch"}`, `the move "watch" rolls perception`},
+		{"a watch that asks a save", watchMove, `"watch": {"oncePerHand": true, "asks": {"save": "wisdom"}, "sets": "watch"}`, `the move "watch" rolls perception`},
+		{"a watch that sets another score", watchMove, `"watch": {"oncePerHand": true, "asks": {"skill": "perception"}, "sets": "palm-uses"}`, `the move "watch" keeps its roll in the score "watch"`},
+		{"a palm that asks a save", `"asks": {"skill": "sleight-of-hand"}, "pays"`, `"asks": {"save": "dexterity"}, "pays"`, `the face-turning move "palm" rolls a skill`},
+		{"a palm that pays two", palmPays, `"pays": {"palm-uses": 2}`, `the face-turning move "palm" pays one use`},
+		{"a palm with no pays but a uses score", `, ` + palmPays, ``, `the score "palm-uses" counts the uses of "palm"`},
+		{"slots on another place", `"cup": {"seenBy": "owner"}`, `"cup": {"seenBy": "owner", "slots": ["a"]}`, `names slots on the place "cup"`},
+		{"more dice dealt than the go keeps", `{"pieces": 5, "of": "d6"`, `{"pieces": 6, "of": "d6"`, `deals 6 pieces and a go is done when kept holds 5`},
+		{"fewer dice dealt than the go keeps", `{"place": "kept", "holds": 5}`, `{"place": "kept", "holds": 4}`, `deals 5 pieces and a go is done when kept holds 4`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := build(t, "g", changedGame(t, writtenLadysFavor, c.old, c.new))
+			require.ErrorIs(t, err, ErrBadSettings)
+			require.ErrorContains(t, err, c.reason)
+		})
+	}
+}
