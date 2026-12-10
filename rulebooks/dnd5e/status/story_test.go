@@ -411,6 +411,15 @@ func (b *bench) sayParts(compiled *status.CompileOutput, spec conditions.Applica
 		counts = append(counts, fmt.Sprintf("It counts its own turn ends: %d.", d.Duration.TurnEnds))
 	}
 	for _, p := range spec.CoordinatorParts {
+		if p.Kind == dndfx.KindDuration {
+			var halved struct {
+				HalvedBy []string `json:"halved_by"`
+			}
+			require.NoError(b.t, json.Unmarshal(p.Params, &halved))
+			for _, name := range halved.HalvedBy {
+				counts = append(counts, fmt.Sprintf("Each time its holder is given %s, it halves the turns it has left.", name))
+			}
+		}
 		if p.Kind == dndfx.KindLapse {
 			counts = append(counts, "Its rounds are counted for it, from outside: the world says when they are up.")
 		}

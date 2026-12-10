@@ -225,6 +225,9 @@ func sayDuration(d PartDeclaration, info *PartInfo) (SayPartOutput, error) {
 		return SayPartOutput{}, err
 	}
 	out := ends(fmt.Sprintf("after %d of its holder's turns", params.TurnEnds))
+	if len(params.HalvedBy) > 0 {
+		out.Ends += ", halved each time its holder is given " + strings.Join(params.HalvedBy, " or ")
+	}
 	if params.SkipFirst {
 		out.Ends += ", not counting the first"
 	}
