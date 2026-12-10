@@ -45,7 +45,7 @@ func TestAWrittenGameTheTableOrEngineRefusesFailsByItsReason(t *testing.T) {
 		{"a cup game with no cup", writtenLadysFavor, `"cup": {"seenBy": "owner"},`, ``, `read the place "cup"`},
 		{"a cup game with no watch move", writtenLadysFavor, `"watch": {"oncePerHand": true, "asks": {"skill": "perception"}, "sets": "watch"},`, ``, `read the move "watch"`},
 		{"a cup game with no watch score", writtenLadysFavor, `"watch": {"perPlayer": true, "perHand": true},`, ``, `read the score "watch"`},
-		{"a palm that pays another pool", writtenLadysFavor, `"pays": {"palm-uses": 1}`, `"pays": {"pot": 1}`, `counts a face-turning move's uses in the score "palm-uses"`},
+		{"a palm that pays another pool", writtenLadysFavor, `"pays": {"palm-uses": 1}`, `"pays": {"pot": 1}`, `pays one use: write ` + "`pays: { palm-uses: 1 }`"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

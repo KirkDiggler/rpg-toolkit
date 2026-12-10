@@ -503,6 +503,9 @@ func (b *builder) cup(rules *handplay.Rules) (cupRead, error) {
 	if b.w.Winner != nil {
 		read.rules.Low = b.w.Winner.Lowest != ""
 	}
+	if err := b.cupMovesAsPlayed(); err != nil {
+		return cupRead{}, err
+	}
 	var own []game.Score
 	for _, name := range []string{scoreRolls, scoreWatchNext, scoreWatchMarked} {
 		if _, taken := b.w.Scores[name]; taken {
@@ -530,10 +533,7 @@ func (b *builder) cup(rules *handplay.Rules) (cupRead, error) {
 		if m.Asks != nil && m.Asks.Skill != "" {
 			cheat.Skill = m.Asks.Skill
 		}
-		for pool := range m.Pays {
-			if pool != usesScore(v.Move) {
-				return cupRead{}, fmt.Errorf("move %q pays %q, and the table counts a face-turning move's uses in the score %q", v.Move, pool, usesScore(v.Move))
-			}
+		for pool := range m.Pays { // the one pool, already judged to be this move's uses
 			cheat.UsesPerHand = b.w.Scores[pool].Start
 		}
 		read.cheats = append(read.cheats, cheat)
@@ -547,4 +547,118 @@ func (b *builder) cup(rules *handplay.Rules) (cupRead, error) {
 	rules.Play.Scores = append(scores, made...)
 
 	return read, nil
+}
+
+// cupMovesAsPlayed refuses, by the move and with what to write, every cup move
+// the table's own cup code would play otherwise than it is written. NOTHING AN
+// AUTHOR WRITES IS SILENTLY IGNORED: where the table reads a word from the game
+// it reads it, and where it still plays a fixed one the game must write that one
+// (what a piece game's author cannot yet vary is listed on rpg-toolkit#2947).
+func (b *builder) cupMovesAsPlayed() error {
+	not := func(empty bool, place string) writtenTest { return writtenTest{Place: place, Empty: &empty} }
+	same := func(got, want []writtenTest) bool {
+		if len(got) != len(want) {
+			return false
+		}
+		for i := range got {
+			g, w := got[i], want[i]
+			if g.Place != w.Place || g.Score != w.Score || g.Holds != nil || g.PlayersLeft != nil || g.Reaches != nil ||
+				g.Empty == nil || *g.Empty != *w.Empty {
+				return false
+			}
+		}
+		return true
+	}
+	played := func(move, what string, ok bool) error {
+		if !ok {
+			return fmt.Errorf("the move %q is played as %s: write that", move, what)
+		}
+		return nil
+	}
+	roll, show, keep := b.w.Moves[moveRoll], b.w.Moves[moveShow], b.w.Moves[moveKeep]
+	if err := played(moveRoll, "`does: { roll: unrolled, into: cup }`",
+		roll.Does != nil && roll.Does.Roll == placeCold && roll.Does.Into == placeCup && roll.Does.Reveal+roll.Does.Move+roll.Does.Turn == ""); err != nil {
+		return err
+	}
+	if err := played(moveShow, "`does: { reveal: cup, into: showing }`",
+		show.Does != nil && show.Does.Reveal == placeCup && show.Does.Into == placeShown && show.Does.Roll+show.Does.Move+show.Does.Turn == ""); err != nil {
+		return err
+	}
+	if err := played(moveKeep, "`does: { move: showing, into: kept, rest: unrolled }`",
+		keep.Does != nil && keep.Does.Move == placeShown && keep.Does.Into == placeKept && keep.Does.Rest == placeCold && keep.Does.Roll+keep.Does.Reveal+keep.Does.Turn == ""); err != nil {
+		return err
+	}
+	for _, w := range []struct {
+		move string
+		got  []writtenTest
+		want []writtenTest
+		text string
+	}{
+		{moveRoll, roll.When, []writtenTest{not(true, placeCup), not(true, placeShown), not(false, placeCold)}, "`when: [cup empty, showing empty, unrolled not empty]`"},
+		{moveShow, show.When, []writtenTest{not(false, placeCup)}, "`when: [cup not empty]`"},
+		{moveKeep, keep.When, []writtenTest{not(false, placeShown)}, "`when: [showing not empty]`"},
+	} {
+		if !same(w.got, w.want) {
+			return fmt.Errorf("the move %q is offered when %s: write that", w.move, w.text)
+		}
+	}
+	for _, m := range []struct {
+		name string
+		mv   writtenMove
+	}{{moveRoll, roll}, {moveShow, show}, {moveKeep, keep}} {
+		if !m.mv.OnYourTurn {
+			return fmt.Errorf("the move %q is made on the seat's own go: write `onYourTurn: true`", m.name)
+		}
+	}
+	watch := b.w.Moves[moveWatch]
+	if !watch.OncePerHand {
+		return fmt.Errorf("the move %q is made once a hand: write `oncePerHand: true`", moveWatch)
+	}
+	if watch.Asks == nil || watch.Asks.Skill != askWatch {
+		return fmt.Errorf("the move %q rolls perception: write `asks: { skill: %s }` (the table cannot yet roll another)", moveWatch, askWatch)
+	}
+	if watch.Sets != scoreWatch {
+		return fmt.Errorf("the move %q keeps its roll in the score %q: write `sets: %s` (the table cannot yet keep it elsewhere)", moveWatch, scoreWatch, scoreWatch)
+	}
+	for id, p := range b.w.Places {
+		if id != placeKept && len(p.Slots) > 0 {
+			return fmt.Errorf("the game names slots on the place %q, and the table names slots on %q only: move them there", id, placeKept)
+		}
+	}
+	for name, m := range b.w.Moves {
+		if m.Does == nil || m.Does.Turn == "" {
+			continue
+		}
+		if m.Asks == nil || m.Asks.Skill == "" {
+			return fmt.Errorf("the face-turning move %q rolls a skill: write `asks: { skill: sleight-of-hand }` (the table makes every turn as a skill roll)", name)
+		}
+		uses := usesScore(name)
+		_, counted := b.w.Scores[uses]
+		switch {
+		case len(m.Pays) == 0 && counted:
+			return fmt.Errorf("the score %q counts the uses of %q, and the move pays none of them: write `pays: { %s: 1 }`", uses, name, uses)
+		case len(m.Pays) > 0 && (len(m.Pays) != 1 || m.Pays[uses] != 1):
+			return fmt.Errorf("the face-turning move %q pays one use: write `pays: { %s: 1 }` (the table cannot yet charge another amount or score)", name, uses)
+		case len(m.Pays) > 0 && !counted:
+			return fmt.Errorf("the face-turning move %q pays %q, and the game writes no such score", name, uses)
+		}
+	}
+	dealt := b.w.EachPlayerStarts
+	if len(dealt) == 1 {
+		held := -1
+		for _, s := range b.w.Steps {
+			if s.Turns == nil {
+				continue
+			}
+			for _, t := range s.Turns.DoneWhen {
+				if t.Place == placeKept && t.Holds != nil {
+					held = *t.Holds
+				}
+			}
+		}
+		if held != dealt[0].Pieces {
+			return fmt.Errorf("the game deals %d pieces and a go is done when kept holds %d: the table's cup rules need the two equal", dealt[0].Pieces, held)
+		}
+	}
+	return nil
 }
