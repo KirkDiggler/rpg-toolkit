@@ -109,9 +109,9 @@ func (c *writtenCheck) words() {
 			continue
 		}
 		forms := c.game.Words[thing]
-		if forms.One == "" {
+		if strings.TrimSpace(forms.One) == "" {
 			c.add(at+".one", "a name is written: write `one: <the word>`")
-		} else {
+		} else if c.edges(at+".one", forms.One) {
 			c.bareNoun(at+".one", forms.One)
 		}
 		if thing != "hand" {
@@ -124,18 +124,30 @@ func (c *writtenCheck) words() {
 
 			continue
 		}
-		if forms.Many == "" {
+		if strings.TrimSpace(forms.Many) == "" {
 			c.add(at+".many", "a hand's word needs its plural: write `many: <the plural>` (the screen never adds an s)")
-		} else {
+		} else if c.edges(at+".many", forms.Many) {
 			c.bareNoun(at+".many", forms.Many)
 		}
 		switch {
-		case forms.A == "":
+		case strings.TrimSpace(forms.A) == "":
 			c.add(at+".a", "a hand's word needs the form that follows a or an: write `a: <the word with its article>`, as `a: a round`")
-		case !strings.HasPrefix(strings.ToLower(forms.A), "a ") && !strings.HasPrefix(strings.ToLower(forms.A), "an "):
-			c.add(at+".a", fmt.Sprintf("%q does not begin with \"a \" or \"an \": write the whole form, as `a: a round` or `a: an innings`", forms.A))
+		case !c.edges(at+".a", forms.A):
+		case !strings.HasPrefix(forms.A, "a ") && !strings.HasPrefix(forms.A, "an "):
+			c.add(at+".a", fmt.Sprintf("%q does not begin with a lower-case \"a \" or \"an \": write the whole form, as `a: a round` or `a: an innings`", forms.A))
 		}
 	}
+}
+
+// edges is false, and says so, for a name that starts or ends with white space.
+func (c *writtenCheck) edges(path, name string) bool {
+	if name != strings.TrimSpace(name) {
+		c.add(path, fmt.Sprintf("%q starts or ends with white space: write the name without it", name))
+
+		return false
+	}
+
+	return true
 }
 
 // bareNoun refuses a name that begins with an article: the sentence keeps its own.
