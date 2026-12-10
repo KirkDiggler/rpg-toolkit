@@ -1,0 +1,42 @@
+Drunk, given for six of Alice's turns: it counts them itself, and only Alice's turns count.
+
+Alice is given Drunk for 6 of Alice's turns.
+  Drunk: disadvantage on attacks. It ends at the next rest. A second giving is ignored.
+  It counts its own turn ends: 6.
+  Alice holds:
+    Drunk: disadvantage on attacks. Ends at a rest, or after 6 of its holder's turns. 6 of its holder's turns left.
+  Bob holds: nothing.
+Bob's turn ends.
+  Alice holds:
+    Drunk: disadvantage on attacks. Ends at a rest, or after 6 of its holder's turns. 6 of its holder's turns left.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Drunk: disadvantage on attacks. Ends at a rest, or after 6 of its holder's turns. 5 of its holder's turns left.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Drunk: disadvantage on attacks. Ends at a rest, or after 6 of its holder's turns. 4 of its holder's turns left.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Drunk: disadvantage on attacks. Ends at a rest, or after 6 of its holder's turns. 3 of its holder's turns left.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Drunk: disadvantage on attacks. Ends at a rest, or after 6 of its holder's turns. 2 of its holder's turns left.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Drunk: disadvantage on attacks. Ends at a rest, or after 6 of its holder's turns. 1 of its holder's turns left.
+  Bob holds: nothing.
+Alice's turn ends.
+  Drunk ends on Alice: duration.
+  Alice holds: nothing.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds: nothing.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)
