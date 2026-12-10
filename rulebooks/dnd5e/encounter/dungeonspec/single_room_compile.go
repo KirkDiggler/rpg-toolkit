@@ -412,7 +412,7 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 		// none, so every room authored before them compiles as it did.
 		Templates: templatesOf(spec.Templates),
 		// AND THE TABLES, each seat read off the minted placement.
-		GameTables: gameTablesOf(spec.Games, spec.GameTables, monsters),
+		GameTables: gameTablesOf(spec.Games, spec.GameTables, monsters, statuses),
 	}, nil
 }
 
@@ -531,7 +531,7 @@ func sendersOfSite(build SendersFor, spec *SingleRoomSpec) (*siteSenders, error)
 			declared = append(declared, MonsterPlacement{ID: m.ID, MemberID: m.ID})
 		}
 		var err error
-		if list, err = build(gameTablesOf(spec.Games, spec.GameTables, declared)); err != nil {
+		if list, err = build(gameTablesOf(spec.Games, spec.GameTables, declared, nil)); err != nil {
 			return nil, singleRoomCompileError("games", fmt.Sprintf("the senders could not be built: %v", err))
 		}
 	}
