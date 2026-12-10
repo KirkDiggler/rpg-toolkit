@@ -122,6 +122,9 @@ type contestSeats struct {
 	toast bool
 	// blessed is the player carol (a cleric) has cast Bless on, before the deal.
 	blessed string
+	// written plays the contest written in keys (spelling page, section 5) instead
+	// of the built-in one, giving the same status.
+	written bool
 }
 
 // status is the status this scene's contest gives.
@@ -183,6 +186,9 @@ func (s *tableScene) useTheContest(seats contestSeats) {
 	stored := s.sess.byID["sess"]
 	settings := stored.Tables[0].Settings
 	settings.Game = tableplay.Game{ID: "drinking-contest", Name: "The drinking contest (placeholder)", Authored: rulesFor(s.t, seats)}
+	if seats.written {
+		settings.Game = writtenContestGame(s.t, seats.status())
+	}
 	settings.Cheats = nil
 	purse := currency.Money{}
 	if guards {
@@ -258,4 +264,19 @@ func rulesFor(t *testing.T, seats contestSeats) *tableplay.GameRules {
 	}
 
 	return contestRulesWith(t, seats.status())
+}
+
+// writtenContestGame is the contest as the spelling page writes it (section 5),
+// built the way the session builds a written game, giving the status named.
+func writtenContestGame(t *testing.T, status string) tableplay.Game {
+	t.Helper()
+	written := `{"scores":{"kitty":{"shared":true},"dc":{"perHand":true,"start":12},"drinks":{"perPlayer":true,"perHand":true}},` +
+		`"steps":[{"open":{"cost":"stake","into":"kitty"}},{"repeat":{"until":[{"playersLeft":1}],"raise":{"dc":1},"steps":[{"round":{"moves":["drink"]}}]}},{"settle":{"from":"kitty"}}],` +
+		`"moves":{"drink":{"onYourTurn":true,"asks":{"save":"constitution"},"sets":"drinks","outBelow":"dc"}},` +
+		`"on":[{"moment":"ask_failed","move":"drink","to":"the_player","give":{"status":"` + status + `"}}],` +
+		`"winner":{"highest":"total"},"tie":"split"}`
+	game, err := tableplay.WrittenGame(&tableplay.WrittenGameInput{ID: "drinking-contest", Name: "The drinking contest (placeholder)", Written: []byte(written)})
+	require.NoError(t, err)
+
+	return game
 }
