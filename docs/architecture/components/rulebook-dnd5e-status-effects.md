@@ -177,7 +177,11 @@ follow-up. `concentration` (`attachConcentration` in
 `effects/concentration_part.go`) asks for a saving throw when its holder is
 hurt: Constitution unless the part names another ability. `end_on_save`
 (`attachEndOnSave` in `effects/end_on_save_part.go`) asks for the holder's saving
-throw at each of the holder's turn ends. Both build the question in one place,
+throw at each of the holder's turn ends, or when the holder is hurt by a hit that
+landed and did not drop it (the hits concentration asks on), against a number or
+10 or half the damage, and a success or a failure ends the giving. Its question
+carries the part's own cause, never the concentration cause, so a song a hit may
+break is not concentration. Both build the question in one place,
 `askForSave` in `effects/save_question.go`, so what a question holds (who saves,
 the ability, the difficulty, why it is asked, and what a success or a failure
 does) is written once. The layer that published the event answers the question.
@@ -381,6 +385,7 @@ and are not offered to sites until released.
 | A keeper keeps one giving of a group: a new giving of the group by the same keeper replaces the older; another keeper's, another group's and a concentration's do not | `sharesGroup` in `conditions/linked_condition.go`, used by `prepareApplication`, `validateCoordinator` and `BindApplications` | stories `one_song_at_a_time.txt`, `a_song_and_a_spell_together.txt`, `two_singers.txt`; tests `TestAGivingReplacesTheSameKeepersOlderOfItsGroupAndNoOther`, `TestTwoStandingOfOneGroupAreRefusedByTheGroupsSentence` |
 | A giving ends when its last receiver has left | `bindUntilEmptyPart` in `effects/end_parts.go` | test `TestAKeptStatusWhoseReceiverIsRemovedLeavesNothingOnItsKeeper` |
 | A cure ends only the receiver's record, not the giving | the end scope `EndAttachment` of Poisoned's `cure` part; `partEnded` in `conditions/linked_condition.go` | story `poisoned_and_its_cure.txt` |
+| A hit-based save asks only about its holder's landed hits, and the answer it names ends it | `attachEndOnSave` in `effects/end_on_save_part.go` | stories `a_song_a_hit_may_break.txt`, `she_sings_and_concentrates.txt`, `a_fear_thrown_off_when_struck.txt`; tests `TestAHitBasedEndOnSavePartAsksOnlyAboutItsHoldersLandedHits`, `TestAnEndOnSavePartAsksOnAHitWithANumberAndEndsOnASuccess` |
 | A save at a turn's end asks only about its holder | `attachEndOnSave` in `effects/end_on_save_part.go` | story `she_throws_it_off.txt`; test `TestAnEndOnSavePartDoesNotAskAtAnotherMembersTurnEnd` |
 | A success removes the status; a failure changes nothing | `rollCheck` in `resolution/boundary_checks.go` delivers the answer the question names | story `she_throws_it_off.txt`; test `TestAnEndOnSavePartAsksOnceAtItsHoldersTurnEnd` |
 | Every reason a part ends with has its own words | `SayEndReason` in `effects/say_part.go` | tests `TestEveryDeclaredReasonSaysItselfByItsExactWords`, `TestEveryReasonAPartCanEndWithHasWordsOfItsOwn` |

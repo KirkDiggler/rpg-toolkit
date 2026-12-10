@@ -112,6 +112,7 @@ var endReasonWords = map[string]string{
 	reasonConcentrationDamage: "the one keeping it up lost its hold by taking damage",
 	"recast":                  "a new giving replaced it",
 	reasonSaved:               "its holder made the saving throw",
+	reasonSaveFailed:          "its holder failed the saving throw",
 }
 
 // SayEndReason says an ending's reason in plain words, from the reason alone. It

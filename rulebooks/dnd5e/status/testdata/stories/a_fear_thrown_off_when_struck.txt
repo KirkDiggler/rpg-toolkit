@@ -1,0 +1,26 @@
+Alice is gripped by fear that a hit may shake off: when she is hurt she is asked for a Wisdom saving throw of 12, and a success ends it.
+
+Alice is given Fear.
+  Fear: disadvantage on attacks. When its holder is hurt, it asks its holder for a wisdom saving throw against 12, and a success ends it. A second giving is ignored.
+  When its holder is hurt it asks for a wisdom saving throw of 12. A success ends it.
+  Alice holds:
+    Fear: disadvantage on attacks. Ends when its holder is hurt and succeeds on a wisdom saving throw of 12 or more.
+  Bob holds: nothing.
+The bench will roll 5 then 15 for Alice.
+Alice is hurt for 4.
+  (The bench says: Alice has 16 hit points left.)
+  Alice is asked for a wisdom saving throw against 12. The bench rolls 5: it fails.
+  Alice holds:
+    Fear: disadvantage on attacks. Ends when its holder is hurt and succeeds on a wisdom saving throw of 12 or more.
+  Bob holds: nothing.
+Alice is hurt for 4.
+  (The bench says: Alice has 12 hit points left.)
+  Alice is asked for a wisdom saving throw against 12. The bench rolls 15: it succeeds.
+  Fear ends on Alice: its holder made the saving throw.
+  Alice holds: nothing.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench keeps the hit points and decides when a hit is the last one; in the game, resolution applies the damage and says so.)
+(The bench rolls a bare die for a hit's saving throw and adds nothing, and ends what the question says the answer ends, as it does at a turn's end. In the game the resolution rolls the real saving throw.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)

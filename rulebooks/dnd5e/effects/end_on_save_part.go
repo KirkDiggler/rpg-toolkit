@@ -27,23 +27,48 @@ const (
 	// reasonSaved is the reason a passed throw gives for ending the giving.
 	reasonSaved = "saved"
 
+	// reasonSaveFailed is the reason a failed throw gives for ending the giving.
+	reasonSaveFailed = "save_failed"
+
 	endOnSaveMinDC = 1
 	endOnSaveMaxDC = 30
+
+	// The moments the part asks at, the answers that end it and the one rule for
+	// a difficulty that is not a number, as they are written in its parameters.
+	saveOnTurnEnd  = "turn_end"
+	saveOnHurt     = "hurt"
+	saveEndsOnWin  = "success"
+	saveEndsOnLoss = "failure"
+	saveDCFromHit  = "damage"
 )
 
-// endOnSaveParams are what an author's giving says: the ability and the
-// difficulty.
+// endOnSaveParams are what an author's giving says. The ability and the
+// difficulty are always written; the rest are optional and default to what the
+// part always did: it asks at its holder's turn end, against the number, and a
+// success ends it.
 type endOnSaveParams struct {
 	Ability abilities.Ability `json:"ability"`
-	DC      int               `json:"dc"`
+	// DC is the difficulty as a number; absent when DCFrom names a rule.
+	DC int `json:"dc,omitempty"`
+	// On is the moment it asks: turn_end (the default) or hurt.
+	On string `json:"on,omitempty"`
+	// DCFrom is a rule for the difficulty instead of a number: damage is 10 or
+	// half the damage of the hit, the higher, as concentration asks.
+	DCFrom string `json:"dc_from,omitempty"`
+	// EndsOn is the answer that ends it: success (the default) or failure.
+	EndsOn string `json:"ends_on,omitempty"`
 }
 
 // endOnSaveOutputParams are the part's parameters with the owner it removes,
-// kept in the part's state so the question is asked again after a load.
+// kept in the part's state so the question is asked again after a load. A part
+// without the optional settings writes exactly what it always did.
 type endOnSaveOutputParams struct {
 	Owner   dndevents.ConditionAddress `json:"owner"`
 	Ability abilities.Ability          `json:"ability"`
-	DC      int                        `json:"dc"`
+	DC      int                        `json:"dc,omitempty"`
+	On      string                     `json:"on,omitempty"`
+	DCFrom  string                     `json:"dc_from,omitempty"`
+	EndsOn  string                     `json:"ends_on,omitempty"`
 }
 
 func parseEndOnSave(declaration PartDeclaration) (endOnSaveParams, error) {
@@ -54,14 +79,33 @@ func parseEndOnSave(declaration PartDeclaration) (endOnSaveParams, error) {
 	if err != nil {
 		return endOnSaveParams{}, err
 	}
-	return params, checkEndOnSave(params.Ability, params.DC)
+	return params, checkEndOnSave(params)
 }
 
-func checkEndOnSave(ability abilities.Ability, dc int) error {
-	if err := checkSaveAbility("end_on_save", ability); err != nil {
+// checkEndOnSave refuses a combination the part does not know.
+func checkEndOnSave(p endOnSaveParams) error {
+	if err := checkSaveAbility("end_on_save", p.Ability); err != nil {
 		return err
 	}
-	if dc < endOnSaveMinDC || dc > endOnSaveMaxDC {
+	if p.On != "" && p.On != saveOnTurnEnd && p.On != saveOnHurt {
+		return fmt.Errorf("end_on_save does not know the moment %q", p.On)
+	}
+	if p.EndsOn != "" && p.EndsOn != saveEndsOnWin && p.EndsOn != saveEndsOnLoss {
+		return fmt.Errorf("end_on_save does not know the answer %q", p.EndsOn)
+	}
+	if p.DCFrom != "" {
+		if p.DCFrom != saveDCFromHit {
+			return fmt.Errorf("end_on_save does not know the difficulty rule %q", p.DCFrom)
+		}
+		if p.DC != 0 {
+			return fmt.Errorf("end_on_save takes a difficulty or half the damage, not both")
+		}
+		if p.On != saveOnHurt {
+			return fmt.Errorf("end_on_save asks for half the damage only when its holder is hurt")
+		}
+		return nil
+	}
+	if p.DC < endOnSaveMinDC || p.DC > endOnSaveMaxDC {
 		return fmt.Errorf("end_on_save requires a difficulty from %d to %d", endOnSaveMinDC, endOnSaveMaxDC)
 	}
 	return nil
@@ -84,7 +128,7 @@ func bindEndOnSavePart(in *BindPartInput) (boundPart, error) {
 	if in.Owner.MemberID != in.HolderID || in.Owner.SourceID != in.ApplicationID {
 		return boundPart{}, fmt.Errorf("end_on_save must bind its own coordinator")
 	}
-	raw, err := json.Marshal(endOnSaveOutputParams{Owner: in.Owner, Ability: params.Ability, DC: params.DC})
+	raw, err := json.Marshal(endOnSaveOutputParams{Owner: in.Owner, Ability: params.Ability, DC: params.DC, On: params.On, DCFrom: params.DCFrom, EndsOn: params.EndsOn})
 	if err != nil {
 		return boundPart{}, err
 	}
@@ -117,10 +161,17 @@ func endOnSaveMeaning(raw jsontext.Value) (meaning, error) {
 	if _, err := core.ParseString(params.Owner.ConditionRef); err != nil {
 		return meaning{}, fmt.Errorf("end_on_save owner ref: %w", err)
 	}
-	if err := checkEndOnSave(params.Ability, params.DC); err != nil {
+	if err := checkEndOnSave(endOnSaveParams{Ability: params.Ability, DC: params.DC, On: params.On, DCFrom: params.DCFrom, EndsOn: params.EndsOn}); err != nil {
 		return meaning{}, err
 	}
-	return meaning{domain: domainMaintenance, description: "Its holder may throw it off with a saving throw at the end of each of its turns."}, nil
+	when := "at the end of each of its turns"
+	if params.On == saveOnHurt {
+		when = "when it is hurt"
+	}
+	if params.EndsOn == saveEndsOnLoss {
+		return meaning{domain: domainMaintenance, description: "Its holder is asked for a saving throw " + when + "; a failure ends it."}, nil
+	}
+	return meaning{domain: domainMaintenance, description: "Its holder may throw it off with a saving throw " + when + "."}, nil
 }
 
 func checkEndOnSaveOutput(out generic.Output) error {
@@ -131,10 +182,13 @@ func checkEndOnSaveOutput(out generic.Output) error {
 	return err
 }
 
-// attachEndOnSave asks, at the end of each of its holder's turns, for the
-// holder's saving throw: it appends one follow-up to the turn-end checks event
-// and says what a success does (the owner removed, saved). A failure does
-// nothing. It asks only about its own holder, and only while it can react.
+// attachEndOnSave asks for the holder's saving throw: at the end of each of its
+// holder's turns (the default), or when its holder is hurt by a hit that landed
+// and did not drop it, the hits the concentration part asks on. It appends one
+// follow-up to the event it heard and says what the answer that ends it does (the
+// owner removed): a success with the reason saved, a failure with save_failed.
+// It asks only about its own holder, and only while it can react. The cause is
+// the part's own, never concentration.
 func attachEndOnSave(ctx context.Context, bus events.EventBus, out *generic.Bound, in BindInput) (generic.Detach, error) {
 	params, err := decodeParams[endOnSaveOutputParams](out.Params())
 	if err != nil {
@@ -143,16 +197,41 @@ func attachEndOnSave(ctx context.Context, bus events.EventBus, out *generic.Boun
 	if params.Owner.MemberID != out.Host().Holder {
 		return nil, fmt.Errorf("end_on_save owner is not its holder")
 	}
+	source := in.Origin.Ref
+	ask := func(dc int, cause dndevents.SaveCause) dndevents.FollowUp {
+		q := saveQuestion{SaverID: out.Host().Holder, Ability: params.Ability, DC: dc, Cause: cause}
+		if params.EndsOn == saveEndsOnLoss {
+			q.OnFailure = dndevents.Consequence{Owner: params.Owner, Reason: reasonSaveFailed}
+		} else {
+			q.OnSuccess = dndevents.Consequence{Owner: params.Owner, Reason: reasonSaved}
+		}
+		return askForSave(q)
+	}
+	if params.On == saveOnHurt {
+		id, err := dndevents.DamageTakenTopic.On(bus).Subscribe(ctx, func(_ context.Context, fact *dndevents.DamageTakenEvent) error {
+			if !out.CanReact() || fact == nil || fact.MemberID != out.Host().Holder || fact.Amount <= 0 || fact.DroppedToZero {
+				return nil
+			}
+			dc := params.DC
+			if params.DCFrom == saveDCFromHit {
+				dc = max(concentrationFloor, fact.Amount/2)
+			}
+			fact.FollowUps = append(fact.FollowUps, ask(dc, dndevents.SaveCause{
+				Trigger: dndevents.SaveTriggerFeature, EffectRef: &source,
+				InstigatorID: fact.Cause.InstigatorID, InstigatorType: fact.Cause.InstigatorType,
+			}))
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		return detachSubscription(bus, id), nil
+	}
 	id, err := dndevents.TurnEndChecksTopic.On(bus).Subscribe(ctx, func(_ context.Context, event *dndevents.TurnEndChecksEvent) error {
 		if !out.CanReact() || event == nil || event.SubjectID != out.Host().Holder {
 			return nil
 		}
-		source := in.Origin.Ref
-		event.FollowUps = append(event.FollowUps, askForSave(saveQuestion{
-			SaverID: out.Host().Holder, Ability: params.Ability, DC: params.DC,
-			Cause:     dndevents.SaveCause{Trigger: dndevents.SaveTriggerFeature, EffectRef: &source},
-			OnSuccess: dndevents.Consequence{Owner: params.Owner, Reason: reasonSaved},
-		}))
+		event.FollowUps = append(event.FollowUps, ask(params.DC, dndevents.SaveCause{Trigger: dndevents.SaveTriggerFeature, EffectRef: &source}))
 		return nil
 	})
 	if err != nil {
@@ -185,6 +264,23 @@ func sayEndOnSave(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
 	if err != nil {
 		return SayPartOutput{}, err
 	}
-	return ends(fmt.Sprintf("when its holder succeeds on a %s saving throw of %d or more, made at the end of each of its holder's turns",
-		strings.ToLower(ability.Display()), params.DC)), nil
+	name := strings.ToLower(ability.Display())
+	against := fmt.Sprintf("%d", params.DC)
+	if params.DCFrom == saveDCFromHit {
+		against = "10 or half the damage, the higher"
+	}
+	failure := params.EndsOn == saveEndsOnLoss
+	if params.On == saveOnHurt {
+		if failure {
+			return ends(fmt.Sprintf("when its holder is hurt and fails a %s saving throw against %s", name, against)), nil
+		}
+		if params.DCFrom == saveDCFromHit {
+			return ends(fmt.Sprintf("when its holder is hurt and succeeds on a %s saving throw against %s", name, against)), nil
+		}
+		return ends(fmt.Sprintf("when its holder is hurt and succeeds on a %s saving throw of %s or more", name, against)), nil
+	}
+	if failure {
+		return ends(fmt.Sprintf("when its holder fails a %s saving throw against %s, made at the end of each of its holder's turns", name, against)), nil
+	}
+	return ends(fmt.Sprintf("when its holder succeeds on a %s saving throw of %s or more, made at the end of each of its holder's turns", name, against)), nil
 }

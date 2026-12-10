@@ -98,6 +98,7 @@ func (s *statusSuite) TestSayUsesOnlyTheTablesLabels() {
 		}
 		// An object word fills one {word} per word it holds.
 		allowed[strings.NewReplacer("{status}", "coffee", "{turns}", "4").Replace(w.Label)] = true
+		allowed[strings.NewReplacer("{ability}", "charisma", "{dc}", "10 or half the damage, the higher", "{on}", "its holder is hurt", "{ends_on}", "a failure").Replace(w.Label)] = true
 	}
 	for name, doc := range documents(words) {
 		s.Run(name, func() {

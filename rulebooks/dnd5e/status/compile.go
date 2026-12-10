@@ -336,7 +336,9 @@ type compiler struct {
 	// group is the name of the group the status is one of, and groupAt the path of
 	// the rule that wrote it.
 	group, groupAt string
-	turns          int // given for this many of its holder's turns (zero: not given): carries a duration part
+	// saveWhenAt is the path of the save_when rule, once one is read.
+	saveWhenAt string
+	turns      int // given for this many of its holder's turns (zero: not given): carries a duration part
 }
 
 func (c *compiler) status(top map[string]jsontext.Value) error {
@@ -737,6 +739,12 @@ func (c *compiler) rule(raw jsontext.Value, path string, place Place) error {
 			}
 			continue
 		}
+		if word == wordSaveWhen {
+			if err := c.saveWhen(e, value, path); err != nil {
+				return err
+			}
+			continue
+		}
 		if word == wordOneAtATime {
 			if err := c.oneAtATime(value, path); err != nil {
 				return err
@@ -805,6 +813,74 @@ func (c *compiler) concentrates(e entry, raw jsontext.Value, path string) error 
 	}
 	c.parts["concentration"] = part
 	c.maintenance = append(c.maintenance, "concentration")
+	return nil
+}
+
+// saveWhen reads a save_when rule: an object of on, ability, dc and ends_on, each
+// written. It adds the part that asks for the saving throw, an ending of the
+// status, at the place the rule was written.
+func (c *compiler) saveWhen(e entry, raw jsontext.Value, path string) error {
+	at := path + "." + wordSaveWhen
+	if c.saveWhenAt != "" {
+		return refuse(at, "%s: %s is already written at %s; a status writes it once", at, wordSaveWhen, c.saveWhenAt)
+	}
+	fields, err := c.lx.object(raw, at, e.holds)
+	if err != nil {
+		return err
+	}
+	written := make([]string, 0, len(fields))
+	for word := range fields {
+		written = append(written, word)
+	}
+	slices.Sort(written)
+	for _, word := range written {
+		if _, ok := lookup(e.holds, word); !ok {
+			return refuse(at+"."+word, "%s.%s: not a word of %s; one of: %s", at, word, wordSaveWhen, c.lx.wordsAt(e.holds))
+		}
+	}
+	hints := map[string]string{wordOn: "turn ends or hurt", wordAbility: "an ability", wordDC: "a number from 1 to 30, or half the damage", wordEndsOnAnswer: "success or failure"}
+	for _, word := range []string{wordOn, wordAbility, wordDC, wordEndsOnAnswer} {
+		if _, ok := fields[word]; !ok {
+			return refuse(at+"."+word, "%s.%s: is missing; write %s: <%s>", at, word, word, hints[word])
+		}
+	}
+	onEntry, _ := lookup(e.holds, wordOn)
+	on, err := c.lx.oneOf(onEntry, fields[wordOn], at+"."+wordOn)
+	if err != nil {
+		return err
+	}
+	abilityEntry, _ := lookup(e.holds, wordAbility)
+	ability, err := c.lx.oneOf(abilityEntry, fields[wordAbility], at+"."+wordAbility)
+	if err != nil {
+		return err
+	}
+	endsEntry, _ := lookup(e.holds, wordEndsOnAnswer)
+	ends, err := c.lx.oneOf(endsEntry, fields[wordEndsOnAnswer], at+"."+wordEndsOnAnswer)
+	if err != nil {
+		return err
+	}
+	dcEntry, _ := lookup(e.holds, wordDC)
+	params := map[string]any{"ability": ability.to, "on": on.to, "ends_on": ends.to}
+	var phrase string
+	if jsonv2.Unmarshal(fields[wordDC], &phrase) == nil {
+		v, ok := dcEntry.valueOf(phrase)
+		if !ok {
+			return refuse(at+"."+wordDC, "%s.%s: %q is not one of: %s, or a whole number from 1 to 30", at, wordDC, phrase, c.lx.valueWords(dcEntry))
+		}
+		if on.to != "hurt" {
+			return refuse(at+"."+wordDC, "%s.%s: %s is asked for only when on is hurt", at, wordDC, phrase)
+		}
+		params["dc_from"] = v.to
+	} else {
+		var n int
+		if err := jsonv2.Unmarshal(fields[wordDC], &n); err != nil || n < UntilSaveDCMin || n > UntilSaveDCMax {
+			return refuse(at+"."+wordDC, "%s.%s: must be a whole number from %d to %d, or half the damage", at, wordDC, UntilSaveDCMin, UntilSaveDCMax)
+		}
+		params["dc"] = n
+	}
+	c.saveWhenAt = path
+	c.parts["save-when"] = map[string]any{"kind": "end_on_save", "params": params}
+	c.maintenance = append(c.maintenance, "save-when")
 	return nil
 }
 

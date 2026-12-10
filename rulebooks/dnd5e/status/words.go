@@ -36,6 +36,9 @@ const (
 	// PlaceEndsAfterGiven is the object an ends_after_given rule holds: the
 	// status it waits for, and how many of its holder's turns it then counts.
 	PlaceEndsAfterGiven Place = "ends after given"
+	// PlaceSaveWhen is the object a save_when rule holds: when its keeper is
+	// asked for a saving throw, which one, how hard, and which answer ends it.
+	PlaceSaveWhen Place = "save when"
 )
 
 // Shape is what an authored word takes as its value.
@@ -59,6 +62,9 @@ const (
 	// ShapeEntries takes an object of one or more words of the word's Holds
 	// place, each once.
 	ShapeEntries Shape = "entries"
+	// ShapeNumberOrWords takes a whole number from 1 to 30, or one of the word's
+	// Values (a phrase standing for a rule, such as half the damage).
+	ShapeNumberOrWords Shape = "number or words"
 	// ShapeAlone takes no value: the word is written alone, as the entry
 	// itself (`- fade_out`).
 	ShapeAlone Shape = "alone"
@@ -222,7 +228,14 @@ const (
 	// one its keeper keeps one of, in the group its value names.
 	wordOneAtATime = "one_at_a_time"
 	wordStatus     = "status"
-	wordTurns      = "turns"
+	// wordSaveWhen is a maintenance rule: its keeper is asked for a saving throw
+	// when something happens, and an answer ends the status. It holds four
+	// words: on, ability, dc and ends_on.
+	wordSaveWhen     = "save_when"
+	wordOn           = "on"
+	wordDC           = "dc"
+	wordEndsOnAnswer = "ends_on"
+	wordTurns        = "turns"
 )
 
 // entry is one row of the table: a word, where it goes, what it takes, and
@@ -331,6 +344,21 @@ var table = []entry{
 	// one_at_a_time names a group. Any short id: two statuses are in one group
 	// when they write the same name, and nothing declares a group elsewhere.
 	{place: PlaceMaintenance, word: wordOneAtATime, shape: ShapeText, label: "a new giving of the group {value} by the same keeper replaces it"},
+	// save_when is an object of four words, every one required: an author never
+	// gets a silent default in what the status is.
+	{place: PlaceMaintenance, word: wordSaveWhen, shape: ShapeEntries, holds: PlaceSaveWhen, label: "when {on}, it asks its holder for a {ability} saving throw against {dc}, and {ends_on} ends it"},
+	{place: PlaceSaveWhen, word: wordOn, shape: ShapeOneOf, label: "when it asks", values: []value{
+		{word: "turn ends", label: "its holder's turn ends", to: "turn_end"},
+		{word: "hurt", label: "its holder is hurt", to: "hurt"},
+	}},
+	{place: PlaceSaveWhen, word: wordAbility, shape: ShapeOneOf, label: "the saving throw it asks for", values: saveAbilityValues()},
+	{place: PlaceSaveWhen, word: wordDC, shape: ShapeNumberOrWords, label: "how hard the saving throw is: a number, or half the damage of the hit", values: []value{
+		{word: "half the damage", label: "10 or half the damage, the higher", to: "damage"},
+	}},
+	{place: PlaceSaveWhen, word: wordEndsOnAnswer, shape: ShapeOneOf, label: "which answer ends the status", values: []value{
+		{word: "success", label: "a success", to: "success"},
+		{word: "failure", label: "a failure", to: "failure"},
+	}},
 	{place: PlaceEndsAfterGiven, word: wordStatus, shape: ShapeText, label: "the id of the status it waits for"},
 	{place: PlaceEndsAfterGiven, word: wordTurns, shape: ShapePositiveWholeNumber, label: "how many of its holder's turns it counts once it is given"},
 
@@ -400,6 +428,20 @@ func concentrationValues() []value {
 			panic(err)
 		}
 		out[i].label = "ends when the one keeping it up is hurt and then fails a " + ability.Display() + " saving throw (10 or half the damage, the higher), or drops to zero hit points"
+	}
+	return out
+}
+
+// saveAbilityValues is each ability a status may ask a saving throw with, by its
+// word, saying itself as its name.
+func saveAbilityValues() []value {
+	out := abilityValues()
+	for i, v := range out {
+		ability, err := abilities.GetByID(v.to)
+		if err != nil {
+			panic(err)
+		}
+		out[i].label = strings.ToLower(ability.Display())
 	}
 	return out
 }

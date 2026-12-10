@@ -87,7 +87,7 @@ func Say(in *SayInput) (*SayOutput, error) {
 			case wordWhenGiven:
 				given = append(given, text)
 			case wordMaintenance:
-				if isHalving(w.holds, item) || isGroup(w.holds, item) {
+				if isHalving(w.holds, item) || isGroup(w.holds, item) || isSaveWhen(w.holds, item) {
 					halves = append(halves, text)
 					continue
 				}
@@ -136,7 +136,9 @@ func Say(in *SayInput) (*SayOutput, error) {
 	if len(given) > 0 {
 		sentence.WriteString(upperFirst(strings.Join(given, "; ")) + ". ")
 	}
-	sentence.WriteString("It " + strings.Join(rules, ", or ") + ". ")
+	if len(rules) > 0 {
+		sentence.WriteString("It " + strings.Join(rules, ", or ") + ". ")
+	}
 	for _, halve := range halves {
 		// Not an ending: said apart from the endings, in a sentence of its own.
 		sentence.WriteString(upperFirst(halve) + ". ")
@@ -226,6 +228,20 @@ func sayWord(e entry, raw jsontext.Value) (string, error) {
 			return "", refuse(e.word, "%s: must be a whole number", e.word)
 		}
 		return strings.ReplaceAll(e.label, "{value}", strconv.Itoa(n)), nil
+	case ShapeNumberOrWords:
+		var n int
+		if jsonv2.Unmarshal(raw, &n) == nil {
+			return strconv.Itoa(n), nil
+		}
+		var phrase string
+		if err := jsonv2.Unmarshal(raw, &phrase); err != nil {
+			return "", refuse(e.word, "%s: must be a whole number or one of: %s", e.word, allWords.valueWords(e))
+		}
+		v, ok := e.valueOf(phrase)
+		if !ok {
+			return "", refuse(e.word, "%s: %q is not one of: %s", e.word, phrase, allWords.valueWords(e))
+		}
+		return v.label, nil
 	case ShapeText:
 		var text string
 		if err := jsonv2.Unmarshal(raw, &text); err != nil {
@@ -248,7 +264,7 @@ func sayWord(e entry, raw jsontext.Value) (string, error) {
 			if !ok {
 				return "", refuse(e.word, "%s.%s: is missing", e.word, inner.word)
 			}
-			text, err := sayWord(entry{word: inner.word, shape: inner.shape, label: "{value}"}, value)
+			text, err := sayWord(entry{word: inner.word, shape: inner.shape, label: "{value}", values: inner.values}, value)
 			if err != nil {
 				return "", err
 			}
@@ -306,5 +322,16 @@ func isGroup(place Place, raw jsontext.Value) bool {
 		return false
 	}
 	_, ok := fields[wordOneAtATime]
+	return ok
+}
+
+// isSaveWhen reports whether a maintenance entry is the save_when rule, which is
+// said apart from the endings in a sentence of its own.
+func isSaveWhen(place Place, raw jsontext.Value) bool {
+	fields, err := allWords.object(raw, "entry", place)
+	if err != nil {
+		return false
+	}
+	_, ok := fields[wordSaveWhen]
 	return ok
 }
