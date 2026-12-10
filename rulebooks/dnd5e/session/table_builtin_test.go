@@ -5,6 +5,7 @@ package session_test
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -30,8 +31,19 @@ const (
 	tipsyName   = "Tipsy"            // (placeholder) the status's name, as the sheet shows it
 )
 
-// ladysFavorBody is the dice game the table-games site writes, to be replaced.
-const ladysFavorBody = "    name: Lady's Favor\n    dice: 5\n    sides: 6\n    keepAtLeast: 1\n    faceScores: [1, 2, 0, 4, 5, 6]\n    wins: low\n    slots: [Wish, Wager, Leap, Favor, Fortune]\n"
+// ladysFavorBody is the game the table-games site writes, to be replaced: the
+// site's own text between its game's key and the tables.
+var ladysFavorBody = func() string {
+	raw, err := os.ReadFile(tableSitePath)
+	if err != nil {
+		panic(err)
+	}
+	text := string(raw)
+	from := strings.Index(text, "  ladys-favor:\n") + len("  ladys-favor:\n")
+	to := strings.Index(text, "\ngameTables:")
+
+	return text[from:to]
+}()
 
 // builtinSite is the pairs that make the site's game the built-in contest giving
 // the status named, the guards' purses too small to be dealt in (1 cp, below the
