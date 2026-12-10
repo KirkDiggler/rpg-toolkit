@@ -95,7 +95,7 @@ func (m *Manager) callOffTablesInFights(ctx context.Context, scope *writeScope) 
 		}
 		for s := range out.Steps {
 			if out.Steps[s].Kind == tableplay.StepCalledOff {
-				out.Steps[s].Detail = []string{wordsHandCalledOffByAFight}
+				out.Steps[s].Detail = []string{handCalledOffByAFightWords(sitting)}
 			}
 		}
 		if err := applyWallets(ctx, scope, sheets, held, out.Wallets); err != nil {
