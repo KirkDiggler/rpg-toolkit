@@ -215,3 +215,94 @@ func TestOfTwoStatusesMovingTheBodyTheOneGivenLastShowsAndThenTheEarlier(t *test
 
 	require.Equal(t, swayActivity, s.mustRow("bob", "sparrer").StatusActivityRef, "the earlier one when the later ends")
 }
+
+// actsTold is how many acts the member has been published so far: taken before
+// a verb, it marks where that verb's own acts begin.
+func (s *statusScene) actsTold(member string) int { return len(s.acts.of(member)) }
+
+// toldSightChangeAbout is every sight perception the viewer was told of their
+// OWN sight (never a friend's, folded in at shared view) after the act count
+// given, that names the subject as changed: the one reader of what the door
+// told a watcher.
+func (s *statusScene) toldSightChangeAbout(viewer, subject string, from int) []session.SightChange {
+	s.t.Helper()
+	var out []session.SightChange
+	for _, act := range s.acts.of(viewer)[from:] {
+		perceived, ok := act.Body.(session.Perception)
+		if !ok || perceived.Sense != session.SenseSight || perceived.Sighted == nil || perceived.Observer.ID != viewer {
+			continue
+		}
+		for _, id := range perceived.Sighted.Changed {
+			if id == subject {
+				out = append(out, *perceived.Sighted)
+			}
+		}
+	}
+	return out
+}
+
+// Amendment 1, test 1. The guard is given a status that shows: the player who
+// sees him is told a sight perception naming him, in that verb's own acts.
+func TestAGuardGivenAStatusThatShowsTellsWhoSeesHimASightChange(t *testing.T) {
+	s := newRosterStatusScene(t, fighter("alice", 40), fighter("bob", 40))
+	from := s.actsTold("bob")
+
+	s.say("alice", "guard-1", "sway-guard")
+
+	require.NotEmpty(t, s.toldSightChangeAbout("bob", "guard-1", from), "bob is told his sight of the guard changed")
+}
+
+// Amendment 1, test 2. The status ends on a creature: the same.
+func TestAStatusEndingOnACreatureTellsWhoSeesItASightChange(t *testing.T) {
+	s := newRosterStatusScene(t, fighter("alice", 40), fighter("bob", 40))
+	s.say("alice", "sparrer", "slump-guard")
+	s.swing("alice", "sparrer")
+	from := s.actsTold("bob")
+
+	s.dissolve("alice")
+
+	require.NotEmpty(t, s.toldSightChangeAbout("bob", "sparrer", from), "bob is told his sight of the creature changed")
+}
+
+// Amendment 1, test 3. A player is given the status and later it ends with
+// the fight: the player who watches them is told a sight perception naming
+// them, each time. (A status that ends by a REST is not told today: see the
+// gap reported on rpg-project#1722.)
+func TestAStatusGivenToAPlayerAndEndingWithTheFightTellsWhoWatchesThemASightChange(t *testing.T) {
+	s := newRosterStatusScene(t, fighter("alice", 40), fighter("bob", 40))
+	from := s.actsTold("bob")
+
+	s.say("alice", "guard-1", "slump-me")
+	require.NotEmpty(t, s.toldSightChangeAbout("bob", "alice", from), "told when it is given")
+	s.swing("alice", "sparrer")
+	from = s.actsTold("bob")
+	s.dissolve("alice")
+
+	require.NotEmpty(t, s.toldSightChangeAbout("bob", "alice", from), "told when it ends")
+}
+
+// Amendment 1, test 4. The player who cannot see the guard is told nothing
+// about him, asserted after the seeing player's positive.
+func TestAPlayerWhoCannotSeeTheGuardIsToldNoSightChangeAboutHim(t *testing.T) {
+	s := newRosterStatusScene(t, fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
+	s.hideBehindTheCornerWall("carol")
+	bobFrom, carolFrom := s.actsTold("bob"), s.actsTold("carol")
+
+	s.say("alice", "guard-1", "sway-guard")
+
+	require.NotEmpty(t, s.toldSightChangeAbout("bob", "guard-1", bobFrom), "the seeing player's positive")
+	require.Empty(t, s.toldSightChangeAbout("carol", "guard-1", carolFrom), "carol is told nothing about him")
+}
+
+// Amendment 1: today's behaviour for a status that shows NOTHING. The re-check
+// runs for any change of what is held, so the watcher is told the same sight
+// change naming the member when it is given and when it ends; it must not
+// change (this pins it).
+func TestAStatusThatShowsNothingStillTellsWhoSeesTheHolderASightChange(t *testing.T) {
+	s := newRosterStatusScene(t, fighter("alice", 40), fighter("bob", 40))
+	from := s.actsTold("bob")
+
+	s.say("alice", "guard-1", "plain-guard")
+	require.NotEmpty(t, s.toldSightChangeAbout("bob", "guard-1", from), "told when it is given")
+	require.Empty(t, s.mustRow("bob", "guard-1").StatusActivityRef, "and nothing is shown")
+}

@@ -59,6 +59,13 @@ statuses:
       - drawn_on: dnd5e:visuals:glow
     maintenance: [ { ends_on: rest } ]
     again: ignored
+  plain:
+    name: Plain
+    changes:
+      - advantage: checks
+        when: { ability: strength }
+    maintenance: [ { ends_on: rest } ]
+    again: ignored
 room:
   version: 3
   id: a-status-that-is-given-room
@@ -245,3 +252,8 @@ conversations:
         success:
           - say: Done.
             apply_status: { status: glow, to: spoken_to }
+      - id: plain-guard
+        say: Give the guard plain
+        success:
+          - say: Done.
+            apply_status: { status: plain, to: spoken_to }
