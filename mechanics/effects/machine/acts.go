@@ -56,6 +56,16 @@ func (m *Machine) run(acts []Act, spec BeatSpec, ev any) (bool, error) {
 				return false, fmt.Errorf("%w: integer overflow adding %d to %q", ErrInvalidAct, delta, a.Add.Key)
 			}
 			set(a.Add.Key, value+delta)
+		case a.Scale != nil:
+			value, ok := next[a.Scale.Key].(int)
+			if !ok {
+				return false, fmt.Errorf("%w: scale key %q has no integer value", ErrInvalidAct, a.Scale.Key)
+			}
+			scaled, err := scaleInt(value, a.Scale)
+			if err != nil {
+				return false, err
+			}
+			set(a.Scale.Key, scaled)
 		}
 	}
 	if changed {
@@ -71,4 +81,23 @@ func roundOf(spec BeatSpec, ev any) (int, bool) {
 	}
 	round, ok := spec.Round(ev)
 	return round, ok && round > 0
+}
+
+// scaleInt returns value * Times / Over rounded as Round says, or an
+// ErrInvalidAct when value * Times overflows. Division truncates toward zero,
+// so a remainder below zero means the truncated quotient sits above the exact
+// one, and a remainder above zero means it sits below.
+func scaleInt(value int, a *ScaleAct) (int, error) {
+	if (value > 0 && value > math.MaxInt/a.Times) || (value < 0 && value < math.MinInt/a.Times) {
+		return 0, fmt.Errorf("%w: integer overflow multiplying %d by %d in %q", ErrInvalidAct, value, a.Times, a.Key)
+	}
+	product := value * a.Times
+	quotient, remainder := product/a.Over, product%a.Over
+	switch {
+	case a.Round == RoundDown && remainder < 0:
+		quotient--
+	case a.Round == RoundUp && remainder > 0:
+		quotient++
+	}
+	return quotient, nil
 }

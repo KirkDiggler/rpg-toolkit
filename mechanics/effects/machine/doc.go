@@ -94,6 +94,10 @@
 //     turn boundary for trackers.
 //   - set writes one declared key.
 //   - add applies a checked integer delta to one declared key.
+//   - scale multiplies one declared integer key by a whole ratio, times over
+//     over, and always says which way a remainder goes: round is "down"
+//     (toward the smaller number) or "up" (toward the larger), with no
+//     default. times and over are each at least 1. Halving is times 1 over 2.
 //
 // A transition stages its acts together. An invalid integer operation refuses
 // the transition without committing earlier writes, changing state or publishing

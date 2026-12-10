@@ -124,12 +124,40 @@ type ClassLevelLeaf struct {
 //   - ClearFlags sets each named bool key false.
 //   - Set writes one declared key.
 //   - Add changes a declared integer by a checked delta.
+//   - Scale multiplies a declared integer by a whole ratio, with the rounding
+//     said.
 type Act struct {
-	AnchorRound       bool     `json:"anchor_round,omitzero"`
-	DeriveTurnsActive bool     `json:"derive_turns_active,omitzero"`
-	ClearFlags        []string `json:"clear_flags,omitzero"`
-	Set               *SetAct  `json:"set,omitzero"`
-	Add               *AddAct  `json:"add,omitzero"`
+	AnchorRound       bool      `json:"anchor_round,omitzero"`
+	DeriveTurnsActive bool      `json:"derive_turns_active,omitzero"`
+	ClearFlags        []string  `json:"clear_flags,omitzero"`
+	Set               *SetAct   `json:"set,omitzero"`
+	Add               *AddAct   `json:"add,omitzero"`
+	Scale             *ScaleAct `json:"scale,omitzero"`
+}
+
+// Rounding says which way a scaled integer goes when the ratio leaves a
+// remainder.
+type Rounding string
+
+const (
+	// RoundDown goes toward the smaller number (floor): 5 halved is 2, and -5
+	// halved is -3.
+	RoundDown Rounding = "down"
+	// RoundUp goes toward the larger number (ceiling): 5 halved is 3, and -5
+	// halved is -2.
+	RoundUp Rounding = "up"
+)
+
+// ScaleAct replaces the declared integer key Key with Key * Times / Over,
+// rounded as Round says. Times and Over are each at least 1 and Round is
+// required: a recipe always says which way an odd number goes. An overflow in
+// Key * Times refuses the entire transition's acts before any of their writes
+// become visible.
+type ScaleAct struct {
+	Key   string   `json:"key"`
+	Times int      `json:"times"`
+	Over  int      `json:"over"`
+	Round Rounding `json:"round"`
 }
 
 // AddAct changes a declared integer key by Delta. Overflow refuses the entire
