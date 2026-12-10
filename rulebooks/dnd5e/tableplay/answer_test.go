@@ -94,7 +94,7 @@ func (s *AnswerSuite) TestCheckAnswerJudgesAgainstTheGame() {
 	game = tableplay.WrittenDice(ladysFavor, ladysSlots, 0)
 	err := tableplay.CheckAnswer(game, json.RawMessage(`{"make":{"Palm":{"pick":"highest","to":[3]}}}`))
 	s.Require().ErrorIs(err, tableplay.ErrBadAnswer)
-	s.Contains(err.Error(), `game "ladys-favor" has no such face-turning move`)
+	s.Contains(err.Error(), `game "ladys-favor" has no such move to make`)
 	s.Require().NoError(tableplay.CheckAnswer(game, json.RawMessage(`{"keep":{"best":1}}`)), "a keep needs no cheat")
 }
 
