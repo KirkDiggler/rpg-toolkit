@@ -104,6 +104,10 @@ func TestAVariedWrittenGameIsPlayedByWhatItSays(t *testing.T) {
 
 	asWritten := harnessSettings()
 	asWritten.Game, asWritten.Cheats = written, nil
+	// What is stored beside the written game disagrees with it (Lady's Favor's own
+	// values), so a reader of the stored fields plays another game.
+	asWritten.Game.Rules = ladysFavorStored()
+	asWritten.Game.Cheats = nil
 	asSettings := harnessSettings()
 	asSettings.Game.Rules = tablegame.Rules{Dice: 3, Sides: 6, KeepAtLeast: 2, FaceScores: []int{2, 0, 3, 5, 1, 4}, Low: false}
 	asSettings.Game.Cheats = []tableplay.Cheat{
@@ -155,5 +159,51 @@ func TestTheKeepFloorIsTheWrittenOne(t *testing.T) {
 		return err
 	}
 	require.NoError(t, keep(0, 1), "positive first: two dice are kept")
-	require.Error(t, keep(0), "one die is not enough: the game keeps at least two")
+	err = keep(0)
+	require.ErrorIs(t, err, tablegame.ErrKeepTooFew, "one die is not enough")
+	require.ErrorContains(t, err, "kept 1, need at least 2", "the game keeps at least two, as written")
+}
+
+// ladysFavorStored is Lady's Favor's own dice, as the settings of a table that
+// plays it would store them.
+func ladysFavorStored() tablegame.Rules {
+	return tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}
+}
+
+// EACH OF A WRITTEN GAME'S FACE-TURNING MOVES IS PLAYED BY ITS NAME, through the
+// facts' cheats: Swap and Palm each turn a die under the cup, and a name the game
+// does not write is refused. Mutant: factsOf reads the stored cheats (none).
+func TestEachOfTwoFaceTurningMovesIsPlayedByItsName(t *testing.T) {
+	raw := strings.ReplaceAll(writtenLadysFavorJSON, "palm", "Palm")
+	raw = strings.Replace(raw, `"keep", "watch", "Palm"]`, `"keep", "watch", "Palm", "Swap"]`, 1)
+	raw = strings.Replace(raw, `"Palm": {"when"`, `"Swap": {"when": [{"place": "cup", "empty": false}], "does": {"turn": "cup", "pick": "any"}, "asks": {"skill": "acrobatics"}},
+    "Palm": {"when"`, 1)
+	written, err := tableplay.WrittenGame(&tableplay.WrittenGameInput{ID: "ladys-favor", Name: "Lady's Favor", Written: []byte(raw)})
+	require.NoError(t, err)
+	written.Cheats = nil // stored nothing: the cheats are the written moves
+	settings := harnessSettings()
+	settings.Game, settings.Cheats = written, nil
+	for i := range settings.Seats {
+		settings.Seats[i].Purse = currency.Money{}
+	}
+	data := newTable(t, settings, "ana", "bo")
+	data.Button = "ana"
+	door := doorFor(data, map[string]int{"ana": 400, "bo": 400})
+	log := &drawLog{}
+	rolls := &stream{state: 5, log: log}
+	checker := streamChecker{s: rolls}
+	clock := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
+	host := func() tableplay.Host { return tableplay.HostOf(checker, door, nil) }
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Host: host(), Roller: rolls, At: clock})
+	require.NoError(t, err)
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: dealt.Data, Member: "ana", Roller: rolls, At: clock, Host: tableplay.HostOf(nil, door, nil)})
+	require.NoError(t, err)
+
+	turn := func(move string, index int) error {
+		_, err := tableplay.Turn(ctx(), &tableplay.TurnInput{Data: rolled.Data, Member: "ana", Move: move, Index: index, Face: 3, Host: host()})
+		return err
+	}
+	require.NoError(t, turn("Palm", 0), "positive first: the palm turns a die")
+	require.NoError(t, turn("Swap", 1), "and the swap turns a die")
+	require.ErrorIs(t, turn("Slip", 0), tableplay.ErrCheatNotAllowed, "a move the game does not write is not one")
 }
