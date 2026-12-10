@@ -285,6 +285,10 @@ func checkMake(game Game, held *handplay.Rules, move string, rule MakeRule) erro
 	}
 	settings := Settings{Game: game}
 	if _, err := playableIn(settings, *rules, move); err == nil {
+		if why, ok := guardMakes(*rules, move); !ok {
+			return fmt.Errorf("%w: `make` %s is not a move a row can make: %s (a row may name: %s)",
+				ErrBadAnswer, move, why, strings.Join(makeableMoves(settings, *rules), ", "))
+		}
 		if rule.Pick != "" || len(rule.To) > 0 {
 			return fmt.Errorf("%w: `make` %s takes no pick and no faces: it moves no piece", ErrBadAnswer, move)
 		}
@@ -306,7 +310,9 @@ func makeableMoves(settings Settings, rules handplay.Rules) []string {
 			continue
 		}
 		if _, err := playableIn(settings, rules, m.Name); err == nil {
-			out = append(out, m.Name)
+			if _, ok := guardMakes(rules, m.Name); ok {
+				out = append(out, m.Name)
+			}
 		}
 	}
 

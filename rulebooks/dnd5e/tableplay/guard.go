@@ -325,6 +325,7 @@ func (w *work) settleIfReady() error {
 // His move is made through the one path a player's Play uses, and a failed save
 // asks for the game's status as it does there.
 func (w *work) playAuthored(ctx context.Context) error {
+	var last, lastMove string // the guard who just made a move, and which
 	for {
 		hand, err := w.table.Hand()
 		if errors.Is(err, handplay.ErrNotNow) {
@@ -337,6 +338,20 @@ func (w *work) playAuthored(ctx context.Context) error {
 		if hand.Ready || !isGuard(w.data.Settings, active) {
 			return nil
 		}
+		// A GUARD'S GO MAKES ONE MOVE PER ASKING: still his go after the move he made
+		// means the game's move does not end a go, and he does not drink on inside a
+		// player's request. He is put out, the reason recorded.
+		if active == last {
+			if err := w.noteMoved(active, MomentTurn, []string{"folded: his go did not end after " + lastMove}); err != nil {
+				return err
+			}
+			if err := w.foldGuard(active); err != nil {
+				return err
+			}
+			last, lastMove = "", ""
+			continue
+		}
+		last, lastMove = "", ""
 		// HIS OWN MACHINE CHOOSES (S27a): in a game with no pieces the turn asks, and a
 		// row that `make`s a move of the game is carried out through the one path a
 		// player's Play uses, after the same checks the default's pick runs.
@@ -392,6 +407,7 @@ func (w *work) playAuthored(ctx context.Context) error {
 				return err
 			}
 		}
+		last, lastMove = active, move
 	}
 }
 
@@ -415,6 +431,9 @@ func (w *work) chosenMove(ctx context.Context, guard string, raw json.RawMessage
 		detail = append(detail, "skipped the watch and the keep: his go has none")
 	}
 	for named := range a.Make {
+		if why, ok := guardMakes(w.table.Rules(), named); !ok {
+			return "", append(detail, "skipped "+named+": "+why), nil
+		}
 		offered, err := w.table.Offered(&handplay.OfferedInput{Player: core.EntityID(guard)})
 		if err != nil {
 			return "", nil, fmt.Errorf("tableplay: %w", err)
@@ -436,6 +455,23 @@ func (w *work) chosenMove(ctx context.Context, guard string, raw json.RawMessage
 	return "", detail, nil
 }
 
+// guardMakes says whether a guard may make the move on his go at all, and why
+// not: it is made on a turn (so it ends his go) and moves no piece. The ONE
+// filter both the default's pick and a row's choice are judged by.
+func guardMakes(rules handplay.Rules, name string) (why string, ok bool) {
+	at := slices.IndexFunc(rules.Play.Moves, func(m game.Move) bool { return m.Name == name })
+	switch {
+	case at < 0:
+		return "the game has no such move", false
+	case !rules.Play.Moves[at].OnTurn:
+		return "it is not made on a turn, so it never ends his go", false
+	case slices.ContainsFunc(rules.Verbs, func(v handplay.MoveVerbs) bool { return v.Move == name }):
+		return "it moves a piece", false
+	}
+
+	return "", true
+}
+
 // defaultMove is the move an authored game's guard makes on his go: the first
 // move the game lists for the round, in the author's order, that is offered him,
 // moves no piece, and the table can make. It returns "" and why when there is
@@ -454,14 +490,9 @@ func (w *work) defaultMove(ctx context.Context, guard string) (move, why string,
 	// offered is in the order the round lists its moves: the game's own order.
 	var candidates []string
 	for _, name := range offered {
-		at := slices.IndexFunc(rules.Play.Moves, func(m game.Move) bool { return m.Name == name })
-		if at < 0 || !rules.Play.Moves[at].OnTurn {
-			continue
+		if _, ok := guardMakes(rules, name); ok {
+			candidates = append(candidates, name)
 		}
-		if slices.ContainsFunc(rules.Verbs, func(v handplay.MoveVerbs) bool { return v.Move == name }) {
-			continue
-		}
-		candidates = append(candidates, name)
 	}
 	if len(candidates) == 0 {
 		return "", "no default move: the game offers him no on-turn move that moves no piece", nil

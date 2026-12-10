@@ -205,7 +205,7 @@ func TestARowNamingAMoveMadeOffATurnIsRefusedAtLoadAndNeverLoops(t *testing.T) {
 	require.NoError(t, tableplay.CheckAnswer(toastGame(t), row), "positive first: on the toast, a bluff made on a turn is a move a row may name")
 	err := tableplay.CheckAnswer(offTurn, row)
 	require.ErrorIs(t, err, tableplay.ErrBadAnswer)
-	assert.ErrorContains(t, err, "`make` bluff is not made on a turn")
+	assert.ErrorContains(t, err, "`make` bluff is not a move a row can make: it is not made on a turn, so it never ends his go")
 	assert.ErrorContains(t, err, "drink", "and it says what a row may name")
 
 	// bypassing the load check, the table still never makes it: bounded, one save a go.

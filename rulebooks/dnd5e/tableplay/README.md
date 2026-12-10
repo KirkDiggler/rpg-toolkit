@@ -169,6 +169,12 @@ contest is one. It needs no code of its own.
   on-turn move the game lists that moves no piece and the host would allow
   (`defaultMove`), and, when a `Teller` was asked, the record says `played the
   default: <move>`. A game of pieces' `turn` does not ask.
+- THE ONE FILTER (`guardMakes`): a move a guard makes on his go, by the default or
+  by a row, is made on a turn (so it ends his go) and moves no piece; a row that
+  names another is refused at load, and one that bypassed the load is skipped. A
+  guard's go makes one move per asking: still his go after it means the game's
+  move does not end a go, and he is put out with `folded: his go did not end after
+  <move>` in the record.
 - `make` is judged against the game by `CheckAnswer`. The refusals, by name:
   `` `make` drink takes no pick and no faces: it moves no piece ``;
   `` `make` "sing": game "liars-toast" has no such move to make (it has: drink, bluff) ``;
