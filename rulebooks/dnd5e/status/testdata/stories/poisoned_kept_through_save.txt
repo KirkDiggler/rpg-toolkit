@@ -1,0 +1,22 @@
+Alice's Poisoned is kept through a save and a load, and the antidote still ends it.
+
+Alice is given Poisoned until a rest.
+  Nothing in it counts for itself.
+  Alice holds:
+    Poisoned: disadvantage on attacks; disadvantage on checks. Ends at a rest, or when the last one sharing it has left, or when its holder is given antidote.
+  Bob holds: nothing.
+Alice's sheet is saved and loaded.
+  Alice holds:
+    Poisoned: disadvantage on attacks; disadvantage on checks. Ends at a rest, or when the last one sharing it has left, or when its holder is given antidote.
+  Bob holds: nothing.
+Alice is given Antidote.
+  Antidote: changes nothing while it is held. It ends when the holder's next turn starts. A second giving is ignored.
+  Nothing in it counts for itself.
+  Poisoned ends on Alice: the last one sharing it has left.
+  Poisoned ends on Alice: its holder was given antidote.
+  Alice holds:
+    Antidote: changes nothing. Ends at its holder's next turn.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench saves and loads every sheet in it together, on a fresh bus, as a game that starts again would.)

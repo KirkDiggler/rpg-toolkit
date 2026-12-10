@@ -19,6 +19,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/events"
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
@@ -574,6 +575,69 @@ func listWith(words []string, joiner string) string {
 		return words[0]
 	}
 	return strings.Join(words[:len(words)-1], ", ") + " " + joiner + " " + words[len(words)-1]
+}
+
+// length is how long the one who gives a condition says it lasts: what is said
+// of it, and the coordinator parts that carry it (a count of the holder's
+// turns, a rest). The condition holds no length of its own.
+type length struct {
+	words string
+	parts []dndfx.PartDeclaration
+}
+
+// untilEmpty is the part every giving of a shared condition carries beside its
+// length (a spell's maintenance has it too): the giving ends when the last
+// member it was given to has left.
+var untilEmpty = dndfx.PartDeclaration{Key: "empty", Kind: dndfx.KindUntilEmpty, OnTerminal: generic.EndApplication}
+
+// forTurns is a length of a number of its holder's own turns.
+func forTurns(n int) length {
+	return length{words: fmt.Sprintf("for %d of the holder's turns", n),
+		parts: []dndfx.PartDeclaration{{Key: "turns", Kind: dndfx.KindDuration, OnTerminal: generic.EndApplication,
+			Params: json.RawMessage(fmt.Sprintf(`{"turn_ends":%d}`, n))}, untilEmpty}}
+}
+
+// untilARest is a length that ends at a rest.
+func untilARest() length {
+	return length{words: "until a rest",
+		parts: []dndfx.PartDeclaration{{Key: "rest", Kind: dndfx.KindEndOn, OnTerminal: generic.EndApplication,
+			Params: json.RawMessage(`{"beat":"rest","reason":"rested"}`)}, untilEmpty}}
+}
+
+// givesCondition gives a condition of the rulebook BY ITS REF through a real
+// application, as a spell gives one: the recipient names the ref, and the
+// giver's length is the coordinator's parts. The story holds the real
+// condition, not a stand-in.
+func givesCondition(who string, ref *core.Ref, name string, howLong length) step {
+	return func(b *bench) {
+		b.gave++
+		applicationID := fmt.Sprintf("giving-%d", b.gave)
+		b.apps[who+"|"+name] = applicationID
+		holderID := b.sheets[who].GetID()
+		b.say(0, "%s is given %s %s.", who, name, strings.ReplaceAll(howLong.words, "the holder's", who+"'s"))
+		origin := dndevents.ConditionOrigin{Ref: core.Ref{Module: "site", Type: "givers", ID: "story"}, EntityID: "site"}
+		spec := conditions.ApplicationSpec{Name: name, CoordinatorParts: howLong.parts,
+			Recipients: []conditions.RecipientSpec{{MemberID: holderID, Ref: ref.String(), AddressSourceID: holderID, Lifetime: conditions.LifetimeShared}}}
+		prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{ID: applicationID, CoordinatorID: holderID,
+			Spec: spec, Origin: origin, Existing: b.all()})
+		require.NoError(b.t, err)
+		b.sayParts(nil, spec)
+		owner, err := conditions.CreateApplication(&conditions.CreateApplicationInput{Prepared: prepared})
+		require.NoError(b.t, err)
+		holder := b.sheets[who]
+		require.NoError(b.t, dndevents.ConditionAppliedTopic.On(b.bus).Publish(b.ctx, dndevents.ConditionAppliedEvent{
+			Target: holder, Source: dndevents.ConditionSourceSite, Condition: owner.Condition, ApplicationID: applicationID}))
+		for i := range spec.Recipients {
+			made, err := conditions.CreateRecipient(&conditions.CreateRecipientInput{Prepared: prepared, SpecIndex: i})
+			require.NoError(b.t, err)
+			require.NoError(b.t, dndevents.ConditionAppliedTopic.On(b.bus).Publish(b.ctx, dndevents.ConditionAppliedEvent{
+				Target: holder, Source: dndevents.ConditionSourceSite, Condition: made.Condition, ApplicationID: applicationID}))
+			_, err = b.binding.FinalizeRecipient(b.ctx, &conditions.FinalizeRecipientInput{ApplicationID: applicationID, Key: made.Candidate.Key, Delivered: true})
+			require.NoError(b.t, err)
+		}
+		require.NoError(b.t, b.binding.CheckComplete())
+		b.told()
+	}
 }
 
 // hitForNothing is a hit that lands for no damage: the rules report it, and
