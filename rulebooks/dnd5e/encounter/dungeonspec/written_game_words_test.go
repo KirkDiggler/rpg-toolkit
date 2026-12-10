@@ -109,13 +109,13 @@ func TestWrittenGame_WordsAreRefusedByTheirReason(t *testing.T) {
 		{"a thing with no name", "      pot: {}\n", at + "pot.one",
 			"a name is written: write `one: <the word>`"},
 		{"a name that begins with the", "      pot: { one: the kitty }\n", at + "pot.one",
-			`"the kitty" begins with "the ": write the bare noun, because the sentence keeps its own article`},
+			`"the kitty" begins with the article "the": write the bare noun, because the sentence keeps its own article`},
 		{"a name that begins with a", "      button: { one: a first pour }\n", at + "button.one",
-			`"a first pour" begins with "a ": write the bare noun, because the sentence keeps its own article`},
+			`"a first pour" begins with the article "a": write the bare noun, because the sentence keeps its own article`},
 		{"a name that begins with an", "      turn: { one: an old go }\n", at + "turn.one",
-			`"an old go" begins with "an ": write the bare noun, because the sentence keeps its own article`},
+			`"an old go" begins with the article "an": write the bare noun, because the sentence keeps its own article`},
 		{"a plural that begins with the", "      hand: { one: round, many: the rounds, a: a round }\n", at + "hand.many",
-			`"the rounds" begins with "the ": write the bare noun, because the sentence keeps its own article`},
+			`"the rounds" begins with the article "the": write the bare noun, because the sentence keeps its own article`},
 		{"an a that does not begin with a or an", "      hand: { one: round, many: rounds, a: round }\n", at + "hand.a",
 			`"round" does not begin with a lower-case "a " or "an ": write the whole form, as ` + "`a: a round` or `a: an innings`"},
 		{"an a that begins with a capital", "      hand: { one: round, many: rounds, a: An innings }\n", at + "hand.a",
@@ -123,7 +123,7 @@ func TestWrittenGame_WordsAreRefusedByTheirReason(t *testing.T) {
 		{"an a that begins with the", "      hand: { one: round, many: rounds, a: the round }\n", at + "hand.a",
 			`"the round" does not begin with a lower-case "a " or "an ": write the whole form, as ` + "`a: a round` or `a: an innings`"},
 		{"a capital article on a name", "      pot: { one: The kitty }\n", at + "pot.one",
-			`"The kitty" begins with "the ": write the bare noun, because the sentence keeps its own article`},
+			`"The kitty" begins with the article "the": write the bare noun, because the sentence keeps its own article`},
 		{"a name of white space only", "      pot: { one: \"  \" }\n", at + "pot.one",
 			"a name is written: write `one: <the word>`"},
 		{"a name that starts with white space", "      pot: { one: \" kitty\" }\n", at + "pot.one",
@@ -137,7 +137,7 @@ func TestWrittenGame_WordsAreRefusedByTheirReason(t *testing.T) {
 		{"an a with two spaces after its article", "      hand: { one: round, many: rounds, a: \"a  round\" }\n", at + "hand.a",
 			`"a  round": the word after "a " is " round", which starts or ends with white space: write the name without it`},
 		{"an a whose word begins with an article", "      hand: { one: round, many: rounds, a: a the round }\n", at + "hand.a",
-			`"a the round": the word after "a " is "the round", which begins with "the ": write the bare noun, because the sentence keeps its own article`},
+			`"a the round": the word after "a " is "the round", which begins with the article "the": write the bare noun, because the sentence keeps its own article`},
 		{"a line break in a name", "      pot: { one: \"kit\\nty\" }\n", at + "pot.one",
 			`"kit\nty" holds a control or format character (a line break, a tab, a zero-width space): write the name in plain letters`},
 		{"a tab inside a name", "      pot: { one: \"kit\\tty\" }\n", at + "pot.one",
@@ -151,6 +151,38 @@ func TestWrittenGame_WordsAreRefusedByTheirReason(t *testing.T) {
 		{"a plural of white space only", "      hand: { one: round, many: \"  \", a: a round }\n", at + "hand.many",
 			"a hand's word needs its plural: write `many: <the plural>` (the screen never adds an s)"},
 	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			requireExactDefect(t, refusals(t, withWords(t, c.block)), c.path, c.message)
+		})
+	}
+}
+
+// THE FIRST WORD IS JUDGED AS THE TABLE JUDGES IT: a name's first word (split on any
+// white space, the no-break space and the ideographic space included, in any case) is
+// never "the", "a" or "an", whether or not anything follows it. The table refuses each of
+// these, so the compiler refuses it first, at its path.
+func TestWrittenGame_TheFirstWordIsJudgedAsTheTableJudgesIt(t *testing.T) {
+	const at = "games.drinking-contest.words."
+	bare := func(shown, article string) string {
+		return shown + " begins with the article " + `"` + article + `"` + ": write the bare noun, because the sentence keeps its own article"
+	}
+	rest := func(whole, word, article string) string {
+		return whole + `: the word after "a " is ` + word + ", which begins with the article " + `"` + article + `"` + ": write the bare noun, because the sentence keeps its own article"
+	}
+	cases := []struct{ name, block, path, message string }{
+		{"one that is the", "      pot: { one: the }\n", at + "pot.one", bare(`"the"`, "the")},
+		{"one that is THE", "      pot: { one: THE }\n", at + "pot.one", bare(`"THE"`, "the")},
+		{"one that is a", "      button: { one: a }\n", at + "button.one", bare(`"a"`, "a")},
+		{"one that is an", "      turn: { one: an }\n", at + "turn.one", bare(`"an"`, "an")},
+		{"many that is THE", "      hand: { one: round, many: THE, a: a round }\n", at + "hand.many", bare(`"THE"`, "the")},
+		{"the, a no-break space, then a word", "      pot: { one: \"the\\u00A0kitty\" }\n", at + "pot.one", bare(`"the\u00a0kitty"`, "the")},
+		{"the, an ideographic space, then a word", "      pot: { one: \"the\\u3000kitty\" }\n", at + "pot.one", bare(`"the\u3000kitty"`, "the")},
+		{"an a form of a and the", "      hand: { one: round, many: rounds, a: a the }\n", at + "hand.a", rest(`"a the"`, `"the"`, "the")},
+		{"an a form of a and an", "      hand: { one: round, many: rounds, a: a an }\n", at + "hand.a", rest(`"a an"`, `"an"`, "an")},
+		{"an a form of a, the, a no-break space, and a word", "      hand: { one: round, many: rounds, a: \"a the\\u00A0round\" }\n", at + "hand.a", rest(`"a the\u00a0round"`, `"the\u00a0round"`, "the")},
+	}
+	require.Len(t, cases, 10)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			requireExactDefect(t, refusals(t, withWords(t, c.block)), c.path, c.message)
