@@ -195,13 +195,12 @@ func TestARefusedGiveNeverGivesASecondSave(t *testing.T) {
 	require.Empty(t, f.dice.log, "and rolls nothing")
 }
 
-// WHAT A GUARD (AN NPC SEAT) CAN AND CANNOT DO. He drinks when his go comes and
-// the game offers him exactly one move (TestTheDrinkingContestPlaysToItsEnd: both
-// guards drink on their go, in the verb that passes it to them). He cannot choose
-// between moves: a game that offers him several folds him, and the reason is
-// written to the record alone. He cannot quit before he fails, and is never told
-// a roll or a cup (the contest has none).
-func TestAGuardWithSeveralMovesCannotChooseAndIsFoldedWithTheReasonRecorded(t *testing.T) {
+// WHAT A GUARD (AN NPC SEAT) CAN AND CANNOT DO. He drinks when his go comes. Offered
+// several moves he makes the FIRST the game lists (S23c; the author's order is his
+// preference, a lead call, easy to change), rewritten from the old rule that folded
+// him. He cannot quit before he fails, and is never told a roll or a cup (the contest
+// has none).
+func TestAGuardWithSeveralMovesMakesTheFirstTheGameLists(t *testing.T) {
 	one := newContestSceneWith(t, contestSeats{bob: true, guards: true})
 	_, err := one.play("alice", contestMove, 15)
 	require.NoError(t, err)
@@ -220,19 +219,14 @@ func TestAGuardWithSeveralMovesCannotChooseAndIsFoldedWithTheReasonRecorded(t *t
 	_, err = s.play("bob", contestMove, 15, 15, 15)
 	require.NoError(t, err)
 
-	require.Empty(t, savedTotalsOf(t, s, "guard-1"), "he did not drink: he cannot choose")
-	var folded []string
-	for _, step := range recordStepsOf(t, s, tableplay.StepFolded) {
-		folded = append(folded, step.Seat)
-	}
-	require.Contains(t, folded, "guard-1")
-	moved := recordStepsOf(t, s, tableplay.StepMoved)
-	require.NotEmpty(t, moved, "and the reason is in the record")
-	for _, member := range []string{"alice", "bob", "carol"} {
-		for _, step := range stepsOfKind(tableActs(t, s.mgr, member), tableplay.StepMoved) {
-			require.Fail(t, "a guard's reason was told", "%s was told %v", member, step)
+	require.Len(t, savedTotalsOf(t, s, "guard-1"), 1, "he drank: he made a move")
+	for _, step := range recordStepsOf(t, s, tableplay.StepSaved) {
+		if step.Seat == "guard-1" || step.Seat == "guard-2" {
+			require.Equal(t, contestMove, step.Move, "the first the game lists, not the second")
 		}
 	}
+	require.Empty(t, recordStepsOf(t, s, tableplay.StepFolded), "nobody is folded")
+	require.Empty(t, recordStepsOf(t, s, tableplay.StepMoved), "and no reason was needed")
 	require.Equal(t, coinOfTheRun, s.tableCoins())
 }
 

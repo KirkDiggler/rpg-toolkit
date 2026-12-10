@@ -43,13 +43,15 @@ func TestLiarsToastPlaysWholeThroughTheSessionWithNoNewWireOrScreen(t *testing.T
 	_, err := s.play("alice", toastBluff, 15)
 	require.NoError(t, err)
 	require.Equal(t, coinOfTheRun, s.tableCoins())
-	require.Equal(t, []string{contestMove}, offeredNames(t, s, "alice"), "the bluff is used: it is gone from her go")
-	require.Equal(t, []string{contestMove, toastBluff}, offeredNames(t, s, "bob"), "and still on offer to bob, who has not bluffed")
+	require.Equal(t, []string{contestMove, toastBluff}, offeredNames(t, s, "bob"), "positive first: bob, who has not bluffed, is offered both on his go")
 	s.reload()
-	require.Equal(t, []string{contestMove}, offeredNames(t, s, "alice"), "gone after a reload too")
+	require.Equal(t, []string{contestMove, toastBluff}, offeredNames(t, s, "bob"), "and after a reload")
 	_, err = s.play("bob", contestMove, 15, 15, 15)
 	require.NoError(t, err)
 	require.Equal(t, coinOfTheRun, s.tableCoins())
+	require.Equal(t, []string{contestMove}, offeredNames(t, s, "alice"), "alice's bluff is used: gone from her next go")
+	s.reload()
+	require.Equal(t, []string{contestMove}, offeredNames(t, s, "alice"), "gone after a reload too")
 	for _, seat := range []string{"guard-1", "guard-2"} {
 		for _, step := range recordStepsOf(t, s, tableplay.StepSaved) {
 			if step.Seat == seat {
