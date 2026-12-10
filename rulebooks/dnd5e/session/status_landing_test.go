@@ -1,0 +1,97 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package session_test
+
+// status_landing_test.go is A CREATURE'S OWN MACHINE HEARING OF A STATUS AT
+// ONCE, THROUGH THE SESSION (rpg-project#1656, ruling 38 on rpg-project#851): a
+// verb that gives or ends a status on a creature steps its machine on
+// `status_given:<id>` / `status_ended:<id>` in the same commit, before the save,
+// so one save holds both. Played on testdata/a-status-gives-disadvantage-walk.yaml
+// with the sparrer's machine rewritten to wait on `steady` (a fixture status,
+// our placeholder, not the operator's content).
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+)
+
+// sparrerWaitsOnSteady rewrites the sparrer's machine: calm, and loud once
+// `steady` is given to it; loud again calm when it ends. A second giving in
+// loud steps it to rowdy, so a second giving that LANDS can be seen.
+const (
+	sparringStatesWas = "      initial: fighting\n      states:\n        fighting:\n          transitions:\n" +
+		"            - { on: time, do: [{ pick: time }] }\n            - { on: turn, do: [{ pick: time }] }\n"
+	sparringStatesNow = "      initial: calm\n      states:\n        calm:\n          transitions:\n" +
+		"            - { on: \"status_given:steady\", to: loud }\n" +
+		"            - { on: time, do: [{ pick: time }] }\n            - { on: turn, do: [{ pick: time }] }\n" +
+		"        loud:\n          transitions:\n" +
+		"            - { on: \"status_ended:steady\", to: calm }\n            - { on: \"status_given:steady\", to: rowdy }\n" +
+		"            - { on: time, do: [{ pick: time }] }\n            - { on: turn, do: [{ pick: time }] }\n" +
+		"        rowdy:\n          transitions:\n            - { on: time, do: [{ pick: time }] }\n            - { on: turn, do: [{ pick: time }] }\n"
+)
+
+// newLandingScene is the walk site with the sparrer listening for `steady` and
+// a line that gives it to the one it is said to.
+func newLandingScene(t *testing.T) *disScene {
+	t.Helper()
+
+	return newDisScene(t, session.Pass{},
+		"      sparrer:\n        faction: sparrers\n", "      sparrer:\n        faction: sparrers\n        options:\n          - use: the-curses\n",
+		"apply_status: { status: steady, to: speaker }", "apply_status: { status: steady, to: spoken_to }",
+		sparringStatesWas, sparringStatesNow)
+}
+
+func (s *disScene) machineStateOf(member string) string {
+	s.t.Helper()
+	enc, err := s.mgr.LoadWorldForTest(context.Background(), s.run)
+	require.NoError(s.t, err)
+
+	return stateOf(s.t, enc, encounter.MemberID(member))
+}
+
+func TestALinesStatusLandsOnTheListenersMachine(t *testing.T) {
+	s := newLandingScene(t)
+	require.Equal(t, "calm", s.machineStateOf("sparrer"), "positive first: the sparrer starts in calm")
+
+	s.sayTo("alice", "sparrer", "steady-me")
+
+	require.Equal(t, []string{"steady"}, s.statusesOf("sparrer"), "it holds the status")
+	require.Equal(t, "loud", s.machineStateOf("sparrer"), "and its own machine heard of it in the same verb, saved with it")
+}
+
+func TestARestEndsAStatusAndLandsStatusEnded(t *testing.T) {
+	s := newLandingScene(t)
+	s.sayTo("alice", "sparrer", "steady-me")
+	require.Equal(t, "loud", s.machineStateOf("sparrer"), "positive first: given, it is loud")
+
+	s.shortRest("alice")
+
+	require.Empty(t, s.statusesOf("sparrer"), "the rest its author wrote ended it")
+	require.Equal(t, "calm", s.machineStateOf("sparrer"), "and its machine heard of the end in the same verb")
+}
+
+func TestASecondGivingLandsNothing(t *testing.T) {
+	s := newLandingScene(t)
+	s.sayTo("alice", "sparrer", "steady-me")
+	require.Equal(t, "loud", s.machineStateOf("sparrer"), "positive first: the first giving landed")
+
+	s.sayTo("alice", "sparrer", "steady-me")
+
+	require.Equal(t, []string{"steady"}, s.statusesOf("sparrer"), "held once")
+	require.Equal(t, "loud", s.machineStateOf("sparrer"), "a second giving changes nothing, so nothing lands (rowdy would say it did)")
+}
+
+func TestAPlayersCharacterLandsNothingAndTheVerbSucceeds(t *testing.T) {
+	s := newLandingScene(t)
+	s.sayTo("alice", "sparrer", "steady-me")
+	require.Equal(t, "loud", s.machineStateOf("sparrer"), "positive first: a creature with a machine lands")
+
+	s.say("alice", "steady-me")
+	require.Equal(t, "loud", s.machineStateOf("sparrer"), "the verb succeeded")
+}
