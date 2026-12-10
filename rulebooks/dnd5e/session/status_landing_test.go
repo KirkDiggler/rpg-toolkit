@@ -19,6 +19,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 // sparrerWaitsOnSteady rewrites the sparrer's machine: calm, and loud once
@@ -29,16 +30,24 @@ const (
 		"            - { on: time, do: [{ pick: time }] }\n            - { on: turn, do: [{ pick: time }] }\n"
 	sparringStatesNow = "      initial: calm\n      states:\n        calm:\n          transitions:\n" +
 		"            - { on: \"status_given:steady\", to: loud }\n" +
+		"            - { on: \"status_ended:steady\", to: stale }\n" +
 		"            - { on: time, do: [{ pick: time }] }\n            - { on: turn, do: [{ pick: time }] }\n" +
 		"        loud:\n          transitions:\n" +
 		"            - { on: \"status_ended:steady\", to: calm }\n            - { on: \"status_given:steady\", to: rowdy }\n" +
 		"            - { on: time, do: [{ pick: time }] }\n            - { on: turn, do: [{ pick: time }] }\n" +
+		"        stale:\n          transitions:\n            - { on: time, do: [{ pick: time }] }\n            - { on: turn, do: [{ pick: time }] }\n" +
 		"        rowdy:\n          transitions:\n            - { on: time, do: [{ pick: time }] }\n            - { on: turn, do: [{ pick: time }] }\n"
 )
 
 // newLandingScene is the walk site with the sparrer listening for `steady` and
 // a line that gives it to the one it is said to.
 func newLandingScene(t *testing.T, more ...string) *disScene {
+	t.Helper()
+
+	return newLandingSceneConfigured(t, nil, more...)
+}
+
+func newLandingSceneConfigured(t *testing.T, hook func(*session.Config), more ...string) *disScene {
 	t.Helper()
 	changes := []string{
 		"      sparrer:\n        faction: sparrers\n", "      sparrer:\n        faction: sparrers\n        options:\n          - use: the-curses\n",
@@ -47,7 +56,7 @@ func newLandingScene(t *testing.T, more ...string) *disScene {
 	}
 	changes = append(changes, more...)
 
-	return newDisScene(t, session.Driver(), changes...)
+	return newDisSceneConfigured(t, session.Driver(), hook, changes...)
 }
 
 func (s *disScene) machineStateOf(member string) string {
@@ -174,7 +183,13 @@ const guardGivesWhatItSees = `behaviorDefinitions:
 func newMachineGivesScene(t *testing.T) *disScene {
 	t.Helper()
 
-	return newLandingScene(t,
+	return newMachineGivesSceneConfigured(t, nil)
+}
+
+func newMachineGivesSceneConfigured(t *testing.T, hook func(*session.Config)) *disScene {
+	t.Helper()
+
+	return newLandingSceneConfigured(t, hook,
 		"behaviorDefinitions:\n  sparring-policy:", guardGivesWhatItSees+"  sparring-policy:",
 		"  - between: [garrison, party]\n    stance: neutral\n",
 		"  - between: [garrison, party]\n    stance: allied\n  - between: [garrison, sparrers]\n    stance: neutral\n",
@@ -194,4 +209,64 @@ func TestAStatusAnotherCreaturesMachineGivesLandsOnTheReceiversMachine(t *testin
 
 	require.Equal(t, []string{"steady"}, s.statusesOf("sparrer"), "guard-1's machine gave it the status")
 	require.Equal(t, "loud", s.machineStateOf("sparrer"), "and the sparrer's own machine heard of it in that verb")
+}
+
+// ONE PASS PER VERB, ACROSS COMMITS (the review's gap): a walk commits once per
+// pace, and an end that landed at one commit would land again at the next if
+// what landed were not noted as seen. The sparrer holds `steady` for one round;
+// alice's long walk pays rounds, and the first ends it: the sparrer's machine
+// hears of the end once (loud to calm). Heard twice, calm would go on to
+// `stale`. (A status a machine gives stops a walk where it is given, so the
+// end of a lapse is what a walk's later paces can show. Two steps carry
+// "already seen": landStatusChanges noting what it landed, and the absorb after
+// the last giving; EITHER ALONE keeps it once, so each mutant alone survives
+// and the pair is pinned: with both removed this ends stale (run).)
+func TestAnEndLandsOnceHoweverManyCommitsTheVerbMakes(t *testing.T) {
+	runner := &detachingRunner{}
+	s := newLandingSceneConfigured(t, func(c *session.Config) { c.Continuations = runner },
+		"apply_status: { status: steady, to: spoken_to }", "apply_status: { status: steady, to: spoken_to, until: { rounds: 1 } }")
+	s.sayTo("alice", "sparrer", "steady-me")
+	require.Equal(t, "loud", s.machineStateOf("sparrer"), "positive first: given, it is loud")
+
+	// A long out-and-back walk along one row: every step that pays a world round
+	// ends a pace, which is a commit of its own.
+	var path []spatial.Position
+	for x := -6; x >= -9; x-- {
+		path = append(path, spatial.Position{X: float64(x), Y: 12})
+	}
+	for x := -8; x <= -3; x++ {
+		path = append(path, spatial.Position{X: float64(x), Y: 12})
+	}
+	for x := -4; x >= -9; x-- {
+		path = append(path, spatial.Position{X: float64(x), Y: 12})
+	}
+	out, err := s.mgr.Move(context.Background(), &session.MoveInput{Session: s.run, Member: "alice", Path: path})
+	require.NoError(t, err)
+	_ = out
+	require.NotNil(t, runner.report, "the walk was continued")
+	require.Greater(t, runner.report.Commits, 1, "precondition: the walk committed more than once, a pace each")
+
+	require.Empty(t, s.statusesOf("sparrer"), "its round ran out")
+	require.Equal(t, "calm", s.machineStateOf("sparrer"), "it heard of the end once, however many paces the walk committed")
+}
+
+// THE GIVER IS NAMED ONLY WHEN THE CREATURE COULD PERCEIVE THEM (the lead's
+// call 1, rpg-project#1656; the review's gap): knowledge is carried by a sense,
+// never magic. Bob stands beside the sparrer and is named; guard-1 is placed
+// behind the gate wall, out of its sight, and is not, so a row of the sparrer's
+// answers to the room and the giver's name reaches nothing the creature or a
+// player could read; oneself, a prop and nobody are never named.
+func TestAGiverIsNamedOnlyWhenTheCreatureCouldPerceiveThem(t *testing.T) {
+	s := newLandingScene(t, "          location: {q: -5, r: 9}\n          facing: s\n", "          location: {q: -10, r: 9}\n          facing: s\n")
+	named := func(creature, giver string) string {
+		got, err := session.PerceivedGiverForTest(context.Background(), s.mgr, s.run, creature, giver)
+		require.NoError(t, err)
+
+		return got
+	}
+	require.Equal(t, "bob", named("sparrer", "bob"), "positive first: bob is in its sight and is named")
+	require.Empty(t, named("sparrer", "guard-1"), "guard-1, behind the wall, is not")
+	require.Empty(t, named("sparrer", "sparrer"), "nobody names themselves")
+	require.Empty(t, named("sparrer", "a-prop"), "something that is no member is never named")
+	require.Empty(t, named("sparrer", ""), "and nobody is nobody")
 }

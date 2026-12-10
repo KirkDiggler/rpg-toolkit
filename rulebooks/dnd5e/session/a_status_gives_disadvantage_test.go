@@ -93,14 +93,26 @@ type disScene struct {
 // of the site and its replacement, made before the launch.
 func newDisScene(t *testing.T, driver session.TurnDriver, changes ...string) *disScene {
 	t.Helper()
+
+	return newDisSceneConfigured(t, driver, nil, changes...)
+}
+
+// newDisSceneConfigured is [newDisScene] with a hook on the manager's config (a
+// continuation runner, say).
+func newDisSceneConfigured(t *testing.T, driver session.TurnDriver, hook func(*session.Config), changes ...string) *disScene {
+	t.Helper()
 	s := &disScene{t: t, acts: &actCapture{}, dice: &queueDice{}, run: "sess"}
 	s.chars = newFakeCharacters(talkingFighter("alice"), talkingFighter("bob"))
 	var err error
-	s.mgr, err = session.NewManager(&session.Config{
+	cfg := &session.Config{
 		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.dice,
 		TurnDriver: driver, Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: s.chars,
-	})
+	}
+	if hook != nil {
+		hook(cfg)
+	}
+	s.mgr, err = session.NewManager(cfg)
 	require.NoError(t, err)
 	raw, err := os.ReadFile(disadvantageSitePath)
 	require.NoError(t, err)
