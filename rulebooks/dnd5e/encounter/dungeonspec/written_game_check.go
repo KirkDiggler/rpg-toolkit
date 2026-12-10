@@ -132,6 +132,9 @@ func (c *writtenCheck) piecesAndPlaces() {
 		if !slices.Contains(pieceKinds, piece.Kind) {
 			c.add(at+".kind", fmt.Sprintf("%q is not a kind of piece: write `kind: %s`", piece.Kind, pieceKinds[0]))
 		}
+		if len(piece.Faces) == 0 {
+			c.add(at+".faces", "a piece has at least one face: write one `{ face: 1, value: 1 }` for each")
+		}
 		numbered := map[int]bool{}
 		for i, f := range piece.Faces {
 			if numbered[f.Face] {
