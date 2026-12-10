@@ -114,7 +114,16 @@ func TestAGamesWordsAreRefusedByNameAtEveryDoor(t *testing.T) {
 		{"a one that begins with the", `"words": {"pot": {"one": "the kitty"}}`, `begins with an article`},
 		{"a one that begins with A", `"words": {"button": {"one": "A first pour"}}`, `begins with an article`},
 		{"a many that begins with an", `"words": {"hand": {"one": "round", "many": "an innings", "a": "a round"}}`, `begins with an article`},
-		{"an a that begins with no article", `"words": {"hand": {"one": "round", "many": "rounds", "a": "round"}}`, `does not begin with "a " or "an "`},
+		{"an a that begins with no article", `"words": {"hand": {"one": "round", "many": "rounds", "a": "round"}}`, `does not begin with a lower-case "a " or "an "`},
+		{"an a that begins with the", `"words": {"hand": {"one": "round", "many": "rounds", "a": "the round"}}`, `does not begin with a lower-case "a " or "an "`},
+		{"an a that begins with a capital", `"words": {"hand": {"one": "innings", "many": "innings", "a": "An innings"}}`, `does not begin with a lower-case "a " or "an "`},
+		{"a many on the pot", `"words": {"pot": {"one": "kitty", "many": "kitties"}}`, "the game's word for the pot writes `many`, and the pot takes `one` only"},
+		{"an a on the button", `"words": {"button": {"one": "first pour", "a": "a first pour"}}`, "the game's word for the button writes `a`, and the button takes `one` only"},
+		{"a many on the turn", `"words": {"turn": {"one": "go", "many": "goes"}}`, "the game's word for the turn writes `many`, and the turn takes `one` only"},
+		{"a blank one", `"words": {"pot": {"one": "   "}}`, "the game's `one` form for the pot is blank"},
+		{"a one with white space before it", `"words": {"pot": {"one": " kitty"}}`, "has white space at its start or end"},
+		{"a one with white space after it", `"words": {"pot": {"one": "kitty "}}`, "has white space at its start or end"},
+		{"an article followed by a tab", `"words": {"pot": {"one": "the\tkitty"}}`, "begins with an article"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
