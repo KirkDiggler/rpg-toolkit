@@ -134,9 +134,10 @@ contest is one. It needs no code of its own.
   that moves no piece and the host would allow (`defaultMove`).
 - The view lists the game's scores (`scoresOf`), and a hand's result keeps them
   (`closingScores`). Rows read each score by its name (`scoreNumbers`).
-- `checkEffects` refuses an effect on anything but a named move's ask failing,
-  for the player. `checkPotEnds` refuses a step that ends on the pot's score.
-  Both hold for every game.
+- `checkEffects` refuses an effect that is not `moment: ask_failed` and
+  `to: the_player` on a named move. It runs at every door: `WrittenGame`,
+  `NewSitting` and a load (`cupRules`, `authoredRules`). `checkPotEnds` refuses a
+  step that ends on the pot's score. Both hold for every game.
 - A game with no pieces has no totals to rank: every seat's total is zero
   (`internal/handplay/doc.go`). The contest settles with one seat left.
 
@@ -172,7 +173,16 @@ not match is `ErrBadSettings` with the reason. The shape:
   `watch`.
 - **A face-turning move** asks a skill (`asks: { skill: ... }`).
 - **The pieces dealt equal the pieces a go keeps** (`doneWhen: place kept holds N`).
-- **Slots** are written on `kept` only.
+- **Slots** are written on `kept` only, one for each die dealt.
+- **The words the cup rules never read are refused by name** (`cupWordsRead`, run by
+  `cupShape` at every door, a load included), with what to remove: `sets` or `asks`
+  on `roll`, `show` or `keep`; `oncePerHand` on `roll`, `show`, `keep` or a
+  face-turning move; `outBelow`, `sets` or `onYourTurn` on a face-turning move;
+  `when`, `onYourTurn`, `does` or `outBelow` on `watch`; any other move that asks a
+  roll and moves no piece; and a `winner` with no `of` or with an `of` but `kept`.
+  `pays` on a move that turns no face, and slots that are not as many as the dice,
+  are refused when the game is built (`WrittenGame`); a game with no pieces refuses
+  `pays` and `showBeatSeconds` there too (`pielessWordsRead`).
 - **A face-turning move's uses**: a score `<move>-uses` with `pays: { <move>-uses: 1 }`
   on the move, both or neither.
 
