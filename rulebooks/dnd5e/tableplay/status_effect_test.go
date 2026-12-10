@@ -61,7 +61,7 @@ func TestAnEffectOfAKindNobodyAnswersOrOnAMomentTheTableCannotCarryIsRefusedByNa
 		want  string
 		where string // the effect, as the refusal says it
 	}{
-		"a kind nobody answers": {failEffect("announce", `{"text":"hello"}`), `"announce"`, "Play.On[1]"},
+		"a kind nobody answers": {failEffect("announce", `{"text":"hello"}`), `"announce"`, "on[1]"},
 		"another moment":        {game.Effect{Moment: game.HandStarted, To: game.EveryoneIn, Request: game.Request{Kind: "note"}}, string(game.HandStarted), "on[1]"},
 	} {
 		t.Run(name, func(t *testing.T) {

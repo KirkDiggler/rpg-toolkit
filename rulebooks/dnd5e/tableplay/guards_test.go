@@ -193,7 +193,7 @@ func TestAGuardWhoMustDrinkNeedsAHostThatAnswersTheKindsBeforeAnythingIsRolled(t
 	checker := newSaveChecker(t, nil)
 	full := newRecordingHost(tableplay.HostOf(checker, door, &giveLog{}))
 
-	for kind, where := range map[string]string{tableplay.KindSavingThrow: `move "` + contestMove + `"`, tableplay.KindGiveStatus: "Play.On[0]"} {
+	for kind, where := range map[string]string{tableplay.KindSavingThrow: `move "` + contestMove + `"`, tableplay.KindGiveStatus: "on[0]"} {
 		_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "alice", Roller: newRoller(t), Host: full.without(kind)})
 		require.ErrorIs(t, err, tableplay.ErrBadSettings, kind)
 		assert.Contains(t, err.Error(), `"`+kind+`"`, "the reason names the kind")

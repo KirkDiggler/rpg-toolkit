@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/play/game"
 )
 
 // NOTHING AN AUTHOR WRITES IS SILENTLY IGNORED (rpg-project#1705): a written word
@@ -210,4 +212,34 @@ func TestAnEffectOfAnotherShapeIsRefusedWhenASittingIsLoaded(t *testing.T) {
 	_, err = ViewOf(data, anyHost)
 	require.ErrorIs(t, err, ErrBadSettings)
 	require.ErrorContains(t, err, "on[0]")
+}
+
+// A GAME OF PIECES IS JUDGED AT LOAD TOO: Lady's Favor takes the cup's door (cupRules),
+// not the contest's, and a saved effect of a shape the table does not carry out is
+// refused by name there, and at NewSitting, in the author's words.
+func TestAnEffectOfAnotherShapeInAGameOfPiecesIsRefusedAtLoadAndAtNewSitting(t *testing.T) {
+	good := ladysFavorSettings()
+	made, err := NewSitting(context.Background(), &NewSittingInput{Settings: good, Host: anyHost})
+	require.NoError(t, err, "positive first: Lady's Favor with no effect is a sitting")
+	_, err = ViewOf(made.Data, anyHost)
+	require.NoError(t, err, "and is read")
+
+	bad := game.Effect{Moment: game.HandStarted, To: game.EveryoneIn, Request: game.Request{Kind: KindGiveStatus, Body: []byte(`{"id":"tipsy"}`)}}
+
+	asBuilt := ladysFavorSettings()
+	asBuilt.Game.Authored.Play.On = []game.Effect{bad}
+	_, err = NewSitting(context.Background(), &NewSittingInput{Settings: asBuilt, Host: anyHost})
+	require.ErrorIs(t, err, ErrBadSettings)
+	require.ErrorContains(t, err, "on[0]")
+	require.ErrorContains(t, err, `"ladys-favor"`)
+
+	raw, err := json.Marshal(made.Data)
+	require.NoError(t, err)
+	var data SittingData
+	require.NoError(t, json.Unmarshal(raw, &data))
+	data.Settings.Game.Authored.Play.On = []game.Effect{bad}
+	_, err = ViewOf(data, anyHost)
+	require.ErrorIs(t, err, ErrBadSettings)
+	require.ErrorContains(t, err, "on[0]")
+	require.ErrorContains(t, err, `"ladys-favor"`)
 }
