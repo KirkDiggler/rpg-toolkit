@@ -130,7 +130,7 @@ func TestAGuardWhoFailsHisSaveIsOutAndAsksForHisStatus(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, []tableplay.StepKind{
-		tableplay.StepDealt, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepFolded,
+		tableplay.StepDealt, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepOut,
 		tableplay.StepTurn, tableplay.StepSaved, tableplay.StepTurn,
 	}, kinds(out.Steps), "guard-a is out, guard-b passes at the bar")
 	assert.Equal(t, "guard-a", out.Steps[3].Seat)
@@ -228,8 +228,8 @@ func TestAContestOfAPlayerAndTwoGuardsPlaysToAWinner(t *testing.T) {
 	two := play(one.Data)
 
 	assert.Equal(t, []tableplay.StepKind{
-		tableplay.StepSaved, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepFolded, tableplay.StepTurn,
-		tableplay.StepSaved, tableplay.StepFolded, tableplay.StepPaid, tableplay.StepSettled, tableplay.StepButton,
+		tableplay.StepSaved, tableplay.StepTurn, tableplay.StepSaved, tableplay.StepOut, tableplay.StepTurn,
+		tableplay.StepSaved, tableplay.StepOut, tableplay.StepPaid, tableplay.StepSettled, tableplay.StepButton,
 	}, kinds(two.Steps), "alice passes, both guards fail, alice takes the pot")
 	assert.Equal(t, []tableplay.WalletChange{{Member: "alice", Delta: 60}}, two.Wallets)
 	require.Len(t, d.statuses.calls, 2)
