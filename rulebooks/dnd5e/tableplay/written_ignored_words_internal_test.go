@@ -6,7 +6,6 @@ package tableplay
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -71,12 +70,12 @@ func TestAWrittenWordTheTableIgnoresIsRefusedByNameAndWhatToWrite(t *testing.T) 
 		{"pays on a move with no pieces", writtenContest, []string{`"drink": {"onYourTurn": true,`, `"drink": {"onYourTurn": true, "pays": {"kitty": 1},`}, `the move "drink" writes pays`},
 		{"a show beat with no pieces", writtenContest, []string{`"tie": "split"`, `"tie": "split", "showBeatSeconds": 3`}, `showBeatSeconds`},
 		// both
-		{"an effect on another moment", writtenContest, []string{`"moment": "ask_failed"`, `"moment": "ask_answered"`}, `is not one the table gives`},
-		{"an effect that names no move", writtenContest, []string{`"move": "drink", `, ``}, `names no move`},
-		{"an effect to everyone in", writtenContest, []string{`"to": "the_player"`, `"to": "everyone_in"`}, `is not one the table gives`},
+		{"an effect on another moment", writtenContest, []string{`"moment": "ask_failed"`, `"moment": "ask_answered"`}, `the table carries out an effect only on a named move's ask failing, for the player`},
+		{"an effect that names no move", writtenContest, []string{`"move": "drink", `, ``}, `the table carries out an effect only on a named move's ask failing, for the player`},
+		{"an effect to everyone in", writtenContest, []string{`"to": "the_player"`, `"to": "everyone_in"`}, `the table carries out an effect only on a named move's ask failing, for the player`},
 		{"an effect on a game of pieces", writtenLadysFavor,
 			[]string{`"tie": "split",`, `"tie": "split", "on": [{"moment": "step_started", "to": "everyone_in", "give": {"status": "tipsy", "block": {"name": "Tipsy (placeholder)"}}}],`},
-			`is not one the table gives`},
+			`the table carries out an effect only on a named move's ask failing, for the player`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -132,9 +131,8 @@ func TestAnIgnoredWordIsRefusedAtEveryDoorByTheSameWords(t *testing.T) {
 	require.NoError(t, err)
 	raw, err := json.Marshal(good.Data)
 	require.NoError(t, err)
-	saved := strings.Replace(string(raw), `"does":`, `"does":`, 1)
 	var data SittingData
-	require.NoError(t, json.Unmarshal([]byte(saved), &data))
+	require.NoError(t, json.Unmarshal(raw, &data))
 	for i, m := range data.Settings.Game.Authored.Play.Moves {
 		if m.Name == moveRoll {
 			data.Settings.Game.Authored.Play.Moves[i].Ask = skillAsk("athletics")
