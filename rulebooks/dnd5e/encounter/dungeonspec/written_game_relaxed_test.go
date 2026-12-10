@@ -62,3 +62,12 @@ func changed2(t *testing.T, source, old, replacement string) string {
 func countIn(s, sub string) int { return strings.Count(s, sub) }
 
 func replaceIn(s, old, replacement string) string { return strings.Replace(s, old, replacement, 1) }
+
+func TestWrittenGame_APieceWithNoFacesIsRefusedByName(t *testing.T) {
+	const faces = "faces:\n          - { face: 1, value: 1 }\n          - { face: 2, value: 2 }\n          - { face: 3, value: 0 }\n" +
+		"          - { face: 4, value: 4 }\n          - { face: 5, value: 5 }\n          - { face: 6, value: 6 }\n"
+	const message = "a piece has at least one face: write one `{ face: 1, value: 1 }` for each"
+	compilesWith(t, lady, faces, "faces: [{ face: 1, value: 1 }]\n") // positive first: one face is fine
+	requireExactDefect(t, refusals(t, changed(t, lady, faces, "faces: []\n", false)), "games.ladys-favor.pieces.d6.faces", message)
+	requireExactDefect(t, refusals(t, changed(t, lady, faces, "", false)), "games.ladys-favor.pieces.d6.faces", message)
+}
