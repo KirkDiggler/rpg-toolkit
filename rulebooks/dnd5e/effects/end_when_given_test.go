@@ -139,10 +139,9 @@ func (s *partsSuite) TestAPartDoesNotHearWhatWasGivenBeforeItWasAttached() {
 
 func (s *partsSuite) TestAGivenPartIsRefusedWithoutAName() {
 	for params, says := range map[string]string{
-		`{}`:                  `end_when_given requires the name of the status it waits for`,
-		`{"given":""}`:        `end_when_given requires the name of the status it waits for`,
-		`{"given":"  "}`:      `end_when_given requires the name of the status it waits for`,
-		`{"given":"a","x":1}`: `json: cannot unmarshal JSON string into Go effects.endWhenGivenParams: unknown object member name "x"`,
+		`{}`:             `end_when_given requires the name of the status it waits for`,
+		`{"given":""}`:   `end_when_given requires the name of the status it waits for`,
+		`{"given":"  "}`: `end_when_given requires the name of the status it waits for`,
 	} {
 		_, err := dndfx.BindPart(partInput("ends-0", dndfx.KindEndWhenGiven, params))
 		s.Require().Error(err, params)
@@ -150,4 +149,12 @@ func (s *partsSuite) TestAGivenPartIsRefusedWithoutAName() {
 	}
 	_, err := dndfx.BindPart(partInput("ends-0", dndfx.KindEndWhenGiven, `{"given":"kathys-blessing"}`))
 	s.Require().NoError(err, "the same part with its name binds")
+
+	// An unknown member is refused in the JSON library's words, which differ
+	// from run to run: pin the type that is ours and the part that names the
+	// fault, and nothing of the library's wording around them.
+	_, err = dndfx.BindPart(partInput("ends-0", dndfx.KindEndWhenGiven, `{"given":"a","x":1}`))
+	s.Require().Error(err)
+	s.Contains(err.Error(), `Go effects.endWhenGivenParams`)
+	s.Contains(err.Error(), `unknown object member name "x"`)
 }
