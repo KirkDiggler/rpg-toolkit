@@ -457,9 +457,11 @@ func CallOff(ctx context.Context, in *CallOffInput) (*CallOffOutput, error) {
 		w.pay(string(r.Seat), r.Amount)
 	}
 	w.data.Hands++
-	w.data.Results = keepResult(w.data.Results, HandResult{
-		Hand: w.data.Hands, Pot: hand.Pot, Carry: called.Carry, Voided: true,
-	})
+	closed := HandResult{Hand: w.data.Hands, Pot: hand.Pot, Carry: called.Carry, Voided: true}
+	if closed.Scores, err = closingScores(w.data, w.table); err != nil {
+		return nil, err
+	}
+	w.data.Results = keepResult(w.data.Results, closed)
 	if err := w.record(append(called.Events, w.passButton()), ""); err != nil {
 		return nil, err
 	}
