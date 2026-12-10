@@ -158,11 +158,11 @@ sequenceDiagram
     S->>S: lock the run, load the sitting, build tableHost (Door, Checker, statuses)
     S->>T: Turn(data, member, move, index, face, host)
     T->>E: load: rulesOf, then handplay.Load (rules built once)
-    T->>T: refuseSeat; the cup is hers (ErrNoCup); cheatNamed("palm")
+    T->>T: refuseSeat, the cup is hers (ErrNoCup), cheatNamed("palm")
     T->>T: mayCheat: her palm-made count is under palm-uses' start (no limit with no such score)
     T->>E: checkTurn → Table.TurnOf judges the die and the face (nothing rolled, nothing paid)
     T->>H: Would(pay: one use of palm-uses) — asked only when the game writes that score
-    T->>E: openAsk(palm) → carryOut → pieces Board.Turn sets the face; the game waits on the ask
+    T->>E: openAsk(palm) → carryOut → pieces Board.Turn sets the face, the game waits on the ask
     T->>H: Do(pay) → tableDoor.Pay → resolution.Pay spends the use from the game's pool
     T->>H: Read(skill_check: sleight-of-hand), at disadvantage if she watches → tableChecker.RollSkill
     T->>E: answerAsk(total)
@@ -213,21 +213,21 @@ sequenceDiagram
     API->>S: TableMoveInput{Kind: play, Move: "drink"}
     S->>S: lock the run, load the sitting, build tableHost (Door, Checker, statuses)
     S->>T: Play(data, member, move, host)
-    T->>T: refuseSeat; he is in the hand; mayPlay: the game offers "drink" to him now
+    T->>T: refuseSeat, he is in the hand, mayPlay: the game offers "drink" to him now
     T->>H: wouldEffects: Would(give_status: tipsy) — before any roll
     T->>E: openAsk(drink) — the game waits on the ask
     T->>H: Read(saving_throw: constitution) → tableChecker.RollSave → resolution.RollSave
-    T->>T: record the steps: saved (everyone: seat, move, total); save_working (Bram alone)
+    T->>T: record the steps: saved (everyone: seat, move, total), save_working (Bram alone)
     T->>E: Answer(total) → below dc: ask_failed, then he is out
     T->>T: record the step: out (everyone)
     T->>H: doEffects, because the failed save put him out: Do(give_status: tipsy) → tableStatuses.give → askStatus
     T->>E: finish → playAuthored: each guard whose turn follows is told his turn and drinks, with his own save and steps, and the status if he fails
-    T->>E: the hand ends: with one left, settleIfReady settles the kitty; with none left, the engine voids the hand (HandVoided) and the kitty carries
+    T->>E: the hand ends: with one left, settleIfReady settles the kitty, with none left, the engine voids the hand (HandVoided) and the kitty carries
     T-->>S: PlayOutput — the steps come back together, in this order, with the data and wallets
     S->>S: apply wallets, save the sitting and sheets, record table_step beats by audience
     S-->>API: TableMoveOutput{Table: Bram's view, Offers}
-    API-->>W: TableMoveResponse; steps as TableStepActs
-    Note over W,H: Next hand, his drink is a save at disadvantage — when the site's tipsy writes `disadvantage: saves`.<br/>The rulebook reads the held status inside resolution.RollSave; the table asks nothing new.
+    API-->>W: TableMoveResponse, steps as TableStepActs
+    Note over W,H: Next hand, his drink is a save at disadvantage — when the site's tipsy writes `disadvantage: saves`.<br/>The rulebook reads the held status inside resolution.RollSave, the table asks nothing new.
 ```
 
 What each hop proves:
