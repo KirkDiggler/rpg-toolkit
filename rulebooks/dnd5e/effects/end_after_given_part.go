@@ -66,7 +66,7 @@ func bindEndAfterGivenPart(in *BindPartInput) (boundPart, error) {
 		States: map[string]machine.State{
 			partStateWaiting: {Transitions: []machine.Transition{{
 				On: BeatConditionGiven, About: Holder, To: partStateCounting,
-				When: &machine.Guard{Fact: &machine.FactLeaf{Name: factGivenCondition, Op: machine.OpEq, Value: machine.StringScalar(params.Given)}},
+				When: guardOf(givenAsRecipient(params.Given)),
 			}}},
 			partStateCounting: {Transitions: []machine.Transition{
 				{On: BeatTurnEnd, About: Holder, To: partStateEnded, Reason: "after_given_" + params.Given,

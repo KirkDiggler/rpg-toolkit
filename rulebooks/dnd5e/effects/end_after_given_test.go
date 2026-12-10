@@ -230,3 +230,41 @@ func (s *partsSuite) TestAnAfterGivenPartIsRefusedByItsSentence() {
 		s.Require().NoError(err, edge)
 	}
 }
+
+// "Given" means being a recipient (rpg-project#1687): see end_when_given_test.go.
+
+// The coordinator's record of the named thing changes nothing: it is waiting,
+// with its full count, before and after.
+func (s *partsSuite) TestAnAfterGivenPartDoesNotStartOnTheCoordinatorsRecordOfTheNamedThing() {
+	p := s.afterGivenRunning(coffeeIn4)
+	s.Equal("waiting", p.part().State)
+	s.Equal(4, p.part().Bag["remaining"])
+
+	s.give(p.bus, "maintainer", coordinatorCopy{siteStatus("coffee").(*givenStatus)})
+
+	s.Equal("waiting", p.part().State)
+	s.Equal(4, p.part().Bag["remaining"])
+}
+
+// The recipient's record, after the coordinator's, starts the count.
+func (s *partsSuite) TestAnAfterGivenPartStartsOnTheRecipientsRecordOfTheNamedThing() {
+	p := s.afterGivenRunning(coffeeIn4)
+	s.give(p.bus, "maintainer", coordinatorCopy{siteStatus("coffee").(*givenStatus)})
+	s.Equal("waiting", p.part().State)
+
+	s.give(p.bus, "maintainer", siteStatus("coffee"))
+
+	s.Equal("counting", p.part().State)
+	s.Equal(4, p.part().Bag["remaining"])
+}
+
+// A rulebook condition is one record, and it is heard.
+func (s *partsSuite) TestAnAfterGivenPartHearsARulebookConditionAsARecipientsRecord() {
+	p := s.afterGivenRunning(`{"given":"prone","turns":2}`)
+	s.Equal("waiting", p.part().State)
+
+	s.give(p.bus, "maintainer", rulebookCondition("prone"))
+
+	s.Equal("counting", p.part().State)
+	s.Equal(2, p.part().Bag["remaining"])
+}

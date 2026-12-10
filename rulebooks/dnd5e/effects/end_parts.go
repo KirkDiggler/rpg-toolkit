@@ -68,7 +68,7 @@ func bindEndWhenGivenPart(in *BindPartInput) (boundPart, error) {
 	}
 	return boundPart{recipe: endPartRecipe(in.Ref, machine.Transition{
 		On: BeatConditionGiven, About: Holder, To: partStateEnded, Reason: "given_" + params.Given,
-		When: &machine.Guard{Fact: &machine.FactLeaf{Name: factGivenCondition, Op: machine.OpEq, Value: machine.StringScalar(params.Given)}},
+		When: guardOf(givenAsRecipient(params.Given)),
 	})}, nil
 }
 

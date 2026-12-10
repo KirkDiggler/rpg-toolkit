@@ -158,3 +158,49 @@ func (s *partsSuite) TestAGivenPartIsRefusedWithoutAName() {
 	s.Contains(err.Error(), `Go effects.endWhenGivenParams`)
 	s.Contains(err.Error(), `unknown object member name "x"`)
 }
+
+// "Given" means being a recipient (rpg-project#1687): a giving is two records
+// and two events with one name, and the coordinator's record is the keeper's
+// bookkeeping, not a giving to whoever holds it.
+
+// The coordinator's record of the named thing changes nothing: the part's
+// state is the same exact value before and after.
+func (s *partsSuite) TestAGivenPartIsNotEndedByTheCoordinatorsRecordOfTheNamedThing() {
+	var reasons []string
+	assembly := s.givenAssembly(`{"given":"kathys-blessing"}`, &reasons)
+	bus := events.NewEventBus()
+	s.Require().NoError(assembly.Apply(context.Background(), bus))
+	s.Equal("active", assembly.Snapshot().Parts["ends-0"].State)
+
+	s.give(bus, "maintainer", coordinatorCopy{siteStatus("kathys-blessing").(*givenStatus)})
+
+	s.Equal("active", assembly.Snapshot().Parts["ends-0"].State)
+	s.True(assembly.IsApplied())
+}
+
+// The recipient's record, after the coordinator's, ends it, with its reason.
+func (s *partsSuite) TestAGivenPartIsEndedByTheRecipientsRecordOfTheNamedThing() {
+	var reasons []string
+	assembly := s.givenAssembly(`{"given":"kathys-blessing"}`, &reasons)
+	bus := events.NewEventBus()
+	s.Require().NoError(assembly.Apply(context.Background(), bus))
+	s.give(bus, "maintainer", coordinatorCopy{siteStatus("kathys-blessing").(*givenStatus)})
+	s.Equal("active", assembly.Snapshot().Parts["ends-0"].State)
+
+	s.give(bus, "maintainer", siteStatus("kathys-blessing"))
+
+	s.Equal([]string{"given_kathys-blessing"}, reasons)
+}
+
+// A rulebook condition is not a linked record: it is one record, and it is heard.
+func (s *partsSuite) TestAGivenPartHearsARulebookConditionAsARecipientsRecord() {
+	var reasons []string
+	assembly := s.givenAssembly(`{"given":"prone"}`, &reasons)
+	bus := events.NewEventBus()
+	s.Require().NoError(assembly.Apply(context.Background(), bus))
+	s.Equal("active", assembly.Snapshot().Parts["ends-0"].State)
+
+	s.give(bus, "maintainer", rulebookCondition("prone"))
+
+	s.Equal([]string{"given_prone"}, reasons)
+}
