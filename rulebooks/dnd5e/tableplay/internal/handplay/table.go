@@ -326,6 +326,9 @@ func (t *Table) counts(player core.EntityID) (map[string]int, error) {
 // game names it: empty when it names none.
 func (t *Table) PotName() string { return t.pot }
 
+// ScoreDefs is the scores the game declares, in declaration order: a copy.
+func (t *Table) ScoreDefs() []game.Score { return slices.Clone(t.rules.Play.Scores) }
+
 // Next returns what the game waits on, or ErrNotNow before the first deal.
 func (t *Table) Next() (game.Wait, error) {
 	if t.game == nil {
