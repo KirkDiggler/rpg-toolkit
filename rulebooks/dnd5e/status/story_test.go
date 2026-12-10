@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -164,30 +165,52 @@ func (b *bench) told() {
 	b.remember()
 }
 
-// holds says what one holder holds now: each status once, by its name, with
-// whatever the rules' own read-back says about it.
+// holds says what one holder holds now: each status once, by its name, then
+// what its parts say: what it does, what ends it, what it has left. One giving
+// is two held records (the changing parts sit on one, the ending parts on the
+// other), so the words of every record of one name are joined.
 func (b *bench) holds(who string) {
-	var lines []string
-	index := map[string]int{}
-	for _, c := range b.sheets[who].GetConditions() {
-		d := b.describe(c)
-		i, ok := index[d.Display.Name]
-		if !ok {
-			index[d.Display.Name] = len(lines)
-			lines = append(lines, d.Display.Name+".")
-			i = len(lines) - 1
-		}
-		if detail := strings.TrimSpace(d.Display.Detail); detail != "" && !strings.Contains(lines[i], detail) {
-			lines[i] += " " + detail
+	type said struct{ does, ends, left []string }
+	var names []string
+	byName := map[string]*said{}
+	add := func(into *[]string, words []string) {
+		for _, w := range words {
+			if !slices.Contains(*into, w) {
+				*into = append(*into, w)
+			}
 		}
 	}
-	if len(lines) == 0 {
+	for _, c := range b.sheets[who].GetConditions() {
+		d := b.describe(c)
+		s, ok := byName[d.Display.Name]
+		if !ok {
+			s = &said{}
+			byName[d.Display.Name] = s
+			names = append(names, d.Display.Name)
+		}
+		add(&s.does, d.Does)
+		add(&s.ends, d.Ends)
+		add(&s.left, d.Left)
+	}
+	if len(names) == 0 {
 		b.say(1, "%s holds: nothing.", who)
 		return
 	}
 	b.say(1, "%s holds:", who)
-	for _, l := range lines {
-		b.say(2, "%s", l)
+	for _, name := range names {
+		s := byName[name]
+		does := "changes nothing"
+		if len(s.does) > 0 {
+			does = strings.Join(s.does, "; ")
+		}
+		line := name + ": " + does + "."
+		if len(s.ends) > 0 {
+			line += " Ends " + strings.Join(s.ends, ", or ") + "."
+		}
+		if len(s.left) > 0 {
+			line += " " + strings.Join(s.left, " ") + "."
+		}
+		b.say(2, "%s", line)
 	}
 }
 
