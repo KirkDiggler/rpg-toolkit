@@ -220,6 +220,26 @@ The milestone kinds are `MoveMade`, `AskOpened`, `AskAnswered`, `AskFailed`, `As
 
 A game plays hand after hand. `NextHand` resets every `PerHand` score, the once-per-hand marks and the folds, and keeps every other score: what a settle leaves in its `From` score (the carry) joins the next hand (`TestEveryoneFailingInOneRoundEndsTheHandAndKeepsThePot`). A player who sits a hand out keeps their scores and finds them when dealt back in. `Seat` sits a player down only between hands (`TestSeatMidHandIsRefusedNotNow`).
 
+## What `play/game` judges of a written game, and what it does not
+
+A site writes a game in keys, and the dnd5e table reads those keys into this package's `Definition`, `play/pieces`' `Rules` and its own code. Which layer judges which key:
+
+| Written key | Judged by | Where |
+|---|---|---|
+| `scores` (`shared`, `perPlayer`, `perHand`, `start`) | `play/game` | `Score` in `definition.go`, `Check` in `check.go` |
+| `steps` (`open`, `turns`, `round`, `repeat`, `settle`), their tests (a place's count, `playersLeft`, a score that `reaches`) and `raise` | `play/game` | `Step`, `Test` and `Raise` in `definition.go`, `check.go`, `run.go`. The counts a test reads are handed in from the pieces by the layer above. |
+| a move's `onYourTurn`, `oncePerHand`, `when`, `asks`, `sets`, `outBelow` | `play/game` | `Move` in `definition.go`; `Offered`, `Apply` and `Answer` in `game.go`. The ask's number comes from the host: `Host.Read` in `rulebooks/dnd5e/tableplay/host.go`. |
+| `on` effects (a moment, a move, who, `give`) | `play/game` emits the request | `Effect` in `definition.go`, `EffectMoments` in `milestone.go`. `rulebooks/dnd5e/tableplay/written.go` turns a `give` into a give-status request (`KindGiveStatus`); the session gives the status. |
+| `winner` (`lowest`, `highest`) and `tie: split` | `play/game` | `Settle` in `settle.go`. The place summed for each total (`winner.of`) is the table's `Rules.Kept`, summed by `play/pieces`' `Sum`. |
+| `pieces` (a die's faces and values), `places` (`seenBy`, `show: count`), `eachPlayerStarts` | `play/pieces` | `Rules`, `Source`, `Place` and `Holding` in `play/pieces/rules.go`; `ViewFor` in `view.go` |
+| a move's `does` (`roll`, `reveal`, `move`, `turn`, with `into`, `rest`, `atLeast`) | the table's handplay layer | `MoveVerbs` in `rulebooks/dnd5e/tableplay/internal/handplay/rules.go`; `verbs.go` carries each out through `play/pieces` |
+| a turn's `pick` and `to` | the table's handplay layer | `MoveVerbs.Pick` and `MoveVerbs.Faces`; `Table.TurnOf` in `verbs.go` is the one judge of what a turn does |
+| a move's `pays` | `tableplay` | `written.go` (only `{ <move>-uses: 1 }`), `usesOf` and `payUse` in `door.go`, `mayCheat` in `watch.go` |
+| `slots` (on the `kept` place only) and `showBeatSeconds` | `tableplay` | `written.go`; `Game.Slots` and `Game.RollBeatSeconds`, the show's beat |
+| the cup's shape (the places `unrolled`, `cup`, `showing`, `kept`; the moves `roll`, `show`, `keep`, `watch`; one kind of piece dealt once) and the table's own score names (`rolls`, `watch-next`, `watch-marked`, `<move>-made`) | `tableplay` | `cupShape` in `written.go`, run by `WrittenGame`, `NewSitting` and every load |
+
+**`Move.Uses` exists, and the dnd5e table never sets it.** A written `pays: { palm-uses: 1 }` is a score the table charges through its Door (`payUse` in `door.go`), and the palm is offered by the move's own `when: [{ score: palm-uses, reaches: 1 }]`. `Uses` is for a game that wants this package to count a move's uses down itself (`Apply` in `game.go` counts it down, and `TestUsesCountDownAndRefuseAtZero` shows the refusal at zero).
+
 ## What it does not do yet
 
 Each line is something `Check` or a verb refuses, or something the types do not hold.
@@ -233,11 +253,11 @@ Each line is something `Check` or a verb refuses, or something the types do not 
 - **A go that cannot end.** A `turns` or `round` step with no `OnTurn` move is refused, because only an `OnTurn` move ends a go.
 - **Two asks at once.** One ask is open at a time; a second `Apply` is `ErrNotNow`.
 - **Seating mid-hand.** `Seat` is refused until the hand is over.
-- **Piece verbs.** The definition says nothing about what a move does to pieces (roll, reveal, turn, keep). That joins this package to `play/pieces` one level up: in the dnd5e table, `MoveVerbs` in `rulebooks/dnd5e/tableplay/internal/handplay/rules.go` says what each move does to the pieces. The game only counts: it is handed each place's count by name.
+- **Piece verbs.** The definition says nothing about what a move does to pieces (roll, reveal, turn, keep). That joins this package to [`play/pieces`](../pieces/README.md) one level up: see the table above. The game only counts: it is handed each place's count by name.
 - **A payment, a roll, a turn order.** A cost, a setup and an ask are opaque keys the caller carries out, and whose go it is arrives as `Active`.
 
 ## See also
 
 - [`play/README.md`](../README.md), the floor these packages sit on.
 - [`doc.go`](doc.go), the package comment: the same contract, numbered.
-- `play/pieces`, which holds the pieces a game's moves act on.
+- [`play/pieces`](../pieces/README.md), which holds the pieces a game's moves act on.
