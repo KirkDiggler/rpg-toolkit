@@ -5,7 +5,6 @@ package tableplay_test
 
 import (
 	"encoding/json"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -70,14 +69,11 @@ func writtenLadysFavorAsHarness(t *testing.T) tableplay.Game {
 	return g
 }
 
-// withoutScores is each recorded JSON value without the two keys a written game
-// differs by on purpose: `scores` (it carries its scores in its views and its hand
-// results, S22a, as an authored game does and the dice settings did not) and the
-// view's `game` (a table's game is saved as its written form).
-func withoutScores(t *testing.T, lines []string) []string {
+// withoutGame is each recorded JSON value without the one key a written game
+// differs by on purpose: the view's `game` (a table's game is saved as its
+// written form). Its scores are not shown, as the dice settings showed none.
+func withoutGame(t *testing.T, lines []string) []string {
 	t.Helper()
-	// A score list is flat objects, so no `]` is inside one.
-	scores := regexp.MustCompile(`,?"scores":\[[^\]]*\]`)
 	out := make([]string, 0, len(lines))
 	for _, line := range lines {
 		prefix, body := "", line
@@ -85,7 +81,7 @@ func withoutScores(t *testing.T, lines []string) []string {
 			prefix, body = line[:i], line[i:]
 		}
 		var parts map[string]json.RawMessage
-		require.NoError(t, json.Unmarshal([]byte(scores.ReplaceAllString(body, "")), &parts))
+		require.NoError(t, json.Unmarshal([]byte(body), &parts))
 		delete(parts, "game") // the table is saved as its written form: the one intended difference of its bytes
 		raw, err := json.Marshal(parts)
 		require.NoError(t, err)
@@ -110,8 +106,8 @@ func differentialSeed(t *testing.T, seed int) {
 	now := runSeedOn(t, seed, 3, written)
 	require.NotEmpty(t, was.Hands, "positive first: seed %d settles a hand", seed)
 	require.Equal(t, was.Draws, now.Draws, "seed %d: every die, check and telling", seed)
-	require.Equal(t, withoutScores(t, was.Hands), withoutScores(t, now.Hands), "seed %d: what each hand ends with, its scores aside", seed)
-	require.Equal(t, withoutScores(t, was.Views), withoutScores(t, now.Views), "seed %d: what every viewer sees, the scores aside", seed)
+	require.Equal(t, withoutGame(t, was.Hands), withoutGame(t, now.Hands), "seed %d: what each hand ends with, the game aside", seed)
+	require.Equal(t, withoutGame(t, was.Views), withoutGame(t, now.Views), "seed %d: what every viewer sees, the game aside", seed)
 	require.Equal(t, was.Steps, now.Steps, "seed %d: every step told, and to whom", seed)
 	require.Equal(t, was.Wallets, now.Wallets, "seed %d", seed)
 	require.Equal(t, was.Doors, now.Doors, "seed %d: every payment the Door was asked", seed)

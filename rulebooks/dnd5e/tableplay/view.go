@@ -519,7 +519,11 @@ func buildView(data SittingData, table *handplay.Table, purses map[string]int, w
 		hv.Seats = append(hv.Seats, seat)
 	}
 	v.Hand = hv
-	if data.Settings.Game.Authored != nil {
+	// A game of pieces plays by the table's cup, whose scores (the watch's total,
+	// the rolls, what each seat has made) are the table's own bookkeeping and were
+	// never shown: a guard who turned a die looks, to the others, like one who did
+	// not. Only a game played by its own steps lists its scores.
+	if data.Settings.Game.pieceless() {
 		if v.Scores, err = scoresOf(table); err != nil {
 			return View{}, err
 		}
@@ -561,9 +565,9 @@ func scoresOf(table *handplay.Table) ([]ScoreView, error) {
 
 // closingScores is the scores a hand closed on, for its result: listed as
 // [scoresOf] lists them, read before the next deal puts the per-hand ones back.
-// A game that is not authored has none.
+// A game that is not played by its own steps has none (see [View.Scores]).
 func closingScores(data SittingData, table *handplay.Table) ([]ScoreView, error) {
-	if data.Settings.Game.Authored == nil {
+	if !data.Settings.Game.pieceless() {
 		return nil, nil
 	}
 	return scoresOf(table)
