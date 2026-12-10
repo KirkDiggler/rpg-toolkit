@@ -58,6 +58,13 @@ func TestAWrittenWordTheTableIgnoresIsRefusedByNameAndWhatToWrite(t *testing.T) 
 		{"asks on a keep", writtenLadysFavor, []string{keepDoes, keepDoes + `, "asks": {"skill": "athletics"}`}, `the move "keep" writes asks`},
 		{"oncePerHand on a roll", writtenLadysFavor, []string{`"roll": {"onYourTurn": true,`, `"roll": {"onYourTurn": true, "oncePerHand": true,`}, `the move "roll" writes oncePerHand`},
 		{"oncePerHand on a show", writtenLadysFavor, []string{`"show": {"onYourTurn": true,`, `"show": {"onYourTurn": true, "oncePerHand": true,`}, `the move "show" writes oncePerHand`},
+		{"sets on a roll", writtenLadysFavor, []string{`"roll": {"onYourTurn": true,`, `"roll": {"onYourTurn": true, "sets": "pot",`}, `the move "roll" writes sets`},
+		{"sets on a show", writtenLadysFavor, []string{`"show": {"onYourTurn": true,`, `"show": {"onYourTurn": true, "sets": "pot",`}, `the move "show" writes sets`},
+		{"sets on a keep", writtenLadysFavor, []string{`"keep": {"onYourTurn": true,`, `"keep": {"onYourTurn": true, "sets": "pot",`}, `the move "keep" writes sets`},
+		{"a condition on the watch", writtenLadysFavor, []string{`"watch": {"oncePerHand"`, `"watch": {"when": [{"score": "pot", "reaches": 999}], "oncePerHand"`}, `the move "watch" writes when`},
+		{"onYourTurn on the watch", writtenLadysFavor, []string{`"watch": {"oncePerHand"`, `"watch": {"onYourTurn": true, "oncePerHand"`}, `the move "watch" writes onYourTurn`},
+		{"a verb on the watch", writtenLadysFavor, []string{`"watch": {"oncePerHand"`, `"watch": {"does": {"turn": "cup", "pick": "any"}, "oncePerHand"`}, `the move "watch" writes does`},
+		{"a winner with no place to sum", writtenLadysFavor, []string{`, "of": "kept"`, ``}, `writes no ` + "`of`"},
 		{"oncePerHand on a keep", writtenLadysFavor, []string{`"keep": {"onYourTurn": true,`, `"keep": {"onYourTurn": true, "oncePerHand": true,`}, `the move "keep" writes oncePerHand`},
 		{"oncePerHand on a face-turning move", writtenLadysFavor, []string{palmOpen, `"palm": {"oncePerHand": true, "when"`}, `the face-turning move "palm" writes oncePerHand`},
 		{"outBelow on a face-turning move", writtenLadysFavor, []string{palmOpen, `"palm": {"outBelow": "pot", "when"`}, `the face-turning move "palm" writes outBelow`},
@@ -145,4 +152,62 @@ func TestAnIgnoredWordIsRefusedAtEveryDoorByTheSameWords(t *testing.T) {
 	_, err = ViewOf(old, anyHost)
 	require.ErrorIs(t, err, ErrBadSettings)
 	require.ErrorContains(t, err, `the move "roll" writes asks`)
+}
+
+// THE EFFECT REFUSAL SPEAKS THE AUTHOR'S WORDS and names the game: the author wrote
+// `on:` entries with a `moment`, a `to` and a `give`, not the engine's `Play.On` or
+// a request kind.
+func TestTheEffectRefusalIsInTheAuthorsWordsAndNamesTheGame(t *testing.T) {
+	_, err := build(t, "drinking-contest", writtenContest)
+	require.NoError(t, err, "positive first: the effect the table gives builds")
+
+	for name, pairs := range map[string][]string{
+		"another moment": {`"moment": "ask_failed"`, `"moment": "ask_answered"`},
+		"to everyone in": {`"to": "the_player"`, `"to": "everyone_in"`},
+		"no move":        {`"move": "drink", `, ``},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := build(t, "drinking-contest", withWords(t, writtenContest, pairs...))
+			require.ErrorIs(t, err, ErrBadSettings)
+			require.ErrorContains(t, err, `"drinking-contest"`, "the game is named")
+			require.ErrorContains(t, err, "on[0]", "the entry is the author's")
+			require.ErrorContains(t, err, "ask_failed")
+			require.NotContains(t, err.Error(), "Play.On", "no engine word")
+			require.NotContains(t, err.Error(), "give_status", "no request kind")
+		})
+	}
+}
+
+// A GAME OF PIECES WITH NO `of` ON ITS WINNER is told the place is missing and what to
+// write, not `the place ""`.
+func TestAMissingWinnerPlaceIsSaidSo(t *testing.T) {
+	_, err := build(t, "g", withWords(t, writtenLadysFavor, `, "of": "kept"`, ``))
+	require.ErrorIs(t, err, ErrBadSettings)
+	require.NotContains(t, err.Error(), `place ""`)
+	require.ErrorContains(t, err, "writes no `of`")
+	require.ErrorContains(t, err, "of: kept", "and what to write")
+}
+
+// EFFECTS ARE JUDGED AT LOAD TOO (same words at every door): a saved effect of a shape
+// the table does not carry out is refused by name when the sitting is read, not loaded
+// and silently never given.
+func TestAnEffectOfAnotherShapeIsRefusedWhenASittingIsLoaded(t *testing.T) {
+	g, err := build(t, "drinking-contest", writtenContest)
+	require.NoError(t, err)
+	settings := ladysFavorSettings()
+	settings.Game = g
+	good, err := NewSitting(context.Background(), &NewSittingInput{Settings: settings, Host: anyHost})
+	require.NoError(t, err, "positive first: the contest with its effect is a sitting")
+	_, err = ViewOf(good.Data, anyHost)
+	require.NoError(t, err, "and is read")
+
+	raw, err := json.Marshal(good.Data)
+	require.NoError(t, err)
+	var data SittingData
+	require.NoError(t, json.Unmarshal(raw, &data))
+	require.NotEmpty(t, data.Settings.Game.Authored.Play.On)
+	data.Settings.Game.Authored.Play.On[0].To = "everyone_in"
+	_, err = ViewOf(data, anyHost)
+	require.ErrorIs(t, err, ErrBadSettings)
+	require.ErrorContains(t, err, "on[0]")
 }
