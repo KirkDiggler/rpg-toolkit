@@ -15,7 +15,7 @@ import (
 // Every number and name here comes from the contest fixture and is a
 // PLACEHOLDER OF OURS (bar 12, a drink of 20 or 14, the pot "kitty").
 
-func scoreOf(t *testing.T, v tableplay.View, name, member string) int {
+func viewScore(t *testing.T, v tableplay.View, name, member string) int {
 	t.Helper()
 	for _, s := range v.Scores {
 		if s.Name == name && s.Member == member {
@@ -53,14 +53,14 @@ func TestTheBarMovesWhenARoundIsRaised(t *testing.T) {
 	require.NoError(t, err)
 	v, err := tableplay.ViewOf(first.Data, allKinds)
 	require.NoError(t, err)
-	assert.Equal(t, contestBarAt, scoreOf(t, v, contestBar, ""), "the round is not over: the bar stays")
-	assert.Equal(t, 20, scoreOf(t, v, contestDrinks, "alice"), "read now, not as dealt")
+	assert.Equal(t, contestBarAt, viewScore(t, v, contestBar, ""), "the round is not over: the bar stays")
+	assert.Equal(t, 20, viewScore(t, v, contestDrinks, "alice"), "read now, not as dealt")
 
 	second, _, err := drinkBy(t, first.Data, "bram", 20)
 	require.NoError(t, err)
 	v, err = tableplay.ViewOf(second.Data, allKinds)
 	require.NoError(t, err)
-	assert.Equal(t, contestBarAt+1, scoreOf(t, v, contestBar, ""), "the round raised the bar")
+	assert.Equal(t, contestBarAt+1, viewScore(t, v, contestBar, ""), "the round raised the bar")
 }
 
 func TestTheKittyIsNotListedTwice(t *testing.T) {
@@ -82,7 +82,7 @@ func TestABystanderAndEverySeatReadTheSameScores(t *testing.T) {
 	whole, err := tableplay.ViewOf(played.Data, allKinds)
 	require.NoError(t, err)
 	require.NotEmpty(t, whole.Scores)
-	require.Equal(t, 14, scoreOf(t, whole, contestDrinks, "alice"), "positive first: a drink is on the list")
+	require.Equal(t, 14, viewScore(t, whole, contestDrinks, "alice"), "positive first: a drink is on the list")
 	for _, viewer := range []string{"alice", "bram", ""} {
 		v, err := tableplay.ViewFor(played.Data, viewer, allKinds)
 		require.NoError(t, err)
