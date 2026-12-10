@@ -45,4 +45,20 @@
 // save-shaped action. InspectPart returns maintenance facts without exposing bag
 // interpretation to callers. Registry/transport integration is owned above this
 // vocabulary; parts neither select targets nor remove another holder's conditions.
+//
+// # Parts that end a giving or ask a question
+//
+// Beyond the first consumer's parts, the kind table holds the endings a status
+// is written with: lapse, end_when_given, end_after_given and end_on_save, and
+// the benefits disadvantage, hit_point_maximum, initiative_bonus and cannot.
+// A part that listens for a status being given hears only a receiver's record,
+// through one shared guard, so one giving is heard once. end_on_save and
+// concentration cannot roll: each appends a follow-up question for the layer
+// that published the event to answer. SayPart and SayEndReason give every part
+// its words.
+//
+// The vocabulary of parts is in README.md beside this file. How an author's
+// words become parts is in the status package's README, and one status is
+// followed from its words to its ending in
+// docs/architecture/components/rulebook-dnd5e-status-effects.md.
 package effects
