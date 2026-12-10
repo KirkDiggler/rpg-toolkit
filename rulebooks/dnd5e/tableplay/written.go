@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -49,6 +50,7 @@ type writtenGame struct {
 	Winner           *writtenWinner          `json:"winner"`
 	Tie              string                  `json:"tie"`
 	ShowBeatSeconds  int                     `json:"showBeatSeconds"`
+	Words            map[string]Forms        `json:"words"`
 }
 
 type writtenPiece struct {
@@ -186,7 +188,10 @@ func WrittenGame(in *WrittenGameInput) (Game, error) {
 		return fail("%v", err)
 	}
 	rules.Play.ID, rules.Play.Name = in.ID, in.Name
-	out := Game{ID: in.ID, Name: in.Name, RollBeatSeconds: w.ShowBeatSeconds, Authored: &rules}
+	out := Game{ID: in.ID, Name: in.Name, RollBeatSeconds: w.ShowBeatSeconds, Authored: &rules, Words: maps.Clone(w.Words)}
+	if err := checkWords(out.Words); err != nil {
+		return fail("%v", err)
+	}
 	if len(w.Pieces) > 0 {
 		cup, err := b.cup(&rules)
 		if err != nil {
