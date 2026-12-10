@@ -24,9 +24,9 @@ The package depends on `core` and the standard library, and nothing else (`TestN
 | `NoFace`, `Piece` | A piece is a `Source` and a `Face` index. `NoFace` (-1) is the face of a piece that has not been rolled. | `board.go` |
 | `Board`, `NewInput`, `New` | Every player's pieces in every place. `New` gives each player the rules' `Start`, faceless. Not safe for concurrent use. | `board.go` |
 | `RollInput`, `RevealInput`, `MoveInput`, `TurnInput` and their outputs | One input and one output per verb. | `verbs.go` |
-| `Pieces` | The whole truth of one place, whatever its `Seen`. For the host, never for a viewer. | `view.go` |
-| `View`, `PlayerView`, `PlaceView`, `ViewFor` | What one viewer may see: always a count, and the pieces only when the rule shows them. | `view.go` |
-| `Sum` | Adds the stated values of the faces in a place. | `view.go` |
+| `Pieces`, `PiecesInput` | The whole truth of one place, whatever its `Seen`. For the host, never for a viewer. | `view.go` |
+| `View`, `PlayerView`, `PlaceView`, `ViewFor`, `ViewForInput` | What one viewer may see: always a count, and the pieces only when the rule shows them. | `view.go` |
+| `Sum`, `SumInput` | Adds the stated values of the faces in a place. | `view.go` |
 | `Milestone`, `MilestoneKind` | A boundary a verb crossed, returned by it: `Rolled`, `Revealed`, `Moved`, `Turned`. | `milestone.go` |
 | `BoardData`, `ToData`, `LoadBoard` | The board as saved data, and back. | `data.go` |
 | `ErrNilInput`, `ErrBadRules`, `ErrBadPlayer`, `ErrBadPlace`, `ErrBadFaces`, `ErrBadFace`, `ErrBadPick`, `ErrBadTime`, `ErrTooSoon`, `ErrInvalidData` | The error vocabulary. Every error a verb returns wraps one; dispatch with `errors.Is`. | `errors.go` |
@@ -87,9 +87,9 @@ func main() {
 	_, err = board.Reveal(&pieces.RevealInput{Player: "ana", From: "cup", To: "showing", At: at.Add(time.Second)})
 	fmt.Println("too soon:", err)
 
-	// Turn the 6 (index 4) to face 4 (the 5): the old face comes back.
+	// Turn the 6 (piece 4) to face index 4 (the 5): the old face index comes back.
 	t, _ := board.Turn(&pieces.TurnInput{Player: "ana", Place: "cup", Index: 4, Face: 4})
-	fmt.Println("turned from face", t.From)
+	fmt.Println("turned from face index", t.From)
 
 	_, _ = board.Reveal(&pieces.RevealInput{Player: "ana", From: "cup", To: "showing", At: at.Add(3 * time.Second)})
 	sum, _ := board.Sum(&pieces.SumInput{Player: "ana", Place: "showing"})
@@ -101,7 +101,7 @@ func main() {
 bo sees ana's cup: 5 pieces, faces shown: false
 ana sees her cup: [{d6 0} {d6 1} {d6 2} {d6 3} {d6 5}]
 too soon: too soon to reveal: "cup" is shown at 2026-01-01T12:00:03Z
-turned from face 5
+turned from face index 5
 showing sums to 12
 ```
 
@@ -121,7 +121,7 @@ flowchart LR
 
 The package asks for everything it needs, and answers for nothing it does not own.
 
-- **A face** is chosen by something above and handed in: `RollInput.Faces` for a roll, `TurnInput.Face` for a turn. A face is an index into the source's faces, never a roll. `Roll` returns `ErrBadFaces` for a wrong count and `ErrBadFace` for an index outside the source (`TestRollRefusesTheWrongNumberOfFaces`, `TestRollRefusesAFaceOutOfRange`).
+- **A face** is chosen by something above and handed in: `RollInput.Faces` for a roll, `TurnInput.Face` for a turn. A face is always an index into the source's faces, never its name and never a roll: face 0 of the example's die is named "1" and counts 1, and the index and the name are different things. `Roll` returns `ErrBadFaces` for a wrong count and `ErrBadFace` for an index outside the source (`TestRollRefusesTheWrongNumberOfFaces`, `TestRollRefusesAFaceOutOfRange`).
 - **A time** is chosen by something above and handed in: `RollInput.At`, `RevealInput.At`, `MoveInput.At`. A zero time is refused naming the field (`ErrBadTime`, `TestAZeroTimeIsRefusedNamingTheField`). `Turn` takes no time.
 - **A viewer** is an ID handed to `ViewFor`. A viewer need not be a player. A zero ID is `ErrBadPlayer`.
 
@@ -149,6 +149,7 @@ Each line is something the code refuses or does not hold.
 
 - **Only dice.** `Rules` refuses a source whose `Kind` is not `KindDie`: `Sources[i].Kind is unknown`.
 - **Only three seeings.** `Seen` is `SeenOwner`, `SeenEveryone` or `SeenNobody`. A place cannot be seen by some players and not others; `Rules` refuses any other word.
+- **The dnd5e table sets no `ShownAfterSeconds`.** It builds its places without one, and the beat before a show is the table's own `showBeatSeconds` (`Game.RollBeatSeconds` in `rulebooks/dnd5e/tableplay`), kept as `Game.RollBeatSeconds`. The field is this package's, for a caller that wants it.
 - **Every place is per player.** A board gives each player the same places. A place shared by the table is not a thing.
 - **No supply, deal or draw.** `Start` places faceless pieces of a source in places. There is no finite supply, no deck, and no verb that draws.
 - **A turn has no wait and no judge.** `Turn` does not read `ShownAfterSeconds`, and does not ask whether the turn is allowed or noticed. That belongs to the caller.
