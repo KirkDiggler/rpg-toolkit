@@ -334,9 +334,9 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %w", err)
 	}
-	// Turn makes the first cheat the table allows and no other, so that one is
-	// the only cheat offered.
-	made, _ := allowedCheat(data.Settings)
+	// Turn makes any cheat the table allows, by its name, so each is offered by
+	// its own name.
+	allowed := allowedCheats(data.Settings)
 	var out []OfferedMove
 	for _, name := range listed {
 		move := OfferedMove{Name: name, Sends: name}
@@ -346,7 +346,7 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 			move.Sends = movePlay
 		}
 		if cheat, ok := cheatNamed(data.Settings.Game, name); ok && cheat.Kind == cheatKindTurn {
-			if cheat.Name != made.Name {
+			if !slices.ContainsFunc(allowed, func(c Cheat) bool { return c.Name == cheat.Name }) {
 				continue
 			}
 			move.Sends = cheatKindTurn
