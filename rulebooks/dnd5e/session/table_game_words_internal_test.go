@@ -4,6 +4,8 @@
 package session
 
 import (
+	"encoding/json"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -73,4 +75,46 @@ func TestEveryTableSentenceThatNamesAThingReadsTheGamesWords(t *testing.T) {
 			require.NotContains(t, read(roundWords), c.old)
 		})
 	}
+}
+
+// THE FIGHT SENTENCES: the refusal of a deal, and what every seat is told when a fight
+// calls a hand off, read the game's word for the hand; a game with no words says the
+// constants above, exactly.
+func TestTheFightSentencesReadTheGamesWords(t *testing.T) {
+	require.Equal(t, wordsNoDealInAFight, fightAtTableFor(tableplay.SittingData{}).Error()[len(ErrFightAtTable.Error())+2:], "positive first: no words, today's")
+	require.Equal(t, wordsNoDealInAFight, fightAtTable().Error()[len(ErrFightAtTable.Error())+2:])
+	require.Equal(t, wordsHandCalledOffByAFight, handCalledOffByAFightWords(tableplay.SittingData{}))
+
+	named := sittingNaming(roundWords)
+	require.ErrorContains(t, fightAtTableFor(named), "No round can be dealt while someone at the table is in a fight.")
+	require.Equal(t, "The round was called off: someone at the table is in a fight.", handCalledOffByAFightWords(named))
+}
+
+// A NAME IS CAPITALISED ONLY WHERE IT STARTS A LINE AND ITS FIRST LETTER IS LOWER-CASE;
+// nothing else is derived from it. Mutants: capitalise mid-line; capitalise a capital, a
+// digit or a quote (they are left as written).
+func TestAGamesWordIsCapitalisedOnlyAtTheStartOfALine(t *testing.T) {
+	game := func(one string) tableplay.SittingData {
+		return sittingNaming(map[string]tableplay.Forms{"hand": {One: one, Many: one + "s", A: "a " + one}})
+	}
+	require.Equal(t, "round", gameWord(game("round"), thingHand, formOne, false), "mid-line, as written")
+	require.Equal(t, "Round", gameWord(game("round"), thingHand, formOne, true), "at the start of a line")
+	for _, kept := range []string{"Round", "3rd round", "\"round\"", "Über"} {
+		require.Equal(t, kept, gameWord(game(kept), thingHand, formOne, true), "%q is left as written", kept)
+	}
+	require.Equal(t, "round", gameWord(game("round"), thingHand, formOne, false))
+	require.Equal(t, "a round", gameWord(game("round"), thingHand, formA, false), "the a form is carried whole, no article made")
+	require.Equal(t, "A round", gameWord(game("round"), thingHand, formA, true))
+	require.Equal(t, "a hand", gameWord(tableplay.SittingData{}, thingHand, formA, false), "no words: today's")
+}
+
+// AN OLDER SAVED SITTING, written before a game could name things, says today's words.
+func TestAnOlderSavedSittingSaysTodaysWords(t *testing.T) {
+	raw, err := os.ReadFile("testdata/table_sitting_builtin_v0.276.11.json")
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), `"words"`, "positive first: it is a save from before words")
+	var saved tableplay.SittingData
+	require.NoError(t, json.Unmarshal(raw, &saved))
+	err = translateTable(innerRefusal(tableplay.ErrHandOpen), "char_8f3a21", saved)
+	require.ErrorContains(t, err, "A hand is being played, so a new one cannot be dealt until it ends.")
 }

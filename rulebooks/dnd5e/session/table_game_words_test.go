@@ -67,26 +67,18 @@ func wordsScene(t *testing.T, words bool, sit []string, deal bool) *tableScene {
 	return s
 }
 
-// refusalOf is the sentence a refused move reads.
-func refusalOf(t *testing.T, err error) string {
-	t.Helper()
-	require.Error(t, err)
-
-	return err.Error()
-}
-
 // THE DESIGN'S TWO LINES, EXACTLY: with no words, today's; with the contest's, the game's.
 func TestTheDesignsTwoRefusalLinesReadTheGamesWords(t *testing.T) {
 	plain := wordsScene(t, false, []string{"alice", "bob"}, true)
 	_, err := plain.rawMove("alice", session.TableMoveDeal)
 	require.ErrorContains(t, err, "A hand is being played, so a new one cannot be dealt until it ends.", "positive first: no words, today's")
-	_, err = plain.play("bob", contestMove, 12)
+	_, err = plain.rawMove("bob", session.TableMoveRoll)
 	require.ErrorContains(t, err, "It is not your turn at this table.")
 
 	named := wordsScene(t, true, []string{"alice", "bob"}, true)
 	_, err = named.rawMove("alice", session.TableMoveDeal)
 	require.ErrorContains(t, err, "A round is being played, so a new one cannot be dealt until it ends.")
-	_, err = named.play("bob", contestMove, 12)
+	_, err = named.rawMove("bob", session.TableMoveRoll)
 	require.ErrorContains(t, err, "It is not your go at this table.")
 }
 

@@ -36,9 +36,10 @@ const (
 	wordsTableCannotBeUsed   = "This table is in a state it cannot be played from"
 	// wordsHandCalledOffByAFight is what every seat is told when a fight that
 	// includes a seated creature calls the hand in progress off, and
-	// wordsNoDealInAFight what a deal is refused with while one is in a fight.
-	// Neither names who is fighting: a seat may not be in sight of him.
-	// PLACEHOLDERS for the operator (rpg-project#1617).
+	// wordsNoDealInAFight what a deal is refused with while one is in a fight: today's
+	// words, which a game that writes none for the hand says (a game that does has
+	// [handCalledOffByAFightWords] and [fightAtTableFor]). Neither names who is fighting:
+	// a seat may not be in sight of him. PLACEHOLDERS for the operator (rpg-project#1617).
 	wordsHandCalledOffByAFight = "The hand was called off: someone at the table is in a fight."
 	wordsNoDealInAFight        = "No hand can be dealt while someone at the table is in a fight."
 	// tableFromBeforeWords is what a player reads about a table saved before
@@ -75,8 +76,10 @@ func plain(sentence string) func(tableWords) string {
 	return func(tableWords) string { return sentence }
 }
 
-// notDealtIn is the sentence for a seat that is not in the hand being played.
-const notDealtIn = "You were not dealt in to this hand, so you cannot do that."
+// notDealtInWords is the sentence for a seat that is not in the hand being played.
+func notDealtInWords(sitting tableplay.SittingData) string {
+	return "You were not dealt in to this " + gameWord(sitting, thingHand, formOne, false) + ", so you cannot do that."
+}
 
 // tableSentences is every refusal a table verb returns and the sentence a
 // player reads for it, in the order they are tried. A sentinel tableplay
@@ -85,16 +88,22 @@ const notDealtIn = "You were not dealt in to this hand, so you cannot do that."
 var tableSentences = []tableSentence{
 	{tableplay.ErrAlreadySeated, ErrAlreadyAtTable, plain("You are already sitting at this table.")},
 	{tableplay.ErrNotSeated, ErrNotAtTable, func(w tableWords) string { return notSeatedWords(w.member, w.sitting) }},
-	{tableplay.ErrNotInHand, ErrNotAtTable, plain(notDealtIn)},
+	{tableplay.ErrNotInHand, ErrNotAtTable, func(w tableWords) string { return notDealtInWords(w.sitting) }},
 	{tableplay.ErrGuardSeat, ErrNotAtTable, plain("That seat belongs to a guard, not to you.")},
 	{tableplay.ErrTableFull, ErrTableFull, plain("Every seat at this table is taken.")},
-	{tableplay.ErrHandOpen, ErrHandOpen, plain("A hand is being played, so a new one cannot be dealt until it ends.")},
-	{tableplay.ErrNoHand, ErrNoHand, plain("No hand is being played. Someone must deal first.")},
-	{tableplay.ErrNotEnoughSeats, ErrNotEnoughSeats, plain("A hand needs at least two players who can be dealt in.")},
+	{tableplay.ErrHandOpen, ErrHandOpen, func(w tableWords) string {
+		return gameWord(w.sitting, thingHand, formA, true) + " is being played, so a new one cannot be dealt until it ends."
+	}},
+	{tableplay.ErrNoHand, ErrNoHand, func(w tableWords) string {
+		return "No " + gameWord(w.sitting, thingHand, formOne, false) + " is being played. Someone must deal first."
+	}},
+	{tableplay.ErrNotEnoughSeats, ErrNotEnoughSeats, func(w tableWords) string {
+		return gameWord(w.sitting, thingHand, formA, true) + " needs at least two players who can be dealt in."
+	}},
 	{tableplay.ErrCannotCover, ErrCannotCover, func(w tableWords) string {
 		return cannotCoverWords(w.member, w.sitting, w.refused)
 	}},
-	{tableplay.ErrCannotPay, ErrCannotPayAtTable, func(w tableWords) string { return cannotPayWords(w.member, w.refused) }},
+	{tableplay.ErrCannotPay, ErrCannotPayAtTable, func(w tableWords) string { return cannotPayWords(w.member, w.sitting, w.refused) }},
 	{tableplay.ErrNoCup, ErrNoCup, func(w tableWords) string {
 		if w.kind == TableMoveTurn {
 			return "You have no roll under your cup to turn."
@@ -106,10 +115,14 @@ var tableSentences = []tableSentence{
 	{tableplay.ErrNotShown, ErrNotShown, plain("Show the roll under the cup to the table first.")},
 	{tableplay.ErrBarred, ErrBarred, plain("You are barred from this table.")},
 	{tableplay.ErrTableClosed, ErrTableClosed, plain("This table is closed.")},
-	{tableplay.ErrAlreadyWatching, ErrAlreadyWatching, plain("You are already watching this hand.")},
+	{tableplay.ErrAlreadyWatching, ErrAlreadyWatching, func(w tableWords) string {
+		return "You are already watching this " + gameWord(w.sitting, thingHand, formOne, false) + "."
+	}},
 	{tableplay.ErrAlreadyTurned, ErrAlreadyTurned, func(w tableWords) string { return turnLimitWords(w.sitting, w.move) }},
 	{tableplay.ErrCheatNotAllowed, ErrCheatNotAllowed, plain("This table does not allow that.")},
-	{tableplay.ErrNotYourTurn, ErrNotYourTurn, plain("It is not your turn at this table.")},
+	{tableplay.ErrNotYourTurn, ErrNotYourTurn, func(w tableWords) string {
+		return "It is not your " + gameWord(w.sitting, thingTurn, formOne, false) + " at this table."
+	}},
 	// A game's own move: Play (S19f's entry) refuses one the game does not offer
 	// the seat now, or one it cannot make. PLACEHOLDERS for the operator.
 	{tableplay.ErrNotOffered, ErrBadTableMove, plain("That is not a move you can make at this table right now.")},
@@ -162,9 +175,19 @@ func tableRefusal(sentinel error, sentence string) error {
 	return fmt.Errorf("%w: %s", sentinel, sentence)
 }
 
-// fightAtTable is the refusal of a deal while a seated creature is in a fight.
-func fightAtTable() error {
-	return tableRefusal(ErrFightAtTable, wordsNoDealInAFight)
+// fightAtTable is the refusal of a deal while a seated creature is in a fight, in
+// today's words; [fightAtTableFor] says the game's.
+func fightAtTable() error { return fightAtTableFor(tableplay.SittingData{}) }
+
+// fightAtTableFor is [fightAtTable] in the words of the sitting's game.
+func fightAtTableFor(sitting tableplay.SittingData) error {
+	return tableRefusal(ErrFightAtTable, "No "+gameWord(sitting, thingHand, formOne, false)+" can be dealt while someone at the table is in a fight.")
+}
+
+// handCalledOffByAFightWords is what every seat is told when a fight calls the hand off,
+// in the words of the sitting's game.
+func handCalledOffByAFightWords(sitting tableplay.SittingData) string {
+	return "The " + gameWord(sitting, thingHand, formOne, false) + " was called off: someone at the table is in a fight."
 }
 
 // noSuchTable is the one refusal for a table that is not there, and for one
@@ -191,7 +214,7 @@ func badFaceWords(sitting tableplay.SittingData) string {
 func turnLimitWords(sitting tableplay.SittingData, move string) string {
 	view, err := tableplay.ViewOf(sitting, readHost())
 	if err != nil {
-		return "You have turned as many dice this hand as this table's game allows."
+		return "You have turned as many dice this " + gameWord(sitting, thingHand, formOne, false) + " as this table's game allows."
 	}
 	if move == "" && len(view.Cheats) == 1 {
 		move = view.Cheats[0].Name
@@ -203,11 +226,11 @@ func turnLimitWords(sitting tableplay.SittingData, move string) string {
 				noun = "die"
 			}
 
-			return fmt.Sprintf("You have turned %d %s this hand, the most this table's game allows.", turn.UsesPerHand, noun)
+			return fmt.Sprintf("You have turned %d %s this %s, the most this table's game allows.", turn.UsesPerHand, noun, gameWord(sitting, thingHand, formOne, false))
 		}
 	}
 
-	return "You have turned as many dice this hand as this table's game allows."
+	return "You have turned as many dice this " + gameWord(sitting, thingHand, formOne, false) + " as this table's game allows."
 }
 
 // notSeatedWords says why a member is refused as not seated: not at the table
@@ -218,7 +241,7 @@ func notSeatedWords(member string, sitting tableplay.SittingData) string {
 		atTable := slices.ContainsFunc(view.Seats, func(s tableplay.SeatView) bool { return s.Member == member })
 		inHand := slices.ContainsFunc(view.Hand.Seats, func(s tableplay.HandSeatView) bool { return s.Member == member })
 		if atTable && !inHand {
-			return notDealtIn
+			return notDealtInWords(sitting)
 		}
 	}
 
@@ -252,9 +275,12 @@ func coinWords(copper int) string {
 
 // refusalWords is what the door says when it will not pay: a coin cost is the
 // amount short against the cost, a cheat's use is its name.
-func refusalWords(r doorRefusal) string {
+func refusalWords(r doorRefusal) string { return refusalWordsIn(tableplay.SittingData{}, r) }
+
+// refusalWordsIn is [refusalWords] in the words of the sitting's game.
+func refusalWordsIn(sitting tableplay.SittingData, r doorRefusal) string {
 	if !r.coin {
-		return fmt.Sprintf("You have no %s left this hand.", r.key)
+		return fmt.Sprintf("You have no %s left this %s.", r.key, gameWord(sitting, thingHand, formOne, false))
 	}
 	if short := r.needed - r.held; short > 0 {
 		return fmt.Sprintf("You are %s short of the %s %s.", coinWords(short), coinWords(r.needed), r.key)
@@ -267,12 +293,12 @@ func refusalWords(r doorRefusal) string {
 // of the stake by so much.
 func cannotCoverWords(member string, sitting tableplay.SittingData, refused doorRefusals) string {
 	if slices.Contains(sitting.SittingOut, member) {
-		return "You are sitting out of this hand, so you cannot deal it."
+		return "You are sitting out of this " + gameWord(sitting, thingHand, formOne, false) + ", so you cannot deal it."
 	}
 	if r, ok := refused[member]; ok && r.coin {
 		if r.key != costStake {
 			// A refusal of something else (a fine) is told for what it was.
-			return refusalWords(r)
+			return refusalWordsIn(sitting, r)
 		}
 		if r.needed > r.held {
 			return fmt.Sprintf("You are %s short of the %s %s, so you cannot be dealt in.",
@@ -287,13 +313,13 @@ func cannotCoverWords(member string, sitting tableplay.SittingData, refused door
 // member who moved: their own shortfall in coin, or the cheat they have no use
 // of. A refusal that was another seat's (a guard's, or one who only sat out)
 // names no one and no amount of theirs: only that the stake was not covered.
-func cannotPayWords(member string, refused doorRefusals) string {
+func cannotPayWords(member string, sitting tableplay.SittingData, refused doorRefusals) string {
 	if r, ok := refused[member]; ok {
-		return refusalWords(r)
+		return refusalWordsIn(sitting, r)
 	}
 	for _, r := range refused {
 		if r.coin && r.key == costStake {
-			return "Someone at the table cannot cover the stake, so no hand is dealt."
+			return "Someone at the table cannot cover the stake, so no " + gameWord(sitting, thingHand, formOne, false) + " is dealt."
 		}
 	}
 
