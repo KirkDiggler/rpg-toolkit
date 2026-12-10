@@ -147,7 +147,7 @@ func TestTableGames_Refusals(t *testing.T) {
 
 func TestTableGames_AnUnknownKeyInsideIsNamed(t *testing.T) {
 	requireExactDefect(t, refusals(t, tableGamesWith(t, "    tie: split\n", "    tye: split\n")),
-		"games.ladys-favor.tye", `"tye" is not a key this build reads: they are builtin, eachPlayerStarts, gives, moves, name, on, pieces, places, scores, showBeatSeconds, steps, tie, winner`)
+		"games.ladys-favor.tye", `"tye" is not a key this build reads: they are eachPlayerStarts, moves, name, on, pieces, places, scores, showBeatSeconds, steps, tie, winner`)
 	requireExactDefect(t, refusals(t, tableGamesWith(t, "        purse: \"3 gp\"\n", "        prse: \"3 gp\"\n")),
 		"gameTables[0].seats[0].prse", `"prse" is not a key this build reads: they are npc, purse`)
 }

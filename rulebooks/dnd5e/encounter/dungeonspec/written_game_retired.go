@@ -22,6 +22,8 @@ type retiredWord struct {
 
 // retiredGameWords is the old words of a game, in the order they were written.
 var gameOldWords = []retiredWord{
+	{"builtin", "`builtin` is retired: write the game. A game is written under `pieces:`, `scores:`, `steps:`, `moves:` and the keys beside them (the drinking contest is written whole on the spelling page, section 5)"},
+	{"gives", "`gives` is retired: write the effect in the game, as `on: [{ moment: ask_failed, move: <move>, to: the_player, give: { status: <id> } }]`"},
 	{"dice", "`dice` is retired: the pieces are written under `pieces:`, and how many each player starts with under `eachPlayerStarts:`, as `{ pieces: 5, of: d6, in: unrolled }`"},
 	{"sides", "`sides` is retired: a piece's faces are written under `pieces:`, one `{ face: 1, value: 1 }` for each side"},
 	{"keepAtLeast", "`keepAtLeast` is retired: the move that keeps says it, as `does: { move: showing, into: kept, rest: unrolled, atLeast: 1 }`"},
@@ -52,6 +54,10 @@ func retiredTableWords(p string, t GameTableSpec, add errSink) {
 // nodeOfGameWord is the node a game wrote an old word in, a zero node for a word it did not write.
 func nodeOfGameWord(g GameSpec, key string) yaml.Node {
 	switch key {
+	case "builtin":
+		return g.Builtin
+	case "gives":
+		return g.Gives
 	case "dice":
 		return g.Dice
 	case "sides":
