@@ -86,3 +86,89 @@ func marshalRoundTrip(t *testing.T, data tableplay.SittingData) tableplay.Sittin
 
 	return back
 }
+
+// TestANewcomerWhoMarksLeavesAndSitsAgainHasNoMarkAndMayMarkAgain: leaving drops
+// the mark (the standing rule), and sitting again he is seated at the game still,
+// so he is offered Watch and may press it once more.
+func TestANewcomerWhoMarksLeavesAndSitsAgainHasNoMarkAndMayMarkAgain(t *testing.T) {
+	w, data := betweenHands(t)
+	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "cy"})
+	require.NoError(t, err)
+	marked, err := watchAs(late.Data, "cy", w.checker)
+	require.NoError(t, err)
+	require.Equal(t, 1, scoreOf(t, marked.Data, "watch-next", "cy"), "positive first: he marked")
+
+	left, err := tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: marked.Data, Member: "cy", Host: tableplay.HostOf(nil, w.door, nil), Roller: threes{}})
+	require.NoError(t, err)
+	back, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: left.Data, Member: "cy"})
+	require.NoError(t, err, "sitting again is no error, though the game still holds him")
+	require.Zero(t, scoreOf(t, back.Data, "watch-next", "cy"), "the mark left with him")
+	require.True(t, offersWatch(t, back.Data, "cy"))
+	again, err := watchAs(back.Data, "cy", w.checker)
+	require.NoError(t, err)
+	require.Equal(t, 1, scoreOf(t, again.Data, "watch-next", "cy"), "and he may mark again")
+}
+
+// TestAWatchBeforeTheFirstDealIsRefusedByItsReason: each refusal on a fresh
+// request, by the error that names why, and none rolls anything.
+func TestAWatchBeforeTheFirstDealIsRefusedByItsReason(t *testing.T) {
+	w, data := undealt(t)
+	marked, err := watchAs(data, "ana", w.checker)
+	require.NoError(t, err, "positive first: a seated player's watch is taken")
+	calls := w.checker.calls()
+
+	_, err = watchAs(data, "zed", w.checker)
+	require.ErrorIs(t, err, tableplay.ErrNotSeated, "a stranger is not seated")
+	_, err = watchAs(data, "guard-a", w.checker)
+	require.ErrorIs(t, err, tableplay.ErrGuardSeat, "a guard has no screen")
+	_, err = watchAs(marked.Data, "ana", w.checker)
+	require.ErrorIs(t, err, tableplay.ErrAlreadyWatching, "once")
+	require.Equal(t, calls, w.checker.calls(), "every refusal comes before any roll")
+}
+
+// TestTheMarkBeforeTheFirstDealIsTheMarkersAlone: pressing it changes no other
+// viewer's view of the table, the whole truth included.
+func TestTheMarkBeforeTheFirstDealIsTheMarkersAlone(t *testing.T) {
+	w, data := undealt(t)
+	marked, err := watchAs(data, "ana", w.checker)
+	require.NoError(t, err)
+	mine, err := tableplay.ViewFor(marked.Data, "ana", allKinds)
+	require.NoError(t, err)
+	require.True(t, mine.WatchingNext, "positive first: my own view carries it")
+	for _, viewer := range []string{"bo", "guard-a", "zed", ""} {
+		before, err := tableplay.ViewFor(data, viewer, allKinds)
+		require.NoError(t, err)
+		after, err := tableplay.ViewFor(marked.Data, viewer, allKinds)
+		require.NoError(t, err)
+		require.False(t, after.WatchingNext, "viewer %q", viewer)
+		require.Equal(t, marshal(t, before), marshal(t, after), "viewer %q sees the table as before ana pressed it", viewer)
+	}
+	whole, err := tableplay.ViewOf(marked.Data, allKinds)
+	require.NoError(t, err)
+	require.False(t, whole.WatchingNext)
+}
+
+// TestASittingSavedBeforeThisBuildHoldsNoGameAndDealsTheSameBytes: a sitting a
+// build before this one saved, with seats taken and nothing dealt, holds no game;
+// it loads, is viewed, and deals to the very bytes the new sitting deals to
+// (the game's seated order is the same), and a Sit on it makes the game.
+func TestASittingSavedBeforeThisBuildHoldsNoGameAndDealsTheSameBytes(t *testing.T) {
+	w, data := undealt(t)
+	older := marshalRoundTrip(t, data)
+	older.Play.Game = nil
+	require.NotNil(t, data.Play.Game, "positive first: the new one holds a game")
+	_, err := tableplay.ViewOf(older, allKinds)
+	require.NoError(t, err, "the older one loads")
+
+	fromOlder, err := dealNext(w, older, w.teller)
+	require.NoError(t, err, "and plays")
+	w2, _ := undealt(t)
+	fromNew, err := dealNext(w2, data, w2.teller)
+	require.NoError(t, err)
+	require.Equal(t, marshal(t, fromOlder.Data), marshal(t, fromNew.Data), "the deal makes the same sitting from either")
+
+	sat, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: older, Member: "cy"})
+	require.NoError(t, err)
+	require.NotNil(t, sat.Data.Play.Game, "a Sit on it makes the game")
+	require.True(t, offersWatch(t, sat.Data, "ana"), "and every seat holds his mark then")
+}
