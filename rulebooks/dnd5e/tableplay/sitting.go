@@ -90,14 +90,14 @@ func openTable(d SittingData) (*handplay.Table, error) {
 	// A GAME DEALT BEFORE THE TABLE COUNTED EACH SEAT'S ROLLS holds no `rolls`
 	// score, and a guard's go held across moves needs it: it is refused by name.
 	// An authored game is its author's, and holds only the scores it defines.
-	if d.Play.Game != nil && d.Settings.Game.Authored == nil {
+	if d.Play.Game != nil && !d.Settings.Game.pieceless() {
 		if _, ok := d.Play.Game.PerPlayer[scoreRolls]; !ok {
 			return nil, invalidData("the sitting is in the old shape, with a game dealt before the table counted each seat's rolls (it holds no %q score); the game's scores are the one record of it, and it is not migrated", scoreRolls)
 		}
 	}
 	// A GAME DEALT BEFORE THE TABLE KEPT A MARK TO WATCH THE NEXT HAND holds no
 	// `watch-next` score: refused by name too, as the one above (rpg-project#1640).
-	if d.Play.Game != nil && d.Settings.Game.Authored == nil {
+	if d.Play.Game != nil && !d.Settings.Game.pieceless() {
 		if _, ok := d.Play.Game.PerPlayer[scoreWatchNext]; !ok {
 			return nil, invalidData("the sitting is in the old shape, with a game dealt before the table kept each seat's mark to watch the next hand (it holds no %q score); the game's scores are the one record of it, and it is not migrated", scoreWatchNext)
 		}

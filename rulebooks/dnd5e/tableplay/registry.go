@@ -70,7 +70,7 @@ func checkKinds(s Settings, host kindLister) error {
 
 		return nil
 	}
-	for _, k := range requiredKinds(s.Game.Authored != nil) {
+	for _, k := range requiredKinds(s.Game.pieceless()) {
 		if err := need(k.Kind, k.Changes, "the table's own rule ("+whereRequired[k.Kind]+")"); err != nil {
 			return err
 		}

@@ -150,7 +150,7 @@ func playableIn(settings Settings, rules handplay.Rules, move string) (game.Move
 	if def.Ask == nil {
 		return game.Move{}, fmt.Errorf("%w: %q asks nothing, and Play makes a move that asks", ErrNotPlayable, move)
 	}
-	if settings.Game.Authored == nil {
+	if !settings.Game.pieceless() {
 		return game.Move{}, fmt.Errorf("%w: %q asks %s %s, which the dice table's own verb answers", ErrNotPlayable, move, def.Ask.Kind, def.Ask.Body)
 	}
 

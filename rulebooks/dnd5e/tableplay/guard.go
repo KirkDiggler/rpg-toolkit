@@ -118,7 +118,7 @@ func (w *work) finish(ctx context.Context, roller Roller) error {
 // THE ORDER OF DRAWS: roll, then each ask (see teller.go); the draws now fall
 // in several moves, in the order they always had.
 func (w *work) playOn(ctx context.Context, roller Roller) error {
-	if w.data.Settings.Game.Authored != nil {
+	if w.data.Settings.Game.pieceless() {
 		return w.playAuthored(ctx)
 	}
 	rules := w.data.Settings.Game.Rules

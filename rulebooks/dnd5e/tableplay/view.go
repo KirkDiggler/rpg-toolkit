@@ -392,7 +392,7 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 		move := OfferedMove{Name: name, Sends: name}
 		// A MOVE OF AN AUTHORED GAME that Play can make is sent as Play, the one
 		// verb that makes it (the same reading Play accepts it by).
-		if _, err := playableMove(data.Settings, name); data.Settings.Game.Authored != nil && err == nil {
+		if _, err := playableMove(data.Settings, name); data.Settings.Game.pieceless() && err == nil {
 			move.Sends = movePlay
 		}
 		if cheat, ok := cheatNamed(data.Settings.Game, name); ok && turnsAFace(rules, name) {

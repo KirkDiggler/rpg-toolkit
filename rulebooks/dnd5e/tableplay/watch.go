@@ -374,6 +374,16 @@ func allowedCheats(settings Settings) []Cheat {
 		return nil
 	}
 	var out []Cheat
+	if settings.Game.Cup {
+		// A table plays its game as written: every face-turning move it has.
+		for _, c := range settings.Game.Cheats {
+			if turnsAFace(rules, c.Name) {
+				out = append(out, c)
+			}
+		}
+
+		return out
+	}
 	for _, name := range settings.Cheats {
 		for _, c := range settings.Game.Cheats {
 			if c.Name == name && turnsAFace(rules, c.Name) {

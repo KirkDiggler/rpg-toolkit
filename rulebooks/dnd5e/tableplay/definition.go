@@ -87,6 +87,9 @@ func engineAt(at time.Time) time.Time {
 // The cup's wait is 0 (ruling A): the beat stays the table's rule on a
 // player's own Show, judged on Cup.RolledAt, and a guard's nudge ([PlayOn]).
 func rulesOf(s Settings) (handplay.Rules, error) {
+	if s.Game.Cup {
+		return cupRules(s)
+	}
 	if s.Game.Authored != nil {
 		return authoredRules(s)
 	}
@@ -231,6 +234,23 @@ func authoredRules(s Settings) (handplay.Rules, error) {
 		return handplay.Rules{}, fmt.Errorf("%w: authored game %q keeps pieces, and no verb plays a piece move of an authored game until the piece verbs are generic",
 			ErrBadSettings, s.Game.ID)
 	}
+	return rules, nil
+}
+
+// cupRules is the written game of pieces the table plays by its cup rules, a
+// copy of it, once it passes its own check. The table plays it as it stands.
+func cupRules(s Settings) (handplay.Rules, error) {
+	if s.Game.Authored == nil {
+		return handplay.Rules{}, fmt.Errorf("%w: game %q is a game of pieces and holds none", ErrBadSettings, s.Game.ID)
+	}
+	rules := s.Game.Authored.Clone()
+	if err := rules.Check(); err != nil {
+		return handplay.Rules{}, fmt.Errorf("%w: written game %q: %w", ErrBadSettings, s.Game.ID, err)
+	}
+	if err := checkPotEnds(rules, s.Game.ID); err != nil {
+		return handplay.Rules{}, err
+	}
+
 	return rules, nil
 }
 
