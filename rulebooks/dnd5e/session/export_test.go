@@ -242,6 +242,18 @@ func SheetFactsForTest(ctx context.Context, m *Manager, sessionID, member string
 	return sheetsBeside(scope.standing).readFacts(encounter.MemberID(member))
 }
 
+// PerceivedGiverForTest is the giver a landing would name to the creature: the
+// member only when the creature could perceive them, else empty
+// (rpg-project#1656). A read: nothing is written.
+func PerceivedGiverForTest(ctx context.Context, m *Manager, sessionID, creature, giver string) (string, error) {
+	scope, err := m.openForWrite(ctx, sessionID)
+	if err != nil {
+		return "", err
+	}
+
+	return string(m.perceivedGiver(scope, encounter.MemberID(creature), giver)), nil
+}
+
 // The door's own asks, for the session's door tests (the table no longer
 // carries them: it asks the host by kind).
 type (

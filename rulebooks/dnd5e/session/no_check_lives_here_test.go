@@ -116,6 +116,12 @@ var conditionReaders = map[string]bool{
 	// and runs nothing, decides no rule, and the seam only hands it to a host
 	// to pass to the content loader.
 	"StatusNames": true,
+	// LoadJSON decodes one stored condition blob into its value, bus-free: nothing is
+	// subscribed, attached or run. The status landing (rpg-project#1656) reads the
+	// ref and the origin a stored condition names, to tell what a monster holds
+	// before and after a verb; it is the same decode HeldAddresses makes, and it
+	// holds, builds-for-use and decides no rule.
+	"LoadJSON": true,
 }
 
 // checkMachinery are the entries in the rulebook's events package that stand a

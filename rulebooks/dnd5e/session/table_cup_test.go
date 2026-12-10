@@ -254,3 +254,21 @@ func TestTheMoversOwnViewComesBackFromAMove(t *testing.T) {
 	require.True(t, theirs.UnderCup, "another seat's move shows her roll under the cup")
 	require.Empty(t, theirs.Rolled, "and not the faces")
 }
+
+// A PLAY WITH NO TIME IS REFUSED like a roll or a show (review gap on
+// rpg-toolkit#2914): a game's own move stamps the host's clock too. Positive
+// first: with a time the refusal, whatever it is, is not about time. (Mutant,
+// run: `play` removed from needsATime fails the second assertion.)
+func TestAPlayWithNoTimeIsRefused(t *testing.T) {
+	const noTime = "table move: that move cannot be made at this table now: The table has no time for this move."
+	s := newTableScene(t)
+	with := func(at time.Time) error {
+		_, err := s.mgr.TableMove(context.Background(), &session.TableMoveInput{
+			Session: "sess", Member: "alice", Table: messHall, Kind: session.TableMovePlay, Move: "no-such-move", At: at})
+
+		return err
+	}
+	require.Error(t, with(s.now), "positive first: with a time it is refused for another reason")
+	require.NotContains(t, with(s.now).Error(), noTime)
+	refusedWith(t, with(time.Time{}), session.ErrBadTableMove, noTime)
+}

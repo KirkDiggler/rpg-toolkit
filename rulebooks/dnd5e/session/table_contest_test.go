@@ -294,9 +294,22 @@ func playContests(t *testing.T, seed int64, reloads bool) []string {
 
 func TestAWholeContestIsTheSameWithASaveAndReloadAfterEveryStep(t *testing.T) {
 	for _, seed := range []int64{2} {
-		plain := playContests(t, seed, false)
+		// The two runs are independent scenes over their own stores, so they are
+		// played side by side: the test costs one run's time, not two (about 6.5 s
+		// under -race when they ran one after the other). Each subtest is parallel
+		// inside this group, which returns only when both are done.
+		var plain, reloaded []string
+		t.Run("played", func(t *testing.T) {
+			t.Run("plain", func(t *testing.T) {
+				t.Parallel()
+				plain = playContests(t, seed, false)
+			})
+			t.Run("reloaded", func(t *testing.T) {
+				t.Parallel()
+				reloaded = playContests(t, seed, true)
+			})
+		})
 		require.Greater(t, len(plain), 8, "positive first: seed %d played a real run", seed)
-		reloaded := playContests(t, seed, true)
 		require.Equal(t, plain, reloaded, "seed %d: a reload after every step changes nothing", seed)
 	}
 }
