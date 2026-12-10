@@ -405,7 +405,7 @@ func compiledCheats(cheats []CheatSpec) []CompiledCheat {
 // builtinGames are the words `builtin:` takes. PLACEHOLDERS OF OURS
 // (rpg-project#1658); the session pins that the toolkit knows each
 // (tableplay.BuiltinGames), because this package imports no rulebook.
-var builtinGames = []string{"drinking-contest"}
+var builtinGames = []string{"drinking-contest", "liars-toast"}
 
 // builtinValues judges `builtin:` and `gives:` of one game: a word the toolkit
 // ships, no dice key beside it, and a status this site declares.

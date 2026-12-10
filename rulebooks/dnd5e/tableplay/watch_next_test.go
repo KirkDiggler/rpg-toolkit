@@ -60,9 +60,13 @@ func TestWatchBetweenHandsMarksTheNextHand(t *testing.T) {
 	require.ErrorIs(t, err, tableplay.ErrNotSeated)
 	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "cy"})
 	require.NoError(t, err)
-	_, err = watchAs(late.Data, "cy", w.checker)
-	require.ErrorIs(t, err, tableplay.ErrNoHand, "cy has not sat at the game, which holds no mark for him")
 	require.Equal(t, calls, w.checker.calls(), "every refusal comes before any roll")
+	// A NEWCOMER MAY MARK TOO (rpg-project#1664; this was ErrNoHand): Sit seats him at
+	// the game, so it holds his mark. It rolls nothing.
+	newcomer, err := watchAs(late.Data, "cy", w.checker)
+	require.NoError(t, err, "cy sat at the game when he sat at the table")
+	require.Equal(t, 1, scoreOf(t, newcomer.Data, "watch-next", "cy"))
+	require.Equal(t, calls, w.checker.calls(), "and marking rolls nothing")
 }
 
 func offersWatch(t *testing.T, data tableplay.SittingData, viewer string) bool {
@@ -93,7 +97,7 @@ func TestWatchBetweenHandsIsOffered(t *testing.T) {
 	require.False(t, offersWatch(t, data, ""))
 	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "cy"})
 	require.NoError(t, err)
-	require.False(t, offersWatch(t, late.Data, "cy"), "the verb refuses a seat the game holds no mark for, so it is not offered")
+	require.True(t, offersWatch(t, late.Data, "cy"), "a newcomer is seated at the game too (rpg-project#1664; this was not offered), and the verb takes it")
 	require.True(t, offersWatch(t, late.Data, "ana"))
 
 	out, err := tableplay.SitOut(ctx(), &tableplay.SitOutInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "bo"})
@@ -423,4 +427,20 @@ func TestAPlayerWhoLeavesLosesHisMark(t *testing.T) {
 	mine, err := tableplay.ViewFor(back.Data, "ana", allKinds)
 	require.NoError(t, err)
 	require.False(t, mine.WatchingNext)
+}
+
+// TestANewcomerSeatedBetweenHandsMayMarkHisWatch: "offered to every seated
+// player" (rpg-project#1640). A member who sat after the last deal has not been
+// in a hand, so the game must still hold a `watch-next` for him; he is offered
+// Watch, may press it, and has it rolled when he is dealt into a hand.
+func TestANewcomerSeatedBetweenHandsMayMarkHisWatch(t *testing.T) {
+	w, data := betweenHands(t)
+	late, err := tableplay.Sit(ctx(), &tableplay.SitInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "cy"})
+	require.NoError(t, err)
+	require.True(t, offersWatch(t, late.Data, "ana"), "positive first: a seat that has played is offered it")
+
+	require.True(t, offersWatch(t, late.Data, "cy"), "the newcomer is offered it too")
+	marked, err := watchAs(late.Data, "cy", w.checker)
+	require.NoError(t, err, "and what is offered is accepted")
+	require.Equal(t, 1, scoreOf(t, marked.Data, "watch-next", "cy"))
 }

@@ -178,6 +178,14 @@ func load(data SittingData) (*work, error) {
 
 // save writes the table back into the copy and returns it.
 func (w *work) save() SittingData {
+	// A HAND THAT HAS ENDED seats every table seat at the game, so a seat taken
+	// while it was open (and so not seated by Sit) holds his scores, and may mark
+	// his watch for the next hand, without waiting for someone else to sit. Nothing
+	// is seated before a game exists (the first Sit makes it). A seating that fails
+	// leaves him unseated, as before this was done: he is then not offered Watch.
+	if !w.handOpen() {
+		_ = w.seatTable(false)
+	}
 	if !w.handOpen() {
 		// no hand is open, so nothing is under the cup, watched or turned.
 		w.data.Cup = nil
@@ -185,6 +193,21 @@ func (w *work) save() SittingData {
 	}
 	w.data.Play = w.table.ToDataBetweenHands()
 	return w.data
+}
+
+// seatTable seats every table seat at the game with no hand open, in seat order.
+// With create false it does nothing before a game exists.
+func (w *work) seatTable(create bool) error {
+	if _, err := w.table.Next(); err != nil && !create {
+		return nil
+	}
+	for _, seat := range w.data.Seats {
+		if _, err := w.table.Seat(&handplay.SeatInput{Player: seat}); err != nil {
+			return fmt.Errorf("tableplay: %w", err)
+		}
+	}
+
+	return nil
 }
 
 // handOpen reports whether a hand is open.
@@ -327,7 +350,9 @@ type SitOutput struct {
 }
 
 // Sit seats a player at the next seat. It is allowed while a hand is open; the
-// new seat is not in that hand. It returns ErrNilInput, ErrAlreadySeated when
+// new seat is not in that hand. With no hand open he is also seated at the game
+// (every seat is, in seat order), so he may mark his watch before his first deal.
+// It returns ErrNilInput, ErrAlreadySeated when
 // the member holds a seat (a guard's included), and ErrTableFull when eight
 // seats are taken. Steps: sat.
 func Sit(ctx context.Context, in *SitInput) (*SitOutput, error) {
@@ -354,6 +379,18 @@ func Sit(ctx context.Context, in *SitInput) (*SitOutput, error) {
 		return nil, fmt.Errorf("%w: %d seats taken", ErrTableFull, maxSeats)
 	}
 	w.data.Seats = append(w.data.Seats, core.EntityID(in.Member))
+	// SEATED AT THE GAME TOO when no hand is open, so he holds his scores (a mark
+	// to watch) before his first deal. Every table seat is seated, in seat order
+	// (the guards' first; a seat the game holds is a no-op), so the game's `seated`
+	// list and per-player scores also hold seats that the first deal does not deal
+	// into (one sitting out, one with no coin, one who sat and left): the game
+	// cannot unseat. What a player sees and the order of play do not move. Mid-hand
+	// a Sit seats him at the game when that hand ends (see [work.save]).
+	if !w.handOpen() {
+		if err := w.seatTable(true); err != nil {
+			return nil, err
+		}
+	}
 	sat := []handplay.Event{{Kind: eventSeatTaken, Seat: core.EntityID(in.Member)}}
 	if len(w.data.Seats) == 1 {
 		w.data.Button = core.EntityID(in.Member)
