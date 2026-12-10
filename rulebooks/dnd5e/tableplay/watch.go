@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -201,8 +202,13 @@ func (w *work) watchMarked(ctx context.Context) error {
 type TurnInput struct {
 	Data   SittingData
 	Member string
-	Index  int
-	Face   int
+
+	// Move is the face-turning move to make, by its name. Empty makes the one
+	// the table allows, when it allows exactly one; with two or more it is
+	// refused (ErrNotOffered), naming them.
+	Move  string
+	Index int
+	Face  int
 
 	// Teller tells each guard who beat the cheat who turned (caught). Nil
 	// tells nobody.
@@ -259,7 +265,11 @@ func Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) {
 		return nil, fmt.Errorf("%w: %s", ErrNoCup, in.Member)
 	}
 	w.teller = in.Teller
-	if err := w.cheat(ctx, in.Member, in.Index, in.Face); err != nil {
+	chosen, err := w.cheatNamed(in.Move)
+	if err != nil {
+		return nil, err
+	}
+	if err := w.cheatMade(ctx, in.Member, chosen, in.Index, in.Face); err != nil {
 		return nil, err
 	}
 
@@ -353,6 +363,49 @@ func (w *work) compare(ctx context.Context, turner string, total int) ([]SeatSco
 	return scores, beaten, nil
 }
 
+// allowedCheats is every cheat the table allows, in the order it lists them:
+// the face-turning moves a seat may make.
+func allowedCheats(settings Settings) []Cheat {
+	var out []Cheat
+	for _, name := range settings.Cheats {
+		for _, c := range settings.Game.Cheats {
+			if c.Name == name && c.Kind == cheatKindTurn {
+				out = append(out, c)
+			}
+		}
+	}
+
+	return out
+}
+
+// cheatNamed is the face-turning move a Turn names: ErrCheatNotAllowed when the
+// table allows none by that name, and with no name the one it allows, or
+// ErrNotOffered naming them when it allows two or more.
+func (w *work) cheatNamed(move string) (Cheat, error) {
+	allowed := allowedCheats(w.data.Settings)
+	if move != "" {
+		for _, c := range allowed {
+			if c.Name == move {
+				return c, nil
+			}
+		}
+
+		return Cheat{}, fmt.Errorf("%w: %s", ErrCheatNotAllowed, move)
+	}
+	switch len(allowed) {
+	case 0:
+		return Cheat{}, fmt.Errorf("%w: %s", ErrCheatNotAllowed, cheatKindTurn)
+	case 1:
+		return allowed[0], nil
+	}
+	names := make([]string, len(allowed))
+	for i, c := range allowed {
+		names[i] = c.Name
+	}
+
+	return Cheat{}, fmt.Errorf("%w: %d moves turn a face (%s): name one", ErrNotOffered, len(allowed), strings.Join(names, ", "))
+}
+
 // allowedCheat is the first cheat the table allows, and whether it allows one.
 func allowedCheat(settings Settings) (Cheat, bool) {
 	for _, name := range settings.Cheats {
@@ -380,7 +433,7 @@ func (w *work) watch(ctx context.Context, member string) error {
 		return fmt.Errorf("%w: %s", ErrAlreadyWatching, member)
 	}
 	ask := &skillRoll{Member: member, Skill: "perception"}
-	made, err := w.made(member)
+	made, err := w.madeAny(member)
 	if err != nil {
 		return err
 	}
@@ -440,39 +493,44 @@ func watching(table *handplay.Table, member string) bool {
 	return table.Made(core.EntityID(member), moveWatch)
 }
 
-// mayCheat is the table's refusal of a cheat before any piece moves, in the
-// order a verb gives them: the table must allow a cheat (ErrCheatNotAllowed),
-// and the seat must have a use left of it this hand (ErrAlreadyTurned). It
-// returns the cheat and how many the seat has made this hand.
-func (w *work) mayCheat(member string) (Cheat, int, error) {
-	cheat, allowed := allowedCheat(w.data.Settings)
-	if !allowed {
-		return Cheat{}, 0, fmt.Errorf("%w: %s", ErrCheatNotAllowed, cheatKindTurn)
-	}
-	made, err := w.made(member)
+// mayCheat is the table's refusal of a cheat before any piece moves: the seat
+// must have a use left of this move this hand (ErrAlreadyTurned; the table
+// allowing it is judged by the caller). It returns how many the seat has made.
+func (w *work) mayCheat(member string, cheat Cheat) (int, error) {
+	made, err := w.made(member, cheat)
 	if err != nil {
-		return Cheat{}, 0, err
+		return 0, err
 	}
-	if cheat.UsesPerHand > 0 && made >= cheat.UsesPerHand {
-		return Cheat{}, 0, fmt.Errorf("%w: %s", ErrAlreadyTurned, member)
+	if limit := w.usesOf(cheat.Name); limit > 0 && made >= limit {
+		return 0, fmt.Errorf("%w: %s", ErrAlreadyTurned, member)
 	}
 
-	return cheat, made, nil
+	return made, nil
 }
 
-// made is how many cheats the seat has made this hand: the game's own
-// `<name>-made` count, none when the table allows no cheat.
-func (w *work) made(member string) (int, error) {
-	cheat, allowed := allowedCheat(w.data.Settings)
-	if !allowed {
-		return 0, nil
-	}
+// made is how many times the seat has made this move this hand: the game's own
+// `<name>-made` count.
+func (w *work) made(member string, cheat Cheat) (int, error) {
 	n, err := w.table.Score(madeScore(cheat.Name), core.EntityID(member))
 	if err != nil {
 		return 0, fmt.Errorf("tableplay: %w", err)
 	}
 
 	return n, nil
+}
+
+// madeAny is how many times the seat has made any face-turning move this hand.
+func (w *work) madeAny(member string) (int, error) {
+	total := 0
+	for _, c := range allowedCheats(w.data.Settings) {
+		n, err := w.made(member, c)
+		if err != nil {
+			return 0, err
+		}
+		total += n
+	}
+
+	return total, nil
 }
 
 // standing is the seat's watch roll this hand as the Checker's Worsen takes
@@ -503,7 +561,18 @@ func (w *work) standing(member string) (Score, bool, error) {
 // refusal comes before any roll and any move. WHO CHOOSES: the caller picks
 // the die and the face; a guard's caller turns a refusal into no turn.
 func (w *work) cheat(ctx context.Context, member string, index, face int) error {
-	cheat, turnsSoFar, err := w.mayCheat(member)
+	cheat, allowed := allowedCheat(w.data.Settings)
+	if !allowed {
+		return fmt.Errorf("%w: %s", ErrCheatNotAllowed, cheatKindTurn)
+	}
+
+	return w.cheatMade(ctx, member, cheat, index, face)
+}
+
+// cheatMade is [work.cheat] for the move named: the one path a Turn that names
+// its move takes, and the first allowed cheat takes through cheat.
+func (w *work) cheatMade(ctx context.Context, member string, cheat Cheat, index, face int) error {
+	turnsSoFar, err := w.mayCheat(member, cheat)
 	if err != nil {
 		return err
 	}
@@ -511,7 +580,7 @@ func (w *work) cheat(ctx context.Context, member string, index, face int) error 
 	if skill == "" {
 		skill = defaultCheatSkill
 	}
-	if err := w.checkTurn(member, index, face); err != nil {
+	if err := w.checkTurn(member, cheat.Name, index, face); err != nil {
 		return err
 	}
 	can, err := w.canPayUse(ctx, member, cheat)
@@ -561,7 +630,7 @@ func (w *work) cheat(ctx context.Context, member string, index, face int) error 
 
 	return w.tellTurn(ctx, member, roll.Total, Step{
 		Kind: StepTurned, Seat: member, Told: []string{member},
-		From: set, To: face, Die: index + 1, Roll: slices.Clone(roll.Roll),
+		From: set.From, To: set.To, Die: set.Index + 1, Roll: slices.Clone(roll.Roll),
 	})
 }
 
@@ -577,11 +646,12 @@ func (w *work) cheat(ctx context.Context, member string, index, face int) error 
 // the guard has none left this hand, the Door will not pay for one, or there is nothing to improve; those are
 // no error. A turn that needs a Checker and was given none is ErrNilInput.
 func (w *work) turnWorst(ctx context.Context, guard string) (turned bool, why string, err error) {
-	if _, _, err := w.mayCheat(guard); err != nil {
-		switch {
-		case errors.Is(err, ErrCheatNotAllowed):
-			return false, "the table allows no turn", nil
-		case errors.Is(err, ErrAlreadyTurned):
+	cheat, allowed := allowedCheat(w.data.Settings)
+	if !allowed {
+		return false, "the table allows no turn", nil
+	}
+	if _, err := w.mayCheat(guard, cheat); err != nil {
+		if errors.Is(err, ErrAlreadyTurned) {
 			return false, "no turn is left this hand", nil
 		}
 
@@ -598,7 +668,7 @@ func (w *work) turnWorst(ctx context.Context, guard string) (turned bool, why st
 	if !w.canRead() {
 		return false, "", fmt.Errorf("%w: guard %s turns a die, and no Checker was given", ErrNilInput, guard)
 	}
-	if err := w.cheat(ctx, guard, index, face); err != nil {
+	if err := w.cheatMade(ctx, guard, cheat, index, face); err != nil {
 		var wont *doorWontPay
 		if errors.As(err, &wont) {
 			return false, "the Door will not pay for a turn", nil
@@ -644,19 +714,20 @@ func worstToBest(rules tablegame.Rules, rolled []int) (index, face int, ok bool)
 
 // openAsk makes the move of the game that opens an ask: a watch, or a cheat's
 // turn of a die, which the game carries out on the dice before it asks. It
-// returns the face the die showed before, for a turn (0 for a watch).
-func (w *work) openAsk(in *handplay.MoveInput) (from int, err error) {
+// returns the game's own account of a turn (the die turned, the face it showed
+// before and the face it was turned to; the zero event for a watch).
+func (w *work) openAsk(in *handplay.MoveInput) (set handplay.Event, err error) {
 	out, err := w.move(in)
 	if err != nil {
-		return 0, err
+		return handplay.Event{}, err
 	}
 	for _, e := range out.Events {
 		if e.Kind == handplay.FaceSet {
-			from = e.From
+			set = e
 		}
 	}
 
-	return from, w.record(out.Events, "")
+	return set, w.record(out.Events, "")
 }
 
 // answerAsk gives the game the number the checker rolled for the ask it opened.
@@ -709,7 +780,7 @@ func turnTargets(hand *handplay.HandView, member string, sides int) (pieces, fac
 
 // checkTurn refuses a turn of a die that is not under the cup, or to a face the
 // die does not have, in the table's own words.
-func (w *work) checkTurn(member string, index, face int) error {
+func (w *work) checkTurn(member, move string, index, face int) error {
 	hand, err := w.hand()
 	if err != nil {
 		return err
@@ -721,6 +792,11 @@ func (w *work) checkTurn(member string, index, face int) error {
 	}
 	if !slices.Contains(faces, face) {
 		return fmt.Errorf("tableplay: %w: %d is outside 1..%d", tablegame.ErrBadFace, face, sides)
+	}
+	// the move's own rule: its die and the faces it turns to, judged before
+	// anything is paid or rolled.
+	if _, _, err := w.table.TurnOf(core.EntityID(member), move, index, face); err != nil {
+		return oldName(err)
 	}
 
 	return nil

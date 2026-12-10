@@ -114,6 +114,21 @@ func (b *gameBudget) SpendPool(key coreResources.ResourceKey, n int) {
 	}
 }
 
+// usesOf is how many uses a seat holds of the move at the start of a hand: the
+// start of the game's own `<name>-uses` score, which is what the move's rules
+// were built with (rulesOf is the one place a cheat's limit is read). 0 when the
+// game holds no such score: the move is not paid for and has no limit.
+func (w *work) usesOf(move string) int {
+	name := usesScore(move)
+	for _, def := range w.table.ScoreDefs() {
+		if def.Name == name {
+			return def.Start
+		}
+	}
+
+	return 0
+}
+
 // useRequest is the payment of one use of a cheat: its own `<name>-uses` pool,
 // one point, with the game's budget to spend it from.
 func (w *work) useRequest(member string, cheat Cheat) (*Request, *gameBudget, error) {
@@ -139,7 +154,7 @@ func (e *doorWontPay) Unwrap() error { return ErrCannotPay }
 // canPayUse asks the Door whether it would pay one use of a cheat, before any
 // piece moves. A cheat with no limit costs nothing and is always paid for.
 func (w *work) canPayUse(ctx context.Context, member string, cheat Cheat) (bool, error) {
-	if cheat.UsesPerHand <= 0 {
+	if w.usesOf(cheat.Name) <= 0 {
 		return true, nil
 	}
 	ask, budget, err := w.useRequest(member, cheat)
@@ -170,7 +185,7 @@ func (w *work) canPayUse(ctx context.Context, member string, cheat Cheat) (bool,
 // budget alone would leave the record of turns and the game's score
 // disagreeing. A refusal is ErrCannotPay wrapping the host's reason.
 func (w *work) payUse(ctx context.Context, member string, cheat Cheat) error {
-	if cheat.UsesPerHand <= 0 {
+	if w.usesOf(cheat.Name) <= 0 {
 		return nil
 	}
 	ask, budget, err := w.useRequest(member, cheat)
