@@ -176,3 +176,11 @@ func (s *statusSuite) endApplication(w *world, application string) {
 	}
 	s.Require().Fail("the application has no coordinator on B")
 }
+
+// AN ID OF FOUR PARTS is said by its last part in a status's sentence too.
+func (s *statusSuite) TestAStatusSaysAnIdOfFourPartsByItsLastPart() {
+	said, err := status.Say(&status.SayInput{AllowUnreleased: true, ID: "tipsy",
+		Status: json.RawMessage(`{"name":"Tipsy","changes":[{"body_does":"dnd5e:activities:sway:fast"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`)})
+	s.Require().NoError(err)
+	s.Equal("Tipsy: its body does fast. It ends at the next rest. A second giving is ignored.", said.Sentence)
+}

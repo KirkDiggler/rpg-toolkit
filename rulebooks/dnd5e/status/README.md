@@ -361,7 +361,7 @@ what to look for, and which story shows it happening.
 - A difficulty an author sets for concentration: it is always 10 or half the
   damage, the higher. The word is held back.
 - An ending about the receiver of a status kept up by its giver.
-- Anything above the rules reading how a creature is seen: the sheet answers (`Character.SeenAs`: the body does the one thing given last, the earlier one plays again when it ends, and everything drawn is drawn, each once, naming the statuses), and the bench asks it. Carrying it to whoever sees the creature, a list of activities or visuals, and a body's walk are not built.
+- Anything above the rules reading how a creature is seen: the sheet answers (`Character.SeenAs` and `Monster.SeenAs`: the body does the one thing given last, the earlier one plays again when it ends, and everything drawn is drawn, each once, naming the statuses), and the bench asks it. Carrying it to whoever sees the creature, a list of activities or visuals, and a body's walk are not built.
 - Telling a saving throw asked on a hit that is not concentration. The
   resolution rolls it and does what its answer says, and keeps the roll on the
   hit's outcome; nothing tells it to players. A status that a hit's save ends is

@@ -896,7 +896,7 @@ func seenAs(who string) step {
 		b.askedSeen = true
 		seen, err := b.sheets[who].SeenAs()
 		require.NoError(b.t, err)
-		last := func(id string) string { return id[strings.LastIndex(id, ":")+1:] }
+		last := dndfx.SeenWords
 		b.say(0, "The bench asks %s's sheet how %s is seen.", who, who)
 		if len(seen.Body) == 0 && len(seen.Drawn) == 0 {
 			b.say(1, "%s is seen as nothing.", who)

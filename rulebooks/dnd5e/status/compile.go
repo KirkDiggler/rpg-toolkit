@@ -10,11 +10,10 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-
-	"github.com/KirkDiggler/rpg-toolkit/core"
 	"slices"
 	"strings"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 )

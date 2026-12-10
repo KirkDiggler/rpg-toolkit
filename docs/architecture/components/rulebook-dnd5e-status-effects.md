@@ -66,7 +66,7 @@ Each term is explained once, with the type that carries it.
 | **A receiver's record (recipient)** | See above | `conditions.LinkedCondition` with role `LinkedRecipient` |
 | **Keeper** | The member who holds the giving's own record of a status kept up by its giver | `Display.Keeper`, `status.CompileOutput.KeptByGiver` |
 | **Group** | A name a keeper keeps one giving of: a new giving of the group by the same keeper replaces the older. Concentration is the group `concentration`; another is claimed by the part kind `one_at_a_time`. Worked out from a record's parts, never saved | `effects.PartCapabilities.Group`, `LinkedCondition.group` in `conditions/linked_condition.go` |
-| **Seen as** | How a held status says its holder is seen: what the body does (one at a time; the status given last plays, and the earlier one plays again when it ends) or what is drawn on it (these stack, each once). A part that only answers a question, like `cannot` | `effects.KindSeenAs`, `conditions.SeenAs`, `Character.SeenAs` |
+| **Seen as** | How a held status says its holder is seen: what the body does (one at a time; the status given last plays, and the earlier one plays again when it ends) or what is drawn on it (these stack, each once). A part that only answers a question, like `cannot` | `effects.KindSeenAs`, `conditions.SeenAs`, `Character.SeenAs`, `Monster.SeenAs` |
 | **Held-back word** | A status word or value built in the rules and refused at sites until it is released | `status.HeldBack`, the list `heldBack` in `status/held_back.go` |
 | **Follow-up** | A question a held part appends to an event for the layer above to answer, such as a saving throw to roll | `events.FollowUp` |
 

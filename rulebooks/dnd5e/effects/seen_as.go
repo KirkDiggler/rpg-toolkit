@@ -63,18 +63,22 @@ func checkSeenRef(field, id, wantType, what string) error {
 		return fmt.Errorf("seen_as %s %q is not a ref of the form module:type:id", field, id)
 	}
 	if ref.Type != wantType {
-		return fmt.Errorf("seen_as %s %q is not %s: its type is %s", field, id, what, wantType)
+		return fmt.Errorf("seen_as %s %q is not %s: its type is %s, and %s's type is %s", field, id, what, ref.Type, what, wantType)
 	}
 	return nil
 }
 
-// seenWords is the id's last segment, which the words say it by.
-func seenWords(id string) string {
-	ref, err := core.ParseString(id)
-	if err != nil {
-		return id
+// SeenWords is the last part of an id, which every sentence says it by:
+// "drunken-sway" for dnd5e:activities:drunken-sway, and "fast" for an id of four
+// parts such as dnd5e:activities:sway:fast. One function, so the part, its
+// description, a status's sentence and a story say an id the same way.
+func SeenWords(id string) string {
+	for i := len(id) - 1; i >= 0; i-- {
+		if id[i] == ':' {
+			return id[i+1:]
+		}
 	}
-	return ref.ID
+	return id
 }
 
 func seenAsMeaning(raw jsontext.Value) (meaning, error) {
@@ -83,9 +87,9 @@ func seenAsMeaning(raw jsontext.Value) (meaning, error) {
 		return meaning{}, err
 	}
 	if params.Does != "" {
-		return meaning{domain: domainSeenAs, description: "Its holder's body does " + seenWords(params.Does) + "."}, nil
+		return meaning{domain: domainSeenAs, description: "Its holder's body does " + SeenWords(params.Does) + "."}, nil
 	}
-	return meaning{domain: domainSeenAs, description: "Drawn on its holder: " + seenWords(params.Drawn) + "."}, nil
+	return meaning{domain: domainSeenAs, description: "Drawn on its holder: " + SeenWords(params.Drawn) + "."}, nil
 }
 
 // checkSeenAs refuses anything but one valid kind: no amount and no guard.

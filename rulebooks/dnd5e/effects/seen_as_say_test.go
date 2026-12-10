@@ -32,3 +32,15 @@ func TestSeenAsDescriptionSaysWhatItSays(t *testing.T) {
 		})
 	}
 }
+
+// AN ID OF FOUR PARTS is said by its last part everywhere it is said: the part,
+// its description and the helper the status layer and the bench use.
+func (s *sayPartSuite) TestAnIdOfFourPartsIsSaidByItsLastPartEverywhere() {
+	const id = "dnd5e:activities:sway:fast"
+	s.Equal(SayPartOutput{Does: "its body does fast"}, s.sayFresh(partOf("p", KindSeenAs, `{"does":"`+id+`"}`)))
+
+	got, err := seenAsMeaning(json.RawMessage(`{"does":"` + id + `"}`))
+	s.Require().NoError(err)
+	s.Equal("Its holder's body does fast.", got.description)
+	s.Equal("fast", SeenWords(id))
+}

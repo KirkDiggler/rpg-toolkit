@@ -398,7 +398,7 @@ func saySeenAs(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
 		return SayPartOutput{}, err
 	}
 	if params.Does != "" {
-		return does("its body does " + seenWords(params.Does)), nil
+		return does("its body does " + SeenWords(params.Does)), nil
 	}
-	return does("drawn on it: " + seenWords(params.Drawn)), nil
+	return does("drawn on it: " + SeenWords(params.Drawn)), nil
 }
