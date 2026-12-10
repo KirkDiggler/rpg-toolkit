@@ -17,7 +17,7 @@ import (
 // refusal: the verb fails, and the guard is neither folded nor sent to his second
 // move (the review of S23d part 1).
 func TestAHostFaultOnWouldInAGuardsPickFailsTheVerb(t *testing.T) {
-	deal := func(fault bool) (*tableplay.DealOutput, error, *guardDeal) {
+	deal := func(fault bool) (*tableplay.DealOutput, *guardDeal, error) {
 		d := newGuardDeal(t, guardTable(t, "guard-a", twoMovesListed(contestMove, gulpMove)),
 			map[string][]int{"guard-a": {14}, "guard-b": {14}})
 		host := newRecordingHost(tableplay.HostOf(d.checker, openDoor(), d.statuses))
@@ -27,15 +27,15 @@ func TestAHostFaultOnWouldInAGuardsPickFailsTheVerb(t *testing.T) {
 		out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
 			Data: d.data, Member: "alice", Roller: newRoller(t), Host: host, Teller: d.teller,
 		})
-		return out, err, d
+		return out, d, err
 	}
 
-	out, err, d := deal(false)
+	out, d, err := deal(false)
 	require.NoError(t, err, "positive first: with no fault the guards make their moves")
 	require.NotEmpty(t, guardMoves(out))
 	require.NotEmpty(t, d.checker.asks)
 
-	out, err, d = deal(true)
+	out, d, err = deal(true)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "the store is down (placeholder)", "the host's own reason reaches the caller")
 	assert.NotErrorIs(t, err, tableplay.ErrRefused, "a fault is no refusal")
