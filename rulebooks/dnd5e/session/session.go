@@ -436,8 +436,6 @@ func (m *Manager) encounterDice() *diceSeam {
 }
 
 // log is the host's logger, or one that drops everything.
-//
-//nolint:unused // used by the next commit
 func (m *Manager) log() *slog.Logger {
 	if m.logger == nil {
 		return slog.New(slog.DiscardHandler)

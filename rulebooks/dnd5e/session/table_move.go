@@ -160,6 +160,17 @@ func (m *Manager) TableMove(ctx context.Context, in *TableMoveInput) (*TableMove
 	return m.tableMove(ctx, in, m.playTableMove)
 }
 
+// logFaults writes each fault the table handed back as ONE structured line at
+// error level: the kind of the change, the member it was for, the move and the
+// cause. THE CAUSE IS FOR THE HOST'S LOG AND NOBODY ELSE: the record carries only
+// the table's fixed sentence, and no act, story or read ever carries the error.
+func (m *Manager) logFaults(table string, faults []tableplay.Fault) {
+	for _, fault := range faults {
+		m.log().Error("table host fault",
+			"table", table, "kind", fault.Kind, "member", fault.Member, "move", fault.Move, "cause", fault.Err)
+	}
+}
+
 // contextFault is the first fault the table handed back that is a context
 // ending, or nil. THE SESSION'S DECISION ON A FAULT (rpg-project#1652): the table
 // has already written a fixed sentence and left the failed save standing, because
@@ -313,6 +324,7 @@ func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableV
 	if err := out.statuses.failure(); err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
+	m.logFaults(in.Table, out.faults)
 	if err := contextFault(out.faults); err != nil {
 		return nil, fmt.Errorf("table move: %w", err)
 	}
@@ -749,6 +761,7 @@ func (m *Manager) leaveTables(
 			if err := seams.statuses.failure(); err != nil {
 				return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 			}
+			m.logFaults(scope.data.Tables[i].Settings.ID, out.Faults)
 			if err := contextFault(out.Faults); err != nil {
 				return fmt.Errorf("%w: %v", ErrInvalidSession, err)
 			}
