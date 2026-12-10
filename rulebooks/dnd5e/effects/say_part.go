@@ -1,0 +1,306 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package effects
+
+import (
+	"encoding/json/jsontext"
+	"fmt"
+	"strconv"
+	"strings"
+
+	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	"github.com/KirkDiggler/rpg-toolkit/mechanics/effects/machine"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/contributions"
+)
+
+// SayPartInput names an authored declaration and its exact saved runtime, as
+// [InspectPartInput] does.
+type SayPartInput struct {
+	Declaration PartDeclaration
+	Snapshot    generic.Snapshot
+}
+
+// SayPartOutput is one part said in plain words. Each of the three is plain
+// words or empty.
+type SayPartOutput struct {
+	// Does is what the part does while the status is held ("disadvantage on
+	// attacks"). Empty for a part that only ends the status.
+	Does string
+	// Ends is what the part ends the status on ("at a rest"), written to follow
+	// the word "ends". Empty for a part that does not end it.
+	Ends string
+	// Left is what the part has left, for a part that keeps a count ("2 of its
+	// holder's turns left"). Empty for a part that keeps none.
+	Left string
+}
+
+// SayPart says one bound part in plain words, from its declaration and its
+// saved state. It refuses what [InspectPart] refuses, in the same way, and a
+// kind that has no words (which a test forbids) is refused, never skipped.
+func SayPart(in *SayPartInput) (*SayPartOutput, error) {
+	if in == nil {
+		return nil, fmt.Errorf("part saying is required")
+	}
+	info, err := InspectPart(&InspectPartInput{Declaration: in.Declaration, Snapshot: in.Snapshot})
+	if err != nil {
+		return nil, err
+	}
+	say, ok := sayTable[in.Declaration.Kind]
+	if !ok {
+		return nil, fmt.Errorf("effect part %q has no words", in.Declaration.Kind)
+	}
+	out, err := say(in.Declaration, info)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// sayTable is each kind's words. kindTable owns the kinds; a test walks it and
+// fails for a registered kind that is not here, or that says nothing.
+var sayTable = map[generic.KindName]func(PartDeclaration, *PartInfo) (SayPartOutput, error){
+	KindCombatActivity: sayActivity,
+	KindDamageBonus:    sayDamage,
+	KindResistance:     sayResistance,
+	KindAdvantage:      func(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) { return sayRollEdge(d) },
+	KindDisadvantage:   func(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) { return sayRollEdge(d) },
+	KindConcentration: func(PartDeclaration, *PartInfo) (SayPartOutput, error) {
+		return ends("when the one keeping it up lets go"), nil
+	},
+	KindDuration: sayDuration,
+	KindUntilEmpty: func(PartDeclaration, *PartInfo) (SayPartOutput, error) {
+		return ends("when the last one sharing it has left"), nil
+	},
+	KindLapse:           func(PartDeclaration, *PartInfo) (SayPartOutput, error) { return ends(lapseWords), nil },
+	KindEndOn:           sayEndOn,
+	KindRollModifier:    sayRollModifier,
+	KindHitPointMaximum: sayHitPointMaximum,
+	KindInitiativeBonus: sayInitiative,
+	KindCannot:          sayCannot,
+}
+
+// lapseWords says a lapse: the world counts the rounds, the part keeps no count.
+const lapseWords = "when its rounds are up (the world counts them; it keeps no count itself)"
+
+func does(words string) SayPartOutput { return SayPartOutput{Does: words} }
+func ends(words string) SayPartOutput { return SayPartOutput{Ends: words} }
+
+// sayEdge is the words of an advantage or disadvantage on one kind of roll.
+// They are the words the status package gives an author's status; a test in
+// that package compares the two, so they cannot drift.
+func sayEdge(imposed bool, on domain, side string) (string, error) {
+	word := "advantage"
+	if imposed {
+		word = "disadvantage"
+	}
+	switch {
+	case on == domainCheck:
+		return word + " on checks", nil
+	case on == domainSave:
+		return word + " on saving throws", nil
+	case on == domainAttack && side == sideByHolder:
+		return word + " on attacks", nil
+	case on == domainAttack && side == sideAgainstHolder:
+		return "attacks against the holder have " + word, nil
+	}
+	return "", fmt.Errorf("%s on %q has no words", word, on)
+}
+
+func sayRollEdge(d PartDeclaration) (SayPartOutput, error) {
+	route, err := decodeParams[advantageRoute](jsontext.Value(d.Params))
+	if err != nil {
+		return SayPartOutput{}, err
+	}
+	// The kind's own meaning knows the direction and a refused domain.
+	m, err := rollEdgeMeaning(d.Kind, jsontext.Value(d.Params))
+	if err != nil {
+		return SayPartOutput{}, err
+	}
+	side := m.side
+	words, err := sayEdge(m.imposed, route.On, side)
+	if err != nil {
+		return SayPartOutput{}, err
+	}
+	return does(words + sayNarrowing(d.When)), nil
+}
+
+func sayCannot(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
+	taken, err := parseCannot(jsontext.Value(d.Params))
+	if err != nil {
+		return SayPartOutput{}, err
+	}
+	said := make([]string, 0, len(taken))
+	for _, what := range taken {
+		switch what {
+		case TakenMove:
+			said = append(said, "cannot move by its own will")
+		default:
+			return SayPartOutput{}, fmt.Errorf("nothing says what taking away %q means", what)
+		}
+	}
+	return does(strings.Join(said, " and ")), nil
+}
+
+func sayResistance(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
+	params, err := decodeParams[resistanceParams](jsontext.Value(d.Params))
+	if err != nil {
+		return SayPartOutput{}, err
+	}
+	said := make([]string, 0, len(params.Types))
+	for _, kind := range params.Types {
+		said = append(said, "resistance to "+string(kind)+" damage")
+	}
+	return does(strings.Join(said, " and ")), nil
+}
+
+// sayAmount is a part's amount in words: a fixed number or dice as written,
+// an ability's modifier by its name, anything else by what kind it is.
+func sayAmount(a *generic.Amount) string {
+	switch {
+	case a == nil:
+		return "a bonus"
+	case a.Fixed != nil:
+		return strconv.Itoa(*a.Fixed)
+	case a.Dice != "":
+		return a.Dice
+	case a.AbilityModifier != nil:
+		return "the holder's " + strings.ToLower(abilities.Ability(a.AbilityModifier.Ability).Display()) + " modifier"
+	}
+	return "a bonus"
+}
+
+func sayDamage(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
+	return does(sayAmount(d.Amount) + " to the damage the holder deals" + sayNarrowing(d.When)), nil
+}
+
+func sayHitPointMaximum(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
+	return does("raises the holder's hit point maximum by " + sayAmount(d.Amount)), nil
+}
+
+func sayInitiative(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
+	return does("adds " + sayAmount(d.Amount) + " to the holder's initiative"), nil
+}
+
+func sayRollModifier(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
+	params, err := decodeParams[rollPartParams](jsontext.Value(d.Params))
+	if err != nil {
+		return SayPartOutput{}, err
+	}
+	rolls := make([]string, 0, len(params.Rolls))
+	for _, roll := range params.Rolls {
+		switch roll {
+		case contributions.RollKindAttack:
+			rolls = append(rolls, "attack rolls")
+		case contributions.RollKindSavingThrow:
+			rolls = append(rolls, "saving throws")
+		default:
+			return SayPartOutput{}, fmt.Errorf("nothing says what a roll of %q is", roll)
+		}
+	}
+	if params.Subtract {
+		return does("takes " + params.Dice + " from the holder's " + strings.Join(rolls, " and ")), nil
+	}
+	return does("adds " + params.Dice + " to the holder's " + strings.Join(rolls, " and ")), nil
+}
+
+func sayActivity(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
+	params, err := parseActivity(d)
+	if err != nil {
+		return SayPartOutput{}, err
+	}
+	words := "when a turn of its holder's ends with no attack made and no damage taken"
+	if params.SkipFirst {
+		words += ", not counting the first"
+	}
+	return ends(words), nil
+}
+
+func sayDuration(d PartDeclaration, info *PartInfo) (SayPartOutput, error) {
+	params, err := parseDuration(d)
+	if err != nil {
+		return SayPartOutput{}, err
+	}
+	out := ends(fmt.Sprintf("after %d of its holder's turns", params.TurnEnds))
+	if params.SkipFirst {
+		out.Ends += ", not counting the first"
+	}
+	if info != nil && info.Duration != nil && info.Duration.Remaining > 0 {
+		out.Left = fmt.Sprintf("%d of its holder's turns left", info.Duration.Remaining)
+	}
+	return out, nil
+}
+
+// endOnWords is each holder beat an end_on part can end on, in words.
+var endOnWords = map[machine.Beat]string{
+	BeatRest:          "at a rest",
+	BeatCombatEnd:     "when the fight ends",
+	BeatCombatStart:   "when a fight starts",
+	BeatRelocated:     "when its holder is moved to another place",
+	BeatRunEnd:        "when the run ends",
+	BeatTurnStart:     "at its holder's next turn",
+	BeatDroppedToZero: "when its holder drops to zero hit points",
+}
+
+func sayEndOn(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
+	params, err := parseEndOn(d)
+	if err != nil {
+		return SayPartOutput{}, err
+	}
+	words, ok := endOnWords[params.Beat]
+	if !ok {
+		return SayPartOutput{}, fmt.Errorf("ending on %q has no words", params.Beat)
+	}
+	return ends(words), nil
+}
+
+// sayNarrowing says the facts a guard narrows a change by, in the words the
+// author's status uses, ability first. A guard it cannot word is said as
+// "only in some cases": never left out.
+func sayNarrowing(g *machine.Guard) string {
+	if g == nil {
+		return ""
+	}
+	leaves := []machine.Guard{*g}
+	if len(g.All) > 0 {
+		leaves = g.All
+	}
+	var ability, melee, other bool
+	var abilityWord string
+	for _, leaf := range leaves {
+		fact := leaf.Fact
+		if fact == nil || fact.Op != machine.OpEq {
+			other = true
+			continue
+		}
+		switch fact.Name {
+		case FactAbility:
+			id, _ := fact.Value.Text()
+			if a, err := abilities.GetByID(id); err == nil && id != "" {
+				ability, abilityWord = true, strings.ToLower(a.Display())
+				continue
+			}
+			other = true
+		case FactMelee:
+			if on, ok := fact.Value.Bool(); ok && on {
+				melee = true
+				continue
+			}
+			other = true
+		default:
+			other = true
+		}
+	}
+	var said []string
+	if ability {
+		said = append(said, "only when the ability is "+abilityWord)
+	}
+	if melee {
+		said = append(said, "only for melee attacks")
+	}
+	if other {
+		said = append(said, "only in some cases")
+	}
+	return ", " + strings.Join(said, " and ")
+}

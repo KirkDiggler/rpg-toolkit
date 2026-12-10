@@ -4,11 +4,11 @@ Alice is given Drunk for 3 rounds.
   Drunk: disadvantage on attacks. It ends at the next rest. A second giving is ignored.
   Its rounds are counted for it, from outside: the world says when they are up.
   Alice holds:
-    Drunk. Contributes its configured effects under one linked application.
+    Drunk: disadvantage on attacks. Ends at a rest, or when its rounds are up (the world counts them; it keeps no count itself).
   Bob holds: nothing.
 Alice's turn ends.
   Alice holds:
-    Drunk. Contributes its configured effects under one linked application.
+    Drunk: disadvantage on attacks. Ends at a rest, or when its rounds are up (the world counts them; it keeps no count itself).
   Bob holds: nothing.
 Alice rests.
   Drunk ends on Alice: rested.

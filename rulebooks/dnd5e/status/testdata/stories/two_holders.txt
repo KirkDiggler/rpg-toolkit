@@ -4,19 +4,19 @@ Alice is given Drunk.
   Drunk: disadvantage on attacks. It ends at the next rest. A second giving is ignored.
   Nothing in it counts for itself.
   Alice holds:
-    Drunk. Contributes its configured effects under one linked application.
+    Drunk: disadvantage on attacks. Ends at a rest.
   Bob holds: nothing.
 Bob is given Drunk.
   Drunk: disadvantage on attacks. It ends at the next rest. A second giving is ignored.
   Nothing in it counts for itself.
   Alice holds:
-    Drunk. Contributes its configured effects under one linked application.
+    Drunk: disadvantage on attacks. Ends at a rest.
   Bob holds:
-    Drunk. Contributes its configured effects under one linked application.
+    Drunk: disadvantage on attacks. Ends at a rest.
 Bob rests.
   Drunk ends on Bob: rested.
   Alice holds:
-    Drunk. Contributes its configured effects under one linked application.
+    Drunk: disadvantage on attacks. Ends at a rest.
   Bob holds: nothing.
 
 (At the rules level: the bench gives the status and raises its events as the game's resolution does.)

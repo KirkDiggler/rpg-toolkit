@@ -108,6 +108,15 @@ type DescribeConditionOutput struct {
 	Display  Display
 	Origin   *dndevents.ConditionOrigin
 	Duration *dndfx.DurationInfo
+	// Does is what this held record's parts do while it is held, in plain
+	// words, in the parts' own order. A mark has none.
+	Does []string
+	// Ends is what this held record's parts end it on, in plain words, to
+	// follow the word "ends". A mark still has these.
+	Ends []string
+	// Left is what this held record's parts have left, in plain words. A part
+	// that keeps no count says none.
+	Left []string
 }
 
 // DescribeCondition returns registry display plus instance-owned metadata where
@@ -154,8 +163,43 @@ func DescribeCondition(in *DescribeConditionInput) (*DescribeConditionOutput, er
 			details = append(details, text)
 		}
 		out.Display.Detail = strings.Join(details, " ")
+		if err := linked.sayParts(out); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
+}
+
+// sayParts fills Does, Ends and Left from each part's own words, in the parts'
+// own order. A recipient carries the changing parts and a coordinator the
+// ending parts, so a reader describes both records of one giving.
+func (c *LinkedCondition) sayParts(out *DescribeConditionOutput) error {
+	snapshot := c.assembly.Snapshot()
+	var counted []NamedDurationInfo // keys only, to name a count when there are several
+	var lefts []string
+	for _, declaration := range c.bindings.Parts {
+		said, err := dndfx.SayPart(&dndfx.SayPartInput{Declaration: declaration, Snapshot: snapshot.Parts[declaration.Key]})
+		if err != nil {
+			return fmt.Errorf("linked part %q words: %w", declaration.Key, err)
+		}
+		if said.Does != "" {
+			out.Does = append(out.Does, said.Does)
+		}
+		if said.Ends != "" {
+			out.Ends = append(out.Ends, said.Ends)
+		}
+		if said.Left != "" {
+			counted = append(counted, NamedDurationInfo{PartKey: declaration.Key})
+			lefts = append(lefts, said.Left)
+		}
+	}
+	for i, left := range lefts {
+		if len(lefts) > 1 {
+			left = counted[i].PartKey + ": " + left
+		}
+		out.Left = append(out.Left, left)
+	}
+	return nil
 }
 
 type linkedRollProvider struct {
