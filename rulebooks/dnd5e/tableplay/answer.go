@@ -231,7 +231,7 @@ func CheckAnswer(game Game, raw json.RawMessage) error {
 	if err != nil {
 		return err
 	}
-	rules := game.Rules
+	rules := factsOf(game).Rules
 	if k := a.Keep; k != nil {
 		switch {
 		case k.Best > rules.Dice:
