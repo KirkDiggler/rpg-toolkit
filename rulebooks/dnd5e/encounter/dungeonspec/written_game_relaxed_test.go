@@ -69,5 +69,5 @@ func TestWrittenGame_APieceWithNoFacesIsRefusedByName(t *testing.T) {
 	const message = "a piece has at least one face: write one `{ face: 1, value: 1 }` for each"
 	compilesWith(t, lady, faces, "faces: [{ face: 1, value: 1 }]\n") // positive first: one face is fine
 	requireExactDefect(t, refusals(t, changed(t, lady, faces, "faces: []\n", false)), "games.ladys-favor.pieces.d6.faces", message)
-	requireExactDefect(t, refusals(t, changed(t, lady, faces, "", false)), "games.ladys-favor.pieces.d6.faces", message)
+	requireExactDefect(t, refusals(t, changed(t, lady, faces, "\n", false)), "games.ladys-favor.pieces.d6.faces", message)
 }
