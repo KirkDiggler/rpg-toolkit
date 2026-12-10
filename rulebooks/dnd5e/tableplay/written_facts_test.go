@@ -53,7 +53,7 @@ func TestACheckedAnswerIsJudgedAgainstTheWrittenDieNotTheStoredOne(t *testing.T)
 	require.NoError(t, tableplay.CheckAnswer(game, []byte(`{"keep":{"best":5}}`)), "the stored three dice are not the game's")
 	require.NoError(t, tableplay.CheckAnswer(game, []byte(`{"keep":{"best_scores":6}}`)), "nor the stored three faces")
 	require.NoError(t, tableplay.CheckAnswer(game, []byte(`{"keep":{"faces":[6]}}`)))
-	require.ErrorContains(t, tableplay.CheckAnswer(game, []byte(`{"keep":{"best":6}}`)), "the game has 5 dice")
+	require.ErrorContains(t, tableplay.CheckAnswer(game, []byte(`{"keep":{"best":6}}`)), "and the game has 5")
 }
 
 // A VARIED WRITTEN GAME IS PLAYED BY WHAT IT SAYS: three dice, the highest total
