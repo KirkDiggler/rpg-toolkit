@@ -25,18 +25,16 @@ const turnsRefusal = "status: not a status this engine can run: until.turns must
 func turns(n int) *int { return &n }
 
 // endings reads a compiled library: each ending part's kind, in the order the
-// definition lists them, and the turn count of each duration part.
-func endings(s *statusSuite, library json.RawMessage) (kinds []string, counts []int) {
+// definition lists them, and the parameter text of each duration part exactly
+// as compiled.
+func endings(s *statusSuite, library json.RawMessage) (kinds, params []string) {
 	var doc struct {
 		Definitions map[string]struct {
 			Maintenance []struct{ Part string } `json:"maintenance"`
 		} `json:"definitions"`
 		Parts map[string]struct {
-			Kind   string `json:"kind"`
-			Params struct {
-				TurnEnds  int  `json:"turn_ends"`
-				SkipFirst bool `json:"skip_first"`
-			} `json:"params"`
+			Kind   string          `json:"kind"`
+			Params json.RawMessage `json:"params"`
 		} `json:"parts"`
 	}
 	s.Require().NoError(json.Unmarshal(library, &doc))
@@ -44,27 +42,28 @@ func endings(s *statusSuite, library json.RawMessage) (kinds []string, counts []
 		part := doc.Parts[m.Part]
 		kinds = append(kinds, part.Kind)
 		if part.Kind == "duration" {
-			counts = append(counts, part.Params.TurnEnds)
-			s.False(part.Params.SkipFirst, "no grace turn")
+			params = append(params, string(part.Params))
 		}
 	}
-	return kinds, counts
+	return kinds, params
 }
 
 func (s *statusSuite) TestCompileWithTurnsAddsADurationPartWithTheCount() {
 	out, err := status.Compile(&status.CompileInput{ID: "held", Status: json.RawMessage(heldStatus), Until: &status.Until{Turns: turns(6)}})
 	s.Require().NoError(err)
-	kinds, counts := endings(s, out.Library)
+	kinds, params := endings(s, out.Library)
 	s.Equal([]string{"end_on", "duration"}, kinds)
-	s.Equal([]int{6}, counts)
+	// Exactly this, so there is no grace turn: skip_first is not there.
+	s.Equal([]string{`{"turn_ends":6}`}, params)
 }
 
 func (s *statusSuite) TestCompileWithTurnsAndRoundsAddsBothParts() {
 	out, err := status.Compile(&status.CompileInput{ID: "held", Status: json.RawMessage(heldStatus), Until: &status.Until{Rounds: 3, Turns: turns(6)}})
 	s.Require().NoError(err)
-	kinds, counts := endings(s, out.Library)
+	kinds, params := endings(s, out.Library)
 	s.Equal([]string{"end_on", "lapse", "duration"}, kinds)
-	s.Equal([]int{6}, counts)
+	// Exactly this, so there is no grace turn: skip_first is not there.
+	s.Equal([]string{`{"turn_ends":6}`}, params)
 }
 
 // THE ADDITIVE PIN: a giving that says no turns compiles to the text it did
@@ -79,16 +78,16 @@ func (s *statusSuite) TestCompileWithNoTurnsIsExactlyWhatItWasBefore() {
 }
 
 func (s *statusSuite) TestCompileRefusesTurnsOutsideItsBoundsByItsSentence() {
-	for _, n := range []int{0, -1, 1001} {
+	for _, n := range []int{1, 1000} {
 		out, err := status.Compile(&status.CompileInput{ID: "held", Status: json.RawMessage(heldStatus), Until: &status.Until{Turns: turns(n)}})
-		s.Nil(out)
+		s.Require().NoError(err)
+		s.NotEmpty(out.Library)
+	}
+	for _, n := range []int{0, -1, 1001} {
+		_, err := status.Compile(&status.CompileInput{ID: "held", Status: json.RawMessage(heldStatus), Until: &status.Until{Turns: turns(n)}})
 		s.Require().Error(err)
 		s.True(errors.Is(err, status.ErrBadStatus))
 		s.Equal(turnsRefusal, err.Error())
-	}
-	for _, n := range []int{1, 1000} {
-		_, err := status.Compile(&status.CompileInput{ID: "held", Status: json.RawMessage(heldStatus), Until: &status.Until{Turns: turns(n)}})
-		s.NoError(err)
 	}
 }
 
