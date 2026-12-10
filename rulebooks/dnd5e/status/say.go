@@ -87,7 +87,7 @@ func Say(in *SayInput) (*SayOutput, error) {
 			case wordWhenGiven:
 				given = append(given, text)
 			case wordMaintenance:
-				if isHalving(w.holds, item) {
+				if isHalving(w.holds, item) || isGroup(w.holds, item) {
 					halves = append(halves, text)
 					continue
 				}
@@ -295,5 +295,16 @@ func isHalving(place Place, raw jsontext.Value) bool {
 		return false
 	}
 	_, ok := fields[wordTurnsHalve]
+	return ok
+}
+
+// isGroup reports whether a maintenance entry is the one_at_a_time rule, which
+// names a group and does not end the status.
+func isGroup(place Place, raw jsontext.Value) bool {
+	fields, err := allWords.object(raw, "entry", place)
+	if err != nil {
+		return false
+	}
+	_, ok := fields[wordOneAtATime]
 	return ok
 }

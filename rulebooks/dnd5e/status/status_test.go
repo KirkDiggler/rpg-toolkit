@@ -225,7 +225,7 @@ func documents(words []status.Word) map[string]string {
 		}
 		if w.Place == status.PlaceMaintenance && w.Shape == status.ShapeText {
 			rules := `{"` + w.Word + `":"kathys-blessing"}`
-			if w.Word == "turns_halve_when_given" {
+			if w.Word == "turns_halve_when_given" || w.Word == "one_at_a_time" {
 				// Not an ending: it needs one beside it.
 				rules = rule + "," + rules
 			}

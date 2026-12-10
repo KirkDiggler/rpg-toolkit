@@ -68,6 +68,7 @@ var kindTable = map[generic.KindName]kindDefinition{
 	KindDisadvantage:   rollEdgeDefinition(KindDisadvantage),
 	KindConcentration: {class: PartClassMaintenance, describePart: describeConcentrationPart, validatePart: validateConcentrationPart, part: bindConcentrationPart, inspectPart: inspectConcentrationPart,
 		check: checkConcentrationOutput, meaning: concentrationMeaning, attach: attachConcentration},
+	KindOneAtATime: {class: PartClassMaintenance, describePart: describeOneAtATimePart, validatePart: validateOneAtATimePart, part: bindOneAtATimePart, inspectPart: inspectOneAtATimePart},
 	KindDuration:   {class: PartClassMaintenance, describePart: describeDurationPart, validatePart: validateDurationPart, part: bindDurationPart, inspectPart: inspectDurationPart},
 	KindUntilEmpty: {class: PartClassMaintenance, validatePart: checkUnparameterizedMaintenance, part: bindUntilEmptyPart, inspectPart: inspectUntilEmptyPart},
 	KindLapse:      {class: PartClassMaintenance, validatePart: checkUnparameterizedMaintenance, part: bindLapsePart, inspectPart: inspectLapsePart},

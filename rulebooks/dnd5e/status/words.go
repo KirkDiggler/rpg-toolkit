@@ -218,8 +218,11 @@ const (
 	// wordConcentration is a maintenance rule: the status is kept up by
 	// concentration. Its value names the save its keeper makes when hurt.
 	wordConcentration = "concentration"
-	wordStatus        = "status"
-	wordTurns         = "turns"
+	// wordOneAtATime is a maintenance rule that is not an ending: the status is
+	// one its keeper keeps one of, in the group its value names.
+	wordOneAtATime = "one_at_a_time"
+	wordStatus     = "status"
+	wordTurns      = "turns"
 )
 
 // entry is one row of the table: a word, where it goes, what it takes, and
@@ -325,6 +328,9 @@ var table = []entry{
 	// record: its giver for a status kept_by giver, its receiver otherwise. Its
 	// value is the save the keeper makes when hurt: any of the six abilities.
 	{place: PlaceMaintenance, word: wordConcentration, shape: ShapeOneOf, label: "the one keeping it up concentrates; the value is the saving throw it makes when hurt", values: concentrationValues()},
+	// one_at_a_time names a group. Any short id: two statuses are in one group
+	// when they write the same name, and nothing declares a group elsewhere.
+	{place: PlaceMaintenance, word: wordOneAtATime, shape: ShapeText, label: "a new giving of the group {value} by the same keeper replaces it"},
 	{place: PlaceEndsAfterGiven, word: wordStatus, shape: ShapeText, label: "the id of the status it waits for"},
 	{place: PlaceEndsAfterGiven, word: wordTurns, shape: ShapePositiveWholeNumber, label: "how many of its holder's turns it counts once it is given"},
 

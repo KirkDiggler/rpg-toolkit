@@ -65,6 +65,7 @@ Each term is explained once, with the type that carries it.
 | **The giving's own record (coordinator)** | See above | `conditions.LinkedCondition` with role `LinkedCoordinator` |
 | **A receiver's record (recipient)** | See above | `conditions.LinkedCondition` with role `LinkedRecipient` |
 | **Keeper** | The member who holds the giving's own record of a status kept up by its giver | `Display.Keeper`, `status.CompileOutput.KeptByGiver` |
+| **Group** | A name a keeper keeps one giving of: a new giving of the group by the same keeper replaces the older. Concentration is the group `concentration`; another is claimed by the part kind `one_at_a_time`. Worked out from a record's parts, never saved | `effects.PartCapabilities.Group`, `LinkedCondition.group` in `conditions/linked_condition.go` |
 | **Held-back word** | A status word or value built in the rules and refused at sites until it is released | `status.HeldBack`, the list `heldBack` in `status/held_back.go` |
 | **Follow-up** | A question a held part appends to an event for the layer above to answer, such as a saving throw to roll | `events.FollowUp` |
 
@@ -377,6 +378,7 @@ and are not offered to sites until released.
 | "Given" means being a recipient: a giving is heard once, from the receiver's record | `givenAsRecipient` in `effects/vocabulary.go` | story `a_keeper_is_not_given_what_she_keeps.txt`; tests `TestAGivenPartIsNotEndedByTheCoordinatorsRecordOfTheNamedThing`, `TestADurationIsHalvedOncePerGivingNotOncePerRecord` |
 | A part hears only what is given after it is held | the part subscribes when it is bound | story `blessing_first.txt`; test `TestAPartDoesNotHearWhatWasGivenBeforeItWasAttached` |
 | A status kept up by its giver ends by the keeper's events | `BindDefinition` in `conditions/definition_bind.go`; `library` in `status/compile.go` | stories `kathy_keeps_a_blessing_up_for_alice.txt`, `the_keeper_rests.txt`; test `TestAKeptStatusReadsItsKeeperAndTheKeeperHoldsItsEndings` |
+| A keeper keeps one giving of a group: a new giving of the group by the same keeper replaces the older; another keeper's, another group's and a concentration's do not | `sharesGroup` in `conditions/linked_condition.go`, used by `prepareApplication`, `validateCoordinator` and `BindApplications` | stories `one_song_at_a_time.txt`, `a_song_and_a_spell_together.txt`, `two_singers.txt`; tests `TestAGivingReplacesTheSameKeepersOlderOfItsGroupAndNoOther`, `TestTwoStandingOfOneGroupAreRefusedByTheGroupsSentence` |
 | A giving ends when its last receiver has left | `bindUntilEmptyPart` in `effects/end_parts.go` | test `TestAKeptStatusWhoseReceiverIsRemovedLeavesNothingOnItsKeeper` |
 | A cure ends only the receiver's record, not the giving | the end scope `EndAttachment` of Poisoned's `cure` part; `partEnded` in `conditions/linked_condition.go` | story `poisoned_and_its_cure.txt` |
 | A save at a turn's end asks only about its holder | `attachEndOnSave` in `effects/end_on_save_part.go` | story `she_throws_it_off.txt`; test `TestAnEndOnSavePartDoesNotAskAtAnotherMembersTurnEnd` |

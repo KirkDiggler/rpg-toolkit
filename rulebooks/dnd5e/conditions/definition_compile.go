@@ -89,6 +89,7 @@ func expandDefinitionParts(library DefinitionLibrary, info map[string]dndfx.Vali
 	result := []dndfx.PartDeclaration{}
 	keys, leaves := map[string]bool{}, map[string]bool{}
 	concentration := 0
+	group := ""
 	for _, selection := range selections {
 		if !validDefinitionKey(selection.Key) || (selection.Part == "") == (selection.Set == "") {
 			return nil, fmt.Errorf("selection %q requires a local key and exactly one part/set", selection.Key)
@@ -119,6 +120,12 @@ func expandDefinitionParts(library DefinitionLibrary, info map[string]dndfx.Vali
 				if concentration > 1 {
 					return nil, fmt.Errorf("multiple concentration claims")
 				}
+			}
+			if claimed := entry.Capabilities.Group; claimed != "" {
+				if group != "" && (group != dndfx.ConcentrationGroup || claimed != dndfx.ConcentrationGroup) {
+					return nil, fmt.Errorf("a giving claims at most one group: %q and %q", group, claimed)
+				}
+				group = claimed
 			}
 			part := library.Parts[leaf].Clone()
 			result = append(result, dndfx.PartDeclaration{Key: key, Kind: part.Kind, Params: part.Params, When: part.When, Amount: part.Amount, OnTerminal: scope})

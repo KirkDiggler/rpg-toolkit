@@ -22,8 +22,8 @@ func (b *ApplicationBinding) validateCoordinator(owner *LinkedCondition) error {
 		return fmt.Errorf("application %q already has a coordinator", owner.application)
 	}
 	for _, existing := range b.owners {
-		if existing != owner && existing.member == owner.member && existing.concentrates && owner.concentrates {
-			return fmt.Errorf("maintainer still holds another concentration application")
+		if existing != owner && existing.member == owner.member && existing.sharesGroup(owner) {
+			return fmt.Errorf("maintainer still holds another %s application", owner.group)
 		}
 	}
 	for _, key := range owner.lifetime.Snapshot().PendingMembers {

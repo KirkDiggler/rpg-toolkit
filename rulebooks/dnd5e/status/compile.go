@@ -9,6 +9,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -332,7 +333,10 @@ type compiler struct {
 	afterGiven int // how many ends_after_given rules were read: the key of each
 	// concentration is the path of the concentration rule, once one is read.
 	concentration string
-	turns         int // given for this many of its holder's turns (zero: not given): carries a duration part
+	// group is the name of the group the status is one of, and groupAt the path of
+	// the rule that wrote it.
+	group, groupAt string
+	turns          int // given for this many of its holder's turns (zero: not given): carries a duration part
 }
 
 func (c *compiler) status(top map[string]jsontext.Value) error {
@@ -733,6 +737,12 @@ func (c *compiler) rule(raw jsontext.Value, path string, place Place) error {
 			}
 			continue
 		}
+		if word == wordOneAtATime {
+			if err := c.oneAtATime(value, path); err != nil {
+				return err
+			}
+			continue
+		}
 		if word == wordConcentration {
 			if err := c.concentrates(e, value, path); err != nil {
 				return err
@@ -782,6 +792,9 @@ func (c *compiler) concentrates(e entry, raw jsontext.Value, path string) error 
 	if c.concentration != "" {
 		return refuse(at, "%s: concentration is already written at %s; a status is kept up by concentration once", at, c.concentration)
 	}
+	if c.groupAt != "" {
+		return refuse(at, "%s: a status is one of one group, and %s is written at %s", at, wordOneAtATime, c.groupAt)
+	}
 	c.concentration = path
 	part := map[string]any{"kind": "concentration"}
 	if save.to != string(abilities.CON) {
@@ -792,6 +805,34 @@ func (c *compiler) concentrates(e entry, raw jsontext.Value, path string) error 
 	}
 	c.parts["concentration"] = part
 	c.maintenance = append(c.maintenance, "concentration")
+	return nil
+}
+
+// groupName is what a group may be called: a short id.
+var groupName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+
+// oneAtATime reads a one_at_a_time rule: the name of the group the status is
+// one of. It is not an ending, so it adds no maintenance entry here; the part
+// that claims the group is added with the rest of the status's own parts.
+func (c *compiler) oneAtATime(raw jsontext.Value, path string) error {
+	at := path + "." + wordOneAtATime
+	name, err := text(raw, at)
+	if err != nil {
+		return err
+	}
+	if !groupName.MatchString(name) {
+		return refuse(at, "%s: a group is named by a short id of lowercase letters, digits and hyphens, not %q", at, name)
+	}
+	if name == "concentration" {
+		return refuse(at, "%s: the group %q is joined by the concentration word, not by naming it", at, name)
+	}
+	if c.groupAt != "" {
+		return refuse(at, "%s: %s is already written at %s; a status is one of one group", at, wordOneAtATime, c.groupAt)
+	}
+	if c.concentration != "" {
+		return refuse(at, "%s: a status is one of one group, and concentration is written at %s", at, c.concentration)
+	}
+	c.group, c.groupAt = name, path
 	return nil
 }
 
@@ -904,6 +945,12 @@ func (c *compiler) library() (json.RawMessage, error) {
 		// beside the recipe, ending the giving by its owner being removed.
 		c.parts["save"] = map[string]any{"kind": "end_on_save", "params": map[string]any{"ability": c.save, "dc": c.saveDC}}
 		c.maintenance = append(c.maintenance, "save")
+	}
+	if c.group != "" {
+		// Not an ending, so after the check above that a status has one: the
+		// part only claims the group.
+		c.parts["group"] = map[string]any{"kind": "one_at_a_time", "params": map[string]any{"group": c.group}}
+		c.maintenance = append(c.maintenance, "group")
 	}
 	coordinator := "recipient"
 	if c.kept {

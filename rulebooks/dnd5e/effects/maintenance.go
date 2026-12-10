@@ -42,6 +42,7 @@ func DescribeMaintenance(in *DescribeMaintenanceInput) (*MaintenanceDescription,
 	}
 	result := &MaintenanceDescription{}
 	seen := make(map[string]bool, len(in.Parts))
+	claimed := ""
 	for _, part := range in.Parts {
 		if seen[part.Key] {
 			return nil, fmt.Errorf("duplicate maintenance part key %q", part.Key)
@@ -56,6 +57,12 @@ func DescribeMaintenance(in *DescribeMaintenanceInput) (*MaintenanceDescription,
 				return nil, fmt.Errorf("multiple concentration claims")
 			}
 			result.Concentration = true
+		}
+		if group := description.capabilities.Group; group != "" {
+			if claimed != "" && (claimed != ConcentrationGroup || group != ConcentrationGroup) {
+				return nil, fmt.Errorf("a giving claims at most one group: %q and %q", claimed, group)
+			}
+			claimed = group
 		}
 		if description.duration != nil {
 			result.Durations = append(result.Durations, NamedDurationDeclaration{PartKey: part.Key, Duration: *description.duration})
@@ -80,7 +87,7 @@ func describePart(part PartDeclaration) (partDescription, error) {
 }
 
 func describeConcentrationPart(_ PartDeclaration) (partDescription, error) {
-	return partDescription{capabilities: PartCapabilities{Concentration: true}}, nil
+	return partDescription{capabilities: PartCapabilities{Concentration: true, Group: ConcentrationGroup}}, nil
 }
 
 func describeDurationPart(part PartDeclaration) (partDescription, error) {

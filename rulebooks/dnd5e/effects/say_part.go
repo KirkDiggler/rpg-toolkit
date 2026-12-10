@@ -67,6 +67,7 @@ var sayTable = map[generic.KindName]func(PartDeclaration, *PartInfo) (SayPartOut
 	KindAdvantage:      func(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) { return sayRollEdge(d) },
 	KindDisadvantage:   func(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) { return sayRollEdge(d) },
 	KindConcentration:  sayConcentration,
+	KindOneAtATime:     sayOneAtATime,
 	KindDuration:       sayDuration,
 	KindUntilEmpty: func(PartDeclaration, *PartInfo) (SayPartOutput, error) {
 		return ends("when the last one sharing it has left"), nil

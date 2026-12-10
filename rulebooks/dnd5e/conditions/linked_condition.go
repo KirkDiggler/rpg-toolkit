@@ -45,6 +45,10 @@ type LinkedCondition struct {
 	transport     linkedTransport
 	// concentrates is a declared capability, not a copy of mutable hold state.
 	concentrates bool
+	// group is the named group the giving's parts claim a keeper keeps one giving
+	// of, or empty. Like concentrates it is worked out from the parts and never
+	// saved. A concentrating giving claims the group dndfx.ConcentrationGroup.
+	group string
 }
 
 var (
@@ -69,6 +73,7 @@ func buildLinked(data LinkedConditionData, restored bool) (*LinkedCondition, err
 		Lifecycle: generic.AssemblyLifecycle{End: c.partEnded, Changed: c.partChanged}}
 	enders := []string{"external"}
 	concentrationCount := 0
+	group := ""
 	for _, declaration := range c.bindings.Parts {
 		bound, err := dndfx.BindPart(&dndfx.BindPartInput{
 			Declaration: declaration, Ref: c.ref, HolderID: c.member,
@@ -80,6 +85,12 @@ func buildLinked(data LinkedConditionData, restored bool) (*LinkedCondition, err
 		if bound.Capabilities.Concentration {
 			concentrationCount++
 		}
+		if claimed := bound.Capabilities.Group; claimed != "" {
+			if group != "" && (group != dndfx.ConcentrationGroup || claimed != dndfx.ConcentrationGroup) {
+				return nil, fmt.Errorf("linked application claims at most one group: %q and %q", group, claimed)
+			}
+			group = claimed
+		}
 		if declaration.OnTerminal == generic.EndApplication {
 			enders = append(enders, "part:"+declaration.Key)
 		}
@@ -90,6 +101,7 @@ func buildLinked(data LinkedConditionData, restored bool) (*LinkedCondition, err
 	}
 	c.definition = definition
 	c.concentrates = concentrationCount == 1
+	c.group = group
 	var err error
 	if restored {
 		c.assembly, err = generic.RestoreAssembly(generic.RestoreAssemblyInput{Definition: definition, Snapshot: data.Runtime.Parts})
@@ -237,4 +249,10 @@ var linkedDescriptor = descriptor{
 	ref:     refs.Conditions.LinkedEffects(),
 	display: Display{Name: "Linked effects", Detail: "Contributes its configured effects under one linked application."},
 	load:    loadLinked, create: createLinked, acceptsOrigin: true, linked: true, ownAction: answersNow, againstHolder: notBearing,
+}
+
+// sharesGroup is whether two givings claim the same named group, which a keeper
+// keeps one giving of.
+func (c *LinkedCondition) sharesGroup(other *LinkedCondition) bool {
+	return c.group != "" && c.group == other.group
 }

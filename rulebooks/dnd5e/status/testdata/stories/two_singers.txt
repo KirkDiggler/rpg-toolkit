@@ -1,0 +1,24 @@
+Kathy keeps a song on Alice and Bob keeps a song on Kathy: each keeps one of the group, and both stand.
+
+Kathy gives Alice Kathy's song.
+  Kathy's song: advantage on saving throws. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Nothing in it counts for itself.
+  Kathy keeps up:
+    Kathy's song, for Alice: Ends at a rest, or when the last one sharing it has left.
+  Alice holds:
+    Kathy's song: advantage on saving throws. Kept up by Kathy.
+  Bob holds: nothing.
+Bob gives Kathy Bob's song.
+  Bob's song: resistance to fire damage. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Nothing in it counts for itself.
+  Kathy holds:
+    Bob's song: resistance to fire damage. Kept up by Bob.
+  Kathy keeps up:
+    Kathy's song, for Alice: Ends at a rest, or when the last one sharing it has left.
+  Alice holds:
+    Kathy's song: advantage on saving throws. Kept up by Kathy.
+  Bob keeps up:
+    Bob's song, for Kathy: Ends at a rest, or when the last one sharing it has left.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(For a giving kept up by someone else, the bench says "its keeper" where the rules' own words say "its holder", for the giving's own record is the keeper's, and says whose it is: what ends it is about the one who keeps it up, and a receiver holds only what it changes.)
