@@ -94,6 +94,7 @@ func TestStrictSightFieldsAreTheObjectsKeys(t *testing.T) {
 			HoldsDoor: "gate", Equipment: &HeldEquipment{MainHand: "sword"},
 			Conditions: &ConditionSet{Conditions: []ConditionKey{}}, AppearanceRef: appearanceMerchant,
 			DefaultActivityRef: activityThoughtful, Facing: &facing, Heading: &heading,
+			StatusActivityRef: "dnd5e:activities:drunken-sway", StatusVisualRefs: []string{"dnd5e:visuals:flames"},
 		}),
 		"lost":                          encoded(SightTestimony{State: LocationLost, Position: spatial.Position{X: 1, Y: 2}}),
 		"unknown":                       encoded(SightTestimony{State: LocationUnknown}),
@@ -145,16 +146,20 @@ func TestStrictSightFieldsAreTheObjectsKeys(t *testing.T) {
 // a key's presence rather than its value, now read from the walk.
 func TestPresenceStillDecidesTheDecode(t *testing.T) {
 	for payload, want := range map[string]bool{
-		`{"state":"known","x":1,"y":2}`:                     true,
-		`{"state":"known","x":1,"y":2,"facing":null}`:       false,
-		`{"state":"known","x":1,"y":2,"heading":null}`:      false,
-		`{"state":"known","x":1,"y":2,"conditions":null}`:   false,
-		`{"state":"known","x":1,"y":2,"holds_door":""}`:     false,
-		`{"state":"known","x":1,"y":2,"appearance_ref":""}`: false,
-		`{"state":"unknown"}`:                               true,
-		`{"state":"unknown","x":0}`:                         false,
-		`{"state":"unknown","down":null}`:                   false,
-		`{"state":"unknown","equipment":null}`:              false,
+		`{"state":"known","x":1,"y":2}`:                                             true,
+		`{"state":"known","x":1,"y":2,"facing":null}`:                               false,
+		`{"state":"known","x":1,"y":2,"heading":null}`:                              false,
+		`{"state":"known","x":1,"y":2,"conditions":null}`:                           false,
+		`{"state":"known","x":1,"y":2,"holds_door":""}`:                             false,
+		`{"state":"known","x":1,"y":2,"appearance_ref":""}`:                         false,
+		`{"state":"known","x":1,"y":2,"status_activity_ref":""}`:                    false,
+		`{"state":"known","x":1,"y":2,"status_visual_refs":null}`:                   false,
+		`{"state":"known","x":1,"y":2,"status_visual_refs":[]}`:                     false,
+		`{"state":"unknown","status_activity_ref":"dnd5e:activities:drunken-sway"}`: false,
+		`{"state":"unknown"}`:                                                       true,
+		`{"state":"unknown","x":0}`:                                                 false,
+		`{"state":"unknown","down":null}`:                                           false,
+		`{"state":"unknown","equipment":null}`:                                      false,
 	} {
 		_, ok := DecodeSightTestimony([]byte(payload))
 		require.Equal(t, want, ok, "%s", payload)

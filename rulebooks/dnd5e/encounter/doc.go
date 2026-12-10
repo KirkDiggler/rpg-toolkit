@@ -282,6 +282,17 @@
 // testimony carries no activity fact. Activity catalogs, supported clips and
 // playback timing are outside this module.
 //
+// What a held status shows on a member is captured beside the authored default,
+// never in its place: [StatusShows], an optional question a host's
+// [Conditions] may answer, says for each member ONE body activity id and the
+// visual ids drawn on it, and every refresh captures them into
+// SightTestimony.StatusActivityRef and StatusVisualRefs (wire keys
+// status_activity_ref and status_visual_refs, written only when present). They
+// are sight facts, delivered to the observer unlike Conditions. A host that
+// does not answer changes nothing; a memory keeps what it last saw; a Recheck
+// re-captures them with the rest of every watcher's testimony. Ids are checked
+// by shape only; the choice of which status's activity plays is the host's.
+//
 // A spoken Answer may carry a separate counted activity cue. It survives
 // table/option persistence and is captured only from the selected leaf on the
 // audienced answered record. No animation phase or completion clock is stored;
