@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
-	"github.com/KirkDiggler/rpg-toolkit/play/game"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -159,17 +158,17 @@ func TestAGuardWhoCannotActIsFoldedAndNotAskedToDrink(t *testing.T) {
 	assert.Empty(t, d.statuses.calls, "a seat that cannot act is let go, not failed")
 }
 
-func TestAGuardWithNoSingleDefaultMoveIsFoldedAndTheReasonRecorded(t *testing.T) {
-	twoMoves := func(s *tableplay.Settings) {
-		r := s.Game.Authored
-		r.Play.Steps[1].Steps[0].Moves = []string{contestMove, "gulp"} // (placeholder)
-		r.Play.Moves = append(r.Play.Moves, game.Move{Name: "gulp", OnTurn: true, Ask: contestAskRequest(), OutBelow: contestBar})
-	}
-	d := newGuardDeal(t, guardTable(t, "guard-a", twoMoves), map[string][]int{})
+// TestAGuardWithNoOnTurnMoveIsFoldedAndTheReasonRecorded is the old "several
+// moves" test, rewritten on purpose (S23c): a guard offered several moves now
+// makes the first, so the fold is for a guard the game offers no on-turn move.
+func TestAGuardWithNoOnTurnMoveIsFoldedAndTheReasonRecorded(t *testing.T) {
+	d := newGuardDeal(t, guardTable(t, "guard-a", func(s *tableplay.Settings) {
+		s.Game.Authored.Play.Moves[0].Uses = contestDrinks // (placeholder) a count of zero: nothing is offered him
+	}), map[string][]int{})
 	out, err := d.deal(t)
 	require.NoError(t, err)
 
-	assert.Empty(t, d.checker.asks, "a guard is never asked to choose between moves")
+	assert.Empty(t, d.checker.asks, "a guard is never asked to make a move that is not his go's")
 	var folded, moved []tableplay.Step
 	for _, st := range out.Steps {
 		switch st.Kind {
@@ -183,6 +182,7 @@ func TestAGuardWithNoSingleDefaultMoveIsFoldedAndTheReasonRecorded(t *testing.T)
 	require.NotEmpty(t, moved)
 	assert.True(t, moved[0].RecordOnly, "the reason is the record's, told to no one")
 	assert.Contains(t, moved[0].Detail[0], "no default", "and says why")
+	assert.Contains(t, moved[0].Detail[0], "no on-turn move", "and the reason is that the game offers him none")
 }
 
 func TestAGuardWhoMustDrinkNeedsAHostThatAnswersTheKindsBeforeAnythingIsRolled(t *testing.T) {
