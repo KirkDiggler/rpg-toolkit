@@ -52,6 +52,10 @@ What a first-time author gets wrong. Each is checked against the code.
 - **`winner.of` is `kept` in a game of pieces.** The table sums that place only.
 - **A game with no pieces takes no `pays` and no `showBeatSeconds`.** It has no
   face-turning move to charge and no show to wait on.
+- **The watch takes no `when`, `onYourTurn` or `does`.** The table offers it
+  whenever the seat may press it, on any go, and it moves no piece.
+- **`roll`, `show` and `keep` take no `sets`.** They ask nothing, so there is no
+  total to keep.
 - **An effect is given on `moment: ask_failed, to: the_player` on a named move
   only.** Any other shape is refused.
 - **A game of pieces takes no skill-check move besides `watch`.** A move that asks a
@@ -146,7 +150,7 @@ A step with two is refused:
 | `when` | The move is offered only while every test holds. | A list of test (section 1.8). | |
 | `does` | What the move does to the pieces. One verb. | Section 1.6.1. | |
 | `asks` | What the move asks of the rulebook. | `{ skill: <skill> }` or `{ save: <ability> }`. | `` `asks` is one request: write `{ skill: <skill> }` or `{ save: <ability> }` `` |
-| `sets` | The score the ask's total is kept in. | A score id of the game. | |
+| `sets` | The score the ask's total is kept in. | A score id of the game. | A game of pieces refuses it on `roll`, `show` and `keep` (section 6). |
 | `pays` | What the move spends. | `{ <score>: <number> }`, number at least 1. | `` a move pays at least 1: write `pays: { palm-uses: 1 }` `` |
 | `outBelow` | The seat is put out when its total falls below this score. | A score id of the game. | |
 
@@ -358,6 +362,11 @@ the table is built, with `bad settings: written game "<id>": <reason>`.
 | `asks` on `roll`, `show` or `keep` | `the move "roll" writes asks, and the table's roll asks nothing: remove it` |
 | `oncePerHand` on `roll`, `show` or `keep` | `the move "keep" writes oncePerHand, and the table makes it as often as it is offered: remove it` |
 | `pays` on a move that turns no face | `the move "keep" writes pays, and the table charges pays on a face-turning move only: remove it` |
+| A `winner` with no `of` in a game of pieces | `` the game writes no `of` on its winner, and the table sums the place "kept" for each total: write `winner: { ..., of: kept }` `` |
+| `sets` on `roll`, `show` or `keep` | `the move "roll" writes sets, and the table's roll keeps no roll in a score: remove it` |
+| `when` on `watch` | `the move "watch" writes when, and the table offers the watch whenever the seat may press it: remove it` |
+| `onYourTurn` on `watch` | `the move "watch" writes onYourTurn, and the table makes the watch on any go: remove it` |
+| `does` on `watch` | `the move "watch" writes does, and the watch moves no piece: remove it` |
 | `winner.of` any place but `kept` | `` the game sums the place "showing" for each total, and the table sums the place "kept" only: write `winner: { ..., of: kept }` `` |
 | `slots` on `kept` not as many as the dice dealt | `the place "kept" names 4 slots and the game deals 5 pieces: name one slot for each piece` |
 | Faces not numbered 1, 2, 3 ... in the order written | `piece "d6": the table counts faces from 1 in the order written, and face 3 stands at place 2` |
@@ -366,7 +375,8 @@ Refused for every game:
 
 | The table refuses | Sentence |
 |---|---|
-| An effect on anything but a named move's ask failing, for the player (an effect on `ask_failed` to `everyone_in`, say) | `Play.On[0] asks for "give_status" on moment "ask_failed", move "drink", to "everyone_in", and the table carries out an effect only on a named move's ask failing, for the player` |
+| An effect that is not `moment: ask_failed` and `to: the_player` (an effect `to: everyone_in`, say) | `` game "g": on[0] (moment "ask_failed", to "everyone_in") is not an effect the table carries out: it carries out only an `on:` entry with `moment: ask_failed` and `to: the_player` on a named move, a status for the seat that move's failed ask put out `` |
+| An effect that names no move | `` game "g": on[0] (moment "ask_failed") names no move: write `move: <the move>`, the move whose failed ask puts the seat out `` |
 | A step that ends on the pot's score | `... ends when the pot "pot" reaches N, and the table's own pot verbs change the pot inside a verb it cannot end the hand in yet` |
 | A game with no pieces that has a move that asks nothing | `"x" asks nothing, and Play makes a move that asks` |
 | An `ask_failed` effect on a move with no `outBelow` | `invalid rules: Play: invalid definition: effect 0 is on ask_failed of move "drink", which has no out_below, so its ask never fails` |
@@ -518,15 +528,3 @@ Names the author writes and the table reads by name:
 - the score `watch`, in a game of pieces;
 - `<move>-uses`, the limit of a face-turning move, read from the score of that name
   (no such score is no limit).
-
-## 9. Known gap
-
-One written word still compiles, builds and does nothing.
-
-- **`sets` on `roll`, `show` or `keep` in a game of pieces.** These moves ask nothing,
-  so there is no total to keep. The word compiles, builds and passes `NewSitting`,
-  and nothing reads it. Leave it out.
-
-It is tracked on [rpg-project#1705](https://github.com/KirkDiggler/rpg-project/issues/1705).
-It will be refused by name when the table is built once that is fixed, and this
-section goes with it.
