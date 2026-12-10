@@ -156,6 +156,8 @@ func (m *Manager) rosterFrom(ctx context.Context, enc *encounter.Encounter, data
 	type observedIdentity struct {
 		appearanceRef      string
 		defaultActivityRef string
+		statusActivityRef  string
+		statusVisualRefs   []string
 		materialChannels   []MaterialChannelAdjustment
 	}
 	observedPresentation := make(map[string]observedIdentity)
@@ -172,6 +174,7 @@ func (m *Manager) rosterFrom(ctx context.Context, enc *encounter.Encounter, data
 			known[string(holding.Subject)] = true
 			observedPresentation[string(holding.Subject)] = observedIdentity{
 				appearanceRef: testimony.AppearanceRef, defaultActivityRef: testimony.DefaultActivityRef,
+				statusActivityRef: testimony.StatusActivityRef, statusVisualRefs: slices.Clone(testimony.StatusVisualRefs),
 				materialChannels: projectMaterialChannels(testimony.MaterialChannels),
 			}
 		}
@@ -201,7 +204,23 @@ func (m *Manager) rosterFrom(ctx context.Context, enc *encounter.Encounter, data
 			if err != nil {
 				return nil, fmt.Errorf("roster: character %q: %w: %v", id, ErrBadCharacter, err)
 			}
-			members = append(members, projectRosterCharacter(member, row.data, loaded))
+			projected := projectRosterCharacter(member, row.data, loaded)
+			// What a player's body shows because of what they hold: the viewer's
+			// own row reads the viewer's own sheet (you know what you hold);
+			// every other player's row reads only what this viewer captured by
+			// sight, never the sheet.
+			if id == in.Member {
+				seenAs, seenErr := loaded.SeenAs()
+				if seenErr != nil {
+					return nil, fmt.Errorf("roster: character %q: %w: %v", id, ErrBadCharacter, seenErr)
+				}
+				shown := statusShownFrom(seenAs)
+				projected.StatusActivityRef, projected.StatusVisualRefs = shown.Activity, shown.Visuals
+			} else {
+				observed := observedPresentation[id]
+				projected.StatusActivityRef, projected.StatusVisualRefs = observed.statusActivityRef, observed.statusVisualRefs
+			}
+			members = append(members, projected)
 
 		case encounter.KindMonster:
 			projected, err := projectRosterMonster(member, npcs)
@@ -211,6 +230,8 @@ func (m *Manager) rosterFrom(ctx context.Context, enc *encounter.Encounter, data
 			observed := observedPresentation[id]
 			projected.AppearanceRef = observed.appearanceRef
 			projected.DefaultActivityRef = observed.defaultActivityRef
+			projected.StatusActivityRef = observed.statusActivityRef
+			projected.StatusVisualRefs = observed.statusVisualRefs
 			projected.MaterialChannels = observed.materialChannels
 			members = append(members, projected)
 

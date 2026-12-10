@@ -1,0 +1,247 @@
+# THE ROSTER CARRIES WHAT A HELD STATUS SHOWS (rpg-project#1715, slice 1722).
+# The gatehouse of the status-given site with statuses that say what the body
+# does (body_does) and what is drawn on it (drawn_on), and lines that give them
+# to the speaker or to the creature spoken to. A corner wall hides one member
+# from another. The guard's own authored default activity is thoughtful.
+version: 5
+key: a-status-that-is-given-walk
+play: {void: transparent, lighting: bright, standing: centre-covered}
+templates:
+  sparring-guard:
+    base: dnd5e:monsters:human
+    name: Sparring Guard
+    hitDice: 2d8
+    actions: [dnd5e:weapons:dagger]
+factions:
+  - {id: garrison}
+  - {id: sparrers}
+dispositions:
+  - between: [garrison, party]
+    stance: neutral
+  - between: [sparrers, party]
+    stance: neutral # sparrers
+behaviorDefinitions:
+  sparring-policy:
+    recipe:
+      ref: site:behaviors:sparring-policy
+      initial: fighting
+      states:
+        fighting:
+          transitions:
+            - { on: time, do: [{ pick: time }] }
+            - { on: turn, do: [{ pick: time }] }
+    table:
+      time:
+        - { when: { enemy: reach }, attack: enemy }
+statuses:
+  sway:
+    name: Sway
+    changes:
+      - body_does: dnd5e:activities:drunken-sway
+    maintenance: [ { ends_on: rest } ]
+    again: ignored
+  slump:
+    name: Slump
+    changes:
+      - body_does: dnd5e:activities:slumped
+    maintenance: [ { ends_on: fight ends } ]
+    again: ignored
+  aflame:
+    name: Aflame
+    changes:
+      - drawn_on: dnd5e:visuals:flames
+      - drawn_on: dnd5e:visuals:smoke
+    maintenance: [ { ends_on: rest } ]
+    again: ignored
+  glow:
+    name: Glow
+    changes:
+      - drawn_on: dnd5e:visuals:glow
+    maintenance: [ { ends_on: rest } ]
+    again: ignored
+room:
+  version: 3
+  id: a-status-that-is-given-room
+  name: A Status That Is Given
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene:
+    version: 3
+    id: a-status-that-is-given-scene
+    name: A Status That Is Given
+    items: []
+    groups: []
+  room:
+    implicitRegionId: a-status-that-is-given-region
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line:
+          start: {x: -9.5, z: 9.75}
+          end: {x: 9.5, z: 9.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 19, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door: {id: gate-wall-door, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+      - id: gate-corner-wall
+        label: gate-corner-wall
+        line:
+          start: {x: -3.897114317029974, z: 9.75}
+          end: {x: -3.897114317029974, z: 11.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 2.0, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-west-wall
+        label: gatehouse-west-wall
+        line:
+          start: {x: -7.794228634059947, z: 9.75}
+          end: {x: -7.794228634059947, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-east-wall
+        label: gatehouse-east-wall
+        line:
+          start: {x: 8.660254037844386, z: 9.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-south-wall
+        label: gatehouse-south-wall
+        line:
+          start: {x: -7.794228634059947, z: 18.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 16.454482671904334, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: be88f72a-91bb-4568-baea-6b3c8e99ccd8
+            position: 7.901156922328045
+            width: 1.8749944567680359
+            door: {id: 26369b41-e58f-475d-963a-95086d4cd868, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+    regions:
+      - id: a-status-that-is-given-region
+        name: A Status That Is Given
+        lighting: {intensity: 1}
+        cells:
+          - r: 5
+            q: [[-7, 2]]
+          - r: 6
+            q: [[-7, 2]]
+          - r: 7
+            q: [[-11, 5]]
+          - r: 8
+            q: [[-12, 4]]
+          - r: 9
+            q: [[-12, 4]]
+          - r: 10
+            q: [[-13, 3]]
+          - r: 11
+            q: [[-13, 3]]
+          - r: 12
+            q: [[-14, 2]]
+          - r: 13
+            q: [[-14, 2]]
+          - r: 14
+            q: [[-15, 1]]
+          - r: 15
+            q: [[-15, 1]]
+          - r: 16
+            q: [[-16, 0]]
+          - r: 17
+            q: [[-16, 0]]
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    monsterDeclarations:
+      - id: guard-1
+        ref: dnd5e:monsters:goblin
+        defaultActivityRef: dnd5e:activities:thoughtful
+        startingCell:
+          location: {q: -5, r: 9}
+          facing: s
+      - id: sparrer
+        ref: dnd5e:monsters:sparring-guard
+        startingCell:
+          location: {q: -4, r: 11}
+          facing: w
+    partyStart: {q: -5, r: 12}
+    monsterBindings:
+      guard-1:
+        faction: garrison
+        options:
+          - use: the-remedies
+      sparrer:
+        faction: sparrers
+        options:
+          - use: the-remedies
+        behaviors:
+          - id: policy
+            use: sparring-policy
+        behaviorState: policy
+    doorBindings:
+      gate-wall-door:
+        closed: true
+      26369b41-e58f-475d-963a-95086d4cd868:
+        locked:
+          - { ability: strength, dc: 15 }
+
+conversations:
+  the-remedies:
+    lines:
+      - id: sway-me
+        say: Give me sway
+        success:
+          - say: Done.
+            apply_status: { status: sway, to: speaker }
+      - id: sway-guard
+        say: Give the guard sway
+        success:
+          - say: Done.
+            apply_status: { status: sway, to: spoken_to }
+      - id: slump-me
+        say: Give me slump
+        success:
+          - say: Done.
+            apply_status: { status: slump, to: speaker }
+      - id: slump-guard
+        say: Give the guard slump
+        success:
+          - say: Done.
+            apply_status: { status: slump, to: spoken_to }
+      - id: aflame-me
+        say: Give me aflame
+        success:
+          - say: Done.
+            apply_status: { status: aflame, to: speaker }
+      - id: aflame-guard
+        say: Give the guard aflame
+        success:
+          - say: Done.
+            apply_status: { status: aflame, to: spoken_to }
+      - id: glow-me
+        say: Give me glow
+        success:
+          - say: Done.
+            apply_status: { status: glow, to: speaker }
+      - id: glow-guard
+        say: Give the guard glow
+        success:
+          - say: Done.
+            apply_status: { status: glow, to: spoken_to }

@@ -1582,6 +1582,26 @@ type PublicMember struct {
 	// Empty means no explicit captured override, including legacy observations.
 	DefaultActivityRef string `json:"default_activity_ref,omitempty"`
 
+	// StatusActivityRef is the body activity this viewer captured by sight
+	// that the member's held statuses say its body is doing (the status given
+	// last plays), not a live lookup of what the member holds now and not the
+	// animation phase. It is separate from DefaultActivityRef, which is the
+	// authored resting default; which of the two a screen plays is the
+	// screen's. A member the viewer cannot see now keeps what was last seen.
+	//
+	// On a PLAYER's row it is what this viewer captured of that player; on the
+	// viewer's OWN row it is read from the viewer's own sheet, because you
+	// know what you hold. Empty means nothing was seen, including observations
+	// from before sight captured it.
+	StatusActivityRef string `json:"status_activity_ref,omitempty"`
+
+	// StatusVisualRefs are the visuals this viewer captured by sight that the
+	// member's held statuses had drawn on it, in the order the rules report
+	// them, each once: captured as StatusActivityRef is, never a live lookup,
+	// on the viewer's own row read from the viewer's own sheet. Empty means
+	// none was seen.
+	StatusVisualRefs []string `json:"status_visual_refs,omitempty"`
+
 	// MaterialChannels is this observer's captured intent, never a live lookup.
 	MaterialChannels []MaterialChannelAdjustment `json:"material_channels,omitempty"`
 

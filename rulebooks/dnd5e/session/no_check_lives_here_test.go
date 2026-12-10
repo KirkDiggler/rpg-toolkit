@@ -100,6 +100,11 @@ var conditionReaders = map[string]bool{
 	// its owner's explanation, by ref (provider-design R14). It is a lookup
 	// over data, and holds, builds and runs nothing.
 	"DisplayFor": true,
+	// SeenAsOutput is the shape a sheet's own answer to how it is seen comes
+	// back in (rpg-project#1715): the status that moves the body and what is
+	// drawn on it, read off the sheet by the sheet. The seam only reads two
+	// plain ids out of it and holds, builds and runs no condition.
+	"SeenAsOutput": true,
 	// FreeReactions is the rulebook's one list of the reactions every
 	// combatant carries by existing. The monster mint serializes it into a new
 	// sheet's stored conditions (tier 3 close-out R2) and attaches nothing: the
