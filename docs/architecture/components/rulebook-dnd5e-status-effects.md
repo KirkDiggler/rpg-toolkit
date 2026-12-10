@@ -251,8 +251,10 @@ givings.
 
 ## A save at a turn's end
 
-Diagram 4 follows one saving throw: a status that its holder may throw off with a
-constitution save at the end of each of its turns.
+Diagram 4 follows one saving throw: the giver's save, a status that its holder may
+throw off with a constitution save at the end of each of its turns, where a success
+ends it. A status's own `save_when` may instead ask when its holder is hurt and may
+end on a failure; this section follows the giver's case, which is the part's default.
 
 ```mermaid
 sequenceDiagram
@@ -279,13 +281,14 @@ Notice the order. A turn's end is published first, so a count of turns runs befo
 anything is asked; when the count reaches its last turn the giving ends and the
 saving part is gone before it could ask. Then the checks topic is published with
 an empty list, and a held part appends its question to it. The question is data:
-a saver, an ability, a difficulty and what a success does. The part never rolls.
+a saver, an ability, a difficulty and what each answer does. The part never rolls.
 `boundaryMachine.turnEndChecks` in `resolution/boundary_checks.go` refuses a
 malformed question before anything rolls, then rolls each question in the order
 asked through `requestSave`, which makes a real saving throw. That roll folds the
 saving-throw chain, so a disadvantage held by the saver changes it, as it does any
-other saving throw. A success publishes the removal the question named; a failure
-does what `OnFailure` says, which for this part is nothing.
+other saving throw. The answer the roll gives publishes the removal that answer
+names, if it names one. For the giver's save a success names the owner and a failure
+names nothing; a status's `save_when` may say the reverse.
 
 The bench the stories use does not roll a real saving throw: it rolls the die a
 story gives and removes, and says so in a closing line.
@@ -387,7 +390,7 @@ and are not offered to sites until released.
 | A cure ends only the receiver's record, not the giving | the end scope `EndAttachment` of Poisoned's `cure` part; `partEnded` in `conditions/linked_condition.go` | story `poisoned_and_its_cure.txt` |
 | A hit-based save asks only about its holder's landed hits, and the answer it names ends it | `attachEndOnSave` in `effects/end_on_save_part.go` | stories `a_song_a_hit_may_break.txt`, `she_sings_and_concentrates.txt`, `a_fear_thrown_off_when_struck.txt`; tests `TestAHitBasedEndOnSavePartAsksOnlyAboutItsHoldersLandedHits`, `TestAnEndOnSavePartAsksOnAHitWithANumberAndEndsOnASuccess` |
 | A save at a turn's end asks only about its holder | `attachEndOnSave` in `effects/end_on_save_part.go` | story `she_throws_it_off.txt`; test `TestAnEndOnSavePartDoesNotAskAtAnotherMembersTurnEnd` |
-| A success removes the status; a failure changes nothing | `rollCheck` in `resolution/boundary_checks.go` delivers the answer the question names | story `she_throws_it_off.txt`; test `TestAnEndOnSavePartAsksOnceAtItsHoldersTurnEnd` |
+| Which answer ends the status is the part's setting (`ends_on`): by default a success ends it and a failure changes nothing; a status may say a failure ends it, and the other answer then changes nothing. The question names the consequence of each answer and `rollCheck` in `resolution/boundary_checks.go` delivers the one the roll gives | the `OnSuccess` and `OnFailure` of the question built in `effects/save_question.go` | stories `she_throws_it_off.txt` (a success ends it), `a_song_a_hit_may_break.txt` (a failure ends it), `a_fear_thrown_off_when_struck.txt`; tests `TestAnEndOnSavePartAsksOnceAtItsHoldersTurnEnd`, `TestAnEndOnSavePartAsksAtATurnEndAndEndsOnAFailure` |
 | Every reason a part ends with has its own words | `SayEndReason` in `effects/say_part.go` | tests `TestEveryDeclaredReasonSaysItselfByItsExactWords`, `TestEveryReasonAPartCanEndWithHasWordsOfItsOwn` |
 | A held-back word is refused at a site | `checkReleased` in `status/held_back.go` | tests `TestEachHeldBackWordIsRefusedByDefaultAndCompilesBelowTheLine`, `TestTheHeldBackListIsPinnedExactly` |
 

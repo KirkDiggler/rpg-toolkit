@@ -50,6 +50,7 @@ func (s *statusSuite) heldBackCases() []struct {
 		{"kept_by", "kept", keptOnlyDoc, "kept_by", "kept_by", keptOnlyLibrary, nil},
 		{"concentration", "focus", focusDoc, "maintenance[0].concentration", "concentration", focusLibrary, nil},
 		{"one_at_a_time", "kathys-song", songDoc, "maintenance[0].one_at_a_time", "one_at_a_time", songLibrary, nil},
+		{"save_when", "fear", fearDoc, "maintenance[0].save_when", "save_when", fearLibrary, nil},
 	}
 }
 
@@ -196,7 +197,8 @@ func (s *statusSuite) TestEveryWordAndValueIsReleasedOrHeldBackOnPurpose() {
 		heldKeys[key] = true
 	}
 	allRows, allValues := wordKeys(status.AllWords(&status.WordsInput{}).Words)
-	// A row whose place is the object a held-back word holds (ends after given) is held with it.
+	// A row whose place is the object a held-back word holds (the words an
+	// ends_after_given or a save_when is written with) is held with it.
 	for _, row := range allRows {
 		isReleased, isHeld := contains(releasedRows, row), heldKeys[row] || strings.HasPrefix(row, "ends after given ") || strings.HasPrefix(row, "save when ")
 		s.NotEqual(isReleased, isHeld, "%s must be released or held back, on purpose, and not both", row)

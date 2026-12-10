@@ -20,6 +20,8 @@ const (
 	bardsSongDoc = `{"name":"Kathy's song","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"one_at_a_time":"song"},{"save_when":{"on":"hurt","ability":"charisma","dc":"half the damage","ends_on":"failure"}},{"ends_on":"dropped to zero"}],"again":"ignored"}`
 	// fearDoc ends on a success when its holder is hurt (a Wisdom save of 12).
 	fearDoc = `{"name":"Fear","changes":[{"disadvantage":"attacks"}],"maintenance":[{"save_when":{"on":"hurt","ability":"wisdom","dc":12,"ends_on":"success"}}],"again":"ignored"}`
+	// fearLibrary is what Compile gives it.
+	fearLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"fear":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"save-when","part":"save-when"}],"name":"Fear"}},"parts":{"change-0":{"kind":"disadvantage","params":{"on":"attack","side":"by_holder"}},"save-when":{"kind":"end_on_save","params":{"ability":"wis","dc":12,"ends_on":"success","on":"hurt"}}}}`
 	// dreadDoc asks at a turn's end and ends on a failure.
 	dreadDoc = `{"name":"Dread","changes":[{"disadvantage":"saves"}],"maintenance":[{"save_when":{"on":"turn ends","ability":"wisdom","dc":13,"ends_on":"failure"}},{"ends_on":"rest"}],"again":"ignored"}`
 )
@@ -32,7 +34,7 @@ func (s *statusSuite) TestTheSaveWhenWordCompilesToTheAskingPart() {
 
 	fear, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "fear", Status: json.RawMessage(fearDoc)})
 	s.Require().NoError(err)
-	s.Equal(`{"benefit_sets":{"changes":["change-0"]},"definitions":{"fear":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"save-when","part":"save-when"}],"name":"Fear"}},"parts":{"change-0":{"kind":"disadvantage","params":{"on":"attack","side":"by_holder"}},"save-when":{"kind":"end_on_save","params":{"ability":"wis","dc":12,"ends_on":"success","on":"hurt"}}}}`, string(fear.Library))
+	s.Equal(fearLibrary, string(fear.Library))
 }
 
 // THE REFUSALS, each by its sentence.

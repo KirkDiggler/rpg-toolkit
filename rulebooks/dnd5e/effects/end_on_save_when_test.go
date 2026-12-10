@@ -97,6 +97,10 @@ func (s *partsSuite) TestAHitBasedEndOnSavePartAsksOnlyAboutItsHoldersLandedHits
 			s.Equal(0, len(hit.FollowUps), "the holder's landed hit asked; this one asks none")
 		})
 	}
+	// The same reader, for a part that does ask at a turn's end, answers one.
+	_, turnBus := s.saveRunning(saveCon13)
+	s.Require().Len(s.turnEndChecks(turnBus, "maintainer").FollowUps, 1, "a turn-end part asks at its holder's turn end")
+
 	turn := s.turnEndChecks(bus, "maintainer")
 	s.Equal(0, len(turn.FollowUps), "a hit-based part does not ask at a turn's end")
 }
