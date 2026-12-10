@@ -87,7 +87,7 @@ func checkKinds(s Settings, rules handplay.Rules, host kindLister) error {
 		}
 	}
 	for i, e := range rules.Play.On {
-		if err := need(e.Request.Kind, true, fmt.Sprintf("Play.On[%d]", i)); err != nil {
+		if err := need(e.Request.Kind, true, fmt.Sprintf("on[%d]", i)); err != nil {
 			return err
 		}
 	}
