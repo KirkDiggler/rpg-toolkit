@@ -30,7 +30,7 @@ func cannotLibrary(what string) string {
 	return `{"benefit_sets":{"changes":["change-0"]},"definitions":{"asleep":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"}],"name":"Asleep"}},"parts":{"change-0":{"kind":"cannot","params":{"what":["` + what + `"]}},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}}}}`
 }
 
-// heldBackCases is each of the ten held-back words and values: a status
+// heldBackCases is each of the eleven held-back words and values: a status
 // that writes it, where, and what it compiles to below the line.
 func (s *statusSuite) heldBackCases() []struct {
 	name, id, doc, path, word, library string
@@ -50,6 +50,7 @@ func (s *statusSuite) heldBackCases() []struct {
 		{"kept_by", "kept", keptOnlyDoc, "kept_by", "kept_by", keptOnlyLibrary, nil},
 		{"concentration", "focus", focusDoc, "maintenance[0].concentration", "concentration", focusLibrary, nil},
 		{"one_at_a_time", "kathys-song", songDoc, "maintenance[0].one_at_a_time", "one_at_a_time", songLibrary, nil},
+		{"save_when", "fear", fearDoc, "maintenance[0].save_when", "save_when", fearLibrary, nil},
 	}
 }
 
@@ -142,10 +143,14 @@ func (s *statusSuite) TestAllWordsHoldsTheReleasedTableAndExactlyTheHeldBackMore
 	}
 	s.ElementsMatch([]string{
 		"maintenance rule ends_when_given", "maintenance rule ends_after_given", "ends after given status", "ends after given turns",
-		"maintenance rule turns_halve_when_given", "status kept_by", "maintenance rule concentration", "maintenance rule one_at_a_time",
+		"maintenance rule turns_halve_when_given", "status kept_by", "maintenance rule concentration", "maintenance rule one_at_a_time", "maintenance rule save_when",
+		"save when on", "save when ability", "save when dc", "save when ends_on",
 	}, moreRows)
 	s.ElementsMatch([]string{
 		"change cannot=act", "change cannot=notice", "change cannot=speak", "maintenance rule ends_on=hurt", "status kept_by=giver", "maintenance rule concentration=strength", "maintenance rule concentration=dexterity", "maintenance rule concentration=constitution", "maintenance rule concentration=intelligence", "maintenance rule concentration=wisdom", "maintenance rule concentration=charisma",
+		"save when on=turn ends", "save when on=hurt", "save when ability=strength", "save when ability=dexterity", "save when ability=constitution",
+		"save when ability=intelligence", "save when ability=wisdom", "save when ability=charisma", "save when dc=half the damage",
+		"save when ends_on=success", "save when ends_on=failure",
 	}, moreValues)
 }
 
@@ -172,6 +177,7 @@ func (s *statusSuite) TestTheHeldBackListIsPinnedExactly() {
 		{Place: status.PlaceStatus, Word: "kept_by"},
 		{Place: status.PlaceMaintenance, Word: "concentration"},
 		{Place: status.PlaceMaintenance, Word: "one_at_a_time"},
+		{Place: status.PlaceMaintenance, Word: "save_when"},
 	}, status.HeldBackWords())
 }
 
@@ -191,14 +197,15 @@ func (s *statusSuite) TestEveryWordAndValueIsReleasedOrHeldBackOnPurpose() {
 		heldKeys[key] = true
 	}
 	allRows, allValues := wordKeys(status.AllWords(&status.WordsInput{}).Words)
-	// A row whose place is the object a held-back word holds (ends after given) is held with it.
+	// A row whose place is the object a held-back word holds (the words an
+	// ends_after_given or a save_when is written with) is held with it.
 	for _, row := range allRows {
-		isReleased, isHeld := contains(releasedRows, row), heldKeys[row] || strings.HasPrefix(row, "ends after given ")
+		isReleased, isHeld := contains(releasedRows, row), heldKeys[row] || strings.HasPrefix(row, "ends after given ") || strings.HasPrefix(row, "save when ")
 		s.NotEqual(isReleased, isHeld, "%s must be released or held back, on purpose, and not both", row)
 	}
 	for _, value := range allValues {
 		row := strings.SplitN(value, "=", 2)[0]
-		isReleased, isHeld := contains(releasedValues, value), heldKeys[value] || heldKeys[row]
+		isReleased, isHeld := contains(releasedValues, value), heldKeys[value] || heldKeys[row] || strings.HasPrefix(value, "save when ")
 		s.NotEqual(isReleased, isHeld, "%s must be released or held back, on purpose, and not both", value)
 	}
 }

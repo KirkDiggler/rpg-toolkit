@@ -129,3 +129,39 @@ func TestStoryASongIsKeptThroughASaveAndALoad(t *testing.T) {
 		givesFrom("Kathy", "Bob", "Kathys second song", `{"name":"Kathy's second song","kept_by":"giver","changes":[{"resistance":["fire"]}],"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"ignored"}`),
 	)
 }
+
+// ---------------------------------------------------------------------------
+// A status asks for a saving throw when its keeper is hurt (rpg-project#1712).
+
+// A SONG A HIT MAY BREAK: like concentration, and not concentration.
+func TestStoryASongAHitMayBreak(t *testing.T) {
+	runStoryWith(t, kathyAlice, "a_song_a_hit_may_break", "Kathy sings a song for Alice that a hit may break: when Kathy is hurt she is asked for a Charisma saving throw of 10 or half the damage, the higher, and a failure ends the song for Alice.",
+		givesFrom("Kathy", "Alice", "Kathys song", bardsSongDoc),
+		hasHitPoints("Kathy", 60),
+		benchRolls("Kathy", 14, 9),
+		hurtAsking("Alice", 8),
+		hurtAsking("Kathy", 8),
+		hurtAsking("Kathy", 30),
+	)
+}
+
+// SHE SINGS AND CONCENTRATES: one hit asks two saves, one for each.
+func TestStorySheSingsAndConcentrates(t *testing.T) {
+	runStoryWith(t, kathyAliceBob, "she_sings_and_concentrates", "Kathy keeps a song on Alice and a blessing by concentration on Bob. One hit asks her two saving throws, one for each, in the order the held parts ask: the song's first, then the blessing's.",
+		givesFrom("Kathy", "Alice", "Kathys song", bardsSongDoc),
+		givesFrom("Kathy", "Bob", "Kathys blessing", concentrationBlessingDoc),
+		hasHitPoints("Kathy", 60),
+		benchRolls("Kathy", 7, 15),
+		hurtAsking("Kathy", 20),
+	)
+}
+
+// A FEAR THROWN OFF WHEN STRUCK: a success ends it.
+func TestStoryAFearThrownOffWhenStruck(t *testing.T) {
+	runStory(t, "a_fear_thrown_off_when_struck", "Alice is gripped by fear that a hit may shake off: when she is hurt she is asked for a Wisdom saving throw of 12, and a success ends it.",
+		gives("Alice", "Fear", fearDoc, 0),
+		benchRolls("Alice", 5, 15),
+		hurtAsking("Alice", 4),
+		hurtAsking("Alice", 4),
+	)
+}

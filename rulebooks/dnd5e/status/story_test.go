@@ -84,6 +84,11 @@ type bench struct {
 	// hitRolled is whether the bench rolled a die for a hit's saving throw;
 	// replaced is whether it ended an older concentration of one keeper.
 	hitRolled, replaced, replacedInGroup bool
+	// hitEnded is whether a success on a hit's saving throw ended something, and
+	// namedAsks whether a hit asked several questions and the bench said whose each was.
+	hitEnded, namedAsks bool
+	// statusOf is the name of each status given, by the id it was given under.
+	statusOf map[string]string
 }
 
 // holders are the two people every story is about.
@@ -94,7 +99,7 @@ func newBenchFor(t *testing.T, members []string) *bench {
 	t.Helper()
 	b := &bench{t: t, ctx: context.Background(), bus: events.NewEventBus(), members: members, kept: map[string]string{},
 		sheets: map[string]*character.Character{}, ids: map[string]string{}, hp: map[string]int{},
-		known: map[string]string{}, apps: map[string]string{}}
+		known: map[string]string{}, apps: map[string]string{}, statusOf: map[string]string{}}
 	var sheets []*character.Character
 	for _, name := range members {
 		id := strings.ToLower(name)
@@ -382,11 +387,17 @@ func runStoryWith(t *testing.T, members []string, name, title string, steps ...s
 	if b.rolled {
 		b.say(0, "(The bench rolls a bare die and adds nothing, then removes what the answer says; at a turn's end it publishes the turn's end first, so a count runs before anything is asked. In the game the resolution will roll the real saving throw, which is the next piece.)")
 	}
-	if b.hitRolled {
+	if b.hitRolled && !b.hitEnded {
 		b.say(0, "(The bench rolls a bare die for a hit's saving throw and adds nothing, and ends what a failure says ends; a success ends nothing. In the game the resolution rolls the real saving throw.)")
+	}
+	if b.hitRolled && b.hitEnded {
+		b.say(0, "(The bench rolls a bare die for a hit's saving throw and adds nothing, and ends what the question says the answer ends, as it does at a turn's end. In the game the resolution rolls the real saving throw.)")
 	}
 	if b.replaced {
 		b.say(0, "(When a giving is prepared and the rules name an older concentration of the same keeper, the bench ends the older one first, with the reason the resolution gives, before the new giving is delivered.)")
+	}
+	if b.namedAsks {
+		b.say(0, "(When one hit asks several questions, the bench asks them in the order the held parts ask, and says which giving each belongs to.)")
 	}
 	if b.replacedInGroup {
 		b.say(0, "(When a giving is prepared and the rules name an older giving of the same group by the same keeper, the bench ends the older one first, with the reason the resolution gives, before the new giving is delivered.)")
@@ -557,6 +568,7 @@ func (b *bench) giveFrom(giver, who string, compiled *status.CompileOutput) {
 	b.gave++
 	applicationID := fmt.Sprintf("giving-%d", b.gave)
 	b.apps[who+"|"+compiled.Name] = applicationID
+	b.statusOf[compiled.DefinitionID] = compiled.Name
 	defs, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: compiled.Library})
 	require.NoError(b.t, err)
 	holderID := b.sheets[who].GetID()
@@ -640,11 +652,30 @@ func (b *bench) sayParts(compiled *status.CompileOutput, spec conditions.Applica
 			var save struct {
 				Ability string `json:"ability"`
 				DC      int    `json:"dc"`
+				On      string `json:"on"`
+				DCFrom  string `json:"dc_from"`
+				EndsOn  string `json:"ends_on"`
 			}
 			require.NoError(b.t, json.Unmarshal(p.Params, &save))
 			ability, err := abilities.GetByID(save.Ability)
 			require.NoError(b.t, err)
-			counts = append(counts, fmt.Sprintf("At the end of each of its holder's turns it asks for a %s saving throw of %d.", strings.ToLower(ability.Display()), save.DC))
+			moment, difficulty := "At the end of each of its holder's turns", fmt.Sprintf("%d", save.DC)
+			if save.On == "hurt" {
+				moment = "When its holder is hurt"
+			}
+			if save.DCFrom == "damage" {
+				difficulty = "10 or half the damage, the higher"
+			}
+			line := fmt.Sprintf("%s it asks for a %s saving throw of %s.", moment, strings.ToLower(ability.Display()), difficulty)
+			if save.On != "" || save.EndsOn != "" {
+				// Settings the giver's own save never has: say which answer ends it.
+				answer := "success"
+				if save.EndsOn == "failure" {
+					answer = "failure"
+				}
+				line += " A " + answer + " ends it."
+			}
+			counts = append(counts, line)
 		}
 		if p.Kind == dndfx.KindLapse {
 			counts = append(counts, "Its rounds are counted for it, from outside: the world says when they are up.")
@@ -770,12 +801,29 @@ func (b *bench) answerHit(hit *dndevents.DamageTakenEvent) {
 		if die < up.DC {
 			outcome = "fails"
 		}
-		b.say(1, "%s is asked for a %s saving throw against %d. The bench rolls %d: it %s.", b.ids[up.SaverID], strings.ToLower(ability.Display()), up.DC, die, outcome)
-		if die < up.DC {
-			require.NotEmpty(b.t, up.OnFailure.Owner.MemberID, "a failure that ends nothing")
-			b.publish(dndevents.ConditionRemovedTopic.On(b.bus).Publish(b.ctx, dndevents.ConditionRemovedEvent{
-				MemberID: up.OnFailure.Owner.MemberID, ConditionRef: up.OnFailure.Owner.ConditionRef, SourceID: up.OnFailure.Owner.SourceID, Reason: up.OnFailure.Reason}))
+		whose := ""
+		if len(hit.FollowUps) > 1 {
+			// Several questions on one hit: say which giving each belongs to.
+			b.namedAsks = true
+			name, ok := b.statusOf[up.Cause.EffectRef.ID]
+			require.True(b.t, ok, "a question the bench cannot name")
+			whose = ", for " + name
 		}
+		b.say(1, "%s is asked for a %s saving throw against %d%s. The bench rolls %d: it %s.", b.ids[up.SaverID], strings.ToLower(ability.Display()), up.DC, whose, die, outcome)
+		// The consequence the question names for the answer, as the resolution's
+		// turn-end code does: a failure's for a failure, a success's for a success.
+		answer := up.OnFailure
+		if die >= up.DC {
+			answer = up.OnSuccess
+		}
+		if answer.Owner.MemberID == "" {
+			continue
+		}
+		if die >= up.DC {
+			b.hitEnded = true
+		}
+		b.publish(dndevents.ConditionRemovedTopic.On(b.bus).Publish(b.ctx, dndevents.ConditionRemovedEvent{
+			MemberID: answer.Owner.MemberID, ConditionRef: answer.Owner.ConditionRef, SourceID: answer.Owner.SourceID, Reason: answer.Reason}))
 	}
 }
 

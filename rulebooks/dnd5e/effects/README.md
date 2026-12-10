@@ -83,7 +83,7 @@ also a standalone part:
 | `lapse` | No separate output | Yes | Ends the giving when the world says its rounds are up |
 | `end_when_given` | No separate output | Yes | Ends when the holder is given a status or condition with a named id; hears only a receiver's record |
 | `end_after_given` | No separate output | Yes | Waits for a named status to be given to the holder, then counts a number of the holder's own turns |
-| `end_on_save` | No separate output | Yes | At the end of each of the holder's turns, asks for the holder's saving throw; a success ends the giving |
+| `end_on_save` | No separate output | Yes | Asks for the holder's saving throw: at the end of each of the holder's turns (the default) or when the holder is hurt (`on`), against a number or 10 or half the damage, the higher (`dc`, `dc_from`), and a success (the default) or a failure ends the giving (`ends_on`); its question carries the part's own cause, never the concentration cause |
 | `cannot` | Query-only | Yes | Takes away what the holder may do while held: a nonempty, known, unique `what` list (`move`, `act`, `notice` and `speak`); no amount, no guard |
 
 Attack advantage uses `on: attack` and an explicit `side: by_holder` or

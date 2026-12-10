@@ -232,7 +232,11 @@ func documents(words []status.Word) map[string]string {
 			out[string(w.Place)+" "+w.Word] = base(change, rules, again)
 		}
 		if w.Place == status.PlaceMaintenance && w.Shape == status.ShapeEntries {
-			out[string(w.Place)+" "+w.Word] = base(change, `{"`+w.Word+`":{"status":"coffee","turns":4}}`, again)
+			example := `{"status":"coffee","turns":4}`
+			if w.Word == "save_when" {
+				example = `{"on":"hurt","ability":"charisma","dc":"half the damage","ends_on":"failure"}`
+			}
+			out[string(w.Place)+" "+w.Word] = base(change, `{"`+w.Word+`":`+example+`}`, again)
 		}
 		if w.Shape == status.ShapeWholeNumber {
 			out[string(w.Place)+" "+w.Word+"=+2"] = base(`{"`+w.Word+`":2}`, rule, again)
@@ -340,7 +344,7 @@ func (s *statusSuite) TestWordsTellAFormWhatEachTakes() {
 	words := status.AllWords(&status.WordsInput{}).Words
 	holds := map[string]status.Place{
 		"changes": status.PlaceChange, "maintenance": status.PlaceMaintenance,
-		"when_given": status.PlaceWhenGiven, "when": status.PlaceWhen, "ends_after_given": status.PlaceEndsAfterGiven,
+		"when_given": status.PlaceWhenGiven, "when": status.PlaceWhen, "ends_after_given": status.PlaceEndsAfterGiven, "save_when": status.PlaceSaveWhen,
 	}
 	var required, requiredWith, narrows []string
 	for _, w := range words {

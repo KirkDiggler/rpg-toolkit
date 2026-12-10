@@ -34,6 +34,7 @@ var heldBack = []HeldBack{
 	{Place: PlaceStatus, Word: wordKeptBy},
 	{Place: PlaceMaintenance, Word: wordConcentration},
 	{Place: PlaceMaintenance, Word: wordOneAtATime},
+	{Place: PlaceMaintenance, Word: wordSaveWhen},
 }
 
 // HeldBackWords returns the list of words and values held back from sites, in
@@ -43,7 +44,7 @@ func HeldBackWords() []HeldBack { return slices.Clone(heldBack) }
 // isHeldWord is whether the whole word is held back, or the place is the object
 // a held-back word holds (the words an ends_after_given is written with).
 func isHeldWord(place Place, word string) bool {
-	if place == PlaceEndsAfterGiven {
+	if place == PlaceEndsAfterGiven || place == PlaceSaveWhen {
 		return true
 	}
 	return slices.Contains(heldBack, HeldBack{Place: place, Word: word})

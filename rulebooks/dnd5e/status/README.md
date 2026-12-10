@@ -154,6 +154,7 @@ in `status`; words inside a `changes` entry are in `change`; and so on.
 | `turns_halve_when_given` (an id) | maintenance rule | names the id on the `duration` part ([`duration_part.go`](../effects/duration_part.go)); no part of its own | held back |
 | `concentration` (value: one of the six abilities, as `constitution`, `wisdom`) | maintenance rule | kind `concentration` ([`concentration_part.go`](../effects/concentration_part.go)); `constitution` is no parameter, any other ability is the one parameter `ability`; whoever holds the giving's own record concentrates | held back |
 | `one_at_a_time` (a group name, a short id) | maintenance rule | kind `one_at_a_time` ([`one_at_a_time_part.go`](../effects/one_at_a_time_part.go)), parameter `group`; not an ending; the keeper keeps one giving of the group, and a new one by the same keeper replaces the older | held back |
+| `save_when` (`on`, `ability`, `dc`, `ends_on`, all written) | maintenance rule | kind `end_on_save` ([`end_on_save_part.go`](../effects/end_on_save_part.go)) with parameters `on` (`turn_end` or `hurt`), `ability`, `dc` (a number, or `dc_from: damage` for 10 or half the damage), `ends_on` (`success` or `failure`); an ending; once per status | held back |
 | `heal`, `fade_out`, `words`, `rounds`, `relocate`, `fade_in` | when given | acts in `CompileOutput.WhenGiven`; no part. The resolution runs `heal`; the caller runs the rest | released |
 
 A status writes `name` and then takes one of three shapes:
@@ -185,7 +186,7 @@ it.
 
 ## Held back from sites
 
-Ten words and values are built in the rules and not released to sites. The
+Eleven words and values are built in the rules and not released to sites. The
 list is `heldBack` in [`held_back.go`](held_back.go), and `status.HeldBackWords()`
 returns it:
 
@@ -193,7 +194,7 @@ returns it:
   `turns_halve_when_given`;
 - the `ends_on` value `hurt`;
 - the `cannot` values `act`, `notice` and `speak`;
-- the maintenance words `concentration` and `one_at_a_time`;
+- the maintenance words `concentration`, `one_at_a_time` and `save_when`;
 - the status word `kept_by`.
 
 **What a site sees.** `status.Words()` lists only released words and values. A
@@ -357,6 +358,7 @@ what to look for, and which story shows it happening.
 - A difficulty an author sets for concentration: it is always 10 or half the
   damage, the higher. The word is held back.
 - An ending about the receiver of a status kept up by its giver.
+- The resolution telling a saving throw asked on a hit that is not concentration: it rolls the throw today but tells every follow-up on a hit as a concentration check. `save_when` with `on: hurt` works in the rules and in the story bench.
 - The rulebook's other conditions that have a ref and no behaviour yet (for
   example frightened and incapacitated).
 - Releasing any held-back word to sites.
