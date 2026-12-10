@@ -32,12 +32,19 @@ var whereRequired = map[string]string{
 
 // checkEffects refuses an effect the table has no way to carry out, so none is
 // silently dropped: the table carries out an effect on a named move's ask
-// failing, for the player. It does not ask the host: it judges the game alone.
-func checkEffects(rules handplay.Rules) error {
+// failing, for the player. It does not ask the host: it judges the game alone. It
+// speaks the author's words (the `on:` entry's number, its moment and its `to`) and
+// names the game, and it is the one check of effects, run at every door: when a
+// written game is built, when a table is made, and when a sitting is read.
+func checkEffects(rules handplay.Rules, gameID string) error {
 	for i, e := range rules.Play.On {
-		if e.Moment != game.AskFailed || e.Move == "" || e.To != game.ThePlayer {
-			return fmt.Errorf("%w: Play.On[%d] asks for %q on moment %q, move %q, to %q, and the table carries out an effect only on a named move's ask failing, for the player",
-				ErrBadSettings, i, e.Request.Kind, e.Moment, e.Move, e.To)
+		switch {
+		case e.Moment != game.AskFailed || e.To != game.ThePlayer:
+			return fmt.Errorf("%w: game %q: on[%d] (moment %q, to %q) is not an effect the table carries out: it carries out only an `on:` entry with `moment: ask_failed` and `to: the_player` on a named move, a status for the seat that move's failed ask put out",
+				ErrBadSettings, gameID, i, e.Moment, e.To)
+		case e.Move == "":
+			return fmt.Errorf("%w: game %q: on[%d] (moment %q) names no move: write `move: <the move>`, the move whose failed ask puts the seat out",
+				ErrBadSettings, gameID, i, e.Moment)
 		}
 	}
 

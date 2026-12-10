@@ -77,12 +77,12 @@ func TestAWrittenWordTheTableIgnoresIsRefusedByNameAndWhatToWrite(t *testing.T) 
 		{"pays on a move with no pieces", writtenContest, []string{`"drink": {"onYourTurn": true,`, `"drink": {"onYourTurn": true, "pays": {"kitty": 1},`}, `the move "drink" writes pays`},
 		{"a show beat with no pieces", writtenContest, []string{`"tie": "split"`, `"tie": "split", "showBeatSeconds": 3`}, `showBeatSeconds`},
 		// both
-		{"an effect on another moment", writtenContest, []string{`"moment": "ask_failed"`, `"moment": "ask_answered"`}, `the table carries out an effect only on a named move's ask failing, for the player`},
-		{"an effect that names no move", writtenContest, []string{`"move": "drink", `, ``}, `the table carries out an effect only on a named move's ask failing, for the player`},
-		{"an effect to everyone in", writtenContest, []string{`"to": "the_player"`, `"to": "everyone_in"`}, `the table carries out an effect only on a named move's ask failing, for the player`},
+		{"an effect on another moment", writtenContest, []string{`"moment": "ask_failed"`, `"moment": "ask_answered"`}, `is not an effect the table carries out`},
+		{"an effect that names no move", writtenContest, []string{`"move": "drink", `, ``}, `names no move`},
+		{"an effect to everyone in", writtenContest, []string{`"to": "the_player"`, `"to": "everyone_in"`}, `is not an effect the table carries out`},
 		{"an effect on a game of pieces", writtenLadysFavor,
 			[]string{`"tie": "split",`, `"tie": "split", "on": [{"moment": "step_started", "to": "everyone_in", "give": {"status": "tipsy", "block": {"name": "Tipsy (placeholder)"}}}],`},
-			`the table carries out an effect only on a named move's ask failing, for the player`},
+			`is not an effect the table carries out`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

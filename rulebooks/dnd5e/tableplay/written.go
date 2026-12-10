@@ -442,7 +442,7 @@ func (b *builder) rules() (handplay.Rules, error) {
 	}
 	rules.Play = def
 	// the one check every door runs of a game's effects (the table carries out one shape)
-	if err := checkEffects(rules); err != nil {
+	if err := checkEffects(rules, b.id); err != nil {
 		return handplay.Rules{}, err
 	}
 	if len(b.w.Pieces) == 0 {
@@ -709,8 +709,16 @@ func cupWordsRead(rules *handplay.Rules, moves map[string]game.Move, verbs map[s
 	for _, m := range rules.Play.Moves {
 		v, moves := verbs[m.Name]
 		switch {
-		case !moves && m.Name == moveWatch:
-			if m.OutBelow != "" {
+		case m.Name == moveWatch:
+			// the watch is the one roll that moves no piece, pressed on any go, any time
+			switch {
+			case moves:
+				return fmt.Errorf("the move %q writes does, and the watch moves no piece: remove it", m.Name)
+			case m.OnTurn:
+				return fmt.Errorf("the move %q writes onYourTurn, and the table makes the watch on any go: remove it", m.Name)
+			case len(m.When) > 0:
+				return fmt.Errorf("the move %q writes when, and the table offers the watch whenever the seat may press it: remove it", m.Name)
+			case m.OutBelow != "":
 				return fmt.Errorf("the move %q writes outBelow, and the table puts no seat out by the watch: remove it", m.Name)
 			}
 		case !moves:
@@ -734,10 +742,16 @@ func cupWordsRead(rules *handplay.Rules, moves map[string]game.Move, verbs map[s
 				return fmt.Errorf("the move %q writes asks, and the table's %s asks nothing: remove it", m.Name, m.Name)
 			case m.OncePerHand:
 				return fmt.Errorf("the move %q writes oncePerHand, and the table makes it as often as it is offered: remove it", m.Name)
+			case m.Sets != "":
+				return fmt.Errorf("the move %q writes sets, and the table's %s keeps no roll in a score: remove it", m.Name, m.Name)
 			}
 		}
 	}
-	if rules.Kept != placeKept {
+	switch rules.Kept {
+	case placeKept:
+	case "":
+		return fmt.Errorf("the game writes no `of` on its winner, and the table sums the place %q for each total: write `winner: { ..., of: %s }`", placeKept, placeKept)
+	default:
 		return fmt.Errorf("the game sums the place %q for each total, and the table sums the place %q only: write `winner: { ..., of: %s }`", rules.Kept, placeKept, placeKept)
 	}
 
