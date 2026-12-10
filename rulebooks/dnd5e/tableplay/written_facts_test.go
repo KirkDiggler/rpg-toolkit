@@ -23,30 +23,45 @@ import (
 // hands are played on the written game and on a copy whose stored dice, faces,
 // winning end and cheats are all wrong: every draw, step, hand result, view and
 // wallet must be equal.
-func TestAWrittenGameIsPlayedByWhatIsWrittenNotWhatIsStoredBesideIt(t *testing.T) {
+func playedByWhatIsWritten(t *testing.T, name string, tamper func(g *tableplay.Game)) {
+	t.Helper()
 	right := harnessSettings()
 	right.Game, right.Cheats = writtenLadysFavorAsHarness(t), nil
-	tampers := map[string]func(g *tableplay.Game){
-		"the dice":         func(g *tableplay.Game) { g.Rules.Dice = 9 },
-		"the sides":        func(g *tableplay.Game) { g.Rules.Sides = 3 },
-		"the keep floor":   func(g *tableplay.Game) { g.Rules.KeepAtLeast = 2 },
-		"the faces' value": func(g *tableplay.Game) { g.Rules.FaceScores = []int{7, 7, 7, 7, 7, 7} },
-		"the winning end":  func(g *tableplay.Game) { g.Rules.Low = false },
-		"the cheats":       func(g *tableplay.Game) { g.Cheats = nil },
-	}
-	for name, tamper := range tampers {
-		wrong := harnessSettings()
-		wrong.Game, wrong.Cheats = writtenLadysFavorAsHarness(t), nil
-		tamper(&wrong.Game)
-		for _, seed := range []int{1} {
-			was := runSeedOn(t, seed, 2, right)
-			require.NotEmpty(t, was.Hands, "positive first: seed %d settles a hand", seed)
-			now := runSeedOn(t, seed, 2, wrong)
-			require.Equal(t, withoutGame(t, was.Views), withoutGame(t, now.Views), "%s stored wrong, seed %d: every viewer's view", name, seed)
-			was.Views, now.Views = nil, nil
-			require.Equal(t, was, now, "%s stored wrong, seed %d: every draw, step, result, door and wallet", name, seed)
-		}
-	}
+	wrong := harnessSettings()
+	wrong.Game, wrong.Cheats = writtenLadysFavorAsHarness(t), nil
+	tamper(&wrong.Game)
+	was := runSeedOn(t, 1, 2, right)
+	require.NotEmpty(t, was.Hands, "positive first: the untampered game settles a hand")
+	now := runSeedOn(t, 1, 2, wrong)
+	require.Equal(t, withoutGame(t, was.Views), withoutGame(t, now.Views), "%s stored wrong: every viewer's view", name)
+	was.Views, now.Views = nil, nil
+	require.Equal(t, was, now, "%s stored wrong: every draw, step, result, door and wallet", name)
+}
+
+// Each stored field is tampered ALONE, in a test of its own (a table of them in one
+// test would outrun the time budget on a slow runner).
+func TestAWrittenGameIsNotPlayedByTheStoredDice(t *testing.T) {
+	playedByWhatIsWritten(t, "the dice", func(g *tableplay.Game) { g.Rules.Dice = 9 })
+}
+
+func TestAWrittenGameIsNotPlayedByTheStoredSides(t *testing.T) {
+	playedByWhatIsWritten(t, "the sides", func(g *tableplay.Game) { g.Rules.Sides = 3 })
+}
+
+func TestAWrittenGameIsNotPlayedByTheStoredKeepFloor(t *testing.T) {
+	playedByWhatIsWritten(t, "the keep floor", func(g *tableplay.Game) { g.Rules.KeepAtLeast = 2 })
+}
+
+func TestAWrittenGameIsNotPlayedByTheStoredFaceValues(t *testing.T) {
+	playedByWhatIsWritten(t, "the faces' values", func(g *tableplay.Game) { g.Rules.FaceScores = []int{7, 7, 7, 7, 7, 7} })
+}
+
+func TestAWrittenGameIsNotPlayedByTheStoredWinningEnd(t *testing.T) {
+	playedByWhatIsWritten(t, "the winning end", func(g *tableplay.Game) { g.Rules.Low = false })
+}
+
+func TestAWrittenGameIsNotPlayedByTheStoredCheats(t *testing.T) {
+	playedByWhatIsWritten(t, "the cheats", func(g *tableplay.Game) { g.Cheats = nil })
 }
 
 // A GUARD'S ANSWER IS JUDGED AGAINST THE WRITTEN DIE: the dice and faces a row may
