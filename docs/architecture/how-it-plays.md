@@ -139,7 +139,7 @@ Why this is drawn now, before it runs:
 
 ---
 
-## UC-3 — A player palms a die at a table · SHIPPED @ toolkit main (rpg-api dev serves rules v0.298.4 / session v0.276.14)
+## UC-3 — A player palms a die at a table · SHIPPED @ rules v0.298.9 (rpg-api dev serves rules v0.298.4 / session v0.276.14)
 
 Lady's Favor, written at a site. Alice's roll is under her cup and she palms one die. `palm` is the game's own move, written `does: { turn: cup, pick: any, to: [3, 1] }`, `asks: { skill: sleight-of-hand }`, `pays: { palm-uses: 1 }`. The structural map of the same path is [table-games.md](components/table-games.md).
 
@@ -195,7 +195,7 @@ What each hop proves:
 
 ---
 
-## UC-4 — A drinker fails a save · SHIPPED @ toolkit main (rpg-api dev serves rules v0.298.4 / session v0.276.14)
+## UC-4 — A drinker fails a save · SHIPPED @ rules v0.298.9 (rpg-api dev serves rules v0.298.4 / session v0.276.14)
 
 The drinking contest, written at a site. It has no pieces. Its one move is `drink: { onYourTurn: true, asks: { save: constitution }, sets: drinks, outBelow: dc }`, and its effect is `on: [{ moment: ask_failed, move: drink, to: the_player, give: { status: tipsy } }]`. The table has no code for this game. It plays on the verb `Play`, which makes any move this kind of game offers, and on table code every game shares.
 
