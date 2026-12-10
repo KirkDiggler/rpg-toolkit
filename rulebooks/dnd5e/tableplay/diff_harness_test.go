@@ -152,8 +152,24 @@ func (l *drawLog) noteViews(t *testing.T, d tableplay.SittingData, door *testDoo
 	door.log = nil
 }
 
+// harnessSettings is the table the harness plays: Lady's Favor with the palm
+// the dice settings define.
+func harnessSettings() tableplay.Settings {
+	settings := messHall()
+	settings.Game.RollBeatSeconds = 3
+	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn", UsesPerHand: 2}}
+	settings.Cheats = []string{"Palm"}
+	return settings
+}
+
 // runSeed plays hands of one seed and returns what it drew and ended with.
 func runSeed(t *testing.T, seed, hands int) drawLog {
+	t.Helper()
+	return runSeedOn(t, seed, hands, harnessSettings())
+}
+
+// runSeedOn is runSeed on the table of the settings it is given.
+func runSeedOn(t *testing.T, seed, hands int, settings tableplay.Settings) drawLog {
 	t.Helper()
 	out := drawLog{Seed: seed}
 	rolls := &stream{state: uint32(seed)*2654435761 + 1, log: &out}
@@ -161,10 +177,6 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 	acts := &stream{state: uint32(seed)*69069 + 3, log: &out}
 	checker := streamChecker{s: rolls}
 
-	settings := messHall()
-	settings.Game.RollBeatSeconds = 3
-	settings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn", UsesPerHand: 2}}
-	settings.Cheats = []string{"Palm"}
 	data := newTable(t, settings, "ana", "bo")
 	door := doorFor(data, map[string]int{"ana": 400, "bo": 400})
 	clock := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)

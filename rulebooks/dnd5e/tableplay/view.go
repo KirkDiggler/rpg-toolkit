@@ -392,7 +392,7 @@ func handMovesOf(data SittingData, table *handplay.Table, member core.EntityID) 
 		move := OfferedMove{Name: name, Sends: name}
 		// A MOVE OF AN AUTHORED GAME that Play can make is sent as Play, the one
 		// verb that makes it (the same reading Play accepts it by).
-		if _, err := playableMove(data.Settings, name); data.Settings.Game.Authored != nil && err == nil {
+		if _, err := playableMove(data.Settings, name); data.Settings.Game.pieceless() && err == nil {
 			move.Sends = movePlay
 		}
 		if cheat, ok := cheatNamed(data.Settings.Game, name); ok && turnsAFace(rules, name) {
@@ -465,6 +465,11 @@ func buildView(data SittingData, table *handplay.Table, purses map[string]int, w
 				v.Cheats = append(v.Cheats, c)
 			}
 		}
+	}
+	if data.Settings.Game.Cup {
+		// A table plays its game as written: it lists no cheat, and allows each
+		// face-turning move the game has.
+		v.Cheats = slices.Clone(data.Settings.Game.Cheats)
 	}
 	for _, seat := range data.Seats {
 		member := string(seat)

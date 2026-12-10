@@ -68,7 +68,20 @@ type Game struct {
 	// it as it reads any game: it names no part of it. An authored game defines no
 	// cheat (a cheat turns a die), and a table that allows one is ErrBadSettings.
 	Authored *GameRules `json:"authored,omitempty"`
+
+	// Cup says the authored game keeps pieces and the table plays them by its
+	// own cup rules: the dice, the watch, the beat on a show and the guards. Only
+	// [WrittenGame] sets it, from a written game of pieces; Rules, Slots and
+	// Cheats then hold what those rules read off the written game (the dice, the
+	// slots and the face-turning moves), and are never a second game. Unset, an
+	// authored game is played by its own steps alone, and one that keeps pieces
+	// is refused.
+	Cup bool `json:"cup,omitempty"`
 }
+
+// pieceless says the table plays the authored game by its own steps alone, with
+// no cup: an authored game that is not a written game of pieces.
+func (g Game) pieceless() bool { return g.Authored != nil && !g.Cup }
 
 // GameRules is an authored game: the pieces' rules, the game's definition, what
 // each move does to the pieces, and the place summed at a settle.
@@ -186,7 +199,7 @@ func NewSitting(_ context.Context, in *NewSittingInput) (*NewSittingOutput, erro
 
 // checkSettings refuses settings the table cannot be played from.
 func checkSettings(s Settings) error {
-	if s.Game.Authored == nil {
+	if !s.Game.pieceless() {
 		if _, err := tablegame.New(&tablegame.NewInput{Rules: s.Game.Rules}); err != nil {
 			return fmt.Errorf("%w: %s", ErrBadSettings, err.Error())
 		}
@@ -286,8 +299,11 @@ const defaultCheatSkill = "sleight-of-hand"
 // checkCheats refuses a cheat the game cannot define, a table cheat the game
 // does not have, and a sharing word that is not written.
 func checkCheats(s Settings) error {
-	if s.Game.Authored != nil && (len(s.Game.Cheats) > 0 || len(s.Cheats) > 0) {
+	if s.Game.pieceless() && (len(s.Game.Cheats) > 0 || len(s.Cheats) > 0) {
 		return fmt.Errorf("%w: game %q is authored, and defines no cheat: a cheat turns a die", ErrBadSettings, s.Game.ID)
+	}
+	if s.Game.Cup && len(s.Cheats) > 0 {
+		return fmt.Errorf("%w: game %q is written, and a table plays its game as written: it lists no cheat", ErrBadSettings, s.Game.ID)
 	}
 	var names []string
 	for _, c := range s.Game.Cheats {
