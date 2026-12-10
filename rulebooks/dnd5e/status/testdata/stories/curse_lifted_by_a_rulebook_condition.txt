@@ -13,7 +13,7 @@ Alice rests.
 Alice is given Prone.
   Cursed ends on Alice: given prone.
   Alice holds:
-    Prone: changes nothing.
+    Prone: A prone creature's attacks have disadvantage; attacks against it from within 5 feet have advantage, otherwise disadvantage.
   Bob holds: nothing.
 
 (At the rules level: the bench gives the status and raises its events as the game's resolution does.)

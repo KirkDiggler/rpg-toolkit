@@ -80,8 +80,10 @@ func (s *statusSuite) TestEndsWhenGivenNamesAStatusThatIsNotKnownHere() {
 
 func (s *statusSuite) TestEndsWhenGivenIsRefusedByItsSentence() {
 	// the same status with a name compiles, so a refusal below is about the name.
-	_, err := status.Compile(&status.CompileInput{ID: "cursed", Status: json.RawMessage(cursedDoc)})
+	ok, err := status.Compile(&status.CompileInput{ID: "cursed", Status: json.RawMessage(cursedDoc)})
 	s.Require().NoError(err)
+	s.Require().NotNil(ok)
+	s.Equal(cursedLibrary, string(ok.Library))
 	for _, tc := range []struct{ name, doc, says string }{
 		{"itself", `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"cursed"}],"again":"ignored"}`,
 			`status: not a status this engine can run: maintenance[0].ends_when_given: a status cannot wait to be given itself: "cursed" is this status's own id; a second giving of the same status is what again is for`},
