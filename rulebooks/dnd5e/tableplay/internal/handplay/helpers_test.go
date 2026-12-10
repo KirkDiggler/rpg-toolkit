@@ -77,7 +77,7 @@ func ladysFavor() handplay.Rules {
 			{Move: "roll", Verb: handplay.VerbRoll, From: []string{"unrolled"}, To: "cup"},
 			{Move: "show", Verb: handplay.VerbReveal, From: []string{"cup"}, To: "showing"},
 			{Move: "keep", Verb: handplay.VerbMove, From: []string{"showing"}, To: "kept", Rest: "unrolled", AtLeast: 1},
-			{Move: "palm", Verb: handplay.VerbTurn, From: []string{"cup"}, Pick: handplay.PickAny, Faces: []int{6, 5, 4, 2, 1, 3}},
+			{Move: "palm", Verb: handplay.VerbTurn, From: []string{"cup"}, Pick: handplay.PickAny},
 		},
 		Kept: "kept",
 	}

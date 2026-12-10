@@ -114,13 +114,34 @@ func mustUses(t *testing.T, tb *handplay.Table) int {
 	return n
 }
 
+func TestAMoveWithNoListAllowsAnyFaceThePieceHas(t *testing.T) {
+	// "tech anything": no list is every face of the piece, not a list of one.
+	for face := 1; face <= 6; face++ {
+		tb := palmTable(t, handplay.PickAny, nil, 5, 5, 5, 5, 5)
+		out, err := palm(tb, 0, face)
+		require.NoError(t, err, "face %d", face)
+		assert.Equal(t, face, out.Events[0].To)
+	}
+	tb := palmTable(t, handplay.PickAny, nil, 5, 5, 5, 5, 5)
+	before := tb.ToData()
+	_, err := palm(tb, 0, 7)
+	require.ErrorIs(t, err, pieces.ErrBadFace)
+	assert.ErrorContains(t, err, "7")
+	assert.ErrorContains(t, err, "1..6", "names the faces the piece has")
+	assert.Equal(t, before, tb.ToData())
+	// with no list and no face named there is nothing to default to.
+	_, err = palm(tb, 0, 0)
+	require.ErrorIs(t, err, pieces.ErrBadFace)
+	assert.ErrorContains(t, err, "name a face")
+	assert.Equal(t, before, tb.ToData())
+}
+
 func TestATurnRuleIsRefusedByNameWhenItCannotWork(t *testing.T) {
 	for name, tc := range map[string]struct {
 		pick  string
 		faces []int
 		want  string
 	}{
-		"no faces":             {handplay.PickAny, nil, "Faces"},
 		"a face the die lacks": {handplay.PickAny, []int{7}, "Faces"},
 		"face zero":            {handplay.PickAny, []int{0}, "Faces"},
 		"an unknown pick":      {"sneakiest", []int{3}, "sneakiest"},
