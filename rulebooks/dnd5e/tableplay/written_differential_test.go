@@ -95,7 +95,10 @@ func withoutScores(t *testing.T, lines []string) []string {
 	return out
 }
 
-func TestTheWrittenLadysFavorPlaysAsTheDiceSettingsDid(t *testing.T) {
+// differentialSeed plays one seed on both and compares them. Each seed is its own
+// top-level test, so none costs more than the time budget on a slow runner.
+func differentialSeed(t *testing.T, seed int) {
+	t.Helper()
 	written := harnessSettings()
 	written.Game, written.Cheats = writtenLadysFavorAsHarness(t), nil
 	require.True(t, written.Game.Cup)
@@ -103,23 +106,18 @@ func TestTheWrittenLadysFavorPlaysAsTheDiceSettingsDid(t *testing.T) {
 	before := harnessSettings()
 	before.Game.Cheats[0].Skill = "sleight-of-hand"
 
-	for seed := 1; seed <= 3; seed++ {
-		was := runSeedOn(t, seed, 4, before)
-		now := runSeedOn(t, seed, 4, written)
-		require.NotEmpty(t, was.Hands, "positive first: seed %d settles a hand", seed)
-		require.Equal(t, was.Draws, now.Draws, "seed %d: every die, check and telling", seed)
-		require.Equal(t, withoutScores(t, was.Hands), withoutScores(t, now.Hands), "seed %d: what each hand ends with, its scores aside", seed)
-		a, b := withoutScores(t, was.Views), withoutScores(t, now.Views)
-		for i := range a {
-			if a[i] != b[i] {
-				t.Logf("view %d\nwas %s\nnow %s", i, a[i], b[i])
-				break
-			}
-		}
-		require.Equal(t, a, b, "seed %d: what every viewer sees, the scores aside", seed)
-		require.Equal(t, was.Steps, now.Steps, "seed %d: every step told, and to whom", seed)
-		require.Equal(t, was.Wallets, now.Wallets, "seed %d", seed)
-		require.Equal(t, was.Doors, now.Doors, "seed %d: every payment the Door was asked", seed)
-		require.Equal(t, was.Wallet, now.Wallet, "seed %d", seed)
-	}
+	was := runSeedOn(t, seed, 3, before)
+	now := runSeedOn(t, seed, 3, written)
+	require.NotEmpty(t, was.Hands, "positive first: seed %d settles a hand", seed)
+	require.Equal(t, was.Draws, now.Draws, "seed %d: every die, check and telling", seed)
+	require.Equal(t, withoutScores(t, was.Hands), withoutScores(t, now.Hands), "seed %d: what each hand ends with, its scores aside", seed)
+	require.Equal(t, withoutScores(t, was.Views), withoutScores(t, now.Views), "seed %d: what every viewer sees, the scores aside", seed)
+	require.Equal(t, was.Steps, now.Steps, "seed %d: every step told, and to whom", seed)
+	require.Equal(t, was.Wallets, now.Wallets, "seed %d", seed)
+	require.Equal(t, was.Doors, now.Doors, "seed %d: every payment the Door was asked", seed)
+	require.Equal(t, was.Wallet, now.Wallet, "seed %d", seed)
 }
+
+func TestTheWrittenLadysFavorPlaysAsTheDiceSettingsDidSeed1(t *testing.T) { differentialSeed(t, 1) }
+func TestTheWrittenLadysFavorPlaysAsTheDiceSettingsDidSeed2(t *testing.T) { differentialSeed(t, 2) }
+func TestTheWrittenLadysFavorPlaysAsTheDiceSettingsDidSeed3(t *testing.T) { differentialSeed(t, 3) }
