@@ -535,7 +535,7 @@ func (m *Manager) playTableMove(
 			if fighting, ferr := seatedInAFight(scope.enc, sitting); ferr != nil {
 				return nil, ferr
 			} else if len(fighting) > 0 {
-				return nil, fightAtTable()
+				return nil, fightAtTableFor(sitting)
 			}
 		}
 		var o *tableplay.DealOutput

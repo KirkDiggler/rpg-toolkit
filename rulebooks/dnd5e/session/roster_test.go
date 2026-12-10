@@ -516,7 +516,7 @@ func TestRosterOutputHasNoPrivateSheetOrPlacementFields(t *testing.T) {
 		// it on the TURN lane beside Participant.Active, where the proto that
 		// carries it lives; this row is identity and side, and a per-turn
 		// state on it would be the second place a client could read one thing.
-		[]string{"ID", "Kind", "Name", "ClassRef", "RaceRef", "MonsterRef", "AppearanceRef", "DefaultActivityRef", "MaterialChannels", "Customization", "Faction"},
+		[]string{"ID", "Kind", "Name", "ClassRef", "RaceRef", "MonsterRef", "AppearanceRef", "DefaultActivityRef", "StatusActivityRef", "StatusVisualRefs", "MaterialChannels", "Customization", "Faction"},
 		rosterFieldNames(session.PublicMember{}),
 	)
 }

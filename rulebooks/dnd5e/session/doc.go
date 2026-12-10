@@ -266,6 +266,18 @@
 // gameplay command. PublicMember.DefaultActivityRef remains empty for legacy
 // missing observations; the seam never supplies a newer live default instead.
 // Activity catalogs, supported clips and playback timing remain consumer-owned.
+// StatusActivityRef and StatusVisualRefs are what a held status shows on a
+// body: the one activity its statuses say it does (the status given last
+// plays) and the visuals drawn on it. The seam answers the encounter's optional
+// StatusShows question on the same value it installs as the conditions seam,
+// from each sheet's own SeenAs, and the encounter captures the answer into each
+// observer's sight testimony. The roster hands each viewer what THAT viewer
+// captured, for creatures and for players, so a member no longer in sight keeps
+// what was last seen and a never-seen member has no row. The viewer's own row
+// is read from the viewer's own sheet. Both are separate from
+// DefaultActivityRef and plain strings; which one a screen plays is the
+// screen's.
+//
 // A TableAnswer may independently carry an ActivityCue captured on its selected
 // spoken record: the cue a creature is seen performing as it answers, on the
 // pick's own TableAnswer (its words ride the SpeechAct). The seam preserves
