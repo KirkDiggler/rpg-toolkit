@@ -6,6 +6,10 @@ outputs, independent parts and linked lifetimes. This package gives those tools
 meanings such as damage bonus, resistance, advantage and concentration. It does
 not own named conditions, targeting, item charges, inventory or storage.
 
+Statuses an author writes compile to the parts described here. For how that
+happens, read [the status reading guide](../status/README.md) and
+[the architecture page](../../../docs/architecture/components/rulebook-dnd5e-status-effects.md).
+
 Start with [the package contract](doc.go), then follow Rage below. The
 [rulebook-local cookbook](../conditions/authored_example_test.go)
 shows the public API in use; implementation/release evidence lives in
@@ -67,13 +71,20 @@ also a standalone part:
 | `damage_bonus` | Subscribed | Yes | Fixed/class-scaled scalar amount; optional frame-fact guard |
 | `resistance` | Subscribed | Yes | Nonempty, valid, unique damage types |
 | `advantage` | Subscribed | Yes | Saves/checks, or attacks explicitly by/against the holder; optional supported frame-fact guard |
+| `disadvantage` | Subscribed | Yes | The same meaning as `advantage` in the other direction: the kind named is the direction |
+| `hit_point_maximum` | Subscribed | Yes | A fixed number added to the holder's hit point maximum while held |
+| `initiative_bonus` | Subscribed | Yes | A fixed number added to the holder's initiative while held |
 | `roll_modifier` | Query-only | Yes | Unresolved dice, roll domains, selection group and sign |
 | `concentration` | Subscribed | Yes | Positive applied damage requests a CON follow-up; zero HP ends maintenance |
 | `duration` | No separate output | Yes | Positive holder-turn-end count and explicit activation-grace choice |
 | `combat_activity` | No separate output | Yes | Holder attack/positive-applied-damage activity; independent first-end grace |
 | `end_on` | No separate output | Yes | Rest, combat-start, combat-end, run-end, turn-start or dropped-to-zero beat, reason and terminal scope |
 | `until_empty` | No separate output | Yes | Actual last-member loss, not empty initial delivery |
-| `cannot` | Query-only | Yes | Takes away what the holder may do while held: a nonempty, known, unique `what` list (only `move` today); no amount, no guard |
+| `lapse` | No separate output | Yes | Ends the giving when the world says its rounds are up |
+| `end_when_given` | No separate output | Yes | Ends when the holder is given a status or condition with a named id; hears only a receiver's record |
+| `end_after_given` | No separate output | Yes | Waits for a named status to be given to the holder, then counts a number of the holder's own turns |
+| `end_on_save` | No separate output | Yes | At the end of each of the holder's turns, asks for the holder's saving throw; a success ends the giving |
+| `cannot` | Query-only | Yes | Takes away what the holder may do while held: a nonempty, known, unique `what` list (`move`, `act`, `notice` and `speak`); no amount, no guard |
 
 Attack advantage uses `on: attack` and an explicit `side: by_holder` or
 `side: against_holder`. Against-holder execution requires the local attachment's
@@ -183,7 +194,10 @@ are not interchangeable identities.
 | Fact/beat binding and amounts | [vocabulary.go](vocabulary.go), [amounts.go](amounts.go) |
 | Independent declarations and binding | [parts.go](parts.go), [part_validation.go](part_validation.go) |
 | Payload part example | [resistance_part.go](resistance_part.go) |
-| Maintenance parts | [concentration_part.go](concentration_part.go), [duration_part.go](duration_part.go), [end_parts.go](end_parts.go) |
+| Maintenance parts | [concentration_part.go](concentration_part.go), [duration_part.go](duration_part.go), [end_parts.go](end_parts.go), [end_after_given_part.go](end_after_given_part.go), [end_on_save_part.go](end_on_save_part.go) |
+| What a part is not allowed to hold or take away | [cannot.go](cannot.go), [held_bonus.go](held_bonus.go) |
+| How a part says itself in words | [say_part.go](say_part.go) |
+| From an author's words to parts | [status/compile.go](../status/compile.go), [status/words.go](../status/words.go) |
 | Query-only roll contribution | [roll_modifier.go](roll_modifier.go) |
 | Named Rage composition | [raging_definition.go](../conditions/raging_definition.go) |
 | Linked ownership and delivery | [application.go](../conditions/application.go), [application_binding.go](../conditions/application_binding.go) |
