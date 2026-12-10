@@ -48,6 +48,7 @@ type guardDeal struct {
 	data     tableplay.SittingData
 	checker  *saveChecker
 	teller   *momentTeller
+	told     *scriptTeller // when set, the teller instead (S27a): it answers by script and records every telling
 	statuses *giveLog
 	log      *[]string
 }
@@ -61,12 +62,21 @@ func newGuardDeal(t *testing.T, data tableplay.SittingData, totals map[string][]
 	return d
 }
 
+// tellerOf is the teller the deal is handed: the script's when there is one.
+func (d *guardDeal) tellerOf() tableplay.Teller {
+	if d.told != nil {
+		return d.told
+	}
+
+	return d.teller
+}
+
 func (d *guardDeal) deal(t *testing.T) (*tableplay.DealOutput, error) {
 	t.Helper()
 	door := doorFor(d.data, map[string]int{"alice": 100})
 	return tableplay.Deal(ctx(), &tableplay.DealInput{
 		Data: d.data, Member: "alice", Roller: newRoller(t), Host: tableplay.HostOf(d.checker, door,
-			d.statuses), Teller: d.teller,
+			d.statuses), Teller: d.tellerOf(),
 	})
 }
 
