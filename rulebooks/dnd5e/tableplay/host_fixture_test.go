@@ -27,6 +27,9 @@ type recordingHost struct {
 	// wouldRefuse and doRefuse refuse a change kind with the reason given.
 	wouldRefuse map[string]string
 	doRefuse    map[string]string
+	// wouldFault makes a "would you?" of a kind fail with an error that is no
+	// refusal: the host could not say.
+	wouldFault map[string]error
 	// doFault makes a change kind fail with an error that is no refusal: a store
 	// down, a context cancelled.
 	doFault map[string]error
@@ -87,6 +90,9 @@ func (h *recordingHost) Would(ctx context.Context, in *tableplay.Request) (*tabl
 		for pool, n := range body.Profile.Pools {
 			in.Budget.SpendPool(resources.ResourceKey(pool), n)
 		}
+	}
+	if err, ok := h.wouldFault[in.Kind]; ok {
+		return nil, err
 	}
 	if why, ok := h.wouldRefuse[in.Kind]; ok {
 		return &tableplay.Verdict{Refused: why}, nil
