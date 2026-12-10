@@ -1573,10 +1573,21 @@ func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (
 	// 6j), before the settlements and the save: the sheets it writes land in
 	// the one persist this verb makes, and what is due lives on the live
 	// encounter only, so a save with a giving still due would lose it.
-	m.landStatusChanges(ctx, scope)
-	if _, err := m.giveDueStatuses(ctx, scope); err != nil {
-		report := SaveReport{Written: append([]string(nil), scope.written...)}
-		return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
+	//
+	// THEN A CREATURE'S MACHINE HEARS OF WHAT CHANGED ON ITS SHEET
+	// (rpg-project#1656): after the givings, so a status another creature's
+	// machine gave in this verb is on the sheet it compares; and what that
+	// landing's answers made due is given once more, then taken in as seen, so no
+	// status lands twice in a verb and a give-land-give chain ends here: one pass
+	// per verb.
+	for pass := 0; pass < 2; pass++ {
+		if _, err := m.giveDueStatuses(ctx, scope); err != nil {
+			report := SaveReport{Written: append([]string(nil), scope.written...)}
+			return report, DeliveryReport{}, saveErrorAfterWrites(scope, "", err)
+		}
+		if pass == 0 {
+			m.landStatusChanges(ctx, scope)
+		}
 	}
 	m.absorbStatusChanges(scope)
 	if scope.enc.HasDueStatuses() {
