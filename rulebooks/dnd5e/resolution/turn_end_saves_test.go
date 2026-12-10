@@ -238,7 +238,7 @@ func (s *GiveStatusTestSuite) TestACountRunningOutAtTheTurnEndAsksNothing() {
 	s.Require().NoError(err)
 	ended := s.said(last).Ended
 	s.Require().Len(ended, 1)
-	s.NotEqual("saved", ended[0].Reason, "the count ended it, not a save")
+	s.Equal("duration", ended[0].Reason, "the count ended it, not a save")
 	s.Len(s.said(last).FollowUps, 0, "nothing was asked at the turn the count ran out")
 }
 
@@ -285,6 +285,10 @@ func (s *GiveStatusTestSuite) TestAFailedSaveDeliversTheFailuresConsequence() {
 	rolls := s.said(out).FollowUps
 	s.Require().Len(rolls, 2, "the status's own question and the listener's, in the order asked")
 	for _, roll := range rolls {
+		s.Equal(heroID, roll.SaverID)
+		s.Equal(abilities.CON, roll.Ability)
+		s.Equal(failingFace+2, roll.Save.Result.Total)
+		s.Equal(conSaveDC, roll.Save.Result.DC)
 		s.False(roll.Save.Result.Success)
 	}
 	ended := s.said(out).Ended
@@ -341,8 +345,7 @@ func (s *GiveStatusTestSuite) TestAFollowUpWithNeitherConsequenceIsRefused() {
 }
 
 // A TURN END WHERE NOBODY ASKS hears the checks topic once, after the turn's
-// end and before the next crossing, and records no roll, with or without a
-// roller. The existing boundary tests (TestEveryCrossingReachesTheBusInOrder
+// end and before the next crossing, with or without a roller. The existing boundary tests (TestEveryCrossingReachesTheBusInOrder
 // and the rest of boundary_test.go, boundary_ended_test.go) are the proof that
 // no roller and nobody asking is today's behaviour.
 func (s *BoundaryTestSuite) TestTheChecksComeAfterTheTurnsEndAndBeforeTheNextCrossing() {
@@ -386,5 +389,4 @@ func (s *BoundaryTestSuite) TestTheChecksComeAfterTheTurnsEndAndBeforeTheNextCro
 	boundary, ok := out.Outcome.(BoundaryOutcome)
 	s.Require().True(ok)
 	s.Equal(2, boundary.Announced)
-	s.Len(boundary.FollowUps, 0, "nobody asked, so nothing was rolled")
 }

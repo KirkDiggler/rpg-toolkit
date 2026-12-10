@@ -40,10 +40,14 @@ import (
 //
 // With no question appended this returns the next crossing's step at once, so
 // the step log, the events and the outcome are exactly what they were. Every
-// question is checked BEFORE the first is rolled, so a refusal never leaves a
-// half-delivered turn end: no roller is [ErrNoRoller] naming the saver, and a
+// question is checked BEFORE the first is rolled for everything that can be
+// checked up front: no roller is [ErrNoRoller] naming the saver, and a
 // question whose neither answer names an owner is refused as the damage path
-// refuses a follow-up with no failure owner.
+// refuses a follow-up with no failure owner. An error that only a later step
+// can meet (a ref that fails to parse, an unregistered condition, a saver
+// nobody holds) can still come after earlier saves were rolled and their
+// removals published, as on the damage path's [runFollowUps]: the turn end is
+// not delivered atomically.
 //
 // The rolls are recorded on [BoundaryOutcome.FollowUps] and nowhere else; what
 // they ended is told by the boundary's own listening.

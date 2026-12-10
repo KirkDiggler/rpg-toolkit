@@ -10,7 +10,7 @@ Slice [rpg-project#1695](https://github.com/KirkDiggler/rpg-project/issues/1695)
 
 - Each question is one save machine and then the consequence that applies, not a contest, because a contest delivers its removal on a failure only and this removal is on a success — [rpg-project#1695](https://github.com/KirkDiggler/rpg-project/issues/1695).
 - The checks come after the turn's end at the same crossing, so a count that runs out there ends its giving before anything is asked — [rpg-project#1404 call 70](https://github.com/KirkDiggler/rpg-project/issues/1404).
-- Every question is refused before the first is rolled (no roller, no owner, an unsaid reason), so a turn end is never half delivered — [rpg-project#1695](https://github.com/KirkDiggler/rpg-project/issues/1695).
+- Every question is refused before the first is rolled (no roller, no owner, an unsaid reason), so what can be known up front is refused before anything rolls — [rpg-project#1695](https://github.com/KirkDiggler/rpg-project/issues/1695).
 - The rolls are on the boundary's outcome only and `followUpsOf` gets no boundary arm, so the concentration telling never reads them — [rpg-project#1695](https://github.com/KirkDiggler/rpg-project/issues/1695).
 
 ## Found
