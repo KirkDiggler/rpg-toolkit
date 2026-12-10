@@ -46,7 +46,7 @@ func checkEffects(rules handplay.Rules) error {
 
 // checkKinds refuses, by name, a host that does not answer a kind the table
 // asks or the game names: the table's own rules (the stake, the coin held, and for
-// the dice table the rolls, the passive score and the re-made watch), a move's
+// a game of pieces the rolls, the passive score and the re-made watch), a move's
 // ask (a read) and an effect's request (a change). A kind of the wrong sort is
 // refused too, so what the game asks is what the host can answer.
 func checkKinds(s Settings, rules handplay.Rules, host kindLister) error {

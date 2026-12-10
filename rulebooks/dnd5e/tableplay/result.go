@@ -19,7 +19,7 @@ type HandResult struct {
 
 	// Scores are the authored game's scores as they stood when the hand closed,
 	// settled or called off, listed as View.Scores lists them (out seats
-	// included). An older result, and the dice game's, has none.
+	// included). A game of pieces has none.
 	Scores []ScoreView `json:"scores,omitempty"`
 }
 

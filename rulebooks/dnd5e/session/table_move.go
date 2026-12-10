@@ -417,11 +417,10 @@ const rollsScore = "rolls"
 // against a sitting dealt now).
 const watchNextScore = "watch-next"
 
-// isAuthored is whether the table plays a game its author wrote (S19d) rather
-// than the dice game. An authored game is not a dice game: it holds no count of
-// rolls and no mark to watch the next hand, so neither is looked for in it, and
-// a hand of one is never "from before the table counted" them. A sitting saved
-// before S19d has no authored game, so every older sitting is judged as it was.
+// isAuthored is whether the sitting holds a written game. Such a game is judged as
+// its author wrote it: the checks for a count of rolls and a mark to watch the next
+// hand are not made of it here. A sitting with no written game is in an older shape
+// and is refused by name.
 func isAuthored(sitting tableplay.SittingData) bool {
 	return sitting.Settings.Game.Authored != nil
 }

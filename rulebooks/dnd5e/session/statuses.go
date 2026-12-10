@@ -871,7 +871,7 @@ type CoinsRefusal struct {
 // refuse what a launch would. Today it is every status a line of the site
 // can give, compiled with the rules ([status.Compile]); a status the rules
 // refuse is one [StatusRefusal], in status id order. A status only a game gives
-// (a built-in game's `gives:`, a written game's `on[].give`) is read too, its
+// (a written game's `on[].give`) is read too, its
 // path `games.<game>.<status>`. A status that
 // compiles is then asked about the place each of its `relocate` pieces names:
 // one that is no region of the site (the compiled field's regions) is one more

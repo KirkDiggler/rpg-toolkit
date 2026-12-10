@@ -1,0 +1,294 @@
+# tableplay
+
+The table is the place where a written game meets seats, coin, a rulebook and
+viewers. A site writes a game in keys. This package plays it at a table of
+guards and players.
+
+Authors write the game: [`dungeonspec/games.md`](../encounter/dungeonspec/games.md).
+This page is a guided reading of the code that plays it.
+
+## 1. What the table is
+
+The table owns:
+
+- **Seats.** Up to eight, guards and players together (`maxSeats`), the button,
+  who sits out, who is barred, whether the table is closed.
+- **Coin.** A stake in, winnings out. It holds no coin. Every payment and every
+  coin read is a request its host answers.
+- **The cup.** For a game of pieces: the one roll under a cup, its time stamp
+  and its beat.
+- **Guards.** A guard sits in a seat and is played by the table: told things,
+  asked what he does, answered by his rows or by a default.
+- **Views.** What each seat, and a bystander, may see.
+- **The story.** `Step` values in causal order, each with the audience it is told
+  to.
+
+The table does not own:
+
+- **The base game.** `play/game` holds a game's definition and a game in
+  progress. `play/pieces` holds pieces and the places they lie in. `play/clock`
+  holds whose go it is.
+- **The hand engine.** `internal/handplay` drives those three together for one
+  table. Everything in a hand goes through its `Table`.
+- **The rulebook.** The table never rolls a skill, reads a sheet or builds a
+  status. It asks the host a request of a kind and the host answers.
+- **Dice.** Faces arrive from a `Roller` the caller hands in.
+- **Time.** The host sets `At` on a verb. A value a client sent is never read.
+
+A verb holds no state between calls. It takes a `SittingData`, returns a new one,
+the `Step` values that happened and the `WalletChange` values the host must apply.
+It never changes the data it was given. A refused verb changes nothing.
+
+## 2. Reading order
+
+Read in this order. Each entry names the file and what it holds.
+
+1. **`settings.go`: `Settings`, `Game`, `GameRules`, `SittingData`.** `Settings` is
+   one authored table. `Game` is `{ID, Name, Slots, RollBeatSeconds, Authored}`.
+   `Authored` is the written game as the rules the table plays it by. Nothing of
+   the game's dice, moves or scores is stored beside it. `SittingData` is
+   everything that changes.
+2. **`written.go`: `WrittenGame`.** Turns the compiled written game (as JSON) into
+   a `Game`. It reads the keys into its own structs, refuses a key it does not
+   know, and for a game of pieces calls `cupShape` and adds the table's own
+   scores. This package does not import the compiler.
+3. **`settings.go`: `NewSitting`, `checkSettings`; `definition.go`: `rulesOf`.**
+   `NewSitting` starts a table: every guard sits in seat order and the first takes
+   the button. `checkSettings` refuses settings the table cannot play (`ErrBadSettings`).
+   `rulesOf` builds the rules a `handplay.Table` is made from: `cupRules` for a game
+   with pieces, `authoredRules` for a game with none.
+4. **`sitting.go`: `openTable`, `load`, `save`.** `openTable` loads the table of a
+   sitting and refuses a sitting no verb could have produced. It builds the rules
+   once per load and the table keeps them (`handplay.Table.Rules()`); every read
+   of the game's moves and scores goes through that copy. `TestAVerbBuildsTheRulesOfItsTableOnce`
+   pins it.
+5. **The verbs.** Each takes `Data`, `Member` and a `Host`, and returns the new
+   data.
+   - `sitting.go`: `Sit`, `Leave`, `SitOut` (`Out: false` sits in).
+   - `moves.go`: `Deal`, `Roll`, `Keep`, `Show`.
+   - `watch.go`: `Watch`, `Turn`.
+   - `play.go`: `Play`, the one verb that makes a move of a game with no pieces.
+   - `playon.go`: `PlayOn`, the nudge that carries a guard's go on after his wait.
+   - `tools.go`: `FoldSeat`, `Unseat`, `Bar`, `Unbar`, `Award`, `Fine`, `CallOff`,
+     `Close`, `Reopen`. They act on a table from outside a seat.
+6. **`door.go`: coin and uses.** The stake, a fine and a face-turning move's use
+   are `pay` requests (`payCoin`, `payUse`). A guard's coin is a `coin_held` read.
+   `gameBudget` lets the host spend the hand's `<move>-uses` score.
+7. **`host.go`, `kinds.go`, `registry.go`: the host and its kinds.** `Host` has
+   four methods: `Kinds`, `Read`, `Would`, `Do`. A *read* kind changes nothing
+   (`skill_check`, `saving_throw`, `passive_score`, `remake_at_disadvantage`,
+   `coin_held`). A *change* kind is asked "would you?" before any roll and "do it"
+   after (`pay`, `give_status`). `checkKinds` refuses, by name, a host that does not
+   answer a kind the table or the game asks. A move's `asks` becomes a request of
+   one of these kinds; an effect's `give` becomes a `give_status` request. See
+   section 5.
+8. **`status.go`: effects.** `wouldEffects` asks the host "would you?" for every
+   change a move's failing may ask, before the roll. `doEffects` makes them after.
+   A refusal after the roll does not undo the failed save: it is a record-only
+   `StepStatusRefused`.
+9. **`facts.go`: `factsOf`; `view.go`: `View.Facts`.** `factsOf` reads a game's
+   dice off the written game: how many each seat starts with, the faces and their
+   values, the keep floor, which end wins, and the face-turning moves. `View.Facts`
+   (`GameFacts`) carries the same values to a reader once, so nothing downstream
+   derives them. A game with no pieces has no facts.
+10. **`view.go`: `View`, `ViewOf`, `ViewFor`, `buildView`.** `ViewOf` is the whole
+    truth for a read. `ViewFor` is one seat's eyes and adds `Offered` (the moves that
+    seat may make now) and `WatchingNext`. A step's view is public. A game with no
+    pieces lists its scores in `View.Scores`. A game with pieces lists none.
+11. **`steps.go`, `result.go`: the story.** `StepKind` names what happened. A step
+    has `Told` (who hears it, empty for everyone) and `RecordOnly` (the record keeps
+    it and no one is told). `HandResult` is one closed hand; a sitting keeps the
+    newest `maxResults`.
+12. **`teller.go`, `tell.go`, `answer.go`, `guard.go`: guards.** `Teller.Tell`
+    carries a `Telling` to a guard's machine and returns a `Told`. `answer.go` reads
+    his answer (`keep`, `make`, `watch`) and judges it with `CheckAnswer`. `guard.go`
+    plays his go: his default keep is `guardPicks` (the best two scores), and in a
+    game with no pieces `playAuthored` makes the first on-turn move he can make.
+13. **`moments.go`, `words.go`: words and notices.** `Moments` lists what a guard
+    is told. `NoticesFor` lists the numbers a row may read. `Words` is the table as
+    a sender for the encounter: it decodes a row, checks it against the games at
+    the site (`CheckRow`) and says it in words.
+14. **`errors.go`: sentinels.** Every refusal is an `Err*`. The sentences a player
+    reads for them live in the session: `tableSentences` in
+    `rulebooks/dnd5e/session/table_sentences.go`.
+
+## 3. What is general
+
+A game with no pieces is played entirely from its written steps. The drinking
+contest is one. It needs no code of its own.
+
+`Game.pieceless()` is true when `Authored` holds no piece source. Then:
+
+- `rulesOf` calls `authoredRules`, which takes the game as it stands and adds
+  nothing to it.
+- The steps run in `play/game` through `handplay`: `open` takes the stake,
+  `repeat` and `round` give every seat in a go, `settle` pays the pot out.
+- A move is made with `Play`. It must ask something (`playableIn` refuses a
+  move that asks nothing with `ErrNotPlayable`). The ask is read from the host,
+  the total is answered to the game, and the game judges it: `sets` keeps the
+  total, `outBelow` puts the seat out when it falls below the named score.
+- A failed ask may give a status: an `on` effect (`ask_failed`, a named move, for
+  the player) becomes a `give_status` request (`status.go`).
+- A guard plays through the verb that left him the turn (`playAuthored`). He is
+  told his turn (`MomentTurn`), then makes the first on-turn move the game lists
+  that moves no piece and the host would allow (`defaultMove`).
+- The view lists the game's scores (`scoresOf`), and a hand's result keeps them
+  (`closingScores`). Rows read each score by its name (`scoreNumbers`).
+- `checkEffects` refuses an effect on anything but a named move's ask failing,
+  for the player. `checkPotEnds` refuses a step that ends on the pot's score.
+  Both hold for every game.
+- A game with no pieces has no totals to rank: every seat's total is zero
+  (`internal/handplay/doc.go`). The contest settles with one seat left.
+
+What the table still does for any game: it takes the stake through the host,
+pays winners as `WalletChange` values, passes the button, keeps the seats and
+the results, and keeps the story and its audiences.
+
+## 4. What is Lady's Favor's shape
+
+A game with pieces is played by the table's cup code. The written game supplies
+the numbers and the words. The table's Go supplies the shape. This section lists
+every behaviour that lives in Go and not in the written game.
+
+### 4.1 The fixed shape
+
+`cupShape` (`written.go`) judges the compiled game. `cupRules` (`definition.go`)
+runs it at every door: `WrittenGame`, `NewSitting` and a load. A game that does
+not match is `ErrBadSettings` with the reason. The shape:
+
+- **Four places by name:** `unrolled`, `cup`, `showing`, `kept` (`cupPlaces`;
+  constants `placeCold`, `placeCup`, `placeShown`, `placeKept`).
+- **Four moves by name:** `roll`, `show`, `keep`, `watch` (`cupMoves`), and a
+  score named `watch`.
+- **One kind of piece**, dealt once to each player.
+- **`roll`** is `does: { roll: unrolled, into: cup }`, offered when the cup is
+  empty, `showing` is empty and `unrolled` is not empty.
+- **`show`** is `does: { reveal: cup, into: showing }`, offered when the cup is
+  not empty.
+- **`keep`** is `does: { move: showing, into: kept, rest: unrolled }`, offered when
+  `showing` is not empty. Its `atLeast` is read, not fixed.
+- **`roll`, `show` and `keep`** are on the seat's own go (`onYourTurn: true`).
+- **`watch`** is once a hand, asks the skill `perception` and sets the score
+  `watch`.
+- **A face-turning move** asks a skill (`asks: { skill: ... }`).
+- **The pieces dealt equal the pieces a go keeps** (`doneWhen: place kept holds N`).
+- **Slots** are written on `kept` only.
+- **A face-turning move's uses**: a score `<move>-uses` with `pays: { <move>-uses: 1 }`
+  on the move, both or neither.
+
+### 4.2 Behaviour in Go
+
+| Behaviour | Where |
+|---|---|
+| The dice: how many, the faces and values, the keep floor, low wins, read off the first piece source and the `keep` move | `factsOf`, `diceFacts.check` in `facts.go` |
+| Rolling the unkept dice: `Dice - kept` dice of `Sides` sides, from the `Roller` | `Roll` in `moves.go`; a guard's roll in `playOn` in `guard.go` |
+| Every roll goes under the cup, stamped with the host's clock; faces go to the roller, the table is told a roll is down (`StepRolled`, `StepCupped`) | `rollUnderCup` in `moves.go`, `Cup` in `settings.go` |
+| The keep floor: a keep takes at least `min(KeepAtLeast, faces showing)` dice | `checkKeep`, `keepFloor` in `moves.go` |
+| The refusals of a roll, a pick and a keep: `ErrMustRoll`, `ErrMustKeep`, `ErrBadPick`, `ErrKeepTooFew`, `ErrBadFace`, `ErrBadDice` | `errors.go`, `oldName` in `moves.go` |
+| The beat: a roll stays under the cup for `showBeatSeconds` before it is shown; `Show` refuses sooner with `ErrBeatNotPassed`; a game with no beat has none | `Show` in `moves.go`, `beatOf`, `Cup.notBefore` in `settings.go` |
+| The tell on a slow lift: a roll shown after twice the beat is marked `Step.Slow` | `Show`, `Cup.slowAfter` |
+| A guard's roll waits under his cup for the same beat; `PlayOn` carries his go on once it has passed, and does nothing, without a refusal, when nothing is due | `playOn`, `resume` in `guard.go`; `PlayOn`, `guardWaitOver` in `playon.go` |
+| With no player seated nothing waits: a guard's go is played through inside the verb | `playerSeated` in `guard.go` |
+| The watch: one `perception` roll a hand through the host; at disadvantage once the seat has made any face-turning move this hand (`both`, `bothName`); told to the watcher alone, record-only for a guard | `Watch`, `work.watch` in `watch.go` |
+| The mark between hands: `Watch` between hands raises the table's `watch-next` score and rolls nothing; `Deal` rolls each marked seat's watch and spends the mark (`watch-marked` records it came from the mark) | `markNext`, `watchMarked` in `watch.go` |
+| The working of a watch roll is kept in `SittingData.WatchRolls` so it can be made again | `holdWorking` |
+| A face-turning move (a "cheat"): the move's own rule judges the die and face, the host is asked whether it would pay one use, the die turns, the skill is rolled through the host, a standing watch is re-made at disadvantage on the seat's first turn (`remake_at_disadvantage`) | `Turn`, `cheatMade` in `watch.go` |
+| Uses: `<move>-uses` counts down by one per turn, paid through the host; `ErrAlreadyTurned` at none left. A move with no `<move>-uses` score has no limit | `mayCheat` in `watch.go`, `payUse` in `door.go` |
+| The count of each face-turning move made this hand, `<move>-made`, the game's own record of who has turned | `madeScore` in `definition.go`, `made`, `madeAny` |
+| The catch: every other seat is scored by its watch roll, else its passive perception (`passive_score`); a score higher than the turn's total beats it, a tie goes to the turner | `compare` in `watch.go` |
+| What a catch tells: `StepTurned` to the turner, `StepCompared` record-only, `StepSpotted` to each player who beat the turn (shareable unless `sharing: own`), `MomentCaught` to each guard who beat it, and a note when `caughtTopic` is written | `tellTurn` in `watch.go` |
+| A guard's default keep: every die scoring one of the best two distinct scores, else the best die, topped up to the floor | `guardPicks`, `keepBest` in `guard.go` |
+| A guard's row: `keep`, `make`, `watch`; a turn is open only while `<move>-uses` is above zero; a turn the table cannot make is skipped and recorded | `answer.go` (`AnswerOpen`, `checkMake`), `guardRolled` in `tell.go`, `makeMove`, `rowTarget` in `watch.go` |
+| A guard decides his watch once a hand, before his first roll (`MomentDealt`) | `guardDealt` in `tell.go` |
+| The table's own scores: `rolls`, `watch-next`, `watch-marked` and `<move>-made`. A game that writes one is refused | `WrittenGame` (`cup` in `written.go`), `tableOwnScore` in `moments.go` |
+| The numbers a guard's row reads that only a game of pieces has: `kept`, `dice_left`, `best_showing`, and `<place>.<face>` | `numbersFor` in `tell.go`, `NoticesFor` in `moments.go` |
+| No scores shown: a game with pieces lists none in `View.Scores`, so a guard who turned looks like one who did not | `buildView` in `view.go` |
+| Offered moves: a face-turning move is offered as `turn` with the dice it may turn and the faces it may turn them to; a `keep` carries its floor; a `show` carries `NotBefore` | `handMovesOf` in `view.go` |
+| `Play` refuses a move of a game with pieces (`ErrNotPlayable`): its own verb makes it | `playableIn` in `play.go` |
+
+## 5. One worked example: the contest through a failed drink
+
+The contest has no pieces. Its written game is
+`encounter/dungeonspec/testdata/written-games/drinking-contest.yaml`. The
+compiler turns it into JSON; `tableplay` reads that JSON.
+
+1. **`WrittenGame`** reads the keys into its own structs
+   (`WrittenGameInput.Written`). It builds the rules: a score `kitty` shared, a
+   score `dc` starting at 12 each hand, a score `drinks` for each player, the steps
+   `open`, `repeat` and `settle`, the move `drink` and the effect on it. There are no
+   pieces, so there is no cup shape and no table-own score. The game is
+   `pieceless()`.
+2. **`NewSitting`** takes `Settings` with that game. `checkSettings` builds the rules
+   through `rulesOf` (`authoredRules`), builds a `handplay.Table` to prove they load,
+   and refuses a stake under one copper, no guard seat, or a game that asks a kind
+   the host does not answer (`checkKinds`).
+3. **`Sit`** seats the players. **`Deal`** asks the host whether each seat can pay the
+   stake (`pay`, "would you?"), then takes it, opens the hand in `handplay`, and
+   puts each guard's go through `playAuthored`.
+4. **`Play`** with the move `drink` is the verb below.
+5. A failed save puts the drinker out. The last seat in takes the pot: `StepPaid`,
+   `StepSettled`, `StepButton`, and a `WalletChange` for the winner.
+
+```mermaid
+sequenceDiagram
+    participant C as caller
+    participant P as tableplay.Play
+    participant E as handplay.Table
+    participant H as Host
+    C->>P: PlayInput(move drink)
+    P->>E: mayPlay: is drink offered to this seat
+    P->>H: Would(give_status)
+    H-->>P: Verdict
+    P->>E: openAsk (drink)
+    P->>H: Read(saving_throw, constitution)
+    H-->>P: Reading(total)
+    P->>E: Answer(total)
+    Note over E: total below dc puts the seat out
+    P->>H: Do(give_status)
+    P->>E: settle when the hand is ready
+    P-->>C: PlayOutput(Data, Steps, Wallets)
+```
+
+The tests that run this end to end:
+
+- `contestRun` in `written_golden_test.go` builds the contest with `WrittenGame`,
+  seats two players with `NewSitting` and `Sit`, deals, and drinks to a settle.
+- `TestAFailedSavePutsTheDrinkerOut` in `play_test.go` pins the steps
+  `StepSaved, StepOut, StepPaid, StepSettled, StepButton` and the winner's wallet change.
+- `TestAFailedSaveAsksForItsStatus` in `status_test.go` pins the `give_status`
+  request on a failed save.
+- `TestAFailedDrinkOfAWrittenContestGivesTheStatusOnlyTheGameGives` in
+  `rulebooks/dnd5e/session/table_written_status_test.go` runs it from a site's
+  text through the session.
+
+## 6. Saved shape and older saves
+
+A `SittingData` holds the settings (with the written game as `Settings.Game.Authored`),
+`Seats` in table order, the `Button`, `Play` (the game in progress: its steps, its
+pieces and whose go it is), who is sitting out, the hands counted, the `Cup`
+under which a roll lies, `WatchRolls`, who is barred, whether the table is
+closed, and the newest results. The coin is not saved: it is the host's. The
+game's dice, moves and scores are not copied beside the written game. They are
+read off it each time.
+
+A sitting that no verb could have produced is refused by name at load
+(`openTable`, `invalidData`, wrapping `ErrInvalidData`). It is never migrated and a
+refused verb leaves it unchanged. The refusals:
+
+- **No written game.** A sitting whose game is the old dice settings has no
+  `authored` key: "the sitting is in the old shape, with its game the dice settings
+  and no written game; it is not migrated, and the table is set up again from the
+  site".
+- **Old keys.** `table`, `purses`, `watch`, `turns` and `turned` (`oldRecordWords`).
+- **A game of pieces dealt before the table counted a seat's rolls or kept a mark to
+  watch the next hand:** it holds no `rolls` or `watch-next` score.
+- **A broken record:** a repeated or empty seat, a button not seated, a cup with no
+  hand open, a watch working for a seat that has not watched, and rules that do not
+  build or a table that does not load.
+
+The session maps such a sitting to `ErrTableFromBeforeTheChange` (`fromBeforeTheChange`
+in `rulebooks/dnd5e/session/table_move.go`) and names it per table in
+`TablesOutput.Refused`, so the run's other tables still read. A sitting that still
+carries the `rules` and `cup` keys an earlier build wrote beside a written game
+loads: those keys are read no more. `TestSavesMadeByEarlierTagsStillLoad` in
+`door_shape_test.go` pins it with the real saves in `testdata/`.

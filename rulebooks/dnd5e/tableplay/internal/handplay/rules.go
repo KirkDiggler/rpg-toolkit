@@ -58,7 +58,7 @@ type MoveVerbs struct {
 	Faces   []int  `json:"faces,omitempty"`
 }
 
-// Rules is a dice table's game: the pieces' rules, the game's definition, what
+// Rules is a table's game: the pieces' rules, the game's definition, what
 // each move does to the pieces, and the place summed at a settle.
 type Rules struct {
 	Pieces pieces.Rules    `json:"pieces,omitzero"`

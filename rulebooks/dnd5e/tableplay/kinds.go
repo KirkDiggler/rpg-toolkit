@@ -55,7 +55,7 @@ type payBody struct {
 }
 
 // requiredKinds are the kinds every table needs of its host: the stake and the
-// coin a guard holds. A dice table needs the rest (its watch and its cheats ask
+// coin a guard holds. A game of pieces needs the rest (its watch and its cheats ask
 // skill checks, its catch reads a passive score, a worsened watch is made again).
 func requiredKinds(authored bool) []KindInfo {
 	out := []KindInfo{{Kind: KindPay, Changes: true}, {Kind: KindCoinHeld}}

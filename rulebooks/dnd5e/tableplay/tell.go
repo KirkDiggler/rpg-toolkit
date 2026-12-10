@@ -36,9 +36,7 @@ func (w *work) numbersFor(member string, roll int) (map[string]int, error) {
 		NumberPot: 0, NumberStake: view.Stake, NumberKept: 0, NumberDiceLeft: 0,
 		NumberRoll: roll, NumberBestShowing: 0,
 	}
-	// The numbers are read from the table's own rules when the game is written
-	// (the settings' dice game, whose rules hold only the cheats the table allows,
-	// builds its own).
+	// The numbers are read from the table's own rules: the game as written.
 	named, ok := w.table.Rules(), true
 	if !ok {
 		return out, nil
