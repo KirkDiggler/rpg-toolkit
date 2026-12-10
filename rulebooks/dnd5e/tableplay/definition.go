@@ -150,7 +150,7 @@ func cupRules(s Settings) (handplay.Rules, error) {
 // counts them; nil outside it.
 var onRulesBuilt func()
 
-// skillAsk is the ask of a roll of a skill, as the dice table's moves write it: a
+// skillAsk is the ask of a roll of a skill, as a game's moves write it: a
 // skill_check, and the skill's id in the body.
 func skillAsk(skill string) *game.Request {
 	body, _ := json.Marshal(skillBody{Skill: skill})

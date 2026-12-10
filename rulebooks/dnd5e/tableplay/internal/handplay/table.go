@@ -14,7 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/play/pieces"
 )
 
-// Table is a dice table's game in progress. The game is nil before the first
+// Table is a table's game in progress. The game is nil before the first
 // deal and kept between hands for its carry; the board and the clock exist only
 // while a hand is open. Not safe for concurrent use.
 type Table struct {

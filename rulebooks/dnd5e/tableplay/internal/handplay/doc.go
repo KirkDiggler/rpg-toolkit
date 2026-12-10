@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Kirk Diggler
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package handplay is a dice table's game on the play leaves: play/game runs
+// Package handplay is a table's game on the play leaves: play/game runs
 // the steps and says what it waits on, play/pieces carries each move out on
 // the dice, and a play/clock Turn keeps whose go it is.
 //

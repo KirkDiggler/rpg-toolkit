@@ -124,11 +124,11 @@ func (w *work) movePlayable(move string) (game.Move, error) {
 }
 
 // playableIn is the game's move, or why Play cannot make it: it moves pieces,
-// asks nothing, or is the dice table's. Play accepts a move by this and the view
+// asks nothing, or belongs to a game of pieces. Play accepts a move by this and the view
 // offers it by this, so what is offered is accepted.
 // The rules are the table's own ([handplay.Table.Rules]). Play makes a move of an
 // authored game that moves no piece and asks a request (a read: whatever roll the
-// host answers). The dice table's moves have their own verbs.
+// host answers). The moves of a game of pieces have their own verbs.
 func playableIn(settings Settings, rules handplay.Rules, move string) (game.Move, error) {
 	at := slices.IndexFunc(rules.Play.Moves, func(m game.Move) bool { return m.Name == move })
 	if at < 0 {
