@@ -11,6 +11,7 @@ import (
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	generic "github.com/KirkDiggler/rpg-toolkit/mechanics/effects"
+	dndfx "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/effects"
 	dndevents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 )
 
@@ -93,11 +94,18 @@ func BindApplications(in *BindApplicationsInput) (*ApplicationBinding, error) {
 					if err != nil {
 						return nil, err
 					}
-					if info.Concentration != nil {
-						if claims[linked.member] {
-							return nil, fmt.Errorf("holder %q has multiple concentration claims", linked.member)
+					// A giving of the concentration group claims it while its part is
+					// active; a giving of any other group claims it as declared.
+					claimed := linked.group
+					if claimed == dndfx.ConcentrationGroup && info.Concentration == nil {
+						claimed = ""
+					}
+					if claimed != "" {
+						key := linked.member + "\x00" + claimed
+						if claims[key] {
+							return nil, fmt.Errorf("holder %q has multiple %s claims", linked.member, claimed)
 						}
-						claims[linked.member] = true
+						claims[key] = true
 					}
 				}
 			}

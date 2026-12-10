@@ -33,6 +33,7 @@ var heldBack = []HeldBack{
 	{Place: PlaceChange, Word: wordCannot, Value: "speak"},
 	{Place: PlaceStatus, Word: wordKeptBy},
 	{Place: PlaceMaintenance, Word: wordConcentration},
+	{Place: PlaceMaintenance, Word: wordOneAtATime},
 }
 
 // HeldBackWords returns the list of words and values held back from sites, in

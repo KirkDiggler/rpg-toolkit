@@ -86,3 +86,46 @@ func TestStoryAnotherSaveIsStillOneAtATime(t *testing.T) {
 		givesFrom("Kathy", "Bob", "Kathys prayer", prayerDoc),
 	)
 }
+
+// ---------------------------------------------------------------------------
+// A keeper keeps one giving of a named group (rpg-project#1711).
+
+// kathysSong is Kathy's song, kept by its giver, one at a time in the group song.
+const kathysSong = songDoc
+
+// bobsSong is another status of the same group, Bob's to give.
+const bobsSong = `{"name":"Bob's song","kept_by":"giver","changes":[{"resistance":["fire"]}],"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"ignored"}`
+
+// ONE SONG AT A TIME.
+func TestStoryOneSongAtATime(t *testing.T) {
+	runStoryWith(t, kathyAliceBob, "one_song_at_a_time", "Kathy keeps one song at a time: when she gives Bob another status of the group song, the one she gave Alice ends and Bob's stands.",
+		givesFrom("Kathy", "Alice", "Kathys song", kathysSong),
+		givesFrom("Kathy", "Bob", "Kathys second song", `{"name":"Kathy's second song","kept_by":"giver","changes":[{"resistance":["fire"]}],"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"ignored"}`),
+	)
+}
+
+// A SONG AND A SPELL TOGETHER.
+func TestStoryASongAndASpellTogether(t *testing.T) {
+	runStoryWith(t, kathyAliceBob, "a_song_and_a_spell_together", "Kathy keeps a song on Alice and a blessing kept by concentration on Bob: a song and a spell are different groups, so both stand; a second concentration then ends the blessing and the song stands.",
+		givesFrom("Kathy", "Alice", "Kathys song", kathysSong),
+		givesFrom("Kathy", "Bob", "Kathys blessing", concentrationBlessingDoc),
+		givesFrom("Kathy", "Alice", "Kathys ward", kathysWard),
+	)
+}
+
+// TWO SINGERS.
+func TestStoryTwoSingers(t *testing.T) {
+	runStoryWith(t, kathyAliceBob, "two_singers", "Kathy keeps a song on Alice and Bob keeps a song on Kathy: each keeps one of the group, and both stand.",
+		givesFrom("Kathy", "Alice", "Kathys song", kathysSong),
+		givesFrom("Bob", "Kathy", "Bobs song", bobsSong),
+	)
+}
+
+// KEPT THROUGH A SAVE AND A LOAD, then replaced.
+func TestStoryASongIsKeptThroughASaveAndALoad(t *testing.T) {
+	runStoryWith(t, kathyAliceBob, "a_song_is_kept_through_a_save_and_a_load", "Kathy keeps a song on Alice; all sheets are saved and loaded, and a second song of Kathy's still replaces the first.",
+		givesFrom("Kathy", "Alice", "Kathys song", kathysSong),
+		saved("Kathy"),
+		givesFrom("Kathy", "Bob", "Kathys second song", `{"name":"Kathy's second song","kept_by":"giver","changes":[{"resistance":["fire"]}],"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"ignored"}`),
+	)
+}

@@ -158,9 +158,9 @@ func prepareApplication(in *PrepareApplicationInput, resuming bool) (*PreparedAp
 				}
 				continue
 			}
-			if linked.role == LinkedCoordinator && linked.member == p.coordinator && linked.concentrates && owner.concentrates {
+			if linked.role == LinkedCoordinator && linked.member == p.coordinator && linked.sharesGroup(owner) {
 				if p.replacement != nil || resuming {
-					return nil, fmt.Errorf("maintainer has competing concentration claims")
+					return nil, fmt.Errorf("maintainer has competing %s claims", owner.group)
 				}
 				address := linked.ConditionAddress()
 				p.replacement = &address

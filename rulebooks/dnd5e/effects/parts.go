@@ -51,6 +51,10 @@ type BindPartInput struct {
 type PartCapabilities struct {
 	Concentration bool
 	Duration      bool
+	// Group is the named group the part claims a keeper keeps one giving of, or
+	// empty. The concentration kind claims ConcentrationGroup and also sets
+	// Concentration; every other claim is the kind one_at_a_time.
+	Group string
 }
 
 // BindPartOutput supplies a local generic runtime declaration and its capabilities.

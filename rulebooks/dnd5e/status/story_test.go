@@ -83,7 +83,7 @@ type bench struct {
 	keptTold bool
 	// hitRolled is whether the bench rolled a die for a hit's saving throw;
 	// replaced is whether it ended an older concentration of one keeper.
-	hitRolled, replaced bool
+	hitRolled, replaced, replacedInGroup bool
 }
 
 // holders are the two people every story is about.
@@ -388,6 +388,9 @@ func runStoryWith(t *testing.T, members []string, name, title string, steps ...s
 	if b.replaced {
 		b.say(0, "(When a giving is prepared and the rules name an older concentration of the same keeper, the bench ends the older one first, with the reason the resolution gives, before the new giving is delivered.)")
 	}
+	if b.replacedInGroup {
+		b.say(0, "(When a giving is prepared and the rules name an older giving of the same group by the same keeper, the bench ends the older one first, with the reason the resolution gives, before the new giving is delivered.)")
+	}
 	for _, who := range b.members {
 		if len(b.dice[who]) > 0 {
 			b.say(0, "(The bench had %d left to roll for %s: nothing asked for them.)", len(b.dice[who]), who)
@@ -569,7 +572,11 @@ func (b *bench) giveFrom(giver, who string, compiled *status.CompileOutput) {
 		// As the resolution does before it delivers: the older concentration of
 		// the same keeper is ended by its owner's removal, with the reason
 		// conditions.ConcentrationEndedRecast.
-		b.replaced = true
+		if b.concentrates(old) {
+			b.replaced = true
+		} else {
+			b.replacedInGroup = true
+		}
 		b.publish(dndevents.ConditionRemovedTopic.On(b.bus).Publish(b.ctx, dndevents.ConditionRemovedEvent{
 			MemberID: old.MemberID, ConditionRef: old.ConditionRef, SourceID: old.SourceID, Reason: conditions.ConcentrationEndedRecast}))
 	}
@@ -587,6 +594,27 @@ func (b *bench) giveFrom(giver, who string, compiled *status.CompileOutput) {
 		require.NoError(b.t, err)
 	}
 	require.NoError(b.t, b.binding.CheckComplete())
+}
+
+// concentrates is whether the giving's own record at an address is a
+// concentration, which the rules read from the record.
+func (b *bench) concentrates(address dndevents.ConditionAddress) bool {
+	for _, held := range b.all() {
+		if held.MemberID != address.MemberID {
+			continue
+		}
+		for _, c := range held.Conditions {
+			linked, ok := c.(*conditions.LinkedCondition)
+			if !ok || conditions.ConditionAddressOf(held.MemberID, c) != address {
+				continue
+			}
+			info, err := linked.MaintenanceInfo()
+			require.NoError(b.t, err)
+			return info.Concentration != nil
+		}
+	}
+	require.Fail(b.t, "the replaced giving is not held by its keeper")
+	return false
 }
 
 // sayParts says whether anything counts for the status, from the compiled

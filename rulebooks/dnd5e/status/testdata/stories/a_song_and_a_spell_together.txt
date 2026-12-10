@@ -1,0 +1,36 @@
+Kathy keeps a song on Alice and a blessing kept by concentration on Bob: a song and a spell are different groups, so both stand; a second concentration then ends the blessing and the song stands.
+
+Kathy gives Alice Kathy's song.
+  Kathy's song: advantage on saving throws. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Nothing in it counts for itself.
+  Kathy keeps up:
+    Kathy's song, for Alice: Ends at a rest, or when the last one sharing it has left.
+  Alice holds:
+    Kathy's song: advantage on saving throws. Kept up by Kathy.
+  Bob holds: nothing.
+Kathy gives Bob Kathy's blessing.
+  Kathy's blessing: advantage on saving throws. It ends when the one keeping it up is hurt and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Nothing in it counts for itself.
+  Kathy keeps up:
+    Kathy's song, for Alice: Ends at a rest, or when the last one sharing it has left.
+    Concentrating on Kathy's blessing, for Bob: Ends when the one keeping it up is hurt and fails a Constitution saving throw, or drops to zero hit points, or at a rest, or when the last one sharing it has left.
+  Alice holds:
+    Kathy's song: advantage on saving throws. Kept up by Kathy.
+  Bob holds:
+    Kathy's blessing: advantage on saving throws. Kept up by Kathy.
+Kathy gives Alice Kathy's ward.
+  Kathy's ward: resistance to fire damage. It ends when the one keeping it up is hurt and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Nothing in it counts for itself.
+  Kathy's blessing ends on Bob: Kathy, who kept it up, ended it: a new giving replaced it.
+  Concentrating on Kathy's blessing ends on Kathy: a new giving replaced it.
+  Kathy keeps up:
+    Kathy's song, for Alice: Ends at a rest, or when the last one sharing it has left.
+    Concentrating on Kathy's ward, for Alice: Ends when the one keeping it up is hurt and fails a Constitution saving throw, or drops to zero hit points, or when the last one sharing it has left.
+  Alice holds:
+    Kathy's song: advantage on saving throws. Kept up by Kathy.
+    Kathy's ward: resistance to fire damage. Kept up by Kathy.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(When a giving is prepared and the rules name an older concentration of the same keeper, the bench ends the older one first, with the reason the resolution gives, before the new giving is delivered.)
+(For a giving kept up by someone else, the bench says "its keeper" where the rules' own words say "its holder", for the giving's own record is the keeper's, and says whose it is: what ends it is about the one who keeps it up, and a receiver holds only what it changes.)

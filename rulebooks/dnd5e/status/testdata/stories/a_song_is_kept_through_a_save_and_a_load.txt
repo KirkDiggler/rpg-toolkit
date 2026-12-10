@@ -1,0 +1,31 @@
+Kathy keeps a song on Alice; all sheets are saved and loaded, and a second song of Kathy's still replaces the first.
+
+Kathy gives Alice Kathy's song.
+  Kathy's song: advantage on saving throws. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Nothing in it counts for itself.
+  Kathy keeps up:
+    Kathy's song, for Alice: Ends at a rest, or when the last one sharing it has left.
+  Alice holds:
+    Kathy's song: advantage on saving throws. Kept up by Kathy.
+  Bob holds: nothing.
+Kathy's sheet is saved and loaded.
+  Kathy keeps up:
+    Kathy's song, for Alice: Ends at a rest, or when the last one sharing it has left.
+  Alice holds:
+    Kathy's song: advantage on saving throws. Kept up by Kathy.
+  Bob holds: nothing.
+Kathy gives Bob Kathy's second song.
+  Kathy's second song: resistance to fire damage. It ends at the next rest. A new giving of the group song by the same keeper replaces it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Nothing in it counts for itself.
+  Kathy's song ends on Alice: Kathy, who kept it up, ended it: a new giving replaced it.
+  Kathy's song ends on Kathy: a new giving replaced it.
+  Kathy keeps up:
+    Kathy's second song, for Bob: Ends at a rest, or when the last one sharing it has left.
+  Alice holds: nothing.
+  Bob holds:
+    Kathy's second song: resistance to fire damage. Kept up by Kathy.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench saves and loads every sheet in it together, on a fresh bus, as a game that starts again would.)
+(When a giving is prepared and the rules name an older giving of the same group by the same keeper, the bench ends the older one first, with the reason the resolution gives, before the new giving is delivered.)
+(For a giving kept up by someone else, the bench says "its keeper" where the rules' own words say "its holder", for the giving's own record is the keeper's, and says whose it is: what ends it is about the one who keeps it up, and a receiver holds only what it changes.)
