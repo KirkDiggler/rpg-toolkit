@@ -317,6 +317,21 @@ func givesLibrary(who, statusName, id, library string) step {
 	}
 }
 
+// givesRulebook gives a condition the rulebook's own code makes, by its id, as
+// the rules give one: made from its ref and handed to the holder's sheet.
+func givesRulebook(who, id string) step {
+	return func(b *bench) {
+		ref := core.Ref{Module: "dnd5e", Type: "conditions", ID: id}
+		made, err := conditions.CreateFromRef(&conditions.CreateFromRefInput{
+			Ref: ref.String(), MemberID: b.sheets[who].GetID(), SourceRef: "dnd5e:features:story"})
+		require.NoError(b.t, err)
+		b.say(0, "%s is given %s.", who, b.describe(made.Condition).Display.Name)
+		require.NoError(b.t, dndevents.ConditionAppliedTopic.On(b.bus).Publish(b.ctx, dndevents.ConditionAppliedEvent{
+			Target: b.sheets[who], Source: dndevents.ConditionSourceFeature, Condition: made.Condition}))
+		b.told()
+	}
+}
+
 // doesWhenGiven says what a status that only acts once did: the engine heals
 // by itself; every other act it only hands back to whoever is giving.
 func (b *bench) doesWhenGiven(who string, compiled *status.CompileOutput) {

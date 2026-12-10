@@ -220,6 +220,9 @@ func documents(words []status.Word) map[string]string {
 				out[name] = base(change, rule, string(quoted))
 			}
 		}
+		if w.Place == status.PlaceMaintenance && w.Shape == status.ShapeText {
+			out[string(w.Place)+" "+w.Word] = base(change, `{"`+w.Word+`":"kathys-blessing"}`, again)
+		}
 		if w.Shape == status.ShapeWholeNumber {
 			out[string(w.Place)+" "+w.Word+"=+2"] = base(`{"`+w.Word+`":2}`, rule, again)
 			out[string(w.Place)+" "+w.Word+"=-1"] = base(`{"`+w.Word+`":-1,"when":{"attack":"melee","ability":"strength"}}`, rule, again)

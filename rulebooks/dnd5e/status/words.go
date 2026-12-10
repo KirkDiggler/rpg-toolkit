@@ -186,6 +186,9 @@ const (
 	wordAttack  = "attack"
 
 	wordEndsOn = "ends_on"
+	// wordEndsWhenGiven is a maintenance rule: the status ends when its holder
+	// is given the status or condition named by id.
+	wordEndsWhenGiven = "ends_when_given"
 )
 
 // entry is one row of the table: a word, where it goes, what it takes, and
@@ -264,6 +267,11 @@ var table = []entry{
 		{word: "next turn", label: "ends when the holder's next turn starts", to: "turn_start", reason: "next_turn"},
 		{word: "dropped to zero", label: "ends when the holder drops to zero hit points", to: "dropped_to_zero", reason: "dropped_to_zero"},
 	}},
+
+	// ends_when_given's value is the id an author writes in `status: <id>`. This
+	// package knows no other statuses: it takes any non-empty text, so the one
+	// who lifts a status may be in another encounter.
+	{place: PlaceMaintenance, word: wordEndsWhenGiven, shape: ShapeText, label: "ends when its holder is given {value}"},
 
 	{place: PlaceWhenGiven, word: wordHeal, shape: ShapePositiveWholeNumber, label: "heals the holder by {value} when given"},
 	{place: PlaceWhenGiven, word: wordFadeOut, shape: ShapeAlone, label: "fades the holder's screen to black when given"},

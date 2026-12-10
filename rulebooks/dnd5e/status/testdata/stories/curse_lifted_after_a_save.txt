@@ -1,0 +1,23 @@
+Alice's curse is kept through a save and a load, and the blessing she finds afterwards still lifts it.
+
+Alice is given Cursed.
+  Cursed: disadvantage on attacks. It ends when its holder is given blessing-of-kathy. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    Cursed: disadvantage on attacks. Ends when its holder is given blessing-of-kathy.
+  Bob holds: nothing.
+Alice's sheet is saved and loaded.
+  Alice holds:
+    Cursed: disadvantage on attacks. Ends when its holder is given blessing-of-kathy.
+  Bob holds: nothing.
+Alice is given Blessing of Kathy.
+  Blessing of Kathy: advantage on saving throws. It ends when the run ends. A second giving is ignored.
+  Nothing in it counts for itself.
+  Cursed ends on Alice: given blessing-of-kathy.
+  Alice holds:
+    Blessing of Kathy: advantage on saving throws. Ends when the run ends.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench saves and loads every sheet in it together, on a fresh bus, as a game that starts again would.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)

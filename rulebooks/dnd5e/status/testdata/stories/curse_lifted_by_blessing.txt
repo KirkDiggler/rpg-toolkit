@@ -1,0 +1,26 @@
+Alice is cursed, and only Kathy's blessing lifts it: a rest and the end of a fight do not.
+
+Alice is given Cursed.
+  Cursed: disadvantage on attacks. It ends when its holder is given blessing-of-kathy. A second giving is ignored.
+  Nothing in it counts for itself.
+  Alice holds:
+    Cursed: disadvantage on attacks. Ends when its holder is given blessing-of-kathy.
+  Bob holds: nothing.
+Alice rests.
+  Alice holds:
+    Cursed: disadvantage on attacks. Ends when its holder is given blessing-of-kathy.
+  Bob holds: nothing.
+The fight ends for Alice.
+  Alice holds:
+    Cursed: disadvantage on attacks. Ends when its holder is given blessing-of-kathy.
+  Bob holds: nothing.
+Alice is given Blessing of Kathy.
+  Blessing of Kathy: advantage on saving throws. It ends when the run ends. A second giving is ignored.
+  Nothing in it counts for itself.
+  Cursed ends on Alice: given blessing-of-kathy.
+  Alice holds:
+    Blessing of Kathy: advantage on saving throws. Ends when the run ends.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)

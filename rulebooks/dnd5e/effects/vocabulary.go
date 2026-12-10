@@ -46,9 +46,13 @@ const (
 	BeatRelocated machine.Beat = "relocated"
 	// BeatRunEnd observes a recipient's run ending.
 	BeatRunEnd machine.Beat = "run_end"
+	// BeatConditionGiven observes a condition being given to the entity it is about.
+	BeatConditionGiven machine.Beat = "condition_given"
 	// BeatStatusLapsed observes the rounds a holder's status was given for running out.
 	BeatStatusLapsed machine.Beat = "status_lapsed"
 
+	// factGivenCondition is which status or condition a condition_given event gave.
+	factGivenCondition machine.FactName = "given.condition"
 	// factLapsedApplication is the application a status_lapsed event is about.
 	factLapsedApplication machine.FactName = "lapsed.application"
 )
@@ -155,6 +159,13 @@ func machineVocabulary() machine.Vocabulary {
 		factOwnerSource:   membershipFact(machine.KindString, func(e dndevents.ApplicationMembersChangedEvent) any { return e.Owner.SourceID }),
 		factMembersBefore: membershipFact(machine.KindInt, func(e dndevents.ApplicationMembersChangedEvent) any { return e.Before }),
 		factMembersAfter:  membershipFact(machine.KindInt, func(e dndevents.ApplicationMembersChangedEvent) any { return e.After }),
+		factGivenCondition: {Kind: machine.KindString, Read: func(frame any) (any, bool) {
+			e, ok := frame.(dndevents.ConditionAppliedEvent)
+			if !ok {
+				return nil, false
+			}
+			return givenIdentity(e)
+		}},
 		factLapsedApplication: {Kind: machine.KindString, Read: func(frame any) (any, bool) {
 			e, ok := frame.(dndevents.StatusLapsedEvent)
 			if !ok {
@@ -191,11 +202,17 @@ func machineVocabulary() machine.Vocabulary {
 			}
 			return e.MemberID, e.MemberID != ""
 		}, nil),
-		BeatRest:         typedBeat(dndevents.RestTopic, func(e dndevents.RestEvent) (string, bool) { return e.CharacterID, e.CharacterID != "" }, nil),
-		BeatCombatEnd:    typedBeat(dndevents.CombatEndTopic, func(e dndevents.CombatEndEvent) (string, bool) { return e.SubjectID, e.SubjectID != "" }, nil),
-		BeatCombatStart:  typedBeat(dndevents.CombatStartTopic, func(e dndevents.CombatStartEvent) (string, bool) { return e.SubjectID, e.SubjectID != "" }, nil),
-		BeatRelocated:    typedBeat(dndevents.RelocatedTopic, func(e dndevents.RelocatedEvent) (string, bool) { return e.SubjectID, e.SubjectID != "" }, nil),
-		BeatRunEnd:       typedBeat(dndevents.RunEndTopic, func(e dndevents.RunEndEvent) (string, bool) { return e.SubjectID, e.SubjectID != "" }, nil),
+		BeatRest:        typedBeat(dndevents.RestTopic, func(e dndevents.RestEvent) (string, bool) { return e.CharacterID, e.CharacterID != "" }, nil),
+		BeatCombatEnd:   typedBeat(dndevents.CombatEndTopic, func(e dndevents.CombatEndEvent) (string, bool) { return e.SubjectID, e.SubjectID != "" }, nil),
+		BeatCombatStart: typedBeat(dndevents.CombatStartTopic, func(e dndevents.CombatStartEvent) (string, bool) { return e.SubjectID, e.SubjectID != "" }, nil),
+		BeatRelocated:   typedBeat(dndevents.RelocatedTopic, func(e dndevents.RelocatedEvent) (string, bool) { return e.SubjectID, e.SubjectID != "" }, nil),
+		BeatRunEnd:      typedBeat(dndevents.RunEndTopic, func(e dndevents.RunEndEvent) (string, bool) { return e.SubjectID, e.SubjectID != "" }, nil),
+		BeatConditionGiven: typedBeat(dndevents.ConditionAppliedTopic, func(e dndevents.ConditionAppliedEvent) (string, bool) {
+			if e.Target == nil {
+				return "", false
+			}
+			return e.Target.GetID(), e.Target.GetID() != ""
+		}, nil),
 		BeatStatusLapsed: typedBeat(dndevents.StatusLapsedTopic, func(e dndevents.StatusLapsedEvent) (string, bool) { return e.SubjectID, e.SubjectID != "" }, nil),
 		BeatDroppedToZero: typedBeat(dndevents.DamageTakenTopic, func(e *dndevents.DamageTakenEvent) (string, bool) {
 			if e == nil || !e.DroppedToZero {

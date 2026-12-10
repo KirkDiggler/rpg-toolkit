@@ -649,11 +649,25 @@ func (c *compiler) rule(raw jsontext.Value, path string, place Place) error {
 		if !ok {
 			return refuse(path+"."+word, "%s.%s: not a maintenance rule; one of: %s", path, word, wordsAt(place))
 		}
+		key := fmt.Sprintf("ends-%d", len(c.maintenance))
+		if e.shape == ShapeText {
+			// ends_when_given: the id of what lifts it, which need not exist here.
+			given, err := text(value, path+"."+word)
+			if err != nil {
+				return err
+			}
+			given = strings.TrimSpace(given)
+			if given == c.id {
+				return refuse(path+"."+word, "%s.%s: a status cannot wait to be given itself: %q is this status's own id; a second giving of the same status is what again is for", path, word, given)
+			}
+			c.parts[key] = map[string]any{"kind": "end_when_given", "params": map[string]any{"given": given}}
+			c.maintenance = append(c.maintenance, key)
+			continue
+		}
 		v, err := oneOf(e, value, path+"."+word)
 		if err != nil {
 			return err
 		}
-		key := fmt.Sprintf("ends-%d", len(c.maintenance))
 		c.parts[key] = map[string]any{"kind": "end_on", "params": map[string]any{"beat": v.to, "reason": v.reason}}
 		c.maintenance = append(c.maintenance, key)
 	}
