@@ -293,6 +293,38 @@ names nothing; a status's `save_when` may say the reverse.
 The bench the stories use does not roll a real saving throw: it rolls the die a
 story gives and removes, and says so in a closing line.
 
+## A save on a hit
+
+A hit works the same way with a different event. The resolution publishes the
+damage as a pointer event (`DamageTakenTopic`), and a held part appends its
+question to it: the `concentration` part, or an `end_on_save` part set to ask when
+its holder is hurt. `runFollowUps` in `resolution/damagetaken.go` then answers
+each question in the order asked.
+
+Which path a question takes is decided by its **cause**, the reason written on
+the question when it is asked (`events.SaveCause`), and by nothing else:
+
+- **A concentration question** (its cause's trigger is concentration) is rolled
+  as a contest (`followUpContest`). A failure removes the giving's owner. A save
+  that is made is told to players as a concentration check, and a failed one as
+  a concentration break (`checksFrom` and `isConcentration` in
+  `resolution/concentration.go`).
+- **Any other question** is rolled by the same code a turn's end uses
+  (`answerSave` in `resolution/boundary_checks.go`): a real saving throw, then the
+  removal the answer names, on a success or on a failure. Its roll stays on the
+  hit's outcome and is not told as concentration, whether or not the saver also
+  concentrates on something.
+
+So a keeper who sings and concentrates is asked two saves by one hit, each
+answered for its own status. This assumes the part that asks marks its question
+truthfully: the `concentration` part marks every question it asks as
+concentration, whichever ability it asks for, and no other part does.
+
+Two things stop here. A roll that is not concentration is kept and not told to
+players. A status that a hit's save ends is removed from the sheets, and a
+strike's outcome carries no list of what ended, so that ending is not told
+either.
+
 ## A status says itself
 
 Every part can say what it does in plain words. `effects.SayPart` returns three
