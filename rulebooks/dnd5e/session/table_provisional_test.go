@@ -4,12 +4,12 @@
 package session_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
 // table_provisional_test.go is A PAYMENT IS PROVISIONAL (rpg-project#1616,
@@ -150,10 +150,16 @@ func TestAPayIsDroppedWhenTheChecksFail(t *testing.T) {
 	before := s.frozen()
 	good := s.sitting()
 	broken := good
-	broken.Settings.Game.Cheats = append([]tableplay.Cheat(nil), good.Settings.Game.Cheats...)
-	for i := range broken.Settings.Game.Cheats {
-		broken.Settings.Game.Cheats[i].Skill = "no-such-skill"
+	rules := good.Settings.Game.Authored.Clone()
+	turned := 0
+	for i := range rules.Play.Moves {
+		if ask := rules.Play.Moves[i].Ask; ask != nil && strings.Contains(string(ask.Body), "sleight-of-hand") {
+			ask.Body = []byte(`{"skill":"no-such-skill"}`)
+			turned++
+		}
 	}
+	require.Equal(t, 1, turned, "positive first: the palm's skill was the one changed")
+	broken.Settings.Game.Authored = &rules
 	s.sess.byID["sess"].Tables[0] = broken
 	brokenBefore := s.frozen()
 	_, err := s.turn("alice", 0, 5)

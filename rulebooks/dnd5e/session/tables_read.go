@@ -29,15 +29,29 @@ type TablesOutput struct {
 	// each say. A table listed in Tables has a key here. Not in the JSON form,
 	// for the reason [TableMoveOutput.Offers] is not.
 	Offers map[string]*TableOffers `json:"-"`
+	// Refused is each table the member sees that was saved before the table changed
+	// (its game is not a written game, or it holds a key only an older table wrote), by
+	// name: its id and the sentence a player reads. Such a table is not in Tables or
+	// Offers, is never migrated and never reset, and does not stop the run's other
+	// tables from being read. Its moves refuse it with [ErrTableFromBeforeTheChange].
+	Refused []TableRefused `json:",omitempty"`
+}
+
+// TableRefused is one table a read left out because it was saved before the table changed.
+type TableRefused struct {
+	// Table is the table's id, as the site authored it.
+	Table string
+	// Words is the sentence a player reads: the table is set up again from the site.
+	Words string
 }
 
 // Tables reads the game tables a member sits at or can see a seat of, as they
 // see them; a table they cannot see is not listed.
 //
 // Returns ErrNilInput, ErrNoMemberID, a member refusal when the asker is not
-// in the run, ErrTableFromBeforeTheChange for a table saved before the table
-// changed (never migrated; the rest of the run works), and ErrInvalidSession for
-// a stored table no verb could have made.
+// in the run, and ErrInvalidSession for a stored table no verb could have made. A
+// table saved before the table changed is not returned as an error: it is named in
+// [TablesOutput.Refused] and the run's other tables are read.
 func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("tables: %w", ErrNilInput)
@@ -62,6 +76,7 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 		return nil, translate(err)
 	}
 	views := make([]tableplay.View, 0, len(data.Tables))
+	var refused []TableRefused
 	offers := make(map[string]*TableOffers, len(data.Tables))
 	for _, sitting := range data.Tables {
 		// A member reads the tables they sit at or can see a seat of, by the
@@ -70,7 +85,9 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 			continue
 		}
 		if fromBeforeTheChange(sitting) {
-			return nil, fmt.Errorf("tables: %w", tableRefusal(ErrTableFromBeforeTheChange, tableFromBeforeWords))
+			refused = append(refused, TableRefused{Table: sitting.Settings.ID, Words: tableFromBeforeWords})
+
+			continue
 		}
 		view, err := viewWithPurses(enc, data, sitting, in.Member, readHost())
 		if err != nil {
@@ -79,7 +96,7 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 		views = append(views, view)
 		offers[view.ID] = offersOf(view)
 	}
-	return &TablesOutput{Tables: views, Offers: offers}, nil
+	return &TablesOutput{Tables: views, Offers: offers, Refused: refused}, nil
 }
 
 // seesTable is whether the member sits at the table, or is among those who can

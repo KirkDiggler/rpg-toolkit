@@ -25,15 +25,21 @@ func loadRows(t *testing.T, rows string) error {
 }
 
 // A row that tests `turns_left` is refused at the load, since the table no longer
-// hands it; the by-name refusal (what to write instead) is the encounter's to ask
-// of the sender, which needs a dnd5e change first. Pinned as it is today: refused,
-// naming the number.
+// hands it, and told what to write instead: the sender says what the number became
+// (the encounter asks it, [encounter.RetiredNumbers]), pinned by that reason.
 func TestARowThatTestsTurnsLeftIsRefusedNamingTheNumber(t *testing.T) {
 	require.NoError(t, loadRows(t, "          - { when: [{ number: { name: pot, at_least: 1 } }], keep: { best: 1 } }\n"), "positive first: a number that stays loads")
 	err := loadRows(t, "          - { when: [{ number: { name: turns_left, at_least: 1 } }], keep: { best: 1 } }\n")
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "`number: turns_left`")
+	require.Contains(t, err.Error(), "which is retired: write `<move>-uses`")
+	require.NotContains(t, err.Error(), "does not hand", "a retired name is not one it never handed")
+
+	// a name never handed is refused as before, not as retired
+	err = loadRows(t, "          - { when: [{ number: { name: turns_lefty, at_least: 1 } }], keep: { best: 1 } }\n")
+	require.Error(t, err)
 	require.Contains(t, err.Error(), "does not hand")
+	require.NotContains(t, err.Error(), "retired")
 }
 
 func TestARowThatTurnsWorstIsRefusedByNameSayingWhatToWrite(t *testing.T) {

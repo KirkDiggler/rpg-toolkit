@@ -15,7 +15,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
@@ -33,7 +32,7 @@ func sittingStake(copper int, out ...string) tableplay.SittingData {
 // sittingLimited is a sitting whose game writes a turn limit.
 func sittingLimited(limit int) tableplay.SittingData {
 	data := sittingStake(20)
-	data.Settings.Game.Cheats = []tableplay.Cheat{{Name: "palm", Kind: "turn", UsesPerHand: limit}}
+	data.Settings.Game = writtenDiceGame(6, limit)
 
 	return data
 }
@@ -41,7 +40,7 @@ func sittingLimited(limit int) tableplay.SittingData {
 // sittingSides is a sitting whose dice have the sides given.
 func sittingSides(sides int) tableplay.SittingData {
 	data := sittingStake(20)
-	data.Settings.Game.Rules.Sides = sides
+	data.Settings.Game = writtenDiceGame(sides, 3)
 
 	return data
 }
@@ -88,17 +87,17 @@ var refusals = []struct {
 		"You were not dealt in to this hand, so you cannot do that."},
 	{"the door refused a payment", tableplay.ErrCannotPay, sittingStake(20), ErrCannotPayAtTable,
 		"You cannot pay for that."},
-	{"a turn to a face no die has", tablegame.ErrBadFace, sittingSides(6), ErrBadTableMove,
+	{"a turn to a face no die has", tableplay.ErrBadFace, sittingSides(6), ErrBadTableMove,
 		"No die has that face. Turn a die to a face from 1 to 6."},
-	{"a turn to a face, the dice not known", tablegame.ErrBadFace, sittingStake(20), ErrBadTableMove,
+	{"a turn to a face, the dice not known", tableplay.ErrBadFace, sittingStake(20), ErrBadTableMove,
 		"No die has that face."},
-	{"must roll", tablegame.ErrMustRoll, sittingStake(20), ErrBadTableMove,
+	{"must roll", tableplay.ErrMustRoll, sittingStake(20), ErrBadTableMove,
 		"You must roll your dice first."},
-	{"must keep", tablegame.ErrMustKeep, sittingStake(20), ErrBadTableMove,
+	{"must keep", tableplay.ErrMustKeep, sittingStake(20), ErrBadTableMove,
 		"You must keep dice from your roll before you roll again."},
-	{"bad pick", tablegame.ErrBadPick, sittingStake(20), ErrBadTableMove,
+	{"bad pick", tableplay.ErrBadPick, sittingStake(20), ErrBadTableMove,
 		"Those dice cannot be kept. Pick dice that are showing, each only once."},
-	{"keep too few", tablegame.ErrKeepTooFew, sittingStake(20), ErrBadTableMove,
+	{"keep too few", tableplay.ErrKeepTooFew, sittingStake(20), ErrBadTableMove,
 		"You must keep more dice than that."},
 }
 
@@ -108,7 +107,7 @@ func TestEveryTableRefusalIsASentenceAPlayerCanRead(t *testing.T) {
 			err := translateTable(innerRefusal(tc.inner), "char_8f3a21", tc.sitting)
 			require.ErrorIs(t, err, tc.sentinel)
 			require.Equal(t, tc.sentinel.Error()+": "+tc.sentence, err.Error())
-			for _, leak := range []string{"tableplay", "tablegame", "char_"} {
+			for _, leak := range []string{"tableplay", "char_"} {
 				require.NotContains(t, err.Error(), leak)
 			}
 			require.False(t, errors.Is(err, tableplay.ErrNilInput), "no inner sentinel is reachable")
@@ -150,7 +149,7 @@ func TestTheFightSentencesAreWordedAndPlain(t *testing.T) {
 	require.Equal(t, ErrFightAtTable.Error()+": No hand can be dealt while someone at the table is in a fight.", err.Error())
 	require.Equal(t, "The hand was called off: someone at the table is in a fight.", wordsHandCalledOffByAFight)
 	for _, words := range []string{err.Error(), wordsHandCalledOffByAFight} {
-		for _, leak := range []string{"tableplay", "tablegame", "char_", "alice", "bob", "guard"} {
+		for _, leak := range []string{"tableplay", "char_", "alice", "bob", "guard"} {
 			require.NotContains(t, words, leak)
 		}
 	}

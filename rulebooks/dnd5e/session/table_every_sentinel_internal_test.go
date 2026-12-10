@@ -17,7 +17,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -39,15 +38,13 @@ var tableplayErrors = map[string]error{
 	"ErrNotInHand":  tableplay.ErrNotInHand,
 	"ErrNotOffered": tableplay.ErrNotOffered, "ErrNotPlayable": tableplay.ErrNotPlayable,
 	"ErrRefused": tableplay.ErrRefused,
-}
-
-// gameErrors is the leaf's refusals a table verb returns under its own names
-// (tableplay's oldName and checkKeep), by name.
-var gameErrors = map[string]error{
-	"ErrMustRoll": tablegame.ErrMustRoll, "ErrMustKeep": tablegame.ErrMustKeep,
-	"ErrBadPick": tablegame.ErrBadPick, "ErrKeepTooFew": tablegame.ErrKeepTooFew,
-	"ErrBadFace": tablegame.ErrBadFace, "ErrBadDice": tablegame.ErrBadDice,
-	"ErrInvalidData": tablegame.ErrInvalidData,
+	// the dice game's own refusals, declared by tableplay since the table plays only a
+	// written game (rpg-project#1682): a sentinel left unmapped here comes back as the
+	// invalid-session sentence, silently
+	"ErrMustRoll": tableplay.ErrMustRoll, "ErrMustKeep": tableplay.ErrMustKeep,
+	"ErrBadPick": tableplay.ErrBadPick, "ErrKeepTooFew": tableplay.ErrKeepTooFew,
+	"ErrBadFace": tableplay.ErrBadFace, "ErrBadDice": tableplay.ErrBadDice,
+	"ErrInvalidData": tableplay.ErrInvalidData,
 }
 
 // notAPlayersRefusal is the sentinels that are a fault of the table or the host,
@@ -58,17 +55,6 @@ var gameErrors = map[string]error{
 var notAPlayersRefusal = map[string]bool{
 	"ErrNilInput": true, "ErrBadSettings": true, "ErrBadAmount": true,
 	"ErrBadDice": true, "ErrInvalidData": true,
-}
-
-// tablegameNotReturned is the leaf's sentinels a table verb never returns under
-// their own names: tableplay checks a keep and a turn itself and wraps only the
-// four of gameErrors above, so these are the leaf's own, never a player's. A
-// sentinel added to the leaf is named in gameErrors (and worded) or here, or
-// the test below fails.
-var tablegameNotReturned = []string{
-	"ErrNilInput", "ErrBadRules", "ErrBadSeat", "ErrDuplicateSeat", "ErrNotSeated", "ErrNoSeats", "ErrHandOpen",
-	"ErrNoHand", "ErrHandNotReady", "ErrBadStake", "ErrBadSeats", "ErrNotInHand", "ErrNotActive", "ErrBadZone",
-	"ErrBadAmount",
 }
 
 // engineFaults is the engine's sentinels (tableplay/internal/handplay) that
@@ -119,9 +105,6 @@ func TestEverySentinelATableVerbReturnsHasASentenceOfItsOwn(t *testing.T) {
 	for name, inner := range tableplayErrors {
 		all["tableplay."+name] = inner
 	}
-	for name, inner := range gameErrors {
-		all["tablegame."+name] = inner
-	}
 	sitting := sittingSides(6)
 	for name, inner := range all {
 		t.Run(name, func(t *testing.T) {
@@ -143,20 +126,11 @@ func TestEverySentinelATableVerbReturnsHasASentenceOfItsOwn(t *testing.T) {
 	}
 }
 
-// TestNoLeafOrEngineSentinelIsLeftUndecided closes the scope of the guard
-// above: the sentinels of tablegame and of the engine that oldName passes
-// through are read from their source too.
-func TestNoLeafOrEngineSentinelIsLeftUndecided(t *testing.T) {
-	game := declaredErrors(t, "../../../play/tablegame/errors.go")
-	require.NotEmpty(t, game, "positive first: the leaf's source was read")
-	known := append([]string{}, tablegameNotReturned...)
-	for name := range gameErrors {
-		known = append(known, strings.TrimPrefix(name, "tablegame."))
-	}
-	require.ElementsMatch(t, game, known, "a sentinel tablegame declares is worded (gameErrors) or named as never returned")
-
+// TestNoEngineSentinelIsLeftUndecided closes the scope of the guard above: the
+// sentinels of the engine that reach a verb's caller are read from its source too.
+func TestNoEngineSentinelIsLeftUndecided(t *testing.T) {
 	engine := declaredErrors(t, "../tableplay/internal/handplay/errors.go")
-	require.NotEmpty(t, engine)
+	require.NotEmpty(t, engine, "positive first: the engine's source was read")
 	require.ElementsMatch(t, engine, engineFaults, "a sentinel the engine declares is decided here")
 }
 

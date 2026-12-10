@@ -52,7 +52,7 @@ func TestAFailedDrinkOfAWrittenContestGivesTheStatusOnlyTheGameGives(t *testing.
 	site := strings.Join(pairs, "")
 	require.NotContains(t, site, "apply_status", "positive first: no line of the site gives the status")
 	require.NotContains(t, site, "gives:", "and no `gives:` of a built-in game does")
-	s := builtinScene(t, pairs)
+	s := contestScene(t, pairs)
 	require.Equal(t, 0, s.holdsStatus("alice", tipsyName), "alice holds nothing before the drink")
 
 	enc, err := s.mgr.LoadWorldForTest(context.Background(), "sess")

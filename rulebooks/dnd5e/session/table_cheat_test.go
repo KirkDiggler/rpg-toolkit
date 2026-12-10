@@ -398,8 +398,10 @@ func TestEveryRulebookSkillIsAllowedAsACheatsSkill(t *testing.T) {
 func TestTheBeatAndTheCheatsReachTheGameAtLaunch(t *testing.T) {
 	s := cheatSite(t, cheatTable)
 	sitting := s.sitting()
-	require.Empty(t, sitting.Settings.Cheats, "a table plays its game as written: it lists no cheat")
-	require.Equal(t, []tableplay.Cheat{{Name: "palm", Kind: "turn", Skill: "sleight-of-hand"}}, sitting.Settings.Game.Cheats)
+	view, err := tableplay.ViewOf(sitting, session.ReadHostForTest())
+	require.NoError(t, err)
+	require.Equal(t, []tableplay.TurnMove{{Name: "palm", Kind: "turn", Skill: "sleight-of-hand"}}, view.Cheats,
+		"the table plays its game as written: its face-turning moves are the game's own")
 	require.Empty(t, sitting.Settings.Sharing)
 	require.Equal(t, "own", cheatSite(t, ownTable).sitting().Settings.Sharing)
 }

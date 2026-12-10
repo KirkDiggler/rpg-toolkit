@@ -24,7 +24,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
@@ -469,10 +468,8 @@ func TestLaunchHoldsTheTables(t *testing.T) {
 		{Member: "guard-1", Purse: currency.FromCopper(300)},
 		{Member: "guard-2", Purse: currency.FromCopper(300)},
 	}, settings.Seats)
-	require.Empty(t, settings.Cheats, "a table plays its game as written: it lists no cheat")
 	// The game is the written game, saved in the form the table plays it from, with
 	// what its cup rules read off it.
-	require.True(t, settings.Game.Cup)
 	require.NotNil(t, settings.Game.Authored)
 	// What only the written game holds: the die's faces with their values (a 3 is
 	// worth nothing), and the keep move that sends the rest back to the pile.
@@ -486,7 +483,10 @@ func TestLaunchHoldsTheTables(t *testing.T) {
 	require.Equal(t, "ladys-favor", settings.Game.ID)
 	require.Equal(t, "Lady's Favor", settings.Game.Name)
 	require.Equal(t, []string{"Wish", "Wager", "Leap", "Favor", "Fortune"}, settings.Game.Slots)
-	require.Equal(t, tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}, settings.Game.Rules)
+	view, err := tableplay.ViewOf(tables[0], session.ReadHostForTest())
+	require.NoError(t, err)
+	require.Equal(t, &tableplay.GameFacts{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, LowWins: true}, view.Facts,
+		"the view carries the game's dice, derived once by the table")
 	require.Equal(t, map[string]int{"guard-1": 300, "guard-2": 300}, s.purses())
 	require.Equal(t, "guard-1", string(tables[0].Button))
 
