@@ -4,8 +4,10 @@
 package dungeonspec
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -18,7 +20,19 @@ import (
 // rulebook's to read (design law C1); this package judges the shape of the
 // numbers and nothing of what they mean.
 type GameSpec struct {
-	Name        string   `yaml:"name" json:"name"`
+	Name string `yaml:"name" json:"name"`
+
+	// Builtin names a game the toolkit ships, in place of a dice game written
+	// here, and Gives the status of this site its failed drink gives. BOTH KEYS
+	// AND EVERY WORD A BUILT-IN GAME IS NAMED BY ARE PLACEHOLDERS OF OURS
+	// (rpg-project#1658), not the author's spelling
+	// (ideas/base-game/spelling.md is open): they stand in so a contest can be
+	// played before an author can write a game, and are removed then. With
+	// Builtin, every dice key is refused by name; Gives must name a status this
+	// site declares and counts as that status's use, so no line need give it.
+	Builtin string `yaml:"builtin,omitempty" json:"builtin,omitempty"`
+	Gives   string `yaml:"gives,omitempty" json:"gives,omitempty"`
+
 	Dice        int      `yaml:"dice" json:"dice"`
 	Sides       int      `yaml:"sides" json:"sides"`
 	KeepAtLeast int      `yaml:"keepAtLeast" json:"keepAtLeast"`
@@ -109,8 +123,25 @@ type GameSeatSpec struct {
 	Purse string `yaml:"purse" json:"purse"`
 }
 
-// CompiledGame is one authored dice game, as written.
+// CompiledGives is the status a built-in game's failed drink gives: the id and
+// the site's block for it, canonical JSON in the author's words, carried unread.
+// The host saves it with the run ([encounter.SetupInput.GameStatuses]) so the
+// one walk that finds a row's status finds it. Placeholder, with the key that
+// writes it ([GameSpec.Gives]).
+type CompiledGives struct {
+	ID     string          `json:"id"`
+	Status json.RawMessage `json:"status"`
+}
+
+// CompiledGame is one authored game, as written: a dice game, or a built-in
+// game by its word. A built-in game carries its word and the status it gives,
+// and no dice. Builtin and Gives are placeholders of ours ([GameSpec.Builtin]).
 type CompiledGame struct {
+	// Builtin is the toolkit's game this one is, left out for a dice game.
+	Builtin string `json:"builtin,omitempty"`
+	// Gives is the status its failed drink gives, left out when it gives none.
+	Gives *CompiledGives `json:"gives,omitempty"`
+
 	ID          string   `json:"id"`
 	Name        string   `json:"name"`
 	Dice        int      `json:"dice"`
@@ -172,7 +203,7 @@ type CompiledTableSeat struct {
 // number being sane is skipped when that number is not.
 func gameTableValues(s *SingleRoomSpec, g *grammar, add errSink) {
 	for _, id := range sortedKeys(s.Games) {
-		gameValues(id, s.Games[id], add)
+		gameValues(id, s.Games[id], g.statusIDs, add)
 	}
 
 	tableAt := map[string]int{}
@@ -242,8 +273,18 @@ func tableCheatValues(p string, t GameTableSpec, game GameSpec, add errSink) {
 }
 
 // gameValues judges one authored game's numbers.
-func gameValues(id string, game GameSpec, add errSink) {
+func gameValues(id string, game GameSpec, statusIDs map[string]bool, add errSink) {
 	p := "games." + id
+	if game.Builtin != "" || game.Gives != "" {
+		builtinValues(p, game, statusIDs, add)
+		if game.Builtin != "" {
+			if game.Name == "" {
+				add(p+".name", "a game needs a name: the words a player sees")
+			}
+
+			return
+		}
+	}
 	if game.Ways.Kind != 0 {
 		add(p+".ways", waysAreRetired)
 	}
@@ -301,7 +342,7 @@ func gameValues(id string, game GameSpec, add errSink) {
 //
 // The slices are copied, [templatesOf]'s reason: a caller holding the compile
 // cannot reach back into the spec.
-func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []MonsterPlacement) []CompiledGameTable {
+func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []MonsterPlacement, statuses map[string]json.RawMessage) []CompiledGameTable {
 	if len(tables) == 0 {
 		return nil
 	}
@@ -325,7 +366,7 @@ func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []
 				ID: t.Game, Name: spec.Name, Dice: spec.Dice, Sides: spec.Sides,
 				KeepAtLeast: spec.KeepAtLeast, FaceScores: slices.Clone(spec.FaceScores),
 				Wins: spec.Wins, Slots: slices.Clone(spec.Slots), RollBeatSeconds: spec.RollBeatSeconds,
-				Cheats: compiledCheats(spec.Cheats),
+				Cheats: compiledCheats(spec.Cheats), Builtin: spec.Builtin, Gives: gameGivesOf(spec.Gives, statuses),
 			},
 			Pay:     t.Pay,
 			Stake:   t.Stake,
@@ -356,4 +397,61 @@ func compiledCheats(cheats []CheatSpec) []CompiledCheat {
 	}
 
 	return out
+}
+
+// builtinGames are the words `builtin:` takes. PLACEHOLDERS OF OURS
+// (rpg-project#1658); the session pins that the toolkit knows each
+// (tableplay.BuiltinGames), because this package imports no rulebook.
+var builtinGames = []string{"drinking-contest"}
+
+// builtinValues judges `builtin:` and `gives:` of one game: a word the toolkit
+// ships, no dice key beside it, and a status this site declares.
+func builtinValues(p string, game GameSpec, statusIDs map[string]bool, add errSink) {
+	if game.Builtin == "" {
+		add(p+".gives", "`gives` is the status a built-in game gives: write it beside `builtin:`, or leave it out")
+
+		return
+	}
+	if !slices.Contains(builtinGames, game.Builtin) {
+		add(p+".builtin", fmt.Sprintf("%q is not a built-in game: the built-in games are %s", game.Builtin, strings.Join(builtinGames, ", ")))
+	}
+	beside := func(key string) {
+		add(p+"."+key, fmt.Sprintf("`%s` is a dice game's key, and this game is `builtin: %s`: a built-in game brings its own rules", key, game.Builtin))
+	}
+	switch {
+	case game.Dice != 0:
+		beside("dice")
+	case game.Sides != 0:
+		beside("sides")
+	case game.KeepAtLeast != 0:
+		beside("keepAtLeast")
+	}
+	if len(game.FaceScores) != 0 {
+		beside("faceScores")
+	}
+	if game.Wins != "" {
+		beside("wins")
+	}
+	if len(game.Slots) != 0 {
+		beside("slots")
+	}
+	if game.RollBeatSeconds != 0 {
+		beside("rollBeatSeconds")
+	}
+	if len(game.Cheats) != 0 {
+		beside("cheats")
+	}
+	if game.Gives != "" && !statusIDs[game.Gives] {
+		add(p+".gives", fmt.Sprintf("%q is not a status of this site: %s", game.Gives, declaredStatusList(statusIDs)))
+	}
+}
+
+// gameGivesOf is the status a built-in game gives, with the site's block for it, nil
+// when it gives none. The block is copied, so a caller cannot reach the compile.
+func gameGivesOf(id string, statuses map[string]json.RawMessage) *CompiledGives {
+	if id == "" {
+		return nil
+	}
+
+	return &CompiledGives{ID: id, Status: slices.Clone(statuses[id])}
 }
