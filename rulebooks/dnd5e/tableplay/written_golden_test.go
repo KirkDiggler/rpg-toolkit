@@ -33,6 +33,8 @@ const goldenFile = "testdata/written-games.golden.json"
 // its game taken out) as one shape: the game's own fields are not what a golden
 // pins, and they are the one thing the deletion of the dice settings changed.
 var (
+	// facts is the view's one field added since the goldens were recorded.
+	facts           = regexp.MustCompile(`,\\?"facts\\?":\{[^{}]*\}`)
 	zeroGame        = regexp.MustCompile(`"game":\{"id":"","name":""(?:,"rules":\{[^}]*\})?\}`)
 	zeroGameEscaped = regexp.MustCompile(`\\"game\\":\{\\"id\\":\\"\\",\\"name\\":\\"\\"(?:,\\"rules\\":\{[^}]*\})?\}`)
 )
@@ -44,6 +46,7 @@ func hashOf(t *testing.T, v any) string {
 
 	raw = zeroGame.ReplaceAll(raw, []byte(`"game":{}`))
 	raw = zeroGameEscaped.ReplaceAll(raw, []byte(`\"game\":{}`))
+	raw = facts.ReplaceAll(raw, nil)
 
 	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }

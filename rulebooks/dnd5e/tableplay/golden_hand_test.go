@@ -60,7 +60,7 @@ func withoutTheGame(t *testing.T, raw []byte) string {
 	}
 	require.NoError(t, json.Unmarshal(raw, &doc))
 	for i := range doc.Story {
-		doc.Story[i].Step.View.Game = tableplay.Game{}
+		doc.Story[i].Step.View.Game, doc.Story[i].Step.View.Facts = tableplay.Game{}, nil
 	}
 	doc.Data.Settings.Game = tableplay.Game{}
 	out, err := json.MarshalIndent(doc, "", "  ")

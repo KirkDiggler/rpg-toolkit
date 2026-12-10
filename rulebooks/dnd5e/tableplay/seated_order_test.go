@@ -134,11 +134,11 @@ func gamesAside(t *testing.T, stages []string) []string {
 		var steps []tableplay.Step
 		require.NoError(t, json.Unmarshal([]byte(lines[0]), &steps))
 		for i := range steps {
-			steps[i].View.Game = tableplay.Game{}
+			steps[i].View.Game, steps[i].View.Facts = tableplay.Game{}, nil
 		}
 		var view tableplay.View
 		require.NoError(t, json.Unmarshal([]byte(lines[2]), &view))
-		view.Game = tableplay.Game{}
+		view.Game, view.Facts = tableplay.Game{}, nil
 		out = append(out, marshal(t, steps)+"\n"+lines[1]+"\n"+marshal(t, view))
 	}
 

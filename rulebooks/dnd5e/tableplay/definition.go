@@ -131,6 +131,11 @@ func cupRules(s Settings) (handplay.Rules, error) {
 	if err := checkPotEnds(rules, s.Game.ID); err != nil {
 		return handplay.Rules{}, err
 	}
+	// THE CUP'S SHAPE IS JUDGED AT EVERY DOOR: a game handed straight to a table, or
+	// found in a save, is held to what the page's own is.
+	if err := cupShape(&rules); err != nil {
+		return handplay.Rules{}, fmt.Errorf("%w: written game %q: %s", ErrBadSettings, s.Game.ID, err.Error())
+	}
 
 	return rules, nil
 }

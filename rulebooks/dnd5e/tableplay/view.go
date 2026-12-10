@@ -38,6 +38,13 @@ type View struct {
 	// which a contest sitting's data (and so its hash) holds.
 	Scores []ScoreView `json:"scores,omitempty"`
 
+	// Facts are what the game's dice are, derived once from the table's rules so no
+	// reader derives them again: how many a seat starts with, the faces, what each is
+	// worth, the fewest a keep takes and which end wins. They are the game's public
+	// rules, which the view's Game already carries in the written form: nothing a seat
+	// may not see (no use left, no count the table keeps). Nil for a game with no pieces.
+	Facts *GameFacts `json:"facts,omitempty"`
+
 	// Cheats are the game's face-turning moves, in the order the game lists them.
 	// A game with none has none. It is the table's rule, not a secret: every viewer, and
 	// every step's view, carries it.
@@ -56,6 +63,16 @@ type View struct {
 
 	Last *HandResult  `json:"last,omitempty"` // the newest result, while no hand is open; nil once the next hand is dealt
 	Past []HandResult `json:"past,omitempty"` // every kept result, newest first: on a read (ViewOf) only, never on a step
+}
+
+// GameFacts is the dice of a game of pieces as the wire reads them. FaceScores[f-1] is
+// what face f counts, and Sides is how many faces a die has.
+type GameFacts struct {
+	Dice        int   `json:"dice"`
+	Sides       int   `json:"sides"`
+	KeepAtLeast int   `json:"keep_at_least"`
+	FaceScores  []int `json:"face_scores"`
+	LowWins     bool  `json:"low_wins,omitempty"`
 }
 
 // ScoreView is one score of the authored game at its value now. Member is empty
@@ -456,7 +473,12 @@ func buildView(data SittingData, table *handplay.Table, purses map[string]int, w
 		Hands: data.Hands,
 	}
 	// A table plays its game as written: it allows each face-turning move the game has.
-	v.Cheats = slices.Clone(factsOf(data.Settings.Game).Turns)
+	facts := factsOf(data.Settings.Game)
+	v.Cheats = slices.Clone(facts.Turns)
+	if data.Settings.Game.hasPieces() {
+		d := facts.Rules
+		v.Facts = &GameFacts{Dice: d.Dice, Sides: d.Sides, KeepAtLeast: d.KeepAtLeast, FaceScores: slices.Clone(d.FaceScores), LowWins: d.Low}
+	}
 	for _, seat := range data.Seats {
 		member := string(seat)
 		sv := SeatView{Member: member, SittingOut: slices.Contains(data.SittingOut, member)}
@@ -634,6 +656,11 @@ func cloneView(v View) View {
 	v.Game = cloneGame(v.Game)
 	v.Seats = slices.Clone(v.Seats)
 	v.Cheats = slices.Clone(v.Cheats)
+	if v.Facts != nil {
+		facts := *v.Facts
+		facts.FaceScores = slices.Clone(facts.FaceScores)
+		v.Facts = &facts
+	}
 	v.Scores = slices.Clone(v.Scores)
 	v.Offered = cloneOffered(v.Offered)
 	if v.Last != nil {
