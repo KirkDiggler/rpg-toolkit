@@ -162,16 +162,15 @@ The base game is `play/game` with `play/pieces`, joined by `handplay`. It knows:
 
 The base game knows every effect an author writes. **The table carries out one shape of effect:** `moment: ask_failed`, `to: the_player`, with `move:` naming the move whose ask failed (`effectsOn`, `status.go`). It gives it when that failed ask has put the seat out (`Play`, and a guard's go in `playAuthored`). The base game fails an ask only by `outBelow`, so that is every failed ask of that move.
 
-Every other effect is refused when the game is built, by name, so none is written and silently dropped. The base game's own check (`play/game`, `check.go`) refuses some of them, each by its reason:
-- `to: the_player` on a moment that names no player (`step_started`, `step_ended`, `hand_started`, `hand_ended`, `settled`);
-- a `move:` on a moment that carries no move (every moment but `ask_answered` and `ask_failed`);
-- a `move:` the game does not define, or one whose move asks nothing;
-- `ask_failed` of a move with no `outBelow`.
+Every other effect is refused when the game is built, by name, so none is written and silently dropped. An author hears from three checks, in this order:
+1. **The compiler** (`dungeonspec`, `written_game_check.go`): a `moment` or `to` word outside its closed list, a `move:` the game does not define, and a `give` with no status or a status the site does not declare.
+2. **The table** (`checkEffects`, `registry.go`). It runs inside `WrittenGame` before `rules.Check()`, and again in `NewSitting` and at a load (`cupRules`, `authoredRules`). It refuses:
+   - an effect on any moment but `ask_failed`: `ask_answered`, `player_folded`, `go_ended`, `step_started`, `step_ended`, `hand_started`, `hand_ended`, `paid`, `settled`;
+   - an effect `to: everyone_in`;
+   - an effect on `ask_failed` with no `move:`.
+3. **The base game's own check** (`play/game`, `check.go`), reached only by an effect the table lets through, `ask_failed` to `the_player` on a named move: the move has no ask, or no `outBelow`.
 
-The table refuses the rest (`checkEffects`, `registry.go`, run by `WrittenGame` and `NewSitting`):
-- an effect on any other moment: `ask_answered`, `player_folded`, `go_ended`, `step_started`, `step_ended`, `hand_started`, `hand_ended`, `paid`, `settled`;
-- an effect `to: everyone_in`;
-- an effect on `ask_failed` with no `move:`.
+The base game's other sentences (`to: the_player` on a moment that names no player, a `move:` on a moment that carries no move) never reach an author: the table refuses those effects first.
 
 **The drinking contest has no code of its own in the table.** Every part of the game is written:
 - a stake into a kitty (`open`);
@@ -209,7 +208,7 @@ The guards' rules (`guard.go`):
 | `showBeatSeconds: 3` | the cup: one roll under the cup (`Cup`), the beat before a Show, a slow Show, a guard's nudge (`playon.go`) |
 | `winner: { lowest: total, of: kept }`: the place whose values are summed (`rules.Kept`, `written.go`), and which end wins | the summed place must be `kept`: any other `of:` is refused by name (`cupWordsRead`) |
 | `tie: split` | |
-| | these words on a move are refused by name, saying what to remove (`cupWordsRead`): `asks` or `oncePerHand` on `roll`, `show` or `keep`; `oncePerHand`, `outBelow`, `sets` or `onYourTurn` on a face-turning move; `outBelow` on `watch`; and any other move that asks a roll. `sets` on `roll`, `show` or `keep` is accepted and not read |
+| | these words on a move are refused by name, saying what to remove (`cupWordsRead`): `oncePerHand` on `roll`, `show` or `keep`; `oncePerHand`, `outBelow`, `sets` or `onYourTurn` on a face-turning move; `sets` or `asks` on `roll`, `show` or `keep`; `outBelow`, `when`, `onYourTurn` or `does` on `watch`; and any other move that asks a roll |
 | | the table writes its own scores into every game of pieces: `rolls`, `watch-next`, `watch-marked`, and `<move>-made` for each face-turning move (`written.go`). An author may not use those names |
 | gambler rows (`make: { palm: … }`, numbers by score name) | a guard hears the table through the teller at its moments: `dealing`, `dealt` (he decides whether to watch), `turn`, `rolled` (he decides what to do with his roll), `caught` (a palm he saw) and `sat` (`teller.go`). Also the guard's default keep rule (`guard.go`), how a row is read (`answer.go`), and the numbers handed to it (`tell.go`) |
 
@@ -249,7 +248,7 @@ What an author cannot play today:
 
 What each change would touch:
 - **Saved shapes.** Every sitting saves its game as the engine's built rules (`Game.Authored`, a `handplay.Rules`), not as the author's keys. A new author key moves the saved bytes only if it adds a field to those rules. Since empty fields are left out, it moves them only for games that use the key.
-- **Old saves.** A table saved before a change loads under the new code. At every load the table rebuilds the game's rules and runs `cupShape` on a game of pieces. So a saved game of pieces fails to load if it writes a word `cupWordsRead` refuses, an extra move that asks a roll, or a `winner.of` other than `kept`. The other checks run only when the game is built: the slots and `pays` (`WrittenGame`), `pays` and `showBeatSeconds` in a game with no pieces (`WrittenGame`), and the effects (`checkEffects`, at `WrittenGame` and `NewSitting`). A saved effect of another shape still loads, and is not given. Otherwise a table is refused by name, and set up again from the site, only when that case is written into the session's `fromBeforeTheChange` (`session/table_move.go`). A key that is only added loads as absent. A change of meaning must be added there, or old saves load under the new meaning.
+- **Old saves.** A table saved before a change loads under the new code. At every load the table rebuilds the game's rules, runs `checkEffects` (in `cupRules` and `authoredRules`) and, for a game of pieces, `cupShape`. So a saved game fails to load if it writes a word `cupWordsRead` refuses, an extra move that asks a roll, a `winner.of` other than `kept`, or an effect of a shape the table does not carry out. What is saved and where it is checked: `pays` is never saved. The sitting's `Game` saves `Slots` and `RollBeatSeconds` beside `Authored`. "One slot for each die", "slots only on `kept`" and "no show beat in a game with no pieces" are checked only at `WrittenGame`; `NewSitting` checks only that the beat is not negative, and a load checks neither. Otherwise a table is refused by name, and set up again from the site, only when that case is written into the session's `fromBeforeTheChange` (`session/table_move.go`). A key that is only added loads as absent. A change of meaning must be added there, or old saves load under the new meaning.
 - **Refusals.** Each fixed shape in `cupShape` is a refusal today. Moving it into words turns a refusal into a choice, and adds new refusals for the new words.
 - **Modules.** The words live in `dungeonspec` (encounter module) and `tableplay/written.go`. The play lives in `tableplay` and `handplay` (dnd5e module). A new kind of step a client must see also needs the protos, rpg-api's converter and the web.
 
