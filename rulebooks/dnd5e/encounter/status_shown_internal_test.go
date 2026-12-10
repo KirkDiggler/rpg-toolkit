@@ -224,6 +224,10 @@ func TestTheStatusKeysOnTheWire(t *testing.T) {
 	_, err = EncodeSightTestimony(bad)
 	require.EqualError(t, err, `status visual ref "bad": failed to parse identifier "bad": too few segments in identifier: expected 3 segments, got 1`)
 
+	bad.StatusVisualRefs = []string{shownFlames, ""}
+	_, err = EncodeSightTestimony(bad)
+	require.EqualError(t, err, `status visual ref "": failed to parse identifier "": identifier string cannot be empty`)
+
 	for _, value := range []string{`null`, `""`, `"bad"`, `42`} {
 		_, ok := DecodeSightTestimony([]byte(`{"state":"known","x":1,"y":2,"status_activity_ref":` + value + `}`))
 		require.False(t, ok, "activity %s", value)
@@ -318,7 +322,7 @@ func TestAHostThatAnswersWrongRefusesTheVerbByItsSentence(t *testing.T) {
 
 	host.shown = map[MemberID]StatusShown{"bob": {Visuals: []string{shownFlames, ""}}}
 	_, err = enc.Recheck(&RecheckInput{Members: []MemberID{"bob"}})
-	require.ErrorIs(t, err, ErrInvalidData)
+	require.EqualError(t, err, `recheck: status shows: "bob": status visual ref "": failed to parse identifier "": identifier string cannot be empty: encounter: invalid encounter data`)
 
 	enc.conditions = strangerHost{}
 	_, err = enc.Recheck(&RecheckInput{Members: []MemberID{"bob"}})
