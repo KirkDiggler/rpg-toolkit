@@ -125,7 +125,8 @@ type ClassLevelLeaf struct {
 //   - Set writes one declared key.
 //   - Add changes a declared integer by a checked delta.
 //   - Scale multiplies a declared integer by a whole ratio, with the rounding
-//     said.
+//     said: down is toward the smaller number (floor), up toward the larger
+//     (ceiling).
 type Act struct {
 	AnchorRound       bool      `json:"anchor_round,omitzero"`
 	DeriveTurnsActive bool      `json:"derive_turns_active,omitzero"`

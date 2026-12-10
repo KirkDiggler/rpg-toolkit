@@ -129,8 +129,9 @@ bool, an int or a string, written as the bare JSON value (`true`, `3`, `"str"`).
 Anything else is refused when it is decoded, naming the leaf.
 
 Neutral `Guard.Bag` comparisons, `Act.Add` integer deltas and `Act.Scale`
-whole-ratio scaling (`times` over `over`, with `round` always `down` or `up`)
-support consumer countdowns. A transition stages all its acts; overflow refuses it without partial
+whole-ratio scaling (`times` over `over`, with `round` always `down`, toward the
+smaller number (floor), or `up`, toward the larger (ceiling)) support consumer
+countdowns. A transition stages all its acts; overflow refuses it without partial
 writes, a state transition or Changed notification. These operations know no D&D
 clock or concentration rule.
 

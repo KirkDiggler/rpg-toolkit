@@ -76,8 +76,14 @@ func (s *scaleSuite) TestWorkedNumbers() {
 		{"minus 5 halved up", -5, 1, 2, machine.RoundUp, -2},
 	} {
 		s.Run(tc.name, func() {
-			m, err := s.beat(scaleRecipe(tc.value, scaleOf(tc.times, tc.over, tc.round)))
+			program, err := scaleRecipe(tc.value, scaleOf(tc.times, tc.over, tc.round)).Compile(rageVocabulary())
 			s.Require().NoError(err)
+			m := machine.New(machine.Config{Program: program, HolderID: holder})
+			bus := events.NewEventBus()
+			ctx := context.Background()
+			s.Require().NoError(m.Apply(ctx, bus))
+			s.Equal(tc.value, m.Bag()["amount"], "the value before the beat")
+			s.Require().NoError(turnEndTopic.On(bus).Publish(ctx, turnEnd{SubjectID: holder}))
 			s.Equal(tc.want, m.Bag()["amount"])
 		})
 	}
@@ -151,8 +157,8 @@ func (s *scaleSuite) TestRefusalsAtValidation() {
 func (s *scaleSuite) TestOverflowRefusesTheWholeTransitionBeforeAnyWrite() {
 	start := math.MaxInt / 2
 	recipe := scaleRecipe(start, addOf(1), scaleOf(2, 1, machine.RoundDown),
-		machine.Act{Set: &machine.SetAct{Key: "marked", Value: machine.BoolScalar(true)}})
-	recipe.Bag["marked"] = false
+		machine.Act{Set: &machine.SetAct{Key: "marked", Value: machine.BoolScalar(false)}})
+	recipe.Bag["marked"] = true
 	program, err := recipe.Compile(rageVocabulary())
 	s.Require().NoError(err)
 	m := machine.New(machine.Config{Program: program, HolderID: holder})
@@ -160,13 +166,13 @@ func (s *scaleSuite) TestOverflowRefusesTheWholeTransitionBeforeAnyWrite() {
 	ctx := context.Background()
 	s.Require().NoError(m.Apply(ctx, bus))
 	s.Equal(start, m.Bag()["amount"])
-	s.Equal(false, m.Bag()["marked"])
+	s.Equal(true, m.Bag()["marked"])
 	err = turnEndTopic.On(bus).Publish(ctx, turnEnd{SubjectID: holder})
 	s.Require().Error(err)
 	s.ErrorIs(err, machine.ErrInvalidAct)
 	s.EqualError(err, `invalid machine act: integer overflow multiplying `+strconv.Itoa(start+1)+` by 2 in "amount"`)
 	s.Equal(start, m.Bag()["amount"], "the add before the scale is not seen")
-	s.Equal(false, m.Bag()["marked"])
+	s.Equal(true, m.Bag()["marked"])
 }
 
 func (s *scaleSuite) TestStoredFormRoundTripsAndRunsTheSame() {
