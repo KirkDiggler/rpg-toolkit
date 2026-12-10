@@ -387,7 +387,7 @@ func TestWhatTheTableOffersItAccepts(t *testing.T) {
 	sweptCups = map[int]bool{}
 	for _, seed := range walkSeeds {
 		w := newSeatsWalker(t, seed)
-		for op := 0; op < 12; op++ {
+		for op := 0; op < 16; op++ {
 			label := fmt.Sprintf("seed %d op %d", seed, op)
 			seen.note(t, w.data)
 			agree(t, w.data, label, seed*1000+uint32(op))
