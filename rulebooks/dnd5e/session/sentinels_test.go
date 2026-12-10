@@ -208,6 +208,12 @@ var tableplaySentinels = map[string]error{
 	"tableplay.ErrBeatNotPassed":   tableplay.ErrBeatNotPassed,
 	"tableplay.ErrNotShown":        tableplay.ErrNotShown,
 	"tableplay.ErrBadAnswer":       tableplay.ErrBadAnswer,
+	// the dice game's refusals, declared by tableplay since the dice settings went (S24e)
+	"tableplay.ErrMustRoll":    tableplay.ErrMustRoll,
+	"tableplay.ErrMustKeep":    tableplay.ErrMustKeep,
+	"tableplay.ErrBadPick":     tableplay.ErrBadPick,
+	"tableplay.ErrKeepTooFew":  tableplay.ErrKeepTooFew,
+	"tableplay.ErrInvalidData": tableplay.ErrInvalidData,
 }
 
 // innerSentinels is the lists as one: everything a refusal is checked
