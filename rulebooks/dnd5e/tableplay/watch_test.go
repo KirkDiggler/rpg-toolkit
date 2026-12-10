@@ -165,9 +165,13 @@ func (s *WatchSuite) TestWatchRefusals() {
 	s.Require().NoError(err)
 	_, err = s.watch(late.Data, "cy", c)
 	s.Require().ErrorIs(err, tableplay.ErrNotSeated, "cy sat after the deal and is not in the hand")
+	// Before the first deal a seated player marks his watch for the first hand
+	// (rpg-project#1664; this was ErrNoHand): it rolls nothing.
 	between := newTable(s.T(), messHall(), "ana")
 	_, err = s.watch(between, "ana", c)
-	s.Require().ErrorIs(err, tableplay.ErrNoHand)
+	s.Require().NoError(err)
+	_, err = s.watch(between, "zed", c)
+	s.Require().ErrorIs(err, tableplay.ErrNotSeated, "and a stranger is still refused by name")
 	_, err = tableplay.Watch(ctx(), &tableplay.WatchInput{Host: tableplay.HostOf(nil, openDoor(), nil), Data: data, Member: "bo"})
 	s.Require().ErrorIs(err, tableplay.ErrNilInput)
 	_, err = tableplay.Watch(ctx(), nil)

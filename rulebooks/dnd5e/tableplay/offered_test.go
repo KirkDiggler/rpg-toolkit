@@ -143,9 +143,11 @@ func TestACheatWithNoSkillOrNoLimitIsOfferedAsTheTableRunsIt(t *testing.T) {
 
 func TestAViewOutsideAHandOffersNoHandMoves(t *testing.T) {
 	data := newTable(t, palmTable(3, ""), "ana", "bo")
-	for _, viewer := range []string{"ana", "bo", ""} {
-		assert.Empty(t, handNames(offeredOf(t, data, viewer)), "viewer %q, between hands", viewer)
-	}
+	// The mark to watch the next hand is a seated player's to make before the
+	// first deal too (rpg-project#1664); every other hand move stays absent.
+	assert.Equal(t, []string{"watch"}, handNames(offeredOf(t, data, "ana")), "ana, before the first deal: only the mark to watch")
+	assert.Equal(t, []string{"watch"}, handNames(offeredOf(t, data, "bo")), "bo, before the first deal: only the mark to watch")
+	assert.Empty(t, handNames(offeredOf(t, data, "")), `viewer "", before the first deal`)
 }
 
 // seededChecker answers every check from a seeded die, so a walk is the same
