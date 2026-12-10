@@ -51,7 +51,7 @@ func TestAFaultThatIsNoContextLeavesTheFailedSaveStandingWithAFixedSentence(t *t
 
 	_, err := s.drinkWith(secret, 3)
 	require.NoError(t, err, "a fault in a give does not fail the verb")
-	require.Len(t, stepsOfKind(tableActs(t, s.mgr, "alice"), tableplay.StepFolded), 1, "the failed save stands: alice is out")
+	require.Len(t, stepsOfKind(tableActs(t, s.mgr, "alice"), tableplay.StepOut), 1, "the failed save stands: alice is out")
 	refused := recordStepsOf(t, s, tableplay.StepStatusRefused)
 	require.Len(t, refused, 1, "positive first: the record says the change was not made")
 	raw, err := json.Marshal(recordSteps(t, s))
