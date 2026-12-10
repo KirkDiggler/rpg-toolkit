@@ -210,7 +210,9 @@ type BeatWord struct {
 	// About is the read-back's words for the one a naming beat is about;
 	// empty exactly when Names is false.
 	About string
-	// Picks is a beat a step may act on with `pick`.
+	// Picks is a beat a step may act on with `pick`. A sender that implements
+	// [MomentPickers] answers per creature instead, when the check knows the
+	// creature: this is then only the word the studio reads, for no creature.
 	Picks bool
 	// StepStands is what "no answer" means for this moment: true commits his
 	// step even when the list it picks has no open row (his state follows the
