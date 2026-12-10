@@ -228,7 +228,11 @@ func TestAGuardWithSeveralMovesMakesTheFirstTheGameLists(t *testing.T) {
 	require.NotEmpty(t, recordStepsOf(t, s, tableplay.StepSaved), "positive first: the record holds their drinks")
 	require.Empty(t, recordStepsOf(t, s, tableplay.StepOut), "nobody is out")
 	require.Empty(t, recordStepsOf(t, s, tableplay.StepFolded), "nobody is folded")
-	require.Empty(t, recordStepsOf(t, s, tableplay.StepMoved), "and no reason was needed")
+	moved := recordStepsOf(t, s, tableplay.StepMoved)
+	require.NotEmpty(t, moved, "positive first: the record says the default was played")
+	for _, step := range moved {
+		require.Equal(t, []string{"played the default: " + contestMove}, step.Detail, "only that: no skip, and no reason was needed")
+	}
 	require.Equal(t, coinOfTheRun, s.tableCoins())
 }
 
