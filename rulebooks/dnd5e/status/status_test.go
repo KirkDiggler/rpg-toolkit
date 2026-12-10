@@ -218,6 +218,9 @@ func documents(words []status.Word) map[string]string {
 				out[name] = base(change, `{"`+w.Word+`":`+string(quoted)+`}`, again)
 			case status.PlaceAgain:
 				out[name] = base(change, rule, string(quoted))
+			case status.PlaceStatus:
+				// A word written on the status itself beside the others (kept_by).
+				out[name] = strings.Replace(base(change, rule, again), `"again":"ignored"}`, `"again":"ignored","`+w.Word+`":`+string(quoted)+`}`, 1)
 			}
 		}
 		if w.Place == status.PlaceMaintenance && w.Shape == status.ShapeText {
