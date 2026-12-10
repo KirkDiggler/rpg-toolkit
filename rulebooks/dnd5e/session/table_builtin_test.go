@@ -39,7 +39,7 @@ const ladysFavorBody = "    name: Lady's Favor\n    dice: 5\n    sides: 6\n    k
 func builtinSite(gives, statusBlock string, extra ...string) []string {
 	pairs := []string{
 		"games:\n  ladys-favor:", statusBlock + "games:\n  ladys-favor:",
-		ladysFavorBody, "    name: The drinking contest (placeholder)\n    builtin: " + builtinWord + "\n    gives: " + gives + "\n",
+		ladysFavorBody, "    name: The site's own contest (placeholder)\n    builtin: " + builtinWord + "\n    gives: " + gives + "\n",
 		"        purse: \"3 gp\"\n", "        purse: \"1 cp\"\n",
 		"        purse: \"3 gp\"\n", "        purse: \"1 cp\"\n",
 	}
@@ -85,6 +85,8 @@ func TestASiteNamingTheBuiltinContestLaunchesATableThatPlaysIt(t *testing.T) {
 	require.Equal(t, "play", sendsOf(t, s, "alice")[contestMove], "the contest's move is offered by name, sent as play")
 	view := mustView(t, s.sitting())
 	require.NotNil(t, view.Hand, "a hand is open")
+	assert.Equal(t, "ladys-favor", view.Game.ID, "the site's own id for the game")
+	assert.Equal(t, "The site's own contest (placeholder)", view.Game.Name, "the author's name stands for the built-in's own")
 	require.Equal(t, 40, view.Hand.Pot, "two stakes of 20 copper in the kitty")
 
 	_, err := s.play("alice", contestMove, 1)

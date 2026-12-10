@@ -32,43 +32,15 @@ const (
 	contestDrinks = "drinks" // (placeholder)
 )
 
-// contestRules is the contest as an author writes it. Every call is a fresh copy.
-// contestRulesWith is the contest giving the status named, and, when stopAtOne,
-// ending a round the moment one seat is left (the survivor wins without a final
-// drink); without it everyone still in drinks the round out.
-func contestRulesWith(status string, stopAtOne bool) *tableplay.GameRules {
-	rules := &tableplay.GameRules{
-		Play: game.Definition{
-			ID:   "drinking-contest",
-			Name: "The drinking contest (placeholder)",
-			Steps: []game.Step{
-				{Word: game.StepOpen, Cost: "stake", Into: contestPot},
-				{
-					Word:  game.StepRepeat,
-					Until: []game.Test{{Kind: game.TestPlayersLeft, N: 1}},
-					Raise: []game.Raise{{Score: contestBar, Amount: 1}},
-					Steps: []game.Step{{Word: game.StepRound, Moves: []string{contestMove}}},
-				},
-				{Word: game.StepSettle, From: contestPot},
-			},
-			Moves: []game.Move{
-				{Name: contestMove, OnTurn: true, Ask: &game.Request{Kind: tableplay.KindSavingThrow, Body: []byte(`{"ability":"constitution"}`)}, Sets: contestDrinks, OutBelow: contestBar},
-			},
-			Scores: []game.Score{
-				{Name: contestPot},
-				{Name: contestBar, PerHand: true, Start: contestBarAt},
-				{Name: contestDrinks, PerPlayer: true, PerHand: true},
-			},
-			Winner: game.WinHighest,
-			Tie:    game.TieSplit,
-			On:     []game.Effect{failEffect(status)},
-		},
-	}
-	if stopAtOne {
-		rules.Play.Steps[1].Steps[0].Until = []game.Test{{Kind: game.TestPlayersLeft, N: 1}}
-	}
+// contestRulesWith is the built-in contest, giving the status named: the one
+// definition of the contest (tableplay.BuiltinGame); this scene no longer holds
+// its own copy. Every call is a fresh copy.
+func contestRulesWith(t *testing.T, status string) *tableplay.GameRules {
+	t.Helper()
+	built, err := tableplay.BuiltinGame(builtinWord, status)
+	require.NoError(t, err)
 
-	return rules
+	return built.Authored
 }
 
 // drunkStatus is the site's declared status and the line that gives it, spliced
@@ -127,7 +99,7 @@ func newContestScene(t *testing.T) *tableScene {
 // guards are dealt in (their purses are 300 copper, placeholder) or not.
 type contestSeats struct {
 	bob, guards bool
-	// stopAtOne ends a round the moment one seat is left.
+	// stopAtOne is kept for the scenes that name it: the built-in contest always ends a round the moment one seat is left.
 	stopAtOne bool
 	// mark gives the name-only status instead of the one with changes.
 	mark bool
@@ -193,7 +165,7 @@ func (s *tableScene) useTheContest(seats contestSeats) {
 	s.t.Helper()
 	stored := s.sess.byID["sess"]
 	settings := stored.Tables[0].Settings
-	settings.Game = tableplay.Game{ID: "drinking-contest", Name: "The drinking contest (placeholder)", Authored: contestRulesWith(seats.status(), seats.stopAtOne)}
+	settings.Game = tableplay.Game{ID: "drinking-contest", Name: "The drinking contest (placeholder)", Authored: contestRulesWith(s.t, seats.status())}
 	settings.Cheats = nil
 	purse := currency.Money{}
 	if guards {
