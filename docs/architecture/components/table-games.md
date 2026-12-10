@@ -1,0 +1,246 @@
+---
+name: table games
+description: How a game an author writes at a site becomes a table players sit at — followed from the site's words through the compiler, the session, the table and the engine, out to the wire and the screen
+updated: 2026-12-11
+confidence: high — each hop names the function that makes it; the use cases in how-it-plays.md are checked against the code
+---
+
+# Table games
+
+**Paths:**
+- `rulebooks/dnd5e/encounter/dungeonspec/`: the compiler;
+- `rulebooks/dnd5e/session/`: the host seam;
+- `rulebooks/dnd5e/tableplay/`: the table;
+- `rulebooks/dnd5e/tableplay/internal/handplay/`: the engine;
+- `play/game/` and `play/pieces/`: the base game;
+- outside this repository, rpg-api's `internal/handlers/dnd5e/session/tableconv/`, the protos' `GameTable`, and the web's `src/components/session/tables/`.
+
+This page follows **one thing: a written game**. It starts where an author writes it, at a site. It ends on a player's screen. Each step names the code that does it.
+
+The words an author may write are in the table package's key reference. The base game's own rules are in [`play/game`](../../../play/game/) and [`play/pieces`](../../../play/pieces/). Two plays in time order are in [How It Plays](../how-it-plays.md): a palm, and a failed drink.
+
+## The path of a written game
+
+```mermaid
+flowchart TD
+    site["A site's games: and gameTables: (YAML)"]
+    compile["dungeonspec compiles it: CompiledGame.Written, a CompiledWrittenGame in the author's own keys"]
+    gameOf["session gameOf hands the keys, as JSON, to tableplay.WrittenGame"]
+    written["tableplay.WrittenGame builds a tableplay.Game: Authored holds the game as handplay.Rules"]
+    sitting["tableplay.NewSitting makes a SittingData; the session saves it in its data (Tables)"]
+    load["Every verb loads the sitting: rulesOf builds the rules once, handplay.Load builds the table"]
+    engine["handplay drives play/game (steps, moves, scores, tests) and play/pieces (dice, places, who sees)"]
+    host["The table asks the session's tableHost by request kind: roll a skill or a save, pay, give a status"]
+    out["The verb returns steps (each with who is told) and new data; ViewFor builds each viewer's view and offers"]
+    manager["session Manager.TableMove and Manager.Tables save, record table_step beats, and answer"]
+    api["rpg-api tableconv copies the view into GameTable and its offers; steps become TableStepAct"]
+    web["The web's table panel draws what came; a click sends TableMove"]
+
+    site --> compile --> gameOf --> written --> sitting --> load --> engine
+    engine --> host --> engine
+    engine --> out --> manager --> api --> web
+    web -- "TableMoveRequest" --> manager
+```
+
+### 1. The author writes it
+
+A site holds two lists:
+- `games:` is each game, written whole in keys: its pieces, places, scores, steps, moves, effects, winner and tie;
+- `gameTables:` is each table: which game it plays, its stake, its `payout:`, and the guards seated there with their purses.
+
+### 2. The compiler reads it
+
+`dungeonspec` reads the keys into its own structs: `CompiledWrittenGame` in `written_game.go`. It checks the closed lists and the names in `written_game_check.go` (`writtenGameValues`).
+
+- Every closed list is a field per word, so a word outside it is refused by name. This covers step words, test shapes, verbs, pick words, winner and tie words, receivers and request kinds.
+- The old words (`dice`, `faceScores`, `cheats`, `pay`, and the rest) are refused by name, each with what to write instead.
+- A status a game gives must be one the site declares. The compiled game carries the status with it. At launch the session hands it to the run as `EncounterData.GameStatuses` (`gameStatusesOf`).
+
+The compiler imports no rulebook and no `play` package. It checks the words, not what they mean.
+
+### 3. The session hands it to the table
+
+At launch, `launchTables` (`session/launch.go`) reads each compiled table:
+- it parses the stake and the purses as coins;
+- `gameOf` marshals the compiled game to JSON and calls `tableplay.WrittenGame`;
+- `tableplay.NewSitting` makes the table's first `SittingData`;
+- the session keeps every sitting in its own data, `SessionData.Tables`.
+
+### 4. The table builds the game
+
+`tableplay.WrittenGame` (`tableplay/written.go`) reads the JSON strictly: a key it does not know is refused by name. It builds `handplay.Rules`, the game in the engine's terms, and runs the engine's own `Rules.Check`.
+
+The game is saved inside the sitting as `Game.Authored`. Nothing else about the game is saved beside it. What the table reads off a game of pieces (dice, faces' values, the face-turning moves) is derived from `Authored` on every call (`factsOf`, `tableplay/facts.go`).
+
+There are two kinds of written game, and the table plays them differently:
+
+| A game... | Played by | Checked by |
+|---|---|---|
+| with pieces (Lady's Favor) | the table's **cup rules**: the verbs `Roll`, `Show`, `Keep`, `Watch`, `Turn` | `cupRules` and `cupShape` |
+| with no pieces (the drinking contest) | its **own steps**: the verb `Play` makes any offered move whose ask is a read | `authoredRules` and `playableIn` |
+
+### 5. Every verb loads it
+
+A verb takes the sitting's data and returns new data. It never changes what it was given. `load` (`tableplay/sitting.go`) calls `rulesOf` once and `handplay.Load` once. Every verb on that load uses those rules.
+
+### 6. The base game plays it
+
+`handplay` (internal to `tableplay`) joins the two leaves:
+- `play/game` runs the steps (`open`, `turns`, `round`, `repeat`, `settle`), offers moves by their tests, keeps scores, waits on asks and judges answers;
+- `play/pieces` holds the pieces, their places, and who sees each place. Its four verbs are roll, reveal, move and turn.
+
+The leaves hold no rules of D&D and roll nothing. A move that asks something waits until the table answers it.
+
+### 7. The table asks the rulebook
+
+Everything the table needs from the rulebook is a **request of a kind**, through one `Host` (`tableplay/host.go`).
+- A **read** changes nothing. The read kinds are `skill_check`, `saving_throw`, `passive_score`, `remake_at_disadvantage` and `coin_held`.
+- A **change** is asked "would you?" (`Would`) before any roll of the move, and done (`Do`) after. The change kinds are `pay` and `give_status`.
+
+The session's `tableHost` (`session/table_host.go`) answers every kind:
+- `tableChecker` rolls skills and saves through `resolution.RollSkill` and `resolution.RollSave`;
+- `tableDoor` pays through `resolution.Pay`;
+- `tableStatuses` gives a status through the session's own `askStatus`.
+
+A `Do` holds until the verb returns, and is dropped if the verb fails.
+
+### 8. Steps and views
+
+A verb returns its **steps**, in the order they happened. Each step says who is told:
+- told to everyone;
+- told to named seats (`Told`);
+- record only (`RecordOnly`): kept, told to no client.
+
+`ViewFor` builds one viewer's view of the table. It shows only the pieces that viewer may see, and in `Offered` only that viewer's own moves.
+
+### 9. The session answers
+
+`Manager.TableMove` (`session/table_move.go`) runs one move under the run's lock:
+- it loads the sitting and builds the host;
+- it calls the verb, applies wallet changes, and saves the sitting and the sheets;
+- it records each step as a `table_step` beat for its audience (`tableStepUnits`);
+- it answers with the mover's view and offers.
+
+`Manager.Tables` (`session/tables_read.go`) reads every table a member can see, each as that member sees it. Offers ride only on these two answers, never on a step.
+
+### 10. rpg-api copies it
+
+`tableconv.GameTableToProto` spells the view as a `GameTable`, field for field. `WithOffers` adds the viewer's offers, and `StampPerViewer` adds the server's time. A step becomes a `TableStepAct` (`tableStepToProto`, in `v1alpha2/convert_act.go`) on the act stream. The handler (`v1alpha1/table_move.go`) turns each `TableMoveRequest` arm into a `TableMoveInput`, passing the move's name as sent; the session judges it.
+
+### 11. The web draws it
+
+The table panel (`TablePanel.tsx`, `TableView.tsx`, `TableSeats.tsx`) draws the table as it came. `tableOffers.ts` turns each offer into a control. `useTableMove` sends the move. A face-turning move opens the face picker (`useTurnPicker.ts`) and sends `turn` with the move's name.
+
+## Who owns what
+
+| Layer | Owns | Must not |
+|---|---|---|
+| The site | the words of a game and its tables | hold code; name a game it does not write |
+| `dungeonspec` | the closed lists, the names agreeing, the old words refused by name | import a rulebook or a `play` package; judge what a game means |
+| `session` (`gameOf`, `Manager.TableMove`, `tableHost`) | launch, the lock, saving, the beats and who hears them, answering each request kind from the rulebook | hold a rule of any game; pick a move for a player |
+| `tableplay` | coins and the Door, seats and the button, guards, the cup rules, watching and the catch, steps and who is told, per-viewer views | roll dice itself; touch a sheet; keep state between calls |
+| `handplay` | joining `play/game` and `play/pieces`; the one judge of a turn (`Table.TurnOf`) | know coins, guards or D&D |
+| `play/game`, `play/pieces` | steps, moves, tests, scores, asks, effects; pieces, places, sight | import anything but `core`; publish; take a context |
+| rpg-api `tableconv` | spelling the view and the steps as protos | compute a total, a pot, a turn or an offer |
+| protos | the wire shape of `GameTable`, offers and steps | carry another viewer's offers or a step's private working to the table |
+| the web | drawing what came; sending the move named by an offer | judge a move; derive a rule |
+
+## What a game is built from today, and bases
+
+The operator asked whether a dice game and a skill-check game could each be built on a base, and Lady's Favor and the drinking contest on those. This section maps what exists. It does not choose.
+
+### 1. The base game today, and what sits on it
+
+The base game is `play/game` with `play/pieces`, joined by `handplay`. It knows:
+- steps: `setup`, `open`, `turns`, `round`, `repeat`, `settle`;
+- moves with tests, uses and once a hand;
+- scores: shared or per player, per hand, with a start;
+- asks with `sets` and `outBelow`;
+- effects on moments (`on:`);
+- a winner rule and a tie rule;
+- pieces with faces and values, places with who sees them, and four verbs (roll, reveal, move, turn).
+
+**The drinking contest is only the base game plus asks.** Every part of it is written:
+- a stake into a kitty (`open`);
+- a `repeat` until one player is left, raising `dc` each round;
+- one move, `drink`, that `asks: { save: constitution }`, `sets: drinks` and is out below `dc`;
+- an effect on `ask_failed` that gives a status.
+
+The table has no code of its own for it. The one verb `Play` makes the move. That verb holds rules of its own (in `play.go`):
+- it makes only a move that moves no piece and asks a read;
+- every change the move may cause is asked "would you?" before the roll;
+- the saved step is public, and the working goes to the roller alone;
+- a guard makes the first on-turn move the game lists (`guard.go`).
+
+**Lady's Favor is the base game plus the table's cup code.** What is written and what is Go:
+
+| Written by the author | Go in `tableplay` (the cup rules) |
+|---|---|
+| the die's six faces and each one's value | the verbs `Roll`, `Show`, `Keep`, `Watch`, `Turn` (`moves.go`, `watch.go`) |
+| the places, and who sees each | the four places must be `unrolled`, `cup`, `showing`, `kept`, shaped exactly so (`cupShape`) |
+| five dice to each player | one kind of piece, dealt once; a go is done when `kept` holds them all |
+| the moves `roll`, `show`, `keep` with their tests and verbs | those three moves' tests and verbs must be written exactly as the cup plays them, or the game is refused, saying what to write |
+| `watch: { oncePerHand, asks: { skill: perception }, sets: watch }` | the watch must ask Perception and keep its roll in `watch`; a mark to watch the next hand (`watch-next`, `watch-marked`) |
+| `palm`, with `pick`, `to`, `asks: { skill: sleight-of-hand }`, `pays: { palm-uses: 1 }` | a face-turning move must ask a skill and pay exactly one use of `<move>-uses` through the Door |
+| `palm-uses` starting at 3 | a palm made while watching is rolled at disadvantage; a standing watch is made again, worse, on the first palm |
+| | the catch: every other seat's watch, or its passive Perception, against the palm's roll; `compared`, `spotted` and a guard's `caught` (`tellTurn`, `compare`) |
+| `showBeatSeconds: 3` | the cup: one roll under the cup (`Cup`), the beat before a Show, a slow Show, a guard's nudge (`playon.go`) |
+| `winner: { lowest: total, of: kept }`, `tie: split` | totals summed from `kept`; the table's own scores `rolls` and `<move>-made` |
+| gambler rows (`make: { palm: … }`, numbers by score name) | a guard's default keep rule (`guard.go`), how a row is read (`answer.go`) and the numbers handed to it (`tell.go`) |
+
+What both kinds share is table code, not game code: stakes through the Door, settling into wallet changes, seats and the button, sitting out, a fight calling the hand off, the results kept.
+
+### 2. What each base would have to hold
+
+**A dice-game base** would hold what the cup rules hold today, as one named thing or as written words:
+- the cup: one roll hidden from the others, a beat, then shown;
+- the places a die passes through, and the moves between them;
+- the watch, and catching a face-turning move;
+- the use of a face-turning move, paid at the Door.
+
+Each item in the right-hand column above would either become words an author writes or stay in the base. Today, which item is which is fixed in `cupShape`.
+
+**A skill-check base already exists in all but name.** It is `asks`, `sets`, `outBelow`, `raise` and `on:`, played by `Play`. The contest uses all five. A skill check is `asks: { skill: … }`, and a save is `asks: { save: … }`. `Play` accepts both, in a game with no pieces.
+
+Lady's Favor's dice using a skill check would mean one game that has pieces and also moves that `Play` makes. Today `Play` refuses a move in a game of pieces (`playableIn`). The cup rules make only their five verbs plus face-turning moves.
+
+### 3. What an author could then write, and what it costs
+
+What an author cannot write today:
+- a dice game whose places or moves are named or shaped otherwise than the cup's;
+- a dice game with two kinds of piece, or pieces dealt more than once;
+- a watch on another skill;
+- a face-turning move that pays more than one use, or pays from another score;
+- a catch written as words;
+- a game that has pieces and also a skill-check move.
+
+What each change would touch:
+- **Saved shapes.** Every sitting saves its game (`Game.Authored`). A new key in the game moves the saved bytes of every new sitting. A table saved before such a change is refused by name and set up again from the site (`TablesOutput.Refused`); it is never migrated.
+- **Refusals.** Each fixed shape in `cupShape` is a refusal today. Moving it into words turns a refusal into a choice and adds new refusals for the new words.
+- **Modules.** The words live in `dungeonspec` (encounter module) and `tableplay/written.go`, and the play lives in `tableplay`/`handplay` (dnd5e module). A new kind of step a client must see also needs the protos, rpg-api's converter and the web.
+
+### 4. Open questions for the operator
+
+1. Is a base something an author names in the game (`base: dice`), or words every author writes in full? The written-game ruling says one way to write a game, with no library. Is a named base a library by another name, or is it different?
+2. Which of the cup's behaviours belong to every dice game, and which belong to Lady's Favor alone?
+3. Should watching and catching be the author's words, or stay the table's rule for any face-turning move?
+4. Should one game be able to have pieces and also skill-check moves?
+5. Is the drinking contest a skill-check game, or is it a game that happens to ask saves?
+
+## Verification
+
+```sh
+cd rulebooks/dnd5e
+go test ./tableplay/... -count=1
+cd session && go test ./... -run 'Table' -count=1
+cd ../encounter && go test ./dungeonspec/... -count=1
+```
+
+Key tests:
+- `tableplay/written_golden_test.go`: Lady's Favor written whole.
+- `tableplay/written_refusals_internal_test.go`: the cup shape's refusals.
+- `session/table_written_test.go`: a written game through the session.
+- `session/table_contest_test.go`: the contest end to end.
+- `session/table_game_given_effect_test.go`: a given status turning the next save to disadvantage.
+
+— mini-game agent (opus), on behalf of KirkDiggler
