@@ -33,7 +33,7 @@ func TestAHostThatAnswersNoKindTheGameNamesIsRefusedAtBuild(t *testing.T) {
 
 	for kind, where := range map[string]string{
 		tableplay.KindSavingThrow: `move "` + contestMove + `"`,
-		tableplay.KindGiveStatus:  "Play.On[0]",
+		tableplay.KindGiveStatus:  "on[0]",
 		tableplay.KindPay:         "stake",
 	} {
 		t.Run(kind, func(t *testing.T) {

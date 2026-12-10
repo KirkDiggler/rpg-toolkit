@@ -210,9 +210,9 @@ func TestAGiveStatusEffectMustBeOneTheTableCanCarryOut(t *testing.T) {
 		"a move with no out_below": {
 			[]game.Effect{good}, "out_below"},
 		"a moment that is not the ask failing": {
-			[]game.Effect{func() game.Effect { e := good; e.Moment = game.AskAnswered; return e }()}, "ask failing"},
+			[]game.Effect{func() game.Effect { e := good; e.Moment = game.AskAnswered; return e }()}, "ask_failed"},
 		"a receiver that is not the player": {
-			[]game.Effect{func() game.Effect { e := good; e.To = game.EveryoneIn; return e }()}, "ask failing"},
+			[]game.Effect{func() game.Effect { e := good; e.To = game.EveryoneIn; return e }()}, "ask_failed"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := contestSettings()

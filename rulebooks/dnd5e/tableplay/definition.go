@@ -94,6 +94,9 @@ func authoredRules(s Settings) (handplay.Rules, error) {
 	if err := rules.Check(); err != nil {
 		return handplay.Rules{}, fmt.Errorf("%w: authored game %q: %w", ErrBadSettings, s.Game.ID, err)
 	}
+	if err := checkEffects(rules, s.Game.ID); err != nil {
+		return handplay.Rules{}, err
+	}
 	// WHAT IS OFFERED MUST BE WHAT IS ACCEPTED: the one verb that makes a move of an
 	// authored game is Play, which makes a move with no piece verbs whose ask is a
 	// save. A game with a move it cannot make, or one that keeps pieces, would be
@@ -135,6 +138,9 @@ func cupRules(s Settings) (handplay.Rules, error) {
 	// found in a save, is held to what the page's own is.
 	if err := cupShape(&rules); err != nil {
 		return handplay.Rules{}, fmt.Errorf("%w: written game %q: %s", ErrBadSettings, s.Game.ID, err.Error())
+	}
+	if err := checkEffects(rules, s.Game.ID); err != nil {
+		return handplay.Rules{}, err
 	}
 
 	return rules, nil
