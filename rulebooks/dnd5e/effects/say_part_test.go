@@ -38,7 +38,7 @@ func ifFact(name machine.FactName, value machine.Scalar) machine.Guard {
 func partOf(key string, kind generic.KindName, params string) PartDeclaration {
 	scope := generic.EndPart
 	switch kind {
-	case KindConcentration, KindDuration, KindUntilEmpty, KindLapse, KindEndOn, KindCombatActivity:
+	case KindConcentration, KindDuration, KindUntilEmpty, KindLapse, KindEndOn, KindEndWhenGiven, KindCombatActivity:
 		scope = generic.EndApplication
 	}
 	d := PartDeclaration{Key: key, Kind: kind, OnTerminal: scope}
@@ -110,6 +110,7 @@ func sayings() []struct {
 		{"end on run end", partOf("p", KindEndOn, `{"beat":"run_end","reason":"run_ended"}`), SayPartOutput{Ends: "when the run ends"}},
 		{"end on turn start", partOf("p", KindEndOn, `{"beat":"turn_start","reason":"next_turn"}`), SayPartOutput{Ends: "at its holder's next turn"}},
 		{"end on dropped to zero", partOf("p", KindEndOn, `{"beat":"dropped_to_zero","reason":"dropped_to_zero"}`), SayPartOutput{Ends: "when its holder drops to zero hit points"}},
+		{"end when given", partOf("p", KindEndWhenGiven, `{"given":"kathys-blessing"}`), SayPartOutput{Ends: "when its holder is given kathys-blessing"}},
 		{"lapse", partOf("p", KindLapse, ``), SayPartOutput{Ends: "when its rounds are up (the world counts them; it keeps no count itself)"}},
 		{"concentration", partOf("p", KindConcentration, ``), SayPartOutput{Ends: "when the one keeping it up lets go"}},
 		{"until empty", partOf("p", KindUntilEmpty, ``), SayPartOutput{Ends: "when the last one sharing it has left"}},

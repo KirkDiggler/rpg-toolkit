@@ -93,7 +93,7 @@ func (s *statusSuite) TestSayUsesOnlyTheTablesLabels() {
 		for _, v := range w.Values {
 			allowed[v.Label] = true
 		}
-		for _, n := range []string{"1", "2", "-1", textExamples["words"], textExamples["relocate"]} {
+		for _, n := range []string{"1", "2", "-1", textExamples["words"], textExamples["relocate"], "kathys-blessing"} {
 			allowed[strings.ReplaceAll(w.Label, "{value}", n)] = true
 		}
 	}

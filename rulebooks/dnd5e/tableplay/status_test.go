@@ -57,7 +57,7 @@ func TestAFailedSaveAsksForItsStatus(t *testing.T) {
 
 	out, _, err := drinkGiving(t, passed.Data, "bram", given, contestBarAt-1)
 	require.NoError(t, err)
-	require.Contains(t, kinds(out.Steps), tableplay.StepFolded)
+	require.Contains(t, kinds(out.Steps), tableplay.StepOut)
 	require.Len(t, given.calls, 1, "a failed save asks for its status, once")
 	call := given.calls[0]
 	assert.Equal(t, "bram", call.Member, "for the seat that failed")
@@ -82,7 +82,7 @@ func TestTheStatusIsWhateverTheGameNames(t *testing.T) {
 	given = &giveLog{}
 	out, _, err := drinkGiving(t, data, "alice", given, 1)
 	require.NoError(t, err)
-	require.Contains(t, kinds(out.Steps), tableplay.StepFolded, "positive first: the seat is out")
+	require.Contains(t, kinds(out.Steps), tableplay.StepOut, "positive first: the seat is out")
 	assert.Empty(t, given.calls)
 }
 
@@ -117,7 +117,7 @@ func TestARefusedStatusLeavesTheFailedSaveStanding(t *testing.T) {
 	require.NoError(t, err, "the verb succeeds")
 	require.Len(t, checker.asks, 1, "one save was rolled")
 	assert.Equal(t, []tableplay.StepKind{
-		tableplay.StepSaved, tableplay.StepFolded, tableplay.StepTurn, tableplay.StepStatusRefused,
+		tableplay.StepSaved, tableplay.StepOut, tableplay.StepTurn, tableplay.StepStatusRefused,
 	}, kinds(out.Steps), "she is out, the go passes, and the refusal is written after")
 	refused := out.Steps[3]
 	assert.Equal(t, "alice", refused.Seat)
@@ -157,7 +157,7 @@ func TestALaterRefusalInTheSameVerbCannotUndoAnEarlierFailure(t *testing.T) {
 	var folded, refused []string
 	for _, st := range out.Steps {
 		switch st.Kind {
-		case tableplay.StepFolded:
+		case tableplay.StepOut:
 			folded = append(folded, st.Seat)
 		case tableplay.StepStatusRefused:
 			refused = append(refused, st.Seat)
