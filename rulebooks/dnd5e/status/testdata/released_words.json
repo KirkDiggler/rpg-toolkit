@@ -329,6 +329,34 @@
    "Label": "the holder cannot {value}"
   },
   {
+   "Word": "body_does",
+   "Place": "change",
+   "WrittenIn": "change",
+   "Shape": "text",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "its body does {value}"
+  },
+  {
+   "Word": "drawn_on",
+   "Place": "change",
+   "WrittenIn": "change",
+   "Shape": "text",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "drawn on it: {value}"
+  },
+  {
    "Word": "when",
    "Place": "change",
    "WrittenIn": "change",
