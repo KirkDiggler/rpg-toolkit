@@ -49,11 +49,7 @@ func checkEffects(rules handplay.Rules) error {
 // the dice table the rolls, the passive score and the re-made watch), a move's
 // ask (a read) and an effect's request (a change). A kind of the wrong sort is
 // refused too, so what the game asks is what the host can answer.
-func checkKinds(s Settings, host kindLister) error {
-	rules, err := rulesOf(s)
-	if err != nil {
-		return err
-	}
+func checkKinds(s Settings, rules handplay.Rules, host kindLister) error {
 	have := kindMap(host)
 	need := func(kind string, changes bool, where string) error {
 		got, ok := have[kind]

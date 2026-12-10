@@ -327,6 +327,11 @@ func (t *Table) counts(player core.EntityID) (map[string]int, error) {
 func (t *Table) PotName() string { return t.pot }
 
 // ScoreDefs is the scores the game declares, in declaration order: a copy.
+// Rules is the rules the table plays, as it was loaded with. They are read-only:
+// the table is the one holder of its rules, and a reader that wants them asks it
+// rather than building them again.
+func (t *Table) Rules() Rules { return t.rules }
+
 func (t *Table) ScoreDefs() []game.Score { return slices.Clone(t.rules.Play.Scores) }
 
 // Dealt is the players dealt into the hand the game last started, in play order,
