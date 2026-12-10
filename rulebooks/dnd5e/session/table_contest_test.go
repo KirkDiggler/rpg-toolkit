@@ -5,7 +5,9 @@ package session_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"math/rand"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -191,4 +193,113 @@ func TestARefusedGiveNeverGivesASecondSave(t *testing.T) {
 	_, err = f.play("alice", contestMove, 20)
 	require.Error(t, err, "alice is out: a retry is refused")
 	require.Empty(t, f.dice.log, "and rolls nothing")
+}
+
+// WHAT A GUARD (AN NPC SEAT) CAN AND CANNOT DO. He drinks when his go comes and
+// the game offers him exactly one move (TestTheDrinkingContestPlaysToItsEnd: both
+// guards drink on their go, in the verb that passes it to them). He cannot choose
+// between moves: a game that offers him several folds him, and the reason is
+// written to the record alone. He cannot quit before he fails, and is never told
+// a roll or a cup (the contest has none).
+func TestAGuardWithSeveralMovesCannotChooseAndIsFoldedWithTheReasonRecorded(t *testing.T) {
+	one := newContestSceneWith(t, contestSeats{bob: true, guards: true})
+	_, err := one.play("alice", contestMove, 15)
+	require.NoError(t, err)
+	_, err = one.play("bob", contestMove, 15, 15, 15)
+	require.NoError(t, err)
+	require.Len(t, savedTotalsOf(t, one, "guard-1"), 1, "positive first: with one move on offer a guard drinks")
+
+	s := newContestSceneWith(t, contestSeats{bob: true, guards: true})
+	rules := s.sess.byID["sess"].Tables[0].Settings.Game.Authored
+	sip := rules.Play.Moves[0]
+	sip.Name = "sip (placeholder)"
+	rules.Play.Moves = append(rules.Play.Moves, sip)
+	rules.Play.Steps[1].Steps[0].Moves = []string{contestMove, sip.Name}
+	_, err = s.play("alice", contestMove, 15)
+	require.NoError(t, err)
+	_, err = s.play("bob", contestMove, 15, 15, 15)
+	require.NoError(t, err)
+
+	require.Empty(t, savedTotalsOf(t, s, "guard-1"), "he did not drink: he cannot choose")
+	var folded []string
+	for _, step := range recordStepsOf(t, s, tableplay.StepFolded) {
+		folded = append(folded, step.Seat)
+	}
+	require.Contains(t, folded, "guard-1")
+	moved := recordStepsOf(t, s, tableplay.StepMoved)
+	require.NotEmpty(t, moved, "and the reason is in the record")
+	for _, member := range []string{"alice", "bob", "carol"} {
+		for _, step := range stepsOfKind(tableActs(t, s.mgr, member), tableplay.StepMoved) {
+			require.Fail(t, "a guard's reason was told", "%s was told %v", member, step)
+		}
+	}
+	require.Equal(t, coinOfTheRun, s.tableCoins())
+}
+
+// playContests plays up to three contests (two deals after the first) to the end with faces drawn from the
+// seed, and answers a transcript of every verb: who, the error, the dice, every
+// wallet and purse, the whole saved sitting and each seat's acts. With reloads it
+// restarts the host over the same stores after EVERY verb.
+func playContests(t *testing.T, seed int64, reloads bool) []string {
+	t.Helper()
+	rng := rand.New(rand.NewSource(seed))
+	s := newContestSceneWith(t, contestSeats{bob: true, guards: true, blessed: "bob"})
+	var out []string
+	note := func(who, what string, err error) {
+		line := map[string]any{
+			"who": who, "what": what, "coins": s.coinsOf(), "purses": s.purses(), "sitting": s.sitting(),
+			"dice": s.dice.log,
+		}
+		if err != nil {
+			line["err"] = err.Error()
+		}
+		raw, jerr := json.Marshal(line)
+		require.NoError(t, jerr)
+		out = append(out, string(raw))
+		s.dice.mark()
+		if reloads {
+			s.reload()
+		}
+	}
+	deals := 0
+	for verb := 0; verb < 60 && deals <= 2; verb++ {
+		view := mustView(t, s.sitting())
+		if view.Hand == nil {
+			deals++
+			_, err := s.rawMove("alice", session.TableMoveDeal)
+			note("alice", "deal", err)
+			if err != nil {
+				break
+			}
+
+			continue
+		}
+		who := string(view.Hand.Active)
+		faces := make([]int, 12)
+		for i := range faces {
+			faces[i] = 1 + rng.Intn(20)
+			if i%3 == 1 { // a d4 for a blessed save
+				faces[i] = 1 + rng.Intn(4)
+			}
+		}
+		_, err := s.play(who, contestMove, faces...)
+		note(who, contestMove, err)
+	}
+	// What every seat was told, and the whole record, at the end of the run.
+	final, jerr := json.Marshal(map[string]any{
+		"alice": tableActs(t, s.mgr, "alice"), "bob": tableActs(t, s.mgr, "bob"),
+		"carol": tableActs(t, s.mgr, "carol"), "record": recordSteps(t, s),
+	})
+	require.NoError(t, jerr)
+
+	return append(out, string(final))
+}
+
+func TestAWholeContestIsTheSameWithASaveAndReloadAfterEveryStep(t *testing.T) {
+	for _, seed := range []int64{1, 2} {
+		plain := playContests(t, seed, false)
+		require.Greater(t, len(plain), 8, "positive first: seed %d played a real run", seed)
+		reloaded := playContests(t, seed, true)
+		require.Equal(t, plain, reloaded, "seed %d: a reload after every step changes nothing", seed)
+	}
 }
