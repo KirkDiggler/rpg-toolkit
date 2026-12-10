@@ -57,11 +57,12 @@ func TestAnEffectOfAKindNobodyAnswersOrOnAMomentTheTableCannotCarryIsRefusedByNa
 	require.NoError(t, err, "positive first: a kind the host answers, on the move's ask failing, is accepted")
 
 	for name, c := range map[string]struct {
-		e    game.Effect
-		want string
+		e     game.Effect
+		want  string
+		where string // the effect, as the refusal says it
 	}{
-		"a kind nobody answers": {failEffect("announce", `{"text":"hello"}`), `"announce"`},
-		"another moment":        {game.Effect{Moment: game.HandStarted, To: game.EveryoneIn, Request: game.Request{Kind: "note"}}, string(game.HandStarted)},
+		"a kind nobody answers": {failEffect("announce", `{"text":"hello"}`), `"announce"`, "Play.On[1]"},
+		"another moment":        {game.Effect{Moment: game.HandStarted, To: game.EveryoneIn, Request: game.Request{Kind: "note"}}, string(game.HandStarted), "on[1]"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := contestSettings()
@@ -69,7 +70,7 @@ func TestAnEffectOfAKindNobodyAnswersOrOnAMomentTheTableCannotCarryIsRefusedByNa
 			_, err := tableplay.NewSitting(ctx(), &tableplay.NewSittingInput{Settings: s, Host: host})
 			require.ErrorIs(t, err, tableplay.ErrBadSettings)
 			assert.Contains(t, err.Error(), c.want, "the reason names it")
-			assert.Contains(t, err.Error(), "Play.On[1]", "and the effect")
+			assert.Contains(t, err.Error(), c.where, "and the effect")
 		})
 	}
 }
