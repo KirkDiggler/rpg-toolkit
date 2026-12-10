@@ -60,7 +60,7 @@ func TestStoryAHalvedCountIsKeptThroughASaveAndALoad(t *testing.T) {
 
 // DRUNK, BOTH COFFEES: the coffee halves the six and starts the four, each its own.
 func TestStoryDrunkBothCoffees(t *testing.T) {
-	runStory(t, "drunk_both_coffees", "Drunk, both coffees: given for 6 of Alice's turns, it ends at a rest or 4 of her turns after the coffee, and the coffee also halves the six. Each count is its own.",
+	runStory(t, "drunk_both_coffees", "Drunk, both coffees: given for 6 of Alice's turns, it ends at a rest or 4 of her turns after the coffee, and the coffee halves what is left of the six (5 become 2) and starts the four. Each count is its own.",
 		givesFor("Alice", "Drunk", drunkBothCoffees, 0, 6),
 		turnEnds("Alice"),
 		gives("Alice", "Coffee", coffee, 0),
