@@ -4,11 +4,17 @@
 package tableplay_test
 
 import (
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
+	"regexp"
+	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
 // THE CUP CODE READS THE WRITTEN GAME, NOT WHAT IS STORED BESIDE IT
@@ -34,4 +40,92 @@ func TestAWrittenGameIsPlayedByWhatIsWrittenNotWhatIsStoredBesideIt(t *testing.T
 		was.Views, now.Views = nil, nil
 		require.Equal(t, was, now, "seed %d: every draw, step, result, door and wallet", seed)
 	}
+}
+
+// A GUARD'S ANSWER IS JUDGED AGAINST THE WRITTEN DIE: the dice and faces a row may
+// keep are the written game's, not the ones stored beside it.
+func TestACheckedAnswerIsJudgedAgainstTheWrittenDieNotTheStoredOne(t *testing.T) {
+	game := writtenLadysFavorAsHarness(t)
+	require.NoError(t, tableplay.CheckAnswer(game, []byte(`{"keep":{"best":5}}`)), "positive first: five dice are kept of five")
+	require.ErrorIs(t, tableplay.CheckAnswer(game, []byte(`{"keep":{"best":6}}`)), tableplay.ErrBadAnswer, "and six are not")
+
+	game.Rules = tablegame.Rules{Dice: 3, Sides: 3, KeepAtLeast: 1, FaceScores: []int{7, 7, 7}}
+	require.NoError(t, tableplay.CheckAnswer(game, []byte(`{"keep":{"best":5}}`)), "the stored three dice are not the game's")
+	require.NoError(t, tableplay.CheckAnswer(game, []byte(`{"keep":{"best_scores":6}}`)), "nor the stored three faces")
+	require.NoError(t, tableplay.CheckAnswer(game, []byte(`{"keep":{"faces":[6]}}`)))
+	require.ErrorContains(t, tableplay.CheckAnswer(game, []byte(`{"keep":{"best":6}}`)), "the game has 5 dice")
+}
+
+// A VARIED WRITTEN GAME IS PLAYED BY WHAT IT SAYS: three dice, the highest total
+// wins and other faces' values (the keep floor, which the harness's picks do not
+// reach, is pinned beside it; the harness turns by no name, so one face-turning move).
+// The guards' default keep, the roll, the keep floor and the tellings follow the
+// written values: the same seeded hands on the written game and on the dice
+// settings that say the same are equal (every draw, step, result, wallet, Door
+// payment and view, the saved game aside).
+func TestAVariedWrittenGameIsPlayedByWhatItSays(t *testing.T) {
+	raw := strings.ReplaceAll(writtenLadysFavorJSON, "palm", "Palm")
+	raw = strings.Replace(raw, `"start": 3`, `"start": 2`, 1)
+	raw = strings.Replace(raw, `"pieces": 5`, `"pieces": 3`, 1)
+	raw = strings.Replace(raw, `"holds": 5`, `"holds": 3`, 1)
+	raw = strings.Replace(raw, `"lowest": "total"`, `"highest": "total"`, 1)
+	for face, value := range []int{2, 0, 3, 5, 1, 4} {
+		old := regexp.MustCompile(`\{"face": ` + strconv.Itoa(face+1) + `, "value": \d+\}`)
+		require.Regexp(t, old, raw)
+		raw = old.ReplaceAllString(raw, `{"face": `+strconv.Itoa(face+1)+`, "value": `+strconv.Itoa(value)+`}`)
+	}
+	written, err := tableplay.WrittenGame(&tableplay.WrittenGameInput{ID: "ladys-favor", Name: "Lady's Favor", Written: []byte(raw)})
+	require.NoError(t, err)
+
+	asWritten := harnessSettings()
+	asWritten.Game, asWritten.Cheats = written, nil
+	asSettings := harnessSettings()
+	asSettings.Game.Rules = tablegame.Rules{Dice: 3, Sides: 6, KeepAtLeast: 1, FaceScores: []int{2, 0, 3, 5, 1, 4}, Low: false}
+	asSettings.Game.Cheats = []tableplay.Cheat{{Name: "Palm", Kind: "turn", Skill: "sleight-of-hand", UsesPerHand: 2}}
+	asSettings.Cheats = []string{"Palm"}
+
+	for _, seed := range []int{1, 2, 3} {
+		was := runSeedOn(t, seed, 2, asSettings)
+		require.NotEmpty(t, was.Hands, "positive first: seed %d settles a hand", seed)
+		now := runSeedOn(t, seed, 2, asWritten)
+		require.Equal(t, withoutGame(t, was.Views), withoutGame(t, now.Views), "seed %d: every viewer's view", seed)
+		was.Views, now.Views = nil, nil
+		require.Equal(t, was, now, "seed %d: every draw, step, result, door and wallet", seed)
+	}
+}
+
+// THE KEEP FLOOR IS THE WRITTEN ONE: a game that keeps at least two refuses a keep
+// of one, whatever is stored beside it.
+func TestTheKeepFloorIsTheWrittenOne(t *testing.T) {
+	raw := strings.Replace(writtenLadysFavorJSON, `"atLeast": 1`, `"atLeast": 2`, 1)
+	written, err := tableplay.WrittenGame(&tableplay.WrittenGameInput{ID: "ladys-favor", Name: "Lady's Favor", Written: []byte(raw)})
+	require.NoError(t, err)
+	written.Rules.KeepAtLeast = 1 // stored wrong, on purpose
+	settings := harnessSettings()
+	settings.Game, settings.Cheats = written, nil
+	for i := range settings.Seats {
+		settings.Seats[i].Purse = currency.Money{} // the guards are not dealt in
+	}
+	data := newTable(t, settings, "ana", "bo")
+	data.Button = "ana"
+	door := doorFor(data, map[string]int{"ana": 400, "bo": 400})
+	log := &drawLog{}
+	rolls := &stream{state: 3, log: log}
+	checker := streamChecker{s: rolls}
+	clock := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Host: tableplay.HostOf(checker, door, nil), Roller: rolls, At: clock})
+	require.NoError(t, err)
+	rolled, err := tableplay.Roll(ctx(), &tableplay.RollInput{Data: dealt.Data, Member: "ana", Roller: rolls, At: clock, Host: tableplay.HostOf(nil, door, nil)})
+	require.NoError(t, err)
+	shown, err := tableplay.Show(ctx(), &tableplay.ShowInput{Data: rolled.Data, Member: "ana", At: clock.Add(3 * time.Second), Host: tableplay.HostOf(nil, door, nil)})
+	require.NoError(t, err)
+
+	keep := func(picks ...int) error {
+		_, err := tableplay.Keep(ctx(), &tableplay.KeepInput{
+			Data: shown.Data, Member: "ana", Picks: picks, Roller: rolls, Host: tableplay.HostOf(checker, door, nil), At: clock.Add(4 * time.Second),
+		})
+		return err
+	}
+	require.NoError(t, keep(0, 1), "positive first: two dice are kept")
+	require.Error(t, keep(0), "one die is not enough: the game keeps at least two")
 }
