@@ -288,13 +288,14 @@ func sayDuration(d PartDeclaration, info *PartInfo) (SayPartOutput, error) {
 
 // endOnWords is each holder beat an end_on part can end on, in words.
 var endOnWords = map[machine.Beat]string{
-	BeatRest:          "at a rest",
-	BeatCombatEnd:     "when the fight ends",
-	BeatCombatStart:   "when a fight starts",
-	BeatRelocated:     "when its holder is moved to another place",
-	BeatRunEnd:        "when the run ends",
-	BeatTurnStart:     "at its holder's next turn",
-	BeatDroppedToZero: "when its holder drops to zero hit points",
+	BeatRest:           "at a rest",
+	BeatCombatEnd:      "when the fight ends",
+	BeatCombatStart:    "when a fight starts",
+	BeatRelocated:      "when its holder is moved to another place",
+	BeatRunEnd:         "when the run ends",
+	BeatTurnStart:      "at its holder's next turn",
+	BeatDroppedToZero:  "when its holder drops to zero hit points",
+	BeatDamageReceived: "when its holder is hurt",
 }
 
 func sayEndOn(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
