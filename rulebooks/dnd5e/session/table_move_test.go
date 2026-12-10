@@ -474,6 +474,15 @@ func TestLaunchHoldsTheTables(t *testing.T) {
 	// what its cup rules read off it.
 	require.True(t, settings.Game.Cup)
 	require.NotNil(t, settings.Game.Authored)
+	// What only the written game holds: the die's faces with their values (a 3 is
+	// worth nothing), and the keep move that sends the rest back to the pile.
+	require.Len(t, settings.Game.Authored.Pieces.Sources, 1)
+	var values []int
+	for _, face := range settings.Game.Authored.Pieces.Sources[0].Faces {
+		values = append(values, face.Value)
+	}
+	require.Equal(t, []int{1, 2, 0, 4, 5, 6}, values)
+	require.Equal(t, "unrolled", settings.Game.Authored.Verbs[2].Rest, "the keep's rest goes back to the pile")
 	require.Equal(t, "ladys-favor", settings.Game.ID)
 	require.Equal(t, "Lady's Favor", settings.Game.Name)
 	require.Equal(t, []string{"Wish", "Wager", "Leap", "Favor", "Fortune"}, settings.Game.Slots)
