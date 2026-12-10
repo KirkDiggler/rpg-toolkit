@@ -31,12 +31,18 @@ func (w *work) numbersFor(member string, roll int) (map[string]int, error) {
 	if err != nil {
 		return nil, err
 	}
-	rules := w.data.Settings.Game.Rules
+	rules := factsOf(w.data.Settings.Game).Rules
 	out := map[string]int{
 		NumberPot: 0, NumberStake: view.Stake, NumberKept: 0, NumberDiceLeft: 0,
 		NumberRoll: roll, NumberBestShowing: 0,
 	}
-	named, ok := rulesForNumbers(w.data.Settings.Game)
+	// The numbers are read from the table's own rules when the game is written
+	// (the settings' dice game, whose rules hold only the cheats the table allows,
+	// builds its own).
+	named, ok := w.table.Rules(), true
+	if w.data.Settings.Game.Authored == nil {
+		named, ok = rulesForNumbers(w.data.Settings.Game)
+	}
 	if !ok {
 		return out, nil
 	}
@@ -158,7 +164,8 @@ func (w *work) tell(ctx context.Context, guard string, moment Moment, about stri
 func (w *work) answerFor(guard string, moment Moment, raw json.RawMessage) (Answer, error) {
 	a, err := readAnswer(raw)
 	if err == nil {
-		err = CheckAnswer(w.data.Settings.Game, raw)
+		held := w.table.Rules()
+		err = checkAnswer(w.data.Settings.Game, &held, raw)
 	}
 	if err != nil {
 		return Answer{}, fmt.Errorf("tableplay: guard %s answers %s: %w", guard, moment, err)

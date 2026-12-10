@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -171,6 +172,14 @@ func runSeed(t *testing.T, seed, hands int) drawLog {
 // runSeedOn is runSeed on the table of the settings it is given.
 func runSeedOn(t *testing.T, seed, hands int, settings tableplay.Settings) drawLog {
 	t.Helper()
+	return runSeedKeeping(t, seed, hands, settings, 1)
+}
+
+// runSeedKeeping is runSeedOn for a game that keeps at least minKeep dice: a keep
+// that picked fewer is made up, in order, from the dice not yet picked (no draw is
+// spent, so a game that keeps one die plays as it always did).
+func runSeedKeeping(t *testing.T, seed, hands int, settings tableplay.Settings, minKeep int) drawLog {
+	t.Helper()
 	out := drawLog{Seed: seed}
 	rolls := &stream{state: uint32(seed)*2654435761 + 1, log: &out}
 	teller := &harnessTeller{rng: &stream{state: uint32(seed)*40503 + 7, log: &out}, log: &out}
@@ -253,7 +262,7 @@ func runSeedOn(t *testing.T, seed, hands int, settings tableplay.Settings) drawL
 			for _, m := range offered.Offered {
 				if m.Sends == "turn" {
 					tr, err := tableplay.Turn(ctx(), &tableplay.TurnInput{
-						Data: data, Member: who, Index: 0, Face: acts.next(6), Host: tableplay.HostOf(checker, door, nil), Teller: teller,
+						Data: data, Member: who, Move: "Palm", Index: 0, Face: acts.next(6), Host: tableplay.HostOf(checker, door, nil), Teller: teller,
 					})
 					require.NoError(t, err)
 					out.noteSteps(tr.Steps, tr.Wallets)
@@ -277,6 +286,11 @@ func runSeedOn(t *testing.T, seed, hands int, settings tableplay.Settings) drawL
 		picks := []int{acts.next(len(showing)) - 1}
 		for i := range showing {
 			if i != picks[0] && acts.next(100) <= 30 {
+				picks = append(picks, i)
+			}
+		}
+		for i := 0; len(picks) < minKeep && i < len(showing); i++ {
+			if !slices.Contains(picks, i) {
 				picks = append(picks, i)
 			}
 		}

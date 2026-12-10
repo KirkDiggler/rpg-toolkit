@@ -78,13 +78,14 @@ func NewWords(in *NewWordsInput) (*Words, error) {
 		}
 		ids[t.ID] = true
 		if t.Game.Authored != nil {
-			if _, err := rulesOf(Settings{Game: t.Game}); err != nil {
+			rules, err := rulesOf(Settings{Game: t.Game})
+			if err != nil {
 				return nil, fmt.Errorf("%w: table %q: %w", ErrBadSettings, t.ID, err)
 			}
-			if err := checkKinds(Settings{Game: t.Game}, in.Host); err != nil {
+			if err := checkKinds(Settings{Game: t.Game}, rules, in.Host); err != nil {
 				return nil, fmt.Errorf("table %q: %w", t.ID, err)
 			}
-		} else if _, err := tablegame.New(&tablegame.NewInput{Rules: t.Game.Rules}); err != nil {
+		} else if _, err := tablegame.New(&tablegame.NewInput{Rules: factsOf(t.Game).Rules}); err != nil {
 			return nil, fmt.Errorf("%w: table %q: %s", ErrBadSettings, t.ID, err.Error())
 		}
 		t.Game = cloneGame(t.Game)

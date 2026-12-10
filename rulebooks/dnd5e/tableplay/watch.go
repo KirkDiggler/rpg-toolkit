@@ -368,15 +368,12 @@ func (w *work) compare(ctx context.Context, turner string, total int) ([]SeatSco
 // the face-turning moves a seat may make. A cheat counts only when the game's
 // rules make its move a turn (the verb, not the kind: loading does not re-check
 // settings, and rulesOf builds no move for a kind it does not know).
-func allowedCheats(settings Settings) []Cheat {
-	rules, err := rulesOf(settings)
-	if err != nil {
-		return nil
-	}
+func allowedCheats(settings Settings, rules handplay.Rules) []Cheat {
 	var out []Cheat
+	facts := factsOf(settings.Game)
 	if settings.Game.Cup {
 		// A table plays its game as written: every face-turning move it has.
-		for _, c := range settings.Game.Cheats {
+		for _, c := range facts.Cheats {
 			if turnsAFace(rules, c.Name) {
 				out = append(out, c)
 			}
@@ -385,7 +382,7 @@ func allowedCheats(settings Settings) []Cheat {
 		return out
 	}
 	for _, name := range settings.Cheats {
-		for _, c := range settings.Game.Cheats {
+		for _, c := range facts.Cheats {
 			if c.Name == name && turnsAFace(rules, c.Name) {
 				out = append(out, c)
 			}
@@ -399,7 +396,7 @@ func allowedCheats(settings Settings) []Cheat {
 // table allows none by that name, and with no name the one it allows, or
 // ErrNotOffered naming them when it allows two or more.
 func (w *work) cheatNamed(move string) (Cheat, error) {
-	allowed := allowedCheats(w.data.Settings)
+	allowed := allowedCheats(w.data.Settings, w.table.Rules())
 	if move != "" {
 		for _, c := range allowed {
 			if c.Name == move {
@@ -526,7 +523,7 @@ func (w *work) made(member string, cheat Cheat) (int, error) {
 // madeAny is how many times the seat has made any face-turning move this hand.
 func (w *work) madeAny(member string) (int, error) {
 	total := 0
-	for _, c := range allowedCheats(w.data.Settings) {
+	for _, c := range allowedCheats(w.data.Settings, w.table.Rules()) {
 		n, err := w.made(member, c)
 		if err != nil {
 			return 0, err
@@ -765,7 +762,7 @@ func (w *work) checkTurn(member, move string, index, face int) error {
 	if err == nil {
 		return nil
 	}
-	sides := w.data.Settings.Game.Rules.Sides
+	sides := factsOf(w.data.Settings.Game).Rules.Sides
 	switch {
 	case errors.Is(err, pieces.ErrBadPick):
 		rolled, rerr := w.rolledFaces(member)

@@ -120,22 +120,13 @@ func Play(ctx context.Context, in *PlayInput) (*PlayOutput, error) {
 
 // movePlayable is playableMove for the work's table.
 func (w *work) movePlayable(move string) (game.Move, error) {
-	return playableMove(w.data.Settings, move)
+	return playableIn(w.data.Settings, w.table.Rules(), move)
 }
 
-// playableMove is the game's move, or why Play cannot make it: it moves pieces,
+// playableIn is the game's move, or why Play cannot make it: it moves pieces,
 // asks nothing, or is the dice table's. Play accepts a move by this and the view
 // offers it by this, so what is offered is accepted.
-func playableMove(settings Settings, move string) (game.Move, error) {
-	rules, err := rulesOf(settings)
-	if err != nil {
-		return game.Move{}, fmt.Errorf("tableplay: %w", err)
-	}
-
-	return playableIn(settings, rules, move)
-}
-
-// playableIn is playableMove for rules already read. Play makes a move of an
+// The rules are the table's own ([handplay.Table.Rules]). Play makes a move of an
 // authored game that moves no piece and asks a request (a read: whatever roll the
 // host answers). The dice table's moves have their own verbs.
 func playableIn(settings Settings, rules handplay.Rules, move string) (game.Move, error) {

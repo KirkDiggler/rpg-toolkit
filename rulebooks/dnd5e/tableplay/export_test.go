@@ -21,7 +21,7 @@ func WithMade(data SittingData, member string, n int) SittingData {
 	if err != nil {
 		panic(err)
 	}
-	allowed := allowedCheats(w.data.Settings)
+	allowed := allowedCheats(w.data.Settings, w.table.Rules())
 	if len(allowed) == 0 {
 		panic("tableplay: WithMade needs a table that allows a cheat")
 	}
@@ -43,7 +43,7 @@ func AnyMade(data SittingData) bool {
 	if !w.handOpen() {
 		return false
 	}
-	for _, cheat := range allowedCheats(w.data.Settings) {
+	for _, cheat := range allowedCheats(w.data.Settings, w.table.Rules()) {
 		for _, seat := range w.data.Seats {
 			if n, err := w.table.Score(madeScore(cheat.Name), seat); err == nil && n > 0 {
 				return true
@@ -52,4 +52,13 @@ func AnyMade(data SittingData) bool {
 	}
 
 	return false
+}
+
+// CountRulesBuilds counts every build of a table's rules until the returned
+// function is called, for the test that a verb builds them once.
+func CountRulesBuilds() (builds func() int, stop func()) {
+	n := 0
+	onRulesBuilt = func() { n++ }
+
+	return func() int { return n }, func() { onRulesBuilt = nil }
 }

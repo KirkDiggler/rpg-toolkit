@@ -121,7 +121,7 @@ func (w *work) playOn(ctx context.Context, roller Roller) error {
 	if w.data.Settings.Game.pieceless() {
 		return w.playAuthored(ctx)
 	}
-	rules := w.data.Settings.Game.Rules
+	rules := factsOf(w.data.Settings.Game).Rules
 	defer func() { w.rolling = "" }()
 	for {
 		hand, err := w.table.Hand()
@@ -207,7 +207,7 @@ func (w *work) playOn(ctx context.Context, roller Roller) error {
 // the best two, turns nothing. Then the cup comes up and the keep is made.
 // A turn is decided here and never at the roll.
 func (w *work) resume(ctx context.Context) error {
-	rules := w.data.Settings.Game.Rules
+	rules := factsOf(w.data.Settings.Game).Rules
 	hand, err := w.table.Hand()
 	if err != nil {
 		return fmt.Errorf("tableplay: %w", err)
@@ -388,10 +388,7 @@ func (w *work) playAuthored(ctx context.Context) error {
 // is not consulted at a table today; asking it would be a new seam from the table
 // to the creature's machine, and this function is the one place it would go.
 func (w *work) defaultMove(ctx context.Context, guard string) (move, why string, err error) {
-	rules, err := rulesOf(w.data.Settings)
-	if err != nil {
-		return "", "", fmt.Errorf("tableplay: %w", err)
-	}
+	rules := w.table.Rules()
 	offered, err := w.table.Offered(&handplay.OfferedInput{Player: core.EntityID(guard)})
 	if err != nil {
 		return "", "", fmt.Errorf("tableplay: %w", err)
