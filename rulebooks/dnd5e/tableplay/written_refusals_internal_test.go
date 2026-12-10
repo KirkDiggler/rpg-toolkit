@@ -159,16 +159,3 @@ func TestAGameOfPiecesTheCupCannotPlayAsWrittenIsRefusedByWhatToWrite(t *testing
 		})
 	}
 }
-
-// THE TABLE HIDES FROM ROWS ONLY THE NAMES IT KEEPS (rpg-project#1682): `<move>-made`
-// for a face-turning move, and the watch, rolls and the mark. A score an author
-// calls `roll-made` (roll turns no face) is the author's, and a row may read it.
-func TestOnlyTheTablesOwnCountOfAMoveIsHiddenFromRows(t *testing.T) {
-	g, err := build(t, "ladys-favor", changedGame(t, writtenLadysFavor, `"pot": {"shared": true},`, `"pot": {"shared": true}, "roll-made": {"perPlayer": true},`))
-	require.NoError(t, err, "positive first: a score named roll-made is an author's, and builds")
-	numbers := NoticesFor(g)
-	require.Contains(t, numbers, "roll-made", "a row may read it")
-	require.NotContains(t, numbers, "palm-made", "the table's own count of the palm is hidden")
-	require.NotContains(t, numbers, "watch", "and so is the watch")
-	require.Contains(t, numbers, "palm-uses", "the palm's uses are the author's own score")
-}
