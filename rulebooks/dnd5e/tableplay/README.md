@@ -103,7 +103,9 @@ Read in this order. Each entry names the file and what it holds.
     carries a `Telling` to a guard's machine and returns a `Told`. `answer.go` reads
     his answer (`keep`, `make`, `watch`) and judges it with `CheckAnswer`. `guard.go`
     plays his go: his default keep is `guardPicks` (the best two scores), and in a
-    game with no pieces `playAuthored` makes the first on-turn move he can make.
+    game with no pieces `playAuthored` asks his machine which move to make
+    (`chosenMove`) and, when it names none he can make, plays the default
+    (`defaultMove`): the first on-turn move he can make.
 13. **`moments.go`, `words.go`: words and notices.** `Moments` lists what a guard
     is told. `NoticesFor` lists the numbers a row may read. `Words` is the table as
     a sender for the encounter: it decodes a row, checks it against the games at
@@ -130,8 +132,23 @@ contest is one. It needs no code of its own.
 - A failed ask may give a status: an `on` effect (`ask_failed`, a named move, for
   the player) becomes a `give_status` request (`status.go`).
 - A guard plays through the verb that left him the turn (`playAuthored`). He is
-  told his turn (`MomentTurn`), then makes the first on-turn move the game lists
-  that moves no piece and the host would allow (`defaultMove`).
+  told his turn (`MomentTurn`), and in a game with no pieces the telling ASKS
+  (`Moment.AsksAt`): his own machine chooses his move. A row `make: { <move>: {} }`
+  names a move the game lists that `Play` can make (the empty body is the whole
+  row: `pick` and `to` belong to a face-turning move only). It is carried out
+  through the one path a player's `Play` uses, after the checks the default runs
+  (`firstMakeable`): offered him now, `Play` accepts it, the host answers the kinds
+  its failing ask names and would make those changes. A row that names a move he
+  cannot make now is skipped, the record says `skipped <move>: <why>`, and the
+  default is played, never a fold. With no answer the default is played: the first
+  on-turn move the game lists that moves no piece and the host would allow
+  (`defaultMove`), and, when a `Teller` was asked, the record says `played the
+  default: <move>`. A game of pieces' `turn` does not ask.
+- `make` is judged against the game by `CheckAnswer`. The refusals, by name:
+  `` `make` drink takes no pick and no faces: it moves no piece ``;
+  `` `make` "sing": game "liars-toast" has no such move to make (it has: drink, bluff) ``;
+  `` `make` Palm turns a face, and needs a pick and the faces (`pick` and `to`) ``;
+  `` `make` names 2 moves; it names exactly one ``.
 - The view lists the game's scores (`scoresOf`), and a hand's result keeps them
   (`closingScores`). Rows read each score by its name (`scoreNumbers`).
 - `checkEffects` refuses an effect that is not `moment: ask_failed` and

@@ -53,12 +53,13 @@ type Answer struct {
 	Watch bool `json:"watch,omitempty"`
 }
 
-// MakeRule is how a row makes a face-turning move: which die (Pick) and the
-// faces it turns it to (To, in the author's order: the first one the die is not
-// already showing is the one it takes).
+// MakeRule is how a row makes a move. On a face-turning move: which die (Pick) and
+// the faces it turns it to (To, in the author's order: the first one the die is
+// not already showing is the one it takes). On a move the game's own Play makes
+// (it moves no piece) the body is empty, `{}`: the move is the whole choice.
 type MakeRule struct {
-	Pick string `json:"pick"`
-	To   []int  `json:"to"`
+	Pick string `json:"pick,omitempty"`
+	To   []int  `json:"to,omitempty"`
 }
 
 // makeWire is a MakeRule as it is read.
@@ -157,8 +158,9 @@ func readAnswer(raw []byte) (Answer, error) {
 }
 
 // readMake refuses a make that names no move or more than one, a pick that is
-// not one of [pickWords], and a list of faces that is missing, empty or says a
-// face twice. The faces keep the author's order.
+// not one of [pickWords], and a list of faces that is empty or says a face
+// twice, or that comes without its pick or the pick without its faces; the empty
+// body is allowed (a move Play makes). The faces keep the author's order.
 func readMake(w map[string]makeWire) (map[string]MakeRule, error) {
 	if len(w) != 1 {
 		return nil, fmt.Errorf("%w: `make` names %d moves; it names exactly one", ErrBadAnswer, len(w))
@@ -166,6 +168,8 @@ func readMake(w map[string]makeWire) (map[string]MakeRule, error) {
 	out := map[string]MakeRule{}
 	for move, r := range w {
 		switch {
+		case r.Pick == "" && len(r.To) == 0:
+			// the empty body: a move Play makes, judged against the game (checkMake)
 		case r.Pick == "":
 			return nil, fmt.Errorf("%w: `make` %s needs a `pick`: %s", ErrBadAnswer, move, strings.Join(pickWords(), ", "))
 		case !slices.Contains(pickWords(), r.Pick):
@@ -259,25 +263,58 @@ func checkAnswer(game Game, held *handplay.Rules, raw json.RawMessage) error {
 	return nil
 }
 
-// checkMake judges a row's make against the game's own rules for the move, which
-// are the ones a turn is judged by at the table: the move must be a face-turning
-// move of the game, the row's pick one the move allows (a move that picks `any`
-// allows every pick), and its faces among the move's (no list allows every face
-// of the die).
+// checkMake judges a row's make against the game's own rules for the move. A
+// face-turning move is judged by the rules a turn is judged by: the row's pick
+// one the move allows (a move that picks `any` allows every pick), its faces
+// among the move's (no list allows every face of the die). A move the game's
+// own Play makes (it moves no piece and asks a request, in a game with no pieces)
+// takes the empty body and nothing else: it moves no piece. A move the game does
+// not list is refused by name, listing the moves a row may name.
 func checkMake(game Game, held *handplay.Rules, move string, rule MakeRule) error {
 	facts := factsOf(game)
-	if held != nil {
-		return checkMakeAgainst(held.Verbs, game.ID, facts.Rules.Sides, move, rule)
+	rules := held
+	if rules == nil {
+		built, err := rulesOf(Settings{Game: game})
+		if err != nil {
+			return fmt.Errorf("%w: game %q cannot be played: %s", ErrBadAnswer, game.ID, err.Error())
+		}
+		rules = &built
 	}
-	rules, err := rulesOf(Settings{Game: game})
-	if err != nil {
-		return fmt.Errorf("%w: game %q cannot be played: %s", ErrBadAnswer, game.ID, err.Error())
+	if slices.ContainsFunc(rules.Verbs, func(v handplay.MoveVerbs) bool { return v.Verb == handplay.VerbTurn && v.Move == move }) {
+		return checkMakeAgainst(rules.Verbs, game.ID, facts.Rules.Sides, move, rule)
+	}
+	settings := Settings{Game: game}
+	if _, err := playableIn(settings, *rules, move); err == nil {
+		if rule.Pick != "" || len(rule.To) > 0 {
+			return fmt.Errorf("%w: `make` %s takes no pick and no faces: it moves no piece", ErrBadAnswer, move)
+		}
+
+		return nil
 	}
 
-	return checkMakeAgainst(rules.Verbs, game.ID, facts.Rules.Sides, move, rule)
+	return fmt.Errorf("%w: `make` %q: game %q has no such move to make (it has: %s)",
+		ErrBadAnswer, move, game.ID, strings.Join(makeableMoves(settings, *rules), ", "))
 }
 
-// checkMakeAgainst is checkMake over the verbs of a game's rules.
+// makeableMoves is the moves a row may name at the game, in the game's own order:
+// its face-turning moves and the moves Play makes.
+func makeableMoves(settings Settings, rules handplay.Rules) []string {
+	var out []string
+	for _, m := range rules.Play.Moves {
+		if slices.ContainsFunc(rules.Verbs, func(v handplay.MoveVerbs) bool { return v.Verb == handplay.VerbTurn && v.Move == m.Name }) {
+			out = append(out, m.Name)
+			continue
+		}
+		if _, err := playableIn(settings, rules, m.Name); err == nil {
+			out = append(out, m.Name)
+		}
+	}
+
+	return out
+}
+
+// checkMakeAgainst is checkMake over the verbs of a game's rules, for a move that
+// turns a face.
 func checkMakeAgainst(verbs []handplay.MoveVerbs, gameID string, sides int, move string, rule MakeRule) error {
 	var turns []string
 	var verb *handplay.MoveVerbs
@@ -293,6 +330,9 @@ func checkMakeAgainst(verbs []handplay.MoveVerbs, gameID string, sides int, move
 	if verb == nil {
 		return fmt.Errorf("%w: `make` %q: game %q has no such face-turning move (it has: %s)",
 			ErrBadAnswer, move, gameID, strings.Join(turns, ", "))
+	}
+	if rule.Pick == "" {
+		return fmt.Errorf("%w: `make` %s turns a face, and needs a pick and the faces (`pick` and `to`)", ErrBadAnswer, move)
 	}
 	if verb.Pick != handplay.PickAny && rule.Pick != verb.Pick {
 		return fmt.Errorf("%w: `make` %s picks %s, and the move allows only %s",
@@ -345,6 +385,12 @@ func AnswerWords(raw json.RawMessage) (full, folded string, err error) {
 		folds = append(folds, "watches the hand")
 	}
 	for move, rule := range a.Make {
+		if rule.Pick == "" {
+			// a move Play makes: the move is the whole choice
+			fulls = append(fulls, "makes "+move)
+			folds = append(folds, "makes "+move)
+			continue
+		}
 		faces := make([]string, len(rule.To))
 		for i, f := range rule.To {
 			faces[i] = strconv.Itoa(f)

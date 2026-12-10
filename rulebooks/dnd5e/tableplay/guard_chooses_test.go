@@ -160,3 +160,16 @@ func TestAGameOfPiecesTurnStillDoesNotAsk(t *testing.T) {
 		assert.False(t, in.Asks, "a game of pieces asks at rolled and dealt, not at turn")
 	}
 }
+
+func TestAMomentSaysPerGameWhetherItAsks(t *testing.T) {
+	contest, dice := contestSettings().Game, messHall().Game
+	assert.True(t, tableplay.MomentTurn.AsksAt(contest), "the turn asks in a game with no pieces")
+	assert.False(t, tableplay.MomentTurn.AsksAt(dice), "and not in a game of pieces")
+	for _, m := range []tableplay.Moment{tableplay.MomentDealt, tableplay.MomentRolled} {
+		assert.True(t, m.AsksAt(dice), "%s asks in a game of pieces", m)
+		assert.False(t, m.AsksAt(contest), "%s is never told in a game with no pieces", m)
+	}
+	for _, m := range []tableplay.Moment{tableplay.MomentDealing, tableplay.MomentCaught, tableplay.MomentSat} {
+		assert.False(t, m.AsksAt(contest) || m.AsksAt(dice), m)
+	}
+}

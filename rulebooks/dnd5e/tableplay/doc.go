@@ -31,6 +31,10 @@
 // an authored game whose ask is a read request: the host answers it for a total,
 // the total is answered to the game, and the game judges it. A move may have the
 // game's effects on its ask failing (a change request, such as a status given);
-// the table never builds one, it asks the host. A guard in such a game makes the
-// first on-turn move the game lists that moves no piece and offers him, inline.
+// the table never builds one, it asks the host. A guard in such a game is asked at
+// his turn which move to make ([Moment.AsksAt]): a row `make: { <move>: {} }` names
+// a move of the game, made through the one path [Play] uses after the checks the
+// default runs; with no answer, or one that names a move he cannot make now (the
+// skip and its reason are recorded), he makes the first on-turn move the game lists
+// that moves no piece and offers him, inline.
 package tableplay

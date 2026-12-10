@@ -32,9 +32,11 @@ type MomentWord struct {
 	Folded string
 }
 
-// Moments is every moment the table tells, sorted by word. `dealing` and
-// `turn` pick nothing: the one thing a guard answers to them is that he cannot
-// act ([Told.CannotAct]).
+// Moments is every moment the table tells, sorted by word. `dealing` picks
+// nothing: the one thing a guard answers to it is that he cannot act
+// ([Told.CannotAct]). `turn` picks only in a game with no pieces, where a guard's
+// go is his own machine's choice of a move ([Moment.AsksAt]); in a game of pieces
+// it picks nothing either.
 func Moments() []MomentWord {
 	return []MomentWord{
 		{Word: string(MomentCaught), Names: true,
@@ -53,7 +55,7 @@ func Moments() []MomentWord {
 			Full:   "is told that someone sat down",
 			Folded: "someone sat"},
 		{Word: string(MomentTurn),
-			Full:   "is told the turn has come to him, before each roll he makes",
+			Full:   "is told the turn has come to him: before each roll he makes at a game of pieces, and at a game with no pieces before his go, where he may name the move he makes",
 			Folded: "his turn"},
 	}
 }
@@ -172,4 +174,20 @@ func seenPlaces(rules handplay.Rules) []string {
 	}
 
 	return out
+}
+
+// AsksAt says whether a telling at this moment asks a guard at this game: whether
+// the table carries out an answer to it. `dealt` and `rolled` ask at a game of
+// pieces (his watch, his keep and his palm); `turn` asks at a game with no pieces
+// (the move he makes); the others never ask. The table's own words ([Moments])
+// say each moment once for every game, so this is the question per game.
+func (m Moment) AsksAt(g Game) bool {
+	switch m {
+	case MomentTurn:
+		return g.pieceless()
+	case MomentDealt, MomentRolled:
+		return !g.pieceless()
+	}
+
+	return false
 }

@@ -5,6 +5,7 @@ package tableplay
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -336,7 +337,10 @@ func (w *work) playAuthored(ctx context.Context) error {
 		if hand.Ready || !isGuard(w.data.Settings, active) {
 			return nil
 		}
-		_, cannot, err := w.tell(ctx, active, MomentTurn, "", false)
+		// HIS OWN MACHINE CHOOSES (S27a): in a game with no pieces the turn asks, and a
+		// row that `make`s a move of the game is carried out through the one path a
+		// player's Play uses, after the same checks the default's pick runs.
+		raw, cannot, err := w.tell(ctx, active, MomentTurn, "", true)
 		if err != nil {
 			return err
 		}
@@ -346,14 +350,28 @@ func (w *work) playAuthored(ctx context.Context) error {
 			}
 			continue
 		}
-		move, why, err := w.defaultMove(ctx, active)
+		move, detail, err := w.chosenMove(ctx, active, raw)
 		if err != nil {
 			return err
 		}
 		if move == "" {
-			if err := w.noteMoved(active, MomentTurn, []string{"folded: " + why}); err != nil {
+			var why string
+			if move, why, err = w.defaultMove(ctx, active); err != nil {
 				return err
 			}
+			if move != "" && w.teller != nil {
+				detail = append(detail, "played the default: "+move)
+			}
+			if move == "" {
+				detail = append(detail, "folded: "+why)
+			}
+		}
+		if len(detail) > 0 {
+			if err := w.noteMoved(active, MomentTurn, detail); err != nil {
+				return err
+			}
+		}
+		if move == "" {
 			if err := w.foldGuard(active); err != nil {
 				return err
 			}
@@ -375,6 +393,47 @@ func (w *work) playAuthored(ctx context.Context) error {
 			}
 		}
 	}
+}
+
+// chosenMove is the move his own machine chose at his turn, and the record's
+// words about it: "" when no answer named one (no answer, or none that makes a
+// move), or when the move he named cannot be made now, the skip and its reason in
+// the words. The same checks the default's pick runs judge it (it is offered him
+// now, Play accepts it, the host answers the kinds its failing ask names and
+// would make those changes), never a second rule. An answer illegal for the game
+// itself is ErrBadAnswer, as at the roll. A watch or a keep at his turn is skipped
+// and recorded: there is nothing to watch or keep yet.
+func (w *work) chosenMove(ctx context.Context, guard string, raw json.RawMessage) (move string, detail []string, err error) {
+	if raw == nil {
+		return "", nil, nil
+	}
+	a, err := w.answerFor(guard, MomentTurn, raw)
+	if err != nil {
+		return "", nil, err
+	}
+	if a.Watch || a.Keep != nil {
+		detail = append(detail, "skipped the watch and the keep: his go has none")
+	}
+	for named := range a.Make {
+		offered, err := w.table.Offered(&handplay.OfferedInput{Player: core.EntityID(guard)})
+		if err != nil {
+			return "", nil, fmt.Errorf("tableplay: %w", err)
+		}
+		if !slices.Contains(offered, named) {
+			return "", append(detail, "skipped "+named+": it is not offered him now"), nil
+		}
+		made, whys, err := w.firstMakeable(ctx, guard, []string{named})
+		if err != nil {
+			return "", nil, err
+		}
+		if made == "" {
+			return "", append(detail, "skipped "+named+": "+strings.Join(whys, "; ")), nil
+		}
+
+		return made, detail, nil
+	}
+
+	return "", detail, nil
 }
 
 // defaultMove is the move an authored game's guard makes on his go: the first
