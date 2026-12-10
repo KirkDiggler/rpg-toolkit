@@ -22,8 +22,8 @@ import (
 // aBeatOnTheSite is the lead's placeholder for a game's beat, three seconds,
 // written on this test's copy of the site only. No authored site names a beat.
 const (
-	beatWins = "    wins: low\n"
-	beatLine = "    wins: low\n    rollBeatSeconds: 3\n"
+	beatWins = "    tie: split\n"
+	beatLine = "    tie: split\n    showBeatSeconds: 3\n"
 )
 
 func newBeatScene(t *testing.T) *tableScene {

@@ -292,14 +292,16 @@ const turnerRoutine = `behaviorDefinitions:
 `
 
 // turnerSite is the cheat site with guard-1 a turner; allow says whether the
-// table lists the cheat.
+// palm has a use to spend.
 func turnerSite(t *testing.T, allow bool) *tableScene {
 	t.Helper()
 	pairs := []string{cheatGame, cheatGames,
 		"games:\n  ladys-favor:", turnerRoutine + "games:\n  ladys-favor:",
 		guard1Own, guard1Own + "        behaviors: [ { id: turner, use: turner } ]\n"}
-	if allow {
-		pairs = append(pairs, cheatStake, cheatTable)
+	if !allow {
+		// A table plays its game as written, so the palm that is not allowed is a palm
+		// of no uses: `palm-uses` starts at 0 and the move is never open.
+		pairs = append(pairs, "    #cheat palm\n", "    #cheat palm uses=0\n")
 	}
 
 	return machineSite(t, pairs...)

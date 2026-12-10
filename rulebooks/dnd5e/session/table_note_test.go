@@ -21,7 +21,7 @@ import (
 // caught topic, and guard-1 has a machine that wakes on it. Nothing on the keep
 // or any authored site writes either.
 const (
-	noteTable        = "    stake: \"2 sp\"\n    cheats: [palm]\n    caughtTopic: cheated\n"
+	noteTable        = "    stake: \"2 sp\"\n    caughtTopic: cheated\n"
 	noteGuard        = "      guard-1:\n        faction: garrison\n        options:\n          - use: the-gifts\n"
 	noteGuardMachine = "      guard-1:\n        faction: garrison\n        behaviors:\n          - id: policy\n            use: alert-on-cheat\n        behaviorState: policy\n        options:\n          - use: the-gifts\n"
 	noteHead         = "\ncustomItems:\n"

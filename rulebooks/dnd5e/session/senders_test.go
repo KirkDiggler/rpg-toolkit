@@ -138,8 +138,7 @@ func TestARowIsJudgedAgainstTheDieOfTheTableItsCreatureSitsAt(t *testing.T) {
 		}
 		pairs := []string{
 			"games:\n  ladys-favor:", "behaviorDefinitions:\n" + routine + "games:\n  ladys-favor:",
-			"    slots: [Wish, Wager, Leap, Favor, Fortune]\n", "    slots: [Wish, Wager, Leap, Favor, Fortune]\n" +
-				"  knucklebones:\n    name: Knucklebones\n    dice: 3\n    sides: 4\n    keepAtLeast: 1\n    faceScores: [1, 2, 3, 4]\n    wins: high\n",
+			"\ngameTables:\n", knucklebones + "\ngameTables:\n",
 			"      - npc: guard-2\n        purse: \"3 gp\"\n  - id: far-table\n    name: The far table\n    game: ladys-favor\n",
 			"  - id: far-table\n    name: The far table\n    game: knucklebones\n",
 			"npc: guard-far", "npc: guard-2",
@@ -276,3 +275,52 @@ func TestASiteWithNoTableStillGetsNoSenderFromSendersFor(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, senders)
 }
+
+// knucklebones is a second game for the two-tables test: three dice of four
+// faces, written the way the page writes Lady's Favor (a placeholder of ours).
+const knucklebones = `  knucklebones:
+    name: Knucklebones
+    pieces:
+      d4:
+        kind: die
+        faces: [{ face: 1, value: 1 }, { face: 2, value: 2 }, { face: 3, value: 3 }, { face: 4, value: 4 }]
+    places:
+      unrolled: { seenBy: everyone, show: count }
+      cup:      { seenBy: owner }
+      showing:  { seenBy: everyone }
+      kept:     { seenBy: everyone }
+    eachPlayerStarts:
+      - { pieces: 3, of: d4, in: unrolled }
+    steps:
+      - open: { cost: stake, into: pot }
+      - turns:
+          moves: [roll, show, keep, watch]
+          doneWhen: [{ place: kept, holds: 3 }]
+          endsWhen: [{ playersLeft: 1 }]
+      - settle: { from: pot }
+    winner: { highest: total, of: kept }
+    tie: split
+    scores:
+      pot:   { shared: true }
+      watch: { perPlayer: true, perHand: true }
+    moves:
+      roll:
+        onYourTurn: true
+        when:
+          - { place: cup, empty: true }
+          - { place: showing, empty: true }
+          - { place: unrolled, empty: false }
+        does: { roll: unrolled, into: cup }
+      show:
+        onYourTurn: true
+        when: [{ place: cup, empty: false }]
+        does: { reveal: cup, into: showing }
+      keep:
+        onYourTurn: true
+        when: [{ place: showing, empty: false }]
+        does: { move: showing, into: kept, rest: unrolled, atLeast: 1 }
+      watch:
+        oncePerHand: true
+        asks: { skill: perception }
+        sets: watch
+`

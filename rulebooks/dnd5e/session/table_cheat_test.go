@@ -26,11 +26,11 @@ import (
 // one cheat, and a table that allows it. No authored site names a cheat, an
 // allowed list or a sharing word.
 const (
-	cheatGame  = "    wins: low\n"
-	cheatGames = "    wins: low\n    cheats:\n      - {name: palm, kind: turn}\n"
+	cheatGame  = "    tie: split\n"
+	cheatGames = "    tie: split\n    #cheat palm\n" // the game writes a palm: a move that turns a face
 	cheatStake = "    stake: \"2 sp\"\n"
-	cheatTable = "    stake: \"2 sp\"\n    cheats: [palm]\n"
-	ownTable   = "    stake: \"2 sp\"\n    cheats: [palm]\n    sharing: own\n"
+	cheatTable = "    stake: \"2 sp\"\n" // a table plays its game as written: it lists no cheat
+	ownTable   = "    stake: \"2 sp\"\n    sharing: own\n"
 	siteKey    = "key: table-games-site\n"
 	ownParty   = "key: table-games-site\nparty: { sharing: own }\n"
 )
@@ -290,7 +290,7 @@ func TestAWatchAndATurnAreRefusedInWords(t *testing.T) {
 // withLimit writes the most times one seat may turn in a hand on the fixture's
 // cheat: a test copy, never an authored site.
 func withLimit(n int) []string {
-	return []string{"{name: palm, kind: turn}", fmt.Sprintf("{name: palm, kind: turn, usesPerHand: %d}", n)}
+	return []string{"    #cheat palm\n", fmt.Sprintf("    #cheat palm uses=%d\n", n)}
 }
 
 func TestATurnPastTheWrittenLimitIsRefusedInWords(t *testing.T) {
@@ -308,7 +308,9 @@ func TestATurnPastTheWrittenLimitIsRefusedInWords(t *testing.T) {
 }
 
 func TestATurnAtATableThatAllowsNoCheatIsRefusedInWords(t *testing.T) {
-	s := aHand(t, cheatStake, nil)
+	// A table plays its game as written, so a table that allows no cheat plays a
+	// game written without one: the mark that writes the palm is taken out.
+	s := aHand(t, cheatStake, nil, "    #cheat palm\n", "")
 	before := asJSON(t, s.sitting())
 	s.dice.mark()
 	_, err := s.turn("alice", 0, 5)
@@ -385,7 +387,7 @@ func TestNoStepViewShowsAnotherSeatsCup(t *testing.T) {
 func TestEveryRulebookSkillIsAllowedAsACheatsSkill(t *testing.T) {
 	for _, skill := range skills.List() {
 		t.Run(string(skill), func(t *testing.T) {
-			source := tableSiteText(t, cheatGame, "    wins: low\n    cheats:\n      - {name: palm, kind: turn, skill: "+string(skill)+"}\n",
+			source := tableSiteText(t, cheatGame, "    tie: split\n    #cheat palm skill="+string(skill)+"\n",
 				cheatStake, cheatTable)
 			_, err := dungeonspec.Load([]byte(source))
 			require.NoError(t, err, "the compile refuses no skill the rulebook lists")
@@ -396,7 +398,7 @@ func TestEveryRulebookSkillIsAllowedAsACheatsSkill(t *testing.T) {
 func TestTheBeatAndTheCheatsReachTheGameAtLaunch(t *testing.T) {
 	s := cheatSite(t, cheatTable)
 	sitting := s.sitting()
-	require.Equal(t, []string{"palm"}, sitting.Settings.Cheats)
+	require.Empty(t, sitting.Settings.Cheats, "a table plays its game as written: it lists no cheat")
 	require.Equal(t, []tableplay.Cheat{{Name: "palm", Kind: "turn", Skill: "sleight-of-hand"}}, sitting.Settings.Game.Cheats)
 	require.Empty(t, sitting.Settings.Sharing)
 	require.Equal(t, "own", cheatSite(t, ownTable).sitting().Settings.Sharing)

@@ -16,6 +16,7 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -131,7 +132,46 @@ func tableSiteText(t *testing.T, pairs ...string) string {
 		require.Contains(t, text, pairs[i])
 		text = strings.Replace(text, pairs[i], pairs[i+1], 1)
 	}
-	return text
+	return withCheatsWritten(t, text)
+}
+
+// cheatMark matches a test's mark of a face-turning move to write into the
+// site's game: `    #cheat palm uses=3 skill=stealth`, the uses and the skill left
+// out when there is no limit and for the default (sleight of hand).
+var cheatMark = regexp.MustCompile(`(?m)^    #cheat ([a-z]+)(?: uses=(\d+))?(?: skill=([a-z-]+))?\n`)
+
+// withCheatsWritten writes each marked face-turning move into the fixture's
+// game as an author writes one (spelling page, section 4): the move in the
+// step's list, the score that counts its uses, and the move itself, which asks
+// its skill and pays one use. The game's other places are the fixture's own. A
+// site with no mark is the game written without a palm, as it is.
+func withCheatsWritten(t *testing.T, text string) string {
+	t.Helper()
+	for _, m := range cheatMark.FindAllStringSubmatch(text, -1) {
+		name, uses, skill := m[1], m[2], m[3]
+		if skill == "" {
+			skill = "sleight-of-hand"
+		}
+		list := regexp.MustCompile(`(moves: \[roll, show, keep, watch[a-z, ]*)\]`)
+		require.Regexp(t, list, text)
+		text = list.ReplaceAllString(text, "${1}, "+name+"]")
+		move := "      " + name + ":\n        when:\n          - { place: cup, empty: false }\n"
+		if uses != "" {
+			const watchScore = "      watch:     { perPlayer: true, perHand: true }\n"
+			require.Contains(t, text, watchScore)
+			text = strings.Replace(text, watchScore, watchScore+"      "+name+"-uses: { perPlayer: true, perHand: true, start: "+uses+" }\n", 1)
+			move += "          - { score: " + name + "-uses, reaches: 1 }\n"
+		}
+		move += "        does: { turn: cup, pick: any }\n        asks: { skill: " + skill + " }\n"
+		if uses != "" {
+			move += "        pays: { " + name + "-uses: 1 }\n"
+		}
+		const watchMove = "      watch:\n        oncePerHand: true\n        asks: { skill: perception }\n        sets: watch\n"
+		require.Contains(t, text, watchMove)
+		text = strings.Replace(text, watchMove, watchMove+move, 1)
+	}
+
+	return cheatMark.ReplaceAllString(text, "")
 }
 
 // launchTableScene launches the site (with its replacements) for alice and
@@ -421,17 +461,32 @@ func TestLaunchHoldsTheTables(t *testing.T) {
 	require.Len(t, tables, 2)
 	require.Equal(t, "far-table", tables[1].Settings.ID)
 
-	require.Equal(t, tableplay.Settings{
-		ID: messHall, Name: "The mess hall table", Stake: currency.FromCopper(20),
-		Seats: []tableplay.GuardSeat{
-			{Member: "guard-1", Purse: currency.FromCopper(300)},
-			{Member: "guard-2", Purse: currency.FromCopper(300)},
-		},
-		Game: tableplay.Game{
-			ID: "ladys-favor", Name: "Lady's Favor", Slots: []string{"Wish", "Wager", "Leap", "Favor", "Fortune"},
-			Rules: tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true},
-		},
-	}, tables[0].Settings)
+	settings := tables[0].Settings
+	require.Equal(t, messHall, settings.ID)
+	require.Equal(t, "The mess hall table", settings.Name)
+	require.Equal(t, currency.FromCopper(20), settings.Stake)
+	require.Equal(t, []tableplay.GuardSeat{
+		{Member: "guard-1", Purse: currency.FromCopper(300)},
+		{Member: "guard-2", Purse: currency.FromCopper(300)},
+	}, settings.Seats)
+	require.Empty(t, settings.Cheats, "a table plays its game as written: it lists no cheat")
+	// The game is the written game, saved in the form the table plays it from, with
+	// what its cup rules read off it.
+	require.True(t, settings.Game.Cup)
+	require.NotNil(t, settings.Game.Authored)
+	// What only the written game holds: the die's faces with their values (a 3 is
+	// worth nothing), and the keep move that sends the rest back to the pile.
+	require.Len(t, settings.Game.Authored.Pieces.Sources, 1)
+	var values []int
+	for _, face := range settings.Game.Authored.Pieces.Sources[0].Faces {
+		values = append(values, face.Value)
+	}
+	require.Equal(t, []int{1, 2, 0, 4, 5, 6}, values)
+	require.Equal(t, "unrolled", settings.Game.Authored.Verbs[2].Rest, "the keep's rest goes back to the pile")
+	require.Equal(t, "ladys-favor", settings.Game.ID)
+	require.Equal(t, "Lady's Favor", settings.Game.Name)
+	require.Equal(t, []string{"Wish", "Wager", "Leap", "Favor", "Fortune"}, settings.Game.Slots)
+	require.Equal(t, tablegame.Rules{Dice: 5, Sides: 6, KeepAtLeast: 1, FaceScores: []int{1, 2, 0, 4, 5, 6}, Low: true}, settings.Game.Rules)
 	require.Equal(t, map[string]int{"guard-1": 300, "guard-2": 300}, s.purses())
 	require.Equal(t, "guard-1", string(tables[0].Button))
 

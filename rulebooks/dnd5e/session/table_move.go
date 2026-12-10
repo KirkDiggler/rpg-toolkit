@@ -396,12 +396,13 @@ func viewWithPurses(
 // longer reads: it carries a key only an older table wrote (its guards' coin
 // under `purses`, its table, the old record of watches and turns), or its game
 // was dealt before the table counted each seat's rolls or kept each seat's mark
-// to watch the next hand. Such a
+// to watch the next hand, or its game is in the old dice shape (the settings, no
+// written game: a table is set up again from the site). Such a
 // sitting is refused by name, never migrated (a hand in progress could not be
 // carried over) and never reset (that would hide lost coin); every other part
 // of the run works.
 func fromBeforeTheChange(sitting tableplay.SittingData) bool {
-	return len(sitting.Purses) > 0 || len(sitting.Table) > 0 ||
+	return sitting.Settings.Game.Authored == nil || len(sitting.Purses) > 0 || len(sitting.Table) > 0 ||
 		len(sitting.OldWatch) > 0 || len(sitting.OldTurns) > 0 || len(sitting.OldTurned) > 0 ||
 		dealtBeforeRollsWereCounted(sitting) || dealtBeforeTheMarkWasKept(sitting)
 }

@@ -5,13 +5,13 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"sort"
 	"strings"
 
-	"github.com/KirkDiggler/rpg-toolkit/play/tablegame"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
@@ -558,8 +558,8 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 		if err != nil {
 			return nil, fmt.Errorf("%w: table %q stake %q: %v", ErrUnknownContent, table.ID, table.Stake, err)
 		}
-		if table.Pay != "pot" {
-			return nil, fmt.Errorf("table %q pays %q, and only the pot is built: %w", table.ID, table.Pay, ErrInvalidWorld)
+		if table.Payout != "pot" {
+			return nil, fmt.Errorf("table %q pays %q, and only the pot is built: %w", table.ID, table.Payout, ErrInvalidWorld)
 		}
 		game, err := gameOf(table)
 		if err != nil {
@@ -579,8 +579,8 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 		}
 		settings := tableplay.Settings{
 			ID: table.ID, Name: table.Name, Stake: stake, Seats: seats,
-			Cheats: slices.Clone(table.Cheats), Sharing: table.Sharing, CaughtTopic: table.CaughtTopic,
-			Game: game,
+			Sharing: table.Sharing, CaughtTopic: table.CaughtTopic,
+			Game: game, // a table plays its game as written: it lists no cheat
 		}
 		made, err := tableplay.NewSitting(ctx, &tableplay.NewSittingInput{Settings: settings, Host: readHost()})
 		if err != nil {
@@ -605,8 +605,8 @@ func seatPurses(tables []tableplay.SittingData) map[string]int {
 	return out
 }
 
-// gameOf is the rulebook's game a compiled table plays: its rules, its cheats
-// and the beat of its roll. The word `wins` is read here, by the host.
+// gameOf is the rulebook's game a compiled table plays: the built-in game its site
+// names, or the game its author wrote in keys.
 func gameOf(table dungeonspec.CompiledGameTable) (tableplay.Game, error) {
 	// A BUILT-IN GAME is the toolkit's, by its word (placeholder, rpg-project#1658):
 	// its failed drink gives the status the site names. The table's own id and
@@ -624,39 +624,22 @@ func gameOf(table dungeonspec.CompiledGameTable) (tableplay.Game, error) {
 
 		return built, nil
 	}
-	var low bool
-	switch table.Game.Wins {
-	case "low":
-		low = true
-	case "high":
-	default:
-		return tableplay.Game{}, fmt.Errorf("table %q: game %q wins %q: %w", table.ID, table.Game.ID, table.Game.Wins, ErrInvalidWorld)
+	// A WRITTEN GAME is the author's keys, as the site compiled them: the table
+	// reads them as JSON, because the rulebook's table package imports no
+	// compiler, and judges what it can play (rpg-project#1681).
+	if table.Game.Written == nil {
+		return tableplay.Game{}, fmt.Errorf("table %q: game %q writes no game: %w", table.ID, table.Game.ID, ErrInvalidWorld)
 	}
-	cheats := make([]tableplay.Cheat, 0, len(table.Game.Cheats))
-	for _, cheat := range table.Game.Cheats {
-		cheats = append(cheats, tableplay.Cheat{
-			Name: cheat.Name, Kind: cheat.Kind, Skill: cheat.Skill, UsesPerHand: cheat.UsesPerHand,
-		})
+	raw, err := json.Marshal(table.Game.Written)
+	if err != nil {
+		return tableplay.Game{}, fmt.Errorf("table %q: game %q: %w: %v", table.ID, table.Game.ID, ErrInvalidWorld, err)
 	}
-
-	return tableplay.Game{
-		ID: table.Game.ID, Name: table.Game.Name, Slots: slices.Clone(table.Game.Slots),
-		RollBeatSeconds: table.Game.RollBeatSeconds, Cheats: nilIfNoCheats(cheats),
-		Rules: tablegame.Rules{
-			Dice: table.Game.Dice, Sides: table.Game.Sides, KeepAtLeast: table.Game.KeepAtLeast,
-			FaceScores: slices.Clone(table.Game.FaceScores), Low: low,
-		},
-	}, nil
-}
-
-// nilIfNoCheats keeps a game that defines no cheat exactly as it was before
-// cheats existed: no empty list in the stored sitting.
-func nilIfNoCheats(cheats []tableplay.Cheat) []tableplay.Cheat {
-	if len(cheats) == 0 {
-		return nil
+	built, err := tableplay.WrittenGame(&tableplay.WrittenGameInput{ID: table.Game.ID, Name: table.Game.Name, Written: raw})
+	if err != nil {
+		return tableplay.Game{}, fmt.Errorf("table %q: game %q: %w: %v", table.ID, table.Game.ID, ErrInvalidWorld, err)
 	}
 
-	return cheats
+	return built, nil
 }
 
 // gameStatusesOf is the statuses the site's games give, each once in the order
@@ -665,13 +648,24 @@ func nilIfNoCheats(cheats []tableplay.Cheat) []tableplay.Cheat {
 func gameStatusesOf(tables []dungeonspec.CompiledGameTable) []encounter.StatusGrant {
 	var out []encounter.StatusGrant
 	seen := map[string]bool{}
-	for _, table := range tables {
-		gives := table.Game.Gives
-		if gives == nil || seen[gives.ID] {
-			continue
+	add := func(id string, block []byte) {
+		if seen[id] {
+			return
 		}
-		seen[gives.ID] = true
-		out = append(out, encounter.StatusGrant{ID: gives.ID, Status: slices.Clone(gives.Status)})
+		seen[id] = true
+		out = append(out, encounter.StatusGrant{ID: id, Status: slices.Clone(block)})
+	}
+	for _, table := range tables {
+		if gives := table.Game.Gives; gives != nil {
+			add(gives.ID, gives.Status)
+		}
+		if written := table.Game.Written; written != nil {
+			for _, effect := range written.On {
+				if effect.Give != nil {
+					add(effect.Give.Status, effect.Give.Block)
+				}
+			}
+		}
 	}
 
 	return out

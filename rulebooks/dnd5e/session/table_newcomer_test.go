@@ -64,8 +64,8 @@ func TestANewcomerWhoLeavesLosesTheMark(t *testing.T) {
 
 // twoCheats is a site whose game defines two face-turning cheats and whose table allows both.
 const (
-	twoCheatGames = "    wins: low\n    cheats:\n      - {name: palm, kind: turn}\n      - {name: swap, kind: turn}\n"
-	twoCheatTable = "    stake: \"2 sp\"\n    cheats: [palm, swap]\n"
+	twoCheatGames = "    tie: split\n    #cheat palm\n    #cheat swap\n"
+	twoCheatTable = "    stake: \"2 sp\"\n"
 )
 
 func TestATwoCheatTableOffersBothFaceTurningMovesByNameAndAcceptsEach(t *testing.T) {
@@ -87,7 +87,7 @@ func TestATwoCheatTableOffersBothFaceTurningMovesByNameAndAcceptsEach(t *testing
 }
 
 // two limits: palm may be turned 3 times a hand, swap once (placeholders).
-const limitedCheats = "    wins: low\n    cheats:\n      - {name: palm, kind: turn, usesPerHand: 3}\n      - {name: swap, kind: turn, usesPerHand: 2}\n"
+const limitedCheats = "    tie: split\n    #cheat palm uses=3\n    #cheat swap uses=2\n"
 
 func (s *tableScene) turnBy(member, cheat string, index, face int) (*session.TableMoveOutput, error) {
 	return s.mgr.TableMove(context.Background(), &session.TableMoveInput{
