@@ -23,15 +23,18 @@ import (
 // The refusals TableMove and Tables give before any table verb runs: the
 // shape of the ask, who may ask, and what a table that cannot be played is.
 const (
-	wordsNoTableNamed      = "No table was named."
-	wordsNoTimeForTheMove  = "The table has no time for this move."
-	wordsNotATableMove     = "That is not a move a table accepts."
-	wordsPicksOnlyOnAKeep  = "Dice can only be picked when keeping."
-	wordsOnlyPlayersMove   = "Only a player of this run can move at a table."
-	wordsNoSuchTable       = "There is no such table in this run."
-	wordsTooFarToSit       = "You are too far from the table's guards to sit down."
-	wordsGuardsOutOfReach  = "The table's guards cannot be reached right now"
-	wordsTableCannotBeUsed = "This table is in a state it cannot be played from"
+	wordsNoTableNamed     = "No table was named."
+	wordsNoTimeForTheMove = "The table has no time for this move."
+	wordsNotATableMove    = "That is not a move a table accepts."
+	wordsPicksOnlyOnAKeep = "Dice can only be picked when keeping."
+	// A game's own move is made by name, and only a play carries one.
+	wordsMoveNameOnlyOnAPlay = "A move's name goes only with playing the game's own move."
+	wordsNoMoveNamed         = "No move of the game was named."
+	wordsOnlyPlayersMove     = "Only a player of this run can move at a table."
+	wordsNoSuchTable         = "There is no such table in this run."
+	wordsTooFarToSit         = "You are too far from the table's guards to sit down."
+	wordsGuardsOutOfReach    = "The table's guards cannot be reached right now"
+	wordsTableCannotBeUsed   = "This table is in a state it cannot be played from"
 	// wordsHandCalledOffByAFight is what every seat is told when a fight that
 	// includes a seated creature calls the hand in progress off, and
 	// wordsNoDealInAFight what a deal is refused with while one is in a fight.

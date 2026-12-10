@@ -336,14 +336,17 @@ func (m *Manager) NewTableCheckerForTest(ctx context.Context, sessionID string) 
 	return seams.host, nil
 }
 
-// PlayForTest is a seat's move of an authored game (tableplay.Play) through the
-// session's real commit path: the same lock, scope, wallets, record, sheets and
+// PlayForTest is a seat's move of an authored game through the production entry
+// (TableMove with the play kind; it was the test-only path before S19f): the same lock, scope, wallets, record, sheets and
 // commit as a table move, with the same seams. It exists because the general
 // "play a move by name" entry is a later slice's (S19f, rpg-project#1648), and
 // this slice's save and status seams are proven through the verb that calls them.
 // in.Kind is ignored; the move is the game's own word.
 func (m *Manager) PlayForTest(ctx context.Context, in *TableMoveInput, move string) (*TableMoveOutput, error) {
-	return m.PlayWithHostForTest(ctx, in, move, nil)
+	moved := *in
+	moved.Kind, moved.Move = TableMovePlay, move
+
+	return m.TableMove(ctx, &moved)
 }
 
 // PlayWithHostForTest is [Manager.PlayForTest] with the host the verb is handed

@@ -219,6 +219,10 @@ func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableV
 		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, wordsNotATableMove))
 	case len(in.Picks) > 0 && in.Kind != TableMoveKeep:
 		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, wordsPicksOnlyOnAKeep))
+	case in.Move != "" && in.Kind != TableMovePlay:
+		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, wordsMoveNameOnlyOnAPlay))
+	case in.Kind == TableMovePlay && in.Move == "":
+		return nil, fmt.Errorf("table move: %w", tableRefusal(ErrBadTableMove, wordsNoMoveNamed))
 	}
 
 	scope, err := m.openForChangeBy(ctx, "table_move", in.Session, in.Member)
@@ -435,7 +439,7 @@ func dealtBeforeRollsWereCounted(sitting tableplay.SittingData) bool {
 // needsATime is whether a move is judged by, or stamps, the host's clock.
 func needsATime(kind TableMoveKind) bool {
 	switch kind {
-	case TableMoveRoll, TableMoveShow, TableMoveDeal, TableMoveKeep, TableMoveLeave, TableMovePlayOn:
+	case TableMoveRoll, TableMoveShow, TableMoveDeal, TableMoveKeep, TableMoveLeave, TableMovePlayOn, TableMovePlay:
 		return true
 	}
 	return false
@@ -445,7 +449,7 @@ func needsATime(kind TableMoveKind) bool {
 func knownTableMove(kind TableMoveKind) bool {
 	switch kind {
 	case TableMoveSit, TableMoveLeave, TableMoveSitOut, TableMoveSitIn,
-		TableMoveDeal, TableMoveRoll, TableMoveKeep, TableMoveShow, TableMoveWatch, TableMoveTurn, TableMovePlayOn:
+		TableMoveDeal, TableMoveRoll, TableMoveKeep, TableMoveShow, TableMoveWatch, TableMoveTurn, TableMovePlayOn, TableMovePlay:
 		return true
 	}
 	return false
@@ -565,6 +569,16 @@ func (m *Manager) playTableMove(
 		if o, err = tableplay.Keep(ctx, &tableplay.KeepInput{
 			Data: sitting, Member: in.Member, Picks: in.Picks, Roller: dice, At: in.At, Teller: teller,
 			Host: host,
+		}); err == nil {
+			data, steps, wallets, faults = o.Data, o.Steps, o.Wallets, o.Faults
+		}
+	case TableMovePlay:
+		// A GAME'S OWN MOVE, BY THE NAME THE TABLE OFFERED IT: the one generic kind.
+		// tableplay refuses a name that is not offered to this member now (never the
+		// client's word for it), before anything is rolled.
+		var o *tableplay.PlayOutput
+		if o, err = tableplay.Play(ctx, &tableplay.PlayInput{
+			Data: sitting, Member: in.Member, Move: in.Move, At: in.At, Teller: teller, Host: host,
 		}); err == nil {
 			data, steps, wallets, faults = o.Data, o.Steps, o.Wallets, o.Faults
 		}
