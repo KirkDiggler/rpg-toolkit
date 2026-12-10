@@ -16,3 +16,4 @@ The fight ends for Alice.
   Bob holds: nothing.
 
 (At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)

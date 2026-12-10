@@ -7,19 +7,21 @@ Alice is given Shaken.
     Shaken. Contributes its configured effects under one linked application.
   Bob holds: nothing.
 Alice is hurt for 5.
-  Alice has 15 hit points left.
+  (The bench says: Alice has 15 hit points left.)
   Alice holds:
     Shaken. Contributes its configured effects under one linked application.
   Bob holds: nothing.
 Alice is hurt for 10.
-  Alice has 5 hit points left.
+  (The bench says: Alice has 5 hit points left.)
   Alice holds:
     Shaken. Contributes its configured effects under one linked application.
   Bob holds: nothing.
 Alice is hurt for 5.
-  Alice has 0 hit points left.
+  (The bench says: Alice has 0 hit points left.)
   Shaken ends on Alice: dropped to zero.
   Alice holds: nothing.
   Bob holds: nothing.
 
 (At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(The bench keeps the hit points and decides when a hit is the last one; in the game, resolution applies the damage and says so.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)

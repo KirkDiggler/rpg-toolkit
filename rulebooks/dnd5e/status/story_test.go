@@ -59,6 +59,9 @@ type bench struct {
 	apps     map[string]string // application id by holder and status name
 	gave     int
 	removals []dndevents.ConditionRemovedEvent
+	// keptHP and merged are facts the bench keeps itself; a story that used
+	// either says so in its closing lines.
+	keptHP, merged bool
 }
 
 // holders are the two people every story is about.
@@ -147,10 +150,12 @@ func (b *bench) told() {
 		name, ok := b.known[addressKey(e.Address())]
 		require.True(b.t, ok, "an ending the story cannot name")
 		line := fmt.Sprintf("%s ends on %s: %s.", name, b.ids[e.MemberID], plain(e.Reason))
-		if !seen[line] {
-			seen[line] = true
-			b.say(1, "%s", line)
+		if seen[line] {
+			b.merged = true
+			continue
 		}
+		seen[line] = true
+		b.say(1, "%s", line)
 	}
 	b.removals = nil
 	for _, name := range holders {
@@ -200,12 +205,20 @@ func runStory(t *testing.T, name, title string, steps ...step) {
 	}
 	b.say(0, "")
 	b.say(0, "%s", storyEnd)
+	if b.keptHP {
+		b.say(0, "(The bench keeps the hit points and decides when a hit is the last one; in the game, resolution applies the damage and says so.)")
+	}
+	if b.merged {
+		b.say(0, "(The bench tells an ending once when the rules end both records of one giving with the same reason.)")
+	}
 	got := b.story.String()
+	require.NotEmpty(t, got, "a story is never empty")
 	for _, banned := range []string{"_", "{", "}", "[", "]"} {
 		require.NotContains(t, got, banned, "a story is plain words")
 	}
 	path := storyFile(name)
 	if *update {
+		// got is known to be non-empty above: an empty story is never written.
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 		require.NoError(t, os.WriteFile(path, []byte(got), 0o644))
 		return
@@ -369,7 +382,8 @@ func hurt(who string, amount int) step {
 		after := max(before-amount, 0)
 		b.hp[who] = after
 		b.say(0, "%s is hurt for %d.", who, amount)
-		b.say(1, "%s has %d hit points left.", who, after)
+		b.keptHP = true
+		b.say(1, "(The bench says: %s has %d hit points left.)", who, after)
 		b.publish(dndevents.DamageTakenTopic.On(b.bus).Publish(b.ctx, &dndevents.DamageTakenEvent{
 			MemberID: b.sheets[who].GetID(), Amount: amount, DroppedToZero: before > 0 && after == 0}))
 		b.told()
