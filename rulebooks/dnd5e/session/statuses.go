@@ -870,7 +870,9 @@ type CoinsRefusal struct {
 // site's content, asked without launching anything, so a studio's save can
 // refuse what a launch would. Today it is every status a line of the site
 // can give, compiled with the rules ([status.Compile]); a status the rules
-// refuse is one [StatusRefusal], in status id order. A status that
+// refuse is one [StatusRefusal], in status id order. A status only a game gives
+// (a built-in game's `gives:`, a written game's `on[].give`) is read too, its
+// path `games.<game>.<status>`. A status that
 // compiles is then asked about the place each of its `relocate` pieces names:
 // one that is no region of the site (the compiled field's regions) is one more
 // [StatusRefusal] for that status, `when_given[N].relocate: "<text>" is not a
@@ -891,6 +893,24 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 	}
 	out := &CheckContentOutput{}
 	grants := siteStatusGrants(in.Dungeon)
+	// THE STATUSES A GAME GIVES are read by the same check, as a line's are: the
+	// one reading of what a game gives is [gameStatusesOf]. A status a line also
+	// gives is the same status (one id, one body), so the line's stands.
+	paths := map[string]string{}
+	for _, given := range gameStatusesOf(in.Dungeon.GameTables) {
+		if _, byLine := grants[given.ID]; byLine {
+			continue
+		}
+		grants[given.ID] = given
+		paths[given.ID] = "games." + gameGiving(in.Dungeon.GameTables, given.ID) + "." + given.ID
+	}
+	pathOf := func(id string) string {
+		if path, ok := paths[id]; ok {
+			return path
+		}
+
+		return "statuses." + id
+	}
 	// The regions of the site are the ids the compiled field lists
 	// ([dungeonspec.Compiled].Field.Regions, each an [encounter.RegionInput]).
 	regions := map[string]bool{}
@@ -904,20 +924,20 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 		// the one place every launch and every studio save asks, whether or not
 		// the loader was handed the rulebook's names.
 		if readableConditions[id] {
-			out.Refusals = append(out.Refusals, StatusRefusal{StatusID: id, Path: "statuses." + id,
+			out.Refusals = append(out.Refusals, StatusRefusal{StatusID: id, Path: pathOf(id),
 				Message: fmt.Sprintf("`%s` is a condition of the rules; a site's own status needs another id", id)})
 			continue
 		}
 		compiled, err := status.Compile(&status.CompileInput{ID: id, Status: grants[id].Status, Until: untilOf(grants[id].Until)})
 		if err != nil {
-			out.Refusals = append(out.Refusals, StatusRefusal{StatusID: id, Path: "statuses." + id, Message: err.Error()})
+			out.Refusals = append(out.Refusals, StatusRefusal{StatusID: id, Path: pathOf(id), Message: err.Error()})
 			continue
 		}
 		// Only a status that compiles is asked about its places: the rules
 		// know none, so the site is the one that says which exist.
 		for i, act := range compiled.WhenGiven {
 			if act.Kind == status.WhenGivenRelocate && !regions[act.Text] {
-				out.Refusals = append(out.Refusals, StatusRefusal{StatusID: id, Path: "statuses." + id,
+				out.Refusals = append(out.Refusals, StatusRefusal{StatusID: id, Path: pathOf(id),
 					Message: fmt.Sprintf("when_given[%d].relocate: %q is not a region of this site", i, act.Text)})
 			}
 		}
@@ -1010,6 +1030,25 @@ func siteActivations(dungeon *dungeonspec.Compiled) []string {
 		visit(v.Interface().(encounter.Answer))
 	})
 	return slices.Sorted(maps.Keys(words))
+}
+
+// gameGiving is the id of the first game that gives the status: the name a
+// refusal's path says. gameStatusesOf finds what is given; this finds who gives it.
+func gameGiving(tables []dungeonspec.CompiledGameTable, status string) string {
+	for _, table := range tables {
+		if gives := table.Game.Gives; gives != nil && gives.ID == status {
+			return table.Game.ID
+		}
+		if written := table.Game.Written; written != nil {
+			for _, effect := range written.On {
+				if effect.Give != nil && effect.Give.Status == status {
+					return table.Game.ID
+				}
+			}
+		}
+	}
+
+	return ""
 }
 
 // siteStatusGrants is every status any line of the compiled site can give,
