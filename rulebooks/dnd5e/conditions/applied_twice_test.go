@@ -88,6 +88,9 @@ func (s *AppliedTwiceSuite) fixtures() map[string]func() dnd5eEvents.ConditionBe
 		refs.Conditions.Baned().String(): func() dnd5eEvents.ConditionBehavior {
 			return s.namedPayload(refs.Conditions.Baned().String(), "cultist", refs.Spells.Bane().String())
 		},
+		refs.Conditions.Poisoned().String(): func() dnd5eEvents.ConditionBehavior {
+			return s.namedPayload(refs.Conditions.Poisoned().String(), "viper", "site:givers:poison")
+		},
 		refs.Conditions.Inspired().String(): func() dnd5eEvents.ConditionBehavior {
 			return conditions.NewInspiredCondition(id, "bard", "")
 		},

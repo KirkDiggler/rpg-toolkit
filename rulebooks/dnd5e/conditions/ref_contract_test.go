@@ -27,6 +27,12 @@ func refContractTable() map[string]dnd5eEvents.ConditionBehavior {
 	if err != nil {
 		panic(err)
 	}
+	poisoned, err := namedFixture(namedFixtureInput{Ref: refs.Conditions.Poisoned(),
+		MemberID: "m1", SourceID: "viper-1", SourceRef: &core.Ref{Module: "site", Type: "givers", ID: "poison"},
+	})
+	if err != nil {
+		panic(err)
+	}
 	commanded, err := NewCommandedCondition("m1", "", "bard-1", "flee", 1)
 	if err != nil {
 		panic(err)
@@ -114,6 +120,7 @@ func refContractTable() map[string]dnd5eEvents.ConditionBehavior {
 		"commanded":                              commanded,
 		"true_strike":                            NewTrueStrikeCondition("m1", "goblin-1", ""),
 		"baned":                                  baned,
+		"poisoned":                               poisoned,
 		"blessed":                                blessed,
 		"guided":                                 guided,
 		"resistance":                             resistance,

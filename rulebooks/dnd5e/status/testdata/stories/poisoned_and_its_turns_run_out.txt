@@ -1,0 +1,23 @@
+The rulebook's Poisoned, given to Alice for 3 of her turns: it ends when her turns run out.
+
+Alice is given Poisoned for 3 of Alice's turns.
+  It counts its own turn ends: 3.
+  Alice holds:
+    Poisoned: disadvantage on attacks; disadvantage on checks. Ends after 3 of its holder's turns, or when its holder is given antidote. 3 of its holder's turns left.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Poisoned: disadvantage on attacks; disadvantage on checks. Ends after 3 of its holder's turns, or when its holder is given antidote. 2 of its holder's turns left.
+  Bob holds: nothing.
+Alice's turn ends.
+  Alice holds:
+    Poisoned: disadvantage on attacks; disadvantage on checks. Ends after 3 of its holder's turns, or when its holder is given antidote. 1 of its holder's turns left.
+  Bob holds: nothing.
+Alice's turn ends.
+  Poisoned ends on Alice: its turns ran out.
+  Alice holds: nothing.
+  Bob holds: nothing.
+
+(At the rules level: the bench gives the status and raises its events as the game's resolution does.)
+(When one member holds both records of a giving, the bench tells the recipient's ending, and leaves out that the giving's own record ends when its last recipient leaves.)
+(The bench tells an ending once when the rules end both records of one giving with the same reason.)

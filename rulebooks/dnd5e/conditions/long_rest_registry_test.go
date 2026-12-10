@@ -386,6 +386,16 @@ var longRestCases = map[string]longRestCase{
 		outcome:          longRestRemove,
 		removalReason:    "rest",
 	},
+	// Poisoned holds no length and no rest ending of its own: its giver says how
+	// long it lasts, so a rest alone leaves it.
+	refs.Conditions.Poisoned().String(): {
+		data:                  namedBlobForTest(namedFixtureInput{Ref: refs.Conditions.Poisoned(), MemberID: "member-1", SourceID: "viper-1", SourceRef: &core.Ref{Module: "site", Type: "givers", ID: "poison"}}),
+		expectedApplicationID: "application:viper-1",
+		ownerID:               "member-1",
+		expectedRef:           refs.Conditions.Poisoned(),
+		expectedSourceID:      "viper-1",
+		outcome:               longRestRetain,
+	},
 	refs.Conditions.BladeWard().String(): {
 		data: json.RawMessage(`{
 			"ref":{"module":"dnd5e","type":"conditions","id":"blade_ward"},
