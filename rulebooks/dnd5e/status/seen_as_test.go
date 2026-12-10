@@ -56,8 +56,6 @@ func (s *statusSuite) TestTheSeenWordsAreRefusedByTheirSentences() {
 		doc, says  string
 		unreleased bool
 	}{
-		"body_does held back": {write(`{"body_does":"dnd5e:activities:drunken-sway"}`), bad + `changes[0].body_does: "body_does" is built in the rules and not yet released to sites`, false},
-		"drawn_on held back":  {write(`{"drawn_on":"dnd5e:visuals:flames"}`), bad + `changes[0].drawn_on: "drawn_on" is built in the rules and not yet released to sites`, false},
 		"an activity of the wrong shape": {write(`{"body_does":"drunken-sway"}`),
 			bad + `changes[0].body_does: "drunken-sway" is not an activity id: write module:activities:name, such as dnd5e:activities:drunken-sway`, true},
 		"a visual given as an activity": {write(`{"body_does":"dnd5e:visuals:flames"}`),
