@@ -5,6 +5,7 @@ package tableplay_test
 
 import (
 	"encoding/json"
+	"regexp"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -186,13 +187,10 @@ func TestAnOlderContestSaveLoadsWithNoClosingScores(t *testing.T) {
 	require.NotEmpty(t, data.Results[0].Scores, "positive first: a result written now holds scores")
 	raw, err := json.Marshal(data)
 	require.NoError(t, err)
-	var generic map[string]any
-	require.NoError(t, json.Unmarshal(raw, &generic))
-	for _, r := range generic["results"].([]any) {
-		delete(r.(map[string]any), "scores")
-	}
-	old, err := json.Marshal(generic)
-	require.NoError(t, err)
+	// a result written before it held scores has no such key at all.
+	old := regexp.MustCompile(`,"scores":\[(\{"name":"[^"]*",("member":"[^"]*",)?"value":-?\d+\},?)+\]`).ReplaceAll(raw, nil)
+	require.NotEqual(t, string(raw), string(old), "positive first: the key was there to remove")
+	require.Contains(t, string(old), `"scores"`, "the game's own definition of its scores stays")
 	var back tableplay.SittingData
 	require.NoError(t, json.Unmarshal(old, &back))
 	v, err := tableplay.ViewOf(back, allKinds)
