@@ -130,6 +130,39 @@ func (n *endedNames) statusName(address dnd5eEvents.ConditionAddress) (string, e
 		address.MemberID, address.SourceID)
 }
 
+// followUpIdentity names a save's asker the same way an ending is named.
+// The question carries the content ref, not the linked condition's machinery
+// ref. The holder's entry supplies the name, using the interaction's heard
+// names if that entry has already ended.
+func followUpIdentity(
+	cast *Participants, owner dnd5eEvents.ConditionAddress, source *core.Ref,
+) (encounter.SpellIdentity, error) {
+	linked := owner.ConditionRef == refs.Conditions.LinkedEffects().String()
+	var names *endedNames
+	if linked {
+		if endedHere(cast, owner) {
+			names = cast.heard.names
+		} else {
+			var err error
+			names, err = readEndedNames(cast)
+			if err != nil {
+				return encounter.SpellIdentity{}, err
+			}
+		}
+	}
+	ref, name, err := names.identity(owner)
+	if err != nil {
+		return encounter.SpellIdentity{}, err
+	}
+	if source != nil {
+		ref = source.String()
+	} else if linked {
+		ref = ""
+	}
+
+	return encounter.SpellIdentity{Ref: ref, Name: name}, nil
+}
+
 // endedHere is whether the linked status at address has already ended inside
 // this interaction: its removal was heard on the interaction's bus. A status
 // that was never held, or that merely cannot be named, is not "ended here":

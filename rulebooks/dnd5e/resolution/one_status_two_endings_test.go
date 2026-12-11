@@ -135,6 +135,16 @@ func (s *GiveStatusTestSuite) TestASaveOnAStatusDamageEndsIsToldOnceWhenItFails(
 	s.Empty(out.ConcentrationBreaks, "it is no concentration")
 }
 
+func (s *GiveStatusTestSuite) TestFollowUpNamesStatusThatAlreadyEndedInsideTheHit() {
+	fixtures := s.fixtures()
+	_, out := s.bardIsBitten(fixtures, tranceHeldByDamageOrSave, failsEverySave)
+
+	rolls := s.struckBy(out).FollowUps
+	s.Require().Len(rolls, 1)
+	s.toldOnEachHolder(out.Ended)
+	s.Equal(encounter.SpellIdentity{Ref: "site:statuses:trance", Name: "Trance"}, rolls[0].Source)
+}
+
 // songDCForTrance is the difficulty the trance's save writes for itself.
 const songDCForTrance = 13
 
