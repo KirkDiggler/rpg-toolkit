@@ -199,10 +199,13 @@ const (
 	// by weight and temperament, and the face decides. The default.
 	MethodRoll Method = "roll"
 
-	// MethodFirst is the first eligible row in authored order, and no die is
-	// rolled at the list's own level. A row's weight and the creature's
-	// temperament do not enter into it; what makes a row eligible (its `when`
-	// holding and the creature affording it) is judged exactly as for roll.
+	// MethodFirst is the first eligible row in authored order whose share is
+	// positive, and no die is rolled at the list's own level. A share of zero
+	// means never, under any method: a weight of 0 or a temperament factor of
+	// 0 keeps a row out. Past that, weight and temperament order and weigh
+	// nothing here. Eligibility (its `when` holding, the creature affording
+	// it) is judged exactly as for roll, and a list with no positive share
+	// answers exactly what roll answers for a zero total.
 	MethodFirst Method = "first"
 )
 
@@ -230,7 +233,7 @@ func (m Method) named() Method {
 //
 // HOW A LIST SELECTS IS NOT IN THE TABLE. A Table is a map of rows and has no
 // home for a fact about a whole list; the method of a list travels beside the
-// table, by key ([PickInput.Method], [InstanceSpec.Selects]), so no row has
+// table, by key ([PickInput.Method], [ComposerConfig.Selects]), so no row has
 // to carry a fact that belongs to the list.
 //
 // LAYERED, AND THE NEAREST LAYER THAT NAMES A KEY WINS WHOLESALE ([Layer],
@@ -1938,8 +1941,9 @@ type PickInput struct {
 	// board this module does not have. See [Facts].
 	Facts Facts
 
-	// Die is what the roll is made on. REQUIRED once anything is eligible;
-	// [ErrNoDie] otherwise.
+	// Die is what the roll is made on. REQUIRED once anything is eligible
+	// under [MethodRoll]; under [MethodFirst] only when the pick descends
+	// into a nested group, which still rolls. [ErrNoDie] otherwise.
 	Die Die
 
 	// Judge answers for a host row ([Answer.Host]): whether it is open and
@@ -1997,9 +2001,10 @@ func Pick(ctx context.Context, in *PickInput) (*PickOutput, error) {
 
 		return nil, fmt.Errorf("pick %q: %w", key, ErrSilent)
 	}
-	// FIRST NEEDS NO SHARES: an eligible row loaded to nothing by a temperament
-	// is still eligible, and the first eligible row is the answer.
-	if method == MethodRoll && top.of < 1 {
+	// A SHARE OF ZERO MEANS NEVER, UNDER EITHER METHOD: a weight of 0 or a
+	// temperament factor of 0 keeps a row out of the answer. With no positive
+	// share anywhere, first answers exactly what roll does.
+	if top.of < 1 {
 		// Every eligible entry loaded to nothing: an author's weights are
 		// validated above 0, so this is a temperament whose every factor is
 		// zero. A creature that can do nothing at all still had its time, so
@@ -2018,8 +2023,9 @@ func Pick(ctx context.Context, in *PickInput) (*PickOutput, error) {
 		// No die at this level, and none invented: a first list has no roll
 		// and no total. Choose is the shared selection's no-die door.
 		out.Of = 0
+		first := slices.IndexFunc(top.candidates, func(c Candidate) bool { return c.Loaded > 0 })
 		chosen, err := selection.Choose(&selection.ChooseInput{
-			Evaluation: top.pool, ID: strconv.Itoa(top.candidates[0].Entry)})
+			Evaluation: top.pool, ID: strconv.Itoa(top.candidates[first].Entry)})
 		if err != nil {
 			return nil, fmt.Errorf("pick: %q first: %w: %w", key, ErrBadTable, err)
 		}

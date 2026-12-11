@@ -205,3 +205,91 @@ func (s *SelectMethodSuite) TestARestoredComposerSelectsAsTheSavedOneDid() {
 	s.Require().NoError(err)
 	s.Equal(behavior.MethodFirst, out.Pick.Method)
 }
+
+func (s *SelectMethodSuite) TestFirstSkipsARowWhoseTemperamentFactorIsZero() {
+	temper := behavior.Temper{Word: "meek", Profile: behavior.TemperProfile{Attack: 0, Hold: 100}}
+	table := behavior.Table{anEventKey: {
+		{Weight: 1, Attack: &behavior.Selector{Word: behavior.SelectorEnemy}},
+		{Weight: 1, Hold: true},
+	}}
+	out, err := behavior.Pick(context.Background(), &behavior.PickInput{
+		Key: anEventKey, Table: table, Temper: temper, Facts: canAct, Method: behavior.MethodFirst, Die: noDie{s}})
+	s.Require().NoError(err)
+	s.Equal(1, out.Entry, "a zero share means never, so the attack ahead of it is not taken")
+}
+
+func (s *SelectMethodSuite) TestFirstSkipsARowOfWeightZero() {
+	table := behavior.Table{anEventKey: {{Weight: 0, Say: "never"}, {Weight: 1, Say: "open"}}}
+	out, err := behavior.Pick(context.Background(), &behavior.PickInput{
+		Key: anEventKey, Table: table, Method: behavior.MethodFirst, Die: noDie{s}})
+	s.Require().NoError(err)
+	s.Equal(1, out.Entry)
+}
+
+func (s *SelectMethodSuite) TestASoleZeroShareRowGivesFirstWhatRollGives() {
+	temper := behavior.Temper{Word: "meek", Profile: behavior.TemperProfile{Attack: 0, Hold: 100}}
+	for _, key := range []behavior.AnswerKey{anEventKey, behavior.KeyTime} {
+		table := behavior.Table{key: {{Weight: 1, Attack: &behavior.Selector{Word: behavior.SelectorEnemy}}}}
+		var got [2]*behavior.PickOutput
+		var errs [2]error
+		for i, method := range []behavior.Method{behavior.MethodRoll, behavior.MethodFirst} {
+			got[i], errs[i] = behavior.Pick(context.Background(), &behavior.PickInput{
+				Key: key, Table: table, Temper: temper, Facts: canAct, Method: method, Die: noDie{s}})
+		}
+		if key == behavior.KeyTime {
+			s.Require().NoError(errs[0])
+			s.Require().NoError(errs[1])
+			s.True(got[0].Answer.Hold)
+			s.True(got[1].Answer.Hold, "time holds under first as under roll")
+		} else {
+			s.ErrorIs(errs[0], behavior.ErrBadTable)
+			s.ErrorIs(errs[1], behavior.ErrBadTable)
+		}
+	}
+}
+
+func (s *SelectMethodSuite) TestFirstSelectsTheFirstEligibleAfterAnIneligibleRow() {
+	table := behavior.Table{anEventKey: {
+		{Weight: 1, Say: "A needs a sighting", When: []behavior.When{{Enemy: behavior.EnemySeen}}},
+		{Weight: 1, Say: "B"},
+		{Weight: 1, Say: "C"},
+	}}
+	out, err := behavior.Pick(context.Background(), &behavior.PickInput{
+		Key: anEventKey, Table: table, Method: behavior.MethodFirst, Die: noDie{s}})
+	s.Require().NoError(err)
+	s.Equal(1, out.Entry)
+}
+
+func (s *SelectMethodSuite) TestAFirstPickIntoAGroupNeedsADieForTheGroup() {
+	table := behavior.Table{anEventKey: {
+		{Weight: 1, Rows: []behavior.Answer{{Weight: 1, Say: "inner"}}},
+	}}
+	_, err := behavior.Pick(context.Background(), &behavior.PickInput{
+		Key: anEventKey, Table: table, Method: behavior.MethodFirst})
+	s.ErrorIs(err, behavior.ErrNoDie)
+}
+
+func (s *SelectMethodSuite) TestAComposerSavedUnderFirstRefusesToLoadWithoutIt() {
+	spec := compositionSpec("worker", "first work", 1)
+	config := compositionConfig(spec)
+	config.Selects = map[string]map[behavior.AnswerKey]behavior.Method{"worker": {"work": behavior.MethodFirst}}
+	composer, err := behavior.NewComposer(&config)
+	s.Require().NoError(err)
+	data := composer.ToData()
+
+	dropped := compositionConfig(spec)
+	_, err = behavior.LoadComposer(&behavior.LoadComposerInput{Config: dropped, Data: data})
+	s.ErrorIs(err, behavior.ErrBadComposerData)
+}
+
+func (s *SelectMethodSuite) TestARollOnlySelectsKeepsTheDigest() {
+	plain := compositionConfig(compositionSpec("worker", "work", 1))
+	rolling := compositionConfig(compositionSpec("worker", "work", 1))
+	rolling.Selects = map[string]map[behavior.AnswerKey]behavior.Method{"worker": {"work": behavior.MethodRoll}}
+	a, err := behavior.NewComposer(&plain)
+	s.Require().NoError(err)
+	b, err := behavior.NewComposer(&rolling)
+	s.Require().NoError(err)
+	s.Equal(a.ToData().Instances[0].Definition, b.ToData().Instances[0].Definition)
+	s.Equal("38ebab5ccf0b366cdf68a03f9efeb796c86eded4c45d485e06f10820526b2784", b.ToData().Instances[0].Definition)
+}

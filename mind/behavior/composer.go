@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 )
@@ -106,6 +107,7 @@ func NewComposer(in *ComposerConfig) (*Composer, error) {
 				return nil, fmt.Errorf("%w: instance %q selects names absent table %q", ErrBadComposition, spec.ID, key)
 			}
 		}
+		instance.definition = foldSelects(instance.definition, instance.selects)
 		out.byID[spec.ID] = len(out.instances)
 		out.instances = append(out.instances, instance)
 	}
@@ -464,4 +466,23 @@ func copyCompositionValue[T any](value T) (T, error) {
 		return out, err
 	}
 	return out, nil
+}
+
+// foldSelects makes a non-roll method part of the instance's definition, so a
+// saved composer refuses to load under a changed or dropped method. An
+// instance whose lists all roll (or that names none) keeps its digest
+// byte-for-byte: roll is the default and says nothing.
+func foldSelects(definition string, selects map[AnswerKey]Method) string {
+	var folded strings.Builder
+	for _, key := range slices.Sorted(maps.Keys(selects)) {
+		if selects[key].named() != MethodRoll {
+			folded.WriteString(string(key) + "=" + string(selects[key]) + ";")
+		}
+	}
+	if folded.Len() == 0 {
+		return definition
+	}
+	sum := sha256.Sum256([]byte(definition + "\x00selects\x00" + folded.String()))
+
+	return hex.EncodeToString(sum[:])
 }
