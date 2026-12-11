@@ -30,7 +30,7 @@ func cannotLibrary(what string) string {
 	return `{"benefit_sets":{"changes":["change-0"]},"definitions":{"asleep":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"}],"name":"Asleep"}},"parts":{"change-0":{"kind":"cannot","params":{"what":["` + what + `"]}},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}}}}`
 }
 
-// heldBackCases is each of the ten held-back words and values: a status
+// heldBackCases is each of the six held-back words and values: a status
 // that writes it, where, and what it compiles to below the line.
 func (s *statusSuite) heldBackCases() []struct {
 	name, id, doc, path, word, library string
@@ -42,14 +42,10 @@ func (s *statusSuite) heldBackCases() []struct {
 	}{
 		{"ends_after_given", "drunk", drunkAfterCoffeeOnlyDoc, "maintenance[0].ends_after_given", "ends_after_given", drunkAfterCoffeeOnlyLibrary, nil},
 		{"turns_halve_when_given", "drunk", drunkHalvesDoc, "maintenance[1].turns_halve_when_given", "turns_halve_when_given", drunkHalvesLibrary, &status.Until{Turns: turns(8)}},
-		{"ends_on damaged", "dazed", dazedDoc, "maintenance[1].ends_on", "damaged", dazedLibrary, nil},
 		{"cannot act", "asleep", s.cannotDoc(`["act"]`), "changes[0].cannot[0]", "act", cannotLibrary("act"), nil},
 		{"cannot notice", "asleep", s.cannotDoc(`["notice"]`), "changes[0].cannot[0]", "notice", cannotLibrary("notice"), nil},
 		{"cannot speak", "asleep", s.cannotDoc(`["speak"]`), "changes[0].cannot[0]", "speak", cannotLibrary("speak"), nil},
 		{"kept_by", "kept", keptOnlyDoc, "kept_by", "kept_by", keptOnlyLibrary, nil},
-		{"concentration", "focus", focusDoc, "maintenance[0].concentration", "concentration", focusLibrary, nil},
-		{"one_at_a_time", "kathys-song", songDoc, "maintenance[0].one_at_a_time", "one_at_a_time", songLibrary, nil},
-		{"save_when", "fear", fearDoc, "maintenance[0].save_when", "save_when", fearLibrary, nil},
 	}
 }
 
@@ -71,13 +67,13 @@ func (s *statusSuite) TestEachHeldBackWordIsRefusedByDefaultAndCompilesBelowTheL
 
 // Saying a status follows the same line.
 func (s *statusSuite) TestSayingAHeldBackWordFollowsTheSameLine() {
-	below, err := status.Say(&status.SayInput{ID: "dazed", Status: json.RawMessage(dazedDoc), AllowUnreleased: true})
+	below, err := status.Say(&status.SayInput{ID: "drunk", Status: json.RawMessage(drunkHalvesDoc), AllowUnreleased: true})
 	s.Require().NoError(err)
-	s.Equal("Dazed: disadvantage on attacks. It ends at the next rest, or ends when its holder takes damage. A second giving is ignored.", below.Sentence)
+	s.Equal("Drunk: disadvantage on saving throws. It ends at the next rest. Each time its holder is given coffee, the turns it has left are halved, an odd number rounding down, and with one left it ends. A second giving is ignored.", below.Sentence)
 
-	_, err = status.Say(&status.SayInput{ID: "dazed", Status: json.RawMessage(dazedDoc)})
+	_, err = status.Say(&status.SayInput{ID: "drunk", Status: json.RawMessage(drunkHalvesDoc)})
 	s.Require().ErrorIs(err, status.ErrBadStatus)
-	s.Equal(`status: not a status this engine can run: maintenance[1].ends_on: "damaged" is built in the rules and not yet released to sites`, err.Error())
+	s.Equal(`status: not a status this engine can run: maintenance[1].turns_halve_when_given: "turns_halve_when_given" is built in the rules and not yet released to sites`, err.Error())
 }
 
 // 2. A STATUS THAT WRITES NO HELD-BACK WORD COMPILES THE SAME EITHER WAY.
@@ -142,14 +138,10 @@ func (s *statusSuite) TestAllWordsHoldsTheReleasedTableAndExactlyTheHeldBackMore
 	}
 	s.ElementsMatch([]string{
 		"maintenance rule ends_after_given", "ends after given status", "ends after given turns",
-		"maintenance rule turns_halve_when_given", "status kept_by", "maintenance rule concentration", "maintenance rule one_at_a_time", "maintenance rule save_when",
-		"save when on", "save when ability", "save when dc", "save when ends_on",
+		"maintenance rule turns_halve_when_given", "status kept_by",
 	}, moreRows)
 	s.ElementsMatch([]string{
-		"change cannot=act", "change cannot=notice", "change cannot=speak", "maintenance rule ends_on=damaged", "status kept_by=giver", "maintenance rule concentration=strength", "maintenance rule concentration=dexterity", "maintenance rule concentration=constitution", "maintenance rule concentration=intelligence", "maintenance rule concentration=wisdom", "maintenance rule concentration=charisma",
-		"save when on=turn ends", "save when on=damaged", "save when ability=strength", "save when ability=dexterity", "save when ability=constitution",
-		"save when ability=intelligence", "save when ability=wisdom", "save when ability=charisma", "save when dc=half the damage",
-		"save when ends_on=success", "save when ends_on=failure",
+		"change cannot=act", "change cannot=notice", "change cannot=speak", "status kept_by=giver",
 	}, moreValues)
 }
 
@@ -168,14 +160,10 @@ func (s *statusSuite) TestTheHeldBackListIsPinnedExactly() {
 	s.Equal([]status.HeldBack{
 		{Place: status.PlaceMaintenance, Word: "ends_after_given"},
 		{Place: status.PlaceMaintenance, Word: "turns_halve_when_given"},
-		{Place: status.PlaceMaintenance, Word: "ends_on", Value: "damaged"},
 		{Place: status.PlaceChange, Word: "cannot", Value: "act"},
 		{Place: status.PlaceChange, Word: "cannot", Value: "notice"},
 		{Place: status.PlaceChange, Word: "cannot", Value: "speak"},
 		{Place: status.PlaceStatus, Word: "kept_by"},
-		{Place: status.PlaceMaintenance, Word: "concentration"},
-		{Place: status.PlaceMaintenance, Word: "one_at_a_time"},
-		{Place: status.PlaceMaintenance, Word: "save_when"},
 	}, status.HeldBackWords())
 }
 
@@ -196,14 +184,14 @@ func (s *statusSuite) TestEveryWordAndValueIsReleasedOrHeldBackOnPurpose() {
 	}
 	allRows, allValues := wordKeys(status.AllWords(&status.WordsInput{}).Words)
 	// A row whose place is the object a held-back word holds (the words an
-	// ends_after_given or a save_when is written with) is held with it.
+	// ends_after_given is written with) is held with it.
 	for _, row := range allRows {
-		isReleased, isHeld := contains(releasedRows, row), heldKeys[row] || strings.HasPrefix(row, "ends after given ") || strings.HasPrefix(row, "save when ")
+		isReleased, isHeld := contains(releasedRows, row), heldKeys[row] || strings.HasPrefix(row, "ends after given ")
 		s.NotEqual(isReleased, isHeld, "%s must be released or held back, on purpose, and not both", row)
 	}
 	for _, value := range allValues {
 		row := strings.SplitN(value, "=", 2)[0]
-		isReleased, isHeld := contains(releasedValues, value), heldKeys[value] || heldKeys[row] || strings.HasPrefix(value, "save when ")
+		isReleased, isHeld := contains(releasedValues, value), heldKeys[value] || heldKeys[row]
 		s.NotEqual(isReleased, isHeld, "%s must be released or held back, on purpose, and not both", value)
 	}
 }

@@ -475,6 +475,11 @@
      "Word": "dropped to zero",
      "Label": "ends when the holder drops to zero hit points",
      "When": null
+    },
+    {
+     "Word": "damaged",
+     "Label": "ends when its holder takes damage",
+     "When": null
     }
    ],
    "Holds": "",
@@ -498,6 +503,194 @@
    "When": null,
    "Bounds": null,
    "Label": "ends when its holder is given {value}"
+  },
+  {
+   "Word": "concentration",
+   "Place": "maintenance rule",
+   "WrittenIn": "maintenance rule",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "strength",
+     "Label": "ends when the one keeping it up takes damage and then fails a Strength saving throw (10 or half the damage, the higher), or drops to zero hit points",
+     "When": null
+    },
+    {
+     "Word": "dexterity",
+     "Label": "ends when the one keeping it up takes damage and then fails a Dexterity saving throw (10 or half the damage, the higher), or drops to zero hit points",
+     "When": null
+    },
+    {
+     "Word": "constitution",
+     "Label": "ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points",
+     "When": null
+    },
+    {
+     "Word": "intelligence",
+     "Label": "ends when the one keeping it up takes damage and then fails a Intelligence saving throw (10 or half the damage, the higher), or drops to zero hit points",
+     "When": null
+    },
+    {
+     "Word": "wisdom",
+     "Label": "ends when the one keeping it up takes damage and then fails a Wisdom saving throw (10 or half the damage, the higher), or drops to zero hit points",
+     "When": null
+    },
+    {
+     "Word": "charisma",
+     "Label": "ends when the one keeping it up takes damage and then fails a Charisma saving throw (10 or half the damage, the higher), or drops to zero hit points",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "the one keeping it up concentrates; the value is the saving throw it makes when it takes damage"
+  },
+  {
+   "Word": "one_at_a_time",
+   "Place": "maintenance rule",
+   "WrittenIn": "maintenance rule",
+   "Shape": "text",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "a new giving of the group {value} by the same keeper replaces it"
+  },
+  {
+   "Word": "save_when",
+   "Place": "maintenance rule",
+   "WrittenIn": "maintenance rule",
+   "Shape": "entries",
+   "Values": null,
+   "Holds": "save when",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "when {on}, it asks its holder for a {ability} saving throw against {dc}, and {ends_on} ends it"
+  },
+  {
+   "Word": "on",
+   "Place": "save when",
+   "WrittenIn": "save when",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "turn ends",
+     "Label": "its holder's turn ends",
+     "When": null
+    },
+    {
+     "Word": "damaged",
+     "Label": "its holder takes damage",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "when it asks"
+  },
+  {
+   "Word": "ability",
+   "Place": "save when",
+   "WrittenIn": "save when",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "strength",
+     "Label": "strength",
+     "When": null
+    },
+    {
+     "Word": "dexterity",
+     "Label": "dexterity",
+     "When": null
+    },
+    {
+     "Word": "constitution",
+     "Label": "constitution",
+     "When": null
+    },
+    {
+     "Word": "intelligence",
+     "Label": "intelligence",
+     "When": null
+    },
+    {
+     "Word": "wisdom",
+     "Label": "wisdom",
+     "When": null
+    },
+    {
+     "Word": "charisma",
+     "Label": "charisma",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "the saving throw it asks for"
+  },
+  {
+   "Word": "dc",
+   "Place": "save when",
+   "WrittenIn": "save when",
+   "Shape": "number or words",
+   "Values": [
+    {
+     "Word": "half the damage",
+     "Label": "10 or half the damage, the higher",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "how hard the saving throw is: a number, or half the damage of the hit"
+  },
+  {
+   "Word": "ends_on",
+   "Place": "save when",
+   "WrittenIn": "save when",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "success",
+     "Label": "a success",
+     "When": null
+    },
+    {
+     "Word": "failure",
+     "Label": "a failure",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "which answer ends the status"
   },
   {
    "Word": "heal",

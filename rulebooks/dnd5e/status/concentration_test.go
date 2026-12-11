@@ -11,7 +11,7 @@ import (
 
 // An author's status can be kept by concentration (rpg-project#1708):
 // `concentration: constitution` in maintenance compiles to the existing
-// concentration part, and is held back from sites.
+// concentration part, and is released to sites.
 
 const (
 	// concentrationBlessingDoc is Kathy's blessing: advantage on saving throws,
@@ -75,7 +75,6 @@ func (s *statusSuite) TestTheConcentrationWordIsRefusedByItsSentences() {
 		doc, says  string
 		unreleased bool
 	}{
-		"held back from a site": {focusDoc, bad + `maintenance[0].concentration: "concentration" is built in the rules and not yet released to sites`, false},
 		"another save": {`{"name":"Focus","changes":[{"advantage":"saves"}],"maintenance":[{"concentration":"luck"}],"again":"ignored"}`,
 			bad + `maintenance[0].concentration: "luck" is not one of: "strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"`, true},
 		"not a word": {`{"name":"Focus","changes":[{"advantage":"saves"}],"maintenance":[{"concentration":3}],"again":"ignored"}`,
@@ -138,13 +137,18 @@ func (s *statusSuite) TestAPrayerSaysItsWisdomSave() {
 	s.Equal("Kathy's prayer: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Wisdom saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.", said.Sentence)
 }
 
-// THE HOLD IS ON THE WHOLE WORD: another save is refused at a site by the same
-// sentence, at the same path, as Constitution is.
-func (s *statusSuite) TestConcentrationOnAnotherSaveIsHeldBackFromSites() {
-	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-prayer", Status: json.RawMessage(prayerDoc)})
+// THE WORD IS RELEASED WHOLE: another save is accepted at a site, compiling to
+// what it compiles to below the line. Written with kept_by, which stays held
+// back, the same status is refused by kept_by's sentence and not by this word's.
+func (s *statusSuite) TestConcentrationOnAnotherSaveIsReleasedAndKeptByStaysHeld() {
+	const ownPrayer = `{"name":"Kathy's prayer","changes":[{"advantage":"saves"}],"maintenance":[{"concentration":"wisdom"},{"ends_on":"rest"}],"again":"ignored"}`
+	below, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-prayer", Status: json.RawMessage(ownPrayer)})
 	s.Require().NoError(err, "below the line the prayer compiles")
+	above, err := status.Compile(&status.CompileInput{ID: "kathys-prayer", Status: json.RawMessage(ownPrayer)})
+	s.Require().NoError(err, "above the line it compiles too")
+	s.Equal(string(below.Library), string(above.Library))
 
 	_, err = status.Compile(&status.CompileInput{ID: "kathys-prayer", Status: json.RawMessage(prayerDoc)})
 	s.Require().ErrorIs(err, status.ErrBadStatus)
-	s.Equal(`status: not a status this engine can run: maintenance[0].concentration: "concentration" is built in the rules and not yet released to sites`, err.Error())
+	s.Equal(`status: not a status this engine can run: kept_by: "kept_by" is built in the rules and not yet released to sites`, err.Error())
 }

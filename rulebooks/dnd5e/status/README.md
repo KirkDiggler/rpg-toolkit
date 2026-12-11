@@ -148,13 +148,13 @@ in `status`; words inside a `changes` entry are in `change`; and so on.
 | `cannot` values `act`, `notice`, `speak` | change | kind `cannot` ([`cannot.go`](../effects/cannot.go)) | held back |
 | `when` (`ability`, `attack`) | change | a guard on the change's part: the change applies only when the roll matches | released |
 | `ends_on` values `run`, `rest`, `fight starts`, `fight ends`, `relocated`, `next turn`, `dropped to zero` | maintenance rule | kind `end_on` ([`end_parts.go`](../effects/end_parts.go)) | released |
-| `ends_on` value `damaged` | maintenance rule | kind `end_on` on the damage beat | held back |
+| `ends_on` value `damaged` | maintenance rule | kind `end_on` on the damage beat | released |
 | `ends_when_given` (an id) | maintenance rule | kind `end_when_given` ([`end_parts.go`](../effects/end_parts.go)) | released |
 | `ends_after_given` (`status`, `turns`) | maintenance rule | kind `end_after_given` ([`end_after_given_part.go`](../effects/end_after_given_part.go)) | held back |
 | `turns_halve_when_given` (an id) | maintenance rule | names the id on the `duration` part ([`duration_part.go`](../effects/duration_part.go)); no part of its own | held back |
-| `concentration` (value: one of the six abilities, as `constitution`, `wisdom`) | maintenance rule | kind `concentration` ([`concentration_part.go`](../effects/concentration_part.go)); `constitution` is no parameter, any other ability is the one parameter `ability`; whoever holds the giving's own record concentrates | held back |
-| `one_at_a_time` (a group name, a short id) | maintenance rule | kind `one_at_a_time` ([`one_at_a_time_part.go`](../effects/one_at_a_time_part.go)), parameter `group`; not an ending; the keeper keeps one giving of the group, and a new one by the same keeper replaces the older | held back |
-| `save_when` (`on`, `ability`, `dc`, `ends_on`, all written) | maintenance rule | kind `end_on_save` ([`end_on_save_part.go`](../effects/end_on_save_part.go)) with parameters `on` (`turn_end` or `damaged`), `ability`, `dc` (a number, or `dc_from: damage` for 10 or half the damage), `ends_on` (`success` or `failure`); an ending; once per status | held back |
+| `concentration` (value: one of the six abilities, as `constitution`, `wisdom`) | maintenance rule | kind `concentration` ([`concentration_part.go`](../effects/concentration_part.go)); `constitution` is no parameter, any other ability is the one parameter `ability`; whoever holds the giving's own record concentrates | released |
+| `one_at_a_time` (a group name, a short id) | maintenance rule | kind `one_at_a_time` ([`one_at_a_time_part.go`](../effects/one_at_a_time_part.go)), parameter `group`; not an ending; the keeper keeps one giving of the group, and a new one by the same keeper replaces the older | released |
+| `save_when` (`on`, `ability`, `dc`, `ends_on`, all written) | maintenance rule | kind `end_on_save` ([`end_on_save_part.go`](../effects/end_on_save_part.go)) with parameters `on` (`turn_end` or `damaged`), `ability`, `dc` (a number, or `dc_from: damage` for 10 or half the damage), `ends_on` (`success` or `failure`); an ending; once per status | released |
 | `body_does` (an activity id) | change | kind `seen_as` ([`seen_as.go`](../effects/seen_as.go)), parameter `does`; what its holder's body does, one at a time on a body; the type segment is `activities`; no `when`; once per status | released |
 | `drawn_on` (a visual id) | change | kind `seen_as`, parameter `drawn`; what is drawn on its holder's body, stacking with everything else drawn; the type segment is `visuals`; no `when`; each visual once per status | released |
 | `heal`, `fade_out`, `words`, `rounds`, `relocate`, `fade_in` | when given | acts in `CompileOutput.WhenGiven`; no part. The resolution runs `heal`; the caller runs the rest | released |
@@ -188,15 +188,13 @@ it.
 
 ## Held back from sites
 
-Ten words and values are built in the rules and not released to sites. The
+Six words and values are built in the rules and not released to sites. The
 list is `heldBack` in [`held_back.go`](held_back.go), and `status.HeldBackWords()`
 returns it:
 
 - the maintenance words `ends_after_given` and
   `turns_halve_when_given`;
-- the `ends_on` value `damaged`;
 - the `cannot` values `act`, `notice` and `speak`;
-- the maintenance words `concentration`, `one_at_a_time` and `save_when`;
 - the status word `kept_by`.
 
 **What a site sees.** `status.Words()` lists only released words and values. A
@@ -206,7 +204,7 @@ does), so a studio offers only those. `status.Compile` called with
 refuses a held-back word with a sentence such as
 
 ```
-status: not a status this engine can run: maintenance[1].ends_on: "damaged" is built in the rules and not yet released to sites
+status: not a status this engine can run: maintenance[1].turns_halve_when_given: "turns_halve_when_given" is built in the rules and not yet released to sites
 ```
 
 A refusal that lists the words an author may write lists only the released ones.
@@ -358,7 +356,7 @@ what to look for, and which story shows it happening.
   its holder's turn ends, which happen in a fight.
 - A second giving restarting a count of turns.
 - A difficulty an author sets for concentration: it is always 10 or half the
-  damage, the higher. The word is held back.
+  damage, the higher.
 - An ending about the receiver of a status kept up by its giver.
 - Anything above the rules reading how a creature is seen: the sheet answers (`Character.SeenAs` and `Monster.SeenAs`: the body does the one thing given last, the earlier one plays again when it ends, and everything drawn is drawn, each once, naming the statuses), and the bench asks it. Carrying it to whoever sees the creature, a list of activities or visuals, and a body's walk are not built.
 - Telling a saving throw asked on a hit that is not concentration. The
@@ -367,4 +365,4 @@ what to look for, and which story shows it happening.
   removed and not told either.
 - The rulebook's other conditions that have a ref and no behaviour yet (for
   example frightened and incapacitated).
-- Releasing any held-back word to sites.
+- Releasing the six held-back words to sites.
