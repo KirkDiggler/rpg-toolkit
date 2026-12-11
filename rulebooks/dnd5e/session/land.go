@@ -137,13 +137,13 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 
 	// 3a. WHAT THE INTERACTION ENDED is told the one way endings are told
 	// ([tellEnded]): after the sheets are saved (2) and after the landing's own
-	// record step (3), so a giving is read before the ending it caused. What the
-	// landing carries in [landing.Ended] (an outcome's own removals that its
-	// record step does not tell) comes first, then what the outcome carries that its converter does not
-	// tell ([removalsCarriedBy]: a cast's and a retaliation's), then
-	// [resolution.Output.Ended]. A
-	// boundary's own endings ride its record step, and its output carries none
-	// here. [tellEnded] tells nothing once the run is closed.
+	// record step (3), so a giving is read before the ending it caused. In
+	// order: what the landing carries in [landing.Ended] (an outcome's own
+	// removals that its record step does not tell), what the outcome carries
+	// that its converter does not tell ([removalsCarriedBy]: a cast's and a
+	// retaliation's), then [resolution.Output.Ended]. A boundary's own endings
+	// ride its record step, and its output carries none here. [tellEnded] tells
+	// nothing once the run is closed.
 	if err := tellEnded(enc, slices.Concat(l.Ended, removalsCarriedBy(out.Outcome), out.Ended)); err != nil {
 		return nil, unrecorded(err)
 	}
