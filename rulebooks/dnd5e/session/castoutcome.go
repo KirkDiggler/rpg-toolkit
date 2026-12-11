@@ -63,6 +63,11 @@ func castOutcome(
 		}
 		results := make([]encounter.ActivationResult, 0, len(target.Applied))
 		for _, applied := range target.Applied {
+			if applied.Kind == resolution.ImposedConditionRemoved {
+				// An ending, told after the cast's own record ([removalsCarriedBy]),
+				// and a replacement, a restart told as nothing.
+				continue
+			}
 			result, resultErr := imposedResult(applied, spell)
 			if resultErr != nil {
 				return nil, nil, resultErr

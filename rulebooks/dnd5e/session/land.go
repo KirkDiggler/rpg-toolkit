@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 
@@ -39,6 +40,10 @@ type landing struct {
 	Window func(enc *encounter.Encounter) error
 	// Continue is the verb's follow-on after the windows. Nil does nothing.
 	Continue func(enc *encounter.Encounter) error
+	// Ended is the removals the outcome itself carries that this landing has
+	// no record step to tell: they are told after the record step, before
+	// [resolution.Output.Ended], the way an ending is told.
+	Ended []encounter.ActivationResult
 }
 
 // concentration is the interaction's concentration checks and breaks, handed
@@ -63,13 +68,19 @@ type landed struct {
 // land lands out on scope in the one order: adopt the world, write the dirty
 // sheets, record the outcome, tell what it ended, land the areas, pose
 // windows, run the continuation, commit. Every field of out it reads lands
-// exactly once.
+// exactly once, except that what it ended is told only while the run is open:
+// a landing whose own record step closed the run tells no ending after it
+// ([tellEnded]).
 //
-// A failure in the record, area, window or continuation step happens after the
-// sheets are durable, so it passes through [translate] once and is reported
-// with what landed ([reportUnrecorded], design ruling R10). A failure to save
-// a sheet, and a failure to commit, are returned as they are: the first
-// precedes any write of this landing's, and commit reports its own.
+// A failure in the record, area, window or continuation step happens after
+// the sheets are saved, so it passes through [translate] once and is reported
+// with what landed ([reportUnrecorded], design ruling R10). On a plain
+// repository a sheet written mid-verb is durable on its own; under a fenced
+// repository ([FencedEncounterRepository]) the sheets are held and written by
+// the verb's one save, so a verb that fails before it leaves the store as it
+// found it (checkpoint.go). A failure to save a sheet, and a failure to commit,
+// are returned as they are: the first precedes any write of this landing's, and
+// commit reports its own.
 func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.Output, l *landing) (*landed, error) {
 	unrecorded := func(err error) error {
 		return reportUnrecorded(scope, translate(err))
@@ -123,18 +134,15 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 
 	// 3a. WHAT THE INTERACTION ENDED is told the one way endings are told
 	// ([tellEnded]): after the sheets are saved (2) and after the landing's own
-	// record step (3), so a giving is read before the ending it caused. A
-	// boundary's own endings ride its record step, and its output carries none
-	// here. A landing whose own record step closed the run tells no ending after
-	// it: the run is over, and the encounter refuses a telling once closed.
-	status, err := enc.Status()
-	if err != nil {
+	// record step (3), so a giving is read before the ending it caused. In
+	// order: what the landing carries in [landing.Ended] (an outcome's own
+	// removals that its record step does not tell), what the outcome carries
+	// that its converter does not tell ([removalsCarriedBy]: a cast's and a
+	// retaliation's), then [resolution.Output.Ended]. A boundary's own endings
+	// ride its record step, and its output carries none here. [tellEnded] tells
+	// nothing once the run is closed.
+	if err := tellEnded(enc, slices.Concat(l.Ended, removalsCarriedBy(out.Outcome), out.Ended)); err != nil {
 		return nil, unrecorded(err)
-	}
-	if status.Open {
-		if err := tellEnded(enc, out.Ended); err != nil {
-			return nil, unrecorded(err)
-		}
 	}
 
 	// 3b. WHAT WAS USED UP is told after the beat of what used it, to the
