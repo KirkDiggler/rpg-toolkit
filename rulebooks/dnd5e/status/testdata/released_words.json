@@ -486,6 +486,20 @@
    "Label": "ends when {value}"
   },
   {
+   "Word": "ends_when_given",
+   "Place": "maintenance rule",
+   "WrittenIn": "maintenance rule",
+   "Shape": "text",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "ends when its holder is given {value}"
+  },
+  {
    "Word": "heal",
    "Place": "when given",
    "WrittenIn": "when given",

@@ -149,7 +149,7 @@ in `status`; words inside a `changes` entry are in `change`; and so on.
 | `when` (`ability`, `attack`) | change | a guard on the change's part: the change applies only when the roll matches | released |
 | `ends_on` values `run`, `rest`, `fight starts`, `fight ends`, `relocated`, `next turn`, `dropped to zero` | maintenance rule | kind `end_on` ([`end_parts.go`](../effects/end_parts.go)) | released |
 | `ends_on` value `hurt` | maintenance rule | kind `end_on` on the damage beat | held back |
-| `ends_when_given` (an id) | maintenance rule | kind `end_when_given` ([`end_parts.go`](../effects/end_parts.go)) | held back |
+| `ends_when_given` (an id) | maintenance rule | kind `end_when_given` ([`end_parts.go`](../effects/end_parts.go)) | released |
 | `ends_after_given` (`status`, `turns`) | maintenance rule | kind `end_after_given` ([`end_after_given_part.go`](../effects/end_after_given_part.go)) | held back |
 | `turns_halve_when_given` (an id) | maintenance rule | names the id on the `duration` part ([`duration_part.go`](../effects/duration_part.go)); no part of its own | held back |
 | `concentration` (value: one of the six abilities, as `constitution`, `wisdom`) | maintenance rule | kind `concentration` ([`concentration_part.go`](../effects/concentration_part.go)); `constitution` is no parameter, any other ability is the one parameter `ability`; whoever holds the giving's own record concentrates | held back |
@@ -188,11 +188,11 @@ it.
 
 ## Held back from sites
 
-Eleven words and values are built in the rules and not released to sites. The
+Ten words and values are built in the rules and not released to sites. The
 list is `heldBack` in [`held_back.go`](held_back.go), and `status.HeldBackWords()`
 returns it:
 
-- the maintenance words `ends_when_given`, `ends_after_given` and
+- the maintenance words `ends_after_given` and
   `turns_halve_when_given`;
 - the `ends_on` value `hurt`;
 - the `cannot` values `act`, `notice` and `speak`;
