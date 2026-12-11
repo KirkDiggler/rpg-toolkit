@@ -114,3 +114,30 @@ func TestABoundaryThatEndsAStatusAndTheRunLetsTheVerbSucceed(t *testing.T) {
 	require.NotNil(t, closed.Outcome)
 	require.Equal(t, "held-out", closed.Outcome.Ending, "by the ending the site wrote")
 }
+
+// A driven Dash imposes no condition, so a status that ends when "dashing" is
+// given stays held and nothing is told as ended: the activation carries no
+// removal, which is why the Dash landing's (empty) removals are the rule's
+// shape and not a path to prove end to end. The party starts three cells from
+// the Runner, within speaking reach, and he still has ground to cover, so he
+// dashes on his first turn.
+func TestADrivenDashImposesNoConditionSoNothingIsToldAsEnded(t *testing.T) {
+	text := strings.Replace(runWalkSite(t), "partyStart: { q: -8, r: 4 }", "partyStart: { q: 0, r: 4 }", 1)
+	text = strings.Replace(text, "      runner:\n        faction: garrison\n",
+		"      runner:\n        faction: garrison\n        options:\n          - use: the-lines\n", 1)
+	text += "\nstatuses:\n  hasty:\n    name: Hasty\n    maintenance: [ { ends_when_given: dashing } ]\n    again: ignored\n" +
+		"conversations:\n  the-lines:\n    lines:\n      - id: hasty-guard\n        say: Be hasty\n        success:\n          - say: Done.\n            apply_status: { status: hasty, to: spoken_to }\n"
+	s := newRunWalkScene(t, text)
+	_, err := speakAsOffered(context.Background(), s.mgr, &session.SpeakInput{
+		Session: "sess", Member: "alice", Target: "runner", OptionID: "hasty-guard",
+	})
+	require.NoError(t, err, "alice speaks to the runner")
+	require.Positive(t, s.linkedHeld("runner"), "the runner holds the status before his turn")
+	mark := lastSeq(storyBeats(t, s.mgr, "sess", "alice"))
+
+	s.play(1)
+
+	require.NotEmpty(t, s.rounds[0].of("runner", "moved"), "the runner dashed: his steps are told")
+	require.Positive(t, s.linkedHeld("runner"), "the status is still held, since a Dash gives no condition")
+	require.Empty(t, removalsInStory(t, s, "alice", mark), "and nothing is told as ended (after the positive of his steps)")
+}

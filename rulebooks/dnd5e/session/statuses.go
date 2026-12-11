@@ -522,6 +522,10 @@ func (m *Manager) giveStatusGroup(
 				// once, whichever road gave it (a line, a state, a used thing).
 				// A second giving that starts over lands what the rules changed
 				// (a heal), arms its count as a first giving does, and is told.
+				// The removals the giving's own outcome carries are the replaced
+				// record at the same address when a giving starts over: a restart,
+				// not an ending, so they are not told as endings; what a giving
+				// ends elsewhere rides [resolution.Output.Ended], told by land.
 				l := &landing{Live: scope.enc}
 				if a.told != nil {
 					l.Record = tellGivenRecord(*a.told)

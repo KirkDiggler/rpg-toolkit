@@ -285,7 +285,9 @@ var alreadySpent = map[resolution.ImposedEffectKind]bool{
 
 	// The same word landing on a creature that is already prone: Grovel
 	// inherits the same-ref replacement rule rather than restating it, so the
-	// old instance's removal rides back beside the new one.
+	// old instance's removal rides back beside the new one. That removal is a
+	// replaced record at the same address, a restart and not an ending, so it
+	// is not told as one.
 	resolution.ImposedConditionRemoved: true,
 
 	// No word deals damage today. It is listed because a word that did would
