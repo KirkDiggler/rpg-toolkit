@@ -1285,6 +1285,11 @@ func (m *contestMachine) atStake() (ImposedEffect, error) {
 		if err != nil {
 			return ImposedEffect{}, err
 		}
+		if endedHere(m.cast, m.in.Removal.Owner) {
+			// Already ended in this interaction: it is named as it was when
+			// its ending was heard.
+			names = m.cast.heard.names
+		}
 		return removalEffect(names, m.in.Removal.Owner, m.in.Removal.Reason)
 	}
 
@@ -1388,6 +1393,11 @@ func (m *contestMachine) resolve(ability abilities.Ability, dc int, save SaveOut
 
 	deliverRemoval := func() (Step, error) {
 		if m.in.Removal == nil {
+			return payTheMove()
+		}
+		if endedHere(m.cast, m.in.Removal.Owner) {
+			// Ended already inside this interaction: nothing is left to end
+			// and nothing is told twice.
 			return payTheMove()
 		}
 

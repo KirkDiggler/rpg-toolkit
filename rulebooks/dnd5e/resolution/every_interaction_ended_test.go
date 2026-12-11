@@ -22,14 +22,14 @@ const poisoned = `{"name":"Poisoned","changes":[{"disadvantage":"attacks"}],` +
 // lifted is the status that cures it.
 const lifted = `{"name":"Lifted","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
 
-// asleep is a status a hurt wakes.
+// asleep is a status damage wakes.
 const asleep = `{"name":"Asleep","changes":[{"disadvantage":"attacks"}],` +
-	`"maintenance":[{"ends_on":"hurt"}],"again":"ignored"}`
+	`"maintenance":[{"ends_on":"damaged"}],"again":"ignored"}`
 
 // charmed is a status a hit asks its holder to save against: a Charisma save
 // of 10 or half the damage, and a failure ends it.
 const charmed = `{"name":"Charmed","changes":[{"disadvantage":"attacks"}],` +
-	`"maintenance":[{"save_when":{"on":"hurt","ability":"charisma","dc":"half the damage","ends_on":"failure"}}],"again":"ignored"}`
+	`"maintenance":[{"save_when":{"on":"damaged","ability":"charisma","dc":"half the damage","ends_on":"failure"}}],"again":"ignored"}`
 
 // holdsOnTheHero is the hero holding one status the bard gave, on the sheets
 // as the giving handed them back.
@@ -67,7 +67,7 @@ func (s *GiveStatusTestSuite) TestACureInsideAGivingTellsWhatItEnded() {
 }
 
 // EXAMPLE 2. A hit wakes: a strike that hurts a sleeper hands back that Asleep
-// ended, for the reason hurt.
+// ended, for the reason damaged.
 func (s *GiveStatusTestSuite) TestAHitThatWakesTellsWhatItEnded() {
 	fixtures := s.fixtures()
 	held := s.holdsOnTheHero(fixtures, "asleep", asleep)
@@ -75,7 +75,7 @@ func (s *GiveStatusTestSuite) TestAHitThatWakesTellsWhatItEnded() {
 
 	out := s.bites(fixtures, heroID, held.hero, held.bard, hitsAnyone, passesEverySave)
 
-	s.told(out.Ended, heroID, "Asleep", "hurt")
+	s.told(out.Ended, heroID, "Asleep", "damaged")
 	s.Empty(s.namesOn(s.sheetOr(fixtures, out, heroID, held.hero)), "she is awake")
 }
 
@@ -101,7 +101,7 @@ func (s *GiveStatusTestSuite) TestAHitThatEndsNothingTellsNothing() {
 	fixtures := s.fixtures()
 	held := s.holdsOnTheHero(fixtures, "asleep", asleep)
 	woken := s.bites(fixtures, heroID, held.hero, held.bard, hitsAnyone, passesEverySave)
-	s.told(woken.Ended, heroID, "Asleep", "hurt")
+	s.told(woken.Ended, heroID, "Asleep", "damaged")
 
 	out := s.bites(fixtures, bardID, held.hero, held.bard, hitsAnyone, passesEverySave)
 
@@ -115,7 +115,7 @@ func (s *GiveStatusTestSuite) TestAConcentrationBrokenByAHitIsNotAlsoToldAsEnded
 	fixtures := s.fixtures()
 	asleepHero := s.holdsOnTheHero(fixtures, "asleep", asleep)
 	woken := s.bites(fixtures, heroID, asleepHero.hero, asleepHero.bard, hitsAnyone, passesEverySave)
-	s.told(woken.Ended, heroID, "Asleep", "hurt")
+	s.told(woken.Ended, heroID, "Asleep", "damaged")
 
 	held := s.bardKeeps(fixtures, [2]string{"blessing", concentratesOn("Blessing", "constitution")})
 	s.Require().Contains(s.namesOn(held.bard), "Blessing", "the keeper holds the blessing before the hit")
@@ -140,7 +140,7 @@ func (s *GiveStatusTestSuite) TestAnEndingInsideAnActivationIsToldOnce() {
 	fixtures := s.fixtures()
 	asleepHero := s.holdsOnTheHero(fixtures, "asleep", asleep)
 	woken := s.bites(fixtures, heroID, asleepHero.hero, asleepHero.bard, hitsAnyone, passesEverySave)
-	s.told(woken.Ended, heroID, "Asleep", "hurt")
+	s.told(woken.Ended, heroID, "Asleep", "damaged")
 
 	compiled := s.compiledAs("wary", wary)
 	given, err := s.giveFrom(fixtures, compiled, heroID, bardID, Participant{Character: fixtures.saver(14)}, Participant{Character: fixtures.bard(1)})
@@ -178,7 +178,7 @@ func (s *GiveStatusTestSuite) TestAContestsOwnRemovalIsToldOnce() {
 	fixtures := s.fixtures()
 	asleepHero := s.holdsOnTheHero(fixtures, "asleep", asleep)
 	woken := s.bites(fixtures, heroID, asleepHero.hero, asleepHero.bard, hitsAnyone, passesEverySave)
-	s.told(woken.Ended, heroID, "Asleep", "hurt")
+	s.told(woken.Ended, heroID, "Asleep", "damaged")
 
 	hero, _ := s.cursedBoth("rest")
 	owner := s.coordinatorOf(hero)
@@ -222,5 +222,5 @@ func (s *GiveStatusTestSuite) TestAnEndingACastOnlyCausedIsToldInEnded() {
 	for _, effect := range outcome.Targets[0].Applied {
 		s.NotEqual(ImposedConditionRemoved, effect.Kind, "and no removal of its own")
 	}
-	s.told(out.Ended, heroID, "Asleep", "hurt")
+	s.told(out.Ended, heroID, "Asleep", "damaged")
 }

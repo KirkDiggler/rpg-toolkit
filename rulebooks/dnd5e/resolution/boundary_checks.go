@@ -150,6 +150,13 @@ func answerSave(
 			return next(inner)
 		}
 
+		// A status that already ended inside this interaction has nothing left
+		// to end: the question was asked and rolled, and its consequence finds
+		// nothing to do.
+		if endedHere(cast, answer.Owner) {
+			return next(inner)
+		}
+
 		return publishRemoval(cast, &ConditionRemoval{Owner: answer.Owner, Reason: answer.Reason},
 			func(ImposedEffect) (Step, error) { return next(inner) }), nil
 	}), nil
