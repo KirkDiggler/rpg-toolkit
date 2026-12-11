@@ -70,6 +70,7 @@ func TestEveryOutcomeTypeIsKnownToTheCarriedRemovalsReader(t *testing.T) {
 }
 
 func TestAnOutcomeTheReaderWasNeverTaughtIsNotKnown(t *testing.T) {
+	assert.True(t, carriedIn(SaveOutcome{}, map[dnd5eEvents.ConditionAddress]bool{}), "a type it was taught reads as known")
 	assert.False(t, carriedIn(probeOutcome{}, map[dnd5eEvents.ConditionAddress]bool{}),
 		"an outcome type with no case reads as unknown, so the test above fails for it")
 }
