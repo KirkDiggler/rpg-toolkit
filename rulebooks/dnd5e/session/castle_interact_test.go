@@ -59,6 +59,7 @@ var (
 var passagePlayTests = []string{
 	"TestCastleTheToldAreOfferedTheGrate", "TestCastleTheGrateAtEachTheirOwn", "TestCastleTheGrateAtSharedView",
 	"TestCastleAnUntoldWitnessWhoSawItKnowsTheGrate", "TestCastleAPropsAnswerIsNarratedToWhomItWasShown",
+	"TestCastleAMissedAltarCheckIsNarratedOnlyToItsWitnesses",
 	"TestCastleTheAltarExaminedTeachesItsWatchers", "TestCastleAThingIsNotSaidAndTheUntoldAreRefused",
 }
 
@@ -405,11 +406,19 @@ func TestCastleAMissedAltarCheckIsNarratedOnlyToItsWitnesses(t *testing.T) {
 		}
 	}
 	require.Contains(t, offered, "examine")
+	var result *session.InteractOutput
 	miss, err := capture(c, "alice misses the altar check", func() error {
-		_, err := c.mgr.Interact(ctx, &session.InteractInput{Session: "sess", Actor: "alice", Prop: "altar", OptionID: "examine"})
-		return err
+		var callErr error
+		result, callErr = c.mgr.Interact(ctx, &session.InteractInput{Session: "sess", Actor: "alice", Prop: "altar", OptionID: "examine"})
+		return callErr
 	})
 	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.NotNil(t, result.Done)
+	require.Equal(t, "altar", result.Done.Prop)
+	require.Equal(t, "examine", result.Done.OptionID)
+	require.Equal(t, "religion", result.Done.Applied.Ability)
+	require.False(t, result.Done.Beaten)
 	mine := interactsBy(miss.to("alice"), "alice")
 	require.Len(t, mine, 1)
 	require.NotNil(t, mine[0].body.Roll)
