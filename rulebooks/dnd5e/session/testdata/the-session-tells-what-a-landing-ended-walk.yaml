@@ -1,0 +1,186 @@
+# THE SESSION TELLS WHAT A LANDING ENDED (rpg-project#1731).
+# The gatehouse of the roster site cut down to one guard, a corner wall that
+# hides one member from another, two statuses and the lines that give them:
+# Sick (a remedy ends it, a rest ends it) and Remedy (a mark that ends at the
+# next turn).
+version: 5
+key: a-landing-ended-walk
+play: {void: transparent, lighting: bright, standing: centre-covered}
+factions:
+  - {id: garrison}
+dispositions:
+  - between: [garrison, party]
+    stance: neutral
+statuses:
+  sick:
+    name: Sick
+    changes:
+      - disadvantage: checks
+    maintenance: [ { ends_when_given: remedy }, { ends_on: rest } ]
+    again: ignored
+  remedy:
+    name: Remedy
+    maintenance: [ { ends_on: next turn } ]
+    again: ignored
+  wary:
+    name: Wary
+    maintenance: [ { ends_when_given: dodging } ]
+    again: ignored
+room:
+  version: 3
+  id: a-landing-ended-room
+  name: A Landing Ended
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene:
+    version: 3
+    id: a-landing-ended-scene
+    name: A Landing Ended
+    items: []
+    groups: []
+  room:
+    implicitRegionId: a-landing-ended-region
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line:
+          start: {x: -9.5, z: 9.75}
+          end: {x: 9.5, z: 9.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 19, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door: {id: gate-wall-door, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+      - id: gate-corner-wall
+        label: gate-corner-wall
+        line:
+          start: {x: -3.897114317029974, z: 9.75}
+          end: {x: -3.897114317029974, z: 11.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 2.0, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-west-wall
+        label: gatehouse-west-wall
+        line:
+          start: {x: -7.794228634059947, z: 9.75}
+          end: {x: -7.794228634059947, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-east-wall
+        label: gatehouse-east-wall
+        line:
+          start: {x: 8.660254037844386, z: 9.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-south-wall
+        label: gatehouse-south-wall
+        line:
+          start: {x: -7.794228634059947, z: 18.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 16.454482671904334, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: be88f72a-91bb-4568-baea-6b3c8e99ccd8
+            position: 7.901156922328045
+            width: 1.8749944567680359
+            door: {id: 26369b41-e58f-475d-963a-95086d4cd868, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+    regions:
+      - id: a-landing-ended-region
+        name: A Landing Ended
+        lighting: {intensity: 1}
+        cells:
+          - r: 5
+            q: [[-7, 2]]
+          - r: 6
+            q: [[-7, 2]]
+          - r: 7
+            q: [[-11, 5]]
+          - r: 8
+            q: [[-12, 4]]
+          - r: 9
+            q: [[-12, 4]]
+          - r: 10
+            q: [[-13, 3]]
+          - r: 11
+            q: [[-13, 3]]
+          - r: 12
+            q: [[-14, 2]]
+          - r: 13
+            q: [[-14, 2]]
+          - r: 14
+            q: [[-15, 1]]
+          - r: 15
+            q: [[-15, 1]]
+          - r: 16
+            q: [[-16, 0]]
+          - r: 17
+            q: [[-16, 0]]
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    monsterDeclarations:
+      - id: guard-1
+        ref: dnd5e:monsters:goblin
+        defaultActivityRef: dnd5e:activities:thoughtful
+        startingCell:
+          location: {q: -5, r: 9}
+          facing: s
+    partyStart: {q: -5, r: 12}
+    monsterBindings:
+      guard-1:
+        faction: garrison
+        options:
+          - use: the-remedies
+    doorBindings:
+      gate-wall-door:
+        closed: true
+      26369b41-e58f-475d-963a-95086d4cd868:
+        locked:
+          - { ability: strength, dc: 15 }
+
+conversations:
+  the-remedies:
+    lines:
+      - id: sick-me
+        say: Make me sick
+        success:
+          - say: Done.
+            apply_status: { status: sick, to: speaker }
+      - id: sick-guard
+        say: Make the guard sick
+        success:
+          - say: Done.
+            apply_status: { status: sick, to: spoken_to }
+      - id: wary-me
+        say: Make me wary
+        success:
+          - say: Done.
+            apply_status: { status: wary, to: speaker }
+      - id: remedy-me
+        say: Give me the remedy
+        success:
+          - say: Done.
+            apply_status: { status: remedy, to: speaker }
+      - id: remedy-guard
+        say: Give the guard the remedy
+        success:
+          - say: Done.
+            apply_status: { status: remedy, to: spoken_to }
