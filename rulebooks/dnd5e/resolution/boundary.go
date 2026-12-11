@@ -307,8 +307,9 @@ func (h *endingsHeard) close(ctx context.Context) error {
 // A boundary's outcome carries the list ([BoundaryOutcome.Ended]) and the
 // returned list is then nil. For any other outcome the list leaves out the
 // endings the outcome itself already carries ([carriedRemovals]), matched by
-// the removed condition's address ([endedNames.endingOf]), so no ending is told in two lists of one
-// interaction. A listening that was never opened tells nothing.
+// the removed condition's address, and a linked status by its holder and
+// application ([endedNames.endingOf]), so no ending is told in two lists of
+// one interaction. A listening that was never opened tells nothing.
 func (h *endingsHeard) told(outcome Outcome, holds []dnd5eEvents.ConcentrationEndedEvent) (Outcome, []encounter.ActivationResult, error) {
 	if h == nil {
 		return outcome, nil, nil

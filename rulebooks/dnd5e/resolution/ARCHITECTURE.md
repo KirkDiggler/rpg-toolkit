@@ -134,16 +134,20 @@ a holder, once per holder, by the status's own name with the reason it ended
 for, that the machine's own outcome does not already carry. A cure inside a
 giving, a hit that wakes a sleeper, a failed save on a hit and a spell's damage
 that wakes a sleeper all land there. What an outcome carries is read by
-`carriedRemovals` and matched by the removed condition's address: an
-activation's removal effects, and what a cast, a contest, a strike's on-hit
-conditions, a giving and an obeyed word impose or replace. A linked status is
-matched by its holder and application (`endedNames.endingOf`), because an
-owner's removal takes the holder's own binding off under another address. A
-concentration that ended is told in `Output.ConcentrationBreaks` and is not
-also in `Output.Ended`. A boundary tells its list on `BoundaryOutcome.Ended`
-and leaves `Output.Ended` empty; a short rest and a departure keep their own
-collectors and lists. For a sequence, `Output.Ended` is the whole
-interaction's list and is not moved onto the steps.
+`carriedRemovals`: an activation's removal effects, and what a cast, a
+contest, a strike's on-hit conditions and retaliation, a sequence's strikes, a
+movement's reactions, a giving and an obeyed word impose or replace. An ending
+is matched by the removed condition's address, and a linked status by its
+holder and application (`endedNames.endingOf`), because an owner's removal
+takes the holder's own binding off under another address; one status on one
+holder that ends twice in one interaction is told once, by the machine's own
+list with its reason. A concentration that ended is told on
+`Output.ConcentrationBreaks` (a sequence carries its breaks on its steps and a
+movement on its reactions) and is not also in `Output.Ended`. A boundary tells
+its list on `BoundaryOutcome.Ended` and leaves `Output.Ended` empty; a short
+rest and a departure keep their own collectors and lists. For a sequence,
+`Output.Ended` is the whole interaction's list and is not moved onto the
+steps.
 
 ## Conditions
 

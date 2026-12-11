@@ -9,12 +9,13 @@ import (
 
 // carriedRemovals is the addresses of the conditions that came off, as the
 // outcome itself already tells them: an activation's removal effects, and the
-// removals a cast, a contest, a strike's on-hit conditions, a giving and an
-// obeyed word impose or replace. [Output.Ended] does not tell these again.
+// removals a cast, a contest, a strike's on-hit conditions and retaliation, a
+// sequence's strikes, a movement's reactions, a giving and an obeyed word
+// impose or replace. [Output.Ended] does not tell these again.
 //
-// One function reads them all, by address (member, ref, source), the same key
-// the concentration filter in [endingsHeard.told] matches by. An outcome of
-// another kind carries none.
+// One function reads them all, by address (member, ref, source), the key the
+// concentration filter in [endingsHeard.told] matches by; the match itself, a
+// linked status by its holder and application, is [endedNames.endingOf].
 func carriedRemovals(outcome Outcome) map[dnd5eEvents.ConditionAddress]bool {
 	carried := map[dnd5eEvents.ConditionAddress]bool{}
 	carriedIn(outcome, carried)
@@ -22,7 +23,12 @@ func carriedRemovals(outcome Outcome) map[dnd5eEvents.ConditionAddress]bool {
 	return carried
 }
 
-func carriedIn(outcome Outcome, carried map[dnd5eEvents.ConditionAddress]bool) {
+// carriedIn adds what one outcome carries to carried and says whether it knows
+// the outcome type at all. EVERY outcome type has a case, the ones that carry
+// no removal included, so that a new outcome is a decision rather than an
+// omission: a type with no case reads as unknown (false), and
+// TestEveryOutcomeTypeIsKnownToTheCarriedRemovalsReader fails for it.
+func carriedIn(outcome Outcome, carried map[dnd5eEvents.ConditionAddress]bool) bool {
 	imposed := func(effects []ImposedEffect) {
 		for _, effect := range effects {
 			if effect.Kind == ImposedConditionRemoved {
@@ -39,6 +45,9 @@ func carriedIn(outcome Outcome, carried map[dnd5eEvents.ConditionAddress]bool) {
 		for _, condition := range s.Conditions {
 			imposed(condition.Imposed)
 			contest(condition.Contest)
+		}
+		if s.Retaliation != nil {
+			contest(&s.Retaliation.Result)
 		}
 	}
 	switch o := outcome.(type) {
@@ -64,9 +73,23 @@ func carriedIn(outcome Outcome, carried map[dnd5eEvents.ConditionAddress]bool) {
 		for _, step := range o.Steps {
 			strike(step.Strike)
 		}
+	case MovementOutcome:
+		for _, reaction := range o.Reactions {
+			strike(reaction.Struck)
+		}
 	case ObeyOutcome:
 		imposed(o.Effects)
 	case GiveStatusOutcome:
 		imposed(o.Effects)
+	case SaveOutcome:
+		// A saving throw on its own imposes nothing: no removal is carried.
+	case BoundaryOutcome:
+		// A boundary tells what it ended on [BoundaryOutcome.Ended], and
+		// [endingsHeard.told] leaves [Output.Ended] empty for it before this
+		// is read: no removal is carried here.
+	default:
+		return false
 	}
+
+	return true
 }

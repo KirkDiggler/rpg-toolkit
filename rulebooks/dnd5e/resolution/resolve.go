@@ -339,17 +339,21 @@ type Output struct {
 	// holder, named by the status's own name with the reason it ended for, in
 	// the order they ended.
 	//
-	// An ending the outcome itself carries is not in this list, matched by the
-	// removed condition's address: an activation's removal effects, and what a
-	// cast, a contest, a strike's on-hit conditions, a giving and an obeyed word
-	// impose or replace ([carriedRemovals]). A linked status is matched by its
-	// holder and application, because an owner's removal takes the holder's own
-	// binding off under another address.
+	// An ending the outcome itself carries is not in this list: an
+	// activation's removal effects, and what a cast, a contest, a strike's
+	// on-hit conditions and retaliation, a sequence's strikes, a movement's
+	// reactions, a giving and an obeyed word impose or replace
+	// ([carriedRemovals]). They are matched by the removed condition's address,
+	// and a linked status by its holder and application, because an owner's
+	// removal takes the holder's own binding off under another address. One
+	// status on one holder that ends twice in one interaction is therefore told
+	// once, by the machine's own list with its reason.
 	//
-	// A concentration that ended is told in [Output.ConcentrationBreaks], with
-	// what came off with it, and is not in this list. A boundary tells its own
-	// list on [BoundaryOutcome.Ended] and leaves this one empty. Empty is the
-	// ordinary case.
+	// A concentration that ended is told on [Output.ConcentrationBreaks] (a
+	// sequence carries its breaks on its steps and a movement on its reactions),
+	// with what came off with it, and is not in this list. A boundary tells its
+	// own list on [BoundaryOutcome.Ended] and leaves this one empty. Empty is
+	// the ordinary case.
 	Ended []encounter.ActivationResult
 }
 

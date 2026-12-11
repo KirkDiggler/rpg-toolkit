@@ -8,7 +8,7 @@ Slice [rpg-project#1732](https://github.com/KirkDiggler/rpg-project/issues/1732)
 
 ## Decided
 
-- One function (`carriedRemovals`) reads what each outcome type carries, rather than a method on each outcome, because it is one switch in one place and the outcomes stay data — [ruling](https://github.com/KirkDiggler/rpg-project/issues/1732#issuecomment-7611864772).
+- One function (`carriedRemovals`, a case for every outcome type, an unknown type reading as unknown) reads what each outcome type carries, rather than a method on each outcome, because it is one switch in one place and the outcomes stay data — [ruling](https://github.com/KirkDiggler/rpg-project/issues/1732#issuecomment-7611864772).
 - A linked status is matched by holder and application, not by raw address: a contest's removal names the coordinator and `Output.Ended` named the member's own binding, so an address match told the status twice — [rpg-project#1732](https://github.com/KirkDiggler/rpg-project/issues/1732).
 
 ## Found
