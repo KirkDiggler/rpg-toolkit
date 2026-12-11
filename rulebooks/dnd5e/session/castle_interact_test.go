@@ -59,6 +59,7 @@ var (
 var passagePlayTests = []string{
 	"TestCastleTheToldAreOfferedTheGrate", "TestCastleTheGrateAtEachTheirOwn", "TestCastleTheGrateAtSharedView",
 	"TestCastleAnUntoldWitnessWhoSawItKnowsTheGrate", "TestCastleAPropsAnswerIsNarratedToWhomItWasShown",
+	"TestCastleAMissedAltarCheckIsNarratedOnlyToItsWitnesses",
 	"TestCastleTheAltarExaminedTeachesItsWatchers", "TestCastleAThingIsNotSaidAndTheUntoldAreRefused",
 }
 
@@ -73,11 +74,12 @@ var passagePlay struct {
 	// grate is the grate done, at each their own: what it published, and
 	// every player's catch-up stream after, folded at each their own and at
 	// shared view.
-	grate  beat
-	own    map[string][]session.Act
-	view   map[string][]session.Act
-	altar  beat
-	learnt map[string]bool
+	grate         beat
+	own           map[string][]session.Act
+	view          map[string][]session.Act
+	altar         beat
+	beforeExamine castleStores // fork the miss before the successful check can teach anyone
+	learnt        map[string]bool
 	// bobAfter is bob's interact rows once he saw alice use the grate.
 	bobAfter []session.InteractOptionRow
 	// telling is the scullion's answer to alice's coin; altarView is bob's
@@ -212,6 +214,7 @@ func playThePassage() error {
 	if _, err := c.mgr.Move(ctx, &session.MoveInput{Session: "sess", Member: "alice", Path: []spatial.Position{beforeTheAltar}}); err != nil {
 		return fmt.Errorf("alice steps up to the altar: %w", err)
 	}
+	passagePlay.beforeExamine = storesOf(c)
 	if passagePlay.altar, err = capture(c, "alice examines the altar", func() error {
 		_, err := c.mgr.Interact(ctx, &session.InteractInput{Session: "sess", Actor: "alice", Prop: "altar", OptionID: "examine"})
 		return err
@@ -383,6 +386,50 @@ func TestCastleTheAltarExaminedTeachesItsWatchers(t *testing.T) {
 	require.True(t, passagePlay.learnt["alice"], "alice learns what it shows")
 	require.True(t, passagePlay.learnt["cleric"], "and so does the cleric, watching")
 	require.False(t, passagePlay.learnt["bob"], "bob, back in the kitchen, does not")
+}
+
+// TestCastleAMissedAltarCheckIsNarratedOnlyToItsWitnesses follows the
+// failure row, not the revelation a successful examination would give.
+func TestCastleAMissedAltarCheckIsNarratedOnlyToItsWitnesses(t *testing.T) {
+	thePassage(t)
+	c, err := newJailHost(passagePlay.beforeExamine, encounter.SharingOwn, 1)
+	require.NoError(t, err)
+	ctx := context.Background()
+	panel, err := c.mgr.Afford(ctx, &session.AffordInput{Session: "sess", Member: "alice"})
+	require.NoError(t, err)
+	var offered []string
+	for _, d := range panel.Declarations {
+		for _, row := range d.InteractOptions {
+			if row.Prop == "altar" {
+				offered = append(offered, row.OptionID)
+			}
+		}
+	}
+	require.Contains(t, offered, "examine")
+	var result *session.InteractOutput
+	miss, err := capture(c, "alice misses the altar check", func() error {
+		var callErr error
+		result, callErr = c.mgr.Interact(ctx, &session.InteractInput{Session: "sess", Actor: "alice", Prop: "altar", OptionID: "examine"})
+		return callErr
+	})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.NotNil(t, result.Done)
+	require.Equal(t, "altar", result.Done.Prop)
+	require.Equal(t, "examine", result.Done.OptionID)
+	require.Equal(t, "religion", result.Done.Applied.Ability)
+	require.False(t, result.Done.Beaten)
+	mine := interactsBy(miss.to("alice"), "alice")
+	require.Len(t, mine, 1)
+	require.NotNil(t, mine[0].body.Roll)
+	require.NotNil(t, mine[0].body.Beaten)
+	require.False(t, *mine[0].body.Beaten)
+	for _, who := range []string{"alice", "cleric"} {
+		answers := narrated(miss.to(who), "altar")
+		require.Len(t, answers, 1, who)
+		require.Equal(t, "Old stone, old candles.", answers[0].body.Narration, who)
+	}
+	require.Empty(t, narrated(miss.to("dan"), "altar"), "out on the road")
 }
 
 // TestCastleAThingIsNotSaidAndTheUntoldAreRefused: alice saying the grate's
