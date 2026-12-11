@@ -1,0 +1,216 @@
+# A TURN'S END IS HANDED DICE (rpg-project#1741, rpg-project#1670).
+# The gatehouse of the landing-ended site with one guard and a corner wall that
+# hides one member from another, and the statuses an author writes with the
+# words a hit or a turn's end asks a save for: Frightened (a save at the end of
+# each of its holder's turns), Asleep (a hit ends it) and Dazed (a hit asks a
+# constitution save and a failure ends it).
+version: 5
+key: a-turns-end-walk
+play: {void: transparent, lighting: bright, standing: centre-covered}
+templates:
+  sparring-guard:
+    base: dnd5e:monsters:human
+    name: Sparring Guard
+    hitDice: 2d8
+    actions: [dnd5e:weapons:dagger]
+factions:
+  - {id: garrison}
+  - {id: sparrers}
+dispositions:
+  - between: [garrison, party]
+    stance: neutral
+  - between: [sparrers, party]
+    stance: neutral
+behaviorDefinitions:
+  sparring-policy:
+    recipe:
+      ref: site:behaviors:sparring-policy
+      initial: fighting
+      states:
+        fighting:
+          transitions:
+            - { on: time, do: [{ pick: time }] }
+            - { on: turn, do: [{ pick: time }] }
+    table:
+      time:
+        - { when: { enemy: reach }, attack: enemy }
+statuses:
+  frightened:
+    name: Frightened
+    changes:
+      - disadvantage: checks
+    maintenance:
+      - save_when: { on: turn ends, ability: wisdom, dc: 13, ends_on: success }
+    again: ignored
+  asleep:
+    name: Asleep
+    changes:
+      - cannot: [move]
+    maintenance: [ { ends_on: damaged } ]
+    again: ignored
+  dazed:
+    name: Dazed
+    changes:
+      - disadvantage: checks
+    maintenance:
+      - save_when: { on: damaged, ability: constitution, dc: half the damage, ends_on: failure }
+    again: ignored
+room:
+  version: 3
+  id: a-turns-end-room
+  name: A Turns End
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene:
+    version: 3
+    id: a-turns-end-scene
+    name: A Turns End
+    items: []
+    groups: []
+  room:
+    implicitRegionId: a-turns-end-region
+    walls:
+      - id: gate-wall
+        label: gate-wall
+        line:
+          start: {x: -9.5, z: 9.75}
+          end: {x: 9.5, z: 9.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 19, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: gate-wall-opening
+            position: 9.5
+            width: 2
+            door: {id: gate-wall-door, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+      - id: gate-corner-wall
+        label: gate-corner-wall
+        line:
+          start: {x: -3.897114317029974, z: 9.75}
+          end: {x: -3.897114317029974, z: 11.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 2.0, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-west-wall
+        label: gatehouse-west-wall
+        line:
+          start: {x: -7.794228634059947, z: 9.75}
+          end: {x: -7.794228634059947, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-east-wall
+        label: gatehouse-east-wall
+        line:
+          start: {x: 8.660254037844386, z: 9.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 9, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings: []
+      - id: gatehouse-south-wall
+        label: gatehouse-south-wall
+        line:
+          start: {x: -7.794228634059947, z: 18.75}
+          end: {x: 8.660254037844386, z: 18.75}
+        appearance: {assetRef: 'dnd5e:env:dark-fortress:45_wall_01', height: 3, thickness: 0.3, elevation: 0}
+        blocker:
+          blocksMovement: true
+          blocksLineOfSight: true
+          footprint: {width: 16.454482671904334, depth: 0.5, offsetX: 0, offsetZ: 0}
+        openings:
+          - id: be88f72a-91bb-4568-baea-6b3c8e99ccd8
+            position: 7.901156922328045
+            width: 1.8749944567680359
+            door: {id: 26369b41-e58f-475d-963a-95086d4cd868, assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01'}
+    regions:
+      - id: a-turns-end-region
+        name: A Turns End
+        lighting: {intensity: 1}
+        cells:
+          - r: 5
+            q: [[-7, 2]]
+          - r: 6
+            q: [[-7, 2]]
+          - r: 7
+            q: [[-11, 5]]
+          - r: 8
+            q: [[-12, 4]]
+          - r: 9
+            q: [[-12, 4]]
+          - r: 10
+            q: [[-13, 3]]
+          - r: 11
+            q: [[-13, 3]]
+          - r: 12
+            q: [[-14, 2]]
+          - r: 13
+            q: [[-14, 2]]
+          - r: 14
+            q: [[-15, 1]]
+          - r: 15
+            q: [[-15, 1]]
+          - r: 16
+            q: [[-16, 0]]
+          - r: 17
+            q: [[-16, 0]]
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    monsterDeclarations:
+      - id: guard-1
+        ref: dnd5e:monsters:goblin
+        defaultActivityRef: dnd5e:activities:thoughtful
+        startingCell:
+          location: {q: -5, r: 9}
+          facing: s
+      - id: sparrer
+        ref: dnd5e:monsters:sparring-guard
+        startingCell:
+          location: {q: -4, r: 11}
+          facing: w
+    partyStart: {q: -5, r: 12}
+    monsterBindings:
+      guard-1:
+        faction: garrison
+        options:
+          - use: the-lines
+      sparrer:
+        faction: sparrers
+        behaviors:
+          - id: policy
+            use: sparring-policy
+        behaviorState: policy
+    doorBindings:
+      gate-wall-door:
+        closed: true
+      26369b41-e58f-475d-963a-95086d4cd868:
+        locked:
+          - { ability: strength, dc: 15 }
+
+conversations:
+  the-lines:
+    lines:
+      - id: frighten-me
+        say: Frighten me
+        success:
+          - say: Done.
+            apply_status: { status: frightened, to: speaker }
+      - id: sleep-me
+        say: Put me to sleep
+        success:
+          - say: Done.
+            apply_status: { status: asleep, to: speaker }
+      - id: daze-me
+        say: Daze me
+        success:
+          - say: Done.
+            apply_status: { status: dazed, to: speaker }
