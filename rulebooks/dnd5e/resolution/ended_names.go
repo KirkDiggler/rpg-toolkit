@@ -130,6 +130,30 @@ func (n *endedNames) statusName(address dnd5eEvents.ConditionAddress) (string, e
 		address.MemberID, address.SourceID)
 }
 
+// endedHere is whether the linked status at address has already ended inside
+// this interaction: its entry named it when the interaction opened and no
+// sheet can name it now. A status that was never held here is not "ended
+// here"; asking for its name stays an error ([endedNames.statusName]).
+//
+// An answer that names an ending for a status that has already ended changes
+// nothing and refuses nothing: the first ending was heard and is told once,
+// with the reason it had.
+func endedHere(cast *Participants, address dnd5eEvents.ConditionAddress) (bool, error) {
+	if address.ConditionRef != refs.Conditions.LinkedEffects().String() || cast.started == nil {
+		return false, nil
+	}
+	now, err := readEndedNames(cast)
+	if err != nil {
+		return false, err
+	}
+	if _, err := now.statusName(address); err == nil {
+		return false, nil
+	}
+	_, err = cast.started.statusName(address)
+
+	return err == nil, nil
+}
+
 // describe is the name the record prints for the condition at an address: the
 // status's own name for a linked entry, the catalogue's display name for every
 // other condition, refusing a ref the registry does not know.
