@@ -372,8 +372,8 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	// If that consult fails, the mechanical sheet writes remain durable and are
 	// named by reportUnrecorded while this unsaved encounter scope is dropped.
 	result, err := m.land(ctx, scope, out, &landing{
-		Record: func(enc *encounter.Encounter, _ concentration) error {
-			_, err := enc.RecordActivation(&encounter.RecordActivationInput{
+		Record: func(enc *encounter.Encounter, told concentration) error {
+			if _, err := enc.RecordActivation(&encounter.RecordActivationInput{
 				Actor:  encounter.MemberID(in.Member),
 				Target: encounter.MemberID(in.Target),
 				Ability: encounter.ActivationIdentity{
@@ -381,8 +381,12 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 					Name: selected.declaration.Ability.Name,
 				},
 				Results: activationResults(activated.Effects),
-			})
-			return err
+			}); err != nil {
+				return err
+			}
+			// What the ability broke (a status it ends by name, kept up by
+			// concentration) is told after the activation, as a boundary tells it.
+			return tellConcentrations(enc, told.without(activationResults(activated.Effects)))
 		},
 	})
 	if err != nil {

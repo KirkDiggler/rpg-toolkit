@@ -102,11 +102,11 @@ func heldAddress(cast []resolution.Participant, member encounter.MemberID, appli
 // in something untrue.
 func tellGivenRecord(given encounter.ActivationResult) func(*encounter.Encounter, concentration) error {
 	return func(enc *encounter.Encounter, told concentration) error {
-		if !told.empty() {
-			return fmt.Errorf("%w: %d concentration checks and %d breaks with nothing to tell them",
-				ErrInvalidWorld, len(told.Checks), len(told.Breaks))
+		if _, err := enc.TellGiven(&encounter.TellGivenInput{Given: []encounter.ActivationResult{given}}); err != nil {
+			return err
 		}
-		_, err := enc.TellGiven(&encounter.TellGivenInput{Given: []encounter.ActivationResult{given}})
-		return err
+		// What the giving broke (a status it ends by name, kept up by
+		// concentration) is told after the giving, as a boundary tells it.
+		return tellConcentrations(enc, told)
 	}
 }

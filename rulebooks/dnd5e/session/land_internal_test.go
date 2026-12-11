@@ -6,6 +6,7 @@ package session
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -315,14 +316,26 @@ func (s *LandSuite) TestAnOutputCarryingAWorldIsRefused() {
 	s.Zero(s.sessions.saves)
 }
 
-// TestAnUndeclaredLandingRefusesConcentration: concentration with nothing to
-// tell it refuses, and commits nothing — no landing drops concentration.
-func (s *LandSuite) TestAnUndeclaredLandingRefusesConcentration() {
+// TestALandingWithNoRecordStepTellsTheConcentrationItIsHanded: a landing that
+// declares no record step tells the break it is handed through the encounter's
+// verb for it, as a boundary does, and commits. No landing refuses a break and
+// none drops one.
+func (s *LandSuite) TestALandingWithNoRecordStepTellsTheConcentrationItIsHanded() {
 	out := s.fullOutput()
+	out.ConcentrationChecks = nil
+	out.ConcentrationBreaks[0].Reason = "damage"
 	_, err := s.mgr.land(context.Background(), s.scope, out, &landing{})
-	s.Require().ErrorIs(err, ErrInvalidWorld)
-	s.Zero(s.encounters.saves, "a refused landing commits nothing")
-	s.Zero(s.sessions.saves)
+	s.Require().NoError(err)
+	s.Equal(1, s.encounters.saves, "the landing commits")
+	entries, err := s.scope.enc.Story(&encounter.StoryInput{Audience: "fighter"})
+	s.Require().NoError(err)
+	told := 0
+	for _, e := range entries {
+		if strings.Contains(string(e.Payload), `"beat":"`+encounter.BeatConcentrationEnded+`"`) {
+			told++
+		}
+	}
+	s.Equal(1, told, "the break is told once")
 }
 
 // TestTheAreasLandBeforeTheWindow pins the area step before the window step:

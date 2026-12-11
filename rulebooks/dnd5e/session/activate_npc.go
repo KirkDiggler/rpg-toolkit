@@ -113,16 +113,18 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 	// what an ability did, so this seam tells it, as a player's activation is.
 	if _, err := s.m.land(ctx, s.scope, out, &landing{
 		Live: enc,
-		Record: func(enc *encounter.Encounter, _ concentration) error {
-			_, err := enc.RecordActivation(&encounter.RecordActivationInput{
+		Record: func(enc *encounter.Encounter, told concentration) error {
+			if _, err := enc.RecordActivation(&encounter.RecordActivationInput{
 				Actor: member,
 				Ability: encounter.ActivationIdentity{
 					Ref:  definition.Ref.String(),
 					Name: definition.Name,
 				},
 				Results: activationResults(activated.Effects),
-			})
-			return err
+			}); err != nil {
+				return err
+			}
+			return tellConcentrations(enc, told.without(activationResults(activated.Effects)))
 		},
 	}); err != nil {
 		return fmt.Errorf("activate npc: %w", err)

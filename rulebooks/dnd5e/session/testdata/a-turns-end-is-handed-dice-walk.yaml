@@ -79,6 +79,10 @@ statuses:
     name: Ward
     maintenance: [ { concentration: constitution }, { ends_when_given: hush } ]
     again: ignored
+  bracing:
+    name: Bracing
+    maintenance: [ { concentration: constitution }, { ends_when_given: dodging } ]
+    again: ignored
   hush:
     name: Hush
     maintenance: [ { ends_on: next turn } ]
@@ -276,3 +280,8 @@ conversations:
         success:
           - say: Done.
             apply_status: { status: trance, to: speaker }
+      - id: brace-me
+        say: Brace me
+        success:
+          - say: Done.
+            apply_status: { status: bracing, to: speaker }

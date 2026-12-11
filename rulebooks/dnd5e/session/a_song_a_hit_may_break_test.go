@@ -6,11 +6,14 @@ package session_test
 import (
 	"context"
 	"fmt"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
 
@@ -238,18 +241,82 @@ func TestATranceHitWithAPassingDieIsToldTheCheckAndTheEndingTwice(t *testing.T) 
 }
 
 // Case 4. Ward (concentration, ends when Hush is given) is held by alice, and a
-// line gives her Hush. THE LINE IS REFUSED: the giving's landing has no record
-// step to tell the concentration break its ending raises, and a landing handed
-// concentration with nothing to tell it refuses (land.go, step 3). This pins the
-// exact sentence; it is a gap and not a fix of this slice.
-func TestAHushThatEndsAConcentratingWardIsRefusedBecauseAGivingTellsNoConcentration(t *testing.T) {
+// line gives her Hush. The giving's landing tells the break the way a boundary
+// does, so the line is no longer refused. Every member (carol behind the wall
+// too, as a concentration is told to all) is handed the break and the removal of
+// Ward once, with the reason given_hush, and Ward's ending does not arrive a
+// second time through the endings a landing tells. The giving's own beat is
+// told before: the actor of the break is alice, who keeps Ward up and gave it.
+func TestAHushThatEndsAConcentratingWardIsToldOnceToEveryMember(t *testing.T) {
 	s := givenInAFight(t, 40, "ward-me")
 	require.Equal(t, 1, s.holds("alice", "Ward"), "alice holds Ward")
+	marks := s.marks()
 
-	_, err := speakAsOffered(context.Background(), s.mgr, &session.SpeakInput{
-		Session: s.run, Member: "alice", Target: "guard-1", OptionID: "hush-me",
+	s.say("alice", "guard-1", "hush-me")
+
+	require.Zero(t, s.holds("alice", "Ward"), "Hush ended Ward")
+	require.Equal(t, 1, s.holds("alice", "Hush"), "alice holds Hush")
+	told := []string{"concentration_ended alice Ward given_hush", "removed alice Ward given_hush"}
+	require.Equal(t, map[string][]string{"alice": told, "bob": told, "carol": told}, s.toldAll(marks),
+		"each member is handed the break then the removal, once")
+}
+
+// An ability that ends a concentrating status by name: Bracing (concentration,
+// ends when Dodging is given) and alice uses Dodge. The activation's own results
+// carry Bracing's removal; the break tells its concentration end after it and
+// does not tell the removal a second time. Every member is handed each once.
+func TestADodgeThatEndsAConcentratingStatusIsToldOnceToEveryMember(t *testing.T) {
+	s := givenInAFight(t, 40, "brace-me")
+	require.Equal(t, 1, s.holds("alice", "Bracing"), "alice holds Bracing")
+	marks := s.marks()
+
+	require.NoError(t, s.dodgeOnAlicesTurn())
+
+	require.Zero(t, s.holds("alice", "Bracing"), "Dodge ended Bracing")
+	told := []string{
+		"removed alice Bracing given_dodging",
+		"concentration_ended alice Bracing given_dodging",
+	}
+	got := s.toldAll(marks)
+	for _, member := range []string{"alice", "bob", "carol"} {
+		require.Equal(t, told, got[member], member)
+	}
+}
+
+// dodgeOnAlicesTurn has alice take the Dodge action on her next turn, the
+// sparrer's strike scripted to miss in between.
+func (s *statusScene) dodgeOnAlicesTurn() error {
+	s.t.Helper()
+	s.d20.next(1)
+	s.passTurnsAround("alice")
+	id := activationSelector(s.t, s.mgr, "alice", "dnd5e:combat_abilities:dodge")
+	_, err := s.mgr.Activate(context.Background(), &session.ActivateInput{Session: s.run, Member: "alice", DeclarationID: id})
+	return err
+}
+
+// A status with only one_at_a_time is refused when the site launches, with the
+// compiler's own sentence: one_at_a_time is no ending.
+func TestAStatusWithOnlyOneAtATimeIsRefusedAtLaunch(t *testing.T) {
+	raw, err := os.ReadFile(turnsEndSitePath)
+	require.NoError(t, err)
+	text := strings.Replace(string(raw), "statuses:\n",
+		"statuses:\n  lonely:\n    name: Lonely\n    maintenance: [ { one_at_a_time: music } ]\n    again: ignored\n", 1)
+	text = strings.Replace(text, "    lines:\n", "    lines:\n      - id: lonely-me\n        say: Make me lonely\n"+
+		"        success:\n          - say: Done.\n            apply_status: { status: lonely, to: speaker }\n", 1)
+	compiled, err := dungeonspec.Load([]byte(text))
+	require.NoError(t, err, "the site loads")
+	mgr, err := session.NewManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: &actCapture{}, Seats: newFakeSeats(),
+		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: &queueDice{},
+		TurnDriver: session.Driver(), Sessions: newFakeSessions(), Encounters: newFakeEncounters(),
+		Characters: newFakeCharacters(fighter("alice", 40)),
+	})
+	require.NoError(t, err)
+
+	_, err = mgr.Launch(context.Background(), &session.LaunchInput{
+		Session: "sess", DungeonKey: "turns-end-site", Dungeon: &compiled, Party: []string{"alice"},
 	})
 
-	require.EqualError(t, err, `speak: status "hush" for "alice": invalid encounter data: `+
-		`0 concentration checks and 1 breaks with nothing to tell them (written [character:alice], failed [encounter:sess])`)
+	require.EqualError(t, err, `launch: no such content: status "lonely" at statuses.lonely: status: not a status this engine can run: `+
+		`maintenance: needs at least one rule, or the status would never end`)
 }

@@ -31,8 +31,7 @@ type landing struct {
 	Live *encounter.Encounter
 	// Record tells the outcome's beats on enc, given the interaction's
 	// concentration, and owns what it tells. Nil records nothing, and then a
-	// landing handed concentration refuses with ErrInvalidWorld: no landing
-	// drops concentration.
+	// landing handed concentration tells it itself ([tellConcentrations]).
 	Record func(enc *encounter.Encounter, told concentration) error
 	// Window poses (and tells) the windows the output leaves. Nil poses none.
 	// The window a resume answered was consumed before the resume
@@ -51,6 +50,41 @@ type landing struct {
 type concentration struct {
 	Checks []encounter.ConcentrationCheck
 	Breaks []encounter.ConcentrationBreak
+}
+
+// tellConcentrations tells the concentration checks and breaks handed to a
+// landing the way a boundary tells its own ([boundaryConcentration]): each
+// concentrator's share through the encounter's verb for it, the concentrator
+// being the actor, to every member as the encounter tells a concentration.
+// A record step that tells no concentration of its own ends with it.
+func tellConcentrations(enc *encounter.Encounter, told concentration) error {
+	for _, tell := range boundaryConcentration(nil, told) {
+		if err := tellConcentration(tell.actor)(enc, tell.told); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// without is the concentration with, from each break, the removals the
+// results given already tell. A record step that tells its own results (an
+// activation's) hands the break its removals only once: a status an ability
+// ended is in the activation's results, and told again by the break it would
+// reach each member by a second road.
+func (c concentration) without(told []encounter.ActivationResult) concentration {
+	if len(c.Breaks) == 0 {
+		return c
+	}
+	out := concentration{Checks: c.Checks, Breaks: make([]encounter.ConcentrationBreak, len(c.Breaks))}
+	for i, broken := range c.Breaks {
+		broken.Removed = slices.DeleteFunc(slices.Clone(broken.Removed), func(r encounter.ActivationResult) bool {
+			return slices.ContainsFunc(told, func(t encounter.ActivationResult) bool {
+				return t.Kind == r.Kind && r.Address != nil && t.Address != nil && *t.Address == *r.Address
+			})
+		})
+		out.Breaks[i] = broken
+	}
+	return out
 }
 
 // empty reports that there is no concentration to tell.
@@ -119,17 +153,18 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, err
 	}
 
-	// 3. Record, with the interaction's concentration. Concentration with
-	// nothing to tell it is refused: no landing drops it.
+	// 3. Record, with the interaction's concentration. A landing with no
+	// record step tells it through [tellConcentrations]: no landing drops it.
 	told := concentration{Checks: out.ConcentrationChecks, Breaks: out.ConcentrationBreaks}
 	if l.Record != nil {
 		if err := l.Record(enc, told); err != nil {
 			return nil, unrecorded(err)
 		}
-	} else if !told.empty() {
-		return nil, unrecorded(fmt.Errorf(
-			"%w: %d concentration checks and %d breaks with nothing to tell them",
-			ErrInvalidWorld, len(told.Checks), len(told.Breaks)))
+	} else if err := tellConcentrations(enc, told); err != nil {
+		// A landing with no record step of its own tells the concentration it
+		// is handed the way a boundary does: no landing refuses a break, and
+		// none drops one.
+		return nil, unrecorded(err)
 	}
 
 	// 3a. WHAT THE INTERACTION ENDED is told the one way endings are told

@@ -517,7 +517,9 @@ func (m *Manager) giveStatusGroup(
 			for _, a := range party {
 				landedAny = true
 				// Landed on the verb's encounter, mid-verb: the sheets are saved,
-				// and the verb commits. No concentration rides it. The giving is
+				// and the verb commits. A break the giving causes (a status it ends by
+				// name, kept up by concentration) is told after it by the giving's
+				// record step ([tellGivenRecord]). The giving is
 				// told in the landing's record step, after the sheets are saved,
 				// once, whichever road gave it (a line, a state, a used thing).
 				// A second giving that starts over lands what the rules changed
