@@ -5,6 +5,7 @@ package status_test
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
@@ -47,4 +48,22 @@ func (s *statusSuite) TestEndsOnDamagedSaysItself() {
 	s.Require().NoError(err)
 	s.Equal("Dazed: disadvantage on attacks. It ends at the next rest, or ends when its holder takes damage. A second giving is ignored.", out.Sentence)
 	s.Equal(status.SaidPart{Path: "maintenance[1]", Text: "ends when its holder takes damage"}, out.Parts[2])
+}
+
+// The old word is no word: an author who writes it is refused as for any value
+// the table does not have, and the sentence lists the values it does.
+func (s *statusSuite) TestTheOldWordHurtIsRefusedLikeAnyUnknownValue() {
+	const withWord = `{"name":"Dazed","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"rest"},{"ends_on":%q}],"again":"ignored"}`
+	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "dazed", Status: json.RawMessage(fmt.Sprintf(withWord, "damaged"))})
+	s.Require().NoError(err, "the new word compiles with the flag set")
+	_, err = status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "dazed", Status: json.RawMessage(fmt.Sprintf(withWord, "hurt"))})
+	s.Require().ErrorIs(err, status.ErrBadStatus)
+	s.Equal(`status: not a status this engine can run: maintenance[1].ends_on: "hurt" is not one of: "run", "rest", "fight starts", "fight ends", "relocated", "next turn", "dropped to zero", "damaged"`, err.Error())
+
+	const saveWhen = `{"name":"Dazed","changes":[{"disadvantage":"attacks"}],"maintenance":[{"save_when":{"on":%q,"ability":"wisdom","dc":13,"ends_on":"success"}}],"again":"ignored"}`
+	_, err = status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "dazed", Status: json.RawMessage(fmt.Sprintf(saveWhen, "damaged"))})
+	s.Require().NoError(err, "the new word compiles in save_when")
+	_, err = status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "dazed", Status: json.RawMessage(fmt.Sprintf(saveWhen, "hurt"))})
+	s.Require().ErrorIs(err, status.ErrBadStatus)
+	s.Equal(`status: not a status this engine can run: maintenance[0].save_when.on: "hurt" is not one of: "turn ends", "damaged"`, err.Error())
 }

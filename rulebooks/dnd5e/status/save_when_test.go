@@ -55,7 +55,7 @@ func (s *statusSuite) TestTheSaveWhenWordIsRefusedByItsSentences() {
 		"no difficulty":         {write(`{"save_when":{"on":"damaged","ability":"wisdom","ends_on":"success"}}`), bad + `maintenance[0].save_when.dc: is missing; write dc: <a number from 1 to 30, or half the damage>`, true},
 		"no answer":             {write(`{"save_when":{"on":"damaged","ability":"wisdom","dc":12}}`), bad + `maintenance[0].save_when.ends_on: is missing; write ends_on: <success or failure>`, true},
 		"half the damage at a turn's end": {write(`{"save_when":{"on":"turn ends","ability":"wisdom","dc":"half the damage","ends_on":"failure"}}`),
-			bad + `maintenance[0].save_when.dc: half the damage is asked for only when on takes damage`, true},
+			bad + `maintenance[0].save_when.dc: half the damage is asked for only when on is damaged`, true},
 		"a difficulty too high": {write(`{"save_when":{"on":"damaged","ability":"wisdom","dc":31,"ends_on":"success"}}`),
 			bad + `maintenance[0].save_when.dc: must be a whole number from 1 to 30, or half the damage`, true},
 		"an unknown moment": {write(`{"save_when":{"on":"sometimes","ability":"wisdom","dc":12,"ends_on":"success"}}`),
