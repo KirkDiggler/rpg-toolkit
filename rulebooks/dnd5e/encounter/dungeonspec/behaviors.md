@@ -92,6 +92,63 @@ parsing or authoring generated names. A local state repeated in several items
 binds each corresponding materialized state. Other roles never become additional
 physical permission authorities.
 
+## Choosing a row: `select`
+
+Every row of a list whose `when` holds is a candidate. WHICH candidate is
+chosen is the list's own word, `select`, and a list that says nothing DRAWS BY
+WEIGHT:
+
+| `select` | The list chooses | `weight` |
+|---|---|---|
+| `roll` (or nothing) | one candidate, by a die: each candidate's share is its `weight` (omitted is 1) loaded by the creature's temperament. | read |
+| `first` | the first candidate in the order written. No die is rolled. | refused |
+
+```yaml
+drunk-go:
+  from: table
+  select: first        # or `roll`; leaving it out means roll
+  rows:
+    - { when: [{ number: { name: dc, at_least: 14 } }], make: { second: {} } }
+    - { make: { drink: {} } }
+```
+
+`select` is written on a list that states its sender (`{ from, rows }`), for
+every sender's list, and means the same for each. A bare list (an array of
+rows, the world's) has no place for it and always draws.
+
+Under both methods a SHARE OF ZERO MEANS NEVER: a row whose temperament factor
+is 0 is not chosen by `first` and has no share in `roll`. A list with no row
+that can be chosen answers as it always did (silence for a verdict's key, a
+hold for `time`).
+
+A `weight` on a row of a `select: first` list is refused where it is written,
+because the list never reads it. That is the list's own rows, a `use:` row
+included. A bundle a `first` list takes first is a group, and the group chooses
+its inner row by a draw on its own rows' weights, so those weights are read and
+stay legal.
+
+What the compiler says (each as the code says it, the `line` counted inside the
+definition's `table:`):
+
+| Written | Refused with |
+|---|---|
+| `select: newest` | `` `select`: a list selects by "roll" (a weighted draw, the default) or "first" (the first row that holds), not "newest" `` |
+| `select: [first]` | `` `select` is one word, `roll` or `first` `` |
+| `select` twice | `mapping key "select" already defined at line 140` |
+| a `weight` under `first` | `` a `select: first` list takes the first row that holds: a weight is never read there (drop the weight, or write `select: roll` to draw by weight) `` |
+
+`select: roll` written out is the same list as leaving it out: the compiled
+site is byte for byte the same. The engine checks a bound routine's method with
+the same sentence for an unknown one.
+
+The record says which way a list chose. An `answered` beat for a list that
+rolled is what it always was. One for a `first` list carries `method: first`
+and no `roll` or `of`, because no die was rolled; its `entry`, `candidates` and
+`rows` still say which row and why. A saved run keeps its lists' methods: a
+save whose method no longer matches its progress is refused at load, naming the
+list (`the list "hand" of "policy" selects by "roll", and the run was saved
+selecting by "first"`).
+
 ## Refusals and runtime boundary
 
 The compiler refuses unknown uses, duplicate IDs, invalid scalar values, malformed
