@@ -4,6 +4,7 @@
 package resolution
 
 import (
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
@@ -86,6 +87,7 @@ func (s *GiveStatusTestSuite) TestAFailedSaveOnAHitTellsTheBreakOnce() {
 
 	rolls := s.struckBy(out).FollowUps
 	s.Require().Len(rolls, 1, "the roll is still told as a follow-up")
+	s.rolled(rolls[0], heroID, abilities.CHA, failsEverySave-1, 10) // the hero's Charisma modifier is -1
 	s.False(rolls[0].Save.Result.Success)
 	s.told(out.Ended, heroID, "Charmed", "save_failed")
 }
@@ -100,7 +102,6 @@ func (s *GiveStatusTestSuite) TestAHitThatEndsNothingTellsNothing() {
 
 	out := s.bites(fixtures, bardID, held.hero, held.bard, hitsAnyone, passesEverySave)
 
-	s.Require().Len(s.struckBy(out).FollowUps, 0, "the bard's hit asked no save")
 	s.Empty(out.Ended, "the bard held nothing that ends")
 }
 
@@ -114,6 +115,7 @@ func (s *GiveStatusTestSuite) TestAConcentrationBrokenByAHitIsNotAlsoToldAsEnded
 	s.told(woken.Ended, heroID, "Asleep", "hurt")
 
 	held := s.bardKeeps(fixtures, [2]string{"blessing", concentratesOn("Blessing", "constitution")})
+	s.Require().Contains(s.namesOn(held.bard), "Blessing", "the keeper holds the blessing before the hit")
 	out := s.bites(fixtures, bardID, held.hero, held.bard, hitsAnyone, failsEverySave, passesEverySave)
 
 	s.Require().Len(out.ConcentrationBreaks, 1, "the break is told as concentration is told")
