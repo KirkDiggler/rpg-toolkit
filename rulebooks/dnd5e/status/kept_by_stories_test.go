@@ -21,12 +21,12 @@ var (
 // cursed waits for the blessing Kathy keeps up for Alice.
 const cursedByKathysBlessing = `{"name":"Cursed","changes":[{"cannot":["move"]}],"maintenance":[{"ends_when_given":"kathys-blessing"}],"again":"ignored"}`
 
-// KATHY KEEPS A BLESSING UP FOR ALICE: Alice's hurt is not about it; Kathy's is.
+// KATHY KEEPS A BLESSING UP FOR ALICE: Alice taking damage is not about it; Kathy taking damage is.
 func TestStoryKathyKeepsABlessingUpForAlice(t *testing.T) {
-	runStoryWith(t, kathyAlice, "kathy_keeps_a_blessing_up_for_alice", "Kathy keeps a blessing up for Alice: it ends for Alice when Kathy is hurt, and Alice being hurt does not end it.",
+	runStoryWith(t, kathyAlice, "kathy_keeps_a_blessing_up_for_alice", "Kathy keeps a blessing up for Alice: it ends for Alice when Kathy takes damage, and Alice taking damage does not end it.",
 		givesFrom("Kathy", "Alice", "Kathys blessing", keptBlessingDoc),
-		hurt("Alice", 3),
-		hurt("Kathy", 3),
+		takesDamage("Alice", 3),
+		takesDamage("Kathy", 3),
 	)
 }
 
@@ -51,10 +51,10 @@ func TestStoryAKeeperIsNotGivenWhatSheKeeps(t *testing.T) {
 
 // KEPT THROUGH A SAVE AND A LOAD of both sheets, in either order, then ended by the keeper.
 func TestStoryAKeptStatusIsKeptThroughASaveAndALoad(t *testing.T) {
-	runStoryWith(t, kathyAlice, "a_kept_status_is_kept_through_a_save_and_a_load", "Kathy's blessing for Alice is kept through a save and a load of both sheets, and Kathy being hurt still ends it.",
+	runStoryWith(t, kathyAlice, "a_kept_status_is_kept_through_a_save_and_a_load", "Kathy's blessing for Alice is kept through a save and a load of both sheets, and Kathy taking damage still ends it.",
 		givesFrom("Kathy", "Alice", "Kathys blessing", keptBlessingDoc),
 		saved("Kathy"),
-		hurt("Kathy", 3),
+		takesDamage("Kathy", 3),
 	)
 }
 
@@ -63,6 +63,6 @@ func TestStoryAKeptStatusIsKeptThroughALoadInTheOtherOrder(t *testing.T) {
 	runStoryWith(t, aliceKathy, "a_kept_status_is_kept_through_a_load_in_the_other_order", "The same, with Alice's sheet loaded before Kathy's.",
 		givesFrom("Kathy", "Alice", "Kathys blessing", keptBlessingDoc),
 		saved("Kathy"),
-		hurt("Kathy", 3),
+		takesDamage("Kathy", 3),
 	)
 }

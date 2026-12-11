@@ -1,29 +1,29 @@
-Kathy sings a song for Alice that a hit may break: when Kathy is hurt she is asked for a Charisma saving throw of 10 or half the damage, the higher, and a failure ends the song for Alice.
+Kathy sings a song for Alice that a hit may break: when Kathy takes damage she is asked for a Charisma saving throw of 10 or half the damage, the higher, and a failure ends the song for Alice.
 
 Kathy gives Alice Kathy's song.
-  Kathy's song: advantage on saving throws. It ends when the holder drops to zero hit points. A new giving of the group song by the same keeper replaces it. When its holder is hurt, it asks its holder for a charisma saving throw against 10 or half the damage, the higher, and a failure ends it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
-  When its holder is hurt it asks for a charisma saving throw of 10 or half the damage, the higher. A failure ends it.
+  Kathy's song: advantage on saving throws. It ends when the holder drops to zero hit points. A new giving of the group song by the same keeper replaces it. When its holder takes damage, it asks its holder for a charisma saving throw against 10 or half the damage, the higher, and a failure ends it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  When its holder takes damage it asks for a charisma saving throw of 10 or half the damage, the higher. A failure ends it.
   Kathy keeps up:
-    Kathy's song, for Alice: Ends when its keeper is hurt and fails a charisma saving throw against 10 or half the damage, the higher, or when its keeper drops to zero hit points, or when the last one sharing it has left.
+    Kathy's song, for Alice: Ends when its keeper takes damage and fails a charisma saving throw against 10 or half the damage, the higher, or when its keeper drops to zero hit points, or when the last one sharing it has left.
   Alice holds:
     Kathy's song: advantage on saving throws. Kept up by Kathy.
 (The bench says: Kathy has 60 hit points.)
 The bench will roll 14 then 9 for Kathy.
-Alice is hurt for 8.
+Alice takes 8 damage.
   (The bench says: Alice has 12 hit points left.)
   Nothing is asked of Alice.
   Kathy keeps up:
-    Kathy's song, for Alice: Ends when its keeper is hurt and fails a charisma saving throw against 10 or half the damage, the higher, or when its keeper drops to zero hit points, or when the last one sharing it has left.
+    Kathy's song, for Alice: Ends when its keeper takes damage and fails a charisma saving throw against 10 or half the damage, the higher, or when its keeper drops to zero hit points, or when the last one sharing it has left.
   Alice holds:
     Kathy's song: advantage on saving throws. Kept up by Kathy.
-Kathy is hurt for 8.
+Kathy takes 8 damage.
   (The bench says: Kathy has 52 hit points left.)
   Kathy is asked for a charisma saving throw against 10. The bench rolls 14: it succeeds.
   Kathy keeps up:
-    Kathy's song, for Alice: Ends when its keeper is hurt and fails a charisma saving throw against 10 or half the damage, the higher, or when its keeper drops to zero hit points, or when the last one sharing it has left.
+    Kathy's song, for Alice: Ends when its keeper takes damage and fails a charisma saving throw against 10 or half the damage, the higher, or when its keeper drops to zero hit points, or when the last one sharing it has left.
   Alice holds:
     Kathy's song: advantage on saving throws. Kept up by Kathy.
-Kathy is hurt for 30.
+Kathy takes 30 damage.
   (The bench says: Kathy has 22 hit points left.)
   Kathy is asked for a charisma saving throw against 15. The bench rolls 9: it fails.
   Kathy's song ends on Alice: Kathy, who kept it up, ended it: its holder failed the saving throw.

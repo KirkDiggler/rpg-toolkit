@@ -13,7 +13,7 @@ import (
 
 // end_on_save learns three optional settings (rpg-project#1712), each defaulting
 // to what it does today: when it asks (its holder's turn end, or its holder being
-// hurt), how hard (a number, or 10 or half the damage, the higher), and which
+// damaged), how hard (a number, or 10 or half the damage, the higher), and which
 // answer ends it (a success, or a failure).
 
 // askedByTheSave is a follow-up the part asks for a hit or a turn end: the cause
@@ -35,17 +35,17 @@ func (s *partsSuite) TestAnEndOnSavePartAsksOnAHitWithTheHitBasedDifficultyAndEn
 	want := askedByTheSave(abilities.CHA, 13)
 	want.OnFailure = dndevents.Consequence{Owner: partOwner(), Reason: "save_failed"}
 
-	hit := s.hitFor(`{"ability":"cha","dc_from":"damage","on":"hurt","ends_on":"failure"}`, &dndevents.DamageTakenEvent{MemberID: "maintainer", Amount: 27})
+	hit := s.hitFor(`{"ability":"cha","dc_from":"damage","on":"damaged","ends_on":"failure"}`, &dndevents.DamageTakenEvent{MemberID: "maintainer", Amount: 27})
 
 	s.Equal([]dndevents.FollowUp{want}, hit.FollowUps)
 }
 
 func (s *partsSuite) TestTheHitBasedDifficultyIsTenOrHalfTheDamageTheHigher() {
-	small := s.hitFor(`{"ability":"cha","dc_from":"damage","on":"hurt","ends_on":"failure"}`, &dndevents.DamageTakenEvent{MemberID: "maintainer", Amount: 8})
+	small := s.hitFor(`{"ability":"cha","dc_from":"damage","on":"damaged","ends_on":"failure"}`, &dndevents.DamageTakenEvent{MemberID: "maintainer", Amount: 8})
 	s.Require().Len(small.FollowUps, 1)
 	s.Equal(10, small.FollowUps[0].DC, "8 damage: the floor of 10")
 
-	large := s.hitFor(`{"ability":"cha","dc_from":"damage","on":"hurt","ends_on":"failure"}`, &dndevents.DamageTakenEvent{MemberID: "maintainer", Amount: 30})
+	large := s.hitFor(`{"ability":"cha","dc_from":"damage","on":"damaged","ends_on":"failure"}`, &dndevents.DamageTakenEvent{MemberID: "maintainer", Amount: 30})
 	s.Require().Len(large.FollowUps, 1)
 	s.Equal(15, large.FollowUps[0].DC, "30 damage: half of it")
 }
@@ -54,7 +54,7 @@ func (s *partsSuite) TestAnEndOnSavePartAsksOnAHitWithANumberAndEndsOnASuccess()
 	want := askedByTheSave(abilities.WIS, 12)
 	want.OnSuccess = dndevents.Consequence{Owner: partOwner(), Reason: "saved"}
 
-	hit := s.hitFor(`{"ability":"wis","dc":12,"on":"hurt","ends_on":"success"}`, &dndevents.DamageTakenEvent{MemberID: "maintainer", Amount: 27})
+	hit := s.hitFor(`{"ability":"wis","dc":12,"on":"damaged","ends_on":"success"}`, &dndevents.DamageTakenEvent{MemberID: "maintainer", Amount: 27})
 
 	s.Equal([]dndevents.FollowUp{want}, hit.FollowUps)
 }
@@ -80,7 +80,7 @@ func (s *partsSuite) TestAnEndOnSavePartWithNoNewSettingAsksExactlyWhatItAlwaysD
 
 // 2. ON A HIT it asks about its own holder's hits that landed and did not drop it.
 func (s *partsSuite) TestAHitBasedEndOnSavePartAsksOnlyAboutItsHoldersLandedHits() {
-	const params = `{"ability":"cha","dc_from":"damage","on":"hurt","ends_on":"failure"}`
+	const params = `{"ability":"cha","dc_from":"damage","on":"damaged","ends_on":"failure"}`
 	_, bus := s.saveRunning(params)
 	ctx := context.Background()
 	landed := &dndevents.DamageTakenEvent{MemberID: "maintainer", Amount: 27}
@@ -107,15 +107,15 @@ func (s *partsSuite) TestAHitBasedEndOnSavePartAsksOnlyAboutItsHoldersLandedHits
 
 // 3. THE REFUSALS, each by its sentence.
 func (s *partsSuite) TestEndOnSaveRefusesWhatItDoesNotKnow() {
-	_, err := dndfx.BindPart(partInput("save", endOnSave, `{"ability":"cha","dc_from":"damage","on":"hurt","ends_on":"failure"}`))
+	_, err := dndfx.BindPart(partInput("save", endOnSave, `{"ability":"cha","dc_from":"damage","on":"damaged","ends_on":"failure"}`))
 	s.Require().NoError(err, "the hit-based combination binds")
 	for params, says := range map[string]string{
-		`{"ability":"con","dc":13,"on":"sometimes"}`:               `end_on_save does not know the moment "sometimes"`,
-		`{"ability":"con","dc":13,"ends_on":"maybe"}`:              `end_on_save does not know the answer "maybe"`,
-		`{"ability":"con","dc_from":"damage"}`:                     `end_on_save asks for half the damage only when its holder is hurt`,
-		`{"ability":"con","dc_from":"damage","on":"turn_end"}`:     `end_on_save asks for half the damage only when its holder is hurt`,
-		`{"ability":"con","dc_from":"luck","on":"hurt"}`:           `end_on_save does not know the difficulty rule "luck"`,
-		`{"ability":"con","dc":13,"dc_from":"damage","on":"hurt"}`: `end_on_save takes a difficulty or half the damage, not both`,
+		`{"ability":"con","dc":13,"on":"sometimes"}`:                  `end_on_save does not know the moment "sometimes"`,
+		`{"ability":"con","dc":13,"ends_on":"maybe"}`:                 `end_on_save does not know the answer "maybe"`,
+		`{"ability":"con","dc_from":"damage"}`:                        `end_on_save asks for half the damage only when its holder takes damage`,
+		`{"ability":"con","dc_from":"damage","on":"turn_end"}`:        `end_on_save asks for half the damage only when its holder takes damage`,
+		`{"ability":"con","dc_from":"luck","on":"damaged"}`:           `end_on_save does not know the difficulty rule "luck"`,
+		`{"ability":"con","dc":13,"dc_from":"damage","on":"damaged"}`: `end_on_save takes a difficulty or half the damage, not both`,
 	} {
 		_, err := dndfx.BindPart(partInput("save", endOnSave, params))
 		s.Require().Error(err, params)

@@ -1,4 +1,4 @@
-A holder is hurt: nothing ends until the hit takes the last hit point.
+A holder takes damage: nothing ends until the hit takes the last hit point.
 
 Alice is given Shaken.
   Shaken: disadvantage on attacks. It ends when the holder drops to zero hit points. A second giving is ignored.
@@ -6,17 +6,17 @@ Alice is given Shaken.
   Alice holds:
     Shaken: disadvantage on attacks. Ends when its holder drops to zero hit points.
   Bob holds: nothing.
-Alice is hurt for 5.
+Alice takes 5 damage.
   (The bench says: Alice has 15 hit points left.)
   Alice holds:
     Shaken: disadvantage on attacks. Ends when its holder drops to zero hit points.
   Bob holds: nothing.
-Alice is hurt for 10.
+Alice takes 10 damage.
   (The bench says: Alice has 5 hit points left.)
   Alice holds:
     Shaken: disadvantage on attacks. Ends when its holder drops to zero hit points.
   Bob holds: nothing.
-Alice is hurt for 5.
+Alice takes 5 damage.
   (The bench says: Alice has 0 hit points left.)
   Shaken ends on Alice: dropped to zero.
   Alice holds: nothing.

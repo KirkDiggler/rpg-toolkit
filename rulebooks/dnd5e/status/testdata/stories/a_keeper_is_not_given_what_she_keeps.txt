@@ -8,27 +8,27 @@ Kathy is given Cursed.
   Alice holds: nothing.
   Bob holds: nothing.
 Kathy gives Alice Kathy's blessing.
-  Kathy's blessing: advantage on saving throws. It ends at the next rest, or ends when its holder is hurt, or ends when the holder drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's blessing: advantage on saving throws. It ends at the next rest, or ends when its holder takes damage, or ends when the holder drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
   Nothing in it counts for itself.
   Kathy holds:
     Cursed: cannot move by its own will. Ends when its holder is given kathys-blessing.
   Kathy keeps up:
-    Kathy's blessing, for Alice: Ends at a rest, or when its keeper is hurt, or when its keeper drops to zero hit points, or when the last one sharing it has left.
+    Kathy's blessing, for Alice: Ends at a rest, or when its keeper takes damage, or when its keeper drops to zero hit points, or when the last one sharing it has left.
   Alice holds:
     Kathy's blessing: advantage on saving throws. Kept up by Kathy.
   Bob holds: nothing.
 Bob gives Kathy Kathy's blessing.
-  Kathy's blessing: advantage on saving throws. It ends at the next rest, or ends when its holder is hurt, or ends when the holder drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's blessing: advantage on saving throws. It ends at the next rest, or ends when its holder takes damage, or ends when the holder drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
   Nothing in it counts for itself.
   Cursed ends on Kathy: its holder was given kathys-blessing.
   Kathy holds:
     Kathy's blessing: advantage on saving throws. Kept up by Bob.
   Kathy keeps up:
-    Kathy's blessing, for Alice: Ends at a rest, or when its keeper is hurt, or when its keeper drops to zero hit points, or when the last one sharing it has left.
+    Kathy's blessing, for Alice: Ends at a rest, or when its keeper takes damage, or when its keeper drops to zero hit points, or when the last one sharing it has left.
   Alice holds:
     Kathy's blessing: advantage on saving throws. Kept up by Kathy.
   Bob keeps up:
-    Kathy's blessing, for Kathy: Ends at a rest, or when its keeper is hurt, or when its keeper drops to zero hit points, or when the last one sharing it has left.
+    Kathy's blessing, for Kathy: Ends at a rest, or when its keeper takes damage, or when its keeper drops to zero hit points, or when the last one sharing it has left.
 
 (At the rules level: the bench gives the status and raises its events as the game's resolution does.)
 (For a giving kept up by someone else, the bench says "its keeper" where the rules' own words say "its holder", for the giving's own record is the keeper's, and says whose it is: what ends it is about the one who keeps it up, and a receiver holds only what it changes.)
