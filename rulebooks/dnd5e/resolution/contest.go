@@ -197,6 +197,14 @@ type ImposedEffect struct {
 	// Address is the exact source-qualified identity for condition consequences.
 	Address dnd5eEvents.ConditionAddress
 
+	// Name is the display name of the condition that came off, and Reason is
+	// the raw reason the removal carried, for an [ImposedConditionRemoved]. They
+	// are what [ImposedEffect.Description] is written from, as a field of their
+	// own so that nobody takes the sentence apart. Empty for every other kind:
+	// an applied condition is named by Ref and the registry.
+	Name   string
+	Reason string
+
 	// Detail is the instance's own detail for an ImposedCondition, read
 	// through conditions.InstanceDetailOf. Empty for every other kind.
 	Detail string
@@ -533,7 +541,7 @@ func replaceSameAddress(
 			}); err != nil {
 			return nil, fmt.Errorf("replace %s on %q: %w", address.ConditionRef, targetID, err)
 		}
-		replaced = append(replaced, removedEffect(address, fmt.Sprintf("%s replaced by a newer instance", name)))
+		replaced = append(replaced, removedEffect(address, name, ConditionReplacedReason, fmt.Sprintf("%s replaced by a newer instance", name)))
 	}
 
 	return replaced, nil
@@ -1441,14 +1449,17 @@ func removalEffect(names *endedNames, address dnd5eEvents.ConditionAddress, reas
 		return ImposedEffect{}, err
 	}
 
-	return removedEffect(address, fmt.Sprintf("%s ended (%s)", name, reason)), nil
+	return removedEffect(address, name, reason, fmt.Sprintf("%s ended (%s)", name, reason)), nil
 }
 
-// removedEffect is the removal record for an address, with its description
-// already written by a caller that has resolved the condition's name.
-func removedEffect(address dnd5eEvents.ConditionAddress, description string) ImposedEffect {
+// removedEffect is the removal record for an address, with the condition's
+// name and the removal's raw reason that its description is written from, all
+// three resolved by the caller.
+func removedEffect(address dnd5eEvents.ConditionAddress, name, reason, description string) ImposedEffect {
 	effect := ImposedEffect{
 		Kind:        ImposedConditionRemoved,
+		Name:        name,
+		Reason:      reason,
 		Description: description,
 		RecipientID: address.MemberID,
 		Address:     address,
