@@ -29,11 +29,13 @@ import (
 // firstDice is the test's dice, and what tells a pick's roll from a save's.
 //
 // A SAVE is rolled on a d20. A PICK, the weighted draw of a list that rolls, is
-// rolled on a d100 (the record of the draw says "of": 100). So the dice know
-// them apart by the size asked:
+// rolled on a die of 100 a row that holds (the record of the draw says "of":
+// 100, or 200 for two rows). So the dice know them apart by the size asked:
 //   - a d20 is a save: it hands out the next of `saves`, then 20s;
-//   - a d100 is a pick: it hands out `pick`, and, when `noPick` is set, it FAILS
-//     THE TEST (and the roll), because under `select: first` nobody may ask for it.
+//   - a die of 100 or more is a pick: it hands out `pick` (clamped to the die:
+//     1 lands on the first row, a big number on the last) and, when `noPick` is
+//     set, it FAILS THE TEST (and the roll), because under `select: first`
+//     nobody may ask for it.
 type firstDice struct {
 	t      *testing.T
 	saves  []int // the d20s to hand out first, in order; 20 after them
@@ -46,14 +48,14 @@ var errPickDieAsked = errors.New("the pick's die was asked under select: first")
 
 func (d *firstDice) Roll(_ context.Context, size int) (int, error) {
 	d.sizes = append(d.sizes, size)
-	if size == 100 {
+	if size >= 100 {
 		if d.noPick {
-			d.t.Errorf("the pick's die (a d100) was asked of a list that says select: first")
+			d.t.Errorf("the pick's die (a d%d) was asked of a list that says select: first", size)
 
 			return 0, errPickDieAsked
 		}
 
-		return d.pick, nil
+		return onTheDie(d.pick, size), nil
 	}
 	if len(d.saves) > 0 {
 		face := d.saves[0]
@@ -81,7 +83,7 @@ func (d *firstDice) RollN(ctx context.Context, count, size int) ([]int, error) {
 func (d *firstDice) asked(size int) int {
 	n := 0
 	for _, got := range d.sizes {
-		if got == size {
+		if got == size || size == 100 && got >= 100 {
 			n++
 		}
 	}
@@ -148,6 +150,8 @@ type selectRun struct {
 	hand2Sizes []int
 	// stateAfterHand1 is the guard's machine when the first hand is over.
 	stateAfterHand1 string
+	// hand1Picks is how many pick dice were asked in the first hand, while he was steady.
+	hand1Picks int
 }
 
 // playSelect plays two hands at the toast with guard-1 on the routines given.
@@ -183,6 +187,7 @@ func playSelect(t *testing.T, routines string, pick int, noPick bool, reloadAt i
 	require.Nil(t, mustView(t, s.sitting()).Hand, "the first hand is over")
 	run := &selectRun{s: s, dice: d, stateAfterHand1: s.guardState("guard-1")}
 	run.hand1 = goesOf(t, s, "guard-1")
+	run.hand1Picks = d.asked(100)
 
 	// THE SECOND HAND: nothing fails; from here a d100 is a failure when asked.
 	d.noPick = noPick
@@ -266,7 +271,7 @@ func TestAGuardWhoseListSaysFirstMakesTheFirstRowThatHoldsThroughTheSession(t *t
 	var skipped []string
 	for _, step := range recordStepsOf(t, run.s, tableplay.StepMoved) {
 		if step.Seat == "guard-1" {
-			skipped = append(skipped, step.Detail...)
+			skipped = append(skipped, strings.Join(step.Detail, " "))
 		}
 	}
 	require.Len(t, skipped, 1, "one skip, his, at 15")
@@ -275,7 +280,7 @@ func TestAGuardWhoseListSaysFirstMakesTheFirstRowThatHoldsThroughTheSession(t *t
 
 	// THE DICE: the pick's die (d100) was asked while he was steady (positive:
 	// the detector sees it), and not once in the second hand, where saves were.
-	assert.Positive(t, run.dice.asked(100)+1, "the dice would see a pick")
+	assert.Positive(t, run.hand1Picks, "positive first: while he was steady his list rolled, and the dice saw the pick")
 	assert.Zero(t, countOf(run.hand2Sizes, 100), "no d100 in the second hand: first did the choosing")
 	assert.Positive(t, countOf(run.hand2Sizes, 20), "positive first: the second hand's saves were d20s")
 
@@ -294,11 +299,11 @@ func TestAGuardWhoseListSaysFirstMakesTheFirstRowThatHoldsThroughTheSession(t *t
 }
 
 // THE CONTROL: the same site with `select: first` taken out and the pick's die
-// scripted to land on the second row. At 14 both rows hold, the draw lands on
-// the last, and he drinks. Without this the test above proves nothing: it is
+// scripted to land on the second row (a face past the end clamps to the last row). At 14 both rows hold, the
+// draw lands on the second, and he drinks. Without this the test above proves nothing: it is
 // `first`, and not luck, that made `second`.
 func TestTheSameSiteWithoutFirstDrinksAt14WhenTheDieLandsOnTheSecondRow(t *testing.T) {
-	run := playSelect(t, theControl, 100, false, 0)
+	run := playSelect(t, theControl, 1000, false, 0)
 
 	assert.Equal(t, "drunk", run.stateAfterHand1, "positive first: the same machine, the same turn")
 	assert.Equal(t, []goOf{{12, "drink"}, {13, "drink"}, {14, "drink"}, {15, "drink"}}, run.hand2,
@@ -310,8 +315,8 @@ func TestTheSameSiteWithoutFirstDrinksAt14WhenTheDieLandsOnTheSecondRow(t *testi
 	}
 
 	// AND THE DIE IS THE CHOOSER: land it on the first row and he makes second.
-	low := playSelect(t, theControl, 1, false, 0)
-	assert.Equal(t, goOf{14, "second"}, low.hand2[2], "the same site, the die on the first row: second at 14")
+	high := playSelect(t, theControl, 1, false, 0)
+	assert.Equal(t, goOf{14, "second"}, high.hand2[2], "the same site, the die on the first row: second at 14")
 }
 
 // A RUN SAVED MID-HAND WITH THE GUARD IN drunk reloads and still decides by
@@ -350,9 +355,11 @@ func TestAPlayersStoryGainsNothingFromTheFirstPick(t *testing.T) {
 			recordOnly[e.kind] = true
 		}
 	}
-	require.NotEmpty(t, recordOnly, "positive first: the record holds steps told to no one")
+	require.True(t, recordOnly[tableplay.StepMoved], "positive first: the record holds the skip and the default, told to no one")
 
-	// ABSENT from alice's story: no pick, no method, no record-only step.
+	// ABSENT from alice's story: no pick, no method, no `moved` step (the
+	// default played and the skip are told to no one; a save_working is told to
+	// its own seat, so it is judged by the audience above, not by its kind).
 	for _, act := range actsOf(t, s.mgr, "alice", "").Acts {
 		raw, err := json.Marshal(act)
 		require.NoError(t, err)
@@ -360,8 +367,7 @@ func TestAPlayersStoryGainsNothingFromTheFirstPick(t *testing.T) {
 		assert.NotContains(t, string(raw), "drunk-go")
 		assert.NotContains(t, string(raw), `"beat":"answered"`)
 		if body, ok := act.Body.(session.TableStepAct); ok {
-			assert.False(t, recordOnly[body.Step.Kind] && body.Step.Kind != tableplay.StepSaved,
-				"a record-only step (%s) is not in a player's story", body.Step.Kind)
+			assert.NotEqual(t, tableplay.StepMoved, body.Step.Kind, "a record-only step is not in a player's story")
 		}
 	}
 }
@@ -369,7 +375,7 @@ func TestAPlayersStoryGainsNothingFromTheFirstPick(t *testing.T) {
 func countOf(sizes []int, size int) int {
 	n := 0
 	for _, got := range sizes {
-		if got == size {
+		if got == size || size == 100 && got >= 100 {
 			n++
 		}
 	}
