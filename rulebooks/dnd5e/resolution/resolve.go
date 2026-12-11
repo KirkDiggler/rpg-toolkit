@@ -355,6 +355,11 @@ type Output struct {
 	// own list on [BoundaryOutcome.Ended] and leaves this one empty. Empty is
 	// the ordinary case.
 	Ended []encounter.ActivationResult
+
+	// Saved is every non-concentration follow-up save rolled in this interaction,
+	// once each and in roll order. A boundary tells its own list on
+	// [BoundaryOutcome.Saved] and leaves this one empty, as it does for Ended.
+	Saved []SaveToTell
 }
 
 // Participants is the loaded cast of an interaction: the sheets after they were
@@ -372,6 +377,10 @@ type Participants struct {
 	// bus and the names they were read by ([endedHere]). Nil until [Resolve]
 	// has opened the listening.
 	heard *endingsHeard
+
+	// saved holds the follow-ups to tell from this call only, collected as
+	// they are rolled rather than from nested or flattened outcomes.
+	saved []SaveToTell
 }
 
 // Character returns the loaded character with this ID.
@@ -524,6 +533,11 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	if err != nil {
 		return nil, err
 	}
+	saved := cast.saved
+	if boundary, ok := outcome.(BoundaryOutcome); ok {
+		boundary.Saved = saved
+		outcome, saved = boundary, nil
+	}
 
 	// Everything that settled before a pause is attributed to this output:
 	// the settled units' follow-ups, and the checks a pause carries that no
@@ -591,6 +605,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		ConcentrationChecks: kept,
 		ConcentrationBreaks: ended,
 		Ended:               statusesEnded,
+		Saved:               saved,
 	}, nil
 }
 

@@ -80,6 +80,10 @@ type BoundaryOutcome struct {
 	// A concentration's end is on [Output.ConcentrationBreaks], and what came
 	// off with it is not repeated here.
 	Ended []encounter.ActivationResult
+	// Saved is every non-concentration follow-up save rolled at a turn's end
+	// in this boundary, once each and in roll order. [Output.Saved] is empty
+	// for a boundary.
+	Saved []SaveToTell
 	// FollowUps are the saving throws a turn's end asked for and rolled, in the
 	// order they were asked: who rolled, against which ability, the roll whole.
 	// What a success or a failure ended is not repeated here: it is on Ended,

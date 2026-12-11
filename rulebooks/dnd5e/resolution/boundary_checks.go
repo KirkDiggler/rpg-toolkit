@@ -50,8 +50,8 @@ import (
 // removals published, as on the damage path's [runFollowUps]: the turn end is
 // not delivered atomically.
 //
-// The rolls are recorded on [BoundaryOutcome.FollowUps] and nowhere else; what
-// they ended is told by the boundary's own listening.
+// The raw rolls are recorded on [BoundaryOutcome.FollowUps]. What to tell is
+// on [BoundaryOutcome.Saved] for rolls and [BoundaryOutcome.Ended] for endings.
 func (m *boundaryMachine) turnEndChecks(
 	ctx context.Context, bus events.EventBus, b encounter.Boundary, next func() Step,
 ) (Step, error) {
@@ -145,7 +145,13 @@ func answerSave(
 		if err != nil {
 			return nil, err
 		}
-		record(FollowUpOutcome{SaverID: up.SaverID, Ability: up.Ability, Source: identity, Save: save, Cause: up.Cause})
+		rolled := FollowUpOutcome{SaverID: up.SaverID, Ability: up.Ability, Source: identity, Save: save, Cause: up.Cause}
+		record(rolled)
+		// Capture the roll once here, before the outcome can be nested or
+		// flattened. A resumed interaction only collects newly rolled saves.
+		if !isConcentration(rolled) {
+			cast.saved = append(cast.saved, SaveToTell{Source: rolled.Source, Save: castSave(rolled)})
+		}
 		answer := up.OnFailure
 		if save.Result.Success {
 			answer = up.OnSuccess
