@@ -50,6 +50,15 @@ accidentally contain a rule. A ledger cannot peek at the payload it is holding.
 Somebody still has to put them together — that is this module, and keeping the
 assembly in one place is what lets the pieces stay small.
 
+## Telling a saving throw
+
+`Encounter.TellSaved` records already-rolled saves outside a cast, such as a
+save a status asked for. Each entry names the source and carries the same roll,
+calculation, DC and verdict as a cast's `saved` beat. The saver is the actor, and
+only the saver and members whose sight reaches them read the beat in `Story`.
+The debug `ReadRecord` retains the beat with its explicit audience. Telling a
+save does not roll, change the status or advance time.
+
 ## Writing a creature's table
 
 **A creature's whole policy is an authored table.** There is no behaviour code

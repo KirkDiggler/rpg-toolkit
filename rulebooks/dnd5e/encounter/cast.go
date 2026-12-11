@@ -33,8 +33,8 @@ const BeatCastMissed = "cast_missed"
 // warding caster's DC, not a fact about the recipient at all.
 const BeatCastWarded = "cast_warded"
 
-// BeatSaved is the "beat" value of the story beat this composition appends
-// when a target rolls a saving throw against a cast.
+// BeatSaved is the "beat" value for a recorded saving throw, whether told
+// on its own by [Encounter.TellSaved] or as part of a cast or concentration.
 //
 // It is its own beat and not a reuse of the death save's, whose every other
 // field — stabilized, dead, hp restored, the continuation — would read zero on
@@ -156,9 +156,9 @@ type ConcentrationCheck struct {
 	Save CastSave
 }
 
-// SpellIdentity names the rulebook spell that was cast. Ref and Name are
-// required catalog facts carried as primitives; encounter validates their
-// presence without interpreting what they mean.
+// SpellIdentity names a rulebook spell by its opaque catalog facts. A cast
+// requires both Ref and Name; [Encounter.TellSaved] uses the same shape for
+// the source that asked for the save and requires only Name.
 //
 // It mirrors [ActivationIdentity] field for field and is deliberately NOT the
 // same type: a spell ref and an ability ref are different catalog namespaces
@@ -170,9 +170,9 @@ type SpellIdentity struct {
 	Name string
 }
 
-// CastSave is the one saving throw a cast's gate produced: who rolled, what
-// they rolled with, the d20 and the number it reached, the DC it was against,
-// and whether it beat it.
+// CastSave describes a saving throw: who rolled, what they rolled with, the
+// d20 and the number it reached, the DC it was against, and whether it beat
+// it. Casts, concentration and [Encounter.TellSaved] share this shape.
 //
 // THE ANSWER IS A BOOL and not an outcome word, because a save has exactly two
 // answers. Half-on-success, and every other partial, is a property of what the
