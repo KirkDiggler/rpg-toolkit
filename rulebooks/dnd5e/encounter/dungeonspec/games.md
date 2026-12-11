@@ -337,6 +337,23 @@ reads `from: table`, answered on a moment. The table reads three keys of a row.
 | `make` | The one face-turning move he makes. | `{ <move>: { pick: <pick>, to: [<face>, ...] } }`: one move, a pick of `highest`, `lowest` or `any`, and the faces to turn to. | `` `make` names 2 moves; it names exactly one ``; `"x" is not a pick: they are highest, lowest, any` |
 | `watch` | He watches the hand. | `true`. | |
 
+WHICH ROW A GUARD TAKES. Every row whose `when` holds and that is open is a
+candidate, and a list draws one BY WEIGHT unless it says `select: first`, which
+takes the first candidate with a positive share in the order written and rolls
+no die for the list itself (a bundle it takes still draws among its own rows):
+
+```yaml
+drunk-go:
+  from: table
+  select: first
+  rows:
+    - { when: [{ number: { name: dc, at_least: 14 } }], make: { second: {} } }
+    - { make: { drink: {} } }
+```
+
+A share of zero means never under both. A `weight` on a row of a `select: first`
+list is refused, since the list never reads it: `` a `select: first` list takes the first row that holds: a weight is never read there (drop the weight, or write `select: roll` to draw by weight) ``. `select: roll`, written or left out, draws. The other refusals are in `behaviors.md`.
+
 A row says something: `it says nothing: write `keep`, `make` or `watch``. A key
 outside these three is refused: `write `keep`, `make` and `watch` and nothing else`.
 
