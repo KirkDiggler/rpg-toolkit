@@ -245,10 +245,9 @@ type boundaryMachine struct {
 	rolled []FollowUpOutcome
 }
 
-// endingsHeard is what a boundary interaction hears while it runs: every
-// removal on the bus, and the names read BEFORE anything ended (a removal
-// carries no name, and the entry that knew it is gone by the time the removal
-// is heard).
+// endingsHeard is what an interaction hears while it runs: every removal on
+// the bus, and the names read BEFORE anything ended (a removal carries no name,
+// and the entry that knew it is gone by the time the removal is heard).
 //
 // It is opened by [Resolve] on the interaction's own bus, never by the machine:
 // the machine attaches nothing and only publishes, so that every registration
@@ -261,15 +260,7 @@ type endingsHeard struct {
 	stop     func(context.Context) error
 }
 
-// isBoundary is whether the machine is a boundary, the one machine whose
-// endings are heard.
-func isBoundary(machine Machine) bool {
-	_, boundary := machine.(*boundaryMachine)
-
-	return boundary
-}
-
-// hearEndings opens the listening on the interaction's bus.
+// hearEndings opens the listening on the interaction's bus, for any machine.
 func hearEndings(ctx context.Context, bus events.EventBus, cast *Participants) (*endingsHeard, error) {
 	names, err := readEndedNames(cast)
 	if err != nil {
@@ -291,15 +282,14 @@ func hearEndings(ctx context.Context, bus events.EventBus, cast *Participants) (
 			return nil
 		})
 	if err != nil {
-		return nil, fmt.Errorf("resolution: hear boundary endings: %w", err)
+		return nil, fmt.Errorf("resolution: hear endings: %w", err)
 	}
 	heard.stop = func(inner context.Context) error { return bus.Unsubscribe(inner, id) }
 
 	return heard, nil
 }
 
-// close stops the listening; a nil listening (any machine but a boundary)
-// has nothing to stop.
+// close stops the listening; a nil listening has nothing to stop.
 func (h *endingsHeard) close(ctx context.Context) error {
 	if h == nil {
 		return nil
@@ -308,17 +298,18 @@ func (h *endingsHeard) close(ctx context.Context) error {
 	return h.stop(ctx)
 }
 
-// told puts what ended into the boundary's outcome. Any other outcome, and a
-// listening that was never opened, passes through untouched.
+// told is what ended during the interaction, by the status's own name and the
+// reason it ended for: the removals of linked entries that no concentration
+// that ended accounts for — its breaks tell the hold and what came off with
+// it — named and counted by [endedNames.statusesEnded], the one place a short
+// rest names them too.
 //
-// The authored statuses are the removals of linked entries that no
-// concentration that ended accounts for — its breaks tell the hold and what
-// came off with it — named and counted by [endedNames.statusesEnded], the one
-// place a short rest names them too.
-func (h *endingsHeard) told(outcome Outcome, holds []dnd5eEvents.ConcentrationEndedEvent) (Outcome, error) {
-	boundary, ok := outcome.(BoundaryOutcome)
-	if h == nil || !ok {
-		return outcome, nil
+// A boundary's outcome carries the list ([BoundaryOutcome.Ended]) and the
+// returned list is then nil, so no ending is told in two lists of one
+// interaction. A listening that was never opened tells nothing.
+func (h *endingsHeard) told(outcome Outcome, holds []dnd5eEvents.ConcentrationEndedEvent) (Outcome, []encounter.ActivationResult, error) {
+	if h == nil {
+		return outcome, nil, nil
 	}
 	owned := map[dnd5eEvents.ConditionAddress]bool{}
 	for _, hold := range holds {
@@ -339,11 +330,15 @@ func (h *endingsHeard) told(outcome Outcome, holds []dnd5eEvents.ConcentrationEn
 	}
 	ended, err := h.names.statusesEnded(facts)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	boundary.Ended = ended
+	if boundary, ok := outcome.(BoundaryOutcome); ok {
+		boundary.Ended = ended
 
-	return boundary, nil
+		return boundary, nil, nil
+	}
+
+	return outcome, ended, nil
 }
 
 // Start is pure preflight: it validates nothing further (NewBoundary already
