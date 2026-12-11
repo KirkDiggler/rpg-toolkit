@@ -1,29 +1,29 @@
-Kathy concentrates on a blessing for Alice: Alice being hurt asks nothing; Kathy being hurt asks Kathy for a Constitution saving throw of 10 or half the damage, the higher, and a failure ends it for Alice.
+Kathy concentrates on a blessing for Alice: Alice taking damage asks nothing; Kathy taking damage asks Kathy for a Constitution saving throw of 10 or half the damage, the higher, and a failure ends it for Alice.
 
 Kathy gives Alice Kathy's blessing.
-  Kathy's blessing: advantage on saving throws. It ends when the one keeping it up is hurt and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's blessing: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
   Nothing in it counts for itself.
   Kathy keeps up:
-    Concentrating on Kathy's blessing, for Alice: Ends when the one keeping it up is hurt and fails a Constitution saving throw, or drops to zero hit points, or at a rest, or when the last one sharing it has left.
+    Concentrating on Kathy's blessing, for Alice: Ends when the one keeping it up takes damage and fails a Constitution saving throw, or drops to zero hit points, or at a rest, or when the last one sharing it has left.
   Alice holds:
     Kathy's blessing: advantage on saving throws. Kept up by Kathy.
 (The bench says: Kathy has 60 hit points.)
 The bench will roll 14 then 9 for Kathy.
-Alice is hurt for 8.
+Alice takes 8 damage.
   (The bench says: Alice has 12 hit points left.)
   Nothing is asked of Alice.
   Kathy keeps up:
-    Concentrating on Kathy's blessing, for Alice: Ends when the one keeping it up is hurt and fails a Constitution saving throw, or drops to zero hit points, or at a rest, or when the last one sharing it has left.
+    Concentrating on Kathy's blessing, for Alice: Ends when the one keeping it up takes damage and fails a Constitution saving throw, or drops to zero hit points, or at a rest, or when the last one sharing it has left.
   Alice holds:
     Kathy's blessing: advantage on saving throws. Kept up by Kathy.
-Kathy is hurt for 8.
+Kathy takes 8 damage.
   (The bench says: Kathy has 52 hit points left.)
   Kathy is asked for a constitution saving throw against 10. The bench rolls 14: it succeeds.
   Kathy keeps up:
-    Concentrating on Kathy's blessing, for Alice: Ends when the one keeping it up is hurt and fails a Constitution saving throw, or drops to zero hit points, or at a rest, or when the last one sharing it has left.
+    Concentrating on Kathy's blessing, for Alice: Ends when the one keeping it up takes damage and fails a Constitution saving throw, or drops to zero hit points, or at a rest, or when the last one sharing it has left.
   Alice holds:
     Kathy's blessing: advantage on saving throws. Kept up by Kathy.
-Kathy is hurt for 30.
+Kathy takes 30 damage.
   (The bench says: Kathy has 22 hit points left.)
   Kathy is asked for a constitution saving throw against 15. The bench rolls 9: it fails.
   Kathy's blessing ends on Alice: Kathy, who kept it up, ended it: the one keeping it up lost its hold by taking damage.
