@@ -105,6 +105,9 @@ A save-gated condition requests Contest. The declaration names the condition,
 parameters, and `SaveGate`; the condition implementation owns executable
 behavior and lifecycle.
 
+A rolled follow-up save names what asked for it in `FollowUpOutcome.Source`, on a hit or at turn end, whether or not it ends the status.
+A status name that cannot be read is an error, never the machinery's name.
+
 ## Contracts
 
 - [ADR-0038](../../../docs/adr/0038-resolution-owns-the-bus.md): one bus and

@@ -141,7 +141,11 @@ func answerSave(
 		SaverID: up.SaverID, Ability: up.Ability, DC: up.DC, Cause: up.Cause,
 		D20Source: source, Roller: roller,
 	}, func(inner context.Context, save SaveOutcome) (Step, error) {
-		record(FollowUpOutcome{SaverID: up.SaverID, Ability: up.Ability, Save: save, Cause: up.Cause})
+		identity, err := followUpIdentity(cast, askedSaveOwner(up), up.Cause.EffectRef)
+		if err != nil {
+			return nil, err
+		}
+		record(FollowUpOutcome{SaverID: up.SaverID, Ability: up.Ability, Source: identity, Save: save, Cause: up.Cause})
 		answer := up.OnFailure
 		if save.Result.Success {
 			answer = up.OnSuccess
@@ -162,17 +166,23 @@ func answerSave(
 	}), nil
 }
 
+// askedSaveOwner is the asking condition's address, independent of the roll's
+// result: the owner is named by the consequence that can end it.
+func askedSaveOwner(up dnd5eEvents.FollowUp) dnd5eEvents.ConditionAddress {
+	if namesOwner(up.OnSuccess) {
+		return up.OnSuccess.Owner
+	}
+
+	return up.OnFailure.Owner
+}
+
 // askedSaveSource is what the saving throw says rolled it: what asked, which
 // is the cause's effect when it names one and the owner it would end otherwise.
 // The noun names the asker in a refusal ("turn-end check", "follow-up").
 func askedSaveSource(up dnd5eEvents.FollowUp, what string) (dnd5eEvents.RollSource, error) {
 	ref := cloneCoreRef(up.Cause.EffectRef)
 	if ref == nil {
-		owner := up.OnSuccess.Owner
-		if !namesOwner(up.OnSuccess) {
-			owner = up.OnFailure.Owner
-		}
-		parsed, err := core.ParseString(owner.ConditionRef)
+		parsed, err := core.ParseString(askedSaveOwner(up).ConditionRef)
 		if err != nil {
 			return dnd5eEvents.RollSource{}, fmt.Errorf("%w: %s source: %v", ErrBadAction, what, err)
 		}

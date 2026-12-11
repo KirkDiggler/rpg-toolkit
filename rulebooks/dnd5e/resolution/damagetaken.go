@@ -11,30 +11,30 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/damage"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/saves"
 )
 
-// FollowUpOutcome is one check a damage fact came back with.
+// FollowUpOutcome is one save a held status asked for on damage or at turn end.
 //
-// It rides [StrikeOutcome] and [CastOutcome] rather than [Output], because the
-// check happened INSIDE the interaction that caused it and the record is
-// written from the interaction's own outcome.
+// It rides the outcome that ran the save, such as [StrikeOutcome], [CastOutcome]
+// or [BoundaryOutcome], because the save happened inside that interaction.
 //
 // # It records the ROLL and not what the roll ended
 //
-// What a failed check ended arrives separately, as a fact the concentrating
-// condition publishes on every one of its end paths, collected for the whole
-// Resolve and handed back as [Output.ConcentrationBreaks]. A second copy here
-// would be the dual representation this repo names as a defect: damage is one
-// of seven ways a hold ends and the only one with a roll, so the roll is what
-// this type owns.
+// Endings are reported separately, including concentration breaks on
+// [Output.ConcentrationBreaks]: a save can leave the status held, and a status
+// can end without a save.
 type FollowUpOutcome struct {
 	// SaverID and Ability are who rolled and what they rolled, carried here
 	// because [SaveOutcome] holds the roll and not the question. A saved beat
 	// names both, and neither can be recovered from the result.
 	SaverID string
 	Ability abilities.Ability
+
+	// Source is what asked for the save: its own name and, when known, its ref.
+	Source encounter.SpellIdentity
 
 	// Save is the check, whole — roll, total, DC and success.
 	Save SaveOutcome
@@ -166,8 +166,12 @@ func runFollowUps(
 	}
 
 	return requestContest(in, func(inner context.Context, contest ContestOutcome) (Step, error) {
+		source, err := followUpIdentity(cast, up.OnFailure.Owner, up.Cause.EffectRef)
+		if err != nil {
+			return nil, err
+		}
 		record(FollowUpOutcome{
-			SaverID: up.SaverID, Ability: contest.Ability, Save: contest.Save, Cause: up.Cause,
+			SaverID: up.SaverID, Ability: contest.Ability, Source: source, Save: contest.Save, Cause: up.Cause,
 		})
 
 		return runFollowUps(inner, cast, ups, i+1, roller, record, done)

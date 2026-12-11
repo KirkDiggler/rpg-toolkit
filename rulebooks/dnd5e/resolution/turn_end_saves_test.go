@@ -133,6 +133,61 @@ func (s *GiveStatusTestSuite) TestAFailedSaveAtTheTurnEndLeavesItAndASuccessThro
 	s.Empty(s.said(failed).Ended, "a failed save ends nothing")
 }
 
+func (s *GiveStatusTestSuite) TestFollowUpNamesStatusKeptByFailedTurnEndSave() {
+	fixtures := s.fixtures()
+	hero := s.held(fixtures, fixtures.saver(14),
+		map[string]json.RawMessage{heldFastID: s.saveStatus(&status.Until{Save: &status.UntilSave{Ability: "constitution", DC: conSaveDC}})},
+		heldFastID)
+
+	held := s.recordsOn(hero)
+	s.Require().NotEmpty(held)
+
+	out, err := s.endsTurn(fixtures, hero, heroID, fixedRoller{face: failingFace})
+	s.Require().NoError(err)
+	rolls := s.said(out).FollowUps
+	s.Require().Len(rolls, 1)
+	s.rolled(rolls[0], heroID, abilities.CON, failingFace+2, conSaveDC)
+	s.Require().Less(rolls[0].Save.Result.Total, rolls[0].Save.Result.DC)
+	s.Equal(held, s.recordsOn(s.after(fixtures, out, hero)))
+	proof, err := json.Marshal(rolls[0])
+	s.Require().NoError(err)
+	s.T().Logf("Failed save that leaves a status: %s", proof)
+	s.Equal(encounter.SpellIdentity{Ref: "site:statuses:well-fed", Name: "Held Fast"}, rolls[0].Source)
+}
+
+func (s *GiveStatusTestSuite) TestFollowUpNamesStatusEndedByPassedTurnEndSave() {
+	fixtures := s.fixtures()
+	hero := s.held(fixtures, fixtures.saver(14),
+		map[string]json.RawMessage{heldFastID: s.saveStatus(&status.Until{Save: &status.UntilSave{Ability: "constitution", DC: conSaveDC}})},
+		heldFastID)
+
+	out, err := s.endsTurn(fixtures, hero, heroID, fixedRoller{face: passingFace})
+	s.Require().NoError(err)
+	boundary := s.said(out)
+	s.Require().Len(boundary.FollowUps, 1)
+	s.Require().True(boundary.FollowUps[0].Save.Result.Success)
+	s.told(boundary.Ended, heroID, "Held Fast", "saved")
+	s.Equal(encounter.SpellIdentity{Ref: "site:statuses:well-fed", Name: "Held Fast"}, boundary.FollowUps[0].Source)
+}
+
+func (s *GiveStatusTestSuite) TestFollowUpRefusesAnUnreadableStatusNameEvenWhenItWouldStay() {
+	fixtures := s.fixtures()
+	_, err := s.endsTurnListeningWith(fixtures, fixtures.saver(14), fixedRoller{face: failingFace},
+		func(event *dnd5eEvents.TurnEndChecksEvent) {
+			source := StatusSourceRef("unheld")
+			event.FollowUps = append(event.FollowUps, dnd5eEvents.FollowUp{
+				SaverID: heroID, Ability: abilities.CON, DC: conSaveDC,
+				Cause: dnd5eEvents.SaveCause{Trigger: dnd5eEvents.SaveTriggerFeature, EffectRef: &source},
+				OnSuccess: dnd5eEvents.Consequence{
+					Owner: dnd5eEvents.ConditionAddress{
+						MemberID: heroID, ConditionRef: refs.Conditions.LinkedEffects().String(), SourceID: "unheld:hero",
+					}, Reason: "saved",
+				},
+			})
+		})
+	s.EqualError(err, `resolution: the status ending on "hero" (unheld:hero) has no name that can be read, and the machinery's name is never told`)
+}
+
 // A turn end of ANOTHER member rolls nothing for the holder.
 func (s *GiveStatusTestSuite) TestAnotherMembersTurnEndRollsNothingForTheHolder() {
 	fixtures := s.fixtures()
