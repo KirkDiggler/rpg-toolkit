@@ -96,7 +96,7 @@ func (s *statusSuite) TestTheConcentrationWordIsRefusedByItsSentences() {
 func (s *statusSuite) TestAStatusKeptByConcentrationSaysItself() {
 	said, err := status.Say(&status.SayInput{AllowUnreleased: true, ID: "kathys-blessing", Status: json.RawMessage(concentrationBlessingDoc)})
 	s.Require().NoError(err)
-	s.Equal("Kathy's blessing: advantage on saving throws. It ends when the one keeping it up is hurt and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.", said.Sentence)
+	s.Equal("Kathy's blessing: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.", said.Sentence)
 }
 
 const (
@@ -135,7 +135,7 @@ func (s *statusSuite) TestConcentrationTakesEachOfTheSixAbilities() {
 func (s *statusSuite) TestAPrayerSaysItsWisdomSave() {
 	said, err := status.Say(&status.SayInput{AllowUnreleased: true, ID: "kathys-prayer", Status: json.RawMessage(prayerDoc)})
 	s.Require().NoError(err)
-	s.Equal("Kathy's prayer: advantage on saving throws. It ends when the one keeping it up is hurt and then fails a Wisdom saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.", said.Sentence)
+	s.Equal("Kathy's prayer: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Wisdom saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.", said.Sentence)
 }
 
 // THE HOLD IS ON THE WHOLE WORD: another save is refused at a site by the same

@@ -78,12 +78,12 @@ func TestStoryTwoHolders(t *testing.T) {
 	)
 }
 
-// HURT: no ending an author writes names being hurt; dropping to zero does.
-func TestStoryHurt(t *testing.T) {
-	runStory(t, "hurt", "A holder is hurt: nothing ends until the hit takes the last hit point.",
+// DAMAGED: no ending an author writes names taking damage; dropping to zero does.
+func TestStoryDamaged(t *testing.T) {
+	runStory(t, "damaged", "A holder takes damage: nothing ends until the hit takes the last hit point.",
 		gives("Alice", "Shaken", `{"name":"Shaken","changes":[{"disadvantage":"attacks"}],"maintenance":[{"ends_on":"dropped to zero"}],"again":"ignored"}`, 0),
-		hurt("Alice", 5),
-		hurt("Alice", 10),
-		hurt("Alice", 5),
+		takesDamage("Alice", 5),
+		takesDamage("Alice", 10),
+		takesDamage("Alice", 5),
 	)
 }

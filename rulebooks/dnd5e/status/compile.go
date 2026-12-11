@@ -857,7 +857,7 @@ func (c *compiler) saveWhen(e entry, raw jsontext.Value, path string) error {
 			return refuse(at+"."+word, "%s.%s: not a word of %s; one of: %s", at, word, wordSaveWhen, c.lx.wordsAt(e.holds))
 		}
 	}
-	hints := map[string]string{wordOn: "turn ends or hurt", wordAbility: "an ability", wordDC: "a number from 1 to 30, or half the damage", wordEndsOnAnswer: "success or failure"}
+	hints := map[string]string{wordOn: "turn ends or damaged", wordAbility: "an ability", wordDC: "a number from 1 to 30, or half the damage", wordEndsOnAnswer: "success or failure"}
 	for _, word := range []string{wordOn, wordAbility, wordDC, wordEndsOnAnswer} {
 		if _, ok := fields[word]; !ok {
 			return refuse(at+"."+word, "%s.%s: is missing; write %s: <%s>", at, word, word, hints[word])
@@ -886,8 +886,8 @@ func (c *compiler) saveWhen(e entry, raw jsontext.Value, path string) error {
 		if !ok {
 			return refuse(at+"."+wordDC, "%s.%s: %q is not one of: %s, or a whole number from 1 to 30", at, wordDC, phrase, c.lx.valueWords(dcEntry))
 		}
-		if on.to != "hurt" {
-			return refuse(at+"."+wordDC, "%s.%s: %s is asked for only when on is hurt", at, wordDC, phrase)
+		if on.to != "damaged" {
+			return refuse(at+"."+wordDC, "%s.%s: %s is asked for only when on is damaged", at, wordDC, phrase)
 		}
 		params["dc_from"] = v.to
 	} else {

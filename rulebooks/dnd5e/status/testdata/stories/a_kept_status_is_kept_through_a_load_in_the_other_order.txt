@@ -1,21 +1,21 @@
 The same, with Alice's sheet loaded before Kathy's.
 
 Kathy gives Alice Kathy's blessing.
-  Kathy's blessing: advantage on saving throws. It ends at the next rest, or ends when its holder is hurt, or ends when the holder drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's blessing: advantage on saving throws. It ends at the next rest, or ends when its holder takes damage, or ends when the holder drops to zero hit points. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
   Nothing in it counts for itself.
   Alice holds:
     Kathy's blessing: advantage on saving throws. Kept up by Kathy.
   Kathy keeps up:
-    Kathy's blessing, for Alice: Ends at a rest, or when its keeper is hurt, or when its keeper drops to zero hit points, or when the last one sharing it has left.
+    Kathy's blessing, for Alice: Ends at a rest, or when its keeper takes damage, or when its keeper drops to zero hit points, or when the last one sharing it has left.
 Kathy's sheet is saved and loaded.
   Alice holds:
     Kathy's blessing: advantage on saving throws. Kept up by Kathy.
   Kathy keeps up:
-    Kathy's blessing, for Alice: Ends at a rest, or when its keeper is hurt, or when its keeper drops to zero hit points, or when the last one sharing it has left.
-Kathy is hurt for 3.
+    Kathy's blessing, for Alice: Ends at a rest, or when its keeper takes damage, or when its keeper drops to zero hit points, or when the last one sharing it has left.
+Kathy takes 3 damage.
   (The bench says: Kathy has 17 hit points left.)
-  Kathy's blessing ends on Alice: Kathy, who kept it up, ended it: hurt.
-  Kathy's blessing ends on Kathy: hurt.
+  Kathy's blessing ends on Alice: Kathy, who kept it up, ended it: damaged.
+  Kathy's blessing ends on Kathy: damaged.
   Alice holds: nothing.
   Kathy holds: nothing.
 

@@ -1,14 +1,14 @@
-Kathy keeps a prayer up for Alice by concentration on a Wisdom saving throw: when she is hurt she is asked for Wisdom, and a failure ends it for Alice.
+Kathy keeps a prayer up for Alice by concentration on a Wisdom saving throw: when she takes damage she is asked for Wisdom, and a failure ends it for Alice.
 
 Kathy gives Alice Kathy's prayer.
-  Kathy's prayer: advantage on saving throws. It ends when the one keeping it up is hurt and then fails a Wisdom saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's prayer: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Wisdom saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
   Nothing in it counts for itself.
   Kathy keeps up:
-    Concentrating on Kathy's prayer, for Alice: Ends when the one keeping it up is hurt and fails a Wisdom saving throw, or drops to zero hit points, or at a rest, or when the last one sharing it has left.
+    Concentrating on Kathy's prayer, for Alice: Ends when the one keeping it up takes damage and fails a Wisdom saving throw, or drops to zero hit points, or at a rest, or when the last one sharing it has left.
   Alice holds:
     Kathy's prayer: advantage on saving throws. Kept up by Kathy.
 The bench will roll 6 for Kathy.
-Kathy is hurt for 8.
+Kathy takes 8 damage.
   (The bench says: Kathy has 12 hit points left.)
   Kathy is asked for a wisdom saving throw against 10. The bench rolls 6: it fails.
   Kathy's prayer ends on Alice: Kathy, who kept it up, ended it: the one keeping it up lost its hold by taking damage.

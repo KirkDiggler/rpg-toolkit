@@ -17,21 +17,21 @@ const bobsBlessing = `{"name":"Bob's blessing","kept_by":"giver","changes":[{"ad
 
 // KATHY CONCENTRATES ON A BLESSING FOR ALICE.
 func TestStoryKathyConcentratesOnABlessingForAlice(t *testing.T) {
-	runStoryWith(t, kathyAlice, "kathy_concentrates_on_a_blessing_for_alice", "Kathy concentrates on a blessing for Alice: Alice being hurt asks nothing; Kathy being hurt asks Kathy for a Constitution saving throw of 10 or half the damage, the higher, and a failure ends it for Alice.",
+	runStoryWith(t, kathyAlice, "kathy_concentrates_on_a_blessing_for_alice", "Kathy concentrates on a blessing for Alice: Alice taking damage asks nothing; Kathy taking damage asks Kathy for a Constitution saving throw of 10 or half the damage, the higher, and a failure ends it for Alice.",
 		givesFrom("Kathy", "Alice", "Kathys blessing", concentrationBlessingDoc),
 		hasHitPoints("Kathy", 60),
 		benchRolls("Kathy", 14, 9),
-		hurtAsking("Alice", 8),
-		hurtAsking("Kathy", 8),
-		hurtAsking("Kathy", 30),
+		takesDamageAsking("Alice", 8),
+		takesDamageAsking("Kathy", 8),
+		takesDamageAsking("Kathy", 30),
 	)
 }
 
 // THE KEEPER GOES DOWN.
 func TestStoryTheKeeperGoesDown(t *testing.T) {
-	runStoryWith(t, kathyAlice, "the_keeper_goes_down", "Kathy concentrates on a blessing for Alice and is hurt for all she has: it ends for Alice, and no saving throw is asked for that hit.",
+	runStoryWith(t, kathyAlice, "the_keeper_goes_down", "Kathy concentrates on a blessing for Alice and takes damage for all she has: it ends for Alice, and no saving throw is asked for that hit.",
 		givesFrom("Kathy", "Alice", "Kathys blessing", concentrationBlessingDoc),
-		hurtAsking("Kathy", 20),
+		takesDamageAsking("Kathy", 20),
 	)
 }
 
@@ -53,10 +53,10 @@ func TestStoryTwoKeepersDoNotCompete(t *testing.T) {
 
 // SHE CONCENTRATES ON HER OWN.
 func TestStorySheConcentratesOnHerOwn(t *testing.T) {
-	runStoryWith(t, kathyAlice, "she_concentrates_on_her_own", "Alice is given Focus and keeps it up herself: when she is hurt and fails the saving throw, it ends.",
+	runStoryWith(t, kathyAlice, "she_concentrates_on_her_own", "Alice is given Focus and keeps it up herself: when she takes damage and fails the saving throw, it ends.",
 		gives("Alice", "Focus", focusDoc, 0),
 		benchRolls("Alice", 4),
-		hurtAsking("Alice", 12),
+		takesDamageAsking("Alice", 12),
 	)
 }
 
@@ -66,16 +66,16 @@ func TestStoryConcentrationIsKeptThroughASaveAndALoad(t *testing.T) {
 		givesFrom("Kathy", "Alice", "Kathys blessing", concentrationBlessingDoc),
 		saved("Kathy"),
 		benchRolls("Kathy", 6),
-		hurtAsking("Kathy", 12),
+		takesDamageAsking("Kathy", 12),
 	)
 }
 
 // A PRAYER KEPT ON A WISDOM SAVE.
 func TestStoryAPrayerKeptOnAWisdomSave(t *testing.T) {
-	runStoryWith(t, kathyAlice, "a_prayer_kept_on_a_wisdom_save", "Kathy keeps a prayer up for Alice by concentration on a Wisdom saving throw: when she is hurt she is asked for Wisdom, and a failure ends it for Alice.",
+	runStoryWith(t, kathyAlice, "a_prayer_kept_on_a_wisdom_save", "Kathy keeps a prayer up for Alice by concentration on a Wisdom saving throw: when she takes damage she is asked for Wisdom, and a failure ends it for Alice.",
 		givesFrom("Kathy", "Alice", "Kathys prayer", prayerDoc),
 		benchRolls("Kathy", 6),
-		hurtAsking("Kathy", 8),
+		takesDamageAsking("Kathy", 8),
 	)
 }
 
@@ -131,17 +131,17 @@ func TestStoryASongIsKeptThroughASaveAndALoad(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// A status asks for a saving throw when its keeper is hurt (rpg-project#1712).
+// A status asks for a saving throw when its keeper takes damage (rpg-project#1712).
 
 // A SONG A HIT MAY BREAK: like concentration, and not concentration.
 func TestStoryASongAHitMayBreak(t *testing.T) {
-	runStoryWith(t, kathyAlice, "a_song_a_hit_may_break", "Kathy sings a song for Alice that a hit may break: when Kathy is hurt she is asked for a Charisma saving throw of 10 or half the damage, the higher, and a failure ends the song for Alice.",
+	runStoryWith(t, kathyAlice, "a_song_a_hit_may_break", "Kathy sings a song for Alice that a hit may break: when Kathy takes damage she is asked for a Charisma saving throw of 10 or half the damage, the higher, and a failure ends the song for Alice.",
 		givesFrom("Kathy", "Alice", "Kathys song", bardsSongDoc),
 		hasHitPoints("Kathy", 60),
 		benchRolls("Kathy", 14, 9),
-		hurtAsking("Alice", 8),
-		hurtAsking("Kathy", 8),
-		hurtAsking("Kathy", 30),
+		takesDamageAsking("Alice", 8),
+		takesDamageAsking("Kathy", 8),
+		takesDamageAsking("Kathy", 30),
 	)
 }
 
@@ -152,17 +152,17 @@ func TestStorySheSingsAndConcentrates(t *testing.T) {
 		givesFrom("Kathy", "Bob", "Kathys blessing", concentrationBlessingDoc),
 		hasHitPoints("Kathy", 60),
 		benchRolls("Kathy", 7, 15),
-		hurtAsking("Kathy", 20),
+		takesDamageAsking("Kathy", 20),
 	)
 }
 
 // A FEAR THROWN OFF WHEN STRUCK: a success ends it.
 func TestStoryAFearThrownOffWhenStruck(t *testing.T) {
-	runStory(t, "a_fear_thrown_off_when_struck", "Alice is gripped by fear that a hit may shake off: when she is hurt she is asked for a Wisdom saving throw of 12, and a success ends it.",
+	runStory(t, "a_fear_thrown_off_when_struck", "Alice is gripped by fear that a hit may shake off: when she takes damage she is asked for a Wisdom saving throw of 12, and a success ends it.",
 		gives("Alice", "Fear", fearDoc, 0),
 		benchRolls("Alice", 5, 15),
-		hurtAsking("Alice", 4),
-		hurtAsking("Alice", 4),
+		takesDamageAsking("Alice", 4),
+		takesDamageAsking("Alice", 4),
 	)
 }
 

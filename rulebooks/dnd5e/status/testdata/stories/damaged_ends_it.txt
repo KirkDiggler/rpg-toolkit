@@ -1,23 +1,23 @@
-Dazed ends when its holder is hurt: another's hurt and a hit for nothing leave it held; damage that lands on Alice ends it.
+Dazed ends when its holder takes damage: another's damage and a hit for nothing leave it held; damage that lands on Alice ends it.
 
 Alice is given Dazed.
-  Dazed: disadvantage on attacks. It ends at the next rest, or ends when its holder is hurt. A second giving is ignored.
+  Dazed: disadvantage on attacks. It ends at the next rest, or ends when its holder takes damage. A second giving is ignored.
   Nothing in it counts for itself.
   Alice holds:
-    Dazed: disadvantage on attacks. Ends at a rest, or when its holder is hurt.
+    Dazed: disadvantage on attacks. Ends at a rest, or when its holder takes damage.
   Bob holds: nothing.
-Bob is hurt for 3.
+Bob takes 3 damage.
   (The bench says: Bob has 17 hit points left.)
   Alice holds:
-    Dazed: disadvantage on attacks. Ends at a rest, or when its holder is hurt.
+    Dazed: disadvantage on attacks. Ends at a rest, or when its holder takes damage.
   Bob holds: nothing.
 Alice is hit for nothing.
   Alice holds:
-    Dazed: disadvantage on attacks. Ends at a rest, or when its holder is hurt.
+    Dazed: disadvantage on attacks. Ends at a rest, or when its holder takes damage.
   Bob holds: nothing.
-Alice is hurt for 4.
+Alice takes 4 damage.
   (The bench says: Alice has 16 hit points left.)
-  Dazed ends on Alice: hurt.
+  Dazed ends on Alice: damaged.
   Alice holds: nothing.
   Bob holds: nothing.
 

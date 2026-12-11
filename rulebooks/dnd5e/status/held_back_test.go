@@ -42,7 +42,7 @@ func (s *statusSuite) heldBackCases() []struct {
 	}{
 		{"ends_after_given", "drunk", drunkAfterCoffeeOnlyDoc, "maintenance[0].ends_after_given", "ends_after_given", drunkAfterCoffeeOnlyLibrary, nil},
 		{"turns_halve_when_given", "drunk", drunkHalvesDoc, "maintenance[1].turns_halve_when_given", "turns_halve_when_given", drunkHalvesLibrary, &status.Until{Turns: turns(8)}},
-		{"ends_on hurt", "dazed", dazedDoc, "maintenance[1].ends_on", "hurt", dazedLibrary, nil},
+		{"ends_on damaged", "dazed", dazedDoc, "maintenance[1].ends_on", "damaged", dazedLibrary, nil},
 		{"cannot act", "asleep", s.cannotDoc(`["act"]`), "changes[0].cannot[0]", "act", cannotLibrary("act"), nil},
 		{"cannot notice", "asleep", s.cannotDoc(`["notice"]`), "changes[0].cannot[0]", "notice", cannotLibrary("notice"), nil},
 		{"cannot speak", "asleep", s.cannotDoc(`["speak"]`), "changes[0].cannot[0]", "speak", cannotLibrary("speak"), nil},
@@ -73,17 +73,17 @@ func (s *statusSuite) TestEachHeldBackWordIsRefusedByDefaultAndCompilesBelowTheL
 func (s *statusSuite) TestSayingAHeldBackWordFollowsTheSameLine() {
 	below, err := status.Say(&status.SayInput{ID: "dazed", Status: json.RawMessage(dazedDoc), AllowUnreleased: true})
 	s.Require().NoError(err)
-	s.Equal("Dazed: disadvantage on attacks. It ends at the next rest, or ends when its holder is hurt. A second giving is ignored.", below.Sentence)
+	s.Equal("Dazed: disadvantage on attacks. It ends at the next rest, or ends when its holder takes damage. A second giving is ignored.", below.Sentence)
 
 	_, err = status.Say(&status.SayInput{ID: "dazed", Status: json.RawMessage(dazedDoc)})
 	s.Require().ErrorIs(err, status.ErrBadStatus)
-	s.Equal(`status: not a status this engine can run: maintenance[1].ends_on: "hurt" is built in the rules and not yet released to sites`, err.Error())
+	s.Equal(`status: not a status this engine can run: maintenance[1].ends_on: "damaged" is built in the rules and not yet released to sites`, err.Error())
 }
 
 // 2. A STATUS THAT WRITES NO HELD-BACK WORD COMPILES THE SAME EITHER WAY.
 func (s *statusSuite) TestAStatusInReleasedWordsCompilesTheSameWithTheFlagSetOrNot() {
 	for name, doc := range map[string]string{
-		"drunk (rest)": drunkPlainDoc, "dazed without hurt": dazedPlainDoc, "cook": cook, "held (move)": s.cannotDoc(`["move"]`),
+		"drunk (rest)": drunkPlainDoc, "dazed without damaged": dazedPlainDoc, "cook": cook, "held (move)": s.cannotDoc(`["move"]`),
 		"held fast": heldFastDoc,
 	} {
 		s.Run(name, func() {
@@ -146,8 +146,8 @@ func (s *statusSuite) TestAllWordsHoldsTheReleasedTableAndExactlyTheHeldBackMore
 		"save when on", "save when ability", "save when dc", "save when ends_on",
 	}, moreRows)
 	s.ElementsMatch([]string{
-		"change cannot=act", "change cannot=notice", "change cannot=speak", "maintenance rule ends_on=hurt", "status kept_by=giver", "maintenance rule concentration=strength", "maintenance rule concentration=dexterity", "maintenance rule concentration=constitution", "maintenance rule concentration=intelligence", "maintenance rule concentration=wisdom", "maintenance rule concentration=charisma",
-		"save when on=turn ends", "save when on=hurt", "save when ability=strength", "save when ability=dexterity", "save when ability=constitution",
+		"change cannot=act", "change cannot=notice", "change cannot=speak", "maintenance rule ends_on=damaged", "status kept_by=giver", "maintenance rule concentration=strength", "maintenance rule concentration=dexterity", "maintenance rule concentration=constitution", "maintenance rule concentration=intelligence", "maintenance rule concentration=wisdom", "maintenance rule concentration=charisma",
+		"save when on=turn ends", "save when on=damaged", "save when ability=strength", "save when ability=dexterity", "save when ability=constitution",
 		"save when ability=intelligence", "save when ability=wisdom", "save when ability=charisma", "save when dc=half the damage",
 		"save when ends_on=success", "save when ends_on=failure",
 	}, moreValues)
@@ -168,7 +168,7 @@ func (s *statusSuite) TestTheHeldBackListIsPinnedExactly() {
 	s.Equal([]status.HeldBack{
 		{Place: status.PlaceMaintenance, Word: "ends_after_given"},
 		{Place: status.PlaceMaintenance, Word: "turns_halve_when_given"},
-		{Place: status.PlaceMaintenance, Word: "ends_on", Value: "hurt"},
+		{Place: status.PlaceMaintenance, Word: "ends_on", Value: "damaged"},
 		{Place: status.PlaceChange, Word: "cannot", Value: "act"},
 		{Place: status.PlaceChange, Word: "cannot", Value: "notice"},
 		{Place: status.PlaceChange, Word: "cannot", Value: "speak"},

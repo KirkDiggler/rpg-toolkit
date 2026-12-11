@@ -304,7 +304,7 @@ var endOnWords = map[machine.Beat]string{
 	BeatRunEnd:         "when the run ends",
 	BeatTurnStart:      "at its holder's next turn",
 	BeatDroppedToZero:  "when its holder drops to zero hit points",
-	BeatDamageReceived: "when its holder is hurt",
+	BeatDamageReceived: "when its holder takes damage",
 }
 
 func sayEndOn(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
@@ -388,7 +388,7 @@ func sayConcentration(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
 	if err != nil {
 		return SayPartOutput{}, err
 	}
-	return ends(fmt.Sprintf("when the one keeping it up is hurt and fails a %s saving throw, or drops to zero hit points", ability.Display())), nil
+	return ends(fmt.Sprintf("when the one keeping it up takes damage and fails a %s saving throw, or drops to zero hit points", ability.Display())), nil
 }
 
 // saySeenAs says how the part makes its holder seen, by the last segment of the id.

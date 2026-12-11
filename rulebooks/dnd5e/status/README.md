@@ -65,7 +65,7 @@ word. It is the giver's number; see [The giver's numbers](#the-givers-numbers).
 
 The story is [`asleep_composed.txt`](testdata/stories/asleep_composed.txt); the
 words are the constants `asleepComposed` and `shaken` in
-[`ends_on_hurt_stories_test.go`](ends_on_hurt_stories_test.go).
+[`ends_on_damaged_stories_test.go`](ends_on_damaged_stories_test.go).
 
 ```yaml
 statuses:
@@ -75,7 +75,7 @@ statuses:
       - cannot: [move, act, notice, speak]
     maintenance:
       - ends_on: rest
-      - ends_on: hurt
+      - ends_on: damaged
       - ends_when_given: shaken
     again: ignored
   shaken:
@@ -87,7 +87,7 @@ statuses:
 | Word | What it compiles to |
 |---|---|
 | `cannot: [move, act, notice, speak]` | one `cannot` part on the receiver's record. The sheet answers, for each of the four, whether it is taken away and by which statuses (`Character.CannotMove`, `CannotAct`, `CannotNotice`, `CannotSpeak`) |
-| `ends_on: hurt` | an `end_on` part that listens for damage that lands on its holder |
+| `ends_on: damaged` | an `end_on` part that listens for damage that lands on its holder |
 | `ends_when_given: shaken` | an `end_when_given` part: it ends when its holder is given a status or condition whose id is `shaken` |
 | `ends_on: next turn` (Shaken) | an `end_on` part that listens for its holder's next turn starting |
 
@@ -108,7 +108,7 @@ changes:
   - advantage: saves
 maintenance:
   - ends_on: rest
-  - ends_on: hurt
+  - ends_on: damaged
   - ends_on: dropped to zero
 again: ignored
 ```
@@ -117,7 +117,7 @@ again: ignored
 |---|---|
 | `kept_by: giver` | the definition's coordinator is `user`, so whoever gives the status holds the giving's own record. `Compile` also adds an `until_empty` part to that record, so it ends when its last receiver has left. `CompileOutput.KeptByGiver` is true |
 | `advantage: saves` | an `advantage` part on the receiver's record |
-| `ends_on: rest`, `hurt`, `dropped to zero` | `end_on` parts on the giving's own record, which the giver holds. "Its holder" in each is the giver: the blessing ends when Kathy rests, is hurt or goes down. It does not end when Alice does |
+| `ends_on: rest`, `damaged`, `dropped to zero` | `end_on` parts on the giving's own record, which the giver holds. "Its holder" in each is the giver: the blessing ends when Kathy rests, takes damage or goes down. It does not end when Alice does |
 
 ## Every word, in one table
 
@@ -148,13 +148,13 @@ in `status`; words inside a `changes` entry are in `change`; and so on.
 | `cannot` values `act`, `notice`, `speak` | change | kind `cannot` ([`cannot.go`](../effects/cannot.go)) | held back |
 | `when` (`ability`, `attack`) | change | a guard on the change's part: the change applies only when the roll matches | released |
 | `ends_on` values `run`, `rest`, `fight starts`, `fight ends`, `relocated`, `next turn`, `dropped to zero` | maintenance rule | kind `end_on` ([`end_parts.go`](../effects/end_parts.go)) | released |
-| `ends_on` value `hurt` | maintenance rule | kind `end_on` on the damage beat | held back |
+| `ends_on` value `damaged` | maintenance rule | kind `end_on` on the damage beat | held back |
 | `ends_when_given` (an id) | maintenance rule | kind `end_when_given` ([`end_parts.go`](../effects/end_parts.go)) | released |
 | `ends_after_given` (`status`, `turns`) | maintenance rule | kind `end_after_given` ([`end_after_given_part.go`](../effects/end_after_given_part.go)) | held back |
 | `turns_halve_when_given` (an id) | maintenance rule | names the id on the `duration` part ([`duration_part.go`](../effects/duration_part.go)); no part of its own | held back |
 | `concentration` (value: one of the six abilities, as `constitution`, `wisdom`) | maintenance rule | kind `concentration` ([`concentration_part.go`](../effects/concentration_part.go)); `constitution` is no parameter, any other ability is the one parameter `ability`; whoever holds the giving's own record concentrates | held back |
 | `one_at_a_time` (a group name, a short id) | maintenance rule | kind `one_at_a_time` ([`one_at_a_time_part.go`](../effects/one_at_a_time_part.go)), parameter `group`; not an ending; the keeper keeps one giving of the group, and a new one by the same keeper replaces the older | held back |
-| `save_when` (`on`, `ability`, `dc`, `ends_on`, all written) | maintenance rule | kind `end_on_save` ([`end_on_save_part.go`](../effects/end_on_save_part.go)) with parameters `on` (`turn_end` or `hurt`), `ability`, `dc` (a number, or `dc_from: damage` for 10 or half the damage), `ends_on` (`success` or `failure`); an ending; once per status | held back |
+| `save_when` (`on`, `ability`, `dc`, `ends_on`, all written) | maintenance rule | kind `end_on_save` ([`end_on_save_part.go`](../effects/end_on_save_part.go)) with parameters `on` (`turn_end` or `damaged`), `ability`, `dc` (a number, or `dc_from: damage` for 10 or half the damage), `ends_on` (`success` or `failure`); an ending; once per status | held back |
 | `body_does` (an activity id) | change | kind `seen_as` ([`seen_as.go`](../effects/seen_as.go)), parameter `does`; what its holder's body does, one at a time on a body; the type segment is `activities`; no `when`; once per status | released |
 | `drawn_on` (a visual id) | change | kind `seen_as`, parameter `drawn`; what is drawn on its holder's body, stacking with everything else drawn; the type segment is `visuals`; no `when`; each visual once per status | released |
 | `heal`, `fade_out`, `words`, `rounds`, `relocate`, `fade_in` | when given | acts in `CompileOutput.WhenGiven`; no part. The resolution runs `heal`; the caller runs the rest | released |
@@ -194,7 +194,7 @@ returns it:
 
 - the maintenance words `ends_after_given` and
   `turns_halve_when_given`;
-- the `ends_on` value `hurt`;
+- the `ends_on` value `damaged`;
 - the `cannot` values `act`, `notice` and `speak`;
 - the maintenance words `concentration`, `one_at_a_time` and `save_when`;
 - the status word `kept_by`.
@@ -206,7 +206,7 @@ does), so a studio offers only those. `status.Compile` called with
 refuses a held-back word with a sentence such as
 
 ```
-status: not a status this engine can run: maintenance[1].ends_on: "hurt" is built in the rules and not yet released to sites
+status: not a status this engine can run: maintenance[1].ends_on: "damaged" is built in the rules and not yet released to sites
 ```
 
 A refusal that lists the words an author may write lists only the released ones.
@@ -252,12 +252,12 @@ runStory(t, "she_throws_it_off", "Held Fast, given to Alice ...",
 
 The happenings are functions that return a `step`: `gives`, `givesFor`,
 `givesSaving`, `givesFrom`, `givesCondition`, `turnEnds`, `turnEndsAsking`,
-`turnStarts`, `rests`, `hurt`, `hitForNothing`, `fightEnds`, `roundsUp`, `saved`
+`turnStarts`, `rests`, `takesDamage`, `hitForNothing`, `fightEnds`, `roundsUp`, `saved`
 and `asks`. The bench gives a status and raises its events the way the
 resolution does, then prints what each member holds from the rules' own
 read-back (`conditions.DescribeCondition`).
 
-**What the bench keeps itself, and says so.** Hit points (`hurt` tracks them and
+**What the bench keeps itself, and says so.** Hit points (`takesDamage` tracks them and
 decides when a hit is the last one), the dice a story gives for a saving throw
 (`benchRolls`; the bench rolls a bare die and adds nothing), and saving and
 loading every sheet together (`saved`). Each of these adds a closing line to the
@@ -286,7 +286,7 @@ go -C rulebooks/dnd5e test ./status -count=1 -update -run TestStoryDrunkBothCoff
 |---|---|
 | Drunk, and coffee | [`drunk_both_coffees.txt`](testdata/stories/drunk_both_coffees.txt) |
 | A curse and the one who lifts it | [`curse_lifted_by_blessing.txt`](testdata/stories/curse_lifted_by_blessing.txt) |
-| Asleep until hurt or shaken | [`asleep_composed.txt`](testdata/stories/asleep_composed.txt) |
+| Asleep until damaged or shaken | [`asleep_composed.txt`](testdata/stories/asleep_composed.txt) |
 | The rulebook's Poisoned and its cure | [`poisoned_and_its_cure.txt`](testdata/stories/poisoned_and_its_cure.txt) |
 | A save at the end of each turn | [`she_throws_it_off.txt`](testdata/stories/she_throws_it_off.txt) |
 | A blessing kept up by its giver | [`kathy_keeps_a_blessing_up_for_alice.txt`](testdata/stories/kathy_keeps_a_blessing_up_for_alice.txt) |

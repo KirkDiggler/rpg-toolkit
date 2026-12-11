@@ -36,7 +36,7 @@ func askedForConcentration(ability abilities.Ability) dndevents.FollowUp {
 		OnFailure: dndevents.Consequence{Owner: partOwner(), Reason: "damage"}}
 }
 
-func (s *partsSuite) hurtForTwentySeven(bus events.EventBus) *dndevents.DamageTakenEvent {
+func (s *partsSuite) damagedForTwentySeven(bus events.EventBus) *dndevents.DamageTakenEvent {
 	fact := &dndevents.DamageTakenEvent{MemberID: "maintainer", Amount: 27}
 	s.Require().NoError(dndevents.DamageTakenTopic.On(bus).Publish(context.Background(), fact))
 	return fact
@@ -46,7 +46,7 @@ func (s *partsSuite) hurtForTwentySeven(bus events.EventBus) *dndevents.DamageTa
 func (s *partsSuite) TestConcentrationWithNoAbilityAsksForConstitution() {
 	for name, params := range map[string]string{"no parameters": ``, "empty parameters": `{}`} {
 		s.Run(name, func() {
-			fact := s.hurtForTwentySeven(s.concentrationRunning(params))
+			fact := s.damagedForTwentySeven(s.concentrationRunning(params))
 
 			s.Equal([]dndevents.FollowUp{askedForConcentration(abilities.CON)}, fact.FollowUps)
 		})
@@ -55,7 +55,7 @@ func (s *partsSuite) TestConcentrationWithNoAbilityAsksForConstitution() {
 
 // WITH AN ABILITY it asks for that saving throw, with everything else the same.
 func (s *partsSuite) TestConcentrationWithAnAbilityAsksForThatSave() {
-	fact := s.hurtForTwentySeven(s.concentrationRunning(`{"ability":"wis"}`))
+	fact := s.damagedForTwentySeven(s.concentrationRunning(`{"ability":"wis"}`))
 
 	s.Equal([]dndevents.FollowUp{askedForConcentration(abilities.WIS)}, fact.FollowUps)
 }
