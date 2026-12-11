@@ -94,7 +94,7 @@ physical permission authorities.
 
 ## Choosing a row: `select`
 
-Every row of a list whose `when` holds is a candidate. WHICH candidate is
+Every row of a list whose `when` holds and that is open (the creature affords it, the sender lets it) is a candidate. WHICH candidate is
 chosen is the list's own word, `select`, and a list that says nothing DRAWS BY
 WEIGHT:
 
@@ -118,8 +118,9 @@ rows, the world's) has no place for it and always draws.
 
 Under both methods a SHARE OF ZERO MEANS NEVER: a row whose temperament factor
 is 0 is not chosen by `first` and has no share in `roll`. A list with no row
-that can be chosen answers as it always did (silence for a verdict's key, a
-hold for `time`).
+that can be chosen answers as it always did: no answer (`Answered: false`) for
+a sender's list, a hold for `time`, and for a verdict's key silence when no row
+is eligible (or a refusal, `ErrBadTable`, if every eligible row loads to zero).
 
 A `weight` on a row of a `select: first` list is refused where it is written,
 because the list never reads it. That is the list's own rows, a `use:` row
@@ -127,8 +128,11 @@ included. A bundle a `first` list takes first is a group, and the group chooses
 its inner row by a draw on its own rows' weights, so those weights are read and
 stay legal.
 
-What the compiler says (each as the code says it, the `line` counted inside the
-definition's `table:`):
+What the compiler says (each as the code says it). A refusal of the list itself
+inside a definition's `table:` reports `behaviorDefinitions.<id>.table.line 1`
+today, whatever line the mistake is on, because the table is re-read as one line
+of JSON; `select` written twice is caught earlier and reports the line in the
+site file:
 
 | Written | Refused with |
 |---|---|

@@ -88,7 +88,7 @@ func TestSelectIsRefusedByNameAndLine(t *testing.T) {
 		_, err := loadSelecting(t, listWith(c.head, rows...))
 		require.Error(t, err, name)
 		require.Contains(t, err.Error(), c.want, name)
-		require.Regexp(t, `line \d+`, err.Error(), name)
+		require.Regexp(t, `(table\.line 1: |line 14\d: mapping key)`, err.Error(), name)
 	}
 }
 
@@ -98,7 +98,9 @@ func TestAWeightOnAFirstListIsRefusedOnItsOwnLine(t *testing.T) {
 
 	_, err = loadSelecting(t, listWith("        select: first\n", "{ card: 3 }", "{ card: 4, weight: 2 }"))
 	require.ErrorContains(t, err, "a `select: first` list takes the first row that holds: a weight is never read there")
-	require.Regexp(t, `line \d+: a .select: first. list`, err.Error())
+	// Today every refusal inside a definition's `table:` says `line 1`: the table is
+	// re-read as one line of JSON (BehaviorValue), so this is not the row's own line.
+	require.Contains(t, err.Error(), "behaviorDefinitions.watch.table.line 1: ")
 }
 
 func TestTheWeightRefusalFollowsTheListWhereverSelectIsWritten(t *testing.T) {
@@ -131,4 +133,29 @@ func TestABundleInAFirstListKeepsItsInnerWeightsAndItsUseRowTakesNone(t *testing
 
 	_, err = loadSelecting(t, bundle, listWith("        select: first\n", "{ use: fancy, weight: 2 }", "{ card: 4 }"))
 	require.ErrorContains(t, err, "a weight is never read there", "the group's own share in a first list is never read")
+}
+
+func TestAZeroWeightOnAFirstListIsRefusedAsAWeightToo(t *testing.T) {
+	_, err := loadSelecting(t, listWith("        select: first\n", "{ card: 3 }", "{ card: 4, weight: 0 }"))
+	require.ErrorContains(t, err, "a weight is never read there")
+}
+
+func TestSelectOnABareListIsNotAWordOfIt(t *testing.T) {
+	// A bare list is an array: there is nowhere to write `select`.
+	_, err := loadSelecting(t, func(s string) string {
+		return strings.Replace(s, handList, "      hand:\n        select: first\n        rows:\n          - { card: 3 }\n", 1)
+	})
+	require.Error(t, err, "a mapping with no `from` is not a list that states a sender")
+}
+
+func TestASiteWithSelectFirstRunsFirstEndToEnd(t *testing.T) {
+	compiled, err := loadSelecting(t, listWith("        select: first\n", "{ card: 3 }", "{ card: 4 }"))
+	require.NoError(t, err)
+	bound := guardBound(t, compiled)
+	require.Equal(t, behavior.MethodFirst, bound.Selects["hand"])
+	_, err = encounter.CheckBehaviors(&encounter.CheckBehaviorsInput{
+		Behaviors: encounter.BehaviorInput{Instances: []encounter.BoundBehavior{bound}},
+		Senders:   []encounter.Sender{cards{}},
+	})
+	require.NoError(t, err, "the engine accepts what the compiler bound")
 }

@@ -105,6 +105,34 @@ func TestAMethodIsSavedWithTheRoutineOnlyWhenItIsFirst(t *testing.T) {
 	}
 	require.Contains(t, save(behavior.MethodFirst), `"selects":{"hand":"first"}`, "positive first: first is written down")
 	require.NotContains(t, save(""), `"selects"`, "a list that never said carries no field")
+	require.NotContains(t, save(behavior.MethodRoll), `"selects"`, "roll written out carries no field either")
+	require.Equal(t, definitionOf(t, ""), definitionOf(t, behavior.MethodRoll), "and the same saved definition")
+}
+
+func definitionOf(t *testing.T, method behavior.Method) string {
+	t.Helper()
+	for _, m := range selectingHall(t, method).ToData().Members {
+		if m.ID == lGuard {
+			return m.Behaviors.Definition
+		}
+	}
+	require.Fail(t, "no guard")
+
+	return ""
+}
+
+func TestAListWithNoOpenRowAnswersNothingUnderEitherMethod(t *testing.T) {
+	for _, method := range []behavior.Method{"", behavior.MethodFirst} {
+		in := landSetup(selectingRoutine(t, method))
+		shut := cards()
+		shut.open = func(*behavior.Answer, behavior.Facts) bool { return false }
+		in.Senders = []Sender{shut}
+		enc, err := NewEncounter(in)
+		require.NoError(t, err)
+		out, err := enc.Land(landWith2(noDie{t: t}))
+		require.NoError(t, err)
+		require.False(t, out.Answered, "method %q: nothing open, nothing answered, nothing rolled", method)
+	}
 }
 
 func TestTheMethodRollWrittenOutNeedsNoFieldToLoadAsRoll(t *testing.T) {

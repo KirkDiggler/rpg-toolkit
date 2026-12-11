@@ -253,11 +253,23 @@ func newBehaviorRuntimeFor(in *BehaviorInput, progress *behavior.ComposerData, s
 		if err := checkSelects(&spec, &bound); err != nil {
 			return nil, err
 		}
-		if len(bound.Selects) > 0 {
+		// "roll" NAMED OUT LOUD IS THE LIST THAT NEVER SAID: only "first" is kept,
+		// so the saved form and the definition digest are the same either way.
+		var firsts map[behavior.AnswerKey]behavior.Method
+		for key, method := range bound.Selects {
+			if method == behavior.MethodFirst {
+				if firsts == nil {
+					firsts = map[behavior.AnswerKey]behavior.Method{}
+				}
+				firsts[key] = method
+			}
+		}
+		owned.Instances[i].Selects = firsts
+		if len(firsts) > 0 {
 			if config.Selects == nil {
 				config.Selects = map[string]map[behavior.AnswerKey]behavior.Method{}
 			}
-			config.Selects[spec.ID] = maps.Clone(bound.Selects)
+			config.Selects[spec.ID] = maps.Clone(firsts)
 		}
 		for beat, definition := range vocabularyFor(&spec.Recipe).Beats {
 			vocab.Beats[beat] = definition

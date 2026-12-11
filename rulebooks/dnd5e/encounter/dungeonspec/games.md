@@ -337,9 +337,10 @@ reads `from: table`, answered on a moment. The table reads three keys of a row.
 | `make` | The one face-turning move he makes. | `{ <move>: { pick: <pick>, to: [<face>, ...] } }`: one move, a pick of `highest`, `lowest` or `any`, and the faces to turn to. | `` `make` names 2 moves; it names exactly one ``; `"x" is not a pick: they are highest, lowest, any` |
 | `watch` | He watches the hand. | `true`. | |
 
-WHICH ROW A GUARD TAKES. Every row whose `when` holds is a candidate, and a
-list draws one BY WEIGHT unless it says `select: first`, which takes the first
-candidate in the order written and rolls nothing:
+WHICH ROW A GUARD TAKES. Every row whose `when` holds and that is open is a
+candidate, and a list draws one BY WEIGHT unless it says `select: first`, which
+takes the first candidate with a positive share in the order written and rolls
+no die for the list itself (a bundle it takes still draws among its own rows):
 
 ```yaml
 drunk-go:
