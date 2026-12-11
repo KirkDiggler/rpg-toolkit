@@ -32,7 +32,7 @@ import (
 // rolled on a die of 100 a row that holds (the record of the draw says "of":
 // 100, or 200 for two rows). So the dice know them apart by the size asked:
 //   - a d20 is a save: it hands out the next of `saves`, then 20s;
-//   - a die of 100 or more is a pick: it hands out `pick` (clamped to the die:
+//   - any other size is a pick (the saves here are strictly d20): it hands out `pick` (clamped to the die:
 //     1 lands on the first row, a big number on the last) and, when `noPick` is
 //     set, it FAILS THE TEST (and the roll), because under `select: first`
 //     nobody may ask for it.
@@ -48,7 +48,7 @@ var errPickDieAsked = errors.New("the pick's die was asked under select: first")
 
 func (d *firstDice) Roll(_ context.Context, size int) (int, error) {
 	d.sizes = append(d.sizes, size)
-	if size >= 100 {
+	if size != 20 {
 		if d.noPick {
 			d.t.Errorf("the pick's die (a d%d) was asked of a list that says select: first", size)
 
@@ -83,7 +83,7 @@ func (d *firstDice) RollN(ctx context.Context, count, size int) ([]int, error) {
 func (d *firstDice) asked(size int) int {
 	n := 0
 	for _, got := range d.sizes {
-		if got == size || size == 100 && got >= 100 {
+		if got == size || size == 100 && got != 20 {
 			n++
 		}
 	}
@@ -309,13 +309,16 @@ func TestTheSameSiteWithoutFirstDrinksAt14WhenTheDieLandsOnTheSecondRow(t *testi
 	assert.Equal(t, []goOf{{12, "drink"}, {13, "drink"}, {14, "drink"}, {15, "drink"}}, run.hand2,
 		"drawn by weight, the die on the second row: he drinks at 14")
 	assert.Positive(t, countOf(run.hand2Sizes, 100), "the pick's die was asked: the very roll the test above forbids")
-	for _, beat := range answeredBy(t, run.s, "drunk-go") {
+	rolled := answeredBy(t, run.s, "drunk-go")
+	require.Len(t, rolled, 4, "one pick a go")
+	for _, beat := range rolled {
 		assert.NotContains(t, beat, "method", "no method key: the list rolled")
 		assert.Contains(t, beat, "roll")
 	}
 
 	// AND THE DIE IS THE CHOOSER: land it on the first row and he makes second.
 	high := playSelect(t, theControl, 1, false, 0)
+	require.Len(t, high.hand2, 4)
 	assert.Equal(t, goOf{14, "second"}, high.hand2[2], "the same site, the die on the first row: second at 14")
 }
 
@@ -349,6 +352,16 @@ func TestAPlayersStoryGainsNothingFromTheFirstPick(t *testing.T) {
 
 	// THE GM'S RECORD holds what her story must not: the picks, and steps told to no one.
 	require.Len(t, answeredBy(t, s, "drunk-go"), 4, "positive first: the record holds the picks")
+	record, err := readRecord(s.mgr, "")
+	require.NoError(t, err)
+	answered := 0
+	for _, ev := range record.Events {
+		if ev.Beat == encounter.BeatAnswered {
+			answered++
+			assert.Empty(t, ev.Audience, "a pick is told to no one")
+		}
+	}
+	require.Positive(t, answered, "positive first: the record holds answered beats")
 	recordOnly := map[tableplay.StepKind]bool{}
 	for _, e := range tableEvents(t, s) {
 		if len(e.event.Audience) == 0 {
@@ -363,9 +376,10 @@ func TestAPlayersStoryGainsNothingFromTheFirstPick(t *testing.T) {
 	for _, act := range actsOf(t, s.mgr, "alice", "").Acts {
 		raw, err := json.Marshal(act)
 		require.NoError(t, err)
-		assert.NotContains(t, string(raw), `"method"`)
+		assert.NotEqual(t, session.FamilyTableAnswer, act.Family, "no pick reaches a player's story")
+		assert.Empty(t, act.Undecoded, "no undecoded beat reaches a player's story")
 		assert.NotContains(t, string(raw), "drunk-go")
-		assert.NotContains(t, string(raw), `"beat":"answered"`)
+		assert.NotContains(t, string(raw), "steady-go")
 		if body, ok := act.Body.(session.TableStepAct); ok {
 			assert.NotEqual(t, tableplay.StepMoved, body.Step.Kind, "a record-only step is not in a player's story")
 		}
@@ -375,7 +389,7 @@ func TestAPlayersStoryGainsNothingFromTheFirstPick(t *testing.T) {
 func countOf(sizes []int, size int) int {
 	n := 0
 	for _, got := range sizes {
-		if got == size || size == 100 && got >= 100 {
+		if got == size || size == 100 && got != 20 {
 			n++
 		}
 	}
