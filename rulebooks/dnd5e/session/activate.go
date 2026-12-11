@@ -373,20 +373,22 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	// named by reportUnrecorded while this unsaved encounter scope is dropped.
 	result, err := m.land(ctx, scope, out, &landing{
 		Record: func(enc *encounter.Encounter, told concentration) error {
-			if _, err := enc.RecordActivation(&encounter.RecordActivationInput{
+			_, err := enc.RecordActivation(&encounter.RecordActivationInput{
 				Actor:  encounter.MemberID(in.Member),
 				Target: encounter.MemberID(in.Target),
 				Ability: encounter.ActivationIdentity{
 					Ref:  selected.declaration.Ability.Ref,
 					Name: selected.declaration.Ability.Name,
 				},
-				Results: activationResults(activated.Effects),
-			}); err != nil {
-				return err
-			}
-			// What the ability broke (a status it ends by name, kept up by
-			// concentration) is told after the activation, as a boundary tells it.
-			return tellConcentrations(enc, told.without(activationResults(activated.Effects)))
+				// A removal the break tells is not also in the activation's own
+				// results ([withoutBroken]): told once, through the break.
+				Results: withoutBroken(activationResults(activated.Effects), told),
+				// What the ability broke (a status it ends by name, kept up by
+				// concentration) rides the activation's own record, as a cast's
+				// does: the break's end, then its removal.
+				ConcentrationChecks: told.Checks, ConcentrationBreaks: told.Breaks,
+			})
+			return err
 		},
 	})
 	if err != nil {

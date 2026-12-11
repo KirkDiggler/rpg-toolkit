@@ -114,17 +114,16 @@ func (s strikerSeam) Activate(ctx context.Context, enc *encounter.Encounter, mem
 	if _, err := s.m.land(ctx, s.scope, out, &landing{
 		Live: enc,
 		Record: func(enc *encounter.Encounter, told concentration) error {
-			if _, err := enc.RecordActivation(&encounter.RecordActivationInput{
+			_, err := enc.RecordActivation(&encounter.RecordActivationInput{
 				Actor: member,
 				Ability: encounter.ActivationIdentity{
 					Ref:  definition.Ref.String(),
 					Name: definition.Name,
 				},
-				Results: activationResults(activated.Effects),
-			}); err != nil {
-				return err
-			}
-			return tellConcentrations(enc, told.without(activationResults(activated.Effects)))
+				Results:             activationResults(activated.Effects),
+				ConcentrationChecks: told.Checks, ConcentrationBreaks: told.Breaks,
+			})
+			return err
 		},
 	}); err != nil {
 		return fmt.Errorf("activate npc: %w", err)

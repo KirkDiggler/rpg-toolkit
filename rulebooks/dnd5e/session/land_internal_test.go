@@ -338,6 +338,40 @@ func (s *LandSuite) TestALandingWithNoRecordStepTellsTheConcentrationItIsHanded(
 	s.Equal(1, told, "the break is told once")
 }
 
+// TestALandingThatCanNeverCarryConcentrationRefusesItAloud: a strike paused
+// before its roll and a movement with no outcome settle nothing for
+// concentration to follow, so handed some they refuse with their own sentence
+// rather than tell it through the default or drop it.
+func (s *LandSuite) TestALandingThatCanNeverCarryConcentrationRefusesItAloud() {
+	for name, tc := range map[string]struct {
+		landing func(out *resolution.Output) *landing
+		want    string
+	}{
+		"a strike paused before its roll": {
+			landing: func(out *resolution.Output) *landing {
+				return s.mgr.attackLanding(s.scope, nil, windowStory{}, out, nil)
+			},
+			want: "1 concentration checks and 1 breaks handed to a strike paused before its roll, which carries none",
+		},
+		"a movement with no outcome": {
+			landing: func(out *resolution.Output) *landing {
+				l, _, err := s.mgr.stepLanding(s.scope, nil, windowStory{}, out)
+				s.Require().NoError(err)
+				return l
+			},
+			want: "1 concentration checks and 1 breaks handed to a movement with no outcome, which carries none",
+		},
+	} {
+		s.Run(name, func() {
+			out := s.fullOutput()
+			out.ConcentrationBreaks[0].Reason = "damage"
+			_, err := s.mgr.land(context.Background(), s.scope, out, tc.landing(out))
+			s.Require().ErrorIs(err, ErrInvalidWorld)
+			s.Contains(err.Error(), tc.want)
+		})
+	}
+}
+
 // TestTheAreasLandBeforeTheWindow pins the area step before the window step:
 // a window that fails finds the areas already landed, and the failure reports
 // the sheets that landed before it (R10).

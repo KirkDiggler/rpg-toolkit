@@ -27,8 +27,8 @@ import (
 // list is every save, concentration end and removal in their own story.
 
 // toldAbout is the saves, concentration ends and removals in the member's story
-// after the record sequence given, one line each, in order. It does not carry
-// the strike's own beat.
+// after the record sequence given, one line each, in order. The strike's own beat
+// (struck or missed) is a line too.
 func (s *statusScene) toldAbout(member string, afterSeq uint64) []string {
 	s.t.Helper()
 	out := []string{}
@@ -52,6 +52,8 @@ func (s *statusScene) toldAbout(member string, afterSeq uint64) []string {
 			if kind, _ := result["kind"].(string); kind == string(encounter.ResultConditionRemoved) {
 				out = append(out, fmt.Sprintf("removed %v %v %v", result["target"], result["name"], result["reason"]))
 			}
+		case string(encounter.OutcomeMissed):
+			out = append(out, fmt.Sprintf("missed %v->%v", b.Fields["actor"], b.Fields["targets"]))
 		case string(encounter.OutcomeStruck):
 			out = append(out, fmt.Sprintf("struck %v->%v", b.Fields["actor"], b.Fields["targets"]))
 		}
@@ -93,6 +95,7 @@ const (
 	hymnName   = "Hymn"
 	tranceName = "Trance"
 	struckLine = "struck sparrer->[alice]"
+	missLine   = "missed sparrer->[alice]"
 )
 
 // Case 1, a failing die. The hit asks alice for the constitution check; a 1
@@ -134,26 +137,22 @@ func TestASongSurvivesAHitWhenTheCheckPassesAndEveryMemberIsToldTheCheck(t *test
 		"each member is handed the check that was made and nothing ended")
 }
 
-// Case 1, a miss: nothing is asked and nothing is told but the strike (the
-// same reader that returned the strike for a hit returns it here).
+// Case 1, a miss: nothing is asked and nothing is told but the strike's miss
+// (a reader that returns the miss and no save and no removal).
 func TestAMissAsksNoCheckOfASongAndTellsNothingEnded(t *testing.T) {
 	s := givenInAFight(t, 40, "song-me")
 	require.Equal(t, 1, s.holds("alice", songName), "alice holds Song")
+	drawn := s.d20.drawn
 	s.d20.next(1)
 	marks := s.marks()
 
 	s.passTurnsAround("alice")
 
-	require.Zero(t, s.d20.left(), "the sparrer's strike drew the scripted miss")
+	require.Equal(t, drawn+1, s.d20.drawn, "the sparrer's strike drew the scripted miss, and nothing else was rolled")
 	require.Equal(t, 1, s.holds("alice", songName), "Song is still held")
-	told := s.toldAll(marks)
-	for _, member := range []string{"alice", "bob", "carol"} {
-		require.NotContains(t, told[member], "saved alice con roll=1 total=3 dc=10 succeeded=false Song", member)
-		for _, line := range told[member] {
-			require.NotContains(t, line, "removed", member)
-			require.NotContains(t, line, "saved", member)
-		}
-	}
+	told := []string{missLine}
+	require.Equal(t, map[string][]string{"alice": told, "bob": told, "carol": told}, s.toldAll(marks),
+		"each member is handed the miss and no check and no ending")
 }
 
 // Case 2. A hit that drops alice to zero ends Song with reason caster_down. The
@@ -225,6 +224,7 @@ func TestATranceHitWithAFailingDieEndsOnceButReachesEveryMemberAsTwoBeats(t *tes
 // Trance still ends by the damage, told twice as above.
 func TestATranceHitWithAPassingDieIsToldTheCheckAndTheEndingTwice(t *testing.T) {
 	s := givenInAFight(t, 40, "trance-me")
+	require.Equal(t, 1, s.holds("alice", tranceName), "alice holds Trance")
 	s.d20.next(20, 20)
 	marks := s.marks()
 
@@ -262,9 +262,10 @@ func TestAHushThatEndsAConcentratingWardIsToldOnceToEveryMember(t *testing.T) {
 }
 
 // An ability that ends a concentrating status by name: Bracing (concentration,
-// ends when Dodging is given) and alice uses Dodge. The activation's own results
-// carry Bracing's removal; the break tells its concentration end after it and
-// does not tell the removal a second time. Every member is handed each once.
+// ends when Dodging is given) and alice uses Dodge. The activation's record
+// carries the break: its concentration end, then Bracing's removal once (the
+// activation's own results leave that removal to the break). Every member is
+// handed the sparrer's miss that came first and each of the two once.
 func TestADodgeThatEndsAConcentratingStatusIsToldOnceToEveryMember(t *testing.T) {
 	s := givenInAFight(t, 40, "brace-me")
 	require.Equal(t, 1, s.holds("alice", "Bracing"), "alice holds Bracing")
@@ -274,8 +275,9 @@ func TestADodgeThatEndsAConcentratingStatusIsToldOnceToEveryMember(t *testing.T)
 
 	require.Zero(t, s.holds("alice", "Bracing"), "Dodge ended Bracing")
 	told := []string{
-		"removed alice Bracing given_dodging",
+		missLine,
 		"concentration_ended alice Bracing given_dodging",
+		"removed alice Bracing given_dodging",
 	}
 	got := s.toldAll(marks)
 	for _, member := range []string{"alice", "bob", "carol"} {
