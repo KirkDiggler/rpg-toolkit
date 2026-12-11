@@ -61,8 +61,9 @@ type landed struct {
 }
 
 // land lands out on scope in the one order: adopt the world, write the dirty
-// sheets, record the outcome, land the areas, pose windows, run the
-// continuation, commit. Every field of out it reads lands exactly once.
+// sheets, record the outcome, tell what it ended, land the areas, pose
+// windows, run the continuation, commit. Every field of out it reads lands
+// exactly once.
 //
 // A failure in the record, area, window or continuation step happens after the
 // sheets are durable, so it passes through [translate] once and is reported
@@ -118,6 +119,15 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, unrecorded(fmt.Errorf(
 			"%w: %d concentration checks and %d breaks with nothing to tell them",
 			ErrInvalidWorld, len(told.Checks), len(told.Breaks)))
+	}
+
+	// 3a. WHAT THE INTERACTION ENDED is told the one way endings are told
+	// ([tellEnded]): after the sheets are saved (2) and after the landing's own
+	// record step (3), so a giving is read before the ending it caused. A
+	// boundary's own endings ride its record step, and its output carries none
+	// here.
+	if err := tellEnded(enc, out.Ended); err != nil {
+		return nil, unrecorded(err)
 	}
 
 	// 3b. WHAT WAS USED UP is told after the beat of what used it, to the
