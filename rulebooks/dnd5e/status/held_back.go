@@ -24,7 +24,6 @@ type HeldBack struct {
 // table without a line here and without being in the released table fails a
 // test that asks of every word and value which side it is on.
 var heldBack = []HeldBack{
-	{Place: PlaceMaintenance, Word: wordEndsWhenGiven},
 	{Place: PlaceMaintenance, Word: wordEndsAfterGiven},
 	{Place: PlaceMaintenance, Word: wordTurnsHalve},
 	{Place: PlaceMaintenance, Word: wordEndsOn, Value: "hurt"},

@@ -30,7 +30,7 @@ func cannotLibrary(what string) string {
 	return `{"benefit_sets":{"changes":["change-0"]},"definitions":{"asleep":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"}],"name":"Asleep"}},"parts":{"change-0":{"kind":"cannot","params":{"what":["` + what + `"]}},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}}}}`
 }
 
-// heldBackCases is each of the eleven held-back words and values: a status
+// heldBackCases is each of the ten held-back words and values: a status
 // that writes it, where, and what it compiles to below the line.
 func (s *statusSuite) heldBackCases() []struct {
 	name, id, doc, path, word, library string
@@ -40,7 +40,6 @@ func (s *statusSuite) heldBackCases() []struct {
 		name, id, doc, path, word, library string
 		until                              *status.Until
 	}{
-		{"ends_when_given", "cursed", cursedDoc, "maintenance[0].ends_when_given", "ends_when_given", cursedLibrary, nil},
 		{"ends_after_given", "drunk", drunkAfterCoffeeOnlyDoc, "maintenance[0].ends_after_given", "ends_after_given", drunkAfterCoffeeOnlyLibrary, nil},
 		{"turns_halve_when_given", "drunk", drunkHalvesDoc, "maintenance[1].turns_halve_when_given", "turns_halve_when_given", drunkHalvesLibrary, &status.Until{Turns: turns(8)}},
 		{"ends_on hurt", "dazed", dazedDoc, "maintenance[1].ends_on", "hurt", dazedLibrary, nil},
@@ -142,7 +141,7 @@ func (s *statusSuite) TestAllWordsHoldsTheReleasedTableAndExactlyTheHeldBackMore
 		}
 	}
 	s.ElementsMatch([]string{
-		"maintenance rule ends_when_given", "maintenance rule ends_after_given", "ends after given status", "ends after given turns",
+		"maintenance rule ends_after_given", "ends after given status", "ends after given turns",
 		"maintenance rule turns_halve_when_given", "status kept_by", "maintenance rule concentration", "maintenance rule one_at_a_time", "maintenance rule save_when",
 		"save when on", "save when ability", "save when dc", "save when ends_on",
 	}, moreRows)
@@ -167,7 +166,6 @@ func contains(list []string, s string) bool {
 // of it, and that is one deliberate edit of this test too.
 func (s *statusSuite) TestTheHeldBackListIsPinnedExactly() {
 	s.Equal([]status.HeldBack{
-		{Place: status.PlaceMaintenance, Word: "ends_when_given"},
 		{Place: status.PlaceMaintenance, Word: "ends_after_given"},
 		{Place: status.PlaceMaintenance, Word: "turns_halve_when_given"},
 		{Place: status.PlaceMaintenance, Word: "ends_on", Value: "hurt"},
