@@ -127,6 +127,18 @@ sequence — "two attacks with its scimitar" is two swings whatever the first
 one rolled. A downed target does, and `SequenceOutcome.Unswung` reports how
 many declared steps never happened rather than leaving it to be reconstructed.
 
+**Every interaction hears what its machine ends.** `Resolve` opens one
+listening on the interaction's bus before the machine starts (`hearEndings`)
+and tells what it heard in `Output.Ended`: each authored status that came off
+a holder, once per holder, by the status's own name with the reason it ended
+for. A cure inside a giving, a hit that wakes a sleeper and a failed save on a
+hit all land there. A concentration that ended is told in
+`Output.ConcentrationBreaks` and is not also in `Output.Ended`. A boundary
+tells its list on `BoundaryOutcome.Ended` and leaves `Output.Ended` empty; a
+short rest and a departure keep their own collectors and lists. For a
+sequence, `Output.Ended` is the whole interaction's list and is not moved onto
+the steps.
+
 ## Conditions
 
 `ConditionApplication` contains a condition ref, opaque parameters, and an

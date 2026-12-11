@@ -331,6 +331,17 @@ type Output struct {
 	//
 	// EMPTY IS THE ORDINARY CASE, and it is most interactions.
 	ConcentrationBreaks []encounter.ConcentrationBreak
+
+	// Ended is the authored statuses that came off a member during this
+	// interaction, whichever machine ran: a cure inside a giving, a hit that
+	// wakes, a failed save on a hit. Each is one entry per holder, named by the
+	// status's own name with the reason it ended for, in the order they ended.
+	//
+	// A concentration that ended is told in [Output.ConcentrationBreaks], with
+	// what came off with it, and is not in this list. A boundary tells its own
+	// list on [BoundaryOutcome.Ended] and leaves this one empty, so no ending is
+	// told twice. Empty is the ordinary case.
+	Ended []encounter.ActivationResult
 }
 
 // Participants is the loaded cast of an interaction: the sheets after they were
@@ -441,14 +452,12 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		return nil, errors.Join(err, surf.teardown(ctx))
 	}
 
-	// A boundary also hears what its machine ends, opened here for the reason
+	// Every interaction hears what its machine ends, opened here for the reason
 	// the collector above is: the machine only publishes, and the interaction is
 	// the one place a bus is owned.
-	var heard *endingsHeard
-	if isBoundary(in.Machine) {
-		if heard, err = hearEndings(ctx, surf.inner, cast); err != nil {
-			return nil, errors.Join(err, breaks.stop(ctx), surf.teardown(ctx))
-		}
+	heard, err := hearEndings(ctx, surf.inner, cast)
+	if err != nil {
+		return nil, errors.Join(err, breaks.stop(ctx), surf.teardown(ctx))
 	}
 
 	// Start is pure preflight and runs before payment. Invalid participant,
@@ -492,7 +501,8 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		return nil, fmt.Errorf("resolution: teardown: %w", tearErr)
 	}
 
-	if outcome, err = heard.told(outcome, breaks.facts); err != nil {
+	outcome, statusesEnded, err := heard.told(outcome, breaks.facts)
+	if err != nil {
 		return nil, err
 	}
 
@@ -561,6 +571,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		Hooks:               surf.registrations(),
 		ConcentrationChecks: kept,
 		ConcentrationBreaks: ended,
+		Ended:               statusesEnded,
 	}, nil
 }
 
