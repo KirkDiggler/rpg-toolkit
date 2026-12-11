@@ -3,7 +3,9 @@
 # hides one member from another, and the statuses an author writes with the
 # words a hit or a turn's end asks a save for: Frightened (a save at the end of
 # each of its holder's turns), Asleep (a hit ends it) and Dazed (a hit asks a
-# constitution save and a failure ends it).
+# constitution save and a failure ends it), and, for a played concentration,
+# Song (concentration), Tune and Hymn (one at a time), Ward (concentration
+# and ends when Hush is given) and Trance (concentration and damaged).
 version: 5
 key: a-turns-end-walk
 play: {void: transparent, lighting: bright, standing: centre-covered}
@@ -54,6 +56,44 @@ statuses:
       - disadvantage: checks
     maintenance:
       - save_when: { on: damaged, ability: constitution, dc: half the damage, ends_on: failure }
+    again: ignored
+  song:
+    name: Song
+    changes:
+      - advantage: checks
+    maintenance: [ { concentration: constitution } ]
+    again: ignored
+  tune:
+    name: Song
+    changes:
+      - advantage: checks
+    maintenance: [ { ends_on: rest }, { one_at_a_time: music } ]
+    again: ignored
+  hymn:
+    name: Hymn
+    changes:
+      - advantage: checks
+    maintenance: [ { ends_on: rest }, { one_at_a_time: music } ]
+    again: ignored
+  ward:
+    name: Ward
+    maintenance: [ { concentration: constitution }, { ends_when_given: hush } ]
+    again: ignored
+  bracing:
+    name: Bracing
+    maintenance: [ { concentration: constitution }, { ends_when_given: dodging } ]
+    again: ignored
+  bowed:
+    name: Bowed
+    maintenance: [ { concentration: constitution }, { ends_when_given: prone } ]
+    again: ignored
+  hush:
+    name: Hush
+    maintenance: [ { ends_on: next turn } ]
+    again: ignored
+  trance:
+    name: Trance
+    maintenance: [ { concentration: constitution }, { ends_on: damaged } ]
     again: ignored
 room:
   version: 3
@@ -214,3 +254,43 @@ conversations:
         success:
           - say: Done.
             apply_status: { status: dazed, to: speaker }
+      - id: song-me
+        say: Give me song
+        success:
+          - say: Done.
+            apply_status: { status: song, to: speaker }
+      - id: tune-me
+        say: Give me tune
+        success:
+          - say: Done.
+            apply_status: { status: tune, to: speaker }
+      - id: hymn-me
+        say: Give me hymn
+        success:
+          - say: Done.
+            apply_status: { status: hymn, to: speaker }
+      - id: ward-me
+        say: Give me ward
+        success:
+          - say: Done.
+            apply_status: { status: ward, to: speaker }
+      - id: hush-me
+        say: Give me hush
+        success:
+          - say: Done.
+            apply_status: { status: hush, to: speaker }
+      - id: trance-me
+        say: Give me trance
+        success:
+          - say: Done.
+            apply_status: { status: trance, to: speaker }
+      - id: brace-me
+        say: Brace me
+        success:
+          - say: Done.
+            apply_status: { status: bracing, to: speaker }
+      - id: bow-me
+        say: Bow me
+        success:
+          - say: Done.
+            apply_status: { status: bowed, to: speaker }
