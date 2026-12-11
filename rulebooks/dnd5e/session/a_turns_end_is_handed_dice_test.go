@@ -156,3 +156,73 @@ func TestOutsideAFightNothingAsksForTheSave(t *testing.T) {
 	require.Equal(t, 1, s.d20.left(), "no save was rolled")
 	require.Equal(t, 1, s.holds("alice", frightenedName), "Frightened is still held")
 }
+
+const asleepName = "Asleep"
+
+// asleepInAFight is the scene the hit examples start from: alice is given
+// Asleep by a spoken line, carol is given Frightened (so that her story holds a
+// giving to compare with) and walked behind the corner wall, and
+// alice's strike at the sparrer starts the fight, under the canonical creature
+// driver so the sparrer plays its own turn. Bob stands beside alice and sees her.
+func asleepInAFight(t *testing.T) *statusScene {
+	t.Helper()
+	s := newTurnsEndScene(t, session.Driver(), fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
+	s.say("carol", "guard-1", "frighten-me")
+	s.hideBehindTheCornerWall("carol")
+	s.swing("alice", "sparrer")
+	s.say("alice", "guard-1", "sleep-me")
+	require.Equal(t, 1, s.holds("alice", asleepName), "alice holds Asleep in the fight")
+	return s
+}
+
+// passTurnsAround ends the turn of whoever holds it, member by member, until
+// the member given holds it again, so every creature in between has played.
+func (s *statusScene) passTurnsAround(until string) {
+	s.t.Helper()
+	for i := 0; i < 8; i++ {
+		turn, err := s.mgr.Turn(context.Background(), &session.TurnInput{Session: s.run, Member: until})
+		require.NoError(s.t, err)
+		if i > 0 && turn.Active == until {
+			return
+		}
+		s.endTurn(turn.Active)
+	}
+	require.FailNow(s.t, "the turn never came back to "+until)
+}
+
+// Test 6. A creature's strike that hits and deals damage ends Asleep: alice and
+// bob, who sees her, are each handed one ending named Asleep with the reason
+// damaged. Carol, behind the wall, is handed none: her story returned her own
+// Frightened giving before and returns the same list after.
+func TestAHitThatDealsDamageEndsAsleepAndIsToldOnceToWhoSeesTheHolder(t *testing.T) {
+	s := asleepInAFight(t)
+	carolStory := []statusTell{{Holder: "carol", Name: frightenedName}}
+	require.Equal(t, carolStory, s.storyTellsAfter("carol", 0), "carol's reader returns her own giving")
+	s.d20.next(20)
+	mark := map[string]uint64{"alice": s.storyMark("alice"), "bob": s.storyMark("bob")}
+
+	s.passTurnsAround("alice")
+
+	require.Zero(t, s.d20.left(), "the sparrer's strike drew the scripted hit")
+	require.Zero(t, s.holds("alice", asleepName), "the hit ended Asleep")
+	ended := []statusTell{{Holder: "alice", Name: asleepName, Ended: true, Reason: "damaged"}}
+	require.Equal(t, ended, s.storyTellsAfter("alice", mark["alice"]), "alice is handed one ending, damaged")
+	require.Equal(t, ended, s.storyTellsAfter("bob", mark["bob"]), "bob, who sees her, is handed the same")
+	require.Equal(t, carolStory, s.storyTellsAfter("carol", 0), "carol is handed no ending")
+}
+
+// Test 7. A creature's strike that misses ends nothing: Asleep is still held
+// (the reader that showed it held before the strike) and alice is handed no
+// ending (her reader returned her givings before and returns the same after).
+func TestAMissEndsNothingAndAsleepIsStillHeld(t *testing.T) {
+	s := asleepInAFight(t)
+	before := s.storyTellsAfter("alice", 0)
+	require.Contains(t, before, statusTell{Holder: "alice", Name: asleepName}, "alice's reader returns her giving")
+	s.d20.next(1)
+
+	s.passTurnsAround("alice")
+
+	require.Zero(t, s.d20.left(), "the sparrer's strike drew the scripted miss")
+	require.Equal(t, 1, s.holds("alice", asleepName), "a miss leaves Asleep held")
+	require.Equal(t, before, s.storyTellsAfter("alice", 0), "alice is handed no ending")
+}

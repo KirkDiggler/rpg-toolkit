@@ -42,6 +42,12 @@ statuses:
     maintenance:
       - save_when: { on: turn ends, ability: wisdom, dc: 13, ends_on: success }
     again: ignored
+  asleep:
+    name: Asleep
+    changes:
+      - cannot: [move]
+    maintenance: [ { ends_on: damaged } ]
+    again: ignored
 room:
   version: 3
   id: a-turns-end-room
@@ -191,3 +197,8 @@ conversations:
         success:
           - say: Done.
             apply_status: { status: frightened, to: speaker }
+      - id: sleep-me
+        say: Put me to sleep
+        success:
+          - say: Done.
+            apply_status: { status: asleep, to: speaker }
