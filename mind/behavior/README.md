@@ -39,8 +39,10 @@ There are two explicit verbs:
   implicit permission to act.
 - **`Decide`** offers one selection opportunity. It previews the real machines
   on detached blobs, chooses the first instance requesting a pick, and invokes
-  the existing weighted evaluator on that instance's table. Only one role gets
-  that opportunity; authored row weights still choose within the role. Losing
+  the existing evaluator on that instance's table. Only one role gets
+  that opportunity; how a list selects is its `Method` (`ComposerConfig.Selects`):
+  `roll` (the default) lets authored row weights choose within the role, `first`
+  takes the first eligible row with no die. Losing
   action requests retain their original blobs, while data-only transitions can
   commit alongside the winner.
 
