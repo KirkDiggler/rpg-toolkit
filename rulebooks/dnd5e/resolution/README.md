@@ -106,6 +106,8 @@ parameters, and `SaveGate`; the condition implementation owns executable
 behavior and lifecycle.
 
 A rolled follow-up save names what asked for it in `FollowUpOutcome.Source`, on a hit or at turn end, whether or not it ends the status.
+The saves to tell come back once each in roll order in one list, `Output.Saved` for an interaction or `BoundaryOutcome.Saved` for turn-end saves.
+Concentration questions stay out of that list because their rolls are already told as concentration checks or inside their breaks.
 A status name that cannot be read is an error, never the machinery's name.
 
 ## Contracts

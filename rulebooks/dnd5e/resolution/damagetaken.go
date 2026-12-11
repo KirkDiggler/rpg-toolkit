@@ -46,6 +46,15 @@ type FollowUpOutcome struct {
 	Cause dnd5eEvents.SaveCause
 }
 
+// SaveToTell is one rolled non-concentration follow-up in encounter's record
+// shape, independent of whether the roll ended anything.
+type SaveToTell struct {
+	// Source names what asked the question.
+	Source encounter.SpellIdentity
+	// Save is the roll and its verdict.
+	Save encounter.CastSave
+}
+
 // ConditionRemoval is a contest's THIRD consequence: the hold that ends when
 // the save fails.
 //
