@@ -16,7 +16,7 @@ import (
 
 // This file is the only reader of a resolution output's World,
 // DirtyCharacters, DirtyMonsters, UsedUp, DueStatuses, OpenedAreas, ClosedAreas,
-// ConcentrationChecks and ConcentrationBreaks. A verb reads Outcome and Posed
+// ConcentrationChecks, ConcentrationBreaks and Ended. A verb reads Outcome and Posed
 // to choose what it records and which window it poses, and hands the rest to
 // [Manager.land]. land_only_test.go holds the helpers below to this file.
 
@@ -125,9 +125,16 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	// ([tellEnded]): after the sheets are saved (2) and after the landing's own
 	// record step (3), so a giving is read before the ending it caused. A
 	// boundary's own endings ride its record step, and its output carries none
-	// here.
-	if err := tellEnded(enc, out.Ended); err != nil {
+	// here. A landing whose own record step closed the run tells no ending after
+	// it: the run is over, and the encounter refuses a telling once closed.
+	status, err := enc.Status()
+	if err != nil {
 		return nil, unrecorded(err)
+	}
+	if status.Open {
+		if err := tellEnded(enc, out.Ended); err != nil {
+			return nil, unrecorded(err)
+		}
 	}
 
 	// 3b. WHAT WAS USED UP is told after the beat of what used it, to the

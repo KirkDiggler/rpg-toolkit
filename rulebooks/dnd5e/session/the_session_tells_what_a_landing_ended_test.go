@@ -20,8 +20,16 @@ import (
 // THE SESSION TELLS WHAT A LANDING ENDED (rpg-project#1731, rpg-project#1670).
 // One small site (testdata/the-session-tells-what-a-landing-ended-walk.yaml):
 // the roster's gatehouse with one guard, a corner wall that hides one member
-// from another, Sick (a remedy ends it) and Remedy (a mark). Every reader here
-// is what a player was handed for one verb: the acts for what a player reads, the player's own story for who the encounter told (a party's acts at shared view carry a friend's story, so they cannot show who was left out).
+// from another, Sick (a remedy ends it) and Remedy (a mark). Three readers:
+//   - tellsAfter reads the acts a player was handed after a count taken before
+//     the verb (Manager's act stream, captured by actCapture);
+//   - storyTellsAfter reads the player's own story, the beats the encounter
+//     told that player, through the manager's test hook (LoadWorldForTest);
+//   - holds reads the character sheet in the store.
+//
+// The audience is read from the story and not the acts: a party member's acts
+// at shared view carry a friend's story, so Carol's acts hold Alice's giving and
+// ending whoever the encounter told, and could not show who was left out.
 const (
 	landingEndedSitePath = "testdata/the-session-tells-what-a-landing-ended-walk.yaml"
 	sickName             = "Sick"
@@ -166,21 +174,26 @@ func TestACreaturesCureIsHeardByWhoSeesHimAndNotByThePlayerBehindTheWall(t *test
 	require.Equal(t, ended, s.tellsAfter("bob", bobFrom), "bob's acts: the same")
 }
 
-// Example 3. A giving that ends nothing tells nothing more: Alice is given
-// Remedy while holding nothing it ends. She is handed that Remedy is on her and
-// no ending.
+// Example 3. A giving that ends nothing tells nothing more: a first verb that
+// does end a status is told (asserted), then Alice is given Remedy while holding
+// nothing it ends. She is handed that Remedy is on her and no ending.
 func TestAGivingThatEndsNothingTellsNothingMore(t *testing.T) {
 	s := newLandingEndedScene(t, fighter("alice", 40), fighter("bob", 40))
+	s.say("alice", "guard-1", "sick-guard")
+	cureMark := s.storyMark("alice")
+	s.say("alice", "guard-1", "remedy-guard")
+	require.Equal(t, []statusTell{{Holder: "guard-1", Name: sickName, Ended: true, Reason: "given_remedy"}},
+		s.storyTellsAfter("alice", cureMark), "a giving that ends a status is told its ending (the same reader's positive)")
 	aliceFrom, bobFrom := s.actsTold("alice"), s.actsTold("bob")
 	aliceMark, bobMark := s.storyMark("alice"), s.storyMark("bob")
 
 	s.say("alice", "guard-1", "remedy-me")
 
 	given := []statusTell{{Holder: "alice", Name: remedyName}}
-	require.Equal(t, given, s.tellsAfter("alice", aliceFrom), "alice's acts: that Remedy is on her, and no ending")
-	require.Equal(t, given, s.tellsAfter("bob", bobFrom), "bob's acts: the same")
-	require.Equal(t, given, s.storyTellsAfter("alice", aliceMark), "alice's story: the same")
+	require.Equal(t, given, s.storyTellsAfter("alice", aliceMark), "alice's story: that Remedy is on her, and no ending")
 	require.Equal(t, given, s.storyTellsAfter("bob", bobMark), "bob's story: the same")
+	require.Equal(t, given, s.tellsAfter("alice", aliceFrom), "alice's acts: the same")
+	require.Equal(t, given, s.tellsAfter("bob", bobFrom), "bob's acts: the same")
 }
 
 // Example 4. A watcher is nudged once: in the verb that gives Remedy and ends
@@ -195,4 +208,43 @@ func TestAWatcherIsToldOneSightChangeWhenAGivingAlsoEndsAStatus(t *testing.T) {
 
 	require.Len(t, s.tellsAfter("bob", bobFrom), 2, "the verb gave and ended, and bob was handed both")
 	s.requireToldSightChange("bob", "alice", bobFrom, "bob is nudged once")
+}
+
+// A defeat closes the run, so the ending the defeat caused is told to nobody:
+// the only player holds Fragile (a hit to zero ends it), a driven enemy's blow
+// drops her to zero, and the verb that carried the blow succeeds with the run
+// over.
+func TestAHitThatDefeatsThePartyAndEndsAStatusSucceedsAndTheRunIsOver(t *testing.T) {
+	alice := fighter("alice", 1)
+	s := newUsedUpSceneWith(t, session.Driver(), []string{
+		"stance: neutral # sparrers", "stance: hostile # sparrers",
+		"templates:\n", "statuses:\n  fragile:\n    name: Fragile\n    maintenance: [ { ends_on: dropped to zero } ]\n    again: ignored\ntemplates:\n",
+		"    lines:\n      - id: give-draught",
+		"    lines:\n      - id: fragile-me\n        say: Make me fragile\n        success:\n          - say: Done.\n            apply_status: { status: fragile, to: speaker }\n      - id: give-draught",
+	}, alice)
+	ctx := context.Background()
+	s.say("alice", "guard-1", "fragile-me")
+	require.Equal(t, 1, (&statusScene{usedUpScene: s}).holds("alice", "Fragile"), "alice holds Fragile")
+	require.Equal(t, 1, s.stored("alice").HitPoints, "and one hit point")
+	before, err := s.mgr.LoadWorldForTest(ctx, s.run)
+	require.NoError(t, err)
+	open, err := before.Status()
+	require.NoError(t, err)
+	require.True(t, open.Open, "the run is open before the blow")
+	s.dice.mu.Lock()
+	s.dice.strike = true
+	s.dice.mu.Unlock()
+
+	_, err = s.mgr.EndTurn(ctx, &session.EndTurnInput{
+		Session: s.run, Member: "alice", DeclarationID: currentEndTurnID(t, s.mgr, s.run, "alice"),
+	})
+
+	require.NoError(t, err, "the verb that carried the defeating blow succeeds")
+	require.Zero(t, s.stored("alice").HitPoints, "her hit points are at zero")
+	enc, err := s.mgr.LoadWorldForTest(ctx, s.run)
+	require.NoError(t, err)
+	status, err := enc.Status()
+	require.NoError(t, err)
+	require.False(t, status.Open, "and the run is closed")
+	require.NotNil(t, status.Outcome, "with an ending")
 }
