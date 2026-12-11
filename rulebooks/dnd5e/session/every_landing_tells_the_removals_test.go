@@ -5,13 +5,18 @@ package session_test
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 )
 
 // EVERY LANDING TELLS THE REMOVALS ITS OUTCOME CARRIES (rpg-project#1735,
@@ -140,4 +145,89 @@ func TestADrivenDashImposesNoConditionSoNothingIsToldAsEnded(t *testing.T) {
 	require.NotEmpty(t, s.rounds[0].of("runner", "moved"), "the runner dashed: his steps are told")
 	require.Positive(t, s.linkedHeld("runner"), "the status is still held, since a Dash gives no condition")
 	require.Empty(t, removalsInStory(t, s, "alice", mark), "and nothing is told as ended (after the positive of his steps)")
+}
+
+// newWardedScene launches the landing-ended site with Warded (Blade Ward ends
+// it) and the line that gives it to the speaker, in free roam.
+func newWardedScene(t *testing.T, sheets ...*character.Data) *statusScene {
+	t.Helper()
+	s := &statusScene{
+		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
+		acts:        &actCapture{}, d20: &queueDice{},
+	}
+	s.chars = newFakeCharacters(sheets...)
+	var err error
+	s.mgr, err = session.NewManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
+		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: s.d20,
+		TurnDriver: session.Pass{}, Sessions: s.sess, Encounters: s.encs, Characters: s.chars,
+	})
+	require.NoError(t, err)
+	raw, err := os.ReadFile(landingEndedSitePath)
+	require.NoError(t, err)
+	text := string(raw)
+	for _, change := range [][2]string{
+		{"statuses:\n", "statuses:\n  warded:\n    name: Warded\n    maintenance: [ { ends_when_given: blade_ward } ]\n    again: ignored\n"},
+		{"    lines:\n", "    lines:\n      - id: warded-me\n        say: Make me warded\n        success:\n          - say: Done.\n            apply_status: { status: warded, to: speaker }\n"},
+	} {
+		require.Contains(t, text, change[0])
+		text = strings.Replace(text, change[0], change[1], 1)
+	}
+	s.compiled, err = dungeonspec.Load([]byte(text))
+	require.NoError(t, err, "the site loads")
+	party := make([]string, 0, len(sheets))
+	for _, sheet := range sheets {
+		party = append(party, sheet.ID)
+	}
+	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
+		Session: s.run, DungeonKey: "warded-site", Dungeon: &s.compiled, Party: party,
+	})
+	require.NoError(t, err)
+	return s
+}
+
+// castBladeWard has the member cast Blade Ward on themself through the Cast door.
+func (s *statusScene) castBladeWard(member string) error {
+	s.t.Helper()
+	out, err := s.mgr.Afford(context.Background(), &session.AffordInput{Session: s.run, Member: member})
+	require.NoError(s.t, err)
+	for _, d := range out.Declarations {
+		if d.Verb == session.VerbCast && d.Spell != nil && strings.HasSuffix(d.Spell.Ref, "blade-ward") && d.Available {
+			_, err := s.mgr.Cast(context.Background(), &session.CastInput{Session: s.run, Member: member, DeclarationID: d.ID})
+			return err
+		}
+	}
+	require.FailNow(s.t, "no available Blade Ward row offered to "+member)
+	return nil
+}
+
+// A cast that ends a status: the cast succeeds, and the holder and who sees her
+// are told, once, that Warded ended, by its own name with its reason. Carol,
+// behind the wall, is told by the rule that holds for a cast's own results.
+func TestACastThatEndsAStatusIsToldAndNotRefused(t *testing.T) {
+	s := newWardedScene(t, castingBard("alice", spells.BladeWard), fighter("bob", 40), fighter("carol", 40))
+	s.hideBehindTheCornerWall("carol")
+	s.say("alice", "guard-1", "warded-me")
+	require.Equal(t, 1, s.holds("alice", "Warded"), "alice holds Warded")
+	aliceMark, bobMark, carolMark := s.storyMark("alice"), s.storyMark("bob"), s.storyMark("carol")
+
+	require.NoError(t, s.castBladeWard("alice"), "the cast succeeds")
+
+	// The cast's own result first, then the ending after the cast's own record.
+	told := []statusTell{
+		{Holder: "alice", Name: "Blade Ward"},
+		{Holder: "alice", Name: "Warded", Ended: true, Reason: "given_blade_ward"},
+	}
+	assert.Equal(t, told, s.storyTellsAfter("alice", aliceMark), "alice's story: the ward, then Warded ended, once")
+	assert.Equal(t, told, s.storyTellsAfter("bob", bobMark), "bob's story: the same")
+	assert.Equal(t, []statusTell{{Holder: "alice", Name: "Blade Ward"}}, s.storyTellsAfter("carol", carolMark),
+		"carol, behind the wall, is told the cast's own result (the rule for a cast's results) and not the ending")
+	require.Equal(t, 0, s.holds("alice", "Warded"), "her sheet no longer holds Warded")
+
+	// A second cast replaces the first Blade Ward: a restart, told as nothing
+	// ended (the same reader showed an ending above).
+	again := s.storyMark("alice")
+	require.NoError(t, s.castBladeWard("alice"), "the second cast succeeds")
+	assert.Equal(t, []statusTell{{Holder: "alice", Name: "Blade Ward"}}, s.storyTellsAfter("alice", again),
+		"alice's story: the new ward, and no ending for the one it replaced")
 }

@@ -383,6 +383,10 @@ func retaliationUnit(r *resolution.RetaliationOutcome, told concentration) (*enc
 	}
 	results := make([]encounter.ActivationResult, 0, len(r.Result.Imposed))
 	for _, applied := range r.Result.Imposed {
+		if applied.Kind == resolution.ImposedConditionRemoved {
+			// Told after the landing's record step ([removalsCarriedBy]).
+			continue
+		}
 		result, e := imposedResult(applied, ref)
 		if e != nil {
 			return nil, e
