@@ -4,8 +4,10 @@
 package resolution
 
 import (
+	"github.com/KirkDiggler/rpg-toolkit/dice"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
 // Every interaction hears what its machine ends and hands it back in
@@ -122,4 +124,48 @@ func (s *GiveStatusTestSuite) TestAConcentrationBrokenByAHitIsNotAlsoToldAsEnded
 	s.Equal("Blessing", out.ConcentrationBreaks[0].Spell.Name)
 	s.Empty(s.namesOn(s.sheetOr(fixtures, out, bardID, held.bard)), "the blessing is gone from the keeper")
 	s.Empty(out.Ended, "and is not also told as an ending")
+}
+
+// wary is a status that Dodge lifts: it ends when the rulebook's dodging is
+// given.
+const wary = `{"name":"Wary","changes":[{"advantage":"saves"}],` +
+	`"maintenance":[{"ends_when_given":"dodging"}],"again":"ignored"}`
+
+// EXAMPLE 6 (rpg-project#1732). An ending inside an activation is handed back
+// once: in the activation's own effects, and not also in Output.Ended. The hit
+// on the sleeper comes first, from the same reader, so Output.Ended is shown
+// able to hold an ending.
+func (s *GiveStatusTestSuite) TestAnEndingInsideAnActivationIsToldOnce() {
+	fixtures := s.fixtures()
+	asleepHero := s.holdsOnTheHero(fixtures, "asleep", asleep)
+	woken := s.bites(fixtures, heroID, asleepHero.hero, asleepHero.bard, hitsAnyone, passesEverySave)
+	s.told(woken.Ended, heroID, "Asleep", "hurt")
+
+	compiled := s.compiledAs("wary", wary)
+	given, err := s.giveFrom(fixtures, compiled, heroID, bardID, Participant{Character: fixtures.saver(14)}, Participant{Character: fixtures.bard(1)})
+	s.Require().NoError(err)
+	bard := s.sheetOr(fixtures, given.Resolved, bardID, fixtures.bard(1))
+	s.Require().Contains(s.namesOn(bard), "Wary", "the bard holds it before Dodge")
+	hero := s.sheetOr(fixtures, given.Resolved, heroID, fixtures.saver(14))
+
+	machine, err := NewActivation(&ActivationInput{MemberID: bardID, Ability: refs.CombatAbilities.Dodge(), Roller: dice.NewRoller()})
+	s.Require().NoError(err)
+	interaction := s.interaction(fixtures, Participant{Character: hero}, Participant{Character: bard})
+	interaction.Machine = machine
+	out, err := Resolve(s.ctx, interaction)
+	s.Require().NoError(err)
+
+	activated, ok := out.Outcome.(ActivationOutcome)
+	s.Require().True(ok, "Dodge is an activation, got %T", out.Outcome)
+	var removed []ActivationEffect
+	for _, effect := range activated.Effects {
+		if effect.Kind == EffectConditionRemoved {
+			removed = append(removed, effect)
+		}
+	}
+	s.Require().Len(removed, 1, "the activation tells the ending once in its own effects")
+	s.Equal(bardID, removed[0].TargetID)
+	s.Equal("Wary", removed[0].Name)
+	s.Equal("given_dodging", removed[0].Reason)
+	s.Empty(out.Ended, "and the interaction does not tell it again")
 }
