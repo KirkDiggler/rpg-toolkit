@@ -753,26 +753,47 @@ func (e *Encounter) prepareCast(in *RecordCastInput) ([]preparedActivationBeat, 
 func (e *Encounter) prepareSaveBeat(
 	verb string, actor MemberID, save *CastSave, spell spellIdentityPayload,
 ) ([]byte, []MemberID, error) {
-	if save.Saver == "" {
-		return nil, nil, fmt.Errorf("%s: save saver: %w", verb, ErrNoMember)
+	if err := e.validateSaver(verb, save.Saver); err != nil {
+		return nil, nil, err
 	}
-	if _, ok := e.members[save.Saver]; !ok {
-		return nil, nil, fmt.Errorf("%s: save saver %q: %w", verb, save.Saver, ErrNotMember)
+	savedBytes, err := prepareSavePayload(verb, save, spell)
+	if err != nil {
+		return nil, nil, err
 	}
+	subjects := []MemberID{actor}
+	if save.Saver != actor {
+		subjects = append(subjects, save.Saver)
+	}
+	return savedBytes, subjects, nil
+}
+
+// validateSaver checks membership before any other save facts are validated.
+func (e *Encounter) validateSaver(verb string, saver MemberID) error {
+	if saver == "" {
+		return fmt.Errorf("%s: save saver: %w", verb, ErrNoMember)
+	}
+	if _, ok := e.members[saver]; !ok {
+		return fmt.Errorf("%s: save saver %q: %w", verb, saver, ErrNotMember)
+	}
+	return nil
+}
+
+// prepareSavePayload validates the roll for a known saver and marshals its beat.
+func prepareSavePayload(verb string, save *CastSave, source spellIdentityPayload) ([]byte, error) {
 	if save.Ability == "" {
-		return nil, nil, fmt.Errorf("%s: save ability: %w", verb, ErrInvalidData)
+		return nil, fmt.Errorf("%s: save ability: %w", verb, ErrInvalidData)
 	}
 	if save.Roll < 1 || save.Roll > 20 {
 		// The beat exists so a player can read the save that was made. A d20
 		// that does not read 1-20 is not a save anybody rolled.
-		return nil, nil, fmt.Errorf("%s: save roll %d is not a d20: %w", verb, save.Roll, ErrInvalidData)
+		return nil, fmt.Errorf("%s: save roll %d is not a d20: %w", verb, save.Roll, ErrInvalidData)
 	}
 	if save.DC < 1 {
 		// A DC of zero is not a difficulty; it is a field nobody filled in.
-		return nil, nil, fmt.Errorf("%s: save dc %d: %w", verb, save.DC, ErrInvalidData)
+		return nil, fmt.Errorf("%s: save dc %d: %w", verb, save.DC, ErrInvalidData)
 	}
 	if err := validateRecordedD20(save.Calculation, save.Roll, save.Total); err != nil {
-		return nil, nil, fmt.Errorf("%s: save calculation: %v: %w", verb, err, ErrInvalidData)
+		return nil, fmt.Errorf("%s: save calculation: %v: %w", verb, err, ErrInvalidData)
 	}
 
 	savedBytes, err := json.Marshal(savedPayload{
@@ -784,17 +805,12 @@ func (e *Encounter) prepareSaveBeat(
 		DC:          save.DC,
 		Succeeded:   save.Succeeded,
 		Calculation: save.Calculation,
-		Source:      spell,
+		Source:      source,
 	})
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s: saved payload: %w", verb, err)
+		return nil, fmt.Errorf("%s: saved payload: %w", verb, err)
 	}
-
-	subjects := []MemberID{actor}
-	if save.Saver != actor {
-		subjects = append(subjects, save.Saver)
-	}
-	return savedBytes, subjects, nil
+	return savedBytes, nil
 }
 
 // prepareWardedBeat validates and marshals one target's Sanctuary-style

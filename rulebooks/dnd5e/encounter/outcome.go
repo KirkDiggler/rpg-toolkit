@@ -1372,11 +1372,14 @@ func (e *Encounter) TellSaved(in *TellSavedInput) (*TellSavedOutput, error) {
 	for i := range in.Saved {
 		entry := &in.Saved[i]
 		member := entry.Save.Saver
-		if entry.Source.Name == "" {
-			return nil, fmt.Errorf("%s: saved[%d] on %q has no source name to tell: %w", verb, i, member, ErrInvalidData)
-		}
 		label := fmt.Sprintf("%s: saved[%d]", verb, i)
-		payload, _, err := e.prepareSaveBeat(label, member, &entry.Save, spellIdentityPayload(entry.Source))
+		if err := e.validateSaver(label, member); err != nil {
+			return nil, err
+		}
+		if entry.Source.Name == "" {
+			return nil, fmt.Errorf("%s on %q has no source name to tell: %w", label, member, ErrInvalidData)
+		}
+		payload, err := prepareSavePayload(label, &entry.Save, spellIdentityPayload(entry.Source))
 		if err != nil {
 			return nil, err
 		}
@@ -1393,7 +1396,7 @@ func (e *Encounter) TellSaved(in *TellSavedInput) (*TellSavedOutput, error) {
 		appended, err := e.appendBeat(&record.AppendInput{
 			At:       at,
 			Audience: p.witnesses,
-			Tags:     map[string]string{"tag": "outcome", "actor": string(p.member)},
+			Tags:     map[string]string{"tag": "outcome"},
 			Payload:  p.payload,
 		})
 		if err != nil {

@@ -89,8 +89,7 @@ func (s *SessionVerbsSuite) TestTellSavedRecordKeepsTheStandaloneBeat() {
 	entry := entries[0]
 	s.Equal(out.Told[0].Seq, entry.Seq)
 	s.Equal([]encounter.MemberID{alice, bob}, entry.Audience)
-	s.Equal("alice", entry.Tags["actor"])
-	s.Empty(entry.Correlation, "this save stands alone, outside any act")
+	s.Equal(map[string]string{"tag": "outcome"}, entry.Tags)
 
 	const want = `{
 		"beat":"saved","saver":"alice","ability":"constitution","roll":6,"total":8,"dc":13,"succeeded":false,
@@ -122,22 +121,33 @@ func (s *SessionVerbsSuite) savedEntries(entries []record.Entry) []record.Entry 
 func (s *SessionVerbsSuite) TestTellSavedTellsTwoEntriesInOrderOnceEach() {
 	enc := s.freeRoam()
 	out, err := enc.TellSaved(&encounter.TellSavedInput{Saved: []encounter.SavedToTell{
-		statusSave(alice, 6, false), statusSave(bob, 15, true),
+		statusSave(alice, 6, false), statusSave(billy, 15, true),
 	}})
 	s.Require().NoError(err)
 	s.Require().Len(out.Told, 2)
-	s.Equal(alice, out.Told[0].Member)
-	s.Equal(bob, out.Told[1].Member)
 	s.Less(out.Told[0].Seq, out.Told[1].Seq)
 
-	story, err := enc.Story(&encounter.StoryInput{Audience: bob})
+	read, err := enc.ReadRecord(&encounter.ReadRecordInput{})
 	s.Require().NoError(err)
-	beats := s.savedEntries(story)
+	beats := s.savedEntries(read.Entries)
 	s.Require().Len(beats, 2)
-	s.Equal(out.Told[0].Seq, beats[0].Seq)
-	s.Equal(out.Told[1].Seq, beats[1].Seq)
-	s.Equal("alice", beats[0].Tags["actor"])
-	s.Equal("bob", beats[1].Tags["actor"])
+	for i, want := range []struct {
+		saver    encounter.MemberID
+		audience []encounter.MemberID
+	}{
+		{alice, []encounter.MemberID{alice, bob}},
+		{billy, []encounter.MemberID{billy}},
+	} {
+		var payload struct {
+			Saver encounter.MemberID `json:"saver"`
+		}
+		s.Require().NoError(json.Unmarshal(beats[i].Payload, &payload))
+		s.Equal(want.saver, payload.Saver)
+		s.Equal(want.audience, beats[i].Audience, "recorded audience for %s's save", want.saver)
+		s.Equal(want.saver, out.Told[i].Member)
+		s.Equal(want.audience, out.Told[i].Audience, "returned audience for %s's save", want.saver)
+		s.Equal(out.Told[i].Seq, beats[i].Seq)
+	}
 }
 
 func (s *SessionVerbsSuite) TestTellSavedRefusesWithItsReason() {
@@ -162,6 +172,12 @@ func (s *SessionVerbsSuite) TestTellSavedRefusesWithItsReason() {
 			say: "tell saved: saved[0]: save saver: encounter: no member given"},
 		{name: "not_a_member", in: input(func(p *encounter.SavedToTell) { p.Save.Saver = "nobody" }), kind: encounter.ErrNotMember,
 			say: `tell saved: saved[0]: save saver "nobody": encounter: not a member`},
+		{name: "no_saver_or_source_name", in: input(func(p *encounter.SavedToTell) {
+			p.Save.Saver, p.Source.Name = "", ""
+		}), kind: encounter.ErrNoMember, say: "tell saved: saved[0]: save saver: encounter: no member given"},
+		{name: "not_a_member_or_source_name", in: input(func(p *encounter.SavedToTell) {
+			p.Save.Saver, p.Source.Name = "nobody", ""
+		}), kind: encounter.ErrNotMember, say: `tell saved: saved[0]: save saver "nobody": encounter: not a member`},
 		{name: "no_source_name", in: input(func(p *encounter.SavedToTell) { p.Source.Name = "" }), kind: encounter.ErrInvalidData,
 			say: `tell saved: saved[0] on "alice" has no source name to tell: encounter: invalid encounter data`},
 		{name: "no_ability", in: input(func(p *encounter.SavedToTell) { p.Save.Ability = "" }), kind: encounter.ErrInvalidData,
