@@ -8,15 +8,22 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 )
 
+// isEnding is the one decision of which carried removals are endings: a
+// removal is an ending unless its reason is [resolution.ConditionReplacedReason],
+// a second instance replacing the first, which is a restart and is told as
+// nothing. Every path that tells a carried removal asks it, for an ability's
+// effect ([removalsOf]) and for an imposed effect ([removalsImposed]) alike.
+func isEnding(reason string) bool {
+	return reason != resolution.ConditionReplacedReason
+}
+
 // removalsImposed is the removals among imposed effects that are endings, told
 // the way [tellEnded] tells them: by the status's own name with the reason it
-// ended. A removal whose reason is [resolution.ConditionReplacedReason] is a
-// second instance replacing the first, a restart and not an ending, and is not
-// told. This is the one place that decides it.
+// ended.
 func removalsImposed(imposed []resolution.ImposedEffect) []encounter.ActivationResult {
 	var ended []encounter.ActivationResult
 	for _, effect := range imposed {
-		if effect.Kind != resolution.ImposedConditionRemoved || effect.Reason == resolution.ConditionReplacedReason {
+		if effect.Kind != resolution.ImposedConditionRemoved || !isEnding(effect.Reason) {
 			continue
 		}
 		ended = append(ended, encounter.ActivationResult{
@@ -30,6 +37,20 @@ func removalsImposed(imposed []resolution.ImposedEffect) []encounter.ActivationR
 			},
 			Name: effect.Name, Reason: effect.Reason,
 		})
+	}
+
+	return ended
+}
+
+// removalsOf is the removals among an activation's effects that are endings,
+// projected as [activationResults] projects them. It is what a landing with no
+// record step of its own tells (a driven Disengage, a driven Dash).
+func removalsOf(effects []resolution.ActivationEffect) []encounter.ActivationResult {
+	var ended []encounter.ActivationResult
+	for _, result := range activationResults(effects) {
+		if result.Kind == encounter.ResultConditionRemoved && isEnding(result.Reason) {
+			ended = append(ended, result)
+		}
 	}
 
 	return ended

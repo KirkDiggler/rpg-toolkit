@@ -142,12 +142,13 @@ func boundaryEnded(out *resolution.Output) []encounter.ActivationResult {
 	return nil
 }
 
-// tellEnded is a landing's record step for what ended with no unit to ride
-// behind: it tells each removal through the encounter's own verb, the same
-// condition-removed entry a rest's ending is told as, to the same audience,
-// and tells nothing when nothing ended or when the run has closed: a landing
-// whose own record step closed the run tells no ending after it, and the
-// encounter refuses a telling once closed.
+// tellEnded tells each removal through the encounter's own verb, the same
+// condition-removed entry a rest's ending is told as, to the same audience. A
+// boundary's record step calls it for what the boundary ended, and
+// [Manager.land] calls it after a landing's record step for what an interaction
+// ended. It tells nothing when nothing ended or when the run has closed: a
+// landing whose own record step closed the run tells no ending after it, and
+// the encounter refuses a telling once closed.
 func tellEnded(enc *encounter.Encounter, ended []encounter.ActivationResult) error {
 	if len(ended) == 0 {
 		return nil

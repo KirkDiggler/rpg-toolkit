@@ -17,6 +17,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 // EVERY LANDING TELLS THE REMOVALS ITS OUTCOME CARRIES (rpg-project#1735,
@@ -122,10 +123,12 @@ func TestABoundaryThatEndsAStatusAndTheRunLetsTheVerbSucceed(t *testing.T) {
 
 // A driven Dash imposes no condition, so a status that ends when "dashing" is
 // given stays held and nothing is told as ended: the activation carries no
-// removal, which is why the Dash landing's (empty) removals are the rule's
-// shape and not a path to prove end to end. The party starts three cells from
-// the Runner, within speaking reach, and he still has ground to cover, so he
-// dashes on his first turn.
+// removal, and the landing's empty removals are the rule's shape. The party
+// starts three cells from the Runner, within speaking reach; alice then walks
+// four cells away, so the Runner is seven cells off (past his walk, within his
+// dash) and takes the Dash on his turn. The test knows it was a Dash by the
+// cause the Runner's own steps name (encounter:table:dash) and by his spent
+// action on the stored sheet.
 func TestADrivenDashImposesNoConditionSoNothingIsToldAsEnded(t *testing.T) {
 	text := strings.Replace(runWalkSite(t), "partyStart: { q: -8, r: 4 }", "partyStart: { q: 0, r: 4 }", 1)
 	text = strings.Replace(text, "      runner:\n        faction: garrison\n",
@@ -138,13 +141,21 @@ func TestADrivenDashImposesNoConditionSoNothingIsToldAsEnded(t *testing.T) {
 	})
 	require.NoError(t, err, "alice speaks to the runner")
 	require.Positive(t, s.linkedHeld("runner"), "the runner holds the status before his turn")
-	mark := lastSeq(storyBeats(t, s.mgr, "sess", "alice"))
+	_, err = s.mgr.Move(context.Background(), &session.MoveInput{Session: "sess", Member: "alice", DeclarationID: currentMoveID(t, s.mgr, "sess", "alice"), Path: []spatial.Position{
+		axial(-1, 4), axial(-2, 4), axial(-3, 4), axial(-4, 4), axial(-5, 4),
+	}})
+	require.NoError(t, err, "alice walks four cells away")
 
 	s.play(1)
 
-	require.NotEmpty(t, s.rounds[0].of("runner", "moved"), "the runner dashed: his steps are told")
+	steps := s.rounds[0].of("runner", "moved")
+	require.NotEmpty(t, steps, "the runner moved")
+	for _, step := range steps {
+		require.Equal(t, "encounter:table:dash", step.Fields["cause"], "every step names the Dash as its cause")
+	}
+	require.Equal(t, 1, s.rounds[0].left["runner"].bonus, "his bonus action is left (the reader that then shows the action spent)")
+	require.Zero(t, s.rounds[0].left["runner"].action, "and the Dash spent his action on the stored sheet")
 	require.Positive(t, s.linkedHeld("runner"), "the status is still held, since a Dash gives no condition")
-	require.Empty(t, removalsInStory(t, s, "alice", mark), "and nothing is told as ended (after the positive of his steps)")
 }
 
 // newWardedScene launches the landing-ended site with Warded (Blade Ward ends

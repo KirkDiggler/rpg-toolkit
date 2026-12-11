@@ -72,18 +72,15 @@ type landed struct {
 // a landing whose own record step closed the run tells no ending after it
 // ([tellEnded]).
 //
-// "Durable" depends on the host's repository. On the plain path the sheets
-// written here are durable on their own before the record step. Under a
-// fenced repository ([FencedEncounterRepository]) nothing is written until the
-// verb's one save, which [Manager.commit] makes; there the sheets are held with
-// the world and the session record, and a verb that fails before that save
-// leaves the store as it found it.
-//
-// A failure in the record, area, window or continuation step happens after the
-// sheets are written (held, when fenced), so it passes through [translate] once
-// and is reported with what landed ([reportUnrecorded], design ruling R10). A
-// failure to save a sheet, and a failure to commit, are returned as they are:
-// the first precedes any write of this landing's, and commit reports its own.
+// A failure in the record, area, window or continuation step happens after
+// the sheets are saved, so it passes through [translate] once and is reported
+// with what landed ([reportUnrecorded], design ruling R10). On a plain
+// repository a sheet written mid-verb is durable on its own; under a fenced
+// repository ([FencedEncounterRepository]) the sheets are held and written by
+// the verb's one save, so a verb that fails before it leaves the store as it
+// found it (checkpoint.go). A failure to save a sheet, and a failure to commit,
+// are returned as they are: the first precedes any write of this landing's, and
+// commit reports its own.
 func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.Output, l *landing) (*landed, error) {
 	unrecorded := func(err error) error {
 		return reportUnrecorded(scope, translate(err))
