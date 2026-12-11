@@ -396,6 +396,18 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	}, nil
 }
 
+// removalsOf is the removals among an activation's effects, projected as
+// [activationResults] projects them.
+func removalsOf(effects []resolution.ActivationEffect) []encounter.ActivationResult {
+	var removed []encounter.ActivationResult
+	for _, result := range activationResults(effects) {
+		if result.Kind == encounter.ResultConditionRemoved {
+			removed = append(removed, result)
+		}
+	}
+	return removed
+}
+
 // activationResults projects resolution's ordered activation effects onto the
 // encounter composition's primitive persistence carrier. Every field is copied
 // directly — including the healing's sourced roll calculation, deep-cloned

@@ -96,13 +96,15 @@ func (s strikerSeam) Disengage(ctx context.Context, enc *encounter.Encounter, me
 	if err != nil {
 		return fmt.Errorf("disengage: %w", translateResolution(err))
 	}
-	if _, ok := out.Outcome.(resolution.ActivationOutcome); !ok {
+	activated, ok := out.Outcome.(resolution.ActivationOutcome)
+	if !ok {
 		return fmt.Errorf("disengage: %w: activation produced %T", ErrInvalidWorld, out.Outcome)
 	}
 
 	// Landed on the live encounter with no Record: the composition tells the
-	// beat after this returns, and a second telling would say it twice.
-	if _, err := s.m.land(ctx, s.scope, out, &landing{Live: enc}); err != nil {
+	// beat after this returns, and a second telling would say it twice. What
+	// the activation ended is told as an ending is told, once.
+	if _, err := s.m.land(ctx, s.scope, out, &landing{Live: enc, Ended: removalsOf(activated.Effects)}); err != nil {
 		return fmt.Errorf("disengage: %w", err)
 	}
 	return nil

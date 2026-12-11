@@ -1,8 +1,8 @@
 # THE SESSION TELLS WHAT A LANDING ENDED (rpg-project#1731).
 # The gatehouse of the roster site cut down to one guard, a corner wall that
-# hides one member from another, two statuses and the lines that give them:
-# Sick (a remedy ends it, a rest ends it) and Remedy (a mark that ends at the
-# next turn).
+# hides one member from another, three statuses and the lines that give them:
+# Sick (a remedy ends it, a rest ends it), Remedy (a mark that ends at the next
+# turn) and Wary (Dodge ends it).
 version: 5
 key: a-landing-ended-walk
 play: {void: transparent, lighting: bright, standing: centre-covered}
