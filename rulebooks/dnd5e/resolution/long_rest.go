@@ -28,13 +28,20 @@ type LongRestInput struct {
 	Character *character.Data
 }
 
-// LongRestOutput is the recovered character record ready for persistence.
+// LongRestOutput is the recovered character record ready for persistence and
+// the facts of what ended during the rest.
 type LongRestOutput struct {
 	// DirtyCharacters excludes Character; peers must be saved with the rest.
 	DirtyCharacters []*character.Data
 	DirtyMonsters   []*monster.Data
 	// ConcentrationBreaks carries exact ended-source and recipient facts.
 	ConcentrationBreaks []encounter.ConcentrationBreak
+
+	// Ended reports the other effects the rest took off the resting character,
+	// in the order they ended. A hold and its effects are in ConcentrationBreaks,
+	// not here, as with [ShortRestOutput.Ended].
+	Ended []encounter.ActivationResult
+
 	// Character is an independently owned snapshot of the attached sheet after
 	// its long rest completed.
 	Character *character.Data
@@ -113,6 +120,15 @@ func longRestOn(
 	if err != nil {
 		return nil, err
 	}
+	removals, err := collectRemovals(ctx, surf, cast, one.ID())
+	if err != nil {
+		return nil, err
+	}
+	ownerAddresses, err := restConcentrationOwners(cast, one.ID())
+	if err != nil {
+		return nil, err
+	}
+
 	result, err := ch.LongRest(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("resolution: long rest %q: %w", one.ID(), err)
@@ -130,7 +146,17 @@ func longRestOn(
 	if err != nil {
 		return nil, err
 	}
-	out = &LongRestOutput{Character: rested, Result: *result, DirtyMonsters: dirtyMonsters(cast), ConcentrationBreaks: breaks}
+	ended, err := removals.endedOutside(ends.facts, ownerAddresses)
+	if err != nil {
+		return nil, err
+	}
+	out = &LongRestOutput{
+		Character:           rested,
+		Result:              *result,
+		DirtyMonsters:       dirtyMonsters(cast),
+		ConcentrationBreaks: breaks,
+		Ended:               ended,
+	}
 	dirty, err := dirtyCharacters(cast)
 	if err != nil {
 		return nil, err
