@@ -44,7 +44,7 @@ func concentratesOn(name, ability string) string {
 // (a Charisma save of 12, a failure ends it).
 func aSong(name string) string {
 	return `{"name":"` + name + `","kept_by":"giver","changes":[{"advantage":"saves"}],` +
-		`"maintenance":[{"one_at_a_time":"song"},{"save_when":{"on":"hurt","ability":"charisma","dc":12,"ends_on":"failure"}}],"again":"ignored"}`
+		`"maintenance":[{"one_at_a_time":"song"},{"save_when":{"on":"damaged","ability":"charisma","dc":12,"ends_on":"failure"}}],"again":"ignored"}`
 }
 
 // aSongOnly is the same song with no save asked of a hit.
@@ -53,10 +53,10 @@ func aSongOnly(name string) string {
 		`"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"ignored"}`
 }
 
-// aFear is a fear its holder may throw off when hurt: a Wisdom save of 12, a
+// aFear is a fear its holder may throw off when it takes damage: a Wisdom save of 12, a
 // success ends it.
 const aFear = `{"name":"Fear","changes":[{"disadvantage":"attacks"}],` +
-	`"maintenance":[{"save_when":{"on":"hurt","ability":"wisdom","dc":12,"ends_on":"success"}}],"again":"ignored"}`
+	`"maintenance":[{"save_when":{"on":"damaged","ability":"wisdom","dc":12,"ends_on":"success"}}],"again":"ignored"}`
 
 // compiledAs compiles a status the low-level way a site cannot.
 func (s *GiveStatusTestSuite) compiledAs(id, words string) *status.CompileOutput {

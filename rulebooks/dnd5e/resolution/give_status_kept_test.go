@@ -18,9 +18,9 @@ import (
 // changes. The bard gives, the hero receives.
 
 // keptWords is a blessing its giver keeps up: it ends when its giver rests, is
-// hurt or is dropped to zero.
+// takes damage or is dropped to zero.
 const keptWords = `{"name":"Kept blessing","kept_by":"giver","changes":[{"advantage":"saves"}],` +
-	`"maintenance":[{"ends_on":"rest"},{"ends_on":"hurt"},{"ends_on":"dropped to zero"}],"again":"ignored"}`
+	`"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"},{"ends_on":"dropped to zero"}],"again":"ignored"}`
 
 // keptStatus compiles it the low-level way a site cannot: this module's tests
 // pass the flag that releases the held-back words.

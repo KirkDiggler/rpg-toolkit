@@ -87,7 +87,7 @@ func TestACastsDeliveredRemovalSaysTheNameAndReasonTheActivationGave(t *testing.
 
 // waryBoth is a status Dodge lifts and a hit wakes.
 const waryBoth = `{"name":"Wary","changes":[{"advantage":"saves"}],` +
-	`"maintenance":[{"ends_when_given":"dodging"},{"ends_on":"hurt"}],"again":"ignored"}`
+	`"maintenance":[{"ends_when_given":"dodging"},{"ends_on":"damaged"}],"again":"ignored"}`
 
 // One status told three ways names itself the same way each time: an
 // activation's effect, an imposed effect and an Output.Ended entry.
@@ -100,13 +100,13 @@ func (s *GiveStatusTestSuite) TestAnActivationAnImposedEffectAndEndedNameOneStat
 	hit := s.bites(fixtures, heroID, held.hero, held.bard, hitsAnyone, passesEverySave)
 	s.Require().Len(hit.Ended, 1, "the hit ended it")
 	s.Equal("Wary", hit.Ended[0].Name)
-	s.Equal("hurt", hit.Ended[0].Reason)
+	s.Equal("damaged", hit.Ended[0].Reason)
 
 	// Imposed: a contest removes the hero's own coordinator.
 	removing := s.gives(fixtures, compiled, bardID, fixtures.saver(14), fixtures.bard(1))
 	machine := NewContest(&ContestInput{
 		Gate: mockeryGate(), SaverID: heroID, Cause: mockedCause(), Roller: facedRoller{d20: straightRoll, other: psychicFace},
-		Removal: &ConditionRemoval{Owner: s.coordinatorOf(removing.hero), Reason: "hurt"},
+		Removal: &ConditionRemoval{Owner: s.coordinatorOf(removing.hero), Reason: "damaged"},
 	})
 	contested, err := s.fixtures().resolve(removing.hero, machine, nil, nil)
 	s.Require().NoError(err)
