@@ -248,3 +248,34 @@ func TestAHitThatDefeatsThePartyAndEndsAStatusSucceedsAndTheRunIsOver(t *testing
 	require.False(t, status.Open, "and the run is closed")
 	require.NotNil(t, status.Outcome, "with an ending")
 }
+
+// Example 5. An ending inside an ability is told once: alice holds Wary (Dodge
+// ends it) and uses Dodge. Alice and Bob, who sees her, are each handed that
+// Wary ended on her exactly once, by its own name with its reason, beside the
+// ability's own Dodging. The ability's own results (its removal and its
+// Dodging) are handed to every member, Carol behind the wall included, because
+// an activation's results ride the activation's beat; what the landing tells
+// after it, to the holder and who sees her, is told nothing more, so Carol is
+// handed the removal once as well, and Alice and Bob once.
+func TestAnEndingInsideAnAbilityIsToldOnce(t *testing.T) {
+	s := newLandingEndedScene(t, fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
+	s.hideBehindTheCornerWall("carol")
+	s.say("alice", "guard-1", "wary-me")
+	require.Equal(t, 1, s.holds("alice", "Wary"), "alice holds Wary")
+	aliceFrom, bobFrom, carolFrom := s.actsTold("alice"), s.actsTold("bob"), s.actsTold("carol")
+	aliceMark, bobMark, carolMark := s.storyMark("alice"), s.storyMark("bob"), s.storyMark("carol")
+
+	s.activate("alice", s.rowsNamed("alice", "Dodge")[0].ID)
+
+	dodged := []statusTell{
+		{Holder: "alice", Name: "Wary", Ended: true, Reason: "given_dodging"},
+		{Holder: "alice", Name: "Dodging"},
+	}
+	require.Equal(t, dodged, s.storyTellsAfter("alice", aliceMark), "alice's story: Wary ended once, then Dodging")
+	require.Equal(t, dodged, s.storyTellsAfter("bob", bobMark), "bob's story: the same")
+	require.Equal(t, dodged, s.storyTellsAfter("carol", carolMark), "carol's story: the ability's own removal and result, once")
+	require.Equal(t, dodged, s.tellsAfter("alice", aliceFrom), "alice's acts: the same")
+	require.Equal(t, dodged, s.tellsAfter("bob", bobFrom), "bob's acts: the same")
+	require.Equal(t, dodged, s.tellsAfter("carol", carolFrom), "carol's acts (her friends' stories folded): the same")
+	require.Equal(t, 0, s.holds("alice", "Wary"), "the sheet no longer holds Wary")
+}

@@ -22,6 +22,10 @@ statuses:
     name: Remedy
     maintenance: [ { ends_on: next turn } ]
     again: ignored
+  wary:
+    name: Wary
+    maintenance: [ { ends_when_given: dodging } ]
+    again: ignored
 room:
   version: 3
   id: a-landing-ended-room
@@ -165,6 +169,11 @@ conversations:
         success:
           - say: Done.
             apply_status: { status: sick, to: spoken_to }
+      - id: wary-me
+        say: Make me wary
+        success:
+          - say: Done.
+            apply_status: { status: wary, to: speaker }
       - id: remedy-me
         say: Give me the remedy
         success:
