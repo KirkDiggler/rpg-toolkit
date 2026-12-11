@@ -114,7 +114,7 @@ It answers, on the other hand, in geometry, placement, knowledge and clocks: `Me
 `BelievedAim`, `Settlement`, `Status`, `Route`, `Approaches`, `Witnesses`, `WithinReach`, `OptionsFor`/`PropOptionsFor`,
 and the verbs that change them — `Join`, `Exit`, `Step`, `Direct`, `Transfer`, `EndTurn`,
 `Dissolve`, `OpenDoor`/`CloseDoor`/`Unlock`, `Interact`, `Loot`, `Hold`, `Speak`, `RecordTrain`,
-`TellConcentration`, `TellEnded`, `TellGiven`, `End`, `AddSightArea`/`RemoveSightArea`,
+`TellConcentration`, `TellEnded`, `TellSaved`, `TellGiven`, `End`, `AddSightArea`/`RemoveSightArea`,
 plus the one continue-verb a paused walk is finished with — `Resume`, which finishes whichever
 walk the one pause holds (a driven turn or a directed walk; `PauseKind()` says which).
 

@@ -1314,6 +1314,100 @@ func (e *Encounter) TellEnded(in *TellEndedInput) (*TellEndedOutput, error) {
 	return &TellEndedOutput{Told: told}, nil
 }
 
+// SavedToTell is a saving throw asked for by a named source, such as a status.
+type SavedToTell struct {
+	// Source names what asked for the save. Name is required; Ref may be empty.
+	Source SpellIdentity
+	// Save is the recorded roll and its verdict, passed or failed.
+	Save CastSave
+}
+
+// TellSavedInput holds the saves to tell, in the order they were rolled.
+type TellSavedInput struct {
+	Saved []SavedToTell
+}
+
+// SavedTold is where one told save landed.
+type SavedTold struct {
+	// Member is the saver and the actor of the beat.
+	Member MemberID
+	// Seq is the sequence of the saved beat.
+	Seq uint64
+	// Audience is the saver and every member whose sight reaches them, sorted.
+	Audience []MemberID
+}
+
+// TellSavedOutput holds one told entry per save, in input order.
+type TellSavedOutput struct {
+	Told []SavedTold
+}
+
+// TellSaved appends one [BeatSaved] per supplied roll, successful or not. As
+// in [Encounter.TellEnded], only the member it concerns and those who can see
+// them are told. The saver is the beat's actor. Telling does not roll, charge
+// time or require a cast, and every entry is validated before the first append.
+//
+// Errors: [ErrNilInput]; [ErrClosed]; [ErrInvalidData] for no entries, a
+// nameless source or an invalid ability, roll, DC or calculation;
+// [ErrNoMember] or [ErrNotMember] for the saver; a failure to read the saver's
+// audience or append the beat. Save validation is shared with [Encounter.RecordCast].
+func (e *Encounter) TellSaved(in *TellSavedInput) (*TellSavedOutput, error) {
+	const verb = "tell saved"
+	if in == nil {
+		return nil, fmt.Errorf("%s: %w", verb, ErrNilInput)
+	}
+	if e.outcome != nil {
+		return nil, fmt.Errorf("%s: %w", verb, ErrClosed)
+	}
+	if len(in.Saved) == 0 {
+		return nil, fmt.Errorf("%s: nothing saved to tell: %w", verb, ErrInvalidData)
+	}
+
+	type preparedSave struct {
+		member    MemberID
+		witnesses []MemberID
+		payload   []byte
+	}
+	prepared := make([]preparedSave, 0, len(in.Saved))
+	for i := range in.Saved {
+		entry := &in.Saved[i]
+		member := entry.Save.Saver
+		label := fmt.Sprintf("%s: saved[%d]", verb, i)
+		if err := e.validateSaver(label, member); err != nil {
+			return nil, err
+		}
+		if entry.Source.Name == "" {
+			return nil, fmt.Errorf("%s on %q has no source name to tell: %w", label, member, ErrInvalidData)
+		}
+		payload, err := prepareSavePayload(label, &entry.Save, spellIdentityPayload(entry.Source))
+		if err != nil {
+			return nil, err
+		}
+		_, witnesses, err := e.audienceOf(member)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", label, err)
+		}
+		prepared = append(prepared, preparedSave{member: member, witnesses: witnesses, payload: payload})
+	}
+
+	at := uint64(e.clock.ToData().HighWater)
+	told := make([]SavedTold, 0, len(prepared))
+	for _, p := range prepared {
+		appended, err := e.appendBeat(&record.AppendInput{
+			At:       at,
+			Audience: p.witnesses,
+			Tags:     map[string]string{"tag": "outcome"},
+			Payload:  p.payload,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("%s: append beat: %w", verb, err)
+		}
+		told = append(told, SavedTold{Member: p.member, Seq: appended.Seq, Audience: p.witnesses})
+	}
+
+	return &TellSavedOutput{Told: told}, nil
+}
+
 // TellGivenInput is what was given to someone outside any member's own verb.
 type TellGivenInput struct {
 	// Given are the givings to tell, in the order the rules gave them, each
