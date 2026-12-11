@@ -141,6 +141,25 @@ func (n *endedNames) describe(address dnd5eEvents.ConditionAddress) (string, err
 	return conditionName(address)
 }
 
+// endingKey is what one ending is, for telling it once: a removed condition's
+// address (member, ref, source), except for a linked entry, which is its
+// holder's holding of one application, because an owner's removal strips the
+// member's own binding under another address and both are one status ending.
+type endingKey struct {
+	member, ref, source, application string
+}
+
+// endingOf is the key of the ending at an address.
+func (n *endedNames) endingOf(address dnd5eEvents.ConditionAddress) endingKey {
+	if n != nil {
+		if held, ok := n.linked[address]; ok {
+			return endingKey{member: address.MemberID, application: held.application}
+		}
+	}
+
+	return endingKey{member: address.MemberID, ref: address.ConditionRef, source: address.SourceID}
+}
+
 // once is the addresses that are to be told, in order: one status ending on
 // one holder is one telling. Of a holder's removals under one application the
 // member's own binding is told; the coordinator's is told only when the holder

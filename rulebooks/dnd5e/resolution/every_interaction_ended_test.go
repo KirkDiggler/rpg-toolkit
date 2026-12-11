@@ -8,6 +8,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 )
 
 // Every interaction hears what its machine ends and hands it back in
@@ -168,4 +169,58 @@ func (s *GiveStatusTestSuite) TestAnEndingInsideAnActivationIsToldOnce() {
 	s.Equal("Wary", removed[0].Name)
 	s.Equal("given_dodging", removed[0].Reason)
 	s.Empty(out.Ended, "and the interaction does not tell it again")
+}
+
+// EXAMPLE 7 (rpg-project#1732). A removal a contest itself reports is told once
+// across the whole output: in the contest's imposed effects, and not again in
+// Output.Ended. The hit on the sleeper comes first, from the same reader.
+func (s *GiveStatusTestSuite) TestAContestsOwnRemovalIsToldOnce() {
+	fixtures := s.fixtures()
+	asleepHero := s.holdsOnTheHero(fixtures, "asleep", asleep)
+	woken := s.bites(fixtures, heroID, asleepHero.hero, asleepHero.bard, hitsAnyone, passesEverySave)
+	s.told(woken.Ended, heroID, "Asleep", "hurt")
+
+	hero, _ := s.cursedBoth("rest")
+	owner := s.coordinatorOf(hero)
+	machine := NewContest(&ContestInput{
+		Gate: mockeryGate(), SaverID: heroID, Cause: mockedCause(), Roller: facedRoller{d20: straightRoll, other: psychicFace},
+		Removal: &ConditionRemoval{Owner: owner, Reason: "broken"},
+	})
+	out, err := s.fixtures().resolve(hero, machine, nil, nil)
+	s.Require().NoError(err)
+
+	imposed := s.fixtures().outcome(out).Imposed
+	s.Require().Len(imposed, 1, "the contest tells the removal once in its own effects")
+	s.Equal("Cursed ended (broken)", imposed[0].Description)
+	s.Empty(out.Ended, "and the interaction does not tell it again")
+}
+
+// EXAMPLE 8 (rpg-project#1732). An ending a cast only caused is not lost: the
+// cast's damage wakes a sleeper, and the wake is in Output.Ended, because the
+// cast's own outcome does not carry it. The cast's own outcome is shown to hold
+// its damage and no removal first.
+func (s *GiveStatusTestSuite) TestAnEndingACastOnlyCausedIsToldInEnded() {
+	fixtures := s.fixtures()
+	held := s.holdsOnTheHero(fixtures, "asleep", asleep)
+	s.Require().Contains(s.namesOn(held.hero), "Asleep")
+
+	definition := spells.CastDefinition(spells.CastDefinitionInput{Spell: spells.ViciousMockery, SpellSaveDC: spellSaveDC})
+	s.Require().NotNil(definition)
+	definition.Cost = oneAction()
+	machine, err := NewAction(&ActionInput{
+		ApplicationID: testApplicationID(s.T()), Definition: *definition, AttackerID: bardID, TargetIDs: []string{heroID},
+		Roller: facedRoller{d20: straightRoll, other: psychicFace},
+	})
+	s.Require().NoError(err)
+	out, err := fixtures.resolve(held.hero, machine, castCost(), held.bard)
+	s.Require().NoError(err)
+
+	outcome, ok := out.Outcome.(CastOutcome)
+	s.Require().True(ok, "a cast produces a CastOutcome")
+	s.Require().NotEmpty(outcome.Targets[0].Applied, "the cast carries what it imposed")
+	s.Equal(ImposedDamage, outcome.Targets[0].Applied[0].Kind, "its damage")
+	for _, effect := range outcome.Targets[0].Applied {
+		s.NotEqual(ImposedConditionRemoved, effect.Kind, "and no removal of its own")
+	}
+	s.told(out.Ended, heroID, "Asleep", "hurt")
 }

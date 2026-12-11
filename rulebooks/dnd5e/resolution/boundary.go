@@ -305,7 +305,9 @@ func (h *endingsHeard) close(ctx context.Context) error {
 // rest names them too.
 //
 // A boundary's outcome carries the list ([BoundaryOutcome.Ended]) and the
-// returned list is then nil, so no ending is told in two lists of one
+// returned list is then nil. For any other outcome the list leaves out the
+// endings the outcome itself already carries ([carriedRemovals]), matched by
+// the removed condition's address ([endedNames.endingOf]), so no ending is told in two lists of one
 // interaction. A listening that was never opened tells nothing.
 func (h *endingsHeard) told(outcome Outcome, holds []dnd5eEvents.ConcentrationEndedEvent) (Outcome, []encounter.ActivationResult, error) {
 	if h == nil {
@@ -338,7 +340,24 @@ func (h *endingsHeard) told(outcome Outcome, holds []dnd5eEvents.ConcentrationEn
 		return boundary, nil, nil
 	}
 
-	return outcome, ended, nil
+	// What the outcome itself already carries is not told again.
+	carried := map[endingKey]bool{}
+	for address := range carriedRemovals(outcome) {
+		carried[h.names.endingOf(address)] = true
+	}
+	var told []encounter.ActivationResult
+	for _, result := range ended {
+		address := dnd5eEvents.ConditionAddress{
+			MemberID:     string(result.Address.MemberID),
+			ConditionRef: result.Address.ConditionRef,
+			SourceID:     result.Address.SourceID,
+		}
+		if !carried[h.names.endingOf(address)] {
+			told = append(told, result)
+		}
+	}
+
+	return outcome, told, nil
 }
 
 // Start is pure preflight: it validates nothing further (NewBoundary already

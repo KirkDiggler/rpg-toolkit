@@ -1,0 +1,72 @@
+// Copyright (C) 2026 Kirk Diggler
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package resolution
+
+import (
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+)
+
+// carriedRemovals is the addresses of the conditions that came off, as the
+// outcome itself already tells them: an activation's removal effects, and the
+// removals a cast, a contest, a strike's on-hit conditions, a giving and an
+// obeyed word impose or replace. [Output.Ended] does not tell these again.
+//
+// One function reads them all, by address (member, ref, source), the same key
+// the concentration filter in [endingsHeard.told] matches by. An outcome of
+// another kind carries none.
+func carriedRemovals(outcome Outcome) map[dnd5eEvents.ConditionAddress]bool {
+	carried := map[dnd5eEvents.ConditionAddress]bool{}
+	carriedIn(outcome, carried)
+
+	return carried
+}
+
+func carriedIn(outcome Outcome, carried map[dnd5eEvents.ConditionAddress]bool) {
+	imposed := func(effects []ImposedEffect) {
+		for _, effect := range effects {
+			if effect.Kind == ImposedConditionRemoved {
+				carried[effect.Address] = true
+			}
+		}
+	}
+	contest := func(c *ContestOutcome) {
+		if c != nil {
+			imposed(c.Imposed)
+		}
+	}
+	strike := func(s StrikeOutcome) {
+		for _, condition := range s.Conditions {
+			imposed(condition.Imposed)
+			contest(condition.Contest)
+		}
+	}
+	switch o := outcome.(type) {
+	case ActivationOutcome:
+		for _, effect := range o.Effects {
+			if effect.Kind == EffectConditionRemoved {
+				carried[effect.Address] = true
+			}
+		}
+	case CastOutcome:
+		for _, target := range o.Targets {
+			imposed(target.Applied)
+			contest(target.Save)
+			if target.Attack != nil {
+				strike(*target.Attack)
+			}
+		}
+	case ContestOutcome:
+		imposed(o.Imposed)
+	case StrikeOutcome:
+		strike(o)
+	case SequenceOutcome:
+		for _, step := range o.Steps {
+			strike(step.Strike)
+		}
+	case ObeyOutcome:
+		imposed(o.Effects)
+	case GiveStatusOutcome:
+		imposed(o.Effects)
+	}
+}
