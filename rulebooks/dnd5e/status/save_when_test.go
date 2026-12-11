@@ -11,7 +11,7 @@ import (
 
 // An author's status can ask its keeper for a saving throw when something
 // happens (rpg-project#1712): `save_when: { on, ability, dc, ends_on }` in
-// maintenance, every field written, held back from sites.
+// maintenance, every field written, released to sites.
 
 const (
 	// bardsSongDoc is Kathy's song: kept by its giver, one at a time in the group
@@ -49,11 +49,10 @@ func (s *statusSuite) TestTheSaveWhenWordIsRefusedByItsSentences() {
 		doc, says  string
 		unreleased bool
 	}{
-		"held back from a site": {fearDoc, bad + `maintenance[0].save_when: "save_when" is built in the rules and not yet released to sites`, false},
-		"no moment":             {write(`{"save_when":{"ability":"wisdom","dc":12,"ends_on":"success"}}`), bad + `maintenance[0].save_when.on: is missing; write on: <turn ends or damaged>`, true},
-		"no ability":            {write(`{"save_when":{"on":"damaged","dc":12,"ends_on":"success"}}`), bad + `maintenance[0].save_when.ability: is missing; write ability: <an ability>`, true},
-		"no difficulty":         {write(`{"save_when":{"on":"damaged","ability":"wisdom","ends_on":"success"}}`), bad + `maintenance[0].save_when.dc: is missing; write dc: <a number from 1 to 30, or half the damage>`, true},
-		"no answer":             {write(`{"save_when":{"on":"damaged","ability":"wisdom","dc":12}}`), bad + `maintenance[0].save_when.ends_on: is missing; write ends_on: <success or failure>`, true},
+		"no moment":     {write(`{"save_when":{"ability":"wisdom","dc":12,"ends_on":"success"}}`), bad + `maintenance[0].save_when.on: is missing; write on: <turn ends or damaged>`, true},
+		"no ability":    {write(`{"save_when":{"on":"damaged","dc":12,"ends_on":"success"}}`), bad + `maintenance[0].save_when.ability: is missing; write ability: <an ability>`, true},
+		"no difficulty": {write(`{"save_when":{"on":"damaged","ability":"wisdom","ends_on":"success"}}`), bad + `maintenance[0].save_when.dc: is missing; write dc: <a number from 1 to 30, or half the damage>`, true},
+		"no answer":     {write(`{"save_when":{"on":"damaged","ability":"wisdom","dc":12}}`), bad + `maintenance[0].save_when.ends_on: is missing; write ends_on: <success or failure>`, true},
 		"half the damage at a turn's end": {write(`{"save_when":{"on":"turn ends","ability":"wisdom","dc":"half the damage","ends_on":"failure"}}`),
 			bad + `maintenance[0].save_when.dc: half the damage is asked for only when on is damaged`, true},
 		"a difficulty too high": {write(`{"save_when":{"on":"damaged","ability":"wisdom","dc":31,"ends_on":"success"}}`),

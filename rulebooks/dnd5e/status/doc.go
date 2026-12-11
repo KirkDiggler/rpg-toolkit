@@ -42,8 +42,8 @@
 //
 // Some words are built in the rules and not yet released to sites: the
 // maintenance words ends_after_given and
-// turns_halve_when_given, the ends_on value damaged, the cannot values act,
-// notice and speak, the maintenance words concentration, one_at_a_time and save_when, and the status word kept_by. [Words] lists only released
+// turns_halve_when_given, the cannot values act, notice and speak, and the
+// status word kept_by. [Words] lists only released
 // words, and [Compile] refuses a held-back word unless its input sets
 // AllowUnreleased. [HeldBackWords] returns the list; releasing a word is
 // deleting its line from it.
