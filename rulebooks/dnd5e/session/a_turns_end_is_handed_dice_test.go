@@ -226,3 +226,55 @@ func TestAMissEndsNothingAndAsleepIsStillHeld(t *testing.T) {
 	require.Equal(t, 1, s.holds("alice", asleepName), "a miss leaves Asleep held")
 	require.Equal(t, before, s.storyTellsAfter("alice", 0), "alice is handed no ending")
 }
+
+const dazedName = "Dazed"
+
+// dazedInAFight is the asleepInAFight scene with alice given Dazed, a status
+// that asks its holder for a constitution save when damaged, instead of Asleep.
+func dazedInAFight(t *testing.T) *statusScene {
+	t.Helper()
+	s := newTurnsEndScene(t, session.Driver(), fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
+	s.say("carol", "guard-1", "frighten-me")
+	s.hideBehindTheCornerWall("carol")
+	s.swing("alice", "sparrer")
+	s.say("alice", "guard-1", "daze-me")
+	require.Equal(t, 1, s.holds("alice", dazedName), "alice holds Dazed in the fight")
+	return s
+}
+
+// Test 8. A hit asks the holder for a save and a failed die ends Dazed: alice
+// and bob, who sees her, are each handed one ending named Dazed with the reason
+// save_failed; carol, behind the wall, is handed none (her reader returned her
+// own giving before and returns the same list after).
+func TestAHitThatAsksForASaveEndsDazedWhenTheDieFailsAndIsToldOnce(t *testing.T) {
+	s := dazedInAFight(t)
+	carolStory := []statusTell{{Holder: "carol", Name: frightenedName}}
+	require.Equal(t, carolStory, s.storyTellsAfter("carol", 0), "carol's reader returns her own giving")
+	s.d20.next(20, 1)
+	mark := map[string]uint64{"alice": s.storyMark("alice"), "bob": s.storyMark("bob")}
+
+	s.passTurnsAround("alice")
+
+	require.Zero(t, s.d20.left(), "the sparrer's strike and alice's save drew the two scripted dice")
+	require.Zero(t, s.holds("alice", dazedName), "the failed save ended Dazed")
+	ended := []statusTell{{Holder: "alice", Name: dazedName, Ended: true, Reason: "save_failed"}}
+	require.Equal(t, ended, s.storyTellsAfter("alice", mark["alice"]), "alice is handed one ending, save_failed")
+	require.Equal(t, ended, s.storyTellsAfter("bob", mark["bob"]), "bob, who sees her, is handed the same")
+	require.Equal(t, carolStory, s.storyTellsAfter("carol", 0), "carol is handed no ending")
+}
+
+// Test 9. A hit asks the holder for a save and a passed die leaves Dazed held:
+// the same reader that showed it held shows it held after, and alice is handed
+// no ending (her reader returned her givings before and returns the same after).
+func TestAHitThatAsksForASaveLeavesDazedHeldWhenTheDiePasses(t *testing.T) {
+	s := dazedInAFight(t)
+	before := s.storyTellsAfter("alice", 0)
+	require.Contains(t, before, statusTell{Holder: "alice", Name: dazedName}, "alice's reader returns her giving")
+	s.d20.next(20, 20)
+
+	s.passTurnsAround("alice")
+
+	require.Zero(t, s.d20.left(), "the sparrer's strike and alice's save drew the two scripted dice")
+	require.Equal(t, 1, s.holds("alice", dazedName), "a passed save leaves Dazed held")
+	require.Equal(t, before, s.storyTellsAfter("alice", 0), "alice is handed no ending")
+}

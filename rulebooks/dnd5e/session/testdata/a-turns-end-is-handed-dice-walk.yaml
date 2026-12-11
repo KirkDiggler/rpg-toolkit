@@ -3,7 +3,7 @@
 # hides one member from another, and the statuses an author writes with the
 # words a hit or a turn's end asks a save for: Frightened (a save at the end of
 # each of its holder's turns), Asleep (a hit ends it) and Dazed (a hit asks a
-# save).
+# constitution save and a failure ends it).
 version: 5
 key: a-turns-end-walk
 play: {void: transparent, lighting: bright, standing: centre-covered}
@@ -47,6 +47,13 @@ statuses:
     changes:
       - cannot: [move]
     maintenance: [ { ends_on: damaged } ]
+    again: ignored
+  dazed:
+    name: Dazed
+    changes:
+      - disadvantage: checks
+    maintenance:
+      - save_when: { on: damaged, ability: constitution, dc: half the damage, ends_on: failure }
     again: ignored
 room:
   version: 3
@@ -202,3 +209,8 @@ conversations:
         success:
           - say: Done.
             apply_status: { status: asleep, to: speaker }
+      - id: daze-me
+        say: Daze me
+        success:
+          - say: Done.
+            apply_status: { status: dazed, to: speaker }
