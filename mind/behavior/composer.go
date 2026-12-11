@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 )
@@ -43,6 +44,16 @@ type InstanceSpec struct {
 type ComposerConfig struct {
 	Instances  []InstanceSpec
 	Vocabulary machine.Vocabulary
+
+	// Selects is how each instance's lists select: instance ID, then table
+	// key, then [Method]. A list it does not name rolls. It lives beside the
+	// instances rather than on [InstanceSpec] because a compiled instance's
+	// shape is hashed field by field by its producers; the producer that
+	// authors a method hands it here with the instance it belongs to. Every ID
+	// must name an instance, every key a table of it, and every method must be
+	// known; the composer refuses otherwise. LoadComposer takes the same
+	// config, so a restored composer selects as the saved one did.
+	Selects map[string]map[AnswerKey]Method
 }
 
 // Composer owns independent machine progress and one ordered action-selection
@@ -58,6 +69,7 @@ type Composer struct {
 type composedInstance struct {
 	spec       InstanceSpec
 	definition string
+	selects    map[AnswerKey]Method
 	program    *machine.Program
 	blob       machine.Blob
 }
@@ -86,8 +98,23 @@ func NewComposer(in *ComposerConfig) (*Composer, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%w: instance %q: %w", ErrBadComposition, spec.ID, err)
 		}
+		instance.selects = maps.Clone(in.Selects[spec.ID])
+		for _, key := range slices.Sorted(maps.Keys(instance.selects)) {
+			if err := instance.selects[key].Check(); err != nil {
+				return nil, fmt.Errorf("%w: instance %q selects %q: %w", ErrBadComposition, spec.ID, key, err)
+			}
+			if _, exists := instance.spec.Table[key]; !exists {
+				return nil, fmt.Errorf("%w: instance %q selects names absent table %q", ErrBadComposition, spec.ID, key)
+			}
+		}
+		instance.definition = foldSelects(instance.definition, instance.selects)
 		out.byID[spec.ID] = len(out.instances)
 		out.instances = append(out.instances, instance)
+	}
+	for _, id := range slices.Sorted(maps.Keys(in.Selects)) {
+		if _, exists := out.byID[id]; !exists {
+			return nil, fmt.Errorf("%w: selects names absent instance %q", ErrBadComposition, id)
+		}
 	}
 	return out, nil
 }
@@ -311,6 +338,7 @@ func (c *Composer) Decide(ctx context.Context, in *DecideInput) (*DecideOutput, 
 		pick, err := Pick(ctx, &PickInput{
 			Key: KeyTime, Table: Table{KeyTime: rows},
 			Facts: in.Facts, Temper: in.Temper, Die: in.Die, Judge: in.Judge,
+			Method: instance.selects[key],
 		})
 		if err != nil {
 			return nil, fmt.Errorf("instance %q: %w", instance.spec.ID, err)
@@ -438,4 +466,23 @@ func copyCompositionValue[T any](value T) (T, error) {
 		return out, err
 	}
 	return out, nil
+}
+
+// foldSelects makes a non-roll method part of the instance's definition, so a
+// saved composer refuses to load under a changed or dropped method. An
+// instance whose lists all roll (or that names none) keeps its digest
+// byte-for-byte: roll is the default and says nothing.
+func foldSelects(definition string, selects map[AnswerKey]Method) string {
+	var folded strings.Builder
+	for _, key := range slices.Sorted(maps.Keys(selects)) {
+		if selects[key].named() != MethodRoll {
+			folded.WriteString(string(key) + "=" + string(selects[key]) + ";")
+		}
+	}
+	if folded.Len() == 0 {
+		return definition
+	}
+	sum := sha256.Sum256([]byte(definition + "\x00selects\x00" + folded.String()))
+
+	return hex.EncodeToString(sum[:])
 }

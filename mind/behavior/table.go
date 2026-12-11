@@ -122,6 +122,10 @@ var (
 	// error together with the selection package's specific refusal.
 	ErrBadTable = errors.New("behavior: table cannot be rolled")
 
+	// ErrUnknownMethod reports a selection method that is neither "roll" nor
+	// "first", refused by name rather than read as the default.
+	ErrUnknownMethod = errors.New("behavior: unknown selection method")
+
 	// ErrNoDie reports a pick or a deal with nothing to roll it on.
 	// SUPPLIED, NEVER DEFAULTED: a silent default puts untestable randomness
 	// into a result that looks fine, and every pick this module makes is
@@ -181,7 +185,56 @@ var (
 // is a different answer from the silence an unmatched event produces.
 const KeyTime AnswerKey = "time"
 
+// Method is how a list of rows selects ONE row once every row has been judged
+// (rpg-project#1717). Selecting is three steps: gather the rows in authored
+// order, judge each (eligible or not, and why), select by a named method.
+// The first two steps are the same for every method; only the last differs.
+//
+// The zero value is [MethodRoll], so a list that names nothing selects the way
+// every list did before methods existed.
+type Method string
+
+const (
+	// MethodRoll is a weighted draw on the die: the eligible rows share a die
+	// by weight and temperament, and the face decides. The default.
+	MethodRoll Method = "roll"
+
+	// MethodFirst is the first eligible row in authored order whose share is
+	// positive, and no die is rolled at the list's own level. A share of zero
+	// means never, under any method: a weight of 0 or a temperament factor of
+	// 0 keeps a row out. Past that, weight and temperament order and weigh
+	// nothing here. Eligibility (its `when` holding, the creature affording
+	// it) is judged exactly as for roll, and a list with no positive share
+	// answers exactly what roll answers for a zero total.
+	MethodFirst Method = "first"
+)
+
+// Check refuses a method this module does not know, by name. The empty method
+// is [MethodRoll].
+func (m Method) Check() error {
+	switch m {
+	case "", MethodRoll, MethodFirst:
+		return nil
+	}
+
+	return fmt.Errorf("selection method %q is not one of %q or %q: %w", string(m), MethodRoll, MethodFirst, ErrUnknownMethod)
+}
+
+// named is the method spelled out: the empty method reads as [MethodRoll].
+func (m Method) named() Method {
+	if m == "" {
+		return MethodRoll
+	}
+
+	return m
+}
+
 // Table is one creature's whole policy: what it does, keyed by what happened.
+//
+// HOW A LIST SELECTS IS NOT IN THE TABLE. A Table is a map of rows and has no
+// home for a fact about a whole list; the method of a list travels beside the
+// table, by key ([PickInput.Method], [ComposerConfig.Selects]), so no row has
+// to carry a fact that belongs to the list.
 //
 // LAYERED, AND THE NEAREST LAYER THAT NAMES A KEY WINS WHOLESALE ([Layer],
 // design §1). Three layers supply tables — the rulebook's default for the
@@ -1828,8 +1881,16 @@ type PickOutput struct {
 	// of saying why.
 	Rows []RowVerdict
 
+	// Method is how the key's own list selected: [MethodRoll] or
+	// [MethodFirst]. A list that named nothing reads "roll". Under "first"
+	// Roll and Of are zero because no die was rolled at that level, and
+	// they are not invented. Nested groups always roll, whatever this says.
+	// A hold names the method too, though nothing was selected.
+	Method Method
+
 	// Roll is the top level's face, 1..Of, or 0 when there was nothing to
-	// roll. A group's inner face is on its verdict.
+	// roll (and always 0 under [MethodFirst]). A group's inner face is on
+	// its verdict.
 	Roll int
 
 	// Of is the top level's die: the sum of every candidate's Loaded.
@@ -1858,8 +1919,8 @@ type PickOutput struct {
 
 // holdPick is the pick a `time` key with nothing eligible produces: the
 // creature stands there, and the beat records that it was asked.
-func holdPick(key AnswerKey, temper string, rows []RowVerdict) *PickOutput {
-	return &PickOutput{Key: key, Entry: -1, Answer: Answer{Weight: 1, Hold: true}, Temper: temper, Rows: rows}
+func holdPick(key AnswerKey, method Method, temper string, rows []RowVerdict) *PickOutput {
+	return &PickOutput{Key: key, Method: method.named(), Entry: -1, Answer: Answer{Weight: 1, Hold: true}, Temper: temper, Rows: rows}
 }
 
 // PickInput is one creature's whole situation, asked of its own table.
@@ -1880,14 +1941,21 @@ type PickInput struct {
 	// board this module does not have. See [Facts].
 	Facts Facts
 
-	// Die is what the roll is made on. REQUIRED once anything is eligible;
-	// [ErrNoDie] otherwise.
+	// Die is what the roll is made on. REQUIRED once anything is eligible
+	// under [MethodRoll]; under [MethodFirst] only when the pick descends
+	// into a nested group, which still rolls. [ErrNoDie] otherwise.
 	Die Die
 
 	// Judge answers for a host row ([Answer.Host]): whether it is open and
 	// which temperament word it loads as. Nil: every host row is open when
 	// its `when` holds, and loads at 100. A typed row never asks it.
 	Judge RowJudge
+
+	// Method is how the list at Key selects. The caller that knows the key
+	// says it; the zero value is [MethodRoll]. It applies to the list's own
+	// level: a group descended into keeps rolling. An unknown method is
+	// refused with [ErrUnknownMethod].
+	Method Method
 }
 
 // Pick is the domain evaluator: eligibility, the loaded die, the roll, and
@@ -1916,6 +1984,10 @@ func Pick(ctx context.Context, in *PickInput) (*PickOutput, error) {
 		return nil, fmt.Errorf("pick: %w", ErrNilInput)
 	}
 	key, table, temper, facts, roller := in.Key, in.Table, in.Temper, in.Facts, in.Die
+	if err := in.Method.Check(); err != nil {
+		return nil, fmt.Errorf("pick %q: %w", key, err)
+	}
+	method := in.Method.named()
 	entries := table[key]
 	top, err := judge(entries, temper, facts, in.Judge, 0)
 	if err != nil {
@@ -1924,11 +1996,14 @@ func Pick(ctx context.Context, in *PickInput) (*PickOutput, error) {
 
 	if len(top.candidates) == 0 {
 		if key == KeyTime {
-			return holdPick(key, temper.Word, top.rows), nil
+			return holdPick(key, method, temper.Word, top.rows), nil
 		}
 
 		return nil, fmt.Errorf("pick %q: %w", key, ErrSilent)
 	}
+	// A SHARE OF ZERO MEANS NEVER, UNDER EITHER METHOD: a weight of 0 or a
+	// temperament factor of 0 keeps a row out of the answer. With no positive
+	// share anywhere, first answers exactly what roll does.
 	if top.of < 1 {
 		// Every eligible entry loaded to nothing: an author's weights are
 		// validated above 0, so this is a temperament whose every factor is
@@ -1936,10 +2011,34 @@ func Pick(ctx context.Context, in *PickInput) (*PickOutput, error) {
 		// `time` holds; a social table that cannot be rolled is the refusal
 		// it always was rather than a silently skipped answer.
 		if key == KeyTime {
-			return holdPick(key, temper.Word, top.rows), nil
+			return holdPick(key, method, temper.Word, top.rows), nil
 		}
 
 		return nil, fmt.Errorf("pick: %q weighs %d: %w", key, top.of, ErrBadTable)
+	}
+
+	out := &PickOutput{Key: key, Method: method, Candidates: top.candidates, Rows: top.rows, Of: top.of, Temper: temper.Word}
+	level, rows, verdict := top, entries, (*RowVerdict)(nil)
+	if method == MethodFirst {
+		// No die at this level, and none invented: a first list has no roll
+		// and no total. Choose is the shared selection's no-die door.
+		out.Of = 0
+		first := slices.IndexFunc(top.candidates, func(c Candidate) bool { return c.Loaded > 0 })
+		chosen, err := selection.Choose(&selection.ChooseInput{
+			Evaluation: top.pool, ID: strconv.Itoa(top.candidates[first].Entry)})
+		if err != nil {
+			return nil, fmt.Errorf("pick: %q first: %w: %w", key, ErrBadTable, err)
+		}
+		out.Path = append(out.Path, chosen.Index)
+		if inner, group := top.inner[chosen.Index]; group {
+			verdict = &top.rows[chosen.Index]
+			level, rows = inner, entries[chosen.Index].Rows
+		} else {
+			out.Answer = entries[chosen.Index]
+			out.Entry = chosen.Index
+
+			return out, nil
+		}
 	}
 
 	if roller == nil {
@@ -1950,8 +2049,6 @@ func Pick(ctx context.Context, in *PickInput) (*PickOutput, error) {
 	// Roll; each group descended into records its own die on its verdict.
 	// A group is a candidate only when something inside it is and its inner
 	// die is at least 1, so every descent has something to land on.
-	out := &PickOutput{Key: key, Candidates: top.candidates, Rows: top.rows, Of: top.of, Temper: temper.Word}
-	level, rows, verdict := top, entries, (*RowVerdict)(nil)
 	for {
 		drawn, err := selection.Draw(ctx, &selection.DrawInput{Evaluation: level.pool, Die: roller})
 		if err != nil {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Package behavior composes independent behavior instances and evaluates
-// authored weighted policy. The composer uses mind/machine for private progress;
+// authored policy. The composer uses mind/machine for private progress;
 // the table remains the real selector, with the vocabulary supplied by its caller.
 //
 // # Composition
@@ -10,7 +10,7 @@
 // [NewComposer] takes materialized [InstanceSpec] values in authored priority
 // order. Each instance owns a machine blob. [Composer.Observe] delivers data-only
 // inputs, broadcast or addressed to one instance; an action request is refused,
-// not silently dropped. [Composer.Decide] previews the instances and rolls only
+// not silently dropped. [Composer.Decide] previews the instances and selects from only
 // the first requesting one's table. Losing requests retain their progress.
 // Data-only transitions can commit alongside the winner. A no-candidate hold
 // retains its pending step; an explicitly selected Hold row can progress.
@@ -74,8 +74,10 @@
 // # Policy and testimony
 //
 // mind/perception says what a creature KNOWS. This module says what it DOES
-// with that — by rolling on an authored weighted table, loaded by the
-// creature's temperament and filtered by what it has seen and suffered. A
+// with that — by selecting from an authored list of rows, filtered by what it
+// has seen and suffered. A list selects by a named [Method]: a weighted roll
+// loaded by the creature's temperament (the default), or the first eligible
+// row in authored order with no die at all. A
 // rulebook supplies the facts and executes the words. Neither of the two
 // modules knows a game.
 //
@@ -84,7 +86,8 @@
 //	         An entry is on the table when its condition holds AND the
 //	         creature can afford it; either way it is absent, not weighted
 //	         zero, so the candidate list is the honest account of what could
-//	         have happened.
+//	         have happened. Which of the eligible rows fires is the list's
+//	         [Method]: "roll" (a die, by weight) or "first" (authored order).
 //	[Deal] — a faction's spread and a die, in; one creature's nerve, out.
 //
 // The deeds channel is the other half, and it is what a table's `when` reads:
@@ -122,8 +125,8 @@
 // its turn. It is deleted (rpg-project#465, ideas/creature-table/design.md
 // §7), not deprecated and not left beside.
 //
-// A creature decides by rolling on an authored weighted table now — the one
-// above — and four things load that die: the rulebook's default table for its
+// A creature decides from an authored table now — the one above — selecting by
+// a roll unless its list says "first", and four things load that die: the rulebook's default table for its
 // kind, the author's orders, its own temperament, and what it has seen and
 // suffered. The reason is not that the ladder was wrong. It is that the ladder
 // was a black box with three words on the lid and a streamer could not open
