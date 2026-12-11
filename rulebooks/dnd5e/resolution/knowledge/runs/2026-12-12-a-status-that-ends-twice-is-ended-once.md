@@ -9,13 +9,13 @@ Slice [rpg-project#1740](https://github.com/KirkDiggler/rpg-project/issues/1740)
 
 ## Decided
 
-- "Already ended here" is a status the interaction's opening read named and no sheet names now (`endedHere`), because a status never held must keep refusing by name — [rpg-project#1740](https://github.com/KirkDiggler/rpg-project/issues/1740).
+- "Already ended here" is a status whose removal the interaction heard (`endedHere`, from the removals `endingsHeard` collects), not a guess from a name, so a status never held, or one that only lost its name, keeps refusing by name — [rpg-project#1740](https://github.com/KirkDiggler/rpg-project/issues/1740).
 - The first ending is told where it was already told (`Output.Ended`, or the concentration break), and the second answer adds no removal to a contest's `Imposed`, so an ending is handed back in one place — [rpg-project#1740](https://github.com/KirkDiggler/rpg-project/issues/1740).
 
 ## Found
 
 - The refusal needs the authored order question first, then `ends_on: damaged`; with `ends_on: damaged` first no question is asked and nothing refuses (pinned) — [rpg-project#1740](https://github.com/KirkDiggler/rpg-project/issues/1740).
-- A status kept by a giver is two holders' entries, so a damage ending of it is two entries in `Output.Ended`, one per holder — [rpg-project#1740](https://github.com/KirkDiggler/rpg-project/issues/1740).
+- A status kept by a giver that is not a concentration is two holders' entries, so a damage ending of it is two entries in `Output.Ended`, one per holder; a concentration it ends is told as the break and `Ended` is empty — [rpg-project#1740](https://github.com/KirkDiggler/rpg-project/issues/1740).
 
 ## Mistaken
 

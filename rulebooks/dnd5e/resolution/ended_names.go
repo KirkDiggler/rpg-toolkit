@@ -131,27 +131,25 @@ func (n *endedNames) statusName(address dnd5eEvents.ConditionAddress) (string, e
 }
 
 // endedHere is whether the linked status at address has already ended inside
-// this interaction: its entry named it when the interaction opened and no
-// sheet can name it now. A status that was never held here is not "ended
-// here"; asking for its name stays an error ([endedNames.statusName]).
+// this interaction: its removal was heard on the interaction's bus. A status
+// that was never held, or that merely cannot be named, is not "ended here":
+// asking for its name stays an error ([endedNames.statusName]). A cast with no
+// listening open has heard nothing.
 //
 // An answer that names an ending for a status that has already ended changes
 // nothing and refuses nothing: the first ending was heard and is told once,
 // with the reason it had.
-func endedHere(cast *Participants, address dnd5eEvents.ConditionAddress) (bool, error) {
-	if address.ConditionRef != refs.Conditions.LinkedEffects().String() || cast.started == nil {
-		return false, nil
+func endedHere(cast *Participants, address dnd5eEvents.ConditionAddress) bool {
+	if cast == nil || cast.heard == nil || address.ConditionRef != refs.Conditions.LinkedEffects().String() {
+		return false
 	}
-	now, err := readEndedNames(cast)
-	if err != nil {
-		return false, err
+	for _, fact := range cast.heard.removals {
+		if fact.Address() == address {
+			return true
+		}
 	}
-	if _, err := now.statusName(address); err == nil {
-		return false, nil
-	}
-	_, err = cast.started.statusName(address)
 
-	return err == nil, nil
+	return false
 }
 
 // describe is the name the record prints for the condition at an address: the

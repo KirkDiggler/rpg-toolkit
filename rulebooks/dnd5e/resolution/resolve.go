@@ -368,12 +368,10 @@ type Participants struct {
 	monsters     map[string]*monster.Monster
 	order        []string
 
-	// started is what every linked status was named when the interaction
-	// opened, read before anything ended. It is how a later reader tells a
-	// status that ended inside this interaction (named here, gone from its
-	// sheet now) from one that was never held ([endedHere]). Nil until
-	// [Resolve] has opened the listening.
-	started *endedNames
+	// heard is what the interaction has heard end so far: the removals on its
+	// bus and the names they were read by ([endedHere]). Nil until [Resolve]
+	// has opened the listening.
+	heard *endingsHeard
 }
 
 // Character returns the loaded character with this ID.
@@ -479,7 +477,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	if err != nil {
 		return nil, errors.Join(err, breaks.stop(ctx), surf.teardown(ctx))
 	}
-	cast.started = heard.names
+	cast.heard = heard
 
 	// Start is pure preflight and runs before payment. Invalid participant,
 	// delivery, or condition declarations therefore consume nothing.

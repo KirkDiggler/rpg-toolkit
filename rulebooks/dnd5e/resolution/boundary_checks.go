@@ -153,11 +153,7 @@ func answerSave(
 		// A status that already ended inside this interaction has nothing left
 		// to end: the question was asked and rolled, and its consequence finds
 		// nothing to do.
-		gone, err := endedHere(cast, answer.Owner)
-		if err != nil {
-			return nil, err
-		}
-		if gone {
+		if endedHere(cast, answer.Owner) {
 			return next(inner)
 		}
 

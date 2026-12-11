@@ -278,6 +278,10 @@ func hearEndings(ctx context.Context, bus events.EventBus, cast *Participants) (
 	}
 	id, err := dnd5eEvents.ConditionRemovedTopic.On(bus).Subscribe(ctx,
 		func(_ context.Context, event dnd5eEvents.ConditionRemovedEvent) error {
+			// A status installed after the interaction opened is named for the
+			// first time here, while its entry can still be read (this
+			// listening was subscribed before the entry's own was).
+			heard.nameNewEntries(cast)
 			heard.removals = append(heard.removals, event)
 			return nil
 		})
@@ -287,6 +291,20 @@ func hearEndings(ctx context.Context, bus events.EventBus, cast *Participants) (
 	heard.stop = func(inner context.Context) error { return bus.Unsubscribe(inner, id) }
 
 	return heard, nil
+}
+
+// nameNewEntries adds to the names every linked entry now on a sheet that the
+// interaction's opening read did not know. A read that fails adds nothing.
+func (h *endingsHeard) nameNewEntries(cast *Participants) {
+	now, err := readEndedNames(cast)
+	if err != nil {
+		return
+	}
+	for address, held := range now.linked {
+		if _, known := h.names.linked[address]; !known && held.name != "" {
+			h.names.linked[address] = held
+		}
+	}
 }
 
 // close stops the listening; a nil listening has nothing to stop.

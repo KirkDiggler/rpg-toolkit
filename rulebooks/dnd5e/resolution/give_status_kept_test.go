@@ -17,8 +17,8 @@ import (
 // and every ending the author wrote, the receiver's holds what the status
 // changes. The bard gives, the hero receives.
 
-// keptWords is a blessing its giver keeps up: it ends when its giver rests, is
-// takes damage or is dropped to zero.
+// keptWords is a blessing its giver keeps up: it ends when its giver rests, takes
+// damage or is dropped to zero.
 const keptWords = `{"name":"Kept blessing","kept_by":"giver","changes":[{"advantage":"saves"}],` +
 	`"maintenance":[{"ends_on":"rest"},{"ends_on":"damaged"},{"ends_on":"dropped to zero"}],"again":"ignored"}`
 
