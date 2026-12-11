@@ -367,6 +367,11 @@ type Participants struct {
 	characters   map[string]*character.Character
 	monsters     map[string]*monster.Monster
 	order        []string
+
+	// heard is what the interaction has heard end so far: the removals on its
+	// bus and the names they were read by ([endedHere]). Nil until [Resolve]
+	// has opened the listening.
+	heard *endingsHeard
 }
 
 // Character returns the loaded character with this ID.
@@ -472,6 +477,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	if err != nil {
 		return nil, errors.Join(err, breaks.stop(ctx), surf.teardown(ctx))
 	}
+	cast.heard = heard
 
 	// Start is pure preflight and runs before payment. Invalid participant,
 	// delivery, or condition declarations therefore consume nothing.

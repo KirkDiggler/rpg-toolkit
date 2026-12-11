@@ -92,7 +92,14 @@ func (a announcerSeam) Announce(
 		}
 		crossings = append(crossings, b)
 	}
-	machine, err := resolution.NewBoundary(&resolution.BoundaryInput{Crossed: crossings, Lapses: lapses, CombatTurns: combatTurns})
+	machine, err := resolution.NewBoundary(&resolution.BoundaryInput{
+		Crossed: crossings, Lapses: lapses, CombatTurns: combatTurns,
+		// The session's dice, as a strike hands them: a status that asks its
+		// holder for a save at each turn's end is rolled here. A failed die
+		// comes back as the resolution's error, as it does for a strike; the
+		// seam's kept error is not read.
+		Roller: &diceSeam{roller: a.m.dice},
+	})
 	if err != nil {
 		return fmt.Errorf("announce: %w", err)
 	}
