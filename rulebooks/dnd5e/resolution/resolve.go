@@ -332,15 +332,28 @@ type Output struct {
 	// EMPTY IS THE ORDINARY CASE, and it is most interactions.
 	ConcentrationBreaks []encounter.ConcentrationBreak
 
-	// Ended is the authored statuses that came off a member during this
-	// interaction, whichever machine ran: a cure inside a giving, a hit that
-	// wakes, a failed save on a hit. Each is one entry per holder, named by the
-	// status's own name with the reason it ended for, in the order they ended.
+	// Ended is every authored status that came off a member during this
+	// interaction, whichever machine ran, that the machine's own outcome does
+	// not already carry: a cure inside a giving, a hit that wakes, a failed save
+	// on a hit, a spell's damage that wakes a sleeper. Each is one entry per
+	// holder, named by the status's own name with the reason it ended for, in
+	// the order they ended.
 	//
-	// A concentration that ended is told in [Output.ConcentrationBreaks], with
-	// what came off with it, and is not in this list. A boundary tells its own
-	// list on [BoundaryOutcome.Ended] and leaves this one empty, so no ending is
-	// told twice. Empty is the ordinary case.
+	// An ending the outcome itself carries is not in this list: an
+	// activation's removal effects, and what a cast, a contest, a strike's
+	// on-hit conditions and retaliation, a sequence's strikes, a movement's
+	// reactions, a giving and an obeyed word impose or replace
+	// ([carriedRemovals]). They are matched by the removed condition's address,
+	// and a linked status by its holder and application, because an owner's
+	// removal takes the holder's own binding off under another address. One
+	// status on one holder that ends twice in one interaction is therefore told
+	// once, by the machine's own list with its reason.
+	//
+	// A concentration that ended is told on [Output.ConcentrationBreaks] (a
+	// sequence carries its breaks on its steps and a movement on its reactions),
+	// with what came off with it, and is not in this list. A boundary tells its
+	// own list on [BoundaryOutcome.Ended] and leaves this one empty. Empty is
+	// the ordinary case.
 	Ended []encounter.ActivationResult
 }
 
