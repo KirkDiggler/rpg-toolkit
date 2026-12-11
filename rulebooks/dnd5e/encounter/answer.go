@@ -528,6 +528,14 @@ func answeredBeatBody(by answeredBy, chosen *Pick) map[string]interface{} {
 		"say":        chosen.Answer.Say,
 		"fact":       string(chosen.Answer.Fact),
 	}
+	// A LIST THAT SELECTED BY "first" SAYS SO AND CARRIES NO DIE (rpg-project#1717):
+	// there was no roll and no total, so neither is written. A list that rolled
+	// is the beat it always was: no `method` key, `roll` and `of` as before.
+	if chosen.Method == behavior.MethodFirst {
+		delete(body, "roll")
+		delete(body, "of")
+		body["method"] = string(behavior.MethodFirst)
+	}
 	// WHERE THE ROW CAME FROM, for a landing: the routine, the state it was in
 	// and the list (`entry` and `candidates` index that list's rows).
 	if by.source != nil {

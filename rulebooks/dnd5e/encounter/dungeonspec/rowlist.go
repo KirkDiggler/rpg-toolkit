@@ -8,6 +8,9 @@ import (
 	"slices"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
 // rowlist.go is A LIST STATES ITS SENDER (rpg-project#851, ruling 25): a list
@@ -37,6 +40,11 @@ type StatedRow struct {
 	Line int
 	// Keys are the row's keys that are not shared row keys, in file order.
 	Keys []StatedKey
+	// Select is how the list selects its row: "first" (the first row that
+	// holds), or "" for the draw by weight, which is what a list that says
+	// nothing and one that says `select: roll` both mean. The list's word,
+	// carried on each of its rows because a RowList is its rows.
+	Select string
 }
 
 // StatedKey is one key of a stated row handed to its sender, with its value
@@ -48,8 +56,9 @@ type StatedKey struct {
 
 // The keys a stated list takes.
 const (
-	listFrom = "from"
-	listRows = "rows"
+	listFrom   = "from"
+	listRows   = "rows"
+	listSelect = "select"
 )
 
 // sharedRowKeys are the keys of a row that every sender shares: the machine's
@@ -72,14 +81,19 @@ func (l *RowList) UnmarshalYAML(value *yaml.Node) error {
 
 	var sender *yaml.Node
 	var rowsNode *yaml.Node
+	var selectNode *yaml.Node
 	for i := 0; i+1 < len(value.Content); i += 2 {
 		switch key := value.Content[i].Value; key {
 		case listFrom:
 			sender = value.Content[i+1]
 		case listRows:
 			rowsNode = value.Content[i+1]
+		case listSelect:
+			// WRITTEN TWICE is refused before this: the YAML reader names the
+			// key and both lines ("mapping key \"select\" already defined").
+			selectNode = value.Content[i+1]
 		default:
-			return fmt.Errorf("line %d: field %s not found in type dungeonspec.RowList (a list that states its sender is { from: <sender>, rows: [ … ] })",
+			return fmt.Errorf("line %d: field %s not found in type dungeonspec.RowList (a list that states its sender is { from: <sender>, rows: [ … ] }, and may say `select: first`)",
 				value.Content[i].Line, key)
 		}
 	}
@@ -90,6 +104,11 @@ func (l *RowList) UnmarshalYAML(value *yaml.Node) error {
 		return fmt.Errorf("line %d: a list that states its sender has its rows: `rows: [ … ]`", value.Line)
 	}
 
+	selected, err := selectOf(selectNode)
+	if err != nil {
+		return err
+	}
+
 	rows := make([]AnswerSpec, 0, len(rowsNode.Content))
 	for _, rowNode := range rowsNode.Content {
 		if rowNode.Kind != yaml.MappingNode {
@@ -97,13 +116,22 @@ func (l *RowList) UnmarshalYAML(value *yaml.Node) error {
 		}
 		shared := *rowNode
 		shared.Content = nil
-		stated := &StatedRow{Sender: sender.Value, Line: sender.Line}
+		stated := &StatedRow{Sender: sender.Value, Line: sender.Line, Select: selected}
 		for i := 0; i+1 < len(rowNode.Content); i += 2 {
 			key := rowNode.Content[i].Value
 			// THE RETIRED WORD FIRST, whoever owns the list: a sender would
 			// refuse `play` in its own words and say nothing of what to write.
 			if key == "play" {
 				return retiredAt(rowNode.Content[i], playIsRetired)
+			}
+			// A FIRST LIST NEVER READS A WEIGHT (rpg-project#1717): it takes the
+			// first row that holds, so a weight written there would be a number
+			// that looks like it matters. Refused where it is written, on its own
+			// line. A weight inside a bundle a row uses is the bundle's: a group
+			// the list takes is drawn inside by its own rows' weights.
+			if key == "weight" && selected == selectFirst {
+				return fmt.Errorf("line %d: a `select: first` list takes the first row that holds: a weight is never read there "+
+					"(drop the weight, or write `select: roll` to draw by weight)", rowNode.Content[i].Line)
 			}
 			if slices.Contains(sharedRowKeys, key) {
 				shared.Content = append(shared.Content, rowNode.Content[i], rowNode.Content[i+1])
@@ -123,4 +151,29 @@ func (l *RowList) UnmarshalYAML(value *yaml.Node) error {
 	*l = rows
 
 	return nil
+}
+
+// selectFirst is the one method a list says out loud: `select: first`.
+const selectFirst = "first"
+
+// selectOf reads a list's `select`: "" for none or `roll` (the same list, so
+// the compiled form gains nothing), "first" for the first row that holds, a
+// refusal on its line for anything else. The unknown-method sentence is the
+// engine's own ([encounter.SelectMethodRefusal]), so the site and the run say
+// one thing.
+func selectOf(node *yaml.Node) (string, error) {
+	if node == nil {
+		return "", nil
+	}
+	if node.Kind != yaml.ScalarNode {
+		return "", fmt.Errorf("line %d: `select` is one word, `roll` or `first`", node.Line)
+	}
+	switch node.Value {
+	case string(behavior.MethodRoll):
+		return "", nil
+	case selectFirst:
+		return selectFirst, nil
+	}
+
+	return "", fmt.Errorf("line %d: `select`: %s", node.Line, encounter.SelectMethodRefusal(node.Value))
 }

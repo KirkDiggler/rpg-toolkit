@@ -12,6 +12,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/mind/behavior"
 	"github.com/KirkDiggler/rpg-toolkit/mind/machine"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
@@ -74,11 +75,15 @@ func (s *siteSenders) senderList() []encounter.Sender {
 // compile supplies.
 //
 // Errors name the list and the row's line, and say the sender's own sentence.
-func loweredTable(on map[string]RowList, senders *siteSenders, o encounter.Orientation) (encounter.Table, map[encounter.AnswerKey]encounter.SenderName, error) {
+// It also says how each stated list selects: only a list that says
+// `select: first` is named, so a site that never says it lowers exactly as it
+// always did.
+func loweredTable(on map[string]RowList, senders *siteSenders, o encounter.Orientation) (encounter.Table, map[encounter.AnswerKey]encounter.SenderName, map[encounter.AnswerKey]behavior.Method, error) {
 	if on == nil {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	table := tableOf(on, o)
+	var selects map[encounter.AnswerKey]behavior.Method
 	var lists map[encounter.AnswerKey]encounter.SenderName
 	for _, key := range sortedKeys(on) {
 		rows := on[key]
@@ -90,20 +95,26 @@ func loweredTable(on map[string]RowList, senders *siteSenders, o encounter.Orien
 			lists = map[encounter.AnswerKey]encounter.SenderName{}
 		}
 		lists[encounter.AnswerKey(key)] = name
+		if rows[0].Stated.Select == selectFirst {
+			if selects == nil {
+				selects = map[encounter.AnswerKey]behavior.Method{}
+			}
+			selects[encounter.AnswerKey(key)] = behavior.MethodFirst
+		}
 		if senders == nil {
 			continue
 		}
 		sender, known := senders.set.Of(name)
 		if !known {
-			return nil, nil, fmt.Errorf("the list %q states the sender %q, which this check was not given: "+
+			return nil, nil, nil, fmt.Errorf("the list %q states the sender %q, which this check was not given: "+
 				"a site with a list from a sender loads only where the host passes that sender (LoadWith)", key, name)
 		}
 		if err := decodeStatedRows(key, rows, table[encounter.AnswerKey(key)], sender, name); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
 
-	return table, lists, nil
+	return table, lists, selects, nil
 }
 
 // decodeStatedRows hands each stated row's own keys to its sender, a bundle's
@@ -181,11 +192,11 @@ func checkStatedUnplaced(spec *SingleRoomSpec, senders *siteSenders) error {
 			continue
 		}
 		path := "behaviorDefinitions." + id
-		table, lists, err := loweredTable(definition.table, senders, encounter.HexesArePointyTop())
+		table, lists, selects, err := loweredTable(definition.table, senders, encounter.HexesArePointyTop())
 		if err != nil {
 			return behaviorSourceError(path+".table", err.Error())
 		}
-		bound := encounter.BoundBehavior{Lists: lists}
+		bound := encounter.BoundBehavior{Lists: lists, Selects: selects}
 		bound.Instance.ID = id
 		if err := decodeBehaviorValue(definition.Recipe, &bound.Instance.Recipe); err != nil {
 			return behaviorSourceError(path+".recipe", err.Error())
@@ -250,11 +261,11 @@ func checkStatedBundle(spec *SingleRoomSpec, id string, senders *siteSenders) er
 	if len(refused) > 0 {
 		return &ValidationError{Errors: refused}
 	}
-	table, lists, err := loweredTable(map[string]RowList{id: rows}, senders, encounter.HexesArePointyTop())
+	table, lists, selects, err := loweredTable(map[string]RowList{id: rows}, senders, encounter.HexesArePointyTop())
 	if err != nil {
 		return behaviorSourceError(path+".rows", err.Error())
 	}
-	bound := encounter.BoundBehavior{Lists: lists}
+	bound := encounter.BoundBehavior{Lists: lists, Selects: selects}
 	bound.Instance.ID = id
 	bound.Instance.Recipe = machine.Recipe{Ref: core.Ref{Module: "site", Type: "bundles", ID: id}, Initial: "unplaced", States: map[string]machine.State{"unplaced": {}}}
 	bound.Instance.Table = table
