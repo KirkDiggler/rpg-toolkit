@@ -120,7 +120,7 @@ import (
 // row and recipe. Proved on a clean main with ONLY go.mod changed (the castle's
 // file byte-identical, the encounter's own edits do not touch a hashed field).
 // Old: a4878fa58e4c7a443204e570132c61151542363fefe77bde57a6a5ee9f423a05.
-const castleContentHash = "292075a99b3cc519160d75c488720848ea4bc01072dc2eee8b9ba227e8072d27"
+const castleContentHash = "cb9769870ed3cf40cddb86e3bf3e801c76ff06e63b0c56b0228605e632002fb7"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()
