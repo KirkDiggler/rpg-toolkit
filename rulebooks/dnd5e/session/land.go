@@ -17,7 +17,7 @@ import (
 
 // This file is the only reader of a resolution output's World,
 // DirtyCharacters, DirtyMonsters, UsedUp, DueStatuses, OpenedAreas, ClosedAreas,
-// ConcentrationChecks, ConcentrationBreaks and Ended. A verb reads Outcome and Posed
+// ConcentrationChecks, ConcentrationBreaks, Saved and Ended. A verb reads Outcome and Posed
 // to choose what it records and which window it poses, and hands the rest to
 // [Manager.land]. land_only_test.go holds the helpers below to this file.
 
@@ -122,11 +122,10 @@ type landed struct {
 }
 
 // land lands out on scope in the one order: adopt the world, write the dirty
-// sheets, record the outcome, tell what it ended, land the areas, pose
+// sheets, record the outcome, tell saves then endings, land the areas, pose
 // windows, run the continuation, commit. Every field of out it reads lands
-// exactly once, except that what it ended is told only while the run is open:
-// a landing whose own record step closed the run tells no ending after it
-// ([tellEnded]).
+// exactly once, except that saves and endings are told only while the run is
+// open: a landing whose own record step closed the run tells neither after it.
 //
 // A failure in the record, area, window or continuation step happens after
 // the sheets are saved, so it passes through [translate] once and is reported
@@ -189,27 +188,32 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, unrecorded(err)
 	}
 
-	// 3a. WHAT THE INTERACTION ENDED is told the one way endings are told
-	// ([tellEnded]): after the sheets are saved (2) and after the landing's own
-	// record step (3), so a giving is read before the ending it caused. In
-	// order: what the landing carries in [landing.Ended] (an outcome's own
-	// removals that its record step does not tell), what the outcome carries
-	// that its converter does not tell ([removalsCarriedBy]: a cast's and a
-	// retaliation's), then [resolution.Output.Ended], less the removals a told
-	// break already tells ([withoutBroken]): one road per ending. A boundary's own endings
-	// ride its record step, and its output carries none here. [tellEnded] tells
-	// nothing once the run is closed.
-	if err := tellEnded(enc, withoutBroken(slices.Concat(l.Ended, removalsCarriedBy(out.Outcome), out.Ended), told)); err != nil {
+	// 3a. SAVES ARE TOLD before the endings they caused. Resolution gives
+	// these in roll order, already converted and without concentration saves.
+	// A boundary carries its saves and endings on its outcome, not the output.
+	saved, ended := out.Saved, out.Ended
+	if boundary, ok := out.Outcome.(resolution.BoundaryOutcome); ok {
+		saved, ended = boundary.Saved, boundary.Ended
+	}
+	if err := tellSaved(enc, saved); err != nil {
 		return nil, unrecorded(err)
 	}
 
-	// 3b. WHAT WAS USED UP is told after the beat of what used it, to the
+	// 3b. WHAT THE INTERACTION ENDED is told the one way endings are told
+	// ([tellEnded]): the landing's own removals, the carried removals no
+	// converter tells ([removalsCarriedBy]), then the output's (or boundary's)
+	// endings, less the removals a told break already tells ([withoutBroken]).
+	if err := tellEnded(enc, withoutBroken(slices.Concat(l.Ended, removalsCarriedBy(out.Outcome), ended), told)); err != nil {
+		return nil, unrecorded(err)
+	}
+
+	// 3c. WHAT WAS USED UP is told after the beat of what used it, to the
 	// member whose spend used it up, alone.
 	if err := tellUsedUp(enc, used); err != nil {
 		return nil, unrecorded(err)
 	}
 
-	// 3c. WHAT THE USE OWES IS GIVEN, after the paid sheet is saved (2) and the
+	// 3d. WHAT THE USE OWES IS GIVEN, after the paid sheet is saved (2) and the
 	// beat of the use is told (3): each status the resolution says is due is
 	// given down the one road a line's status takes, which loads the sheet the
 	// payment wrote, so the pre-resolution sheet is never written over.
@@ -251,6 +255,27 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, err
 	}
 	return &landed{Saved: report, Delivery: delivery}, nil
+}
+
+// tellSaved hands resolution's ready-to-tell rolls to the encounter in order.
+// Like tellEnded, it tells nothing if the landing's record step closed the run.
+func tellSaved(enc *encounter.Encounter, saved []resolution.SaveToTell) error {
+	if len(saved) == 0 {
+		return nil
+	}
+	status, err := enc.Status()
+	if err != nil {
+		return err
+	}
+	if !status.Open {
+		return nil
+	}
+	entries := make([]encounter.SavedToTell, len(saved))
+	for i, entry := range saved {
+		entries[i] = encounter.SavedToTell{Source: entry.Source, Save: entry.Save}
+	}
+	_, err = enc.TellSaved(&encounter.TellSavedInput{Saved: entries})
+	return err
 }
 
 // giveDueOf gives each status an output says is due, down the one road a

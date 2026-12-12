@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
@@ -30,6 +31,13 @@ const (
 // given, for the sheets given.
 func newTurnsEndScene(t *testing.T, driver session.TurnDriver, sheets ...*character.Data) *statusScene {
 	t.Helper()
+	return newTurnsEndSceneSharing(t, driver, "", sheets...)
+}
+
+// newTurnsEndSceneSharing overrides only the compiled fixture's party setting
+// when a test needs to separate direct delivery from sharing.
+func newTurnsEndSceneSharing(t *testing.T, driver session.TurnDriver, sharing encounter.Sharing, sheets ...*character.Data) *statusScene {
+	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
 		acts:        &actCapture{}, d20: &queueDice{},
@@ -46,6 +54,9 @@ func newTurnsEndScene(t *testing.T, driver session.TurnDriver, sheets ...*charac
 	require.NoError(t, err)
 	s.compiled, err = dungeonspec.Load(raw)
 	require.NoError(t, err, "the site loads")
+	if sharing != "" {
+		s.compiled.Field.Sharing = sharing
+	}
 	party := make([]string, 0, len(sheets))
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
@@ -63,7 +74,12 @@ func newTurnsEndScene(t *testing.T, driver session.TurnDriver, sheets ...*charac
 // beside alice and sees her.
 func frightenedInAFight(t *testing.T) *statusScene {
 	t.Helper()
-	s := newTurnsEndScene(t, session.Pass{}, fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
+	return frightenedInAFightSharing(t, "")
+}
+
+func frightenedInAFightSharing(t *testing.T, sharing encounter.Sharing) *statusScene {
+	t.Helper()
+	s := newTurnsEndSceneSharing(t, session.Pass{}, sharing, fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
 	s.say("carol", "guard-1", "frighten-me")
 	s.hideBehindTheCornerWall("carol")
 	s.swing("alice", "sparrer")
