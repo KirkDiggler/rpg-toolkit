@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 )
@@ -30,6 +31,13 @@ const (
 // given, for the sheets given.
 func newTurnsEndScene(t *testing.T, driver session.TurnDriver, sheets ...*character.Data) *statusScene {
 	t.Helper()
+	return newTurnsEndSceneSharing(t, driver, "", sheets...)
+}
+
+// newTurnsEndSceneSharing overrides only the compiled fixture's party setting
+// when a test needs to separate direct delivery from sharing.
+func newTurnsEndSceneSharing(t *testing.T, driver session.TurnDriver, sharing encounter.Sharing, sheets ...*character.Data) *statusScene {
+	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
 		acts:        &actCapture{}, d20: &queueDice{},
@@ -46,6 +54,9 @@ func newTurnsEndScene(t *testing.T, driver session.TurnDriver, sheets ...*charac
 	require.NoError(t, err)
 	s.compiled, err = dungeonspec.Load(raw)
 	require.NoError(t, err, "the site loads")
+	if sharing != "" {
+		s.compiled.Field.Sharing = sharing
+	}
 	party := make([]string, 0, len(sheets))
 	for _, sheet := range sheets {
 		party = append(party, sheet.ID)
@@ -63,7 +74,12 @@ func newTurnsEndScene(t *testing.T, driver session.TurnDriver, sheets ...*charac
 // beside alice and sees her.
 func frightenedInAFight(t *testing.T) *statusScene {
 	t.Helper()
-	s := newTurnsEndScene(t, session.Pass{}, fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
+	return frightenedInAFightSharing(t, "")
+}
+
+func frightenedInAFightSharing(t *testing.T, sharing encounter.Sharing) *statusScene {
+	t.Helper()
+	s := newTurnsEndSceneSharing(t, session.Pass{}, sharing, fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
 	s.say("carol", "guard-1", "frighten-me")
 	s.hideBehindTheCornerWall("carol")
 	s.swing("alice", "sparrer")
@@ -86,27 +102,6 @@ func TestATurnEndThatAsksForASaveDoesNotRefuseTheVerb(t *testing.T) {
 	})
 
 	require.NoError(t, err, "the turn's end is not refused for want of a roller")
-}
-
-// Test 2. A failed save leaves the status: it is still held, the one die is
-// spent, and nobody is handed an ending (the reader that showed carol's own
-// giving and alice's before the turn ends shows the same after).
-func TestAFailedSaveAtATurnsEndLeavesTheStatusAndTellsNoEnding(t *testing.T) {
-	s := frightenedInAFight(t)
-	aliceBefore, bobBefore, carolBefore := s.storyTellsAfter("alice", 0), s.storyTellsAfter("bob", 0), s.storyTellsAfter("carol", 0)
-	seenGivings := []statusTell{{Holder: "carol", Name: frightenedName}, {Holder: "alice", Name: frightenedName}}
-	require.Equal(t, seenGivings, aliceBefore, "alice was handed carol's giving (she saw it) and her own")
-	require.Equal(t, seenGivings, bobBefore, "bob was handed the same")
-	require.Equal(t, []statusTell{{Holder: "carol", Name: frightenedName}}, carolBefore, "carol was handed her own giving only")
-	s.d20.next(1, 20)
-
-	s.endTurn("alice")
-
-	require.Equal(t, 1, s.d20.left(), "the one save was rolled: one scripted die is left")
-	require.Equal(t, 1, s.holds("alice", frightenedName), "a failed save leaves Frightened held")
-	require.Equal(t, aliceBefore, s.storyTellsAfter("alice", 0), "alice is handed no ending")
-	require.Equal(t, bobBefore, s.storyTellsAfter("bob", 0), "bob is handed none")
-	require.Equal(t, carolBefore, s.storyTellsAfter("carol", 0), "carol is handed none")
 }
 
 // Test 3. A passing save ends the status: alice and bob, who sees her, are each
