@@ -56,7 +56,8 @@ func grantedKey(key combat.CapacityType) GrantedActionKey {
 	return GrantedActionKey(key)
 }
 
-// SlotsLeft reports the per-turn slots remaining.
+// SlotsLeft reports the per-turn slots remaining. It answers zero without
+// spending when the holder cannot act or its held conditions cannot be read.
 //
 // Only the three slots the sheet keeps can answer. Free and movement report
 // zero — free because a free action costs no slot and so can have no slot cost,
@@ -68,18 +69,24 @@ func (c *Character) SlotsLeft(slot coreCombat.ActionType) int {
 		return 0
 	}
 
+	var left int
 	switch slot {
 	case coreCombat.ActionStandard:
-		return c.actionEconomy.ActionsRemaining
+		left = c.actionEconomy.ActionsRemaining
 	case coreCombat.ActionBonus:
-		return c.actionEconomy.BonusActionsRemaining
+		left = c.actionEconomy.BonusActionsRemaining
 	case coreCombat.ActionReaction:
-		return c.actionEconomy.ReactionsRemaining
+		left = c.actionEconomy.ReactionsRemaining
 	case coreCombat.ActionFree, coreCombat.ActionMovement:
 		return 0
 	default:
 		return 0
 	}
+	cannot, err := c.CannotAct()
+	if err != nil || cannot.CannotAct {
+		return 0
+	}
+	return left
 }
 
 // CanReact reports whether this character has a reaction left to spend.

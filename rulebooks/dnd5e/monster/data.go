@@ -13,6 +13,7 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/kits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -127,15 +128,23 @@ type ProficiencyData struct {
 }
 
 // SlotsLeft reports how many of a turn's slots this saved sheet has left,
-// answering from Economy, or from a full turn when Economy is nil. It reads a
-// stored sheet without loading it. A slot that is not one of the three answers
-// zero.
+// answering from Economy, or from a full turn when Economy is nil. It answers
+// zero when the holder cannot act, its held conditions cannot be read, or the
+// slot is not one of the three turn slots. The sheet is not changed.
 func (d *Data) SlotsLeft(slot coreCombat.ActionType) int {
-	if d.Economy == nil {
-		return combat.NewActionEconomy().SlotsLeft(slot)
+	left := accountOf(d.Economy).SlotsLeft(slot)
+	if left == 0 {
+		return 0
 	}
-
-	return d.Economy.SlotsLeft(slot)
+	held, err := readHeldConditions(nil, d.Conditions)
+	if err != nil {
+		return 0
+	}
+	cannot, err := conditions.CannotAct(&conditions.CannotActInput{Conditions: held})
+	if err != nil || cannot.CannotAct {
+		return 0
+	}
+	return left
 }
 
 // statBlockHolder is how a kit speaks of a creature: `stat block "Guard"`, then

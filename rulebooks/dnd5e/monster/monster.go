@@ -195,6 +195,61 @@ func (m *Monster) CannotMove() (*conditions.CannotMoveOutput, error) {
 	return conditions.CannotMove(&conditions.CannotMoveInput{Conditions: m.conditions})
 }
 
+// CannotAct says whether the monster may not act (no action, bonus action or
+// reaction of its own), and names the held effects that take acting away.
+//
+// Errors: unreadable carried conditions or whatever [conditions.CannotAct] refuses.
+func (m *Monster) CannotAct() (*conditions.CannotActOutput, error) {
+	held, err := readHeldConditions(m.conditions, m.traitData)
+	if err != nil {
+		return nil, err
+	}
+	return conditions.CannotAct(&conditions.CannotActInput{Conditions: held})
+}
+
+// CannotNotice says whether the monster perceives nothing of what happens
+// around it, and names the held effects that take noticing away.
+//
+// Errors: unreadable carried conditions or whatever [conditions.CannotNotice] refuses.
+func (m *Monster) CannotNotice() (*conditions.CannotNoticeOutput, error) {
+	held, err := readHeldConditions(m.conditions, m.traitData)
+	if err != nil {
+		return nil, err
+	}
+	return conditions.CannotNotice(&conditions.CannotNoticeInput{Conditions: held})
+}
+
+// CannotSpeak says whether the monster may not say a line or answer one, and
+// names the held effects that take speaking away.
+//
+// Errors: unreadable carried conditions or whatever [conditions.CannotSpeak] refuses.
+func (m *Monster) CannotSpeak() (*conditions.CannotSpeakOutput, error) {
+	held, err := readHeldConditions(m.conditions, m.traitData)
+	if err != nil {
+		return nil, err
+	}
+	return conditions.CannotSpeak(&conditions.CannotSpeakInput{Conditions: held})
+}
+
+// readHeldConditions includes any condition blobs that have not been prepared
+// on the sheet. It uses the same loader as preparation without attaching or
+// modifying the sheet. Already prepared conditions are read in place.
+func readHeldConditions(held []dnd5eEvents.ConditionBehavior, stored []json.RawMessage) ([]dnd5eEvents.ConditionBehavior, error) {
+	if len(stored) == 0 {
+		return held, nil
+	}
+	read := make([]dnd5eEvents.ConditionBehavior, len(held), len(held)+len(stored))
+	copy(read, held)
+	for i, raw := range stored {
+		condition, err := conditions.LoadJSON(raw)
+		if err != nil {
+			return nil, rpgerr.Wrapf(err, "failed to load held condition %d", i)
+		}
+		read = append(read, condition)
+	}
+	return read, nil
+}
+
 // SeenAs says how the monster is seen, from everything it holds: the one thing
 // its body does (the status given last plays; when it ends the earlier one plays
 // again) and everything drawn on it, each once, naming the statuses. Worked out
