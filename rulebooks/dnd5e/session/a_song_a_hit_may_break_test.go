@@ -81,7 +81,12 @@ func (s *statusScene) toldAll(marks map[string]uint64) map[string][]string {
 // gives herself the lines, in order, through the guard.
 func givenInAFight(t *testing.T, hp int, lines ...string) *statusScene {
 	t.Helper()
-	s := newTurnsEndScene(t, session.Driver(), fighter("alice", hp), fighter("bob", 40), fighter("carol", 40))
+	return givenInAFightSharing(t, "", hp, lines...)
+}
+
+func givenInAFightSharing(t *testing.T, sharing encounter.Sharing, hp int, lines ...string) *statusScene {
+	t.Helper()
+	s := newTurnsEndSceneSharing(t, session.Driver(), sharing, fighter("alice", hp), fighter("bob", 40), fighter("carol", 40))
 	s.hideBehindTheCornerWall("carol")
 	s.swing("alice", "sparrer")
 	for _, line := range lines {

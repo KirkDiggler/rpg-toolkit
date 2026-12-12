@@ -625,7 +625,8 @@ func castResult(alone CastAct, result CastResult) piece {
 	}
 }
 
-// savedPiece is a save a cast or an activation forced.
+// savedPiece is a save: an open cast or activation can absorb it, otherwise
+// it is its own row under the beat's act id.
 func savedPiece(payload []byte) ([]piece, error) {
 	var p struct {
 		Saver       string          `json:"saver"`
@@ -650,16 +651,20 @@ func savedPiece(payload []byte) ([]piece, error) {
 	}
 	result := CastResult{Target: member(p.Saver), Outcome: outcome, Ability: p.Ability, Save: roll}
 	save := SaveResult{Saver: member(p.Saver), Ability: p.Ability, Source: p.Source, Roll: *roll}
-	cast := castResult(CastAct{Spell: p.Source, Results: []CastResult{result}}, result)
-	castAbsorb := cast.absorb
-	cast.absorb = func(open ActBody) (ActBody, bool) {
-		if a, ok := open.(ActivateAct); ok {
+	row := actPiece(save)
+	row.absorb = func(open ActBody) (ActBody, bool) {
+		switch a := open.(type) {
+		case ActivateAct:
 			a.Saves = append(append([]SaveResult(nil), a.Saves...), save)
 			return a, true
+		case CastAct:
+			a.Results = append(append([]CastResult(nil), a.Results...), result)
+			return a, true
+		default:
+			return nil, false
 		}
-		return castAbsorb(open)
 	}
-	return one(cast)
+	return one(row)
 }
 
 // activatedPiece opens an activation its results fold into.

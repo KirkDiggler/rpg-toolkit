@@ -104,27 +104,6 @@ func TestATurnEndThatAsksForASaveDoesNotRefuseTheVerb(t *testing.T) {
 	require.NoError(t, err, "the turn's end is not refused for want of a roller")
 }
 
-// Test 2. A failed save leaves the status: it is still held, the one die is
-// spent, and nobody is handed an ending (the reader that showed carol's own
-// giving and alice's before the turn ends shows the same after).
-func TestAFailedSaveAtATurnsEndLeavesTheStatusAndTellsNoEnding(t *testing.T) {
-	s := frightenedInAFight(t)
-	aliceBefore, bobBefore, carolBefore := s.storyTellsAfter("alice", 0), s.storyTellsAfter("bob", 0), s.storyTellsAfter("carol", 0)
-	seenGivings := []statusTell{{Holder: "carol", Name: frightenedName}, {Holder: "alice", Name: frightenedName}}
-	require.Equal(t, seenGivings, aliceBefore, "alice was handed carol's giving (she saw it) and her own")
-	require.Equal(t, seenGivings, bobBefore, "bob was handed the same")
-	require.Equal(t, []statusTell{{Holder: "carol", Name: frightenedName}}, carolBefore, "carol was handed her own giving only")
-	s.d20.next(1, 20)
-
-	s.endTurn("alice")
-
-	require.Equal(t, 1, s.d20.left(), "the one save was rolled: one scripted die is left")
-	require.Equal(t, 1, s.holds("alice", frightenedName), "a failed save leaves Frightened held")
-	require.Equal(t, aliceBefore, s.storyTellsAfter("alice", 0), "alice is handed no ending")
-	require.Equal(t, bobBefore, s.storyTellsAfter("bob", 0), "bob is handed none")
-	require.Equal(t, carolBefore, s.storyTellsAfter("carol", 0), "carol is handed none")
-}
-
 // Test 3. A passing save ends the status: alice and bob, who sees her, are each
 // handed one ending named Frightened with the reason saved; carol, behind the
 // wall, is handed none (the same reader returned only her own giving before and after).

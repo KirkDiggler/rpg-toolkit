@@ -86,6 +86,15 @@ its guard is released. Every other exit leaves nothing resident, and the next
 verb pays one load. `Config.Residency` bounds how many copies, and how many
 estimated bytes, a process keeps; nil is the in-process default.
 
+## Save rows in `Acts`
+
+A saved beat that no open cast or activation absorbs is its own `SaveResult` row, keeping its act ID when it has one.
+A save inside an open cast stays in its results, and a save inside an open activation stays in its saves.
+One roll has one account.
+
+The encounter tells a standalone status save to the saver and those who see them, and tells a concentration check to every member.
+On shared view, `Acts` also gives party members the entries they read through friends; on own view, they read only their own story.
+
 ## Reading it
 
 Start with `doc.go` for the laws, then `example_session_test.go` — the
