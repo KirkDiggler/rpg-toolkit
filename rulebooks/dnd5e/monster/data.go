@@ -13,7 +13,6 @@ import (
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/kits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
@@ -136,13 +135,24 @@ func (d *Data) SlotsLeft(slot coreCombat.ActionType) int {
 	if left == 0 {
 		return 0
 	}
-	held, err := readHeldConditions(nil, d.Conditions)
-	if err != nil {
-		return 0
-	}
-	cannot, err := conditions.CannotAct(&conditions.CannotActInput{Conditions: held})
+	cannot, err := cannotActFromConditions(nil, d.Conditions)
 	if err != nil || cannot.CannotAct {
 		return 0
+	}
+	return left
+}
+
+// CapacityLeft reports the saved account's remaining keyed capacity, or a full
+// turn's when Economy is nil. It answers zero for action-banked capacity if
+// the holder cannot act or its held conditions cannot be read. The sheet is not
+// changed.
+func (d *Data) CapacityLeft(key combat.CapacityType) int {
+	left := accountOf(d.Economy).CapacityLeft(key)
+	if left != 0 && combat.IsActionBankedCapacity(key) {
+		cannot, err := cannotActFromConditions(nil, d.Conditions)
+		if err != nil || cannot.CannotAct {
+			return 0
+		}
 	}
 	return left
 }

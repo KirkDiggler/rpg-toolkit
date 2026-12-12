@@ -130,7 +130,7 @@ func wordOf(ref core.Ref) (string, bool) {
 
 // sheetLedger is a stored sheet read as a [combat.Ledger], for [combat.CanPay]
 // and nothing else. Its reads are the loaded creature's own, through
-// [Data.SlotsLeft], [accountOf] and [poolLeftIn]. Its spends do nothing: CanPay
+// [Data.SlotsLeft], [Data.CapacityLeft] and [poolLeftIn]. Its spends do nothing: CanPay
 // never calls them, and a sheet that is read here is never charged here.
 type sheetLedger struct {
 	sheet *Data
@@ -147,9 +147,10 @@ func (l *sheetLedger) SlotsLeft(slot coreCombat.ActionType) int {
 	return l.sheet.SlotsLeft(slot)
 }
 
-// CapacityLeft answers from the sheet's account, or a full turn when it has none.
+// CapacityLeft uses the saved sheet's answer, including zero for action-banked
+// capacity if the holder cannot act or its held conditions cannot be read.
 func (l *sheetLedger) CapacityLeft(key combat.CapacityType) int {
-	return accountOf(l.sheet.Economy).CapacityLeft(key)
+	return l.sheet.CapacityLeft(key)
 }
 
 // PoolLeft answers what the sheet holds under the key, as the loaded creature

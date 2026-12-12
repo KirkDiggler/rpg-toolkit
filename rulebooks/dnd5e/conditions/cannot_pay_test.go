@@ -258,6 +258,72 @@ func TestCannotActRefusesWhenStoredConditionsCannotBeRead(t *testing.T) {
 	})
 }
 
+func TestCannotActRefusesAnAlreadyBankedStrike(t *testing.T) {
+	eachSlotHolder(t, func(t *testing.T, w slotWorld) {
+		// Use the same rulebook Attack and Strike prices for both payers.
+		pc := w.pc
+		if pc == nil {
+			pc = newSlotWorld(t, "character").pc
+			w.holder.BankCapacity(combat.CapacityMovement, 30)
+		}
+		attack, err := character.CostOfAttack(pc)
+		require.NoError(t, err)
+		strike, err := character.CostOfStrike(pc)
+		require.NoError(t, err)
+		require.NoError(t, combat.Pay(w.holder, attack))
+		require.True(t, combat.CanPay(w.holder, strike), "the banked strike can be paid before the status")
+		require.Equal(t, 30, w.holder.CapacityLeft(combat.CapacityMovement))
+		require.Equal(t, 1, w.holder.CapacityLeft(combat.CapacityObjectInteraction))
+
+		w.give(t, "act")
+		require.Equal(t, 30, w.holder.CapacityLeft(combat.CapacityMovement), "the hold takes no movement")
+		require.Equal(t, 1, w.holder.CapacityLeft(combat.CapacityObjectInteraction), "the free interaction remains")
+		require.False(t, combat.CanPay(w.holder, strike), "the banked strike cannot be offered while held")
+		require.ErrorContains(t, combat.Pay(w.holder, strike), "attack: 1 needed, 0 left")
+
+		w.end(t)
+		require.Equal(t, 1, w.holder.CapacityLeft(combat.CapacityAttack), "the refused strike did not spend the bank")
+		require.NoError(t, combat.Pay(w.holder, strike))
+	})
+}
+
+func TestCannotActClassifiesEveryCapacity(t *testing.T) {
+	w := newSlotWorld(t, "monster")
+	unchanged := map[combat.CapacityType]bool{
+		combat.CapacityMovement: true, combat.CapacityDeathSave: true, combat.CapacityObjectInteraction: true,
+	}
+	before := make(map[combat.CapacityType]int)
+	for _, key := range combat.CapacityTypes() {
+		w.holder.BankCapacity(key, 1)
+		before[key] = w.holder.CapacityLeft(key)
+		require.Positive(t, before[key], "test fixture banks %s", key)
+	}
+	w.give(t, "act")
+	for _, key := range combat.CapacityTypes() {
+		t.Run(string(key), func(t *testing.T) {
+			if unchanged[key] {
+				require.Equal(t, before[key], w.holder.CapacityLeft(key), "not exclusively action-banked")
+				return
+			}
+			require.Zero(t, w.holder.CapacityLeft(key), "capacity must be masked or explicitly left alone")
+		})
+	}
+}
+
+func TestCannotActMasksSavedMonsterCapacityWithoutSpendingIt(t *testing.T) {
+	w := newSlotWorld(t, "monster")
+	pc := newSlotWorld(t, "character").pc
+	attack, err := character.CostOfAttack(pc)
+	require.NoError(t, err)
+	require.NoError(t, combat.Pay(w.holder, attack))
+	before := w.creature.ToData()
+	require.Equal(t, 1, before.CapacityLeft(combat.CapacityAttack), "the saved bank is available before the status")
+	w.give(t, "act")
+	saved := w.creature.ToData()
+	require.Zero(t, saved.CapacityLeft(combat.CapacityAttack), "the saved bank is hidden while held")
+	require.Equal(t, 1, saved.Economy.CapacityLeft(combat.CapacityAttack), "the saved account still holds the bank")
+}
+
 func TestCannotThingsAreAnsweredByMonster(t *testing.T) {
 	t.Run("act", func(t *testing.T) {
 		testCreatureCannot(t, "act", func(t *testing.T, m slotHolder) (bool, []string) {

@@ -131,12 +131,11 @@ func (c *Character) SpendSlots(slot coreCombat.ActionType, n int) {
 	c.economyChanged()
 }
 
-// CapacityLeft reports how much of a keyed capacity remains.
+// CapacityLeft reports how much of a keyed capacity remains. For a capacity
+// only an action or bonus action banks, it answers zero without spending when
+// the holder cannot act or its held conditions cannot be read.
 //
-// Movement is the one capacity the persisted economy fields rather than keys,
-// so it is read from MovementRemaining; everything else comes out of the
-// Granted map. Both are the sheet's own state — this is a view over what is
-// saved, never a copy of it.
+// Movement is read from MovementRemaining; other counts come from Granted.
 //
 // Implements [combat.Ledger].
 func (c *Character) CapacityLeft(key combat.CapacityType) int {
@@ -147,7 +146,14 @@ func (c *Character) CapacityLeft(key combat.CapacityType) int {
 		return c.actionEconomy.MovementRemaining
 	}
 
-	return c.actionEconomy.Granted[grantedKey(key)]
+	left := c.actionEconomy.Granted[grantedKey(key)]
+	if left != 0 && combat.IsActionBankedCapacity(key) {
+		cannot, err := c.CannotAct()
+		if err != nil || cannot.CannotAct {
+			return 0
+		}
+	}
+	return left
 }
 
 // SpendCapacity debits keyed capacity and marks the sheet.

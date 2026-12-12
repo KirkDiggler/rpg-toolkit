@@ -200,11 +200,16 @@ func (m *Monster) CannotMove() (*conditions.CannotMoveOutput, error) {
 //
 // Errors: unreadable carried conditions or whatever [conditions.CannotAct] refuses.
 func (m *Monster) CannotAct() (*conditions.CannotActOutput, error) {
-	held, err := readHeldConditions(m.conditions, m.traitData)
+	return cannotActFromConditions(m.conditions, m.traitData)
+}
+
+// cannotActFromConditions gives live and saved sheets the same condition read.
+func cannotActFromConditions(held []dnd5eEvents.ConditionBehavior, stored []json.RawMessage) (*conditions.CannotActOutput, error) {
+	current, err := readHeldConditions(held, stored)
 	if err != nil {
 		return nil, err
 	}
-	return conditions.CannotAct(&conditions.CannotActInput{Conditions: held})
+	return conditions.CannotAct(&conditions.CannotActInput{Conditions: current})
 }
 
 // CannotNotice says whether the monster perceives nothing of what happens
