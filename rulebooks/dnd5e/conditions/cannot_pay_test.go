@@ -149,6 +149,9 @@ func TestCannotActMakesEachSlotUnaffordable(t *testing.T) {
 
 func TestCannotActRefusesPaymentWithoutChangingTheSheet(t *testing.T) {
 	eachSlotHolder(t, func(t *testing.T, w slotWorld) {
+		price := slotPrice(coreCombat.ActionStandard)
+		price.Pools = map[coreResources.ResourceKey]int{combat.CoinPool: 2}
+		require.True(t, combat.CanPay(w.holder, price), "before the status, the same price is payable")
 		w.give(t, "act")
 		// Read the held sheet back from storage to prove a refusal leaves a clean sheet clean.
 		ctx := context.Background()
@@ -169,8 +172,6 @@ func TestCannotActRefusesPaymentWithoutChangingTheSheet(t *testing.T) {
 		}
 		require.False(t, held.IsDirty(), "saved sheet starts clean")
 		before := snapshot()
-		price := slotPrice(coreCombat.ActionStandard)
-		price.Pools = map[coreResources.ResourceKey]int{combat.CoinPool: 2}
 		require.ErrorContains(t, combat.Pay(held, price), "action: 1 needed, 0 left")
 		require.Equal(t, before, snapshot(), "nothing spent from the turn")
 		require.Equal(t, 5, held.PoolLeft(combat.CoinPool), "no partial pool spend")
@@ -209,10 +210,11 @@ func TestCannotActChangesSlotsButCannotMoveDoesNot(t *testing.T) {
 func TestCannotActLetsAGiftLandButHidesItUntilTheStatusEnds(t *testing.T) {
 	eachSlotHolder(t, func(t *testing.T, w slotWorld) {
 		require.NoError(t, combat.Pay(w.holder, slotPrice(coreCombat.ActionBonus)))
+		gift := &combat.SpendProfile{GrantSlots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1}}
+		require.True(t, combat.CanPay(w.holder, gift), "before the status, the gift can land")
+		require.True(t, combat.CanPay(w.holder, slotPrice(coreCombat.ActionStandard)), "before the status, an action can be paid")
 		w.give(t, "act")
-		require.NoError(t, combat.Pay(w.holder, &combat.SpendProfile{
-			GrantSlots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1},
-		}))
+		require.NoError(t, combat.Pay(w.holder, gift))
 		require.Zero(t, w.holder.SlotsLeft(coreCombat.ActionStandard), "a granted slot is still hidden")
 		w.end(t)
 		for i, slot := range turnSlots {
@@ -240,6 +242,11 @@ func TestCannotActChangesTheSavedMonsterSlotAnswer(t *testing.T) {
 func TestCannotActRefusesWhenStoredConditionsCannotBeRead(t *testing.T) {
 	w := newSlotWorld(t, "monster")
 	data := w.creature.ToData()
+	price := slotPrice(coreCombat.ActionStandard)
+	require.Equal(t, 1, data.SlotsLeft(coreCombat.ActionStandard), "the saved sheet can afford an action before the unreadable condition")
+	clean, err := monster.Load(context.Background(), data)
+	require.NoError(t, err)
+	require.True(t, combat.CanPay(clean, price), "the loaded sheet can pay the same price before the unreadable condition")
 	data.Conditions = []json.RawMessage{json.RawMessage(`{"ref":"dnd5e:conditions:unknown"}`)}
 	loaded, err := monster.Load(context.Background(), data)
 	require.NoError(t, err, "the bare load carries the unknown blob without reading its behavior")
