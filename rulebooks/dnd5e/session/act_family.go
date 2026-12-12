@@ -561,12 +561,12 @@ func castPiece(payload []byte) ([]piece, error) {
 	return one(piece{family: FamilyAct, body: cast, opens: true, continues: restartCast})
 }
 
-// restartCast is a cast's later segment: the same caster, spell and targets,
-// with the results that follow.
+// restartCast carries the previous cast's header, or declines a prior body
+// that is not a cast.
 func restartCast(prior ActBody) ActBody {
 	c, ok := prior.(CastAct)
 	if !ok {
-		return CastAct{}
+		return nil
 	}
 	return CastAct{By: c.By, Spell: c.Spell, Targets: c.Targets}
 }
@@ -625,8 +625,18 @@ func castResult(alone CastAct, result CastResult) piece {
 	}
 }
 
-// savedPiece is a save: an open cast or activation can absorb it, otherwise
-// it is its own row under the beat's act id.
+// sameSaveSource identifies the spell or ability that asked for a save.
+// Two refs compare as-is; when either is absent, only an exact match of
+// non-empty names identifies the same source.
+func sameSaveSource(source SpellRef, ref, name string) bool {
+	if source.Ref != "" && ref != "" {
+		return source.Ref == ref
+	}
+	return source.Name != "" && source.Name == name
+}
+
+// savedPiece joins an open cast or activation only if it asked for the save.
+// Otherwise the save is its own row under the beat's act id.
 func savedPiece(payload []byte) ([]piece, error) {
 	var p struct {
 		Saver       string          `json:"saver"`
@@ -655,14 +665,17 @@ func savedPiece(payload []byte) ([]piece, error) {
 	row.absorb = func(open ActBody) (ActBody, bool) {
 		switch a := open.(type) {
 		case ActivateAct:
-			a.Saves = append(append([]SaveResult(nil), a.Saves...), save)
-			return a, true
+			if sameSaveSource(save.Source, a.Ability.Ref, a.Ability.Name) {
+				a.Saves = append(append([]SaveResult(nil), a.Saves...), save)
+				return a, true
+			}
 		case CastAct:
-			a.Results = append(append([]CastResult(nil), a.Results...), result)
-			return a, true
-		default:
-			return nil, false
+			if sameSaveSource(save.Source, a.Spell.Ref, a.Spell.Name) {
+				a.Results = append(append([]CastResult(nil), a.Results...), result)
+				return a, true
+			}
 		}
+		return nil, false
 	}
 	return one(row)
 }
@@ -681,12 +694,12 @@ func activatedPiece(payload []byte) ([]piece, error) {
 	return one(piece{family: FamilyAct, body: act, opens: true, continues: restartActivation})
 }
 
-// restartActivation is an activation's later segment: the same activation,
-// with the results that follow.
+// restartActivation carries the previous activation's header, or declines a
+// prior body that is not an activation.
 func restartActivation(prior ActBody) ActBody {
 	a, ok := prior.(ActivateAct)
 	if !ok {
-		return ActivateAct{}
+		return nil
 	}
 	return ActivateAct{By: a.By, Ability: a.Ability, Target: a.Target}
 }

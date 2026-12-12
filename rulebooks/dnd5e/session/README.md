@@ -88,8 +88,8 @@ estimated bytes, a process keeps; nil is the in-process default.
 
 ## Save rows in `Acts`
 
-A saved beat that no open cast or activation absorbs is its own `SaveResult` row, keeping its act ID when it has one.
-A save inside an open cast stays in its results, and a save inside an open activation stays in its saves.
+A save stays inside an open cast or activation only when its source is that cast's spell or that activation's ability: compare refs when both are present, otherwise compare exact non-empty names.
+Every other save is its own `SaveResult` row, keeping its act ID without replacing the body a later segment continues from.
 One roll has one account.
 
 The encounter tells a standalone status save to the saver and those who see them, and tells a concentration check to every member.

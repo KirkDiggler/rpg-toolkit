@@ -338,6 +338,49 @@ func (s *LandSuite) TestALandingWithNoRecordStepTellsTheConcentrationItIsHanded(
 	s.Equal(1, told, "the break is told once")
 }
 
+// TestALandingSkipsSavesAfterItsRecordClosesTheRun uses the same live landing
+// twice: first to tell a save, then with the record step firing an ending.
+func (s *LandSuite) TestALandingSkipsSavesAfterItsRecordClosesTheRun() {
+	enc := s.scope.enc
+	source := encounter.SpellIdentity{Ref: "site:statuses:dazed", Name: "Dazed"}
+	out := &resolution.Output{Saved: []resolution.SaveToTell{{
+		Source: source,
+		Save: encounter.CastSave{Saver: "fighter", Ability: "con", Roll: 3, Total: 3, DC: 10,
+			Calculation: &encounter.RollCalculation{Total: 3, Components: []encounter.RollComponent{{
+				Source: encounter.RollSource{Ref: source.Ref, Name: source.Name, SourceID: "fighter"},
+				Dice: &encounter.DiceTrace{Notation: "1d20", DieSize: 20,
+					OriginalRolls: []int{3}, FinalRolls: []int{3}, Subtotal: 3},
+			}}}},
+	}}}
+	closeRun := false
+	land := &landing{Live: enc, Record: func(enc *encounter.Encounter, _ concentration) error {
+		if !closeRun {
+			return nil
+		}
+		_, err := enc.End(&encounter.EndInput{Ending: "withdraw"})
+		return err
+	}}
+	read := func() []string {
+		entries, err := enc.Story(&encounter.StoryInput{Audience: "fighter"})
+		s.Require().NoError(err)
+		var beats []string
+		for _, e := range entries {
+			if beat := peekBeat(e.Payload); beat == encounter.BeatSaved || beat == encounter.BeatEnded {
+				beats = append(beats, beat)
+			}
+		}
+		return beats
+	}
+	_, err := s.mgr.land(context.Background(), s.scope, out, land)
+	s.Require().NoError(err)
+	s.Require().Equal([]string{encounter.BeatSaved}, read())
+
+	closeRun = true
+	_, err = s.mgr.land(context.Background(), s.scope, out, land)
+	s.Require().NoError(err)
+	s.Equal([]string{encounter.BeatSaved, encounter.BeatEnded}, read())
+}
+
 // TestALandingThatCanNeverCarryConcentrationRefusesItAloud: a strike paused
 // before its roll and a movement with no outcome settle nothing for
 // concentration to follow, so handed some they refuse with their own sentence
