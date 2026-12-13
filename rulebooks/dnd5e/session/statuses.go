@@ -4,6 +4,7 @@
 package session
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -38,21 +39,15 @@ import (
 // driver hands a word to [resolution.Obey]. It owns no rule: what a status
 // does, and whether a second giving changes anything, are the rules'.
 //
-// THE SAME ID IS THE SAME STATUS, FOR THE RUN: the application id is the
-// session, the status and the member, so a second giving of one status to one
-// member answers "already held". What a second giving does is the status's
-// own word, `again`: `ignored` is skipped whole (nothing landed, shown or
-// armed), and `starts over` is a giving again: its when-given pieces are
-// carried out again for the caller and its count of rounds is the second
-// giving's, armed through [armOrClear] as at a first giving; the member still
-// holds one status.
+// A receiver-kept status is named by session, status and receiver. A status
+// kept by its giver is named by session, status and giver, and all receivers
+// of one row or state share that application. The rules answer `again` for
+// that application: ignored answers are skipped whole; a restart is told,
+// runs its when-given pieces and replaces the count at the keeper.
 //
-// NO RECORD ENTRY OF ITS OWN. The composition's record has no beat for "a
-// member was given a status by a line": the line's own answer is already in
-// the record, and the sheet shows the status. Inventing a beat here would be
-// a second author of the record; the day the composition has one, this is
-// where it is written. That stays true of the GIVING: the pieces of a status
-// below write their own entries, through the encounter's verbs.
+// The encounter tells each given receiver at their own condition address.
+// The giver's coordinator is not a received benefit. This seam passes facts
+// to the encounter, including each piece, and never selects an audience.
 //
 // THE PIECES OF A STATUS ARE CARRIED OUT, IN THE ORDER WRITTEN
 // (rpg-project#989, slice 6d2). A status's `when_given` is a list of pieces,
@@ -191,6 +186,12 @@ func statusApplicationID(session, statusID string, member encounter.MemberID) st
 	return fmt.Sprintf("status:%s:%s:%s", session, statusID, member)
 }
 
+// keptStatusApplicationID is disjoint from every member-ended status ID;
+// length prefixes make even delimiter-bearing names unambiguous.
+func keptStatusApplicationID(session, statusID, giver string) string {
+	return fmt.Sprintf("kept-status:%d:%s:%d:%s:%s", len(session), session, len(statusID), statusID, giver)
+}
+
 // giveStatuses gives each status a landed row returned to its member, on the
 // verb's scope, mid-verb: the sheets it changed are saved, and the calling
 // verb commits. source is who or what the line was said to or done to.
@@ -216,23 +217,26 @@ func statusApplicationID(session, statusID string, member encounter.MemberID) st
 // A status that does not compile is refused here as it is at launch
 // ([ErrUnknownContent]); launch refuses it first, so this is a site changed
 // under a running session.
-// askedStatus is one give the rules answered, not yet landed.
+// askedStatus is one receiver's answer. One landing belongs to each giving,
+// carried on its first given receiver, not copied to the rest of the party.
 type askedStatus struct {
-	grant encounter.GrantedStatus
-	out   *resolution.GiveStatusOutput
-	// holdsNothing is the status's own: it has no timer to arm or clear.
-	holdsNothing bool
-	// told is the giving as the encounter is told it: nil for a status that
-	// holds nothing, and for an answer that is not a giving ([askedStatus.given]).
-	told *encounter.ActivationResult
+	grant   encounter.GrantedStatus
+	answer  resolution.GiveStatusReceiverOutcome
+	landing *statusLanding
 }
 
-// given reports whether the answer is a giving the session carries out: a
-// first giving, or a second one the status says starts over
-// ([resolution.GiveStatusOutput.StartedOver]). An answer that is held and not
-// started over is skipped whole: nothing is landed, shown or armed.
+type statusLanding struct {
+	resolved     *resolution.Output
+	told         []encounter.ActivationResult
+	application  string
+	keeper       encounter.MemberID
+	holdsNothing bool
+}
+
+// given reports whether the receiver's answer is carried out. An ignored
+// holder and a newcomer the standing giving excludes are both skipped whole.
 func (a askedStatus) given() bool {
-	return !a.out.AlreadyHeld || a.out.StartedOver
+	return !a.answer.NotGivenGivingStands && (!a.answer.AlreadyHeld || a.answer.StartedOver)
 }
 
 // armOrClear is a giving arming or clearing its timer: a first giving, and a
@@ -244,17 +248,15 @@ func (a askedStatus) given() bool {
 // application id is reused when it is given again, so a stale timer would end
 // the new giving early. A status that holds nothing is never asked: it has no
 // timer.
-func armOrClear(scope *writeScope, g encounter.GrantedStatus) error {
-	application := statusApplicationID(scope.session, g.Grant.ID, g.Member)
-	if g.Grant.Until != nil {
+func armOrClear(scope *writeScope, grant encounter.StatusGrant, keeper encounter.MemberID, application string) error {
+	if grant.Until != nil {
 		if err := scope.enc.ArmStatusLapse(&encounter.ArmStatusLapseInput{
-			Member: g.Member, Status: g.Grant.ID,
-			Application: application, Rounds: g.Grant.Until.Rounds,
+			Member: keeper, Status: grant.ID, Application: application, Rounds: grant.Until.Rounds,
 		}); err != nil {
-			return fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, translate(err))
+			return fmt.Errorf("status %q for %q: %w", grant.ID, keeper, translate(err))
 		}
 	} else if err := scope.enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{Application: application}); err != nil {
-		return fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, translate(err))
+		return fmt.Errorf("status %q for %q: %w", grant.ID, keeper, translate(err))
 	}
 	return nil
 }
@@ -275,7 +277,7 @@ func refuseNoRoomAhead(scope *writeScope, answered []askedStatus) error {
 		if !a.given() {
 			continue
 		}
-		for _, act := range a.out.WhenGiven {
+		for _, act := range a.answer.WhenGiven {
 			if !act.ForCaller || act.Kind != status.WhenGivenRelocate {
 				continue
 			}
@@ -340,9 +342,9 @@ func carryOutTogether(scope *writeScope, party grantedParty) error {
 	if len(party) == 0 {
 		return nil
 	}
-	pieces := callerPieces(party[0].out.WhenGiven)
+	pieces := callerPieces(party[0].answer.WhenGiven)
 	for _, a := range party[1:] {
-		if !slices.Equal(callerPieces(a.out.WhenGiven), pieces) {
+		if !slices.Equal(callerPieces(a.answer.WhenGiven), pieces) {
 			return fmt.Errorf("status %q: members %q and %q were given different pieces", a.grant.Grant.ID, party[0].grant.Member, a.grant.Member)
 		}
 	}
@@ -457,7 +459,7 @@ func untilOf(u *encounter.StatusUntil) *status.Until {
 func (m *Manager) giveStatuses(
 	ctx context.Context, scope *writeScope, source string, granted []encounter.GrantedStatus,
 ) error {
-	_, err := m.giveStatusGroup(ctx, scope, source, granted, false)
+	_, err := m.giveStatusGroup(ctx, scope, source, granted, statusFromLine)
 	return err
 }
 
@@ -465,11 +467,18 @@ func (m *Manager) giveStatuses(
 // answer to a verb, only the word giveStatusGroup uses inside itself.
 var errNotGiven = errors.New("session: a due status was not given")
 
-// giveStatusGroup is [Manager.giveStatuses] told whether the givings are a
-// state's (due true) and answering whether any was landed.
+type statusRoad uint8
+
+const (
+	statusFromLine statusRoad = iota
+	statusFromState
+	statusFromThing
+)
+
+// giveStatusGroup gives the batch and answers whether any giving landed.
 //
-// A LINE'S STATUS (due false) is all or nothing and refuses the line. A
-// STATE'S STATUS (due true) comes due inside a player's walk or a fight's
+// A LINE'S STATUS is all or nothing and refuses the line. A STATE'S STATUS
+// comes due inside a player's walk or a fight's
 // turn, and a creature's machine must never be able to refuse a player's verb
 // or wedge a fight: one the rules refuse, one with no room, one whose pieces
 // the encounter would refuse (rounds or a set down for a receiver in a fight
@@ -477,8 +486,9 @@ var errNotGiven = errors.New("session: a due status was not given")
 // is shown or landed, and the answer is false with no error. A failure after
 // a landing began is an error in both.
 func (m *Manager) giveStatusGroup(
-	ctx context.Context, scope *writeScope, source string, granted []encounter.GrantedStatus, due bool,
+	ctx context.Context, scope *writeScope, source string, granted []encounter.GrantedStatus, road statusRoad,
 ) (bool, error) {
+	due := road == statusFromState
 	if len(granted) == 0 {
 		return false, nil
 	}
@@ -515,31 +525,15 @@ func (m *Manager) giveStatusGroup(
 			}
 			party := grantedParty(answered[i:end])
 			for _, a := range party {
+				// The first given receiver carries the one landing. Restarts
+				// tell retained benefits here and dropped benefits in land's
+				// ordinary Resolved.Ended path.
+				if a.landing == nil {
+					continue
+				}
 				landedAny = true
-				// Landed on the verb's encounter, mid-verb: the sheets are saved,
-				// and the verb commits. A break the giving causes (a status it ends by
-				// name, kept up by concentration) is told after it by the giving's
-				// record step ([tellGivenRecord]). The giving is
-				// told in the landing's record step, after the sheets are saved,
-				// once, whichever road gave it (a line, a state, a used thing).
-				// A second giving that starts over lands what the rules changed
-				// (a heal), arms its count as a first giving does, and is told.
-				// A removal the giving's own outcome carries is the receiver's
-				// record at the same address being replaced by the fresh delivery
-				// (reason replaced): a restart, not an ending, so it is not told
-				// as one. What a giving ends elsewhere rides
-				// [resolution.Output.Ended], told by land.
-				l := &landing{Live: scope.enc}
-				if a.told != nil {
-					l.Record = tellGivenRecord(*a.told)
-				}
-				if _, err := m.land(ctx, scope, a.out.Resolved, l); err != nil {
-					return fmt.Errorf("status %q for %q: %w", a.grant.Grant.ID, a.grant.Member, err)
-				}
-				if !a.holdsNothing {
-					if err := armOrClear(scope, a.grant); err != nil {
-						return err
-					}
+				if err := m.landStatus(ctx, scope, a.grant.Grant, a.landing); err != nil {
+					return err
 				}
 			}
 			if err := carryOutTogether(scope, party); err != nil {
@@ -558,56 +552,136 @@ func (m *Manager) giveStatusGroup(
 		}
 		return landedAny, err
 	}
-	for _, g := range granted {
-		if slices.ContainsFunc(answered, func(a askedStatus) bool { return a.grant.Member == g.Member }) {
+	asRefusal := func(err error) (bool, error) {
+		if due && ctx.Err() == nil {
+			return landedAny, nil
+		}
+		return landedAny, err
+	}
+	for len(granted) != 0 {
+		if alreadyAsked(answered, granted[:1]) {
 			if err := landAll(); err != nil {
 				return notGiven(err)
 			}
 		}
-		asked, refusal, err := m.askStatus(ctx, scope, source, roster, g)
+		compiled, err := compileGrantedStatus(granted[0].Grant)
+		if err != nil {
+			return asRefusal(err)
+		}
+		n := 1
+		if compiled.KeptByGiver && road != statusFromThing {
+			n = len(keptReceivers(granted))
+		}
+		if alreadyAsked(answered, granted[:n]) {
+			if err := landAll(); err != nil {
+				return notGiven(err)
+			}
+		}
+		asked, refusal, err := m.askGiving(ctx, scope, source, roster, granted[:n], compiled, road)
 		if err != nil {
 			return landedAny, err
 		}
 		if refusal != nil {
-			if due && ctx.Err() == nil {
-				// THE RULES REFUSE THIS RECEIVER, or its block does not
-				// compile: the group is not given.
-				return landedAny, nil
-			}
-			return landedAny, refusal
+			return asRefusal(refusal)
 		}
-		answered = append(answered, asked)
+		answered = append(answered, asked...)
+		granted = granted[n:]
 	}
 	return notGiven(landAll())
 }
 
-// askStatus is the ask half of one giving, shared by every road a status takes:
-// the status's block is compiled with the rules ([status.Compile]), and the
-// rules are asked whether the receiver takes it ([resolution.GiveStatus]) under
-// the application [statusApplicationID] names for this session, status and
-// member. Nothing is landed, shown or armed: what it answers is held until the
-// caller lands it, or is dropped by a caller that only asked.
-//
-// Two failures are different things. REFUSAL is the status itself being
-// refused: a block that does not compile ([ErrUnknownContent]; launch refuses
-// it first, so this is a site changed under a running session) or a receiver
-// the rules refuse (one with no sheet in the cast, say), in
-// [translateResolution]'s words. ERR is the session's own read of the cast
-// failing.
+func (m *Manager) landStatus(ctx context.Context, scope *writeScope, grant encounter.StatusGrant, status *statusLanding) error {
+	l := &landing{Live: scope.enc}
+	if len(status.told) != 0 {
+		l.Record = tellGivenRecord(status.told)
+	}
+	if _, err := m.land(ctx, scope, status.resolved, l); err != nil {
+		return fmt.Errorf("status %q for %q: %w", grant.ID, status.keeper, err)
+	}
+	if status.holdsNothing {
+		return nil
+	}
+	return armOrClear(scope, grant, status.keeper, status.application)
+}
+
+func alreadyAsked(asked []askedStatus, next []encounter.GrantedStatus) bool {
+	for _, g := range next {
+		if slices.ContainsFunc(asked, func(a askedStatus) bool { return a.grant.Member == g.Member }) {
+			return true
+		}
+	}
+	return false
+}
+
+// keptReceivers is the contiguous delivery of the same grant, in encounter
+// order. A repeat receiver begins a different delivery rather than appearing
+// twice in one resolution ask.
+func keptReceivers(granted []encounter.GrantedStatus) []encounter.GrantedStatus {
+	first := granted[0]
+	seen := map[encounter.MemberID]bool{first.Member: true}
+	for i, g := range granted[1:] {
+		if seen[g.Member] || !sameStatusGrant(first.Grant, g.Grant) {
+			return granted[:i+1]
+		}
+		seen[g.Member] = true
+	}
+	return granted
+}
+
+func sameStatusGrant(a, b encounter.StatusGrant) bool {
+	if a.ID != b.ID || a.To != b.To || !bytes.Equal(a.Status, b.Status) {
+		return false
+	}
+	if a.Until == nil || b.Until == nil {
+		return a.Until == b.Until
+	}
+	return a.Until.Rounds == b.Until.Rounds
+}
+
+func compileGrantedStatus(g encounter.StatusGrant) (*status.CompileOutput, error) {
+	compiled, err := status.Compile(&status.CompileInput{ID: g.ID, Status: g.Status, Until: untilOf(g.Until)})
+	if err != nil {
+		return nil, fmt.Errorf("%w: status %q: %w", ErrUnknownContent, g.ID, err)
+	}
+	return compiled, nil
+}
+
+// askStatus is the single-receiver preview used by a table or a used thing.
 func (m *Manager) askStatus(
-	ctx context.Context, scope *writeScope, source string, roster []encounter.Member, g encounter.GrantedStatus,
+	ctx context.Context, scope *writeScope, source string, roster []encounter.Member, g encounter.GrantedStatus, road statusRoad,
 ) (asked askedStatus, refusal error, err error) {
-	compiled, compileErr := status.Compile(&status.CompileInput{ID: g.Grant.ID, Status: g.Grant.Status, Until: untilOf(g.Grant.Until)})
-	if compileErr != nil {
-		return askedStatus{}, fmt.Errorf("%w: status %q: %w", ErrUnknownContent, g.Grant.ID, compileErr), nil
+	compiled, refusal := compileGrantedStatus(g.Grant)
+	if refusal != nil {
+		return askedStatus{}, refusal, nil
+	}
+	answers, refusal, err := m.askGiving(ctx, scope, source, roster, []encounter.GrantedStatus{g}, compiled, road)
+	if err != nil || refusal != nil {
+		return askedStatus{}, refusal, err
+	}
+	return answers[0], nil, nil
+}
+
+// askGiving asks the rules for one application without landing, showing or
+// arming it. A rules refusal is translated separately from a fault reading
+// the cast or preparing an address to tell.
+func (m *Manager) askGiving(
+	ctx context.Context, scope *writeScope, source string, roster []encounter.Member,
+	granted []encounter.GrantedStatus, compiled *status.CompileOutput, road statusRoad,
+) (asked []askedStatus, refusal error, err error) {
+	g := granted[0]
+	keeper := g.Member
+	application := statusApplicationID(scope.session, g.Grant.ID, g.Member)
+	if compiled.KeptByGiver && road != statusFromThing {
+		keeper = encounter.MemberID(source)
+		application = keptStatusApplicationID(scope.session, g.Grant.ID, source)
 	}
 	// THE CAST NOW, per status: what was landed a moment ago is on the
 	// sheet the next one is admitted against.
 	cast, castErr := announcerSeam{m: m, scope: scope}.boundaryCast(ctx, roster)
 	if castErr != nil {
-		return askedStatus{}, nil, castErr
+		return nil, nil, castErr
 	}
-	out, giveErr := resolution.GiveStatus(ctx, &resolution.GiveStatusInput{
+	in := &resolution.GiveStatusInput{
 		Interaction: m.resolutionInput(ctx, scope, resolutionAsk{
 			// Machine is absent: giving a status is its own machine.
 			Live:         scope.enc,
@@ -620,7 +694,7 @@ func (m *Manager) askStatus(
 		Name:          compiled.Name,
 		SourceID:      source,
 		Source:        statusSourceRef(g.Grant.ID),
-		ApplicationID: statusApplicationID(scope.session, g.Grant.ID, g.Member),
+		ApplicationID: application,
 		// What the status does when given (a heal): resolution runs it on a
 		// first giving, and on a second only when the status says it starts
 		// over (Again, below); the sheet it changed lands with the rest of
@@ -629,23 +703,69 @@ func (m *Manager) askStatus(
 		// What a second giving does, as the author wrote it: handed in
 		// unchanged, so the resolution acts on it. The one place it is handed.
 		Again: compiled.Again,
-	})
-	if giveErr != nil {
-		return askedStatus{}, fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, translateResolution(giveErr)), nil
 	}
-	asked = askedStatus{grant: g, out: out, holdsNothing: compiled.HoldsNothing}
-	if asked.given() && !compiled.HoldsNothing {
-		// ASKED NOW, with the sheets as the rules answered, and told when it lands.
-		// A failure here is the session's own and is never a refusal: a state's
-		// giving must not be quietly skipped for want of a name.
-		told, tellErr := givingToTell(compiled.Name, g,
-			statusApplicationID(scope.session, g.Grant.ID, g.Member), compiled.KeptByGiver, out, cast)
-		if tellErr != nil {
-			return askedStatus{}, nil, tellErr
+	if compiled.KeptByGiver && road != statusFromThing {
+		in.Member = ""
+		in.Members = make([]string, len(granted))
+		for i, receiver := range granted {
+			in.Members[i] = string(receiver.Member)
 		}
-		asked.told = told
 	}
-	return asked, nil, nil
+	out, giveErr := resolution.GiveStatus(ctx, in)
+	if giveErr != nil {
+		// GiveStatus words a missing keeper as a bad action. When it refused
+		// and the giver has no sheet, translate that known missing-sheet case
+		// without depending on the spelling of the rules' reason.
+		if compiled.KeptByGiver && errors.Is(giveErr, resolution.ErrBadAction) && !slices.ContainsFunc(cast, func(p resolution.Participant) bool {
+			return p.Character != nil && p.Character.ID == source || p.Monster != nil && p.Monster.ID == source
+		}) {
+			giveErr = fmt.Errorf("%w: %v", resolution.ErrNoCombatant, giveErr)
+		}
+		return nil, fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, translateResolution(giveErr)), nil
+	}
+	answers, err := readStatusAnswers(granted, compiled, keeper, application, out, cast)
+	return answers, nil, err
+}
+
+func readStatusAnswers(
+	granted []encounter.GrantedStatus, compiled *status.CompileOutput, keeper encounter.MemberID, application string,
+	out *resolution.GiveStatusOutput, cast []resolution.Participant,
+) ([]askedStatus, error) {
+	answers := out.Receivers
+	if !compiled.KeptByGiver {
+		answers = []resolution.GiveStatusReceiverOutcome{{Member: string(granted[0].Member),
+			AlreadyHeld: out.AlreadyHeld, StartedOver: out.StartedOver, WhenGiven: out.WhenGiven}}
+	}
+	if len(answers) != len(granted) {
+		return nil, fmt.Errorf("status %q: rules answered for %d of %d receivers", granted[0].Grant.ID, len(answers), len(granted))
+	}
+	landing := &statusLanding{resolved: out.Resolved, keeper: keeper, application: application, holdsNothing: compiled.HoldsNothing}
+	asked := make([]askedStatus, len(granted))
+	first := -1
+	for i, answer := range answers {
+		g := granted[i]
+		if answer.Member != string(g.Member) {
+			return nil, fmt.Errorf("status %q: rules answered for %q rather than %q", g.Grant.ID, answer.Member, g.Member)
+		}
+		asked[i] = askedStatus{grant: g, answer: answer}
+		if !asked[i].given() {
+			continue
+		}
+		if first == -1 {
+			first = i
+		}
+		if !compiled.HoldsNothing {
+			told, err := givingToTell(compiled.Name, g, application, compiled.KeptByGiver, answer.StartedOver, out.Effects, cast)
+			if err != nil {
+				return nil, err
+			}
+			landing.told = append(landing.told, *told)
+		}
+	}
+	if first >= 0 {
+		asked[first].landing = landing
+	}
+	return asked, nil
 }
 
 // statusGivingOf is the status a definition's effect gives its user, or nil
@@ -682,7 +802,7 @@ func (m *Manager) refuseThingStatusAhead(
 	ctx context.Context, scope *writeScope, roster []encounter.Member, member encounter.MemberID, giving *combatActions.StatusGiving,
 ) error {
 	g := thingStatusGrant(member, giving.ID, giving.Defined, giving.Rounds)
-	asked, refusal, err := m.askStatus(ctx, scope, string(member), roster, g)
+	asked, refusal, err := m.askStatus(ctx, scope, string(member), roster, g, statusFromThing)
 	if err != nil {
 		return err
 	}
@@ -718,7 +838,7 @@ func refuseDueAhead(scope *writeScope, answered []askedStatus) (bool, error) {
 		if !a.given() {
 			continue
 		}
-		for _, act := range a.out.WhenGiven {
+		for _, act := range a.answer.WhenGiven {
 			if !act.ForCaller || (act.Kind != status.WhenGivenRounds && act.Kind != status.WhenGivenRelocate) {
 				continue
 			}
@@ -757,7 +877,7 @@ func (m *Manager) giveDueStatuses(ctx context.Context, scope *writeScope) (bool,
 			for i, d := range group {
 				granted[i] = d.Status
 			}
-			given, err := m.giveStatusGroup(ctx, scope, string(group[0].By), granted, true)
+			given, err := m.giveStatusGroup(ctx, scope, string(group[0].By), granted, statusFromState)
 			if err != nil {
 				return gave, err
 			}
@@ -769,25 +889,53 @@ func (m *Manager) giveDueStatuses(ctx context.Context, scope *writeScope) (bool,
 	return gave, nil
 }
 
-// dueGroups splits what is due into the groups it is given in: adjacent
-// givings from the same creature entering the same state, cut again where a
-// receiver would repeat, so a group is asked of the rules whole before any of
-// it is landed (the mid-group landing a line's row allows never happens here).
+// dueGroups keeps the existing cut on a repeat receiver: a later group asks
+// against the sheets preceding groups landed. For a kept grant, first take
+// the whole adjacent party so an overlap with a different earlier grant
+// cuts between givings, never inside a kept party.
 func dueGroups(due []encounter.DueStatus) [][]encounter.DueStatus {
 	var groups [][]encounter.DueStatus
-	for _, d := range due {
+	for len(due) != 0 {
+		unit := dueUnit(due)
+		due = due[len(unit):]
 		last := len(groups) - 1
-		if last >= 0 {
-			cur := groups[last]
-			if cur[0].By == d.By && cur[0].State == d.State &&
-				!slices.ContainsFunc(cur, func(c encounter.DueStatus) bool { return c.Status.Member == d.Status.Member }) {
-				groups[last] = append(cur, d)
-				continue
-			}
+		if last >= 0 && groups[last][0].By == unit[0].By && groups[last][0].State == unit[0].State &&
+			!dueReceiversOverlap(groups[last], unit) {
+			groups[last] = append(groups[last], unit...)
+			continue
 		}
-		groups = append(groups, []encounter.DueStatus{d})
+		groups = append(groups, slices.Clone(unit))
 	}
 	return groups
+}
+
+func dueUnit(due []encounter.DueStatus) []encounter.DueStatus {
+	first := due[0]
+	if len(due) == 1 || due[1].By != first.By || due[1].State != first.State ||
+		!sameStatusGrant(first.Status.Grant, due[1].Status.Grant) {
+		return due[:1]
+	}
+	compiled, err := compileGrantedStatus(first.Status.Grant)
+	if err != nil || !compiled.KeptByGiver {
+		return due[:1]
+	}
+	seen := map[encounter.MemberID]bool{first.Status.Member: true}
+	for i, d := range due[1:] {
+		if d.By != first.By || d.State != first.State || seen[d.Status.Member] || !sameStatusGrant(first.Status.Grant, d.Status.Grant) {
+			return due[:i+1]
+		}
+		seen[d.Status.Member] = true
+	}
+	return due
+}
+
+func dueReceiversOverlap(before, next []encounter.DueStatus) bool {
+	for _, d := range next {
+		if slices.ContainsFunc(before, func(c encounter.DueStatus) bool { return c.Status.Member == d.Status.Member }) {
+			return true
+		}
+	}
+	return false
 }
 
 // StatusRefusal is one status a site's line can give that the rules refuse.

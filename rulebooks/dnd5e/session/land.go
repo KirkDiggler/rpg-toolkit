@@ -281,13 +281,13 @@ func tellSaved(enc *encounter.Encounter, saved []resolution.SaveToTell) error {
 // giveDueOf gives each status an output says is due, down the one road a
 // line's status takes ([Manager.giveStatusGroup]): from a grant built from what
 // the output says, to the member the output names, as given by that member.
-// One group per status, so each is asked of the rules whole before it is
-// landed. Called by [Manager.land] after the paid sheet is saved.
+// One group per status, retaining the member-ended ID already checked before
+// use. Called by [Manager.land] after the paid sheet is saved.
 func (m *Manager) giveDueOf(ctx context.Context, scope *writeScope, out *resolution.Output) error {
 	for _, due := range out.DueStatuses {
 		member := encounter.MemberID(due.CharacterID)
 		granted := []encounter.GrantedStatus{thingStatusGrant(member, due.ID, due.Defined, due.Rounds)}
-		if err := m.giveStatuses(ctx, scope, due.CharacterID, granted); err != nil {
+		if _, err := m.giveStatusGroup(ctx, scope, due.CharacterID, granted, statusFromThing); err != nil {
 			return err
 		}
 	}

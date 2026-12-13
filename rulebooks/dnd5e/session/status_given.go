@@ -38,15 +38,15 @@ const startsOverDetail = "starts over"
 // already carried on their sheet. For a giver-kept status the bare application
 // source identifies the giver's coordinator, not the receiver's benefit.
 func givingToTell(
-	name string, g encounter.GrantedStatus, application string, keptByGiver bool,
-	out *resolution.GiveStatusOutput, cast []resolution.Participant,
+	name string, g encounter.GrantedStatus, application string, keptByGiver, startedOver bool,
+	effects []resolution.ImposedEffect, cast []resolution.Participant,
 ) (*encounter.ActivationResult, error) {
 	if name == "" {
 		return nil, fmt.Errorf("status %q for %q has no name to tell, and its id is never told", g.Grant.ID, g.Member)
 	}
 	result := encounter.ActivationResult{Kind: encounter.ResultConditionApplied, Name: name}
-	if out.StartedOver {
-		address, err := heldAddress(cast, g.Member, application)
+	if startedOver {
+		address, err := heldAddress(cast, g.Member, application, keptByGiver)
 		if err != nil {
 			return nil, fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, err)
 		}
@@ -54,7 +54,7 @@ func givingToTell(
 		result.Detail = startsOverDetail
 		return &result, nil
 	}
-	for _, effect := range out.Effects {
+	for _, effect := range effects {
 		atApplication := effect.Address.SourceID == application
 		if effect.Kind == resolution.ImposedCondition && effect.RecipientID == string(g.Member) &&
 			atApplication != keptByGiver {
@@ -68,10 +68,10 @@ func givingToTell(
 	return nil, fmt.Errorf("status %q for %q: the rules gave it but say nothing landed on them to tell", g.Grant.ID, g.Member)
 }
 
-// heldAddress is the address of the member's entry of one application, read off
-// their sheet in the cast: the entry whose source is the application itself,
-// which is the one the first giving's own result names.
-func heldAddress(cast []resolution.Participant, member encounter.MemberID, application string) (*encounter.ConditionAddress, error) {
+// heldAddress reads the receiver's address from the pre-giving cast. The
+// resolver keeps the same address on restart, omitting the renewed record
+// from Effects. Use the rules' role and application link, not its JSON spelling.
+func heldAddress(cast []resolution.Participant, member encounter.MemberID, application string, keptByGiver bool) (*encounter.ConditionAddress, error) {
 	var stored []json.RawMessage
 	for _, p := range cast {
 		switch {
@@ -80,6 +80,9 @@ func heldAddress(cast []resolution.Participant, member encounter.MemberID, appli
 		case p.Monster != nil && p.Monster.ID == string(member):
 			stored = p.Monster.Conditions
 		}
+	}
+	if keptByGiver {
+		return heldRecipientAddress(stored, member, application)
 	}
 	held, err := conditions.HeldAddresses(string(member), stored)
 	if err != nil {
@@ -96,13 +99,29 @@ func heldAddress(cast []resolution.Participant, member encounter.MemberID, appli
 	return nil, errors.New("it started over, but the holder's sheet carries no entry of it to tell")
 }
 
-// tellGivenRecord is a landing's record step for one giving: it tells it
-// through the encounter's own verb after the sheets are saved. A telling the
-// encounter refuses fails the giving's verb: it would mean the session handed
-// in something untrue.
-func tellGivenRecord(given encounter.ActivationResult) func(*encounter.Encounter, concentration) error {
+func heldRecipientAddress(stored []json.RawMessage, member encounter.MemberID, application string) (*encounter.ConditionAddress, error) {
+	for _, blob := range stored {
+		held, err := conditions.LoadJSON(blob)
+		if err != nil {
+			return nil, err
+		}
+		if linked, ok := held.(*conditions.LinkedCondition); ok {
+			info := linked.LinkedApplicationInfo()
+			if info.ID == application && info.Role == conditions.LinkedRecipient {
+				a := linked.ConditionAddress()
+				return &encounter.ConditionAddress{MemberID: member,
+					ConditionKey: encounter.ConditionKey{ConditionRef: a.ConditionRef, SourceID: a.SourceID}}, nil
+			}
+		}
+	}
+	return nil, errors.New("it started over, but the holder's sheet carries no recipient entry of it to tell")
+}
+
+// tellGivenRecord tells the giving's receivers, at their own addresses and
+// in the encounter's audience, once the sheets are saved.
+func tellGivenRecord(given []encounter.ActivationResult) func(*encounter.Encounter, concentration) error {
 	return func(enc *encounter.Encounter, told concentration) error {
-		if _, err := enc.TellGiven(&encounter.TellGivenInput{Given: []encounter.ActivationResult{given}}); err != nil {
+		if _, err := enc.TellGiven(&encounter.TellGivenInput{Given: given}); err != nil {
 			return err
 		}
 		// What the giving broke (a status it ends by name, kept up by

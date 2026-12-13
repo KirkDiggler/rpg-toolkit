@@ -30,8 +30,8 @@ import (
 //
 // WHAT A REFUSAL SAYS IS FIXED. The table copies the error's text into a
 // record-only step, so every refusal here is a sentence of ours naming the status
-// and a plain reason, never the words a store, a driver or the rules' own
-// refusal carried.
+// and a plain reason, never a store or driver fault. A kept giving refused
+// for want of a giver sheet carries that translated rules reason.
 type tableStatuses struct {
 	m     *Manager
 	scope *writeScope
@@ -98,12 +98,14 @@ func (s *tableStatuses) give(ctx context.Context, in *giveAsk) (giveOutcome, str
 	if err != nil {
 		return giveKept, "", translate(err)
 	}
-	asked, refusal, err := s.m.askStatus(ctx, s.scope, s.table, roster, given)
+	asked, refusal, err := s.m.askStatus(ctx, s.scope, s.table, roster, given, statusFromLine)
 	switch {
 	case err != nil:
 		return giveKept, "", err
 	case errors.Is(refusal, ErrUnknownContent):
 		return giveRefused, reasonNotReadable, nil
+	case errors.Is(refusal, ErrNoSheet):
+		return giveRefused, refusal.Error(), nil
 	case refusal != nil:
 		return giveNothingApplied, reasonNotTaken, nil
 	case !asked.given():
@@ -167,7 +169,7 @@ func (s *tableStatuses) apply(ctx context.Context) error {
 	taken := s.taken
 	s.taken = nil
 	for _, given := range taken {
-		if _, err := s.m.giveStatusGroup(ctx, s.scope, s.table, []encounter.GrantedStatus{given}, false); err != nil {
+		if _, err := s.m.giveStatusGroup(ctx, s.scope, s.table, []encounter.GrantedStatus{given}, statusFromLine); err != nil {
 			return fmt.Errorf("the table's status %q for %q: %w", given.Grant.ID, given.Member, err)
 		}
 	}
