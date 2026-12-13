@@ -19,10 +19,10 @@ import (
 func refusalsThatList() []struct{ name, doc, released, whole string } {
 	return []struct{ name, doc, released, whole string }{
 		{"top unknown word", `{"name":"X","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"run"}],"again":"ignored","lasts":"forever"}`,
-			`status: not a status this engine can run: the status: unknown word lasts; one of: name, changes, maintenance, when_given, again`,
+			`status: not a status this engine can run: the status: unknown word lasts; one of: name, changes, maintenance, when_given, again, kept_by`,
 			`status: not a status this engine can run: the status: unknown word lasts; one of: name, changes, maintenance, when_given, again, kept_by`},
 		{"status not an object", `[]`,
-			`status: not a status this engine can run: the status: must be an object of: name, changes, maintenance, when_given, again`,
+			`status: not a status this engine can run: the status: must be an object of: name, changes, maintenance, when_given, again, kept_by`,
 			`status: not a status this engine can run: the status: must be an object of: name, changes, maintenance, when_given, again, kept_by`},
 		{"maintenance entry not an object", `{"name":"X","changes":[{"advantage":"checks"}],"maintenance":["x"],"again":"ignored"}`,
 			`status: not a status this engine can run: maintenance[0]: must be an object of: ends_on, ends_when_given, concentration, one_at_a_time, save_when`,

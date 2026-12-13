@@ -15,7 +15,6 @@ import (
 // do with it set, and the rules each word carries still refuse by their
 // sentences.
 
-// wailDoc and humDoc write the words without kept_by, which stays held back.
 const (
 	wailDoc = `{"name":"Wail","changes":[{"advantage":"saves"}],"maintenance":[{"save_when":{"on":"damaged","ability":"charisma","dc":"half the damage","ends_on":"failure"}},{"ends_on":"rest"}],"again":"ignored"}`
 	humDoc  = `{"name":"Hum","changes":[{"advantage":"saves"}],"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"ignored"}`

@@ -137,10 +137,9 @@ func (s *statusSuite) TestAPrayerSaysItsWisdomSave() {
 	s.Equal("Kathy's prayer: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Wisdom saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.", said.Sentence)
 }
 
-// THE WORD IS RELEASED WHOLE: another save is accepted at a site, compiling to
-// what it compiles to below the line. Written with kept_by, which stays held
-// back, the same status is refused by kept_by's sentence and not by this word's.
-func (s *statusSuite) TestConcentrationOnAnotherSaveIsReleasedAndKeptByStaysHeld() {
+// A site can write concentration on another save, whether the status is
+// kept up by its recipient or by its giver.
+func (s *statusSuite) TestConcentrationOnAnotherSaveCompilesAtSitesWithOrWithoutKeptBy() {
 	const ownPrayer = `{"name":"Kathy's prayer","changes":[{"advantage":"saves"}],"maintenance":[{"concentration":"wisdom"},{"ends_on":"rest"}],"again":"ignored"}`
 	below, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "kathys-prayer", Status: json.RawMessage(ownPrayer)})
 	s.Require().NoError(err, "below the line the prayer compiles")
@@ -148,7 +147,8 @@ func (s *statusSuite) TestConcentrationOnAnotherSaveIsReleasedAndKeptByStaysHeld
 	s.Require().NoError(err, "above the line it compiles too")
 	s.Equal(string(below.Library), string(above.Library))
 
-	_, err = status.Compile(&status.CompileInput{ID: "kathys-prayer", Status: json.RawMessage(prayerDoc)})
-	s.Require().ErrorIs(err, status.ErrBadStatus)
-	s.Equal(`status: not a status this engine can run: kept_by: "kept_by" is built in the rules and not yet released to sites`, err.Error())
+	kept, err := status.Compile(&status.CompileInput{ID: "kathys-prayer", Status: json.RawMessage(prayerDoc)})
+	s.Require().NoError(err, "a site can write the kept prayer too")
+	s.True(kept.KeptByGiver)
+	s.Equal(prayerLibrary, string(kept.Library))
 }

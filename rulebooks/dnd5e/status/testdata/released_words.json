@@ -82,6 +82,26 @@
    "Label": "what a second giving does"
   },
   {
+   "Word": "kept_by",
+   "Place": "status",
+   "WrittenIn": "status",
+   "Shape": "one of",
+   "Values": [
+    {
+     "Word": "giver",
+     "Label": "kept up by the one who gave it",
+     "When": null
+    }
+   ],
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "who keeps it up"
+  },
+  {
    "Word": "advantage",
    "Place": "change",
    "WrittenIn": "change",

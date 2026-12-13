@@ -17,13 +17,7 @@ import (
 
 const heldBackSentence = `status: not a status this engine can run: %s: "%s" is built in the rules and not yet released to sites`
 
-// keptOnlyDoc writes the held-back kept_by and no other held-back word.
-const (
-	keptOnlyDoc     = `{"name":"Kept","kept_by":"giver","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
-	keptOnlyLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"kept":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"user","maintenance":[{"key":"ends-0","part":"ends-0"},{"key":"empty","part":"empty"}],"name":"Kept"}},"parts":{"change-0":{"kind":"advantage","params":{"on":"saving_throw"}},"empty":{"kind":"until_empty"},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}}}}`
-)
-
-// heldBackCases is each of the three held-back words: a status
+// heldBackCases is each of the two held-back words: a status
 // that writes it, where, and what it compiles to below the line.
 func (s *statusSuite) heldBackCases() []struct {
 	name, id, doc, path, word, library string
@@ -35,7 +29,6 @@ func (s *statusSuite) heldBackCases() []struct {
 	}{
 		{"ends_after_given", "drunk", drunkAfterCoffeeOnlyDoc, "maintenance[0].ends_after_given", "ends_after_given", drunkAfterCoffeeOnlyLibrary, nil},
 		{"turns_halve_when_given", "drunk", drunkHalvesDoc, "maintenance[1].turns_halve_when_given", "turns_halve_when_given", drunkHalvesLibrary, &status.Until{Turns: turns(8)}},
-		{"kept_by", "kept", keptOnlyDoc, "kept_by", "kept_by", keptOnlyLibrary, nil},
 	}
 }
 
@@ -127,11 +120,9 @@ func (s *statusSuite) TestAllWordsHoldsTheReleasedTableAndExactlyTheHeldBackMore
 	}
 	s.ElementsMatch([]string{
 		"maintenance rule ends_after_given", "ends after given status", "ends after given turns",
-		"maintenance rule turns_halve_when_given", "status kept_by",
+		"maintenance rule turns_halve_when_given",
 	}, moreRows)
-	s.ElementsMatch([]string{
-		"status kept_by=giver",
-	}, moreValues)
+	s.Empty(moreValues)
 }
 
 func contains(list []string, s string) bool {
@@ -149,7 +140,6 @@ func (s *statusSuite) TestTheHeldBackListIsPinnedExactly() {
 	s.Equal([]status.HeldBack{
 		{Place: status.PlaceMaintenance, Word: "ends_after_given"},
 		{Place: status.PlaceMaintenance, Word: "turns_halve_when_given"},
-		{Place: status.PlaceStatus, Word: "kept_by"},
 	}, status.HeldBackWords())
 }
 

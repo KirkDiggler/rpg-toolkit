@@ -139,7 +139,7 @@ in `status`; words inside a `changes` entry are in `change`; and so on.
 | `maintenance` | status | a list of ending words, each one part on the giving's own record | released |
 | `when_given` | status | a list of acts, returned as `CompileOutput.WhenGiven`; no part | released |
 | `again` | status | `CompileOutput.Again`; no part | released |
-| `kept_by` (value `giver`) | status | coordinator `user` and an `until_empty` part ([`end_parts.go`](../effects/end_parts.go)) | held back |
+| `kept_by` (value `giver`) | status | coordinator `user` and an `until_empty` part ([`end_parts.go`](../effects/end_parts.go)) | released |
 | `advantage`, `disadvantage` (values `checks`, `saves`, `attacks`, `attacks against you`) | change | kind `advantage` or `disadvantage` ([`attach.go`](../effects/attach.go), [`attack_advantage.go`](../effects/attack_advantage.go)) | released |
 | `resistance` (a list of damage types) | change | kind `resistance` ([`resistance_part.go`](../effects/resistance_part.go)) | released |
 | `damage` (a number) | change | kind `damage_bonus` ([`payload_parts.go`](../effects/payload_parts.go)) | released |
@@ -188,13 +188,9 @@ it.
 
 ## Held back from sites
 
-Three words are built in the rules and not released to sites. The
-list is `heldBack` in [`held_back.go`](held_back.go), and `status.HeldBackWords()`
-returns it:
-
-- the maintenance words `ends_after_given` and
-  `turns_halve_when_given`;
-- the status word `kept_by`.
+Two maintenance words are built in the rules and not released to sites:
+`ends_after_given` and `turns_halve_when_given`. The list is `heldBack` in
+[`held_back.go`](held_back.go), and `status.HeldBackWords()` returns it.
 
 `cannot: [act]` is released: [the fight ledger](../character/ledger.go) answers
 zero for turn slots and action-banked capacity without spending them, the
@@ -211,6 +207,13 @@ status is held, without changing the ordinary range or score. The
 [encounter's spoken-line reader](../encounter/utterance.go) gives a listener
 who cannot notice none of the words. The next session slice forwards the
 notice fact and asks the creature sheet for passive Perception; sites need a
+server pinned to a session with that wiring.
+
+`kept_by: giver` is released in this compiler: the giver holds the giving's
+own record with its endings until it ends or the last receiver leaves (see
+[the kept-status run record](../knowledge/runs/2026-12-10-a-status-can-be-kept-up-by-its-giver.md)).
+The giver must be a member with a sheet, because that sheet holds the record.
+The next session slice wires the shared giving and its timer; sites need a
 server pinned to a session with that wiring.
 
 **What a site sees.** `status.Words()` lists only released words and values. A
@@ -387,4 +390,4 @@ what to look for, and which story shows it happening.
   removed and not told either.
 - The rulebook's other conditions that have a ref and no behaviour yet (for
   example frightened and incapacitated).
-- Releasing the three remaining held-back words to sites.
+- Releasing the two remaining held-back words to sites.

@@ -26,7 +26,6 @@ type HeldBack struct {
 var heldBack = []HeldBack{
 	{Place: PlaceMaintenance, Word: wordEndsAfterGiven},
 	{Place: PlaceMaintenance, Word: wordTurnsHalve},
-	{Place: PlaceStatus, Word: wordKeptBy},
 }
 
 // HeldBackWords returns the list of words and values held back from sites, in
