@@ -24,54 +24,69 @@ import (
 // over; a first giving carries none.
 const startsOverDetail = "starts over"
 
-// givingToTell is the condition-applied result for one giving the rules
-// carried out. It is asked only of a status that holds something: one that
-// holds nothing puts nothing on the sheet, so there is no condition to name
-// and no ending to follow (its when_given words are what it shows).
-//
-// THE NAME is the status's own, as its author wrote it ([status.Compile]); the
-// machinery's name is never told, and a giving with no name fails with a
-// sentence instead of telling an id.
-//
-// THE ADDRESS is what the receiver holds: for a first giving the effect the
-// rules say landed on that receiver; for a second that starts over, the entry
-// already carried on their sheet. For a giver-kept status the bare application
-// source identifies the giver's coordinator, not the receiver's benefit.
-func givingToTell(
-	name string, g encounter.GrantedStatus, application string, keptByGiver, startedOver bool,
+// keptGivingToTell uses the receiver's answer alone. Its address is the
+// benefit as held after the give, whether fresh or restarted. The delivery
+// effects are not a telling: they can include the keeper's coordinator or
+// omit a retained receiver altogether.
+func keptGivingToTell(name string, g encounter.GrantedStatus, answer resolution.GiveStatusReceiverOutcome) (*encounter.ActivationResult, error) {
+	result, err := givingResult(name, g, answer.StartedOver)
+	if err != nil {
+		return nil, err
+	}
+	a := answer.Address
+	if a.MemberID == "" || a.ConditionRef == "" || a.SourceID == "" {
+		return nil, fmt.Errorf("status %q for %q: the rules did not supply the kept receiver's address", g.Grant.ID, g.Member)
+	}
+	if a.MemberID != string(g.Member) {
+		return nil, fmt.Errorf("status %q for %q: the kept receiver's address names %q", g.Grant.ID, g.Member, a.MemberID)
+	}
+	result.Address = &encounter.ConditionAddress{
+		MemberID:     g.Member,
+		ConditionKey: encounter.ConditionKey{ConditionRef: a.ConditionRef, SourceID: a.SourceID},
+	}
+	return result, nil
+}
+
+// ordinaryGivingToTell retains the existing telling: the delivered record
+// at the application address, or the one already held when it starts over.
+func ordinaryGivingToTell(
+	name string, g encounter.GrantedStatus, application string, startedOver bool,
 	effects []resolution.ImposedEffect, cast []resolution.Participant,
 ) (*encounter.ActivationResult, error) {
-	if name == "" {
-		return nil, fmt.Errorf("status %q for %q has no name to tell, and its id is never told", g.Grant.ID, g.Member)
+	result, err := givingResult(name, g, startedOver)
+	if err != nil {
+		return nil, err
 	}
-	result := encounter.ActivationResult{Kind: encounter.ResultConditionApplied, Name: name}
 	if startedOver {
-		if keptByGiver {
-			// Provider gap (rpg-project#1778): the pinned receiver answer
-			// omits the retained benefit's address. Wait for resolution's
-			// address instead of deriving the rulebook's record key here.
-			return nil, fmt.Errorf("status %q for %q: resolution did not supply the restarted recipient address", g.Grant.ID, g.Member)
-		}
 		address, err := heldAddress(cast, g.Member, application)
 		if err != nil {
 			return nil, fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, err)
 		}
 		result.Address = address
-		result.Detail = startsOverDetail
-		return &result, nil
+		return result, nil
 	}
 	for _, effect := range effects {
-		atApplication := effect.Address.SourceID == application
-		if effect.Kind == resolution.ImposedCondition && effect.RecipientID == string(g.Member) &&
-			atApplication != keptByGiver {
+		if effect.Kind == resolution.ImposedCondition && effect.RecipientID == string(g.Member) && effect.Address.SourceID == application {
 			result.Address = &encounter.ConditionAddress{
 				MemberID:     g.Member,
 				ConditionKey: encounter.ConditionKey{ConditionRef: effect.Address.ConditionRef, SourceID: effect.Address.SourceID},
 			}
-			return &result, nil
+			return result, nil
 		}
 	}
 	return nil, fmt.Errorf("status %q for %q: the rules gave it but say nothing landed on them to tell", g.Grant.ID, g.Member)
+}
+
+// givingResult names a held status as authored, never by its internal ID.
+func givingResult(name string, g encounter.GrantedStatus, startedOver bool) (*encounter.ActivationResult, error) {
+	if name == "" {
+		return nil, fmt.Errorf("status %q for %q has no name to tell, and its id is never told", g.Grant.ID, g.Member)
+	}
+	result := &encounter.ActivationResult{Kind: encounter.ResultConditionApplied, Name: name}
+	if startedOver {
+		result.Detail = startsOverDetail
+	}
+	return result, nil
 }
 
 // heldAddress reads an ordinary giving's address from the receiver's

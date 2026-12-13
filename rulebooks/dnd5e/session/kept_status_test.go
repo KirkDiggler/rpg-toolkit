@@ -16,7 +16,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
@@ -404,23 +403,19 @@ func TestKeptGivingFromAPropRefusesWithTheGiverReason(t *testing.T) {
 }
 
 func TestKeptGivingFromATableRecordsTheGiverReason(t *testing.T) {
+	const keptTipsy = `statuses:
+  tipsy:
+    name: Tipsy
+    kept_by: giver
+    changes: [{ cannot: [move] }]
+    maintenance: [{ ends_on: damaged }]
+    again: ignored
+`
 	s := contestScene(t, []string{
-		"games:\n  ladys-favor:", tipsyBlock + "games:\n  ladys-favor:",
+		"games:\n  ladys-favor:", keptTipsy + "games:\n  ladys-favor:",
 		ladysFavorBody, writtenContestBody,
 		"        purse: \"3 gp\"\n", "        purse: \"1 cp\"\n",
 		"        purse: \"3 gp\"\n", "        purse: \"1 cp\"\n",
-	}, func(site *dungeonspec.Compiled) {
-		// The pinned loader does not accept this top-level word. Supply
-		// the authored JSON at the same compiled boundary as the line.
-		for _, table := range site.GameTables {
-			if table.Game.Written != nil {
-				for _, effect := range table.Game.Written.On {
-					if effect.Give != nil && effect.Give.Status == "tipsy" {
-						effect.Give.Block = json.RawMessage(strings.Replace(keptDamaged, "Held", "Tipsy", 1))
-					}
-				}
-			}
-		}
 	})
 	_, err := s.play("alice", contestMove, 1)
 	require.NoError(t, err, "the game runs, and refuses only the giving")

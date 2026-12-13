@@ -62,7 +62,7 @@ func contestSite(gives, statusBlock string, extra ...string) []string {
 const tipsyBlock = "statuses:\n  tipsy:\n    name: Tipsy\n    maintenance: [ { ends_on: rest } ]\n"
 
 // contestScene launches the site and has alice and bob sit and be dealt in.
-func contestScene(t *testing.T, pairs []string, edit ...func(*dungeonspec.Compiled)) *tableScene {
+func contestScene(t *testing.T, pairs []string) *tableScene {
 	t.Helper()
 	s := &tableScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), dice: &tableDice{}, now: time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)}
 	people := []string{"alice", "bob", "carol"} // carol never sits: the bystander
@@ -76,9 +76,6 @@ func contestScene(t *testing.T, pairs []string, edit ...func(*dungeonspec.Compil
 	s.manager()
 	compiled, err := dungeonspec.Load([]byte(tableSiteText(t, pairs...)))
 	require.NoError(t, err)
-	for _, change := range edit {
-		change(&compiled)
-	}
 	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "table-games-site", Dungeon: &compiled, Party: people,
 	})

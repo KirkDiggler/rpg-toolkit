@@ -755,7 +755,13 @@ func readStatusAnswers(
 			first = i
 		}
 		if !compiled.HoldsNothing {
-			told, err := givingToTell(compiled.Name, g, application, compiled.KeptByGiver, answer.StartedOver, out.Effects, cast)
+			var told *encounter.ActivationResult
+			var err error
+			if compiled.KeptByGiver {
+				told, err = keptGivingToTell(compiled.Name, g, answer)
+			} else {
+				told, err = ordinaryGivingToTell(compiled.Name, g, application, answer.StartedOver, out.Effects, cast)
+			}
 			if err != nil {
 				return nil, err
 			}
