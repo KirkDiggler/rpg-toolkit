@@ -195,9 +195,10 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 			// What holds it so that it cannot move under its own power
 			// (rpg-project#990), asked of the sheet with its held effects
 			// loaded; empty when nothing does.
-			CannotMove:  reads.cannotMove,
-			CannotSpeak: reads.cannotSpeak,
-			CannotAct:   reads.cannotAct,
+			CannotMove:   reads.cannotMove,
+			CannotSpeak:  reads.cannotSpeak,
+			CannotAct:    reads.cannotAct,
+			CannotNotice: reads.cannotNotice,
 			// The site statuses it holds (rpg-project#1561), read off the same
 			// loaded sheet: what a creature's own `status` condition reads.
 			Statuses: reads.statuses,
@@ -229,23 +230,17 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 			return encounter.SheetFacts{}, err
 		}
 		return encounter.SheetFacts{
-			CannotMove:     reads.cannotMove,
-			CannotSpeak:    reads.cannotSpeak,
-			CannotAct:      reads.cannotAct,
-			Statuses:       reads.statuses,
-			HeldConditions: reads.heldConditions,
-			SpeedFeet:      held.monster.Speed.Walk,
-			Actions:        memberActionsOf(held.monster.Actions),
-			Targeting:      held.monster.Targeting.String(),
-			BonusDisengage: bonusDisengage,
-			// The stat block's own number, stored on it when the block was
-			// assembled (monster.FromTemplate derives 10 + WIS, plus
-			// proficiency when trained) and the same field
-			// monster.Monster.PassivePerception answers once loaded. Read
-			// off the record rather than a loaded monster for Speed's
-			// reason: it is a stored fact, and loading a sheet to read one
-			// field back would be the same number by a longer road.
-			PassivePerception: held.monster.Senses.PassivePerception,
+			CannotMove:        reads.cannotMove,
+			CannotSpeak:       reads.cannotSpeak,
+			CannotAct:         reads.cannotAct,
+			CannotNotice:      reads.cannotNotice,
+			Statuses:          reads.statuses,
+			HeldConditions:    reads.heldConditions,
+			SpeedFeet:         held.monster.Speed.Walk,
+			Actions:           memberActionsOf(held.monster.Actions),
+			Targeting:         held.monster.Targeting.String(),
+			BonusDisengage:    bonusDisengage,
+			PassivePerception: reads.passive,
 			// What is left of its turn, read off the stored sheet beside its
 			// speed for the speed's reason: it is a stored fact (rpg-project#1131,
 			// 2026-11-27). The encounter asks for a swing, a Disengage or a run
@@ -321,8 +316,13 @@ func characterSheetReads(ctx context.Context, id string, record *character.Data)
 }
 
 type heldReads struct {
-	cannotMove, cannotSpeak, cannotAct []string
-	statuses, heldConditions           []string
+	cannotMove, cannotSpeak, cannotAct, cannotNotice []string
+	statuses, heldConditions                         []string
+}
+
+type monsterReads struct {
+	heldReads
+	passive int
 }
 
 // characterHeldReads reads perception and the held facts from one load.
@@ -343,9 +343,13 @@ func characterHeldReads(ctx context.Context, id string, record *character.Data) 
 	if err != nil {
 		return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
 	}
+	notice, err := sheet.CannotNotice()
+	if err != nil {
+		return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
+	}
 	held := sheet.GetConditions()
 	return sheet.PassivePerception(), heldReads{cannotMove: move.Sources, cannotSpeak: speak.Sources, cannotAct: act.Sources,
-		statuses: heldStatusIDs(held), heldConditions: heldConditionIDs(held)}, nil
+		cannotNotice: notice.Sources, statuses: heldStatusIDs(held), heldConditions: heldConditionIDs(held)}, nil
 }
 
 // loadMonsterForSheet is the monster load the sheet seam asks, held in a
@@ -370,31 +374,40 @@ func monsterCannotMove(ctx context.Context, id string, record *monster.Data) ([]
 	return reads.cannotMove, err
 }
 
-// monsterHeldReads reads the held facts from one load, and a record that
-// carries no condition is answered without a load.
-func monsterHeldReads(ctx context.Context, id string, record *monster.Data) (heldReads, error) {
+// monsterHeldReads reads passive Perception and held facts from one load.
+// With no conditions, passive Perception is the stat block's stored number;
+// loading a sheet just to read that number would be the longer road. With
+// conditions, the sheet is already being loaded and its answer can differ.
+func monsterHeldReads(ctx context.Context, id string, record *monster.Data) (monsterReads, error) {
 	if len(record.Conditions) == 0 {
-		return heldReads{}, nil
+		return monsterReads{passive: record.Senses.PassivePerception}, nil
 	}
 	sheet, err := loadMonsterForSheet(ctx, record)
 	if err != nil {
-		return heldReads{}, fmt.Errorf("monster %q: %w", id, err)
+		return monsterReads{}, fmt.Errorf("monster %q: %w", id, err)
 	}
 	move, err := sheet.CannotMove()
 	if err != nil {
-		return heldReads{}, fmt.Errorf("monster %q: %w", id, err)
+		return monsterReads{}, fmt.Errorf("monster %q: %w", id, err)
 	}
 	speak, err := sheet.CannotSpeak()
 	if err != nil {
-		return heldReads{}, fmt.Errorf("monster %q: %w", id, err)
+		return monsterReads{}, fmt.Errorf("monster %q: %w", id, err)
 	}
 	act, err := sheet.CannotAct()
 	if err != nil {
-		return heldReads{}, fmt.Errorf("monster %q: %w", id, err)
+		return monsterReads{}, fmt.Errorf("monster %q: %w", id, err)
+	}
+	notice, err := sheet.CannotNotice()
+	if err != nil {
+		return monsterReads{}, fmt.Errorf("monster %q: %w", id, err)
 	}
 	held := sheet.GetConditions()
-	return heldReads{cannotMove: move.Sources, cannotSpeak: speak.Sources, cannotAct: act.Sources,
-		statuses: heldStatusIDs(held), heldConditions: heldConditionIDs(held)}, nil
+	return monsterReads{
+		passive: sheet.PassivePerception(),
+		heldReads: heldReads{cannotMove: move.Sources, cannotSpeak: speak.Sources, cannotAct: act.Sources,
+			cannotNotice: notice.Sources, statuses: heldStatusIDs(held), heldConditions: heldConditionIDs(held)},
+	}, nil
 }
 
 // bonusDisengageOf names the trait that lets a monster Disengage as a bonus

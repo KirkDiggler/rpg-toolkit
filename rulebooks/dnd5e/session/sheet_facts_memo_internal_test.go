@@ -60,6 +60,19 @@ func heldBlob(t *testing.T, member string) json.RawMessage {
 	return blob
 }
 
+func TestCannotNoticeMemoDoesNotLendSourceNames(t *testing.T) {
+	memo := newSheetFactsMemo()
+	stored := encounter.SheetFacts{CannotNotice: []string{"Unnoticing"}}
+	fresh := func(encounter.MemberID) (encounter.SheetFacts, error) { return stored, nil }
+	first, err := memo.read("guard", fresh)
+	require.NoError(t, err)
+	first.CannotNotice[0] = "changed by caller"
+	stored.CannotNotice[0] = "changed by producer"
+	second, err := memo.read("guard", fresh)
+	require.NoError(t, err)
+	require.Equal(t, []string{"Unnoticing"}, second.CannotNotice)
+}
+
 // Catches a memo that reads twice, or one that keeps an answer past a write
 // of the sheet it came from: the first ask reads each sheet, the second reads
 // none, and after the verb gives alice a hold through the store and ends the

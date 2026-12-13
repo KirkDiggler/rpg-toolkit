@@ -296,6 +296,12 @@
 // is not suggested as a listener. An unreadable hold is not a reason to omit
 // it: the offer is a hint and the door decides.
 //
+// The same seam carries holds on noticing to the encounter's speech audience.
+// Sight already asks the sheet for its range. Hearing reads the sheet's
+// passive Perception: for a creature with held conditions, this is the answer
+// of the sheet already loaded for those conditions; otherwise it is the
+// stored stat block's number. Noticing adds no refusals or offers.
+//
 // # Permitted prop presentation
 //
 // Atlas.PropPresentations and every reveal body carry the provider's fixed
