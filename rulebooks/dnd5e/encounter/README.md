@@ -107,7 +107,9 @@ can SAY to it: an id, the line, the check it rolls, an optional `requires`
 the same weighted rows under `success` and `failure`. `Speak` rolls the rows of
 the verdict the check landed; a beaten Intimidation check lands `intimidated`
 on every witness and a beaten Persuasion check lands `persuaded`, whatever the
-line said, and every other skill lands nothing.
+line said, and every other skill lands nothing. `Speak` refuses a line to a
+creature before anything is written if the target is down or either member's
+sheet says it cannot speak, and `OptionsFor` offers no lines in those cases.
 
 ```yaml
 options:
