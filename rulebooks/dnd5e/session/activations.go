@@ -92,8 +92,14 @@ func (m *Manager) buildActivationOffers(
 			ID:         id,
 			Candidates: []TargetCandidate{},
 		}
+		var unreadable error
 		if !ability.CanUse {
 			why := activationWhy(ability, slot, economy)
+			if slot != SlotNone {
+				if refusal := wordActShortfall(sheet); refusal != nil {
+					why, unreadable = heldShortfall(refusal), refusal
+				}
+			}
 			declaration.Why = &why
 		}
 
@@ -108,6 +114,7 @@ func (m *Manager) buildActivationOffers(
 			if err := features.RefuseOffATurn(*ability.Ref); err != nil {
 				declaration.Available = false
 				declaration.Why = &Shortfall{Reason: ShortfallUnavailable, Text: err.Error()}
+				unreadable = nil
 			}
 		}
 
@@ -142,6 +149,7 @@ func (m *Manager) buildActivationOffers(
 			slot:               slot,
 			variant:            variant,
 			abilityDescription: ability.Description,
+			unreadable:         unreadable,
 		})
 	}
 

@@ -656,7 +656,7 @@ func (m *Manager) Afford(ctx context.Context, in *AffordInput) (*AffordOutput, e
 	// Move is not a row: free-roam movement takes no declaration id (move.go
 	// refuses one) and the dock's floor click is the Move. EndTurn and Death
 	// Save are a turn's own and have no world-clock meaning. Speak keeps its
-	// own world-clock row, unpriced and sheetless, exactly as R3 shipped it.
+	// own world-clock row, unpriced, with a speaking hint from the loaded sheet.
 	world := ClockKind(clock.Kind) != ClockTurn
 
 	// NOT YOUR TURN, checked FIRST and cheaply — clock.Active is already in
@@ -730,7 +730,7 @@ func (m *Manager) Afford(ctx context.Context, in *AffordInput) (*AffordOutput, e
 	}
 	kind := ClockTurn
 	if world {
-		speak, err := m.speakRowOnTheWorldClock(ctx, enc, data, in.Session, in.Member)
+		speak, err := m.speakRowOnTheWorldClock(ctx, enc, data, in.Session, in.Member, actor.sheet)
 		if err != nil {
 			return nil, fmt.Errorf("afford: %w", err)
 		}
@@ -796,6 +796,17 @@ func currencyOfSlot(slot Slot) Currency {
 	}
 }
 
+// payShortfall carries the presentation and any typed refusal for selecting
+// the row anyway. The error itself never enters the public declaration.
+type payShortfall struct {
+	Shortfall
+	refusal error
+}
+
+func heldShortfall(refusal error) Shortfall {
+	return Shortfall{Reason: ShortfallHeld, Text: refusal.Error()}
+}
+
 // shortfallForPay determines the structured reason a compiled price could
 // not be paid, read off the SAME ledger state combat.Pay's own check
 // consults — SlotsLeft/CapacityLeft, never by parsing the text Pay's error
@@ -805,9 +816,9 @@ func currencyOfSlot(slot Slot) Currency {
 // when that slot is actually short; a definition with its action intact and
 // its pool exhausted therefore reports labelled charges rather than a
 // misleading action shortfall.
-func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, _ Slot) Shortfall {
+func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, _ Slot) payShortfall {
 	if profile == nil {
-		return Shortfall{Reason: ShortfallNoBudget, Text: "action cannot be paid for"}
+		return payShortfall{Shortfall: Shortfall{Reason: ShortfallNoBudget, Text: "action cannot be paid for"}}
 	}
 
 	for _, entry := range []struct {
@@ -820,16 +831,24 @@ func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, _
 	} {
 		needed := profile.Slots[entry.slotKey]
 		if left := sheet.SlotsLeft(entry.slotKey); left < needed {
-			return slotShortfall(sheet, entry.slotKey, entry.currency, needed)
+			if refusal := wordActShortfall(sheet); refusal != nil {
+				return payShortfall{Shortfall: heldShortfall(refusal), refusal: refusal}
+			}
+			return payShortfall{Shortfall: slotShortfall(sheet, entry.slotKey, entry.currency, needed)}
 		}
 	}
 
 	for key, amount := range profile.Capacity {
 		if left := sheet.CapacityLeft(key); left < amount {
-			return Shortfall{
+			if combat.IsActionBankedCapacity(key) {
+				if refusal := wordActShortfall(sheet); refusal != nil {
+					return payShortfall{Shortfall: heldShortfall(refusal), refusal: refusal}
+				}
+			}
+			return payShortfall{Shortfall: Shortfall{
 				Reason: ShortfallNoBudget, Needed: amount, Left: left,
 				Text: fmt.Sprintf("%s: %d needed, %d left", key, amount, left),
-			}
+			}}
 		}
 	}
 
@@ -844,24 +863,31 @@ func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, _
 			if key == combat.CoinPool {
 				// COIN IS THE WALLET, NOT A CHARGE: the figures are copper, the
 				// words are the wallet's own.
-				return Shortfall{
+				return payShortfall{Shortfall: Shortfall{
 					Reason: ShortfallNoBudget, Currency: CurrencyCoin,
 					Needed: amount, Left: left,
 					Text: fmt.Sprintf("coin: %s needed, %s left", coinWords(amount), coinWords(left)),
-				}
+				}}
 			}
 			label, ok := resources.DisplayName(key)
 			if !ok {
 				label = "charges"
 			}
-			return Shortfall{
+			return payShortfall{Shortfall: Shortfall{
 				Reason: ShortfallNoBudget, Currency: CurrencyCharges,
 				Needed: amount, Left: left,
 				Text: fmt.Sprintf("%s: %d needed, %d left", label, amount, left),
+			}}
+		}
+	}
+	for key, amount := range profile.Requires {
+		if combat.IsActionBankedCapacity(key) && sheet.CapacityLeft(key) < amount {
+			if refusal := wordActShortfall(sheet); refusal != nil {
+				return payShortfall{Shortfall: heldShortfall(refusal), refusal: refusal}
 			}
 		}
 	}
-	return Shortfall{Reason: ShortfallNoBudget, Text: "action cannot be paid for"}
+	return payShortfall{Shortfall: Shortfall{Reason: ShortfallNoBudget, Text: "action cannot be paid for"}}
 }
 
 // slotShortfall reads one per-turn slot's own state into a Shortfall —
@@ -958,16 +984,14 @@ func affordWhileFrozen(session, member string, open []interrupt.Window, clock Cl
 // The world clock has no economy: there is no action to spend, no budget to
 // fall short of, and therefore no price shortfall to report. So the row comes
 // back [SlotNone], which is Move's own answer in free roam rather than a price
-// this function decided to waive. It does NOT load the actor's sheet at all —
-// a price is a question about a sheet, and there is no price here to ask
-// about.
+// this function decided to waive. It only hints about speaking from the
+// sheet the rest of the bar has already loaded.
 //
 // # Its own row, beside the bar
 //
 // The other verbs on the world clock compile through the turn clock's path
-// with one lent round ([Manager.Afford], [readyForClock]); Speak keeps this
-// sheetless row, which R3 (rpg-project#457) shipped and which needs no price
-// at all. Move is not a row: free-roam movement takes no declaration id
+// with one lent round ([Manager.Afford], [readyForClock]); Speak keeps the
+// unpriced row R3 (rpg-project#457) shipped. Move is not a row: free-roam movement takes no declaration id
 // (move.go refuses one).
 //
 // The menu and candidates are [buildSpeakOffers]', read by the same
@@ -981,14 +1005,14 @@ func affordWhileFrozen(session, member string, open []interrupt.Window, clock Cl
 // the two would be one selector; a checked line's round of the world is the
 // composition's to charge when it lands, and a plain line's is nothing.
 func (m *Manager) speakRowOnTheWorldClock(
-	ctx context.Context, enc *encounter.Encounter, data *SessionData, session, member string,
+	ctx context.Context, enc *encounter.Encounter, data *SessionData, session, member string, sheet *character.Character,
 ) ([]Declaration, error) {
 	// WHAT THE SPEAKER HAS (rpg-project#1448), as the turn clock's menu reads it.
 	has, err := hasKeys(ctx, m.sheetsFor(nil), enc, data.Dungeon, member)
 	if err != nil {
 		return nil, err
 	}
-	menu, err := readSpeakMenu(enc, member, has)
+	menu, err := readSpeakMenu(ctx, enc, data, member, has)
 	if err != nil {
 		return nil, err
 	}
@@ -1003,13 +1027,9 @@ func (m *Manager) speakRowOnTheWorldClock(
 		InteractOptions: menu.projectInteractRows(),
 		Information:     sessionVerbInformation(VerbSpeak),
 	}
-	// NO SHEET AND NO PROFILE: free roam has no economy to fall short of, so
-	// the shared order skips its price arm rather than waiving one.
-	if why := speakShortfall(menu, nil, nil); why != nil {
-		decl.Why = why
-	} else {
-		decl.Available = true
-	}
+	// No profile: free roam skips the price arm, not the speaking hint.
+	decl.Why, _ = speakShortfall(menu, sheet, nil)
+	decl.Available = decl.Why == nil
 
 	return []Declaration{decl}, nil
 }

@@ -303,7 +303,7 @@ func (m *Manager) compileOffersFor(
 		if err != nil {
 			return nil, err
 		}
-		menu, err := readSpeakMenu(enc, member, has)
+		menu, err := readSpeakMenu(ctx, enc, data, member, has)
 		if err != nil {
 			return nil, err
 		}
@@ -534,9 +534,10 @@ func compileAttackOffer(input *compileAttackOfferInput) (compiledOffer, error) {
 
 	budgetOK := combat.CanPay(input.Sheet, definition.Cost)
 	var budgetWhy *Shortfall
+	var budgetRefusal error
 	if !budgetOK {
 		shortfall := shortfallForPay(input.Sheet, definition.Cost, slot)
-		budgetWhy = &shortfall
+		budgetWhy, budgetRefusal = &shortfall.Shortfall, shortfall.refusal
 	}
 
 	// Each offer gets an independent working copy. Dependency failures annotate
@@ -580,7 +581,7 @@ func compileAttackOffer(input *compileAttackOfferInput) (compiledOffer, error) {
 	case dependencyWhy != nil:
 		why = dependencyWhy
 	case !budgetOK:
-		why = budgetWhy
+		why, unreadable = budgetWhy, budgetRefusal
 	case !anyAvailable:
 		noTarget := Shortfall{Reason: ShortfallNoTargetInReach, Text: "no target in reach"}
 		why = &noTarget
@@ -849,15 +850,9 @@ func compileSpeakRow(
 		SpeakOptions:    menu.projectRows(),
 		InteractOptions: menu.projectInteractRows(),
 	}
-	var priced *character.Character
-	if profile != nil {
-		priced = sheet
-	}
-	if why := speakShortfall(menu, priced, profile); why != nil {
-		decl.Why = why
-	} else {
-		decl.Available = true
-	}
+	why, unreadable := speakShortfall(menu, sheet, profile)
+	decl.Why = why
+	decl.Available = why == nil
 
 	targets := make(map[string]targetPreflight, len(menu.targets))
 	for _, candidate := range menu.targets {
@@ -865,7 +860,7 @@ func compileSpeakRow(
 	}
 
 	return compiledOffer{
-		declaration: decl, sheet: sheet, targets: targets,
+		declaration: decl, sheet: sheet, targets: targets, unreadable: unreadable,
 		verb: VerbSpeak, slot: slot, variant: variant,
 	}, nil
 }
@@ -880,21 +875,28 @@ func compileSpeakRow(
 // second would answer a question the player has not reached yet. Otherwise a
 // menu with nothing on it is [ShortfallNoOption].
 //
-// The sheet and profile are nil on the WORLD clock, which has no economy to
-// fall short of (move.go's rule), and the price arm is simply not reached.
-func speakShortfall(menu speakMenu, sheet *character.Character, profile *combat.SpendProfile) *Shortfall {
+// A hold on speaking comes before either price or audience. The profile is
+// nil on the world clock: the sheet is only asked for the speaking hint.
+func speakShortfall(menu speakMenu, sheet *character.Character, profile *combat.SpendProfile) (*Shortfall, error) {
+	if sheet != nil {
+		if held, err := sheet.CannotSpeak(); err == nil && held.CannotSpeak {
+			refusal := &CannotSpeakError{Member: sheet.GetID(), HeldBy: held.Sources}
+			why := heldShortfall(refusal)
+			return &why, refusal
+		}
+	}
 	switch {
 	case sheet != nil && profile != nil && !combat.CanPay(sheet, profile):
 		why := shortfallForPay(sheet, profile, SlotAction)
-		return &why
+		return &why.Shortfall, why.refusal
 	case len(menu.lines) > 0:
-		return nil
+		return nil, nil
 	case len(menu.witnesses) == 0:
 		why := Shortfall{Reason: ShortfallNoTargetInReach, Text: "nobody within reach can see you to be spoken to"}
-		return &why
+		return &why, nil
 	default:
 		why := Shortfall{Reason: ShortfallNoOption, Text: "nothing here has a line for you"}
-		return &why
+		return &why, nil
 	}
 }
 
@@ -1032,7 +1034,9 @@ const InteractionReach = 3
 // A CREATURE THE COMPOSITION CANNOT ANSWER FOR FAILS THE READ rather than
 // being skipped: that would mean its sight and its roster disagree about who
 // is in the room, which is a defect to surface, not to paper over.
-func readSpeakMenu(enc *encounter.Encounter, member string, has []encounter.HasKey) (speakMenu, error) {
+func readSpeakMenu(
+	ctx context.Context, enc *encounter.Encounter, data *SessionData, member string, has []encounter.HasKey,
+) (speakMenu, error) {
 	near, props, err := speakUniverse(enc, member)
 	if err != nil {
 		return speakMenu{}, err
@@ -1077,7 +1081,7 @@ func readSpeakMenu(enc *encounter.Encounter, member string, has []encounter.HasK
 				lines = append(lines, o)
 			}
 		}
-		if len(lines) == 0 {
+		if len(lines) == 0 || cannotAnswerHint(ctx, data, string(id)) {
 			continue
 		}
 		menu.targets = append(menu.targets, targetPreflight{member: string(id), available: true})
@@ -1100,6 +1104,18 @@ func readSpeakMenu(enc *encounter.Encounter, member string, has []encounter.HasK
 	}
 
 	return menu, nil
+}
+
+// Only authored creatures carry lines. The door is the rule; the offer is a
+// hint. If we cannot read this creature's hold, keep its lines in the offer
+// and let the door answer when a line is tried.
+func cannotAnswerHint(ctx context.Context, data *SessionData, id string) bool {
+	record, ok := npcSheet(data, id)
+	if !ok {
+		return false
+	}
+	held, err := monsterHeldReads(ctx, id, record)
+	return err == nil && len(held.cannotSpeak) != 0
 }
 
 // speakUniverse is what a member may speak to from where they stand: the

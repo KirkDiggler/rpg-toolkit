@@ -53,11 +53,10 @@ func FamilyOfBeatForTest(beat string) (family Family, mapped, recordOnlyBeat boo
 	return family, mapped, recordOnly[beat]
 }
 
-// SpeakMenuForTest reads the speak menu for a member exactly as Afford does
-// ([readSpeakMenu]), for the benchmark that prices the menu apart from the
-// load every Afford pays first. It answers the number of lines on the menu.
+// SpeakMenuForTest counts lines for the benchmark that measures the menu
+// apart from loading stored sheets.
 func SpeakMenuForTest(enc *encounter.Encounter, member string) (int, error) {
-	menu, err := readSpeakMenu(enc, member, nil)
+	menu, err := readSpeakMenu(context.Background(), enc, nil, member, nil)
 	return len(menu.lines), err
 }
 

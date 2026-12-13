@@ -1180,6 +1180,77 @@ func (e *CannotMoveError) Error() string {
 // Unwrap makes errors.Is(err, ErrCannotMove) true for this detail type.
 func (e *CannotMoveError) Unwrap() error { return ErrCannotMove }
 
+// ErrCannotSpeak is returned when a hold prevents a member from speaking.
+var ErrCannotSpeak = errors.New("cannot speak")
+
+// ErrCannotAct is returned when a hold prevents a member from acting.
+var ErrCannotAct = errors.New("cannot act")
+
+// ErrCannotAnswer is returned when a hold prevents a creature from answering.
+var ErrCannotAnswer = errors.New("cannot answer")
+
+// CannotSpeakError names the member and what keeps them from speaking.
+// It is [ErrCannotSpeak] to errors.Is.
+type CannotSpeakError struct {
+	// Member is who tried to speak.
+	Member string
+	// HeldBy names the holds in their sheet's order.
+	HeldBy []string
+}
+
+// Error is the sentence the speaker is shown.
+func (e *CannotSpeakError) Error() string {
+	return heldSentence("You", "you", "speak", e.HeldBy)
+}
+
+// Unwrap exposes the refusal's sentinel.
+func (e *CannotSpeakError) Unwrap() error { return ErrCannotSpeak }
+
+// CannotActError names the member and what keeps them from acting.
+// It is [ErrCannotAct] to errors.Is.
+type CannotActError struct {
+	// Member is who tried to act.
+	Member string
+	// HeldBy names the holds in their sheet's order.
+	HeldBy []string
+}
+
+// Error is the sentence the acting member is shown.
+func (e *CannotActError) Error() string {
+	return heldSentence("You", "you", "act", e.HeldBy)
+}
+
+// Unwrap exposes the refusal's sentinel.
+func (e *CannotActError) Unwrap() error { return ErrCannotAct }
+
+// CannotAnswerError names the creature addressed and what keeps it from answering.
+// It is [ErrCannotAnswer] to errors.Is.
+type CannotAnswerError struct {
+	// Target is the creature addressed.
+	Target string
+	// HeldBy names the holds in its sheet's order.
+	HeldBy []string
+}
+
+// Error is the sentence the speaker is shown when the target cannot answer.
+func (e *CannotAnswerError) Error() string {
+	return heldSentence("They", "they", "answer", e.HeldBy)
+}
+
+// Unwrap exposes the refusal's sentinel.
+func (e *CannotAnswerError) Unwrap() error { return ErrCannotAnswer }
+
+func heldSentence(subject, lowerSubject, verb string, holds []string) string {
+	if len(holds) == 0 {
+		return subject + " cannot " + verb + "."
+	}
+	names := holds[0]
+	if last := len(holds) - 1; last > 0 {
+		names = strings.Join(holds[:last], ", ") + " and " + holds[last]
+	}
+	return subject + " are " + names + "; " + lowerSubject + " cannot " + verb + "."
+}
+
 // SavedByOlderVersionError is [ErrSavedByOlderVersion]'s detail: the
 // sentence a player is shown, and why, for whoever reads the logs. It is
 // [ErrSavedByOlderVersion] and [ErrInvalidWorld] to errors.Is.
