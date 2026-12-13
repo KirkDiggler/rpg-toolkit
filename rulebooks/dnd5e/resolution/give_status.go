@@ -26,7 +26,7 @@ var (
 	ErrUnknownStatus = errors.New("resolution: status is not in its library")
 )
 
-// GiveStatusInput is one member receiving one status an author wrote.
+// GiveStatusInput gives one authored status to one or more members.
 type GiveStatusInput struct {
 	// Interaction is the cast, the world and the seams, built exactly as a verb
 	// builds them for any other resolution. GiveStatus supplies the machine, so
@@ -35,9 +35,14 @@ type GiveStatusInput struct {
 	// against everything the run holds.
 	Interaction *Input
 
-	// Member is who receives the status. They hold all of it: the status is
-	// bound with the member as both its user and its recipient.
+	// Member is the receiver of an ordinary single-member giving. The
+	// receiver holds the benefits; the definition decides whether the giver
+	// or receiver holds the coordinator. Set either Member or Members.
 	Member string
+
+	// Members lists distinct receivers in giving order. More than one
+	// receiver requires a status kept by its giver. All share one application.
+	Members []string
 
 	// Library is the authored status library, in the conditions definition
 	// library's JSON shape ({parts, benefit_sets, definitions}). It is compiled
@@ -50,7 +55,8 @@ type GiveStatusInput struct {
 	StatusID string
 
 	// SourceID is who gave it — the member whose line, item or hand the status
-	// came from. It names the origin and need not have a sheet in the run.
+	// came from. It names the origin. A status kept by its giver requires
+	// the giver's sheet; other statuses do not.
 	SourceID string
 
 	// Source is what gave it, as content names it (a site's status, say). It is
@@ -60,8 +66,9 @@ type GiveStatusInput struct {
 	// ApplicationID is the status's identity, chosen by the caller. THE SAME ID
 	// MEANS THE SAME STATUS: giving a member an application id they already hold
 	// puts nothing new on them and answers [GiveStatusOutput.AlreadyHeld]; what
-	// else it does is [GiveStatusInput.Again]'s. Pick one id per status per
-	// member; an id another member holds is refused by admission.
+	// else it does is [GiveStatusInput.Again]'s. Choose one ID per giving,
+	// shared by every receiver in Members. A request mixing existing and
+	// fresh receivers under the same live ID is refused before any acts.
 	ApplicationID string
 
 	// Again is what giving the status to a member who already holds this
@@ -148,6 +155,11 @@ type WhenGivenDone struct {
 
 // GiveStatusOutcome is what one give produced.
 type GiveStatusOutcome struct {
+	// Receivers is the ordered answer for Members. With several receivers,
+	// the single-receiver fields AlreadyHeld, StartedOver and WhenGiven are
+	// not populated; Effects still carries the whole interaction's delivery.
+	Receivers []GiveStatusReceiverOutcome
+
 	// AlreadyHeld is true when the member already held the application: nothing
 	// new was put on them. It is true of a second giving that started over too.
 	AlreadyHeld bool
@@ -158,8 +170,8 @@ type GiveStatusOutcome struct {
 	// a first giving and for a status that holds nothing.
 	StartedOver bool
 
-	// Effects is each condition the status put on the member, coordinator
-	// first. Empty when AlreadyHeld: a second giving puts nothing on the member.
+	// Effects lists the delivered coordinator first, then the deliveries
+	// (including replacements) in receiver order. A repeat delivers nothing.
 	Effects []ImposedEffect
 
 	// WhenGiven is the WHOLE list of acts in the author's order: the heals done,
@@ -170,8 +182,22 @@ type GiveStatusOutcome struct {
 
 func (GiveStatusOutcome) isOutcome() {}
 
+// GiveStatusReceiverOutcome reports one requested member's answer and acts.
+// Effects are on the giving, with each effect naming its own recipient.
+type GiveStatusReceiverOutcome struct {
+	Member      string
+	AlreadyHeld bool
+	StartedOver bool
+	WhenGiven   []WhenGivenDone
+}
+
 // GiveStatusOutput is the give's answer and the interaction that produced it.
 type GiveStatusOutput struct {
+	// Receivers reports answers in Members order; nil for Member calls.
+	// For more than one receiver, consult these answers rather than the
+	// single-receiver AlreadyHeld, StartedOver and WhenGiven fields below.
+	Receivers []GiveStatusReceiverOutcome
+
 	// AlreadyHeld is true when the member already held this application id:
 	// nothing new was put on them, and the give is an answer, not an error. A
 	// caller that reads only this does nothing for a repeated give.
@@ -184,8 +210,8 @@ type GiveStatusOutput struct {
 	// holds nothing.
 	StartedOver bool
 
-	// Effects is what the status put on the member, already applied. Empty when
-	// AlreadyHeld.
+	// Effects lists the applied coordinator and each receiver's deliveries
+	// (and any replacements), with their recipient IDs. Empty on a repeat.
 	Effects []ImposedEffect
 
 	// WhenGiven is the whole list of the status's acts in the author's order:
@@ -200,13 +226,12 @@ type GiveStatusOutput struct {
 	Resolved *Output
 }
 
-// GiveStatus gives one member one status an author wrote, on resolution's own
-// bus (ADR-0038).
+// GiveStatus gives an authored status on resolution's own bus (ADR-0038).
 //
-// The status is a data-authored condition definition: it is compiled, bound
-// with the member as user and recipient and the source as its origin, admitted
-// against every sheet of the run, and delivered — coordinator first, then each
-// benefit, each finalized as it lands. Then, on a fresh give or a second give
+// The status is compiled and bound with the giver as its user, each member as
+// a recipient, and the source as its origin. It is admitted against every
+// sheet of the run and delivered — one coordinator first, then each benefit,
+// finalized as it lands. Then, on a fresh give or a second give
 // that starts over ([GiveStatusInput.Again]), each [GiveStatusInput.WhenGiven] act runs in order: a heal is published as the
 // same healing every other source uses, sourced to the status, so the sheet
 // caps it at its maximum — the one the status may just have raised — clears
@@ -226,9 +251,14 @@ type GiveStatusOutput struct {
 // [GiveStatusOutput.AlreadyHeld] alone. A status that heals is refused whole at
 // either giving to a member ordinary healing refuses.
 //
-// A status that holds nothing ([GiveStatusInput.HoldsNothing]) skips the
-// library, the binding and the delivery: its acts run at every giving and the
-// member is never already holding it.
+// Several receivers require a status kept by its giver. They are admitted
+// together before replacement, delivery, or any acts. A mixed same-ID request
+// (some receivers already hold it, others do not) is [ErrBadAction]. An error
+// hands back no sheets to save.
+//
+// A single-member status that holds nothing ([GiveStatusInput.HoldsNothing])
+// skips the library, binding and delivery: its acts run at every giving and
+// the member is never already holding it.
 func GiveStatus(ctx context.Context, in *GiveStatusInput) (*GiveStatusOutput, error) {
 	machine, err := newGiveStatus(in)
 	if err != nil {
@@ -247,8 +277,15 @@ func GiveStatus(ctx context.Context, in *GiveStatusInput) (*GiveStatusOutput, er
 		return nil, fmt.Errorf("%w: giving %q produced %T", ErrBadStep, in.refusalName(), out.Outcome)
 	}
 
+	if len(in.Members) == 1 {
+		outcome.Receivers = []GiveStatusReceiverOutcome{{
+			Member: in.Members[0], AlreadyHeld: outcome.AlreadyHeld,
+			StartedOver: outcome.StartedOver, WhenGiven: outcome.WhenGiven,
+		}}
+		out.Outcome = outcome
+	}
 	return &GiveStatusOutput{
-		AlreadyHeld: outcome.AlreadyHeld, StartedOver: outcome.StartedOver,
+		Receivers: outcome.Receivers, AlreadyHeld: outcome.AlreadyHeld, StartedOver: outcome.StartedOver,
 		Effects: outcome.Effects, WhenGiven: outcome.WhenGiven, Resolved: out,
 	}, nil
 }
@@ -271,8 +308,9 @@ func newGiveStatus(in *GiveStatusInput) (Machine, error) {
 	if in.Interaction.Machine != nil {
 		return nil, fmt.Errorf("%w: giving a status is its own machine", ErrBadAction)
 	}
-	if strings.TrimSpace(in.Member) == "" {
-		return nil, fmt.Errorf("%w: a status is given to nobody", ErrBadAction)
+	in, err := statusReceivers(in)
+	if err != nil {
+		return nil, err
 	}
 	if strings.TrimSpace(in.ApplicationID) == "" {
 		return nil, fmt.Errorf("%w: status %q has no application id", ErrBadAction, in.refusalName())
@@ -327,11 +365,12 @@ func newGiveStatus(in *GiveStatusInput) (Machine, error) {
 // Start checks the member, answers a repeated give, and otherwise prepares
 // the application against the whole cast and delivers it in bus-owned steps.
 func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, error) {
+	if len(m.in.Members) > 1 {
+		return m.startGroup(cast)
+	}
 	member := m.in.Member
-	if _, ok := cast.Character(member); !ok {
-		if _, ok := cast.Monster(member); !ok {
-			return nil, fmt.Errorf("%w: %q is not in the run", ErrBadParticipant, member)
-		}
+	if err := admitStatusReceiver(cast, member); err != nil {
+		return nil, err
 	}
 	if m.in.HoldsNothing {
 		return m.startHoldingNothing(cast, member)
@@ -358,6 +397,21 @@ func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, 
 	if err != nil {
 		return nil, err
 	}
+	return m.deliverApplication(cast, origin, bound, func(ctx context.Context, bus events.EventBus, effects []ImposedEffect) (Step, error) {
+		done, err := m.runWhenGiven(ctx, bus, bound.Spec.Name, member)
+		if err != nil {
+			return nil, err
+		}
+		return Done{Outcome: GiveStatusOutcome{Effects: effects, WhenGiven: done}}, nil
+	})
+}
+
+// deliverApplication prepares the whole application before creating any step
+// that replaces or delivers it. The continuation runs after all benefits land.
+func (m *giveStatusMachine) deliverApplication(
+	cast *Participants, origin dnd5eEvents.ConditionOrigin, bound *conditions.BindDefinitionOutput,
+	finish func(context.Context, events.EventBus, []ImposedEffect) (Step, error),
+) (Step, error) {
 	prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{
 		ID: m.in.ApplicationID, CoordinatorID: bound.CoordinatorID, Origin: origin,
 		Spec: bound.Spec, Existing: applicationParticipants(cast),
@@ -379,7 +433,10 @@ func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, 
 		if err := dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
 			Target: coordinator, Source: dnd5eEvents.ConditionSourceSite, Condition: owner.Condition, ApplicationID: m.in.ApplicationID,
 		}); err != nil {
-			return nil, fmt.Errorf("give status %q to %q: %w", m.in.refusalName(), member, err)
+			if m.in.Member != "" {
+				return nil, fmt.Errorf("give status %q to %q: %w", m.in.refusalName(), m.in.Member, err)
+			}
+			return nil, fmt.Errorf("give status %q to %q: %w", m.in.refusalName(), m.in.Members, err)
 		}
 		effects := []ImposedEffect{statusEffect(name, bound.CoordinatorID, owner.Condition)}
 		for index := range bound.Spec.Recipients {
@@ -404,13 +461,7 @@ func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, 
 			effects = append(effects, replaced...)
 			effects = append(effects, statusEffect(name, recipientID, made.Condition))
 		}
-		// The acts run LAST, with every part of the status already on the
-		// sheet: a heal given alongside a raised maximum heals into it.
-		done, err := m.runWhenGiven(ctx, bus, name)
-		if err != nil {
-			return nil, err
-		}
-		return Done{Outcome: GiveStatusOutcome{Effects: effects, WhenGiven: done}}, nil
+		return finish(ctx, bus, effects)
 	}}
 
 	if old, exists := prepared.Replacement(); exists {
@@ -474,7 +525,7 @@ func (m *giveStatusMachine) startOver(cast *Participants, member string) (Step, 
 	name := bound.Spec.Name
 
 	return Gather{name: "give status " + name + " again", run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-		done, err := m.runWhenGiven(ctx, bus, name)
+		done, err := m.runWhenGiven(ctx, bus, name, member)
 		if err != nil {
 			return nil, err
 		}
@@ -507,7 +558,7 @@ func (m *giveStatusMachine) startHoldingNothing(cast *Participants, member strin
 	}
 
 	return Gather{name: "give status " + m.in.Name, run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-		done, err := m.runWhenGiven(ctx, bus, m.in.Name)
+		done, err := m.runWhenGiven(ctx, bus, m.in.Name, member)
 		if err != nil {
 			return nil, err
 		}
@@ -521,16 +572,16 @@ func (m *giveStatusMachine) startHoldingNothing(cast *Participants, member strin
 // then fails and hands back no sheet to save, so neither a first giving's
 // status nor a second giving's heal is recorded — a retry gives again from the
 // record it started with, never on top of a half-done one.
-func (m *giveStatusMachine) runWhenGiven(ctx context.Context, bus events.EventBus, name string) ([]WhenGivenDone, error) {
+func (m *giveStatusMachine) runWhenGiven(ctx context.Context, bus events.EventBus, name, member string) ([]WhenGivenDone, error) {
 	var done []WhenGivenDone
 	for i, act := range m.in.WhenGiven {
 		if act.Kind != status.WhenGivenHeal {
 			done = append(done, WhenGivenDone{Kind: act.Kind, Amount: act.Amount, Text: act.Text, ForCaller: true})
 			continue
 		}
-		healed, err := m.heal(ctx, bus, name, act.Amount)
+		healed, err := m.heal(ctx, bus, name, member, act.Amount)
 		if err != nil {
-			return nil, fmt.Errorf("give status %q to %q: when_given[%d]: %w", m.in.refusalName(), m.in.Member, i, err)
+			return nil, fmt.Errorf("give status %q to %q: when_given[%d]: %w", m.in.refusalName(), member, i, err)
 		}
 		healed.Kind = act.Kind
 		done = append(done, healed)
@@ -540,8 +591,7 @@ func (m *giveStatusMachine) runWhenGiven(ctx context.Context, bus events.EventBu
 
 // heal publishes a fixed heal sourced to the status, the same healing event
 // every other heal publishes, and reads back what the sheet actually applied.
-func (m *giveStatusMachine) heal(ctx context.Context, bus events.EventBus, name string, amount int) (WhenGivenDone, error) {
-	member := m.in.Member
+func (m *giveStatusMachine) heal(ctx context.Context, bus events.EventBus, name, member string, amount int) (WhenGivenDone, error) {
 	ref := m.in.Source
 	var applied *dnd5eEvents.HealingAppliedEvent
 	id, err := dnd5eEvents.HealingAppliedTopic.On(bus).Subscribe(ctx, func(_ context.Context, event dnd5eEvents.HealingAppliedEvent) error {
@@ -581,12 +631,21 @@ func (m *giveStatusMachine) heal(ctx context.Context, bus events.EventBus, name 
 // holdsApplication reports whether a member carries any part of an
 // application — its coordinator or one of its benefits.
 func holdsApplication(cast *Participants, memberID, applicationID string) bool {
+	return holdsApplicationRole(cast, memberID, applicationID, "")
+}
+
+// holdsApplicationRole distinguishes receipt from coordination: a keeper
+// does not receive a group giving merely by holding its coordinator.
+func holdsApplicationRole(cast *Participants, memberID, applicationID string, role conditions.LinkedRole) bool {
 	for _, condition := range heldConditions(cast, memberID) {
 		linked, ok := condition.(interface {
 			LinkedApplicationInfo() conditions.LinkedApplicationInfo
 		})
-		if ok && linked.LinkedApplicationInfo().ID == applicationID {
-			return true
+		if ok {
+			info := linked.LinkedApplicationInfo()
+			if info.ID == applicationID && (role == "" || info.Role == role) {
+				return true
+			}
 		}
 	}
 	return false
