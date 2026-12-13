@@ -177,6 +177,19 @@ type SheetFacts struct {
 	// by the rulebook still ask its own paying door.
 	CannotAct []string
 
+	// CannotNotice names what holds this member so that it cannot notice:
+	// display names in the sheet's order. Empty leaves ordinary perception
+	// to the member's sight, passive Perception and the reach of the words.
+	// The encounter reads the sheet anew and does not interpret the names.
+	// A blank name is invalid ([ErrInvalidData]).
+	//
+	// In a live utterance a held listener perceives nothing: no sight of
+	// the speaker or addressee, no words and no noticed voice. A speaker
+	// still perceives its own line. This fact does not shorten sight or
+	// stop noise; [Sight] and [SheetFacts.PassivePerception] remain the
+	// host's separate answers for those senses.
+	CannotNotice []string
+
 	// Statuses are the ids of the site statuses this member holds, each as
 	// written in its site's `statuses:`, empty when it holds none
 	// (rpg-project#1561). The host fills it from the member's own record, each
@@ -387,9 +400,9 @@ func (e *Encounter) sheetOf(id MemberID) (SheetFacts, error) {
 // validateSheetFacts refuses a negative speed, a negative passive Perception, a
 // negative watch reset distance, a watch arc outside 0–360, a negative action
 // range, a half-named [SheetFacts.BonusDisengage], a blank [SheetFacts.CannotMove],
-// [SheetFacts.CannotSpeak] or [SheetFacts.CannotAct] name or [SheetFacts.Statuses]
-// id, a negative count of what is left of a turn, and an ability with no word
-// or no name or a word listed twice.
+// [SheetFacts.CannotSpeak], [SheetFacts.CannotAct] or [SheetFacts.CannotNotice]
+// name or [SheetFacts.Statuses] id, a negative count of what is left of a turn,
+// and an ability with no word or no name or a word listed twice.
 func validateSheetFacts(facts SheetFacts) error {
 	if t := facts.Turn; t != nil && (t.ActionsLeft < 0 || t.BonusActionsLeft < 0) {
 		return fmt.Errorf("turn left %d actions and %d bonus actions: a count is negative",
@@ -446,6 +459,11 @@ func validateSheetFacts(facts SheetFacts) error {
 	for _, name := range facts.CannotAct {
 		if strings.TrimSpace(name) == "" {
 			return fmt.Errorf("cannot act names a hold with no name")
+		}
+	}
+	for _, name := range facts.CannotNotice {
+		if strings.TrimSpace(name) == "" {
+			return fmt.Errorf("cannot notice names a hold with no name")
 		}
 	}
 	for _, id := range facts.Statuses {
