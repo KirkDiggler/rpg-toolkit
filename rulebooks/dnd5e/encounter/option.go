@@ -713,8 +713,9 @@ type SpeakOutput struct {
 // target is not down and can answer; a prop is shown to the actor → the
 // actor is placed → the option is on the target and its
 // requirement holds for the actor → its revision is current
-// ([ErrStaleOption], rpg-project#1365) → a creature target can see the actor
-// → reach; then the roll fits the line (a checked line's skill is one of its
+// ([ErrStaleOption], rpg-project#1365) → the actor can act if the option rolls
+// a check → a creature target can see the actor → reach; then the roll fits
+// the line (a checked line's skill is one of its
 // approaches; a plain line reports no roll) → the beat → the deed → the
 // answer → the world's price for an action, paid only for a checked line
 // (rpg-project#785 R5).
@@ -731,8 +732,8 @@ type SpeakOutput struct {
 //
 // Errors: ErrNilInput, ErrNoMember, ErrNoOption, ErrNoRoller, ErrClosed,
 // ErrNotMember, ErrCannotSpeak, ErrMemberDown, ErrCannotAnswer, ErrBadPlacement,
-// ErrNoProp, ErrStaleOption, ErrUnwitnessed, ErrOutOfRange, errors reading sheets
-// or participation, and a refused Calculation.
+// ErrNoProp, ErrStaleOption, ErrCannotAct, ErrUnwitnessed, ErrOutOfRange,
+// errors reading sheets or participation, and a refused Calculation.
 func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("speak: %w", ErrNilInput)

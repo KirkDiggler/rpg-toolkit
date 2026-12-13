@@ -174,6 +174,9 @@ func (e *Encounter) readRollFor(audience MemberID, f *RollFor, has []HasKey) (*r
 		if audience == "" {
 			return nil, fmt.Errorf("record roll window: audience: %w", ErrNoMember)
 		}
+		if err := e.refuseCannotAct("record roll window", audience); err != nil {
+			return nil, err
+		}
 		if err := e.refuseOutOfDoorReach("record roll window", door, audience); err != nil {
 			return nil, err
 		}
@@ -393,6 +396,9 @@ func (e *Encounter) askLanding(rec *rollWindowRecord, has []HasKey) error {
 			return err
 		}
 		if err := e.doorActorOf(rec.audience); err != nil {
+			return err
+		}
+		if err := e.refuseCannotAct("check roll window", rec.audience); err != nil {
 			return err
 		}
 		if _, locked := door.state.Lock(); !locked {
@@ -820,13 +826,13 @@ func (e *Encounter) lockWorkedRefusal(verb string, door DoorID, by MemberID) err
 // LockWorkedBy is the host's offer of a lock, asked before it offers an
 // Unlock of a door to a member or rolls one for them: whether ANOTHER member
 // is working the lock, a roll on its Unlock waiting, and who. [Encounter.Unlock]
-// and [Encounter.RecordRollWindow] refuse by the same function, so a lock
-// offered here is a lock they admit.
+// and [Encounter.RecordRollWindow] refuse a lock someone else is working by
+// the same function.
 //
 // The door and the actor are asked as [Encounter.DoorHeldFor] asks them: the
 // probe law first, so an unknown door and a secret door the actor has not found
-// both answer [ErrNoDoor], byte for byte, then the actor. Reach is not asked:
-// it is the host's other read. It writes nothing.
+// both answer [ErrNoDoor], byte for byte, then the actor. Reach and the actor's
+// sheet are not asked. It writes nothing.
 //
 // Errors: [ErrNoDoor], [ErrNotMember].
 func (e *Encounter) LockWorkedBy(actor MemberID, door DoorID) (by MemberID, worked bool, err error) {

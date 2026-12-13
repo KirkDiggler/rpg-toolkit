@@ -129,14 +129,14 @@ type InteractOutput struct {
 //
 // Validation order (R5): nil input → empty actor/target → negative Range →
 // closed → actor exists and is a player → target exists and is a world NPC
-// → both placed → target in range → target visible.
+// → actor can act → both placed → target in range → target visible.
 //
 // Errors: ErrNilInput, ErrNoMember (empty actor/target), ErrBadReach (a
 // negative Range — the same "negative numeric input is a caller defect"
 // convention the Sheets consult applies to a speed or an action's RangeFeet),
 // ErrClosed, ErrNotMember (actor/target missing, or present but the wrong
-// kind), ErrBadPlacement (either member has no cell), ErrOutOfRange,
-// ErrNotVisible.
+// kind), ErrCannotAct, ErrBadPlacement (either member has no cell),
+// ErrOutOfRange, ErrNotVisible, and errors reading sheets.
 func (e *Encounter) Interact(in *InteractInput) (*InteractOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("interact: %w", ErrNilInput)
@@ -172,6 +172,9 @@ func (e *Encounter) Interact(in *InteractInput) (*InteractOutput, error) {
 	}
 	if target.Kind != KindWorld {
 		return nil, fmt.Errorf("interact: target %q is not a world npc: %w", in.Target, ErrNotMember)
+	}
+	if err := e.refuseCannotAct("interact", in.Actor); err != nil {
+		return nil, err
 	}
 
 	actorCell, placed := e.canvas.GetEntityPosition(string(in.Actor))

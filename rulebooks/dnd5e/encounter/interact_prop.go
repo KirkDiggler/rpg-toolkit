@@ -72,7 +72,7 @@ const (
 //
 // Errors: ErrNoMember, ErrNoOption, ErrNoRoller, ErrClosed, every error the
 // line door returns (ErrNotMember, ErrNoProp, ErrBadPlacement,
-// ErrStaleOption, ErrOutOfRange), and a relocation's
+// ErrStaleOption, ErrCannotAct for a checked option, ErrOutOfRange), and a relocation's
 // refusal (ErrInBubble, ErrBadPlacement).
 func (e *Encounter) interactWithProp(ctx context.Context, in *InteractInput) (*InteractOutput, error) {
 	switch {
