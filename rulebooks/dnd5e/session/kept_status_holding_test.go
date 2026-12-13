@@ -98,6 +98,24 @@ func TestKeptStatusHolderFactsDoNotCountKeeping(t *testing.T) {
 	})
 }
 
+func TestKeptStatusFactsReopenStoredHolderAndKeeperSheets(t *testing.T) {
+	s := launchKeptRun(t, keptDamaged, "speaker", 0)
+	require.NoError(t, s.speak())
+	// Both stored sheets really carry records. A new manager never saw this
+	// landing and has only the persisted sheets when it answers facts.
+	require.Equal(t, []conditions.LinkedRole{conditions.LinkedRecipient}, storedHeldRecords(t, s, "alice"))
+	require.Equal(t, []conditions.LinkedRole{conditions.LinkedCoordinator}, storedHeldRecords(t, s, "cook"))
+	reopened, err := session.NewManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{}, Dice: keptDice{},
+		TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: s.encounters, Characters: s.characters,
+	})
+	require.NoError(t, err)
+	s.mgr = reopened
+	require.Equal(t, []string{"held"}, keptStatusFacts(t, s, "alice"))
+	require.Empty(t, keptStatusFacts(t, s, "cook"))
+}
+
 func keeperCookState(t *testing.T, s keptRun) string {
 	t.Helper()
 	world, err := s.mgr.LoadWorldForTest(context.Background(), "sess")

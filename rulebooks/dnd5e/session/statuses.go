@@ -99,6 +99,13 @@ func statusIDOf(ref core.Ref) (string, bool) {
 	return ref.ID, true
 }
 
+// isHeldCondition asks the rules whether this record counts as a holding.
+// A condition without that answer is held, as before.
+func isHeldCondition(condition dnd5eEvents.ConditionBehavior) bool {
+	holding, ok := condition.(dnd5eEvents.ConditionHoldingProvider)
+	return !ok || holding.IsHeldByHolder()
+}
+
 // heldStatusIDs is the ids of the site statuses a sheet holds, each once, in
 // id order (rpg-project#1561): a held condition whose origin ref is a site
 // status's ([statusSourceRef]). A condition with no origin, or another's, is
@@ -110,6 +117,9 @@ func heldStatusIDs(held []dnd5eEvents.ConditionBehavior) []string {
 	seen := map[string]bool{}
 	var ids []string
 	for _, condition := range held {
+		if !isHeldCondition(condition) {
+			continue
+		}
 		origin, ok := condition.(dnd5eEvents.ConditionOriginProvider)
 		if !ok {
 			continue
@@ -137,6 +147,9 @@ func heldConditionIDs(held []dnd5eEvents.ConditionBehavior) []string {
 	seen := map[string]bool{}
 	var ids []string
 	for _, condition := range held {
+		if !isHeldCondition(condition) {
+			continue
+		}
 		ref := condition.Ref()
 		if ref == nil || ref.Module != refs.Module || ref.Type != refs.TypeConditions || !readableConditions[ref.ID] || seen[ref.ID] {
 			continue
