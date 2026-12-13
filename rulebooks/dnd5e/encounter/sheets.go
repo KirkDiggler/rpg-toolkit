@@ -163,6 +163,20 @@ type SheetFacts struct {
 	// their use, a creature's own speech (including hails), or witnessing.
 	CannotSpeak []string
 
+	// CannotAct names what holds this member so that it cannot act: the
+	// display names in the sheet's order. Empty means the member may act.
+	// The encounter asks the sheet anew and carries the names verbatim into
+	// the refusal without interpreting them (C1). A blank name is invalid
+	// ([ErrInvalidData]).
+	//
+	// On either clock a hold refuses a named member's [Encounter.Unlock],
+	// [Encounter.Loot], world [Encounter.Interact], and a line or prop option
+	// that rolls a check. It does not change the cost or offer of any option.
+	// Waiting, plain lines and prop options, stepping, opening or closing a
+	// door, holding and sneaking do not ask this fact. Acts already priced
+	// by the rulebook still ask its own paying door.
+	CannotAct []string
+
 	// Statuses are the ids of the site statuses this member holds, each as
 	// written in its site's `statuses:`, empty when it holds none
 	// (rpg-project#1561). The host fills it from the member's own record, each
@@ -372,10 +386,10 @@ func (e *Encounter) sheetOf(id MemberID) (SheetFacts, error) {
 
 // validateSheetFacts refuses a negative speed, a negative passive Perception, a
 // negative watch reset distance, a watch arc outside 0–360, a negative action
-// range, a half-named [SheetFacts.BonusDisengage], a blank [SheetFacts.CannotMove]
-// or [SheetFacts.CannotSpeak] name or [SheetFacts.Statuses] id, a negative count
-// of what is left of a turn, and an ability with no word or no name or a word
-// listed twice.
+// range, a half-named [SheetFacts.BonusDisengage], a blank [SheetFacts.CannotMove],
+// [SheetFacts.CannotSpeak] or [SheetFacts.CannotAct] name or [SheetFacts.Statuses]
+// id, a negative count of what is left of a turn, and an ability with no word
+// or no name or a word listed twice.
 func validateSheetFacts(facts SheetFacts) error {
 	if t := facts.Turn; t != nil && (t.ActionsLeft < 0 || t.BonusActionsLeft < 0) {
 		return fmt.Errorf("turn left %d actions and %d bonus actions: a count is negative",
@@ -427,6 +441,11 @@ func validateSheetFacts(facts SheetFacts) error {
 	for _, name := range facts.CannotSpeak {
 		if strings.TrimSpace(name) == "" {
 			return fmt.Errorf("cannot speak names a hold with no name")
+		}
+	}
+	for _, name := range facts.CannotAct {
+		if strings.TrimSpace(name) == "" {
+			return fmt.Errorf("cannot act names a hold with no name")
 		}
 	}
 	for _, id := range facts.Statuses {

@@ -190,8 +190,9 @@ type replied struct {
 // [Encounter.ChooseOption] and [Encounter.Reserve] — so none of them can
 // disagree. In order: the site ([Encounter.lineSite]) → a line named
 // ([ErrNoOption]) → the actor placed ([ErrBadPlacement]) → the line door
-// ([Encounter.lineDoor]: offered, current revision) → a creature target
-// witnesses the actor ([ErrUnwitnessed]) → reach, LAST of the doors
+// ([Encounter.lineDoor]: offered, current revision) → the actor can act if
+// the option rolls a check ([ErrCannotAct]) → a creature target witnesses
+// the actor ([ErrUnwitnessed]) → reach, LAST of the doors
 // (rpg-project#753, R4), in [Encounter.Hold]'s order: only a target this
 // speaker is shown and that witnesses them is measured, so a hidden thing far
 // off still answers "no such thing" and never "out of range"
@@ -221,6 +222,11 @@ func (e *Encounter) replyDoor(verb string, in lineReply) (replied, error) {
 	option, err := e.lineDoor(in.actor, in.target, options, in.optionID, in.revision, in.has)
 	if err != nil {
 		return replied{}, fmt.Errorf("%s: %w", verb, err)
+	}
+	if option.Checked() {
+		if err := e.refuseCannotAct(verb, in.actor); err != nil {
+			return replied{}, err
+		}
 	}
 	if in.landed == nil {
 		// A LINE BEING WEIGHED IS REFUSED where it is not offered
@@ -317,12 +323,13 @@ type ChooseOptionOutput struct {
 // the actor can speak, the target is not down and can answer; a prop is
 // shown to the actor → no option id → the actor is placed → the line is
 // offered ([ErrNoOption]) → its revision is the note revision now
-// ([ErrStaleOption]) → a creature target witnesses the actor → reach.
+// ([ErrStaleOption]) → the actor can act if the option rolls a check → a
+// creature target witnesses the actor → reach.
 //
 // Errors: ErrNilInput, ErrNoMember, ErrNoOption, ErrClosed, ErrNotMember,
 // ErrCannotSpeak, ErrMemberDown, ErrCannotAnswer, ErrNoProp, ErrBadPlacement,
-// ErrStaleOption, ErrUnwitnessed, ErrOutOfRange, and errors reading sheets
-// or participation.
+// ErrStaleOption, ErrCannotAct, ErrUnwitnessed, ErrOutOfRange, and errors
+// reading sheets or participation.
 func (e *Encounter) ChooseOption(in *ChooseOptionInput) (*ChooseOptionOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("choose option: %w", ErrNilInput)
