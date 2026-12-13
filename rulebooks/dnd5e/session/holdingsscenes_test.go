@@ -583,26 +583,22 @@ func (s *HoldingsSuite) TestAnOrdinaryDepartureCarriesNothingAndNamesNoExit() {
 		"nothing was carried, so nothing was dropped")
 }
 
-// TestTheBodyIsDownBecauseItsSheetSaysSo pins the one thing this seam
-// contributes to Loot that the composition cannot: WHO IS DOWN.
-//
-// The composition holds no hit points and can only be told. The captain is a
-// body because the session's standing seam read its stored sheet and the
-// sheet said zero — so a run where that sheet is missing refuses the verb
-// rather than guessing, and the refusal is the ordinary one.
+// TestTheBodyIsDownBecauseItsSheetSaysSo keeps the same world and takes the
+// captain's sheet away. Since encounter v0.336.0, Loot asks Sheets, which must
+// answer for every placed member. A missing sheet now refuses the loot by
+// name rather than giving the ordinary "not down" refusal.
 func (s *HoldingsSuite) TestTheBodyIsDownBecauseItsSheetSaysSo() {
 	ctx := context.Background()
 	s.start(true)
 
-	// Same world, same captain, the sheet taken away: a sheetless monster is
-	// not a broken world, it is a monster nobody can say is down.
 	stored := s.sessions.byID["sess"]
 	stored.NPCs = nil
 
 	_, err := s.mgr.Loot(ctx, &session.LootInput{
 		Session: "sess", Member: "alice", Target: "captain"})
-	s.Require().ErrorIs(err, session.ErrNotDown,
-		"the answer comes from the sheet, not from how the fixture was authored")
+	s.Require().ErrorIs(err, session.ErrNoSheet)
+	s.Contains(err.Error(), `"captain"`)
+	s.Empty(s.kinds("alice"), "a refusal writes no row")
 }
 
 // TestBothVerbsRefuseTheirOwnArgumentsFirst pins the cheap refusals every

@@ -181,7 +181,7 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 		if projectErr != nil {
 			return encounter.SheetFacts{}, projectErr
 		}
-		passive, cannotMove, statuses, heldConditions, readErr := characterHeldReads(s.ctx, string(id), held.character)
+		passive, reads, readErr := characterHeldReads(s.ctx, string(id), held.character)
 		if readErr != nil {
 			return encounter.SheetFacts{}, readErr
 		}
@@ -195,13 +195,15 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 			// What holds it so that it cannot move under its own power
 			// (rpg-project#990), asked of the sheet with its held effects
 			// loaded; empty when nothing does.
-			CannotMove: cannotMove,
+			CannotMove:  reads.cannotMove,
+			CannotSpeak: reads.cannotSpeak,
+			CannotAct:   reads.cannotAct,
 			// The site statuses it holds (rpg-project#1561), read off the same
 			// loaded sheet: what a creature's own `status` condition reads.
-			Statuses: statuses,
+			Statuses: reads.statuses,
 			// The rulebook conditions it holds, READ by the same word but not
 			// told as statuses (rpg-project#1654).
-			HeldConditions: heldConditions,
+			HeldConditions: reads.heldConditions,
 			// Nobody's zone is a character's (design R9, R14), so it states
 			// no arc; zero is the encounter's no-arc, all-round answer.
 			WatchArc: 0,
@@ -218,7 +220,7 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 		if err != nil {
 			return encounter.SheetFacts{}, err
 		}
-		cannotMove, statuses, heldConditions, err := monsterHeldReads(s.ctx, string(id), held.monster)
+		reads, err := monsterHeldReads(s.ctx, string(id), held.monster)
 		if err != nil {
 			return encounter.SheetFacts{}, err
 		}
@@ -227,9 +229,11 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 			return encounter.SheetFacts{}, err
 		}
 		return encounter.SheetFacts{
-			CannotMove:     cannotMove,
-			Statuses:       statuses,
-			HeldConditions: heldConditions,
+			CannotMove:     reads.cannotMove,
+			CannotSpeak:    reads.cannotSpeak,
+			CannotAct:      reads.cannotAct,
+			Statuses:       reads.statuses,
+			HeldConditions: reads.heldConditions,
 			SpeedFeet:      held.monster.Speed.Walk,
 			Actions:        memberActionsOf(held.monster.Actions),
 			Targeting:      held.monster.Targeting.String(),
@@ -311,25 +315,37 @@ func (s sheetSeam) readFacts(id encounter.MemberID) (encounter.SheetFacts, error
 // answered zero: zero is a real answer (deaf above DC 0), and a sheet that
 // cannot be read has given none.
 func characterSheetReads(ctx context.Context, id string, record *character.Data) (int, []string, error) {
-	passive, cannotMove, _, _, err := characterHeldReads(ctx, id, record)
+	passive, reads, err := characterHeldReads(ctx, id, record)
 
-	return passive, cannotMove, err
+	return passive, reads.cannotMove, err
 }
 
-// characterHeldReads is [characterSheetReads] and the ids of the site statuses
-// the loaded sheet holds ([heldStatusIDs], rpg-project#1561): one load serves
-// all three.
-func characterHeldReads(ctx context.Context, id string, record *character.Data) (int, []string, []string, []string, error) {
+type heldReads struct {
+	cannotMove, cannotSpeak, cannotAct []string
+	statuses, heldConditions           []string
+}
+
+// characterHeldReads reads perception and the held facts from one load.
+func characterHeldReads(ctx context.Context, id string, record *character.Data) (int, heldReads, error) {
 	sheet, err := character.Load(ctx, record)
 	if err != nil {
-		return 0, nil, nil, nil, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
+		return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
 	}
-	held, err := sheet.CannotMove()
+	move, err := sheet.CannotMove()
 	if err != nil {
-		return 0, nil, nil, nil, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
+		return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
 	}
-
-	return sheet.PassivePerception(), held.Sources, heldStatusIDs(sheet.GetConditions()), heldConditionIDs(sheet.GetConditions()), nil
+	speak, err := sheet.CannotSpeak()
+	if err != nil {
+		return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
+	}
+	act, err := sheet.CannotAct()
+	if err != nil {
+		return 0, heldReads{}, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
+	}
+	held := sheet.GetConditions()
+	return sheet.PassivePerception(), heldReads{cannotMove: move.Sources, cannotSpeak: speak.Sources, cannotAct: act.Sources,
+		statuses: heldStatusIDs(held), heldConditions: heldConditionIDs(held)}, nil
 }
 
 // loadMonsterForSheet is the monster load the sheet seam asks, held in a
@@ -349,29 +365,36 @@ var loadMonsterForSheet = monstertraits.LoadMonster
 // asked: a monster saved and loaded while held answers held. A record that
 // carries no condition holds nothing, and is answered without a load.
 func monsterCannotMove(ctx context.Context, id string, record *monster.Data) ([]string, error) {
-	cannotMove, _, _, err := monsterHeldReads(ctx, id, record)
+	reads, err := monsterHeldReads(ctx, id, record)
 
-	return cannotMove, err
+	return reads.cannotMove, err
 }
 
-// monsterHeldReads is [monsterCannotMove] and the ids of the site statuses the
-// loaded sheet holds ([heldStatusIDs], rpg-project#1561): one load serves
-// both, and a record that carries no condition holds neither and is answered
-// without one.
-func monsterHeldReads(ctx context.Context, id string, record *monster.Data) ([]string, []string, []string, error) {
+// monsterHeldReads reads the held facts from one load, and a record that
+// carries no condition is answered without a load.
+func monsterHeldReads(ctx context.Context, id string, record *monster.Data) (heldReads, error) {
 	if len(record.Conditions) == 0 {
-		return nil, nil, nil, nil
+		return heldReads{}, nil
 	}
 	sheet, err := loadMonsterForSheet(ctx, record)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("monster %q: %w", id, err)
+		return heldReads{}, fmt.Errorf("monster %q: %w", id, err)
 	}
-	held, err := sheet.CannotMove()
+	move, err := sheet.CannotMove()
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("monster %q: %w", id, err)
+		return heldReads{}, fmt.Errorf("monster %q: %w", id, err)
 	}
-
-	return held.Sources, heldStatusIDs(sheet.GetConditions()), heldConditionIDs(sheet.GetConditions()), nil
+	speak, err := sheet.CannotSpeak()
+	if err != nil {
+		return heldReads{}, fmt.Errorf("monster %q: %w", id, err)
+	}
+	act, err := sheet.CannotAct()
+	if err != nil {
+		return heldReads{}, fmt.Errorf("monster %q: %w", id, err)
+	}
+	held := sheet.GetConditions()
+	return heldReads{cannotMove: move.Sources, cannotSpeak: speak.Sources, cannotAct: act.Sources,
+		statuses: heldStatusIDs(held), heldConditions: heldConditionIDs(held)}, nil
 }
 
 // bonusDisengageOf names the trait that lets a monster Disengage as a bonus

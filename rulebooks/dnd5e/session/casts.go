@@ -155,14 +155,15 @@ func (m *Manager) compileCastOffer(
 	})
 	budgetOK := paymentErr == nil
 	var budgetWhy *Shortfall
+	var budgetRefusal error
 	if !budgetOK {
 		shortfall := shortfallForPay(input.Sheet, definition.Cost, slot)
 		if errors.Is(paymentErr, combat.ErrBonusActionSpell) {
-			shortfall = Shortfall{Reason: ShortfallUnavailable, Text: paymentErr.Error()}
+			shortfall = payShortfall{Shortfall: Shortfall{Reason: ShortfallUnavailable, Text: paymentErr.Error()}}
 		} else if combat.CanPay(input.Sheet, definition.Cost) {
 			return compiledOffer{}, fmt.Errorf("spell %q: %w: %v", definition.Ref.String(), ErrBadCost, paymentErr)
 		}
-		budgetWhy = &shortfall
+		budgetWhy, budgetRefusal = &shortfall.Shortfall, shortfall.refusal
 	}
 
 	id, variant, err := selectorIDFor(
@@ -196,7 +197,7 @@ func (m *Manager) compileCastOffer(
 		}
 		return compiledOffer{
 			declaration: declaration, spell: &definition, sheet: input.Sheet,
-			cast: input.Participants, verb: VerbCast, slot: slot, variant: variant,
+			cast: input.Participants, verb: VerbCast, slot: slot, variant: variant, unreadable: budgetRefusal,
 		}, nil
 	}
 
@@ -224,7 +225,7 @@ func (m *Manager) compileCastOffer(
 		}
 		return compiledOffer{
 			declaration: declaration, spell: &definition, sheet: input.Sheet,
-			cast: input.Participants, verb: VerbCast, slot: slot, variant: variant,
+			cast: input.Participants, verb: VerbCast, slot: slot, variant: variant, unreadable: budgetRefusal,
 		}, nil
 	}
 
@@ -326,7 +327,7 @@ func (m *Manager) compileCastOffer(
 	case dependencyWhy != nil:
 		why = dependencyWhy
 	case !budgetOK:
-		why = budgetWhy
+		why, unreadable = budgetWhy, budgetRefusal
 	case !anyReachable:
 		noTarget := Shortfall{Reason: ShortfallNoTargetInReach, Text: "no target in range"}
 		why = &noTarget

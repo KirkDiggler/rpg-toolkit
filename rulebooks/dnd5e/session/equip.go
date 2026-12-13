@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/KirkDiggler/rpg-toolkit/rpgerr"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -219,7 +220,7 @@ func (m *Manager) equipSeated(
 	if err != nil {
 		return nil, err
 	}
-	fight, err := m.equipTurn(ctx, scope, id, record)
+	fight, actor, err := m.equipTurn(ctx, scope, id, record)
 	if err != nil && !errors.Is(err, errNoTurn) {
 		return nil, err
 	}
@@ -235,6 +236,14 @@ func (m *Manager) equipSeated(
 		Character: record, Slot: slot, ItemID: item, Fight: fight, Others: others,
 	})
 	if err != nil {
+		// PriceEquipment puts at most the remaining object interactions in
+		// this profile, plus action slots, and no other currency. The same
+		// readied ledger pays it, so only an action slot can run short.
+		if actor != nil && errors.Is(err, resolution.ErrCannotPay) && rpgerr.GetCode(err) == rpgerr.CodeResourceExhausted {
+			if refusal := wordActShortfall(actor); refusal != nil {
+				return nil, refusal
+			}
+		}
 		return nil, translateResolution(err)
 	}
 
@@ -298,25 +307,25 @@ var errNoTurn = errors.New("no turn to ready")
 
 func (m *Manager) equipTurn(
 	ctx context.Context, scope *writeScope, id string, record *character.Data,
-) (*resolution.Turn, error) {
+) (*resolution.Turn, *character.Character, error) {
 	clock, err := scope.enc.ClockOf(&encounter.ClockOfInput{Member: encounter.MemberID(id)})
 	if err != nil {
-		return nil, translate(err)
+		return nil, nil, translate(err)
 	}
 	if ClockKind(clock.Kind) != ClockTurn {
-		return nil, errNoTurn
+		return nil, nil, errNoTurn
 	}
 	if string(clock.Active) != id {
-		return nil, fmt.Errorf("character %q: %w", id, ErrNotYourTurn)
+		return nil, nil, fmt.Errorf("character %q: %w", id, ErrNotYourTurn)
 	}
 	sheet, err := character.Load(ctx, record)
 	if err != nil {
-		return nil, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
+		return nil, nil, fmt.Errorf("character %q: %w: %v", id, ErrBadCharacter, err)
 	}
 	if combat.IsDown(sheet) {
-		return nil, fmt.Errorf("character %q: %w", id, ErrDowned)
+		return nil, nil, fmt.Errorf("character %q: %w", id, ErrDowned)
 	}
-	return &resolution.Turn{Number: clock.Round, Speed: sheet.GetSpeed()}, nil
+	return &resolution.Turn{Number: clock.Round, Speed: sheet.GetSpeed()}, sheet, nil
 }
 
 // equipBeat is one RecordEquip call: one item moving in one slot.
