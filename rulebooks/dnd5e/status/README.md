@@ -199,8 +199,10 @@ returns it:
 
 For `cannot: act`, a member in a fight reports no action, bonus action,
 reaction, or capacity that only an action or bonus action banks, without
-spending any of them. Movement (including feet gained through Dash), the free
-object interaction, and death saves still answer as before. Noticing, speaking,
+spending any of them. The character sheet also uses that slot answer to refuse
+its own turn-slot activations and mark them unavailable in its ability list.
+Movement (including feet gained through Dash), the free object interaction,
+and death saves still answer as before. Noticing, speaking,
 and acting outside a fight are not restricted yet, so `act`, `notice`, and
 `speak` all stay held back from sites until those restrictions are enforced.
 
@@ -359,6 +361,8 @@ what to look for, and which story shows it happening.
   creature sheet enforce `cannot: act` where they say what is left to spend:
   `SlotsLeft` answers zero for turn slots, and `CapacityLeft` answers zero for
   capacity only an action or bonus action banks, without changing the economy.
+  The character sheet asks `SlotsLeft` for its own combat ability and feature
+  activations and for the available-ability list, including worn grants.
   Movement, the free object interaction, and death-save capacity still answer
   as before. All three `cannot` values stay held back from sites.
 - A site setting a count of turns or a saving throw: the session sets only
