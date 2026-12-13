@@ -33,13 +33,12 @@ const startsOverDetail = "starts over"
 // machinery's name is never told, and a giving with no name fails with a
 // sentence instead of telling an id.
 //
-// THE ADDRESS is what the sheet holds, the holder's entry whose source is the
-// application: for a first giving the effect the rules say landed on the
-// holder; for a second that starts over (which lands nothing new) the entry
-// the holder already carries for this application, read off the holder's own
-// sheet in the cast.
+// THE ADDRESS is what the receiver holds: for a first giving the effect the
+// rules say landed on that receiver; for a second that starts over, the entry
+// already carried on their sheet. For a giver-kept status the bare application
+// source identifies the giver's coordinator, not the receiver's benefit.
 func givingToTell(
-	name string, g encounter.GrantedStatus, application string,
+	name string, g encounter.GrantedStatus, application string, keptByGiver bool,
 	out *resolution.GiveStatusOutput, cast []resolution.Participant,
 ) (*encounter.ActivationResult, error) {
 	if name == "" {
@@ -56,8 +55,9 @@ func givingToTell(
 		return &result, nil
 	}
 	for _, effect := range out.Effects {
+		atApplication := effect.Address.SourceID == application
 		if effect.Kind == resolution.ImposedCondition && effect.RecipientID == string(g.Member) &&
-			effect.Address.SourceID == application {
+			atApplication != keptByGiver {
 			result.Address = &encounter.ConditionAddress{
 				MemberID:     g.Member,
 				ConditionKey: encounter.ConditionKey{ConditionRef: effect.Address.ConditionRef, SourceID: effect.Address.SourceID},

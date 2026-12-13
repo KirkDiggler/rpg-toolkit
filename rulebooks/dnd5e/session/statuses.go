@@ -639,7 +639,7 @@ func (m *Manager) askStatus(
 		// A failure here is the session's own and is never a refusal: a state's
 		// giving must not be quietly skipped for want of a name.
 		told, tellErr := givingToTell(compiled.Name, g,
-			statusApplicationID(scope.session, g.Grant.ID, g.Member), out, cast)
+			statusApplicationID(scope.session, g.Grant.ID, g.Member), compiled.KeptByGiver, out, cast)
 		if tellErr != nil {
 			return askedStatus{}, nil, tellErr
 		}
