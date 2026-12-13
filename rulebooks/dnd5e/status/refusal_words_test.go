@@ -14,9 +14,8 @@ import (
 
 // refusalsThatList is each refusal sentence the compiler builds from the
 // table's words or values, with one bad status that triggers it: the sentence
-// a caller above the line gets, which is exactly what rulebooks/dnd5e v0.286.8
-// returned for the same status (run from that tag's own code), and the sentence
-// a caller below the line gets, the whole table.
+// a caller above the line gets lists the currently released words or values;
+// the sentence below the line lists the whole table.
 func refusalsThatList() []struct{ name, doc, released, whole string } {
 	return []struct{ name, doc, released, whole string }{
 		{"top unknown word", `{"name":"X","changes":[{"advantage":"checks"}],"maintenance":[{"ends_on":"run"}],"again":"ignored","lasts":"forever"}`,
@@ -41,13 +40,13 @@ func refusalsThatList() []struct{ name, doc, released, whole string } {
 			`status: not a status this engine can run: maintenance[0].ends_on: must be one of: "run", "rest", "fight starts", "fight ends", "relocated", "next turn", "dropped to zero", "damaged"`,
 			`status: not a status this engine can run: maintenance[0].ends_on: must be one of: "run", "rest", "fight starts", "fight ends", "relocated", "next turn", "dropped to zero", "damaged"`},
 		{"cannot unknown value", `{"name":"X","changes":[{"cannot":["fly"]}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`,
-			`status: not a status this engine can run: changes[0].cannot[0]: "fly" is not one of: "move"`,
+			`status: not a status this engine can run: changes[0].cannot[0]: "fly" is not one of: "move", "act", "speak"`,
 			`status: not a status this engine can run: changes[0].cannot[0]: "fly" is not one of: "move", "act", "notice", "speak"`},
 		{"cannot not a list", `{"name":"X","changes":[{"cannot":"move"}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`,
-			`status: not a status this engine can run: changes[0].cannot: must be a non-empty list of: "move"`,
+			`status: not a status this engine can run: changes[0].cannot: must be a non-empty list of: "move", "act", "speak"`,
 			`status: not a status this engine can run: changes[0].cannot: must be a non-empty list of: "move", "act", "notice", "speak"`},
 		{"cannot empty list", `{"name":"X","changes":[{"cannot":[]}],"maintenance":[{"ends_on":"run"}],"again":"ignored"}`,
-			`status: not a status this engine can run: changes[0].cannot: must be a non-empty list of: "move"`,
+			`status: not a status this engine can run: changes[0].cannot: must be a non-empty list of: "move", "act", "speak"`,
 			`status: not a status this engine can run: changes[0].cannot: must be a non-empty list of: "move", "act", "notice", "speak"`},
 	}
 }

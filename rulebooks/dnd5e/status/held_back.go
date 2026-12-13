@@ -26,9 +26,7 @@ type HeldBack struct {
 var heldBack = []HeldBack{
 	{Place: PlaceMaintenance, Word: wordEndsAfterGiven},
 	{Place: PlaceMaintenance, Word: wordTurnsHalve},
-	{Place: PlaceChange, Word: wordCannot, Value: "act"},
 	{Place: PlaceChange, Word: wordCannot, Value: "notice"},
-	{Place: PlaceChange, Word: wordCannot, Value: "speak"},
 	{Place: PlaceStatus, Word: wordKeptBy},
 }
 

@@ -65,7 +65,8 @@ word. It is the giver's number; see [The giver's numbers](#the-givers-numbers).
 
 The story is [`asleep_composed.txt`](testdata/stories/asleep_composed.txt); the
 words are the constants `asleepComposed` and `shaken` in
-[`ends_on_damaged_stories_test.go`](ends_on_damaged_stories_test.go).
+[`ends_on_damaged_stories_test.go`](ends_on_damaged_stories_test.go). This rules
+fixture includes `notice`, which a site must omit.
 
 ```yaml
 statuses:
@@ -144,8 +145,8 @@ in `status`; words inside a `changes` entry are in `change`; and so on.
 | `damage` (a number) | change | kind `damage_bonus` ([`payload_parts.go`](../effects/payload_parts.go)) | released |
 | `max_hit_points` (a number) | change | kind `hit_point_maximum` ([`held_bonus.go`](../effects/held_bonus.go)) | released |
 | `initiative` (a number) | change | kind `initiative_bonus` ([`held_bonus.go`](../effects/held_bonus.go)) | released |
-| `cannot` value `move` | change | kind `cannot` ([`cannot.go`](../effects/cannot.go)) | released |
-| `cannot` values `act`, `notice`, `speak` | change | kind `cannot` ([`cannot.go`](../effects/cannot.go)) | held back |
+| `cannot` values `move`, `act`, `speak` | change | kind `cannot` ([`cannot.go`](../effects/cannot.go)) | released |
+| `cannot` value `notice` | change | kind `cannot` ([`cannot.go`](../effects/cannot.go)) | held back |
 | `when` (`ability`, `attack`) | change | a guard on the change's part: the change applies only when the roll matches | released |
 | `ends_on` values `run`, `rest`, `fight starts`, `fight ends`, `relocated`, `next turn`, `dropped to zero` | maintenance rule | kind `end_on` ([`end_parts.go`](../effects/end_parts.go)) | released |
 | `ends_on` value `damaged` | maintenance rule | kind `end_on` on the damage beat | released |
@@ -188,29 +189,28 @@ it.
 
 ## Held back from sites
 
-Six words and values are built in the rules and not released to sites. The
+Four words and values are built in the rules and not released to sites. The
 list is `heldBack` in [`held_back.go`](held_back.go), and `status.HeldBackWords()`
 returns it:
 
 - the maintenance words `ends_after_given` and
   `turns_halve_when_given`;
-- the `cannot` values `act`, `notice` and `speak`;
+- the `cannot` value `notice`, because no verb enforces it;
 - the status word `kept_by`.
 
-For `cannot: act`, a member in a fight reports no action, bonus action,
-reaction, or capacity that only an action or bonus action banks, without
-spending any of them. The character sheet also uses that slot answer to refuse
-its own turn-slot activations and mark them unavailable in its ability list.
-Movement (including feet gained through Dash), the free object interaction,
-and death saves still answer as before. Noticing, speaking,
-and acting outside a fight are not restricted yet, so `act`, `notice`, and
-`speak` all stay held back from sites until those restrictions are enforced.
+`cannot: [act]` is released: [the fight ledger](../character/ledger.go) answers
+zero for turn slots and action-banked capacity without spending them, the
+[character sheet](../character/action_economy.go) refuses and stops offering
+its turn-slot activations, and the [encounter](../encounter/cannotact.go)
+refuses unlock, loot, world interaction, and rolled lines.
+`cannot: [speak]` is released: the [encounter's line door](../encounter/interaction_hold.go)
+refuses a line when its speaker cannot speak or its recipient cannot answer
+because it cannot speak.
 
 **What a site sees.** `status.Words()` lists only released words and values. A
 host serves that list to its authoring form (the game server's `GetStatusWords`
-does), so a studio offers only those. `status.Compile` called with
-`AllowUnreleased` false, which is how every caller outside this module calls it,
-refuses a held-back word with a sentence such as
+does), so a studio offers only those. A site caller leaves `AllowUnreleased`
+false; `status.Compile` refuses a held-back word with a sentence such as
 
 ```
 status: not a status this engine can run: maintenance[1].turns_halve_when_given: "turns_halve_when_given" is built in the rules and not yet released to sites
@@ -356,15 +356,13 @@ what to look for, and which story shows it happening.
 
 ## What is not here
 
-- Enforcement of `cannot: notice`, `cannot: speak`, and `cannot: act` outside
-  a fight. In a fight, live character and creature sheets and the saved
-  creature sheet enforce `cannot: act` where they say what is left to spend:
-  `SlotsLeft` answers zero for turn slots, and `CapacityLeft` answers zero for
-  capacity only an action or bonus action banks, without changing the economy.
-  The character sheet asks `SlotsLeft` for its own combat ability and feature
-  activations and for the available-ability list, including worn grants.
-  Movement, the free object interaction, and death-save capacity still answer
-  as before. All three `cannot` values stay held back from sites.
+- `cannot: [notice]` is still held back because no verb enforces it.
+  The released `cannot: [act]` is enforced by the fight ledger, the character
+  sheet's turn-slot activation and availability, and the encounter verbs
+  [listed above](#held-back-from-sites); it does not itself take away movement,
+  the free object interaction, or death saves.
+  The released `cannot: [speak]` is enforced at the
+  [encounter's line door](#held-back-from-sites), not by the status compiler.
 - A site setting a count of turns or a saving throw: the session sets only
   `Until.Rounds`.
 - A count of turns on the world's clock or on a table's turns. A count follows
@@ -380,4 +378,4 @@ what to look for, and which story shows it happening.
   removed and not told either.
 - The rulebook's other conditions that have a ref and no behaviour yet (for
   example frightened and incapacitated).
-- Releasing the six held-back words to sites.
+- Releasing the four remaining held-back words and values to sites.

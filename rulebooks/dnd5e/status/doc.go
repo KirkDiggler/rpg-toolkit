@@ -41,10 +41,10 @@
 // # Held-back words
 //
 // Some words are built in the rules and not yet released to sites: the
-// maintenance words ends_after_given and
-// turns_halve_when_given, the cannot values act, notice and speak, and the
-// status word kept_by. [Words] lists only released
-// words, and [Compile] refuses a held-back word unless its input sets
+// maintenance words ends_after_given and turns_halve_when_given, the cannot
+// value notice, and the status word kept_by. The cannot values move, act and
+// speak are released. [Words] lists only released words and values, and
+// [Compile] refuses a held-back word unless its input sets
 // AllowUnreleased. [HeldBackWords] returns the list; releasing a word is
 // deleting its line from it.
 //
