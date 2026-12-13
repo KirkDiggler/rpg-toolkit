@@ -195,7 +195,8 @@ returns it:
 
 - the maintenance words `ends_after_given` and
   `turns_halve_when_given`;
-- the `cannot` value `notice`, because no verb enforces it;
+- the `cannot` value `notice`, until spoken-line hearing and the session's
+  creature passive Perception reads honor it;
 - the status word `kept_by`.
 
 `cannot: [act]` is released: [the fight ledger](../character/ledger.go) answers
@@ -206,6 +207,12 @@ refuses unlock, loot, world interaction, and rolled lines.
 `cannot: [speak]` is released: the [encounter's line door](../encounter/interaction_hold.go)
 refuses a line when its speaker cannot speak or its recipient cannot answer
 because it cannot speak.
+
+For `cannot: [notice]`, the character and monster sheets answer zero from
+`SightFeet()` and `PassivePerception()` while the status is held, without
+changing the ordinary range or score. The encounter's decision about who
+catches the words of a spoken line and the session's read of a creature's
+passive Perception still need to honor this; `notice` stays held back.
 
 **What a site sees.** `status.Words()` lists only released words and values. A
 host serves that list to its authoring form (the game server's `GetStatusWords`
@@ -356,7 +363,9 @@ what to look for, and which story shows it happening.
 
 ## What is not here
 
-- `cannot: [notice]` is still held back because no verb enforces it.
+- The sheet's two sense reads already answer `cannot: [notice]`, but the
+  encounter's spoken-word hearing and the session's creature passive
+  Perception reads do not yet; `notice` stays held back until both honor it.
   The released `cannot: [act]` is enforced by the fight ledger, the character
   sheet's turn-slot activation and availability, and the encounter verbs
   [listed above](#held-back-from-sites); it does not itself take away movement,

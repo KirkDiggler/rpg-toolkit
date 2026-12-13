@@ -38,7 +38,9 @@ const (
 	// In a fight the member enforces it by reporting no slots left to spend.
 	TakenAct Taken = "act"
 	// TakenNotice takes away noticing: its holder perceives nothing of what
-	// happens around it; it neither sees nor hears.
+	// happens around it; it neither sees nor hears. The sheet answers this in
+	// SightFeet and PassivePerception, while the encounter decides who catches
+	// the words of a spoken line.
 	TakenNotice Taken = "notice"
 	// TakenSpeak takes away speaking: its holder cannot say a line and cannot
 	// answer one.

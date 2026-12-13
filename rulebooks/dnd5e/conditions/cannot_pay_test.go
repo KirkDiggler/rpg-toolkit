@@ -45,6 +45,11 @@ type slotWorld struct {
 
 func newSlotWorld(t *testing.T, kind string) slotWorld {
 	t.Helper()
+	return newSlotWorldWithSenses(t, kind, monster.SensesData{})
+}
+
+func newSlotWorldWithSenses(t *testing.T, kind string, senses monster.SensesData) slotWorld {
+	t.Helper()
 	ctx := context.Background()
 	w := slotWorld{bus: events.NewEventBus()}
 	var err error
@@ -67,7 +72,7 @@ func newSlotWorld(t *testing.T, kind string) slotWorld {
 		w.holder, w.pc = c, c
 	} else {
 		m, err := monstertraits.LoadMonster(ctx, &monster.Data{
-			ID: kind, Name: "Payer", HitPoints: 10, MaxHitPoints: 10, Wallet: currency.FromCopper(5),
+			ID: kind, Name: "Payer", HitPoints: 10, MaxHitPoints: 10, Wallet: currency.FromCopper(5), Senses: senses,
 		})
 		require.NoError(t, err)
 		require.NoError(t, monstertraits.AttachMonster(ctx, m, w.bus, nil))
