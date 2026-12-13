@@ -495,9 +495,16 @@ func (s *GiveStatusTestSuite) TestPartyStartsOverAfterSingleGiveOrDeparture() {
 			out := s.giveToParty(in, compiled, id, heroID, companionID)
 			s.Empty(out.Resolved.Ended)
 			s.Equal([]keptGiving{{id, conditions.LinkedRecipient}}, s.heldGivings(s.partySheet(in, companionID)))
-			s.Require().Len(out.Receivers, 2)
-			s.True(out.Receivers[0].StartedOver)
-			s.False(out.Receivers[1].AlreadyHeld)
+			s.Equal([]GiveStatusReceiverOutcome{
+				{Member: heroID, AlreadyHeld: true, StartedOver: true, WhenGiven: partyHealingActions(14, 14)},
+				{Member: companionID, WhenGiven: partyHealingActions(14, 14)},
+			}, out.Receivers)
+			s.Require().Len(out.Effects, 1)
+			s.Equal(ImposedCondition, out.Effects[0].Kind)
+			s.Equal(companionID, out.Effects[0].RecipientID)
+			for _, answer := range out.Receivers {
+				s.False(answer.NotGivenGivingStands)
+			}
 		})
 	}
 }
@@ -513,6 +520,13 @@ func (s *GiveStatusTestSuite) TestPartyStartsOverWithSubsetOfExistingReceivers()
 	s.keptRemovals(out.Resolved.Ended, "Kept blessing", "restarted", bardID)
 	s.Equal([]keptGiving{{id, conditions.LinkedCoordinator}}, s.heldGivings(s.partySheet(in, bardID)))
 	s.Empty(out.Effects)
+	s.Equal([]GiveStatusReceiverOutcome{
+		{Member: heroID, AlreadyHeld: true, StartedOver: true, WhenGiven: partyHealingActions(14, 14)},
+		{Member: companionID, AlreadyHeld: true, StartedOver: true, WhenGiven: partyHealingActions(14, 14)},
+	}, out.Receivers)
+	for _, answer := range out.Receivers {
+		s.False(answer.NotGivenGivingStands)
+	}
 }
 
 // Coverage control: a genuinely new group recasts once and reports the

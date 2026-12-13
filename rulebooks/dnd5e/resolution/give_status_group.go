@@ -59,8 +59,7 @@ func admitStatusReceiver(cast *Participants, member string) error {
 // break the keeper's concentration. Only the benefits not remade are told as ended.
 const statusRestarted = "restarted"
 
-// startGroup judges again against the keeper's live coordinator, even when
-// none of the requested members receives the standing giving.
+// startGroup admits and binds the multiple-receiver form before judging again.
 func (m *giveStatusMachine) startGroup(cast *Participants) (Step, error) {
 	if m.in.HoldsNothing {
 		return nil, m.groupNeedsKeeper()
@@ -70,10 +69,19 @@ func (m *giveStatusMachine) startGroup(cast *Participants) (Step, error) {
 		return nil, err
 	}
 	standing := standingStatusGiving(cast, bound.CoordinatorID, m.in.ApplicationID)
-	answers := make([]GiveStatusReceiverOutcome, 0, len(m.in.Members))
+	return m.startKeptGiving(cast, origin, bound, m.in.Members, standing)
+}
+
+// startKeptGiving judges again against the live coordinator, even when none
+// of the requested members receives the standing giving.
+func (m *giveStatusMachine) startKeptGiving(
+	cast *Participants, origin dndevents.ConditionOrigin, bound *conditions.BindDefinitionOutput,
+	members []string, standing *conditions.LinkedApplicationInfo,
+) (Step, error) {
+	answers := make([]GiveStatusReceiverOutcome, 0, len(members))
 	held := 0
 	ignored := standing != nil && m.in.Again != status.AgainStartsOver
-	for _, member := range m.in.Members {
+	for _, member := range members {
 		already := standing != nil && holdsApplicationRole(cast, member, m.in.ApplicationID, conditions.LinkedRecipient)
 		if already {
 			held++
@@ -86,7 +94,7 @@ func (m *giveStatusMachine) startGroup(cast *Participants) (Step, error) {
 	if ignored {
 		return Done{Outcome: GiveStatusOutcome{Receivers: answers}}, nil
 	}
-	for _, member := range m.in.Members {
+	for _, member := range members {
 		if err := m.refuseUnhealable(cast, member); err != nil {
 			return nil, err
 		}
@@ -119,6 +127,12 @@ func standingStatusGiving(cast *Participants, keeper, id string) *conditions.Lin
 		}
 	}
 	return nil
+}
+
+func hasOtherLiveReceiver(giving *conditions.LinkedApplicationInfo, member string) bool {
+	return slices.ContainsFunc(giving.Members, func(binding conditions.LinkedMemberBinding) bool {
+		return binding.Address.MemberID != member && slices.Contains(giving.LiveMembers, binding.Key)
+	})
 }
 
 // statusAdmission reads the cast as it will stand after the old giving ends.

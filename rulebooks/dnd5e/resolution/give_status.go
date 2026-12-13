@@ -67,7 +67,7 @@ type GiveStatusInput struct {
 	// MEANS THE SAME STATUS: giving a member an application id they already hold
 	// puts nothing new on them and answers [GiveStatusOutput.AlreadyHeld]; what
 	// else it does is [GiveStatusInput.Again]'s. Choose one ID per giving,
-	// shared by every receiver in Members. A group repeat is recognized by
+	// shared by every receiver in Members. A giver-kept repeat is recognized by
 	// the keeper's coordinator, even if the request names different receivers.
 	ApplicationID string
 
@@ -78,8 +78,8 @@ type GiveStatusInput struct {
 	// new on the member either (one application, one set of conditions), but does
 	// every WhenGiven act again, by the same code a first giving uses, and
 	// answers [GiveStatusOutput.AlreadyHeld] and [GiveStatusOutput.StartedOver]
-	// with the list. For a group, the standing giving is ignored or started
-	// over as a whole. Starting over with a changed set remakes its bindings;
+	// with the list. A standing giver-kept giving is ignored or started over
+	// as a whole, even if only one receiver is named. A changed set is remade;
 	// an unchanged set only repeats the acts. Again is not read for a status
 	// that holds nothing.
 	Again status.Again
@@ -157,7 +157,7 @@ type WhenGivenDone struct {
 
 // GiveStatusOutcome is what one give produced.
 type GiveStatusOutcome struct {
-	// Receivers is the ordered answer for Members. With several receivers,
+	// Receivers is the ordered answer for Member or Members. With several receivers,
 	// the single-receiver fields AlreadyHeld, StartedOver and WhenGiven are
 	// not populated; Effects still carries the whole interaction's delivery.
 	Receivers []GiveStatusReceiverOutcome
@@ -205,14 +205,14 @@ type GiveStatusReceiverOutcome struct {
 
 // GiveStatusOutput is the give's answer and the interaction that produced it.
 type GiveStatusOutput struct {
-	// Receivers reports answers in Members order; nil for Member calls.
-	// For more than one receiver, consult these answers rather than the
-	// single-receiver AlreadyHeld, StartedOver and WhenGiven fields below.
+	// Receivers reports one answer for Member or one per Members entry, in
+	// request order. For a status kept by its giver, read these answers even
+	// for one receiver: false AlreadyHeld, false StartedOver and nil WhenGiven
+	// with NotGivenGivingStands means not given, not a fresh delivery.
 	Receivers []GiveStatusReceiverOutcome
 
-	// AlreadyHeld is true when the member already held this application id:
-	// nothing new was put on them, and the give is an answer, not an error. A
-	// caller that reads only this does nothing for a repeated give.
+	// AlreadyHeld is true when the single receiver already held this
+	// application ID. The keeper's coordinator is not receipt.
 	AlreadyHeld bool
 
 	// StartedOver is true with AlreadyHeld when the status says a second giving
@@ -265,8 +265,9 @@ type GiveStatusOutput struct {
 // either giving to a member ordinary healing refuses.
 //
 // Several receivers require a status kept by its giver. They are admitted
-// together before replacement, delivery, or any acts. A same-ID group repeat
-// follows Again for the standing giving; ignored newcomers are not given it.
+// together before replacement, delivery, or any acts. A same-ID giver-kept
+// repeat follows Again for the standing giving, even for one receiver;
+// ignored newcomers are not given it.
 // When a changed set starts over, dropped benefits end, retained receivers
 // get StartedOver, and newcomers are given fresh benefits. An error hands
 // back no sheets to save.
@@ -292,17 +293,31 @@ func GiveStatus(ctx context.Context, in *GiveStatusInput) (*GiveStatusOutput, er
 		return nil, fmt.Errorf("%w: giving %q produced %T", ErrBadStep, in.refusalName(), out.Outcome)
 	}
 
-	if len(in.Members) == 1 {
-		outcome.Receivers = []GiveStatusReceiverOutcome{{
-			Member: in.Members[0], AlreadyHeld: outcome.AlreadyHeld,
-			StartedOver: outcome.StartedOver, WhenGiven: outcome.WhenGiven,
-		}}
+	if len(in.Members) <= 1 {
+		member := in.Member
+		if len(in.Members) == 1 {
+			member = in.Members[0]
+		}
+		outcome.projectSingleReceiver(member)
 		out.Outcome = outcome
 	}
 	return &GiveStatusOutput{
 		Receivers: outcome.Receivers, AlreadyHeld: outcome.AlreadyHeld, StartedOver: outcome.StartedOver,
 		Effects: outcome.Effects, WhenGiven: outcome.WhenGiven, Resolved: out,
 	}, nil
+}
+
+// projectSingleReceiver preserves legacy fields without flattening away a
+// giver-kept answer. The ordinary path still produces the legacy fields first.
+func (out *GiveStatusOutcome) projectSingleReceiver(member string) {
+	if len(out.Receivers) == 0 {
+		out.Receivers = []GiveStatusReceiverOutcome{{
+			Member: member, AlreadyHeld: out.AlreadyHeld, StartedOver: out.StartedOver, WhenGiven: out.WhenGiven,
+		}}
+		return
+	}
+	answer := out.Receivers[0]
+	out.AlreadyHeld, out.StartedOver, out.WhenGiven = answer.AlreadyHeld, answer.StartedOver, answer.WhenGiven
 }
 
 // giveStatusMachine is one give, as steps over data.
@@ -389,6 +404,21 @@ func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, 
 	}
 	if m.in.HoldsNothing {
 		return m.startHoldingNothing(cast, member)
+	}
+	if standing := standingStatusGiving(cast, m.in.SourceID, m.in.ApplicationID); standing != nil {
+		// With different giver and receiver IDs, binding tells us which role
+		// keeps it. In self-use both roles bind to the giver; a coordinator
+		// with another live receiver can only be giver-kept. If the giver is
+		// the sole receiver, both roles have the ordinary unchanged-set answer.
+		if member != m.in.SourceID || hasOtherLiveReceiver(standing, member) {
+			origin, bound, err := m.bind(cast, member)
+			if err != nil {
+				return nil, err
+			}
+			if bound.CoordinatorID == m.in.SourceID {
+				return m.startKeptGiving(cast, origin, bound, []string{member}, standing)
+			}
+		}
 	}
 	// Checked BEFORE preparing: admission refuses an application id that is
 	// already held, and a repeated give is an answer, not a failure.
