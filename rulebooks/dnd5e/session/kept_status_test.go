@@ -153,10 +153,13 @@ func TestKeptGivingR2CountEndsTheGiving(t *testing.T) {
 	})
 	s := launchKeptRun(t, keptDamaged, "speaker", 2)
 	require.NoError(t, s.speak(), "the timed giving must land before its count can run")
+	s.readers(t, []string{"alice"}, []string{"alice"}, nil)
 	require.NoError(t, s.wait())
 	require.Equal(t, 1, s.held(t, "alice"))
+	s.endedReaders(t, nil, nil, nil)
 	require.NoError(t, s.wait())
 	require.Zero(t, s.held(t, "alice"), "the giver's lapse ends the receiver's status")
+	s.endedReaders(t, []string{"alice", "cook"}, []string{"alice", "cook"}, nil)
 }
 
 func TestKeptGivingR3ConcentrationHoldsBothReceivers(t *testing.T) {
@@ -169,6 +172,8 @@ func TestKeptGivingR3ConcentrationHoldsBothReceivers(t *testing.T) {
 	})
 	s := launchKeptRun(t, keptConcentration, "party_in_sight", 0)
 	require.NoError(t, s.speak(), "the party giving must land before either benefit can be inspected")
+	s.readers(t, []string{"alice", "bob"}, []string{"alice", "bob"}, nil)
+	s.endedReaders(t, nil, nil, nil)
 	// Already true on the telling-only commit: both sheets show the benefit.
 	require.Equal(t, 1, s.held(t, "alice"))
 	require.Equal(t, 1, s.held(t, "bob"))
@@ -302,13 +307,11 @@ func TestKeptGivingAgainJudgesTheGivingNotTheRequestedSet(t *testing.T) {
 					require.Equal(t, 1, s.held(t, "bob"))
 					want := []string{"alice", "bob", "alice: starts over", "bob: starts over"}
 					s.readers(t, want, want, []string{"bob", "bob: starts over"})
-					require.Empty(t, s.ended(t, "alice"))
-					require.Empty(t, s.ended(t, "bob"))
+					s.endedReaders(t, nil, nil, nil)
 				case "speaker only":
 					require.Zero(t, s.held(t, "bob"))
 					s.readers(t, []string{"alice", "bob", "alice: starts over"}, initial, []string{"bob"})
-					require.Empty(t, s.ended(t, "alice"))
-					require.Equal(t, []string{"bob"}, s.ended(t, "bob"))
+					s.endedReaders(t, nil, []string{"bob"}, []string{"bob"})
 				case "newcomer":
 					require.Zero(t, s.held(t, "bob"))
 					require.Equal(t, 1, s.held(t, "carol"))
@@ -331,6 +334,8 @@ func TestKeptGivingPartyCountArmsOnTheGiverAndCanRestart(t *testing.T) {
 			}
 			s := launchKeptRun(t, definition, "party_in_sight", 2)
 			require.NoError(t, s.speak())
+			initial := []string{"alice", "bob"}
+			s.readers(t, initial, initial, nil)
 			timers := s.encounters.byID["sess"].Lapses
 			require.Len(t, timers, 1, "one giving has one count")
 			require.Equal(t, encounter.MemberID("cook"), timers[0].Member)
@@ -341,6 +346,12 @@ func TestKeptGivingPartyCountArmsOnTheGiverAndCanRestart(t *testing.T) {
 			if repeat != "none" {
 				require.NoError(t, s.speak())
 			}
+			want := initial
+			if repeat == "starts over" {
+				want = []string{"alice", "bob", "alice: starts over", "bob: starts over"}
+			}
+			s.readers(t, want, want, nil)
+			s.endedReaders(t, nil, nil, nil)
 			require.NoError(t, s.wait())
 			if repeat == "starts over" {
 				require.Equal(t, 1, s.held(t, "alice"))
@@ -366,6 +377,8 @@ func TestKeptGivingCarriesOutHealsAndWordsForBoth(t *testing.T) {
 		s.characters.byID[id].HitPoints = 12
 	}
 	require.NoError(t, s.speak())
+	s.readers(t, []string{"alice", "bob"}, []string{"alice", "bob"}, nil)
+	s.endedReaders(t, nil, nil, nil)
 	// Alice and Bob get their private words; Carol sees neither word nor heal.
 	for _, reader := range []struct {
 		who   string
@@ -427,7 +440,7 @@ func TestKeptGivingFromATableRecordsTheGiverReason(t *testing.T) {
 	require.Zero(t, s.holdsStatus("alice", tipsyName))
 	refusals := recordStepsOf(t, s, tableplay.StepStatusRefused)
 	require.Len(t, refusals, 1)
-	require.Contains(t, strings.Join(refusals[0].Detail, " "), "who has no sheet to keep it on")
+	require.Equal(t, []string{"The table has no sheet to keep this status on."}, refusals[0].Detail)
 }
 
 func TestKeptGivingStateDoesNotSplitAPartyAcrossAnEarlierGrant(t *testing.T) {
@@ -497,6 +510,16 @@ func TestKeptGivingTwoGiversExistingRule(t *testing.T) {
 	s.strike(t, "alice", "other-cook")
 	require.Zero(t, s.held(t, "alice"))
 	require.Equal(t, initial, maxHP())
+}
+
+func (s keptRun) endedReaders(t *testing.T, alice, bob, carol []string) {
+	t.Helper()
+	for _, r := range []struct {
+		who  string
+		want []string
+	}{{"alice", alice}, {"bob", bob}, {"carol", carol}} {
+		require.ElementsMatch(t, r.want, s.ended(t, r.who), r.who)
+	}
 }
 
 func (s keptRun) ended(t *testing.T, reader string) []string {

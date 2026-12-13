@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -192,31 +193,6 @@ func keptStatusApplicationID(session, statusID, giver string) string {
 	return fmt.Sprintf("kept-status:%d:%s:%d:%s:%s", len(session), session, len(statusID), statusID, giver)
 }
 
-// giveStatuses gives each status a landed row returned to its member, on the
-// verb's scope, mid-verb: the sheets it changed are saved, and the calling
-// verb commits. source is who or what the line was said to or done to.
-//
-// SEVERAL RECEIVERS, ALL OR NOTHING (rpg-project#990): a row may give one
-// status to each member of the speaker's party in sight. Every give is asked
-// of the rules FIRST, and nothing is landed until all of them answered: a
-// receiver the rules refuse (one with no sheet in the cast, say) refuses the
-// whole line before any sheet is written, on a plain repository as on a
-// fenced one. A receiver who already holds it answers "already held": for a
-// status that is ignored at a second giving it is skipped whole, for one that
-// starts over it is a giving again; the others are still given it. Only then is each give landed. A failure
-// while landing is a save failing: on a fenced repository nothing lands,
-// because the verb never commits; on a plain one the sheets already saved
-// stay saved and the [SaveError] names them, as for every verb that saves
-// more than one sheet there.
-//
-// A member given two statuses by one row is the one exception to asking
-// every give first: the second is asked against the sheet the first changed,
-// so what was asked before it is landed first. Authored content never does
-// this (a row gives one status), but the encounter allows it.
-//
-// A status that does not compile is refused here as it is at launch
-// ([ErrUnknownContent]); launch refuses it first, so this is a site changed
-// under a running session.
 // askedStatus is one receiver's answer. One landing belongs to each giving,
 // carried on its first given receiver, not copied to the rest of the party.
 type askedStatus struct {
@@ -456,6 +432,16 @@ func untilOf(u *encounter.StatusUntil) *status.Until {
 	return &status.Until{Rounds: u.Rounds}
 }
 
+// giveStatuses gives what a row landed, on the verb's scope. source is who or
+// what the line was said to or done to.
+//
+// An ordinary party's distinct, receiver-only answers are asked together,
+// before any land (rpg-project#990). One kept giving is also all or nothing
+// for its receivers, through one ask. Nothing is asked against stale sheets:
+// a repeated receiver or an earlier answer changing another member's sheet
+// cuts the ordinary batch. A kept giving can read or change its giver and
+// members it does not name, so it lands by itself between asks.
+// A plain store keeps any earlier landing if a later ask refuses.
 func (m *Manager) giveStatuses(
 	ctx context.Context, scope *writeScope, source string, granted []encounter.GrantedStatus,
 ) error {
@@ -559,11 +545,6 @@ func (m *Manager) giveStatusGroup(
 		return landedAny, err
 	}
 	for len(granted) != 0 {
-		if alreadyAsked(answered, granted[:1]) {
-			if err := landAll(); err != nil {
-				return notGiven(err)
-			}
-		}
 		compiled, err := compileGrantedStatus(granted[0].Grant)
 		if err != nil {
 			return asRefusal(err)
@@ -572,7 +553,7 @@ func (m *Manager) giveStatusGroup(
 		if compiled.KeptByGiver && road != statusFromThing {
 			n = len(keptReceivers(granted))
 		}
-		if alreadyAsked(answered, granted[:n]) {
+		if len(answered) != 0 && (compiled.KeptByGiver || pendingStatusConflicts(answered, granted[0].Member)) {
 			if err := landAll(); err != nil {
 				return notGiven(err)
 			}
@@ -585,6 +566,11 @@ func (m *Manager) giveStatusGroup(
 			return asRefusal(refusal)
 		}
 		answered = append(answered, asked...)
+		if compiled.KeptByGiver {
+			if err := landAll(); err != nil {
+				return notGiven(err)
+			}
+		}
 		granted = granted[n:]
 	}
 	return notGiven(landAll())
@@ -604,9 +590,20 @@ func (m *Manager) landStatus(ctx context.Context, scope *writeScope, grant encou
 	return armOrClear(scope, grant, status.keeper, status.application)
 }
 
-func alreadyAsked(asked []askedStatus, next []encounter.GrantedStatus) bool {
-	for _, g := range next {
-		if slices.ContainsFunc(asked, func(a askedStatus) bool { return a.grant.Member == g.Member }) {
+// pendingStatusConflicts checks the ordinary batch. The next ask may reuse a
+// receiver, or read some other member an earlier ordinary answer changed.
+func pendingStatusConflicts(asked []askedStatus, next encounter.MemberID) bool {
+	for _, a := range asked {
+		if a.grant.Member == next {
+			return true
+		}
+		if a.landing == nil {
+			continue
+		}
+		out := a.landing.resolved
+		member := string(a.grant.Member)
+		if slices.ContainsFunc(out.DirtyCharacters, func(c *character.Data) bool { return c != nil && c.ID != member }) ||
+			slices.ContainsFunc(out.DirtyMonsters, func(m *monster.Data) bool { return m != nil && m.ID != member }) {
 			return true
 		}
 	}
@@ -713,18 +710,26 @@ func (m *Manager) askGiving(
 	}
 	out, giveErr := resolution.GiveStatus(ctx, in)
 	if giveErr != nil {
-		// GiveStatus words a missing keeper as a bad action. When it refused
-		// and the giver has no sheet, translate that known missing-sheet case
-		// without depending on the spelling of the rules' reason.
-		if compiled.KeptByGiver && errors.Is(giveErr, resolution.ErrBadAction) && !slices.ContainsFunc(cast, func(p resolution.Participant) bool {
-			return p.Character != nil && p.Character.ID == source || p.Monster != nil && p.Monster.ID == source
-		}) {
-			giveErr = fmt.Errorf("%w: %v", resolution.ErrNoCombatant, giveErr)
-		}
-		return nil, fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, translateResolution(giveErr)), nil
+		return nil, statusGivingRefusal(giveErr, g, compiled, source, len(granted)), nil
 	}
 	answers, err := readStatusAnswers(granted, compiled, keeper, application, out, cast)
 	return answers, nil, err
+}
+
+func statusGivingRefusal(err error, first encounter.GrantedStatus, compiled *status.CompileOutput, source string, receivers int) error {
+	// The pinned resolver has no distinct missing-keeper sentinel. Match
+	// only its complete missing-keeper reason, not every bad action on a
+	// sheetless cast: the single-member road can refuse healing first.
+	if compiled.KeptByGiver && errors.Is(err, resolution.ErrBadAction) {
+		reason := fmt.Sprintf("status %q is kept up by its giver %q, who has no sheet to keep it on", compiled.DefinitionID, source)
+		if strings.HasSuffix(err.Error(), reason) {
+			err = fmt.Errorf("%w: %v", resolution.ErrNoCombatant, err)
+		}
+	}
+	if receivers > 1 {
+		return fmt.Errorf("giving status %q: %w", first.Grant.ID, translateResolution(err))
+	}
+	return fmt.Errorf("status %q for %q: %w", first.Grant.ID, first.Member, translateResolution(err))
 }
 
 func readStatusAnswers(
