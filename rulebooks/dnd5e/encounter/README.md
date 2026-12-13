@@ -109,7 +109,8 @@ the verdict the check landed; a beaten Intimidation check lands `intimidated`
 on every witness and a beaten Persuasion check lands `persuaded`, whatever the
 line said, and every other skill lands nothing. `Speak` refuses a line to a
 creature before anything is written if the target is down or either member's
-sheet says it cannot speak, and `OptionsFor` offers no lines in those cases.
+sheet says it cannot speak. `OptionsFor` asks no sheet: a down target offers no
+lines, and the host explains any hold on speaking in its own offer.
 A sheet that says a member cannot act instead stops that member at `Unlock`,
 `Loot`, world `Interact`, and rolled lines or prop options, on either clock and
 before any outcome lands. A lock's roll window checks the same hold when it

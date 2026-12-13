@@ -159,8 +159,8 @@ type SheetFacts struct {
 	// ([ErrInvalidData]).
 	//
 	// A hold refuses the member's line to a creature and a line addressed to
-	// the member, and neither is offered. It does not affect prop options or
-	// their use, a creature's own speech (including hails), or witnessing.
+	// the member at the line door. It does not affect the encounter's offers,
+	// prop use, a creature's own speech (including hails), or witnessing.
 	CannotSpeak []string
 
 	// CannotAct names what holds this member so that it cannot act: the
