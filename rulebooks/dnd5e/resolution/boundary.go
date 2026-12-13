@@ -347,11 +347,14 @@ func (h *endingsHeard) told(outcome Outcome, holds []dnd5eEvents.ConcentrationEn
 			owned[child] = true
 		}
 	}
+	giving, _ := outcome.(GiveStatusOutcome)
 	var facts []dnd5eEvents.ConditionRemovedEvent
 	for _, fact := range h.removals {
-		if !owned[fact.Address()] {
-			facts = append(facts, fact)
+		address := fact.Address()
+		if owned[address] || (fact.Reason == statusRestarted && slices.Contains(giving.renewed, address)) {
+			continue
 		}
+		facts = append(facts, fact)
 	}
 	ended, err := h.names.statusesEnded(facts)
 	if err != nil {

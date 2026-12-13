@@ -67,8 +67,8 @@ type GiveStatusInput struct {
 	// MEANS THE SAME STATUS: giving a member an application id they already hold
 	// puts nothing new on them and answers [GiveStatusOutput.AlreadyHeld]; what
 	// else it does is [GiveStatusInput.Again]'s. Choose one ID per giving,
-	// shared by every receiver in Members. A request mixing existing and
-	// fresh receivers under the same live ID is refused before any acts.
+	// shared by every receiver in Members. A giver-kept repeat is recognized by
+	// the keeper's coordinator, even if the request names different receivers.
 	ApplicationID string
 
 	// Again is what giving the status to a member who already holds this
@@ -78,8 +78,10 @@ type GiveStatusInput struct {
 	// new on the member either (one application, one set of conditions), but does
 	// every WhenGiven act again, by the same code a first giving uses, and
 	// answers [GiveStatusOutput.AlreadyHeld] and [GiveStatusOutput.StartedOver]
-	// with the list. It is read only for a member who already holds the
-	// application, and never for a status that holds nothing.
+	// with the list. A standing giver-kept giving is ignored or started over
+	// as a whole, even if only one receiver is named. A changed set is remade;
+	// an unchanged set only repeats the acts. Again is not read for a status
+	// that holds nothing.
 	Again status.Again
 
 	// WhenGiven is what the status does when it is given, in order:
@@ -155,7 +157,7 @@ type WhenGivenDone struct {
 
 // GiveStatusOutcome is what one give produced.
 type GiveStatusOutcome struct {
-	// Receivers is the ordered answer for Members. With several receivers,
+	// Receivers is the ordered answer for Member or Members. With several receivers,
 	// the single-receiver fields AlreadyHeld, StartedOver and WhenGiven are
 	// not populated; Effects still carries the whole interaction's delivery.
 	Receivers []GiveStatusReceiverOutcome
@@ -171,13 +173,19 @@ type GiveStatusOutcome struct {
 	StartedOver bool
 
 	// Effects lists the delivered coordinator first, then the deliveries
-	// (including replacements) in receiver order. A repeat delivers nothing.
+	// (including replacements) in receiver order. A changed-set restart
+	// reports only fresh benefits, not the renewed records.
 	Effects []ImposedEffect
 
 	// WhenGiven is the WHOLE list of acts in the author's order: the heals done,
 	// the others marked [WhenGivenDone.ForCaller]. Empty when AlreadyHeld unless
 	// StartedOver, and when the status has none.
 	WhenGiven []WhenGivenDone
+
+	// restartedBy and renewed distinguish the mechanics of remaking a
+	// giving from an ending that should be reported to the host.
+	restartedBy string
+	renewed     []dnd5eEvents.ConditionAddress
 }
 
 func (GiveStatusOutcome) isOutcome() {}
@@ -189,18 +197,22 @@ type GiveStatusReceiverOutcome struct {
 	AlreadyHeld bool
 	StartedOver bool
 	WhenGiven   []WhenGivenDone
+
+	// NotGivenGivingStands means the receiver does not hold the status and
+	// was not given it because the keeper's giving stands under again: ignored.
+	NotGivenGivingStands bool
 }
 
 // GiveStatusOutput is the give's answer and the interaction that produced it.
 type GiveStatusOutput struct {
-	// Receivers reports answers in Members order; nil for Member calls.
-	// For more than one receiver, consult these answers rather than the
-	// single-receiver AlreadyHeld, StartedOver and WhenGiven fields below.
+	// Receivers reports one answer for Member or one per Members entry, in
+	// request order. For a status kept by its giver, read these answers even
+	// for one receiver: false AlreadyHeld, false StartedOver and nil WhenGiven
+	// with NotGivenGivingStands means not given, not a fresh delivery.
 	Receivers []GiveStatusReceiverOutcome
 
-	// AlreadyHeld is true when the member already held this application id:
-	// nothing new was put on them, and the give is an answer, not an error. A
-	// caller that reads only this does nothing for a repeated give.
+	// AlreadyHeld is true when the single receiver already held this
+	// application ID. The keeper's coordinator is not receipt.
 	AlreadyHeld bool
 
 	// StartedOver is true with AlreadyHeld when the status says a second giving
@@ -211,7 +223,8 @@ type GiveStatusOutput struct {
 	StartedOver bool
 
 	// Effects lists the applied coordinator and each receiver's deliveries
-	// (and any replacements), with their recipient IDs. Empty on a repeat.
+	// (and any replacements), with their recipient IDs. A changed-set restart
+	// reports only fresh benefits, not the renewed records.
 	Effects []ImposedEffect
 
 	// WhenGiven is the whole list of the status's acts in the author's order:
@@ -252,9 +265,12 @@ type GiveStatusOutput struct {
 // either giving to a member ordinary healing refuses.
 //
 // Several receivers require a status kept by its giver. They are admitted
-// together before replacement, delivery, or any acts. A mixed same-ID request
-// (some receivers already hold it, others do not) is [ErrBadAction]. An error
-// hands back no sheets to save.
+// together before replacement, delivery, or any acts. A same-ID giver-kept
+// repeat follows Again for the standing giving, even for one receiver;
+// ignored newcomers are not given it.
+// When a changed set starts over, dropped benefits end, retained receivers
+// get StartedOver, and newcomers are given fresh benefits. An error hands
+// back no sheets to save.
 //
 // A single-member status that holds nothing ([GiveStatusInput.HoldsNothing])
 // skips the library, binding and delivery: its acts run at every giving and
@@ -277,17 +293,31 @@ func GiveStatus(ctx context.Context, in *GiveStatusInput) (*GiveStatusOutput, er
 		return nil, fmt.Errorf("%w: giving %q produced %T", ErrBadStep, in.refusalName(), out.Outcome)
 	}
 
-	if len(in.Members) == 1 {
-		outcome.Receivers = []GiveStatusReceiverOutcome{{
-			Member: in.Members[0], AlreadyHeld: outcome.AlreadyHeld,
-			StartedOver: outcome.StartedOver, WhenGiven: outcome.WhenGiven,
-		}}
+	if len(in.Members) <= 1 {
+		member := in.Member
+		if len(in.Members) == 1 {
+			member = in.Members[0]
+		}
+		outcome.projectSingleReceiver(member)
 		out.Outcome = outcome
 	}
 	return &GiveStatusOutput{
 		Receivers: outcome.Receivers, AlreadyHeld: outcome.AlreadyHeld, StartedOver: outcome.StartedOver,
 		Effects: outcome.Effects, WhenGiven: outcome.WhenGiven, Resolved: out,
 	}, nil
+}
+
+// projectSingleReceiver preserves legacy fields without flattening away a
+// giver-kept answer. The ordinary path still produces the legacy fields first.
+func (out *GiveStatusOutcome) projectSingleReceiver(member string) {
+	if len(out.Receivers) == 0 {
+		out.Receivers = []GiveStatusReceiverOutcome{{
+			Member: member, AlreadyHeld: out.AlreadyHeld, StartedOver: out.StartedOver, WhenGiven: out.WhenGiven,
+		}}
+		return
+	}
+	answer := out.Receivers[0]
+	out.AlreadyHeld, out.StartedOver, out.WhenGiven = answer.AlreadyHeld, answer.StartedOver, answer.WhenGiven
 }
 
 // giveStatusMachine is one give, as steps over data.
@@ -375,6 +405,21 @@ func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, 
 	if m.in.HoldsNothing {
 		return m.startHoldingNothing(cast, member)
 	}
+	if standing := standingStatusGiving(cast, m.in.SourceID, m.in.ApplicationID); standing != nil {
+		// With different giver and receiver IDs, binding tells us which role
+		// keeps it. In self-use both roles bind to the giver; a coordinator
+		// with another live receiver can only be giver-kept. If the giver is
+		// the sole receiver, both roles have the ordinary unchanged-set answer.
+		if member != m.in.SourceID || hasOtherLiveReceiver(standing, member) {
+			origin, bound, err := m.bind(cast, member)
+			if err != nil {
+				return nil, err
+			}
+			if bound.CoordinatorID == m.in.SourceID {
+				return m.startKeptGiving(cast, origin, bound, []string{member}, standing)
+			}
+		}
+	}
 	// Checked BEFORE preparing: admission refuses an application id that is
 	// already held, and a repeated give is an answer, not a failure.
 	if holdsApplication(cast, member, m.in.ApplicationID) {
@@ -397,7 +442,7 @@ func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, 
 	if err != nil {
 		return nil, err
 	}
-	return m.deliverApplication(cast, origin, bound, func(ctx context.Context, bus events.EventBus, effects []ImposedEffect) (Step, error) {
+	return m.deliverApplication(cast, origin, bound, nil, func(ctx context.Context, bus events.EventBus, effects []ImposedEffect) (Step, error) {
 		done, err := m.runWhenGiven(ctx, bus, bound.Spec.Name, member)
 		if err != nil {
 			return nil, err
@@ -410,11 +455,11 @@ func (m *giveStatusMachine) Start(_ context.Context, cast *Participants) (Step, 
 // that replaces or delivers it. The continuation runs after all benefits land.
 func (m *giveStatusMachine) deliverApplication(
 	cast *Participants, origin dnd5eEvents.ConditionOrigin, bound *conditions.BindDefinitionOutput,
-	finish func(context.Context, events.EventBus, []ImposedEffect) (Step, error),
+	restart *conditions.LinkedApplicationInfo, finish func(context.Context, events.EventBus, []ImposedEffect) (Step, error),
 ) (Step, error) {
 	prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{
 		ID: m.in.ApplicationID, CoordinatorID: bound.CoordinatorID, Origin: origin,
-		Spec: bound.Spec, Existing: applicationParticipants(cast),
+		Spec: bound.Spec, Existing: statusAdmission(cast, restart),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("%w: admit status %q: %w", ErrBadAction, m.in.refusalName(), err)
@@ -464,10 +509,18 @@ func (m *giveStatusMachine) deliverApplication(
 		return finish(ctx, bus, effects)
 	}}
 
+	var next Step = deliver
 	if old, exists := prepared.Replacement(); exists {
-		return publishRemoval(cast, &ConditionRemoval{Owner: old, Reason: conditions.ConcentrationEndedRecast}, func(ImposedEffect) (Step, error) { return deliver, nil }), nil
+		next = statusRemovalBefore(cast, old, conditions.ConcentrationEndedRecast, next)
 	}
-	return deliver, nil
+	if restart != nil {
+		next = statusRemovalBefore(cast, restart.Owner, statusRestarted, next)
+	}
+	return next, nil
+}
+
+func statusRemovalBefore(cast *Participants, owner dnd5eEvents.ConditionAddress, reason string, next Step) Gather {
+	return publishRemoval(cast, &ConditionRemoval{Owner: owner, Reason: reason}, func(ImposedEffect) (Step, error) { return next, nil })
 }
 
 // bind binds the status to the giver as its user and to the member as its
