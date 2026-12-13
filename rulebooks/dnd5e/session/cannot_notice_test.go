@@ -154,7 +154,7 @@ func TestCannotNoticeGuardDoesNotHearAForcedDoorOrFollowIt(t *testing.T) {
 		field := noticeHall()
 		field.Regions = []encounter.RegionInput{rectRegion("hall", 0, 0, 6, 5), rectRegion("room", 6, 0, 5, 5)}
 		field.Walls = slices.DeleteFunc(hexSeamWallsFrom(6, 0, 5, 1), func(w encounter.WallInput) bool {
-			return w.Boundary.From.Y == 2 && w.Boundary.To.Y == 2
+			return w.From.Y == 2 && w.To.Y == 2
 		})
 		lock := encounter.DoorIsLocked(encounter.Lock{Approaches: []encounter.CheckApproach{{Ability: "str", DC: 1}}})
 		field.Doors = []encounter.DoorInput{
