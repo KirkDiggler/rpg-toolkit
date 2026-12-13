@@ -3,6 +3,7 @@ package character
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreCombat "github.com/KirkDiggler/rpg-toolkit/core/combat"
@@ -196,6 +197,7 @@ func (c *Character) AvailableAbilities() []AvailableAbility {
 
 // ActivateAbility activates a combat ability or feature by ref.
 // Routes to the appropriate handler based on whether the ref matches a combat ability or feature.
+// Turn-slot abilities are refused while the character cannot act, without spending a slot.
 // Returns success=false with an error message if activation fails.
 //
 // # A call with nothing in it is refused, not answered
@@ -326,7 +328,7 @@ func (c *Character) buildAvailableAbilities() []AvailableAbility {
 	// Combat abilities
 	for _, ca := range c.combatAbilities {
 		canUse := c.canUseAbilityByActionType(ca.ActionType())
-		reason := c.actionTypeExhaustedReason(ca.ActionType())
+		reason := c.actionReason(canUse, ca.ActionType())
 
 		result = append(result, AvailableAbility{
 			Ref:         ca.Ref(),
@@ -336,14 +338,14 @@ func (c *Character) buildAvailableAbilities() []AvailableAbility {
 			EconomySlot: economySlotForActionType(ca.ActionType()),
 			TargetKind:  targetKindForRef(ca.Ref()),
 			CanUse:      canUse,
-			Reason:      c.actionReason(canUse, reason),
+			Reason:      reason,
 		})
 	}
 
 	// Features
 	for _, f := range c.features {
 		canUse := c.canUseAbilityByActionType(f.ActionType())
-		reason := c.actionTypeExhaustedReason(f.ActionType())
+		reason := c.actionReason(canUse, f.ActionType())
 
 		// Check feature-specific resource availability
 		if canUse {
@@ -363,7 +365,7 @@ func (c *Character) buildAvailableAbilities() []AvailableAbility {
 			EconomySlot:     economySlotForActionType(f.ActionType()),
 			TargetKind:      targetKindForRef(f.Ref()),
 			CanUse:          canUse,
-			Reason:          c.actionReason(canUse, reason),
+			Reason:          reason,
 			ResourceCurrent: current,
 			ResourceMax:     max,
 		})
@@ -381,6 +383,19 @@ func (c *Character) buildAvailableAbilities() []AvailableAbility {
 func (c *Character) activateCombatAbility(
 	ca combatabilities.CombatAbility, activateInput *ActivateAbilityInput,
 ) (*ActivateAbilityOutput, error) {
+	// Ask the same slot question as the menu and features. Leave ordinary
+	// exhaustion to the ability so its existing refusal is unchanged. The
+	// copy below is for spending and is written back, so it must stay raw.
+	actionType := ca.ActionType()
+	if !c.canUseAbilityByActionType(actionType) {
+		if reason := c.actionTypeCannotActReason(actionType); reason != "" {
+			return &ActivateAbilityOutput{
+				Success:   false,
+				Error:     reason,
+				Abilities: c.buildAvailableAbilities(),
+			}, nil
+		}
+	}
 	ae := c.toToolkitActionEconomy()
 
 	ctx := context.Background()
@@ -542,25 +557,37 @@ func (c *Character) fromToolkitActionEconomy(ae *combat.ActionEconomy) {
 
 // --- Helper methods ---
 
-// canUseAbilityByActionType checks if the character has the action economy resource
-// for the given action type.
+// canUseAbilityByActionType asks the ledger what is left; a free ability costs no slot.
 func (c *Character) canUseAbilityByActionType(actionType coreCombat.ActionType) bool {
-	switch actionType {
-	case coreCombat.ActionStandard:
-		return c.actionEconomy.ActionsRemaining > 0
-	case coreCombat.ActionBonus:
-		return c.actionEconomy.BonusActionsRemaining > 0
-	case coreCombat.ActionReaction:
-		return c.actionEconomy.ReactionsRemaining > 0
-	case coreCombat.ActionFree:
-		return true
-	default:
-		return false
-	}
+	return actionType == coreCombat.ActionFree || c.SlotsLeft(actionType) > 0
 }
 
-// actionTypeExhaustedReason returns a human-readable reason for why an action type is exhausted.
+// actionTypeCannotActReason explains the ledger's status refusal, not a spend.
+func (c *Character) actionTypeCannotActReason(actionType coreCombat.ActionType) string {
+	switch actionType {
+	case coreCombat.ActionStandard, coreCombat.ActionBonus, coreCombat.ActionReaction:
+	default:
+		return ""
+	}
+	cannot, err := c.CannotAct()
+	if err != nil {
+		return err.Error()
+	}
+	if !cannot.CannotAct {
+		return ""
+	}
+	names := cannot.Sources[0]
+	if last := len(cannot.Sources) - 1; last > 0 {
+		names = strings.Join(cannot.Sources[:last], ", ") + " and " + cannot.Sources[last]
+	}
+	return "You are " + names + "; you cannot act."
+}
+
+// actionTypeExhaustedReason explains why the ledger answers no slot is available.
 func (c *Character) actionTypeExhaustedReason(actionType coreCombat.ActionType) string {
+	if reason := c.actionTypeCannotActReason(actionType); reason != "" {
+		return reason
+	}
 	switch actionType {
 	case coreCombat.ActionStandard:
 		return "no action remaining"
@@ -573,12 +600,12 @@ func (c *Character) actionTypeExhaustedReason(actionType coreCombat.ActionType) 
 	}
 }
 
-// actionReason returns the reason string only if canUse is false.
-func (c *Character) actionReason(canUse bool, reason string) string {
+// actionReason asks for the slot refusal only if the ability cannot use it.
+func (c *Character) actionReason(canUse bool, actionType coreCombat.ActionType) string {
 	if canUse {
 		return ""
 	}
-	return reason
+	return c.actionTypeExhaustedReason(actionType)
 }
 
 // consumeActionType decrements the appropriate action economy counter.
