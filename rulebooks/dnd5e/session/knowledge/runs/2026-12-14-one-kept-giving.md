@@ -5,7 +5,7 @@ Slice [rpg-project#1778](https://github.com/KirkDiggler/rpg-project/issues/1778)
 ## Shipped
 
 - Pinned rules `v0.312.0` and resolution `v0.110.0` with only their requirements and checksums changed; the whole session module passed on the pins alone — [pins commit](https://github.com/KirkDiggler/rpg-toolkit/commit/1626fd89f5fee51bf9e35a9035a5063ab191da4e).
-- Played line and state givings with a real cast: one landing, recipient addresses and repeat details, one keeper count, grouped when-given pieces and sheetless-giver refusals. Ordinary status, used-item identity and audience rules remain as before — [slice #1778](https://github.com/KirkDiggler/rpg-project/issues/1778).
+- Local checkpoint, not published: one landing for each line and state giving, one keeper count, grouped when-given pieces and sheetless-giver refusals. Ordinary status, used-item identity and audience rules remain as before. Kept restart telling is blocked on the provider's address — [slice #1778](https://github.com/KirkDiggler/rpg-project/issues/1778).
 
 ## Decided
 
@@ -14,6 +14,7 @@ Slice [rpg-project#1778](https://github.com/KirkDiggler/rpg-project/issues/1778)
 
 ## Found
 
+- Resolution does not return the retained receiver's condition address when a kept giving restarts. The session neither inspects linked conditions nor constructs recipient keys; kept restart telling must wait for the per-receiver address from the provider — [resolution v0.110.0 restart answer](https://github.com/KirkDiggler/rpg-toolkit/blob/rulebooks/dnd5e/resolution/v0.110.0/rulebooks/dnd5e/resolution/give_status_group.go#L90-L104).
 - Two creatures give Alice the same held status under distinct applications. She holds two recipient records; each five-point maximum-HP increase applies, for +10 together. Damaging the first giver removes its record and five points only; damaging the other removes the second and returns her maximum to baseline. No stacking rule was added — [slice #1778](https://github.com/KirkDiggler/rpg-project/issues/1778).
 - The pinned dungeonspec refuses the top-level `kept_by` word in YAML; the runtime tests for lines, states, prop and table use the site's status at the compiled JSON boundary, not a new session reader — [encounter v0.337.0 status words](https://github.com/KirkDiggler/rpg-toolkit/blob/rulebooks/dnd5e/encounter/v0.337.0/rulebooks/dnd5e/encounter/dungeonspec/statuses.go#L61-L110).
 - If a creature enters the same state twice in one drain and gives the same kept status to different disjoint sets, the flat due stream is read as one giving to both sets: a row carries giver, state and grant, not an entry identity. Were they distinguishable, entry two would do nothing under `ignored`, or remake the giving for its set under `starts over`. The encounter is unchanged — [due row and emission](https://github.com/KirkDiggler/rpg-toolkit/blob/rulebooks/dnd5e/encounter/v0.337.0/rulebooks/dnd5e/encounter/status_grant.go#L133-L182).

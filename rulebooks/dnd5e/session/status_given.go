@@ -46,7 +46,13 @@ func givingToTell(
 	}
 	result := encounter.ActivationResult{Kind: encounter.ResultConditionApplied, Name: name}
 	if startedOver {
-		address, err := heldAddress(cast, g.Member, application, keptByGiver)
+		if keptByGiver {
+			// Provider gap (rpg-project#1778): the pinned receiver answer
+			// omits the retained benefit's address. Wait for resolution's
+			// address instead of deriving the rulebook's record key here.
+			return nil, fmt.Errorf("status %q for %q: resolution did not supply the restarted recipient address", g.Grant.ID, g.Member)
+		}
+		address, err := heldAddress(cast, g.Member, application)
 		if err != nil {
 			return nil, fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, err)
 		}
@@ -68,10 +74,9 @@ func givingToTell(
 	return nil, fmt.Errorf("status %q for %q: the rules gave it but say nothing landed on them to tell", g.Grant.ID, g.Member)
 }
 
-// heldAddress reads the receiver's address from the pre-giving cast. The
-// resolver keeps the same address on restart, omitting the renewed record
-// from Effects. Use the rules' role and application link, not its JSON spelling.
-func heldAddress(cast []resolution.Participant, member encounter.MemberID, application string, keptByGiver bool) (*encounter.ConditionAddress, error) {
+// heldAddress reads an ordinary giving's address from the receiver's
+// pre-giving cast: the entry whose source is the application itself.
+func heldAddress(cast []resolution.Participant, member encounter.MemberID, application string) (*encounter.ConditionAddress, error) {
 	var stored []json.RawMessage
 	for _, p := range cast {
 		switch {
@@ -80,9 +85,6 @@ func heldAddress(cast []resolution.Participant, member encounter.MemberID, appli
 		case p.Monster != nil && p.Monster.ID == string(member):
 			stored = p.Monster.Conditions
 		}
-	}
-	if keptByGiver {
-		return heldRecipientAddress(stored, member, application)
 	}
 	held, err := conditions.HeldAddresses(string(member), stored)
 	if err != nil {
@@ -97,24 +99,6 @@ func heldAddress(cast []resolution.Participant, member encounter.MemberID, appli
 		}
 	}
 	return nil, errors.New("it started over, but the holder's sheet carries no entry of it to tell")
-}
-
-func heldRecipientAddress(stored []json.RawMessage, member encounter.MemberID, application string) (*encounter.ConditionAddress, error) {
-	for _, blob := range stored {
-		held, err := conditions.LoadJSON(blob)
-		if err != nil {
-			return nil, err
-		}
-		if linked, ok := held.(*conditions.LinkedCondition); ok {
-			info := linked.LinkedApplicationInfo()
-			if info.ID == application && info.Role == conditions.LinkedRecipient {
-				a := linked.ConditionAddress()
-				return &encounter.ConditionAddress{MemberID: member,
-					ConditionKey: encounter.ConditionKey{ConditionRef: a.ConditionRef, SourceID: a.SourceID}}, nil
-			}
-		}
-	}
-	return nil, errors.New("it started over, but the holder's sheet carries no recipient entry of it to tell")
 }
 
 // tellGivenRecord tells the giving's receivers, at their own addresses and
