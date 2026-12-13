@@ -9,6 +9,7 @@ import (
 	"math"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
@@ -29,6 +30,7 @@ import (
 //	    maintenance:
 //	      - ends_on: run
 //	    again: ignored
+//	    kept_by: giver
 //
 // A status writes `name`, and `changes`, `when_given`, both, or neither with
 // an end (a mark: rpg-project#1653).
@@ -36,39 +38,39 @@ import (
 //   - With `changes` written, it holds something: `changes` and `maintenance`
 //     are non-empty lists, `again` is written, and `when_given`, when written,
 //     is a non-empty list (what it does once, when first given: a heal, say).
+//     `kept_by` may be left out; when written, it is one word.
 //   - Without `changes`, it holds nothing and is only what it does when given:
-//     `when_given` is a non-empty list, and `maintenance` and `again` are
-//     refused, since nothing ends it and every giving does its `when_given`.
-//     An entry of `when_given` may be a bare word (`- fade_out`), carried as
-//     the string it is.
+//     `when_given` is a non-empty list; `maintenance`, `again` and `kept_by`
+//     are refused, since nothing ends it, every giving does its `when_given`,
+//     and there is nothing to keep up. An entry of `when_given` may be a bare
+//     word (`- fade_out`), carried as the string it is.
 //   - Without `changes` or `when_given`, it is only a name and an end — a mark
 //     a guard (`status:<name>`) or a row's condition reads, held until its
-//     `maintenance` ends it: `maintenance` is a non-empty list, as a status
-//     with changes needs, and `again` may be written, as it is there.
+//     `maintenance` ends it: `maintenance` is a non-empty list, `again` may
+//     be written, and `kept_by` is refused.
 //
 // THIS FILE JUDGES THE SHAPE, NOT THE WORDS INSIDE IT. The top-level words
-// are settled; what may stand inside `changes`, `maintenance` and `when_given`
-// is the rules' own table, which this module may not import (C1). So a status is
-// refused here for a missing or misspelt top-level word and for an empty
-// list, and carried as canonical JSON in the author's words; the session
-// compiles it with the rules when it launches and when a row gives it.
+// are settled; what may stand inside `changes`, `maintenance` and `when_given`,
+// and which word `kept_by` accepts, is the rules' own table, which this module
+// may not import (C1). A status is carried as canonical JSON in the author's
+// words; the session compiles it with the rules when it launches and when a
+// row gives it.
 
-// StatusSpec is one authored status, kept in the author's words: `name`, and
-// `changes`, `when_given`, or both, with `maintenance` and `again` when it
-// writes `changes`. Only those keys and their presence are judged here.
+// StatusSpec is one authored status, kept in the author's words. The loader
+// judges the top-level keys and their shape, not the values the rules accept.
 type StatusSpec map[string]any
 
 // The words a status is written with, in the order a refusal lists them.
-// when_given is the one a status may leave out.
 const (
 	statusName        = "name"
 	statusChanges     = "changes"
 	statusMaintenance = "maintenance"
 	statusAgain       = "again"
 	statusWhenGiven   = "when_given"
+	statusKeptBy      = "kept_by"
 )
 
-var statusWords = []string{statusName, statusChanges, statusMaintenance, statusAgain, statusWhenGiven}
+var statusWords = []string{statusName, statusChanges, statusMaintenance, statusAgain, statusWhenGiven, statusKeptBy}
 
 // sortedStatusIDs is every declared status id, in order.
 func sortedStatusIDs(statuses map[string]StatusSpec) []string {
@@ -152,6 +154,15 @@ func statusesDeclared(statuses map[string]StatusSpec, names ConditionNames, add 
 		if whenGivenWritten {
 			if items, ok := st[statusWhenGiven].([]any); !ok || len(items) == 0 {
 				add(at+"."+statusWhenGiven, "when_given, when written, is a non-empty list: what the status does once, when it is first given")
+			}
+		}
+		if keptBy, written := st[statusKeptBy]; written {
+			word, ok := keptBy.(string)
+			switch {
+			case !changesWritten:
+				add(at+"."+statusKeptBy, "a status with no changes holds nothing, so there is nothing to keep up: remove kept_by")
+			case !ok || word == "" || strings.IndexFunc(word, unicode.IsSpace) >= 0:
+				add(at+"."+statusKeptBy, "kept_by, when written, is one word")
 			}
 		}
 		if where, value, bad := unwritable(map[string]any(st), ""); bad {

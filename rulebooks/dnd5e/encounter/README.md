@@ -50,6 +50,20 @@ accidentally contain a rule. A ledger cannot peek at the payload it is holding.
 Somebody still has to put them together — that is this module, and keeping the
 assembly in one place is what lets the pieces stay small.
 
+## Writing a site's status
+
+Under `statuses:`, each status has an id and a `name`. A status that holds
+something writes non-empty `changes` and `maintenance` lists and an `again`
+word. It may also write `when_given` (a non-empty list) and `kept_by` (one
+word, for example `kept_by: giver`). Without `changes`, a status is either
+only what it does in `when_given`, or a mark with a name and an end in
+`maintenance`. Neither form takes `kept_by`.
+
+[`dungeonspec`](dungeonspec/statuses.go) checks the shape and carries the
+status in the author's words as canonical JSON. The
+[rules](../status/README.md) decide which `kept_by` values are valid; the
+site read-back names the status without interpreting its rules.
+
 ## Telling a saving throw
 
 `Encounter.TellSaved` records already-rolled saves outside a cast, such as a
