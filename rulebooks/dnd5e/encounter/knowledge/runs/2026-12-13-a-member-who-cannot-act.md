@@ -32,6 +32,8 @@ The encounter methods below take or finish a member's voluntary verb without ref
 - `RecordEquip` still records the voluntary equipment change the host made, without a second hold check — [`equip.go:130`](https://github.com/KirkDiggler/rpg-toolkit/blob/771f39e3d01247f454b9588b44a70414961cdfd7/rulebooks/dnd5e/encounter/equip.go#L130).
 - Door-specific roll-window recording and liveness have their own paths, separate from `replyDoor`; the named `Unlock` landing checks the hold, but this slice does not add a lock-window precheck — [`rollscene.go:166–194,387–403`](https://github.com/KirkDiggler/rpg-toolkit/blob/771f39e3d01247f454b9588b44a70414961cdfd7/rulebooks/dnd5e/encounter/rollscene.go#L166-L194).
 
+- Named `Unlock` now asks the whole roster, exposing the missing sheet for Keen in the existing door-fact fixture; the fixture supplies Keen's ordinary speed and keeps all audience assertions — [fixture at base](https://github.com/KirkDiggler/rpg-toolkit/blob/771f39e3d01247f454b9588b44a70414961cdfd7/rulebooks/dnd5e/encounter/doorfact_test.go#L125-L146).
+
 ## Mistaken
 
 - The first test fixture fed absolute hex cells to member/prop inputs that wanted authored offsets, putting some positives out of reach; corrected before enforcement so the new cases failed for the missing hold and the controls passed — [slice](https://github.com/KirkDiggler/rpg-project/issues/1760).
