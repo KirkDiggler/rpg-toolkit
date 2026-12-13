@@ -850,9 +850,9 @@ func compileSpeakRow(
 		SpeakOptions:    menu.projectRows(),
 		InteractOptions: menu.projectInteractRows(),
 	}
-	why, unreadable := speakShortfall(menu, sheet, profile)
-	decl.Why = why
-	decl.Available = why == nil
+	availability := speakShortfall(menu, sheet, profile)
+	decl.Why = availability.why
+	decl.Available = availability.why == nil
 
 	targets := make(map[string]targetPreflight, len(menu.targets))
 	for _, candidate := range menu.targets {
@@ -860,12 +860,19 @@ func compileSpeakRow(
 	}
 
 	return compiledOffer{
-		declaration: decl, sheet: sheet, targets: targets, unreadable: unreadable,
+		declaration: decl, sheet: sheet, targets: targets, unreadable: availability.refusal,
 		verb: VerbSpeak, slot: slot, variant: variant,
 	}, nil
 }
 
-// speakShortfall is why the Speak row is not available, or nil when it is —
+// speakAvailability has no shortfall for a usable row, and carries a typed
+// refusal when the reason for an unusable row has one.
+type speakAvailability struct {
+	why     *Shortfall
+	refusal error
+}
+
+// speakShortfall is why the Speak row is not available, or the zero value when it is —
 // the one place the two clocks agree about the ORDER of the three reasons.
 //
 // A PRICE, when there is one, comes first — a member who cannot pay could
@@ -877,26 +884,26 @@ func compileSpeakRow(
 //
 // A hold on speaking comes before either price or audience. The profile is
 // nil on the world clock: the sheet is only asked for the speaking hint.
-func speakShortfall(menu speakMenu, sheet *character.Character, profile *combat.SpendProfile) (*Shortfall, error) {
+func speakShortfall(menu speakMenu, sheet *character.Character, profile *combat.SpendProfile) speakAvailability {
 	if sheet != nil {
 		if held, err := sheet.CannotSpeak(); err == nil && held.CannotSpeak {
 			refusal := &CannotSpeakError{Member: sheet.GetID(), HeldBy: held.Sources}
 			why := heldShortfall(refusal)
-			return &why, refusal
+			return speakAvailability{why: &why, refusal: refusal}
 		}
 	}
 	switch {
 	case sheet != nil && profile != nil && !combat.CanPay(sheet, profile):
 		why := shortfallForPay(sheet, profile, SlotAction)
-		return &why.Shortfall, why.refusal
+		return speakAvailability{why: &why.Shortfall, refusal: why.refusal}
 	case len(menu.lines) > 0:
-		return nil, nil
+		return speakAvailability{}
 	case len(menu.witnesses) == 0:
 		why := Shortfall{Reason: ShortfallNoTargetInReach, Text: "nobody within reach can see you to be spoken to"}
-		return &why, nil
+		return speakAvailability{why: &why}
 	default:
 		why := Shortfall{Reason: ShortfallNoOption, Text: "nothing here has a line for you"}
-		return &why, nil
+		return speakAvailability{why: &why}
 	}
 }
 

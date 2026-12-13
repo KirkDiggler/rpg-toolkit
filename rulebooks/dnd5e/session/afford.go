@@ -1028,7 +1028,7 @@ func (m *Manager) speakRowOnTheWorldClock(
 		Information:     sessionVerbInformation(VerbSpeak),
 	}
 	// No profile: free roam skips the price arm, not the speaking hint.
-	decl.Why, _ = speakShortfall(menu, sheet, nil)
+	decl.Why = speakShortfall(menu, sheet, nil).why
 	decl.Available = decl.Why == nil
 
 	return []Declaration{decl}, nil
