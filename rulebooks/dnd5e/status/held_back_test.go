@@ -13,8 +13,7 @@ import (
 
 // The status words built low are held back from sites until they are released
 // (rpg-project#1697): a caller that does not say it works below the line gets
-// the words, the values and the compiler a site had before this lane's first
-// word.
+// only the words and values released to sites.
 
 const heldBackSentence = `status: not a status this engine can run: %s: "%s" is built in the rules and not yet released to sites`
 
@@ -30,7 +29,7 @@ func cannotLibrary(what string) string {
 	return `{"benefit_sets":{"changes":["change-0"]},"definitions":{"asleep":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"}],"name":"Asleep"}},"parts":{"change-0":{"kind":"cannot","params":{"what":["` + what + `"]}},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}}}}`
 }
 
-// heldBackCases is each of the six held-back words and values: a status
+// heldBackCases is each of the four held-back words and values: a status
 // that writes it, where, and what it compiles to below the line.
 func (s *statusSuite) heldBackCases() []struct {
 	name, id, doc, path, word, library string
@@ -42,9 +41,7 @@ func (s *statusSuite) heldBackCases() []struct {
 	}{
 		{"ends_after_given", "drunk", drunkAfterCoffeeOnlyDoc, "maintenance[0].ends_after_given", "ends_after_given", drunkAfterCoffeeOnlyLibrary, nil},
 		{"turns_halve_when_given", "drunk", drunkHalvesDoc, "maintenance[1].turns_halve_when_given", "turns_halve_when_given", drunkHalvesLibrary, &status.Until{Turns: turns(8)}},
-		{"cannot act", "asleep", s.cannotDoc(`["act"]`), "changes[0].cannot[0]", "act", cannotLibrary("act"), nil},
 		{"cannot notice", "asleep", s.cannotDoc(`["notice"]`), "changes[0].cannot[0]", "notice", cannotLibrary("notice"), nil},
-		{"cannot speak", "asleep", s.cannotDoc(`["speak"]`), "changes[0].cannot[0]", "speak", cannotLibrary("speak"), nil},
 		{"kept_by", "kept", keptOnlyDoc, "kept_by", "kept_by", keptOnlyLibrary, nil},
 	}
 }
@@ -97,8 +94,7 @@ func (s *statusSuite) TestAStatusInReleasedWordsCompilesTheSameWithTheFlagSetOrN
 	s.Contains(string(out.Library), `"save":{"kind":"end_on_save"`)
 }
 
-// 3. WORDS() IS THE TABLE A SITE HAD BEFORE THIS LANE'S FIRST WORD, EXACTLY: the
-// words of rulebooks/dnd5e v0.288.0 (the same table v0.286.8 has), as JSON.
+// 3. WORDS() IS EXACTLY THE CHECKED-IN TABLE of released words, as JSON.
 func (s *statusSuite) TestWordsIsExactlyTheReleasedTable() {
 	raw, err := os.ReadFile("testdata/released_words.json")
 	s.Require().NoError(err)
@@ -141,7 +137,7 @@ func (s *statusSuite) TestAllWordsHoldsTheReleasedTableAndExactlyTheHeldBackMore
 		"maintenance rule turns_halve_when_given", "status kept_by",
 	}, moreRows)
 	s.ElementsMatch([]string{
-		"change cannot=act", "change cannot=notice", "change cannot=speak", "status kept_by=giver",
+		"change cannot=notice", "status kept_by=giver",
 	}, moreValues)
 }
 
@@ -160,9 +156,7 @@ func (s *statusSuite) TestTheHeldBackListIsPinnedExactly() {
 	s.Equal([]status.HeldBack{
 		{Place: status.PlaceMaintenance, Word: "ends_after_given"},
 		{Place: status.PlaceMaintenance, Word: "turns_halve_when_given"},
-		{Place: status.PlaceChange, Word: "cannot", Value: "act"},
 		{Place: status.PlaceChange, Word: "cannot", Value: "notice"},
-		{Place: status.PlaceChange, Word: "cannot", Value: "speak"},
 		{Place: status.PlaceStatus, Word: "kept_by"},
 	}, status.HeldBackWords())
 }

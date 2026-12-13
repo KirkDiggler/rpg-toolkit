@@ -318,6 +318,16 @@
      "Word": "move",
      "Label": "cannot move by its own will",
      "When": null
+    },
+    {
+     "Word": "act",
+     "Label": "cannot act",
+     "When": null
+    },
+    {
+     "Word": "speak",
+     "Label": "cannot speak",
+     "When": null
     }
    ],
    "Holds": "",
