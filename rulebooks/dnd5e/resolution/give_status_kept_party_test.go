@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/events"
-
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
@@ -370,32 +369,203 @@ func (s *GiveStatusTestSuite) TestPartyRefusesWholeForMissingKeeperOrIneligibleR
 	}
 }
 
-func (s *GiveStatusTestSuite) TestPartyRefusesMixedSameIDAfterSingleGiveOrDeparture() {
-	for _, mode := range []status.Again{status.AgainIgnored, status.AgainStartsOver} {
-		s.Run(string(mode), func() {
-			for _, initialParty := range []bool{false, true} {
-				caseName := "one receiver initially"
-				if initialParty {
-					caseName = "second receiver departed"
-				}
-				s.Run(caseName, func() {
-					in := s.keptParty()
-					s.partySheet(in, heroID).HitPoints = 8
-					compiled := s.partyHeals(mode)
-					id := compiled.DefinitionID + ":" + heroID
-					if initialParty {
-						s.giveToParty(in, compiled, id, heroID, companionID)
-						departed := s.departPartyMember(in, companionID)
-						in.Participants = append(in.Participants, Participant{Character: departed.Character})
-					} else {
-						s.giveToPartyMember(in, compiled, heroID)
-					}
-					request := partyGiveInput(in, compiled, id, heroID, companionID)
-					s.requirePartyRefused(request, ErrBadAction, `held by ["`+heroID+`"], not held by ["`+companionID+`"]`)
-					s.Equal(10, s.partySheet(in, heroID).HitPoints)
-					s.Empty(s.heldGivings(s.partySheet(in, companionID)))
-				})
+func (s *GiveStatusTestSuite) TestPartyIgnoresSameIDWhileTheGivingStands() {
+	compiled := s.partyHeals(status.AgainIgnored)
+	const id = "party-ignored"
+	s.Run("newcomer stays out after a fresh group give", func() {
+		in := s.keptParty()
+		s.partySheet(in, heroID).HitPoints = 8
+		first := s.giveToParty(in, compiled, id, heroID, companionID)
+		s.Require().Len(first.Effects, 3, "the fresh giving landed the keeper and both receivers")
+		s.Require().Equal([]keptGiving{{id, conditions.LinkedRecipient}}, s.heldGivings(s.partySheet(in, heroID)))
+		s.Require().Equal([]keptGiving{{id, conditions.LinkedRecipient}}, s.heldGivings(s.partySheet(in, companionID)))
+		before := s.partySheet(in, heroID).Conditions
+		s.ignoredParty(in, compiled, id, []string{bardID, heroID}, []bool{false, true})
+		s.Equal(before, s.partySheet(in, heroID).Conditions)
+		s.Equal(10, s.partySheet(in, heroID).HitPoints)
+		s.Equal([]keptGiving{{id, conditions.LinkedCoordinator}}, s.heldGivings(s.partySheet(in, bardID)))
+		s.Equal([]keptGiving{{id, conditions.LinkedRecipient}}, s.heldGivings(s.partySheet(in, companionID)))
+	})
+	s.Run("returned receiver stays out", func() {
+		in := s.keptParty()
+		s.giveToParty(in, compiled, id, heroID, companionID)
+		left := s.departPartyMember(in, companionID)
+		in.Participants = append(in.Participants, Participant{Character: left.Character})
+		s.ignoredParty(in, compiled, id, []string{companionID, heroID}, []bool{false, true})
+		s.Empty(s.heldGivings(s.partySheet(in, companionID)))
+	})
+	s.Run("keeper of a single giving is not its receiver", func() {
+		in := s.keptParty()
+		s.giveToPartyMember(in, compiled, heroID)
+		s.ignoredParty(in, compiled, compiled.DefinitionID+":"+heroID, []string{bardID, heroID}, []bool{false, true})
+	})
+	s.Run("none requested already held it", func() {
+		in := s.keptParty()
+		s.giveToParty(in, compiled, id, heroID, companionID)
+		s.ignoredParty(in, compiled, id, []string{wolfID, bardID}, []bool{false, false})
+	})
+}
+
+func (s *GiveStatusTestSuite) ignoredParty(in *Input, compiled *status.CompileOutput, id string, members []string, held []bool) {
+	out, err := GiveStatus(s.ctx, partyGiveInput(in, compiled, id, members...))
+	s.Require().NoError(err)
+	s.Require().NotNil(out.Resolved, "the ignored single-member path also returns a Resolved answer")
+	s.Empty(out.Resolved.DirtyCharacters)
+	s.Empty(out.Resolved.DirtyMonsters)
+	s.Empty(out.Resolved.Ended)
+	s.Empty(out.Resolved.ConcentrationBreaks)
+	s.Empty(out.Effects)
+	s.Require().Len(out.Receivers, len(members))
+	for i, answer := range out.Receivers {
+		s.Equal(members[i], answer.Member)
+		s.Equal(held[i], answer.AlreadyHeld)
+		s.Equal(!held[i], answer.NotGivenGivingStands)
+		s.False(answer.StartedOver)
+		s.Empty(answer.WhenGiven)
+	}
+}
+
+func (s *GiveStatusTestSuite) TestPartyStartsOverForTheNewSetWithoutTellingARetainedReceiverItEnded() {
+	for _, concentration := range []bool{false, true} {
+		name := "ordinary keeper"
+		if concentration {
+			name = "concentrating keeper"
+		}
+		s.Run(name, func() {
+			in := s.keptParty()
+			s.partySheet(in, heroID).HitPoints = 6
+			s.partySheet(in, bardID).HitPoints = 3
+			compiled := s.partyHeals(status.AgainStartsOver)
+			if concentration {
+				compiled = s.keptStatus(strings.Replace(concentratesOn("Kept blessing", "wisdom"), `"saves"`, `"attacks"`, 1))
+				compiled.Again = status.AgainStartsOver
+				compiled.WhenGiven = []status.WhenGivenAct{{Kind: status.WhenGivenHeal, Amount: 2}}
 			}
+			const id = "party-restart"
+			first := s.giveToParty(in, compiled, id, heroID, companionID)
+			s.Require().Len(first.Effects, 3)
+			s.Require().Equal(8, s.partySheet(in, heroID).HitPoints)
+			again := s.giveToParty(in, compiled, id, bardID, heroID)
+			s.Empty(again.Resolved.ConcentrationBreaks, "restarting its own giving is not a recast break")
+			s.keptRemovals(again.Resolved.Ended, "Kept blessing", "restarted", companionID)
+			s.Empty(s.heldGivings(s.partySheet(in, companionID)))
+			s.Equal([]keptGiving{{id, conditions.LinkedRecipient}}, s.heldGivings(s.partySheet(in, heroID)))
+			s.ElementsMatch([]keptGiving{{id, conditions.LinkedCoordinator}, {id, conditions.LinkedRecipient}}, s.heldGivings(s.partySheet(in, bardID)))
+			s.Equal(10, s.partySheet(in, heroID).HitPoints, "retained receiver healed once")
+			s.Equal(5, s.partySheet(in, bardID).HitPoints, "newcomer healed once")
+			s.Require().Len(again.Receivers, 2)
+			s.Equal(bardID, again.Receivers[0].Member)
+			s.False(again.Receivers[0].AlreadyHeld)
+			s.False(again.Receivers[0].StartedOver)
+			s.Equal(heroID, again.Receivers[1].Member)
+			s.True(again.Receivers[1].AlreadyHeld)
+			s.True(again.Receivers[1].StartedOver)
+			for _, answer := range again.Receivers {
+				s.Require().NotEmpty(answer.WhenGiven)
+				s.Equal(status.WhenGivenHeal, answer.WhenGiven[0].Kind)
+				s.Equal(2, answer.WhenGiven[0].Applied)
+			}
+			s.Require().Len(again.Effects, 1, "the retained receiver has only the starts-over answer, not a fresh give")
+			s.Equal(bardID, again.Effects[0].RecipientID)
+			s.NotEqual(id, again.Effects[0].Address.SourceID, "the reported application is the new benefit, not the coordinator")
+			if concentration {
+				s.keptBreak(s.keeperTakesDamage(in), compiled, "Kept blessing", conditions.ConcentrationEndedDamage, bardID, heroID)
+			}
+		})
+	}
+}
+
+func (s *GiveStatusTestSuite) TestPartyStartsOverAfterSingleGiveOrDeparture() {
+	for _, fromParty := range []bool{false, true} {
+		name := "one receiver initially"
+		if fromParty {
+			name = "second receiver departed"
+		}
+		s.Run(name, func() {
+			in := s.keptParty()
+			compiled := s.partyHeals(status.AgainStartsOver)
+			id := compiled.DefinitionID + ":" + heroID
+			if fromParty {
+				s.giveToParty(in, compiled, id, heroID, companionID)
+				left := s.departPartyMember(in, companionID)
+				in.Participants = append(in.Participants, Participant{Character: left.Character})
+			} else {
+				s.giveToPartyMember(in, compiled, heroID)
+			}
+			out := s.giveToParty(in, compiled, id, heroID, companionID)
+			s.Empty(out.Resolved.Ended)
+			s.Equal([]keptGiving{{id, conditions.LinkedRecipient}}, s.heldGivings(s.partySheet(in, companionID)))
+			s.Require().Len(out.Receivers, 2)
+			s.True(out.Receivers[0].StartedOver)
+			s.False(out.Receivers[1].AlreadyHeld)
+		})
+	}
+}
+
+func (s *GiveStatusTestSuite) TestPartyStartsOverWithSubsetOfExistingReceivers() {
+	in := s.keptParty()
+	compiled := s.partyHeals(status.AgainStartsOver)
+	const id = "party-subset"
+	s.giveToParty(in, compiled, id, bardID, heroID, companionID)
+	out := s.giveToParty(in, compiled, id, heroID, companionID)
+	// Losing its own benefit must be told even though the keeper still has a
+	// coordinator at a different address on the same sheet.
+	s.keptRemovals(out.Resolved.Ended, "Kept blessing", "restarted", bardID)
+	s.Equal([]keptGiving{{id, conditions.LinkedCoordinator}}, s.heldGivings(s.partySheet(in, bardID)))
+	s.Empty(out.Effects)
+}
+
+// Coverage control: a genuinely new group recasts once and reports the
+// coordinator and both recipient addresses, in request order.
+func (s *GiveStatusTestSuite) TestFreshPartyGivingRecastsOneOlderConcentrationAndReportsEffects() {
+	in := s.keptParty()
+	compiled := s.keptStatus(concentratesOn("Kept prayer", "wisdom"))
+	s.giveToPartyMember(in, compiled, heroID)
+	const id = "party-fresh"
+	out := s.giveToParty(in, compiled, id, companionID, heroID)
+	s.keptBreak(out.Resolved, compiled, "Kept prayer", conditions.ConcentrationEndedRecast, heroID)
+	s.Require().Len(out.Effects, 3)
+	for i, member := range []string{bardID, companionID, heroID} {
+		effect := out.Effects[i]
+		s.Equal(ImposedCondition, effect.Kind)
+		s.Equal("Kept prayer", effect.Description)
+		s.Equal(member, effect.RecipientID)
+		s.Equal(member, effect.Address.MemberID)
+		wantSource := id
+		if i > 0 {
+			wantSource = `["recipient","party-fresh"]`
+		}
+		s.Equal(wantSource, effect.Address.SourceID)
+	}
+}
+
+// Coverage controls for the existing validations and for preserving an old
+// concentration when a different giving is refused.
+func (s *GiveStatusTestSuite) TestInvalidPartyInputDoesNotRecastStandingConcentration() {
+	type invalidRequest struct {
+		name, message string
+		change        func(*GiveStatusInput)
+	}
+	for _, tc := range []invalidRequest{
+		{"both forms", "not both", func(req *GiveStatusInput) { req.Member = heroID }},
+		{"blank", "empty receiver", func(req *GiveStatusInput) { req.Members[1] = " " }},
+		{"holds nothing", "several receivers require a status kept by its giver", func(req *GiveStatusInput) {
+			req.HoldsNothing, req.StatusID, req.Library, req.Name = true, "", nil, "Just a heal"
+		}},
+		{"unhealable", "target cannot receive healing", func(req *GiveStatusInput) { req.Members[1] = wolfID }},
+	} {
+		s.Run(tc.name, func() {
+			in := s.keptParty()
+			compiled := s.keptStatus(concentratesOn("Kept prayer", "wisdom"))
+			oldID := compiled.DefinitionID + ":" + heroID
+			s.giveToPartyMember(in, compiled, heroID)
+			in.Participants[3].Monster.HitPoints = 0
+			req := partyGiveInput(in, compiled, "not-admitted", heroID, companionID)
+			req.WhenGiven = []status.WhenGivenAct{{Kind: status.WhenGivenHeal, Amount: 2}}
+			tc.change(req)
+			s.requirePartyRefused(req, ErrBadAction, tc.message)
+			s.Equal([]keptGiving{{oldID, conditions.LinkedCoordinator}}, s.heldGivings(s.partySheet(in, bardID)))
+			s.Equal([]keptGiving{{oldID, conditions.LinkedRecipient}}, s.heldGivings(s.partySheet(in, heroID)))
 		})
 	}
 }
