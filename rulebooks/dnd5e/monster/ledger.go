@@ -66,11 +66,20 @@ func (m *Monster) writable() *combat.ActionEconomy {
 }
 
 // SlotsLeft reports the per-turn slots remaining, from the account or from a
-// full turn when there is none. It creates nothing and marks nothing.
+// full turn when there is none. It answers zero when the holder cannot act or
+// its held conditions cannot be read. It spends nothing and marks nothing.
 //
 // Implements [combat.Ledger].
 func (m *Monster) SlotsLeft(slot coreCombat.ActionType) int {
-	return m.account().SlotsLeft(slot)
+	left := m.account().SlotsLeft(slot)
+	if left == 0 {
+		return 0
+	}
+	cannot, err := m.CannotAct()
+	if err != nil || cannot.CannotAct {
+		return 0
+	}
+	return left
 }
 
 // SpendSlots debits per-turn slots, creating the account on first write and
@@ -92,11 +101,20 @@ func (m *Monster) SpendSlots(slot coreCombat.ActionType, n int) {
 }
 
 // CapacityLeft reports how much of a keyed capacity remains, from the account
-// or from a full turn when there is none. It creates nothing and marks nothing.
+// or from a full turn when there is none. It answers zero for action-banked
+// capacity when the holder cannot act or its held conditions cannot be read.
+// It spends nothing and marks nothing.
 //
 // Implements [combat.Ledger].
 func (m *Monster) CapacityLeft(key combat.CapacityType) int {
-	return m.account().CapacityLeft(key)
+	left := m.account().CapacityLeft(key)
+	if left != 0 && combat.IsActionBankedCapacity(key) {
+		cannot, err := m.CannotAct()
+		if err != nil || cannot.CannotAct {
+			return 0
+		}
+	}
+	return left
 }
 
 // SpendCapacity debits keyed capacity, creating the account on first write and

@@ -90,6 +90,20 @@ func (s *SheetLedgerTestSuite) loaded() *Character {
 	return char
 }
 
+func (s *SheetLedgerTestSuite) TestSlotsLeftRefusesAnUnreadableHeldCondition() {
+	char := s.loaded()
+	price := &combat.SpendProfile{Slots: map[coreCombat.ActionType]int{coreCombat.ActionStandard: 1}}
+	s.Require().True(combat.CanPay(char, price), "the same character can pay before the unreadable condition")
+
+	// The admission door rejects nameless conditions; inject one to reach the read-side error.
+	char.conditions = append(char.conditions, &anonymousConditionStub{})
+	_, err := char.CannotAct()
+	s.Require().Error(err)
+	s.Zero(char.SlotsLeft(coreCombat.ActionStandard))
+	s.Equal(1, char.GetActionEconomy().ActionsRemaining, "refusal does not spend the action")
+	s.False(char.IsDirty(), "the failed read does not mark the sheet")
+}
+
 // A paid sheet says so. Without this the spend serializes perfectly and is
 // then discarded by the write-back, which is the failure #1087 was filed for.
 func (s *SheetLedgerTestSuite) TestPayingMarksTheSheetDirty() {

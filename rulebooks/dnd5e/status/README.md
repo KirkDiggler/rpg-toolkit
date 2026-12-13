@@ -197,6 +197,13 @@ returns it:
 - the `cannot` values `act`, `notice` and `speak`;
 - the status word `kept_by`.
 
+For `cannot: act`, a member in a fight reports no action, bonus action,
+reaction, or capacity that only an action or bonus action banks, without
+spending any of them. Movement (including feet gained through Dash), the free
+object interaction, and death saves still answer as before. Noticing, speaking,
+and acting outside a fight are not restricted yet, so `act`, `notice`, and
+`speak` all stay held back from sites until those restrictions are enforced.
+
 **What a site sees.** `status.Words()` lists only released words and values. A
 host serves that list to its authoring form (the game server's `GetStatusWords`
 does), so a studio offers only those. `status.Compile` called with
@@ -347,9 +354,13 @@ what to look for, and which story shows it happening.
 
 ## What is not here
 
-- Enforcement of `cannot: act`, `notice` and `speak`. The sheet answers whether
-  each is taken away; nothing above the rules stops an action, hides what is
-  around, or silences a line.
+- Enforcement of `cannot: notice`, `cannot: speak`, and `cannot: act` outside
+  a fight. In a fight, live character and creature sheets and the saved
+  creature sheet enforce `cannot: act` where they say what is left to spend:
+  `SlotsLeft` answers zero for turn slots, and `CapacityLeft` answers zero for
+  capacity only an action or bonus action banks, without changing the economy.
+  Movement, the free object interaction, and death-save capacity still answer
+  as before. All three `cannot` values stay held back from sites.
 - A site setting a count of turns or a saving throw: the session sets only
   `Until.Rounds`.
 - A count of turns on the world's clock or on a table's turns. A count follows

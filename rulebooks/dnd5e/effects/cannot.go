@@ -35,6 +35,7 @@ const (
 	TakenMove Taken = "move"
 	// TakenAct takes away acting: its holder takes no action, bonus action or
 	// reaction of its own. Moving is separate (TakenMove).
+	// In a fight the member enforces it by reporting no slots left to spend.
 	TakenAct Taken = "act"
 	// TakenNotice takes away noticing: its holder perceives nothing of what
 	// happens around it; it neither sees nor hears.
