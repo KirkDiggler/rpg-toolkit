@@ -45,6 +45,8 @@ type actionRoomInput struct {
 	clock       encounter.ClockKind
 	farVendor   bool
 	blindVendor bool
+	teammate    bool
+	concealLock bool
 }
 
 func (s *CannotActSuite) room(in actionRoomInput) actionRoom {
@@ -70,6 +72,9 @@ func (s *CannotActSuite) room(in actionRoomInput) actionRoom {
 	if in.clock == encounter.ClockTurn {
 		members = append(members, encounter.MemberInput{ID: goblin, Kind: encounter.KindMonster, Position: spatial.Position{X: 4, Y: 5}})
 	}
+	if in.teammate {
+		members = append(members, encounter.MemberInput{ID: bob, Kind: encounter.KindPlayer, Position: spatial.Position{X: 3, Y: 3}})
+	}
 	standing := &scriptedParticipation{members: map[encounter.MemberID]encounter.MemberParticipation{
 		actBody:    {Down: true, Turn: encounter.TurnParticipationRemove},
 		actFarBody: {Down: true, Turn: encounter.TurnParticipationRemove},
@@ -92,6 +97,13 @@ func (s *CannotActSuite) room(in actionRoomInput) actionRoom {
 		holdableProp(actToken, "test:props:token", spatial.Position{X: 3, Y: 5}),
 	}
 	setup.CheckResolver = findsNothing{}
+	if in.concealLock {
+		setup.Field.Concealments = []encounter.ConcealmentInput{{
+			ID: "concealed-lock", Doors: []encounter.DoorID{actFirstLock},
+			Checks: []encounter.CheckApproach{{Ability: "investigation", DC: 25}},
+		}}
+		setup.Witness = nobodyPerceives{}
+	}
 	if in.blindVendor {
 		setup.Sight = &sightList{reach: map[encounter.MemberID]int{actVendor: 0}, fallback: 40}
 	}

@@ -11,6 +11,7 @@ Slice [rpg-project#1760](https://github.com/KirkDiggler/rpg-project/issues/1760)
 
 - Out of the paying door's reach, cannot act is refused at the verb's own door before anything is written, on either clock, and a wait is not refused · options: refusing in `spendWorldAction`; refusing a wait; a check in the session where a downed member is refused · because: the world's charge comes after the outcome has landed, nothing charges these verbs in a fight, a wait is a spent round nobody refuses (2026-11-22), and the encounter already refuses a held member's own move and a silenced member's line the same way — [slice](https://github.com/KirkDiggler/rpg-project/issues/1760).
 - Ask the hold once the actor is known, after the probe law and before asking reach, witness, the lock's state or Loot's standing/turn; a checked reply must first be selected by the existing line door · options: after placement, which needs placement split from reach in Unlock and Loot; before the probe · because: no existing refusal moves and the probe law stays first — [slice](https://github.com/KirkDiggler/rpg-project/issues/1760).
+- A roll window's recording, liveness and landing agree on the action hold · options: only the landing asks · because: a window that can be opened and never landed blocks the lock and, where liveness disagrees with landing, the host's settlement — [review](https://github.com/KirkDiggler/rpg-toolkit/pull/3025#issuecomment-7665700877).
 
 ## Found
 
@@ -30,8 +31,6 @@ The encounter methods below take or finish a member's voluntary verb without ref
 - `PassRounds` can pass time for a group standing still — [`relocate.go:355`](https://github.com/KirkDiggler/rpg-toolkit/blob/771f39e3d01247f454b9588b44a70414961cdfd7/rulebooks/dnd5e/encounter/relocate.go#L355).
 - `RecordRest` still records the voluntary rest the host resolved, without a second hold check — [`rest.go:188`](https://github.com/KirkDiggler/rpg-toolkit/blob/771f39e3d01247f454b9588b44a70414961cdfd7/rulebooks/dnd5e/encounter/rest.go#L188).
 - `RecordEquip` still records the voluntary equipment change the host made, without a second hold check — [`equip.go:130`](https://github.com/KirkDiggler/rpg-toolkit/blob/771f39e3d01247f454b9588b44a70414961cdfd7/rulebooks/dnd5e/encounter/equip.go#L130).
-- Door-specific roll-window recording and liveness have their own paths, separate from `replyDoor`; the named `Unlock` landing checks the hold, but this slice does not add a lock-window precheck — [`rollscene.go:166–194,387–403`](https://github.com/KirkDiggler/rpg-toolkit/blob/771f39e3d01247f454b9588b44a70414961cdfd7/rulebooks/dnd5e/encounter/rollscene.go#L166-L194).
-
 - Named `Unlock` now asks the whole roster, exposing the missing sheet for Keen in the existing door-fact fixture; the fixture supplies Keen's ordinary speed and keeps all audience assertions — [fixture at base](https://github.com/KirkDiggler/rpg-toolkit/blob/771f39e3d01247f454b9588b44a70414961cdfd7/rulebooks/dnd5e/encounter/doorfact_test.go#L125-L146).
 
 ## Mistaken

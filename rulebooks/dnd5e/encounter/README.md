@@ -112,8 +112,9 @@ creature before anything is written if the target is down or either member's
 sheet says it cannot speak, and `OptionsFor` offers no lines in those cases.
 A sheet that says a member cannot act instead stops that member at `Unlock`,
 `Loot`, world `Interact`, and rolled lines or prop options, on either clock and
-before any outcome lands. Plain options and `Wait` do not ask that fact, and
-the offers themselves are unchanged.
+before any outcome lands. A lock's roll window checks the same hold when it
+opens, continues, or is checked for liveness. Plain options and `Wait` do not
+ask that fact, and the offers themselves are unchanged.
 
 ```yaml
 options:
