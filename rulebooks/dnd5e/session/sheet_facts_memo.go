@@ -89,5 +89,6 @@ func copyFacts(facts encounter.SheetFacts) encounter.SheetFacts {
 	facts.CannotMove = slices.Clone(facts.CannotMove)
 	facts.CannotSpeak = slices.Clone(facts.CannotSpeak)
 	facts.CannotAct = slices.Clone(facts.CannotAct)
+	facts.CannotNotice = slices.Clone(facts.CannotNotice)
 	return facts
 }
