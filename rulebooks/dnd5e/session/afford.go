@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 
@@ -838,7 +839,8 @@ func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, _
 		}
 	}
 
-	for key, amount := range profile.Capacity {
+	for _, key := range slices.Sorted(maps.Keys(profile.Capacity)) {
+		amount := profile.Capacity[key]
 		if left := sheet.CapacityLeft(key); left < amount {
 			if combat.IsActionBankedCapacity(key) {
 				if refusal := wordActShortfall(sheet); refusal != nil {
@@ -880,8 +882,8 @@ func shortfallForPay(sheet *character.Character, profile *combat.SpendProfile, _
 			}}
 		}
 	}
-	for key, amount := range profile.Requires {
-		if combat.IsActionBankedCapacity(key) && sheet.CapacityLeft(key) < amount {
+	for _, key := range slices.Sorted(maps.Keys(profile.Requires)) {
+		if combat.IsActionBankedCapacity(key) && sheet.CapacityLeft(key) < profile.Requires[key] {
 			if refusal := wordActShortfall(sheet); refusal != nil {
 				return payShortfall{Shortfall: heldShortfall(refusal), refusal: refusal}
 			}
@@ -1020,15 +1022,27 @@ func (m *Manager) speakRowOnTheWorldClock(
 	if err != nil {
 		return nil, err
 	}
+	menu, speechHold := menu.forSpeaker(sheet)
+	var checkedHold *Shortfall
+	if sheet != nil && slices.ContainsFunc(menu.lines, func(line speakLine) bool { return line.option.Checked() }) {
+		// The world clock charges no turn slot, but the encounter still
+		// refuses checked options when their actor cannot act.
+		if refusal := wordActShortfall(sheet); refusal != nil {
+			why := heldShortfall(refusal)
+			checkedHold = &why
+		}
+	}
 	decl := Declaration{
 		Verb: VerbSpeak, Slot: SlotNone, ID: id,
 		TargetKind: TargetMember, Candidates: projectCandidates(menu.targets),
-		SpeakOptions:    menu.projectRows(),
-		InteractOptions: menu.projectInteractRows(),
+		SpeakOptions:    menu.projectRows(checkedHold),
+		InteractOptions: menu.projectInteractRows(checkedHold),
 		Information:     sessionVerbInformation(VerbSpeak),
 	}
-	// No profile: free roam skips the price arm, not the speaking hint.
-	decl.Why = speakShortfall(menu, sheet, nil).why
+	decl.Why = speakShortfall(menu, sheet, nil, speechHold).why
+	if checkedHold != nil && !slices.ContainsFunc(menu.lines, func(line speakLine) bool { return !line.option.Checked() }) {
+		decl.Why = checkedHold
+	}
 	decl.Available = decl.Why == nil
 
 	return []Declaration{decl}, nil

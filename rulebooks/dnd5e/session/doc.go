@@ -290,9 +290,11 @@
 // The sheet seam supplies what holds a character or monster from moving,
 // speaking, or acting to the encounter. The encounter owns its verb doors;
 // the sheet's ledger owns payment. The session words these existing refusals
-// for the caller and uses the same sentence in unavailable offers. A creature
-// known to be unable to speak is not suggested as a listener. An unreadable
-// hold is not a reason to omit it: the offer is a hint and the door decides.
+// for the caller and uses the same sentence in unavailable offers. A hold on
+// speaking removes creature choices, not prop options. Checked prop options
+// can be refused by a hold on acting. A creature known to be unable to speak
+// is not suggested as a listener. An unreadable hold is not a reason to omit
+// it: the offer is a hint and the door decides.
 //
 // # Permitted prop presentation
 //

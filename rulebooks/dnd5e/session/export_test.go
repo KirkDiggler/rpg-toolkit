@@ -53,10 +53,10 @@ func FamilyOfBeatForTest(beat string) (family Family, mapped, recordOnlyBeat boo
 	return family, mapped, recordOnly[beat]
 }
 
-// SpeakMenuForTest counts lines for the benchmark that measures the menu
-// apart from loading stored sheets.
-func SpeakMenuForTest(enc *encounter.Encounter, member string) (int, error) {
-	menu, err := readSpeakMenu(context.Background(), enc, nil, member, nil)
+// SpeakMenuForTest counts lines on an already-loaded world, including the
+// same stored monster hold hints as Afford.
+func SpeakMenuForTest(enc *encounter.Encounter, data *SessionData, member string) (int, error) {
+	menu, err := readSpeakMenu(context.Background(), enc, data, member, nil)
 	return len(menu.lines), err
 }
 

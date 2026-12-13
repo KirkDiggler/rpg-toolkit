@@ -808,11 +808,12 @@ func buildMoveOffer(session, member string, sheet *character.Character) (compile
 func buildSpeakOffers(
 	menu speakMenu, session, member string, sheet *character.Character,
 ) ([]compiledOffer, error) {
+	menu, speechHold := menu.forSpeaker(sheet)
 	plain, checked := menu.byPrice()
 
 	var out []compiledOffer
 	if len(plain.lines) > 0 {
-		free, err := compileSpeakRow(plain, session, member, sheet, SlotNone, nil)
+		free, err := compileSpeakRow(plain, session, member, sheet, SlotNone, nil, speechHold)
 		if err != nil {
 			return nil, err
 		}
@@ -823,7 +824,7 @@ func buildSpeakOffers(
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", ErrBadCost, err)
 		}
-		action, err := compileSpeakRow(checked, session, member, sheet, SlotAction, profile)
+		action, err := compileSpeakRow(checked, session, member, sheet, SlotAction, profile, speechHold)
 		if err != nil {
 			return nil, err
 		}
@@ -837,7 +838,7 @@ func buildSpeakOffers(
 // the price arm ([speakShortfall]).
 func compileSpeakRow(
 	menu speakMenu, session, member string, sheet *character.Character,
-	slot Slot, profile *combat.SpendProfile,
+	slot Slot, profile *combat.SpendProfile, speechHold *CannotSpeakError,
 ) (compiledOffer, error) {
 	id, variant, err := selectorIDFor(session, member, VerbSpeak, slot, nil, nil, "", "")
 	if err != nil {
@@ -847,10 +848,10 @@ func compileSpeakRow(
 	decl := Declaration{
 		Verb: VerbSpeak, Slot: slot, ID: id,
 		TargetKind: TargetMember, Candidates: projectCandidates(menu.targets),
-		SpeakOptions:    menu.projectRows(),
-		InteractOptions: menu.projectInteractRows(),
+		SpeakOptions:    menu.projectRows(nil),
+		InteractOptions: menu.projectInteractRows(nil),
 	}
-	availability := speakShortfall(menu, sheet, profile)
+	availability := speakShortfall(menu, sheet, profile, speechHold)
 	decl.Why = availability.why
 	decl.Available = availability.why == nil
 
@@ -882,17 +883,15 @@ type speakAvailability struct {
 // second would answer a question the player has not reached yet. Otherwise a
 // menu with nothing on it is [ShortfallNoOption].
 //
-// A hold on speaking comes before either price or audience. The profile is
-// nil on the world clock: the sheet is only asked for the speaking hint.
-func speakShortfall(menu speakMenu, sheet *character.Character, profile *combat.SpendProfile) speakAvailability {
-	if sheet != nil {
-		if held, err := sheet.CannotSpeak(); err == nil && held.CannotSpeak {
-			refusal := &CannotSpeakError{Member: sheet.GetID(), HeldBy: held.Sources}
-			why := heldShortfall(refusal)
-			return speakAvailability{why: &why, refusal: refusal}
-		}
-	}
+// The speaking hold explains an empty menu, not a price the remaining
+// options have to pay. A nil profile has no turn price.
+func speakShortfall(
+	menu speakMenu, sheet *character.Character, profile *combat.SpendProfile, speechHold *CannotSpeakError,
+) speakAvailability {
 	switch {
+	case len(menu.lines) == 0 && speechHold != nil:
+		why := heldShortfall(speechHold)
+		return speakAvailability{why: &why, refusal: speechHold}
 	case sheet != nil && profile != nil && !combat.CanPay(sheet, profile):
 		why := shortfallForPay(sheet, profile, SlotAction)
 		return speakAvailability{why: &why.Shortfall, refusal: why.refusal}
@@ -929,26 +928,54 @@ type speakLine struct {
 	option encounter.OfferedOption
 }
 
+// forSpeaker keeps prop options even when the member cannot address a creature.
+// The hold only explains a row if there is nothing left to offer.
+func (m speakMenu) forSpeaker(sheet *character.Character) (speakMenu, *CannotSpeakError) {
+	if sheet != nil {
+		if held, err := sheet.CannotSpeak(); err == nil && held.CannotSpeak {
+			props := speakMenu{witnesses: m.witnesses}
+			for _, line := range m.lines {
+				if line.prop != "" {
+					props.lines = append(props.lines, line)
+				}
+			}
+			return props, &CannotSpeakError{Member: sheet.GetID(), HeldBy: held.Sources}
+		}
+	}
+	return m, nil
+}
+
+// checkWhy marks a checked world-clock option on a row that can also hold
+// plain options. On the turn clock the declaration itself carries the price.
+func (l speakLine) checkWhy(checkedHold *Shortfall) *Shortfall {
+	if l.option.Checked() && checkedHold != nil {
+		why := *checkedHold
+		return &why
+	}
+	return nil
+}
+
 // projectRows is the menu as the seam's exported rows. Non-nil, so a row
 // with nothing on it says so with an empty list.
 //
-// EVERY LISTED LINE IS AVAILABLE, with the revision the composition says,
-// and this seam never recomputes it. A line whose `requires` the speaker does
+// A listed line keeps the revision the composition says; this seam never
+// recomputes it. A line whose `requires` the speaker does
 // not meet is not listed at all — listing it unavailable would confirm a line
 // the author hid behind a fact (R9) — and a creature that cannot see the
-// speaker is not a target. Whether the speaker can pay is the declaration's
-// gate, not the line's.
-func (m speakMenu) projectRows() []SpeakOptionRow {
+// speaker is not a target. On the world clock a checked option can have a
+// hold of its own while the plain options are still usable.
+func (m speakMenu) projectRows(checkedHold *Shortfall) []SpeakOptionRow {
 	out := make([]SpeakOptionRow, 0, len(m.lines))
 	for _, l := range m.lines {
 		if l.option.Does() {
 			continue // a thing to do rides [speakMenu.projectInteractRows]
 		}
+		why := l.checkWhy(checkedHold)
 		row := SpeakOptionRow{
 			Target: l.target, Prop: l.prop,
 			OptionID: l.option.ID, Line: l.option.Say,
-			Available: true,
-			Revision:  l.option.Revision,
+			Available: why == nil, Why: why,
+			Revision: l.option.Revision,
 		}
 		out = append(out, row)
 	}
@@ -959,16 +986,17 @@ func (m speakMenu) projectRows() []SpeakOptionRow {
 // prop option whose kind is to do, as the composition offered it — the
 // probe law and the revision all its own —
 // in the menu's order, and nothing a line is. Nil when there are none.
-func (m speakMenu) projectInteractRows() []InteractOptionRow {
+func (m speakMenu) projectInteractRows(checkedHold *Shortfall) []InteractOptionRow {
 	var out []InteractOptionRow
 	for _, l := range m.lines {
 		if !l.option.Does() {
 			continue
 		}
+		why := l.checkWhy(checkedHold)
 		row := InteractOptionRow{
 			Prop: l.prop, OptionID: l.option.ID, Do: l.option.Do,
-			Available: true,
-			Revision:  l.option.Revision,
+			Available: why == nil, Why: why,
+			Revision: l.option.Revision,
 		}
 		out = append(out, row)
 	}

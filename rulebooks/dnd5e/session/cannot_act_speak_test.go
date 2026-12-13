@@ -26,9 +26,11 @@ const (
 )
 
 type sleepScene struct {
-	t     *testing.T
-	mgr   *session.Manager
-	chars *fakeCharacters
+	t          *testing.T
+	mgr        *session.Manager
+	chars      *fakeCharacters
+	sessions   *fakeSessions
+	encounters *fakeEncounters
 }
 
 // newSleepScene leaves each test beside the same cook, lock and fallen guard.
@@ -82,7 +84,7 @@ func newSleepSceneWithDriver(t *testing.T, actor *character.Data, fight bool, dr
 	if fight {
 		authorTurnClock(t, encounters, "sess", []string{"alice", "cleric"}, 0)
 	}
-	return &sleepScene{t: t, mgr: mgr, chars: chars}
+	return &sleepScene{t: t, mgr: mgr, chars: chars, sessions: sessions, encounters: encounters}
 }
 
 func (s *sleepScene) speak(id string) error {
@@ -146,12 +148,22 @@ func (s *sleepScene) refusesWithoutWriting(check func(error), call func() error)
 	s.t.Helper()
 	before, err := copyOf(s.chars.byID["alice"])
 	require.NoError(s.t, err)
+	sessionBefore, err := copyOf(s.sessions.byID["sess"])
+	require.NoError(s.t, err)
+	worldBefore, err := copyOf(s.encounters.byID[sessionBefore.Encounter])
+	require.NoError(s.t, err)
 	seq := lastSeq(storyBeats(s.t, s.mgr, "sess", "alice"))
 	check(call())
 	require.Equal(s.t, seq, lastSeq(storyBeats(s.t, s.mgr, "sess", "alice")), "no row written")
 	after, err := copyOf(s.chars.byID["alice"])
 	require.NoError(s.t, err)
 	require.Equal(s.t, before, after, "nothing spent on the saved sheet")
+	sessionAfter, err := copyOf(s.sessions.byID["sess"])
+	require.NoError(s.t, err)
+	require.Equal(s.t, sessionBefore, sessionAfter, "the guard and other saved session state are untouched")
+	worldAfter, err := copyOf(s.encounters.byID[sessionBefore.Encounter])
+	require.NoError(s.t, err)
+	require.Equal(s.t, worldBefore, worldAfter, "no encounter state, clock or record changed")
 }
 
 func assertCannotAct(t *testing.T, err error) {
@@ -447,8 +459,11 @@ func TestAsleepGuardTurnAndReactionControls(t *testing.T) {
 		return s
 	}
 	t.Run("turn and recovery", func(t *testing.T) {
-		pass := func(s *sleepScene) []witnessed {
+		pass := func(s *sleepScene, round int) []witnessed {
 			t.Helper()
+			turn, err := s.mgr.Turn(ctx, &session.TurnInput{Session: "sess", Member: "alice"})
+			require.NoError(t, err)
+			require.Equal(t, round, turn.Round)
 			before := len(storyBeats(t, s.mgr, "sess", "alice"))
 			out, err := s.mgr.EndTurn(ctx, &session.EndTurnInput{Session: "sess", Member: "alice", DeclarationID: currentEndTurnID(t, s.mgr, "sess", "alice")})
 			require.NoError(t, err)
@@ -460,12 +475,11 @@ func TestAsleepGuardTurnAndReactionControls(t *testing.T) {
 			return beatsNamed(storyBeats(t, s.mgr, "sess", "alice")[before:], string(encounter.OutcomeStruck), string(encounter.OutcomeMissed))
 		}
 		positive := setup(t, false)
-		require.NotEmpty(t, pass(positive), "the same guard attacks when awake")
+		require.NotEmpty(t, pass(positive, 1), "the same guard attacks when awake")
 		s := setup(t, true)
-		require.Empty(t, pass(s), "the held guard ends its turn without attacking")
-		if len(pass(s)) == 0 {
-			require.NotEmpty(t, pass(s), "the guard attacks again after the authored duration")
-		}
+		require.Empty(t, pass(s, 1), "the held guard ends its first turn without attacking")
+		require.Empty(t, pass(s, 2), "its second turn still passes")
+		require.NotEmpty(t, pass(s, 3), "the guard attacks on round three, after the authored duration")
 	})
 	t.Run("reaction", func(t *testing.T) {
 		walk := func(s *sleepScene) []witnessed {
