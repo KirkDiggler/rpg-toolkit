@@ -8,8 +8,9 @@
 // # What is stored, and what is worked out
 //
 // An effect is stored only when something in play put it there: a spell, a
-// status an author gave, a feature a level granted. It lives on the sheet,
-// is saved with it, can end, and shows as something the creature has.
+// status an author gave, a feature a level granted. Its record lives on the
+// sheet, is saved with it, and can end. A sheet can also carry a record that
+// only keeps a giving for someone else.
 //
 // What follows from what a creature IS — Dexterity adding its modifier to
 // initiative, for every creature, always — is not stored. It is a rule,
@@ -27,10 +28,17 @@
 // A status given is one giving: the giving's own record, which carries what
 // ends it, and one record per receiver, which carries what it changes. Both
 // are a [LinkedCondition], with the role LinkedCoordinator or LinkedRecipient.
-// [BindDefinition] says who holds which: the giver for a status kept up by its
-// giver, the receiver otherwise. [DescribeCondition] reads a held record back
-// in words. The rulebook's Blessed, Baned and Poisoned are written in Go from
-// the same parts an author's words compile to.
+// [BindDefinition] puts the giving's record on the giver for a status kept up
+// by its giver, and on the receiver otherwise. Each receiver has its own
+// separate record, even for a mark that changes nothing.
+//
+// [LinkedCondition.IsHeldByHolder] is true for the receiver's record and false
+// for the giving's record. After [LoadJSON], a caller can ask through the
+// optional events.ConditionHoldingProvider without learning the record's role.
+// A condition that does not answer, such as Prone, is held by its holder.
+// [DescribeCondition] reads either record back in words. The rulebook's
+// Blessed, Baned and Poisoned are written in Go from the same parts an author's
+// words compile to; their linked recipient records answer true.
 //
 // docs/architecture/components/rulebook-dnd5e-status-effects.md follows one
 // status from its words to its ending.
