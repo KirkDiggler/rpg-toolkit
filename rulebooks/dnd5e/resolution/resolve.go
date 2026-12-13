@@ -509,6 +509,10 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 
 	if giving, ok := outcome.(GiveStatusOutcome); ok {
 		breaks.facts = giving.withoutRestartBreak(breaks.facts)
+		if machine, ok := in.Machine.(*giveStatusMachine); ok {
+			machine.finishReceivers(cast, &giving)
+			outcome = giving
+		}
 	}
 
 	// The areas this interaction opens and closes, reported for the host to

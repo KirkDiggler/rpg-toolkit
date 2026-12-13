@@ -48,7 +48,7 @@ func (s *GiveStatusTestSuite) TestPartyRestartsForAWhollyDifferentSet() {
 	s.Equal([]GiveStatusReceiverOutcome{
 		{Member: bardID, WhenGiven: partyHealingActions(9, 9)},
 		{Member: wolfID, WhenGiven: partyHealingActions(11, 11)},
-	}, out.Receivers)
+	}, withoutReceiverAddresses(out.Receivers))
 	s.Require().Len(out.Effects, 2)
 	s.Equal(bardID, out.Effects[0].RecipientID)
 	s.Equal(wolfID, out.Effects[1].RecipientID)
@@ -100,7 +100,7 @@ func (s *GiveStatusTestSuite) TestPartyRepeatWithZeroAgainIgnoresTheNewcomer() {
 	s.Require().NoError(err)
 	s.Equal([]GiveStatusReceiverOutcome{
 		{Member: bardID, NotGivenGivingStands: true}, {Member: heroID, AlreadyHeld: true},
-	}, out.Receivers)
+	}, withoutReceiverAddresses(out.Receivers))
 	s.singleRepeatWritesNothing(out)
 }
 

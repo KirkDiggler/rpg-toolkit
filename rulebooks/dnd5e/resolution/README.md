@@ -82,6 +82,20 @@ Each save asks its recipient's current condition owner for contributions when
 that save executes. Descriptions are never cached during whole-cast preflight,
 so a recast cannot apply a contribution from the concentration it just ended.
 
+## Giving statuses
+
+`GiveStatus` returns a receipt per receiver in `GiveStatusOutput.Receivers`.
+To tell a giving, read the receipt's `Address` from that list, not from
+`Effects`. The address names the held record after the interaction: the
+receiver's benefit for a giver-kept status (including when the giver receives
+it), or the receiver's application coordinator for an ordinary status.
+
+An ignored repeat that is already held and a restart both carry this address
+without requiring a fresh effect. `NotGivenGivingStands` and a status that
+holds nothing have a zero address; an omitted receiver has no receipt.
+`Effects` still describes delivery, not the records that simply stood or were
+renewed.
+
 ## Strike
 
 Strike interprets `Definition.Attack`:

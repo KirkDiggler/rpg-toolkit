@@ -87,7 +87,7 @@ func partyHealingActions(before, after int) []WhenGivenDone {
 
 func (s *GiveStatusTestSuite) singleStatusAnswer(out *GiveStatusOutput, want GiveStatusReceiverOutcome) {
 	s.Require().NotNil(out.Resolved)
-	s.Equal([]GiveStatusReceiverOutcome{want}, out.Receivers)
+	s.Equal([]GiveStatusReceiverOutcome{want}, withoutReceiverAddresses(out.Receivers))
 	s.Equal(want.AlreadyHeld, out.AlreadyHeld, "the legacy flag still means receipt")
 	s.Equal(want.StartedOver, out.StartedOver)
 	s.Equal(want.WhenGiven, out.WhenGiven)

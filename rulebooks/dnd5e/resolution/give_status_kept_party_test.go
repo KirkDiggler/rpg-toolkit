@@ -253,7 +253,7 @@ func (s *GiveStatusTestSuite) TestPartyInputWithOneMemberKeepsTheOrdinaryGiving(
 	out := s.giveToParty(in, compiled, "one-member-list", heroID)
 	s.Equal([]keptGiving{{"one-member-list", conditions.LinkedCoordinator}, {"one-member-list", conditions.LinkedRecipient}}, s.heldGivings(s.partySheet(in, heroID)))
 	s.Empty(s.heldGivings(s.partySheet(in, bardID)))
-	s.Equal([]GiveStatusReceiverOutcome{{Member: heroID, WhenGiven: out.WhenGiven}}, out.Receivers)
+	s.Equal([]GiveStatusReceiverOutcome{{Member: heroID, WhenGiven: out.WhenGiven}}, withoutReceiverAddresses(out.Receivers))
 }
 
 func (s *GiveStatusTestSuite) TestPartyStatusNotKeptByGiverIsRefused() {
@@ -290,7 +290,7 @@ func (s *GiveStatusTestSuite) TestPartyAgainAnswersAndActsPerReceiverInRequestOr
 			s.Equal([]GiveStatusReceiverOutcome{
 				{Member: companionID, WhenGiven: acts(13, 14)},
 				{Member: heroID, WhenGiven: acts(8, 10)},
-			}, first.Receivers)
+			}, withoutReceiverAddresses(first.Receivers))
 			s.Equal(10, s.partySheet(in, heroID).HitPoints)
 			s.Equal(14, s.partySheet(in, companionID).HitPoints)
 			before := s.partySheet(in, bardID).Conditions
@@ -307,7 +307,7 @@ func (s *GiveStatusTestSuite) TestPartyAgainAnswersAndActsPerReceiverInRequestOr
 				s.Empty(again.Resolved.DirtyCharacters)
 				s.Equal(10, s.partySheet(in, heroID).HitPoints)
 			}
-			s.Equal(want, again.Receivers)
+			s.Equal(want, withoutReceiverAddresses(again.Receivers))
 		})
 	}
 }
@@ -498,7 +498,7 @@ func (s *GiveStatusTestSuite) TestPartyStartsOverAfterSingleGiveOrDeparture() {
 			s.Equal([]GiveStatusReceiverOutcome{
 				{Member: heroID, AlreadyHeld: true, StartedOver: true, WhenGiven: partyHealingActions(14, 14)},
 				{Member: companionID, WhenGiven: partyHealingActions(14, 14)},
-			}, out.Receivers)
+			}, withoutReceiverAddresses(out.Receivers))
 			s.Require().Len(out.Effects, 1)
 			s.Equal(ImposedCondition, out.Effects[0].Kind)
 			s.Equal(companionID, out.Effects[0].RecipientID)
@@ -523,7 +523,7 @@ func (s *GiveStatusTestSuite) TestPartyStartsOverWithSubsetOfExistingReceivers()
 	s.Equal([]GiveStatusReceiverOutcome{
 		{Member: heroID, AlreadyHeld: true, StartedOver: true, WhenGiven: partyHealingActions(14, 14)},
 		{Member: companionID, AlreadyHeld: true, StartedOver: true, WhenGiven: partyHealingActions(14, 14)},
-	}, out.Receivers)
+	}, withoutReceiverAddresses(out.Receivers))
 	for _, answer := range out.Receivers {
 		s.False(answer.NotGivenGivingStands)
 	}

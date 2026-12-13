@@ -193,6 +193,14 @@ func (GiveStatusOutcome) isOutcome() {}
 // GiveStatusReceiverOutcome reports one requested member's answer and acts.
 // Effects are on the giving, with each effect naming its own recipient.
 type GiveStatusReceiverOutcome struct {
+	// Address is the record a telling names for this receiver, as held after
+	// the give. For a status kept by its giver it is the receiver's benefit
+	// (the recipient record), even when the receiver is the giver. For an
+	// ordinary status it is the receiver's coordinator, whose source is the
+	// application ID, so its giving and ending still name the same record.
+	// It is zero for NotGivenGivingStands or a status that holds nothing.
+	Address dnd5eEvents.ConditionAddress
+
 	Member      string
 	AlreadyHeld bool
 	StartedOver bool
@@ -206,7 +214,9 @@ type GiveStatusReceiverOutcome struct {
 // GiveStatusOutput is the give's answer and the interaction that produced it.
 type GiveStatusOutput struct {
 	// Receivers reports one answer for Member or one per Members entry, in
-	// request order. For a status kept by its giver, read these answers even
+	// request order. A caller telling the giving reads each answer's Address
+	// here, not from Effects: an address can stand without a fresh delivery.
+	// For a status kept by its giver, read these answers even
 	// for one receiver: false AlreadyHeld, false StartedOver and nil WhenGiven
 	// with NotGivenGivingStands means not given, not a fresh delivery.
 	Receivers []GiveStatusReceiverOutcome
@@ -293,14 +303,6 @@ func GiveStatus(ctx context.Context, in *GiveStatusInput) (*GiveStatusOutput, er
 		return nil, fmt.Errorf("%w: giving %q produced %T", ErrBadStep, in.refusalName(), out.Outcome)
 	}
 
-	if len(in.Members) <= 1 {
-		member := in.Member
-		if len(in.Members) == 1 {
-			member = in.Members[0]
-		}
-		outcome.projectSingleReceiver(member)
-		out.Outcome = outcome
-	}
 	return &GiveStatusOutput{
 		Receivers: outcome.Receivers, AlreadyHeld: outcome.AlreadyHeld, StartedOver: outcome.StartedOver,
 		Effects: outcome.Effects, WhenGiven: outcome.WhenGiven, Resolved: out,
@@ -324,6 +326,7 @@ func (out *GiveStatusOutcome) projectSingleReceiver(member string) {
 type giveStatusMachine struct {
 	in          *GiveStatusInput
 	definitions *conditions.CompiledDefinitions
+	receiptRole conditions.LinkedRole
 }
 
 // newGiveStatus validates the give and compiles the library before any
@@ -389,7 +392,18 @@ func newGiveStatus(in *GiveStatusInput) (Machine, error) {
 		return nil, fmt.Errorf("%w: %w", ErrUnknownStatus, err)
 	}
 
-	return &giveStatusMachine{in: in, definitions: compiled.Definitions}, nil
+	// A bound coordinator ID cannot distinguish the two authored roles on a
+	// self-give. Read the role once from the already validated library, not
+	// from the shape of a stored address or the receiver's relation to the giver.
+	var library conditions.DefinitionLibrary
+	if err := json.Unmarshal(in.Library, &library); err != nil {
+		return nil, fmt.Errorf("%w: read status coordinator role: %w", ErrBadStatusLibrary, err)
+	}
+	role := conditions.LinkedCoordinator
+	if library.Definitions[in.StatusID].Coordinator == conditions.DefinitionUser {
+		role = conditions.LinkedRecipient
+	}
+	return &giveStatusMachine{in: in, definitions: compiled.Definitions, receiptRole: role}, nil
 }
 
 // Start checks the member, answers a repeated give, and otherwise prepares
