@@ -152,6 +152,17 @@ type SheetFacts struct {
 	// is refused (ErrInvalidData): a hold nobody can name cannot be told.
 	CannotMove []string
 
+	// CannotSpeak names what holds this member so that it cannot speak: the
+	// display names in the sheet's order. Empty means the member may speak.
+	// The encounter asks the sheet anew and carries the names verbatim into
+	// the refusal without interpreting them (C1). A blank name is invalid
+	// ([ErrInvalidData]).
+	//
+	// A hold refuses the member's line to a creature and a line addressed to
+	// the member, and neither is offered. It does not affect prop options or
+	// their use, a creature's own speech (including hails), or witnessing.
+	CannotSpeak []string
+
 	// Statuses are the ids of the site statuses this member holds, each as
 	// written in its site's `statuses:`, empty when it holds none
 	// (rpg-project#1561). The host fills it from the member's own record, each
@@ -361,9 +372,10 @@ func (e *Encounter) sheetOf(id MemberID) (SheetFacts, error) {
 
 // validateSheetFacts refuses a negative speed, a negative passive Perception, a
 // negative watch reset distance, a watch arc outside 0–360, a negative action
-// range, a half-named [SheetFacts.BonusDisengage] and a blank
-// [SheetFacts.CannotMove] name or [SheetFacts.Statuses] id, a negative count of what is left of a turn, and
-// an ability with no word or no name or a word listed twice.
+// range, a half-named [SheetFacts.BonusDisengage], a blank [SheetFacts.CannotMove]
+// or [SheetFacts.CannotSpeak] name or [SheetFacts.Statuses] id, a negative count
+// of what is left of a turn, and an ability with no word or no name or a word
+// listed twice.
 func validateSheetFacts(facts SheetFacts) error {
 	if t := facts.Turn; t != nil && (t.ActionsLeft < 0 || t.BonusActionsLeft < 0) {
 		return fmt.Errorf("turn left %d actions and %d bonus actions: a count is negative",
@@ -410,6 +422,11 @@ func validateSheetFacts(facts SheetFacts) error {
 	for _, name := range facts.CannotMove {
 		if strings.TrimSpace(name) == "" {
 			return fmt.Errorf("cannot move names a hold with no name")
+		}
+	}
+	for _, name := range facts.CannotSpeak {
+		if strings.TrimSpace(name) == "" {
+			return fmt.Errorf("cannot speak names a hold with no name")
 		}
 	}
 	for _, id := range facts.Statuses {
