@@ -65,8 +65,8 @@ word. It is the giver's number; see [The giver's numbers](#the-givers-numbers).
 
 The story is [`asleep_composed.txt`](testdata/stories/asleep_composed.txt); the
 words are the constants `asleepComposed` and `shaken` in
-[`ends_on_damaged_stories_test.go`](ends_on_damaged_stories_test.go). This rules
-fixture includes `notice`, which a site must omit.
+[`ends_on_damaged_stories_test.go`](ends_on_damaged_stories_test.go). All four
+`cannot` values in the fixture are released.
 
 ```yaml
 statuses:
@@ -145,8 +145,7 @@ in `status`; words inside a `changes` entry are in `change`; and so on.
 | `damage` (a number) | change | kind `damage_bonus` ([`payload_parts.go`](../effects/payload_parts.go)) | released |
 | `max_hit_points` (a number) | change | kind `hit_point_maximum` ([`held_bonus.go`](../effects/held_bonus.go)) | released |
 | `initiative` (a number) | change | kind `initiative_bonus` ([`held_bonus.go`](../effects/held_bonus.go)) | released |
-| `cannot` values `move`, `act`, `speak` | change | kind `cannot` ([`cannot.go`](../effects/cannot.go)) | released |
-| `cannot` value `notice` | change | kind `cannot` ([`cannot.go`](../effects/cannot.go)) | held back |
+| `cannot` values `move`, `act`, `notice`, `speak` | change | kind `cannot` ([`cannot.go`](../effects/cannot.go)) | released |
 | `when` (`ability`, `attack`) | change | a guard on the change's part: the change applies only when the roll matches | released |
 | `ends_on` values `run`, `rest`, `fight starts`, `fight ends`, `relocated`, `next turn`, `dropped to zero` | maintenance rule | kind `end_on` ([`end_parts.go`](../effects/end_parts.go)) | released |
 | `ends_on` value `damaged` | maintenance rule | kind `end_on` on the damage beat | released |
@@ -189,14 +188,12 @@ it.
 
 ## Held back from sites
 
-Four words and values are built in the rules and not released to sites. The
+Three words are built in the rules and not released to sites. The
 list is `heldBack` in [`held_back.go`](held_back.go), and `status.HeldBackWords()`
 returns it:
 
 - the maintenance words `ends_after_given` and
   `turns_halve_when_given`;
-- the `cannot` value `notice`, until spoken-line hearing and the session's
-  creature passive Perception reads honor it;
 - the status word `kept_by`.
 
 `cannot: [act]` is released: [the fight ledger](../character/ledger.go) answers
@@ -208,11 +205,13 @@ refuses unlock, loot, world interaction, and rolled lines.
 refuses a line when its speaker cannot speak or its recipient cannot answer
 because it cannot speak.
 
-For `cannot: [notice]`, the character and monster sheets answer zero from
-`SightFeet()` and `PassivePerception()` while the status is held, without
-changing the ordinary range or score. The encounter's decision about who
-catches the words of a spoken line and the session's read of a creature's
-passive Perception still need to honor this; `notice` stays held back.
+`cannot: [notice]` is released in this compiler. The character and monster
+sheets answer zero from `SightFeet()` and `PassivePerception()` while the
+status is held, without changing the ordinary range or score. The
+[encounter's spoken-line reader](../encounter/utterance.go) gives a listener
+who cannot notice none of the words. The next session slice forwards the
+notice fact and asks the creature sheet for passive Perception; sites need a
+server pinned to a session with that wiring.
 
 **What a site sees.** `status.Words()` lists only released words and values. A
 host serves that list to its authoring form (the game server's `GetStatusWords`
@@ -363,9 +362,10 @@ what to look for, and which story shows it happening.
 
 ## What is not here
 
-- The sheet's two sense reads already answer `cannot: [notice]`, but the
-  encounter's spoken-word hearing and the session's creature passive
-  Perception reads do not yet; `notice` stays held back until both honor it.
+- Session wiring for the released `cannot: [notice]`: the sheets answer
+  both sense reads and the encounter gates spoken lines, but forwarding the
+  notice fact and using the creature sheet's passive Perception answer are
+  session work, not compiler work.
   The released `cannot: [act]` is enforced by the fight ledger, the character
   sheet's turn-slot activation and availability, and the encounter verbs
   [listed above](#held-back-from-sites); it does not itself take away movement,
@@ -387,4 +387,4 @@ what to look for, and which story shows it happening.
   removed and not told either.
 - The rulebook's other conditions that have a ref and no behaviour yet (for
   example frightened and incapacitated).
-- Releasing the four remaining held-back words and values to sites.
+- Releasing the three remaining held-back words to sites.

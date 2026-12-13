@@ -41,12 +41,15 @@
 // # Held-back words
 //
 // Some words are built in the rules and not yet released to sites: the
-// maintenance words ends_after_given and turns_halve_when_given, the cannot
-// value notice, and the status word kept_by. The cannot values move, act and
-// speak are released. [Words] lists only released words and values, and
-// [Compile] refuses a held-back word unless its input sets
-// AllowUnreleased. [HeldBackWords] returns the list; releasing a word is
-// deleting its line from it.
+// maintenance words ends_after_given and turns_halve_when_given, and the
+// status word kept_by. [Words] lists only released words and values, and
+// [Compile] refuses a held-back word unless its input sets AllowUnreleased.
+// [HeldBackWords] returns the list; releasing a word is deleting its line from it.
+//
+// The cannot values move, act, notice and speak are released. For notice,
+// sheets answer zero sight and passive Perception, and the encounter
+// withholds spoken words. The next session slice forwards that fact and
+// uses the creature sheet's passive Perception answer.
 //
 // # The giver's numbers
 //

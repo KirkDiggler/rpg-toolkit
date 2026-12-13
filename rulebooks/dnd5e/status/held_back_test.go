@@ -23,13 +23,7 @@ const (
 	keptOnlyLibrary = `{"benefit_sets":{"changes":["change-0"]},"definitions":{"kept":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"user","maintenance":[{"key":"ends-0","part":"ends-0"},{"key":"empty","part":"empty"}],"name":"Kept"}},"parts":{"change-0":{"kind":"advantage","params":{"on":"saving_throw"}},"empty":{"kind":"until_empty"},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}}}}`
 )
 
-// cannotLibrary is the library Compile gives the Asleep status that takes away
-// one thing and ends at a rest, by exact text.
-func cannotLibrary(what string) string {
-	return `{"benefit_sets":{"changes":["change-0"]},"definitions":{"asleep":{"benefits":[{"key":"changes","set":"changes"}],"coordinator":"recipient","maintenance":[{"key":"ends-0","part":"ends-0"}],"name":"Asleep"}},"parts":{"change-0":{"kind":"cannot","params":{"what":["` + what + `"]}},"ends-0":{"kind":"end_on","params":{"beat":"rest","reason":"rested"}}}}`
-}
-
-// heldBackCases is each of the four held-back words and values: a status
+// heldBackCases is each of the three held-back words: a status
 // that writes it, where, and what it compiles to below the line.
 func (s *statusSuite) heldBackCases() []struct {
 	name, id, doc, path, word, library string
@@ -41,7 +35,6 @@ func (s *statusSuite) heldBackCases() []struct {
 	}{
 		{"ends_after_given", "drunk", drunkAfterCoffeeOnlyDoc, "maintenance[0].ends_after_given", "ends_after_given", drunkAfterCoffeeOnlyLibrary, nil},
 		{"turns_halve_when_given", "drunk", drunkHalvesDoc, "maintenance[1].turns_halve_when_given", "turns_halve_when_given", drunkHalvesLibrary, &status.Until{Turns: turns(8)}},
-		{"cannot notice", "asleep", s.cannotDoc(`["notice"]`), "changes[0].cannot[0]", "notice", cannotLibrary("notice"), nil},
 		{"kept_by", "kept", keptOnlyDoc, "kept_by", "kept_by", keptOnlyLibrary, nil},
 	}
 }
@@ -137,7 +130,7 @@ func (s *statusSuite) TestAllWordsHoldsTheReleasedTableAndExactlyTheHeldBackMore
 		"maintenance rule turns_halve_when_given", "status kept_by",
 	}, moreRows)
 	s.ElementsMatch([]string{
-		"change cannot=notice", "status kept_by=giver",
+		"status kept_by=giver",
 	}, moreValues)
 }
 
@@ -156,7 +149,6 @@ func (s *statusSuite) TestTheHeldBackListIsPinnedExactly() {
 	s.Equal([]status.HeldBack{
 		{Place: status.PlaceMaintenance, Word: "ends_after_given"},
 		{Place: status.PlaceMaintenance, Word: "turns_halve_when_given"},
-		{Place: status.PlaceChange, Word: "cannot", Value: "notice"},
 		{Place: status.PlaceStatus, Word: "kept_by"},
 	}, status.HeldBackWords())
 }
