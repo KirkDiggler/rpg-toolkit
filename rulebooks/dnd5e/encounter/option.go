@@ -248,9 +248,9 @@ func (e *Encounter) Witnesses(of MemberID) ([]MemberID, error) {
 // OptionsFor is the options a target creature offers one speaker: every
 // option on the target whose [Option.Requires] holds for the SPEAKER (R9), in
 // authored order, deep-copied, each with the revision a reply to it sends
-// back (interaction_hold.go). A down target offers none (rpg-project#718),
-// as does a target or speaker whose sheet says it cannot speak: [Encounter.Speak]
-// would refuse the line.
+// back (interaction_hold.go). A down target offers none (rpg-project#718).
+// A hold on speaking is the line door's to refuse and the host's offer to
+// explain.
 //
 // A CREATURE WITH NO OPTIONS OFFERS NONE, and that is an empty list and a nil
 // error — what the absence means (the shortfall a client is shown) is the
@@ -259,7 +259,7 @@ func (e *Encounter) Witnesses(of MemberID) ([]MemberID, error) {
 // line, and asked again by [Encounter.Speak] at the door.
 //
 // Errors: ErrNotMember (no such speaker or target), and errors reading
-// participation or sheets.
+// participation.
 func (e *Encounter) OptionsFor(actor, target MemberID) ([]OfferedOption, error) {
 	return e.OptionsForHaving(actor, target, nil)
 }
@@ -269,8 +269,8 @@ func (e *Encounter) OptionsFor(actor, target MemberID) ([]OfferedOption, error) 
 // offered when its key is among them, and a line that requires not having one
 // when it is not. [Encounter.OptionsFor] is this with none, so a `has` is not
 // met and a `not` of one is. The encounter looks the key up and never works it
-// out; nothing is stored. It offers an empty list and no error when the target
-// is down or either member's sheet says it cannot speak.
+// out; nothing is stored. It reads no sheet and offers an empty list and no
+// error when the target is down.
 func (e *Encounter) OptionsForHaving(actor, target MemberID, has []HasKey) ([]OfferedOption, error) {
 	if _, ok := e.members[actor]; !ok {
 		return nil, fmt.Errorf("options for: actor %q: %w", actor, ErrNotMember)
@@ -279,20 +279,13 @@ func (e *Encounter) OptionsForHaving(actor, target MemberID, has []HasKey) ([]Of
 	if !ok {
 		return nil, fmt.Errorf("options for: target %q: %w", target, ErrNotMember)
 	}
-	// A DOWN CREATURE OFFERS NONE (rpg-project#718), so the offer and
-	// [Encounter.Speak]'s door agree: a line it would refuse is never shown.
+	// A DOWN CREATURE OFFERS NONE (rpg-project#718). Participation answers
+	// who is down for both the offer and [Encounter.Speak]'s door.
 	down, err := e.isDown(target)
 	if err != nil {
 		return nil, fmt.Errorf("options for: %w", err)
 	}
 	if down {
-		return []OfferedOption{}, nil
-	}
-	sheets, err := e.sheetsNow()
-	if err != nil {
-		return nil, fmt.Errorf("options for: %w", err)
-	}
-	if len(sheets[actor].CannotSpeak) != 0 || len(sheets[target].CannotSpeak) != 0 {
 		return []OfferedOption{}, nil
 	}
 

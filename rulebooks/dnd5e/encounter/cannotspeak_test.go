@@ -201,22 +201,18 @@ func (s *CannotSpeakSuite) TestDownTargetStillRefusedAsDownWhenUnableToSpeak() {
 	s.Require().ErrorIs(err, encounter.ErrMemberDown)
 }
 
-func (s *CannotSpeakSuite) TestSpeakerUnableToSpeakHasNoOffer() {
-	s.offer()
+func (s *CannotSpeakSuite) TestSpeakerUnableToSpeakStillHasOffer() {
+	before := s.offer()
 	s.sheets[alice] = encounter.SheetFacts{CannotSpeak: asleep}
 
-	offered, err := s.enc.OptionsForHaving(alice, goblin, nil)
-	s.Require().NoError(err)
-	s.Equal([]encounter.OfferedOption{}, offered)
+	s.Equal(before, s.offer())
 }
 
-func (s *CannotSpeakSuite) TestTargetUnableToSpeakMakesNoOffer() {
-	s.offer()
+func (s *CannotSpeakSuite) TestTargetUnableToSpeakStillMakesOffer() {
+	before := s.offer()
 	s.sheets[goblin] = encounter.SheetFacts{CannotSpeak: asleep}
 
-	offered, err := s.enc.OptionsForHaving(alice, goblin, nil)
-	s.Require().NoError(err)
-	s.Equal([]encounter.OfferedOption{}, offered)
+	s.Equal(before, s.offer())
 }
 
 func (s *CannotSpeakSuite) TestPropOptionIsStillOfferedAndUsable() {
