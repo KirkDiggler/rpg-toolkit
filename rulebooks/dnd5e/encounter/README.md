@@ -189,6 +189,9 @@ freshest sound of the kind the row's own `heard` names rang. A `sound` row
 must carry a `heard` condition, and `sound` is refused on `attack`. The maker
 does not hear itself. A player who hears
 gets a `heard` beat — kind, position, hops — addressed to them alone.
+A listener whose sheet says it cannot notice perceives no part of a live spoken
+line; a speaker still perceives its own line. This does not change the host's
+sight or passive Perception answers for sight and noise.
 
 `fact` on a `time` row is an alarm: its audience is everyone who sees the
 creature say it AND everyone who hears its voice, and the row's `say` (or the
