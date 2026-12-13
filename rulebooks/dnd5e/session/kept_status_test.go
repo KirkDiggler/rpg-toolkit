@@ -43,6 +43,11 @@ func (keptDice) Roll(_ context.Context, sides int) (int, error) { return min(6, 
 // cook and Carol does not. Remove the hound: only two receivers are in sight.
 func launchKeptRun(t *testing.T, definition, receiver string, rounds int, edits ...func(*scene)) keptRun {
 	t.Helper()
+	return launchKeptRunWithDriver(t, session.Pass{}, definition, receiver, rounds, edits...)
+}
+
+func launchKeptRunWithDriver(t *testing.T, driver session.TurnDriver, definition, receiver string, rounds int, edits ...func(*scene)) keptRun {
+	t.Helper()
 	sc := partyKitchen()
 	sc.Field.Sharing = encounter.SharingOwn
 	sc.Monsters = sc.Monsters[:1]
@@ -61,7 +66,7 @@ func launchKeptRun(t *testing.T, definition, receiver string, rounds int, edits 
 	mgr, err := session.NewManager(&session.Config{
 		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
-		Dice: keptDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: encounters, Characters: characters,
+		Dice: keptDice{}, TurnDriver: driver, Sessions: sessions, Encounters: encounters, Characters: characters,
 	})
 	require.NoError(t, err)
 	out := launchScene(t, mgr, sc)
