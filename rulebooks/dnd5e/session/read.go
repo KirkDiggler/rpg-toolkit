@@ -422,7 +422,7 @@ func (m *Manager) Where(ctx context.Context, in *WhereInput) (*WhereOutput, erro
 		return nil, fmt.Errorf("where: %w", ErrNoMemberID)
 	}
 
-	enc, err := m.open(ctx, in.Session)
+	enc, err := m.openForPosition(ctx, in.Session)
 	if err != nil {
 		return nil, fmt.Errorf("where: %w", err)
 	}
@@ -437,6 +437,33 @@ func (m *Manager) Where(ctx context.Context, in *WhereInput) (*WhereOutput, erro
 		return nil, fmt.Errorf("where: %w", err)
 	}
 	return &WhereOutput{Position: at}, nil
+}
+
+// openForPosition needs the live placement, not the story. Keep this load
+// local to Where: no write scope, resident copy or story reader may use it.
+func (m *Manager) openForPosition(ctx context.Context, sessionID string) (*encounter.Encounter, error) {
+	reader, ok := m.encounters.(CurrentEncounterReader)
+	if !ok {
+		return m.open(ctx, sessionID)
+	}
+	if sessionID == "" {
+		return nil, ErrNoSessionID
+	}
+	data, err := m.loadSessionData(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	driver, err := m.resolveTurnDriver(ctx, data.ID)
+	if err != nil {
+		return nil, err
+	}
+	current, err := reader.GetCurrentEncounter(ctx, data.Encounter)
+	world, err := checkedWorld(data.Encounter, (*encounter.EncounterData)(current), err)
+	if err != nil {
+		return nil, err
+	}
+	enc, _, _, err := m.loadGivenWorld(ctx, data, world, nil, driver)
+	return enc, err
 }
 
 // View returns one loaded observer view: creature sightings, prop/door
@@ -672,6 +699,10 @@ func (m *Manager) loadWorldWithBaseline(
 // success with no data.
 func (m *Manager) fetchWorld(ctx context.Context, encID string) (*encounter.EncounterData, error) {
 	world, err := m.encounters.GetEncounter(ctx, encID)
+	return checkedWorld(encID, world, err)
+}
+
+func checkedWorld(encID string, world *encounter.EncounterData, err error) (*encounter.EncounterData, error) {
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return nil, fmt.Errorf("%q: %w", encID, ErrNoEncounter)

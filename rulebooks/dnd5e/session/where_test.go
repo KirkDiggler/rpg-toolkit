@@ -18,6 +18,7 @@ import (
 
 	"github.com/stretchr/testify/suite"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -44,6 +45,60 @@ func (s *WhereSuite) SetupTest() {
 
 	launchScene(s.T(), mgr, offsetWorld())
 	s.mgr = mgr
+}
+
+type currentPositions struct {
+	*fakeEncounters
+	fullReads int
+	missing   bool
+	err       error
+}
+
+func (r *currentPositions) GetEncounter(ctx context.Context, id string) (*encounter.EncounterData, error) {
+	r.fullReads++
+	return r.fakeEncounters.GetEncounter(ctx, id)
+}
+
+func (r *currentPositions) GetCurrentEncounter(ctx context.Context, id string) (*session.CurrentEncounterData, error) {
+	if r.missing || r.err != nil {
+		return nil, r.err
+	}
+	data, err := r.fakeEncounters.GetEncounter(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	data.Log.Entries, data.Log.Audiences = nil, nil
+	return (*session.CurrentEncounterData)(data), nil
+}
+
+func (s *WhereSuite) TestCurrentPositionAfterMove() {
+	ctx := context.Background()
+	_, err := s.mgr.Move(ctx, &session.MoveInput{Session: "sess", Member: "alice", Path: []spatial.Position{hexCell(42, 22)}})
+	s.Require().NoError(err)
+	want := s.where("alice")
+	repo := &currentPositions{fakeEncounters: s.encounters}
+	s.mgr, err = session.NewManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: repo, Characters: testCharacters(),
+	})
+	s.Require().NoError(err)
+	s.Equal(hexCell(42, 22), want)
+	s.Equal(want, s.where("alice"))
+	in := &session.WhereInput{Session: "sess", Member: "absent"}
+	_, err = s.mgr.Where(ctx, in)
+	s.ErrorIs(err, session.ErrNoMember)
+	in.Member = "alice"
+	repo.err = session.ErrNotFound
+	_, err = s.mgr.Where(ctx, in)
+	s.ErrorIs(err, session.ErrNoEncounter)
+	repo.err = context.Canceled
+	_, err = s.mgr.Where(ctx, in)
+	s.ErrorIs(err, context.Canceled)
+	repo.err, repo.missing = nil, true
+	_, err = s.mgr.Where(ctx, in)
+	s.ErrorIs(err, session.ErrBadRepository)
+	s.Zero(repo.fullReads)
 }
 
 func (s *WhereSuite) where(member string) spatial.Position {
