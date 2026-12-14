@@ -277,7 +277,7 @@ func (m *Manager) statusIDAtApplication(ctx context.Context, scope *writeScope, 
 				return id, nil
 			}
 		}
-		break
+		return "", errors.New("record at that application address has no site status origin")
 	}
 	return "", errors.New("no site status record at that application address")
 }
