@@ -113,9 +113,23 @@ The encounter decides who sees those rows and any endings. Ignored repeats
 don't land or reset anything; a restart is shown to retained receivers and can
 end the benefit on someone left out.
 
-A counted kept giving's lapse belongs to the giver, so it ends the whole
-giving. An ordinary count belongs to the receiver. An item used on oneself
-keeps the member-ended application ID and counts on its user.
+### A status's count
+
+A giving's `until: { rounds: N }` counts world rounds. A fresh giving or one
+that starts over clears all counts of its application before arming its own
+count. An ignored repeat does not touch a timer. A counted kept giving's
+lapse belongs to the giver, so it ends the whole giving. An ordinary count
+belongs to the receiver; an item used on oneself counts on its user.
+
+After saving the sheets and setting the giving's own timer, `land` applies
+the rules' count changes in order. A status with `ends_after_given` can start
+a separate named count after the holder receives the named status. With
+`rounds_halve_when_given`, only the giving's own remaining count halves,
+rounding down; no timer means nothing to scale. On a giver-kept status it is
+the giver's cup that counts. When scaling leaves no rounds, the encounter
+announces the lapse in the same verb, after the causing beat. The announcer
+passes the count name and cause back to resolution; endings use the existing
+audience. `TestCoffeeRoundsWithOneLeftEndsInTheCupVerb` plays that order.
 
 ## Save rows in `Acts`
 

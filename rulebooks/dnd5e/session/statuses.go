@@ -228,26 +228,58 @@ func (a askedStatus) given() bool {
 	return !a.answer.NotGivenGivingStands && (!a.answer.AlreadyHeld || a.answer.StartedOver)
 }
 
-// armOrClear is a giving arming or clearing its timer: a first giving, and a
-// second one that starts over (the count is the second giving's: a count
-// replaces the first's, no count clears it). A second giving that is ignored
-// never gets here. The session does this, not the encounter, because only the
-// rules know whether a giving counts. Clearing matters: a status ended early
-// by another ending (a fight starting) leaves its timer behind, and the
-// application id is reused when it is given again, so a stale timer would end
-// the new giving early. A status that holds nothing is never asked: it has no
-// timer.
-func armOrClear(scope *writeScope, grant encounter.StatusGrant, keeper encounter.MemberID, application string) error {
-	if grant.Until != nil {
-		if err := scope.enc.ArmStatusLapse(&encounter.ArmStatusLapseInput{
-			Member: keeper, Status: grant.ID, Application: application, Rounds: grant.Until.Rounds,
-		}); err != nil {
-			return fmt.Errorf("status %q for %q: %w", grant.ID, keeper, translate(err))
-		}
-	} else if err := scope.enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{Application: application}); err != nil {
-		return fmt.Errorf("status %q for %q: %w", grant.ID, keeper, translate(err))
+// armOrClear starts the clock of a first giving or one that starts over.
+// Clear every old count first: an application id can be reused, and arming
+// an `until` replaces only the unnamed count, not an old named count.
+// An ignored repeat and a status that holds nothing never get here. The
+// session does this because only the rules know whether a giving counts.
+func armOrClear(enc *encounter.Encounter, grant encounter.StatusGrant, keeper encounter.MemberID, application string) error {
+	if err := enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{Application: application}); err != nil {
+		return err
 	}
-	return nil
+	if grant.Until == nil {
+		return nil
+	}
+	return enc.ArmStatusLapse(&encounter.ArmStatusLapseInput{
+		Member: keeper, Status: grant.ID, Application: application, Rounds: grant.Until.Rounds,
+	})
+}
+
+// statusIDAtApplication reads the status's site origin from the named sheet.
+// A giving's own record has the application id as its exact address source;
+// the receiver's separate benefit need not. The application id stays opaque.
+func (m *Manager) statusIDAtApplication(ctx context.Context, scope *writeScope, member, application string) (string, error) {
+	var stored []json.RawMessage
+	if npc, ok := npcSheet(scope.data, member); ok {
+		stored = npc.Conditions
+	} else {
+		sheet, err := m.sheetsFor(scope).load(ctx, "count holder", member)
+		if err != nil {
+			return "", err
+		}
+		stored = sheet.Conditions
+	}
+	for _, blob := range stored {
+		record, err := conditions.LoadJSON(blob)
+		if err != nil {
+			return "", err
+		}
+		addressed, ok := record.(dnd5eEvents.ConditionAddressProvider)
+		if !ok {
+			continue
+		}
+		address := addressed.ConditionAddress()
+		if address.MemberID != member || address.SourceID != application {
+			continue
+		}
+		if origin, ok := record.(dnd5eEvents.ConditionOriginProvider); ok {
+			if id, ok := statusIDOf(origin.ConditionOrigin().Ref); ok {
+				return id, nil
+			}
+		}
+		break
+	}
+	return "", errors.New("no site status record at that application address")
 }
 
 // refuseNoRoomAhead is the one ahead-check of the pieces: before the first of
@@ -454,6 +486,7 @@ func untilOf(u *encounter.StatusUntil) *status.Until {
 // a repeated receiver or an earlier answer changing another member's sheet
 // cuts the ordinary batch. A kept giving can read or change its giver and
 // members it does not name, so it lands by itself between asks.
+// A pending scale also cuts the batch: it can end a benefit on another sheet.
 // A plain store keeps any earlier landing if a later ask refuses.
 func (m *Manager) giveStatuses(
 	ctx context.Context, scope *writeScope, source string, granted []encounter.GrantedStatus,
@@ -594,17 +627,20 @@ func (m *Manager) landStatus(ctx context.Context, scope *writeScope, grant encou
 	if len(status.told) != 0 {
 		l.Record = tellGivenRecord(status.told)
 	}
+	if !status.holdsNothing {
+		l.ArmGiving = func(enc *encounter.Encounter) error {
+			return armOrClear(enc, grant, status.keeper, status.application)
+		}
+	}
 	if _, err := m.land(ctx, scope, status.resolved, l); err != nil {
 		return fmt.Errorf("status %q for %q: %w", grant.ID, status.keeper, err)
 	}
-	if status.holdsNothing {
-		return nil
-	}
-	return armOrClear(scope, grant, status.keeper, status.application)
+	return nil
 }
 
 // pendingStatusConflicts checks the ordinary batch. The next ask may reuse a
-// receiver, or read some other member an earlier ordinary answer changed.
+// receiver, or read some other member an earlier ordinary answer changed or
+// whose benefit that answer's scale could end.
 func pendingStatusConflicts(asked []askedStatus, next encounter.MemberID) bool {
 	for _, a := range asked {
 		if a.grant.Member == next {
@@ -614,6 +650,9 @@ func pendingStatusConflicts(asked []askedStatus, next encounter.MemberID) bool {
 			continue
 		}
 		out := a.landing.resolved
+		if statusCountMayLapse(out) {
+			return true
+		}
 		member := string(a.grant.Member)
 		if slices.ContainsFunc(out.DirtyCharacters, func(c *character.Data) bool { return c != nil && c.ID != member }) ||
 			slices.ContainsFunc(out.DirtyMonsters, func(m *monster.Data) bool { return m != nil && m.ID != member }) {
