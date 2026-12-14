@@ -27,7 +27,7 @@ func (s *statusSuite) heldBackCases() []struct {
 		name, id, doc, path, word, library string
 		until                              *status.Until
 	}{
-		{"ends_after_given", "drunk", drunkAfterCoffeeOnlyDoc, "maintenance[0].ends_after_given", "ends_after_given", drunkAfterCoffeeOnlyLibrary, nil},
+		{"ends_after_given.turns", "drunk", drunkAfterCoffeeOnlyDoc, "maintenance[0].ends_after_given.turns", "turns", drunkAfterCoffeeOnlyLibrary, nil},
 		{"turns_halve_when_given", "drunk", drunkHalvesDoc, "maintenance[1].turns_halve_when_given", "turns_halve_when_given", drunkHalvesLibrary, &status.Until{Turns: turns(8)}},
 	}
 }
@@ -119,8 +119,7 @@ func (s *statusSuite) TestAllWordsHoldsTheReleasedTableAndExactlyTheHeldBackMore
 		}
 	}
 	s.ElementsMatch([]string{
-		"maintenance rule ends_after_given", "ends after given status", "ends after given turns",
-		"maintenance rule turns_halve_when_given", "ends after given rounds", "maintenance rule rounds_halve_when_given",
+		"ends after given turns", "maintenance rule turns_halve_when_given",
 	}, moreRows)
 	s.Empty(moreValues)
 }
@@ -134,13 +133,12 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-// 4. THE LIST OF HELD-BACK WORDS IS PINNED EXACTLY: a release is deleting a line
-// of it, and that is one deliberate edit of this test too.
+// 4. THE LIST OF HELD-BACK WORDS AND KEYS IS PINNED EXACTLY: a release is a
+// deliberate edit of this test too.
 func (s *statusSuite) TestTheHeldBackListIsPinnedExactly() {
 	s.Equal([]status.HeldBack{
-		{Place: status.PlaceMaintenance, Word: "ends_after_given"},
+		{Place: status.PlaceEndsAfterGiven, Word: "turns"},
 		{Place: status.PlaceMaintenance, Word: "turns_halve_when_given"},
-		{Place: status.PlaceMaintenance, Word: "rounds_halve_when_given"},
 	}, status.HeldBackWords())
 }
 
@@ -160,10 +158,8 @@ func (s *statusSuite) TestEveryWordAndValueIsReleasedOrHeldBackOnPurpose() {
 		heldKeys[key] = true
 	}
 	allRows, allValues := wordKeys(status.AllWords(&status.WordsInput{}).Words)
-	// A row whose place is the object a held-back word holds (the words an
-	// ends_after_given is written with) is held with it.
 	for _, row := range allRows {
-		isReleased, isHeld := contains(releasedRows, row), heldKeys[row] || strings.HasPrefix(row, "ends after given ")
+		isReleased, isHeld := contains(releasedRows, row), heldKeys[row]
 		s.NotEqual(isReleased, isHeld, "%s must be released or held back, on purpose, and not both", row)
 	}
 	for _, value := range allValues {

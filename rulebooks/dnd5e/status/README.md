@@ -32,9 +32,9 @@ Go constants, which is what `Compile` reads.
 
 ### Drunk, with coffee
 
-The story is [`drunk_both_coffees.txt`](testdata/stories/drunk_both_coffees.txt);
-the words are the constant `drunkBothCoffees` in
-[`turns_halve_stories_test.go`](turns_halve_stories_test.go).
+The story is [`drunk_both_round_counts.txt`](testdata/stories/drunk_both_round_counts.txt);
+the words are the constant `drunkBothRounds` in
+[`coffee_rounds_stories_test.go`](coffee_rounds_stories_test.go).
 
 ```yaml
 name: Drunk
@@ -43,8 +43,8 @@ changes:
   - disadvantage: attacks
 maintenance:
   - ends_on: rest
-  - ends_after_given: { status: coffee, turns: 4 }
-  - turns_halve_when_given: coffee
+  - ends_after_given: { status: coffee, rounds: 4 }
+  - rounds_halve_when_given: coffee
 again: ignored
 ```
 
@@ -54,12 +54,13 @@ again: ignored
 | `disadvantage: saves` | a `disadvantage` part on the receiver's record: two d20s on saving throws, the lower kept |
 | `disadvantage: attacks` | a second `disadvantage` part, on the attacks the holder makes |
 | `ends_on: rest` | an `end_on` part on the giving's own record: the giving ends at a rest |
-| `ends_after_given: { status: coffee, turns: 4 }` | an `end_after_given` part: it waits for its holder to be given `coffee`, then counts 4 of its holder's turns |
-| `turns_halve_when_given: coffee` | names `coffee` on the status's count of turns (the `duration` part): each time its holder is given `coffee`, the turns left are halved |
+| `ends_after_given: { status: coffee, rounds: 4 }` | an `end_after_given` part: it waits for its holder to be given `coffee`, then asks world time to arm its own count of 4 rounds |
+| `rounds_halve_when_given: coffee` | names `coffee` on the giver's `lapse` part: each time its holder is given `coffee`, world time halves the rounds left on the giver's count, rounding down |
 | `again: ignored` | `CompileOutput.Again`: a second giving does nothing. No part; whoever gives the status reads it |
 
-The count of turns the story gives Drunk ("for 6 of Alice's turns") is not a
-word. It is the giver's number; see [The giver's numbers](#the-givers-numbers).
+The 6 rounds the story gives Drunk are the giver's number, not a word in
+Drunk itself; see [The giver's numbers](#the-givers-numbers). The four rounds
+started by the coffee are a separate count.
 
 ### Asleep, and Shaken
 
@@ -150,9 +151,10 @@ in `status`; words inside a `changes` entry are in `change`; and so on.
 | `ends_on` values `run`, `rest`, `fight starts`, `fight ends`, `relocated`, `next turn`, `dropped to zero` | maintenance rule | kind `end_on` ([`end_parts.go`](../effects/end_parts.go)) | released |
 | `ends_on` value `damaged` | maintenance rule | kind `end_on` on the damage beat | released |
 | `ends_when_given` (an id) | maintenance rule | kind `end_when_given` ([`end_parts.go`](../effects/end_parts.go)) | released |
-| `ends_after_given` (`status`, and exactly one of `turns` or `rounds`, from 1 to 1000) | maintenance rule | kind `end_after_given` ([`end_after_given_part.go`](../effects/end_after_given_part.go)); waits for the named giving, then counts the holder's turns or asks world time to arm a named round count | held back |
+| `ends_after_given` (`status`, `rounds` from 1 to 1000) | maintenance rule | kind `end_after_given` ([`end_after_given_part.go`](../effects/end_after_given_part.go)); waits for the named giving, then asks world time to arm a named round count | released |
+| `ends_after_given` (`status`, `turns` from 1 to 1000) | maintenance rule | same kind; counts the holder's turns after the named giving | held back |
 | `turns_halve_when_given` (an id) | maintenance rule | names the id on the `duration` part ([`duration_part.go`](../effects/duration_part.go)); no part of its own | held back |
-| `rounds_halve_when_given` (an id) | maintenance rule | names the id on the giver's `lapse` part ([`end_parts.go`](../effects/end_parts.go)); asks world time to halve the giver's remaining rounds, rounding down; with no giver's round count it has nothing to halve | held back |
+| `rounds_halve_when_given` (an id) | maintenance rule | names the id on the giver's `lapse` part ([`end_parts.go`](../effects/end_parts.go)); asks world time to halve the giver's remaining rounds, rounding down; with no giver's round count it has nothing to halve | released |
 | `concentration` (value: one of the six abilities, as `constitution`, `wisdom`) | maintenance rule | kind `concentration` ([`concentration_part.go`](../effects/concentration_part.go)); `constitution` is no parameter, any other ability is the one parameter `ability`; whoever holds the giving's own record concentrates | released |
 | `one_at_a_time` (a group name, a short id) | maintenance rule | kind `one_at_a_time` ([`one_at_a_time_part.go`](../effects/one_at_a_time_part.go)), parameter `group`; not an ending; the keeper keeps one giving of the group, and a new one by the same keeper replaces the older | released |
 | `save_when` (`on`, `ability`, `dc`, `ends_on`, all written) | maintenance rule | kind `end_on_save` ([`end_on_save_part.go`](../effects/end_on_save_part.go)) with parameters `on` (`turn_end` or `damaged`), `ability`, `dc` (a number, or `dc_from: damage` for 10 or half the damage), `ends_on` (`success` or `failure`); an ending; once per status | released |
@@ -189,11 +191,12 @@ it.
 
 ## Held back from sites
 
-Three maintenance words are built in the rules and not released to sites:
-`ends_after_given`, `turns_halve_when_given`, and `rounds_halve_when_given`.
-Both units of `ends_after_given` are held by its parent word. The list is
-`heldBack` in [`held_back.go`](held_back.go), and `status.HeldBackWords()`
-returns it.
+Two turn forms are built in the rules and not released to sites: the `turns`
+key inside `ends_after_given`, and the maintenance word `turns_halve_when_given`.
+The list is `heldBack` in [`held_back.go`](held_back.go), and
+`status.HeldBackWords()` returns it. `ends_after_given` with `status` and `rounds`,
+and `rounds_halve_when_given`, are released in this compiler. The session must
+wire the world-time messages before a server uses the release.
 
 `cannot: [act]` is released: [the fight ledger](../character/ledger.go) answers
 zero for turn slots and action-banked capacity without spending them, the
@@ -231,9 +234,11 @@ status: not a status this engine can run: maintenance[1].turns_halve_when_given:
 A refusal that lists the words an author may write lists only the released ones.
 
 **Where the check runs.** `checkReleased` in [`held_back.go`](held_back.go) runs
-inside `Compile`, once the status's JSON is read and before any word is turned into a part. The refusal sentences
-that list words go through the `lex` type in [`words.go`](words.go), which is the
-whole table when `AllowUnreleased` is true and the released words otherwise.
+inside `Compile` before any word is turned into a part. `endsAfterGiven` checks
+its unit choice before checking the chosen key against the same hold. The
+refusals that list words go through the `lex` type in [`words.go`](words.go),
+which is the whole table when `AllowUnreleased` is true and the released words
+otherwise.
 
 **How a word is released.** Delete its line from `heldBack`. The test that pins
 the list exactly (`TestTheHeldBackListIsPinnedExactly` in
@@ -387,8 +392,9 @@ what to look for, and which story shows it happening.
   `StatusRoundCountChangedEvent` once on the triggering giving to arm its
   named count; `rounds_halve_when_given` asks to scale only the giver's
   unnamed count. `StatusLapsedEvent` selects the application and count that
-  are up. Wiring these messages above the rules and releasing the words to
-  sites are separate work.
+  are up. Wiring the round-count messages through the session is separate
+  work; until then, the rules accept the round forms but a run does not arm
+  or scale a count from them.
 - A second giving restarting a count of turns.
 - A difficulty an author sets for concentration: it is always 10 or half the
   damage, the higher.
@@ -400,4 +406,4 @@ what to look for, and which story shows it happening.
   removed and not told either.
 - The rulebook's other conditions that have a ref and no behaviour yet (for
   example frightened and incapacitated).
-- Releasing the held-back coffee words to sites.
+- Releasing the two turn forms to sites.

@@ -9,10 +9,10 @@ import (
 	"strconv"
 )
 
-// HeldBack is one word, or one value of a word, that is built in the rules and
-// not yet released to sites: the status compiler refuses it from a caller that
-// does not work below the line, and [Words] does not list it. Place is where it
-// is written; Value is empty when the whole word is held back.
+// HeldBack is one word, object key, or value built in the rules and not yet
+// released to sites. The compiler refuses it for a caller above the line, and
+// [Words] does not list it. Place is where it is written; Value is empty for
+// a whole word or key.
 type HeldBack struct {
 	Place Place
 	Word  string
@@ -24,21 +24,16 @@ type HeldBack struct {
 // table without a line here and without being in the released table fails a
 // test that asks of every word and value which side it is on.
 var heldBack = []HeldBack{
-	{Place: PlaceMaintenance, Word: wordEndsAfterGiven},
+	{Place: PlaceEndsAfterGiven, Word: wordTurns},
 	{Place: PlaceMaintenance, Word: wordTurnsHalve},
-	{Place: PlaceMaintenance, Word: wordRoundsHalve},
 }
 
 // HeldBackWords returns the list of words and values held back from sites, in
 // the order they are listed.
 func HeldBackWords() []HeldBack { return slices.Clone(heldBack) }
 
-// isHeldWord is whether the whole word is held back, or the place is the object
-// a held-back word holds (the words an ends_after_given is written with).
+// isHeldWord reports whether this word or object key is on the held list.
 func isHeldWord(place Place, word string) bool {
-	if place == PlaceEndsAfterGiven {
-		return true
-	}
 	return slices.Contains(heldBack, HeldBack{Place: place, Word: word})
 }
 
@@ -50,10 +45,10 @@ func isHeldValue(place Place, word, value string) bool {
 // heldBackSentence is why a word is refused.
 const heldBackSentence = "%s: %q is built in the rules and not yet released to sites"
 
-// checkReleased refuses the first held-back word or value the author wrote, at
-// its path, in the order a status is read: changes, maintenance, then the
-// status's own words. A document it cannot read is left to the compiler's own
-// refusals.
+// checkReleased refuses a held-back word or value at its path, reading changes,
+// maintenance, then the status's own words. The compiler checks held keys as it
+// reads their object, so an invalid choice of keys gets the object's diagnosis.
+// A document this check cannot read is left to the compiler's own refusals.
 func checkReleased(raw json.RawMessage) error {
 	var top map[string]json.RawMessage
 	if json.Unmarshal(raw, &top) != nil {

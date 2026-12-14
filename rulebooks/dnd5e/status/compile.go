@@ -1025,20 +1025,28 @@ func (c *compiler) endsAfterGiven(e entry, raw jsontext.Value, path string) erro
 	}
 	_, hasTurns := fields[wordTurns]
 	_, hasRounds := fields[wordRounds]
+	turnEntry, _ := lookup(e.holds, wordTurns)
 	if hasTurns == hasRounds {
+		if !c.lx.shows(turnEntry) {
+			return refuse(path, "%s: write rounds, a whole number from 1 to 1000, such as rounds: 4", path)
+		}
 		return refuse(path, "%s: write exactly one of turns and rounds", path)
 	}
-	unit := wordTurns
+	countEntry := turnEntry
 	if hasRounds {
-		unit = wordRounds
+		countEntry, _ = lookup(e.holds, wordRounds)
 	}
-	countEntry, _ := lookup(e.holds, unit)
+	unit := countEntry.word
+	unitPath := path + "." + unit
+	if !c.lx.shows(countEntry) {
+		return refuse(unitPath, heldBackSentence, unitPath, unit)
+	}
 	given, err := text(rawStatus, path+"."+wordStatus)
 	if err != nil {
 		return err
 	}
 	given = strings.TrimSpace(given)
-	n, err := number(countEntry, fields[unit], path+"."+unit)
+	n, err := number(countEntry, fields[unit], unitPath)
 	if err != nil {
 		return err
 	}

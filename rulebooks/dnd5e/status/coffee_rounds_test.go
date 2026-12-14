@@ -47,8 +47,6 @@ func (s *statusSuite) TestCoffeeRoundFormsAreRefusedAtTheirPaths() {
 		{"neither unit", strings.Replace(drunkAfterRounds, `,"rounds":4`, "", 1), after, either, true},
 		{"rounds outside bounds", strings.Replace(drunkAfterRounds, `"rounds":4`, `"rounds":1001`, 1), after + ".rounds", ": must be a whole number of one or more, at most 1000, such as 1 or 2", true},
 		{"self halving", strings.Replace(drunkHalvesRounds, `"coffee"`, `"drunk"`, 1), halve, `: a status cannot wait to be given itself: "drunk" is this status's own id; a second giving of the same status is what again is for`, true},
-		{"halving is held back", drunkHalvesRounds, halve, `: "rounds_halve_when_given" is built in the rules and not yet released to sites`, false},
-		{"round count rides the parent hold", drunkAfterRounds, after, `: "ends_after_given" is built in the rules and not yet released to sites`, false},
 	} {
 		s.Run(tc.name, func() {
 			_, err := status.Compile(&status.CompileInput{ID: "drunk", Status: json.RawMessage(tc.doc), AllowUnreleased: tc.allow})
