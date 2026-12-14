@@ -265,8 +265,9 @@ type GiveStatusOutput struct {
 // Refusals, each before anything is published: [ErrNilInput] for a missing
 // input or interaction, [ErrBadAction] for a missing member, application id,
 // source, a machine already supplied, or an unknown or out-of-range when-given
-// act, [ErrBadStatusLibrary],
-// [ErrUnknownStatus], and [ErrBadParticipant] for a member not in the run.
+// act, [ErrBadStatusLibrary], [ErrUnknownStatus], and [ErrBadParticipant] for
+// a member not in the run. A giver-kept status whose giver has no sheet wraps
+// both [ErrNoStatusKeeperSheet] and [ErrBadAction].
 //
 // A member who already holds the application is answered, not refused: a status
 // that says a second giving starts over does its WhenGiven again and answers
@@ -565,8 +566,9 @@ func (m *giveStatusMachine) bind(cast *Participants, member string) (dnd5eEvents
 	if bound.CoordinatorID != member {
 		if _, ok := cast.Character(bound.CoordinatorID); !ok {
 			if _, ok := cast.Monster(bound.CoordinatorID); !ok {
-				return origin, nil, fmt.Errorf("%w: status %q is kept up by its giver %q, who has no sheet to keep it on",
-					ErrBadAction, m.in.refusalName(), bound.CoordinatorID)
+				// Keep the full sentence while older callers still match it.
+				return origin, nil, fmt.Errorf("%w: status %q is kept up by its giver %q, who has %w",
+					ErrBadAction, m.in.refusalName(), bound.CoordinatorID, ErrNoStatusKeeperSheet)
 			}
 		}
 	}
