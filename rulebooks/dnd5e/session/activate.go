@@ -372,16 +372,11 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 	// If that consult fails, the mechanical sheet writes remain durable and are
 	// named by reportUnrecorded while this unsaved encounter scope is dropped.
 	result, err := m.land(ctx, scope, out, &landing{
-		Record: func(enc *encounter.Encounter, _ concentration) error {
-			_, err := enc.RecordActivation(&encounter.RecordActivationInput{
-				Actor:  encounter.MemberID(in.Member),
-				Target: encounter.MemberID(in.Target),
-				Ability: encounter.ActivationIdentity{
-					Ref:  selected.declaration.Ability.Ref,
-					Name: selected.declaration.Ability.Name,
-				},
-				Results: activationResults(activated.Effects),
-			})
+		Record: func(enc *encounter.Encounter, told concentration) error {
+			_, err := enc.RecordActivation(activationInput(
+				encounter.MemberID(in.Member), encounter.MemberID(in.Target),
+				encounter.ActivationIdentity{Ref: selected.declaration.Ability.Ref, Name: selected.declaration.Ability.Name},
+				activated.Effects, told))
 			return err
 		},
 	})
@@ -402,6 +397,22 @@ func (m *Manager) Activate(ctx context.Context, in *ActivateInput) (*ActivateOut
 // through rollCalculationFor so no captured trace aliases the provider's own
 // graph; the providers own kind validity, identity, arithmetic, and which
 // fields are meaningful for each kind.
+// activationInput is the record of an ability, for a player's activation and a
+// creature's alike: its results and the concentration it carried. A status the
+// ability ended that a told break also removes is told by the break and left
+// out of the results ([withoutBroken]): the removal reaches each member once,
+// through the break, on both paths.
+func activationInput(
+	actor, target encounter.MemberID, ability encounter.ActivationIdentity,
+	effects []resolution.ActivationEffect, told concentration,
+) *encounter.RecordActivationInput {
+	return &encounter.RecordActivationInput{
+		Actor: actor, Target: target, Ability: ability,
+		Results:             withoutBroken(activationResults(effects), told),
+		ConcentrationChecks: told.Checks, ConcentrationBreaks: told.Breaks,
+	}
+}
+
 func activationResults(effects []resolution.ActivationEffect) []encounter.ActivationResult {
 	if len(effects) == 0 {
 		return nil

@@ -89,6 +89,16 @@ type ConditionOriginProvider interface {
 	ConditionOrigin() ConditionOrigin
 }
 
+// ConditionHoldingProvider reports whether a record is its holder's own
+// condition or only keeps a giving. A holder's own record answers true,
+// including a mark with no parts; a keeping record answers false. If the
+// cook gives Alice a status that the cook keeps up, the cook's record answers
+// false and Alice's answers true. A condition that does not implement this
+// interface is held by its holder.
+type ConditionHoldingProvider interface {
+	IsHeldByHolder() bool
+}
+
 // ConditionAddressProvider is the optional capability for a condition whose
 // identity is source-qualified. A condition with no source qualifier (Prone,
 // Dodging, Hidden, Raging) omits it and is addressed with an exact empty

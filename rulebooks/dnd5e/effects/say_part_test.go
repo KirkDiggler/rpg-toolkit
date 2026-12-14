@@ -114,7 +114,7 @@ func sayings() []struct {
 		{"end on run end", partOf("p", KindEndOn, `{"beat":"run_end","reason":"run_ended"}`), SayPartOutput{Ends: "when the run ends"}},
 		{"end on turn start", partOf("p", KindEndOn, `{"beat":"turn_start","reason":"next_turn"}`), SayPartOutput{Ends: "at its holder's next turn"}},
 		{"end on dropped to zero", partOf("p", KindEndOn, `{"beat":"dropped_to_zero","reason":"dropped_to_zero"}`), SayPartOutput{Ends: "when its holder drops to zero hit points"}},
-		{"end on hurt", partOf("p", KindEndOn, `{"beat":"damage_received","reason":"hurt"}`), SayPartOutput{Ends: "when its holder is hurt"}},
+		{"end on damaged", partOf("p", KindEndOn, `{"beat":"damage_received","reason":"damaged"}`), SayPartOutput{Ends: "when its holder takes damage"}},
 		{"end when given", partOf("p", KindEndWhenGiven, `{"given":"kathys-blessing"}`), SayPartOutput{Ends: "when its holder is given kathys-blessing"}},
 		{"end after given", partOf("p", KindEndAfterGiven, `{"given":"coffee","turns":4}`), SayPartOutput{Ends: "4 of its holder's turns after its holder is given coffee"}},
 		{"end on save", partOf("p", KindEndOnSave, `{"ability":"con","dc":13}`), SayPartOutput{Ends: "when its holder succeeds on a constitution saving throw of 13 or more, made at the end of each of its holder's turns"}},
@@ -122,7 +122,7 @@ func sayings() []struct {
 		{"one at a time", partOf("p", KindOneAtATime, `{"group":"song"}`), SayPartOutput{Does: "is one its keeper keeps one of: a new giving of the group song by the same keeper replaces it"}},
 		{"seen as the body", partOf("p", KindSeenAs, `{"does":"dnd5e:activities:drunken-sway"}`), SayPartOutput{Does: "its body does drunken-sway"}},
 		{"seen as drawn", partOf("p", KindSeenAs, `{"drawn":"dnd5e:visuals:flames"}`), SayPartOutput{Does: "drawn on it: flames"}},
-		{"concentration", partOf("p", KindConcentration, ``), SayPartOutput{Ends: "when the one keeping it up is hurt and fails a Constitution saving throw, or drops to zero hit points"}},
+		{"concentration", partOf("p", KindConcentration, ``), SayPartOutput{Ends: "when the one keeping it up takes damage and fails a Constitution saving throw, or drops to zero hit points"}},
 		{"until empty", partOf("p", KindUntilEmpty, ``), SayPartOutput{Ends: "when the last one sharing it has left"}},
 		{"combat activity", partOf("p", KindCombatActivity, `{"skip_first":false}`), SayPartOutput{Ends: "when a turn of its holder's ends with no attack made and no damage taken"}},
 	}

@@ -10,7 +10,7 @@ import (
 )
 
 // A status its keeper keeps one of (rpg-project#1711): `one_at_a_time: <group>`
-// in maintenance compiles to the part that claims the group, and is held back.
+// in maintenance compiles to the part that claims the group, and is released to sites.
 
 const (
 	// songDoc is Kathy's song: advantage on saving throws, kept by its giver, one
@@ -54,14 +54,13 @@ func (s *statusSuite) TestTheOneAtATimeWordIsRefusedByItsSentences() {
 		doc, says  string
 		unreleased bool
 	}{
-		"held back from a site": {write(`{"one_at_a_time":"song"},{"ends_on":"rest"}`), bad + `maintenance[0].one_at_a_time: "one_at_a_time" is built in the rules and not yet released to sites`, false},
-		"a blank name":          {write(`{"one_at_a_time":""},{"ends_on":"rest"}`), bad + `maintenance[0].one_at_a_time: must be non-empty text`, true},
-		"capitals":              {write(`{"one_at_a_time":"Song"},{"ends_on":"rest"}`), bad + `maintenance[0].one_at_a_time: a group is named by a short id of lowercase letters, digits and hyphens, not "Song"`, true},
-		"not text":              {write(`{"one_at_a_time":3},{"ends_on":"rest"}`), bad + `maintenance[0].one_at_a_time: must be non-empty text`, true},
-		"concentration":         {write(`{"one_at_a_time":"concentration"},{"ends_on":"rest"}`), bad + `maintenance[0].one_at_a_time: the group "concentration" is joined by the concentration word, not by naming it`, true},
-		"written twice":         {write(`{"one_at_a_time":"song"},{"ends_on":"rest"},{"one_at_a_time":"dance"}`), bad + `maintenance[2].one_at_a_time: one_at_a_time is already written at maintenance[0]; a status is one of one group`, true},
-		"with concentration":    {write(`{"concentration":"constitution"},{"one_at_a_time":"song"}`), bad + `maintenance[1].one_at_a_time: a status is one of one group, and concentration is written at maintenance[0]`, true},
-		"concentration after":   {write(`{"one_at_a_time":"song"},{"concentration":"constitution"}`), bad + `maintenance[1].concentration: a status is one of one group, and one_at_a_time is written at maintenance[0]`, true},
+		"a blank name":        {write(`{"one_at_a_time":""},{"ends_on":"rest"}`), bad + `maintenance[0].one_at_a_time: must be non-empty text`, true},
+		"capitals":            {write(`{"one_at_a_time":"Song"},{"ends_on":"rest"}`), bad + `maintenance[0].one_at_a_time: a group is named by a short id of lowercase letters, digits and hyphens, not "Song"`, true},
+		"not text":            {write(`{"one_at_a_time":3},{"ends_on":"rest"}`), bad + `maintenance[0].one_at_a_time: must be non-empty text`, true},
+		"concentration":       {write(`{"one_at_a_time":"concentration"},{"ends_on":"rest"}`), bad + `maintenance[0].one_at_a_time: the group "concentration" is joined by the concentration word, not by naming it`, true},
+		"written twice":       {write(`{"one_at_a_time":"song"},{"ends_on":"rest"},{"one_at_a_time":"dance"}`), bad + `maintenance[2].one_at_a_time: one_at_a_time is already written at maintenance[0]; a status is one of one group`, true},
+		"with concentration":  {write(`{"concentration":"constitution"},{"one_at_a_time":"song"}`), bad + `maintenance[1].one_at_a_time: a status is one of one group, and concentration is written at maintenance[0]`, true},
+		"concentration after": {write(`{"one_at_a_time":"song"},{"concentration":"constitution"}`), bad + `maintenance[1].concentration: a status is one of one group, and one_at_a_time is written at maintenance[0]`, true},
 	}
 	_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "focus", Status: json.RawMessage(write(`{"one_at_a_time":"song"},{"ends_on":"rest"}`))})
 	s.Require().NoError(err, "the word, written once with a short id, compiles")

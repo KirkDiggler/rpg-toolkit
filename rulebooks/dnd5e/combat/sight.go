@@ -10,8 +10,8 @@ package combat
 //
 // ONE NUMBER, BOTH KINDS. Silence means the same thing whoever is silent: a
 // character whose race table states no range, and a monster whose stat block
-// authors no darkvision, both see this far. A narrower monster-only floor
-// was tried and retired (rpg-project#254 review) — it read as a fact about
+// authors no darkvision, both see this far when they can notice. A narrower
+// monster-only floor was tried and retired (rpg-project#254 review) — it read as a fact about
 // darkness this build does not model, when it was really standing in for a
 // stat block nobody had written senses for. A genuinely narrower number
 // belongs to the light model, read off content, never guessed at by kind.
@@ -23,11 +23,11 @@ const DefaultSightFeet = 120
 // block — so the session can hold either behind this one interface when it
 // answers the encounter's Sight capability.
 //
-// The answer is always the rulebook's number, stated: a sheet that states no
-// range answers [DefaultSightFeet] itself, so zero is never a hidden default
-// for a caller to fill in, and no session constant stands in for a missing
-// row. It is range alone; line of sight and light are not part of it.
+// Zero is a stated answer when the holder cannot notice or its held conditions
+// cannot be read. It is never a default for an unstated range: a sheet that
+// states none answers [DefaultSightFeet] itself, so callers do not fill it in.
+// It is range alone; line of sight and light are not part of it.
 type SightHolder interface {
-	// SightFeet returns how far the member can see, in feet; never zero.
+	// SightFeet returns how far the member can see, in feet.
 	SightFeet() int
 }

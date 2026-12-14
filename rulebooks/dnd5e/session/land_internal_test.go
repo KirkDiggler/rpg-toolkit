@@ -6,6 +6,7 @@ package session
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -315,14 +316,103 @@ func (s *LandSuite) TestAnOutputCarryingAWorldIsRefused() {
 	s.Zero(s.sessions.saves)
 }
 
-// TestAnUndeclaredLandingRefusesConcentration: concentration with nothing to
-// tell it refuses, and commits nothing — no landing drops concentration.
-func (s *LandSuite) TestAnUndeclaredLandingRefusesConcentration() {
+// TestALandingWithNoRecordStepTellsTheConcentrationItIsHanded: a landing that
+// declares no record step tells the break it is handed through the encounter's
+// verb for it, as a boundary does, and commits. No landing refuses a break and
+// none drops one.
+func (s *LandSuite) TestALandingWithNoRecordStepTellsTheConcentrationItIsHanded() {
 	out := s.fullOutput()
+	out.ConcentrationChecks = nil
+	out.ConcentrationBreaks[0].Reason = "damage"
 	_, err := s.mgr.land(context.Background(), s.scope, out, &landing{})
-	s.Require().ErrorIs(err, ErrInvalidWorld)
-	s.Zero(s.encounters.saves, "a refused landing commits nothing")
-	s.Zero(s.sessions.saves)
+	s.Require().NoError(err)
+	s.Equal(1, s.encounters.saves, "the landing commits")
+	entries, err := s.scope.enc.Story(&encounter.StoryInput{Audience: "fighter"})
+	s.Require().NoError(err)
+	told := 0
+	for _, e := range entries {
+		if strings.Contains(string(e.Payload), `"beat":"`+encounter.BeatConcentrationEnded+`"`) {
+			told++
+		}
+	}
+	s.Equal(1, told, "the break is told once")
+}
+
+// TestALandingSkipsSavesAfterItsRecordClosesTheRun uses the same live landing
+// twice: first to tell a save, then with the record step firing an ending.
+func (s *LandSuite) TestALandingSkipsSavesAfterItsRecordClosesTheRun() {
+	enc := s.scope.enc
+	source := encounter.SpellIdentity{Ref: "site:statuses:dazed", Name: "Dazed"}
+	out := &resolution.Output{Saved: []resolution.SaveToTell{{
+		Source: source,
+		Save: encounter.CastSave{Saver: "fighter", Ability: "con", Roll: 3, Total: 3, DC: 10,
+			Calculation: &encounter.RollCalculation{Total: 3, Components: []encounter.RollComponent{{
+				Source: encounter.RollSource{Ref: source.Ref, Name: source.Name, SourceID: "fighter"},
+				Dice: &encounter.DiceTrace{Notation: "1d20", DieSize: 20,
+					OriginalRolls: []int{3}, FinalRolls: []int{3}, Subtotal: 3},
+			}}}},
+	}}}
+	closeRun := false
+	land := &landing{Live: enc, Record: func(enc *encounter.Encounter, _ concentration) error {
+		if !closeRun {
+			return nil
+		}
+		_, err := enc.End(&encounter.EndInput{Ending: "withdraw"})
+		return err
+	}}
+	read := func() []string {
+		entries, err := enc.Story(&encounter.StoryInput{Audience: "fighter"})
+		s.Require().NoError(err)
+		var beats []string
+		for _, e := range entries {
+			if beat := peekBeat(e.Payload); beat == encounter.BeatSaved || beat == encounter.BeatEnded {
+				beats = append(beats, beat)
+			}
+		}
+		return beats
+	}
+	_, err := s.mgr.land(context.Background(), s.scope, out, land)
+	s.Require().NoError(err)
+	s.Require().Equal([]string{encounter.BeatSaved}, read())
+
+	closeRun = true
+	_, err = s.mgr.land(context.Background(), s.scope, out, land)
+	s.Require().NoError(err)
+	s.Equal([]string{encounter.BeatSaved, encounter.BeatEnded}, read())
+}
+
+// TestALandingThatCanNeverCarryConcentrationRefusesItAloud: a strike paused
+// before its roll and a movement with no outcome settle nothing for
+// concentration to follow, so handed some they refuse with their own sentence
+// rather than tell it through the default or drop it.
+func (s *LandSuite) TestALandingThatCanNeverCarryConcentrationRefusesItAloud() {
+	for name, tc := range map[string]struct {
+		landing func(out *resolution.Output) *landing
+		want    string
+	}{
+		"a strike paused before its roll": {
+			landing: func(out *resolution.Output) *landing {
+				return s.mgr.attackLanding(s.scope, nil, windowStory{}, out, nil)
+			},
+			want: "1 concentration checks and 1 breaks handed to a strike paused before its roll, which carries none",
+		},
+		"a movement with no outcome": {
+			landing: func(out *resolution.Output) *landing {
+				l, _, err := s.mgr.stepLanding(s.scope, nil, windowStory{}, out)
+				s.Require().NoError(err)
+				return l
+			},
+			want: "1 concentration checks and 1 breaks handed to a movement with no outcome, which carries none",
+		},
+	} {
+		s.Run(name, func() {
+			out := s.fullOutput()
+			out.ConcentrationBreaks[0].Reason = "damage"
+			_, err := s.mgr.land(context.Background(), s.scope, out, tc.landing(out))
+			s.Require().ErrorIs(err, ErrInvalidWorld)
+			s.Contains(err.Error(), tc.want)
+		})
+	}
 }
 
 // TestTheAreasLandBeforeTheWindow pins the area step before the window step:

@@ -55,6 +55,7 @@ var (
 	_ dndevents.ConditionBehavior         = (*LinkedCondition)(nil)
 	_ dndevents.ConditionAddressProvider  = (*LinkedCondition)(nil)
 	_ dndevents.ConditionOriginProvider   = (*LinkedCondition)(nil)
+	_ dndevents.ConditionHoldingProvider  = (*LinkedCondition)(nil)
 	_ contributions.ActionEffectsAssessor = (*LinkedCondition)(nil)
 )
 
@@ -147,6 +148,11 @@ func (c *LinkedCondition) ConditionAddress() dndevents.ConditionAddress {
 // other is the recipient's). The coordinator's record is the keeper's
 // bookkeeping and may sit on another member than the one given the status.
 func (c *LinkedCondition) IsCoordinatorRecord() bool { return c.role == LinkedCoordinator }
+
+// IsHeldByHolder reports whether this is the holder's own record, even if it
+// carries no parts. A keeper's record is not itself a holding, even when the
+// keeper also receives the condition and has a separate record for it.
+func (c *LinkedCondition) IsHeldByHolder() bool { return c.role == LinkedRecipient }
 
 // ConditionOrigin returns immutable source attribution by value.
 func (c *LinkedCondition) ConditionOrigin() dndevents.ConditionOrigin { return c.origin }

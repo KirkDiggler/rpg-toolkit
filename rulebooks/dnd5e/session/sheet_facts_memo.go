@@ -87,5 +87,8 @@ func (m *sheetFactsMemo) forget(id string) {
 func copyFacts(facts encounter.SheetFacts) encounter.SheetFacts {
 	facts.Actions = slices.Clone(facts.Actions)
 	facts.CannotMove = slices.Clone(facts.CannotMove)
+	facts.CannotSpeak = slices.Clone(facts.CannotSpeak)
+	facts.CannotAct = slices.Clone(facts.CannotAct)
+	facts.CannotNotice = slices.Clone(facts.CannotNotice)
 	return facts
 }

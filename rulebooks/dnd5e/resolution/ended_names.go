@@ -130,6 +130,61 @@ func (n *endedNames) statusName(address dnd5eEvents.ConditionAddress) (string, e
 		address.MemberID, address.SourceID)
 }
 
+// followUpIdentity names a save's asker the same way an ending is named.
+// The question carries the content ref, not the linked condition's machinery
+// ref. The holder's entry supplies the name, using the interaction's heard
+// names if that entry has already ended.
+func followUpIdentity(
+	cast *Participants, owner dnd5eEvents.ConditionAddress, source *core.Ref,
+) (encounter.SpellIdentity, error) {
+	linked := owner.ConditionRef == refs.Conditions.LinkedEffects().String()
+	var names *endedNames
+	if linked {
+		if endedHere(cast, owner) {
+			names = cast.heard.names
+		} else {
+			var err error
+			names, err = readEndedNames(cast)
+			if err != nil {
+				return encounter.SpellIdentity{}, err
+			}
+		}
+	}
+	ref, name, err := names.identity(owner)
+	if err != nil {
+		return encounter.SpellIdentity{}, err
+	}
+	if source != nil {
+		ref = source.String()
+	} else if linked {
+		ref = ""
+	}
+
+	return encounter.SpellIdentity{Ref: ref, Name: name}, nil
+}
+
+// endedHere is whether the linked status at address has already ended inside
+// this interaction: its removal was heard on the interaction's bus. A status
+// that was never held, or that merely cannot be named, is not "ended here":
+// asking for its name stays an error ([endedNames.statusName]). A cast with no
+// listening open has heard nothing.
+//
+// An answer that names an ending for a status that has already ended changes
+// nothing and refuses nothing: the first ending was heard and is told once,
+// with the reason it had.
+func endedHere(cast *Participants, address dnd5eEvents.ConditionAddress) bool {
+	if cast == nil || cast.heard == nil || address.ConditionRef != refs.Conditions.LinkedEffects().String() {
+		return false
+	}
+	for _, fact := range cast.heard.removals {
+		if fact.Address() == address {
+			return true
+		}
+	}
+
+	return false
+}
+
 // describe is the name the record prints for the condition at an address: the
 // status's own name for a linked entry, the catalogue's display name for every
 // other condition, refusing a ref the registry does not know.
@@ -139,6 +194,25 @@ func (n *endedNames) describe(address dnd5eEvents.ConditionAddress) (string, err
 	}
 
 	return conditionName(address)
+}
+
+// endingKey is what one ending is, for telling it once: a removed condition's
+// address (member, ref, source), except for a linked entry, which is its
+// holder's holding of one application, because an owner's removal strips the
+// member's own binding under another address and both are one status ending.
+type endingKey struct {
+	member, ref, source, application string
+}
+
+// endingOf is the key of the ending at an address.
+func (n *endedNames) endingOf(address dnd5eEvents.ConditionAddress) endingKey {
+	if n != nil {
+		if held, ok := n.linked[address]; ok {
+			return endingKey{member: address.MemberID, application: held.application}
+		}
+	}
+
+	return endingKey{member: address.MemberID, ref: address.ConditionRef, source: address.SourceID}
 }
 
 // once is the addresses that are to be told, in order: one status ending on

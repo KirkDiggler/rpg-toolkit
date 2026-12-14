@@ -119,3 +119,21 @@ func (s *statusSuite) TestAStatusWithNoEndsWhenGivenIsExactlyWhatItWasBefore() {
 	s.Require().NoError(err)
 	s.Equal(todayPlain, string(plain.Library))
 }
+
+// ends_when_given is released to sites (rpg-project#1730): written with the
+// low-level flag UNSET, a status that waits to be lifted compiles to exactly
+// what it compiles to with the flag set, and Say says it.
+func (s *statusSuite) TestEndsWhenGivenIsReleasedToSites() {
+	below, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "cursed", Status: json.RawMessage(cursedDoc)})
+	s.Require().NoError(err, "below the line it compiles")
+	s.Require().NotEmpty(below.Library)
+
+	above, err := status.Compile(&status.CompileInput{ID: "cursed", Status: json.RawMessage(cursedDoc)})
+	s.Require().NoError(err, "above the line it compiles too")
+	s.Equal(string(below.Library), string(above.Library))
+	s.Equal(cursedLibrary, string(above.Library))
+
+	said, err := status.Say(&status.SayInput{ID: "cursed", Status: json.RawMessage(cursedDoc)})
+	s.Require().NoError(err)
+	s.Equal("Cursed: cannot move by its own will. It ends when its holder is given kathys-blessing. A second giving is ignored.", said.Sentence)
+}

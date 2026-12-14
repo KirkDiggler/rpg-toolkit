@@ -45,8 +45,9 @@ import (
 // reported on the save report and the verb goes on.
 
 // heldFacts is the held list the status word reads of stored conditions: each
-// id and who gave it when the sheet says (the origin's entity). ok is false
-// when a condition does not load, so the sheet is not compared at all.
+// id and who gave it when the sheet says (the origin's entity). Records that
+// only keep a status do not land a held moment. If any record fails to load,
+// the sheet is not compared at all.
 func heldFacts(stored []json.RawMessage) (map[string]string, bool) {
 	held := map[string]string{}
 	loaded := make([]dnd5eEvents.ConditionBehavior, 0, len(stored))
@@ -55,7 +56,9 @@ func heldFacts(stored []json.RawMessage) (map[string]string, bool) {
 		if err != nil {
 			return nil, false
 		}
-		loaded = append(loaded, condition)
+		if isHeldCondition(condition) {
+			loaded = append(loaded, condition)
+		}
 	}
 	giverOf := func(condition dnd5eEvents.ConditionBehavior) string {
 		if origin, ok := condition.(dnd5eEvents.ConditionOriginProvider); ok {

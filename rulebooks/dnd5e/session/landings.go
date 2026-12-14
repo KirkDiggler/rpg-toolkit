@@ -59,9 +59,10 @@ type attackLanded struct {
 }
 
 // attackLanding is the one landing of an attack story's output, paused or
-// finished: Record is [Manager.recordAttack] over what settled, nil when
-// nothing did (so concentration with no unit is refused, as it can exist only
-// behind a hit); Window poses the pause when there is one. live is the
+// finished: Record is [Manager.recordAttack] over what settled, and when
+// nothing did it is [refusesConcentration] (concentration can exist only behind
+// a hit, so a strike paused before its roll refuses any it is handed); Window
+// poses the pause when there is one. live is the
 // encounter a seam was called from, nil for a verb. got, when non-nil, is
 // filled with what was recorded.
 func (m *Manager) attackLanding(
@@ -71,6 +72,11 @@ func (m *Manager) attackLanding(
 		got = &attackLanded{}
 	}
 	l := &landing{Live: live}
+	if !settled(out) {
+		// A strike paused before its roll settled nothing, so concentration
+		// handed to it has no beat to follow: refused, never told or dropped.
+		l.Record = refusesConcentration("a strike paused before its roll")
+	}
 	if settled(out) {
 		outcome := out.Outcome
 		l.Record = func(enc *encounter.Encounter, told concentration) error {
@@ -245,6 +251,7 @@ func (m *Manager) stepLanding(
 	var asked []resolution.Pause
 	switch moved := out.Outcome.(type) {
 	case nil:
+		l.Record = refusesConcentration("a movement with no outcome")
 	case resolution.MovementOutcome:
 		record, err := stepRecord(moved)
 		if err != nil {
@@ -383,6 +390,10 @@ func retaliationUnit(r *resolution.RetaliationOutcome, told concentration) (*enc
 	}
 	results := make([]encounter.ActivationResult, 0, len(r.Result.Imposed))
 	for _, applied := range r.Result.Imposed {
+		if applied.Kind == resolution.ImposedConditionRemoved {
+			// Told after the landing's record step ([removalsCarriedBy]).
+			continue
+		}
 		result, e := imposedResult(applied, ref)
 		if e != nil {
 			return nil, e

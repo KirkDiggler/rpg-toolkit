@@ -65,7 +65,8 @@ word. It is the giver's number; see [The giver's numbers](#the-givers-numbers).
 
 The story is [`asleep_composed.txt`](testdata/stories/asleep_composed.txt); the
 words are the constants `asleepComposed` and `shaken` in
-[`ends_on_hurt_stories_test.go`](ends_on_hurt_stories_test.go).
+[`ends_on_damaged_stories_test.go`](ends_on_damaged_stories_test.go). All four
+`cannot` values in the fixture are released.
 
 ```yaml
 statuses:
@@ -75,7 +76,7 @@ statuses:
       - cannot: [move, act, notice, speak]
     maintenance:
       - ends_on: rest
-      - ends_on: hurt
+      - ends_on: damaged
       - ends_when_given: shaken
     again: ignored
   shaken:
@@ -87,7 +88,7 @@ statuses:
 | Word | What it compiles to |
 |---|---|
 | `cannot: [move, act, notice, speak]` | one `cannot` part on the receiver's record. The sheet answers, for each of the four, whether it is taken away and by which statuses (`Character.CannotMove`, `CannotAct`, `CannotNotice`, `CannotSpeak`) |
-| `ends_on: hurt` | an `end_on` part that listens for damage that lands on its holder |
+| `ends_on: damaged` | an `end_on` part that listens for damage that lands on its holder |
 | `ends_when_given: shaken` | an `end_when_given` part: it ends when its holder is given a status or condition whose id is `shaken` |
 | `ends_on: next turn` (Shaken) | an `end_on` part that listens for its holder's next turn starting |
 
@@ -108,7 +109,7 @@ changes:
   - advantage: saves
 maintenance:
   - ends_on: rest
-  - ends_on: hurt
+  - ends_on: damaged
   - ends_on: dropped to zero
 again: ignored
 ```
@@ -117,7 +118,7 @@ again: ignored
 |---|---|
 | `kept_by: giver` | the definition's coordinator is `user`, so whoever gives the status holds the giving's own record. `Compile` also adds an `until_empty` part to that record, so it ends when its last receiver has left. `CompileOutput.KeptByGiver` is true |
 | `advantage: saves` | an `advantage` part on the receiver's record |
-| `ends_on: rest`, `hurt`, `dropped to zero` | `end_on` parts on the giving's own record, which the giver holds. "Its holder" in each is the giver: the blessing ends when Kathy rests, is hurt or goes down. It does not end when Alice does |
+| `ends_on: rest`, `damaged`, `dropped to zero` | `end_on` parts on the giving's own record, which the giver holds. "Its holder" in each is the giver: the blessing ends when Kathy rests, takes damage or goes down. It does not end when Alice does |
 
 ## Every word, in one table
 
@@ -138,23 +139,22 @@ in `status`; words inside a `changes` entry are in `change`; and so on.
 | `maintenance` | status | a list of ending words, each one part on the giving's own record | released |
 | `when_given` | status | a list of acts, returned as `CompileOutput.WhenGiven`; no part | released |
 | `again` | status | `CompileOutput.Again`; no part | released |
-| `kept_by` (value `giver`) | status | coordinator `user` and an `until_empty` part ([`end_parts.go`](../effects/end_parts.go)) | held back |
+| `kept_by` (value `giver`) | status | coordinator `user` and an `until_empty` part ([`end_parts.go`](../effects/end_parts.go)) | released |
 | `advantage`, `disadvantage` (values `checks`, `saves`, `attacks`, `attacks against you`) | change | kind `advantage` or `disadvantage` ([`attach.go`](../effects/attach.go), [`attack_advantage.go`](../effects/attack_advantage.go)) | released |
 | `resistance` (a list of damage types) | change | kind `resistance` ([`resistance_part.go`](../effects/resistance_part.go)) | released |
 | `damage` (a number) | change | kind `damage_bonus` ([`payload_parts.go`](../effects/payload_parts.go)) | released |
 | `max_hit_points` (a number) | change | kind `hit_point_maximum` ([`held_bonus.go`](../effects/held_bonus.go)) | released |
 | `initiative` (a number) | change | kind `initiative_bonus` ([`held_bonus.go`](../effects/held_bonus.go)) | released |
-| `cannot` value `move` | change | kind `cannot` ([`cannot.go`](../effects/cannot.go)) | released |
-| `cannot` values `act`, `notice`, `speak` | change | kind `cannot` ([`cannot.go`](../effects/cannot.go)) | held back |
+| `cannot` values `move`, `act`, `notice`, `speak` | change | kind `cannot` ([`cannot.go`](../effects/cannot.go)) | released |
 | `when` (`ability`, `attack`) | change | a guard on the change's part: the change applies only when the roll matches | released |
 | `ends_on` values `run`, `rest`, `fight starts`, `fight ends`, `relocated`, `next turn`, `dropped to zero` | maintenance rule | kind `end_on` ([`end_parts.go`](../effects/end_parts.go)) | released |
-| `ends_on` value `hurt` | maintenance rule | kind `end_on` on the damage beat | held back |
-| `ends_when_given` (an id) | maintenance rule | kind `end_when_given` ([`end_parts.go`](../effects/end_parts.go)) | held back |
+| `ends_on` value `damaged` | maintenance rule | kind `end_on` on the damage beat | released |
+| `ends_when_given` (an id) | maintenance rule | kind `end_when_given` ([`end_parts.go`](../effects/end_parts.go)) | released |
 | `ends_after_given` (`status`, `turns`) | maintenance rule | kind `end_after_given` ([`end_after_given_part.go`](../effects/end_after_given_part.go)) | held back |
 | `turns_halve_when_given` (an id) | maintenance rule | names the id on the `duration` part ([`duration_part.go`](../effects/duration_part.go)); no part of its own | held back |
-| `concentration` (value: one of the six abilities, as `constitution`, `wisdom`) | maintenance rule | kind `concentration` ([`concentration_part.go`](../effects/concentration_part.go)); `constitution` is no parameter, any other ability is the one parameter `ability`; whoever holds the giving's own record concentrates | held back |
-| `one_at_a_time` (a group name, a short id) | maintenance rule | kind `one_at_a_time` ([`one_at_a_time_part.go`](../effects/one_at_a_time_part.go)), parameter `group`; not an ending; the keeper keeps one giving of the group, and a new one by the same keeper replaces the older | held back |
-| `save_when` (`on`, `ability`, `dc`, `ends_on`, all written) | maintenance rule | kind `end_on_save` ([`end_on_save_part.go`](../effects/end_on_save_part.go)) with parameters `on` (`turn_end` or `hurt`), `ability`, `dc` (a number, or `dc_from: damage` for 10 or half the damage), `ends_on` (`success` or `failure`); an ending; once per status | held back |
+| `concentration` (value: one of the six abilities, as `constitution`, `wisdom`) | maintenance rule | kind `concentration` ([`concentration_part.go`](../effects/concentration_part.go)); `constitution` is no parameter, any other ability is the one parameter `ability`; whoever holds the giving's own record concentrates | released |
+| `one_at_a_time` (a group name, a short id) | maintenance rule | kind `one_at_a_time` ([`one_at_a_time_part.go`](../effects/one_at_a_time_part.go)), parameter `group`; not an ending; the keeper keeps one giving of the group, and a new one by the same keeper replaces the older | released |
+| `save_when` (`on`, `ability`, `dc`, `ends_on`, all written) | maintenance rule | kind `end_on_save` ([`end_on_save_part.go`](../effects/end_on_save_part.go)) with parameters `on` (`turn_end` or `damaged`), `ability`, `dc` (a number, or `dc_from: damage` for 10 or half the damage), `ends_on` (`success` or `failure`); an ending; once per status | released |
 | `body_does` (an activity id) | change | kind `seen_as` ([`seen_as.go`](../effects/seen_as.go)), parameter `does`; what its holder's body does, one at a time on a body; the type segment is `activities`; no `when`; once per status | released |
 | `drawn_on` (a visual id) | change | kind `seen_as`, parameter `drawn`; what is drawn on its holder's body, stacking with everything else drawn; the type segment is `visuals`; no `when`; each visual once per status | released |
 | `heal`, `fade_out`, `words`, `rounds`, `relocate`, `fade_in` | when given | acts in `CompileOutput.WhenGiven`; no part. The resolution runs `heal`; the caller runs the rest | released |
@@ -188,25 +188,41 @@ it.
 
 ## Held back from sites
 
-Eleven words and values are built in the rules and not released to sites. The
-list is `heldBack` in [`held_back.go`](held_back.go), and `status.HeldBackWords()`
-returns it:
+Two maintenance words are built in the rules and not released to sites:
+`ends_after_given` and `turns_halve_when_given`. The list is `heldBack` in
+[`held_back.go`](held_back.go), and `status.HeldBackWords()` returns it.
 
-- the maintenance words `ends_when_given`, `ends_after_given` and
-  `turns_halve_when_given`;
-- the `ends_on` value `hurt`;
-- the `cannot` values `act`, `notice` and `speak`;
-- the maintenance words `concentration`, `one_at_a_time` and `save_when`;
-- the status word `kept_by`.
+`cannot: [act]` is released: [the fight ledger](../character/ledger.go) answers
+zero for turn slots and action-banked capacity without spending them, the
+[character sheet](../character/action_economy.go) refuses and stops offering
+its turn-slot activations, and the [encounter](../encounter/cannotact.go)
+refuses unlock, loot, world interaction, and rolled lines.
+`cannot: [speak]` is released: the [encounter's line door](../encounter/interaction_hold.go)
+refuses a line when its speaker cannot speak or its recipient cannot answer
+because it cannot speak.
+
+`cannot: [notice]` is released in this compiler. The character and monster
+sheets answer zero from `SightFeet()` and `PassivePerception()` while the
+status is held, without changing the ordinary range or score. The
+[encounter's spoken-line reader](../encounter/utterance.go) gives a listener
+who cannot notice none of the words. The next session slice forwards the
+notice fact and asks the creature sheet for passive Perception; sites need a
+server pinned to a session with that wiring.
+
+`kept_by: giver` is released in this compiler: the giver holds the giving's
+own record with its endings until it ends or the last receiver leaves (see
+[the kept-status run record](../knowledge/runs/2026-12-10-a-status-can-be-kept-up-by-its-giver.md)).
+The giver must be a member with a sheet, because that sheet holds the record.
+The next session slice wires the shared giving and its timer; sites need a
+server pinned to a session with that wiring.
 
 **What a site sees.** `status.Words()` lists only released words and values. A
 host serves that list to its authoring form (the game server's `GetStatusWords`
-does), so a studio offers only those. `status.Compile` called with
-`AllowUnreleased` false, which is how every caller outside this module calls it,
-refuses a held-back word with a sentence such as
+does), so a studio offers only those. A site caller leaves `AllowUnreleased`
+false; `status.Compile` refuses a held-back word with a sentence such as
 
 ```
-status: not a status this engine can run: maintenance[1].ends_on: "hurt" is built in the rules and not yet released to sites
+status: not a status this engine can run: maintenance[1].turns_halve_when_given: "turns_halve_when_given" is built in the rules and not yet released to sites
 ```
 
 A refusal that lists the words an author may write lists only the released ones.
@@ -252,12 +268,12 @@ runStory(t, "she_throws_it_off", "Held Fast, given to Alice ...",
 
 The happenings are functions that return a `step`: `gives`, `givesFor`,
 `givesSaving`, `givesFrom`, `givesCondition`, `turnEnds`, `turnEndsAsking`,
-`turnStarts`, `rests`, `hurt`, `hitForNothing`, `fightEnds`, `roundsUp`, `saved`
+`turnStarts`, `rests`, `takesDamage`, `hitForNothing`, `fightEnds`, `roundsUp`, `saved`
 and `asks`. The bench gives a status and raises its events the way the
 resolution does, then prints what each member holds from the rules' own
 read-back (`conditions.DescribeCondition`).
 
-**What the bench keeps itself, and says so.** Hit points (`hurt` tracks them and
+**What the bench keeps itself, and says so.** Hit points (`takesDamage` tracks them and
 decides when a hit is the last one), the dice a story gives for a saving throw
 (`benchRolls`; the bench rolls a bare die and adds nothing), and saving and
 loading every sheet together (`saved`). Each of these adds a closing line to the
@@ -286,7 +302,7 @@ go -C rulebooks/dnd5e test ./status -count=1 -update -run TestStoryDrunkBothCoff
 |---|---|
 | Drunk, and coffee | [`drunk_both_coffees.txt`](testdata/stories/drunk_both_coffees.txt) |
 | A curse and the one who lifts it | [`curse_lifted_by_blessing.txt`](testdata/stories/curse_lifted_by_blessing.txt) |
-| Asleep until hurt or shaken | [`asleep_composed.txt`](testdata/stories/asleep_composed.txt) |
+| Asleep until damaged or shaken | [`asleep_composed.txt`](testdata/stories/asleep_composed.txt) |
 | The rulebook's Poisoned and its cure | [`poisoned_and_its_cure.txt`](testdata/stories/poisoned_and_its_cure.txt) |
 | A save at the end of each turn | [`she_throws_it_off.txt`](testdata/stories/she_throws_it_off.txt) |
 | A blessing kept up by its giver | [`kathy_keeps_a_blessing_up_for_alice.txt`](testdata/stories/kathy_keeps_a_blessing_up_for_alice.txt) |
@@ -349,16 +365,23 @@ what to look for, and which story shows it happening.
 
 ## What is not here
 
-- Enforcement of `cannot: act`, `notice` and `speak`. The sheet answers whether
-  each is taken away; nothing above the rules stops an action, hides what is
-  around, or silences a line.
+- Session wiring for the released `cannot: [notice]`: the sheets answer
+  both sense reads and the encounter gates spoken lines, but forwarding the
+  notice fact and using the creature sheet's passive Perception answer are
+  session work, not compiler work.
+  The released `cannot: [act]` is enforced by the fight ledger, the character
+  sheet's turn-slot activation and availability, and the encounter verbs
+  [listed above](#held-back-from-sites); it does not itself take away movement,
+  the free object interaction, or death saves.
+  The released `cannot: [speak]` is enforced at the
+  [encounter's line door](#held-back-from-sites), not by the status compiler.
 - A site setting a count of turns or a saving throw: the session sets only
   `Until.Rounds`.
 - A count of turns on the world's clock or on a table's turns. A count follows
   its holder's turn ends, which happen in a fight.
 - A second giving restarting a count of turns.
 - A difficulty an author sets for concentration: it is always 10 or half the
-  damage, the higher. The word is held back.
+  damage, the higher.
 - An ending about the receiver of a status kept up by its giver.
 - Anything above the rules reading how a creature is seen: the sheet answers (`Character.SeenAs` and `Monster.SeenAs`: the body does the one thing given last, the earlier one plays again when it ends, and everything drawn is drawn, each once, naming the statuses), and the bench asks it. Carrying it to whoever sees the creature, a list of activities or visuals, and a body's walk are not built.
 - Telling a saving throw asked on a hit that is not concentration. The
@@ -367,4 +390,4 @@ what to look for, and which story shows it happening.
   removed and not told either.
 - The rulebook's other conditions that have a ref and no behaviour yet (for
   example frightened and incapacitated).
-- Releasing any held-back word to sites.
+- Releasing the two remaining held-back words to sites.

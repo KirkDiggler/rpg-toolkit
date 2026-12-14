@@ -50,8 +50,8 @@ import (
 // removals published, as on the damage path's [runFollowUps]: the turn end is
 // not delivered atomically.
 //
-// The rolls are recorded on [BoundaryOutcome.FollowUps] and nowhere else; what
-// they ended is told by the boundary's own listening.
+// The raw rolls are recorded on [BoundaryOutcome.FollowUps]. What to tell is
+// on [BoundaryOutcome.Saved] for rolls and [BoundaryOutcome.Ended] for endings.
 func (m *boundaryMachine) turnEndChecks(
 	ctx context.Context, bus events.EventBus, b encounter.Boundary, next func() Step,
 ) (Step, error) {
@@ -141,7 +141,17 @@ func answerSave(
 		SaverID: up.SaverID, Ability: up.Ability, DC: up.DC, Cause: up.Cause,
 		D20Source: source, Roller: roller,
 	}, func(inner context.Context, save SaveOutcome) (Step, error) {
-		record(FollowUpOutcome{SaverID: up.SaverID, Ability: up.Ability, Save: save, Cause: up.Cause})
+		identity, err := followUpIdentity(cast, askedSaveOwner(up), up.Cause.EffectRef)
+		if err != nil {
+			return nil, err
+		}
+		rolled := FollowUpOutcome{SaverID: up.SaverID, Ability: up.Ability, Source: identity, Save: save, Cause: up.Cause}
+		record(rolled)
+		// Capture the roll once here, before the outcome can be nested or
+		// flattened. A resumed interaction only collects newly rolled saves.
+		if !isConcentration(rolled) {
+			cast.saved = append(cast.saved, SaveToTell{Source: rolled.Source, Save: castSave(rolled)})
+		}
 		answer := up.OnFailure
 		if save.Result.Success {
 			answer = up.OnSuccess
@@ -150,9 +160,26 @@ func answerSave(
 			return next(inner)
 		}
 
+		// A status that already ended inside this interaction has nothing left
+		// to end: the question was asked and rolled, and its consequence finds
+		// nothing to do.
+		if endedHere(cast, answer.Owner) {
+			return next(inner)
+		}
+
 		return publishRemoval(cast, &ConditionRemoval{Owner: answer.Owner, Reason: answer.Reason},
 			func(ImposedEffect) (Step, error) { return next(inner) }), nil
 	}), nil
+}
+
+// askedSaveOwner is the asking condition's address, independent of the roll's
+// result: the owner is named by the consequence that can end it.
+func askedSaveOwner(up dnd5eEvents.FollowUp) dnd5eEvents.ConditionAddress {
+	if namesOwner(up.OnSuccess) {
+		return up.OnSuccess.Owner
+	}
+
+	return up.OnFailure.Owner
 }
 
 // askedSaveSource is what the saving throw says rolled it: what asked, which
@@ -161,11 +188,7 @@ func answerSave(
 func askedSaveSource(up dnd5eEvents.FollowUp, what string) (dnd5eEvents.RollSource, error) {
 	ref := cloneCoreRef(up.Cause.EffectRef)
 	if ref == nil {
-		owner := up.OnSuccess.Owner
-		if !namesOwner(up.OnSuccess) {
-			owner = up.OnFailure.Owner
-		}
-		parsed, err := core.ParseString(owner.ConditionRef)
+		parsed, err := core.ParseString(askedSaveOwner(up).ConditionRef)
 		if err != nil {
 			return dnd5eEvents.RollSource{}, fmt.Errorf("%w: %s source: %v", ErrBadAction, what, err)
 		}

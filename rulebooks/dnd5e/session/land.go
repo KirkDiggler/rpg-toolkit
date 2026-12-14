@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 
@@ -16,7 +17,7 @@ import (
 
 // This file is the only reader of a resolution output's World,
 // DirtyCharacters, DirtyMonsters, UsedUp, DueStatuses, OpenedAreas, ClosedAreas,
-// ConcentrationChecks and ConcentrationBreaks. A verb reads Outcome and Posed
+// ConcentrationChecks, ConcentrationBreaks, Saved and Ended. A verb reads Outcome and Posed
 // to choose what it records and which window it poses, and hands the rest to
 // [Manager.land]. land_only_test.go holds the helpers below to this file.
 
@@ -30,8 +31,7 @@ type landing struct {
 	Live *encounter.Encounter
 	// Record tells the outcome's beats on enc, given the interaction's
 	// concentration, and owns what it tells. Nil records nothing, and then a
-	// landing handed concentration refuses with ErrInvalidWorld: no landing
-	// drops concentration.
+	// landing handed concentration tells it itself ([tellConcentrations]).
 	Record func(enc *encounter.Encounter, told concentration) error
 	// Window poses (and tells) the windows the output leaves. Nil poses none.
 	// The window a resume answered was consumed before the resume
@@ -39,6 +39,10 @@ type landing struct {
 	Window func(enc *encounter.Encounter) error
 	// Continue is the verb's follow-on after the windows. Nil does nothing.
 	Continue func(enc *encounter.Encounter) error
+	// Ended is the removals the outcome itself carries that this landing has
+	// no record step to tell: they are told after the record step, before
+	// [resolution.Output.Ended], the way an ending is told.
+	Ended []encounter.ActivationResult
 }
 
 // concentration is the interaction's concentration checks and breaks, handed
@@ -46,6 +50,63 @@ type landing struct {
 type concentration struct {
 	Checks []encounter.ConcentrationCheck
 	Breaks []encounter.ConcentrationBreak
+}
+
+// tellConcentrations tells the concentration checks and breaks handed to a
+// landing the way a boundary tells its own ([boundaryConcentration]): each
+// concentrator's share through the encounter's verb for it, the concentrator
+// being the actor, to every member as the encounter tells a concentration.
+// A record step that tells no concentration of its own ends with it. Like
+// [tellEnded] it tells nothing once the run has closed: the encounter refuses a
+// telling then.
+func tellConcentrations(enc *encounter.Encounter, told concentration) error {
+	if told.empty() {
+		return nil
+	}
+	status, err := enc.Status()
+	if err != nil {
+		return err
+	}
+	if !status.Open {
+		return nil
+	}
+	for _, tell := range boundaryConcentration(nil, told) {
+		if err := tellConcentration(tell.actor)(enc, tell.told); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// refusesConcentration is the record step of a landing that can never be
+// handed concentration (a strike paused before its roll, a movement with no
+// outcome): handed some, it refuses rather than tells or drops it.
+func refusesConcentration(what string) func(*encounter.Encounter, concentration) error {
+	return func(_ *encounter.Encounter, told concentration) error {
+		if told.empty() {
+			return nil
+		}
+		return fmt.Errorf("%w: %d concentration checks and %d breaks handed to %s, which carries none",
+			ErrInvalidWorld, len(told.Checks), len(told.Breaks), what)
+	}
+}
+
+// withoutBroken is the endings less the removals a told break already tells.
+// What a concentration break removes reaches each member once, through the
+// break; an ending the landing would tell for the same removal (its own
+// [landing.Ended], the outcome's carried removals, [resolution.Output.Ended])
+// is dropped here, in the one place the list is built.
+func withoutBroken(ended []encounter.ActivationResult, told concentration) []encounter.ActivationResult {
+	if len(told.Breaks) == 0 {
+		return ended
+	}
+	return slices.DeleteFunc(slices.Clone(ended), func(e encounter.ActivationResult) bool {
+		return slices.ContainsFunc(told.Breaks, func(broken encounter.ConcentrationBreak) bool {
+			return slices.ContainsFunc(broken.Removed, func(r encounter.ActivationResult) bool {
+				return r.Kind == e.Kind && r.Address != nil && e.Address != nil && *r.Address == *e.Address
+			})
+		})
+	})
 }
 
 // empty reports that there is no concentration to tell.
@@ -61,14 +122,20 @@ type landed struct {
 }
 
 // land lands out on scope in the one order: adopt the world, write the dirty
-// sheets, record the outcome, land the areas, pose windows, run the
-// continuation, commit. Every field of out it reads lands exactly once.
+// sheets, record the outcome, tell saves then endings, land the areas, pose
+// windows, run the continuation, commit. Every field of out it reads lands
+// exactly once, except that saves and endings are told only while the run is
+// open: a landing whose own record step closed the run tells neither after it.
 //
-// A failure in the record, area, window or continuation step happens after the
-// sheets are durable, so it passes through [translate] once and is reported
-// with what landed ([reportUnrecorded], design ruling R10). A failure to save
-// a sheet, and a failure to commit, are returned as they are: the first
-// precedes any write of this landing's, and commit reports its own.
+// A failure in the record, area, window or continuation step happens after
+// the sheets are saved, so it passes through [translate] once and is reported
+// with what landed ([reportUnrecorded], design ruling R10). On a plain
+// repository a sheet written mid-verb is durable on its own; under a fenced
+// repository ([FencedEncounterRepository]) the sheets are held and written by
+// the verb's one save, so a verb that fails before it leaves the store as it
+// found it (checkpoint.go). A failure to save a sheet, and a failure to commit,
+// are returned as they are: the first precedes any write of this landing's, and
+// commit reports its own.
 func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.Output, l *landing) (*landed, error) {
 	unrecorded := func(err error) error {
 		return reportUnrecorded(scope, translate(err))
@@ -107,26 +174,46 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, err
 	}
 
-	// 3. Record, with the interaction's concentration. Concentration with
-	// nothing to tell it is refused: no landing drops it.
+	// 3. Record, with the interaction's concentration. A landing with no
+	// record step tells it through [tellConcentrations], for the landings that
+	// can be handed some (a giving, a compelled turn, a driven Disengage or
+	// Dash); a landing that can never be handed any declares
+	// [refusesConcentration]. No landing drops it.
 	told := concentration{Checks: out.ConcentrationChecks, Breaks: out.ConcentrationBreaks}
 	if l.Record != nil {
 		if err := l.Record(enc, told); err != nil {
 			return nil, unrecorded(err)
 		}
-	} else if !told.empty() {
-		return nil, unrecorded(fmt.Errorf(
-			"%w: %d concentration checks and %d breaks with nothing to tell them",
-			ErrInvalidWorld, len(told.Checks), len(told.Breaks)))
+	} else if err := tellConcentrations(enc, told); err != nil {
+		return nil, unrecorded(err)
 	}
 
-	// 3b. WHAT WAS USED UP is told after the beat of what used it, to the
+	// 3a. SAVES ARE TOLD before the endings they caused. Resolution gives
+	// these in roll order, already converted and without concentration saves.
+	// A boundary carries its saves and endings on its outcome, not the output.
+	saved, ended := out.Saved, out.Ended
+	if boundary, ok := out.Outcome.(resolution.BoundaryOutcome); ok {
+		saved, ended = boundary.Saved, boundary.Ended
+	}
+	if err := tellSaved(enc, saved); err != nil {
+		return nil, unrecorded(err)
+	}
+
+	// 3b. WHAT THE INTERACTION ENDED is told the one way endings are told
+	// ([tellEnded]): the landing's own removals, the carried removals no
+	// converter tells ([removalsCarriedBy]), then the output's (or boundary's)
+	// endings, less the removals a told break already tells ([withoutBroken]).
+	if err := tellEnded(enc, withoutBroken(slices.Concat(l.Ended, removalsCarriedBy(out.Outcome), ended), told)); err != nil {
+		return nil, unrecorded(err)
+	}
+
+	// 3c. WHAT WAS USED UP is told after the beat of what used it, to the
 	// member whose spend used it up, alone.
 	if err := tellUsedUp(enc, used); err != nil {
 		return nil, unrecorded(err)
 	}
 
-	// 3c. WHAT THE USE OWES IS GIVEN, after the paid sheet is saved (2) and the
+	// 3d. WHAT THE USE OWES IS GIVEN, after the paid sheet is saved (2) and the
 	// beat of the use is told (3): each status the resolution says is due is
 	// given down the one road a line's status takes, which loads the sheet the
 	// payment wrote, so the pre-resolution sheet is never written over.
@@ -170,16 +257,37 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	return &landed{Saved: report, Delivery: delivery}, nil
 }
 
+// tellSaved hands resolution's ready-to-tell rolls to the encounter in order.
+// Like tellEnded, it tells nothing if the landing's record step closed the run.
+func tellSaved(enc *encounter.Encounter, saved []resolution.SaveToTell) error {
+	if len(saved) == 0 {
+		return nil
+	}
+	status, err := enc.Status()
+	if err != nil {
+		return err
+	}
+	if !status.Open {
+		return nil
+	}
+	entries := make([]encounter.SavedToTell, len(saved))
+	for i, entry := range saved {
+		entries[i] = encounter.SavedToTell{Source: entry.Source, Save: entry.Save}
+	}
+	_, err = enc.TellSaved(&encounter.TellSavedInput{Saved: entries})
+	return err
+}
+
 // giveDueOf gives each status an output says is due, down the one road a
 // line's status takes ([Manager.giveStatusGroup]): from a grant built from what
 // the output says, to the member the output names, as given by that member.
-// One group per status, so each is asked of the rules whole before it is
-// landed. Called by [Manager.land] after the paid sheet is saved.
+// One group per status, retaining the member-ended ID already checked before
+// use. Called by [Manager.land] after the paid sheet is saved.
 func (m *Manager) giveDueOf(ctx context.Context, scope *writeScope, out *resolution.Output) error {
 	for _, due := range out.DueStatuses {
 		member := encounter.MemberID(due.CharacterID)
 		granted := []encounter.GrantedStatus{thingStatusGrant(member, due.ID, due.Defined, due.Rounds)}
-		if err := m.giveStatuses(ctx, scope, due.CharacterID, granted); err != nil {
+		if _, err := m.giveStatusGroup(ctx, scope, due.CharacterID, granted, statusFromThing); err != nil {
 			return err
 		}
 	}

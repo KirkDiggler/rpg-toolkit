@@ -152,6 +152,44 @@ type SheetFacts struct {
 	// is refused (ErrInvalidData): a hold nobody can name cannot be told.
 	CannotMove []string
 
+	// CannotSpeak names what holds this member so that it cannot speak: the
+	// display names in the sheet's order. Empty means the member may speak.
+	// The encounter asks the sheet anew and carries the names verbatim into
+	// the refusal without interpreting them (C1). A blank name is invalid
+	// ([ErrInvalidData]).
+	//
+	// A hold refuses the member's line to a creature and a line addressed to
+	// the member at the line door. It does not affect the encounter's offers,
+	// prop use, a creature's own speech (including hails), or witnessing.
+	CannotSpeak []string
+
+	// CannotAct names what holds this member so that it cannot act: the
+	// display names in the sheet's order. Empty means the member may act.
+	// The encounter asks the sheet anew and carries the names verbatim into
+	// the refusal without interpreting them (C1). A blank name is invalid
+	// ([ErrInvalidData]).
+	//
+	// On either clock a hold refuses a named member's [Encounter.Unlock],
+	// [Encounter.Loot], world [Encounter.Interact], and a line or prop option
+	// that rolls a check. It does not change the cost or offer of any option.
+	// Waiting, plain lines and prop options, stepping, opening or closing a
+	// door, holding and sneaking do not ask this fact. Acts already priced
+	// by the rulebook still ask its own paying door.
+	CannotAct []string
+
+	// CannotNotice names what holds this member so that it cannot notice:
+	// display names in the sheet's order. Empty leaves ordinary perception
+	// to the member's sight, passive Perception and the reach of the words.
+	// The encounter reads the sheet anew and does not interpret the names.
+	// A blank name is invalid ([ErrInvalidData]).
+	//
+	// In a live utterance a held listener perceives nothing: no sight of
+	// the speaker or addressee, no words and no noticed voice. A speaker
+	// still perceives its own line. This fact does not shorten sight or
+	// stop noise; [Sight] and [SheetFacts.PassivePerception] remain the
+	// host's separate answers for those senses.
+	CannotNotice []string
+
 	// Statuses are the ids of the site statuses this member holds, each as
 	// written in its site's `statuses:`, empty when it holds none
 	// (rpg-project#1561). The host fills it from the member's own record, each
@@ -361,9 +399,10 @@ func (e *Encounter) sheetOf(id MemberID) (SheetFacts, error) {
 
 // validateSheetFacts refuses a negative speed, a negative passive Perception, a
 // negative watch reset distance, a watch arc outside 0–360, a negative action
-// range, a half-named [SheetFacts.BonusDisengage] and a blank
-// [SheetFacts.CannotMove] name or [SheetFacts.Statuses] id, a negative count of what is left of a turn, and
-// an ability with no word or no name or a word listed twice.
+// range, a half-named [SheetFacts.BonusDisengage], a blank [SheetFacts.CannotMove],
+// [SheetFacts.CannotSpeak], [SheetFacts.CannotAct] or [SheetFacts.CannotNotice]
+// name or [SheetFacts.Statuses] id, a negative count of what is left of a turn,
+// and an ability with no word or no name or a word listed twice.
 func validateSheetFacts(facts SheetFacts) error {
 	if t := facts.Turn; t != nil && (t.ActionsLeft < 0 || t.BonusActionsLeft < 0) {
 		return fmt.Errorf("turn left %d actions and %d bonus actions: a count is negative",
@@ -410,6 +449,21 @@ func validateSheetFacts(facts SheetFacts) error {
 	for _, name := range facts.CannotMove {
 		if strings.TrimSpace(name) == "" {
 			return fmt.Errorf("cannot move names a hold with no name")
+		}
+	}
+	for _, name := range facts.CannotSpeak {
+		if strings.TrimSpace(name) == "" {
+			return fmt.Errorf("cannot speak names a hold with no name")
+		}
+	}
+	for _, name := range facts.CannotAct {
+		if strings.TrimSpace(name) == "" {
+			return fmt.Errorf("cannot act names a hold with no name")
+		}
+	}
+	for _, name := range facts.CannotNotice {
+		if strings.TrimSpace(name) == "" {
+			return fmt.Errorf("cannot notice names a hold with no name")
 		}
 	}
 	for _, id := range facts.Statuses {

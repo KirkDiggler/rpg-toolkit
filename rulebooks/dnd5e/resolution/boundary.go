@@ -80,6 +80,10 @@ type BoundaryOutcome struct {
 	// A concentration's end is on [Output.ConcentrationBreaks], and what came
 	// off with it is not repeated here.
 	Ended []encounter.ActivationResult
+	// Saved is every non-concentration follow-up save rolled at a turn's end
+	// in this boundary, once each and in roll order. [Output.Saved] is empty
+	// for a boundary.
+	Saved []SaveToTell
 	// FollowUps are the saving throws a turn's end asked for and rolled, in the
 	// order they were asked: who rolled, against which ability, the roll whole.
 	// What a success or a failure ended is not repeated here: it is on Ended,
@@ -245,10 +249,9 @@ type boundaryMachine struct {
 	rolled []FollowUpOutcome
 }
 
-// endingsHeard is what a boundary interaction hears while it runs: every
-// removal on the bus, and the names read BEFORE anything ended (a removal
-// carries no name, and the entry that knew it is gone by the time the removal
-// is heard).
+// endingsHeard is what an interaction hears while it runs: every removal on
+// the bus, and the names read BEFORE anything ended (a removal carries no name,
+// and the entry that knew it is gone by the time the removal is heard).
 //
 // It is opened by [Resolve] on the interaction's own bus, never by the machine:
 // the machine attaches nothing and only publishes, so that every registration
@@ -261,15 +264,7 @@ type endingsHeard struct {
 	stop     func(context.Context) error
 }
 
-// isBoundary is whether the machine is a boundary, the one machine whose
-// endings are heard.
-func isBoundary(machine Machine) bool {
-	_, boundary := machine.(*boundaryMachine)
-
-	return boundary
-}
-
-// hearEndings opens the listening on the interaction's bus.
+// hearEndings opens the listening on the interaction's bus, for any machine.
 func hearEndings(ctx context.Context, bus events.EventBus, cast *Participants) (*endingsHeard, error) {
 	names, err := readEndedNames(cast)
 	if err != nil {
@@ -287,19 +282,36 @@ func hearEndings(ctx context.Context, bus events.EventBus, cast *Participants) (
 	}
 	id, err := dnd5eEvents.ConditionRemovedTopic.On(bus).Subscribe(ctx,
 		func(_ context.Context, event dnd5eEvents.ConditionRemovedEvent) error {
+			// A status installed after the interaction opened is named for the
+			// first time here, while its entry can still be read (this
+			// listening was subscribed before the entry's own was).
+			heard.nameNewEntries(cast)
 			heard.removals = append(heard.removals, event)
 			return nil
 		})
 	if err != nil {
-		return nil, fmt.Errorf("resolution: hear boundary endings: %w", err)
+		return nil, fmt.Errorf("resolution: hear endings: %w", err)
 	}
 	heard.stop = func(inner context.Context) error { return bus.Unsubscribe(inner, id) }
 
 	return heard, nil
 }
 
-// close stops the listening; a nil listening (any machine but a boundary)
-// has nothing to stop.
+// nameNewEntries adds to the names every linked entry now on a sheet that the
+// interaction's opening read did not know. A read that fails adds nothing.
+func (h *endingsHeard) nameNewEntries(cast *Participants) {
+	now, err := readEndedNames(cast)
+	if err != nil {
+		return
+	}
+	for address, held := range now.linked {
+		if _, known := h.names.linked[address]; !known && held.name != "" {
+			h.names.linked[address] = held
+		}
+	}
+}
+
+// close stops the listening; a nil listening has nothing to stop.
 func (h *endingsHeard) close(ctx context.Context) error {
 	if h == nil {
 		return nil
@@ -308,17 +320,21 @@ func (h *endingsHeard) close(ctx context.Context) error {
 	return h.stop(ctx)
 }
 
-// told puts what ended into the boundary's outcome. Any other outcome, and a
-// listening that was never opened, passes through untouched.
+// told is what ended during the interaction, by the status's own name and the
+// reason it ended for: the removals of linked entries that no concentration
+// that ended accounts for — its breaks tell the hold and what came off with
+// it — named and counted by [endedNames.statusesEnded], the one place a short
+// rest names them too.
 //
-// The authored statuses are the removals of linked entries that no
-// concentration that ended accounts for — its breaks tell the hold and what
-// came off with it — named and counted by [endedNames.statusesEnded], the one
-// place a short rest names them too.
-func (h *endingsHeard) told(outcome Outcome, holds []dnd5eEvents.ConcentrationEndedEvent) (Outcome, error) {
-	boundary, ok := outcome.(BoundaryOutcome)
-	if h == nil || !ok {
-		return outcome, nil
+// A boundary's outcome carries the list ([BoundaryOutcome.Ended]) and the
+// returned list is then nil. For any other outcome the list leaves out the
+// endings the outcome itself already carries ([carriedRemovals]), matched by
+// the removed condition's address, and a linked status by its holder and
+// application ([endedNames.endingOf]), so no ending is told in two lists of
+// one interaction. A listening that was never opened tells nothing.
+func (h *endingsHeard) told(outcome Outcome, holds []dnd5eEvents.ConcentrationEndedEvent) (Outcome, []encounter.ActivationResult, error) {
+	if h == nil {
+		return outcome, nil, nil
 	}
 	owned := map[dnd5eEvents.ConditionAddress]bool{}
 	for _, hold := range holds {
@@ -331,19 +347,43 @@ func (h *endingsHeard) told(outcome Outcome, holds []dnd5eEvents.ConcentrationEn
 			owned[child] = true
 		}
 	}
+	giving, _ := outcome.(GiveStatusOutcome)
 	var facts []dnd5eEvents.ConditionRemovedEvent
 	for _, fact := range h.removals {
-		if !owned[fact.Address()] {
-			facts = append(facts, fact)
+		address := fact.Address()
+		if owned[address] || (fact.Reason == statusRestarted && slices.Contains(giving.renewed, address)) {
+			continue
 		}
+		facts = append(facts, fact)
 	}
 	ended, err := h.names.statusesEnded(facts)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	boundary.Ended = ended
+	if boundary, ok := outcome.(BoundaryOutcome); ok {
+		boundary.Ended = ended
 
-	return boundary, nil
+		return boundary, nil, nil
+	}
+
+	// What the outcome itself already carries is not told again.
+	carried := map[endingKey]bool{}
+	for address := range carriedRemovals(outcome) {
+		carried[h.names.endingOf(address)] = true
+	}
+	var told []encounter.ActivationResult
+	for _, result := range ended {
+		address := dnd5eEvents.ConditionAddress{
+			MemberID:     string(result.Address.MemberID),
+			ConditionRef: result.Address.ConditionRef,
+			SourceID:     result.Address.SourceID,
+		}
+		if !carried[h.names.endingOf(address)] {
+			told = append(told, result)
+		}
+	}
+
+	return outcome, told, nil
 }
 
 // Start is pure preflight: it validates nothing further (NewBoundary already

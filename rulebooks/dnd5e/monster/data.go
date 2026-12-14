@@ -127,15 +127,34 @@ type ProficiencyData struct {
 }
 
 // SlotsLeft reports how many of a turn's slots this saved sheet has left,
-// answering from Economy, or from a full turn when Economy is nil. It reads a
-// stored sheet without loading it. A slot that is not one of the three answers
-// zero.
+// answering from Economy, or from a full turn when Economy is nil. It answers
+// zero when the holder cannot act, its held conditions cannot be read, or the
+// slot is not one of the three turn slots. The sheet is not changed.
 func (d *Data) SlotsLeft(slot coreCombat.ActionType) int {
-	if d.Economy == nil {
-		return combat.NewActionEconomy().SlotsLeft(slot)
+	left := accountOf(d.Economy).SlotsLeft(slot)
+	if left == 0 {
+		return 0
 	}
+	cannot, err := cannotActFromConditions(nil, d.Conditions)
+	if err != nil || cannot.CannotAct {
+		return 0
+	}
+	return left
+}
 
-	return d.Economy.SlotsLeft(slot)
+// CapacityLeft reports the saved account's remaining keyed capacity, or a full
+// turn's when Economy is nil. It answers zero for action-banked capacity if
+// the holder cannot act or its held conditions cannot be read. The sheet is not
+// changed.
+func (d *Data) CapacityLeft(key combat.CapacityType) int {
+	left := accountOf(d.Economy).CapacityLeft(key)
+	if left != 0 && combat.IsActionBankedCapacity(key) {
+		cannot, err := cannotActFromConditions(nil, d.Conditions)
+		if err != nil || cannot.CannotAct {
+			return 0
+		}
+	}
+	return left
 }
 
 // statBlockHolder is how a kit speaks of a creature: `stat block "Guard"`, then

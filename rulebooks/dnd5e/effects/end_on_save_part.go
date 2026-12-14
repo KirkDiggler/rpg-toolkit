@@ -36,7 +36,7 @@ const (
 	// The moments the part asks at, the answers that end it and the one rule for
 	// a difficulty that is not a number, as they are written in its parameters.
 	saveOnTurnEnd  = "turn_end"
-	saveOnHurt     = "hurt"
+	saveOnDamaged  = "damaged"
 	saveEndsOnWin  = "success"
 	saveEndsOnLoss = "failure"
 	saveDCFromHit  = "damage"
@@ -50,7 +50,7 @@ type endOnSaveParams struct {
 	Ability abilities.Ability `json:"ability"`
 	// DC is the difficulty as a number; absent when DCFrom names a rule.
 	DC int `json:"dc,omitempty"`
-	// On is the moment it asks: turn_end (the default) or hurt.
+	// On is the moment it asks: turn_end (the default) or damaged.
 	On string `json:"on,omitempty"`
 	// DCFrom is a rule for the difficulty instead of a number: damage is 10 or
 	// half the damage of the hit, the higher, as concentration asks.
@@ -87,7 +87,7 @@ func checkEndOnSave(p endOnSaveParams) error {
 	if err := checkSaveAbility("end_on_save", p.Ability); err != nil {
 		return err
 	}
-	if p.On != "" && p.On != saveOnTurnEnd && p.On != saveOnHurt {
+	if p.On != "" && p.On != saveOnTurnEnd && p.On != saveOnDamaged {
 		return fmt.Errorf("end_on_save does not know the moment %q", p.On)
 	}
 	if p.EndsOn != "" && p.EndsOn != saveEndsOnWin && p.EndsOn != saveEndsOnLoss {
@@ -100,8 +100,8 @@ func checkEndOnSave(p endOnSaveParams) error {
 		if p.DC != 0 {
 			return fmt.Errorf("end_on_save takes a difficulty or half the damage, not both")
 		}
-		if p.On != saveOnHurt {
-			return fmt.Errorf("end_on_save asks for half the damage only when its holder is hurt")
+		if p.On != saveOnDamaged {
+			return fmt.Errorf("end_on_save asks for half the damage only when its holder takes damage")
 		}
 		return nil
 	}
@@ -165,8 +165,8 @@ func endOnSaveMeaning(raw jsontext.Value) (meaning, error) {
 		return meaning{}, err
 	}
 	when := "at the end of each of its turns"
-	if params.On == saveOnHurt {
-		when = "when it is hurt"
+	if params.On == saveOnDamaged {
+		when = "when it takes damage"
 	}
 	if params.EndsOn == saveEndsOnLoss {
 		return meaning{domain: domainMaintenance, description: "Its holder is asked for a saving throw " + when + "; a failure ends it."}, nil
@@ -183,7 +183,7 @@ func checkEndOnSaveOutput(out generic.Output) error {
 }
 
 // attachEndOnSave asks for the holder's saving throw: at the end of each of its
-// holder's turns (the default), or when its holder is hurt by a hit that landed
+// holder's turns (the default), or when its holder takes damage from a hit that landed
 // and did not drop it, the hits the concentration part asks on. It appends one
 // follow-up to the event it heard and says what the answer that ends it does (the
 // owner removed): a success with the reason saved, a failure with save_failed.
@@ -207,7 +207,7 @@ func attachEndOnSave(ctx context.Context, bus events.EventBus, out *generic.Boun
 		}
 		return askForSave(q)
 	}
-	if params.On == saveOnHurt {
+	if params.On == saveOnDamaged {
 		id, err := dndevents.DamageTakenTopic.On(bus).Subscribe(ctx, func(_ context.Context, fact *dndevents.DamageTakenEvent) error {
 			if !out.CanReact() || fact == nil || fact.MemberID != out.Host().Holder || fact.Amount <= 0 || fact.DroppedToZero {
 				return nil
@@ -270,14 +270,14 @@ func sayEndOnSave(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
 		against = "10 or half the damage, the higher"
 	}
 	failure := params.EndsOn == saveEndsOnLoss
-	if params.On == saveOnHurt {
+	if params.On == saveOnDamaged {
 		if failure {
-			return ends(fmt.Sprintf("when its holder is hurt and fails a %s saving throw against %s", name, against)), nil
+			return ends(fmt.Sprintf("when its holder takes damage and fails a %s saving throw against %s", name, against)), nil
 		}
 		if params.DCFrom == saveDCFromHit {
-			return ends(fmt.Sprintf("when its holder is hurt and succeeds on a %s saving throw against %s", name, against)), nil
+			return ends(fmt.Sprintf("when its holder takes damage and succeeds on a %s saving throw against %s", name, against)), nil
 		}
-		return ends(fmt.Sprintf("when its holder is hurt and succeeds on a %s saving throw of %s or more", name, against)), nil
+		return ends(fmt.Sprintf("when its holder takes damage and succeeds on a %s saving throw of %s or more", name, against)), nil
 	}
 	if failure {
 		return ends(fmt.Sprintf("when its holder fails a %s saving throw against %s, made at the end of each of its holder's turns", name, against)), nil

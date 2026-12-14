@@ -320,11 +320,11 @@ func bindBehaviorSource(in behaviorSourceInput) (behaviorLowering, error) {
 				if err := decodeBehaviorValue(definition.Recipe, &bound.Instance.Recipe); err != nil {
 					return behaviorLowering{}, behaviorSourceError(path+".use", err.Error())
 				}
-				table, lists, terr := loweredTable(definition.table, in.Senders, encounter.HexesArePointyTop())
+				table, lists, selects, terr := loweredTable(definition.table, in.Senders, encounter.HexesArePointyTop())
 				if terr != nil {
 					return behaviorLowering{}, behaviorSourceError(path+".use", fmt.Sprintf("definition %q: %v", binding.Use, terr))
 				}
-				bound.Instance.Table, bound.Lists = table, lists
+				bound.Instance.Table, bound.Lists, bound.Selects = table, lists, selects
 				for state := range bound.Instance.Recipe.States {
 					names[state] = []string{state}
 				}
