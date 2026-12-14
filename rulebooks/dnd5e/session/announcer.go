@@ -92,7 +92,14 @@ func (a announcerSeam) Announce(
 		}
 		crossings = append(crossings, b)
 	}
-	machine, err := resolution.NewBoundary(&resolution.BoundaryInput{Crossed: crossings, Lapses: lapses, CombatTurns: combatTurns})
+	machine, err := resolution.NewBoundary(&resolution.BoundaryInput{
+		Crossed: crossings, Lapses: lapses, CombatTurns: combatTurns,
+		// The session's dice, as a strike hands them: a status that asks its
+		// holder for a save at each turn's end is rolled here. A failed die
+		// comes back as the resolution's error, as it does for a strike; the
+		// seam's kept error is not read.
+		Roller: &diceSeam{roller: a.m.dice},
+	})
 	if err != nil {
 		return fmt.Errorf("announce: %w", err)
 	}
@@ -113,10 +120,8 @@ func (a announcerSeam) Announce(
 	// adopt and no commit. A boundary has no causing unit, so whatever
 	// concentration its effects tested or ended is told through the
 	// encounter's own verb (ruling E6), each with the subject of the crossing
-	// it belongs to ([boundaryConcentration]). The statuses an author declared
-	// that ended during the boundary are told after it, once each, through the
-	// encounter's door for what ended ([tellEnded]), after the sheets are saved.
-	ended := boundaryEnded(out)
+	// it belongs to ([boundaryConcentration]). The landing tells the boundary's
+	// saves and endings after this record step.
 	_, err = a.m.land(ctx, a.scope, out, &landing{
 		Live: enc,
 		Record: func(enc *encounter.Encounter, told concentration) error {
@@ -125,32 +130,30 @@ func (a announcerSeam) Announce(
 					return err
 				}
 			}
-			return tellEnded(enc, ended)
+			return nil
 		},
 	})
 	return err
 }
 
-// boundaryEnded is the statuses the boundary's outcome says ended, in the
-// order the resolution gave them: each named by the status's own name, once
-// per holder, with its reason. The resolution says it once, so the session
-// tells exactly what it is handed, however many crossings the boundary held.
-func boundaryEnded(out *resolution.Output) []encounter.ActivationResult {
-	if boundary, ok := out.Outcome.(resolution.BoundaryOutcome); ok {
-		return boundary.Ended
-	}
-	return nil
-}
-
-// tellEnded is a landing's record step for what ended with no unit to ride
-// behind: it tells each removal through the encounter's own verb, the same
-// condition-removed entry a rest's ending is told as, to the same audience,
-// and tells nothing when nothing ended.
+// tellEnded tells each removal through the encounter's own verb, the same
+// condition-removed entry a rest's ending is told as, to the same audience.
+// [Manager.land] calls it after the record step and any saves, for a boundary
+// as for any interaction. It tells nothing when nothing ended or when the run has closed: a
+// landing whose own record step closed the run tells no ending after it, and
+// the encounter refuses a telling once closed.
 func tellEnded(enc *encounter.Encounter, ended []encounter.ActivationResult) error {
 	if len(ended) == 0 {
 		return nil
 	}
-	_, err := enc.TellEnded(&encounter.TellEndedInput{Ended: ended})
+	status, err := enc.Status()
+	if err != nil {
+		return err
+	}
+	if !status.Open {
+		return nil
+	}
+	_, err = enc.TellEnded(&encounter.TellEndedInput{Ended: ended})
 	return err
 }
 

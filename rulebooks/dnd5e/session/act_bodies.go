@@ -156,7 +156,8 @@ type CastAct struct {
 	Results []CastResult
 }
 
-// SaveResult is a save an activation forced (saved).
+// SaveResult is a saving throw (saved), either inside an activation or as
+// its own act row when no open cast or activation absorbs it.
 type SaveResult struct {
 	// Saver is who saved (saved `saver`).
 	Saver Party
@@ -1023,6 +1024,7 @@ func (WalkAct) isActBody()      {}
 func (TableStepAct) isActBody() {}
 func (AttackAct) isActBody()    {}
 func (CastAct) isActBody()      {}
+func (SaveResult) isActBody()   {}
 func (ActivateAct) isActBody()  {}
 func (SpeechAct) isActBody()    {}
 func (DeathSaveAct) isActBody() {}

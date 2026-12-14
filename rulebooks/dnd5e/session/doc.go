@@ -285,6 +285,23 @@
 // to an old act. Absent legacy cues stay absent, malformed present cues retain
 // the fold's undecoded-data refusal, and playback remains a live-consumer concern.
 //
+// # Holds and refusal wording
+//
+// The sheet seam supplies what holds a character or monster from moving,
+// speaking, or acting to the encounter. The encounter owns its verb doors;
+// the sheet's ledger owns payment. The session words these existing refusals
+// for the caller and uses the same sentence in unavailable offers. A hold on
+// speaking removes creature choices, not prop options. Checked prop options
+// can be refused by a hold on acting. A creature known to be unable to speak
+// is not suggested as a listener. An unreadable hold is not a reason to omit
+// it: the offer is a hint and the door decides.
+//
+// The same seam carries holds on noticing to the encounter's speech audience.
+// Sight already asks the sheet for its range. Hearing reads the sheet's
+// passive Perception: for a creature with held conditions, this is the answer
+// of the sheet already loaded for those conditions; otherwise it is the
+// stored stat block's number. Noticing adds no refusals or offers.
+//
 // # Permitted prop presentation
 //
 // Atlas.PropPresentations and every reveal body carry the provider's fixed

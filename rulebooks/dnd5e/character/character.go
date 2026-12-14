@@ -234,16 +234,20 @@ func (c *Character) ClassLevels() contributions.ClassLevels {
 var _ combat.SightHolder = (*Character)(nil)
 
 // SightFeet answers the named sight question ([combat.SightHolder]) for this
-// character. No race in the race table states a sight range today, so it
-// answers [combat.DefaultSightFeet], the rulebook's stated 120 feet, for every
-// character. When a race does state a range, that number comes from the race
-// table here.
+// character. It returns zero when the character cannot notice or its held
+// conditions cannot be read. Otherwise, no race in the race table states a
+// sight range today, so it answers [combat.DefaultSightFeet], the rulebook's
+// stated 120 feet. When a race does state a range, that number comes from the
+// race table here.
 //
 // Darkvision as a race trait does not change the number: it is a rule about
 // seeing in dim light and darkness, and until a light model exists (R10)
 // there is no darkness for it to answer against. It is asked each time and
 // never stored.
 func (c *Character) SightFeet() int {
+	if !c.canNotice() {
+		return 0
+	}
 	return combat.DefaultSightFeet
 }
 
@@ -376,8 +380,12 @@ func (c *Character) GetSkillModifier(skill skills.Skill) int {
 }
 
 // PassivePerception returns the character's passive Perception score
-// (10 + Perception skill modifier). Implements combat.Combatant.
+// (10 + Perception skill modifier), or zero when the character cannot notice
+// or its held conditions cannot be read. Implements combat.Combatant.
 func (c *Character) PassivePerception() int {
+	if !c.canNotice() {
+		return 0
+	}
 	return 10 + c.GetSkillModifier(skills.Perception)
 }
 
@@ -963,6 +971,12 @@ func (c *Character) CannotAct() (*conditions.CannotActOutput, error) {
 // Errors: whatever [conditions.CannotNotice] refuses.
 func (c *Character) CannotNotice() (*conditions.CannotNoticeOutput, error) {
 	return conditions.CannotNotice(&conditions.CannotNoticeInput{Conditions: c.conditions})
+}
+
+// canNotice fails closed for the two sense reads, without changing the sheet.
+func (c *Character) canNotice() bool {
+	cannot, err := c.CannotNotice()
+	return err == nil && !cannot.CannotNotice
 }
 
 // CannotSpeak says whether the character may not say a line or answer one, and

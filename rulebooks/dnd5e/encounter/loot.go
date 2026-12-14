@@ -112,11 +112,12 @@ type TakenItem struct {
 // law stated at [Encounter.refreshSight].
 //
 // Validation order (R5): nil input → empty member or target → negative Range
-// → closed → not a member → target not a member → target not down → not their
-// turn in a fight → not in range.
+// → closed → not a member → target not a member → member cannot act → target
+// not down → not their turn in a fight → not placed or not in range.
 //
-// Errors: ErrNilInput, ErrNoMember, ErrBadReach, ErrClosed, ErrNotMember, ErrNotDown,
-// ErrNotActive, ErrOutOfRange, ErrBadPlacement.
+// Errors: ErrNilInput, ErrNoMember, ErrBadReach, ErrClosed, ErrNotMember,
+// ErrCannotAct, ErrNotDown, ErrNotActive, ErrOutOfRange, ErrBadPlacement,
+// and errors reading sheets or participation.
 func (e *Encounter) Loot(in *LootInput) (*LootOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("loot: %w", ErrNilInput)
@@ -135,6 +136,9 @@ func (e *Encounter) Loot(in *LootInput) (*LootOutput, error) {
 	}
 	if _, ok := e.members[in.Target]; !ok {
 		return nil, fmt.Errorf("loot: target %q: %w", in.Target, ErrNotMember)
+	}
+	if err := e.refuseCannotAct("loot", in.Member); err != nil {
+		return nil, err
 	}
 
 	// ORDINARY REFUSALS, both of them (design §4.2): the body is visible and

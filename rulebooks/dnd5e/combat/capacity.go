@@ -95,6 +95,18 @@ func CapacityTypes() []CapacityType {
 	}
 }
 
+// IsActionBankedCapacity reports whether only an action or a bonus action
+// banks this capacity: spending it is that action still being taken. Movement
+// (even after Dash), the free object interaction and death saves are separate.
+func IsActionBankedCapacity(key CapacityType) bool {
+	switch key {
+	case CapacityAttack, CapacityOffHandAttack, CapacityMartialArtsBonusAttack, CapacityFlurryStrike:
+		return true
+	default:
+		return false
+	}
+}
+
 // IsCapacity reports whether a key names a capacity that can be held.
 func IsCapacity(key CapacityType) bool {
 	_, ok := capacities[key]

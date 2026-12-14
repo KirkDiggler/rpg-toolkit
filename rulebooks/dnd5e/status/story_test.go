@@ -41,7 +41,7 @@ var update = flag.Bool("update", false, "rewrite the story files under testdata/
 // storyEnd is the last line of every story: what the bench stands in for.
 const storyEnd = "(At the rules level: the bench gives the status and raises its events as the game's resolution does.)"
 
-// startingHitPoints is what each bench holder has before anything hurts them.
+// startingHitPoints is what each bench holder has before anything damages them.
 const startingHitPoints = 20
 
 // step is one thing that happens in a story.
@@ -665,8 +665,8 @@ func (b *bench) sayParts(compiled *status.CompileOutput, spec conditions.Applica
 			ability, err := abilities.GetByID(save.Ability)
 			require.NoError(b.t, err)
 			moment, difficulty := "At the end of each of its holder's turns", fmt.Sprintf("%d", save.DC)
-			if save.On == "hurt" {
-				moment = "When its holder is hurt"
+			if save.On == "damaged" {
+				moment = "When its holder takes damage"
 			}
 			if save.DCFrom == "damage" {
 				difficulty = "10 or half the damage, the higher"
@@ -755,13 +755,13 @@ func fightEnds(who string) step {
 	}
 }
 
-// hurt is a hit for amount hit points; it says the holder dropped to zero when
+// takesDamage is a hit for amount hit points; it says the holder dropped to zero when
 // the hit takes the last hit point, as resolution reports it.
-func hurt(who string, amount int) step { return hurtWith(who, amount, false) }
+func takesDamage(who string, amount int) step { return takesDamageWith(who, amount, false) }
 
-// hurtAsking is hurt, and the story says when nothing was asked of the one
-// hurt. Anything a held part asks of a hit is answered either way.
-func hurtAsking(who string, amount int) step { return hurtWith(who, amount, true) }
+// takesDamageAsking takes damage, and the story says when nothing was asked of the one
+// the holder takes damage. Anything a held part asks of a hit is answered either way.
+func takesDamageAsking(who string, amount int) step { return takesDamageWith(who, amount, true) }
 
 // hasHitPoints is the bench's own say of how many hit points a member has.
 func hasHitPoints(who string, n int) step {
@@ -772,12 +772,12 @@ func hasHitPoints(who string, n int) step {
 	}
 }
 
-func hurtWith(who string, amount int, sayNothingAsked bool) step {
+func takesDamageWith(who string, amount int, sayNothingAsked bool) step {
 	return func(b *bench) {
 		before := b.hp[who]
 		after := max(before-amount, 0)
 		b.hp[who] = after
-		b.say(0, "%s is hurt for %d.", who, amount)
+		b.say(0, "%s takes %d damage.", who, amount)
 		b.keptHP = true
 		b.say(1, "(The bench says: %s has %d hit points left.)", who, after)
 		hit := &dndevents.DamageTakenEvent{MemberID: b.sheets[who].GetID(), Amount: amount, DroppedToZero: before > 0 && after == 0}
@@ -1047,7 +1047,7 @@ func turnEndsAsking(who string) step {
 }
 
 // hitForNothing is a hit that lands for no damage: the rules report it, and
-// the hurt beat drops it, so nothing hears it.
+// the damage beat drops it, so nothing hears it.
 func hitForNothing(who string) step {
 	return func(b *bench) {
 		b.say(0, "%s is hit for nothing.", who)

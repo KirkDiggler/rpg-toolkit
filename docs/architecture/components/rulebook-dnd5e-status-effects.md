@@ -135,9 +135,9 @@ flowchart LR
 
 Notice that the receiver never holds an ending in the second and third
 placements. What ends the giving is the keeper's or the caster's. For a status
-kept up by its giver, `ends_on: hurt` means the giver being hurt; the story
+kept up by its giver, `ends_on: damaged` means the giver taking damage; the story
 [`kathy_keeps_a_blessing_up_for_alice.txt`](../../../rulebooks/dnd5e/status/testdata/stories/kathy_keeps_a_blessing_up_for_alice.txt)
-shows Alice being hurt changing nothing and Kathy being hurt ending it. A giving
+shows Alice taking damage changing nothing and Kathy taking damage ending it. A giving
 ends when its last receiver has left (`until_empty`), so a receiver removed alone
 leaves nothing behind on the keeper.
 
@@ -175,10 +175,10 @@ There are two shapes of part:
 acts write the bag and nothing more. Two kinds need to ask, so each keeps an
 output in its state and a function that subscribes to a topic and appends a
 follow-up. `concentration` (`attachConcentration` in
-`effects/concentration_part.go`) asks for a saving throw when its holder is
-hurt: Constitution unless the part names another ability. `end_on_save`
+`effects/concentration_part.go`) asks for a saving throw when its holder takes
+damage: Constitution unless the part names another ability. `end_on_save`
 (`attachEndOnSave` in `effects/end_on_save_part.go`) asks for the holder's saving
-throw at each of the holder's turn ends, or when the holder is hurt by a hit that
+throw at each of the holder's turn ends, or when the holder takes damage from a hit that
 landed and did not drop it (the hits concentration asks on), against a number or
 10 or half the damage, and a success or a failure ends the giving. Its question
 carries the part's own cause, never the concentration cause, so a song a hit may
@@ -195,7 +195,7 @@ part hears its own holder's turn end and not another member's.
 
 ## How a status ends
 
-Diagram 3 follows one ending: a status that ends when its holder is hurt.
+Diagram 3 follows one ending: a status that ends when its holder takes damage.
 
 ```mermaid
 sequenceDiagram
@@ -208,7 +208,7 @@ sequenceDiagram
 
     R->>B: damage lands (DamageTakenTopic, amount above zero)
     B->>P: beat damage_received, about the holder
-    P->>P: transition to the ended state, reason "hurt"
+    P->>P: transition to the ended state, reason "damaged"
     P->>A: the part ended (scope: application)
     A->>T: LinkedCondition.partEnded asks to end the giving
     T->>B: ConditionRemovedEvent for each receiver's record
@@ -219,13 +219,13 @@ sequenceDiagram
 Notice that the part does not remove anything itself. It ends, and its end scope
 asks the binding to end the giving. The binding publishes one removal event for
 every record of the giving, and each sheet answers its own record's removal. This
-is why a status ended by its keeper being hurt disappears from the receiver's
+is why a status ended by its keeper taking damage disappears from the receiver's
 sheet without the receiver's record having an ending of its own.
 
 An ending can also come from outside a part. A host that publishes a removal event
 for a record ends it directly; the binding then reduces the giving's members, and
 `until_empty` ends the giving when the last one is gone. A reason travels with
-every removal: `hurt`, `rested`, `duration`, `saved`.
+every removal: `damaged`, `rested`, `duration`, `saved`.
 
 ## Hearing a giving
 
@@ -254,7 +254,7 @@ givings.
 
 Diagram 4 follows one saving throw: the giver's save, a status that its holder may
 throw off with a constitution save at the end of each of its turns, where a success
-ends it. A status's own `save_when` may instead ask when its holder is hurt and may
+ends it. A status's own `save_when` may instead ask when its holder takes damage and may
 end on a failure; this section follows the giver's case, which is the part's default.
 
 ```mermaid
@@ -299,7 +299,7 @@ story gives and removes, and says so in a closing line.
 A hit works the same way with a different event. The resolution publishes the
 damage as a pointer event (`DamageTakenTopic`), and a held part appends its
 question to it: the `concentration` part, or an `end_on_save` part set to ask when
-its holder is hurt. `runFollowUps` in `resolution/damagetaken.go` then answers
+its holder takes damage. `runFollowUps` in `resolution/damagetaken.go` then answers
 each question in the order asked.
 
 Which path a question takes is decided by its **cause**, the reason written on
@@ -330,8 +330,8 @@ either.
 
 Every part can say what it does in plain words. `effects.SayPart` returns three
 phrases: what the part **does** while held, what **ends** the status, and what it
-has **left**. `effects.SayEndReason` turns an ending's reason into words: `hurt`
-is "hurt", `duration` is "its turns ran out". A reason that no part declares is an
+has **left**. `effects.SayEndReason` turns an ending's reason into words: `damaged`
+is "when its holder takes damage", `duration` is "its turns ran out". A reason that no part declares is an
 author's own and is said as written.
 
 `conditions.DescribeCondition` collects those phrases for one held record into
@@ -411,8 +411,8 @@ and are not offered to sites until released.
 |---|---|---|
 | A count of turns runs before a save is asked at one turn's end | `boundaryMachine.at` in `resolution/boundary.go` publishes the turn's end, then calls `turnEndChecks` | story `the_count_runs_out_first.txt`; test `TestStoryTheCountRunsOutFirst` |
 | Only its holder's turns count a count. This assumes turns happen in a fight, which is the only place a turn ends today | the turn-end transitions of `bindDurationPart` in `effects/duration_part.go` | story `drunk_six_turns.txt`; test `TestAnAfterGivenPartCountsOnlyItsHoldersTurns` |
-| A hit that drops its holder to zero is also a hurt | one `DamageTakenEvent` fires both beats, `BeatDamageReceived` and `BeatDroppedToZero`, in `effects/vocabulary.go` | tests `TestAHitThatHurtsAndDropsToZeroEndsAStatusWithBothEndingsOnce`, `TestTheReasonOfAHitThatHurtsAndDropsToZeroIsTheFirstEndingHeld` |
-| A hit of no damage is not a hurt | the `BeatDamageReceived` subject in `effects/vocabulary.go` ignores an amount of zero or less | story `hurt_ends_it.txt`; test `TestAnEndOnHurtPartIsNotEndedByAHitForNothing` |
+| A hit that drops its holder to zero also damages it | one `DamageTakenEvent` fires both beats, `BeatDamageReceived` and `BeatDroppedToZero`, in `effects/vocabulary.go` | tests `TestAHitThatDamagesAndDropsToZeroEndsAStatusWithBothEndingsOnce`, `TestTheReasonOfAHitThatDamagesAndDropsToZeroIsTheFirstEndingHeld` |
+| A hit of no damage does not count as damage | the `BeatDamageReceived` subject in `effects/vocabulary.go` ignores an amount of zero or less | story `damaged_ends_it.txt`; test `TestAnEndOnDamagedPartIsNotEndedByAHitForNothing` |
 | A second cup does not restart a count | the `counting` state of `bindEndAfterGivenPart` has no transition on the giving beat | story `a_second_cup_changes_nothing.txt`; test `TestAnAfterGivenPartDoesNotRestartWhenTheNameIsGivenAgain` |
 | Each cup halves what is left; an odd number rounds down; with one left it ends | `bindDurationPart` with `halved_by` | stories `every_cup_halves_again.txt`, `coffee_on_the_last_turn.txt`; tests `TestADurationHalvesWhatIsLeftWhenItsHolderIsGivenTheName`, `TestADurationWithOneLeftEndsWhenItsHolderIsGivenTheName` |
 | "Given" means being a recipient: a giving is heard once, from the receiver's record | `givenAsRecipient` in `effects/vocabulary.go` | story `a_keeper_is_not_given_what_she_keeps.txt`; tests `TestAGivenPartIsNotEndedByTheCoordinatorsRecordOfTheNamedThing`, `TestADurationIsHalvedOncePerGivingNotOncePerRecord` |

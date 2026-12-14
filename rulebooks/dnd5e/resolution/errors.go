@@ -65,6 +65,11 @@ var (
 	// ErrBadAction indicates an invalid or unsupported shared action definition.
 	ErrBadAction = errors.New("resolution: invalid action definition")
 
+	// ErrNoStatusKeeperSheet indicates a giver-kept status whose giver has
+	// no character or monster sheet in the cast. GiveStatus wraps it beside
+	// ErrBadAction; another kind of bad giving does not match it.
+	ErrNoStatusKeeperSheet = errors.New("no sheet to keep it on")
+
 	// ErrBadBoundary indicates a boundary set this package cannot announce:
 	// empty, a crossing with no subject, or a kind this build has no topic
 	// for. The last is the load-bearing one — the composition's boundary

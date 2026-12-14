@@ -331,6 +331,35 @@ type Output struct {
 	//
 	// EMPTY IS THE ORDINARY CASE, and it is most interactions.
 	ConcentrationBreaks []encounter.ConcentrationBreak
+
+	// Ended is every authored status that came off a member during this
+	// interaction, whichever machine ran, that the machine's own outcome does
+	// not already carry: a cure inside a giving, a hit that wakes, a failed save
+	// on a hit, a spell's damage that wakes a sleeper. Each is one entry per
+	// holder, named by the status's own name with the reason it ended for, in
+	// the order they ended.
+	//
+	// An ending the outcome itself carries is not in this list: an
+	// activation's removal effects, and what a cast, a contest, a strike's
+	// on-hit conditions and retaliation, a sequence's strikes, a movement's
+	// reactions, a giving and an obeyed word impose or replace
+	// ([carriedRemovals]). They are matched by the removed condition's address,
+	// and a linked status by its holder and application, because an owner's
+	// removal takes the holder's own binding off under another address. One
+	// status on one holder that ends twice in one interaction is therefore told
+	// once, by the machine's own list with its reason.
+	//
+	// A concentration that ended is told on [Output.ConcentrationBreaks] (a
+	// sequence carries its breaks on its steps and a movement on its reactions),
+	// with what came off with it, and is not in this list. A boundary tells its
+	// own list on [BoundaryOutcome.Ended] and leaves this one empty. Empty is
+	// the ordinary case.
+	Ended []encounter.ActivationResult
+
+	// Saved is every non-concentration follow-up save rolled in this interaction,
+	// once each and in roll order. A boundary tells its own list on
+	// [BoundaryOutcome.Saved] and leaves this one empty, as it does for Ended.
+	Saved []SaveToTell
 }
 
 // Participants is the loaded cast of an interaction: the sheets after they were
@@ -343,6 +372,15 @@ type Participants struct {
 	characters   map[string]*character.Character
 	monsters     map[string]*monster.Monster
 	order        []string
+
+	// heard is what the interaction has heard end so far: the removals on its
+	// bus and the names they were read by ([endedHere]). Nil until [Resolve]
+	// has opened the listening.
+	heard *endingsHeard
+
+	// saved holds the follow-ups to tell from this call only, collected as
+	// they are rolled rather than from nested or flattened outcomes.
+	saved []SaveToTell
 }
 
 // Character returns the loaded character with this ID.
@@ -441,15 +479,14 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		return nil, errors.Join(err, surf.teardown(ctx))
 	}
 
-	// A boundary also hears what its machine ends, opened here for the reason
+	// Every interaction hears what its machine ends, opened here for the reason
 	// the collector above is: the machine only publishes, and the interaction is
 	// the one place a bus is owned.
-	var heard *endingsHeard
-	if isBoundary(in.Machine) {
-		if heard, err = hearEndings(ctx, surf.inner, cast); err != nil {
-			return nil, errors.Join(err, breaks.stop(ctx), surf.teardown(ctx))
-		}
+	heard, err := hearEndings(ctx, surf.inner, cast)
+	if err != nil {
+		return nil, errors.Join(err, breaks.stop(ctx), surf.teardown(ctx))
 	}
+	cast.heard = heard
 
 	// Start is pure preflight and runs before payment. Invalid participant,
 	// delivery, or condition declarations therefore consume nothing.
@@ -468,6 +505,14 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	// and concentration is attributed to it exactly as to a finished one.
 	if posed != nil {
 		outcome = posed.settled
+	}
+
+	if giving, ok := outcome.(GiveStatusOutcome); ok {
+		breaks.facts = giving.withoutRestartBreak(breaks.facts)
+		if machine, ok := in.Machine.(*giveStatusMachine); ok {
+			machine.finishReceivers(cast, &giving)
+			outcome = giving
+		}
 	}
 
 	// The areas this interaction opens and closes, reported for the host to
@@ -492,8 +537,14 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		return nil, fmt.Errorf("resolution: teardown: %w", tearErr)
 	}
 
-	if outcome, err = heard.told(outcome, breaks.facts); err != nil {
+	outcome, statusesEnded, err := heard.told(outcome, breaks.facts)
+	if err != nil {
 		return nil, err
+	}
+	saved := cast.saved
+	if boundary, ok := outcome.(BoundaryOutcome); ok {
+		boundary.Saved = saved
+		outcome, saved = boundary, nil
 	}
 
 	// Everything that settled before a pause is attributed to this output:
@@ -561,6 +612,8 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		Hooks:               surf.registrations(),
 		ConcentrationChecks: kept,
 		ConcentrationBreaks: ended,
+		Ended:               statusesEnded,
+		Saved:               saved,
 	}, nil
 }
 

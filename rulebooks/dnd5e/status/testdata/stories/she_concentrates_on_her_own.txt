@@ -1,14 +1,14 @@
-Alice is given Focus and keeps it up herself: when she is hurt and fails the saving throw, it ends.
+Alice is given Focus and keeps it up herself: when she takes damage and fails the saving throw, it ends.
 
 Alice is given Focus.
-  Focus: advantage on saving throws. It ends when the one keeping it up is hurt and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points. A second giving is ignored.
+  Focus: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points. A second giving is ignored.
   Nothing in it counts for itself.
   Kathy holds: nothing.
   Alice holds:
-    Concentrating on Focus: changes nothing. Ends when the one keeping it up is hurt and fails a Constitution saving throw, or drops to zero hit points.
+    Concentrating on Focus: changes nothing. Ends when the one keeping it up takes damage and fails a Constitution saving throw, or drops to zero hit points.
     Focus: advantage on saving throws.
 The bench will roll 4 for Alice.
-Alice is hurt for 12.
+Alice takes 12 damage.
   (The bench says: Alice has 8 hit points left.)
   Alice is asked for a constitution saving throw against 10. The bench rolls 4: it fails.
   Focus ends on Alice: the one keeping it up lost its hold by taking damage.

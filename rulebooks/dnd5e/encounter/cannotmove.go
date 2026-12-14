@@ -66,6 +66,19 @@ func (e *Encounter) refuseCannotMove(verb string, id MemberID) error {
 	return fmt.Errorf("%s %q: %w", verb, id, &CannotMoveError{Member: id, HeldBy: facts.CannotMove})
 }
 
+// refuseCannotAct asks the member's sheet now and refuses an encounter-priced
+// action with a [CannotActError] when the sheet names what holds it.
+func (e *Encounter) refuseCannotAct(verb string, id MemberID) error {
+	facts, err := e.sheetOf(id)
+	if err != nil {
+		return fmt.Errorf("%s %q: %w", verb, id, err)
+	}
+	if len(facts.CannotAct) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%s %q: %w", verb, id, &CannotActError{Member: id, HeldBy: facts.CannotAct})
+}
+
 // refuseHeldCaster refuses a cast whose landing would move its own caster
 // while the caster's sheet says it cannot move under its own power
 // (rpg-project#990), before anything of the cast lands. A push on anybody

@@ -1,19 +1,19 @@
-Alice is gripped by fear that a hit may shake off: when she is hurt she is asked for a Wisdom saving throw of 12, and a success ends it.
+Alice is gripped by fear that a hit may shake off: when she takes damage she is asked for a Wisdom saving throw of 12, and a success ends it.
 
 Alice is given Fear.
-  Fear: disadvantage on attacks. When its holder is hurt, it asks its holder for a wisdom saving throw against 12, and a success ends it. A second giving is ignored.
-  When its holder is hurt it asks for a wisdom saving throw of 12. A success ends it.
+  Fear: disadvantage on attacks. When its holder takes damage, it asks its holder for a wisdom saving throw against 12, and a success ends it. A second giving is ignored.
+  When its holder takes damage it asks for a wisdom saving throw of 12. A success ends it.
   Alice holds:
-    Fear: disadvantage on attacks. Ends when its holder is hurt and succeeds on a wisdom saving throw of 12 or more.
+    Fear: disadvantage on attacks. Ends when its holder takes damage and succeeds on a wisdom saving throw of 12 or more.
   Bob holds: nothing.
 The bench will roll 5 then 15 for Alice.
-Alice is hurt for 4.
+Alice takes 4 damage.
   (The bench says: Alice has 16 hit points left.)
   Alice is asked for a wisdom saving throw against 12. The bench rolls 5: it fails.
   Alice holds:
-    Fear: disadvantage on attacks. Ends when its holder is hurt and succeeds on a wisdom saving throw of 12 or more.
+    Fear: disadvantage on attacks. Ends when its holder takes damage and succeeds on a wisdom saving throw of 12 or more.
   Bob holds: nothing.
-Alice is hurt for 4.
+Alice takes 4 damage.
   (The bench says: Alice has 12 hit points left.)
   Alice is asked for a wisdom saving throw against 12. The bench rolls 15: it succeeds.
   Fear ends on Alice: its holder made the saving throw.

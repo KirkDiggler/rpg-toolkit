@@ -86,6 +86,46 @@ its guard is released. Every other exit leaves nothing resident, and the next
 verb pays one load. `Config.Residency` bounds how many copies, and how many
 estimated bytes, a process keeps; nil is the in-process default.
 
+## The site check
+
+`CheckContent` checks a compiled site without launching it. Studio saves report
+its refusals by path and message; `Manager.Launch` refuses with the first status
+refusal if there is one. A prop option or table game cannot give a status that
+is kept up by its giver, because neither has a sheet to keep it on. The check
+names the prop and its option at `statuses.<id>`, or the game at
+`games.<game>.<id>`. A creature also giving the same status does not make either
+giving valid. Kept statuses given by creatures or by a thing's user, and
+ordinary statuses, are not refused by this rule.
+
+The site check cannot tell whether a creature has a stored sheet in a run.
+Play still refuses a kept giving without a giver sheet, including when content
+changes under a running session.
+
+## Giving a status
+
+The session compiles the site's status and asks resolution before landing it.
+The YAML loader accepts `kept_by: giver` on a status. An ordinary status starts
+one application per receiver. For a giver-kept status, one line or state gives
+one application to all its receivers. The session lands that answer once and
+tells each receiver who was given it using the condition address in that
+receiver's resolution answer, not the giver's record or the delivery effects.
+The encounter decides who sees those rows and any endings. Ignored repeats
+don't land or reset anything; a restart is shown to retained receivers and can
+end the benefit on someone left out.
+
+A counted kept giving's lapse belongs to the giver, so it ends the whole
+giving. An ordinary count belongs to the receiver. An item used on oneself
+keeps the member-ended application ID and counts on its user.
+
+## Save rows in `Acts`
+
+A save stays inside an open cast or activation only when its source is that cast's spell or that activation's ability: compare refs when both are present, otherwise compare exact non-empty names.
+Every other save is its own `SaveResult` row, keeping its act ID without replacing the body a later segment continues from.
+One roll has one account.
+
+The encounter tells a standalone status save to the saver and those who see them, and tells a concentration check to every member.
+On shared view, `Acts` also gives party members the entries they read through friends; on own view, they read only their own story.
+
 ## Reading it
 
 Start with `doc.go` for the laws, then `example_session_test.go` — the

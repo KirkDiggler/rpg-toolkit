@@ -191,16 +191,9 @@ func restAnHour(
 	ctx context.Context, cast *Participants, ch *character.Character, in *ShortRestInput,
 	ends *concentrationCollector, removals *removalCollector,
 ) (*ShortRestOutput, error) {
-	// Mutable attachment already validated the complete linked graph before any
-	// behavior ran. Preserve the exact local owner address for result attribution,
-	// without treating the neutral linked-effects ref as a concentration flag.
-	held, err := concentrationHeldBy(cast, ch.GetID())
+	ownerAddresses, err := restConcentrationOwners(cast, ch.GetID())
 	if err != nil {
 		return nil, err
-	}
-	var ownerAddresses []dnd5eEvents.ConditionAddress
-	if held.Held {
-		ownerAddresses = append(ownerAddresses, held.Info.Owner)
 	}
 
 	result, err := ch.ShortRest(ctx, &character.ShortRestInput{HitDice: in.HitDice, Roller: in.Roller})
@@ -230,6 +223,16 @@ func restAnHour(
 		ConcentrationBreaks: breaks,
 		Ended:               ended,
 	}, nil
+}
+
+// restConcentrationOwners reads the hold's exact address before a rest can
+// remove it. The neutral linked-effects ref alone does not identify a hold.
+func restConcentrationOwners(cast *Participants, memberID string) ([]dnd5eEvents.ConditionAddress, error) {
+	held, err := concentrationHeldBy(cast, memberID)
+	if err != nil || !held.Held {
+		return nil, err
+	}
+	return []dnd5eEvents.ConditionAddress{held.Info.Owner}, nil
 }
 
 // removalCollector hears every effect that came off one member during an

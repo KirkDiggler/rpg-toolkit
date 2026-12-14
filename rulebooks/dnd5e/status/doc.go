@@ -7,9 +7,8 @@
 // A status effect is a named piece an author writes and shares — "Well fed",
 // say — that changes what a player or an NPC can do (advantage on Charisma
 // checks, resistance to fire, a bonus to damage), with rules for how long it
-// stays (until the run ends, until the next rest). An author writes it with
-// four top-level words: name, changes, maintenance and again, and the words
-// inside them.
+// stays (until the run ends, until the next rest). An author writes its name,
+// changes, maintenance and again, and may also write kept_by and when_given.
 //
 // A status may instead be only what it does when given: write name and
 // a when_given of at least one act and no changes, and the status holds nothing. It writes no
@@ -40,13 +39,21 @@
 //
 // # Held-back words
 //
-// Some words are built in the rules and not yet released to sites: the
-// maintenance words ends_when_given, ends_after_given and
-// turns_halve_when_given, the ends_on value hurt, the cannot values act,
-// notice and speak, the maintenance words concentration, one_at_a_time and save_when, and the status word kept_by. [Words] lists only released
-// words, and [Compile] refuses a held-back word unless its input sets
-// AllowUnreleased. [HeldBackWords] returns the list; releasing a word is
-// deleting its line from it.
+// Two maintenance words are built in the rules and not yet released to sites:
+// ends_after_given and turns_halve_when_given. [Words] lists only released
+// words and values, and [Compile] refuses a held-back word unless its input
+// sets AllowUnreleased.
+// [HeldBackWords] returns the list; releasing a word is deleting its line from it.
+//
+// The cannot values move, act, notice and speak are released. For notice,
+// sheets answer zero sight and passive Perception, and the encounter
+// withholds spoken words. The next session slice forwards that fact and
+// uses the creature sheet's passive Perception answer.
+//
+// kept_by: giver is released in this compiler: the giver holds the giving's
+// own record with its endings until it ends or the last receiver leaves (see
+// the [kept-status run record]). The giver must be a member with a sheet to
+// hold the record. The next session slice wires the shared giving and its timer.
 //
 // # The giver's numbers
 //
@@ -58,4 +65,6 @@
 // the stories under testdata/stories, and an order to read the code in. The
 // architecture page docs/architecture/components/rulebook-dnd5e-status-effects.md
 // follows one status from its words to its ending.
+//
+// [kept-status run record]: https://github.com/KirkDiggler/rpg-toolkit/blob/main/rulebooks/dnd5e/knowledge/runs/2026-12-10-a-status-can-be-kept-up-by-its-giver.md
 package status

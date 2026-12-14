@@ -200,7 +200,7 @@ func (c *Character) grantedEntry(item magicitems.Data, grantName string) Availab
 	// reads one fact told two ways: the slot's, then a status she already
 	// holds, then the item's count. The count is shown whatever the reason is.
 	canUse := c.canUseAbilityByActionType(slot)
-	reason := c.actionTypeExhaustedReason(slot)
+	reason := c.actionReason(canUse, slot)
 	if grant.Pool != "" {
 		entry.ResourceCurrent = item.Left[grant.Pool]
 		entry.ResourceMax = item.Description.Pools[grant.Pool].Maximum
@@ -216,7 +216,7 @@ func (c *Character) grantedEntry(item magicitems.Data, grantName string) Availab
 		reason = "the " + item.Description.Name + " has no " + grant.Pool + " left"
 	}
 	entry.CanUse = canUse
-	entry.Reason = c.actionReason(canUse, reason)
+	entry.Reason = reason
 	return entry
 }
 

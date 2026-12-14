@@ -37,6 +37,7 @@ func TestDoorFactSuite(t *testing.T) { suite.Run(t, new(DoorFactSuite)) }
 var doorFactSheets = sheetFacts{
 	noiseAlice: {SpeedFeet: 30},
 	noiseSharp: {SpeedFeet: 30},
+	noiseKeen:  {SpeedFeet: 30},
 	noiseFar:   {SpeedFeet: 30, PassivePerception: 25},
 }
 

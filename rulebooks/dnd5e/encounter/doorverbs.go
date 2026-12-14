@@ -428,12 +428,14 @@ type UnlockOutput struct {
 // ([Encounter.refuseOutOfDoorReach]): hands pick locks, and a lock across
 // the room is not one this attempt ever touched.
 //
-// Validation order (R5 atomicity): nil input → closed → no such door → the
-// probe law → the actor is a member → reach → held → not locked → the applied
-// route → the change itself.
+// Validation order (R5 atomicity): nil input → closed → matching roll window
+// if named → no such door → the probe law → the named actor is a member and
+// can act → reach (unless landed) → held → not locked → the applied route →
+// the change itself.
 //
-// Errors: ErrNilInput, ErrClosed, ErrNoDoor, ErrNotMember, ErrBadPlacement,
-// ErrOutOfRange, ErrBadDoor, ErrLockWorked. A door a post holds is not an error: the output
+// Errors: ErrNilInput, ErrClosed, ErrNoRollWindow, ErrNoDoor, ErrNotMember,
+// ErrCannotAct, ErrBadPlacement, ErrOutOfRange, ErrBadDoor, ErrLockWorked,
+// and errors reading sheets. A door a post holds is not an error: the output
 // carries its Refused (rpg-project#842).
 func (e *Encounter) Unlock(in *UnlockInput) (*UnlockOutput, error) {
 	if in == nil {
@@ -463,6 +465,11 @@ func (e *Encounter) Unlock(in *UnlockInput) (*UnlockOutput, error) {
 
 	if err := e.doorActorOf(in.Actor); err != nil {
 		return nil, fmt.Errorf("unlock %q: %w", door.id, err)
+	}
+	if in.Actor != "" {
+		if err := e.refuseCannotAct("unlock", in.Actor); err != nil {
+			return nil, err
+		}
 	}
 	if landed == nil {
 		if err := e.refuseOutOfDoorReach("unlock", door, in.Actor); err != nil {

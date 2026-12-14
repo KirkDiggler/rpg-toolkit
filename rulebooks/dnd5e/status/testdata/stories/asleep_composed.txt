@@ -1,18 +1,18 @@
-Asleep, composed: it takes away moving, acting, noticing and speaking, and ends at a rest, when its holder is hurt, or when its holder is given shaken. The bench asks each sheet.
+Asleep, composed: it takes away moving, acting, noticing and speaking, and ends at a rest, when its holder takes damage, or when its holder is given shaken. The bench asks each sheet.
 
 Alice is given Asleep.
-  Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. It ends at the next rest, or ends when its holder is hurt, or ends when its holder is given shaken. A second giving is ignored.
+  Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. It ends at the next rest, or ends when its holder takes damage, or ends when its holder is given shaken. A second giving is ignored.
   Nothing in it counts for itself.
   Alice holds:
-    Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
+    Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. Ends at a rest, or when its holder takes damage, or when its holder is given shaken.
   Bob holds: nothing.
 Bob is given Asleep.
-  Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. It ends at the next rest, or ends when its holder is hurt, or ends when its holder is given shaken. A second giving is ignored.
+  Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. It ends at the next rest, or ends when its holder takes damage, or ends when its holder is given shaken. A second giving is ignored.
   Nothing in it counts for itself.
   Alice holds:
-    Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
+    Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. Ends at a rest, or when its holder takes damage, or when its holder is given shaken.
   Bob holds:
-    Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
+    Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. Ends at a rest, or when its holder takes damage, or when its holder is given shaken.
 The bench asks Alice's sheet.
   Alice cannot move, act, notice or speak: Asleep.
 The bench asks Bob's sheet.
@@ -24,14 +24,14 @@ Alice is given Shaken.
   Alice holds:
     Shaken: changes nothing. Ends at its holder's next turn.
   Bob holds:
-    Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
+    Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. Ends at a rest, or when its holder takes damage, or when its holder is given shaken.
 The bench asks Alice's sheet.
   Alice can move, act, notice and speak.
 The bench asks Bob's sheet.
   Bob cannot move, act, notice or speak: Asleep.
-Bob is hurt for 3.
+Bob takes 3 damage.
   (The bench says: Bob has 17 hit points left.)
-  Asleep ends on Bob: hurt.
+  Asleep ends on Bob: damaged.
   Alice holds:
     Shaken: changes nothing. Ends at its holder's next turn.
   Bob holds: nothing.

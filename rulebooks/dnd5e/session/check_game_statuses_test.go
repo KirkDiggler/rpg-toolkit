@@ -26,7 +26,7 @@ import (
 const (
 	goodTipsy       = "statuses:\n  tipsy:\n    name: Tipsy\n    maintenance: [ { ends_on: rest } ]\n"
 	misspelledTipsy = "statuses:\n  tipsy:\n    name: Tipsy\n    maintenance: [ { ends_onn: rest } ]\n"
-	heldBackTipsy   = "statuses:\n  tipsy:\n    name: Tipsy\n    maintenance: [ { ends_when_given: shaken } ]\n"
+	heldBackTipsy   = "statuses:\n  tipsy:\n    name: Tipsy\n    maintenance: [ { turns_halve_when_given: shaken } ]\n"
 )
 
 // writtenContestPairs is the site whose game is the written contest giving `tipsy`.
@@ -105,13 +105,17 @@ func TestAWrittenGamesStatusIsCheckedAtSaveAndLaunch(t *testing.T) {
 	refusedAtSaveAndLaunch(t, writtenContestPairs(misspelledTipsy), "games.ladys-favor.tipsy", "ends_onn")
 }
 
+// turns_halve_when_given is an example of a held-back word; when it is released the example
+// moves to another word on status.HeldBackWords().
 func TestAWrittenGamesHeldBackWordIsRefusedAsEveryOtherStatusIs(t *testing.T) {
 	refusedAtSaveAndLaunch(t, writtenContestPairs(heldBackTipsy), "games.ladys-favor.tipsy",
-		`"ends_when_given" is built in the rules and not yet released to sites`)
+		`"turns_halve_when_given" is built in the rules and not yet released to sites`)
 }
 
 // A STATUS A LINE GIVES with a held-back word is refused the same way, at its own
 // path: asked by the status lane, observed here (it was only read from the code).
+// turns_halve_when_given is an example of a held-back word; when it is released the example
+// moves to another word on status.HeldBackWords().
 func TestALinesHeldBackWordIsRefusedAtSaveAndLaunch(t *testing.T) {
 	released := compiledSite(t, lineGivesPairs("[ { ends_on: rest } ]"))
 	checked, err := session.CheckContent(&session.CheckContentInput{Dungeon: released})
@@ -119,13 +123,13 @@ func TestALinesHeldBackWordIsRefusedAtSaveAndLaunch(t *testing.T) {
 	require.Empty(t, checked.Refusals, "positive first: a released word passes")
 	require.NoError(t, launchRefusal(t, released))
 
-	compiled := compiledSite(t, lineGivesPairs("[ { ends_when_given: shaken } ]"))
+	compiled := compiledSite(t, lineGivesPairs("[ { turns_halve_when_given: shaken } ]"))
 	checked, err = session.CheckContent(&session.CheckContentInput{Dungeon: compiled})
 	require.NoError(t, err)
 	require.Len(t, checked.Refusals, 1)
 	assert.Equal(t, "drunk", checked.Refusals[0].StatusID)
 	assert.Equal(t, "statuses.drunk", checked.Refusals[0].Path)
-	assert.Contains(t, checked.Refusals[0].Message, `"ends_when_given" is built in the rules and not yet released to sites`)
+	assert.Contains(t, checked.Refusals[0].Message, `"turns_halve_when_given" is built in the rules and not yet released to sites`)
 	err = launchRefusal(t, compiled)
 	require.ErrorIs(t, err, session.ErrUnknownContent)
 	assert.Contains(t, err.Error(), "not yet released to sites")

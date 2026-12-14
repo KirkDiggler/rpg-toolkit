@@ -46,3 +46,30 @@ func TestAnAuthoredStatusWordIsReadBackAsHoldingIt(t *testing.T) {
 		require.NotContains(t, un.Path, "status", "%+v", un)
 	}
 }
+
+func TestTheSiteReadBackDoesNotSayWhoKeepsAStatus(t *testing.T) {
+	raw, err := os.ReadFile("../testdata/world-builder-v4-patrols.yaml") //nolint:gosec // a test reading its own fixture
+	require.NoError(t, err)
+	const room = "room:\n  version: 3"
+	const status = "statuses:\n  rested:\n    name: Rested\n    changes: [ { advantage: saves } ]\n" +
+		"    maintenance: [ { ends_on: rest } ]\n    again: ignored\n"
+	require.Equal(t, 1, strings.Count(string(raw), room))
+	said := func(keptBy string) string {
+		t.Helper()
+		source := strings.Replace(string(raw), room, status+keptBy+room, 1)
+		rb, err := readback.Of([]byte(source))
+		require.NoError(t, err)
+		var sentences []string
+		for _, st := range rb.Statements() {
+			if st.Kind == readback.KindStatus && st.Path == "statuses.rested" {
+				sentences = append(sentences, st.Sentence)
+			}
+		}
+		require.Len(t, sentences, 1)
+		return sentences[0]
+	}
+	without := said("")
+	with := said("    kept_by: giver\n")
+	require.Equal(t, without, with, "a status's own rules wording is not part of site read-back")
+	t.Log(with)
+}

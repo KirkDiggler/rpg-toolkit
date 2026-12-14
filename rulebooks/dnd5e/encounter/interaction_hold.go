@@ -95,9 +95,11 @@ func (e *Encounter) lineDoor(actor, other MemberID, options []Option, id string,
 
 // lineSite answers the lines said at one creature or prop for one speaker,
 // with the doors every verb asks before a line: exactly one of target and
-// prop, the encounter open, the actor a member, a creature target a member
-// who is not the actor and not down, and a prop the actor is shown (the
-// probe law), with the cells it stands on (nil for one the actor carries).
+// prop, the encounter open, and the actor a member. A creature target must
+// be another member; the actor must be able to speak, the target must not be
+// down, and the target must be able to speak, checked in that order. A prop
+// need only be shown to the actor (the probe law), with the cells it stands
+// on (nil for one the actor carries).
 func (e *Encounter) lineSite(verb string, actor, target MemberID, prop PropID) ([]Option, []spatial.Position, error) {
 	if actor == "" {
 		return nil, nil, fmt.Errorf("%s: no actor: %w", verb, ErrNoMember)
@@ -128,6 +130,13 @@ func (e *Encounter) lineSite(verb string, actor, target MemberID, prop PropID) (
 	if actor == target {
 		return nil, nil, fmt.Errorf("%s: actor %q cannot address itself: %w", verb, actor, ErrNotMember)
 	}
+	speaker, err := e.sheetOf(actor)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", verb, err)
+	}
+	if len(speaker.CannotSpeak) != 0 {
+		return nil, nil, fmt.Errorf("%s %q: %w", verb, actor, &CannotSpeakError{Member: actor, HeldBy: speaker.CannotSpeak})
+	}
 	// A DOWN CREATURE ANSWERS NOTHING (rpg-project#718). It still carries its
 	// lines — a fallen leader's faction lines are on it like every member's —
 	// so without this door the body would "yield", learn the fact, and hold
@@ -138,6 +147,13 @@ func (e *Encounter) lineSite(verb string, actor, target MemberID, prop PropID) (
 	}
 	if down {
 		return nil, nil, fmt.Errorf("%s: %q is down and cannot answer: %w", verb, target, ErrMemberDown)
+	}
+	listener, err := e.sheetOf(target)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", verb, err)
+	}
+	if len(listener.CannotSpeak) != 0 {
+		return nil, nil, fmt.Errorf("%s: %w", verb, &CannotAnswerError{Target: target, HeldBy: listener.CannotSpeak})
 	}
 	return t.Options, nil, nil
 }
@@ -174,8 +190,9 @@ type replied struct {
 // [Encounter.ChooseOption] and [Encounter.Reserve] — so none of them can
 // disagree. In order: the site ([Encounter.lineSite]) → a line named
 // ([ErrNoOption]) → the actor placed ([ErrBadPlacement]) → the line door
-// ([Encounter.lineDoor]: offered, current revision) → a creature target
-// witnesses the actor ([ErrUnwitnessed]) → reach, LAST of the doors
+// ([Encounter.lineDoor]: offered, current revision) → the actor can act if
+// the option rolls a check ([ErrCannotAct]) → a creature target witnesses
+// the actor ([ErrUnwitnessed]) → reach, LAST of the doors
 // (rpg-project#753, R4), in [Encounter.Hold]'s order: only a target this
 // speaker is shown and that witnesses them is measured, so a hidden thing far
 // off still answers "no such thing" and never "out of range"
@@ -205,6 +222,11 @@ func (e *Encounter) replyDoor(verb string, in lineReply) (replied, error) {
 	option, err := e.lineDoor(in.actor, in.target, options, in.optionID, in.revision, in.has)
 	if err != nil {
 		return replied{}, fmt.Errorf("%s: %w", verb, err)
+	}
+	if option.Checked() {
+		if err := e.refuseCannotAct(verb, in.actor); err != nil {
+			return replied{}, err
+		}
 	}
 	if in.landed == nil {
 		// A LINE BEING WEIGHED IS REFUSED where it is not offered
@@ -297,15 +319,17 @@ type ChooseOptionOutput struct {
 // speaker shown as Speak shows them. A read: it writes nothing.
 //
 // Validation order: nil input → no actor, or not exactly one of target and
-// prop → closed → actor is a member → a creature target is a member, not the
-// actor and not down; a prop is shown to the actor → no option id → the
-// actor is placed → the line is offered ([ErrNoOption]) → its revision is the
-// note revision now ([ErrStaleOption]) → a creature target witnesses the
-// actor → reach.
+// prop → closed → actor is a member → a creature target is another member,
+// the actor can speak, the target is not down and can answer; a prop is
+// shown to the actor → no option id → the actor is placed → the line is
+// offered ([ErrNoOption]) → its revision is the note revision now
+// ([ErrStaleOption]) → the actor can act if the option rolls a check → a
+// creature target witnesses the actor → reach.
 //
 // Errors: ErrNilInput, ErrNoMember, ErrNoOption, ErrClosed, ErrNotMember,
-// ErrMemberDown, ErrNoProp, ErrBadPlacement, ErrStaleOption,
-// ErrUnwitnessed, ErrOutOfRange.
+// ErrCannotSpeak, ErrMemberDown, ErrCannotAnswer, ErrNoProp, ErrBadPlacement,
+// ErrStaleOption, ErrCannotAct, ErrUnwitnessed, ErrOutOfRange, and errors
+// reading sheets or participation.
 func (e *Encounter) ChooseOption(in *ChooseOptionInput) (*ChooseOptionOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("choose option: %w", ErrNilInput)

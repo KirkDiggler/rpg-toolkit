@@ -121,7 +121,7 @@ func (c *concentrationCollector) spellHeldBy(
 		ErrBadStep, casterID)
 }
 
-// castSave is one roll, in the shape both halves of the record take.
+// castSave converts a follow-up roll to the shape encounter's record takes.
 func castSave(check FollowUpOutcome) encounter.CastSave {
 	result := check.Save.Result
 
