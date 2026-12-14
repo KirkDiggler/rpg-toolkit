@@ -87,7 +87,9 @@ func (a announcerSeam) Announce(
 	var lapses []resolution.Lapse
 	for _, b := range crossed {
 		if b.Kind == encounter.StatusLapsed {
-			lapses = append(lapses, resolution.Lapse{Member: string(b.Subject), ApplicationID: b.Application})
+			lapses = append(lapses, resolution.Lapse{
+				Member: string(b.Subject), ApplicationID: b.Application, CountName: b.Count, Cause: b.Cause,
+			})
 			continue
 		}
 		crossings = append(crossings, b)

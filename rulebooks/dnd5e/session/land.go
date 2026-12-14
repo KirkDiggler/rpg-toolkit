@@ -17,7 +17,7 @@ import (
 
 // This file is the only reader of a resolution output's World,
 // DirtyCharacters, DirtyMonsters, UsedUp, DueStatuses, OpenedAreas, ClosedAreas,
-// ConcentrationChecks, ConcentrationBreaks, Saved and Ended. A verb reads Outcome and Posed
+// ConcentrationChecks, ConcentrationBreaks, Saved, Ended and StatusRoundCountChanges. A verb reads Outcome and Posed
 // to choose what it records and which window it poses, and hands the rest to
 // [Manager.land]. land_only_test.go holds the helpers below to this file.
 
@@ -37,7 +37,10 @@ type landing struct {
 	// The window a resume answered was consumed before the resume
 	// ([Manager.answerWindow]), so there is nothing to answer here.
 	Window func(enc *encounter.Encounter) error
-	// Continue is the verb's follow-on after the windows. Nil does nothing.
+	// ArmGiving sets or clears the giving's own timer before the counts
+	// the rules listed are applied. Nil for landings other than a giving.
+	ArmGiving func(enc *encounter.Encounter) error
+	// Continue is the verb's follow-on after the windows and counts. Nil does nothing.
 	Continue func(enc *encounter.Encounter) error
 	// Ended is the removals the outcome itself carries that this landing has
 	// no record step to tell: they are told after the record step, before
@@ -123,7 +126,8 @@ type landed struct {
 
 // land lands out on scope in the one order: adopt the world, write the dirty
 // sheets, record the outcome, tell saves then endings, land the areas, pose
-// windows, run the continuation, commit. Every field of out it reads lands
+// windows, arm or clear a giving's timer, apply the rules' counts, run the
+// continuation, commit. Every field of out it reads lands
 // exactly once, except that saves and endings are told only while the run is
 // open: a landing whose own record step closed the run tells neither after it.
 //
@@ -237,6 +241,19 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		scope.touched = true
 	}
 
+	// 5b. The giving's timer precedes the rules' counts. Apply them before a
+	// continuation can advance time or save a pace. A scale to zero announces
+	// synchronously on this same encounter and scope, after the causing beat
+	// and sheets and without adopting or committing in the nested landing.
+	if l.ArmGiving != nil {
+		if err := l.ArmGiving(enc); err != nil {
+			return nil, unrecorded(err)
+		}
+	}
+	if err := m.landStatusRoundCounts(ctx, enc, scope, out.StatusRoundCountChanges); err != nil {
+		return nil, unrecorded(err)
+	}
+
 	// 6. The verb's continuation.
 	if l.Continue != nil {
 		if err := l.Continue(enc); err != nil {
@@ -255,6 +272,52 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, err
 	}
 	return &landed{Saved: report, Delivery: delivery}, nil
+}
+
+// statusCountMayLapse reports whether landing an answer may synchronously
+// change other sheets: arming cannot, but scaling a count may end a giving.
+func statusCountMayLapse(out *resolution.Output) bool {
+	return slices.ContainsFunc(out.StatusRoundCountChanges, func(c resolution.StatusRoundCountChange) bool {
+		return c.Rounds <= 0
+	})
+}
+
+func (m *Manager) landStatusRoundCounts(
+	ctx context.Context, enc *encounter.Encounter, scope *writeScope, changes []resolution.StatusRoundCountChange,
+) error {
+	// Read the arm labels from the just-saved sheets first. A scale earlier
+	// in the list may end the status that a later arm belongs to. Then hand
+	// the changes to the encounter in the exact order the rules gave them.
+	labels := make([]string, len(changes))
+	for i, change := range changes {
+		if change.Rounds > 0 {
+			label, err := m.statusIDAtApplication(ctx, scope, change.Member, change.ApplicationID)
+			if err != nil {
+				return statusRoundCountError(change, err)
+			}
+			labels[i] = label
+		}
+	}
+	for i, change := range changes {
+		if change.Rounds > 0 {
+			if err := enc.ArmStatusLapse(&encounter.ArmStatusLapseInput{
+				Member: encounter.MemberID(change.Member), Status: labels[i], Application: change.ApplicationID,
+				Count: change.CountName, Rounds: change.Rounds,
+			}); err != nil {
+				return statusRoundCountError(change, err)
+			}
+		} else if _, err := enc.ScaleStatusLapse(&encounter.ScaleStatusLapseInput{
+			Application: change.ApplicationID, Count: change.CountName,
+			Times: change.Numerator, Over: change.Denominator, Cause: change.Cause,
+		}); err != nil {
+			return statusRoundCountError(change, err)
+		}
+	}
+	return nil
+}
+
+func statusRoundCountError(change resolution.StatusRoundCountChange, err error) error {
+	return fmt.Errorf("status round count for %q, application %q: %w", change.Member, change.ApplicationID, err)
 }
 
 // tellSaved hands resolution's ready-to-tell rolls to the encounter in order.

@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -146,6 +147,59 @@ func (s *LandSuite) fullOutput() *resolution.Output {
 		ConcentrationChecks: []encounter.ConcentrationCheck{{Spell: spell}},
 		ConcentrationBreaks: []encounter.ConcentrationBreak{{Caster: "fighter", Spell: spell}},
 	}
+}
+
+func (s *LandSuite) TestCountWithoutAnApplicationRecordIsRefused() {
+	out := &resolution.Output{StatusRoundCountChanges: []resolution.StatusRoundCountChange{{
+		Member: "fighter", ApplicationID: "lost:application", CountName: "coffee", Rounds: 4,
+	}}}
+	_, err := s.mgr.land(context.Background(), s.scope, out, &landing{Live: s.scope.enc})
+	s.Require().ErrorContains(err, `status round count for "fighter", application "lost:application": no site status record at that application address`)
+	s.Empty(s.scope.enc.ToData().Lapses)
+}
+
+// TestScaleInBatchCannotWriteBackAnEndedBenefit hands the same grants a
+// state delivers to giveStatuses: the keeper gets a cup, then the receiver
+// gets an unrelated mark. The latter must read the sheet the lapse wrote.
+func (s *LandSuite) TestScaleInBatchCannotWriteBackAnEndedBenefit() {
+	ctx := context.Background()
+	const keeper, receiver = "goblin", "fighter"
+	grant := encounter.GrantedStatus{Member: receiver, Grant: encounter.StatusGrant{
+		ID: "drunk", Until: &encounter.StatusUntil{Rounds: 1},
+		Status: json.RawMessage(`{"name":"Drunk","kept_by":"giver","changes":[{"disadvantage":"saves"}],` +
+			`"maintenance":[{"ends_on":"rest"},{"rounds_halve_when_given":"coffee"}],"again":"ignored"}`),
+	}}
+	s.Require().NoError(s.mgr.giveStatuses(ctx, s.scope, keeper, []encounter.GrantedStatus{grant}))
+	holdings := func() map[string]string {
+		data, err := s.mgr.sheetsFor(s.scope).load(ctx, "receiver", receiver)
+		s.Require().NoError(err)
+		got, ok := heldFacts(data.Conditions)
+		s.Require().True(ok)
+		return got
+	}
+	s.Require().Contains(holdings(), "drunk")
+	const mark = `{"name":%q,"maintenance":[{"ends_on":"rest"}],"again":"ignored"}`
+	batch := []encounter.GrantedStatus{
+		{Member: keeper, Grant: encounter.StatusGrant{ID: "coffee", Status: json.RawMessage(fmt.Sprintf(mark, "Coffee")), Until: &encounter.StatusUntil{Rounds: 1}}},
+		{Member: receiver, Grant: encounter.StatusGrant{ID: "second", Status: json.RawMessage(fmt.Sprintf(mark, "Second"))}},
+	}
+	s.Require().NoError(s.mgr.giveStatuses(ctx, s.scope, keeper, batch))
+	s.Equal(map[string]string{"second": keeper}, holdings(), "the next grant cannot resurrect the expired benefit")
+	entries, err := s.scope.enc.Story(&encounter.StoryInput{Audience: receiver})
+	s.Require().NoError(err)
+	reasons := map[string][]string{}
+	for _, e := range entries {
+		if peekBeat(e.Payload) != encounter.BeatActivationResult {
+			continue
+		}
+		var body struct{ Result resultFields }
+		s.Require().NoError(json.Unmarshal(e.Payload, &body))
+		if body.Result.Kind == string(encounter.ResultConditionRemoved) && body.Result.Name == "Drunk" {
+			reasons[body.Result.Target] = append(reasons[body.Result.Target], body.Result.Reason)
+		}
+	}
+	s.Equal(map[string][]string{receiver: {"given_coffee"}, keeper: {"given_coffee"}}, reasons,
+		"one ending of the benefit and one of the keeper's record, not a duplicate")
 }
 
 // poseOpen opens one window on the scope's ledger for a landing to answer.
