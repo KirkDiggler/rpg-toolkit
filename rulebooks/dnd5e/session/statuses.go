@@ -723,26 +723,28 @@ func (m *Manager) askGiving(
 	}
 	out, giveErr := resolution.GiveStatus(ctx, in)
 	if giveErr != nil {
-		return nil, statusGivingRefusal(giveErr, g, compiled, source, len(granted)), nil
+		return nil, statusGivingRefusal(giveErr, g, len(granted)), nil
 	}
 	answers, err := readStatusAnswers(granted, compiled, keeper, application, out, cast)
 	return answers, nil, err
 }
 
-func statusGivingRefusal(err error, first encounter.GrantedStatus, compiled *status.CompileOutput, source string, receivers int) error {
-	// The pinned resolver has no distinct missing-keeper sentinel. Match
-	// only its complete missing-keeper reason, not every bad action on a
-	// sheetless cast: the single-member road can refuse healing first.
-	if compiled.KeptByGiver && errors.Is(err, resolution.ErrBadAction) {
-		reason := fmt.Sprintf("status %q is kept up by its giver %q, who has no sheet to keep it on", compiled.DefinitionID, source)
-		if strings.HasSuffix(err.Error(), reason) {
-			err = fmt.Errorf("%w: %v", resolution.ErrNoCombatant, err)
-		}
+// missingStatusKeeperSheet distinguishes a giver refusal for the table while
+// keeping ErrNoSheet as the host-facing error.
+type missingStatusKeeperSheet struct{ error }
+
+func (e missingStatusKeeperSheet) Unwrap() error { return e.error }
+
+func statusGivingRefusal(err error, first encounter.GrantedStatus, receivers int) error {
+	if errors.Is(err, resolution.ErrNoStatusKeeperSheet) {
+		err = missingStatusKeeperSheet{fmt.Errorf("%w: %v", ErrNoSheet, err)}
+	} else {
+		err = translateResolution(err)
 	}
 	if receivers > 1 {
-		return fmt.Errorf("giving status %q: %w", first.Grant.ID, translateResolution(err))
+		return fmt.Errorf("giving status %q: %w", first.Grant.ID, err)
 	}
-	return fmt.Errorf("status %q for %q: %w", first.Grant.ID, first.Member, translateResolution(err))
+	return fmt.Errorf("status %q for %q: %w", first.Grant.ID, first.Member, err)
 }
 
 func readStatusAnswers(
