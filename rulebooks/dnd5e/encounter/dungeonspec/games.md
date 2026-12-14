@@ -58,6 +58,9 @@ What a first-time author gets wrong. Each is checked against the code.
   total to keep.
 - **An effect is given on `moment: ask_failed, to: the_player` on a named move
   only.** Any other shape is refused.
+- **A guard's step picks on the moment his game asks.** `dealt` and `rolled` at a game of
+  pieces, `table-turn` at a game with no pieces: a step that picks on another is refused
+  by his name (section 4.3).
 - **A game of pieces takes no skill-check move besides `watch`.** A move that asks a
   roll and moves no piece is refused. A face-turning move asks its skill and moves a
   piece.
@@ -334,13 +337,15 @@ reads `from: table`, answered on a moment. The table reads three keys of a row.
 | Key | Means | Allowed | Refused with |
 |---|---|---|---|
 | `keep` | Which dice he keeps. | Exactly one of `best: <n>`, `best_scores: <k>`, `faces: [<face>, ...]`. | `` `keep` names 2 rules; it names exactly one of `best`, `best_scores` or `faces` `` |
-| `make` | The one face-turning move he makes. | `{ <move>: { pick: <pick>, to: [<face>, ...] } }`: one move, a pick of `highest`, `lowest` or `any`, and the faces to turn to. | `` `make` names 2 moves; it names exactly one ``; `"x" is not a pick: they are highest, lowest, any` |
+| `make` | The one move he makes. | One move by its name. A face-turning move takes `{ pick: <pick>, to: [<face>, ...] }`: a pick of `highest`, `lowest` or `any`, and the faces to turn to. A move the game's own `Play` makes (it moves no piece, in a game with no pieces) takes `{}` and nothing else. | `` `make` names 2 moves; it names exactly one ``; `"x" is not a pick: they are highest, lowest, any` |
 | `watch` | He watches the hand. | `true`. | |
 
 WHICH ROW A GUARD TAKES. Every row whose `when` holds and that is open is a
 candidate, and a list draws one BY WEIGHT unless it says `select: first`, which
 takes the first candidate with a positive share in the order written and rolls
 no die for the list itself (a bundle it takes still draws among its own rows):
+
+`second` below is a placeholder for a move name, as `drink` is; write the game's own moves.
 
 ```yaml
 drunk-go:
@@ -359,7 +364,9 @@ outside these three is refused: `write `keep`, `make` and `watch` and nothing el
 
 What the table checks of a row against the game he sits at:
 
-- `make` names a face-turning move the game has: `` `make` "x": game "ladys-favor" has no such face-turning move (it has: palm) ``.
+- `make` names a move the game has that a row may make, in the game's own order: `` `make` "sing": game "ladys-favor" has no such move to make (it has: <the game's moves>)`` (in a game of pieces the list is its face-turning moves, as `(it has: palm)`).
+- A face-turning move is written with its pick and its faces: `` `make` palm turns a face, and needs a pick and the faces (`pick` and `to`) ``; a pick without faces is `` `make` palm needs `to`: the faces it turns the die to ``; a face off the die is `` `make` palm turns to face 7, which is not a face of the die: they are 1 to 6 ``.
+- A move `Play` makes takes no pick and no faces: written with both it is `` `make` drink takes no pick and no faces: it moves no piece ``, and with one alone it is refused as section 4.3 says. A move that is not made on a turn is not one a row can make: `` `make` second is not a move a row can make: it is not made on a turn, so it never ends his go (a row may name: <the game's moves>) ``, with `second` the move's name and the list the moves a row may name.
 - The row's pick is one the move allows. A move that picks `any` allows every pick.
 - The row's faces are among the move's `to`. A move with no `to` allows every face of the die.
 - `keep` counts and faces fit the die: `` `keep` face 7 is not a face of the die: they are 1 to 6 ``.
@@ -381,10 +388,125 @@ A row's `when` reads numbers the table hands. They are named in the row as
 
 A name the table does not hand is refused: ``the sender "table" does not hand (it hands ...)``. `turns_left` is retired. A row that asks it is told: ``which is retired: write `<move>-uses`: the move's own uses score by its name (for a move `Palm`, `Palm-uses`)``. A row that says `turn: worst` is told: ``` `turn: worst` is not a key any more: name the move and say which die and which faces: `make: { <move>: { pick: <highest when low wins>, to: [<best face>] } }` ```.
 
-A row's moments: `dealing`, `dealt`, `rolled`, `sat`, `caught` and `table-turn`.
-`dealt` and `rolled` ask for an answer. The others tell him and ask nothing. A
-guard with no row keeps the dice that score his best two distinct scores, and in a
-game with no pieces makes the first on-turn move the game lists that moves no piece.
+### 4.1 A row's moments
+
+A row is answered on a moment. The table tells a guard six moments; some of them
+ask for an answer, and which ones depend on the kind of game he sits at. A step
+may pick only on a moment the guard is asked at: `dealt` and `rolled` at a game of pieces,
+`table-turn` at a game with no pieces. `dealing`, `sat` and `caught` only tell.
+
+| Moment | He is told | At a game of pieces | At a game with no pieces |
+|---|---|---|---|
+| `dealing` | a hand is being dealt, before his stake is taken | told, asks nothing | told, asks nothing |
+| `dealt` | he is dealt a hand | **asks** (he decides whether to watch; a keep or a make here is skipped and recorded) | never told |
+| `rolled` | he sees the roll under the cup | **asks** (keep, make; a watch here is skipped and recorded: it is decided at `dealt`) | never told |
+| `table-turn` | the turn has come to him: before each roll he makes at a game of pieces, before each move he makes at a game with no pieces | told, asks nothing | **asks** (the move he makes) |
+| `sat` | someone sat down | told, asks nothing | told, asks nothing |
+| `caught` | he sees someone turn a die, and his own score beat the cheat; he is told who | told, asks nothing | never told (no die is turned) |
+
+The row word for the turn is `table-turn`. A step that picks on a moment the guard is
+not asked at is refused when the site loads, by the creature's name, saying where he
+sits and what to write instead (section 4.3).
+
+A guard with no row, or whose row gives no answer, is played by the table's default.
+At a game of pieces he keeps the dice that score his best two distinct scores. At a
+game with no pieces he makes the first on-turn move the game lists that moves no
+piece, is offered him now, and the host would allow; when the table has a teller to ask
+(the session gives one while a run's beats are still told; a departure from a closed
+run gives none, and no `played the default` line is written), the record says
+`played the default: drink`.
+
+### 4.2 A guard's go at a game with no pieces
+
+His go is played through, inside the move that left him the turn. Each asking is one
+move:
+
+1. He is told `table-turn` and asked. His machine steps once for each asking: a
+   transition `on: table-turn` fires on every move. If his creature cannot act (he is
+   down, or in a fight), he is folded at once and nothing of his go is recorded.
+2. If his row `make`s a move the game can make now, he makes it, through the one path
+   a player's `Play` uses. The checks are the default's: the move is made on a turn
+   and moves no piece (`guardMakes`), it is offered him now, `Play` accepts it, and the
+   host answers the kinds its failing ask names and would make those changes. At a
+   game with no pieces a move his row chose leaves no line in the record, unless the
+   row also carries a `watch` or a `keep`, which the site check refuses there: past the
+   check the record says `skipped the watch and the keep: his go has none` beside the
+   move made.
+3. If the move cannot be made right now (he used a once-a-hand move, or the host
+   would refuse it), the record says why and the default is played: `skipped second: it is not offered him
+   now`, then `played the default: drink`. He is put out only when the default has no move
+   either (point 4).
+4. With no answer the default is played, and the record says `played the default: drink`.
+   With no move the default can make he is put out, and the record says why:
+   `folded: no default move: the game offers him no on-turn move that moves no piece`,
+   or, when moves are offered but none can be made, `folded: no default move he can
+   make: <why each was refused, joined by "; ">`.
+5. While it is still his go he is asked again, as a player would move again. A go that
+   can never end is bounded: past 20 askings he is put out and the record says
+   `folded: his go did not end after 20 askings`. The 20 is a placeholder of ours.
+
+These lines are `moved` steps the record keeps and no one is told. When he is put out,
+the fold itself is a public `folded` step; only its reason is record only.
+
+At a game of pieces the record does say what his row did, as `moved` steps too:
+`made palm on his highest die`, `kept`, `watches`, and `fell back to keeping the best
+two: <why>` when nothing is kept; what it skipped is `skipped the watch: it is decided
+before the first roll` (at `rolled`) and `skipped the turn and the keep: nothing is rolled
+yet` (at `dealt`).
+
+A row's `when` reads the numbers the table hands him on `table-turn` as it does on
+`rolled`. At a game with no pieces, a row `{ when: [{ number: { name: dc, at_least: 14 } }],
+make: { second: {} } }` is open to him from his third go, when the shared score `dc` has
+risen to 14 (`second` is a placeholder move name). Which open row he makes is the list's
+choice (WHICH ROW A GUARD TAKES, above). Written `select: first` with that row ahead of a
+row that drinks, the list makes `second` for certain from that go. Left to draw by weight,
+a drinking row with no `when` is open beside it at 14, so that go is a draw between the
+two. It is `second` for certain only if the drinking row closes by then
+(`when: [{ number: { name: dc, at_most: 13 } }]`) or his machine steps to a state whose
+`table-turn` step picks the other list. A per-player score by its name (`drinks`) is read
+too; `pot` and `stake` are read from his first go. The `roll`, `kept`, `dice_left`,
+`best_showing` and `<place>.<face>` numbers are a game of pieces's: at a game with no
+pieces the first four are always 0 and no `<place>.<face>` is handed.
+
+### 4.3 What the site check refuses
+
+A site is refused when it loads, by the creature, where a step picks on a moment he
+is never asked at, and where a row says what his game cannot carry out. The wording
+below is the tail of the sentence the site gives; in full it reads as a path to the
+step or to the row (for example `behaviors "picker": answer "go" entry 0: ...: dnd5e
+tableplay: bad answer: ...`).
+
+| Written | Refused with |
+|---|---|
+| a pick on `dealt` or `rolled` for a guard at a game with no pieces | `` the moment "dealt" does not pick for guard-1: a game with no pieces is never told `dealt`: a creature at one picks on `table-turn` `` |
+| a pick on `table-turn` for a guard at a game of pieces | `` the moment "table-turn" does not pick for guard-1: a game of pieces tells the turn without asking: a creature at one picks on `dealt` and `rolled` `` |
+| a pick on `dealing`, `sat` or `caught` | `the moment "sat" is not carried out by table: a step on it may not pick` |
+| a `watch: true` row at a site all of whose games have no pieces (said with no creature named: a definition or bundle nobody has placed, and a definition's own check before its creature's) | `every game at this site has no pieces, and a game with no pieces has no watch` |
+| a `watch: true` row for a guard who sits only at the games with no pieces of a site that has a game of pieces too | `<creature> sits only at games with no pieces, and a game with no pieces has no watch` |
+| a row of `keep` at a game with no pieces | `` `keep` the best 1 dice, and the game has 0 ``; `` `keep` face 3 is not a face of the die: they are 1 to 0 ``; `` `keep` the best 2 scores, and the die has 0 faces `` |
+| `make` of a move the game does not have | `` `make` "sing": game "ladys-favor" has no such move to make (it has: <the game's moves>) `` |
+| `make` of a move not made on a turn | `` `make` second is not a move a row can make: it is not made on a turn, so it never ends his go (a row may name: <the game's moves>) `` |
+| `make` of a move `Play` makes, with a pick and faces | `` `make` drink takes no pick and no faces: it moves no piece ``; a pick alone is `` `make` drink needs `to`: the faces it turns the die to `` and faces alone are `` `make` drink needs a `pick`: highest, lowest, any `` |
+| `make` of two moves | `` `make` names 2 moves; it names exactly one `` |
+| an empty row | `` it says nothing: write `keep`, `make` or `watch` `` |
+| a key outside the three | `` write `keep`, `make` and `watch` and nothing else (json: unknown field "speed") ``; a row's old word `play` is refused by the compiler when it reads the file, never by the table: `` `play` is retired: a style of play is a bundle of the table's rows placed on the creature, not a word a row names: write a list that states the table's sender (`<list>: { from: <sender>, rows: [ … ] }`) in a behavior definition's `table:`, and a step that picks it on the table's moment `` |
+
+A creature the site seats nowhere is judged against every game of the site.
+
+A live saved run is judged again when it loads. A seat whose machine already picks on
+a moment the table now refuses for his game does not load: the encounter is refused
+by name (`member cannot be seated`), naming the creature and the moment.
+
+### 4.4 Every row key at each kind of game
+
+| Row | At a game of pieces (on `dealt`, `rolled`) | At a game with no pieces (on `table-turn`) |
+|---|---|---|
+| `keep` | read at `rolled`; skipped at `dealt` (nothing is rolled yet) | refused: it has no dice (section 4.3) |
+| `make` of a face-turning move, `{ pick, to }` | read at `rolled`; skipped at `dealt` | refused: the game has no such move to make |
+| `make` of a move `Play` makes, `{}` | refused: the game has no such move to make (it has: palm) | read |
+| `watch` | read at `dealt`; skipped at `rolled` (it is decided at `dealt`) | refused: a game with no pieces has no watch |
+
+### 4.5 An example
 
 A gambler who palms a 3 when he holds none and has a use left:
 
