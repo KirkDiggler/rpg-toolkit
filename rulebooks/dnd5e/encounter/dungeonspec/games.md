@@ -345,6 +345,8 @@ candidate, and a list draws one BY WEIGHT unless it says `select: first`, which
 takes the first candidate with a positive share in the order written and rolls
 no die for the list itself (a bundle it takes still draws among its own rows):
 
+`second` below is a placeholder for a move name, as `drink` is; write the game's own moves.
+
 ```yaml
 drunk-go:
   from: table
@@ -362,9 +364,9 @@ outside these three is refused: `write `keep`, `make` and `watch` and nothing el
 
 What the table checks of a row against the game he sits at:
 
-- `make` names a move the game has that a row may make, in the game's own order: `` `make` "sing": game "ladys-favor" has no such move to make (it has: drink, bluff)`` (in a game of pieces the list is its face-turning moves, as `(it has: palm)`).
+- `make` names a move the game has that a row may make, in the game's own order: `` `make` "sing": game "ladys-favor" has no such move to make (it has: <the game's moves>)`` (in a game of pieces the list is its face-turning moves, as `(it has: palm)`).
 - A face-turning move is written with its pick and its faces: `` `make` palm turns a face, and needs a pick and the faces (`pick` and `to`) ``; a pick without faces is `` `make` palm needs `to`: the faces it turns the die to ``; a face off the die is `` `make` palm turns to face 7, which is not a face of the die: they are 1 to 6 ``.
-- A move `Play` makes takes no pick and no faces: `` `make` drink takes no pick and no faces: it moves no piece ``. A move that is not made on a turn is not one a row can make: `` `make` bluff is not a move a row can make: it is not made on a turn, so it never ends his go (a row may name: drink) ``.
+- A move `Play` makes takes no pick and no faces: `` `make` drink takes no pick and no faces: it moves no piece ``. A move that is not made on a turn is not one a row can make: `` `make` second is not a move a row can make: it is not made on a turn, so it never ends his go (a row may name: <the game's moves>) ``, with `second` the move's name and the list the moves a row may name.
 - The row's pick is one the move allows. A move that picks `any` allows every pick.
 - The row's faces are among the move's `to`. A move with no `to` allows every face of the die.
 - `keep` counts and faces fit the die: `` `keep` face 7 is not a face of the die: they are 1 to 6 ``.
@@ -419,18 +421,24 @@ His go is played through, inside the move that left him the turn. Each asking is
 move:
 
 1. He is told `table-turn` and asked. His machine steps once for each asking: a
-   transition `on: table-turn` fires on every move.
+   transition `on: table-turn` fires on every move. If his creature cannot act (he is
+   down, or in a fight), he is folded at once and nothing of his go is recorded.
 2. If his row `make`s a move the game can make now, he makes it, through the one path
    a player's `Play` uses. The checks are the default's: the move is made on a turn
    and moves no piece (`guardMakes`), it is offered him now, `Play` accepts it, and the
    host answers the kinds its failing ask names and would make those changes. At a
-   game with no pieces a move his row chose leaves no line in the record.
+   game with no pieces a move his row chose leaves no line in the record, unless the
+   row also carries a `watch` or a `keep`, which the site check refuses there: past the
+   check the record says `skipped the watch and the keep: his go has none` beside the
+   move made.
 3. If the move cannot be made right now (he used a once-a-hand move, or the host
    would refuse it), the record says why and the default is played, never a fold:
-   `skipped bluff: it is not offered him now`, then `played the default: drink`.
+   `skipped second: it is not offered him now`, then `played the default: drink`.
 4. With no answer the default is played, and the record says `played the default: drink`.
    With no move the default can make he is put out, and the record says why:
-   `folded: no default move: the game offers him no on-turn move that moves no piece`.
+   `folded: no default move: the game offers him no on-turn move that moves no piece`,
+   or, when moves are offered but none can be made, `folded: no default move he can
+   make: <why each was refused, joined by "; ">`.
 5. While it is still his go he is asked again, as a player would move again. A go that
    can never end is bounded: past 20 askings he is put out and the record says
    `folded: his go did not end after 20 askings`. The 20 is a placeholder of ours.
@@ -446,10 +454,17 @@ yet` (at `dealt`).
 
 A row's `when` reads the numbers the table hands him on `table-turn` as it does on
 `rolled`. At a game with no pieces, a row `{ when: [{ number: { name: dc, at_least: 14 } }],
-make: { bluff: {} } }` after a row that drinks makes his third go a bluff, when the
-shared score `dc` has risen to 14, and a per-player score by its name (`drinks`) is read
-too; `pot` and `stake` are read from his first go. The `kept`, `dice_left`,
-`best_showing` and `<place>.<face>` numbers are a game of pieces's.
+make: { second: {} } }` is open to him from his third go, when the shared score `dc` has
+risen to 14 (`second` is a placeholder move name). Which open row he makes is the list's
+choice (WHICH ROW A GUARD TAKES, above). Written `select: first` with that row ahead of a
+row that drinks, the list makes `second` for certain from that go. Left to draw by weight,
+a drinking row with no `when` is open beside it at 14, so that go is a draw between the
+two. It is `second` for certain only if the drinking row closes by then
+(`when: [{ number: { name: dc, at_most: 13 } }]`) or his machine steps to a state whose
+`table-turn` step picks the other list. A per-player score by its name (`drinks`) is read
+too; `pot` and `stake` are read from his first go. The `roll`, `kept`, `dice_left`,
+`best_showing` and `<place>.<face>` numbers are a game of pieces's: at a game with no
+pieces the first four are always 0 and no `<place>.<face>` is handed.
 
 ### 4.3 What the site check refuses
 
@@ -464,14 +479,15 @@ tableplay: bad answer: ...`).
 | a pick on `dealt` or `rolled` for a guard at a game with no pieces | `` the moment "dealt" does not pick for guard-1: a game with no pieces is never told `dealt`: a creature at one picks on `table-turn` `` |
 | a pick on `table-turn` for a guard at a game of pieces | `` the moment "table-turn" does not pick for guard-1: a game of pieces tells the turn without asking: a creature at one picks on `dealt` and `rolled` `` |
 | a pick on `dealing`, `sat` or `caught` | `the moment "sat" is not carried out by table: a step on it may not pick` |
-| a `watch: true` row for a guard who sits only at games with no pieces | `every game at this site has no pieces, and a game with no pieces has no watch` (when the check names the creature: `<creature> sits only at games with no pieces, and a game with no pieces has no watch`) |
+| a `watch: true` row at a site all of whose games have no pieces (said with no creature named: a definition or bundle nobody has placed, and a definition's own check before its creature's) | `every game at this site has no pieces, and a game with no pieces has no watch` |
+| a `watch: true` row for a guard who sits only at the games with no pieces of a site that has a game of pieces too | `<creature> sits only at games with no pieces, and a game with no pieces has no watch` |
 | a row of `keep` at a game with no pieces | `` `keep` the best 1 dice, and the game has 0 ``; `` `keep` face 3 is not a face of the die: they are 1 to 0 ``; `` `keep` the best 2 scores, and the die has 0 faces `` |
-| `make` of a move the game does not have | `` `make` "sing": game "ladys-favor" has no such move to make (it has: drink, bluff) `` |
-| `make` of a move not made on a turn | `` `make` bluff is not a move a row can make: it is not made on a turn, so it never ends his go (a row may name: drink) `` |
+| `make` of a move the game does not have | `` `make` "sing": game "ladys-favor" has no such move to make (it has: <the game's moves>) `` |
+| `make` of a move not made on a turn | `` `make` second is not a move a row can make: it is not made on a turn, so it never ends his go (a row may name: <the game's moves>) `` |
 | `make` of a move `Play` makes, with a pick | `` `make` drink takes no pick and no faces: it moves no piece `` |
 | `make` of two moves | `` `make` names 2 moves; it names exactly one `` |
 | an empty row | `` it says nothing: write `keep`, `make` or `watch` `` |
-| a key outside the three | `` write `keep`, `make` and `watch` and nothing else (json: unknown field "speed") ``; the old word `play` is retired (section 3) |
+| a key outside the three | `` write `keep`, `make` and `watch` and nothing else (json: unknown field "speed") ``; a row's old word `play` is refused by the compiler when it reads the file, never by the table: `` `play` is retired: a style of play is a bundle of the table's rows placed on the creature, not a word a row names: write a list that states the table's sender (`<list>: { from: <sender>, rows: [ … ] }`) in a behavior definition's `table:`, and a step that picks it on the table's moment `` |
 
 A creature the site seats nowhere is judged against every game of the site.
 
