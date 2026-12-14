@@ -45,12 +45,17 @@ type BoundaryInput struct {
 	Roller dice.Roller
 }
 
-// Lapse is one application whose rounds are up, as the session names it: the
-// holder, and the application id the status was given under. An application
-// nobody holds any more ends nothing.
+// Lapse is one count whose rounds are up, as the session names it by holder,
+// application and count name. A count nobody holds anymore ends nothing.
+// A blank CountName and Cause announce the giving's own count expiring normally.
 type Lapse struct {
 	Member        string
 	ApplicationID string
+	// CountName identifies a named count; empty means the giving's own count.
+	CountName string
+	// Cause echoes the cause of a scale that left no rounds, or is empty
+	// when the count ran out on its own.
+	Cause string
 }
 
 // BoundaryOutcome is what a boundary interaction produced.
@@ -455,7 +460,7 @@ func (m *boundaryMachine) lapse(i int) Step {
 		name: fmt.Sprintf("lapse %s for %s", l.ApplicationID, l.Member),
 		run: func(ctx context.Context, bus events.EventBus) (Step, error) {
 			err := dnd5eEvents.StatusLapsedTopic.On(bus).Publish(ctx, dnd5eEvents.StatusLapsedEvent{
-				SubjectID: l.Member, ApplicationID: l.ApplicationID,
+				SubjectID: l.Member, ApplicationID: l.ApplicationID, CountName: l.CountName, Cause: l.Cause,
 			})
 			if err != nil {
 				return nil, fmt.Errorf("lapse %q for %q: %w", l.ApplicationID, l.Member, err)

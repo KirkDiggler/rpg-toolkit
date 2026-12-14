@@ -18,6 +18,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monstertraits"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -360,6 +361,12 @@ type Output struct {
 	// once each and in roll order. A boundary tells its own list on
 	// [BoundaryOutcome.Saved] and leaves this one empty, as it does for Ended.
 	Saved []SaveToTell
+
+	// StatusRoundCountChanges lists every count that began or was scaled on
+	// this interaction's bus, in publication order, including at a boundary.
+	// The caller arms or scales its timers as described by [StatusRoundCountChange].
+	// Empty when no count changed. An error returns no output or count facts.
+	StatusRoundCountChanges []StatusRoundCountChange
 }
 
 // Participants is the loaded cast of an interaction: the sheets after they were
@@ -446,6 +453,25 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		return nil, fmt.Errorf("%w: %w", ErrBadWorld, err)
 	}
 
+	// Listen before attachment, and through teardown: this is what the bus
+	// heard, not a summary of what any particular machine did.
+	var counts []StatusRoundCountChange
+	countSub, err := dnd5eEvents.StatusRoundCountChangedTopic.On(surf.inner).Subscribe(ctx,
+		func(_ context.Context, e dnd5eEvents.StatusRoundCountChangedEvent) error {
+			counts = append(counts, StatusRoundCountChange{
+				Member: e.SubjectID, ApplicationID: e.ApplicationID, CountName: e.CountName,
+				Rounds: e.Rounds, Numerator: e.Numerator, Denominator: e.Denominator,
+				RoundDown: e.RoundDown, Cause: e.Cause,
+			})
+			return nil
+		})
+	if err != nil {
+		return nil, fmt.Errorf("watch status round counts: %w", err)
+	}
+	teardown := func() error {
+		return errors.Join(surf.teardown(ctx), surf.inner.Unsubscribe(ctx, countSub))
+	}
+
 	cast, err := attachAll(ctx, surf, &attachAllInput{
 		Participants: in.Participants,
 		Roller:       roller,
@@ -457,7 +483,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		// Tear down whatever did attach before giving up: a half-attached bus
 		// is about to be garbage either way, but leaving revocation to the
 		// error path's silence is how leaks become normal.
-		_ = surf.teardown(ctx)
+		_ = teardown()
 		return nil, err
 	}
 
@@ -476,7 +502,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	// [concentrationCollector].
 	breaks, err := collectConcentrationEnds(ctx, surf.inner)
 	if err != nil {
-		return nil, errors.Join(err, surf.teardown(ctx))
+		return nil, errors.Join(err, teardown())
 	}
 
 	// Every interaction hears what its machine ends, opened here for the reason
@@ -484,7 +510,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	// the one place a bus is owned.
 	heard, err := hearEndings(ctx, surf.inner, cast)
 	if err != nil {
-		return nil, errors.Join(err, breaks.stop(ctx), surf.teardown(ctx))
+		return nil, errors.Join(err, breaks.stop(ctx), teardown())
 	}
 	cast.heard = heard
 
@@ -492,12 +518,12 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	// delivery, or condition declarations therefore consume nothing.
 	first, startErr := start(ctx, in.Machine, cast)
 	if startErr != nil {
-		return nil, errors.Join(startErr, heard.close(ctx), surf.teardown(ctx))
+		return nil, errors.Join(startErr, heard.close(ctx), teardown())
 	}
 
 	// Costed casts also validate classification and record same-turn history.
 	if payErr := payForMachine(ctx, in.Cost, in.Budget, in.Machine, cast); payErr != nil {
-		return nil, errors.Join(payErr, heard.close(ctx), surf.teardown(ctx))
+		return nil, errors.Join(payErr, heard.close(ctx), teardown())
 	}
 
 	outcome, posed, runErr := driveStep(ctx, surf, first, cast)
@@ -522,7 +548,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	opened, closed := interactionAreas(enc.WorldView().SightAreas, breaks.facts, outcome)
 
 	// R5: revoke everything granted, whether or not the machine succeeded.
-	tearErr := errors.Join(breaks.stop(ctx), heard.close(ctx), surf.teardown(ctx))
+	tearErr := errors.Join(breaks.stop(ctx), heard.close(ctx), teardown())
 
 	if runErr != nil {
 		// The machine's error leads, but a teardown failure on this path is
@@ -600,20 +626,21 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	}
 
 	return &Output{
-		World:               stored(),
-		OpenedAreas:         opened,
-		ClosedAreas:         closed,
-		DirtyCharacters:     dirty,
-		DirtyMonsters:       dirtyMonsters(cast),
-		UsedUp:              usedUp,
-		DueStatuses:         dueStatuses(in.Machine),
-		Outcome:             outcome,
-		Posed:               posed,
-		Hooks:               surf.registrations(),
-		ConcentrationChecks: kept,
-		ConcentrationBreaks: ended,
-		Ended:               statusesEnded,
-		Saved:               saved,
+		World:                   stored(),
+		OpenedAreas:             opened,
+		ClosedAreas:             closed,
+		DirtyCharacters:         dirty,
+		DirtyMonsters:           dirtyMonsters(cast),
+		UsedUp:                  usedUp,
+		DueStatuses:             dueStatuses(in.Machine),
+		Outcome:                 outcome,
+		Posed:                   posed,
+		Hooks:                   surf.registrations(),
+		ConcentrationChecks:     kept,
+		ConcentrationBreaks:     ended,
+		Ended:                   statusesEnded,
+		Saved:                   saved,
+		StatusRoundCountChanges: counts,
 	}, nil
 }
 

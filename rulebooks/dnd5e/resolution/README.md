@@ -63,7 +63,19 @@ Order:
 6. pay the declared cost only after preflight succeeds;
 7. drive `Gather | Request | Done` steps;
 8. tear down newest-first;
-9. return world, dirty sheets, outcome, and hook ledger.
+9. return world, dirty sheets, outcome, hook ledger, and interaction-wide facts.
+
+`Output.StatusRoundCountChanges` lists every round count that begins or scales on
+this interaction's bus, in publication order. The list has the same home for
+status givings, actions, casts, strikes, contests, and boundaries. It is empty if
+nothing was published; an error returns no output.
+
+The caller that keeps world time arms a named count for `Rounds` on the given
+member and application, or scales the giving's unnamed count by `Numerator` over
+`Denominator`, rounding down when `RoundDown` is set. When a count runs out, pass
+its `Lapse` to `NewBoundary`: supply `CountName` for a named count, or leave it
+empty for the giving's own count. If scaling depleted the count, echo `Cause`.
+Lapse endings are read at `BoundaryOutcome.Ended`, not `Output.Ended`.
 
 `Start` may validate and read attached sheets. It may not roll, spend, publish,
 or mutate. Invalid definitions, participants, delivery range, or condition
