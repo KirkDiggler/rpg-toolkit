@@ -59,8 +59,10 @@ Read in this order. Each entry names the file and what it holds.
      ``the game's word for the pot writes `many`, and the pot takes `one` only: remove it``;
    - a form with a control or format character (a line break, a tab, a zero-width space, a byte order mark; the Unicode categories Cc and Cf):
      ``the game's `one` form for the pot, "kit\nty", holds a character that cannot be shown (a line break, a tab, a zero-width space or the like): write plain letters``;
-   - a `one` or `many` that is blank, or starts or ends with white space:
+   - a `one` or `many` that is blank:
      ``the game's `one` form for the pot is blank: write the word, or leave the form out``;
+   - a `one` or `many` that starts or ends with white space:
+     ``the game's `one` form for the pot, " kitty", has white space at its start or end: write the word with none``;
    - a thing with no `one`: ``the game's word for the pot has no `one`: write `pot: { one: <word> }` ``;
    - a `hand` without `many` and `a`:
      ``the game's word for the hand is written without `many` and `a`: write `hand: { one: <word>, many: <plural>, a: <the word after "a", as "a round"> }` ``;
@@ -68,7 +70,11 @@ Read in this order. Each entry names the file and what it holds.
      ``the game's word "the kitty" for the pot begins with an article, and the table's sentence keeps its own: write the bare noun in `one` ``;
    - an `a` that does not begin with a lower-case "a " or "an ":
      ``the game's `a` form for the hand, "An innings", does not begin with a lower-case "a " or "an ": write the word as it follows an article, as "a round"``;
-   - an `a` with nothing, extra white space or a second article after its article:
+   - an `a` with nothing after its article:
+     ``the game's `a` form for the hand, "a ", has no word after its article: write the word as it follows an article, as "a round"``;
+   - an `a` with white space after its article beyond the one space, or at its end:
+     ``the game's `a` form for the hand, "a  round", has white space after its article beyond the one space, or at its end: write the word as "a round"``;
+   - an `a` with a second article after its article:
      ``the game's `a` form for the hand, "a the round", has a second article after its article: write the bare noun after the one article, as "a round"``.
 
    The words are public: every view carries
@@ -135,6 +141,31 @@ Read in this order. Each entry names the file and what it holds.
     is told. `NoticesFor` lists the numbers a row may read. `Words` is the table as
     a sender for the encounter: it decodes a row, checks it against the games at
     the site (`CheckRow`) and says it in words.
+    The moments a guard is told (`Moments`, and `Moment.AsksAt` per game). `turn` is
+    `table-turn` in a row:
+
+    | Moment | Told | Asks at a game of pieces | Asks at a game with no pieces |
+    |---|---|---|---|
+    | `dealing` | a hand is being dealt, before his stake (`Deal`, `moves.go`) | no | no |
+    | `dealt` | he is dealt in (`guardDealt`) | yes: he may watch | never told |
+    | `rolled` | his roll under the cup (`guardRolled`) | yes: keep, make (a watch is skipped and recorded) | never told |
+    | `turn` | the turn has come to him (`playAuthored` at a game with no pieces; before each roll at a game of pieces) | no | yes: the move he makes |
+    | `sat` | someone sat down (`tell.go`) | no | no |
+    | `caught` | he saw a die turned and his own score beat it (`tellTurn`, `watch.go`) | no | never told: no die is turned |
+
+    A guard whose go is played with no `Teller` is asked nothing, and no line says what
+    his row did or that the default was played; only a fold is recorded, as it is with
+    one (`folded: his go did not end after 20 askings`, `folded: no default move: …`).
+    With a `Teller`, the record keeps `StepMoved` steps, `RecordOnly`
+    (`noteMoved`). At a game with no pieces: `skipped <move>: <why>`, `played the
+    default: <move>`, `folded: <why>` and, for a row that carries a `watch` or a `keep`
+    beside its make (the site check refuses both there), `skipped the watch and the
+    keep: his go has none`; a move his row chose leaves no line. At a game
+    of pieces: what his row did (`made <move> on his <pick> die`, `kept`, `watches`), what
+    it skipped (`skipped the watch: it is decided before the first roll` at `rolled`,
+    `skipped the turn and the keep: nothing is rolled yet` at `dealt`), and `fell back to
+    keeping the best two: <why>`.
+
 14. **`errors.go`: sentinels.** Every refusal is an `Err*`. The sentences a player
     reads for them live in the session: `tableSentences` in
     `rulebooks/dnd5e/session/table_sentences.go`.
@@ -161,7 +192,11 @@ contest is one. It needs no code of its own.
   (`Moment.AsksAt`): his own machine chooses his move. Each asking lands on his
   machine as a fresh `table-turn`, so in a go that takes several moves his machine
   steps once per MOVE (a transition `on: table-turn` fires on every move), as it
-  does once per roll at a game of pieces. A row `make: { <move>: {} }`
+  does once per roll at a game of pieces. Which row his machine's list gives is not
+  the table's choice: every row whose `when` holds is a candidate and one is drawn by
+  weight (a row with no `weight` weighs 1, so rows weigh against each other as written; `weight: 0` never fires), unless the list says `select: first`, which takes
+  the first row that holds, in the order written, and rolls no die (`mind/behavior`;
+  the rules are in `rulebooks/dnd5e/encounter/dungeonspec/games.md`, section 4). A row `make: { <move>: {} }`
   names a move the game lists that `Play` can make (the empty body is the whole
   row: `pick` and `to` belong to a face-turning move only). It is carried out
   through the one path a player's `Play` uses, after the checks the default runs
@@ -171,7 +206,7 @@ contest is one. It needs no code of its own.
   on a turn) is refused when the site loads, not skipped here: the skip is for a move
   he cannot make RIGHT NOW (not offered him, or the host would refuse it). Such a
   row is skipped, the record says `skipped <move>: <why>`, and the
-  default is played, never a fold. With no answer the default is played: the first
+  default is played. He is put out only when the default has no move either. With no answer the default is played: the first
   on-turn move the game lists that moves no piece and the host would allow
   (`defaultMove`), and, when a `Teller` was asked, the record says `played the
   default: <move>`. A game of pieces' `turn` does not ask.
@@ -185,9 +220,10 @@ contest is one. It needs no code of its own.
   the record says `folded: his go did not end after 20 askings`.
 - `make` is judged against the game by `CheckAnswer`. The refusals, by name:
   `` `make` drink takes no pick and no faces: it moves no piece ``;
-  `` `make` "sing": game "liars-toast" has no such move to make (it has: drink, bluff) ``;
+  `` `make` "sing": game "liars-toast" has no such move to make (it has: <the game's moves>) ``;
   `` `make` Palm turns a face, and needs a pick and the faces (`pick` and `to`) ``;
-  `` `make` names 2 moves; it names exactly one ``.
+  `` `make` names 2 moves; it names exactly one ``;
+  `` `make` second is not a move a row can make: it is not made on a turn, so it never ends his go (a row may name: <the game's moves>) ``, with `second` a placeholder for the move's name.
 - The view lists the game's scores (`scoresOf`), and a hand's result keeps them
   (`closingScores`). Rows read each score by its name (`scoreNumbers`).
 - `checkEffects` refuses an effect that is not `moment: ask_failed` and
