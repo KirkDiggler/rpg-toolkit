@@ -50,6 +50,29 @@ accidentally contain a rule. A ledger cannot peek at the payload it is holding.
 Somebody still has to put them together — that is this module, and keeping the
 assembly in one place is what lets the pieces stay small.
 
+## Writing a site's status
+
+Under `statuses:`, each status has an id and a `name`. A status that holds
+something writes non-empty `changes` and `maintenance` lists and an `again`
+word. It may also write `when_given` (a non-empty list) and `kept_by` (one
+word, for example `kept_by: giver`). Without `changes`, a status is either
+only what it does in `when_given`, or a mark with a name and an end in
+`maintenance`. Neither form takes `kept_by`.
+
+[`dungeonspec`](dungeonspec/statuses.go) checks the shape and carries the
+status in the author's words as canonical JSON. The
+[rules](../status/README.md) decide which `kept_by` values are valid; the
+site read-back names the status without interpreting its rules.
+
+## Telling a saving throw
+
+`Encounter.TellSaved` records already-rolled saves outside a cast, such as a
+save a status asked for. Each entry names the source and carries the same roll,
+calculation, DC and verdict as a cast's `saved` beat. The saver is the actor, and
+only the saver and members whose sight reaches them read the beat in `Story`.
+The debug `ReadRecord` retains the beat with its explicit audience. Telling a
+save does not roll, change the status or advance time.
+
 ## Writing a creature's table
 
 **A creature's whole policy is an authored table.** There is no behaviour code
@@ -98,7 +121,15 @@ can SAY to it: an id, the line, the check it rolls, an optional `requires`
 the same weighted rows under `success` and `failure`. `Speak` rolls the rows of
 the verdict the check landed; a beaten Intimidation check lands `intimidated`
 on every witness and a beaten Persuasion check lands `persuaded`, whatever the
-line said, and every other skill lands nothing.
+line said, and every other skill lands nothing. `Speak` refuses a line to a
+creature before anything is written if the target is down or either member's
+sheet says it cannot speak. `OptionsFor` asks no sheet: a down target offers no
+lines, and the host explains any hold on speaking in its own offer.
+A sheet that says a member cannot act instead stops that member at `Unlock`,
+`Loot`, world `Interact`, and rolled lines or prop options, on either clock and
+before any outcome lands. A lock's roll window checks the same hold when it
+opens, continues, or is checked for liveness. Plain options and `Wait` do not
+ask that fact, and the offers themselves are unchanged.
 
 ```yaml
 options:
@@ -172,6 +203,9 @@ freshest sound of the kind the row's own `heard` names rang. A `sound` row
 must carry a `heard` condition, and `sound` is refused on `attack`. The maker
 does not hear itself. A player who hears
 gets a `heard` beat — kind, position, hops — addressed to them alone.
+A listener whose sheet says it cannot notice perceives no part of a live spoken
+line; a speaker still perceives its own line. This does not change the host's
+sight or passive Perception answers for sight and noise.
 
 `fact` on a `time` row is an alarm: its audience is everyone who sees the
 creature say it AND everyone who hears its voice, and the row's `say` (or the

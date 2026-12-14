@@ -67,7 +67,7 @@ func (s *linkedDataSuite) TestTwoCountsStandAsTheirPartsSayThem() {
 
 func (s *linkedDataSuite) TestAHeldConcentrationSaysWhenItEnds() {
 	out := s.describe(linkedOwnerConfig())
-	s.Equal([]string{"when the one keeping it up is hurt and fails a Constitution saving throw, or drops to zero hit points", "after 10 of its holder's turns, not counting the first"}, out.Ends)
+	s.Equal([]string{"when the one keeping it up takes damage and fails a Constitution saving throw, or drops to zero hit points", "after 10 of its holder's turns, not counting the first"}, out.Ends)
 	s.Equal([]string{"10 of its holder's turns left"}, out.Left)
 	s.Equal("Concentrating on Bless", out.Display.Name)
 }

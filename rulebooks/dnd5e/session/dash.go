@@ -89,13 +89,16 @@ func (s strikerSeam) Dash(ctx context.Context, enc *encounter.Encounter, member 
 	if err != nil {
 		return fmt.Errorf("dash: %w", translateResolution(err))
 	}
-	if _, ok := out.Outcome.(resolution.ActivationOutcome); !ok {
+	activated, ok := out.Outcome.(resolution.ActivationOutcome)
+	if !ok {
 		return fmt.Errorf("dash: %w: activation produced %T", ErrInvalidWorld, out.Outcome)
 	}
 
 	// Landed on the live encounter with no Record: the run is told by the
 	// walk's steps after this returns, and a second telling would say it twice.
-	if _, err := s.m.land(ctx, s.scope, out, &landing{Live: enc}); err != nil {
+	// What the activation ended is told as an ending is told: a Dash imposes no
+	// condition today, so it ends nothing, and the rule holds for the day it does.
+	if _, err := s.m.land(ctx, s.scope, out, &landing{Live: enc, Ended: removalsOf(activated.Effects)}); err != nil {
 		return fmt.Errorf("dash: %w", err)
 	}
 	return nil

@@ -768,9 +768,27 @@ func translate(err error) error {
 	if errors.As(err, &stuck) {
 		return &CannotMoveError{Member: string(stuck.Member), HeldBy: append([]string(nil), stuck.HeldBy...)}
 	}
+	var silent *encounter.CannotSpeakError
+	if errors.As(err, &silent) {
+		return &CannotSpeakError{Member: string(silent.Member), HeldBy: slices.Clone(silent.HeldBy)}
+	}
+	var unable *encounter.CannotActError
+	if errors.As(err, &unable) {
+		return &CannotActError{Member: string(unable.Member), HeldBy: slices.Clone(unable.HeldBy)}
+	}
+	var unanswered *encounter.CannotAnswerError
+	if errors.As(err, &unanswered) {
+		return &CannotAnswerError{Target: string(unanswered.Target), HeldBy: slices.Clone(unanswered.HeldBy)}
+	}
 	switch {
 	case errors.Is(err, encounter.ErrCannotMove):
 		return fmt.Errorf("%w", ErrCannotMove)
+	case errors.Is(err, encounter.ErrCannotSpeak):
+		return fmt.Errorf("%w", ErrCannotSpeak)
+	case errors.Is(err, encounter.ErrCannotAct):
+		return fmt.Errorf("%w", ErrCannotAct)
+	case errors.Is(err, encounter.ErrCannotAnswer):
+		return fmt.Errorf("%w", ErrCannotAnswer)
 	case errors.Is(err, encounter.ErrTrimmed):
 		return fmt.Errorf("%w", ErrStoryTrimmed)
 	case errors.Is(err, encounter.ErrNoMember):

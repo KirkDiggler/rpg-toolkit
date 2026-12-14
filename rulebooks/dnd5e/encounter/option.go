@@ -248,8 +248,9 @@ func (e *Encounter) Witnesses(of MemberID) ([]MemberID, error) {
 // OptionsFor is the options a target creature offers one speaker: every
 // option on the target whose [Option.Requires] holds for the SPEAKER (R9), in
 // authored order, deep-copied, each with the revision a reply to it sends
-// back (interaction_hold.go). A target that is DOWN offers none (rpg-project#718): [Encounter.Speak]
-// refuses a line said to it.
+// back (interaction_hold.go). A down target offers none (rpg-project#718).
+// A hold on speaking is the line door's to refuse and the host's offer to
+// explain.
 //
 // A CREATURE WITH NO OPTIONS OFFERS NONE, and that is an empty list and a nil
 // error — what the absence means (the shortfall a client is shown) is the
@@ -257,8 +258,8 @@ func (e *Encounter) Witnesses(of MemberID) ([]MemberID, error) {
 // here: that is [Encounter.Witnesses]' question, asked by whoever prices the
 // line, and asked again by [Encounter.Speak] at the door.
 //
-// Errors: ErrNotMember (no such speaker or target), and the participation
-// capability's own error when who is down cannot be asked.
+// Errors: ErrNotMember (no such speaker or target), and errors reading
+// participation.
 func (e *Encounter) OptionsFor(actor, target MemberID) ([]OfferedOption, error) {
 	return e.OptionsForHaving(actor, target, nil)
 }
@@ -268,7 +269,8 @@ func (e *Encounter) OptionsFor(actor, target MemberID) ([]OfferedOption, error) 
 // offered when its key is among them, and a line that requires not having one
 // when it is not. [Encounter.OptionsFor] is this with none, so a `has` is not
 // met and a `not` of one is. The encounter looks the key up and never works it
-// out; nothing is stored.
+// out; nothing is stored. It reads no sheet and offers an empty list and no
+// error when the target is down.
 func (e *Encounter) OptionsForHaving(actor, target MemberID, has []HasKey) ([]OfferedOption, error) {
 	if _, ok := e.members[actor]; !ok {
 		return nil, fmt.Errorf("options for: actor %q: %w", actor, ErrNotMember)
@@ -277,8 +279,8 @@ func (e *Encounter) OptionsForHaving(actor, target MemberID, has []HasKey) ([]Of
 	if !ok {
 		return nil, fmt.Errorf("options for: target %q: %w", target, ErrNotMember)
 	}
-	// A DOWN CREATURE OFFERS NONE (rpg-project#718), so the offer and
-	// [Encounter.Speak]'s door agree: a line it would refuse is never shown.
+	// A DOWN CREATURE OFFERS NONE (rpg-project#718). Participation answers
+	// who is down for both the offer and [Encounter.Speak]'s door.
 	down, err := e.isDown(target)
 	if err != nil {
 		return nil, fmt.Errorf("options for: %w", err)
@@ -700,11 +702,13 @@ type SpeakOutput struct {
 // input → no actor, or not exactly one of target and prop → no option id → no
 // roller → closed → THE ONE DOOR ([Encounter.replyDoor], the door
 // [Encounter.ChooseOption] and [Encounter.Reserve] ask too): actor is a
-// member → target is a member, not the actor and not down; a prop is shown
-// to the actor → the actor is placed → the option is on the target and its
+// member → a creature target is another member, the actor can speak, the
+// target is not down and can answer; a prop is shown to the actor → the
+// actor is placed → the option is on the target and its
 // requirement holds for the actor → its revision is current
-// ([ErrStaleOption], rpg-project#1365) → a creature target can see the actor
-// → reach; then the roll fits the line (a checked line's skill is one of its
+// ([ErrStaleOption], rpg-project#1365) → the actor can act if the option rolls
+// a check → a creature target can see the actor → reach; then the roll fits
+// the line (a checked line's skill is one of its
 // approaches; a plain line reports no roll) → the beat → the deed → the
 // answer → the world's price for an action, paid only for a checked line
 // (rpg-project#785 R5).
@@ -720,8 +724,9 @@ type SpeakOutput struct {
 // ANSWERED beat comes after both, because it is the result (answer.go).
 //
 // Errors: ErrNilInput, ErrNoMember, ErrNoOption, ErrNoRoller, ErrClosed,
-// ErrNotMember, ErrMemberDown, ErrBadPlacement, ErrNoProp, ErrStaleOption,
-// ErrUnwitnessed, ErrOutOfRange, and a refused Calculation.
+// ErrNotMember, ErrCannotSpeak, ErrMemberDown, ErrCannotAnswer, ErrBadPlacement,
+// ErrNoProp, ErrStaleOption, ErrCannotAct, ErrUnwitnessed, ErrOutOfRange,
+// errors reading sheets or participation, and a refused Calculation.
 func (e *Encounter) Speak(ctx context.Context, in *SpeakInput) (*SpeakOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("speak: %w", ErrNilInput)

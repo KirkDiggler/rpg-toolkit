@@ -285,9 +285,16 @@ type fold struct {
 	main int
 	// segments counts each act tag's FamilyAct segments.
 	segments map[string]int
-	// last is each act tag's most recent FamilyAct body, which a new segment
-	// of the same act continues from.
+	// last is each act tag's body for continuation, excluding standalone saves.
 	last map[string]ActBody
+}
+
+// remember keeps a body a later segment can continue from. A standalone
+// save is a main row, not the walk, cast or other action being resumed.
+func (f *fold) remember(tag string, body ActBody) {
+	if _, save := body.(SaveResult); body != nil && !save {
+		f.last[tag] = body
+	}
 }
 
 // add places one piece of entry e.
@@ -302,7 +309,7 @@ func (f *fold) add(e record.Entry, tag string, p piece) {
 			if body, ok := p.absorb(prev.Body); ok {
 				prev.Body = body
 				prev.ID, prev.At = e.ID, e.At
-				f.last[tag] = body
+				f.remember(tag, body)
 				// THE ABSORBING ACT MOVES PAST THE ASIDES before it, so the
 				// stream stays in record order and acts sharing an id stay
 				// adjacent (R28).
@@ -330,20 +337,18 @@ func (f *fold) add(e record.Entry, tag string, p piece) {
 		f.out = append(f.out, a)
 		return
 	}
-	if p.family == FamilyAct && p.body != nil {
-		if prior, ok := f.last[tag]; ok && tag != "" && p.continues != nil {
-			a.Body = p.continues(prior)
-		}
-	}
 	if p.family == FamilyAct {
+		if prior, ok := f.last[tag]; ok && tag != "" && p.body != nil && p.continues != nil {
+			if body := p.continues(prior); body != nil {
+				a.Body = body
+			}
+		}
 		f.segments[tag]++
 		a.Segment = f.segments[tag]
 		if tag == "" {
 			a.Segment = 1
 		}
-		if a.Body != nil {
-			f.last[tag] = a.Body
-		}
+		f.remember(tag, a.Body)
 	}
 	f.out = append(f.out, a)
 	f.main = len(f.out) - 1
@@ -380,7 +385,7 @@ type piece struct {
 
 	// continues, for a FamilyAct piece, restates the act's own earlier
 	// segment in this one — a walk's next segment starts where the last one
-	// left the mover. Nil when a segment stands alone.
+	// left the mover. A nil function or nil result keeps the new piece's body.
 	continues func(prior ActBody) ActBody
 }
 

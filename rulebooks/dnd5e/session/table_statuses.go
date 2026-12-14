@@ -30,8 +30,8 @@ import (
 //
 // WHAT A REFUSAL SAYS IS FIXED. The table copies the error's text into a
 // record-only step, so every refusal here is a sentence of ours naming the status
-// and a plain reason, never the words a store, a driver or the rules' own
-// refusal carried.
+// and a plain reason, never a store or driver fault or a chain of rules
+// errors. A kept giving refused for want of a giver sheet gets its own label.
 type tableStatuses struct {
 	m     *Manager
 	scope *writeScope
@@ -53,6 +53,7 @@ const (
 	reasonNotReadable = "its definition is not one the rules accept"
 	reasonNotTaken    = "the rules would not give it to this creature"
 	reasonHeld        = "the creature already holds it"
+	reasonNoKeeper    = "The table has no sheet to keep this status on."
 )
 
 // refusedStatus is a give the host declined: a plain reason and nothing else.
@@ -98,12 +99,15 @@ func (s *tableStatuses) give(ctx context.Context, in *giveAsk) (giveOutcome, str
 	if err != nil {
 		return giveKept, "", translate(err)
 	}
-	asked, refusal, err := s.m.askStatus(ctx, s.scope, s.table, roster, given)
+	asked, refusal, err := s.m.askStatus(ctx, s.scope, s.table, roster, given, statusFromLine)
+	_, noKeeper := errors.AsType[missingStatusKeeperSheet](refusal)
 	switch {
 	case err != nil:
 		return giveKept, "", err
 	case errors.Is(refusal, ErrUnknownContent):
 		return giveRefused, reasonNotReadable, nil
+	case noKeeper:
+		return giveRefused, reasonNoKeeper, nil
 	case refusal != nil:
 		return giveNothingApplied, reasonNotTaken, nil
 	case !asked.given():
@@ -167,7 +171,7 @@ func (s *tableStatuses) apply(ctx context.Context) error {
 	taken := s.taken
 	s.taken = nil
 	for _, given := range taken {
-		if _, err := s.m.giveStatusGroup(ctx, s.scope, s.table, []encounter.GrantedStatus{given}, false); err != nil {
+		if _, err := s.m.giveStatusGroup(ctx, s.scope, s.table, []encounter.GrantedStatus{given}, statusFromLine); err != nil {
 			return fmt.Errorf("the table's status %q for %q: %w", given.Grant.ID, given.Member, err)
 		}
 	}

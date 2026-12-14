@@ -27,6 +27,38 @@ type BoundBehavior struct {
 	// A list it does not name is the world's, so a routine saved before
 	// senders existed loads as it was.
 	Lists map[behavior.AnswerKey]SenderName `json:"lists,omitempty"`
+
+	// Selects says how a list of the routine's table selects its row
+	// (rpg-project#1717): "first" takes the first row that holds, in authored
+	// order; "roll" (and a list it does not name) draws by weight. It is saved
+	// with the routine, so a run's lists select the way they were authored, and
+	// a blob that names no method reads as roll. A list written as "roll" is
+	// not named here: the form that never said "first" is the form that never
+	// gained a field.
+	Selects map[behavior.AnswerKey]behavior.Method `json:"selects,omitempty"`
+}
+
+// SelectMethodRefusal is the sentence for a selection method that is neither
+// "roll" nor "first". The authoring dialect refuses a `select:` with it at the
+// site and the engine refuses a bound routine's method with it at the door, so
+// the two say one thing.
+func SelectMethodRefusal(word string) string {
+	return fmt.Sprintf("a list selects by %q (a weighted draw, the default) or %q (the first row that holds), not %q",
+		behavior.MethodRoll, behavior.MethodFirst, word)
+}
+
+// checkSelects refuses a method that names no list of the routine's table, or
+// one that is neither "roll" nor "first".
+func checkSelects(spec *behavior.InstanceSpec, bound *BoundBehavior) error {
+	for _, key := range slices.Sorted(maps.Keys(bound.Selects)) {
+		if _, has := spec.Table[key]; !has {
+			return fmt.Errorf("behaviors %q: a method is named for the list %q, and the routine has no such list: %w", spec.ID, key, ErrInvalidData)
+		}
+		if err := bound.Selects[key].Check(); err != nil {
+			return fmt.Errorf("behaviors %q: the list %q: %s: %w", spec.ID, key, SelectMethodRefusal(string(bound.Selects[key])), ErrInvalidData)
+		}
+	}
+	return nil
 }
 
 // BehaviorInput is an actor's ordered canonical composition. No instances means
@@ -218,6 +250,27 @@ func newBehaviorRuntimeFor(in *BehaviorInput, progress *behavior.ComposerData, s
 		if err := judgeLists(&spec, &bound, senders, moments, creature); err != nil {
 			return nil, err
 		}
+		if err := checkSelects(&spec, &bound); err != nil {
+			return nil, err
+		}
+		// "roll" NAMED OUT LOUD IS THE LIST THAT NEVER SAID: only "first" is kept,
+		// so the saved form and the definition digest are the same either way.
+		var firsts map[behavior.AnswerKey]behavior.Method
+		for key, method := range bound.Selects {
+			if method == behavior.MethodFirst {
+				if firsts == nil {
+					firsts = map[behavior.AnswerKey]behavior.Method{}
+				}
+				firsts[key] = method
+			}
+		}
+		owned.Instances[i].Selects = firsts
+		if len(firsts) > 0 {
+			if config.Selects == nil {
+				config.Selects = map[string]map[behavior.AnswerKey]behavior.Method{}
+			}
+			config.Selects[spec.ID] = maps.Clone(firsts)
+		}
 		for beat, definition := range vocabularyFor(&spec.Recipe).Beats {
 			vocab.Beats[beat] = definition
 		}
@@ -252,6 +305,11 @@ func newBehaviorRuntimeFor(in *BehaviorInput, progress *behavior.ComposerData, s
 		composer, err = behavior.LoadComposer(&behavior.LoadComposerInput{Config: config, Data: *progress})
 	}
 	if err != nil {
+		if progress != nil {
+			if why := selectChangeUnderRun(&config, progress); why != "" {
+				return nil, fmt.Errorf("behaviors: %s: %w", why, err)
+			}
+		}
 		return nil, fmt.Errorf("behaviors: %w", err)
 	}
 	raw, err := json.Marshal(owned, json.Deterministic(true))
@@ -739,4 +797,40 @@ func checkNumberRows(spec *behavior.InstanceSpec, key AnswerKey, rows []Answer, 
 	}
 
 	return nil
+}
+
+// selectChangeUnderRun names the list whose method differs from the one a saved
+// run was made under (rpg-project#1717), or "" when no single list explains the
+// refusal. The composer folds each non-roll method into the routine's
+// definition, so a run saved selecting one way refuses to load selecting the
+// other, and says only that the definition differs; this finds the list by
+// loading again with each list's method turned over, one at a time. It runs
+// only on the way to a refusal.
+func selectChangeUnderRun(config *behavior.ComposerConfig, progress *behavior.ComposerData) string {
+	for _, spec := range config.Instances {
+		for _, key := range slices.Sorted(maps.Keys(spec.Table)) {
+			now := config.Selects[spec.ID][key]
+			if now == "" {
+				now = behavior.MethodRoll
+			}
+			was := behavior.MethodFirst
+			if now == behavior.MethodFirst {
+				was = behavior.MethodRoll
+			}
+			turned := *config
+			turned.Selects = map[string]map[behavior.AnswerKey]behavior.Method{}
+			for id, selects := range config.Selects {
+				turned.Selects[id] = maps.Clone(selects)
+			}
+			if turned.Selects[spec.ID] == nil {
+				turned.Selects[spec.ID] = map[behavior.AnswerKey]behavior.Method{}
+			}
+			turned.Selects[spec.ID][key] = was
+			if _, err := behavior.LoadComposer(&behavior.LoadComposerInput{Config: turned, Data: *progress}); err == nil {
+				return fmt.Sprintf("the list %q of %q selects by %q, and the run was saved selecting by %q: a run keeps the method it began with",
+					key, spec.ID, now, was)
+			}
+		}
+	}
+	return ""
 }

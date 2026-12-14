@@ -121,10 +121,11 @@ func (s spoken) namedCatchers() []MemberID {
 // ([sound.Land]). It returns who caught the words, for the facts and
 // recognitions the line teaches (R9).
 //
-// THE SPEAKER ALWAYS PERCEIVES THEIR OWN LINE; THE MEMBER SPOKEN TO CATCHES
-// IT (R8, the lead's call: a line is only said within Speak reach) — but a
-// whisper only from beside them (R10), which a whispered answer row said to
-// a member across the room is not. A member who is down perceives nothing.
+// THE SPEAKER ALWAYS PERCEIVES THEIR OWN LINE. A live listener who is down
+// or whose sheet says it cannot notice perceives nothing. Otherwise the
+// member spoken to catches it (R8, a line is only said within Speak reach),
+// but a whisper only from beside them (R10), which a whispered answer row
+// said to a member across the room is not.
 func (e *Encounter) utter(u utterance) (spoken, error) {
 	all, err := e.perceive(u)
 	if err != nil {
@@ -274,8 +275,8 @@ func (e *Encounter) perceive(u utterance) ([]facet, error) {
 		switch {
 		case id == u.speaker:
 			p.sees, p.words, p.seesTo = true, true, u.to != ""
-		case down[id]:
-			// A body perceives nothing.
+		case down[id] || len(sheets[id].CannotNotice) != 0:
+			// A down or unnoticing listener perceives nothing.
 		default:
 			p.sees = slices.Contains(seers, id)
 			p.seesTo = id == u.to || slices.Contains(seeTo, id)

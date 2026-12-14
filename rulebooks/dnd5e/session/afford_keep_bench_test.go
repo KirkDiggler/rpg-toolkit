@@ -25,7 +25,7 @@ import (
 
 // openTheKeep launches the benchmark keep at hexes with alice at its party
 // start.
-func openTheKeep(b *testing.B, hexes int) *session.Manager {
+func openTheKeep(b *testing.B, hexes int) (*session.Manager, *session.SessionData) {
 	b.Helper()
 	opts := keepgen.DefaultOptions()
 	opts.Hexes, opts.Seed, opts.Key = hexes, 1, "bench-keep"
@@ -37,10 +37,11 @@ func openTheKeep(b *testing.B, hexes int) *session.Manager {
 	if err != nil {
 		b.Fatal(err)
 	}
+	sessions := newFakeSessions()
 	mgr, err := session.NewManager(&session.Config{
 		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: &castleDice{d20s: []int{10}}, TurnDriver: session.Driver(),
-		Sessions: newFakeSessions(), Encounters: newFakeEncounters(), Characters: newFakeCharacters(talkingFighter("alice")),
+		Sessions: sessions, Encounters: newFakeEncounters(), Characters: newFakeCharacters(talkingFighter("alice")),
 	})
 	if err != nil {
 		b.Fatal(err)
@@ -50,14 +51,14 @@ func openTheKeep(b *testing.B, hexes int) *session.Manager {
 	}); err != nil {
 		b.Fatal(err)
 	}
-	return mgr
+	return mgr, sessions.byID["sess"]
 }
 
 // BenchmarkAfford_Keep10k is one whole Afford for alice at the keep's party
 // start: the encounter loaded from its record, every row compiled, the speak
 // menu read within reach. Target < 100 ms (rpg-project#753, S2).
 func BenchmarkAfford_Keep10k(b *testing.B) {
-	mgr := openTheKeep(b, 10000)
+	mgr, _ := openTheKeep(b, 10000)
 	ctx := context.Background()
 	in := &session.AffordInput{Session: "sess", Member: "alice"}
 	for b.Loop() {
@@ -69,15 +70,16 @@ func BenchmarkAfford_Keep10k(b *testing.B) {
 
 // BenchmarkSpeakMenu_Keep10k is the speak menu alone on the same keep, over
 // an encounter loaded once: what this read costs apart from the load every
-// Afford pays before it. The load is the encounter's to price.
+// Afford pays before it. The stored monster records still go to the menu
+// so nearby listeners' speaking holds are part of the measurement.
 func BenchmarkSpeakMenu_Keep10k(b *testing.B) {
-	mgr := openTheKeep(b, 10000)
+	mgr, data := openTheKeep(b, 10000)
 	enc, err := mgr.LoadWorldForTest(context.Background(), "sess")
 	if err != nil {
 		b.Fatal(err)
 	}
 	for b.Loop() {
-		if _, err := session.SpeakMenuForTest(enc, "alice"); err != nil {
+		if _, err := session.SpeakMenuForTest(enc, data, "alice"); err != nil {
 			b.Fatal(err)
 		}
 	}

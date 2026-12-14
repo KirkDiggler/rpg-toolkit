@@ -242,7 +242,7 @@ func documents(words []status.Word) map[string]string {
 		if w.Place == status.PlaceMaintenance && w.Shape == status.ShapeEntries {
 			example := `{"status":"coffee","turns":4}`
 			if w.Word == "save_when" {
-				example = `{"on":"hurt","ability":"charisma","dc":"half the damage","ends_on":"failure"}`
+				example = `{"on":"damaged","ability":"charisma","dc":"half the damage","ends_on":"failure"}`
 			}
 			out[string(w.Place)+" "+w.Word] = base(change, `{"`+w.Word+`":`+example+`}`, again)
 		}

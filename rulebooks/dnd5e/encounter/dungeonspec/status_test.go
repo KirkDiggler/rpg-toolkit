@@ -75,6 +75,57 @@ const (
 	vaultStatus = "statuses:\n  rested:\n    name: Rested\n    changes:\n      - advantage: saves\n    maintenance:\n      - ends_on: rest\n    again: ignored\n"
 )
 
+func TestDungeonspec_AStatusCarriesKeptByInTheAuthorsWords(t *testing.T) {
+	for _, tc := range []struct{ name, keptBy, block string }{
+		{"with kept_by", "    kept_by: giver\n",
+			`{"again":"ignored","changes":[{"advantage":"saves"}],"kept_by":"giver","maintenance":[{"ends_on":"rest"}],"name":"Rested"}`},
+		{"without kept_by (control)", "",
+			`{"again":"ignored","changes":[{"advantage":"saves"}],"maintenance":[{"ends_on":"rest"}],"name":"Rested"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := loadSource(t, vaultWithAStatus(t, vaultStatus, vaultStatus+tc.keptBy))
+			options := monsterNamed(t, c, "captain").Options
+			require.Len(t, options, 1)
+			require.Len(t, options[0].Grants, 1)
+			grant := options[0].Grants[0].Consequence.ApplyStatus
+			require.NotNil(t, grant)
+			require.Equal(t, tc.block, string(grant.Status), "the author's words in canonical JSON")
+		})
+	}
+}
+
+func TestDungeonspec_TheRulesJudgeTheValueOfKeptBy(t *testing.T) {
+	_ = loadSource(t, vaultWithAStatus(t, vaultStatus, vaultStatus+"    kept_by: somebody-else\n"))
+}
+
+func TestDungeonspec_KeptByNeedsChanges(t *testing.T) {
+	const head = "statuses:\n  rested:\n    name: Rested\n    kept_by: giver\n"
+	for _, tc := range []struct{ name, tail string }{
+		{"only what it does when given", "    when_given: [ { heal: 2 } ]\n"},
+		{"only a name and an end", "    maintenance: [ { ends_on: rest } ]\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			errs := refusals(t, vaultWithAStatus(t, vaultStatus, head+tc.tail))
+			requireExactDefect(t, errs, "statuses.rested.kept_by",
+				"a status with no changes holds nothing, so there is nothing to keep up: remove kept_by")
+		})
+	}
+}
+
+func TestDungeonspec_KeptByIsOneWord(t *testing.T) {
+	for _, tc := range []struct{ name, value string }{
+		{"list", "[giver]"},
+		{"number", "1"},
+		{"empty string", `""`},
+		{"two words", `"the giver"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := refusals(t, vaultWithAStatus(t, vaultStatus, vaultStatus+"    kept_by: "+tc.value+"\n"))
+			requireExactDefect(t, err, "statuses.rested.kept_by", "kept_by, when written, is one word")
+		})
+	}
+}
+
 // untilRoundsSentence is the engine's own sentence for a rounds out of range.
 const untilRoundsSentence = "rounds must be a whole number of one or more, at most 1000, such as 3"
 
@@ -138,7 +189,7 @@ func TestDungeonspec_AStatusIsRefusedWhereItIsWrong(t *testing.T) {
 		"a status with empty when_given": {"    again: ignored\n", "    again: ignored\n    when_given: []\n",
 			"statuses.rested.when_given", "when_given, when written, is a non-empty list: what the status does once, when it is first given"},
 		"a status with an unknown word": {"    again: ignored\n", "    again: ignored\n    lasts: forever\n",
-			"statuses.rested.lasts", `"lasts" is not a word of a status: a status is written with name, changes, maintenance, again, when_given`},
+			"statuses.rested.lasts", `"lasts" is not a word of a status: a status is written with name, changes, maintenance, again, when_given, kept_by`},
 		"a status holding NaN": {"      - advantage: saves\n", "      - advantage: saves\n        weight: .nan\n",
 			"statuses.rested", "the value NaN at changes[0].weight cannot be written: a status holds only text, whole numbers, yes/no, and lists and maps of those"},
 		"a status holding infinity": {"      - ends_on: rest\n", "      - ends_on: rest\n        after: .inf\n",

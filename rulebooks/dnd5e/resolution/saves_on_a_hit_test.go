@@ -44,7 +44,7 @@ func concentratesOn(name, ability string) string {
 // (a Charisma save of 12, a failure ends it).
 func aSong(name string) string {
 	return `{"name":"` + name + `","kept_by":"giver","changes":[{"advantage":"saves"}],` +
-		`"maintenance":[{"one_at_a_time":"song"},{"save_when":{"on":"hurt","ability":"charisma","dc":12,"ends_on":"failure"}}],"again":"ignored"}`
+		`"maintenance":[{"one_at_a_time":"song"},{"save_when":{"on":"damaged","ability":"charisma","dc":12,"ends_on":"failure"}}],"again":"ignored"}`
 }
 
 // aSongOnly is the same song with no save asked of a hit.
@@ -53,10 +53,10 @@ func aSongOnly(name string) string {
 		`"maintenance":[{"one_at_a_time":"song"},{"ends_on":"rest"}],"again":"ignored"}`
 }
 
-// aFear is a fear its holder may throw off when hurt: a Wisdom save of 12, a
+// aFear is a fear its holder may throw off when it takes damage: a Wisdom save of 12, a
 // success ends it.
 const aFear = `{"name":"Fear","changes":[{"disadvantage":"attacks"}],` +
-	`"maintenance":[{"save_when":{"on":"hurt","ability":"wisdom","dc":12,"ends_on":"success"}}],"again":"ignored"}`
+	`"maintenance":[{"save_when":{"on":"damaged","ability":"wisdom","dc":12,"ends_on":"success"}}],"again":"ignored"}`
 
 // compiledAs compiles a status the low-level way a site cannot.
 func (s *GiveStatusTestSuite) compiledAs(id, words string) *status.CompileOutput {
@@ -334,6 +334,57 @@ func (s *GiveStatusTestSuite) TestAPassedSaveAgainstAFearRemovesIt() {
 	s.rolled(rolls[0], heroID, abilities.WIS, passesEverySave+1, songDC)
 	s.True(rolls[0].Save.Result.Success)
 	s.Empty(s.recordsOn(s.sheetOr(fixtures, out, heroID, held.hero)), "the fear is gone")
+}
+
+func (s *GiveStatusTestSuite) TestFollowUpNamesSongEndedByFailedHitSave() {
+	fixtures := s.fixtures()
+	held := s.bardKeeps(fixtures, [2]string{"song", aSong("Song")})
+	s.Require().Equal([]string{"Song"}, s.namesOn(held.bard))
+
+	out := s.bites(fixtures, bardID, held.hero, held.bard, hitsAnyone, failsEverySave)
+	rolls := s.struckBy(out).FollowUps
+	s.Require().Len(rolls, 1)
+	s.rolled(rolls[0], bardID, abilities.CHA, failsEverySave+3, songDC)
+	s.Require().Less(rolls[0].Save.Result.Total, rolls[0].Save.Result.DC)
+	s.Empty(s.namesOn(s.sheetOr(fixtures, out, bardID, held.bard)))
+	s.Equal(encounter.SpellIdentity{Ref: "site:statuses:song", Name: "Song"}, rolls[0].Source)
+}
+
+func (s *GiveStatusTestSuite) TestFollowUpNamesSongKeptByPassedHitSave() {
+	fixtures := s.fixtures()
+	held := s.bardKeeps(fixtures, [2]string{"song", aSong("Song")})
+
+	out := s.bites(fixtures, bardID, held.hero, held.bard, hitsAnyone, passesEverySave)
+	rolls := s.struckBy(out).FollowUps
+	s.Require().Len(rolls, 1)
+	s.Require().True(rolls[0].Save.Result.Success)
+	s.Equal([]string{"Song"}, s.namesOn(s.sheetOr(fixtures, out, bardID, held.bard)))
+	s.Equal(encounter.SpellIdentity{Ref: "site:statuses:song", Name: "Song"}, rolls[0].Source)
+}
+
+func (s *GiveStatusTestSuite) TestFollowUpNamesTheSameHoldAsTheConcentrationCheck() {
+	fixtures := s.fixtures()
+	held := s.bardKeeps(fixtures, [2]string{"blessing", concentratesOn("Blessing", "constitution")})
+
+	out := s.bites(fixtures, bardID, held.hero, held.bard, hitsAnyone, passesEverySave)
+	rolls := s.struckBy(out).FollowUps
+	s.Require().Len(rolls, 1)
+	s.Require().Len(out.ConcentrationChecks, 1)
+	s.Require().Equal(encounter.SpellIdentity{Ref: "site:statuses:blessing", Name: "Blessing"}, out.ConcentrationChecks[0].Spell)
+	s.Equal(out.ConcentrationChecks[0].Spell, rolls[0].Source)
+}
+
+func (s *GiveStatusTestSuite) TestFollowUpNamesTheSameHoldAsTheConcentrationBreak() {
+	fixtures := s.fixtures()
+	held := s.bardKeeps(fixtures, [2]string{"blessing", concentratesOn("Blessing", "constitution")})
+
+	out := s.bites(fixtures, bardID, held.hero, held.bard, hitsAnyone, failsEverySave)
+	rolls := s.struckBy(out).FollowUps
+	s.Require().Len(rolls, 1)
+	s.Require().Len(out.ConcentrationBreaks, 1)
+	s.Require().NotNil(out.ConcentrationBreaks[0].Save)
+	s.Require().Equal(encounter.SpellIdentity{Ref: "site:statuses:blessing", Name: "Blessing"}, out.ConcentrationBreaks[0].Spell)
+	s.Equal(out.ConcentrationBreaks[0].Spell, rolls[0].Source)
 }
 
 // TEST 6. A follow-up that names neither consequence is refused.

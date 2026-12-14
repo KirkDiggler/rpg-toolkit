@@ -226,7 +226,7 @@ const (
 	// has left (the giver's count of turns) are halved.
 	wordTurnsHalve = "turns_halve_when_given"
 	// wordConcentration is a maintenance rule: the status is kept up by
-	// concentration. Its value names the save its keeper makes when hurt.
+	// concentration. Its value names the save its keeper makes when it takes damage.
 	wordConcentration = "concentration"
 	// wordOneAtATime is a maintenance rule that is not an ending: the status is
 	// one its keeper keeps one of, in the group its value names.
@@ -329,7 +329,7 @@ var table = []entry{
 		{word: "relocated", label: "ends when the holder is relocated", to: "relocated", reason: "relocated"},
 		{word: "next turn", label: "ends when the holder's next turn starts", to: "turn_start", reason: "next_turn"},
 		{word: "dropped to zero", label: "ends when the holder drops to zero hit points", to: "dropped_to_zero", reason: "dropped_to_zero"},
-		{word: "hurt", label: "ends when its holder is hurt", to: "damage_received", reason: "hurt"},
+		{word: "damaged", label: "ends when its holder takes damage", to: "damage_received", reason: "damaged"},
 	}},
 
 	// ends_when_given's value is the id an author writes in `status: <id>`. This
@@ -346,8 +346,8 @@ var table = []entry{
 	{place: PlaceMaintenance, word: wordEndsAfterGiven, shape: ShapeEntries, holds: PlaceEndsAfterGiven, label: "ends {turns} of its holder's turns after its holder is given {status}"},
 	// concentration is the status kept up by whoever holds the giving's own
 	// record: its giver for a status kept_by giver, its receiver otherwise. Its
-	// value is the save the keeper makes when hurt: any of the six abilities.
-	{place: PlaceMaintenance, word: wordConcentration, shape: ShapeOneOf, label: "the one keeping it up concentrates; the value is the saving throw it makes when hurt", values: concentrationValues()},
+	// value is the save the keeper makes when it takes damage: any of the six abilities.
+	{place: PlaceMaintenance, word: wordConcentration, shape: ShapeOneOf, label: "the one keeping it up concentrates; the value is the saving throw it makes when it takes damage", values: concentrationValues()},
 	// one_at_a_time names a group. Any short id: two statuses are in one group
 	// when they write the same name, and nothing declares a group elsewhere.
 	{place: PlaceMaintenance, word: wordOneAtATime, shape: ShapeText, label: "a new giving of the group {value} by the same keeper replaces it"},
@@ -356,7 +356,7 @@ var table = []entry{
 	{place: PlaceMaintenance, word: wordSaveWhen, shape: ShapeEntries, holds: PlaceSaveWhen, label: "when {on}, it asks its holder for a {ability} saving throw against {dc}, and {ends_on} ends it"},
 	{place: PlaceSaveWhen, word: wordOn, shape: ShapeOneOf, label: "when it asks", values: []value{
 		{word: "turn ends", label: "its holder's turn ends", to: "turn_end"},
-		{word: "hurt", label: "its holder is hurt", to: "hurt"},
+		{word: "damaged", label: "its holder takes damage", to: "damaged"},
 	}},
 	{place: PlaceSaveWhen, word: wordAbility, shape: ShapeOneOf, label: "the saving throw it asks for", values: saveAbilityValues()},
 	{place: PlaceSaveWhen, word: wordDC, shape: ShapeNumberOrWords, label: "how hard the saving throw is: a number, or half the damage of the hit", values: []value{
@@ -436,7 +436,7 @@ func concentrationValues() []value {
 		if err != nil {
 			panic(err)
 		}
-		out[i].label = "ends when the one keeping it up is hurt and then fails a " + ability.Display() + " saving throw (10 or half the damage, the higher), or drops to zero hit points"
+		out[i].label = "ends when the one keeping it up takes damage and then fails a " + ability.Display() + " saving throw (10 or half the damage, the higher), or drops to zero hit points"
 	}
 	return out
 }

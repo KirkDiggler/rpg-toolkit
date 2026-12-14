@@ -195,6 +195,72 @@ func (m *Monster) CannotMove() (*conditions.CannotMoveOutput, error) {
 	return conditions.CannotMove(&conditions.CannotMoveInput{Conditions: m.conditions})
 }
 
+// CannotAct says whether the monster may not act (no action, bonus action or
+// reaction of its own), and names the held effects that take acting away.
+//
+// Errors: unreadable carried conditions or whatever [conditions.CannotAct] refuses.
+func (m *Monster) CannotAct() (*conditions.CannotActOutput, error) {
+	return cannotActFromConditions(m.conditions, m.traitData)
+}
+
+// cannotActFromConditions gives live and saved sheets the same condition read.
+func cannotActFromConditions(held []dnd5eEvents.ConditionBehavior, stored []json.RawMessage) (*conditions.CannotActOutput, error) {
+	current, err := readHeldConditions(held, stored)
+	if err != nil {
+		return nil, err
+	}
+	return conditions.CannotAct(&conditions.CannotActInput{Conditions: current})
+}
+
+// CannotNotice says whether the monster perceives nothing of what happens
+// around it, and names the held effects that take noticing away.
+//
+// Errors: unreadable carried conditions or whatever [conditions.CannotNotice] refuses.
+func (m *Monster) CannotNotice() (*conditions.CannotNoticeOutput, error) {
+	held, err := readHeldConditions(m.conditions, m.traitData)
+	if err != nil {
+		return nil, err
+	}
+	return conditions.CannotNotice(&conditions.CannotNoticeInput{Conditions: held})
+}
+
+// canNotice fails closed for the two sense reads, without changing the sheet.
+func (m *Monster) canNotice() bool {
+	cannot, err := m.CannotNotice()
+	return err == nil && !cannot.CannotNotice
+}
+
+// CannotSpeak says whether the monster may not say a line or answer one, and
+// names the held effects that take speaking away.
+//
+// Errors: unreadable carried conditions or whatever [conditions.CannotSpeak] refuses.
+func (m *Monster) CannotSpeak() (*conditions.CannotSpeakOutput, error) {
+	held, err := readHeldConditions(m.conditions, m.traitData)
+	if err != nil {
+		return nil, err
+	}
+	return conditions.CannotSpeak(&conditions.CannotSpeakInput{Conditions: held})
+}
+
+// readHeldConditions includes any condition blobs that have not been prepared
+// on the sheet. It uses the same loader as preparation without attaching or
+// modifying the sheet. Already prepared conditions are read in place.
+func readHeldConditions(held []dnd5eEvents.ConditionBehavior, stored []json.RawMessage) ([]dnd5eEvents.ConditionBehavior, error) {
+	if len(stored) == 0 {
+		return held, nil
+	}
+	read := make([]dnd5eEvents.ConditionBehavior, len(held), len(held)+len(stored))
+	copy(read, held)
+	for i, raw := range stored {
+		condition, err := conditions.LoadJSON(raw)
+		if err != nil {
+			return nil, rpgerr.Wrapf(err, "failed to load held condition %d", i)
+		}
+		read = append(read, condition)
+	}
+	return read, nil
+}
+
 // SeenAs says how the monster is seen, from everything it holds: the one thing
 // its body does (the status given last plays; when it ends the earlier one plays
 // again) and everything drawn on it, each once, naming the statuses. Worked out
@@ -302,14 +368,18 @@ func (m *Monster) AC() int {
 
 var _ combat.SightHolder = (*Monster)(nil)
 
-// SightFeet answers the named sight question ([combat.SightHolder]) from the
-// stat block: its authored darkvision range when it states one, else
-// [combat.DefaultSightFeet] — the same default a character whose race table
-// states no range answers, because silence means the same for both kinds.
+// SightFeet answers the named sight question ([combat.SightHolder]). It returns
+// zero when the monster cannot notice or its held conditions cannot be read.
+// Otherwise it answers the stat block's authored darkvision range when one is
+// stated, else [combat.DefaultSightFeet] — the same default a character whose
+// race table states no range answers, because silence means the same for both kinds.
 // Before a light model exists, an authored darkvision IS the monster's range,
 // so authoring senses narrows sight relative to a silent stat block — today's
 // behaviour, kept under R12; the light model (R10) revisits it.
 func (m *Monster) SightFeet() int {
+	if !m.canNotice() {
+		return 0
+	}
 	if m.senses.Darkvision > 0 {
 		return m.senses.Darkvision
 	}
@@ -520,9 +590,13 @@ func (m *Monster) GetSkillModifier(skill skills.Skill) int {
 	return m.GetAbilityModifier(skills.Ability(skill)) + m.proficiencies[string(skill)]
 }
 
-// PassivePerception returns the monster's passive Perception score, from the
-// static Senses field seeded at load time. Implements combat.Combatant.
+// PassivePerception returns the monster's passive Perception score from its
+// stored Senses, or zero when the monster cannot notice or its held conditions
+// cannot be read. Implements combat.Combatant.
 func (m *Monster) PassivePerception() int {
+	if !m.canNotice() {
+		return 0
+	}
 	return m.senses.PassivePerception
 }
 

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
@@ -275,4 +276,15 @@ func refuseIfDown(scope *writeScope, role, id string) error {
 	}
 
 	return fmt.Errorf("%s %q: %w", role, id, ErrDowned)
+}
+
+// wordActShortfall is only for an existing refusal for want of a slot or
+// action-banked capacity. If the sheet gives no reason, keep the refusal the
+// caller already has; this is not another rule or payment gate.
+func wordActShortfall(sheet *character.Character) *CannotActError {
+	held, err := sheet.CannotAct()
+	if err != nil || !held.CannotAct {
+		return nil
+	}
+	return &CannotActError{Member: sheet.GetID(), HeldBy: held.Sources}
 }

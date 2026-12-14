@@ -1,33 +1,33 @@
 Kathy keeps a song on Alice and a blessing by concentration on Bob. One hit asks her two saving throws, one for each, in the order the held parts ask: the song's first, then the blessing's.
 
 Kathy gives Alice Kathy's song.
-  Kathy's song: advantage on saving throws. It ends when the holder drops to zero hit points. A new giving of the group song by the same keeper replaces it. When its holder is hurt, it asks its holder for a charisma saving throw against 10 or half the damage, the higher, and a failure ends it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
-  When its holder is hurt it asks for a charisma saving throw of 10 or half the damage, the higher. A failure ends it.
+  Kathy's song: advantage on saving throws. It ends when the holder drops to zero hit points. A new giving of the group song by the same keeper replaces it. When its holder takes damage, it asks its holder for a charisma saving throw against 10 or half the damage, the higher, and a failure ends it. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  When its holder takes damage it asks for a charisma saving throw of 10 or half the damage, the higher. A failure ends it.
   Kathy keeps up:
-    Kathy's song, for Alice: Ends when its keeper is hurt and fails a charisma saving throw against 10 or half the damage, the higher, or when its keeper drops to zero hit points, or when the last one sharing it has left.
+    Kathy's song, for Alice: Ends when its keeper takes damage and fails a charisma saving throw against 10 or half the damage, the higher, or when its keeper drops to zero hit points, or when the last one sharing it has left.
   Alice holds:
     Kathy's song: advantage on saving throws. Kept up by Kathy.
   Bob holds: nothing.
 Kathy gives Bob Kathy's blessing.
-  Kathy's blessing: advantage on saving throws. It ends when the one keeping it up is hurt and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
+  Kathy's blessing: advantage on saving throws. It ends when the one keeping it up takes damage and then fails a Constitution saving throw (10 or half the damage, the higher), or drops to zero hit points, or ends at the next rest. It is kept up by the one who gave it: what ends it is its keeper's. A second giving is ignored.
   Nothing in it counts for itself.
   Kathy keeps up:
-    Kathy's song, for Alice: Ends when its keeper is hurt and fails a charisma saving throw against 10 or half the damage, the higher, or when its keeper drops to zero hit points, or when the last one sharing it has left.
-    Concentrating on Kathy's blessing, for Bob: Ends when the one keeping it up is hurt and fails a Constitution saving throw, or drops to zero hit points, or at a rest, or when the last one sharing it has left.
+    Kathy's song, for Alice: Ends when its keeper takes damage and fails a charisma saving throw against 10 or half the damage, the higher, or when its keeper drops to zero hit points, or when the last one sharing it has left.
+    Concentrating on Kathy's blessing, for Bob: Ends when the one keeping it up takes damage and fails a Constitution saving throw, or drops to zero hit points, or at a rest, or when the last one sharing it has left.
   Alice holds:
     Kathy's song: advantage on saving throws. Kept up by Kathy.
   Bob holds:
     Kathy's blessing: advantage on saving throws. Kept up by Kathy.
 (The bench says: Kathy has 60 hit points.)
 The bench will roll 7 then 15 for Kathy.
-Kathy is hurt for 20.
+Kathy takes 20 damage.
   (The bench says: Kathy has 40 hit points left.)
   Kathy is asked for a charisma saving throw against 10, for Kathy's song. The bench rolls 7: it fails.
   Kathy is asked for a constitution saving throw against 10, for Kathy's blessing. The bench rolls 15: it succeeds.
   Kathy's song ends on Alice: Kathy, who kept it up, ended it: its holder failed the saving throw.
   Kathy's song ends on Kathy: its holder failed the saving throw.
   Kathy keeps up:
-    Concentrating on Kathy's blessing, for Bob: Ends when the one keeping it up is hurt and fails a Constitution saving throw, or drops to zero hit points, or at a rest, or when the last one sharing it has left.
+    Concentrating on Kathy's blessing, for Bob: Ends when the one keeping it up takes damage and fails a Constitution saving throw, or drops to zero hit points, or at a rest, or when the last one sharing it has left.
   Alice holds: nothing.
   Bob holds:
     Kathy's blessing: advantage on saving throws. Kept up by Kathy.

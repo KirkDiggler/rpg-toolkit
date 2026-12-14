@@ -111,6 +111,11 @@
 // transform numbers that place its footprint. single_room_lowering.go is the
 // one reader and lists every one of them by path.
 //
+// A status under `statuses:` is also carried in the author's words, as
+// canonical JSON. This package judges the top-level shape of a [StatusSpec]:
+// `kept_by` is optional, is one word when written, and is only allowed with
+// `changes`. The rules decide what its word means and whether it is valid.
+//
 // # The single room's floor is its regions (rpg-project#725)
 //
 // Version 5 of the single-room document has no walkable list and no

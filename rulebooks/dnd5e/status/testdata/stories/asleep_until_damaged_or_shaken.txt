@@ -1,18 +1,18 @@
-Asleep until hurt or shaken. (Its disadvantage on saving throws stands in for what a sleeper cannot do, which is a later piece.)
+Asleep until damaged or shaken. (Its disadvantage on saving throws stands in for what a sleeper cannot do, which is a later piece.)
 
 Alice is given Asleep.
-  Asleep: disadvantage on saving throws. It ends at the next rest, or ends when its holder is hurt, or ends when its holder is given shaken. A second giving is ignored.
+  Asleep: disadvantage on saving throws. It ends at the next rest, or ends when its holder takes damage, or ends when its holder is given shaken. A second giving is ignored.
   Nothing in it counts for itself.
   Alice holds:
-    Asleep: disadvantage on saving throws. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
+    Asleep: disadvantage on saving throws. Ends at a rest, or when its holder takes damage, or when its holder is given shaken.
   Bob holds: nothing.
 Bob is given Asleep.
-  Asleep: disadvantage on saving throws. It ends at the next rest, or ends when its holder is hurt, or ends when its holder is given shaken. A second giving is ignored.
+  Asleep: disadvantage on saving throws. It ends at the next rest, or ends when its holder takes damage, or ends when its holder is given shaken. A second giving is ignored.
   Nothing in it counts for itself.
   Alice holds:
-    Asleep: disadvantage on saving throws. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
+    Asleep: disadvantage on saving throws. Ends at a rest, or when its holder takes damage, or when its holder is given shaken.
   Bob holds:
-    Asleep: disadvantage on saving throws. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
+    Asleep: disadvantage on saving throws. Ends at a rest, or when its holder takes damage, or when its holder is given shaken.
 Alice is given Shaken.
   Shaken: changes nothing while it is held. It ends when the holder's next turn starts. A second giving is ignored.
   Nothing in it counts for itself.
@@ -20,10 +20,10 @@ Alice is given Shaken.
   Alice holds:
     Shaken: changes nothing. Ends at its holder's next turn.
   Bob holds:
-    Asleep: disadvantage on saving throws. Ends at a rest, or when its holder is hurt, or when its holder is given shaken.
-Bob is hurt for 3.
+    Asleep: disadvantage on saving throws. Ends at a rest, or when its holder takes damage, or when its holder is given shaken.
+Bob takes 3 damage.
   (The bench says: Bob has 17 hit points left.)
-  Asleep ends on Bob: hurt.
+  Asleep ends on Bob: damaged.
   Alice holds:
     Shaken: changes nothing. Ends at its holder's next turn.
   Bob holds: nothing.
