@@ -131,6 +131,7 @@ var resolutionSentinels = map[string]error{
 	"resolution.ErrBadWorld":              resolution.ErrBadWorld,
 	"resolution.ErrBadAttack":             resolution.ErrBadAttack,
 	"resolution.ErrNoCombatant":           resolution.ErrNoCombatant,
+	"resolution.ErrNoStatusKeeperSheet":   resolution.ErrNoStatusKeeperSheet,
 	"resolution.ErrRecurrenceUnsupported": resolution.ErrRecurrenceUnsupported,
 	// The economy's three, added with the slice that made them reachable
 	// (rpg-toolkit#1097). ErrCannotPay is the one a PLAYER produces — a second

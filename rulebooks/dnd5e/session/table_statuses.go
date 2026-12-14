@@ -100,12 +100,13 @@ func (s *tableStatuses) give(ctx context.Context, in *giveAsk) (giveOutcome, str
 		return giveKept, "", translate(err)
 	}
 	asked, refusal, err := s.m.askStatus(ctx, s.scope, s.table, roster, given, statusFromLine)
+	_, noKeeper := errors.AsType[missingStatusKeeperSheet](refusal)
 	switch {
 	case err != nil:
 		return giveKept, "", err
 	case errors.Is(refusal, ErrUnknownContent):
 		return giveRefused, reasonNotReadable, nil
-	case errors.Is(refusal, ErrNoSheet):
+	case noKeeper:
 		return giveRefused, reasonNoKeeper, nil
 	case refusal != nil:
 		return giveNothingApplied, reasonNotTaken, nil
