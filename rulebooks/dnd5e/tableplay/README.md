@@ -194,7 +194,7 @@ contest is one. It needs no code of its own.
   steps once per MOVE (a transition `on: table-turn` fires on every move), as it
   does once per roll at a game of pieces. Which row his machine's list gives is not
   the table's choice: every row whose `when` holds is a candidate and one is drawn by
-  weight (100 a row unless written), unless the list says `select: first`, which takes
+  weight (a row with no `weight` weighs 1, so rows weigh against each other as written; `weight: 0` never fires), unless the list says `select: first`, which takes
   the first row that holds, in the order written, and rolls no die (`mind/behavior`;
   the rules are in `rulebooks/dnd5e/encounter/dungeonspec/games.md`, section 4). A row `make: { <move>: {} }`
   names a move the game lists that `Play` can make (the empty body is the whole
@@ -206,7 +206,7 @@ contest is one. It needs no code of its own.
   on a turn) is refused when the site loads, not skipped here: the skip is for a move
   he cannot make RIGHT NOW (not offered him, or the host would refuse it). Such a
   row is skipped, the record says `skipped <move>: <why>`, and the
-  default is played, never a fold. With no answer the default is played: the first
+  default is played. He is put out only when the default has no move either. With no answer the default is played: the first
   on-turn move the game lists that moves no piece and the host would allow
   (`defaultMove`), and, when a `Teller` was asked, the record says `played the
   default: <move>`. A game of pieces' `turn` does not ask.
