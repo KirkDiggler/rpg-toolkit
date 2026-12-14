@@ -102,7 +102,7 @@ func (m *giveStatusMachine) startKeptGiving(
 	name := bound.Spec.Name
 	if standing != nil && held == len(answers) && held == len(standing.LiveMembers) {
 		return Gather{name: "give status " + name + " again", run: func(ctx context.Context, bus events.EventBus) (Step, error) {
-			return m.finishGroup(ctx, bus, name, GiveStatusOutcome{Receivers: answers})
+			return m.finishGroup(ctx, bus, name, GiveStatusOutcome{Receivers: answers}, true)
 		}}, nil
 	}
 	if cast.applications == nil {
@@ -113,7 +113,7 @@ func (m *giveStatusMachine) startKeptGiving(
 		if standing != nil {
 			out.reportChangedGiving(standing.Owner)
 		}
-		return m.finishGroup(ctx, bus, name, out)
+		return m.finishGroup(ctx, bus, name, out, false)
 	})
 }
 
@@ -215,15 +215,24 @@ func (out GiveStatusOutcome) withoutRestartBreak(facts []dndevents.Concentration
 	})
 }
 
-// finishGroup runs acts only after every fresh benefit is on its sheet, so a
-// heal can use the new maximum, and keeps each member's answer separate.
-func (m *giveStatusMachine) finishGroup(ctx context.Context, bus events.EventBus, name string, out GiveStatusOutcome) (Step, error) {
+// finishGroup runs acts after every freshly applied benefit is on its sheet,
+// so a heal can use the new maximum. Only an unchanged-set restart needs to
+// say the giving afterward: both fresh and changed-set delivery already spoke
+// for each receiver through their applied records.
+func (m *giveStatusMachine) finishGroup(ctx context.Context, bus events.EventBus, name string, out GiveStatusOutcome, withoutAttachment bool) (Step, error) {
 	for i, answer := range out.Receivers {
 		done, err := m.runWhenGiven(ctx, bus, name, answer.Member)
 		if err != nil {
 			return nil, err
 		}
 		out.Receivers[i].WhenGiven = done
+	}
+	if withoutAttachment {
+		for _, answer := range out.Receivers {
+			if err := m.sayGivingWithoutAttachment(ctx, bus, answer.Member); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return Done{Outcome: out}, nil
 }
