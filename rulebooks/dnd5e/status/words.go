@@ -34,7 +34,7 @@ const (
 	// nothing.
 	PlaceWhenGiven Place = "when given"
 	// PlaceEndsAfterGiven is the object an ends_after_given rule holds: the
-	// status it waits for, and how many of its holder's turns it then counts.
+	// status it waits for, and either a count of its holder's turns or rounds.
 	PlaceEndsAfterGiven Place = "ends after given"
 	// PlaceSaveWhen is the object a save_when rule holds: when its keeper is
 	// asked for a saving throw, which one, how hard, and which answer ends it.
@@ -217,14 +217,16 @@ const (
 	// wordEndsWhenGiven is a maintenance rule: the status ends when its holder
 	// is given the status or condition named by id.
 	wordEndsWhenGiven = "ends_when_given"
-	// wordEndsAfterGiven is a maintenance rule: the status ends a number of its
-	// holder's turns after its holder is given the status or condition named by
-	// id. It holds two words of its own: status and turns.
+	// wordEndsAfterGiven is a maintenance rule: the status ends a number of
+	// turns or rounds after its holder is given the one named by id. It takes
+	// status and exactly one of turns and rounds.
 	wordEndsAfterGiven = "ends_after_given"
 	// wordTurnsHalve is a maintenance rule that is not an ending: each time its
 	// holder is given the status or condition named by id, the turns the status
 	// has left (the giver's count of turns) are halved.
 	wordTurnsHalve = "turns_halve_when_given"
+	// wordRoundsHalve asks world time to halve the giver's round count.
+	wordRoundsHalve = "rounds_halve_when_given"
 	// wordConcentration is a maintenance rule: the status is kept up by
 	// concentration. Its value names the save its keeper makes when it takes damage.
 	wordConcentration = "concentration"
@@ -253,6 +255,8 @@ type entry struct {
 	shape  Shape
 	label  string
 	values []value
+	// roundsLabel is the alternate read-back for ends_after_given in rounds.
+	roundsLabel string
 	// holds is the place whose words write each entry of a list or entries.
 	holds Place
 	// required is whether every status must write the word.
@@ -339,11 +343,13 @@ var table = []entry{
 
 	// turns_halve_when_given takes any non-empty text for the same reason.
 	{place: PlaceMaintenance, word: wordTurnsHalve, shape: ShapeText, label: "each time its holder is given {value}, the turns it has left are halved, an odd number rounding down, and with one left it ends"},
+	{place: PlaceMaintenance, word: wordRoundsHalve, shape: ShapeText, label: "each time its holder is given {value}, the rounds it has left are halved, an odd number rounding down, and with one left it ends"},
 
 	// ends_after_given is an object of two words. Like ends_when_given its
 	// status takes any non-empty text: the one it waits for may be in another
 	// encounter.
-	{place: PlaceMaintenance, word: wordEndsAfterGiven, shape: ShapeEntries, holds: PlaceEndsAfterGiven, label: "ends {turns} of its holder's turns after its holder is given {status}"},
+	{place: PlaceMaintenance, word: wordEndsAfterGiven, shape: ShapeEntries, holds: PlaceEndsAfterGiven,
+		label: "ends {turns} of its holder's turns after its holder is given {status}", roundsLabel: "ends {rounds} rounds after its holder is given {status}"},
 	// concentration is the status kept up by whoever holds the giving's own
 	// record: its giver for a status kept_by giver, its receiver otherwise. Its
 	// value is the save the keeper makes when it takes damage: any of the six abilities.
@@ -368,6 +374,7 @@ var table = []entry{
 	}},
 	{place: PlaceEndsAfterGiven, word: wordStatus, shape: ShapeText, label: "the id of the status it waits for"},
 	{place: PlaceEndsAfterGiven, word: wordTurns, shape: ShapePositiveWholeNumber, label: "how many of its holder's turns it counts once it is given"},
+	{place: PlaceEndsAfterGiven, word: wordRounds, shape: ShapePositiveWholeNumber, label: "how many rounds of the world pass once it is given"},
 
 	{place: PlaceWhenGiven, word: wordHeal, shape: ShapePositiveWholeNumber, label: "heals the holder by {value} when given"},
 	{place: PlaceWhenGiven, word: wordFadeOut, shape: ShapeAlone, label: "fades the holder's screen to black when given"},

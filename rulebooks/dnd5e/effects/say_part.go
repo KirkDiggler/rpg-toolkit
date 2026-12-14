@@ -73,7 +73,7 @@ var sayTable = map[generic.KindName]func(PartDeclaration, *PartInfo) (SayPartOut
 	KindUntilEmpty: func(PartDeclaration, *PartInfo) (SayPartOutput, error) {
 		return ends("when the last one sharing it has left"), nil
 	},
-	KindLapse:           func(PartDeclaration, *PartInfo) (SayPartOutput, error) { return ends(lapseWords), nil },
+	KindLapse:           sayLapse,
 	KindEndOn:           sayEndOn,
 	KindEndWhenGiven:    sayEndWhenGiven,
 	KindEndOnSave:       sayEndOnSave,
@@ -101,7 +101,7 @@ type SayEndReasonOutput struct {
 }
 
 // endReasonWords is the plain words of each reason a part declares, by code.
-// Two carry an id: given_<id> and after_given_<id>, said as the id is written.
+// The given and after-given reasons carry an id, said as it is written.
 var endReasonWords = map[string]string{
 	reasonDuration:       "its turns ran out",
 	"rounds_passed":      "its rounds were up",
@@ -129,6 +129,9 @@ func SayEndReason(in *SayEndReasonInput) (*SayEndReasonOutput, error) {
 	if id, ok := strings.CutPrefix(in.Reason, "after_given_"); ok && id != "" {
 		return &SayEndReasonOutput{Words: "its turns after " + id + " ran out", Declared: true}, nil
 	}
+	if id, ok := strings.CutPrefix(in.Reason, "rounds_after_given_"); ok && id != "" {
+		return &SayEndReasonOutput{Words: "its rounds after " + id + " ran out", Declared: true}, nil
+	}
 	if id, ok := strings.CutPrefix(in.Reason, "given_"); ok && id != "" {
 		return &SayEndReasonOutput{Words: "its holder was given " + id, Declared: true}, nil
 	}
@@ -137,6 +140,18 @@ func SayEndReason(in *SayEndReasonInput) (*SayEndReasonOutput, error) {
 
 // lapseWords says a lapse: the world counts the rounds, the part keeps no count.
 const lapseWords = "when its rounds are up (the world counts them; it keeps no count itself)"
+
+func sayLapse(d PartDeclaration, _ *PartInfo) (SayPartOutput, error) {
+	params, err := parseLapse(d)
+	if err != nil {
+		return SayPartOutput{}, err
+	}
+	out := ends(lapseWords)
+	if len(params.HalvedBy) > 0 {
+		out.Ends += ", halved each time its holder is given " + strings.Join(params.HalvedBy, " or ")
+	}
+	return out, nil
+}
 
 func does(words string) SayPartOutput { return SayPartOutput{Does: words} }
 func ends(words string) SayPartOutput { return SayPartOutput{Ends: words} }

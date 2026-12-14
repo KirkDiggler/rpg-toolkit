@@ -91,6 +91,7 @@ type bench struct {
 	askedSeen bool
 	// statusOf is the name of each status given, by the id it was given under.
 	statusOf map[string]string
+	clock    *storyRoundClock // only the round stories play the keeper of world time
 }
 
 // holders are the two people every story is about.
@@ -123,6 +124,9 @@ func (b *bench) wire(sheets []*character.Character) {
 	binding, err := conditions.BindApplications(&conditions.BindApplicationsInput{Participants: b.held(sheets), Bus: b.bus})
 	require.NoError(b.t, err)
 	b.binding = binding
+	if b.clock != nil {
+		b.clock.watch()
+	}
 	for _, c := range sheets {
 		require.NoError(b.t, character.Attach(b.ctx, c, b.bus))
 	}
@@ -380,6 +384,9 @@ func runStoryWith(t *testing.T, members []string, name, title string, steps ...s
 	}
 	b.say(0, "")
 	b.say(0, "%s", storyEnd)
+	if b.clock != nil {
+		b.say(0, "(The test keeps world time, arms the giver's rounds, takes the rules' begin and scale messages, and publishes a lapse when a count is up.)")
+	}
 	if b.keptHP {
 		b.say(0, "(The bench keeps the hit points and decides when a hit is the last one; in the game, resolution applies the damage and says so.)")
 	}
@@ -687,11 +694,16 @@ func (b *bench) sayParts(compiled *status.CompileOutput, spec conditions.Applica
 		}
 		if p.Kind == dndfx.KindEndAfterGiven {
 			var waits struct {
-				Given string `json:"given"`
-				Turns int    `json:"turns"`
+				Given  string `json:"given"`
+				Turns  int    `json:"turns"`
+				Rounds int    `json:"rounds"`
 			}
 			require.NoError(b.t, json.Unmarshal(p.Params, &waits))
-			counts = append(counts, fmt.Sprintf("It waits to hear that its holder is given %s, and then counts its own turn ends: %d.", waits.Given, waits.Turns))
+			if waits.Rounds > 0 {
+				counts = append(counts, fmt.Sprintf("It waits to hear that its holder is given %s, and then asks world time to count %d rounds.", waits.Given, waits.Rounds))
+			} else {
+				counts = append(counts, fmt.Sprintf("It waits to hear that its holder is given %s, and then counts its own turn ends: %d.", waits.Given, waits.Turns))
+			}
 		}
 	}
 	if len(counts) == 0 {

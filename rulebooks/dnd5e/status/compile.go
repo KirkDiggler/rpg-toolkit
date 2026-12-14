@@ -324,14 +324,13 @@ type compiler struct {
 	// mark is a status that wrote only a name and an end: held, changing nothing.
 	mark bool
 	// edges are the advantage and disadvantage changes read so far, by word, value and when.
-	edges      map[string]*rollEdge
-	timed      bool     // given for a number of rounds: carries a lapse part
-	halvedBy   []string // the ids whose giving halves the turns left, in the order written
-	halvedAt   []string // where each of them was written, for a refusal
-	kept       bool     // kept up by its giver: the coordinator is the user
-	save       string   // the ability of an until save, as the part writes it (zero: none)
-	saveDC     int
-	afterGiven int // how many ends_after_given rules were read: the key of each
+	edges                   map[string]*rollEdge
+	timed                   bool // given for a number of rounds: carries a lapse part
+	turnHalves, roundHalves halvingNames
+	kept                    bool   // kept up by its giver: the coordinator is the user
+	save                    string // the ability of an until save, as the part writes it (zero: none)
+	saveDC                  int
+	afterGiven              int // how many ends_after_given rules were read: the key of each
 	// concentration is the path of the concentration rule, once one is read.
 	concentration string
 	// group is the name of the group the status is one of, and groupAt the path of
@@ -750,10 +749,9 @@ func (c *compiler) rule(raw jsontext.Value, path string, place Place) error {
 			return refuse(path+"."+word, "%s.%s: not a maintenance rule; one of: %s", path, word, c.lx.wordsAt(place))
 		}
 		key := fmt.Sprintf("ends-%d", len(c.maintenance))
-		if word == wordTurnsHalve {
-			// Not an ending: it adds no part and no maintenance entry, only a name
-			// on the count of turns the giver sets.
-			if err := c.turnsHalve(value, path, word); err != nil {
+		if word == wordTurnsHalve || word == wordRoundsHalve {
+			// Halving names belong only to the matching count the giver sets.
+			if err := c.halves(value, path, word); err != nil {
 				return err
 			}
 			continue
@@ -966,9 +964,14 @@ func (c *compiler) oneAtATime(raw jsontext.Value, path string) error {
 	return nil
 }
 
-// turnsHalve reads a turns_halve_when_given rule: the id of what halves the
-// turns left, which need not exist here. Each name is written once.
-func (c *compiler) turnsHalve(raw jsontext.Value, path, word string) error {
+type halvingNames struct {
+	names []string // ids in the author's order
+	paths []string // where each id was written, for a refusal
+}
+
+// halves reads the id of what halves the giver's count for this unit. Each
+// name is written once per unit and need not exist here.
+func (c *compiler) halves(raw jsontext.Value, path, word string) error {
 	at := path + "." + word
 	given, err := text(raw, at)
 	if err != nil {
@@ -978,11 +981,15 @@ func (c *compiler) turnsHalve(raw jsontext.Value, path, word string) error {
 	if err := c.notItself(given, at); err != nil {
 		return err
 	}
-	if i := slices.Index(c.halvedBy, given); i >= 0 {
-		return refuse(at, "%s: %q is already written at %s; write each name once", at, given, c.halvedAt[i])
+	set := &c.turnHalves
+	if word == wordRoundsHalve {
+		set = &c.roundHalves
 	}
-	c.halvedBy = append(c.halvedBy, given)
-	c.halvedAt = append(c.halvedAt, path)
+	if i := slices.Index(set.names, given); i >= 0 {
+		return refuse(at, "%s: %q is already written at %s; write each name once", at, given, set.paths[i])
+	}
+	set.names = append(set.names, given)
+	set.paths = append(set.paths, path)
 	return nil
 }
 
@@ -996,7 +1003,7 @@ func (c *compiler) notItself(given, path string) error {
 }
 
 // endsAfterGiven reads an ends_after_given object: the id of what it waits
-// for, which need not exist here, and a number of its holder's turns.
+// for, which need not exist here, and a number in exactly one unit.
 func (c *compiler) endsAfterGiven(e entry, raw jsontext.Value, path string) error {
 	fields, err := c.lx.object(raw, path, e.holds)
 	if err != nil {
@@ -1012,21 +1019,26 @@ func (c *compiler) endsAfterGiven(e entry, raw jsontext.Value, path string) erro
 			return refuse(path+"."+word, "%s.%s: not a word of %s; one of: %s", path, word, e.word, c.lx.wordsAt(e.holds))
 		}
 	}
-	turnsEntry, _ := lookup(e.holds, wordTurns)
 	rawStatus, ok := fields[wordStatus]
 	if !ok {
 		return refuse(path+"."+wordStatus, "%s.%s: is missing; write %s: <the id of what it waits for>", path, wordStatus, wordStatus)
 	}
-	rawTurns, ok := fields[wordTurns]
-	if !ok {
-		return refuse(path+"."+wordTurns, "%s.%s: is missing; write %s: <how many of its holder's turns>", path, wordTurns, wordTurns)
+	_, hasTurns := fields[wordTurns]
+	_, hasRounds := fields[wordRounds]
+	if hasTurns == hasRounds {
+		return refuse(path, "%s: write exactly one of turns and rounds", path)
 	}
+	unit := wordTurns
+	if hasRounds {
+		unit = wordRounds
+	}
+	countEntry, _ := lookup(e.holds, unit)
 	given, err := text(rawStatus, path+"."+wordStatus)
 	if err != nil {
 		return err
 	}
 	given = strings.TrimSpace(given)
-	n, err := number(turnsEntry, rawTurns, path+"."+wordTurns)
+	n, err := number(countEntry, fields[unit], path+"."+unit)
 	if err != nil {
 		return err
 	}
@@ -1040,7 +1052,7 @@ func (c *compiler) endsAfterGiven(e entry, raw jsontext.Value, path string) erro
 		key = fmt.Sprintf("after-given-%d", c.afterGiven+1)
 	}
 	c.afterGiven++
-	c.parts[key] = map[string]any{"kind": "end_after_given", "params": map[string]any{"given": given, "turns": n}}
+	c.parts[key] = map[string]any{"kind": "end_after_given", "params": map[string]any{"given": given, unit: n}}
 	c.maintenance = append(c.maintenance, key)
 	return nil
 }
@@ -1055,17 +1067,21 @@ func (c *compiler) library() (json.RawMessage, error) {
 	if c.timed {
 		// After the check above: the giving's until is in addition to the
 		// endings the status states itself, never instead of them.
-		c.parts["lapse"] = map[string]any{"kind": "lapse"}
+		part := map[string]any{"kind": "lapse"}
+		if len(c.roundHalves.names) > 0 {
+			part["params"] = map[string]any{"halved_by": c.roundHalves.names}
+		}
+		c.parts["lapse"] = part
 		c.maintenance = append(c.maintenance, "lapse")
 	}
 	if c.turns > 0 {
 		// The count is the part's own: it is saved with the sheet, and the
 		// status ends itself at the holder's last counted turn end.
 		params := map[string]any{"turn_ends": c.turns}
-		if len(c.halvedBy) > 0 {
+		if len(c.turnHalves.names) > 0 {
 			// Only when there is a count to halve; left out otherwise, so a status
 			// without the word is the bytes it always was.
-			params["halved_by"] = c.halvedBy
+			params["halved_by"] = c.turnHalves.names
 		}
 		c.parts["turns"] = map[string]any{"kind": "duration", "params": params}
 		c.maintenance = append(c.maintenance, "turns")

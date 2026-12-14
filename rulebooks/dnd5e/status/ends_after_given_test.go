@@ -95,9 +95,9 @@ func (s *statusSuite) TestEndsAfterGivenIsRefusedByItsSentence() {
 		{"itself", with(`{"status":"drunk","turns":4}`),
 			at + `.status: a status cannot wait to be given itself: "drunk" is this status's own id; a second giving of the same status is what again is for`},
 		{"no name", with(`{"turns":4}`), at + `.status: is missing; write status: <the id of what it waits for>`},
-		{"no turns written", with(`{"status":"coffee"}`), at + `.turns: is missing; write turns: <how many of its holder's turns>`},
-		{"another word", with(`{"status":"coffee","turns":4,"rounds":2}`), at + `.rounds: not a word of ends_after_given; one of: status, turns`},
-		{"not an object", with(`"coffee"`), at + `: must be an object of: status, turns`},
+		{"neither unit written", with(`{"status":"coffee"}`), at + `: write exactly one of turns and rounds`},
+		{"both units", with(`{"status":"coffee","turns":4,"rounds":2}`), at + `: write exactly one of turns and rounds`},
+		{"not an object", with(`"coffee"`), at + `: must be an object of: status, turns, rounds`},
 	} {
 		s.Run(tc.name, func() {
 			_, err := status.Compile(&status.CompileInput{AllowUnreleased: true, ID: "drunk", Status: json.RawMessage(tc.doc)})

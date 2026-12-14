@@ -49,6 +49,9 @@ type LinkedCondition struct {
 	// of, or empty. Like concentrates it is worked out from the parts and never
 	// saved. A concentrating giving claims the group dndfx.ConcentrationGroup.
 	group string
+	// roundChanges is the interpretation of a committed change, by part key.
+	// It is rebuilt with the parts; it does not keep any world-time state.
+	roundChanges map[string]func(generic.Snapshot) (dndevents.StatusRoundCountChangedEvent, bool)
 }
 
 var (
@@ -96,6 +99,12 @@ func buildLinked(data LinkedConditionData, restored bool) (*LinkedCondition, err
 			enders = append(enders, "part:"+declaration.Key)
 		}
 		definition.Parts = append(definition.Parts, bound.Part)
+		if bound.RoundCountChange != nil {
+			if c.roundChanges == nil {
+				c.roundChanges = make(map[string]func(generic.Snapshot) (dndevents.StatusRoundCountChangedEvent, bool))
+			}
+			c.roundChanges[declaration.Key] = bound.RoundCountChange
+		}
 	}
 	if concentrationCount > 1 {
 		return nil, fmt.Errorf("linked application declares multiple concentration claims")
@@ -198,10 +207,21 @@ func (c *LinkedCondition) ToJSON() (json.RawMessage, error) {
 		Origin: &origin, Bindings: &bindings, Runtime: &LinkedRuntimeData{Parts: &parts, Lifetime: lifetime}})
 }
 
-func (c *LinkedCondition) partChanged(ctx context.Context, bus events.EventBus, _ generic.AssemblyChange) error {
-	return dndevents.ConditionStateChangedTopic.On(bus).Publish(ctx, dndevents.ConditionStateChangedEvent{
+func (c *LinkedCondition) partChanged(ctx context.Context, bus events.EventBus, change generic.AssemblyChange) error {
+	var count dndevents.StatusRoundCountChangedEvent
+	var changesCount bool
+	if read := c.roundChanges[change.PartKey]; read != nil {
+		count, changesCount = read(c.assembly.Snapshot().Parts[change.PartKey])
+	}
+	if err := dndevents.ConditionStateChangedTopic.On(bus).Publish(ctx, dndevents.ConditionStateChangedEvent{
 		MemberID: c.member, ConditionRef: c.Ref(),
-	})
+	}); err != nil {
+		return err
+	}
+	if changesCount {
+		return dndevents.StatusRoundCountChangedTopic.On(bus).Publish(ctx, count)
+	}
+	return nil
 }
 
 func (c *LinkedCondition) partEnded(ctx context.Context, bus events.EventBus, end generic.AssemblyEnd) error {

@@ -150,8 +150,9 @@ in `status`; words inside a `changes` entry are in `change`; and so on.
 | `ends_on` values `run`, `rest`, `fight starts`, `fight ends`, `relocated`, `next turn`, `dropped to zero` | maintenance rule | kind `end_on` ([`end_parts.go`](../effects/end_parts.go)) | released |
 | `ends_on` value `damaged` | maintenance rule | kind `end_on` on the damage beat | released |
 | `ends_when_given` (an id) | maintenance rule | kind `end_when_given` ([`end_parts.go`](../effects/end_parts.go)) | released |
-| `ends_after_given` (`status`, `turns`) | maintenance rule | kind `end_after_given` ([`end_after_given_part.go`](../effects/end_after_given_part.go)) | held back |
+| `ends_after_given` (`status`, and exactly one of `turns` or `rounds`, from 1 to 1000) | maintenance rule | kind `end_after_given` ([`end_after_given_part.go`](../effects/end_after_given_part.go)); waits for the named giving, then counts the holder's turns or asks world time to arm a named round count | held back |
 | `turns_halve_when_given` (an id) | maintenance rule | names the id on the `duration` part ([`duration_part.go`](../effects/duration_part.go)); no part of its own | held back |
+| `rounds_halve_when_given` (an id) | maintenance rule | names the id on the giver's `lapse` part ([`end_parts.go`](../effects/end_parts.go)); asks world time to halve the giver's remaining rounds, rounding down; with no giver's round count it has nothing to halve | held back |
 | `concentration` (value: one of the six abilities, as `constitution`, `wisdom`) | maintenance rule | kind `concentration` ([`concentration_part.go`](../effects/concentration_part.go)); `constitution` is no parameter, any other ability is the one parameter `ability`; whoever holds the giving's own record concentrates | released |
 | `one_at_a_time` (a group name, a short id) | maintenance rule | kind `one_at_a_time` ([`one_at_a_time_part.go`](../effects/one_at_a_time_part.go)), parameter `group`; not an ending; the keeper keeps one giving of the group, and a new one by the same keeper replaces the older | released |
 | `save_when` (`on`, `ability`, `dc`, `ends_on`, all written) | maintenance rule | kind `end_on_save` ([`end_on_save_part.go`](../effects/end_on_save_part.go)) with parameters `on` (`turn_end` or `damaged`), `ability`, `dc` (a number, or `dc_from: damage` for 10 or half the damage), `ends_on` (`success` or `failure`); an ending; once per status | released |
@@ -188,9 +189,11 @@ it.
 
 ## Held back from sites
 
-Two maintenance words are built in the rules and not released to sites:
-`ends_after_given` and `turns_halve_when_given`. The list is `heldBack` in
-[`held_back.go`](held_back.go), and `status.HeldBackWords()` returns it.
+Three maintenance words are built in the rules and not released to sites:
+`ends_after_given`, `turns_halve_when_given`, and `rounds_halve_when_given`.
+Both units of `ends_after_given` are held by its parent word. The list is
+`heldBack` in [`held_back.go`](held_back.go), and `status.HeldBackWords()`
+returns it.
 
 `cannot: [act]` is released: [the fight ledger](../character/ledger.go) answers
 zero for turn slots and action-banked capacity without spending them, the
@@ -377,8 +380,15 @@ what to look for, and which story shows it happening.
   [encounter's line door](#held-back-from-sites), not by the status compiler.
 - A site setting a count of turns or a saving throw: the session sets only
   `Until.Rounds`.
-- A count of turns on the world's clock or on a table's turns. A count follows
-  its holder's turn ends, which happen in a fight.
+- A count of turns on the world's clock or on a table's turns: a turn count
+  follows its holder's turn ends, which happen in a fight. A round count is
+  different: the keeper of world time counts it, in or out of a fight. For
+  `ends_after_given: { status: coffee, rounds: 4 }`, the record sends
+  `StatusRoundCountChangedEvent` once on the triggering giving to arm its
+  named count; `rounds_halve_when_given` asks to scale only the giver's
+  unnamed count. `StatusLapsedEvent` selects the application and count that
+  are up. Wiring these messages above the rules and releasing the words to
+  sites are separate work.
 - A second giving restarting a count of turns.
 - A difficulty an author sets for concentration: it is always 10 or half the
   damage, the higher.
@@ -390,4 +400,4 @@ what to look for, and which story shows it happening.
   removed and not told either.
 - The rulebook's other conditions that have a ref and no behaviour yet (for
   example frightened and incapacitated).
-- Releasing the two remaining held-back words to sites.
+- Releasing the held-back coffee words to sites.

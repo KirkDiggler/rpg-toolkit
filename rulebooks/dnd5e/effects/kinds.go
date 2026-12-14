@@ -71,7 +71,7 @@ var kindTable = map[generic.KindName]kindDefinition{
 	KindOneAtATime: {class: PartClassMaintenance, describePart: describeOneAtATimePart, validatePart: validateOneAtATimePart, part: bindOneAtATimePart, inspectPart: inspectOneAtATimePart},
 	KindDuration:   {class: PartClassMaintenance, describePart: describeDurationPart, validatePart: validateDurationPart, part: bindDurationPart, inspectPart: inspectDurationPart},
 	KindUntilEmpty: {class: PartClassMaintenance, validatePart: checkUnparameterizedMaintenance, part: bindUntilEmptyPart, inspectPart: inspectUntilEmptyPart},
-	KindLapse:      {class: PartClassMaintenance, validatePart: checkUnparameterizedMaintenance, part: bindLapsePart, inspectPart: inspectLapsePart},
+	KindLapse:      {class: PartClassMaintenance, validatePart: validateLapsePart, part: bindLapsePart, inspectPart: inspectLapsePart},
 	KindEndOn:      {class: PartClassMaintenance, validatePart: validateEndOnPart, part: bindEndOnPart, inspectPart: inspectEndOnPart},
 	KindEndOnSave: {class: PartClassMaintenance, validatePart: validateEndOnSavePart, part: bindEndOnSavePart, inspectPart: inspectEndOnSavePart,
 		check: checkEndOnSaveOutput, meaning: endOnSaveMeaning, attach: attachEndOnSave},
