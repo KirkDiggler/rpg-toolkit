@@ -862,15 +862,12 @@ const (
 	// Round is the fight's round at that moment.
 	CombatStarted BoundaryKind = "combat_started"
 
-	// StatusLapsed marks a status a member was given for a number of rounds
-	// having had them (rpg-project#1080): the world clock reached the round
-	// its timer ([Encounter.ArmStatusLapse]) was due. About ONE holder and ONE
-	// application ([Boundary.Application]), never everyone each round.
+	// StatusLapsed marks one status timer coming due, either by the world
+	// reaching its deadline or by [Encounter.ScaleStatusLapse] leaving no
+	// rounds. It names one holder, one application and one count.
 	//
-	// THIS IS NOT A ROUND BOUNDARY, which the paragraph above refuses: it is
-	// one holder's status timing out, and its first subscriber (the rules'
-	// `lapse` part) arrives with it. Its Round is 0, because a world round is
-	// not a fight round.
+	// THIS IS NOT A ROUND BOUNDARY. Its Round is 0, because a world round
+	// is not a fight round.
 	StatusLapsed BoundaryKind = "status_lapsed"
 
 	// MemberRelocated marks Subject having been set down somewhere else
@@ -919,9 +916,15 @@ type Boundary struct {
 	// one status on one holder, as armed. Set for [StatusLapsed] only; empty
 	// for every other kind.
 	Application string
+	// Count is the host's opaque count name, set for [StatusLapsed] only.
+	// Empty on a lapse means the giving's own count.
+	Count string
+	// Cause is the host's optional explanation, set only on a [StatusLapsed]
+	// announced immediately by [Encounter.ScaleStatusLapse].
+	Cause string
 }
 
-// Announcer publishes the temporal boundaries a clock advance crossed.
+// Announcer publishes the composition's temporal boundaries as they happen.
 //
 // SUPPLIED, NEVER DEFAULTED (rpg-toolkit#1033), like every other
 // rulebook-facing capability on this module and for the same reason: this
@@ -954,8 +957,8 @@ type Boundary struct {
 // nothing said anything. Refused at the door, exactly as [Driver],
 // [Striker], Standing and Sight are.
 type Announcer interface {
-	// Announce publishes the boundaries one clock advance crossed, in the
-	// causal order given, before the next member acts.
+	// Announce publishes the boundaries of one operation, in the causal
+	// order given, before the next member acts.
 	//
 	// An error here is an ANNOUNCER MALFUNCTION and aborts the caller's
 	// whole verb, exactly as [Driver.Act] and [Striker.Strike] errors

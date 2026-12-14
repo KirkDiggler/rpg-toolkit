@@ -75,10 +75,8 @@ type EncounterData struct {
 	// joins the fight is placed against them. A fight saved without them is
 	// refused on load, never loaded as if nobody had rolled.
 	Initiative []BubbleInitiativeData `json:"initiative,omitempty"`
-	// Lapses is each armed status timer (rpg-project#1080), sorted by
-	// application: a status given for a number of rounds, and the world round
-	// it is due. Omitted when none is armed, which is every run saved before
-	// this field.
+	// Lapses is each armed status timer, sorted by application and count,
+	// with its due round of world time. Omitted when none is armed.
 	Lapses []StatusLapseData `json:"lapses,omitempty"`
 	// RollWindows is every open roll window whose roll is a check
 	// (rollscene.go): what the roll is for and the scene read when it opened,

@@ -997,9 +997,8 @@ func (e *Encounter) announce(bubble *clock.Turn, ms []clock.Milestone) error {
 }
 
 // announceBoundaries is the half of announce that reaches the capability,
-// shared by the milestone-translating path above and by the fight-ending
-// fan-out ([Encounter.dissolveBubble]), which builds its boundaries from a
-// roster rather than translating them one for one.
+// shared by the milestone-translating path above and by producers like the
+// fight-ending fan-out and status lapses, which build their own boundaries.
 //
 // context.Background() for the reason Strike below already uses it: this
 // module's verbs take no context.Context, and threading one through every clock

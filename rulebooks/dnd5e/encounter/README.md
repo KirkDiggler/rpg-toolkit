@@ -64,6 +64,23 @@ status in the author's words as canonical JSON. The
 [rules](../status/README.md) decide which `kept_by` values are valid; the
 site read-back names the status without interpreting its rules.
 
+## Keeping a status's world-time counts
+
+The host arms a status's timer with `ArmStatusLapse`. An application and a
+count together name the timer; an empty `Count` is the giving's own timer and
+is omitted from the run data. Arming replaces just that count. Clearing the
+application takes every count off; leaving the run takes off every timer of
+the departing member.
+
+`ScaleStatusLapse` multiplies the rounds left by `Times/Over`, rounds down,
+and advances no clock. It reports whether the timer existed and how many
+rounds remain. If none remain, the encounter deletes it before announcing a
+`StatusLapsed` boundary with the count and the host's optional cause. A timer
+that reaches its due round normally announces the count with no cause. The
+host owns what the names mean; the encounter does not interpret status rules.
+As with other verbs, an Announcer error means the caller discards the
+encounter unsaved.
+
 ## Telling a saving throw
 
 `Encounter.TellSaved` records already-rolled saves outside a cast, such as a

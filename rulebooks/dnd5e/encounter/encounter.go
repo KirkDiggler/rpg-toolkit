@@ -312,12 +312,11 @@ type Encounter struct {
 	// [Encounter.disarm] alone; never persisted.
 	dueAt map[MemberID]uint64
 
-	// lapses is which status timers are due at which world round
-	// (status_lapse.go, rpg-project#1080): one per application, keyed by the
-	// host's application id. lapseAt holds each armed timer's record, and IS
+	// lapses is which status timers are due at which world round, keyed by
+	// the host's application and count. lapseAt holds each record and IS
 	// saved ([EncounterData.Lapses]); the heap is rebuilt from it at load.
-	lapses  machine.Due[string]
-	lapseAt map[string]StatusLapseData
+	lapses  machine.Due[statusLapseKey]
+	lapseAt map[statusLapseKey]StatusLapseData
 
 	// rollWindows is each open roll window whose roll is a check, by the
 	// opened beat's seq (rollscene.go): what the roll was for and the scene it
