@@ -265,6 +265,26 @@ func TestAnOlderSaveWithNoLapsesLoads(t *testing.T) {
 	require.NoError(t, err)
 }
 
+// The pre-count save format has an armed timer but no count key.
+func TestAPreCountSaveWithAnArmedLapseStillLoads(t *testing.T) {
+	enc, _ := lapseScene(t)
+	arm(t, enc, "bob", "app", 2)
+	data := enc.ToData()
+	raw, err := json.Marshal(data.Lapses)
+	require.NoError(t, err)
+	require.JSONEq(t, `[{"member":"bob","status":"held","application":"app","at":2}]`, string(raw))
+	data.Lapses = nil
+	require.NoError(t, json.Unmarshal(raw, &data.Lapses))
+
+	rec := &lapseAnnouncer{}
+	loaded, err := LoadEncounter(&LoadEncounterInput{Data: data, Capabilities: lapseCapabilities(rec)})
+	require.NoError(t, err)
+	raise(t, loaded, 1)
+	require.Empty(t, rec.lapsesSeen())
+	raise(t, loaded, 1)
+	require.Equal(t, []Boundary{{Kind: StatusLapsed, Subject: "bob", Application: "app"}}, rec.lapsesSeen())
+}
+
 func TestLeavingTheRunDropsTheHoldersLapses(t *testing.T) {
 	enc, rec := lapseScene(t)
 	// Rounds pass only when someone acts or waits (Wait is rpg-project#1079).
