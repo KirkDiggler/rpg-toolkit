@@ -96,6 +96,10 @@ holds nothing have a zero address; an omitted receiver has no receipt.
 `Effects` still describes delivery, not the records that simply stood or were
 renewed.
 
+A giver-kept status whose giver has no sheet is refused before anything lands.
+`errors.Is` matches both `ErrNoStatusKeeperSheet` and `ErrBadAction`. Other
+bad givings do not match the keeper-specific error.
+
 ## Strike
 
 Strike interprets `Definition.Attack`:
