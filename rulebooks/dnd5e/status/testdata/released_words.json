@@ -540,6 +540,34 @@
    "Label": "ends when its holder is given {value}"
   },
   {
+   "Word": "rounds_halve_when_given",
+   "Place": "maintenance rule",
+   "WrittenIn": "maintenance rule",
+   "Shape": "text",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "each time its holder is given {value}, the rounds it has left are halved, an odd number rounding down, and with one left it ends"
+  },
+  {
+   "Word": "ends_after_given",
+   "Place": "maintenance rule",
+   "WrittenIn": "maintenance rule",
+   "Shape": "entries",
+   "Values": null,
+   "Holds": "ends after given",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "ends {rounds} rounds after its holder is given {status}"
+  },
+  {
    "Word": "concentration",
    "Place": "maintenance rule",
    "WrittenIn": "maintenance rule",
@@ -726,6 +754,38 @@
    "When": null,
    "Bounds": null,
    "Label": "which answer ends the status"
+  },
+  {
+   "Word": "status",
+   "Place": "ends after given",
+   "WrittenIn": "ends after given",
+   "Shape": "text",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": null,
+   "Label": "the id of the status it waits for"
+  },
+  {
+   "Word": "rounds",
+   "Place": "ends after given",
+   "WrittenIn": "ends after given",
+   "Shape": "positive whole number",
+   "Values": null,
+   "Holds": "",
+   "Required": false,
+   "RequiredWith": "",
+   "Narrows": false,
+   "When": null,
+   "Bounds": {
+    "Min": 1,
+    "Max": 1000,
+    "ZeroAllowed": false
+   },
+   "Label": "how many rounds of the world pass once it is given"
   },
   {
    "Word": "heal",

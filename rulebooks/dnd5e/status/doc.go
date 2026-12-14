@@ -39,11 +39,10 @@
 //
 // # Held-back words
 //
-// Three maintenance words are built in the rules and not yet released to
-// sites: ends_after_given, turns_halve_when_given, and rounds_halve_when_given.
-// [Words] lists only released words and values, and [Compile] refuses a
-// held-back word unless its input sets AllowUnreleased.
-// [HeldBackWords] returns the list; releasing a word is deleting its line from it.
+// The turns key of ends_after_given and the word turns_halve_when_given are
+// built in the rules and not released to sites. [Words] lists only released
+// words, keys, and values; [Compile] refuses a held-back form unless its input
+// sets AllowUnreleased. [HeldBackWords] returns the list.
 //
 // The cannot values move, act, notice and speak are released. For notice,
 // sheets answer zero sight and passive Perception, and the encounter
@@ -61,12 +60,12 @@
 // are not words: [Until].Rounds, [Until].Turns and [Until].Save, set on
 // [CompileInput].Until. Each adds one ending to the ones the status writes.
 //
-// With ends_after_given, write status and exactly one of turns and rounds.
-// The holder's turns are counted by the rules. Rounds of world time are counted
-// outside the rules: the round form begins a named count, and
-// rounds_halve_when_given scales only the giver's unnamed round count. The
-// keeper of world time receives begin or scale messages and tells the record
-// when the matching count is up.
+// At a site, ends_after_given takes status and rounds. The whole table also
+// accepts turns instead of rounds. The rules count the holder's turns; world
+// time counts rounds. The round forms are released in the compiler:
+// ends_after_given begins a named count and rounds_halve_when_given scales
+// only the giver's unnamed round count. A server needs a session that wires
+// the begin, scale, and lapse messages before a site can run those words.
 //
 // The README beside this file is the way in: every word, what it compiles to,
 // the stories under testdata/stories, and an order to read the code in. The

@@ -158,8 +158,12 @@ func wordsOf(all bool) *WordsOutput {
 		if !all && isHeldWord(entry.place, entry.word) {
 			continue
 		}
+		label := entry.label
+		if !all && entry.roundsLabel != "" && isHeldWord(entry.holds, wordTurns) {
+			label = entry.roundsLabel
+		}
 		word := Word{
-			Word: entry.word, Place: entry.place, WrittenIn: entry.writtenIn(), Shape: entry.shape, Label: entry.label,
+			Word: entry.word, Place: entry.place, WrittenIn: entry.writtenIn(), Shape: entry.shape, Label: label,
 			Holds: entry.holds, Required: entry.required, RequiredWith: entry.requiredWith, Narrows: entry.word == wordWhen && entry.place == PlaceChange,
 		}
 		if entry.place == PlaceChange {
