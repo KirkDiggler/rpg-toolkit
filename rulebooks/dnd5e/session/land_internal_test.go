@@ -158,6 +158,71 @@ func (s *LandSuite) TestCountWithoutAnApplicationRecordIsRefused() {
 	s.Empty(s.scope.enc.ToData().Lapses)
 }
 
+func (s *LandSuite) countScaleFixture() resolution.StatusRoundCountChange {
+	const application = "test:ten-round-count"
+	s.Require().NoError(s.scope.enc.ArmStatusLapse(&encounter.ArmStatusLapseInput{
+		Member: "fighter", Status: "drunk", Application: application, Rounds: 10,
+	}))
+	return resolution.StatusRoundCountChange{Member: "fighter", ApplicationID: application, Numerator: 1, Denominator: 2, RoundDown: true}
+}
+
+func (s *LandSuite) TestCountScaleThatDoesNotRoundDownRefusesTheList() {
+	scale := s.countScaleFixture()
+	unsupported := scale
+	unsupported.RoundDown = false
+	out := &resolution.Output{StatusRoundCountChanges: []resolution.StatusRoundCountChange{scale, unsupported}}
+	before := s.scope.enc.ToData().Lapses
+	_, err := s.mgr.land(context.Background(), s.scope, out, &landing{Live: s.scope.enc})
+	s.ErrorContains(err, `status round count for "fighter", application "test:ten-round-count": a scale must round down`)
+	s.Equal(before, s.scope.enc.ToData().Lapses, "neither the valid nor the unsupported scale touched the world clock")
+}
+
+func (s *LandSuite) TestCountListIsConsumedAfterOneLanding() {
+	scale := s.countScaleFixture()
+	out := &resolution.Output{StatusRoundCountChanges: []resolution.StatusRoundCountChange{scale}}
+	want := s.scope.enc.ToData().Lapses
+	s.Require().Len(want, 1)
+	want[0].At -= 5
+	l := &landing{Live: s.scope.enc}
+	_, err := s.mgr.land(context.Background(), s.scope, out, l)
+	s.Require().NoError(err)
+	s.Equal(want, s.scope.enc.ToData().Lapses, "the first landing halves ten rounds to five")
+	s.Empty(out.StatusRoundCountChanges, "the applied list has been consumed")
+	_, err = s.mgr.land(context.Background(), s.scope, out, l)
+	s.Require().NoError(err)
+	s.Equal(want, s.scope.enc.ToData().Lapses, "landing the same output again cannot halve five to two")
+}
+
+func (s *LandSuite) TestCountAtANonSiteOriginNamesTheDifferentRefusal() {
+	ctx := context.Background()
+	const member, application = "fighter", "test:non-site-origin"
+	// Have resolution store an addressed record with a spell's origin; the
+	// application id exists, but the origin cannot label a site's timer.
+	compiled, err := compileGrantedStatus(encounter.StatusGrant{ID: "fixture",
+		Status: json.RawMessage(`{"name":"Fixture","maintenance":[{"ends_on":"rest"}],"again":"ignored"}`),
+	})
+	s.Require().NoError(err)
+	data, err := s.mgr.sheetsFor(s.scope).load(ctx, "holder", member)
+	s.Require().NoError(err)
+	enc := s.scope.enc
+	given, err := resolution.GiveStatus(ctx, &resolution.GiveStatusInput{
+		Interaction: s.mgr.resolutionInput(ctx, s.scope, resolutionAsk{Live: enc,
+			Participants: []resolution.Participant{{Character: data}}}),
+		Member: member, Library: compiled.Library, StatusID: compiled.DefinitionID,
+		SourceID: member, Source: *refs.Spells.FogCloud(), ApplicationID: application,
+	})
+	s.Require().NoError(err)
+	l := &landing{Live: enc}
+	_, err = s.mgr.land(ctx, s.scope, given.Resolved, l)
+	s.Require().NoError(err)
+	out := &resolution.Output{StatusRoundCountChanges: []resolution.StatusRoundCountChange{{
+		Member: member, ApplicationID: application, CountName: "coffee", Rounds: 4,
+	}}}
+	_, err = s.mgr.land(ctx, s.scope, out, l)
+	s.ErrorContains(err, `status round count for "fighter", application "test:non-site-origin": record at that application address has no site status origin`)
+	s.Empty(enc.ToData().Lapses)
+}
+
 // TestScaleInBatchCannotWriteBackAnEndedBenefit hands the same grants a
 // state delivers to giveStatuses: the keeper gets a cup, then the receiver
 // gets an unrelated mark. The latter must read the sheet the lapse wrote.

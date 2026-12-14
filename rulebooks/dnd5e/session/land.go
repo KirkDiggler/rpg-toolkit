@@ -5,6 +5,7 @@ package session
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -253,6 +254,7 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 	if err := m.landStatusRoundCounts(ctx, enc, scope, out.StatusRoundCountChanges); err != nil {
 		return nil, unrecorded(err)
 	}
+	out.StatusRoundCountChanges = nil // Consumed, even if this output reaches a second landing.
 
 	// 6. The verb's continuation.
 	if l.Continue != nil {
@@ -285,9 +287,9 @@ func statusCountMayLapse(out *resolution.Output) bool {
 func (m *Manager) landStatusRoundCounts(
 	ctx context.Context, enc *encounter.Encounter, scope *writeScope, changes []resolution.StatusRoundCountChange,
 ) error {
-	// Read the arm labels from the just-saved sheets first. A scale earlier
-	// in the list may end the status that a later arm belongs to. Then hand
-	// the changes to the encounter in the exact order the rules gave them.
+	// Reject unsupported rounding and read the arm labels before changing any
+	// timer. A scale earlier in the list may end the status that a later arm
+	// belongs to. Then apply the changes in the exact order the rules gave them.
 	labels := make([]string, len(changes))
 	for i, change := range changes {
 		if change.Rounds > 0 {
@@ -296,6 +298,8 @@ func (m *Manager) landStatusRoundCounts(
 				return statusRoundCountError(change, err)
 			}
 			labels[i] = label
+		} else if !change.RoundDown {
+			return statusRoundCountError(change, errors.New("a scale must round down"))
 		}
 	}
 	for i, change := range changes {

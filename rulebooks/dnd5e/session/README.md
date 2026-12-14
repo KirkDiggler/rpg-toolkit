@@ -111,7 +111,9 @@ tells each receiver who was given it using the condition address in that
 receiver's resolution answer, not the giver's record or the delivery effects.
 The encounter decides who sees those rows and any endings. Ignored repeats
 don't land or reset anything; a restart is shown to retained receivers and can
-end the benefit on someone left out.
+end the benefit on someone left out. A status listening for a giving by name
+hears a first giving, a giving that starts over, or a giving that holds
+nothing; it does not hear an ignored repeat.
 
 ### A status's count
 
