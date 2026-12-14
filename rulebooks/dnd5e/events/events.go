@@ -833,18 +833,37 @@ type RunEndEvent struct {
 	SubjectID string // whoever the run just ended for
 }
 
-// StatusLapsedEvent is published when the rounds a status was given for have
-// run out.
+// StatusRoundCountChangedEvent is published by a status record on the
+// interaction's bus when one round count begins or is scaled. Nothing in
+// this module consumes it: the party that keeps world time does.
+// For a beginning, the keeper arms the named count for Rounds from now.
+// For a scale, the keeper multiplies the unnamed count's remaining rounds
+// by Numerator over Denominator, rounding down when RoundDown is set, and
+// sends a lapse with Cause at once if nothing remains.
+type StatusRoundCountChangedEvent struct {
+	SubjectID     string // the holder of the record that asks
+	ApplicationID string // the giving the count belongs to
+	CountName     string // the part key for a named count; empty for the giver's count
+	Rounds        int    // the starting length, positive for a beginning only
+	Numerator     int    // the scale's numerator, zero for a beginning
+	Denominator   int    // the scale's denominator, zero for a beginning
+	RoundDown     bool   // whether the scale rounds down
+	Cause         string // for a scale, the id of the status or condition just given
+}
+
+// StatusLapsedEvent is published when a status's count of rounds is up.
 //
 // ONE PER LAPSE, about its holder: every attached effect hears every publish
 // on the interaction's single bus, and answers "is this about me?" by comparing
-// the subject against its own holder. ApplicationID is the one application
-// whose rounds are up, so a holder with two timed statuses loses only the one.
+// the subject against its own holder. ApplicationID and CountName identify
+// the count; empty CountName is the giver's count, not a named count.
 //
 // Nothing in this module publishes it: the party that keeps world time does.
 type StatusLapsedEvent struct {
-	SubjectID     string // the holder whose status lapsed
-	ApplicationID string // the one application whose rounds are up
+	SubjectID     string // the holder whose count lapsed
+	ApplicationID string // the one application whose count is up
+	CountName     string // empty for the giver's count
+	Cause         string // the id echoed from a scale that brought the lapse up early, or empty
 }
 
 // =============================================================================
@@ -1139,8 +1158,11 @@ var (
 	// RunEndTopic provides typed pub/sub for a member's run ending
 	RunEndTopic = events.DefineTypedTopic[RunEndEvent]("dnd5e.run.end")
 
-	// StatusLapsedTopic provides typed pub/sub for a status's rounds running out
+	// StatusLapsedTopic provides typed pub/sub for a status's rounds running out.
 	StatusLapsedTopic = events.DefineTypedTopic[StatusLapsedEvent]("dnd5e.status.lapsed")
+
+	// StatusRoundCountChangedTopic carries round count changes to the keeper of world time.
+	StatusRoundCountChangedTopic = events.DefineTypedTopic[StatusRoundCountChangedEvent]("dnd5e.status.round_count_changed")
 
 	// PatientDefenseActivatedTopic provides typed pub/sub for patient defense activation events
 	PatientDefenseActivatedTopic = events.DefineTypedTopic[PatientDefenseActivatedEvent](

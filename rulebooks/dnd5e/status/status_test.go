@@ -225,7 +225,7 @@ func documents(words []status.Word) map[string]string {
 		}
 		if w.Place == status.PlaceMaintenance && w.Shape == status.ShapeText {
 			rules := `{"` + w.Word + `":"kathys-blessing"}`
-			if w.Word == "turns_halve_when_given" || w.Word == "one_at_a_time" {
+			if w.Word == "turns_halve_when_given" || w.Word == "rounds_halve_when_given" || w.Word == "one_at_a_time" {
 				// Not an ending: it needs one beside it.
 				rules = rule + "," + rules
 			}
@@ -245,6 +245,9 @@ func documents(words []status.Word) map[string]string {
 				example = `{"on":"damaged","ability":"charisma","dc":"half the damage","ends_on":"failure"}`
 			}
 			out[string(w.Place)+" "+w.Word] = base(change, `{"`+w.Word+`":`+example+`}`, again)
+			if w.Word == "ends_after_given" {
+				out["maintenance rule ends_after_given (rounds)"] = base(change, `{"ends_after_given":{"status":"coffee","rounds":4}}`, again)
+			}
 		}
 		if w.Shape == status.ShapeWholeNumber {
 			out[string(w.Place)+" "+w.Word+"=+2"] = base(`{"`+w.Word+`":2}`, rule, again)

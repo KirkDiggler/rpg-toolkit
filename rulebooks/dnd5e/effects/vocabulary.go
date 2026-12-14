@@ -61,6 +61,8 @@ const (
 	factGivenCoordinatorRecord machine.FactName = "given.coordinator_record"
 	// factLapsedApplication is the application a status_lapsed event is about.
 	factLapsedApplication machine.FactName = "lapsed.application"
+	factLapsedCount       machine.FactName = "lapsed.count"
+	factLapsedCause       machine.FactName = "lapsed.cause"
 )
 
 // Bind supplies a fresh closed vocabulary bound to immutable display/origin
@@ -180,13 +182,9 @@ func machineVocabulary() machine.Vocabulary {
 			record, isRecord := e.Condition.(coordinatorRecord)
 			return isRecord && record.IsCoordinatorRecord(), true
 		}},
-		factLapsedApplication: {Kind: machine.KindString, Read: func(frame any) (any, bool) {
-			e, ok := frame.(dndevents.StatusLapsedEvent)
-			if !ok {
-				return nil, false
-			}
-			return e.ApplicationID, true
-		}},
+		factLapsedApplication: lapseFact(func(e dndevents.StatusLapsedEvent) string { return e.ApplicationID }),
+		factLapsedCount:       lapseFact(func(e dndevents.StatusLapsedEvent) string { return e.CountName }),
+		factLapsedCause:       lapseFact(func(e dndevents.StatusLapsedEvent) string { return e.Cause }),
 		FactOpportunity: {Kind: machine.KindBool, Read: func(frame any) (any, bool) {
 			q, err := queryFrom(frame)
 			if err != nil || q.Action == nil {
@@ -245,6 +243,17 @@ func machineVocabulary() machine.Vocabulary {
 			}
 			return e.AttackerID, e.AttackerID != ""
 		}},
+	}}
+}
+
+// lapseFact reads one string from a lapse; an empty count or cause is known.
+func lapseFact(read func(dndevents.StatusLapsedEvent) string) machine.FactSpec {
+	return machine.FactSpec{Kind: machine.KindString, Read: func(frame any) (any, bool) {
+		e, ok := frame.(dndevents.StatusLapsedEvent)
+		if !ok {
+			return nil, false
+		}
+		return read(e), true
 	}}
 }
 

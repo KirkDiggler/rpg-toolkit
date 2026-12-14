@@ -262,8 +262,18 @@ func sayWord(e entry, raw jsontext.Value) (string, error) {
 			return "", err
 		}
 		said := e.label
+		unit := wordTurns
+		if e.holds == PlaceEndsAfterGiven {
+			if _, rounds := fields[wordRounds]; rounds {
+				unit = wordRounds
+				said = e.roundsLabel
+			}
+		}
 		for _, inner := range table {
 			if inner.place != e.holds {
+				continue
+			}
+			if inner.place == PlaceEndsAfterGiven && (inner.word == wordTurns || inner.word == wordRounds) && inner.word != unit {
 				continue
 			}
 			value, ok := fields[inner.word]
@@ -309,15 +319,16 @@ func upperFirst(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// isHalving reports whether a maintenance entry is the turns_halve_when_given
-// rule, which halves a count and does not end the status.
+// isHalving reports whether a maintenance entry halves a count rather than
+// ending the status.
 func isHalving(place Place, raw jsontext.Value) bool {
 	fields, err := allWords.object(raw, "entry", place)
 	if err != nil {
 		return false
 	}
-	_, ok := fields[wordTurnsHalve]
-	return ok
+	_, turns := fields[wordTurnsHalve]
+	_, rounds := fields[wordRoundsHalve]
+	return turns || rounds
 }
 
 // isGroup reports whether a maintenance entry is the one_at_a_time rule, which

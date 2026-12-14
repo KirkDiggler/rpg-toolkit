@@ -18,7 +18,8 @@ import (
 const (
 	// KindUntilEmpty ends after the last linked member actually leaves.
 	KindUntilEmpty generic.KindName = "until_empty"
-	// KindLapse ends the one application whose rounds are up.
+	// KindLapse ends the one application whose giver's rounds are up and can
+	// ask the keeper of world time to halve what is left.
 	KindLapse generic.KindName = "lapse"
 	// KindEndOn supplies explicit holder-event endings independently of concentration.
 	KindEndOn generic.KindName = "end_on"
@@ -145,18 +146,96 @@ func inspectEndOnPart(in *InspectPartInput) (*PartInfo, error) {
 	return inspectEmptyPartState(in.Snapshot)
 }
 
+type lapseParams struct {
+	HalvedBy []string `json:"halved_by"`
+}
+
+// keyHalving records which giving triggered the committed change; it is never
+// the number of rounds left. The keeper of time owns that number.
+const keyHalving = "halving"
+
+func parseLapse(declaration PartDeclaration) (lapseParams, error) {
+	if declaration.OnTerminal != generic.EndApplication {
+		return lapseParams{}, fmt.Errorf("maintenance must end its application")
+	}
+	if len(declaration.Params) == 0 {
+		return lapseParams{}, nil
+	}
+	params, err := decodeParams[lapseParams](jsontext.Value(declaration.Params))
+	if err != nil {
+		return lapseParams{}, err
+	}
+	for i, name := range params.HalvedBy {
+		if strings.TrimSpace(name) == "" {
+			return lapseParams{}, fmt.Errorf("lapse requires the name of each status that halves it")
+		}
+		if slices.Contains(params.HalvedBy[:i], name) {
+			return lapseParams{}, fmt.Errorf("lapse lists %s twice in halved_by", name)
+		}
+	}
+	return params, nil
+}
+
+func validateLapsePart(declaration PartDeclaration) error {
+	_, err := parseLapse(declaration)
+	return err
+}
+
+// lapseFor matches only this application and this count on the holder's beat.
+func lapseFor(application, count string) machine.Guard {
+	return machine.Guard{All: []machine.Guard{
+		{Fact: &machine.FactLeaf{Name: factLapsedApplication, Op: machine.OpEq, Value: machine.StringScalar(application)}},
+		{Fact: &machine.FactLeaf{Name: factLapsedCount, Op: machine.OpEq, Value: machine.StringScalar(count)}},
+	}}
+}
+
 func bindLapsePart(in *BindPartInput) (boundPart, error) {
-	if err := checkUnparameterizedMaintenance(in.Declaration); err != nil {
+	params, err := parseLapse(in.Declaration)
+	if err != nil {
 		return boundPart{}, err
 	}
-	return boundPart{recipe: endPartRecipe(in.Ref, machine.Transition{
-		On: BeatStatusLapsed, About: Holder, To: partStateEnded, Reason: "rounds_passed",
-		When: &machine.Guard{Fact: &machine.FactLeaf{Name: factLapsedApplication, Op: machine.OpEq, Value: machine.StringScalar(in.ApplicationID)}},
-	})}, nil
+	natural := machine.Transition{On: BeatStatusLapsed, About: Holder, To: partStateEnded,
+		Reason: "rounds_passed", When: guardOf(lapseFor(in.ApplicationID, ""))}
+	part := boundPart{recipe: endPartRecipe(in.Ref, natural)}
+	if len(params.HalvedBy) == 0 {
+		return part, nil // the legacy lapse still stores an empty bag
+	}
+	part.recipe.Bag[keyHalving] = ""
+	active := machine.State{}
+	for _, name := range params.HalvedBy {
+		early := lapseFor(in.ApplicationID, "")
+		early.All = append(early.All, machine.Guard{Fact: &machine.FactLeaf{Name: factLapsedCause, Op: machine.OpEq, Value: machine.StringScalar(name)}})
+		active.Transitions = append(active.Transitions,
+			machine.Transition{On: BeatStatusLapsed, About: Holder, To: partStateEnded, Reason: "given_" + name, When: &early},
+			// Re-enter active so each giving notifies Changed, even if the
+			// same name was last given and setting it does not change the bag.
+			machine.Transition{On: BeatConditionGiven, About: Holder, To: partStateActive, When: guardOf(givenAsRecipient(name)),
+				Do: []machine.Act{{Set: &machine.SetAct{Key: keyHalving, Value: machine.StringScalar(name)}}}})
+	}
+	active.Transitions = append(active.Transitions, natural)
+	part.recipe.States[partStateActive] = active
+	part.roundCountChange = func(snapshot generic.Snapshot) (dndevents.StatusRoundCountChangedEvent, bool) {
+		cause, _ := snapshot.Bag[keyHalving].(string)
+		return dndevents.StatusRoundCountChangedEvent{SubjectID: in.HolderID, ApplicationID: in.ApplicationID,
+			Numerator: 1, Denominator: 2, RoundDown: true, Cause: cause}, snapshot.State == partStateActive && cause != ""
+	}
+	return part, nil
 }
 
 func inspectLapsePart(in *InspectPartInput) (*PartInfo, error) {
-	return inspectUntilEmptyPart(in)
+	params, err := parseLapse(in.Declaration)
+	if err != nil {
+		return nil, err
+	}
+	if len(params.HalvedBy) == 0 {
+		return inspectEmptyPartState(in.Snapshot)
+	}
+	cause, ok := in.Snapshot.Bag[keyHalving].(string)
+	if !ok || len(in.Snapshot.Bag) != 1 || (cause != "" && !slices.Contains(params.HalvedBy, cause)) ||
+		(in.Snapshot.State != partStateActive && in.Snapshot.State != partStateEnded) {
+		return nil, fmt.Errorf("lapse requires a known state and a valid last halving")
+	}
+	return &PartInfo{}, nil
 }
 
 func inspectUntilEmptyPart(in *InspectPartInput) (*PartInfo, error) {

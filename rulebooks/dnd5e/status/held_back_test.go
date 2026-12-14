@@ -17,7 +17,7 @@ import (
 
 const heldBackSentence = `status: not a status this engine can run: %s: "%s" is built in the rules and not yet released to sites`
 
-// heldBackCases is each of the two held-back words: a status
+// heldBackCases is the turn-form controls: a status
 // that writes it, where, and what it compiles to below the line.
 func (s *statusSuite) heldBackCases() []struct {
 	name, id, doc, path, word, library string
@@ -120,7 +120,7 @@ func (s *statusSuite) TestAllWordsHoldsTheReleasedTableAndExactlyTheHeldBackMore
 	}
 	s.ElementsMatch([]string{
 		"maintenance rule ends_after_given", "ends after given status", "ends after given turns",
-		"maintenance rule turns_halve_when_given",
+		"maintenance rule turns_halve_when_given", "ends after given rounds", "maintenance rule rounds_halve_when_given",
 	}, moreRows)
 	s.Empty(moreValues)
 }
@@ -140,6 +140,7 @@ func (s *statusSuite) TestTheHeldBackListIsPinnedExactly() {
 	s.Equal([]status.HeldBack{
 		{Place: status.PlaceMaintenance, Word: "ends_after_given"},
 		{Place: status.PlaceMaintenance, Word: "turns_halve_when_given"},
+		{Place: status.PlaceMaintenance, Word: "rounds_halve_when_given"},
 	}, status.HeldBackWords())
 }
 

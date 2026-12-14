@@ -61,6 +61,10 @@ type PartCapabilities struct {
 type BindPartOutput struct {
 	Part         generic.PartInput
 	Capabilities PartCapabilities
+	// RoundCountChange interprets a committed change to this part, if it asks
+	// the keeper of world time to begin or scale a count. It is nil for parts
+	// with no such change and must not be called on attachment or restore.
+	RoundCountChange func(generic.Snapshot) (dndevents.StatusRoundCountChangedEvent, bool)
 }
 
 // DurationInfo is a view of the duration part's sole counter/grace authority.
@@ -71,7 +75,8 @@ type DurationInfo struct {
 
 // AfterGivenInfo is a view of an end_after_given part: whether it has heard its
 // name and started counting, and how many of its holder's turns it has left.
-// While it waits, and once it has ended, it is the zero value.
+// A round count keeps no Remaining here. While it waits, and once it has
+// ended, it is the zero value.
 type AfterGivenInfo struct {
 	Counting  bool
 	Remaining int
@@ -95,7 +100,8 @@ type InspectPartInput struct {
 }
 
 type boundPart struct {
-	recipe machine.Recipe
+	recipe           machine.Recipe
+	roundCountChange func(generic.Snapshot) (dndevents.StatusRoundCountChangedEvent, bool)
 }
 
 // BindPart builds a reusable part without payment, attachment or dice. It refuses
@@ -150,7 +156,8 @@ func BindPart(in *BindPartInput) (*BindPartOutput, error) {
 				Recipe: part.recipe, HolderID: in.HolderID, SourceRef: &origin.Ref,
 				MachineVocabulary: vocabulary.Machine, OutputVocabulary: vocabulary.Outputs,
 			}},
-		Capabilities: description.capabilities,
+		Capabilities:     description.capabilities,
+		RoundCountChange: part.roundCountChange,
 	}, nil
 }
 

@@ -39,10 +39,10 @@
 //
 // # Held-back words
 //
-// Two maintenance words are built in the rules and not yet released to sites:
-// ends_after_given and turns_halve_when_given. [Words] lists only released
-// words and values, and [Compile] refuses a held-back word unless its input
-// sets AllowUnreleased.
+// Three maintenance words are built in the rules and not yet released to
+// sites: ends_after_given, turns_halve_when_given, and rounds_halve_when_given.
+// [Words] lists only released words and values, and [Compile] refuses a
+// held-back word unless its input sets AllowUnreleased.
 // [HeldBackWords] returns the list; releasing a word is deleting its line from it.
 //
 // The cannot values move, act, notice and speak are released. For notice,
@@ -60,6 +60,13 @@
 // Three numbers belong to the one who gives a status, not to the status, and
 // are not words: [Until].Rounds, [Until].Turns and [Until].Save, set on
 // [CompileInput].Until. Each adds one ending to the ones the status writes.
+//
+// With ends_after_given, write status and exactly one of turns and rounds.
+// The holder's turns are counted by the rules. Rounds of world time are counted
+// outside the rules: the round form begins a named count, and
+// rounds_halve_when_given scales only the giver's unnamed round count. The
+// keeper of world time receives begin or scale messages and tells the record
+// when the matching count is up.
 //
 // The README beside this file is the way in: every word, what it compiles to,
 // the stories under testdata/stories, and an order to read the code in. The
