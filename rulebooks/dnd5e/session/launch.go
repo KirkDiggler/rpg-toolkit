@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"iter"
 	"slices"
 	"sort"
 	"strings"
@@ -632,22 +633,33 @@ func gameOf(table dungeonspec.CompiledGameTable) (tableplay.Game, error) {
 func gameStatusesOf(tables []dungeonspec.CompiledGameTable) []encounter.StatusGrant {
 	var out []encounter.StatusGrant
 	seen := map[string]bool{}
-	add := func(id string, block []byte) {
-		if seen[id] {
-			return
+	for _, given := range gameStatusGivings(tables) {
+		if seen[given.Status] {
+			continue
 		}
-		seen[id] = true
-		out = append(out, encounter.StatusGrant{ID: id, Status: slices.Clone(block)})
+		seen[given.Status] = true
+		out = append(out, encounter.StatusGrant{ID: given.Status, Status: slices.Clone(given.Block)})
 	}
-	for _, table := range tables {
-		if written := table.Game.Written; written != nil {
-			for _, effect := range written.On {
-				if effect.Give != nil {
-					add(effect.Give.Status, effect.Give.Block)
+
+	return out
+}
+
+// gameStatusGivings walks each written game's effects once, even when several
+// tables play the same game. Unlike gameStatusesOf, it preserves the giver.
+func gameStatusGivings(tables []dungeonspec.CompiledGameTable) iter.Seq2[string, *dungeonspec.CompiledGive] {
+	return func(yield func(string, *dungeonspec.CompiledGive) bool) {
+		seen := map[string]bool{}
+		for _, table := range tables {
+			game := table.Game
+			if game.Written == nil || seen[game.ID] {
+				continue
+			}
+			seen[game.ID] = true
+			for _, effect := range game.Written.On {
+				if effect.Give != nil && !yield(game.ID, effect.Give) {
+					return
 				}
 			}
 		}
 	}
-
-	return out
 }

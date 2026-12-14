@@ -962,14 +962,13 @@ func dueReceiversOverlap(before, next []encounter.DueStatus) bool {
 	return false
 }
 
-// StatusRefusal is one status a site's line can give that the rules refuse.
+// StatusRefusal is a refusal of a status or of a giving of that status.
 type StatusRefusal struct {
 	// StatusID is the status's id under the site's `statuses:`.
 	StatusID string
-	// Path is where the status is set in the site file: `statuses.<id>`.
+	// Path is `statuses.<id>` or, for a game's giving, `games.<game>.<id>`.
 	Path string
-	// Message is the rules' refusal, which names the place inside the status
-	// (for example `changes[0].when.skill`) and the words allowed there.
+	// Message says what the rules or the site check refuse and why.
 	Message string
 }
 
@@ -1055,7 +1054,11 @@ type CoinsRefusal struct {
 // compiles is then asked about the place each of its `relocate` pieces names:
 // one that is no region of the site (the compiled field's regions) is one more
 // [StatusRefusal] for that status, `when_given[N].relocate: "<text>" is not a
-// region of this site`, in the order written. It also reads every
+// region of this site`, in the order written. If the compiled status is kept
+// by its giver, each prop option or table game that gives it is refused, even
+// when a creature also gives it. A used thing's giver is its user. This check
+// cannot know whether a creature has a stored sheet in a run; play still
+// refuses a kept giving when its giver has no sheet. It also reads every
 // custom item the site carries, on a creature's equipment or on a prop, once
 // per item id, with [magicitems.Compile]; an item the rules refuse is one
 // [ItemRefusal], in item id order. It also asks the rules ([monster.CheckLets])
@@ -1072,16 +1075,20 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 	}
 	out := &CheckContentOutput{}
 	grants := siteStatusGrants(in.Dungeon)
-	// THE STATUSES A GAME GIVES are read by the same check, as a line's are: the
-	// one reading of what a game gives is [gameStatusesOf]. A status a line also
-	// gives is the same status (one id, one body), so the line's stands.
+	// One id has one body, but may have several givers. Keep the first path
+	// for refusals about the body and each giving for refusals about its giver.
 	paths := map[string]string{}
-	for _, given := range gameStatusesOf(in.Dungeon.GameTables) {
-		if _, byLine := grants[given.ID]; byLine {
-			continue
+	sheetless := propStatusGivings(&in.Dungeon.Field)
+	for game, given := range gameStatusGivings(in.Dungeon.GameTables) {
+		id := given.Status
+		path := "games." + game + "." + id
+		if _, known := grants[id]; !known {
+			grants[id] = encounter.StatusGrant{ID: id, Status: given.Block}
+			paths[id] = path
 		}
-		grants[given.ID] = given
-		paths[given.ID] = "games." + gameGiving(in.Dungeon.GameTables, given.ID) + "." + given.ID
+		sheetless[id] = append(sheetless[id], StatusRefusal{StatusID: id, Path: path,
+			Message: fmt.Sprintf("Status %q is kept up by its giver, but the table game %q has no sheet to keep it on. %s",
+				id, game, keptStatusAuthorRemedy)})
 	}
 	pathOf := func(id string) string {
 		if path, ok := paths[id]; ok {
@@ -1119,6 +1126,9 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 				out.Refusals = append(out.Refusals, StatusRefusal{StatusID: id, Path: pathOf(id),
 					Message: fmt.Sprintf("when_given[%d].relocate: %q is not a region of this site", i, act.Text)})
 			}
+		}
+		if compiled.KeptByGiver {
+			out.Refusals = append(out.Refusals, sheetless[id]...)
 		}
 	}
 	out.Coins = siteCoinRefusals(in.Dungeon)
@@ -1211,20 +1221,31 @@ func siteActivations(dungeon *dungeonspec.Compiled) []string {
 	return slices.Sorted(maps.Keys(words))
 }
 
-// gameGiving is the id of the first game that gives the status: the name a
-// refusal's path says. gameStatusesOf finds what is given; this finds who gives it.
-func gameGiving(tables []dungeonspec.CompiledGameTable, status string) string {
-	for _, table := range tables {
-		if written := table.Game.Written; written != nil {
-			for _, effect := range written.On {
-				if effect.Give != nil && effect.Give.Status == status {
-					return table.Game.ID
+const keptStatusAuthorRemedy = "Remove kept_by, or have a creature give it."
+
+// propStatusGivings keeps the prop and option identity that siteStatusGrants
+// loses when it collects bodies by status ID. Both prop shapes carry options.
+func propStatusGivings(field *encounter.FieldInput) map[string][]StatusRefusal {
+	out := map[string][]StatusRefusal{}
+	visit := func(prop string, options []encounter.Option) {
+		for _, option := range options {
+			for _, row := range option.Grants {
+				if given := row.Consequence.ApplyStatus; given != nil {
+					id := given.ID
+					out[id] = append(out[id], StatusRefusal{StatusID: id, Path: "statuses." + id,
+						Message: fmt.Sprintf("Status %q is kept up by its giver, but the prop %q has no sheet to keep it on (its option %q gives it). %s",
+							id, prop, option.ID, keptStatusAuthorRemedy)})
 				}
 			}
 		}
 	}
-
-	return ""
+	for _, prop := range field.Props {
+		visit(prop.ID, prop.Options)
+	}
+	for _, prop := range field.Placed {
+		visit(prop.ID, prop.Options)
+	}
+	return out
 }
 
 // siteStatusGrants is every status any line of the compiled site can give,

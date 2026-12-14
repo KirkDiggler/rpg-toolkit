@@ -6,6 +6,7 @@ package session_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -401,13 +402,31 @@ func TestKeptGivingCarriesOutHealsAndWordsForBoth(t *testing.T) {
 
 func TestKeptGivingFromAPropRefusesWithTheGiverReason(t *testing.T) {
 	play := func(definition string) (keptRun, error) {
-		s := launchKeptRun(t, definition, "speaker", 0, func(sc *scene) {
+		s := launchKeptRun(t, heldStatus, "speaker", 0, func(sc *scene) {
 			prop := offerProp(2, false)
 			line := sc.Monsters[0].Options[0]
 			line.ID, line.Do, line.Say = "read", "You read the tablet.", ""
 			prop.Options = []encounter.Option{line}
 			sc.Field.Props = append(sc.Field.Props, *prop)
 		})
+		// Introduce the bad giving after launch to model a site that changes under a running session.
+		if definition != heldStatus {
+			ctx := context.Background()
+			saved, err := s.encounters.GetEncounter(ctx, "sess")
+			require.NoError(t, err)
+			sites := encounter.DefaultSites()
+			original, err := sites.Site(ctx, &encounter.SiteInput{Hash: saved.SiteHash})
+			require.NoError(t, err)
+			piece := original.Site.Data()
+			i := slices.IndexFunc(piece.Field.Props, func(prop encounter.PropData) bool { return prop.ID == "tablet" })
+			require.NotEqual(t, -1, i)
+			piece.Field.Props[i].Options[0].Grants[0].Consequence.ApplyStatus.Status = json.RawMessage(definition)
+			changed, err := sites.Site(ctx, &encounter.SiteInput{Data: &piece})
+			require.NoError(t, err)
+			require.NotEqual(t, saved.SiteHash, changed.Site.Hash())
+			saved.SiteHash = changed.Site.Hash()
+			require.NoError(t, s.encounters.SaveEncounter(ctx, "sess", saved))
+		}
 		_, err := s.mgr.Interact(context.Background(), &session.InteractInput{Session: "sess", Actor: "alice", Prop: "tablet", OptionID: "read"})
 		return s, err
 	}
@@ -421,21 +440,16 @@ func TestKeptGivingFromAPropRefusesWithTheGiverReason(t *testing.T) {
 }
 
 func TestKeptGivingFromATableRecordsTheGiverReason(t *testing.T) {
-	const keptTipsy = `statuses:
-  tipsy:
-    name: Tipsy
-    kept_by: giver
-    changes: [{ cannot: [move] }]
-    maintenance: [{ ends_on: damaged }]
-    again: ignored
-`
-	s := contestScene(t, []string{
-		"games:\n  ladys-favor:", keptTipsy + "games:\n  ladys-favor:",
-		ladysFavorBody, writtenContestBody,
-		"        purse: \"3 gp\"\n", "        purse: \"1 cp\"\n",
-		"        purse: \"3 gp\"\n", "        purse: \"1 cp\"\n",
-	})
-	_, err := s.play("alice", contestMove, 1)
+	s := contestScene(t, contestSite("tipsy", tipsyBlock))
+	// Introduce the bad giving after launch to model a site that changes under a running session.
+	ctx := context.Background()
+	saved, err := s.encs.GetEncounter(ctx, "sess")
+	require.NoError(t, err)
+	require.Len(t, saved.GameStatuses, 1)
+	require.Equal(t, "tipsy", saved.GameStatuses[0].ID)
+	saved.GameStatuses[0].Status = json.RawMessage(strings.Replace(keptDamaged, `"Held"`, `"Tipsy"`, 1))
+	require.NoError(t, s.encs.SaveEncounter(ctx, "sess", saved))
+	_, err = s.play("alice", contestMove, 1)
 	require.NoError(t, err, "the game runs, and refuses only the giving")
 	require.Zero(t, s.holdsStatus("alice", tipsyName))
 	refusals := recordStepsOf(t, s, tableplay.StepStatusRefused)
