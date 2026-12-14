@@ -54,6 +54,7 @@ func (s *GiveStatusTestSuite) boundary(interaction *Input, in *BoundaryInput) *O
 	interaction.Machine = machine
 	out, err := Resolve(s.ctx, interaction)
 	s.Require().NoError(err)
+	s.Empty(out.StatusRoundCountChanges, "these boundaries do not give a condition or start or scale a count")
 	return out
 }
 

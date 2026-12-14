@@ -37,12 +37,16 @@ func (s *GiveStatusTestSuite) keptStatus(words string) *status.CompileOutput {
 func (s *GiveStatusTestSuite) giveFrom(
 	fixtures *ContestDamageTestSuite, compiled *status.CompileOutput, giver, receiver string, sheets ...Participant,
 ) (*GiveStatusOutput, error) {
-	return GiveStatus(s.ctx, &GiveStatusInput{
+	out, err := GiveStatus(s.ctx, &GiveStatusInput{
 		Interaction: s.interaction(fixtures, sheets...), Member: receiver,
 		Library: compiled.Library, StatusID: compiled.DefinitionID,
 		SourceID: giver, Source: cookRef(), ApplicationID: compiled.DefinitionID + ":" + receiver,
 		WhenGiven: compiled.WhenGiven, Again: compiled.Again,
 	})
+	if err == nil {
+		s.Empty(out.Resolved.StatusRoundCountChanges, "no legacy fixture publishes a count change")
+	}
+	return out, err
 }
 
 // held is what one stored record says of itself: whose it is, its role, and

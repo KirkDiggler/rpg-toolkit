@@ -85,11 +85,15 @@ func (s *GiveStatusTestSuite) interaction(fixtures *ContestDamageTestSuite, part
 func cookRef() core.Ref { return core.Ref{Module: "site", Type: "statuses", ID: "well-fed"} }
 
 func (s *GiveStatusTestSuite) give(interaction *Input, member, application string) (*GiveStatusOutput, error) {
-	return GiveStatus(s.ctx, &GiveStatusInput{
+	out, err := GiveStatus(s.ctx, &GiveStatusInput{
 		Interaction: interaction, Member: member,
 		Library: json.RawMessage(wellFedLibrary), StatusID: "well-fed",
 		SourceID: "cook", Source: cookRef(), ApplicationID: application,
 	})
+	if err == nil {
+		s.Empty(out.Resolved.StatusRoundCountChanges, "Well fed never publishes a count change")
+	}
+	return out, err
 }
 
 func (s *GiveStatusTestSuite) monsterSheet(out *Output, id string) *monster.Data {
