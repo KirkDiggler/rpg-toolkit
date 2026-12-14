@@ -153,7 +153,7 @@ func BindPart(in *BindPartInput) (*BindPartOutput, error) {
 	return &BindPartOutput{
 		Part: generic.PartInput{Key: in.Declaration.Key, OnTerminal: in.Declaration.OnTerminal,
 			Compose: generic.ComposeInput{
-				Recipe: part.recipe, HolderID: in.HolderID, SourceRef: &origin.Ref,
+				Recipe: bindGivingTransitions(part.recipe), HolderID: in.HolderID, SourceRef: &origin.Ref,
 				MachineVocabulary: vocabulary.Machine, OutputVocabulary: vocabulary.Outputs,
 			}},
 		Capabilities:     description.capabilities,

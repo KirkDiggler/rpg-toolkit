@@ -635,6 +635,16 @@ type ConditionAppliedEvent struct {
 	Condition     ConditionBehavior // The condition behavior to apply
 }
 
+// ConditionGivenEvent says a giving was carried out but nothing new was put on
+// the sheet, unlike [ConditionAppliedEvent], which says a condition was put on
+// a sheet. Whoever carries out the giving publishes this event if it applies
+// no condition, or publishes ConditionAppliedEvent for an attachment, never
+// both for the same giving. An ignored giving publishes neither.
+type ConditionGivenEvent struct {
+	MemberID    string // the recipient of the giving
+	ConditionID string // the bare authored status id or rulebook condition ref id
+}
+
 // ConditionRemovedEvent is published when a condition ends.
 //
 // MemberID rather than CharacterID, because both keepers subscribe: every
@@ -1128,6 +1138,9 @@ var (
 
 	// ConditionAppliedTopic provides typed pub/sub for condition applied events
 	ConditionAppliedTopic = events.DefineTypedTopic[ConditionAppliedEvent]("dnd5e.condition.applied")
+
+	// ConditionGivenTopic carries givings that apply no condition.
+	ConditionGivenTopic = events.DefineTypedTopic[ConditionGivenEvent]("dnd5e.condition.given")
 
 	// ConditionRemovedTopic provides typed pub/sub for condition removed events
 	ConditionRemovedTopic = events.DefineTypedTopic[ConditionRemovedEvent]("dnd5e.condition.removed")

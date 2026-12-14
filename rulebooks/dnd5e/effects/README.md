@@ -81,7 +81,7 @@ also a standalone part:
 | `end_on` | No separate output | Yes | Rest, combat-start, combat-end, run-end, turn-start or dropped-to-zero beat, reason and terminal scope |
 | `until_empty` | No separate output | Yes | Actual last-member loss, not empty initial delivery |
 | `lapse` | No separate output | Yes | Ends the giving when the world says its rounds are up |
-| `end_when_given` | No separate output | Yes | Ends when the holder is given a status or condition with a named id; hears only a receiver's record |
+| `end_when_given` | No separate output | Yes | Ends when the holder is given a status or condition with a named id; hears a recipient's giving with or without an attachment, not a coordinator's record |
 | `end_after_given` | No separate output | Yes | Waits for a named status to be given to the holder, then counts a number of the holder's own turns |
 | `end_on_save` | No separate output | Yes | Asks for the holder's saving throw: at the end of each of the holder's turns (the default) or when the holder takes damage (`on`), against a number or 10 or half the damage, the higher (`dc`, `dc_from`), and a success (the default) or a failure ends the giving (`ends_on`); its question carries the part's own cause, never the concentration cause |
 | `seen_as` | Query-only | Yes | Says how the holder is seen: what its body does (`does`, an `activities` id, one at a time) or what is drawn on it (`drawn`, a `visuals` id, stacking); the shape of the id only, no list; no amount, no guard |

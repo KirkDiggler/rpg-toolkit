@@ -51,9 +51,10 @@
 // Beyond the first consumer's parts, the kind table holds the endings a status
 // is written with: lapse, end_when_given, end_after_given and end_on_save, and
 // the benefits disadvantage, hit_point_maximum, initiative_bonus and cannot.
-// A part that listens for a status being given hears only a receiver's record,
-// through one shared guard, so one giving is heard once. end_on_save and
-// concentration cannot roll: each appends a follow-up question for the layer
+// A part that listens for a giving hears either the recipient's application
+// record or an event for a giving that attaches nothing. One shared guard
+// excludes coordinator records. end_on_save and concentration cannot roll:
+// each appends a follow-up question for the layer
 // that published the event to answer. Round counts also belong outside the
 // rules: a part can describe its committed begin or scale change for the
 // record to publish, and only a lapse for its own count ends it. SayPart and
