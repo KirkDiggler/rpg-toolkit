@@ -352,8 +352,16 @@ what to look for, and which story shows it happening.
 7. **A part that listens for a giving.** Open
    [`../effects/end_parts.go`](../effects/end_parts.go) at `bindEndWhenGivenPart`
    and [`../effects/vocabulary.go`](../effects/vocabulary.go) at
-   `givenAsRecipient`. Look for the guard that hears only a recipient's record.
-   Story: [`a_keeper_is_not_given_what_she_keeps.txt`](testdata/stories/a_keeper_is_not_given_what_she_keeps.txt).
+   `givenAsRecipient`. The guard hears a giving to the recipient, not the
+   coordinator's bookkeeping. "Given" means the giving was carried out: a
+   first application, a repeat that starts over, or a status that holds
+   nothing. An ignored repeat is not a giving. For a giving that attaches
+   nothing, the rules listen for `ConditionGivenEvent`; the caller that
+   carries out the giving must publish it with the recipient and the bare id
+   named by the rule. The rules do not publish it themselves.
+   Stories: [`an_antidote_that_holds_nothing_still_cures.txt`](testdata/stories/an_antidote_that_holds_nothing_still_cures.txt),
+   [`a_second_cup_of_coffee_still_held_halves_again.txt`](testdata/stories/a_second_cup_of_coffee_still_held_halves_again.txt),
+   and [`a_keeper_is_not_given_what_she_keeps.txt`](testdata/stories/a_keeper_is_not_given_what_she_keeps.txt).
 8. **A part the machine cannot write.** Open
    [`../effects/end_on_save_part.go`](../effects/end_on_save_part.go) at
    `attachEndOnSave`, then

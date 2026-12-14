@@ -46,18 +46,18 @@ const (
 	BeatRelocated machine.Beat = "relocated"
 	// BeatRunEnd observes a recipient's run ending.
 	BeatRunEnd machine.Beat = "run_end"
-	// BeatConditionGiven observes a condition being given to the entity it is about.
-	BeatConditionGiven machine.Beat = "condition_given"
+	// BeatConditionGiven observes a giving to its recipient, with or without a new condition.
+	BeatConditionGiven                  machine.Beat = "condition_given"
+	beatConditionGivenWithoutAttachment machine.Beat = "condition_given_without_attachment"
 	// BeatStatusLapsed observes the rounds a holder's status was given for running out.
 	BeatStatusLapsed machine.Beat = "status_lapsed"
 
 	// factGivenCondition is which status or condition a condition_given event gave.
 	factGivenCondition machine.FactName = "given.condition"
 	// factGivenCoordinatorRecord is whether the condition a condition_given
-	// event gave is the coordinator's record of a shared giving. A giving of a
-	// status is two records and two events with one name: the coordinator's and
-	// the recipient's. A part that must hear a giving once (it halves a count)
-	// reads this and hears the recipient's.
+	// event carries is the coordinator's record. A shared giving that attaches
+	// conditions can have two records: the coordinator's and the recipient's.
+	// A giving without an attachment is only about its recipient.
 	factGivenCoordinatorRecord machine.FactName = "given.coordinator_record"
 	// factLapsedApplication is the application a status_lapsed event is about.
 	factLapsedApplication machine.FactName = "lapsed.application"
@@ -168,19 +168,26 @@ func machineVocabulary() machine.Vocabulary {
 		factMembersBefore: membershipFact(machine.KindInt, func(e dndevents.ApplicationMembersChangedEvent) any { return e.Before }),
 		factMembersAfter:  membershipFact(machine.KindInt, func(e dndevents.ApplicationMembersChangedEvent) any { return e.After }),
 		factGivenCondition: {Kind: machine.KindString, Read: func(frame any) (any, bool) {
-			e, ok := frame.(dndevents.ConditionAppliedEvent)
-			if !ok {
+			switch e := frame.(type) {
+			case dndevents.ConditionAppliedEvent:
+				return givenIdentity(e)
+			case dndevents.ConditionGivenEvent:
+				return e.ConditionID, e.ConditionID != ""
+			default:
 				return nil, false
 			}
-			return givenIdentity(e)
 		}},
 		factGivenCoordinatorRecord: {Kind: machine.KindBool, Read: func(frame any) (any, bool) {
-			e, ok := frame.(dndevents.ConditionAppliedEvent)
-			if !ok || e.Condition == nil {
-				return nil, false
+			switch e := frame.(type) {
+			case dndevents.ConditionGivenEvent:
+				return false, true
+			case dndevents.ConditionAppliedEvent:
+				if e.Condition != nil {
+					record, isRecord := e.Condition.(coordinatorRecord)
+					return isRecord && record.IsCoordinatorRecord(), true
+				}
 			}
-			record, isRecord := e.Condition.(coordinatorRecord)
-			return isRecord && record.IsCoordinatorRecord(), true
+			return nil, false
 		}},
 		factLapsedApplication: lapseFact(func(e dndevents.StatusLapsedEvent) string { return e.ApplicationID }),
 		factLapsedCount:       lapseFact(func(e dndevents.StatusLapsedEvent) string { return e.CountName }),
@@ -225,6 +232,9 @@ func machineVocabulary() machine.Vocabulary {
 			}
 			return e.Target.GetID(), e.Target.GetID() != ""
 		}, nil),
+		beatConditionGivenWithoutAttachment: typedBeat(dndevents.ConditionGivenTopic, func(e dndevents.ConditionGivenEvent) (string, bool) {
+			return e.MemberID, e.MemberID != ""
+		}, nil),
 		BeatStatusLapsed: typedBeat(dndevents.StatusLapsedTopic, func(e dndevents.StatusLapsedEvent) (string, bool) { return e.SubjectID, e.SubjectID != "" }, nil),
 		BeatDroppedToZero: typedBeat(dndevents.DamageTakenTopic, func(e *dndevents.DamageTakenEvent) (string, bool) {
 			if e == nil || !e.DroppedToZero {
@@ -262,17 +272,31 @@ func lapseFact(read func(dndevents.StatusLapsedEvent) string) machine.FactSpec {
 // does not say is a record of its own giving and counts as one.
 type coordinatorRecord interface{ IsCoordinatorRecord() bool }
 
-// givenAsRecipient is the guard of every part that listens for a giving: the
-// condition named was given, and this event is the recipient's record of it.
-// "Its holder is given X" means its holder is a recipient of X; a giving is
-// two records and two events with one name, and the coordinator's record is
-// the keeper's bookkeeping (it may sit on another member), not a giving to
-// whoever holds it. A part that listens for a giving takes its guard from
-// here, so it cannot forget the rule.
+// givenAsRecipient is the guard of every part that listens for a giving: its
+// holder received the named condition. A coordinator's record is the keeper's
+// bookkeeping, not a giving to whoever holds it. A giving with no attachment
+// is about the recipient and has no coordinator record.
 func givenAsRecipient(name string) machine.Guard {
 	return machine.Guard{All: []machine.Guard{
 		{Fact: &machine.FactLeaf{Name: factGivenCondition, Op: machine.OpEq, Value: machine.StringScalar(name)}},
 		{Fact: &machine.FactLeaf{Name: factGivenCoordinatorRecord, Op: machine.OpEq, Value: machine.BoolScalar(false)}}}}
+}
+
+// bindGivingTransitions gives every logical giving transition a transport
+// twin with exactly the same guard, selector and effect. A machine beat owns
+// one subscription ID, so two topics need two runtime beats for normal
+// rollback and detachment. Only the bound recipe gets the twins.
+func bindGivingTransitions(recipe machine.Recipe) machine.Recipe {
+	for name, state := range recipe.States {
+		for _, transition := range state.Transitions {
+			if transition.On == BeatConditionGiven {
+				transition.On = beatConditionGivenWithoutAttachment
+				state.Transitions = append(state.Transitions, transition)
+			}
+		}
+		recipe.States[name] = state
+	}
+	return recipe
 }
 
 func guardOf(g machine.Guard) *machine.Guard { return &g }
