@@ -86,6 +86,22 @@ its guard is released. Every other exit leaves nothing resident, and the next
 verb pays one load. `Config.Residency` bounds how many copies, and how many
 estimated bytes, a process keeps; nil is the in-process default.
 
+## Giving a status
+
+The session compiles the site's status and asks resolution before landing it.
+The YAML loader accepts `kept_by: giver` on a status. An ordinary status starts
+one application per receiver. For a giver-kept status, one line or state gives
+one application to all its receivers. The session lands that answer once and
+tells each receiver who was given it using the condition address in that
+receiver's resolution answer, not the giver's record or the delivery effects.
+The encounter decides who sees those rows and any endings. Ignored repeats
+don't land or reset anything; a restart is shown to retained receivers and can
+end the benefit on someone left out.
+
+A counted kept giving's lapse belongs to the giver, so it ends the whole
+giving. An ordinary count belongs to the receiver. An item used on oneself
+keeps the member-ended application ID and counts on its user.
+
 ## Save rows in `Acts`
 
 A save stays inside an open cast or activation only when its source is that cast's spell or that activation's ability: compare refs when both are present, otherwise compare exact non-empty names.

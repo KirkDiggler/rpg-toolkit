@@ -24,53 +24,73 @@ import (
 // over; a first giving carries none.
 const startsOverDetail = "starts over"
 
-// givingToTell is the condition-applied result for one giving the rules
-// carried out. It is asked only of a status that holds something: one that
-// holds nothing puts nothing on the sheet, so there is no condition to name
-// and no ending to follow (its when_given words are what it shows).
-//
-// THE NAME is the status's own, as its author wrote it ([status.Compile]); the
-// machinery's name is never told, and a giving with no name fails with a
-// sentence instead of telling an id.
-//
-// THE ADDRESS is what the sheet holds, the holder's entry whose source is the
-// application: for a first giving the effect the rules say landed on the
-// holder; for a second that starts over (which lands nothing new) the entry
-// the holder already carries for this application, read off the holder's own
-// sheet in the cast.
-func givingToTell(
-	name string, g encounter.GrantedStatus, application string,
-	out *resolution.GiveStatusOutput, cast []resolution.Participant,
-) (*encounter.ActivationResult, error) {
-	if name == "" {
-		return nil, fmt.Errorf("status %q for %q has no name to tell, and its id is never told", g.Grant.ID, g.Member)
+// keptGivingToTell uses the receiver's answer alone. Its address is the
+// benefit as held after the give, whether fresh or restarted. The delivery
+// effects are not a telling: they can include the keeper's coordinator or
+// omit a retained receiver altogether.
+func keptGivingToTell(name string, g encounter.GrantedStatus, answer resolution.GiveStatusReceiverOutcome) (*encounter.ActivationResult, error) {
+	result, err := givingResult(name, g, answer.StartedOver)
+	if err != nil {
+		return nil, err
 	}
-	result := encounter.ActivationResult{Kind: encounter.ResultConditionApplied, Name: name}
-	if out.StartedOver {
+	a := answer.Address
+	if a.MemberID == "" || a.ConditionRef == "" || a.SourceID == "" {
+		return nil, fmt.Errorf("status %q for %q: the rules did not supply the kept receiver's address", g.Grant.ID, g.Member)
+	}
+	if a.MemberID != string(g.Member) {
+		return nil, fmt.Errorf("status %q for %q: the kept receiver's address names %q", g.Grant.ID, g.Member, a.MemberID)
+	}
+	result.Address = &encounter.ConditionAddress{
+		MemberID:     g.Member,
+		ConditionKey: encounter.ConditionKey{ConditionRef: a.ConditionRef, SourceID: a.SourceID},
+	}
+	return result, nil
+}
+
+// ordinaryGivingToTell retains the existing telling: the delivered record
+// at the application address, or the one already held when it starts over.
+func ordinaryGivingToTell(
+	name string, g encounter.GrantedStatus, application string, startedOver bool,
+	effects []resolution.ImposedEffect, cast []resolution.Participant,
+) (*encounter.ActivationResult, error) {
+	result, err := givingResult(name, g, startedOver)
+	if err != nil {
+		return nil, err
+	}
+	if startedOver {
 		address, err := heldAddress(cast, g.Member, application)
 		if err != nil {
 			return nil, fmt.Errorf("status %q for %q: %w", g.Grant.ID, g.Member, err)
 		}
 		result.Address = address
-		result.Detail = startsOverDetail
-		return &result, nil
+		return result, nil
 	}
-	for _, effect := range out.Effects {
-		if effect.Kind == resolution.ImposedCondition && effect.RecipientID == string(g.Member) &&
-			effect.Address.SourceID == application {
+	for _, effect := range effects {
+		if effect.Kind == resolution.ImposedCondition && effect.RecipientID == string(g.Member) && effect.Address.SourceID == application {
 			result.Address = &encounter.ConditionAddress{
 				MemberID:     g.Member,
 				ConditionKey: encounter.ConditionKey{ConditionRef: effect.Address.ConditionRef, SourceID: effect.Address.SourceID},
 			}
-			return &result, nil
+			return result, nil
 		}
 	}
 	return nil, fmt.Errorf("status %q for %q: the rules gave it but say nothing landed on them to tell", g.Grant.ID, g.Member)
 }
 
-// heldAddress is the address of the member's entry of one application, read off
-// their sheet in the cast: the entry whose source is the application itself,
-// which is the one the first giving's own result names.
+// givingResult names a held status as authored, never by its internal ID.
+func givingResult(name string, g encounter.GrantedStatus, startedOver bool) (*encounter.ActivationResult, error) {
+	if name == "" {
+		return nil, fmt.Errorf("status %q for %q has no name to tell, and its id is never told", g.Grant.ID, g.Member)
+	}
+	result := &encounter.ActivationResult{Kind: encounter.ResultConditionApplied, Name: name}
+	if startedOver {
+		result.Detail = startsOverDetail
+	}
+	return result, nil
+}
+
+// heldAddress reads an ordinary giving's address from the receiver's
+// pre-giving cast: the entry whose source is the application itself.
 func heldAddress(cast []resolution.Participant, member encounter.MemberID, application string) (*encounter.ConditionAddress, error) {
 	var stored []json.RawMessage
 	for _, p := range cast {
@@ -96,13 +116,11 @@ func heldAddress(cast []resolution.Participant, member encounter.MemberID, appli
 	return nil, errors.New("it started over, but the holder's sheet carries no entry of it to tell")
 }
 
-// tellGivenRecord is a landing's record step for one giving: it tells it
-// through the encounter's own verb after the sheets are saved. A telling the
-// encounter refuses fails the giving's verb: it would mean the session handed
-// in something untrue.
-func tellGivenRecord(given encounter.ActivationResult) func(*encounter.Encounter, concentration) error {
+// tellGivenRecord tells the giving's receivers, at their own addresses and
+// in the encounter's audience, once the sheets are saved.
+func tellGivenRecord(given []encounter.ActivationResult) func(*encounter.Encounter, concentration) error {
 	return func(enc *encounter.Encounter, told concentration) error {
-		if _, err := enc.TellGiven(&encounter.TellGivenInput{Given: []encounter.ActivationResult{given}}); err != nil {
+		if _, err := enc.TellGiven(&encounter.TellGivenInput{Given: given}); err != nil {
 			return err
 		}
 		// What the giving broke (a status it ends by name, kept up by
