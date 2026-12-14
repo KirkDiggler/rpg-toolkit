@@ -14,6 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 )
 
@@ -73,15 +74,15 @@ type GiveStatusInput struct {
 
 	// Again is what giving the status to a member who already holds this
 	// application does: [status.CompileOutput.Again], passed through unchanged.
-	// The zero value and [status.AgainIgnored] do nothing, and answer
-	// [GiveStatusOutput.AlreadyHeld] alone. [status.AgainStartsOver] puts nothing
-	// new on the member either (one application, one set of conditions), but does
-	// every WhenGiven act again, by the same code a first giving uses, and
-	// answers [GiveStatusOutput.AlreadyHeld] and [GiveStatusOutput.StartedOver]
-	// with the list. A standing giver-kept giving is ignored or started over
-	// as a whole, even if only one receiver is named. A changed set is remade;
-	// an unchanged set only repeats the acts. Again is not read for a status
-	// that holds nothing.
+	// The zero value and [status.AgainIgnored] do nothing, publish no giving,
+	// and answer [GiveStatusOutput.AlreadyHeld] alone. [status.AgainStartsOver]
+	// does every WhenGiven act again and answers [GiveStatusOutput.AlreadyHeld]
+	// and [GiveStatusOutput.StartedOver] with the list. A standing giver-kept
+	// giving is ignored or started over as a whole, even for one receiver.
+	// An unchanged set retains its records and publishes one
+	// [dnd5eEvents.ConditionGivenEvent] per receiver after the acts. A changed
+	// set is remade and heard through its applied records instead. Again is
+	// not read for a status that holds nothing.
 	Again status.Again
 
 	// WhenGiven is what the status does when it is given, in order:
@@ -222,7 +223,13 @@ type GiveStatusOutput struct {
 	Receivers []GiveStatusReceiverOutcome
 
 	// AlreadyHeld is true when the single receiver already held this
-	// application ID. The keeper's coordinator is not receipt.
+	// application ID. The keeper's coordinator is not receipt. An ignored
+	// answer (including NotGivenGivingStands in Receivers) publishes no giving.
+	// With StartedOver and no new attachment, the giving is said after its acts
+	// via [dnd5eEvents.ConditionGivenEvent]. First and remade attachments use
+	// [dnd5eEvents.ConditionAppliedEvent] instead. A status that holds nothing
+	// is never AlreadyHeld and says its giving through ConditionGivenEvent
+	// after its acts every time. A refusal says nothing.
 	AlreadyHeld bool
 
 	// StartedOver is true with AlreadyHeld when the status says a second giving
@@ -284,8 +291,9 @@ type GiveStatusOutput struct {
 // back no sheets to save.
 //
 // A single-member status that holds nothing ([GiveStatusInput.HoldsNothing])
-// skips the library, binding and delivery: its acts run at every giving and
-// the member is never already holding it.
+// skips the library, binding and delivery: its acts run at every giving,
+// then it publishes a [dnd5eEvents.ConditionGivenEvent]. The member is never
+// already holding it.
 func GiveStatus(ctx context.Context, in *GiveStatusInput) (*GiveStatusOutput, error) {
 	machine, err := newGiveStatus(in)
 	if err != nil {
@@ -599,6 +607,9 @@ func (m *giveStatusMachine) startOver(cast *Participants, member string) (Step, 
 			return nil, err
 		}
 
+		if err := m.sayGivingWithoutAttachment(ctx, bus, member); err != nil {
+			return nil, err
+		}
 		return Done{Outcome: GiveStatusOutcome{AlreadyHeld: true, StartedOver: true, WhenGiven: done}}, nil
 	}}, nil
 }
@@ -632,8 +643,29 @@ func (m *giveStatusMachine) startHoldingNothing(cast *Participants, member strin
 			return nil, err
 		}
 
+		if err := m.sayGivingWithoutAttachment(ctx, bus, member); err != nil {
+			return nil, err
+		}
 		return Done{Outcome: GiveStatusOutcome{WhenGiven: done}}, nil
 	}}, nil
+}
+
+// sayGivingWithoutAttachment is called only after the giving's acts succeed.
+// Match the rules' reading of a recipient's applied record: a site status's
+// origin ID, otherwise its linked carrier's ref ID. A status that holds
+// nothing has no such record, so its source names it directly.
+func (m *giveStatusMachine) sayGivingWithoutAttachment(ctx context.Context, bus events.EventBus, member string) error {
+	source := m.in.Source
+	id := source.ID
+	if !m.in.HoldsNothing && source != StatusSourceRef(source.ID) {
+		id = refs.Conditions.LinkedEffects().ID
+	}
+	if err := dnd5eEvents.ConditionGivenTopic.On(bus).Publish(ctx, dnd5eEvents.ConditionGivenEvent{
+		MemberID: member, ConditionID: id,
+	}); err != nil {
+		return fmt.Errorf("announce giving %q to %q: %w", id, member, err)
+	}
+	return nil
 }
 
 // runWhenGiven runs each when-given act on the member, in order, and reports

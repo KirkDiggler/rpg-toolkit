@@ -173,12 +173,13 @@ func (s *GiveStatusTestSuite) TestRefusedCoffeeReturnsNoOutputOrCounts() {
 
 func (s *GiveStatusTestSuite) TestWhichCupsAreHeard() {
 	for _, tc := range []struct {
-		name, words                          string
-		firstHeard, alreadyHeld, startedOver bool
+		name, words                           string
+		holdsCoffee, alreadyHeld, startedOver bool
+		secondHeard                           bool
 	}{
-		{name: "again ignored", words: coffeeWords, firstHeard: true, alreadyHeld: true},
-		{name: "again starts over", words: strings.ReplaceAll(coffeeWords, `"ignored"`, `"starts over"`), firstHeard: true, alreadyHeld: true, startedOver: true},
-		{name: "holds nothing", words: `{"name":"Coffee","when_given":[{"heal":1}]}`},
+		{name: "again ignored", words: coffeeWords, holdsCoffee: true, alreadyHeld: true},
+		{name: "again starts over", words: strings.ReplaceAll(coffeeWords, `"ignored"`, `"starts over"`), holdsCoffee: true, alreadyHeld: true, startedOver: true, secondHeard: true},
+		{name: "holds nothing", words: `{"name":"Coffee","when_given":[{"heal":1}]}`, secondHeard: true},
 	} {
 		s.Run(tc.name, func() {
 			fixtures := s.fixtures()
@@ -187,13 +188,9 @@ func (s *GiveStatusTestSuite) TestWhichCupsAreHeard() {
 			first := s.cup(in, compiled, heroID, firstCup)
 			s.False(first.AlreadyHeld)
 			s.Require().Len(first.WhenGiven, 1)
-			if tc.firstHeard {
-				s.Equal([]StatusRoundCountChange{halvedByCup(heroID)}, first.Resolved.StatusRoundCountChanges)
-			} else {
-				s.Empty(first.Resolved.StatusRoundCountChanges)
-			}
+			s.Equal([]StatusRoundCountChange{halvedByCup(heroID)}, first.Resolved.StatusRoundCountChanges)
 			s.followRoundSheets(fixtures, in, first.Resolved)
-			s.Equal(tc.firstHeard, slices.Contains(s.namesOn(s.sheetOr(fixtures, first.Resolved, heroID, fixtures.saver(14))), "Coffee"))
+			s.Equal(tc.holdsCoffee, slices.Contains(s.namesOn(s.sheetOr(fixtures, first.Resolved, heroID, fixtures.saver(14))), "Coffee"))
 
 			second := s.cup(in, compiled, heroID, firstCup)
 			s.Equal(tc.alreadyHeld, second.AlreadyHeld)
@@ -204,7 +201,11 @@ func (s *GiveStatusTestSuite) TestWhichCupsAreHeard() {
 				s.Empty(second.WhenGiven)
 			}
 			s.Empty(second.Effects, "no condition is applied again")
-			s.Empty(second.Resolved.StatusRoundCountChanges)
+			if tc.secondHeard {
+				s.Equal([]StatusRoundCountChange{halvedByCup(heroID)}, second.Resolved.StatusRoundCountChanges)
+			} else {
+				s.Empty(second.Resolved.StatusRoundCountChanges)
+			}
 		})
 	}
 }
