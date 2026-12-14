@@ -148,15 +148,19 @@ Read in this order. Each entry names the file and what it holds.
     |---|---|---|---|
     | `dealing` | a hand is being dealt, before his stake (`Deal`, `moves.go`) | no | no |
     | `dealt` | he is dealt in (`guardDealt`) | yes: he may watch | never told |
-    | `rolled` | his roll under the cup (`guardRolled`) | yes: keep, make, watch | never told |
+    | `rolled` | his roll under the cup (`guardRolled`) | yes: keep, make (a watch is skipped and recorded) | never told |
     | `turn` | the turn has come to him (`playAuthored` at a game with no pieces; before each roll at a game of pieces) | no | yes: the move he makes |
     | `sat` | someone sat down (`tell.go`) | no | no |
     | `caught` | he saw a die turned and his own score beat it (`tellTurn`, `watch.go`) | no | never told: no die is turned |
 
-    A guard whose go is played with no `Teller` is asked nothing and the record says
-    nothing. With a `Teller`, the record keeps `StepMoved` steps, `RecordOnly`
+    A guard whose go is played with no `Teller` is asked nothing, and no line says what
+    his row did or that the default was played; only a fold is recorded, as it is with
+    one (`folded: his go did not end after 20 askings`, `folded: no default move: …`).
+    With a `Teller`, the record keeps `StepMoved` steps, `RecordOnly`
     (`noteMoved`). At a game with no pieces: `skipped <move>: <why>`, `played the
-    default: <move>` and `folded: <why>`; a move his row chose leaves no line. At a game
+    default: <move>`, `folded: <why>` and, for a row that carries a `watch` or a `keep`
+    beside its make (the site check refuses both there), `skipped the watch and the
+    keep: his go has none`; a move his row chose leaves no line. At a game
     of pieces: what his row did (`made <move> on his <pick> die`, `kept`, `watches`), what
     it skipped (`skipped the watch: it is decided before the first roll` at `rolled`,
     `skipped the turn and the keep: nothing is rolled yet` at `dealt`), and `fell back to
@@ -188,7 +192,11 @@ contest is one. It needs no code of its own.
   (`Moment.AsksAt`): his own machine chooses his move. Each asking lands on his
   machine as a fresh `table-turn`, so in a go that takes several moves his machine
   steps once per MOVE (a transition `on: table-turn` fires on every move), as it
-  does once per roll at a game of pieces. A row `make: { <move>: {} }`
+  does once per roll at a game of pieces. Which row his machine's list gives is not
+  the table's choice: every row whose `when` holds is a candidate and one is drawn by
+  weight (100 a row unless written), unless the list says `select: first`, which takes
+  the first row that holds, in the order written, and rolls no die (`mind/behavior`;
+  the rules are in `rulebooks/dnd5e/encounter/dungeonspec/games.md`, section 4). A row `make: { <move>: {} }`
   names a move the game lists that `Play` can make (the empty body is the whole
   row: `pick` and `to` belong to a face-turning move only). It is carried out
   through the one path a player's `Play` uses, after the checks the default runs
@@ -212,10 +220,10 @@ contest is one. It needs no code of its own.
   the record says `folded: his go did not end after 20 askings`.
 - `make` is judged against the game by `CheckAnswer`. The refusals, by name:
   `` `make` drink takes no pick and no faces: it moves no piece ``;
-  `` `make` "sing": game "liars-toast" has no such move to make (it has: drink, bluff) ``;
+  `` `make` "sing": game "liars-toast" has no such move to make (it has: <the game's moves>) ``;
   `` `make` Palm turns a face, and needs a pick and the faces (`pick` and `to`) ``;
   `` `make` names 2 moves; it names exactly one ``;
-  `` `make` bluff is not a move a row can make: it is not made on a turn, so it never ends his go (a row may name: drink) ``.
+  `` `make` second is not a move a row can make: it is not made on a turn, so it never ends his go (a row may name: <the game's moves>) ``, with `second` a placeholder for the move's name.
 - The view lists the game's scores (`scoresOf`), and a hand's result keeps them
   (`closingScores`). Rows read each score by its name (`scoreNumbers`).
 - `checkEffects` refuses an effect that is not `moment: ask_failed` and
