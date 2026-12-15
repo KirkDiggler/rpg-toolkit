@@ -1,0 +1,83 @@
+<!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 409" role="img" aria-label="A held record supplies its display and part text, but an ending carries its reason as a code rather than a sentence.">
+<style>
+svg {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
+  --l1: #0f6b6b; --l1-soft: #dff0ee; --l2: #8a5a00; --l2-soft: #f6ecd6; --l3: #6a3fa0; --l3-soft: #ece4f6;
+  --l4: #3b5a78; --l4-soft: #e3ebf3; --l5-soft: #eef1f3;
+  --stop: #a23a2a;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+    --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+    --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25;
+    --stop: #f0907f; color-scheme: dark;
+  }
+}
+.bg { fill: var(--bg); }
+svg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.band { stroke: none; } .b1 { fill: var(--l1-soft); } .b2 { fill: var(--l2-soft); } .b3 { fill: var(--l3-soft); } .b4 { fill: var(--l4-soft); } .b5 { fill: var(--l5-soft); stroke: var(--line); }
+svg .bandn { font-family: var(--sans); font-size: 17px; font-weight: 600; }
+svg .bandt { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+svg .bandp { fill: var(--muted); font-size: 11.5px; }
+svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--l3); } svg .c4 { fill: var(--l4); } svg .c5 { fill: var(--ink); } svg .cx { fill: var(--stop); } svg .cn { fill: var(--ink); }
+.bx { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.bx.note { stroke-dasharray: 5 3; stroke: var(--l3); }
+.hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
+svg .ttl { font-size: 13px; font-weight: 600; }
+svg .ttl.note { font-style: italic; }
+svg .values { fill: var(--muted); font-size: 10px; }
+svg .ft { fill: var(--muted); }
+svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
+svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
+.sep { stroke: var(--line); stroke-width: 0.6; }
+.e { fill: none; stroke-width: 1.8; } .e1 { stroke: var(--l1); } .e2 { stroke: var(--l2); } .e3 { stroke: var(--l3); } .e4 { stroke: var(--l4); } .ex { stroke: var(--stop); } .en { stroke: var(--ink); stroke-width: 1.3; }
+.dash { stroke-dasharray: 7 5; } .dot { stroke-dasharray: 2 5; stroke-linecap: round; } .name { stroke-dasharray: 5 3; }
+.f1 { fill: var(--l1); } .f2 { fill: var(--l2); } .f3 { fill: var(--l3); } .f4 { fill: var(--l4); } .fx { fill: var(--stop); } .fn { fill: var(--ink); }
+svg .elab { font-family: var(--sans); font-size: 12px; font-weight: 500; }
+.flagc { fill: var(--stop); }
+svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-anchor: middle; }
+</style>
+<rect class="bg" width="100%" height="100%"/>
+<rect class="band b2" x="10" y="20" width="1240" height="224" rx="14"/>
+<text class="bandt c2" x="30" y="50">THE WORDS OF A HELD RECORD</text>
+<rect class="band b5" x="10" y="259" width="1240" height="130" rx="14"/>
+<text class="bandt c5" x="30" y="289">THE ENDING</text>
+<path class="e e4" d="M365 106 C401 106,401 82,430 82"/>
+<circle class="f4" cx="365" cy="106" r="3.2"/>
+<polygon class="f4" points="437,82 430,78 430,86"/>
+<rect class="bx" x="30" y="68" width="335" height="116" rx="6"/>
+<path class="hd h2" d="M30 96 V74 a6 6 0 0 1 6 -6 H359 a6 6 0 0 1 6 6 V96 Z"/>
+<text class="ttl" x="42" y="87">conditions.DescribeConditionOutput</text>
+<text class="fn" x="42" y="110">Display</text><text class="ft" x="147" y="110">Display</text>
+<line class="sep" x1="30" y1="116" x2="365" y2="116"/>
+<text class="fn" x="42" y="130">Does</text><text class="ft" x="147" y="130">[]string</text>
+<line class="sep" x1="30" y1="136" x2="365" y2="136"/>
+<text class="fn" x="42" y="150">Ends</text><text class="ft" x="147" y="150">[]string</text>
+<line class="sep" x1="30" y1="156" x2="365" y2="156"/>
+<text class="fn" x="42" y="170">Left</text><text class="ft" x="147" y="170">[]string</text>
+<rect class="bx" x="437" y="68" width="250" height="96" rx="6"/>
+<path class="hd h2" d="M437 96 V74 a6 6 0 0 1 6 -6 H681 a6 6 0 0 1 6 6 V96 Z"/>
+<text class="ttl" x="449" y="87">conditions.Display</text>
+<text class="fn" x="449" y="110">Name</text><text class="ft" x="538" y="110">string</text>
+<line class="sep" x1="437" y1="116" x2="687" y2="116"/>
+<text class="fn" x="449" y="130">Detail</text><text class="ft" x="538" y="130">string</text>
+<line class="sep" x1="437" y1="136" x2="687" y2="136"/>
+<text class="fn" x="449" y="150">Keeper</text><text class="ft" x="538" y="150">string</text>
+<rect class="bx" x="764" y="68" width="450" height="96" rx="6"/>
+<path class="hd h2" d="M764 96 V74 a6 6 0 0 1 6 -6 H1208 a6 6 0 0 1 6 6 V96 Z"/>
+<text class="ttl" x="776" y="87">effects.SayPartOutput</text>
+<text class="fn" x="776" y="110">Does</text><text class="ft" x="865" y="110">string</text>
+<line class="sep" x1="764" y1="116" x2="1214" y2="116"/>
+<text class="fn" x="776" y="130">Ends</text><text class="ft" x="865" y="130">string</text>
+<line class="sep" x1="764" y1="136" x2="1214" y2="136"/>
+<text class="fn" x="776" y="150">Left</text><text class="ft" x="865" y="150">string</text>
+<rect class="bx note" x="30" y="307" width="1184" height="56" rx="6"/>
+<path class="hd h5" d="M30 335 V313 a6 6 0 0 1 6 -6 H1208 a6 6 0 0 1 6 6 V335 Z"/>
+<text class="ttl note" x="42" y="326">Reason passed upward</text>
+<text class="fn" x="42" y="349">Reason</text><text class="ft" x="155" y="349">e.g. given_antidote; the rules can say it in words, but production does not call that renderer</text>
+<circle class="flagc" cx="1200" cy="345" r="8.5"/><text class="flagt" x="1200" y="349">1</text>
+</svg>

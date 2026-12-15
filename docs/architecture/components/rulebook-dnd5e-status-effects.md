@@ -2,7 +2,7 @@
 name: rulebooks/dnd5e statuses and effects
 description: What statuses are for, the parts they are made of, who keeps a giving, and which clock ends it
 updated: 2026-12-16
-confidence: first half checked against Go declarations and cited code or tests; from “Hearing a giving” onward retained without updating
+confidence: drawings read from Go declarations; behavior is cited in the proof tables
 ---
 
 # Statuses and effects
@@ -27,7 +27,7 @@ KirkDiggler, 10 December 2026:
 
 > conditions are what we want to be a composition of effects long term.
 
-- **Holds:** Blessed, Baned and Poisoned use lists of the same parts a site can use, while Raging builds its own recipe for the shared effects composer.
+- **Holds:** Blessed, Baned and Poisoned use lists of the same parts a site can use, while Raging builds its own recipe for the shared effects package that assembles recipes into running parts.
 - **Falls short:** Thirty-seven other named entries in the registry are written directly in Go, alongside the generic entry for authored records; reserved IDs with no implementation are not included in those counts.
 
 > a status effect could carry an animation with it so as long as the effect is active, the animation plays
@@ -192,7 +192,7 @@ Of the standard refs, only `poisoned` and `prone` have definitions. The others a
 
 ## One giving, two records
 
-A **giving** is one status given once. It has two kinds of record:
+A **giving** is one status given once. A giving that leaves something on the sheets has two kinds of record:
 
 - **The giving's own record** carries what ends the giving, such as a rest, a count, or a saving throw. There is one per giving. The code calls it the *coordinator*.
 - **A receiver's record** carries what the status changes for that receiver. There is one per receiver. The code calls it the *recipient*.
@@ -229,7 +229,7 @@ A giving that adds nothing to a sheet can still count as given, including a rest
 | A giving links one keeper record to receiver records; one keeper-kept request answers each receiver. | `conditions/linked_data.go:LinkedRole`; `resolution/give_status.go:GiveStatusInput`, `GiveStatusOutput` |
 | `LinkedCoordinator` owns the shared lifetime, one per giving. | `conditions/linked_data.go:LinkedCoordinator`; `conditions/application.go:CreateApplication` |
 | `LinkedRecipient` owns the receiver's local parts and links to the coordinator. | `conditions/linked_data.go:LinkedRecipient`; `conditions/application.go:CreateRecipient` |
-| Ordinary site givings put both records on the receiver. | `status/compile.go:library`; `conditions/definition_bind.go:BindDefinition` |
+| When an ordinary site giving leaves records, both go on the receiver. | `status/compile.go:library`; `conditions/definition_bind.go:BindDefinition` |
 | Kept site givings put the coordinator on the giver and the benefits on the receivers. | `TestCompileWithKeptByGiverPutsTheGivingOnItsUser`; `TestAKeptStatusReadsItsKeeperAndTheKeeperHoldsItsEndings` |
 | The session asks once for a kept giving even for one receiver. | `session/statuses.go:giveStatusGroup`, `askStatus`; `resolution/give_status.go:GiveStatusInput.Members` |
 | A kept application ID includes the session, status ID and giver. | `session/statuses.go:keptStatusApplicationID` |
@@ -276,14 +276,14 @@ A giving that adds nothing to a sheet can still count as given, including a rest
 | **Beat** | A named event a part can react to, such as a rest or a turn end. |
 | **Fact** | A value a guard can read, such as the ID of the status just given. |
 | **Guard** | A test for whether a transition or output applies. |
-| **Giving (application)** | One status given once, stored as its own record and a record for each receiver. |
+| **Giving (application)** | One status given once. If it leaves records, it has its own record and one for each receiver. |
 | **Coordinator** | The giving's own record. |
 | **Recipient** | A receiver's record. |
 | **Keeper** | The member whose sheet holds the giving's own record. |
 | **Group** | A name that lets a keeper replace their standing giving with another of the same group. |
 | **Seen as** | What the last applicable held status says the body does, plus what is drawn on it, each overlay once. |
 | **Held-back word** | A word or value the rules implement but do not allow at sites. |
-| **Follow-up** | A question a part appends to an event for its publisher to answer, such as a saving throw. |
+| **Follow-up** | A question a part appends to an event for resolution to answer, such as a saving throw or a concentration contest. |
 
 <details><summary>Proof: 19 claims</summary>
 
@@ -356,214 +356,223 @@ The round words can work together. `ends_after_given` starts a named count the f
 
 </details>
 
-## Hearing a giving
+## What counts as given
 
-A status can wait for another status to be given: `ends_when_given`,
-`ends_after_given` and `turns_halve_when_given` all listen on the `condition_given`
-beat. The beat fires from `ConditionAppliedEvent`, and a fact, `given.condition`,
-carries the id of what was given. For a status a site wrote, the id is the one on
-the record's origin; for a condition of the rules, it is the id of its ref.
+![A giving counts for its receiver whether it attaches a record or not, but ignoring or refusing a giving sends no event for it.](../drawings/what-counts-as-given.svg)
 
-One giving raises one event **per record**: first for the giving's own record,
-then for each receiver's record. A part that counted both would count a giving
-twice. The rule is that **"given" means being a recipient**: a part hears a giving
-once, from the receiver's record. The guard that says so is written once, as
-`givenAsRecipient` in `effects/vocabulary.go`, and every part that listens for a
-giving takes its guard from there, so a new listener cannot forget it. A keeper is
-not given what she keeps up: her own record's event is about her, but it is the
-giving's own record, so it is not heard. The story
-[`a_keeper_is_not_given_what_she_keeps.txt`](../../../rulebooks/dnd5e/status/testdata/stories/a_keeper_is_not_given_what_she_keeps.txt)
-shows Kathy staying Cursed while she keeps the blessing up for Alice, and the
-curse lifting when Bob gives it to her.
+**Key.** Slate lines leave headers to show how each event becomes a beat. Both beats check that the named thing was given to this holder, not just that the holder keeps the giving's own record.
 
-A part also hears only what is given after it is held, and only its own holder's
-givings.
+The author can write `ends_when_given` to end a status, `ends_after_given` to start a count, or `rounds_halve_when_given` to halve the rounds left when the holder is given the named thing. Both beats make the same check, whether a record lands on the sheet or not. A part that is not attached yet cannot react to an earlier giving.
 
-## A save at a turn's end
+<details><summary>Proof: 20 claims</summary>
 
-Diagram 4 follows one saving throw: the giver's save, a status that its holder may
-throw off with a constitution save at the end of each of its turns, where a success
-ends it. A status's own `save_when` may instead ask when its holder takes damage and may
-end on a failure; this section follows the giver's case, which is the part's default.
+| Claim | Proof |
+|---|---|
+| A giving can count without attaching a record. | `events/events.go:ConditionGivenEvent`; `TestEachAntidoteThatHoldsNothingCuresPoisoned` (no applied effect, but the cure reacts to the giving) |
+| Applying a record maps to `condition_given`. | `effects/vocabulary.go:machineVocabulary`, `BeatConditionGiven` |
+| The attached record's target is the event subject. | `effects/vocabulary.go:machineVocabulary` (ConditionAppliedTopic) |
+| The attached ID comes from the site status's original ref, or from the rulebook condition's own ref. | `effects/end_parts.go:givenIdentity` |
+| A giving without attachment maps to `condition_given_without_attachment`. | `effects/vocabulary.go:machineVocabulary`, `beatConditionGivenWithoutAttachment` |
+| The attachment-free beat is about the receiver. | `events/events.go:ConditionGivenEvent`; `effects/vocabulary.go:machineVocabulary` |
+| The attachment-free event already carries the bare ID. | `events/events.go:ConditionGivenEvent.ConditionID`; `effects/vocabulary.go:machineVocabulary` |
+| The guard matches the named ID and the holder selector limits the subject. | `effects/vocabulary.go:givenAsRecipient`, `typedBeat`; `TestAnAntidoteOnSomeoneElseDoesNotCureTheHolder` |
+| The giving's own record is not a match. | `TestAGivenPartIsNotEndedByTheCoordinatorsRecordOfTheNamedThing` |
+| The two beats use the same guard and transition. | `effects/vocabulary.go:bindGivingTransitions` |
+| The first attachment counts as given to its receiver. | `TestTheSameHeldAntidoteNameIsHeardFreshAndAgain`; `resolution/give_status.go:deliverApplication` |
+| A same-set restart counts once per receiver without another attachment. | `TestKeptCoffeeSameSetIsHeardOncePerReceiver`; `resolution/give_status_group.go:finishGroup` |
+| A kept giving restarted with a changed set applies records for retained and added receivers. | `resolution/give_status_group.go:startKeptGiving`, `finishGroup`; `resolution/give_status.go:deliverApplication`; `TestKeptCoffeeChangedSetIsHeardOnceByRetainedReceiverAndNewcomer` |
+| Resolution publishes a hold-nothing giving after the acts it runs, before the caller carries out any acts handed back to it. | `resolution/give_status.go:startHoldingNothing`, `runWhenGiven`, `WhenGivenDone.ForCaller`; `TestGivingWithoutAnAttachmentIsHeardAfterTheHeal` (heal before the ending it triggers) |
+| An ignored repeat sends neither giving event. | `TestKeptCoffeeThatStandsIsNotHeardByAnyone`; `resolution/give_status.go:GiveStatusOutput` |
+| A giving refused before delivery sends no giving event; a kept restart refused for an absent participant returns an error and nil output. | `resolution/give_status.go:GiveStatusOutput`, `GiveStatus`; `resolution/give_status_group.go:bindGroup`, `admitStatusReceiver`, `startGroup`; `TestRefusedKeptRestartHandsBackNoGivings` (error and nil output only) |
+| A matching giving can remove a status, arm a named count or halve the giving's own count. | `TestEachAntidoteThatHoldsNothingCuresPoisoned`; `TestCoffeeThatHoldsNothingStartsTheNamedCount`; `TestCoffeeRoundsR2HalvesSevenRemainingRounds` |
+| A part does not react to a giving before it is attached. | `TestAPartDoesNotHearWhatWasGivenBeforeItWasAttached` |
+| The first half's two-record description applies when the giving leaves records; the glossary follows it. | `resolution/give_status.go:GiveStatusOutput`; `TestAStatusThatHoldsNothingIsGivenEveryTime` |
+| The authored words select removal, delayed count and round halving. | `status/words.go:wordEndsWhenGiven`, `wordEndsAfterGiven`, `wordRoundsHalve`; `status/compile.go` |
 
-```mermaid
-sequenceDiagram
-    participant X as Resolution boundary
-    participant B as Event bus
-    participant D as The duration part
-    participant Q as The end_on_save part
-    participant V as The saving throw
-    participant T as ApplicationBinding
+</details>
 
-    X->>B: the turn ends (TurnEndTopic)
-    B->>D: beat turn_end, about the holder: the count goes down
-    X->>B: the turn's checks (TurnEndChecksTopic, no follow-ups yet)
-    B->>Q: about the holder: append one FollowUp
-    Q-->>X: FollowUp (saver, ability, difficulty, OnSuccess names the owner, reason "saved")
-    X->>V: roll the saving throw (requestSave)
-    V->>B: SavingThrowChain gathers held advantage and disadvantage parts
-    V-->>X: success or failure
-    X->>B: on a success, remove the owner (reason "saved")
-    B->>T: the giving ends
-```
+## A save asked by a status
 
-Notice the order. A turn's end is published first, so a count of turns runs before
-anything is asked; when the count reaches its last turn the giving ends and the
-saving part is gone before it could ask. Then the checks topic is published with
-an empty list, and a held part appends its question to it. The question is data:
-a saver, an ability, a difficulty and what each answer does. The part never rolls.
-`boundaryMachine.turnEndChecks` in `resolution/boundary_checks.go` refuses a
-malformed question before anything rolls, then rolls each question in the order
-asked through `requestSave`, which makes a real saving throw. That roll folds the
-saving-throw chain, so a disadvantage held by the saver changes it, as it does any
-other saving throw. The answer the roll gives publishes the removal that answer
-names, if it names one. For the giver's save a success names the owner and a failure
-names nothing; a status's `save_when` may say the reverse.
+![Parts ask and resolution rolls; a hit-based status asks only on positive damage that does not drop its holder to zero.](../drawings/a-save-asked-by-a-status.svg)
 
-The bench the stories use does not roll a real saving throw: it rolls the die a
-story gives and removes, and says so in a closing line.
+**Key.** Solid slate heading lines follow the session input to the event, the question to an ordinary save or a concentration contest, the verdict to any removal, and the result to the report. Solid lines from `FollowUps` point to the question those fields carry. Labeled dashed lines leave the part headings to show who appends the question, not who rolls. **1:** A save asked on the damage path does not pause for a reaction.
 
-## A save on a hit
+The `end_on_save` part appends the question; it never rolls. It can ask at the end of its holder's turn or when a hit deals positive damage to its holder without dropping them to zero. It gives the roll its own cause and says which answer ends its record. The difficulty is either authored or, on damage, the higher of 10 and half the damage. If the turn count ends the giving first, the ended part cannot ask.
 
-A hit works the same way with a different event. The resolution publishes the
-damage as a pointer event (`DamageTakenTopic`), and a held part appends its
-question to it: the `concentration` part, or an `end_on_save` part set to ask when
-its holder takes damage. `runFollowUps` in `resolution/damagetaken.go` then answers
-each question in the order asked.
+The encounter records ordinary saves, passed or failed, for the saver and those who can see them. The session does not change that audience: with shared view, party members can also read save rows their friends were told. A standalone save reads as its own row; a save with a matching source can fold into an open cast or activation. Concentration has its own report: a successful check or a break, with the failed roll if there was one.
 
-Which path a question takes is decided by its **cause**, the reason written on
-the question when it is asked (`events.SaveCause`), and by nothing else:
+<details><summary>Proof: 20 claims</summary>
 
-- **A concentration question** (its cause's trigger is concentration) is rolled
-  as a contest (`followUpContest`). A failure removes the giving's owner. A save
-  that is made is told to players as a concentration check, and a failed one as
-  a concentration break (`checksFrom` and `isConcentration` in
-  `resolution/concentration.go`).
-- **Any other question** is rolled by the same code a turn's end uses
-  (`answerSave` in `resolution/boundary_checks.go`): a real saving throw, then the
-  removal the answer names, on a success or on a failure. Its roll stays on the
-  hit's outcome and is not told as concentration, whether or not the saver also
-  concentrates on something.
+| Claim | Proof |
+|---|---|
+| Session supplies a roller on the strike and boundary paths. | `session/attack.go` (StrikeInput); `session/announcer.go` (BoundaryInput); `TestATurnEndThatAsksForASaveDoesNotRefuseTheVerb` |
+| Damage delivery publishes DamageTakenEvent and the boundary publishes TurnEndChecksEvent. | `resolution/damagetaken.go:reportDamage`; `resolution/boundary_checks.go:turnEndChecks` |
+| Both events carry FollowUps to be filled by subscribers. | `events/damage_taken.go:DamageTakenEvent.FollowUps`; `events/events.go:TurnEndChecksEvent.FollowUps` |
+| End-on-save asks for the holder, without rolling. | `effects/end_on_save_part.go:attachEndOnSave`; `TestAnotherMembersTurnEndRollsNothingForAlice` |
+| The damage-triggered part asks only on positive damage to its holder that does not drop them to zero; the turn-triggered part asks at its holder's turn end. | `effects/end_on_save_part.go:attachEndOnSave`; `TestAHitBasedEndOnSavePartAsksOnlyAboutItsHoldersLandedHits`; `TestAnEndOnSavePartDoesNotAskAtAnotherMembersTurnEnd` |
+| A number or the higher of 10 and half damage supplies the DC. | `effects/end_on_save_part.go:endOnSaveParams`, `attachEndOnSave` |
+| The question names the part's cause and records the answer that removes the giving's own record. | `effects/end_on_save_part.go:attachEndOnSave`; `effects/save_question.go:askForSave`; `TestAHitThatAsksForASaveEndsDazedWhenTheDieFailsAndIsToldOnce` (ending and reason) |
+| Resolution passes the caller's roller to the save and answers from the result. | `resolution/boundary_checks.go:answerSave`; `resolution/damagetaken.go:runFollowUps`; `TestASaveAskedWithNoRollerIsRefusedNamingTheSaver` |
+| The turn count can end the giving before its attached save part asks. | `resolution/boundary.go:boundaryMachine.at`; `TestStoryTheCountRunsOutFirst` |
+| Damage follow-up saves do not pause for reactions. | `resolution/damagetaken.go:runFollowUps`; `resolution/boundary_checks.go:answerSave` |
+| On an open encounter, session passes the ordinary rolls awaiting report to TellSaved; a hit or turn-end save can appear as its own row. | `session/land.go:tellSaved`; `TestDamageSaveRows`; `TestTurnEndSaveRows` |
+| TellSaved records passes and failures for the saver and those who see them. | `encounter/outcome.go:Encounter.TellSaved`; `TestTellSavedTellsAPassedSave`; `TestTellSavedTellsAFailedSave`; `TestTellSavedWithholdsASaveAcrossTheWall` |
+| Shared view lets the party read friends' save rows without changing the recorded audience. | `encounter/sharing.go:Sharing`; `session/sharing.go:sharingParty.storyFor`; `session/acts_read.go:Manager.Acts`, `commitActs`; `TestTurnEndSaveRows`; `TestDamageSaveRows` |
+| A standalone saved beat folds to SaveResult; an open cast or activation can absorb a save with the same source. | `session/act_family.go:savedPiece`; `TestDamageSaveRows` (independent row) |
+| Concentration does not enter Saved; checks and breaks are told to the encounter. | `TestSavedExcludesConcentrationOnTheSameHit`; `encounter/cast.go:prepareConcentrationChecks`, `prepareConcentrationBreaks` |
+| A rolled concentration failure is part of its break, but a break need not include a roll. | `TestOneHitReadsStruckSavedEndedRemoved`; `TestAnUngatedBreakAppendsNoSavedBeat` |
+| A follow-up is a question appended to the event; resolution answers it with a save or, for concentration, a contest. | `events/damage_taken.go:FollowUp`; `resolution/damagetaken.go:runFollowUps`; `resolution/boundary_checks.go:rollCheck` |
+| The verdict selects the removal address and reason already on the matching consequence, if it names one. | `resolution/save.go:SaveOutcome`; `resolution/boundary_checks.go:answerSave`; `resolution/damagetaken.go:ConditionRemoval` |
+| The part's parameters specify timing, ability, difficulty and ending verdict. | `effects/end_on_save_part.go:endOnSaveParams`; `attachEndOnSave` |
+| Concentration appends a question on positive damage to the maintainer without a drop to zero. Resolution routes that cause to a contest, using the supplied roller. | `effects/concentration_part.go:concentrationParams`, `attachConcentration`; `resolution/damagetaken.go:runFollowUps`, `followUpContest` |
 
-So a keeper who sings and concentrates is asked two saves by one hit, each
-answered for its own status. This assumes the part that asks marks its question
-truthfully: the `concentration` part marks every question it asks as
-concentration, whichever ability it asks for, and no other part does.
+</details>
 
-Two things stop here. A roll that is not concentration is kept and not told to
-players. A status that a hit's save ends is removed from the sheets, and a
-strike's outcome carries no list of what ended, so that ending is not told
-either.
+## What a status takes away, and who asks
+
+![Four sheet answers feed the encounter's move, act and speech checks and keep an unnoticing listener from catching a line.](../drawings/what-a-status-takes-away.svg)
+
+**Key.** One lane per answer: labeled dashed lines from rows show which check reads that field and what the check refuses, stays or withholds. `values` boxes show the error fields in the tested example; the sentence below is what the player is told. *Move* takes away moving by choice, not being pushed or carried; *act* takes away actions, bonus actions and reactions, not movement; *speak* takes away saying or answering a line; *notice* takes away seeing and hearing what happens around the holder. The move check refuses a step or a cast whose landing would move its own caster; a driven member's walk instead stays put and ends its turn or share of the round.
+
+The four typed refusals cover moving, acting, speaking, and answering. Answering uses the addressee's **speak** answer; it is not the refusal for **notice**. Notice changes what the sheet and encounter let the creature perceive rather than returning a `CannotNoticeError`.
+
+<details><summary>Proof: 9 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| Move, act, speak and notice have distinct meanings and the listed values. | `effects/cannot.go:Taken`, `TakenMove`, `TakenAct`, `TakenSpeak`, `TakenNotice` |
+| Both sheets expose the four answers through the encounter's sheet facts. | `character/character.go:Character.CannotMove`, `CannotAct`, `CannotSpeak`, `CannotNotice`; `monster/monster.go:Monster.CannotMove`, `CannotAct`, `CannotSpeak`, `CannotNotice`; `session/sheets.go:sheetSeam.readFacts` |
+| A held player's step is refused, as is a cast whose landing would move its own held caster. A driven member's walk stays put instead, without error or charge. | `encounter/step.go:Encounter.Step`; `encounter/cannotmove.go:Encounter.refuseHeldCaster`, `stayHeld`; `encounter/clocks.go`; `TestAHeldPlayerCannotWalk`; `TestAHeldCasterIsNotCarriedOffByTheirOwnCast`; `TestAHeldMonstersOwnWalkDoesNotHappenAndTheRoundGoesOn` |
+| Unlock, Loot and Interact check acting before paying and can report a named hold. | `encounter/doorverbs.go:Encounter.Unlock`; `encounter/loot.go:Encounter.Loot`; `encounter/interact.go:Encounter.Interact`; `encounter/cannotmove.go:Encounter.refuseCannotAct`; `TestAsleepUnlockLootAndInteractionAreRefused` |
+| For a line to another creature, the speech door checks the speaker's and then the addressee's speech holds, with distinct refusals. | `encounter/option.go:Encounter.Speak`; `encounter/interaction_hold.go:Encounter.lineSite`; `TestAsleepRolledLineCannotSpeakBeforeCannotAct`; `TestAsleepGuardCannotAnswerAndIsNotOffered` |
+| A speech or reply refusal is not a notice refusal. | `encounter/interaction_hold.go:Encounter.lineSite`; `TestCannotNoticeGuardHailAndWitnessPinsControls` |
+| While unable to notice, the sheet's sight range and passive perception are zero; the holder is not a perceiving listener to a spoken line. | `TestCannotNoticeMasksBothSensesOnlyWhileHeld`; `encounter/utterance.go:Encounter.perceive`; `TestCannotNoticeGuardMissesAnOverheardLine` |
+| Encounter hold refusals translate to session errors with the hold names. | `session/read.go:translate`; `session/errors.go:CannotMoveError`, `CannotActError`, `CannotSpeakError`, `CannotAnswerError` |
+| The four example refusals use the subject, hold names and sentences asserted by the session tests. The driven Held example is a stayed beat, not one of those errors. | `session/hold_status_test.go:HoldStatusSuite.requireHeld`; `session/cannot_act_speak_test.go:assertCannotAct`; `TestAHeldPlayerCannotWalk`; `TestAsleepUnlockLootAndInteractionAreRefused`; `TestAsleepRolledLineCannotSpeakBeforeCannotAct`; `TestAsleepGuardCannotAnswerAndIsNotOffered`; `TestAHeldMonstersOwnWalkDoesNotHappenAndTheRoundGoesOn` |
+
+</details>
+
+## Where an ending is told
+
+![A reported status ending carries its name and reason; endings from a first-admission long rest are not told.](../drawings/where-an-ending-is-told.svg)
+
+**Key.** Slate lines from field rows point to the shape the field holds. A giving can return an ending in its resolved output. A strike's on-hit condition or a contest can carry an explicit removal in `Imposed`; an ending the interaction only caused goes in the enclosing `Output.Ended`. The boundary carries its own `Ended` list. **1:** The long rest on first admission returns an `Ended` list the session does not read, so nobody is told those statuses ended.
+
+Every reported ending names the status itself and carries its reason. The encounter records ordinary interaction and boundary endings for the holder and those who can see them. A short rest carries removals on the rester's report to that same kind of audience; departures carry removals on their own report to the encounter. The session's shared view also lets party members read ending rows their friends were told, without adding anyone to the encounter's audience. An ending already accounted for by a concentration break is not told again as an ordinary ending.
+
+An in-run rest request refuses a long rest. The session calls long rest on first admission through Join or Launch; those callers use the recovered and changed character sheets, not the ending list.
+
+An application ID names one giving, not the authored status. The giving's own record uses that ID as its exact address source. When the session needs the status ID for that application, it finds the record on the named holder's sheet by that address and reads the ref that names the original site status.
+
+<details><summary>Proof: 11 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| Boundary outcomes carry ordinary removals. | `resolution/boundary.go:BoundaryOutcome.Ended`; `TestAStatusThatEndsAtTheHoldersNextTurnIsToldOnceAtThatTurn` |
+| A giving's resolved output can tell what its cure removed. | `resolution/give_status.go:GiveStatusOutput.Resolved`; `TestACureInsideAGivingTellsWhatItEnded` |
+| A strike's on-hit condition or a contest carries explicit removals; an incidental ending travels in enclosing Output.Ended. | `resolution/strike.go:ConditionOutcome`; `resolution/contest.go:ContestOutcome`; `TestAContestsOwnRemovalIsToldOnce`; `TestAHitThatWakesTellsWhatItEnded`; `TestAnEndingACastOnlyCausedIsToldInEnded` |
+| A short rest carries ordinary removals into RecordRest. | `session/rest.go:Manager.restOne`, `Manager.Rest`; `TestTheRestBeatTellsWhatItRefilledAndWhatItEnded` (RestShort) |
+| An in-run long rest is refused. First-admission long rest returns ending data, but Join and Launch only consume the recovered and changed character sheets. | `session/rest.go:validateRestInput`; `session/write.go:Manager.restOnFirstAdmission`, `firstAdmissionRest`; `session/launch.go:Manager.Launch`; `resolution/long_rest.go:LongRestOutput` |
+| Exit and End carry departure removals on the departure or run-ending beat for the encounter's roster, including the exiter at Exit. | `resolution/depart.go:DepartOutput.Ended`; `session/write.go:Manager.Exit`, `Manager.End`; `encounter/encounter.go:Encounter.Exit`, `closeWithEnded`; `TestAStatusEndingWithTheRunIsToldOnceByItsOwnNameOnDeparture` (resolution result) |
+| A reported status removal carries its exact address, the status's own name and the reason code. | `encounter/activation.go:ActivationResult`; `resolution/ended_names.go:endedNames.statusesEnded`; `TestAStatusEndingAtARestIsToldOnceByItsOwnName` |
+| The encounter tells ordinary endings to the holder and those who see them. For a short rest, the rester's audience is chosen the same way. | `session/announcer.go:tellEnded`; `encounter/outcome.go:Encounter.TellEnded`; `encounter/rest.go:Encounter.RecordRest`; `TestAHitThatDealsDamageEndsAsleepAndIsToldOnceToWhoSeesTheHolder` |
+| Shared view lets the party read friends' ending rows without changing the recorded audience. | `encounter/sharing.go:Sharing`; `session/sharing.go:sharingParty.storyFor`; `session/acts_read.go:Manager.Acts`, `commitActs`; `TestTurnEndSaveRows`; `TestDamageSaveRows` |
+| A concentration removal is accounted for by the break and not told as an ordinary ending too. | `session/land.go`; `TestAConcentrationBrokenByAHitIsNotAlsoToldAsEnded`; `TestAHushThatEndsAConcentratingWardIsToldOnceToEveryMember` |
+| The coordinator address uses the application ID as its source; the session matches it and reads the origin ID. | `conditions/application.go:PreparedApplication.coordinatorCondition`; `session/statuses.go:Manager.statusIDAtApplication` |
+
+</details>
 
 ## A status says itself
 
-Every part can say what it does in plain words. `effects.SayPart` returns three
-phrases: what the part **does** while held, what **ends** the status, and what it
-has **left**. `effects.SayEndReason` turns an ending's reason into words: `damaged`
-is "when its holder takes damage", `duration` is "its turns ran out". A reason that no part declares is an
-author's own and is said as written.
+![A held record supplies its display and part text, but an ending carries its reason as a code rather than a sentence.](../drawings/a-status-says-itself.svg)
 
-`conditions.DescribeCondition` collects those phrases for one held record into
-`DescribeConditionOutput`: the `Display` (a name, an old one-sentence `Detail`,
-and for a receiver of a kept status the `Keeper`), then `Does`, `Ends` and `Left`.
-The `Detail` sentence is what the layers above read today; the new fields are
-read by the story bench. Each story's "holds" lines are this read-back.
+**Key.** The slate line from `Display` points to the shape that field holds. **1:** The rules can turn the reason into a sentence fragment, but the production reporting path passes codes such as `given_antidote` upward without calling that renderer.
 
-A test walks every part kind and requires that every reason a part's recipe can
-end with has words of its own, so a new part cannot ship an ending the read-back
-cannot say.
+The registry supplies the base display. A linked record can supply its own name, keeper and count details. Its parts supply what it does, what ends it and what's left, in their declared order. For example, a held Poisoned record supplies this detail:
+
+> Disadvantage on attack rolls and ability checks.
+
+Its ending clause is “when its holder is given antidote”.
+
+<details><summary>Proof: 5 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| DescribeCondition returns a Display alongside the record's part text. | `conditions/linked_info.go:DescribeConditionOutput`, `DescribeCondition`, `LinkedCondition.sayParts`; `effects/say_part.go:SayPartOutput` |
+| Registry display is the starting point; linked records supply name, keeper and count details when applicable. | `conditions/linked_info.go:DescribeCondition`; `conditions/display.go:Display` |
+| The Does, Ends and Left lists come from each part, in order. | `conditions/linked_info.go:LinkedCondition.sayParts` |
+| Poisoned says “Disadvantage on attack rolls and ability checks.” and ends “when its holder is given antidote”. | `TestPoisonedReadsInPlainWords` |
+| The rulebook can render given_antidote, but production passes the unchanged reason instead. | `effects/say_part.go:SayEndReason` (test callers only); `resolution/ended_names.go:endedNames.statusesEnded`; `encounter/activation.go` (removal payload) |
+
+</details>
 
 ## The rulebook's own conditions from the same parts
 
-A condition of the rules can be written in Go as a list of the same parts. Blessed
-and Baned (`blessed.go`, `baned.go` in `conditions/`) and Poisoned (`poisoned.go`)
-are each a `namedLinkedDescriptor` with a fixed list of part declarations, and
-each is registered in the `descriptors` list in `conditions/registry.go`.
-Poisoned's three parts are disadvantage on its holder's attacks, disadvantage on
-its holder's ability checks, and `end_when_given` the id `antidote`. It holds no
-length: how long it lasts is the giver's, written in the giving's own record.
+[Where a status and its name live](#where-a-status-and-its-name-live) shows both sources. A site status is compiled from authored words; a rulebook condition can build a declaration from the same parts in Go. A condition ref is an identifier, not by itself a registered condition or a behavior.
 
-Because the parts are the ones an author's words compile to, such a condition
-reads in the same words, ends by the same events, and is saved and loaded the same
-way. The story
-[`poisoned_and_its_cure.txt`](../../../rulebooks/dnd5e/status/testdata/stories/poisoned_and_its_cure.txt)
-shows it given through a real giving and ended by its cure.
+<details><summary>Proof: 2 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| The site compiler and rulebook declarations can both supply effect part declarations; Poisoned builds its list in Go. | `status/compile.go:compiler.library`; `conditions/poisoned.go:poisonedParts`; `conditions/registry.go:descriptors` |
+| A ref alone neither registers nor implements the condition. | `conditions/display.go:DisplayFor`; `TestDisplayForUnknownRefReturnsFalse`; `conditions/registry.go` |
+
+</details>
 
 ## The layers
 
-Diagram 5 shows which layer owns what. An arrow points from a layer to the layer
-it depends on, and only points down.
+![Generic recipes become rulebook parts, parts become held records, and the session lands the result of an interaction in the encounter.](../drawings/the-layers.svg)
 
-```mermaid
-flowchart TD
-    session["session: refuses a site's status the rules refuse (CheckContent) and asks for the giving (askStatus)"]
-    resolution["resolution: gives a status (GiveStatus), publishes a turn's end and its checks, rolls the saving throws"]
-    status["status: turns an author's words into a library (Compile) and publishes the words (Words)"]
-    conditions["conditions: records of a giving, who holds which (BindDefinition, ApplicationBinding), and the read-back (DescribeCondition)"]
-    effects["effects: the part kinds, the beats and facts, how a part says itself (kindTable, SayPart)"]
-    machine["mechanics/effects: the machine, assemblies and lifetimes (knows no rulebook)"]
+**Key.** Read the bands from the bottom up for dependencies. Status and encounter do not import one another; resolution imports both. A solid slate line from a field names the shape it holds. Labeled dashed lines leave headings: the rulebook supplies recipes and vocabulary to the composer, the generic package that turns them into running parts; compiled definitions supply a giving and its records; the session translates resolution answers into encounter records and folds recorded beats into acts.
 
-    session --> resolution
-    session --> status
-    resolution --> status
-    resolution --> conditions
-    status --> conditions
-    conditions --> effects
-    effects --> machine
-```
+The generic machine does not import its composer or the rulebook. Neither generic package imports the rulebook, and the D&D effects vocabulary does not import the condition registry or items. Resolution's direct calls on the loaded encounter and the `LiveWorld` interface it reads are checked against nine allowed method names in `encounterReach`, in `resolution/encounter_reach_test.go`: `BelievedAim`, `Canvas`, `IsAllied`, `IsHostile`, `SeesWithin`, `StanceBetween`, `ToData`, `View` and `WorldView`. The check does not follow other interfaces. Resolution's outcomes carry answers rather than mutable sheets. Session does not construct checks or own the interaction bus; its exported declarations can name only allowlisted toolkit types.
 
-The diagram shows the dependencies that carry a status. `resolution` and
-`session` also import `conditions` and `effects` directly, and `conditions`
-imports `mechanics/effects` beside `effects`; no arrow points up.
+<details><summary>Proof: 12 claims</summary>
 
-Each layer owns one thing here. `mechanics/effects` owns the machine: states,
-transitions, a bag, and how a part ends; it knows nothing about D&D. `effects`
-gives the machine the rulebook's meanings: what a beat is, what a fact is, what
-each kind does. `conditions` owns the giving: which member holds which record, how
-a giving is admitted, delivered, saved and ended, and how a record is read back.
-`status` owns the author's words and the list of what a site may write.
-`resolution` owns the moments: giving a status, a turn's end, a saving throw.
-`session` owns the host's door.
+| Claim | Proof |
+|---|---|
+| ComposeInput holds a generic machine Recipe and Vocabulary. | `mechanics/effects/composed.go:ComposeInput`; `mechanics/effects/machine/recipe.go:Recipe`; `mechanics/effects/machine/vocabulary.go:Vocabulary` |
+| Resolution imports both encounter and status; neither of those imports the other. | `resolution/go.mod`; `status/go.mod`; `encounter/go.mod`; production imports in the three modules |
+| BindPartInput holds the declaration; binding a machine part supplies the composer with the recipe and machine and output vocabularies. | `effects/parts.go:BindPartInput`, `BindPart`; `effects/vocabulary.go:machineVocabulary` |
+| A linked record holds the assembly definition and its bindings; bindings keep the part declarations. | `conditions/linked_condition.go:LinkedCondition`; `conditions/linked_data.go:LinkedBindings` |
+| Compiled status library supplies the giving's library, then the condition records' declarations. | `status/compile.go:CompileOutput`; `session/statuses.go` (GiveStatusInput); `resolution/give_status.go` (CompileDefinitions and prepare); `conditions/application.go:PreparedApplication.coordinatorCondition` |
+| Session's live landing can hold the encounter. | `session/land.go:landing.Live`; `encounter/encounter.go:Encounter` |
+| Session builds record inputs from resolution and folds the recorded beats to typed acts. | `session/landings.go:recordStrike`, `recordTrain`; `session/act.go:Act`; `session/act_family.go:savedPiece` |
+| The machine cannot import the composer or rulebook; the composer cannot import the rulebook. | `mechanics/effects/machine/seam_test.go:TestComposerIsOutsideTheMachineSeam`, `TestImportsStayInsideTheSeam`; `mechanics/effects/seam_test.go:TestImportsStayInsideTheSeam` |
+| The rulebook effects dependency check excludes the conditions package, toolkit examples and rpg-api. | `TestVocabularyStaysBelowConditionsAndItems` |
+| The test compares direct encounter calls and the LiveWorld method set with the nine names in encounterReach; it does not follow other interfaces. | `resolution/encounter_reach_test.go:encounterReach`, `encounterMethodsCalled`; `resolution/resolve.go:LiveWorld` |
+| Resolution outcomes carry answers rather than live sheet objects. | `TestEveryOutcomeIsAnswerShaped`; `TestEntriesReturnAnswersNotSheets` |
+| Session does not construct checks or own the bus; its boundary test rejects toolkit types on exported declarations unless allowlisted. | `TestSessionConstructsNoCheck`; `TestNoBusLivesInThisModule`; `TestNoInnerTypeCrossesTheBoundary` |
 
-**What the session does with a status today.** The session compiles every status a
-site can give with `status.Compile` and `CheckContent` refuses a status the rules
-refuse, before a launch. When it gives a status it passes the giver's rounds from
-a site's grant and nothing else: it sets neither a count of turns nor a saving
-throw. It passes no `AllowUnreleased`, so a site that writes a held-back word is
-refused with a sentence that says the word is built in the rules and not yet
-released. The words stop at that line: they work in this module's tests and stories
-and are not offered to sites until released.
+</details>
 
 ## Where each rule lives
 
 | Rule | Where | Pinned by |
 |---|---|---|
-| A count of turns runs before a save is asked at one turn's end | `boundaryMachine.at` in `resolution/boundary.go` publishes the turn's end, then calls `turnEndChecks` | story `the_count_runs_out_first.txt`; test `TestStoryTheCountRunsOutFirst` |
-| Only its holder's turns count a count. This assumes turns happen in a fight, which is the only place a turn ends today | the turn-end transitions of `bindDurationPart` in `effects/duration_part.go` | story `drunk_six_turns.txt`; test `TestAnAfterGivenPartCountsOnlyItsHoldersTurns` |
-| A hit that drops its holder to zero also damages it | one `DamageTakenEvent` fires both beats, `BeatDamageReceived` and `BeatDroppedToZero`, in `effects/vocabulary.go` | tests `TestAHitThatDamagesAndDropsToZeroEndsAStatusWithBothEndingsOnce`, `TestTheReasonOfAHitThatDamagesAndDropsToZeroIsTheFirstEndingHeld` |
-| A hit of no damage does not count as damage | the `BeatDamageReceived` subject in `effects/vocabulary.go` ignores an amount of zero or less | story `damaged_ends_it.txt`; test `TestAnEndOnDamagedPartIsNotEndedByAHitForNothing` |
-| A second cup does not restart a count | the `counting` state of `bindEndAfterGivenPart` has no transition on the giving beat | story `a_second_cup_changes_nothing.txt`; test `TestAnAfterGivenPartDoesNotRestartWhenTheNameIsGivenAgain` |
-| Each cup halves what is left; an odd number rounds down; with one left it ends | `bindDurationPart` with `halved_by` | stories `every_cup_halves_again.txt`, `coffee_on_the_last_turn.txt`; tests `TestADurationHalvesWhatIsLeftWhenItsHolderIsGivenTheName`, `TestADurationWithOneLeftEndsWhenItsHolderIsGivenTheName` |
-| "Given" means being a recipient: a giving is heard once, from the receiver's record | `givenAsRecipient` in `effects/vocabulary.go` | story `a_keeper_is_not_given_what_she_keeps.txt`; tests `TestAGivenPartIsNotEndedByTheCoordinatorsRecordOfTheNamedThing`, `TestADurationIsHalvedOncePerGivingNotOncePerRecord` |
-| A part hears only what is given after it is held | the part subscribes when it is bound | story `blessing_first.txt`; test `TestAPartDoesNotHearWhatWasGivenBeforeItWasAttached` |
-| A status kept up by its giver ends by the keeper's events | `BindDefinition` in `conditions/definition_bind.go`; `library` in `status/compile.go` | stories `kathy_keeps_a_blessing_up_for_alice.txt`, `the_keeper_rests.txt`; test `TestAKeptStatusReadsItsKeeperAndTheKeeperHoldsItsEndings` |
-| A keeper keeps one giving of a group: a new giving of the group by the same keeper replaces the older; another keeper's, another group's and a concentration's do not | `sharesGroup` in `conditions/linked_condition.go`, used by `prepareApplication`, `validateCoordinator` and `BindApplications` | stories `one_song_at_a_time.txt`, `a_song_and_a_spell_together.txt`, `two_singers.txt`; tests `TestAGivingReplacesTheSameKeepersOlderOfItsGroupAndNoOther`, `TestTwoStandingOfOneGroupAreRefusedByTheGroupsSentence` |
-| The body plays the one thing given last; the earlier one plays again when it ends; what is drawn stacks and each thing is drawn once | `SeenAs` in `conditions/seen_as.go`, reading the held list, which keeps giving order through a save and a load | stories `one_thing_at_a_time_for_the_body.txt`, `drunk_and_on_fire.txt`, `on_fire_and_poisoned.txt`; tests `TestTheBodyPlaysTheOneGivenLastAndTheEarlierOneWaits`, `TestTheSeenAnswersSurviveASaveAndALoad` |
-| A giving ends when its last receiver has left | `bindUntilEmptyPart` in `effects/end_parts.go` | test `TestAKeptStatusWhoseReceiverIsRemovedLeavesNothingOnItsKeeper` |
-| A cure ends only the receiver's record, not the giving | the end scope `EndAttachment` of Poisoned's `cure` part; `partEnded` in `conditions/linked_condition.go` | story `poisoned_and_its_cure.txt` |
-| A hit-based save asks only about its holder's landed hits, and the answer it names ends it | `attachEndOnSave` in `effects/end_on_save_part.go` | stories `a_song_a_hit_may_break.txt`, `she_sings_and_concentrates.txt`, `a_fear_thrown_off_when_struck.txt`; tests `TestAHitBasedEndOnSavePartAsksOnlyAboutItsHoldersLandedHits`, `TestAnEndOnSavePartAsksOnAHitWithANumberAndEndsOnASuccess` |
-| A save at a turn's end asks only about its holder | `attachEndOnSave` in `effects/end_on_save_part.go` | story `she_throws_it_off.txt`; test `TestAnEndOnSavePartDoesNotAskAtAnotherMembersTurnEnd` |
-| Which answer ends the status is the part's setting (`ends_on`): by default a success ends it and a failure changes nothing; a status may say a failure ends it, and the other answer then changes nothing. The question names the consequence of each answer and `rollCheck` in `resolution/boundary_checks.go` delivers the one the roll gives | the `OnSuccess` and `OnFailure` of the question built in `effects/save_question.go` | stories `she_throws_it_off.txt` (a success ends it), `a_song_a_hit_may_break.txt` (a failure ends it), `a_fear_thrown_off_when_struck.txt`; tests `TestAnEndOnSavePartAsksOnceAtItsHoldersTurnEnd`, `TestAnEndOnSavePartAsksAtATurnEndAndEndsOnAFailure` |
-| Every reason a part ends with has its own words | `SayEndReason` in `effects/say_part.go` | tests `TestEveryDeclaredReasonSaysItselfByItsExactWords`, `TestEveryReasonAPartCanEndWithHasWordsOfItsOwn` |
-| A held-back word is refused at a site | `checkReleased` in `status/held_back.go` | tests `TestEachHeldBackWordIsRefusedByDefaultAndCompilesBelowTheLine`, `TestTheHeldBackListIsPinnedExactly` |
+| At turn end, the count runs before any save is asked. | `resolution/boundary.go:boundaryMachine.at` | `TestStoryTheCountRunsOutFirst` |
+| A turn count runs on its holder's turns. There are no turn ends outside a fight. | `effects/duration_part.go:bindDurationPart`; `resolution/boundary.go:boundaryTopics` | `TestAnAfterGivenPartCountsOnlyItsHoldersTurns`; `TestOutsideAFightNothingAsksForTheSave` |
+| A positive hit that drops the holder to zero supplies both beats; a zero-damage hit supplies no damage beat. | `effects/vocabulary.go:machineVocabulary` | `TestAHitThatDamagesAndDropsToZeroEndsAStatusWithBothEndingsOnce`; `TestTheReasonOfAHitThatDamagesAndDropsToZeroIsTheFirstEndingHeld`; `TestAnEndOnDamagedPartIsNotEndedByAHitForNothing` |
+| A later giving does not restart an already-running count armed by `ends_after_given`. | `effects/end_after_given_part.go:bindEndAfterGivenPart` | `TestAnAfterGivenPartDoesNotRestartWhenTheNameIsGivenAgain` |
+| Each matching giving can halve the remaining count, rounding down. One left becomes zero. | `effects/duration_part.go:bindDurationPart`; `encounter/status_lapse.go:Encounter.ScaleStatusLapse` | `TestADurationHalvesWhatIsLeftWhenItsHolderIsGivenTheName`; `TestADurationWithOneLeftEndsWhenItsHolderIsGivenTheName`; `TestCoffeeRoundsR2HalvesSevenRemainingRounds`; `TestCoffeeRoundsWithOneLeftEndsInTheCupVerb` |
+| A giving can count without an attachment. It is matched by receiver and bare ID; the coordinator's bookkeeping does not count. | `effects/vocabulary.go:givenAsRecipient`, `bindGivingTransitions` | `TestEachAntidoteThatHoldsNothingCuresPoisoned`; `TestAGivenPartIsNotEndedByTheCoordinatorsRecordOfTheNamedThing`; `TestADurationIsHalvedOncePerGivingNotOncePerRecord` |
+| A part reacts only to givings after it attaches. | `effects/parts.go` (binding); `effects/vocabulary.go:bindGivingTransitions` | `TestAPartDoesNotHearWhatWasGivenBeforeItWasAttached` |
+| A giver-kept status ends on the keeper's events or when the last receiver leaves. | `conditions/definition_bind.go:BindDefinition`; `effects/end_parts.go:bindUntilEmptyPart` | `TestAKeptStatusReadsItsKeeperAndTheKeeperHoldsItsEndings`; `TestAKeptStatusWhoseReceiverIsRemovedLeavesNothingOnItsKeeper` |
+| A giving in a named group replaces only the same keeper's standing giving in that group, independently of concentration. | `conditions/linked_condition.go:sharesGroup` | `TestAGivingReplacesTheSameKeepersOlderOfItsGroupAndNoOther`; `TestTwoStandingOfOneGroupAreRefusedByTheGroupsSentence` |
+| The last applicable body ID wins until it ends; overlays stack and deduplicate by ID. | `conditions/seen_as.go:SeenAs` | `TestTheBodyPlaysTheOneGivenLastAndTheEarlierOneWaits`; `TestTheSeenAnswersSurviveASaveAndALoad` |
+| Poisoned's cure ends its local record. | `conditions/poisoned.go:poisonedParts`; `conditions/linked_condition.go:partEnded` | `TestPoisonedEndsWhenItsHolderIsGivenAntidoteAndOnlyThen` |
+| A hit-based end-on-save needs positive damage to the holder without a drop to zero. A turn-based one asks at the holder's turn end. Success is the default ending verdict; the word can specify failure. | `effects/end_on_save_part.go:attachEndOnSave`; `resolution/boundary_checks.go:answerSave` | `TestAHitBasedEndOnSavePartAsksOnlyAboutItsHoldersLandedHits`; `TestAnEndOnSavePartDoesNotAskAtAnotherMembersTurnEnd`; `TestAnEndOnSavePartAsksAtATurnEndAndEndsOnAFailure` |
+| The turn boundary supplies dice; both ordinary hit and turn-end saves have their own rows in the session. | `session/announcer.go`; `resolution/damagetaken.go`; `session/act_family.go:savedPiece` | `TestDamageSaveRows`; `TestTurnEndSaveRows` |
+| A move, action or spoken line can be refused by its door. Notice limits perception rather than taking away speech. | `encounter/step.go`; `encounter/interaction_hold.go`; `encounter/utterance.go` | `TestAHeldPlayerCannotWalk`; `TestAsleepUnlockLootAndInteractionAreRefused`; `TestAsleepGuardCannotAnswerAndIsNotOffered`; `TestCannotNoticeGuardMissesAnOverheardLine` |
+| A cure, hit or cast can report an incidental ending by name and reason. | `resolution/boundary.go:hearEndings`; `resolution/ended_names.go:endedNames.statusesEnded`; `session/land.go` | `TestACureInsideAGivingTellsWhatItEnded`; `TestAHitThatWakesTellsWhatItEnded`; `TestAnEndingACastOnlyCausedIsToldInEnded` |
+| A reason can be rendered in words, but the production record keeps the code. | `effects/say_part.go:SayEndReason`; `encounter/activation.go` (removal payload) | `TestEveryDeclaredReasonSaysItselfByItsExactWords`; `TestEveryReasonAPartCanEndWithHasWordsOfItsOwn` |
+| A held-back word is refused at a site. | `status/held_back.go:checkReleased` | `TestEachHeldBackWordIsRefusedByDefaultAndCompilesBelowTheLine`; `TestTheHeldBackListIsPinnedExactly` |
 
 ## Further reading
 
-- [`status/README.md`](../../../rulebooks/dnd5e/status/README.md): the way in, with
-  every word and the reading order.
-- [`effects/README.md`](../../../rulebooks/dnd5e/effects/README.md): the part
-  vocabulary and the source map.
-- [`mechanics/effects/README.md`](../../../mechanics/effects/README.md): the
-  machine.
-- [`rulebook-dnd5e.md`](rulebook-dnd5e.md): the rulebook module as a whole.
-- The lane's issue: https://github.com/KirkDiggler/rpg-project/issues/1670
+- [Status words and reading order](../../../rulebooks/dnd5e/status/README.md)
+- [Rulebook effects and parts](../../../rulebooks/dnd5e/effects/README.md)
+- [Composing effects and running the generic machine](../../../mechanics/effects/README.md)
+- [Resolving interactions](../../../rulebooks/dnd5e/resolution/README.md), [recording the encounter](../../../rulebooks/dnd5e/encounter/README.md), and [composing a session](../../../rulebooks/dnd5e/session/README.md)
+- [The D&D 5e rulebook module](rulebook-dnd5e.md)
+- [The status-and-effects work](https://github.com/KirkDiggler/rpg-project/issues/1670)

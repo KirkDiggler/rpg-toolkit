@@ -1,0 +1,113 @@
+<!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 615" role="img" aria-label="A giving counts for its receiver whether it attaches a record or not, but ignoring or refusing a giving sends no event for it.">
+<style>
+svg {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
+  --l1: #0f6b6b; --l1-soft: #dff0ee; --l2: #8a5a00; --l2-soft: #f6ecd6; --l3: #6a3fa0; --l3-soft: #ece4f6;
+  --l4: #3b5a78; --l4-soft: #e3ebf3; --l5-soft: #eef1f3;
+  --stop: #a23a2a;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+    --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+    --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25;
+    --stop: #f0907f; color-scheme: dark;
+  }
+}
+.bg { fill: var(--bg); }
+svg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.band { stroke: none; } .b1 { fill: var(--l1-soft); } .b2 { fill: var(--l2-soft); } .b3 { fill: var(--l3-soft); } .b4 { fill: var(--l4-soft); } .b5 { fill: var(--l5-soft); stroke: var(--line); }
+svg .bandn { font-family: var(--sans); font-size: 17px; font-weight: 600; }
+svg .bandt { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+svg .bandp { fill: var(--muted); font-size: 11.5px; }
+svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--l3); } svg .c4 { fill: var(--l4); } svg .c5 { fill: var(--ink); } svg .cx { fill: var(--stop); } svg .cn { fill: var(--ink); }
+.bx { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.bx.note { stroke-dasharray: 5 3; stroke: var(--l3); }
+.hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
+svg .ttl { font-size: 13px; font-weight: 600; }
+svg .ttl.note { font-style: italic; }
+svg .values { fill: var(--muted); font-size: 10px; }
+svg .ft { fill: var(--muted); }
+svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
+svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
+.sep { stroke: var(--line); stroke-width: 0.6; }
+.e { fill: none; stroke-width: 1.8; } .e1 { stroke: var(--l1); } .e2 { stroke: var(--l2); } .e3 { stroke: var(--l3); } .e4 { stroke: var(--l4); } .ex { stroke: var(--stop); } .en { stroke: var(--ink); stroke-width: 1.3; }
+.dash { stroke-dasharray: 7 5; } .dot { stroke-dasharray: 2 5; stroke-linecap: round; } .name { stroke-dasharray: 5 3; }
+.f1 { fill: var(--l1); } .f2 { fill: var(--l2); } .f3 { fill: var(--l3); } .f4 { fill: var(--l4); } .fx { fill: var(--stop); } .fn { fill: var(--ink); }
+svg .elab { font-family: var(--sans); font-size: 12px; font-weight: 500; }
+.flagc { fill: var(--stop); }
+svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-anchor: middle; }
+</style>
+<rect class="bg" width="100%" height="100%"/>
+<rect class="band b1" x="10" y="20" width="1240" height="335" rx="14"/>
+<text class="bandt c1" x="30" y="50">TWO EVENTS, ONE MATCH ON THE RECEIVER</text>
+<rect class="band b4" x="14" y="370" width="1232" height="224" rx="14"/>
+<text class="bandt c4" x="34" y="400">WHICH GIVINGS COUNT</text>
+<path class="e e4" d="M380 84 C402.5 84,402.5 84,418 84"/>
+<circle class="f4" cx="380" cy="84" r="3.2"/>
+<polygon class="f4" points="425,84 418,80 418,88"/>
+<path class="e e4" d="M380 229 C402.5 229,402.5 229,418 229"/>
+<circle class="f4" cx="380" cy="229" r="3.2"/>
+<polygon class="f4" points="425,229 418,225 418,233"/>
+<path class="e e4" d="M820 84 C840 84,840 84,853 84"/>
+<circle class="f4" cx="820" cy="84" r="3.2"/>
+<polygon class="f4" points="860,84 853,80 853,88"/>
+<path class="e e4" d="M820 229 C840 229,840 84,853 84"/>
+<circle class="f4" cx="820" cy="229" r="3.2"/>
+<polygon class="f4" points="860,84 853,80 853,88"/>
+<rect class="bx" x="30" y="70" width="350" height="76" rx="6"/>
+<path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H374 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="42" y="89">events.ConditionAppliedEvent</text>
+<text class="fn" x="42" y="112">Target</text><text class="ft" x="158" y="112">core.Entity</text>
+<line class="sep" x1="30" y1="118" x2="380" y2="118"/>
+<text class="fn" x="42" y="132">Condition</text><text class="ft" x="158" y="132">ConditionBehavior</text>
+<rect class="bx" x="30" y="215" width="350" height="76" rx="6"/>
+<path class="hd h1" d="M30 243 V221 a6 6 0 0 1 6 -6 H374 a6 6 0 0 1 6 6 V243 Z"/>
+<text class="ttl" x="42" y="234">events.ConditionGivenEvent</text>
+<text class="fn" x="42" y="257">MemberID</text><text class="ft" x="158" y="257">string</text>
+<line class="sep" x1="30" y1="263" x2="380" y2="263"/>
+<text class="fn" x="42" y="277">ConditionID</text><text class="ft" x="158" y="277">string</text>
+<rect class="bx note" x="425" y="70" width="395" height="96" rx="6"/>
+<path class="hd h1" d="M425 98 V76 a6 6 0 0 1 6 -6 H814 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl note" x="437" y="89">ConditionAppliedTopic</text>
+<text class="fn" x="437" y="112">Beat</text><text class="ft" x="519" y="112">condition_given</text>
+<line class="sep" x1="425" y1="118" x2="820" y2="118"/>
+<text class="fn" x="437" y="132">About</text><text class="ft" x="519" y="132">the attached record&#39;s target</text>
+<line class="sep" x1="425" y1="138" x2="820" y2="138"/>
+<text class="fn" x="437" y="152">ID</text><text class="ft" x="519" y="152">authored site ID, else rulebook ref ID</text>
+<rect class="bx note" x="425" y="215" width="395" height="96" rx="6"/>
+<path class="hd h1" d="M425 243 V221 a6 6 0 0 1 6 -6 H814 a6 6 0 0 1 6 6 V243 Z"/>
+<text class="ttl note" x="437" y="234">ConditionGivenTopic</text>
+<text class="fn" x="437" y="257">Beat</text><text class="ft" x="519" y="257">condition_given_without_attachment</text>
+<line class="sep" x1="425" y1="263" x2="820" y2="263"/>
+<text class="fn" x="437" y="277">About</text><text class="ft" x="519" y="277">the receiver</text>
+<line class="sep" x1="425" y1="283" x2="820" y2="283"/>
+<text class="fn" x="437" y="297">ID</text><text class="ft" x="519" y="297">ConditionID, already a bare ID</text>
+<rect class="bx note" x="860" y="70" width="370" height="96" rx="6"/>
+<path class="hd h1" d="M860 98 V76 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl note" x="872" y="89">Given to this holder?</text>
+<text class="fn" x="872" y="112">Match</text><text class="ft" x="952" y="112">same holder and named ID</text>
+<line class="sep" x1="860" y1="118" x2="1230" y2="118"/>
+<text class="fn" x="872" y="132">Reject</text><text class="ft" x="952" y="132">the giving&#39;s own record</text>
+<line class="sep" x1="860" y1="138" x2="1230" y2="138"/>
+<text class="fn" x="872" y="152">Pair</text><text class="ft" x="952" y="152">both beats use the same guard</text>
+<rect class="bx note" x="30" y="420" width="647" height="116" rx="6"/>
+<path class="hd h4" d="M30 448 V426 a6 6 0 0 1 6 -6 H671 a6 6 0 0 1 6 6 V448 Z"/>
+<text class="ttl note" x="42" y="439">Counts as given</text>
+<text class="fn" x="42" y="462">First attachment</text><text class="ft" x="182" y="462">applied to the receiver</text>
+<line class="sep" x1="30" y1="468" x2="677" y2="468"/>
+<text class="fn" x="42" y="482">Restart, same set</text><text class="ft" x="182" y="482">given without another attachment</text>
+<line class="sep" x1="30" y1="488" x2="677" y2="488"/>
+<text class="fn" x="42" y="502">Restart, changed</text><text class="ft" x="182" y="502">applied to retained and added receivers</text>
+<line class="sep" x1="30" y1="508" x2="677" y2="508"/>
+<text class="fn" x="42" y="522">Nothing to hold</text><text class="ft" x="182" y="522">given after its acts, without attachment</text>
+<rect class="bx note" x="728" y="420" width="502" height="76" rx="6"/>
+<path class="hd h4" d="M728 448 V426 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V448 Z"/>
+<text class="ttl note" x="740" y="439">Does not count</text>
+<text class="fn" x="740" y="462">Ignored repeat</text><text class="ft" x="855" y="462">no giving event</text>
+<line class="sep" x1="728" y1="468" x2="1230" y2="468"/>
+<text class="fn" x="740" y="482">Refusal</text><text class="ft" x="855" y="482">no giving event</text>
+</svg>
