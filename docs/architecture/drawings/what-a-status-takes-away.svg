@@ -1,0 +1,116 @@
+<!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 785" role="img" aria-label="Both sheets answer four restrictions; the encounter checks the relevant answer before allowing a move, action, or line of speech, and excludes members who cannot notice from perception.">
+<style>
+svg {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
+  --l1: #0f6b6b; --l1-soft: #dff0ee; --l2: #8a5a00; --l2-soft: #f6ecd6; --l3: #6a3fa0; --l3-soft: #ece4f6;
+  --l4: #3b5a78; --l4-soft: #e3ebf3; --l5-soft: #eef1f3;
+  --stop: #a23a2a;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+    --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+    --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25;
+    --stop: #f0907f; color-scheme: dark;
+  }
+}
+.bg { fill: var(--bg); }
+svg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.band { stroke: none; } .b1 { fill: var(--l1-soft); } .b2 { fill: var(--l2-soft); } .b3 { fill: var(--l3-soft); } .b4 { fill: var(--l4-soft); } .b5 { fill: var(--l5-soft); stroke: var(--line); }
+svg .bandn { font-family: var(--sans); font-size: 17px; font-weight: 600; }
+svg .bandt { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+svg .bandp { fill: var(--muted); font-size: 11.5px; }
+svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--l3); } svg .c4 { fill: var(--l4); } svg .c5 { fill: var(--ink); } svg .cx { fill: var(--stop); } svg .cn { fill: var(--ink); }
+.bx { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.bx.note { stroke-dasharray: 5 3; stroke: var(--l3); }
+.hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
+svg .ttl { font-size: 13px; font-weight: 600; }
+svg .ttl.note { font-style: italic; }
+svg .values { fill: var(--muted); font-size: 10px; }
+svg .ft { fill: var(--muted); }
+svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
+svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
+.sep { stroke: var(--line); stroke-width: 0.6; }
+.e { fill: none; stroke-width: 1.8; } .e1 { stroke: var(--l1); } .e2 { stroke: var(--l2); } .e3 { stroke: var(--l3); } .e4 { stroke: var(--l4); } .ex { stroke: var(--stop); } .en { stroke: var(--ink); stroke-width: 1.3; }
+.dash { stroke-dasharray: 7 5; } .dot { stroke-dasharray: 2 5; stroke-linecap: round; } .name { stroke-dasharray: 5 3; }
+.f1 { fill: var(--l1); } .f2 { fill: var(--l2); } .f3 { fill: var(--l3); } .f4 { fill: var(--l4); } .fx { fill: var(--stop); } .fn { fill: var(--ink); }
+svg .elab { font-family: var(--sans); font-size: 12px; font-weight: 500; }
+.flagc { fill: var(--stop); }
+svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-anchor: middle; }
+</style>
+<rect class="bg" width="100%" height="100%"/>
+<rect class="band b2" x="10" y="20" width="1240" height="201" rx="14"/>
+<text class="bandt c2" x="30" y="50">WHAT THE SHEET ANSWERS</text>
+<rect class="band b5" x="10" y="235" width="1240" height="530" rx="14"/>
+<text class="bandt c5" x="30" y="265">WHO ASKS AND WHAT THE PLAYER IS TOLD</text>
+<path class="e e4" d="M300 79 C346 79,346 79,385 79"/>
+<circle class="f4" cx="300" cy="79" r="3.2"/>
+<polygon class="f4" points="392,79 385,75 385,83"/>
+<rect class="bx" x="30" y="65" width="270" height="116" rx="6"/>
+<path class="hd h2" d="M30 93 V71 a6 6 0 0 1 6 -6 H294 a6 6 0 0 1 6 6 V93 Z"/>
+<text class="ttl" x="42" y="84">effects.Taken string</text>
+<text class="fn" x="42" y="107">TakenMove</text><text class="ft" x="158" y="107">&#34;move&#34;</text>
+<line class="sep" x1="30" y1="113" x2="300" y2="113"/>
+<text class="fn" x="42" y="127">TakenAct</text><text class="ft" x="158" y="127">&#34;act&#34;</text>
+<line class="sep" x1="30" y1="133" x2="300" y2="133"/>
+<text class="fn" x="42" y="147">TakenSpeak</text><text class="ft" x="158" y="147">&#34;speak&#34;</text>
+<line class="sep" x1="30" y1="153" x2="300" y2="153"/>
+<text class="fn" x="42" y="167">TakenNotice</text><text class="ft" x="158" y="167">&#34;notice&#34;</text>
+<rect class="bx" x="392" y="65" width="350" height="116" rx="6"/>
+<path class="hd h2" d="M392 93 V71 a6 6 0 0 1 6 -6 H736 a6 6 0 0 1 6 6 V93 Z"/>
+<text class="ttl" x="404" y="84">encounter.SheetFacts</text>
+<text class="fn" x="404" y="107">CannotMove</text><text class="ft" x="532" y="107">[]string</text>
+<line class="sep" x1="392" y1="113" x2="742" y2="113"/>
+<text class="fn" x="404" y="127">CannotAct</text><text class="ft" x="532" y="127">[]string</text>
+<line class="sep" x1="392" y1="133" x2="742" y2="133"/>
+<text class="fn" x="404" y="147">CannotSpeak</text><text class="ft" x="532" y="147">[]string</text>
+<line class="sep" x1="392" y1="153" x2="742" y2="153"/>
+<text class="fn" x="404" y="167">CannotNotice</text><text class="ft" x="532" y="167">[]string</text>
+<rect class="bx note" x="30" y="285" width="550" height="116" rx="6"/>
+<path class="hd h5" d="M30 313 V291 a6 6 0 0 1 6 -6 H574 a6 6 0 0 1 6 6 V313 Z"/>
+<text class="ttl note" x="42" y="304">Where the encounter asks</text>
+<text class="fn" x="42" y="327">Move</text><text class="ft" x="137" y="327">Step, before a voluntary move</text>
+<line class="sep" x1="30" y1="333" x2="580" y2="333"/>
+<text class="fn" x="42" y="347">Act</text><text class="ft" x="137" y="347">paying doors, e.g. Loot, Unlock, Interact</text>
+<line class="sep" x1="30" y1="353" x2="580" y2="353"/>
+<text class="fn" x="42" y="367">Speak</text><text class="ft" x="137" y="367">Speak: check speaker, then addressee</text>
+<line class="sep" x1="30" y1="373" x2="580" y2="373"/>
+<text class="fn" x="42" y="387">Notice</text><text class="ft" x="137" y="387">perception and who catches a spoken line</text>
+<rect class="bx note" x="30" y="465" width="550" height="116" rx="6"/>
+<path class="hd h5" d="M30 493 V471 a6 6 0 0 1 6 -6 H574 a6 6 0 0 1 6 6 V493 Z"/>
+<text class="ttl note" x="42" y="484">One refusal of each kind</text>
+<text class="fn" x="42" y="507">Move</text><text class="ft" x="146" y="507">You are Held; you cannot move.</text>
+<line class="sep" x1="30" y1="513" x2="580" y2="513"/>
+<text class="fn" x="42" y="527">Act</text><text class="ft" x="146" y="527">You are Asleep; you cannot act.</text>
+<line class="sep" x1="30" y1="533" x2="580" y2="533"/>
+<text class="fn" x="42" y="547">Speak</text><text class="ft" x="146" y="547">You are Asleep; you cannot speak.</text>
+<line class="sep" x1="30" y1="553" x2="580" y2="553"/>
+<text class="fn" x="42" y="567">Answer</text><text class="ft" x="146" y="567">They are Asleep; they cannot answer.</text>
+<rect class="bx" x="648" y="285" width="545" height="76" rx="6"/>
+<path class="hd h5" d="M648 313 V291 a6 6 0 0 1 6 -6 H1187 a6 6 0 0 1 6 6 V313 Z"/>
+<text class="ttl" x="660" y="304">session.CannotMoveError</text>
+<text class="fn" x="660" y="327">Member</text><text class="ft" x="755" y="327">string</text>
+<line class="sep" x1="648" y1="333" x2="1193" y2="333"/>
+<text class="fn" x="660" y="347">HeldBy</text><text class="ft" x="755" y="347">[]string</text>
+<rect class="bx" x="648" y="395" width="545" height="76" rx="6"/>
+<path class="hd h5" d="M648 423 V401 a6 6 0 0 1 6 -6 H1187 a6 6 0 0 1 6 6 V423 Z"/>
+<text class="ttl" x="660" y="414">session.CannotActError</text>
+<text class="fn" x="660" y="437">Member</text><text class="ft" x="755" y="437">string</text>
+<line class="sep" x1="648" y1="443" x2="1193" y2="443"/>
+<text class="fn" x="660" y="457">HeldBy</text><text class="ft" x="755" y="457">[]string</text>
+<rect class="bx" x="648" y="505" width="545" height="76" rx="6"/>
+<path class="hd h5" d="M648 533 V511 a6 6 0 0 1 6 -6 H1187 a6 6 0 0 1 6 6 V533 Z"/>
+<text class="ttl" x="660" y="524">session.CannotSpeakError</text>
+<text class="fn" x="660" y="547">Member</text><text class="ft" x="755" y="547">string</text>
+<line class="sep" x1="648" y1="553" x2="1193" y2="553"/>
+<text class="fn" x="660" y="567">HeldBy</text><text class="ft" x="755" y="567">[]string</text>
+<rect class="bx" x="648" y="615" width="545" height="76" rx="6"/>
+<path class="hd h5" d="M648 643 V621 a6 6 0 0 1 6 -6 H1187 a6 6 0 0 1 6 6 V643 Z"/>
+<text class="ttl" x="660" y="634">session.CannotAnswerError</text>
+<text class="fn" x="660" y="657">Target</text><text class="ft" x="755" y="657">string</text>
+<line class="sep" x1="648" y1="663" x2="1193" y2="663"/>
+<text class="fn" x="660" y="677">HeldBy</text><text class="ft" x="755" y="677">[]string</text>
+</svg>

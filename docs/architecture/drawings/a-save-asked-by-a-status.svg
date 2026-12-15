@@ -1,0 +1,172 @@
+<!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 923" role="img" aria-label="The hit and turn boundary supply dice for a status save; the ordinary save is told to the saver and those who can see them.">
+<style>
+svg {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
+  --l1: #0f6b6b; --l1-soft: #dff0ee; --l2: #8a5a00; --l2-soft: #f6ecd6; --l3: #6a3fa0; --l3-soft: #ece4f6;
+  --l4: #3b5a78; --l4-soft: #e3ebf3; --l5-soft: #eef1f3;
+  --stop: #a23a2a;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+    --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+    --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25;
+    --stop: #f0907f; color-scheme: dark;
+  }
+}
+.bg { fill: var(--bg); }
+svg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.band { stroke: none; } .b1 { fill: var(--l1-soft); } .b2 { fill: var(--l2-soft); } .b3 { fill: var(--l3-soft); } .b4 { fill: var(--l4-soft); } .b5 { fill: var(--l5-soft); stroke: var(--line); }
+svg .bandn { font-family: var(--sans); font-size: 17px; font-weight: 600; }
+svg .bandt { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+svg .bandp { fill: var(--muted); font-size: 11.5px; }
+svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--l3); } svg .c4 { fill: var(--l4); } svg .c5 { fill: var(--ink); } svg .cx { fill: var(--stop); } svg .cn { fill: var(--ink); }
+.bx { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.bx.note { stroke-dasharray: 5 3; stroke: var(--l3); }
+.hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
+svg .ttl { font-size: 13px; font-weight: 600; }
+svg .ttl.note { font-style: italic; }
+svg .values { fill: var(--muted); font-size: 10px; }
+svg .ft { fill: var(--muted); }
+svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
+svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
+.sep { stroke: var(--line); stroke-width: 0.6; }
+.e { fill: none; stroke-width: 1.8; } .e1 { stroke: var(--l1); } .e2 { stroke: var(--l2); } .e3 { stroke: var(--l3); } .e4 { stroke: var(--l4); } .ex { stroke: var(--stop); } .en { stroke: var(--ink); stroke-width: 1.3; }
+.dash { stroke-dasharray: 7 5; } .dot { stroke-dasharray: 2 5; stroke-linecap: round; } .name { stroke-dasharray: 5 3; }
+.f1 { fill: var(--l1); } .f2 { fill: var(--l2); } .f3 { fill: var(--l3); } .f4 { fill: var(--l4); } .fx { fill: var(--stop); } .fn { fill: var(--ink); }
+svg .elab { font-family: var(--sans); font-size: 12px; font-weight: 500; }
+.flagc { fill: var(--stop); }
+svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-anchor: middle; }
+</style>
+<rect class="bg" width="100%" height="100%"/>
+<rect class="band b4" x="10" y="20" width="1240" height="514" rx="14"/>
+<text class="bandt c4" x="30" y="50">ASK AND ROLL</text>
+<rect class="band b5" x="10" y="550" width="1240" height="355" rx="14"/>
+<text class="bandt c5" x="30" y="580">TELL THE ROLL THAT ALREADY HAPPENED</text>
+<path class="e e4" d="M245 81 C262.5 81,262.5 81,273 81"/>
+<circle class="f4" cx="245" cy="81" r="3.2"/>
+<polygon class="f4" points="280,81 273,77 273,85"/>
+<path class="e e4" d="M245 177 C262.5 177,262.5 177,273 177"/>
+<circle class="f4" cx="245" cy="177" r="3.2"/>
+<polygon class="f4" points="280,177 273,173 273,181"/>
+<path class="e e4" d="M504 105 C519.5 105,519.5 81,528 81"/>
+<circle class="f4" cx="504" cy="105" r="3.2"/>
+<polygon class="f4" points="535,81 528,77 528,85"/>
+<path class="e e4" d="M504 201 C519.5 201,519.5 81,528 81"/>
+<circle class="f4" cx="504" cy="201" r="3.2"/>
+<polygon class="f4" points="535,81 528,77 528,85"/>
+<path class="e e4" d="M845 81 C865.5 81,865.5 81,879 81"/>
+<circle class="f4" cx="845" cy="81" r="3.2"/>
+<polygon class="f4" points="886,81 879,77 879,85"/>
+<path class="e e4" d="M845 290 C865.5 290,865.5 290,879 290"/>
+<circle class="f4" cx="845" cy="290" r="3.2"/>
+<polygon class="f4" points="886,290 879,286 879,294"/>
+<path class="e e4" d="M365 615 C405.5 615,405.5 615,439 615"/>
+<circle class="f4" cx="365" cy="615" r="3.2"/>
+<polygon class="f4" points="446,615 439,611 439,619"/>
+<path class="e e4" d="M800 615 C842 615,842 615,877 615"/>
+<circle class="f4" cx="800" cy="615" r="3.2"/>
+<polygon class="f4" points="884,615 877,611 877,619"/>
+<rect class="bx" x="30" y="67" width="215" height="56" rx="6"/>
+<path class="hd h4" d="M30 95 V73 a6 6 0 0 1 6 -6 H239 a6 6 0 0 1 6 6 V95 Z"/>
+<text class="ttl" x="42" y="86">resolution.StrikeInput</text>
+<text class="fn" x="42" y="109">Roller</text><text class="ft" x="119" y="109">dice.Roller</text>
+<rect class="bx" x="30" y="163" width="215" height="56" rx="6"/>
+<path class="hd h4" d="M30 191 V169 a6 6 0 0 1 6 -6 H239 a6 6 0 0 1 6 6 V191 Z"/>
+<text class="ttl" x="42" y="182">resolution.BoundaryInput</text>
+<text class="fn" x="42" y="205">Roller</text><text class="ft" x="119" y="205">dice.Roller</text>
+<rect class="bx" x="280" y="67" width="224" height="56" rx="6"/>
+<path class="hd h4" d="M280 95 V73 a6 6 0 0 1 6 -6 H498 a6 6 0 0 1 6 6 V95 Z"/>
+<text class="ttl" x="292" y="86">events.DamageTakenEvent</text>
+<text class="fn" x="292" y="109">FollowUps</text><text class="ft" x="393" y="109">[]FollowUp</text>
+<rect class="bx" x="280" y="163" width="224" height="56" rx="6"/>
+<path class="hd h4" d="M280 191 V169 a6 6 0 0 1 6 -6 H498 a6 6 0 0 1 6 6 V191 Z"/>
+<text class="ttl" x="292" y="182">events.TurnEndChecksEvent</text>
+<text class="fn" x="292" y="205">FollowUps</text><text class="ft" x="393" y="205">[]FollowUp</text>
+<rect class="bx" x="535" y="67" width="310" height="156" rx="6"/>
+<path class="hd h4" d="M535 95 V73 a6 6 0 0 1 6 -6 H839 a6 6 0 0 1 6 6 V95 Z"/>
+<text class="ttl" x="547" y="86">events.FollowUp</text>
+<text class="fn" x="547" y="109">SaverID</text><text class="ft" x="668" y="109">string</text>
+<line class="sep" x1="535" y1="115" x2="845" y2="115"/>
+<text class="fn" x="547" y="129">Ability</text><text class="ft" x="668" y="129">abilities.Ability</text>
+<line class="sep" x1="535" y1="135" x2="845" y2="135"/>
+<text class="fn" x="547" y="149">DC</text><text class="ft" x="668" y="149">int</text>
+<line class="sep" x1="535" y1="155" x2="845" y2="155"/>
+<text class="fn" x="547" y="169">Cause</text><text class="ft" x="668" y="169">SaveCause</text>
+<line class="sep" x1="535" y1="175" x2="845" y2="175"/>
+<text class="fn" x="547" y="189">OnSuccess</text><text class="ft" x="668" y="189">Consequence</text>
+<line class="sep" x1="535" y1="195" x2="845" y2="195"/>
+<text class="fn" x="547" y="209">OnFailure</text><text class="ft" x="668" y="209">Consequence</text>
+<rect class="bx" x="886" y="67" width="332" height="116" rx="6"/>
+<path class="hd h4" d="M886 95 V73 a6 6 0 0 1 6 -6 H1212 a6 6 0 0 1 6 6 V95 Z"/>
+<text class="ttl" x="898" y="86">resolution.SaveInput</text>
+<text class="fn" x="898" y="109">SaverID</text><text class="ft" x="1001" y="109">string</text>
+<line class="sep" x1="886" y1="115" x2="1218" y2="115"/>
+<text class="fn" x="898" y="129">Ability</text><text class="ft" x="1001" y="129">abilities.Ability</text>
+<line class="sep" x1="886" y1="135" x2="1218" y2="135"/>
+<text class="fn" x="898" y="149">DC</text><text class="ft" x="1001" y="149">int</text>
+<line class="sep" x1="886" y1="155" x2="1218" y2="155"/>
+<text class="fn" x="898" y="169">Roller</text><text class="ft" x="1001" y="169">dice.Roller</text>
+<rect class="bx" x="30" y="276" width="410" height="136" rx="6"/>
+<path class="hd h4" d="M30 304 V282 a6 6 0 0 1 6 -6 H434 a6 6 0 0 1 6 6 V304 Z"/>
+<text class="ttl" x="42" y="295">effects.endOnSaveParams</text>
+<text class="fn" x="42" y="318">Ability</text><text class="ft" x="152" y="318">abilities.Ability</text>
+<line class="sep" x1="30" y1="324" x2="440" y2="324"/>
+<text class="fn" x="42" y="338">DC</text><text class="ft" x="152" y="338">int</text>
+<line class="sep" x1="30" y1="344" x2="440" y2="344"/>
+<text class="fn" x="42" y="358">On</text><text class="ft" x="152" y="358">string</text>
+<line class="sep" x1="30" y1="364" x2="440" y2="364"/>
+<text class="fn" x="42" y="378">DCFrom</text><text class="ft" x="152" y="378">string</text>
+<line class="sep" x1="30" y1="384" x2="440" y2="384"/>
+<text class="fn" x="42" y="398">EndsOn</text><text class="ft" x="152" y="398">string</text>
+<rect class="bx" x="535" y="276" width="310" height="56" rx="6"/>
+<path class="hd h4" d="M535 304 V282 a6 6 0 0 1 6 -6 H839 a6 6 0 0 1 6 6 V304 Z"/>
+<text class="ttl" x="547" y="295">resolution.SaveOutcome</text>
+<text class="fn" x="547" y="318">Result</text><text class="ft" x="631" y="318">*saves.SavingThrowResult</text>
+<rect class="bx" x="886" y="276" width="332" height="76" rx="6"/>
+<path class="hd h4" d="M886 304 V282 a6 6 0 0 1 6 -6 H1212 a6 6 0 0 1 6 6 V304 Z"/>
+<text class="ttl" x="898" y="295">resolution.ConditionRemoval</text>
+<text class="fn" x="898" y="318">Owner</text><text class="ft" x="984" y="318">dnd5eEvents.ConditionAddress</text>
+<line class="sep" x1="886" y1="324" x2="1218" y2="324"/>
+<text class="fn" x="898" y="338">Reason</text><text class="ft" x="984" y="338">string</text>
+<rect class="bx note" x="30" y="434" width="1178" height="56" rx="6"/>
+<path class="hd h4" d="M30 462 V440 a6 6 0 0 1 6 -6 H1202 a6 6 0 0 1 6 6 V462 Z"/>
+<text class="ttl note" x="42" y="453">No pause on a hit</text>
+<text class="fn" x="42" y="476">Damage path</text><text class="ft" x="170" y="476">these follow-up saves do not stop for a reaction</text>
+<circle class="flagc" cx="1194" cy="472" r="8.5"/><text class="flagt" x="1194" y="476">1</text>
+<rect class="bx" x="30" y="601" width="335" height="76" rx="6"/>
+<path class="hd h5" d="M30 629 V607 a6 6 0 0 1 6 -6 H359 a6 6 0 0 1 6 6 V629 Z"/>
+<text class="ttl" x="42" y="620">resolution.SaveToTell</text>
+<text class="fn" x="42" y="643">Source</text><text class="ft" x="141" y="643">encounter.SpellIdentity</text>
+<line class="sep" x1="30" y1="649" x2="365" y2="649"/>
+<text class="fn" x="42" y="663">Save</text><text class="ft" x="141" y="663">encounter.CastSave</text>
+<rect class="bx" x="446" y="601" width="354" height="56" rx="6"/>
+<path class="hd h5" d="M446 629 V607 a6 6 0 0 1 6 -6 H794 a6 6 0 0 1 6 6 V629 Z"/>
+<text class="ttl" x="458" y="620">encounter.TellSavedInput</text>
+<text class="fn" x="458" y="643">Saved</text><text class="ft" x="544" y="643">[]SavedToTell</text>
+<rect class="bx" x="884" y="601" width="334" height="116" rx="6"/>
+<path class="hd h5" d="M884 629 V607 a6 6 0 0 1 6 -6 H1212 a6 6 0 0 1 6 6 V629 Z"/>
+<text class="ttl" x="896" y="620">session.SaveResult</text>
+<text class="fn" x="896" y="643">Saver</text><text class="ft" x="991" y="643">Party</text>
+<line class="sep" x1="884" y1="649" x2="1218" y2="649"/>
+<text class="fn" x="896" y="663">Ability</text><text class="ft" x="991" y="663">string</text>
+<line class="sep" x1="884" y1="669" x2="1218" y2="669"/>
+<text class="fn" x="896" y="683">Source</text><text class="ft" x="991" y="683">SpellRef</text>
+<line class="sep" x1="884" y1="689" x2="1218" y2="689"/>
+<text class="fn" x="896" y="703">Roll</text><text class="ft" x="991" y="703">Roll</text>
+<rect class="bx note" x="30" y="757" width="560" height="76" rx="6"/>
+<path class="hd h5" d="M30 785 V763 a6 6 0 0 1 6 -6 H584 a6 6 0 0 1 6 6 V785 Z"/>
+<text class="ttl note" x="42" y="776">TellSaved</text>
+<text class="fn" x="42" y="799">Actor</text><text class="ft" x="135" y="799">the saver</text>
+<line class="sep" x1="30" y1="805" x2="590" y2="805"/>
+<text class="fn" x="42" y="819">Audience</text><text class="ft" x="135" y="819">the saver and those who see them</text>
+<rect class="bx note" x="640" y="757" width="578" height="76" rx="6"/>
+<path class="hd h5" d="M640 785 V763 a6 6 0 0 1 6 -6 H1212 a6 6 0 0 1 6 6 V785 Z"/>
+<text class="ttl note" x="652" y="776">Concentration</text>
+<text class="fn" x="652" y="799">Roll</text><text class="ft" x="745" y="799">in a check or a break, not Saved</text>
+<line class="sep" x1="640" y1="805" x2="1218" y2="805"/>
+<text class="fn" x="652" y="819">Audience</text><text class="ft" x="745" y="819">the whole encounter</text>
+</svg>

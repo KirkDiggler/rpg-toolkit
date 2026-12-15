@@ -1,0 +1,121 @@
+<!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 770" role="img" aria-label="When an ordinary status ends, its own name and reason travel with the removal; a concentration break has its own report.">
+<style>
+svg {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
+  --l1: #0f6b6b; --l1-soft: #dff0ee; --l2: #8a5a00; --l2-soft: #f6ecd6; --l3: #6a3fa0; --l3-soft: #ece4f6;
+  --l4: #3b5a78; --l4-soft: #e3ebf3; --l5-soft: #eef1f3;
+  --stop: #a23a2a;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+    --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+    --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25;
+    --stop: #f0907f; color-scheme: dark;
+  }
+}
+.bg { fill: var(--bg); }
+svg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.band { stroke: none; } .b1 { fill: var(--l1-soft); } .b2 { fill: var(--l2-soft); } .b3 { fill: var(--l3-soft); } .b4 { fill: var(--l4-soft); } .b5 { fill: var(--l5-soft); stroke: var(--line); }
+svg .bandn { font-family: var(--sans); font-size: 17px; font-weight: 600; }
+svg .bandt { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+svg .bandp { fill: var(--muted); font-size: 11.5px; }
+svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--l3); } svg .c4 { fill: var(--l4); } svg .c5 { fill: var(--ink); } svg .cx { fill: var(--stop); } svg .cn { fill: var(--ink); }
+.bx { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.bx.note { stroke-dasharray: 5 3; stroke: var(--l3); }
+.hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
+svg .ttl { font-size: 13px; font-weight: 600; }
+svg .ttl.note { font-style: italic; }
+svg .values { fill: var(--muted); font-size: 10px; }
+svg .ft { fill: var(--muted); }
+svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
+svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
+.sep { stroke: var(--line); stroke-width: 0.6; }
+.e { fill: none; stroke-width: 1.8; } .e1 { stroke: var(--l1); } .e2 { stroke: var(--l2); } .e3 { stroke: var(--l3); } .e4 { stroke: var(--l4); } .ex { stroke: var(--stop); } .en { stroke: var(--ink); stroke-width: 1.3; }
+.dash { stroke-dasharray: 7 5; } .dot { stroke-dasharray: 2 5; stroke-linecap: round; } .name { stroke-dasharray: 5 3; }
+.f1 { fill: var(--l1); } .f2 { fill: var(--l2); } .f3 { fill: var(--l3); } .f4 { fill: var(--l4); } .fx { fill: var(--stop); } .fn { fill: var(--ink); }
+svg .elab { font-family: var(--sans); font-size: 12px; font-weight: 500; }
+.flagc { fill: var(--stop); }
+svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-anchor: middle; }
+</style>
+<rect class="bg" width="100%" height="100%"/>
+<rect class="band b4" x="10" y="20" width="1240" height="411" rx="14"/>
+<text class="bandt c4" x="30" y="50">WHAT RESOLUTION HANDS BACK</text>
+<rect class="band b5" x="10" y="446" width="1240" height="307" rx="14"/>
+<text class="bandt c5" x="30" y="476">WHERE THE SESSION TELLS IT</text>
+<path class="e e4" d="M376 212 C413 212,413 188,443 188"/>
+<circle class="f4" cx="376" cy="212" r="3.2"/>
+<polygon class="f4" points="450,188 443,184 443,192"/>
+<path class="e e4" d="M376 316 C413 316,413 292,443 292"/>
+<circle class="f4" cx="376" cy="316" r="3.2"/>
+<polygon class="f4" points="450,292 443,288 443,296"/>
+<path class="e e4" d="M796 336 C840 336,840 373,877 373"/>
+<circle class="f4" cx="796" cy="336" r="3.2"/>
+<polygon class="f4" points="884,373 877,369 877,377"/>
+<path class="e e4" d="M373 533 C411.5 533,411.5 509,443 509"/>
+<circle class="f4" cx="373" cy="533" r="3.2"/>
+<polygon class="f4" points="450,509 443,505 443,513"/>
+<rect class="bx" x="30" y="70" width="346" height="56" rx="6"/>
+<path class="hd h4" d="M30 98 V76 a6 6 0 0 1 6 -6 H370 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="42" y="89">resolution.BoundaryOutcome</text>
+<text class="fn" x="42" y="112">Ended</text><text class="ft" x="147" y="112">[]encounter.ActivationResult</text>
+<rect class="bx" x="30" y="174" width="346" height="56" rx="6"/>
+<path class="hd h4" d="M30 202 V180 a6 6 0 0 1 6 -6 H370 a6 6 0 0 1 6 6 V202 Z"/>
+<text class="ttl" x="42" y="193">resolution.GiveStatusOutput</text>
+<text class="fn" x="42" y="216">Resolved</text><text class="ft" x="147" y="216">*Output</text>
+<rect class="bx" x="30" y="278" width="346" height="56" rx="6"/>
+<path class="hd h4" d="M30 306 V284 a6 6 0 0 1 6 -6 H370 a6 6 0 0 1 6 6 V306 Z"/>
+<text class="ttl" x="42" y="297">resolution.StrikeOutcome</text>
+<text class="fn" x="42" y="320">Conditions</text><text class="ft" x="147" y="320">[]ConditionOutcome</text>
+<rect class="bx" x="450" y="278" width="346" height="76" rx="6"/>
+<path class="hd h4" d="M450 306 V284 a6 6 0 0 1 6 -6 H790 a6 6 0 0 1 6 6 V306 Z"/>
+<text class="ttl" x="462" y="297">resolution.ConditionOutcome</text>
+<text class="fn" x="462" y="320">Imposed</text><text class="ft" x="567" y="320">[]ImposedEffect</text>
+<line class="sep" x1="450" y1="326" x2="796" y2="326"/>
+<text class="fn" x="462" y="340">Contest</text><text class="ft" x="567" y="340">*ContestOutcome</text>
+<rect class="bx" x="884" y="359" width="346" height="56" rx="6"/>
+<path class="hd h4" d="M884 387 V365 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V387 Z"/>
+<text class="ttl" x="896" y="378">resolution.ContestOutcome</text>
+<text class="fn" x="896" y="401">Imposed</text><text class="ft" x="1001" y="401">[]ImposedEffect</text>
+<rect class="bx" x="450" y="174" width="346" height="56" rx="6"/>
+<path class="hd h4" d="M450 202 V180 a6 6 0 0 1 6 -6 H790 a6 6 0 0 1 6 6 V202 Z"/>
+<text class="ttl" x="462" y="193">resolution.Output</text>
+<text class="fn" x="462" y="216">Ended</text><text class="ft" x="567" y="216">[]encounter.ActivationResult</text>
+<rect class="bx" x="884" y="70" width="346" height="56" rx="6"/>
+<path class="hd h4" d="M884 98 V76 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="896" y="89">resolution.ShortRestOutput</text>
+<text class="fn" x="896" y="112">Ended</text><text class="ft" x="1001" y="112">[]encounter.ActivationResult</text>
+<rect class="bx" x="884" y="174" width="346" height="56" rx="6"/>
+<path class="hd h4" d="M884 202 V180 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V202 Z"/>
+<text class="ttl" x="896" y="193">resolution.LongRestOutput</text>
+<text class="fn" x="896" y="216">Ended</text><text class="ft" x="1001" y="216">[]encounter.ActivationResult</text>
+<rect class="bx" x="884" y="278" width="346" height="56" rx="6"/>
+<path class="hd h4" d="M884 306 V284 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V306 Z"/>
+<text class="ttl" x="896" y="297">resolution.DepartOutput</text>
+<text class="fn" x="896" y="320">Ended</text><text class="ft" x="1001" y="320">[]encounter.ActivationResult</text>
+<rect class="bx" x="30" y="495" width="343" height="56" rx="6"/>
+<path class="hd h5" d="M30 523 V501 a6 6 0 0 1 6 -6 H367 a6 6 0 0 1 6 6 V523 Z"/>
+<text class="ttl" x="42" y="514">encounter.TellEndedInput</text>
+<text class="fn" x="42" y="537">Ended</text><text class="ft" x="147" y="537">[]ActivationResult</text>
+<rect class="bx" x="450" y="495" width="346" height="96" rx="6"/>
+<path class="hd h5" d="M450 523 V501 a6 6 0 0 1 6 -6 H790 a6 6 0 0 1 6 6 V523 Z"/>
+<text class="ttl" x="462" y="514">encounter.ActivationResult</text>
+<text class="fn" x="462" y="537">Address</text><text class="ft" x="557" y="537">*ConditionAddress</text>
+<line class="sep" x1="450" y1="543" x2="796" y2="543"/>
+<text class="fn" x="462" y="557">Name</text><text class="ft" x="557" y="557">string</text>
+<line class="sep" x1="450" y1="563" x2="796" y2="563"/>
+<text class="fn" x="462" y="577">Reason</text><text class="ft" x="557" y="577">string</text>
+<rect class="bx note" x="884" y="495" width="346" height="116" rx="6"/>
+<path class="hd h5" d="M884 523 V501 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V523 Z"/>
+<text class="ttl note" x="896" y="514">How the ending is told</text>
+<text class="fn" x="896" y="537">Ordinary</text><text class="ft" x="983" y="537">holder and those who see them</text>
+<line class="sep" x1="884" y1="543" x2="1230" y2="543"/>
+<text class="fn" x="896" y="557">Rest</text><text class="ft" x="983" y="557">holder and those who see them</text>
+<line class="sep" x1="884" y1="563" x2="1230" y2="563"/>
+<text class="fn" x="896" y="577">Departure</text><text class="ft" x="983" y="577">whole encounter, on leave or end</text>
+<line class="sep" x1="884" y1="583" x2="1230" y2="583"/>
+<text class="fn" x="896" y="597">Break</text><text class="ft" x="983" y="597">concentration: whole encounter</text>
+</svg>
