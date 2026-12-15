@@ -74,6 +74,16 @@ so nothing is paid or told twice. Only the last commit closes the walk's act.
 A save refused stale mid-walk fails closed: the commits already landed stand
 and were delivered, nothing is retried, and the steps after them never happen.
 
+## Position without the story
+
+`Manager.Where` takes the session guard and projects the live roster through
+`standsAt`, just as movement does. A host implementing `CurrentEncounterReader`
+returns current pieces together, including the world journal and log head,
+without the story entries. `TestCurrentPositionAfterMove` checks that this
+works cold and that repository errors do not trigger a second load. Hosts
+without this capability use the full load. The partial data is only for the
+position read, never a save, a resident copy or a history integrity check.
+
 ## The resident copy
 
 A fenced host that can read its checkpoint version (`CheckpointVersionReader`)

@@ -36,6 +36,21 @@ import (
 // surface in the toolkit and already carry their own compatibility discipline,
 // whereas domain types are free to change under a compatible tag.
 
+// CurrentEncounterData is a checkpoint with the log head but no historical
+// entries or audiences. It is not an EncounterData that a host can save.
+type CurrentEncounterData encounter.EncounterData
+
+// CurrentEncounterReader is an optional capability of EncounterRepository
+// discovered by NewManager. Wrappers must forward it to retain the fast path;
+// without it, Where loads the full encounter.
+// GetCurrentEncounter reads all current pieces together, including the world
+// journal, with the same absence and failure rules as GetEncounter. Only
+// projections independent of story entries may use it. It does not certify
+// the contents of historical segments.
+type CurrentEncounterReader interface {
+	GetCurrentEncounter(ctx context.Context, id string) (*CurrentEncounterData, error)
+}
+
 // SessionRepository persists session state.
 //
 // In this version that is a small record: an ID and the encounter the session

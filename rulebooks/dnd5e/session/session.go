@@ -219,7 +219,8 @@ type Manager struct {
 	// pieces is Encounters' optional pieces capability, or nil when the
 	// host's appending repository stores the rest whole (checkpoint.go).
 	// Never set without appending: it embeds it.
-	pieces PiecesEncounterRepository
+	pieces  PiecesEncounterRepository
+	current CurrentEncounterReader
 	// pending is the fenced verbs' unsaved sheets and seats; nil when the
 	// repository is plain (checkpoint.go).
 	pending *pendingWrites
@@ -338,6 +339,7 @@ func NewManager(cfg *Config) (*Manager, error) {
 	// Pieces refines appending the same way: a host that has it stores the
 	// rest as pieces and is sent only the ones that moved.
 	pieces, _ := cfg.Encounters.(PiecesEncounterRepository)
+	current, _ := cfg.Encounters.(CurrentEncounterReader)
 	var pending *pendingWrites
 	if fenced != nil {
 		pending = newPendingWrites()
@@ -371,6 +373,7 @@ func NewManager(cfg *Config) (*Manager, error) {
 		fenced:            fenced,
 		appending:         appending,
 		pieces:            pieces,
+		current:           current,
 		pending:           pending,
 		sites:             sites,
 		siteStore:         siteStore,
@@ -392,13 +395,9 @@ func NewManager(cfg *Config) (*Manager, error) {
 // resolveTurnDriver asks the host which driver serves one session, and wraps
 // it in the seam the composition speaks.
 //
-// CALLED ONCE PER VERB, at the two places a world is loaded:
-// [Manager.openForWrite] for a write, which puts the answer on the scope every
-// capability then reads it from, and [Manager.loadWorld] for a read.
-// Resolution in two places rather than at each of the eleven sites that used
-// to reach for the Manager's own driver is the point of the shape: one verb,
-// one driver, and no way for two capabilities inside one call to be looking at
-// two different brains.
+// Called once per verb by [Manager.openForWrite] for a write, or by
+// [Manager.loadWorld] or [Manager.openForPosition] for a read. All
+// capabilities inside one call see the same driver.
 //
 // FAIL CLOSED, BOTH WAYS. A source that errors fails the verb with its own
 // error wrapped — never a fallback to the reference driver, which would answer

@@ -61,6 +61,11 @@ creature's own authored table, rolled through this session's dice
 (rpg-project#465) — which holds nothing between turns and so belongs in the
 first. `TurnDrivers` remains for a host with a stateful driver of its own.
 
+**Position can load without story entries.** `NewManager` discovers
+`CurrentEncounterReader` on the encounter repository. Forward it through
+wrappers or `Where` uses the full load. Current data is read-only; it cannot
+stand in for a save, a resident copy, or a story read.
+
 **The save can be fenced** ([`checkpoint.go`](./checkpoint.go)). An encounter
 repository that also implements `FencedEncounterRepository` is found by type
 assertion, never a Config field: a write verb loads the store's checkpoint
