@@ -17,6 +17,7 @@ package session
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
@@ -303,6 +304,13 @@ type UnlockOutput struct {
 // outcome, not an error: the door is unchanged, the attempt is narrated, and
 // the caller may try again.
 //
+// A ROLLED WAY MAY NEED A THING CARRIED (rpg-project#1813): after the key step
+// and before any die, the scene is asked which of the lock's rolled ways are
+// open to Member ([encounter.Encounter.LockWaysFor]); only those are handed to
+// the rules. A lock whose every rolled way is shut for want of a thing refuses
+// with ErrLockNeedsThing and the sentence `picking the lock on "door" needs
+// the Lockpicks`, before a die is staged and with nothing written.
+//
 // A DOOR A POST HOLDS against Member is answered by its holder, not its lock
 // (rpg-project#842): no die is thrown and no Guidance pause is posed, the
 // verb is still called so the composition writes the `barred` beat the
@@ -398,10 +406,25 @@ func (m *Manager) Unlock(ctx context.Context, in *UnlockInput) (*UnlockOutput, e
 	var calculation *encounter.RollCalculation
 	beaten, total := false, 0
 	if locked && !held {
+		// A ROLLED WAY MAY NEED A THING CARRIED (rpg-project#1813): the scene says
+		// which ways are open to this member ([encounter.Encounter.LockWaysFor]),
+		// before any die is staged. A lock with rolled ways, all shut for want of a
+		// thing, refuses here, naming what is missing; otherwise the rules are
+		// handed the open ways only.
+		ways := lock.Checks()
+		if open, known := scope.enc.LockWaysFor(encounter.MemberID(in.Member), encounter.DoorID(in.Door)); known {
+			if len(open.Open) == 0 && len(open.Missing) > 0 {
+				return nil, fmt.Errorf("unlock: %w", &weighedError{
+					sentence: lockNeedsSentence(in.Door, open.Missing),
+					is:       ErrLockNeedsThing,
+				})
+			}
+			ways = open.Open
+		}
 		if err := m.stageCheck(ctx, scope, "member", in.Member); err != nil {
 			return nil, fmt.Errorf("unlock: %w", err)
 		}
-		outcome, verr := m.resolveStagedCheckPoseable(scope, in.Member, lock.Checks())
+		outcome, verr := m.resolveStagedCheckPoseable(scope, in.Member, ways)
 		if verr != nil {
 			return nil, fmt.Errorf("unlock %q: %w", in.Door, verr)
 		}
@@ -567,7 +590,7 @@ func projectDoor(d encounter.Door) Door {
 // projectApproach is the one translation of an authored check route (S2: the
 // composition's type becomes this package's).
 func projectApproach(a encounter.CheckApproach) DoorApproach {
-	return DoorApproach{Ability: a.Ability, Tool: a.Tool, DC: a.DC, Key: a.Key}
+	return DoorApproach{Ability: a.Ability, Tool: a.Tool, DC: a.DC, Key: a.Key, Needs: a.Needs}
 }
 
 // DoorRefusal is a door verb refused because a post holds the door against
@@ -591,6 +614,21 @@ func projectRefusal(r *encounter.DoorRefusal) *DoorRefusal {
 		return nil
 	}
 	return &DoorRefusal{Holder: string(r.Holder), Reason: r.Reason}
+}
+
+// lockNeedsSentence is the words of an ErrLockNeedsThing refusal: the things
+// that would open the lock's shut rolled ways, each by its label or, with none,
+// its id, joined with " or " in the order written.
+func lockNeedsSentence(door string, missing []encounter.HeldKey) string {
+	names := make([]string, 0, len(missing))
+	for _, thing := range missing {
+		name := thing.Label
+		if name == "" {
+			name = thing.Key
+		}
+		names = append(names, name)
+	}
+	return fmt.Sprintf("picking the lock on %q needs the %s", door, strings.Join(names, " or "))
 }
 
 // refuseHeldDoor asks the composition whether a post holds door against
