@@ -92,7 +92,7 @@ const (
 	// by a line's row, and for a note new to its holder.
 	topicBeatPrefix = "topic:"
 	// statusGivenPrefix and statusEndedPrefix prefix the beats a creature's own
-	// machine receives when a status is given to it or ends on it
+	// machine receives at once when a status is given to it or ends on it
 	// (rpg-project#1656, ruling 38 on rpg-project#851): `status_given:<id>` and
 	// `status_ended:<id>`, a site status's id or a rulebook condition's. The
 	// world's moments, landed by [Encounter.LandStatusChanges].

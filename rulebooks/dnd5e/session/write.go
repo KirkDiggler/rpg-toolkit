@@ -1574,7 +1574,7 @@ func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (
 	// the one persist this verb makes, and what is due lives on the live
 	// encounter only, so a save with a giving still due would lose it.
 	//
-	// THEN A CREATURE'S MACHINE HEARS OF WHAT CHANGED ON ITS SHEET
+	// THEN A CREATURE'S MACHINE RECEIVES ITS SHEET'S STATUS CHANGES
 	// (rpg-project#1656): after the givings, so a status another creature's
 	// machine gave in this verb is on the sheet it compares; and what that
 	// landing's answers made due is given once more, then taken in as seen, so no
