@@ -422,10 +422,18 @@ func (b *builder) lockWays(join Statement, joinWords, door string, bars []string
 		if a.Tool != "" {
 			slug += "+" + a.Tool
 		}
+		conns := append([]Connection{{Kind: "door", ID: door, Role: "by"}}, methodsOf(lock.Approaches[i:i+1])...)
+		words := checkWordsLabelled([]encounter.CheckApproach{a}, b.keyLabel)
+		// A ROLLED WAY THAT NEEDS A THING CARRIED (rpg-project#1812) says the thing
+		// in hand and connects the prop, as a key way does.
+		if a.Needs != "" {
+			slug += "+needs:" + a.Needs
+			conns = append(conns, Connection{Kind: "prop", ID: a.Needs, Role: "by"})
+		}
 		out = append(out, wayStmt(KindWayLock, join, barLock, slug, "room.room.doorBindings."+door, fmt.Sprintf(
 			"The door %s starts locked; beating its lock with %s opens it, lifting the lock bar of %s. A miss leaves the "+
-				"door locked.%s", quote(door), checkWords([]encounter.CheckApproach{a}), joinWords, alsoBarred(bars, barLock)),
-			append([]Connection{{Kind: "door", ID: door, Role: "by"}}, methodsOf(lock.Approaches[i:i+1])...)...))
+				"door locked.%s", quote(door), words, joinWords, alsoBarred(bars, barLock)),
+			conns...))
 	}
 	return out
 }

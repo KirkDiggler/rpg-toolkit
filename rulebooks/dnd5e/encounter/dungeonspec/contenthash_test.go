@@ -125,7 +125,13 @@ import (
 // each list selects, is a new compiled field. The walker writes every field by
 // name, so every site with behaviors gains `Selects:nil;`; the walker is unchanged.
 // Old: 292075a99b3cc519160d75c488720848ea4bc01072dc2eee8b9ba227e8072d27.
-const castleContentHash = "cb9769870ed3cf40cddb86e3bf3e801c76ff06e63b0c56b0228605e632002fb7"
+//
+// rpg-project#1812 EDIT (a lock's rolled way can need a thing): CheckApproach.Needs,
+// the holdable prop a rolled way needs carried, is a new compiled field. The walker
+// writes every field by name, so every locked door's ways gain `Needs:"";`; the walker
+// and the castle's file are unchanged.
+// Old: cb9769870ed3cf40cddb86e3bf3e801c76ff06e63b0c56b0228605e632002fb7.
+const castleContentHash = "43d393137a91c94f30f151d7705317904f2bd54a28360052069bb12d836c55b6"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

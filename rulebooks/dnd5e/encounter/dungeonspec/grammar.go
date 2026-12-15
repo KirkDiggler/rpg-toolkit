@@ -1564,6 +1564,9 @@ func (g *grammar) approaches(path, none string, check CheckSpec, keyAllowed bool
 		if a.Ability == "" {
 			g.fail(ap+".ability", "the approach does not say which ability it rolls")
 		}
+		if a.Needs != "" {
+			g.needsThing(ap+".needs", a.Needs, keyAllowed)
+		}
 		if a.DC < 1 {
 			g.fail(ap+".dc", "an approach with dc %d has nothing to beat", a.DC)
 		}
@@ -1572,6 +1575,23 @@ func (g *grammar) approaches(path, none string, check CheckSpec, keyAllowed bool
 
 // errKeyOnALockOnly is the refusal of a key way anywhere but a door's lock.
 const errKeyOnALockOnly = "a key is a way through a door's lock only: a line's check and a concealment's checks take rolls"
+
+// errNeedsOnALockOnly is the refusal of a needed thing anywhere but a door's lock.
+const errNeedsOnALockOnly = "a thing needed is a way through a door's lock only: a line's check and a concealment's checks need nothing carried"
+
+// needsThing judges the thing a rolled way needs carried (rpg-project#1812):
+// only a door's lock names one, and it is a holdable prop the site places, the
+// same table a key reads.
+func (g *grammar) needsThing(at, id string, lockAllowed bool) {
+	if !lockAllowed {
+		g.fail(at, "%s", errNeedsOnALockOnly)
+
+		return
+	}
+	if holdable, placed := g.propIDs[id]; !placed || !holdable {
+		g.fail(at, "%s", g.notHeld("a needed thing", id))
+	}
+}
 
 // keyWay judges one key way of a list at its path: only a lock lists one, it
 // names an item the site declares, it names no roll, and an item is one way
@@ -1585,7 +1605,7 @@ func (g *grammar) keyWay(at string, a ApproachSpec, index int, keyAllowed bool, 
 	for _, word := range []struct {
 		key     string
 		written bool
-	}{{"ability", a.Ability != ""}, {"tool", a.Tool != ""}, {"dc", a.DC != 0}} {
+	}{{"ability", a.Ability != ""}, {"tool", a.Tool != ""}, {"dc", a.DC != 0}, {"needs", a.Needs != ""}} {
 		if word.written {
 			g.fail(at+"."+word.key, "a key way has no `%s`: holding the key opens the door, with no roll", word.key)
 		}
@@ -1928,7 +1948,12 @@ func (g *grammar) placeActionAugment(path, key string, actions []string) {
 
 // notAKey is the sentence a key way is refused with when it does not name a
 // holdable prop (rpg-project#1492): what it named, and what the author can do.
-func (g *grammar) notAKey(id string) string {
+func (g *grammar) notAKey(id string) string { return g.notHeld("a key", id) }
+
+// notHeld is the sentence a name is refused with when it is not a holdable
+// prop of the site: what it named, and what the author can do. The subject is
+// what the name was written as ("a key", "a needed thing").
+func (g *grammar) notHeld(subject, id string) string {
 	var holdable []string
 	for prop, can := range g.propIDs {
 		if can {
@@ -1943,13 +1968,13 @@ func (g *grammar) notAKey(id string) string {
 	_, placed := g.propIDs[id]
 	switch {
 	case g.itemIDs[id]:
-		return fmt.Sprintf("a key is a thing held, and %q is a custom item, which is taken into the inventory: "+
-			"bind a placed prop holdable: true and name that (%s)", id, which)
+		return fmt.Sprintf("%s is a thing held, and %q is a custom item, which is taken into the inventory: "+
+			"bind a placed prop holdable: true and name that (%s)", subject, id, which)
 	case placed:
-		return fmt.Sprintf("a key is a thing held, and the prop %q is not holdable: "+
-			"bind it holdable: true, or name a holdable prop (%s)", id, which)
+		return fmt.Sprintf("%s is a thing held, and the prop %q is not holdable: "+
+			"bind it holdable: true, or name a holdable prop (%s)", subject, id, which)
 	}
 
-	return fmt.Sprintf("a key is a thing held, and no prop in this site has the id %q: "+
-		"place a prop and bind it holdable: true (%s)", id, which)
+	return fmt.Sprintf("%s is a thing held, and no prop in this site has the id %q: "+
+		"place a prop and bind it holdable: true (%s)", subject, id, which)
 }

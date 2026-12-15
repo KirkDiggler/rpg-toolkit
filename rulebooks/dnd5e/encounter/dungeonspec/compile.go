@@ -1641,7 +1641,7 @@ func approachesOf(check CheckSpec) []encounter.CheckApproach {
 	}
 	out := make([]encounter.CheckApproach, 0, len(check))
 	for _, a := range check {
-		out = append(out, encounter.CheckApproach{Ability: a.Ability, Tool: a.Tool, DC: a.DC, Key: a.Key})
+		out = append(out, encounter.CheckApproach{Ability: a.Ability, Tool: a.Tool, DC: a.DC, Key: a.Key, Needs: a.Needs})
 	}
 	return out
 }
