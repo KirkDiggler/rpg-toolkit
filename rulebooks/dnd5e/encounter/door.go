@@ -530,6 +530,22 @@ func validateDoorInputs(f *field, doors []DoorInput) error {
 						d.ID, key, ErrBadDoor)
 				}
 			}
+			// A NEEDED THING IS A HELD THING TOO (rpg-project#1812): a rolled way's
+			// Needs names a holdable prop of this field, or the way is shut for ever.
+			for _, way := range lock.Checks() {
+				if way.Needs == "" {
+					continue
+				}
+				id := PropID(way.Needs)
+				switch {
+				case f.propIndexOf(id) < 0 && f.placedIndexOf(id) < 0:
+					return fmt.Errorf("door %q needs %q, which names no prop of this field: a thing needed is a prop a member holds: %w",
+						d.ID, way.Needs, ErrBadDoor)
+				case !f.holdable[id]:
+					return fmt.Errorf("door %q needs %q, which nobody can pick up: a thing needed is a prop a member holds: %w",
+						d.ID, way.Needs, ErrBadDoor)
+				}
+			}
 		}
 		for _, raw := range d.Edges {
 			edge := normalizeDoorEdge(raw)

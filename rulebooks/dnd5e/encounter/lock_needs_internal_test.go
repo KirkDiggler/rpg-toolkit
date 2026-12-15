@@ -10,9 +10,12 @@ package encounter
 // lock_key_internal_test.go's hall, where servant-key lies beside alice.
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
 
 var (
@@ -102,4 +105,58 @@ func TestAWayThatNeedsAThingIsRefusedWhereItCannotBeHeld(t *testing.T) {
 	require.Contains(t, err.Error(), `option "plead" lists a way that needs a thing: a thing needed is a way through a door's lock only`)
 
 	require.NoError(t, validateCheck("gate", "lists no way", []CheckApproach{needsPickWay}), "a lock takes it")
+}
+
+// A rolled way's needed thing is a holdable prop of THIS field, or no member
+// could ever meet it: a field built directly is refused as one built through
+// the site grammar is (the review of rpg-toolkit#3060).
+func TestAFieldWhoseLockNeedsAThingNoMemberCanHoldIsRefused(t *testing.T) {
+	built := func(lock Lock) error {
+		in := keyHallInput(t, lock)
+		no := false
+		in.Field.Props = append(in.Field.Props, PropInput{
+			ID: "crate", Ref: "dnd5e:props:test:crate", At: spatial.Position{X: 2, Y: 2}, BlocksMovement: &no, BlocksLineOfSight: &no,
+		})
+		_, err := NewEncounter(in)
+
+		return err
+	}
+	require.NoError(t, built(Lock{Approaches: []CheckApproach{needsPickWay}}), "positive first: a holdable prop is taken")
+
+	err := built(Lock{Approaches: []CheckApproach{{Ability: "dex", DC: 13, Needs: "ghost"}}})
+	require.ErrorIs(t, err, ErrBadDoor)
+	require.Contains(t, err.Error(), `door "gate-a" needs "ghost", which names no prop of this field: a thing needed is a prop a member holds`)
+
+	err = built(Lock{Approaches: []CheckApproach{{Ability: "dex", DC: 13, Needs: "crate"}}})
+	require.ErrorIs(t, err, ErrBadDoor)
+	require.Contains(t, err.Error(), `door "gate-a" needs "crate", which nobody can pick up: a thing needed is a prop a member holds`)
+}
+
+func TestANeededThingSurvivesASaveAndLoad(t *testing.T) {
+	in := keyHallInput(t, Lock{Approaches: []CheckApproach{needsPickWay, needsForceWay}})
+	enc, err := NewEncounter(in)
+	require.NoError(t, err)
+	blob, err := json.Marshal(enc.ToData())
+	require.NoError(t, err)
+	var data EncounterData
+	require.NoError(t, json.Unmarshal(blob, &data))
+
+	loaded, err := LoadEncounter(&LoadEncounterInput{Data: data, Capabilities: in.Capabilities})
+
+	require.NoError(t, err)
+	lock, locked := loaded.doorsByID[lkGateA].state.Lock()
+	require.True(t, locked)
+	require.Equal(t, []CheckApproach{needsPickWay, needsForceWay}, lock.Approaches)
+}
+
+func TestMissingThingsAreInTheOrderWritten(t *testing.T) {
+	// cellar-key sorts before servant-key; written the other way round.
+	enc := needsHall(t, Lock{Approaches: []CheckApproach{
+		{Ability: "dex", DC: 13, Needs: "servant-key"}, {Ability: "int", DC: 15, Needs: "cellar-key"},
+	}})
+
+	got, ok := enc.LockWaysFor("bob", lkGateA)
+
+	require.True(t, ok)
+	require.Equal(t, []string{"servant-key", "cellar-key"}, []string{got.Missing[0].Key, got.Missing[1].Key})
 }
