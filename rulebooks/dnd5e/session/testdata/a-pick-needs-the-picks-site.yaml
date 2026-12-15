@@ -1,16 +1,11 @@
 # A LOCK'S ROLLED WAY NEEDS A THING CARRIED (rpg-project#1813), copied from
-# a-lock-opens-for-its-key-site.yaml (the smallest site with a keyed lock). The
-# servants' door rolls dex only with the Lockpicks in hand; the gate rolls dex
-# with the Lockpicks or str with nothing. Was: the given-thing
-# site (a-given-thing-lands-site.yaml) with its two doors locked and a brass key
-# lying on the floor beside the party. The key is a HOLDABLE PROP: a member picks
-# it up with the hold verb and the encounter, not the sheet, says who holds it.
-# The servants' door (the second opening of the south wall, beside the party) is
-# locked two ways, a dex check or the brass key; the gate (north, beyond the
-# guards) opens to the brass key alone. A guard hands a cloak over by a real give
-# (the line give-cloak), an inventory item that is no key, so a sheet read can be
-# shown to work where a key's absence from the sheet is asserted.
-#
+# a-lock-opens-for-its-key-site.yaml (the smallest site with a keyed lock). A
+# party stands beside the servants' door with Lockpicks (`picks`) and Gloves
+# (`gloves`) lying beside them, both HOLDABLE props. The servants' door rolls
+# dex only with the Lockpicks in hand; the gate (north, beyond the guards)
+# rolls dex with the Lockpicks or str with nothing. Tests rewrite the servants'
+# door's lock to pose other locks (a key way beside a needing way, an unlabelled
+# or a second needed thing).
 version: 5
 key: a-pick-needs-the-picks-site
 play: {void: transparent, lighting: bright, standing: centre-covered}
@@ -34,6 +29,11 @@ room:
         assetRef: dnd5e:props:dark-fortress:altar_01
         label: Shelf
         transform: {x: 4.33, y: 0, z: 16.5, rotationY: 0}
+      - id: gloves
+        kind: prop
+        assetRef: dnd5e:props:dark-fortress:altar_01
+        label: Gloves
+        transform: {x: 3.4641, y: 0, z: 17.5, rotationY: 0}
       - id: picks
         kind: prop
         assetRef: dnd5e:props:dark-fortress:altar_01
@@ -142,6 +142,10 @@ room:
         blocksMovement: false
         blocksLineOfSight: false
         footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}
+      gloves:
+        blocksMovement: false
+        blocksLineOfSight: false
+        footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}
       picks:
         blocksMovement: false
         blocksLineOfSight: false
@@ -178,6 +182,8 @@ room:
         options:
           - use: the-gifts
     propBindings:
+      gloves:
+        holdable: true
       picks:
         holdable: true
       shelf:

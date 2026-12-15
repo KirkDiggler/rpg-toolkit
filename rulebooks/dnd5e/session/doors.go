@@ -414,16 +414,8 @@ func (m *Manager) Unlock(ctx context.Context, in *UnlockInput) (*UnlockOutput, e
 		ways := lock.Checks()
 		if open, known := scope.enc.LockWaysFor(encounter.MemberID(in.Member), encounter.DoorID(in.Door)); known {
 			if len(open.Open) == 0 && len(open.Missing) > 0 {
-				names := make([]string, 0, len(open.Missing))
-				for _, thing := range open.Missing {
-					name := thing.Label
-					if name == "" {
-						name = thing.Key
-					}
-					names = append(names, name)
-				}
 				return nil, fmt.Errorf("unlock: %w", &weighedError{
-					sentence: fmt.Sprintf("picking the lock on %q needs the %s", in.Door, strings.Join(names, " or ")),
+					sentence: lockNeedsSentence(in.Door, open.Missing),
 					is:       ErrLockNeedsThing,
 				})
 			}
@@ -622,6 +614,21 @@ func projectRefusal(r *encounter.DoorRefusal) *DoorRefusal {
 		return nil
 	}
 	return &DoorRefusal{Holder: string(r.Holder), Reason: r.Reason}
+}
+
+// lockNeedsSentence is the words of an ErrLockNeedsThing refusal: the things
+// that would open the lock's shut rolled ways, each by its label or, with none,
+// its id, joined with " or " in the order written.
+func lockNeedsSentence(door string, missing []encounter.HeldKey) string {
+	names := make([]string, 0, len(missing))
+	for _, thing := range missing {
+		name := thing.Label
+		if name == "" {
+			name = thing.Key
+		}
+		names = append(names, name)
+	}
+	return fmt.Sprintf("picking the lock on %q needs the %s", door, strings.Join(names, " or "))
 }
 
 // refuseHeldDoor asks the composition whether a post holds door against

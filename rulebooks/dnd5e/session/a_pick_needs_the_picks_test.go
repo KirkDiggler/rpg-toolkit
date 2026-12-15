@@ -42,6 +42,18 @@ type pickScene struct {
 // atTheGate, beside the gate, the Lockpicks lying beside them.
 func newPickScene(t *testing.T, atTheGate bool) *pickScene {
 	t.Helper()
+	return newPickSceneWith(t, atTheGate, "")
+}
+
+// servantsLock is the site's own binding of the servants' door, with its lock,
+// as written in the site (the gate's lock has a first line like it, so the
+// door's id anchors the rewrite).
+const servantsLock = "      26369b41-e58f-475d-963a-95086d4cd868:\n        locked:\n          - { ability: dex, dc: 1, needs: picks }\n"
+
+// newPickSceneWith is newPickScene with the servants' door's lock rewritten to
+// the given `locked:` list lines (empty keeps the site's own).
+func newPickSceneWith(t *testing.T, atTheGate bool, lock string) *pickScene {
+	t.Helper()
 	s := &pickScene{t: t, d: &drawDice{}}
 	chars := newFakeCharacters(talkingFighter("alice"), talkingFighter("bob"), castingCleric())
 	var err error
@@ -61,6 +73,10 @@ func newPickScene(t *testing.T, atTheGate bool) *pickScene {
 	require.Contains(t, string(raw), "transform: {x: 3.4641, y: 0, z: 18, rotationY: 0}")
 	text := strings.Replace(string(raw), "partyStart: {q: -4, r: 11}", "partyStart: "+start, 1)
 	text = strings.Replace(text, "transform: {x: 3.4641, y: 0, z: 18, rotationY: 0}", "transform: "+picksAt, 1)
+	if lock != "" {
+		require.Contains(t, text, servantsLock)
+		text = strings.Replace(text, servantsLock, "      26369b41-e58f-475d-963a-95086d4cd868:\n        locked:\n"+lock, 1)
+	}
 	compiled, err := dungeonspec.Load([]byte(text))
 	require.NoError(t, err)
 	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
@@ -147,4 +163,47 @@ func TestADoorsWaysSayWhatEachNeeds(t *testing.T) {
 		{Ability: "dex", DC: 1, Needs: "picks"},
 		{Ability: "str", DC: 1},
 	}, door.Lock.Approaches)
+}
+
+// 5. A door whose needing dex way is strictly the better one (DC 1 against DC
+// 30) still gives it to nobody who lacks the picks: the empty-handed member is
+// handed the str way alone, so it is str that is applied and the door holds.
+// Positive first: the holder of the picks takes the dex way on the same door.
+func TestAShutWayIsNeverTheOneAppliedEvenWhenItIsTheBetter(t *testing.T) {
+	const lock = "          - { ability: dex, dc: 1, needs: picks }\n          - { ability: str, dc: 30 }\n"
+
+	holder := newPickSceneWith(t, false, lock)
+	holder.pickUp("alice")
+	opened, err := holder.unlock("alice", picksOnlyDoor)
+	require.NoError(t, err)
+	require.Equal(t, "dex", opened.Applied.Ability, "with the picks the better way is open")
+	require.True(t, opened.Beaten)
+
+	s := newPickSceneWith(t, false, lock)
+	out, err := s.unlock("bob", picksOnlyDoor)
+	require.NoError(t, err)
+	require.Equal(t, "str", out.Applied.Ability, "empty-handed, only the str way was handed to the rules")
+	require.Equal(t, 30, out.DC)
+	require.False(t, out.Beaten, "and a DC 30 is not beaten on a 10")
+	require.Equal(t, "locked", doorOf(t, s, "bob", picksOnlyDoor).State)
+}
+
+// 6. A key way beside a needing dex way, held by nobody: the key opens nothing
+// for one who has none, the dex way is shut, and the refusal names the thing the
+// dex way needs (the current behaviour, pinned).
+func TestAKeyWayBesideAShutWayStillRefusesNamingTheThing(t *testing.T) {
+	const lock = "          - { key: gloves }\n          - { ability: dex, dc: 1, needs: picks }\n"
+
+	holder := newPickSceneWith(t, false, lock)
+	holder.pickUp("alice")
+	rolled, err := holder.unlock("alice", picksOnlyDoor)
+	require.NoError(t, err, "positive first: the picks open the dex way beside the key way")
+	require.Equal(t, "dex", rolled.Applied.Ability)
+
+	s := newPickSceneWith(t, false, lock)
+	out, err := s.unlock("bob", picksOnlyDoor)
+	require.ErrorIs(t, err, session.ErrLockNeedsThing)
+	require.Nil(t, out)
+	require.Contains(t, err.Error(), "needs the Lockpicks")
+	require.Zero(t, s.d.count(), "no die was drawn")
 }

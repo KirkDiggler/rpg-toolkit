@@ -7,7 +7,7 @@ Slice [rpg-project#1813](https://github.com/KirkDiggler/rpg-project/issues/1813)
 - The session pins encounter `v0.340.0` (was `v0.339.0`) — [rpg-project#1813](https://github.com/KirkDiggler/rpg-project/issues/1813).
 - `Manager.Unlock` asks `LockWaysFor` after the key step and before a die is staged: a lock whose every rolled way is shut for want of a thing refuses with `ErrLockNeedsThing` (`picking the lock on "<door>" needs the <label>`); otherwise only the open ways go to resolution — [rpg-project#1813](https://github.com/KirkDiggler/rpg-project/issues/1813).
 - `DoorApproach.Needs`, copied by `projectApproach`, so a door's ways say what each needs — [rpg-project#1813](https://github.com/KirkDiggler/rpg-project/issues/1813).
-- Four played tests on `testdata/a-pick-needs-the-picks-site.yaml`, copied from the key site, each written first and run red before the change — [rpg-project#1813](https://github.com/KirkDiggler/rpg-project/issues/1813).
+- Six played tests and a sentence unit test on `testdata/a-pick-needs-the-picks-site.yaml`, copied from the key site, each written first and run red before the change — [rpg-project#1813](https://github.com/KirkDiggler/rpg-project/issues/1813).
 
 ## Decided
 
