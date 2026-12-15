@@ -8,7 +8,7 @@ Slice [#1800](https://github.com/KirkDiggler/rpg-project/issues/1800) of [#879](
 
 ## Decided
 
-- KirkDiggler chose observer views next on 2026-12-14; share only the load after the verbs' respective input checks, leaving projection and sharing rules unchanged — [contract](https://github.com/KirkDiggler/rpg-project/issues/1800).
+- KirkDiggler chose observer views next on 2026-12-14. Share only the current load · options: share the entire verb setup or duplicate the loader · because: Where and View have distinct input refusals but need the same current pieces and read capabilities — [contract](https://github.com/KirkDiggler/rpg-project/issues/1800).
 
 ## Found
 

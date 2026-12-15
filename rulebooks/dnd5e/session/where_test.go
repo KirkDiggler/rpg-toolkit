@@ -122,6 +122,9 @@ func (s *WhereSuite) TestCurrentViewDoesNotRetryFailures() {
 		repo.err, repo.missing = tc.failure, true
 		_, err = reader.View(context.Background(), in)
 		s.ErrorIs(err, tc.want)
+		if tc.failure == nil {
+			s.ErrorContains(err, "GetCurrentEncounter")
+		}
 	}
 	s.Zero(repo.fullReads)
 }
