@@ -129,6 +129,27 @@ func (s *WhereSuite) TestCurrentViewDoesNotRetryFailures() {
 	s.Zero(repo.fullReads)
 }
 
+func (s *WhereSuite) TestCurrentTablesFailWithoutRetry() {
+	// Even an empty list needs a current world and a member in that world.
+	repo := &currentReadRepo{fakeEncounters: s.encounters}
+	reader := managerOverRepos(s.T(), s.sessions, repo)
+	in := &session.TablesInput{Session: "sess", Member: "absent"}
+	_, err := reader.Tables(context.Background(), in)
+	s.ErrorIs(err, session.ErrNoMember)
+	in.Member = "alice"
+	for _, tc := range []struct{ failure, want error }{
+		{session.ErrNotFound, session.ErrNoEncounter}, {context.Canceled, context.Canceled}, {nil, session.ErrBadRepository},
+	} {
+		repo.err, repo.missing = tc.failure, true
+		_, err = reader.Tables(context.Background(), in)
+		s.ErrorIs(err, tc.want)
+		if tc.failure == nil {
+			s.ErrorContains(err, "GetCurrentEncounter")
+		}
+	}
+	s.Zero(repo.fullReads)
+}
+
 func (s *WhereSuite) where(member string) spatial.Position {
 	out, err := s.mgr.Where(context.Background(), &session.WhereInput{
 		Session: "sess", Member: member,

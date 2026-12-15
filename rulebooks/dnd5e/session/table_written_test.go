@@ -111,8 +111,12 @@ func TestAnOldTableDoesNotStopTheRunsOtherTables(t *testing.T) {
 	old.Settings.ID, old.Settings.Seats, old.Seats = good.Settings.ID, good.Settings.Seats, good.Seats
 	s.sess.byID["sess"].Tables = []tableplay.SittingData{old, other}
 
-	read, err := s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "alice"})
+	in := &session.TablesInput{Session: "sess", Member: "alice"}
+	full, err := s.mgr.Tables(context.Background(), in)
 	require.NoError(t, err)
+	read, err := actionReader(t, s.sess, s.encs, s.chars).Tables(context.Background(), in)
+	require.NoError(t, err)
+	require.Equal(t, full, read)
 	require.Equal(t, []session.TableRefused{{Table: good.Settings.ID, Words: "This table was saved before the table changed; start a new run to play at it."}}, read.Refused)
 	require.Len(t, read.Tables, 1)
 	require.Equal(t, "other-table", read.Tables[0].ID, "the other table is read")
