@@ -93,6 +93,13 @@ func checkWordsLabelled(approaches []encounter.CheckApproach, label func(string)
 		if a.Tool != "" {
 			p = fmt.Sprintf("%s with %s against DC %d", abilityWords(a.Ability), quote(a.Tool), a.DC)
 		}
+		if a.Needs != "" {
+			words := ""
+			if label != nil {
+				words = label(a.Needs)
+			}
+			p += ", " + needsWords(a.Needs, words)
+		}
 		parts = append(parts, p)
 	}
 	return strings.Join(parts, ", or ")
@@ -107,6 +114,16 @@ func keyWords(key, label string) string {
 		named += " (" + label + ")"
 	}
 	return fmt.Sprintf("holding the key %s: whoever holds it opens the door with no roll", named)
+}
+
+// needsWords is the thing a rolled way needs carried (rpg-project#1812): the
+// prop's own words from its scene node when it has some, else its id.
+func needsWords(id, label string) string {
+	if label != "" {
+		return "with the " + label + " in hand"
+	}
+
+	return "with " + quote(id) + " in hand"
 }
 
 // lockWords is what opening a lock takes, said once for a door: its checks, and

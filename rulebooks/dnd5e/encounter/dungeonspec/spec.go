@@ -1117,6 +1117,15 @@ type ApproachSpec struct {
 	//	  - { ability: dex, tool: dnd5e:item:thieves-tools, dc: 13 }
 	//	  - { key: servant-key }
 	Key string `yaml:"key,omitempty"`
+
+	// Needs is the id of a holdable prop of the site the one rolling must HOLD
+	// to try this way at all (rpg-project#1812): a lock picked needs the picks.
+	// A ROLLED way still, so it names an ability and a dc, and it is never
+	// beside a `key:`. Nothing is used up. Only a door's `locked` may list one.
+	//
+	//	locked:
+	//	  - { ability: dex, dc: 13, needs: lockpicks }
+	Needs string `yaml:"needs,omitempty"`
 }
 
 // The one key [PlaceSpec.On] accepts, spelled as the composition spells it

@@ -134,6 +134,13 @@ type CheckApproach struct {
 	// host reads it and TELLS [Encounter.Unlock] the door was opened by this
 	// way, as it tells it a roll's verdict. Only a door's lock may list one.
 	Key string `json:"Key,omitzero"`
+
+	// Needs is, when set, the id of a holdable prop the one rolling must HOLD
+	// to try this way at all (rpg-project#1812): a lock picked needs the picks.
+	// It is a ROLLED way still: it names an ability and a dc. A key way names
+	// none. Who holds what is the scene's own holding ([Encounter.heldPropsOf]),
+	// so no sheet is read. Nothing is used up. Only a door's lock may list one.
+	Needs string `json:"Needs,omitzero"`
 }
 
 // Lock is what it takes to beat a locked door: facts this module carries
@@ -634,6 +641,10 @@ func validateCheck(id DoorID, empty string, approaches []CheckApproach) error {
 			}
 			if keys[a.Key] {
 				return fmt.Errorf("door %q lists the key %q twice: a key is one way through: %w", id, a.Key, ErrBadDoor)
+			}
+			if a.Needs != "" {
+				return fmt.Errorf("door %q lists the key %q with a thing needed: a key way is the thing held, and needs nothing more: %w",
+					id, a.Key, ErrBadDoor)
 			}
 			keys[a.Key] = true
 			continue
