@@ -173,7 +173,7 @@ func (m *Manager) Turn(ctx context.Context, in *TurnInput) (*TurnOutput, error) 
 	if err != nil {
 		return nil, fmt.Errorf("turn: %w", err)
 	}
-	enc, err := m.loadWorld(ctx, data)
+	enc, err := m.loadCurrent(ctx, data)
 	if err != nil {
 		return nil, fmt.Errorf("turn: %w", err)
 	}

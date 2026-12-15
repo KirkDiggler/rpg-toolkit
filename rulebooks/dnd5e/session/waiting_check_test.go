@@ -335,6 +335,10 @@ func (s *WaitingCheckSuite) TestAnUnlockCheckInFreeRoamHoldsOnlyItsMember() {
 	s.Require().NoError(err)
 	s.Require().True(out.Paused)
 
+	reader := actionReader(s.T(), s.sessions, s.encounters, s.characters)
+	compareActions(s.T(), mgr, reader, "alice")
+	compareActions(s.T(), mgr, reader, "bob")
+
 	s.Require().NoError(s.step("bob", 2, 2), "bob plays on")
 	_, err = mgr.Unlock(context.Background(), &session.UnlockInput{Session: "sess", Member: "alice", Door: "gate"})
 	s.Equal([]string{"alice"}, s.windowsOf(err), "alice is held")

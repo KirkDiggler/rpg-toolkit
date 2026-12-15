@@ -128,14 +128,9 @@ func TestWallHeightOmitemptyIsDeliberateOnTheWire(t *testing.T) {
 }
 
 // TestEmptyDeclarationsIsAnAnswerOnTheWire is TestFalseIsAnAnswerOnTheWire's
-// own claim asked of a LIST rather than a bool: on the world clock,
-// AffordOutput.Declarations is empty because the economy does not apply, not
-// because nobody set the field. `omitempty` on a slice drops the key on nil
-// exactly the way it drops a bool on false, and a non-Go client reading a
-// missing "declarations" key cannot tell "the world clock, honestly empty"
-// from "an older server that never had this field" or "a bug that forgot to
-// set it". So the empty case still marshals the key, as "[]" rather than a
-// missing entry or "null".
+// own claim asked of a list rather than a bool. An explicitly empty list
+// marshals as [] rather than a missing entry or null. The fixture tests the
+// wire shape, not which declarations free roam offers.
 func TestEmptyDeclarationsIsAnAnswerOnTheWire(t *testing.T) {
 	out := session.AffordOutput{Clock: session.ClockWorld, Declarations: []session.Declaration{}}
 
@@ -145,7 +140,7 @@ func TestEmptyDeclarationsIsAnAnswerOnTheWire(t *testing.T) {
 	var wire map[string]json.RawMessage
 	require.NoError(t, json.Unmarshal(raw, &wire))
 	require.Contains(t, wire, "declarations",
-		"the world clock's empty answer must still be a key on the wire: %s", raw)
+		"an empty answer must still be a key on the wire: %s", raw)
 	require.JSONEq(t, "[]", string(wire["declarations"]))
 }
 

@@ -480,18 +480,14 @@ type ActionInformationDetail struct {
 // AffordOutput is what one member can still declare this turn.
 type AffordOutput struct {
 	CastAim *CastAimPreview `json:"cast_aim,omitempty"`
-	// Clock is which kind of time the member is in. ClockWorld means the
-	// action economy does not apply to them at all: Declarations is empty,
-	// and that IS the answer rather than a shorter way of asking again.
+	// Clock is which kind of time the member is in. ClockWorld offers
+	// actions priced in rounds rather than turn currency.
 	Clock ClockKind `json:"clock"`
 
 	// Declarations is one entry per compiled OFFER — one per current Attack
 	// variant, one each for Move and EndTurn, one per activatable thing the
-	// member carries, and one DeathSave when eligible — empty on the world clock
-	// — where empty IS the answer rather than a shorter way
-	// of asking again, so it is never omitted from the wire either: the same
-	// false-vs-absent law types.go keeps for every bool at this seam applies
-	// here to the list itself. A non-Go client must read "declarations": [],
+	// member carries, and one DeathSave when eligible. An empty list is an
+	// answer, not an omission. A non-Go client must read "declarations": [],
 	// not a missing key that reads as "the server didn't say".
 	Declarations []Declaration `json:"declarations"`
 }
@@ -585,7 +581,7 @@ func (m *Manager) Afford(ctx context.Context, in *AffordInput) (*AffordOutput, e
 	if err != nil {
 		return nil, fmt.Errorf("afford: %w", err)
 	}
-	enc, err := m.loadWorld(ctx, data)
+	enc, err := m.loadCurrent(ctx, data)
 	if err != nil {
 		return nil, fmt.Errorf("afford: %w", err)
 	}
