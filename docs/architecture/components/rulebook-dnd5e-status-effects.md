@@ -11,38 +11,17 @@ confidence: high — each rule in the last table is pinned by a named test or st
 `rulebooks/dnd5e/conditions/`, with the machine in `mechanics/effects/` and the
 doors above in `rulebooks/dnd5e/resolution/` and `rulebooks/dnd5e/session/`.
 
-This page follows **one status from an author's words to its ending**. It is
-written for a reader who opens the repository cold. The way in, with the words an
-author writes and a reading order, is
-[`status/README.md`](../../../rulebooks/dnd5e/status/README.md); the vocabulary of
-parts is in [`effects/README.md`](../../../rulebooks/dnd5e/effects/README.md).
+## One part, filled in
 
-## The one noun: a giving
+![A concentration recipe ends on a drop to zero, while its output asks for a save on a hit and resolution ends the giving on failure.](../drawings/a-part-in-play.svg)
 
-When a status is given, the rules create a **giving**. A giving is two kinds of
-record:
+**Key.** The top boxes show the values made by `bindConcentrationPart`; the lower row follows a six-point hit (`TestAStrikeOnAConcentratingCasterRunsTheCheckInside`).
 
-- **The giving's own record.** It carries what ends the giving: a rest, a count
-  of turns, a saving throw. There is exactly one per giving. The code calls its
-  holder the *coordinator*, and the record has the role `LinkedCoordinator`.
-- **A receiver's record.** It carries what the status changes: advantage on a
-  roll, resistance, something the holder cannot do. There is one per receiver.
-  The code calls the receiver the *recipient*, and the record has the role
-  `LinkedRecipient`.
+1. `attachConcentration` appends the question to the hit; the recipe's only transition is for dropping to zero (`TestConcentrationDescribesOneSaveAndZeroHPDoesNotRoll`).
+2. On failure, resolution publishes the owner's removal, and the binding removes the receivers (`TestAStrikeOnAConcentratingCasterRunsTheCheckInside`); on success this question removes nothing (`TestAMadeCheckRemovesNothing`).
+3. This nested contest cannot suspend the hit for a reaction: `requestContest` leaves `Request.onPause` unset and `driveStep` cannot propagate a pause (`resolution/strike.go`, `resolution/step.go`).
 
-Both kinds are held by a member's sheet. Which member holds which depends on the
-status:
-
-| Status | Holds the giving's own record | Holds a receiver's record |
-|---|---|---|
-| An ordinary status (Drunk, Asleep) | the member it is given to | the same member |
-| A status kept up by its giver (Kathy's blessing) | the giver | the member it is given to |
-| A spell (Bless) | the caster | each target |
-
-When one member holds both records, the sheet shows one status. When they are
-different members, ending the giving's own record ends every receiver's record
-with it. This is the reason "its holder" in an ending means different things in
-different statuses: it is whoever holds the giving's own record.
+Concentration asks for Constitution unless the part names another ability (`TestConcentrationWithNoAbilityAsksForConstitution`, `TestConcentrationWithAnAbilityAsksForThatSave`). `end_on_save` also uses `askForSave`, but can ask on a holder's turn end or landed hit and can remove on either answer as configured (`attachEndOnSave` in `effects/end_on_save_part.go`).
 
 ## Glossary
 
@@ -69,175 +48,6 @@ Each term is explained once, with the type that carries it.
 | **Seen as** | How a held status says its holder is seen: what the body does (one at a time; the status given last plays, and the earlier one plays again when it ends) or what is drawn on it (these stack, each once). A part that only answers a question, like `cannot` | `effects.KindSeenAs`, `conditions.SeenAs`, `Character.SeenAs`, `Monster.SeenAs` |
 | **Held-back word** | A status word or value built in the rules and refused at sites until it is released | `status.HeldBack`, the list `heldBack` in `status/held_back.go` |
 | **Follow-up** | A question a held part appends to an event for the layer above to answer, such as a saving throw to roll | `events.FollowUp` |
-
-## From words to records
-
-Diagram 1 follows one status, given once, from the author's words to the records
-on the sheets.
-
-```mermaid
-flowchart TD
-    words["An author's words (YAML at a site, JSON in tests)"]
-    compile["status.Compile turns the words into a library, plus Again, WhenGiven and KeptByGiver"]
-    give["resolution.GiveStatus is asked to give it (the session asks through askStatus)"]
-    defs["conditions.CompileDefinitions checks the library"]
-    bind["conditions.BindDefinition names who is the user and who is the recipient"]
-    prepare["conditions.PrepareApplication admits the giving against everyone in the run"]
-    owner["conditions.CreateApplication makes the giving's own record"]
-    ev1["ConditionAppliedEvent for the giving's own record (about the keeper)"]
-    recipient["conditions.CreateRecipient makes a receiver's record"]
-    ev2["ConditionAppliedEvent for the receiver's record (about the receiver)"]
-    sheets["Each sheet adds the record it is told about (character onConditionApplied)"]
-
-    words --> compile --> give --> defs --> bind --> prepare --> owner --> ev1 --> recipient --> ev2 --> sheets
-```
-
-Notice three things. The author's words are turned into data once, and everything
-after `status.Compile` works from that data. `BindDefinition` is where the user
-and the recipient are named; whether they are the same member is decided there
-(the definition's `coordinator` is `recipient` for an ordinary status and `user`
-for one kept by its giver). And the giving's own record is announced before any
-receiver's record, so a part on it exists before the receivers learn they were
-given something.
-
-## One giving, two records
-
-Diagram 2 shows the three placements side by side.
-
-```mermaid
-flowchart LR
-    subgraph ordinary["An ordinary status"]
-        m1["Alice's sheet"]
-        o1["Giving's own record: endings"]
-        r1["Receiver's record: changes"]
-        m1 --- o1
-        m1 --- r1
-    end
-    subgraph kept["Kept up by its giver"]
-        k["Kathy's sheet"]
-        o2["Giving's own record: endings"]
-        a["Alice's sheet"]
-        r2["Receiver's record: changes"]
-        k --- o2
-        a --- r2
-        o2 -. "ends every receiver's record" .-> r2
-    end
-    subgraph spell["A spell"]
-        c["The caster's sheet"]
-        o3["Giving's own record: concentration, duration"]
-        t["Each target's sheet"]
-        r3["Receiver's record: what the spell does"]
-        c --- o3
-        t --- r3
-        o3 -. "ends every receiver's record" .-> r3
-    end
-```
-
-Notice that the receiver never holds an ending in the second and third
-placements. What ends the giving is the keeper's or the caster's. For a status
-kept up by its giver, `ends_on: damaged` means the giver taking damage; the story
-[`kathy_keeps_a_blessing_up_for_alice.txt`](../../../rulebooks/dnd5e/status/testdata/stories/kathy_keeps_a_blessing_up_for_alice.txt)
-shows Alice taking damage changing nothing and Kathy taking damage ending it. A giving
-ends when its last receiver has left (`until_empty`), so a receiver removed alone
-leaves nothing behind on the keeper.
-
-## How a part works
-
-![The base machine Recipe drawn as boxes of real fields and types, with lines to the shapes it is assembled of, the Output stored inside a State, and the rulebook piece built on the Output.](../drawings/machine-types.svg)
-
-**Key.** Solid lines show typed relationships. The gold dashed line carries
-an output as opaque bytes; the dark dashed line names a state by string. The
-violet dotted line shows the rulebook supplying beats and facts to the machine.
-Teal is the machine, gold is the output, and violet is the rulebook piece. A
-dashed box is a note, not a Go type.
-
-1. No class-level fact in the rulebook vocabulary feeds `Guard.ClassLevel`.
-2. Raging is the only production recipe that uses `Act.AnchorRound`, `Act.DeriveTurnsActive`, or `Guard.Rounds` in the effects machine.
-3. No test checks that every beat in the rulebook's effects vocabulary has a publisher.
-
-A part starts as a **declaration**: a key, a kind, parameters, an optional guard
-and an end scope (`effects.PartDeclaration`). `effects.BindPart` looks the kind up
-in `kindTable`, which has one row per kind, and the row builds a **recipe**. The
-composer in `mechanics/effects` (`Assemble`, `Assembly`) runs the recipes for one
-record's holder as machines.
-
-A machine subscribes to the bus once for each beat its recipe names. When a beat
-fires and the event is about the holder, the current state's transitions are tried
-in order and the first whose guard applies runs. A transition may change the bag
-and may move to another state. A state marked terminal ends the part, and the
-part's end scope says what that ends: itself (`EndPart`), the record it sits on
-(`EndAttachment`), or the whole giving (`EndApplication`).
-
-There are two shapes of part:
-
-- **A benefit part** changes something while the record is held. Its recipe has
-  one state that carries an *output*: the kind and its parameters. The composer
-  attaches the output to a chain on the holder's bus while the state is active.
-  For example, a `disadvantage` part's output subscribes to the saving-throw
-  chain (`attachAdvantage` in `effects/attach.go`) and adds a disadvantage source
-  to the holder's rolls. `cannot` is a benefit part that only answers questions:
-  the sheet asks what is taken away (`conditions.TakenAway`).
-- **A maintenance part** ends the giving. `duration`, `end_on`, `end_when_given`,
-  `end_after_given`, `lapse`, `until_empty` and `end_on_save` are maintenance
-  parts, and each lives in its own file under `effects/`. Most are a recipe with
-  transitions, like `bindDurationPart` in `effects/duration_part.go`: the bag
-  holds `remaining`, and a transition on the turn-end beat subtracts one.
-
-**Parts written by hand beside a recipe.** A recipe cannot ask for a roll: its
-acts write the bag and nothing more. Two kinds need to ask, so each keeps an
-output in its state and a function that subscribes to a topic and appends a
-follow-up. `concentration` (`attachConcentration` in
-`effects/concentration_part.go`) asks for a saving throw when its holder takes
-damage: Constitution unless the part names another ability. `end_on_save`
-(`attachEndOnSave` in `effects/end_on_save_part.go`) asks for the holder's saving
-throw at each of the holder's turn ends, or when the holder takes damage from a hit that
-landed and did not drop it (the hits concentration asks on), against a number or
-10 or half the damage, and a success or a failure ends the giving. Its question
-carries the part's own cause, never the concentration cause, so a song a hit may
-break is not concentration. Both build the question in one place,
-`askForSave` in `effects/save_question.go`, so what a question holds (who saves,
-the ability, the difficulty, why it is asked, and what a success or a failure
-does) is written once. The layer that published the event answers the question.
-The part never rolls.
-
-**How a part reads its holder.** A transition names a beat and a selector, and the
-selector `Holder` means "the event is about the holder". The beat's definition in
-`effects/vocabulary.go` says which field of the event names the subject, so a
-part hears its own holder's turn end and not another member's.
-
-## How a status ends
-
-Diagram 3 follows one ending: a status that ends when its holder takes damage.
-
-```mermaid
-sequenceDiagram
-    participant R as Resolution
-    participant B as Event bus
-    participant P as The end_on part (a machine)
-    participant A as The record's assembly
-    participant T as ApplicationBinding
-    participant S as Sheets
-
-    R->>B: damage lands (DamageTakenTopic, amount above zero)
-    B->>P: beat damage_received, about the holder
-    P->>P: transition to the ended state, reason "damaged"
-    P->>A: the part ended (scope: application)
-    A->>T: LinkedCondition.partEnded asks to end the giving
-    T->>B: ConditionRemovedEvent for each receiver's record
-    T->>B: ConditionRemovedEvent for the giving's own record
-    B->>S: each sheet drops the record it holds (onConditionRemoved)
-```
-
-Notice that the part does not remove anything itself. It ends, and its end scope
-asks the binding to end the giving. The binding publishes one removal event for
-every record of the giving, and each sheet answers its own record's removal. This
-is why a status ended by its keeper taking damage disappears from the receiver's
-sheet without the receiver's record having an ending of its own.
-
-An ending can also come from outside a part. A host that publishes a removal event
-for a record ends it directly; the binding then reduces the giving's members, and
-`until_empty` ends the giving when the last one is gone. A reason travels with
-every removal: `damaged`, `rested`, `duration`, `saved`.
 
 ## Hearing a giving
 

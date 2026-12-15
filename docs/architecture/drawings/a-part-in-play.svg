@@ -1,0 +1,181 @@
+<!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 690" role="img" aria-label="A concentration recipe ends on a drop to zero, while its output asks for a save on a hit and resolution ends the giving on failure.">
+<style>
+svg {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
+  --l1: #0f6b6b; --l1-soft: #dff0ee; --l2: #8a5a00; --l2-soft: #f6ecd6; --l3: #6a3fa0; --l3-soft: #ece4f6;
+  --l4: #3b5a78; --l4-soft: #e3ebf3; --l5-soft: #eef1f3;
+  --stop: #a23a2a;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+    --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+    --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25;
+    --stop: #f0907f; color-scheme: dark;
+  }
+}
+.bg { fill: var(--bg); }
+svg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.band { stroke: none; } .b1 { fill: var(--l1-soft); } .b2 { fill: var(--l2-soft); } .b3 { fill: var(--l3-soft); } .b4 { fill: var(--l4-soft); } .b5 { fill: var(--l5-soft); stroke: var(--line); }
+svg .bandn { font-family: var(--sans); font-size: 17px; font-weight: 600; }
+svg .bandt { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+svg .bandp { fill: var(--muted); font-size: 11.5px; }
+svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--l3); } svg .c4 { fill: var(--l4); } svg .c5 { fill: var(--ink); } svg .cx { fill: var(--stop); } svg .cn { fill: var(--ink); }
+.bx { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.bx.note { stroke-dasharray: 5 3; stroke: var(--l3); }
+.hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
+svg .ttl { font-size: 13px; font-weight: 600; }
+svg .ttl.note { font-style: italic; }
+svg .ft { fill: var(--muted); }
+svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
+svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
+.sep { stroke: var(--line); stroke-width: 0.6; }
+.e { fill: none; stroke-width: 1.8; } .e1 { stroke: var(--l1); } .e2 { stroke: var(--l2); } .e3 { stroke: var(--l3); } .e4 { stroke: var(--l4); } .ex { stroke: var(--stop); } .en { stroke: var(--ink); stroke-width: 1.3; }
+.dash { stroke-dasharray: 7 5; } .dot { stroke-dasharray: 2 5; stroke-linecap: round; } .name { stroke-dasharray: 5 3; }
+.f1 { fill: var(--l1); } .f2 { fill: var(--l2); } .f3 { fill: var(--l3); } .f4 { fill: var(--l4); } .fx { fill: var(--stop); } .fn { fill: var(--ink); }
+svg .elab { font-family: var(--sans); font-size: 12px; font-weight: 500; }
+.flagc { fill: var(--stop); }
+svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-anchor: middle; }
+</style>
+<rect class="bg" width="100%" height="100%"/>
+<rect class="band b1" x="10" y="20" width="1240" height="360" rx="14"/>
+<text class="bandt c1" x="30" y="50">THE CONCENTRATION PART, FILLED IN</text>
+<rect class="band b4" x="14" y="400" width="1232" height="270" rx="14"/>
+<text class="bandt c4" x="34" y="430">ONE HIT ON A HOLDER WHO STAYS ABOVE ZERO</text>
+<text class="bandp" x="1226" y="430" text-anchor="end">left to right</text>
+<path class="e e1" d="M282 188 C306 188,306 84,323 84"/>
+<circle class="f1" cx="282" cy="188" r="3.2"/>
+<polygon class="f1" points="330,84 323,80 323,88"/>
+<path class="e e1" d="M282 188 C306 188,306 281,323 281"/>
+<circle class="f1" cx="282" cy="188" r="3.2"/>
+<polygon class="f1" points="330,281 323,277 323,285"/>
+<path class="e e2" d="M580 108 C610 108,610 84,633 84"/>
+<circle class="f2" cx="580" cy="108" r="3.2"/>
+<polygon class="f2" points="640,84 633,80 633,88"/>
+<path class="e e1" d="M580 128 C610 128,610 218,633 218"/>
+<circle class="f1" cx="580" cy="128" r="3.2"/>
+<polygon class="f1" points="640,218 633,214 633,222"/>
+<path class="e e3" d="M910 108 C933 108,933 84,949 84"/>
+<circle class="f3" cx="910" cy="108" r="3.2"/>
+<polygon class="f3" points="956,84 949,80 949,88"/>
+<path class="e en" d="M640 302 C610 302,610 281,587 281"/>
+<circle class="fn" cx="640" cy="302" r="3.2"/>
+<polygon class="fn" points="580,281 587,277 587,285"/>
+<path class="e e4" d="M275 548 C295 548,295 464,308 464"/>
+<circle class="f4" cx="275" cy="548" r="3.2"/>
+<polygon class="f4" points="315,464 308,460 308,468"/>
+<path class="e e4" d="M605 528 C625 528,625 464,638 464"/>
+<circle class="f4" cx="605" cy="528" r="3.2"/>
+<polygon class="f4" points="645,464 638,460 638,468"/>
+<path class="e e4" d="M899 528 C919 528,919 464,932 464"/>
+<circle class="f4" cx="899" cy="528" r="3.2"/>
+<polygon class="f4" points="939,464 932,460 932,468"/>
+<text class="elab c4" x="955" y="588">The failure removes the owner;</text>
+<text class="elab c4" x="955" y="605">the binding ends its receivers.</text>
+<rect class="bx" x="30" y="70" width="252" height="136" rx="6"/>
+<path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H276 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="42" y="89">Recipe</text>
+<text class="fn" x="42" y="112">Ref</text><text class="ft" x="122" y="112">input Ref</text>
+<line class="sep" x1="30" y1="118" x2="282" y2="118"/>
+<text class="fn" x="42" y="132">Initial</text><text class="ft" x="122" y="132">active</text>
+<line class="sep" x1="30" y1="138" x2="282" y2="138"/>
+<text class="fn" x="42" y="152">Bag</text><text class="ft" x="122" y="152">{}</text>
+<line class="sep" x1="30" y1="158" x2="282" y2="158"/>
+<text class="fn" x="42" y="172">Trackers</text><text class="ft" x="122" y="172">none</text>
+<line class="sep" x1="30" y1="178" x2="282" y2="178"/>
+<text class="fn" x="42" y="192">States</text><text class="ft" x="122" y="192">active, ended</text>
+<rect class="bx" x="330" y="70" width="250" height="96" rx="6"/>
+<path class="hd h1" d="M330 98 V76 a6 6 0 0 1 6 -6 H574 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="342" y="89">State: active</text>
+<text class="fn" x="342" y="112">Outputs</text><text class="ft" x="442" y="112">1</text>
+<line class="sep" x1="330" y1="118" x2="580" y2="118"/>
+<text class="fn" x="342" y="132">Transitions</text><text class="ft" x="442" y="132">1</text>
+<line class="sep" x1="330" y1="138" x2="580" y2="138"/>
+<text class="fn" x="342" y="152">Terminal</text><text class="ft" x="442" y="152">false</text>
+<rect class="bx" x="330" y="267" width="250" height="56" rx="6"/>
+<path class="hd h1" d="M330 295 V273 a6 6 0 0 1 6 -6 H574 a6 6 0 0 1 6 6 V295 Z"/>
+<text class="ttl" x="342" y="286">State: ended</text>
+<text class="fn" x="342" y="309">Terminal</text><text class="ft" x="442" y="309">true</text>
+<rect class="bx" x="640" y="70" width="270" height="116" rx="6"/>
+<path class="hd h2" d="M640 98 V76 a6 6 0 0 1 6 -6 H904 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="652" y="89">Output</text>
+<text class="fn" x="652" y="112">Kind</text><text class="ft" x="716" y="112">concentration</text>
+<line class="sep" x1="640" y1="118" x2="910" y2="118"/>
+<text class="fn" x="652" y="132">Params</text><text class="ft" x="716" y="132">owner; optional ability</text>
+<line class="sep" x1="640" y1="138" x2="910" y2="138"/>
+<text class="fn" x="652" y="152">When</text><text class="ft" x="716" y="152">none</text>
+<line class="sep" x1="640" y1="158" x2="910" y2="158"/>
+<text class="fn" x="652" y="172">Amount</text><text class="ft" x="716" y="172">none</text>
+<rect class="bx" x="640" y="204" width="270" height="156" rx="6"/>
+<path class="hd h1" d="M640 232 V210 a6 6 0 0 1 6 -6 H904 a6 6 0 0 1 6 6 V232 Z"/>
+<text class="ttl" x="652" y="223">Transition</text>
+<text class="fn" x="652" y="246">On</text><text class="ft" x="716" y="246">dropped_to_zero</text>
+<line class="sep" x1="640" y1="252" x2="910" y2="252"/>
+<text class="fn" x="652" y="266">About</text><text class="ft" x="716" y="266">holder</text>
+<line class="sep" x1="640" y1="272" x2="910" y2="272"/>
+<text class="fn" x="652" y="286">When</text><text class="ft" x="716" y="286">none</text>
+<line class="sep" x1="640" y1="292" x2="910" y2="292"/>
+<text class="fn" x="652" y="306">To</text><text class="ft" x="716" y="306">ended</text>
+<line class="sep" x1="640" y1="312" x2="910" y2="312"/>
+<text class="fn" x="652" y="326">Do</text><text class="ft" x="716" y="326">none</text>
+<line class="sep" x1="640" y1="332" x2="910" y2="332"/>
+<text class="fn" x="652" y="346">Reason</text><text class="ft" x="716" y="346">caster_down</text>
+<rect class="bx note" x="956" y="70" width="274" height="136" rx="6"/>
+<path class="hd h3" d="M956 98 V76 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl note" x="968" y="89">attachConcentration</text>
+<text class="fn" x="968" y="112">Topic</text><text class="ft" x="1033" y="112">DamageTakenTopic</text>
+<circle class="flagc" cx="1216" cy="108" r="8.5"/><text class="flagt" x="1216" y="112">1</text>
+<line class="sep" x1="956" y1="118" x2="1230" y2="118"/>
+<text class="fn" x="968" y="132">If</text><text class="ft" x="1033" y="132">holder takes damage</text>
+<line class="sep" x1="956" y1="138" x2="1230" y2="138"/>
+<text class="fn" x="968" y="152">And</text><text class="ft" x="1033" y="152">did not drop to zero</text>
+<line class="sep" x1="956" y1="158" x2="1230" y2="158"/>
+<text class="fn" x="968" y="172">DC</text><text class="ft" x="1033" y="172">max(10, Amount/2)</text>
+<line class="sep" x1="956" y1="178" x2="1230" y2="178"/>
+<text class="fn" x="968" y="192">Adds</text><text class="ft" x="1033" y="192">a FollowUp</text>
+<rect class="bx" x="30" y="450" width="245" height="116" rx="6"/>
+<path class="hd h4" d="M30 478 V456 a6 6 0 0 1 6 -6 H269 a6 6 0 0 1 6 6 V478 Z"/>
+<text class="ttl" x="42" y="469">DamageTakenEvent</text>
+<text class="fn" x="42" y="492">MemberID</text><text class="ft" x="148" y="492">holder ID</text>
+<line class="sep" x1="30" y1="498" x2="275" y2="498"/>
+<text class="fn" x="42" y="512">Amount</text><text class="ft" x="148" y="512">6</text>
+<line class="sep" x1="30" y1="518" x2="275" y2="518"/>
+<text class="fn" x="42" y="532">DroppedToZero</text><text class="ft" x="148" y="532">false</text>
+<line class="sep" x1="30" y1="538" x2="275" y2="538"/>
+<text class="fn" x="42" y="552">FollowUps</text><text class="ft" x="148" y="552">empty at publish</text>
+<rect class="bx" x="315" y="450" width="290" height="136" rx="6"/>
+<path class="hd h4" d="M315 478 V456 a6 6 0 0 1 6 -6 H599 a6 6 0 0 1 6 6 V478 Z"/>
+<text class="ttl" x="327" y="469">FollowUp</text>
+<text class="fn" x="327" y="492">SaverID</text><text class="ft" x="411" y="492">holder ID</text>
+<line class="sep" x1="315" y1="498" x2="605" y2="498"/>
+<text class="fn" x="327" y="512">Ability</text><text class="ft" x="411" y="512">CON (default)</text>
+<line class="sep" x1="315" y1="518" x2="605" y2="518"/>
+<text class="fn" x="327" y="532">DC</text><text class="ft" x="411" y="532">10</text>
+<line class="sep" x1="315" y1="538" x2="605" y2="538"/>
+<text class="fn" x="327" y="552">Cause</text><text class="ft" x="411" y="552">concentration</text>
+<line class="sep" x1="315" y1="558" x2="605" y2="558"/>
+<text class="fn" x="327" y="572">OnFailure</text><text class="ft" x="411" y="572">owner; reason damage</text>
+<rect class="bx" x="645" y="450" width="254" height="116" rx="6"/>
+<path class="hd h4" d="M645 478 V456 a6 6 0 0 1 6 -6 H893 a6 6 0 0 1 6 6 V478 Z"/>
+<text class="ttl" x="657" y="469">FollowUpOutcome</text>
+<text class="fn" x="657" y="492">SaverID</text><text class="ft" x="731" y="492">string</text>
+<line class="sep" x1="645" y1="498" x2="899" y2="498"/>
+<text class="fn" x="657" y="512">Ability</text><text class="ft" x="731" y="512">abilities.Ability</text>
+<line class="sep" x1="645" y1="518" x2="899" y2="518"/>
+<text class="fn" x="657" y="532">Save</text><text class="ft" x="731" y="532">SaveOutcome</text>
+<circle class="flagc" cx="885" cy="528" r="8.5"/><text class="flagt" x="885" y="532">3</text>
+<line class="sep" x1="645" y1="538" x2="899" y2="538"/>
+<text class="fn" x="657" y="552">Cause</text><text class="ft" x="731" y="552">dnd5eEvents.SaveCause</text>
+<rect class="bx" x="939" y="450" width="291" height="96" rx="6"/>
+<path class="hd h4" d="M939 478 V456 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V478 Z"/>
+<text class="ttl" x="951" y="469">ConditionRemovedEvent</text>
+<text class="fn" x="951" y="492">MemberID</text><text class="ft" x="1050" y="492">keeper</text>
+<line class="sep" x1="939" y1="498" x2="1230" y2="498"/>
+<text class="fn" x="951" y="512">ConditionRef</text><text class="ft" x="1050" y="512">owner&#39;s ref</text>
+<line class="sep" x1="939" y1="518" x2="1230" y2="518"/>
+<text class="fn" x="951" y="532">Reason</text><text class="ft" x="1050" y="532">damage</text>
+<circle class="flagc" cx="1216" cy="528" r="8.5"/><text class="flagt" x="1216" y="532">2</text>
+</svg>
