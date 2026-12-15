@@ -2,7 +2,9 @@
 
 ## My pull request failed this check
 
-Run these commands from the toolkit root. CI runs this check when a pull request changes a Go file in this module and on every push to `main`. The workflow change that also selects it on any Go or architecture-doc change is written, but awaits a credential authorized to change workflows ([rpg-project#1809](https://github.com/KirkDiggler/rpg-project/issues/1809)).
+CI runs this check on any pull request that changes a Go file or a file under `docs/architecture/`, and on every push to `main`.
+
+Run these commands from the toolkit root.
 
 | The error says… | What to do | What to commit |
 |---|---|---|

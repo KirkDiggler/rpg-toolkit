@@ -138,8 +138,16 @@ jobs:
         # (.github/testbudget/<module dir>.allow); a change to one checks
         # that module.
         ALLOW_MODULES=$(echo "$ALL_CHANGED" | sed -n 's#^\.github/testbudget/\(.*\)\.allow$#\1#p')
-        
-        if [[ -z "$CHANGED_FILES" && -z "$ALLOW_MODULES" ]]; then
+
+        # A drawing reads Go declarations and a page names Go tests, even
+        # outside the draw module. Check both on the PR that changes them,
+        # not for the first time when main runs every module after the merge.
+        DRAW_MODULE=""
+        if [[ -n "$CHANGED_FILES" ]] || grep -q '^docs/architecture/' <<< "$ALL_CHANGED"; then
+          DRAW_MODULE=docs/architecture/draw
+        fi
+
+        if [[ -z "$CHANGED_FILES" && -z "$ALLOW_MODULES" && -z "$DRAW_MODULE" ]]; then
           echo "No Go files changed"
           echo "modules=[]" >> $GITHUB_OUTPUT
           echo "should_run_all=false" >> $GITHUB_OUTPUT
@@ -163,6 +171,10 @@ jobs:
           fi
         done
         
+        if [[ -n "$DRAW_MODULE" ]]; then
+          MODULES+=("$DRAW_MODULE")
+        fi
+
         # Handle empty modules array (e.g., deleted files with no remaining go.mod)
         if [[ ${#MODULES[@]} -eq 0 ]]; then
           echo "No modules found for changed files (files may have been deleted)"
