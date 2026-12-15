@@ -332,6 +332,18 @@ func TestGhostSeenStandingIsWhatItLastSaw(t *testing.T) {
 
 	after, err := mgr.View(ctx, &session.ViewInput{Session: "sess", Member: "fighter"})
 	require.NoError(t, err)
+	current := &currentReadRepo{fakeEncounters: encounters}
+	reader, err := session.NewManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: sessions, Encounters: current,
+		Characters: newFakeCharacters(armedFighter("fighter")),
+	})
+	require.NoError(t, err)
+	cold, err := reader.View(ctx, &session.ViewInput{Session: "sess", Member: "fighter"})
+	require.NoError(t, err)
+	require.Equal(t, after, cold)
+	require.Zero(t, current.fullReads)
 	skeleton := findSighting(after, "skeleton-1")
 	require.NotNil(t, skeleton, "the ghost holding must still be there")
 	require.Empty(t, skeleton.CurrentVia, "still a ghost — nothing re-observed it")
