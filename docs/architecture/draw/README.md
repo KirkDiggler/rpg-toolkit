@@ -1,0 +1,31 @@
+# Drawings from the code
+
+This tool draws architecture diagrams as standalone SVGs for the component guides.
+It reads the Go declarations for fields and methods instead of keeping a second copy of their types.
+The module's tests refuse a drawing that no longer matches the source or its committed SVG.
+
+## Add a drawing
+
+1. Add a Go file beside [`machine_types.go`](machine_types.go). Give the `figure` a unique file name stem, the repository-relative path to its Go file, a one-sentence claim, and a canvas size.
+2. Add boxes in drawing order and use their anchors to connect them with curves, hooks, or paths. Use the claim as the image's alt text when embedding it in a component guide.
+3. Add the figure to the list in [`main.go`](main.go). Run the generator from the toolkit root and commit the new drawing source and SVG together:
+
+   ```sh
+   go -C docs/architecture/draw run .
+   ```
+
+## Change a drawing
+
+Edit its `.go` file, not the SVG. For real types, name the package directory relative to the toolkit root, the type, and the rows to draw in the order you want. Adjust the box or its name column if the layout check reports an overrun. For example values and note text, update the words in the drawing itself. Regenerate, open the SVG to check its layout, and commit the changed files.
+
+- A **type box** (the default) shows declared field types or interface method signatures. Specify row names, not their type text.
+- An **example box** (`exampleBox`) checks the type and row names but shows the `value` you supply for each row.
+- A **note box** (`noteBox`) has free rows, a dashed outline, and an italic title. Its text is not checked against Go declarations.
+
+## Check for drift
+
+`go -C docs/architecture/draw run . -check` writes nothing. It renders each drawing in memory and compares the bytes to the file in [`../drawings/`](../drawings/). `go -C docs/architecture/draw test ./...` runs the same check. For example, changing the drawing's `States` row to `MissingStates` produces:
+
+```text
+drawing machine-types, box Recipe: type mechanics/effects/machine.Recipe has no field "MissingStates"; current fields: Ref, Stacks, Initial, Bag, Trackers, States; edit docs/architecture/draw/machine_types.go, then run go -C docs/architecture/draw run .
+```

@@ -48,6 +48,7 @@ current factory/registry paths, and full load/round-trip expectations.
   `ToData`/`LoadFromData` patterns
 - [Component guides](architecture/components/) — current package/module seams;
   verify their update/confidence header and code before relying on details
+- [Drawings from the code](architecture/draw/README.md) — add, update, or check an architecture SVG
 - [How-to guides](how-to/) — task instructions
 - [Status](status.md) and [quality](quality.md) — current health summaries
 

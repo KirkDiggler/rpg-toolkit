@@ -1,0 +1,225 @@
+<!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 1040" role="img" aria-label="The base machine Recipe drawn as boxes of real fields and types, with lines to the shapes it is assembled of, the Output stored inside a State, and the rulebook piece built on the Output.">
+<style>
+svg {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
+  --l1: #0f6b6b; --l1-soft: #dff0ee; --l2: #8a5a00; --l2-soft: #f6ecd6; --l3: #6a3fa0; --l3-soft: #ece4f6;
+  --l4: #3b5a78; --l4-soft: #e3ebf3; --l5-soft: #eef1f3;
+  --stop: #a23a2a;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+    --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+    --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25;
+    --stop: #f0907f; color-scheme: dark;
+  }
+}
+.bg { fill: var(--bg); }
+svg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.band { stroke: none; } .b1 { fill: var(--l1-soft); } .b2 { fill: var(--l2-soft); } .b3 { fill: var(--l3-soft); } .b4 { fill: var(--l4-soft); } .b5 { fill: var(--l5-soft); stroke: var(--line); }
+svg .bandn { font-family: var(--sans); font-size: 17px; font-weight: 600; }
+svg .bandt { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+svg .bandp { fill: var(--muted); font-size: 11.5px; }
+svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--l3); } svg .c4 { fill: var(--l4); } svg .c5 { fill: var(--ink); } svg .cx { fill: var(--stop); } svg .cn { fill: var(--ink); }
+.bx { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.bx.note { stroke-dasharray: 5 3; stroke: var(--l3); }
+.hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
+svg .ttl { font-size: 13px; font-weight: 600; }
+svg .ttl.note { font-style: italic; }
+svg .ft { fill: var(--muted); }
+svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
+svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
+.sep { stroke: var(--line); stroke-width: 0.6; }
+.e { fill: none; stroke-width: 1.8; } .e1 { stroke: var(--l1); } .e2 { stroke: var(--l2); } .e3 { stroke: var(--l3); } .e4 { stroke: var(--l4); } .ex { stroke: var(--stop); } .en { stroke: var(--ink); stroke-width: 1.3; }
+.dash { stroke-dasharray: 7 5; } .dot { stroke-dasharray: 2 5; stroke-linecap: round; } .name { stroke-dasharray: 5 3; }
+.f1 { fill: var(--l1); } .f2 { fill: var(--l2); } .f3 { fill: var(--l3); } .f4 { fill: var(--l4); } .fx { fill: var(--stop); } .fn { fill: var(--ink); }
+svg .elab { font-family: var(--sans); font-size: 12px; font-weight: 500; }
+.flagc { fill: var(--stop); }
+svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-anchor: middle; }
+</style>
+<rect class="bg" width="100%" height="100%"/>
+<rect class="band b1" x="10" y="20" width="1240" height="480" rx="14"/>
+<text class="bandn c1" x="30" y="50">1</text>
+<text class="bandt c1" x="50" y="50">THE MACHINE</text>
+<text class="bandp" x="1230" y="50" text-anchor="end">mechanics/effects/machine</text>
+<rect class="band b2" x="10" y="520" width="1240" height="220" rx="14"/>
+<text class="bandn c2" x="30" y="550">2</text>
+<text class="bandt c2" x="50" y="550">THE OUTPUT</text>
+<text class="bandp" x="1230" y="550" text-anchor="end">mechanics/effects</text>
+<rect class="band b3" x="10" y="760" width="1240" height="260" rx="14"/>
+<text class="bandn c3" x="30" y="790">3</text>
+<text class="bandt c3" x="50" y="790">THE PIECE</text>
+<text class="bandp" x="1230" y="790" text-anchor="end">rulebooks/dnd5e/effects</text>
+<path class="e e1" d="M290 208 C320 208,320 84,343 84"/>
+<circle class="f1" cx="290" cy="208" r="3.2"/>
+<polygon class="f1" points="350,84 343,80 343,88"/>
+<path class="e e1" d="M290 188 C320 188,320 244,343 244"/>
+<circle class="f1" cx="290" cy="188" r="3.2"/>
+<polygon class="f1" points="350,244 343,240 343,248"/>
+<path class="e e1" d="M620 128 C650 128,650 84,673 84"/>
+<circle class="f1" cx="620" cy="128" r="3.2"/>
+<polygon class="f1" points="680,84 673,80 673,88"/>
+<path class="e e1" d="M920 148 C955 148,955 84,983 84"/>
+<circle class="f1" cx="920" cy="148" r="3.2"/>
+<polygon class="f1" points="990,84 983,80 983,88"/>
+<path class="e e1" d="M920 188 C962 188,972 304,937 304"/>
+<circle class="f1" cx="920" cy="188" r="3.2"/>
+<polygon class="f1" points="930,304 937,300 937,308"/>
+<path class="e e2 dash" d="M620 108 H650 V548 H800 V563"/>
+<circle class="f2" cx="620" cy="108" r="3.2"/>
+<polygon class="f2" points="800,570 796,563 804,563"/>
+<text class="elab c2" x="662" y="541">carried as bytes the machine never reads</text>
+<path class="e e1" d="M920 608 H962 V310 H1110 V273"/>
+<circle class="f1" cx="920" cy="608" r="3.2"/>
+<polygon class="f1" points="1110,266 1106,273 1114,273"/>
+<text class="elab c1" x="1000" y="334">an output&#39;s When is</text>
+<text class="elab c1" x="1000" y="349">the machine&#39;s own Guard</text>
+<path class="e e2" d="M920 628 C955 628,955 584,983 584"/>
+<circle class="f2" cx="920" cy="628" r="3.2"/>
+<polygon class="f2" points="990,584 983,580 983,588"/>
+<path class="e e3" d="M800 810 V693"/>
+<circle class="f3" cx="800" cy="810" r="3.2"/>
+<polygon class="f3" points="800,686 796,693 804,693"/>
+<text class="elab c3" x="812" y="752">an Output&#39;s four fields, plus Key and OnTerminal</text>
+<path class="e e3 dot" d="M160 810 V383"/>
+<circle class="f3" cx="160" cy="810" r="3.2"/>
+<polygon class="f3" points="160,376 156,383 164,383"/>
+<text class="elab c3" x="172" y="600">the rulebook plugs in</text>
+<text class="elab c3" x="172" y="615">its beats and facts</text>
+<path class="e en name" d="M680 168 H664 V50 H580 V63"/>
+<circle class="fn" cx="680" cy="168" r="3.2"/>
+<polygon class="fn" points="580,70 576,63 584,63"/>
+<text class="elab cn" x="474" y="45">To is the name of a State in the same Recipe</text>
+<rect class="bx" x="30" y="70" width="260" height="156" rx="6"/>
+<path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H284 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="42" y="89">Recipe</text>
+<text class="fn" x="42" y="112">Ref</text><text class="ft" x="126" y="112">core.Ref</text>
+<line class="sep" x1="30" y1="118" x2="290" y2="118"/>
+<text class="fn" x="42" y="132">Stacks</text><text class="ft" x="126" y="132">Stacks</text>
+<line class="sep" x1="30" y1="138" x2="290" y2="138"/>
+<text class="fn" x="42" y="152">Initial</text><text class="ft" x="126" y="152">string</text>
+<line class="sep" x1="30" y1="158" x2="290" y2="158"/>
+<text class="fn" x="42" y="172">Bag</text><text class="ft" x="126" y="172">Bag</text>
+<line class="sep" x1="30" y1="178" x2="290" y2="178"/>
+<text class="fn" x="42" y="192">Trackers</text><text class="ft t1" x="126" y="192">[]Tracker</text>
+<line class="sep" x1="30" y1="198" x2="290" y2="198"/>
+<text class="fn" x="42" y="212">States</text><text class="ft t1" x="126" y="212">map[string]State</text>
+<rect class="bx" x="30" y="300" width="260" height="76" rx="6"/>
+<path class="hd h1" d="M30 328 V306 a6 6 0 0 1 6 -6 H284 a6 6 0 0 1 6 6 V328 Z"/>
+<text class="ttl" x="42" y="319">Vocabulary</text>
+<text class="fn" x="42" y="342">Facts</text><text class="ft t3" x="102" y="342">map[FactName]FactSpec</text>
+<line class="sep" x1="30" y1="348" x2="290" y2="348"/>
+<text class="fn" x="42" y="362">Beats</text><text class="ft t3" x="102" y="362">map[Beat]BeatSpec</text>
+<rect class="bx" x="350" y="70" width="270" height="96" rx="6"/>
+<path class="hd h1" d="M350 98 V76 a6 6 0 0 1 6 -6 H614 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="362" y="89">State</text>
+<text class="fn" x="362" y="112">Outputs</text><text class="ft t2" x="462" y="112">[]jsontext.Value</text>
+<line class="sep" x1="350" y1="118" x2="620" y2="118"/>
+<text class="fn" x="362" y="132">Transitions</text><text class="ft t1" x="462" y="132">[]Transition</text>
+<line class="sep" x1="350" y1="138" x2="620" y2="138"/>
+<text class="fn" x="362" y="152">Terminal</text><text class="ft" x="462" y="152">bool</text>
+<rect class="bx" x="350" y="230" width="270" height="96" rx="6"/>
+<path class="hd h1" d="M350 258 V236 a6 6 0 0 1 6 -6 H614 a6 6 0 0 1 6 6 V258 Z"/>
+<text class="ttl" x="362" y="249">Tracker</text>
+<text class="fn" x="362" y="272">On</text><text class="ft t3" x="422" y="272">Beat</text>
+<line class="sep" x1="350" y1="278" x2="620" y2="278"/>
+<text class="fn" x="362" y="292">About</text><text class="ft t3" x="422" y="292">Selector</text>
+<line class="sep" x1="350" y1="298" x2="620" y2="298"/>
+<text class="fn" x="362" y="312">Set</text><text class="ft" x="422" y="312">string</text>
+<rect class="bx" x="680" y="70" width="240" height="156" rx="6"/>
+<path class="hd h1" d="M680 98 V76 a6 6 0 0 1 6 -6 H914 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="692" y="89">Transition</text>
+<text class="fn" x="692" y="112">On</text><text class="ft t3" x="762" y="112">Beat</text>
+<line class="sep" x1="680" y1="118" x2="920" y2="118"/>
+<text class="fn" x="692" y="132">About</text><text class="ft t3" x="762" y="132">Selector</text>
+<line class="sep" x1="680" y1="138" x2="920" y2="138"/>
+<text class="fn" x="692" y="152">When</text><text class="ft t1" x="762" y="152">*Guard</text>
+<line class="sep" x1="680" y1="158" x2="920" y2="158"/>
+<text class="fn" x="692" y="172">To</text><text class="ft tn" x="762" y="172">string</text>
+<line class="sep" x1="680" y1="178" x2="920" y2="178"/>
+<text class="fn" x="692" y="192">Do</text><text class="ft t1" x="762" y="192">[]Act</text>
+<line class="sep" x1="680" y1="198" x2="920" y2="198"/>
+<text class="fn" x="692" y="212">Reason</text><text class="ft" x="762" y="212">string</text>
+<rect class="bx" x="680" y="290" width="250" height="156" rx="6"/>
+<path class="hd h1" d="M680 318 V296 a6 6 0 0 1 6 -6 H924 a6 6 0 0 1 6 6 V318 Z"/>
+<text class="ttl" x="692" y="309">Act</text>
+<text class="fn" x="692" y="332">AnchorRound</text><text class="ft" x="834" y="332">bool</text>
+<circle class="flagc" cx="916" cy="328" r="8.5"/><text class="flagt" x="916" y="332">2</text>
+<line class="sep" x1="680" y1="338" x2="930" y2="338"/>
+<text class="fn" x="692" y="352">DeriveTurnsActive</text><text class="ft" x="834" y="352">bool</text>
+<circle class="flagc" cx="916" cy="348" r="8.5"/><text class="flagt" x="916" y="352">2</text>
+<line class="sep" x1="680" y1="358" x2="930" y2="358"/>
+<text class="fn" x="692" y="372">ClearFlags</text><text class="ft" x="834" y="372">[]string</text>
+<line class="sep" x1="680" y1="378" x2="930" y2="378"/>
+<text class="fn" x="692" y="392">Set</text><text class="ft" x="834" y="392">*SetAct</text>
+<line class="sep" x1="680" y1="398" x2="930" y2="398"/>
+<text class="fn" x="692" y="412">Add</text><text class="ft" x="834" y="412">*AddAct</text>
+<line class="sep" x1="680" y1="418" x2="930" y2="418"/>
+<text class="fn" x="692" y="432">Scale</text><text class="ft" x="834" y="432">*ScaleAct</text>
+<rect class="bx" x="990" y="70" width="240" height="196" rx="6"/>
+<path class="hd h1" d="M990 98 V76 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="1002" y="89">Guard</text>
+<text class="fn" x="1002" y="112">All</text><text class="ft t1" x="1094" y="112">[]Guard</text>
+<line class="sep" x1="990" y1="118" x2="1230" y2="118"/>
+<text class="fn" x="1002" y="132">Any</text><text class="ft t1" x="1094" y="132">[]Guard</text>
+<line class="sep" x1="990" y1="138" x2="1230" y2="138"/>
+<text class="fn" x="1002" y="152">Not</text><text class="ft t1" x="1094" y="152">*Guard</text>
+<line class="sep" x1="990" y1="158" x2="1230" y2="158"/>
+<text class="fn" x="1002" y="172">Fact</text><text class="ft t3" x="1094" y="172">*FactLeaf</text>
+<line class="sep" x1="990" y1="178" x2="1230" y2="178"/>
+<text class="fn" x="1002" y="192">Bag</text><text class="ft" x="1094" y="192">*BagLeaf</text>
+<line class="sep" x1="990" y1="198" x2="1230" y2="198"/>
+<text class="fn" x="1002" y="212">Flag</text><text class="ft" x="1094" y="212">string</text>
+<line class="sep" x1="990" y1="218" x2="1230" y2="218"/>
+<text class="fn" x="1002" y="232">Rounds</text><text class="ft" x="1094" y="232">*RoundsLeaf</text>
+<circle class="flagc" cx="1216" cy="228" r="8.5"/><text class="flagt" x="1216" y="232">2</text>
+<line class="sep" x1="990" y1="238" x2="1230" y2="238"/>
+<text class="fn" x="1002" y="252">ClassLevel</text><text class="ft" x="1094" y="252">*ClassLevelLeaf</text>
+<circle class="flagc" cx="1216" cy="248" r="8.5"/><text class="flagt" x="1216" y="252">1</text>
+<rect class="bx" x="680" y="570" width="240" height="116" rx="6"/>
+<path class="hd h2" d="M680 598 V576 a6 6 0 0 1 6 -6 H914 a6 6 0 0 1 6 6 V598 Z"/>
+<text class="ttl" x="692" y="589">Output</text>
+<text class="fn" x="692" y="612">When</text><text class="ft t1" x="756" y="612">*machine.Guard</text>
+<line class="sep" x1="680" y1="618" x2="920" y2="618"/>
+<text class="fn" x="692" y="632">Amount</text><text class="ft t2" x="756" y="632">*Amount</text>
+<line class="sep" x1="680" y1="638" x2="920" y2="638"/>
+<text class="fn" x="692" y="652">Kind</text><text class="ft" x="756" y="652">KindName</text>
+<line class="sep" x1="680" y1="658" x2="920" y2="658"/>
+<text class="fn" x="692" y="672">Params</text><text class="ft" x="756" y="672">jsontext.Value</text>
+<rect class="bx" x="990" y="570" width="240" height="116" rx="6"/>
+<path class="hd h2" d="M990 598 V576 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V598 Z"/>
+<text class="ttl" x="1002" y="589">Amount</text>
+<text class="fn" x="1002" y="612">Fixed</text><text class="ft" x="1124" y="612">*int</text>
+<line class="sep" x1="990" y1="618" x2="1230" y2="618"/>
+<text class="fn" x="1002" y="632">Dice</text><text class="ft" x="1124" y="632">string</text>
+<line class="sep" x1="990" y1="638" x2="1230" y2="638"/>
+<text class="fn" x="1002" y="652">ByClassLevel</text><text class="ft" x="1124" y="652">*ClassSteps</text>
+<line class="sep" x1="990" y1="658" x2="1230" y2="658"/>
+<text class="fn" x="1002" y="672">AbilityModifier</text><text class="ft" x="1124" y="672">*AbilityRef</text>
+<rect class="bx" x="680" y="810" width="240" height="156" rx="6"/>
+<path class="hd h3" d="M680 838 V816 a6 6 0 0 1 6 -6 H914 a6 6 0 0 1 6 6 V838 Z"/>
+<text class="ttl" x="692" y="829">PartDeclaration</text>
+<text class="fn" x="692" y="852">Key</text><text class="ft" x="778" y="852">string</text>
+<line class="sep" x1="680" y1="858" x2="920" y2="858"/>
+<text class="fn" x="692" y="872">Kind</text><text class="ft" x="778" y="872">generic.KindName</text>
+<line class="sep" x1="680" y1="878" x2="920" y2="878"/>
+<text class="fn" x="692" y="892">Params</text><text class="ft" x="778" y="892">json.RawMessage</text>
+<line class="sep" x1="680" y1="898" x2="920" y2="898"/>
+<text class="fn" x="692" y="912">When</text><text class="ft t1" x="778" y="912">*machine.Guard</text>
+<line class="sep" x1="680" y1="918" x2="920" y2="918"/>
+<text class="fn" x="692" y="932">Amount</text><text class="ft t2" x="778" y="932">*generic.Amount</text>
+<line class="sep" x1="680" y1="938" x2="920" y2="938"/>
+<text class="fn" x="692" y="952">OnTerminal</text><text class="ft t2" x="778" y="952">generic.EndScope</text>
+<rect class="bx note" x="30" y="810" width="260" height="96" rx="6"/>
+<path class="hd h3" d="M30 838 V816 a6 6 0 0 1 6 -6 H284 a6 6 0 0 1 6 6 V838 Z"/>
+<text class="ttl note" x="42" y="829">machineVocabulary</text>
+<text class="fn" x="42" y="852">Beats</text><text class="ft" x="112" y="852">14: turn_end, rest, ...</text>
+<line class="sep" x1="30" y1="858" x2="290" y2="858"/>
+<text class="fn" x="42" y="872">Facts</text><text class="ft" x="112" y="872">14: action.melee, ...</text>
+<line class="sep" x1="30" y1="878" x2="290" y2="878"/>
+<text class="fn" x="42" y="892">Selector</text><text class="ft" x="112" y="892">holder</text>
+<circle class="flagc" cx="172" cy="640" r="8.5"/><text class="flagt" x="172" y="644">3</text>
+</svg>
