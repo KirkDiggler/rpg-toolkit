@@ -59,18 +59,21 @@ func TestBoxKinds(t *testing.T) {
 
 func TestMissingSourceRepair(t *testing.T) {
 	for _, tc := range []struct {
-		ref  typeRef
-		want string
+		ref   typeRef
+		title string
+		rows  []row
+		want  string
 	}{
-		{typeRef{fixtureDir, "Unknown"}, `drawing fixture, box Unknown source: type testdata/shape.Unknown not found; no fields to list; edit docs/architecture/draw/fixture.go, then run go -C docs/architecture/draw run .`},
-		{typeRef{"testdata/absent", "Unknown"}, `drawing fixture, box Unknown source: type testdata/absent.Unknown: cannot read source directory "testdata/absent"; no fields to list:`},
+		{typeRef{fixtureDir, "Unknown"}, "Unknown source", nil, `drawing fixture, box Unknown source: type testdata/shape.Unknown not found; no fields to list; edit docs/architecture/draw/fixture.go, then run go -C docs/architecture/draw run .`},
+		{typeRef{"testdata/absent", "Unknown"}, "Unknown source", nil, `drawing fixture, box Unknown source: type testdata/absent.Unknown: cannot read source directory "testdata/absent"; no fields to list:`},
+		{typeRef{fixtureDir, "Record"}, "", []row{{name: "FormerField"}}, `drawing fixture, box shape.Record: type testdata/shape.Record has no field "FormerField"; current fields: A, B, URL, Values, Box`},
 	} {
-		f := figure{name: "fixture", file: "docs/architecture/draw/fixture.go", boxes: []box{{ref: tc.ref, title: "Unknown source"}}}
+		f := figure{name: "fixture", file: "docs/architecture/draw/fixture.go", boxes: []box{{ref: tc.ref, title: tc.title, rows: tc.rows}}}
 		_, err := f.render(os.DirFS("."))
 		if err == nil || !strings.Contains(err.Error(), tc.want) || !strings.HasSuffix(err.Error(), `; edit docs/architecture/draw/fixture.go, then run go -C docs/architecture/draw run .`) {
 			t.Errorf("error = %v; want %q with repair instructions", err, tc.want)
 		} else {
-			t.Log(err)
+			t.Log(checkFailure(err))
 		}
 	}
 }

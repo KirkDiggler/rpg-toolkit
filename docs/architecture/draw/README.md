@@ -1,8 +1,16 @@
 # Drawings from the code
 
-This tool draws architecture diagrams as standalone SVGs for the component guides.
-It reads the Go declarations for fields and methods instead of keeping a second copy of their types.
-The module's tests refuse a drawing that no longer matches the source or its committed SVG.
+## My pull request failed this check
+
+Run these commands from the toolkit root. CI runs this check when a pull request changes a Go file in this module and on every push to `main`. The workflow change that also selects it on any Go or architecture-doc change is written, but awaits a credential authorized to change workflows ([rpg-project#1809](https://github.com/KirkDiggler/rpg-project/issues/1809)).
+
+| The error says… | What to do | What to commit |
+|---|---|---|
+| A field or constant shown in a drawing changed | Update the row in the named drawing's Go file to match the declaration, then run `go -C docs/architecture/draw run .`. | The drawing's Go file and regenerated SVG, alongside the code change. |
+| A test named in a proof row no longer exists | Find what proves the claim and update the named Markdown row. If you cannot prove it, remove the stale citation and mark the claim `believed`. Run `go -C docs/architecture/draw run . -check`. | The corrected Markdown page alongside the test change. |
+| The committed SVG differs or is missing | Run `go -C docs/architecture/draw run .`; do not edit the SVG by hand. | The regenerated SVG alongside its source changes. |
+
+This tool reads Go declarations to draw architecture diagrams as standalone SVGs for the component guides. The module tests check both the drawings and the names of tests cited as proof.
 
 ## Add a drawing
 
@@ -31,10 +39,15 @@ A solid line leaving a field row means that field holds or names the shape at th
 
 A relationship between whole boxes leaves from the title bar: use solid slate (`e4`/`f4`, tone `"4"`) for what happens next, or a labeled dashed line for a relationship that is not a sequence. Explain each line style used in the drawing's key.
 
-## Check for drift
+## Check drawings and proofs
 
-`go -C docs/architecture/draw run . -check` writes nothing. It renders each drawing in memory and compares the bytes to the file in [`../drawings/`](../drawings/). `go -C docs/architecture/draw test ./...` runs the same check. For example, changing the drawing's `States` row to `MissingStates` produces:
+`go -C docs/architecture/draw run . -check` writes nothing. It renders each drawing in memory and compares the bytes to the file in [`../drawings/`](../drawings/), then checks Go test citations and reports their count. `go -C docs/architecture/draw test ./...` runs the same checks.
+
+Put test names in backticks in a table inside a `<details>` block whose `<summary>` starts with `Proof`. For a table outside a fold, put `<!-- check-proof -->` on its own line immediately above the table. The checker looks for the declaration of the cited test function or suite method; `TestSuite/TestMethod` and `(*Suite).TestMethod` cite `TestMethod`. It does not run the cited test or determine whether its assertions prove the claim.
+
+For example, changing the drawing's `States` row to `MissingStates` produces:
 
 ```text
+An architecture drawing or proof no longer matches the code. This is docs/architecture/draw: see docs/architecture/draw/README.md.
 drawing machine-types, box machine.Recipe: type mechanics/effects/machine.Recipe has no field "MissingStates"; current fields: Ref, Stacks, Initial, Bag, Trackers, States; edit docs/architecture/draw/machine_types.go, then run go -C docs/architecture/draw run .
 ```

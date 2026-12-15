@@ -13,28 +13,42 @@ import (
 	"path/filepath"
 )
 
-const drawingsDir = "docs/architecture/drawings"
+const (
+	drawingsDir = "docs/architecture/drawings"
+	checkIntro  = "An architecture drawing or proof no longer matches the code. This is docs/architecture/draw: see docs/architecture/draw/README.md."
+)
 
 func main() {
-	start, err := os.Getwd()
-	if err == nil {
-		err = run(start, os.Args[1:])
-	}
-	if err != nil {
+	if err := run("", os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(start string, args []string) error {
+func checkFailure(err error) error {
+	return fmt.Errorf("%s\n%w", checkIntro, err)
+}
+
+func run(start string, args []string) (err error) {
 	flags := flag.NewFlagSet("draw", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	check := flags.Bool("check", false, "verify committed drawings without writing")
+	check := flags.Bool("check", false, "verify committed drawings and proof names without writing")
+	defer func() {
+		if *check && err != nil {
+			err = checkFailure(err)
+		}
+	}()
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return fmt.Errorf("unexpected arguments %q; use %s or add -check", flags.Args(), regenerate)
+	}
+	if start == "" {
+		start, err = os.Getwd()
+		if err != nil {
+			return fmt.Errorf("locate working directory: %w", err)
+		}
 	}
 	root, err := findRoot(start)
 	if err != nil {
@@ -45,6 +59,11 @@ func run(start string, args []string) error {
 		return fmt.Errorf("open toolkit repository: %w", err)
 	}
 	drawErr := draw(repo, *check)
+	if drawErr == nil && *check {
+		var count int
+		count, drawErr = checkProofs(repo.FS())
+		fmt.Printf("Checked %d architecture proof test names.\n", count)
+	}
 	return errors.Join(drawErr, repo.Close())
 }
 

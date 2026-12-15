@@ -2,17 +2,48 @@ package main
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
 
 func TestCommittedDrawings(t *testing.T) {
+	if err := draw(openTestRepo(t), true); err != nil {
+		t.Fatal(checkFailure(err))
+	}
+}
+
+func openTestRepo(t *testing.T) *os.Root {
+	t.Helper()
 	start, err := os.Getwd()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatal(checkFailure(err))
 	}
-	if err := run(start, []string{"-check"}); err != nil {
-		t.Fatal(err)
+	root, err := findRoot(start)
+	if err != nil {
+		t.Fatal(checkFailure(err))
+	}
+	repo, err := os.OpenRoot(root)
+	if err != nil {
+		t.Fatal(checkFailure(err))
+	}
+	t.Cleanup(func() {
+		if err := repo.Close(); err != nil {
+			t.Error(checkFailure(err))
+		}
+	})
+	return repo
+}
+
+func TestCheckFailureExplainsWhatRan(t *testing.T) {
+	const header = "An architecture drawing or proof no longer matches the code. This is docs/architecture/draw: see docs/architecture/draw/README.md.\n"
+	err := run("", []string{"-check", "unexpected"})
+	if err == nil || !strings.HasPrefix(err.Error(), header+"unexpected arguments") {
+		t.Fatalf("check error = %v; want the check header followed by the argument error", err)
+	}
+	err = run("", []string{"unexpected"})
+	if err == nil || strings.HasPrefix(err.Error(), header) {
+		t.Fatalf("generator error = %v; want an argument error without the check header", err)
 	}
 }
 
@@ -27,7 +58,7 @@ func TestStaleDrawing(t *testing.T) {
 		if err == nil || err.Error() != tc.want {
 			t.Errorf("error = %v; want %q", err, tc.want)
 		} else {
-			t.Log(err)
+			t.Log(checkFailure(err))
 		}
 	}
 	if err := checkSVG(repo, "example", file, []byte("old drawing")); err != nil {
