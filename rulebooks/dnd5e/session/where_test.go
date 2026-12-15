@@ -137,6 +137,10 @@ func (s *WhereSuite) TestCurrentTablesFailWithoutRetry() {
 	_, err := reader.Tables(context.Background(), in)
 	s.ErrorIs(err, session.ErrNoMember)
 	in.Member = "alice"
+	out, err := reader.Tables(context.Background(), in)
+	s.Require().NoError(err)
+	s.Empty(out.Tables)
+	s.Empty(out.Refused)
 	for _, tc := range []struct{ failure, want error }{
 		{session.ErrNotFound, session.ErrNoEncounter}, {context.Canceled, context.Canceled}, {nil, session.ErrBadRepository},
 	} {
