@@ -401,6 +401,9 @@ type grammar struct {
 	// conditions is the rulebook's conditions a row's `status:` may also read
 	// (rpg-project#1654); nil reads none.
 	conditions ConditionNames
+	// tools is the rulebook's tools a rolled way's `tool:` may also name
+	// (rpg-project#1821). nil judges nothing.
+	tools ToolNames
 	// itemIDs is what a row's `give: { item: }` may name (rpg-project#1451):
 	// the site's declared custom items. Nil is none declared.
 	itemIDs map[string]bool
@@ -1564,8 +1567,8 @@ func (g *grammar) approaches(path, none string, check CheckSpec, keyAllowed bool
 		if a.Ability == "" {
 			g.fail(ap+".ability", "the approach does not say which ability it rolls")
 		}
-		if a.Needs != "" {
-			g.needsThing(ap+".needs", a.Needs, keyAllowed)
+		if a.Tool != "" {
+			g.toolWord(ap+".tool", a.Tool)
 		}
 		if a.DC < 1 {
 			g.fail(ap+".dc", "an approach with dc %d has nothing to beat", a.DC)
@@ -1576,21 +1579,35 @@ func (g *grammar) approaches(path, none string, check CheckSpec, keyAllowed bool
 // errKeyOnALockOnly is the refusal of a key way anywhere but a door's lock.
 const errKeyOnALockOnly = "a key is a way through a door's lock only: a line's check and a concealment's checks take rolls"
 
-// errNeedsOnALockOnly is the refusal of a needed thing anywhere but a door's lock.
-const errNeedsOnALockOnly = "a thing needed is a way through a door's lock only: a line's check and a concealment's checks need nothing carried"
-
-// needsThing judges the thing a rolled way needs carried (rpg-project#1812):
-// only a door's lock names one, and it is a holdable prop the site places, the
-// same table a key reads.
-func (g *grammar) needsThing(at, id string, lockAllowed bool) {
-	if !lockAllowed {
-		g.fail(at, "%s", errNeedsOnALockOnly)
-
+// toolWord judges the tool a rolled way names (rpg-project#1821): an item this
+// site declares under customItems, or a tool of the rulebook by its own id.
+// With no rulebook names handed in nothing is judged, as before. A name that is
+// both is ambiguous, as a record that is also a prop is for `holds`.
+func (g *grammar) toolWord(at, id string) {
+	if g.tools == nil {
 		return
 	}
-	if holdable, placed := g.propIDs[id]; !placed || !holdable {
-		g.fail(at, "%s", g.notHeld("a needed thing", id))
+	_, ofRulebook := g.tools[id]
+	switch {
+	case ofRulebook && g.itemIDs[id]:
+		g.fail(at, "%q is both a tool of the rulebook and an item this site declares under customItems: "+
+			"rename the item, so a tool names one thing", id)
+	case ofRulebook || g.itemIDs[id]:
+	default:
+		g.fail(at, "%q is neither a tool of the rulebook nor an item this site declares: write a tool of the rulebook "+
+			"by its id (%s), or an item this site declares under customItems (%s)",
+			id, sortedList(g.tools), sortedList(g.itemIDs))
 	}
+}
+
+// sortedList is the ids of a map in order, comma separated, or "the site
+// declares none" when it holds none.
+func sortedList[V any](ids map[string]V) string {
+	if len(ids) == 0 {
+		return "none"
+	}
+
+	return strings.Join(sortedKeys(ids), ", ")
 }
 
 // keyWay judges one key way of a list at its path: only a lock lists one, it
@@ -1605,7 +1622,7 @@ func (g *grammar) keyWay(at string, a ApproachSpec, index int, keyAllowed bool, 
 	for _, word := range []struct {
 		key     string
 		written bool
-	}{{"ability", a.Ability != ""}, {"tool", a.Tool != ""}, {"dc", a.DC != 0}, {"needs", a.Needs != ""}} {
+	}{{"ability", a.Ability != ""}, {"tool", a.Tool != ""}, {"dc", a.DC != 0}} {
 		if word.written {
 			g.fail(at+"."+word.key, "a key way has no `%s`: holding the key opens the door, with no roll", word.key)
 		}

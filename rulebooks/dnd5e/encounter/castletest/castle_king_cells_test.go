@@ -34,7 +34,7 @@ const prisoners = encounter.FactionID("prisoners")
 const kingOrders = encounter.PropID("orders")
 
 // kingCellPick is the cell door's one authored route, as the file writes it.
-var kingCellPick = encounter.CheckApproach{Ability: "dex", Tool: "dnd5e:item:thieves-tools", DC: 13}
+var kingCellPick = encounter.CheckApproach{Ability: "dex", Tool: "thieves-tools", DC: 13}
 
 // TestMadKingPickingTheCellLockEndsTheRunFreed is the cells' route in the
 // castle: the hero comes in at the party start past the gate guards, cowed

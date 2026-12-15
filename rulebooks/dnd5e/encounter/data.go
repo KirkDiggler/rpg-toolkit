@@ -1005,8 +1005,6 @@ type CheckApproachData struct {
 	Tool    string `json:"tool,omitempty"`
 	DC      int    `json:"dc"`
 	Key     string `json:"key,omitempty"`
-	// Needs is the holdable prop a rolled way needs carried (rpg-project#1812).
-	Needs string `json:"needs,omitempty"`
 }
 
 // JournalData is the persistent representation of the run's journal: the

@@ -424,6 +424,10 @@ type LoadInput struct {
 	// Conditions is the rulebook's conditions an author may read by `status:`
 	// ([ConditionNames]). nil is today.
 	Conditions ConditionNames
+
+	// Tools is the rulebook's tools a rolled way's `tool:` may name
+	// ([ToolNames]). nil is today: no tool name is judged.
+	Tools ToolNames
 }
 
 // LoadWith is [Load] with the senders a host knows: a list that states a sender
@@ -437,11 +441,11 @@ func LoadWith(in *LoadInput) (Compiled, error) {
 		Version int `yaml:"version"`
 	}
 	if err := yaml.Unmarshal(raw, &version); err == nil && version.Version >= 3 {
-		decoded, err := DecodeSingleRoom(SingleRoomDecodeInput{Source: raw, Conditions: in.Conditions})
+		decoded, err := DecodeSingleRoom(SingleRoomDecodeInput{Source: raw, Conditions: in.Conditions, Tools: in.Tools})
 		if err != nil {
 			return Compiled{}, err
 		}
-		return CompileSingleRoom(CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: in.SendersFor, Conditions: in.Conditions})
+		return CompileSingleRoom(CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: in.SendersFor, Conditions: in.Conditions, Tools: in.Tools})
 	}
 	spec, err := Decode(raw)
 	if err != nil {
@@ -1641,7 +1645,7 @@ func approachesOf(check CheckSpec) []encounter.CheckApproach {
 	}
 	out := make([]encounter.CheckApproach, 0, len(check))
 	for _, a := range check {
-		out = append(out, encounter.CheckApproach{Ability: a.Ability, Tool: a.Tool, DC: a.DC, Key: a.Key, Needs: a.Needs})
+		out = append(out, encounter.CheckApproach{Ability: a.Ability, Tool: a.Tool, DC: a.DC, Key: a.Key})
 	}
 	return out
 }

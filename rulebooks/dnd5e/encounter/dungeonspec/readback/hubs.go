@@ -212,7 +212,7 @@ func (b *builder) secretFind(id string) Statement {
 		}
 	}
 	return Statement{Kind: KindSecretFind, About: Subject{Kind: "concealment", ID: id},
-		Sentence: fmt.Sprintf("A search with %s finds the secret %s.", checkWords(checks), quote(id)),
+		Sentence: fmt.Sprintf("A search with %s finds the secret %s.", b.checkWords(checks), quote(id)),
 		Path:     "concealments." + id + ".checks",
 		Connects: []Connection{{Kind: "concealment", ID: id, Role: "finds"}}}
 }

@@ -78,6 +78,9 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 	if in.Conditions != nil {
 		spec.conditions = in.Conditions
 	}
+	if in.Tools != nil {
+		spec.tools = in.Tools
+	}
 	read, errs := validateSingleRoom(spec)
 	if len(errs) > 0 {
 		return Compiled{}, &ValidationError{Errors: errs}
@@ -450,6 +453,10 @@ type CompileSingleRoomInput struct {
 	// keeps what the decoded spec was given, which is none unless its decode
 	// was.
 	Conditions ConditionNames
+
+	// Tools is the rulebook's tools a rolled way's `tool:` may name
+	// ([ToolNames]); nil keeps what the decoded spec was given.
+	Tools ToolNames
 }
 
 func singleRoomCompileError(path, message string) error {

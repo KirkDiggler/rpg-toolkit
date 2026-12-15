@@ -73,12 +73,28 @@ func posWords(p spatial.Position) string { return cellWords(int(p.X), int(p.Y)) 
 // checkWords says what a check rolls: "Persuasion against DC 13, or
 // Deception against DC 15".
 func checkWords(approaches []encounter.CheckApproach) string {
-	return checkWordsLabelled(approaches, nil)
+	return checkWordsLabelled(approaches, nil, nil)
+}
+
+// checkWords is the package's [checkWords] with a way's tool said by its name
+// (rpg-project#1821): the site's custom item, or the rulebook's own name.
+func (b *builder) checkWords(approaches []encounter.CheckApproach) string {
+	return checkWordsLabelled(approaches, nil, b.toolName)
+}
+
+// toolName is a tool's name for a way's words: a custom item's `name`, else the
+// rulebook's name for it, else "" (the caller says the raw id).
+func (b *builder) toolName(id string) string {
+	if _, declared := b.spec.CustomItems[id]; declared {
+		return b.itemName(id)
+	}
+
+	return b.tools[id]
 }
 
 // checkWordsLabelled is [checkWords] with a key's own words from its scene
 // node, when label knows them (rpg-project#1492).
-func checkWordsLabelled(approaches []encounter.CheckApproach, label func(string) string) string {
+func checkWordsLabelled(approaches []encounter.CheckApproach, label, tool func(string) string) string {
 	parts := make([]string, 0, len(approaches))
 	for _, a := range approaches {
 		if a.Key != "" {
@@ -91,14 +107,13 @@ func checkWordsLabelled(approaches []encounter.CheckApproach, label func(string)
 		}
 		p := fmt.Sprintf("%s against DC %d", abilityWords(a.Ability), a.DC)
 		if a.Tool != "" {
-			p = fmt.Sprintf("%s with %s against DC %d", abilityWords(a.Ability), quote(a.Tool), a.DC)
-		}
-		if a.Needs != "" {
-			words := ""
-			if label != nil {
-				words = label(a.Needs)
+			named := a.Tool
+			if tool != nil {
+				if name := tool(a.Tool); name != "" {
+					named = name
+				}
 			}
-			p += ", " + needsWords(a.Needs, words)
+			p = fmt.Sprintf("%s with %s against DC %d", abilityWords(a.Ability), quote(named), a.DC)
 		}
 		parts = append(parts, p)
 	}
@@ -116,21 +131,11 @@ func keyWords(key, label string) string {
 	return fmt.Sprintf("holding the key %s: whoever holds it opens the door with no roll", named)
 }
 
-// needsWords is the thing a rolled way needs carried (rpg-project#1812): the
-// prop's own words from its scene node when it has some, else its id.
-func needsWords(id, label string) string {
-	if label != "" {
-		return "with the " + label + " in hand"
-	}
-
-	return "with " + quote(id) + " in hand"
-}
-
 // lockWords is what opening a lock takes, said once for a door: its checks, and
 // its keys beside them; a lock with only a key says it cannot be picked or
 // forced.
-func lockWords(lock encounter.Lock, label func(string) string) string {
-	s := checkWordsLabelled(lock.Approaches, label)
+func lockWords(lock encounter.Lock, label, tool func(string) string) string {
+	s := checkWordsLabelled(lock.Approaches, label, tool)
 	if len(lock.Checks()) == 0 {
 		s += "; it cannot be picked or forced"
 	}

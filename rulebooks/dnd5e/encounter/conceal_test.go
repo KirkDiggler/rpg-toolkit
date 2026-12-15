@@ -77,7 +77,7 @@ var (
 func veilFind() []encounter.CheckApproach {
 	return []encounter.CheckApproach{
 		{Ability: "perception", DC: 15},
-		{Ability: "investigation", Tool: "dnd5e:item:magnifying-glass", DC: 12},
+		{Ability: "investigation", Tool: "magnifying-glass", DC: 12},
 	}
 }
 

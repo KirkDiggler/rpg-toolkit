@@ -281,6 +281,13 @@ func statusGrantOf(a ApplyStatusSpec, statuses map[string]json.RawMessage) *enco
 // GIVE: `apply_status` and a thing's `give` name only the site's own statuses.
 type ConditionNames map[string]string
 
+// ToolNames is the rulebook's tools a rolled way's `tool:` may name
+// (rpg-project#1821): each tool's own id and the name players see, such as
+// `thieves-tools` to `Thieves' Tools`. It reaches this module as an input, as
+// [ConditionNames] does, because the rulebook is not imported here. Nil judges
+// nothing: a tool that is not a custom item of the site is accepted as written.
+type ToolNames map[string]string
+
 // readableStatus reports whether `status:<id>` can be read: the site declares
 // it, or the rulebook names it.
 func readableStatus(declared map[string]bool, names ConditionNames, id string) bool {

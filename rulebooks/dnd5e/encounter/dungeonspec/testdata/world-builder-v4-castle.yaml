@@ -2350,7 +2350,7 @@ room:
           - ability: str
             dc: 15
           - ability: dex
-            tool: dnd5e:item:thieves-tools
+            tool: thieves-tools
             dc: 13
       chapel-wall-door:
         closed: true
@@ -2360,7 +2360,7 @@ room:
         closed: true
         locked:
           - ability: dex
-            tool: dnd5e:item:thieves-tools
+            tool: thieves-tools
             dc: 13
         opened:
           fact: cells-opened

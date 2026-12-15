@@ -131,7 +131,13 @@ import (
 // writes every field by name, so every locked door's ways gain `Needs:"";`; the walker
 // and the castle's file are unchanged.
 // Old: cb9769870ed3cf40cddb86e3bf3e801c76ff06e63b0c56b0228605e632002fb7.
-const castleContentHash = "43d393137a91c94f30f151d7705317904f2bd54a28360052069bb12d836c55b6"
+//
+// rpg-project#1821 EDIT (tool is the word; needs is withdrawn): CheckApproach.Needs is
+// removed, so every locked door's ways lose `Needs:"";`, and the castle's two
+// thieves'-tools ways now write `thieves-tools` for `dnd5e:item:thieves-tools`; the
+// walker is unchanged.
+// Old: 43d393137a91c94f30f151d7705317904f2bd54a28360052069bb12d836c55b6.
+const castleContentHash = "1faea27fc7d7e97111c9198e98807f4fc29f96fb96b1f10c4aee93a25fb2dbac"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

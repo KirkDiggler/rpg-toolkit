@@ -52,6 +52,10 @@ type SingleRoomSpec struct {
 	// part of the document, never written or compared.
 	conditions ConditionNames
 
+	// tools is the rulebook's tool names, handed to Load; not part of the
+	// document, never written or compared.
+	tools ToolNames
+
 	Version int            `yaml:"version" json:"version"`
 	Key     string         `yaml:"key" json:"key"`
 	Play    SingleRoomPlay `yaml:"play" json:"play"`
@@ -1088,6 +1092,10 @@ type SingleRoomDecodeInput struct {
 	// Conditions is the rulebook's readable conditions ([ConditionNames]); nil is
 	// none.
 	Conditions ConditionNames
+
+	// Tools is the rulebook's tools a rolled way's `tool:` may name
+	// ([ToolNames]); nil is none, and then no tool name is judged.
+	Tools ToolNames
 }
 
 // SingleRoomDecodeResult contains the decoded single-room specification.

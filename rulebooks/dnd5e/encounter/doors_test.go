@@ -541,7 +541,7 @@ func (s *DoorSuite) TestDoorsIsACopyOut() {
 func (s *DoorSuite) TestAHiddenDoorBlocksExactlyWhatItsStateBlocks() {
 	find := []encounter.CheckApproach{
 		{Ability: "perception", DC: 15},
-		{Ability: "investigation", Tool: "dnd5e:item:magnifying-glass", DC: 12},
+		{Ability: "investigation", Tool: "magnifying-glass", DC: 12},
 	}
 	field := doorField(3, encounter.DoorIsClosed(), theDoor, 1)
 	field.Concealments = []encounter.ConcealmentInput{{
@@ -585,7 +585,7 @@ func (s *DoorSuite) TestAHiddenDoorBlocksExactlyWhatItsStateBlocks() {
 	s.Require().Len(site.Field.Concealments, 1)
 	s.Equal([]encounter.CheckApproachData{
 		{Ability: "perception", DC: 15},
-		{Ability: "investigation", Tool: "dnd5e:item:magnifying-glass", DC: 12},
+		{Ability: "investigation", Tool: "magnifying-glass", DC: 12},
 	}, site.Field.Concealments[0].Checks, "the blob carries the find check verbatim, beside the field")
 	s.Equal([]string{theDoor}, site.Field.Concealments[0].Doors)
 
@@ -678,13 +678,13 @@ func (s *DoorSuite) TestAskingADoorForWhatItHasAlreadyDoneIsRefused() {
 func (s *DoorSuite) TestARefusalNamesEveryRoute() {
 	enc := s.doorway(encounter.DoorIsLocked(encounter.Lock{Approaches: []encounter.CheckApproach{
 		{Ability: "str", DC: 15},
-		{Tool: "dnd5e:item:crowbar", DC: 10},
+		{Tool: "crowbar", DC: 10},
 	}}))
 
 	_, err := enc.OpenDoor(&encounter.OpenDoorInput{Door: theDoor})
 	s.Require().ErrorIs(err, encounter.ErrLocked)
 	s.Contains(err.Error(), "DC 15 (str)")
-	s.Contains(err.Error(), "DC 10 (dnd5e:item:crowbar)", "a tool-only route is not silently dropped")
+	s.Contains(err.Error(), "DC 10 (crowbar)", "a tool-only route is not silently dropped")
 }
 
 // TestALockedDoorCannotBeClosedTwice: locked is closed already, so asking to
