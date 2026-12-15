@@ -1,5 +1,7 @@
 package main
 
+import "fmt"
+
 const givingClaim = "One giving links its keeper's record to receiver records, and a giver-kept status has one resolution request with an answer for each receiver."
 
 const (
@@ -71,11 +73,12 @@ func aGiving() figure {
 	}}
 	f.boxes = []box{link, role, placement, compiled, ask, holding, held, input, output, receiver, ignored, starts, arm, caveats}
 	f.curve(link.right(2), role.titleLeft(), "1")
-	f.curve(role.right(0), placement.titleLeft(), "1")
-	f.curve(compiled.right(0), ask.titleLeft(), "3")
-	f.curve(ask.right(0), holding.titleLeft(), "3")
-	f.curve(input.right(1), output.titleLeft(), "3")
+	f.curve(compiled.titleRight(), ask.titleLeft(), "4")
+	p, q := held.top(190), holding.bottom(190)
+	f.path(fmt.Sprintf("M%d %d V%d", p.x, p.y, q.y+arrowSize), "3", p, q, up, "dash")
+	f.label(p.x+12, 348, "asks whether held", "3")
+	f.curve(input.titleRight(), output.titleLeft(), "4")
 	f.curve(output.right(0), receiver.titleLeft(), "3")
-	f.curve(starts.right(3), arm.left(3), "2")
+	f.curve(starts.titleRight(), arm.titleLeft(), "4")
 	return f
 }

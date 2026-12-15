@@ -49,6 +49,7 @@ func partInPlay() figure {
 	}}
 	attach := box{kind: noteBox, title: "attachConcentration", layer: 3, x: 956, y: 70, w: 274, nameWidth: 65, rows: []row{
 		{name: "Topic", value: "DamageTakenTopic", flag: 1}, {name: "If", value: "holder takes damage"}, {name: "And", value: "did not drop to zero"},
+		{name: "Reacts", value: "output must be allowed"},
 		{name: "DC", value: "max(10, Amount/2)"}, {name: "Adds", value: "a FollowUp"},
 	}}
 	hit := box{kind: exampleBox, ref: typeRef{events, "DamageTakenEvent"}, layer: 4, x: 30, y: 450, w: 245, nameWidth: 106, rows: []row{
@@ -58,23 +59,23 @@ func partInPlay() figure {
 		{name: "SaverID", value: "holder ID"}, {name: "Ability", value: "CON (default)"}, {name: "DC", value: "10"},
 		{name: "Cause", value: "concentration"}, {name: "OnFailure", value: "owner; reason damage"},
 	}}
-	answer := box{ref: typeRef{resolution, "FollowUpOutcome"}, layer: 4, x: 645, y: 450, w: 254, nameWidth: 74, rows: []row{
+	answer := box{ref: typeRef{resolution, "FollowUpOutcome"}, layer: 4, x: 965, y: 450, w: 265, nameWidth: 74, rows: []row{
 		{name: "SaverID"}, {name: "Ability"}, {name: "Save", flag: 3}, {name: "Cause"},
 	}}
-	removed := box{kind: exampleBox, ref: typeRef{events, "ConditionRemovedEvent"}, layer: 4, x: 939, y: 450, w: 291, nameWidth: 99, rows: []row{
+	removed := box{kind: exampleBox, ref: typeRef{events, "ConditionRemovedEvent"}, layer: 4, x: 645, y: 450, w: 282, nameWidth: 99, rows: []row{
 		{name: memberIDField, value: "keeper"}, {name: "ConditionRef", value: "owner's ref"}, {name: reasonField, value: "damage", flag: 2},
 	}}
-	f.boxes = []box{recipe, active, ended, output, transition, attach, hit, question, answer, removed}
+	f.boxes = []box{recipe, active, ended, output, transition, attach, hit, question, removed, answer}
 	f.curve(recipe.right(4), active.titleLeft(), "1")
 	f.curve(recipe.right(4), ended.titleLeft(), "1")
 	f.curve(active.right(0), output.titleLeft(), "2")
 	f.curve(active.right(1), transition.titleLeft(), "1")
-	f.curve(output.right(0), attach.titleLeft(), "3")
+	f.curve(output.titleRight(), attach.titleLeft(), "4")
 	f.curve(transition.left(3), ended.titleRight(), "n")
-	f.curve(hit.right(3), question.titleLeft(), "4")
-	f.curve(question.right(2), answer.titleLeft(), "4")
-	f.curve(answer.right(2), removed.titleLeft(), "4")
-	f.label(955, 588, "The failure removes the owner;", "4")
-	f.label(955, 605, "the binding ends its receivers.", "4")
+	f.curve(hit.right(3), question.titleLeft(), "1")
+	f.curve(question.titleRight(), removed.titleLeft(), "4")
+	f.curve(removed.titleRight(), answer.titleLeft(), "4")
+	f.label(661, 588, "On failure the owner is removed,", "4")
+	f.label(661, 605, "then the binding ends its receivers.", "4")
 	return f
 }

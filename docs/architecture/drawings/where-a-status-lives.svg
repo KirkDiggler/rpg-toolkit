@@ -48,21 +48,22 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="band b5" x="14" y="423" width="1232" height="222" rx="14"/>
 <text class="bandt c5" x="34" y="453">A STATUS A SITE NAMES IN ITS CONTENT</text>
 <text class="bandp" x="1226" y="453" text-anchor="end">Asleep test fixture</text>
-<path class="e e1" d="M365 108 C405.5 108,405.5 84,439 84"/>
-<circle class="f1" cx="365" cy="108" r="3.2"/>
+<path class="e e1" d="M365 148 C405.5 148,405.5 84,439 84"/>
+<circle class="f1" cx="365" cy="148" r="3.2"/>
 <polygon class="f1" points="446,84 439,80 439,88"/>
-<path class="e e1" d="M741 108 C786.5 108,786.5 108,825 108"/>
-<circle class="f1" cx="741" cy="108" r="3.2"/>
-<polygon class="f1" points="832,108 825,104 825,112"/>
-<path class="e e3" d="M330 316 C362.5 316,362.5 292,388 292"/>
-<circle class="f3" cx="330" cy="316" r="3.2"/>
+<path class="e e1" d="M832 108 C786.5 108,786.5 84,748 84"/>
+<circle class="f1" cx="832" cy="108" r="3.2"/>
+<polygon class="f1" points="741,84 748,80 748,88"/>
+<path class="e e3 dash" d="M330 292 H388"/>
+<circle class="f3" cx="330" cy="292" r="3.2"/>
 <polygon class="f3" points="395,292 388,288 388,296"/>
-<path class="e e3" d="M365 511 C405.5 511,405.5 487,439 487"/>
-<circle class="f3" cx="365" cy="511" r="3.2"/>
-<polygon class="f3" points="446,487 439,483 439,491"/>
-<path class="e e3" d="M741 511 C786.5 511,786.5 531,825 531"/>
-<circle class="f3" cx="741" cy="511" r="3.2"/>
-<polygon class="f3" points="832,531 825,527 825,535"/>
+<text class="elab c3" x="346" y="283">uses</text>
+<path class="e e4" d="M365 487 C405.5 487,405.5 487,439 487"/>
+<circle class="f4" cx="365" cy="487" r="3.2"/>
+<polygon class="f4" points="446,487 439,483 439,491"/>
+<path class="e e4" d="M741 487 C786.5 487,786.5 487,825 487"/>
+<circle class="f4" cx="741" cy="487" r="3.2"/>
+<polygon class="f4" points="832,487 825,483 825,491"/>
 <rect class="bx" x="30" y="70" width="335" height="116" rx="6"/>
 <path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H359 a6 6 0 0 1 6 6 V98 Z"/>
 <text class="ttl" x="42" y="89">PartDeclaration</text>

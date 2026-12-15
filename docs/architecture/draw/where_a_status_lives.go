@@ -1,5 +1,7 @@
 package main
 
+import "fmt"
+
 const statusLivesClaim = "A part has a key but no display name; the rulebook names Poisoned in code, and the Asleep site fixture supplies its own name."
 
 const (
@@ -44,10 +46,12 @@ func whereAStatusLives() figure {
 		{name: memberField}, {name: "HeldBy"},
 	}}
 	f.boxes = []box{part, taken, answer, named, poison, reserved, site, compiled, refusal}
-	f.curve(part.right(0), taken.titleLeft(), "1")
-	f.curve(taken.right(0), answer.left(0), "1")
-	f.curve(named.right(0), poison.titleLeft(), "3")
-	f.curve(site.right(0), compiled.titleLeft(), "3")
-	f.curve(compiled.right(0), refusal.left(1), "3")
+	f.curve(part.right(2), taken.titleLeft(), "1")
+	f.curve(answer.left(0), taken.titleRight(), "1")
+	p, q := named.titleRight(), poison.titleLeft()
+	f.path(fmt.Sprintf("M%d %d H%d", p.x, p.y, q.x-arrowSize), "3", p, q, right, "dash")
+	f.label(346, 283, "uses", "3")
+	f.curve(site.titleRight(), compiled.titleLeft(), "4")
+	f.curve(compiled.titleRight(), refusal.titleLeft(), "4")
 	return f
 }

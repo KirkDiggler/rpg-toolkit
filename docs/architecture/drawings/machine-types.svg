@@ -80,11 +80,11 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <path class="e e2" d="M920 628 C955 628,955 584,983 584"/>
 <circle class="f2" cx="920" cy="628" r="3.2"/>
 <polygon class="f2" points="990,584 983,580 983,588"/>
-<path class="e e3" d="M800 810 V693"/>
+<path class="e e3 dash" d="M800 810 V693"/>
 <circle class="f3" cx="800" cy="810" r="3.2"/>
 <polygon class="f3" points="800,686 796,693 804,693"/>
 <text class="elab c3" x="812" y="752">an Output&#39;s four fields, plus Key and OnTerminal</text>
-<path class="e e3 dot" d="M160 810 V383"/>
+<path class="e e3 dash" d="M160 810 V383"/>
 <circle class="f3" cx="160" cy="810" r="3.2"/>
 <polygon class="f3" points="160,376 156,383 164,383"/>
 <text class="elab c3" x="172" y="600">the rulebook plugs in</text>

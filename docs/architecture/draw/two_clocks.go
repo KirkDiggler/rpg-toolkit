@@ -59,11 +59,11 @@ func twoClocks() figure {
 		{name: "After", value: "ends_after_given with turns"}, {name: "Halve", value: "turns_halve_when_given"},
 	}}
 	f.boxes = []box{turn, duration, world, arm, deadline, scale, scaled, request, change, lapse, lapsed, after, half, words}
-	f.curve(turn.right(0), duration.titleLeft(), "1")
-	f.curve(arm.right(3), deadline.titleLeft(), "3")
-	f.curve(scale.right(3), scaled.titleLeft(), "3")
-	f.curve(request.right(0), change.titleLeft(), "4")
-	f.curve(lapse.right(1), lapsed.titleLeft(), "4")
+	f.curve(turn.titleRight(), duration.titleLeft(), "4")
+	f.curve(arm.titleRight(), deadline.titleLeft(), "4")
+	f.curve(scale.titleRight(), scaled.titleLeft(), "4")
+	f.curve(request.titleRight(), change.titleLeft(), "4")
+	f.curve(lapse.titleRight(), lapsed.titleLeft(), "4")
 	f.label(677, 632, "When due, the session sends a Lapse for the count that expired.", "4")
 	return f
 }

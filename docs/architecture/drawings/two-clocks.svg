@@ -49,20 +49,20 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="bandt c4" x="30" y="469">A RECORD ASKS; WORLD TIME ANSWERS</text>
 <rect class="band b2" x="14" y="666" width="1232" height="250" rx="14"/>
 <text class="bandt c2" x="34" y="696">WHAT A SITE CAN WRITE</text>
-<path class="e e1" d="M303 108 C324 108,324 84,338 84"/>
-<circle class="f1" cx="303" cy="108" r="3.2"/>
-<polygon class="f1" points="345,84 338,80 338,88"/>
-<path class="e e3" d="M280 360 C298.5 360,298.5 276,310 276"/>
-<circle class="f3" cx="280" cy="360" r="3.2"/>
-<polygon class="f3" points="317,276 310,272 310,280"/>
-<path class="e e3" d="M899 360 C917.5 360,917.5 276,929 276"/>
-<circle class="f3" cx="899" cy="360" r="3.2"/>
-<polygon class="f3" points="936,276 929,272 929,280"/>
-<path class="e e4" d="M324 527 C342 527,342 503,353 503"/>
-<circle class="f4" cx="324" cy="527" r="3.2"/>
+<path class="e e4" d="M303 84 C324 84,324 84,338 84"/>
+<circle class="f4" cx="303" cy="84" r="3.2"/>
+<polygon class="f4" points="345,84 338,80 338,88"/>
+<path class="e e4" d="M280 276 C298.5 276,298.5 276,310 276"/>
+<circle class="f4" cx="280" cy="276" r="3.2"/>
+<polygon class="f4" points="317,276 310,272 310,280"/>
+<path class="e e4" d="M899 276 C917.5 276,917.5 276,929 276"/>
+<circle class="f4" cx="899" cy="276" r="3.2"/>
+<polygon class="f4" points="936,276 929,272 929,280"/>
+<path class="e e4" d="M324 503 C342 503,342 503,353 503"/>
+<circle class="f4" cx="324" cy="503" r="3.2"/>
 <polygon class="f4" points="360,503 353,499 353,507"/>
-<path class="e e4" d="M919 547 C937.5 547,937.5 503,949 503"/>
-<circle class="f4" cx="919" cy="547" r="3.2"/>
+<path class="e e4" d="M919 503 C937.5 503,937.5 503,949 503"/>
+<circle class="f4" cx="919" cy="503" r="3.2"/>
 <polygon class="f4" points="956,503 949,499 949,507"/>
 <text class="elab c4" x="677" y="632">When due, the session sends a Lapse for the count that expired.</text>
 <rect class="bx" x="30" y="70" width="273" height="76" rx="6"/>

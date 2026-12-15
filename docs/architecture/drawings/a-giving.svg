@@ -52,24 +52,22 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <path class="e e1" d="M330 148 C360 148,360 84,383 84"/>
 <circle class="f1" cx="330" cy="148" r="3.2"/>
 <polygon class="f1" points="390,84 383,80 383,88"/>
-<path class="e e1" d="M710 108 C740 108,740 84,763 84"/>
-<circle class="f1" cx="710" cy="108" r="3.2"/>
-<polygon class="f1" points="770,84 763,80 763,88"/>
-<path class="e e3" d="M355 318 C377.5 318,377.5 294,393 294"/>
-<circle class="f3" cx="355" cy="318" r="3.2"/>
-<polygon class="f3" points="400,294 393,290 393,298"/>
-<path class="e e3" d="M789 318 C809 318,809 294,822 294"/>
-<circle class="f3" cx="789" cy="318" r="3.2"/>
-<polygon class="f3" points="829,294 822,290 822,298"/>
-<path class="e e3" d="M333 583 C354 583,354 539,368 539"/>
-<circle class="f3" cx="333" cy="583" r="3.2"/>
-<polygon class="f3" points="375,539 368,535 368,543"/>
+<path class="e e4" d="M355 294 C377.5 294,377.5 294,393 294"/>
+<circle class="f4" cx="355" cy="294" r="3.2"/>
+<polygon class="f4" points="400,294 393,290 393,298"/>
+<path class="e e3 dash" d="M1019 353 V343"/>
+<circle class="f3" cx="1019" cy="353" r="3.2"/>
+<polygon class="f3" points="1019,336 1015,343 1023,343"/>
+<text class="elab c3" x="1031" y="348">asks whether held</text>
+<path class="e e4" d="M333 539 C354 539,354 539,368 539"/>
+<circle class="f4" cx="333" cy="539" r="3.2"/>
+<polygon class="f4" points="375,539 368,535 368,543"/>
 <path class="e e3" d="M760 563 C782 563,782 539,797 539"/>
 <circle class="f3" cx="760" cy="563" r="3.2"/>
 <polygon class="f3" points="804,539 797,535 797,543"/>
-<path class="e e2" d="M788 850 C814 850,814 850,833 850"/>
-<circle class="f2" cx="788" cy="850" r="3.2"/>
-<polygon class="f2" points="840,850 833,846 833,854"/>
+<path class="e e4" d="M788 766 C814 766,814 766,833 766"/>
+<circle class="f4" cx="788" cy="766" r="3.2"/>
+<polygon class="f4" points="840,766 833,762 833,770"/>
 <rect class="bx" x="30" y="70" width="300" height="116" rx="6"/>
 <path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H324 a6 6 0 0 1 6 6 V98 Z"/>
 <text class="ttl" x="42" y="89">LinkedCondition</text>
