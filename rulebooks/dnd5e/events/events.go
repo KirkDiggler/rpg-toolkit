@@ -861,6 +861,18 @@ type StatusRoundCountChangedEvent struct {
 	Cause         string // for a scale, the id of the status or condition just given
 }
 
+// NextTurnAwaitedEvent is published by a held record when its next-turn part
+// is first attached, and each time its holder's fight ends while it still waits.
+// It does not arm a count. A keeper of world time may count one round under
+// the same application and name, only while the holder is outside a fight.
+// In a fight, the holder's turn itself can end the wait. No rulebook code
+// subscribes to this event.
+type NextTurnAwaitedEvent struct {
+	SubjectID     string // the holder of the waiting record
+	ApplicationID string // the application the part's lapse must name
+	CountName     string // the part's declaration key, which its lapse must name
+}
+
 // StatusLapsedEvent is published when a status's count of rounds is up.
 //
 // ONE PER LAPSE, about its holder: each subscriber receives every publication
@@ -1176,6 +1188,9 @@ var (
 
 	// StatusRoundCountChangedTopic carries round count changes to the keeper of world time.
 	StatusRoundCountChangedTopic = events.DefineTypedTopic[StatusRoundCountChangedEvent]("dnd5e.status.round_count_changed")
+
+	// NextTurnAwaitedTopic reports that a held part is waiting for its holder's next turn.
+	NextTurnAwaitedTopic = events.DefineTypedTopic[NextTurnAwaitedEvent]("dnd5e.status.next_turn_awaited")
 
 	// PatientDefenseActivatedTopic provides typed pub/sub for patient defense activation events
 	PatientDefenseActivatedTopic = events.DefineTypedTopic[PatientDefenseActivatedEvent](

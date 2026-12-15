@@ -57,8 +57,10 @@
 // each appends a follow-up question for the layer
 // that published the event to answer. Round counts also belong outside the
 // rules: a part can describe its committed begin or scale change for the
-// record to publish, and only a lapse for its own count ends it. SayPart and
-// SayEndReason give every part its words.
+// record to publish, and only a lapse for its own count ends it. A next-turn
+// end_on part also reports its active wait for the record to publish. The
+// rules do not arm a count for it; they can end it on its turn start or its
+// own named lapse. SayPart and SayEndReason give every part its words.
 //
 // The vocabulary of parts is in README.md beside this file. How an author's
 // words become parts is in the status package's README, and one status is

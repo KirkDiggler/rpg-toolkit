@@ -65,6 +65,10 @@ type BindPartOutput struct {
 	// the keeper of world time to begin or scale a count. It is nil for parts
 	// with no such change and must not be called on attachment or restore.
 	RoundCountChange func(generic.Snapshot) (dndevents.StatusRoundCountChangedEvent, bool)
+	// NextTurnAwaited describes a part's active wait. If set, the record reads
+	// it on fresh attachment and after the part reacts to its holder's fight
+	// ending. A restored record does not report another attachment.
+	NextTurnAwaited func(generic.Snapshot) (dndevents.NextTurnAwaitedEvent, bool)
 }
 
 // DurationInfo is a view of the duration part's sole counter/grace authority.
@@ -101,6 +105,7 @@ type InspectPartInput struct {
 type boundPart struct {
 	recipe           machine.Recipe
 	roundCountChange func(generic.Snapshot) (dndevents.StatusRoundCountChangedEvent, bool)
+	nextTurnAwaited  func(generic.Snapshot) (dndevents.NextTurnAwaitedEvent, bool)
 }
 
 // BindPart builds a reusable part without payment, attachment or dice. It refuses
@@ -157,6 +162,7 @@ func BindPart(in *BindPartInput) (*BindPartOutput, error) {
 			}},
 		Capabilities:     description.capabilities,
 		RoundCountChange: part.roundCountChange,
+		NextTurnAwaited:  part.nextTurnAwaited,
 	}, nil
 }
 

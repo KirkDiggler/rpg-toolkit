@@ -6,6 +6,7 @@ package conditions
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -52,6 +53,10 @@ type LinkedCondition struct {
 	// roundChanges is the interpretation of a committed change, by part key.
 	// It is rebuilt with the parts; it does not keep any world-time state.
 	roundChanges map[string]func(generic.Snapshot) (dndevents.StatusRoundCountChangedEvent, bool)
+	// Only newly created records announce on Apply. Restores install the same
+	// part reactions without treating a transient bus as a fresh giving.
+	announceNextTurnOnAttach bool
+	nextTurnWaits            map[string]func(generic.Snapshot) (dndevents.NextTurnAwaitedEvent, bool)
 }
 
 var (
@@ -68,7 +73,7 @@ func buildLinked(data LinkedConditionData, restored bool) (*LinkedCondition, err
 	}
 	c := &LinkedCondition{ref: data.Ref, member: data.MemberID, addressSource: data.AddressSourceID,
 		application: data.ApplicationID, role: data.Role, origin: *data.Origin,
-		bindings: cloneLinkedBindings(*data.Bindings)}
+		bindings: cloneLinkedBindings(*data.Bindings), announceNextTurnOnAttach: !restored}
 	owner := c.ConditionAddress()
 	if c.role == LinkedRecipient {
 		owner = *c.bindings.Owner
@@ -104,6 +109,12 @@ func buildLinked(data LinkedConditionData, restored bool) (*LinkedCondition, err
 				c.roundChanges = make(map[string]func(generic.Snapshot) (dndevents.StatusRoundCountChangedEvent, bool))
 			}
 			c.roundChanges[declaration.Key] = bound.RoundCountChange
+		}
+		if bound.NextTurnAwaited != nil {
+			if c.nextTurnWaits == nil {
+				c.nextTurnWaits = make(map[string]func(generic.Snapshot) (dndevents.NextTurnAwaitedEvent, bool))
+			}
+			c.nextTurnWaits[declaration.Key] = bound.NextTurnAwaited
 		}
 	}
 	if concentrationCount > 1 {
@@ -173,7 +184,18 @@ func (c *LinkedCondition) IsApplied() bool { return c.assembly.IsApplied() }
 // to BindApplications in the caller's complete interaction; a local-only
 // projection may attach payloads but cannot successfully end an unbound application.
 func (c *LinkedCondition) Apply(ctx context.Context, bus events.EventBus) error {
-	return c.assembly.Apply(ctx, bus)
+	if err := c.assembly.Apply(ctx, bus); err != nil {
+		return err
+	}
+	if c.announceNextTurnOnAttach && len(c.nextTurnWaits) > 0 {
+		for _, part := range c.definition.Parts {
+			if err := c.publishNextTurnAwaited(ctx, bus, part.Key); err != nil {
+				return errors.Join(err, c.assembly.Remove(ctx, bus))
+			}
+		}
+		c.announceNextTurnOnAttach = false
+	}
+	return nil
 }
 
 // Remove is local teardown only; it does not turn detachment into a gameplay end.
@@ -208,6 +230,11 @@ func (c *LinkedCondition) ToJSON() (json.RawMessage, error) {
 }
 
 func (c *LinkedCondition) partChanged(ctx context.Context, bus events.EventBus, change generic.AssemblyChange) error {
+	if c.nextTurnWaits[change.PartKey] != nil {
+		// The next-turn part re-enters active at fight end without changing
+		// its snapshot. Report the wait, not a change to the sheet's state.
+		return c.publishNextTurnAwaited(ctx, bus, change.PartKey)
+	}
 	var count dndevents.StatusRoundCountChangedEvent
 	var changesCount bool
 	if read := c.roundChanges[change.PartKey]; read != nil {
@@ -220,6 +247,15 @@ func (c *LinkedCondition) partChanged(ctx context.Context, bus events.EventBus, 
 	}
 	if changesCount {
 		return dndevents.StatusRoundCountChangedTopic.On(bus).Publish(ctx, count)
+	}
+	return nil
+}
+
+func (c *LinkedCondition) publishNextTurnAwaited(ctx context.Context, bus events.EventBus, key string) error {
+	if read := c.nextTurnWaits[key]; read != nil {
+		if event, ok := read(c.assembly.Snapshot().Parts[key]); ok {
+			return dndevents.NextTurnAwaitedTopic.On(bus).Publish(ctx, event)
+		}
 	}
 	return nil
 }

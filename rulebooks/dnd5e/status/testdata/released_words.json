@@ -503,7 +503,7 @@
     },
     {
      "Word": "next turn",
-     "Label": "ends when the holder's next turn starts",
+     "Label": "ends when the holder's next turn starts or, outside a fight, after one world round",
      "When": null
     },
     {
