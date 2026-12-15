@@ -27,7 +27,9 @@ Code-backed box titles default to `package.Type`, using the last element of the 
 
 ## What a line means
 
-A line leaving a field row means that field holds or names the shape at the other end; check that relationship against the source. A line between whole boxes leaves from the title bar: use slate (`e4`/`f4`, tone `"4"`) for what happens next, or a labeled dashed line for a relationship that is not a sequence. Explain each line style used in the drawing's key.
+A solid line leaving a field row means that field holds or names the shape at the other end. A dashed line may leave a row when the relationship is about that row, not the whole box; label it with the relationship, such as “read by” or “refuses as”. Check each relationship against the source.
+
+A relationship between whole boxes leaves from the title bar: use solid slate (`e4`/`f4`, tone `"4"`) for what happens next, or a labeled dashed line for a relationship that is not a sequence. Explain each line style used in the drawing's key.
 
 ## Check for drift
 

@@ -1,5 +1,5 @@
 <!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 770" role="img" aria-label="When an ordinary status ends, its own name and reason travel with the removal; a concentration break has its own report.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 770" role="img" aria-label="A reported status ending carries its name and reason; endings from a first-admission long rest are not told.">
 <style>
 svg {
   --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
@@ -108,14 +108,19 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="462" y="557">Name</text><text class="ft" x="557" y="557">string</text>
 <line class="sep" x1="450" y1="563" x2="796" y2="563"/>
 <text class="fn" x="462" y="577">Reason</text><text class="ft" x="557" y="577">string</text>
-<rect class="bx note" x="884" y="495" width="346" height="116" rx="6"/>
+<rect class="bx note" x="884" y="495" width="346" height="156" rx="6"/>
 <path class="hd h5" d="M884 523 V501 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V523 Z"/>
 <text class="ttl note" x="896" y="514">How the ending is told</text>
 <text class="fn" x="896" y="537">Ordinary</text><text class="ft" x="983" y="537">holder and those who see them</text>
 <line class="sep" x1="884" y1="543" x2="1230" y2="543"/>
-<text class="fn" x="896" y="557">Rest</text><text class="ft" x="983" y="557">holder and those who see them</text>
+<text class="fn" x="896" y="557">Short rest</text><text class="ft" x="983" y="557">holder and those who see them</text>
 <line class="sep" x1="884" y1="563" x2="1230" y2="563"/>
-<text class="fn" x="896" y="577">Departure</text><text class="ft" x="983" y="577">whole encounter, on leave or end</text>
+<text class="fn" x="896" y="577">Long rest</text><text class="ft" x="983" y="577">no ending told</text>
+<circle class="flagc" cx="1216" cy="573" r="8.5"/><text class="flagt" x="1216" y="577">1</text>
 <line class="sep" x1="884" y1="583" x2="1230" y2="583"/>
-<text class="fn" x="896" y="597">Break</text><text class="ft" x="983" y="597">concentration: whole encounter</text>
+<text class="fn" x="896" y="597">Departure</text><text class="ft" x="983" y="597">whole encounter, on leave or end</text>
+<line class="sep" x1="884" y1="603" x2="1230" y2="603"/>
+<text class="fn" x="896" y="617">Break</text><text class="ft" x="983" y="617">concentration: whole encounter</text>
+<line class="sep" x1="884" y1="623" x2="1230" y2="623"/>
+<text class="fn" x="896" y="637">Shared view</text><text class="ft" x="983" y="637">read via friends&#39; stories</text>
 </svg>

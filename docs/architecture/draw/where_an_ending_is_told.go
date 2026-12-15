@@ -1,6 +1,6 @@
 package main
 
-const endingToldClaim = "When an ordinary status ends, its own name and reason travel with the removal; a concentration break has its own report."
+const endingToldClaim = "A reported status ending carries its name and reason; endings from a first-admission long rest are not told."
 
 func whereAnEndingIsTold() figure {
 	const rs = dnd5ePath + "resolution"
@@ -30,9 +30,11 @@ func whereAnEndingIsTold() figure {
 	}}
 	audience := box{kind: noteBox, title: "How the ending is told", layer: 5, x: 884, y: 495, w: 346, nameWidth: 87, rows: []row{
 		{name: "Ordinary", value: "holder and those who see them"},
-		{name: "Rest", value: "holder and those who see them"},
+		{name: "Short rest", value: "holder and those who see them"},
+		{name: "Long rest", value: "no ending told", flag: 1},
 		{name: "Departure", value: "whole encounter, on leave or end"},
 		{name: "Break", value: "concentration: whole encounter"},
+		{name: "Shared view", value: "read via friends' stories"},
 	}}
 	f.boxes = []box{boundary, give, strike, condition, contest, result, short, long, depart, tell, removal, audience}
 	f.curve(give.right(0), result.titleLeft(), "4")

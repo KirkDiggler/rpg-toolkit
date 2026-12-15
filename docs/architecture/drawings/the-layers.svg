@@ -44,10 +44,10 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="bg" width="100%" height="100%"/>
 <rect class="band b5" x="10" y="15" width="1240" height="148" rx="14"/>
 <text class="bandt c5" x="30" y="45">rulebooks/dnd5e/session</text>
-<rect class="band b5" x="10" y="178" width="1240" height="157" rx="14"/>
-<text class="bandt c5" x="30" y="208">rulebooks/dnd5e/encounter</text>
-<rect class="band b4" x="10" y="350" width="1240" height="163" rx="14"/>
-<text class="bandt c4" x="30" y="380">rulebooks/dnd5e/resolution</text>
+<rect class="band b4" x="10" y="178" width="1240" height="157" rx="14"/>
+<text class="bandt c4" x="30" y="208">rulebooks/dnd5e/resolution</text>
+<rect class="band b5" x="10" y="350" width="1240" height="163" rx="14"/>
+<text class="bandt c5" x="30" y="380">rulebooks/dnd5e/encounter</text>
 <rect class="band b3" x="10" y="528" width="1240" height="138" rx="14"/>
 <text class="bandt c3" x="30" y="558">rulebooks/dnd5e/status</text>
 <rect class="band b1" x="10" y="681" width="1240" height="161" rx="14"/>
@@ -58,38 +58,41 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="bandt c2" x="30" y="1032">mechanics/effects</text>
 <rect class="band b1" x="10" y="1198" width="1240" height="152" rx="14"/>
 <text class="bandt c1" x="30" y="1228">mechanics/effects/machine</text>
-<path class="e e4" d="M863 97 H812 V236 H856"/>
-<circle class="f4" cx="863" cy="97" r="3.2"/>
-<polygon class="f4" points="863,236 856,232 856,240"/>
-<path class="e e4 dash" d="M395 236 H444 V73 H402"/>
+<path class="e e4" d="M1228 97 H1241 V408 H1235"/>
+<circle class="f4" cx="1228" cy="97" r="3.2"/>
+<polygon class="f4" points="1228,408 1235,404 1235,412"/>
+<path class="e e4 dash" d="M30 408 H19 V73 H23"/>
+<circle class="f4" cx="30" cy="408" r="3.2"/>
+<polygon class="f4" points="30,73 23,69 23,77"/>
+<text class="elab c4" x="34" y="152">recorded beats fold into acts</text>
+<path class="e e4 dash" d="M395 236 H476 V408 H402"/>
 <circle class="f4" cx="395" cy="236" r="3.2"/>
-<polygon class="f4" points="395,73 402,69 402,77"/>
-<text class="elab c4" x="453" y="155">recorded beats fold into acts</text>
-<path class="e e4 dash" d="M395 408 H476 V236 H402"/>
-<circle class="f4" cx="395" cy="408" r="3.2"/>
-<polygon class="f4" points="395,236 402,232 402,240"/>
-<text class="elab c4" x="489" y="313">session maps the outcome to record inputs</text>
-<path class="e e4 dash" d="M395 586 H687 V408 H856"/>
+<polygon class="f4" points="395,408 402,404 402,412"/>
+<text class="elab c4" x="489" y="311">session maps answers to record inputs</text>
+<path class="e e4 dash" d="M395 586 H715 V236 H856"/>
 <circle class="f4" cx="395" cy="586" r="3.2"/>
-<polygon class="f4" points="863,408 856,404 856,412"/>
-<text class="elab c4" x="432" y="559">session passes the compiled library</text>
-<path class="e e4 dash" d="M395 586 H455 V739 H402"/>
-<circle class="f4" cx="395" cy="586" r="3.2"/>
-<polygon class="f4" points="395,739 402,735 402,743"/>
-<text class="elab c4" x="466" y="649">library supplies the giving&#39;s declarations</text>
+<polygon class="f4" points="863,236 856,232 856,240"/>
+<text class="elab c4" x="727" y="513">session passes the compiled library</text>
+<path class="e e4 dash" d="M30 586 H19 V739 H23"/>
+<circle class="f4" cx="30" cy="586" r="3.2"/>
+<polygon class="f4" points="30,739 23,735 23,743"/>
+<text class="elab c4" x="34" y="663">library supplies the giving&#39;s declarations</text>
 <path class="e e4" d="M395 763 C629 763,629 739,856 739"/>
 <circle class="f4" cx="395" cy="763" r="3.2"/>
 <polygon class="f4" points="863,739 856,735 856,743"/>
-<path class="e e4" d="M863 763 H790 V915 H856"/>
-<circle class="f4" cx="863" cy="763" r="3.2"/>
+<path class="e e4" d="M1228 763 H1241 V915 H1235"/>
+<circle class="f4" cx="1228" cy="763" r="3.2"/>
+<polygon class="f4" points="1228,915 1235,911 1235,919"/>
+<path class="e e4" d="M30 803 H14 V1060 H23"/>
+<circle class="f4" cx="30" cy="803" r="3.2"/>
+<polygon class="f4" points="30,1060 23,1056 23,1064"/>
+<path class="e e4" d="M395 939 C629 939,629 915,856 915"/>
+<circle class="f4" cx="395" cy="939" r="3.2"/>
 <polygon class="f4" points="863,915 856,911 856,919"/>
-<path class="e e4" d="M395 803 H431 V1060 H402"/>
-<circle class="f4" cx="395" cy="803" r="3.2"/>
-<polygon class="f4" points="395,1060 402,1056 402,1064"/>
-<path class="e e4 dash" d="M863 915 H752 V1060 H856"/>
-<circle class="f4" cx="863" cy="915" r="3.2"/>
+<path class="e e4 dash" d="M30 915 H23 V991 H760 V1060 H856"/>
+<circle class="f4" cx="30" cy="915" r="3.2"/>
 <polygon class="f4" points="863,1060 856,1056 856,1064"/>
-<text class="elab c4" x="510" y="1000">binding supplies recipe and vocabulary</text>
+<text class="elab c4" x="453" y="980">binding supplies recipe and vocabulary</text>
 <path class="e e4" d="M863 1084 H503 V1256 H402"/>
 <circle class="f4" cx="863" cy="1084" r="3.2"/>
 <polygon class="f4" points="395,1256 402,1252 402,1260"/>
@@ -106,28 +109,28 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <path class="hd h5" d="M863 87 V65 a6 6 0 0 1 6 -6 H1222 a6 6 0 0 1 6 6 V87 Z"/>
 <text class="ttl" x="875" y="78">session.landing</text>
 <text class="fn" x="875" y="101">Live</text><text class="ft" x="1007" y="101">*encounter.Encounter</text>
-<rect class="bx" x="30" y="222" width="365" height="56" rx="6"/>
-<path class="hd h5" d="M30 250 V228 a6 6 0 0 1 6 -6 H389 a6 6 0 0 1 6 6 V250 Z"/>
-<text class="ttl" x="42" y="241">encounter.RecordTrainInput</text>
-<text class="fn" x="42" y="264">Units</text><text class="ft" x="174" y="264">[]TrainUnit</text>
-<rect class="bx" x="863" y="222" width="365" height="56" rx="6"/>
-<path class="hd h5" d="M863 250 V228 a6 6 0 0 1 6 -6 H1222 a6 6 0 0 1 6 6 V250 Z"/>
-<text class="ttl" x="875" y="241">encounter.Encounter</text>
-<text class="fn" x="875" y="264">story</text><text class="ft" x="1007" y="264">*record.Log</text>
-<rect class="bx" x="30" y="394" width="365" height="96" rx="6"/>
-<path class="hd h4" d="M30 422 V400 a6 6 0 0 1 6 -6 H389 a6 6 0 0 1 6 6 V422 Z"/>
-<text class="ttl" x="42" y="413">resolution.Output</text>
-<text class="fn" x="42" y="436">Outcome</text><text class="ft" x="174" y="436">Outcome</text>
-<line class="sep" x1="30" y1="442" x2="395" y2="442"/>
-<text class="fn" x="42" y="456">Ended</text><text class="ft" x="174" y="456">[]encounter.ActivationResult</text>
-<line class="sep" x1="30" y1="462" x2="395" y2="462"/>
-<text class="fn" x="42" y="476">Saved</text><text class="ft" x="174" y="476">[]SaveToTell</text>
-<rect class="bx" x="863" y="394" width="365" height="76" rx="6"/>
-<path class="hd h4" d="M863 422 V400 a6 6 0 0 1 6 -6 H1222 a6 6 0 0 1 6 6 V422 Z"/>
-<text class="ttl" x="875" y="413">resolution.GiveStatusInput</text>
-<text class="fn" x="875" y="436">Library</text><text class="ft" x="1007" y="436">json.RawMessage</text>
-<line class="sep" x1="863" y1="442" x2="1228" y2="442"/>
-<text class="fn" x="875" y="456">StatusID</text><text class="ft" x="1007" y="456">string</text>
+<rect class="bx" x="30" y="222" width="365" height="96" rx="6"/>
+<path class="hd h4" d="M30 250 V228 a6 6 0 0 1 6 -6 H389 a6 6 0 0 1 6 6 V250 Z"/>
+<text class="ttl" x="42" y="241">resolution.Output</text>
+<text class="fn" x="42" y="264">Outcome</text><text class="ft" x="174" y="264">Outcome</text>
+<line class="sep" x1="30" y1="270" x2="395" y2="270"/>
+<text class="fn" x="42" y="284">Ended</text><text class="ft" x="174" y="284">[]encounter.ActivationResult</text>
+<line class="sep" x1="30" y1="290" x2="395" y2="290"/>
+<text class="fn" x="42" y="304">Saved</text><text class="ft" x="174" y="304">[]SaveToTell</text>
+<rect class="bx" x="863" y="222" width="365" height="76" rx="6"/>
+<path class="hd h4" d="M863 250 V228 a6 6 0 0 1 6 -6 H1222 a6 6 0 0 1 6 6 V250 Z"/>
+<text class="ttl" x="875" y="241">resolution.GiveStatusInput</text>
+<text class="fn" x="875" y="264">Library</text><text class="ft" x="1007" y="264">json.RawMessage</text>
+<line class="sep" x1="863" y1="270" x2="1228" y2="270"/>
+<text class="fn" x="875" y="284">StatusID</text><text class="ft" x="1007" y="284">string</text>
+<rect class="bx" x="30" y="394" width="365" height="56" rx="6"/>
+<path class="hd h5" d="M30 422 V400 a6 6 0 0 1 6 -6 H389 a6 6 0 0 1 6 6 V422 Z"/>
+<text class="ttl" x="42" y="413">encounter.RecordTrainInput</text>
+<text class="fn" x="42" y="436">Units</text><text class="ft" x="174" y="436">[]TrainUnit</text>
+<rect class="bx" x="863" y="394" width="365" height="56" rx="6"/>
+<path class="hd h5" d="M863 422 V400 a6 6 0 0 1 6 -6 H1222 a6 6 0 0 1 6 6 V422 Z"/>
+<text class="ttl" x="875" y="413">encounter.Encounter</text>
+<text class="fn" x="875" y="436">story</text><text class="ft" x="1007" y="436">*record.Log</text>
 <rect class="bx" x="30" y="572" width="365" height="76" rx="6"/>
 <path class="hd h3" d="M30 600 V578 a6 6 0 0 1 6 -6 H389 a6 6 0 0 1 6 6 V600 Z"/>
 <text class="ttl" x="42" y="591">status.CompileOutput</text>
@@ -148,6 +151,10 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="875" y="767">Parts</text><text class="ft" x="1007" y="767">[]dndfx.PartDeclaration</text>
 <line class="sep" x1="863" y1="773" x2="1228" y2="773"/>
 <text class="fn" x="875" y="787">Owner</text><text class="ft" x="1007" y="787">*dndevents.ConditionAddress</text>
+<rect class="bx" x="30" y="901" width="365" height="56" rx="6"/>
+<path class="hd h2" d="M30 929 V907 a6 6 0 0 1 6 -6 H389 a6 6 0 0 1 6 6 V929 Z"/>
+<text class="ttl" x="42" y="920">effects.BindPartInput</text>
+<text class="fn" x="42" y="943">Declaration</text><text class="ft" x="174" y="943">PartDeclaration</text>
 <rect class="bx" x="863" y="901" width="365" height="76" rx="6"/>
 <path class="hd h2" d="M863 929 V907 a6 6 0 0 1 6 -6 H1222 a6 6 0 0 1 6 6 V929 Z"/>
 <text class="ttl" x="875" y="920">effects.PartDeclaration</text>
@@ -156,11 +163,11 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="875" y="963">When</text><text class="ft" x="1007" y="963">*machine.Guard</text>
 <rect class="bx" x="30" y="1046" width="365" height="56" rx="6"/>
 <path class="hd h2" d="M30 1074 V1052 a6 6 0 0 1 6 -6 H389 a6 6 0 0 1 6 6 V1074 Z"/>
-<text class="ttl" x="42" y="1065">effects.AssemblyInput</text>
+<text class="ttl" x="42" y="1065">mechanics/effects.AssemblyInput</text>
 <text class="fn" x="42" y="1088">Parts</text><text class="ft" x="174" y="1088">[]PartInput</text>
 <rect class="bx" x="863" y="1046" width="365" height="96" rx="6"/>
 <path class="hd h2" d="M863 1074 V1052 a6 6 0 0 1 6 -6 H1222 a6 6 0 0 1 6 6 V1074 Z"/>
-<text class="ttl" x="875" y="1065">effects.ComposeInput</text>
+<text class="ttl" x="875" y="1065">mechanics/effects.ComposeInput</text>
 <text class="fn" x="875" y="1088">Recipe</text><text class="ft" x="1007" y="1088">machine.Recipe</text>
 <line class="sep" x1="863" y1="1094" x2="1228" y2="1094"/>
 <text class="fn" x="875" y="1108">MachineVocabulary</text><text class="ft" x="1007" y="1108">machine.Vocabulary</text>

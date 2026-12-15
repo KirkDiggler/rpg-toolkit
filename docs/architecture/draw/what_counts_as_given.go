@@ -15,7 +15,7 @@ func whatCountsAsGiven() figure {
 	}}
 	withRecord := box{kind: noteBox, title: "ConditionAppliedTopic", layer: 1, x: 425, y: 70, w: 395, nameWidth: 82, rows: []row{
 		{name: "Beat", value: "condition_given"}, {name: aboutField, value: "the attached record's target"},
-		{name: "ID", value: "site origin ID, else rulebook ref ID"},
+		{name: "ID", value: "authored site ID, else rulebook ref ID"},
 	}}
 	withoutRecord := box{kind: noteBox, title: "ConditionGivenTopic", layer: 1, x: 425, y: 215, w: 395, nameWidth: 82, rows: []row{
 		{name: "Beat", value: "condition_given_without_attachment"}, {name: aboutField, value: "the receiver"}, {name: "ID", value: "ConditionID, already a bare ID"},
