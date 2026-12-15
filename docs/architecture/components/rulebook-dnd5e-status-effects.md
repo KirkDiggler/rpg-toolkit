@@ -548,6 +548,7 @@ The generic machine does not import its composer or the rulebook. Neither generi
 
 ## Where each rule lives
 
+<!-- check-proof -->
 | Rule | Where | Pinned by |
 |---|---|---|
 | At turn end, the count runs before any save is asked. | `resolution/boundary.go:boundaryMachine.at` | `TestStoryTheCountRunsOutFirst` |
