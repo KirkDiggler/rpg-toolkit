@@ -28,6 +28,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tools"
 )
 
 // statuses.go is A LINE'S ANSWER GIVES ITS STATUS EFFECT (rpg-project#1024).
@@ -183,6 +184,22 @@ func ConditionNames() map[string]string {
 	out := make(map[string]string, len(names))
 	for _, name := range names {
 		out[name.ID] = name.Name
+	}
+
+	return out
+}
+
+// ToolNames is the rulebook's tools, id to the name players see, for a host to
+// pass as dungeonspec.LoadInput.Tools and readback.OfInput.Tools beside
+// [ConditionNames] (rpg-project#1823): with it a `tool:` on a lock's rolled
+// way that names neither one of these nor a custom item of the site is
+// refused at publish and launch. A plain map, which those fields take as they
+// are, and a fresh one each call. The door's own refusal reads its tool names
+// from the same table.
+func ToolNames() map[string]string {
+	out := make(map[string]string, len(tools.All))
+	for id, tool := range tools.All {
+		out[id] = tool.Name
 	}
 
 	return out
