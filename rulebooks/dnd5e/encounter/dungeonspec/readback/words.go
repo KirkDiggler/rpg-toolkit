@@ -71,13 +71,8 @@ func cellWords(q, r int) string { return fmt.Sprintf("q %d, r %d", q, r) }
 func posWords(p spatial.Position) string { return cellWords(int(p.X), int(p.Y)) }
 
 // checkWords says what a check rolls: "Persuasion against DC 13, or
-// Deception against DC 15".
-func checkWords(approaches []encounter.CheckApproach) string {
-	return checkWordsLabelled(approaches, nil, nil)
-}
-
-// checkWords is the package's [checkWords] with a way's tool said by its name
-// (rpg-project#1821): the site's custom item, or the rulebook's own name.
+// Deception against DC 15", a way's tool said by its name (rpg-project#1821):
+// the site's custom item, or the rulebook's own name for it.
 func (b *builder) checkWords(approaches []encounter.CheckApproach) string {
 	return checkWordsLabelled(approaches, nil, b.toolName)
 }
