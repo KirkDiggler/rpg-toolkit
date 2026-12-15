@@ -91,7 +91,14 @@ statuses:
 | `cannot: [move, act, notice, speak]` | one `cannot` part on the receiver's record. The sheet answers, for each of the four, whether it is taken away and by which statuses (`Character.CannotMove`, `CannotAct`, `CannotNotice`, `CannotSpeak`) |
 | `ends_on: damaged` | an `end_on` part that reacts to damage that lands on its holder |
 | `ends_when_given: shaken` | an `end_when_given` part: it ends when its holder is given a status or condition whose id is `shaken` |
-| `ends_on: next turn` (Shaken) | an `end_on` part that waits for its holder's next turn to start |
+| `ends_on: next turn` (Shaken) | an `end_on` part that ends on its holder's next turn start or on a lapse for the part's own named count |
+
+A next-turn part reports its wait on fresh attachment and when its holder's
+fight ends. The layer above the rules must arm one world round under the part's
+name only for a holder outside a fight. Until that layer reads
+`NextTurnAwaitedEvent`, play is unchanged: outside a fight the status still waits
+for its holder's turn. See [Shaken's named lapse](testdata/stories/next_turn_awaits_its_own_count.txt)
+for the rules-level behavior when world time supplies the lapse.
 
 Shaken has a name and an end and no changes. A status like that is a **mark**: it
 is held, it changes nothing, and it can still be waited for by another status.

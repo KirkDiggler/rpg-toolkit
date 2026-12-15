@@ -32,6 +32,10 @@
 // by its giver, and on the receiver otherwise. Each receiver has its own
 // separate record, even for a mark that changes nothing.
 //
+// A held record reports its next-turn part's wait on fresh attachment and
+// the end of the holder's fight. Attaching a restored record does not report
+// another wait. A report leaves the decision to arm a count to world time.
+//
 // [LinkedCondition.IsHeldByHolder] is true for the receiver's record and false
 // for the giving's record. After [LoadJSON], a caller can ask through the
 // optional events.ConditionHoldingProvider without learning the record's role.

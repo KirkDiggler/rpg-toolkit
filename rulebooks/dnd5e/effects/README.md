@@ -78,7 +78,7 @@ also a standalone part:
 | `concentration` | Subscribed | Yes | Positive applied damage requests a saving-throw follow-up (Constitution, or the one optional `ability`); zero HP ends maintenance |
 | `duration` | No separate output | Yes | Positive holder-turn-end count and explicit activation-grace choice |
 | `combat_activity` | No separate output | Yes | Holder attack/positive-applied-damage activity; independent first-end grace |
-| `end_on` | No separate output | Yes | Rest, combat-start, combat-end, run-end, turn-start or dropped-to-zero beat, reason and terminal scope |
+| `end_on` | No separate output | Yes | Ends on the configured holder beat with its configured reason and terminal scope; turn-start can also end on the part's own named lapse |
 | `until_empty` | No separate output | Yes | Actual last-member loss, not empty initial delivery |
 | `lapse` | No separate output | Yes | Ends the giving when the world says its rounds are up |
 | `end_when_given` | No separate output | Yes | Ends when the holder is given a status or condition with a named id; reacts to a recipient's giving with or without an attachment, not a coordinator's record |
@@ -86,6 +86,13 @@ also a standalone part:
 | `end_on_save` | No separate output | Yes | Asks for the holder's saving throw: at the end of each of the holder's turns (the default) or when the holder takes damage (`on`), against a number or 10 or half the damage, the higher (`dc`, `dc_from`), and a success (the default) or a failure ends the giving (`ends_on`); its question carries the part's own cause, never the concentration cause |
 | `seen_as` | Query-only | Yes | Says how the holder is seen: what its body does (`does`, an `activities` id, one at a time) or what is drawn on it (`drawn`, a `visuals` id, stacking); the shape of the id only, no list; no amount, no guard |
 | `cannot` | Query-only | Yes | Takes away what the holder may do while held: a nonempty, known, unique `what` list (`move`, `act`, `notice` and `speak`); no amount, no guard |
+
+For `end_on` with `turn_start`, the held record publishes `NextTurnAwaitedEvent`
+on fresh attachment and when its holder's fight ends while it is active. A
+lapse must match the holder, application and part key. This module does not arm
+the count; the layer above must arm one world round only for a holder outside a
+fight. Until that layer reads the event, the status still waits for a turn as
+before.
 
 Attack advantage uses `on: attack` and an explicit `side: by_holder` or
 `side: against_holder`. Against-holder execution requires the local attachment's

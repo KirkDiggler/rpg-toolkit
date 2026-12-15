@@ -735,7 +735,10 @@ func rests(who string) step {
 
 // saved is a sheet written down and read back: every sheet in the bench is
 // saved, the old bus is dropped, and each is loaded onto a fresh bus.
-func saved(who string) step {
+func saved(who string) step { return savedBeforeAttach(who, nil) }
+
+// savedBeforeAttach can install observers on the fresh bus before reattaching.
+func savedBeforeAttach(who string, observe func(*bench)) step {
 	return func(b *bench) {
 		b.say(0, "%s's sheet is saved and loaded.", who)
 		datas := map[string]*character.Data{}
@@ -746,6 +749,9 @@ func saved(who string) step {
 		}
 		require.NoError(b.t, b.binding.Close(b.ctx))
 		b.bus = events.NewEventBus()
+		if observe != nil {
+			observe(b)
+		}
 		var sheets []*character.Character
 		for _, name := range b.members {
 			c, err := character.Load(b.ctx, datas[name])

@@ -112,9 +112,25 @@ func bindEndOnPart(in *BindPartInput) (boundPart, error) {
 	if err != nil {
 		return boundPart{}, err
 	}
-	return boundPart{recipe: endPartRecipe(in.Ref, machine.Transition{
+	part := boundPart{recipe: endPartRecipe(in.Ref, machine.Transition{
 		On: params.Beat, About: Holder, To: partStateEnded, Reason: params.Reason,
-	})}, nil
+	})}
+	if params.Beat != BeatTurnStart {
+		return part, nil
+	}
+	active := part.recipe.States[partStateActive]
+	active.Transitions = append(active.Transitions,
+		machine.Transition{On: BeatStatusLapsed, About: Holder, To: partStateEnded, Reason: params.Reason,
+			When: guardOf(lapseFor(in.ApplicationID, in.Declaration.Key))},
+		// Re-enter active to report the wait again, without a new saved state.
+		machine.Transition{On: BeatCombatEnd, About: Holder, To: partStateActive},
+	)
+	part.recipe.States[partStateActive] = active
+	wait := dndevents.NextTurnAwaitedEvent{SubjectID: in.HolderID, ApplicationID: in.ApplicationID, CountName: in.Declaration.Key}
+	part.nextTurnAwaited = func(snapshot generic.Snapshot) (dndevents.NextTurnAwaitedEvent, bool) {
+		return wait, snapshot.State == partStateActive
+	}
+	return part, nil
 }
 
 func bindUntilEmptyPart(in *BindPartInput) (boundPart, error) {
