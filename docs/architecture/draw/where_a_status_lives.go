@@ -13,10 +13,10 @@ const (
 func whereAStatusLives() figure {
 	const effects = "rulebooks/dnd5e/effects"
 	const conditions = "rulebooks/dnd5e/conditions"
-	f := figure{name: "where-a-status-lives", file: "docs/architecture/draw/where_a_status_lives.go", claim: statusLivesClaim, width: 1260, height: 665}
+	f := figure{name: "where-a-status-lives", file: "docs/architecture/draw/where_a_status_lives.go", claim: statusLivesClaim, width: 1260, height: 627}
 	f.band(1, 10, 20, 1240, 193, "", "A PART HAS A KEY, NOT A DISPLAY NAME", "")
 	f.band(3, 10, 228, 1240, 180, "", "A CONDITION THE RULEBOOK NAMES IN CODE", "")
-	f.band(5, 14, 423, 1232, 222, "", "A STATUS A SITE NAMES IN ITS CONTENT", "Asleep test fixture")
+	f.band(5, 14, 423, 1232, 184, "", "A STATUS A SITE NAMES IN ITS CONTENT", "Asleep test fixture")
 	part := box{ref: typeRef{effects, "PartDeclaration"}, layer: 1, x: 30, y: 70, w: 335, nameWidth: 90, rows: []row{
 		{name: "Key"}, {name: kindField}, {name: paramsField}, {name: endScopeField},
 	}}
@@ -24,7 +24,7 @@ func whereAStatusLives() figure {
 		{name: "TakenAct"}, {name: "TakenMove"}, {name: "TakenSpeak"}, {name: "TakenNotice"},
 	}}
 	answer := box{ref: typeRef{conditions, "TakenAwayOutput"}, layer: 1, x: 832, y: 70, w: 398, nameWidth: 90, rows: []row{{name: "Taken"}}}
-	named := box{kind: exampleBox, ref: typeRef{conditions, "Display"}, title: "Display: Poisoned", layer: 3, x: 30, y: 278, w: 300, nameWidth: 82, rows: []row{
+	named := box{kind: exampleBox, ref: typeRef{conditions, "Display"}, title: "conditions.Display: Poisoned", layer: 3, x: 30, y: 278, w: 300, nameWidth: 82, rows: []row{
 		{name: displayNameField, value: "Poisoned"},
 	}}
 	poison := box{kind: noteBox, title: "poisonedParts", layer: 3, x: 395, y: 278, w: 373, nameWidth: 96, rows: []row{

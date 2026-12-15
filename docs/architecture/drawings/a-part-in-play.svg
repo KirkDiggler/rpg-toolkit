@@ -91,7 +91,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="42" y="192">States</text><text class="ft" x="122" y="192">active, ended</text>
 <rect class="bx" x="330" y="70" width="250" height="96" rx="6"/>
 <path class="hd h1" d="M330 98 V76 a6 6 0 0 1 6 -6 H574 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl" x="342" y="89">State: active</text>
+<text class="ttl" x="342" y="89">machine.State: active</text>
 <text class="values" x="568" y="89" text-anchor="end">values</text>
 <text class="fn" x="342" y="112">Outputs</text><text class="ft" x="442" y="112">1</text>
 <line class="sep" x1="330" y1="118" x2="580" y2="118"/>
@@ -100,7 +100,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="342" y="152">Terminal</text><text class="ft" x="442" y="152">false</text>
 <rect class="bx" x="330" y="267" width="250" height="56" rx="6"/>
 <path class="hd h1" d="M330 295 V273 a6 6 0 0 1 6 -6 H574 a6 6 0 0 1 6 6 V295 Z"/>
-<text class="ttl" x="342" y="286">State: ended</text>
+<text class="ttl" x="342" y="286">machine.State: ended</text>
 <text class="values" x="568" y="286" text-anchor="end">values</text>
 <text class="fn" x="342" y="309">Terminal</text><text class="ft" x="442" y="309">true</text>
 <rect class="bx" x="640" y="70" width="270" height="116" rx="6"/>

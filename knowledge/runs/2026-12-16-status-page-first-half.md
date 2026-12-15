@@ -5,7 +5,7 @@ Slice [rpg-project#1806](https://github.com/KirkDiggler/rpg-project/issues/1806)
 ## Shipped
 
 - Four source-checked drawings and a first half built around purpose, shapes, one filled-in part, names, giving and clocks; the second half is preserved — [component guide](../../docs/architecture/components/rulebook-dnd5e-status-effects.md).
-- Constants boxes render a named scalar and its selected typed constants from source, with tests for omitted expressions and two kinds of wrong name — [draw guide](../../docs/architecture/draw/README.md).
+- Constants boxes render a named scalar and its selected typed constants from source, including explicit and conversion-typed declarations and omitted expressions; code-backed headers identify their types and examples mark their values — [draw guide](../../docs/architecture/draw/README.md).
 
 ## Decided
 
@@ -25,4 +25,5 @@ Slice [rpg-project#1806](https://github.com/KirkDiggler/rpg-project/issues/1806)
 
 ## Mistaken
 
+- Review caught two edges that claimed the wrong source: the `Taken` values are carried in the part's parameters, and sheet holding readers ask the holding provider; both anchors are corrected and the page keeps its proofs with the relevant sections — [component guide](../../docs/architecture/components/rulebook-dnd5e-status-effects.md).
 - The first port used the turn-count reason for the round count; the source distinguishes `rounds_after_given_` from `after_given_` — [base recipe](https://github.com/KirkDiggler/rpg-toolkit/blob/09a54e6a451f539c43f8e35dc73a680ed8621d84/rulebooks/dnd5e/effects/end_after_given_part.go#L70-L106).

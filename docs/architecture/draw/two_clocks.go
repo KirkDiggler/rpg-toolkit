@@ -12,11 +12,11 @@ func twoClocks() figure {
 		countName     = "CountName"
 		subjectID     = "SubjectID"
 	)
-	f := figure{name: "two-clocks", file: "docs/architecture/draw/two_clocks.go", claim: twoClocksClaim, width: 1260, height: 937}
+	f := figure{name: "two-clocks", file: "docs/architecture/draw/two_clocks.go", claim: twoClocksClaim, width: 1260, height: 891}
 	f.band(1, 10, 20, 1240, 177, "", "A HOLDER'S TURNS AND THE WORLD'S ROUNDS", "")
 	f.band(3, 10, 212, 1240, 212, "", "THE ENCOUNTER OWNS THE WORLD-ROUND DEADLINE", "")
 	f.band(4, 10, 439, 1240, 212, "", "A RECORD ASKS; WORLD TIME ANSWERS", "")
-	f.band(2, 14, 666, 1232, 250, "", "WHAT A SITE CAN WRITE", "")
+	f.band(2, 14, 666, 1232, 205, "", "WHAT A SITE CAN WRITE", "")
 	turn := box{ref: typeRef{events, "TurnEndEvent"}, layer: 1, x: 30, y: 70, w: 273, nameWidth: 90, rows: []row{{name: subjectID}, {name: "Round"}}}
 	duration := box{kind: noteBox, title: "bindDurationPart", layer: 1, x: 345, y: 70, w: 387, nameWidth: 90, rows: []row{
 		{name: "Keeps", value: "remaining turns in the part's bag"}, {name: "Decrements", value: "at its holder's turn end"},

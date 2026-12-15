@@ -1,5 +1,5 @@
 <!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 665" role="img" aria-label="A part has a key but no display name; the rulebook names Poisoned in code, and the Asleep site fixture supplies its own name.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 627" role="img" aria-label="A part has a key but no display name; the rulebook names Poisoned in code, and the Asleep site fixture supplies its own name.">
 <style>
 svg {
   --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
@@ -46,7 +46,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="bandt c1" x="30" y="50">A PART HAS A KEY, NOT A DISPLAY NAME</text>
 <rect class="band b3" x="10" y="228" width="1240" height="180" rx="14"/>
 <text class="bandt c3" x="30" y="258">A CONDITION THE RULEBOOK NAMES IN CODE</text>
-<rect class="band b5" x="14" y="423" width="1232" height="222" rx="14"/>
+<rect class="band b5" x="14" y="423" width="1232" height="184" rx="14"/>
 <text class="bandt c5" x="34" y="453">A STATUS A SITE NAMES IN ITS CONTENT</text>
 <text class="bandp" x="1226" y="453" text-anchor="end">Asleep test fixture</text>
 <path class="e e1" d="M365 148 C405.5 148,405.5 84,439 84"/>
@@ -91,7 +91,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="844" y="112">Taken</text><text class="ft" x="934" y="112">[]dndfx.Taken</text>
 <rect class="bx" x="30" y="278" width="300" height="56" rx="6"/>
 <path class="hd h3" d="M30 306 V284 a6 6 0 0 1 6 -6 H324 a6 6 0 0 1 6 6 V306 Z"/>
-<text class="ttl" x="42" y="297">Display: Poisoned</text>
+<text class="ttl" x="42" y="297">conditions.Display: Poisoned</text>
 <text class="values" x="318" y="297" text-anchor="end">values</text>
 <text class="fn" x="42" y="320">Name</text><text class="ft" x="124" y="320">Poisoned</text>
 <rect class="bx note" x="395" y="278" width="373" height="96" rx="6"/>

@@ -1,5 +1,5 @@
 <!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 937" role="img" aria-label="A status counts its holder&#39;s fight turns in its own parts, while the encounter keeps world-round deadlines and reports when they expire.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 891" role="img" aria-label="A status counts its holder&#39;s fight turns in its own parts, while the encounter keeps world-round deadlines and reports when they expire.">
 <style>
 svg {
   --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
@@ -48,7 +48,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="bandt c3" x="30" y="242">THE ENCOUNTER OWNS THE WORLD-ROUND DEADLINE</text>
 <rect class="band b4" x="10" y="439" width="1240" height="212" rx="14"/>
 <text class="bandt c4" x="30" y="469">A RECORD ASKS; WORLD TIME ANSWERS</text>
-<rect class="band b2" x="14" y="666" width="1232" height="250" rx="14"/>
+<rect class="band b2" x="14" y="666" width="1232" height="205" rx="14"/>
 <text class="bandt c2" x="34" y="696">WHAT A SITE CAN WRITE</text>
 <path class="e e4" d="M303 84 C324 84,324 84,338 84"/>
 <circle class="f4" cx="303" cy="84" r="3.2"/>

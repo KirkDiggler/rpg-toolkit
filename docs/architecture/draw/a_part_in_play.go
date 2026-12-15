@@ -34,10 +34,10 @@ func partInPlay() figure {
 		{name: refField, value: "input Ref"}, {name: "Initial", value: "active"}, {name: bagField, value: "{}"},
 		{name: "Trackers", value: absentValue}, {name: "States", value: "active, ended"},
 	}}
-	active := box{kind: exampleBox, ref: typeRef{machine, stateType}, title: "State: active", layer: 1, x: 330, y: 70, w: 250, nameWidth: 100, rows: []row{
+	active := box{kind: exampleBox, ref: typeRef{machine, stateType}, title: "machine.State: active", layer: 1, x: 330, y: 70, w: 250, nameWidth: 100, rows: []row{
 		{name: outputsField, value: "1"}, {name: transitionsField, value: "1"}, {name: terminalField, value: "false"},
 	}}
-	ended := box{kind: exampleBox, ref: typeRef{machine, stateType}, title: "State: ended", layer: 1, x: 330, y: 267, w: 250, nameWidth: 100, rows: []row{
+	ended := box{kind: exampleBox, ref: typeRef{machine, stateType}, title: "machine.State: ended", layer: 1, x: 330, y: 267, w: 250, nameWidth: 100, rows: []row{
 		{name: terminalField, value: "true"},
 	}}
 	output := box{kind: exampleBox, ref: typeRef{effects, "Output"}, layer: 2, x: 640, y: 70, w: 270, nameWidth: 64, rows: []row{
