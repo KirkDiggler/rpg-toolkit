@@ -1,0 +1,38 @@
+svg {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
+  --l1: #0f6b6b; --l1-soft: #dff0ee; --l2: #8a5a00; --l2-soft: #f6ecd6; --l3: #6a3fa0; --l3-soft: #ece4f6;
+  --l4: #3b5a78; --l4-soft: #e3ebf3; --l5-soft: #eef1f3;
+  --stop: #a23a2a;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+    --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+    --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25;
+    --stop: #f0907f; color-scheme: dark;
+  }
+}
+.bg { fill: var(--bg); }
+svg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.band { stroke: none; } .b1 { fill: var(--l1-soft); } .b2 { fill: var(--l2-soft); } .b3 { fill: var(--l3-soft); } .b4 { fill: var(--l4-soft); } .b5 { fill: var(--l5-soft); stroke: var(--line); }
+svg .bandn { font-family: var(--sans); font-size: 17px; font-weight: 600; }
+svg .bandt { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+svg .bandp { fill: var(--muted); font-size: 11.5px; }
+svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--l3); } svg .c4 { fill: var(--l4); } svg .c5 { fill: var(--ink); } svg .cx { fill: var(--stop); } svg .cn { fill: var(--ink); }
+.bx { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.bx.note { stroke-dasharray: 5 3; stroke: var(--l3); }
+.hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
+svg .ttl { font-size: 13px; font-weight: 600; }
+svg .ttl.note { font-style: italic; }
+svg .ft { fill: var(--muted); }
+svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
+svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
+.sep { stroke: var(--line); stroke-width: 0.6; }
+.e { fill: none; stroke-width: 1.8; } .e1 { stroke: var(--l1); } .e2 { stroke: var(--l2); } .e3 { stroke: var(--l3); } .e4 { stroke: var(--l4); } .ex { stroke: var(--stop); } .en { stroke: var(--ink); stroke-width: 1.3; }
+.dash { stroke-dasharray: 7 5; } .dot { stroke-dasharray: 2 5; stroke-linecap: round; } .name { stroke-dasharray: 5 3; }
+.f1 { fill: var(--l1); } .f2 { fill: var(--l2); } .f3 { fill: var(--l3); } .f4 { fill: var(--l4); } .fx { fill: var(--stop); } .fn { fill: var(--ink); }
+svg .elab { font-family: var(--sans); font-size: 12px; font-weight: 500; }
+.flagc { fill: var(--stop); }
+svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-anchor: middle; }

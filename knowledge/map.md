@@ -19,6 +19,8 @@ flowchart TD
     EXI["examples/items"]
   end
 
+  DRAW["docs/architecture/draw<br/>architecture SVGs"]
+
   RB[["Rulebooks: rulebooks/dnd5e<br/>see rulebooks/dnd5e/knowledge/map.md"]]
 
   subgraph MIND["Mind"]

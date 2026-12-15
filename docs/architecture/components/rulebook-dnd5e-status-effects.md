@@ -143,6 +143,18 @@ leaves nothing behind on the keeper.
 
 ## How a part works
 
+![The base machine Recipe drawn as boxes of real fields and types, with lines to the shapes it is assembled of, the Output stored inside a State, and the rulebook piece built on the Output.](../drawings/machine-types.svg)
+
+**Key.** Solid lines show typed relationships. The gold dashed line carries
+an output as opaque bytes; the dark dashed line names a state by string. The
+violet dotted line shows the rulebook supplying beats and facts to the machine.
+Teal is the machine, gold is the output, and violet is the rulebook piece. A
+dashed box is a note, not a Go type.
+
+1. No class-level fact in the rulebook vocabulary feeds `Guard.ClassLevel`.
+2. Raging is the only production recipe that uses `Act.AnchorRound`, `Act.DeriveTurnsActive`, or `Guard.Rounds` in the effects machine.
+3. No test checks that every beat in the rulebook's effects vocabulary has a publisher.
+
 A part starts as a **declaration**: a key, a kind, parameters, an optional guard
 and an end scope (`effects.PartDeclaration`). `effects.BindPart` looks the kind up
 in `kindTable`, which has one row per kind, and the row builds a **recipe**. The
