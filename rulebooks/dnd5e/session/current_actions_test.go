@@ -105,8 +105,14 @@ func (s *TurnTestSuite) TestCurrentActionsFailWithoutRetry() {
 		repo.err, repo.missing = tc.failure, true
 		_, err := reader.Turn(context.Background(), &session.TurnInput{Session: "sess", Member: "alice"})
 		s.ErrorIs(err, tc.want)
+		if tc.failure == nil {
+			s.ErrorContains(err, "GetCurrentEncounter")
+		}
 		_, err = reader.Afford(context.Background(), &session.AffordInput{Session: "sess", Member: "alice"})
 		s.ErrorIs(err, tc.want)
+		if tc.failure == nil {
+			s.ErrorContains(err, "GetCurrentEncounter")
+		}
 	}
 	s.Zero(repo.fullReads)
 }

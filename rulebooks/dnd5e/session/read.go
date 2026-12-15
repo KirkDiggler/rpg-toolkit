@@ -594,11 +594,9 @@ func (m *Manager) open(ctx context.Context, sessionID string) (*encounter.Encoun
 // openWithRecord is [Manager.open] with the session record handed back beside
 // the world it points at, for a read whose answer is made of both.
 //
-// [Manager.Atlas] is the only one: the map is the composition's and the
-// dungeon key is the record's, and neither can answer for the other. Every
-// other read takes [Manager.open], because holding a record a verb does not
-// read is how a fact from the table quietly starts deciding something about
-// the world.
+// [Manager.Atlas] needs both: the map is the composition's and the
+// dungeon key is the record's. Reads needing only the full encounter use
+// [Manager.open]; story-independent projections can use [Manager.loadCurrent].
 func (m *Manager) openWithRecord(
 	ctx context.Context, sessionID string,
 ) (*encounter.Encounter, *SessionData, error) {
