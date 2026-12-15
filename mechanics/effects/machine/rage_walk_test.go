@@ -15,7 +15,7 @@ import (
 
 const holder = "barbarian-1"
 
-// rageRig is one Rage machine on one bus with its listeners recorded.
+// rageRig is one Rage machine on one bus with its callbacks recorded.
 type rageRig struct {
 	s       *suite.Suite
 	ctx     context.Context
@@ -56,7 +56,7 @@ func (r *rageRig) hit() {
 	r.s.Require().NoError(damageReceivedTopic.On(r.bus).Publish(r.ctx, damageReceived{TargetID: holder}))
 }
 
-// expectOneMore asserts the listener saw exactly one new transition, want.
+// expectOneMore asserts the callback recorded exactly one new transition, want.
 func (r *rageRig) expectOneMore(before int, want machine.Transitioned) {
 	r.s.Require().Len(r.seen, before+1, "exactly one transition")
 	r.s.Equal(want, r.seen[before])
@@ -117,7 +117,7 @@ func (s *rageWalkSuite) TestATurnWithNoActivityEnds() {
 
 	s.rig.attack()
 	s.rig.turnEnd(3)
-	s.Len(s.rig.seen, 2, "a detached machine hears nothing")
+	s.Len(s.rig.seen, 2, "a detached machine does not react to later beats")
 }
 
 func (s *rageWalkSuite) TestTenRoundsExpire() {

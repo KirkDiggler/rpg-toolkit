@@ -2,7 +2,7 @@ The coffee starts four rounds and halves the five rounds left of the giver's cou
 
 Alice is given Drunk for 6 rounds.
   Drunk: disadvantage on saving throws; disadvantage on attacks. It ends at the next rest, or ends 4 rounds after its holder is given coffee. Each time its holder is given coffee, the rounds it has left are halved, an odd number rounding down, and with one left it ends. A second giving is ignored.
-  It waits to hear that its holder is given coffee, and then asks world time to count 4 rounds.
+  It waits for its holder to be given coffee, then asks world time to count 4 rounds.
   Its rounds are counted for it, from outside: the world says when they are up.
   Alice holds:
     Drunk: disadvantage on saving throws; disadvantage on attacks. Ends at a rest, or 4 rounds after its holder is given coffee (the world counts them; it keeps no count itself), or when its rounds are up (the world counts them; it keeps no count itself), halved each time its holder is given coffee.

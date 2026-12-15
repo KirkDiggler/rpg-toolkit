@@ -21,7 +21,7 @@ after merge. No release tag is implied merely by this source tree.
 
 **`machine` is a state machine over a bag that fires configured events on
 transition.** A recipe names states, the transitions between them, and the
-trackers that feed a bag. Each transition listens to a beat, such as a turn
+trackers that feed a bag. Each transition reacts to a beat, such as a turn
 end. It asks a guard, writes the bag, and may move to another state. Every
 move fires `Transitioned{From, To, Reason}`. The bag is also the condition's
 saved blob, flat and with today's keys. The machine knows no chain, no output

@@ -550,7 +550,7 @@ type TurnStartEvent struct {
 
 // TurnEndChecksEvent is published, over a pointer, right after a turn's end
 // ([TurnEndEvent]): the one whose turn ended, the round, and FollowUps a
-// listener may append to, as it may to a [DamageTakenEvent]. A held status that
+// subscriber may append to, as it may to a [DamageTakenEvent]. A held status that
 // asks its holder to save at the end of each of its turns appends its question
 // here; the machine that published it runs what came back. [TurnEndTopic] and
 // [TurnEndEvent] are not changed: every subscriber of them keeps working.
@@ -765,8 +765,8 @@ type RestEvent struct {
 
 // CombatEndEvent is published when a fight a member was in has ended.
 //
-// ONE PER MEMBER, never one for the fight. Every attached effect hears every
-// publish on the interaction's single bus (R1), so a subscriber answers "is
+// ONE PER MEMBER, never one for the fight. Each subscriber receives every
+// publication on the interaction's single bus (R1) and answers "is
 // this about me?" by comparing the subject against its own owner — which is
 // exactly what the composed Raging recipe does. A subject-less
 // "the fight ended" would match nobody and expire nothing.
@@ -794,9 +794,9 @@ type CombatEndEvent struct {
 // fight formed with the member in it, or the member was brought into one
 // already under way.
 //
-// ONE PER MEMBER, for the same reason as [CombatEndEvent]: every attached
-// effect hears every publish on the interaction's single bus, and answers
-// "is this about me?" by comparing the subject against its own holder.
+// ONE PER MEMBER, for the same reason as [CombatEndEvent]: each subscriber
+// receives every publication on the interaction's bus and compares the
+// subject against its own holder.
 //
 // SubjectID is whoever the fight started for — a player's character or a
 // monster.
@@ -812,9 +812,9 @@ type CombatStartEvent struct {
 // RelocatedEvent is published when a member has just been set down somewhere
 // else: whoever was relocated, once the move is done.
 //
-// ONE PER MEMBER, for the same reason as [CombatStartEvent]: every attached
-// effect hears every publish on the interaction's single bus, and answers
-// "is this about me?" by comparing the subject against its own holder.
+// ONE PER MEMBER, for the same reason as [CombatStartEvent]: each subscriber
+// receives every publication on the interaction's bus and compares the
+// subject against its own holder.
 //
 // SubjectID is whoever was relocated — a player's character or a monster.
 //
@@ -829,9 +829,9 @@ type RelocatedEvent struct {
 // RunEndEvent is published when a member's run has ended: the member left
 // the run, or the run was ended for everyone it held.
 //
-// ONE PER MEMBER, for the same reason as [CombatEndEvent]: every attached
-// effect hears every publish on the interaction's single bus, and answers
-// "is this about me?" by comparing the subject against its own holder.
+// ONE PER MEMBER, for the same reason as [CombatEndEvent]: each subscriber
+// receives every publication on the interaction's bus and compares the
+// subject against its own holder.
 //
 // SubjectID is whoever the run ended for — a player's character or a monster.
 //
@@ -863,9 +863,9 @@ type StatusRoundCountChangedEvent struct {
 
 // StatusLapsedEvent is published when a status's count of rounds is up.
 //
-// ONE PER LAPSE, about its holder: every attached effect hears every publish
-// on the interaction's single bus, and answers "is this about me?" by comparing
-// the subject against its own holder. ApplicationID and CountName identify
+// ONE PER LAPSE, about its holder: each subscriber receives every publication
+// on the interaction's bus and compares the subject against its own holder.
+// ApplicationID and CountName identify
 // the count; empty CountName is the giver's count, not a named count.
 //
 // Nothing in this module publishes it: the party that keeps world time does.

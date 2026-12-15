@@ -73,8 +73,7 @@ type DurationInfo struct {
 	SkipNext  bool
 }
 
-// AfterGivenInfo is a view of an end_after_given part: whether it has heard its
-// name and started counting, and how many of its holder's turns it has left.
+// AfterGivenInfo is a view of an end_after_given part: whether the named giving has started its count, and how many of its holder's turns it has left.
 // A round count keeps no Remaining here. While it waits, and once it has
 // ended, it is the zero value.
 type AfterGivenInfo struct {

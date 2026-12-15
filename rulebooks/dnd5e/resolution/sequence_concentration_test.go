@@ -31,7 +31,7 @@ var twoClawSequence = combatActions.Definition{
 }
 
 // multiattack runs the two-claw sequence at the hero on a bus the scene can
-// listen to — [ConcentrationTestSuite.strike]'s sibling, one profile arm over.
+// observe — [ConcentrationTestSuite.strike]'s sibling, one profile arm over.
 func (s *ConcentrationTestSuite) multiattack(
 	hero *character.Data, component combatActions.Definition, roller dice.Roller, bus events.EventBus,
 ) (*Output, error) {

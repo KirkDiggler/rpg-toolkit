@@ -132,8 +132,8 @@ func (n *endedNames) statusName(address dnd5eEvents.ConditionAddress) (string, e
 
 // followUpIdentity names a save's asker the same way an ending is named.
 // The question carries the content ref, not the linked condition's machinery
-// ref. The holder's entry supplies the name, using the interaction's heard
-// names if that entry has already ended.
+// ref. The holder's entry supplies the name, using the names captured by the interaction
+// before removal if that entry has already ended.
 func followUpIdentity(
 	cast *Participants, owner dnd5eEvents.ConditionAddress, source *core.Ref,
 ) (encounter.SpellIdentity, error) {
@@ -164,13 +164,13 @@ func followUpIdentity(
 }
 
 // endedHere is whether the linked status at address has already ended inside
-// this interaction: its removal was heard on the interaction's bus. A status
+// this interaction: its removal was recorded from the interaction's bus. A status
 // that was never held, or that merely cannot be named, is not "ended here":
 // asking for its name stays an error ([endedNames.statusName]). A cast with no
-// listening open has heard nothing.
+// removal subscription has no removals recorded.
 //
 // An answer that names an ending for a status that has already ended changes
-// nothing and refuses nothing: the first ending was heard and is told once,
+// nothing and refuses nothing: the first ending is recorded and told once,
 // with the reason it had.
 func endedHere(cast *Participants, address dnd5eEvents.ConditionAddress) bool {
 	if cast == nil || cast.heard == nil || address.ConditionRef != refs.Conditions.LinkedEffects().String() {
@@ -253,7 +253,7 @@ func (n *endedNames) once(addresses []dnd5eEvents.ConditionAddress) []dnd5eEvent
 	return told
 }
 
-// statusesEnded is the authored statuses among removals heard, told as the
+// statusesEnded selects authored statuses from the recorded removals, told as the
 // activation-result beat every removal in the stack uses: a removal of a linked
 // entry, once per holder ([endedNames.once]), by the status's own name
 // ([endedNames.identity]) and the reason it ended for. A removal of any other

@@ -108,12 +108,12 @@ holds nothing have a zero address; an omitted receiver has no receipt.
 `Effects` still describes delivery, not the records that simply stood or were
 renewed.
 
-The rules hear each giving that is carried out. A fresh attachment or a
+A giving that is carried out counts as given. A fresh attachment or a
 changed-set restart speaks through the recipient's `ConditionAppliedEvent`.
 A restart that keeps the same receivers, or a status that holds nothing,
 publishes one `ConditionGivenEvent` per receiver after its acts, with no
 reapplication. An ignored repeat, `NotGivenGivingStands`, or a refusal publishes
-neither. A site status is heard under its authored origin ID on either path.
+neither. A site status counts under its authored origin ID on either path.
 
 A giver-kept status whose giver has no sheet is refused before anything lands.
 `errors.Is` matches both `ErrNoStatusKeeperSheet` and `ErrBadAction`. Other

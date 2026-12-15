@@ -11,7 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/spells"
 )
 
-// Every interaction hears what its machine ends and hands it back in
+// Every interaction records what its machine ends and hands it back in
 // Output.Ended, one entry per status ended on one holder, by the status's own
 // name with the reason the piece gives (rpg-project#1729).
 

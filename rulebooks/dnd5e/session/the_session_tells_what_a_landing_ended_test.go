@@ -128,11 +128,11 @@ func (s *statusScene) storyMark(viewer string) uint64 {
 	return lastSeq(storyBeats(s.t, s.mgr, s.run, viewer))
 }
 
-// Example 1. A cure is heard: Alice is given Sick, then Remedy; for the
+// Example 1. A cure is reported: Alice is given Sick, then Remedy; for the
 // second verb she is handed that Remedy is on her and that Sick ended on her,
 // in that order; Bob, who sees her, is handed the same; Carol, behind the
 // wall, is told neither.
-func TestACureIsHeardByTheHolderAndWhoSeesHerAndNotByThePlayerBehindTheWall(t *testing.T) {
+func TestACureIsToldToTheHolderAndWitnessesButNotAcrossAWall(t *testing.T) {
 	s := newLandingEndedScene(t, fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
 	s.hideBehindTheCornerWall("carol")
 	s.say("alice", "guard-1", "sick-me")
@@ -154,10 +154,10 @@ func TestACureIsHeardByTheHolderAndWhoSeesHerAndNotByThePlayerBehindTheWall(t *t
 	require.Equal(t, 0, s.holds("alice", sickName), "her sheet no longer holds Sick")
 }
 
-// Example 2. A creature's cure is heard: the guard is given Sick, then Remedy.
+// Example 2. A creature's cure is reported: the guard is given Sick, then Remedy.
 // The giving to a creature is told to nobody; the ending of Sick on him is told
 // to who sees him and not to Carol.
-func TestACreaturesCureIsHeardByWhoSeesHimAndNotByThePlayerBehindTheWall(t *testing.T) {
+func TestACreaturesEndingIsToldToWitnessesButNotAcrossAWall(t *testing.T) {
 	s := newLandingEndedScene(t, fighter("alice", 40), fighter("bob", 40), fighter("carol", 40))
 	s.hideBehindTheCornerWall("carol")
 	s.say("alice", "guard-1", "sick-guard")

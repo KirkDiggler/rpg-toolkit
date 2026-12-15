@@ -26,7 +26,7 @@ const singleOfferFrozenDigest = "5f95c88ecb5ebb5344e8003472970cb3cf1315f15775b38
 
 // offerDouble is a test-only condition's offer on a check: its own ref and
 // chain id, offering one die on [dnd5eEvents.PostCheckRollOfferChain] at the
-// conditions stage and hearing [dnd5eEvents.OfferTakenTopic]. The real Guided
+// conditions stage and receiving [dnd5eEvents.OfferTakenTopic]. The real Guided
 // cannot be held twice (its chain id collides), so two offers on one check
 // are made from two of these.
 type offerDouble struct {
@@ -118,7 +118,7 @@ func (s *CheckPoseTestSuite) posedBy(doubles ...offerDouble) (*Pause, *CheckOutp
 	return out.Posed, out
 }
 
-// answer resumes pause with the doubles heard again on a fresh bus, the way
+// answer resumes pause with the doubles subscribed again on a fresh bus, the way
 // the host reloads the checker's conditions, and returns what was spent.
 func (s *CheckPoseTestSuite) answer(
 	pause Pause, answer Answer, face int, doubles ...offerDouble,

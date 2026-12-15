@@ -45,7 +45,7 @@ func (s *GiveStatusTestSuite) TestEachAntidoteThatHoldsNothingCuresPoisoned() {
 	}
 }
 
-func (s *GiveStatusTestSuite) TestTheSameHeldAntidoteNameIsHeardFreshAndAgain() {
+func (s *GiveStatusTestSuite) TestTheHeldAntidoteNameMatchesOnFirstGivingAndRestart() {
 	for _, tc := range []struct {
 		name    string
 		again   status.Again
@@ -60,7 +60,7 @@ func (s *GiveStatusTestSuite) TestTheSameHeldAntidoteNameIsHeardFreshAndAgain() 
 			in := s.keptParty()
 			poison := s.compiledAs("poisoned", `{"name":"Poisoned","changes":[{"disadvantage":"saves"}],`+
 				`"maintenance":[{"ends_when_given":"`+tc.heardAs+`"}],"again":"ignored"}`)
-			// Definition and application IDs differ from the name the listener hears.
+			// Definition and application IDs differ from the name the part matches.
 			antidote := s.compiledAs("dose-definition", antidoteWords(tc.again))
 			s.giveToPartyMember(in, poison, heroID)
 			first := s.giveAntidote(in, antidote, tc.source, heroID)
@@ -84,7 +84,7 @@ func (s *GiveStatusTestSuite) TestTheSameHeldAntidoteNameIsHeardFreshAndAgain() 
 	}
 }
 
-func (s *GiveStatusTestSuite) TestGivingWithoutAnAttachmentIsHeardAfterTheHeal() {
+func (s *GiveStatusTestSuite) TestGivingWithoutAnAttachmentCountsAfterTheHeal() {
 	in := s.keptParty()
 	vigor := s.compiledAs("vigor", `{"name":"Borrowed vigor","changes":[{"max_hit_points":2}],`+
 		`"maintenance":[{"ends_when_given":"antidote"}],"again":"ignored"}`)
@@ -140,7 +140,7 @@ func partyScales(members ...string) []StatusRoundCountChange {
 	return counts
 }
 
-func (s *GiveStatusTestSuite) TestKeptCoffeeSameSetIsHeardOncePerReceiver() {
+func (s *GiveStatusTestSuite) TestKeptCoffeeSameSetCountsOncePerReceiver() {
 	in := s.partyWaitingForCoffee()
 	coffee := s.compiledAs("coffee", keptCoffeeWords(status.AgainStartsOver))
 	first := s.giveToParty(in, coffee, firstCup, heroID, companionID)
@@ -152,7 +152,7 @@ func (s *GiveStatusTestSuite) TestKeptCoffeeSameSetIsHeardOncePerReceiver() {
 	s.Equal(partyScales(companionID, heroID), second.Resolved.StatusRoundCountChanges)
 }
 
-func (s *GiveStatusTestSuite) TestKeptCoffeeChangedSetIsHeardOnceByRetainedReceiverAndNewcomer() {
+func (s *GiveStatusTestSuite) TestKeptCoffeeChangedSetCountsOncePerRetainedAndAddedReceiver() {
 	in := s.partyWaitingForCoffee()
 	coffee := s.compiledAs("coffee", keptCoffeeWords(status.AgainStartsOver))
 	s.giveToParty(in, coffee, firstCup, heroID, companionID)
@@ -163,7 +163,7 @@ func (s *GiveStatusTestSuite) TestKeptCoffeeChangedSetIsHeardOnceByRetainedRecei
 	s.Equal(partyScales(heroID, bardID), second.Resolved.StatusRoundCountChanges, "retained and new benefits land once, even when the newcomer keeps the giving")
 }
 
-func (s *GiveStatusTestSuite) TestKeptCoffeeThatStandsIsNotHeardByAnyone() {
+func (s *GiveStatusTestSuite) TestKeptCoffeeThatStandsDoesNotCountAsGiven() {
 	in := s.partyWaitingForCoffee()
 	coffee := s.compiledAs("coffee", keptCoffeeWords(status.AgainIgnored))
 	s.giveToParty(in, coffee, firstCup, heroID, companionID)

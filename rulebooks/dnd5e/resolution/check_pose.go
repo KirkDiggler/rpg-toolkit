@@ -174,7 +174,7 @@ type CheckResumeInput struct {
 // answer this is. [Decline] then touches the bus no further: declining costs
 // nothing, so nothing is rolled and nothing published. Only [Take] rolls the
 // die and publishes [dnd5eEvents.OfferTakenTopic], so the reloaded condition
-// can hear its own die was spent and remove itself.
+// can react to its own die being spent and remove itself.
 func ResumeCheck(ctx context.Context, in *CheckResumeInput) (*CheckOutput, error) {
 	return resumeCheckOn(ctx, in, newSurface(events.NewEventBus()))
 }

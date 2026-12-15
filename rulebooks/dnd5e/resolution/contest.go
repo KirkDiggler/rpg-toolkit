@@ -548,7 +548,7 @@ func replaceSameAddress(
 }
 
 // ConditionReplacedReason is why a condition came off when a second instance
-// landed at its address. It travels on the removal so a listener can tell a
+// landed at its address. It travels on the removal so a subscriber can tell a
 // replacement from an expiry, a dispel, or a concentration break.
 const ConditionReplacedReason = "replaced"
 
@@ -1287,7 +1287,7 @@ func (m *contestMachine) atStake() (ImposedEffect, error) {
 		}
 		if endedHere(m.cast, m.in.Removal.Owner) {
 			// Already ended in this interaction: it is named as it was when
-			// its ending was heard.
+			// its ending was recorded.
 			names = m.cast.heard.names
 		}
 		return removalEffect(names, m.in.Removal.Owner, m.in.Removal.Reason)

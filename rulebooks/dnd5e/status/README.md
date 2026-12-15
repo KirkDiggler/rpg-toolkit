@@ -89,9 +89,9 @@ statuses:
 | Word | What it compiles to |
 |---|---|
 | `cannot: [move, act, notice, speak]` | one `cannot` part on the receiver's record. The sheet answers, for each of the four, whether it is taken away and by which statuses (`Character.CannotMove`, `CannotAct`, `CannotNotice`, `CannotSpeak`) |
-| `ends_on: damaged` | an `end_on` part that listens for damage that lands on its holder |
+| `ends_on: damaged` | an `end_on` part that reacts to damage that lands on its holder |
 | `ends_when_given: shaken` | an `end_when_given` part: it ends when its holder is given a status or condition whose id is `shaken` |
-| `ends_on: next turn` (Shaken) | an `end_on` part that listens for its holder's next turn starting |
+| `ends_on: next turn` (Shaken) | an `end_on` part that waits for its holder's next turn to start |
 
 Shaken has a name and an end and no changes. A status like that is a **mark**: it
 is held, it changes nothing, and it can still be waited for by another status.
@@ -349,14 +349,14 @@ what to look for, and which story shows it happening.
    `bindDurationPart`. Look for the recipe: states, a bag with one key, and
    transitions on the turn-end beat. Story:
    [`coffee_halves_what_is_left.txt`](testdata/stories/coffee_halves_what_is_left.txt).
-7. **A part that listens for a giving.** Open
+7. **A part that waits for a giving.** Open
    [`../effects/end_parts.go`](../effects/end_parts.go) at `bindEndWhenGivenPart`
    and [`../effects/vocabulary.go`](../effects/vocabulary.go) at
-   `givenAsRecipient`. The guard hears a giving to the recipient, not the
+   `givenAsRecipient`. The guard matches a giving to the recipient, not the
    coordinator's bookkeeping. "Given" means the giving was carried out: a
    first application, a repeat that starts over, or a status that holds
    nothing. An ignored repeat is not a giving. For a giving that attaches
-   nothing, the rules listen for `ConditionGivenEvent`; the caller that
+   nothing, the rules subscribe to `ConditionGivenEvent`; the caller that
    carries out the giving must publish it with the recipient and the bare id
    named by the rule. The rules do not publish it themselves.
    Stories: [`an_antidote_that_holds_nothing_still_cures.txt`](testdata/stories/an_antidote_that_holds_nothing_still_cures.txt),

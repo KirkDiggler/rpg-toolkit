@@ -10,7 +10,7 @@ import (
 )
 
 // Vocabulary is the rulebook's plug into the machine: the facts a guard may
-// read and the beats a transition or tracker may listen to. Validate checks
+// read and the beats a transition or tracker may react to. Validate checks
 // every recipe against the vocabulary it is given.
 type Vocabulary struct {
 	Facts map[FactName]FactSpec

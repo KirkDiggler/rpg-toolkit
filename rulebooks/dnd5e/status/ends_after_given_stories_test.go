@@ -6,8 +6,8 @@ package status_test
 import "testing"
 
 // Five stories of a status that ends a number of its holder's turns AFTER its
-// holder is given another (rpg-project#1678): it waits, starts a count of its
-// own when it hears the name, and at the end of the count it ends itself.
+// holder is given another (rpg-project#1678): it waits for the named giving,
+// starts its own count, and ends when the count runs out.
 
 const (
 	// drunkAfterCoffee is Drunk: disadvantage on saving throws; it ends at a

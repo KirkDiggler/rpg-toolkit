@@ -35,7 +35,7 @@ import (
 // a fact rather than an instruction to mark something dirty.
 //
 // A FAILED PUBLISH IS RETURNED, not swallowed. This event exists because a
-// change nobody hears about is a change discarded at save time; reporting that
+// change nobody records is a change discarded at save time; reporting that
 // all is well while exactly that happens would rebuild the failure it was
 // written to end. It replaced a markDirty() that could not fail, so this is the
 // one behavioural difference in the swap — in a path that has no way to be

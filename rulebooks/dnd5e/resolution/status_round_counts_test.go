@@ -105,7 +105,7 @@ func (s *GiveStatusTestSuite) TestEachFreshCoffeeScalesTheGivingsCount() {
 	}
 }
 
-func (s *GiveStatusTestSuite) TestKeptCountsHearTheKeepersCoffeeInPublicationOrder() {
+func (s *GiveStatusTestSuite) TestKeptCountsReactToTheKeepersCoffeeInPublicationOrder() {
 	fixtures := s.fixtures()
 	in := s.holdRoundDrunk(fixtures, afterCoffee+`,`+halvedByCoffee, 8, true)
 	coffee := s.compiledAs("coffee", coffeeWords)
@@ -171,7 +171,7 @@ func (s *GiveStatusTestSuite) TestRefusedCoffeeReturnsNoOutputOrCounts() {
 	s.Nil(out)
 }
 
-func (s *GiveStatusTestSuite) TestWhichCupsAreHeard() {
+func (s *GiveStatusTestSuite) TestWhichCupsCountAsGiven() {
 	for _, tc := range []struct {
 		name, words                           string
 		holdsCoffee, alreadyHeld, startedOver bool

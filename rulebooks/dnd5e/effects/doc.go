@@ -51,8 +51,8 @@
 // Beyond the first consumer's parts, the kind table holds the endings a status
 // is written with: lapse, end_when_given, end_after_given and end_on_save, and
 // the benefits disadvantage, hit_point_maximum, initiative_bonus and cannot.
-// A part that listens for a giving hears either the recipient's application
-// record or an event for a giving that attaches nothing. One shared guard
+// A part that waits for a giving reacts either to the recipient's application
+// or to an event for a giving that attaches nothing. One shared guard
 // excludes coordinator records. end_on_save and concentration cannot roll:
 // each appends a follow-up question for the layer
 // that published the event to answer. Round counts also belong outside the

@@ -61,7 +61,7 @@ func parseEndWhenGiven(declaration PartDeclaration) (endWhenGivenParams, error) 
 
 // bindEndWhenGivenPart ends its status when ITS HOLDER is given the one named.
 // The part subscribes when it is bound, after the giving that holds its status
-// has been published, so it hears only what is given after it is held.
+// has been published, so it reacts only to later givings.
 func bindEndWhenGivenPart(in *BindPartInput) (boundPart, error) {
 	params, err := parseEndWhenGiven(in.Declaration)
 	if err != nil {

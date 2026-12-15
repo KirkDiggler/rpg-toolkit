@@ -126,7 +126,7 @@ func (s *ConcentrationTestSuite) removalLog(bus events.EventBus) *[]dnd5eEvents.
 	return seen
 }
 
-// strike runs one claw at the hero on a bus the scene can listen to.
+// strike runs one claw at the hero on a bus the scene can observe.
 func (s *ConcentrationTestSuite) strike(
 	hero *character.Data, definition combatActions.Definition, roller dice.Roller,
 	bus events.EventBus, extra ...Participant,
@@ -355,7 +355,7 @@ func (s *ConcentrationTestSuite) TestADefenderHoldingNothingOwesNothing() {
 //
 // It is also the collector's end-to-end proof. The hold ends on its own account
 // here, so it publishes its own owner removal, its children's, and the ended
-// fact; the collector hears that fact wherever it was published and hands back
+// fact; the collector records that fact wherever it was published and hands back
 // the break ready for the record. Nothing in the strike knows it happened.
 func (s *ConcentrationTestSuite) TestACasterDroppedToZeroLosesTheSpellWithNoRoll() {
 	bus := events.NewEventBus()
@@ -503,7 +503,7 @@ func (s *ConcentrationTestSuite) castingBard(actions int, conds ...json.RawMessa
 	return data
 }
 
-// resolveCast runs one cast at the door's price, on a bus the scene can hear.
+// resolveCast runs one cast at the door's price, on a bus the scene can observe.
 func (s *ConcentrationTestSuite) resolveCast(
 	bard *character.Data, machine Machine, bus events.EventBus,
 ) (*Output, error) {
@@ -815,7 +815,7 @@ func (s *ConcentrationTestSuite) onlyBreak(
 
 // The spell's own clock runs out at the caster's turn end, inside the boundary
 // interaction the session already drives. Nothing about a clock advance knows
-// what concentration is; the hold hears the turn end and ends itself.
+// what concentration is; the hold reacts to the turn end and ends itself.
 func (s *ConcentrationTestSuite) TestTheSpellsOwnDurationEndsItAtATurnEnd() {
 	out := s.resolveBoundary(
 		s.fixtures().saver(40, s.holdingFor(heroID, wolfID, 1)...),

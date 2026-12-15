@@ -253,12 +253,12 @@ func (s *GiveStatusTestSuite) TestAHalfDamageCastOnATwoWordStatusIsToldOnce() {
 	}
 }
 
-// The evidence that a status ended here is the removal the interaction heard,
-// not a name: only an address whose removal was heard has ended, whether or not
+// The evidence that a status ended here is the removal the interaction recorded,
+// not a name: only an address whose removal was recorded has ended, whether or not
 // the opening read ever named it (a status installed after the interaction
 // opened has no name there). An address never removed has not, and a cast with
-// no listening has heard nothing.
-func TestEndedHereIsWhatTheInteractionHeard(t *testing.T) {
+// no subscription has no removals recorded.
+func TestEndedHereUsesTheRemovalsRecordedDuringTheInteraction(t *testing.T) {
 	linked := refs.Conditions.LinkedEffects().String()
 	gone := dnd5eEvents.ConditionAddress{MemberID: "bard", ConditionRef: linked, SourceID: "trance:hero"}
 	other := dnd5eEvents.ConditionAddress{MemberID: "bard", ConditionRef: linked, SourceID: "other:hero"}
@@ -269,9 +269,9 @@ func TestEndedHereIsWhatTheInteractionHeard(t *testing.T) {
 		},
 	}}
 
-	require.True(t, endedHere(cast, gone), "a removal heard is an ending, named or not")
+	require.True(t, endedHere(cast, gone), "a recorded removal is an ending, named or not")
 	require.False(t, endedHere(cast, other), "an address never removed has not ended")
-	require.False(t, endedHere(&Participants{}, gone), "no listening heard nothing")
+	require.False(t, endedHere(&Participants{}, gone), "without a subscription there are no recorded removals")
 	require.False(t, endedHere(nil, gone), "and no cast panics")
 	notLinked := dnd5eEvents.ConditionAddress{MemberID: "bard", ConditionRef: "dnd5e:conditions:rage", SourceID: "x"}
 	cast.heard.removals = append(cast.heard.removals,

@@ -72,7 +72,7 @@ const (
 	// BeatStatusLandingCut records, record only, a status given while a
 	// creature's machine was answering a status landing (rpg-project#1656): it
 	// is applied as always and lands no further moment in that verb, so its
-	// holder's machine hears of it at his next step. The `status` and the
+	// holder's machine receives the change at its next step. The `status` and the
 	// `member` it names.
 	BeatStatusLandingCut = "status-landing-cut"
 

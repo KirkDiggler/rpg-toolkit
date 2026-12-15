@@ -64,7 +64,7 @@ func (h *heard) listen(ctx context.Context, bus events.EventBus) {
 }
 
 // runBoundary drives a boundary interaction on a bus this test holds, so it can
-// hear what was published. resolveOn exists for exactly this.
+// record what was published. resolveOn exists for exactly this.
 func (s *BoundaryTestSuite) runBoundary(crossed []encounter.Boundary) (*Output, *heard, error) {
 	machine, err := NewBoundary(&BoundaryInput{Crossed: crossed})
 	s.Require().NoError(err)
@@ -123,7 +123,7 @@ func (s *BoundaryTestSuite) world() encounter.EncounterData {
 
 // TestEveryCrossingReachesTheBusInOrder is the point of the whole machine: a
 // clock advance's boundaries arrive on the interaction's own bus, in the causal
-// order the composition crossed them, where every attached effect hears them.
+// order the composition crossed them, where attached effects subscribed to them receive them.
 func (s *BoundaryTestSuite) TestEveryCrossingReachesTheBusInOrder() {
 	out, h, err := s.runBoundary([]encounter.Boundary{
 		{Kind: encounter.TurnEnded, Subject: "alice", Round: 1},
@@ -358,7 +358,7 @@ func (s *BoundaryTestSuite) TestColdCombatantCanReactBeforeFirstTurnAndOnlyOwner
 
 // TestAFightStartingReachesEachMemberItStartedFor (rpg-project#990): one start
 // per member the composition named, in its order, carrying the subject and
-// nothing else; nobody it did not name hears one.
+// nothing else; no other member is named as subject.
 func (s *BoundaryTestSuite) TestAFightStartingReachesEachMemberItStartedFor() {
 	out, h, err := s.runBoundary([]encounter.Boundary{
 		{Kind: combatStarted, Subject: "alice", Round: 1},

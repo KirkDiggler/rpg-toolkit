@@ -76,7 +76,7 @@ func antidoteRows(t *testing.T, s *statusScene, want ...string) {
 	}
 }
 
-func TestGivingHeardAntidoteThatHoldsNothingCuresEveryDose(t *testing.T) {
+func TestAnAntidoteThatHoldsNothingCuresWithEveryDose(t *testing.T) {
 	s := antidoteScene(t, "    when_given: [{ heal: 2 }]\n")
 	sheet := s.stored("alice")
 	before := sheet.HitPoints
@@ -101,7 +101,7 @@ func TestGivingHeardAntidoteThatHoldsNothingCuresEveryDose(t *testing.T) {
 	antidoteRows(t, s, poisonGiven, cured, poisonGiven, cured)
 }
 
-func TestGivingHeardAntidoteThatStartsOverCuresWhileStillHeld(t *testing.T) {
+func TestAnAntidoteThatStartsOverCuresWhileStillHeld(t *testing.T) {
 	s := antidoteScene(t, `    changes: [{ advantage: saves }]
     maintenance: [{ ends_on: rest }]
     again: starts over
@@ -120,7 +120,7 @@ func TestGivingHeardAntidoteThatStartsOverCuresWhileStillHeld(t *testing.T) {
 	antidoteRows(t, s, poisonGiven, "Antidote given", cured, poisonGiven, "Antidote given (starts over)", cured)
 }
 
-func TestGivingHeardTwoStartsOverCupsInTheSameRoundHalveTwice(t *testing.T) {
+func TestTwoStartsOverCupsInTheSameRoundHalveTwice(t *testing.T) {
 	s := newCoffeeRounds(t, restEnds+halfCoffee, 10,
 		"    again: ignored\n  drunk:", "    again: starts over\n  drunk:")
 	start := s.encs.byID[s.run].Clock.HighWater
@@ -140,7 +140,7 @@ func TestGivingHeardTwoStartsOverCupsInTheSameRoundHalveTwice(t *testing.T) {
 	coffeeRows(t, s, drunkGiven, coffeeGiven, "Coffee given (starts over)", coffeeEnded, drunkUp)
 }
 
-func TestGivingHeardCoffeeThatHoldsNothingStartsTheNamedCount(t *testing.T) {
+func TestCoffeeThatHoldsNothingStartsTheNamedCount(t *testing.T) {
 	const words = "The cup warms your hands."
 	s := newCoffeeRounds(t, afterCoffee, 0,
 		"    name: Coffee\n    maintenance: [{ ends_on: rest }]\n    again: ignored\n",

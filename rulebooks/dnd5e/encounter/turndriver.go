@@ -855,8 +855,8 @@ const (
 	// CombatStarted marks a fight Subject is in starting for them: the fight
 	// formed with them in its order, or they joined one already under way
 	// ([Encounter.Transfer] into the bubble). ONE PER MEMBER, like
-	// [CombatEnded], and exactly once per member per fight; nobody outside
-	// the fight hears it. At formation every member's start is announced
+	// [CombatEnded], and exactly once per member per fight; no boundary names a member
+	// outside the fight. At formation every member's start is announced
 	// BEFORE the fight's first turn starts, so an effect that ends when its
 	// holder's fight starts is gone before anybody acts (rpg-project#990).
 	// Round is the fight's round at that moment.

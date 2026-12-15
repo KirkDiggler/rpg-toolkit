@@ -89,8 +89,8 @@ type SequenceStepOutcome struct {
 	// check is a roll made against ONE blow, so it belongs on that blow's
 	// beat, exactly as a lone strike's does. They are filled by
 	// [concentrationCollector.attributeToSteps] after the machine has run,
-	// because a hold ends on the bus and the collector is the only thing
-	// listening; see its doc for how a fact finds its swing.
+	// because a hold ends on the bus and only the collector subscribes
+	// to its ending; see its doc for how a fact finds its swing.
 	//
 	// THE INTERACTION-LEVEL LISTS ARE EMPTY FOR A SEQUENCE. [Output] carries
 	// ConcentrationChecks and ConcentrationBreaks for every other machine and

@@ -3,9 +3,9 @@
 
 package dungeonspec_test
 
-// status_beat_test.go is A CREATURE'S OWN MACHINE HEARING OF A STATUS AT ONCE
+// status_beat_test.go is A CREATURE'S MACHINE REACTS TO A STATUS AT ONCE
 // (rpg-project#1656, ruling 38 on rpg-project#851): `status_given:<id>` and
-// `status_ended:<id>` are beats a state listens for, spelt as `topic:<id>` is.
+// `status_ended:<id>` are beats a state can react to, spelt as `topic:<id>` is.
 // `drunk` is OUR placeholder, not the operator's content.
 
 import (
@@ -65,10 +65,10 @@ func TestACompiledSiteStepsOnAGivenStatus(t *testing.T) {
 		Member: "goblin-1", Changes: []encounter.StatusChange{{ID: "drunk", Giver: "hero"}}})
 	require.NoError(t, err)
 	require.Equal(t, []encounter.StatusChange{{ID: "drunk", Giver: "hero"}}, out.Landed)
-	require.Equal(t, "loud", stateOf(t, enc, "goblin-1"), "his own machine heard of it at once")
+	require.Equal(t, "loud", stateOf(t, enc, "goblin-1"), "his own machine reacted to the giving at once")
 
 	other, err := enc.LandStatusChanges(&encounter.LandStatusChangesInput{
 		Member: "goblin-2", Changes: []encounter.StatusChange{{ID: "drunk", Giver: "hero"}}})
 	require.NoError(t, err)
-	require.Empty(t, other.Landed, "a creature whose machine waits on nothing hears nothing")
+	require.Empty(t, other.Landed, "a machine with no matching transition receives no beat")
 }

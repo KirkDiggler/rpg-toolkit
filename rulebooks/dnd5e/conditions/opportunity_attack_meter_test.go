@@ -159,8 +159,8 @@ func (s *OpportunityAttackMeterSuite) walkAway(ctx context.Context, mover string
 
 // taken stands in for resolution's one door, which bills the reactor once the
 // reaction has actually RUN. The trigger is an offer and costs nothing; the
-// door's bill is what moves the meter. The condition itself no longer hears
-// anything: it only asks CanReact before it offers.
+// door's bill is what moves the meter. The condition itself no longer subscribes
+// to these events: it only asks CanReact before it offers.
 func (s *OpportunityAttackMeterSuite) taken(ctx context.Context, reactor, _ string) {
 	s.Require().NoError(dnd5eEvents.SpendRequestedTopic.On(s.bus).Publish(ctx,
 		dnd5eEvents.SpendRequestedEvent{
@@ -460,7 +460,7 @@ func (s *OpportunityAttackMeterSuite) TestAFailedSubscribeLeavesItUnapplied() {
 	collected := s.triggers()
 	s.walkAway(s.readyCtx("fighter-1"), "wolf-1",
 		spatial.Position{X: 5, Y: 6}, spatial.Position{X: 5, Y: 8})
-	s.Empty(*collected, "a condition that never subscribed must not be listening")
+	s.Empty(*collected, "a condition that never subscribed must receive no event")
 
 	retryBus := events.NewEventBus()
 	s.Require().NoError(oa.Apply(s.ctx, retryBus), "an unapplied condition must be reusable")
@@ -485,7 +485,7 @@ func (s *OpportunityAttackMeterSuite) TestOpportunityTriggerCarriesItsName() {
 	s.Equal("Opportunity Attack", (*collected)[0].Name)
 }
 
-// A removed condition no longer hears movement. An orphaned handler would
+// A removed condition no longer reacts to movement. An orphaned handler would
 // keep offering swings for a member whose condition is gone.
 func (s *OpportunityAttackMeterSuite) TestARemovedConditionOffersNothing() {
 	s.place("fighter-1", "character", 5, 5)
@@ -500,5 +500,5 @@ func (s *OpportunityAttackMeterSuite) TestARemovedConditionOffersNothing() {
 	s.walkAway(castOf(s.readyCtx("fighter-1"), keeper.sheet), "wolf-1",
 		spatial.Position{X: 5, Y: 6}, spatial.Position{X: 5, Y: 8})
 
-	s.Empty(*collected, "a removed condition must no longer be listening")
+	s.Empty(*collected, "a removed condition must no longer react")
 }

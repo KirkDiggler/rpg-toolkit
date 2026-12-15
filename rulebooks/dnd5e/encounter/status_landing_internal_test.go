@@ -3,7 +3,7 @@
 
 package encounter
 
-// status_landing_internal_test.go is A CREATURE'S OWN MACHINE HEARING OF A
+// status_landing_internal_test.go is A CREATURE'S MACHINE REACTS TO A
 // STATUS AT ONCE (rpg-project#1656, ruling 38 on rpg-project#851), through
 // [Encounter.LandStatusChanges]: the verb the session calls with what changed
 // on a sheet. Internal, because the record and the world's high-water are the
@@ -179,8 +179,8 @@ func TestARowAnswersAStatusThatNothingGave(t *testing.T) {
 
 // THE LOOP GUARD: one pass per verb. His `loud` gives the one who gave him
 // `drunk` (alice) `rowdy` on entering; `rowdy` is due for the session to apply
-// as always, and lands no moment in this verb (whoever holds it hears at his
-// next step), with a record-only entry saying what was not landed. His own
+// as always, and lands no moment in this verb (the holder receives the change
+// at its next step), with a record-only entry saying what was not landed. His own
 // step on `status_given:rowdy` is not taken in this verb either.
 func TestAStateThatGivesAStatusOnEnteringLandsNoSecondMoment(t *testing.T) {
 	states := map[string]machine.State{

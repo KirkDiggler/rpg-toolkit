@@ -17,7 +17,7 @@ import (
 // A condition can no longer write to a sheet, so a test that only installs a
 // cast has built half a world — the rule publishes into a room with nobody in
 // it, and the assertion has nothing to read. This is the keeper that would be
-// listening in production, doing exactly what the real ones do: debit the
+// subscribed in production, doing exactly what the real ones do: debit the
 // economy, mark the sheet.
 //
 // # Which rows it takes is the point

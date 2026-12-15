@@ -185,7 +185,7 @@ func checkEndOnSaveOutput(out generic.Output) error {
 // attachEndOnSave asks for the holder's saving throw: at the end of each of its
 // holder's turns (the default), or when its holder takes damage from a hit that landed
 // and did not drop it, the hits the concentration part asks on. It appends one
-// follow-up to the event it heard and says what the answer that ends it does (the
+// follow-up to the event that triggered it and says what the answer that ends it does (the
 // owner removed): a success with the reason saved, a failure with save_failed.
 // It asks only about its own holder, and only while it can react. The cause is
 // the part's own, never concentration.

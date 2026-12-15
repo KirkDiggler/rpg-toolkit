@@ -115,7 +115,7 @@ func (s *partsSuite) TestADurationIsNotHalvedByWhatWasGivenBeforeItWasHeld() {
 	s.Equal(4, p.left(), "the coffee given after it was held did")
 }
 
-// Every giving that is heard halves again, and each name in the list counts.
+// Every matching giving halves the count again, and each name in the list counts.
 func (s *partsSuite) TestADurationIsHalvedAgainByEveryGivingOfEveryNameItHas() {
 	p := s.halvedRunning(`{"turn_ends":8,"halved_by":["coffee","tea"]}`)
 	s.Equal(8, p.left())

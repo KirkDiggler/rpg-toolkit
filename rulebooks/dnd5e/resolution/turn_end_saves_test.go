@@ -310,7 +310,7 @@ func (s *GiveStatusTestSuite) TestASaveAskedWithNoRollerIsRefusedNamingTheSaver(
 }
 
 // THE FAILURE'S OWN CONSEQUENCE is delivered on a failure, by the same path:
-// a follow-up a listener appends that ends the held status when the save fails.
+// a follow-up a subscriber appends that ends the held status when the save fails.
 func (s *GiveStatusTestSuite) TestAFailedSaveDeliversTheFailuresConsequence() {
 	fixtures := s.fixtures()
 	hero := s.held(fixtures, fixtures.saver(14),
@@ -328,7 +328,7 @@ func (s *GiveStatusTestSuite) TestAFailedSaveDeliversTheFailuresConsequence() {
 
 	// A holder who has a status that asks nothing but whose failure ends it:
 	// the real status's own question is answered by a success it never gets
-	// here (the die fails), so only the listener's follow-up can end it.
+	// here (the die fails), so only the subscriber's follow-up can end it.
 	out := s.endsTurnListening(fixtures, hero, fixedRoller{face: failingFace},
 		func(event *dnd5eEvents.TurnEndChecksEvent) {
 			event.FollowUps = append(event.FollowUps, dnd5eEvents.FollowUp{
@@ -338,7 +338,7 @@ func (s *GiveStatusTestSuite) TestAFailedSaveDeliversTheFailuresConsequence() {
 			})
 		})
 	rolls := s.said(out).FollowUps
-	s.Require().Len(rolls, 2, "the status's own question and the listener's, in the order asked")
+	s.Require().Len(rolls, 2, "the status's own question and the subscriber's, in the order asked")
 	for _, roll := range rolls {
 		s.Equal(heroID, roll.SaverID)
 		s.Equal(abilities.CON, roll.Ability)
@@ -352,7 +352,7 @@ func (s *GiveStatusTestSuite) TestAFailedSaveDeliversTheFailuresConsequence() {
 }
 
 // endsTurnListening is the hero's turn end on a bus this test holds, with a
-// listener on the checks topic that may append a follow-up of its own.
+// subscriber on the checks topic that may append a follow-up of its own.
 func (s *GiveStatusTestSuite) endsTurnListening(
 	fixtures *ContestDamageTestSuite, hero *character.Data, roller dice.Roller,
 	listen func(*dnd5eEvents.TurnEndChecksEvent),
@@ -399,7 +399,7 @@ func (s *GiveStatusTestSuite) TestAFollowUpWithNeitherConsequenceIsRefused() {
 	s.EqualError(err, `resolution: invalid action definition: a turn-end check by "hero" names no owner for either answer to end`)
 }
 
-// A TURN END WHERE NOBODY ASKS hears the checks topic once, after the turn's
+// A TURN END WHERE NOBODY ASKS still publishes the checks topic once, after the turn's
 // end and before the next crossing, with or without a roller. The existing boundary tests (TestEveryCrossingReachesTheBusInOrder
 // and the rest of boundary_test.go, boundary_ended_test.go) are the proof that
 // no roller and nobody asking is today's behaviour.

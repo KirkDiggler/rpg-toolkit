@@ -722,7 +722,7 @@ func resolveStrikeAgainstDeathSaveTarget(
 // choice rather than an oversight: ConditionOutcome reports per declared
 // condition whether it landed, and a replacement has no lane in that
 // vocabulary. The bus fact still goes out, which is what this pins — the sheet
-// and every listener are right even while the summary is silent.
+// and every subscriber are right even while the summary is silent.
 func TestKnockingDownAnAlreadyProneTargetLeavesOneProne(t *testing.T) {
 	definition := validMeleeDefinition()
 	definition.Attack.Damage = nil

@@ -76,7 +76,7 @@ func (s *GiveStatusTestSuite) TestALapseForAnApplicationNobodyHoldsChangesNothin
 	_, interaction := s.heldBoth()
 	out := s.boundary(interaction, &BoundaryInput{Lapses: []Lapse{{Member: heroID, ApplicationID: "held:nobody"}}})
 
-	s.Empty(out.DirtyCharacters, "nothing listens for that application, so no sheet changed")
+	s.Empty(out.DirtyCharacters, "no part matches that application, so no sheet changed")
 }
 
 func (s *GiveStatusTestSuite) TestNewBoundaryRefusesNothingToAnnounceAndABlankLapse() {
