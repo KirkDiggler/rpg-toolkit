@@ -232,6 +232,10 @@ The version model behind those rules is:
 - Test organization uses the testify suite pattern; the shape, commands, and
   pre-commit gates live in `docs/how-to/run-tests.md`.
 - Check errors in tests with `s.Require().NoError(err)` / `require.NoError(t, err)`.
+- CI checks changed modules on pull requests and pushes to `main`, including
+  changes to `go.mod` or `go.sum`. A push rechecks the merged result; modules
+  with unchanged pins still build against the same sibling versions. See
+  [what CI runs](docs/how-to/run-tests.md#what-ci-runs) for full checks and other triggers.
 
 ## Workspace discipline
 
