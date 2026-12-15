@@ -85,6 +85,8 @@ func (s *WhereSuite) TestCurrentPositionAfterMove() {
 	s.Require().NoError(err)
 	s.Equal(hexCell(42, 22), want)
 	s.Equal(want, s.where("alice"))
+	_, err = s.mgr.Where(ctx, &session.WhereInput{Member: "alice"})
+	s.ErrorIs(err, session.ErrNoSessionID)
 	in := &session.WhereInput{Session: "sess", Member: "absent"}
 	_, err = s.mgr.Where(ctx, in)
 	s.ErrorIs(err, session.ErrNoMember)
@@ -98,6 +100,7 @@ func (s *WhereSuite) TestCurrentPositionAfterMove() {
 	repo.err, repo.missing = nil, true
 	_, err = s.mgr.Where(ctx, in)
 	s.ErrorIs(err, session.ErrBadRepository)
+	s.ErrorContains(err, "GetCurrentEncounter")
 	s.Zero(repo.fullReads)
 }
 

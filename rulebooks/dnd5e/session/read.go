@@ -442,8 +442,7 @@ func (m *Manager) Where(ctx context.Context, in *WhereInput) (*WhereOutput, erro
 // openForPosition needs the live placement, not the story. Keep this load
 // local to Where: no write scope, resident copy or story reader may use it.
 func (m *Manager) openForPosition(ctx context.Context, sessionID string) (*encounter.Encounter, error) {
-	reader, ok := m.encounters.(CurrentEncounterReader)
-	if !ok {
+	if m.current == nil {
 		return m.open(ctx, sessionID)
 	}
 	if sessionID == "" {
@@ -457,8 +456,8 @@ func (m *Manager) openForPosition(ctx context.Context, sessionID string) (*encou
 	if err != nil {
 		return nil, err
 	}
-	current, err := reader.GetCurrentEncounter(ctx, data.Encounter)
-	world, err := checkedWorld(data.Encounter, (*encounter.EncounterData)(current), err)
+	current, err := m.current.GetCurrentEncounter(ctx, data.Encounter)
+	world, err := checkedWorld("GetCurrentEncounter", data.Encounter, (*encounter.EncounterData)(current), err)
 	if err != nil {
 		return nil, err
 	}
@@ -584,7 +583,7 @@ func projectView(enc *encounter.Encounter, in *ViewInput) (*ViewOutput, error) {
 
 // open loads a session and reconstitutes the encounter it points at.
 //
-// Every read verb begins here and none of them saves: S4's save step is simply
+// Reads through this full loader never save: S4's save step is simply
 // empty for a read, and S1 holds — nothing is retained after the call.
 func (m *Manager) open(ctx context.Context, sessionID string) (*encounter.Encounter, error) {
 	enc, _, err := m.openWithRecord(ctx, sessionID)
@@ -699,10 +698,10 @@ func (m *Manager) loadWorldWithBaseline(
 // success with no data.
 func (m *Manager) fetchWorld(ctx context.Context, encID string) (*encounter.EncounterData, error) {
 	world, err := m.encounters.GetEncounter(ctx, encID)
-	return checkedWorld(encID, world, err)
+	return checkedWorld("GetEncounter", encID, world, err)
 }
 
-func checkedWorld(encID string, world *encounter.EncounterData, err error) (*encounter.EncounterData, error) {
+func checkedWorld(method, encID string, world *encounter.EncounterData, err error) (*encounter.EncounterData, error) {
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return nil, fmt.Errorf("%q: %w", encID, ErrNoEncounter)
@@ -710,7 +709,7 @@ func checkedWorld(encID string, world *encounter.EncounterData, err error) (*enc
 		return nil, err
 	}
 	if world == nil {
-		return nil, fmt.Errorf("%q: GetEncounter reported success with no data: %w", encID, ErrBadRepository)
+		return nil, fmt.Errorf("%q: %s reported success with no data: %w", encID, method, ErrBadRepository)
 	}
 	return world, nil
 }

@@ -14,6 +14,8 @@ Slice [#1798](https://github.com/KirkDiggler/rpg-project/issues/1798) of [#879](
 
 - The cold read after a walk in an offset room agrees with the full projection at (42,22); the current path does not retry a failed repository read through the full path — [WhereSuite](https://github.com/KirkDiggler/rpg-toolkit/blob/6fc36539/rulebooks/dnd5e/session/where_test.go).
 
+- Selecting every sixteenth top-level test from the first exposes an unknown site in `TestCastleAFriendsShoutReachesTheGreatHallViaHer` on base and head; including `TestCastleTheLaunchSeatsTheGatePost` restores the passing order — [verification](https://github.com/KirkDiggler/rpg-toolkit/pull/3052#issuecomment-7715258927).
+
 ## Mistaken
 
 - None observed — [paired check](https://github.com/KirkDiggler/rpg-project/issues/1798#issuecomment-7714716100).

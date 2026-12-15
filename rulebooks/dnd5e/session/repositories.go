@@ -40,7 +40,9 @@ import (
 // entries or audiences. It is not an EncounterData that a host can save.
 type CurrentEncounterData encounter.EncounterData
 
-// CurrentEncounterReader is an optional capability of EncounterRepository.
+// CurrentEncounterReader is an optional capability of EncounterRepository
+// discovered by NewManager. Wrappers must forward it to retain the fast path;
+// without it, Where loads the full encounter.
 // GetCurrentEncounter reads all current pieces together, including the world
 // journal, with the same absence and failure rules as GetEncounter. Only
 // projections independent of story entries may use it. It does not certify
