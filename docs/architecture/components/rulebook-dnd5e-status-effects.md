@@ -105,7 +105,7 @@ A kept giving needs a giver with a sheet: a prop or a table that lacks one canno
 | **Coordinator** | The giving's own record. | `conditions.LinkedCondition` with `LinkedCoordinator` |
 | **Recipient** | A receiver's record. | `conditions.LinkedCondition` with `LinkedRecipient` |
 | **Keeper** | The member who holds the coordinator; a receiver's description can name a different keeper. | `conditions.Display.Keeper`, `DescribeCondition` |
-| **Group** | A keeper's new giving of a named group replaces that keeper's old giving of the group; the group comes from the parts, not saved state. | `effects.PartCapabilities.Group`, `conditions/linked_condition.go:sharesGroup`, `buildLinked` |
+| **Group** | Another giving of a named group by the same keeper replaces the standing giving of that group; the group comes from the parts, not saved state. | `effects.PartCapabilities.Group`, `conditions/linked_condition.go:sharesGroup`, `buildLinked` |
 | **Seen as** | The body ID from the last applicable held status, and overlays deduplicated by ID. | `conditions.SeenAs`; `TestTheBodyPlaysTheOneGivenLastAndTheEarlierOneWaits`, `TestWhatIsDrawnOnTheGuardIsCarriedBesideWhatHisBodyDoes` |
 | **Held-back word** | A word or value the rules implement but the site compiler path refuses. | `status/held_back.go:heldBack`, `checkReleased` |
 | **Follow-up** | A pending question a part appends for the publisher to answer, such as a saving throw. | `events.FollowUp`, `effects/save_question.go:askForSave`, `resolution/damagetaken.go:runFollowUps` |
