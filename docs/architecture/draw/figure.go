@@ -18,12 +18,14 @@ var style string
 const regenerate = "go -C docs/architecture/draw run ."
 
 const (
-	boxInset   = 12
-	headerSize = 28
-	rowHeight  = 20
-	charWidth  = 7.25
-	flagInset  = 14
-	flagRadius = 8.5
+	boxInset       = 12
+	headerSize     = 28
+	rowHeight      = 20
+	charWidth      = 7.25 // 12 px row text
+	titleCharWidth = charWidth * 13 / 12
+	valuesSpace    = 46 // Six 10 px glyphs and space between the title and tag.
+	flagInset      = 14
+	flagRadius     = 8.5
 )
 
 type figure struct {
@@ -134,13 +136,20 @@ func (b box) draw(out *svgText, rows []row) error {
 	if b.kind == noteBox {
 		note = " note"
 	}
-	if excess := float64(utf8.RuneCountInString(b.label()))*charWidth - float64(b.w-2*boxInset); excess > 0 {
+	titleRoom := b.w - 2*boxInset
+	if b.kind == exampleBox {
+		titleRoom -= valuesSpace
+	}
+	if excess := float64(utf8.RuneCountInString(b.label()))*titleCharWidth - float64(titleRoom); excess > 0 {
 		return fmt.Errorf("title %q overruns by %.2f px", b.label(), excess)
 	}
 	out.linef(`<rect class="bx%s" x="%d" y="%d" width="%d" height="%d" rx="6"/>`, note, b.x, b.y, b.w, b.height())
 	out.linef(`<path class="hd h%d" d="M%d %d V%d a6 6 0 0 1 6 -6 H%d a6 6 0 0 1 6 6 V%d Z"/>`,
 		b.layer, b.x, b.y+headerSize, b.y+6, b.x+b.w-6, b.y+headerSize)
 	out.linef(`<text class="ttl%s" x="%d" y="%d">%s</text>`, note, b.x+boxInset, b.y+19, html.EscapeString(b.label()))
+	if b.kind == exampleBox {
+		out.linef(`<text class="values" x="%d" y="%d" text-anchor="end">values</text>`, b.x+b.w-boxInset, b.y+19)
+	}
 	for i, r := range rows {
 		if err := b.checkRow(r); err != nil {
 			return err

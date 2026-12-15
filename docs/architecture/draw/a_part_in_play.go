@@ -52,7 +52,7 @@ func partInPlay() figure {
 		{name: "Reacts", value: "output must be allowed"},
 		{name: "DC", value: "max(10, Amount/2)"}, {name: "Adds", value: "a FollowUp"},
 	}}
-	hit := box{kind: exampleBox, ref: typeRef{events, "DamageTakenEvent"}, layer: 4, x: 30, y: 450, w: 245, nameWidth: 106, rows: []row{
+	hit := box{kind: exampleBox, ref: typeRef{events, "DamageTakenEvent"}, layer: 4, x: 30, y: 450, w: 258, nameWidth: 106, rows: []row{
 		{name: memberIDField, value: "holder ID"}, {name: amountField, value: "6"}, {name: "DroppedToZero", value: "false"}, {name: "FollowUps", value: "empty at publish"},
 	}}
 	question := box{kind: exampleBox, ref: typeRef{events, "FollowUp"}, layer: 4, x: 315, y: 450, w: 290, nameWidth: 84, rows: []row{
@@ -62,7 +62,7 @@ func partInPlay() figure {
 	answer := box{ref: typeRef{resolution, "FollowUpOutcome"}, layer: 4, x: 965, y: 450, w: 265, nameWidth: 74, rows: []row{
 		{name: "SaverID"}, {name: "Ability"}, {name: "Save", flag: 3}, {name: "Cause"},
 	}}
-	removed := box{kind: exampleBox, ref: typeRef{events, "ConditionRemovedEvent"}, layer: 4, x: 645, y: 450, w: 282, nameWidth: 99, rows: []row{
+	removed := box{kind: exampleBox, ref: typeRef{events, "ConditionRemovedEvent"}, layer: 4, x: 645, y: 450, w: 296, nameWidth: 99, rows: []row{
 		{name: memberIDField, value: "keeper"}, {name: "ConditionRef", value: "owner's ref"}, {name: reasonField, value: "damage", flag: 2},
 	}}
 	f.boxes = []box{recipe, active, ended, output, transition, attach, hit, question, removed, answer}

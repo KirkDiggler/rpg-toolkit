@@ -29,6 +29,7 @@ svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--
 .hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
 svg .ttl { font-size: 13px; font-weight: 600; }
 svg .ttl.note { font-style: italic; }
+svg .values { fill: var(--muted); font-size: 10px; }
 svg .ft { fill: var(--muted); }
 svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
 svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
@@ -91,6 +92,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="bx" x="30" y="278" width="300" height="56" rx="6"/>
 <path class="hd h3" d="M30 306 V284 a6 6 0 0 1 6 -6 H324 a6 6 0 0 1 6 6 V306 Z"/>
 <text class="ttl" x="42" y="297">Display: Poisoned</text>
+<text class="values" x="318" y="297" text-anchor="end">values</text>
 <text class="fn" x="42" y="320">Name</text><text class="ft" x="124" y="320">Poisoned</text>
 <rect class="bx note" x="395" y="278" width="373" height="96" rx="6"/>
 <path class="hd h3" d="M395 306 V284 a6 6 0 0 1 6 -6 H762 a6 6 0 0 1 6 6 V306 Z"/>
@@ -103,6 +105,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="bx" x="840" y="278" width="390" height="56" rx="6"/>
 <path class="hd h9" d="M840 306 V284 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V306 Z"/>
 <text class="ttl" x="852" y="297">Ref without a registered condition</text>
+<text class="values" x="1218" y="297" text-anchor="end">values</text>
 <text class="fn" x="852" y="320">ID</text><text class="ft" x="937" y="320">incapacitated</text>
 <circle class="flagc" cx="1216" cy="316" r="8.5"/><text class="flagt" x="1216" y="320">1</text>
 <rect class="bx note" x="30" y="473" width="335" height="116" rx="6"/>
@@ -118,6 +121,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="bx" x="446" y="473" width="295" height="56" rx="6"/>
 <path class="hd h5" d="M446 501 V479 a6 6 0 0 1 6 -6 H735 a6 6 0 0 1 6 6 V501 Z"/>
 <text class="ttl" x="458" y="492">status.CompileOutput</text>
+<text class="values" x="729" y="492" text-anchor="end">values</text>
 <text class="fn" x="458" y="515">Name</text><text class="ft" x="553" y="515">Asleep</text>
 <rect class="bx" x="832" y="473" width="398" height="76" rx="6"/>
 <path class="hd h5" d="M832 501 V479 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V501 Z"/>

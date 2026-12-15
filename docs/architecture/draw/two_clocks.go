@@ -25,7 +25,7 @@ func twoClocks() figure {
 	world := box{kind: noteBox, title: "Encounter.WorldRound", layer: 1, x: 790, y: 70, w: 440, nameWidth: 100, rows: []row{
 		{name: "Reads", value: "the world clock's high-water mark"}, {name: "Advances", value: "with a world pace or fight round"}, {name: "Rest", value: "can cross a deadline in one jump"},
 	}}
-	arm := box{ref: typeRef{encounter, "ArmStatusLapseInput"}, layer: 3, x: 30, y: 262, w: 250, nameWidth: 100, rows: []row{
+	arm := box{ref: typeRef{encounter, "ArmStatusLapseInput"}, layer: 3, x: 30, y: 262, w: 256, nameWidth: 100, rows: []row{
 		{name: memberField}, {name: applicationField}, {name: countField}, {name: roundsField},
 	}}
 	deadline := box{ref: typeRef{encounter, "StatusLapseData"}, layer: 3, x: 317, y: 262, w: 260, nameWidth: 102, rows: []row{
@@ -35,10 +35,10 @@ func twoClocks() figure {
 		{name: applicationField}, {name: countField}, {name: "Times"}, {name: "Over"}, {name: cause},
 	}}
 	scaled := box{ref: typeRef{encounter, "ScaleStatusLapseOutput"}, layer: 3, x: 936, y: 262, w: 294, nameWidth: 96, rows: []row{{name: "Found"}, {name: "RoundsLeft"}}}
-	request := box{ref: typeRef{events, "StatusRoundCountChangedEvent"}, layer: 4, x: 30, y: 489, w: 294, nameWidth: 116, rows: []row{
+	request := box{ref: typeRef{events, "StatusRoundCountChangedEvent"}, layer: 4, x: 30, y: 489, w: 306, nameWidth: 116, rows: []row{
 		{name: applicationID}, {name: countName}, {name: roundsField}, {name: "Numerator"}, {name: "Denominator"},
 	}}
-	change := box{ref: typeRef{resolution, "StatusRoundCountChange"}, layer: 4, x: 360, y: 489, w: 280, nameWidth: 116, rows: []row{
+	change := box{ref: typeRef{resolution, "StatusRoundCountChange"}, layer: 4, x: 360, y: 489, w: 288, nameWidth: 116, rows: []row{
 		{name: memberField}, {name: applicationID}, {name: countName}, {name: roundsField}, {name: "RoundDown"},
 	}}
 	lapse := box{ref: typeRef{resolution, "Lapse"}, layer: 4, x: 676, y: 489, w: 243, nameWidth: 115, rows: []row{

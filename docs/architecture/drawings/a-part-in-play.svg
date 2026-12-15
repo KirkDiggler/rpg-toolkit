@@ -29,6 +29,7 @@ svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--
 .hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
 svg .ttl { font-size: 13px; font-weight: 600; }
 svg .ttl.note { font-style: italic; }
+svg .values { fill: var(--muted); font-size: 10px; }
 svg .ft { fill: var(--muted); }
 svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
 svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
@@ -64,20 +65,21 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <path class="e en" d="M640 302 C610 302,610 281,587 281"/>
 <circle class="fn" cx="640" cy="302" r="3.2"/>
 <polygon class="fn" points="580,281 587,277 587,285"/>
-<path class="e e1" d="M275 548 C295 548,295 464,308 464"/>
-<circle class="f1" cx="275" cy="548" r="3.2"/>
+<path class="e e1" d="M288 548 C301.5 548,301.5 464,308 464"/>
+<circle class="f1" cx="288" cy="548" r="3.2"/>
 <polygon class="f1" points="315,464 308,460 308,468"/>
 <path class="e e4" d="M605 464 C625 464,625 464,638 464"/>
 <circle class="f4" cx="605" cy="464" r="3.2"/>
 <polygon class="f4" points="645,464 638,460 638,468"/>
-<path class="e e4" d="M927 464 C946 464,946 464,958 464"/>
-<circle class="f4" cx="927" cy="464" r="3.2"/>
+<path class="e e4" d="M941 464 C953 464,953 464,958 464"/>
+<circle class="f4" cx="941" cy="464" r="3.2"/>
 <polygon class="f4" points="965,464 958,460 958,468"/>
 <text class="elab c4" x="661" y="588">On failure the owner is removed,</text>
 <text class="elab c4" x="661" y="605">then the binding ends its receivers.</text>
 <rect class="bx" x="30" y="70" width="252" height="136" rx="6"/>
 <path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H276 a6 6 0 0 1 6 6 V98 Z"/>
 <text class="ttl" x="42" y="89">machine.Recipe</text>
+<text class="values" x="270" y="89" text-anchor="end">values</text>
 <text class="fn" x="42" y="112">Ref</text><text class="ft" x="122" y="112">input Ref</text>
 <line class="sep" x1="30" y1="118" x2="282" y2="118"/>
 <text class="fn" x="42" y="132">Initial</text><text class="ft" x="122" y="132">active</text>
@@ -90,6 +92,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="bx" x="330" y="70" width="250" height="96" rx="6"/>
 <path class="hd h1" d="M330 98 V76 a6 6 0 0 1 6 -6 H574 a6 6 0 0 1 6 6 V98 Z"/>
 <text class="ttl" x="342" y="89">State: active</text>
+<text class="values" x="568" y="89" text-anchor="end">values</text>
 <text class="fn" x="342" y="112">Outputs</text><text class="ft" x="442" y="112">1</text>
 <line class="sep" x1="330" y1="118" x2="580" y2="118"/>
 <text class="fn" x="342" y="132">Transitions</text><text class="ft" x="442" y="132">1</text>
@@ -98,10 +101,12 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="bx" x="330" y="267" width="250" height="56" rx="6"/>
 <path class="hd h1" d="M330 295 V273 a6 6 0 0 1 6 -6 H574 a6 6 0 0 1 6 6 V295 Z"/>
 <text class="ttl" x="342" y="286">State: ended</text>
+<text class="values" x="568" y="286" text-anchor="end">values</text>
 <text class="fn" x="342" y="309">Terminal</text><text class="ft" x="442" y="309">true</text>
 <rect class="bx" x="640" y="70" width="270" height="116" rx="6"/>
 <path class="hd h2" d="M640 98 V76 a6 6 0 0 1 6 -6 H904 a6 6 0 0 1 6 6 V98 Z"/>
 <text class="ttl" x="652" y="89">effects.Output</text>
+<text class="values" x="898" y="89" text-anchor="end">values</text>
 <text class="fn" x="652" y="112">Kind</text><text class="ft" x="716" y="112">concentration</text>
 <line class="sep" x1="640" y1="118" x2="910" y2="118"/>
 <text class="fn" x="652" y="132">Params</text><text class="ft" x="716" y="132">owner; optional ability</text>
@@ -112,6 +117,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="bx" x="640" y="204" width="270" height="156" rx="6"/>
 <path class="hd h1" d="M640 232 V210 a6 6 0 0 1 6 -6 H904 a6 6 0 0 1 6 6 V232 Z"/>
 <text class="ttl" x="652" y="223">machine.Transition</text>
+<text class="values" x="898" y="223" text-anchor="end">values</text>
 <text class="fn" x="652" y="246">On</text><text class="ft" x="716" y="246">dropped_to_zero</text>
 <line class="sep" x1="640" y1="252" x2="910" y2="252"/>
 <text class="fn" x="652" y="266">About</text><text class="ft" x="716" y="266">holder</text>
@@ -138,19 +144,21 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="968" y="192">DC</text><text class="ft" x="1033" y="192">max(10, Amount/2)</text>
 <line class="sep" x1="956" y1="198" x2="1230" y2="198"/>
 <text class="fn" x="968" y="212">Adds</text><text class="ft" x="1033" y="212">a FollowUp</text>
-<rect class="bx" x="30" y="450" width="245" height="116" rx="6"/>
-<path class="hd h4" d="M30 478 V456 a6 6 0 0 1 6 -6 H269 a6 6 0 0 1 6 6 V478 Z"/>
+<rect class="bx" x="30" y="450" width="258" height="116" rx="6"/>
+<path class="hd h4" d="M30 478 V456 a6 6 0 0 1 6 -6 H282 a6 6 0 0 1 6 6 V478 Z"/>
 <text class="ttl" x="42" y="469">events.DamageTakenEvent</text>
+<text class="values" x="276" y="469" text-anchor="end">values</text>
 <text class="fn" x="42" y="492">MemberID</text><text class="ft" x="148" y="492">holder ID</text>
-<line class="sep" x1="30" y1="498" x2="275" y2="498"/>
+<line class="sep" x1="30" y1="498" x2="288" y2="498"/>
 <text class="fn" x="42" y="512">Amount</text><text class="ft" x="148" y="512">6</text>
-<line class="sep" x1="30" y1="518" x2="275" y2="518"/>
+<line class="sep" x1="30" y1="518" x2="288" y2="518"/>
 <text class="fn" x="42" y="532">DroppedToZero</text><text class="ft" x="148" y="532">false</text>
-<line class="sep" x1="30" y1="538" x2="275" y2="538"/>
+<line class="sep" x1="30" y1="538" x2="288" y2="538"/>
 <text class="fn" x="42" y="552">FollowUps</text><text class="ft" x="148" y="552">empty at publish</text>
 <rect class="bx" x="315" y="450" width="290" height="136" rx="6"/>
 <path class="hd h4" d="M315 478 V456 a6 6 0 0 1 6 -6 H599 a6 6 0 0 1 6 6 V478 Z"/>
 <text class="ttl" x="327" y="469">events.FollowUp</text>
+<text class="values" x="593" y="469" text-anchor="end">values</text>
 <text class="fn" x="327" y="492">SaverID</text><text class="ft" x="411" y="492">holder ID</text>
 <line class="sep" x1="315" y1="498" x2="605" y2="498"/>
 <text class="fn" x="327" y="512">Ability</text><text class="ft" x="411" y="512">CON (default)</text>
@@ -160,15 +168,16 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="327" y="552">Cause</text><text class="ft" x="411" y="552">concentration</text>
 <line class="sep" x1="315" y1="558" x2="605" y2="558"/>
 <text class="fn" x="327" y="572">OnFailure</text><text class="ft" x="411" y="572">owner; reason damage</text>
-<rect class="bx" x="645" y="450" width="282" height="96" rx="6"/>
-<path class="hd h4" d="M645 478 V456 a6 6 0 0 1 6 -6 H921 a6 6 0 0 1 6 6 V478 Z"/>
+<rect class="bx" x="645" y="450" width="296" height="96" rx="6"/>
+<path class="hd h4" d="M645 478 V456 a6 6 0 0 1 6 -6 H935 a6 6 0 0 1 6 6 V478 Z"/>
 <text class="ttl" x="657" y="469">events.ConditionRemovedEvent</text>
+<text class="values" x="929" y="469" text-anchor="end">values</text>
 <text class="fn" x="657" y="492">MemberID</text><text class="ft" x="756" y="492">keeper</text>
-<line class="sep" x1="645" y1="498" x2="927" y2="498"/>
+<line class="sep" x1="645" y1="498" x2="941" y2="498"/>
 <text class="fn" x="657" y="512">ConditionRef</text><text class="ft" x="756" y="512">owner&#39;s ref</text>
-<line class="sep" x1="645" y1="518" x2="927" y2="518"/>
+<line class="sep" x1="645" y1="518" x2="941" y2="518"/>
 <text class="fn" x="657" y="532">Reason</text><text class="ft" x="756" y="532">damage</text>
-<circle class="flagc" cx="913" cy="528" r="8.5"/><text class="flagt" x="913" y="532">2</text>
+<circle class="flagc" cx="927" cy="528" r="8.5"/><text class="flagt" x="927" y="532">2</text>
 <rect class="bx" x="965" y="450" width="265" height="116" rx="6"/>
 <path class="hd h4" d="M965 478 V456 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V478 Z"/>
 <text class="ttl" x="977" y="469">resolution.FollowUpOutcome</text>

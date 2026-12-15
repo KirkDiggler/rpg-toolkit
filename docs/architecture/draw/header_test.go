@@ -28,6 +28,36 @@ func TestCodeBoxTitles(t *testing.T) {
 	}
 }
 
+func TestExampleHeaderMarksValues(t *testing.T) {
+	f := figure{name: "example", boxes: []box{
+		{kind: typeBox, ref: typeRef{fixtureDir, "Record"}, w: 260},
+		{kind: exampleBox, ref: typeRef{fixtureDir, "Record"}, x: 20, y: 80, w: 260},
+		{kind: constantsBox, ref: typeRef{fixtureDir, "Color"}, y: 160, w: 260},
+		{kind: noteBox, title: "Note", y: 240, w: 260},
+	}}
+	svg, err := f.render(os.DirFS("."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const tag = `<text class="values" x="268" y="99" text-anchor="end">values</text>`
+	if !strings.Contains(string(svg), tag) || strings.Count(string(svg), ">values</text>") != 1 {
+		t.Error("expected exactly one values tag at the right edge of the example's header")
+	}
+}
+
+func TestExampleHeaderReservesSpace(t *testing.T) {
+	f := figure{name: "narrow", boxes: []box{{ref: typeRef{fixtureDir, "Record"}, w: 128}}}
+	repo := os.DirFS(".")
+	if _, err := f.render(repo); err != nil {
+		t.Fatalf("type box control: %v", err)
+	}
+	f.boxes[0].kind = exampleBox
+	_, err := f.render(repo)
+	if err == nil || !strings.Contains(err.Error(), `title "shape.Record" overruns by`) {
+		t.Errorf("expected a title overrun when the tag needs room, got %v", err)
+	}
+}
+
 func TestCodeBoxTitleRequiresTypeName(t *testing.T) {
 	for _, kind := range []boxKind{typeBox, exampleBox, constantsBox} {
 		name := "Record"

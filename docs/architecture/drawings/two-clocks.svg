@@ -29,6 +29,7 @@ svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--
 .hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
 svg .ttl { font-size: 13px; font-weight: 600; }
 svg .ttl.note { font-style: italic; }
+svg .values { fill: var(--muted); font-size: 10px; }
 svg .ft { fill: var(--muted); }
 svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
 svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
@@ -52,14 +53,14 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <path class="e e4" d="M303 84 C324 84,324 84,338 84"/>
 <circle class="f4" cx="303" cy="84" r="3.2"/>
 <polygon class="f4" points="345,84 338,80 338,88"/>
-<path class="e e4" d="M280 276 C298.5 276,298.5 276,310 276"/>
-<circle class="f4" cx="280" cy="276" r="3.2"/>
+<path class="e e4" d="M286 276 C301.5 276,301.5 276,310 276"/>
+<circle class="f4" cx="286" cy="276" r="3.2"/>
 <polygon class="f4" points="317,276 310,272 310,280"/>
 <path class="e e4" d="M899 276 C917.5 276,917.5 276,929 276"/>
 <circle class="f4" cx="899" cy="276" r="3.2"/>
 <polygon class="f4" points="936,276 929,272 929,280"/>
-<path class="e e4" d="M324 503 C342 503,342 503,353 503"/>
-<circle class="f4" cx="324" cy="503" r="3.2"/>
+<path class="e e4" d="M336 503 C348 503,348 503,353 503"/>
+<circle class="f4" cx="336" cy="503" r="3.2"/>
 <polygon class="f4" points="360,503 353,499 353,507"/>
 <path class="e e4" d="M919 503 C937.5 503,937.5 503,949 503"/>
 <circle class="f4" cx="919" cy="503" r="3.2"/>
@@ -88,15 +89,15 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="802" y="132">Advances</text><text class="ft" x="902" y="132">with a world pace or fight round</text>
 <line class="sep" x1="790" y1="138" x2="1230" y2="138"/>
 <text class="fn" x="802" y="152">Rest</text><text class="ft" x="902" y="152">can cross a deadline in one jump</text>
-<rect class="bx" x="30" y="262" width="250" height="116" rx="6"/>
-<path class="hd h3" d="M30 290 V268 a6 6 0 0 1 6 -6 H274 a6 6 0 0 1 6 6 V290 Z"/>
+<rect class="bx" x="30" y="262" width="256" height="116" rx="6"/>
+<path class="hd h3" d="M30 290 V268 a6 6 0 0 1 6 -6 H280 a6 6 0 0 1 6 6 V290 Z"/>
 <text class="ttl" x="42" y="281">encounter.ArmStatusLapseInput</text>
 <text class="fn" x="42" y="304">Member</text><text class="ft" x="142" y="304">MemberID</text>
-<line class="sep" x1="30" y1="310" x2="280" y2="310"/>
+<line class="sep" x1="30" y1="310" x2="286" y2="310"/>
 <text class="fn" x="42" y="324">Application</text><text class="ft" x="142" y="324">string</text>
-<line class="sep" x1="30" y1="330" x2="280" y2="330"/>
+<line class="sep" x1="30" y1="330" x2="286" y2="330"/>
 <text class="fn" x="42" y="344">Count</text><text class="ft" x="142" y="344">string</text>
-<line class="sep" x1="30" y1="350" x2="280" y2="350"/>
+<line class="sep" x1="30" y1="350" x2="286" y2="350"/>
 <text class="fn" x="42" y="364">Rounds</text><text class="ft" x="142" y="364">int</text>
 <rect class="bx" x="317" y="262" width="260" height="116" rx="6"/>
 <path class="hd h3" d="M317 290 V268 a6 6 0 0 1 6 -6 H571 a6 6 0 0 1 6 6 V290 Z"/>
@@ -126,29 +127,29 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="948" y="304">Found</text><text class="ft" x="1044" y="304">bool</text>
 <line class="sep" x1="936" y1="310" x2="1230" y2="310"/>
 <text class="fn" x="948" y="324">RoundsLeft</text><text class="ft" x="1044" y="324">uint64</text>
-<rect class="bx" x="30" y="489" width="294" height="136" rx="6"/>
-<path class="hd h4" d="M30 517 V495 a6 6 0 0 1 6 -6 H318 a6 6 0 0 1 6 6 V517 Z"/>
+<rect class="bx" x="30" y="489" width="306" height="136" rx="6"/>
+<path class="hd h4" d="M30 517 V495 a6 6 0 0 1 6 -6 H330 a6 6 0 0 1 6 6 V517 Z"/>
 <text class="ttl" x="42" y="508">events.StatusRoundCountChangedEvent</text>
 <text class="fn" x="42" y="531">ApplicationID</text><text class="ft" x="158" y="531">string</text>
-<line class="sep" x1="30" y1="537" x2="324" y2="537"/>
+<line class="sep" x1="30" y1="537" x2="336" y2="537"/>
 <text class="fn" x="42" y="551">CountName</text><text class="ft" x="158" y="551">string</text>
-<line class="sep" x1="30" y1="557" x2="324" y2="557"/>
+<line class="sep" x1="30" y1="557" x2="336" y2="557"/>
 <text class="fn" x="42" y="571">Rounds</text><text class="ft" x="158" y="571">int</text>
-<line class="sep" x1="30" y1="577" x2="324" y2="577"/>
+<line class="sep" x1="30" y1="577" x2="336" y2="577"/>
 <text class="fn" x="42" y="591">Numerator</text><text class="ft" x="158" y="591">int</text>
-<line class="sep" x1="30" y1="597" x2="324" y2="597"/>
+<line class="sep" x1="30" y1="597" x2="336" y2="597"/>
 <text class="fn" x="42" y="611">Denominator</text><text class="ft" x="158" y="611">int</text>
-<rect class="bx" x="360" y="489" width="280" height="136" rx="6"/>
-<path class="hd h4" d="M360 517 V495 a6 6 0 0 1 6 -6 H634 a6 6 0 0 1 6 6 V517 Z"/>
+<rect class="bx" x="360" y="489" width="288" height="136" rx="6"/>
+<path class="hd h4" d="M360 517 V495 a6 6 0 0 1 6 -6 H642 a6 6 0 0 1 6 6 V517 Z"/>
 <text class="ttl" x="372" y="508">resolution.StatusRoundCountChange</text>
 <text class="fn" x="372" y="531">Member</text><text class="ft" x="488" y="531">string</text>
-<line class="sep" x1="360" y1="537" x2="640" y2="537"/>
+<line class="sep" x1="360" y1="537" x2="648" y2="537"/>
 <text class="fn" x="372" y="551">ApplicationID</text><text class="ft" x="488" y="551">string</text>
-<line class="sep" x1="360" y1="557" x2="640" y2="557"/>
+<line class="sep" x1="360" y1="557" x2="648" y2="557"/>
 <text class="fn" x="372" y="571">CountName</text><text class="ft" x="488" y="571">string</text>
-<line class="sep" x1="360" y1="577" x2="640" y2="577"/>
+<line class="sep" x1="360" y1="577" x2="648" y2="577"/>
 <text class="fn" x="372" y="591">Rounds</text><text class="ft" x="488" y="591">int</text>
-<line class="sep" x1="360" y1="597" x2="640" y2="597"/>
+<line class="sep" x1="360" y1="597" x2="648" y2="597"/>
 <text class="fn" x="372" y="611">RoundDown</text><text class="ft" x="488" y="611">bool</text>
 <rect class="bx" x="676" y="489" width="243" height="116" rx="6"/>
 <path class="hd h4" d="M676 517 V495 a6 6 0 0 1 6 -6 H913 a6 6 0 0 1 6 6 V517 Z"/>

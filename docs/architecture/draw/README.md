@@ -19,7 +19,7 @@ The module's tests refuse a drawing that no longer matches the source or its com
 Edit its `.go` file, not the SVG. For real types, name the package directory relative to the toolkit root, the type, and the rows to draw in the order you want. Adjust the box or its name column if the layout check reports an overrun. For example values and note text, update the words in the drawing itself. Regenerate, open the SVG to check its layout, and commit the changed files.
 
 - A **type box** (the default) shows declared field types or interface method signatures. Specify row names, not their type text.
-- An **example box** (`exampleBox`) checks the type and row names but shows the `value` you supply for each row.
+- An **example box** (`exampleBox`) checks the type and row names but shows the `value` you supply for each row. Its header has a muted `values` tag to distinguish it from a type box.
 - A **constants box** (`constantsBox`) shows a named type and its underlying type, with the typed constants you list. It uses the values as written, leaving a value blank if the declaration inherits the previous expression in a `const` group.
 - A **note box** (`noteBox`) has free rows, a dashed outline, and an italic title. Its text is not checked against Go declarations.
 
