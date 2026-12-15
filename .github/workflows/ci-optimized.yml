@@ -72,15 +72,10 @@ jobs:
     - name: Detect changed modules
       id: detect
       run: |
-        # For main branch pushes, always run all
-        if [[ "${{ github.event_name }}" == "push" && "${{ github.ref }}" == "refs/heads/main" ]]; then
-          # The matrix of test-changed is evaluated even when its if is false;
-          # an unset modules output makes fromJson fail the whole job graph.
-          echo "modules=[]" >> $GITHUB_OUTPUT
-          echo "should_run_all=true" >> $GITHUB_OUTPUT
-          echo "Running all checks for main branch push"
-          exit 0
-        fi
+        # For ordinary pushes to main, recheck the modules the push changed.
+        # The PR already checked those modules; the merged result is worth
+        # checking again. Other modules pin fixed sibling versions, so merging
+        # a sibling's code cannot change their tests.
         
         # Manual recovery validates the selected main commit in full. Its
         # parent diff may contain only workflow files, not the missed module.
@@ -107,7 +102,14 @@ jobs:
         if [[ "${{ github.event_name }}" == "pull_request" ]]; then
           ALL_CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
         else
-          ALL_CHANGED=$(git diff --name-only HEAD^ HEAD)
+          # A push can contain several commits. Use its previous tip when it
+          # is a known ancestor; otherwise only the last commit is in scope.
+          BEFORE="${{ github.event.before }}"
+          if [[ -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] && git merge-base --is-ancestor "$BEFORE" "${{ github.sha }}" 2>/dev/null; then
+            ALL_CHANGED=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}")
+          else
+            ALL_CHANGED=$(git diff --name-only HEAD^ HEAD)
+          fi
         fi
 
         # Some files are not IN a module but change what checking a module
@@ -132,7 +134,9 @@ jobs:
           exit 0
         fi
 
-        CHANGED_FILES=$(echo "$ALL_CHANGED" | grep '\.go$' || true)
+        # A dependency pin or checksum can change what a module builds or
+        # verifies even if none of its Go source changed.
+        CHANGED_FILES=$(echo "$ALL_CHANGED" | grep -E '\.go$|(^|/)go\.(mod|sum)$' || true)
 
         # A test budget allowlist lives outside its module
         # (.github/testbudget/<module dir>.allow); a change to one checks
@@ -140,7 +144,7 @@ jobs:
         ALLOW_MODULES=$(echo "$ALL_CHANGED" | sed -n 's#^\.github/testbudget/\(.*\)\.allow$#\1#p')
         
         if [[ -z "$CHANGED_FILES" && -z "$ALLOW_MODULES" ]]; then
-          echo "No Go files changed"
+          echo "No Go source, module manifest, checksum, or test budget allowlist changed"
           echo "modules=[]" >> $GITHUB_OUTPUT
           echo "should_run_all=false" >> $GITHUB_OUTPUT
           exit 0
@@ -184,7 +188,7 @@ jobs:
         echo "Changed modules: $UNIQUE_MODULES"
         echo "Test jobs: $MATRIX"
 
-  # Run checks on changed modules only (for PRs)
+  # Check only the modules a PR or main push changed; untouched pins isolate the rest.
   test-changed:
     name: test-changed (${{ matrix.module }}${{ matrix.shard != 'all' && format(' {0}', matrix.shard) || '' }})
     needs: changes
@@ -310,7 +314,7 @@ jobs:
           exit 1
         fi
 
-  # Run all checks (for main branch or full-check label)
+  # Changes to shared checks can affect every module; full-check and manual dispatch opt in too.
   test-all:
     needs: changes
     if: needs.changes.outputs.should_run_all == 'true'
@@ -347,7 +351,8 @@ jobs:
           dir=$(dirname "$modfile")
           dir=${dir#./}
           echo "→ Testing $dir..."
-          (cd "$dir" && go test -race -json ./... \
+          # Match the per-test-binary timeout explained in test-changed.
+          (cd "$dir" && go test -race -json -timeout 25m ./... \
             | tee "$RUNNER_TEMP/test-json/${dir//\//__}.json" \
             | "$GITHUB_WORKSPACE/scripts/test-budget.sh" log) || exit 1
         done

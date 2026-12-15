@@ -92,6 +92,23 @@ make mod-tidy       # writes dependency changes in every module
 Use the writing targets (`fmt-all`, `mod-tidy`) deliberately and inspect the
 diff. A scoped change should not commit unrelated module churn.
 
+## What CI runs
+
+[CI Optimized](../../.github/workflows/ci-optimized.yml) checks changed Go
+modules on pull requests targeting `main` and pushes to `main`. A `.go` file,
+`go.mod`, or `go.sum` selects its nearest module; a change to a module's
+`.github/testbudget/` allowlist selects that module too. On a push, CI considers
+the whole push when its previous tip is available and is an ancestor, or just
+the last commit otherwise. Modules pin sibling versions, so CI rechecks the
+merged result without retesting unchanged modules. An ordinary docs-only change
+skips the module jobs; the repository-wide script checks still run.
+
+Changes to the lint config, the pinned linter version, workflows, the root
+`Makefile`, or `scripts/` check all modules on either event. A pull request
+with the `full-check` label or a manual dispatch from `main` also checks all
+modules. Both test jobs use the race detector and give each Go test binary
+25 minutes.
+
 ## D&D 5e integration tests
 
 From `rulebooks/dnd5e`:
@@ -123,9 +140,9 @@ evidence; do not bypass hooks or claim the target passed.
 The installed `.githooks/pre-commit` script is different from the Make target.
 It inspects staged `.go` files, discovers their owning modules, and runs
 formatting, `go mod tidy` and the linter on only those changed packages. It does
-not run tests; run them yourself with the commands on this page, and CI runs them
-on every pull request. `make pre-commit` is unchanged and remains the by-choice
-full check. With no staged Go files (for example, a documentation-
+not run tests; run them yourself with the commands on this page. See
+[what CI runs](#what-ci-runs) for module selection. `make pre-commit` remains
+the by-choice check for Core and Events. With no staged Go files (for example, a documentation-
 only commit), it exits successfully after reporting that fact.
 
 ## Formatting, dependency, and diff checks
