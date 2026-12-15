@@ -446,7 +446,7 @@ func (m *Manager) Where(ctx context.Context, in *WhereInput) (*WhereOutput, erro
 	return &WhereOutput{Position: at}, nil
 }
 
-// loadCurrent serves Where, View, Turn and Afford. Observer testimony, clocks
+// loadCurrent serves Where, View, Turn, Afford and Tables. Testimony, clocks
 // and the world journal are current pieces, not story entries. Never use it for a
 // write, a resident copy, or a projection that reads the story.
 func (m *Manager) loadCurrent(ctx context.Context, data *SessionData) (*encounter.Encounter, error) {
@@ -642,8 +642,8 @@ func (m *Manager) loadSessionData(ctx context.Context, sessionID string) (*Sessi
 
 // loadWorld fetches and reconstitutes the encounter a session points at.
 //
-// This full load is for reads only. Where, View, Turn and Afford reach it through
-// loadCurrent when the host lacks CurrentEncounterReader. No read drives a turn.
+// This full load is for reads only. It also backs loadCurrent when the host
+// lacks CurrentEncounterReader. No read drives a turn.
 func (m *Manager) loadWorld(ctx context.Context, data *SessionData) (*encounter.Encounter, error) {
 	// THIS SESSION'S OWN DRIVER, resolved here because this is where the read
 	// path's world is loaded — the read half of "once per verb, for the

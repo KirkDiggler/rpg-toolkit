@@ -61,9 +61,9 @@ creature's own authored table, rolled through this session's dice
 (rpg-project#465) — which holds nothing between turns and so belongs in the
 first. `TurnDrivers` remains for a host with a stateful driver of its own.
 
-**Position, observer views, turns and offers can load without story entries.** `NewManager` discovers
+**Current reads can load without story entries.** `NewManager` discovers
 `CurrentEncounterReader` on the encounter repository. Forward it through
-wrappers or `Where`, `View`, `Turn` and `Afford` use the full load.
+wrappers or `Where`, `View`, `Turn`, `Afford` and `Tables` use the full load.
 Current data is read-only; it cannot
 stand in for a save, a resident copy, or a story read.
 

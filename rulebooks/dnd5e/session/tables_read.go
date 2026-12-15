@@ -68,7 +68,7 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 	if err != nil {
 		return nil, fmt.Errorf("tables: %w", err)
 	}
-	enc, err := m.loadWorld(ctx, data)
+	enc, err := m.loadCurrent(ctx, data)
 	if err != nil {
 		return nil, fmt.Errorf("tables: %w", err)
 	}

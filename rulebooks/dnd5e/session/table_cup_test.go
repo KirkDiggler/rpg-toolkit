@@ -76,9 +76,14 @@ func TestATableReadHidesAnotherSeatsCup(t *testing.T) {
 	s.move("alice", session.TableMoveRoll)
 	ctx := context.Background()
 
+	reader := actionReader(t, s.sess, s.encs, s.chars)
 	seatOf := func(member, seat string) tableplay.HandSeatView {
-		out, err := s.mgr.Tables(ctx, &session.TablesInput{Session: "sess", Member: member})
+		in := &session.TablesInput{Session: "sess", Member: member}
+		full, err := s.mgr.Tables(ctx, in)
 		require.NoError(t, err)
+		out, err := reader.Tables(ctx, in)
+		require.NoError(t, err)
+		require.Equal(t, full, out, "including purses and offers for %s", member)
 		require.NotNil(t, out.Tables[0].Hand)
 		for _, hs := range out.Tables[0].Hand.Seats {
 			if hs.Member == seat {
