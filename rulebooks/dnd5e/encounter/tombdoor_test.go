@@ -80,7 +80,7 @@ func (s *TombDoorSuite) SetupTest() {
 				ID:    cryptDoor,
 				Edges: doorEdgesAcross(15, tombdoorRow),
 				State: encounter.DoorIsLocked(encounter.Lock{Approaches: []encounter.CheckApproach{
-					{Ability: "dex", Tool: "dnd5e:item:thieves-tools", DC: cryptDC}}}),
+					{Ability: "dex", Tool: "thieves-tools", DC: cryptDC}}}),
 			}},
 		},
 		Members: []encounter.MemberInput{
@@ -164,10 +164,10 @@ func (s *TombDoorSuite) TestTheLockedConnectorBlocksSightUntilItIsBeaten() {
 	failed, err := s.enc.Unlock(&encounter.UnlockInput{
 		Door: cryptDoor, Beaten: picksTheLock(missed, cryptDC), Actor: delve, Total: missed,
 		Calculation: lockpickCalculation(missed),
-		Applied:     encounter.CheckApproach{Ability: "dex", Tool: "dnd5e:item:thieves-tools", DC: cryptDC}})
+		Applied:     encounter.CheckApproach{Ability: "dex", Tool: "thieves-tools", DC: cryptDC}})
 	s.Require().NoError(err, "a failed check is an outcome, not an error")
 	s.False(failed.Beaten)
-	s.Equal([]encounter.CheckApproach{{Ability: "dex", Tool: "dnd5e:item:thieves-tools", DC: cryptDC}},
+	s.Equal([]encounter.CheckApproach{{Ability: "dex", Tool: "thieves-tools", DC: cryptDC}},
 		failed.Approaches, "and it reports the approaches it carries, for whoever narrates the near miss")
 	s.Equal(encounter.DoorLocked, failed.State, "still locked")
 	s.False(s.sees(delve, wight), "and still blind")
@@ -175,7 +175,7 @@ func (s *TombDoorSuite) TestTheLockedConnectorBlocksSightUntilItIsBeaten() {
 	beaten, err := s.enc.Unlock(&encounter.UnlockInput{
 		Door: cryptDoor, Beaten: picksTheLock(met, cryptDC), Actor: delve, Total: met,
 		Calculation: lockpickCalculation(met),
-		Applied:     encounter.CheckApproach{Ability: "dex", Tool: "dnd5e:item:thieves-tools", DC: cryptDC}})
+		Applied:     encounter.CheckApproach{Ability: "dex", Tool: "thieves-tools", DC: cryptDC}})
 	s.Require().NoError(err)
 	s.True(beaten.Beaten, "meeting the DC exactly beats it — a tie goes to the roller, per picksTheLock")
 	s.Equal(encounter.DoorOpen, beaten.State, "beaten means open, not merely unlocked")
@@ -257,7 +257,7 @@ func (s *TombDoorSuite) TestAnUnlockRefusesArithmeticThatCannotHaveHappened() {
 
 	_, err := s.enc.Unlock(&encounter.UnlockInput{
 		Door: cryptDoor, Beaten: true, Actor: delve, Total: cryptDC, Calculation: wrong,
-		Applied: encounter.CheckApproach{Ability: "dex", Tool: "dnd5e:item:thieves-tools", DC: cryptDC}})
+		Applied: encounter.CheckApproach{Ability: "dex", Tool: "thieves-tools", DC: cryptDC}})
 
 	s.Require().Error(err)
 	s.Contains(err.Error(), "calculation")
@@ -293,7 +293,7 @@ func (s *TombDoorSuite) TestTheDoorSurvivesASave() {
 		s.Require().Len(data.Doors, 1)
 		s.Equal(string(encounter.DoorLocked), data.Doors[0].State)
 		s.Require().NotNil(data.Doors[0].Lock)
-		s.Equal([]encounter.CheckApproachData{{Ability: "dex", Tool: "dnd5e:item:thieves-tools", DC: cryptDC}},
+		s.Equal([]encounter.CheckApproachData{{Ability: "dex", Tool: "thieves-tools", DC: cryptDC}},
 			data.Doors[0].Lock.Approaches, "carried verbatim; this module never looks inside any of it")
 
 		back := s.reload(data)
@@ -304,7 +304,7 @@ func (s *TombDoorSuite) TestTheDoorSurvivesASave() {
 
 	s.Run("and open, once it has been beaten", func() {
 		_, err := s.enc.Unlock(&encounter.UnlockInput{Door: cryptDoor, Beaten: picksTheLock(30, cryptDC),
-			Applied: encounter.CheckApproach{Ability: "dex", Tool: "dnd5e:item:thieves-tools", DC: cryptDC}})
+			Applied: encounter.CheckApproach{Ability: "dex", Tool: "thieves-tools", DC: cryptDC}})
 		s.Require().NoError(err)
 
 		data := s.enc.ToData()

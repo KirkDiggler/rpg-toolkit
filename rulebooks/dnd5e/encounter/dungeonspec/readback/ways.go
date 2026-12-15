@@ -204,10 +204,10 @@ func selfIn(text, name string) string {
 
 // lineHow is the opening of a line way's sentence after its subject: what
 // it rolls (or that it rolls nothing), what it needs, and its miss.
-func lineHow(o encounter.Option, f lineFacets) (lead, tail string) {
+func (b *builder) lineHow(o encounter.Option, f lineFacets) (lead, tail string) {
 	lead = "it rolls nothing"
 	if o.Checked() {
-		lead = "it rolls " + checkWords(o.Check)
+		lead = "it rolls " + b.checkWords(o.Check)
 	}
 	if f.offered != "" {
 		lead += "; it is " + f.offered
@@ -371,7 +371,7 @@ func (b *builder) secretWays(join Statement, joinWords, kind, id string, bars []
 	also := alsoBarred(bars, barHidden)
 	out := []Statement{wayStmt(KindWaySearch, join, barHidden, "search:"+cid, "concealments."+cid, fmt.Sprintf(
 		"A search with %s finds the secret %s, which hides %s, lifting the hidden bar of %s: until a member knows the "+
-			"secret, %s is not shown to them. A miss finds nothing.%s", checkWords(c.Checks), quote(cid), what, joinWords, what, also),
+			"secret, %s is not shown to them. A miss finds nothing.%s", b.checkWords(c.Checks), quote(cid), what, joinWords, what, also),
 		append([]Connection{{Kind: "concealment", ID: cid, Role: "by"}}, methodsOf(c.Checks)...)...)}
 	for i, in := range b.c.Intel {
 		if b.unqualify(string(in.Reveals.Concealment)) != cid {
@@ -423,13 +423,7 @@ func (b *builder) lockWays(join Statement, joinWords, door string, bars []string
 			slug += "+" + a.Tool
 		}
 		conns := append([]Connection{{Kind: "door", ID: door, Role: "by"}}, methodsOf(lock.Approaches[i:i+1])...)
-		words := checkWordsLabelled([]encounter.CheckApproach{a}, b.keyLabel)
-		// A ROLLED WAY THAT NEEDS A THING CARRIED (rpg-project#1812) says the thing
-		// in hand and connects the prop, as a key way does.
-		if a.Needs != "" {
-			slug += "+needs:" + a.Needs
-			conns = append(conns, Connection{Kind: "prop", ID: a.Needs, Role: "by"})
-		}
+		words := checkWordsLabelled([]encounter.CheckApproach{a}, b.keyLabel, b.toolName)
 		out = append(out, wayStmt(KindWayLock, join, barLock, slug, "room.room.doorBindings."+door, fmt.Sprintf(
 			"The door %s starts locked; beating its lock with %s opens it, lifting the lock bar of %s. A miss leaves the "+
 				"door locked.%s", quote(door), words, joinWords, alsoBarred(bars, barLock)),
@@ -754,7 +748,7 @@ func (b *builder) lineHoldWay(join Statement, joinWords string, site lineSite, h
 		cs = append(cs, ucs...)
 	}
 	f := ctx.facets(site.path, short)
-	lead, tail := lineHow(o, f)
+	lead, tail := b.lineHow(o, f)
 	kind, verb := KindWayLine, "lifts the holders' bar of"
 	if len(still) > 0 {
 		kind, verb = KindWayPartial, "helps past the holders of"
@@ -922,7 +916,7 @@ func (b *builder) relocateWay(join Statement, joinWords, kind, id string, ctx *w
 		}
 	}
 	f := ctx.facets(linePath, short)
-	lead, tail := lineHow(o, f)
+	lead, tail := b.lineHow(o, f)
 	cs := []Connection{{Kind: "line", ID: wayLineID(id, o.ID), Role: "by"}, {Kind: kind, ID: id, Role: "by"}}
 	if o.Checked() {
 		cs = append(cs, methodsOf(o.Check)...)

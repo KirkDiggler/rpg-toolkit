@@ -1079,9 +1079,6 @@ func validateOptions(options []Option) error {
 			if a.Key != "" {
 				return fmt.Errorf("option %q lists a key way: a key is a way through a door's lock only", o.ID)
 			}
-			if a.Needs != "" {
-				return fmt.Errorf("option %q lists a way that needs a thing: a thing needed is a way through a door's lock only", o.ID)
-			}
 			if a.Ability == "" {
 				return fmt.Errorf("option %q has an approach that rolls nothing", o.ID)
 			}

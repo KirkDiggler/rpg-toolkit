@@ -97,7 +97,7 @@ func (b *builder) lineStatementsAt(opts []encounter.Option, paths []string, t li
 			}
 			out = append(out, b.fstmt(KindLineCheck, t.about, p+".check", fmt.Sprintf(
 				"To win %s, the speaker rolls %s; beating the DC wins the line and missing it misses. %s",
-				line, checkWords(o.Check), waits), foldInfo{text: "rolls " + strings.ReplaceAll(checkWords(o.Check), " against ", " vs "), line: heading}))
+				line, b.checkWords(o.Check), waits), foldInfo{text: "rolls " + strings.ReplaceAll(b.checkWords(o.Check), " against ", " vs "), line: heading}))
 		}
 		ctx := lineContext{me: "the speaker", other: t.name, about: encounter.WhoTheSpeaker, whose: t.spokenTo()}
 		fctx := lineContext{me: "the speaker", other: "{self}"}

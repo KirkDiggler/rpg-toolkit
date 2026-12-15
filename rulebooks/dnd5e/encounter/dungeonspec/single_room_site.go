@@ -332,6 +332,7 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	// themselves stay reported once, where they always were, further down.
 	g.statusIDs = statusesDeclared(s.Statuses, s.conditions, func(string, string) {})
 	g.conditions = s.conditions
+	g.tools = s.tools
 	for _, id := range sortedKeys(s.BehaviorDefinitions) {
 		for _, key := range sortedKeys(s.BehaviorDefinitions[id].table) {
 			for i, row := range s.BehaviorDefinitions[id].table[key] {

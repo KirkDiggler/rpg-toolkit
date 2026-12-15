@@ -117,7 +117,7 @@ type CheckApproach struct {
 	Ability string
 
 	// Tool is the opaque tool proficiency ref that applies (a toolkit item
-	// ref like "dnd5e:item:thieves-tools"), or empty. Never inspected here.
+	// ref like "thieves-tools"), or empty. Never inspected here.
 	Tool string
 
 	// DC is this route's authored difficulty, reported to whoever does the
@@ -134,13 +134,6 @@ type CheckApproach struct {
 	// host reads it and TELLS [Encounter.Unlock] the door was opened by this
 	// way, as it tells it a roll's verdict. Only a door's lock may list one.
 	Key string `json:"Key,omitzero"`
-
-	// Needs is, when set, the id of a holdable prop the one rolling must HOLD
-	// to try this way at all (rpg-project#1812): a lock picked needs the picks.
-	// It is a ROLLED way still: it names an ability and a dc. A key way names
-	// none. Who holds what is the scene's own holding ([Encounter.heldPropsOf]),
-	// so no sheet is read. Nothing is used up. Only a door's lock may list one.
-	Needs string `json:"Needs,omitzero"`
 }
 
 // Lock is what it takes to beat a locked door: facts this module carries
@@ -530,22 +523,6 @@ func validateDoorInputs(f *field, doors []DoorInput) error {
 						d.ID, key, ErrBadDoor)
 				}
 			}
-			// A NEEDED THING IS A HELD THING TOO (rpg-project#1812): a rolled way's
-			// Needs names a holdable prop of this field, or the way is shut for ever.
-			for _, way := range lock.Checks() {
-				if way.Needs == "" {
-					continue
-				}
-				id := PropID(way.Needs)
-				switch {
-				case f.propIndexOf(id) < 0 && f.placedIndexOf(id) < 0:
-					return fmt.Errorf("door %q needs %q, which names no prop of this field: a thing needed is a prop a member holds: %w",
-						d.ID, way.Needs, ErrBadDoor)
-				case !f.holdable[id]:
-					return fmt.Errorf("door %q needs %q, which nobody can pick up: a thing needed is a prop a member holds: %w",
-						d.ID, way.Needs, ErrBadDoor)
-				}
-			}
 		}
 		for _, raw := range d.Edges {
 			edge := normalizeDoorEdge(raw)
@@ -657,10 +634,6 @@ func validateCheck(id DoorID, empty string, approaches []CheckApproach) error {
 			}
 			if keys[a.Key] {
 				return fmt.Errorf("door %q lists the key %q twice: a key is one way through: %w", id, a.Key, ErrBadDoor)
-			}
-			if a.Needs != "" {
-				return fmt.Errorf("door %q lists the key %q with a thing needed: a key way is the thing held, and needs nothing more: %w",
-					id, a.Key, ErrBadDoor)
 			}
 			keys[a.Key] = true
 			continue

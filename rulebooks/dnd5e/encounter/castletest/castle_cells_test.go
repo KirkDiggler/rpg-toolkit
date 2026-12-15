@@ -26,7 +26,7 @@ const (
 )
 
 // cellsPick is the cell door's one authored route, as the file writes it.
-var cellsPick = encounter.CheckApproach{Ability: "dex", Tool: "dnd5e:item:thieves-tools", DC: 13}
+var cellsPick = encounter.CheckApproach{Ability: "dex", Tool: "thieves-tools", DC: 13}
 
 // TestTheCellDoorCompilesItsFact: the attached door lowers with the fact,
 // and the ending is the file's own.

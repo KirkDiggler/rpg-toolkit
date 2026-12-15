@@ -963,7 +963,7 @@ type DoorSpec struct {
 //
 //	doorBindings:
 //	  cell-door:
-//	    locked: [{ ability: dex, tool: dnd5e:item:thieves-tools, dc: 13 }]
+//	    locked: [{ ability: dex, tool: thieves-tools, dc: 13 }]
 //	    opened: { fact: cells-opened }
 //
 // A DOOR IS A SOURCE, the way a record's `reveals` is: when it opens — by
@@ -1097,8 +1097,10 @@ type ApproachSpec struct {
 	// inspected here.
 	Ability string `yaml:"ability"`
 
-	// Tool is the opaque item ref for a named tool, e.g.
-	// "dnd5e:item:thieves-tools". Optional: empty means the approach names
+	// Tool is a tool of the rulebook by its own id, e.g. "thieves-tools", or an
+	// item this site declares under customItems (rpg-project#1821). Judged when
+	// the host hands the rulebook's tool names in ([ToolNames]); with none, any
+	// name is accepted as written. Optional: empty means the approach names
 	// none — the reference tomb's lock does not.
 	Tool string `yaml:"tool,omitempty"`
 
@@ -1114,18 +1116,9 @@ type ApproachSpec struct {
 	// a door's `concealed` take rolls.
 	//
 	//	locked:
-	//	  - { ability: dex, tool: dnd5e:item:thieves-tools, dc: 13 }
+	//	  - { ability: dex, tool: thieves-tools, dc: 13 }
 	//	  - { key: servant-key }
 	Key string `yaml:"key,omitempty"`
-
-	// Needs is the id of a holdable prop of the site the one rolling must HOLD
-	// to try this way at all (rpg-project#1812): a lock picked needs the picks.
-	// A ROLLED way still, so it names an ability and a dc, and it is never
-	// beside a `key:`. Nothing is used up. Only a door's `locked` may list one.
-	//
-	//	locked:
-	//	  - { ability: dex, dc: 13, needs: lockpicks }
-	Needs string `yaml:"needs,omitempty"`
 }
 
 // The one key [PlaceSpec.On] accepts, spelled as the composition spells it

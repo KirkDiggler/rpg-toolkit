@@ -193,7 +193,7 @@ func (b *builder) doorStatement(id string) Statement {
 	}
 	s := fmt.Sprintf("The door %s starts %s", quote(id), door.State.Kind())
 	if lock, ok := door.State.Lock(); ok {
-		s += "; opening it takes " + lockWords(lock, b.keyLabel)
+		s += "; opening it takes " + lockWords(lock, b.keyLabel, b.toolName)
 	}
 	var conns []Connection
 	if door.Opened != "" {
@@ -249,7 +249,7 @@ func (b *builder) concealmentStatement(c encounter.ConcealmentInput) Statement {
 	s := fmt.Sprintf("The secret %s hides %s. A search finds it on %s. Until a member knows it — found, told, read in a "+
 		"record, or by seeing someone use something it hides — what it hides is not shown to them, and a hidden thing's "+
 		"lines cannot be said by them.",
-		quote(id), joinAnd(hides), checkWords(c.Checks))
+		quote(id), joinAnd(hides), b.checkWords(c.Checks))
 	// WHAT IT HIDES, connected (rpg-project#973): the doors and props by
 	// id; cells have none and are said in the sentence.
 	var hc []Connection

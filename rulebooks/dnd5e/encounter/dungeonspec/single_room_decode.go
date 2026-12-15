@@ -172,6 +172,7 @@ func DecodeSingleRoom(in SingleRoomDecodeInput) (*SingleRoomDecodeResult, error)
 	// `use:` entry in a copy of the carriers' lists, so the decoded spec
 	// hands back each list as written.
 	spec.conditions = in.Conditions
+	spec.tools = in.Tools
 	_, errs := validateSingleRoom(withOwnLines(&spec))
 	errs = append(errs, sourceShapeErrors(&root)...)
 	if len(errs) > 0 {

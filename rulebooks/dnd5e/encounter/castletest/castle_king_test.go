@@ -483,7 +483,7 @@ func (s *kingScene) outOfTheKitchen() {
 
 // kitchenDoorPick is the kitchen door's thieves'-tools route, as the file
 // authors it.
-var kitchenDoorPick = encounter.CheckApproach{Ability: "dex", Tool: "dnd5e:item:thieves-tools", DC: 13}
+var kitchenDoorPick = encounter.CheckApproach{Ability: "dex", Tool: "thieves-tools", DC: 13}
 
 // kitchenDoorForce is the kitchen door's Strength route, as the file authors
 // it: a beaten one is a door broken in, and it crashes.

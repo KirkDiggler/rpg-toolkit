@@ -284,12 +284,12 @@ func (s *CompileSuite) TestADoorIsMintedUnderTheDungeonsKeyInItsAuthoredState() 
 // an attempt would take, or what any of the words mean.
 func (s *CompileSuite) TestALockMayListSeveralApproaches() {
 	c := s.load(s.tombWith("locked: [{ ability: dex, dc: 12 }]",
-		`locked: [{ ability: str, dc: 15 }, { ability: dex, tool: "dnd5e:item:thieves-tools", dc: 12 }]`))
+		`locked: [{ ability: str, dc: 15 }, { ability: dex, tool: "thieves-tools", dc: 12 }]`))
 	lock, ok := c.Field.Doors[1].State.Lock()
 	s.Require().True(ok)
 	s.Equal(encounter.Lock{Approaches: []encounter.CheckApproach{
 		{Ability: "str", DC: 15},
-		{Ability: "dex", Tool: "dnd5e:item:thieves-tools", DC: 12},
+		{Ability: "dex", Tool: "thieves-tools", DC: 12},
 	}}, lock, "forcing the door and picking its lock need not cost the same")
 }
 
