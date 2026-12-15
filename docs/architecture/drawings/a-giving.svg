@@ -70,7 +70,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <polygon class="f4" points="840,766 833,762 833,770"/>
 <rect class="bx" x="30" y="70" width="300" height="116" rx="6"/>
 <path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H324 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl" x="42" y="89">LinkedCondition</text>
+<text class="ttl" x="42" y="89">conditions.LinkedCondition</text>
 <text class="fn" x="42" y="112">member</text><text class="ft" x="142" y="112">string</text>
 <line class="sep" x1="30" y1="118" x2="330" y2="118"/>
 <text class="fn" x="42" y="132">application</text><text class="ft" x="142" y="132">string</text>
@@ -80,7 +80,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="42" y="172">bindings</text><text class="ft" x="142" y="172">LinkedBindings</text>
 <rect class="bx" x="390" y="70" width="320" height="76" rx="6"/>
 <path class="hd h1" d="M390 98 V76 a6 6 0 0 1 6 -6 H704 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl" x="402" y="89">LinkedRole string</text>
+<text class="ttl" x="402" y="89">conditions.LinkedRole string</text>
 <text class="fn" x="402" y="112">LinkedCoordinator</text><text class="ft" x="544" y="112">&#34;coordinator&#34;</text>
 <line class="sep" x1="390" y1="118" x2="710" y2="118"/>
 <text class="fn" x="402" y="132">LinkedRecipient</text><text class="ft" x="544" y="132">&#34;recipient&#34;</text>
@@ -96,7 +96,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="782" y="172">Kept by giver</text><text class="ft" x="902" y="172">coordinator on giver, benefits on receivers</text>
 <rect class="bx" x="30" y="280" width="325" height="116" rx="6"/>
 <path class="hd h3" d="M30 308 V286 a6 6 0 0 1 6 -6 H349 a6 6 0 0 1 6 6 V308 Z"/>
-<text class="ttl" x="42" y="299">CompileOutput</text>
+<text class="ttl" x="42" y="299">status.CompileOutput</text>
 <text class="fn" x="42" y="322">KeptByGiver</text><text class="ft" x="150" y="322">bool</text>
 <line class="sep" x1="30" y1="328" x2="355" y2="328"/>
 <text class="fn" x="42" y="342">Again</text><text class="ft" x="150" y="342">Again</text>
@@ -114,7 +114,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="412" y="362">Save</text><text class="ft" x="512" y="362">land it before the next ask</text>
 <rect class="bx" x="829" y="280" width="401" height="56" rx="6"/>
 <path class="hd h3" d="M829 308 V286 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V308 Z"/>
-<text class="ttl" x="841" y="299">ConditionHoldingProvider</text>
+<text class="ttl" x="841" y="299">events.ConditionHoldingProvider</text>
 <text class="fn" x="841" y="322">IsHeldByHolder</text><text class="ft" x="996" y="322">() bool</text>
 <rect class="bx note" x="829" y="353" width="401" height="76" rx="6"/>
 <path class="hd h3" d="M829 381 V359 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V381 Z"/>
@@ -124,7 +124,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="841" y="415">Coordinator</text><text class="ft" x="946" y="415">keeps; does not count as holding</text>
 <rect class="bx" x="30" y="525" width="303" height="136" rx="6"/>
 <path class="hd h5" d="M30 553 V531 a6 6 0 0 1 6 -6 H327 a6 6 0 0 1 6 6 V553 Z"/>
-<text class="ttl" x="42" y="544">GiveStatusInput</text>
+<text class="ttl" x="42" y="544">resolution.GiveStatusInput</text>
 <text class="fn" x="42" y="567">Member</text><text class="ft" x="154" y="567">string</text>
 <line class="sep" x1="30" y1="573" x2="333" y2="573"/>
 <text class="fn" x="42" y="587">Members</text><text class="ft" x="154" y="587">[]string</text>
@@ -136,7 +136,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="42" y="647">Again</text><text class="ft" x="154" y="647">status.Again</text>
 <rect class="bx" x="375" y="525" width="385" height="96" rx="6"/>
 <path class="hd h5" d="M375 553 V531 a6 6 0 0 1 6 -6 H754 a6 6 0 0 1 6 6 V553 Z"/>
-<text class="ttl" x="387" y="544">GiveStatusOutput</text>
+<text class="ttl" x="387" y="544">resolution.GiveStatusOutput</text>
 <text class="fn" x="387" y="567">Receivers</text><text class="ft" x="490" y="567">[]GiveStatusReceiverOutcome</text>
 <line class="sep" x1="375" y1="573" x2="760" y2="573"/>
 <text class="fn" x="387" y="587">Effects</text><text class="ft" x="490" y="587">[]ImposedEffect</text>
@@ -144,7 +144,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="387" y="607">Resolved</text><text class="ft" x="490" y="607">*Output</text>
 <rect class="bx" x="804" y="525" width="426" height="136" rx="6"/>
 <path class="hd h5" d="M804 553 V531 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V553 Z"/>
-<text class="ttl" x="816" y="544">GiveStatusReceiverOutcome</text>
+<text class="ttl" x="816" y="544">resolution.GiveStatusReceiverOutcome</text>
 <text class="fn" x="816" y="567">Member</text><text class="ft" x="975" y="567">string</text>
 <line class="sep" x1="804" y1="573" x2="1230" y2="573"/>
 <text class="fn" x="816" y="587">Address</text><text class="ft" x="975" y="587">dnd5eEvents.ConditionAddress</text>
@@ -174,7 +174,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="430" y="854">Timer</text><text class="ft" x="528" y="854">arms again when specified</text>
 <rect class="bx" x="840" y="752" width="390" height="116" rx="6"/>
 <path class="hd h2" d="M840 780 V758 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V780 Z"/>
-<text class="ttl" x="852" y="771">ArmStatusLapseInput</text>
+<text class="ttl" x="852" y="771">encounter.ArmStatusLapseInput</text>
 <text class="fn" x="852" y="794">Member</text><text class="ft" x="958" y="794">MemberID</text>
 <line class="sep" x1="840" y1="800" x2="1230" y2="800"/>
 <text class="fn" x="852" y="814">Status</text><text class="ft" x="958" y="814">string</text>

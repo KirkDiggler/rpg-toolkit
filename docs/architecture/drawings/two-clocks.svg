@@ -67,7 +67,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="elab c4" x="677" y="632">When due, the session sends a Lapse for the count that expired.</text>
 <rect class="bx" x="30" y="70" width="273" height="76" rx="6"/>
 <path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H297 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl" x="42" y="89">TurnEndEvent</text>
+<text class="ttl" x="42" y="89">events.TurnEndEvent</text>
 <text class="fn" x="42" y="112">SubjectID</text><text class="ft" x="132" y="112">string</text>
 <line class="sep" x1="30" y1="118" x2="303" y2="118"/>
 <text class="fn" x="42" y="132">Round</text><text class="ft" x="132" y="132">int</text>
@@ -90,7 +90,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="802" y="152">Rest</text><text class="ft" x="902" y="152">can cross a deadline in one jump</text>
 <rect class="bx" x="30" y="262" width="250" height="116" rx="6"/>
 <path class="hd h3" d="M30 290 V268 a6 6 0 0 1 6 -6 H274 a6 6 0 0 1 6 6 V290 Z"/>
-<text class="ttl" x="42" y="281">ArmStatusLapseInput</text>
+<text class="ttl" x="42" y="281">encounter.ArmStatusLapseInput</text>
 <text class="fn" x="42" y="304">Member</text><text class="ft" x="142" y="304">MemberID</text>
 <line class="sep" x1="30" y1="310" x2="280" y2="310"/>
 <text class="fn" x="42" y="324">Application</text><text class="ft" x="142" y="324">string</text>
@@ -100,7 +100,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="42" y="364">Rounds</text><text class="ft" x="142" y="364">int</text>
 <rect class="bx" x="317" y="262" width="260" height="116" rx="6"/>
 <path class="hd h3" d="M317 290 V268 a6 6 0 0 1 6 -6 H571 a6 6 0 0 1 6 6 V290 Z"/>
-<text class="ttl" x="329" y="281">StatusLapseData</text>
+<text class="ttl" x="329" y="281">encounter.StatusLapseData</text>
 <text class="fn" x="329" y="304">Member</text><text class="ft" x="431" y="304">MemberID</text>
 <line class="sep" x1="317" y1="310" x2="577" y2="310"/>
 <text class="fn" x="329" y="324">Application</text><text class="ft" x="431" y="324">string</text>
@@ -110,7 +110,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="329" y="364">At</text><text class="ft" x="431" y="364">uint64</text>
 <rect class="bx" x="617" y="262" width="282" height="136" rx="6"/>
 <path class="hd h3" d="M617 290 V268 a6 6 0 0 1 6 -6 H893 a6 6 0 0 1 6 6 V290 Z"/>
-<text class="ttl" x="629" y="281">ScaleStatusLapseInput</text>
+<text class="ttl" x="629" y="281">encounter.ScaleStatusLapseInput</text>
 <text class="fn" x="629" y="304">Application</text><text class="ft" x="733" y="304">string</text>
 <line class="sep" x1="617" y1="310" x2="899" y2="310"/>
 <text class="fn" x="629" y="324">Count</text><text class="ft" x="733" y="324">string</text>
@@ -122,13 +122,13 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="629" y="384">Cause</text><text class="ft" x="733" y="384">string</text>
 <rect class="bx" x="936" y="262" width="294" height="76" rx="6"/>
 <path class="hd h3" d="M936 290 V268 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V290 Z"/>
-<text class="ttl" x="948" y="281">ScaleStatusLapseOutput</text>
+<text class="ttl" x="948" y="281">encounter.ScaleStatusLapseOutput</text>
 <text class="fn" x="948" y="304">Found</text><text class="ft" x="1044" y="304">bool</text>
 <line class="sep" x1="936" y1="310" x2="1230" y2="310"/>
 <text class="fn" x="948" y="324">RoundsLeft</text><text class="ft" x="1044" y="324">uint64</text>
 <rect class="bx" x="30" y="489" width="294" height="136" rx="6"/>
 <path class="hd h4" d="M30 517 V495 a6 6 0 0 1 6 -6 H318 a6 6 0 0 1 6 6 V517 Z"/>
-<text class="ttl" x="42" y="508">StatusRoundCountChangedEvent</text>
+<text class="ttl" x="42" y="508">events.StatusRoundCountChangedEvent</text>
 <text class="fn" x="42" y="531">ApplicationID</text><text class="ft" x="158" y="531">string</text>
 <line class="sep" x1="30" y1="537" x2="324" y2="537"/>
 <text class="fn" x="42" y="551">CountName</text><text class="ft" x="158" y="551">string</text>
@@ -140,7 +140,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="42" y="611">Denominator</text><text class="ft" x="158" y="611">int</text>
 <rect class="bx" x="360" y="489" width="280" height="136" rx="6"/>
 <path class="hd h4" d="M360 517 V495 a6 6 0 0 1 6 -6 H634 a6 6 0 0 1 6 6 V517 Z"/>
-<text class="ttl" x="372" y="508">StatusRoundCountChange</text>
+<text class="ttl" x="372" y="508">resolution.StatusRoundCountChange</text>
 <text class="fn" x="372" y="531">Member</text><text class="ft" x="488" y="531">string</text>
 <line class="sep" x1="360" y1="537" x2="640" y2="537"/>
 <text class="fn" x="372" y="551">ApplicationID</text><text class="ft" x="488" y="551">string</text>
@@ -152,7 +152,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="372" y="611">RoundDown</text><text class="ft" x="488" y="611">bool</text>
 <rect class="bx" x="676" y="489" width="243" height="116" rx="6"/>
 <path class="hd h4" d="M676 517 V495 a6 6 0 0 1 6 -6 H913 a6 6 0 0 1 6 6 V517 Z"/>
-<text class="ttl" x="688" y="508">Lapse</text>
+<text class="ttl" x="688" y="508">resolution.Lapse</text>
 <text class="fn" x="688" y="531">Member</text><text class="ft" x="803" y="531">string</text>
 <line class="sep" x1="676" y1="537" x2="919" y2="537"/>
 <text class="fn" x="688" y="551">ApplicationID</text><text class="ft" x="803" y="551">string</text>
@@ -162,7 +162,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="688" y="591">Cause</text><text class="ft" x="803" y="591">string</text>
 <rect class="bx" x="956" y="489" width="274" height="116" rx="6"/>
 <path class="hd h4" d="M956 517 V495 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V517 Z"/>
-<text class="ttl" x="968" y="508">StatusLapsedEvent</text>
+<text class="ttl" x="968" y="508">events.StatusLapsedEvent</text>
 <text class="fn" x="968" y="531">SubjectID</text><text class="ft" x="1083" y="531">string</text>
 <line class="sep" x1="956" y1="537" x2="1230" y2="537"/>
 <text class="fn" x="968" y="551">ApplicationID</text><text class="ft" x="1083" y="551">string</text>

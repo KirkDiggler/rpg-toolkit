@@ -77,7 +77,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="elab c4" x="661" y="605">then the binding ends its receivers.</text>
 <rect class="bx" x="30" y="70" width="252" height="136" rx="6"/>
 <path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H276 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl" x="42" y="89">Recipe</text>
+<text class="ttl" x="42" y="89">machine.Recipe</text>
 <text class="fn" x="42" y="112">Ref</text><text class="ft" x="122" y="112">input Ref</text>
 <line class="sep" x1="30" y1="118" x2="282" y2="118"/>
 <text class="fn" x="42" y="132">Initial</text><text class="ft" x="122" y="132">active</text>
@@ -101,7 +101,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="342" y="309">Terminal</text><text class="ft" x="442" y="309">true</text>
 <rect class="bx" x="640" y="70" width="270" height="116" rx="6"/>
 <path class="hd h2" d="M640 98 V76 a6 6 0 0 1 6 -6 H904 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl" x="652" y="89">Output</text>
+<text class="ttl" x="652" y="89">effects.Output</text>
 <text class="fn" x="652" y="112">Kind</text><text class="ft" x="716" y="112">concentration</text>
 <line class="sep" x1="640" y1="118" x2="910" y2="118"/>
 <text class="fn" x="652" y="132">Params</text><text class="ft" x="716" y="132">owner; optional ability</text>
@@ -111,7 +111,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="652" y="172">Amount</text><text class="ft" x="716" y="172">none</text>
 <rect class="bx" x="640" y="204" width="270" height="156" rx="6"/>
 <path class="hd h1" d="M640 232 V210 a6 6 0 0 1 6 -6 H904 a6 6 0 0 1 6 6 V232 Z"/>
-<text class="ttl" x="652" y="223">Transition</text>
+<text class="ttl" x="652" y="223">machine.Transition</text>
 <text class="fn" x="652" y="246">On</text><text class="ft" x="716" y="246">dropped_to_zero</text>
 <line class="sep" x1="640" y1="252" x2="910" y2="252"/>
 <text class="fn" x="652" y="266">About</text><text class="ft" x="716" y="266">holder</text>
@@ -140,7 +140,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="968" y="212">Adds</text><text class="ft" x="1033" y="212">a FollowUp</text>
 <rect class="bx" x="30" y="450" width="245" height="116" rx="6"/>
 <path class="hd h4" d="M30 478 V456 a6 6 0 0 1 6 -6 H269 a6 6 0 0 1 6 6 V478 Z"/>
-<text class="ttl" x="42" y="469">DamageTakenEvent</text>
+<text class="ttl" x="42" y="469">events.DamageTakenEvent</text>
 <text class="fn" x="42" y="492">MemberID</text><text class="ft" x="148" y="492">holder ID</text>
 <line class="sep" x1="30" y1="498" x2="275" y2="498"/>
 <text class="fn" x="42" y="512">Amount</text><text class="ft" x="148" y="512">6</text>
@@ -150,7 +150,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="42" y="552">FollowUps</text><text class="ft" x="148" y="552">empty at publish</text>
 <rect class="bx" x="315" y="450" width="290" height="136" rx="6"/>
 <path class="hd h4" d="M315 478 V456 a6 6 0 0 1 6 -6 H599 a6 6 0 0 1 6 6 V478 Z"/>
-<text class="ttl" x="327" y="469">FollowUp</text>
+<text class="ttl" x="327" y="469">events.FollowUp</text>
 <text class="fn" x="327" y="492">SaverID</text><text class="ft" x="411" y="492">holder ID</text>
 <line class="sep" x1="315" y1="498" x2="605" y2="498"/>
 <text class="fn" x="327" y="512">Ability</text><text class="ft" x="411" y="512">CON (default)</text>
@@ -162,7 +162,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="327" y="572">OnFailure</text><text class="ft" x="411" y="572">owner; reason damage</text>
 <rect class="bx" x="645" y="450" width="282" height="96" rx="6"/>
 <path class="hd h4" d="M645 478 V456 a6 6 0 0 1 6 -6 H921 a6 6 0 0 1 6 6 V478 Z"/>
-<text class="ttl" x="657" y="469">ConditionRemovedEvent</text>
+<text class="ttl" x="657" y="469">events.ConditionRemovedEvent</text>
 <text class="fn" x="657" y="492">MemberID</text><text class="ft" x="756" y="492">keeper</text>
 <line class="sep" x1="645" y1="498" x2="927" y2="498"/>
 <text class="fn" x="657" y="512">ConditionRef</text><text class="ft" x="756" y="512">owner&#39;s ref</text>
@@ -171,7 +171,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <circle class="flagc" cx="913" cy="528" r="8.5"/><text class="flagt" x="913" y="532">2</text>
 <rect class="bx" x="965" y="450" width="265" height="116" rx="6"/>
 <path class="hd h4" d="M965 478 V456 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V478 Z"/>
-<text class="ttl" x="977" y="469">FollowUpOutcome</text>
+<text class="ttl" x="977" y="469">resolution.FollowUpOutcome</text>
 <text class="fn" x="977" y="492">SaverID</text><text class="ft" x="1051" y="492">string</text>
 <line class="sep" x1="965" y1="498" x2="1230" y2="498"/>
 <text class="fn" x="977" y="512">Ability</text><text class="ft" x="1051" y="512">abilities.Ability</text>

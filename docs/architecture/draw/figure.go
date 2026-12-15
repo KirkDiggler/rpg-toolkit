@@ -5,6 +5,10 @@ import (
 	"fmt"
 	"html"
 	"io/fs"
+	"path"
+	"slices"
+	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -52,10 +56,10 @@ type row struct {
 }
 
 func (b box) label() string {
-	if b.title != "" {
+	if b.title != "" || b.kind == noteBox {
 		return b.title
 	}
-	return b.ref.name
+	return path.Base(b.ref.dir) + "." + b.ref.name
 }
 
 func (b box) height() int    { return headerSize + len(b.rows)*rowHeight + 8 }
@@ -65,6 +69,14 @@ func (b *box) resolve(repo fs.FS) error {
 	if b.kind == noteBox {
 		return nil
 	}
+	if b.title != "" {
+		words := strings.FieldsFunc(b.title, func(r rune) bool {
+			return r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r)
+		})
+		if !slices.Contains(words, b.ref.name) {
+			return fmt.Errorf("title must contain the type name %q", b.ref.name)
+		}
+	}
 	var fields []sourceField
 	var err error
 	kind := "field"
@@ -72,8 +84,8 @@ func (b *box) resolve(repo fs.FS) error {
 		kind = "constant"
 		var underlying string
 		underlying, fields, err = b.ref.readConstants(repo)
-		if err == nil {
-			b.title = b.ref.name + " " + underlying
+		if err == nil && b.title == "" {
+			b.title = b.label() + " " + underlying
 		}
 	} else {
 		fields, err = b.ref.read(repo)

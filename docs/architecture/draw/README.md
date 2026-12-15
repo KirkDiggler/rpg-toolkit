@@ -23,6 +23,8 @@ Edit its `.go` file, not the SVG. For real types, name the package directory rel
 - A **constants box** (`constantsBox`) shows a named type and its underlying type, with the typed constants you list. It uses the values as written, leaving a value blank if the declaration inherits the previous expression in a `const` group.
 - A **note box** (`noteBox`) has free rows, a dashed outline, and an italic title. Its text is not checked against Go declarations.
 
+Code-backed box titles default to `package.Type`, using the last element of the source directory as the package. A constants box also shows the underlying type in its default title. If you supply a custom title, it must contain the type's name.
+
 ## What a line means
 
 A line leaving a field row means that field holds or names the shape at the other end; check that relationship against the source. A line between whole boxes leaves from the title bar: use slate (`e4`/`f4`, tone `"4"`) for what happens next, or a labeled dashed line for a relationship that is not a sequence. Explain each line style used in the drawing's key.
@@ -32,5 +34,5 @@ A line leaving a field row means that field holds or names the shape at the othe
 `go -C docs/architecture/draw run . -check` writes nothing. It renders each drawing in memory and compares the bytes to the file in [`../drawings/`](../drawings/). `go -C docs/architecture/draw test ./...` runs the same check. For example, changing the drawing's `States` row to `MissingStates` produces:
 
 ```text
-drawing machine-types, box Recipe: type mechanics/effects/machine.Recipe has no field "MissingStates"; current fields: Ref, Stacks, Initial, Bag, Trackers, States; edit docs/architecture/draw/machine_types.go, then run go -C docs/architecture/draw run .
+drawing machine-types, box machine.Recipe: type mechanics/effects/machine.Recipe has no field "MissingStates"; current fields: Ref, Stacks, Initial, Bag, Trackers, States; edit docs/architecture/draw/machine_types.go, then run go -C docs/architecture/draw run .
 ```

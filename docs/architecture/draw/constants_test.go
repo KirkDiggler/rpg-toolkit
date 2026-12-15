@@ -22,8 +22,8 @@ func TestConstantsBoxGroups(t *testing.T) {
 		names []string
 		want  []string
 	}{
-		{"Color", []string{"Green", "Red", "Blue"}, []string{">Color string</text>", ">Green</text>", ">&#34;green&#34;</text>", ">Red</text>", ">&#34;red&#34;</text>", ">Blue</text>", ">&#34;blue&#34;</text>"}},
-		{"Level", []string{"Zero", "One", "Two"}, []string{">Level int</text>", ">Zero</text>", ">iota</text>", `>One</text><text class="ft" x="87" y="62"></text>`, `>Two</text><text class="ft" x="87" y="82"></text>`}},
+		{"Color", []string{"Green", "Red", "Blue"}, []string{">shape.Color string</text>", ">Green</text>", ">&#34;green&#34;</text>", ">Red</text>", ">&#34;red&#34;</text>", ">Blue</text>", ">&#34;blue&#34;</text>"}},
+		{"Level", []string{"Zero", "One", "Two"}, []string{">shape.Level int</text>", ">Zero</text>", ">iota</text>", `>One</text><text class="ft" x="87" y="62"></text>`, `>Two</text><text class="ft" x="87" y="82"></text>`}},
 	} {
 		t.Run(tc.typ, func(t *testing.T) {
 			svg, err := constantsFixture(tc.typ, tc.names...).render(os.DirFS("."))
@@ -48,7 +48,7 @@ func TestConstantsBoxGroups(t *testing.T) {
 func TestConstantsBoxRefusesWrongOrMissingName(t *testing.T) {
 	for _, name := range []string{"Other", "Missing", "Zero"} {
 		_, err := constantsFixture("Color", name).render(os.DirFS("."))
-		want := `drawing fixture, box Color string: type testdata/shape.Color has no constant "` + name + `"; current constants: Red, Blue, Green; edit docs/architecture/draw/fixture.go, then run go -C docs/architecture/draw run .`
+		want := `drawing fixture, box shape.Color string: type testdata/shape.Color has no constant "` + name + `"; current constants: Red, Blue, Green; edit docs/architecture/draw/fixture.go, then run go -C docs/architecture/draw run .`
 		if err == nil || err.Error() != want {
 			t.Errorf("error = %v; want %q", err, want)
 		}
