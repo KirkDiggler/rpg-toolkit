@@ -180,9 +180,12 @@ func (c *LinkedCondition) ConditionOrigin() dndevents.ConditionOrigin { return c
 // IsApplied reports local interaction attachment.
 func (c *LinkedCondition) IsApplied() bool { return c.assembly.IsApplied() }
 
-// Apply attaches local behavior. Application graph admission/transport belongs
-// to BindApplications in the caller's complete interaction; a local-only
-// projection may attach payloads but cannot successfully end an unbound application.
+// Apply attaches local behavior. On a fresh attachment it reports any
+// next-turn waits on the interaction bus before the sheet stores the record.
+// Restoring or reattaching an existing record does not repeat that notice.
+// Application graph admission/transport belongs to BindApplications in the
+// caller's complete interaction; a local-only projection may attach payloads
+// but cannot successfully end an unbound application.
 func (c *LinkedCondition) Apply(ctx context.Context, bus events.EventBus) error {
 	if err := c.assembly.Apply(ctx, bus); err != nil {
 		return err

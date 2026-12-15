@@ -7,11 +7,11 @@ Alice is given Tipsy.
     Tipsy: disadvantage on saving throws; its body does drunken-sway. Ends at a rest.
   Bob holds: nothing.
 Alice is given Slumped.
-  Slumped: its body does slumped. It ends when the holder's next turn starts or, outside a fight, after one world round. A second giving is ignored.
+  Slumped: its body does slumped. It ends when the holder's next turn starts. A second giving is ignored.
   Nothing in it counts for itself.
   Alice holds:
     Tipsy: disadvantage on saving throws; its body does drunken-sway. Ends at a rest.
-    Slumped: its body does slumped. Ends when its holder's next turn starts or, outside a fight, after one world round.
+    Slumped: its body does slumped. Ends at its holder's next turn.
   Bob holds: nothing.
 The bench asks Alice's sheet how Alice is seen.
   Alice's body does slumped, said by Slumped.

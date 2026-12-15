@@ -112,7 +112,7 @@ func sayings() []struct {
 		{"end on combat start", partOf("p", KindEndOn, `{"beat":"combat_start","reason":"fight_started"}`), SayPartOutput{Ends: "when a fight starts"}},
 		{"end on relocated", partOf("p", KindEndOn, `{"beat":"relocated","reason":"relocated"}`), SayPartOutput{Ends: "when its holder is moved to another place"}},
 		{"end on run end", partOf("p", KindEndOn, `{"beat":"run_end","reason":"run_ended"}`), SayPartOutput{Ends: "when the run ends"}},
-		{"end on turn start", partOf("p", KindEndOn, `{"beat":"turn_start","reason":"next_turn"}`), SayPartOutput{Ends: "when its holder's next turn starts or, outside a fight, after one world round"}},
+		{"end on turn start", partOf("p", KindEndOn, `{"beat":"turn_start","reason":"next_turn"}`), SayPartOutput{Ends: "at its holder's next turn"}},
 		{"end on dropped to zero", partOf("p", KindEndOn, `{"beat":"dropped_to_zero","reason":"dropped_to_zero"}`), SayPartOutput{Ends: "when its holder drops to zero hit points"}},
 		{"end on damaged", partOf("p", KindEndOn, `{"beat":"damage_received","reason":"damaged"}`), SayPartOutput{Ends: "when its holder takes damage"}},
 		{"end when given", partOf("p", KindEndWhenGiven, `{"given":"kathys-blessing"}`), SayPartOutput{Ends: "when its holder is given kathys-blessing"}},
