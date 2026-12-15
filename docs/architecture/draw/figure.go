@@ -35,6 +35,7 @@ const (
 	typeBox boxKind = iota
 	exampleBox
 	noteBox
+	constantsBox
 )
 
 type box struct {
@@ -60,26 +61,39 @@ func (b box) label() string {
 func (b box) height() int    { return headerSize + len(b.rows)*rowHeight + 8 }
 func (b box) rowY(i int) int { return b.y + headerSize + 10 + i*rowHeight }
 
-func (b box) resolvedRows(repo fs.FS) ([]row, error) {
+func (b *box) resolve(repo fs.FS) error {
 	if b.kind == noteBox {
-		return b.rows, nil
+		return nil
 	}
-	fields, err := b.ref.read(repo)
+	var fields []sourceField
+	var err error
+	kind := "field"
+	if b.kind == constantsBox {
+		kind = "constant"
+		var underlying string
+		underlying, fields, err = b.ref.readConstants(repo)
+		if err == nil {
+			b.title = b.ref.name + " " + underlying
+		}
+	} else {
+		fields, err = b.ref.read(repo)
+	}
 	if err != nil {
-		return nil, err
+		return err
 	}
 	rows := make([]row, 0, len(b.rows))
 	for _, r := range b.rows {
-		text, err := b.ref.field(fields, r.name)
+		text, err := b.ref.lookup(fields, r.name, kind)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if b.kind == typeBox {
+		if b.kind != exampleBox {
 			r.value = text
 		}
 		rows = append(rows, r)
 	}
-	return rows, nil
+	b.rows = rows
+	return nil
 }
 
 func (f figure) render(repo fs.FS) ([]byte, error) {
@@ -91,11 +105,10 @@ func (f figure) render(repo fs.FS) ([]byte, error) {
 	out = append(out, f.under...)
 	out = append(out, f.over...)
 	for _, b := range f.boxes {
-		rows, err := b.resolvedRows(repo)
-		if err != nil {
+		if err := b.resolve(repo); err != nil {
 			return nil, fmt.Errorf("drawing %s, box %s: %w; edit %s, then run %s", f.name, b.label(), err, f.file, regenerate)
 		}
-		if err := b.draw(&out, rows); err != nil {
+		if err := b.draw(&out, b.rows); err != nil {
 			return nil, fmt.Errorf("drawing %s, box %s: %w", f.name, b.label(), err)
 		}
 	}
