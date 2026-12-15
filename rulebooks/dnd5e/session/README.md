@@ -74,7 +74,7 @@ so nothing is paid or told twice. Only the last commit closes the walk's act.
 A save refused stale mid-walk fails closed: the commits already landed stand
 and were delivered, nothing is retried, and the steps after them never happen.
 
-## Position and observer views without the story
+## Position, observer views, turns and offers without the story
 
 `Manager.Where` takes the session guard and projects the live roster through
 `standsAt`, just as movement does. A host implementing `CurrentEncounterReader`
@@ -86,9 +86,13 @@ without this capability use the full load.
 `Manager.View` uses the same current load under the session guard. `projectView`
 still reads the observer's stored testimony, including remembered sightings,
 and projects visible cells for that viewer. `TestGhostSeenStandingIsWhatItLastSaw`
-compares a cold view to the full read after an unseen change. Only `Where`
-and `View` use this partial data, never a save, a resident copy or a history
-integrity check.
+compares a cold view to the full read after an unseen change.
+
+`Turn` projects the member's current clock and participants. `Afford` reads
+open windows from the session ledger, not from story entries. Both use the
+same current load. `TestCurrentReactionSelectorsSurviveOnlyTheirWindow`
+checks that full writes accept fresh selectors and refuse an earlier window's
+selector. No save, resident copy or history integrity check uses partial data.
 
 ## The resident copy
 

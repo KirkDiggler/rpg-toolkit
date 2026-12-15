@@ -446,8 +446,8 @@ func (m *Manager) Where(ctx context.Context, in *WhereInput) (*WhereOutput, erro
 	return &WhereOutput{Position: at}, nil
 }
 
-// loadCurrent is for Where and View only. Observer testimony and the world
-// journal are current pieces, not story entries. Never use this load for a
+// loadCurrent serves Where, View, Turn and Afford. Observer testimony, clocks
+// and the world journal are current pieces, not story entries. Never use it for a
 // write, a resident copy, or a projection that reads the story.
 func (m *Manager) loadCurrent(ctx context.Context, data *SessionData) (*encounter.Encounter, error) {
 	if m.current == nil {
@@ -644,7 +644,7 @@ func (m *Manager) loadSessionData(ctx context.Context, sessionID string) (*Sessi
 
 // loadWorld fetches and reconstitutes the encounter a session points at.
 //
-// This full load is for reads only. Where and View reach it through
+// This full load is for reads only. Where, View, Turn and Afford reach it through
 // loadCurrent when the host lacks CurrentEncounterReader. No read drives a turn.
 func (m *Manager) loadWorld(ctx context.Context, data *SessionData) (*encounter.Encounter, error) {
 	// THIS SESSION'S OWN DRIVER, resolved here because this is where the read
