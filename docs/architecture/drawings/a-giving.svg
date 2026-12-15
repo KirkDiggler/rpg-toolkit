@@ -66,9 +66,9 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <path class="e e3" d="M760 563 C782 563,782 539,797 539"/>
 <circle class="f3" cx="760" cy="563" r="3.2"/>
 <polygon class="f3" points="804,539 797,535 797,543"/>
-<path class="e e4" d="M788 766 C814 766,814 766,833 766"/>
-<circle class="f4" cx="788" cy="766" r="3.2"/>
-<polygon class="f4" points="840,766 833,762 833,770"/>
+<path class="e e4" d="M921 766 C938 766,938 766,948 766"/>
+<circle class="f4" cx="921" cy="766" r="3.2"/>
+<polygon class="f4" points="955,766 948,762 948,770"/>
 <rect class="bx" x="30" y="70" width="300" height="116" rx="6"/>
 <path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H324 a6 6 0 0 1 6 6 V98 Z"/>
 <text class="ttl" x="42" y="89">conditions.LinkedCondition</text>
@@ -155,34 +155,40 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="816" y="627">StartedOver</text><text class="ft" x="975" y="627">bool</text>
 <line class="sep" x1="804" y1="633" x2="1230" y2="633"/>
 <text class="fn" x="816" y="647">NotGivenGivingStands</text><text class="ft" x="975" y="647">bool</text>
-<rect class="bx note" x="30" y="752" width="340" height="96" rx="6"/>
-<path class="hd h2" d="M30 780 V758 a6 6 0 0 1 6 -6 H364 a6 6 0 0 1 6 6 V780 Z"/>
-<text class="ttl note" x="42" y="771">again: ignored</text>
-<text class="fn" x="42" y="794">Holders</text><text class="ft" x="146" y="794">keep the standing giving</text>
-<line class="sep" x1="30" y1="800" x2="370" y2="800"/>
-<text class="fn" x="42" y="814">Newcomer</text><text class="ft" x="146" y="814">gets no record or giving</text>
-<line class="sep" x1="30" y1="820" x2="370" y2="820"/>
-<text class="fn" x="42" y="834">Timer</text><text class="ft" x="146" y="834">not reset</text>
-<rect class="bx note" x="418" y="752" width="370" height="116" rx="6"/>
-<path class="hd h2" d="M418 780 V758 a6 6 0 0 1 6 -6 H782 a6 6 0 0 1 6 6 V780 Z"/>
-<text class="ttl note" x="430" y="771">again: starts over</text>
-<text class="fn" x="430" y="794">Same set</text><text class="ft" x="528" y="794">keeps records; gives again</text>
-<line class="sep" x1="418" y1="800" x2="788" y2="800"/>
-<text class="fn" x="430" y="814">Changed set</text><text class="ft" x="528" y="814">remakes for the requested set</text>
-<line class="sep" x1="418" y1="820" x2="788" y2="820"/>
-<text class="fn" x="430" y="834">Left out</text><text class="ft" x="528" y="834">their record ends</text>
-<line class="sep" x1="418" y1="840" x2="788" y2="840"/>
-<text class="fn" x="430" y="854">Timer</text><text class="ft" x="528" y="854">arms again when specified</text>
-<rect class="bx" x="840" y="752" width="390" height="116" rx="6"/>
-<path class="hd h2" d="M840 780 V758 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V780 Z"/>
-<text class="ttl" x="852" y="771">encounter.ArmStatusLapseInput</text>
-<text class="fn" x="852" y="794">Member</text><text class="ft" x="958" y="794">MemberID</text>
-<line class="sep" x1="840" y1="800" x2="1230" y2="800"/>
-<text class="fn" x="852" y="814">Status</text><text class="ft" x="958" y="814">string</text>
-<line class="sep" x1="840" y1="820" x2="1230" y2="820"/>
-<text class="fn" x="852" y="834">Application</text><text class="ft" x="958" y="834">string</text>
-<line class="sep" x1="840" y1="840" x2="1230" y2="840"/>
-<text class="fn" x="852" y="854">Rounds</text><text class="ft" x="958" y="854">int</text>
+<rect class="bx" x="30" y="752" width="262" height="76" rx="6"/>
+<path class="hd h2" d="M30 780 V758 a6 6 0 0 1 6 -6 H286 a6 6 0 0 1 6 6 V780 Z"/>
+<text class="ttl" x="42" y="771">status.Again string</text>
+<text class="fn" x="42" y="794">AgainIgnored</text><text class="ft" x="166" y="794">&#34;ignored&#34;</text>
+<line class="sep" x1="30" y1="800" x2="292" y2="800"/>
+<text class="fn" x="42" y="814">AgainStartsOver</text><text class="ft" x="166" y="814">&#34;starts over&#34;</text>
+<rect class="bx note" x="313" y="752" width="273" height="96" rx="6"/>
+<path class="hd h2" d="M313 780 V758 a6 6 0 0 1 6 -6 H580 a6 6 0 0 1 6 6 V780 Z"/>
+<text class="ttl note" x="325" y="771">Leave the giving alone</text>
+<text class="fn" x="325" y="794">Holders</text><text class="ft" x="414" y="794">keep the giving</text>
+<line class="sep" x1="313" y1="800" x2="586" y2="800"/>
+<text class="fn" x="325" y="814">Newcomer</text><text class="ft" x="414" y="814">gets nothing</text>
+<line class="sep" x1="313" y1="820" x2="586" y2="820"/>
+<text class="fn" x="325" y="834">Timer</text><text class="ft" x="414" y="834">not reset</text>
+<rect class="bx note" x="606" y="752" width="315" height="116" rx="6"/>
+<path class="hd h2" d="M606 780 V758 a6 6 0 0 1 6 -6 H915 a6 6 0 0 1 6 6 V780 Z"/>
+<text class="ttl note" x="618" y="771">Give it again</text>
+<text class="fn" x="618" y="794">Same set</text><text class="ft" x="713" y="794">keeps records; gives again</text>
+<line class="sep" x1="606" y1="800" x2="921" y2="800"/>
+<text class="fn" x="618" y="814">Changed set</text><text class="ft" x="713" y="814">remakes for requested set</text>
+<line class="sep" x1="606" y1="820" x2="921" y2="820"/>
+<text class="fn" x="618" y="834">Left out</text><text class="ft" x="713" y="834">their record ends</text>
+<line class="sep" x1="606" y1="840" x2="921" y2="840"/>
+<text class="fn" x="618" y="854">Timer</text><text class="ft" x="713" y="854">arms again if specified</text>
+<rect class="bx" x="955" y="752" width="275" height="116" rx="6"/>
+<path class="hd h2" d="M955 780 V758 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V780 Z"/>
+<text class="ttl" x="967" y="771">encounter.ArmStatusLapseInput</text>
+<text class="fn" x="967" y="794">Member</text><text class="ft" x="1073" y="794">MemberID</text>
+<line class="sep" x1="955" y1="800" x2="1230" y2="800"/>
+<text class="fn" x="967" y="814">Status</text><text class="ft" x="1073" y="814">string</text>
+<line class="sep" x1="955" y1="820" x2="1230" y2="820"/>
+<text class="fn" x="967" y="834">Application</text><text class="ft" x="1073" y="834">string</text>
+<line class="sep" x1="955" y1="840" x2="1230" y2="840"/>
+<text class="fn" x="967" y="854">Rounds</text><text class="ft" x="1073" y="854">int</text>
 <rect class="bx note" x="30" y="900" width="1200" height="116" rx="6"/>
 <path class="hd h2" d="M30 928 V906 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V928 Z"/>
 <text class="ttl note" x="42" y="919">Recorded behavior, not chosen rules</text>

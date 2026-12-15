@@ -45,6 +45,36 @@ func TestConstantsBoxGroups(t *testing.T) {
 	}
 }
 
+func TestConstantsBoxConversionAndInheritance(t *testing.T) {
+	repo := os.DirFS(".")
+	svg, err := constantsFixture("Shade", "Warm", "Next").render(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{">Shade(`warm`)</text>", `>Next</text><text class="ft" x="87" y="62"></text>`} {
+		if !strings.Contains(string(svg), want) {
+			t.Errorf("SVG missing %s", want)
+		}
+	}
+	for _, name := range []string{"Code", "NextCode", "OtherShade", "AfterOther"} {
+		_, err := constantsFixture("Shade", name).render(repo)
+		want := `type testdata/shape.Shade has no constant "` + name + `"; current constants: Warm, Next;`
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("wrong-type error = %v; want %q", err, want)
+		}
+	}
+}
+
+func TestConstantsBoxRefusesStructOrInterface(t *testing.T) {
+	for _, name := range []string{"Record", "Enabled"} {
+		_, err := constantsFixture(name).render(os.DirFS("."))
+		want := `drawing fixture, box shape.` + name + `: type testdata/shape.` + name + ` is a struct or interface; use a type box; edit docs/architecture/draw/fixture.go, then run go -C docs/architecture/draw run .`
+		if err == nil || err.Error() != want {
+			t.Errorf("wrong-kind error = %v; want %q", err, want)
+		}
+	}
+}
+
 func TestConstantsBoxRefusesWrongOrMissingName(t *testing.T) {
 	for _, name := range []string{"Other", "Missing", "Zero"} {
 		_, err := constantsFixture("Color", name).render(os.DirFS("."))

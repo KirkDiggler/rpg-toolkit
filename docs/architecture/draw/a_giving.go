@@ -9,6 +9,8 @@ const (
 	roundsField      = "Rounds"
 	statusField      = "Status"
 	countField       = "Count"
+	statusPackage    = "rulebooks/dnd5e/status"
+	againName        = "Again"
 )
 
 func aGiving() figure {
@@ -32,8 +34,8 @@ func aGiving() figure {
 		{name: "Ordinary", value: "both on the receiver"},
 		{name: "Kept by giver", value: "coordinator on giver, benefits on receivers"},
 	}}
-	compiled := box{ref: typeRef{"rulebooks/dnd5e/status", "CompileOutput"}, layer: 3, x: 30, y: 280, w: 325, nameWidth: 108, rows: []row{
-		{name: "KeptByGiver"}, {name: "Again"}, {name: "WhenGiven"}, {name: "Library"},
+	compiled := box{ref: typeRef{statusPackage, "CompileOutput"}, layer: 3, x: 30, y: 280, w: 325, nameWidth: 108, rows: []row{
+		{name: "KeptByGiver"}, {name: againName}, {name: "WhenGiven"}, {name: "Library"},
 	}}
 	ask := box{kind: noteBox, title: "giveStatusGroup / keptStatusApplicationID", layer: 3, x: 400, y: 280, w: 389, nameWidth: 100, rows: []row{
 		{name: "Kept status", value: "ask once, even for one receiver"},
@@ -47,7 +49,7 @@ func aGiving() figure {
 		{name: "Recipient", value: "counts as holding"}, {name: "Coordinator", value: "keeps; does not count as holding"},
 	}}
 	input := box{ref: typeRef{resolution, "GiveStatusInput"}, layer: 5, x: 30, y: 525, w: 303, nameWidth: 112, rows: []row{
-		{name: memberField}, {name: "Members"}, {name: "SourceID"}, {name: "ApplicationID"}, {name: "Again"},
+		{name: memberField}, {name: "Members"}, {name: "SourceID"}, {name: "ApplicationID"}, {name: againName},
 	}}
 	output := box{ref: typeRef{resolution, "GiveStatusOutput"}, layer: 5, x: 375, y: 525, w: 385, nameWidth: 103, rows: []row{
 		{name: "Receivers"}, {name: "Effects"}, {name: "Resolved"},
@@ -55,14 +57,17 @@ func aGiving() figure {
 	receiver := box{ref: typeRef{resolution, "GiveStatusReceiverOutcome"}, layer: 5, x: 804, y: 525, w: 426, nameWidth: 159, rows: []row{
 		{name: memberField}, {name: "Address"}, {name: "AlreadyHeld"}, {name: "StartedOver"}, {name: "NotGivenGivingStands"},
 	}}
-	ignored := box{kind: noteBox, title: "again: ignored", layer: 2, x: 30, y: 752, w: 340, nameWidth: 104, rows: []row{
-		{name: "Holders", value: "keep the standing giving"}, {name: "Newcomer", value: "gets no record or giving"}, {name: "Timer", value: "not reset"},
+	again := box{kind: constantsBox, ref: typeRef{statusPackage, againName}, layer: 2, x: 30, y: 752, w: 262, nameWidth: 124, rows: []row{
+		{name: "AgainIgnored"}, {name: "AgainStartsOver"},
 	}}
-	starts := box{kind: noteBox, title: "again: starts over", layer: 2, x: 418, y: 752, w: 370, nameWidth: 98, rows: []row{
-		{name: "Same set", value: "keeps records; gives again"}, {name: "Changed set", value: "remakes for the requested set"},
-		{name: "Left out", value: "their record ends"}, {name: "Timer", value: "arms again when specified"},
+	ignored := box{kind: noteBox, title: "Leave the giving alone", layer: 2, x: 313, y: 752, w: 273, nameWidth: 89, rows: []row{
+		{name: "Holders", value: "keep the giving"}, {name: "Newcomer", value: "gets nothing"}, {name: "Timer", value: "not reset"},
 	}}
-	arm := box{ref: typeRef{encounter, "ArmStatusLapseInput"}, layer: 2, x: 840, y: 752, w: 390, nameWidth: 106, rows: []row{
+	starts := box{kind: noteBox, title: "Give it again", layer: 2, x: 606, y: 752, w: 315, nameWidth: 95, rows: []row{
+		{name: "Same set", value: "keeps records; gives again"}, {name: "Changed set", value: "remakes for requested set"},
+		{name: "Left out", value: "their record ends"}, {name: "Timer", value: "arms again if specified"},
+	}}
+	arm := box{ref: typeRef{encounter, "ArmStatusLapseInput"}, layer: 2, x: 955, y: 752, w: 275, nameWidth: 106, rows: []row{
 		{name: memberField}, {name: statusField}, {name: applicationField}, {name: roundsField},
 	}}
 	caveats := box{kind: noteBox, title: "Recorded behavior, not chosen rules", layer: 2, x: 30, y: 900, w: 1200, nameWidth: 142, rows: []row{
@@ -71,7 +76,7 @@ func aGiving() figure {
 		{name: "State re-entry", value: "adjacent due grants may group across entries when receivers do not overlap", flag: 3},
 		{name: "Top-level words", value: "the loader has a list separate from the rules compiler", flag: 4},
 	}}
-	f.boxes = []box{link, role, placement, compiled, ask, holding, held, input, output, receiver, ignored, starts, arm, caveats}
+	f.boxes = []box{link, role, placement, compiled, ask, holding, held, input, output, receiver, again, ignored, starts, arm, caveats}
 	f.curve(link.right(2), role.titleLeft(), "1")
 	f.curve(compiled.titleRight(), ask.titleLeft(), "4")
 	p, q := held.top(190), holding.bottom(190)

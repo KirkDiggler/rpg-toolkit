@@ -20,7 +20,7 @@ Edit its `.go` file, not the SVG. For real types, name the package directory rel
 
 - A **type box** (the default) shows declared field types or interface method signatures. Specify row names, not their type text.
 - An **example box** (`exampleBox`) checks the type and row names but shows the `value` you supply for each row. Its header has a muted `values` tag to distinguish it from a type box.
-- A **constants box** (`constantsBox`) shows a named type and its underlying type, with the typed constants you list. It uses the values as written, leaving a value blank if the declaration inherits the previous expression in a `const` group.
+- A **constants box** (`constantsBox`) shows a named type and its underlying type, with the typed constants you list. It reads explicit types and conversion-typed values (such as `Taken("move")`) as written, leaving a value blank if the declaration inherits the previous expression in a `const` group.
 - A **note box** (`noteBox`) has free rows, a dashed outline, and an italic title. Its text is not checked against Go declarations.
 
 Code-backed box titles default to `package.Type`, using the last element of the source directory as the package. A constants box also shows the underlying type in its default title. If you supply a custom title, it must contain the type's name.

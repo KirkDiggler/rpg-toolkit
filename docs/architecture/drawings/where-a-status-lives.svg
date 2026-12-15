@@ -102,10 +102,9 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="407" y="340">checks</text><text class="ft" x="503" y="340">ability checks: disadvantage</text>
 <line class="sep" x1="395" y1="346" x2="768" y2="346"/>
 <text class="fn" x="407" y="360">cure</text><text class="ft" x="503" y="360">ends when given antidote</text>
-<rect class="bx" x="840" y="278" width="390" height="56" rx="6"/>
+<rect class="bx note" x="840" y="278" width="390" height="56" rx="6"/>
 <path class="hd h9" d="M840 306 V284 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V306 Z"/>
-<text class="ttl" x="852" y="297">Ref without a registered condition</text>
-<text class="values" x="1218" y="297" text-anchor="end">values</text>
+<text class="ttl note" x="852" y="297">Reserved ref, no registered condition</text>
 <text class="fn" x="852" y="320">ID</text><text class="ft" x="937" y="320">incapacitated</text>
 <circle class="flagc" cx="1216" cy="316" r="8.5"/><text class="flagt" x="1216" y="320">1</text>
 <rect class="bx note" x="30" y="473" width="335" height="116" rx="6"/>

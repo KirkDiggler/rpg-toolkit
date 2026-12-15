@@ -32,14 +32,14 @@ func whereAStatusLives() figure {
 		{name: "checks", value: "ability checks: disadvantage"},
 		{name: "cure", value: "ends when given antidote"},
 	}}
-	reserved := box{kind: exampleBox, ref: typeRef{"core", "Ref"}, title: "Ref without a registered condition", layer: 9, x: 840, y: 278, w: 390, nameWidth: 85, rows: []row{
+	reserved := box{kind: noteBox, title: "Reserved ref, no registered condition", layer: 9, x: 840, y: 278, w: 390, nameWidth: 85, rows: []row{
 		{name: "ID", value: "incapacitated", flag: 1},
 	}}
 	site := box{kind: noteBox, title: "asleepStatus: site fixture", layer: 5, x: 30, y: 473, w: 335, nameWidth: 108, rows: []row{
 		{name: "name", value: "Asleep"}, {name: "changes", value: "cannot: [act, speak]"},
 		{name: "maintenance", value: "ends_on: run"}, {name: "again", value: "ignored"},
 	}}
-	compiled := box{kind: exampleBox, ref: typeRef{"rulebooks/dnd5e/status", "CompileOutput"}, layer: 5, x: 446, y: 473, w: 295, nameWidth: 95, rows: []row{
+	compiled := box{kind: exampleBox, ref: typeRef{statusPackage, "CompileOutput"}, layer: 5, x: 446, y: 473, w: 295, nameWidth: 95, rows: []row{
 		{name: displayNameField, value: "Asleep"},
 	}}
 	refusal := box{ref: typeRef{"rulebooks/dnd5e/session", "CannotActError"}, layer: 5, x: 832, y: 473, w: 398, nameWidth: 95, rows: []row{

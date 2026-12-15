@@ -59,20 +59,19 @@ func appendConstants(constants []sourceField, file *ast.File, target string, tex
 		if !ok || group.Tok != token.CONST {
 			continue
 		}
-		typed := false
+		var effective *ast.ValueSpec
 		for _, spec := range group.Specs {
 			v, ok := spec.(*ast.ValueSpec)
 			if !ok {
 				continue
 			}
 			if v.Type != nil || len(v.Values) != 0 {
-				ident, ok := ast.Unparen(v.Type).(*ast.Ident)
-				typed = ok && ident.Name == target
-			}
-			if !typed {
-				continue
+				effective = v
 			}
 			for i, name := range v.Names {
+				if effective == nil || !hasConstantType(effective, i, target) {
+					continue
+				}
 				value := ""
 				if i < len(v.Values) {
 					value = text(v.Values[i])
@@ -82,4 +81,22 @@ func appendConstants(constants []sourceField, file *ast.File, target string, tex
 		}
 	}
 	return constants
+}
+
+// The spec can name its type or use a conversion in the corresponding value.
+// The caller passes the effective spec for an omitted declaration.
+func hasConstantType(spec *ast.ValueSpec, i int, target string) bool {
+	expr := spec.Type
+	if expr == nil {
+		if i >= len(spec.Values) {
+			return false
+		}
+		call, ok := ast.Unparen(spec.Values[i]).(*ast.CallExpr)
+		if !ok || len(call.Args) != 1 || call.Ellipsis.IsValid() {
+			return false
+		}
+		expr = call.Fun
+	}
+	ident, ok := ast.Unparen(expr).(*ast.Ident)
+	return ok && ident.Name == target
 }

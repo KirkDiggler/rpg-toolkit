@@ -21,3 +21,14 @@ const (
 	One
 	Two
 )
+
+// Shade exercises typing through a conversion rather than an explicit type.
+type Shade string
+
+// These mixed specs separate the converted name from an untyped sibling.
+const (
+	Warm, Code = Shade(`warm`), "w"
+	Next, NextCode
+	OtherShade = Level(3)
+	AfterOther
+)
