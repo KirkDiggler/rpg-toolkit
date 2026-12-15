@@ -1480,6 +1480,10 @@ type DoorApproach struct {
 	// a KEY way (rpg-project#1448), which names no ability and no DC. Empty for
 	// a check.
 	Key string `json:"key,omitempty"`
+
+	// Needs is, when set, the id of the holdable prop a member must carry to
+	// try this rolled route (rpg-project#1813); empty when it needs nothing.
+	Needs string `json:"needs,omitempty"`
 }
 
 // SaveReport names which aggregates were persisted by a verb and which were

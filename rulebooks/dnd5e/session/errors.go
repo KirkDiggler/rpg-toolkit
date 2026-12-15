@@ -400,6 +400,15 @@ var (
 	// internal fault.
 	ErrLockNeedsKey = errors.New("that lock opens only to its key")
 
+	// ErrLockNeedsThing is the refusal for an Unlock of a lock that has rolled
+	// ways, every one of them shut to the member for want of a thing carried
+	// (rpg-project#1813): `needs: <prop>` on a way names a holdable prop the
+	// member must hold, and holds none. It is refused before a die is staged,
+	// anything is spent or anything is written, and arrives as a sentence a
+	// host can show ("picking the lock on \"storeroom\" needs the Lockpicks"),
+	// a refusal and never an internal fault.
+	ErrLockNeedsThing = errors.New("that lock needs a thing in hand")
+
 	// ErrCannotMove is a member a held effect holds trying to move under
 	// their own power (rpg-project#990): a step or a dash, or a cast whose
 	// landing would carry the caster off. It arrives as a [CannotMoveError]
