@@ -17,22 +17,30 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec/readback"
 )
 
+// The castle's cell door, picked with thieves' tools, now also needs the purse
+// carried: the one way through its join, and the words name the prop's own label.
 func TestARolledWayThatNeedsAThing_TheReadBackSaysTheThingInHand(t *testing.T) {
-	raw, err := os.ReadFile("../../castletest/testdata/a-locks-key-is-held-site.yaml")
+	raw, err := os.ReadFile(castlePath)
 	require.NoError(t, err)
-	const closed = "      gate-wall-door:\n        closed: true\n"
 	site := strings.ReplaceAll(string(raw), "\r\n", "\n")
-	rb, err := readback.Of([]byte(strings.Replace(site, closed,
-		"      gate-wall-door:\n        locked: [{ ability: dex, dc: 13, needs: brass-key }]\n", 1)))
+	const old = "      cells-wall-door:\n        closed: true\n        locked:\n          - ability: dex\n            tool: dnd5e:item:thieves-tools\n            dc: 13\n"
+	require.Equal(t, 1, strings.Count(site, old), "precondition: the castle writes the cell door's lock once")
+	rb, err := readback.Of([]byte(strings.Replace(site, old, old+"            needs: purse\n", 1)))
 	require.NoError(t, err)
 
-	var found bool
-	for _, st := range rb.Statements() {
-		if st.Path != "room.room.doorBindings.gate-wall-door" {
-			continue
-		}
-		found = true
-		require.Contains(t, st.Sentence, "opening it takes Dexterity against DC 13, with the Brass key in hand")
+	var way *readback.Statement
+	for _, st := range waysThrough(rb, "door:region-barracks:region-cells:cells-wall-door") {
+		st := st
+		require.Equal(t, readback.KindWayLock, st.Kind, "positive first: the lock's way is read back")
+		way = &st
 	}
-	require.True(t, found, "the door is read back")
+	require.NotNil(t, way)
+	require.Contains(t, way.Sentence, "against DC 13, with the Purse in hand")
+	var props []string
+	for _, c := range way.Connects {
+		if c.Kind == "prop" {
+			props = append(props, c.ID)
+		}
+	}
+	require.Equal(t, []string{"purse"}, props, "the prop is a connection, as a key way's is")
 }
