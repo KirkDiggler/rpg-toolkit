@@ -422,7 +422,14 @@ func (m *Manager) Where(ctx context.Context, in *WhereInput) (*WhereOutput, erro
 		return nil, fmt.Errorf("where: %w", ErrNoMemberID)
 	}
 
-	enc, err := m.openForPosition(ctx, in.Session)
+	if in.Session == "" {
+		return nil, fmt.Errorf("where: %w", ErrNoSessionID)
+	}
+	data, err := m.loadSessionData(ctx, in.Session)
+	if err != nil {
+		return nil, fmt.Errorf("where: %w", err)
+	}
+	enc, err := m.loadCurrent(ctx, data)
 	if err != nil {
 		return nil, fmt.Errorf("where: %w", err)
 	}
@@ -439,18 +446,12 @@ func (m *Manager) Where(ctx context.Context, in *WhereInput) (*WhereOutput, erro
 	return &WhereOutput{Position: at}, nil
 }
 
-// openForPosition needs the live placement, not the story. Keep this load
-// local to Where: no write scope, resident copy or story reader may use it.
-func (m *Manager) openForPosition(ctx context.Context, sessionID string) (*encounter.Encounter, error) {
+// loadCurrent is for Where and View only. Observer testimony and the world
+// journal are current pieces, not story entries. Never use this load for a
+// write, a resident copy, or a projection that reads the story.
+func (m *Manager) loadCurrent(ctx context.Context, data *SessionData) (*encounter.Encounter, error) {
 	if m.current == nil {
-		return m.open(ctx, sessionID)
-	}
-	if sessionID == "" {
-		return nil, ErrNoSessionID
-	}
-	data, err := m.loadSessionData(ctx, sessionID)
-	if err != nil {
-		return nil, err
+		return m.loadWorld(ctx, data)
 	}
 	driver, err := m.resolveTurnDriver(ctx, data.ID)
 	if err != nil {
@@ -486,7 +487,7 @@ func (m *Manager) View(ctx context.Context, in *ViewInput) (*ViewOutput, error) 
 	if err != nil {
 		return nil, fmt.Errorf("view: %w", err)
 	}
-	enc, err := m.loadWorld(ctx, data)
+	enc, err := m.loadCurrent(ctx, data)
 	if err != nil {
 		return nil, fmt.Errorf("view: %w", err)
 	}
@@ -643,9 +644,8 @@ func (m *Manager) loadSessionData(ctx context.Context, sessionID string) (*Sessi
 
 // loadWorld fetches and reconstitutes the encounter a session points at.
 //
-// Every caller reaching here is a READ verb (open,
-// and View directly) that never drives a turn, so a driven turn landing here
-// at all would be this package's own bug rather than anything a caller did.
+// This full load is for reads only. Where and View reach it through
+// loadCurrent when the host lacks CurrentEncounterReader. No read drives a turn.
 func (m *Manager) loadWorld(ctx context.Context, data *SessionData) (*encounter.Encounter, error) {
 	// THIS SESSION'S OWN DRIVER, resolved here because this is where the read
 	// path's world is loaded — the read half of "once per verb, for the

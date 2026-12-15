@@ -26,21 +26,23 @@ const noticeFaction encounter.FactionID = "watch"
 type noticeRun struct {
 	t          *testing.T
 	mgr        *session.Manager
+	config     session.Config
 	encounters *fakeEncounters
 }
 
 func launchNoticeRun(t *testing.T, sc scene, driver session.TurnDriver) *noticeRun {
 	t.Helper()
 	encounters := newFakeEncounters()
-	mgr, err := session.NewManager(&session.Config{
+	cfg := session.Config{
 		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: testDice{}, TurnDriver: driver, Sessions: newFakeSessions(), Encounters: encounters,
 		Characters: newFakeCharacters(armedFighter("alice"), armedFighter("bob")),
-	})
+	}
+	mgr, err := session.NewManager(&cfg)
 	require.NoError(t, err)
 	launchScene(t, mgr, sc)
-	return &noticeRun{t: t, mgr: mgr, encounters: encounters}
+	return &noticeRun{t: t, mgr: mgr, config: cfg, encounters: encounters}
 }
 
 func noticeGuard(col, row int) dungeonspec.MonsterPlacement {
@@ -90,6 +92,22 @@ func (r *noticeRun) view(who string) *session.ViewOutput {
 	v, err := r.mgr.View(context.Background(), &session.ViewInput{Session: "sess", Member: who})
 	require.NoError(r.t, err)
 	return v
+}
+
+// Compare all fields against the full host, not just the visible cells.
+func (r *noticeRun) compareCurrentViews() {
+	r.t.Helper()
+	cfg := r.config
+	repo := &currentReadRepo{fakeEncounters: r.encounters}
+	cfg.Encounters = repo
+	reader, err := session.NewManager(&cfg)
+	require.NoError(r.t, err)
+	for _, member := range []string{"alice", "bob"} {
+		got, err := reader.View(context.Background(), &session.ViewInput{Session: "sess", Member: member})
+		require.NoError(r.t, err)
+		require.Equal(r.t, r.view(member), got, member)
+	}
+	require.Zero(r.t, repo.fullReads)
 }
 
 func (r *noticeRun) mark(who string) uint64 {
@@ -285,6 +303,7 @@ func TestCannotNoticePlayerKeepsOnlyOwnSightAndReadsBySharing(t *testing.T) {
 					Monsters: []dungeonspec.MonsterPlacement{noticeGuard(2, 2)}}, session.Pass{})
 			}
 			awake := setup(t)
+			awake.compareCurrentViews()
 			view := awake.view("alice")
 			require.Greater(t, len(view.VisibleCells), 1)
 			require.True(t, slices.ContainsFunc(view.Sightings, func(s session.Sighting) bool { return s.Subject == "bob" && len(s.CurrentVia) > 0 }))
@@ -293,6 +312,7 @@ func TestCannotNoticePlayerKeepsOnlyOwnSightAndReadsBySharing(t *testing.T) {
 			require.Equal(t, []string{"News from the road."}, awake.words("alice"))
 			s := setup(t)
 			require.NoError(t, s.say("alice", "guard", "dull-me"))
+			s.compareCurrentViews()
 			view = s.view("alice")
 			require.Equal(t, []spatial.Position{hexCell(2, 1)}, view.VisibleCells, "map cells are never borrowed")
 			for _, member := range view.Sightings {
@@ -323,6 +343,7 @@ func TestCannotNoticePlayerKeepsOnlyOwnSightAndReadsBySharing(t *testing.T) {
 			s.wait("alice")
 			s.wait("alice")
 			require.Greater(t, len(s.view("alice").VisibleCells), 1, "sight returns after lapse")
+			s.compareCurrentViews()
 			acts, err := s.mgr.Acts(context.Background(), &session.ActsInput{Session: "sess", Member: "alice"})
 			require.NoError(t, err)
 			require.True(t, slices.ContainsFunc(acts.Acts, func(a session.Act) bool {

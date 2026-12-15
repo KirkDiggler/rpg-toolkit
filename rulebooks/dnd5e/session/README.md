@@ -74,15 +74,21 @@ so nothing is paid or told twice. Only the last commit closes the walk's act.
 A save refused stale mid-walk fails closed: the commits already landed stand
 and were delivered, nothing is retried, and the steps after them never happen.
 
-## Position without the story
+## Position and observer views without the story
 
 `Manager.Where` takes the session guard and projects the live roster through
 `standsAt`, just as movement does. A host implementing `CurrentEncounterReader`
 returns current pieces together, including the world journal and log head,
 without the story entries. `TestCurrentPositionAfterMove` checks that this
 works cold and that repository errors do not trigger a second load. Hosts
-without this capability use the full load. The partial data is only for the
-position read, never a save, a resident copy or a history integrity check.
+without this capability use the full load.
+
+`Manager.View` uses the same current load under the session guard. `projectView`
+still reads the observer's stored testimony, including remembered sightings,
+and projects visible cells for that viewer. `TestGhostSeenStandingIsWhatItLastSaw`
+compares a cold view to the full read after an unseen change. Only `Where`
+and `View` use this partial data, never a save, a resident copy or a history
+integrity check.
 
 ## The resident copy
 

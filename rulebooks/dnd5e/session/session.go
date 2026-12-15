@@ -396,7 +396,7 @@ func NewManager(cfg *Config) (*Manager, error) {
 // it in the seam the composition speaks.
 //
 // Called once per verb by [Manager.openForWrite] for a write, or by
-// [Manager.loadWorld] or [Manager.openForPosition] for a read. All
+// [Manager.loadWorld] or [Manager.loadCurrent] for a read. All
 // capabilities inside one call see the same driver.
 //
 // FAIL CLOSED, BOTH WAYS. A source that errors fails the verb with its own

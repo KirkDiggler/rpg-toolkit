@@ -47,19 +47,19 @@ func (s *WhereSuite) SetupTest() {
 	s.mgr = mgr
 }
 
-type currentPositions struct {
+type currentReadRepo struct {
 	*fakeEncounters
 	fullReads int
 	missing   bool
 	err       error
 }
 
-func (r *currentPositions) GetEncounter(ctx context.Context, id string) (*encounter.EncounterData, error) {
+func (r *currentReadRepo) GetEncounter(ctx context.Context, id string) (*encounter.EncounterData, error) {
 	r.fullReads++
 	return r.fakeEncounters.GetEncounter(ctx, id)
 }
 
-func (r *currentPositions) GetCurrentEncounter(ctx context.Context, id string) (*session.CurrentEncounterData, error) {
+func (r *currentReadRepo) GetCurrentEncounter(ctx context.Context, id string) (*session.CurrentEncounterData, error) {
 	if r.missing || r.err != nil {
 		return nil, r.err
 	}
@@ -76,7 +76,7 @@ func (s *WhereSuite) TestCurrentPositionAfterMove() {
 	_, err := s.mgr.Move(ctx, &session.MoveInput{Session: "sess", Member: "alice", Path: []spatial.Position{hexCell(42, 22)}})
 	s.Require().NoError(err)
 	want := s.where("alice")
-	repo := &currentPositions{fakeEncounters: s.encounters}
+	repo := &currentReadRepo{fakeEncounters: s.encounters}
 	s.mgr, err = session.NewManager(&session.Config{
 		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
@@ -101,6 +101,31 @@ func (s *WhereSuite) TestCurrentPositionAfterMove() {
 	_, err = s.mgr.Where(ctx, in)
 	s.ErrorIs(err, session.ErrBadRepository)
 	s.ErrorContains(err, "GetCurrentEncounter")
+	s.Zero(repo.fullReads)
+}
+
+func (s *WhereSuite) TestCurrentViewDoesNotRetryFailures() {
+	repo := &currentReadRepo{fakeEncounters: s.encounters}
+	reader, err := session.NewManager(&session.Config{
+		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
+		Dice: testDice{}, TurnDriver: session.Pass{}, Sessions: s.sessions, Encounters: repo, Characters: testCharacters(),
+	})
+	s.Require().NoError(err)
+	in := &session.ViewInput{Session: "sess", Member: "absent"}
+	_, err = reader.View(context.Background(), in)
+	s.ErrorIs(err, session.ErrNoMember)
+	in.Member = "alice"
+	for _, tc := range []struct{ failure, want error }{
+		{session.ErrNotFound, session.ErrNoEncounter}, {context.Canceled, context.Canceled}, {nil, session.ErrBadRepository},
+	} {
+		repo.err, repo.missing = tc.failure, true
+		_, err = reader.View(context.Background(), in)
+		s.ErrorIs(err, tc.want)
+		if tc.failure == nil {
+			s.ErrorContains(err, "GetCurrentEncounter")
+		}
+	}
 	s.Zero(repo.fullReads)
 }
 
