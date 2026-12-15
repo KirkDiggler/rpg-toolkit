@@ -49,7 +49,7 @@ func run(start string, args []string) error {
 }
 
 func draw(repo *os.Root, check bool) error {
-	for _, f := range []figure{machineTypes(), partInPlay()} {
+	for _, f := range []figure{machineTypes(), partInPlay(), whereAStatusLives(), aGiving(), twoClocks()} {
 		svg, err := f.render(repo.FS())
 		if err != nil {
 			return err

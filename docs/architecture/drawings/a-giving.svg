@@ -1,0 +1,201 @@
+<!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 1070" role="img" aria-label="One giving links its keeper&#39;s record to receiver records, and a giver-kept status has one resolution request with an answer for each receiver.">
+<style>
+svg {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
+  --l1: #0f6b6b; --l1-soft: #dff0ee; --l2: #8a5a00; --l2-soft: #f6ecd6; --l3: #6a3fa0; --l3-soft: #ece4f6;
+  --l4: #3b5a78; --l4-soft: #e3ebf3; --l5-soft: #eef1f3;
+  --stop: #a23a2a;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+    --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+    --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25;
+    --stop: #f0907f; color-scheme: dark;
+  }
+}
+.bg { fill: var(--bg); }
+svg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.band { stroke: none; } .b1 { fill: var(--l1-soft); } .b2 { fill: var(--l2-soft); } .b3 { fill: var(--l3-soft); } .b4 { fill: var(--l4-soft); } .b5 { fill: var(--l5-soft); stroke: var(--line); }
+svg .bandn { font-family: var(--sans); font-size: 17px; font-weight: 600; }
+svg .bandt { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+svg .bandp { fill: var(--muted); font-size: 11.5px; }
+svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--l3); } svg .c4 { fill: var(--l4); } svg .c5 { fill: var(--ink); } svg .cx { fill: var(--stop); } svg .cn { fill: var(--ink); }
+.bx { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.bx.note { stroke-dasharray: 5 3; stroke: var(--l3); }
+.hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
+svg .ttl { font-size: 13px; font-weight: 600; }
+svg .ttl.note { font-style: italic; }
+svg .ft { fill: var(--muted); }
+svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
+svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
+.sep { stroke: var(--line); stroke-width: 0.6; }
+.e { fill: none; stroke-width: 1.8; } .e1 { stroke: var(--l1); } .e2 { stroke: var(--l2); } .e3 { stroke: var(--l3); } .e4 { stroke: var(--l4); } .ex { stroke: var(--stop); } .en { stroke: var(--ink); stroke-width: 1.3; }
+.dash { stroke-dasharray: 7 5; } .dot { stroke-dasharray: 2 5; stroke-linecap: round; } .name { stroke-dasharray: 5 3; }
+.f1 { fill: var(--l1); } .f2 { fill: var(--l2); } .f3 { fill: var(--l3); } .f4 { fill: var(--l4); } .fx { fill: var(--stop); } .fn { fill: var(--ink); }
+svg .elab { font-family: var(--sans); font-size: 12px; font-weight: 500; }
+.flagc { fill: var(--stop); }
+svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-anchor: middle; }
+</style>
+<rect class="bg" width="100%" height="100%"/>
+<rect class="band b1" x="10" y="20" width="1240" height="195" rx="14"/>
+<text class="bandt c1" x="30" y="50">ONE GIVING, TWO KINDS OF RECORD</text>
+<rect class="band b3" x="10" y="230" width="1240" height="230" rx="14"/>
+<text class="bandt c3" x="30" y="260">THE AUTHOR&#39;S STATUS, THE SESSION&#39;S ASK AND THE HOLDING ANSWER</text>
+<rect class="band b5" x="10" y="475" width="1240" height="212" rx="14"/>
+<text class="bandt c5" x="30" y="505">ONE RESOLUTION REQUEST, ONE ANSWER FOR EACH RECEIVER</text>
+<rect class="band b2" x="14" y="702" width="1232" height="350" rx="14"/>
+<text class="bandt c2" x="34" y="732">WHEN THE SAME GIVING IS ASKED FOR AGAIN</text>
+<path class="e e1" d="M330 148 C360 148,360 84,383 84"/>
+<circle class="f1" cx="330" cy="148" r="3.2"/>
+<polygon class="f1" points="390,84 383,80 383,88"/>
+<path class="e e1" d="M710 108 C740 108,740 84,763 84"/>
+<circle class="f1" cx="710" cy="108" r="3.2"/>
+<polygon class="f1" points="770,84 763,80 763,88"/>
+<path class="e e3" d="M355 318 C377.5 318,377.5 294,393 294"/>
+<circle class="f3" cx="355" cy="318" r="3.2"/>
+<polygon class="f3" points="400,294 393,290 393,298"/>
+<path class="e e3" d="M789 318 C809 318,809 294,822 294"/>
+<circle class="f3" cx="789" cy="318" r="3.2"/>
+<polygon class="f3" points="829,294 822,290 822,298"/>
+<path class="e e3" d="M333 583 C354 583,354 539,368 539"/>
+<circle class="f3" cx="333" cy="583" r="3.2"/>
+<polygon class="f3" points="375,539 368,535 368,543"/>
+<path class="e e3" d="M760 563 C782 563,782 539,797 539"/>
+<circle class="f3" cx="760" cy="563" r="3.2"/>
+<polygon class="f3" points="804,539 797,535 797,543"/>
+<path class="e e2" d="M788 850 C814 850,814 850,833 850"/>
+<circle class="f2" cx="788" cy="850" r="3.2"/>
+<polygon class="f2" points="840,850 833,846 833,854"/>
+<rect class="bx" x="30" y="70" width="300" height="116" rx="6"/>
+<path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H324 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="42" y="89">LinkedCondition</text>
+<text class="fn" x="42" y="112">member</text><text class="ft" x="142" y="112">string</text>
+<line class="sep" x1="30" y1="118" x2="330" y2="118"/>
+<text class="fn" x="42" y="132">application</text><text class="ft" x="142" y="132">string</text>
+<line class="sep" x1="30" y1="138" x2="330" y2="138"/>
+<text class="fn" x="42" y="152">role</text><text class="ft" x="142" y="152">LinkedRole</text>
+<line class="sep" x1="30" y1="158" x2="330" y2="158"/>
+<text class="fn" x="42" y="172">bindings</text><text class="ft" x="142" y="172">LinkedBindings</text>
+<rect class="bx" x="390" y="70" width="320" height="76" rx="6"/>
+<path class="hd h1" d="M390 98 V76 a6 6 0 0 1 6 -6 H704 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="402" y="89">LinkedRole string</text>
+<text class="fn" x="402" y="112">LinkedCoordinator</text><text class="ft" x="544" y="112">&#34;coordinator&#34;</text>
+<line class="sep" x1="390" y1="118" x2="710" y2="118"/>
+<text class="fn" x="402" y="132">LinkedRecipient</text><text class="ft" x="544" y="132">&#34;recipient&#34;</text>
+<rect class="bx note" x="770" y="70" width="460" height="116" rx="6"/>
+<path class="hd h1" d="M770 98 V76 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl note" x="782" y="89">Where the records sit</text>
+<text class="fn" x="782" y="112">Coordinator</text><text class="ft" x="902" y="112">one record; owns the shared lifetime</text>
+<line class="sep" x1="770" y1="118" x2="1230" y2="118"/>
+<text class="fn" x="782" y="132">Recipient</text><text class="ft" x="902" y="132">one record per receiver; local parts</text>
+<line class="sep" x1="770" y1="138" x2="1230" y2="138"/>
+<text class="fn" x="782" y="152">Ordinary</text><text class="ft" x="902" y="152">both on the receiver</text>
+<line class="sep" x1="770" y1="158" x2="1230" y2="158"/>
+<text class="fn" x="782" y="172">Kept by giver</text><text class="ft" x="902" y="172">coordinator on giver, benefits on receivers</text>
+<rect class="bx" x="30" y="280" width="325" height="116" rx="6"/>
+<path class="hd h3" d="M30 308 V286 a6 6 0 0 1 6 -6 H349 a6 6 0 0 1 6 6 V308 Z"/>
+<text class="ttl" x="42" y="299">CompileOutput</text>
+<text class="fn" x="42" y="322">KeptByGiver</text><text class="ft" x="150" y="322">bool</text>
+<line class="sep" x1="30" y1="328" x2="355" y2="328"/>
+<text class="fn" x="42" y="342">Again</text><text class="ft" x="150" y="342">Again</text>
+<line class="sep" x1="30" y1="348" x2="355" y2="348"/>
+<text class="fn" x="42" y="362">WhenGiven</text><text class="ft" x="150" y="362">[]WhenGivenAct</text>
+<line class="sep" x1="30" y1="368" x2="355" y2="368"/>
+<text class="fn" x="42" y="382">Library</text><text class="ft" x="150" y="382">json.RawMessage</text>
+<rect class="bx note" x="400" y="280" width="389" height="96" rx="6"/>
+<path class="hd h3" d="M400 308 V286 a6 6 0 0 1 6 -6 H783 a6 6 0 0 1 6 6 V308 Z"/>
+<text class="ttl note" x="412" y="299">giveStatusGroup / keptStatusApplicationID</text>
+<text class="fn" x="412" y="322">Kept status</text><text class="ft" x="512" y="322">ask once, even for one receiver</text>
+<line class="sep" x1="400" y1="328" x2="789" y2="328"/>
+<text class="fn" x="412" y="342">ID includes</text><text class="ft" x="512" y="342">session, status ID, giver</text>
+<line class="sep" x1="400" y1="348" x2="789" y2="348"/>
+<text class="fn" x="412" y="362">Save</text><text class="ft" x="512" y="362">land it before the next ask</text>
+<rect class="bx" x="829" y="280" width="401" height="56" rx="6"/>
+<path class="hd h3" d="M829 308 V286 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V308 Z"/>
+<text class="ttl" x="841" y="299">ConditionHoldingProvider</text>
+<text class="fn" x="841" y="322">IsHeldByHolder</text><text class="ft" x="996" y="322">() bool</text>
+<rect class="bx note" x="829" y="353" width="401" height="76" rx="6"/>
+<path class="hd h3" d="M829 381 V359 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V381 Z"/>
+<text class="ttl note" x="841" y="372">heldStatusIDs / heldFacts</text>
+<text class="fn" x="841" y="395">Recipient</text><text class="ft" x="946" y="395">counts as holding</text>
+<line class="sep" x1="829" y1="401" x2="1230" y2="401"/>
+<text class="fn" x="841" y="415">Coordinator</text><text class="ft" x="946" y="415">keeps; does not count as holding</text>
+<rect class="bx" x="30" y="525" width="303" height="136" rx="6"/>
+<path class="hd h5" d="M30 553 V531 a6 6 0 0 1 6 -6 H327 a6 6 0 0 1 6 6 V553 Z"/>
+<text class="ttl" x="42" y="544">GiveStatusInput</text>
+<text class="fn" x="42" y="567">Member</text><text class="ft" x="154" y="567">string</text>
+<line class="sep" x1="30" y1="573" x2="333" y2="573"/>
+<text class="fn" x="42" y="587">Members</text><text class="ft" x="154" y="587">[]string</text>
+<line class="sep" x1="30" y1="593" x2="333" y2="593"/>
+<text class="fn" x="42" y="607">SourceID</text><text class="ft" x="154" y="607">string</text>
+<line class="sep" x1="30" y1="613" x2="333" y2="613"/>
+<text class="fn" x="42" y="627">ApplicationID</text><text class="ft" x="154" y="627">string</text>
+<line class="sep" x1="30" y1="633" x2="333" y2="633"/>
+<text class="fn" x="42" y="647">Again</text><text class="ft" x="154" y="647">status.Again</text>
+<rect class="bx" x="375" y="525" width="385" height="96" rx="6"/>
+<path class="hd h5" d="M375 553 V531 a6 6 0 0 1 6 -6 H754 a6 6 0 0 1 6 6 V553 Z"/>
+<text class="ttl" x="387" y="544">GiveStatusOutput</text>
+<text class="fn" x="387" y="567">Receivers</text><text class="ft" x="490" y="567">[]GiveStatusReceiverOutcome</text>
+<line class="sep" x1="375" y1="573" x2="760" y2="573"/>
+<text class="fn" x="387" y="587">Effects</text><text class="ft" x="490" y="587">[]ImposedEffect</text>
+<line class="sep" x1="375" y1="593" x2="760" y2="593"/>
+<text class="fn" x="387" y="607">Resolved</text><text class="ft" x="490" y="607">*Output</text>
+<rect class="bx" x="804" y="525" width="426" height="136" rx="6"/>
+<path class="hd h5" d="M804 553 V531 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V553 Z"/>
+<text class="ttl" x="816" y="544">GiveStatusReceiverOutcome</text>
+<text class="fn" x="816" y="567">Member</text><text class="ft" x="975" y="567">string</text>
+<line class="sep" x1="804" y1="573" x2="1230" y2="573"/>
+<text class="fn" x="816" y="587">Address</text><text class="ft" x="975" y="587">dnd5eEvents.ConditionAddress</text>
+<line class="sep" x1="804" y1="593" x2="1230" y2="593"/>
+<text class="fn" x="816" y="607">AlreadyHeld</text><text class="ft" x="975" y="607">bool</text>
+<line class="sep" x1="804" y1="613" x2="1230" y2="613"/>
+<text class="fn" x="816" y="627">StartedOver</text><text class="ft" x="975" y="627">bool</text>
+<line class="sep" x1="804" y1="633" x2="1230" y2="633"/>
+<text class="fn" x="816" y="647">NotGivenGivingStands</text><text class="ft" x="975" y="647">bool</text>
+<rect class="bx note" x="30" y="752" width="340" height="96" rx="6"/>
+<path class="hd h2" d="M30 780 V758 a6 6 0 0 1 6 -6 H364 a6 6 0 0 1 6 6 V780 Z"/>
+<text class="ttl note" x="42" y="771">again: ignored</text>
+<text class="fn" x="42" y="794">Holders</text><text class="ft" x="146" y="794">keep the standing giving</text>
+<line class="sep" x1="30" y1="800" x2="370" y2="800"/>
+<text class="fn" x="42" y="814">Newcomer</text><text class="ft" x="146" y="814">gets no record or giving</text>
+<line class="sep" x1="30" y1="820" x2="370" y2="820"/>
+<text class="fn" x="42" y="834">Timer</text><text class="ft" x="146" y="834">not reset</text>
+<rect class="bx note" x="418" y="752" width="370" height="116" rx="6"/>
+<path class="hd h2" d="M418 780 V758 a6 6 0 0 1 6 -6 H782 a6 6 0 0 1 6 6 V780 Z"/>
+<text class="ttl note" x="430" y="771">again: starts over</text>
+<text class="fn" x="430" y="794">Same set</text><text class="ft" x="528" y="794">keeps records; gives again</text>
+<line class="sep" x1="418" y1="800" x2="788" y2="800"/>
+<text class="fn" x="430" y="814">Changed set</text><text class="ft" x="528" y="814">remakes for the requested set</text>
+<line class="sep" x1="418" y1="820" x2="788" y2="820"/>
+<text class="fn" x="430" y="834">Left out</text><text class="ft" x="528" y="834">their record ends</text>
+<line class="sep" x1="418" y1="840" x2="788" y2="840"/>
+<text class="fn" x="430" y="854">Timer</text><text class="ft" x="528" y="854">arms again when specified</text>
+<rect class="bx" x="840" y="752" width="390" height="116" rx="6"/>
+<path class="hd h2" d="M840 780 V758 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V780 Z"/>
+<text class="ttl" x="852" y="771">ArmStatusLapseInput</text>
+<text class="fn" x="852" y="794">Member</text><text class="ft" x="958" y="794">MemberID</text>
+<line class="sep" x1="840" y1="800" x2="1230" y2="800"/>
+<text class="fn" x="852" y="814">Status</text><text class="ft" x="958" y="814">string</text>
+<line class="sep" x1="840" y1="820" x2="1230" y2="820"/>
+<text class="fn" x="852" y="834">Application</text><text class="ft" x="958" y="834">string</text>
+<line class="sep" x1="840" y1="840" x2="1230" y2="840"/>
+<text class="fn" x="852" y="854">Rounds</text><text class="ft" x="958" y="854">int</text>
+<rect class="bx note" x="30" y="900" width="1200" height="116" rx="6"/>
+<path class="hd h2" d="M30 928 V906 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V928 Z"/>
+<text class="ttl note" x="42" y="919">Recorded behavior, not chosen rules</text>
+<text class="fn" x="42" y="942">Two givers</text><text class="ft" x="184" y="942">two givings; max-hit-point bonuses add</text>
+<circle class="flagc" cx="1216" cy="938" r="8.5"/><text class="flagt" x="1216" y="942">1</text>
+<line class="sep" x1="30" y1="948" x2="1230" y2="948"/>
+<text class="fn" x="42" y="962">Changed set</text><text class="ft" x="184" y="962">the old record ends; hit points can drop to the unraised maximum</text>
+<circle class="flagc" cx="1216" cy="958" r="8.5"/><text class="flagt" x="1216" y="962">2</text>
+<line class="sep" x1="30" y1="968" x2="1230" y2="968"/>
+<text class="fn" x="42" y="982">State re-entry</text><text class="ft" x="184" y="982">adjacent due grants may group across entries when receivers do not overlap</text>
+<circle class="flagc" cx="1216" cy="978" r="8.5"/><text class="flagt" x="1216" y="982">3</text>
+<line class="sep" x1="30" y1="988" x2="1230" y2="988"/>
+<text class="fn" x="42" y="1002">Top-level words</text><text class="ft" x="184" y="1002">the loader has a list separate from the rules compiler</text>
+<circle class="flagc" cx="1216" cy="998" r="8.5"/><text class="flagt" x="1216" y="1002">4</text>
+</svg>

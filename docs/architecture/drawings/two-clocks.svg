@@ -1,0 +1,201 @@
+<!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 937" role="img" aria-label="A status counts its holder&#39;s fight turns in its own parts, while the encounter keeps world-round deadlines and reports when they expire.">
+<style>
+svg {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
+  --l1: #0f6b6b; --l1-soft: #dff0ee; --l2: #8a5a00; --l2-soft: #f6ecd6; --l3: #6a3fa0; --l3-soft: #ece4f6;
+  --l4: #3b5a78; --l4-soft: #e3ebf3; --l5-soft: #eef1f3;
+  --stop: #a23a2a;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+    --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+    --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25;
+    --stop: #f0907f; color-scheme: dark;
+  }
+}
+.bg { fill: var(--bg); }
+svg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.band { stroke: none; } .b1 { fill: var(--l1-soft); } .b2 { fill: var(--l2-soft); } .b3 { fill: var(--l3-soft); } .b4 { fill: var(--l4-soft); } .b5 { fill: var(--l5-soft); stroke: var(--line); }
+svg .bandn { font-family: var(--sans); font-size: 17px; font-weight: 600; }
+svg .bandt { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+svg .bandp { fill: var(--muted); font-size: 11.5px; }
+svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--l3); } svg .c4 { fill: var(--l4); } svg .c5 { fill: var(--ink); } svg .cx { fill: var(--stop); } svg .cn { fill: var(--ink); }
+.bx { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.bx.note { stroke-dasharray: 5 3; stroke: var(--l3); }
+.hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
+svg .ttl { font-size: 13px; font-weight: 600; }
+svg .ttl.note { font-style: italic; }
+svg .ft { fill: var(--muted); }
+svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
+svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
+.sep { stroke: var(--line); stroke-width: 0.6; }
+.e { fill: none; stroke-width: 1.8; } .e1 { stroke: var(--l1); } .e2 { stroke: var(--l2); } .e3 { stroke: var(--l3); } .e4 { stroke: var(--l4); } .ex { stroke: var(--stop); } .en { stroke: var(--ink); stroke-width: 1.3; }
+.dash { stroke-dasharray: 7 5; } .dot { stroke-dasharray: 2 5; stroke-linecap: round; } .name { stroke-dasharray: 5 3; }
+.f1 { fill: var(--l1); } .f2 { fill: var(--l2); } .f3 { fill: var(--l3); } .f4 { fill: var(--l4); } .fx { fill: var(--stop); } .fn { fill: var(--ink); }
+svg .elab { font-family: var(--sans); font-size: 12px; font-weight: 500; }
+.flagc { fill: var(--stop); }
+svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-anchor: middle; }
+</style>
+<rect class="bg" width="100%" height="100%"/>
+<rect class="band b1" x="10" y="20" width="1240" height="177" rx="14"/>
+<text class="bandt c1" x="30" y="50">A HOLDER&#39;S TURNS AND THE WORLD&#39;S ROUNDS</text>
+<rect class="band b3" x="10" y="212" width="1240" height="212" rx="14"/>
+<text class="bandt c3" x="30" y="242">THE ENCOUNTER OWNS THE WORLD-ROUND DEADLINE</text>
+<rect class="band b4" x="10" y="439" width="1240" height="212" rx="14"/>
+<text class="bandt c4" x="30" y="469">A RECORD ASKS; WORLD TIME ANSWERS</text>
+<rect class="band b2" x="14" y="666" width="1232" height="250" rx="14"/>
+<text class="bandt c2" x="34" y="696">WHAT A SITE CAN WRITE</text>
+<path class="e e1" d="M303 108 C324 108,324 84,338 84"/>
+<circle class="f1" cx="303" cy="108" r="3.2"/>
+<polygon class="f1" points="345,84 338,80 338,88"/>
+<path class="e e3" d="M280 360 C298.5 360,298.5 276,310 276"/>
+<circle class="f3" cx="280" cy="360" r="3.2"/>
+<polygon class="f3" points="317,276 310,272 310,280"/>
+<path class="e e3" d="M899 360 C917.5 360,917.5 276,929 276"/>
+<circle class="f3" cx="899" cy="360" r="3.2"/>
+<polygon class="f3" points="936,276 929,272 929,280"/>
+<path class="e e4" d="M324 527 C342 527,342 503,353 503"/>
+<circle class="f4" cx="324" cy="527" r="3.2"/>
+<polygon class="f4" points="360,503 353,499 353,507"/>
+<path class="e e4" d="M919 547 C937.5 547,937.5 503,949 503"/>
+<circle class="f4" cx="919" cy="547" r="3.2"/>
+<polygon class="f4" points="956,503 949,499 949,507"/>
+<text class="elab c4" x="677" y="632">When due, the session sends a Lapse for the count that expired.</text>
+<rect class="bx" x="30" y="70" width="273" height="76" rx="6"/>
+<path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H297 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl" x="42" y="89">TurnEndEvent</text>
+<text class="fn" x="42" y="112">SubjectID</text><text class="ft" x="132" y="112">string</text>
+<line class="sep" x1="30" y1="118" x2="303" y2="118"/>
+<text class="fn" x="42" y="132">Round</text><text class="ft" x="132" y="132">int</text>
+<rect class="bx note" x="345" y="70" width="387" height="96" rx="6"/>
+<path class="hd h1" d="M345 98 V76 a6 6 0 0 1 6 -6 H726 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl note" x="357" y="89">bindDurationPart</text>
+<text class="fn" x="357" y="112">Keeps</text><text class="ft" x="447" y="112">remaining turns in the part&#39;s bag</text>
+<line class="sep" x1="345" y1="118" x2="732" y2="118"/>
+<text class="fn" x="357" y="132">Decrements</text><text class="ft" x="447" y="132">at its holder&#39;s turn end</text>
+<line class="sep" x1="345" y1="138" x2="732" y2="138"/>
+<text class="fn" x="357" y="152">Free roam</text><text class="ft" x="447" y="152">no turn events</text>
+<circle class="flagc" cx="718" cy="148" r="8.5"/><text class="flagt" x="718" y="152">1</text>
+<rect class="bx note" x="790" y="70" width="440" height="96" rx="6"/>
+<path class="hd h1" d="M790 98 V76 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V98 Z"/>
+<text class="ttl note" x="802" y="89">Encounter.WorldRound</text>
+<text class="fn" x="802" y="112">Reads</text><text class="ft" x="902" y="112">the world clock&#39;s high-water mark</text>
+<line class="sep" x1="790" y1="118" x2="1230" y2="118"/>
+<text class="fn" x="802" y="132">Advances</text><text class="ft" x="902" y="132">with a world pace or fight round</text>
+<line class="sep" x1="790" y1="138" x2="1230" y2="138"/>
+<text class="fn" x="802" y="152">Rest</text><text class="ft" x="902" y="152">can cross a deadline in one jump</text>
+<rect class="bx" x="30" y="262" width="250" height="116" rx="6"/>
+<path class="hd h3" d="M30 290 V268 a6 6 0 0 1 6 -6 H274 a6 6 0 0 1 6 6 V290 Z"/>
+<text class="ttl" x="42" y="281">ArmStatusLapseInput</text>
+<text class="fn" x="42" y="304">Member</text><text class="ft" x="142" y="304">MemberID</text>
+<line class="sep" x1="30" y1="310" x2="280" y2="310"/>
+<text class="fn" x="42" y="324">Application</text><text class="ft" x="142" y="324">string</text>
+<line class="sep" x1="30" y1="330" x2="280" y2="330"/>
+<text class="fn" x="42" y="344">Count</text><text class="ft" x="142" y="344">string</text>
+<line class="sep" x1="30" y1="350" x2="280" y2="350"/>
+<text class="fn" x="42" y="364">Rounds</text><text class="ft" x="142" y="364">int</text>
+<rect class="bx" x="317" y="262" width="260" height="116" rx="6"/>
+<path class="hd h3" d="M317 290 V268 a6 6 0 0 1 6 -6 H571 a6 6 0 0 1 6 6 V290 Z"/>
+<text class="ttl" x="329" y="281">StatusLapseData</text>
+<text class="fn" x="329" y="304">Member</text><text class="ft" x="431" y="304">MemberID</text>
+<line class="sep" x1="317" y1="310" x2="577" y2="310"/>
+<text class="fn" x="329" y="324">Application</text><text class="ft" x="431" y="324">string</text>
+<line class="sep" x1="317" y1="330" x2="577" y2="330"/>
+<text class="fn" x="329" y="344">Count</text><text class="ft" x="431" y="344">string</text>
+<line class="sep" x1="317" y1="350" x2="577" y2="350"/>
+<text class="fn" x="329" y="364">At</text><text class="ft" x="431" y="364">uint64</text>
+<rect class="bx" x="617" y="262" width="282" height="136" rx="6"/>
+<path class="hd h3" d="M617 290 V268 a6 6 0 0 1 6 -6 H893 a6 6 0 0 1 6 6 V290 Z"/>
+<text class="ttl" x="629" y="281">ScaleStatusLapseInput</text>
+<text class="fn" x="629" y="304">Application</text><text class="ft" x="733" y="304">string</text>
+<line class="sep" x1="617" y1="310" x2="899" y2="310"/>
+<text class="fn" x="629" y="324">Count</text><text class="ft" x="733" y="324">string</text>
+<line class="sep" x1="617" y1="330" x2="899" y2="330"/>
+<text class="fn" x="629" y="344">Times</text><text class="ft" x="733" y="344">int</text>
+<line class="sep" x1="617" y1="350" x2="899" y2="350"/>
+<text class="fn" x="629" y="364">Over</text><text class="ft" x="733" y="364">int</text>
+<line class="sep" x1="617" y1="370" x2="899" y2="370"/>
+<text class="fn" x="629" y="384">Cause</text><text class="ft" x="733" y="384">string</text>
+<rect class="bx" x="936" y="262" width="294" height="76" rx="6"/>
+<path class="hd h3" d="M936 290 V268 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V290 Z"/>
+<text class="ttl" x="948" y="281">ScaleStatusLapseOutput</text>
+<text class="fn" x="948" y="304">Found</text><text class="ft" x="1044" y="304">bool</text>
+<line class="sep" x1="936" y1="310" x2="1230" y2="310"/>
+<text class="fn" x="948" y="324">RoundsLeft</text><text class="ft" x="1044" y="324">uint64</text>
+<rect class="bx" x="30" y="489" width="294" height="136" rx="6"/>
+<path class="hd h4" d="M30 517 V495 a6 6 0 0 1 6 -6 H318 a6 6 0 0 1 6 6 V517 Z"/>
+<text class="ttl" x="42" y="508">StatusRoundCountChangedEvent</text>
+<text class="fn" x="42" y="531">ApplicationID</text><text class="ft" x="158" y="531">string</text>
+<line class="sep" x1="30" y1="537" x2="324" y2="537"/>
+<text class="fn" x="42" y="551">CountName</text><text class="ft" x="158" y="551">string</text>
+<line class="sep" x1="30" y1="557" x2="324" y2="557"/>
+<text class="fn" x="42" y="571">Rounds</text><text class="ft" x="158" y="571">int</text>
+<line class="sep" x1="30" y1="577" x2="324" y2="577"/>
+<text class="fn" x="42" y="591">Numerator</text><text class="ft" x="158" y="591">int</text>
+<line class="sep" x1="30" y1="597" x2="324" y2="597"/>
+<text class="fn" x="42" y="611">Denominator</text><text class="ft" x="158" y="611">int</text>
+<rect class="bx" x="360" y="489" width="280" height="136" rx="6"/>
+<path class="hd h4" d="M360 517 V495 a6 6 0 0 1 6 -6 H634 a6 6 0 0 1 6 6 V517 Z"/>
+<text class="ttl" x="372" y="508">StatusRoundCountChange</text>
+<text class="fn" x="372" y="531">Member</text><text class="ft" x="488" y="531">string</text>
+<line class="sep" x1="360" y1="537" x2="640" y2="537"/>
+<text class="fn" x="372" y="551">ApplicationID</text><text class="ft" x="488" y="551">string</text>
+<line class="sep" x1="360" y1="557" x2="640" y2="557"/>
+<text class="fn" x="372" y="571">CountName</text><text class="ft" x="488" y="571">string</text>
+<line class="sep" x1="360" y1="577" x2="640" y2="577"/>
+<text class="fn" x="372" y="591">Rounds</text><text class="ft" x="488" y="591">int</text>
+<line class="sep" x1="360" y1="597" x2="640" y2="597"/>
+<text class="fn" x="372" y="611">RoundDown</text><text class="ft" x="488" y="611">bool</text>
+<rect class="bx" x="676" y="489" width="243" height="116" rx="6"/>
+<path class="hd h4" d="M676 517 V495 a6 6 0 0 1 6 -6 H913 a6 6 0 0 1 6 6 V517 Z"/>
+<text class="ttl" x="688" y="508">Lapse</text>
+<text class="fn" x="688" y="531">Member</text><text class="ft" x="803" y="531">string</text>
+<line class="sep" x1="676" y1="537" x2="919" y2="537"/>
+<text class="fn" x="688" y="551">ApplicationID</text><text class="ft" x="803" y="551">string</text>
+<line class="sep" x1="676" y1="557" x2="919" y2="557"/>
+<text class="fn" x="688" y="571">CountName</text><text class="ft" x="803" y="571">string</text>
+<line class="sep" x1="676" y1="577" x2="919" y2="577"/>
+<text class="fn" x="688" y="591">Cause</text><text class="ft" x="803" y="591">string</text>
+<rect class="bx" x="956" y="489" width="274" height="116" rx="6"/>
+<path class="hd h4" d="M956 517 V495 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V517 Z"/>
+<text class="ttl" x="968" y="508">StatusLapsedEvent</text>
+<text class="fn" x="968" y="531">SubjectID</text><text class="ft" x="1083" y="531">string</text>
+<line class="sep" x1="956" y1="537" x2="1230" y2="537"/>
+<text class="fn" x="968" y="551">ApplicationID</text><text class="ft" x="1083" y="551">string</text>
+<line class="sep" x1="956" y1="557" x2="1230" y2="557"/>
+<text class="fn" x="968" y="571">CountName</text><text class="ft" x="1083" y="571">string</text>
+<line class="sep" x1="956" y1="577" x2="1230" y2="577"/>
+<text class="fn" x="968" y="591">Cause</text><text class="ft" x="1083" y="591">string</text>
+<rect class="bx note" x="30" y="716" width="400" height="116" rx="6"/>
+<path class="hd h2" d="M30 744 V722 a6 6 0 0 1 6 -6 H424 a6 6 0 0 1 6 6 V744 Z"/>
+<text class="ttl note" x="42" y="735">ends_after_given</text>
+<text class="fn" x="42" y="758">Site word</text><text class="ft" x="162" y="758">{status: coffee, rounds: 4}</text>
+<line class="sep" x1="30" y1="764" x2="430" y2="764"/>
+<text class="fn" x="42" y="778">First coffee</text><text class="ft" x="162" y="778">starts a named round count</text>
+<line class="sep" x1="30" y1="784" x2="430" y2="784"/>
+<text class="fn" x="42" y="798">Later coffee</text><text class="ft" x="162" y="798">does not restart that count</text>
+<line class="sep" x1="30" y1="804" x2="430" y2="804"/>
+<text class="fn" x="42" y="818">At deadline</text><text class="ft" x="162" y="818">reason: rounds_after_given_coffee</text>
+<rect class="bx note" x="458" y="716" width="369" height="136" rx="6"/>
+<path class="hd h2" d="M458 744 V722 a6 6 0 0 1 6 -6 H821 a6 6 0 0 1 6 6 V744 Z"/>
+<text class="ttl note" x="470" y="735">rounds_halve_when_given</text>
+<text class="fn" x="470" y="758">Site word</text><text class="ft" x="563" y="758">coffee</text>
+<line class="sep" x1="458" y1="764" x2="827" y2="764"/>
+<text class="fn" x="470" y="778">Effect</text><text class="ft" x="563" y="778">halve the giving&#39;s own count</text>
+<line class="sep" x1="458" y1="784" x2="827" y2="784"/>
+<text class="fn" x="470" y="798">Odd</text><text class="ft" x="563" y="798">round down</text>
+<line class="sep" x1="458" y1="804" x2="827" y2="804"/>
+<text class="fn" x="470" y="818">One left</text><text class="ft" x="563" y="818">ends in the giving verb</text>
+<line class="sep" x1="458" y1="824" x2="827" y2="824"/>
+<text class="fn" x="470" y="838">No count</text><text class="ft" x="563" y="838">nothing to scale</text>
+<rect class="bx note" x="857" y="716" width="373" height="76" rx="6"/>
+<path class="hd h2" d="M857 744 V722 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V744 Z"/>
+<text class="ttl note" x="869" y="735">Held back from sites</text>
+<text class="fn" x="869" y="758">After</text><text class="ft" x="930" y="758">ends_after_given with turns</text>
+<line class="sep" x1="857" y1="764" x2="1230" y2="764"/>
+<text class="fn" x="869" y="778">Halve</text><text class="ft" x="930" y="778">turns_halve_when_given</text>
+</svg>
