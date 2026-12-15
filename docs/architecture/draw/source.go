@@ -111,6 +111,10 @@ func embeddedName(expr ast.Expr) string {
 }
 
 func (ref typeRef) field(fields []sourceField, wanted string) (string, error) {
+	return ref.lookup(fields, wanted, "field")
+}
+
+func (ref typeRef) lookup(fields []sourceField, wanted, kind string) (string, error) {
 	for _, field := range fields {
 		if field.name == wanted {
 			return field.text, nil
@@ -124,5 +128,5 @@ func (ref typeRef) field(fields []sourceField, wanted string) (string, error) {
 	if len(names) > 0 {
 		current = strings.Join(names, ", ")
 	}
-	return "", fmt.Errorf("type %s has no field %q; current fields: %s", ref, wanted, current)
+	return "", fmt.Errorf("type %s has no %s %q; current %ss: %s", ref, kind, wanted, kind, current)
 }

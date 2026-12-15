@@ -79,11 +79,11 @@ func machineTypes() figure {
 	f.curve(output.right(1), amount.titleLeft(), "2")
 
 	p, q = part.top(120), output.bottom(120)
-	f.path(fmt.Sprintf("M%d %d V%d", p.x, p.y, q.y+arrowSize), "3", p, q, up, "")
+	f.path(fmt.Sprintf("M%d %d V%d", p.x, p.y, q.y+arrowSize), "3", p, q, up, "dash")
 	f.label(812, 752, "an Output's four fields, plus Key and OnTerminal", "3")
 
 	p, q = rulebookVocabulary.top(130), vocabulary.bottom(130)
-	f.path(fmt.Sprintf("M%d %d V%d", p.x, p.y, q.y+arrowSize), "3", p, q, up, "dot")
+	f.path(fmt.Sprintf("M%d %d V%d", p.x, p.y, q.y+arrowSize), "3", p, q, up, "dash")
 	f.label(172, 600, "the rulebook plugs in\nits beats and facts", "3")
 	f.flag(172, 640, 3)
 

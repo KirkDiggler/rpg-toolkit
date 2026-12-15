@@ -29,6 +29,7 @@ svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--
 .hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
 svg .ttl { font-size: 13px; font-weight: 600; }
 svg .ttl.note { font-style: italic; }
+svg .values { fill: var(--muted); font-size: 10px; }
 svg .ft { fill: var(--muted); }
 svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
 svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
@@ -80,11 +81,11 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <path class="e e2" d="M920 628 C955 628,955 584,983 584"/>
 <circle class="f2" cx="920" cy="628" r="3.2"/>
 <polygon class="f2" points="990,584 983,580 983,588"/>
-<path class="e e3" d="M800 810 V693"/>
+<path class="e e3 dash" d="M800 810 V693"/>
 <circle class="f3" cx="800" cy="810" r="3.2"/>
 <polygon class="f3" points="800,686 796,693 804,693"/>
 <text class="elab c3" x="812" y="752">an Output&#39;s four fields, plus Key and OnTerminal</text>
-<path class="e e3 dot" d="M160 810 V383"/>
+<path class="e e3 dash" d="M160 810 V383"/>
 <circle class="f3" cx="160" cy="810" r="3.2"/>
 <polygon class="f3" points="160,376 156,383 164,383"/>
 <text class="elab c3" x="172" y="600">the rulebook plugs in</text>
@@ -95,7 +96,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="elab cn" x="474" y="45">To is the name of a State in the same Recipe</text>
 <rect class="bx" x="30" y="70" width="260" height="156" rx="6"/>
 <path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H284 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl" x="42" y="89">Recipe</text>
+<text class="ttl" x="42" y="89">machine.Recipe</text>
 <text class="fn" x="42" y="112">Ref</text><text class="ft" x="126" y="112">core.Ref</text>
 <line class="sep" x1="30" y1="118" x2="290" y2="118"/>
 <text class="fn" x="42" y="132">Stacks</text><text class="ft" x="126" y="132">Stacks</text>
@@ -109,13 +110,13 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="42" y="212">States</text><text class="ft t1" x="126" y="212">map[string]State</text>
 <rect class="bx" x="30" y="300" width="260" height="76" rx="6"/>
 <path class="hd h1" d="M30 328 V306 a6 6 0 0 1 6 -6 H284 a6 6 0 0 1 6 6 V328 Z"/>
-<text class="ttl" x="42" y="319">Vocabulary</text>
+<text class="ttl" x="42" y="319">machine.Vocabulary</text>
 <text class="fn" x="42" y="342">Facts</text><text class="ft t3" x="102" y="342">map[FactName]FactSpec</text>
 <line class="sep" x1="30" y1="348" x2="290" y2="348"/>
 <text class="fn" x="42" y="362">Beats</text><text class="ft t3" x="102" y="362">map[Beat]BeatSpec</text>
 <rect class="bx" x="350" y="70" width="270" height="96" rx="6"/>
 <path class="hd h1" d="M350 98 V76 a6 6 0 0 1 6 -6 H614 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl" x="362" y="89">State</text>
+<text class="ttl" x="362" y="89">machine.State</text>
 <text class="fn" x="362" y="112">Outputs</text><text class="ft t2" x="462" y="112">[]jsontext.Value</text>
 <line class="sep" x1="350" y1="118" x2="620" y2="118"/>
 <text class="fn" x="362" y="132">Transitions</text><text class="ft t1" x="462" y="132">[]Transition</text>
@@ -123,7 +124,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="362" y="152">Terminal</text><text class="ft" x="462" y="152">bool</text>
 <rect class="bx" x="350" y="230" width="270" height="96" rx="6"/>
 <path class="hd h1" d="M350 258 V236 a6 6 0 0 1 6 -6 H614 a6 6 0 0 1 6 6 V258 Z"/>
-<text class="ttl" x="362" y="249">Tracker</text>
+<text class="ttl" x="362" y="249">machine.Tracker</text>
 <text class="fn" x="362" y="272">On</text><text class="ft t3" x="422" y="272">Beat</text>
 <line class="sep" x1="350" y1="278" x2="620" y2="278"/>
 <text class="fn" x="362" y="292">About</text><text class="ft t3" x="422" y="292">Selector</text>
@@ -131,7 +132,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="362" y="312">Set</text><text class="ft" x="422" y="312">string</text>
 <rect class="bx" x="680" y="70" width="240" height="156" rx="6"/>
 <path class="hd h1" d="M680 98 V76 a6 6 0 0 1 6 -6 H914 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl" x="692" y="89">Transition</text>
+<text class="ttl" x="692" y="89">machine.Transition</text>
 <text class="fn" x="692" y="112">On</text><text class="ft t3" x="762" y="112">Beat</text>
 <line class="sep" x1="680" y1="118" x2="920" y2="118"/>
 <text class="fn" x="692" y="132">About</text><text class="ft t3" x="762" y="132">Selector</text>
@@ -145,7 +146,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="692" y="212">Reason</text><text class="ft" x="762" y="212">string</text>
 <rect class="bx" x="680" y="290" width="250" height="156" rx="6"/>
 <path class="hd h1" d="M680 318 V296 a6 6 0 0 1 6 -6 H924 a6 6 0 0 1 6 6 V318 Z"/>
-<text class="ttl" x="692" y="309">Act</text>
+<text class="ttl" x="692" y="309">machine.Act</text>
 <text class="fn" x="692" y="332">AnchorRound</text><text class="ft" x="834" y="332">bool</text>
 <circle class="flagc" cx="916" cy="328" r="8.5"/><text class="flagt" x="916" y="332">2</text>
 <line class="sep" x1="680" y1="338" x2="930" y2="338"/>
@@ -161,7 +162,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="692" y="432">Scale</text><text class="ft" x="834" y="432">*ScaleAct</text>
 <rect class="bx" x="990" y="70" width="240" height="196" rx="6"/>
 <path class="hd h1" d="M990 98 V76 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V98 Z"/>
-<text class="ttl" x="1002" y="89">Guard</text>
+<text class="ttl" x="1002" y="89">machine.Guard</text>
 <text class="fn" x="1002" y="112">All</text><text class="ft t1" x="1094" y="112">[]Guard</text>
 <line class="sep" x1="990" y1="118" x2="1230" y2="118"/>
 <text class="fn" x="1002" y="132">Any</text><text class="ft t1" x="1094" y="132">[]Guard</text>
@@ -181,7 +182,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <circle class="flagc" cx="1216" cy="248" r="8.5"/><text class="flagt" x="1216" y="252">1</text>
 <rect class="bx" x="680" y="570" width="240" height="116" rx="6"/>
 <path class="hd h2" d="M680 598 V576 a6 6 0 0 1 6 -6 H914 a6 6 0 0 1 6 6 V598 Z"/>
-<text class="ttl" x="692" y="589">Output</text>
+<text class="ttl" x="692" y="589">effects.Output</text>
 <text class="fn" x="692" y="612">When</text><text class="ft t1" x="756" y="612">*machine.Guard</text>
 <line class="sep" x1="680" y1="618" x2="920" y2="618"/>
 <text class="fn" x="692" y="632">Amount</text><text class="ft t2" x="756" y="632">*Amount</text>
@@ -191,7 +192,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="692" y="672">Params</text><text class="ft" x="756" y="672">jsontext.Value</text>
 <rect class="bx" x="990" y="570" width="240" height="116" rx="6"/>
 <path class="hd h2" d="M990 598 V576 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V598 Z"/>
-<text class="ttl" x="1002" y="589">Amount</text>
+<text class="ttl" x="1002" y="589">effects.Amount</text>
 <text class="fn" x="1002" y="612">Fixed</text><text class="ft" x="1124" y="612">*int</text>
 <line class="sep" x1="990" y1="618" x2="1230" y2="618"/>
 <text class="fn" x="1002" y="632">Dice</text><text class="ft" x="1124" y="632">string</text>
@@ -201,7 +202,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="1002" y="672">AbilityModifier</text><text class="ft" x="1124" y="672">*AbilityRef</text>
 <rect class="bx" x="680" y="810" width="240" height="156" rx="6"/>
 <path class="hd h3" d="M680 838 V816 a6 6 0 0 1 6 -6 H914 a6 6 0 0 1 6 6 V838 Z"/>
-<text class="ttl" x="692" y="829">PartDeclaration</text>
+<text class="ttl" x="692" y="829">effects.PartDeclaration</text>
 <text class="fn" x="692" y="852">Key</text><text class="ft" x="778" y="852">string</text>
 <line class="sep" x1="680" y1="858" x2="920" y2="858"/>
 <text class="fn" x="692" y="872">Kind</text><text class="ft" x="778" y="872">generic.KindName</text>

@@ -1,8 +1,8 @@
 ---
 name: rulebooks/dnd5e statuses and effects
-description: How an author's status becomes records on sheets, runs as state machines, hears events, asks for saving throws, ends, and says itself in words — followed from the words to the ending
-updated: 2026-12-11
-confidence: high — each rule in the last table is pinned by a named test or story file
+description: What statuses are for, the parts they are made of, who keeps a giving, and which clock ends it
+updated: 2026-12-16
+confidence: first half checked against Go declarations and cited code or tests; from “Hearing a giving” onward retained without updating
 ---
 
 # Statuses and effects
@@ -11,233 +11,350 @@ confidence: high — each rule in the last table is pinned by a named test or st
 `rulebooks/dnd5e/conditions/`, with the machine in `mechanics/effects/` and the
 doors above in `rulebooks/dnd5e/resolution/` and `rulebooks/dnd5e/session/`.
 
-This page follows **one status from an author's words to its ending**. It is
-written for a reader who opens the repository cold. The way in, with the words an
-author writes and a reading order, is
-[`status/README.md`](../../../rulebooks/dnd5e/status/README.md); the vocabulary of
-parts is in [`effects/README.md`](../../../rulebooks/dnd5e/effects/README.md).
+## What this is for
 
-## The one noun: a giving
+KirkDiggler, 10 December 2026:
 
-When a status is given, the rules create a **giving**. A giving is two kinds of
-record:
+> we are making the composable pieces as effects and configuring a status effect that composes them into a condition
 
-- **The giving's own record.** It carries what ends the giving: a rest, a count
-  of turns, a saving throw. There is exactly one per giving. The code calls its
-  holder the *coordinator*, and the record has the role `LinkedCoordinator`.
-- **A receiver's record.** It carries what the status changes: advantage on a
-  roll, resistance, something the holder cannot do. There is one per receiver.
-  The code calls the receiver the *recipient*, and the record has the role
-  `LinkedRecipient`.
+- **Holds:** The compiler turns changes and endings into **parts**—pieces of behavior, such as ending on damage—or settings on those parts, then checks the resulting definition library.
+- **Falls short:** `when_given` and `again` are not parts: the code that gives the status decides what to do on the first and later givings.
 
-Both kinds are held by a member's sheet. Which member holds which depends on the
-status:
+> all status should have a listener for removing itself
 
-| Status | Holds the giving's own record | Holds a receiver's record |
-|---|---|---|
-| An ordinary status (Drunk, Asleep) | the member it is given to | the same member |
-| A status kept up by its giver (Kathy's blessing) | the giver | the member it is given to |
-| A spell (Bless) | the caster | each target |
+- **Holds:** A part can end the giving when its **holder**, the member whose sheet carries its record, rests or takes damage.
+- **Falls short:** The encounter keeps round deadlines and tells the status when they run out, and [outside a fight no turn is announced](https://github.com/KirkDiggler/rpg-project/issues/1803) for a next-turn ending or a turn-end save.
 
-When one member holds both records, the sheet shows one status. When they are
-different members, ending the giving's own record ends every receiver's record
-with it. This is the reason "its holder" in an ending means different things in
-different statuses: it is whoever holds the giving's own record.
+> conditions are what we want to be a composition of effects long term.
 
-## Glossary
+- **Holds:** Blessed, Baned and Poisoned use lists of the same parts a site can use, while Raging builds its own recipe for the shared effects composer.
+- **Falls short:** Thirty-seven other named entries in the registry are written directly in Go, alongside the generic entry for authored records; reserved IDs with no implementation are not included in those counts.
 
-Each term is explained once, with the type that carries it.
+> a status effect could carry an animation with it so as long as the effect is active, the animation plays
 
-| Term | Meaning | Carried by |
-|---|---|---|
-| **Status** | A name and a list of pieces an author writes: what it changes, what ends it, what it does when given | `status.CompileOutput` |
-| **Word** | One thing an author may write, in one place, with its allowed values and its plain label. Words are rows of one table | `entry` rows of `table` in `status/words.go`; listed by `status.Words` |
-| **Definition library** | The compiled form of a status: named parts, benefit sets and definitions in JSON | `conditions.DefinitionLibrary` |
-| **Part** | One independent piece of behaviour with its own state: "disadvantage on attacks", "end at a rest", "count four turns" | `effects.PartDeclaration` |
-| **Part kind** | The meaning a part has, named by a string such as `duration` or `end_on`. Each kind has one row saying how to validate and bind it | `generic.KindName`, rows of `kindTable` in `effects/kinds.go` |
-| **Recipe** | A small state machine written as data: states, transitions between them, and a bag. A part builds one | `machine.Recipe` |
-| **Machine** | A recipe running for one holder. It listens to beats and moves between states | `machine.Machine` |
-| **Bag** | The few named values a recipe keeps (a count, a flag). It is what a part saves | `machine.Bag` |
-| **Beat** | A named occurrence a transition can listen to: a turn's end, a rest, damage landing, a status being given | `machine.Beat`; the rulebook's beats are constants in `effects/vocabulary.go` |
-| **Fact** | A value a guard can read from the event that fired a beat, such as which status was given | `machine.FactName`; read by `machineVocabulary` in `effects/vocabulary.go` |
-| **Guard** | A condition on a transition: a fact or a bag value compared with a number or text | `machine.Guard` |
-| **Giving (application)** | One status given once: its own record and its receivers' records, sharing one lifetime | `conditions.ApplicationSpec`, `conditions.PreparedApplication` |
-| **The giving's own record (coordinator)** | See above | `conditions.LinkedCondition` with role `LinkedCoordinator` |
-| **A receiver's record (recipient)** | See above | `conditions.LinkedCondition` with role `LinkedRecipient` |
-| **Keeper** | The member who holds the giving's own record of a status kept up by its giver | `Display.Keeper`, `status.CompileOutput.KeptByGiver` |
-| **Group** | A name a keeper keeps one giving of: a new giving of the group by the same keeper replaces the older. Concentration is the group `concentration`; another is claimed by the part kind `one_at_a_time`. Worked out from a record's parts, never saved | `effects.PartCapabilities.Group`, `LinkedCondition.group` in `conditions/linked_condition.go` |
-| **Seen as** | How a held status says its holder is seen: what the body does (one at a time; the status given last plays, and the earlier one plays again when it ends) or what is drawn on it (these stack, each once). A part that only answers a question, like `cannot` | `effects.KindSeenAs`, `conditions.SeenAs`, `Character.SeenAs`, `Monster.SeenAs` |
-| **Held-back word** | A status word or value built in the rules and refused at sites until it is released | `status.HeldBack`, the list `heldBack` in `status/held_back.go` |
-| **Follow-up** | A question a held part appends to an event for the layer above to answer, such as a saving throw to roll | `events.FollowUp` |
+- **Holds:** A `seen_as` part supplies a body or overlay ID, and the session passes the sheet's answer to the observers who can see that member.
+- **Falls short:** The toolkit supplies IDs, not animation playback; what the server and screen do with them is outside this repository.
 
-## From words to records
+<details><summary>Proof: 11 claims</summary>
 
-Diagram 1 follows one status, given once, from the author's words to the records
-on the sheets.
+| Claim | Proof |
+|---|---|
+| Changes and maintenance produce or configure parts; the definition library is checked. | `status/compile.go:compiler.change`, `compiler.rule`, `compiler.library`; `conditions.CompileDefinitions` |
+| `when_given` and `again` are separate from parts and are interpreted by the giving path. | `status/compile.go:CompileOutput`; `resolution/give_status.go:GiveStatus` |
+| An end-on part can end a giving when its holder rests or takes damage. | `effects/end_parts.go:bindEndOnPart`; `conditions/linked_condition.go:partEnded` |
+| Encounter maintains the deadline and reports lapse; free roam has no next-turn or turn-end-save event. | `TestALapseFiresWhenTheWorldReachesItsRound`; `encounter/clocks.go:EndTurn`; `resolution/boundary.go:boundaryTopics`; rpg-project#1803 |
+| Blessed, Baned and Poisoned are named definitions using the same parts. | `conditions/blessed.go:blessedDescriptor`; `baned.go:banedDescriptor`; `poisoned.go:poisonedDescriptor` |
+| Raging is composed from a hand-written recipe, not a list of site-style part declarations. | `conditions/raging_definition.go:ragingDescriptor`, `bindRaging`, `ragingRecipe` |
+| The registry also has 37 directly coded named descriptors and one generic authored-record descriptor; reserved refs are not descriptors. | `conditions/registry.go:descriptors` (42 entries, less the 3 named part lists, Raging, and generic linked) |
+| The seen-as part supplies body or overlay IDs; character and monster sheets project these into observer-facing status data. | `TestTheSeenWordsCompileToTheSeenAsPart`; `character.Character.SeenAs`; `monster.Monster.SeenAs`; `session/conditions_seen.go:StatusShows`; `TestWhenTheGuardsStatusEndsTheSeeingPlayersRowNoLongerCarriesIt` |
+| The toolkit surface carries presentation IDs, not animation playback. | `encounter/status_shown.go:StatusShown` |
+| A part is one piece of behavior, such as ending on damage. | `effects/parts.go:PartDeclaration`; `effects/end_parts.go:bindEndOnPart` |
+| A holder is the member whose sheet carries the record. | `conditions/linked_condition.go:LinkedCondition`, `buildLinked`; `events/events.go:ConditionAddress` |
 
-```mermaid
-flowchart TD
-    words["An author's words (YAML at a site, JSON in tests)"]
-    compile["status.Compile turns the words into a library, plus Again, WhenGiven and KeptByGiver"]
-    give["resolution.GiveStatus is asked to give it (the session asks through askStatus)"]
-    defs["conditions.CompileDefinitions checks the library"]
-    bind["conditions.BindDefinition names who is the user and who is the recipient"]
-    prepare["conditions.PrepareApplication admits the giving against everyone in the run"]
-    owner["conditions.CreateApplication makes the giving's own record"]
-    ev1["ConditionAppliedEvent for the giving's own record (about the keeper)"]
-    recipient["conditions.CreateRecipient makes a receiver's record"]
-    ev2["ConditionAppliedEvent for the receiver's record (about the receiver)"]
-    sheets["Each sheet adds the record it is told about (character onConditionApplied)"]
+</details>
 
-    words --> compile --> give --> defs --> bind --> prepare --> owner --> ev1 --> recipient --> ev2 --> sheets
-```
-
-Notice three things. The author's words are turned into data once, and everything
-after `status.Compile` works from that data. `BindDefinition` is where the user
-and the recipient are named; whether they are the same member is decided there
-(the definition's `coordinator` is `recipient` for an ordinary status and `user`
-for one kept by its giver). And the giving's own record is announced before any
-receiver's record, so a part on it exists before the receivers learn they were
-given something.
-
-## One giving, two records
-
-Diagram 2 shows the three placements side by side.
-
-```mermaid
-flowchart LR
-    subgraph ordinary["An ordinary status"]
-        m1["Alice's sheet"]
-        o1["Giving's own record: endings"]
-        r1["Receiver's record: changes"]
-        m1 --- o1
-        m1 --- r1
-    end
-    subgraph kept["Kept up by its giver"]
-        k["Kathy's sheet"]
-        o2["Giving's own record: endings"]
-        a["Alice's sheet"]
-        r2["Receiver's record: changes"]
-        k --- o2
-        a --- r2
-        o2 -. "ends every receiver's record" .-> r2
-    end
-    subgraph spell["A spell"]
-        c["The caster's sheet"]
-        o3["Giving's own record: concentration, duration"]
-        t["Each target's sheet"]
-        r3["Receiver's record: what the spell does"]
-        c --- o3
-        t --- r3
-        o3 -. "ends every receiver's record" .-> r3
-    end
-```
-
-Notice that the receiver never holds an ending in the second and third
-placements. What ends the giving is the keeper's or the caster's. For a status
-kept up by its giver, `ends_on: damaged` means the giver taking damage; the story
-[`kathy_keeps_a_blessing_up_for_alice.txt`](../../../rulebooks/dnd5e/status/testdata/stories/kathy_keeps_a_blessing_up_for_alice.txt)
-shows Alice taking damage changing nothing and Kathy taking damage ending it. A giving
-ends when its last receiver has left (`until_empty`), so a receiver removed alone
-leaves nothing behind on the keeper.
-
-## How a part works
+## The shapes: a part and what it is assembled of
 
 ![The base machine Recipe drawn as boxes of real fields and types, with lines to the shapes it is assembled of, the Output stored inside a State, and the rulebook piece built on the Output.](../drawings/machine-types.svg)
 
-**Key.** Solid lines show typed relationships. The gold dashed line carries
-an output as opaque bytes; the dark dashed line names a state by string. The
-violet dotted line shows the rulebook supplying beats and facts to the machine.
-Teal is the machine, gold is the output, and violet is the rulebook piece. A
-dashed box is a note, not a Go type.
+**Key.** Solid lines leave fields that hold the indicated shape. The dark dashed line names a state, the gold dashed line carries an output as bytes, and the violet dashed lines show how the rulebook supplies the vocabulary and builds its part on `Output`. A dashed box is a note. The vocabulary supplies **beats**, named events such as a rest, and facts the machine can read.
 
-1. No class-level fact in the rulebook vocabulary feeds `Guard.ClassLevel`.
-2. Raging is the only production recipe that uses `Act.AnchorRound`, `Act.DeriveTurnsActive`, or `Guard.Rounds` in the effects machine.
-3. No test checks that every beat in the rulebook's effects vocabulary has a publisher.
+1. The vocabulary supplies no class-level fact for the class-level guard.
+2. Raging is the only production effects recipe that uses the three marked round operations.
+3. No test checks that every beat in the effects vocabulary has a publisher.
 
-A part starts as a **declaration**: a key, a kind, parameters, an optional guard
-and an end scope (`effects.PartDeclaration`). `effects.BindPart` looks the kind up
-in `kindTable`, which has one row per kind, and the row builds a **recipe**. The
-composer in `mechanics/effects` (`Assemble`, `Assembly`) runs the recipes for one
-record's holder as machines.
+The part's kind decides how to bind it to the holder. When a beat matches, the machine tries the state's transitions in order and runs the first whose guard passes; it can change the bag before changing states. A part's end scope says whether it ends itself, its record, or the whole giving.
 
-A machine subscribes to the bus once for each beat its recipe names. When a beat
-fires and the event is about the holder, the current state's transitions are tried
-in order and the first whose guard applies runs. A transition may change the bag
-and may move to another state. A state marked terminal ends the part, and the
-part's end scope says what that ends: itself (`EndPart`), the record it sits on
-(`EndAttachment`), or the whole giving (`EndApplication`).
+<details><summary>Proof: 14 claims</summary>
 
-There are two shapes of part:
+| Claim | Proof |
+|---|---|
+| The recipe holds typed shapes, the state carries output bytes, and a rulebook part builds on the output. | `mechanics/effects/machine/recipe.go:Recipe`, `State`; `mechanics/effects/output.go:Output`; `effects/parts.go:PartDeclaration`, `BindPart` |
+| A transition names its destination by string. | `mechanics/effects/machine/recipe.go:Transition`; `machine/machine.go:onBeat` |
+| The vocabulary supplies beats and facts to the machine. | `effects/vocabulary.go:Bind`, `machineVocabulary`; `mechanics/effects/machine/vocabulary.go:Vocabulary` |
+| There are 14 beats, including turn_end and rest. | `effects/vocabulary.go:machineVocabulary`, `BeatTurnEnd`, `BeatRest` |
+| There are 14 facts, including action.melee. | `effects/vocabulary.go:machineVocabulary`, `FactMelee` |
+| `holder` is the selector for the effects vocabulary. | `effects/vocabulary.go:typedBeat`, `Holder`, `machineVocabulary` |
+| No class-level fact in the rulebook's vocabulary feeds the class-level guard. | `mechanics/effects/machine/guard.go:checker.guard`; `effects/vocabulary.go:machineVocabulary` |
+| Only the Raging production recipe uses the three flagged round operations in this effects machine. | `conditions/raging_definition.go:ragingRecipe`; production uses of `AnchorRound`, `DeriveTurnsActive`, `RoundsLeaf` |
+| No test checks the existence of a publisher for every registered effects beat. | `effects/vocabulary.go:machineVocabulary`; contrast `TestAnEndOnSavePartAsksOnceAtItsHoldersTurnEnd` and effects test inventory |
+| BindPart dispatches on the kind; the assembly runs the recipes for the holder. | `effects/parts.go:BindPart`; `mechanics/effects/assembly.go:Assemble` |
+| A machine runs the first applicable current-state transition, updating the bag before a move. | `mechanics/effects/machine/machine.go:onBeat` |
+| A terminal part's scope decides whether it ends itself, the record or the whole giving. | `conditions/linked_condition.go:partEnded`; `mechanics/effects/assembly.go:partEnded` |
+| The rulebook declaration has the same four named fields as Output, plus Key and OnTerminal. | `mechanics/effects/output.go:Output`; `rulebooks/dnd5e/effects/parts.go:PartDeclaration` |
+| A beat is a named event, such as a rest. | `mechanics/effects/machine/recipe.go:Beat`; `effects/vocabulary.go:BeatRest` |
 
-- **A benefit part** changes something while the record is held. Its recipe has
-  one state that carries an *output*: the kind and its parameters. The composer
-  attaches the output to a chain on the holder's bus while the state is active.
-  For example, a `disadvantage` part's output subscribes to the saving-throw
-  chain (`attachAdvantage` in `effects/attach.go`) and adds a disadvantage source
-  to the holder's rolls. `cannot` is a benefit part that only answers questions:
-  the sheet asks what is taken away (`conditions.TakenAway`).
-- **A maintenance part** ends the giving. `duration`, `end_on`, `end_when_given`,
-  `end_after_given`, `lapse`, `until_empty` and `end_on_save` are maintenance
-  parts, and each lives in its own file under `effects/`. Most are a recipe with
-  transitions, like `bindDurationPart` in `effects/duration_part.go`: the bag
-  holds `remaining`, and a transition on the turn-end beat subtracts one.
+</details>
 
-**Parts written by hand beside a recipe.** A recipe cannot ask for a roll: its
-acts write the bag and nothing more. Two kinds need to ask, so each keeps an
-output in its state and a function that subscribes to a topic and appends a
-follow-up. `concentration` (`attachConcentration` in
-`effects/concentration_part.go`) asks for a saving throw when its holder takes
-damage: Constitution unless the part names another ability. `end_on_save`
-(`attachEndOnSave` in `effects/end_on_save_part.go`) asks for the holder's saving
-throw at each of the holder's turn ends, or when the holder takes damage from a hit that
-landed and did not drop it (the hits concentration asks on), against a number or
-10 or half the damage, and a success or a failure ends the giving. Its question
-carries the part's own cause, never the concentration cause, so a song a hit may
-break is not concentration. Both build the question in one place,
-`askForSave` in `effects/save_question.go`, so what a question holds (who saves,
-the ability, the difficulty, why it is asked, and what a success or a failure
-does) is written once. The layer that published the event answers the question.
-The part never rolls.
+## One part, filled in
 
-**How a part reads its holder.** A transition names a beat and a selector, and the
-selector `Holder` means "the event is about the holder". The beat's definition in
-`effects/vocabulary.go` says which field of the event names the subject, so a
-part hears its own holder's turn end and not another member's.
+![A concentration recipe ends on a drop to zero, while its output asks for a save on a hit and resolution ends the giving on failure.](../drawings/a-part-in-play.svg)
 
-## How a status ends
+**Key.** Teal and gold row links show fields holding their shapes, the dark row link names the terminal state, and slate links leave headers to show what happens next. The muted `values` tag marks an example, not a list of field types. The lower row follows a six-point hit that does not drop the holder to zero.
 
-Diagram 3 follows one ending: a status that ends when its holder takes damage.
+1. The output asks for the save when it can react; the recipe itself only reacts to dropping to zero.
+2. On a failed save, resolution removes the giving's own record and the binding removes its receivers before resolution records the outcome; a successful save removes nothing.
+3. This nested contest cannot stop the hit to wait for a reaction.
 
-```mermaid
-sequenceDiagram
-    participant R as Resolution
-    participant B as Event bus
-    participant P as The end_on part (a machine)
-    participant A as The record's assembly
-    participant T as ApplicationBinding
-    participant S as Sheets
+Concentration uses Constitution unless the part names another ability. An `end_on_save` part can instead ask at the holder's turn end or on a landed hit, and it can end the giving on either answer.
 
-    R->>B: damage lands (DamageTakenTopic, amount above zero)
-    B->>P: beat damage_received, about the holder
-    P->>P: transition to the ended state, reason "damaged"
-    P->>A: the part ended (scope: application)
-    A->>T: LinkedCondition.partEnded asks to end the giving
-    T->>B: ConditionRemovedEvent for each receiver's record
-    T->>B: ConditionRemovedEvent for the giving's own record
-    B->>S: each sheet drops the record it holds (onConditionRemoved)
-```
+<details><summary>Proof: 44 claims</summary>
 
-Notice that the part does not remove anything itself. It ends, and its end scope
-asks the binding to end the giving. The binding publishes one removal event for
-every record of the giving, and each sheet answers its own record's removal. This
-is why a status ended by its keeper taking damage disappears from the receiver's
-sheet without the receiver's record having an ending of its own.
+| Claim | Proof |
+|---|---|
+| Concentration ends on dropping to zero; a hit can instead ask for a save and failure ends the giving. | `TestACasterDroppedToZeroLosesTheSpellWithNoRoll`; `TestAStrikeOnAConcentratingCasterRunsTheCheckInside` |
+| Recipe.Ref copies the binding input Ref. | `effects/concentration_part.go:bindConcentrationPart` |
+| Recipe.Initial is `active`. | `bindConcentrationPart`; `effects/duration_part.go:partStateActive` |
+| The bag is empty. | `bindConcentrationPart` |
+| The recipe declares no trackers. | `bindConcentrationPart` |
+| The only states are active and ended. | `bindConcentrationPart`; `effects/duration_part.go:partStateActive`, `partStateEnded` |
+| Active carries one output. | `bindConcentrationPart` |
+| Active carries one transition. | `bindConcentrationPart` |
+| Active is not terminal. | `bindConcentrationPart` |
+| Ended is terminal. | `bindConcentrationPart` |
+| The output kind is `concentration`. | `bindConcentrationPart`; `effects/parts.go:KindConcentration` |
+| Output parameters encode the owner and optional ability. | `effects/concentration_part.go:concentrationOutputParams`, `bindConcentrationPart` |
+| The output specifies no guard. | `bindConcentrationPart` |
+| The output specifies no amount. | `bindConcentrationPart` |
+| The transition reacts to `dropped_to_zero`. | `bindConcentrationPart`; `effects/vocabulary.go:BeatDroppedToZero` |
+| The transition is about the holder. | `bindConcentrationPart`; `effects/vocabulary.go:Holder` |
+| The transition specifies no guard. | `bindConcentrationPart` |
+| The transition goes to `ended`. | `bindConcentrationPart` |
+| The transition specifies no acts. | `bindConcentrationPart` |
+| The transition reason is `caster_down`. | `effects/concentration_part.go:reasonMaintainerDown`; `TestACasterDroppedToZeroLosesTheSpellWithNoRoll` |
+| The output attaches to DamageTakenTopic, not a damage transition in the recipe. | `bindConcentrationPart`, `attachConcentration` |
+| The output requires positive damage to its own holder. | `effects/concentration_part.go:attachConcentration` |
+| The output skips a hit that drops the holder to zero. | `TestConcentrationDescribesOneSaveAndZeroHPDoesNotRoll`; `attachConcentration` |
+| DC is the higher of 10 and half the applied damage. | `attachConcentration`; `TestTheDCIsHalfTheDamageWhenThatIsHigher` |
+| The output appends a FollowUp onto the event. | `attachConcentration` |
+| The test hit is to the holder. | `TestAStrikeOnAConcentratingCasterRunsTheCheckInside`; `resolution/damagetaken.go:reportDamage` |
+| The test hit applies six damage. | `TestAStrikeOnAConcentratingCasterRunsTheCheckInside` |
+| The test holder does not drop to zero. | `TestAStrikeOnAConcentratingCasterRunsTheCheckInside` (40 HP and six damage) |
+| The publisher starts with no follow-ups. | `resolution/damagetaken.go:reportDamage` |
+| The question's saver is the holder. | `attachConcentration`; `TestAStrikeOnAConcentratingCasterRunsTheCheckInside` |
+| The ability defaults to CON but can be set. | `TestConcentrationWithNoAbilityAsksForConstitution`; `TestConcentrationWithAnAbilityAsksForThatSave` |
+| The test's six damage makes DC 10. | `TestAStrikeOnAConcentratingCasterRunsTheCheckInside` |
+| The cause trigger says concentration. | `attachConcentration`; `events/events.go:SaveTriggerConcentration` |
+| The question's failure names the owner and reason `damage`. | `attachConcentration`; `effects/concentration_part.go:reasonConcentrationDamage` |
+| The requested owner's removal names the keeper as the member. | `TestAStrikeOnAConcentratingCasterRunsTheCheckInside`; `resolution/damagetaken.go:followUpContest` |
+| The requested removal names the owner's exact condition ref. | `resolution/damagetaken.go:followUpContest`; `resolution/concentration.go:publishRemoval` |
+| The removal reason is `damage`. | `TestAStrikeOnAConcentratingCasterRunsTheCheckInside`; `effects/concentration_part.go:reasonConcentrationDamage` |
+| The owner's removal cascades to the receivers. | `TestAStrikeOnAConcentratingCasterRunsTheCheckInside` |
+| Success removes nothing on this question. | `TestAMadeCheckRemovesNothing` |
+| The nested hit save cannot suspend the hit for a reaction. | `resolution/damagetaken.go:runFollowUps`; `resolution/strike.go:requestContest`; `resolution/step.go:driveStep` |
+| End-on-save uses the same question builder; the trigger and the answer that removes are configurable. | `effects/end_on_save_part.go:attachEndOnSave`; `effects/save_question.go:askForSave` |
+| The concentration output asks only if it is allowed to react. | `effects/concentration_part.go:attachConcentration`; `mechanics/effects/composed.go:Bound.CanReact` |
+| On failure the owner is removed before resolution records the follow-up outcome. | `resolution/damagetaken.go:runFollowUps`, `followUpContest`; `resolution/concentration.go:publishRemoval` |
+| The header tag values identifies an example rather than a list of field types. | `docs/architecture/draw/header_test.go:TestExampleHeaderMarksValues` |
 
-An ending can also come from outside a part. A host that publishes a removal event
-for a record ends it directly; the binding then reduces the giving's members, and
-`until_empty` ends the giving when the last one is gone. A reason travels with
-every removal: `damaged`, `rested`, `duration`, `saved`.
+</details>
+
+## Where a status and its name live
+
+![A part has a key but no display name; the rulebook names Poisoned in code, and the Asleep site fixture supplies its own name.](../drawings/where-a-status-lives.svg)
+
+**Key.** Teal lines show fields carrying the `Taken` values, the dashed violet line links Poisoned's display to its parts, and slate lines follow the authored name through compilation to the refusal. A `values` tag marks a filled-in example. The bottom row uses the repository's [Asleep test fixture](../../../rulebooks/dnd5e/session/cannot_act_speak_test.go), not a walk site. The refusal names the holds that take acting away, not the keys of their parts.
+
+1. `Incapacitated` has a reserved ID but no registered condition; Warding Flare and Wrath of the Storm still check it.
+
+Of the standard refs, only `poisoned` and `prone` have definitions. The others are `blinded`, `charmed`, `deafened`, `frightened`, `grappled`, `incapacitated`, `invisible`, `paralyzed`, `petrified`, `restrained`, `stunned` and `exhaustion`. Sites can write `notice` as well as `act`, `move` and `speak`; the doors for acting and speaking enforce them separately.
+
+<details><summary>Proof: 24 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| PartDeclaration has a key, not a display name. | `effects/parts.go:PartDeclaration` |
+| Poisoned is named in the rulebook; Asleep is named in the site fixture. | `conditions/poisoned.go:poisonedDescriptor`; `session/cannot_act_speak_test.go:asleepStatus` |
+| `TakenAct` is declared with value `"act"`. | `effects/cannot.go:TakenAct` |
+| `TakenMove` is declared with value `"move"`. | `effects/cannot.go:TakenMove` |
+| `TakenSpeak` is declared with value `"speak"`. | `effects/cannot.go:TakenSpeak` |
+| `TakenNotice` is declared with value `"notice"`. | `effects/cannot.go:TakenNotice` |
+| The compiled condition can answer which abilities its live parts take away. | `conditions/cannot.go:TakenAway` |
+| Poisoned's display name is `Poisoned`. | `conditions/poisoned.go:PoisonedName`, `poisonedDescriptor` |
+| Poisoned penalizes its holder's attacks. | `conditions/poisoned.go:poisonedParts` |
+| Poisoned penalizes its holder's ability checks. | `conditions/poisoned.go:poisonedParts` |
+| Being given `antidote` ends the Poisoned record. | `conditions/poisoned.go:poisonedParts`, `PoisonedCure`; `poisoned_and_its_cure.txt` |
+| `incapacitated` is a reserved ref but not registered. | `refs/conditions.go:conditionIncapacitated`; `conditions/registry.go:descriptors` |
+| Warding Flare and Wrath of the Storm check Incapacitated. | `features/warding_flare.go`, `features/wrath_of_the_storm.go` (their `HasCondition` checks) |
+| Asleep is the site fixture's authored display name. | `session/cannot_act_speak_test.go:asleepStatus` |
+| The fixture takes away acting and speaking. | `session/cannot_act_speak_test.go:asleepStatus` |
+| The fixture includes an ending on run end. | `session/cannot_act_speak_test.go:asleepStatus`; `effects/end_parts.go:bindEndOnPart` |
+| The fixture specifies `again: ignored`. | `session/cannot_act_speak_test.go:asleepStatus` |
+| Compilation retains the authored name. | `status/compile.go:Compile`, `CompileOutput` |
+| The refusal uses the holds' display names, not part keys. | `session/errors.go:CannotActError.Error`; `TestAsleepWorldAttackRefusedThenStatusEnds` |
+| Among the standard refs, only Poisoned and Prone have descriptors; the twelve others listed have none. | `refs/conditions.go:90–103`; `conditions/registry.go:descriptors` |
+| `notice` is not held back, and acting and speaking have distinct enforcement. | `status/held_back.go:heldBack`; `effects/cannot.go:takenWords`; `TestCannotActOnlyStillSpeaksPlainButNotRolled`; `TestAsleepRolledLineCannotSpeakBeforeCannotAct` |
+| The cannot values are in the part parameters, not its key. | `status/compile.go:compiler.change`; `effects/cannot.go:cannotParams` |
+| TakenAwayOutput holds a slice of Taken values. | `conditions/cannot.go:TakenAwayOutput` |
+| The header tag values identifies example values, not field types. | `docs/architecture/draw/header_test.go:TestExampleHeaderMarksValues` |
+
+</details>
+
+## One giving, two records
+
+A **giving** is one status given once. It has two kinds of record:
+
+- **The giving's own record** carries what ends the giving, such as a rest, a count, or a saving throw. There is one per giving. The code calls it the *coordinator*.
+- **A receiver's record** carries what the status changes for that receiver. There is one per receiver. The code calls it the *recipient*.
+
+Both records sit on members' sheets. Who holds each depends on the giving:
+
+| Giving | Holds the giving's own record | Holds a receiver's record |
+|---|---|---|
+| An ordinary status, such as Asleep | The member it is given to | The same member |
+| A status kept by its giver, such as Kathy's blessing | The giver | The member it is given to |
+| A spell such as Bless | The caster | Each affected target |
+
+![One giving links its keeper's record to receiver records, and a giver-kept status has one resolution request with an answer for each receiver.](../drawings/a-giving.svg)
+
+**Key.** Solid teal and violet lines show fields holding their shapes, slate lines show what happens next, and the labeled dashed line shows which readers ask whether a record counts as held. The two `Again` values are read from code; the notes describe what each does.
+
+The keeper's record does not count as holding the status by itself. The session tells each receiver at the address it got back, even when a restart adds no attachment.
+
+**Recorded behavior, not chosen rules:**
+
+1. Two givers get separate givings, so two +5 maximum-hit-point benefits add to +10.
+2. Restarting for a different group removes the standing giving before remaking it, which can cap even a retained member's hit points in between.
+3. Adjacent due grants from different entries into the same creature's state can be grouped if their receivers do not overlap.
+4. The site loader keeps a separate top-level word list, including `kept_by`.
+
+Damage to the keeper ends [Kathy's blessing](../../../rulebooks/dnd5e/status/testdata/stories/kathy_keeps_a_blessing_up_for_alice.txt) for every receiver; damage to a receiver does not. When the last receiver leaves, `until_empty` ends the keeper's record. A prop or table with no sheet cannot be the keeper.
+
+A giving that adds nothing to a sheet can still count as given, including a restart that keeps its existing records. An ignored repeat does not count, and a keeper's own record does not make the keeper a receiver.
+
+<details><summary>Proof: 32 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| A giving links one keeper record to receiver records; one keeper-kept request answers each receiver. | `conditions/linked_data.go:LinkedRole`; `resolution/give_status.go:GiveStatusInput`, `GiveStatusOutput` |
+| `LinkedCoordinator` owns the shared lifetime, one per giving. | `conditions/linked_data.go:LinkedCoordinator`; `conditions/application.go:CreateApplication` |
+| `LinkedRecipient` owns the receiver's local parts and links to the coordinator. | `conditions/linked_data.go:LinkedRecipient`; `conditions/application.go:CreateRecipient` |
+| Ordinary site givings put both records on the receiver. | `status/compile.go:library`; `conditions/definition_bind.go:BindDefinition` |
+| Kept site givings put the coordinator on the giver and the benefits on the receivers. | `TestCompileWithKeptByGiverPutsTheGivingOnItsUser`; `TestAKeptStatusReadsItsKeeperAndTheKeeperHoldsItsEndings` |
+| The session asks once for a kept giving even for one receiver. | `session/statuses.go:giveStatusGroup`, `askStatus`; `resolution/give_status.go:GiveStatusInput.Members` |
+| A kept application ID includes the session, status ID and giver. | `session/statuses.go:keptStatusApplicationID` |
+| The session lands a kept giving before the next ask. | `session/statuses.go:giveStatusGroup`, `landStatus` |
+| The session asks the holding provider rather than reading a linked role directly. | `session/statuses.go:heldStatusIDs`, `isHeldCondition`; `session/status_landing.go:heldFacts` |
+| A linked recipient counts as holding. | `conditions/linked_condition.go:IsHeldByHolder` |
+| The coordinator only keeps and does not count as holding or receiving. | `conditions/linked_condition.go:IsHeldByHolder`; `TestAGivenPartIsNotEndedByTheCoordinatorsRecordOfTheNamedThing` |
+| A receiver's telling uses the exact address from resolution even when a restart does not add an attachment. | `TestKeptGivingPartyCountArmsOnTheGiverAndCanRestart`; `resolution/give_status.go:GiveStatusReceiverOutcome.Address`; `session/statuses.go:readStatusAnswers` |
+| Ignore leaves the standing giving in place. | `TestPartyIgnoresSameIDWhileTheGivingStands` |
+| Ignore gives no record or giving to new receivers. | `TestPartyIgnoresSameIDWhileTheGivingStands`; `resolution/give_status.go:NotGivenGivingStands` |
+| An ignored repeat does not reset the count. | `session/statuses.go:askedStatus.given`, `armOrClear` |
+| A same-set restart leaves records in place but counts as given again. | `resolution/give_status.go:GiveStatusInput.Again`; `resolution/give_status_group.go:finishGroup` |
+| A changed-set restart remakes the giving for the requested set. | `TestPartyStartsOverForTheNewSetWithoutTellingARetainedReceiverItEnded` |
+| A receiver left out of the new set loses its record. | `TestPartyStartsOverForTheNewSetWithoutTellingARetainedReceiverItEnded` |
+| The timer is armed again on the giver when a restart specifies one. | `TestKeptGivingPartyCountArmsOnTheGiverAndCanRestart`; `session/statuses.go:armOrClear` |
+| Two givers get independent givings and two +5 maximum-HP benefits add. | `TestKeptGivingTwoGiversExistingRule` |
+| In a changed-set restart the still-present character's HP can be capped when the old raising record is removed. | `resolution/give_status_group.go:startKeptGiving` (remove before delivery); `character/character.go:onConditionRemoved` (cap after filtering) |
+| Consecutive due grants from one creature/state can be grouped across entries if their receivers do not overlap. | `session/statuses.go:dueGroups`, `dueUnit`; `encounter.DueStatus` lacks an entry identity |
+| The loader has an independent top-level word list that includes `kept_by`. | `encounter/dungeonspec/statuses.go:statusWords`; `status/words.go:table`; `TestDungeonspec_AStatusCarriesKeptByInTheAuthorsWords` |
+| A kept blessing's damaged ending applies to damage on the keeper, not the receiver. | `kathy_keeps_a_blessing_up_for_alice.txt`; `TestAKeptStatusReadsItsKeeperAndTheKeeperHoldsItsEndings` |
+| The keeper's record ends when its last receiver leaves. | `TestAKeptStatusWhoseReceiverIsRemovedLeavesNothingOnItsKeeper` |
+| A keeper with no sheet is refused, including props and tables. | `TestKeptGivingFromAPropRefusesWithTheGiverReason`; `TestKeptGivingFromATableRecordsTheGiverReason` |
+| A hold-nothing giving or an in-place restart can count without an attachment; an ignored repeat cannot. | `resolution/give_status.go:GiveStatusOutput`; `TestAStatusThatHoldsNothingIsGivenEveryTime`; `TestPartyIgnoresSameIDWhileTheGivingStands` |
+| The giving’s own record carries its endings; a receiver’s record carries its local changes. | `status/compile.go:compiler.library`; `conditions/linked_data.go:LinkedCoordinator`, `LinkedRecipient` |
+| With Bless, the caster holds the giving’s own record and each affected target holds a receiver record. | `TestBlessTwoLiveCastersReloadRollsAndQualifiedRecast`; `TestTheCastRegistersItsDeliveredChildOnTheOwner` |
+| The ignored choice is `status.AgainIgnored`. | `status/compile.go:AgainIgnored` |
+| The starts-over choice is `status.AgainStartsOver`. | `status/compile.go:AgainStartsOver` |
+| GiveStatusOutput.Receivers contains the per-receiver answers. | `resolution/give_status.go:GiveStatusOutput.Receivers` |
+
+</details>
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| **Status** | An authored name, the parts to hold if any, and instructions for giving it. |
+| **Word** | Something an author can write in a particular place, with its allowed values and plain label. |
+| **Definition library** | The JSON that collects the parts, benefit sets and definitions. |
+| **Part** | One piece of behavior, such as ending on damage. |
+| **Part kind** | The name that selects how to check and bind a part. |
+| **Recipe** | A machine's states, transitions, bag and optional trackers. |
+| **Machine** | A recipe running for one holder. |
+| **Bag** | The named values a machine keeps and saves, such as a count. |
+| **Beat** | A named event a part can react to, such as a rest or a turn end. |
+| **Fact** | A value a guard can read, such as the ID of the status just given. |
+| **Guard** | A test for whether a transition or output applies. |
+| **Giving (application)** | One status given once, stored as its own record and a record for each receiver. |
+| **Coordinator** | The giving's own record. |
+| **Recipient** | A receiver's record. |
+| **Keeper** | The member whose sheet holds the giving's own record. |
+| **Group** | A name that lets a keeper replace their standing giving with another of the same group. |
+| **Seen as** | What the last applicable held status says the body does, plus what is drawn on it, each overlay once. |
+| **Held-back word** | A word or value the rules implement but do not allow at sites. |
+| **Follow-up** | A question a part appends to an event for its publisher to answer, such as a saving throw. |
+
+<details><summary>Proof: 19 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| A status can have a name and giving instructions without a held record. | `status.CompileOutput`; `TestAStatusThatHoldsNothingIsGivenEveryTime` |
+| Words are table entries with a place, allowed values and labels. | `status/words.go:entry`, `table`, `Words` |
+| The library contains keyed parts, benefit sets and definitions. | `conditions/definition.go:DefinitionLibrary` |
+| A part is bound independently; an ending on damage is one example. | `effects/parts.go:PartDeclaration`, `BindPart`; `effects/end_parts.go:bindEndOnPart` |
+| A kind selects the checks and binding for a part. | `effects/kinds.go:kindTable`; `effects/parts.go:BindPart` |
+| A recipe describes states, transitions, a bag and optional trackers. | `mechanics/effects/machine/recipe.go:Recipe`, `State` |
+| A machine runs one holder's recipe and reacts to beats. | `mechanics/effects/machine/machine.go:Machine`, `Apply`, `onBeat` |
+| The bag's named values are cloned into the saved blob. | `mechanics/effects/machine/recipe.go:Bag`; `machine/machine.go:Machine.ToBlob` |
+| A beat identifies a named occurrence such as a rest or a turn end. | `effects/vocabulary.go:machineVocabulary`; `machine.Beat` |
+| Facts read values from their frame, including which status was given. | `mechanics/effects/machine/vocabulary.go:FactSpec`; `effects/vocabulary.go:machineVocabulary` |
+| Guards test whether a transition or output applies. | `machine.Transition.When`; `generic.Output.When`; `mechanics/effects/machine/machine.go:onBeat` |
+| One application binds the coordinator and its receivers for one shared lifetime. | `conditions/application.go:ApplicationSpec`, `PreparedApplication` |
+| The own record's role is LinkedCoordinator. | `conditions/linked_data.go:LinkedCoordinator` |
+| The receiver record's role is LinkedRecipient. | `conditions/linked_data.go:LinkedRecipient` |
+| A receiver's description can name a different keeper. | `conditions/display.go:Display.Keeper`; `conditions/linked_info.go:DescribeCondition` |
+| One keeper's same-group replacement comes from part capabilities, not persisted group data. | `TestAGivingReplacesTheSameKeepersOlderOfItsGroupAndNoOther`; `conditions/linked_condition.go:buildLinked`, `sharesGroup` |
+| The last applicable body ID wins, and overlays are deduplicated by ID. | `conditions/seen_as.go:SeenAs`, `drawn`; `TestTheBodyPlaysTheOneGivenLastAndTheEarlierOneWaits` |
+| Held-back words work in rules but are refused on the site path. | `status/held_back.go:heldBack`, `checkReleased`; `TestEachHeldBackWordIsRefusedByDefaultAndCompilesBelowTheLine` |
+| A follow-up carries a question for the publisher rather than rolling in the part. | `events/damage_taken.go:FollowUp`; `effects/save_question.go:askForSave`; `resolution/damagetaken.go:runFollowUps` |
+
+</details>
+
+## Two clocks
+
+![A status counts its holder's fight turns in its own parts, while the encounter keeps world-round deadlines and reports when they expire.](../drawings/two-clocks.svg)
+
+**Key.** Slate lines leave headers to show what follows each event or request. The turn event carries a fight round; the encounter's world clock stores the furthest world round reached. A world-round count stores a deadline, not a value that changes each round. World time advances in free roam and fights, and a rest can pass a deadline in one jump.
+
+1. [Outside a fight there is no turn](https://github.com/KirkDiggler/rpg-project/issues/1803), so a next-turn ending or a turn-end save cannot run there.
+
+A site can give a status for a number of world rounds with `until`. A record can ask to start or scale a count; resolution passes the request to the session, which changes the encounter's timer. Scaling answers whether the count existed and what remains; halving one remaining round ends it during that giving. When a count runs out, the session hands resolution the count that expired and resolution publishes its lapse event.
+
+The round words can work together. `ends_after_given` starts a named count the first time the matching giving counts, even if it adds no attachment. `rounds_halve_when_given` halves the giving's own count, rounding down, each time the matching giving counts. The two turn forms are held back from sites.
+
+<details><summary>Proof: 26 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| Status parts count the holder's fight turns; encounter owns and expires the world-round deadlines. | `effects/duration_part.go:bindDurationPart`; `encounter/status_lapse.go:ArmStatusLapse`; `TestALapseFiresWhenTheWorldReachesItsRound` |
+| A turn end identifies the subject and fight round. | `events/events.go:TurnEndEvent` |
+| The duration part keeps remaining turns in its bag. | `effects/duration_part.go:bindDurationPart` |
+| The part decrements at its own holder's turn end. | `effects/duration_part.go:bindDurationPart`; `effects/vocabulary.go:BeatTurnEnd`, `Holder` |
+| Outside fights no turn is announced, so next-turn endings and turn-end saves do not run. | `encounter/clocks.go:EndTurn`; `resolution/boundary.go:boundaryTopics`; `effects/end_on_save_part.go:attachEndOnSave`; rpg-project#1803 |
+| WorldRound returns the world clock's high-water mark. | `encounter/clocks.go:WorldRound` |
+| A world pace or fight round advances world time. | `TestCoffeeRoundsWorldPacesAndCheckedLines`; `TestCoffeeRoundsCupAndEndingInsideFightRounds`; `encounter/clocks.go:WorldRound` |
+| A rest can pass a round deadline in one jump. | `TestCoffeeRoundsRestJumpsPastTheNamedCount` |
+| Arming stores an absolute deadline, high-water plus rounds. | `encounter/status_lapse.go:ArmStatusLapse` |
+| Scaling reports whether the timer was found and how many rounds are left. | `encounter/status_lapse.go:ScaleStatusLapse`, `ScaleStatusLapseOutput` |
+| A site can give a world-round duration, not a choice of count units. | `TestSiteRoundCountsStillRefuseTurnsAndRequireRounds`; `session/statuses.go:untilOf`; `encounter/dungeonspec/statuses.go` |
+| A record emits a round-count change and resolution returns it to the caller. | `conditions/linked_condition.go:partChanged`; `resolution/resolve.go:Resolve` |
+| Session applies an arm or scale as appropriate to the encounter's count. | `session/land.go:landStatusRoundCounts` |
+| Halving a single remaining round ends it during the same giving. | `TestCoffeeRoundsWithOneLeftEndsInTheCupVerb` |
+| Session sends the member/application/count that expired, and resolution publishes that lapse. | `session/announcer.go`; `resolution/boundary.go:boundaryMachine.lapse`; `TestBoundaryPublishesTheNamedLapse` |
+| The site can write `ends_after_given: {status: coffee, rounds: 4}`. | `status/README.md`; `TestCoffeeRoundsR1ArmsFourRoundsAfterTheCup` |
+| The first matching giving arms a separate named round count. | `effects/end_after_given_part.go:bindEndAfterGivenPart`; `TestCoffeeRoundsR1ArmsFourRoundsAfterTheCup` |
+| A later cup does not restart the named count. | `TestCoffeeRoundsSecondFreshCupDoesNotMoveTheNamedDeadline` |
+| The round-count reason is `rounds_after_given_coffee`, not the turn-count reason. | `effects/end_after_given_part.go:bindEndAfterGivenPart`; `TestRoundsAfterGivingSaysItsOwnEndingAndKeepsTheTurnReason` |
+| The site can write `rounds_halve_when_given: coffee`. | `status/README.md`; `TestCoffeeRoundsR2HalvesSevenRemainingRounds` |
+| Each matching giving that counts halves only the giving's own count. | `TestCoffeeRoundsTwoFreshCupsScaleTheRemainingCount`; `TestCoffeeRoundsTodaysIgnoredCupInTheSameRoundHalvesOnlyOnce`; `TestCoffeeRoundsImmediateScaleAndNamedCountOnTheSameCup` |
+| An odd round count rounds down when halved. | `TestCoffeeRoundsR2HalvesSevenRemainingRounds` |
+| If the giving has no matching count, there is nothing to scale. | `TestCoffeeRoundsControls`; `encounter/status_lapse.go:ScaleStatusLapse` |
+| `ends_after_given` with `turns` is held back from sites. | `status/held_back.go:heldBack`; `TestSiteRoundCountsStillRefuseTurnsAndRequireRounds` |
+| `turns_halve_when_given` is held back from sites. | `status/held_back.go:heldBack`; `TestTurnsHalveIsRefusedByItsSentence` |
+| A giving with no attachment can start the after-given count. | `TestCoffeeThatHoldsNothingStartsTheNamedCount` |
+
+</details>
 
 ## Hearing a giving
 
