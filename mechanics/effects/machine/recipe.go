@@ -174,7 +174,7 @@ type SetAct struct {
 	Value Scalar `json:"value"`
 }
 
-// Beat names a topic a transition or tracker may listen to. The vocabulary
+// Beat names a topic a transition or tracker may react to. The vocabulary
 // supplies the names.
 type Beat string
 

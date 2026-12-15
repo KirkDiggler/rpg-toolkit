@@ -3,8 +3,8 @@
 
 package session_test
 
-// status_landing_test.go is A CREATURE'S OWN MACHINE HEARING OF A STATUS AT
-// ONCE, THROUGH THE SESSION (rpg-project#1656, ruling 38 on rpg-project#851): a
+// status_landing_test.go is A CREATURE'S MACHINE REACTS TO A STATUS
+// IN THE SAME SESSION VERB (rpg-project#1656, ruling 38 on rpg-project#851): a
 // verb that gives or ends a status on a creature steps its machine on
 // `status_given:<id>` / `status_ended:<id>` in the same commit, before the save,
 // so one save holds both. Played on testdata/a-status-gives-disadvantage-walk.yaml
@@ -39,7 +39,7 @@ const (
 		"        rowdy:\n          transitions:\n            - { on: time, do: [{ pick: time }] }\n            - { on: turn, do: [{ pick: time }] }\n"
 )
 
-// newLandingScene is the walk site with the sparrer listening for `steady` and
+// newLandingScene is the walk site with the sparrer's machine waiting for `steady` and
 // a line that gives it to the one it is said to.
 func newLandingScene(t *testing.T, more ...string) *disScene {
 	t.Helper()
@@ -74,7 +74,7 @@ func TestALinesStatusLandsOnTheListenersMachine(t *testing.T) {
 	s.sayTo("alice", "sparrer", "steady-me")
 
 	require.Equal(t, []string{"steady"}, s.statusesOf("sparrer"), "it holds the status")
-	require.Equal(t, "loud", s.machineStateOf("sparrer"), "and its own machine heard of it in the same verb, saved with it")
+	require.Equal(t, "loud", s.machineStateOf("sparrer"), "and its own machine reacted in the same verb, saved with it")
 }
 
 // A status that lasts rounds (a lapse) ends when the world's time passes it by
@@ -90,7 +90,7 @@ func TestALapseEndsAStatusAndLandsStatusEnded(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Empty(t, s.statusesOf("sparrer"), "its rounds ran out")
-	require.Equal(t, "calm", s.machineStateOf("sparrer"), "and its machine heard of the end in the same verb")
+	require.Equal(t, "calm", s.machineStateOf("sparrer"), "and its machine reacted to the ending in the same verb")
 }
 
 func TestASecondGivingLandsNothing(t *testing.T) {
@@ -114,9 +114,9 @@ func TestAPlayersCharacterLandsNothingAndTheVerbSucceeds(t *testing.T) {
 }
 
 // THE TABLE'S ROAD: a contest's failed save gives a guard the status, applied
-// only once the verb returned nil, and his own machine hears of it in the same
-// verb. Guard-2 listens for `status_given:drunk` (a routine of ours,
-// placeholder); the same play also lets guard-1, who passed, hear nothing.
+// only once the verb returned nil, and his own machine reacts to it in the same
+// verb. Guard-2 waits for `status_given:drunk` (a fixture routine); guard-1
+// passed the save, so no status event reaches his machine.
 func TestATablesStatusLandsOnTheDrinkersMachine(t *testing.T) {
 	const waiting = `behaviorDefinitions:
   hears-drink:
@@ -139,7 +139,7 @@ func TestATablesStatusLandsOnTheDrinkersMachine(t *testing.T) {
 
 		return stateOf(t, enc, "guard-2")
 	}
-	require.Equal(t, "calm", state(), "positive first: guard-2 listens and has heard nothing")
+	require.Equal(t, "calm", state(), "positive first: guard-2 is still waiting for the status")
 
 	_, err := s.play("alice", contestMove, 15)
 	require.NoError(t, err)
@@ -147,14 +147,14 @@ func TestATablesStatusLandsOnTheDrinkersMachine(t *testing.T) {
 	require.NoError(t, err)
 
 	require.True(t, s.guardHolds("guard-2", contestStatus), "guard-2 failed his save and holds the status")
-	require.Equal(t, "loud", state(), "and his own machine heard of it in the same verb")
+	require.Equal(t, "loud", state(), "and his own machine reacted in the same verb")
 }
 
 // A STATUS ANOTHER CREATURE'S MACHINE GIVES lands too (the review's probe,
 // rpg-toolkit#2915): guard-1's machine, on seeing the sparrer (neutral to the
 // garrison; the party is allied with it), gives it `steady` on entering
 // `giving`. The status is made due in the verb's body and given at commit; the
-// sparrer's own machine must hear of it in that verb, as it does when a line
+// sparrer's own machine must react in that verb, as it does when a line
 // gives it. What stops a give-land-give chain is the one pass per verb: a status
 // given while a landing's answers are carried out is taken in as seen, so it
 // lands no further moment in that verb; the sparrer's own `loud` here gives
@@ -208,14 +208,14 @@ func TestAStatusAnotherCreaturesMachineGivesLandsOnTheReceiversMachine(t *testin
 	}
 
 	require.Equal(t, []string{"steady"}, s.statusesOf("sparrer"), "guard-1's machine gave it the status")
-	require.Equal(t, "loud", s.machineStateOf("sparrer"), "and the sparrer's own machine heard of it in that verb")
+	require.Equal(t, "loud", s.machineStateOf("sparrer"), "and the sparrer's own machine reacted in that verb")
 }
 
 // ONE PASS PER VERB, ACROSS COMMITS (the review's gap): a walk commits once per
 // pace, and an end that landed at one commit would land again at the next if
 // what landed were not noted as seen. The sparrer holds `steady` for one round;
 // alice's long walk pays rounds, and the first ends it: the sparrer's machine
-// hears of the end once (loud to calm). Heard twice, calm would go on to
+// reacts to the ending once (loud to calm). On a second ending, calm would go on to
 // `stale`. (A status a machine gives stops a walk where it is given, so the
 // end of a lapse is what a walk's later paces can show. Two steps carry
 // "already seen": landStatusChanges noting what it landed, and the absorb after
@@ -247,7 +247,7 @@ func TestAnEndLandsOnceHoweverManyCommitsTheVerbMakes(t *testing.T) {
 	require.Greater(t, runner.report.Commits, 1, "precondition: the walk committed more than once, a pace each")
 
 	require.Empty(t, s.statusesOf("sparrer"), "its round ran out")
-	require.Equal(t, "calm", s.machineStateOf("sparrer"), "it heard of the end once, however many paces the walk committed")
+	require.Equal(t, "calm", s.machineStateOf("sparrer"), "it reacted to the ending once, however many paces the walk committed")
 }
 
 // THE GIVER IS NAMED ONLY WHEN THE CREATURE COULD PERCEIVE THEM (the lead's

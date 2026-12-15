@@ -118,7 +118,7 @@ func (noAttacksExpected) Strike(
 	return errors.New("resolution fixtures: no scene here ever attacks")
 }
 
-// quietAnnouncer hears every boundary and does nothing with it.
+// quietAnnouncer receives every boundary and does nothing with it.
 //
 // UNLIKE noAttacksExpected this really is called — any pair of fixtures
 // standing in contact forms a bubble at first light, and forming one starts

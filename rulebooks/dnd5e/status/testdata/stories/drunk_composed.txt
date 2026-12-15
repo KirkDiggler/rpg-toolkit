@@ -3,7 +3,7 @@ Drunk, composed: disadvantage on saving throws and on attacks; it ends at a rest
 Alice is given Drunk for 6 of Alice's turns.
   Drunk: disadvantage on saving throws; disadvantage on attacks. It ends at the next rest, or ends 4 of its holder's turns after its holder is given coffee. A second giving is ignored.
   It counts its own turn ends: 6.
-  It waits to hear that its holder is given coffee, and then counts its own turn ends: 4.
+  It waits for its holder to be given coffee, then counts its own turn ends: 4.
   Alice holds:
     Drunk: disadvantage on saving throws; disadvantage on attacks. Ends at a rest, or 4 of its holder's turns after its holder is given coffee, or after 6 of its holder's turns. 6 of its holder's turns left.
   Bob holds: nothing.

@@ -127,9 +127,9 @@ sequence — "two attacks with its scimitar" is two swings whatever the first
 one rolled. A downed target does, and `SequenceOutcome.Unswung` reports how
 many declared steps never happened rather than leaving it to be reconstructed.
 
-**Every interaction hears what its machine ends.** `Resolve` opens one
-listening on the interaction's bus before the machine starts (`hearEndings`)
-and tells what it heard in `Output.Ended`: each authored status that came off
+**Every interaction records what its machine ends.** `Resolve` subscribes
+to removals on the interaction's bus before the machine starts (`hearEndings`)
+and reports the result in `Output.Ended`: each authored status that came off
 a holder, once per holder, by the status's own name with the reason it ended
 for, that the machine's own outcome does not already carry. A cure inside a
 giving, a hit that wakes a sleeper, a failed save on a hit and a spell's damage

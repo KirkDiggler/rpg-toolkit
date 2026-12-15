@@ -13,8 +13,8 @@ import (
 )
 
 // A part that ends its status a number of its holder's turns AFTER its holder
-// is given another, by name (rpg-project#1678). It waits; when it hears the
-// name it starts a count of its own; at the end of the count it ends the status.
+// is given another, by name (rpg-project#1678). It starts a count of its own on the
+// matching giving and ends the status when that count runs out.
 
 // endAfterGiven is the kind's name on the wire; a test pins it here.
 const endAfterGiven fx.KindName = "end_after_given"
@@ -61,7 +61,7 @@ func (s *partsSuite) TestAnAfterGivenPartWaitsWithItsFullCountWhileItsHolderTake
 	s.Equal(4, p.part().Bag["remaining"])
 }
 
-// It hears the name: it starts counting from its full number.
+// The named giving starts the count at its full number.
 func (s *partsSuite) TestAnAfterGivenPartStartsCountingWhenItsHolderIsGivenTheName() {
 	p := s.afterGivenRunning(coffeeIn4)
 	s.Equal("waiting", p.part().State)
@@ -77,25 +77,25 @@ func (s *partsSuite) TestAnAfterGivenPartIgnoresAnotherName() {
 	p := s.afterGivenRunning(coffeeIn4)
 
 	s.give(p.bus, "maintainer", siteStatus("tea"))
-	s.Equal("waiting", p.part().State, "tea is heard and passes")
+	s.Equal("waiting", p.part().State, "tea does not match the named giving")
 	s.give(p.bus, "maintainer", siteStatus("coffee"))
 
 	s.Equal("counting", p.part().State)
 }
 
-// Only its own holder: coffee given to someone else is heard and passes.
-func (s *partsSuite) TestAnAfterGivenPartHearsOnlyItsOwnHolder() {
+// Only its own holder: coffee given to someone else does not start the count.
+func (s *partsSuite) TestAnAfterGivenPartStartsOnlyForItsHolder() {
 	p := s.afterGivenRunning(coffeeIn4)
 
 	s.give(p.bus, "someone-else", siteStatus("coffee"))
-	s.Equal("waiting", p.part().State, "another's coffee is heard and passes")
+	s.Equal("waiting", p.part().State, "coffee given to someone else does not match")
 	s.give(p.bus, "maintainer", siteStatus("coffee"))
 
 	s.Equal("counting", p.part().State)
 }
 
 // A rulebook condition is named by the id its ref carries.
-func (s *partsSuite) TestAnAfterGivenPartHearsARulebookCondition() {
+func (s *partsSuite) TestAnAfterGivenPartMatchesTheNamedRulebookCondition() {
 	p := s.afterGivenRunning(`{"given":"prone","turns":2}`)
 
 	s.give(p.bus, "maintainer", rulebookCondition("dodging"))
@@ -144,8 +144,8 @@ func (s *partsSuite) TestAnAfterGivenPartEndsAtTheLastCountedTurnWithItsReason()
 	s.Equal([]string{"after_given_coffee"}, *p.reasons)
 }
 
-// It hears only what is given after it is held.
-func (s *partsSuite) TestAnAfterGivenPartDoesNotHearWhatWasGivenBeforeItWasAttached() {
+// It reacts only to givings after the part is attached.
+func (s *partsSuite) TestAnAfterGivenPartDoesNotReactToGivingsBeforeAttachment() {
 	var reasons []string
 	assembly, err := fx.Assemble(fx.AssemblyInput{Key: "application-1", Parts: []fx.PartInput{s.bind(partInput("after-given", endAfterGiven, coffeeIn4))},
 		Lifecycle: fx.AssemblyLifecycle{End: func(_ context.Context, _ events.EventBus, end fx.AssemblyEnd) error {
@@ -188,7 +188,7 @@ func (s *partsSuite) TestAnAfterGivenPartIsKeptThroughASaveAndALoadWhileWaitingA
 	s.Require().NoError(restored.Apply(ctx, bus))
 	s.give(bus, "maintainer", siteStatus("coffee"))
 	s.turnEnd(bus, "maintainer")
-	s.Equal("counting", restored.Snapshot().Parts["after-given"].State, "a part restored while waiting still hears the name")
+	s.Equal("counting", restored.Snapshot().Parts["after-given"].State, "a part restored while waiting still reacts to the named giving")
 	s.Equal(3, restored.Snapshot().Parts["after-given"].Bag["remaining"])
 
 	// while counting
@@ -258,8 +258,8 @@ func (s *partsSuite) TestAnAfterGivenPartStartsOnTheRecipientsRecordOfTheNamedTh
 	s.Equal(4, p.part().Bag["remaining"])
 }
 
-// A rulebook condition is one record, and it is heard.
-func (s *partsSuite) TestAnAfterGivenPartHearsARulebookConditionAsARecipientsRecord() {
+// A rulebook condition is one record and counts as given.
+func (s *partsSuite) TestAnAfterGivenPartCountsARulebookConditionAsARecipientsRecord() {
 	p := s.afterGivenRunning(`{"given":"prone","turns":2}`)
 	s.Equal("waiting", p.part().State)
 

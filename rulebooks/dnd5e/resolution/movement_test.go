@@ -201,12 +201,12 @@ func watchSteps(seen *[]dnd5eEvents.MovementChainEvent) func(context.Context, ev
 
 // THE POINT OF THE WHOLE MACHINE, and the acceptance test named in
 // rpg-project#316's Done-when: something that wants to notice a step subscribes
-// to MovementChain and is heard, with no change to the caller to make it so.
+// to MovementChain and receives the event, with no change to the caller to make it so.
 //
 // Before this machine the live walk published nothing at all, so a condition
 // with a perfect predicate and its own green suite could not fire in a real
 // game — which is exactly what happened to the opportunity attack.
-func (s *MovementTestSuite) TestAStepReachesEverythingListeningForOne() {
+func (s *MovementTestSuite) TestAStepPublishesOneMovementEventToSubscribers() {
 	var seen []dnd5eEvents.MovementChainEvent
 	_, err := s.runStep(s.stepInput(), watchSteps(&seen))
 	s.Require().NoError(err)
@@ -619,7 +619,7 @@ func preventionSourceFor(
 	return nil
 }
 
-// unregisteredRef is a condition ref the registry has never heard of.
+// unregisteredRef is a condition ref the registry does not recognize.
 const unregisteredRef = "dnd5e:conditions:nonsense"
 
 // strangerCondition is a held condition whose ref the registry does not know.

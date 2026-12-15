@@ -19,7 +19,7 @@ import (
 // at once without spending a round.
 //
 // THE ENCOUNTER NEVER SEES A STATUS ENDING. A timer whose status already ended
-// another way fires harmlessly: no rules part listens for it. The host owns
+// another way fires harmlessly: no rules part reacts to it. The host owns
 // the names and decides when to arm a timer, replace that count's timer, or
 // clear all counts of the application so none can end a later giving.
 

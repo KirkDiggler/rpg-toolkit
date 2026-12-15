@@ -25,7 +25,7 @@ type Registration struct {
 	Participant string
 
 	// Effect names the effect that made it. The zero Ref means the
-	// subscription is the participant's own machinery — a character listening
+	// subscription is the participant's own machinery — a character subscribing
 	// for conditions applied to it, say — rather than an effect's, and keeping
 	// those apart is what makes "this effect attached nothing" falsifiable.
 	Effect core.Ref

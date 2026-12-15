@@ -14,7 +14,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/play/record"
 )
 
-// status_landing.go is A CREATURE'S OWN MACHINE HEARING OF A STATUS AT ONCE
+// status_landing.go is A CREATURE'S MACHINE REACTS TO A STATUS AT ONCE
 // (rpg-project#1656, ruling 38 on rpg-project#851). The session reads what a
 // verb changed on a creature's sheet and calls [Encounter.LandStatusChanges]
 // with it, before anything is saved: each change steps his machine on

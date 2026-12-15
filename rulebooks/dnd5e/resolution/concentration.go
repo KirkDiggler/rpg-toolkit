@@ -15,7 +15,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
-// concentrationCollector hears every hold that ended during one interaction.
+// concentrationCollector records every hold that ended during one interaction.
 //
 // # One collector for every Resolve, and not one per machine
 //
@@ -30,7 +30,7 @@ import (
 // concentration is for no other reason.
 //
 // So the subscription lives where the interaction does. It is opened for the
-// life of one Resolve on the driver's own bus, hears the fact whoever published
+// life of one Resolve on the driver's own bus, receives the fact whoever published
 // it, and is closed with the rest of the interaction. Nothing here knows which
 // machine ran.
 type concentrationCollector struct {
@@ -355,10 +355,10 @@ func followUpsOf(outcome Outcome) []FollowUpOutcome {
 
 // publishRemoval ends a hold by publishing the OWNER's removal, and only that.
 //
-// The owner does the rest: it hears the fact addressed to itself, strips its
+// The owner does the rest: it receives the fact addressed to itself, strips its
 // children with the reason that arrived, and publishes one concentration-ended
 // fact naming every address that came off. Publishing the children here would
-// take them off the list before the owner heard anything, and the fact would
+// take them off the list before the owner received the removal, and the fact would
 // come out naming none of them.
 //
 // A Gather rather than a bare publish, for the reason every other publish in

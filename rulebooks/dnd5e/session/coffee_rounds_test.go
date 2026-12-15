@@ -551,7 +551,7 @@ const stateCoffeePolicy = `behaviorDefinitions:
         - apply_status: { status: coffee, to: the_one_named, until: { rounds: 1 } }
 `
 
-func TestCoffeeRoundsAlsoHearsAUsedThingAndAStateGiving(t *testing.T) {
+func TestCoffeeRoundsAlsoReactsToGivingsFromItemUseAndStateEntry(t *testing.T) {
 	for _, road := range []string{"used thing", "state"} {
 		t.Run(road, func(t *testing.T) {
 			var edits []string

@@ -3,7 +3,7 @@ Drunk, both coffees: given for 6 of Alice's turns, it ends at a rest or 4 of her
 Alice is given Drunk for 6 of Alice's turns.
   Drunk: disadvantage on saving throws; disadvantage on attacks. It ends at the next rest, or ends 4 of its holder's turns after its holder is given coffee. Each time its holder is given coffee, the turns it has left are halved, an odd number rounding down, and with one left it ends. A second giving is ignored.
   It counts its own turn ends: 6.
-  It waits to hear that its holder is given coffee, and then counts its own turn ends: 4.
+  It waits for its holder to be given coffee, then counts its own turn ends: 4.
   Each time its holder is given coffee, it halves the turns it has left.
   Alice holds:
     Drunk: disadvantage on saving throws; disadvantage on attacks. Ends at a rest, or 4 of its holder's turns after its holder is given coffee, or after 6 of its holder's turns, halved each time its holder is given coffee. 6 of its holder's turns left.

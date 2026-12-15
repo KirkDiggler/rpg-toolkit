@@ -700,9 +700,9 @@ func (b *bench) sayParts(compiled *status.CompileOutput, spec conditions.Applica
 			}
 			require.NoError(b.t, json.Unmarshal(p.Params, &waits))
 			if waits.Rounds > 0 {
-				counts = append(counts, fmt.Sprintf("It waits to hear that its holder is given %s, and then asks world time to count %d rounds.", waits.Given, waits.Rounds))
+				counts = append(counts, fmt.Sprintf("It waits for its holder to be given %s, then asks world time to count %d rounds.", waits.Given, waits.Rounds))
 			} else {
-				counts = append(counts, fmt.Sprintf("It waits to hear that its holder is given %s, and then counts its own turn ends: %d.", waits.Given, waits.Turns))
+				counts = append(counts, fmt.Sprintf("It waits for its holder to be given %s, then counts its own turn ends: %d.", waits.Given, waits.Turns))
 			}
 		}
 	}
@@ -1059,7 +1059,7 @@ func turnEndsAsking(who string) step {
 }
 
 // hitForNothing is a hit that lands for no damage: the rules report it, and
-// the damage beat drops it, so nothing hears it.
+// the damage beat drops it, so no part reacts.
 func hitForNothing(who string) step {
 	return func(b *bench) {
 		b.say(0, "%s is hit for nothing.", who)

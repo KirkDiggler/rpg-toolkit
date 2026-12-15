@@ -81,7 +81,7 @@ type GiveStatusInput struct {
 	// giving is ignored or started over as a whole, even for one receiver.
 	// An unchanged set retains its records and publishes one
 	// [dnd5eEvents.ConditionGivenEvent] per receiver after the acts. A changed
-	// set is remade and heard through its applied records instead. Again is
+	// set is remade and counts as given through its applied records. Again is
 	// not read for a status that holds nothing.
 	Again status.Again
 

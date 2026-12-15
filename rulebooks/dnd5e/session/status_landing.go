@@ -17,7 +17,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 )
 
-// status_landing.go is A CREATURE'S OWN MACHINE HEARING OF A STATUS AT ONCE
+// status_landing.go is A CREATURE'S MACHINE REACTS TO A STATUS AT ONCE
 // (rpg-project#1656, ruling 38 on rpg-project#851), the session's half. THE TWO
 // MACHINES NEVER TOUCH: nothing in the effect machine or the conditions learns
 // of a creature's behaviour machine, and nothing in the encounter reads a

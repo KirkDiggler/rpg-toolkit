@@ -89,7 +89,7 @@ const (
 	tea = `{"name":"Tea","maintenance":[{"ends_on":"rest"}]}`
 )
 
-// A MARK HALVES ONCE: what is named is a mark, and the giving is heard once.
+// A MARK HALVES ONCE: what is named is a mark, and the giving counts once.
 func TestStoryAMarkHalvesTheTurnsOnce(t *testing.T) {
 	runStory(t, "a_mark_halves_the_turns_once", "Drunk's turns halve when Alice is given tea, which is a mark (a name and an ending, no changes): 8 become 4, once.",
 		givesFor("Alice", "Drunk", drunkHalvedByTea, 0, 8),

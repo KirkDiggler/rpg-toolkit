@@ -363,7 +363,7 @@ func attachChecker(
 
 	// The checker and everyone handed in beside them, attached together as an
 	// attack attaches its cast: a check can end a condition that another
-	// member's cast keeps up, and that cast must hear it and be saved.
+	// member's cast keeps up, and that cast must react to the removal and be saved.
 	participants, err := castWithOthers(one, others)
 	if err != nil {
 		return nil, errors.Join(err, surf.teardown(ctx))

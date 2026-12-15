@@ -183,7 +183,7 @@ type ReactionOutcome struct {
 // machine uses — so a trap, a hazard aura, a Sentinel feat and an ally's
 // Protection are each attached and each answer for themselves. The acceptance
 // test is that the NEXT thing to notice a step subscribes to MovementChain and
-// needs no change here to be heard.
+// needs no change here to receive the event.
 //
 // # It publishes, and encounter does not
 //

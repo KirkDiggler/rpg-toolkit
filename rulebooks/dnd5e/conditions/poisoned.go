@@ -15,8 +15,8 @@ const (
 	// PoisonedName is the display name of the rulebook's Poisoned.
 	PoisonedName = "Poisoned"
 	// PoisonedCure is the name Poisoned waits for: it ends when its holder is
-	// given a status or condition with this id. The status listens; the cure
-	// does not name what it cures.
+	// given a status or condition with this id. Poisoned reacts to the giving; the cure
+	// does not have to name Poisoned.
 	PoisonedCure = "antidote"
 )
 

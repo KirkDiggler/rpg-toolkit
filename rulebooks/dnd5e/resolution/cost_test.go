@@ -750,7 +750,7 @@ func (s *CostTestSuite) TestAMalformedCostIsRefusedBeforeTheWorldIsLoaded() {
 // ---------------------------------------------------------------------------
 
 // A bank left over from last turn is refilled on the way in, which is what makes
-// materialise-at-first-ask work with no turn-start signal to listen for.
+// materialise-at-first-ask work with no turn-start signal to react to.
 //
 // The movement assertion is the pin that matters: the speed seeded is the one
 // the CALLER stated, and it is deliberately not this hero's base 30 — a door
@@ -814,7 +814,7 @@ func (s *CostTestSuite) TestACostWithNoProfileRefreshesAndChargesNothing() {
 	s.Require().Equal(1, refreshed.ActionsRemaining, "refilled, and nothing taken back out")
 }
 
-// raging is a condition that subscribes on attach and can be heard afterwards,
+// raging is a condition that subscribes on attach and can react afterwards,
 // which is what makes it a probe for whether anything survived.
 func (s *CostTestSuite) raging() json.RawMessage {
 	raw, err := ragingForTest(s.T(), heroID).ToJSON()

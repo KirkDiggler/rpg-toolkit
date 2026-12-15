@@ -12,7 +12,7 @@ import (
 )
 
 // This file is the one place a held part asks for a saving throw. A part that
-// needs one builds its question here and appends it to the event it heard; the
+// needs one builds its question here and appends it to the event that triggered it; the
 // layer that published the event rolls the throw and does what the question says
 // a success or a failure does. No other file of this package builds a
 // dndevents.FollowUp: look here to see what every question holds.
@@ -41,7 +41,7 @@ type saveQuestion struct {
 	OnFailure dndevents.Consequence
 }
 
-// askForSave builds the follow-up a part appends to the event it heard.
+// askForSave builds the follow-up a part appends to the event that triggered it.
 func askForSave(q saveQuestion) dndevents.FollowUp {
 	return dndevents.FollowUp{
 		SaverID: q.SaverID, Ability: q.Ability, DC: q.DC, Cause: q.Cause,

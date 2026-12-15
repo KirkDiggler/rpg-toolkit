@@ -30,7 +30,7 @@ type Transitioned struct {
 
 // Machine runs one Program for one holder over one bag. It subscribes to
 // the beats its recipe names, runs the current state's transitions in
-// recipe order on each, and fires Transitioned to its listeners on every
+// recipe order on each, and calls its transition callbacks on every
 // state it enters. It knows no chain and no output. A Machine is driven by
 // its bus's handlers and is not safe for concurrent use.
 type Machine struct {
@@ -80,16 +80,16 @@ func New(input Config) *Machine {
 	}
 }
 
-// OnTransition registers a listener called, in registration order, each
-// time the machine enters a state. On a terminal state every listener runs
-// before the machine detaches, so a listener can still publish while the
-// condition is attached. A listener's error is returned to the publisher of
+// OnTransition registers a callback called, in registration order, each
+// time the machine enters a state. On a terminal state every callback runs
+// before the machine detaches, so a callback can still publish while the
+// condition is attached. A callback's error is returned to the publisher of
 // the beat.
 func (m *Machine) OnTransition(f func(context.Context, Transitioned) error) {
 	m.onTransition = append(m.onTransition, f)
 }
 
-// OnChanged registers a listener called when a tracker or a staying
+// OnChanged registers a callback called when a tracker or a staying
 // transition's acts change the bag. Entering a state fires OnTransition
 // instead.
 func (m *Machine) OnChanged(f func(context.Context) error) {
@@ -235,7 +235,7 @@ func (m *Machine) onBeat(ctx context.Context, b Beat, ev any) error {
 	return nil
 }
 
-// enter moves to state, fires the transition listeners, and on a terminal
+// enter moves to state, runs the transition callbacks, and on a terminal
 // state detaches the machine after they have run.
 func (m *Machine) enter(ctx context.Context, state, reason string) error {
 	t := Transitioned{From: m.current, To: state, Reason: reason}

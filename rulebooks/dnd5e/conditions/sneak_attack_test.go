@@ -422,7 +422,7 @@ func TestSneakAttackMeterResetsOnLongRest(t *testing.T) {
 		RestType:    coreResources.ResetLongRest,
 		CharacterID: "rogue-1",
 	}))
-	require.True(t, sneak.UsedThisTurn, "a removed condition must no longer hear rests")
+	require.True(t, sneak.UsedThisTurn, "a removed condition must no longer react to rests")
 	require.Len(t, changed, 1)
 }
 

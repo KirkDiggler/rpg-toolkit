@@ -60,11 +60,11 @@ type SaveToTell struct {
 //
 // # It names the OWNER and nothing else
 //
-// The children are the owner's to strip. A concentrating condition hearing a
+// The children are the owner's to strip. A concentrating condition receiving a
 // removal addressed to itself takes its own children off, with the reason that
 // arrived, and publishes ONE ended fact naming every address that came off. So
 // a delivery that published the children too would strip them before the owner
-// heard anything, and the fact would come out naming none of them — the record
+// received the removal, and the fact would come out naming none of them — the record
 // would say a spell ended and took nothing with it.
 //
 // One publisher per fact, and the owner is the publisher of its own strip.

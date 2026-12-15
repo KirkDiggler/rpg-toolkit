@@ -380,9 +380,8 @@ type Participants struct {
 	monsters     map[string]*monster.Monster
 	order        []string
 
-	// heard is what the interaction has heard end so far: the removals on its
-	// bus and the names they were read by ([endedHere]). Nil until [Resolve]
-	// has opened the listening.
+	// heard holds removals recorded from the interaction's bus and the names
+	// they were read by ([endedHere]). Nil until [Resolve] subscribes.
 	heard *endingsHeard
 
 	// saved holds the follow-ups to tell from this call only, collected as
@@ -453,8 +452,8 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		return nil, fmt.Errorf("%w: %w", ErrBadWorld, err)
 	}
 
-	// Listen before attachment, and through teardown: this is what the bus
-	// heard, not a summary of what any particular machine did.
+	// Subscribe before attachment and through teardown: collect what the bus
+	// carries, not a summary of what any particular machine did.
 	var counts []StatusRoundCountChange
 	countSub, err := dnd5eEvents.StatusRoundCountChangedTopic.On(surf.inner).Subscribe(ctx,
 		func(_ context.Context, e dnd5eEvents.StatusRoundCountChangedEvent) error {
@@ -505,9 +504,8 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		return nil, errors.Join(err, teardown())
 	}
 
-	// Every interaction hears what its machine ends, opened here for the reason
-	// the collector above is: the machine only publishes, and the interaction is
-	// the one place a bus is owned.
+	// Record what the machine ends on the interaction bus, for the same reason
+	// as the collector above: the machine only publishes; the interaction owns the bus.
 	heard, err := hearEndings(ctx, surf.inner, cast)
 	if err != nil {
 		return nil, errors.Join(err, breaks.stop(ctx), teardown())

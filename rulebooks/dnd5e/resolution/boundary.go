@@ -105,7 +105,7 @@ func (BoundaryOutcome) isOutcome() {}
 // NewBoundary returns the machine that publishes one clock advance's
 // boundaries.
 //
-// Every attached effect hears them on the interaction's own bus, so a
+// Effects subscribed to those topics receive them on the interaction's bus, so a
 // condition scoped to a turn — dodging, disengaging, raging, reckless attack,
 // sneak-attack-used, a death save waiting on its owner's turn — gets its
 // chance to expire, tick, or fire, and comes back dirty.
@@ -116,7 +116,7 @@ func (BoundaryOutcome) isOutcome() {}
 // holds no bus (ADR-0038) and the leaf below it *"returns its results as
 // values, and never publishes to a bus"*. This package is the only place a bus
 // exists. So the composition hands the boundary out through its Announcer
-// capability, its host turns that into a call here, and everyone attached hears
+// capability, its host turns that into a call here, and the attached subscribers receive
 // it — which is the same journey a swing already makes, with time as the
 // declaring actor instead of a player.
 //
@@ -134,7 +134,7 @@ func (BoundaryOutcome) isOutcome() {}
 // What a sheet cannot say is what came off it, so [BoundaryOutcome.Ended] does,
 // for the statuses an author declared (linked conditions): rounds up, a fight
 // starting or ending, a holder's next turn, a relocation. [Resolve] opens the
-// listening on the interaction's own bus before the machine runs, because the
+// removal subscription on the interaction's bus before the machine runs, because the
 // machine only publishes; the names are read before anything ends and the
 // telling goes through [endedNames], the naming a short rest uses. The
 // conditions of the rules that end every turn are not told.
@@ -208,7 +208,7 @@ var boundaryTopics = map[encounter.BoundaryKind]func(
 		})
 	},
 	// A fight starting for one member (rpg-project#990): what ends when its
-	// holder's fight starts — an `ends_on: fight starts` status — hears it.
+	// holder's fight starts — an `ends_on: fight starts` status — reacts.
 	// No Round, for the fight ending's reason.
 	combatStarted: func(ctx context.Context, bus events.EventBus, b encounter.Boundary) error {
 		return dnd5eEvents.CombatStartTopic.On(bus).Publish(ctx, dnd5eEvents.CombatStartEvent{
@@ -216,7 +216,7 @@ var boundaryTopics = map[encounter.BoundaryKind]func(
 		})
 	},
 	// A member set down somewhere else (rpg-project#989): what ends when its
-	// holder is relocated — an `ends_on: relocated` status — hears it.
+	// holder is relocated — an `ends_on: relocated` status — reacts.
 	relocated: func(ctx context.Context, bus events.EventBus, b encounter.Boundary) error {
 		return dnd5eEvents.RelocatedTopic.On(bus).Publish(ctx, dnd5eEvents.RelocatedEvent{
 			SubjectID: string(b.Subject),
@@ -254,9 +254,9 @@ type boundaryMachine struct {
 	rolled []FollowUpOutcome
 }
 
-// endingsHeard is what an interaction hears while it runs: every removal on
+// endingsHeard records what ended during an interaction: every removal on
 // the bus, and the names read BEFORE anything ended (a removal carries no name,
-// and the entry that knew it is gone by the time the removal is heard).
+// and the entry that knew it is gone by the time the removal is reported).
 //
 // It is opened by [Resolve] on the interaction's own bus, never by the machine:
 // the machine attaches nothing and only publishes, so that every registration
@@ -269,7 +269,7 @@ type endingsHeard struct {
 	stop     func(context.Context) error
 }
 
-// hearEndings opens the listening on the interaction's bus, for any machine.
+// hearEndings subscribes to removals on the interaction's bus, for any machine.
 func hearEndings(ctx context.Context, bus events.EventBus, cast *Participants) (*endingsHeard, error) {
 	names, err := readEndedNames(cast)
 	if err != nil {
@@ -289,7 +289,7 @@ func hearEndings(ctx context.Context, bus events.EventBus, cast *Participants) (
 		func(_ context.Context, event dnd5eEvents.ConditionRemovedEvent) error {
 			// A status installed after the interaction opened is named for the
 			// first time here, while its entry can still be read (this
-			// listening was subscribed before the entry's own was).
+			// subscription was registered before the entry's own).
 			heard.nameNewEntries(cast)
 			heard.removals = append(heard.removals, event)
 			return nil
@@ -316,7 +316,7 @@ func (h *endingsHeard) nameNewEntries(cast *Participants) {
 	}
 }
 
-// close stops the listening; a nil listening has nothing to stop.
+// close unsubscribes from removals; there is nothing to stop on a nil collector.
 func (h *endingsHeard) close(ctx context.Context) error {
 	if h == nil {
 		return nil
@@ -336,7 +336,7 @@ func (h *endingsHeard) close(ctx context.Context) error {
 // endings the outcome itself already carries ([carriedRemovals]), matched by
 // the removed condition's address, and a linked status by its holder and
 // application ([endedNames.endingOf]), so no ending is told in two lists of
-// one interaction. A listening that was never opened tells nothing.
+// one interaction. Without a removal subscription there is nothing to report.
 func (h *endingsHeard) told(outcome Outcome, holds []dnd5eEvents.ConcentrationEndedEvent) (Outcome, []encounter.ActivationResult, error) {
 	if h == nil {
 		return outcome, nil, nil
@@ -449,7 +449,7 @@ func (m *boundaryMachine) at(i int) Step {
 }
 
 // lapse yields the step that publishes lapse i, or Done when they are
-// exhausted. After the crossings: a status whose rounds are up hears the
+// exhausted. After the crossings: a status whose rounds are up receives the
 // boundaries that came with them first.
 func (m *boundaryMachine) lapse(i int) Step {
 	if i >= len(m.lapses) {

@@ -699,7 +699,7 @@ func (s *CastActionTestSuite) sourcesSeen(
 	return seen
 }
 
-// resolveOnBus runs a cast on a bus the scene can listen to.
+// resolveOnBus runs a cast on a bus the scene can observe.
 func (s *CastActionTestSuite) resolveOnBus(
 	fixtures *ContestDamageTestSuite, machine Machine, bus events.EventBus,
 ) *Output {

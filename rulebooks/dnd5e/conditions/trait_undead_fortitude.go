@@ -132,7 +132,7 @@ func (u *undeadFortitudeCondition) loadJSON(data json.RawMessage) error {
 	return nil
 }
 
-// onDamageReceived listens for damage that would drop HP to 0 and attempts a CON save
+// onDamageReceived reacts to damage that would drop HP to 0 and attempts a CON save
 func (u *undeadFortitudeCondition) onDamageReceived(ctx context.Context, event dnd5eEvents.DamageReceivedEvent) error {
 	// Only process if we're the target
 	if event.TargetID != u.ownerID {
@@ -167,7 +167,7 @@ func (u *undeadFortitudeCondition) onDamageReceived(ctx context.Context, event d
 	total := roll + u.conModifier
 
 	// For now, we just log the save result. The actual HP management
-	// would be done by the game server listening to these events.
+	// would be done by the game server subscribing to these events.
 	// In a full implementation, we'd publish an "UndeadFortitudeSaveEvent"
 	// that the game server would react to.
 	_ = total >= dc // Success if total >= DC

@@ -1205,7 +1205,7 @@ func (s *RagingConditionTestSuite) TestRagingConditionGrantsAdvantageOnSTRChecks
 // event.Round - RoundActivated is recomputed from two facts every time, so a
 // gap costs nothing: the rage still ends on the round it was always going to.
 //
-// Here the barbarian's turn ends are heard in rounds 1..4, then rounds 8..10 --
+// Here this rage receives the barbarian's turn ends in rounds 1..4, then rounds 8..10 --
 // three turn ends never arrive. The old arithmetic would have reached
 // TurnsActive == 7 and kept going; this ends on round 10, as it should.
 func (s *RagingConditionTestSuite) TestARageThatMISSESATurnEndStillExpiresOnTime() {
@@ -1235,7 +1235,7 @@ func (s *RagingConditionTestSuite) TestARageThatMISSESATurnEndStillExpiresOnTime
 	}
 
 	s.Require().NotNil(removedEvent,
-		"only SEVEN turn ends were heard, but ten rounds elapsed -- the anchor knows that and a counter could not")
+		"the rage received only SEVEN turn ends, but ten rounds elapsed -- the anchor knows that and a counter could not")
 	s.Equal("duration_expired", removedEvent.Reason)
 }
 
@@ -1308,7 +1308,7 @@ func (s *RagingConditionTestSuite) TestTurnsActiveIsDerivedAndStillWhatTheClient
 	}
 
 	// The last row is the one an incrementing counter gets wrong: rounds 7 and
-	// 8 were never heard, so a counter would say 4 where the anchor says 6.
+	// 8 never reached this rage, so a counter would say 4 where the anchor says 6.
 	b, err := raging.ToJSON()
 	s.Require().NoError(err)
 	s.Contains(string(b), `"turns_active":6`, "and it survives the round trip the client reads")
@@ -1479,8 +1479,8 @@ func (s *RagingConditionTestSuite) TestANegativeRoundNeverBecomesTheAnchor() {
 
 // TestRageEndsWhenTheBarbarianDropsToZero is rpg-toolkit#1965 tier 1 #3.
 //
-// RAW: rage ends early if you are knocked unconscious. The rage used to listen
-// for a ConditionApplied fact typed Unconscious, which nothing has published
+// RAW: rage ends early if you are knocked unconscious. Rage used to subscribe
+// to a ConditionApplied fact typed Unconscious, which nothing has published
 // since life state moved onto the sheet (DeathSaveState, combat.LifeState) —
 // so a barbarian at 0 hit points kept raging. The fact that does say "this
 // member went down" is DamageTaken with DroppedToZero, published by every

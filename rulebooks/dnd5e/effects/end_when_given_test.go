@@ -67,7 +67,7 @@ func (s *partsSuite) give(bus events.EventBus, to string, condition dndevents.Co
 }
 
 // The holder is given a site's status by the id the part names: it ends, and
-// the reason names what it heard.
+// the reason names the giving that ended it.
 func (s *partsSuite) TestAPartEndsWhenItsHolderIsGivenTheStatusItNames() {
 	var reasons []string
 	assembly := s.givenAssembly(`{"given":"kathys-blessing"}`, &reasons)
@@ -79,7 +79,7 @@ func (s *partsSuite) TestAPartEndsWhenItsHolderIsGivenTheStatusItNames() {
 	s.Equal([]string{"given_kathys-blessing"}, reasons)
 }
 
-// Only the one it names: another status is heard and passes, and the named one
+// Only the one it names: another status does not match, and the named one
 // after it still ends the part, so the list is exactly one reason.
 func (s *partsSuite) TestAPartEndsOnlyForTheOneItNames() {
 	var reasons []string
@@ -94,9 +94,9 @@ func (s *partsSuite) TestAPartEndsOnlyForTheOneItNames() {
 	s.Equal([]string{"given_kathys-blessing"}, reasons)
 }
 
-// Only its own holder: the named status given to someone else is heard and
-// passes; given to the holder, it ends the part.
-func (s *partsSuite) TestAPartHearsOnlyItsOwnHolder() {
+// Only its own holder: the named status given to someone else does not match;
+// given to the holder, it ends the part.
+func (s *partsSuite) TestAGivenPartReactsOnlyToGivingsToItsHolder() {
 	var reasons []string
 	assembly := s.givenAssembly(`{"given":"kathys-blessing"}`, &reasons)
 	bus := events.NewEventBus()
@@ -123,8 +123,8 @@ func (s *partsSuite) TestAPartEndsWhenItsHolderIsGivenARulebookCondition() {
 	s.Equal([]string{"given_dodging"}, reasons)
 }
 
-// A part attached after the status was given never hears that giving.
-func (s *partsSuite) TestAPartDoesNotHearWhatWasGivenBeforeItWasAttached() {
+// A part attached after the status was given does not react to that giving.
+func (s *partsSuite) TestAGivenPartDoesNotReactToGivingsBeforeAttachment() {
 	var reasons []string
 	assembly := s.givenAssembly(`{"given":"kathys-blessing"}`, &reasons)
 	bus := events.NewEventBus()
@@ -192,8 +192,8 @@ func (s *partsSuite) TestAGivenPartIsEndedByTheRecipientsRecordOfTheNamedThing()
 	s.Equal([]string{"given_kathys-blessing"}, reasons)
 }
 
-// A rulebook condition is not a linked record: it is one record, and it is heard.
-func (s *partsSuite) TestAGivenPartHearsARulebookConditionAsARecipientsRecord() {
+// A rulebook condition is one record, not a linked record, and counts as given.
+func (s *partsSuite) TestAGivenPartCountsARulebookConditionAsARecipientsRecord() {
 	var reasons []string
 	assembly := s.givenAssembly(`{"given":"prone"}`, &reasons)
 	bus := events.NewEventBus()

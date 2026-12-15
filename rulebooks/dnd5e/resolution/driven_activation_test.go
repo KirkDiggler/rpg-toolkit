@@ -81,7 +81,7 @@ func (s *ActivationTestSuite) dirtyMonster(out *Output) *monster.Data {
 // WRITTEN — the monster side of the cast, the same place a Strike's monster
 // state lands.
 //
-// The source is heard on the bus and pinned: the player's Disengage publishes
+// The source is recorded from the bus and pinned: the player's Disengage publishes
 // with ConditionSourceCombatAbility, and parity is the claim.
 func (s *ActivationTestSuite) TestADrivenMonsterDisengageLandsDisengagingOnItsSheet() {
 	bus := events.NewEventBus()

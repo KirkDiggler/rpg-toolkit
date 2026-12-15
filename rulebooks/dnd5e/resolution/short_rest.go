@@ -37,7 +37,7 @@ type ShortRestInput struct {
 
 	// Others are the other sheets of the run the character rests in, every
 	// one of them (R3). A concentration the rest ends takes its effects off
-	// whoever carries them, and only a sheet passed in can hear that. A hold that
+	// whoever carries them, and only a sheet passed in can receive that removal. A hold that
 	// reaches a member left out refuses the rest with [ErrBadParticipant]
 	// before anything ends.
 	Others []Participant
@@ -83,8 +83,8 @@ type ShortRestOutput struct {
 // The rest is an hour. The rulebook's rest publishes the rest event, and
 // every effect that ends on a rest ends itself: each combat-scoped condition,
 // each until-rest effect, and each concentration the character holds, which
-// strips its effects from every sheet passed in. The entry hears what ended
-// and reports it.
+// strips its effects from every sheet passed in. The entry collects and reports
+// the removals.
 //
 // It installs no encounter world: whether the character may rest (not in a fight)
 // and the hour the rest takes are the encounter's and the session's
@@ -235,7 +235,7 @@ func restConcentrationOwners(cast *Participants, memberID string) ([]dnd5eEvents
 	return []dnd5eEvents.ConditionAddress{held.Info.Owner}, nil
 }
 
-// removalCollector hears every effect that came off one member during an
+// removalCollector records each effect removed from one member during an
 // entry.
 type removalCollector struct {
 	memberID string
@@ -272,7 +272,7 @@ func collectRemovals(
 	return collector, nil
 }
 
-// endedOutside is every removal heard that no ended hold accounts for — the
+// endedOutside is every recorded removal that no ended hold accounts for — the
 // hold itself and the effects it stripped are the breaks' to report — as the
 // activation-result beat every removal in the stack uses.
 func (c *removalCollector) endedOutside(

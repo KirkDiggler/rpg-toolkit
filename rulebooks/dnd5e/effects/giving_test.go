@@ -25,7 +25,7 @@ func bindGivingTestPart(t *testing.T, declaration PartDeclaration) *BindPartOutp
 	return out
 }
 
-func TestGivingWithoutAnAttachmentReachesEveryListeningPart(t *testing.T) {
+func TestGivingWithoutAnAttachmentReachesEveryPartThatReactsToGivings(t *testing.T) {
 	for _, tc := range []struct {
 		name, params string
 		kind         generic.KindName
@@ -134,7 +134,7 @@ func TestEveryBoundGivingTransitionHasATransportTwin(t *testing.T) {
 			continue
 		}
 		t.Run(string(kind), func(t *testing.T) {
-			require.NotEmpty(t, byKind[kind], "bind every kind so a new listener is checked")
+			require.NotEmpty(t, byKind[kind], "bind every kind so any part that reacts to a giving is checked")
 			for _, declaration := range byKind[kind] {
 				for name, state := range bindGivingTestPart(t, declaration).Part.Compose.Recipe.States {
 					var logical, twins []machine.Transition

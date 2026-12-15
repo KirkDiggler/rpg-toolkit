@@ -272,7 +272,7 @@ func lapseFact(read func(dndevents.StatusLapsedEvent) string) machine.FactSpec {
 // does not say is a record of its own giving and counts as one.
 type coordinatorRecord interface{ IsCoordinatorRecord() bool }
 
-// givenAsRecipient is the guard of every part that listens for a giving: its
+// givenAsRecipient is the guard of every part that waits for a giving: its
 // holder received the named condition. A coordinator's record is the keeper's
 // bookkeeping, not a giving to whoever holds it. A giving with no attachment
 // is about the recipient and has no coordinator record.

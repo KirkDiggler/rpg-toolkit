@@ -55,7 +55,7 @@
 //
 // # Transition
 //
-// A Transition listens to one beat (On), when the event is about the holder
+// A Transition reacts to one beat (On), when the event is about the holder
 // (About). If its guard (When) applies, it runs its acts (Do) on the bag and
 // enters the state named by To. An empty To means stay in the current state,
 // and the acts still run. Reason is required when To is terminal, and it
@@ -194,10 +194,10 @@
 //     guard does not apply, is skipped. The first that fires runs its acts
 //     and may enter a new state.
 //   - Entering a state fires Transitioned{From, To, Reason} to every
-//     OnTransition listener. On a terminal state all listeners run first, so
+//     OnTransition callback. On a terminal state all callbacks run first, so
 //     the composer can publish the removal while still attached, and then
 //     the machine detaches itself.
-//   - OnChanged listeners hear about bag changes made by trackers and by
+//   - OnChanged callbacks run on bag changes made by trackers and by
 //     transitions that stay. The composer uses this to publish a state
 //     change.
 //   - Remove unsubscribes everything. ToBlob returns what to persist.

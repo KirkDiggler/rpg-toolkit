@@ -20,7 +20,7 @@ const (
 )
 
 // THE CURSE AND KATHY'S BLESSING: a rest and a fight's end do not lift it; the
-// blessing does, and the reason names what it heard.
+// blessing does, and the reason names the giving that lifted the curse.
 func TestStoryACurseLiftedByKathysBlessing(t *testing.T) {
 	runStory(t, "curse_lifted_by_blessing", "Alice is cursed, and only Kathy's blessing lifts it: a rest and the end of a fight do not.",
 		gives("Alice", "Cursed", cursed, 0),

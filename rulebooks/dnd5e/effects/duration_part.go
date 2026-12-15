@@ -74,11 +74,11 @@ func bindDurationPart(in *BindPartInput) (boundPart, error) {
 	}
 	// Being given one of the names halves what is left (an odd number rounds
 	// down); with one left it ends the status, as end_when_given does for the
-	// same name. It hears what end_when_given hears: the holder's own givings,
+	// same name. Like end_when_given, it reacts to its holder's own givings,
 	// after the part is held.
 	active := recipe.States[partStateActive]
 	for _, name := range params.HalvedBy {
-		// A giving is heard once: by the recipient's record, not the coordinator's.
+		// Only the recipient's record counts as given, not the coordinator's.
 		given := givenAsRecipient(name)
 		active.Transitions = append(active.Transitions,
 			machine.Transition{On: BeatConditionGiven, About: Holder, To: partStateEnded, Reason: "given_" + name,

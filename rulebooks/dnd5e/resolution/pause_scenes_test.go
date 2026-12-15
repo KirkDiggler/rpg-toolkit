@@ -643,7 +643,7 @@ func TestARetaliationsSaveOfferResumesTheRetaliation(t *testing.T) {
 const allyID = "ally-1"
 
 // resolveCastScene runs one machine in the concentration suite's world with
-// the ally added, on a bus the scene may listen to.
+// the ally added, on a bus the scene may observe.
 func (s *ConcentrationTestSuite) resolveCastScene(
 	participants []Participant, machine Machine, cost *Cost, bus events.EventBus,
 ) *Output {
@@ -795,7 +795,7 @@ func (s *ConcentrationTestSuite) TestAPostHitInsideACastTellsTheHitsBreakAtThePa
 }
 
 // runAtHero resolves a machine against the concentration suite's hero and
-// wolf, on a bus the scene may listen to.
+// wolf, on a bus the scene may observe.
 func (s *ConcentrationTestSuite) runAtHero(hero *character.Data, machine Machine, bus events.EventBus) *Output {
 	out, err := resolveOn(s.ctx, &Input{
 		World:        s.fixtures().world(),

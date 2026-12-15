@@ -241,7 +241,7 @@ func (s *ActivationTestSuite) resolveMachine(
 	return s.resolveOnBus(events.NewEventBus(), machine, world, participants, nil)
 }
 
-// resolveOnBus is resolveMachine on a bus the test holds, so a scene can hear
+// resolveOnBus is resolveMachine on a bus the test holds, so a scene can record
 // what the machine published, and with the cost a caller sent.
 func (s *ActivationTestSuite) resolveOnBus(
 	bus events.EventBus, machine Machine, world encounter.EncounterData, participants []Participant, cost *Cost,

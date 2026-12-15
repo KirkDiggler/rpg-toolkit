@@ -107,7 +107,7 @@ func (s *CheckPoseTestSuite) TestAGuidedCheckerPoses() {
 }
 
 // TestSpendingAppendsTheDieAndEndsTheCondition is the spend half: the die
-// joins the total exactly once, and the reloaded condition hears its own
+// joins the total exactly once, and the reloaded condition reacts to its own
 // die was taken.
 func (s *CheckPoseTestSuite) TestSpendingAppendsTheDieAndEndsTheCondition() {
 	posed, err := s.check(s.checker(s.guided()))
