@@ -314,6 +314,8 @@ outside tests
 
 ## Further reading
 
+- [`rulebooks/dnd5e/refs/README.md`](../../../rulebooks/dnd5e/refs/README.md):
+  every type the rulebook mints, and how a namespace is written.
 - [`core/README.md`](../../../core/README.md), "Using Refs": the shape of a
   ref and its errors.
 - [`docs/architecture/draw/README.md`](../draw/README.md): how the drawings
