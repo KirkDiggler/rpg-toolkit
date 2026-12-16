@@ -4,7 +4,7 @@ Slice [rpg-project#1834](https://github.com/KirkDiggler/rpg-project/issues/1834)
 
 ## Shipped
 
-- `core/README.md`, "Using Refs": the drawing `a-ref`, and the example rewritten to the functions `core/ref.go` declares — [rpg-toolkit#__PRC__](https://github.com/KirkDiggler/rpg-toolkit/pull/__PRC__).
+- `core/README.md`, "Using Refs": the drawing `a-ref`, and the example rewritten to the functions `core/ref.go` declares — [rpg-toolkit#3077](https://github.com/KirkDiggler/rpg-toolkit/pull/3077).
 
 ## Decided
 
@@ -14,7 +14,7 @@ Slice [rpg-project#1834](https://github.com/KirkDiggler/rpg-project/issues/1834)
 
 ## Found
 
-- The README's example called `core.NewSourcedRef`, which does not exist, and `core.MustNewRef` with three strings where the code takes a `RefInput`; both corrected here — [the diff](https://github.com/KirkDiggler/rpg-toolkit/pull/__PRC__/files).
+- The README's example called `core.NewSourcedRef`, which does not exist, and `core.MustNewRef` with three strings where the code takes a `RefInput`; both corrected here — [the diff](https://github.com/KirkDiggler/rpg-toolkit/pull/3077/files).
 - `core.SourcedRef`, `core.WithSourcedRef` and `core.TypedRef` have no caller in the toolkit or in rpg-api outside tests — [rpg-toolkit#3074](https://github.com/KirkDiggler/rpg-toolkit/issues/3074).
 
 ## Mistaken
