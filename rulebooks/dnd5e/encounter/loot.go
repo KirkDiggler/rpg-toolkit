@@ -342,11 +342,9 @@ func (e *Encounter) lootPlaced(in *LootInput) (*LootOutput, error) {
 // taken: who sees the cells it stood on and can also see the looter —
 // [Encounter.mutableWitnesses]' question, asked of ONE prop.
 //
-// IT IS ASKED HERE, not through mutableWitnesses, because that one reads the
-// sight pass's presences, which list only a HOLDABLE prop: an item prop is
-// scenery to sight memory, and widening the presences would change what every
-// member's sight remembers. The support is the placement's own cells, and the
-// hidden-from filter is the one [observationReach.Reaches] applies to any prop.
+// The beat's audience is computed from this target's own support cells before
+// it leaves the floor, independently of stored prop sightings. It uses the
+// same hidden-from filter as [observationReach.Reaches] for any prop.
 func (e *Encounter) lootWitnesses(target PropID, cells []spatial.Position, actor MemberID) ([]MemberID, error) {
 	ranges, err := e.sightNow()
 	if err != nil {
