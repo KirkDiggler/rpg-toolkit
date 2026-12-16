@@ -1,0 +1,118 @@
+<!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 716" role="img" aria-label="A rulebook name is written in a site file as a string an author chooses, saved as that string or as the ref&#39;s own, and sent on the wire as a typed enum or a string ref.">
+<style>
+svg {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
+  --l1: #0f6b6b; --l1-soft: #dff0ee; --l2: #8a5a00; --l2-soft: #f6ecd6; --l3: #6a3fa0; --l3-soft: #ece4f6;
+  --l4: #3b5a78; --l4-soft: #e3ebf3; --l5-soft: #eef1f3;
+  --stop: #a23a2a;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+    --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+    --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25;
+    --stop: #f0907f; color-scheme: dark;
+  }
+}
+.bg { fill: var(--bg); }
+svg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.band { stroke: none; } .b1 { fill: var(--l1-soft); } .b2 { fill: var(--l2-soft); } .b3 { fill: var(--l3-soft); } .b4 { fill: var(--l4-soft); } .b5 { fill: var(--l5-soft); stroke: var(--line); }
+svg .bandn { font-family: var(--sans); font-size: 17px; font-weight: 600; }
+svg .bandt { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+svg .bandp { fill: var(--muted); font-size: 11.5px; }
+svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--l3); } svg .c4 { fill: var(--l4); } svg .c5 { fill: var(--ink); } svg .cx { fill: var(--stop); } svg .cn { fill: var(--ink); }
+.bx { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.bx.note { stroke-dasharray: 5 3; stroke: var(--l3); }
+.hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
+svg .ttl { font-size: 13px; font-weight: 600; }
+svg .ttl.note { font-style: italic; }
+svg .values { fill: var(--muted); font-size: 10px; }
+svg .ft { fill: var(--muted); }
+svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
+svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
+.sep { stroke: var(--line); stroke-width: 0.6; }
+.e { fill: none; stroke-width: 1.8; } .e1 { stroke: var(--l1); } .e2 { stroke: var(--l2); } .e3 { stroke: var(--l3); } .e4 { stroke: var(--l4); } .ex { stroke: var(--stop); } .en { stroke: var(--ink); stroke-width: 1.3; }
+.dash { stroke-dasharray: 7 5; } .dot { stroke-dasharray: 2 5; stroke-linecap: round; } .name { stroke-dasharray: 5 3; }
+.f1 { fill: var(--l1); } .f2 { fill: var(--l2); } .f3 { fill: var(--l3); } .f4 { fill: var(--l4); } .fx { fill: var(--stop); } .fn { fill: var(--ink); }
+svg .elab { font-family: var(--sans); font-size: 12px; font-weight: 500; }
+.flagc { fill: var(--stop); }
+svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-anchor: middle; }
+</style>
+<rect class="bg" width="100%" height="100%"/>
+<rect class="band b5" x="10" y="10" width="1240" height="130" rx="14"/>
+<text class="bandt c5" x="30" y="40">THE WIRE</text>
+<text class="bandp" x="1230" y="40" text-anchor="end">rpg-api-protos</text>
+<rect class="band b4" x="10" y="160" width="1240" height="130" rx="14"/>
+<text class="bandt c4" x="30" y="190">JSON, AS A REF IS SAVED</text>
+<text class="bandp" x="1230" y="190" text-anchor="end">core/ref.go</text>
+<rect class="band b3" x="10" y="310" width="1240" height="250" rx="14"/>
+<text class="bandt c3" x="30" y="340">A SITE FILE, AS AN AUTHOR WRITES IT</text>
+<text class="bandp" x="1230" y="340" text-anchor="end">rulebooks/dnd5e/encounter/dungeonspec</text>
+<rect class="band b2" x="10" y="580" width="1240" height="120" rx="14"/>
+<text class="bandt c2" x="30" y="610">THE RULEBOOK</text>
+<text class="bandp" x="1230" y="610" text-anchor="end">rulebooks/dnd5e/refs</text>
+<path class="e e4" d="M30 70 H19 V220 H23"/>
+<circle class="f4" cx="30" cy="70" r="3.2"/>
+<polygon class="f4" points="30,220 23,216 23,224"/>
+<text class="elab c4" x="34" y="150">rpg-api maps a typed enum to the accessor&#39;s ref</text>
+<path class="e e2" d="M30 370 H19 V640 H23"/>
+<circle class="f2" cx="30" cy="370" r="3.2"/>
+<polygon class="f2" points="30,640 23,636 23,644"/>
+<text class="elab c2" x="34" y="574">names a rulebook tool, or a custom item&#39;s plain id</text>
+<path class="e e2" d="M1230 370 H1241 V640 H1237"/>
+<circle class="f2" cx="1230" cy="370" r="3.2"/>
+<polygon class="f2" points="1230,640 1237,636 1237,644"/>
+<text class="elab c2" x="930" y="574">names a rulebook monster</text>
+<rect class="bx note" x="30" y="56" width="1200" height="76" rx="6"/>
+<path class="hd h5" d="M30 84 V62 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V84 Z"/>
+<text class="ttl note" x="42" y="75">What crosses to rpg-api and back</text>
+<text class="fn" x="42" y="98">Typed enums</text><text class="ft" x="162" y="98">Weapon, Tool and Spell in dnd5e/api/v1alpha1/enums.proto; Weapon again in v1alpha2/weapons</text>
+<line class="sep" x1="30" y1="104" x2="1230" y2="104"/>
+<text class="fn" x="42" y="118">String refs</text><text class="ft" x="162" y="118">53 proto fields named *_ref, each a rulebook name as module:type:id, or another module&#39;s</text>
+<rect class="bx note" x="30" y="206" width="1200" height="76" rx="6"/>
+<path class="hd h4" d="M30 234 V212 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V234 Z"/>
+<text class="ttl note" x="42" y="225">A *core.Ref in JSON</text>
+<text class="fn" x="42" y="248">MarshalJSON</text><text class="ft" x="162" y="248">writes the string module:type:id</text>
+<line class="sep" x1="30" y1="254" x2="1230" y2="254"/>
+<text class="fn" x="42" y="268">UnmarshalJSON</text><text class="ft" x="162" y="268">reads that string, or an object with the three fields</text>
+<rect class="bx" x="30" y="356" width="400" height="116" rx="6"/>
+<path class="hd h3" d="M30 384 V362 a6 6 0 0 1 6 -6 H424 a6 6 0 0 1 6 6 V384 Z"/>
+<text class="ttl" x="42" y="375">dungeonspec.ApproachSpec</text>
+<text class="fn" x="42" y="398">Ability</text><text class="ft" x="132" y="398">string</text>
+<line class="sep" x1="30" y1="404" x2="430" y2="404"/>
+<text class="fn" x="42" y="418">Tool</text><text class="ft" x="132" y="418">string</text>
+<circle class="flagc" cx="416" cy="414" r="8.5"/><text class="flagt" x="416" y="418">1</text>
+<line class="sep" x1="30" y1="424" x2="430" y2="424"/>
+<text class="fn" x="42" y="438">DC</text><text class="ft" x="132" y="438">int</text>
+<line class="sep" x1="30" y1="444" x2="430" y2="444"/>
+<text class="fn" x="42" y="458">Key</text><text class="ft" x="132" y="458">string</text>
+<rect class="bx" x="450" y="356" width="330" height="76" rx="6"/>
+<path class="hd h3" d="M450 384 V362 a6 6 0 0 1 6 -6 H774 a6 6 0 0 1 6 6 V384 Z"/>
+<text class="ttl" x="462" y="375">dungeonspec.RoomPropBinding</text>
+<text class="fn" x="462" y="398">Item</text><text class="ft" x="542" y="398">string</text>
+<circle class="flagc" cx="766" cy="394" r="8.5"/><text class="flagt" x="766" y="398">1</text>
+<line class="sep" x1="450" y1="404" x2="780" y2="404"/>
+<text class="fn" x="462" y="418">Count</text><text class="ft" x="542" y="418">int</text>
+<rect class="bx" x="800" y="356" width="430" height="96" rx="6"/>
+<path class="hd h3" d="M800 384 V362 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V384 Z"/>
+<text class="ttl" x="812" y="375">dungeonspec.RoomMonsterSource</text>
+<text class="fn" x="812" y="398">Ref</text><text class="ft" x="962" y="398">string</text>
+<line class="sep" x1="800" y1="404" x2="1230" y2="404"/>
+<text class="fn" x="812" y="418">AppearanceRef</text><text class="ft" x="962" y="418">string</text>
+<circle class="flagc" cx="1216" cy="414" r="8.5"/><text class="flagt" x="1216" y="418">2</text>
+<line class="sep" x1="800" y1="424" x2="1230" y2="424"/>
+<text class="fn" x="812" y="438">DefaultActivityRef</text><text class="ft" x="962" y="438">string</text>
+<circle class="flagc" cx="1216" cy="434" r="8.5"/><text class="flagt" x="1216" y="438">2</text>
+<rect class="bx" x="450" y="456" width="330" height="56" rx="6"/>
+<path class="hd h3" d="M450 484 V462 a6 6 0 0 1 6 -6 H774 a6 6 0 0 1 6 6 V484 Z"/>
+<text class="ttl" x="462" y="475">dungeonspec.RoomWallDoor</text>
+<text class="fn" x="462" y="498">AssetRef</text><text class="ft" x="542" y="498">string</text>
+<circle class="flagc" cx="766" cy="494" r="8.5"/><text class="flagt" x="766" y="498">3</text>
+<rect class="bx note" x="30" y="626" width="1200" height="56" rx="6"/>
+<path class="hd h2" d="M30 654 V632 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V654 Z"/>
+<text class="ttl note" x="42" y="645">Every rulebook name</text>
+<text class="fn" x="42" y="668">refs</text><text class="ft" x="162" y="668">dnd5e:&lt;type&gt;:&lt;id&gt;, returned by one of 480 accessors in rulebooks/dnd5e/refs</text>
+</svg>

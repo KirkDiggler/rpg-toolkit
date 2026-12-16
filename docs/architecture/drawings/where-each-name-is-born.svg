@@ -1,0 +1,143 @@
+<!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 810" role="img" aria-label="The rulebook mints a name in the refs package; four other packages spell a type the refs package does not hand them; and a site mints four types of its own, each spelled where it is used.">
+<style>
+svg {
+  --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
+  --l1: #0f6b6b; --l1-soft: #dff0ee; --l2: #8a5a00; --l2-soft: #f6ecd6; --l3: #6a3fa0; --l3-soft: #ece4f6;
+  --l4: #3b5a78; --l4-soft: #e3ebf3; --l5-soft: #eef1f3;
+  --stop: #a23a2a;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  svg {
+    --bg: #10181d; --surface: #18232a; --ink: #e6edf0; --muted: #9db0ba; --line: #33434d;
+    --l1: #5cc7bf; --l1-soft: #15302f; --l2: #e2b45c; --l2-soft: #2f2817; --l3: #b79cf0; --l3-soft: #261f36;
+    --l4: #9dbde0; --l4-soft: #1a2633; --l5-soft: #151f25;
+    --stop: #f0907f; color-scheme: dark;
+  }
+}
+.bg { fill: var(--bg); }
+svg text { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.band { stroke: none; } .b1 { fill: var(--l1-soft); } .b2 { fill: var(--l2-soft); } .b3 { fill: var(--l3-soft); } .b4 { fill: var(--l4-soft); } .b5 { fill: var(--l5-soft); stroke: var(--line); }
+svg .bandn { font-family: var(--sans); font-size: 17px; font-weight: 600; }
+svg .bandt { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; }
+svg .bandp { fill: var(--muted); font-size: 11.5px; }
+svg .c1 { fill: var(--l1); } svg .c2 { fill: var(--l2); } svg .c3 { fill: var(--l3); } svg .c4 { fill: var(--l4); } svg .c5 { fill: var(--ink); } svg .cx { fill: var(--stop); } svg .cn { fill: var(--ink); }
+.bx { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.bx.note { stroke-dasharray: 5 3; stroke: var(--l3); }
+.hd { stroke: none; opacity: 0.16; } .h1 { fill: var(--l1); } .h2 { fill: var(--l2); } .h3 { fill: var(--l3); } .h4 { fill: var(--l4); } .h9 { fill: var(--stop); }
+svg .ttl { font-size: 13px; font-weight: 600; }
+svg .ttl.note { font-style: italic; }
+svg .values { fill: var(--muted); font-size: 10px; }
+svg .ft { fill: var(--muted); }
+svg .ft.t1 { fill: var(--l1); font-weight: 600; } svg .ft.t2 { fill: var(--l2); font-weight: 600; } svg .ft.t3 { fill: var(--l3); font-weight: 600; }
+svg .ft.t4 { fill: var(--l4); font-weight: 600; } svg .ft.tn { fill: var(--ink); font-weight: 600; } svg .ft.tv { fill: var(--ink); } svg .ft.tm { fill: var(--muted); } svg .ft.tx { fill: var(--stop); font-weight: 600; }
+.sep { stroke: var(--line); stroke-width: 0.6; }
+.e { fill: none; stroke-width: 1.8; } .e1 { stroke: var(--l1); } .e2 { stroke: var(--l2); } .e3 { stroke: var(--l3); } .e4 { stroke: var(--l4); } .ex { stroke: var(--stop); } .en { stroke: var(--ink); stroke-width: 1.3; }
+.dash { stroke-dasharray: 7 5; } .dot { stroke-dasharray: 2 5; stroke-linecap: round; } .name { stroke-dasharray: 5 3; }
+.f1 { fill: var(--l1); } .f2 { fill: var(--l2); } .f3 { fill: var(--l3); } .f4 { fill: var(--l4); } .fx { fill: var(--stop); } .fn { fill: var(--ink); }
+svg .elab { font-family: var(--sans); font-size: 12px; font-weight: 500; }
+.flagc { fill: var(--stop); }
+svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-anchor: middle; }
+</style>
+<rect class="bg" width="100%" height="100%"/>
+<rect class="band b2" x="10" y="10" width="1240" height="310" rx="14"/>
+<text class="bandt c2" x="30" y="40">THE REFS PACKAGE: EVERY TYPE, ITS NAMESPACE, ITS ACCESSORS</text>
+<text class="bandp" x="1230" y="40" text-anchor="end">rulebooks/dnd5e/refs</text>
+<rect class="band b1" x="10" y="340" width="1240" height="260" rx="14"/>
+<text class="bandt c1" x="30" y="370">THE SAME VOCABULARY, SPELLED AGAIN OUTSIDE REFS</text>
+<rect class="band b5" x="10" y="620" width="1240" height="170" rx="14"/>
+<text class="bandt c5" x="30" y="650">A SITE&#39;S OWN THINGS</text>
+<text class="bandp" x="1230" y="650" text-anchor="end">module &#34;site&#34;</text>
+<path class="e e3 dash" d="M580 680 H557"/>
+<circle class="f3" cx="580" cy="680" r="3.2"/>
+<polygon class="f3" points="550,680 557,676 557,684"/>
+<rect class="bx note" x="30" y="60" width="600" height="236" rx="6"/>
+<path class="hd h2" d="M30 88 V66 a6 6 0 0 1 6 -6 H624 a6 6 0 0 1 6 6 V88 Z"/>
+<text class="ttl note" x="42" y="79">Types abilities to languages</text>
+<text class="fn" x="42" y="102">abilities</text><text class="ft" x="192" y="102">refs.Abilities · 6 accessors</text>
+<line class="sep" x1="30" y1="108" x2="630" y2="108"/>
+<text class="fn" x="42" y="122">actions</text><text class="ft" x="192" y="122">refs.Actions · 7 accessors</text>
+<line class="sep" x1="30" y1="128" x2="630" y2="128"/>
+<text class="fn" x="42" y="142">armor</text><text class="ft" x="192" y="142">refs.Armor · 13 accessors</text>
+<line class="sep" x1="30" y1="148" x2="630" y2="148"/>
+<text class="fn" x="42" y="162">backgrounds</text><text class="ft" x="192" y="162">refs.Backgrounds · 17 accessors</text>
+<line class="sep" x1="30" y1="168" x2="630" y2="168"/>
+<text class="fn" x="42" y="182">classes</text><text class="ft" x="192" y="182">refs.Classes · 12 accessors</text>
+<line class="sep" x1="30" y1="188" x2="630" y2="188"/>
+<text class="fn" x="42" y="202">combat_abilities</text><text class="ft" x="192" y="202">refs.CombatAbilities · 7 accessors</text>
+<line class="sep" x1="30" y1="208" x2="630" y2="208"/>
+<text class="fn" x="42" y="222">conditions</text><text class="ft" x="192" y="222">refs.Conditions · 51 accessors</text>
+<line class="sep" x1="30" y1="228" x2="630" y2="228"/>
+<text class="fn" x="42" y="242">damage_types</text><text class="ft" x="192" y="242">refs.DamageTypes · 13 accessors</text>
+<line class="sep" x1="30" y1="248" x2="630" y2="248"/>
+<text class="fn" x="42" y="262">features</text><text class="ft" x="192" y="262">refs.Features · 15 accessors</text>
+<line class="sep" x1="30" y1="268" x2="630" y2="268"/>
+<text class="fn" x="42" y="282">languages</text><text class="ft" x="192" y="282">refs.Languages · 16 accessors</text>
+<rect class="bx note" x="650" y="60" width="580" height="236" rx="6"/>
+<path class="hd h2" d="M650 88 V66 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V88 Z"/>
+<text class="ttl note" x="662" y="79">Types monster_actions to weapons</text>
+<text class="fn" x="662" y="102">monster_actions</text><text class="ft" x="812" y="102">refs.MonsterActions · 15 accessors</text>
+<line class="sep" x1="650" y1="108" x2="1230" y2="108"/>
+<text class="fn" x="662" y="122">monsters</text><text class="ft" x="812" y="122">refs.Monsters · 18 accessors</text>
+<line class="sep" x1="650" y1="128" x2="1230" y2="128"/>
+<text class="fn" x="662" y="142">monster_traits</text><text class="ft" x="812" y="142">refs.MonsterTraits · 5 accessors</text>
+<line class="sep" x1="650" y1="148" x2="1230" y2="148"/>
+<text class="fn" x="662" y="162">npcs</text><text class="ft" x="812" y="162">refs.NPCs · 2 accessors</text>
+<line class="sep" x1="650" y1="168" x2="1230" y2="168"/>
+<text class="fn" x="662" y="182">races</text><text class="ft" x="812" y="182">refs.Races · 18 accessors</text>
+<line class="sep" x1="650" y1="188" x2="1230" y2="188"/>
+<text class="fn" x="662" y="202">rules</text><text class="ft" x="812" y="202">refs.Rules · 4 accessors</text>
+<line class="sep" x1="650" y1="208" x2="1230" y2="208"/>
+<text class="fn" x="662" y="222">skills</text><text class="ft" x="812" y="222">refs.Skills · 18 accessors</text>
+<line class="sep" x1="650" y1="228" x2="1230" y2="228"/>
+<text class="fn" x="662" y="242">spells</text><text class="ft" x="812" y="242">refs.Spells · 163 accessors</text>
+<line class="sep" x1="650" y1="248" x2="1230" y2="248"/>
+<text class="fn" x="662" y="262">tools</text><text class="ft" x="812" y="262">refs.Tools · 39 accessors</text>
+<line class="sep" x1="650" y1="268" x2="1230" y2="268"/>
+<text class="fn" x="662" y="282">weapons</text><text class="ft" x="812" y="282">refs.Weapons · 41 accessors</text>
+<rect class="bx note" x="30" y="386" width="600" height="76" rx="6"/>
+<path class="hd h1" d="M30 414 V392 a6 6 0 0 1 6 -6 H624 a6 6 0 0 1 6 6 V414 Z"/>
+<text class="ttl note" x="42" y="405">effects/seen_as.go: two types, private constants</text>
+<text class="fn" x="42" y="428">activities</text><text class="ft" x="152" y="428">seenTypeActivity = &#34;activities&#34;</text>
+<circle class="flagc" cx="616" cy="424" r="8.5"/><text class="flagt" x="616" y="428">1</text>
+<line class="sep" x1="30" y1="434" x2="630" y2="434"/>
+<text class="fn" x="42" y="448">visuals</text><text class="ft" x="152" y="448">seenTypeVisual = &#34;visuals&#34;</text>
+<circle class="flagc" cx="616" cy="444" r="8.5"/><text class="flagt" x="616" y="448">1</text>
+<rect class="bx note" x="650" y="386" width="580" height="56" rx="6"/>
+<path class="hd h1" d="M650 414 V392 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V414 Z"/>
+<text class="ttl note" x="662" y="405">encounter/dungeonspec/validate.go: a private copy of eight types</text>
+<text class="fn" x="662" y="428">types</text><text class="ft" x="752" y="428">props, items, weapons, armor, tools, equipment, env, monsters</text>
+<circle class="flagc" cx="1216" cy="424" r="8.5"/><text class="flagt" x="1216" y="428">1</text>
+<rect class="bx note" x="30" y="486" width="600" height="56" rx="6"/>
+<path class="hd h1" d="M30 514 V492 a6 6 0 0 1 6 -6 H624 a6 6 0 0 1 6 6 V514 Z"/>
+<text class="ttl note" x="42" y="505">character/character.go: one ref built inline</text>
+<text class="fn" x="42" y="528">resources</text><text class="ft" x="142" y="528">Type: refs.TypeResources, ID: &lt;key&gt;, line 777</text>
+<circle class="flagc" cx="616" cy="524" r="8.5"/><text class="flagt" x="616" y="528">1</text>
+<rect class="bx note" x="650" y="486" width="580" height="56" rx="6"/>
+<path class="hd h1" d="M650 514 V492 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V514 Z"/>
+<text class="ttl note" x="662" y="505">status/compile.go: the same two types, spelled again</text>
+<text class="fn" x="662" y="528">activities, visuals</text><text class="ft" x="817" y="528">wantType, what = &#34;activities&#34;, &#34;an activity&#34;</text>
+<circle class="flagc" cx="1216" cy="524" r="8.5"/><text class="flagt" x="1216" y="528">1</text>
+<rect class="bx" x="30" y="666" width="520" height="76" rx="6"/>
+<path class="hd h5" d="M30 694 V672 a6 6 0 0 1 6 -6 H544 a6 6 0 0 1 6 6 V694 Z"/>
+<text class="ttl" x="42" y="685">magicitems.Description</text>
+<text class="fn" x="42" y="708">Ref</text><text class="ft" x="102" y="708">core.Ref</text>
+<line class="sep" x1="30" y1="714" x2="550" y2="714"/>
+<text class="fn" x="42" y="728">Name</text><text class="ft" x="102" y="728">string</text>
+<rect class="bx note" x="580" y="666" width="650" height="116" rx="6"/>
+<path class="hd h1" d="M580 694 V672 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V694 Z"/>
+<text class="ttl note" x="592" y="685">Spelled where it is used: eight places in four packages</text>
+<text class="fn" x="592" y="708">items</text><text class="ft" x="692" y="708">magicitems/compile.go; session/given.go; session/land.go</text>
+<circle class="flagc" cx="1216" cy="704" r="8.5"/><text class="flagt" x="1216" y="708">2</text>
+<line class="sep" x1="580" y1="714" x2="1230" y2="714"/>
+<text class="fn" x="592" y="728">coins</text><text class="ft" x="692" y="728">session/given.go:133,192</text>
+<circle class="flagc" cx="1216" cy="724" r="8.5"/><text class="flagt" x="1216" y="728">2</text>
+<line class="sep" x1="580" y1="734" x2="1230" y2="734"/>
+<text class="fn" x="592" y="748">bundles</text><text class="ft" x="692" y="748">encounter/dungeonspec/stated_lists.go:270</text>
+<circle class="flagc" cx="1216" cy="744" r="8.5"/><text class="flagt" x="1216" y="748">2</text>
+<line class="sep" x1="580" y1="754" x2="1230" y2="754"/>
+<text class="fn" x="592" y="768">statuses</text><text class="ft" x="692" y="768">resolution/maintenance_information.go:53</text>
+<circle class="flagc" cx="1216" cy="764" r="8.5"/><text class="flagt" x="1216" y="768">2</text>
+</svg>
