@@ -50,6 +50,23 @@ accidentally contain a rule. A ledger cannot peek at the payload it is holding.
 Somebody still has to put them together — that is this module, and keeping the
 assembly in one place is what lets the pieces stay small.
 
+## Naming tools and placed items in a site
+
+`dungeonspec` accepts a full toolkit ref or a plain custom item id. On a lock,
+write `tool: dnd5e:tools:thieves-tools`; on a placed prop, write
+`item: dnd5e:weapons:longsword`. Placed items can also use the `armor`, `tools`,
+and `equipment` types, for example `{ item: dnd5e:equipment:arrows-20, count: 2 }`.
+A site item such as `masterwork-picks` goes under `customItems` and keeps its
+plain id in either field; a ref is not a valid custom item key.
+
+The host provides `ToolNames` and `ItemNames` by full ref. The compiler
+checks the ref type and uses the table to check membership; read-back uses the
+same key for the display name. Without `ToolNames`, a well-formed tool ref
+still compiles. Without `ItemNames`, a placed item must be custom.
+`CheckApproach.Tool` and `ItemGrant.ID` carry the authored identifier unchanged.
+A host can use `ItemGrant.Ref()` to distinguish a rulebook item from a custom
+one without looking inside the grant's authored block.
+
 ## Writing a site's status
 
 Under `statuses:`, each status has an id and a `name`. A status that holds

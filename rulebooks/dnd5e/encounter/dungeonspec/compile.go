@@ -426,7 +426,7 @@ type LoadInput struct {
 	Conditions ConditionNames
 
 	// Tools is the rulebook's tools a rolled way's `tool:` may name
-	// ([ToolNames]). nil is today: no tool name is judged.
+	// ([ToolNames]); nil skips the lookup, not the tool ref grammar.
 	Tools ToolNames
 
 	// ItemNames is the rulebook's items a prop's `item:` may name

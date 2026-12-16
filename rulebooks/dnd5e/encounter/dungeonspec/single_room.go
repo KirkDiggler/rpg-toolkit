@@ -686,13 +686,13 @@ type RoomPropBinding struct {
 	// absent means the prop is no item. It is refused together with
 	// `holdable: true` (a thing is held in the hands or taken as an item, not
 	// both, in this version) and together with `holds:` (what an item teaches
-	// is not built). Or it names an item of the rulebook by its own id, judged
-	// against the [ItemNames] the host hands in (rpg-project#1825). Carried as
-	// [encounter.PlacedPropInput.Item], which [encounter.Encounter.Loot] takes.
+	// is not built). A rulebook item is a full ref of type weapons, armor,
+	// tools or equipment, checked against the host's [ItemNames]. It is
+	// carried as [encounter.PlacedPropInput.Item], which [encounter.Encounter.Loot] takes.
 	Item string `yaml:"item,omitempty" json:"item,omitempty"`
 
 	// Count is how many of the item there are ([encounter.ItemGrant.Count]):
-	// `{ item: arrows-20, count: 2 }`. Optional; absent is one. Only an item of
+	// `{ item: dnd5e:equipment:arrows-20, count: 2 }`. Optional; absent is one. Only an item of
 	// the rulebook is counted, and a count needs an item.
 	Count int `yaml:"count,omitempty" json:"count,omitempty"`
 
@@ -1104,7 +1104,7 @@ type SingleRoomDecodeInput struct {
 	Conditions ConditionNames
 
 	// Tools is the rulebook's tools a rolled way's `tool:` may name
-	// ([ToolNames]); nil is none, and then no tool name is judged.
+	// ([ToolNames]); nil skips the lookup, not the tool ref grammar.
 	Tools ToolNames
 
 	// ItemNames is the rulebook's items a prop's `item:` may name

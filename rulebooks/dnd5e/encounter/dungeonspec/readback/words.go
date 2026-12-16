@@ -78,7 +78,7 @@ func (b *builder) checkWords(approaches []encounter.CheckApproach) string {
 }
 
 // toolName is a tool's name for a way's words: a custom item's `name`, else the
-// rulebook's name for it, else "" (the caller says the raw id).
+// table name by full ref, else "" (the caller says the identifier as written).
 func (b *builder) toolName(id string) string {
 	if _, declared := b.spec.CustomItems[id]; declared {
 		return b.itemName(id)

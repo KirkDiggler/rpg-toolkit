@@ -35,11 +35,11 @@ const (
 	cora         = encounter.MemberID("cora")
 )
 
-// longswordGrant is the rulebook's own id for a thing: no authored block.
-var longswordGrant = encounter.ItemGrant{ID: "longsword", Name: "Longsword", Rulebook: true}
+// longswordGrant names a rulebook thing by full ref, with no authored block.
+var longswordGrant = encounter.ItemGrant{ID: "dnd5e:weapons:longsword", Name: "Longsword"}
 
 // arrowsGrant is a counted rulebook thing.
-var arrowsGrant = encounter.ItemGrant{ID: "arrows-20", Name: "Arrows (20)", Rulebook: true, Count: 2}
+var arrowsGrant = encounter.ItemGrant{ID: "dnd5e:equipment:arrows-20", Name: "Arrows (20)", Count: 2}
 
 // LootPlacedThingSuite runs every scene on one small hall: a longsword and a
 // bundle of arrows lie on the floor, a gem and a ring are hidden by a secret,
@@ -57,9 +57,9 @@ func (s *LootPlacedThingSuite) hall() encounter.FieldInput {
 	at := func(col, row int) spatial.FootprintPlacement { return coveredBox(1, centreOf(cellAt(col, row))) }
 	sword, arrows, gem, ring := longswordGrant, arrowsGrant, longswordGrant, longswordGrant
 	reservedGrant, longswordGrantCopy := longswordGrant, longswordGrant
-	reservedGrant.ID, reservedGrant.Name = "coin", "Coin"
-	gem.ID, gem.Name = "gem", "Gem"
-	ring.ID, ring.Name = "ring", "Ring"
+	reservedGrant.ID, reservedGrant.Name = "dnd5e:equipment:coin", "Coin"
+	gem.ID, gem.Name = "dnd5e:equipment:gem", "Gem"
+	ring.ID, ring.Name = "dnd5e:equipment:ring", "Ring"
 
 	return encounter.FieldInput{
 		Canvas:  openAir(),
@@ -169,6 +169,20 @@ func (s *LootPlacedThingSuite) TestAnAdjacentMemberLootsAPlacedRulebookItem() {
 	s.Require().ErrorIs(err, encounter.ErrAlreadyHeld, "a second loot of it is refused")
 }
 
+// The ref is the whole identity, even after a save and load before the loot.
+func (s *LootPlacedThingSuite) TestAPlacedRulebookItemReturnsItsFullRefAfterReload() {
+	raw, err := json.Marshal(s.open().ToData())
+	s.Require().NoError(err)
+	var saved encounter.EncounterData
+	s.Require().NoError(json.Unmarshal(raw, &saved))
+	enc, err := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: saved, Capabilities: s.capabilities()})
+	s.Require().NoError(err)
+	out, err := enc.Loot(&encounter.LootInput{Member: alice, Target: theLongsword})
+	s.Require().NoError(err)
+	s.Require().Len(out.Items, 1)
+	s.Equal("dnd5e:weapons:longsword", out.Items[0].Grant.ID)
+}
+
 // A counted thing says its count, and the grant is a copy.
 func (s *LootPlacedThingSuite) TestACountedThingCarriesItsCount() {
 	enc := s.open()
@@ -176,7 +190,9 @@ func (s *LootPlacedThingSuite) TestACountedThingCarriesItsCount() {
 	s.Require().NoError(err)
 	s.Require().Len(out.Items, 1)
 	s.Equal(2, out.Items[0].Grant.Count)
-	s.True(out.Items[0].Grant.Rulebook)
+	ref, ok := out.Items[0].Grant.Ref()
+	s.Require().True(ok)
+	s.Equal("dnd5e:equipment:arrows-20", ref.String())
 	s.Empty(out.Items[0].Grant.Item)
 }
 
@@ -190,7 +206,7 @@ func (s *LootPlacedThingSuite) TestTheLootedBeatNamesThePropAndTheItem() {
 		beats := beatsOfKindFor(s.T(), enc, who, encounter.BeatLooted)
 		s.Require().Len(beats, 1, "%s is told", who)
 		s.Equal(map[string]any{
-			"beat": "looted", "member": string(alice), "prop": theLongsword, "item": "longsword", "name": "Longsword",
+			"beat": "looted", "member": string(alice), "prop": theLongsword, "item": "dnd5e:weapons:longsword", "name": "Longsword",
 		}, beats[0])
 	}
 }
@@ -303,8 +319,8 @@ func (s *LootPlacedThingSuite) TestTheLooterIsJudgedAsForABody() {
 // A grant nobody could author on purpose is refused when the field is built.
 func (s *LootPlacedThingSuite) TestAMalformedRulebookGrantIsRefusedAtConstruction() {
 	for name, grant := range map[string]encounter.ItemGrant{
-		"a rulebook item with a block":  {ID: "longsword", Rulebook: true, Item: json.RawMessage(`{"name":"x"}`)},
-		"a rulebook item counted below": {ID: "arrows-20", Rulebook: true, Count: -1},
+		"a rulebook item with a block":  {ID: "dnd5e:weapons:longsword", Item: json.RawMessage(`{"name":"x"}`)},
+		"a rulebook item counted below": {ID: "dnd5e:equipment:arrows-20", Count: -1},
 		"a custom item with a count":    {ID: "cloak", Item: json.RawMessage(`{"name":"Cloak"}`), Count: 2},
 	} {
 		s.Run(name, func() {

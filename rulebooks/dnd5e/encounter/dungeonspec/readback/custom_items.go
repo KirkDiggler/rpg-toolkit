@@ -39,7 +39,8 @@ const RoleEquips = "equips"
 // RoleIsItem is the role of a prop's connection to the item it is.
 const RoleIsItem = "is-item"
 
-// itemName is a declared item's name, or its id when it has none.
+// itemName uses the authored name for a custom id or the table name for a
+// rulebook ref. If neither has a name, it returns the identifier unchanged.
 func (b *builder) itemName(id string) string {
 	if it, ok := b.spec.CustomItems[id]; ok {
 		if name, ok := it["name"].(string); ok && name != "" {

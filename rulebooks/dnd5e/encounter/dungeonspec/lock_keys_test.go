@@ -74,10 +74,10 @@ func theGatesLock(t *testing.T, source string) encounter.Lock {
 
 // Test 1 (the compiler's half): a lock with a check way and a key way.
 func TestALockOpensToAKey_ACheckAndAKeyCompile(t *testing.T) {
-	lock := theGatesLock(t, gateLocked(t, "[{ ability: dex, tool: 'thieves-tools', dc: 13 }, { key: brass-key }]"))
+	lock := theGatesLock(t, gateLocked(t, "[{ ability: dex, tool: 'dnd5e:tools:thieves-tools', dc: 13 }, { key: brass-key }]"))
 
 	require.Equal(t, []encounter.CheckApproach{
-		{Ability: "dex", Tool: "thieves-tools", DC: 13}, {Key: "brass-key"},
+		{Ability: "dex", Tool: "dnd5e:tools:thieves-tools", DC: 13}, {Key: "brass-key"},
 	}, lock.Approaches)
 	require.Equal(t, []string{"brass-key"}, lock.Keys())
 	require.Len(t, lock.Checks(), 1)
@@ -103,7 +103,7 @@ func TestALockOpensToAKey_Refusals(t *testing.T) {
 			`a key is a thing held, and the prop "dish" is not holdable: bind it holdable: true, or name a holdable prop (the holdable props are brass-key)`},
 		"a key with an ability": {gateLocked(t, "[{ key: brass-key, ability: dex }]"), lockAt + "[0].ability",
 			"a key way has no `ability`: holding the key opens the door, with no roll"},
-		"a key with a tool": {gateLocked(t, "[{ key: brass-key, tool: thieves-tools }]"), lockAt + "[0].tool",
+		"a key with a tool": {gateLocked(t, "[{ key: brass-key, tool: dnd5e:tools:thieves-tools }]"), lockAt + "[0].tool",
 			"a key way has no `tool`: holding the key opens the door, with no roll"},
 		"a key with a dc": {gateLocked(t, "[{ key: brass-key, dc: 10 }]"), lockAt + "[0].dc",
 			"a key way has no `dc`: holding the key opens the door, with no roll"},

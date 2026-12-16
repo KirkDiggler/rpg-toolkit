@@ -306,7 +306,7 @@ func (s *NoiseSuite) TestAMissClangsToo() {
 // or pick it.
 var (
 	noiseShoulder = encounter.CheckApproach{Ability: "str", DC: 15}
-	noisePick     = encounter.CheckApproach{Ability: "dex", Tool: "thieves-tools", DC: 15}
+	noisePick     = encounter.CheckApproach{Ability: "dex", Tool: "dnd5e:tools:thieves-tools", DC: 15}
 )
 
 // lockedHall is the hall with door-ab LOCKED, alice standing in its doorway

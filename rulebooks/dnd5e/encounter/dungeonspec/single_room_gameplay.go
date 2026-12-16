@@ -633,9 +633,8 @@ func applyPropBindings(key string, props []encounter.PlacedPropInput, bindings m
 		if b.Item != "" {
 			grant := itemGrantOf(b.Item, items)
 			if _, custom := items[b.Item]; !custom {
-				// AN ITEM OF THE RULEBOOK (rpg-project#1825): the id and how
-				// many; what it is and does is the rules' to say.
-				grant = encounter.ItemGrant{ID: b.Item, Name: names[b.Item], Rulebook: true, Count: b.Count}
+				// The grammar has checked the ref; carry it without rewriting it.
+				grant = encounter.ItemGrant{ID: b.Item, Name: names[b.Item], Count: b.Count}
 			}
 			props[i].Item = &grant
 		}

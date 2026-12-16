@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
@@ -36,7 +37,7 @@ import (
 // in the author's words; the rules judge what is inside when a run starts.
 // A RUN TAKES THEM BY [encounter.Encounter.Loot]: a body's equipment, and a
 // placed prop that is an item (rpg-project#1825). A prop's `item:` may also name
-// an item of the rulebook by its own id ([ItemNames]), with a `count:`.
+// an item of the rulebook by full ref ([ItemNames]), with an optional `count:`.
 //
 // THE ONE THING INSIDE `lets` THIS FILE READS is a `give` that names a status
 // (rpg-project#1551): `give: { status: <id>, until: { rounds: N } }`. A thing
@@ -143,6 +144,10 @@ func customItemsDeclared(items map[string]CustomItemSpec, statusIDs map[string]b
 	for _, id := range sortedItemIDs(items) {
 		at := "customItems." + id
 		declared[id] = true
+		if _, err := core.ParseString(id); err == nil {
+			add(at, fmt.Sprintf("%q is a ref: write a plain id for a custom item", id))
+			continue
+		}
 		if !itemIDWritable(id) {
 			add(at, fmt.Sprintf("%q is not a custom item id: write letters, digits, - and _", id))
 			continue
@@ -417,9 +422,8 @@ func bindingEquipment(g *grammar, path, id string, equipment []string, declared 
 	}
 }
 
-// bindingItem refuses a prop that is an item this site does not declare, and
-// one that is also holdable or holds intel: a thing is held in the hands or
-// taken as an item, not both, and what an item teaches is not built.
+// bindingItem judges an item's identity and count, and refuses item props
+// that are also holdable or hold intel.
 func bindingItem(g *grammar, path, id string, b RoomPropBinding, declared map[string]bool) {
 	if b.Item == "" {
 		if b.Count != 0 {
@@ -428,26 +432,13 @@ func bindingItem(g *grammar, path, id string, b RoomPropBinding, declared map[st
 		}
 		return
 	}
-	// AN ITEM OF THE RULEBOOK is named by its own id (rpg-project#1825), judged
-	// against the names the host handed in. With none, today's rule stands.
-	_, ofRulebook := g.itemNames[b.Item]
-	switch {
-	case ofRulebook && declared[b.Item]:
-		g.fail(path+".item", "%q is both an item of the rulebook and a custom item this site declares under customItems: "+
-			"rename the custom item, so an item names one thing", b.Item)
-	case ofRulebook, declared[b.Item]:
-	case g.itemNames == nil:
-		g.fail(path+".item", "%q is the item %q, and no custom item in this site has that id (%s)",
-			id, b.Item, declaredItemList(declared))
-	default:
-		g.fail(path+".item", "%q is the item %q, which is neither an item of the rulebook nor a custom item of this site: "+
-			"write an item of the rulebook by its id (%s), or a custom item this site declares (%s)",
-			id, b.Item, sortedList(g.itemNames), declaredItemList(declared))
-	}
+	ref, err := core.ParseString(b.Item)
+	custom := err != nil && declared[b.Item]
+	g.propItemWord(path+".item", b.Item, ref, custom)
 	if b.Count < 0 {
 		g.fail(path+".count", "%q has a count of %d: %s", id, b.Count, errCountBelowOne)
 	}
-	if b.Count != 0 && declared[b.Item] && !ofRulebook {
+	if b.Count != 0 && custom {
 		g.fail(path+".count", "%q is the custom item %q and has a count: only an item of the rulebook is counted",
 			id, b.Item)
 	}
@@ -457,6 +448,35 @@ func bindingItem(g *grammar, path, id string, b RoomPropBinding, declared map[st
 	}
 	if len(b.Holds) > 0 {
 		g.fail(path+".holds", "%q is an item and holds intel: what an item teaches is not built: write item or holds", id)
+	}
+}
+
+// propItemWord judges the full ref against the handed-in item table, or
+// accepts the site's own plain id. A nil table knows no rulebook items.
+func (g *grammar) propItemWord(at, id string, ref *core.Ref, custom bool) {
+	const form = "dnd5e:<weapons|armor|tools|equipment>:<id>"
+	if ref == nil {
+		if !custom {
+			g.fail(at, "%q: an item is a rulebook item written %s, or an item this site declares under customItems", id, form)
+		}
+		return
+	}
+	if ref.Module != moduleDND5e || !isItemRefType(ref.Type) {
+		g.fail(at, "%q is not a dnd5e item ref: write %s", id, form)
+		return
+	}
+	if _, known := g.itemNames[id]; !known {
+		g.fail(at, "%q is not a known rulebook item: write a %s from the rulebook", id, form)
+	}
+}
+
+// isItemRefType reports whether a rulebook ref type can name a placed item.
+func isItemRefType(typ core.Type) bool {
+	switch typ {
+	case typeWeapons, typeArmor, typeTools, typeEquipment:
+		return true
+	default:
+		return false
 	}
 }
 

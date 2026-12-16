@@ -507,7 +507,7 @@ func (s *ConcealLawSuite) TestAMoveRefusedAtAConcealedCrossingRefusesLikeAWall()
 func (s *ConcealLawSuite) TestUnlockCarriesTheAppliedRoute() {
 	routes := []encounter.CheckApproach{
 		{Ability: "str", DC: 15},
-		{Ability: "dex", Tool: "thieves-tools", DC: 12},
+		{Ability: "dex", Tool: "dnd5e:tools:thieves-tools", DC: 12},
 	}
 	enc, err := encounter.NewEncounter(&encounter.SetupInput{
 		Field: doorField(3, encounter.DoorIsLocked(encounter.Lock{Approaches: routes}), "two-way-lock", 1),

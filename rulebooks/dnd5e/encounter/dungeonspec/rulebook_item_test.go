@@ -4,13 +4,14 @@
 package dungeonspec_test
 
 // rulebook_item_test.go is A PLACED THING IS A RULEBOOK ITEM (rpg-project#1825,
-// story #1824), the site format's half: `propBindings.<id>: { item: longsword }`
+// story #1824), the site format's half: `item: dnd5e:weapons:longsword`
 // names an item of the rulebook, judged against the names the host hands in
 // ([dungeonspec.ItemNames]), beside a custom item of the site. Played on the
 // custom-items site, whose one prop is an item.
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -19,7 +20,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 )
 
-var rulebookItems = dungeonspec.ItemNames{"longsword": "Longsword", "arrows-20": "Arrows (20)"}
+var rulebookItems = dungeonspec.ItemNames{"dnd5e:weapons:longsword": "Longsword", "dnd5e:equipment:arrows-20": "Arrows (20)"}
 
 const pegItem = "        item: lieutenants-cloak\n"
 
@@ -52,52 +53,68 @@ func loadItems(t *testing.T, source string, names dungeonspec.ItemNames) dungeon
 	return compiled
 }
 
-// An item of the rulebook, by its id, compiles to a rulebook grant.
+// The ref is carried, not reduced to a bare id, and identifies itself as a ref.
 func TestARulebookItemOnAPropCompilesToARulebookGrant(t *testing.T) {
-	c := loadItems(t, itemSite(t, "        item: longsword\n"), rulebookItems)
+	for _, tc := range []struct{ ref, name string }{
+		{"dnd5e:weapons:longsword", "Longsword"},
+		{"dnd5e:armor:leather", "Leather"},
+		{"dnd5e:tools:thieves-tools", "Thieves' Tools"},
+		{"dnd5e:equipment:hempen-rope", "Hempen Rope"},
+	} {
+		t.Run(tc.ref, func(t *testing.T) {
+			c := loadItems(t, itemSite(t, "        item: "+tc.ref+"\n"), dungeonspec.ItemNames{tc.ref: tc.name})
+			grant := placedNamed(t, c, "cloak-on-the-peg").Item
+			require.NotNil(t, grant)
+			require.Equal(t, tc.ref, grant.ID)
+			require.Equal(t, tc.name, grant.Name)
+			ref, ok := grant.Ref()
+			require.True(t, ok)
+			require.Equal(t, tc.ref, ref.String())
+		})
+	}
+}
 
-	grant := placedNamed(t, c, "cloak-on-the-peg").Item
-	require.NotNil(t, grant)
-	require.Equal(t, encounter.ItemGrant{ID: "longsword", Name: "Longsword", Rulebook: true}, *grant)
+func TestAPropRulebookItemRequiresAKnownFullRefOfAnItemType(t *testing.T) {
+	for _, tc := range []struct{ id, message string }{
+		{"longsword", `"longsword": an item is a rulebook item written dnd5e:<weapons|armor|tools|equipment>:<id>, or an item this site declares under customItems`},
+		{"dnd5e:spells:fireball", `"dnd5e:spells:fireball" is not a dnd5e item ref: write dnd5e:<weapons|armor|tools|equipment>:<id>`},
+		{"other:weapons:longsword", `"other:weapons:longsword" is not a dnd5e item ref: write dnd5e:<weapons|armor|tools|equipment>:<id>`},
+		{"dnd5e:weapons:longswrod", `"dnd5e:weapons:longswrod" is not a known rulebook item: write a dnd5e:<weapons|armor|tools|equipment>:<id> from the rulebook`},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			names := dungeonspec.ItemNames{"dnd5e:weapons:longsword": "Longsword"}
+			requireExactDefect(t, itemRefusals(t, itemSite(t, "        item: "+tc.id+"\n"), names), pegItemPath, tc.message)
+		})
+	}
+}
+
+func TestACustomItemIDCannotBeARef(t *testing.T) {
+	const ref = "dnd5e:weapons:mine"
+	source := strings.Replace(itemSite(t, pegItem), "customItems:\n", "customItems:\n  "+ref+":\n    name: Mine\n", 1)
+	requireExactDefect(t, itemRefusals(t, source, nil), "customItems."+ref,
+		`"dnd5e:weapons:mine" is a ref: write a plain id for a custom item`)
 }
 
 func TestACountLowersToTheGrant(t *testing.T) {
-	c := loadItems(t, itemSite(t, "        item: arrows-20\n        count: 2\n"), rulebookItems)
+	c := loadItems(t, itemSite(t, "        item: dnd5e:equipment:arrows-20\n        count: 2\n"), rulebookItems)
 
-	require.Equal(t, encounter.ItemGrant{ID: "arrows-20", Name: "Arrows (20)", Rulebook: true, Count: 2},
+	require.Equal(t, encounter.ItemGrant{ID: "dnd5e:equipment:arrows-20", Name: "Arrows (20)", Count: 2},
 		*placedNamed(t, c, "cloak-on-the-peg").Item)
 }
 
-// A name that is no item of the rulebook and no custom item is refused, by path
-// and sentence, and says what was available.
-func TestAMisspeltRulebookItemIsRefusedByPathAndSentence(t *testing.T) {
-	requireExactDefect(t, itemRefusals(t, itemSite(t, "        item: longswrod\n"), rulebookItems), pegItemPath,
-		`"cloak-on-the-peg" is the item "longswrod", which is neither an item of the rulebook nor a custom item of this site: `+
-			`write an item of the rulebook by its id (arrows-20, longsword), or a custom item this site declares `+
-			`(the custom items declared are lieutenants-cloak)`)
-}
-
-// With no names handed in, today's rule and today's sentence stand.
-func TestARulebookItemWithNoNamesIsRefusedWithTodaysSentence(t *testing.T) {
-	requireExactDefect(t, itemRefusals(t, itemSite(t, "        item: longsword\n"), nil), pegItemPath,
-		`"cloak-on-the-peg" is the item "longsword", and no custom item in this site has that id `+
-			`(the custom items declared are lieutenants-cloak)`)
-}
-
-// A name that is both is ambiguous.
-func TestAnItemNameThatIsBothIsRefusedAsAmbiguous(t *testing.T) {
-	names := dungeonspec.ItemNames{"lieutenants-cloak": "Cloak of the rulebook"}
-	requireExactDefect(t, itemRefusals(t, itemSite(t, pegItem), names), pegItemPath,
-		`"lieutenants-cloak" is both an item of the rulebook and a custom item this site declares under customItems: `+
-			`rename the custom item, so an item names one thing`)
+// A well-formed ref is still refused when no rulebook names were handed in.
+func TestAFullRulebookItemRefWithNoNamesIsRefused(t *testing.T) {
+	defects := itemRefusals(t, itemSite(t, "        item: dnd5e:weapons:longsword\n"), nil)
+	require.NotEmpty(t, defects)
+	require.Equal(t, pegItemPath, defects[0].Path)
 }
 
 func TestACountIsRefusedWhereItMeansNothing(t *testing.T) {
 	const at = "room.room.propBindings.cloak-on-the-peg.count"
 	for name, tc := range map[string]struct{ binding, path, message string }{
-		"zero": {"        item: arrows-20\n        count: 0\n", at,
+		"zero": {"        item: dnd5e:equipment:arrows-20\n        count: 0\n", at,
 			"must be a whole number of 1 or more: how many of the item there are"},
-		"below one": {"        item: arrows-20\n        count: -3\n", at,
+		"below one": {"        item: dnd5e:equipment:arrows-20\n        count: -3\n", at,
 			"must be a whole number of 1 or more: how many of the item there are"},
 		"on a custom item": {pegItem + "        count: 2\n", at,
 			`"cloak-on-the-peg" is the custom item "lieutenants-cloak" and has a count: only an item of the rulebook is counted`},
@@ -112,7 +129,7 @@ func TestACountIsRefusedWhereItMeansNothing(t *testing.T) {
 
 // An item stays refused beside holdable and holds, rulebook or custom.
 func TestARulebookItemIsStillNotHoldable(t *testing.T) {
-	requireExactDefect(t, itemRefusals(t, itemSite(t, "        item: longsword\n        holdable: true\n"), rulebookItems),
+	requireExactDefect(t, itemRefusals(t, itemSite(t, "        item: dnd5e:weapons:longsword\n        holdable: true\n"), rulebookItems),
 		"room.room.propBindings.cloak-on-the-peg.holdable",
 		`"cloak-on-the-peg" is an item and is holdable: a thing is held in the hands or taken as an item, not both: write item or holdable`)
 }
@@ -123,6 +140,11 @@ func TestASiteWithNoRulebookItemCompilesToTheSameJSON(t *testing.T) {
 	plain, err := dungeonspec.Load([]byte(source))
 	require.NoError(t, err)
 	named := loadItems(t, source, rulebookItems)
+	grant := placedNamed(t, named, "cloak-on-the-peg").Item
+	require.NotNil(t, grant)
+	ref, ok := grant.Ref()
+	require.False(t, ok)
+	require.Nil(t, ref)
 
 	a, err := json.Marshal(plain)
 	require.NoError(t, err)

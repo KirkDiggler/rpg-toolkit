@@ -963,7 +963,7 @@ type DoorSpec struct {
 //
 //	doorBindings:
 //	  cell-door:
-//	    locked: [{ ability: dex, tool: thieves-tools, dc: 13 }]
+//	    locked: [{ ability: dex, tool: dnd5e:tools:thieves-tools, dc: 13 }]
 //	    opened: { fact: cells-opened }
 //
 // A DOOR IS A SOURCE, the way a record's `reveals` is: when it opens — by
@@ -1097,11 +1097,9 @@ type ApproachSpec struct {
 	// inspected here.
 	Ability string `yaml:"ability"`
 
-	// Tool is a tool of the rulebook by its own id, e.g. "thieves-tools", or an
-	// item this site declares under customItems (rpg-project#1821). Judged when
-	// the host hands the rulebook's tool names in ([ToolNames]); with none, any
-	// name is accepted as written. Optional: empty means the approach names
-	// none — the reference tomb's lock does not.
+	// Tool is a dnd5e:tools ref, e.g. "dnd5e:tools:thieves-tools", or the
+	// plain id of an item declared under customItems. A non-nil [ToolNames]
+	// table must contain the ref. Empty means the approach names no tool.
 	Tool string `yaml:"tool,omitempty"`
 
 	// DC is what this route must beat. REQUIRED at least 1 — a check with
@@ -1116,7 +1114,7 @@ type ApproachSpec struct {
 	// a door's `concealed` take rolls.
 	//
 	//	locked:
-	//	  - { ability: dex, tool: thieves-tools, dc: 13 }
+	//	  - { ability: dex, tool: dnd5e:tools:thieves-tools, dc: 13 }
 	//	  - { key: servant-key }
 	Key string `yaml:"key,omitempty"`
 }

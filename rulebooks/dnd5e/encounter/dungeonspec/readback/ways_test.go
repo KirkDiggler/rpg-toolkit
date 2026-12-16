@@ -135,8 +135,8 @@ func (s *WaysCastleSuite) TestWays_Castle_TheLockedDoors() {
 			got[join] = append(got[join], strings.Join(methods(w), "+"))
 		}
 	}
-	s.Equal([]string{"ability:str", "ability:dex+tool:thieves-tools"}, got["door:region-great-hall:region-kitchen:kitchen-wall-door"])
-	s.Equal([]string{"ability:dex+tool:thieves-tools"}, got["door:region-barracks:region-cells:cells-wall-door"])
+	s.Equal([]string{"ability:str", "ability:dex+tool:dnd5e:tools:thieves-tools"}, got["door:region-great-hall:region-kitchen:kitchen-wall-door"])
+	s.Equal([]string{"ability:dex+tool:dnd5e:tools:thieves-tools"}, got["door:region-barracks:region-cells:cells-wall-door"])
 }
 
 // TestWays_Castle_TheGratesWaysAreHiddenUntilKnown: each of the grate's two
@@ -419,11 +419,11 @@ func (s *WaysSiteSuite) TestWays_Site_ALockedAndHeldDoorHasTwoBars() {
 // each, so neither approach loses its part.
 func (s *WaysSiteSuite) TestWays_Site_TwoApproachesWithOneToolKeepBothParts() {
 	rb := s.read("              - ability: persuasion\n                dc: 12",
-		"              - ability: dex\n                tool: thieves-tools\n                dc: 12\n"+
-			"              - ability: int\n                tool: thieves-tools\n                dc: 12")
+		"              - ability: dex\n                tool: dnd5e:tools:thieves-tools\n                dc: 12\n"+
+			"              - ability: int\n                tool: dnd5e:tools:thieves-tools\n                dc: 12")
 	w := byLine(rb, "g1/claim")
 	s.Require().NotNil(w)
-	s.Equal([]string{"ability:dex=12+tool:thieves-tools", "ability:int=12+tool:thieves-tools"}, approaches(*w))
+	s.Equal([]string{"ability:dex=12+tool:dnd5e:tools:thieves-tools", "ability:int=12+tool:dnd5e:tools:thieves-tools"}, approaches(*w))
 }
 
 // g1Pass is g1's post's pass, to replace.

@@ -53,11 +53,14 @@ var (
 const moduleDND5e = "dnd5e"
 
 const (
-	typeProps    = "props"
-	typeItems    = "items"
-	typeWeapons  = "weapons"
-	typeEnv      = "env"
-	typeMonsters = "monsters"
+	typeProps     = "props"
+	typeItems     = "items"
+	typeWeapons   = "weapons"
+	typeArmor     = "armor"
+	typeTools     = "tools"
+	typeEquipment = "equipment"
+	typeEnv       = "env"
+	typeMonsters  = "monsters"
 )
 
 func isSceneryRefType(kind string) bool {

@@ -1005,8 +1005,6 @@ func stringListShape(n *yaml.Node, p string, add errSink) {
 
 // The template vocabulary this package can check without the rulebook.
 const (
-	typeArmor = "armor"
-
 	minAbilityScore = 1
 	maxAbilityScore = 30
 

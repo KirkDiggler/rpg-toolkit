@@ -19,10 +19,7 @@ import (
 // (rpg-project#1825).
 func propItemSentence(t *testing.T, binding string, names dungeonspec.ItemNames) string {
 	t.Helper()
-	raw, err := os.ReadFile("../testdata/custom-items/site.yaml") //nolint:gosec // a test reading its own fixture
-	require.NoError(t, err)
-	source := strings.Replace(string(raw), "        item: lieutenants-cloak\n", binding, 1)
-	rb, err := readback.OfWith(&readback.OfInput{Raw: []byte(source), ItemNames: names})
+	rb, err := readPropItem(t, binding, names)
 	require.NoError(t, err)
 	for _, st := range rb.Statements() {
 		if st.Kind == readback.KindPropItem {
@@ -34,17 +31,31 @@ func propItemSentence(t *testing.T, binding string, names dungeonspec.ItemNames)
 	return ""
 }
 
-var names = dungeonspec.ItemNames{"longsword": "Longsword", "arrows-20": "Arrows (20)"}
+func readPropItem(t *testing.T, binding string, names dungeonspec.ItemNames) (*readback.ReadBack, error) {
+	t.Helper()
+	raw, err := os.ReadFile("../testdata/custom-items/site.yaml") //nolint:gosec // a test reading its own fixture
+	require.NoError(t, err)
+	source := strings.Replace(string(raw), "        item: lieutenants-cloak\n", binding, 1)
 
-// A placed thing that is an item says it can be looted, and what it is by name.
+	return readback.OfWith(&readback.OfInput{Raw: []byte(source), ItemNames: names})
+}
+
+var names = dungeonspec.ItemNames{"dnd5e:weapons:longsword": "Longsword", "dnd5e:equipment:arrows-20": "Arrows (20)"}
+
+// Read-back says what the table names by ref, but never treats a bare word as a rulebook item.
 func TestAPlacedRulebookItemSaysItCanBeLootedAndWhatItIs(t *testing.T) {
+	withLegacyKey := dungeonspec.ItemNames{"dnd5e:weapons:longsword": "Longsword", "longsword": "Legacy entry"}
 	require.Equal(t, "The prop The Lieutenant's Cloak (cloak-on-the-peg) is the item “Longsword”. It can be looted.",
-		propItemSentence(t, "        item: longsword\n", names))
+		propItemSentence(t, "        item: dnd5e:weapons:longsword\n", withLegacyKey))
+
+	_, err := readPropItem(t, "        item: longsword\n", withLegacyKey)
+	var invalid *dungeonspec.ValidationError
+	require.ErrorAs(t, err, &invalid)
 }
 
 func TestAPlacedRulebookItemSaysItsCount(t *testing.T) {
 	require.Equal(t, "The prop The Lieutenant's Cloak (cloak-on-the-peg) is 2 of the item “Arrows (20)”. It can be looted.",
-		propItemSentence(t, "        item: arrows-20\n        count: 2\n", names))
+		propItemSentence(t, "        item: dnd5e:equipment:arrows-20\n        count: 2\n", names))
 }
 
 func TestACustomItemOnAPropSaysItCanBeLootedToo(t *testing.T) {

@@ -44,12 +44,12 @@ func theGatesWordsWith(t *testing.T, ways string, tools dungeonspec.ToolNames) s
 
 // Test 6: the read-back says the tool by its name, for both kinds.
 func TestToolIsTheWord_TheReadBackSaysTheToolByItsName(t *testing.T) {
-	tools := dungeonspec.ToolNames{"thieves-tools": "Thieves' Tools"}
+	tools := dungeonspec.ToolNames{"dnd5e:tools:thieves-tools": "Thieves' Tools"}
 
-	require.Contains(t, theGatesWordsWith(t, "[{ ability: dex, tool: thieves-tools, dc: 13 }]", tools),
+	require.Contains(t, theGatesWordsWith(t, "[{ ability: dex, tool: dnd5e:tools:thieves-tools, dc: 13 }]", tools),
 		"opening it takes Dexterity with `Thieves' Tools` against DC 13", "a tool of the rulebook, by its name")
 	require.Contains(t, theGatesWordsWith(t, "[{ ability: dex, tool: masterwork-picks, dc: 13 }]", tools),
 		"opening it takes Dexterity with `Masterwork picks` against DC 13", "a custom item, by its name")
-	require.Contains(t, theGatesWordsWith(t, "[{ ability: dex, tool: thieves-tools, dc: 13 }]", nil),
-		"opening it takes Dexterity with `thieves-tools` against DC 13", "no name known: the raw id")
+	require.Contains(t, theGatesWordsWith(t, "[{ ability: dex, tool: dnd5e:tools:thieves-tools, dc: 13 }]", nil),
+		"opening it takes Dexterity with `dnd5e:tools:thieves-tools` against DC 13", "no name known: the raw ref")
 }

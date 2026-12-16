@@ -137,7 +137,11 @@ import (
 // thieves'-tools ways now write `thieves-tools` for `dnd5e:item:thieves-tools`; the
 // walker is unchanged.
 // Old: 43d393137a91c94f30f151d7705317904f2bd54a28360052069bb12d836c55b6.
-const castleContentHash = "1faea27fc7d7e97111c9198e98807f4fc29f96fb96b1f10c4aee93a25fb2dbac"
+//
+// rpg-project#1830 EDIT: the kitchen and cells lock ways carry
+// `dnd5e:tools:thieves-tools` instead of `thieves-tools`.
+// Old: 1faea27fc7d7e97111c9198e98807f4fc29f96fb96b1f10c4aee93a25fb2dbac.
+const castleContentHash = "7cb78df811d4ffbcd23c3fe45da8896bb025f8c0b660792979a4f273bf9b1832"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

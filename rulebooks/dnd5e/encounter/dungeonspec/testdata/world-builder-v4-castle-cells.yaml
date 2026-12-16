@@ -436,7 +436,7 @@ room:
         closed: true
         locked:
           - ability: dex
-            tool: thieves-tools
+            tool: dnd5e:tools:thieves-tools
             dc: 13
         opened:
           fact: cells-opened
