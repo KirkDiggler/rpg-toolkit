@@ -33,7 +33,7 @@ const (
 	toolDoorA    = "a-lock-asks-for-its-tool-site/26369b41-e58f-475d-963a-95086d4cd868"
 	toolDoorC    = "a-lock-asks-for-its-tool-site/gate-wall-door"
 	// toolLockA is the site's own lock on door A, as written.
-	toolLockA = "          - { ability: dex, dc: 1, tool: thieves-tools }\n"
+	toolLockA = "          - { ability: dex, dc: 1, tool: dnd5e:tools:thieves-tools }\n"
 	// toolLockB is door B: the same way, and a `str` way that needs nothing.
 	toolLockB = toolLockA + "          - { ability: str, dc: 30 }\n"
 )
@@ -75,7 +75,7 @@ func newToolScene(t *testing.T, atTheGate bool, lock string) *toolScene {
 		require.Contains(t, text, "        locked:\n"+toolLockA)
 		text = strings.Replace(text, "        locked:\n"+toolLockA, "        locked:\n"+lock, 1)
 	}
-	compiled, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(text), Tools: session.ToolNames()})
+	compiled, err := dungeonspec.LoadWith(&dungeonspec.LoadInput{Raw: []byte(text)})
 	require.NoError(t, err)
 	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
 		Session: "sess", DungeonKey: "tool-site", Dungeon: &compiled, Party: []string{"alice", "bob", "cleric"},
@@ -120,7 +120,7 @@ func TestAMemberHoldingThievesToolsRollsTheToolWay(t *testing.T) {
 	require.Positive(t, s.d.count(), "a die was drawn")
 	require.True(t, out.Beaten)
 	require.Equal(t, "dex", out.Applied.Ability)
-	require.Equal(t, "thieves-tools", out.Applied.Tool)
+	require.Equal(t, "dnd5e:tools:thieves-tools", out.Applied.Tool)
 	require.Equal(t, "open", out.Door.State)
 }
 
@@ -190,9 +190,9 @@ func TestAMisspeltToolIsRefusedWhenTheSessionsNamesAreHandedIn(t *testing.T) {
 	}
 	require.NoError(t, load(site), "thieves-tools and the declared masterwork-picks load")
 
-	err = load(strings.Replace(site, "tool: thieves-tools", "tool: lockpiks", 1))
+	err = load(strings.Replace(site, "tool: dnd5e:tools:thieves-tools", "tool: dnd5e:tools:lockpiks", 1))
 
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "lockpiks")
-	require.Equal(t, "Thieves' Tools", session.ToolNames()["thieves-tools"])
+	require.Equal(t, "Thieves' Tools", session.ToolNames()["dnd5e:tools:thieves-tools"])
 }

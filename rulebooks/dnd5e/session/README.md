@@ -45,7 +45,7 @@ declaration, and `gorelease` gates every release.
 | `convert.go` | The converter layer: inner shapes → ours |
 | `read.go` | `Roster`, `Atlas`, `Status`, `View`, `Story`, and the shared load path |
 | `conceal.go` | The two concealment capabilities: the check resolver and the witness |
-| `loot.go` | `Loot` — everything a downed body holds, moved to the looter |
+| `loot.go` | `Loot` — take from a downed member or move a placed item off the floor and onto the looter's sheet |
 | `hold.go` | `Hold` — a holdable prop picked up off the floor |
 | `stream.go` | Per-recipient dense numbering: each member's delivered stream, counted for them |
 | `write.go` | `Join`, `Exit`, `End`, and the save/publish seam |
@@ -127,6 +127,15 @@ ordinary statuses, are not refused by this rule.
 The site check cannot tell whether a creature has a stored sheet in a run.
 Play still refuses a kept giving without a giver sheet, including when content
 changes under a running session.
+
+For rulebook items, hosts pass `ItemNames()` to the site loader and read-back.
+An authored `item:` names a full ref, such as `dnd5e:weapons:longsword`;
+`CheckContent` checks that ref against the equipment catalogue rather than
+compiling a custom block. `Loot` adds the catalogue entry to the acting
+member's inventory with the authored count (one if omitted). `ToolNames()`
+keys the tool catalogue by full refs such as `dnd5e:tools:thieves-tools`.
+`Unlock` reads that entry from the acting member's sheet; a lock that names
+one of the site's custom items still checks for a copy from that site.
 
 ## Giving a status
 
