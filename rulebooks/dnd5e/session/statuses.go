@@ -262,6 +262,8 @@ func armOrClear(enc *encounter.Encounter, grant encounter.StatusGrant, keeper en
 	})
 }
 
+var errNoStatusAtApplication = errors.New("no site status record at that application address")
+
 // statusIDAtApplication reads the status's site origin from the named sheet.
 // A giving's own record has the application id as its exact address source;
 // the receiver's separate benefit need not. The application id stays opaque.
@@ -296,7 +298,7 @@ func (m *Manager) statusIDAtApplication(ctx context.Context, scope *writeScope, 
 		}
 		return "", errors.New("record at that application address has no site status origin")
 	}
-	return "", errors.New("no site status record at that application address")
+	return "", errNoStatusAtApplication
 }
 
 // refuseNoRoomAhead is the one ahead-check of the pieces: before the first of
