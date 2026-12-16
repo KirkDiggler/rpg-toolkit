@@ -88,6 +88,17 @@ still reads the observer's stored testimony, including remembered sightings,
 and projects visible cells for that viewer. `TestGhostSeenStandingIsWhatItLastSaw`
 compares a cold view to the full read after an unseen change.
 
+A member's `Atlas.Placed` lists fixed layout, not holdable or lootable
+placements. `View.Props`, also returned through `Knowledge`, carries the
+member's current, remembered, or observed-empty sightings of those placements.
+`Lootable` on a placed shape lets a client offer `Loot` by placement ID; it
+neither describes the item nor grants permission to take it. Offer the action
+from a current, non-empty sighting, not from remembered or empty space.
+`TestSeenLootablePlacementIsASightingNotFixedLayout` checks the split and
+`TestNeverSeeingTheLootablePlacementTellsTheMemberNothing` checks who sees it.
+After Loot, `TestLootablePlacementBecomesObservedEmptyAfterLoot` checks that
+the witness is told the space is empty rather than shown the old rectangle.
+
 `Turn` projects the member's current clock and participants. `Afford` reads
 open windows from the session ledger, not from story entries. Both use the
 same current load. `TestCurrentReactionSelectorsSurviveOnlyTheirWindow`

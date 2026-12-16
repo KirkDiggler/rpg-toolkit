@@ -133,12 +133,11 @@ func (s *AtlasMapSuite) TestNothingOnTheMapNamesARoom() {
 		"a wall is two cells, what it stops, and how tall it stands",
 	)
 	s.Equal(
-		[]string{"ID", "Placement", "BlocksMovement", "BlocksLineOfSight", "Holdable", "Cells"},
+		[]string{"ID", "Placement", "BlocksMovement", "BlocksLineOfSight", "Holdable", "Lootable", "Cells"},
 		fieldsOf(session.AtlasPlacedProp{}),
-		"a placement is the author's name for it, the rectangle, what it stops, whether it can "+
-			"be picked up, and the cells the engine says it stands on — and there is NO `held` "+
-			"flag and no `arrived` flag, because a rectangle that is not on the floor is absent "+
-			"from every recipient's map (rpg-api-protos#351)",
+		"a placement is the author's name for it, the rectangle, what it stops, its Hold and Loot "+
+			"affordances, and the cells the engine says it stands on — no `held` or `arrived` flag; "+
+			"a member's mutable placements are observations, not fixed atlas entries",
 	)
 	s.Equal(
 		[]string{"Width", "Depth", "Origin", "Facing", "LocalOffset"},
