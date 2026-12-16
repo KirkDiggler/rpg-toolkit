@@ -39,6 +39,7 @@ package session_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/suite"
@@ -209,6 +210,27 @@ func (s *PlacedAtlasSuite) TestAPlacementReachesAClientWhole() {
 		s.Require().Contains(placed, benchID)
 		s.True(placed[benchID].Holdable)
 	})
+}
+
+func (s *PlacedAtlasSuite) TestHoldablePlacedSightingDoesNotOfferLoot() {
+	view, err := s.mgr.View(context.Background(), &session.ViewInput{Session: "sess", Member: "alice"})
+	s.Require().NoError(err)
+	var slab *session.AtlasPlacedProp
+	for _, sighting := range view.Props {
+		if sighting.Placed != nil && sighting.Placed.ID == slabID {
+			s.False(sighting.ObservedEmpty)
+			slab = sighting.Placed
+		}
+	}
+	s.Require().NotNil(slab)
+	s.True(slab.Holdable)
+	raw, err := json.Marshal(slab)
+	s.Require().NoError(err)
+	var offer struct {
+		Lootable bool `json:"lootable"`
+	}
+	s.Require().NoError(json.Unmarshal(raw, &offer))
+	s.False(offer.Lootable)
 }
 
 // TestAWideRectangleStandsOnEveryCellItCovers is the field's reason for

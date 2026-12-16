@@ -114,8 +114,10 @@ type Atlas struct {
 	// rather than re-flattened here (rpg-toolkit#1130).
 	Props []AtlasProp `json:"props,omitempty"`
 
-	// Placed is every authored FOOTPRINT standing on the map — the rectangles
-	// the World Builder drew — sorted by id (rpg-api-protos#351).
+	// Placed is the authored footprints on this atlas, sorted by id. An
+	// authored atlas includes every standing placement; a member's atlas
+	// lists fixed layout only. Holdable and lootable placements reach that
+	// member through [ViewOutput.Props], not through this list.
 	//
 	// A DIFFERENT KIND OF THING FROM [Atlas.Props], never an overlapping
 	// list. A prop occupies A CELL and names the content a client draws it
@@ -131,8 +133,8 @@ type Atlas struct {
 	//
 	// # The absence law
 	//
-	// Three ways a placement fails to be on this list, and NOTHING MARKS ANY
-	// OF THEM — [AtlasProp.ID]'s rule, on the other kind of thing: a flag
+	// A fixed placement omitted from this list carries no placeholder —
+	// [AtlasProp.ID]'s rule, on the other kind of thing: a flag
 	// would be a second answer to a question absence already answers, and a
 	// client drawing flagged entries would draw furniture nobody can reach.
 	//
@@ -141,17 +143,11 @@ type Atlas struct {
 	//     crossing, obstructs no lane, and [Manager.Hold] refuses its id as
 	//     one that names nothing. It appears here once the predicate holds,
 	//     standing where the author drew it.
-	//   - SOMEBODY IS HOLDING IT, for everyone at once — a thing that left
-	//     the floor left it for every member, the same truth-grain fold
-	//     [AtlasProp.ID] describes for a cell prop. Dropped afterwards it
-	//     appears again, with its origin on the cell it was dropped on.
-	//   - THIS MEMBER CANNOT SEE WHERE IT STANDS. The PER-OBSERVER clause,
-	//     and the only one that varies between two members of one party: a
-	//     placement standing on any cell a concealment hides from this
-	//     recipient is withheld from their answer WHOLE, byte-identical to an
-	//     atlas in which the author never drew it. Never TRIMMED to the cells
-	//     they are shown — a footing cut down to what somebody can see is
-	//     geometry the author never drew.
+	//   - IT IS CONCEALED FROM THIS MEMBER. A placement withheld from a
+	//     recipient is withheld WHOLE, byte-identical to an atlas in which
+	//     the author never drew it. Never TRIMMED to the cells they are shown
+	//     — a footing cut down to what somebody can see is geometry the
+	//     author never drew.
 	//
 	// Empty for a dungeon whose author placed none, and for every encounter
 	// stored before placements existed. A client that finds none behaves
@@ -462,19 +458,17 @@ type AtlasProp struct {
 	Offset [3]float64 `json:"offset"`
 }
 
-// AtlasPlacedProp is one authored FOOTPRINT standing on the map: a rectangle
-// drawn at an angle, the two blocking answers its author gave it, whether it
-// can be picked up, and the cells the engine says it stands on. Mirrors the
-// wire's AtlasPlacedProp (rpg-api-protos#351). Dungeon-absolute.
-//
-// [Atlas.Placed] carries the absence law that decides whether an entry is
-// here at all, and why this list and [Atlas.Props] never share an id.
+// AtlasPlacedProp is one authored footprint on an atlas or in a placed prop
+// sighting: its rectangle, blocking answers, Hold and Loot affordances, and
+// the cells the engine says it stands on. Poses and cells are dungeon-absolute.
+// [Atlas.Placed] describes the atlas filter; [PropSighting] describes what a
+// member has observed.
 type AtlasPlacedProp struct {
 	// ID is the AUTHOR'S NAME for this placement, verbatim from the authored
 	// file — required and unique, unlike [AtlasProp.ID], which most props
 	// leave empty. A rectangle carries no content ref, so this is the only
-	// handle anything binds to, and it is what [Manager.Hold] names as its
-	// target.
+	// handle anything binds to, and it is what [Manager.Hold] and
+	// [Manager.Loot] name as their target.
 	ID string `json:"id"`
 
 	// Placement is the canonical rectangle — its size in feet, where it sits,
@@ -490,8 +484,8 @@ type AtlasPlacedProp struct {
 	// BlocksMovement reports whether a member may stand on the cells it
 	// covers and cross the segments it lies across.
 	//
-	// No omitempty, here or on the two below, for [AtlasProp]'s reason: false
-	// is the ANSWER — a rectangle nobody declared blocking is walked through
+	// No omitempty on the flags, for [AtlasProp]'s reason: false is the
+	// ANSWER — a rectangle nobody declared blocking is walked through
 	// — not an absent one, and with omitempty it would serialise carrying no
 	// blocking information at all.
 	BlocksMovement bool `json:"blocks_movement"`
@@ -507,17 +501,21 @@ type AtlasPlacedProp struct {
 	// [AtlasProp.Holdable]'s law on the other kind of thing: A CLIENT OFFERS
 	// HOLD ONLY WHERE THIS IS TRUE AND NEVER GUESSES FROM AN ID. Every
 	// placement carries an id, so inferring the verb from a name would put a
-	// take button on every wall a door stands in. False is the truth for a
-	// rectangle nobody declared holdable — it is scenery, which is what every
-	// placed footprint was before the flag existed. OFFERING IS NOT
-	// PERMISSION: [Manager.Hold] still refuses out of reach, already held, or
-	// off-turn in a fight.
+	// take button on every wall a door stands in. OFFERING IS NOT PERMISSION:
+	// [Manager.Hold] still refuses out of reach, already held, or off-turn in
+	// a fight.
 	Holdable bool `json:"holdable"`
+
+	// Lootable is true when a client can offer [Manager.Loot] on this
+	// placement using its ID as the target. It says nothing about what the
+	// placement is or holds. OFFERING IS NOT PERMISSION: Loot still decides
+	// whether the attempt succeeds.
+	Lootable bool `json:"lootable"`
 
 	// Cells is THE CELLS THE ENGINE SAYS THIS PLACEMENT STANDS ON: every cell
 	// its rectangle covers, union the one cell its own centre lies in, in the
 	// same absolute frame and the same coordinate order [Atlas.Cells] uses.
-	// Never empty for a placement on this list.
+	// Never empty for a standing placement; empty in an observed-empty sighting.
 	//
 	// IT IS HERE SO NOBODY RE-DERIVES IT, which is the whole reason the field
 	// exists. A footprint has no anchor cell, so "what is this thing next
