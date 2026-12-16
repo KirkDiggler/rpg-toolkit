@@ -16,7 +16,9 @@ Slice [rpg-project#1839](https://github.com/KirkDiggler/rpg-project/issues/1839)
 
 - F1–F6 hold on `origin/main`; the two placed `Holdable` checks that choose fixed layout versus observation are `permits` and `appendMutablePresences` — [base check](https://github.com/KirkDiggler/rpg-project/issues/1839#issuecomment-7785214286).
 - Existing prop testimony persists as an opaque payload: the remembered lootable placement round-trips after the live item has gone, without adding a field to `data.go` — [encounter PR](https://github.com/KirkDiggler/rpg-toolkit/pulls?q=is%3Apr+head%3Afeat%2Flootable-is-told).
+- The custom-item fixture adds `knowledge_changed: true` to sighted entries 5 and 6 and a `cloak-on-the-peg` holding to each viewer; the revised test pins both differences and compares the rest of the story, checkpoint, and Hold reply exactly — [full-gate finding](https://github.com/KirkDiggler/rpg-project/issues/1839#issuecomment-7785420389).
 
 ## Mistaken
 
 - An unused fixture import stopped the first baseline control command before the root package compiled; removed the import, then ran the baseline controls and saw the four intended behavioral failures separately — [encounter PR](https://github.com/KirkDiggler/rpg-toolkit/pulls?q=is%3Apr+head%3Afeat%2Flootable-is-told).
+- The focused filter missed the old custom-item control; the full gate surfaced its outdated byte-equivalence premise before the push — [full-gate finding](https://github.com/KirkDiggler/rpg-project/issues/1839#issuecomment-7785420389).

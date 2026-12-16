@@ -5,8 +5,9 @@ package encounter_test
 
 // custom_items_test.go is the encounter's half of A SITE FILE SAYS CUSTOM
 // ITEMS (rpg-project#850, rpg-project#1166): a member's equipment and a placed
-// prop's item are checked at construction, KEPT, saved and loaded byte for
-// byte — and read by nothing. The site is dungeonspec/testdata/custom-items.
+// prop's item are checked at construction and survive save/load. Loot can
+// take the prop, and observers are told it is lootable. The site is
+// dungeonspec/testdata/custom-items.
 
 import (
 	"encoding/json"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 )
@@ -262,12 +264,10 @@ func TestCustomItems_LoadRefusesAMalformedGrant(t *testing.T) {
 	require.ErrorIs(t, err, encounter.ErrInvalidData)
 }
 
-// Test 7: NOTHING ELSE IN A RUN USES THEM. Trying to hold the item prop behaves
-// exactly as it does for a prop that is not an item: the same answer, the same
-// beats, the same saved bytes once the new facts are set aside. (Looting the
-// equipped creature's body used to be here; it now gives the looter the items,
-// rpg-project#1167, and is tested in looting_equipment_test.go.)
-func TestCustomItems_NothingInARunUsesThem(t *testing.T) {
+// An item binding adds prop testimony and its sighted notification, not a
+// different Hold reply. Everything unrelated to the item's presence and
+// observation stays byte-identical (rpg-project#1839).
+func TestCustomItems_AnItemPlacementChangesSightNotHold(t *testing.T) {
 	c := cloakCompiled(t)
 	lieutenant := encounter.MemberID(c.Monsters[0].MemberID)
 
@@ -289,11 +289,24 @@ func TestCustomItems_NothingInARunUsesThem(t *testing.T) {
 
 		beats, err := enc.Story(&encounter.StoryInput{Audience: cloakPlayer})
 		require.NoError(t, err)
+		if equipped {
+			for i := range beats {
+				beats[i].Payload = withoutCloakKnowledgeChanged(t, beats[i].Seq, beats[i].Payload)
+			}
+		}
 		story = mustJSON(t, beats)
 
-		// The saved bytes with the new facts set aside: the same encounter.
+		// Compare the whole checkpoint after asserting and removing only the
+		// known differences, including the new testimony (rpg-project#1839).
 		var data encounter.EncounterData
 		require.NoError(t, json.Unmarshal(saved(t, enc), &data))
+		if equipped {
+			assertAndRemoveCloakTestimony(t, &data, cloakPlayer, lieutenant)
+			for i := range data.Log.Entries {
+				entry := &data.Log.Entries[i]
+				entry.Payload = withoutCloakKnowledgeChanged(t, entry.Seq, entry.Payload)
+			}
+		}
 		for i := range data.Members {
 			data.Members[i].Equipment = nil
 		}
@@ -327,13 +340,65 @@ func TestCustomItems_NothingInARunUsesThem(t *testing.T) {
 	holdWith, storyWith, stateWith, sweepsWith := run(true)
 	holdWithout, storyWithout, stateWithout, sweepsWithout := run(false)
 	require.Equal(t, holdWithout, holdWith, "holding the prop: the same answer")
-	require.Equal(t, string(storyWithout), string(storyWith), "the same beats")
-	require.Equal(t, string(stateWithout), string(stateWith), "the same encounter, the new facts aside")
+	require.Equal(t, string(storyWithout), string(storyWith), "no other changes to the member's story")
+	require.Equal(t, string(stateWithout), string(stateWith), "no other changes to the saved encounter")
 	require.Contains(t, holdWith, "|", "the hold was asked, and answered")
 	require.NotEmpty(t, sweepsWith)
 	for id, key := range sweepsWith {
 		require.Contains(t, sweepsWithout, id, "the same observers are keyed")
 		require.NotEqual(t, sweepsWithout[id], key, "and the item prop's term is in %s's key", id)
+	}
+}
+
+// withoutCloakKnowledgeChanged asserts exactly what the item adds to the
+// fixture's two first-contact beats. The byte comparisons still cover every
+// entry, including sequence, audience, tags, and the rest of each payload.
+func withoutCloakKnowledgeChanged(t *testing.T, seq uint64, payload []byte) []byte {
+	t.Helper()
+	switch seq {
+	case 5:
+		require.Equal(t, `{"beat":"sighted","gained":["scout"],"knowledge_changed":true,"observer":"lieutenant"}`, string(payload))
+	case 6:
+		require.Equal(t, `{"beat":"sighted","gained":["lieutenant"],"knowledge_changed":true,"observer":"scout"}`, string(payload))
+	default:
+		return payload
+	}
+	return []byte(strings.Replace(string(payload), `"knowledge_changed":true,`, "", 1))
+}
+
+func assertAndRemoveCloakTestimony(t *testing.T, data *encounter.EncounterData, viewers ...encounter.MemberID) {
+	t.Helper()
+	const subject = "prop|cloak-on-the-peg"
+	const payload = `{
+		"placed": {
+			"ID": "cloak-on-the-peg",
+			"Placement": {
+				"Footprint": {"box": {"w": 0.8660254037844387, "d": 0.8660254037844387}},
+				"Origin": {"x": -4.330127018922194, "y": 2.165063509461097},
+				"Facing": 0, "LocalOffset": {"x": 0, "y": 0}
+			},
+			"Cells": [{"x": -1, "y": 0}],
+			"BlocksMovement": false, "BlocksLineOfSight": false, "Holdable": false, "Lootable": true
+		},
+		"presentation": {
+			"id": "cloak-on-the-peg", "ref": "dnd5e:props:scroll",
+			"origin": {"x": -4.330127018922194, "y": 2.165063509461097},
+			"elevation": 0, "facing_degrees": 0, "height_scale": 1, "label": "The Lieutenant's Cloak"
+		}
+	}`
+	for _, viewer := range viewers {
+		subjects := data.Perception.Intel.Holdings[perception.Qualify("member", viewer)]
+		topics := subjects[subject]
+		require.Len(t, topics, 1, "%s holds only sight testimony of the prop", viewer)
+		h, ok := topics[""]
+		require.True(t, ok, "sight testimony uses the default topic")
+		require.Equal(t, "sight", string(h.Channel))
+		require.Len(t, h.CurrentVia, 1)
+		require.Equal(t, "sight", string(h.CurrentVia[0]))
+		require.Zero(t, h.Observed)
+		require.Zero(t, h.Confirmed)
+		require.JSONEq(t, payload, string(h.Payload))
+		delete(subjects, subject)
 	}
 }
 
