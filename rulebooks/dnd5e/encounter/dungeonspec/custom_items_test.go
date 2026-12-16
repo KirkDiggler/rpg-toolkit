@@ -114,7 +114,7 @@ func TestDungeonspec_CustomItemsAreRefusedWhereTheyAreWrong(t *testing.T) {
 		"equipment repeating one": {equip, "        equipment: [lieutenants-cloak, lieutenants-cloak]\n",
 			binding + ".equipment[1]", `"lieutenant" has the item "lieutenants-cloak" equipped twice: an item is equipped once`},
 		"an item prop naming an item that is not declared": {itemKey, "        item: cape\n",
-			prop + ".item", `"cloak-on-the-peg" is the item "cape", and no custom item in this site has that id ` + declare},
+			prop + ".item", `"cape": an item is a rulebook item written dnd5e:<weapons|armor|tools|equipment>:<id>, or an item this site declares under customItems`},
 		"an item prop that is holdable": {itemKey, itemKey + "        holdable: true\n",
 			prop + ".holdable", `"cloak-on-the-peg" is an item and is holdable: a thing is held in the hands or taken as an item, not both: write item or holdable`},
 		"an item prop that holds intel": {itemKey, itemKey + "        holds: [wisemans-letter]\n",

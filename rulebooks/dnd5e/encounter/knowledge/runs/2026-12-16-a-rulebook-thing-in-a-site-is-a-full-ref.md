@@ -20,3 +20,4 @@ Slice [rpg-project#1830](https://github.com/KirkDiggler/rpg-project/issues/1830)
 ## Mistaken
 
 - The earlier slices let a table entry define the meaning of a bare word, so a site's custom item and a rulebook thing could compete for the same spelling. The compiler now checks ref shape and category before looking up a rulebook name — [rpg-project#1830](https://github.com/KirkDiggler/rpg-project/issues/1830).
+- The first full gate caught a stale exact sentence for an undeclared prop item in `TestDungeonspec_CustomItemsAreRefusedWhereTheyAreWrong`; the focused run had exercised the positive custom item control but not that refusal. The test now pins the actionable sentence at the same path — [rpg-toolkit#3069](https://github.com/KirkDiggler/rpg-toolkit/pull/3069).
