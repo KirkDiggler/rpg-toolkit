@@ -20,3 +20,14 @@ type StatusRoundCountChange struct {
 	RoundDown     bool
 	Cause         string
 }
+
+// NextTurnAwaited records a status waiting for Member's next turn, announced
+// when the status is attached or when the member's fight ends while it waits.
+// The announcement itself arms nothing. A caller that keeps world time may
+// count one round under ApplicationID and CountName, but only outside a fight;
+// inside a fight the member's turn can end the wait.
+type NextTurnAwaited struct {
+	Member        string
+	ApplicationID string
+	CountName     string
+}

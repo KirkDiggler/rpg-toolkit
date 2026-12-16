@@ -320,13 +320,13 @@ A giving that adds nothing to a sheet can still count as given, including a rest
 
 1. [Outside a fight there is no turn](https://github.com/KirkDiggler/rpg-project/issues/1803). A next-turn part can end on its own named lapse, but no consumer arms that count yet. The status still waits for a turn, and a turn-end save still cannot roll there.
 
-A held record publishes `NextTurnAwaitedEvent` on fresh attachment and each time its holder's fight ends while it still waits, not when it is restored. The event names the holder, application and part key. It arms nothing: the layer that knows the holder has no fight turns may arm one world round under that identity. The drawing shows the existing timer path; it does not show a consumer for this separate event.
+A held record publishes `NextTurnAwaitedEvent` on fresh attachment and each time its holder's fight ends while it still waits, not when it is restored. The event names the holder, application and part key. It arms nothing: the layer that knows the holder has no fight turns may arm one world round under that identity. The drawing shows the existing timer path; it does not show a consumer for this separate event. Resolution returns these waits in publication order on `Output.NextTurnsAwaited`, separate from round-count changes, without arming a count.
 
 A site can give a status for a number of world rounds with `until`. A record can ask to start or scale a count; resolution passes the request to the session, which changes the encounter's timer. Scaling answers whether the count existed and what remains; halving one remaining round ends it during that giving. When a count runs out, the session hands resolution the count that expired and resolution publishes its lapse event.
 
 The round words can work together. `ends_after_given` starts a named count the first time the matching giving counts, even if it adds no attachment. `rounds_halve_when_given` halves the giving's own count, rounding down, each time the matching giving counts. The two turn forms are held back from sites.
 
-<details><summary>Proof: 27 claims</summary>
+<details><summary>Proof: 28 claims</summary>
 
 | Claim | Proof |
 |---|---|
@@ -335,6 +335,7 @@ The round words can work together. `ends_after_given` starts a named count the f
 | The duration part keeps remaining turns in its bag. | `effects/duration_part.go:bindDurationPart` |
 | The part decrements at its own holder's turn end. | `effects/duration_part.go:bindDurationPart`; `effects/vocabulary.go:BeatTurnEnd`, `Holder` |
 | The next-turn part reports its wait on attachment and its holder's fight end, not on restore; a matching named lapse ends it with the same reason as a turn start. | `conditions/linked_condition.go:publishNextTurnAwaited`; `TestNextTurnAnnouncesAgainOnlyWhenTheHoldersFightEnds`; `TestNextTurnRestoresSilentlyAndStillEndsBothWays` |
+| Resolution hands over next-turn waits in publication order on a list separate from round-count changes. | `resolution/resolve.go:resolveOn`; `TestBoundaryKeepsNextTurnWaitsInPublicationOrderEvenIfOneEnds`; `TestRoundCountAndNextTurnWaitStayOnSeparateLists` |
 | Outside fights no turn is announced and the next-turn count is not armed; next-turn endings still wait and turn-end saves do not roll. | `TestNextTurnWithoutAConsumerStillNeedsTheHoldersTurn`; `encounter/clocks.go:EndTurn`; `resolution/boundary.go:boundaryTopics`; `effects/end_on_save_part.go:attachEndOnSave`; rpg-project#1803 |
 | WorldRound returns the world clock's high-water mark. | `encounter/clocks.go:WorldRound` |
 | A world pace or fight round advances world time. | `TestCoffeeRoundsWorldPacesAndCheckedLines`; `TestCoffeeRoundsCupAndEndingInsideFightRounds`; `encounter/clocks.go:WorldRound` |

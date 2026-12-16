@@ -149,6 +149,14 @@ rest and a departure keep their own collectors and lists. For a sequence,
 `Output.Ended` is the whole interaction's list and is not moved onto the
 steps.
 
+`resolveOn` subscribes before sheet attachment and returns two separate lists
+in publication order on the shared `Output`, including for a boundary:
+`StatusRoundCountChanges` for rounds that begin or scale, and `NextTurnsAwaited`
+for a held record waiting for its holder's next turn. A next-turn wait does not
+arm a timer; a world-time caller may count one round by application and part
+key only outside a fight. Rest and departure return their own result types and
+carry neither list.
+
 ## Conditions
 
 `ConditionApplication` contains a condition ref, opaque parameters, and an
