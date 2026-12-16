@@ -1,5 +1,5 @@
 <!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 891" role="img" aria-label="A status counts its holder&#39;s fight turns in its own parts, while the encounter keeps world-round deadlines and reports when they expire.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 1077" role="img" aria-label="A next-turn part can end on its holder&#39;s fight turn or on a one-round deadline kept by the encounter.">
 <style>
 svg {
   --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
@@ -48,8 +48,10 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="bandt c3" x="30" y="242">THE ENCOUNTER OWNS THE WORLD-ROUND DEADLINE</text>
 <rect class="band b4" x="10" y="439" width="1240" height="212" rx="14"/>
 <text class="bandt c4" x="30" y="469">A RECORD ASKS; WORLD TIME ANSWERS</text>
-<rect class="band b2" x="14" y="666" width="1232" height="205" rx="14"/>
-<text class="bandt c2" x="34" y="696">WHAT A SITE CAN WRITE</text>
+<rect class="band b4" x="10" y="666" width="1240" height="171" rx="14"/>
+<text class="bandt c4" x="30" y="696">A NEXT-TURN WAIT USES THE HOLDER&#39;S CLOCK</text>
+<rect class="band b2" x="14" y="852" width="1232" height="205" rx="14"/>
+<text class="bandt c2" x="34" y="882">WHAT A SITE CAN WRITE</text>
 <path class="e e4" d="M303 84 C324 84,324 84,338 84"/>
 <circle class="f4" cx="303" cy="84" r="3.2"/>
 <polygon class="f4" points="345,84 338,80 338,88"/>
@@ -65,6 +67,12 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <path class="e e4" d="M919 503 C937.5 503,937.5 503,949 503"/>
 <circle class="f4" cx="919" cy="503" r="3.2"/>
 <polygon class="f4" points="956,503 949,499 949,507"/>
+<path class="e e4" d="M336 730 C348 730,348 730,353 730"/>
+<circle class="f4" cx="336" cy="730" r="3.2"/>
+<polygon class="f4" points="360,730 353,726 353,734"/>
+<path class="e e4" d="M648 730 C662 730,662 730,669 730"/>
+<circle class="f4" cx="648" cy="730" r="3.2"/>
+<polygon class="f4" points="676,730 669,726 669,734"/>
 <text class="elab c4" x="677" y="632">When due, the session sends a Lapse for the count that expired.</text>
 <rect class="bx" x="30" y="70" width="273" height="76" rx="6"/>
 <path class="hd h1" d="M30 98 V76 a6 6 0 0 1 6 -6 H297 a6 6 0 0 1 6 6 V98 Z"/>
@@ -79,7 +87,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <line class="sep" x1="345" y1="118" x2="732" y2="118"/>
 <text class="fn" x="357" y="132">Decrements</text><text class="ft" x="447" y="132">at its holder&#39;s turn end</text>
 <line class="sep" x1="345" y1="138" x2="732" y2="138"/>
-<text class="fn" x="357" y="152">Free roam</text><text class="ft" x="447" y="152">no turn events</text>
+<text class="fn" x="357" y="152">Free roam</text><text class="ft" x="447" y="152">no turn-end save</text>
 <circle class="flagc" cx="718" cy="148" r="8.5"/><text class="flagt" x="718" y="152">1</text>
 <rect class="bx note" x="790" y="70" width="440" height="96" rx="6"/>
 <path class="hd h1" d="M790 98 V76 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V98 Z"/>
@@ -171,32 +179,58 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="968" y="571">CountName</text><text class="ft" x="1083" y="571">string</text>
 <line class="sep" x1="956" y1="577" x2="1230" y2="577"/>
 <text class="fn" x="968" y="591">Cause</text><text class="ft" x="1083" y="591">string</text>
-<rect class="bx note" x="30" y="716" width="400" height="116" rx="6"/>
-<path class="hd h2" d="M30 744 V722 a6 6 0 0 1 6 -6 H424 a6 6 0 0 1 6 6 V744 Z"/>
-<text class="ttl note" x="42" y="735">ends_after_given</text>
-<text class="fn" x="42" y="758">Site word</text><text class="ft" x="162" y="758">{status: coffee, rounds: 4}</text>
-<line class="sep" x1="30" y1="764" x2="430" y2="764"/>
-<text class="fn" x="42" y="778">First coffee</text><text class="ft" x="162" y="778">starts a named round count</text>
-<line class="sep" x1="30" y1="784" x2="430" y2="784"/>
-<text class="fn" x="42" y="798">Later coffee</text><text class="ft" x="162" y="798">does not restart that count</text>
-<line class="sep" x1="30" y1="804" x2="430" y2="804"/>
-<text class="fn" x="42" y="818">At deadline</text><text class="ft" x="162" y="818">reason: rounds_after_given_coffee</text>
-<rect class="bx note" x="458" y="716" width="369" height="136" rx="6"/>
-<path class="hd h2" d="M458 744 V722 a6 6 0 0 1 6 -6 H821 a6 6 0 0 1 6 6 V744 Z"/>
-<text class="ttl note" x="470" y="735">rounds_halve_when_given</text>
-<text class="fn" x="470" y="758">Site word</text><text class="ft" x="563" y="758">coffee</text>
-<line class="sep" x1="458" y1="764" x2="827" y2="764"/>
-<text class="fn" x="470" y="778">Effect</text><text class="ft" x="563" y="778">halve the giving&#39;s own count</text>
-<line class="sep" x1="458" y1="784" x2="827" y2="784"/>
-<text class="fn" x="470" y="798">Odd</text><text class="ft" x="563" y="798">round down</text>
-<line class="sep" x1="458" y1="804" x2="827" y2="804"/>
-<text class="fn" x="470" y="818">One left</text><text class="ft" x="563" y="818">ends in the giving verb</text>
-<line class="sep" x1="458" y1="824" x2="827" y2="824"/>
-<text class="fn" x="470" y="838">No count</text><text class="ft" x="563" y="838">nothing to scale</text>
-<rect class="bx note" x="857" y="716" width="373" height="76" rx="6"/>
-<path class="hd h2" d="M857 744 V722 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V744 Z"/>
-<text class="ttl note" x="869" y="735">Held back from sites</text>
-<text class="fn" x="869" y="758">After</text><text class="ft" x="930" y="758">ends_after_given with turns</text>
-<line class="sep" x1="857" y1="764" x2="1230" y2="764"/>
-<text class="fn" x="869" y="778">Halve</text><text class="ft" x="930" y="778">turns_halve_when_given</text>
+<rect class="bx" x="30" y="716" width="306" height="96" rx="6"/>
+<path class="hd h4" d="M30 744 V722 a6 6 0 0 1 6 -6 H330 a6 6 0 0 1 6 6 V744 Z"/>
+<text class="ttl" x="42" y="735">events.NextTurnAwaitedEvent</text>
+<text class="fn" x="42" y="758">SubjectID</text><text class="ft" x="158" y="758">string</text>
+<line class="sep" x1="30" y1="764" x2="336" y2="764"/>
+<text class="fn" x="42" y="778">ApplicationID</text><text class="ft" x="158" y="778">string</text>
+<line class="sep" x1="30" y1="784" x2="336" y2="784"/>
+<text class="fn" x="42" y="798">CountName</text><text class="ft" x="158" y="798">string</text>
+<rect class="bx" x="360" y="716" width="288" height="96" rx="6"/>
+<path class="hd h4" d="M360 744 V722 a6 6 0 0 1 6 -6 H642 a6 6 0 0 1 6 6 V744 Z"/>
+<text class="ttl" x="372" y="735">resolution.NextTurnAwaited</text>
+<text class="fn" x="372" y="758">Member</text><text class="ft" x="488" y="758">string</text>
+<line class="sep" x1="360" y1="764" x2="648" y2="764"/>
+<text class="fn" x="372" y="778">ApplicationID</text><text class="ft" x="488" y="778">string</text>
+<line class="sep" x1="360" y1="784" x2="648" y2="784"/>
+<text class="fn" x="372" y="798">CountName</text><text class="ft" x="488" y="798">string</text>
+<rect class="bx note" x="676" y="716" width="554" height="116" rx="6"/>
+<path class="hd h4" d="M676 744 V722 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V744 Z"/>
+<text class="ttl note" x="688" y="735">Session lands the next-turn wait</text>
+<text class="fn" x="688" y="758">World clock</text><text class="ft" x="822" y="758">arm one round under this application and count</text>
+<line class="sep" x1="676" y1="764" x2="1230" y2="764"/>
+<text class="fn" x="688" y="778">Fight clock</text><text class="ft" x="822" y="778">no timer; end at the holder&#39;s next turn start</text>
+<line class="sep" x1="676" y1="784" x2="1230" y2="784"/>
+<text class="fn" x="688" y="798">Fight ends first</text><text class="ft" x="822" y="798">arm on the world clock if still waiting</text>
+<line class="sep" x1="676" y1="804" x2="1230" y2="804"/>
+<text class="fn" x="688" y="818">Reason</text><text class="ft" x="822" y="818">next_turn on either clock</text>
+<rect class="bx note" x="30" y="902" width="400" height="116" rx="6"/>
+<path class="hd h2" d="M30 930 V908 a6 6 0 0 1 6 -6 H424 a6 6 0 0 1 6 6 V930 Z"/>
+<text class="ttl note" x="42" y="921">ends_after_given</text>
+<text class="fn" x="42" y="944">Site word</text><text class="ft" x="162" y="944">{status: coffee, rounds: 4}</text>
+<line class="sep" x1="30" y1="950" x2="430" y2="950"/>
+<text class="fn" x="42" y="964">First coffee</text><text class="ft" x="162" y="964">starts a named round count</text>
+<line class="sep" x1="30" y1="970" x2="430" y2="970"/>
+<text class="fn" x="42" y="984">Later coffee</text><text class="ft" x="162" y="984">does not restart that count</text>
+<line class="sep" x1="30" y1="990" x2="430" y2="990"/>
+<text class="fn" x="42" y="1004">At deadline</text><text class="ft" x="162" y="1004">reason: rounds_after_given_coffee</text>
+<rect class="bx note" x="458" y="902" width="369" height="136" rx="6"/>
+<path class="hd h2" d="M458 930 V908 a6 6 0 0 1 6 -6 H821 a6 6 0 0 1 6 6 V930 Z"/>
+<text class="ttl note" x="470" y="921">rounds_halve_when_given</text>
+<text class="fn" x="470" y="944">Site word</text><text class="ft" x="563" y="944">coffee</text>
+<line class="sep" x1="458" y1="950" x2="827" y2="950"/>
+<text class="fn" x="470" y="964">Effect</text><text class="ft" x="563" y="964">halve the giving&#39;s own count</text>
+<line class="sep" x1="458" y1="970" x2="827" y2="970"/>
+<text class="fn" x="470" y="984">Odd</text><text class="ft" x="563" y="984">round down</text>
+<line class="sep" x1="458" y1="990" x2="827" y2="990"/>
+<text class="fn" x="470" y="1004">One left</text><text class="ft" x="563" y="1004">ends in the giving verb</text>
+<line class="sep" x1="458" y1="1010" x2="827" y2="1010"/>
+<text class="fn" x="470" y="1024">No count</text><text class="ft" x="563" y="1024">nothing to scale</text>
+<rect class="bx note" x="857" y="902" width="373" height="76" rx="6"/>
+<path class="hd h2" d="M857 930 V908 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V930 Z"/>
+<text class="ttl note" x="869" y="921">Held back from sites</text>
+<text class="fn" x="869" y="944">After</text><text class="ft" x="930" y="944">ends_after_given with turns</text>
+<line class="sep" x1="857" y1="950" x2="1230" y2="950"/>
+<text class="fn" x="869" y="964">Halve</text><text class="ft" x="930" y="964">turns_halve_when_given</text>
 </svg>

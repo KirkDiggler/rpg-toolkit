@@ -160,6 +160,15 @@ announces the lapse in the same verb, after the causing beat. The announcer
 passes the count name and cause back to resolution; endings use the existing
 audience. `TestCoffeeRoundsWithOneLeftEndsInTheCupVerb` plays that order.
 
+The same landing takes each next-turn wait from resolution. If the holder
+is on the world clock, it arms one round for the application and count the
+rules named. It does this on a fresh giving and when the holder leaves a
+fight with the wait still active. In a fight it arms nothing: the holder's
+turn start ends the status instead. Both endings say `next_turn`. For a
+kept giving the wait is on the giver, and its lapse ends all the receiver
+records. A restart with the same kept receivers clears the count without
+announcing a new wait; it stays held across the next world round as built.
+
 ## Save rows in `Acts`
 
 A save stays inside an open cast or activation only when its source is that cast's spell or that activation's ability: compare refs when both are present, otherwise compare exact non-empty names.

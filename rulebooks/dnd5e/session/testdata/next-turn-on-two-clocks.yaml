@@ -1,0 +1,137 @@
+# A quiet practice yard: a plain line gives a mark without spending time.
+version: 5
+key: next-turn-on-two-clocks
+play: {void: transparent, lighting: bright, standing: centre-covered}
+factions:
+  - {id: garrison}
+  - {id: sparrers}
+dispositions:
+  - {between: [garrison, party], stance: neutral}
+  - between: [sparrers, party]
+    stance: neutral
+    until: [{fact: challenge-accepted, then: hostile}]
+statuses:
+  gust:
+    name: Fleeting gust
+    maintenance: [{ends_on: next turn}]
+    again: ignored
+  chorus:
+    name: Fleeting chorus
+    kept_by: giver
+    changes: [{advantage: checks}]
+    maintenance: [{ends_on: next turn}]
+    again: starts over
+  three:
+    name: Three-round mark
+    changes: [{advantage: checks}]
+    maintenance: [{ends_on: rest}]
+    again: ignored
+  both:
+    name: Double deadline
+    maintenance: [{ends_on: next turn}]
+    again: ignored
+  named:
+    name: Named deadline
+    maintenance: [{ends_after_given: {status: bell, rounds: 2}}]
+    again: ignored
+  bell:
+    name: Bell mark
+    maintenance: [{ends_on: rest}]
+    again: ignored
+  plain:
+    name: Plain dose
+    when_given: [{heal: 2}]
+room:
+  version: 3
+  id: yard
+  name: Practice yard
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene: {version: 3, id: yard-scene, name: Practice yard, items: [], groups: []}
+  room:
+    implicitRegionId: practice-yard
+    walls: []
+    regions:
+      - id: practice-yard
+        name: Practice yard
+        lighting: {intensity: 1}
+        cells:
+          - {r: 8, q: [[-9, 0]]}
+          - {r: 9, q: [[-9, 0]]}
+          - {r: 10, q: [[-9, 0]]}
+          - {r: 11, q: [[-9, 0]]}
+          - {r: 12, q: [[-9, 0]]}
+          - {r: 13, q: [[-9, 0]]}
+          - {r: 14, q: [[-9, 0]]}
+          - {r: 15, q: [[-9, 0]]}
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    monsterDeclarations:
+      - id: guard-1
+        ref: dnd5e:monsters:goblin
+        startingCell: {location: {q: -5, r: 9}, facing: s}
+      - id: sparrer
+        ref: dnd5e:monsters:goblin
+        startingCell: {location: {q: -4, r: 11}, facing: w}
+    partyStart: {q: -5, r: 12}
+    monsterBindings:
+      guard-1:
+        faction: garrison
+        options: [{use: marks}]
+      sparrer:
+        faction: sparrers
+        options: [{use: pass-gust}]
+conversations:
+  marks:
+    lines:
+      - id: gust-me
+        say: Mark me for a turn.
+        success:
+          - say: A gust for a turn.
+            apply_status: {status: gust, to: speaker}
+      - id: chorus-us
+        say: Sing for both of us.
+        success:
+          - say: Until my next turn.
+            apply_status: {status: chorus, to: party_in_sight}
+      - id: three-me
+        say: Give me three rounds.
+        success:
+          - say: Three it is.
+            apply_status: {status: three, to: speaker, until: {rounds: 3}}
+      - id: both-me
+        say: Count three rounds or a turn.
+        success:
+          - say: Whichever comes first.
+            apply_status: {status: both, to: speaker, until: {rounds: 3}}
+      - id: named-me
+        say: Count after the bell.
+        success:
+          - say: Two rounds then.
+            apply_status: {status: named, to: speaker}
+      - id: bell-me
+        say: Ring the bell.
+        success:
+          - say: Ding.
+            apply_status: {status: bell, to: speaker}
+      - id: plain-me
+        say: Just mark me.
+        success:
+          - say: No deadline.
+            apply_status: {status: plain, to: speaker}
+  pass-gust:
+    lines:
+      - id: challenge
+        say: Shall we spar?
+        success:
+          - say: En garde!
+            fact: challenge-accepted
+      - id: gust-you
+        say: A gust for you.
+        success:
+          - say: I accept.
+            apply_status: {status: gust, to: spoken_to}
+      - id: both-you
+        say: A gust and one round for you.
+        success:
+          - say: I accept both.
+            apply_status: {status: both, to: spoken_to, until: {rounds: 1}}

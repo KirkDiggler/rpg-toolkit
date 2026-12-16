@@ -22,8 +22,8 @@ KirkDiggler, 10 December 2026:
 
 > all status should have a listener for removing itself
 
-- **Holds:** A part can end the giving when its **holder**, the member whose sheet carries its record, rests or takes damage. A next-turn part reports that it waits and can end on its own named lapse as well as on the holder's turn start.
-- **Falls short:** The encounter keeps round deadlines and tells the status when they run out, but nothing above the rules arms a count for a next-turn part. [Outside a fight no turn is announced](https://github.com/KirkDiggler/rpg-project/issues/1803), so a next-turn ending still waits and a turn-end save does not roll.
+- **Holds:** A part can end the giving when its **holder**, the member whose sheet carries its record, rests or takes damage. A next-turn part can end at the holder's turn start in a fight, or on the next rise of the world clock after a fresh giving in free roam.
+- **Falls short:** [Outside a fight no turn end is announced](https://github.com/KirkDiggler/rpg-project/issues/1803), so a part that asks for a save at turn end still rolls nothing there.
 
 > conditions are what we want to be a composition of effects long term.
 
@@ -35,15 +35,16 @@ KirkDiggler, 10 December 2026:
 - **Holds:** A `seen_as` part supplies a body or overlay ID, and the session passes the sheet's answer to the observers who can see that member.
 - **Falls short:** The toolkit supplies IDs, not animation playback; what the server and screen do with them is outside this repository.
 
-<details><summary>Proof: 12 claims</summary>
+<details><summary>Proof: 13 claims</summary>
 
 | Claim | Proof |
 |---|---|
 | Changes and maintenance produce or configure parts; the definition library is checked. | `status/compile.go:compiler.change`, `compiler.rule`, `compiler.library`; `conditions.CompileDefinitions` |
 | `when_given` and `again` are separate from parts and are interpreted by the giving path. | `status/compile.go:CompileOutput`; `resolution/give_status.go:GiveStatus` |
 | An end-on part can end a giving when its holder rests or takes damage. | `effects/end_parts.go:bindEndOnPart`; `conditions/linked_condition.go:partEnded` |
-| A next-turn part reports its wait and can end on its holder's turn start or its own named lapse. | `effects/end_parts.go:bindEndOnPart`; `TestNextTurnAnnouncesOnceOnAttach`; `TestNextTurnEndsOnlyOnItsOwnNamedLapse`; `TestNextTurnStillEndsOnTurnStartAndLateLapseIsHarmless` |
-| Encounter maintains world-round deadlines, but no consumer arms a next-turn count and free roam announces no turn. | `TestALapseFiresWhenTheWorldReachesItsRound`; `TestNextTurnWithoutAConsumerStillNeedsTheHoldersTurn`; `encounter/clocks.go:EndTurn`; `resolution/boundary.go:boundaryTopics`; rpg-project#1803 |
+| In a fight a next-turn status ends at its holder's turn start, not the start of the round. | `TestNextTurnR3RoundWrapDoesNotEndBeforeHoldersTurn` |
+| Outside a fight a fresh next-turn status ends on the next rise of the world clock. | `TestNextTurnR1PlainLineEndsAtOneWait`; `TestNextTurnR2EndsOnSixthStep` |
+| A world round can end a next-turn status, but does not supply a turn-end save. | `TestNextTurnR1PlainLineEndsAtOneWait`; `TestOutsideAFightNothingAsksForTheSave`; rpg-project#1803 |
 | Blessed, Baned and Poisoned are named definitions using the same parts. | `conditions/blessed.go:blessedDescriptor`; `baned.go:banedDescriptor`; `poisoned.go:poisonedDescriptor` |
 | Raging is composed from a hand-written recipe, not a list of site-style part declarations. | `conditions/raging_definition.go:ragingDescriptor`, `bindRaging`, `ragingRecipe` |
 | The registry also has 37 directly coded named descriptors and one generic authored-record descriptor; reserved refs are not descriptors. | `conditions/registry.go:descriptors` (42 entries, less the 3 named part lists, Raging, and generic linked) |
@@ -314,19 +315,19 @@ A giving that adds nothing to a sheet can still count as given, including a rest
 
 ## Two clocks
 
-![A status counts its holder's fight turns in its own parts, while the encounter keeps world-round deadlines and reports when they expire.](../drawings/two-clocks.svg)
+![A next-turn part can end on its holder's fight turn or on a one-round deadline kept by the encounter.](../drawings/two-clocks.svg)
 
 **Key.** Slate lines leave headers to show what follows each event or request. The turn event carries a fight round; the encounter's world clock stores the furthest world round reached. A world-round count stores a deadline, not a value that changes each round. World time advances in free roam and fights, and a rest can pass a deadline in one jump.
 
-1. [Outside a fight there is no turn](https://github.com/KirkDiggler/rpg-project/issues/1803). A next-turn part can end on its own named lapse, but no consumer arms that count yet. The status still waits for a turn, and a turn-end save still cannot roll there.
+1. [A world round is not a turn end](https://github.com/KirkDiggler/rpg-project/issues/1803). It can now end a next-turn status, but it still does not roll a save asked for at turn end.
 
-A held record publishes `NextTurnAwaitedEvent` on fresh attachment and each time its holder's fight ends while it still waits, not when it is restored. The event names the holder, application and part key. It arms nothing: the layer that knows the holder has no fight turns may arm one world round under that identity. The drawing shows the existing timer path; it does not show a consumer for this separate event. Resolution returns these waits in publication order on `Output.NextTurnsAwaited`, separate from round-count changes, without arming a count.
+A held record publishes `NextTurnAwaitedEvent` on fresh attachment and each time its holder's fight ends while it still waits, not when it is restored. The event names the holder, application and part key. Resolution returns the waits in publication order on `Output.NextTurnsAwaited`, separately from round-count changes. After setting or clearing the giving's own timer, the session checks the holder's clock. On the world clock it arms one round under that application and count name; in a fight it arms nothing. If a fight ends before the holder's turn, the next world-clock rise ends the waiting status. Both a holder's turn start and the named lapse end it with `next_turn`. For a giver-kept status the session checks the giver's clock, and the one lapse ends all receiver records.
 
 A site can give a status for a number of world rounds with `until`. A record can ask to start or scale a count; resolution passes the request to the session, which changes the encounter's timer. Scaling answers whether the count existed and what remains; halving one remaining round ends it during that giving. When a count runs out, the session hands resolution the count that expired and resolution publishes its lapse event.
 
 The round words can work together. `ends_after_given` starts a named count the first time the matching giving counts, even if it adds no attachment. `rounds_halve_when_given` halves the giving's own count, rounding down, each time the matching giving counts. The two turn forms are held back from sites.
 
-<details><summary>Proof: 28 claims</summary>
+<details><summary>Proof: 33 claims</summary>
 
 | Claim | Proof |
 |---|---|
@@ -334,9 +335,14 @@ The round words can work together. `ends_after_given` starts a named count the f
 | A turn end identifies the subject and fight round. | `events/events.go:TurnEndEvent` |
 | The duration part keeps remaining turns in its bag. | `effects/duration_part.go:bindDurationPart` |
 | The part decrements at its own holder's turn end. | `effects/duration_part.go:bindDurationPart`; `effects/vocabulary.go:BeatTurnEnd`, `Holder` |
-| The next-turn part reports its wait on attachment and its holder's fight end, not on restore; a matching named lapse ends it with the same reason as a turn start. | `conditions/linked_condition.go:publishNextTurnAwaited`; `TestNextTurnAnnouncesAgainOnlyWhenTheHoldersFightEnds`; `TestNextTurnRestoresSilentlyAndStillEndsBothWays` |
-| Resolution hands over next-turn waits in publication order on a list separate from round-count changes. | `resolution/resolve.go:resolveOn`; `TestBoundaryKeepsNextTurnWaitsInPublicationOrderEvenIfOneEnds`; `TestRoundCountAndNextTurnWaitStayOnSeparateLists` |
-| Outside fights no turn is announced and the next-turn count is not armed; next-turn endings still wait and turn-end saves do not roll. | `TestNextTurnWithoutAConsumerStillNeedsTheHoldersTurn`; `encounter/clocks.go:EndTurn`; `resolution/boundary.go:boundaryTopics`; `effects/end_on_save_part.go:attachEndOnSave`; rpg-project#1803 |
+| The next-turn part reports its wait on attachment and its holder's fight end, not on restore; a matching named lapse ends it with the same reason as a turn start. | `conditions/linked_condition.go:publishNextTurnAwaited`; `TestNextTurnAnnouncesAgainOnlyWhenTheHoldersFightEnds`; `TestNextTurnRestoresSilentlyAndStillEndsBothWays`; `TestNextTurnR3RoundWrapDoesNotEndBeforeHoldersTurn`; `TestNextTurnR4FightEndsBeforeHoldersTurn` |
+| Resolution hands over next-turn waits in publication order on a list separate from round-count changes. | `resolution/resolve.go:resolveOn`; `TestBoundaryKeepsNextTurnWaitsInPublicationOrderEvenIfOneEnds`; `TestRoundCountAndNextTurnWaitStayOnSeparateLists`; `TestNextTurnR1PlainLineEndsAtOneWait` |
+| A fresh next-turn status in free roam ends on the next world rise: one Wait or the sixth walking step at speed 30. | `TestNextTurnR1PlainLineEndsAtOneWait`; `TestNextTurnR2EndsOnSixthStep` |
+| After the giving's own timer is set or cleared, the session arms a named one-round count only on the world clock. | `session/land.go:landNextTurnsAwaited`; `TestNextTurnR1PlainLineEndsAtOneWait`; `TestNextTurnR3RoundWrapDoesNotEndBeforeHoldersTurn`; `TestNextTurnR6GiversClockEndsEveryKeptReceiver` |
+| In a fight the round can wrap while the holder still waits; the holder's next turn ends it with `next_turn`. | `TestNextTurnR3RoundWrapDoesNotEndBeforeHoldersTurn` |
+| A fight ending before the holder's turn leaves the status held until the next world rise, with the same reason `next_turn`. | `TestNextTurnR4FightEndsBeforeHoldersTurn` |
+| The giver's clock sets the kept giving's one deadline; its lapse ends both receivers' records. | `TestNextTurnR6GiversClockEndsEveryKeptReceiver` |
+| A world round can end a next-turn status but does not roll a turn-end save. | `TestNextTurnR1PlainLineEndsAtOneWait`; `TestOutsideAFightNothingAsksForTheSave`; rpg-project#1803 |
 | WorldRound returns the world clock's high-water mark. | `encounter/clocks.go:WorldRound` |
 | A world pace or fight round advances world time. | `TestCoffeeRoundsWorldPacesAndCheckedLines`; `TestCoffeeRoundsCupAndEndingInsideFightRounds`; `encounter/clocks.go:WorldRound` |
 | A rest can pass a round deadline in one jump. | `TestCoffeeRoundsRestJumpsPastTheNamedCount` |

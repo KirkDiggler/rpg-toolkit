@@ -1,6 +1,6 @@
 package main
 
-const twoClocksClaim = "A status counts its holder's fight turns in its own parts, while the encounter keeps world-round deadlines and reports when they expire."
+const twoClocksClaim = "A next-turn part can end on its holder's fight turn or on a one-round deadline kept by the encounter."
 
 func twoClocks() figure {
 	const (
@@ -12,15 +12,16 @@ func twoClocks() figure {
 		countName     = "CountName"
 		subjectID     = "SubjectID"
 	)
-	f := figure{name: "two-clocks", file: "docs/architecture/draw/two_clocks.go", claim: twoClocksClaim, width: 1260, height: 891}
+	f := figure{name: "two-clocks", file: "docs/architecture/draw/two_clocks.go", claim: twoClocksClaim, width: 1260, height: 1077}
 	f.band(1, 10, 20, 1240, 177, "", "A HOLDER'S TURNS AND THE WORLD'S ROUNDS", "")
 	f.band(3, 10, 212, 1240, 212, "", "THE ENCOUNTER OWNS THE WORLD-ROUND DEADLINE", "")
 	f.band(4, 10, 439, 1240, 212, "", "A RECORD ASKS; WORLD TIME ANSWERS", "")
-	f.band(2, 14, 666, 1232, 205, "", "WHAT A SITE CAN WRITE", "")
+	f.band(4, 10, 666, 1240, 171, "", "A NEXT-TURN WAIT USES THE HOLDER'S CLOCK", "")
+	f.band(2, 14, 852, 1232, 205, "", "WHAT A SITE CAN WRITE", "")
 	turn := box{ref: typeRef{events, "TurnEndEvent"}, layer: 1, x: 30, y: 70, w: 273, nameWidth: 90, rows: []row{{name: subjectID}, {name: "Round"}}}
 	duration := box{kind: noteBox, title: "bindDurationPart", layer: 1, x: 345, y: 70, w: 387, nameWidth: 90, rows: []row{
 		{name: "Keeps", value: "remaining turns in the part's bag"}, {name: "Decrements", value: "at its holder's turn end"},
-		{name: "Free roam", value: "no turn events", flag: 1},
+		{name: "Free roam", value: "no turn-end save", flag: 1},
 	}}
 	world := box{kind: noteBox, title: "Encounter.WorldRound", layer: 1, x: 790, y: 70, w: 440, nameWidth: 100, rows: []row{
 		{name: "Reads", value: "the world clock's high-water mark"}, {name: "Advances", value: "with a world pace or fight round"}, {name: "Rest", value: "can cross a deadline in one jump"},
@@ -47,23 +48,37 @@ func twoClocks() figure {
 	lapsed := box{ref: typeRef{events, "StatusLapsedEvent"}, layer: 4, x: 956, y: 489, w: 274, nameWidth: 115, rows: []row{
 		{name: subjectID}, {name: applicationID}, {name: countName}, {name: cause},
 	}}
-	after := box{kind: noteBox, title: "ends_after_given", layer: 2, x: 30, y: 716, w: 400, nameWidth: 120, rows: []row{
+	wait := box{ref: typeRef{events, "NextTurnAwaitedEvent"}, layer: 4, x: 30, y: 716, w: 306, nameWidth: 116, rows: []row{
+		{name: subjectID}, {name: applicationID}, {name: countName},
+	}}
+	awaited := box{ref: typeRef{resolution, "NextTurnAwaited"}, layer: 4, x: 360, y: 716, w: 288, nameWidth: 116, rows: []row{
+		{name: memberField}, {name: applicationID}, {name: countName},
+	}}
+	landWait := box{kind: noteBox, title: "Session lands the next-turn wait", layer: 4, x: 676, y: 716, w: 554, nameWidth: 134, rows: []row{
+		{name: "World clock", value: "arm one round under this application and count"},
+		{name: "Fight clock", value: "no timer; end at the holder's next turn start"},
+		{name: "Fight ends first", value: "arm on the world clock if still waiting"},
+		{name: "Reason", value: "next_turn on either clock"},
+	}}
+	after := box{kind: noteBox, title: "ends_after_given", layer: 2, x: 30, y: 902, w: 400, nameWidth: 120, rows: []row{
 		{name: "Site word", value: "{status: coffee, rounds: 4}"}, {name: "First coffee", value: "starts a named round count"},
 		{name: "Later coffee", value: "does not restart that count"}, {name: "At deadline", value: "reason: rounds_after_given_coffee"},
 	}}
-	half := box{kind: noteBox, title: "rounds_halve_when_given", layer: 2, x: 458, y: 716, w: 369, nameWidth: 93, rows: []row{
+	half := box{kind: noteBox, title: "rounds_halve_when_given", layer: 2, x: 458, y: 902, w: 369, nameWidth: 93, rows: []row{
 		{name: "Site word", value: "coffee"}, {name: "Effect", value: "halve the giving's own count"},
 		{name: "Odd", value: "round down"}, {name: "One left", value: "ends in the giving verb"}, {name: "No count", value: "nothing to scale"},
 	}}
-	words := box{kind: noteBox, title: "Held back from sites", layer: 2, x: 857, y: 716, w: 373, nameWidth: 61, rows: []row{
+	words := box{kind: noteBox, title: "Held back from sites", layer: 2, x: 857, y: 902, w: 373, nameWidth: 61, rows: []row{
 		{name: "After", value: "ends_after_given with turns"}, {name: "Halve", value: "turns_halve_when_given"},
 	}}
-	f.boxes = []box{turn, duration, world, arm, deadline, scale, scaled, request, change, lapse, lapsed, after, half, words}
+	f.boxes = []box{turn, duration, world, arm, deadline, scale, scaled, request, change, lapse, lapsed, wait, awaited, landWait, after, half, words}
 	f.curve(turn.titleRight(), duration.titleLeft(), "4")
 	f.curve(arm.titleRight(), deadline.titleLeft(), "4")
 	f.curve(scale.titleRight(), scaled.titleLeft(), "4")
 	f.curve(request.titleRight(), change.titleLeft(), "4")
 	f.curve(lapse.titleRight(), lapsed.titleLeft(), "4")
+	f.curve(wait.titleRight(), awaited.titleLeft(), "4")
+	f.curve(awaited.titleRight(), landWait.titleLeft(), "4")
 	f.label(677, 632, "When due, the session sends a Lapse for the count that expired.", "4")
 	return f
 }

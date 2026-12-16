@@ -18,9 +18,10 @@ import (
 
 // This file is the only reader of a resolution output's World,
 // DirtyCharacters, DirtyMonsters, UsedUp, DueStatuses, OpenedAreas, ClosedAreas,
-// ConcentrationChecks, ConcentrationBreaks, Saved, Ended and StatusRoundCountChanges. A verb reads Outcome and Posed
-// to choose what it records and which window it poses, and hands the rest to
-// [Manager.land]. land_only_test.go holds the helpers below to this file.
+// ConcentrationChecks, ConcentrationBreaks, Saved, Ended, StatusRoundCountChanges,
+// and NextTurnsAwaited. A verb reads Outcome and Posed to choose what it
+// records and which window it poses, and hands the rest to [Manager.land].
+// land_only_test.go holds the helpers below to this file.
 
 // landing is what one verb or seam asks of an output's landing: where it
 // lands, what it records, which windows it poses, and what runs after. The
@@ -255,6 +256,10 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 		return nil, unrecorded(err)
 	}
 	out.StatusRoundCountChanges = nil // Consumed, even if this output reaches a second landing.
+	if err := m.landNextTurnsAwaited(ctx, enc, scope, out.NextTurnsAwaited); err != nil {
+		return nil, unrecorded(err)
+	}
+	out.NextTurnsAwaited = nil
 
 	// 6. The verb's continuation.
 	if l.Continue != nil {
@@ -318,6 +323,29 @@ func (m *Manager) landStatusRoundCounts(
 		}
 	}
 	return nil
+}
+
+// landNextTurnsAwaited uses one world round for a wait without a turn clock.
+// Read the holder's clock now: a fight's end puts the holder back on the
+// world clock before the boundary resolves. A fight already has a turn start
+// for the holder; a world count could lapse before that turn comes.
+func (m *Manager) landNextTurnsAwaited(
+	ctx context.Context, enc *encounter.Encounter, scope *writeScope, waits []resolution.NextTurnAwaited,
+) error {
+	var arms []resolution.StatusRoundCountChange
+	for _, wait := range waits {
+		arm := resolution.StatusRoundCountChange{
+			Member: wait.Member, ApplicationID: wait.ApplicationID, CountName: wait.CountName, Rounds: 1,
+		}
+		clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: encounter.MemberID(wait.Member)})
+		if err != nil {
+			return statusRoundCountError(arm, err)
+		}
+		if clock.Kind == encounter.ClockWorld {
+			arms = append(arms, arm)
+		}
+	}
+	return m.landStatusRoundCounts(ctx, enc, scope, arms)
 }
 
 func statusRoundCountError(change resolution.StatusRoundCountChange, err error) error {
