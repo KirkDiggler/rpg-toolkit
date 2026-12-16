@@ -98,6 +98,10 @@ from a current, non-empty sighting, not from remembered or empty space.
 `TestNeverSeeingTheLootablePlacementTellsTheMemberNothing` checks who sees it.
 After Loot, `TestLootablePlacementBecomesObservedEmptyAfterLoot` checks that
 the witness is told the space is empty rather than shown the old rectangle.
+`TestPlacedLootActNamesThePlacementToLooterAndWitness` checks that both the
+looter and the witness receive `LootAct.From` as a prop party with the
+placement ID. For a body, `From` is a member party. The act does not carry
+the item ref or name.
 
 `Turn` projects the member's current clock and participants. `Afford` reads
 open windows from the session ledger, not from story entries. Both use the

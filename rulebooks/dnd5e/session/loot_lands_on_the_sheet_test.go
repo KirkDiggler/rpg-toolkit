@@ -49,6 +49,7 @@ type lootSiteRun struct {
 	mgr   *session.Manager
 	chars *fakeCharacters
 	dice  *drawDice
+	live  *actCapture
 }
 
 func newLootSiteRun(t *testing.T, withTools bool) lootSiteRun {
@@ -60,9 +61,9 @@ func newLootSiteRun(t *testing.T, withTools bool) lootSiteRun {
 	if withTools {
 		alice.Inventory = []character.InventoryItemData{{Type: shared.EquipmentTypeTool, ID: "thieves-tools", Quantity: 1}}
 	}
-	run := lootSiteRun{chars: newFakeCharacters(alice), dice: &drawDice{}}
+	run := lootSiteRun{chars: newFakeCharacters(alice), dice: &drawDice{}, live: &actCapture{}}
 	run.mgr, err = session.NewManager(&session.Config{
-		Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(),
+		Record: session.DiscardRecord{}, Acts: run.live, Seats: newFakeSeats(),
 		CharacterConfig: newFakeCharacterConfig(), PresentationIDs: testPresentationIDs{},
 		Dice: run.dice, TurnDriver: session.Pass{}, Sessions: newFakeSessions(),
 		Encounters: newFakeEncounters(), Characters: run.chars,
@@ -111,6 +112,29 @@ func TestLootPlacedLongswordLandsOnTheSheet(t *testing.T) {
 	require.NotContains(t, run.floor(t), lootSword)
 	require.Equal(t, []character.InventoryItemData{{Type: shared.EquipmentTypeWeapon, ID: "longsword", Quantity: 1}},
 		run.chars.byID["alice"].Inventory)
+}
+
+func TestPlacedLootActNamesThePlacementToLooterAndWitness(t *testing.T) {
+	run := newLootSiteRun(t, false)
+	ctx := context.Background()
+	require.NoError(t, run.chars.SaveCharacter(ctx, armedFighter("bob")))
+	_, err := run.mgr.Join(ctx, &session.JoinInput{Session: "sess", Member: "bob", Position: spatial.Position{Y: -1}})
+	require.NoError(t, err)
+
+	_, err = run.loot(lootSword)
+	require.NoError(t, err)
+
+	want := session.LootAct{
+		By:   session.Party{Kind: session.PartyMember, ID: "alice"},
+		From: session.Party{Kind: session.PartyProp, ID: lootSword},
+	}
+	for _, recipient := range []string{"alice", "bob"} {
+		t.Run(recipient, func(t *testing.T) {
+			loot, _ := lootedBy(run.live.of(recipient))
+			require.NotNil(t, loot, "receives the loot act live")
+			require.Equal(t, want, *loot)
+		})
+	}
 }
 
 func TestLootPlacedQuiverLandsTwoOnTheSheet(t *testing.T) {

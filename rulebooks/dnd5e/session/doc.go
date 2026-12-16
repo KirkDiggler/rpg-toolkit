@@ -388,7 +388,8 @@
 // recipient-scoped path — while everyone present hears `looted`, naming
 // looter and body and nothing else. A looted placement leaves the floor
 // without a holder; the encounter tells that beat only to the looter and
-// witnesses.
+// witnesses. [LootAct] names the looter and the source: a member for a body,
+// or a prop for a placement. The act carries no item ref or name.
 //
 // Player Atlas carries discovered fixed geometry; mutable prop and door
 // observations arrive through View with current/remembered currency. An unseen
