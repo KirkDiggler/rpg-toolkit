@@ -10,6 +10,8 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/mind/perception"
 	"github.com/KirkDiggler/rpg-toolkit/play/record"
 	"github.com/KirkDiggler/rpg-toolkit/tools/spatial"
 )
@@ -232,9 +234,12 @@ func (e *Encounter) Loot(in *LootInput) (*LootOutput, error) {
 // concealed prop the looter has not found, a reserved one and one on floor the
 // looter has not been shown all refuse with ONE sentence, which carries both
 // [ErrNotMember] (what a loot of a non-member always said) and [ErrNoProp] (what
-// Hold says), so no guess tells them apart. Everything after that gate is about
-// a thing the looter can see and says what it means: already taken
-// ([ErrAlreadyHeld]), no item ([ErrNotAnItem]), not their turn, out of reach.
+// Hold says), so no guess tells them apart. That gate comes BEFORE anything that
+// depends on the looter's own state (cannot act, not their turn), so a looter
+// who cannot act learns nothing from it either. Everything after it is about a
+// thing the looter can see and says what it means: already taken
+// ([ErrAlreadyHeld]), no item ([ErrNotAnItem]), cannot act, not their turn, out
+// of reach. The `looted` beat goes to those who could see it happen.
 func (e *Encounter) lootPlaced(in *LootInput) (*LootOutput, error) {
 	refuseUnseen := func() error {
 		return fmt.Errorf("loot: target %q: %w: %w", in.Target, ErrNotMember, ErrNoProp)
@@ -243,9 +248,6 @@ func (e *Encounter) lootPlaced(in *LootInput) (*LootOutput, error) {
 	index := e.field.placedIndexOf(target)
 	if index < 0 || e.hiddenPropTo(in.Member, target) {
 		return nil, refuseUnseen()
-	}
-	if err := e.refuseCannotAct("loot", in.Member); err != nil {
-		return nil, err
 	}
 
 	p := &e.field.placed[index]
@@ -261,6 +263,14 @@ func (e *Encounter) lootPlaced(in *LootInput) (*LootOutput, error) {
 	cells := e.field.placedCells(placement)
 	if !e.shownTo(e.undiscoveredMask(in.Member), cells) {
 		return nil, refuseUnseen()
+	}
+
+	// EVERYTHING ABOVE IS ABOUT WHAT THE LOOTER HAS BEEN SHOWN, and answers the
+	// same whoever the looter is. What depends on the looter's own state comes
+	// after it, so a looter who cannot act cannot use the refusal to tell a
+	// reserved or unseen prop from an id that names nothing.
+	if err := e.refuseCannotAct("loot", in.Member); err != nil {
+		return nil, err
 	}
 	if p.item == nil {
 		return nil, fmt.Errorf("loot: %q: %w", in.Target, ErrNotAnItem)
@@ -284,6 +294,12 @@ func (e *Encounter) lootPlaced(in *LootInput) (*LootOutput, error) {
 		return nil, fmt.Errorf("loot: %s: %w", in.Target, ErrOutOfRange)
 	}
 
+	// THE BEAT GOES TO WHO SAW IT HAPPEN, as Hold's `held` beat does: a member
+	// with no sight of the prop learns neither its id nor the item.
+	audience, err := e.lootWitnesses(target, cells, in.Member)
+	if err != nil {
+		return nil, fmt.Errorf("loot witnesses: %w", err)
+	}
 	at := uint64(e.clock.ToData().HighWater)
 	grant := cloneItemGrant(*p.item)
 	payload, err := json.Marshal(map[string]interface{}{
@@ -298,7 +314,7 @@ func (e *Encounter) lootPlaced(in *LootInput) (*LootOutput, error) {
 	}
 	if _, err := e.appendBeat(&record.AppendInput{
 		At:       at,
-		Audience: e.audienceFor(subjectBeat, in.Member),
+		Audience: audience,
 		Tags:     map[string]string{"tag": "loot"},
 		Payload:  payload,
 	}); err != nil {
@@ -320,6 +336,48 @@ func (e *Encounter) lootPlaced(in *LootInput) (*LootOutput, error) {
 	}
 
 	return &LootOutput{Items: []TakenItem{{Member: in.Member, Grant: grant}}}, nil
+}
+
+// lootWitnesses is the looter and every member who could see a placed thing
+// taken: who sees the cells it stood on and can also see the looter —
+// [Encounter.mutableWitnesses]' question, asked of ONE prop.
+//
+// IT IS ASKED HERE, not through mutableWitnesses, because that one reads the
+// sight pass's presences, which list only a HOLDABLE prop: an item prop is
+// scenery to sight memory, and widening the presences would change what every
+// member's sight remembers. The support is the placement's own cells, and the
+// hidden-from filter is the one [observationReach.Reaches] applies to any prop.
+func (e *Encounter) lootWitnesses(target PropID, cells []spatial.Position, actor MemberID) ([]MemberID, error) {
+	ranges, err := e.sightNow()
+	if err != nil {
+		return nil, err
+	}
+	positions := make(map[MemberID]spatial.Position)
+	for _, member := range e.rosterIDs() {
+		if cell, placed := e.canvas.GetEntityPosition(string(member)); placed {
+			positions[member] = cell
+		}
+	}
+	geometry := e.newSightReach(positions, ranges)
+	reach := observationReach{
+		sightReach: geometry,
+		supports:   map[core.EntityID]observationSupport{sightProp(target): {cells: cells, prop: target}},
+		hidden:     make(map[MemberID]hiddenView, len(positions)),
+	}
+	for observer := range positions {
+		reach.hidden[observer] = e.hiddenFrom(observer)
+	}
+	out := make([]MemberID, 0)
+	for _, member := range e.rosterIDs() {
+		if member != actor &&
+			(!reach.Reaches(perception.Sight, sightMember(member), sightProp(target)) ||
+				!geometry.Reaches(perception.Sight, member, actor)) {
+			continue
+		}
+		out = append(out, member)
+	}
+
+	return out, nil
 }
 
 // takeEquipment is what looting a body does with the custom items it had
