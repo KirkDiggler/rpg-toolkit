@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/session"
@@ -21,13 +22,18 @@ const chorusName = "Fleeting chorus"
 
 type nextTurnScene struct{ *statusScene }
 
-func newNextTurnScene(t *testing.T) *nextTurnScene {
+func newNextTurnScene(t *testing.T, otherMembers ...string) *nextTurnScene {
 	t.Helper()
 	s := &statusScene{
 		usedUpScene: &usedUpScene{t: t, sess: newFakeSessions(), encs: newFakeEncounters(), run: "sess"},
 		acts:        &actCapture{}, d20: &queueDice{},
 	}
-	s.chars = newFakeCharacters(fighter("alice", 40), fighter("bob", 40))
+	party := append([]string{"alice", "bob"}, otherMembers...)
+	sheets := make([]*character.Data, 0, len(party))
+	for _, member := range party {
+		sheets = append(sheets, fighter(member, 40))
+	}
+	s.chars = newFakeCharacters(sheets...)
 	var err error
 	s.mgr, err = session.NewManager(&session.Config{
 		Record: session.DiscardRecord{}, Acts: s.acts, Seats: newFakeSeats(),
@@ -40,7 +46,7 @@ func newNextTurnScene(t *testing.T) *nextTurnScene {
 	s.compiled, err = dungeonspec.Load(raw)
 	require.NoError(t, err, "the authored site loads")
 	_, err = s.mgr.Launch(context.Background(), &session.LaunchInput{
-		Session: s.run, DungeonKey: "next-turn-on-two-clocks", Dungeon: &s.compiled, Party: []string{"alice", "bob"},
+		Session: s.run, DungeonKey: "next-turn-on-two-clocks", Dungeon: &s.compiled, Party: party,
 	})
 	require.NoError(t, err)
 	return &nextTurnScene{s}
@@ -48,7 +54,12 @@ func newNextTurnScene(t *testing.T) *nextTurnScene {
 
 func (s *nextTurnScene) turn() *session.TurnOutput {
 	s.t.Helper()
-	turn, err := s.mgr.Turn(context.Background(), &session.TurnInput{Session: s.run, Member: "alice"})
+	return s.turnFor("alice")
+}
+
+func (s *nextTurnScene) turnFor(member string) *session.TurnOutput {
+	s.t.Helper()
+	turn, err := s.mgr.Turn(context.Background(), &session.TurnInput{Session: s.run, Member: member})
 	require.NoError(s.t, err)
 	return turn
 }
@@ -81,19 +92,24 @@ type nextTurnEnding struct{ holder, name, reason string }
 func (s *nextTurnScene) endings(want ...nextTurnEnding) {
 	s.t.Helper()
 	for _, reader := range []string{"alice", "bob"} {
-		var got []nextTurnEnding
-		for _, beat := range beatsNamed(storyBeats(s.t, s.mgr, s.run, reader), encounter.BeatActivationResult) {
-			r, _ := beat.Fields["result"].(map[string]any)
-			if r["kind"] != string(encounter.ResultConditionRemoved) {
-				continue
-			}
-			holder, _ := beat.Fields["actor"].(string)
-			name, _ := r["name"].(string)
-			reason, _ := r["reason"].(string)
-			got = append(got, nextTurnEnding{holder, name, reason})
-		}
-		require.ElementsMatch(s.t, want, got, "%s's own ending rows", reader)
+		s.endingsFor(reader, want...)
 	}
+}
+
+func (s *nextTurnScene) endingsFor(reader string, want ...nextTurnEnding) {
+	s.t.Helper()
+	var got []nextTurnEnding
+	for _, beat := range beatsNamed(storyBeats(s.t, s.mgr, s.run, reader), encounter.BeatActivationResult) {
+		r, _ := beat.Fields["result"].(map[string]any)
+		if r["kind"] != string(encounter.ResultConditionRemoved) {
+			continue
+		}
+		holder, _ := beat.Fields["actor"].(string)
+		name, _ := r["name"].(string)
+		reason, _ := r["reason"].(string)
+		got = append(got, nextTurnEnding{holder, name, reason})
+	}
+	require.ElementsMatch(s.t, want, got, "%s's own ending rows", reader)
 }
 
 func TestNextTurnR1PlainLineEndsAtOneWait(t *testing.T) {
@@ -236,6 +252,104 @@ func TestNextTurnR7SameKeptGivingStartsOverAsBuilt(t *testing.T) {
 		require.Equal(t, 1, s.holds(receiver, chorusName), receiver+" remains held across the rise")
 	}
 	s.endings()
+}
+
+func TestNextTurnR8LateJoinerEndsAtRoundWrapAsBuilt(t *testing.T) {
+	s := newNextTurnScene(t, "carol")
+	ctx := context.Background()
+	_, err := s.mgr.Move(ctx, &session.MoveInput{Session: s.run, Member: "alice", Path: []spatial.Position{
+		axial(-5, 11), axial(-5, 10), axial(-4, 9), axial(-4, 8), axial(-5, 8), axial(-6, 8), axial(-7, 9), axial(-8, 9),
+	}})
+	require.NoError(t, err, "Alice walks behind the yard screen")
+	enc, err := s.mgr.LoadWorldForTest(ctx, s.run)
+	require.NoError(t, err)
+	seen, known := enc.SeesWithin("sparrer", "alice", 100)
+	require.True(t, known)
+	require.False(t, seen, "the sparrer cannot see Alice behind the screen")
+	approach := s.highWater()
+	s.wait("bob") // Catch up with Alice's approach pace before the fight starts.
+	require.Equal(t, approach, s.highWater())
+	s.d20.next(2, 19, 10) // Bob, Carol, sparrer.
+	s.say("bob", "sparrer", "challenge")
+	first := s.turnFor("bob")
+	require.Equal(t, []string{"carol", "sparrer", "bob"}, first.Order)
+	require.Equal(t, "carol", first.Active)
+	s.endTurn("carol")
+	s.endTurn("bob") // Round one only seats joiners after the active slot.
+	s.endTurn("carol")
+	fight := s.turnFor("bob")
+	require.Equal(t, first.Round+1, fight.Round)
+	require.Equal(t, "bob", fight.Active)
+	require.Equal(t, session.ClockWorld, s.turn().Clock, "Alice is still screened off")
+	start := s.highWater()
+	s.givenBy("alice", "gust-me")
+	require.Equal(t, 1, s.holds("alice", gustName))
+	lapses := s.encs.byID[s.run].Lapses
+	require.Len(t, lapses, 1)
+	require.EqualValues(t, start+1, lapses[0].At)
+	s.d20.next(15) // Alice's place has already passed in this round.
+	moved, err := s.mgr.Move(ctx, &session.MoveInput{Session: s.run, Member: "alice", Path: []spatial.Position{axial(-7, 9), axial(-6, 9)}})
+	require.NoError(t, err)
+	require.True(t, moved.JoinedCombat)
+	require.Nil(t, moved.Formed, "the fight was already running")
+	joined := s.turn()
+	require.Equal(t, []string{"carol", "alice", "sparrer", "bob"}, joined.Order)
+	require.Equal(t, "bob", joined.Active)
+	require.Equal(t, fight.Round, joined.Round)
+	transfers := beatsNamed(storyBeats(t, s.mgr, s.run, "alice"), encounter.BeatTransferred)
+	require.Len(t, transfers, 1)
+	require.Equal(t, "alice", transfers[0].Fields["member"])
+	require.EqualValues(t, fight.Round+1, transfers[0].Fields["first_round"], "Alice did not get a turn in the round she joined")
+	require.Equal(t, start, s.highWater(), "no world rise between giving and joining")
+	require.Equal(t, 1, s.holds("alice", gustName))
+	s.endings()
+	s.endingsFor("carol")
+
+	s.endTurn("bob")
+	wrapped := s.turn()
+	require.Equal(t, fight.Round+1, wrapped.Round)
+	require.Equal(t, start+1, s.highWater())
+	require.Equal(t, "carol", wrapped.Active, "the round wraps before Alice's first turn")
+	require.Zero(t, s.holds("alice", gustName), "the carried deadline expires at the wrap")
+	want := nextTurnEnding{"alice", gustName, "next_turn"}
+	s.endingsFor("alice", want)
+	s.endingsFor("bob")
+	s.endingsFor("carol")
+	s.endTurn("carol")
+	require.Equal(t, "alice", s.turn().Active)
+	s.endingsFor("alice", want)
+	s.endingsFor("bob")
+	s.endingsFor("carol")
+}
+
+func TestNextTurnR9OrdinaryRestartClearsTheWaitAsBuilt(t *testing.T) {
+	s := newNextTurnScene(t)
+	const name = "Renewed gust"
+	s.givenBy("alice", "renew-me")
+	require.Equal(t, 1, s.holds("alice", name))
+	require.Len(t, s.encs.byID[s.run].Lapses, 1, "the first giving did arm a wait")
+	s.givenBy("alice", "renew-me")
+	for _, reader := range []string{"alice", "bob"} {
+		var restarted []string
+		for _, beat := range beatsNamed(storyBeats(t, s.mgr, s.run, reader), encounter.BeatActivationResult) {
+			r, _ := beat.Fields["result"].(map[string]any)
+			if r["name"] == name && r["detail"] == "starts over" {
+				holder, _ := beat.Fields["actor"].(string)
+				restarted = append(restarted, holder)
+			}
+		}
+		require.Equal(t, []string{"alice"}, restarted, "%s's own restart rows", reader)
+	}
+	require.Empty(t, s.encs.byID[s.run].Lapses, "the restart clears the count but announces no wait")
+	start := s.highWater()
+	s.wait("alice")
+	require.Equal(t, start+1, s.highWater())
+	require.Equal(t, 1, s.holds("alice", name))
+	s.endings()
+
+	s.fight()
+	require.Zero(t, s.holds("alice", name), "Alice's opening turn still ends the renewed gust")
+	s.endings(nextTurnEnding{"alice", name, "next_turn"})
 }
 
 func TestNextTurnControlThreeRoundTimerUnchanged(t *testing.T) {

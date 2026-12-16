@@ -158,6 +158,53 @@ func (s *LandSuite) TestCountWithoutAnApplicationRecordIsRefused() {
 	s.Empty(s.scope.enc.ToData().Lapses)
 }
 
+func (s *LandSuite) TestNextTurnWaitIsSkippedWhenTheInteractionAlsoEndsIt() {
+	ctx := context.Background()
+	const member, application = "fighter", "test:blink"
+	enc := s.scope.enc
+	_, err := enc.Dissolve(&encounter.DissolveInput{Member: member})
+	s.Require().NoError(err)
+	clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: member})
+	s.Require().NoError(err)
+	s.Require().Equal(encounter.ClockWorld, clock.Kind, "the missing record must reach the world-clock arm step")
+	// Use the rules' actual attachment, wait and removal. The landing sees
+	// only the final sheets: the same shape as a giving that ends after
+	// announcing a wait, before its output can be landed.
+	compiled, err := compileGrantedStatus(encounter.StatusGrant{ID: "blink",
+		Status: json.RawMessage(`{"name":"Blink","maintenance":[{"ends_on":"next turn"}],"again":"ignored"}`),
+	})
+	s.Require().NoError(err)
+	data, err := s.mgr.sheetsFor(s.scope).load(ctx, "holder", member)
+	s.Require().NoError(err)
+	given, err := resolution.GiveStatus(ctx, &resolution.GiveStatusInput{
+		Interaction: s.mgr.resolutionInput(ctx, s.scope, resolutionAsk{Live: enc,
+			Participants: []resolution.Participant{{Character: data}}}),
+		Member: member, Library: compiled.Library, StatusID: compiled.DefinitionID,
+		SourceID: member, Source: resolution.StatusSourceRef("blink"), ApplicationID: application,
+	})
+	s.Require().NoError(err)
+	s.Require().Len(given.Resolved.DirtyCharacters, 1, "Blink attached to the rules' sheet")
+	s.Require().Len(given.Resolved.NextTurnsAwaited, 1)
+	boundary, err := resolution.NewBoundary(&resolution.BoundaryInput{Crossed: []encounter.Boundary{
+		{Kind: encounter.CombatEnded, Subject: member, Round: 1},
+		{Kind: encounter.TurnStarted, Subject: member, Round: 2},
+	}})
+	s.Require().NoError(err)
+	out, err := resolution.Resolve(ctx, s.mgr.resolutionInput(ctx, s.scope, resolutionAsk{Live: enc, Machine: boundary,
+		Participants: []resolution.Participant{{Character: given.Resolved.DirtyCharacters[0]}}}))
+	s.Require().NoError(err)
+	s.Require().Equal(given.Resolved.NextTurnsAwaited, out.NextTurnsAwaited, "the interaction announced the wait")
+	result, ok := out.Outcome.(resolution.BoundaryOutcome)
+	s.Require().True(ok)
+	s.Require().Len(result.Ended, 1, "the interaction ended Blink after announcing its wait")
+	s.Require().Len(out.DirtyCharacters, 1)
+	s.Require().Empty(out.DirtyCharacters[0].Conditions)
+	_, err = s.mgr.land(ctx, s.scope, out, &landing{Live: enc})
+	s.Require().NoError(err)
+	s.Empty(out.NextTurnsAwaited, "the wait was consumed")
+	s.Empty(enc.ToData().Lapses, "no deadline for an application already gone")
+}
+
 func (s *LandSuite) countScaleFixture() resolution.StatusRoundCountChange {
 	const application = "test:ten-round-count"
 	s.Require().NoError(s.scope.enc.ArmStatusLapse(&encounter.ArmStatusLapseInput{

@@ -22,7 +22,7 @@ KirkDiggler, 10 December 2026:
 
 > all status should have a listener for removing itself
 
-- **Holds:** A part can end the giving when its **holder**, the member whose sheet carries its record, rests or takes damage. A next-turn part can end at the holder's turn start in a fight, or on the next rise of the world clock after a fresh giving in free roam.
+- **Holds:** A part can end the giving when its **holder**, the member whose sheet carries its record, rests or takes damage. A fresh next-turn status given in a fight ends at the holder's turn start; a fresh giving in free roam arms a deadline at the next rise of the world clock.
 - **Falls short:** [Outside a fight no turn end is announced](https://github.com/KirkDiggler/rpg-project/issues/1803), so a part that asks for a save at turn end still rolls nothing there.
 
 > conditions are what we want to be a composition of effects long term.
@@ -42,7 +42,7 @@ KirkDiggler, 10 December 2026:
 | Changes and maintenance produce or configure parts; the definition library is checked. | `status/compile.go:compiler.change`, `compiler.rule`, `compiler.library`; `conditions.CompileDefinitions` |
 | `when_given` and `again` are separate from parts and are interpreted by the giving path. | `status/compile.go:CompileOutput`; `resolution/give_status.go:GiveStatus` |
 | An end-on part can end a giving when its holder rests or takes damage. | `effects/end_parts.go:bindEndOnPart`; `conditions/linked_condition.go:partEnded` |
-| In a fight a next-turn status ends at its holder's turn start, not the start of the round. | `TestNextTurnR3RoundWrapDoesNotEndBeforeHoldersTurn` |
+| A fresh next-turn status given in a fight ends at its holder's turn start, not the start of the round. | `TestNextTurnR3RoundWrapDoesNotEndBeforeHoldersTurn` |
 | Outside a fight a fresh next-turn status ends on the next rise of the world clock. | `TestNextTurnR1PlainLineEndsAtOneWait`; `TestNextTurnR2EndsOnSixthStep` |
 | A world round can end a next-turn status, but does not supply a turn-end save. | `TestNextTurnR1PlainLineEndsAtOneWait`; `TestOutsideAFightNothingAsksForTheSave`; rpg-project#1803 |
 | Blessed, Baned and Poisoned are named definitions using the same parts. | `conditions/blessed.go:blessedDescriptor`; `baned.go:banedDescriptor`; `poisoned.go:poisonedDescriptor` |
@@ -320,14 +320,17 @@ A giving that adds nothing to a sheet can still count as given, including a rest
 **Key.** Slate lines leave headers to show what follows each event or request. The turn event carries a fight round; the encounter's world clock stores the furthest world round reached. A world-round count stores a deadline, not a value that changes each round. World time advances in free roam and fights, and a rest can pass a deadline in one jump.
 
 1. [A world round is not a turn end](https://github.com/KirkDiggler/rpg-project/issues/1803). It can now end a next-turn status, but it still does not roll a save asked for at turn end.
+2. A deadline armed in free roam survives joining a running fight and can lapse at the round wrap before the holder's first turn.
 
-A held record publishes `NextTurnAwaitedEvent` on fresh attachment and each time its holder's fight ends while it still waits, not when it is restored. The event names the holder, application and part key. Resolution returns the waits in publication order on `Output.NextTurnsAwaited`, separately from round-count changes. After setting or clearing the giving's own timer, the session checks the holder's clock. On the world clock it arms one round under that application and count name; in a fight it arms nothing. If a fight ends before the holder's turn, the next world-clock rise ends the waiting status. Both a holder's turn start and the named lapse end it with `next_turn`. For a giver-kept status the session checks the giver's clock, and the one lapse ends all receiver records.
+A held record publishes `NextTurnAwaitedEvent` on fresh attachment and each time its holder's fight ends while it still waits, not when it is restored. The event names the holder, application and part key. Resolution returns the waits in publication order on `Output.NextTurnsAwaited`, separately from round-count changes. After setting or clearing the giving's own timer, the session checks the holder's clock. On the world clock it arms one round under that application and count name; in a fight it arms nothing for a newly announced wait. If the record is already gone from the saved sheet, the session skips the wait. If a fight ends before the holder's turn, the next world-clock rise ends the waiting status. Both a holder's turn start and the named lapse end it with `next_turn`. For a giver-kept status the session checks the giver's clock, and the one lapse ends all receiver records.
+
+An ordinary restart while still held clears the world deadline without reporting another wait; the mark survives a Wait and can still end on the holder's turn start.
 
 A site can give a status for a number of world rounds with `until`. A record can ask to start or scale a count; resolution passes the request to the session, which changes the encounter's timer. Scaling answers whether the count existed and what remains; halving one remaining round ends it during that giving. When a count runs out, the session hands resolution the count that expired and resolution publishes its lapse event.
 
 The round words can work together. `ends_after_given` starts a named count the first time the matching giving counts, even if it adds no attachment. `rounds_halve_when_given` halves the giving's own count, rounding down, each time the matching giving counts. The two turn forms are held back from sites.
 
-<details><summary>Proof: 33 claims</summary>
+<details><summary>Proof: 36 claims</summary>
 
 | Claim | Proof |
 |---|---|
@@ -339,8 +342,11 @@ The round words can work together. `ends_after_given` starts a named count the f
 | Resolution hands over next-turn waits in publication order on a list separate from round-count changes. | `resolution/resolve.go:resolveOn`; `TestBoundaryKeepsNextTurnWaitsInPublicationOrderEvenIfOneEnds`; `TestRoundCountAndNextTurnWaitStayOnSeparateLists`; `TestNextTurnR1PlainLineEndsAtOneWait` |
 | A fresh next-turn status in free roam ends on the next world rise: one Wait or the sixth walking step at speed 30. | `TestNextTurnR1PlainLineEndsAtOneWait`; `TestNextTurnR2EndsOnSixthStep` |
 | After the giving's own timer is set or cleared, the session arms a named one-round count only on the world clock. | `session/land.go:landNextTurnsAwaited`; `TestNextTurnR1PlainLineEndsAtOneWait`; `TestNextTurnR3RoundWrapDoesNotEndBeforeHoldersTurn`; `TestNextTurnR6GiversClockEndsEveryKeptReceiver` |
-| In a fight the round can wrap while the holder still waits; the holder's next turn ends it with `next_turn`. | `TestNextTurnR3RoundWrapDoesNotEndBeforeHoldersTurn` |
+| For a status given in a fight the round can wrap while the holder still waits; the holder's next turn ends it with `next_turn`. | `TestNextTurnR3RoundWrapDoesNotEndBeforeHoldersTurn` |
+| A late joiner can carry in a world deadline that lapses with `next_turn` at the round wrap, before their first turn. | `TestNextTurnR8LateJoinerEndsAtRoundWrapAsBuilt` |
 | A fight ending before the holder's turn leaves the status held until the next world rise, with the same reason `next_turn`. | `TestNextTurnR4FightEndsBeforeHoldersTurn` |
+| A wait for a record that the same resolution already ended lands without arming a deadline. | `TestNextTurnWaitIsSkippedWhenTheInteractionAlsoEndsIt` |
+| Restarting an ordinary held status clears its deadline without arming a replacement; a later holder turn can still end it. | `TestNextTurnR9OrdinaryRestartClearsTheWaitAsBuilt` |
 | The giver's clock sets the kept giving's one deadline; its lapse ends both receivers' records. | `TestNextTurnR6GiversClockEndsEveryKeptReceiver` |
 | A world round can end a next-turn status but does not roll a turn-end save. | `TestNextTurnR1PlainLineEndsAtOneWait`; `TestOutsideAFightNothingAsksForTheSave`; rpg-project#1803 |
 | WorldRound returns the world clock's high-water mark. | `encounter/clocks.go:WorldRound` |

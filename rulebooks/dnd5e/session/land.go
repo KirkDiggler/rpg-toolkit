@@ -252,7 +252,7 @@ func (m *Manager) land(ctx context.Context, scope *writeScope, out *resolution.O
 			return nil, unrecorded(err)
 		}
 	}
-	if err := m.landStatusRoundCounts(ctx, enc, scope, out.StatusRoundCountChanges); err != nil {
+	if err := m.landStatusRoundCounts(ctx, enc, scope, out.StatusRoundCountChanges, false); err != nil {
 		return nil, unrecorded(err)
 	}
 	out.StatusRoundCountChanges = nil // Consumed, even if this output reaches a second landing.
@@ -290,7 +290,7 @@ func statusCountMayLapse(out *resolution.Output) bool {
 }
 
 func (m *Manager) landStatusRoundCounts(
-	ctx context.Context, enc *encounter.Encounter, scope *writeScope, changes []resolution.StatusRoundCountChange,
+	ctx context.Context, enc *encounter.Encounter, scope *writeScope, changes []resolution.StatusRoundCountChange, skipGone bool,
 ) error {
 	// Reject unsupported rounding and read the arm labels before changing any
 	// timer. A scale earlier in the list may end the status that a later arm
@@ -299,6 +299,9 @@ func (m *Manager) landStatusRoundCounts(
 	for i, change := range changes {
 		if change.Rounds > 0 {
 			label, err := m.statusIDAtApplication(ctx, scope, change.Member, change.ApplicationID)
+			if skipGone && errors.Is(err, errNoStatusAtApplication) {
+				continue
+			}
 			if err != nil {
 				return statusRoundCountError(change, err)
 			}
@@ -309,6 +312,9 @@ func (m *Manager) landStatusRoundCounts(
 	}
 	for i, change := range changes {
 		if change.Rounds > 0 {
+			if labels[i] == "" { // A wait for an application that is already gone.
+				continue
+			}
 			if err := enc.ArmStatusLapse(&encounter.ArmStatusLapseInput{
 				Member: encounter.MemberID(change.Member), Status: labels[i], Application: change.ApplicationID,
 				Count: change.CountName, Rounds: change.Rounds,
@@ -329,6 +335,9 @@ func (m *Manager) landStatusRoundCounts(
 // Read the holder's clock now: a fight's end puts the holder back on the
 // world clock before the boundary resolves. A fight already has a turn start
 // for the holder; a world count could lapse before that turn comes.
+// A wait may outlive its application in the same resolution. If the record
+// is absent from the saved sheet, skip the wait without arming anything;
+// a record found without a site status origin is still a refusal.
 func (m *Manager) landNextTurnsAwaited(
 	ctx context.Context, enc *encounter.Encounter, scope *writeScope, waits []resolution.NextTurnAwaited,
 ) error {
@@ -345,7 +354,7 @@ func (m *Manager) landNextTurnsAwaited(
 			arms = append(arms, arm)
 		}
 	}
-	return m.landStatusRoundCounts(ctx, enc, scope, arms)
+	return m.landStatusRoundCounts(ctx, enc, scope, arms, true)
 }
 
 func statusRoundCountError(change resolution.StatusRoundCountChange, err error) error {

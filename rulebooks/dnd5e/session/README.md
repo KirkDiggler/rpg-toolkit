@@ -162,8 +162,8 @@ audience. `TestCoffeeRoundsWithOneLeftEndsInTheCupVerb` plays that order.
 
 The same landing takes each next-turn wait from resolution. If the holder
 is on the world clock, it arms one round for the application and count the
-rules named. It does this on a fresh giving and when the holder leaves a
-fight with the wait still active. In a fight it arms nothing: the holder's
+rules named. It does this on a fresh giving and when the holder's fight
+ends with the wait still active. In a fight it arms nothing: the holder's
 turn start ends the status instead. Both endings say `next_turn`. For a
 kept giving the wait is on the giver, and its lapse ends all the receiver
 records. A restart with the same kept receivers clears the count without
