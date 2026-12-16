@@ -1,10 +1,10 @@
 Shaken awaits its holder's next turn, and a lapse of its own count can end it instead.
 
 Alice is given Shaken.
-  Shaken: changes nothing while it is held. It ends when the holder's next turn starts. A second giving is ignored.
+  Shaken: changes nothing while it is held. It ends when the holder's next turn starts or, outside a fight, after one world round. A second giving is ignored.
   Nothing in it counts for itself.
   Alice holds:
-    Shaken: changes nothing. Ends at its holder's next turn.
+    Shaken: changes nothing. Ends when its holder's next turn starts or, outside a fight, after one world round.
   Bob holds: nothing.
 Shaken says it waits for Alice's next turn.
 World time announces the ends-0 count on Alice is up.

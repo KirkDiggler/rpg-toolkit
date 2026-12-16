@@ -87,12 +87,14 @@ also a standalone part:
 | `seen_as` | Query-only | Yes | Says how the holder is seen: what its body does (`does`, an `activities` id, one at a time) or what is drawn on it (`drawn`, a `visuals` id, stacking); the shape of the id only, no list; no amount, no guard |
 | `cannot` | Query-only | Yes | Takes away what the holder may do while held: a nonempty, known, unique `what` list (`move`, `act`, `notice` and `speak`); no amount, no guard |
 
-For `end_on` with `turn_start`, the held record publishes `NextTurnAwaitedEvent`
-on fresh attachment and when its holder's fight ends while it is active. A
-lapse must match the holder, application and part key. This module does not arm
-the count; the layer above must arm one world round only for a holder outside a
-fight. Until that layer reads the event, the status still waits for a turn as
-before.
+For `end_on` with `turn_start`, the held record reports its wait on fresh
+attachment or when its holder's fight ends, and the session arms one world
+round when the holder is outside a fight. The holder's turn start or the lapse
+matching its holder, application, and part key ends the status, whichever comes
+first.
+[Two limits remain](https://github.com/KirkDiggler/rpg-project/issues/1803): a
+holder who joins a fight after receiving the status outside can lose it at the
+top of the round, and a status that starts over while held waits for a fight.
 
 Attack advantage uses `on: attack` and an explicit `side: by_holder` or
 `side: against_holder`. Against-holder execution requires the local attachment's
