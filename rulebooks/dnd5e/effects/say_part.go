@@ -317,7 +317,7 @@ var endOnWords = map[machine.Beat]string{
 	BeatCombatStart:    "when a fight starts",
 	BeatRelocated:      "when its holder is moved to another place",
 	BeatRunEnd:         "when the run ends",
-	BeatTurnStart:      "at its holder's next turn",
+	BeatTurnStart:      "when its holder's next turn starts or, outside a fight, after one world round",
 	BeatDroppedToZero:  "when its holder drops to zero hit points",
 	BeatDamageReceived: "when its holder takes damage",
 }

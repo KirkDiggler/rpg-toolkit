@@ -18,11 +18,11 @@ The bench asks Alice's sheet.
 The bench asks Bob's sheet.
   Bob cannot move, act, notice or speak: Asleep.
 Alice is given Shaken.
-  Shaken: changes nothing while it is held. It ends when the holder's next turn starts. A second giving is ignored.
+  Shaken: changes nothing while it is held. It ends when the holder's next turn starts or, outside a fight, after one world round. A second giving is ignored.
   Nothing in it counts for itself.
   Asleep ends on Alice: its holder was given shaken.
   Alice holds:
-    Shaken: changes nothing. Ends at its holder's next turn.
+    Shaken: changes nothing. Ends when its holder's next turn starts or, outside a fight, after one world round.
   Bob holds:
     Asleep: cannot move by its own will and cannot act and notices nothing and cannot speak. Ends at a rest, or when its holder takes damage, or when its holder is given shaken.
 The bench asks Alice's sheet.
@@ -33,7 +33,7 @@ Bob takes 3 damage.
   (The bench says: Bob has 17 hit points left.)
   Asleep ends on Bob: damaged.
   Alice holds:
-    Shaken: changes nothing. Ends at its holder's next turn.
+    Shaken: changes nothing. Ends when its holder's next turn starts or, outside a fight, after one world round.
   Bob holds: nothing.
 The bench asks Bob's sheet.
   Bob can move, act, notice and speak.

@@ -93,12 +93,13 @@ statuses:
 | `ends_when_given: shaken` | an `end_when_given` part: it ends when its holder is given a status or condition whose id is `shaken` |
 | `ends_on: next turn` (Shaken) | an `end_on` part that ends on its holder's next turn start or on a lapse for the part's own named count |
 
-A next-turn part reports its wait on fresh attachment and when its holder's
-fight ends. The layer above the rules must arm one world round under the part's
-name only for a holder outside a fight. Until that layer reads
-`NextTurnAwaitedEvent`, play is unchanged: outside a fight the status still waits
-for its holder's turn. See [Shaken's named lapse](testdata/stories/next_turn_awaits_its_own_count.txt)
-for the rules-level behavior when world time supplies the lapse.
+In a fight, the status ends when the holder's next turn starts. Outside a
+fight, the session starts a one-round count on a fresh giving or when the
+holder's fight ends before their turn, so the next rise of the world clock ends
+it (see [Shaken's named lapse](testdata/stories/next_turn_awaits_its_own_count.txt)).
+[Two limits remain](https://github.com/KirkDiggler/rpg-project/issues/1803): a
+holder who joins a fight after receiving the status outside can lose it at the
+top of the round, and a status that starts over while held waits for a fight.
 
 Shaken has a name and an end and no changes. A status like that is a **mark**: it
 is held, it changes nothing, and it can still be waited for by another status.
