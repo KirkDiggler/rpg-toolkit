@@ -136,31 +136,42 @@ func (s *LootPlacedThingSuite) reload(enc *encounter.Encounter) *encounter.Encou
 	return out
 }
 
-// floorFor is every footprint on one member's own atlas, by id.
-func (s *LootPlacedThingSuite) floorFor(enc *encounter.Encounter, member encounter.MemberID) []encounter.PropID {
-	atlas, err := enc.AtlasFor(member)
-	s.Require().NoError(err)
-	out := make([]encounter.PropID, 0, len(atlas.Placed))
-	for _, p := range atlas.Placed {
-		out = append(out, p.ID)
-	}
+func (s *LootPlacedThingSuite) requireCurrentPlacement(enc *encounter.Encounter, member encounter.MemberID, id encounter.PropID) {
+	s.T().Helper()
+	sightings := sightingsByPlacedID(s.T(), enc, member)
+	s.Require().Contains(sightings, id)
+	s.Require().False(sightings[id].ObservedEmpty)
+	s.Require().NotEmpty(sightings[id].CurrentVia)
+}
 
-	return out
+func (s *LootPlacedThingSuite) requireObservedEmpty(enc *encounter.Encounter, member encounter.MemberID, id encounter.PropID) {
+	s.T().Helper()
+	sightings := sightingsByPlacedID(s.T(), enc, member)
+	s.Require().Contains(sightings, id)
+	s.Require().True(sightings[id].ObservedEmpty)
+}
+
+func (s *LootPlacedThingSuite) requireGone(enc *encounter.Encounter, id encounter.PropID) {
+	s.T().Helper()
+	atlas, err := enc.Atlas()
+	s.Require().NoError(err)
+	s.Require().NotContains(placedByID(atlas), id, "the placement is off the floor for everyone")
 }
 
 // (1) The positive: an adjacent member who can see it takes the thing.
 func (s *LootPlacedThingSuite) TestAnAdjacentMemberLootsAPlacedRulebookItem() {
 	enc := s.open()
 	s.Require().Equal(float64(1), enc.Distance(cellAt(2, 2), cellAt(3, 2)), "alice stands beside the sword")
-	s.Require().Contains(s.floorFor(enc, bella), theLongsword, "bella sees it on the floor first")
+	s.requireCurrentPlacement(enc, bella, theLongsword)
 
 	out, err := enc.Loot(&encounter.LootInput{Member: alice, Target: theLongsword})
 	s.Require().NoError(err)
 	s.Require().Len(out.Items, 1)
 	s.Equal(encounter.TakenItem{Member: alice, Grant: longswordGrant}, out.Items[0])
 
-	s.NotContains(s.floorFor(enc, bella), theLongsword, "the thing is gone for a second member")
-	s.NotContains(s.floorFor(enc, alice), theLongsword)
+	s.requireObservedEmpty(enc, bella, theLongsword)
+	s.requireObservedEmpty(enc, alice, theLongsword)
+	s.requireGone(enc, theLongsword)
 	held, err := enc.HeldProps(&encounter.ViewInput{Member: alice})
 	s.Require().NoError(err)
 	s.Empty(held, "and nobody carries it: it is no holding")
@@ -218,7 +229,7 @@ func (s *LootPlacedThingSuite) TestAMemberOutOfReachIsRefused() {
 
 	_, err := enc.Loot(&encounter.LootInput{Member: bella, Target: theLongsword})
 	s.Require().ErrorIs(err, encounter.ErrOutOfRange)
-	s.Contains(s.floorFor(enc, alice), theLongsword, "a refusal changes nothing")
+	s.requireCurrentPlacement(enc, alice, theLongsword) // A refusal changes nothing.
 
 	_, err = enc.Loot(&encounter.LootInput{Member: alice, Target: theLongsword})
 	s.Require().NoError(err, "the same thing is taken by the one beside it: the refusal was about reach")
@@ -252,7 +263,9 @@ func (s *LootPlacedThingSuite) TestAPropThatIsNoItemIsRefusedByName() {
 	enc := s.open()
 	_, err := enc.Loot(&encounter.LootInput{Member: alice, Target: theVase, Range: 9})
 	s.Require().ErrorIs(err, encounter.ErrNotAnItem)
-	s.Contains(s.floorFor(enc, alice), theVase, "and it is still on the floor")
+	atlas, err := enc.AtlasFor(alice)
+	s.Require().NoError(err)
+	s.Contains(placedByID(atlas), theVase, "fixed scenery is still on the floor")
 }
 
 // (3) Save, restore and departure.
@@ -262,7 +275,8 @@ func (s *LootPlacedThingSuite) TestALootedThingStaysGoneAcrossASaveAndNobodyCarr
 	s.Require().NoError(err)
 
 	back := s.reload(enc)
-	s.NotContains(s.floorFor(back, bella), theLongsword, "the loaded run still has it off the floor")
+	s.requireObservedEmpty(back, bella, theLongsword)
+	s.requireGone(back, theLongsword)
 	held, err := back.HeldProps(&encounter.ViewInput{Member: alice})
 	s.Require().NoError(err)
 	s.Empty(held)
@@ -286,7 +300,8 @@ func (s *LootPlacedThingSuite) TestTheLooterLeavingDropsNothing() {
 	s.Require().NoError(err)
 
 	s.Empty(beatsOfKindFor(s.T(), enc, bella, encounter.BeatDropped), "nothing was carried, so nothing is put down")
-	s.NotContains(s.floorFor(enc, bella), theLongsword, "and it did not come back to the floor")
+	s.requireObservedEmpty(enc, bella, theLongsword)
+	s.requireGone(enc, theLongsword)
 }
 
 // (4) A body's loot hands nothing of a looted thing on.
@@ -415,7 +430,7 @@ func (s *LootPlacedThingSuite) TestAPlacedThingCannotBeLootedOffTurn() {
 	_, err = enc.Loot(&encounter.LootInput{Member: waiting, Target: theLongsword, Range: 99})
 	s.Require().ErrorIs(err, encounter.ErrNotActive)
 	s.Contains(err.Error(), "loot:")
-	s.Contains(s.floorFor(enc, active), theLongsword, "and the thing is still there")
+	s.requireCurrentPlacement(enc, active, theLongsword)
 	_, err = enc.Loot(&encounter.LootInput{Member: active, Target: theLongsword, Range: 99})
 	s.Require().NoError(err, "on their own turn the same loot is taken")
 }
@@ -425,5 +440,5 @@ func (s *LootPlacedThingSuite) TestATargetThatIsAMemberAndAPropTakesTheBodyPath(
 	enc := s.open()
 	_, err := enc.Loot(&encounter.LootInput{Member: alice, Target: bella, Range: 99})
 	s.Require().ErrorIs(err, encounter.ErrNotDown, "bella is standing: this is the body's refusal")
-	s.Contains(s.floorFor(enc, alice), string(bella), "and the prop that shares the id was not taken")
+	s.requireCurrentPlacement(enc, alice, string(bella)) // The prop sharing the ID was not taken.
 }

@@ -67,6 +67,20 @@ still compiles. Without `ItemNames`, a placed item must be custom.
 A host can use `ItemGrant.Ref()` to distinguish a rulebook item from a custom
 one without looking inside the grant's authored block.
 
+## What a viewer sees of a placed item
+
+`Encounter.AtlasFor` shows fixed placements as layout. Holdable things and
+placements bound with `item:` are instead read through `Encounter.PropSightings`:
+current while seen, remembered at their last seen placement otherwise. A
+placed item reports `Lootable: true` and `Holdable: false`. The flag says Loot
+can be tried, not that it will succeed, and discloses no item ref, name, or count.
+Fixed placements report both flags false; holdable placements are not lootable.
+
+After a loot, a viewer who sees the former placement empty gets an
+`ObservedEmpty` sighting. A viewer away from it keeps the remembered shape
+until they see the space empty. `Encounter.Atlas` is the truth read: it lists
+an item as lootable while it stands and omits it once taken.
+
 ## Writing a site's status
 
 Under `statuses:`, each status has an id and a `name`. A status that holds
