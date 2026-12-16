@@ -884,7 +884,7 @@ func (s *ConcealSuite) TestUnlockPicksTheRouteAndReportsItsDC() {
 				Edges: []encounter.DoorEdge{{From: cell(5, 0), To: cell(6, 0)}},
 				State: encounter.DoorIsLocked(encounter.Lock{Approaches: []encounter.CheckApproach{
 					{Ability: "str", DC: 12},
-					{Ability: "dex", Tool: "dnd5e:item:thieves-tools", DC: 14},
+					{Ability: "dex", Tool: "thieves-tools", DC: 14},
 				}}),
 			}},
 		},

@@ -17,6 +17,7 @@ package session
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -304,12 +305,15 @@ type UnlockOutput struct {
 // outcome, not an error: the door is unchanged, the attempt is narrated, and
 // the caller may try again.
 //
-// A ROLLED WAY MAY NEED A THING CARRIED (rpg-project#1813): after the key step
-// and before any die, the scene is asked which of the lock's rolled ways are
-// open to Member ([encounter.Encounter.LockWaysFor]); only those are handed to
-// the rules. A lock whose every rolled way is shut for want of a thing refuses
-// with ErrLockNeedsThing and the sentence `picking the lock on "door" needs
-// the Lockpicks`, before a die is staged and with nothing written.
+// A ROLLED WAY MAY ASK FOR A TOOL (rpg-project#1823): after the key step and
+// before any die, a PLAYER's sheet is read once and only the rolled ways that
+// name no tool, or whose tool the sheet holds, are handed to the rules (a
+// custom item of the site by the stamp it was copied with, a rulebook tool by
+// its catalogue row). A lock with rolled ways, none of them open, refuses with
+// ErrLockNeedsTool and the sentence `picking the lock on "door" needs Thieves'
+// Tools`, before a die is staged and with nothing written. A member who is no
+// player (a creature has no sheet) is not judged. Owning the tool opens the
+// way and changes no number.
 //
 // A DOOR A POST HOLDS against Member is answered by its holder, not its lock
 // (rpg-project#842): no die is thrown and no Guidance pause is posed, the
@@ -406,20 +410,9 @@ func (m *Manager) Unlock(ctx context.Context, in *UnlockInput) (*UnlockOutput, e
 	var calculation *encounter.RollCalculation
 	beaten, total := false, 0
 	if locked && !held {
-		// A ROLLED WAY MAY NEED A THING CARRIED (rpg-project#1813): the scene says
-		// which ways are open to this member ([encounter.Encounter.LockWaysFor]),
-		// before any die is staged. A lock with rolled ways, all shut for want of a
-		// thing, refuses here, naming what is missing; otherwise the rules are
-		// handed the open ways only.
-		ways := lock.Checks()
-		if open, known := scope.enc.LockWaysFor(encounter.MemberID(in.Member), encounter.DoorID(in.Door)); known {
-			if len(open.Open) == 0 && len(open.Missing) > 0 {
-				return nil, fmt.Errorf("unlock: %w", &weighedError{
-					sentence: lockNeedsSentence(in.Door, open.Missing),
-					is:       ErrLockNeedsThing,
-				})
-			}
-			ways = open.Open
+		ways, err := m.waysOpenToMember(ctx, scope, in, lock.Checks())
+		if err != nil {
+			return nil, err
 		}
 		if err := m.stageCheck(ctx, scope, "member", in.Member); err != nil {
 			return nil, fmt.Errorf("unlock: %w", err)
@@ -590,7 +583,7 @@ func projectDoor(d encounter.Door) Door {
 // projectApproach is the one translation of an authored check route (S2: the
 // composition's type becomes this package's).
 func projectApproach(a encounter.CheckApproach) DoorApproach {
-	return DoorApproach{Ability: a.Ability, Tool: a.Tool, DC: a.DC, Key: a.Key, Needs: a.Needs}
+	return DoorApproach{Ability: a.Ability, Tool: a.Tool, DC: a.DC, Key: a.Key}
 }
 
 // DoorRefusal is a door verb refused because a post holds the door against
@@ -616,19 +609,91 @@ func projectRefusal(r *encounter.DoorRefusal) *DoorRefusal {
 	return &DoorRefusal{Holder: string(r.Holder), Reason: r.Reason}
 }
 
-// lockNeedsSentence is the words of an ErrLockNeedsThing refusal: the things
-// that would open the lock's shut rolled ways, each by its label or, with none,
-// its id, joined with " or " in the order written.
-func lockNeedsSentence(door string, missing []encounter.HeldKey) string {
-	names := make([]string, 0, len(missing))
-	for _, thing := range missing {
-		name := thing.Label
-		if name == "" {
-			name = thing.Key
-		}
-		names = append(names, name)
+// waysOpenToMember is the lock's rolled ways that member may try
+// (rpg-project#1823): the ways that name no tool, and the ways whose tool the
+// member's sheet holds. THE ONE SHEET READ OF THE VERB, taken only when a way
+// names a tool and the member is a player; never for an offer, a read, a
+// preview or the roster. A lock with rolled ways, none of them open, refuses
+// with ErrLockNeedsTool before any die is staged.
+func (m *Manager) waysOpenToMember(
+	ctx context.Context, scope *writeScope, in *UnlockInput, ways []encounter.CheckApproach,
+) ([]encounter.CheckApproach, error) {
+	asksForATool := false
+	for _, way := range ways {
+		asksForATool = asksForATool || way.Tool != ""
 	}
-	return fmt.Sprintf("picking the lock on %q needs the %s", door, strings.Join(names, " or "))
+	if !asksForATool || !isPlayerMember(scope.enc, in.Member) {
+		return ways, nil
+	}
+	holder, err := readMemberSheet(ctx, m.sheetsFor(scope), scope.enc, in.Member)
+	if err != nil {
+		return nil, fmt.Errorf("unlock: %w", err)
+	}
+	var open []encounter.CheckApproach
+	var asked []string
+	for _, way := range ways {
+		if way.Tool == "" {
+			open = append(open, way)
+			continue
+		}
+		held, err := holder.holdsAuthored(scope.data.Dungeon, way.Tool)
+		if err == nil && !held {
+			held, err = holder.holdsRulebookTool(way.Tool)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("unlock: %w", err)
+		}
+		if held {
+			open = append(open, way)
+			continue
+		}
+		asked = append(asked, way.Tool)
+	}
+	if len(open) == 0 && len(ways) > 0 {
+		return nil, fmt.Errorf("unlock: %w", &weighedError{
+			sentence: lockNeedsToolSentence(in.Door, asked, toolNamesOf(scope.enc)),
+			is:       ErrLockNeedsTool,
+		})
+	}
+
+	return open, nil
+}
+
+// toolNamesOf is the name each tool a lock may ask for is told by: the rulebook's
+// tools ([ToolNames]), and over them the site's own custom items by the name
+// their author gave, found wherever the run carries one. Read only to word a
+// refusal.
+func toolNamesOf(enc *encounter.Encounter) map[string]string {
+	names := ToolNames()
+	data := enc.ToData()
+	walkValue(reflect.ValueOf(&data), reflect.TypeOf(encounter.ItemGrant{}), func(v reflect.Value) {
+		if grant := v.Interface().(encounter.ItemGrant); grant.Name != "" {
+			names[grant.ID] = grant.Name
+		}
+	})
+
+	return names
+}
+
+// lockNeedsToolSentence is the words of an ErrLockNeedsTool refusal: each
+// distinct tool the shut ways ask for, by the name names gives it or, with
+// none, its id, joined with " or " in the order written.
+func lockNeedsToolSentence(door string, tools []string, names map[string]string) string {
+	said := make([]string, 0, len(tools))
+	seen := map[string]bool{}
+	for _, tool := range tools {
+		if seen[tool] {
+			continue
+		}
+		seen[tool] = true
+		name := names[tool]
+		if name == "" {
+			name = tool
+		}
+		said = append(said, name)
+	}
+
+	return fmt.Sprintf("picking the lock on %q needs %s", door, strings.Join(said, " or "))
 }
 
 // refuseHeldDoor asks the composition whether a post holds door against
