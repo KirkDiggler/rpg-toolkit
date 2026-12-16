@@ -635,6 +635,13 @@ var (
 	// follow, applied to a fact with only one honest zero value.
 	ErrNotHoldable = errors.New("encounter: prop is not holdable")
 
+	// ErrNotAnItem is a placed prop that is no item, reached by
+	// [Encounter.Loot]: a thing the member can see and that nobody wrote as
+	// something to be taken. An ORDINARY refusal, as [ErrNotHoldable] is for
+	// [Encounter.Hold] and for its reason: it is asked only of a prop the
+	// looter can see, so there is no secret in the answer.
+	ErrNotAnItem = errors.New("encounter: prop is not an item")
+
 	// ErrAlreadyHeld is a prop that has already left the floor. Somebody is
 	// carrying it, or carried it out; either way it is not there to pick up.
 	ErrAlreadyHeld = errors.New("encounter: prop is already held")

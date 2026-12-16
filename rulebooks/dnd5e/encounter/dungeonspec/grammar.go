@@ -404,6 +404,9 @@ type grammar struct {
 	// tools is the rulebook's tools a rolled way's `tool:` may also name
 	// (rpg-project#1821). nil judges nothing.
 	tools ToolNames
+	// itemNames is the rulebook's items a prop's `item:` may also name
+	// (rpg-project#1825). nil knows none.
+	itemNames ItemNames
 	// itemIDs is what a row's `give: { item: }` may name (rpg-project#1451):
 	// the site's declared custom items. Nil is none declared.
 	itemIDs map[string]bool
@@ -1579,35 +1582,23 @@ func (g *grammar) approaches(path, none string, check CheckSpec, keyAllowed bool
 // errKeyOnALockOnly is the refusal of a key way anywhere but a door's lock.
 const errKeyOnALockOnly = "a key is a way through a door's lock only: a line's check and a concealment's checks take rolls"
 
-// toolWord judges the tool a rolled way names (rpg-project#1821): an item this
-// site declares under customItems, or a tool of the rulebook by its own id.
-// With no rulebook names handed in nothing is judged, as before. A name that is
-// both is ambiguous, as a record that is also a prop is for `holds`.
+// toolWord judges the tool a rolled way names: a dnd5e:tools ref or a plain
+// id under customItems. Nil tool names skip the ref lookup, not the grammar.
 func (g *grammar) toolWord(at, id string) {
-	if g.tools == nil {
+	ref, err := core.ParseString(id)
+	if err != nil {
+		if !g.itemIDs[id] {
+			g.fail(at, "%q: a tool is a rulebook tool written dnd5e:tools:<id>, or an item this site declares under customItems", id)
+		}
 		return
 	}
-	_, ofRulebook := g.tools[id]
-	switch {
-	case ofRulebook && g.itemIDs[id]:
-		g.fail(at, "%q is both a tool of the rulebook and an item this site declares under customItems: "+
-			"rename the item, so a tool names one thing", id)
-	case ofRulebook || g.itemIDs[id]:
-	default:
-		g.fail(at, "%q is neither a tool of the rulebook nor an item this site declares: write a tool of the rulebook "+
-			"by its id (%s), or an item this site declares under customItems (%s)",
-			id, sortedList(g.tools), sortedList(g.itemIDs))
+	if ref.Module != moduleDND5e || ref.Type != typeTools {
+		g.fail(at, "%q is not a dnd5e tools ref: write dnd5e:tools:<id>", id)
+		return
 	}
-}
-
-// sortedList is the ids of a map in order, comma separated, or "the site
-// declares none" when it holds none.
-func sortedList[V any](ids map[string]V) string {
-	if len(ids) == 0 {
-		return "none"
+	if _, known := g.tools[id]; g.tools != nil && !known {
+		g.fail(at, "%q is not a known rulebook tool: write a dnd5e:tools:<id> from the rulebook", id)
 	}
-
-	return strings.Join(sortedKeys(ids), ", ")
 }
 
 // keyWay judges one key way of a list at its path: only a lock lists one, it

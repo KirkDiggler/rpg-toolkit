@@ -6,8 +6,8 @@ package dungeonspec_test
 // lock_tool_test.go is TOOL IS THE WORD (rpg-project#1821, story #1531), the
 // compiler's half: a rolled way's `tool:` is judged where the lock is
 // compiled. It names an item this site declares under `customItems`, or a tool
-// of the rulebook by its own id when the host hands the rulebook's tool names
-// in ([dungeonspec.ToolNames]); with none handed in nothing is judged. The
+// of the rulebook by full ref. [dungeonspec.ToolNames] checks that the ref is
+// known when the host hands in names. The
 // word `needs:` (rpg-project#1812) was withdrawn: it is an unknown key. Played
 // on lock_keys_test.go's small site.
 
@@ -21,7 +21,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
 )
 
-var rulebookTools = dungeonspec.ToolNames{"thieves-tools": "Thieves' Tools", "smiths-tools": "Smith's Tools"}
+var rulebookTools = dungeonspec.ToolNames{"dnd5e:tools:thieves-tools": "Thieves' Tools", "dnd5e:tools:masterwork-picks": "Rulebook picks"}
 
 // withMasterworkPicks declares one custom item beside the site's own.
 func withMasterworkPicks(source string) string {
@@ -50,23 +50,34 @@ func toolLockOf(t *testing.T, source string, tools dungeonspec.ToolNames) encoun
 	return encounter.Lock{}
 }
 
-// Test 1: a tool of the rulebook, by its own id, compiles and lowers.
-func TestToolIsTheWord_ARulebookToolByItsIdCompiles(t *testing.T) {
-	lock := toolLockOf(t, gateLocked(t, "[{ ability: dex, tool: thieves-tools, dc: 13 }]"), rulebookTools)
+// The full ref lowers unchanged; the same tool's bare id is not an alias.
+func TestToolIsTheWord_ARulebookToolRequiresItsFullRef(t *testing.T) {
+	const ref = "dnd5e:tools:thieves-tools"
+	names := dungeonspec.ToolNames{ref: "Thieves' Tools"}
+	lock := toolLockOf(t, gateLocked(t, "[{ ability: dex, tool: "+ref+", dc: 13 }]"), names)
+	require.Equal(t, []encounter.CheckApproach{{Ability: "dex", Tool: ref, DC: 13}}, lock.Approaches)
 
-	require.Equal(t, []encounter.CheckApproach{{Ability: "dex", Tool: "thieves-tools", DC: 13}}, lock.Approaches)
-}
-
-// Test 2: a name that is no tool and no item is refused at its path, in words
-// that say what to write. Positive first: test 1 shows the same lock compiling.
-func TestToolIsTheWord_AnythingElseIsRefusedByName(t *testing.T) {
-	_, err := toolLoad(gateLocked(t, "[{ ability: dex, tool: lockpiks, dc: 13 }]"), rulebookTools)
+	_, err := toolLoad(gateLocked(t, "[{ ability: dex, tool: thieves-tools, dc: 13 }]"), names)
 	var verr *dungeonspec.ValidationError
 	require.ErrorAs(t, err, &verr)
-
 	requireExactDefect(t, verr.Errors, lockAt+"[0].tool",
-		`"lockpiks" is neither a tool of the rulebook nor an item this site declares: write a tool of the rulebook by its id `+
-			`(smiths-tools, thieves-tools), or an item this site declares under customItems (toy-soldier)`)
+		`"thieves-tools": a tool is a rulebook tool written dnd5e:tools:<id>, or an item this site declares under customItems`)
+}
+
+func TestToolIsTheWord_WrongOrUnknownRefsAreRefusedAtTheTool(t *testing.T) {
+	for _, tc := range []struct{ ref, message string }{
+		{"dnd5e:weapons:longsword", `"dnd5e:weapons:longsword" is not a dnd5e tools ref: write dnd5e:tools:<id>`},
+		{"other:tools:thieves-tools", `"other:tools:thieves-tools" is not a dnd5e tools ref: write dnd5e:tools:<id>`},
+		{"dnd5e:tools:lockpiks", `"dnd5e:tools:lockpiks" is not a known rulebook tool: write a dnd5e:tools:<id> from the rulebook`},
+	} {
+		t.Run(tc.ref, func(t *testing.T) {
+			_, err := toolLoad(gateLocked(t, "[{ ability: dex, tool: "+tc.ref+", dc: 13 }]"),
+				dungeonspec.ToolNames{"dnd5e:tools:thieves-tools": "Thieves' Tools"})
+			var verr *dungeonspec.ValidationError
+			require.ErrorAs(t, err, &verr)
+			requireExactDefect(t, verr.Errors, lockAt+"[0].tool", tc.message)
+		})
+	}
 }
 
 // Test 3: an item the site declares is a tool, with or without the rulebook's names.
@@ -78,23 +89,11 @@ func TestToolIsTheWord_ADeclaredItemIsATool(t *testing.T) {
 	require.Equal(t, want, toolLockOf(t, withMasterworkPicks(source), nil).Approaches, "no names handed in")
 }
 
-// A name that is both a declared item and a tool of the rulebook is ambiguous.
-func TestToolIsTheWord_ABothNameIsAmbiguous(t *testing.T) {
-	source := gateLocked(t, "[{ ability: dex, tool: masterwork-picks, dc: 13 }]")
-	_, err := toolLoad(withMasterworkPicks(source), dungeonspec.ToolNames{"masterwork-picks": "Masterwork Picks"})
-	var verr *dungeonspec.ValidationError
-	require.ErrorAs(t, err, &verr)
+// With no names handed in, a well-formed tool ref is accepted unchanged.
+func TestToolIsTheWord_WithNoNamesTheRefIsNotLookedUp(t *testing.T) {
+	lock := toolLockOf(t, gateLocked(t, "[{ ability: dex, tool: dnd5e:tools:anything, dc: 13 }]"), nil)
 
-	requireExactDefect(t, verr.Errors, lockAt+"[0].tool",
-		`"masterwork-picks" is both a tool of the rulebook and an item this site declares under customItems: `+
-			`rename the item, so a tool names one thing`)
-}
-
-// Test 4: with no names handed in nothing is judged: today's behaviour, pinned.
-func TestToolIsTheWord_WithNoNamesNothingIsJudged(t *testing.T) {
-	lock := toolLockOf(t, gateLocked(t, "[{ ability: dex, tool: anything, dc: 13 }]"), nil)
-
-	require.Equal(t, []encounter.CheckApproach{{Ability: "dex", Tool: "anything", DC: 13}}, lock.Approaches)
+	require.Equal(t, []encounter.CheckApproach{{Ability: "dex", Tool: "dnd5e:tools:anything", DC: 13}}, lock.Approaches)
 }
 
 // Test 5: `needs:` was withdrawn, so it is an unknown key on a way like any other.

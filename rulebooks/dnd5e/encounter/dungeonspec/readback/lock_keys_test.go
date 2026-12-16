@@ -40,9 +40,9 @@ func theGatesWords(t *testing.T, ways string) string {
 
 // Test 8: a check and a key.
 func TestALockOpensToAKey_TheReadBackSaysTheKeyBesideTheCheck(t *testing.T) {
-	said := theGatesWords(t, "[{ ability: dex, tool: 'thieves-tools', dc: 13 }, { key: brass-key }]")
+	said := theGatesWords(t, "[{ ability: dex, tool: 'dnd5e:tools:thieves-tools', dc: 13 }, { key: brass-key }]")
 
-	require.Contains(t, said, "opening it takes Dexterity with `thieves-tools` against DC 13, "+
+	require.Contains(t, said, "opening it takes Dexterity with `dnd5e:tools:thieves-tools` against DC 13, "+
 		"or holding the key `brass-key` (Brass key): whoever holds it opens the door with no roll")
 }
 

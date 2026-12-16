@@ -550,7 +550,7 @@ func TestATypoInsideTheNewKeysIsNamedAtItsV4Path(t *testing.T) {
 			name:    "inside a prop's orders",
 			room:    "    propBindings:\n      table: { holdabel: true }",
 			path:    "room.room.propBindings.table.holdabel",
-			message: `"holdabel" is not a key this build reads: they are arrives, holdable, holds, item, options`,
+			message: `"holdabel" is not a key this build reads: they are arrives, count, holdable, holds, item, options`,
 		},
 		{
 			// A PREDICATE READS ITSELF BY HAND, so the list is omitted rather

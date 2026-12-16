@@ -102,7 +102,7 @@ func causesOf(enc *encounter.Encounter, fact encounter.FactID) []string {
 }
 
 var (
-	doorFactPick  = encounter.CheckApproach{Ability: "dex", Tool: "thieves-tools", DC: 13}
+	doorFactPick  = encounter.CheckApproach{Ability: "dex", Tool: "dnd5e:tools:thieves-tools", DC: 13}
 	doorFactForce = encounter.CheckApproach{Ability: "str", DC: 15}
 	doorFactLock  = encounter.DoorIsLocked(encounter.Lock{Approaches: []encounter.CheckApproach{doorFactPick, doorFactForce}})
 )

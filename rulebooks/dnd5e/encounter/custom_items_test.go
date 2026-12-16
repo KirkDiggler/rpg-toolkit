@@ -271,7 +271,7 @@ func TestCustomItems_NothingInARunUsesThem(t *testing.T) {
 	c := cloakCompiled(t)
 	lieutenant := encounter.MemberID(c.Monsters[0].MemberID)
 
-	run := func(equipped bool) (hold string, story, state []byte) {
+	run := func(equipped bool) (hold string, story, state []byte, sweeps map[encounter.MemberID]string) {
 		cc := cloakCompiled(t)
 		if !equipped {
 			for i := range cc.Field.Placed {
@@ -300,6 +300,18 @@ func TestCustomItems_NothingInARunUsesThem(t *testing.T) {
 		// The two sites differ by the item the prop is, and by nothing else: so the
 		// site's hash differs, and the one beat that names it (the scene's content).
 		data.SiteHash = ""
+		// ONE TERM OF THE SIGHT SWEEP KEY DIFFERS, and it cannot be subtracted: an
+		// item prop is now one the sweep re-reads off the journal, because Loot can
+		// take it off the floor (rpg-project#1825), so each observer's key gains
+		// `|placed:<id>=<on the floor>@<origin>` — but a key is a SHA-256 of the
+		// whole opacity string, so the term cannot be removed from the saved hash.
+		// Everything else is compared: the same observers are keyed, and below
+		// each observer's key differs between the two sites (the term is there).
+		sweeps = data.SightSweeps
+		data.SightSweeps = map[encounter.MemberID]string{}
+		for id := range sweeps {
+			data.SightSweeps[id] = "keyed"
+		}
 		kept := data.Log.Entries[:0:0]
 		for _, entry := range data.Log.Entries {
 			if !strings.Contains(string(entry.Payload), "site_hash") {
@@ -309,15 +321,20 @@ func TestCustomItems_NothingInARunUsesThem(t *testing.T) {
 		require.Len(t, kept, len(data.Log.Entries)-1, "exactly one beat names the site's hash")
 		data.Log.Entries = kept
 		state = mustJSON(t, data)
-		return hold, story, state
+		return hold, story, state, sweeps
 	}
 
-	holdWith, storyWith, stateWith := run(true)
-	holdWithout, storyWithout, stateWithout := run(false)
+	holdWith, storyWith, stateWith, sweepsWith := run(true)
+	holdWithout, storyWithout, stateWithout, sweepsWithout := run(false)
 	require.Equal(t, holdWithout, holdWith, "holding the prop: the same answer")
 	require.Equal(t, string(storyWithout), string(storyWith), "the same beats")
 	require.Equal(t, string(stateWithout), string(stateWith), "the same encounter, the new facts aside")
 	require.Contains(t, holdWith, "|", "the hold was asked, and answered")
+	require.NotEmpty(t, sweepsWith)
+	for id, key := range sweepsWith {
+		require.Contains(t, sweepsWithout, id, "the same observers are keyed")
+		require.NotEqual(t, sweepsWithout[id], key, "and the item prop's term is in %s's key", id)
+	}
 }
 
 func errTextOrOK(err error) string {

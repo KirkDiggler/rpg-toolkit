@@ -173,6 +173,7 @@ func DecodeSingleRoom(in SingleRoomDecodeInput) (*SingleRoomDecodeResult, error)
 	// hands back each list as written.
 	spec.conditions = in.Conditions
 	spec.tools = in.Tools
+	spec.itemNames = in.ItemNames
 	_, errs := validateSingleRoom(withOwnLines(&spec))
 	errs = append(errs, sourceShapeErrors(&root)...)
 	if len(errs) > 0 {
@@ -1004,8 +1005,6 @@ func stringListShape(n *yaml.Node, p string, add errSink) {
 
 // The template vocabulary this package can check without the rulebook.
 const (
-	typeArmor = "armor"
-
 	minAbilityScore = 1
 	maxAbilityScore = 30
 

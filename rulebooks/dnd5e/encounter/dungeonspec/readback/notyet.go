@@ -33,7 +33,7 @@ var saidKeys = map[string][]string{
 	"monsterBinding":     {"faction", "options", "behaviors", "behaviorState", "blockingStates", "posts", "holds", "equipment", "arrives", "temper"},
 	"faction":            {"id", "mind", "temper", "options"},
 	"disposition":        {"between", "stance", "until"},
-	"propBinding":        {"holdable", "holds", "item", "options", "arrives"},
+	"propBinding":        {"holdable", "holds", "item", "count", "options", "arrives"},
 	"doorBinding":        {"closed", "locked", "opened"},
 	"behaviorDefinition": {"recipe", "table", "outcomes"},
 	"outcome":            {"give", "apply_status"},

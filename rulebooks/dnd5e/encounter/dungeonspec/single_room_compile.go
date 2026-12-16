@@ -81,6 +81,9 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 	if in.Tools != nil {
 		spec.tools = in.Tools
 	}
+	if in.ItemNames != nil {
+		spec.itemNames = in.ItemNames
+	}
 	read, errs := validateSingleRoom(spec)
 	if len(errs) > 0 {
 		return Compiled{}, &ValidationError{Errors: errs}
@@ -123,7 +126,7 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 		}
 		return Compiled{}, err
 	}
-	applyPropBindings(spec.Key, props, spec.Room.Gameplay.PropBindings, statuses, items)
+	applyPropBindings(spec.Key, props, spec.Room.Gameplay.PropBindings, statuses, items, spec.itemNames)
 	// AND THE STRUCTURAL WALLS (rpg-project#169, single_room_walls.go). One
 	// authored wall lowers to its IDENTITY-ONLY presence entry (raw wall id,
 	// complete blocker, both flags false) plus one blocking contributor per
@@ -457,6 +460,10 @@ type CompileSingleRoomInput struct {
 	// Tools is the rulebook's tools a rolled way's `tool:` may name
 	// ([ToolNames]); nil keeps what the decoded spec was given.
 	Tools ToolNames
+
+	// ItemNames is the rulebook's items a prop's `item:` may name
+	// ([ItemNames]); nil keeps what the decoded spec was given.
+	ItemNames ItemNames
 }
 
 func singleRoomCompileError(path, message string) error {

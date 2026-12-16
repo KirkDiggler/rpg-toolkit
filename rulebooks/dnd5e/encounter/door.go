@@ -117,7 +117,7 @@ type CheckApproach struct {
 	Ability string
 
 	// Tool is the opaque tool proficiency ref that applies (a toolkit item
-	// ref like "thieves-tools"), or empty. Never inspected here.
+	// ref like "dnd5e:tools:thieves-tools"), or empty. Never inspected here.
 	Tool string
 
 	// DC is this route's authored difficulty, reported to whoever does the
@@ -677,7 +677,7 @@ func shutDoorRefusal(door *doorRecord) error {
 }
 
 // lockedDoorPhrase is a locked door's refusal without its sentinel —
-// "door \"cells\" is locked, DC 13 (dex, thieves-tools)" — the ONE sentence
+// "door \"cells\" is locked, DC 13 (dex, dnd5e:tools:thieves-tools)" — the ONE sentence
 // a locked door says, whether a step is refused by it ([shutDoorRefusal]) or
 // a creature's march stops at it (the stayed beat's `why`,
 // [Encounter.routedRoute]). A door that is not locked says nothing here.

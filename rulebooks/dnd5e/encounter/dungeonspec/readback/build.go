@@ -22,8 +22,10 @@ type builder struct {
 	conditions dungeonspec.ConditionNames
 	// tools is the rulebook's tool names, said for a way's tool.
 	tools dungeonspec.ToolNames
-	c     *dungeonspec.Compiled
-	doc   document
+	// itemNames is the rulebook's item names, said for a placed thing.
+	itemNames dungeonspec.ItemNames
+	c         *dungeonspec.Compiled
+	doc       document
 
 	names     map[string]string // member id → "Guard (gate-1)"
 	monsters  map[string]*dungeonspec.MonsterPlacement

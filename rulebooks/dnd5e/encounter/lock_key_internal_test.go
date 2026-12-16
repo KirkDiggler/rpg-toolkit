@@ -21,7 +21,7 @@ import (
 var (
 	keyWay   = CheckApproach{Key: "servant-key"}
 	otherKey = CheckApproach{Key: "cellar-key"}
-	pickWay  = CheckApproach{Ability: "dex", Tool: "thieves-tools", DC: 13}
+	pickWay  = CheckApproach{Ability: "dex", Tool: "dnd5e:tools:thieves-tools", DC: 13}
 	// keyAndPick is the lock with a check and a key.
 	keyAndPick = Lock{Approaches: []CheckApproach{pickWay, keyWay}}
 	// keyOnly is the lock that cannot be picked or forced.
@@ -250,7 +250,7 @@ func TestAKeyWayIsOnlyWellFormedOnALock(t *testing.T) {
 		message string
 	}{
 		"a key with an ability": {CheckApproach{Key: "k", Ability: "dex"}, "a key way names no ability, tool or DC"},
-		"a key with a tool":     {CheckApproach{Key: "k", Tool: "thieves-tools"}, "a key way names no ability, tool or DC"},
+		"a key with a tool":     {CheckApproach{Key: "k", Tool: "dnd5e:tools:thieves-tools"}, "a key way names no ability, tool or DC"},
 		"a key with a DC":       {CheckApproach{Key: "k", DC: 10}, "a key way names no ability, tool or DC"},
 	} {
 		t.Run(name, func(t *testing.T) {
