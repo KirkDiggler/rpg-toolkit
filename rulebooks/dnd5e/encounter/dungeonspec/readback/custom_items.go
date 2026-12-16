@@ -13,8 +13,8 @@ import (
 // that has items equipped, one under a prop that is an item.
 //
 // IT SAYS ONLY WHAT IS TRUE IN THIS VERSION. Looting a creature's body gives
-// its equipped items to the looter (rpg-project#1167); nothing takes a prop
-// yet, so no sentence here says taking a prop gives an item.
+// its equipped items to the looter (rpg-project#1167), and a placed prop that
+// is an item can be looted off the floor (rpg-project#1825).
 // What an item lets its wearer do is written in its own words and judged by the
 // rules when a run starts; the read-back says its id and name.
 
@@ -45,6 +45,10 @@ func (b *builder) itemName(id string) string {
 		if name, ok := it["name"].(string); ok && name != "" {
 			return name
 		}
+	}
+	// AN ITEM OF THE RULEBOOK, by the name the host handed in (rpg-project#1825).
+	if name := b.itemNames[id]; name != "" {
+		return name
 	}
 	return id
 }
@@ -106,12 +110,19 @@ func (b *builder) equipmentStatement(name string, about Subject, path string, eq
 
 // propItemStatement says that a prop is an item, by name, or reports false
 // when the prop is none.
-func (b *builder) propItemStatement(name string, about Subject, path, item string) (Statement, bool) {
+//
+// A placed thing that is an item can be looted (rpg-project#1825), and the
+// sentence says so, with how many when it is counted.
+func (b *builder) propItemStatement(name string, about Subject, path, item string, count int) (Statement, bool) {
 	if item == "" {
 		return Statement{}, false
 	}
+	what := "the item " + said(b.itemName(item))
+	if count > 1 {
+		what = fmt.Sprintf("%d of the item %s", count, said(b.itemName(item)))
+	}
 	return b.fstmt(KindPropItem, about, path+".item",
-		fmt.Sprintf("The prop %s is the item %s.", name, said(b.itemName(item))),
+		fmt.Sprintf("The prop %s is %s. It can be looted.", name, what),
 		foldInfo{site: "the prop " + name + " as an item"},
 		Connection{Kind: ConnItem, ID: item, Role: RoleIsItem}), true
 }

@@ -34,8 +34,9 @@ import (
 // this module may not import. So an item is refused here for a missing or
 // misspelt top-level word and for an empty list, and carried as canonical JSON
 // in the author's words; the rules judge what is inside when a run starts.
-// NOTHING IN A RUN USES THE WORDS YET: looting a body for its equipment and
-// taking an item prop are the next slice.
+// A RUN TAKES THEM BY [encounter.Encounter.Loot]: a body's equipment, and a
+// placed prop that is an item (rpg-project#1825). A prop's `item:` may also name
+// an item of the rulebook by its own id ([ItemNames]), with a `count:`.
 //
 // THE ONE THING INSIDE `lets` THIS FILE READS is a `give` that names a status
 // (rpg-project#1551): `give: { status: <id>, until: { rounds: N } }`. A thing
@@ -421,11 +422,34 @@ func bindingEquipment(g *grammar, path, id string, equipment []string, declared 
 // taken as an item, not both, and what an item teaches is not built.
 func bindingItem(g *grammar, path, id string, b RoomPropBinding, declared map[string]bool) {
 	if b.Item == "" {
+		if b.Count != 0 {
+			g.fail(path+".count", "%q has a count and is no item: a count says how many of an item there are: "+
+				"write item with count, or drop the count", id)
+		}
 		return
 	}
-	if !declared[b.Item] {
+	// AN ITEM OF THE RULEBOOK is named by its own id (rpg-project#1825), judged
+	// against the names the host handed in. With none, today's rule stands.
+	_, ofRulebook := g.itemNames[b.Item]
+	switch {
+	case ofRulebook && declared[b.Item]:
+		g.fail(path+".item", "%q is both an item of the rulebook and a custom item this site declares under customItems: "+
+			"rename the custom item, so an item names one thing", b.Item)
+	case ofRulebook, declared[b.Item]:
+	case g.itemNames == nil:
 		g.fail(path+".item", "%q is the item %q, and no custom item in this site has that id (%s)",
 			id, b.Item, declaredItemList(declared))
+	default:
+		g.fail(path+".item", "%q is the item %q, which is neither an item of the rulebook nor a custom item of this site: "+
+			"write an item of the rulebook by its id (%s), or a custom item this site declares (%s)",
+			id, b.Item, sortedList(g.itemNames), declaredItemList(declared))
+	}
+	if b.Count < 0 {
+		g.fail(path+".count", "%q has a count of %d: %s", id, b.Count, errCountBelowOne)
+	}
+	if b.Count != 0 && declared[b.Item] && !ofRulebook {
+		g.fail(path+".count", "%q is the custom item %q and has a count: only an item of the rulebook is counted",
+			id, b.Item)
 	}
 	if b.Holdable {
 		g.fail(path+".holdable", "%q is an item and is holdable: a thing is held in the hands or taken as an item, "+

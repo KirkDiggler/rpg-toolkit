@@ -14,7 +14,7 @@ import (
 
 // Test 10 (rpg-project#1167): the statement for a creature with equipment says
 // looting its body gives those items to the looter; a prop's item statement
-// does not change, because nothing takes a prop yet.
+// says the prop can be looted (rpg-project#1825).
 func TestEquipmentSaysLootingTheBodyGivesIt(t *testing.T) {
 	raw, err := os.ReadFile("../testdata/custom-items/site.yaml") //nolint:gosec // a test reading its own fixture
 	require.NoError(t, err)
@@ -35,6 +35,6 @@ func TestEquipmentSaysLootingTheBodyGivesIt(t *testing.T) {
 	require.Contains(t, eq.Sentence, "Looting its body gives “Lieutenant's cloak” to the looter.")
 	require.NotNil(t, prop)
 	require.Contains(t, prop.Sentence, "is the item “Lieutenant's cloak”")
-	require.NotContains(t, prop.Sentence, "loot")
+	require.Contains(t, prop.Sentence, "It can be looted.", "a placed item is looted off the floor (rpg-project#1825)")
 	require.NotContains(t, prop.Sentence, "gives")
 }

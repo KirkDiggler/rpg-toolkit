@@ -175,9 +175,10 @@ type PlacedPropInput struct {
 	// carried unread ([ItemGrant], rpg-project#850). Nil means the placement
 	// is no item, which is what every placement was before this field.
 	//
-	// KEPT, NEVER READ, IN THIS VERSION: nothing takes an item prop yet.
-	// Construction refuses a grant with no id or a block that is not a JSON
-	// object (ErrNoField); the grant survives a save ([PlacedPropData.Item]).
+	// TAKEN BY [Encounter.Loot] (rpg-project#1825): the thing leaves the floor
+	// for everyone and the looter is handed the grant; nobody carries it.
+	// Construction refuses a grant that is malformed ([validateItemGrant],
+	// ErrNoField); the grant survives a save ([PlacedPropData.Item]).
 	// It is refused together with Holdable by the site format, not here: a
 	// thing is held in the hands or taken as an item, and which of the two a
 	// placement is is the author's word.
@@ -215,10 +216,13 @@ type placedContributor struct {
 
 // mutable reports whether this contributor can leave the floor or arrive
 // onto it — the one question that decides whether a query has to fold the
-// journal at all. A placement that is neither holdable nor reserved stands
+// journal at all. An item can be looted off the floor ([Encounter.Loot]), so
+// it is mutable too. A placement that is none of holdable, reserved or an item stands
 // where it was compiled for the whole run, so every read of it costs
 // exactly what it cost before #1854.
-func (p *placedContributor) mutable() bool { return p.holdable || p.arrives != nil }
+func (p *placedContributor) mutable() bool {
+	return p.holdable || p.arrives != nil || p.item != nil
+}
 
 // placedPlaneCellWidth is the across-flats width, in feet, of the plane the
 // placed facts are measured in: every cell is [FeetPerCell] across, the one

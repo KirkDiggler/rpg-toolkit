@@ -404,6 +404,9 @@ type grammar struct {
 	// tools is the rulebook's tools a rolled way's `tool:` may also name
 	// (rpg-project#1821). nil judges nothing.
 	tools ToolNames
+	// itemNames is the rulebook's items a prop's `item:` may also name
+	// (rpg-project#1825). nil knows none.
+	itemNames ItemNames
 	// itemIDs is what a row's `give: { item: }` may name (rpg-project#1451):
 	// the site's declared custom items. Nil is none declared.
 	itemIDs map[string]bool

@@ -115,9 +115,15 @@ type TakenItem struct {
 // → closed → not a member → target not a member → member cannot act → target
 // not down → not their turn in a fight → not placed or not in range.
 //
+// A Target that is no member may name a PLACED PROP THAT IS AN ITEM
+// (rpg-project#1825): the thing leaves the floor for everyone, nobody carries
+// it, and the output hands the looter its grant ([Encounter.lootPlaced]).
+//
 // Errors: ErrNilInput, ErrNoMember, ErrBadReach, ErrClosed, ErrNotMember,
 // ErrCannotAct, ErrNotDown, ErrNotActive, ErrOutOfRange, ErrBadPlacement,
-// and errors reading sheets or participation.
+// and errors reading sheets or participation; for a placed thing also ErrNoProp
+// (with ErrNotMember, for an id the looter cannot see), ErrAlreadyHeld and
+// ErrNotAnItem.
 func (e *Encounter) Loot(in *LootInput) (*LootOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("loot: %w", ErrNilInput)
@@ -135,7 +141,9 @@ func (e *Encounter) Loot(in *LootInput) (*LootOutput, error) {
 		return nil, fmt.Errorf("loot: %w", ErrNotMember)
 	}
 	if _, ok := e.members[in.Target]; !ok {
-		return nil, fmt.Errorf("loot: target %q: %w", in.Target, ErrNotMember)
+		// NOT A BODY: it may be a placed thing on the floor (rpg-project#1825).
+		// Today's refusal stands for everything else.
+		return e.lootPlaced(in)
 	}
 	if err := e.refuseCannotAct("loot", in.Member); err != nil {
 		return nil, err
@@ -211,6 +219,107 @@ func (e *Encounter) Loot(in *LootInput) (*LootOutput, error) {
 	}
 
 	return &LootOutput{Items: items}, nil
+}
+
+// lootPlaced is [Encounter.Loot] for a target that is no member: a placed prop
+// that is an item (rpg-project#1825). The thing leaves the floor for everyone
+// and NOBODY carries it: [holdings.markHeld] writes the fact that it is off
+// the floor and no `holds:prop:` fact follows, so it is no holding, is not
+// handed on by a body loot and is not dropped when the looter departs. The
+// host is handed the grant and puts it on a sheet.
+//
+// THE PROBE LAW, as [Encounter.Hold] keeps it: an id that names nothing, a
+// concealed prop the looter has not found, a reserved one and one on floor the
+// looter has not been shown all refuse with ONE sentence, which carries both
+// [ErrNotMember] (what a loot of a non-member always said) and [ErrNoProp] (what
+// Hold says), so no guess tells them apart. Everything after that gate is about
+// a thing the looter can see and says what it means: already taken
+// ([ErrAlreadyHeld]), no item ([ErrNotAnItem]), not their turn, out of reach.
+func (e *Encounter) lootPlaced(in *LootInput) (*LootOutput, error) {
+	refuseUnseen := func() error {
+		return fmt.Errorf("loot: target %q: %w: %w", in.Target, ErrNotMember, ErrNoProp)
+	}
+	target := PropID(in.Target)
+	index := e.field.placedIndexOf(target)
+	if index < 0 || e.hiddenPropTo(in.Member, target) {
+		return nil, refuseUnseen()
+	}
+	if err := e.refuseCannotAct("loot", in.Member); err != nil {
+		return nil, err
+	}
+
+	p := &e.field.placed[index]
+	now := e.field.placedNow()
+	placement, standing := now.stands(p)
+	if !standing {
+		if p.arrives != nil && !e.holdings.propPlacements()[p.id].arrived {
+			return nil, refuseUnseen()
+		}
+
+		return nil, fmt.Errorf("loot: %q: already taken: %w", in.Target, ErrAlreadyHeld)
+	}
+	cells := e.field.placedCells(placement)
+	if !e.shownTo(e.undiscoveredMask(in.Member), cells) {
+		return nil, refuseUnseen()
+	}
+	if p.item == nil {
+		return nil, fmt.Errorf("loot: %q: %w", in.Target, ErrNotAnItem)
+	}
+
+	if err := e.refuseOffTurn("loot", in.Member); err != nil {
+		return nil, err
+	}
+	from, placed := e.canvas.GetEntityPosition(string(in.Member))
+	if !placed {
+		return nil, fmt.Errorf("loot: member %q: %w", in.Member, ErrBadPlacement)
+	}
+	inReach := false
+	for _, cell := range cells {
+		if e.refuseOutOfReachCell("loot", from, cell, in.Range, string(in.Target)) == nil {
+			inReach = true
+			break
+		}
+	}
+	if !inReach {
+		return nil, fmt.Errorf("loot: %s: %w", in.Target, ErrOutOfRange)
+	}
+
+	at := uint64(e.clock.ToData().HighWater)
+	grant := cloneItemGrant(*p.item)
+	payload, err := json.Marshal(map[string]interface{}{
+		"beat":   BeatLooted,
+		"member": string(in.Member),
+		"prop":   string(in.Target),
+		"item":   grant.ID,
+		"name":   grant.Name,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("loot: marshal beat: %w", err)
+	}
+	if _, err := e.appendBeat(&record.AppendInput{
+		At:       at,
+		Audience: e.audienceFor(subjectBeat, in.Member),
+		Tags:     map[string]string{"tag": "loot"},
+		Payload:  payload,
+	}); err != nil {
+		return nil, fmt.Errorf("loot: append beat: %w", err)
+	}
+
+	// OFF THE FLOOR, HELD BY NOBODY: the one fact, and not the holding.
+	if err := e.holdings.markHeld(in.Member, target); err != nil {
+		return nil, fmt.Errorf("loot: %w", err)
+	}
+	if err := e.sweepPresence(at); err != nil {
+		return nil, fmt.Errorf("loot: %w", err)
+	}
+	if _, _, err := e.refreshCostingReach(append([]spatial.Position{from}, cells...), in.Member); err != nil {
+		return nil, fmt.Errorf("loot observation: %w", err)
+	}
+	if err := e.spendWorldAction(in.Member); err != nil {
+		return nil, err
+	}
+
+	return &LootOutput{Items: []TakenItem{{Member: in.Member, Grant: grant}}}, nil
 }
 
 // takeEquipment is what looting a body does with the custom items it had

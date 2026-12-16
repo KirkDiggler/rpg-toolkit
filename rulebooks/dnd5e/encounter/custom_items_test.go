@@ -300,6 +300,11 @@ func TestCustomItems_NothingInARunUsesThem(t *testing.T) {
 		// The two sites differ by the item the prop is, and by nothing else: so the
 		// site's hash differs, and the one beat that names it (the scene's content).
 		data.SiteHash = ""
+		// An item prop is now one the sight sweep re-reads off the journal, because
+		// Loot can take it off the floor (rpg-project#1825), so the sweep's own
+		// cache keys differ between the two sites. They key a cache and say nothing
+		// a run did.
+		data.SightSweeps = nil
 		kept := data.Log.Entries[:0:0]
 		for _, entry := range data.Log.Entries {
 			if !strings.Contains(string(entry.Payload), "site_hash") {

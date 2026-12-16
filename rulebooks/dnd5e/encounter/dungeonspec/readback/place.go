@@ -309,7 +309,7 @@ func (b *builder) propStatements(id string) []Statement {
 		conns = append(conns, more...)
 	}
 	out := []Statement{b.fstmt(KindProp, about, path, s+".", foldInfo{site: "the prop " + quote(id) + " arriving"}, conns...)}
-	if st, ok := b.propItemStatement(name, about, path, bind.Item); ok {
+	if st, ok := b.propItemStatement(name, about, path, bind.Item, bind.Count); ok {
 		out = append(out, st)
 	}
 	if prop != nil && len(prop.Options) > 0 {

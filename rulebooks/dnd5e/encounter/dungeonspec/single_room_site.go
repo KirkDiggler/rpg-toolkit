@@ -333,6 +333,7 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 	g.statusIDs = statusesDeclared(s.Statuses, s.conditions, func(string, string) {})
 	g.conditions = s.conditions
 	g.tools = s.tools
+	g.itemNames = s.itemNames
 	for _, id := range sortedKeys(s.BehaviorDefinitions) {
 		for _, key := range sortedKeys(s.BehaviorDefinitions[id].table) {
 			for i, row := range s.BehaviorDefinitions[id].table[key] {

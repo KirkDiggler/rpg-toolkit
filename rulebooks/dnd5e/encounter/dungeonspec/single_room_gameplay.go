@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 
 	"gopkg.in/yaml.v3"
 
@@ -242,8 +243,19 @@ func propBindingsShape(gp *yaml.Node, add errSink) {
 		optionalNode(b, "holds", p, add)
 		optionalNode(b, "arrives", p, add)
 		optionalNode(b, "options", p, add)
+		// A COUNT WRITTEN AS ZERO is no count a decoded int can tell from none,
+		// so it is read here, off the source (rpg-project#1825).
+		if n := optionalNode(b, "count", p, add); n != nil {
+			if count, err := strconv.Atoi(n.Value); n.Tag != "!!int" || err != nil || count < 1 {
+				add(p+".count", errCountBelowOne)
+			}
+		}
 	}
 }
+
+// errCountBelowOne is the refusal of a count that is not a whole number of one
+// or more.
+const errCountBelowOne = "must be a whole number of 1 or more: how many of the item there are"
 
 // # Decoded values
 
@@ -611,7 +623,7 @@ func sortedPropBindingIDs(bindings map[string]RoomPropBinding) []string {
 //
 // Mutates in place, because there is one list of placements and a second
 // copy of it would be a second answer about what is on the floor.
-func applyPropBindings(key string, props []encounter.PlacedPropInput, bindings map[string]RoomPropBinding, statuses, items map[string]json.RawMessage) {
+func applyPropBindings(key string, props []encounter.PlacedPropInput, bindings map[string]RoomPropBinding, statuses, items map[string]json.RawMessage, names ItemNames) {
 	for i := range props {
 		b := bindings[props[i].ID]
 		props[i].Holdable = b.Holdable
@@ -620,6 +632,11 @@ func applyPropBindings(key string, props []encounter.PlacedPropInput, bindings m
 		props[i].Options = optionsOf(key, b.Options, encounter.HexesArePointyTop(), statuses, items)
 		if b.Item != "" {
 			grant := itemGrantOf(b.Item, items)
+			if _, custom := items[b.Item]; !custom {
+				// AN ITEM OF THE RULEBOOK (rpg-project#1825): the id and how
+				// many; what it is and does is the rules' to say.
+				grant = encounter.ItemGrant{ID: b.Item, Name: names[b.Item], Rulebook: true, Count: b.Count}
+			}
 			props[i].Item = &grant
 		}
 	}

@@ -50,10 +50,11 @@ func TestCustomItemsAreSaid(t *testing.T) {
 	// The creature's own statement says looting its body gives the items
 	// (rpg-project#1167). An item's statement says what looting does with it
 	// (rpg-project#850, #1181), so it may say "loot" but not "take" or "gives";
-	// a prop is not taken by anything yet, so its statement says none of the four.
+	// a prop that is an item is looted off the floor (rpg-project#1825), so its
+	// statement may say "loot" and says none of the other three.
 	banned := map[string][]string{
 		"item": {"take", "taken", "gives"},
-		"prop": {"loot", "take", "taken", "gives"},
+		"prop": {"take", "taken", "gives"},
 	}
 	for kind, st := range map[string]readback.Statement{"item": item, "prop": prop} {
 		for _, word := range banned[kind] {

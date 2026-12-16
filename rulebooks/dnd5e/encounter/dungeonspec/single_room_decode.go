@@ -173,6 +173,7 @@ func DecodeSingleRoom(in SingleRoomDecodeInput) (*SingleRoomDecodeResult, error)
 	// hands back each list as written.
 	spec.conditions = in.Conditions
 	spec.tools = in.Tools
+	spec.itemNames = in.ItemNames
 	_, errs := validateSingleRoom(withOwnLines(&spec))
 	errs = append(errs, sourceShapeErrors(&root)...)
 	if len(errs) > 0 {

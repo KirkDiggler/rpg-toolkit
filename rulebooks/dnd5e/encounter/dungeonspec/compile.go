@@ -428,6 +428,10 @@ type LoadInput struct {
 	// Tools is the rulebook's tools a rolled way's `tool:` may name
 	// ([ToolNames]). nil is today: no tool name is judged.
 	Tools ToolNames
+
+	// ItemNames is the rulebook's items a prop's `item:` may name
+	// ([ItemNames]). nil is today: only a custom item of the site is named.
+	ItemNames ItemNames
 }
 
 // LoadWith is [Load] with the senders a host knows: a list that states a sender
@@ -441,11 +445,11 @@ func LoadWith(in *LoadInput) (Compiled, error) {
 		Version int `yaml:"version"`
 	}
 	if err := yaml.Unmarshal(raw, &version); err == nil && version.Version >= 3 {
-		decoded, err := DecodeSingleRoom(SingleRoomDecodeInput{Source: raw, Conditions: in.Conditions, Tools: in.Tools})
+		decoded, err := DecodeSingleRoom(SingleRoomDecodeInput{Source: raw, Conditions: in.Conditions, Tools: in.Tools, ItemNames: in.ItemNames})
 		if err != nil {
 			return Compiled{}, err
 		}
-		return CompileSingleRoom(CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: in.SendersFor, Conditions: in.Conditions, Tools: in.Tools})
+		return CompileSingleRoom(CompileSingleRoomInput{Spec: decoded.Spec, SendersFor: in.SendersFor, Conditions: in.Conditions, Tools: in.Tools, ItemNames: in.ItemNames})
 	}
 	spec, err := Decode(raw)
 	if err != nil {

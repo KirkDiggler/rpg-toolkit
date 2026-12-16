@@ -30,6 +30,15 @@ type ItemGrant struct {
 	// Item is the authored block — {name[, slot][, charges][, lets]} — as
 	// canonical JSON. The encounter never reads inside it.
 	Item json.RawMessage `json:"item"`
+
+	// Rulebook says the id is the rulebook's own id for a thing (a longsword,
+	// a hempen rope), not a custom item of the site: Item is empty, and what
+	// the thing is and does is the rules' to say. This module never looks it up.
+	Rulebook bool `json:"rulebook,omitzero"`
+
+	// Count is how many of it there are; zero means one. Only a rulebook
+	// thing is counted.
+	Count int `json:"count,omitzero"`
 }
 
 // validateItemGrant refuses a grant nobody could author on purpose: no id, or
@@ -38,6 +47,20 @@ type ItemGrant struct {
 func validateItemGrant(what string, g ItemGrant) error {
 	if g.ID == "" {
 		return fmt.Errorf("%s has an item with no id", what)
+	}
+	if g.Rulebook {
+		// A rulebook thing is its id and how many: the rules say what it is.
+		if len(bytes.TrimSpace(g.Item)) != 0 {
+			return fmt.Errorf("%s has the rulebook item %q with an authored block: a rulebook item is only its id", what, g.ID)
+		}
+		if g.Count < 0 {
+			return fmt.Errorf("%s has the rulebook item %q with a count of %d", what, g.ID, g.Count)
+		}
+
+		return nil
+	}
+	if g.Count != 0 {
+		return fmt.Errorf("%s has item %q with a count: only a rulebook item is counted", what, g.ID)
 	}
 	trimmed := bytes.TrimSpace(g.Item)
 	if len(trimmed) == 0 || trimmed[0] != '{' || !json.Valid(trimmed) {
@@ -65,7 +88,12 @@ func validateEquipment(what string, equipment []ItemGrant) error {
 
 // cloneItemGrant is a grant whose block no caller's slice can reach.
 func cloneItemGrant(g ItemGrant) ItemGrant {
-	return ItemGrant{ID: g.ID, Name: g.Name, Item: append(json.RawMessage(nil), g.Item...)}
+	out := ItemGrant{ID: g.ID, Name: g.Name, Rulebook: g.Rulebook, Count: g.Count}
+	if g.Item != nil {
+		out.Item = append(json.RawMessage(nil), g.Item...)
+	}
+
+	return out
 }
 
 // cloneEquipment is a deep copy of a member's equipment; nil stays nil, so a
