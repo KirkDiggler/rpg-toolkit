@@ -4,7 +4,7 @@ Slice [rpg-project#1834](https://github.com/KirkDiggler/rpg-project/issues/1834)
 
 ## Shipped
 
-- Three drawings read from the code: `a-ref`, `where-each-name-is-born`, `the-names-across-the-seams`, each checked by the draw module's tests — [rpg-toolkit#__PR__](https://github.com/KirkDiggler/rpg-toolkit/pull/__PR__).
+- Three drawings read from the code: `a-ref`, `where-each-name-is-born`, `the-names-across-the-seams`, each checked by the draw module's tests — [rpg-toolkit#3075](https://github.com/KirkDiggler/rpg-toolkit/pull/3075).
 - The architecture page for refs, rewritten whole to the status page's form: a drawing, a key, the prose a drawing cannot say, and a folded proof table in each section; the table of authored seats that carry a name is not folded — [the page](../../docs/architecture/components/refs.md).
 - The findings, each as its own issue: the vocabulary spelled in five packages outside `refs` — [rpg-toolkit#3072](https://github.com/KirkDiggler/rpg-toolkit/issues/3072); a comment example the code refuses — [rpg-toolkit#3073](https://github.com/KirkDiggler/rpg-toolkit/issues/3073); three exported `core` shapes with no caller — [rpg-toolkit#3074](https://github.com/KirkDiggler/rpg-toolkit/issues/3074).
 
