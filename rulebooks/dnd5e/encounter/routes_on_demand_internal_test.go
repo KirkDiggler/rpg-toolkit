@@ -38,7 +38,93 @@ func TestTableReadsRoutes(t *testing.T) {
 		{"not enemy far", []Answer{{When: []When{{Not: &When{Enemy: EnemyFar}}}, Hold: true}}, true},
 		{"inside a bundle", []Answer{{Rows: []Answer{{Hold: true}, {Toward: &Selector{Word: SelectorAlly}}}}}, true},
 	} {
-		t.Run(tc.name, func(t *testing.T) { require.Equal(t, tc.reads, tableReadsRoutes(tc.rows)) })
+		t.Run(tc.name, func(t *testing.T) { require.Equal(t, tc.reads, tableRoutes(tc.rows) != 0) })
+	}
+}
+
+func TestRememberedRouteSelectors(t *testing.T) {
+	for _, word := range []SelectorWord{SelectorActor, SelectorAttacker, "future"} {
+		rows := []Answer{{Toward: &Selector{Word: SelectorEnemy}}, {Rows: []Answer{{Dash: &Selector{Word: word}}}}}
+		require.True(t, tableRoutes(rows).remembered(false, false), "a deed can name a neutral member: %s", word)
+	}
+	for _, band := range []EnemyWord{EnemyWalk, EnemyDash, EnemyFar} {
+		rows := []Answer{{When: []When{{Not: &When{Enemy: band}}}}}
+		require.Equal(t, enemyRoutes, tableRoutes(rows))
+	}
+	enc := alliesEnc(t, StanceAllied)
+	m := enc.members["veteran"]
+	foes := ordinaryBehavior(Table{AnswerTime: {{Weight: 1, Dash: &Selector{Word: SelectorEnemy}}}}).Instances[0]
+	friends := ordinaryBehavior(follower()).Instances[0]
+	friends.Instance.ID = "friends"
+	require.NoError(t, enc.useBehaviors(m, &BehaviorInput{Instances: []BoundBehavior{foes, friends}}, nil, nil))
+	d := m.behaviorRoutes(BehaviorDriver{})
+	require.True(t, d.remembered(true, false))
+	require.True(t, d.remembered(false, true))
+	require.False(t, d.remembered(false, false))
+}
+
+type routeWrapper struct {
+	Driver
+	canonical bool
+}
+
+func (w routeWrapper) UsesOnlyBehaviorRoutes() bool { return w.canonical }
+
+func TestRememberedRouteDemand(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		stance Stance
+		want   bool
+	}{
+		{"neutral", StanceNeutral, false},
+		{"allied", StanceAllied, false},
+		{"opposed", StanceHostile, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			enc := alliesEnc(t, tc.stance)
+			m := enc.members["veteran"]
+			enc.sight = seesNobody{}
+			_, _, err := enc.refreshSight(enc.rosterIDs())
+			require.NoError(t, err)
+			policy := ordinaryBehavior(Table{AnswerTime: {
+				{Weight: 1, When: []When{{Enemy: EnemyWalk}}, Toward: &Selector{Word: SelectorEnemy}},
+				{Weight: 1, Toward: &Selector{At: &spatial.Position{X: 5, Y: 1}}},
+			}})
+			require.NoError(t, enc.useBehaviors(m, policy, nil, nil))
+			read := func(driver Driver) MonsterView {
+				enc.driver = driver
+				view, err := enc.buildMonsterView(m, TurnBudget{MovementFeet: 30}, 1, ClockWorld)
+				require.NoError(t, err)
+				return view
+			}
+			// A host driver sees the whole route even alongside a canonical table.
+			full := read(passDriver{})
+			require.NotEmpty(t, full.Remembered)
+			require.Equal(t, full.Remembered, read(routeWrapper{Driver: passDriver{}}).Remembered)
+			before := enc.cellsSettled
+			got := read(BehaviorDriver{})
+			if !tc.want {
+				require.Equal(t, before, enc.cellsSettled, "don't search and then discard")
+			}
+			found := false
+			for i := range full.Remembered {
+				r := &full.Remembered[i]
+				if r.ID == "hero" {
+					found = true
+					require.NotEmpty(t, r.Path)
+					require.Equal(t, r.Position, r.Path[len(r.Path)-1], "occupied memory stays reachable")
+					require.Positive(t, r.ReachTail)
+				}
+				if !r.Opposed {
+					r.Path, r.ReachTail = nil, 0
+				}
+			}
+			require.True(t, found)
+			require.Equal(t, full.Remembered, got.Remembered)
+			require.Equal(t, got.Remembered, read(routeWrapper{Driver: BehaviorDriver{}, canonical: true}).Remembered)
+			require.NoError(t, enc.useBehaviors(m, nil, nil, nil))
+			require.Equal(t, read(passDriver{}).Remembered, read(BehaviorDriver{}).Remembered, "no attachments: keep all routes")
+		})
 	}
 }
 

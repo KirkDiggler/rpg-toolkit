@@ -592,22 +592,34 @@ func behaviorInputOf(data *BehaviorData) *BehaviorInput {
 	return &BehaviorInput{Instances: data.Instances, BodyInstance: data.BodyInstance}
 }
 
-// behaviorReadsRoutes carries the route-on-demand contract across canonical
+// behaviorRoutes carries the route-on-demand contract across canonical
 // attachments. Before selection, any attachment may supply the winning table,
 // so use their conservative union without stepping guards or choosing twice.
 // No authored policy retains the full view for an opaque host driver.
-func (m *memberRecord) behaviorReadsRoutes() bool {
+func (m *memberRecord) behaviorRoutes(driver Driver) routeDemand {
 	if m.behaviors == nil || len(m.behaviors.input.Instances) == 0 {
-		return true
+		return allRoutes
 	}
+	var demand routeDemand
 	for _, bound := range m.behaviors.input.Instances {
 		for _, rows := range bound.Instance.Table {
-			if tableReadsRoutes(rows) {
-				return true
-			}
+			demand |= tableRoutes(rows)
 		}
 	}
-	return false
+	// A host can inspect the view before delegating. Keep the old all-or-none
+	// projection unless we know only the attached tables consume paths.
+	if demand == 0 {
+		return 0
+	}
+	switch d := driver.(type) {
+	case BehaviorDriver, *BehaviorDriver:
+		return demand
+	case BehaviorRouteDriver:
+		if d.UsesOnlyBehaviorRoutes() {
+			return demand
+		}
+	}
+	return allRoutes
 }
 
 func (m *memberRecord) behaviorNamesThreat() bool {
