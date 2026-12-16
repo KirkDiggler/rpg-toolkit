@@ -51,9 +51,8 @@ func (c *Character) GetType() string {
 The `Ref` type provides a type-safe way to reference game mechanics like features, skills, and conditions:
 
 ```go
-// Define compile-time constants for core features
-var Rage = core.MustNewRef("rage", "core", "feature")
-var SneakAttack = core.MustNewRef("sneak_attack", "core", "feature")
+// Build a ref from its three parts
+rage := core.MustNewRef(core.RefInput{Module: "core", Type: "feature", ID: "rage"})
 
 // Parse from string format
 ref, err := core.ParseString("core:feature:rage")
@@ -61,17 +60,20 @@ if err != nil {
     return err
 }
 
-// Track where features come from
-feature := core.NewSourcedRef(Rage, "class:barbarian")
+// Pair a ref with where it came from
+feature := core.NewWithSourcedRef(rage, &core.Source{Category: core.SourceClass, Name: "barbarian"})
 
-// JSON serialization works automatically
-// Outputs: {"id": "core:feature:rage", "source": "class:barbarian"}
+// String forms
+// feature.ID.String() is "core:feature:rage"
+// feature.Source.String() is "class:barbarian"
 ```
 
 #### Ref Structure
 
+![A core.Ref box with Module, Type and ID, the same ref filled in as dnd5e:tools:thieves-tools, a note of what ParseString refuses, and a note of how the refs package writes each name once.](../docs/architecture/drawings/a-ref.svg)
+
 A Ref has three parts:
-- **Module**: Which module defined this (`"core"`, `"artificer"`, `"homebrew"`)
+- **Module**: Which module defined this (`"dnd5e"`, `"wildemount"`)
 - **Type**: Category of mechanic (`"feature"`, `"proficiency"`, `"skill"`, `"condition"`)
 - **ID**: The specific identifier (`"rage"`, `"sneak_attack"`, `"plushie:skeleton-dog"`)
 
