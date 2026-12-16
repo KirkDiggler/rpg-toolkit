@@ -70,6 +70,14 @@ this interaction's bus, in publication order. The list has the same home for
 status givings, actions, casts, strikes, contests, and boundaries. It is empty if
 nothing was published; an error returns no output.
 
+`Output.NextTurnsAwaited` separately lists when a held status starts waiting
+for its holder's next turn: on first attachment or when the holder's fight
+ends while it still waits, not on reload. Entries are in publication order.
+They arm nothing. A caller that keeps world time may count one round under
+that application and count name outside a fight only; in a fight the holder's
+turn can end the wait. An entry can outlive a status that ends in the same
+interaction, so a later lapse may have nothing to end.
+
 The caller that keeps world time arms a named count for `Rounds` on the given
 member and application, or scales the giving's unnamed count by `Numerator` over
 `Denominator`, rounding down when `RoundDown` is set. When a count runs out, pass

@@ -235,6 +235,8 @@ func (in *Input) Validate() error {
 }
 
 // Output is everything the interaction produced. All of it is data (R2).
+// [Output.StatusRoundCountChanges] and [Output.NextTurnsAwaited] report
+// distinct facts from its bus; resolution does not keep world time.
 type Output struct {
 	// OpenedAreas are the runtime areas this interaction opened — a cast whose
 	// area obscures sight opens one — in the shape the encounter opens them
@@ -367,6 +369,12 @@ type Output struct {
 	// The caller arms or scales its timers as described by [StatusRoundCountChange].
 	// Empty when no count changed. An error returns no output or count facts.
 	StatusRoundCountChanges []StatusRoundCountChange
+
+	// NextTurnsAwaited lists next-turn waits announced in this interaction,
+	// including at a boundary, in publication order. It does not arm a count.
+	// A status may have ended later in this interaction, in which case a count
+	// armed for it lapses with nothing to end. Empty when none were announced.
+	NextTurnsAwaited []NextTurnAwaited
 }
 
 // Participants is the loaded cast of an interaction: the sheets after they were
@@ -467,8 +475,19 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	if err != nil {
 		return nil, fmt.Errorf("watch status round counts: %w", err)
 	}
+	var nextTurns []NextTurnAwaited
+	nextTurnSub, err := dnd5eEvents.NextTurnAwaitedTopic.On(surf.inner).Subscribe(ctx,
+		func(_ context.Context, e dnd5eEvents.NextTurnAwaitedEvent) error {
+			nextTurns = append(nextTurns, NextTurnAwaited{
+				Member: e.SubjectID, ApplicationID: e.ApplicationID, CountName: e.CountName,
+			})
+			return nil
+		})
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("watch next-turn waits: %w", err), surf.inner.Unsubscribe(ctx, countSub))
+	}
 	teardown := func() error {
-		return errors.Join(surf.teardown(ctx), surf.inner.Unsubscribe(ctx, countSub))
+		return errors.Join(surf.teardown(ctx), surf.inner.Unsubscribe(ctx, nextTurnSub), surf.inner.Unsubscribe(ctx, countSub))
 	}
 
 	cast, err := attachAll(ctx, surf, &attachAllInput{
@@ -639,6 +658,7 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 		Ended:                   statusesEnded,
 		Saved:                   saved,
 		StatusRoundCountChanges: counts,
+		NextTurnsAwaited:        nextTurns,
 	}, nil
 }
 

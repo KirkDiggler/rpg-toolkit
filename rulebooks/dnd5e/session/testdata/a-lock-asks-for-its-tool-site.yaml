@@ -1,13 +1,13 @@
-# A LOCK'S ROLLED WAY NEEDS A THING CARRIED (rpg-project#1813), copied from
-# a-lock-opens-for-its-key-site.yaml (the smallest site with a keyed lock). A
-# party stands beside the servants' door with Lockpicks (`picks`) and Gloves
-# (`gloves`) lying beside them, both HOLDABLE props. The servants' door rolls
-# dex only with the Lockpicks in hand; the gate (north, beyond the guards)
-# rolls dex with the Lockpicks or str with nothing. Tests rewrite the servants'
-# door's lock to pose other locks (a key way beside a needing way, an unlabelled
-# or a second needed thing).
+# A LOCK ASKS FOR ITS TOOL AT THE DOOR (rpg-project#1823): the lock-opens-for-its-key
+# site (a-lock-opens-for-its-key-site.yaml) with its two doors locked by a TOOL.
+# The servants' door (door A, beside the party) rolls `dex` only for one whose
+# sheet holds thieves' tools; the tests rewrite its lock for door B (a `str` way
+# that needs nothing beside it). The gate (door C, north) rolls `dex` only for
+# one who holds the site's own masterwork picks, which a guard hands over by a
+# real give (the line give-picks).
+#
 version: 5
-key: a-pick-needs-the-picks-site
+key: a-lock-asks-for-its-tool-site
 play: {void: transparent, lighting: bright, standing: centre-covered}
 factions:
   - {id: garrison}
@@ -29,15 +29,10 @@ room:
         assetRef: dnd5e:props:dark-fortress:altar_01
         label: Shelf
         transform: {x: 4.33, y: 0, z: 16.5, rotationY: 0}
-      - id: gloves
+      - id: brass-key
         kind: prop
         assetRef: dnd5e:props:dark-fortress:altar_01
-        label: Gloves
-        transform: {x: 3.4641, y: 0, z: 17.5, rotationY: 0}
-      - id: picks
-        kind: prop
-        assetRef: dnd5e:props:dark-fortress:altar_01
-        label: Lockpicks
+        label: Brass key
         transform: {x: 3.4641, y: 0, z: 18, rotationY: 0}
     groups: []
   room:
@@ -142,11 +137,7 @@ room:
         blocksMovement: false
         blocksLineOfSight: false
         footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}
-      gloves:
-        blocksMovement: false
-        blocksLineOfSight: false
-        footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}
-      picks:
+      brass-key:
         blocksMovement: false
         blocksLineOfSight: false
         footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}
@@ -182,9 +173,7 @@ room:
         options:
           - use: the-gifts
     propBindings:
-      gloves:
-        holdable: true
-      picks:
+      brass-key:
         holdable: true
       shelf:
         options:
@@ -203,13 +192,16 @@ room:
     doorBindings:
       gate-wall-door:
         locked:
-          - { ability: dex, dc: 1, needs: picks }
-          - { ability: str, dc: 1 }
+          - { ability: dex, dc: 1, tool: masterwork-picks }
       26369b41-e58f-475d-963a-95086d4cd868:
         locked:
-          - { ability: dex, dc: 1, needs: picks }
+          - { ability: dex, dc: 1, tool: thieves-tools }
 
 customItems:
+  # A carried item no rulebook row has: the tool the gate asks for.
+  masterwork-picks:
+    name: Masterwork picks
+    unique: true
   # A worn one, for the refusals and the picture: a cloak with a use.
   lieutenants-cloak:
     name: Lieutenant's cloak
@@ -228,6 +220,13 @@ conversations:
           - say: Take it.
             give:
               - { item: lieutenants-cloak, to: speaker }
+      # A row gives the gate's tool.
+      - id: give-picks
+        say: Could I borrow the picks?
+        success:
+          - say: Mind them.
+            give:
+              - { item: masterwork-picks, to: speaker }
       # A row gives coins, as written.
       - id: ask-pay
         say: Is there coin in this for us?
