@@ -18,6 +18,8 @@ Slice [rpg-project#1841](https://github.com/KirkDiggler/rpg-project/issues/1841)
 - On the old pin the sword was fixed layout; neither the new live sighting nor the observed-empty sighting existed. The widening case failed because Alice lacked testimony, not because Bob received it. On the new pin alone, the played sighting still lacked `lootable` — [slice tests](https://github.com/KirkDiggler/rpg-project/issues/1841).
 - Omitting the copy and copying `Holdable` instead each failed `TestSeenLootablePlacementIsASightingNotFixedLayout`; both mutants were restored. The played loot, sale, tool-door and holdable controls passed before and after — [slice tests](https://github.com/KirkDiggler/rpg-project/issues/1841).
 
+- The player-path golden gains 135 `lootable: false` keys, one per placed shape in nine cell reveals. Removing those lines from the new normalized transcript reproduced the base byte-for-byte. The golden update was lead-authorized after the first module gate exposed it — [gate finding](https://github.com/KirkDiggler/rpg-project/issues/1841#issuecomment-7786185852).
+
 ## Mistaken
 
 - The first fixture run omitted the required wall `openings` list; the loader refused it before play. An explicit empty list let the wall fixture reach the behavior assertions before the implementation changed — [played fixture scope](https://github.com/KirkDiggler/rpg-project/issues/1841).
