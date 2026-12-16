@@ -4,7 +4,7 @@ Slice [rpg-project#1834](https://github.com/KirkDiggler/rpg-project/issues/1834)
 
 ## Shipped
 
-- `rulebooks/dnd5e/refs/README.md`: what a ref is, every type the package mints with three accessors of each, the types four other packages spell, the two modules a name carries, how a namespace is written, and a link to the table of seats that carry a name — [rpg-toolkit#__PRB__](https://github.com/KirkDiggler/rpg-toolkit/pull/__PRB__).
+- `rulebooks/dnd5e/refs/README.md`: what a ref is, every type the package mints with three accessors of each, the types four other packages spell, the two modules a name carries, how a namespace is written, and a link to the table of seats that carry a name — [rpg-toolkit#3076](https://github.com/KirkDiggler/rpg-toolkit/pull/3076).
 - One line on the architecture page's further reading that points at the README — [the page](../../../../docs/architecture/components/refs.md#further-reading).
 
 ## Decided
