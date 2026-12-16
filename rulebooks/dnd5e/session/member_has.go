@@ -11,6 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 )
 
 // member_has.go is THE SESSION TELLS THE SCENE WHAT A MEMBER HAS
@@ -112,6 +113,21 @@ func (r memberSheet) holdsAuthored(siteKey, item string) (bool, error) {
 		return false, fmt.Errorf("what %q has cannot be read: %w: %v", r.member, ErrBadCharacter, err)
 	}
 	return held.Holds, nil
+}
+
+// holdsRulebookTool is whether the sheet holds at least one of the rulebook's
+// tool: the catalogue row is matched by type and id, an authored thing never.
+func (r memberSheet) holdsRulebookTool(id string) (bool, error) {
+	if r.sheet == nil {
+		return false, nil
+	}
+	held, err := r.sheet.HasRulebookItem(&character.HasRulebookItemInput{
+		Type: shared.EquipmentTypeTool, ID: id, AtLeast: 1,
+	})
+	if err != nil {
+		return false, fmt.Errorf("what %q has cannot be read: %w: %v", r.member, ErrBadCharacter, err)
+	}
+	return held.Has, nil
 }
 
 // copyOf is the instance id of the first authored row the sheet holds that was
