@@ -373,11 +373,12 @@
 // Slice 2 (rpg-toolkit#1496, ruled on rpg-project#368) adds two verbs and
 // changes what a departure says, in the shape the package already had.
 //
-// The verbs are Loot (loot.go) and Hold (hold.go): looter and body, or member
-// and prop id, and the composition does the rest. NEITHER OWNS A RULE. The
-// transfer, the free-and-no-check ruling, the turn-clock gate in a fight, and
-// the probe law are all the composition's; this seam supplies the range the
-// host declares, translates four new refusals, and scopes delivery.
+// [Manager.Loot] passes the target id unchanged; the composition decides
+// whether it is a body or a placed thing. [Manager.Hold] takes a prop id.
+// The composition owns reach, turn and visibility gates. The seam supplies
+// the host's range, translates refusals and delivers item grants to the
+// looter's sheet: authored items as stamped copies, rulebook items as
+// catalogue inventory stacks.
 //
 // LOOT'S ANSWER NEVER LEAKS THE QUESTION. Loot is offered on every downed
 // member and its response is identical whether the body carried the run's
@@ -385,7 +386,9 @@
 // reaches the LOOTER ALONE — intel as their own `concealment_revealed`,
 // which is the beat a successful search already sends, through the same
 // recipient-scoped path — while everyone present hears `looted`, naming
-// looter and body and nothing else.
+// looter and body and nothing else. A looted placement leaves the floor
+// without a holder; the encounter tells that beat only to the looter and
+// witnesses.
 //
 // Player Atlas carries discovered fixed geometry; mutable prop and door
 // observations arrive through View with current/remembered currency. An unseen
