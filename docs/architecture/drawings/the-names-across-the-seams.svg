@@ -71,7 +71,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="ttl note" x="42" y="75">What crosses to rpg-api and back</text>
 <text class="fn" x="42" y="98">Typed enums</text><text class="ft" x="162" y="98">Weapon, Tool and Spell in dnd5e/api/v1alpha1/enums.proto; Weapon again in v1alpha2/weapons</text>
 <line class="sep" x1="30" y1="104" x2="1230" y2="104"/>
-<text class="fn" x="42" y="118">String refs</text><text class="ft" x="162" y="118">53 proto fields named *_ref, each a rulebook name as module:type:id, or another module&#39;s</text>
+<text class="fn" x="42" y="118">String refs</text><text class="ft" x="162" y="118">proto fields named *_ref: a rulebook name as module:type:id, or another module&#39;s</text>
 <rect class="bx note" x="30" y="206" width="1200" height="76" rx="6"/>
 <path class="hd h4" d="M30 234 V212 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V234 Z"/>
 <text class="ttl note" x="42" y="225">A *core.Ref in JSON</text>
@@ -114,5 +114,5 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="bx note" x="30" y="626" width="1200" height="56" rx="6"/>
 <path class="hd h2" d="M30 654 V632 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V654 Z"/>
 <text class="ttl note" x="42" y="645">Every rulebook name</text>
-<text class="fn" x="42" y="668">refs</text><text class="ft" x="162" y="668">dnd5e:&lt;type&gt;:&lt;id&gt;, returned by one of 480 accessors in rulebooks/dnd5e/refs</text>
+<text class="fn" x="42" y="668">refs</text><text class="ft" x="162" y="668">dnd5e:&lt;type&gt;:&lt;id&gt;, returned by an accessor in rulebooks/dnd5e/refs</text>
 </svg>
