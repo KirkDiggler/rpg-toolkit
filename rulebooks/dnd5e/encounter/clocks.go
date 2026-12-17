@@ -2442,9 +2442,9 @@ func (e *Encounter) buildMonsterView(
 	// member it saw, on every opportunity, and in a keep of posts and patrols
 	// not one of those searches was read (F13: 930 per op). Canonical
 	// attachments supply a conservative union of their row requirements;
-	// selection has not happened yet. No authored policy keeps every route
-	// for an opaque host driver. Threat zones follow the same source boundary.
-	wantRoutes := m.behaviorReadsRoutes()
+	// selection has not happened yet. Only canonical drivers or wrappers
+	// promising the same route use can narrow paths within that projection.
+	routes := m.behaviorRoutes(e.driver)
 	for _, h := range holdings {
 		// Only location testimony from the sight channel is meaningful here.
 		// Unknown testimony deliberately populates neither collection.
@@ -2495,8 +2495,9 @@ func (e *Encounter) buildMonsterView(
 		// it right now, which are different questions the moment a second
 		// channel or a Report exists.
 		if !h.CurrentOn(perception.Sight) {
+			opposed, allied := e.opposed(m.ID, subjectID), e.alliedAcross(m.ID, subjectID)
 			var path []spatial.Position
-			if wantRoutes {
+			if routes.remembered(opposed, allied) {
 				var reachable bool
 				var routeErr error
 				path, reachable, routeErr = query.routeToRemembered(m.ID, ownCell, pos)
@@ -2510,8 +2511,8 @@ func (e *Encounter) buildMonsterView(
 			remembered = append(remembered, RememberedMember{
 				ID:            subjectID,
 				Kind:          other.Kind,
-				Opposed:       e.opposed(m.ID, subjectID),
-				Allied:        e.alliedAcross(m.ID, subjectID),
+				Opposed:       opposed,
+				Allied:        allied,
 				Position:      pos,
 				DistanceCells: e.Distance(ownCell, pos),
 				Path:          path,
@@ -2557,7 +2558,7 @@ func (e *Encounter) buildMonsterView(
 		// sighting, every Act call, toward pos and settling the cells near
 		// its path rather than the floor (rpg-project#762, R10).
 		var path, awayPath []spatial.Position
-		if wantRoutes {
+		if routes != 0 {
 			var routeErr error
 			path, _, routeErr = query.routeWithin(m.ID, ownCell, pos, float64(closeTo))
 			if routeErr != nil {
@@ -3759,32 +3760,53 @@ func (e *Encounter) routeWithin(mover MemberID, from, anchor spatial.Position, w
 	return q.routeWithin(mover, from, anchor, within)
 }
 
-// tableReadsRoutes reports whether any row of rows, or of a bundle it opens,
+// routeDemand describes possible readers, not a cached stance or route.
+type routeDemand uint8
+
+const (
+	enemyRoutes routeDemand = 1 << iota
+	allyRoutes
+	identityRoutes
+	allRoutes = enemyRoutes | allyRoutes | identityRoutes
+)
+
+func (d routeDemand) remembered(opposed, allied bool) bool {
+	return d&identityRoutes != 0 || (opposed && d&enemyRoutes != 0) || (allied && d&allyRoutes != 0)
+}
+
+// tableRoutes reports which rows, including those inside bundles,
 // can read a route off the view: `toward` or `dash` naming a member by a
 // selector word (a sound is a place, routed when the row fires), or an
 // `enemy` band measured in steps (walk, dash, far). An attack reads reach,
 // a search reads trails and an `away` routes itself when it fires, so none
 // of them needs a route in the view. A member with no table is driven by
 // something this package cannot see, and keeps every route.
-func tableReadsRoutes(rows []Answer) bool {
+func tableRoutes(rows []Answer) routeDemand {
+	var demand routeDemand
 	for i := range rows {
 		r := &rows[i]
 		for _, sel := range []*Selector{r.Toward, r.Dash} {
-			if sel != nil && sel.Word != "" && sel.Word != SelectorSound {
-				return true
+			if sel == nil || sel.Word == "" || sel.Word == SelectorSound {
+				continue
+			}
+			switch sel.Word {
+			case SelectorEnemy:
+				demand |= enemyRoutes
+			case SelectorAlly:
+				demand |= allyRoutes
+			default:
+				return allRoutes // actor, attacker, or a selector we cannot narrow
 			}
 		}
 		for j := range r.When {
 			for w := &r.When[j]; w != nil; w = w.Not {
 				switch w.Enemy {
 				case EnemyWalk, EnemyDash, EnemyFar:
-					return true
+					demand |= enemyRoutes
 				}
 			}
 		}
-		if tableReadsRoutes(r.Rows) {
-			return true
-		}
+		demand |= tableRoutes(r.Rows)
 	}
-	return false
+	return demand
 }
