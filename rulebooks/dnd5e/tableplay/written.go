@@ -150,9 +150,10 @@ type writtenAsks struct {
 }
 
 type writtenEffect struct {
-	Moment string `json:"moment"`
-	Move   string `json:"move"`
-	To     string `json:"to"`
+	Moment string        `json:"moment"`
+	Move   string        `json:"move"`
+	To     string        `json:"to"`
+	When   []writtenTest `json:"when"`
 	Give   *struct {
 		Status string          `json:"status"`
 		Block  json.RawMessage `json:"block"`
@@ -447,7 +448,11 @@ func (b *builder) rules() (handplay.Rules, error) {
 			rules.Verbs = append(rules.Verbs, verb)
 		}
 	}
-	for _, e := range b.w.On {
+	for i, e := range b.w.On {
+		when, err := testsOf(e.When)
+		if err != nil {
+			return handplay.Rules{}, fmt.Errorf("on[%d] (moment %q) writes a `when` the table cannot read: %w", i, e.Moment, err)
+		}
 		if e.Give == nil {
 			return handplay.Rules{}, fmt.Errorf("an effect on %q gives nothing the table can hand out", e.Moment)
 		}
@@ -458,7 +463,7 @@ func (b *builder) rules() (handplay.Rules, error) {
 			return handplay.Rules{}, err
 		}
 		def.On = append(def.On, game.Effect{
-			Moment: game.MilestoneKind(e.Moment), Move: e.Move, To: game.Receiver(e.To),
+			Moment: game.MilestoneKind(e.Moment), Move: e.Move, To: game.Receiver(e.To), When: when,
 			Request: game.Request{Kind: KindGiveStatus, Body: body},
 		})
 	}

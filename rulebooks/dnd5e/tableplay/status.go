@@ -6,6 +6,7 @@ package tableplay
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
 )
@@ -85,40 +86,79 @@ func (w *work) doEffects(ctx context.Context, member, move string) error {
 		return err
 	}
 	for _, r := range asked {
-		reason := ""
-		done, err := w.host.Do(ctx, r)
-		switch {
-		case err != nil:
-			// A FAULT, NOT A REFUSAL: a fixed sentence for the record, the error to the caller.
-			w.faults = append(w.faults, Fault{Member: member, Move: move, Kind: r.Kind, Err: err})
-			reason = fmt.Sprintf("the host could not make %q (%s): the change was not made", r.Kind, r.Body)
-		case done == nil:
-			w.faults = append(w.faults, Fault{Member: member, Move: move, Kind: r.Kind, Err: fmt.Errorf("the host answered nothing to %s", r.Kind)})
-			reason = fmt.Sprintf("the host could not make %q (%s): the change was not made", r.Kind, r.Body)
-		case done.NothingApplied:
-			// MADE, AND NOTHING APPLIED: no refusal, no fault, a fixed sentence.
-			if err := w.stepFor(Step{
-				Kind: StepNothingApplied, Seat: member, Move: move, RecordOnly: true,
-				Detail: []string{fmt.Sprintf("the host made %q (%s) and applied nothing", r.Kind, r.Body)},
-			}, sight{}); err != nil {
-				return err
-			}
-			continue
-		default:
-			reason = done.Refused // the host's own sentence, kept as it wrote it
-		}
-		if reason == "" {
-			continue
-		}
-		if err := w.stepFor(Step{
-			Kind: StepStatusRefused, Seat: member, Move: move, RecordOnly: true,
-			Detail: []string{reason},
-		}, sight{}); err != nil {
+		if err := w.makeChange(ctx, member, move, r); err != nil {
 			return err
 		}
 	}
 
 	return nil
+}
+
+// carryEndings makes the changes the game's steps_ended effects asked when a verb
+// ended a hand's steps, one for each seat in, in the order the game handed them
+// back. They are not asked "would you?" first: which ending applies is not known
+// until the last roll. A change the host refuses or faults on is told as a
+// failed roll's is, as a record-only step, and neither stops the others nor undoes
+// the hand.
+func (w *work) carryEndings(ctx context.Context) error {
+	for _, asked := range w.table.TakeEndings() {
+		member := string(asked.Player)
+		r, err := w.req(asked.Request.Kind, member, nil)
+		if err != nil {
+			return err
+		}
+		r.Body = slices.Clone(asked.Request.Body)
+		r.Why = fmt.Sprintf("the steps ended at %q", w.data.Settings.Game.ID)
+		if err := w.makeChange(ctx, member, "", r); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// refuseEndings fails, by name, a verb that finds the table holding an ending the
+// verb does not carry out: an award, a fine or a call-off ends no steps by play, so
+// an ending there means the game changed, and it must surface rather than vanish.
+func (w *work) refuseEndings(verb string) error {
+	if held := w.table.TakeEndings(); len(held) > 0 {
+		return fmt.Errorf("tableplay: %s ended the hand's steps and left %d ending(s) of the game's steps_ended effects, which that verb does not carry out", verb, len(held))
+	}
+
+	return nil
+}
+
+// makeChange asks the host to make one change and records what came of it: a
+// refusal or a fault as a record-only [StepStatusRefused], a change that applied
+// nothing as a [StepNothingApplied].
+func (w *work) makeChange(ctx context.Context, member, move string, r *Request) error {
+	reason := ""
+	done, err := w.host.Do(ctx, r)
+	switch {
+	case err != nil:
+		// A FAULT, NOT A REFUSAL: a fixed sentence for the record, the error to the caller.
+		w.faults = append(w.faults, Fault{Member: member, Move: move, Kind: r.Kind, Err: err})
+		reason = fmt.Sprintf("the host could not make %q (%s): the change was not made", r.Kind, r.Body)
+	case done == nil:
+		w.faults = append(w.faults, Fault{Member: member, Move: move, Kind: r.Kind, Err: fmt.Errorf("the host answered nothing to %s", r.Kind)})
+		reason = fmt.Sprintf("the host could not make %q (%s): the change was not made", r.Kind, r.Body)
+	case done.NothingApplied:
+		// MADE, AND NOTHING APPLIED: no refusal, no fault, a fixed sentence.
+		return w.stepFor(Step{
+			Kind: StepNothingApplied, Seat: member, Move: move, RecordOnly: true,
+			Detail: []string{fmt.Sprintf("the host made %q (%s) and applied nothing", r.Kind, r.Body)},
+		}, sight{})
+	default:
+		reason = done.Refused // the host's own sentence, kept as it wrote it
+	}
+	if reason == "" {
+		return nil
+	}
+
+	return w.stepFor(Step{
+		Kind: StepStatusRefused, Seat: member, Move: move, RecordOnly: true,
+		Detail: []string{reason},
+	}, sight{})
 }
 
 // Fault is a change the host failed to make with an error that was no refusal (a

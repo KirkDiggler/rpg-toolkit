@@ -31,17 +31,28 @@ var whereRequired = map[string]string{
 }
 
 // checkEffects refuses an effect the table has no way to carry out, so none is
-// silently dropped: the table carries out an effect on a named move's ask
-// failing, for the player. It does not ask the host: it judges the game alone. It
+// silently dropped. The table carries out two shapes: an effect on a named move's
+// ask failing, for the player (`moment: ask_failed`, `to: the_player`, a `move`),
+// and an effect on the hand's steps ending, for everyone in
+// (`moment: steps_ended`, `to: everyone_in`, no `move`), each with or without a
+// `when`. It does not ask the host: it judges the game alone. It
 // speaks the author's words (the `on:` entry's number, its moment and its `to`) and
 // names the game, and it is the one check of effects, run at every door: when a
 // written game is built, when a table is made, and when a sitting is read.
 func checkEffects(rules handplay.Rules, gameID string) error {
 	for i, e := range rules.Play.On {
 		switch {
-		case e.Moment != game.AskFailed || e.To != game.ThePlayer:
-			return fmt.Errorf("%w: game %q: on[%d] (moment %q, to %q) is not an effect the table carries out: it carries out only an `on:` entry with `moment: ask_failed` and `to: the_player` on a named move, a status for the seat that move's failed ask put out",
+		case e.Moment == game.StepsEnded && e.To == game.EveryoneIn:
+			if e.Move != "" {
+				return fmt.Errorf("%w: game %q: on[%d] (moment %q) names the move %q: an effect on the steps ending is for the hand, so write no `move`",
+					ErrBadSettings, gameID, i, e.Moment, e.Move)
+			}
+		case (e.Moment != game.AskFailed || e.To != game.ThePlayer):
+			return fmt.Errorf("%w: game %q: on[%d] (moment %q, to %q) is not an effect the table carries out: it carries out only an `on:` entry with `moment: ask_failed` and `to: the_player` on a named move (a status for the seat that move's failed ask put out), or with `moment: steps_ended` and `to: everyone_in` and no move (a status for each seat in when the hand's steps end)",
 				ErrBadSettings, gameID, i, e.Moment, e.To)
+		case len(e.When) > 0:
+			return fmt.Errorf("%w: game %q: on[%d] (moment %q) takes no `when`: the table gives a failed ask's status whenever the ask fails, so a `when` there would never be read; remove it, or write the effect on `moment: steps_ended` to `everyone_in`",
+				ErrBadSettings, gameID, i, e.Moment)
 		case e.Move == "":
 			return fmt.Errorf("%w: game %q: on[%d] (moment %q) names no move: write `move: <the move>`, the move whose failed ask puts the seat out",
 				ErrBadSettings, gameID, i, e.Moment)

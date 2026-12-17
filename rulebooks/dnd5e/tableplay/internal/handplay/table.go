@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/clock"
@@ -29,6 +30,9 @@ type Table struct {
 	// requested gathers the requests of the verb in progress, and is emptied as
 	// the next verb starts; it is never saved.
 	requested []game.Requested
+	// endings gathers the requests the game's steps_ended effects made, for the
+	// caller to take once with TakeEndings; it is never saved.
+	endings []game.Requested
 }
 
 // NewInput is the input to New.
@@ -99,7 +103,7 @@ func Load(data Data, rules Rules) (*Table, error) {
 		}
 		return t, nil
 	}
-	g, err := game.Load(*data.Game, rules.Play)
+	g, err := game.Load(*data.Game, rules.playDef())
 	if err != nil {
 		return nil, fmt.Errorf("%w: game: %w", ErrInvalidData, err)
 	}
@@ -240,6 +244,7 @@ func (t *Table) active() core.EntityID {
 // ready) and, when the verb is refused, puts everything back.
 func (t *Table) run(verb string, dealing bool, fn func(*[]Event) error) (*Output, error) {
 	saved := t.ToData()
+	savedEndings := slices.Clone(t.endings)
 	t.requested = nil
 	b := before{dealing: dealing, active: t.active()}
 	if t.game != nil {
@@ -252,6 +257,7 @@ func (t *Table) run(verb string, dealing bool, fn func(*[]Event) error) (*Output
 	}
 	if err != nil {
 		t.requested = nil
+		t.endings = savedEndings
 		if rerr := t.restore(saved); rerr != nil {
 			return nil, fmt.Errorf("%s: %w; and the table could not be restored: %w", verb, err, rerr)
 		}
@@ -416,4 +422,44 @@ func (t *Table) ToDataBetweenHands() Data {
 		}
 	}
 	return d
+}
+
+// endingTag marks, in the definition the game plays, the request of an effect on
+// steps_ended, so the table can tell the requests of the hand's ending from every
+// other. The game never reads a request, and the tag never leaves this package.
+const endingTag = "\x00steps_ended:"
+
+// playDef is the definition the game plays: the rules' own, with each steps_ended
+// effect's request tagged.
+func (r Rules) playDef() game.Definition {
+	def := r.Play
+	def.On = slices.Clone(r.Play.On)
+	for i := range def.On {
+		if def.On[i].Moment == game.StepsEnded {
+			def.On[i].Request.Kind = endingTag + def.On[i].Request.Kind
+		}
+	}
+	return def
+}
+
+// collect sorts the requests the game handed back: those of a steps_ended effect
+// go to the endings, with their kind as the author wrote it, the rest to requested.
+func (t *Table) collect(reqs []game.Requested) {
+	for _, r := range reqs {
+		if kind, ok := strings.CutPrefix(r.Request.Kind, endingTag); ok {
+			r.Request.Kind = kind
+			t.endings = append(t.endings, r)
+			continue
+		}
+		t.requested = append(t.requested, r)
+	}
+}
+
+// TakeEndings returns the requests the game's steps_ended effects made since the
+// last call, in the order the game handed them back, and forgets them. A request
+// is for one player in the hand when its steps ended.
+func (t *Table) TakeEndings() []game.Requested {
+	out := t.endings
+	t.endings = nil
+	return out
 }
