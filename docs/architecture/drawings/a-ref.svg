@@ -1,5 +1,5 @@
 <!-- drawn from the code by docs/architecture/draw; do not edit by hand -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 440" role="img" aria-label="A ref is a module, a type and an id; a string that does not parse is refused; and the rulebook writes each of its names once, as an accessor that returns one ref.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 480" role="img" aria-label="A ref is a module, a type and an id; a string that does not parse is refused; and the rulebook writes each of its names once, as an accessor that returns one ref.">
 <style>
 svg {
   --bg: #f5f7f8; --surface: #ffffff; --ink: #17232b; --muted: #54656f; --line: #cfd8dd;
@@ -45,7 +45,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="band b1" x="10" y="10" width="1240" height="200" rx="14"/>
 <text class="bandt c1" x="30" y="40">THE SHAPE OF A NAME</text>
 <text class="bandp" x="1230" y="40" text-anchor="end">core/ref.go</text>
-<rect class="band b2" x="10" y="228" width="1240" height="196" rx="14"/>
+<rect class="band b2" x="10" y="228" width="1240" height="236" rx="14"/>
 <text class="bandt c2" x="30" y="258">THE RULEBOOK&#39;S NAMES, EACH WRITTEN ONCE</text>
 <text class="bandp" x="1230" y="258" text-anchor="end">rulebooks/dnd5e/refs</text>
 <path class="e e4" d="M390 76 C410 76,410 76,423 76"/>
@@ -90,17 +90,26 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="ttl note" x="42" y="299">rulebooks/dnd5e/refs, a leaf package that imports only core</text>
 <text class="fn" x="42" y="322">Module</text><text class="ft" x="152" y="322">core.Module &#34;dnd5e&#34;; every ref the package mints carries it</text>
 <line class="sep" x1="30" y1="328" x2="810" y2="328"/>
-<text class="fn" x="42" y="342">Types</text><text class="ft" x="152" y="342">22 constants of core.Type: 21 in module.go, one beside its namespace</text>
+<text class="fn" x="42" y="342">Types</text><text class="ft" x="152" y="342">a constant of core.Type per type in module.go, one beside its namespace</text>
 <line class="sep" x1="30" y1="348" x2="810" y2="348"/>
-<text class="fn" x="42" y="362">Names</text><text class="ft" x="152" y="362">480 accessor methods in 20 namespaces, each returning one *core.Ref</text>
+<text class="fn" x="42" y="362">Names</text><text class="ft" x="152" y="362">one unexported *core.Ref per name, built once at load</text>
 <line class="sep" x1="30" y1="368" x2="810" y2="368"/>
 <text class="fn" x="42" y="382">Access</text><text class="ft" x="152" y="382">one method per name, as in refs.Tools.ThievesTools()</text>
 <rect class="bx note" x="830" y="280" width="420" height="76" rx="6"/>
 <path class="hd h2" d="M830 308 V286 a6 6 0 0 1 6 -6 H1244 a6 6 0 0 1 6 6 V308 Z"/>
-<text class="ttl note" x="842" y="299">Two types that name no namespace</text>
+<text class="ttl note" x="842" y="299">Types that name no namespace</text>
 <text class="fn" x="842" y="322">equipment</text><text class="ft" x="942" y="322">a type constant no accessor mints</text>
 <circle class="flagc" cx="1236" cy="318" r="8.5"/><text class="flagt" x="1236" y="322">1</text>
 <line class="sep" x1="830" y1="328" x2="1250" y2="328"/>
 <text class="fn" x="842" y="342">resources</text><text class="ft" x="942" y="342">minted in character/character.go:777</text>
 <circle class="flagc" cx="1236" cy="338" r="8.5"/><text class="flagt" x="1236" y="342">1</text>
+<rect class="bx" x="830" y="356" width="420" height="96" rx="6"/>
+<path class="hd h2" d="M830 384 V362 a6 6 0 0 1 6 -6 H1244 a6 6 0 0 1 6 6 V384 Z"/>
+<text class="ttl" x="842" y="375">core.Ref, its id in two parts</text>
+<text class="values" x="1238" y="375" text-anchor="end">values</text>
+<text class="fn" x="842" y="398">Module</text><text class="ft" x="927" y="398">&#34;dnd5e&#34;</text>
+<line class="sep" x1="830" y1="404" x2="1250" y2="404"/>
+<text class="fn" x="842" y="418">Type</text><text class="ft" x="927" y="418">&#34;props&#34;</text>
+<line class="sep" x1="830" y1="424" x2="1250" y2="424"/>
+<text class="fn" x="842" y="438">ID</text><text class="ft" x="927" y="438">&#34;plushie:skeleton-dog&#34;</text>
 </svg>
