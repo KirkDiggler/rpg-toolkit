@@ -13,6 +13,26 @@ import (
 // R11): what one recipient's acts are folded from at shared view, on record
 // entries built by hand so every rule is asked of exactly one case.
 
+func (s *ActFoldSuite) TestRosterPartyMatchesData() {
+	members := []encounter.RosterMember{
+		{ID: "zoe", Kind: encounter.KindPlayer},
+		{ID: "captain", Kind: encounter.KindMonster},
+		{ID: "alice", Kind: encounter.KindPlayer},
+	}
+	var data []encounter.MemberData
+	for _, m := range members {
+		data = append(data, encounter.MemberData{ID: m.ID, Kind: m.Kind})
+	}
+	for _, dial := range []encounter.Sharing{encounter.SharingView, encounter.SharingOwn, encounter.SharingKnowledge} {
+		s.Equal(dataParty(dial, data), rosterParty(dial, members))
+	}
+	party := rosterParty(encounter.SharingView, members)
+	s.Require().NotNil(party)
+	s.Equal([]encounter.MemberID{"alice", "zoe"}, party.players)
+	s.True(party.inRoster["captain"])
+	s.Nil(rosterParty(encounter.SharingOwn, members))
+}
+
 // to is entry e told to the members given.
 func to(e record.Entry, members ...string) record.Entry {
 	e.Audience = nil

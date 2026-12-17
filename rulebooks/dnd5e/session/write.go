@@ -1636,7 +1636,7 @@ func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (
 	}
 
 	// BUILD the delivery batches BEFORE the FINAL save-point ToData, from a
-	// pure WorldView and the live Story — the ordering
+	// pure RosterView and the live Story — the ordering
 	// retention-at-the-storage-boundary makes load-bearing. Join's earlier
 	// ToData reads only the already-persisted EverMembers before that verb
 	// appends anything; it cannot trim the current verb's delta. (encounter
@@ -1656,9 +1656,9 @@ func (m *Manager) commitAt(ctx context.Context, scope *writeScope, final bool) (
 		scope.act = ""
 	}
 
-	view := scope.enc.WorldView()
+	view := scope.enc.RosterView()
 	recorded, next, newest := commitRecord(scope, from)
-	acts := commitActs(ctx, scope, m.acts, view.EverMembers, dataParty(scope.enc.Sharing(), view.Members), from)
+	acts := commitActs(ctx, scope, m.acts, view.EverMembers, rosterParty(scope.enc.Sharing(), view.Members), from)
 
 	// FENCED, THE SEATS CLEAR INSIDE THE SAVE (rpg-toolkit#2332). The plain
 	// order below, clears after the run is durable, would leave a fenced
@@ -1868,11 +1868,10 @@ func (m *Manager) closedRunPlayers(scope *writeScope) ([]string, error) {
 func (m *Manager) exitDissolvedCombatants(
 	ctx context.Context, scope *writeScope, settled *encounter.SettlementOutput,
 ) error {
-	// A pure view, not ToData: this is a mid-verb roster read after a verb may
-	// have appended beats, so the final storage boundary still belongs to
-	// commit (encounter v0.43.0, #1385). Join's admission check is the narrow
-	// exception: it snapshots only before that verb mutates the encounter.
-	data := scope.enc.WorldView()
+	if len(settled.FightsEnded) == 0 {
+		return nil
+	}
+	data := scope.enc.RosterView()
 
 	// Kind, from the ENCOUNTER's own authoritative roster — never inferred
 	// from whether an ID happens to load out of the character repository
@@ -2012,10 +2011,11 @@ func (m *Manager) exitCombatIfPlayer(ctx context.Context, scope *writeScope, id 
 func (m *Manager) settleExperience(
 	ctx context.Context, scope *writeScope, settled *encounter.SettlementOutput,
 ) error {
-	// A pure view rather than ToData, for exitDissolvedCombatants' reason:
-	// this is a mid-verb roster read after the verb has appended beats, and
-	// the final storage boundary still belongs to commit.
-	view := scope.enc.WorldView()
+	fallen := fallenMonsters(settled)
+	if len(fallen) == 0 {
+		return nil
+	}
+	view := scope.enc.RosterView()
 
 	players := make([]string, 0, len(view.Members))
 	for _, member := range view.Members {
@@ -2027,8 +2027,6 @@ func (m *Manager) settleExperience(
 	// order for the same input (C8). The composition sorts the grants on the
 	// beat itself; this sorts what happens before the beat.
 	sort.Strings(players)
-
-	fallen := fallenMonsters(settled)
 
 	for _, id := range fallen {
 		if err := m.settleOneFall(ctx, scope, id, players); err != nil {
