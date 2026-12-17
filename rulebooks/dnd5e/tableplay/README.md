@@ -226,7 +226,7 @@ contest is one. It needs no code of its own.
   `` `make` second is not a move a row can make: it is not made on a turn, so it never ends his go (a row may name: <the game's moves>) ``, with `second` a placeholder for the move's name.
 - The view lists the game's scores (`scoresOf`), and a hand's result keeps them
   (`closingScores`). Rows read each score by its name (`scoreNumbers`).
-- `checkEffects` carries out two shapes and refuses every other by name:
+- `checkEffects` accepts two shapes, which the table carries out, and refuses every other by name:
   `moment: ask_failed` and `to: the_player` on a named move, and
   `moment: steps_ended` and `to: everyone_in` with no move (see "The hand's
   ending" below). It runs at every door: `WrittenGame`,
@@ -237,15 +237,17 @@ contest is one. It needs no code of its own.
 
 ### The hand's ending
 
-An effect may carry `when`, a list of score tests (`{ score, reaches }` or
+An effect on `steps_ended` may carry `when`, a list of score tests (`{ score, reaches }` or
 `{ score, below }`) that must all hold for its request to be handed back; the game's
-check refuses any other test by naming the effect. An effect on `moment: steps_ended`
+check refuses any other test by naming the effect. An effect on `ask_failed` takes no
+`when`: the table gives a failed ask's status whenever the ask fails, and `checkEffects`
+refuses a `when` there. An effect on `moment: steps_ended`
 with `to: everyone_in` and no `move` gives its status to each seat that was in when the
 hand's steps ended and whose `when` holds. The game hands the requests back in order, and
 the table asks the host for each (`give_status`) after the verb that ended the steps:
 the last roll's answer (a player's or a guard's), a fold or leave of the last seat due, and an
 answer that puts the last seat out. A hand called off (`CallOff`, `EndHand`) ends no steps
-by play and gives no ending, and a hand everyone left gives none either. Each ending is
+by play and gives no ending, and a hand everyone left gives none either. An award, a fine and a call-off carry out no ending: if the game ever ended its steps in one, the verb fails by name rather than dropping the request. Each ending is
 carried out once: the requests are never saved, so a load and a later verb do not ask again.
 
 Which ending applies is not known before the last roll, so the table does not ask "would

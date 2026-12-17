@@ -12,6 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -142,17 +143,6 @@ func TestTheEndingIsCarriedOutWhenAnAnswerPutsTheLastSeatOut(t *testing.T) {
 	require.Equal(t, 1, data.Hands)
 }
 
-func TestACalledOffHandGivesNoEnding(t *testing.T) {
-	data := kitchenSitting(t, endingsJSON(kitchenJSON(groupStep("best"))))
-	statuses := &given{}
-	host := endingHost(t, threeTasks(15), statuses)
-	_, data = roll(t, data, host, "ana", "lift")
-	out, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: data, Host: host})
-	require.NoError(t, err)
-	require.Contains(t, kinds(out.Steps), tableplay.StepCalledOff)
-	require.Empty(t, statuses.calls)
-}
-
 func TestTheEndingIsNotCarriedOutAgainAfterASaveAndTheNextHand(t *testing.T) {
 	data := kitchenSitting(t, endingsJSON(kitchenJSON(groupStep("best"))))
 	statuses := &given{}
@@ -183,4 +173,48 @@ func TestAWrittenWhenThatIsNotAScoreTestIsRefusedNamingTheEffect(t *testing.T) {
 	_, err = tableplay.WrittenGame(&tableplay.WrittenGameInput{ID: "kitchen", Name: "k", Written: json.RawMessage(garbled)})
 	require.ErrorIs(t, err, tableplay.ErrBadSettings)
 	require.Contains(t, err.Error(), "on[1]")
+}
+
+func TestACalledOffHandGivesNoEndingWhereAnEndingByPlayWouldBeGiven(t *testing.T) {
+	data := kitchenSitting(t, endingsJSON(kitchenJSON(groupStep("best"))))
+	statuses := &given{}
+	host := endingHost(t, threeTasks(5), statuses)
+	_, data = playTasks(t, data, host, "lift", "dodge")
+	_, data = roll(t, data, host, "ana", "spot")
+	_, data = roll(t, data, host, "bo", "spot")
+
+	// positive first: from this position, cy's roll ends the steps and gives the ending.
+	_, _ = roll(t, data, host, "cy", "spot")
+	require.Equal(t, []string{"ana:hungry", "bo:hungry", "cy:hungry"}, statuses.pairs())
+
+	// the same position, the hand called off instead: no ending.
+	statuses.calls = nil
+	out, err := tableplay.CallOff(ctx(), &tableplay.CallOffInput{Data: data, Host: host})
+	require.NoError(t, err)
+	require.Contains(t, kinds(out.Steps), tableplay.StepCalledOff)
+	require.Empty(t, statuses.calls)
+}
+
+func TestAGuardsMoveThatEndsTheStepsCarriesTheEndingOut(t *testing.T) {
+	settings := tableplay.Settings{
+		ID: "kitchen-table", Name: "The kitchen (placeholder)", Game: kitchenGame(t, endingsJSON(kitchenJSON(groupStep("best")))),
+		Stake: currency.FromCopper(1),
+		Seats: []tableplay.GuardSeat{{Member: "guard-a", Purse: currency.FromCopper(10)}}, // a purse that deals him in
+	}
+	data := newTable(t, settings, "ana", "bo", "cy")
+	data.Button = "ana"
+	wallets := map[string]int{"ana": 100, "bo": 100, "cy": 100, "guard-a": 10}
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Roller: newRoller(t), Host: tableplay.HostOf(nil, doorFor(data, wallets), nil)})
+	require.NoError(t, err)
+	data = dealt.Data
+
+	rolls := threeTasks(15)
+	rolls["guard-a"] = []kitchenRoll{{3, 0}, {3, 0}, {3, 0}} // the guard goes last and never wins
+	statuses := &given{}
+	host := endingHost(t, rolls, statuses)
+	for _, move := range []string{"lift", "dodge", "spot"} {
+		_, data = task(t, data, host, move)
+	}
+	require.Equal(t, []string{"ana:fed", "bo:fed", "cy:fed", "guard-a:fed"}, statuses.pairs(), "the guard's roll ended the steps")
+	require.Equal(t, 1, data.Hands, "the hand is counted once")
 }

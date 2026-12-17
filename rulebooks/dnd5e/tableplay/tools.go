@@ -311,6 +311,9 @@ func Award(ctx context.Context, in *AwardInput) (*AwardOutput, error) {
 	if _, err := w.table.TakeFromPot(&handplay.TakeFromPotInput{Amount: in.Amount}); err != nil {
 		return nil, fmt.Errorf("tableplay: %w", err)
 	}
+	if err := w.refuseEndings("Award"); err != nil {
+		return nil, err
+	}
 	w.pay(in.Member, in.Amount)
 	if err := w.publicStep(Step{Kind: StepPaid, Seat: in.Member, Amount: in.Amount}); err != nil {
 		return nil, err
@@ -386,6 +389,9 @@ func Fine(ctx context.Context, in *FineInput) (*FineOutput, error) {
 		if _, err := w.table.AddToPot(&handplay.AddToPotInput{Amount: in.Amount}); err != nil {
 			return nil, fmt.Errorf("tableplay: %w", err)
 		}
+		if err := w.refuseEndings("Fine"); err != nil {
+			return nil, err
+		}
 	} else {
 		w.pay(in.To, in.Amount)
 	}
@@ -447,6 +453,9 @@ func CallOff(ctx context.Context, in *CallOffInput) (*CallOffOutput, error) {
 	called, err := w.table.CallOff(&handplay.CallOffInput{Stake: w.data.Settings.Stake.Copper})
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %w", err)
+	}
+	if err := w.refuseEndings("CallOff"); err != nil {
+		return nil, err
 	}
 	for _, seat := range refunded {
 		if _, err := w.table.AddToSeatScore(&handplay.AddToScoreInput{Player: seat, Score: scoreWatchNext, Amount: 1}); err != nil {

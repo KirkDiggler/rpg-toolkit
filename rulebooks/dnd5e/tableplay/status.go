@@ -117,6 +117,17 @@ func (w *work) carryEndings(ctx context.Context) error {
 	return nil
 }
 
+// refuseEndings fails, by name, a verb that finds the table holding an ending the
+// verb does not carry out: an award, a fine or a call-off ends no steps by play, so
+// an ending there means the game changed, and it must surface rather than vanish.
+func (w *work) refuseEndings(verb string) error {
+	if held := w.table.TakeEndings(); len(held) > 0 {
+		return fmt.Errorf("tableplay: %s ended the hand's steps and left %d ending(s) of the game's steps_ended effects, which that verb does not carry out", verb, len(held))
+	}
+
+	return nil
+}
+
 // makeChange asks the host to make one change and records what came of it: a
 // refusal or a fault as a record-only [StepStatusRefused], a change that applied
 // nothing as a [StepNothingApplied].
