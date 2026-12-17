@@ -12,25 +12,23 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
-// loot.go is the Loot verb at the seam (rpg-toolkit#1496; ruled on
-// rpg-project#368, design §4.2): looter and body in, the composition's Loot
-// does the rest. Everything that keeps a secret secret lives at the rule
-// half, and this file adds only what the seam adds to every verb.
+// loot.go is the Loot verb at the seam: looter and target in, the
+// composition decides whether the target can be taken from. The seam lands
+// any returned item grants on the looter's sheet.
 //
 // # The answer never leaks the question (design P3)
 //
 // Loot is offered on EVERY downed member. A body with nothing to give
 // transfers nothing, and this verb's response is IDENTICAL either way: no
 // found list, no transferred count, no flag. What the looter gained reaches
-// them the way all world change reaches anybody — as their own
-// recipient-scoped `concealment_revealed`, the same beat a successful
-// discovery produces (design P4) — and everyone present hears `looted`, which names
-// looter and body and nothing of what moved.
+// them as recipient-scoped `concealment_revealed` for intel or `taken` for
+// an item off the body. The public `looted` beat names looter and body and
+// says nothing of what moved.
 //
 // That is why there is no Seq here and no Found. LootOutput is
 // the two host-facing reports and nothing else.
 
-// LootInput declares looting one downed member.
+// LootInput declares looting a downed member or a placed item.
 type LootInput struct {
 	// Session is the session to act in.
 	Session string
@@ -43,9 +41,8 @@ type LootInput struct {
 	// player loot as another.
 	Member string
 
-	// Target is the body: a downed member. Every downed member is a legal
-	// target and the refusal for a standing one is ordinary (ErrNotDown) —
-	// there is no secret in whether somebody is on the floor.
+	// Target is a downed member id or placed item id, passed unchanged to
+	// the encounter. A standing member is refused with ErrNotDown.
 	Target string
 
 	// Range is the maximum distance, in cells, Target may lie from Member.
@@ -54,16 +51,20 @@ type LootInput struct {
 	// untouched, and the negative-range refusal lives at the rule half so
 	// this seam holds no second copy of it to drift from the first.
 	Range int
+
+	// Leave lists item grant IDs to leave on a body in addition to owned
+	// one-per-character items. Nil or empty adds no exclusions, and unknown
+	// IDs are ignored. It does not select among held props or affect placed items.
+	Leave []string
 }
 
 // LootOutput acknowledges that the loot happened, and deliberately nothing
 // about what moved.
 //
-// Two host-facing reports: the composition's own LootOutput is ack-only
-// (design Q1, closed at wave 0), so there is nothing else here to carry and nothing this seam could add
-// without inventing a fact. A half-failed save is still an error with a
-// report — Saved says what landed — but a body that carried the run's only
-// secret and one that carried nothing answer with the same bytes.
+// The composition's item grants go to the looter's sheet, never into these
+// host-facing reports. A half-failed save is still an error with a report —
+// Saved says what landed — but the successful report does not distinguish a
+// body that gave something from one that gave nothing.
 type LootOutput struct {
 	// Saved names what was persisted.
 	Saved SaveReport `json:"saved"`
@@ -72,13 +73,15 @@ type LootOutput struct {
 	Delivery DeliveryReport `json:"delivery"`
 }
 
-// Loot moves everything a downed member holds to the looter, for free.
+// Loot takes from a downed member or removes a placed item from the floor.
 //
-// Load-act-save like every verb, and the act is one call: the composition
-// appends the `looted` beat to everyone present, then moves each holding by
-// what its kind means — intel is COPIED, through the reveal path
-// discovery already owns, with a DOOR_REVEALED to the looter alone; a prop is MOVED, so
-// the looter now has it and the body does not.
+// Load-act-save like every verb, and the act is one call. A body can yield
+// intel (copied through the reveal path), a held prop (moved to the looter),
+// or item grants (custom equipment and authored weapons or armor). A placed
+// item leaves the floor without a holder. Any item grant the encounter
+// returns is delivered to the looter's inventory, and the encounter tells
+// the `looted` beat to its own audience. Use [Manager.LootPreview] to inspect
+// items and held props privately before taking.
 //
 // There is deliberately no downed gate on the LOOTER and no check on the
 // loot. R1 ruled the transfer free, and a rule the seam invented for Loot
@@ -88,8 +91,8 @@ type LootOutput struct {
 // ErrNotYourTurn.
 //
 // Returns ErrNilInput, ErrNoMemberID (empty member or target), ErrNoSessionID,
-// ErrNoSession, ErrNoEncounter, ErrClosed, ErrNoMember (looter or body not on
-// the roster), ErrNotDown, ErrNotYourTurn, ErrOutOfRange, ErrBadPosition
+// ErrNoSession, ErrNoEncounter, ErrClosed, ErrNoMember (no such looter or
+// unknown target), ErrNotDown, ErrNotYourTurn, ErrOutOfRange, ErrBadPosition
 // (a roster member with no cell — an internal inconsistency rather than an
 // ordinary caller mistake), or ErrSaveFailed with a populated report.
 func (m *Manager) Loot(ctx context.Context, in *LootInput) (*LootOutput, error) {
@@ -123,17 +126,16 @@ func (m *Manager) Loot(ctx context.Context, in *LootInput) (*LootOutput, error) 
 		Member: encounter.MemberID(in.Member),
 		Target: encounter.MemberID(in.Target),
 		Range:  in.Range,
-		Leave:  leaveFor(scope.data.Dungeon, sheet),
+		Leave:  lootLeave(scope.data.Dungeon, sheet, in.Leave),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("loot: %w", translate(err))
 	}
 
-	// What the body carried reaches the looter's saved sheet. The sheet is
-	// loaded and saved on EVERY loot by a player, whatever the body held, so
-	// the answer's save report is the same either way (design P3). Delivery
-	// fails closed: an item that cannot be delivered refuses the whole loot,
-	// and since nothing is committed the body keeps what it wore.
+	// What was taken reaches the looter's saved sheet. The sheet is loaded
+	// and saved on EVERY loot by a player, so the answer's save report does
+	// not reveal what a body held (design P3). A delivery refusal leaves the
+	// loot uncommitted.
 	if err := m.deliverLoot(ctx, scope, in, sheet, taken.Items); err != nil {
 		return nil, fmt.Errorf("loot: %w", err)
 	}
@@ -144,6 +146,12 @@ func (m *Manager) Loot(ctx context.Context, in *LootInput) (*LootOutput, error) 
 	}
 
 	return &LootOutput{Saved: report, Delivery: delivery}, nil
+}
+
+// lootLeave joins the items the looter already owns with the caller's choices.
+// The encounter treats this list as a set of exclusions from body equipment.
+func lootLeave(siteKey string, sheet *character.Data, chosen []string) []string {
+	return append(leaveFor(siteKey, sheet), chosen...)
 }
 
 // loadLooter loads the looter's sheet. A looter with no sheet of its own (not

@@ -84,8 +84,9 @@ import (
 // supplied only on known floor. What the member sees NOW is
 // [Encounter.VisibleCellsFor], a subset of these cells.
 //
-// Movable props are not fixed layout: their current/remembered placements are
-// [Encounter.PropSightings]. Door state is [Encounter.DoorSightings].
+// Holdable props and lootable placements are not fixed layout: their current
+// and remembered placements are [Encounter.PropSightings]. Door state is
+// [Encounter.DoorSightings].
 //
 // Returns ErrNotMember for an ID this encounter does not hold — a
 // member-scoped answer for nobody is a question with no honest answer.
@@ -152,11 +153,11 @@ func (e *Encounter) AtlasFor(member MemberID) (Atlas, error) {
 	}
 
 	// IDENTITY PERMISSION, ONE RULE: a fixed placement is presented unless
-	// it is holdable, hidden, a withheld door's representation, or stands
-	// wholly on unexplored floor — a boundary or opaque blocker counting any
-	// known support cell as explored.
+	// it is holdable, lootable, hidden, a withheld door's representation, or
+	// stands wholly on unexplored floor — a boundary or opaque blocker
+	// counting any known support cell as explored.
 	permits := func(p AtlasPlacedProp, unexplored map[spatial.Position]bool) (bool, error) {
-		if p.Holdable || hidden.props[p.ID] || hidden.doors[p.ID] || withheldDoorPlacements[p.ID] {
+		if p.Holdable || p.Lootable || hidden.props[p.ID] || hidden.doors[p.ID] || withheldDoorPlacements[p.ID] {
 			return false, nil
 		}
 		if !e.placedWhollyUnexplored(p, unexplored) {

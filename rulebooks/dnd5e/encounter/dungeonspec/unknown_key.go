@@ -117,12 +117,35 @@ func unknownKeySentence(key, typeName string) string {
 		(key == "intimidate" || key == "persuade") {
 		return fmt.Sprintf("`%s` is no longer a key: author an option whose check rolls it", key)
 	}
+	if next := retiredWeaponKey(key, typeName); next != "" {
+		return fmt.Sprintf("`%s:` is retired: write `%s:` instead", key, next)
+	}
 	allowed := authoredKeysOfType(typeName)
 	if len(allowed) == 0 {
 		return fmt.Sprintf("%q is not a key this build reads", key)
 	}
 
 	return fmt.Sprintf("%q is not a key this build reads: they are %s", key, strings.Join(allowed, ", "))
+}
+
+// retiredWeaponKey names the replacement only on shapes that read it.
+func retiredWeaponKey(key, typeName string) string {
+	switch typeName {
+	case "dungeonspec.TemplateSpec", "dungeonspec.RoomMonsterBinding":
+		switch key {
+		case "addActions":
+			return "addWeapons"
+		case "dropActions":
+			return "removeWeapons"
+		}
+	case "dungeonspec.PlaceSpec":
+	default:
+		return ""
+	}
+	if key == "actions" {
+		return "weapons"
+	}
+	return ""
 }
 
 // authoredKeys is every mapping key in the source, by the line it was written

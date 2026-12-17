@@ -104,6 +104,22 @@ func (s *ActFoldSuite) TestALegacyBeatDerivesItsKind() {
 	}
 }
 
+// TestPlacedLootFoldsToAPropParty uses the placement id, not the item id or
+// name that the encounter also records in a placed loot beat.
+func (s *ActFoldSuite) TestPlacedLootFoldsToAPropParty() {
+	entry := s.beat("loot:1", map[string]any{
+		"beat": "looted", "member": "alice", "prop": "sword-on-the-floor",
+		"item": "dnd5e:weapons:longsword", "name": "Longsword",
+	})
+	acts := foldActs("sess", "alice", ownStory([]record.Entry{entry}))
+	s.Require().Len(acts, 1)
+	s.Equal(FamilyAct, acts[0].Family)
+	s.Equal(LootAct{
+		By:   Party{Kind: PartyMember, ID: "alice"},
+		From: Party{Kind: PartyProp, ID: "sword-on-the-floor"},
+	}, acts[0].Body)
+}
+
 // TestAWalkSegmentBreaksWhenTheKindChanges: same mover, same cause, compelled
 // then displaced — two walks, because a segment never mixes kinds.
 func (s *ActFoldSuite) TestAWalkSegmentBreaksWhenTheKindChanges() {

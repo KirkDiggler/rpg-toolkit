@@ -14,14 +14,10 @@ import (
 )
 
 // loot_delivery.go is the session's half of "a looted item lands in the
-// looter's inventory" (rpg-project#850, #1169). The encounter takes an item
-// off a body and hands it back as an [encounter.TakenItem]; it knows no rules
-// for what is inside the author's block. The session reads the block with the
-// rules ([magicitems.Compile]), makes the item with its id (the site's for a unique
-// item, the run's and the body's for any other), and puts
-// it on the looter's sheet. Nothing is put on: the item is in the inventory
-// and the player wears it with [Manager.Equip]; a thing with no slot is
-// offered from the pack as it is.
+// looter's inventory". The encounter hands back [encounter.TakenItem] from
+// a body or placed thing without interpreting the grant. A rulebook grant
+// becomes a catalogue stack; a custom grant becomes a stamped authored item.
+// Nothing is equipped by looting.
 
 // siteItemID is the id a site's custom item has on a character's sheet: the
 // author's item id, a '-', and the first eight hex digits of a SHA-256 of the
@@ -95,23 +91,38 @@ func leaveFor(siteKey string, sheet *character.Data) []string {
 // any item cannot be delivered it returns an error naming that item and the
 // caller saves nothing.
 //
-// Errors: [ErrUnknownContent] when the rules refuse the author's block (the
-// rules' sentence names the item and the word), or the rulebook's own error
-// when the item cannot be made or added.
+// Errors: [ErrUnknownContent] when the rules refuse the ref or authored block,
+// or the rulebook's own error when an item cannot be made or added.
 //
-// Each copy is STAMPED with where it was copied from (rpg-project#1448): the
+// Each custom copy is STAMPED with where it was copied from (rpg-project#1448): the
 // site's key, the item's id in that site, and siteVersion, the content hash
 // of the compiled site the run was launched from, so a deliberate repair is
 // possible later and an author's edit never reaches a copy by accident.
 func deliverTaken(
-	sessionID, siteKey, siteVersion, body string, sheet *character.Data, taken []encounter.TakenItem,
+	sessionID, siteKey, siteVersion, target string, sheet *character.Data, taken []encounter.TakenItem,
 ) error {
 	for _, t := range taken {
+		if _, rulebook := t.Grant.Ref(); rulebook {
+			entry, err := rulebookItemByRef(t.Grant.ID)
+			if err != nil {
+				return fmt.Errorf("item %q taken from %q: %w", t.Grant.ID, target, err)
+			}
+			quantity := t.Grant.Count
+			if quantity == 0 {
+				quantity = 1
+			}
+			if err := character.AddInventoryItem(sheet, character.InventoryItemData{
+				Type: entry.EquipmentType(), ID: entry.EquipmentID(), Quantity: quantity,
+			}); err != nil {
+				return fmt.Errorf("item %q taken from %q: %w", t.Grant.ID, target, err)
+			}
+			continue
+		}
 		compiled, err := magicitems.Compile(&magicitems.CompileInput{ID: t.Grant.ID, Authored: t.Grant.Item})
 		if err != nil {
-			return fmt.Errorf("item %q taken from %q: %w: %v", t.Grant.ID, body, ErrUnknownContent, err)
+			return fmt.Errorf("item %q taken from %q: %w: %v", t.Grant.ID, target, ErrUnknownContent, err)
 		}
-		id := takenItemID(sessionID, body, t.Grant.ID)
+		id := takenItemID(sessionID, target, t.Grant.ID)
 		if compiled.Description.Unique {
 			id = siteItemID(siteKey, t.Grant.ID)
 		}
@@ -119,10 +130,10 @@ func deliverTaken(
 			Site: siteKey, Item: t.Grant.ID, Version: siteVersion,
 		})
 		if err != nil {
-			return fmt.Errorf("item %q taken from %q: %w", t.Grant.ID, body, err)
+			return fmt.Errorf("item %q taken from %q: %w", t.Grant.ID, target, err)
 		}
 		if err := character.AddItem(sheet, item); err != nil {
-			return fmt.Errorf("item %q taken from %q: %w", t.Grant.ID, body, err)
+			return fmt.Errorf("item %q taken from %q: %w", t.Grant.ID, target, err)
 		}
 	}
 	return nil

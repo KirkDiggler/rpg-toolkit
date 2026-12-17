@@ -141,7 +141,7 @@ templates:
       wis: 11
     skills:
       - perception
-    actions:
+    weapons:
       - dnd5e:weapons:spear
   guard-captain:
     base: dnd5e:monsters:human
@@ -154,14 +154,14 @@ templates:
       con: 14
       cha: 14
     proficiency: 3
-    actions:
+    weapons:
       - dnd5e:weapons:longsword
       - dnd5e:weapons:javelin
   commoner:
     base: dnd5e:monsters:human
     name: Commoner
     hitDice: 1d8
-    actions:
+    weapons:
       - dnd5e:weapons:club
   knight:
     base: dnd5e:monsters:human
@@ -175,7 +175,7 @@ templates:
       wis: 11
       cha: 15
     proficiency: 2
-    actions:
+    weapons:
       - dnd5e:weapons:greatsword
   mad-king:
     base: dnd5e:monsters:human
@@ -190,12 +190,12 @@ templates:
       wis: 10
       cha: 16
     proficiency: 2
-    actions:
+    weapons:
       - dnd5e:weapons:longsword
   prisoner:
     base: dnd5e:monsters:human
     name: Prisoner
-    actions:
+    weapons:
       - dnd5e:weapons:club
   # Hand edit (rpg-project#1023): the rightful king, the old king's son, held
   # in the cells. A prisoner's kit (his own sword is later content) on a
@@ -211,7 +211,7 @@ templates:
       wis: 11
       cha: 15
     proficiency: 2
-    actions:
+    weapons:
       - dnd5e:weapons:club
 # Hand edit (rpg-project#670, S3 bundles): the gate guards' shared
 # behaviours, each authored once and used as one line of a table. A `use:`

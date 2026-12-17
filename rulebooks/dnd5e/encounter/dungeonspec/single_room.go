@@ -257,7 +257,7 @@ type SingleRoomSpec struct {
 //	    hitDice: 2d8
 //	    armor: dnd5e:armor:chain-shirt
 //	    skills: [perception]
-//	    actions: [dnd5e:weapons:spear]
+//	    weapons: [dnd5e:weapons:spear]
 //
 // STORED IS AUTHORED (design R3). A template stores scores, hit dice, armor,
 // proficiency, skills, weapons and experience — never hit points, armor
@@ -300,22 +300,20 @@ type TemplateSpec struct {
 	// the rulebook's.
 	Skills []string `yaml:"skills,omitempty" json:"skills,omitempty"`
 
-	// Actions are the weapons the block attacks with, as
+	// Weapons are the weapons the block attacks with, as
 	// `dnd5e:weapons:<id>` — the same refs and the same refusals as a
-	// binding's own `actions:`.
-	Actions []string `yaml:"actions,omitempty" json:"actions,omitempty"`
+	// binding's own `weapons:`.
+	Weapons []string `yaml:"weapons,omitempty" json:"weapons,omitempty"`
 
-	// AddActions appends weapons to the resolved action list in authored order.
-	// Resolution is performed at the session assembly seam (rpg-toolkit#2119):
-	// base, template actions replacement, template add/drop, binding actions
-	// replacement, then binding add/drop. It is nil when not authored, in this
-	// carrier's tradition.
-	AddActions []string `yaml:"addActions,omitempty" json:"addActions,omitempty"`
+	// AddWeapons appends weapons in authored order. The session resolves the
+	// base, then the template's replacement, additions and removals, then
+	// the binding's replacement, additions and removals. Nil means omitted.
+	AddWeapons []string `yaml:"addWeapons,omitempty" json:"addWeapons,omitempty"`
 
-	// DropActions removes weapons from the resolved action list. See
-	// [TemplateSpec.AddActions] for the session-owned resolution order and why
+	// RemoveWeapons removes weapons from the resolved weapon list. See
+	// [TemplateSpec.AddWeapons] for the session-owned resolution order and why
 	// this carrier does not interpret the list.
-	DropActions []string `yaml:"dropActions,omitempty" json:"dropActions,omitempty"`
+	RemoveWeapons []string `yaml:"removeWeapons,omitempty" json:"removeWeapons,omitempty"`
 
 	// Experience is what the block is worth when it falls. It NEVER
 	// inherits from the base (design R8): absent, or 0, is worth nothing.
@@ -547,22 +545,19 @@ type RoomMonsterBinding struct {
 	// faction answers, and a faction with a mix deals one per member.
 	Temper string `yaml:"temper,omitempty" json:"temper,omitempty"`
 
-	// Actions is what this creature can do, in the author's own order — the
-	// single-room equivalent of [PlaceSpec.Actions]. Full
-	// `dnd5e:weapons:<id>` refs, CARRIED AND NEVER INTERPRETED, and THE
-	// ORDER IS THE POINT: both drivers take the first action whose target is
-	// in reach, so this list is never sorted and never deduplicated.
-	Actions []string `yaml:"actions,omitempty" json:"actions,omitempty"`
+	// Weapons is what this creature is armed with, in the author's own order —
+	// the single-room equivalent of [PlaceSpec.Weapons]. Full
+	// `dnd5e:weapons:<id>` refs are carried, never interpreted here. Drivers
+	// prefer the first weapon in reach, so this list is never sorted or deduplicated.
+	Weapons []string `yaml:"weapons,omitempty" json:"weapons,omitempty"`
 
-	// AddActions appends weapons to the resolved action list in authored order.
-	// The session assembly seam resolves base, template actions replacement,
-	// template add/drop, binding actions replacement, then binding add/drop
-	// (rpg-toolkit#2119). Nil means this carrier was not stated.
-	AddActions []string `yaml:"addActions,omitempty" json:"addActions,omitempty"`
+	// AddWeapons appends weapons in authored order. See [TemplateSpec.AddWeapons]
+	// for the session's resolution order. Nil means omitted.
+	AddWeapons []string `yaml:"addWeapons,omitempty" json:"addWeapons,omitempty"`
 
-	// DropActions removes weapons from the resolved action list. Resolution is
-	// session-owned; see [RoomMonsterBinding.AddActions].
-	DropActions []string `yaml:"dropActions,omitempty" json:"dropActions,omitempty"`
+	// RemoveWeapons removes weapons from the resolved weapon list. The session
+	// owns resolution; see [TemplateSpec.AddWeapons].
+	RemoveWeapons []string `yaml:"removeWeapons,omitempty" json:"removeWeapons,omitempty"`
 
 	// Holds is the intel records this creature carries from spawn, by record
 	// id — [PlaceSpec.Holds]'s field and its one refusal (rpg-project#488 R1,

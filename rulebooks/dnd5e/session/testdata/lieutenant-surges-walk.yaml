@@ -29,7 +29,7 @@ templates:
     base: dnd5e:monsters:human
     name: Lieutenant
     hitDice: 4d8
-    actions: [dnd5e:weapons:longsword]
+    weapons: [dnd5e:weapons:longsword]
     lets:
       - use: action surge
         uses: { max: 1, refills: { on: [short rest, long rest] } }

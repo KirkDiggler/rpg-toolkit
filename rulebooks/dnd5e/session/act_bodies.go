@@ -272,11 +272,12 @@ type TableStepAct struct {
 	Roll *Roll
 }
 
-// LootAct is a body looted (looted).
+// LootAct names the source of a loot, not what the looter took (looted).
 type LootAct struct {
 	// By is the looter (looted `member`).
 	By Party
-	// From is the body (looted `target`).
+	// From is the body as a member (looted `target`) or the placed thing
+	// as a prop (looted `prop`).
 	From Party
 }
 

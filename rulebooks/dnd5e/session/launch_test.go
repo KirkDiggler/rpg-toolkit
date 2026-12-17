@@ -471,7 +471,7 @@ func TestALaunchedMonsterHoldingNothingRevealsNothing(t *testing.T) {
 			"only secret are indistinguishable to everybody but the looter")
 }
 
-// LaunchActionsSuite is the driving case of rpg-project#448 at this seam,
+// LaunchWeaponsSuite is the driving case of rpg-project#448 at this seam,
 // folded here from the retired Spawn verb's own file: a dungeon places goblin
 // archers — one with a scimitar as backup, one with nothing but the bow —
 // without touching Go, and the launch arms each from its placement.
@@ -480,16 +480,16 @@ func TestALaunchedMonsterHoldingNothingRevealsNothing(t *testing.T) {
 // The placement carries weapon REFS. What is asserted is +4 to hit for 1d6+2
 // piercing at 80/320 feet, which exists only because the shortbow was
 // assembled against a goblin's DEX 14 and its CR-based +2.
-type LaunchActionsSuite struct {
+type LaunchWeaponsSuite struct {
 	suite.Suite
 
 	sessions *fakeSessions
 	mgr      *session.Manager
 }
 
-func TestLaunchActionsSuite(t *testing.T) { suite.Run(t, new(LaunchActionsSuite)) }
+func TestLaunchWeaponsSuite(t *testing.T) { suite.Run(t, new(LaunchWeaponsSuite)) }
 
-func (s *LaunchActionsSuite) SetupTest() {
+func (s *LaunchWeaponsSuite) SetupTest() {
 	s.sessions = newFakeSessions()
 	mgr, err := session.NewManager(&session.Config{Record: session.DiscardRecord{}, Acts: session.DiscardActs{}, Seats: newFakeSeats(), CharacterConfig: newFakeCharacterConfig(),
 		PresentationIDs: testPresentationIDs{}, Dice: testDice{}, TurnDriver: session.Pass{},
@@ -499,18 +499,18 @@ func (s *LaunchActionsSuite) SetupTest() {
 	s.mgr = mgr
 }
 
-func (s *LaunchActionsSuite) SetupSubTest() { s.SetupTest() }
+func (s *LaunchWeaponsSuite) SetupSubTest() { s.SetupTest() }
 
 // armedGoblinAt is a goblin placement in the vault carrying the author's
 // action list.
-func armedGoblinAt(id string, col int, actions []string) dungeonspec.MonsterPlacement {
+func armedGoblinAt(id string, col int, weaponRefs []string) dungeonspec.MonsterPlacement {
 	placement := monsterAt(id, refs.Monsters.Goblin().String(), col, 2)
-	placement.Actions = actions
+	placement.Weapons = weaponRefs
 	return placement
 }
 
 // launchArmed launches hexWorld with the given goblins on its board.
-func (s *LaunchActionsSuite) launchArmed(goblins ...dungeonspec.MonsterPlacement) error {
+func (s *LaunchWeaponsSuite) launchArmed(goblins ...dungeonspec.MonsterPlacement) error {
 	sc := hexWorld()
 	sc.Monsters = goblins
 	_, err := s.mgr.Launch(context.Background(), sceneInput(sc))
@@ -519,7 +519,7 @@ func (s *LaunchActionsSuite) launchArmed(goblins ...dungeonspec.MonsterPlacement
 
 // storedActions returns the actions on a monster's STORED sheet — the sheet a
 // rehydrated run reads, not a projection built for this call.
-func (s *LaunchActionsSuite) storedActions(id string) []combatActions.Definition {
+func (s *LaunchWeaponsSuite) storedActions(id string) []combatActions.Definition {
 	s.T().Helper()
 	for _, npc := range s.sessions.byID[testSession].NPCs {
 		if npc.ID == id {
@@ -532,7 +532,7 @@ func (s *LaunchActionsSuite) storedActions(id string) []combatActions.Definition
 
 // TestAnArcherWithNothingButTheBow is the second of the two goblins: the
 // author armed it with one weapon, and one weapon is all it has.
-func (s *LaunchActionsSuite) TestAnArcherWithNothingButTheBow() {
+func (s *LaunchWeaponsSuite) TestAnArcherWithNothingButTheBow() {
 	s.Require().NoError(s.launchArmed(armedGoblinAt("coward", 8, []string{refs.Weapons.Shortbow().String()})))
 	actions := s.storedActions("coward")
 
@@ -555,7 +555,7 @@ func (s *LaunchActionsSuite) TestAnArcherWithNothingButTheBow() {
 
 // TestAnArcherWithABladeForWhenYouGetClose is the first goblin, and the
 // ORDER is the whole of what makes it different.
-func (s *LaunchActionsSuite) TestAnArcherWithABladeForWhenYouGetClose() {
+func (s *LaunchWeaponsSuite) TestAnArcherWithABladeForWhenYouGetClose() {
 	s.Require().NoError(s.launchArmed(armedGoblinAt("backup", 9, []string{
 		refs.Weapons.Scimitar().String(), refs.Weapons.Shortbow().String(),
 	})))
@@ -576,7 +576,7 @@ func (s *LaunchActionsSuite) TestAnArcherWithABladeForWhenYouGetClose() {
 // different creatures: the one meant to swing when cornered shoots point blank
 // instead. So the same two weapons are placed the other way round here, and
 // the bow has to be first.
-func (s *LaunchActionsSuite) TestTheAuthorsOrderIsNotNormalised() {
+func (s *LaunchWeaponsSuite) TestTheAuthorsOrderIsNotNormalised() {
 	s.Require().NoError(s.launchArmed(
 		armedGoblinAt("blade-first", 8, []string{
 			refs.Weapons.Scimitar().String(), refs.Weapons.Shortbow().String(),
@@ -597,7 +597,7 @@ func (s *LaunchActionsSuite) TestTheAuthorsOrderIsNotNormalised() {
 
 // TestAnUnarmedPlacementKeepsTheStatBlocksOwnArms is the negative that makes
 // the tests above claims about Actions rather than about placing.
-func (s *LaunchActionsSuite) TestAnUnarmedPlacementKeepsTheStatBlocksOwnArms() {
+func (s *LaunchWeaponsSuite) TestAnUnarmedPlacementKeepsTheStatBlocksOwnArms() {
 	s.Require().NoError(s.launchArmed(armedGoblinAt("default", 8, nil)))
 	actions := s.storedActions("default")
 
@@ -608,7 +608,7 @@ func (s *LaunchActionsSuite) TestAnUnarmedPlacementKeepsTheStatBlocksOwnArms() {
 
 // TestALaunchRefusesAWeaponNothingCanBuild is decision 5 at this seam: it
 // fails here, reading the dungeon, not at a turn.
-func (s *LaunchActionsSuite) TestALaunchRefusesAWeaponNothingCanBuild() {
+func (s *LaunchWeaponsSuite) TestALaunchRefusesAWeaponNothingCanBuild() {
 	for _, tc := range []struct {
 		name   string
 		action string
@@ -638,7 +638,7 @@ func (s *LaunchActionsSuite) TestALaunchRefusesAWeaponNothingCanBuild() {
 
 // TestABadWeaponLateInTheListStillRefusesTheWholeLaunch: the monster is armed
 // all at once, so it cannot arrive holding the half of the list that parsed.
-func (s *LaunchActionsSuite) TestABadWeaponLateInTheListStillRefusesTheWholeLaunch() {
+func (s *LaunchWeaponsSuite) TestABadWeaponLateInTheListStillRefusesTheWholeLaunch() {
 	err := s.launchArmed(armedGoblinAt("doomed", 8,
 		[]string{refs.Weapons.Shortbow().String(), "dnd5e:weapons:trebuchet"}))
 	s.Require().Error(err)

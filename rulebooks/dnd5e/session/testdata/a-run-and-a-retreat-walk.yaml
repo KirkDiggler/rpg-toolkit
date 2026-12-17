@@ -25,7 +25,7 @@ templates:
     base: dnd5e:monsters:human
     name: Runner
     hitDice: 2d8
-    actions: [dnd5e:weapons:mace]
+    weapons: [dnd5e:weapons:mace]
 
 factions:
   - id: garrison

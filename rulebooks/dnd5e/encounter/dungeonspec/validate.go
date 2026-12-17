@@ -206,7 +206,7 @@ type validation struct {
 	intelIDs map[string]int
 
 	// g is the gameplay grammar this document is judged by — the factions,
-	// the dispositions, the answer tables, the tempers and the actions, none
+	// the dispositions, the answer tables, the tempers and the weapons, none
 	// of which are geometry (grammar.go). It holds the placement index every
 	// binding is resolved through, so everything here that asks "does this id
 	// name something" asks it.
@@ -744,7 +744,7 @@ func (v *validation) place() {
 			if pl.Targeting != nil && !targetings[*pl.Targeting] {
 				v.fail(p+".targeting", "%q declares targeting %q, which is not a word this build knows", pl.Ref, *pl.Targeting)
 			}
-			v.g.placeActions(p, pl.Actions)
+			v.g.placeWeapons(p, pl.Weapons)
 			// A monster's lines, by the one option grammar both dialects
 			// share (rpg-project#569). Absent is legal and means it cannot
 			// be spoken to ([PlaceSpec.Options]).
@@ -775,8 +775,8 @@ func (v *validation) place() {
 			if pl.Targeting != nil {
 				v.fail(p+".targeting", "%q is not a monster and cannot have targeting", pl.Ref)
 			}
-			if pl.Actions != nil {
-				v.fail(p+".actions", "%q is not a monster and cannot have actions", pl.Ref)
+			if pl.Weapons != nil {
+				v.fail(p+".weapons", "%q is not a monster and cannot have weapons", pl.Ref)
 			}
 			// A prop's lines (rpg-project#569): it must be nameable, since a
 			// line is said to it by id, and none of its rows may `flee`.

@@ -182,11 +182,16 @@ func decodePieces(recipient, tag, beat string, payload []byte) ([]piece, error) 
 		var p struct {
 			Member string `json:"member"`
 			Target string `json:"target"`
+			Prop   string `json:"prop"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, err
 		}
-		return one(actPiece(LootAct{By: member(p.Member), From: member(p.Target)}))
+		from := member(p.Target)
+		if p.Prop != "" {
+			from = prop(p.Prop)
+		}
+		return one(actPiece(LootAct{By: member(p.Member), From: from}))
 	case encounter.BeatHeld:
 		var p struct {
 			Holder string `json:"holder"`

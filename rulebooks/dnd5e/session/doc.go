@@ -368,24 +368,35 @@
 // replay of an old beat never re-reads a newer world to enrich it. Legacy payloads
 // without structural keys decode exactly as before.
 //
-// # Holdings: Loot, Hold, and the ending on the way out
+// # Holdings: LootPreview, Loot, Hold, and the ending on the way out
 //
 // Slice 2 (rpg-toolkit#1496, ruled on rpg-project#368) adds two verbs and
 // changes what a departure says, in the shape the package already had.
 //
-// The verbs are Loot (loot.go) and Hold (hold.go): looter and body, or member
-// and prop id, and the composition does the rest. NEITHER OWNS A RULE. The
-// transfer, the free-and-no-check ruling, the turn-clock gate in a fight, and
-// the probe law are all the composition's; this seam supplies the range the
-// host declares, translates four new refusals, and scopes delivery.
+// [Manager.Loot] passes the target id unchanged; the composition decides
+// whether it is a body or a placed thing. [Manager.Hold] takes a prop id.
+// The composition owns reach, turn and visibility gates. The seam supplies
+// the host's range, translates refusals and delivers item grants to the
+// looter's sheet: custom items as stamped copies, rulebook items as
+// catalogue inventory stacks. [Manager.Launch] seats body-loot grants for
+// surviving authored weapons and explicit template armor, alongside custom
+// equipment. These grants are not live sheet equipment. Loot leaves the
+// body's one-per-character items the looter already owns and any further
+// whole item IDs in [LootInput.Leave]. Held props still move together.
+//
+// [Manager.LootPreview] answers only the caller, whom the host binds to the
+// looker. It returns item IDs, names, total counts, ownership from the looker's
+// sheet, and held prop IDs and labels, without saving, telling, or writing a
+// record. It uses the encounter's Loot gates except for the turn check; the
+// down gate can read roster sheets, but ownership does not.
 //
 // LOOT'S ANSWER NEVER LEAKS THE QUESTION. Loot is offered on every downed
-// member and its response is identical whether the body carried the run's
-// only secret or nothing: no found list, no count, no flag. What moved
-// reaches the LOOTER ALONE — intel as their own `concealment_revealed`,
-// which is the beat a successful search already sends, through the same
-// recipient-scoped path — while everyone present hears `looted`, naming
-// looter and body and nothing else.
+// member. Its response has no found list, count or flag. Intel reaches
+// the looter as `concealment_revealed`, and each item taken off the body is
+// a private `taken` beat. The `looted` beat names only looter and body. A looted placement leaves the floor
+// without a holder; the encounter tells that beat only to the looter and
+// witnesses. [LootAct] names the looter and the source: a member for a body,
+// or a prop for a placement. The act carries no item ref or name.
 //
 // Player Atlas carries discovered fixed geometry; mutable prop and door
 // observations arrive through View with current/remembered currency. An unseen

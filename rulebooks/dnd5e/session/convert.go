@@ -222,7 +222,8 @@ func projectAtlasPlaced(p encounter.AtlasPlacedProp) AtlasPlacedProp {
 	return AtlasPlacedProp{ID: string(p.ID), Placement: FootprintPlacement{
 		Width: width, Depth: depth, Origin: FootprintPoint{X: p.Placement.Origin.X, Y: p.Placement.Origin.Y},
 		Facing: p.Placement.Facing, LocalOffset: FootprintPoint{X: p.Placement.LocalOffset.X, Y: p.Placement.LocalOffset.Y},
-	}, BlocksMovement: p.BlocksMovement, BlocksLineOfSight: p.BlocksLineOfSight, Holdable: p.Holdable, Cells: append([]spatial.Position(nil), p.Cells...)}
+	}, BlocksMovement: p.BlocksMovement, BlocksLineOfSight: p.BlocksLineOfSight, Holdable: p.Holdable, Lootable: p.Lootable,
+		Cells: append([]spatial.Position(nil), p.Cells...)}
 }
 
 // intelIDs converts the seam's plain record ids to the composition's own type.

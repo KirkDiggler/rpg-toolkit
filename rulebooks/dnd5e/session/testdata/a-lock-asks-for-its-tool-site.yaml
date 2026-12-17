@@ -195,7 +195,7 @@ room:
           - { ability: dex, dc: 1, tool: masterwork-picks }
       26369b41-e58f-475d-963a-95086d4cd868:
         locked:
-          - { ability: dex, dc: 1, tool: thieves-tools }
+          - { ability: dex, dc: 1, tool: dnd5e:tools:thieves-tools }
 
 customItems:
   # A carried item no rulebook row has: the tool the gate asks for.

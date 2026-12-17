@@ -50,6 +50,20 @@ accidentally contain a rule. A ledger cannot peek at the payload it is holding.
 Somebody still has to put them together — that is this module, and keeping the
 assembly in one place is what lets the pieces stay small.
 
+## Arming a creature in a site
+
+Write `weapons:`, `addWeapons:` or `removeWeapons:` on a stat block under
+`templates` or on a `room.room.monsterBindings` entry. Use full refs such as
+`dnd5e:weapons:spear`, not short ids or action refs. In a legacy `place:`
+entry for a monster, use `weapons:` only.
+
+The compiler checks the ref format and carries each list in authored order,
+including duplicates. The session starts with the base stat block's weapons,
+then applies the template's replacement, additions and removals, followed
+by the binding's replacement, additions and removals. `weapons:` is the
+replacement list. Weapon order determines which reachable weapon is preferred;
+these fields do not say what a body gives up when looted.
+
 ## Naming tools and placed items in a site
 
 `dungeonspec` accepts a full toolkit ref or a plain custom item id. On a lock,
@@ -66,6 +80,37 @@ still compiles. Without `ItemNames`, a placed item must be custom.
 `CheckApproach.Tool` and `ItemGrant.ID` carry the authored identifier unchanged.
 A host can use `ItemGrant.Ref()` to distinguish a rulebook item from a custom
 one without looking inside the grant's authored block.
+
+## What a viewer sees of a placed item
+
+`Encounter.AtlasFor` shows fixed placements as layout. Holdable things and
+placements bound with `item:` are instead read through `Encounter.PropSightings`:
+current while seen, remembered at their last seen placement otherwise. A
+placed item reports `Lootable: true` and `Holdable: false`. The flag says Loot
+can be tried, not that it will succeed, and discloses no item ref, name, or count.
+Fixed placements report both flags false; holdable placements are not lootable.
+
+After a loot, a viewer who sees the former placement empty gets an
+`ObservedEmpty` sighting. A viewer away from it keeps the remembered shape
+until they see the space empty. `Encounter.Atlas` is the truth read: it lists
+an item as lootable while it stands and omits it once taken.
+
+## Looking before looting
+
+`Encounter.LootPreview` answers only for the requesting looter. A downed body
+shows the grants a player would take with no `Leave`, sorted by item id, and
+its held props with their labels in held order. A creature looter sees no
+body equipment. A placed item shows its single grant. Grants are deep copies;
+held props move whole when looted and are not part of `LootInput.Leave`.
+These results are covered by `TestBodyListsGrantsInIDOrderAndHeldPropsWithWords`
+and `TestPreviewAgreesWithWhatLootTakesAndWhatLeaveKeeps`.
+
+The preview uses Loot's validation, including the indistinguishable refusal
+for an unseen, hidden, reserved or nonexistent placed target. Unlike taking,
+looking is allowed off turn. The preview writes no beat, record or fact,
+refreshes no sight, moves nothing and spends no time. It neither lists intel
+nor teaches what intel reveals. `TestPreviewDoesNotWriteOrSpend` and
+`TestPreviewNeitherListsIntelNorTeachesItsSecret` cover those boundaries.
 
 ## Writing a site's status
 

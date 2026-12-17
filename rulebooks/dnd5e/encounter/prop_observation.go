@@ -87,8 +87,9 @@ func decodePropObservation(payload []byte) (propObservation, error) {
 	return out, nil
 }
 
-// PropSightings returns only the caller's stored prop observations, sorted by ID.
-// A room reveal does not create a prop sighting. ErrNotMember rejects strangers.
+// PropSightings returns only the caller's stored observations of holdable
+// props and lootable placements, sorted by ID. A room reveal does not create
+// a prop sighting. ErrNotMember rejects strangers.
 func (e *Encounter) PropSightings(in *ViewInput) ([]PropSighting, error) {
 	held, err := e.observerHoldings(in)
 	if err != nil {
@@ -231,7 +232,7 @@ func (e *Encounter) appendMutablePresences(presences []perception.Presence, geom
 		reach.supports[id] = observationSupport{cells: []spatial.Position{prop.At}, prop: prop.ID}
 	}
 	for _, prop := range atlas.Placed {
-		if !prop.Holdable {
+		if !prop.Holdable && !prop.Lootable {
 			continue
 		}
 		payload, err := json.Marshal(propObservation{Placed: &prop, Presentation: presentations[prop.ID]})

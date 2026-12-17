@@ -89,17 +89,17 @@ import (
 //     answer silently discards something somebody wrote;
 //   - neither is [ErrUnknownContent], as it always was.
 //
-// The placement's own `actions:` replace the result's weapons wholesale on
-// either path (R9), then its add/drop fields resolve over that replacement.
-// What comes out is an ordinary monster sheet: nothing after this function
-// learns that a template existed (R1).
-func instantiate(id string, ref string, actions []string, template *dungeonspec.TemplateSpec) (*monster.Data, error) {
-	return instantiateWithActionAugments(id, ref, actions, nil, nil, template)
+// The placement's own `weapons:` replace the result's weapons wholesale on
+// either path (R9), then its add/remove fields resolve over that replacement.
+// What comes out is an ordinary monster sheet: nothing on the sheet says
+// that a template existed (R1).
+func instantiate(id string, ref string, weaponRefs []string, template *dungeonspec.TemplateSpec) (*monster.Data, error) {
+	return instantiateWithWeaponAugments(id, ref, weaponRefs, nil, nil, template)
 }
 
-// instantiateWithActionAugments resolves one monster placement after the
-// dialect has carried all of its action fields through compilation.
-func instantiateWithActionAugments(id string, ref string, actions []string, addActions []string, dropActions []string, template *dungeonspec.TemplateSpec) (*monster.Data, error) {
+// instantiateWithWeaponAugments resolves one monster placement after the
+// dialect has carried all of its weapon fields through compilation.
+func instantiateWithWeaponAugments(id string, ref string, weaponRefs []string, addWeapons []string, removeWeapons []string, template *dungeonspec.TemplateSpec) (*monster.Data, error) {
 	if ref == "" {
 		return nil, ErrNoRef
 	}
@@ -156,12 +156,12 @@ func instantiateWithActionAugments(id string, ref string, actions []string, addA
 		return nil, fmt.Errorf("%q: %w", ref, ErrUnknownContent)
 	}
 
-	if actions != nil {
-		if err := arm(built, actions); err != nil {
+	if weaponRefs != nil {
+		if err := arm(built, weaponRefs); err != nil {
 			return nil, err
 		}
 	}
-	if err := augmentActions(built, addActions, dropActions, "monsterBindings."+id); err != nil {
+	if err := augmentWeapons(built, addWeapons, removeWeapons, "monsterBindings."+id); err != nil {
 		return nil, err
 	}
 
@@ -182,20 +182,16 @@ func instantiateWithActionAugments(id string, ref string, actions []string, addA
 	return data, nil
 }
 
-// arm replaces a freshly built monster's actions with the ones the author
-// named, in the author's order (rpg-project#448, [dungeonspec.MonsterPlacement.Actions]).
+// arm rebuilds a freshly built monster's weapon attacks from the weapons
+// the author named, in their order ([dungeonspec.MonsterPlacement.Weapons]).
 //
 // ASSEMBLED NOW, STORED ONCE. The sheet is what gets rehydrated (S4), so the
 // numbers a monster is spawned with are the numbers it keeps: a later change
 // to the weapons catalog or to a stat block's scores does not silently re-arm
 // something mid-run.
 //
-// EVERY REF IS A WEAPON REF, and anything else is refused. The design keeps
-// authored non-weapon actions — a claw, a bite, a multiattack — in this same
-// list, and NONE EXISTS TODAY: no monster this build ships carries an action
-// that is not a catalog weapon. Refusing what cannot appear is what keeps the
-// failure here, at spawn, where a host is reading a file; admitting the first
-// real claw is a change to this one function.
+// EVERY REF IS A CATALOGUE WEAPON REF. Non-weapon actions such as claws,
+// bites and multiattacks are not authored through these lists.
 //
 // IT FAILS AT SPAWN, NEVER AT A TURN. A ref the catalog does not know refuses
 // the whole verb with [ErrUnknownContent], carrying the ref's own text, which
@@ -207,8 +203,8 @@ func instantiateWithActionAugments(id string, ref string, actions []string, addA
 // monster ref above is held to. "This is not a module:type:id" and "nothing
 // here answers to that id" are different things to tell a host, and
 // dungeonspec already refuses the first at author time.
-func arm(built *monster.Monster, actions []string) error {
-	ids, err := weaponIDsOf(actions)
+func arm(built *monster.Monster, weaponRefs []string) error {
+	ids, err := weaponIDsOf(weaponRefs)
 	if err != nil {
 		return err
 	}
@@ -219,37 +215,36 @@ func arm(built *monster.Monster, actions []string) error {
 	return nil
 }
 
-// augmentActions applies one authored add/drop layer to the monster's current
-// actions. Nil for both fields is deliberately a no-op: it leaves base arms
-// untouched when no action input was authored at any layer.
-func augmentActions(built *monster.Monster, addActions []string, dropActions []string, fieldPrefix string) error {
-	if addActions == nil && dropActions == nil {
+// augmentWeapons applies one authored add/remove layer to the monster's
+// current weapons. Nil for both fields leaves the sheet untouched.
+func augmentWeapons(built *monster.Monster, addWeapons []string, removeWeapons []string, fieldPrefix string) error {
+	if addWeapons == nil && removeWeapons == nil {
 		return nil
 	}
 
-	resolved := actionRefsOf(built.ToData())
-	added, err := canonicalWeaponRefs(addActions)
+	resolved := weaponRefsOf(built.ToData())
+	added, err := canonicalWeaponRefs(addWeapons)
 	if err != nil {
 		return err
 	}
 	resolved = append(resolved, added...)
 
-	for i, drop := range dropActions {
-		canonical, err := canonicalWeaponRefs([]string{drop})
+	for i, removed := range removeWeapons {
+		canonical, err := canonicalWeaponRefs([]string{removed})
 		if err != nil {
 			return err
 		}
 		without := make([]string, 0, len(resolved))
 		found := false
-		for _, action := range resolved {
-			if action == canonical[0] {
+		for _, weaponRef := range resolved {
+			if weaponRef == canonical[0] {
 				found = true
 				continue
 			}
-			without = append(without, action)
+			without = append(without, weaponRef)
 		}
 		if !found {
-			return fmt.Errorf("%s.dropActions[%d]: action %q is absent from this resolved layer", fieldPrefix, i, canonical[0])
+			return fmt.Errorf("%s.removeWeapons[%d]: weapon %q is absent from this resolved layer", fieldPrefix, i, canonical[0])
 		}
 		resolved = without
 	}
@@ -257,10 +252,9 @@ func augmentActions(built *monster.Monster, addActions []string, dropActions []s
 	return arm(built, resolved)
 }
 
-// actionRefsOf reads a freshly assembled sheet's weapon refs in their existing
-// order. Monster assembly owns the source list; this seam only carries it to
-// the next authored layer.
-func actionRefsOf(sheet *monster.Data) []string {
+// weaponRefsOf reads a freshly assembled sheet's action refs in order, for
+// augmentWeapons to pass to arm's weapon-only validation.
+func weaponRefsOf(sheet *monster.Data) []string {
 	refs := make([]string, 0, len(sheet.Actions))
 	for _, action := range sheet.Actions {
 		refs = append(refs, action.Ref.String())
@@ -269,17 +263,17 @@ func actionRefsOf(sheet *monster.Data) []string {
 }
 
 // canonicalWeaponRefs validates authored weapon refs and returns their parsed
-// canonical spelling, so an added or dropped ref compares against the sheet's
+// canonical spelling, so an added or removed ref compares against the sheet's
 // own ref rather than the caller's bytes.
-func canonicalWeaponRefs(actions []string) ([]string, error) {
-	if _, err := weaponIDsOf(actions); err != nil {
+func canonicalWeaponRefs(weaponRefs []string) ([]string, error) {
+	if _, err := weaponIDsOf(weaponRefs); err != nil {
 		return nil, err
 	}
-	refs := make([]string, 0, len(actions))
-	for _, action := range actions {
-		parsed, err := core.ParseString(action)
+	refs := make([]string, 0, len(weaponRefs))
+	for _, weaponRef := range weaponRefs {
+		parsed, err := core.ParseString(weaponRef)
 		if err != nil {
-			return nil, fmt.Errorf("%q: %w: %v", action, ErrBadRef, err)
+			return nil, fmt.Errorf("%q: %w: %v", weaponRef, ErrBadRef, err)
 		}
 		refs = append(refs, parsed.String())
 	}
@@ -288,22 +282,21 @@ func canonicalWeaponRefs(actions []string) ([]string, error) {
 
 // weaponIDsOf turns authored weapon refs into catalogue ids, refusing as
 // [arm] documents: a malformed ref is [ErrBadRef], anything that is not a
-// weapon the catalogue knows is [ErrUnknownContent]. A placement's `actions:`
-// and a template's are the same refs held to the same refusals, so they are
-// read by this one function.
-func weaponIDsOf(actions []string) ([]weapons.WeaponID, error) {
-	ids := make([]weapons.WeaponID, 0, len(actions))
-	for _, action := range actions {
-		parsed, err := core.ParseString(action)
+// weapon the catalogue knows is [ErrUnknownContent]. A placement's `weapons:`
+// and a template's are held to the same refusals.
+func weaponIDsOf(weaponRefs []string) ([]weapons.WeaponID, error) {
+	ids := make([]weapons.WeaponID, 0, len(weaponRefs))
+	for _, weaponRef := range weaponRefs {
+		parsed, err := core.ParseString(weaponRef)
 		if err != nil {
-			return nil, fmt.Errorf("%q: %w: %v", action, ErrBadRef, err)
+			return nil, fmt.Errorf("%q: %w: %v", weaponRef, ErrBadRef, err)
 		}
 		if parsed.Module != refs.Module || parsed.Type != refs.TypeWeapons {
-			return nil, fmt.Errorf("%q: %w", action, ErrUnknownContent)
+			return nil, fmt.Errorf("%q: %w", weaponRef, ErrUnknownContent)
 		}
 		id := weapons.WeaponID(parsed.ID)
 		if _, err := weapons.GetByID(id); err != nil {
-			return nil, fmt.Errorf("%q: %w", action, ErrUnknownContent)
+			return nil, fmt.Errorf("%q: %w", weaponRef, ErrUnknownContent)
 		}
 		ids = append(ids, id)
 	}

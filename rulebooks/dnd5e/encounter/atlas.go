@@ -370,9 +370,8 @@ type AtlasProp struct {
 	Offset [3]float64
 }
 
-// AtlasPlacedProp is one authored footprint placement, as the map reports
-// it: its name, its canonical geometry, and its two blocking answers.
-// [PlacedPropInput] as a snapshot.
+// AtlasPlacedProp is one authored footprint placement as a snapshot:
+// its identity, canonical geometry, blocking answers, and available verbs.
 type AtlasPlacedProp struct {
 	// ID is the author's name for this placement ([PlacedPropInput.ID]).
 	ID PropID
@@ -421,6 +420,10 @@ type AtlasPlacedProp struct {
 	// offers the verb on a thing it is already drawing rather than asking a
 	// second question about it.
 	Holdable bool
+
+	// Lootable reports whether this placement is an item that can be tried
+	// with [Encounter.Loot]. It does not identify the item or promise success.
+	Lootable bool `json:",omitempty"`
 }
 
 // AtlasBoundary is one wall or barrier crossing, with both endpoints in
@@ -467,12 +470,10 @@ type AtlasDoorway struct {
 	Crossing bool
 }
 
-// Atlas returns a deterministic, construction-time snapshot of the field in
-// dungeon-absolute space. Computed ONLY from construction data — the same
-// compiled field ToData persists — never from live member placement, door
-// state or clock, so placing or moving a member, opening a door or Pumping a
-// tick never changes it (#929 T3 ruling 3; [Encounter.Doors] for why door
-// state is read elsewhere).
+// Atlas returns a deterministic truth snapshot of the field in dungeon-absolute
+// space. It reads the compiled layout and current prop placement: a standing
+// item is lootable, and a taken item is omitted. It does not read a viewer's
+// knowledge, live member placement, door state, or the clock.
 //
 // Deterministic (C8): every list sorted in one coordinate order, Regions by
 // ID. Copy-out: every returned slice is freshly allocated per call; mutating
@@ -545,6 +546,7 @@ func (e *Encounter) Atlas() (Atlas, error) {
 			BlocksMovement:    p.blocksMovement,
 			BlocksLineOfSight: p.blocksLineOfSight,
 			Holdable:          p.holdable,
+			Lootable:          p.item != nil,
 		})
 		out.Placed[len(out.Placed)-1].Placement.Footprint.Box = &box
 	}

@@ -487,21 +487,21 @@ func (s *CompileSuite) TestMonstersComeOutInOrderAndUninterpreted() {
 func (s *CompileSuite) TestAMonstersArmsComeOutInTheAuthorsOrder() {
 	c := s.load(s.tombWith(
 		`at: [11,3], targeting: lowest-health }`,
-		`at: [11,3], targeting: lowest-health, actions: ["dnd5e:weapons:scimitar", "dnd5e:weapons:shortbow"] }`,
+		`at: [11,3], targeting: lowest-health, weapons: ["dnd5e:weapons:scimitar", "dnd5e:weapons:shortbow"] }`,
 	))
 
-	s.Equal([]string{"dnd5e:weapons:scimitar", "dnd5e:weapons:shortbow"}, c.Monsters[0].Actions,
+	s.Equal([]string{"dnd5e:weapons:scimitar", "dnd5e:weapons:shortbow"}, c.Monsters[0].Weapons,
 		"verbatim and in the order written: the order is what the driver reads")
 
 	swapped := s.load(s.tombWith(
 		`at: [11,3], targeting: lowest-health }`,
-		`at: [11,3], targeting: lowest-health, actions: ["dnd5e:weapons:shortbow", "dnd5e:weapons:scimitar"] }`,
+		`at: [11,3], targeting: lowest-health, weapons: ["dnd5e:weapons:shortbow", "dnd5e:weapons:scimitar"] }`,
 	))
-	s.Equal("dnd5e:weapons:shortbow", swapped.Monsters[0].Actions[0],
+	s.Equal("dnd5e:weapons:shortbow", swapped.Monsters[0].Weapons[0],
 		"the same two weapons the other way round stay the other way round")
 
 	none := s.load(s.tomb)
-	s.Nil(none.Monsters[0].Actions,
+	s.Nil(none.Monsters[0].Weapons,
 		"a monster the author armed with nothing carries nothing, and keeps its definition's arms")
 }
 
@@ -512,7 +512,7 @@ func (s *CompileSuite) TestAMonstersArmsComeOutInTheAuthorsOrder() {
 func (s *CompileSuite) TestEditingAnArmedSpecCannotReachIntoTheCompiledPlacement() {
 	raw := s.tombWith(
 		`at: [11,3], targeting: lowest-health }`,
-		`at: [11,3], targeting: lowest-health, actions: ["dnd5e:weapons:scimitar"] }`,
+		`at: [11,3], targeting: lowest-health, weapons: ["dnd5e:weapons:scimitar"] }`,
 	)
 	spec, err := dungeonspec.Decode([]byte(raw))
 	s.Require().NoError(err)
@@ -521,11 +521,11 @@ func (s *CompileSuite) TestEditingAnArmedSpecCannotReachIntoTheCompiledPlacement
 	s.Require().NoError(err)
 
 	for i := range spec.Place {
-		if len(spec.Place[i].Actions) > 0 {
-			spec.Place[i].Actions[0] = "dnd5e:weapons:greataxe"
+		if len(spec.Place[i].Weapons) > 0 {
+			spec.Place[i].Weapons[0] = "dnd5e:weapons:greataxe"
 		}
 	}
-	s.Equal([]string{"dnd5e:weapons:scimitar"}, compiled.Monsters[0].Actions)
+	s.Equal([]string{"dnd5e:weapons:scimitar"}, compiled.Monsters[0].Weapons)
 }
 
 // TestThePartyHasSomewhereToStand — the author declares ONE cell; what a party

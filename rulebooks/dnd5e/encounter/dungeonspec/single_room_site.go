@@ -246,9 +246,9 @@ func monsterBindingsShape(gp *yaml.Node, add errSink) {
 		// may be neither null nor empty, because "" is the same bytes as absence
 		// with a different meaning.
 		optionalReference(b, "faction", p, add)
-		optionalNode(b, "actions", p, add)
-		optionalNode(b, "addActions", p, add)
-		optionalNode(b, "dropActions", p, add)
+		optionalNode(b, "weapons", p, add)
+		optionalNode(b, "addWeapons", p, add)
+		optionalNode(b, "removeWeapons", p, add)
 		// AND THE FOUR GAMEPLAY KEYS (rpg-project#488,
 		// single_room_gameplay.go). Each is judged here for the same one
 		// thing: an authored `null` that the typed decode would read as the
@@ -386,9 +386,9 @@ func siteGrammar(s *SingleRoomSpec, add errSink) {
 		g.placeOn(at, b.On)
 		g.placeStates(at, b.States, m.id)
 		g.placeTemper(at, b.Temper)
-		g.placeActions(at, b.Actions)
-		g.placeActionAugment(at, "addActions", b.AddActions)
-		g.placeActionAugment(at, "dropActions", b.DropActions)
+		g.placeWeapons(at, b.Weapons)
+		g.placeWeaponList(at, "addWeapons", b.AddWeapons)
+		g.placeWeaponList(at, "removeWeapons", b.RemoveWeapons)
 		// AND THE GAMEPLAY KEYS THE SAME BINDING CARRIES (rpg-project#488
 		// R1/R5). In this loop rather than in one of their own, so they are
 		// judged for the LIVE cast only: a binding whose creature is gone is

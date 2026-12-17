@@ -78,6 +78,7 @@ func TestALooterAndAWitnessReceiveTheHoldActOfALootedKey(t *testing.T) {
 		loot, hold := lootedBy(actsAfterLoot(t, s.mgr, member, held[member]))
 		require.NotNil(t, loot, "%s receives the loot act (the positive)", member)
 		require.Equal(t, "alice", loot.By.ID)
+		require.Equal(t, session.Party{Kind: session.PartyMember, ID: "guard"}, loot.From, "%s: from the body", member)
 		require.NotNil(t, hold, "%s receives a hold act", member)
 		require.Equal(t, session.Party{Kind: session.PartyMember, ID: "alice"}, hold.By, "%s: the looter holds it", member)
 		require.Equal(t, session.Party{Kind: session.PartyProp, ID: "brass-key"}, hold.Prop, "%s: the key", member)
