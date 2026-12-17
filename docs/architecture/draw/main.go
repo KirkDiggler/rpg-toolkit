@@ -71,7 +71,8 @@ func draw(repo *os.Root, check bool) error {
 	for _, f := range []figure{
 		machineTypes(), partInPlay(), whereAStatusLives(), aGiving(), twoClocks(),
 		whatCountsAsGiven(), aSaveAskedByAStatus(), whatAStatusTakesAway(),
-		whereAnEndingIsTold(), aStatusSaysItself(), theLayers(),
+		whereAnEndingIsTold(), aStatusSaysItself(), theLayers(), aRef(), whereEachNameIsBorn(),
+		theNamesAcrossTheSeams(),
 	} {
 		svg, err := f.render(repo.FS())
 		if err != nil {
