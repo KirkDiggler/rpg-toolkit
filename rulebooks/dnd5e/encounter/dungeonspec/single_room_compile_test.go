@@ -28,7 +28,7 @@ func TestSingleRoomCompileSuite(t *testing.T) {
 		require.Equal(t, "Workshop", compiled.Name)
 		require.Len(t, compiled.Monsters, 1)
 		require.Equal(t, "skeleton-a", compiled.Monsters[0].ID)
-		require.Empty(t, compiled.Monsters[0].Actions)
+		require.Empty(t, compiled.Monsters[0].Weapons)
 	})
 	t.Run("direct compile and nil are atomic", func(t *testing.T) {
 		compiled, err := CompileSingleRoom(CompileSingleRoomInput{Spec: decoded.Spec})
@@ -311,7 +311,7 @@ func TestCastleKitchenCompilesTemplates(t *testing.T) {
 			HitDice:   "2d8",
 			Armor:     "dnd5e:armor:chain-shirt",
 			Skills:    []string{"perception"},
-			Actions:   []string{"dnd5e:weapons:spear"},
+			Weapons:   []string{"dnd5e:weapons:spear"},
 		},
 		"captain": {
 			Base:        "dnd5e:monsters:human",
@@ -319,11 +319,11 @@ func TestCastleKitchenCompilesTemplates(t *testing.T) {
 			HitDice:     "10d8",
 			Armor:       "dnd5e:armor:breastplate",
 			Proficiency: 3,
-			Actions:     []string{"dnd5e:weapons:longsword", "dnd5e:weapons:javelin"},
+			Weapons:     []string{"dnd5e:weapons:longsword", "dnd5e:weapons:javelin"},
 		},
 		"cook": {
 			Base:    "dnd5e:monsters:human",
-			Actions: []string{"dnd5e:weapons:dagger"},
+			Weapons: []string{"dnd5e:weapons:dagger"},
 		},
 	}, compiled.Templates)
 
@@ -340,10 +340,10 @@ func TestCastleKitchenCompilesTemplates(t *testing.T) {
 		out, err := CompileSingleRoom(CompileSingleRoomInput{Spec: decoded.Spec})
 		require.NoError(t, err)
 		out.Templates["guard"].Abilities["str"] = 30
-		out.Templates["guard"].Actions[0] = "dnd5e:weapons:club"
+		out.Templates["guard"].Weapons[0] = "dnd5e:weapons:club"
 		out.Templates["guard"].Skills[0] = "stealth"
 		require.Equal(t, 13, decoded.Spec.Templates["guard"].Abilities["str"])
-		require.Equal(t, "dnd5e:weapons:spear", decoded.Spec.Templates["guard"].Actions[0])
+		require.Equal(t, "dnd5e:weapons:spear", decoded.Spec.Templates["guard"].Weapons[0])
 		require.Equal(t, "perception", decoded.Spec.Templates["guard"].Skills[0])
 	})
 
@@ -449,9 +449,9 @@ func TestTemplateShapeRefusals(t *testing.T) {
 			message: `"dnd5e:weapons:spear" is not armor: a template's armor is named as dnd5e:armor:<id>`,
 		},
 		{
-			name: "an action that is not a weapon", old: "actions: [dnd5e:weapons:spear]", repl: "actions: [dnd5e:armor:shield]",
-			path:    "templates.guard.actions[0]",
-			message: `"dnd5e:armor:shield" is not a weapon: an action names a weapon as dnd5e:weapons:<id>`,
+			name: "a ref that is not a weapon", old: "weapons: [dnd5e:weapons:spear]", repl: "weapons: [dnd5e:armor:shield]",
+			path:    "templates.guard.weapons[0]",
+			message: `"dnd5e:armor:shield" is not a weapon: write a weapon reference as dnd5e:weapons:<id>`,
 		},
 		{
 			name: "a skill that is not a lowercase id", old: "skills: [perception]", repl: "skills: [Perception]",

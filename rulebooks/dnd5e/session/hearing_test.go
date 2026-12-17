@@ -129,13 +129,13 @@ func (s *HearingSuite) open(sharing encounter.Sharing) {
 		// Passive 10: 10, WIS 6's -2, trained Perception's +2.
 		"keen-guard": {
 			Base: "dnd5e:monsters:human", Abilities: map[string]int{"wis": 6},
-			Skills: []string{"perception"}, Actions: []string{"dnd5e:weapons:spear"},
+			Skills: []string{"perception"}, Weapons: []string{"dnd5e:weapons:spear"},
 		},
 		// Passive 9: no Perception skill, so 10 + WIS 8's -1 — the
 		// stat block's own answer, read by the session and never computed.
 		"dull-guard": {
 			Base: "dnd5e:monsters:human", Abilities: map[string]int{"wis": 8},
-			Actions: []string{"dnd5e:weapons:spear"},
+			Weapons: []string{"dnd5e:weapons:spear"},
 		},
 	}
 	_, err = s.mgr.Launch(context.Background(), in)

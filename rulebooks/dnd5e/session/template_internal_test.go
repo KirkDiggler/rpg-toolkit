@@ -21,10 +21,10 @@ import (
 // of rpg-project#555: the dialect carries strings and checks only their
 // shape, so a template naming armour, a weapon, a skill or a score nothing
 // here knows is refused at launch, with the same sentinels a placement's own
-// `actions:` get from arm.
+// `weapons:` get from arm.
 func TestTemplateOfRefusesWhatTheCatalogueDoesNotKnow(t *testing.T) {
 	cook := func(edit func(*dungeonspec.TemplateSpec)) dungeonspec.TemplateSpec {
-		spec := dungeonspec.TemplateSpec{Base: "dnd5e:monsters:human", Actions: []string{"dnd5e:weapons:dagger"}}
+		spec := dungeonspec.TemplateSpec{Base: "dnd5e:monsters:human", Weapons: []string{"dnd5e:weapons:dagger"}}
 		edit(&spec)
 		return spec
 	}
@@ -40,7 +40,7 @@ func TestTemplateOfRefusesWhatTheCatalogueDoesNotKnow(t *testing.T) {
 			ErrUnknownContent, "dnd5e:weapons:dagger"},
 		{"malformed armor", cook(func(s *dungeonspec.TemplateSpec) { s.Armor = "chain-shirt" }),
 			ErrBadRef, "chain-shirt"},
-		{"unknown weapon", cook(func(s *dungeonspec.TemplateSpec) { s.Actions = []string{"dnd5e:weapons:ladle"} }),
+		{"unknown weapon", cook(func(s *dungeonspec.TemplateSpec) { s.Weapons = []string{"dnd5e:weapons:ladle"} }),
 			ErrUnknownContent, "ladle"},
 		{"unknown skill", cook(func(s *dungeonspec.TemplateSpec) { s.Skills = []string{"baking"} }),
 			ErrUnknownContent, "baking"},
@@ -76,7 +76,7 @@ func TestTemplateOfCarriesAbsenceAsAbsence(t *testing.T) {
 // a template by that name is refused like one named `goblin`.
 func TestATemplateNamedForTheBaseShadowsIt(t *testing.T) {
 	_, err := instantiate("human-1", "dnd5e:monsters:human", nil,
-		&dungeonspec.TemplateSpec{Base: "dnd5e:monsters:human", Actions: []string{"dnd5e:weapons:dagger"}})
+		&dungeonspec.TemplateSpec{Base: "dnd5e:monsters:human", Weapons: []string{"dnd5e:weapons:dagger"}})
 	require.ErrorIs(t, err, ErrShadowedRef)
 }
 
@@ -99,7 +99,7 @@ func TestATemplateBaseMustBeARulebookBase(t *testing.T) {
 	for _, base := range []string{"dnd5e:monsters:elf", "dnd5e:monsters:goblin"} {
 		t.Run(base, func(t *testing.T) {
 			_, err := instantiate("cook-1", "dnd5e:monsters:cook", nil,
-				&dungeonspec.TemplateSpec{Base: base, Actions: []string{"dnd5e:weapons:dagger"}})
+				&dungeonspec.TemplateSpec{Base: base, Weapons: []string{"dnd5e:weapons:dagger"}})
 			require.ErrorIs(t, err, ErrUnknownContent)
 			require.Contains(t, err.Error(), base)
 		})
@@ -113,7 +113,7 @@ var castleGuard = dungeonspec.TemplateSpec{
 	HitDice:   "2d8",
 	Armor:     "dnd5e:armor:chain-shirt",
 	Skills:    []string{"perception"},
-	Actions:   []string{"dnd5e:weapons:spear"},
+	Weapons:   []string{"dnd5e:weapons:spear"},
 }
 
 // TestDeriveTemplateEchoesTheCastleGuard is the authoring-time echo read off
@@ -170,7 +170,7 @@ func TestTemplateOfCarriesEveryStatedField(t *testing.T) {
 		Armor:       "dnd5e:armor:breastplate",
 		Proficiency: 3,
 		Skills:      []string{"perception", "intimidation"},
-		Actions:     []string{"dnd5e:weapons:longsword", "dnd5e:weapons:javelin"},
+		Weapons:     []string{"dnd5e:weapons:longsword", "dnd5e:weapons:javelin"},
 		Experience:  450,
 	})
 	require.NoError(t, err)
@@ -200,7 +200,7 @@ func TestDeriveTemplateEchoesTheCaptain(t *testing.T) {
 		HitDice:     "10d8",
 		Armor:       "dnd5e:armor:breastplate",
 		Proficiency: 3,
-		Actions:     []string{"dnd5e:weapons:longsword", "dnd5e:weapons:javelin"},
+		Weapons:     []string{"dnd5e:weapons:longsword", "dnd5e:weapons:javelin"},
 		Experience:  150,
 	}})
 	require.NoError(t, err)
@@ -233,7 +233,7 @@ func TestATemplateTheRulebookRefusesKeepsItsReason(t *testing.T) {
 func TestAMalformedBaseIsABadRef(t *testing.T) {
 	for _, base := range []string{"human", ""} {
 		_, err := DeriveTemplate(&DeriveTemplateInput{Ref: "dnd5e:monsters:cook",
-			Spec: dungeonspec.TemplateSpec{Base: base, Actions: []string{"dnd5e:weapons:dagger"}}})
+			Spec: dungeonspec.TemplateSpec{Base: base, Weapons: []string{"dnd5e:weapons:dagger"}}})
 		require.ErrorIs(t, err, ErrBadRef, "base %q", base)
 		require.NotErrorIs(t, err, ErrUnknownContent, "base %q", base)
 	}

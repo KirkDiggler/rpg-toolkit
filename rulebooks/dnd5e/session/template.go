@@ -178,7 +178,7 @@ func assembleTemplate(memberID string, ref *core.Ref, spec dungeonspec.TemplateS
 	if err != nil {
 		return nil, fmt.Errorf("template %q: %w: %v", ref.ID, ErrInvalidWorld, err)
 	}
-	if err := augmentActions(built, spec.AddActions, spec.DropActions, "templates."+ref.ID); err != nil {
+	if err := augmentWeapons(built, spec.AddWeapons, spec.RemoveWeapons, "templates."+ref.ID); err != nil {
 		return nil, fmt.Errorf("template %q: %w", ref.ID, err)
 	}
 	return built, nil
@@ -248,7 +248,7 @@ func notationOf(dice string, flat int) string {
 // Every id is checked against the catalogue it names, refused as [arm]
 // refuses a weapon: a malformed ref is [ErrBadRef], an armour, weapon, skill
 // or ability nothing here knows is [ErrUnknownContent]. Absence is carried as
-// absence (R8): no armour is nil (the base's), no skills or actions are nil
+// absence (R8): no armour is nil (the base's), no skills or weapons are nil
 // (the base's), so [monster.Template.Merge] can tell "unstated" from "none".
 // Experience is carried as written and never inherits; 0 is worth nothing.
 //
@@ -314,8 +314,8 @@ func templateOf(id string, spec dungeonspec.TemplateSpec) (monster.Template, err
 		}
 	}
 
-	if spec.Actions != nil {
-		out.Actions, err = weaponIDsOf(spec.Actions)
+	if spec.Weapons != nil {
+		out.Actions, err = weaponIDsOf(spec.Weapons)
 		if err != nil {
 			return monster.Template{}, err
 		}

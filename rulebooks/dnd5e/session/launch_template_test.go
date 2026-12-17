@@ -136,27 +136,27 @@ func (s *LaunchTemplateSuite) placement(dungeon *dungeonspec.Compiled, id string
 	return nil
 }
 
-// TestResolve_AddActionsAppendsToBase proves template augmentation preserves
+// TestResolve_AddWeaponsAppendsToBase proves template augmentation preserves
 // the resolved order: the human base's unarmed strike precedes the addition.
-func (s *LaunchTemplateSuite) TestResolve_AddActionsAppendsToBase() {
+func (s *LaunchTemplateSuite) TestResolve_AddWeaponsAppendsToBase() {
 	dungeon := s.castle()
 	template := dungeon.Templates["guard"]
-	template.Actions = nil
-	template.AddActions = []string{refs.Weapons.LightCrossbow().String()}
+	template.Weapons = nil
+	template.AddWeapons = []string{refs.Weapons.LightCrossbow().String()}
 	dungeon.Templates["guard"] = template
 
 	s.Require().NoError(s.launch(dungeon))
 	s.Equal([]string{refs.Weapons.UnarmedStrike().String(), refs.Weapons.LightCrossbow().String()}, s.actionRefs("guard-1"))
 }
 
-// TestResolve_DropRemovesFromResolved proves a binding drop sees the
+// TestResolve_RemoveWeaponsRemovesFromResolved proves a binding drop sees the
 // template-resolved list, including template additions.
-func (s *LaunchTemplateSuite) TestResolve_DropRemovesFromResolved() {
+func (s *LaunchTemplateSuite) TestResolve_RemoveWeaponsRemovesFromResolved() {
 	dungeon := s.castle()
 	template := dungeon.Templates["guard"]
-	template.AddActions = []string{refs.Weapons.LightCrossbow().String()}
+	template.AddWeapons = []string{refs.Weapons.LightCrossbow().String()}
 	dungeon.Templates["guard"] = template
-	s.placement(dungeon, "guard-1").DropActions = []string{refs.Weapons.LightCrossbow().String()}
+	s.placement(dungeon, "guard-1").RemoveWeapons = []string{refs.Weapons.LightCrossbow().String()}
 
 	s.Require().NoError(s.launch(dungeon))
 	s.Equal([]string{refs.Weapons.Spear().String()}, s.actionRefs("guard-1"))
@@ -167,9 +167,9 @@ func (s *LaunchTemplateSuite) TestResolve_DropRemovesFromResolved() {
 func (s *LaunchTemplateSuite) TestResolve_BindingReplaceThenAugment() {
 	dungeon := s.castle()
 	binding := s.placement(dungeon, "guard-1")
-	binding.Actions = []string{refs.Weapons.Club().String()}
-	binding.AddActions = []string{refs.Weapons.LightCrossbow().String()}
-	binding.DropActions = []string{refs.Weapons.Club().String()}
+	binding.Weapons = []string{refs.Weapons.Club().String()}
+	binding.AddWeapons = []string{refs.Weapons.LightCrossbow().String()}
+	binding.RemoveWeapons = []string{refs.Weapons.Club().String()}
 
 	s.Require().NoError(s.launch(dungeon))
 	s.Equal([]string{refs.Weapons.LightCrossbow().String()}, s.actionRefs("guard-1"))
@@ -181,35 +181,35 @@ func (s *LaunchTemplateSuite) TestResolve_NothingStatedKeepsArms() {
 	dungeon := s.castle()
 	binding := s.placement(dungeon, "guard-1")
 	binding.Ref = refs.Monsters.Goblin().String()
-	binding.Actions, binding.AddActions, binding.DropActions = nil, nil, nil
+	binding.Weapons, binding.AddWeapons, binding.RemoveWeapons = nil, nil, nil
 
 	s.Require().NoError(s.launch(dungeon))
 	s.Equal([]string{refs.Weapons.Scimitar().String(), refs.Weapons.Shortbow().String()}, s.actionRefs("guard-1"))
 }
 
-// TestResolve_TemplateDropAbsentRefuses proves template drops name their
+// TestResolve_TemplateRemoveAbsentRefuses proves template drops name their
 // authored field when the layer has no matching weapon.
-func (s *LaunchTemplateSuite) TestResolve_TemplateDropAbsentRefuses() {
+func (s *LaunchTemplateSuite) TestResolve_TemplateRemoveAbsentRefuses() {
 	dungeon := s.castle()
 	template := dungeon.Templates["guard"]
-	template.DropActions = []string{refs.Weapons.Halberd().String()}
+	template.RemoveWeapons = []string{refs.Weapons.Halberd().String()}
 	dungeon.Templates["guard"] = template
 
 	err := s.launch(dungeon)
 	s.Require().Error(err)
-	s.Contains(err.Error(), "templates.guard.dropActions[0]")
+	s.Contains(err.Error(), "templates.guard.removeWeapons[0]")
 	s.assertNothingSpawned()
 }
 
-// TestResolve_BindingDropAbsentRefuses proves binding drops are evaluated
+// TestResolve_BindingRemoveAbsentRefuses proves binding drops are evaluated
 // after template resolution and name their own field on refusal.
-func (s *LaunchTemplateSuite) TestResolve_BindingDropAbsentRefuses() {
+func (s *LaunchTemplateSuite) TestResolve_BindingRemoveAbsentRefuses() {
 	dungeon := s.castle()
-	s.placement(dungeon, "guard-1").DropActions = []string{refs.Weapons.Halberd().String()}
+	s.placement(dungeon, "guard-1").RemoveWeapons = []string{refs.Weapons.Halberd().String()}
 
 	err := s.launch(dungeon)
 	s.Require().Error(err)
-	s.Contains(err.Error(), "monsterBindings.guard-1.dropActions[0]")
+	s.Contains(err.Error(), "monsterBindings.guard-1.removeWeapons[0]")
 	s.assertNothingSpawned()
 }
 
@@ -285,13 +285,13 @@ func (s *LaunchTemplateSuite) TestLaunch_TemplateCarriesNameAndExperience() {
 	s.Zero(s.sheet("guard-1").Experience, "an unstated experience is worth nothing")
 }
 
-// TestLaunch_PlacementActionsReplaceTemplateWeapons is R9: a binding's
-// `actions:` replaces a template's weapons wholesale, exactly as it replaces
+// TestLaunch_PlacementWeaponsReplaceTemplateWeapons is R9: a binding's
+// `weapons:` replaces a template's weapons wholesale, exactly as it replaces
 // a rulebook monster's, and touches nobody else placed from the same block.
-func (s *LaunchTemplateSuite) TestLaunch_PlacementActionsReplaceTemplateWeapons() {
+func (s *LaunchTemplateSuite) TestLaunch_PlacementWeaponsReplaceTemplateWeapons() {
 	s.Require().NoError(s.launch(s.castle([2]string{
 		"guard-2: {faction: watch}",
-		"guard-2: {faction: watch, actions: ['dnd5e:weapons:club']}",
+		"guard-2: {faction: watch, weapons: ['dnd5e:weapons:club']}",
 	})))
 
 	s.Equal([]string{"dnd5e:weapons:club"}, s.actionRefs("guard-2"), "club only: the spear is gone")

@@ -337,11 +337,11 @@ func (s *SheetSeamSuite) TestAPlayerHearsWithItsSheetsPassivePerception() {
 func (s *SheetSeamSuite) TestAMonsterHearsWithItsStatBlocksPassivePerception() {
 	s.placeTemplate("keen", dungeonspec.TemplateSpec{
 		Base: "dnd5e:monsters:human", Abilities: map[string]int{"wis": 16},
-		Skills: []string{"perception"}, Actions: []string{"dnd5e:weapons:spear"},
+		Skills: []string{"perception"}, Weapons: []string{"dnd5e:weapons:spear"},
 	})
 	s.placeTemplate("plain", dungeonspec.TemplateSpec{
 		Base: "dnd5e:monsters:human", Abilities: map[string]int{"wis": 14},
-		Actions: []string{"dnd5e:weapons:spear"},
+		Weapons: []string{"dnd5e:weapons:spear"},
 	})
 
 	s.Equal(15, s.sheetOf("keen").PassivePerception, "10 + WIS 16's +3 + trained Perception's +2")

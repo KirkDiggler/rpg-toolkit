@@ -161,8 +161,8 @@ func (b *builder) place() []Group {
 		if len(t.Skills) > 0 {
 			parts = append(parts, "skills "+strings.Join(t.Skills, ", "))
 		}
-		if len(t.Actions) > 0 {
-			parts = append(parts, "arms "+strings.Join(t.Actions, ", "))
+		if len(t.Weapons) > 0 {
+			parts = append(parts, "it is armed with "+strings.Join(t.Weapons, ", "))
 		}
 		add(b.stmt(KindTemplate, Subject{Kind: "template", ID: id}, "templates."+id, strings.Join(parts, "; ")+"."))
 		if st, ok := b.templateLetsStatement(id, templateLetsSource{name: t.Name, lets: t.Lets}); ok {

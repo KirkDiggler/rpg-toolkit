@@ -16,19 +16,26 @@ import (
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/ammunition"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/armor"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	combatActions "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat/actions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/equipment"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/items"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/magicitems"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/packs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/shared"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/status"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tools"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/weapons"
 )
 
 // statuses.go is A LINE'S ANSWER GIVES ITS STATUS EFFECT (rpg-project#1024).
@@ -189,20 +196,79 @@ func ConditionNames() map[string]string {
 	return out
 }
 
-// ToolNames is the rulebook's tools, id to the name players see, for a host to
-// pass as dungeonspec.LoadInput.Tools and readback.OfInput.Tools beside
-// [ConditionNames] (rpg-project#1823): with it a `tool:` on a lock's rolled
-// way that names neither one of these nor a custom item of the site is
-// refused at publish and launch. A plain map, which those fields take as they
-// are, and a fresh one each call. The door's own refusal reads its tool names
-// from the same table.
+// ToolNames returns a fresh map from full rulebook tool refs to display names.
+// Hosts pass it as dungeonspec.LoadInput.Tools and readback.OfInput.Tools:
+// a rolled lock's tool is a full tool ref or an item the site declares.
 func ToolNames() map[string]string {
 	out := make(map[string]string, len(tools.All))
 	for id, tool := range tools.All {
-		out[id] = tool.Name
+		ref := core.Ref{Module: refs.Module, Type: refs.TypeTools, ID: id}
+		out[ref.String()] = tool.Name
 	}
 
 	return out
+}
+
+// ItemNames returns a fresh map from full rulebook item refs to display names,
+// for dungeonspec's item validation and read-back. Tools have both a tools
+// ref and the equipment ref used by the character's carried inventory.
+func ItemNames() map[string]string {
+	out := make(map[string]string)
+	add := func(entry equipment.Equipment) {
+		for _, kind := range equipmentRefTypes[entry.EquipmentType()] {
+			ref := core.Ref{Module: refs.Module, Type: kind, ID: entry.EquipmentID()}
+			out[ref.String()] = entry.EquipmentName()
+		}
+	}
+	for _, row := range weapons.All {
+		add(&row)
+	}
+	for _, row := range armor.All {
+		add(&row)
+	}
+	for _, row := range tools.All {
+		add(&row)
+	}
+	for _, row := range packs.All {
+		add(&row)
+	}
+	for _, row := range items.All {
+		add(&row)
+	}
+	for _, row := range ammunition.StandardAmmunition {
+		add(row)
+	}
+	return out
+}
+
+// equipmentRefTypes is the same agreement for advertised and resolved refs.
+var equipmentRefTypes = map[shared.EquipmentType][]core.Type{
+	shared.EquipmentTypeWeapon:     {refs.TypeWeapons},
+	shared.EquipmentTypeArmor:      {refs.TypeArmor},
+	shared.EquipmentTypeTool:       {refs.TypeTools, refs.TypeEquipment},
+	shared.EquipmentTypePack:       {refs.TypeEquipment},
+	shared.EquipmentTypeItem:       {refs.TypeEquipment},
+	shared.EquipmentTypeAmmunition: {refs.TypeEquipment},
+}
+
+// rulebookItemByRef resolves the inventory entry; matching its id alone is
+// not enough. Refusals name the whole ref the caller supplied.
+func rulebookItemByRef(raw string) (equipment.Equipment, error) {
+	ref, err := core.ParseString(raw)
+	if err != nil {
+		return nil, fmt.Errorf("item %q: %w: %v", raw, ErrBadRef, err)
+	}
+	if ref.Module != refs.Module {
+		return nil, fmt.Errorf("item %q: %w: not a %s ref", raw, ErrUnknownContent, refs.Module)
+	}
+	entry, err := equipment.GetByID(ref.ID)
+	if err != nil {
+		return nil, fmt.Errorf("item %q: %w: %v", raw, ErrUnknownContent, err)
+	}
+	if !slices.Contains(equipmentRefTypes[entry.EquipmentType()], ref.Type) {
+		return nil, fmt.Errorf("item %q: %w: %s is not a ref type for %s", raw, ErrUnknownContent, ref.Type, entry.EquipmentType())
+	}
+	return entry, nil
 }
 
 // relocationCause is the ref a relocation names to those who watch it: the
@@ -1042,7 +1108,7 @@ type CheckContentInput struct {
 type CheckContentOutput struct {
 	Refusals []StatusRefusal
 
-	// Items is every custom item the rules refuse, in item id order.
+	// Items is every item grant the rules refuse, ordered by id or ref.
 	Items []ItemRefusal
 
 	// Coins is every sum a row gives whose unit is no coin the rules know.
@@ -1083,11 +1149,12 @@ type TemplateRefusal struct {
 	Message string
 }
 
-// ItemRefusal is one custom item a site can give that the rules refuse.
+// ItemRefusal is one item grant in a site that the rules refuse.
 type ItemRefusal struct {
-	// ItemID is the item's id under the site's `customItems:`.
+	// ItemID is the custom item id or full rulebook ref.
 	ItemID string
-	// Path is where the item is set in the site file: `customItems.<id>`.
+	// Path is `customItems.<id>` for a custom item. A compiled rulebook
+	// grant no longer carries its source path, so Path is empty for a ref.
 	Path string
 	// Message is the rules' refusal, which names the item and the word.
 	Message string
@@ -1118,10 +1185,10 @@ type CoinsRefusal struct {
 // by its giver, each prop option or table game that gives it is refused, even
 // when a creature also gives it. A used thing's giver is its user. This check
 // cannot know whether a creature has a stored sheet in a run; play still
-// refuses a kept giving when its giver has no sheet. It also reads every
-// custom item the site carries, on a creature's equipment or on a prop, once
-// per item id, with [magicitems.Compile]; an item the rules refuse is one
-// [ItemRefusal], in item id order. It also asks the rules ([monster.CheckLets])
+// refuses a kept giving when its giver has no sheet. It also checks the
+// site's item grants once per id or ref: it compiles custom blocks with
+// [magicitems.Compile] and checks rulebook refs against the equipment
+// catalogue. Each refused grant yields one [ItemRefusal]. It also asks the rules ([monster.CheckLets])
 // about every stat block that writes `lets`; one the rules refuse is one
 // [TemplateRefusal], in template id order. Last it reads every table row of the
 // site, a group's rows too, for the words it activates, once per distinct word,
@@ -1199,7 +1266,14 @@ func CheckContent(in *CheckContentInput) (*CheckContentOutput, error) {
 	}
 	sort.Strings(ids)
 	for _, id := range ids {
-		if _, err := magicitems.Compile(&magicitems.CompileInput{ID: id, Authored: items[id].Item}); err != nil {
+		grant := items[id]
+		if _, rulebook := grant.Ref(); rulebook {
+			if _, err := rulebookItemByRef(id); err != nil {
+				out.Items = append(out.Items, ItemRefusal{ItemID: id, Message: err.Error()})
+			}
+			continue
+		}
+		if _, err := magicitems.Compile(&magicitems.CompileInput{ID: id, Authored: grant.Item}); err != nil {
 			out.Items = append(out.Items, ItemRefusal{ItemID: id, Path: "customItems." + id, Message: err.Error()})
 		}
 	}
@@ -1247,6 +1321,9 @@ func refuseLaunchContent(dungeon *dungeonspec.Compiled) error {
 	}
 	if len(checked.Items) > 0 {
 		r := checked.Items[0]
+		if r.Path == "" {
+			return fmt.Errorf("%w: %s", ErrUnknownContent, r.Message)
+		}
 		return fmt.Errorf("%w: item %q at %s: %s", ErrUnknownContent, r.ItemID, r.Path, r.Message)
 	}
 	if len(checked.Coins) > 0 {
@@ -1320,7 +1397,7 @@ func siteStatusGrants(dungeon *dungeonspec.Compiled) map[string]encounter.Status
 	return found
 }
 
-// siteItemGrants is every custom item the compiled site carries, by id: a
+// siteItemGrants is every item grant the compiled site carries, by id or ref: a
 // creature's equipment and a placed prop's item, found the same way as the
 // statuses. An item named twice is one entry.
 func siteItemGrants(dungeon *dungeonspec.Compiled) map[string]encounter.ItemGrant {

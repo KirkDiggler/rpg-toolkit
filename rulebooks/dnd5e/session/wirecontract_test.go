@@ -43,10 +43,8 @@ func TestFalseIsAnAnswerOnTheWire(t *testing.T) {
 			BlocksMovement:    false,
 			BlocksLineOfSight: false,
 		}},
-		// A curtain: a rectangle walked through, seen through, and not
-		// something anybody may pick up — three false answers, and the
-		// message that carries a placement has to say all three
-		// (rpg-api-protos#351).
+		// A curtain is walked through, seen through, not holdable, and not
+		// lootable. The placement has to say all four.
 		Placed: []session.AtlasPlacedProp{{
 			ID:                "curtain",
 			Placement:         session.FootprintPlacement{Width: 5, Depth: 0.5},
@@ -84,13 +82,11 @@ func TestFalseIsAnAnswerOnTheWire(t *testing.T) {
 		require.Equal(t, "false", string(wire.Placed[0][field]))
 	}
 
-	// HOLDABLE IS THE SAME KIND OF ANSWER on this message: false means
-	// scenery, which is what every placed footprint was before the flag
-	// existed, and a client reading a missing key cannot tell that from a
-	// server too old to have one.
-	require.Contains(t, wire.Placed[0], "holdable",
-		"a rectangle nobody may pick up must SAY so: %s", raw)
-	require.Equal(t, "false", string(wire.Placed[0]["holdable"]))
+	for _, field := range []string{"holdable", "lootable"} {
+		require.Contains(t, wire.Placed[0], field,
+			"a rectangle without this affordance must SAY so: %s", raw)
+		require.Equal(t, "false", string(wire.Placed[0][field]))
+	}
 }
 
 // TestWallHeightOmitemptyIsDeliberateOnTheWire pins the height field's BYTES

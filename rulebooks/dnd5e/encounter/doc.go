@@ -138,8 +138,9 @@
 // sheet answers through Sheets at that step, the remainder carried on
 // the member and persisted. Every verb the turn clock would price as an action
 // pays one round for its actor, after its outcome has landed: Speak, Unlock,
-// Interact, Loot, RecordCast, RecordActivation. A
-// fight round wrapping pays one round PER BUBBLE MEMBER, each naming itself.
+// Interact, Loot, RecordCast, RecordActivation. [Encounter.LootPreview] is a
+// read, not an action. A fight round wrapping pays one round PER BUBBLE
+// MEMBER, each naming itself.
 // Standing still is free, said plainly: a party that talks to a goblin and
 // waits sees nothing move.
 //
@@ -238,7 +239,7 @@
 // claim leaves its region for existing scenery, not an undiscoverable region,
 // and door and mutable-prop cells are never made permanently unowned by it.
 //
-// Holdable props and door states join the creature pass in the same perception
+// Holdable props, lootable placements, and door states join the creature pass in the same perception
 // store. Subjects are qualified by kind, so equal member/prop/door names cannot
 // overwrite testimony. Public creature reads retain member IDs; PropSightings
 // and DoorSightings expose their respective observations with current currency.

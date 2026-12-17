@@ -15,7 +15,7 @@ templates:
     base: dnd5e:monsters:human
     name: Sparring Guard
     hitDice: 2d8
-    actions: [dnd5e:weapons:dagger]
+    weapons: [dnd5e:weapons:dagger]
 factions:
   - {id: garrison}
   - {id: sparrers}

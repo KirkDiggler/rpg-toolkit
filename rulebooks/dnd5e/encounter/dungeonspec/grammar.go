@@ -18,7 +18,7 @@ import (
 
 // grammar.go is THE ONE GAMEPLAY GRAMMAR, UNDER EITHER GEOMETRY
 // (rpg-project#484). The factions, dispositions, answer tables, tempers and
-// actions an author writes are judged by the functions here whichever dialect
+// weapons an author writes are judged by the functions here whichever dialect
 // drew the room they are in — the v2 document's offset cells and painted
 // floor, or the single room's axial hexes.
 //
@@ -1918,8 +1918,8 @@ func (g *grammar) scenarios(scenarios map[string]map[string]string, names func(s
 	}
 }
 
-// placeActions validates the weapons an author armed a monster with
-// (rpg-project#448, [PlaceSpec.Actions]).
+// placeWeapons validates the weapons an author armed a monster with
+// (rpg-project#448, [PlaceSpec.Weapons]).
 //
 // SHAPE AND VOCABULARY, NOT MEMBERSHIP. Each entry must be a well-formed
 // `dnd5e:weapons:<id>` — which is as far as this module can see. The weapons
@@ -1932,14 +1932,14 @@ func (g *grammar) scenarios(scenarios map[string]map[string]string, names func(s
 // A DUPLICATE IS ALLOWED AND MEANS SOMETHING. `[scimitar, scimitar]` lists
 // the same weapon twice, which is a pointless loadout rather than a malformed
 // one, and refusing it would be this compiler having an opinion about play.
-func (g *grammar) placeActions(path string, actions []string) {
-	g.placeActionAugment(path, "actions", actions)
+func (g *grammar) placeWeapons(path string, weapons []string) {
+	g.placeWeaponList(path, "weapons", weapons)
 }
 
-// placeActionAugment applies the shared weapon-reference grammar to one
-// authored action list, retaining its exact field path for a refusal.
-func (g *grammar) placeActionAugment(path, key string, actions []string) {
-	for j, ref := range actions {
+// placeWeaponList applies the shared weapon-reference grammar to one
+// authored weapon list, retaining its exact field path for a refusal.
+func (g *grammar) placeWeaponList(path, key string, weapons []string) {
+	for j, ref := range weapons {
 		at := fmt.Sprintf("%s.%s[%d]", path, key, j)
 
 		parsed, err := core.ParseString(ref)
@@ -1948,7 +1948,7 @@ func (g *grammar) placeActionAugment(path, key string, actions []string) {
 			continue
 		}
 		if parsed.Module != moduleDND5e || parsed.Type != typeWeapons {
-			g.fail(at, "%q is not a weapon: an action names a weapon as %s:%s:<id>",
+			g.fail(at, "%q is not a weapon: write a weapon reference as %s:%s:<id>",
 				ref, moduleDND5e, typeWeapons)
 		}
 	}

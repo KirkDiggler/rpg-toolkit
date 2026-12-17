@@ -24,6 +24,18 @@ import (
 // two moves, or a policy the composition cannot walk, is a wiring fault no
 // content can express — so the door is the only place it can be observed.
 
+func TestCompelledDriverRouteDemand(t *testing.T) {
+	scope := &writeScope{driver: encounterDriverFor(Driver())}
+	var wrapped encounter.Driver = (&Manager{}).compelledDriverFor(t.Context(), scope)
+	reader, ok := wrapped.(encounter.BehaviorRouteDriver)
+	require.True(t, ok, "the write wrapper must forward canonical route demand")
+	require.True(t, reader.UsesOnlyBehaviorRoutes())
+
+	// A host driver receives the twin view, including remembered paths.
+	scope.driver = encounterDriverFor(Pass{})
+	require.False(t, reader.UsesOnlyBehaviorRoutes())
+}
+
 // imposedMove is an ImposedMove effect carrying the directive Obey produces
 // for a walking word.
 func imposedMove(policy combatActions.MovePolicy, anchor string) resolution.ImposedEffect {

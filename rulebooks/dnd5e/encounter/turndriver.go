@@ -264,6 +264,15 @@ type MonsterView struct {
 	Threats []ThreatZone
 }
 
+// BehaviorRouteDriver is an optional promise by a Driver wrapping canonical
+// behavior. Return true only when the wrapper and anything it calls need no
+// remembered paths beyond those the member's behavior tables can read.
+// Other drivers retain the existing view-wide route projection.
+type BehaviorRouteDriver interface {
+	Driver
+	UsesOnlyBehaviorRoutes() bool
+}
+
 // RememberedMember is one other member's last-known position, projected from
 // this monster's own held sight testimony. It is stale knowledge only: the
 // entry cannot be used as an attack target and carries no hidden standing or
@@ -303,8 +312,8 @@ type RememberedMember struct {
 
 	// Path is the exact-cell shortest route to Position. It contains no live
 	// standing or reach information and is nil when Position is unreachable,
-	// and nil when none of the member's canonical behavior tables reads a route
-	// ([memberRecord.behaviorReadsRoutes], rpg-project#879 S3). A member with
+	// and may be nil for a canonical driver when no row can read this route.
+	// An enemy selector needs no path to a neutral memory. A member with
 	// no authored behavior keeps routes for its opaque host driver.
 	Path []spatial.Position
 
@@ -448,7 +457,7 @@ type SeenMember struct {
 	// walkable route exists, this member is already within reach without
 	// moving at all (Distance already <= its own best reach), or the
 	// member's canonical behavior tables have no row that reads a route
-	// ([memberRecord.behaviorReadsRoutes], rpg-project#879 S3). A member with
+	// ([memberRecord.behaviorRoutes], rpg-project#879 S3). A member with
 	// no authored behavior always gets it.
 	//
 	// DATA, NOT A LIVE CAPABILITY (supersedes an earlier closure-based

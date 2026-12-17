@@ -68,14 +68,14 @@ var specOf = map[string]reflect.Type{
 var acknowledged = map[string][]string{
 	"root":               {"scenarios", "tables", "games", "gameTables"},
 	"concealment":        {"attempts", "notice"},
-	"monsterBinding":     {"table", "on", "states", "actions", "addActions", "dropActions"},
+	"monsterBinding":     {"table", "on", "states", "weapons", "addWeapons", "removeWeapons"},
 	"monsterDeclaration": {"materialChannels"},
 	"faction":            {"behaviors", "behaviorState", "blockingStates", "posts", "table", "on", "states"},
 	"behaviorDefinition": {"ref", "parameters", "end", "body"},
 	"optionRow":          {"flee", "when", "hold", "attack", "toward", "dash", "activate", "play", "away", "search", "use", "with", "as"},
 	"recipe":             {"bag"},
 	"tableRow":           {"give", "take", "tells", "relocate", "apply_status"},
-	"template":           {"addActions", "dropActions", "experience"},
+	"template":           {"addWeapons", "removeWeapons", "experience"},
 }
 
 // keysOf is a struct's authored keys: its yaml tags, else its json tags
