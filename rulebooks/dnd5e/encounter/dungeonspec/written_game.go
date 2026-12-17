@@ -63,9 +63,9 @@ type ScoreSpec struct {
 	Start     int  `yaml:"start,omitempty" json:"start,omitempty"`
 }
 
-// TestSpec is one test, a keyed map in one of four shapes: a place's count
+// TestSpec is one test, a keyed map in one of five shapes: a place's count
 // (`place` with `holds` or `empty`), the players left (`playersLeft`), or a
-// score (`score` with `reaches`). A pointer is a key written; `empty: false`
+// score (`score` with `reaches` or with `below`). A pointer is a key written; `empty: false`
 // is a test, and a count of zero is a number.
 type TestSpec struct {
 	Place       string `yaml:"place,omitempty" json:"place,omitempty"`
@@ -74,6 +74,7 @@ type TestSpec struct {
 	PlayersLeft *int   `yaml:"playersLeft,omitempty" json:"playersLeft,omitempty"`
 	Score       string `yaml:"score,omitempty" json:"score,omitempty"`
 	Reaches     *int   `yaml:"reaches,omitempty" json:"reaches,omitempty"`
+	Below       *int   `yaml:"below,omitempty" json:"below,omitempty"`
 }
 
 // StepSpec is one step of a game: exactly one of its words.
@@ -83,6 +84,7 @@ type StepSpec struct {
 	Round  *RoundSpec  `yaml:"round,omitempty" json:"round,omitempty"`
 	Repeat *RepeatSpec `yaml:"repeat,omitempty" json:"repeat,omitempty"`
 	Settle *SettleSpec `yaml:"settle,omitempty" json:"settle,omitempty"`
+	Group  *GroupSpec  `yaml:"group,omitempty" json:"group,omitempty"`
 }
 
 // OpenSpec is what every player pays to open a hand, and the score it lands in.
@@ -115,6 +117,17 @@ type RepeatSpec struct {
 // SettleSpec pays out the shared score it names.
 type SettleSpec struct {
 	From string `yaml:"from" json:"from"`
+}
+
+// GroupSpec combines what the players still in answered for a per-player score
+// into one result: Method says how (`best` or `total`), the result is read
+// against the shared score Beats, and the shared score Into is raised by one
+// when it is met.
+type GroupSpec struct {
+	Of     string `yaml:"of" json:"of"`
+	Method string `yaml:"method" json:"method"`
+	Beats  string `yaml:"beats" json:"beats"`
+	Into   string `yaml:"into" json:"into"`
 }
 
 // MoveSpec is one move a player may make.
@@ -151,11 +164,13 @@ type AsksSpec struct {
 	Save  string `yaml:"save,omitempty" json:"save,omitempty"`
 }
 
-// OnSpec is one effect: on a moment of a move, for a receiver, give.
+// OnSpec is one effect: on a moment of a move, for a receiver, give, when its
+// score tests (if any) all hold.
 type OnSpec struct {
 	Moment string        `yaml:"moment" json:"moment"`
 	Move   string        `yaml:"move,omitempty" json:"move,omitempty"`
 	To     string        `yaml:"to" json:"to"`
+	When   []TestSpec    `yaml:"when,omitempty" json:"when,omitempty"`
 	Give   *GameGiveSpec `yaml:"give,omitempty" json:"give,omitempty"`
 }
 
@@ -207,6 +222,7 @@ type CompiledEffect struct {
 	Moment string        `json:"moment"`
 	Move   string        `json:"move,omitempty"`
 	To     string        `json:"to"`
+	When   []TestSpec    `json:"when,omitempty"`
 	Give   *CompiledGive `json:"give,omitempty"`
 }
 
@@ -247,7 +263,7 @@ func writtenGameOf(g GameSpec, statuses map[string]json.RawMessage) *CompiledWri
 		out.Winner = &w
 	}
 	for _, e := range g.On {
-		c := CompiledEffect{Moment: e.Moment, Move: e.Move, To: e.To}
+		c := CompiledEffect{Moment: e.Moment, Move: e.Move, To: e.To, When: cloneTests(e.When)}
 		if e.Give != nil {
 			c.Give = &CompiledGive{Status: e.Give.Status, Block: slices.Clone(statuses[e.Give.Status])}
 		}
@@ -289,7 +305,7 @@ func cloneTests(in []TestSpec) []TestSpec {
 	out := make([]TestSpec, len(in))
 	for i, t := range in {
 		out[i] = TestSpec{Place: t.Place, Score: t.Score, Holds: clonePtr(t.Holds), Empty: clonePtr(t.Empty),
-			PlayersLeft: clonePtr(t.PlayersLeft), Reaches: clonePtr(t.Reaches)}
+			PlayersLeft: clonePtr(t.PlayersLeft), Reaches: clonePtr(t.Reaches), Below: clonePtr(t.Below)}
 	}
 
 	return out
@@ -310,7 +326,7 @@ func cloneSteps(in []StepSpec) []StepSpec {
 	}
 	out := make([]StepSpec, len(in))
 	for i, s := range in {
-		out[i] = StepSpec{Open: clonePtr(s.Open), Settle: clonePtr(s.Settle)}
+		out[i] = StepSpec{Open: clonePtr(s.Open), Settle: clonePtr(s.Settle), Group: clonePtr(s.Group)}
 		if s.Turns != nil {
 			out[i].Turns = &TurnsSpec{Moves: slices.Clone(s.Turns.Moves),
 				DoneWhen: cloneTests(s.Turns.DoneWhen), EndsWhen: cloneTests(s.Turns.EndsWhen)}

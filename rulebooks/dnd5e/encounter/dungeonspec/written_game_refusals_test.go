@@ -31,8 +31,8 @@ const (
 	movesAre  = "the moves are keep, palm, roll, show, watch"
 	scoresAre = "the scores are palm-uses, pot, watch"
 	testShape = "a test is one of `{ place: <place>, holds: <number> }`, `{ place: <place>, empty: <true or false> }`, " +
-		"`{ playersLeft: <number> }` or `{ score: <score>, reaches: <number> }`"
-	stepWords = "write one of open, repeat, round, settle, turns"
+		"`{ playersLeft: <number> }`, `{ score: <score>, reaches: <number> }` or `{ score: <score>, below: <number> }`"
+	stepWords = "write one of group, open, repeat, round, settle, turns"
 	skillWord = "acrobatics, animal-handling, arcana, athletics, deception, history, insight, intimidation, investigation, " +
 		"medicine, nature, perception, performance, persuasion, religion, sleight-of-hand, stealth, survival"
 )
@@ -112,7 +112,7 @@ func TestWrittenGame_AStepIsRefusedByItsWordAndItsNames(t *testing.T) {
 		{name: "a step of two words", game: lady, old: "- settle: { from: pot }", new: "- settle: { from: pot }\n        round: { moves: [roll] }",
 			path: "games.ladys-favor.steps[2]", message: "a step is written in one word, and this one has two (round, settle): write each as its own step"},
 		{name: "a step word outside the list", game: lady, old: "- settle: { from: pot }", new: "- payout: { from: pot }",
-			path: "games.ladys-favor.steps[2].payout", message: "\"payout\" is not a key this build reads: they are open, repeat, round, settle, turns"},
+			path: "games.ladys-favor.steps[2].payout", message: "\"payout\" is not a key this build reads: they are group, open, repeat, round, settle, turns"},
 		{name: "a step names a move the game lacks", game: lady, old: "watch, palm]", new: "watch, pam]",
 			path: "games.ladys-favor.steps[1].turns.moves[4]", message: "\"pam\" is not a move of this game: " + movesAre},
 		{name: "a cost outside the list", game: lady, old: "cost: stake", new: "cost: gold",
@@ -134,7 +134,7 @@ func TestWrittenGame_ATestIsRefusedByItsShapeAndItsNames(t *testing.T) {
 	runRefusals(t, []refusalCase{
 		{name: "a test key outside the list", game: lady, old: "{ place: kept, holds: 5 }", new: "{ place: kept, hold: 5 }",
 			path:    "games.ladys-favor.steps[1].turns.doneWhen[0].hold",
-			message: "\"hold\" is not a key this build reads: they are empty, holds, place, playersLeft, reaches, score"},
+			message: "\"hold\" is not a key this build reads: they are below, empty, holds, place, playersLeft, reaches, score"},
 		{name: "a place with no count", game: lady, old: "{ place: kept, holds: 5 }", new: "{ place: kept }",
 			path: "games.ladys-favor.steps[1].turns.doneWhen[0]", message: testShape},
 		{name: "two counts at once", game: lady, old: "{ place: kept, holds: 5 }", new: "{ place: kept, holds: 5, empty: false }",
@@ -206,7 +206,7 @@ func TestWrittenGame_AnEffectIsRefusedByItsWordsAndItsNames(t *testing.T) {
 	runRefusals(t, []refusalCase{
 		{name: "a moment outside the list", game: contest, old: "moment: ask_failed", new: "moment: ask_lost",
 			path:    "games.drinking-contest.on[0].moment",
-			message: "\"ask_lost\" is not a moment an effect hangs on: write one of ask_answered, ask_failed, player_folded, go_ended, step_started, step_ended, hand_started, hand_ended, paid, settled"},
+			message: "\"ask_lost\" is not a moment an effect hangs on: write one of ask_answered, ask_failed, player_folded, go_ended, step_started, step_ended, steps_ended, hand_started, hand_ended, paid, settled"},
 		{name: "a receiver outside the list", game: contest, old: "to: the_player", new: "to: the_dealer",
 			path: "games.drinking-contest.on[0].to", message: "\"the_dealer\" is not who an effect is for: write `to: the_player` or `to: everyone_in`"},
 		{name: "an effect names a move the game lacks", game: contest, old: "move: drink,", new: "move: drunk,",
