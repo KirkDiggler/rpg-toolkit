@@ -1871,7 +1871,7 @@ func (m *Manager) exitDissolvedCombatants(
 	if len(settled.FightsEnded) == 0 {
 		return nil
 	}
-	data := scope.enc.RosterView()
+	roster := scope.enc.RosterView()
 
 	// Kind, from the ENCOUNTER's own authoritative roster — never inferred
 	// from whether an ID happens to load out of the character repository
@@ -1882,8 +1882,8 @@ func (m *Manager) exitDissolvedCombatants(
 	// answer yes for that collision and reset a stranger's sheet. Asking the
 	// roster "is this a player" cannot be fooled by an ID that merely
 	// resembles one.
-	kindByID := make(map[string]encounter.MemberKind, len(data.Members))
-	for _, member := range data.Members {
+	kindByID := make(map[string]encounter.MemberKind, len(roster.Members))
+	for _, member := range roster.Members {
 		kindByID[string(member.ID)] = member.Kind
 	}
 

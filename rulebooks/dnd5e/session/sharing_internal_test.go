@@ -4,6 +4,10 @@
 package session
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/play/record"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
@@ -12,6 +16,32 @@ import (
 // sharing_internal_test.go is the merge itself (sharing.go, rpg-project#935
 // R11): what one recipient's acts are folded from at shared view, on record
 // entries built by hand so every rule is asked of exactly one case.
+
+// Projecting the same IDs from WorldView would pass the behavior checks
+// but copy every retained beat on each commit. Guard the three call sites.
+func (s *ActFoldSuite) TestCommitRosterReadsDoNotSnapshotTheWorld() {
+	set := token.NewFileSet()
+	file, err := parser.ParseFile(set, "write.go", nil, 0)
+	s.Require().NoError(err)
+	var checked []string
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok {
+			continue
+		}
+		switch fn.Name.Name {
+		case "commitAt", "exitDissolvedCombatants", "settleExperience":
+			checked = append(checked, fn.Name.Name)
+			ast.Inspect(fn.Body, func(node ast.Node) bool {
+				if sel, ok := node.(*ast.SelectorExpr); ok {
+					s.NotEqual("WorldView", sel.Sel.Name, "full snapshot at %s", set.Position(sel.Pos()))
+				}
+				return true
+			})
+		}
+	}
+	s.Len(checked, 3, "keep the guard aligned with the commit paths")
+}
 
 func (s *ActFoldSuite) TestRosterPartyMatchesData() {
 	members := []encounter.RosterMember{
