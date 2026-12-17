@@ -1,8 +1,9 @@
 # refs: the names the rulebook mints
 
-`rulebooks/dnd5e/refs` holds every name the D&D 5e rulebook mints for a
-`core.Ref`: one namespace per type, one accessor per name. It imports only
-`core`, so any other package of the rulebook can import it without a cycle.
+`rulebooks/dnd5e/refs` holds the D&D 5e rulebook's catalog names: a namespace
+for each type it names, an accessor for each name. What other packages spell
+is listed below. It imports only `core`, so any other package of the rulebook
+can import it without a cycle.
 
 A **ref** is one rulebook name. A **namespace** is the group of accessors for
 one type, as `refs.Tools`. An **accessor** is the one method that returns one
@@ -10,7 +11,7 @@ ref, as `refs.Tools.ThievesTools()`.
 
 ## What a ref is
 
-![A core.Ref box with Module, Type and ID, the same ref filled in as dnd5e:tools:thieves-tools, a note of what ParseString refuses, and a note of how the refs package writes each name once.](../../../docs/architecture/drawings/a-ref.svg)
+![A ref is a module, a type and an id; a string that does not parse is refused; and the rulebook writes each of its names once, as an accessor that returns one ref.](../../../docs/architecture/drawings/a-ref.svg)
 
 A ref is a module, a type and an id, printed `module:type:id`, as
 `dnd5e:tools:thieves-tools`. The id may carry a second part, as
@@ -19,7 +20,7 @@ A ref is a module, a type and an id, printed `module:type:id`, as
 
 ## Every type this package mints
 
-![Three bands: the refs package with every type, its namespace and its accessor count; the same vocabulary spelled again in effects, status, the encounter module's private copy and character; and a site's own items, coins, bundles and statuses spelled where they are used.](../../../docs/architecture/drawings/where-each-name-is-born.svg)
+![The rulebook mints a name in the refs package; other packages spell a type the refs package does not hand them; and a site mints types of its own, each spelled where it is used.](../../../docs/architecture/drawings/where-each-name-is-born.svg)
 
 The last column names accessors of each namespace.
 
@@ -43,28 +44,30 @@ The last column names accessors of each namespace.
 | `rules` | `refs.Rules` | `Untrained()`, `HitDieFloor()`, `Initiative()` |
 | `skills` | `refs.Skills` | `Acrobatics()`, `AnimalHandling()`, `Arcana()` |
 | `spells` | `refs.Spells` | `FireBolt()`, `RayOfFrost()`, `ShockingGrasp()` |
-| `tools` | `refs.Tools` | `AlchemistSupplies()`, `BrewerSupplies()`, `CalligrapherTools()` |
+| `tools` | `refs.Tools` | `AlchemistSupplies()`, `BrewerSupplies()`, `CalligrapherSupplies()` |
 | `weapons` | `refs.Weapons` | `Club()`, `Dagger()`, `Greatclub()` |
 
 The type constants `TypeEquipment` and `TypeResources` in `module.go` name no
 namespace: `TypeEquipment` is a kind in `character/equip_price.go`, and
-`TypeResources` has one ref, built inline in `character/character.go`
+`TypeResources` refs are built inline in `character/character.go`
 ([rpg-toolkit#3072](https://github.com/KirkDiggler/rpg-toolkit/issues/3072)).
 
 ## Types the rulebook checks that this package does not hand out
 
 Other packages spell a type of their own
-([rpg-toolkit#3072](https://github.com/KirkDiggler/rpg-toolkit/issues/3072);
-this page says what the code does):
+([rpg-toolkit#3072](%s3072)); this
+README says what the code does:
 
 - `effects/seen_as.go` keeps `activities` and `visuals` as private constants,
-  and `status/compile.go` spells the same two as literals.
+  and `status/compile.go` spells the same types as literals.
 - `encounter/dungeonspec/validate.go` keeps a private copy of the types it
   checks (`props`, `items`, `weapons`, `armor`, `tools`, `equipment`, `env`,
   `monsters`), because the encounter module does not import the rulebook root.
-- `monster/targeting.go` returns `dnd5e:targeting:<strategy>` and
-  `encounter/dungeonspec/states.go` parses `dnd5e:machines:<owner>`; neither
-  type has a constant anywhere.
+- `monster/targeting.go` returns `dnd5e:targeting:<strategy>`,
+  `encounter/dungeonspec/states.go` parses `dnd5e:machines:<owner>`, and
+  `encounter/passage.go` and `session/statuses.go` spell
+  `dnd5e:consequences:relocate`; and none of those types has a constant
+  anywhere ([rpg-toolkit#3089](https://github.com/KirkDiggler/rpg-toolkit/issues/3089)).
 
 ## The modules a name carries
 
@@ -72,6 +75,10 @@ this page says what the code does):
 - `site`: a site's own things, its items, coins, bundles and statuses, spelled
   where they are used (`magicitems`, `session`, `encounter/dungeonspec`,
   `resolution`).
+- `encounter` and `session`: the cause of a change, as `encounter:intent:wait`
+  or `session:used-up:<id>`, spelled where it is used. No toolkit code mints a
+  ref under `core`; that module appears in a comment and in `core/README.md`'s
+  example.
 
 Where a seat takes a rulebook thing, an author writes `dnd5e:<type>:<id>`.
 Where it also takes a site's own item, the author may write the plain id of an
@@ -82,7 +89,7 @@ once it runs (`encounter/dungeonspec/grammar.go`, `toolWord`;
 ## How a namespace is written
 
 Each namespace is an empty struct with one method per name, and each method
-returns one unexported ref, built once, as in `tools.go`:
+returns an unexported ref, as in `tools.go`:
 
 ```go
 var toolThievesTools = &core.Ref{Module: Module, Type: TypeTools, ID: "thieves-tools"}
@@ -94,12 +101,16 @@ type toolsNS struct{}
 func (n toolsNS) ThievesTools() *core.Ref { return toolThievesTools }
 ```
 
-Two calls return one pointer, so a comparison by pointer holds
-(`TestSingletonIdentity`). Some namespaces also find a ref by its id:
-`refs.Weapons.ByID("longsword")` returns the same pointer as
-`refs.Weapons.Longsword()` (`TestWeaponsByID`). A type is a `Type…` constant in
-`module.go` and a file of its own; a name is an unexported ref in that file
-and the method that returns it.
+For every method but one, two calls return one pointer, so a comparison by
+pointer holds (`TestSingletonIdentity`). The exception is
+`refs.Features.BlessingOfTheTrickster()`, which builds its ref on each call,
+so a switch on its pointer misses
+([rpg-toolkit#3088](https://github.com/KirkDiggler/rpg-toolkit/issues/3088)). Some namespaces also
+find a ref by its id: `refs.Weapons.ByID("longsword")` returns the same
+pointer as `refs.Weapons.Longsword()` (`TestWeaponsByID`). A type is a `Type…`
+constant in `module.go`, or beside its namespace's file as `TypeMonsterActions`
+is, and a file of its own; a name is an unexported ref in that file and the
+method that returns it.
 
 ## Who writes a rulebook name
 
