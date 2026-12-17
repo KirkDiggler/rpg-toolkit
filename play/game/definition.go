@@ -76,12 +76,15 @@ const (
 	// TestReaches holds when the named score is N or more; a per-player score
 	// is read for the player the test is asked about.
 	TestReaches TestKind = "reaches"
+	// TestBelow holds when the named score is less than N; a per-player score is
+	// read for the player the test is asked about. It is the mirror of reaches.
+	TestBelow TestKind = "below"
 )
 
 // TestKinds returns the closed list of test kinds, for the site check's
 // messages. The caller may keep the slice.
 func TestKinds() []TestKind {
-	return []TestKind{TestHolds, TestEmpty, TestNotEmpty, TestPlayersLeft, TestReaches}
+	return []TestKind{TestHolds, TestEmpty, TestNotEmpty, TestPlayersLeft, TestReaches, TestBelow}
 }
 
 // Test is one test. Count names a count the caller hands in (for holds, empty
@@ -196,9 +199,17 @@ func Receivers() []Receiver { return []Receiver{ThePlayer, EveryoneIn} }
 // Effect says: when the game emits Moment (and, if Move is set, for that move's
 // ask), hand back Request for To. The game does not read the request; it hands
 // it back in the output of the verb that caused the moment.
+//
+// When lists score tests (reaches and below only) that must all hold for the
+// request to be handed back. A per-player score is read for the player the
+// request would go to, so with EveryoneIn each player is judged on their own
+// score; a shared score is one reading. The scores are read as they stand when
+// the verb that caused the moment returns, not as they stood when the moment
+// happened inside it. An effect with no When is always handed back.
 type Effect struct {
 	Moment  MilestoneKind `json:"moment"`
 	Move    string        `json:"move,omitempty"`
+	When    []Test        `json:"when,omitempty"`
 	To      Receiver      `json:"to"`
 	Request Request       `json:"request"`
 }
@@ -268,6 +279,7 @@ func (d Definition) clone() Definition {
 	d.Scores = slices.Clone(d.Scores)
 	d.On = slices.Clone(d.On)
 	for i := range d.On {
+		d.On[i].When = slices.Clone(d.On[i].When)
 		d.On[i].Request = d.On[i].Request.clone()
 	}
 	return d

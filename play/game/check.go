@@ -177,6 +177,14 @@ func (c *checker) effect(i int, e Effect) error {
 	if err := checkRequest(fmt.Sprintf("effect %d request", i), e.Request); err != nil {
 		return err
 	}
+	for _, t := range e.When {
+		if t.Kind != TestReaches && t.Kind != TestBelow {
+			return fmt.Errorf("%w: effect %d has a when test %q, and an effect reads only scores: write %s", ErrBadDefinition, i, t.Kind, join(TestReaches, TestBelow))
+		}
+		if _, ok := c.shared[t.Count]; !ok {
+			return fmt.Errorf("%w: effect %d has a when test %q that reads %q, which is no score", ErrBadDefinition, i, t.Kind, t.Count)
+		}
+	}
 	switch {
 	case e.To == ThePlayer && !carries.player:
 		return fmt.Errorf("%w: effect %d is to the_player, and the moment %q names no player; write everyone_in", ErrBadDefinition, i, e.Moment)
@@ -334,9 +342,9 @@ func repeatUntil(s Step) error {
 		return nil
 	}
 	for _, t := range s.Until {
-		if t.Kind != TestPlayersLeft && t.Kind != TestReaches {
+		if t.Kind != TestPlayersLeft && t.Kind != TestReaches && t.Kind != TestBelow {
 			return fmt.Errorf("%w: a repeat's until reads %q, which needs a count handed in; a repeat is ended by verbs that carry none: write %s (on a shared score)",
-				ErrBadDefinition, t.Kind, join(TestPlayersLeft, TestReaches))
+				ErrBadDefinition, t.Kind, join(TestPlayersLeft, TestReaches, TestBelow))
 		}
 	}
 	return nil
@@ -369,7 +377,7 @@ func (c *checker) tests(tests []Test, shared bool) error {
 				return fmt.Errorf("%w: test %q names no count", ErrBadDefinition, t.Kind)
 			}
 		case TestPlayersLeft:
-		case TestReaches:
+		case TestReaches, TestBelow:
 			s, ok := c.shared[t.Count]
 			if !ok {
 				return fmt.Errorf("%w: test %q reads %q, which is no score", ErrBadDefinition, t.Kind, t.Count)

@@ -17,13 +17,13 @@ The package imports `core` and the standard library, and nothing else.
 | Type | What it is | File |
 |---|---|---|
 | `StepWord`, `StepWords` | The seven words a step is written in: `StepSetup`, `StepOpen`, `StepTurns`, `StepRound`, `StepRepeat`, `StepSettle`, `StepGroup`. The list is closed. `GroupMethod`, `GroupMethods` list the two ways a group step combines answers: `best` and `total`. | `definition.go` |
-| `TestKind`, `TestKinds`, `Test` | The closed list of tests: `TestHolds`, `TestEmpty`, `TestNotEmpty`, `TestPlayersLeft`, `TestReaches`. A test reads one count or one score. There are no expressions. | `definition.go` |
+| `TestKind`, `TestKinds`, `Test` | The closed list of tests: `TestHolds`, `TestEmpty`, `TestNotEmpty`, `TestPlayersLeft`, `TestReaches`, `TestBelow`. `reaches` holds when the named score is N or more and `below` when it is less than N; a per-player score is read for the player the test is asked about. A test reads one count or one score. There are no expressions. | `definition.go` |
 | `Raise` | A shared score a repeat raises, and by how much: a fixed amount. | `definition.go` |
 | `Step` | One step: a word and the fields that word carries (see below). | `definition.go` |
 | `Request` | A `Kind` word and a `Body` the game never reads and hands back byte for byte. | `definition.go` |
 | `Move` | A move a player may be offered (see below). | `definition.go` |
 | `Receiver`, `Receivers` | Who an effect's request is for: `ThePlayer` or `EveryoneIn`. | `definition.go` |
-| `Effect`, `Requested` | When the game emits a moment, hand back a `Request` for a receiver. `Requested` is the request handed back, with the player it is for. | `definition.go` |
+| `Effect`, `Requested` | When the game emits a moment, hand back a `Request` for a receiver. `Requested` is the request handed back, with the player it is for. An effect may carry `When`, score tests (`reaches` and `below` only) that must all hold for its request to be handed back: a per-player score is read for the player the request goes to, a shared score once. The scores are read as they stand when the verb that caused the moment returns. | `definition.go` |
 | `Score` | A named count: `PerPlayer` or shared, `PerHand`, and a `Start`. | `definition.go` |
 | `WinnerRule`, `TieRule` | `WinLowest` or `WinHighest`; and `TieSplit`. | `definition.go` |
 | `Definition` | `ID`, `Name`, `Steps`, `Moves`, `Scores`, `Winner`, `Tie` and `On` (the effects). Play never changes it. | `definition.go` |
@@ -217,7 +217,7 @@ Every mutating verb's output carries `Next`, the `Wait` the game is now in. Ever
 
 `Wait` is a value: `Kind`, the position `At`, and the fields that kind uses (`Players`, `Player`, `Key`, `Keys`, `Into`, `Ask`). It is never saved: `Next` derives it from the game's position.
 
-The milestone kinds are `MoveMade`, `AskOpened`, `AskAnswered`, `AskFailed`, `AskCancelled`, `StepStarted`, `StepEnded`, `GoEnded`, `PaymentLanded`, `SetUpDone`, `HandStarted`, `HandEnded`, `RepeatCouldNotGoOn`, `ScoreChanged`, `PlayerFolded`, `PlayerSeated`, `Paid`, `Settled` and `GroupResolved` (`Player` the winner, empty for `total` or when nobody answered; `Amount` the result; `Score` the `Of` score; `Key` the method). An `Effect` may hang on `EffectMoments()`: `AskAnswered`, `AskFailed`, `PlayerFolded`, `GoEnded`, `StepStarted`, `StepEnded`, `HandStarted`, `HandEnded`, `Paid`, `Settled` and `GroupResolved` (`ThePlayer` there is the winner, and asks for nothing when there is none) (`TestAnEffectOnAskFailedIsRequestedForThePlayerPutOut`).
+The milestone kinds are `MoveMade`, `AskOpened`, `AskAnswered`, `AskFailed`, `AskCancelled`, `StepStarted`, `StepEnded`, `GoEnded`, `PaymentLanded`, `SetUpDone`, `HandStarted`, `HandEnded`, `RepeatCouldNotGoOn`, `ScoreChanged`, `PlayerFolded`, `PlayerSeated`, `Paid`, `Settled`, `GroupResolved` (`Player` the winner, empty for `total` or when nobody answered; `Amount` the result; `Score` the `Of` score; `Key` the method) and `StepsEnded` (no player; `Amount` the hand's number). `StepsEnded` follows the last `StepEnded`, once, when a hand's steps end by play: the last step ending, nobody left in, a `RepeatCouldNotGoOn`, or a `Settle`. `EndHand`, the caller calling a hand off, does not emit it. An `Effect` may hang on `EffectMoments()`: `AskAnswered`, `AskFailed`, `PlayerFolded`, `GoEnded`, `StepStarted`, `StepEnded`, `HandStarted`, `HandEnded`, `Paid`, `Settled`, `GroupResolved` and `StepsEnded` (`ThePlayer` on `GroupResolved` is the winner, and asks for nothing when there is none; on `StepsEnded` it asks for nothing, and `EveryoneIn` reaches each player in when the steps ended) (`TestAnEffectOnAskFailedIsRequestedForThePlayerPutOut`).
 
 ### Hands
 
@@ -230,7 +230,7 @@ A site writes a game in keys, and the dnd5e table reads those keys into this pac
 | Written key | Judged by | Where |
 |---|---|---|
 | `scores` (`shared`, `perPlayer`, `perHand`, `start`) | `play/game` | `Score` in `definition.go`, `Check` in `check.go` |
-| `steps` (`open`, `turns`, `round`, `repeat`, `settle`, `group`), their tests (a place's count, `playersLeft`, a score that `reaches`) and `raise` | `play/game` | `Step`, `Test` and `Raise` in `definition.go`, `check.go`, `run.go`. The counts a test reads are handed in from the pieces by the layer above. |
+| `steps` (`open`, `turns`, `round`, `repeat`, `settle`, `group`), their tests (a place's count, `playersLeft`, a score that `reaches` or is `below`) and `raise` | `play/game` | `Step`, `Test` and `Raise` in `definition.go`, `check.go`, `run.go`. The counts a test reads are handed in from the pieces by the layer above. |
 | a move's `onYourTurn`, `oncePerHand`, `when`, `asks`, `sets`, `outBelow` | `play/game` | `Move` in `definition.go`; `Offered`, `Apply` and `Answer` in `game.go`. The ask's number comes from the host: `Host.Read` in `rulebooks/dnd5e/tableplay/host.go`. |
 | `on` effects (a moment, a move, who, `give`) | `play/game` emits the request | `Effect` in `definition.go`, `EffectMoments` in `milestone.go`. `rulebooks/dnd5e/tableplay/written.go` turns a `give` into a give-status request (`KindGiveStatus`); the session gives the status. |
 | `winner` (`lowest`, `highest`) and `tie: split` | `play/game` | `Settle` in `settle.go`. The place summed for each total (`winner.of`) is the table's `Rules.Kept`, summed by `play/pieces`' `Sum`. |

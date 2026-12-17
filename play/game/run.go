@@ -156,6 +156,7 @@ func (g *Game) leave(counts map[string]int, ms *[]Milestone) {
 		g.over = nil
 		if last == 0 {
 			g.at = nil
+			*ms = append(*ms, Milestone{Kind: StepsEnded, Amount: g.hand})
 			return
 		}
 		g.at = g.at[:last]
@@ -172,6 +173,7 @@ func (g *Game) leave(counts map[string]int, ms *[]Milestone) {
 			// can do changes what the next pass will find.
 			*ms = append(*ms, Milestone{Kind: RepeatCouldNotGoOn, At: slices.Clone(g.at), Word: StepRepeat})
 			g.endSteps(ms)
+			*ms = append(*ms, Milestone{Kind: StepsEnded, Amount: g.hand})
 			return
 		}
 		for _, r := range g.step().Raise {
@@ -211,6 +213,7 @@ func (g *Game) progress(counts map[string]int, ms *[]Milestone) {
 	for len(g.at) > 0 {
 		if len(g.left()) == 0 {
 			g.endSteps(ms)
+			*ms = append(*ms, Milestone{Kind: StepsEnded, Amount: g.hand})
 			return
 		}
 		if g.ask != nil || g.reporting != "" {

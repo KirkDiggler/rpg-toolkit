@@ -58,6 +58,10 @@ const (
 	// score the answers were read from and Key the method. A ScoreChanged for the
 	// step's Into follows when the result reached its Beats.
 	GroupResolved MilestoneKind = "group_resolved"
+	// StepsEnded marks a hand's steps all ended, by play, with the game at the
+	// hand wait; Amount is the hand's number. It follows the last StepEnded. It is
+	// not emitted by EndHand, which is the caller calling a hand off.
+	StepsEnded MilestoneKind = "steps_ended"
 )
 
 // Milestone is a boundary a verb crossed, returned as a value in causal order
@@ -76,12 +80,12 @@ type Milestone struct {
 // EffectMoments returns the closed list of moments an effect may hang on, in the
 // order the design names them. The caller may keep the slice.
 func EffectMoments() []MilestoneKind {
-	return []MilestoneKind{AskAnswered, AskFailed, PlayerFolded, GoEnded, StepStarted, StepEnded, HandStarted, HandEnded, Paid, Settled, GroupResolved}
+	return []MilestoneKind{AskAnswered, AskFailed, PlayerFolded, GoEnded, StepStarted, StepEnded, HandStarted, HandEnded, Paid, Settled, GroupResolved, StepsEnded}
 }
 
 // momentCarries says what a moment's milestone names, for Check: whether it has
 // a Player and whether it has a Move.
 var momentCarries = map[MilestoneKind]struct{ player, move bool }{
 	AskAnswered: {true, true}, AskFailed: {true, true}, PlayerFolded: {true, false}, GoEnded: {true, false},
-	StepStarted: {}, StepEnded: {}, HandStarted: {}, HandEnded: {}, Paid: {true, false}, Settled: {}, GroupResolved: {true, false},
+	StepStarted: {}, StepEnded: {}, HandStarted: {}, HandEnded: {}, Paid: {true, false}, Settled: {}, GroupResolved: {true, false}, StepsEnded: {},
 }

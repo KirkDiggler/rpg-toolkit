@@ -194,6 +194,8 @@ func (g *Game) holds(t Test, p core.EntityID, counts map[string]int) (bool, erro
 		return len(g.left()) == t.N, nil
 	case TestReaches:
 		return g.read(t.Count, p) >= t.N, nil
+	case TestBelow:
+		return g.read(t.Count, p) < t.N, nil
 	}
 	v, err := count(counts, t.Count)
 	if err != nil {
