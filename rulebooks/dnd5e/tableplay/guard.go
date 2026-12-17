@@ -100,7 +100,11 @@ func (w *work) finish(ctx context.Context, roller Roller) error {
 	if err := w.playOn(ctx, roller); err != nil {
 		return err
 	}
-	return w.settleIfReady()
+	if err := w.settleIfReady(); err != nil {
+		return err
+	}
+
+	return w.carryEndings(ctx)
 }
 
 // playOn starts the go of the active seat while the hand is open, not ready,

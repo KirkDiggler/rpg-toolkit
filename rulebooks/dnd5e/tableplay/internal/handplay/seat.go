@@ -30,7 +30,7 @@ func (t *Table) Seat(in *SeatInput) (*Output, error) {
 	}
 	return t.run("Seat", false, func(*[]Event) error {
 		if t.game == nil {
-			g, err := game.NewTable(&game.NewTableInput{Definition: t.rules.Play})
+			g, err := game.NewTable(&game.NewTableInput{Definition: t.rules.playDef()})
 			if err != nil {
 				return leave("Seat", err)
 			}

@@ -35,7 +35,7 @@ func (t *Table) AddToPot(in *AddToPotInput) (*Output, error) {
 		if err != nil {
 			return leave("AddToPot", err)
 		}
-		t.requested = append(t.requested, added.Requested...)
+		t.collect(added.Requested)
 		*events = append(*events, Event{Kind: PotAdded, Amount: in.Amount})
 		return nil
 	})
@@ -70,7 +70,7 @@ func (t *Table) TakeFromPot(in *TakeFromPotInput) (*Output, error) {
 		if err != nil {
 			return leave("TakeFromPot", err)
 		}
-		t.requested = append(t.requested, added.Requested...)
+		t.collect(added.Requested)
 		*events = append(*events, Event{Kind: PotTaken, Amount: in.Amount})
 		return nil
 	})
@@ -150,13 +150,13 @@ func (t *Table) CallOff(in *CallOffInput) (*CallOffOutput, error) {
 		if err != nil {
 			return leave("CallOff", err)
 		}
-		t.requested = append(t.requested, ended.Requested...)
+		t.collect(ended.Requested)
 		if returned > 0 {
 			added, err := t.game.Add(&game.AddInput{Score: t.pot, Amount: -returned})
 			if err != nil {
 				return leave("CallOff", err)
 			}
-			t.requested = append(t.requested, added.Requested...)
+			t.collect(added.Requested)
 		}
 		*events = append(*events, Event{Kind: HandCalledOff, Amount: returned})
 		t.endHand()
@@ -211,7 +211,7 @@ func (t *Table) AddToScore(in *AddToScoreInput) (*Output, error) {
 		if err != nil {
 			return leave("AddToScore", err)
 		}
-		t.requested = append(t.requested, added.Requested...)
+		t.collect(added.Requested)
 		return nil
 	})
 }
@@ -249,7 +249,7 @@ func (t *Table) AddToSeatScore(in *AddToScoreInput) (*Output, error) {
 		if err != nil {
 			return leave("AddToSeatScore", err)
 		}
-		t.requested = append(t.requested, added.Requested...)
+		t.collect(added.Requested)
 		return nil
 	})
 }

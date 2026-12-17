@@ -47,7 +47,7 @@ func (t *Table) Deal(in *DealInput) (*Output, error) {
 		if t.game == nil {
 			// NewTable then NextHand, not New: New hands back nothing, and the first
 			// hand's effects (its start) would be lost.
-			g, err := game.NewTable(&game.NewTableInput{Definition: t.rules.Play})
+			g, err := game.NewTable(&game.NewTableInput{Definition: t.rules.playDef()})
 			if err != nil {
 				return leave("Deal", err)
 			}
@@ -57,7 +57,7 @@ func (t *Table) Deal(in *DealInput) (*Output, error) {
 		if err != nil {
 			return leave("Deal", err)
 		}
-		t.requested = append(t.requested, dealt.Requested...)
+		t.collect(dealt.Requested)
 		t.board, t.turn = board, turn
 		return t.groupEvents(dealt.Milestones, events)
 	})
@@ -85,7 +85,7 @@ func (t *Table) Paid(in *PaidInput) (*Output, error) {
 		if err != nil {
 			return leave("Paid", err)
 		}
-		t.requested = append(t.requested, paid.Requested...)
+		t.collect(paid.Requested)
 		return t.groupEvents(paid.Milestones, events)
 	})
 }
@@ -458,7 +458,7 @@ func (t *Table) advance(player core.EntityID, events *[]Event) error {
 	if err != nil {
 		return leave("Advance", err)
 	}
-	t.requested = append(t.requested, out.Requested...)
+	t.collect(out.Requested)
 	for i, m := range out.Milestones {
 		if m.Kind == game.GroupResolved {
 			if err := t.groupEvent(out.Milestones, i, events); err != nil {
@@ -539,7 +539,7 @@ func (t *Table) Answer(in *AnswerInput) (*Output, error) {
 		if err != nil {
 			return leave("Answer", err)
 		}
-		t.requested = append(t.requested, ans.Requested...)
+		t.collect(ans.Requested)
 		for _, m := range ans.Milestones {
 			if m.Kind == game.AskFailed { // the answer put the player out: no counts follow
 				if err := t.out(Event{Kind: SeatOut, Seat: in.Player, Move: m.Move}, events); err != nil {
@@ -573,7 +573,7 @@ func (t *Table) Fold(in *FoldInput) (*Output, error) {
 		if err != nil {
 			return leave("Fold", err)
 		}
-		t.requested = append(t.requested, folded.Requested...)
+		t.collect(folded.Requested)
 		if err := t.out(Event{Kind: SeatFolded, Seat: in.Player}, events); err != nil {
 			return err
 		}
@@ -645,7 +645,7 @@ func (t *Table) Settle(in *SettleInput) (*SettleOutput, error) {
 		if err != nil {
 			return leave("Settle", err)
 		}
-		t.requested = append(t.requested, res.Requested...)
+		t.collect(res.Requested)
 		for _, s := range res.Shares {
 			*events = append(*events, Event{Kind: Paid, Seat: s.Player, Amount: s.Amount})
 		}
@@ -680,7 +680,7 @@ func (t *Table) EndHand(in *EndHandInput) (*Output, error) {
 		if err != nil {
 			return leave("EndHand", err)
 		}
-		t.requested = append(t.requested, ended.Requested...)
+		t.collect(ended.Requested)
 		t.endHand()
 		return nil
 	})
