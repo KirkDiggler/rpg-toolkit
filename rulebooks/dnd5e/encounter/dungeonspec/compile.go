@@ -218,26 +218,21 @@ type MonsterPlacement struct {
 	// CARRIED, NEVER INTERPRETED.
 	Targeting string
 
-	// Actions is what this monster can do, in the author's order
-	// ([PlaceSpec.Actions], rpg-project#448) — for a host to hand to the
-	// session's SpawnInput.Actions when it spawns the sheet. Nil when the
-	// author armed it with nothing, which means the definition keeps the
-	// arms its stat block gives it.
+	// Weapons is what this monster is armed with, in the author's order
+	// ([PlaceSpec.Weapons]). The session uses this list as the replacement
+	// at spawn. Nil means no authored replacement.
 	//
-	// VERBATIM, and in the authored order, for Targeting's reason and one
-	// more: the order IS the instruction. Both drivers take the first action
-	// whose target is in reach, so sorting this list or deduplicating it
-	// would quietly rewrite what the author said the monster does when you
-	// close on it.
-	Actions []string `json:"Actions,omitempty"`
+	// The order is the preference: drivers use the first weapon that can reach
+	// the target. The compiler never sorts or deduplicates the list.
+	Weapons []string `json:"Weapons,omitempty"`
 
-	// AddActions appends weapons at the session assembly seam, after any
-	// resolved action replacement. It remains authored carrier data here.
-	AddActions []string `json:"AddActions,omitempty"`
+	// AddWeapons appends weapons at the session assembly seam, after any
+	// weapon list replacement. It remains authored carrier data here.
+	AddWeapons []string `json:"AddWeapons,omitempty"`
 
-	// DropActions removes weapons at the session assembly seam. It remains
+	// RemoveWeapons removes weapons at the session assembly seam. It remains
 	// authored carrier data here so dungeonspec never interprets rulebook arms.
-	DropActions []string `json:"DropActions,omitempty"`
+	RemoveWeapons []string `json:"RemoveWeapons,omitempty"`
 
 	// Boss is whether this is the monster whose death ends things.
 	Boss bool
@@ -1722,7 +1717,7 @@ type creatureOrders struct {
 	Faction string
 	On      map[string]RowList
 	Temper  string
-	Actions []string
+	Weapons []string
 	States  *StatesSpec
 
 	// Key is the document's key, which a post's door id is qualified by.
@@ -1742,7 +1737,7 @@ func ordersOf(c creatureOrders, from inherited, o encounter.Orientation) Monster
 
 	return MonsterPlacement{
 		ID: c.ID, Ref: c.Ref, Faction: c.Faction,
-		Actions: append([]string(nil), c.Actions...),
+		Weapons: append([]string(nil), c.Weapons...),
 		Table:   encounter.Layer(tableOf(from.on[side], o), tableOf(c.On, o)),
 		Temper:  temperOf(c.Temper, from.temper[side]),
 		Machine: machineOf(c.States, from.states[side], c.ID, side),
@@ -1777,7 +1772,7 @@ func monstersOf(spec *Spec, o encounter.Orientation) []MonsterPlacement {
 		}
 		mp := ordersOf(creatureOrders{
 			ID: p.ID, Ref: p.Ref, Faction: p.Faction,
-			On: p.On, Temper: p.Temper, Actions: p.Actions, Key: spec.Key,
+			On: p.On, Temper: p.Temper, Weapons: p.Weapons, Key: spec.Key,
 		}, from, o)
 		mp.Region = owner[encounter.HexCellAt(o, p.At[0], p.At[1])]
 		mp.At = authored(p.At)

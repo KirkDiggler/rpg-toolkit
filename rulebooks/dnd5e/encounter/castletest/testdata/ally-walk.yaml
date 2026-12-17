@@ -45,14 +45,14 @@ templates:
     armor: dnd5e:armor:splint
     abilities: {str: 16, dex: 13, con: 14}
     proficiency: 2
-    actions: ['dnd5e:weapons:longsword', 'dnd5e:weapons:heavy-crossbow']
+    weapons: ['dnd5e:weapons:longsword', 'dnd5e:weapons:heavy-crossbow']
   thug:
     base: dnd5e:monsters:human
     name: Thug
     hitDice: 5d8
     armor: dnd5e:armor:leather
     abilities: {str: 15, con: 14}
-    actions: ['dnd5e:weapons:mace']
+    weapons: ['dnd5e:weapons:mace']
 factions:
   - {id: veterans}
   - {id: thugs}

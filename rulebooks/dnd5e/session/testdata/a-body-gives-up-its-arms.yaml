@@ -1,0 +1,83 @@
+# One player can reach all three creatures from the party start.
+version: 5
+key: a-body-gives-up-its-arms
+play: {void: transparent, lighting: bright, standing: centre-covered}
+
+templates:
+  sparring-lieutenant:
+    base: dnd5e:monsters:human
+    armor: dnd5e:armor:chain-shirt
+    weapons: [dnd5e:weapons:longsword]
+  sparring-archer:
+    base: dnd5e:monsters:human
+    weapons: [dnd5e:weapons:spear]
+
+customItems:
+  archer-cloak:
+    name: Archer cloak
+    slot: cloak
+    charges: {max: 1, refills: {on: [long rest]}}
+    lets:
+      - use: second wind
+        with: {level: 1}
+        cost: {charges: 1}
+
+factions:
+  - id: watch
+dispositions:
+  - {between: [watch, party], stance: hostile}
+behaviorDefinitions:
+  watch-policy:
+    recipe:
+      ref: site:behaviors:watch-policy
+      initial: fighting
+      states:
+        fighting:
+          transitions:
+            - {on: turn, do: [{pick: time}]}
+    table:
+      time:
+        - {when: {enemy: reach}, attack: enemy}
+
+room:
+  version: 3
+  id: practice-yard
+  name: Practice yard
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up,
+    distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene: {version: 1, id: yard, name: Practice yard, items: [], groups: []}
+  room:
+    implicitRegionId: yard
+    regions:
+      - id: yard
+        name: Yard
+        lighting: {intensity: 1}
+        cells:
+          - {r: -2, q: [[-2, 2]]}
+          - {r: -1, q: [[-2, 2]]}
+          - {r: 0, q: [[-2, 2]]}
+          - {r: 1, q: [[-2, 2]]}
+          - {r: 2, q: [[-2, 2]]}
+    propDeclarations: {}
+    arrangementDeclarations: {}
+    partyStart: {q: 0, r: 0}
+    monsterDeclarations:
+      - id: watch-guard
+        ref: dnd5e:monsters:goblin
+        startingCell: {location: {q: 1, r: 0}, facing: w}
+      - id: lieutenant
+        ref: dnd5e:monsters:sparring-lieutenant
+        startingCell: {location: {q: -1, r: 0}, facing: e}
+      - id: archer
+        ref: dnd5e:monsters:sparring-archer
+        startingCell: {location: {q: 0, r: -1}, facing: se}
+    monsterBindings:
+      watch-guard:
+        faction: watch
+        behaviors: [{id: guard-policy, use: watch-policy}]
+        behaviorState: guard-policy
+      lieutenant: {}
+      archer:
+        equipment: [archer-cloak]
+        addWeapons: [dnd5e:weapons:shortbow]
+        removeWeapons: [dnd5e:weapons:spear]

@@ -30,6 +30,10 @@ var orderingKey = regexp.MustCompile(`\b01[0-9A-Z]{24}\b`)
 // before the record read gained its audience and its typed step, so a change
 // to any player path shows here as a diff. Only the record read gained fields.
 //
+// For rpg-project#1841 the normalized paths add one `lootable: false` per
+// placed shape in the cell reveals: 135 keys. Removing just those keys
+// restores the previous normalized bytes exactly; nothing else changes.
+//
 // THE GOLDEN WAS RE-RECORDED FOR S24e (rpg-project#1682) from session v0.276.13, with
 // the `game` and `facts` keys left out (see table_s24e_golden_test.go): a view's game is
 // the written form alone now, and its `facts` are new. The hand's steps, audiences, faces,

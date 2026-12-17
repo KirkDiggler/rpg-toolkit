@@ -184,7 +184,7 @@ templates:
     armor: dnd5e:armor:chain-shirt
     abilities: { str: 13, con: 12, wis: 11 }
     skills: [perception]
-    actions: [dnd5e:weapons:spear]
+    weapons: [dnd5e:weapons:spear]
   knight:
     base: dnd5e:monsters:human
     name: Knight
@@ -192,13 +192,13 @@ templates:
     armor: dnd5e:armor:plate
     abilities: { str: 16, dex: 11, con: 14, wis: 11, cha: 15 }
     proficiency: 2
-    actions: [dnd5e:weapons:greatsword]
+    weapons: [dnd5e:weapons:greatsword]
   commoner:
     base: dnd5e:monsters:human
     name: Commoner
     hitDice: 1d8
-    actions: [dnd5e:weapons:club]
+    weapons: [dnd5e:weapons:club]
   prisoner:
     base: dnd5e:monsters:human
     name: Prisoner
-    actions: [dnd5e:weapons:club]
+    weapons: [dnd5e:weapons:club]

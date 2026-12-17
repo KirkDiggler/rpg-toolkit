@@ -20,7 +20,7 @@ templates:
     base: dnd5e:monsters:human
     name: Lieutenant
     hitDice: 2d8
-    actions: [dnd5e:weapons:longsword]
+    weapons: [dnd5e:weapons:longsword]
     lets:
       - use: second wind
         with: { level: 1 }

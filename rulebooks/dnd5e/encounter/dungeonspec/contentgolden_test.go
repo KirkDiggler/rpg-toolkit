@@ -191,6 +191,9 @@ func contentGoldenOf(t *testing.T, path string) contentGolden {
 // Regenerate deliberately, never reflexively: `CONTENT_GOLDEN=write go test
 // ./dungeonspec/ -run TestEveryContentFile`, then READ THE DIFF. A golden that
 // is rewritten whenever it disagrees is a test that cannot fail.
+//
+// rpg-project#1845: the castle, castle-cells, castle-kitchen, front-room,
+// site and truce pictures differ from the base only in weapon keys.
 func TestEveryContentFileCompilesToItsCommittedPicture(t *testing.T) {
 	files, err := filepath.Glob("testdata/*.yaml")
 	require.NoError(t, err)

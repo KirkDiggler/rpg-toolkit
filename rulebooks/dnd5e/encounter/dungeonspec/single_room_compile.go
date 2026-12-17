@@ -37,7 +37,7 @@ import (
 // dialect's own cast, so the faction-of-one mind rule and the predicate
 // compilation are the same ones the other dialect gets; a creature's compiled
 // orders are [ordersOf] — its faction's table with its own laid over
-// wholesale, its word beating its faction's mix, and its actions verbatim in
+// wholesale, its word beating its faction's mix, and its weapons verbatim in
 // the authored order. Neither dialect writes those three lines itself.
 //
 // WHAT THE ROOM IS FOR COMPILES THE SAME WAY (rpg-project#488,
@@ -283,13 +283,13 @@ func CompileSingleRoom(in CompileSingleRoomInput) (Compiled, error) {
 		}
 		mp := MonsterPlacement{
 			ID: m.ID, Ref: m.Ref, Faction: b.Faction,
-			Temper: temperOf(b.Temper, from.temper[sideOf(b.Faction)]), Actions: slices.Clone(b.Actions),
+			Temper: temperOf(b.Temper, from.temper[sideOf(b.Faction)]), Weapons: slices.Clone(b.Weapons),
 			Behaviors: bound.Input, BlockingStates: bound.BlockingStates, Posts: bound.Posts, Outcomes: bound.Outcomes, RoleOutcomes: bound.RoleOutcomes,
 		}
-		// Action augmentation remains carrier data: the session owns resolution
+		// Weapon additions and removals remain carrier data: the session owns resolution
 		// against the base monster and so receives both authored lists verbatim.
-		mp.AddActions = slices.Clone(b.AddActions)
-		mp.DropActions = slices.Clone(b.DropActions)
+		mp.AddWeapons = slices.Clone(b.AddWeapons)
+		mp.RemoveWeapons = slices.Clone(b.RemoveWeapons)
 		mp.Region = layout.owner[at]
 		mp.At = at
 		mp.Facing = m.StartingCell.Facing
@@ -434,9 +434,9 @@ func templatesOf(templates map[string]TemplateSpec) map[string]TemplateSpec {
 	for id, t := range templates {
 		t.Abilities = maps.Clone(t.Abilities)
 		t.Skills = slices.Clone(t.Skills)
-		t.Actions = slices.Clone(t.Actions)
-		t.AddActions = slices.Clone(t.AddActions)
-		t.DropActions = slices.Clone(t.DropActions)
+		t.Weapons = slices.Clone(t.Weapons)
+		t.AddWeapons = slices.Clone(t.AddWeapons)
+		t.RemoveWeapons = slices.Clone(t.RemoveWeapons)
 		t.Lets = letsCopy(t.Lets)
 		out[id] = t
 	}

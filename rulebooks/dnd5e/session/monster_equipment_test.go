@@ -57,10 +57,10 @@ func (s *MonsterWeaponObservationSuite) manager() *session.Manager {
 	return mgr
 }
 
-func (s *MonsterWeaponObservationSuite) spawnAndSee(ref string, actions []string) *session.Sighting {
+func (s *MonsterWeaponObservationSuite) spawnAndSee(ref string, weaponRefs []string) *session.Sighting {
 	ctx := context.Background()
 	skeleton := monsterAt("skeleton-1", ref, 9, 3)
-	skeleton.Actions = actions
+	skeleton.Weapons = weaponRefs
 	out := s.launchWith(skeleton)
 	s.Empty(out.Formed, "the wall must block the monster before the walk")
 	crossed, err := s.mgr.Move(ctx, &session.MoveInput{
@@ -119,10 +119,10 @@ func (s *MonsterWeaponObservationSuite) TestVisibleSpawnCarriesEquipmentInArriva
 
 func (s *MonsterWeaponObservationSuite) TestAuthoredWeaponOverrideIsObservedInAuthorOrder() {
 	for _, tc := range []struct {
-		name    string
-		ref     string
-		actions []string
-		want    string
+		name       string
+		ref        string
+		weaponRefs []string
+		want       string
 	}{
 		{"goblin-bow-only", refs.Monsters.Goblin().String(), []string{refs.Weapons.Shortbow().String()}, "shortbow"},
 		{"goblin-sword-first", refs.Monsters.Goblin().String(), []string{refs.Weapons.Scimitar().String(), refs.Weapons.Shortbow().String()}, "scimitar"},
@@ -132,7 +132,7 @@ func (s *MonsterWeaponObservationSuite) TestAuthoredWeaponOverrideIsObservedInAu
 		{"default-goblin-boss", refs.Monsters.GoblinBoss().String(), nil, "scimitar"},
 	} {
 		s.Run(tc.name, func() {
-			sighting := s.spawnAndSee(tc.ref, tc.actions)
+			sighting := s.spawnAndSee(tc.ref, tc.weaponRefs)
 			s.Require().NotNil(sighting.Seen.Equipment)
 			s.Equal(tc.want, sighting.Seen.Equipment.MainHand, "bare item ID, not an asset ref")
 			s.Empty(sighting.Seen.Equipment.OffHand)

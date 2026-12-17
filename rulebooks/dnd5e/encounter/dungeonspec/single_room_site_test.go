@@ -55,7 +55,7 @@ place:
     at: [2,0]
     faction: goblins
     temper: coward
-    actions: ["dnd5e:weapons:scimitar", "dnd5e:weapons:shortbow"]
+    weapons: ["dnd5e:weapons:scimitar", "dnd5e:weapons:shortbow"]
     on:
       time:
         - { when: { enemy: reach }, hold: {} }
@@ -66,7 +66,7 @@ place:
         success:
           - { weight: 70, say: 'Fine! The cellar door is behind the barrels.', fact: goblin-cowed }
           - { weight: 30, say: 'Boss! BOSS!', flee: {} }
-  - { id: skeleton-a, ref: "dnd5e:monsters:skeleton", at: [1,1], actions: ["dnd5e:weapons:shortsword"] }
+  - { id: skeleton-a, ref: "dnd5e:monsters:skeleton", at: [1,1], weapons: ["dnd5e:weapons:shortsword"] }
   - { id: skeleton-b, ref: "dnd5e:monsters:skeleton", at: [0,1] }
 `
 
@@ -109,7 +109,7 @@ func TestTheTwoDialectsCompileTheSameOrders(t *testing.T) {
 			}
 			require.Equal(t, want.Options, got.Options, "the lines it can be spoken to with")
 			require.Equal(t, want.Temper, got.Temper, "the creature's word, else the faction's mix")
-			require.Equal(t, want.Actions, got.Actions, "verbatim, in the author's order")
+			require.Equal(t, want.Weapons, got.Weapons, "verbatim, in the author's order")
 		})
 	}
 	require.Equal(t, camp.Factions, site.Factions, "the faction of one takes its member as its mind")
@@ -125,14 +125,14 @@ func TestTheTwoDialectsCompileTheSameOrders(t *testing.T) {
 	require.Equal(t, []encounter.CheckApproach{{Ability: "intimidation", DC: 12}}, goblin.Options[0].Check,
 		"and the check that line rolls")
 	require.Len(t, goblin.Behaviors.Instances[0].Instance.Table["time"], 1, "replaced wholesale, not merged with the faction's two")
-	require.Equal(t, []string{"dnd5e:weapons:scimitar", "dnd5e:weapons:shortbow"}, goblin.Actions)
+	require.Equal(t, []string{"dnd5e:weapons:scimitar", "dnd5e:weapons:shortbow"}, goblin.Weapons)
 
 	// And a creature nobody authored anything for carries nothing at all —
 	// the zero values a pre-v4 document produced.
 	bare := site.Monsters[2]
 	require.Empty(t, bare.Faction)
 	require.Nil(t, bare.Table)
-	require.Nil(t, bare.Actions)
+	require.Nil(t, bare.Weapons)
 	require.Equal(t, "", bare.Temper.Word)
 	require.Empty(t, bare.Temper.Mix)
 }
@@ -150,8 +150,8 @@ func TestSingleRoomSiteRefusals(t *testing.T) {
 	}{
 		{
 			name: "a member of a faction nobody declared",
-			old:  "skeleton-a:\n        actions:",
-			repl: "skeleton-a:\n        faction: bandits\n        actions:",
+			old:  "skeleton-a:\n        weapons:",
+			repl: "skeleton-a:\n        faction: bandits\n        weapons:",
 			want: FieldError{
 				Path: "room.room.monsterBindings.skeleton-a.faction",
 				Message: "\"dnd5e:monsters:skeleton\" is in faction \"bandits\", and no faction in this dungeon " +
@@ -160,9 +160,9 @@ func TestSingleRoomSiteRefusals(t *testing.T) {
 		},
 		{
 			name: "orders for a creature this room does not place",
-			old:  "      skeleton-a:\n        actions: ['dnd5e:weapons:shortsword']\n",
-			repl: "      skeleton-a:\n        actions: ['dnd5e:weapons:shortsword']\n" +
-				"      ghost-9:\n        actions: ['dnd5e:weapons:club']\n",
+			old:  "      skeleton-a:\n        weapons: ['dnd5e:weapons:shortsword']\n",
+			repl: "      skeleton-a:\n        weapons: ['dnd5e:weapons:shortsword']\n" +
+				"      ghost-9:\n        weapons: ['dnd5e:weapons:club']\n",
 			want: FieldError{Path: "room.room.monsterBindings.ghost-9", Message: "must name a live room monster"},
 		},
 		{
@@ -195,12 +195,12 @@ func TestSingleRoomSiteRefusals(t *testing.T) {
 			},
 		},
 		{
-			name: "an action that is not a weapon",
-			old:  "actions: ['dnd5e:weapons:shortsword']",
-			repl: "actions: ['dnd5e:monsters:goblin']",
+			name: "a ref that is not a weapon",
+			old:  "weapons: ['dnd5e:weapons:shortsword']",
+			repl: "weapons: ['dnd5e:monsters:goblin']",
 			want: FieldError{
-				Path:    "room.room.monsterBindings.skeleton-a.actions[0]",
-				Message: "\"dnd5e:monsters:goblin\" is not a weapon: an action names a weapon as dnd5e:weapons:<id>",
+				Path:    "room.room.monsterBindings.skeleton-a.weapons[0]",
+				Message: "\"dnd5e:monsters:goblin\" is not a weapon: write a weapon reference as dnd5e:weapons:<id>",
 			},
 		},
 		{
@@ -254,7 +254,7 @@ func TestUnknownKeysInsideTheSiteKeysAreNamed(t *testing.T) {
 			repl: "        temper: coward\n        mind: goblin-1",
 			want: FieldError{
 				Path:    "room.room.monsterBindings.goblin-1.mind",
-				Message: `"mind" is not a key this build reads: they are actions, addActions, arrives, behaviorState, behaviors, blockingStates, dropActions, equipment, faction, holds, on, options, posts, states, table, temper`,
+				Message: `"mind" is not a key this build reads: they are addWeapons, arrives, behaviorState, behaviors, blockingStates, equipment, faction, holds, on, options, posts, removeWeapons, states, table, temper, weapons`,
 			},
 		},
 		{
@@ -327,7 +327,7 @@ func TestTheSiteDocumentReportsEveryUnknownKey(t *testing.T) {
 		{Path: "height", Message: `"height" is not a key this build reads: ` +
 			"they are behaviorDefinitions, bundles, concealments, conversations, customItems, dispositions, endings, exits, factions, gameTables, games, intel, interactions, key, party, play, room, scenarios, statuses, tables, templates, version"},
 		{Path: "room.room.monsterBindings.goblin-1.tempre",
-			Message: `"tempre" is not a key this build reads: they are actions, addActions, arrives, behaviorState, behaviors, blockingStates, dropActions, equipment, faction, holds, on, options, posts, states, table, temper`},
+			Message: `"tempre" is not a key this build reads: they are addWeapons, arrives, behaviorState, behaviors, blockingStates, equipment, faction, holds, on, options, posts, removeWeapons, states, table, temper, weapons`},
 	}, validation.Errors, "both of them, in the order they were written")
 }
 
@@ -409,7 +409,7 @@ func TestTheV4FixtureRoundTripsItsSiteKeys(t *testing.T) {
 	require.Equal(t, "coward", bindings["goblin-1"].Temper)
 	require.Len(t, *bindings["goblin-1"].Behaviors, 1)
 	require.Equal(t, "goblin-1-policy", (*bindings["goblin-1"].Behaviors)[0].Use)
-	require.Equal(t, []string{"dnd5e:weapons:scimitar", "dnd5e:weapons:shortbow"}, bindings["goblin-1"].Actions)
+	require.Equal(t, []string{"dnd5e:weapons:scimitar", "dnd5e:weapons:shortbow"}, bindings["goblin-1"].Weapons)
 	require.Empty(t, bindings["skeleton-a"].Temper)
 	require.Nil(t, bindings["skeleton-a"].On)
 
@@ -463,7 +463,7 @@ func TestTheSiteScopeShapeWalkNamesItsDefects(t *testing.T) {
 	}{
 		{
 			name: "an orders block authored as nothing",
-			old:  "      skeleton-a:\n        actions: ['dnd5e:weapons:shortsword']",
+			old:  "      skeleton-a:\n        weapons: ['dnd5e:weapons:shortsword']",
 			repl: "      skeleton-a: null",
 			want: FieldError{Path: "room.room.monsterBindings.skeleton-a", Message: "must not be null"},
 		},
@@ -475,9 +475,9 @@ func TestTheSiteScopeShapeWalkNamesItsDefects(t *testing.T) {
 		},
 		{
 			name: "an arms list authored as nothing",
-			old:  "        actions: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:shortbow']",
-			repl: "        actions: null",
-			want: FieldError{Path: "room.room.monsterBindings.goblin-1.actions", Message: "must not be null"},
+			old:  "        weapons: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:shortbow']",
+			repl: "        weapons: null",
+			want: FieldError{Path: "room.room.monsterBindings.goblin-1.weapons", Message: "must not be null"},
 		},
 		{
 			name: "a site scope authored as nothing",

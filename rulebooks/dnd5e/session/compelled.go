@@ -67,8 +67,14 @@ func (d compelledDriver) next() encounter.Driver {
 	return d.scope.driver
 }
 
-// compile-time proof the wrapper satisfies what it is handed to.
-var _ encounter.Driver = compelledDriver{}
+var _ encounter.BehaviorRouteDriver = compelledDriver{}
+
+// UsesOnlyBehaviorRoutes opts in only for the canonical driver. An imposed
+// turn reads Self, not remembered paths. A host driver can inspect them all.
+func (d compelledDriver) UsesOnlyBehaviorRoutes() bool {
+	_, canonical := d.next().(encounter.BehaviorDriver)
+	return canonical
+}
 
 // compelledDriverFor wraps one write verb's own driver — the one already on
 // its scope ([writeScope.driver]), which is why this takes no driver argument.

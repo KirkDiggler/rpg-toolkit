@@ -20,6 +20,7 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution"
 )
@@ -636,9 +637,17 @@ func (m *Manager) waysOpenToMember(
 			open = append(open, way)
 			continue
 		}
-		held, err := holder.holdsAuthored(scope.data.Dungeon, way.Tool)
-		if err == nil && !held {
-			held, err = holder.holdsRulebookTool(way.Tool)
+		var held bool
+		// The site compiler reserves plain ids for its own items. Never
+		// fall back from a refused rulebook ref to a custom item lookup.
+		if _, refErr := core.ParseString(way.Tool); refErr != nil {
+			held, err = holder.holdsAuthored(scope.data.Dungeon, way.Tool)
+		} else {
+			entry, lookupErr := rulebookItemByRef(way.Tool)
+			if lookupErr != nil {
+				return nil, fmt.Errorf("unlock: %w", lookupErr)
+			}
+			held, err = holder.holdsRulebookItem(entry)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("unlock: %w", err)
@@ -659,15 +668,14 @@ func (m *Manager) waysOpenToMember(
 	return open, nil
 }
 
-// toolNamesOf is the name each tool a lock may ask for is told by: the rulebook's
-// tools ([ToolNames]), and over them the site's own custom items by the name
-// their author gave, found wherever the run carries one. Read only to word a
-// refusal.
+// toolNamesOf words a refusal with catalogue names by full ref and custom
+// names by id, from the custom grants carried in the run.
 func toolNamesOf(enc *encounter.Encounter) map[string]string {
-	names := ToolNames()
+	names := ItemNames()
 	data := enc.ToData()
 	walkValue(reflect.ValueOf(&data), reflect.TypeOf(encounter.ItemGrant{}), func(v reflect.Value) {
-		if grant := v.Interface().(encounter.ItemGrant); grant.Name != "" {
+		grant := v.Interface().(encounter.ItemGrant)
+		if _, rulebook := grant.Ref(); !rulebook && grant.Name != "" {
 			names[grant.ID] = grant.Name
 		}
 	})

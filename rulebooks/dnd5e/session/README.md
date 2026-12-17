@@ -45,7 +45,8 @@ declaration, and `gorelease` gates every release.
 | `convert.go` | The converter layer: inner shapes → ours |
 | `read.go` | `Roster`, `Atlas`, `Status`, `View`, `Story`, and the shared load path |
 | `conceal.go` | The two concealment capabilities: the check resolver and the witness |
-| `loot.go` | `Loot` — everything a downed body holds, moved to the looter |
+| `loot.go` | `Loot` — take from a downed member or move a placed item off the floor and onto the looter's sheet |
+| `loot_preview.go` | `LootPreview` — privately inspect the available items and held props before taking |
 | `hold.go` | `Hold` — a holdable prop picked up off the floor |
 | `stream.go` | Per-recipient dense numbering: each member's delivered stream, counted for them |
 | `write.go` | `Join`, `Exit`, `End`, and the save/publish seam |
@@ -88,6 +89,21 @@ still reads the observer's stored testimony, including remembered sightings,
 and projects visible cells for that viewer. `TestGhostSeenStandingIsWhatItLastSaw`
 compares a cold view to the full read after an unseen change.
 
+A member's `Atlas.Placed` lists fixed layout, not holdable or lootable
+placements. `View.Props`, also returned through `Knowledge`, carries the
+member's current, remembered, or observed-empty sightings of those placements.
+`Lootable` on a placed shape lets a client offer `Loot` by placement ID; it
+neither describes the item nor grants permission to take it. Offer the action
+from a current, non-empty sighting, not from remembered or empty space.
+`TestSeenLootablePlacementIsASightingNotFixedLayout` checks the split and
+`TestNeverSeeingTheLootablePlacementTellsTheMemberNothing` checks who sees it.
+After Loot, `TestLootablePlacementBecomesObservedEmptyAfterLoot` checks that
+the witness is told the space is empty rather than shown the old rectangle.
+`TestPlacedLootActNamesThePlacementToLooterAndWitness` checks that both the
+looter and the witness receive `LootAct.From` as a prop party with the
+placement ID. For a body, `From` is a member party. The act does not carry
+the item ref or name.
+
 `Turn` projects the member's current clock and participants. `Afford` reads
 open windows from the session ledger, not from story entries. Both use the
 same current load. `TestCurrentReactionSelectorsSurviveOnlyTheirWindow`
@@ -127,6 +143,57 @@ ordinary statuses, are not refused by this rule.
 The site check cannot tell whether a creature has a stored sheet in a run.
 Play still refuses a kept giving without a giver sheet, including when content
 changes under a running session.
+
+For rulebook items, hosts pass `ItemNames()` to the site loader and read-back.
+An authored `item:` names a full ref, such as `dnd5e:weapons:longsword`;
+`CheckContent` checks that ref against the equipment catalogue rather than
+compiling a custom block. `Loot` adds the catalogue entry to the acting
+member's inventory with the authored count (one if omitted). `ToolNames()`
+keys the tool catalogue by full refs such as `dnd5e:tools:thieves-tools`.
+`Unlock` reads that entry from the acting member's sheet; a lock that names
+one of the site's custom items still checks for a copy from that site.
+
+## Arming and looting a creature
+
+`Launch` starts with the rulebook stat block. A creature template's `weapons:`
+replaces that list, then `addWeapons:` and `removeWeapons:` apply in that order.
+The room binding applies its own replacement, additions and removals last.
+These are catalogue weapon refs, not action refs. The resulting attacks and
+any template `armor:` are assembled on the monster's sheet at spawn;
+`LaunchTemplateSuite` checks the arming order.
+
+`bodyEquipment` seats one grant per surviving weapon the author named and one
+for the template's armor when written, alongside the binding's custom
+`equipment:`. A weapon or armor supplied only by a stock stat block is not
+loot. The grants neither equip the living creature nor change its attacks,
+armor class, abilities or statuses. Its presented weapon still comes from its
+sheet's attacks.
+
+`Loot` lets the encounter move a downed creature's grants to a player once.
+Rulebook grants land as catalogue inventory entries; custom items land as
+stamped copies. Held props still transfer as holdings. The ordinary body
+`looted` beat names only the looter and body; each `taken` beat is private to
+the looter. `TestBodyArmsLoot` and `TestBodyArmsTakenBeatsArePrivate` exercise
+the saved inventory and the two audiences.
+
+`LootPreview` takes the same member, target and range as `Loot`. The host binds
+`Member` to the caller and returns the preview only to that caller. It lists a
+body's grants or a placed item's grant: one row per original grant ID (a full
+rulebook ref or a site item ID), with its name, total count (one for each
+omitted count), and whether the looker owns that one-per-character item. Held
+props list their IDs and labels. The preview neither saves nor writes or
+publishes a record or act. It checks the same down, reach and placement
+visibility gates as `Loot`, without requiring the member's turn; those gates
+can read roster sheets, but the ownership flag uses only the looker's sheet.
+`TestLootPreviewListsBodyWithoutSavingOrTelling` checks the private read and
+`TestLootPreviewRefusesWithLootSentinels` checks the refusal boundary.
+
+`LootInput.Leave` excludes whole item IDs from a body's equipment in addition
+to the unique items the looter already owns. Unknown IDs add no exclusions;
+nil or empty leaves only those already owned. The list does not affect placed
+items or held props. `TestLootLeavesChosenAndOwnedItemsForTheNextLooker`
+checks both kinds of exclusion against the saved sheet and both players'
+previews.
 
 ## Giving a status
 

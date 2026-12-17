@@ -56,8 +56,9 @@ type WatchZone struct {
 	Cells []spatial.Position `json:"cells"`
 }
 
-// PropSighting is the latest observation of one mutable prop. Exactly one shape
-// is present. ObservedEmpty means no spatial placement is asserted by that shape.
+// PropSighting is the latest observation of one mutable prop, including a
+// holdable or lootable placement. Exactly one shape is present. ObservedEmpty
+// means no spatial placement is asserted by that shape.
 type PropSighting struct {
 	Prop          *AtlasProp       `json:"prop,omitempty"`
 	Placed        *AtlasPlacedProp `json:"placed,omitempty"`
