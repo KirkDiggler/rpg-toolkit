@@ -58,7 +58,9 @@ type DealOutput struct {
 // Deal opens the next hand for any seated player. Dealt in, in table order:
 // every guard whose purse covers the stake, and every player not sitting out
 // whose wallet covers it. The stake is taken: a WalletChange of minus the
-// stake per player, the purse reduced per guard. Steps: dealt, turn, then the
+// stake per player, the purse reduced per guard. A game that names no pot has no
+// stake: nobody is asked whether they can pay, every guard and every player not
+// sitting out is dealt in, and no coin moves. Steps: dealt, turn, then the
 // first guard's roll goes under his cup and waits (see [PlayOn]).
 //
 // It returns ErrNilInput (a nil Roller included), ErrHandOpen, ErrNotSeated,
@@ -105,10 +107,16 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 		}
 	}
 	stake := w.data.Settings.Stake.Copper
+	noPot := w.table.Rules().PotName() == ""
 	var in2 []core.EntityID
 	dealerIn := false
 	for _, seat := range dealCandidates(w.data) {
 		member := string(seat)
+		if noPot {
+			dealerIn = dealerIn || member == in.Member
+			in2 = append(in2, seat)
+			continue
+		}
 		dealt, err := w.canPay(ctx, member, costStake, stake)
 		if err != nil {
 			return nil, err
@@ -160,6 +168,9 @@ func Deal(ctx context.Context, in *DealInput) (*DealOutput, error) {
 
 			why := fmt.Sprintf("only %d %s could play the hand, and a hand needs two; no stake was taken",
 				len(in2), plural(len(in2), "seat", "seats"))
+			if noPot {
+				why = fmt.Sprintf("only %d %s could play the hand, and a hand needs two", len(in2), plural(len(in2), "seat", "seats"))
+			}
 			if err := w.stepFor(Step{Kind: StepNoHand, Detail: []string{why}}, sight{}); err != nil {
 				return nil, err
 			}
@@ -492,7 +503,7 @@ func (w *work) lift(member string, at time.Time, slow bool) error {
 // the Door made before it stand with the Door.
 func (w *work) openHand(ctx context.Context, in []core.EntityID, stake int) ([]handplay.Event, error) {
 	var order []core.EntityID
-	start := slices.Index(w.data.Seats, w.data.Button)
+	start := max(slices.Index(w.data.Seats, w.data.Button), 0) // no button: from the first seat
 	for k := range w.data.Seats {
 		seat := w.data.Seats[(start+k)%len(w.data.Seats)]
 		if slices.Contains(in, seat) {

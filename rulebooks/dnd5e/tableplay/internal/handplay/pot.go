@@ -107,7 +107,8 @@ type CallOffOutput struct {
 // in the pot as the carry, so Returns plus Carry equal the pot. The game's
 // steps end, and the board and the clock go. While the stakes are still due only
 // the seats that have paid are returned one, and the rest of the pot is the carry. It returns ErrNilInput, ErrNotNow
-// unless a hand is open, and ErrBadAmount unless Stake is at least 1; a refusal
+// unless a hand is open, and ErrBadAmount unless Stake is at least 1 (a game that
+// names no pot has none: its Stake must be 0, and no coin is returned); a refusal
 // changes nothing.
 func (t *Table) CallOff(in *CallOffInput) (*CallOffOutput, error) {
 	if in == nil {
@@ -118,7 +119,8 @@ func (t *Table) CallOff(in *CallOffInput) (*CallOffOutput, error) {
 	}
 	var out *CallOffOutput
 	ran, err := t.run("CallOff", false, func(events *[]Event) error {
-		if in.Stake < 1 {
+		// a game with no pot has no stake to return: its stake is 0, and no coin moves
+		if in.Stake < 0 || (in.Stake == 0 && t.pot != "") {
 			return fmt.Errorf("%w: stake %d is below 1", ErrBadAmount, in.Stake)
 		}
 		held, err := t.potNow()
@@ -142,6 +144,9 @@ func (t *Table) CallOff(in *CallOffInput) (*CallOffOutput, error) {
 		}
 		res := &CallOffOutput{}
 		for _, p := range dealt {
+			if t.pot == "" {
+				break
+			}
 			res.Returns = append(res.Returns, Payout{Seat: p, Amount: share})
 		}
 		returned := share * len(dealt)

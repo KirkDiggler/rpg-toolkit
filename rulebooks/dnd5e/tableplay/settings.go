@@ -179,7 +179,9 @@ type NewSittingOutput struct {
 // Settings.Seats order (the first takes the button) and the purse its settings name, which the host's Door holds from then on. It returns
 // ErrNilInput on a nil input and ErrBadSettings, naming the cause, for rules
 // the leaf refuses, a stake under one copper, no guard seat, an empty or
-// repeated member, a negative purse, or more than eight guard seats.
+// repeated member, a negative purse, or more than eight guard seats. A game that
+// names no pot takes no stake and needs no guard: its stake must be 0, and with no
+// guard the table has no button until the first player sits.
 func NewSitting(_ context.Context, in *NewSittingInput) (*NewSittingOutput, error) {
 	if in == nil {
 		return nil, fmt.Errorf("%w: NewSitting", ErrNilInput)
@@ -199,11 +201,11 @@ func NewSitting(_ context.Context, in *NewSittingInput) (*NewSittingOutput, erro
 	for _, seat := range settings.Seats {
 		seats = append(seats, core.EntityID(seat.Member))
 	}
-	return &NewSittingOutput{Data: SittingData{
-		Settings: settings,
-		Seats:    seats,
-		Button:   seats[0],
-	}}, nil
+	data := SittingData{Settings: settings, Seats: seats}
+	if len(seats) > 0 { // a table with no guard has no button until the first player sits
+		data.Button = seats[0]
+	}
+	return &NewSittingOutput{Data: data}, nil
 }
 
 // checkSettings refuses settings the table cannot be played from, and hands back
@@ -227,10 +229,14 @@ func checkSettings(s Settings) (handplay.Rules, error) {
 	if s.Game.RollBeatSeconds < 0 {
 		return handplay.Rules{}, fmt.Errorf("%w: roll beat must not be negative, got %d", ErrBadSettings, s.Game.RollBeatSeconds)
 	}
-	if s.Stake.Copper < 1 {
+	// A GAME THAT NAMES NO POT has no stake to take and needs no guard to fill a pot.
+	noPot := rules.PotName() == ""
+	switch {
+	case noPot && s.Stake.Copper != 0:
+		return handplay.Rules{}, fmt.Errorf("%w: the game names no pot, so no stake is taken: write a stake of 0, got %d", ErrBadSettings, s.Stake.Copper)
+	case !noPot && s.Stake.Copper < 1:
 		return handplay.Rules{}, fmt.Errorf("%w: stake must be at least 1 copper, got %d", ErrBadSettings, s.Stake.Copper)
-	}
-	if len(s.Seats) == 0 {
+	case !noPot && len(s.Seats) == 0:
 		return handplay.Rules{}, fmt.Errorf("%w: no guard seat", ErrBadSettings)
 	}
 	if len(s.Seats) > maxSeats {
