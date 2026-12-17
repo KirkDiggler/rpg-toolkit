@@ -46,6 +46,7 @@ declaration, and `gorelease` gates every release.
 | `read.go` | `Roster`, `Atlas`, `Status`, `View`, `Story`, and the shared load path |
 | `conceal.go` | The two concealment capabilities: the check resolver and the witness |
 | `loot.go` | `Loot` — take from a downed member or move a placed item off the floor and onto the looter's sheet |
+| `loot_preview.go` | `LootPreview` — privately inspect the available items and held props before taking |
 | `hold.go` | `Hold` — a holdable prop picked up off the floor |
 | `stream.go` | Per-recipient dense numbering: each member's delivered stream, counted for them |
 | `write.go` | `Join`, `Exit`, `End`, and the save/publish seam |
@@ -174,6 +175,25 @@ stamped copies. Held props still transfer as holdings. The ordinary body
 `looted` beat names only the looter and body; each `taken` beat is private to
 the looter. `TestBodyArmsLoot` and `TestBodyArmsTakenBeatsArePrivate` exercise
 the saved inventory and the two audiences.
+
+`LootPreview` takes the same member, target and range as `Loot`. The host binds
+`Member` to the caller and returns the preview only to that caller. It lists a
+body's grants or a placed item's grant: one row per original grant ID (a full
+rulebook ref or a site item ID), with its name, total count (one for each
+omitted count), and whether the looker owns that one-per-character item. Held
+props list their IDs and labels. The preview neither saves nor writes or
+publishes a record or act. It checks the same down, reach and placement
+visibility gates as `Loot`, without requiring the member's turn; those gates
+can read roster sheets, but the ownership flag uses only the looker's sheet.
+`TestLootPreviewListsBodyWithoutSavingOrTelling` checks the private read and
+`TestLootPreviewRefusesWithLootSentinels` checks the refusal boundary.
+
+`LootInput.Leave` excludes whole item IDs from a body's equipment in addition
+to the unique items the looter already owns. Unknown IDs add no exclusions;
+nil or empty leaves only those already owned. The list does not affect placed
+items or held props. `TestLootLeavesChosenAndOwnedItemsForTheNextLooker`
+checks both kinds of exclusion against the saved sheet and both players'
+previews.
 
 ## Giving a status
 

@@ -368,7 +368,7 @@
 // replay of an old beat never re-reads a newer world to enrich it. Legacy payloads
 // without structural keys decode exactly as before.
 //
-// # Holdings: Loot, Hold, and the ending on the way out
+// # Holdings: LootPreview, Loot, Hold, and the ending on the way out
 //
 // Slice 2 (rpg-toolkit#1496, ruled on rpg-project#368) adds two verbs and
 // changes what a departure says, in the shape the package already had.
@@ -380,7 +380,15 @@
 // looter's sheet: custom items as stamped copies, rulebook items as
 // catalogue inventory stacks. [Manager.Launch] seats body-loot grants for
 // surviving authored weapons and explicit template armor, alongside custom
-// equipment. These grants are not live sheet equipment.
+// equipment. These grants are not live sheet equipment. Loot leaves the
+// body's one-per-character items the looter already owns and any further
+// whole item IDs in [LootInput.Leave]. Held props still move together.
+//
+// [Manager.LootPreview] answers only the caller, whom the host binds to the
+// looker. It returns item IDs, names, total counts, ownership from the looker's
+// sheet, and held prop IDs and labels, without saving, telling, or writing a
+// record. It uses the encounter's Loot gates except for the turn check; the
+// down gate can read roster sheets, but ownership does not.
 //
 // LOOT'S ANSWER NEVER LEAKS THE QUESTION. Loot is offered on every downed
 // member. Its response has no found list, count or flag. Intel reaches

@@ -1,0 +1,86 @@
+version: 5
+key: loot-preview
+play: {void: transparent, lighting: bright, standing: centre-covered}
+
+templates:
+  preview-lieutenant:
+    base: dnd5e:monsters:human
+    armor: dnd5e:armor:chain-shirt
+    weapons: [dnd5e:weapons:longsword]
+
+customItems:
+  watch-cloak:
+    name: Watch cloak
+    slot: cloak
+    unique: true
+    charges: {max: 1, refills: {on: [long rest]}}
+    lets:
+      - use: second wind
+        with: {level: 1}
+        cost: {charges: 1}
+
+dispositions:
+  - {between: [party, monsters], stance: neutral}
+
+room:
+  version: 3
+  id: watch-yard
+  name: Watch Yard
+  coordinateFrame: {horizontalPlane: world-xz, verticalAxis: world-y-up, distanceUnit: world-scene-unit, hexRadius: 1, footprintFrame: owner-local-xz}
+  scene:
+    version: 1
+    id: yard
+    name: Watch Yard
+    groups: []
+    items:
+      - id: brass-key
+        kind: prop
+        assetRef: dnd5e:props:scroll
+        label: Brass key
+        transform: {x: -1.73205, y: 0, z: 0, rotationY: 0}
+      - id: sword-on-the-floor
+        kind: prop
+        assetRef: dnd5e:props:scroll
+        label: Longsword
+        transform: {x: 1.73205, y: 0, z: 0, rotationY: 0}
+      - id: cloak-on-the-floor
+        kind: prop
+        assetRef: dnd5e:props:scroll
+        label: Watch cloak
+        transform: {x: 0.866025, y: 0, z: 1.5, rotationY: 0}
+  room:
+    implicitRegionId: yard
+    regions:
+      - id: yard
+        name: Yard
+        lighting: {intensity: 1}
+        cells:
+          - {r: -2, q: [[-2, 2]]}
+          - {r: -1, q: [[-2, 2]]}
+          - {r: 0, q: [[-2, 2]]}
+          - {r: 1, q: [[-2, 2]]}
+          - {r: 2, q: [[-2, 2]]}
+    partyStart: {q: 0, r: 0}
+    arrangementDeclarations: {}
+    propDeclarations:
+      brass-key: {blocksMovement: false, blocksLineOfSight: false, footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}}
+      sword-on-the-floor: {blocksMovement: false, blocksLineOfSight: false, footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}}
+      cloak-on-the-floor: {blocksMovement: false, blocksLineOfSight: false, footprint: {width: 0.3, depth: 0.3, offsetX: 0, offsetZ: 0}}
+    propBindings:
+      brass-key: {holdable: true}
+      sword-on-the-floor: {item: 'dnd5e:weapons:longsword'}
+      cloak-on-the-floor: {item: watch-cloak}
+    monsterDeclarations:
+      - id: lieutenant
+        ref: dnd5e:monsters:preview-lieutenant
+        startingCell: {location: {q: -1, r: 0}, facing: e}
+      - id: watchman
+        ref: dnd5e:monsters:goblin
+        startingCell: {location: {q: 0, r: -1}, facing: se}
+      - id: archer
+        ref: dnd5e:monsters:goblin
+        startingCell: {location: {q: 2, r: 0}, facing: w}
+    monsterBindings:
+      lieutenant: {equipment: [watch-cloak], holds: [brass-key]}
+      watchman: {equipment: [watch-cloak]}
+      archer: {}
