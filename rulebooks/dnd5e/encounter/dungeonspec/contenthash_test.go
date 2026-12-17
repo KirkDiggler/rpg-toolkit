@@ -141,7 +141,11 @@ import (
 // rpg-project#1830 EDIT: the kitchen and cells lock ways carry
 // `dnd5e:tools:thieves-tools` instead of `thieves-tools`.
 // Old: 1faea27fc7d7e97111c9198e98807f4fc29f96fb96b1f10c4aee93a25fb2dbac.
-const castleContentHash = "7cb78df811d4ffbcd23c3fe45da8896bb025f8c0b660792979a4f273bf9b1832"
+//
+// rpg-project#1845 EDIT: the canonical bytes differ only in the three weapon
+// field names on templates and monster placements.
+// Old: 7cb78df811d4ffbcd23c3fe45da8896bb025f8c0b660792979a4f273bf9b1832.
+const castleContentHash = "e4361d0d9006823c7cef449692394783b5b95c7c32a5d16fe0e556023d47f864"
 
 func contentHashOf(t *testing.T, src string) encounter.ContentHash {
 	t.Helper()

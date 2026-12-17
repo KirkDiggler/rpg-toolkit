@@ -50,6 +50,20 @@ accidentally contain a rule. A ledger cannot peek at the payload it is holding.
 Somebody still has to put them together — that is this module, and keeping the
 assembly in one place is what lets the pieces stay small.
 
+## Arming a creature in a site
+
+Write `weapons:`, `addWeapons:` or `removeWeapons:` on a stat block under
+`templates` or on a `room.room.monsterBindings` entry. Use full refs such as
+`dnd5e:weapons:spear`, not short ids or action refs. In a legacy `place:`
+entry for a monster, use `weapons:` only.
+
+The compiler checks the ref format and carries each list in authored order,
+including duplicates. The session starts with the base stat block's weapons,
+then applies the template's replacement, additions and removals, followed
+by the binding's replacement, additions and removals. `weapons:` is the
+replacement list. Weapon order determines which reachable weapon is preferred;
+these fields do not say what a body gives up when looted.
+
 ## Naming tools and placed items in a site
 
 `dungeonspec` accepts a full toolkit ref or a plain custom item id. On a lock,

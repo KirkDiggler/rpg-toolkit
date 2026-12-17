@@ -77,10 +77,10 @@ room:
       goblin-2: {faction: goblins}
       scout:
         faction: goblins
-        actions: ['dnd5e:weapons:scimitar']
+        weapons: ['dnd5e:weapons:scimitar']
       guard-1:
         faction: guards
-        actions: ['dnd5e:weapons:scimitar']
+        weapons: ['dnd5e:weapons:scimitar']
         behaviors:
           - id: policy
             use: guard-1-policy

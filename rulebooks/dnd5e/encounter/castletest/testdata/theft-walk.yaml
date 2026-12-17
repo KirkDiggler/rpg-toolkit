@@ -40,7 +40,7 @@ templates:
     base: dnd5e:monsters:human
     name: Commoner
     hitDice: 1d8
-    actions: ['dnd5e:weapons:club']
+    weapons: ['dnd5e:weapons:club']
 factions:
 - {id: kitchen, mind: cook}
 - {id: townsfolk}

@@ -75,7 +75,8 @@ func TestOptionsFromHeader_Refuses(t *testing.T) {
 // densities, key bench-keep, command line "keepgen". A change here is a
 // change in what the generator writes: regenerate the api's shelf copies
 // (rpg-api content/bench-keep*.yaml) when it moves.
-const goldenKeep = "62e1aa12b46e03c773445cb5d850fb9a330773697ba9efe0a416872a082c3104"
+// rpg-project#1845: the four template weapon keys are the only byte changes.
+const goldenKeep = "354d78244ad9eb463782dfb962a188fabfa2ce9ea11aa3ea9574685ced35d2e0"
 
 // TestGenerate_Golden pins the emitter's output, so any shift in it is
 // visible in the toolkit PR that causes it.
