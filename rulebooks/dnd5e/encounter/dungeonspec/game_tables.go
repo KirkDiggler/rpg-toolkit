@@ -68,9 +68,9 @@ const sharingOwn = string(encounter.SharingOwn)
 
 // GameTableSpec is one table a site declares under root `gameTables:`.
 type GameTableSpec struct {
-	ID    string `yaml:"id" json:"id"`
-	Name  string `yaml:"name" json:"name"`
-	Game  string `yaml:"game" json:"game"`
+	ID   string `yaml:"id" json:"id"`
+	Name string `yaml:"name" json:"name"`
+	Game string `yaml:"game" json:"game"`
 	// Stake is what each player pays to open a hand, coins as written, and
 	// Payout is how the table pays out: `pot`, the winners share the pot. Each is
 	// read as a node so a key that is PRESENT is known even when its value is
