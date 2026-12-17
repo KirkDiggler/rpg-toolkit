@@ -210,7 +210,7 @@ func (w *work) playAsk(ctx context.Context, member, move string) (out bool, err 
 			return false, err
 		}
 	}
-	answered, err := w.table.Answer(&handplay.AnswerInput{Player: core.EntityID(member), Key: def.Ask.Kind, Total: score.Total})
+	answered, err := w.table.Answer(&handplay.AnswerInput{Player: core.EntityID(member), Key: def.Ask.Kind, Total: score.Total, Edge: score.Edge})
 	if err != nil {
 		return false, fmt.Errorf("tableplay: %w", err)
 	}

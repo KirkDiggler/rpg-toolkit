@@ -259,6 +259,16 @@ func (w *work) fold(member string) ([]handplay.Event, error) {
 // counted before the snapshot is taken.
 func (w *work) record(events []handplay.Event, dealer string) error {
 	for _, e := range events {
+		if e.Kind == handplay.HandClosed {
+			w.data.Hands++
+			closed := HandResult{Hand: w.data.Hands}
+			var err error
+			if closed.Scores, err = closingScores(w.data, w.table); err != nil {
+				return err
+			}
+			w.data.Results = keepResult(w.data.Results, closed)
+			events = append(slices.Clone(events), w.passButton())
+		}
 		if e.Kind == handplay.HandVoided {
 			w.data.Hands++
 			voided := HandResult{Hand: w.data.Hands, Pot: e.Amount, Carry: e.Amount, Voided: true}

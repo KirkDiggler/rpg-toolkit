@@ -115,6 +115,7 @@ func (r Rules) Clone() Rules {
 	}
 	out.Play.On = cloneNil(r.Play.On)
 	for i := range out.Play.On {
+		out.Play.On[i].When = cloneNil(out.Play.On[i].When)
 		out.Play.On[i].Request = cloneRequest(out.Play.On[i].Request)
 	}
 	out.Play.Scores = cloneNil(r.Play.Scores)
@@ -207,6 +208,18 @@ func (r Rules) Check() error {
 // noPieces says the game keeps no pieces: the pieces' rules hold no source, no
 // place and no start. Such a table has no board; a hand is its game and its
 // clock alone.
+// stepAt is the step at a position of the game's steps, one index per nesting
+// level inside a repeat.
+func (r Rules) stepAt(at []int) game.Step {
+	steps := r.Play.Steps
+	var s game.Step
+	for _, i := range at {
+		s = steps[i]
+		steps = s.Steps
+	}
+	return s
+}
+
 func (r Rules) noPieces() bool {
 	return len(r.Pieces.Sources) == 0 && len(r.Pieces.Places) == 0 && len(r.Pieces.Start) == 0
 }

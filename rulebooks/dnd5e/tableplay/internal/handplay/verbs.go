@@ -31,7 +31,7 @@ func (t *Table) Deal(in *DealInput) (*Output, error) {
 	if t.turn != nil {
 		return nil, notNow("Deal needs the hand over, and a hand is open")
 	}
-	return t.run("Deal", true, func(*[]Event) error {
+	return t.run("Deal", true, func(events *[]Event) error {
 		var board *pieces.Board // a game with no pieces has no board
 		if !t.rules.noPieces() {
 			b, err := pieces.New(&pieces.NewInput{Rules: t.rules.Pieces, Players: in.Players})
@@ -59,7 +59,7 @@ func (t *Table) Deal(in *DealInput) (*Output, error) {
 		}
 		t.requested = append(t.requested, dealt.Requested...)
 		t.board, t.turn = board, turn
-		return nil
+		return t.groupEvents(dealt.Milestones, events)
 	})
 }
 
@@ -80,13 +80,13 @@ func (t *Table) Paid(in *PaidInput) (*Output, error) {
 	if err := t.needHand("Paid"); err != nil {
 		return nil, err
 	}
-	return t.run("Paid", false, func(*[]Event) error {
+	return t.run("Paid", false, func(events *[]Event) error {
 		paid, err := t.game.Paid(&game.PaidInput{Player: in.Player, Amount: in.Amount})
 		if err != nil {
 			return leave("Paid", err)
 		}
 		t.requested = append(t.requested, paid.Requested...)
-		return nil
+		return t.groupEvents(paid.Milestones, events)
 	})
 }
 
@@ -459,7 +459,13 @@ func (t *Table) advance(player core.EntityID, events *[]Event) error {
 		return leave("Advance", err)
 	}
 	t.requested = append(t.requested, out.Requested...)
-	for _, m := range out.Milestones {
+	for i, m := range out.Milestones {
+		if m.Kind == game.GroupResolved {
+			if err := t.groupEvent(out.Milestones, i, events); err != nil {
+				return err
+			}
+			continue
+		}
 		if m.Kind != game.GoEnded {
 			continue
 		}
@@ -475,11 +481,47 @@ func (t *Table) advance(player core.EntityID, events *[]Event) error {
 	return nil
 }
 
+// groupEvents adds an event for each group step the milestones resolved.
+func (t *Table) groupEvents(ms []game.Milestone, events *[]Event) error {
+	for i, m := range ms {
+		if m.Kind == game.GroupResolved {
+			if err := t.groupEvent(ms, i, events); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// groupEvent adds the event for the group step resolved at ms[i]. The target is
+// the one the result was read against: the score as the verb returns, less every
+// change to it that the milestones after this one made. The step is met when the
+// result reached it.
+func (t *Table) groupEvent(ms []game.Milestone, i int, events *[]Event) error {
+	m := ms[i]
+	step := t.rules.stepAt(m.At)
+	target, err := t.game.Score(&game.ScoreInput{Name: step.Beats})
+	if err != nil {
+		return leave("GroupResolved", err)
+	}
+	for _, later := range ms[i+1:] {
+		if later.Kind == game.ScoreChanged && later.Score == step.Beats {
+			target -= later.Amount
+		}
+	}
+	met := m.Amount >= target
+	*events = append(*events, Event{Kind: GroupResolved, Seat: m.Player, Amount: m.Amount, Score: m.Score, Method: m.Key, Target: target, Met: met})
+	return nil
+}
+
 // AnswerInput is the input to Answer. Total is the rulebook's plain result.
 type AnswerInput struct {
 	Player core.EntityID
 	Key    string
 	Total  int
+	// Edge breaks a tie between equal totals of a group step; the table never
+	// reads it.
+	Edge int
 }
 
 // Answer closes the open ask with the number the caller worked out, and the
@@ -493,14 +535,17 @@ func (t *Table) Answer(in *AnswerInput) (*Output, error) {
 		return nil, err
 	}
 	return t.run("Answer", false, func(events *[]Event) error {
-		ans, err := t.game.Answer(&game.AnswerInput{Key: in.Key, Player: in.Player, Result: in.Total})
+		ans, err := t.game.Answer(&game.AnswerInput{Key: in.Key, Player: in.Player, Result: in.Total, Edge: in.Edge})
 		if err != nil {
 			return leave("Answer", err)
 		}
 		t.requested = append(t.requested, ans.Requested...)
 		for _, m := range ans.Milestones {
 			if m.Kind == game.AskFailed { // the answer put the player out: no counts follow
-				return t.out(Event{Kind: SeatOut, Seat: in.Player, Move: m.Move}, events)
+				if err := t.out(Event{Kind: SeatOut, Seat: in.Player, Move: m.Move}, events); err != nil {
+					return err
+				}
+				return t.groupEvents(ans.Milestones, events)
 			}
 		}
 		return t.advance(in.Player, events)
@@ -529,7 +574,10 @@ func (t *Table) Fold(in *FoldInput) (*Output, error) {
 			return leave("Fold", err)
 		}
 		t.requested = append(t.requested, folded.Requested...)
-		return t.out(Event{Kind: SeatFolded, Seat: in.Player}, events)
+		if err := t.out(Event{Kind: SeatFolded, Seat: in.Player}, events); err != nil {
+			return err
+		}
+		return t.groupEvents(folded.Milestones, events)
 	})
 }
 

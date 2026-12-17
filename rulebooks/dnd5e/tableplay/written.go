@@ -89,6 +89,7 @@ type writtenTest struct {
 	PlayersLeft *int   `json:"playersLeft"`
 	Score       string `json:"score"`
 	Reaches     *int   `json:"reaches"`
+	Below       *int   `json:"below"`
 }
 
 type writtenStep struct {
@@ -112,6 +113,12 @@ type writtenStep struct {
 	Settle *struct {
 		From string `json:"from"`
 	} `json:"settle"`
+	Group *struct {
+		Of     string `json:"of"`
+		Method string `json:"method"`
+		Beats  string `json:"beats"`
+		Into   string `json:"into"`
+	} `json:"group"`
 }
 
 type writtenMove struct {
@@ -296,6 +303,9 @@ func (b *builder) scoreOrder() []string {
 			if s.Settle != nil {
 				out = appendNew(out, s.Settle.From)
 			}
+			if g := s.Group; g != nil {
+				out = appendNew(out, g.Of, g.Beats, g.Into)
+			}
 		}
 	}
 	walk(b.w.Steps)
@@ -315,6 +325,9 @@ func (b *builder) scoreOrder() []string {
 func testsOf(in []writtenTest) ([]game.Test, error) {
 	var out []game.Test
 	for _, t := range in {
+		if t.Reaches != nil && t.Below != nil {
+			return nil, fmt.Errorf("a test names both reaches and below: write one of them: %+v", t)
+		}
 		switch {
 		case t.Place != "" && t.Holds != nil:
 			out = append(out, game.Test{Kind: game.TestHolds, Count: t.Place, N: *t.Holds})
@@ -326,6 +339,8 @@ func testsOf(in []writtenTest) ([]game.Test, error) {
 			out = append(out, game.Test{Kind: game.TestPlayersLeft, N: *t.PlayersLeft})
 		case t.Score != "" && t.Reaches != nil:
 			out = append(out, game.Test{Kind: game.TestReaches, Count: t.Score, N: *t.Reaches})
+		case t.Score != "" && t.Below != nil:
+			out = append(out, game.Test{Kind: game.TestBelow, Count: t.Score, N: *t.Below})
 		default:
 			return nil, fmt.Errorf("a test names no count the table reads: %+v", t)
 		}
@@ -368,6 +383,8 @@ func stepsOf(in []writtenStep) ([]game.Step, error) {
 			out = append(out, step)
 		case s.Settle != nil:
 			out = append(out, game.Step{Word: game.StepSettle, From: s.Settle.From})
+		case s.Group != nil:
+			out = append(out, game.Step{Word: game.StepGroup, Of: s.Group.Of, Method: game.GroupMethod(s.Group.Method), Beats: s.Group.Beats, Into: s.Group.Into})
 		default:
 			return nil, fmt.Errorf("step %d is written in no word", i)
 		}

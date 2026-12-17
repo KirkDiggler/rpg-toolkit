@@ -116,8 +116,8 @@ func checkPotEnds(rules handplay.Rules, id string) error {
 				tests []game.Test
 			}{{"Until", s.Until}, {"Done", s.Done}} {
 				for _, t := range tests.tests {
-					if t.Kind == game.TestReaches && t.Count == pot {
-						return fmt.Errorf("%w: authored game %q: %s.%s ends when the pot %q reaches %d, and the table's own pot verbs change the pot inside a verb it cannot end the hand in yet",
+					if (t.Kind == game.TestReaches || t.Kind == game.TestBelow) && t.Count == pot {
+						return fmt.Errorf("%w: authored game %q: %s.%s ends when the pot %q reaches or falls below %d, and the table's own pot verbs change the pot inside a verb it cannot end the hand in yet",
 							ErrBadSettings, id, here, tests.name, pot, t.N)
 					}
 				}

@@ -47,6 +47,15 @@ const (
 	// leave is SeatFolded. Like a fold, the stake stays in the pot and the seat
 	// leaves the clock.
 	SeatOut EventKind = "seat_out"
+	// HandClosed marks a hand whose steps ended with no settle: the game waits on
+	// the next hand, and the board and the clock are gone. A hand that settles
+	// is Settled, one everyone left HandVoided, one called off HandCalledOff.
+	HandClosed EventKind = "hand_closed"
+	// GroupResolved marks a group step combining the seats' answers: Seat is the
+	// winner (none for a total, or when nobody answered), Amount the result, Score
+	// the score the answers were read from, Method how they were combined, Target
+	// the shared score the result was read against (its value when read), and Met whether it reached it.
+	GroupResolved EventKind = "group_resolved"
 )
 
 // Event is something that happened, returned in causal order and never
@@ -62,4 +71,8 @@ type Event struct {
 	From   int
 	To     int
 	Amount int
+	Score  string // GroupResolved: the score the answers were read from
+	Method string // GroupResolved: best or total
+	Target int    // GroupResolved: the target the result was read against
+	Met    bool   // GroupResolved: the result reached the target
 }

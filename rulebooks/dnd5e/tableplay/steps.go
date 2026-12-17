@@ -114,6 +114,12 @@ const (
 	// Seat is who, Move the move, Detail the status and the host's reason. The
 	// failed save stands. RECORD ONLY: nobody is told.
 	StepStatusRefused StepKind = "status_refused"
+	// StepGroupResolved is a group step combining the seats' rolls into one
+	// result, told to every seat after the last roll of its round: Seat is the
+	// winner (empty for a total, or when nobody rolled), Total the result, Method
+	// how the rolls were combined (best or total), Target what the result was read
+	// against and Met whether it reached the target.
+	StepGroupResolved StepKind = "group_resolved"
 )
 
 // WalletChange is what the host must add to or take from a player's wallet.
@@ -162,6 +168,13 @@ type Step struct {
 	// Slow marks a shown step that came after twice the game's beat, so the
 	// table can notice the wait (the lead's placeholder threshold).
 	Slow bool `json:"slow,omitempty"`
+	// Method is, on a group_resolved step, how the rolls were combined.
+	Method string `json:"method,omitempty"`
+	// Target is, on a group_resolved step, the shared score the result was read
+	// against, as it stood when the verb returned. A target of 0 is left out.
+	Target int `json:"target,omitempty"`
+	// Met is, on a group_resolved step, whether the result reached the target.
+	Met bool `json:"met,omitempty"`
 }
 
 // StepNote is a note for the host to leave: Holders come to hold Topic about
@@ -190,6 +203,8 @@ func stepFor(e handplay.Event, dealer string, table *handplay.Table) (Step, bool
 		return Step{Kind: StepFolded, Seat: seat}, true
 	case handplay.SeatOut:
 		return Step{Kind: StepOut, Seat: seat, Move: e.Move}, true
+	case handplay.GroupResolved:
+		return Step{Kind: StepGroupResolved, Seat: seat, Total: e.Amount, Method: e.Method, Target: e.Target, Met: e.Met}, true
 	case handplay.HandOpened:
 		return Step{Kind: StepDealt, Seat: dealer, Amount: e.Amount}, true
 	case handplay.TurnStarted:

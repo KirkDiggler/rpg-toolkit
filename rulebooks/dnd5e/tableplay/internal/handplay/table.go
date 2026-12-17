@@ -257,6 +257,11 @@ func (t *Table) run(verb string, dealing bool, fn func(*[]Event) error) (*Output
 		}
 		return nil, err
 	}
+	if t.turn != nil && waitOf(t.game).Kind == game.WaitHand {
+		// the steps ended with no settle to close the hand
+		events = append(events, Event{Kind: HandClosed})
+		t.endHand()
+	}
 	w, _ := t.game.Next()
 	return &Output{Events: events, Next: w, Requested: t.requested}, nil
 }

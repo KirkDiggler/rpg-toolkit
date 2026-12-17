@@ -137,6 +137,12 @@ func (t *Table) done(p core.EntityID, over []core.EntityID) (bool, error) {
 				return false, leave("Hand", err)
 			}
 			ok = score >= test.N
+		case game.TestBelow:
+			score, err := t.game.Score(&game.ScoreInput{Name: test.Count, Player: p})
+			if err != nil {
+				return false, leave("Hand", err)
+			}
+			ok = score < test.N
 		}
 		if !ok {
 			return false, nil

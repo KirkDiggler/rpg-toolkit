@@ -437,7 +437,7 @@ func (w *work) watch(ctx context.Context, member string) error {
 	if err != nil {
 		return fmt.Errorf("tableplay: %s watches: %w", w.called(member), err)
 	}
-	if err := w.answerAsk(core.EntityID(member), KindSkillCheck, score.Total); err != nil {
+	if err := w.answerAsk(core.EntityID(member), KindSkillCheck, score.Total, score.Edge); err != nil {
 		return err
 	}
 	w.holdWorking(member, score.Roll)
@@ -591,7 +591,7 @@ func (w *work) cheatMade(ctx context.Context, member string, cheat TurnMove, ind
 	if err != nil {
 		return fmt.Errorf("tableplay: %s turns: %w", member, err)
 	}
-	if err := w.answerAsk(core.EntityID(member), KindSkillCheck, roll.Total); err != nil {
+	if err := w.answerAsk(core.EntityID(member), KindSkillCheck, roll.Total, roll.Edge); err != nil {
 		return err
 	}
 	if watching && turnsSoFar == 0 {
@@ -718,8 +718,8 @@ func (w *work) openAsk(in *handplay.MoveInput) (set handplay.Event, err error) {
 }
 
 // answerAsk gives the game the number the checker rolled for the ask it opened.
-func (w *work) answerAsk(player core.EntityID, key string, total int) error {
-	out, err := w.table.Answer(&handplay.AnswerInput{Player: player, Key: key, Total: total})
+func (w *work) answerAsk(player core.EntityID, key string, total, edge int) error {
+	out, err := w.table.Answer(&handplay.AnswerInput{Player: player, Key: key, Total: total, Edge: edge})
 	if err != nil {
 		return fmt.Errorf("tableplay: %w", err)
 	}
