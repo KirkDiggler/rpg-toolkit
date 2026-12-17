@@ -105,6 +105,8 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 // particular: every player of the run sees it.
 func seesTable(enc *encounter.Encounter, sitting tableplay.SittingData, member string) bool {
 	if len(sitting.Settings.Seats) == 0 {
+		// A table that seats no guard is seen by every player of the run, from anywhere, and has no reach
+		// door (refuseOutOfReachOfTable has no seat to measure from).
 		return true
 	}
 	seats := sittingMembers(sitting)

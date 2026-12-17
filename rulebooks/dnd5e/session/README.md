@@ -116,11 +116,11 @@ viewer's hand and offers. `TestATableReadHidesAnotherSeatsCup` compares the
 current and full answers without revealing another seat's roll.
 
 `Launch` builds each authored table from its compiled stake, payout and seats.
-A game that names a pot (it has an `open` or a `settle` step) needs a stake in
+A game names a pot when it has an `open` step into a score, or a `settle` step; such a game needs a stake in
 coins, `payout: pot` and a guard seat. A game that names no pot takes an empty
 stake (stake 0), an empty payout and no seats; a stake written on such a table is
 refused by the table by name. A table that seats no guard is nowhere in
-particular: every player of the run sees it and may sit at it.
+particular: every player of the run sees it and may sit at it, from anywhere, since it has no guard to reach.
 `TestTheKitchenLaunchesATableWithNoStakeAndNoGuard` and
 `TestAGameWithAPotStillRefusesNoStakeNoPayoutAndNoSeatsAtLaunch` pin both.
 

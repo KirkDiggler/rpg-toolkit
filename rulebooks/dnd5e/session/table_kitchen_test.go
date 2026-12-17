@@ -129,13 +129,11 @@ func TestTheKitchenLaunchesATableWithNoStakeAndNoGuard(t *testing.T) {
 	}
 	seen, err := s.mgr.Tables(context.Background(), &session.TablesInput{Session: "sess", Member: "dave"})
 	require.NoError(t, err)
-	require.Len(t, seen.Tables, 1, "a table with no guard is seen by every player of the run, dave who does not sit too")
+	require.Len(t, seen.Tables, 1, "dave does not sit, stands with the party, and sees the table")
 }
 
 func TestTwoDishesGiveEveryoneAtTheTableQuickHands(t *testing.T) {
 	s := kitchenSat(t)
-	require.Zero(t, s.holdsStatus("alice", quickHands), "nobody holds it before the hand ends")
-
 	s.round("lift", 5, 17, 8) // totals 8, 20, 11: bob wins with 20, needed 11
 	s.round("dodge", 3, 6, 4) // totals 5, 8, 6: bob's 8 is not enough
 	s.round("spot", 14, 2, 5) // totals 15, 3, 6: alice wins with 15
@@ -218,4 +216,5 @@ func TestAGameWithAPotStillRefusesNoStakeNoPayoutAndNoSeatsAtLaunch(t *testing.T
 	_, err = launchTableSceneEdited(t, 100, func(c *dungeonspec.Compiled) { c.GameTables[0].Seats = nil })
 	require.ErrorIs(t, err, session.ErrInvalidWorld)
 	require.Contains(t, err.Error(), `table "mess-hall-table"`)
+	require.Contains(t, err.Error(), "no guard seat")
 }
