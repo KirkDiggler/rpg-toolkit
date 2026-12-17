@@ -13,54 +13,54 @@ ref, as `refs.Tools.ThievesTools()`.
 ![A core.Ref box with Module, Type and ID, the same ref filled in as dnd5e:tools:thieves-tools, a note of what ParseString refuses, and a note of how the refs package writes each name once.](../../../docs/architecture/drawings/a-ref.svg)
 
 A ref is a module, a type and an id, printed `module:type:id`, as
-`dnd5e:tools:thieves-tools`. The shape, its refusals and its JSON form are
+`dnd5e:tools:thieves-tools`. The id may carry a second part, as
+`dnd5e:props:plushie:skeleton-dog`, to organize assets by group. The shape, its refusals and its JSON form are
 `core`'s: [`core/README.md`](../../../core/README.md), "Using Refs".
 
 ## Every type this package mints
 
 ![Three bands: the refs package with every type, its namespace and its accessor count; the same vocabulary spelled again in effects, status, the encounter module's private copy and character; and a site's own items, coins, bundles and statuses spelled where they are used.](../../../docs/architecture/drawings/where-each-name-is-born.svg)
 
-Counts are the method declarations of each namespace's file; the last column
-names three of them.
+The last column names accessors of each namespace.
 
-| Type | Namespace | Accessors | Three of them |
-|---|---|---|---|
-| `abilities` | `refs.Abilities` | 6 | `Strength()`, `Dexterity()`, `Constitution()` |
-| `actions` | `refs.Actions` | 7 | `Move()`, `Strike()`, `FlurryStrike()` |
-| `armor` | `refs.Armor` | 13 | `Padded()`, `Leather()`, `StuddedLeather()` |
-| `backgrounds` | `refs.Backgrounds` | 17 | `Acolyte()`, `Charlatan()`, `Criminal()` |
-| `classes` | `refs.Classes` | 12 | `Barbarian()`, `Bard()`, `Cleric()` |
-| `combat_abilities` | `refs.CombatAbilities` | 7 | `Attack()`, `Dash()`, `Dodge()` |
-| `conditions` | `refs.Conditions` | 51 | `Raging()`, `BrutalCritical()`, `RecklessAttack()` |
-| `damage_types` | `refs.DamageTypes` | 13 | `Bludgeoning()`, `Piercing()`, `Slashing()` |
-| `features` | `refs.Features` | 15 | `DiscipleOfLife()`, `WrathOfTheStorm()`, `Rage()` |
-| `languages` | `refs.Languages` | 16 | `Common()`, `Dwarvish()`, `Elvish()` |
-| `monster_actions` | `refs.MonsterActions` | 15 | `AnimatedArmorSlam()`, `BrownBearBite()`, `BrownBearClaw()` |
-| `monsters` | `refs.Monsters` | 18 | `Skeleton()`, `Zombie()`, `SkeletonArcher()` |
-| `monster_traits` | `refs.MonsterTraits` | 5 | `Immunity()`, `Vulnerability()`, `PackTactics()` |
-| `npcs` | `refs.NPCs` | 2 | `Vendor()`, `Merchant()` |
-| `races` | `refs.Races` | 18 | `Human()`, `Elf()`, `Dwarf()` |
-| `rules` | `refs.Rules` | 4 | `Untrained()`, `HitDieFloor()`, `Initiative()` |
-| `skills` | `refs.Skills` | 18 | `Acrobatics()`, `AnimalHandling()`, `Arcana()` |
-| `spells` | `refs.Spells` | 163 | `FireBolt()`, `RayOfFrost()`, `ShockingGrasp()` |
-| `tools` | `refs.Tools` | 39 | `AlchemistSupplies()`, `BrewerSupplies()`, `CalligrapherTools()` |
-| `weapons` | `refs.Weapons` | 41 | `Club()`, `Dagger()`, `Greatclub()` |
+| Type | Namespace | Accessors of it |
+|---|---|---|
+| `abilities` | `refs.Abilities` | `Strength()`, `Dexterity()`, `Constitution()` |
+| `actions` | `refs.Actions` | `Move()`, `Strike()`, `FlurryStrike()` |
+| `armor` | `refs.Armor` | `Padded()`, `Leather()`, `StuddedLeather()` |
+| `backgrounds` | `refs.Backgrounds` | `Acolyte()`, `Charlatan()`, `Criminal()` |
+| `classes` | `refs.Classes` | `Barbarian()`, `Bard()`, `Cleric()` |
+| `combat_abilities` | `refs.CombatAbilities` | `Attack()`, `Dash()`, `Dodge()` |
+| `conditions` | `refs.Conditions` | `Raging()`, `BrutalCritical()`, `RecklessAttack()` |
+| `damage_types` | `refs.DamageTypes` | `Bludgeoning()`, `Piercing()`, `Slashing()` |
+| `features` | `refs.Features` | `DiscipleOfLife()`, `WrathOfTheStorm()`, `Rage()` |
+| `languages` | `refs.Languages` | `Common()`, `Dwarvish()`, `Elvish()` |
+| `monster_actions` | `refs.MonsterActions` | `AnimatedArmorSlam()`, `BrownBearBite()`, `BrownBearClaw()` |
+| `monsters` | `refs.Monsters` | `Skeleton()`, `Zombie()`, `SkeletonArcher()` |
+| `monster_traits` | `refs.MonsterTraits` | `Immunity()`, `Vulnerability()`, `PackTactics()` |
+| `npcs` | `refs.NPCs` | `Vendor()`, `Merchant()` |
+| `races` | `refs.Races` | `Human()`, `Elf()`, `Dwarf()` |
+| `rules` | `refs.Rules` | `Untrained()`, `HitDieFloor()`, `Initiative()` |
+| `skills` | `refs.Skills` | `Acrobatics()`, `AnimalHandling()`, `Arcana()` |
+| `spells` | `refs.Spells` | `FireBolt()`, `RayOfFrost()`, `ShockingGrasp()` |
+| `tools` | `refs.Tools` | `AlchemistSupplies()`, `BrewerSupplies()`, `CalligrapherTools()` |
+| `weapons` | `refs.Weapons` | `Club()`, `Dagger()`, `Greatclub()` |
 
-Two type constants in `module.go` name no namespace: `TypeEquipment` is a kind
-in `character/equip_price.go`, and `TypeResources` has one ref, built inline
-in `character/character.go`
+The type constants `TypeEquipment` and `TypeResources` in `module.go` name no
+namespace: `TypeEquipment` is a kind in `character/equip_price.go`, and
+`TypeResources` has one ref, built inline in `character/character.go`
 ([rpg-toolkit#3072](https://github.com/KirkDiggler/rpg-toolkit/issues/3072)).
 
 ## Types the rulebook checks that this package does not hand out
 
-Four other packages spell a type of their own
+Other packages spell a type of their own
 ([rpg-toolkit#3072](https://github.com/KirkDiggler/rpg-toolkit/issues/3072);
 this page says what the code does):
 
 - `effects/seen_as.go` keeps `activities` and `visuals` as private constants,
   and `status/compile.go` spells the same two as literals.
-- `encounter/dungeonspec/validate.go` keeps a private copy of eight types
-  (`props`, `items`, `weapons`, `armor`, `tools`, `equipment`, `env`,
+- `encounter/dungeonspec/validate.go` keeps a private copy of the types it
+  checks (`props`, `items`, `weapons`, `armor`, `tools`, `equipment`, `env`,
   `monsters`), because the encounter module does not import the rulebook root.
 - `monster/targeting.go` returns `dnd5e:targeting:<strategy>` and
   `encounter/dungeonspec/states.go` parses `dnd5e:machines:<owner>`; neither
@@ -70,8 +70,8 @@ this page says what the code does):
 
 - `dnd5e`: every ref this package mints (`Module` in `module.go`).
 - `site`: a site's own things, its items, coins, bundles and statuses, spelled
-  where they are used in four packages (`magicitems`, `session`,
-  `encounter/dungeonspec`, `resolution`).
+  where they are used (`magicitems`, `session`, `encounter/dungeonspec`,
+  `resolution`).
 
 Where a seat takes a rulebook thing, an author writes `dnd5e:<type>:<id>`.
 Where it also takes a site's own item, the author may write the plain id of an

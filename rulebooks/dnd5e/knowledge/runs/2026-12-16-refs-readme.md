@@ -9,6 +9,7 @@ Slice [rpg-project#1834](https://github.com/KirkDiggler/rpg-project/issues/1834)
 
 ## Decided
 
+- No count of accessors in the table, and no count of packages or places in the prose: nothing checks them and each moves with content; the table names accessors instead · the operator, 16 December 2026 · [the operator's word](https://github.com/KirkDiggler/rpg-project/issues/1834#issuecomment-7818447611).
 - The README links to the page's table of authored seats instead of repeating it · options: repeat the table, link it · because: a table kept in two places drifts in one of them — [the slice](https://github.com/KirkDiggler/rpg-project/issues/1834).
 - The table's last column names three accessors of each namespace rather than a prose purpose · options: a purpose in words, the code's own names · because: the names are what a search proves — [the README](../../refs/README.md).
 - The modules section names `dnd5e` and `site` only: they are the two the rulebook's code spells; what `core` mints under its own module is not read in this slice — [the README](../../refs/README.md#the-modules-a-name-carries).
