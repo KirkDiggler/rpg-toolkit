@@ -46,6 +46,15 @@
 // shared score, since it is read after verbs that carry no counts. A player who
 // sits a hand out keeps their scores (R28) and finds them when dealt back in.
 //
+// An Effect may carry When, score tests (reaches and below) that must all hold
+// for its request to be handed back. A per-player score is read for the player the
+// request goes to; the scores are read as they stand when the verb that caused
+// the moment returns; so an effect on HandEnded reads a per-hand score NextHand
+// has already reset, and one on Paid or Settled reads the score Settle has
+// already written the carry into. StepsEnded is the moment a hand's steps end by play (the
+// last step ending, nobody left in, RepeatCouldNotGoOn, a Settle), once, at the
+// end of the hand; EndHand, a call-off, does not emit it.
+//
 // The counts a verb carries apply only to the step that was running when it was
 // called; later steps it reaches in the same verb are read with none.
 //

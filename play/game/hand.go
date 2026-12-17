@@ -152,6 +152,17 @@ func (g *Game) seatNew(p core.EntityID) {
 	}
 }
 
+// scoresHold reports whether every score test holds as the scores stand now; a
+// per-player score is read for p.
+func (g *Game) scoresHold(tests []Test, p core.EntityID) bool {
+	for _, t := range tests {
+		if ok, _ := g.holds(t, p, nil); !ok {
+			return false
+		}
+	}
+	return true
+}
+
 // requested hands back the requests the definition's effects make for the
 // milestones a verb caused, in causal order, then the order the effects are
 // written. before is who was in when the verb began. EveryoneIn is read at each
@@ -179,6 +190,9 @@ func (g *Game) requested(before []core.EntityID, ms []Milestone) []Requested {
 			for _, p := range players {
 				if p == "" {
 					continue // a moment with no player asks nothing of the_player
+				}
+				if !g.scoresHold(e.When, p) {
+					continue
 				}
 				out = append(out, Requested{Player: p, Request: e.Request.clone()})
 			}

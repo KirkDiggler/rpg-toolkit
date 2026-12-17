@@ -46,7 +46,8 @@ var stepFields = map[StepWord]map[string]bool{
 }
 
 // Check validates a definition against the closed lists (R20) and against
-// itself. It returns ErrNilInput; ErrUnknownWord for a step word, test kind,
+// itself. It returns ErrNilInput; ErrUnknownWord for a step word, test kind (also
+// one in an effect's When),
 // winner rule or tie rule outside the lists, the message naming the word and
 // listing what may be written; and ErrBadDefinition for: no steps; a move or
 // score named twice; a test that reads no count; an effect on a moment off the closed list, to a receiver off it, with no kind or a
@@ -55,7 +56,8 @@ var stepFields = map[StepWord]map[string]bool{
 // fire), or to the_player on a moment that names none; a Uses, Sets, Into, From or
 // reaches test that names no score; an OutBelow that names no score or a
 // per-player one, or sits on a move with no Ask; a repeat whose Until reads a count handed in
-// (only players-left and reaches on a shared score are allowed there); an Into, From or Until-reaches that names a
+// (only players-left, reaches and below on a shared score are allowed there); an effect's When test
+// that is not reaches or below, or reads a score the definition lacks; an Into, From or Until reaches or below that names a
 // per-player score; a step field on a word that does not carry it (named with
 // the word); an open with no Cost or Into, a setup with no Do, a turns with no
 // Done, a repeat with no Steps or Until, a settle with no From; a repeat's Raise that names no score, a per-player
@@ -176,6 +178,17 @@ func (c *checker) effect(i int, e Effect) error {
 	}
 	if err := checkRequest(fmt.Sprintf("effect %d request", i), e.Request); err != nil {
 		return err
+	}
+	for _, t := range e.When {
+		if !slices.Contains(TestKinds(), t.Kind) {
+			return fmt.Errorf("%w: effect %d has a when test %q: write %s", ErrUnknownWord, i, t.Kind, join(TestReaches, TestBelow))
+		}
+		if t.Kind != TestReaches && t.Kind != TestBelow {
+			return fmt.Errorf("%w: effect %d has a when test %q, and an effect reads only scores: write %s", ErrBadDefinition, i, t.Kind, join(TestReaches, TestBelow))
+		}
+		if _, ok := c.shared[t.Count]; !ok {
+			return fmt.Errorf("%w: effect %d has a when test %q that reads %q, which is no score", ErrBadDefinition, i, t.Kind, t.Count)
+		}
 	}
 	switch {
 	case e.To == ThePlayer && !carries.player:
@@ -334,9 +347,9 @@ func repeatUntil(s Step) error {
 		return nil
 	}
 	for _, t := range s.Until {
-		if t.Kind != TestPlayersLeft && t.Kind != TestReaches {
+		if t.Kind != TestPlayersLeft && t.Kind != TestReaches && t.Kind != TestBelow {
 			return fmt.Errorf("%w: a repeat's until reads %q, which needs a count handed in; a repeat is ended by verbs that carry none: write %s (on a shared score)",
-				ErrBadDefinition, t.Kind, join(TestPlayersLeft, TestReaches))
+				ErrBadDefinition, t.Kind, join(TestPlayersLeft, TestReaches, TestBelow))
 		}
 	}
 	return nil
@@ -360,7 +373,7 @@ func (c *checker) raises(s Step) error {
 }
 
 // tests checks a list of tests. A step's Until reads the game, not a player, so
-// a reaches there must name a shared score.
+// a reaches or below there must name a shared score.
 func (c *checker) tests(tests []Test, shared bool) error {
 	for _, t := range tests {
 		switch t.Kind {
@@ -369,7 +382,7 @@ func (c *checker) tests(tests []Test, shared bool) error {
 				return fmt.Errorf("%w: test %q names no count", ErrBadDefinition, t.Kind)
 			}
 		case TestPlayersLeft:
-		case TestReaches:
+		case TestReaches, TestBelow:
 			s, ok := c.shared[t.Count]
 			if !ok {
 				return fmt.Errorf("%w: test %q reads %q, which is no score", ErrBadDefinition, t.Kind, t.Count)
