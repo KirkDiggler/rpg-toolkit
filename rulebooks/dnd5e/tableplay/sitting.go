@@ -233,10 +233,6 @@ func (w *work) hand() (*handplay.HandView, error) {
 
 // passButton passes the button to the next seat in table order, and says so.
 func (w *work) passButton() handplay.Event {
-	if len(w.data.Seats) == 0 { // no seat to hold it; a hand cannot end at an empty table
-		w.data.Button = ""
-		return handplay.Event{}
-	}
 	at := slices.Index(w.data.Seats, w.data.Button) // -1 when nobody holds it: the first seat takes it
 	w.data.Button = w.data.Seats[(at+1)%len(w.data.Seats)]
 
@@ -251,7 +247,9 @@ func (w *work) fold(member string) ([]handplay.Event, error) {
 		return nil, fmt.Errorf("tableplay: %w", err)
 	}
 	events := out.Events
-	if slices.ContainsFunc(events, func(e handplay.Event) bool { return e.Kind == handplay.HandVoided }) {
+	// the button passes when the hand is voided, unless the leaver is the only seat:
+	// the table is about to be empty, and no seat is left to take it
+	if len(w.data.Seats) > 1 && slices.ContainsFunc(events, func(e handplay.Event) bool { return e.Kind == handplay.HandVoided }) {
 		events = append(events, w.passButton())
 	}
 
@@ -519,10 +517,10 @@ func (w *work) takeOff(ctx context.Context, member string, roller Roller) error 
 	events = append(events, handplay.Event{Kind: eventSeatLeft, Seat: core.EntityID(member)})
 	if w.data.Button == core.EntityID(member) {
 		w.data.Button = ""
-		if len(w.data.Seats) > 0 {
+		if len(w.data.Seats) > 0 { // a seat takes it; with none left nobody holds it
 			w.data.Button = w.data.Seats[at%len(w.data.Seats)]
+			events = append(events, handplay.Event{Kind: eventButtonMoved, Seat: w.data.Button})
 		}
-		events = append(events, handplay.Event{Kind: eventButtonMoved, Seat: w.data.Button})
 	}
 	if err := w.record(events, ""); err != nil {
 		return err

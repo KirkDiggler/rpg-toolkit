@@ -58,7 +58,9 @@ type DealOutput struct {
 // Deal opens the next hand for any seated player. Dealt in, in table order:
 // every guard whose purse covers the stake, and every player not sitting out
 // whose wallet covers it. The stake is taken: a WalletChange of minus the
-// stake per player, the purse reduced per guard. Steps: dealt, turn, then the
+// stake per player, the purse reduced per guard. A game that names no pot has no
+// stake: nobody is asked whether they can pay, every guard and every player not
+// sitting out is dealt in, and no coin moves. Steps: dealt, turn, then the
 // first guard's roll goes under his cup and waits (see [PlayOn]).
 //
 // It returns ErrNilInput (a nil Roller included), ErrHandOpen, ErrNotSeated,

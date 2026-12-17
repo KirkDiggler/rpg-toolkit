@@ -4,6 +4,7 @@
 package tableplay_test
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"strings"
@@ -100,7 +101,6 @@ func TestOnePlayerAloneCannotBeDealtAtAKitchenTable(t *testing.T) {
 	_, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Roller: newRoller(t), Host: tableplay.HostOf(nil, openDoor(), nil)})
 	require.ErrorIs(t, err, tableplay.ErrNotEnoughSeats)
 	require.Contains(t, err.Error(), "1 dealt in")
-	require.NotContains(t, err.Error(), "stake")
 }
 
 // A guard written at a table with no pot is dealt in without being asked to pay,
@@ -183,4 +183,64 @@ func TestAnExistingSavedSittingLoadsAndItsHandAndButtonSaveBackUnchanged(t *test
 	for _, key := range []string{"play", "seats", "button"} {
 		require.JSONEq(t, string(before[key]), string(after[key]), key)
 	}
+}
+
+// guard-a cannot act: the creature sits the hand out, so too few remain.
+type cannotActTeller struct{}
+
+func (cannotActTeller) Tell(_ context.Context, in *tableplay.Telling) (*tableplay.Told, error) {
+	return &tableplay.Told{CannotAct: in.Member == "guard-a" && in.Moment == tableplay.MomentDealing}, nil
+}
+
+func TestTheNoHandSentenceOfAKitchenTableMentionsNoStake(t *testing.T) {
+	settings := kitchenSettings(t)
+	settings.Seats = []tableplay.GuardSeat{{Member: "guard-a", Purse: currency.Money{}}}
+	data := seatKitchen(t, settings, "ana")
+	out, err := tableplay.Deal(ctx(), &tableplay.DealInput{
+		Data: data, Member: "ana", Roller: newRoller(t), Teller: cannotActTeller{},
+		Host: tableplay.HostOf(newChecker(t), openDoor(), nil),
+	})
+	require.NoError(t, err)
+	require.Contains(t, kinds(out.Steps), tableplay.StepNotDealt, "positive first: the guard sat out")
+	var detail []string
+	for _, st := range out.Steps {
+		if st.Kind == tableplay.StepNoHand {
+			detail = st.Detail
+		}
+	}
+	require.Equal(t, []string{"only 1 seat could play the hand, and a hand needs two"}, detail)
+}
+
+func TestTheLastSeatLeavingAKitchenTableTellsNoButton(t *testing.T) {
+	data := seatKitchen(t, kitchenSettings(t), "ana", "bo", "cy")
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Roller: newRoller(t), Host: tableplay.HostOf(nil, openDoor(), nil)})
+	require.NoError(t, err)
+	data = dealt.Data
+	var last *tableplay.LeaveOutput
+	for _, member := range []string{"ana", "bo", "cy"} {
+		last, err = tableplay.Leave(ctx(), &tableplay.LeaveInput{Data: data, Member: member, Roller: newRoller(t), Host: tableplay.HostOf(nil, openDoor(), nil)})
+		require.NoError(t, err)
+		data = last.Data
+	}
+	require.Equal(t, []tableplay.StepKind{tableplay.StepFolded, tableplay.StepVoided, tableplay.StepLeft}, kinds(last.Steps),
+		"no seat is left to take the button")
+	require.Empty(t, data.Seats)
+	require.Empty(t, data.Button)
+	require.Equal(t, 1, data.Hands)
+}
+
+func TestFiningIntoTheNonexistentPotOfAKitchenTableIsRefusedByName(t *testing.T) {
+	data := seatKitchen(t, kitchenSettings(t), "ana", "bo", "cy")
+	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Roller: newRoller(t), Host: tableplay.HostOf(nil, openDoor(), nil)})
+	require.NoError(t, err)
+
+	fined, err := tableplay.Fine(ctx(), &tableplay.FineInput{Data: dealt.Data, Member: "ana", Amount: 5, To: "bo", Host: tableplay.HostOf(nil, openDoor(), nil)})
+	require.NoError(t, err, "positive first: a fine to a seat works")
+	require.Contains(t, kinds(fined.Steps), tableplay.StepFined)
+
+	host := newRecordingHost(tableplay.HostOf(nil, openDoor(), nil))
+	_, err = tableplay.Fine(ctx(), &tableplay.FineInput{Data: dealt.Data, Member: "ana", Amount: 5, To: tableplay.ToPot, Host: host})
+	require.ErrorIs(t, err, tableplay.ErrNotOffered)
+	require.Contains(t, err.Error(), "the game names no pot, so there is none to fine into")
+	require.Empty(t, asked(host.log, "do:"), "refused before any payment")
 }

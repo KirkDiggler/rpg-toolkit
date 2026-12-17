@@ -369,6 +369,9 @@ func Fine(ctx context.Context, in *FineInput) (*FineOutput, error) {
 		if _, err := w.hand(); err != nil {
 			return nil, err
 		}
+		if w.table.Rules().PotName() == "" {
+			return nil, fmt.Errorf("%w: Fine to the pot: the game names no pot, so there is none to fine into; fine a seat instead", ErrNotOffered)
+		}
 	} else if !w.seated(in.To) {
 		return nil, fmt.Errorf("%w: %s", ErrNotSeated, in.To)
 	}
@@ -420,7 +423,8 @@ type CallOffOutput struct {
 	Wallets []WalletChange
 }
 
-// CallOff closes the open hand with no winner and returns the stakes: every
+// CallOff closes the open hand with no winner and, for a game that names a pot,
+// returns the stakes (a game with no pot has none, and no coin moves): every
 // seat dealt in, a folded seat included, gets the leaf's share as a wallet
 // change (a guard's too), and what is left stays as the carry.
 // The hand is counted, and a voided result is kept. A cup standing goes with the
