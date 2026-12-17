@@ -51,6 +51,11 @@ type LootInput struct {
 	// untouched, and the negative-range refusal lives at the rule half so
 	// this seam holds no second copy of it to drift from the first.
 	Range int
+
+	// Leave lists item grant IDs to leave on a body in addition to owned
+	// one-per-character items. Nil or empty adds no exclusions, and unknown
+	// IDs are ignored. It does not select among held props or affect placed items.
+	Leave []string
 }
 
 // LootOutput acknowledges that the loot happened, and deliberately nothing
@@ -75,7 +80,8 @@ type LootOutput struct {
 // or item grants (custom equipment and authored weapons or armor). A placed
 // item leaves the floor without a holder. Any item grant the encounter
 // returns is delivered to the looter's inventory, and the encounter tells
-// the `looted` beat to its own audience.
+// the `looted` beat to its own audience. Use [Manager.LootPreview] to inspect
+// items and held props privately before taking.
 //
 // There is deliberately no downed gate on the LOOTER and no check on the
 // loot. R1 ruled the transfer free, and a rule the seam invented for Loot
@@ -120,7 +126,7 @@ func (m *Manager) Loot(ctx context.Context, in *LootInput) (*LootOutput, error) 
 		Member: encounter.MemberID(in.Member),
 		Target: encounter.MemberID(in.Target),
 		Range:  in.Range,
-		Leave:  leaveFor(scope.data.Dungeon, sheet),
+		Leave:  lootLeave(scope.data.Dungeon, sheet, in.Leave),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("loot: %w", translate(err))
@@ -140,6 +146,12 @@ func (m *Manager) Loot(ctx context.Context, in *LootInput) (*LootOutput, error) 
 	}
 
 	return &LootOutput{Saved: report, Delivery: delivery}, nil
+}
+
+// lootLeave joins the items the looter already owns with the caller's choices.
+// The encounter treats this list as a set of exclusions from body equipment.
+func lootLeave(siteKey string, sheet *character.Data, chosen []string) []string {
+	return append(leaveFor(siteKey, sheet), chosen...)
 }
 
 // loadLooter loads the looter's sheet. A looter with no sheet of its own (not
