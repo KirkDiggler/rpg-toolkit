@@ -58,7 +58,7 @@ templates:
     armor: dnd5e:armor:breastplate
     abilities: { str: 15, dex: 14, con: 14, cha: 14 }
     proficiency: 3
-    actions: [dnd5e:weapons:longsword, dnd5e:weapons:javelin]
+    weapons: [dnd5e:weapons:longsword, dnd5e:weapons:javelin]
 
 factions:
   - id: garrison
