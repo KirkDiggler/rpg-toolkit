@@ -67,6 +67,11 @@ func (m *Manager) LootPreview(ctx context.Context, in *LootPreviewInput) (*LootP
 	if in == nil {
 		return nil, fmt.Errorf("loot preview: %w", ErrNilInput)
 	}
+	release, lockErr := m.acquireSession(ctx, in.Session)
+	if lockErr != nil {
+		return nil, lockErr
+	}
+	defer release()
 	if in.Member == "" || in.Target == "" {
 		return nil, fmt.Errorf("loot preview: %w", ErrNoMemberID)
 	}
