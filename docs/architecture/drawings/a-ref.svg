@@ -51,9 +51,6 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <path class="e e4" d="M390 76 C410 76,410 76,423 76"/>
 <circle class="f4" cx="390" cy="76" r="3.2"/>
 <polygon class="f4" points="430,76 423,72 423,80"/>
-<path class="e e3 dash" d="M790 76 H757"/>
-<circle class="f3" cx="790" cy="76" r="3.2"/>
-<polygon class="f3" points="750,76 757,72 757,80"/>
 <path class="e e4 dash" d="M30 294 H19 V76 H23"/>
 <circle class="f4" cx="30" cy="294" r="3.2"/>
 <polygon class="f4" points="30,76 23,72 23,80"/>
@@ -92,7 +89,8 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <line class="sep" x1="30" y1="328" x2="810" y2="328"/>
 <text class="fn" x="42" y="342">Types</text><text class="ft" x="152" y="342">a constant of core.Type per type in module.go, one beside its namespace</text>
 <line class="sep" x1="30" y1="348" x2="810" y2="348"/>
-<text class="fn" x="42" y="362">Names</text><text class="ft" x="152" y="362">one unexported *core.Ref per name, built once at load</text>
+<text class="fn" x="42" y="362">Names</text><text class="ft" x="152" y="362">one *core.Ref per name, built at load but for one accessor</text>
+<circle class="flagc" cx="796" cy="358" r="8.5"/><text class="flagt" x="796" y="362">2</text>
 <line class="sep" x1="30" y1="368" x2="810" y2="368"/>
 <text class="fn" x="42" y="382">Access</text><text class="ft" x="152" y="382">one method per name, as in refs.Tools.ThievesTools()</text>
 <rect class="bx note" x="830" y="280" width="420" height="76" rx="6"/>
