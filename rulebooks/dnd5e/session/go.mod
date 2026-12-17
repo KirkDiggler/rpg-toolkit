@@ -10,13 +10,13 @@ require (
 	github.com/KirkDiggler/rpg-toolkit/mind/machine v0.4.1
 	github.com/KirkDiggler/rpg-toolkit/mind/perception v0.4.0
 	github.com/KirkDiggler/rpg-toolkit/npc v0.2.0
-	github.com/KirkDiggler/rpg-toolkit/play/game v0.4.0
+	github.com/KirkDiggler/rpg-toolkit/play/game v0.6.0
 	github.com/KirkDiggler/rpg-toolkit/play/intel v0.5.0
 	github.com/KirkDiggler/rpg-toolkit/play/interrupt v0.1.0
 	github.com/KirkDiggler/rpg-toolkit/play/record v0.4.0
 	github.com/KirkDiggler/rpg-toolkit/rpgerr v0.1.1
-	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.317.0
-	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.346.0
+	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e v0.321.0
+	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter v0.347.0
 	github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/resolution v0.115.1
 	github.com/KirkDiggler/rpg-toolkit/tools/spatial v0.17.0
 	github.com/cyberphone/json-canonicalization v0.0.0-20241213102144-19d51d7fe467
