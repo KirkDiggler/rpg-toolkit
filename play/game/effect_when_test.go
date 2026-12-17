@@ -213,7 +213,63 @@ func TestCheckRefusesABadEffectWhen(t *testing.T) {
 	require.Contains(t, err.Error(), `effect 0 has a when test "reaches" that reads "nope", which is no score`)
 
 	other.When = []game.Test{{Kind: "above", Count: "dishes", N: 1}}
-	require.ErrorIs(t, check(withOn(base, other)), game.ErrBadDefinition)
+	err = check(withOn(base, other))
+	require.ErrorIs(t, err, game.ErrUnknownWord)
+	require.Contains(t, err.Error(), `effect 0 has a when test "above"`)
+
+	toPlayer := good
+	toPlayer.To = game.ThePlayer
+	err = check(withOn(base, toPlayer))
+	require.ErrorIs(t, err, game.ErrBadDefinition)
+	require.Contains(t, err.Error(), `effect 0 is to the_player, and the moment "steps_ended" names no player; write everyone_in`)
+}
+
+func TestTestKindsAreTheClosedList(t *testing.T) {
+	require.Equal(t, []game.TestKind{"holds", "empty", "not-empty", "players-left", "reaches", "below"}, game.TestKinds())
+}
+
+func TestARepeatUntilBelowEndsOnThePassAfterTheScoreDrops(t *testing.T) {
+	def := game.Definition{
+		Steps: []game.Step{{
+			Word:  game.StepRepeat,
+			Steps: []game.Step{{Word: game.StepRound, Moves: []string{"lift"}}},
+			Until: []game.Test{{Kind: game.TestBelow, Count: "gate", N: 1}},
+		}},
+		Moves:  []game.Move{{Name: "lift", OnTurn: true}},
+		Scores: []game.Score{{Name: "gate", Start: 1}},
+	}
+	g, err := game.New(&game.NewInput{Definition: def, Players: []core.EntityID{ana}})
+	require.NoError(t, err)
+	lift := func() *game.AdvanceOutput {
+		_, err := g.Apply(&game.ApplyInput{Player: ana, Active: ana, Move: "lift"})
+		require.NoError(t, err)
+		out, err := g.Advance(&game.AdvanceInput{Player: ana})
+		require.NoError(t, err)
+		return out
+	}
+	out := lift()
+	require.Equal(t, game.WaitMoves, out.Next.Kind, "positive first: gate is 1, so the repeat goes round again")
+	require.Zero(t, stepsEnded(out.Milestones))
+	_, err = g.Add(&game.AddInput{Score: "gate", Amount: -1})
+	require.NoError(t, err)
+	out = lift()
+	require.Equal(t, game.WaitHand, out.Next.Kind)
+	require.Equal(t, 1, stepsEnded(out.Milestones))
+}
+
+func TestAnEffectsWhenIsCopiedIntoTheGame(t *testing.T) {
+	def := withOn(helpingDef(game.GroupBest, 11, "lift"),
+		game.Effect{Moment: game.StepsEnded, To: game.EveryoneIn, When: []game.Test{{Kind: game.TestReaches, Count: "dishes", N: 1}}, Request: mark("fed")})
+	g, err := game.New(&game.NewInput{Definition: def, Players: []core.EntityID{ana}})
+	require.NoError(t, err)
+	def.On[0].When[0].N = 99 // the author's slice, changed after New
+	_, err = g.Apply(&game.ApplyInput{Player: ana, Active: ana, Move: "lift"})
+	require.NoError(t, err)
+	_, err = g.Answer(&game.AnswerInput{Key: "check", Player: ana, Result: 20})
+	require.NoError(t, err)
+	out, err := g.Advance(&game.AdvanceInput{Player: ana})
+	require.NoError(t, err)
+	require.Equal(t, []game.Requested{{Player: ana, Request: mark("fed")}}, out.Requested)
 }
 
 func TestAnOldSaveLoadsUnchangedAndAnEffectWhenRoundTrips(t *testing.T) {

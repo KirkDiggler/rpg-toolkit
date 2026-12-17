@@ -205,7 +205,10 @@ func Receivers() []Receiver { return []Receiver{ThePlayer, EveryoneIn} }
 // request would go to, so with EveryoneIn each player is judged on their own
 // score; a shared score is one reading. The scores are read as they stand when
 // the verb that caused the moment returns, not as they stood when the moment
-// happened inside it. An effect with no When is always handed back.
+// happened inside it. Two cases read differently from the moment: an effect on
+// HandEnded reads a per-hand score NextHand has already reset, and an effect on
+// Paid or Settled reads the score Settle has already written the carry into.
+// An effect with no When is always handed back.
 type Effect struct {
 	Moment  MilestoneKind `json:"moment"`
 	Move    string        `json:"move,omitempty"`
