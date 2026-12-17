@@ -76,6 +76,9 @@ type Request struct {
 type Reading struct {
 	Total int
 	Roll  json.RawMessage
+	// Edge is a number the host gives to break a tie between equal totals; the
+	// table hands it on and never reads it.
+	Edge int
 }
 
 // Verdict is a "would you?" answer. Refused is empty for yes, and otherwise the

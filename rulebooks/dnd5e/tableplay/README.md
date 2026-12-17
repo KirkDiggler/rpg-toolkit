@@ -233,6 +233,30 @@ contest is one. It needs no code of its own.
 - A game with no pieces has no totals to rank: every seat's total is zero
   (`internal/handplay/doc.go`). The contest settles with one seat left.
 
+### A group step, the edge and the group's result
+
+An author may write `group: { of, method, beats, into }` as a step. After a round in
+which each seat's move asked the host for a roll and `sets` kept it in the per-player
+score `of`, the step combines those rolls by `method` (`best` or `total`), reads the
+result against the shared score `beats`, and raises the shared score `into` by 1 when it
+is reached. An unknown `method` is refused by the game's own check, which names the
+methods. A written test may also be `{ score: <name>, below: <n> }`, which holds when the
+score is under `n`, beside `reaches`.
+
+The roll's modifier reaches the game as the edge: `Reading.Edge` is a number the host
+gives to break a tie between equal totals, and the table hands it on to the game's answer
+and never reads it. Under `best` a tie goes to the higher edge, and a tie after that to
+the earlier roll.
+
+Every seat is told the result with one `StepGroupResolved` step (`group_resolved`),
+after the last roll's `saved` step of the round and before the next turn: `Seat` is the
+winner (empty for `total`, or when nobody rolled), `Total` the result, `Method` how the
+rolls were combined, `Target` the score it was read against as it stood when the verb
+returned (a target of 0 is left out) and `Met` whether it was reached. A guard's machine
+is told nothing new. A game with no `open` step takes no payment at its deal, and a hand
+that ends with its last step and no `settle` closes with no payout: the hand is counted
+and its scores are kept as its result.
+
 What the table still does for any game: it takes the stake through the host,
 pays winners as `WalletChange` values, passes the button, keeps the seats and
 the results, and keeps the story and its audiences.

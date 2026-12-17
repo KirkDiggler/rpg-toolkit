@@ -508,6 +508,9 @@ func (w *work) openHand(ctx context.Context, in []core.EntityID, stake int) ([]h
 	if err != nil {
 		return nil, fmt.Errorf("tableplay: %w", err)
 	}
+	if wait.Kind != game.WaitPay && w.table.Rules().PotName() == "" {
+		return events, nil // a game with no stake step opens with no payment
+	}
 	if wait.Kind != game.WaitPay {
 		return nil, fmt.Errorf("tableplay: the game waits on %q after a deal, not on a payment", wait.Kind)
 	}
