@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -60,8 +61,29 @@ func wishedParts(raw []byte) ([]string, map[string]jsontext.Value, error) {
 	return names, values, nil
 }
 
+// refusalWords writes a refusal in our own words only. A refusal our code
+// words is kept whole. One that comes from the JSON decoder is worded by the
+// decoder differently from process to process, so its sentence is dropped and
+// what it found is said from the error's structure: the unknown member's
+// name, after whatever our own code put in front of it. Any other decoder
+// refusal is not worded here; the report stops and says so.
+func refusalWords(err error) (string, error) {
+	var semantic *jsonv2.SemanticError
+	if !errors.As(err, &semantic) {
+		return err.Error(), nil
+	}
+	if !errors.Is(semantic.Err, jsonv2.ErrUnknownName) {
+		return "", fmt.Errorf("a decoder refusal that is not an unknown name has no wording here: %w", err)
+	}
+	ours, found := strings.CutSuffix(err.Error(), semantic.Error())
+	if !found {
+		return "", fmt.Errorf("our words do not sit in front of the decoder's: %w", err)
+	}
+	return fmt.Sprintf("%sunknown word %q", ours, semantic.JSONPointer.LastToken()), nil
+}
+
 // wishedBlock asks the part validator about each part and the compiler about
-// the whole file, and writes their words unedited.
+// the whole file, and writes their refusals in our own words.
 func wishedBlock(name string, raw []byte) (string, error) {
 	names, values, err := wishedParts(raw)
 	if err != nil {
@@ -71,16 +93,23 @@ func wishedBlock(name string, raw []byte) (string, error) {
 	for _, part := range names {
 		answer := "ok"
 		var template dndfx.PartTemplate
-		if err := jsonv2.Unmarshal(values[part], &template, jsonv2.RejectUnknownMembers(true)); err != nil {
-			answer = err.Error()
-		} else if _, err := dndfx.ValidatePartTemplate(&dndfx.ValidatePartTemplateInput{Template: template}); err != nil {
-			answer = err.Error()
+		err := jsonv2.Unmarshal(values[part], &template, jsonv2.RejectUnknownMembers(true))
+		if err == nil {
+			_, err = dndfx.ValidatePartTemplate(&dndfx.ValidatePartTemplateInput{Template: template})
+		}
+		if err != nil {
+			if answer, err = refusalWords(err); err != nil {
+				return "", fmt.Errorf("part %q: %w", part, err)
+			}
 		}
 		lines = append(lines, fmt.Sprintf("  part %q: %s", part, answer))
 	}
 	verdict, whole := "loads", "loads"
 	if _, err := conditions.CompileDefinitions(&conditions.CompileDefinitionsInput{Data: raw}); err != nil {
-		verdict, whole = "refused", err.Error()
+		verdict = "refused"
+		if whole, err = refusalWords(err); err != nil {
+			return "", fmt.Errorf("whole file: %w", err)
+		}
 	}
 	lines = append(lines, "  whole file: "+whole)
 	return name + ": " + verdict + "\n" + strings.Join(lines, "\n") + "\n", nil

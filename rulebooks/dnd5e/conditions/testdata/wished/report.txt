@@ -8,10 +8,10 @@ dodging: loads
 guiding_bolt: refused
   part "lit": ok
   part "used-up": unsupported effect template "end_when_used"
-  part "giver-turn-ends": json: cannot unmarshal JSON string into Go effects.durationParams: unknown object member name "of"
+  part "giver-turn-ends": unknown word "of"
   part "combat-end": ok
   part "rest": ok
-  whole file: parts["giver-turn-ends"]: json: cannot unmarshal JSON string into Go effects.durationParams: unknown object member name "of"
+  whole file: parts["giver-turn-ends"]: unknown word "of"
 
 prone: refused
   part "own": ok
@@ -35,5 +35,5 @@ shield_of_faith: refused
   whole file: parts["ward"]: unsupported effect template "armor_class"
 
 sneak_attack: refused
-  part "sneak-dice": json: cannot unmarshal JSON string into Go effects.Amount: unknown object member name "dice_by_class_level" within "/amount"
-  whole file: definition library: json: cannot unmarshal JSON string into Go effects.Amount: unknown object member name "dice_by_class_level" within "/parts/sneak-dice/amount"
+  part "sneak-dice": unknown word "dice_by_class_level"
+  whole file: definition library: unknown word "dice_by_class_level"
