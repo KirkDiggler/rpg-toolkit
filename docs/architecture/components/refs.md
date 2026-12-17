@@ -48,22 +48,26 @@ with a name.
 ![A core.Ref box with Module, Type and ID, the same ref filled in as dnd5e:tools:thieves-tools, a note of what ParseString refuses, and a note of how the refs package writes each name once.](../drawings/a-ref.svg)
 
 **Key.** A solid slate line between headers shows the same ref in its next
-form: the box tagged `values` is one ref filled in. The gold dashed line marks
-what `ParseString` refuses on the way to a ref. The slate dashed line up the
+form: the boxes tagged `values` are refs filled in, the second with its id in
+two parts. The gold dashed line marks what `ParseString` refuses on the way to
+a ref. The slate dashed line up the
 left says what each accessor returns. A dashed box is a note, and every row of
 a note is a claim.
 
-1. Two type constants in `refs` name no namespace: `equipment` is used only as
-   a kind, and `resources` is built inline in `character`
+1. The type constants `equipment` and `resources` in `refs` name no namespace:
+   `equipment` is used only as a kind, and `resources` is built inline in
+   `character`
    ([rpg-toolkit#3072](https://github.com/KirkDiggler/rpg-toolkit/issues/3072)).
 
 `ParseString` turns a string into a ref or a parse error. Module and type are
-each one part. The id is everything after the second colon: up to two parts,
-each drawn from letters, digits, underscore and dash, so four parts in all is
-the cap. What the id's parts mean belongs to the content that mints them. Two
-refs compare with `Equals`, field by field.
+each one part. The id is everything after the second colon: one part, or two
+joined by a colon, each drawn from letters, digits, underscore and dash; four
+parts in all is the cap. The cap is four for a purpose: an id in two parts
+organizes assets by group, as `dnd5e:props:plushie:skeleton-dog`. What the id's
+parts mean belongs to the content that mints them. Two refs compare with
+`Equals`, field by field.
 
-<details><summary>Proof: 10 claims</summary>
+<details><summary>Proof: 11 claims</summary>
 
 | Claim | Proof |
 |---|---|
@@ -72,8 +76,9 @@ refs compare with `Equals`, field by field.
 | Four parts in all is the cap. | `core/ref.go:maxSegments`; `TestParseString_CapsTheSegments` |
 | `dnd5e:tools:thieves-tools` is one of the rulebook's refs. | `refs/tools.go:toolThievesTools`, `toolsNS.ThievesTools`; `TestToolsNamespace` |
 | `refs.Module` is `dnd5e`. | `refs/module.go:Module`; `TestModuleConstants` |
-| `refs` declares 22 type constants: 21 in `module.go` and `TypeMonsterActions` beside its namespace. | `refs/module.go` const group; `refs/monster_actions.go:7` |
-| 20 namespaces hold 480 accessor methods, each returning one `*core.Ref`. | one `var` and one method group per file in `rulebooks/dnd5e/refs/`; the count is of the method declarations that return `*core.Ref` |
+| `refs` declares one constant of `core.Type` per type: the group in `module.go`, and `TypeMonsterActions` beside its namespace. | `refs/module.go` const group; `refs/monster_actions.go:7`; `TestModuleConstants` |
+| Each namespace is a file whose methods each return one `*core.Ref`. | one `var` and one method group per file in `rulebooks/dnd5e/refs/` |
+| Four parts is the cap, and it exists for ids that organize assets by group. | `core/ref.go:maxSegments`; `core/README.md`, "Ref Structure"; `TestParseString_CapsTheSegments` |
 | `TypeEquipment` mints nothing; it is a kind in one place. | `character/equip_price.go` (`kind := refs.TypeEquipment`) |
 | `TypeResources` has one ref, built inline. | `character/character.go:777` |
 | Two refs compare field by field. | `core/ref.go:Ref.Equals`; `TestID_Equals` |
@@ -88,28 +93,29 @@ refs compare with `Equals`, field by field.
 site's item to the note that says where its module is spelled. A dashed box
 is a note, and every row of a note is a claim.
 
-1. A type the rulebook checks has no home in `refs`: it is a private constant
-   or a bare literal in two, three or four packages
+1. A type the rulebook checks has no home in `refs`: a package that checks it
+   spells it itself, as a private constant or a bare literal
    ([rpg-toolkit#3072](https://github.com/KirkDiggler/rpg-toolkit/issues/3072)).
 2. No accessor mints a site's type; each is a literal where it is used.
 
 `refs` is where the rulebook's names live: for each type a namespace, and for
-each name one accessor. Four other packages spell a type that `refs` does not
-hand them. `effects` and `status` each write `activities` and `visuals`. The
-encounter module keeps its own private copy of eight types, because it does
-not import the rulebook root. `character` builds one resources ref by hand. A
-site's own things (its items, coins, bundles and statuses) take the module
-`site`, spelled in eight places across four packages.
+each name one accessor. Other packages spell a type that `refs` does not hand
+them. `effects` and `status` each write `activities` and `visuals`. The
+encounter module keeps its own private copy of the types it checks, because it
+does not import the rulebook root. `character` builds one resources ref by
+hand. A site's own things (its items, coins, bundles and statuses) take the
+module `site`, spelled where they are used, in `magicitems`, `session`,
+`encounter/dungeonspec` and `resolution`.
 
 <details><summary>Proof: 9 claims</summary>
 
 | Claim | Proof |
 |---|---|
-| Each namespace's accessor count is as drawn. | one method group per file in `rulebooks/dnd5e/refs/`; e.g. `refs/spells.go:spellsNS` (163), `refs/conditions.go:conditionsNS` (51) |
+| Each namespace and its example accessor are as drawn. | one `var` and one method group per file in `rulebooks/dnd5e/refs/`; e.g. `refs/spells.go:spellsNS.FireBolt`, `refs/conditions.go:conditionsNS.Raging` |
 | An accessor returns a ref of its namespace's type: `refs.Spells.FireBolt()` is `dnd5e:spells:fire-bolt`. | `refs/spells.go:spellsNS.FireBolt`; `TestSpellsNamespace` |
 | `effects` declares `activities` and `visuals` as private constants. | `effects/seen_as.go:seenTypeActivity`, `seenTypeVisual` |
 | `status` spells the same two types as literals. | `status/compile.go:compiler.seenId` |
-| The encounter module keeps a private copy of eight types. | `encounter/dungeonspec/validate.go:moduleDND5e`, `typeProps`, `typeItems`, `typeWeapons`, `typeArmor`, `typeTools`, `typeEquipment`, `typeEnv`, `typeMonsters` |
+| The encounter module keeps a private copy of the types it checks. | `encounter/dungeonspec/validate.go:moduleDND5e`, `typeProps`, `typeItems`, `typeWeapons`, `typeArmor`, `typeTools`, `typeEquipment`, `typeEnv`, `typeMonsters` |
 | `character` builds one resources ref inline. | `character/character.go:777` |
 | A site's item carries `site:items:<id>`. | `magicitems/compile.go:69`; `magicitems.Description.Ref`; `session/given.go:125,180`; `session/land.go:438` |
 | A site's coins, bundles and statuses are spelled the same way. | `session/given.go:133,192` (`coins`); `encounter/dungeonspec/stated_lists.go:270` (`bundles`); `resolution/maintenance_information.go:53` (`statuses`) |
@@ -162,7 +168,7 @@ it.
 | An asset ref is required and carried unread. | `encounter/dungeonspec/single_room.go:971-974` |
 | A concealment's `notice:` is validated and persisted, and nothing in play resolves it. | `encounter/concealment.go:ConcealmentInput.Notice` and its validation; `encounter/dungeonspec/single_room.go:804-814` |
 | A ref saves as its string, and reads a string or an object. | `core/ref.go:Ref.MarshalJSON`, `Ref.UnmarshalJSON`; `TestID_JSONMarshaling`, `TestID_JSONUnmarshal_BackwardCompatibility` |
-| The wire carries typed enums and string refs. | `dnd5e/api/v1alpha1/enums.proto` (`Weapon`, `Tool`, `Spell`); `dnd5e/api/v1alpha2/weapons/weapons.proto`; 53 fields named `*_ref` in rpg-api-protos |
+| The wire carries typed enums and string refs. | `dnd5e/api/v1alpha1/enums.proto` (`Weapon`, `Tool`, `Spell`); `dnd5e/api/v1alpha2/weapons/weapons.proto`; fields named `*_ref` in rpg-api-protos |
 | rpg-api maps an enum to a ref through the ref's id. | rpg-api `internal/handlers/dnd5e/v1alpha1/character/converters.go` (`refs.Weapons.Club().ID`, `featureIDToEnum`); `refs/weapons.go:weaponByID`; `TestWeaponsByID` |
 
 </details>
@@ -203,34 +209,31 @@ completion lists every feature.
 
 ## How rpg-api uses it
 
-Five files outside tests import `refs`, with 133 uses. The converters for the
-character and the authoring orchestrators map a proto enum to a ref's **id**,
-as `refs.Weapons.Club().ID`, and an id back to an enum. The toolkit owns what a
-name does; rpg-api routes by it.
+The files outside tests that import `refs`:
 
-| Namespace | Uses in rpg-api, outside tests |
-|---|---|
-| `refs.Weapons` | 41 |
-| `refs.Tools` | 35 |
-| `refs.Conditions` | 19 |
-| `refs.Features` | 18 |
-| `refs.Armor` | 13 |
-| `refs.Spells` | 7 |
+- `internal/handlers/dnd5e/v1alpha1/character/converters.go`
+- `internal/handlers/dnd5e/v1alpha1/character/spell_refs.go`
+- `internal/orchestrators/authoring/orchestrator.go`
+- `internal/orchestrators/character/orchestrator.go`
+- `internal/sessionworld/templates.go`
 
-The counts come from a search of the five files for `refs.<Namespace>.`, and
-move with rpg-api. To read them again:
+The converters for the character and the authoring orchestrators map a proto
+enum to a ref's **id**, as `refs.Weapons.Club().ID`, and an id back to an enum.
+The toolkit owns what a name does; rpg-api routes by it.
+
+The uses by namespace move with rpg-api, so they are not written here. To
+count them:
 
 ```sh
 git -C rpg-api grep -l 'rpg-toolkit/rulebooks/dnd5e/refs"' origin/dev -- '*.go' | grep -v _test
 git -C rpg-api grep -o -h -E '\brefs\.[A-Z][A-Za-z]+\.' origin/dev -- $(git -C rpg-api grep -l 'rpg-toolkit/rulebooks/dnd5e/refs"' origin/dev -- '*.go' | grep -v _test | sed 's/^origin\/dev://') | sort | uniq -c | sort -rn
 ```
 
-<details><summary>Proof: 3 claims</summary>
+<details><summary>Proof: 2 claims</summary>
 
 | Claim | Proof |
 |---|---|
-| Five files outside tests import `refs`. | rpg-api `internal/handlers/dnd5e/v1alpha1/character/converters.go`, `internal/handlers/dnd5e/v1alpha1/character/spell_refs.go`, `internal/orchestrators/authoring/orchestrator.go`, `internal/orchestrators/character/orchestrator.go`, `internal/sessionworld/templates.go` |
-| The uses by namespace are as tabled. | a count of `refs.<Namespace>.` in those five files |
+| The files outside tests that import `refs` are those listed. | rpg-api `internal/handlers/dnd5e/v1alpha1/character/converters.go`, `internal/handlers/dnd5e/v1alpha1/character/spell_refs.go`, `internal/orchestrators/authoring/orchestrator.go`, `internal/orchestrators/character/orchestrator.go`, `internal/sessionworld/templates.go` |
 | An enum becomes a ref's id, and `refs` finds the ref again by that id. | rpg-api `internal/handlers/dnd5e/v1alpha1/character/converters.go` (`refs.Weapons.Club().ID`, `featureIDToEnum`); `refs/weapons.go:weaponByID`, `Weapons.ByID`; `TestWeaponsByID` |
 
 </details>
@@ -265,36 +268,35 @@ func (n toolsNS) ThievesTools() *core.Ref { return toolThievesTools }
 
 ## The namespaces
 
-Counts are the method declarations of each namespace's file; the example is
-the first method of each.
+The last column names one accessor of each namespace.
 
-| Type | Namespace | Accessors | An example |
-|---|---|---|---|
-| `abilities` | `refs.Abilities` | 6 | `Strength()` |
-| `actions` | `refs.Actions` | 7 | `Move()` |
-| `armor` | `refs.Armor` | 13 | `Padded()` |
-| `backgrounds` | `refs.Backgrounds` | 17 | `Acolyte()` |
-| `classes` | `refs.Classes` | 12 | `Barbarian()` |
-| `combat_abilities` | `refs.CombatAbilities` | 7 | `Attack()` |
-| `conditions` | `refs.Conditions` | 51 | `Raging()` |
-| `damage_types` | `refs.DamageTypes` | 13 | `Bludgeoning()` |
-| `features` | `refs.Features` | 15 | `DiscipleOfLife()` |
-| `languages` | `refs.Languages` | 16 | `Common()` |
-| `monster_actions` | `refs.MonsterActions` | 15 | `AnimatedArmorSlam()` |
-| `monsters` | `refs.Monsters` | 18 | `Skeleton()` |
-| `monster_traits` | `refs.MonsterTraits` | 5 | `Immunity()` |
-| `npcs` | `refs.NPCs` | 2 | `Vendor()` |
-| `races` | `refs.Races` | 18 | `Human()` |
-| `rules` | `refs.Rules` | 4 | `Untrained()` |
-| `skills` | `refs.Skills` | 18 | `Acrobatics()` |
-| `spells` | `refs.Spells` | 163 | `FireBolt()` |
-| `tools` | `refs.Tools` | 39 | `AlchemistSupplies()` |
-| `weapons` | `refs.Weapons` | 41 | `Club()` |
+| Type | Namespace | An accessor |
+|---|---|---|
+| `abilities` | `refs.Abilities` | `Strength()` |
+| `actions` | `refs.Actions` | `Move()` |
+| `armor` | `refs.Armor` | `Padded()` |
+| `backgrounds` | `refs.Backgrounds` | `Acolyte()` |
+| `classes` | `refs.Classes` | `Barbarian()` |
+| `combat_abilities` | `refs.CombatAbilities` | `Attack()` |
+| `conditions` | `refs.Conditions` | `Raging()` |
+| `damage_types` | `refs.DamageTypes` | `Bludgeoning()` |
+| `features` | `refs.Features` | `DiscipleOfLife()` |
+| `languages` | `refs.Languages` | `Common()` |
+| `monster_actions` | `refs.MonsterActions` | `AnimatedArmorSlam()` |
+| `monsters` | `refs.Monsters` | `Skeleton()` |
+| `monster_traits` | `refs.MonsterTraits` | `Immunity()` |
+| `npcs` | `refs.NPCs` | `Vendor()` |
+| `races` | `refs.Races` | `Human()` |
+| `rules` | `refs.Rules` | `Untrained()` |
+| `skills` | `refs.Skills` | `Acrobatics()` |
+| `spells` | `refs.Spells` | `FireBolt()` |
+| `tools` | `refs.Tools` | `AlchemistSupplies()` |
+| `weapons` | `refs.Weapons` | `Club()` |
 
 ## core.Ref, SourcedRef and WithSourcedRef
 
-`refs` is a layer of constructors over `core.Ref`. `core` exports three more
-shapes beside it. `SourcedRef` pairs a ref with a `Source`, a category and a
+`refs` is a layer of constructors over `core.Ref`. `core` exports more shapes
+beside it. `SourcedRef` pairs a ref with a `Source`, a category and a
 name printed `class:barbarian`. `WithSourcedRef` is the same pair with JSON
 tags, built by `NewWithSourcedRef`. `TypedRef` ties a ref to a Go type at
 compile time. None of the three has a caller in the toolkit or in rpg-api

@@ -12,7 +12,7 @@ func theNamesAcrossTheSeams() figure {
 
 	wire := box{kind: noteBox, title: "What crosses to rpg-api and back", layer: 5, x: 30, y: 56, w: 1200, nameWidth: 120, rows: []row{
 		{name: "Typed enums", value: "Weapon, Tool and Spell in dnd5e/api/v1alpha1/enums.proto; Weapon again in v1alpha2/weapons"},
-		{name: "String refs", value: "53 proto fields named *_ref, each a rulebook name as module:type:id, or another module's"},
+		{name: "String refs", value: "proto fields named *_ref: a rulebook name as module:type:id, or another module's"},
 	}}
 	saved := box{kind: noteBox, title: "A *core.Ref in JSON", layer: 4, x: 30, y: 206, w: 1200, nameWidth: 120, rows: []row{
 		{name: "MarshalJSON", value: "writes the string module:type:id"},
@@ -31,7 +31,7 @@ func theNamesAcrossTheSeams() figure {
 		{name: "AssetRef", flag: 3},
 	}}
 	rulebook := box{kind: noteBox, title: "Every rulebook name", layer: 2, x: 30, y: 626, w: 1200, nameWidth: 120, rows: []row{
-		{name: "refs", value: "dnd5e:<type>:<id>, returned by one of 480 accessors in rulebooks/dnd5e/refs"},
+		{name: "refs", value: "dnd5e:<type>:<id>, returned by an accessor in rulebooks/dnd5e/refs"},
 	}}
 	f.boxes = []box{wire, saved, approach, prop, monster, door, rulebook}
 
