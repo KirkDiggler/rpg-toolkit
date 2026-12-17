@@ -140,11 +140,21 @@ func partyMember(kind encounter.MemberKind) bool {
 	return kind == encounter.KindPlayer
 }
 
-// dataParty reads the party from one roster read — the world view a commit
-// already built, or the stored world a catch-up loaded. Nil unless the dial
-// is shared view; shared knowledge is refused at launch
-// ([encounter.LaunchableSharing]), so no run reads it.
+// dataParty reads the roster from the stored world a catch-up loaded.
 func dataParty(sharing encounter.Sharing, roster []encounter.MemberData) *sharingParty {
+	if sharing != encounter.SharingView {
+		return nil
+	}
+	members := make([]encounter.RosterMember, len(roster))
+	for i, m := range roster {
+		members[i] = encounter.RosterMember{ID: m.ID, Kind: m.Kind}
+	}
+	return rosterParty(sharing, members)
+}
+
+// rosterParty uses current members only. Departed players are recovered
+// separately for catch-up, never added to the live sharing party.
+func rosterParty(sharing encounter.Sharing, roster []encounter.RosterMember) *sharingParty {
 	if sharing != encounter.SharingView {
 		return nil
 	}
