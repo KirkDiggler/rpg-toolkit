@@ -118,7 +118,8 @@ func (t *Table) CallOff(in *CallOffInput) (*CallOffOutput, error) {
 	}
 	var out *CallOffOutput
 	ran, err := t.run("CallOff", false, func(events *[]Event) error {
-		if in.Stake < 1 {
+		// a game with no pot has no stake to return: its stake is 0, and no coin moves
+		if in.Stake < 0 || (in.Stake == 0 && t.pot != "") {
 			return fmt.Errorf("%w: stake %d is below 1", ErrBadAmount, in.Stake)
 		}
 		held, err := t.potNow()
@@ -142,6 +143,9 @@ func (t *Table) CallOff(in *CallOffInput) (*CallOffOutput, error) {
 		}
 		res := &CallOffOutput{}
 		for _, p := range dealt {
+			if t.pot == "" {
+				break
+			}
 			res.Returns = append(res.Returns, Payout{Seat: p, Amount: share})
 		}
 		returned := share * len(dealt)

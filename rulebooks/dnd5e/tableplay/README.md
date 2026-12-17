@@ -235,6 +235,22 @@ contest is one. It needs no code of its own.
 - A game with no pieces has no totals to rank: every seat's total is zero
   (`internal/handplay/doc.go`). The contest settles with one seat left.
 
+### A table whose game names no pot
+
+A game that names no pot (it has no `open` and no `settle` step) is played at a table
+with no stake and no guard. `checkSettings` accepts a stake of exactly 0 and refuses any
+other, by name, since a stake there would never be charged; a game with a pot is refused a
+stake under one copper and no guard seat, as before. Guard seats may still be written and
+are seated as for any table. With no guard seat the sitting starts with no button, and the
+first player to sit takes it; with guard seats it starts at the first, as before. The button
+then passes from seat to seat as it does at any table, and a deal orders the seats from it.
+
+A deal asks nobody whether they can pay: every seat that would be a deal candidate, a guard
+included, is dealt in, and a seat sitting out stays out. A hand still needs two seats; the
+sentence for a game with no pot does not mention a stake. Calling a hand off returns no coin
+and tells no refund: the hand is called off, and no payment step or wallet change is made.
+The view of such a table shows a stake of 0 and a carry of 0, and adds no field.
+
 ### The hand's ending
 
 An effect on `steps_ended` may carry `when`, a list of score tests (`{ score, reaches }` or

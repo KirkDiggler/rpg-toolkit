@@ -198,12 +198,11 @@ func TestACalledOffHandGivesNoEndingWhereAnEndingByPlayWouldBeGiven(t *testing.T
 func TestAGuardsMoveThatEndsTheStepsCarriesTheEndingOut(t *testing.T) {
 	settings := tableplay.Settings{
 		ID: "kitchen-table", Name: "The kitchen (placeholder)", Game: kitchenGame(t, endingsJSON(kitchenJSON(groupStep("best")))),
-		Stake: currency.FromCopper(1),
-		Seats: []tableplay.GuardSeat{{Member: "guard-a", Purse: currency.FromCopper(10)}}, // a purse that deals him in
+		Seats: []tableplay.GuardSeat{{Member: "guard-a", Purse: currency.Money{}}}, // a guard with an empty purse: dealt in, as no stake is asked
 	}
 	data := newTable(t, settings, "ana", "bo", "cy")
 	data.Button = "ana"
-	wallets := map[string]int{"ana": 100, "bo": 100, "cy": 100, "guard-a": 10}
+	wallets := map[string]int{"ana": 100, "bo": 100, "cy": 100}
 	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Roller: newRoller(t), Host: tableplay.HostOf(nil, doorFor(data, wallets), nil)})
 	require.NoError(t, err)
 	data = dealt.Data

@@ -233,7 +233,11 @@ func (w *work) hand() (*handplay.HandView, error) {
 
 // passButton passes the button to the next seat in table order, and says so.
 func (w *work) passButton() handplay.Event {
-	at := slices.Index(w.data.Seats, w.data.Button)
+	if len(w.data.Seats) == 0 { // no seat to hold it; a hand cannot end at an empty table
+		w.data.Button = ""
+		return handplay.Event{}
+	}
+	at := slices.Index(w.data.Seats, w.data.Button) // -1 when nobody holds it: the first seat takes it
 	w.data.Button = w.data.Seats[(at+1)%len(w.data.Seats)]
 
 	return handplay.Event{Kind: eventButtonMoved, Seat: w.data.Button}

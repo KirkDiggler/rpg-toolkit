@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/KirkDiggler/rpg-toolkit/play/game"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/currency"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -48,17 +47,14 @@ func kitchenGame(t *testing.T, written string) tableplay.Game {
 	return g
 }
 
-// kitchenSitting seats ana, bo and cy, in that order, with a guard whose empty
-// purse keeps it out of the hand, and deals.
+// kitchenSitting seats ana, bo and cy, in that order, at a table with no stake and
+// no guard (the game names no pot), and deals. Ana sat first, so she holds the button.
 func kitchenSitting(t *testing.T, written string) tableplay.SittingData {
 	t.Helper()
 	settings := tableplay.Settings{
 		ID: "kitchen-table", Name: "The kitchen (placeholder)", Game: kitchenGame(t, written),
-		Stake: currency.FromCopper(1), // the table wants one; the game writes no open step, so none is charged
-		Seats: []tableplay.GuardSeat{{Member: "guard-a", Purse: currency.Money{}}},
 	}
 	data := newTable(t, settings, "ana", "bo", "cy")
-	data.Button = "ana"
 	dealt, err := tableplay.Deal(ctx(), &tableplay.DealInput{Data: data, Member: "ana", Roller: newRoller(t), Host: tableplay.HostOf(nil, doorFor(data, map[string]int{"ana": 100, "bo": 100, "cy": 100}), nil)})
 	require.NoError(t, err)
 	return dealt.Data
