@@ -70,11 +70,11 @@ feature := core.NewWithSourcedRef(rage, &core.Source{Category: core.SourceClass,
 
 #### Ref Structure
 
-![A core.Ref box with Module, Type and ID, the same ref filled in as dnd5e:tools:thieves-tools, a note of what ParseString refuses, and a note of how the refs package writes each name once.](../docs/architecture/drawings/a-ref.svg)
+![A ref is a module, a type and an id; a string that does not parse is refused; and the rulebook writes each of its names once, as an accessor that returns one ref.](../docs/architecture/drawings/a-ref.svg)
 
 A Ref has three fields. Its string form has three parts, or four when the id
 names a group:
-- **Module**: Which module defined this (`"dnd5e"`, `"wildemount"`)
+- **Module**: Which module defined this (`"dnd5e"`, `"wildemount"`; `"core"` in the example above, which no toolkit code mints)
 - **Type**: Category of mechanic (`"feature"`, `"proficiency"`, `"skill"`, `"condition"`)
 - **ID**: The specific identifier (`"rage"`, `"sneak_attack"`, `"plushie:skeleton-dog"`)
 
@@ -83,7 +83,7 @@ String format: `module:type:id`
 Module and type are single identifier parts. **The id is everything after the
 second colon**: one or more parts joined by `:`, every part non-empty and drawn
 from letters, digits, `_` and `-`. So `dnd5e:props:plushie:skeleton-dog` is a
-ref whose id is `plushie:skeleton-dog`, which is as deep as a ref goes today.
+ref whose id is `plushie:skeleton-dog`, which is as deep as a ref goes.
 
 The grammar does not decide what the id's parts mean — that belongs to the
 content that mints them rather than to core — but it does cap how many there
@@ -106,10 +106,16 @@ if entity == nil {
 // Creating detailed entity errors
 err := core.NewEntityError("create", "character", "char-123", core.ErrDuplicateEntity)
 
-// Ref validation errors
-ref, err := core.ParseString("invalid::format")
+// A ref that does not parse: too few or too many parts
+ref, err := core.ParseString("dnd5e:tools")
 if core.IsParseError(err) {
     // Handle parse error
+}
+
+// A ref that parses and has an empty or badly spelled part
+ref, err = core.ParseString("invalid::format")
+if core.IsValidationError(err) {
+    // Handle validation error
 }
 ```
 
