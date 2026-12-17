@@ -218,12 +218,47 @@ func (g *Game) progress(counts map[string]int, ms *[]Milestone) {
 			ended = len(g.pending()) == 0
 		case StepTurns, StepRound:
 			ended = len(g.pending()) == 0 || g.untilHolds(s.Until, counts)
+		case StepGroup:
+			g.resolveGroup(s, ms)
+			ended = true
 		}
 		if !ended {
 			return
 		}
 		g.leave(counts, ms)
 		counts = nil // the counts were for the step that has just ended
+	}
+}
+
+// resolveGroup combines the answers of the players still in, as the group step
+// s says, and reads the result against its Beats score; a result that reaches it
+// raises Into by 1. A player still in with no answer contributes nothing and
+// cannot win.
+func (g *Game) resolveGroup(s Step, ms *[]Milestone) {
+	var winner core.EntityID
+	var best arrival
+	result, won := 0, false
+	for _, p := range g.left() {
+		a, ok := g.answered[s.Of][p]
+		if !ok {
+			continue
+		}
+		v := g.per[s.Of][p]
+		if s.Method == GroupTotal {
+			result += v
+			continue
+		}
+		better := !won || v > result ||
+			(v == result && (a.edge > best.edge || (a.edge == best.edge && a.order < best.order)))
+		if better {
+			winner, best, result, won = p, a, v, true
+		}
+	}
+	*ms = append(*ms, Milestone{Kind: GroupResolved, Player: winner, Amount: result, Score: s.Of, Key: string(s.Method),
+		At: slices.Clone(g.at), Word: StepGroup})
+	if result >= g.shared[s.Beats] {
+		g.shared[s.Into]++
+		*ms = append(*ms, Milestone{Kind: ScoreChanged, Score: s.Into, Amount: 1})
 	}
 }
 

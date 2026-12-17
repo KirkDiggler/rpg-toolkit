@@ -4,7 +4,7 @@ This README is a guided reading of the package, to be read next to the code. Eve
 
 ## What it is
 
-`game` holds a game as data (a **Definition**: steps written in six words, moves, scores, effects, a winner rule) and a game being played (a **Game**: who is in, where in the steps it is, the scores, what it waits on). A `Game` runs its own steps: it offers only the current step's moves, moves on when a step's own test holds, and tells the caller what it waits on as a `Wait` value. Every wait is ended only by the verb named for it, so no step can be skipped.
+`game` holds a game as data (a **Definition**: steps written in seven words, moves, scores, effects, a winner rule) and a game being played (a **Game**: who is in, where in the steps it is, the scores, what it waits on). A `Game` runs its own steps: it offers only the current step's moves, moves on when a step's own test holds, and tells the caller what it waits on as a `Wait` value. Every wait is ended only by the verb named for it, so no step can be skipped.
 
 It deliberately knows nothing else. It does not know a rulebook, a die, a coin, a skill or how a creature decides. It keeps no turn order and reads no clock: whose go it is arrives as an input. It holds no pieces: the count of each place arrives by name. It rolls nothing: a roll is an *ask* named by an opaque key, and something above answers it with a number. It never publishes, and takes no `context.Context`.
 
@@ -16,7 +16,7 @@ The package imports `core` and the standard library, and nothing else.
 
 | Type | What it is | File |
 |---|---|---|
-| `StepWord`, `StepWords` | The six words a step is written in: `StepSetup`, `StepOpen`, `StepTurns`, `StepRound`, `StepRepeat`, `StepSettle`. The list is closed. | `definition.go` |
+| `StepWord`, `StepWords` | The seven words a step is written in: `StepSetup`, `StepOpen`, `StepTurns`, `StepRound`, `StepRepeat`, `StepSettle`, `StepGroup`. The list is closed. `GroupMethod`, `GroupMethods` list the two ways a group step combines answers: `best` and `total`. | `definition.go` |
 | `TestKind`, `TestKinds`, `Test` | The closed list of tests: `TestHolds`, `TestEmpty`, `TestNotEmpty`, `TestPlayersLeft`, `TestReaches`. A test reads one count or one score. There are no expressions. | `definition.go` |
 | `Raise` | A shared score a repeat raises, and by how much: a fixed amount. | `definition.go` |
 | `Step` | One step: a word and the fields that word carries (see below). | `definition.go` |
@@ -39,6 +39,9 @@ What a step may carry, by word (`Step`, checked by `Check`):
 | `round` | `Moves`, `Until` (optional) | `WaitMoves` |
 | `repeat` | `Steps`, `Until`, `Raise` | none of its own: it runs its steps again until `Until` holds |
 | `settle` | `From`: the shared score split among the winners | `WaitSettle`, ended by `Settle` |
+| `group` | `Of`: the per-player score whose answers are combined; `Method`: `best` or `total`; `Beats`: the shared score the result is read against; `Into`: the shared score raised by 1 when the result is `Beats` or more | none: it resolves the moment the game enters it, in the verb that reached it |
+
+A `group` step combines the answers to `Of` of the players still in. Under `best` the result is the highest answer, and its holder is the winner: a tie goes to the higher edge, and a tie after that to the earlier answer. Under `total` the result is the sum, and nobody wins. A player still in who has not answered `Of` this hand contributes nothing and cannot win; when nobody has, the result is 0 and there is no winner. Folded players are not counted. The step emits `GroupResolved` between its `StepStarted` and `StepEnded`, then a `ScoreChanged` of +1 for `Into` when the result is `Beats` or more.
 
 A `Move` is `Name`, `OnTurn` (offered only to the player whose go it is), `When` (tests that must hold), `Uses` (the score that counts its uses down; none is no limit), `OncePerHand` (one make per player per hand), `Ask` (the request the move waits on), `Sets` (the score the ask's answer is stored in) and `OutBelow` (a shared score: an answer below it puts the player out).
 
@@ -51,14 +54,14 @@ A `Move` is `Name`, `OnTurn` (offered only to the player whose go it is), `When`
 | `Offered`, `OfferedInput` | The moves a player may make now, in the order the step names them, given `Active` (whose go it is) and `Counts` (each place's count, by name). | `game.go` |
 | `Apply`, `ApplyInput`, `ApplyOutput` | Makes an offered move. A move with an `Ask` opens it. | `game.go` |
 | `Ask` | An open ask: `Key`, `Move`, `Player`, and the request's `Body` (never saved). | `game.go` |
-| `Answer`, `AnswerInput`, `AnswerOutput` | Closes the open ask with the rulebook's number. | `game.go` |
+| `Answer`, `AnswerInput`, `AnswerOutput` | Closes the open ask with the rulebook's number and, optionally, an `Edge`. | `game.go` |
 | `Add`, `Fold`, `Score` | Change a score by an amount; take a player out; read a score. | `game.go` |
 | `Wait`, `WaitKind`, `Next` | What the game waits on: `WaitPay`, `WaitSetUp`, `WaitMoves`, `WaitAsk`, `WaitCounts`, `WaitSettle`, `WaitHand`. | `run.go` |
 | `Advance`, `Paid`, `SetUp` | End a go after a move (with the counts), count a payment, report a setup done. | `run.go` |
 | `Settle`, `SettleInput`, `SettleOutput`, `Share` | Rank the totals handed in and split the pot. | `settle.go` |
 | `NextHand`, `EndHand`, `Seat` | Start the next hand; end a hand without a settle; sit a player down between hands. | `hand.go` |
 | `Milestone`, `MilestoneKind`, `EffectMoments` | What a verb caused, in causal order. | `milestone.go` |
-| `GameData`, `ToData`, `Load` | The game as saved data, and back. The definition is not in it; `Load` is handed it again. | `data.go` |
+| `GameData`, `ToData`, `Load` | The game as saved data, and back. The definition is not in it; `Load` is handed it again. `GameData.Answered` holds, for each per-player score a `group` step reads, each player's answer's `Order` and `Edge` this hand; it is absent for a game with no such step, so such a game saves as it always did. | `data.go` |
 | `ErrNilInput`, `ErrUnknownWord`, `ErrBadDefinition`, `ErrBadPlayer`, `ErrNotOffered`, `ErrWaiting`, `ErrNoAsk`, `ErrNotNow`, `ErrNoUses`, `ErrNotInGame`, `ErrInvalidData` | The error vocabulary. Every error wraps at least one; dispatch with `errors.Is`. | `errors.go` |
 
 Scores belong to the `Game`, never the `Definition`: the definition says a score exists and where it starts, and the game counts it. A refused verb leaves the game unchanged, and every mutating verb returns its milestones as values.
@@ -188,7 +191,7 @@ The game never rolls and never knows a skill. A move names what it needs by a ke
 1. The definition names the ask: `Move.Ask` is a `*Request`, whose `Kind` is the key and whose `Body` the game keeps and never reads (`TestAnAskIsCarriedUnread`).
 2. `Apply` makes the move. The output carries the open ask: `ApplyOutput.Waits` is an `*Ask` with the `Key`, the `Move`, the `Player` and the `Body`. `Next` returns it as a `Wait` of kind `WaitAsk`, in `Wait.Ask`.
 3. The caller (or something it calls) works out the number. The game does not say how: a roll, a table lookup, a stub.
-4. `Answer` hands it back: `Answer(&AnswerInput{Key: key, Player: player, Result: n})`. The game stores `n` in the move's `Sets` score for that player and, when the move has `OutBelow` and `n` is below that shared score, puts the player out. An answer to an ask that is not open is `ErrNoAsk`.
+4. `Answer` hands it back: `Answer(&AnswerInput{Key: key, Player: player, Result: n})`. The game stores `n` in the move's `Sets` score for that player (and, when a `group` step reads that score, keeps beside it the answer's `Edge`, a number the game never interprets that breaks a tie between equal results, and its place in the hand's order of answers: 1 for the first) and, when the move has `OutBelow` and `n` is below that shared score, puts the player out. An answer to an ask that is not open is `ErrNoAsk`.
 
 While an ask is open, `Apply` and `Settle` return `ErrNotNow` (wrapping `ErrWaiting`) and `Offered` lists nothing, so the list and `Apply` never disagree. `Fold` and `Add` stay allowed. Folding the player who was asked cancels the ask (`AskCancelled`).
 
@@ -201,7 +204,7 @@ In the dnd5e table the host answers an ask by its key: `Host.Read` in `rulebooks
 | `New`, `NewTable` | The definition (and for `New`, the players) | A game, waiting on its first step |
 | `Offered` | The player, whose go it is (`Active`), and each place's count by name (`Counts`) | The move names the player may make now |
 | `Apply` | The player, `Active`, the move, `Counts` | `MoveMade` and, for a move with an ask, `AskOpened`, with `Waits` set; `Next` |
-| `Answer` | The ask's key, the player, the number | `AskAnswered` (and `AskFailed`, `PlayerFolded` when out); `Requested` for the effects; `Next` |
+| `Answer` | The ask's key, the player, the number, and optionally an edge | `AskAnswered` (and `AskFailed`, `PlayerFolded` when out); `Requested` for the effects; `Next`. When the answer ends a round that a `group` step follows, `GroupResolved` is in the same output |
 | `Advance` | The player and the counts after the move was carried out | `GoEnded` and step milestones; `Next` |
 | `Paid` | The player and the amount paid (the caller made the payment) | `PaymentLanded`; the step ends when all have paid |
 | `SetUp` | The step's keys, carried out | `SetUpDone` |
@@ -214,11 +217,11 @@ Every mutating verb's output carries `Next`, the `Wait` the game is now in. Ever
 
 `Wait` is a value: `Kind`, the position `At`, and the fields that kind uses (`Players`, `Player`, `Key`, `Keys`, `Into`, `Ask`). It is never saved: `Next` derives it from the game's position.
 
-The milestone kinds are `MoveMade`, `AskOpened`, `AskAnswered`, `AskFailed`, `AskCancelled`, `StepStarted`, `StepEnded`, `GoEnded`, `PaymentLanded`, `SetUpDone`, `HandStarted`, `HandEnded`, `RepeatCouldNotGoOn`, `ScoreChanged`, `PlayerFolded`, `PlayerSeated`, `Paid` and `Settled`. An `Effect` may hang on `EffectMoments()`: `AskAnswered`, `AskFailed`, `PlayerFolded`, `GoEnded`, `StepStarted`, `StepEnded`, `HandStarted`, `HandEnded`, `Paid` and `Settled` (`TestAnEffectOnAskFailedIsRequestedForThePlayerPutOut`).
+The milestone kinds are `MoveMade`, `AskOpened`, `AskAnswered`, `AskFailed`, `AskCancelled`, `StepStarted`, `StepEnded`, `GoEnded`, `PaymentLanded`, `SetUpDone`, `HandStarted`, `HandEnded`, `RepeatCouldNotGoOn`, `ScoreChanged`, `PlayerFolded`, `PlayerSeated`, `Paid`, `Settled` and `GroupResolved` (`Player` the winner, empty for `total` or when nobody answered; `Amount` the result; `Score` the `Of` score; `Key` the method). An `Effect` may hang on `EffectMoments()`: `AskAnswered`, `AskFailed`, `PlayerFolded`, `GoEnded`, `StepStarted`, `StepEnded`, `HandStarted`, `HandEnded`, `Paid`, `Settled` and `GroupResolved` (`ThePlayer` there is the winner, and asks for nothing when there is none) (`TestAnEffectOnAskFailedIsRequestedForThePlayerPutOut`).
 
 ### Hands
 
-A game plays hand after hand. `NextHand` resets every `PerHand` score, the once-per-hand marks and the folds, and keeps every other score: what a settle leaves in its `From` score (the carry) joins the next hand (`TestEveryoneFailingInOneRoundEndsTheHandAndKeepsThePot`). A player who sits a hand out keeps their scores and finds them when dealt back in. `Seat` sits a player down only between hands (`TestSeatMidHandIsRefusedNotNow`).
+A game plays hand after hand. `NextHand` resets every `PerHand` score, the once-per-hand marks, the folds and the edge and order of the answers, and keeps every other score: what a settle leaves in its `From` score (the carry) joins the next hand (`TestEveryoneFailingInOneRoundEndsTheHandAndKeepsThePot`). A player who sits a hand out keeps their scores and finds them when dealt back in. `Seat` sits a player down only between hands (`TestSeatMidHandIsRefusedNotNow`).
 
 ## What `play/game` judges of a written game, and what it does not
 
@@ -227,7 +230,7 @@ A site writes a game in keys, and the dnd5e table reads those keys into this pac
 | Written key | Judged by | Where |
 |---|---|---|
 | `scores` (`shared`, `perPlayer`, `perHand`, `start`) | `play/game` | `Score` in `definition.go`, `Check` in `check.go` |
-| `steps` (`open`, `turns`, `round`, `repeat`, `settle`), their tests (a place's count, `playersLeft`, a score that `reaches`) and `raise` | `play/game` | `Step`, `Test` and `Raise` in `definition.go`, `check.go`, `run.go`. The counts a test reads are handed in from the pieces by the layer above. |
+| `steps` (`open`, `turns`, `round`, `repeat`, `settle`, `group`), their tests (a place's count, `playersLeft`, a score that `reaches`) and `raise` | `play/game` | `Step`, `Test` and `Raise` in `definition.go`, `check.go`, `run.go`. The counts a test reads are handed in from the pieces by the layer above. |
 | a move's `onYourTurn`, `oncePerHand`, `when`, `asks`, `sets`, `outBelow` | `play/game` | `Move` in `definition.go`; `Offered`, `Apply` and `Answer` in `game.go`. The ask's number comes from the host: `Host.Read` in `rulebooks/dnd5e/tableplay/host.go`. |
 | `on` effects (a moment, a move, who, `give`) | `play/game` emits the request | `Effect` in `definition.go`, `EffectMoments` in `milestone.go`. `rulebooks/dnd5e/tableplay/written.go` turns a `give` into a give-status request (`KindGiveStatus`); the session gives the status. |
 | `winner` (`lowest`, `highest`) and `tie: split` | `play/game` | `Settle` in `settle.go`. The place summed for each total (`winner.of`) is the table's `Rules.Kept`, summed by `play/pieces`' `Sum`. |

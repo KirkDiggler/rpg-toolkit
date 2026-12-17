@@ -25,10 +25,10 @@ func TestCheckRefusesAWordOutsideTheListByName(t *testing.T) {
 	err := check(def)
 	require.ErrorIs(t, err, game.ErrUnknownWord)
 	require.Contains(t, err.Error(), "loop")
-	for _, w := range []string{"setup", "open", "turns", "round", "repeat", "settle"} {
+	for _, w := range []string{"setup", "open", "turns", "round", "repeat", "settle", "group"} {
 		require.Contains(t, err.Error(), w)
 	}
-	require.Len(t, game.StepWords(), 6)
+	require.Len(t, game.StepWords(), 7)
 }
 
 func TestCheckRefusesAWordNestedInsideAStep(t *testing.T) {

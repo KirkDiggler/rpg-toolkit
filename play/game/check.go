@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -18,15 +19,18 @@ type CheckInput struct {
 // stepFields says which optional fields each step word may carry. A field on
 // any other word is refused, naming the field and the word.
 const (
-	fieldDo    = "do"
-	fieldCost  = "cost"
-	fieldInto  = "into"
-	fieldMoves = "moves"
-	fieldDone  = "done"
-	fieldUntil = "until"
-	fieldSteps = "steps"
-	fieldFrom  = "from"
-	fieldRaise = "raise"
+	fieldDo     = "do"
+	fieldCost   = "cost"
+	fieldInto   = "into"
+	fieldMoves  = "moves"
+	fieldDone   = "done"
+	fieldUntil  = "until"
+	fieldSteps  = "steps"
+	fieldFrom   = "from"
+	fieldRaise  = "raise"
+	fieldOf     = "of"
+	fieldMethod = "method"
+	fieldBeats  = "beats"
 )
 
 // stepFields says which optional fields each step word may carry. A field on
@@ -38,6 +42,7 @@ var stepFields = map[StepWord]map[string]bool{
 	StepRound:  {fieldMoves: true, fieldUntil: true},
 	StepRepeat: {fieldSteps: true, fieldUntil: true, fieldRaise: true},
 	StepSettle: {fieldFrom: true},
+	StepGroup:  {fieldOf: true, fieldMethod: true, fieldBeats: true, fieldInto: true},
 }
 
 // Check validates a definition against the closed lists (R20) and against
@@ -117,7 +122,7 @@ func Check(input *CheckInput) error {
 	if len(d.Steps) == 0 {
 		return fmt.Errorf("%w: the game has no steps", ErrBadDefinition)
 	}
-	if err := c.steps(d.Steps); err != nil {
+	if err := c.steps(d.Steps, nil); err != nil {
 		return err
 	}
 	for _, m := range d.Moves {
@@ -194,10 +199,12 @@ type checker struct {
 	asks     map[string]bool // move name -> has an ask
 	outBelow map[string]bool // move name -> has an out_below
 	offered  map[string]bool
+	at       []int // the position of the step being checked
 }
 
-func (c *checker) steps(steps []Step) error {
-	for _, s := range steps {
+func (c *checker) steps(steps []Step, prefix []int) error {
+	for i, s := range steps {
+		c.at = append(slices.Clone(prefix), i)
 		allowed, known := stepFields[s.Word]
 		if !known {
 			return fmt.Errorf("%w: step word %q: write %s", ErrUnknownWord, s.Word, join(StepWords()...))
@@ -205,10 +212,11 @@ func (c *checker) steps(steps []Step) error {
 		present := map[string]bool{
 			fieldDo: len(s.Do) > 0, fieldCost: s.Cost != "", fieldInto: s.Into != "", fieldMoves: len(s.Moves) > 0,
 			fieldDone: len(s.Done) > 0, fieldUntil: len(s.Until) > 0, fieldSteps: len(s.Steps) > 0, fieldFrom: s.From != "", fieldRaise: len(s.Raise) > 0,
+			fieldOf: s.Of != "", fieldMethod: s.Method != "", fieldBeats: s.Beats != "",
 		}
-		for _, field := range []string{fieldCost, fieldInto, fieldDo, fieldMoves, fieldDone, fieldUntil, fieldSteps, fieldFrom, fieldRaise} {
+		for _, field := range []string{fieldCost, fieldInto, fieldDo, fieldMoves, fieldDone, fieldUntil, fieldSteps, fieldFrom, fieldRaise, fieldOf, fieldMethod, fieldBeats} {
 			if present[field] && !allowed[field] {
-				return fmt.Errorf("%w: field %q is written on a %q step, which does not carry it", ErrBadDefinition, field, s.Word)
+				return fmt.Errorf("%w: field %q is written on a %q step, which does not carry it (step at %v)", ErrBadDefinition, field, s.Word, c.at)
 			}
 		}
 		if err := c.step(s); err != nil {
@@ -264,6 +272,10 @@ func (c *checker) step(s Step) error {
 		if err := need(len(s.Until) > 0, "until tests"); err != nil {
 			return err
 		}
+	case StepGroup:
+		if err := c.group(s); err != nil {
+			return err
+		}
 	case StepSettle:
 		if err := need(s.From != "", "a from score"); err != nil {
 			return err
@@ -292,7 +304,28 @@ func (c *checker) step(s Step) error {
 	if err := repeatUntil(s); err != nil {
 		return err
 	}
-	return c.steps(s.Steps)
+	return c.steps(s.Steps, c.at)
+}
+
+// group checks a group step: the per-player score it combines, a method on the
+// closed list, and the shared scores it reads against and raises.
+func (c *checker) group(s Step) error {
+	if shared, ok := c.shared[s.Of]; s.Of == "" || !ok || shared {
+		return fmt.Errorf("%w: the group step at %v combines of %q, which is not a per-player score; name one", ErrBadDefinition, c.at, s.Of)
+	}
+	switch s.Method {
+	case "":
+		return fmt.Errorf("%w: the group step at %v has no method: write %s", ErrBadDefinition, c.at, join(GroupMethods()...))
+	case GroupBest, GroupTotal:
+	default:
+		return fmt.Errorf("%w: the group step at %v has method %q: write %s", ErrUnknownWord, c.at, s.Method, join(GroupMethods()...))
+	}
+	for _, f := range []struct{ field, name string }{{"beats", s.Beats}, {"into", s.Into}} {
+		if shared, ok := c.shared[f.name]; f.name == "" || !ok || !shared {
+			return fmt.Errorf("%w: the group step at %v has %s %q, which is not a shared score; name one", ErrBadDefinition, c.at, f.field, f.name)
+		}
+	}
+	return nil
 }
 
 // repeatUntil checks that a repeat's Until reads no count handed in.
