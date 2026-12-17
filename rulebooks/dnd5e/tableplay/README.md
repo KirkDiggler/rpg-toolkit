@@ -251,11 +251,18 @@ the earlier roll.
 Every seat is told the result with one `StepGroupResolved` step (`group_resolved`),
 after the last roll's `saved` step of the round and before the next turn: `Seat` is the
 winner (empty for `total`, or when nobody rolled), `Total` the result, `Method` how the
-rolls were combined, `Target` the score it was read against as it stood when the verb
-returned (a target of 0 is left out) and `Met` whether it was reached. A guard's machine
-is told nothing new. A game with no `open` step takes no payment at its deal, and a hand
-that ends with its last step and no `settle` closes with no payout: the hand is counted
-and its scores are kept as its result.
+rolls were combined, `Target` the value of the score the result was read against at the
+moment it was read (left out when 0) and `Met` whether the result reached it (left out
+when false). The edge reaches the game on every path that answers an ask from a host
+reading: a move's `Play`, a guard's go, a watch and a cheat's turn. A guard's machine is
+told nothing new.
+
+A game that names no pot (it has no `open` and no `settle` step) takes no payment at its
+deal; a game with a `settle` and no `open` still names a pot and is refused at the deal as
+before. A hand of such a game that ends with its last step closes with no payout: the hand
+is counted, its scores are kept as its result, and the button passes to the next seat. A
+written test may name `reaches` or `below`, not both, and a step that ends on the pot's
+score is refused for either.
 
 What the table still does for any game: it takes the stake through the host,
 pays winners as `WalletChange` values, passes the button, keeps the seats and

@@ -54,7 +54,7 @@ const (
 	// GroupResolved marks a group step combining the seats' answers: Seat is the
 	// winner (none for a total, or when nobody answered), Amount the result, Score
 	// the score the answers were read from, Method how they were combined, Target
-	// the shared score the result was read against, and Met whether it reached it.
+	// the shared score the result was read against (its value when read), and Met whether it reached it.
 	GroupResolved EventKind = "group_resolved"
 )
 
@@ -73,6 +73,6 @@ type Event struct {
 	Amount int
 	Score  string // GroupResolved: the score the answers were read from
 	Method string // GroupResolved: best or total
-	Target int    // GroupResolved: the target's value when the verb returned
+	Target int    // GroupResolved: the target the result was read against
 	Met    bool   // GroupResolved: the result reached the target
 }

@@ -267,6 +267,7 @@ func (w *work) record(events []handplay.Event, dealer string) error {
 				return err
 			}
 			w.data.Results = keepResult(w.data.Results, closed)
+			events = append(slices.Clone(events), w.passButton())
 		}
 		if e.Kind == handplay.HandVoided {
 			w.data.Hands++

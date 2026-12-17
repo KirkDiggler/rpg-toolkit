@@ -494,8 +494,9 @@ func (t *Table) groupEvents(ms []game.Milestone, events *[]Event) error {
 }
 
 // groupEvent adds the event for the group step resolved at ms[i]. The target is
-// read from the game as the verb returns, and the step is met when the game
-// raised the step's Into right after resolving.
+// the one the result was read against: the score as the verb returns, less every
+// change to it that the milestones after this one made. The step is met when the
+// result reached it.
 func (t *Table) groupEvent(ms []game.Milestone, i int, events *[]Event) error {
 	m := ms[i]
 	step := t.rules.stepAt(m.At)
@@ -503,7 +504,12 @@ func (t *Table) groupEvent(ms []game.Milestone, i int, events *[]Event) error {
 	if err != nil {
 		return leave("GroupResolved", err)
 	}
-	met := i+1 < len(ms) && ms[i+1].Kind == game.ScoreChanged && ms[i+1].Score == step.Into
+	for _, later := range ms[i+1:] {
+		if later.Kind == game.ScoreChanged && later.Score == step.Beats {
+			target -= later.Amount
+		}
+	}
+	met := m.Amount >= target
 	*events = append(*events, Event{Kind: GroupResolved, Seat: m.Player, Amount: m.Amount, Score: m.Score, Method: m.Key, Target: target, Met: met})
 	return nil
 }

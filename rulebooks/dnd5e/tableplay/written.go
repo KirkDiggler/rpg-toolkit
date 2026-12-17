@@ -325,6 +325,9 @@ func (b *builder) scoreOrder() []string {
 func testsOf(in []writtenTest) ([]game.Test, error) {
 	var out []game.Test
 	for _, t := range in {
+		if t.Reaches != nil && t.Below != nil {
+			return nil, fmt.Errorf("a test names both reaches and below: write one of them: %+v", t)
+		}
 		switch {
 		case t.Place != "" && t.Holds != nil:
 			out = append(out, game.Test{Kind: game.TestHolds, Count: t.Place, N: *t.Holds})
