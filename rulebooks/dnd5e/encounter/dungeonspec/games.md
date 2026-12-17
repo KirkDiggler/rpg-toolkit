@@ -18,9 +18,13 @@ game with pieces, is
 [`testdata/written-games/ladys-favor.yaml`](testdata/written-games/ladys-favor.yaml).
 The drinking contest, a game with none, is
 [`testdata/written-games/drinking-contest.yaml`](testdata/written-games/drinking-contest.yaml).
-`TestWrittenGame_LadysFavorWrittenCompilesToTheExpectedGame` and
-`TestWrittenGame_TheContestWrittenCompilesToTheExpectedGame` compile them.
-Section 7 copies the game blocks.
+The kitchen, a game with a group step at a table with no stake and no guard, is
+[`testdata/written-games/help-the-cook.yaml`](testdata/written-games/help-the-cook.yaml);
+every name and number in it is a placeholder.
+`TestWrittenGame_LadysFavorWrittenCompilesToTheExpectedGame`,
+`TestWrittenGame_TheContestWrittenCompilesToTheExpectedGame` and
+`TestWrittenGame_TheKitchenCompilesToTheExpectedGameAndATableWithNoStakeAndNoGuard`
+compile them. Section 7 copies the game blocks.
 
 ## Before you write
 
@@ -28,8 +32,8 @@ What a first-time author gets wrong. Each is checked against the code.
 
 - **Required keys.** Each table below marks a required key. A game needs `name`,
   `steps` and `moves`, and `winner` and `tie` when any step settles. A table needs
-  `id`, `name`, `game`, `stake`, `payout` and `seats`, and each seat an `npc` and a
-  `purse`.
+  `id`, `name` and `game`, and, when its game names a pot, `stake`, `payout` and
+  `seats`; each seat an `npc` and a `purse` (section 2).
 - **`sets` and `outBelow` go with `asks`.** `sets` keeps the ask's total, so a move
   that sets a score asks something. `outBelow` is refused without an ask: `move
   "drink" writes out_below "dc" but asks nothing; an answer is what goes below it`.
@@ -38,8 +42,9 @@ What a first-time author gets wrong. Each is checked against the code.
   end: `a "turns" step offers no OnTurn move, so no go can end`.
 - **`playersLeft` counts the players still in the hand**, not the players seated.
   `{ playersLeft: 1 }` holds when exactly one is still in.
-- **`reaches` means at or above.** `{ score: palm-uses, reaches: 1 }` holds while
-  the seat has one use or more.
+- **`reaches` means at or above, `below` means under.** `{ score: palm-uses, reaches: 1 }`
+  holds while the seat has one use or more; `{ score: dishes, below: 2 }` holds while
+  the score is 0 or 1.
 - **`open` comes first and `settle` last** in a game that pays out: the hand opens
   by taking the stake and closes by paying the pot out.
 - **`kept` names as many slots as the dice dealt.** Lady's Favor deals five dice and
@@ -56,8 +61,9 @@ What a first-time author gets wrong. Each is checked against the code.
   whenever the seat may press it, on any go, and it moves no piece.
 - **`roll`, `show` and `keep` take no `sets`.** They ask nothing, so there is no
   total to keep.
-- **An effect is given on `moment: ask_failed, to: the_player` on a named move
-  only.** Any other shape is refused.
+- **The table carries out two effect shapes.** `moment: ask_failed, to: the_player` on
+  a named move, and `moment: steps_ended, to: everyone_in` with no move. Any other
+  shape is refused when the table is built (section 6).
 - **A guard's step picks on the moment his game asks.** `dealt` and `rolled` at a game of
   pieces, `table-turn` at a game with no pieces: a step that picks on another is refused
   by his name (section 4.3).
@@ -140,7 +146,7 @@ named `<move>-made` for a move that turns a face. See section 8.
 ### 1.5 `steps[]`
 
 A step is written in exactly one word. A step with none is refused:
-`a step is written in one word: write one of open, repeat, round, settle, turns`.
+`a step is written in one word: write one of group, open, repeat, round, settle, turns`.
 A step with two is refused:
 `a step is written in one word, and this one has two (open, settle): write each as its own step`.
 
@@ -151,6 +157,25 @@ A step with two is refused:
 | `round` | `moves` (required) | Every player still in gets one go of the moves. | Each name must be a move of the game. |
 | `repeat` | `until`, `steps` (both required), `raise` | Runs its steps again until its tests hold, raising scores by a fixed amount each time it begins again. | `raise` names a score and a number of at least 1: `a repeat raises a score by at least 1: write `raise: { dc: 1 }``. |
 | `settle` | `from` (required) | Pays out the shared score it names. | `from` must be a score of the game. |
+| `group` | `of`, `method`, `beats`, `into` (all required) | Combines what the players still in answered for one score into a single result, and raises a shared score by 1 when the result is `beats` or more. | See below. |
+
+A `group` step reads the answers to `of`, a `perPlayer` score a move's `sets` keeps.
+Under `method: best` the result is the highest answer, and its holder is the winner:
+a tie goes to the player whose answer had the higher edge, and a tie after that to the
+player who answered first. Under `method: total` the result is the sum, and nobody
+wins. A player still in who has not answered since the last `group` step read the
+score (or since the hand began) contributes nothing and cannot win. When nobody has
+answered, the result is 0 and there is no winner. `beats` is the shared score the
+result is read against, and `into` the shared score raised by 1 when the result is
+`beats` or more. A `group` step may sit inside a `repeat`.
+
+| `group` key | Refused with |
+|---|---|
+| A key left out | `` a group step needs `of:`, the per-player score whose answers it combines: write `group: { of: <score>, method: best, beats: <score>, into: <score> }` `` (and the same for `method`, `beats` and `into`) |
+| `of` not a score of the game | `"x" is not a score of this game: the scores are ...` |
+| `of` a score that is not `perPlayer` | `` `of` names "target", which is not a perPlayer score: a group step combines each player's answer, so write a score declared with `perPlayer: true` (the perPlayer scores are roll) `` |
+| `beats` or `into` a score that is not `shared` | `` `beats` names "roll", which is not a shared score: a group step reads its result against one count for the table, so write a score declared with `shared: true` (the shared scores are dishes, target) `` (`into` says "raises one count for the table") |
+| `method` not `best` or `total` | `` "worst" is not how a group combines answers: write `best` or `total` `` |
 
 ### 1.6 `moves.<id>`
 
@@ -200,31 +225,39 @@ One with two is refused:
 
 ### 1.7 `on[]`
 
-An effect hangs on a moment of a move and gives a status.
+An effect hangs on a moment and gives a status. A moment of a move (`ask_failed`, say)
+names the move; `steps_ended` names none.
 
 | Key | Means | Allowed | Refused with |
 |---|---|---|---|
-| `moment` | **Required.** When the effect applies. | `ask_answered`, `ask_failed`, `player_folded`, `go_ended`, `step_started`, `step_ended`, `hand_started`, `hand_ended`, `paid`, `settled`. | `"x" is not a moment an effect hangs on: write one of ...` |
-| `move` | The move it hangs on. | A move id of the game. | |
-| `to` | **Required.** Who it is for. | `the_player` or `everyone_in`. | `` "x" is not who an effect is for: write `to: the_player` or `to: everyone_in` `` |
+| `moment` | **Required.** When the effect applies. | `ask_answered`, `ask_failed`, `player_folded`, `go_ended`, `step_started`, `step_ended`, `steps_ended`, `hand_started`, `hand_ended`, `paid`, `settled`. `steps_ended` is the moment a hand's steps have all ended by play. | `"x" is not a moment an effect hangs on: write one of ...` |
+| `move` | The move it hangs on. | A move id of the game. On `steps_ended` it is left out. | `` `steps_ended` is not a moment of a move: leave `move:` out `` |
+| `to` | **Required.** Who it is for. | `the_player` or `everyone_in`. On `steps_ended` it is `everyone_in`, each player in when the steps ended. | `` "x" is not who an effect is for: write `to: the_player` or `to: everyone_in` ``; `` `steps_ended` names no player: write `to: everyone_in`, not "the_player" `` |
+| `when` | The effect applies only while every test holds when its moment comes. | A list of score tests, `reaches` or `below` (section 1.8). | `` an effect's `when` takes score tests only: write `{ score: <score>, reaches: <number> }` or `{ score: <score>, below: <number> }` `` |
 | `give` | **Required.** What it gives. | `{ status: <id> }`, a status the site declares under `statuses:`. | `` an effect gives something: write `give: { status: <id> }` ``; `"x" is not a status of this site: the statuses declared are tipsy` |
 
-The table carries out an effect only on a named move's ask failing, for the
-player (`moment: ask_failed`, a `move`, `to: the_player`). See section 6.
+The table carries out an effect in two shapes only: a named move's ask failing, for
+the player (`moment: ask_failed`, a `move`, `to: the_player`), and the hand's steps
+ending, for everyone in (`moment: steps_ended`, `to: everyone_in`, no `move`). See
+section 6.
 
 ### 1.8 A test
 
-A test is a key map in one of four shapes. Anything else is refused:
-`` a test is one of `{ place: <place>, holds: <number> }`, `{ place: <place>, empty: <true or false> }`, `{ playersLeft: <number> }` or `{ score: <score>, reaches: <number> }` ``.
+A test is a key map in one of five shapes. Anything else is refused:
+`` a test is one of `{ place: <place>, holds: <number> }`, `{ place: <place>, empty: <true or false> }`, `{ playersLeft: <number> }`, `{ score: <score>, reaches: <number> }` or `{ score: <score>, below: <number> }` ``.
+A test that names both `reaches` and `below` is refused:
+`` a test names both `reaches` and `below`: write one of them, `{ score: <score>, reaches: <number> }` or `{ score: <score>, below: <number> }` ``.
 
 | Shape | True when |
 |---|---|
 | `{ place: kept, holds: 5 }` | The place holds that many pieces. |
 | `{ place: cup, empty: true }` or `empty: false` | The place is empty, or is not. |
 | `{ playersLeft: 1 }` | That many players are left. |
-| `{ score: palm-uses, reaches: 1 }` | The score has reached that value. |
+| `{ score: palm-uses, reaches: 1 }` | The score has reached that value or more. |
+| `{ score: dishes, below: 2 }` | The score is less than that value. |
 
-Tests appear in `when`, `doneWhen`, `endsWhen` and `until`.
+Tests appear in a move's `when`, in `doneWhen`, `endsWhen` and `until`, and, as score
+tests only, in an effect's `when`.
 
 ### 1.9 `words.<thing>`
 
@@ -296,15 +329,32 @@ takes all three, and each of the others takes `one` only.
 | `id` | **Required.** The table's id. | Unique in the site. | `the table has no id`; `table "x" is already declared at gameTables[0]` |
 | `name` | **Required.** The words a player sees. | Any text. | `a table needs a name: the words a player sees` |
 | `game` | **Required.** The game it plays. | A game id under `games:`. | `` "x" is not a game this site declares — add it under `games:` `` |
-| `stake` | **Required.** What each player pays to open a hand. | Coins as written: `"2 sp"`. | `the stake is not an amount of coins: write an amount of coins, as "2 sp"` |
-| `payout` | **Required.** How it pays out. | `pot`: the winners share the pot. | `` "x" is not how a table pays: write `payout: pot`, the winners share the pot `` |
-| `seats` | **Required.** The creatures seated. | A list of `{ npc, purse }`. At least one. | `` a table seats at least one creature: write `seats:` with an `npc:` each `` |
+| `stake` | **Required** when the game names a pot. What each player pays to open a hand. | Coins as written: `"2 sp"`. Left out when the game names no pot. | `the stake is not an amount of coins: write an amount of coins, as "2 sp"`; with no pot, `` game "g" names no pot (it has no `open` step and no `settle` step), so no stake is charged: leave `stake:` out `` |
+| `payout` | **Required** when the game names a pot. How it pays out. | `pot`: the winners share the pot. Left out when the game names no pot. | `` "x" is not how a table pays: write `payout: pot`, the winners share the pot ``; with no pot, `` game "g" names no pot (it has no `open` step and no `settle` step), so nothing is paid out: leave `payout:` out `` |
+| `seats` | **Required** when the game names a pot. The creatures seated. | A list of `{ npc, purse }`. At least one when the game names a pot; any number, none included, when it names none. | `` a table seats at least one creature: write `seats:` with an `npc:` each `` |
 | `seats[].npc` | **Required.** The placed creature. | The id of a placement in the dungeon. A creature sits in one seat. | `table "x" seats "y", and no placement in this dungeon has that id`; `"y" already sits at gameTables[0].seats[0]: a creature sits in one seat` |
 | `seats[].purse` | **Required.** The coin the creature sits down with. | Coins as written. | `the purse is not an amount of coins: write an amount of coins, as "2 sp"` |
 | `sharing` | Whether what a seat learns is kept out of the party's shared view. | `own`, or leave it out. | `` "x" is not how a table shares what a seat learns: write `sharing: own` to keep it with its seat, or leave it out `` |
 | `caughtTopic` | The topic every seat whose score beat a cheat comes to hold about the turner. | A topic word. | |
 
 A table plays its game as written. It lists no cheats and no moves it allows.
+
+### 2.1 A table with no stake and no guard
+
+A game names a pot when it has an `open` step or a `settle` step, at any depth. The
+table of a game that names none charges no stake, pays nothing out, and needs no
+guard: `stake`, `payout` and `seats` are all left out, and compile to an empty
+stake, an empty payout and no seats. Writing a `stake` or a `payout` on such a table
+is refused, because it would never be charged or paid. `seats` may still be written
+(a guard may take part), and each seat is judged as at any table. For a game that
+names a pot every row of the table above holds as written.
+
+```yaml
+gameTables:
+  - id: kitchen-stove
+    name: The stove
+    game: help-the-cook
+```
 
 ## 3. The words that went
 
@@ -583,7 +633,7 @@ Refused for every game:
 
 | The table refuses | Sentence |
 |---|---|
-| An effect that is not `moment: ask_failed` and `to: the_player` (an effect `to: everyone_in`, say) | `` game "g": on[0] (moment "ask_failed", to "everyone_in") is not an effect the table carries out: it carries out only an `on:` entry with `moment: ask_failed` and `to: the_player` on a named move, a status for the seat that move's failed ask put out `` |
+| An effect that is neither `moment: ask_failed` with `to: the_player` on a named move, nor `moment: steps_ended` with `to: everyone_in` and no `move`. The table carries out exactly those two shapes. (An effect on `hand_ended`, or `ask_failed` `to: everyone_in`, say) | The table's own sentence for the effect, naming the game, the entry's number, its moment and its `to`. |
 | An effect that names no move | `` game "g": on[0] (moment "ask_failed") names no move: write `move: <the move>`, the move whose failed ask puts the seat out `` |
 | A step that ends on the pot's score | `... ends when the pot "pot" reaches N, and the table's own pot verbs change the pot inside a verb it cannot end the hand in yet` |
 | A game with no pieces that has a move that asks nothing | `"x" asks nothing, and Play makes a move that asks` |
@@ -597,7 +647,7 @@ guard's default keep is his best two; the watch is a perception roll; the catch
 compares every other seat's watch roll, or passive perception, against the turn's
 total, and a tie goes to the turner.
 
-## 7. The two games, whole
+## 7. The games, whole
 
 Lady's Favor, from `testdata/written-games/ladys-favor.yaml`:
 
@@ -706,6 +756,44 @@ games:
       - { moment: ask_failed, move: drink, to: the_player, give: { status: tipsy } }
     winner: { highest: total }
     tie: split
+```
+
+The kitchen, from `testdata/written-games/help-the-cook.yaml`. Every name and number
+in it is a placeholder. Three rounds of one move each, each followed by a `group`
+step that keeps the party's best roll: the party meets the target of 11 or it does
+not, and `dishes` counts the rounds it did. When the steps end, everyone in gets
+`quick-hands` if `dishes` reached 2, and `kitchen-disaster` if it is below 2. The game
+names no pot, so its table writes no stake, no payout and no seats.
+
+```yaml
+statuses:
+  quick-hands: { name: Quick hands (placeholder), maintenance: [{ ends_on: rest }] }
+  kitchen-disaster: { name: Kitchen disaster (placeholder), maintenance: [{ ends_on: rest }] }
+games:
+  help-the-cook:
+    name: Help the cook
+    scores:
+      target: { shared: true, start: 11 }
+      dishes: { shared: true }
+      roll:   { perPlayer: true, perHand: true }
+    steps:
+      - round: { moves: [lift] }
+      - group: { of: roll, method: best, beats: target, into: dishes }
+      - round: { moves: [dodge] }
+      - group: { of: roll, method: best, beats: target, into: dishes }
+      - round: { moves: [spot] }
+      - group: { of: roll, method: best, beats: target, into: dishes }
+    moves:
+      lift:  { onYourTurn: true, asks: { skill: athletics },  sets: roll }
+      dodge: { onYourTurn: true, asks: { skill: acrobatics }, sets: roll }
+      spot:  { onYourTurn: true, asks: { skill: perception }, sets: roll }
+    on:
+      - { moment: steps_ended, to: everyone_in, when: [{ score: dishes, reaches: 2 }], give: { status: quick-hands } }
+      - { moment: steps_ended, to: everyone_in, when: [{ score: dishes, below: 2 }],   give: { status: kitchen-disaster } }
+gameTables:
+  - id: kitchen-stove
+    name: The stove
+    game: help-the-cook
 ```
 
 ## 8. Names the table keeps for itself

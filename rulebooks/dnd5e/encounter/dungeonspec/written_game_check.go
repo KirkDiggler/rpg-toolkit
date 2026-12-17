@@ -35,7 +35,9 @@ var (
 	verbWords     = []string{"roll", "reveal", "move", "turn"}
 	receiverWords = []string{"the_player", "everyone_in"}
 	momentWords   = []string{"ask_answered", "ask_failed", "player_folded", "go_ended", "step_started",
-		"step_ended", "hand_started", "hand_ended", "paid", "settled"}
+		"step_ended", "steps_ended", "hand_started", "hand_ended", "paid", "settled"}
+	// groupMethods are the two ways a group step combines the answers it reads.
+	groupMethods = []string{"best", "total"}
 	// abilityNames are the six abilities a save is asked in, written out as
 	// [skillKeys] is.
 	abilityNames = []string{"charisma", "constitution", "dexterity", "intelligence", "strength", "wisdom"}
@@ -336,14 +338,14 @@ func (c *writtenCheck) steps(path string, steps []StepSpec) {
 			word    string
 			written bool
 		}{{"open", step.Open != nil}, {"turns", step.Turns != nil}, {"round", step.Round != nil},
-			{"repeat", step.Repeat != nil}, {"settle", step.Settle != nil}} {
+			{"repeat", step.Repeat != nil}, {"settle", step.Settle != nil}, {"group", step.Group != nil}} {
 			if w.written {
 				words = append(words, w.word)
 			}
 		}
 		switch {
 		case len(words) == 0:
-			c.add(at, "a step is written in one word: write one of open, repeat, round, settle, turns")
+			c.add(at, "a step is written in one word: write one of group, open, repeat, round, settle, turns")
 		case len(words) > 1:
 			c.add(at, fmt.Sprintf("a step is written in one word, and this one has two (%s): write each as its own step", strings.Join(words, ", ")))
 		}
@@ -374,6 +376,9 @@ func (c *writtenCheck) steps(path string, steps []StepSpec) {
 		if s := step.Settle; s != nil {
 			c.score(at+".settle.from", s.From)
 		}
+		if g := step.Group; g != nil {
+			c.group(at+".group", *g)
+		}
 	}
 }
 
@@ -385,26 +390,80 @@ func (c *writtenCheck) moveNames(path string, names []string) {
 
 func (c *writtenCheck) tests(path string, tests []TestSpec) {
 	for i, t := range tests {
-		at := fmt.Sprintf("%s[%d]", path, i)
-		place := t.Place != ""
-		onlyPlace := t.PlayersLeft == nil && t.Score == "" && t.Reaches == nil
-		switch {
-		case place && t.Holds != nil && t.Empty == nil && onlyPlace:
-		case place && t.Empty != nil && t.Holds == nil && onlyPlace:
-		case t.PlayersLeft != nil && !place && t.Holds == nil && t.Empty == nil && t.Score == "" && t.Reaches == nil:
-		case t.Score != "" && t.Reaches != nil && !place && t.Holds == nil && t.Empty == nil && t.PlayersLeft == nil:
-		default:
-			c.add(at, "a test is one of `{ place: <place>, holds: <number> }`, `{ place: <place>, empty: <true or false> }`, "+
-				"`{ playersLeft: <number> }` or `{ score: <score>, reaches: <number> }`")
+		c.test(fmt.Sprintf("%s[%d]", path, i), t)
+	}
+}
 
-			continue
+// test judges one test: its shape, then the names it uses.
+func (c *writtenCheck) test(at string, t TestSpec) {
+	place := t.Place != ""
+	onlyPlace := t.PlayersLeft == nil && t.Score == "" && t.Reaches == nil && t.Below == nil
+	onlyScore := !place && t.Holds == nil && t.Empty == nil && t.PlayersLeft == nil
+	switch {
+	case place && t.Holds != nil && t.Empty == nil && onlyPlace:
+	case place && t.Empty != nil && t.Holds == nil && onlyPlace:
+	case t.PlayersLeft != nil && !place && t.Holds == nil && t.Empty == nil && t.Score == "" && t.Reaches == nil && t.Below == nil:
+	case t.Score != "" && onlyScore && t.Reaches != nil && t.Below != nil:
+		c.add(at, "a test names both `reaches` and `below`: write one of them, `{ score: <score>, reaches: <number> }` or `{ score: <score>, below: <number> }`")
+
+		return
+	case t.Score != "" && onlyScore && (t.Reaches != nil) != (t.Below != nil):
+	default:
+		c.add(at, "a test is one of `{ place: <place>, holds: <number> }`, `{ place: <place>, empty: <true or false> }`, "+
+			"`{ playersLeft: <number> }`, `{ score: <score>, reaches: <number> }` or `{ score: <score>, below: <number> }`")
+
+		return
+	}
+	if place {
+		c.place(at+".place", t.Place)
+	}
+	if t.Score != "" {
+		c.score(at+".score", t.Score)
+	}
+}
+
+// group judges a group step: each field is written, `method` is one of the two,
+// `of` is a per-player score and `beats` and `into` are shared scores.
+func (c *writtenCheck) group(at string, g GroupSpec) {
+	const shape = "write `group: { of: <score>, method: best, beats: <score>, into: <score> }`"
+	for _, f := range []struct{ key, value, what string }{
+		{"of", g.Of, "the per-player score whose answers it combines"},
+		{"method", g.Method, "how it combines them, `best` or `total`"},
+		{"beats", g.Beats, "the shared score its result is read against"},
+		{"into", g.Into, "the shared score it raises by one when the result is met"},
+	} {
+		if f.value == "" {
+			c.add(at+"."+f.key, fmt.Sprintf("a group step needs `%s:`, %s: %s", f.key, f.what, shape))
 		}
-		if place {
-			c.place(at+".place", t.Place)
+	}
+	if g.Method != "" && !slices.Contains(groupMethods, g.Method) {
+		c.add(at+".method", fmt.Sprintf("%q is not how a group combines answers: write %s", g.Method, orList(groupMethods)))
+	}
+	c.scoreKind(at+".of", g.Of, "of", "perPlayer", "a group step combines each player's answer", func(s ScoreSpec) bool { return s.PerPlayer })
+	c.scoreKind(at+".beats", g.Beats, "beats", "shared", "a group step reads its result against one count for the table", func(s ScoreSpec) bool { return s.Shared })
+	c.scoreKind(at+".into", g.Into, "into", "shared", "a group step raises one count for the table", func(s ScoreSpec) bool { return s.Shared })
+}
+
+// scoreKind judges a score a group step names: a score of the game (said once
+// when it is not), and of the kind the step needs.
+func (c *writtenCheck) scoreKind(at, name, key, kind, why string, is func(ScoreSpec) bool) {
+	if name == "" {
+		return
+	}
+	if !slices.Contains(c.scores, name) {
+		c.score(at, name)
+
+		return
+	}
+	if !is(c.game.Scores[name]) {
+		var of []string
+		for _, id := range c.scores {
+			if is(c.game.Scores[id]) {
+				of = append(of, id)
+			}
 		}
-		if t.Score != "" {
-			c.score(at+".score", t.Score)
-		}
+		c.add(at, fmt.Sprintf("`%s` names %q, which is not a %s score: %s, so write a score declared with `%s: true` (%s)",
+			key, name, kind, why, kind, namesOf(kind+" score", of)))
 	}
 }
 
@@ -532,6 +591,22 @@ func (c *writtenCheck) effects() {
 		if e.Move != "" {
 			c.move(at+".move", e.Move)
 		}
+		if e.Moment == "steps_ended" {
+			if e.To != "everyone_in" {
+				c.add(at+".to", fmt.Sprintf("`steps_ended` names no player: write `to: everyone_in`, not %q", e.To))
+			}
+			if e.Move != "" {
+				c.add(at+".move", "`steps_ended` is not a moment of a move: leave `move:` out")
+			}
+		}
+		for j, t := range e.When {
+			if t.Score == "" || t.Place != "" || t.Holds != nil || t.Empty != nil || t.PlayersLeft != nil {
+				c.add(fmt.Sprintf("%s.when[%d]", at, j), "an effect's `when` takes score tests only: write `{ score: <score>, reaches: <number> }` or `{ score: <score>, below: <number> }`")
+
+				continue
+			}
+			c.test(fmt.Sprintf("%s.when[%d]", at, j), t)
+		}
 		switch g := e.Give; {
 		case g == nil:
 			c.add(at+".give", "an effect gives something: write `give: { status: <id> }`")
@@ -572,6 +647,18 @@ func (c *writtenCheck) endOfGame() {
 	if c.game.ShowBeatSeconds < 0 {
 		c.add(c.p+".showBeatSeconds", "showBeatSeconds is how many seconds the beat lasts on a show, zero or more: write `showBeatSeconds: 3`")
 	}
+}
+
+// namesPot is whether any step, at any depth, opens a hand with a stake or
+// settles a pot: a game with neither names no pot, and its table needs no stake.
+func namesPot(steps []StepSpec) bool {
+	for _, s := range steps {
+		if s.Open != nil || s.Settle != nil || (s.Repeat != nil && namesPot(s.Repeat.Steps)) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // hasSettle is whether any step, at any depth, settles: only a game that pays

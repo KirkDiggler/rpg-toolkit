@@ -162,16 +162,29 @@ func gameTableValues(s *SingleRoomSpec, g *grammar, add errSink) {
 			add(p+".game", fmt.Sprintf("%q is not a game this site declares — add it under `games:`", t.Game))
 		}
 		retiredTableWords(p, t, add)
-		if t.Pay.Kind == 0 && t.Payout != "pot" {
-			add(p+".payout", fmt.Sprintf("%q is not how a table pays: write `payout: pot`, the winners share the pot", t.Payout))
-		}
-		if encounter.CoinsRefusal(t.Stake) != "" {
-			add(p+".stake", `the stake is not an amount of coins: write an amount of coins, as "2 sp"`)
+		// A table whose game names no pot (no `open` step, no `settle` step)
+		// charges no stake, pays nothing out and needs no guard.
+		game, known := s.Games[t.Game]
+		potless := known && !namesPot(game.Steps)
+		if potless {
+			if t.Payout != "" {
+				add(p+".payout", fmt.Sprintf("game %q names no pot (it has no `open` step and no `settle` step), so nothing is paid out: leave `payout:` out", t.Game))
+			}
+			if t.Stake != "" {
+				add(p+".stake", fmt.Sprintf("game %q names no pot (it has no `open` step and no `settle` step), so no stake is charged: leave `stake:` out", t.Game))
+			}
+		} else {
+			if t.Pay.Kind == 0 && t.Payout != "pot" {
+				add(p+".payout", fmt.Sprintf("%q is not how a table pays: write `payout: pot`, the winners share the pot", t.Payout))
+			}
+			if encounter.CoinsRefusal(t.Stake) != "" {
+				add(p+".stake", `the stake is not an amount of coins: write an amount of coins, as "2 sp"`)
+			}
 		}
 		if t.Sharing != "" && t.Sharing != sharingOwn {
 			add(p+".sharing", fmt.Sprintf("%q is not how a table shares what a seat learns: write `sharing: own` to keep it with its seat, or leave it out", t.Sharing))
 		}
-		if len(t.Seats) == 0 {
+		if len(t.Seats) == 0 && !potless {
 			add(p+".seats", "a table seats at least one creature: write `seats:` with an `npc:` each")
 		}
 		for j, seat := range t.Seats {
