@@ -12,6 +12,16 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 )
 
+type areaReadProbe struct {
+	LiveWorld
+	reads int
+}
+
+func (p *areaReadProbe) WorldView() encounter.EncounterData {
+	p.reads++
+	return p.LiveWorld.WorldView()
+}
+
 // lend loads the suite's world the way a host holds it, and turns in into the
 // same interaction over that instance instead of its data.
 func (s *MovementTestSuite) lend(in *Input) *encounter.Encounter {
@@ -43,12 +53,18 @@ func (s *MovementTestSuite) TestALentEncounterResolvesAsItsDataDoes() {
 		in.World = world
 		in.Roller = fixedRoller{face: 6}
 		var live *encounter.Encounter
+		var probe areaReadProbe
 		if lent {
 			live = s.lend(in)
+			probe.LiveWorld = live
+			in.Live = &probe
 			lentBefore = jsonOf(s, live.ToData())
 		}
 		out, err := resolveOn(s.ctx, in, newSurface(events.NewEventBus()))
 		s.Require().NoError(err)
+		if lent {
+			s.Zero(probe.reads, "a step that ends no concentration must not snapshot the world")
+		}
 		return out, live
 	}
 

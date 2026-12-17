@@ -98,11 +98,11 @@ func (s *ConcentrationTestSuite) TestBreakingConcentrationReportsTheAreaClosed()
 	holdJSON, err := hold.ToJSON()
 	s.Require().NoError(err)
 
-	strike := func(world encounter.EncounterData) *Output {
+	strike := func(world encounter.EncounterData, lent bool) *Output {
 		fixtures := s.fixtures()
 		// The claw's d20, then the concentration save's: CON +2 against DC
 		// 10 fails on a 3.
-		out, err := resolveOn(s.ctx, &Input{
+		in := &Input{
 			World:        world,
 			Participants: []Participant{{Character: fixtures.saver(40, holdJSON)}, {Monster: fixtures.wolfData()}},
 			Machine: NewStrike(&StrikeInput{
@@ -120,21 +120,33 @@ func (s *ConcentrationTestSuite) TestBreakingConcentrationReportsTheAreaClosed()
 				Roller:        dice.NewRoller(),
 				Actors:        Actors,
 			},
-		}, newSurface(events.NewEventBus()))
+		}
+		var probe areaReadProbe
+		if lent {
+			live, loadErr := encounter.LoadEncounter(&encounter.LoadEncounterInput{Data: world, Capabilities: in.Capabilities})
+			s.Require().NoError(loadErr)
+			probe.LiveWorld = live
+			in.World, in.Live = encounter.EncounterData{}, &probe
+		}
+		out, err := resolveOn(s.ctx, in, newSurface(events.NewEventBus()))
 		s.Require().NoError(err)
+		if lent {
+			s.Equal(1, probe.reads, "a break checks standing areas once")
+		}
 		s.Require().Len(out.ConcentrationBreaks, 1, "the hold broke")
 		return out
 	}
 
 	world := s.fixtures().world()
 	world.SightAreas = []encounter.SightAreaData{fogCloudArea(heroID)}
-	out := strike(world)
+	out := strike(world, false)
+	s.Equal(out.ClosedAreas, strike(world, true).ClosedAreas)
 	s.Equal([]string{heroID}, out.ClosedAreas)
 	s.Empty(out.OpenedAreas)
 	s.Equal(world.SightAreas, out.World.SightAreas, "the host ends it through the encounter's verb")
 	s.noSheetHoldsAMembership(out)
 
-	out = strike(s.fixtures().world())
+	out = strike(s.fixtures().world(), false)
 	s.Empty(out.ClosedAreas, "a caster who opened no area closes none")
 }
 

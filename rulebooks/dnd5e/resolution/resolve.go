@@ -562,7 +562,13 @@ func resolveOn(ctx context.Context, in *Input, surf *surface) (*Output, error) {
 	// apply through the encounter's own verbs. A concentration that ended
 	// closes the areas its caster opened; the encounter's current area set
 	// says whether there are any.
-	opened, closed := interactionAreas(enc.WorldView().SightAreas, breaks.facts, outcome)
+	// A cast can open an area without ending concentration. Only closures
+	// need the standing set; avoid copying the world and its log otherwise.
+	var standing []encounter.SightAreaData
+	if len(breaks.facts) > 0 {
+		standing = enc.WorldView().SightAreas
+	}
+	opened, closed := interactionAreas(standing, breaks.facts, outcome)
 
 	// R5: revoke everything granted, whether or not the machine succeeded.
 	tearErr := errors.Join(breaks.stop(ctx), heard.close(ctx), teardown())
