@@ -1,0 +1,39 @@
+dodging: loads
+  part "harder-to-hit": ok
+  part "dex-saves": ok
+  part "next-turn": ok
+  part "rest": ok
+  whole file: loads
+
+guiding_bolt: refused
+  part "lit": ok
+  part "used-up": unsupported effect template "end_when_used"
+  part "giver-turn-ends": json: cannot unmarshal JSON string into Go effects.durationParams: unknown object member name "of"
+  part "combat-end": ok
+  part "rest": ok
+  whole file: parts["giver-turn-ends"]: json: cannot unmarshal JSON string into Go effects.durationParams: unknown object member name "of"
+
+prone: refused
+  part "own": ok
+  part "near": unsupported frame fact "pair.actor_adjacent" for this effect
+  part "far": unsupported frame fact "pair.actor_adjacent" for this effect
+  part "rest": ok
+  whole file: parts["far"]: unsupported frame fact "pair.actor_adjacent" for this effect
+
+reckless_attack: loads
+  part "reckless-melee": ok
+  part "easier-to-hit": ok
+  part "next-turn": ok
+  part "rest": ok
+  whole file: loads
+
+shield_of_faith: refused
+  part "ward": unsupported effect template "armor_class"
+  part "concentrate": ok
+  part "no-members": ok
+  part "rest": ok
+  whole file: parts["ward"]: unsupported effect template "armor_class"
+
+sneak_attack: refused
+  part "sneak-dice": json: cannot unmarshal JSON string into Go effects.Amount: unknown object member name "dice_by_class_level" within "/amount"
+  whole file: definition library: json: cannot unmarshal JSON string into Go effects.Amount: unknown object member name "dice_by_class_level" within "/parts/sneak-dice/amount"

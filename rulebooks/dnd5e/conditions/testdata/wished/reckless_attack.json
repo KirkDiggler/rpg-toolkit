@@ -1,0 +1,77 @@
+{
+  "parts": {
+    "reckless-melee": {
+      "kind": "advantage",
+      "params": {
+        "on": "attack",
+        "side": "by_holder"
+      },
+      "when": {
+        "all": [
+          {
+            "fact": {
+              "name": "action.melee",
+              "op": "eq",
+              "value": true
+            }
+          },
+          {
+            "fact": {
+              "name": "action.opportunity",
+              "op": "eq",
+              "value": false
+            }
+          }
+        ]
+      }
+    },
+    "easier-to-hit": {
+      "kind": "advantage",
+      "params": {
+        "on": "attack",
+        "side": "against_holder"
+      }
+    },
+    "next-turn": {
+      "kind": "end_on",
+      "params": {
+        "beat": "turn_start",
+        "reason": "turn_start"
+      }
+    },
+    "rest": {
+      "kind": "end_on",
+      "params": {
+        "beat": "rest",
+        "reason": "rest"
+      }
+    }
+  },
+  "benefit_sets": {},
+  "definitions": {
+    "reckless_attack": {
+      "name": "Reckless Attack",
+      "coordinator": "recipient",
+      "maintenance": [
+        {
+          "key": "next-turn",
+          "part": "next-turn"
+        },
+        {
+          "key": "rest",
+          "part": "rest"
+        }
+      ],
+      "benefits": [
+        {
+          "key": "reckless-melee",
+          "part": "reckless-melee"
+        },
+        {
+          "key": "easier-to-hit",
+          "part": "easier-to-hit"
+        }
+      ]
+    }
+  }
+}

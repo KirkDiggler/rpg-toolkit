@@ -1,0 +1,78 @@
+{
+  "parts": {
+    "sneak-dice": {
+      "kind": "damage_bonus",
+      "params": {
+        "once_per": "turn"
+      },
+      "amount": {
+        "dice_by_class_level": {
+          "class": "rogue",
+          "die": 6,
+          "every_levels": 2
+        }
+      },
+      "when": {
+        "all": [
+          {
+            "fact": {
+              "name": "action.weapon_pool",
+              "op": "eq",
+              "value": true
+            }
+          },
+          {
+            "any": [
+              {
+                "fact": {
+                  "name": "action.finesse",
+                  "op": "eq",
+                  "value": true
+                }
+              },
+              {
+                "fact": {
+                  "name": "action.ranged_weapon",
+                  "op": "eq",
+                  "value": true
+                }
+              }
+            ]
+          },
+          {
+            "any": [
+              {
+                "fact": {
+                  "name": "action.advantage",
+                  "op": "eq",
+                  "value": true
+                }
+              },
+              {
+                "fact": {
+                  "name": "pair.enemy_of_target_adjacent",
+                  "op": "eq",
+                  "value": true
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "benefit_sets": {},
+  "definitions": {
+    "sneak_attack": {
+      "name": "Sneak Attack",
+      "coordinator": "recipient",
+      "maintenance": [],
+      "benefits": [
+        {
+          "key": "sneak-dice",
+          "part": "sneak-dice"
+        }
+      ]
+    }
+  }
+}
