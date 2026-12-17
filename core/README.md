@@ -72,7 +72,8 @@ feature := core.NewWithSourcedRef(rage, &core.Source{Category: core.SourceClass,
 
 ![A core.Ref box with Module, Type and ID, the same ref filled in as dnd5e:tools:thieves-tools, a note of what ParseString refuses, and a note of how the refs package writes each name once.](../docs/architecture/drawings/a-ref.svg)
 
-A Ref has three parts:
+A Ref has three fields. Its string form has three parts, or four when the id
+names a group:
 - **Module**: Which module defined this (`"dnd5e"`, `"wildemount"`)
 - **Type**: Category of mechanic (`"feature"`, `"proficiency"`, `"skill"`, `"condition"`)
 - **ID**: The specific identifier (`"rage"`, `"sneak_attack"`, `"plushie:skeleton-dog"`)

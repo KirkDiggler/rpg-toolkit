@@ -8,6 +8,7 @@ Slice [rpg-project#1834](https://github.com/KirkDiggler/rpg-project/issues/1834)
 
 ## Decided
 
+- "A Ref has three parts" became three fields and a string form of three or four parts: a ref's id may carry a second part to organize assets by group, and the old sentence read as if it could not · the operator: "we went through this at some point and allowed 4 for a purpose" · [the operator's word](https://github.com/KirkDiggler/rpg-project/issues/1834#issuecomment-7818447611).
 - The example keeps `core:feature:rage`, the README's own ref, and changes only the calls and the output to what the code has · options: an example from `refs`, the README's own · because: the issue asks for the two false lines and no more — [the slice](https://github.com/KirkDiggler/rpg-project/issues/1834).
 - The modules listed are the two the code's own comment names, `dnd5e` and `wildemount`; the types and ids the README lists are left as they are, since the grammar accepts them and the issue does not name them — [the README](../../README.md#ref-structure).
 - The run record is the first in `core/knowledge/runs/`, which `core/knowledge/README.md` names as the place for a record that binds this level — [the README](../README.md).
