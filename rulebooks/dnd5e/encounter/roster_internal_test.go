@@ -33,6 +33,9 @@ func TestRosterViewMatchesWorld(t *testing.T) {
 	e.everMembers["departed"] = true
 	require.NoError(t, e.canvas.RemoveEntity("kin"))
 	check()
+	// A full WorldView would try to copy the log. The roster must remain
+	// readable without access to the story, even for former members.
+	e.story = nil
 	view := e.RosterView()
 	require.Equal(t, []MemberID{"departed", "hero", "kin", "stranger", "veteran"}, view.EverMembers)
 	require.Equal(t, []RosterMember{

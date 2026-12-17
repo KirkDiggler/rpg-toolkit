@@ -2616,12 +2616,17 @@ type RosterView struct {
 func (e *Encounter) RosterView() RosterView {
 	members := make([]RosterMember, 0, len(e.members))
 	for _, id := range e.rosterIDs() {
-		m := e.members[id]
-		if _, placed := e.canvas.GetEntityPosition(string(m.ID)); placed {
+		if m, _, placed := e.placedMember(id); placed {
 			members = append(members, RosterMember{ID: m.ID, Kind: m.Kind})
 		}
 	}
 	return RosterView{Members: members, EverMembers: e.everMemberIDs()}
+}
+
+func (e *Encounter) placedMember(id MemberID) (*memberRecord, spatial.Position, bool) {
+	m := e.members[id]
+	cell, placed := e.canvas.GetEntityPosition(string(m.ID))
+	return m, cell, placed
 }
 
 func (e *Encounter) everMemberIDs() []MemberID {
@@ -2645,8 +2650,7 @@ func (e *Encounter) snapshot(log record.LogData) EncounterData {
 	memberIDs := e.rosterIDs()
 	membersData := make([]MemberData, 0, len(memberIDs))
 	for _, id := range memberIDs {
-		m := e.members[id]
-		cell, ok := e.canvas.GetEntityPosition(string(m.ID))
+		m, cell, ok := e.placedMember(id)
 		if !ok {
 			continue // Not placed (shouldn't happen in valid encounter)
 		}
