@@ -44,12 +44,12 @@ import (
 // conceal.go states the rule this obeys: "a new cause is a new writer of an
 // existing fact, never a new mechanism."
 
-// LootInput declares looting one downed member.
+// LootInput declares looting one downed member or placed item.
 type LootInput struct {
 	// Member is who loots.
 	Member MemberID
 
-	// Target is the body.
+	// Target is the body's member id or a placed item's prop id.
 	Target MemberID
 
 	// Range is the maximum distance, in cells, Target may stand from Member.
@@ -64,6 +64,47 @@ type LootInput struct {
 	// does not know the body, so an id the body does not have equipped, an
 	// empty id and a repeated id are ignored, never an error.
 	Leave []string
+}
+
+// LootPreviewInput names a looter and a target to inspect without taking.
+type LootPreviewInput struct {
+	// Member is whose loot is being previewed.
+	Member MemberID
+	// Target is the body's member id or a placed item's prop id.
+	Target MemberID
+	// Range is the reach in cells, with the same rules as [LootInput.Range].
+	Range int
+}
+
+// LootPreview is what only the looter may see before taking anything.
+type LootPreview struct {
+	// Items are deep copies of the grants Loot would give with no Leave, in
+	// Loot's order. A non-player sees no equipment grants from a body.
+	Items []ItemGrant
+	// Held describes the props Loot would transfer whole, in held order.
+	// Each Key is the prop's id, whether or not the prop opens a lock.
+	Held []HeldKey
+}
+
+// LootPreview reads what Loot would give this member now, without taking,
+// learning, telling, refreshing sight, or spending time. It refuses in the
+// same order and for the same reasons as Loot's validation, except that a
+// member may look when it is not their turn. It never exposes intel records.
+func (e *Encounter) LootPreview(in *LootPreviewInput) (*LootPreview, error) {
+	placed, err := e.checkLootTarget(in, false)
+	if err != nil {
+		return nil, err
+	}
+	if placed.item != nil {
+		return &LootPreview{Items: []ItemGrant{cloneItemGrant(*placed.item)}}, nil
+	}
+
+	items, _ := e.equipmentForLoot(in.Member, in.Target, nil)
+	out := &LootPreview{Items: items}
+	for _, prop := range e.holdings.propsInHeldOrder(in.Target) {
+		out.Held = append(out.Held, HeldKey{Key: string(prop), Label: e.propLabel(prop)})
+	}
+	return out, nil
 }
 
 // LootOutput is what the host needs from a loot, and nothing a bystander may
@@ -114,8 +155,10 @@ type TakenItem struct {
 // law stated at [Encounter.refreshSight].
 //
 // Validation order (R5): nil input → empty member or target → negative Range
-// → closed → not a member → target not a member → member cannot act → target
-// not down → not their turn in a fight → not placed or not in range.
+// → closed → looter not a member → choose body or placed target. For a body:
+// member cannot act → target not down → not their turn → bad placement or out
+// of reach. For a placed target: probe/already taken → member cannot act →
+// prop not an item → not their turn → bad placement or out of reach.
 //
 // A Target that is no member may name a PLACED PROP THAT IS AN ITEM
 // (rpg-project#1825): the thing leaves the floor for everyone, nobody carries
@@ -127,48 +170,16 @@ type TakenItem struct {
 // (with ErrNotMember, for an id the looter cannot see), ErrAlreadyHeld and
 // ErrNotAnItem.
 func (e *Encounter) Loot(in *LootInput) (*LootOutput, error) {
-	if in == nil {
-		return nil, fmt.Errorf("loot: %w", ErrNilInput)
+	var request *LootPreviewInput
+	if in != nil {
+		request = &LootPreviewInput{Member: in.Member, Target: in.Target, Range: in.Range}
 	}
-	if in.Member == "" || in.Target == "" {
-		return nil, fmt.Errorf("loot: %w", ErrNoMember)
-	}
-	if in.Range < 0 {
-		return nil, fmt.Errorf("loot: range %d is negative: %w", in.Range, ErrBadReach)
-	}
-	if e.outcome != nil {
-		return nil, fmt.Errorf("loot: %w", ErrClosed)
-	}
-	if _, ok := e.members[in.Member]; !ok {
-		return nil, fmt.Errorf("loot: %w", ErrNotMember)
-	}
-	if _, ok := e.members[in.Target]; !ok {
-		// NOT A BODY: it may be a placed thing on the floor (rpg-project#1825).
-		// Today's refusal stands for everything else.
-		return e.lootPlaced(in)
-	}
-	if err := e.refuseCannotAct("loot", in.Member); err != nil {
-		return nil, err
-	}
-
-	// ORDINARY REFUSALS, both of them (design §4.2): the body is visible and
-	// there is no secret in whether it is down or how far away it is, so
-	// these say what they mean. That is the opposite of Hold's prop
-	// refusals, and the difference is exactly whether the asker could have
-	// learned the answer by looking.
-	down, err := e.isDown(in.Target)
+	placed, err := e.checkLootTarget(request, true)
 	if err != nil {
-		return nil, fmt.Errorf("loot: %w", err)
-	}
-	if !down {
-		return nil, fmt.Errorf("loot: target %q: %w", in.Target, ErrNotDown)
-	}
-
-	if err := e.refuseOffTurn("loot", in.Member); err != nil {
 		return nil, err
 	}
-	if err := e.refuseOutOfReach("loot", in.Member, in.Target, in.Range); err != nil {
-		return nil, err
+	if placed.item != nil {
+		return e.lootPlaced(in, placed)
 	}
 
 	at := uint64(e.clock.ToData().HighWater)
@@ -223,31 +234,67 @@ func (e *Encounter) Loot(in *LootInput) (*LootOutput, error) {
 	return &LootOutput{Items: items}, nil
 }
 
-// lootPlaced is [Encounter.Loot] for a target that is no member: a placed prop
-// that is an item (rpg-project#1825). The thing leaves the floor for everyone
-// and NOBODY carries it: [holdings.markHeld] writes the fact that it is off
-// the floor and no `holds:prop:` fact follows, so it is no holding, is not
-// handed on by a body loot and is not dropped when the looter departs. The
-// host is handed the grant and puts it on a sheet.
-//
-// THE PROBE LAW, as [Encounter.Hold] keeps it: an id that names nothing, a
-// concealed prop the looter has not found, a reserved one and one on floor the
-// looter has not been shown all refuse with ONE sentence, which carries both
-// [ErrNotMember] (what a loot of a non-member always said) and [ErrNoProp] (what
-// Hold says), so no guess tells them apart. That gate comes BEFORE anything that
-// depends on the looter's own state (cannot act, not their turn), so a looter
-// who cannot act learns nothing from it either. Everything after it is about a
-// thing the looter can see and says what it means: already taken
-// ([ErrAlreadyHeld]), no item ([ErrNotAnItem]), cannot act, not their turn, out
-// of reach. The `looted` beat goes to those who could see it happen.
-func (e *Encounter) lootPlaced(in *LootInput) (*LootOutput, error) {
+// placedLootTarget is the item and geometry selected by the loot gate. A nil
+// item on a successful check means the target is a body, not a placed prop.
+type placedLootTarget struct {
+	item  *ItemGrant
+	from  spatial.Position
+	cells []spatial.Position
+}
+
+// checkLootTarget keeps both reads and takes on the same gate. Only taking
+// checks whose turn it is, at the same point in each path as the loot act.
+func (e *Encounter) checkLootTarget(in *LootPreviewInput, taking bool) (placedLootTarget, error) {
+	if in == nil {
+		return placedLootTarget{}, fmt.Errorf("loot: %w", ErrNilInput)
+	}
+	if in.Member == "" || in.Target == "" {
+		return placedLootTarget{}, fmt.Errorf("loot: %w", ErrNoMember)
+	}
+	if in.Range < 0 {
+		return placedLootTarget{}, fmt.Errorf("loot: range %d is negative: %w", in.Range, ErrBadReach)
+	}
+	if e.outcome != nil {
+		return placedLootTarget{}, fmt.Errorf("loot: %w", ErrClosed)
+	}
+	if _, ok := e.members[in.Member]; !ok {
+		return placedLootTarget{}, fmt.Errorf("loot: %w", ErrNotMember)
+	}
+	if _, ok := e.members[in.Target]; !ok {
+		return e.checkPlacedLoot(in, taking)
+	}
+	if err := e.refuseCannotAct("loot", in.Member); err != nil {
+		return placedLootTarget{}, err
+	}
+
+	// A body's down state and distance are visible, so the refusals say what
+	// they mean, unlike the probe refusal for a placed prop.
+	down, err := e.isDown(in.Target)
+	if err != nil {
+		return placedLootTarget{}, fmt.Errorf("loot: %w", err)
+	}
+	if !down {
+		return placedLootTarget{}, fmt.Errorf("loot: target %q: %w", in.Target, ErrNotDown)
+	}
+	if taking {
+		if err := e.refuseOffTurn("loot", in.Member); err != nil {
+			return placedLootTarget{}, err
+		}
+	}
+	return placedLootTarget{}, e.refuseOutOfReach("loot", in.Member, in.Target, in.Range)
+}
+
+// checkPlacedLoot keeps the same probe law as [Encounter.Hold]: a missing,
+// concealed, reserved or unshown id gets one refusal ([ErrNotMember] and
+// [ErrNoProp]), before judging anything about the looter's own state.
+func (e *Encounter) checkPlacedLoot(in *LootPreviewInput, taking bool) (placedLootTarget, error) {
 	refuseUnseen := func() error {
 		return fmt.Errorf("loot: target %q: %w: %w", in.Target, ErrNotMember, ErrNoProp)
 	}
 	target := PropID(in.Target)
 	index := e.field.placedIndexOf(target)
 	if index < 0 || e.hiddenPropTo(in.Member, target) {
-		return nil, refuseUnseen()
+		return placedLootTarget{}, refuseUnseen()
 	}
 
 	p := &e.field.placed[index]
@@ -255,53 +302,55 @@ func (e *Encounter) lootPlaced(in *LootInput) (*LootOutput, error) {
 	placement, standing := now.stands(p)
 	if !standing {
 		if p.arrives != nil && !e.holdings.propPlacements()[p.id].arrived {
-			return nil, refuseUnseen()
+			return placedLootTarget{}, refuseUnseen()
 		}
 
-		return nil, fmt.Errorf("loot: %q: already taken: %w", in.Target, ErrAlreadyHeld)
+		return placedLootTarget{}, fmt.Errorf("loot: %q: already taken: %w", in.Target, ErrAlreadyHeld)
 	}
 	cells := e.field.placedCells(placement)
 	if !e.shownTo(e.undiscoveredMask(in.Member), cells) {
-		return nil, refuseUnseen()
+		return placedLootTarget{}, refuseUnseen()
 	}
 
-	// EVERYTHING ABOVE IS ABOUT WHAT THE LOOTER HAS BEEN SHOWN, and answers the
-	// same whoever the looter is. What depends on the looter's own state comes
-	// after it, so a looter who cannot act cannot use the refusal to tell a
-	// reserved or unseen prop from an id that names nothing.
+	// Only after the probe gate may a refusal depend on the looter's state.
 	if err := e.refuseCannotAct("loot", in.Member); err != nil {
-		return nil, err
+		return placedLootTarget{}, err
 	}
 	if p.item == nil {
-		return nil, fmt.Errorf("loot: %q: %w", in.Target, ErrNotAnItem)
+		return placedLootTarget{}, fmt.Errorf("loot: %q: %w", in.Target, ErrNotAnItem)
 	}
 
-	if err := e.refuseOffTurn("loot", in.Member); err != nil {
-		return nil, err
+	if taking {
+		if err := e.refuseOffTurn("loot", in.Member); err != nil {
+			return placedLootTarget{}, err
+		}
 	}
 	from, placed := e.canvas.GetEntityPosition(string(in.Member))
 	if !placed {
-		return nil, fmt.Errorf("loot: member %q: %w", in.Member, ErrBadPlacement)
+		return placedLootTarget{}, fmt.Errorf("loot: member %q: %w", in.Member, ErrBadPlacement)
 	}
-	inReach := false
 	for _, cell := range cells {
 		if e.refuseOutOfReachCell("loot", from, cell, in.Range, string(in.Target)) == nil {
-			inReach = true
-			break
+			return placedLootTarget{item: p.item, from: from, cells: cells}, nil
 		}
 	}
-	if !inReach {
-		return nil, fmt.Errorf("loot: %s: %w", in.Target, ErrOutOfRange)
-	}
+	return placedLootTarget{}, fmt.Errorf("loot: %s: %w", in.Target, ErrOutOfRange)
+}
 
+// lootPlaced takes an already validated placed item off the floor for everyone
+// (rpg-project#1825). Nobody carries it: [holdings.markHeld] writes the fact
+// that it is off the floor, without a `holds:prop:` fact. The host puts the
+// grant on a sheet and the beat goes to whoever saw it happen.
+func (e *Encounter) lootPlaced(in *LootInput, placed placedLootTarget) (*LootOutput, error) {
+	target := PropID(in.Target)
 	// THE BEAT GOES TO WHO SAW IT HAPPEN, as Hold's `held` beat does: a member
 	// with no sight of the prop learns neither its id nor the item.
-	audience, err := e.lootWitnesses(target, cells, in.Member)
+	audience, err := e.lootWitnesses(target, placed.cells, in.Member)
 	if err != nil {
 		return nil, fmt.Errorf("loot witnesses: %w", err)
 	}
 	at := uint64(e.clock.ToData().HighWater)
-	grant := cloneItemGrant(*p.item)
+	grant := cloneItemGrant(*placed.item)
 	payload, err := json.Marshal(map[string]interface{}{
 		"beat":   BeatLooted,
 		"member": string(in.Member),
@@ -328,7 +377,7 @@ func (e *Encounter) lootPlaced(in *LootInput) (*LootOutput, error) {
 	if err := e.sweepPresence(at); err != nil {
 		return nil, fmt.Errorf("loot: %w", err)
 	}
-	if _, _, err := e.refreshCostingReach(append([]spatial.Position{from}, cells...), in.Member); err != nil {
+	if _, _, err := e.refreshCostingReach(append([]spatial.Position{placed.from}, placed.cells...), in.Member); err != nil {
 		return nil, fmt.Errorf("loot observation: %w", err)
 	}
 	if err := e.spendWorldAction(in.Member); err != nil {
@@ -394,25 +443,11 @@ func (e *Encounter) lootWitnesses(target PropID, cells []spatial.Position, actor
 // Nothing to take is not a special case: a body with none, a body already
 // looted and a looter that takes none all run this and answer nil.
 func (e *Encounter) takeEquipment(looter, body MemberID, leave []string, at uint64) ([]TakenItem, error) {
-	taker, bodyRecord := e.members[looter], e.members[body]
-	if taker == nil || bodyRecord == nil || taker.Kind != KindPlayer || len(bodyRecord.Equipment) == 0 {
+	gear, kept := e.equipmentForLoot(looter, body, leave)
+	if gear == nil {
 		return nil, nil
 	}
-
-	// WHAT THE CALLER SAYS TO LEAVE stays on the body exactly as it was, in the
-	// same place among what remains, and is not told. The caller knows what the
-	// looter owns and the body does not know the caller, so an id the body lacks,
-	// an empty id and a repeated id each change nothing.
-	var gear, kept []ItemGrant
-	for _, grant := range bodyRecord.Equipment {
-		if grant.ID != "" && slices.Contains(leave, grant.ID) {
-			kept = append(kept, grant)
-			continue
-		}
-		gear = append(gear, cloneItemGrant(grant))
-	}
-	sort.SliceStable(gear, func(i, j int) bool { return gear[i].ID < gear[j].ID })
-	bodyRecord.Equipment = kept
+	e.members[body].Equipment = kept
 
 	items := make([]TakenItem, 0, len(gear))
 	for _, grant := range gear {
@@ -434,9 +469,31 @@ func (e *Encounter) takeEquipment(looter, body MemberID, leave []string, at uint
 		}); err != nil {
 			return nil, fmt.Errorf("append taken beat: %w", err)
 		}
-		items = append(items, TakenItem{Member: looter, Grant: cloneItemGrant(grant)})
+		items = append(items, TakenItem{Member: looter, Grant: grant})
 	}
 	return items, nil
+}
+
+// equipmentForLoot selects deep copies in item id order for both looking and
+// taking. A nil gear slice means the looter cannot take equipment from this
+// body or it has none; a non-nil empty slice means they chose to leave it all.
+// Kept grants retain their authored order and stay on the body when taking.
+func (e *Encounter) equipmentForLoot(looter, body MemberID, leave []string) (gear, kept []ItemGrant) {
+	taker, bodyRecord := e.members[looter], e.members[body]
+	if taker == nil || bodyRecord == nil || taker.Kind != KindPlayer || len(bodyRecord.Equipment) == 0 {
+		return nil, nil
+	}
+
+	gear = make([]ItemGrant, 0, len(bodyRecord.Equipment))
+	for _, grant := range bodyRecord.Equipment {
+		if grant.ID != "" && slices.Contains(leave, grant.ID) {
+			kept = append(kept, grant)
+			continue
+		}
+		gear = append(gear, cloneItemGrant(grant))
+	}
+	sort.SliceStable(gear, func(i, j int) bool { return gear[i].ID < gear[j].ID })
+	return gear, kept
 }
 
 // transferHoldings moves EVERY holding of one member to another — the one
