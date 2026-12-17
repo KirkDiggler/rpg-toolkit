@@ -15,12 +15,12 @@ templates:
     base: dnd5e:monsters:human
     name: Prisoner Guard
     armor: dnd5e:armor:chain-mail
-    actions:
+    weapons:
       - dnd5e:weapons:spear
   prisoner:
     base: dnd5e:monsters:human
     name: Prisoner
-    actions:
+    weapons:
       - dnd5e:weapons:club
 factions:
   - id: garrison

@@ -314,20 +314,20 @@ func (s *DialectSuite) TestValidate_PathsNameTheThing() {
 		// weapon id is the mistake a hand-authored file makes, and it is the
 		// one worth refusing loudest: every other ref in this file is full.
 		{"a monster armed with a bare weapon id", `at: [11,3], targeting: lowest-health }`,
-			`at: [11,3], targeting: lowest-health, actions: ["shortbow"] }`,
-			"place[8].actions[0]", "is not a ref"},
+			`at: [11,3], targeting: lowest-health, weapons: ["shortbow"] }`,
+			"place[8].weapons[0]", "is not a ref"},
 		{"a monster armed with a ref that is not a weapon", `at: [11,3], targeting: lowest-health }`,
-			`at: [11,3], targeting: lowest-health, actions: ["dnd5e:monsters:goblin"] }`,
-			"place[8].actions[0]", "is not a weapon"},
+			`at: [11,3], targeting: lowest-health, weapons: ["dnd5e:monsters:goblin"] }`,
+			"place[8].weapons[0]", "is not a weapon"},
 		{"a monster armed with a mistyped weapon type", `at: [11,3], targeting: lowest-health }`,
-			`at: [11,3], targeting: lowest-health, actions: ["dnd5e:weapon:shortbow"] }`,
-			"place[8].actions[0]", "is not a weapon"},
+			`at: [11,3], targeting: lowest-health, weapons: ["dnd5e:weapon:shortbow"] }`,
+			"place[8].weapons[0]", "is not a weapon"},
 		{"the second entry names itself", `at: [11,3], targeting: lowest-health }`,
-			`at: [11,3], targeting: lowest-health, actions: ["dnd5e:weapons:scimitar", "nonsense"] }`,
-			"place[8].actions[1]", "is not a ref"},
-		{"a prop armed with actions", `at: [1,1], blocks_movement: true, blocks_los: false }`,
-			`at: [1,1], blocks_movement: true, blocks_los: false, actions: ["dnd5e:weapons:scimitar"] }`,
-			"place[0].actions", "not a monster"},
+			`at: [11,3], targeting: lowest-health, weapons: ["dnd5e:weapons:scimitar", "nonsense"] }`,
+			"place[8].weapons[1]", "is not a ref"},
+		{"a prop armed with weapons", `at: [1,1], blocks_movement: true, blocks_los: false }`,
+			`at: [1,1], blocks_movement: true, blocks_los: false, weapons: ["dnd5e:weapons:scimitar"] }`,
+			"place[0].weapons", "not a monster"},
 		// An option's check is a check like any other, so its rows refuse
 		// exactly as a lock's do (rpg-project#569); the `on:` map is keyed by
 		// the trigger, and a trigger this build does not roll is refused BY

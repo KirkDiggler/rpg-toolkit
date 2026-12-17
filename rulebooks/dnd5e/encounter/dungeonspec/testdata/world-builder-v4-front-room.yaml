@@ -87,7 +87,7 @@ room:
       # `intimidated` because its check is Intimidation (R3).
       front-goblin:
         faction: goblins
-        actions: ['dnd5e:weapons:scimitar']
+        weapons: ['dnd5e:weapons:scimitar']
         options:
           - id: lean-on-it
             say: "Where's the cellar? Tell me or you're next."
@@ -116,14 +116,14 @@ room:
       # followed the goblin's bad directions and met what was down there.
       bandit-1:
         faction: bandits
-        actions: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:light-crossbow']
+        weapons: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:light-crossbow']
         arrives: {fact: cellar-is-clear}
         behaviors:
           - id: policy
             use: bandit-1-policy
       bandit-2:
         faction: bandits
-        actions: ['dnd5e:weapons:light-crossbow']
+        weapons: ['dnd5e:weapons:light-crossbow']
         arrives: {fact: cellar-is-clear}
         behaviors:
           - id: policy

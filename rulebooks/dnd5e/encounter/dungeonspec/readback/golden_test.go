@@ -69,12 +69,12 @@ func (s *GoldenSuite) TestAKeyNobodySaysIsListed() {
 	raw, err := os.ReadFile(hailPath)
 	s.Require().NoError(err)
 	edited := strings.Replace(string(raw), "        faction: watch\n",
-		"        faction: watch\n        actions:\n          - dnd5e:weapons:club\n", 1)
+		"        faction: watch\n        weapons:\n          - dnd5e:weapons:club\n", 1)
 	s.Require().NotEqual(string(raw), edited)
 	rb, err := readback.Of([]byte(edited))
 	s.Require().NoError(err)
 	s.Contains(rb.NotYetSaid, readback.Unsaid{
-		Path: "room.room.monsterBindings.porter.actions", Kind: "monsterBinding.actions",
+		Path: "room.room.monsterBindings.porter.weapons", Kind: "monsterBinding.weapons",
 		Why: "the read-back cannot say this yet",
 	})
 }

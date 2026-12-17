@@ -148,7 +148,8 @@ func TestGarrison_OffIsGolden(t *testing.T) {
 // goldenGarrison is the SHA-256 of the 10,000-hex keep at seed 1 and the
 // default densities, garrison 99, patrols 20, key bench-keep-garrison,
 // command line "keepgen".
-const goldenGarrison = "0682f23aa193e3a8fac4b723d47bf9935542e880c0805bf591c0bf44210757ce"
+// rpg-project#1845: the four template weapon keys are the only byte changes.
+const goldenGarrison = "63313f235cf5d9534c136cb3d84eccf6c7679cc9dbe2db1182a190def9d07a9c"
 
 // TestGenerate_GoldenGarrison pins the garrison document's bytes.
 func TestGenerate_GoldenGarrison(t *testing.T) {

@@ -68,7 +68,7 @@ room:
       goblin-1:
         faction: goblins
         temper: coward
-        actions: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:shortbow']
+        weapons: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:shortbow']
         options:
           - id: lean-on-it
             say: 'Where is the cellar?'
@@ -80,7 +80,7 @@ room:
           - id: policy
             use: goblin-1-policy
       skeleton-a:
-        actions: ['dnd5e:weapons:shortsword']
+        weapons: ['dnd5e:weapons:shortsword']
 behaviorDefinitions:
   goblin-1-policy:
     recipe:

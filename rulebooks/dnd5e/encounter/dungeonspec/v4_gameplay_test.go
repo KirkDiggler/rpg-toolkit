@@ -112,7 +112,7 @@ place:
     ref: "dnd5e:monsters:goblin"
     faction: goblins
     at: [4, 3]
-    actions: ["dnd5e:weapons:scimitar"]
+    weapons: ["dnd5e:weapons:scimitar"]
     options:
       - id: lean-on-it
         say: "Where's the cellar? Tell me or you're next."
@@ -134,7 +134,7 @@ place:
     ref: "dnd5e:monsters:bandit"
     faction: bandits
     at: [5, 0]
-    actions: ["dnd5e:weapons:scimitar", "dnd5e:weapons:light-crossbow"]
+    weapons: ["dnd5e:weapons:scimitar", "dnd5e:weapons:light-crossbow"]
     arrives: { fact: cellar-is-clear }
 `
 
@@ -585,7 +585,7 @@ func TestTheNewKeysAreOfferedByTheUnknownKeyRefusal(t *testing.T) {
 
 	requireExactDefect(t, refusals(t, v4With("", "    monsterBindings:\n      goblin-1: { tempre: coward }")),
 		"room.room.monsterBindings.goblin-1.tempre",
-		`"tempre" is not a key this build reads: they are actions, addActions, arrives, behaviorState, behaviors, blockingStates, dropActions, equipment, faction, holds, on, options, posts, states, table, temper`)
+		`"tempre" is not a key this build reads: they are addWeapons, arrives, behaviorState, behaviors, blockingStates, equipment, faction, holds, on, options, posts, removeWeapons, states, table, temper, weapons`)
 }
 
 // A binding whose creature is gone is named ONCE. Its contents are not asked
