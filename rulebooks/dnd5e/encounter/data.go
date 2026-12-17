@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/KirkDiggler/rpg-toolkit/core"
@@ -2599,6 +2598,46 @@ func (e *Encounter) WorldView() EncounterData {
 	return e.snapshot(e.story.ToData())
 }
 
+// RosterMember identifies a placed member without its sheet or behavior.
+type RosterMember struct {
+	ID   MemberID
+	Kind MemberKind
+}
+
+// RosterView separates current members from everyone who has ever belonged
+// to the encounter, including those who just left. Both lists are in ID order.
+type RosterView struct {
+	Members     []RosterMember
+	EverMembers []MemberID
+}
+
+// RosterView returns the membership of [Encounter.WorldView] as detached
+// slices without projecting behavior, perception or the retained story.
+func (e *Encounter) RosterView() RosterView {
+	members := make([]RosterMember, 0, len(e.members))
+	for _, id := range e.rosterIDs() {
+		if m, _, placed := e.placedMember(id); placed {
+			members = append(members, RosterMember{ID: m.ID, Kind: m.Kind})
+		}
+	}
+	return RosterView{Members: members, EverMembers: e.everMemberIDs()}
+}
+
+func (e *Encounter) placedMember(id MemberID) (*memberRecord, spatial.Position, bool) {
+	m := e.members[id]
+	cell, placed := e.canvas.GetEntityPosition(string(m.ID))
+	return m, cell, placed
+}
+
+func (e *Encounter) everMemberIDs() []MemberID {
+	ids := make([]MemberID, 0, len(e.everMembers))
+	for id := range e.everMembers {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	return ids
+}
+
 // snapshot renders the encounter's current state as EncounterData: the ONE
 // snapshot body behind both entries, so the storage boundary (ToData, which
 // trims first) and the pure read (WorldView, which never trims) cannot
@@ -2608,15 +2647,10 @@ func (e *Encounter) snapshot(log record.LogData) EncounterData {
 	// Members in sorted-ID order: an unchanged encounter must produce
 	// byte-identical snapshots (T6 review M1 — map iteration here made
 	// ToData nondeterministic and the round-trip suite ~16% flaky).
-	memberIDs := make([]MemberID, 0, len(e.members))
-	for id := range e.members {
-		memberIDs = append(memberIDs, id)
-	}
-	sort.Slice(memberIDs, func(i, j int) bool { return memberIDs[i] < memberIDs[j] })
+	memberIDs := e.rosterIDs()
 	membersData := make([]MemberData, 0, len(memberIDs))
 	for _, id := range memberIDs {
-		m := e.members[id]
-		cell, ok := e.canvas.GetEntityPosition(string(m.ID))
+		m, cell, ok := e.placedMember(id)
 		if !ok {
 			continue // Not placed (shouldn't happen in valid encounter)
 		}
@@ -2657,19 +2691,7 @@ func (e *Encounter) snapshot(log record.LogData) EncounterData {
 	}
 
 	// Deep-copy everMembers in sorted order for determinism
-	everMembersSlice := make([]MemberID, 0, len(e.everMembers))
-	for id := range e.everMembers {
-		everMembersSlice = append(everMembersSlice, id)
-	}
-	slices.SortFunc(everMembersSlice, func(a, b MemberID) int {
-		if a < b {
-			return -1
-		}
-		if a > b {
-			return 1
-		}
-		return 0
-	})
+	everMembersSlice := e.everMemberIDs()
 
 	sightAreasData := sightAreasDataFrom(e.sightAreas)
 
