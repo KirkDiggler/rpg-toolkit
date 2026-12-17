@@ -152,6 +152,29 @@ keys the tool catalogue by full refs such as `dnd5e:tools:thieves-tools`.
 `Unlock` reads that entry from the acting member's sheet; a lock that names
 one of the site's custom items still checks for a copy from that site.
 
+## Arming and looting a creature
+
+`Launch` starts with the rulebook stat block. A creature template's `weapons:`
+replaces that list, then `addWeapons:` and `removeWeapons:` apply in that order.
+The room binding applies its own replacement, additions and removals last.
+These are catalogue weapon refs, not action refs. The resulting attacks and
+any template `armor:` are assembled on the monster's sheet at spawn;
+`LaunchTemplateSuite` checks the arming order.
+
+`bodyEquipment` seats one grant per surviving weapon the author named and one
+for the template's armor when written, alongside the binding's custom
+`equipment:`. A weapon or armor supplied only by a stock stat block is not
+loot. The grants neither equip the living creature nor change its attacks,
+armor class, abilities or statuses. Its presented weapon still comes from its
+sheet's attacks.
+
+`Loot` lets the encounter move a downed creature's grants to a player once.
+Rulebook grants land as catalogue inventory entries; custom items land as
+stamped copies. Held props still transfer as holdings. The ordinary body
+`looted` beat names only the looter and body; each `taken` beat is private to
+the looter. `TestBodyArmsLoot` and `TestBodyArmsTakenBeatsArePrivate` exercise
+the saved inventory and the two audiences.
+
 ## Giving a status
 
 The session compiles the site's status and asks resolution before landing it.

@@ -119,6 +119,7 @@ type launchMonster struct {
 	placement dungeonspec.MonsterPlacement
 	sheet     *monster.Data
 	temper    encounter.Temper
+	equipment []encounter.ItemGrant
 }
 
 // Launch starts a run: the whole board, the party seated and rested, the fight
@@ -306,10 +307,9 @@ func (m *Manager) Launch(ctx context.Context, in *LaunchInput) (*LaunchOutput, e
 		// would give nothing, and a line requiring what it gives would refuse
 		// the launch. Nil gives nothing.
 		join.RoleOutcomes = monster.placement.RoleOutcomes
-		// The custom items the author says it has equipped (rpg-project#850,
-		// #1169), carried unread: the encounter keeps them on the creature so
-		// that looting its body can take them. Nil carries none.
-		join.Equipment = monster.placement.Equipment
+		// The encounter keeps the authored equipment grants until body loot.
+		// They do not arm or equip the monster's live sheet.
+		join.Equipment = monster.equipment
 		// The author's facing, lowered to a bearing by the compile (sneaking
 		// R13); nil leaves the composition's rule bearing of 180.
 		join.Facing = monster.placement.FacingDegrees
@@ -443,8 +443,9 @@ func (m *Manager) refuseExistingSession(ctx context.Context, id string) error {
 func resolveLaunchMonsters(dungeon *dungeonspec.Compiled) ([]launchMonster, error) {
 	out := make([]launchMonster, 0, len(dungeon.Monsters))
 	for _, placement := range dungeon.Monsters {
+		template := templateFor(dungeon.Templates, placement.Ref)
 		sheet, err := instantiateWithWeaponAugments(placement.MemberID, placement.Ref, placement.Weapons,
-			placement.AddWeapons, placement.RemoveWeapons, templateFor(dungeon.Templates, placement.Ref))
+			placement.AddWeapons, placement.RemoveWeapons, template)
 		if err != nil {
 			return nil, fmt.Errorf("monster %q: %w", placement.MemberID, err)
 		}
@@ -455,9 +456,54 @@ func resolveLaunchMonsters(dungeon *dungeonspec.Compiled) ([]launchMonster, erro
 		if err != nil {
 			return nil, fmt.Errorf("monster %q: %w", placement.MemberID, err)
 		}
-		out = append(out, launchMonster{placement: placement, sheet: sheet, temper: temper})
+		equipment, err := bodyEquipment(placement, template, sheet)
+		if err != nil {
+			return nil, fmt.Errorf("monster %q body equipment: %w", placement.MemberID, err)
+		}
+		out = append(out, launchMonster{placement: placement, sheet: sheet, temper: temper, equipment: equipment})
 	}
 	return out, nil
+}
+
+// bodyEquipment keeps custom grants and adds one of each surviving authored
+// weapon and the template's authored armor. The finished sheet supplies the
+// result of replacement and removal; the written lists only tell which refs
+// are authored, so inherited weapons are not mistaken for loot.
+func bodyEquipment(placement dungeonspec.MonsterPlacement, template *dungeonspec.TemplateSpec, sheet *monster.Data) ([]encounter.ItemGrant, error) {
+	authored := make(map[string]struct{})
+	mark := func(weaponRefs []string) {
+		for _, ref := range weaponRefs {
+			authored[ref] = struct{}{}
+		}
+	}
+	mark(placement.Weapons)
+	mark(placement.AddWeapons)
+	if template != nil {
+		mark(template.Weapons)
+		mark(template.AddWeapons)
+	}
+
+	var itemRefs []string
+	for _, action := range sheet.Actions {
+		ref := action.Ref.String()
+		if _, written := authored[ref]; written {
+			itemRefs = append(itemRefs, ref)
+			delete(authored, ref) // a weapon may be written twice, but one is given
+		}
+	}
+	if template != nil && template.Armor != "" {
+		itemRefs = append(itemRefs, template.Armor)
+	}
+
+	grants := slices.Clone(placement.Equipment)
+	for _, ref := range itemRefs {
+		item, err := rulebookItemByRef(ref)
+		if err != nil {
+			return nil, err
+		}
+		grants = append(grants, encounter.ItemGrant{ID: ref, Name: item.EquipmentName()})
+	}
+	return grants, nil
 }
 
 // launchWorld builds the run's empty world from the compiled field and the

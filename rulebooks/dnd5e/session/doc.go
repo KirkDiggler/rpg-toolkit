@@ -377,16 +377,15 @@
 // whether it is a body or a placed thing. [Manager.Hold] takes a prop id.
 // The composition owns reach, turn and visibility gates. The seam supplies
 // the host's range, translates refusals and delivers item grants to the
-// looter's sheet: authored items as stamped copies, rulebook items as
-// catalogue inventory stacks.
+// looter's sheet: custom items as stamped copies, rulebook items as
+// catalogue inventory stacks. [Manager.Launch] seats body-loot grants for
+// surviving authored weapons and explicit template armor, alongside custom
+// equipment. These grants are not live sheet equipment.
 //
 // LOOT'S ANSWER NEVER LEAKS THE QUESTION. Loot is offered on every downed
-// member and its response is identical whether the body carried the run's
-// only secret or nothing: no found list, no count, no flag. What moved
-// reaches the LOOTER ALONE — intel as their own `concealment_revealed`,
-// which is the beat a successful search already sends, through the same
-// recipient-scoped path — while everyone present hears `looted`, naming
-// looter and body and nothing else. A looted placement leaves the floor
+// member. Its response has no found list, count or flag. Intel reaches
+// the looter as `concealment_revealed`, and each item taken off the body is
+// a private `taken` beat. The `looted` beat names only looter and body. A looted placement leaves the floor
 // without a holder; the encounter tells that beat only to the looter and
 // witnesses. [LootAct] names the looter and the source: a member for a body,
 // or a prop for a placement. The act carries no item ref or name.

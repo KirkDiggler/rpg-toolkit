@@ -21,10 +21,9 @@ import (
 // Loot is offered on EVERY downed member. A body with nothing to give
 // transfers nothing, and this verb's response is IDENTICAL either way: no
 // found list, no transferred count, no flag. What the looter gained reaches
-// them the way all world change reaches anybody — as their own
-// recipient-scoped `concealment_revealed`, the same beat a successful
-// discovery produces (design P4) — and everyone present hears `looted`, which names
-// looter and body and nothing of what moved.
+// them as recipient-scoped `concealment_revealed` for intel or `taken` for
+// an item off the body. The public `looted` beat names looter and body and
+// says nothing of what moved.
 //
 // That is why there is no Seq here and no Found. LootOutput is
 // the two host-facing reports and nothing else.
@@ -57,11 +56,10 @@ type LootInput struct {
 // LootOutput acknowledges that the loot happened, and deliberately nothing
 // about what moved.
 //
-// Two host-facing reports: the composition's own LootOutput is ack-only
-// (design Q1, closed at wave 0), so there is nothing else here to carry and nothing this seam could add
-// without inventing a fact. A half-failed save is still an error with a
-// report — Saved says what landed — but a body that carried the run's only
-// secret and one that carried nothing answer with the same bytes.
+// The composition's item grants go to the looter's sheet, never into these
+// host-facing reports. A half-failed save is still an error with a report —
+// Saved says what landed — but the successful report does not distinguish a
+// body that gave something from one that gave nothing.
 type LootOutput struct {
 	// Saved names what was persisted.
 	Saved SaveReport `json:"saved"`
@@ -73,10 +71,11 @@ type LootOutput struct {
 // Loot takes from a downed member or removes a placed item from the floor.
 //
 // Load-act-save like every verb, and the act is one call. A body can yield
-// intel (copied through the reveal path) or a held prop (moved to the
-// looter). A placed item leaves the floor without a holder. In both paths
-// any item grant reaches the acting member's inventory, and the encounter
-// tells the `looted` beat to its own audience.
+// intel (copied through the reveal path), a held prop (moved to the looter),
+// or item grants (custom equipment and authored weapons or armor). A placed
+// item leaves the floor without a holder. Any item grant the encounter
+// returns is delivered to the looter's inventory, and the encounter tells
+// the `looted` beat to its own audience.
 //
 // There is deliberately no downed gate on the LOOTER and no check on the
 // loot. R1 ruled the transfer free, and a rule the seam invented for Loot

@@ -17,7 +17,6 @@ templates:
     base: dnd5e:monsters:human
     name: Lieutenant
     hitDice: 2d8
-    weapons: [dnd5e:weapons:dagger]
 
 customItems:
   lieutenants-cloak:
