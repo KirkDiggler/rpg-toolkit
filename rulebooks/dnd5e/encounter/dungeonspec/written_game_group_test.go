@@ -192,12 +192,41 @@ func TestWrittenGame_AStakeOrAPayoutOnATableWithNoPotIsRefused(t *testing.T) {
 }
 
 func TestWrittenGame_AGameThatOnlySettlesOrOnlyOpensStillNamesAPot(t *testing.T) {
-	// The contest without its open step still settles, so its table still needs a stake.
-	source := changed(t, contest, "      - open: { cost: stake, into: kitty }\n", "", false)
-	_, err := dungeonspec.Load([]byte(source))
+	const stakeRefusal = `the stake is not an amount of coins: write an amount of coins, as "2 sp"`
+	// Only settles: the contest without its open step.
+	onlySettles := changed(t, contest, "      - open: { cost: stake, into: kitty }\n", "", false)
+	_, err := dungeonspec.Load([]byte(onlySettles))
 	require.NoError(t, err)
-	noStake := strings.Replace(source, "    stake: \"2 sp\"\n", "", 1)
-	requireExactDefect(t, refusals(t, noStake), "gameTables[0].stake", `the stake is not an amount of coins: write an amount of coins, as "2 sp"`)
+	requireExactDefect(t, refusals(t, strings.Replace(onlySettles, "    stake: \"2 sp\"\n", "", 1)), "gameTables[0].stake", stakeRefusal)
+
+	// Only opens: the contest without its settle step, winner and tie.
+	onlyOpens := changed(t, contest, "      - settle: { from: kitty }\n", "", false)
+	onlyOpens = changed2(t, onlyOpens, "    winner: { highest: total }\n    tie: split\n", "")
+	_, err = dungeonspec.Load([]byte(onlyOpens))
+	require.NoError(t, err)
+	requireExactDefect(t, refusals(t, strings.Replace(onlyOpens, "    stake: \"2 sp\"\n", "", 1)), "gameTables[0].stake", stakeRefusal)
+}
+
+func TestWrittenGame_AnEmptyStakeOrPayoutKeyOnATableWithNoPotIsRefusedToo(t *testing.T) {
+	for _, value := range []string{"", " null", ` ""`} {
+		kitchenRefused(t, "    game: help-the-cook\n", "    game: help-the-cook\n    stake:"+value+"\n",
+			"gameTables[0].stake", "game \"help-the-cook\" "+noPotWords+", so no stake is charged: leave `stake:` out")
+		kitchenRefused(t, "    game: help-the-cook\n", "    game: help-the-cook\n    payout:"+value+"\n",
+			"gameTables[0].payout", "game \"help-the-cook\" "+noPotWords+", so nothing is paid out: leave `payout:` out")
+	}
+}
+
+func TestWrittenGame_AStepsEndedEffectWithNoToIsToldOnceWhatToWrite(t *testing.T) {
+	const old = "{ moment: steps_ended, to: everyone_in, when: [{ score: dishes, reaches: 2 }]"
+	kitchenRefused(t, old, "{ moment: steps_ended, when: [{ score: dishes, reaches: 2 }]",
+		"games.help-the-cook.on[0].to", "`steps_ended` names no player: write `to: everyone_in`")
+	var atTo []string
+	for _, e := range refusals(t, kitchenWith(t, old, "{ moment: steps_ended, when: [{ score: dishes, reaches: 2 }]")) {
+		if e.Path == "games.help-the-cook.on[0].to" {
+			atTo = append(atTo, e.Message)
+		}
+	}
+	require.Len(t, atTo, 1, "one sentence at `to`")
 }
 
 func TestWrittenGame_ATableWithAPotStillNeedsAStakeAPayoutAndSeats(t *testing.T) {

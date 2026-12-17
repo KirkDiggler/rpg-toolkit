@@ -71,10 +71,12 @@ type GameTableSpec struct {
 	ID    string `yaml:"id" json:"id"`
 	Name  string `yaml:"name" json:"name"`
 	Game  string `yaml:"game" json:"game"`
-	Stake string `yaml:"stake" json:"stake"`
-
-	// Payout is how the table pays out: `pot`, the winners share the pot.
-	Payout string         `yaml:"payout" json:"payout"`
+	// Stake is what each player pays to open a hand, coins as written, and
+	// Payout is how the table pays out: `pot`, the winners share the pot. Each is
+	// read as a node so a key that is PRESENT is known even when its value is
+	// empty: a table whose game names no pot refuses either key, whatever it holds.
+	Stake  yaml.Node      `yaml:"stake,omitempty" json:"-"`
+	Payout yaml.Node      `yaml:"payout,omitempty" json:"-"`
 	Seats  []GameSeatSpec `yaml:"seats" json:"seats"`
 
 	// Pay and Cheats are the old words of a table, refused by name when
@@ -92,6 +94,15 @@ type GameTableSpec struct {
 	// left. It counts as a topic the site gives, so `on: topic:<word>`
 	// compiles. Carried; what anyone does with the note is the author's.
 	CaughtTopic string `yaml:"caughtTopic,omitempty" json:"caughtTopic,omitempty"`
+}
+
+// written is a scalar key's text: empty for a key written with no value or null.
+func written(n yaml.Node) string {
+	if n.Kind != yaml.ScalarNode || n.ShortTag() == "!!null" {
+		return ""
+	}
+
+	return n.Value
 }
 
 // GameSeatSpec is one creature seated at an authored table.
@@ -167,17 +178,17 @@ func gameTableValues(s *SingleRoomSpec, g *grammar, add errSink) {
 		game, known := s.Games[t.Game]
 		potless := known && !namesPot(game.Steps)
 		if potless {
-			if t.Payout != "" {
+			if t.Payout.Kind != 0 {
 				add(p+".payout", fmt.Sprintf("game %q names no pot (it has no `open` step and no `settle` step), so nothing is paid out: leave `payout:` out", t.Game))
 			}
-			if t.Stake != "" {
+			if t.Stake.Kind != 0 {
 				add(p+".stake", fmt.Sprintf("game %q names no pot (it has no `open` step and no `settle` step), so no stake is charged: leave `stake:` out", t.Game))
 			}
 		} else {
-			if t.Pay.Kind == 0 && t.Payout != "pot" {
-				add(p+".payout", fmt.Sprintf("%q is not how a table pays: write `payout: pot`, the winners share the pot", t.Payout))
+			if t.Pay.Kind == 0 && written(t.Payout) != "pot" {
+				add(p+".payout", fmt.Sprintf("%q is not how a table pays: write `payout: pot`, the winners share the pot", written(t.Payout)))
 			}
-			if encounter.CoinsRefusal(t.Stake) != "" {
+			if encounter.CoinsRefusal(written(t.Stake)) != "" {
 				add(p+".stake", `the stake is not an amount of coins: write an amount of coins, as "2 sp"`)
 			}
 		}
@@ -248,8 +259,8 @@ func gameTablesOf(games map[string]GameSpec, tables []GameTableSpec, monsters []
 			Game: CompiledGame{
 				ID: t.Game, Name: spec.Name, Written: writtenGameOf(spec, statuses),
 			},
-			Payout:  t.Payout,
-			Stake:   t.Stake,
+			Payout:  written(t.Payout),
+			Stake:   written(t.Stake),
 			Seats:   seats,
 			Sharing: t.Sharing,
 

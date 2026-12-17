@@ -585,16 +585,18 @@ func (c *writtenCheck) effects() {
 		if !slices.Contains(momentWords, e.Moment) {
 			c.add(at+".moment", fmt.Sprintf("%q is not a moment an effect hangs on: write one of %s", e.Moment, strings.Join(momentWords, ", ")))
 		}
-		if !slices.Contains(receiverWords, e.To) {
+		switch {
+		case e.Moment == "steps_ended" && e.To == "":
+			c.add(at+".to", "`steps_ended` names no player: write `to: everyone_in`")
+		case e.Moment == "steps_ended" && e.To != "everyone_in" && slices.Contains(receiverWords, e.To):
+			c.add(at+".to", fmt.Sprintf("`steps_ended` names no player: write `to: everyone_in`, not %q", e.To))
+		case !slices.Contains(receiverWords, e.To):
 			c.add(at+".to", fmt.Sprintf("%q is not who an effect is for: write `to: the_player` or `to: everyone_in`", e.To))
 		}
 		if e.Move != "" {
 			c.move(at+".move", e.Move)
 		}
 		if e.Moment == "steps_ended" {
-			if e.To != "everyone_in" {
-				c.add(at+".to", fmt.Sprintf("`steps_ended` names no player: write `to: everyone_in`, not %q", e.To))
-			}
 			if e.Move != "" {
 				c.add(at+".move", "`steps_ended` is not a moment of a move: leave `move:` out")
 			}

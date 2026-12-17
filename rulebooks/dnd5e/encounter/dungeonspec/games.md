@@ -33,7 +33,8 @@ What a first-time author gets wrong. Each is checked against the code.
 - **Required keys.** Each table below marks a required key. A game needs `name`,
   `steps` and `moves`, and `winner` and `tie` when any step settles. A table needs
   `id`, `name` and `game`, and, when its game names a pot, `stake`, `payout` and
-  `seats`; each seat an `npc` and a `purse` (section 2).
+  `seats`; each seat an `npc` and a `purse` (section 2). The compiler accepts a table
+  with no stake and no guard; the game's launch does not seat one yet.
 - **`sets` and `outBelow` go with `asks`.** `sets` keeps the ask's total, so a move
   that sets a score asks something. `outBelow` is refused without an ask: `move
   "drink" writes out_below "dc" but asks nothing; an answer is what goes below it`.
@@ -345,9 +346,10 @@ A game names a pot when it has an `open` step or a `settle` step, at any depth. 
 table of a game that names none charges no stake, pays nothing out, and needs no
 guard: `stake`, `payout` and `seats` are all left out, and compile to an empty
 stake, an empty payout and no seats. Writing a `stake` or a `payout` on such a table
-is refused, because it would never be charged or paid. `seats` may still be written
+is refused, whatever its value (an empty `stake:` too), because it would never be charged or paid. `seats` may still be written
 (a guard may take part), and each seat is judged as at any table. For a game that
-names a pot every row of the table above holds as written.
+names a pot every row of the table above holds as written. The compiler accepts a
+table with no stake and no guard; the game's launch does not seat one yet.
 
 ```yaml
 gameTables:
@@ -633,7 +635,9 @@ Refused for every game:
 
 | The table refuses | Sentence |
 |---|---|
-| An effect that is neither `moment: ask_failed` with `to: the_player` on a named move, nor `moment: steps_ended` with `to: everyone_in` and no `move`. The table carries out exactly those two shapes. (An effect on `hand_ended`, or `ask_failed` `to: everyone_in`, say) | The table's own sentence for the effect, naming the game, the entry's number, its moment and its `to`. |
+| An effect that is neither `moment: ask_failed` with `to: the_player` nor `moment: steps_ended` with `to: everyone_in`. The table carries out exactly those two shapes. | `` game "g": on[0] (moment "hand_ended", to "the_player") is not an effect the table carries out: it carries out only an `on:` entry with `moment: ask_failed` and `to: the_player` on a named move (a status for the seat that move's failed ask put out), or with `moment: steps_ended` and `to: everyone_in` and no move (a status for each seat in when the hand's steps end) `` |
+| A `steps_ended` effect that names a move | `` game "g": on[0] (moment "steps_ended") names the move "drink": an effect on the steps ending is for the hand, so write no `move` `` |
+| A `when` on an `ask_failed` effect (the compiler accepts it) | `` game "g": on[0] (moment "ask_failed") takes no `when`: the table gives a failed ask's status whenever the ask fails, so a `when` there would never be read; remove it, or write the effect on `moment: steps_ended` to `everyone_in` `` |
 | An effect that names no move | `` game "g": on[0] (moment "ask_failed") names no move: write `move: <the move>`, the move whose failed ask puts the seat out `` |
 | A step that ends on the pot's score | `... ends when the pot "pot" reaches N, and the table's own pot verbs change the pot inside a verb it cannot end the hand in yet` |
 | A game with no pieces that has a move that asks nothing | `"x" asks nothing, and Play makes a move that asks` |
