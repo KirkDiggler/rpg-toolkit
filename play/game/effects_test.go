@@ -112,7 +112,7 @@ func TestCheckRefusesAnEffectOnAMomentOffTheList(t *testing.T) {
 		e.To = game.EveryoneIn
 		require.NoError(t, check(withOn(drinkRound(), e)), "every moment on the list is accepted: %s", m)
 	}
-	require.Len(t, game.EffectMoments(), 10)
+	require.Len(t, game.EffectMoments(), 11)
 
 	e := good
 	e.Moment = game.MoveMade

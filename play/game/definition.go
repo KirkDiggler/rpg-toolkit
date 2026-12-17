@@ -11,7 +11,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 )
 
-// StepWord is one of the six words a game's steps are written in (R20).
+// StepWord is one of the seven words a game's steps are written in (R20).
 type StepWord string
 
 // The closed list of step words (R20).
@@ -31,13 +31,33 @@ const (
 	// StepSettle waits on each player's total, ranks by the winner rule and
 	// splits a shared score.
 	StepSettle StepWord = "settle"
+	// StepGroup combines the answers of every player still in, by a named
+	// method, into one result read against a shared score. It waits on no one: it
+	// resolves the moment the game enters it.
+	StepGroup StepWord = "group"
 )
 
 // StepWords returns the closed list of step words, in the order the design
 // names them. The caller may keep the slice.
 func StepWords() []StepWord {
-	return []StepWord{StepSetup, StepOpen, StepTurns, StepRound, StepRepeat, StepSettle}
+	return []StepWord{StepSetup, StepOpen, StepTurns, StepRound, StepRepeat, StepSettle, StepGroup}
 }
+
+// GroupMethod is one of the closed list of ways a group step combines answers.
+type GroupMethod string
+
+// The closed list of group methods.
+const (
+	// GroupBest keeps the highest answer. The player who holds it won the roll; a
+	// tie goes to the higher edge, then to the earlier answer.
+	GroupBest GroupMethod = "best"
+	// GroupTotal adds the answers together. Nobody wins.
+	GroupTotal GroupMethod = "total"
+)
+
+// GroupMethods returns the closed list of group methods, for the site check's
+// messages. The caller may keep the slice.
+func GroupMethods() []GroupMethod { return []GroupMethod{GroupBest, GroupTotal} }
 
 // TestKind is one of the closed list of tests a step or a move reads (R20).
 // There are no expressions: a test reads one count or one score.
@@ -96,17 +116,24 @@ type Raise struct {
 //	                steps begin again (not the first time)
 //	settle  From    the shared score split among the winners; what does not
 //	                divide stays in it
+//	group   Of      the per-player score whose answers the group combines
+//	        Method  how they combine: best or total
+//	        Beats   the shared score the result is read against
+//	        Into    the shared score raised by 1 when the result is Beats or more
 type Step struct {
-	Word  StepWord `json:"word"`
-	Moves []string `json:"moves,omitempty"`
-	Done  []Test   `json:"done,omitempty"`
-	Until []Test   `json:"until,omitempty"`
-	Steps []Step   `json:"steps,omitempty"`
-	Cost  string   `json:"cost,omitempty"`
-	Into  string   `json:"into,omitempty"`
-	Do    []string `json:"do,omitempty"`
-	From  string   `json:"from,omitempty"`
-	Raise []Raise  `json:"raise,omitempty"`
+	Word   StepWord    `json:"word"`
+	Moves  []string    `json:"moves,omitempty"`
+	Done   []Test      `json:"done,omitempty"`
+	Until  []Test      `json:"until,omitempty"`
+	Steps  []Step      `json:"steps,omitempty"`
+	Cost   string      `json:"cost,omitempty"`
+	Into   string      `json:"into,omitempty"`
+	Do     []string    `json:"do,omitempty"`
+	From   string      `json:"from,omitempty"`
+	Raise  []Raise     `json:"raise,omitempty"`
+	Of     string      `json:"of,omitempty"`
+	Method GroupMethod `json:"method,omitempty"`
+	Beats  string      `json:"beats,omitempty"`
 }
 
 // Request is what the game asks of its host: a Kind word and a Body the game

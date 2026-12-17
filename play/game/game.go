@@ -47,11 +47,18 @@ type Game struct {
 	made       []madeKey
 	ask        *Ask
 	hand       int
-	at         []int           // the step the game is in; empty when the hand is over
-	over       []core.EntityID // players whose go is over, or who have paid
-	reporting  core.EntityID   // the player whose counts the game waits on
-	reportMove string          // the move that player made
-	reent      map[string]int  // repeat re-entries in the verb being run
+	at         []int                                // the step the game is in; empty when the hand is over
+	over       []core.EntityID                      // players whose go is over, or who have paid
+	reporting  core.EntityID                        // the player whose counts the game waits on
+	reportMove string                               // the move that player made
+	reent      map[string]int                       // repeat re-entries in the verb being run
+	answered   map[string]map[core.EntityID]arrival // per score a group step reads: how each player's answer arrived
+}
+
+// arrival is how an answer reached the game: its edge, and its place in the
+// hand's order of answers, from 1.
+type arrival struct {
+	edge, order int
 }
 
 // NewInput is the input to New.
@@ -368,6 +375,9 @@ type AnswerInput struct {
 	Key    string
 	Player core.EntityID
 	Result int
+	// Edge breaks a tie between equal results of a group step. The game never
+	// reads what it means.
+	Edge int
 }
 
 // AnswerOutput is the result of Answer. Next is the wait on the asker's counts.
@@ -379,7 +389,8 @@ type AnswerOutput struct {
 }
 
 // Answer closes the open ask with the rulebook's result and stores it in the
-// move's Sets score for the asking player. The game then waits on that player's
+// move's Sets score for the asking player. When a group step reads that score,
+// the answer's Edge and its place in the hand's order of answers are kept beside it. The game then waits on that player's
 // counts, unless the move's OutBelow score is above the result: the player is
 // then out (AskFailed, PlayerFolded), nobody waits on their counts, and the step
 // may end. It returns ErrNilInput and ErrNoAsk unless an ask with that key is
@@ -397,6 +408,9 @@ func (g *Game) Answer(input *AnswerInput) (*AnswerOutput, error) {
 	ms := Milestone{Kind: AskAnswered, Player: a.Player, Move: a.Move, Key: a.Key, Amount: input.Result, Score: m.Sets}
 	if m.Sets != "" {
 		g.write(m.Sets, a.Player, input.Result)
+		if groupReads(g.def.Steps, m.Sets) {
+			g.recordArrival(m.Sets, a.Player, input.Edge)
+		}
 	}
 	g.ask = nil
 	out := []Milestone{ms}
@@ -410,6 +424,34 @@ func (g *Game) Answer(input *AnswerInput) (*AnswerOutput, error) {
 	}
 	g.reporting, g.reportMove = a.Player, a.Move
 	return &AnswerOutput{Milestones: out, Requested: g.requested(before, out), Next: g.wait()}, nil
+}
+
+// groupReads reports whether any group step reads the score.
+func groupReads(steps []Step, score string) bool {
+	for _, s := range steps {
+		if (s.Word == StepGroup && s.Of == score) || groupReads(s.Steps, score) {
+			return true
+		}
+	}
+	return false
+}
+
+// recordArrival keeps the edge of the answer that wrote score for p, and its
+// order: one more than the latest answer of the hand.
+func (g *Game) recordArrival(score string, p core.EntityID, edge int) {
+	latest := 0
+	for _, m := range g.answered {
+		for _, a := range m {
+			latest = max(latest, a.order)
+		}
+	}
+	if g.answered == nil {
+		g.answered = map[string]map[core.EntityID]arrival{}
+	}
+	if g.answered[score] == nil {
+		g.answered[score] = map[core.EntityID]arrival{}
+	}
+	g.answered[score][p] = arrival{edge: edge, order: latest + 1}
 }
 
 // AddInput is the input to Add. Player is read only for a per-player score.

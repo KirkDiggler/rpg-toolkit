@@ -24,7 +24,7 @@ type NextHandOutput struct {
 }
 
 // NextHand starts the next hand (R28). It sets the hand's players, clears the
-// folds, the once-per-hand marks and any finished go, resets every PerHand
+// folds, the once-per-hand marks, the answers' edges and order and any finished go, resets every PerHand
 // score to its Start for everyone who has sat at the game, and keeps every other
 // score (R28): a shared one as it is (the pot's remainder), and a per-player one
 // for everyone, including a player sitting this hand out, who finds it when
@@ -55,7 +55,7 @@ func (g *Game) NextHand(input *NextHandInput) (*NextHandOutput, error) {
 			g.seated = append(g.seated, p)
 		}
 	}
-	g.folded, g.made, g.over = nil, nil, nil
+	g.folded, g.made, g.over, g.answered = nil, nil, nil, nil
 	for _, s := range g.def.Scores {
 		if !s.PerPlayer {
 			if s.PerHand {
@@ -177,6 +177,9 @@ func (g *Game) requested(before []core.EntityID, ms []Milestone) []Requested {
 				players = in
 			}
 			for _, p := range players {
+				if p == "" {
+					continue // a moment with no player asks nothing of the_player
+				}
 				out = append(out, Requested{Player: p, Request: e.Request.clone()})
 			}
 		}

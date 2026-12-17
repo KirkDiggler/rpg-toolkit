@@ -17,6 +17,13 @@ type MadeData struct {
 	Move   string        `json:"move"`
 }
 
+// AnswerData is how one player's answer to a score a group step reads arrived:
+// its place in the hand's order of answers, from 1, and the edge it carried.
+type AnswerData struct {
+	Order int `json:"order"`
+	Edge  int `json:"edge,omitempty"`
+}
+
 // GameData is the serializable state of a Game. The definition is
 // configuration, re-supplied to Load, and is not part of it.
 type GameData struct {
@@ -42,6 +49,10 @@ type GameData struct {
 	// ReportingMove the move they made; both empty unless it waits on counts.
 	Reporting     core.EntityID `json:"reporting,omitempty"`
 	ReportingMove string        `json:"reporting_move,omitempty"`
+	// Answered holds, for each per-player score a group step reads, how each
+	// player's answer to it arrived this hand. Absent unless a group step reads
+	// the score and a player has answered it.
+	Answered map[string]map[core.EntityID]AnswerData `json:"answered,omitempty"`
 }
 
 // ToData returns a deep copy of the game's state.
@@ -62,6 +73,15 @@ func (g *Game) ToData() GameData {
 	}
 	for _, k := range g.made {
 		d.Made = append(d.Made, MadeData{Player: k.player, Move: k.move})
+	}
+	for score, m := range g.answered {
+		if d.Answered == nil {
+			d.Answered = map[string]map[core.EntityID]AnswerData{}
+		}
+		d.Answered[score] = map[core.EntityID]AnswerData{}
+		for p, a := range m {
+			d.Answered[score][p] = AnswerData{Order: a.order, Edge: a.edge}
+		}
 	}
 	if g.ask != nil {
 		a := *g.ask
@@ -87,7 +107,10 @@ func invalid(format string, args ...any) error {
 // outside a turns or round step, beside an ask, for a player not in or with a
 // move the step does not offer, an ask outside a turns or round step, and a step
 // that is over by itself with no ask open and no counts due: everyone paid,
-// every go over, its Until holding, or nobody in.
+// every go over, its Until holding, or nobody in, or a group step (it resolves the moment it is
+// entered, so no game stands in one); and answers kept for a score no group step
+// reads, for a player not playing, with an order below 1 or an order two answers
+// share.
 func Load(data GameData, def Definition) (*Game, error) {
 	if err := Check(&CheckInput{Definition: def}); err != nil {
 		return nil, err
@@ -135,6 +158,9 @@ func Load(data GameData, def Definition) (*Game, error) {
 		return nil, err
 	}
 	if err := g.loadMade(data); err != nil {
+		return nil, err
+	}
+	if err := g.loadAnswered(data); err != nil {
 		return nil, err
 	}
 	if err := g.loadAsk(data); err != nil {
@@ -204,6 +230,37 @@ func (g *Game) loadMade(data GameData) error {
 			return invalid("%s made %q twice", k.Player, k.Move)
 		}
 		g.made = append(g.made, madeKey{k.Player, k.Move})
+	}
+	return nil
+}
+
+// loadAnswered checks the answers kept for group steps: a per-player score a
+// group step reads, a player who is playing, and an order from 1 that no other
+// answer of the hand shares.
+func (g *Game) loadAnswered(data GameData) error {
+	seen := map[int]bool{}
+	for score, m := range data.Answered {
+		if _, ok := g.per[score]; !ok || !groupReads(g.def.Steps, score) {
+			return invalid("answers are kept for %q, which no group step reads", score)
+		}
+		for p, a := range m {
+			switch {
+			case !slices.Contains(g.players, p):
+				return invalid("an answer to %q is kept for %s, who is not playing", score, p)
+			case a.Order < 1:
+				return invalid("the answer of %s to %q has order %d, below 1", p, score, a.Order)
+			case seen[a.Order]:
+				return invalid("two answers of the hand share order %d", a.Order)
+			}
+			seen[a.Order] = true
+			if g.answered == nil {
+				g.answered = map[string]map[core.EntityID]arrival{}
+			}
+			if g.answered[score] == nil {
+				g.answered[score] = map[core.EntityID]arrival{}
+			}
+			g.answered[score][p] = arrival{edge: a.Edge, order: a.Order}
+		}
 	}
 	return nil
 }
@@ -300,6 +357,8 @@ func (g *Game) loadSettled(word StepWord) error {
 	switch {
 	case len(g.left()) == 0:
 		return invalid("nobody is in the game, and the hand would already be over")
+	case word == StepGroup:
+		return invalid("the game stands in a group step, which resolves the moment it is entered")
 	case word == StepOpen && len(g.pending()) == 0:
 		return invalid("everyone still in has paid, and the open step would already have ended")
 	case (word == StepTurns || word == StepRound) && len(g.pending()) == 0:

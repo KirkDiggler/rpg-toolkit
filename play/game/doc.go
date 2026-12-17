@@ -5,8 +5,8 @@
 // in progress: who is playing, the moves offered, the scores, an ask that waits
 // for the rulebook's roll, and the settle that names winners and splits the pot.
 //
-// A Definition is authored data. Its steps are written in six words (setup,
-// open, turns, round, repeat, settle), its tests in a closed list, with no
+// A Definition is authored data. Its steps are written in seven words (setup,
+// open, turns, round, repeat, settle, group), its tests in a closed list, with no
 // expressions; Check refuses a word outside the lists by name and says what may
 // be written. A Game is the definition in play, and it runs its own steps (R27):
 // it keeps where it is (which step, nested inside a repeat), offers only the
@@ -22,6 +22,16 @@
 // once-per-hand marks and the folds, and keeps every other score, so what a
 // settle leaves in its From score joins the next hand. EndHand ends a hand
 // without a settle.
+//
+// A group step combines the answers of the players still in, by a named method
+// (best or total), into one result read against a shared score, and raises
+// another shared score by 1 when the result reaches it. It waits on no one: the
+// game resolves it the moment it is entered, in the verb that reached it, and
+// emits GroupResolved. Under best the holder of the highest answer wins; a tie
+// goes to the higher AnswerInput.Edge, then to the earlier answer. For each
+// score a group step reads, the game keeps the edge and the order of each
+// player's answer in GameData.Answered; a group step reads only the answers given
+// since the last group step read that score, and NextHand clears them too.
 //
 // Scores belong to the Game, never the Definition. Moves are offered by
 // when-tests over counts the caller hands in; a move with uses counts them

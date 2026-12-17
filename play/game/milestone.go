@@ -53,6 +53,11 @@ const (
 	Paid MilestoneKind = "paid"
 	// Settled marks the pot paid out; Amount is the carry.
 	Settled MilestoneKind = "settled"
+	// GroupResolved marks a group step's answers combined: Player is the winner
+	// (empty for total, or when nobody answered), Amount the result, Score the
+	// score the answers were read from and Key the method. A ScoreChanged for the
+	// step's Into follows when the result reached its Beats.
+	GroupResolved MilestoneKind = "group_resolved"
 )
 
 // Milestone is a boundary a verb crossed, returned as a value in causal order
@@ -71,12 +76,12 @@ type Milestone struct {
 // EffectMoments returns the closed list of moments an effect may hang on, in the
 // order the design names them. The caller may keep the slice.
 func EffectMoments() []MilestoneKind {
-	return []MilestoneKind{AskAnswered, AskFailed, PlayerFolded, GoEnded, StepStarted, StepEnded, HandStarted, HandEnded, Paid, Settled}
+	return []MilestoneKind{AskAnswered, AskFailed, PlayerFolded, GoEnded, StepStarted, StepEnded, HandStarted, HandEnded, Paid, Settled, GroupResolved}
 }
 
 // momentCarries says what a moment's milestone names, for Check: whether it has
 // a Player and whether it has a Move.
 var momentCarries = map[MilestoneKind]struct{ player, move bool }{
 	AskAnswered: {true, true}, AskFailed: {true, true}, PlayerFolded: {true, false}, GoEnded: {true, false},
-	StepStarted: {}, StepEnded: {}, HandStarted: {}, HandEnded: {}, Paid: {true, false}, Settled: {},
+	StepStarted: {}, StepEnded: {}, HandStarted: {}, HandEnded: {}, Paid: {true, false}, Settled: {}, GroupResolved: {true, false},
 }
