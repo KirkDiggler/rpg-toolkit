@@ -22,7 +22,7 @@ func aRef() figure {
 	minted := box{kind: noteBox, title: "rulebooks/dnd5e/refs, a leaf package that imports only core", layer: 2, x: 30, y: 280, w: 780, nameWidth: 110, rows: []row{
 		{name: moduleField, value: `core.Module "dnd5e"; every ref the package mints carries it`},
 		{name: "Types", value: "a constant of core.Type per type in module.go, one beside its namespace"},
-		{name: "Names", value: "one unexported *core.Ref per name, built once at load"},
+		{name: "Names", value: "one *core.Ref per name, built at load but for one accessor", flag: 2},
 		{name: "Access", value: "one method per name, as in refs.Tools.ThievesTools()"},
 	}}
 	noNamespace := box{kind: noteBox, title: "Types that name no namespace", layer: 2, x: 830, y: 280, w: 420, nameWidth: 100, rows: []row{
@@ -35,7 +35,6 @@ func aRef() figure {
 	f.boxes = []box{shape, example, refused, minted, noNamespace, grouped}
 
 	f.curve(shape.titleRight(), example.titleLeft(), "4")
-	f.path("M790 76 H757", "3", refused.titleLeft(), example.titleRight(), left, dashedLine)
 	f.path("M30 294 H19 V76 H23", "4", minted.titleLeft(), shape.titleLeft(), right, dashedLine)
 	f.label(34, 200, "each accessor returns one *core.Ref", "4")
 	return f

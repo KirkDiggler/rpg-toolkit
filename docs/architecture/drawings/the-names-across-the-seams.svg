@@ -57,19 +57,23 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <path class="e e4" d="M30 70 H19 V220 H23"/>
 <circle class="f4" cx="30" cy="70" r="3.2"/>
 <polygon class="f4" points="30,220 23,216 23,224"/>
-<text class="elab c4" x="34" y="150">rpg-api maps a typed enum to the accessor&#39;s ref</text>
+<text class="elab c4" x="34" y="150">rpg-api maps a typed enum to a ref&#39;s id; ByID finds the ref</text>
 <path class="e e2" d="M30 370 H19 V640 H23"/>
 <circle class="f2" cx="30" cy="370" r="3.2"/>
 <polygon class="f2" points="30,640 23,636 23,644"/>
 <text class="elab c2" x="34" y="574">names a rulebook tool, or a custom item&#39;s plain id</text>
+<path class="e e2" d="M615 432 V633"/>
+<circle class="f2" cx="615" cy="432" r="3.2"/>
+<polygon class="f2" points="615,626 611,619 619,619"/>
+<text class="elab c2" x="625" y="574">names a rulebook item or a site item</text>
 <path class="e e2" d="M1230 370 H1241 V640 H1237"/>
 <circle class="f2" cx="1230" cy="370" r="3.2"/>
 <polygon class="f2" points="1230,640 1237,636 1237,644"/>
-<text class="elab c2" x="930" y="574">names a rulebook monster</text>
+<text class="elab c2" x="1000" y="574">names a rulebook monster</text>
 <rect class="bx note" x="30" y="56" width="1200" height="76" rx="6"/>
 <path class="hd h5" d="M30 84 V62 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V84 Z"/>
 <text class="ttl note" x="42" y="75">What crosses to rpg-api and back</text>
-<text class="fn" x="42" y="98">Typed enums</text><text class="ft" x="162" y="98">Weapon, Tool and Spell in dnd5e/api/v1alpha1/enums.proto; Weapon again in v1alpha2/weapons</text>
+<text class="fn" x="42" y="98">Typed enums</text><text class="ft" x="162" y="98">Weapon, Tool and Spell, among others, in dnd5e/api/v1alpha1/enums.proto; Armor again in v1alpha2</text>
 <line class="sep" x1="30" y1="104" x2="1230" y2="104"/>
 <text class="fn" x="42" y="118">String refs</text><text class="ft" x="162" y="118">proto fields named *_ref: a rulebook name as module:type:id, or another module&#39;s</text>
 <rect class="bx note" x="30" y="206" width="1200" height="76" rx="6"/>
@@ -106,11 +110,11 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <line class="sep" x1="800" y1="424" x2="1230" y2="424"/>
 <text class="fn" x="812" y="438">DefaultActivityRef</text><text class="ft" x="962" y="438">string</text>
 <circle class="flagc" cx="1216" cy="434" r="8.5"/><text class="flagt" x="1216" y="438">2</text>
-<rect class="bx" x="450" y="456" width="330" height="56" rx="6"/>
-<path class="hd h3" d="M450 484 V462 a6 6 0 0 1 6 -6 H774 a6 6 0 0 1 6 6 V484 Z"/>
-<text class="ttl" x="462" y="475">dungeonspec.RoomWallDoor</text>
-<text class="fn" x="462" y="498">AssetRef</text><text class="ft" x="542" y="498">string</text>
-<circle class="flagc" cx="766" cy="494" r="8.5"/><text class="flagt" x="766" y="498">3</text>
+<rect class="bx" x="30" y="496" width="330" height="56" rx="6"/>
+<path class="hd h3" d="M30 524 V502 a6 6 0 0 1 6 -6 H354 a6 6 0 0 1 6 6 V524 Z"/>
+<text class="ttl" x="42" y="515">dungeonspec.RoomWallDoor</text>
+<text class="fn" x="42" y="538">AssetRef</text><text class="ft" x="122" y="538">string</text>
+<circle class="flagc" cx="346" cy="534" r="8.5"/><text class="flagt" x="346" y="538">3</text>
 <rect class="bx note" x="30" y="626" width="1200" height="56" rx="6"/>
 <path class="hd h2" d="M30 654 V632 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V654 Z"/>
 <text class="ttl note" x="42" y="645">Every rulebook name</text>
