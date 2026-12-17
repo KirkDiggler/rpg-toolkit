@@ -595,7 +595,8 @@ func behaviorInputOf(data *BehaviorData) *BehaviorInput {
 // behaviorRoutes carries the route-on-demand contract across canonical
 // attachments. Before selection, any attachment may supply the winning table,
 // so use their conservative union without stepping guards or choosing twice.
-// No authored policy retains the full view for an opaque host driver.
+// Without attachments, keep all routes. With attachments, opaque drivers
+// retain the previous all-or-none projection.
 func (m *memberRecord) behaviorRoutes(driver Driver) routeDemand {
 	if m.behaviors == nil || len(m.behaviors.input.Instances) == 0 {
 		return allRoutes

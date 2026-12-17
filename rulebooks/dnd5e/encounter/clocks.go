@@ -2442,8 +2442,8 @@ func (e *Encounter) buildMonsterView(
 	// member it saw, on every opportunity, and in a keep of posts and patrols
 	// not one of those searches was read (F13: 930 per op). Canonical
 	// attachments supply a conservative union of their row requirements;
-	// selection has not happened yet. No authored policy keeps every route
-	// for an opaque host driver. Threat zones follow the same source boundary.
+	// selection has not happened yet. Only canonical drivers or wrappers
+	// promising the same route use can narrow paths within that projection.
 	routes := m.behaviorRoutes(e.driver)
 	for _, h := range holdings {
 		// Only location testimony from the sight channel is meaningful here.

@@ -122,15 +122,17 @@ func TestRememberedRouteDemand(t *testing.T) {
 			require.True(t, found)
 			require.Equal(t, full.Remembered, got.Remembered)
 			require.Equal(t, got.Remembered, read(routeWrapper{Driver: BehaviorDriver{}, canonical: true}).Remembered)
+			// Compare against the opaque view while the routing table is still attached.
+			want := read(passDriver{}).Remembered
 			require.NoError(t, enc.useBehaviors(m, nil, nil, nil))
-			require.Equal(t, read(passDriver{}).Remembered, read(BehaviorDriver{}).Remembered, "no attachments: keep all routes")
+			require.Equal(t, want, read(BehaviorDriver{}).Remembered, "no attachments: keep all routes")
 		})
 	}
 }
 
 // Canonical policy must keep the route-on-demand optimization: exact-cell
 // duties need no per-sighting route; any attachment that reads one must get
-// it, including a lower-priority role. No policy keeps opaque host routes.
+// it, including a lower-priority role. Without a policy all routes are kept.
 func TestAViewSearchesRoutesOnlyForATableThatReadsThem(t *testing.T) {
 	enc := alliesEnc(t, StanceAllied)
 	veteran := enc.members["veteran"]
