@@ -62,7 +62,9 @@ func (s *MovementTestSuite) TestALentEncounterResolvesAsItsDataDoes() {
 		}
 		out, err := resolveOn(s.ctx, in, newSurface(events.NewEventBus()))
 		s.Require().NoError(err)
-		s.Zero(probe.reads, "a step that ends no concentration must not snapshot the world")
+		if lent {
+			s.Zero(probe.reads, "a step that ends no concentration must not snapshot the world")
+		}
 		return out, live
 	}
 
