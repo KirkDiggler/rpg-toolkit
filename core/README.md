@@ -51,9 +51,8 @@ func (c *Character) GetType() string {
 The `Ref` type provides a type-safe way to reference game mechanics like features, skills, and conditions:
 
 ```go
-// Define compile-time constants for core features
-var Rage = core.MustNewRef("rage", "core", "feature")
-var SneakAttack = core.MustNewRef("sneak_attack", "core", "feature")
+// Build a ref from its three parts
+rage := core.MustNewRef(core.RefInput{Module: "core", Type: "feature", ID: "rage"})
 
 // Parse from string format
 ref, err := core.ParseString("core:feature:rage")
@@ -61,17 +60,21 @@ if err != nil {
     return err
 }
 
-// Track where features come from
-feature := core.NewSourcedRef(Rage, "class:barbarian")
+// Pair a ref with where it came from
+feature := core.NewWithSourcedRef(rage, &core.Source{Category: core.SourceClass, Name: "barbarian"})
 
-// JSON serialization works automatically
-// Outputs: {"id": "core:feature:rage", "source": "class:barbarian"}
+// String forms
+// feature.ID.String() is "core:feature:rage"
+// feature.Source.String() is "class:barbarian"
 ```
 
 #### Ref Structure
 
-A Ref has three parts:
-- **Module**: Which module defined this (`"core"`, `"artificer"`, `"homebrew"`)
+![A ref is a module, a type and an id; a string that does not parse is refused; and the rulebook writes each of its names once, as an accessor that returns one ref.](../docs/architecture/drawings/a-ref.svg)
+
+A Ref has three fields. Its string form has three parts, or four when the id
+names a group:
+- **Module**: Which module defined this (`"dnd5e"`, `"wildemount"`; `"core"` in the example above, which no toolkit code mints)
 - **Type**: Category of mechanic (`"feature"`, `"proficiency"`, `"skill"`, `"condition"`)
 - **ID**: The specific identifier (`"rage"`, `"sneak_attack"`, `"plushie:skeleton-dog"`)
 
@@ -80,7 +83,7 @@ String format: `module:type:id`
 Module and type are single identifier parts. **The id is everything after the
 second colon**: one or more parts joined by `:`, every part non-empty and drawn
 from letters, digits, `_` and `-`. So `dnd5e:props:plushie:skeleton-dog` is a
-ref whose id is `plushie:skeleton-dog`, which is as deep as a ref goes today.
+ref whose id is `plushie:skeleton-dog`, which is as deep as a ref goes.
 
 The grammar does not decide what the id's parts mean — that belongs to the
 content that mints them rather than to core — but it does cap how many there
@@ -103,10 +106,16 @@ if entity == nil {
 // Creating detailed entity errors
 err := core.NewEntityError("create", "character", "char-123", core.ErrDuplicateEntity)
 
-// Ref validation errors
-ref, err := core.ParseString("invalid::format")
+// A ref that does not parse: too few or too many parts
+ref, err := core.ParseString("dnd5e:tools")
 if core.IsParseError(err) {
     // Handle parse error
+}
+
+// A ref that parses and has an empty or badly spelled part
+ref, err = core.ParseString("invalid::format")
+if core.IsValidationError(err) {
+    // Handle validation error
 }
 ```
 
