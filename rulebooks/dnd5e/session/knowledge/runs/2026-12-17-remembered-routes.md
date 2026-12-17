@@ -1,19 +1,19 @@
 # Run — 2026-12-17 — Pass route demand through compelled turns
 
-[Slice #1832](https://github.com/KirkDiggler/rpg-project/issues/1832)
+Slice [#1832](https://github.com/KirkDiggler/rpg-project/issues/1832) of [#879](https://github.com/KirkDiggler/rpg-project/issues/879). Base: toolkit main [4040b126](https://github.com/KirkDiggler/rpg-toolkit/commit/4040b126).
 
 ## Shipped
 
-`compelledDriver` tells encounter when its delegate is the canonical behavior driver. Imposed turns use Self. Host drivers still receive the previous remembered paths.
+- `compelledDriver` reports whether it delegates to the canonical behavior driver. Imposed turns use Self — [#3087](https://github.com/KirkDiggler/rpg-toolkit/pull/3087).
 
 ## Decided
 
-Check the actual delegate at use, not the presence of an authored table. `TestCompelledDriverRouteDemand` changes the delegate on the same scope and checks both answers.
+- Check the actual delegate at use rather than table presence because a host can inspect remembered paths even alongside authored behavior — [#3087](https://github.com/KirkDiggler/rpg-toolkit/pull/3087).
 
 ## Found
 
-The test failed before the wrapper made the optional promise. Upgrading encounter also exposed five lock fixtures using bare tool IDs; the same failures reproduced on the released provider alone. Session adoption in #3078 cleared that dependency.
+- `TestCompelledDriverRouteDemand` distinguishes canonical and host delegates on the same scope and failed before the wrapper made the optional promise — [review](https://github.com/KirkDiggler/rpg-toolkit/pull/3087#pullrequestreview-6397284878).
 
 ## Mistaken
 
-The initial encounter pin could not be used in isolation from the full tool reference migration.
+- The initial provider upgrade also required migrating five lock fixtures to full tool references. The released provider reproduced the failures; session adoption cleared them — [#3078](https://github.com/KirkDiggler/rpg-toolkit/pull/3078).
