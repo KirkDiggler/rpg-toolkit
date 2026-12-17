@@ -95,6 +95,23 @@ After a loot, a viewer who sees the former placement empty gets an
 until they see the space empty. `Encounter.Atlas` is the truth read: it lists
 an item as lootable while it stands and omits it once taken.
 
+## Looking before looting
+
+`Encounter.LootPreview` answers only for the requesting looter. A downed body
+shows the grants a player would take with no `Leave`, sorted by item id, and
+its held props with their labels in held order. A creature looter sees no
+body equipment. A placed item shows its single grant. Grants are deep copies;
+held props move whole when looted and are not part of `LootInput.Leave`.
+These results are covered by `TestBodyListsGrantsInIDOrderAndHeldPropsWithWords`
+and `TestPreviewAgreesWithWhatLootTakesAndWhatLeaveKeeps`.
+
+The preview uses Loot's validation, including the indistinguishable refusal
+for an unseen, hidden, reserved or nonexistent placed target. Unlike taking,
+looking is allowed off turn. The preview writes no beat, record or fact,
+refreshes no sight, moves nothing and spends no time. It neither lists intel
+nor teaches what intel reveals. `TestPreviewDoesNotWriteOrSpend` and
+`TestPreviewNeitherListsIntelNorTeachesItsSecret` cover those boundaries.
+
 ## Writing a site's status
 
 Under `statuses:`, each status has an id and a `name`. A status that holds
