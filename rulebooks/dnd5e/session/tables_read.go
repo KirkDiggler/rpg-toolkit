@@ -81,7 +81,7 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 	for _, sitting := range data.Tables {
 		// A member reads the tables they sit at or can see a seat of, by the
 		// encounter's one sight answer; any other table is not listed, old or not.
-		if !seesTable(enc, sittingMembers(sitting), in.Member) {
+		if !seesTable(enc, sitting, in.Member) {
 			continue
 		}
 		if fromBeforeTheChange(sitting) {
@@ -101,8 +101,13 @@ func (m *Manager) Tables(ctx context.Context, in *TablesInput) (*TablesOutput, e
 
 // seesTable is whether the member sits at the table, or is among those who can
 // see one of its seats right now ([encounter.Encounter.Witnesses]). A seat that
-// is not placed is seen by no one.
-func seesTable(enc *encounter.Encounter, seats []string, member string) bool {
+// is not placed is seen by no one. A table that seats no guard is nowhere in
+// particular: every player of the run sees it.
+func seesTable(enc *encounter.Encounter, sitting tableplay.SittingData, member string) bool {
+	if len(sitting.Settings.Seats) == 0 {
+		return true
+	}
+	seats := sittingMembers(sitting)
 	if slices.Contains(seats, member) {
 		return true
 	}

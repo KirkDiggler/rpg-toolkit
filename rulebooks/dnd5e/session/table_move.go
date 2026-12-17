@@ -263,7 +263,7 @@ func (m *Manager) tableMove(ctx context.Context, in *TableMoveInput, verb tableV
 	sitting := scope.data.Tables[at]
 	// SIGHT FIRST: a table the member cannot see is no such table, in an old run
 	// as in a new one, so the old-table sentence never says a table exists.
-	if !seesTable(scope.enc, sittingMembers(sitting), in.Member) {
+	if !seesTable(scope.enc, sitting, in.Member) {
 		return nil, fmt.Errorf("table move: %w", noSuchTable())
 	}
 	if fromBeforeTheChange(sitting) {

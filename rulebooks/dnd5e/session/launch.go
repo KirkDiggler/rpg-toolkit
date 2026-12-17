@@ -601,16 +601,25 @@ func launchTables(ctx context.Context, dungeon *dungeonspec.Compiled) ([]tablepl
 		placed[monster.MemberID] = true
 	}
 	for _, table := range dungeon.GameTables {
-		stake, err := currency.ParseCost(table.Stake)
-		if err != nil {
-			return nil, fmt.Errorf("%w: table %q stake %q: %v", ErrUnknownContent, table.ID, table.Stake, err)
+		// A GAME THAT NAMES NO POT takes no stake and pays no pot out: its table
+		// may leave `stake` and `payout` empty. The built rules say whether the game
+		// names a pot, the one answer every layer reads; a stake written on such a
+		// table is parsed as any is, and the table refuses it by name.
+		game, gameErr := gameOf(table)
+		noPot := gameErr == nil && game.Authored != nil && game.Authored.PotName() == ""
+		stake := currency.FromCopper(0)
+		if table.Stake != "" || !noPot {
+			parsed, err := currency.ParseCost(table.Stake)
+			if err != nil {
+				return nil, fmt.Errorf("%w: table %q stake %q: %v", ErrUnknownContent, table.ID, table.Stake, err)
+			}
+			stake = parsed
 		}
-		if table.Payout != "pot" {
+		if table.Payout != "pot" && (!noPot || table.Payout != "") {
 			return nil, fmt.Errorf("table %q pays %q, and only the pot is built: %w", table.ID, table.Payout, ErrInvalidWorld)
 		}
-		game, err := gameOf(table)
-		if err != nil {
-			return nil, err
+		if gameErr != nil {
+			return nil, gameErr
 		}
 		seats := make([]tableplay.GuardSeat, 0, len(table.Seats))
 		for _, seat := range table.Seats {

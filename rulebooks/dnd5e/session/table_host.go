@@ -9,6 +9,7 @@ import (
 	"fmt"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/tableplay"
 )
 
@@ -153,12 +154,41 @@ func (h *tableHost) Read(ctx context.Context, in *tableplay.Request) (*tableplay
 	return nil, fmt.Errorf("%w: no read kind %q", ErrInvalidSession, in.Kind)
 }
 
+// reading is a roll as the table reads it: the total, the working, and the
+// edge, the number that breaks a tie between equal totals. EVERY roll a table
+// asks (a player's, a guard's, a re-made one) is answered through here.
 func reading(score *tableplay.Score, err error) (*tableplay.Reading, error) {
 	if err != nil {
 		return nil, err
 	}
+	edge, err := edgeOf(score)
+	if err != nil {
+		return nil, err
+	}
 
-	return &tableplay.Reading{Total: score.Total, Roll: score.Roll}, nil
+	return &tableplay.Reading{Total: score.Total, Roll: score.Roll, Edge: edge}, nil
+}
+
+// edgeOf is what a roll added to its d20: the total less the kept d20. It is the
+// modifier of the roll, and every die an effect adds beside the d20 (Bless's d4,
+// say) with it, so `Total == kept d20 + Edge`. A roll with no d20 in its working
+// has the sum of its modifiers for an edge.
+func edgeOf(score *tableplay.Score) (int, error) {
+	var recorded encounter.RollCalculation
+	if err := json.Unmarshal(score.Roll, &recorded); err != nil {
+		return 0, fmt.Errorf("%w: a roll that cannot be read: %v", ErrInvalidSession, err)
+	}
+	modifiers := 0
+	for _, component := range recorded.Components {
+		if trace := component.Dice; trace != nil && trace.DieSize == 20 && !component.SubtractDice {
+			return score.Total - trace.Subtotal, nil
+		}
+		if component.Modifier != nil {
+			modifiers += *component.Modifier
+		}
+	}
+
+	return modifiers, nil
 }
 
 // payAskOf is the door's ask for a pay request.

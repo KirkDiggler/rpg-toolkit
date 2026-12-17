@@ -115,6 +115,24 @@ and clocks alongside the saved sittings and purses. The game supplies each
 viewer's hand and offers. `TestATableReadHidesAnotherSeatsCup` compares the
 current and full answers without revealing another seat's roll.
 
+`Launch` builds each authored table from its compiled stake, payout and seats.
+A game that names a pot (it has an `open` or a `settle` step) needs a stake in
+coins, `payout: pot` and a guard seat. A game that names no pot takes an empty
+stake (stake 0), an empty payout and no seats; a stake written on such a table is
+refused by the table by name. A table that seats no guard is nowhere in
+particular: every player of the run sees it and may sit at it.
+`TestTheKitchenLaunchesATableWithNoStakeAndNoGuard` and
+`TestAGameWithAPotStillRefusesNoStakeNoPayoutAndNoSeatsAtLaunch` pin both.
+
+The host answers a skill check or a saving throw with a `tableplay.Reading` whose
+`Edge` is what the roll added to its kept d20: the total less that die, so a
+modifier and any die an effect adds (Bless's d4) both count. The game breaks a tie
+between equal totals by the higher edge, then by who rolled first.
+`TestEqualTotalsAreWonByTheHigherModifierEvenWhenRolledLater` plays it through the
+session. A table's `group_resolved` step is handed on as the table tells it, a
+`tableplay.Step`, to every seat and to the record, and the session writes no
+sentence for it.
+
 No save, resident copy or history integrity check uses partial data.
 
 ## The resident copy
