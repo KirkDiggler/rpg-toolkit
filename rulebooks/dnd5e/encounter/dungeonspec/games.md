@@ -33,8 +33,8 @@ What a first-time author gets wrong. Each is checked against the code.
 - **Required keys.** Each table below marks a required key. A game needs `name`,
   `steps` and `moves`, and `winner` and `tie` when any step settles. A table needs
   `id`, `name` and `game`, and, when its game names a pot, `stake`, `payout` and
-  `seats`; each seat an `npc` and a `purse` (section 2). The compiler accepts a table
-  with no stake and no guard; the game's launch does not seat one yet.
+  `seats`; each seat an `npc` and a `purse` (section 2). A table whose game names no
+  pot needs no stake, no payout and no seats, and the game's launch seats it (section 2.1).
 - **`sets` and `outBelow` go with `asks`.** `sets` keeps the ask's total, so a move
   that sets a score asks something. `outBelow` is refused without an ask: `move
   "drink" writes out_below "dc" but asks nothing; an answer is what goes below it`.
@@ -334,7 +334,7 @@ takes all three, and each of the others takes `one` only.
 | `payout` | **Required** when the game names a pot. How it pays out. | `pot`: the winners share the pot. Left out when the game names no pot. | `` "x" is not how a table pays: write `payout: pot`, the winners share the pot ``; with no pot, `` game "g" names no pot (it has no `open` step and no `settle` step), so nothing is paid out: leave `payout:` out `` |
 | `seats` | **Required** when the game names a pot. The creatures seated. | A list of `{ npc, purse }`. At least one when the game names a pot; any number, none included, when it names none. | `` a table seats at least one creature: write `seats:` with an `npc:` each `` |
 | `seats[].npc` | **Required.** The placed creature. | The id of a placement in the dungeon. A creature sits in one seat. | `table "x" seats "y", and no placement in this dungeon has that id`; `"y" already sits at gameTables[0].seats[0]: a creature sits in one seat` |
-| `seats[].purse` | **Required.** The coin the creature sits down with. | Coins as written. | `the purse is not an amount of coins: write an amount of coins, as "2 sp"` |
+| `seats[].purse` | **Required.** The coin the creature sits down with. | Coins as written, above zero. | `the purse is not an amount of coins: write an amount of coins, as "2 sp"` |
 | `sharing` | Whether what a seat learns is kept out of the party's shared view. | `own`, or leave it out. | `` "x" is not how a table shares what a seat learns: write `sharing: own` to keep it with its seat, or leave it out `` |
 | `caughtTopic` | The topic every seat whose score beat a cheat comes to hold about the turner. | A topic word. | |
 
@@ -348,8 +348,16 @@ guard: `stake`, `payout` and `seats` are all left out, and compile to an empty
 stake, an empty payout and no seats. Writing a `stake` or a `payout` on such a table
 is refused, whatever its value (an empty `stake:` too), because it would never be charged or paid. `seats` may still be written
 (a guard may take part), and each seat is judged as at any table. For a game that
-names a pot every row of the table above holds as written. The compiler accepts a
-table with no stake and no guard; the game's launch does not seat one yet.
+names a pot every row of the table above holds as written.
+
+The game's launch seats such a table: the stake is 0 and nobody is asked to pay. A
+creature may be seated at it. Its purse is still an amount of coins above zero, it is
+dealt in and it plays. A hand needs two seats dealt in, at every table, so one player
+alone at a table that seats no creature cannot be dealt a hand.
+
+A table with a creature seated is seen by a player who is seated at it or who can see a
+seated creature. A table that seats no creature is seen by every player of the run, from
+anywhere, and has no reach check to sit at it.
 
 ```yaml
 gameTables:
