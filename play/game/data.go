@@ -107,7 +107,10 @@ func invalid(format string, args ...any) error {
 // outside a turns or round step, beside an ask, for a player not in or with a
 // move the step does not offer, an ask outside a turns or round step, and a step
 // that is over by itself with no ask open and no counts due: everyone paid,
-// every go over, its Until holding, or nobody in.
+// every go over, its Until holding, or nobody in, or a group step (it resolves the moment it is
+// entered, so no game stands in one); and answers kept for a score no group step
+// reads, for a player not playing, with an order below 1 or an order two answers
+// share.
 func Load(data GameData, def Definition) (*Game, error) {
 	if err := Check(&CheckInput{Definition: def}); err != nil {
 		return nil, err

@@ -126,6 +126,11 @@ func (g *Game) enter(ms *[]Milestone) {
 	*ms = append(*ms, Milestone{Kind: StepStarted, At: slices.Clone(g.at), Word: s.Word})
 	g.over = nil
 	if s.Word == StepRepeat {
+		// a pass that begins in this verb and ends in it waited on no one.
+		if g.reent == nil {
+			g.reent = map[string]int{}
+		}
+		g.reent[fmt.Sprint(g.at)] = 1
 		g.at = append(g.at, 0)
 		g.enter(ms)
 	}
@@ -254,6 +259,7 @@ func (g *Game) resolveGroup(s Step, ms *[]Milestone) {
 			winner, best, result, won = p, a, v, true
 		}
 	}
+	delete(g.answered, s.Of) // the next group on this score reads only fresh answers
 	*ms = append(*ms, Milestone{Kind: GroupResolved, Player: winner, Amount: result, Score: s.Of, Key: string(s.Method),
 		At: slices.Clone(g.at), Word: StepGroup})
 	if result >= g.shared[s.Beats] {

@@ -30,7 +30,8 @@
 // emits GroupResolved. Under best the holder of the highest answer wins; a tie
 // goes to the higher AnswerInput.Edge, then to the earlier answer. For each
 // score a group step reads, the game keeps the edge and the order of each
-// player's answer in GameData.Answered, and NextHand clears them.
+// player's answer in GameData.Answered; a group step reads only the answers given
+// since the last group step read that score, and NextHand clears them too.
 //
 // Scores belong to the Game, never the Definition. Moves are offered by
 // when-tests over counts the caller hands in; a move with uses counts them

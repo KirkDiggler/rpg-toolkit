@@ -376,3 +376,148 @@ func TestAnEffectOnGroupResolvedIsRequestedForTheWinner(t *testing.T) {
 	require.Contains(t, kindsOf(out.Milestones), game.GroupResolved)
 	require.Empty(t, out.Requested)
 }
+
+// twoRounds is round[lift], group, round[lift, pass], group: in the second round a
+// player may pass instead of rolling.
+func twoRounds() game.Definition {
+	def := helpingDef(game.GroupBest, 11, "lift")
+	def.Moves = append(def.Moves, game.Move{Name: "pass", OnTurn: true})
+	def.Steps = append(def.Steps,
+		game.Step{Word: game.StepRound, Moves: []string{"lift", "pass"}},
+		game.Step{Word: game.StepGroup, Of: "roll", Method: game.GroupBest, Beats: "target", Into: "dishes"})
+	return def
+}
+
+func passes(t *testing.T, g *game.Game, player core.EntityID) []game.Milestone {
+	t.Helper()
+	_, err := g.Apply(&game.ApplyInput{Player: player, Active: player, Move: "pass"})
+	require.NoError(t, err)
+	out, err := g.Advance(&game.AdvanceInput{Player: player})
+	require.NoError(t, err)
+	return out.Milestones
+}
+
+func TestAGroupReadsOnlyAnswersGivenSinceTheLastGroupReadThem(t *testing.T) {
+	g, err := game.New(&game.NewInput{Definition: twoRounds(), Players: []core.EntityID{ana, bo, cy}})
+	require.NoError(t, err)
+	cooks(t, g, "lift", ana, 2, 0)
+	cooks(t, g, "lift", bo, 3, 0)
+	r := resolved(cooks(t, g, "lift", cy, 15, 0))
+	require.Equal(t, cy, r[0].Player, "positive first: cy wins round one")
+
+	cooks(t, g, "lift", ana, 10, 0)
+	cooks(t, g, "lift", bo, 4, 0)
+	r = resolved(passes(t, g, cy))
+	require.Len(t, r, 1)
+	require.Equal(t, ana, r[0].Player, "cy gave no answer this round")
+	require.Equal(t, 10, r[0].Amount)
+	require.Equal(t, 1, score(t, g, "dishes", ""), "10 is under the target")
+	require.Equal(t, 15, score(t, g, "roll", cy), "the stored value stays readable")
+	require.NotContains(t, mustJSON(t, g.ToData()), "answered")
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	require.NoError(t, err)
+	return string(raw)
+}
+
+func TestAGroupInsideARepeatOfItsOwnResolvesOnce(t *testing.T) {
+	build := func(until int) game.Definition {
+		def := helpingDef(game.GroupBest, 11, "lift")
+		def.Steps = append(def.Steps[:1:1], game.Step{
+			Word:  game.StepRepeat,
+			Steps: []game.Step{def.Steps[1]},
+			Until: []game.Test{{Kind: game.TestReaches, Count: "dishes", N: until}},
+		})
+		return def
+	}
+	g, err := game.New(&game.NewInput{Definition: build(5), Players: []core.EntityID{ana}})
+	require.NoError(t, err)
+	ms := cooks(t, g, "lift", ana, 20, 0)
+	require.Len(t, resolved(ms), 1)
+	require.Contains(t, kindsOf(ms), game.RepeatCouldNotGoOn)
+	require.Equal(t, 1, score(t, g, "dishes", ""))
+	require.Equal(t, game.WaitHand, next(t, g).Kind)
+
+	g, err = game.New(&game.NewInput{Definition: build(1), Players: []core.EntityID{ana}})
+	require.NoError(t, err)
+	ms = cooks(t, g, "lift", ana, 20, 0)
+	require.Len(t, resolved(ms), 1)
+	require.NotContains(t, kindsOf(ms), game.RepeatCouldNotGoOn, "the until held after that one pass")
+	require.Equal(t, 1, score(t, g, "dishes", ""))
+}
+
+func TestANewHandClearsTheRememberedAnswers(t *testing.T) {
+	def := helpingDef(game.GroupBest, 11, "lift")
+	g, err := game.New(&game.NewInput{Definition: def, Players: []core.EntityID{ana, bo}})
+	require.NoError(t, err)
+	_, err = g.Apply(&game.ApplyInput{Player: ana, Active: ana, Move: "lift"})
+	require.NoError(t, err)
+	_, err = g.Answer(&game.AnswerInput{Key: "check", Player: ana, Result: 12, Edge: 2})
+	require.NoError(t, err)
+	require.Contains(t, mustJSON(t, g.ToData()), "answered", "positive first")
+	_, err = g.EndHand(&game.EndHandInput{})
+	require.NoError(t, err)
+	_, err = g.NextHand(&game.NextHandInput{Players: []core.EntityID{ana, bo}})
+	require.NoError(t, err)
+	require.NotContains(t, mustJSON(t, g.ToData()), "answered")
+}
+
+func TestAPlayerWithNoAnswerContributesNothingWhileOthersAnswer(t *testing.T) {
+	// cy is in, and passes instead of rolling.
+	for method, want := range map[game.GroupMethod]int{game.GroupBest: 6, game.GroupTotal: 10} {
+		def := twoRounds()
+		def.Steps = def.Steps[2:]
+		def.Scores[2].Start = 8 // a counted non-answer would show as 8
+		def.Steps[1].Method = method
+		g, err := game.New(&game.NewInput{Definition: def, Players: []core.EntityID{ana, bo, cy}})
+		require.NoError(t, err)
+		cooks(t, g, "lift", ana, 4, 0)
+		cooks(t, g, "lift", bo, 6, 0)
+		r := resolved(passes(t, g, cy))
+		require.Len(t, r, 1)
+		require.Equal(t, want, r[0].Amount, string(method))
+		if method == game.GroupBest {
+			require.Equal(t, bo, r[0].Player)
+		}
+	}
+}
+
+func TestAGroupReachedByFoldResolvesInsideTheFoldAndRequestsTheWinner(t *testing.T) {
+	def := withOn(helpingDef(game.GroupBest, 11, "lift"), game.Effect{Moment: game.GroupResolved, To: game.ThePlayer, Request: mark("won")})
+	g, err := game.New(&game.NewInput{Definition: def, Players: []core.EntityID{ana, bo, cy}})
+	require.NoError(t, err)
+	cooks(t, g, "lift", ana, 12, 0)
+	cooks(t, g, "lift", bo, 8, 0)
+	out, err := g.Fold(&game.FoldInput{Player: cy})
+	require.NoError(t, err)
+	r := resolved(out.Milestones)
+	require.Len(t, r, 1, "the fold of the last go due reached the group")
+	require.Equal(t, ana, r[0].Player)
+	require.Equal(t, []game.Requested{{Player: ana, Request: mark("won")}}, out.Requested)
+}
+
+func TestTheLatestAnswerOfAPlayerIsTheOneAGroupUses(t *testing.T) {
+	def := helpingDef(game.GroupBest, 11, "lift")
+	def.Moves = append(def.Moves, game.Move{Name: "reroll", Ask: &game.Request{Kind: "check"}, Sets: "roll"})
+	def.Steps[0].Moves = []string{"lift", "reroll"}
+	g, err := game.New(&game.NewInput{Definition: def, Players: []core.EntityID{ana, bo}})
+	require.NoError(t, err)
+
+	// ana answers first with edge 9, bo answers with edge 5, then ana answers again
+	// on the same score with edge 0: her latest answer is the one that counts.
+	_, err = g.Apply(&game.ApplyInput{Player: ana, Active: ana, Move: "reroll"})
+	require.NoError(t, err)
+	_, err = g.Answer(&game.AnswerInput{Key: "check", Player: ana, Result: 12, Edge: 9})
+	require.NoError(t, err)
+	_, err = g.Advance(&game.AdvanceInput{Player: ana})
+	require.NoError(t, err)
+	cooks(t, g, "lift", bo, 12, 5)
+	raw := mustJSON(t, g.ToData())
+	require.Contains(t, raw, `"ana":{"order":1,"edge":9}`, "positive first: the first answer is kept")
+	r := resolved(cooks(t, g, "lift", ana, 12, 0))
+	require.Len(t, r, 1)
+	require.Equal(t, bo, r[0].Player, "ana's earlier edge of 9 no longer counts")
+}
