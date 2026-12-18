@@ -362,3 +362,151 @@ func (s *selfKeptSuite) TestControlPoisonedDoesNotTakeTheSelfKeptRole() {
 	s.Require().Error(err)
 	s.Contains(err.Error(), "named linked payload requires current recipient bindings")
 }
+
+// savedSteady is a fresh Steady record on B, as it is saved.
+func (s *selfKeptSuite) savedSteady() LinkedConditionData {
+	made, err := s.make(steadyRef, "B", steadyConfig("steady-B"))
+	s.Require().NoError(err)
+	saved, err := made.ToJSON()
+	s.Require().NoError(err)
+	var data LinkedConditionData
+	s.Require().NoError(json.Unmarshal(saved, &data))
+	return data
+}
+
+func loadData(data LinkedConditionData) (dndevents.ConditionBehavior, error) {
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return nil, err
+	}
+	return LoadJSON(raw)
+}
+
+func (s *selfKeptSuite) TestASavedGenericCarrierRecordKeptByItselfIsRefused() {
+	data := s.savedSteady()
+	data.Ref = *refs.Conditions.LinkedEffects()
+	_, err := loadData(data)
+	s.Require().Error(err)
+	s.Contains(err.Error(), "only a named entry that opts in is kept by its own record")
+}
+
+func (s *selfKeptSuite) TestAnOptedInEntryRefusesSavedReceiverAndKeeperData() {
+	for _, role := range []LinkedRole{LinkedRecipient, LinkedCoordinator} {
+		data := s.savedSteady()
+		data.Role = role
+		_, err := loadData(data)
+		s.Require().Error(err, role)
+		s.Contains(err.Error(), "Steady is kept by its own record and is loaded only that way", role)
+	}
+}
+
+func (s *selfKeptSuite) TestAnEntryThatDidNotOptInRefusesSavedSelfKeptData() {
+	data := s.savedSteady()
+	data.Ref = *refs.Conditions.Poisoned()
+	data.Bindings.Name = PoisonedName
+	data.Bindings.Parts = poisonedParts()
+	runtime, err := buildLinked(LinkedConditionData{Ref: data.Ref, MemberID: "B", AddressSourceID: "steady-B", ApplicationID: "steady-B",
+		Role: LinkedSelfKept, Origin: data.Origin, Bindings: data.Bindings}, false)
+	s.Require().NoError(err, "the same data would stand as a record kept by itself")
+	saved, err := runtime.ToJSON()
+	s.Require().NoError(err)
+	_, err = LoadJSON(saved)
+	s.Require().Error(err)
+	s.Contains(err.Error(), "named linked data has wrong ref, role or bindings")
+}
+
+func (s *selfKeptSuite) TestARestoredSelfKeptRecordCarryingALifetimeIsRefused() {
+	data := s.savedSteady()
+	lifetime, err := generic.NewLifetime(generic.LifetimeInput{ID: "steady-B", Enders: []string{"external"}})
+	s.Require().NoError(err)
+	snapshot := lifetime.Snapshot()
+	data.Runtime.Lifetime = &snapshot
+	_, err = loadData(data)
+	s.Require().Error(err)
+	s.Contains(err.Error(), "only a keeper's record carries lifetime authority")
+}
+
+func (s *selfKeptSuite) TestItCannotLandAtAnotherApplicationsIntendedAddress() {
+	ctx := context.Background()
+	origin := dndevents.ConditionOrigin{Ref: core.Ref{Module: "example", Type: "items", ID: "ring"}, EntityID: "item-1"}
+	spec := ApplicationSpec{Name: "Guarded", CoordinatorParts: []dndfx.PartDeclaration{
+		{Key: "empty", Kind: dndfx.KindUntilEmpty, OnTerminal: generic.EndApplication}},
+		Recipients: []RecipientSpec{{MemberID: "B", Ref: refs.Conditions.LinkedEffects().String(), Name: "Guarded", AddressSourceID: "ordinary-B",
+			Parts: []dndfx.PartDeclaration{steadyParts[0]}, Lifetime: LifetimeShared}}}
+	prepared, err := PrepareApplication(&PrepareApplicationInput{ID: "ordinary", CoordinatorID: "A", Spec: spec, Origin: origin,
+		Existing: []ParticipantConditions{{MemberID: "A"}, {MemberID: "B"}, {MemberID: "C"}}})
+	s.Require().NoError(err)
+	owner, err := CreateApplication(&CreateApplicationInput{Prepared: prepared})
+	s.Require().NoError(err)
+	saved, err := owner.Condition.ToJSON()
+	s.Require().NoError(err)
+	var data LinkedConditionData
+	s.Require().NoError(json.Unmarshal(saved, &data))
+	s.Require().Len(data.Bindings.Members, 1)
+	// The keeper's intended member is moved to where Steady will land.
+	data.Bindings.Members[0].Address = dndevents.ConditionAddress{MemberID: "B", ConditionRef: steadyRef.String(), SourceID: "steady-B"}
+	keeper, err := loadData(data)
+	s.Require().NoError(err)
+	s.close()
+	s.world = s.bind([]*keptSheet{{id: "A", held: []dndevents.ConditionBehavior{keeper}}, {id: "B"}, {id: "C"}})
+	made, err := s.make(steadyRef, "B", steadyConfig("steady-B"))
+	s.Require().NoError(err)
+	err = dndevents.ConditionAppliedTopic.On(s.world.bus).Publish(ctx, dndevents.ConditionAppliedEvent{Target: s.world.sheet("B"), Condition: made})
+	s.Require().Error(err)
+	s.Contains(err.Error(), "a record kept by itself cannot land at another application's intended address")
+}
+
+func (s *selfKeptSuite) TestAGivingWhoseSpecNamesASelfKeptEntryIsRefused() {
+	origin := dndevents.ConditionOrigin{Ref: core.Ref{Module: "example", Type: "items", ID: "ring"}, EntityID: "item-1"}
+	spec := ApplicationSpec{Name: "Steady", CoordinatorParts: []dndfx.PartDeclaration{
+		{Key: "empty", Kind: dndfx.KindUntilEmpty, OnTerminal: generic.EndApplication}},
+		Recipients: []RecipientSpec{{MemberID: "B", Ref: steadyRef.String(), AddressSourceID: "A", Lifetime: LifetimeShared}}}
+	_, err := PrepareApplication(&PrepareApplicationInput{ID: "giving", CoordinatorID: "A", Spec: spec, Origin: origin,
+		Existing: []ParticipantConditions{{MemberID: "A"}, {MemberID: "B"}}})
+	s.Require().Error(err)
+	s.Contains(err.Error(), "Steady is kept by its own record and is made only that way")
+}
+
+func (s *selfKeptSuite) TestAnOrdinaryGivingIsPreparedBesideAnExistingSelfKeptRecord() {
+	s.give("C")
+	s.giveOrdinary()
+	s.ElementsMatch([]string{steadyRef.String(), refs.Conditions.LinkedEffects().String()}, s.refsOn("C"))
+	s.Require().NoError(s.world.binding.CheckComplete())
+}
+
+func (s *selfKeptSuite) TestASelfKeptRecordOnASheetOfItsOwnBindsBesideAnOrdinaryGiving() {
+	s.giveOrdinary()
+	s.give("B")
+	s.reload()
+	s.Equal([]string{steadyRef.String()}, s.refsOn("B"))
+	s.Equal([]string{refs.Conditions.LinkedEffects().String()}, s.refsOn("A"))
+	s.Equal([]string{refs.Conditions.LinkedEffects().String()}, s.refsOn("C"))
+	s.Len(s.world.binding.owned, 1, "the keeper claims its one receiver and nothing else")
+	s.Equal(1, s.dexSaveAdvantages("B"))
+	s.Equal(1, s.dexSaveAdvantages("C"), "the ordinary receiver's part still takes effect")
+	s.Require().NoError(s.world.binding.CheckComplete())
+}
+
+func (s *selfKeptSuite) TestDeliveryNamingItsOwnApplicationIsAdmittedAndAForeignOneIsRefused() {
+	ctx := context.Background()
+	made, err := s.make(steadyRef, "B", steadyConfig("steady-B"))
+	s.Require().NoError(err)
+	err = dndevents.ConditionAppliedTopic.On(s.world.bus).Publish(ctx, dndevents.ConditionAppliedEvent{Target: s.world.sheet("B"), Condition: made, ApplicationID: "elsewhere"})
+	s.Require().Error(err)
+	s.Contains(err.Error(), "delivery names a foreign application")
+	again, err := s.make(steadyRef, "B", steadyConfig("steady-B"))
+	s.Require().NoError(err)
+	s.Require().NoError(dndevents.ConditionAppliedTopic.On(s.world.bus).Publish(ctx, dndevents.ConditionAppliedEvent{Target: s.world.sheet("B"), Condition: again, ApplicationID: "steady-B"}))
+	s.Equal([]string{steadyRef.String()}, s.refsOn("B"))
+	s.Require().NoError(s.world.binding.CheckComplete())
+}
+
+func (s *selfKeptSuite) TestASelfKeptRecordIsDescribedByItsEntryWithNoKeeper() {
+	made := s.give("B")
+	described, err := DescribeCondition(&DescribeConditionInput{Condition: made})
+	s.Require().NoError(err)
+	s.Equal(steadyName, described.Display.Name)
+	s.Empty(described.Display.Keeper, "no keeper is named: it keeps itself")
+	s.NotEqual(MarkDetail, described.Display.Detail, "it carries parts, so it is not a mark")
+	s.NotEmpty(described.Does, "its parts say what they do")
+}

@@ -26,7 +26,9 @@ const (
 	LinkedRecipient LinkedRole = "recipient"
 	// LinkedSelfKept is a record kept by itself: it has no owner and no
 	// members, its holder holds it, and each of its parts ends only itself or
-	// this record. Only a named entry that opts in is written this way.
+	// this record. Only a named entry that opts in is written this way. An
+	// entry with no parts would be a mark that only a removal from outside
+	// ends; no entry should be written so without saying it is meant.
 	LinkedSelfKept LinkedRole = "self_kept"
 )
 
