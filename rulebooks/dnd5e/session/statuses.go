@@ -333,17 +333,90 @@ var errNoStatusAtApplication = errors.New("no site status record at that applica
 // statusIDAtApplication reads the status's site origin from the named sheet.
 // A giving's own record has the application id as its exact address source;
 // the receiver's separate benefit need not. The application id stays opaque.
+//
+// Only when no record sits at that address is a rulebook condition looked
+// for ([ruleRecordAtApplication]): a record kept by itself, such as Dodging,
+// whose address source is not its application. Its label is its condition
+// ref; the encounter stores a count's label and reads it for nothing.
 func (m *Manager) statusIDAtApplication(ctx context.Context, scope *writeScope, member, application string) (string, error) {
-	var stored []json.RawMessage
-	if npc, ok := npcSheet(scope.data, member); ok {
-		stored = npc.Conditions
-	} else {
-		sheet, err := m.sheetsFor(scope).load(ctx, "count holder", member)
-		if err != nil {
-			return "", err
-		}
-		stored = sheet.Conditions
+	stored, err := m.storedConditionsOf(ctx, scope, member)
+	if err != nil {
+		return "", err
 	}
+	label, err := siteStatusAtApplication(stored, member, application)
+	if !errors.Is(err, errNoStatusAtApplication) {
+		return label, err
+	}
+	if ref, found, err := ruleRecordAtApplication(stored, application); err != nil || found {
+		return ref, err
+	}
+	return "", errNoStatusAtApplication
+}
+
+// storedConditionsOf is the named member's stored conditions, a monster's
+// from the session record and a character's from its sheet.
+func (m *Manager) storedConditionsOf(ctx context.Context, scope *writeScope, member string) ([]json.RawMessage, error) {
+	if npc, ok := npcSheet(scope.data, member); ok {
+		return npc.Conditions, nil
+	}
+	sheet, err := m.sheetsFor(scope).load(ctx, "count holder", member)
+	if err != nil {
+		return nil, err
+	}
+	return sheet.Conditions, nil
+}
+
+// ruleRecordAtApplication finds, among stored conditions, a rulebook
+// condition that waits under application, by asking each record three
+// questions through events alone and no role: its holder holds it
+// ([isHeldCondition]); it belongs to that application
+// (ConditionApplicationProvider); its origin is not a site status. It
+// answers the record's condition ref. A record that does not say which
+// application it belongs to belongs to none.
+func ruleRecordAtApplication(stored []json.RawMessage, application string) (string, bool, error) {
+	for _, blob := range stored {
+		record, err := conditions.LoadJSON(blob)
+		if err != nil {
+			return "", false, err
+		}
+		if !isHeldCondition(record) {
+			continue
+		}
+		belongs, ok := record.(dnd5eEvents.ConditionApplicationProvider)
+		if !ok {
+			continue
+		}
+		if id, ok := belongs.ConditionApplication(); !ok || id != application {
+			continue
+		}
+		if origin, ok := record.(dnd5eEvents.ConditionOriginProvider); ok {
+			if _, site := statusIDOf(origin.ConditionOrigin().Ref); site {
+				continue
+			}
+		}
+		return record.Ref().String(), true, nil
+	}
+	return "", false, nil
+}
+
+// ruleWaitAt reports whether a wait under application on member belongs to a
+// rulebook condition: no record sits at that application's address, and a
+// record answers the three questions of [ruleRecordAtApplication].
+func (m *Manager) ruleWaitAt(ctx context.Context, scope *writeScope, member, application string) (bool, error) {
+	stored, err := m.storedConditionsOf(ctx, scope, member)
+	if err != nil {
+		return false, err
+	}
+	if _, err := siteStatusAtApplication(stored, member, application); !errors.Is(err, errNoStatusAtApplication) {
+		return false, nil
+	}
+	_, found, err := ruleRecordAtApplication(stored, application)
+	return found, err
+}
+
+// siteStatusAtApplication is the first look: the record whose address source
+// is the application, read for its site status origin.
+func siteStatusAtApplication(stored []json.RawMessage, member, application string) (string, error) {
 	for _, blob := range stored {
 		record, err := conditions.LoadJSON(blob)
 		if err != nil {

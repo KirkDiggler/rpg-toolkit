@@ -254,6 +254,15 @@ kept giving the wait is on the giver, and its lapse ends all the receiver
 records. A restart with the same kept receivers clears the count without
 announcing a new wait; it stays held across the next world round as built.
 
+A rulebook condition made of the same parts, such as Dodging, waits too.
+Its record is not at the application's address, so it is found only when
+that first look finds nothing. The session asks the record, through
+`events` alone, whether its holder holds it, whether it belongs to the
+application, and whether its origin is something other than a site status.
+The count's label is the condition's ref. Its application is the same on
+every use, so before such a wait is armed or passed over, in a fight or
+out of one, every count under that application is cleared.
+
 ## Save rows in `Acts`
 
 A save stays inside an open cast or activation only when its source is that cast's spell or that activation's ability: compare refs when both are present, otherwise compare exact non-empty names.

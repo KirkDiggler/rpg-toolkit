@@ -321,9 +321,11 @@ A giving that adds nothing to a sheet can still count as given, including a rest
 **Key.** Slate lines leave headers to show what follows each event or request. The turn event carries a fight round; the encounter's world clock stores the furthest world round reached. A world-round count stores a deadline, not a value that changes each round. World time advances in free roam and fights, and a rest can pass a deadline in one jump.
 
 1. [A world round is not a turn end](https://github.com/KirkDiggler/rpg-project/issues/1803). It can now end a next-turn status, but it still does not roll a save asked for at turn end.
-2. A deadline armed in free roam survives joining a running fight and can lapse at the round wrap before the holder's first turn.
+2. A deadline armed in free roam survives joining a running fight and can lapse at the round wrap before the holder's first turn. The same holds for a rulebook condition such as Dodging.
 
 A held record publishes `NextTurnAwaitedEvent` on fresh attachment and each time its holder's fight ends while it still waits, not when it is restored. The event names the holder, application and part key. Resolution returns the waits in publication order on `Output.NextTurnsAwaited`, separately from round-count changes. After setting or clearing the giving's own timer, the session checks the holder's clock. On the world clock it arms one round under that application and count name; in a fight it arms nothing for a newly announced wait. If the record is already gone from the saved sheet, the session skips the wait. If a fight ends before the holder's turn, the next world-clock rise ends the waiting status. Both a holder's turn start and the named lapse end it with `next_turn`. For a giver-kept status the session checks the giver's clock, and the one lapse ends all receiver records.
+
+A rulebook condition built from the same parts, such as Dodging, waits the same way. The session finds a site status's waiting record by its address, whose source is the application. Only when no record sits there does it look for a rulebook record. It asks each record three questions through `events`: is it its holder's own, does it belong to this application, and is its origin something other than a site status. It reads no role. The count it arms carries the condition's ref as its label, and the encounter reads that label for nothing. A rulebook condition's application is the same on every use, and no giving clears its counts. So before such a record's wait is armed or passed over, in a fight or out of one, the session clears every count armed under that application. A free-roam count can then never end a later Dodging. Taking Dodge outside a fight is itself a round of the world, so Dodging ends at the round after the Dodge.
 
 An ordinary restart while still held clears the world deadline without reporting another wait; the mark survives a Wait and can still end on the holder's turn start.
 
@@ -331,7 +333,7 @@ A site can give a status for a number of world rounds with `until`. A record can
 
 The round words can work together. `ends_after_given` starts a named count the first time the matching giving counts, even if it adds no attachment. `rounds_halve_when_given` halves the giving's own count, rounding down, each time the matching giving counts. The two turn forms are held back from sites.
 
-<details><summary>Proof: 36 claims</summary>
+<details><summary>Proof: 39 claims</summary>
 
 | Claim | Proof |
 |---|---|
@@ -344,7 +346,10 @@ The round words can work together. `ends_after_given` starts a named count the f
 | A fresh next-turn status in free roam ends on the next world rise: one Wait or the sixth walking step at speed 30. | `TestNextTurnR1PlainLineEndsAtOneWait`; `TestNextTurnR2EndsOnSixthStep` |
 | After the giving's own timer is set or cleared, the session arms a named one-round count only on the world clock. | `session/land.go:landNextTurnsAwaited`; `TestNextTurnR1PlainLineEndsAtOneWait`; `TestNextTurnR3RoundWrapDoesNotEndBeforeHoldersTurn`; `TestNextTurnR6GiversClockEndsEveryKeptReceiver` |
 | For a status given in a fight the round can wrap while the holder still waits; the holder's next turn ends it with `next_turn`. | `TestNextTurnR3RoundWrapDoesNotEndBeforeHoldersTurn` |
-| A late joiner can carry in a world deadline that lapses with `next_turn` at the round wrap, before their first turn. | `TestNextTurnR8LateJoinerEndsAtRoundWrapAsBuilt` |
+| A late joiner can carry in a world deadline that lapses with `next_turn` at the round wrap, before their first turn. | `TestNextTurnR8LateJoinerEndsAtRoundWrapAsBuilt`; `TestNextTurnDodgingD7LateJoinerEndsAtRoundWrapAsBuilt` |
+| Only when no record sits at the application's address is a rulebook record found, by asking whether its holder holds it, whether it belongs to the application and whether its origin is a site status; its count's label is its condition ref. | `session/statuses.go:statusIDAtApplication`, `ruleRecordAtApplication`; `TestASiteStatusAtItsAddressIsFoundBeforeARuleRecord`; `TestARuleRecordAnswersAllThreeQuestions`; `TestNextTurnDodgingD1OutsideAFightEndsAtOneWait` |
+| Dodging taken in free roam ends at the next world rise after the Dodge's own round: one Wait, the step that raises the world clock, or the first world rise after a fight ends; in a fight its holder's turn start ends it and the wrap does not. | `TestNextTurnDodgingD1OutsideAFightEndsAtOneWait`; `TestNextTurnDodgingD2EndsOnTheStepThatRaisesTheWorld`; `TestNextTurnDodgingD3InAFightTheWrapDoesNotEndIt`; `TestNextTurnDodgingD4FightEndsThenOneWait`; `TestNextTurnDodgingD5FightStartsAndTheFirstTurnEndsIt` |
+| Before a rulebook record's wait is armed or passed over, every count under its application is cleared, so a stale count cannot end a later holding. | `session/land.go:landNextTurnsAwaited`; `session/statuses.go:ruleWaitAt`; `TestNextTurnDodgingD6AStaleCountDoesNotEndALaterDodging` |
 | A fight ending before the holder's turn leaves the status held until the next world rise, with the same reason `next_turn`. | `TestNextTurnR4FightEndsBeforeHoldersTurn` |
 | A wait for a record that the same resolution already ended lands without arming a deadline. | `TestNextTurnWaitIsSkippedWhenTheInteractionAlsoEndsIt` |
 | Restarting an ordinary held status clears its deadline without arming a replacement; a later holder turn can still end it. | `TestNextTurnR9OrdinaryRestartClearsTheWaitAsBuilt` |

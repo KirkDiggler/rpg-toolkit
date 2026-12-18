@@ -338,6 +338,13 @@ func (m *Manager) landStatusRoundCounts(
 // A wait may outlive its application in the same resolution. If the record
 // is absent from the saved sheet, skip the wait without arming anything;
 // a record found without a site status origin is still a refusal.
+//
+// A rulebook condition's wait (a record found only by [ruleRecordAtApplication],
+// such as Dodging) first clears every count already armed under its
+// application, in a fight as well as outside one. Its application is the
+// same on every use, and no giving clears it as a site status's giving does
+// ([armOrClear]), so an old count would otherwise end a later holding. A
+// site status's wait is found by the first look and clears nothing here.
 func (m *Manager) landNextTurnsAwaited(
 	ctx context.Context, enc *encounter.Encounter, scope *writeScope, waits []resolution.NextTurnAwaited,
 ) error {
@@ -345,6 +352,15 @@ func (m *Manager) landNextTurnsAwaited(
 	for _, wait := range waits {
 		arm := resolution.StatusRoundCountChange{
 			Member: wait.Member, ApplicationID: wait.ApplicationID, CountName: wait.CountName, Rounds: 1,
+		}
+		rule, err := m.ruleWaitAt(ctx, scope, wait.Member, wait.ApplicationID)
+		if err != nil {
+			return statusRoundCountError(arm, err)
+		}
+		if rule {
+			if err := enc.ClearStatusLapse(&encounter.ClearStatusLapseInput{Application: wait.ApplicationID}); err != nil {
+				return statusRoundCountError(arm, err)
+			}
 		}
 		clock, err := enc.ClockOf(&encounter.ClockOfInput{Member: encounter.MemberID(wait.Member)})
 		if err != nil {
