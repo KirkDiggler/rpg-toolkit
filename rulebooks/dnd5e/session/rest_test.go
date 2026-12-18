@@ -13,7 +13,6 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/core"
 	coreResources "github.com/KirkDiggler/rpg-toolkit/core/resources"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/refs"
@@ -263,7 +262,7 @@ func (s *RestSuite) TestTheRestBeatTellsWhatItRefilledAndWhatItEnded() {
 	holding := fixtureHold(s.T(), holdFixtureInput{Member: "bob", Source: refs.Spells.FogCloud().String(), Name: "Fog Cloud", Turns: 10})
 	held, err := holding.ToJSON()
 	s.Require().NoError(err)
-	dodging, err := (&conditions.DodgingCondition{MemberID: "bob"}).ToJSON()
+	dodging, err := newDodging("bob").ToJSON()
 	s.Require().NoError(err)
 	bob.Conditions = []json.RawMessage{held, dodging}
 	s.start(freeRoamDuelWorld(), armedFighter("alice"), bob)

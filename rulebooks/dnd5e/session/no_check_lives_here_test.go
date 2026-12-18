@@ -247,7 +247,7 @@ func TestTheConditionEscapeIsCaught(t *testing.T) {
 
 import cond "`+conditionsPath+`"
 
-var _ = cond.NewDodgingCondition
+var _ = cond.NewProneCondition
 `), 0o600))
 	require.NotEmpty(t, conditionRulesReachedBy(t, held),
 		"a session file that stands a condition up must not walk past this pin, "+

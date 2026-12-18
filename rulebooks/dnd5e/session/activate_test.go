@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
+
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter/dungeonspec"
@@ -47,10 +49,10 @@ func storedConditionRefs(t *testing.T, chars *fakeCharacters, id string) []strin
 	out := make([]string, 0)
 	for _, raw := range storedSheet(t, chars, id).Conditions {
 		var envelope struct {
-			Ref string `json:"ref"`
+			Ref core.Ref `json:"ref"`
 		}
 		require.NoError(t, json.Unmarshal(raw, &envelope))
-		out = append(out, envelope.Ref)
+		out = append(out, envelope.Ref.String())
 	}
 	return out
 }

@@ -154,7 +154,7 @@ func (s *ClockBoundaryTestSuite) raw(c interface {
 // alice dodges and ends her turn; bob ends his; the clock comes back to alice
 // and HER turn start is what removes it.
 func (s *ClockBoundaryTestSuite) TestDodgeLapsesWhenItsOwnersTurnComesAround() {
-	mgr := s.fight(s.raw(&conditions.DodgingCondition{MemberID: "alice"}))
+	mgr := s.fight(s.raw(newDodging("alice")))
 	s.Require().NotNil(s.held("alice", refs.Conditions.Dodging().String()), "alice starts the fight dodging")
 
 	s.endTurn(mgr, "alice")
@@ -242,11 +242,11 @@ func (s *ClockBoundaryTestSuite) TestRageLapsesWhenTheBarbarianDidNothing() {
 // That is the failure R1 exists to prevent, and this is what noticing it looks
 // like.
 func (s *ClockBoundaryTestSuite) TestOneAdvanceReachesEveryoneAndEachDecidesForItself() {
-	mgr := s.fight(s.raw(&conditions.DodgingCondition{MemberID: "alice"}))
+	mgr := s.fight(s.raw(newDodging("alice")))
 
 	bob, err := s.characters.GetCharacter(s.ctx, "bob")
 	s.Require().NoError(err)
-	bob.Conditions = []json.RawMessage{s.raw(&conditions.DodgingCondition{MemberID: "bob"})}
+	bob.Conditions = []json.RawMessage{s.raw(newDodging("bob"))}
 	s.Require().NoError(s.characters.SaveCharacter(s.ctx, bob))
 
 	s.endTurn(mgr, "alice")
@@ -402,7 +402,7 @@ func (s *ClockBoundaryTestSuite) TestASheetReturnedUnderTheWrongIDIsRefused() {
 	launchDuel(s.T(), mgr, s.encounters)
 	// Written after launch: a launch long-rests every party sheet first.
 	alice := *s.characters.byID["alice"]
-	alice.Conditions = []json.RawMessage{s.raw(&conditions.DodgingCondition{MemberID: "alice"})}
+	alice.Conditions = []json.RawMessage{s.raw(newDodging("alice"))}
 	s.characters.byID["alice"] = &alice
 
 	declaration := currentEndTurnID(s.T(), mgr, "sess", "alice")
