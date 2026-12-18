@@ -96,3 +96,57 @@ func namedLinkedDescriptor(ref *core.Ref, display Display, parts []dndfx.PartDec
 		},
 	}
 }
+
+// selfKeptNamedDescriptor is a named entry whose fixed parts are held as one
+// record kept by itself ([LinkedSelfKept]): no keeper's record stands beside
+// it. Its parts must end only themselves or the record; an entry that does not
+// use this constructor is not written this way.
+func selfKeptNamedDescriptor(ref *core.Ref, display Display, parts []dndfx.PartDeclaration) descriptor {
+	fixed := cloneDeclarations(parts)
+	return descriptor{ref: ref, display: display, acceptsOrigin: true, linked: true, linkedParts: fixed,
+		ownAction: answersNow, againstHolder: notBearing,
+		create: func(in *CreateFromRefInput) (dndevents.ConditionBehavior, error) {
+			var config LinkedConditionConfig
+			if err := strictJSON(in.Config, &config); err != nil {
+				return nil, err
+			}
+			if config.Role != LinkedSelfKept {
+				return nil, fmt.Errorf("%s is kept by its own record and is made only that way", display.Name)
+			}
+			bindings := LinkedBindings{Name: display.Name}
+			if config.Bindings != nil {
+				bindings = cloneLinkedBindings(*config.Bindings)
+				if bindings.Name == "" {
+					bindings.Name = display.Name
+				}
+				if bindings.Parts != nil {
+					if err := sameLinkedParts(bindings.Parts, fixed); err != nil {
+						return nil, err
+					}
+				}
+			}
+			bindings.Parts = cloneDeclarations(fixed)
+			config.Bindings = &bindings
+			raw, err := json.Marshal(config)
+			if err != nil {
+				return nil, err
+			}
+			input := *in
+			input.Config = raw
+			return createLinked(&input)
+		},
+		load: func(raw json.RawMessage) (dndevents.ConditionBehavior, error) {
+			var data LinkedConditionData
+			if err := strictJSON(raw, &data); err != nil {
+				return nil, err
+			}
+			if data.Ref != *ref || data.Role != LinkedSelfKept || data.Bindings == nil {
+				return nil, fmt.Errorf("%s is kept by its own record and is loaded only that way", display.Name)
+			}
+			if err := sameLinkedParts(data.Bindings.Parts, fixed); err != nil {
+				return nil, err
+			}
+			return loadLinked(raw)
+		},
+	}
+}

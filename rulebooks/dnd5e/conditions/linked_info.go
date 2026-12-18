@@ -61,12 +61,16 @@ func (c *LinkedCondition) CarriesParts() bool { return len(c.bindings.Parts) > 0
 func (c *LinkedCondition) LinkedApplicationInfo() LinkedApplicationInfo {
 	info := LinkedApplicationInfo{ID: c.application, Role: c.role, MemberKey: c.bindings.MemberKey,
 		Members: slices.Clone(c.bindings.Members)}
-	if c.role == LinkedCoordinator {
+	switch c.role {
+	case LinkedCoordinator:
 		info.Owner = c.ConditionAddress()
 		snapshot := c.lifetime.Snapshot()
 		info.LiveMembers = snapshot.LiveMembers
 		info.PendingMembers = snapshot.PendingMembers
-	} else {
+	case LinkedSelfKept:
+		// A record kept by itself is its own keeper.
+		info.Owner = c.ConditionAddress()
+	default:
 		info.Owner = *c.bindings.Owner
 	}
 	return info

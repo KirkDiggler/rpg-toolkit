@@ -32,12 +32,18 @@
 // by its giver, and on the receiver otherwise. Each receiver has its own
 // separate record, even for a mark that changes nothing.
 //
+// A named entry may instead be kept by its own record, with the role
+// LinkedSelfKept: one record on its holder, with no keeper's record beside it,
+// no owner and no members. Each of its parts ends only itself or that record,
+// so it is bound in an interaction without any owner's claim, and removing it
+// removes nothing else. No registered entry is written this way yet.
+//
 // A held record reports its next-turn part's wait on fresh attachment and
 // the end of the holder's fight. Attaching a restored record does not report
 // another wait. A report leaves the decision to arm a count to world time.
 //
-// [LinkedCondition.IsHeldByHolder] is true for the receiver's record and false
-// for the giving's record. After [LoadJSON], a caller can ask through the
+// [LinkedCondition.IsHeldByHolder] is true for the receiver's record and for a
+// record kept by itself, and false for the giving's record. After [LoadJSON], a caller can ask through the
 // optional events.ConditionHoldingProvider without learning the record's role.
 // A condition that does not answer, such as Prone, is held by its holder.
 // [DescribeCondition] reads either record back in words. The rulebook's

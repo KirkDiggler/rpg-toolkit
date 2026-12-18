@@ -252,7 +252,7 @@ func (b *ApplicationBinding) endCondition(ctx context.Context, request linkedEnd
 		})
 	}
 	if request.Condition.role != LinkedCoordinator {
-		return fmt.Errorf("recipient cannot request application upkeep end")
+		return fmt.Errorf("only a keeper's record can end its application")
 	}
 	return b.endOwner(ctx, request.Condition, "part:"+request.PartKey, request.Reason, false)
 }
