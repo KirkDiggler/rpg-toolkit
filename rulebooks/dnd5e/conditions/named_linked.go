@@ -53,6 +53,9 @@ func sameLinkedParts(got, want []dndfx.PartDeclaration) error {
 	return nil
 }
 
+// namedLinkedDescriptor is a named entry whose fixed parts are a receiver's
+// record linked to a keeper's. It answers for its holder's own action and is
+// silent for an attack against its holder unless [toldAsDeclared] says otherwise.
 func namedLinkedDescriptor(ref *core.Ref, display Display, parts []dndfx.PartDeclaration) descriptor {
 	fixed := cloneDeclarations(parts)
 	return descriptor{ref: ref, display: display, acceptsOrigin: true, linked: true, linkedParts: fixed,

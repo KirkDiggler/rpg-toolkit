@@ -274,6 +274,6 @@ func Example_wishedRecklessAttack() {
 	// the holder's opportunity attack: by hand nothing, wished nothing
 	// an attack against the holder: by hand advantage, wished advantage
 	// told before attacking the holder: by hand [Reckless Attack applies: Advantage on the attack roll], wished [Configured effects depends: The target holds configured effects whose details are not known.] [Configured effects depends: The target holds configured effects whose details are not known.]
-	// control, the wished definition is told at all: the holder told before its own melee attack: by hand [Reckless Attack applies: Advantage on the attack roll], wished [Reckless Attack applies: Advantage]
+	// control, the wished definition is told at all: the holder told before its own melee attack: by hand [Reckless Attack applies: Advantage on the attack roll], wished [Reckless Attack applies: Advantage on the attack roll]
 	// after the holder's turn starts: by hand gone, wished gone
 }

@@ -147,6 +147,12 @@ func edgeWord(imposed bool) string {
 	return "Advantage"
 }
 
+// attackEdgeWord is an attack's advantage or disadvantage as a row says it,
+// the sentence the hand-written conditions use for an attack roll.
+func attackEdgeWord(imposed bool) string {
+	return edgeWord(imposed) + " on the attack roll"
+}
+
 // rollEdgeMeaning reads the params of an advantage or a disadvantage part.
 func rollEdgeMeaning(kind generic.KindName, raw jsontext.Value) (meaning, error) {
 	imposed := kind == KindDisadvantage

@@ -124,7 +124,7 @@ func assessAttack(in *AssessInput, m meaning) (assessment, error) {
 	switch verdict {
 	case machine.Applies:
 		result.effect.State = contributions.StateApplies
-		result.effect.Benefit = edgeWord(m.imposed)
+		result.effect.Benefit = attackEdgeWord(m.imposed)
 	case machine.DoesNotApply:
 		result.effect.State = contributions.StateDoesNotApply
 	case machine.Depends:
