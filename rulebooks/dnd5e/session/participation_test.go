@@ -533,7 +533,7 @@ func TestAnUnreadableConditionIsNotACompulsion(t *testing.T) {
 // "has conditions at all".
 func TestAnUncommandedSheetIsUntouched(t *testing.T) {
 	raging := dwarfCharacterRecord("fighter", 10)
-	raw, err := conditions.NewDodgingCondition("fighter").ToJSON()
+	raw, err := newDodging("fighter").ToJSON()
 	require.NoError(t, err)
 	raging.Conditions = []json.RawMessage{raw}
 

@@ -13,6 +13,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/KirkDiggler/rpg-toolkit/core"
+
 	"github.com/stretchr/testify/suite"
 
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/abilities"
@@ -501,10 +503,10 @@ func conditionByRef(t *testing.T, stored []json.RawMessage, ref string) json.Raw
 	t.Helper()
 	for _, raw := range stored {
 		var peek struct {
-			Ref string `json:"ref"`
+			Ref core.Ref `json:"ref"`
 		}
 		require.NoError(t, json.Unmarshal(raw, &peek))
-		if peek.Ref == ref {
+		if peek.Ref.String() == ref {
 			return raw
 		}
 	}

@@ -9,7 +9,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/encounter"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/monster"
 )
@@ -24,7 +23,7 @@ func TestOnlyAWrittenMonsterIsFingerprinted(t *testing.T) {
 	}}}
 	before := conditionFingerprint(seenConditions("goblin-1", nil))
 
-	dodging, err := (&conditions.DodgingCondition{MemberID: "goblin-1"}).ToJSON()
+	dodging, err := newDodging("goblin-1").ToJSON()
 	require.NoError(t, err)
 	scope.replaceMonsterSheet(&monster.Data{ID: "goblin-1", Conditions: []json.RawMessage{dodging}})
 	scope.replaceMonsterSheet(&monster.Data{ID: "goblin-1"})

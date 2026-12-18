@@ -60,7 +60,7 @@ func (s *ConditionSeamSuite) TestConditionSeamReportsSheets() {
 	}}
 	trait := json.RawMessage(`{"ref":{"module":"dnd5e","type":"monster_traits","id":"vulnerability"}}`)
 	s.data.NPCs = []monster.Data{{ID: "goblin", Conditions: []json.RawMessage{
-		trait, s.blob(conditions.NewDodgingCondition("goblin")),
+		trait, s.blob(newDodging("goblin")),
 		s.blob(conditions.NewOpportunityAttackCondition("goblin")),
 	}}}
 
@@ -75,7 +75,7 @@ func (s *ConditionSeamSuite) TestConditionSeamReportsSheets() {
 		}},
 		"goblin": {Conditions: []encounter.ConditionKey{
 			{ConditionRef: "dnd5e:monster_traits:vulnerability"},
-			{ConditionRef: refs.Conditions.Dodging().String()},
+			{ConditionRef: refs.Conditions.Dodging().String(), SourceID: "goblin"},
 			{ConditionRef: refs.Conditions.OpportunityAttack().String()},
 		}},
 		"door":      nil,
