@@ -149,32 +149,34 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="802" y="152">action.weapon_pool</text><text class="ft" x="952" y="152">effects.FactWeaponPool</text>
 <line class="sep" x1="790" y1="158" x2="1300" y2="158"/>
 <text class="fn" x="802" y="172">action.opportunity</text><text class="ft" x="952" y="172">effects.FactOpportunity</text>
-<rect class="bx note" x="790" y="230" width="510" height="296" rx="6"/>
+<rect class="bx note" x="790" y="230" width="510" height="316" rx="6"/>
 <path class="hd h2" d="M790 258 V236 a6 6 0 0 1 6 -6 H1294 a6 6 0 0 1 6 6 V258 Z"/>
 <text class="ttl note" x="802" y="249">Not offered to a When; read by hand-written rules</text>
-<text class="fn" x="802" y="272">Advantage</text><text class="ft" x="927" y="272">sneak attack</text>
+<text class="fn" x="802" y="272">Roll</text><text class="ft" x="927" y="272">attack roll rules: attackRollRule, isAttackRoll</text>
 <line class="sep" x1="790" y1="278" x2="1300" y2="278"/>
-<text class="fn" x="802" y="292">AbilityModifier</text><text class="ft" x="927" y="292">two-weapon fighting</text>
+<text class="fn" x="802" y="292">Advantage</text><text class="ft" x="927" y="292">sneak attack</text>
 <line class="sep" x1="790" y1="298" x2="1300" y2="298"/>
-<text class="fn" x="802" y="312">Weapon</text><text class="ft" x="927" y="312">dueling, great weapon, martial arts, shillelagh</text>
+<text class="fn" x="802" y="312">AbilityModifier</text><text class="ft" x="927" y="312">two-weapon fighting</text>
 <line class="sep" x1="790" y1="318" x2="1300" y2="318"/>
-<text class="fn" x="802" y="332">WeaponSlot</text><text class="ft" x="927" y="332">shillelagh</text>
+<text class="fn" x="802" y="332">Weapon</text><text class="ft" x="927" y="332">dueling, great weapon, martial arts, shillelagh</text>
 <line class="sep" x1="790" y1="338" x2="1300" y2="338"/>
-<text class="fn" x="802" y="352">Finesse</text><text class="ft" x="927" y="352">sneak attack</text>
+<text class="fn" x="802" y="352">WeaponSlot</text><text class="ft" x="927" y="352">shillelagh</text>
 <line class="sep" x1="790" y1="358" x2="1300" y2="358"/>
-<text class="fn" x="802" y="372">RangedWeapon</text><text class="ft" x="927" y="372">archery, dueling, great weapon, sneak attack</text>
+<text class="fn" x="802" y="372">Finesse</text><text class="ft" x="927" y="372">sneak attack</text>
 <line class="sep" x1="790" y1="378" x2="1300" y2="378"/>
-<text class="fn" x="802" y="392">TwoHanded</text><text class="ft" x="927" y="392">dueling, great weapon</text>
+<text class="fn" x="802" y="392">RangedWeapon</text><text class="ft" x="927" y="392">archery, dueling, great weapon, sneak attack</text>
 <line class="sep" x1="790" y1="398" x2="1300" y2="398"/>
-<text class="fn" x="802" y="412">OffHandWeapon</text><text class="ft" x="927" y="412">dueling</text>
+<text class="fn" x="802" y="412">TwoHanded</text><text class="ft" x="927" y="412">dueling, great weapon</text>
 <line class="sep" x1="790" y1="418" x2="1300" y2="418"/>
-<text class="fn" x="802" y="432">OffHandAttack</text><text class="ft" x="927" y="432">two-weapon fighting</text>
+<text class="fn" x="802" y="432">OffHandWeapon</text><text class="ft" x="927" y="432">dueling</text>
 <line class="sep" x1="790" y1="438" x2="1300" y2="438"/>
-<text class="fn" x="802" y="452">DistanceCells</text><text class="ft" x="927" y="452">prone, protection, pack tactics, sneak attack</text>
+<text class="fn" x="802" y="452">OffHandAttack</text><text class="ft" x="927" y="452">two-weapon fighting</text>
 <line class="sep" x1="790" y1="458" x2="1300" y2="458"/>
-<text class="fn" x="802" y="472">Stance</text><text class="ft" x="927" y="472">pack tactics, sneak attack</text>
+<text class="fn" x="802" y="472">DistanceCells</text><text class="ft" x="927" y="472">prone, protection, pack tactics, sneak attack</text>
 <line class="sep" x1="790" y1="478" x2="1300" y2="478"/>
-<text class="fn" x="802" y="492">Sees</text><text class="ft" x="927" y="492">faerie fire&#39;s held rule</text>
+<text class="fn" x="802" y="492">Stance</text><text class="ft" x="927" y="492">pack tactics, sneak attack</text>
 <line class="sep" x1="790" y1="498" x2="1300" y2="498"/>
-<text class="fn" x="802" y="512">ActorClassLevels</text><text class="ft" x="927" y="512">brutal critical, sneak attack, martial arts</text>
+<text class="fn" x="802" y="512">Sees</text><text class="ft" x="927" y="512">faerie fire&#39;s held rule</text>
+<line class="sep" x1="790" y1="518" x2="1300" y2="518"/>
+<text class="fn" x="802" y="532">ActorClassLevels</text><text class="ft" x="927" y="532">brutal critical, sneak attack, martial arts</text>
 </svg>

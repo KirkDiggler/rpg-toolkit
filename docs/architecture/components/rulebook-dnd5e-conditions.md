@@ -2,7 +2,7 @@
 name: rulebooks/dnd5e conditions
 description: How a condition is written, where it hooks into the rulebook's rolls, what a roll carries that a condition can read, and every condition in the registry
 updated: 2026-12-17
-confidence: drawings read from Go declarations; behavior is cited in the proof tables
+confidence: two drawings read their boxes from Go declarations, the third is notes; behavior is cited in the proof tables
 ---
 
 # Conditions
@@ -11,29 +11,32 @@ confidence: drawings read from Go declarations; behavior is cited in the proof t
 
 A **condition** is anything a creature's sheet holds that changes its rolls or its turn: Dodging, Blessed, a fighting style, a monster trait. The package keeps one **registry**, a list with one entry per condition type, and every read of a condition goes through it.
 
+A few words recur. A **part** is one piece of behavior, such as disadvantage on attack rolls or an ending at a rest. A **site status** is a status an author writes in a site's content; it compiles to parts and lands on a sheet as an **authored record**. A **state machine** runs a **recipe**: its named states, and the moves between them when a **beat**, a named event such as a rest or a turn end, arrives. A **chain** is a topic the rulebook publishes with a staged list that each subscriber may add a step to, for a roll, a value such as Armor Class, or a step of movement. A part's **guard** is its `When`: a test on a roll's facts that decides whether the part applies.
+
 ## What this is for
 
 KirkDiggler, 17 December 2026:
 
 > We have been creating architecture docs for future us to benefit from. The rough edges you see could be better if we understood the architecture better.
 
-- **Holds:** Each drawing on this page is drawn from the code's own declarations, and the draw tool's test fails when a drawn field or a cited test changes.
+- **Holds:** Two of the three drawings read their boxes from the code's own declarations, so the draw tool fails when a drawn field changes; the hooks drawing is notes only, and the tool checks only that its committed picture matches its Go source. The tool's check also fails when a cited test is gone.
 - **Falls short:** The drawings show shapes; what each hand-written condition does is read from its own file, and the table at the end of this page is checked by hand, not by a test.
 
 > our want is to be able to have most classes effects level 1-3 implemented. We made the conditions so we can learn the basics. What we have now is the first iteration ... I suspect we implemented some things that could use another revision to smooth them out. Through the examples I am hoping to flesh out a good, flexible, composable, extensible package.
 
-- **Holds:** Four entries are composed: Blessed, Baned and Poisoned are lists of the same parts a site's status uses, and Raging is a recipe for the same state machine those parts run on.
+- **Holds:** Four entries are built from parts rather than by hand: Blessed, Baned and Poisoned are lists of the same parts a site's status uses, and Raging is a recipe for the same state machine those parts run on.
 - **Falls short:** Thirty-seven entries are written by hand as their own Go types, and thirty-five of them subscribe themselves to what they change. The part kinds attach to five of the rulebook's twelve chains, and a part's guard can read four of the fourteen facts a roll carries about its action.
 
-<details><summary>Proof: 7 claims</summary>
+<details><summary>Proof: 8 claims</summary>
 
 | Claim | Proof |
 |---|---|
-| Each drawing is drawn from Go declarations, and the module's test fails when a committed drawing differs from the code. | `docs/architecture/draw/source.go:typeRef.read`; `TestCommittedDrawings` |
+| The three-ways and roll drawings draw type boxes, whose rows the tool reads from the declarations; the hooks drawing has only note boxes. | `docs/architecture/draw/three_ways_a_condition_is_written.go`, `what_a_roll_carries.go` (their `typeRef` boxes); `where_a_condition_hooks_in.go` (four `noteBox`es); `docs/architecture/draw/figure.go:box.resolve` |
+| A drawn field that no longer exists, or a committed drawing that differs from its Go source, fails the module's test. | `docs/architecture/draw/source.go:typeRef.lookup`; `TestCommittedDrawings` |
 | The draw tool's check fails when a test named in a proof row no longer exists. | `docs/architecture/draw/proof.go:checkProofs` |
 | No test checks the conditions table on this page. | believed |
 | Blessed, Baned and Poisoned are named lists of parts; Raging is a recipe for the machine. | `conditions/blessed.go:blessedDescriptor`; `baned.go:banedDescriptor`; `poisoned.go:poisonedDescriptor`; `raging_definition.go:ragingDescriptor`, `ragingRecipe` |
-| Thirty-seven entries are written by hand; all but Martial Arts and Nimble Escape subscribe in their own `Apply`. | `conditions/registry.go:descriptors` (42 entries, less the four composed and the generic linked entry); each type's `Apply`; `martial_arts.go:MartialArtsCondition.Apply`; `trait_nimble_escape.go:nimbleEscapeCondition.Apply` |
+| Thirty-seven entries are written by hand; all but Martial Arts and Nimble Escape subscribe in their own `Apply`. | `conditions/registry.go:descriptors` (42 entries, less the four built from parts and the generic linked entry); each type's `Apply`; `martial_arts.go:MartialArtsCondition.Apply`; `trait_nimble_escape.go:nimbleEscapeCondition.Apply` |
 | The part kinds attach to five of the twelve chains. | `effects/attach.go:attachDamage`, `attachResistance`, `attachSaveAdvantage`, `attachCheckAdvantage`; `effects/attack_advantage.go:attachAttackAdvantage` |
 | A part's guard can read four of the fourteen action facts. | `effects/vocabulary.go:machineVocabulary`, `FactMelee`, `FactWeaponPool`, `FactAbility`, `FactOpportunity`; `contributions/frame.go:ActionFacts` |
 
@@ -52,11 +55,13 @@ KirkDiggler, 17 December 2026:
 
 The way is chosen by the entry's fields. An entry with a `composition` is a recipe; one that is `linked` and carries `linkedParts` is a list of parts; the one `linked` entry with no parts is the generic carrier every site status lands as. Every other entry names a Go type through its `load`, and that type does all of its own work.
 
-<details><summary>Proof: 16 claims</summary>
+A saved condition is read back through its entry's `load`; a condition made from a ref goes through its entry's `create`, and an entry with no `create` cannot be made from a ref. A named list of parts is only ever a receiver's record: its parts change the receiver, and it links to a separate record, its keeper's, that carries the giving's endings.
+
+<details><summary>Proof: 18 claims</summary>
 
 | Claim | Proof |
 |---|---|
-| The registry is one list of descriptors keyed by ref; every read goes through `lookup`. | `conditions/registry.go:descriptors`, `registry`, `lookup`; `TestNewRegistryRefusesAMalformedList` |
+| The registry is one list of descriptors keyed by ref; every read by ref goes through `lookup`, and the list readers range the keyed map. | `conditions/registry.go:descriptors`, `registry`, `lookup`, `RegisteredRefs`, `bearingRefs`, `StatusNames`; `TestNewRegistryRefusesAMalformedList` |
 | An entry with a composition is a recipe; only Raging has one. | `conditions/composed_data.go:composedDescriptor`; `raging_definition.go:ragingDescriptor` |
 | Blessed, Baned and Poisoned are linked entries with fixed parts. | `conditions/named_linked.go:namedLinkedDescriptor`; `blessed.go`, `baned.go`, `poisoned.go` |
 | The linked entry with no parts is the generic carrier a site status lands as. | `conditions/linked_condition.go:linkedDescriptor`; `conditions/registry.go:StatusNames` |
@@ -67,7 +72,9 @@ The way is chosen by the entry's fields. An entry with a `composition` is a reci
 | Dodging answers for attacks against its holder through its entry's `heldRule`. | `conditions/dodging.go:dodgingDescriptor`, `onAttackChain`; `target_held.go:newDodgingHeldRule` |
 | A hand-written type saves its own data shape through `ToJSON` and `loadJSON`. | `conditions/dodging.go:DodgingConditionData`, `ToJSON`, `loadJSON`; `(*DodgingConditionTestSuite).TestToJSON` |
 | A list of parts saves as `LinkedConditionData`, whose bindings carry the parts. | `conditions/linked_data.go:LinkedConditionData`, `LinkedBindings` |
-| A saved list whose parts differ from the entry's fixed list is refused on load. | `conditions/named_linked.go:namedLinkedDescriptor` (load), `sameLinkedParts` |
+| A saved list whose parts differ from the entry's fixed list is refused on load. | `conditions/named_linked.go:namedLinkedDescriptor` (load), `sameLinkedParts`; `(*linkedDataSuite).TestNamedBlessAndBaneCreateOnlyCurrentLinkedData` |
+| A condition made from a ref goes through its entry's `create`; a saved one through `load`; an entry with no `create` is refused. | `conditions/factory.go:CreateFromRef`; `conditions/loader.go:LoadJSON`; `conditions/descriptor.go:descriptor` (`create`, `load`); `TestATypeWithNoCreateIsNotCreatable` |
+| A named list of parts is created and loaded only as a receiver's record, linked to a keeper's record that is not itself. | `conditions/named_linked.go:namedLinkedDescriptor` (create and load require `LinkedRecipient`); `conditions/linked_data.go:validateLinkedData`; `(*linkedDataSuite).TestNamedBlessAndBaneCreateOnlyCurrentLinkedData` |
 | A recipe binds to a `boundComposition` that holds a machine `Recipe`, and saves as `ComposedData` with a runtime. | `conditions/composed_data.go:compositionDefinition`, `boundComposition`, `ComposedData`; `raging_definition.go:bindRaging` |
 | A recipe save with no runtime, a changed bag or a state its recipe does not allow is refused. | `(*composedRagingSuite).TestStrictRestorePreservesProgressAndRefusesOldOrIncompleteState`; `conditions/composed_data.go:validateRestoredRuntime` |
 | Only a linked record's description is built from its parts; other conditions return their entry's display. | `conditions/linked_info.go:DescribeCondition`, `LinkedCondition.sayParts` |
@@ -79,17 +86,17 @@ The way is chosen by the entry's fields. An entry with a `composition` is a reci
 
 ![The rulebook declares twelve chains a condition can add to and five stages to add at; the part kinds reach five of the chains, and hand-written conditions subscribe to chains and topics themselves.](../drawings/where-a-condition-hooks-in.svg)
 
-**Key.** Gold dashed lines show which chain a part kind attaches to. A **chain** is a topic whose subscribers each add a step to the roll being worked out; a **stage** is the point in that roll where a step runs, from base to final. Each chain row says the stage the part kinds use and how many hand-written entries subscribe to it; the topic rows count the hand-written entries that wait for each topic. All four boxes are notes: the chains are variables, the stage constants are typed by `chain.Stage` from another package, and the part kinds are typed by a name declared in `mechanics/effects`, so the draw tool cannot read any of them as a constants box.
+**Key.** Gold dashed lines show which chain a part kind attaches to. A **stage** is the point in a chain's staged list where a step runs, from base to final; the subscribers to `PostAttackRollChain` add no step and only look. Each chain row says the stage the part kinds use and how many hand-written entries subscribe to it; the topic rows count the hand-written entries that wait for each topic. All four boxes are notes: the chains are variables, the stage constants are typed by `chain.Stage` from another package, and the part kinds are typed by a name declared in `mechanics/effects`, so the draw tool cannot read any of them as a constants box.
 
-1. No part kind attaches to these six chains. `PostHitChain` has no condition subscriber at all.
-2. A part adds attack advantage at `StageFeatures`; a hand-written condition adds its attack advantage or disadvantage at `StageConditions`.
-3. The comment on `PostAttackRollChain` says a Shield spell condition subscribes to it. No registered condition does, and no part kind attaches to it; its only subscriber in a condition is the part machine's `attack_attempt` beat, which Raging's recipe waits for.
+1. No part kind attaches to these six chains. No condition of any way subscribes to `PostHitChain`.
+2. The same kind of change is added at two stages. A part adds attack advantage at features. Among hand-written conditions, Reckless Attack on its holder's own attack, Pack Tactics and Protection add attack advantage or disadvantage at features; the shared helper for held rules and own-attack modes, Helped, True Strike and Vicious Mockery add it at conditions. On damage, Brutal Critical, Dueling, Great Weapon Fighting, Two-Weapon Fighting and Sneak Attack add at features and Divine Favor at conditions; on Armor Class, Defense and Unarmored Defense add at features and Shield of Faith at conditions.
+3. The comment on `PostAttackRollChain` says a Shield spell condition subscribes to it; no registered entry is one. No part kind attaches to it and no hand-written condition subscribes to it. The part machine's `attack_attempt` beat waits on it, and Raging's recipe and the `combat_activity` part kind use that beat.
 
-A part is given what a hand-written condition does for itself. A part's kind subscribes it, checks that the event is about its holder, and hands back a detach to unsubscribe it; an ending is a part of its own. A hand-written condition subscribes in `Apply` and keeps each subscription id, unsubscribes them in `Remove`, checks the holder in each handler, chooses its own stage, and publishes its own removal with its own reason. Twenty of the thirty-seven end at a rest: sixteen through the shared helper `subscribeRemoveOnRest` and four by subscribing to `RestTopic` themselves.
+A part is given what a hand-written condition does for itself. A part's kind subscribes it, checks that the event is about its holder, and hands back a detach to unsubscribe it; an ending is a part of its own. A hand-written condition subscribes in `Apply` and keeps each subscription id, unsubscribes them in `Remove`, checks the holder in each handler, chooses its own stage, and publishes its own removal with its own reason. Twenty of the thirty-seven end at a rest: sixteen through the shared helper `subscribeRemoveOnRest` and four by subscribing to `RestTopic` themselves. The helper has a switch, `LongRestOnly`, to end only on a long rest; no condition sets it.
 
 `roll_modifier`, the kind Blessed and Baned use, attaches to no chain: the sheet's roll asks the held conditions for their dice. `end_on_save` and `concentration` wait for topics, not chains.
 
-<details><summary>Proof: 19 claims</summary>
+<details><summary>Proof: 24 claims</summary>
 
 | Claim | Proof |
 |---|---|
@@ -102,16 +109,21 @@ A part is given what a hand-written condition does for itself. A part's kind sub
 | `roll_modifier` attaches to no chain; the sheet asks held conditions for their dice. | `effects/roll_modifier.go:KindRollModifier`; `character/character.go:Character.DescribeRollContributions`; `conditions/roll_selection.go` |
 | `end_on_save` and `concentration` subscribe to topics. | `effects/end_on_save_part.go:attachEndOnSave`; `effects/concentration_part.go:attachConcentration` |
 | No part kind attaches to the AC, movement, three offer, post-attack-roll or post-hit chains. | `effects/kinds.go:kindTable`; the attach functions in `effects/attach.go`, `attack_advantage.go`, `end_on_save_part.go`, `concentration_part.go` |
-| No registered condition subscribes to `PostHitChain` or `PostAttackRollChain`. | the `Apply` of each entry in `conditions/registry.go:descriptors` |
+| No hand-written condition subscribes to `PostHitChain` or `PostAttackRollChain`; no condition of any way subscribes to `PostHitChain`, whose only subscriber is Wrath of the Storm. | the `Apply` of each entry in `conditions/registry.go:descriptors`; `features/wrath_of_the_storm.go` (its `PostHitChain` subscription) |
+| The `attack_attempt` beat subscribes to `PostAttackRollChain`; Raging's recipe and the `combat_activity` kind use it. | `effects/vocabulary.go:machineVocabulary` (`BeatAttackAttempt`); `conditions/raging_definition.go:ragingRecipe` (trackers); `effects/activity_part.go` (trackers) |
 | The `PostAttackRollChain` comment names a Shield spell condition as its subscriber; its only subscriber besides resolution's publisher is the `attack_attempt` beat. | `events/events.go:PostAttackRollChain` (comment); `effects/vocabulary.go:machineVocabulary` (`BeatAttackAttempt`) |
-| A hand-written attack advantage or disadvantage is added at `StageConditions`. | `conditions/target_held.go:applyAttackMode` |
+| Reckless Attack (own attack), Pack Tactics and Protection add attack advantage or disadvantage at `StageFeatures`. | `conditions/reckless_attack.go:179`; `trait_pack_tactics.go:153`; `fighting_style_protection.go:239` |
+| The held-rule and own-attack helper, Helped, True Strike and Vicious Mockery add attack advantage or disadvantage at `StageConditions`; Reckless Attack's against-holder branch goes through the helper. | `conditions/target_held.go:454` (`applyAttackMode`); `helped.go:197`; `true_strike.go:240`; `vicious_mockery.go:230`; `reckless_attack.go:188` |
+| Brutal Critical, Dueling, Great Weapon Fighting, Two-Weapon Fighting and Sneak Attack add damage at `StageFeatures`; Divine Favor at `StageConditions`. | `conditions/brutal_critical.go:305`; `fighting_style_dueling.go:157`; `fighting_style_great_weapon_fighting.go:227`; `fighting_style_two_weapon_fighting.go:158`; `sneak_attack.go:277`; `divine_favor.go:282` |
+| Defense and Unarmored Defense change Armor Class at `StageFeatures`; Shield of Faith at `StageConditions`. | `conditions/fighting_style_defense.go:142`; `unarmored_defense.go:224`; `shield_of_faith.go:194` |
 | The hand-written subscriber counts per chain are 13, 1, 0, 6, 3, 3, 2, 2, 2, 1, 0 and 0, in the drawing's order. | the `Apply` of each entry in `conditions/registry.go:descriptors`; the conditions table below |
 | The hand-written topic counts are 3, 8, 8, 5 plus 16, 3 and 1, in the drawing's order. | the `Apply` of each entry in `conditions/registry.go:descriptors`; `conditions/rest.go:subscribeRemoveOnRest` |
 | A part's attach checks the holder and returns a detach that unsubscribes it. | `effects/attach.go:attachDamage`, `detachSubscription` |
 | A hand-written condition subscribes in `Apply`, keeps its ids, and unsubscribes in `Remove`; Martial Arts and Nimble Escape subscribe to nothing. | `conditions/dodging.go:DodgingCondition.Apply`, `Remove`; `martial_arts.go:MartialArtsCondition.Apply`; `trait_nimble_escape.go:nimbleEscapeCondition.Apply` |
 | A hand-written condition publishes its own removal with its own reason. | `conditions/dodging.go:onTurnStart`; `conditions/rest.go:subscribeRemoveOnRest` |
-| Sixteen entries end at a rest through `subscribeRemoveOnRest`, four through their own `RestTopic` subscription; Sneak Attack's own rest subscription resets a use and does not end it. | `conditions/rest.go:subscribeRemoveOnRest`; `shillelagh.go`, `inspired.go`, `sanctuary_immune.go`, `guiding_bolt.go` (`Apply`); `sneak_attack.go:onRest`; `TestLongRestRegistryBehavior` |
+| Sixteen entries end at a rest through `subscribeRemoveOnRest`, four through their own `RestTopic` subscription; Sneak Attack's own rest subscription clears a spent use on a long rest only and does not end it. | `conditions/rest.go:subscribeRemoveOnRest`; `shillelagh.go`, `inspired.go`, `sanctuary_immune.go`, `guiding_bolt.go` (`Apply`); `sneak_attack.go:onRest`; `TestLongRestRegistryBehavior` |
 | A short rest ends each entry whose long-rest removal gives the reason `rest`, and leaves every other entry held. | `TestShortRestRegistryBehavior` |
+| The rest helper has a `LongRestOnly` switch and no condition sets it. | `conditions/rest.go:subscribeRemoveOnRestInput`, `subscribeRemoveOnRest`; every `subscribeRemoveOnRest` call in `conditions/` |
 
 </details>
 
@@ -119,7 +131,7 @@ A part is given what a hand-written condition does for itself. A part's kind sub
 
 ![A roll carries one contributions.Frame; a part's When reads four of its action facts through the rulebook's vocabulary, and hand-written rules read most of the others directly.](../drawings/what-a-roll-carries.svg)
 
-**Key.** Slate lines leave a field that holds the shape at the other end. Gold dashed lines show an action fact the rulebook's **vocabulary**, its list of named facts a part's guard can test, reads for a part. A part's **guard** is its `When`: a test on the roll's facts that decides whether the part applies. A `Fact` is a value that is either known or unknown.
+**Key.** Slate lines leave a field that holds the shape at the other end. Gold dashed lines show an action fact the rulebook's **vocabulary**, its list of named facts a part's guard can test, reads for a part. A `Fact` is a value that is either known or unknown.
 
 1. These nine action facts are carried and not offered to a part's guard. The note on the right names the hand-written rules that read each.
 2. The three facts between two members are not offered to a part's guard either.
@@ -127,7 +139,7 @@ A part is given what a hand-written condition does for itself. A part's kind sub
 
 `Roll`, `Target` and `Held` are not offered to a guard, but a kind's own code reads them: a part names the roll it changes in its parameters, and a part on attacks against its holder checks the target and what the target holds.
 
-<details><summary>Proof: 13 claims</summary>
+<details><summary>Proof: 14 claims</summary>
 
 | Claim | Proof |
 |---|---|
@@ -137,6 +149,7 @@ A part is given what a hand-written condition does for itself. A part's kind sub
 | The vocabulary offers four action facts: ability, melee, weapon pool and opportunity. | `effects/vocabulary.go:machineVocabulary`, `FactAbility`, `FactMelee`, `FactWeaponPool`, `FactOpportunity`; `TestRulebookEffectVocabulary` |
 | The vocabulary's other facts are about givings, lapses and an application's members, not the roll. | `effects/vocabulary.go:machineVocabulary` |
 | An attack advantage part's guard may name the four action facts; a save or check part's guard only the ability; a damage part's guard ability, melee and weapon pool. | `effects/attack_advantage.go:advantageFacts`; `effects/payload_parts.go:damagePartOutput`, `advantagePartOutput` |
+| Hand-written attack rules read `Roll` through `attackRollRule` and `isAttackRoll`. | `conditions/attack_roll_rule.go:attackRollRule.AssessAction`; `conditions/weapon_effect_rules.go:isAttackRoll` and its callers; `target_held.go:heldRule.AssessAction` |
 | Sneak Attack reads advantage, finesse, ranged weapon, distance, stance and class levels. | `conditions/sneak_attack.go` (its rule) |
 | Two-Weapon Fighting reads the off-hand attack and the ability modifier. | `conditions/weapon_effect_rules.go:twoWeaponFightingRule.AssessAction` |
 | Dueling and Great Weapon Fighting read the weapon, its grip and whether it is ranged; Dueling reads the other hand. | `conditions/weapon_effect_rules.go:duelingRule.AssessAction`, `greatWeaponFightingRule.AssessAction`, `frameMeleeWeapon`, `frameWeaponID` |
@@ -149,7 +162,7 @@ A part is given what a hand-written condition does for itself. A part's kind sub
 
 ## Every condition, and how it is written
 
-Each row is read from its file: the entry, the `Apply` that subscribes, and the handlers that end it. **Hooks** lists what the condition subscribes to, chains first; a list of parts and a recipe hook through their kinds and beats. **Ends by itself** lists the reasons it publishes when it removes itself; "none" means only whoever gave it removes it. A rest ending is proven for every entry by `TestLongRestRegistryBehavior`.
+Each row is read from its file: the entry, the `Apply` that subscribes, and the handlers that end it. **Hooks** lists what the condition subscribes to, chains first; a list of parts and a recipe hook through their kinds and beats. **Ends by itself** lists the reasons it publishes when it removes itself; "none" means only whoever gave it removes it. Every entry's rest outcome is pinned by one test table, cited below.
 
 <!-- check-proof -->
 | Entry | File | Way | Hooks | Ends by itself |
@@ -167,7 +180,7 @@ Each row is read from its file: the entry, the `Apply` that subscribes, and the 
 | `improvedCriticalDescriptor` | `improved_critical.go` | by hand | `AttackChain` | none |
 | `recklessAttackDescriptor` | `reckless_attack.go` | by hand | `AttackChain`, `TurnStartTopic`, rest helper | `turn_start`, `rest` |
 | `martialArtsDescriptor` | `martial_arts.go` | by hand | nothing; an attack override | none |
-| `sneakAttackDescriptor` | `sneak_attack.go` | by hand | `DamageChain`, `TurnEndTopic`, `RestTopic` | none; the topics reset its once-a-turn use |
+| `sneakAttackDescriptor` | `sneak_attack.go` | by hand | `DamageChain`, `TurnEndTopic`, `RestTopic` | none; a turn end or a long rest clears a spent once-a-turn use |
 | `disengagingDescriptor` | `disengaging.go` | by hand | `MovementChain`, `TurnEndTopic`, rest helper | `turn_end`, `rest` |
 | `dodgingDescriptor` | `dodging.go` | by hand | `AttackChain`, `SavingThrowChain`, `TurnStartTopic`, rest helper | `turn_start`, `rest` |
 | `proneDescriptor` | `prone.go` | by hand | `AttackChain`, rest helper | `rest` |

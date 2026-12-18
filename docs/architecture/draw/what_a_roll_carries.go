@@ -42,6 +42,7 @@ func whatARollCarries() figure {
 		{name: "action.opportunity", value: "effects.FactOpportunity"},
 	}}
 	direct := box{kind: noteBox, title: "Not offered to a When; read by hand-written rules", layer: 2, x: 790, y: 230, w: 510, nameWidth: 125, rows: []row{
+		{name: rollField, value: "attack roll rules: attackRollRule, isAttackRoll"},
 		{name: "Advantage", value: "sneak attack"},
 		{name: abilityModifierField, value: "two-weapon fighting"},
 		{name: "Weapon", value: "dueling, great weapon, martial arts, shillelagh"},
