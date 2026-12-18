@@ -137,7 +137,18 @@ func (s *targetHeldSuite) TestHeldRuleDoesNotApplyToASavingThrow() {
 	s.Equal("Faerie Fire affects only attack rolls", answer.Decision.Reason)
 }
 
-func (s *targetHeldSuite) TestGuidingBoltDodgingHiddenHeldRules() {
+// Dodging's held rule is made from its part, which applies at the roll
+// through its own attachment, so its answer names no attack mode.
+func (s *targetHeldSuite) TestDodgingHeldRuleAnswersFromItsPart() {
+	held := contributions.HeldCondition{Ref: refs.Conditions.Dodging().String(), SourceID: "gob"}
+	answer := s.heldAnswer(held.Ref, held, gobFrame(held))
+	s.Equal(contributions.Applies, answer.Decision.Applicability)
+	s.Equal("The target is dodging", answer.Decision.Reason)
+	s.Equal("Disadvantage on the attack roll", answer.Benefit)
+	s.Empty(answer.AttackMode)
+}
+
+func (s *targetHeldSuite) TestGuidingBoltHiddenHeldRules() {
 	for name, tc := range map[string]struct {
 		held    contributions.HeldCondition
 		reason  string
@@ -145,7 +156,6 @@ func (s *targetHeldSuite) TestGuidingBoltDodgingHiddenHeldRules() {
 		mode    contributions.AttackMode
 	}{
 		"guiding bolt": {gbHeld, "The target is lit by Guiding Bolt", "Advantage on the attack roll", contributions.AttackAdvantage},
-		"dodging":      {dodgingHeld, "The target is dodging", "Disadvantage on the attack roll", contributions.AttackDisadvantage},
 		"hidden":       {hiddenHeld, "The target is hidden", "Disadvantage on the attack roll", contributions.AttackDisadvantage},
 	} {
 		s.Run(name, func() {
@@ -460,14 +470,15 @@ func (s *targetHeldSuite) heldHandlers() map[string]dnd5eEvents.ConditionBehavio
 	return map[string]dnd5eEvents.ConditionBehavior{
 		"faerie fire":   ff,
 		"guiding bolt":  gb,
-		"dodging":       NewDodgingCondition("gob"),
 		"prone target":  NewProneCondition("gob"),
 		"hidden target": NewHiddenCondition("gob"),
 	}
 }
 
 func (s *targetHeldSuite) TestHeldHandlersRejectZeroFrame() {
-	for name, condition := range s.heldHandlers() {
+	handlers := s.heldHandlers()
+	handlers["dodging"] = mustDodging("gob") // its part answers at the roll; it has no handler's held rule
+	for name, condition := range handlers {
 		s.Run(name, func() {
 			bus := events.NewEventBus()
 			s.Require().NoError(condition.Apply(context.Background(), bus))

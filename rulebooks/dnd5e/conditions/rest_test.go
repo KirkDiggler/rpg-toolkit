@@ -22,6 +22,14 @@ const restTestMemberID = "member-1"
 type temporaryConditionTestCase struct {
 	newCondition func() dnd5eEvents.ConditionBehavior
 	expectedRef  *core.Ref
+	// expectedSourceID and expectedApplicationID are what the removal names
+	// besides the member and ref: empty for a hand-written condition.
+	expectedSourceID      string
+	expectedApplicationID string
+	// endsByItsParts is a list of parts, which ends by its own part and
+	// detaches whether or not the removal it publishes is taken, unlike a
+	// hand-written condition's rest subscription.
+	endsByItsParts bool
 }
 
 func temporaryConditionTestCases() map[string]temporaryConditionTestCase {
@@ -34,9 +42,12 @@ func temporaryConditionTestCases() map[string]temporaryConditionTestCase {
 		},
 		"Dodging": {
 			newCondition: func() dnd5eEvents.ConditionBehavior {
-				return NewDodgingCondition(restTestMemberID)
+				return mustDodging(restTestMemberID)
 			},
-			expectedRef: refs.Conditions.Dodging(),
+			expectedRef:           refs.Conditions.Dodging(),
+			expectedSourceID:      restTestMemberID,
+			expectedApplicationID: restTestMemberID + "-dodge",
+			endsByItsParts:        true,
 		},
 		"Disengaging": {
 			newCondition: func() dnd5eEvents.ConditionBehavior {
@@ -94,9 +105,11 @@ func TestTemporaryConditionsEndOnRest(t *testing.T) {
 				CharacterID: restTestMemberID,
 			}))
 			firstRemoval := []dnd5eEvents.ConditionRemovedEvent{{
-				MemberID:     restTestMemberID,
-				ConditionRef: testCase.expectedRef.String(),
-				Reason:       "rest",
+				MemberID:      restTestMemberID,
+				ConditionRef:  testCase.expectedRef.String(),
+				SourceID:      testCase.expectedSourceID,
+				ApplicationID: testCase.expectedApplicationID,
+				Reason:        "rest",
 			}}
 			require.Equal(t, firstRemoval, removed)
 			require.False(t, condition.IsApplied(), "the owner's rest must remove the condition's subscriptions")
@@ -147,6 +160,9 @@ var errConditionRemovalRefused = errors.New("condition removal publication refus
 
 func TestTemporaryConditionLongRestKeepsSubscriptionsWhenRemovalPublicationFails(t *testing.T) {
 	for name, testCase := range temporaryConditionTestCases() {
+		if testCase.endsByItsParts {
+			continue // see endsByItsParts; the next test says what such a condition does
+		}
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
 			bus := events.NewEventBus()
@@ -167,6 +183,35 @@ func TestTemporaryConditionLongRestKeepsSubscriptionsWhenRemovalPublicationFails
 			require.True(t, condition.IsApplied(), "failed removal publication must leave the condition applied")
 
 			require.NoError(t, condition.Remove(ctx, bus))
+		})
+	}
+}
+
+// A condition that ends by its parts (Dodging) ends its part at the rest and
+// publishes the removal; a refused publication is returned, and the record no
+// longer attaches. The interaction that refused it fails with that
+// error, so nothing is saved from it.
+func TestAConditionEndedByItsPartsReturnsARefusedRemoval(t *testing.T) {
+	for name, testCase := range temporaryConditionTestCases() {
+		if !testCase.endsByItsParts {
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			bus := events.NewEventBus()
+			condition := testCase.newCondition()
+			_, err := dnd5eEvents.ConditionRemovedTopic.On(bus).Subscribe(ctx,
+				func(_ context.Context, _ dnd5eEvents.ConditionRemovedEvent) error {
+					return errConditionRemovalRefused
+				})
+			require.NoError(t, err)
+			require.NoError(t, condition.Apply(ctx, bus))
+			err = dnd5eEvents.RestTopic.On(bus).Publish(ctx, dnd5eEvents.RestEvent{
+				RestType:    coreResources.ResetLongRest,
+				CharacterID: restTestMemberID,
+			})
+			require.ErrorIs(t, err, errConditionRemovalRefused)
+			require.False(t, condition.IsApplied())
 		})
 	}
 }

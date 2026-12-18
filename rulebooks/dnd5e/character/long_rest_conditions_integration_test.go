@@ -155,10 +155,7 @@ var attachedLongRestCases = []attachedLongRestCase{
 	{
 		expectedRef: refs.Conditions.Dodging(),
 		outcome:     attachedLongRestRemove,
-		persisted: json.RawMessage(`{
-			"ref":{"module":"dnd5e","type":"conditions","id":"dodging"},
-			"member_id":"condition-rest-member"
-		}`),
+		persisted:   dodgingPersistedForTest("condition-rest-member"),
 	},
 	{
 		expectedRef: refs.Conditions.Prone(),

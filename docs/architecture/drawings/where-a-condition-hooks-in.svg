@@ -96,9 +96,9 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="bx note" x="560" y="70" width="670" height="276" rx="6"/>
 <path class="hd h4" d="M560 98 V76 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V98 Z"/>
 <text class="ttl note" x="572" y="89">The twelve chains</text>
-<text class="fn" x="572" y="112">events.AttackChain</text><text class="ft" x="807" y="112">parts at features; by hand: 13</text>
+<text class="fn" x="572" y="112">events.AttackChain</text><text class="ft" x="807" y="112">parts at features; by hand: 12</text>
 <line class="sep" x1="560" y1="118" x2="1230" y2="118"/>
-<text class="fn" x="572" y="132">events.SavingThrowChain</text><text class="ft" x="807" y="132">parts at conditions; by hand: 1</text>
+<text class="fn" x="572" y="132">events.SavingThrowChain</text><text class="ft" x="807" y="132">parts at conditions; by hand: 0</text>
 <line class="sep" x1="560" y1="138" x2="1230" y2="138"/>
 <text class="fn" x="572" y="152">events.AbilityCheckChain</text><text class="ft" x="807" y="152">parts at conditions; by hand: 0</text>
 <line class="sep" x1="560" y1="158" x2="1230" y2="158"/>
@@ -129,13 +129,13 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="bx note" x="560" y="380" width="670" height="156" rx="6"/>
 <path class="hd h4" d="M560 408 V386 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V408 Z"/>
 <text class="ttl note" x="572" y="399">Topics a hand-written condition waits for</text>
-<text class="fn" x="572" y="422">events.TurnStartTopic</text><text class="ft" x="807" y="422">by hand: 3</text>
+<text class="fn" x="572" y="422">events.TurnStartTopic</text><text class="ft" x="807" y="422">by hand: 2</text>
 <line class="sep" x1="560" y1="428" x2="1230" y2="428"/>
 <text class="fn" x="572" y="442">events.TurnEndTopic</text><text class="ft" x="807" y="442">by hand: 8</text>
 <line class="sep" x1="560" y1="448" x2="1230" y2="448"/>
 <text class="fn" x="572" y="462">events.CombatEndTopic</text><text class="ft" x="807" y="462">by hand: 8</text>
 <line class="sep" x1="560" y1="468" x2="1230" y2="468"/>
-<text class="fn" x="572" y="482">events.RestTopic</text><text class="ft" x="807" y="482">by hand: 5 itself, 16 by subscribeRemoveOnRest</text>
+<text class="fn" x="572" y="482">events.RestTopic</text><text class="ft" x="807" y="482">by hand: 5 itself, 15 by subscribeRemoveOnRest</text>
 <line class="sep" x1="560" y1="488" x2="1230" y2="488"/>
 <text class="fn" x="572" y="502">events.OfferTakenTopic</text><text class="ft" x="807" y="502">by hand: 3</text>
 <line class="sep" x1="560" y1="508" x2="1230" y2="508"/>

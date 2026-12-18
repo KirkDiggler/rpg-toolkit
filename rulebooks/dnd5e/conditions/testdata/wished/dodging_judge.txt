@@ -1,0 +1,17 @@
+an attack against the holder: by hand disadvantage, wished disadvantage
+the holder's dex save: by hand advantage, wished advantage
+the holder's str save: by hand nothing, wished nothing
+the holder's own attack: by hand nothing, wished nothing
+an attack by the holder's attacker on a third member: by hand nothing, wished nothing
+told before attacking the holder: by hand [Dodging applies: Disadvantage on the attack roll; because "The target is dodging"], wished [Configured effects depends: The target holds configured effects whose details are not known.; because "Depends on the target's configured effects"] [Configured effects depends: The target holds configured effects whose details are not known.; because "Depends on the target's configured effects"]
+the holder told before its own attack: by hand nothing, wished [Dodging does_not_apply: Advantage on matching saving throws.; because "This effect applies to saving_throw, not outgoing_damage"]
+a self-attack, told against its target: by hand [Dodging applies: Disadvantage on the attack roll; because "The target is dodging"], wished [Configured effects depends: The target holds configured effects whose details are not known.; because "Depends on the target's configured effects"] [Configured effects depends: The target holds configured effects whose details are not known.; because "Depends on the target's configured effects"]
+a self-attack, told to its actor: by hand nothing, wished [Dodging does_not_apply: Advantage on matching saving throws.; because "This effect applies to saving_throw, not outgoing_damage"]
+held: by hand holds dodging true, held by its holder true, wished holds dodging false, held by its holder false true
+the registry's display: by hand "Dodging": "Attack rolls against a dodging creature have disadvantage, and it has advantage on Dexterity saving throws.", wished "Dodging": "Attack rolls against a dodging creature have disadvantage, and it has advantage on Dexterity saving throws."
+saved and loaded while held: by hand holds dodging true, held by its holder true, wished holds dodging false, held by its holder false true
+after loading, an attack against the holder: by hand disadvantage, wished disadvantage
+another member's turn starts: by hand kept, no removal published, wished kept, no removal published
+the holder's turn starts: by hand gone, removed because turn_start, wished gone, removed because turn_start, turn_start
+held after it ends: by hand holds dodging false, held by its holder no records, wished holds dodging false, held by its holder no records
+given again, then the holder rests: by hand gone, removed because rest, wished gone, removed because rest, rest

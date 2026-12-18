@@ -342,7 +342,7 @@ func (s *toldFromPartsSuite) TestADeclaredPartWithNoOutputIsNotAnswered() {
 // should it ever be built outside the registry.
 func (s *toldFromPartsSuite) TestARuleFromPartsWithNoPartAgainstItsHolderRefusesToAnswer() {
 	ref := core.Ref{Module: "dnd5e", Type: "conditions", ID: "test_no_ward"}
-	rule := heldRuleFromParts(ref, "No ward", []dndfx.PartDeclaration{eagerParts[0], untilTurnStart})("B", contributions.HeldCondition{Ref: ref.String(), SourceID: "x"})
+	rule := heldRuleFromParts(ref, "No ward", []dndfx.PartDeclaration{eagerParts[0], untilTurnStart}, "")("B", contributions.HeldCondition{Ref: ref.String(), SourceID: "x"})
 	_, err := rule.AssessAction(&contributions.AssessActionInput{Frame: s.frame("C", "B", contributions.Known(true), false)})
 	s.Require().Error(err)
 	s.Contains(err.Error(), "No ward answers attacks against its holder and has no part against its holder")

@@ -126,15 +126,6 @@ func newRecklessHeldRule(holder string, held contributions.HeldCondition) contri
 	}}
 }
 
-// newDodgingHeldRule: disadvantage on attacks against the dodging target. It
-// reads no sight; the 5e text's "an attacker you can see" is flagged for a
-// ruling, not built.
-func newDodgingHeldRule(holder string, held contributions.HeldCondition) contributions.ActionAssessor {
-	return heldRule{name: "Dodging", holder: holder, held: held, decide: func(contributions.Frame, string) *contributions.AssessActionOutput {
-		return heldApplies("The target is dodging", contributions.AttackDisadvantage)
-	}}
-}
-
 // newHiddenHeldRule: disadvantage on attacks against the hidden target.
 func newHiddenHeldRule(holder string, held contributions.HeldCondition) contributions.ActionAssessor {
 	return heldRule{name: "Hidden", holder: holder, held: held, decide: func(contributions.Frame, string) *contributions.AssessActionOutput {

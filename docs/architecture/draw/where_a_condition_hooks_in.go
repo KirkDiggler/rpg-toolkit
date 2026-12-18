@@ -34,8 +34,8 @@ func whereAConditionHooksIn() figure {
 	}}
 	const reachedByNoKind = 1
 	chains := box{kind: noteBox, title: "The twelve chains", layer: 4, x: 560, y: 70, w: 670, nameWidth: 235, rows: []row{
-		{name: "events.AttackChain", value: "parts at features; by hand: 13"},
-		{name: "events.SavingThrowChain", value: "parts at conditions; by hand: 1"},
+		{name: "events.AttackChain", value: "parts at features; by hand: 12"},
+		{name: "events.SavingThrowChain", value: "parts at conditions; by hand: 0"},
 		{name: "events.AbilityCheckChain", value: "parts at conditions; by hand: 0"},
 		{name: "events.DamageChain", value: "parts at features; by hand: 6"},
 		{name: "events.IncomingDamageChain", value: "parts at final; by hand: 3"},
@@ -48,10 +48,10 @@ func whereAConditionHooksIn() figure {
 		{name: "events.PostHitChain", value: "no condition", flag: reachedByNoKind},
 	}}
 	topics := box{kind: noteBox, title: "Topics a hand-written condition waits for", layer: 4, x: 560, y: 380, w: 670, nameWidth: 235, rows: []row{
-		{name: "events.TurnStartTopic", value: byHandThree},
+		{name: "events.TurnStartTopic", value: byHandTwo},
 		{name: "events.TurnEndTopic", value: "by hand: 8"},
 		{name: "events.CombatEndTopic", value: "by hand: 8"},
-		{name: "events.RestTopic", value: "by hand: 5 itself, 16 by subscribeRemoveOnRest"},
+		{name: "events.RestTopic", value: "by hand: 5 itself, 15 by subscribeRemoveOnRest"},
 		{name: "events.OfferTakenTopic", value: byHandThree},
 		{name: "events.DamageReceivedTopic", value: "by hand: 1"},
 	}}

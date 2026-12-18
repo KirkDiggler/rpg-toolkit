@@ -78,7 +78,7 @@ func (s *applicationBindingSuite) TestSelfRecipientAndIndependentPayloadKeepThei
 	spec.Recipients[0].MemberID = "caster"
 	other := spec.Recipients[0]
 	other.MemberID = "one"
-	spec.Recipients = append(spec.Recipients, other, conditions.RecipientSpec{MemberID: "one", Ref: refs.Conditions.Dodging().String(), Lifetime: conditions.LifetimeIndependent})
+	spec.Recipients = append(spec.Recipients, other, conditions.RecipientSpec{MemberID: "one", Ref: refs.Conditions.Disengaging().String(), Lifetime: conditions.LifetimeIndependent})
 	prepared, err := conditions.PrepareApplication(&conditions.PrepareApplicationInput{ID: "new-app", CoordinatorID: "caster",
 		Origin: dndevents.ConditionOrigin{Ref: *refs.Spells.Bless(), EntityID: "caster"}, Spec: spec, Existing: bindingParticipants(sheets)})
 	s.Require().NoError(err)
@@ -113,6 +113,6 @@ func (s *applicationBindingSuite) TestSelfRecipientAndIndependentPayloadKeepThei
 	s.Require().NoError(dndevents.TurnEndTopic.On(bus).Publish(ctx, dndevents.TurnEndEvent{SubjectID: "caster"}))
 	s.Empty(sheets[0].GetConditions())
 	s.Require().Len(sheets[1].GetConditions(), 1)
-	s.Equal(refs.Conditions.Dodging().String(), sheets[1].GetConditions()[0].Ref().String())
+	s.Equal(refs.Conditions.Disengaging().String(), sheets[1].GetConditions()[0].Ref().String())
 	s.Require().NoError(binding.Close(ctx))
 }

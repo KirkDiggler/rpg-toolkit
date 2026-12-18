@@ -79,12 +79,12 @@ func conditionRefs(data *Data) []string {
 	out := make([]string, 0, len(data.Conditions))
 	for _, raw := range data.Conditions {
 		var envelope struct {
-			Ref string `json:"ref"`
+			Ref core.Ref `json:"ref"`
 		}
 		if err := json.Unmarshal(raw, &envelope); err != nil {
 			continue
 		}
-		out = append(out, envelope.Ref)
+		out = append(out, envelope.Ref.String())
 	}
 	return out
 }

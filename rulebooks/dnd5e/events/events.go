@@ -101,8 +101,9 @@ type ConditionHoldingProvider interface {
 
 // ConditionAddressProvider is the optional capability for a condition whose
 // identity is source-qualified. A condition with no source qualifier (Prone,
-// Dodging, Hidden, Raging) omits it and is addressed with an exact empty
-// SourceID by its sheet owner.
+// Hidden, Raging) omits it and is addressed with an exact empty SourceID by
+// its sheet owner. Dodging is a list of parts and names its holder as its
+// source.
 type ConditionAddressProvider interface {
 	ConditionAddress() ConditionAddress
 }

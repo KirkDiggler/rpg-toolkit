@@ -11,8 +11,8 @@ import (
 
 // ConditionAddress is the exact persisted identity of one condition on one
 // member's sheet. SourceID is exact identity: an empty value names only a
-// condition that has no source qualifier (Prone, Dodging, Hidden, Raging) and
-// is never a wildcard.
+// condition that has no source qualifier (Prone, Hidden, Raging) and is never
+// a wildcard.
 //
 // An address rather than a pointer survives opaque condition persistence and
 // lets a concentration owner remove one source's child without disturbing an

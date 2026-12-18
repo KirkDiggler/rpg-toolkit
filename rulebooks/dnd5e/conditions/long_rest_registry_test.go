@@ -191,10 +191,9 @@ var longRestCases = map[string]longRestCase{
 		removalReason: "rest",
 	},
 	refs.Conditions.Dodging().String(): {
-		data: json.RawMessage(`{
-			"ref":{"module":"dnd5e","type":"conditions","id":"dodging"},
-			"member_id":"member-1"
-		}`),
+		data:                  dodgingBlobForTest("member-1"),
+		expectedSourceID:      "member-1",
+		expectedApplicationID: "member-1-dodge", endedPart: "rest",
 		ownerID:       "member-1",
 		expectedRef:   refs.Conditions.Dodging(),
 		outcome:       longRestRemove,

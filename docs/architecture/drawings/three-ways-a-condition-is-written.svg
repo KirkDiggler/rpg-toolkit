@@ -48,7 +48,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <rect class="band b1" x="10" y="275" width="340" height="625" rx="14"/>
 <text class="bandn c1" x="30" y="305">1</text>
 <text class="bandt c1" x="50" y="305">BY HAND</text>
-<text class="bandp" x="330" y="305" text-anchor="end">Dodging</text>
+<text class="bandp" x="330" y="305" text-anchor="end">Reckless Attack</text>
 <rect class="band b2" x="360" y="275" width="370" height="625" rx="14"/>
 <text class="bandn c2" x="380" y="305">2</text>
 <text class="bandt c2" x="400" y="305">A LIST OF PARTS</text>
@@ -60,7 +60,7 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <path class="e e1 dash" d="M640 198 H180 V308"/>
 <circle class="f1" cx="640" cy="198" r="3.2"/>
 <polygon class="f1" points="180,315 176,308 184,308"/>
-<text class="elab c1" x="190" y="216">loaderOf[DodgingCondition]</text>
+<text class="elab c1" x="150" y="216">loaderOf[RecklessAttackCondition]</text>
 <path class="e e2" d="M640 218 H545 V308"/>
 <circle class="f2" cx="640" cy="218" r="3.2"/>
 <polygon class="f2" points="545,315 541,308 549,308"/>
@@ -87,11 +87,11 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="ttl note" x="42" y="89">Which way an entry is written</text>
 <text class="fn" x="42" y="112">composition set</text><text class="ft" x="212" y="112">its own recipe: Raging</text>
 <line class="sep" x1="30" y1="118" x2="600" y2="118"/>
-<text class="fn" x="42" y="132">linked, with parts</text><text class="ft" x="212" y="132">a list of parts: Blessed, Baned, Poisoned</text>
+<text class="fn" x="42" y="132">linked, with parts</text><text class="ft" x="212" y="132">a list of parts: Blessed, Baned, Poisoned, Dodging</text>
 <line class="sep" x1="30" y1="138" x2="600" y2="138"/>
 <text class="fn" x="42" y="152">linked, no parts</text><text class="ft" x="212" y="152">authored records: Linked effects</text>
 <line class="sep" x1="30" y1="158" x2="600" y2="158"/>
-<text class="fn" x="42" y="172">neither</text><text class="ft" x="212" y="172">by hand: the other 37 types</text>
+<text class="fn" x="42" y="172">neither</text><text class="ft" x="212" y="172">by hand: the other 36 types</text>
 <rect class="bx" x="640" y="80" width="590" height="156" rx="6"/>
 <path class="hd h5" d="M640 108 V86 a6 6 0 0 1 6 -6 H1224 a6 6 0 0 1 6 6 V108 Z"/>
 <text class="ttl" x="652" y="99">conditions.descriptor</text>
@@ -109,29 +109,29 @@ svg .flagt { fill: var(--surface); font-size: 11px; font-weight: 600; text-ancho
 <text class="fn" x="652" y="222">linkedParts</text><text class="ft t2" x="762" y="222">[]dndfx.PartDeclaration</text>
 <rect class="bx" x="25" y="315" width="310" height="96" rx="6"/>
 <path class="hd h1" d="M25 343 V321 a6 6 0 0 1 6 -6 H329 a6 6 0 0 1 6 6 V343 Z"/>
-<text class="ttl" x="37" y="334">conditions.DodgingCondition</text>
+<text class="ttl" x="37" y="334">conditions.RecklessAttackCondition</text>
 <text class="fn" x="37" y="357">MemberID</text><text class="ft" x="162" y="357">string</text>
 <line class="sep" x1="25" y1="363" x2="335" y2="363"/>
-<text class="fn" x="37" y="377">bus</text><text class="ft" x="162" y="377">events.EventBus</text>
+<text class="fn" x="37" y="377">subscriptionIDs</text><text class="ft" x="162" y="377">[]string</text>
 <line class="sep" x1="25" y1="383" x2="335" y2="383"/>
-<text class="fn" x="37" y="397">subscriptionIDs</text><text class="ft" x="162" y="397">[]string</text>
+<text class="fn" x="37" y="397">bus</text><text class="ft" x="162" y="397">events.EventBus</text>
 <rect class="bx" x="25" y="600" width="310" height="76" rx="6"/>
 <path class="hd h1" d="M25 628 V606 a6 6 0 0 1 6 -6 H329 a6 6 0 0 1 6 6 V628 Z"/>
-<text class="ttl" x="37" y="619">conditions.DodgingConditionData</text>
+<text class="ttl" x="37" y="619">conditions.RecklessAttackData</text>
 <text class="fn" x="37" y="642">Ref</text><text class="ft" x="127" y="642">*core.Ref</text>
 <circle class="flagc" cx="321" cy="638" r="8.5"/><text class="flagt" x="321" y="642">1</text>
 <line class="sep" x1="25" y1="648" x2="335" y2="648"/>
 <text class="fn" x="37" y="662">MemberID</text><text class="ft" x="127" y="662">string</text>
 <rect class="bx note" x="25" y="720" width="310" height="116" rx="6"/>
 <path class="hd h1" d="M25 748 V726 a6 6 0 0 1 6 -6 H329 a6 6 0 0 1 6 6 V748 Z"/>
-<text class="ttl note" x="37" y="739">What Dodging does for itself</text>
-<text class="fn" x="37" y="762">Apply</text><text class="ft" x="107" y="762">subscribes 2 chains, 2 topics</text>
+<text class="ttl note" x="37" y="739">What Reckless Attack does itself</text>
+<text class="fn" x="37" y="762">Apply</text><text class="ft" x="107" y="762">subscribes 1 chain, 2 topics</text>
 <line class="sep" x1="25" y1="768" x2="335" y2="768"/>
 <text class="fn" x="37" y="782">Remove</text><text class="ft" x="107" y="782">unsubscribes its kept ids</text>
 <line class="sep" x1="25" y1="788" x2="335" y2="788"/>
 <text class="fn" x="37" y="802">ends</text><text class="ft" x="107" y="802">turn_start, rest</text>
 <line class="sep" x1="25" y1="808" x2="335" y2="808"/>
-<text class="fn" x="37" y="822">answers</text><text class="ft" x="107" y="822">heldRule, attacks on it</text>
+<text class="fn" x="37" y="822">answers</text><text class="ft" x="107" y="822">its attacks, attacks on it</text>
 <rect class="bx" x="375" y="315" width="340" height="156" rx="6"/>
 <path class="hd h2" d="M375 343 V321 a6 6 0 0 1 6 -6 H709 a6 6 0 0 1 6 6 V343 Z"/>
 <text class="ttl" x="387" y="334">effects.PartDeclaration</text>

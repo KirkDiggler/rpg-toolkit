@@ -29,9 +29,8 @@ type HiddenConditionData struct {
 // disadvantage on attacks against them. This condition is applied when a
 // character succeeds a Hide stealth check and removes itself when the
 // hidden character makes their own attack (PHB p.192: Hidden ends when you
-// attack). Both directions subscribe to the same AttackChain — mirrors
-// DodgingCondition's registration shape but adds a self-consuming attacker
-// branch DodgingCondition doesn't need.
+// attack). Both directions subscribe to the same AttackChain, with a
+// self-consuming branch for the hidden character's own attack.
 type HiddenCondition struct {
 	MemberID        string
 	bus             events.EventBus
