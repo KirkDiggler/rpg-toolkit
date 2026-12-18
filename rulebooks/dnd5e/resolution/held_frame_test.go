@@ -219,7 +219,7 @@ func (s *FrameTestSuite) proneJSON(member string) json.RawMessage {
 }
 
 func (s *FrameTestSuite) dodgingJSON(member string) json.RawMessage {
-	raw, err := conditions.NewDodgingCondition(member).ToJSON()
+	raw, err := newDodging(member).ToJSON()
 	s.Require().NoError(err)
 	return raw
 }
@@ -227,7 +227,7 @@ func (s *FrameTestSuite) dodgingJSON(member string) json.RawMessage {
 var (
 	faerieFireRowID = "target:" + refs.Conditions.FaerieFire().String() + "@" + heldCaster
 	proneRowID      = "target:" + refs.Conditions.Prone().String()
-	dodgingRowID    = "target:" + refs.Conditions.Dodging().String()
+	dodgingRowID    = "target:" + refs.Conditions.Dodging().String() + "@" + informGoblin1
 )
 
 // rowNamed finds the row with the given ID, reporting whether it is there.

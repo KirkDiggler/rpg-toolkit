@@ -276,12 +276,12 @@ func conditionRefs(data *character.Data) []string {
 	out := make([]string, 0, len(data.Conditions))
 	for _, raw := range data.Conditions {
 		var envelope struct {
-			Ref string `json:"ref"`
+			Ref core.Ref `json:"ref"`
 		}
 		if err := json.Unmarshal(raw, &envelope); err != nil {
 			continue
 		}
-		out = append(out, envelope.Ref)
+		out = append(out, envelope.Ref.String())
 	}
 	return out
 }
@@ -367,7 +367,7 @@ func (s *ActivationTestSuite) TestDodgeReachesTheSheetTheSameWay() {
 		{
 			Kind: EffectConditionApplied, TargetID: heroID,
 			Ref: refs.Conditions.Dodging().String(), Name: "Dodging",
-			Address: dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: refs.Conditions.Dodging().String()},
+			Address: dnd5eEvents.ConditionAddress{MemberID: heroID, ConditionRef: refs.Conditions.Dodging().String(), SourceID: heroID},
 		},
 		{
 			Kind: EffectCapacityGranted, TargetID: heroID,
@@ -791,7 +791,7 @@ func (s *ActivationTestSuite) TestTheCollectorReadsTheInstanceDetail() {
 		dnd5eEvents.ConditionAppliedEvent{Target: activationTestEntity{id: heroID}, Condition: commanded}))
 	s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(s.ctx,
 		dnd5eEvents.ConditionAppliedEvent{
-			Target: activationTestEntity{id: activationAllyID}, Condition: conditions.NewDodgingCondition(activationAllyID),
+			Target: activationTestEntity{id: activationAllyID}, Condition: newDodging(activationAllyID),
 		}))
 
 	detailByTarget := map[string]string{}
@@ -820,11 +820,11 @@ func (s *ActivationTestSuite) TestActivationCollectorPreservesBusOrderAndReturns
 	s.Require().NoError(dnd5eEvents.ConditionAppliedTopic.On(bus).Publish(s.ctx,
 		dnd5eEvents.ConditionAppliedEvent{
 			Target:    activationTestEntity{id: activationAllyID},
-			Condition: conditions.NewDodgingCondition(activationAllyID),
+			Condition: newDodging(activationAllyID),
 		}))
 	s.Require().NoError(dnd5eEvents.ConditionRemovedTopic.On(bus).Publish(s.ctx,
 		dnd5eEvents.ConditionRemovedEvent{
-			MemberID: activationAllyID, ConditionRef: refs.Conditions.Dodging().String(),
+			MemberID: activationAllyID, ConditionRef: refs.Conditions.Dodging().String(), SourceID: activationAllyID,
 			Reason: "turn started",
 		}))
 
@@ -843,12 +843,12 @@ func (s *ActivationTestSuite) TestActivationCollectorPreservesBusOrderAndReturns
 		{
 			Kind: EffectConditionApplied, TargetID: activationAllyID,
 			Ref: refs.Conditions.Dodging().String(), Name: "Dodging",
-			Address: dnd5eEvents.ConditionAddress{MemberID: activationAllyID, ConditionRef: refs.Conditions.Dodging().String()},
+			Address: dnd5eEvents.ConditionAddress{MemberID: activationAllyID, ConditionRef: refs.Conditions.Dodging().String(), SourceID: activationAllyID},
 		},
 		{
 			Kind: EffectConditionRemoved, TargetID: activationAllyID,
 			Ref: refs.Conditions.Dodging().String(), Name: "Dodging", Reason: "turn started",
-			Address: dnd5eEvents.ConditionAddress{MemberID: activationAllyID, ConditionRef: refs.Conditions.Dodging().String()},
+			Address: dnd5eEvents.ConditionAddress{MemberID: activationAllyID, ConditionRef: refs.Conditions.Dodging().String(), SourceID: activationAllyID},
 		},
 	}, got)
 
