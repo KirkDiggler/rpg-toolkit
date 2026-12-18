@@ -20,6 +20,7 @@ import (
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/character/choices"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/classes"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combat"
+	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/combatabilities"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/conditions"
 	dnd5eEvents "github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/events"
 	"github.com/KirkDiggler/rpg-toolkit/rulebooks/dnd5e/features"
@@ -400,8 +401,8 @@ func TestStatusViewRejectsMalformedFeatureStatus(t *testing.T) {
 // TestStatusViewConditionsSortedByRef confirms conditions are sorted by ref.
 func TestStatusViewConditionsSortedByRef(t *testing.T) {
 	fighter := newLevel3Fighter(t)
-	// Add a second known condition (Dodging) alongside the fighting style.
-	fighter.conditions = append(fighter.conditions, mustNewDodgingCondition(fighter.GetID()))
+	// Add a second known condition (Disengaging) alongside the fighting style.
+	fighter.conditions = append(fighter.conditions, conditions.NewDisengagingCondition(fighter.GetID()))
 
 	out, err := fighter.StatusView(&StatusViewInput{})
 	require.NoError(t, err)
@@ -411,6 +412,27 @@ func TestStatusViewConditionsSortedByRef(t *testing.T) {
 	for _, condition := range out.View.Conditions {
 		require.Nil(t, condition.SourceMember, "unqualified conditions have no source")
 	}
+}
+
+// Dodging is a list of parts whose origin is the Dodge ability its holder
+// used, so the status view names the holder as its source member. The
+// hand-written Dodging named none.
+func TestStatusViewNamesTheDodgerAsDodgingsSource(t *testing.T) {
+	fighter := newLevel3Fighter(t)
+	fighter.conditions = append(fighter.conditions, mustNewDodgingCondition(fighter.GetID()))
+	out, err := fighter.StatusView(&StatusViewInput{})
+	require.NoError(t, err)
+	found := false
+	for _, condition := range out.View.Conditions {
+		if condition.Ref.String() != refs.Conditions.Dodging().String() {
+			continue
+		}
+		found = true
+		require.Equal(t, "Dodging", condition.Name)
+		require.NotNil(t, condition.SourceMember)
+		require.Equal(t, fighter.GetID(), *condition.SourceMember)
+	}
+	require.True(t, found, "the view lists Dodging")
 }
 
 // TestStatusViewResourcesSortedByKey confirms resources are sorted by key.
@@ -771,9 +793,24 @@ func sortedKeysCopy(in []coreResources.ResourceKey) []coreResources.ResourceKey 
 	return out
 }
 
-// mustNewDodgingCondition creates a Dodging condition for the projection tests.
+// dodgingPersistedForTest is Dodging, as the Dodge ability gives it, as a
+// sheet stores it.
+func dodgingPersistedForTest(characterID string) json.RawMessage {
+	raw, err := mustNewDodgingCondition(characterID).ToJSON()
+	if err != nil {
+		panic(err)
+	}
+	return raw
+}
+
+// mustNewDodgingCondition makes Dodging as the Dodge ability gives it, for the
+// projection tests.
 func mustNewDodgingCondition(characterID string) dnd5eEvents.ConditionBehavior {
-	return conditions.NewDodgingCondition(characterID)
+	made, err := conditions.CreateFromRef(combatabilities.DodgingIdentity(characterID, characterID+"-dodge"))
+	if err != nil {
+		panic(err)
+	}
+	return made.Condition
 }
 
 // stubCondition is a ConditionBehavior that names itself by an arbitrary ref,

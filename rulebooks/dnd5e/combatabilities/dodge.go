@@ -17,11 +17,10 @@ import (
 )
 
 // Dodge represents the Dodge combat ability.
-// When activated, it consumes 1 action and publishes a DodgeActivatedEvent.
-// The Dodging condition (to be implemented) will:
-// - Give attackers disadvantage on attack rolls against the dodging character
-// - Grant advantage on DEX saving throws
-// The effect lasts until the start of the character's next turn.
+// When activated, it consumes 1 action, publishes a DodgeActivatedEvent and
+// gives its user the registry's Dodging: attackers have disadvantage on attack
+// rolls against the dodging character, and it has advantage on DEX saving
+// throws, until the start of its next turn or a rest.
 type Dodge struct {
 	*BaseCombatAbility
 }
@@ -76,12 +75,19 @@ func (d *Dodge) CanActivate(ctx context.Context, owner core.Entity, input Combat
 	return nil
 }
 
-// Activate consumes 1 action, applies the Dodging condition, and publishes a
-// DodgeActivatedEvent (kept as a narration signal alongside the condition).
-// Mirrors Rage.Activate's ConditionAppliedTopic pattern verbatim: constructs
-// the condition here and publishes it with Condition set so the owning
-// character's onConditionApplied subscriber calls Condition.Apply, which is
-// what actually subscribes DodgingCondition's handlers onto the bus.
+// Activate consumes 1 action, publishes a DodgeActivatedEvent (a narration
+// signal), and gives the owner Dodging: it makes the condition through the
+// registry's door for a ref ([conditions.CreateFromRef]) and publishes it with
+// Condition set, so the owning character's onConditionApplied subscriber calls
+// Condition.Apply.
+//
+// The record Dodging is made as ([DodgingIdentity]) is kept by itself: its
+// member is the owner; its address source is the owner, who is the source of
+// its own dodging, so a member holds one Dodging at one address; its
+// application is this ability's id, which names the use that gave it and is
+// not its address source; its origin is the Dodge ability's ref used by the
+// owner. Errors: no bus, the action already spent, or a refusal to make or
+// give the condition.
 func (d *Dodge) Activate(ctx context.Context, owner core.Entity, input CombatAbilityInput) error {
 	// Validate event bus before consuming action
 	if input.Bus == nil {
@@ -100,20 +106,38 @@ func (d *Dodge) Activate(ctx context.Context, owner core.Entity, input CombatAbi
 		return fmt.Errorf("failed to publish dodge activated event: %w", err)
 	}
 
-	// Construct and publish the DodgingCondition so it actually applies:
-	// disadvantage to attackers, advantage on DEX saves, self-removal at the
-	// owner's next turn start.
-	dodgingCondition := conditions.NewDodgingCondition(owner.GetID())
+	made, err := conditions.CreateFromRef(DodgingIdentity(owner.GetID(), d.GetID()))
+	if err != nil {
+		return fmt.Errorf("failed to make dodging condition: %w", err)
+	}
 	topic := dnd5eEvents.ConditionAppliedTopic.On(input.Bus)
 	if err := topic.Publish(ctx, dnd5eEvents.ConditionAppliedEvent{
 		Target:    owner,
 		Source:    dnd5eEvents.ConditionSourceCombatAbility,
-		Condition: dodgingCondition,
+		Condition: made.Condition,
 	}); err != nil {
 		return fmt.Errorf("failed to publish dodging condition: %w", err)
 	}
 
 	return nil
+}
+
+// DodgingIdentity is the input the Dodge ability makes Dodging with, for the
+// member who dodges and the id of the Dodge ability used: a record kept by
+// itself on that member, at the member's own address source, under the
+// ability's id as its application, with the Dodge ability used by that member
+// as its origin. See [Dodge.Activate] for why each is what it is.
+func DodgingIdentity(memberID, abilityID string) *conditions.CreateFromRefInput {
+	config, err := json.Marshal(conditions.LinkedConditionConfig{
+		Role: conditions.LinkedSelfKept, AddressSourceID: memberID, ApplicationID: abilityID,
+	})
+	if err != nil {
+		panic(err) // a fixed struct of strings always marshals
+	}
+	return &conditions.CreateFromRefInput{
+		Ref: refs.Conditions.Dodging().String(), MemberID: memberID, Config: config,
+		Origin: &dnd5eEvents.ConditionOrigin{Ref: *refs.CombatAbilities.Dodge(), EntityID: memberID},
+	}
 }
 
 // ToJSON converts the Dodge ability to JSON for persistence

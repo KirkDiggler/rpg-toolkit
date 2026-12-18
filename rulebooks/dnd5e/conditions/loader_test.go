@@ -344,7 +344,7 @@ func TestEveryLoadedConditionNamesItsCanonicalRef(t *testing.T) {
 			return NewDisengagingCondition("rogue-1")
 		}},
 		{"dodging", refs.Conditions.Dodging(), func() dnd5eEvents.ConditionBehavior {
-			return NewDodgingCondition("fighter-1")
+			return mustDodging("fighter-1")
 		}},
 		{"prone", refs.Conditions.Prone(), func() dnd5eEvents.ConditionBehavior {
 			return NewProneCondition("fighter-1")

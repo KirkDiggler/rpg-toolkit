@@ -129,9 +129,9 @@ func (s *DodgeAbilityTestSuite) TestActivate_PublishesDodgeActivatedEvent() {
 }
 
 // TestActivate_PublishesDodgingCondition mirrors Rage/RecklessAttack's
-// ConditionAppliedTopic pattern: Activate must construct a *conditions.
-// DodgingCondition for the owner and publish it via ConditionAppliedTopic, not
-// just the narration-only DodgeActivatedEvent above.
+// ConditionAppliedTopic pattern: Activate must make the registry's Dodging for
+// the owner, with the identity DodgingIdentity names, and publish it via
+// ConditionAppliedTopic, not just the narration-only DodgeActivatedEvent above.
 func (s *DodgeAbilityTestSuite) TestActivate_PublishesDodgingCondition() {
 	// Arrange
 	var receivedEvent *dnd5eEvents.ConditionAppliedEvent
@@ -157,9 +157,19 @@ func (s *DodgeAbilityTestSuite) TestActivate_PublishesDodgingCondition() {
 	s.Assert().Equal(refs.Conditions.Dodging(), receivedEvent.Condition.Ref())
 	s.Assert().Equal(dnd5eEvents.ConditionSourceCombatAbility, receivedEvent.Source)
 
-	dodgingCond, ok := receivedEvent.Condition.(*conditions.DodgingCondition)
-	s.Require().True(ok, "Event condition should be *DodgingCondition")
-	s.Assert().Equal(s.owner.GetID(), dodgingCond.MemberID)
+	dodging, ok := receivedEvent.Condition.(*conditions.LinkedCondition)
+	s.Require().True(ok, "Dodging is a list of parts")
+	s.Assert().True(dodging.IsHeldByHolder(), "kept by its own record, held by the owner")
+	s.Assert().Equal(dnd5eEvents.ConditionAddress{MemberID: s.owner.GetID(), ConditionRef: refs.Conditions.Dodging().String(), SourceID: s.owner.GetID()}, dodging.ConditionAddress())
+	s.Assert().Equal(dnd5eEvents.ConditionOrigin{Ref: *refs.CombatAbilities.Dodge(), EntityID: s.owner.GetID()}, dodging.ConditionOrigin())
+	s.Assert().Equal(s.dodge.GetID(), dodging.LinkedApplicationInfo().ID, "its application is the ability's id")
+	want, err := conditions.CreateFromRef(combatabilities.DodgingIdentity(s.owner.GetID(), s.dodge.GetID()))
+	s.Require().NoError(err)
+	wantJSON, err := want.Condition.ToJSON()
+	s.Require().NoError(err)
+	gotJSON, err := dodging.ToJSON()
+	s.Require().NoError(err)
+	s.Assert().JSONEq(string(wantJSON), string(gotJSON), "the record DodgingIdentity makes")
 }
 
 func (s *DodgeAbilityTestSuite) TestActivate_NoActionEconomy() {

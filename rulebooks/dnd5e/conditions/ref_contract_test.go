@@ -111,7 +111,7 @@ func refContractTable() map[string]dnd5eEvents.ConditionBehavior {
 		"martial_arts":                           NewMartialArtsCondition(MartialArtsInput{MemberID: "m1"}),
 		"sneak_attack":                           NewSneakAttackCondition(SneakAttackInput{MemberID: "m1", Roller: roller}),
 		"disengaging":                            NewDisengagingCondition("m1"),
-		"dodging":                                NewDodgingCondition("m1"),
+		"dodging":                                mustDodging("m1"),
 		"prone":                                  NewProneCondition("m1"),
 		"hidden":                                 NewHiddenCondition("m1"),
 		"helped":                                 NewHelpedCondition("m1", "helper-1"),

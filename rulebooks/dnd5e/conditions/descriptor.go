@@ -95,6 +95,12 @@ type descriptor struct {
 	// Present exactly when againstHolder answers.
 	heldRule heldRuleFor
 
+	// heldAppliesBecause is the sentence a person wrote for why an attack
+	// against the holder is told it applies, for a named entry of parts that
+	// answers such attacks ([toldAsDeclared]). Empty, the row says the part's
+	// own reason.
+	heldAppliesBecause string
+
 	// attackOverride is the type's die-or-ability offer at attack assembly.
 	// Nil for a type that makes none.
 	attackOverride func(dnd5eEvents.ConditionBehavior, *weaponattack.OverrideInput) (*weaponattack.OverrideOutput, error)

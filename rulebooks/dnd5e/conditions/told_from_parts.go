@@ -15,9 +15,13 @@ import (
 // for its holder's own action and for an attack against its holder. An entry
 // that declares none keeps namedLinkedDescriptor's and selfKeptNamedDescriptor's
 // default: its holder's own action answered, an attack against it silent.
+// appliesBecause is the sentence a person wrote for why an attack against the
+// holder applies; it is said in place of the part's own reason when the row
+// applies, and only by an entry that answers attacks against its holder.
 type namedBearings struct {
-	ownAction     bearing
-	againstHolder bearing
+	ownAction      bearing
+	againstHolder  bearing
+	appliesBecause string
 }
 
 // toldAsDeclared gives a named entry of parts the bearings it declares. An entry
@@ -26,9 +30,10 @@ type namedBearings struct {
 func toldAsDeclared(entry descriptor, bearings namedBearings) descriptor {
 	entry.ownAction = bearings.ownAction
 	entry.againstHolder = bearings.againstHolder
+	entry.heldAppliesBecause = bearings.appliesBecause
 	entry.heldRule = nil
 	if bearings.againstHolder.kind == bearingAnswers && entry.ref != nil {
-		entry.heldRule = heldRuleFromParts(*entry.ref, entry.display.Name, entry.linkedParts)
+		entry.heldRule = heldRuleFromParts(*entry.ref, entry.display.Name, entry.linkedParts, bearings.appliesBecause)
 	}
 	return entry
 }
@@ -52,22 +57,24 @@ func partsAgainstHolder(parts []dndfx.PartDeclaration) int {
 // heldRuleFromParts builds the rule an attack against a holder is told with,
 // from the entry's own fixed parts: the part against its holder answers the
 // frame through [dndfx.AssessDeclaredPart], the same assessment the part's
-// attachment asks at the roll.
-func heldRuleFromParts(ref core.Ref, name string, parts []dndfx.PartDeclaration) heldRuleFor {
+// attachment asks at the roll. A non-empty because is the reason an applying
+// row says.
+func heldRuleFromParts(ref core.Ref, name string, parts []dndfx.PartDeclaration, because string) heldRuleFor {
 	fixed := cloneDeclarations(parts)
 	return func(holder string, held contributions.HeldCondition) contributions.ActionAssessor {
-		return partsHeldRule{ref: ref, name: name, parts: fixed, holder: holder, held: held}
+		return partsHeldRule{ref: ref, name: name, parts: fixed, holder: holder, held: held, because: because}
 	}
 }
 
 // partsHeldRule answers an attack against its holder from the one fixed part
 // that bears on it.
 type partsHeldRule struct {
-	ref    core.Ref
-	name   string
-	parts  []dndfx.PartDeclaration
-	holder string
-	held   contributions.HeldCondition
+	ref     core.Ref
+	name    string
+	parts   []dndfx.PartDeclaration
+	holder  string
+	held    contributions.HeldCondition
+	because string
 }
 
 // AssessAction asks the entry's part against its holder about the frame and
@@ -94,6 +101,9 @@ func (r partsHeldRule) AssessAction(in *contributions.AssessActionInput) (*contr
 		case contributions.StateApplies:
 			answer.Decision.Applicability = contributions.Applies
 			answer.Benefit = told.Effect.Benefit
+			if r.because != "" {
+				answer.Decision.Reason = r.because
+			}
 		case contributions.StateDoesNotApply:
 			answer.Decision.Applicability = contributions.DoesNotApply
 		default:

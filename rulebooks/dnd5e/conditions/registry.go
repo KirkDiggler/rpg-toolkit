@@ -81,8 +81,9 @@ var registry = mustRegistry(descriptors)
 // ref, two entries with one ref, a nil load, an empty display name, a bearing
 // other than notBearing with an empty detail, an answering againstHolder
 // without a heldRule, a named entry of parts that answers against its holder
-// with no part against its holder or with more than one, and a heldRule on a
-// bearing that does not answer. The error names the entry's ref, or its index
+// with no part against its holder or with more than one, a reason for why an
+// attack against its holder applies on an entry not told from its parts
+// against its holder, and a heldRule on a bearing that does not answer. The error names the entry's ref, or its index
 // when it has none.
 func newRegistry(list []descriptor) (map[string]descriptor, error) {
 	keyed := make(map[string]descriptor, len(list))
@@ -118,6 +119,10 @@ func newRegistry(list []descriptor) (map[string]descriptor, error) {
 				return nil, fmt.Errorf("condition descriptor %d (%s): %s is told from one part against its holder and has %d",
 					index, key, entry.display.Name, against)
 			}
+		}
+		if entry.heldAppliesBecause != "" && (entry.linkedParts == nil || entry.againstHolder.kind != bearingAnswers) {
+			return nil, fmt.Errorf("condition descriptor %d (%s): %s says why an attack against its holder applies but is not told from its parts against its holder",
+				index, key, entry.display.Name)
 		}
 		if entry.againstHolder.kind != bearingAnswers && entry.heldRule != nil {
 			return nil, fmt.Errorf("condition descriptor %d (%s) has a heldRule but does not answer for attacks against its holder",
