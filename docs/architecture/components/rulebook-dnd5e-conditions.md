@@ -336,11 +336,11 @@ Each row is read from its entry in `castContent` in `spells/cast.go`, except Shi
 4. No part kind ends when another part's benefit is used, and the duration part has no word for whose turns it counts.
 5. No amount gives dice that grow with class level.
 
-The steps run in this order: `CompileDefinitions` checks the whole file and refuses it on the first fault; `BindDefinition` picks the keeper (the user or the receiver) and makes one receiver's record of the benefits, under the ref `linked_effects`; `PrepareApplication` checks every holder and attaches nothing; `CreateApplication` makes the keeper's record and `CreateRecipient` the receiver's. A site's status compiles to the same format and is given through the same steps. Maintenance parts end the whole giving; benefit parts end only themselves.
+The steps run in this order: `CompileDefinitions` checks the whole file and refuses it on the first fault; `BindDefinition` picks the keeper (the user or the receiver) and makes one receiver's record of the benefits, under the ref `linked_effects`; `PrepareApplication` checks every holder and attaches nothing; `CreateApplication` makes the keeper's record and `CreateRecipient` the receiver's. A site's status compiles to the same format and is given through the same steps. Maintenance parts end the whole giving; benefit parts end only themselves. The compiler asks for a maintenance part, not for an ending: `one_at_a_time` is a maintenance part with no ending of its own.
 
 Two wished files, Dodging and Reckless Attack, load. Each is played beside its hand-written condition on five steps, and both answer the same on every step. The other four are refused, each at the word the report names.
 
-<details><summary>Proof: 19 claims</summary>
+<details><summary>Proof: 21 claims</summary>
 
 | Claim | Proof |
 |---|---|
@@ -355,6 +355,8 @@ Two wished files, Dodging and Reckless Attack, load. Each is played beside its h
 | An `end_on` part needs a supported beat and an explicit reason. | `effects/end_parts.go:parseEndOn`; `(*partsSuite).TestEndOnPolicyIsExplicitAndHolderScoped` |
 | No part kind is armor class, ends on another part's use, or takes dice by class level; the duration part has no `of` word. | `effects/kinds.go:kindTable` (19 kinds read); `effects/amounts.go` (the amount shapes); `conditions/testdata/wished/report.txt` |
 | Maintenance parts end the giving; benefit parts end themselves. | `conditions/definition_compile.go:expandDefinitionParts` (`EndApplication`, `EndPart`) |
+| `one_at_a_time` binds a recipe with one state and no move out of it. | `effects/one_at_a_time_part.go:bindOneAtATimePart` |
+| A definition whose only maintenance part is `one_at_a_time` compiles, so a giving with no ending of its own can be written. | believed |
 | `BindDefinition` makes one receiver's record under the linked-effects ref; no registry entry names a definition. | `conditions/definition_bind.go:BindDefinition`; `conditions/application.go:RecipientSpec`; `conditions/registry.go:descriptors` |
 | `PrepareApplication` checks every holder and attaches nothing; `CreateApplication` and `CreateRecipient` make the two records. | `conditions/application.go:PrepareApplication`, `CreateApplication`, `CreateRecipient` |
 | A site's status compiles to the same format and is given through the same steps. | `status/compile.go` (its `CompileDefinitions` check); `resolution/give_status.go` (`CompileDefinitions`, `BindDefinition`, `PrepareApplication`, `CreateApplication`, `CreateRecipient`) |
