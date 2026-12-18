@@ -1,8 +1,8 @@
 ---
 name: rulebooks/dnd5e conditions
-description: How a condition is written, where it hooks into the rulebook's rolls, what a roll carries that a condition can read, and every condition in the registry
+description: How a condition is written, where it hooks into the rulebook's rolls, what a roll carries, how it is told and applied, how a spell gives it, a condition as data, and every condition in the registry
 updated: 2026-12-17
-confidence: two drawings read their boxes from Go declarations, the third is notes; behavior is cited in the proof tables
+confidence: five drawings read their boxes from Go declarations and the hooks drawing is notes only; behavior is cited in the proof tables
 ---
 
 # Conditions
@@ -11,7 +11,7 @@ confidence: two drawings read their boxes from Go declarations, the third is not
 
 A **condition** is anything a creature's sheet holds that changes its rolls or its turn: Dodging, Blessed, a fighting style, a monster trait. The package keeps one **registry**, a list with one entry per condition type, and every read of a condition goes through it.
 
-A few words recur. A **part** is one piece of behavior, such as disadvantage on attack rolls or an ending at a rest. A **site status** is a status an author writes in a site's content; it compiles to parts and lands on a sheet as an **authored record**. A **state machine** runs a **recipe**: its named states, and the moves between them when a **beat**, a named event such as a rest or a turn end, arrives. A **chain** is a topic the rulebook publishes with a staged list that each subscriber may add a step to, for a roll, a value such as Armor Class, or a step of movement. A part's **guard** is its `When`: a test on a roll's facts that decides whether the part applies.
+A few words recur. A **part** is one piece of behavior, such as disadvantage on attack rolls or an ending at a rest. A **site status** is a status an author writes in a site's content; it compiles to parts and lands on a sheet as an **authored record**. A **state machine** runs a **recipe**: its named states, and the moves between them when a **beat**, a named event such as a rest or a turn end, arrives. A **chain** is a topic the rulebook publishes with a staged list that each subscriber may add a step to, for a roll, a value such as Armor Class, or a step of movement. A part's **guard** is its `When`: a test on a roll's facts that decides whether the part applies. A **giving** is one condition given once: it leaves a **keeper's record**, which carries what ends the giving, on one member, and a **receiver's record**, which carries what it changes, on each member it is given to.
 
 ## What this is for
 
@@ -19,8 +19,8 @@ KirkDiggler, 17 December 2026:
 
 > We have been creating architecture docs for future us to benefit from. The rough edges you see could be better if we understood the architecture better.
 
-- **Holds:** Two of the three drawings read their boxes from the code's own declarations, so the draw tool fails when a drawn field changes; the hooks drawing is notes only, and the tool checks only that its committed picture matches its Go source. The tool's check also fails when a cited test is gone.
-- **Falls short:** The drawings show shapes; what each hand-written condition does is read from its own file, and the table at the end of this page is checked by hand, not by a test.
+- **Holds:** Five of the six drawings read their boxes from the code's own declarations, so the draw tool fails when a drawn field changes; the hooks drawing is notes only, and the tool checks only that its committed picture matches its Go source. The tool's check also fails when a cited test is gone.
+- **Falls short:** The drawings show shapes; what each hand-written condition does is read from its own file, and the conditions table and the spells table are checked by hand, not by a test.
 
 > our want is to be able to have most classes effects level 1-3 implemented. We made the conditions so we can learn the basics. What we have now is the first iteration ... I suspect we implemented some things that could use another revision to smooth them out. Through the examples I am hoping to flesh out a good, flexible, composable, extensible package.
 
@@ -31,10 +31,10 @@ KirkDiggler, 17 December 2026:
 
 | Claim | Proof |
 |---|---|
-| The three-ways and roll drawings draw type boxes, whose rows the tool reads from the declarations; the hooks drawing has only note boxes. | `docs/architecture/draw/three_ways_a_condition_is_written.go`, `what_a_roll_carries.go` (their `typeRef` boxes); `where_a_condition_hooks_in.go` (four `noteBox`es); `docs/architecture/draw/figure.go:box.resolve` |
+| Five drawings draw type or constants boxes, whose rows the tool reads from the declarations; the hooks drawing has only note boxes. | `docs/architecture/draw/three_ways_a_condition_is_written.go`, `what_a_roll_carries.go`, `told_before_and_applied_at_the_roll.go`, `a_spell_names_what_it_gives.go`, `a_condition_as_data.go` (their `typeRef` boxes); `where_a_condition_hooks_in.go` (four `noteBox`es); `docs/architecture/draw/figure.go:box.resolve` |
 | A drawn field that no longer exists, or a committed drawing that differs from its Go source, fails the module's test. | `docs/architecture/draw/source.go:typeRef.lookup`; `TestCommittedDrawings` |
 | The draw tool's check fails when a test named in a proof row no longer exists. | `docs/architecture/draw/proof.go:checkProofs` |
-| No test checks the conditions table on this page. | believed |
+| No test checks the conditions table or the spells table on this page. | believed |
 | Blessed, Baned and Poisoned are named lists of parts; Raging is a recipe for the machine. | `conditions/blessed.go:blessedDescriptor`; `baned.go:banedDescriptor`; `poisoned.go:poisonedDescriptor`; `raging_definition.go:ragingDescriptor`, `ragingRecipe` |
 | Thirty-seven entries are written by hand; all but Martial Arts and Nimble Escape subscribe in their own `Apply`. | `conditions/registry.go:descriptors` (42 entries, less the four built from parts and the generic linked entry); each type's `Apply`; `martial_arts.go:MartialArtsCondition.Apply`; `trait_nimble_escape.go:nimbleEscapeCondition.Apply` |
 | The part kinds attach to five of the twelve chains. | `effects/attach.go:attachDamage`, `attachResistance`, `attachSaveAdvantage`, `attachCheckAdvantage`; `effects/attack_advantage.go:attachAttackAdvantage` |
@@ -227,15 +227,151 @@ Each row is read from its file: the entry, the `Apply` that subscribes, and the 
 
 </details>
 
-## Not yet on this page
+## Told before a roll, applied at it
 
-- How a condition is told to the player before a roll and applied at it.
-- How a spell names the condition it gives.
-- A condition as data: the wished files.
+![One rule answers a frame twice: before an attack to tell the player, and at the roll to change it; the answer is spelled three ways, and the registry entry says how each condition answers.](../drawings/told-before-and-applied-at-the-roll.svg)
+
+**Key.** Slate lines leave a field that holds the shape at the other end; teal dashed lines are labeled relationships from the registry's entry. A dashed box is a note. A **rule** is any type with `AssessAction`: given a frame, the facts one roll carries, it answers whether it applies, does not apply, or depends on a fact not yet known. A **row** is one `Effect` the player is shown.
+
+1. The answer is spelled three ways: a guard's `machine.Verdict`, a rule's `Applicability`, and a row's `EffectState`, which adds `unavailable`. The rulebook maps each to the next.
+2. Only an attack is told before its roll. A save, an ability check, a move and Armor Class are changed on their chains and never told.
+3. Pack Tactics and Protection change an attack in their own handlers, with no rule the telling can ask: Pack Tactics' entry says it cannot yet answer for its holder's attack, and Protection's entry bears on no action.
+
+For a condition with a rule, the same rule answers both times. Before an attack, the session asks `resolution.InformAttack` while it lists what the player can do, and only then. `InformAttack` builds a frame from what the acting character has observed, asks `conditions.AssessActionEffects` about the character's own conditions, and asks `conditions.AssessTargetHeldEffects` about what each candidate target was seen holding. At the roll, the chain's handler asks the same rule through `executeRule`, or `applyHeldAttack` for a rule about attacks against a holder; there a "depends" fails the action instead of switching the rule off. A part's kind asks its own assessment when its attachment runs.
+
+The registry's entry says whether a condition is told at all. Its `ownAction` and `againstHolder` each carry a bearing: none yields no row, not-yet-answering yields an unavailable row, and answering asks a rule. The rule for the holder's own action is the condition's own `AssessAction`; the rule for an attack against the holder is built by the entry's `heldRule`. Inspired answers later: it is offered after the roll rather than shown as applied.
+
+<details><summary>Proof: 20 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| A rule reads only its frame; information and execution call the same method. | `contributions/effect.go:ActionAssessor` |
+| An answer carries a decision, a benefit, an attack mode, damage and dice; a decision carries an applicability and a reason. | `contributions/effect.go:Answer`; `contributions/decision.go:Decision` |
+| Applicability has three values; a row's state has four, adding unavailable; a guard's verdict has three. | `contributions/decision.go:Applies`, `DoesNotApply`, `Depends`; `contributions/effect.go:StateApplies`, `StateDoesNotApply`, `StateDepends`, `StateUnavailable`; `mechanics/effects/machine/guard.go:Verdict` |
+| The rulebook maps a guard's verdict to a row's state and a rule's applicability to a row's state. | `effects/attack_advantage.go` (its verdict switch); `conditions/action_effects.go:effectState` |
+| Rows are told only for an attack; every other declaration carries none. Outside `conditions`, `AssessActionEffects` and `AssessTargetHeldEffects` are called only by `InformAttack`, and `InformAttack` only by `attachEffects`. | `session/effects.go:attachEffects`, `informedAttackOf`; `resolution/inform.go:InformAttack`; a search of `rulebooks/` for the three names; `(*EffectRowsSuite).TestNonAttackDeclarationsCarryNoRows` |
+| The session writes rows only while listing what the player can do, and reading them changes nothing. | `session/effects.go:attachEffects`; `(*EffectRowsSuite).TestReadingRowsChangesNothing` |
+| `InformAttack` takes a character as the actor and builds the frame from its observed context, with no target sheet. | `resolution/inform.go:InformAttackInput`, `InformAttack`; `(*InformAttackTestSuite).TestInformAttackInputCarriesNoTargetSheets` |
+| `InformAttack` asks about the actor's own conditions with no target and per candidate, and about what each candidate was seen holding. | `resolution/inform.go:InformAttack`, `InformAttackOutput`; `(*InformAttackTestSuite).TestInformAttackSneakAttackPerTarget` |
+| At the roll, `executeRule` validates the frame and treats a "depends" as an error. | `conditions/action_effects.go:executeRule`; `(*ragingHandlerSuite).TestRagingHandlerFailsWhenRuleDepends` |
+| A held rule is asked at the roll through `applyHeldAttack`, or `ExecuteHeldEffect` for Sanctuary. | `conditions/target_held.go:applyHeldAttack`, `ExecuteHeldEffect`; `resolution/sanctuary.go` |
+| A part's attachment asks its kind's assessment before it adds to the chain. | `effects/attack_advantage.go:attachAttackAdvantage`; `effects/attach.go:attachDamage` |
+| A bearing of none yields no row; not yet answering yields an unavailable row; answering asks a rule. | `conditions/action_effects.go:AssessActionEffects`; `conditions/target_held.go:AssessTargetHeldEffects`; `(*actionBearingSuite).TestNotYetAnsweringYieldsUnavailableRow`; `(*targetHeldSuite).TestNotYetAnsweringHeldEffectIsUnavailable` |
+| The own-action rule is the condition's `AssessAction`; the against-holder rule is built by the entry's `heldRule`. | `conditions/action_effects.go:answerEffect`; `conditions/target_held.go:assessHeld` |
+| A linked record answers through its parts' kinds. | `conditions/linked_condition.go:LinkedCondition.AssessActionEffects`; `effects/kinds.go:kindTable` (`assess`, `meaning`) |
+| The bearing kinds are none, answers and not yet answering. | `conditions/descriptor.go:bearingNone`, `bearingAnswers`, `bearingNotYetAnswering` |
+| Inspired answers later. | `conditions/descriptor.go:answersLater`; `conditions/inspired.go:inspiredDescriptor` |
+| Pack Tactics' entry says it cannot yet answer for its holder's own action, and its handler adds advantage. | `conditions/trait_pack_tactics.go:packTacticsDescriptor`, `onAttackChain`; `(*PackTacticsTestSuite).TestPackTacticsGrantsAdvantage` |
+| Protection's entry bears on no action, and its handler adds disadvantage. | `conditions/fighting_style_protection.go:fightingStyleProtectionDescriptor`, `onAttackChain` |
+| A target-held row comes only from what the actor saw the target holding. | `conditions/target_held.go:AssessTargetHeldEffects` (`HeldBy`); `(*InformAttackTestSuite).TestUnseenAllyLeavesRowsUnchanged` |
+| The labels in the "before" and "at the roll" notes name these functions. | `session/effects.go:attachEffects`; `resolution/inform.go:InformAttack`; `conditions/action_effects.go:executeRule`; `conditions/target_held.go:applyHeldAttack` |
+
+</details>
+
+## A spell names the condition it gives
+
+![A spell's cast profile names each condition it gives in Effects, or on a hit in its attack's OnHit, with who receives it and which parameter carries the other party; resolution carries the profile out.](../drawings/a-spell-names-what-it-gives.svg)
+
+**Key.** Violet lines leave a field that holds the shape at the other end. A **cast profile** is a spell's declaration: what it targets, any save, any attack, and what it gives. The note at the bottom names the resolution code that reads each field.
+
+1. Shillelagh's table entry declares no effect; `CastDefinition` adds one by naming the spell, and only when the caster holds a club or a quarterstaff.
+2. A cast with a save gives at most one condition, and only to the target; a cast with a save that gives two, or gives its caster one, is refused.
+3. The parameter for the other party is named per condition: `source_id` for most, `target_id` for True Strike, `caster_id` for Command.
+4. Fog Cloud's `in_fog` ref is a label the encounter tells a member inside the fog, not a held condition.
+
+`Recipient` is the caster or the named target. `CounterpartKey` names the parameter that receives the other party. `IndependentDuration` keeps an effect outside the caster's concentration; Sanctuary's `sanctuary_immune` uses it. A profile with `Maintenance` is kept by its caster: resolution makes one giving whose own record carries the maintenance parts (concentration, a count of turn ends, an ending when no receiver is left, and endings at a rest and at combat end), and each effect becomes a receiver's record.
+
+| Spell | Condition | Receiver | Given | Kept by concentration | Blocked by |
+|---|---|---|---|---|---|
+| Guiding Bolt | `Conditions.GuidingBolt` | the target | on a hit | no | |
+| Bless | `Conditions.Blessed` | each target, one to three | always | yes | |
+| Faerie Fire | `Conditions.FaerieFire` | each creature in the area | on a failed Dexterity save | yes | |
+| Divine Favor | `Conditions.DivineFavor` | the caster | always | yes | |
+| Shield of Faith | `Conditions.ShieldOfFaith` | the target | always | yes | |
+| Sanctuary | `Conditions.Sanctuary`, `Conditions.SanctuaryImmune` | the target, by touch | always | `Sanctuary` yes; `SanctuaryImmune` keeps its own duration | `Conditions.SanctuaryImmune` |
+| Bane | `Conditions.Baned` | each target, one to three | on a failed Charisma save | yes | |
+| Command | `Conditions.Commanded` | the target | on a failed Wisdom save | no | |
+| Guidance | `Conditions.Guided` | the target, by touch | always | yes | |
+| Resistance | `Conditions.Resistance` | the target, by touch | always | yes | |
+| Blade Ward | `Conditions.BladeWard` | the caster | always | no | |
+| True Strike | `Conditions.TrueStrike` | the caster | always | yes | |
+| Vicious Mockery | `Conditions.ViciousMockery` | the target | on a failed Wisdom save | no | |
+| Shillelagh | `Conditions.Shillelagh` | the caster | when a club or quarterstaff is held | no | |
+| **14 spells** | 15 conditions | | | 9 kept by concentration | 1 |
+
+Each row is read from its entry in `castContent` in `spells/cast.go`, except Shillelagh's, which is in `spells/shillelagh.go`. Fog Cloud is not a row: its area carries a membership label, not a condition given.
+
+<details><summary>Proof: 16 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| A cast profile names its target rule, save, attack, effects, maintenance and blocked conditions. | `combat/actions/cast.go:CastProfile` |
+| A cast effect names its receiver, ref, parameters, counterpart key, save-DC key, option key and whether it keeps its own duration. | `combat/actions/cast.go:CastEffect` |
+| A receiver is the caster or the target. | `combat/actions/cast.go:CastRecipientCaster`, `CastRecipientTarget` |
+| An attack's `OnHit` lists the conditions a hit gives; a miss gives none. | `combat/actions/attack.go:AttackProfile`, `ConditionApplication`; `combat/actions/cast.go:CastProfile` (`Attack` comment); `resolution/strike.go` (`OnHit`) |
+| `castContent` has 28 spells; 13 name a condition in `Effects` or `OnHit`; with Shillelagh, 14 spells give a condition. | `spells/cast.go:castContent` (each entry read); `spells/shillelagh.go:bindShillelagh` |
+| `castContent` names 16 condition refs: the 15 given, Sanctuary Immune again as a block, and Fog Cloud's label. | `spells/cast.go:castContent` |
+| Shillelagh's effect is added by `CastDefinition` naming the spell, only with an eligible weapon held. | `spells/cast.go:CastDefinition`; `spells/shillelagh.go:bindShillelagh`; `(*CastContentSuite).TestShillelaghRequiresHeldEligibleWeaponAndBindsOneOrOffersBoth` |
+| Ten spells are kept by concentration, each through `spellMaintenance`. | `spells/maintenance.go:spellMaintenance`; `(*MaintenanceDeclarationsSuite).TestEveryCurrentConcentrationProfileUsesParts` |
+| Fog Cloud is one of the ten and gives no condition; its area carries the `in_fog` label. | `spells/cast.go:castContent` (`FogCloud`); `refs/conditions.go:InFog`; `(*CastContentSuite).TestFogCloudDeclaresPersistentSightWithoutRecipientsOrDice` |
+| The maintenance parts are concentration, a turn count, until empty, and endings at a rest and at combat end. | `spells/maintenance.go:spellMaintenance` |
+| A maintained cast makes one giving: the caster keeps its record, each effect is a receiver's record, and `IndependentDuration` sets an independent lifetime. | `resolution/cast_application.go:castMachine.bindApplication` |
+| A cast with a save gives at most one condition, to the target. | `resolution/action.go:newGatedCast` |
+| `RecipientBlockedBy` is checked before payment; Sanctuary is refused to a holder of Sanctuary Immune. | `resolution/cast_recipient.go:validateRecipientCooldown`; `combat/actions/cast.go:CastProfile.AllowsRecipient`; `(*CastActionTestSuite).TestSanctuaryRecipientCooldownSurvivesWardAndExpiresAfterReload` |
+| The other party's parameter is `source_id` for most, `target_id` for True Strike and `caster_id` for Command. | `spells/cast.go:castContent`, `TrueStrikeTargetParameter`, `CommandCasterParameter`, `ViciousMockeryCasterParameter` |
+| Bless and Bane reach up to three targets; Guidance, Resistance and Sanctuary are touch. | `spells/cast.go:castContent`; `(*CastContentSuite).TestBlessDeclaresKnownTargetsAndOwnedConcentration`; `(*CastContentSuite).TestSanctuaryDeclaresTouchBonusActionAndOwnedConcentration` |
+| The spells with a save gate deliver on a failed save: Faerie Fire (Dexterity), Bane (Charisma), Command and Vicious Mockery (Wisdom). | `spells/cast.go:castContent`; `(*CastContentSuite).TestBaneCompilesItsCompleteLevelOneProfile`; `(*CastContentSuite).TestViciousMockeryCarriesItsSaveGateAndDamage` |
+
+</details>
+
+## A condition as data
+
+![A condition written as data is a definition library of parts, benefit sets and definitions; it is compiled, bound to a keeper and a receiver, admitted, and lands as linked effects. Two of the six wished files load.](../drawings/a-condition-as-data.svg)
+
+**Key.** Violet lines leave a field that holds the shape at the other end. A **definition library** is the one authored format: named part templates, benefit sets that group them, and definitions that select them. A **definition** names a condition and selects its keeper, its maintenance parts and its benefits. The **keeper** is the member whose record carries the endings. The two lower bands are notes, except `RecipientSpec`. The wished-files note is read from `report.txt`, which the test writes.
+
+1. A definition has no ref of its own: every one lands under the generic linked-effects ref, and the registry has no entry that names one definition.
+2. No part kind changes Armor Class.
+3. The vocabulary offers a guard no fact about two members.
+4. No part kind ends when another part's benefit is used, and the duration part has no word for whose turns it counts.
+5. No amount gives dice that grow with class level.
+
+The steps run in this order: `CompileDefinitions` checks the whole file and refuses it on the first fault; `BindDefinition` picks the keeper (the user or the receiver) and makes one receiver's record of the benefits, under the ref `linked_effects`; `PrepareApplication` checks every holder and attaches nothing; `CreateApplication` makes the keeper's record and `CreateRecipient` the receiver's. A site's status compiles to the same format and is given through the same steps. Maintenance parts end the whole giving; benefit parts end only themselves.
+
+Two wished files, Dodging and Reckless Attack, load. Each is played beside its hand-written condition on five steps, and both answer the same on every step. The other four are refused, each at the word the report names.
+
+<details><summary>Proof: 19 claims</summary>
+
+| Claim | Proof |
+|---|---|
+| A library holds parts, benefit sets and definitions; a definition holds a name, a coordinator, maintenance and benefits; a selection holds a key and a part or a set. | `conditions/definition.go:DefinitionLibrary`, `EffectDefinition`, `PartSelection` |
+| A part template holds a kind, parameters, a guard and an amount. | `effects/part_templates.go:PartTemplate` |
+| The coordinator is the user or the receiver. | `conditions/definition.go:DefinitionUser`, `DefinitionRecipient`; `conditions/definition_bind.go:BindDefinition` |
+| The file is read strictly and needs parts and definitions. | `conditions/definition_compile.go:CompileDefinitions`; `(*definitionCompilerSuite).TestStrictWholeLibraryValidation` |
+| A definition needs a valid id, a name and a known coordinator. | `conditions/definition_compile.go:CompileDefinitions` |
+| Maintenance needs at least one part; benefits may be empty. | `conditions/definition_compile.go:expandDefinitionParts`; `(*definitionCompilerSuite).TestADefinitionWithNoBenefitsIsAHeldMark` |
+| A selection needs a key and exactly one part or set; keys and leaves may not repeat. | `conditions/definition_compile.go:expandDefinitionParts` |
+| At most one part claims concentration, and a giving claims at most one group. | `conditions/definition_compile.go:expandDefinitionParts`; `(*linkedDataSuite).TestConcentrationQueryUsesMaintenanceAndRefusesTwoClaims`; `(*groupsSuite).TestADefinitionClaimsAtMostOneGroup` |
+| An `end_on` part needs a supported beat and an explicit reason. | `effects/end_parts.go:parseEndOn`; `(*partsSuite).TestEndOnPolicyIsExplicitAndHolderScoped` |
+| No part kind is armor class, ends on another part's use, or takes dice by class level; the duration part has no `of` word. | `effects/kinds.go:kindTable` (19 kinds read); `effects/amounts.go` (the amount shapes); `conditions/testdata/wished/report.txt` |
+| Maintenance parts end the giving; benefit parts end themselves. | `conditions/definition_compile.go:expandDefinitionParts` (`EndApplication`, `EndPart`) |
+| `BindDefinition` makes one receiver's record under the linked-effects ref; no registry entry names a definition. | `conditions/definition_bind.go:BindDefinition`; `conditions/application.go:RecipientSpec`; `conditions/registry.go:descriptors` |
+| `PrepareApplication` checks every holder and attaches nothing; `CreateApplication` and `CreateRecipient` make the two records. | `conditions/application.go:PrepareApplication`, `CreateApplication`, `CreateRecipient` |
+| A site's status compiles to the same format and is given through the same steps. | `status/compile.go` (its `CompileDefinitions` check); `resolution/give_status.go` (`CompileDefinitions`, `BindDefinition`, `PrepareApplication`, `CreateApplication`, `CreateRecipient`) |
+| Dodging and Reckless Attack load; Guiding Bolt, Prone, Shield of Faith and Sneak Attack are refused at the words in the note. | `conditions/testdata/wished/report.txt`; `TestWishedConditionsReport` |
+| Guiding Bolt's `used-up` part is refused at `end_when_used` as well. | `conditions/testdata/wished/report.txt`; `TestWishedConditionsReport` |
+| The wished Dodging answers as the hand-written one on five steps. | `conditions/wished_example_test.go:Example_wishedDodging` (its pinned output) |
+| The wished Reckless Attack answers as the hand-written one on five steps. | `conditions/wished_example_test.go:Example_wishedRecklessAttack` (its pinned output) |
+| The report is written by the test's `-update`, never by hand, and a made-up kind is refused by the same path. | `conditions/wished_test.go:TestWishedConditionsReport`; `TestWishedReportRefusesAnUnknownKind` |
+
+</details>
 
 ## Further reading
 
 - [Statuses and effects](rulebook-dnd5e-status-effects.md)
 - [Rulebook effects and parts](../../../rulebooks/dnd5e/effects/README.md)
 - [The D&D 5e rulebook module](rulebook-dnd5e.md)
+- [Status words, compiled to the authored format](../../../rulebooks/dnd5e/status/README.md)
+- [Resolving interactions, where casts and givings are carried out](../../../rulebooks/dnd5e/resolution/README.md)
+- [The wished files and their report](../../../rulebooks/dnd5e/conditions/testdata/wished/report.txt)
 - [The conditions-as-built story](https://github.com/KirkDiggler/rpg-project/issues/1859)
