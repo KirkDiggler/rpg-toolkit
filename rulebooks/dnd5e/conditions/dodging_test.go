@@ -228,6 +228,7 @@ func (s *DodgingConditionTestSuite) TestTurnStartRemoval() {
 		s.Equal(refs.Conditions.Dodging().String(), removed[0].ConditionRef)
 		s.Equal(s.memberID, removed[0].SourceID)
 		s.Equal("turn_start", removed[0].Reason)
+		s.False(condition.IsApplied(), "the record is detached at its holder's turn start")
 	})
 
 	s.Run("does not remove on other character turn start", func() {
@@ -260,9 +261,29 @@ func (s *DodgingConditionTestSuite) TestToJSON() {
 // A sheet saved with the hand-written Dodging held its ref and member and
 // nothing else. Nothing migrates it (the operator's ruling of 2026-11-28).
 func (s *DodgingConditionTestSuite) TestAHandWrittenDodgingIsRefusedOnLoad() {
-	_, err := LoadJSON(json.RawMessage(`{"ref":{"module":"dnd5e","type":"conditions","id":"dodging"},"member_id":"fighter-1"}`))
+	_, err := LoadJSON(json.RawMessage(`{"ref":"dnd5e:conditions:dodging","member_id":"fighter-1"}`))
 	s.Require().Error(err)
 	s.Contains(err.Error(), "Dodging is kept by its own record and is loaded only that way")
+}
+
+// Dodging is made only with its identity: from its ref alone, as an attack's
+// OnHit would name it, it is refused.
+func (s *DodgingConditionTestSuite) TestDodgingFromItsRefWithNoConfigIsRefused() {
+	_, err := CreateFromRef(&CreateFromRefInput{Ref: refs.Conditions.Dodging().String(), MemberID: s.memberID})
+	s.Require().Error(err)
+	s.Contains(err.Error(), "failed to create condition: dnd5e:conditions:dodging: JSON value is required")
+}
+
+// The rebuilt Dodging stores its ref as an object; the hand-written one
+// stored a string.
+func (s *DodgingConditionTestSuite) TestTheStoredRefIsAnObject() {
+	data, err := s.dodging().ToJSON()
+	s.Require().NoError(err)
+	var stored struct {
+		Ref json.RawMessage `json:"ref"`
+	}
+	s.Require().NoError(json.Unmarshal(data, &stored))
+	s.JSONEq(`{"module":"dnd5e","type":"conditions","id":"dodging"}`, string(stored.Ref))
 }
 
 // An attacker is told Dodging's row in the words a person wrote for it.
