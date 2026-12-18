@@ -621,6 +621,9 @@ func (m *Manager) walk(
 	ctx context.Context, scope *writeScope, member string, path []spatial.Position,
 	start walkResume, boundary paceBoundary, res *walkResult,
 ) error {
+	// Every pace split or pause returns from walk. A continuation starts
+	// fresh, even when the same encounter survives the commit.
+	defer scope.enc.BeginWalkSight()()
 	from := start.from
 	res.resume = nil
 	for i := start.at; i < len(path); i++ {
